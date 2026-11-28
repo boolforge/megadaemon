@@ -68,7 +68,11 @@ if [ "$MD_LIB_ONLY" != "1" ] && [ "$(id -u)" != "0" ]; then
   exit 1
 fi
 
-say() { echo "[$(date '+%H:%M:%S')] $*"; }
+# MEDIDO (2026-11-28, movil): el one-liner imprime la hora en UTC (`date -u`)
+# y el restaurador en hora local => los dos seemed un desfase de 1 HORA que
+# hacia pensar en un cuelgue de 60 minutos (no habia ninguno).  Ahora los dos
+# usan UTC.
+say() { echo "[$(date -u '+%H:%M:%S')] $*"; }
 
 # --- helpers: el argv de un proceso, ELEMENTO a elemento --------------------
 # MEDIDO: el `case` sobre el texto UNIDO no vale: la copia `.bak-50k` tiene
@@ -162,6 +166,59 @@ descargar() {
     *wget) "$BUSCADOR" -qO- "$1" ;;
     *) return 1 ;;
   esac
+}
+
+# --- 0/5 ESPACIO (antes de instalar) ---------------------------------------
+# MEDIDO (2026-11-28, movil): "quedan 0 MB libres en /data/adb/megadaemon" =>
+# el `tar` del bundle NO extrajo nada y la instalacion se quedo a medias (el
+# movil se queda con el binario viejo).  Sin saber QUE se come el disco no hay
+# arreglo posible, asi que aqui se: (a) dice cuanto hay y quien lo ocupa,
+# (b) poda lo NUESTRO que es regenerable y (c) vuelve a medir.
+fase_espacio() {
+  say "=== 0/5 espacio: cuanto hay y quien lo ocupa ==="
+  _libre_mb() {
+    _kb=$(df -k "$1" 2>/dev/null | tail -1 | awk '{print $4}')
+    case "$_kb" in ''|*[!0-9]*) echo 0 ;; *) echo $((_kb / 1024)) ;; esac
+  }
+  _libre=$(_libre_mb "$PREFIX")
+  echo "  libres en $PREFIX: $_libre MB"
+  echo "  libres en /data: $(_libre_mb /data) MB"
+  if [ "$_libre" -ge 50 ]; then
+    echo "  hay sitio: no hace falta podar nada"
+    return 0
+  fi
+  echo "  POCO ESPACIO: se poda lo nuestro que es REGENERABLE"
+  # Los mayores del prefijo (para que se vea quien ocupa).
+  for _d in "$PREFIX"/*; do
+    [ -e "$_d" ] || continue
+    _k=$(du -sk "$_d" 2>/dev/null | cut -f1)
+    [ -n "$_k" ] && echo "    $(printf '%8s' "$_k") KB  $_d"
+  done | sort -rn | head -8
+  # 1) Los caches REGENERABLES (el supervisor ya los poda por antiguedad:
+  #    aqui se podan enteros porque sin sitio no arranca nada).
+  for _d in "$PREFIX/dex" "$PREFIX/sync_snap"; do
+    [ -d "$_d" ] || continue
+    _k=$(du -sk "$_d" 2>/dev/null | cut -f1)
+    rm -rf "$_d"/* 2>/dev/null
+    echo "    podado $_d ($_k KB: DEX/snapshots regenerables)"
+  done
+  # 2) El respaldo del binario (.prev): lo recrea el instalador.
+  if [ -f "$PREFIX/megadaemon-core.prev" ]; then
+    _k=$(du -sk "$PREFIX/megadaemon-core.prev" 2>/dev/null | cut -f1)
+    rm -f "$PREFIX/megadaemon-core.prev" 2>/dev/null
+    echo "    borrado el respaldo .prev ($_k KB: lo recrea el instalador)"
+  fi
+  # 3) Los logs rotados viejos (el actual se deja: es el diagnostico).
+  for _l in /sdcard/megadaemon-logs/megadaemon.log.[2-9]; do
+    [ -f "$_l" ] && rm -f "$_l" 2>/dev/null
+  done
+  _libre=$(_libre_mb "$PREFIX")
+  echo "  libres ahora: $_libre MB"
+  if [ "$_libre" -lt 50 ]; then
+    warn "  siguen faltando sitio: lo que ocupa el disco es de OTRO (la app, Magisk, el daemon)"
+    warn "  el instalador no podra extraer el bundle: revisa 'du -sk /data/*' como root"
+  fi
+  return 0
 }
 
 # --- 1/5 INSTALAR Y ACTUALIZAR ---------------------------------------------
@@ -309,6 +366,7 @@ if [ "$MD_LIB_ONLY" = "1" ]; then
   return 0 2>/dev/null || exit 0
 fi
 
+fase_espacio
 fase_instalar
 fase_parar
 fase_limpiar
