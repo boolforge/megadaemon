@@ -1140,6 +1140,26 @@ espacio_libre_mb() {
   echo $(( e_kb / 1024 ))
 }
 
+# Libera espacio NUESTRO y REGENERABLE (nunca toca lo del usuario).
+# MEDIDO (2026-11-28, movil): 0 MB libres => el bundle no extrae => nada se
+# instala.  Se podan los caches que el daemon regenera (los DEX decompilados y
+# los snapshots de conversaciones) y el respaldo del binario (.prev, que el
+# instalador recrea).
+_libera_espacio() {
+  for d in "$PREFIX/dex" "$PREFIX/sync_snap"; do
+    [ -d "$d" ] || continue
+    _k=$(r "du -sk '$d' 2>/dev/null" | tail -1 | awk '{print $1}')
+    r "rm -rf '$d'/* 2>/dev/null" >/dev/null
+    say "  podado $d (${_k:-?} KB: se regeneran solos)"
+  done
+  if [ -f "$PREFIX/megadaemon-core.prev" ]; then
+    _k=$(r "du -sk '$PREFIX/megadaemon-core.prev' 2>/dev/null" | tail -1 | awk '{print $1}')
+    r "rm -f '$PREFIX/megadaemon-core.prev' 2>/dev/null" >/dev/null
+    say "  borrado el respaldo .prev (${_k:-?} KB: lo recrea la instalacion)"
+  fi
+  return 0
+}
+
 # ¿Hay token de GitHub (0600) en las rutas habituales?  NUNCA se imprime.
 token_github_ruta() {
   for t in "$PREFIX/.gh_token" "$PREFIX/github.token" \
@@ -1439,9 +1459,22 @@ instalar() {
   # ANTES de descargar 13 MB.
   ESPACIO=$(espacio_libre_mb)
   if [ "$ESPACIO" -lt 50 ]; then
-    warn "quedan $ESPACIO MB libres en $PREFIX: el bundle son 13 MB y el daemon necesita mas"
-    warn "libera espacio (o borra releases viejos) y reintenta"
-    informe_paso "espacio" false "$ESPACIO MB libres"
+    # MEDIDO (2026-11-28, movil): con 0 MB libres el `tar` del bundle NO
+    # extrajo nada => la instalacion se quedo a medias y el movil se quedo con
+    # el binario viejo (sin avisar de por que).  Antes de descargar los 13 MB se poda lo
+    # NUESTRO que es regenerable y se vuelve a medir.
+    warn "quedan $ESPACIO MB libres en $PREFIX: el bundle son 13 MB (y ~40 al extraerlo)"
+    _libera_espacio
+    ESPACIO=$(espacio_libre_mb)
+    if [ "$ESPACIO" -lt 50 ]; then
+      warn "siguen quedando $ESPACIO MB libres: lo que ocupa el disco es de OTRO"
+      warn "  (la app, Magisk, el daemon).  Los mayores de $PREFIX:"
+      r "du -sk '$PREFIX'/* 2>/dev/null | sort -rn | head -5" | sed 's/^/    /'
+      informe_paso "espacio" false "$ESPACIO MB libres"
+      die "no hay sitio para instalar (hacen falta 50 MB): libera espacio y reintenta"
+    fi
+    say "espacio: $ESPACIO MB libres en $PREFIX (tras podar)"
+    informe_paso "espacio" true "$ESPACIO MB libres"
   else
     say "espacio: $ESPACIO MB libres en $PREFIX"
     informe_paso "espacio" true "$ESPACIO MB libres"
