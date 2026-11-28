@@ -113,3 +113,86 @@ caso_e_02_el_restaurador_cuenta_el_pastel_de_procesos() {
   comprobar "el keeper se ve" \
     [ "$(pids_del_rol '97-megadaemon-keeper\.sh$' | wc -l | tr -d ' ')" = "3" ]
 }
+
+# --- E3) el verificador NO cuenta los ENVOLTORIOS como el rol --------------
+# MEDIDO (2026-11-28, movil): el restaurador decia "1 supervisor" y el
+# verificador "3" => no era multiplicacion: `setsid nohup sh <canonico>` y
+# `sh -c <canonico>` llevan el rol en su argv pero son el LANZADOR.
+caso_e_03_el_verificador_no_cuenta_los_envoltorios() {
+  local VP="$L/veri"
+  local VS="$L/veri/svc"
+  local VF="$L/veri/proc"
+  rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF"
+  # El supervisor REAL (argv = la ruta canonica del lab).
+  mkdir -p "$VF/100"
+  printf 'sh\0%s\0' "$VS/99-megadaemon.sh" > "$VF/100/cmdline"
+  # Dos ENVOLTORIOS del mismo supervisor: NO son el supervisor.
+  mkdir -p "$VF/101"
+  printf 'setsid\0nohup\0sh\0%s\0' "$VS/99-megadaemon.sh" > "$VF/101/cmdline"
+  mkdir -p "$VF/102"
+  printf 'sh\0-c\0sh %s\0' "$VS/99-megadaemon.sh" > "$VF/102/cmdline"
+  # La copia .bak-50k: tampoco es el canonico.
+  mkdir -p "$VF/103"
+  printf 'sh\0%s\0' "$VS/99-megadaemon.sh.bak-50k" > "$VF/103/cmdline"
+  # El resto de roles, uno cada uno.
+  mkdir -p "$VF/104"
+  printf 'sh\0%s\0' "$VS/97-megadaemon-keeper.sh" > "$VF/104/cmdline"
+  mkdir -p "$VF/105"
+  printf 'sh\0%s\0' "$VS/tunnel-watchdog.sh" > "$VF/105/cmdline"
+  mkdir -p "$VF/106"
+  printf 'cloudflared\0tunnel\0' > "$VF/106/cmdline"
+  mkdir -p "$VF/107"
+  printf '%s\0' "$VP/megadaemon-core" > "$VF/107/cmdline"
+  for f in 99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-adb-tcp.sh; do
+    echo "sh" > "$VS/$f"
+  done
+  printf 'https://abc-def.trycloudflare.com' > "$VP/tunnel.url"
+  : > "$L/veri.log"
+
+  MD_PREFIX="$VP" MD_SVC="$VS" MD_PROC="$VF" MD_LOG="$L/veri.log" \
+    sh "$RAIZ/tools/verificar-movil-dentro.sh" > "$L/veri.salida" 2>&1
+
+  if grep -q '\[FALLA\]     supervisor: ' "$L/veri.salida"; then
+    mal "el verificador cuenta los envoltorios como supervisores"
+  else
+    ok "el verificador NO cuenta los envoltorios como supervisor"
+  fi
+  if grep -q '\[PASA\]      supervisor: 1 proceso' "$L/veri.salida"; then
+    ok "el verificador ve 1 solo supervisor"
+  else
+    mal "el verificador no ve 1 solo supervisor"
+  fi
+  if grep -q 'el supervisor vivo es el canónico' "$L/veri.salida"; then
+    ok "el verificador reconoce al supervisor canónico"
+  else
+    mal "el verificador NO reconoce al supervisor canónico"
+  fi
+}
+
+# --- E4) el verificador LISTA los procesos (para pegar y diagnosticar) ------
+caso_e_04_el_verificador_lista_los_procesos_del_stack() {
+  local VP="$L/veri2"
+  local VS="$L/veri2/svc"
+  local VF="$L/veri2/proc"
+  rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF"
+  mkdir -p "$VF/200"
+  printf 'sh\0%s\0' "$VS/99-megadaemon.sh" > "$VF/200/cmdline"
+  mkdir -p "$VF/201"
+  printf '%s\0' "$VP/megadaemon-core" > "$VF/201/cmdline"
+  echo "sh" > "$VS/99-megadaemon.sh"
+  : > "$L/veri2.log"
+
+  MD_PREFIX="$VP" MD_SVC="$VS" MD_PROC="$VF" MD_LOG="$L/veri2.log" \
+    sh "$RAIZ/tools/verificar-movil-dentro.sh" > "$L/veri2.salida" 2>&1
+
+  if grep -q "supervisor  pid=200" "$L/veri2.salida"; then
+    ok "el verificador lista el supervisor con su PID"
+  else
+    mal "el verificador NO lista el supervisor con su PID"
+  fi
+  if grep -q "daemon      pid=201" "$L/veri2.salida"; then
+    ok "el verificador lista el daemon con su PID"
+  else
+    mal "el verificador NO lista el daemon con su PID"
+  fi
+}

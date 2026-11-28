@@ -32,25 +32,35 @@
 #   curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/verificar-movil-dentro.sh -o $HOME/verificar.sh
 #   su -mm -c "sh $HOME/verificar.sh"
 #
-# MEDIDO (2026-11-28): el shell de Android no trae `curl`/`wget`/`pgrep`/
-# `sha256sum`; aquí no se usa ninguno de los cuatro.  Los puertos se leen de
-# `/proc/net/tcp` con `awk` y los procesos de `/proc/<pid>/cmdline` elemento a
-# elemento (la ruta canónica como PREFIJO no basta: la copia `.bak-50k` la
-# tiene y por eso se compara el elemento ENTERO, no una subcadena).
+# MEDIDO (2026-11-28, móvil): el shell de Android NO trae `curl`/`wget`/
+# `pgrep`/`sha256sum`; este script no usa ninguno de los cuatro.  Los puertos
+# se leen de `/proc/net/tcp` con `awk` y los procesos de `/proc/<pid>/cmdline`
+# elemento a elemento (la ruta canónica como PREFIJO no basta: la copia
+# `.bak-50k` la tiene y por eso se compara el elemento ENTERO).
+#
+# MEDIDO (2026-11-28, móvil, 2ª vuelta): los ENVOLTORIOS (`setsid nohup sh …`,
+# `sh -c …`) NO son el rol: son el lanzador.  Contarlos como el rol daba
+# "3 supervisores" fantasma (el supervisor real era 1).  Ahora se excluyen.
+#
+# MEDIDO (2026-11-28, móvil, 2ª vuelta): `printf '%s' "$json"` con el
+# diagnóstico ENTERO reventaba con "Argument list too long" (el JSON lleva los
+# logs de la app: cientos de KB).  Ahora el diagnóstico circula por tubería y
+# nunca se guarda entero en una variable.
 # ===========================================================================
 set -u
 
-PREFIX=/data/adb/megadaemon
-SVC=/data/adb/service.d
-STATE="$PREFIX/state"
-LOG=/sdcard/megadaemon.log
+PREFIX="${MD_PREFIX:-/data/adb/megadaemon}"
+SVC="${MD_SVC:-/data/adb/service.d}"
+STATE="${MD_STATE:-$PREFIX/state}"
+LOG="${MD_LOG:-/sdcard/megadaemon.log}"
+PROC="${MD_PROC:-/proc}"
 CANON="$SVC/99-megadaemon.sh"
-PROC=/proc
 
 OK=0
 FALLO=0
 SINDATOS=0
 TOTAL=0
+DETALLE=""
 
 if [ "$(id -u)" != "0" ]; then
   echo "necesita ROOT: su -mm -c \"sh $0\"" >&2
@@ -68,12 +78,12 @@ res() {
 }
 
 # --- una sola pasada por /proc ----------------------------------------------
-# MEDIDO (2026-11-28): la primera versión counts un rol por pasada y con
+# MEDIDO (2026-11-28): la primera versión contaba un rol por pasada y con
 # `cat|tr|grep` por proceso => 3 forks x N procesos x 5 roles.  En el móvil
 # (cientos de procesos) eso son miles de forks: lento.  Ahora se hace UNA
 # pasada y las comparaciones son del shell (sin fork).
 C_SUP=0; C_KEE=0; C_WAT=0; C_CFL=0; C_DAE=0
-P_SUP=""; P_CANON=""
+P_SUP=""; SUP_CANONICO=0
 
 argv_de() { tr '\000' '\n' < "$PROC/$1/cmdline" 2>/dev/null; }
 
@@ -83,24 +93,53 @@ contar_roles() {
     [ -e "$_p/cmdline" ] || continue
     _argv=$(tr '\000' '\n' < "$_p/cmdline" 2>/dev/null)
     [ -n "$_argv" ] || continue
-    # Con IFS=salto de línea, `for` parte el argv por ELEMENTOS y no por
-    # espacios: un elemento con espacios no se rompe en varios.
     _ifs=$IFS
     IFS='
 '
+    _es_sup=0; _es_kee=0; _es_wat=0; _es_cfl=0; _es_dae=0; _es_canon=0
+    _cmd=""
+    _envoltorio=0
+    _primero=1
     for _e in $_argv; do
+      # MEDIDO (2026-11-28, movil): `setsid nohup sh /ruta` y `sh -c /ruta`
+      # llevan el rol en su argv pero NO son el rol: son el lanzador.
+      if [ "$_primero" = "1" ]; then
+        case "${_e##*/}" in
+          setsid|nohup|su|env|timeout) _envoltorio=1 ;;
+        esac
+        _primero=0
+      fi
+      [ "$_e" = "-c" ] && _envoltorio=1
       case "${_e##*/}" in
-        99-megadaemon.sh)        C_SUP=$((C_SUP + 1)); [ -z "$P_SUP" ] && P_SUP=$_pid ;;
-        97-megadaemon-keeper.sh) C_KEE=$((C_KEE + 1)) ;;
-        tunnel-watchdog.sh)      C_WAT=$((C_WAT + 1)) ;;
-        cloudflared)             C_CFL=$((C_CFL + 1)) ;;
-        megadaemon-core)         C_DAE=$((C_DAE + 1)) ;;
+        99-megadaemon.sh)        _es_sup=1 ;;
+        97-megadaemon-keeper.sh) _es_kee=1 ;;
+        tunnel-watchdog.sh)      _es_wat=1 ;;
+        cloudflared)             _es_cfl=1 ;;
+        megadaemon-core)         _es_dae=1 ;;
       esac
       # El supervisor CANÓNICO es el que tiene este elemento ENTERO (la copia
       # .bak-50k tiene la ruta canónica como PREFIJO, no como elemento).
-      [ "$_e" = "$CANON" ] && P_CANON=$_pid
+      [ "$_e" = "$CANON" ] && _es_canon=1
+      _cmd="$_cmd ${_e##*/}"
     done
     IFS=$_ifs
+    [ "$_envoltorio" = "1" ] && continue
+    _cmd=$(printf '%s' "$_cmd" | sed 's/^ *//')
+    if [ "$_es_sup" = "1" ]; then
+      C_SUP=$((C_SUP + 1))
+      P_SUP="$_pid"
+      [ "$_es_canon" = "1" ] && SUP_CANONICO=1
+      DETALLE="$DETALLE
+    supervisor  pid=$_pid  $_cmd"
+    fi
+    [ "$_es_kee" = "1" ] && C_KEE=$((C_KEE + 1)) && DETALLE="$DETALLE
+    keeper      pid=$_pid  $_cmd"
+    [ "$_es_wat" = "1" ] && C_WAT=$((C_WAT + 1)) && DETALLE="$DETALLE
+    watchdog    pid=$_pid  $_cmd"
+    [ "$_es_cfl" = "1" ] && C_CFL=$((C_CFL + 1)) && DETALLE="$DETALLE
+    cloudflared pid=$_pid  $_cmd"
+    [ "$_es_dae" = "1" ] && C_DAE=$((C_DAE + 1)) && DETALLE="$DETALLE
+    daemon      pid=$_pid  $_cmd"
   done
 }
 
@@ -136,49 +175,61 @@ else
 fi
 
 # --- 2..6) un proceso de cada rol ------------------------------------------
-if [ "$C_SUP" = "1" ]; then
-  res PASA "supervisor: 1 proceso"
-elif [ "$C_SUP" = "0" ]; then
-  res FALLA "supervisor: NINGUN proceso"
-else
-  res FALLA "supervisor: $C_SUP procesos (duplicados)"
-fi
-if [ "$C_KEE" = "1" ]; then
-  res PASA "keeper: 1 proceso"
-elif [ "$C_KEE" = "0" ]; then
-  res FALLA "keeper: NINGUN proceso"
-else
-  res FALLA "keeper: $C_KEE procesos (duplicados)"
-fi
-if [ "$C_WAT" = "1" ]; then
-  res PASA "watchdog: 1 proceso"
-elif [ "$C_WAT" = "0" ]; then
-  res FALLA "watchdog: NINGUN proceso"
-else
-  res FALLA "watchdog: $C_WAT procesos (duplicados)"
-fi
-if [ "$C_CFL" = "1" ]; then
-  res PASA "cloudflared: 1 proceso"
-elif [ "$C_CFL" = "0" ]; then
-  res FALLA "cloudflared: NINGUN proceso"
-else
-  res FALLA "cloudflared: $C_CFL procesos (duplicados)"
-fi
-if [ "$C_DAE" = "1" ]; then
-  res PASA "daemon: 1 proceso"
-elif [ "$C_DAE" = "0" ]; then
-  res FALLA "daemon: NINGUN proceso"
-else
-  res FALLA "daemon: $C_DAE procesos (duplicados)"
-fi
+for _rol in sup keeper watchdog cloudflared daemon; do
+  case "$_rol" in
+    sup)      _n="$C_SUP"; _que="supervisor" ;;
+    keeper)   _n="$C_KEE"; _que="keeper" ;;
+    watchdog) _n="$C_WAT"; _que="watchdog" ;;
+    cloudflared) _n="$C_CFL"; _que="cloudflared" ;;
+    *)        _n="$C_DAE"; _que="daemon" ;;
+  esac
+  if [ "$_n" = "1" ]; then
+    res PASA "$_que: 1 proceso"
+  elif [ "$_n" = "0" ]; then
+    res FALLA "$_que: NINGUN proceso"
+  else
+    res FALLA "$_que: $_n procesos (duplicados)"
+  fi
+done
+
+# --- 6a) los ficheros de PID del stack (¿dice el keeper la verdad?) --------
+# MEDIDO (2026-11-28, movil): el keeper decide si el supervisor vive por el
+# FICHERO DE PID; si ese fichero apunta a un PID muerto, el keeper relanza =>
+# multiplicacion.  Aqui se ve si el fichero y la realidad coinciden.
+_pidfile_estado() {
+  # $1 = etiqueta, $2 = fichero de PID
+  _f="$2"
+  if [ ! -f "$_f" ]; then
+    echo "    $1: sin fichero de PID ($_f)"
+    return
+  fi
+  _pid=$(tr -dc '0-9' < "$_f" 2>/dev/null)
+  if [ -z "$_pid" ]; then
+    echo "    $1: fichero de PID VACIO ($_f)"
+  elif [ -d "$PROC/$_pid" ]; then
+    echo "    $1: pid=$_pid VIVO ($_f)"
+  else
+    echo "    $1: pid=$_pid MUERTO ($_f)  <-- el guardian va a relanzar"
+  fi
+}
+echo "  ficheros de PID del stack:"
+_pidfile_estado supervisor "$PREFIX/supervisor.pid"
+_pidfile_estado keeper    "$PREFIX/keeper.pid"
 
 # --- 6b) el supervisor vivo es el CANÓNICO (elemento a elemento) -----------
 if [ -z "$P_SUP" ]; then
   res SINDATOS "no hay supervisor vivo: no se puede decir cuál es el canónico"
-elif [ -n "$P_CANON" ] && [ "$P_CANON" = "$P_SUP" ]; then
+elif [ "$SUP_CANONICO" = "1" ]; then
   res PASA "el supervisor vivo es el canónico ($CANON)"
 else
-  res FALLA "el supervisor vivo NO es el canónico: $(argv_de "$P_SUP" | tr '\n' ' ')"
+  res FALLA "el supervisor vivo NO es el canónico (pid $P_SUP)"
+fi
+
+# --- los procesos que hemos visto (para pegar y diagnosticar) --------------
+if [ -n "$DETALLE" ]; then
+  echo ""
+  echo "  procesos del stack:"
+  printf '%s\n' "$DETALLE"
 fi
 
 # --- 7..9) puertos ----------------------------------------------------------
@@ -210,33 +261,47 @@ case "$_url" in
 esac
 
 # --- 11) el log no anuncia el túnel legacy --------------------------------
+# MEDIDO (2026-11-28, móvil): el log ACUMULA (1325 avisos antiguos) ⇒ contar
+# todo el fichero no dice nada del AHORA.  Se mira sólo la cola (las 200
+# últimas líneas): lo que importa es si el túnel legacy sigue CAYENDO.
 if [ -r "$LOG" ]; then
-  _legacy=$(grep -c 'mcp-legacy caido' "$LOG" 2>/dev/null | tr -d ' ')
+  _legacy=$(tail -200 "$LOG" 2>/dev/null | grep -c 'mcp-legacy caido' | tr -d ' ')
+  _legacy_total=$(grep -c 'mcp-legacy caido' "$LOG" 2>/dev/null | tr -d ' ')
   if [ "${_legacy:-0}" = "0" ]; then
-    res PASA "el log no anuncia el túnel legacy (0 apariciones)"
+    res PASA "el log no anuncia el túnel legacy en las últimas 200 líneas (historiales: ${_legacy_total:-?})"
   else
-    res FALLA "el log anuncia el túnel legacy $_legacy vez/veces"
+    res FALLA "el túnel legacy sigue cayendo: $_legacy vez/veces en las últimas 200 líneas (historiales: ${_legacy_total:-?})"
   fi
 else
   res SINDATOS "no se puede leer $LOG"
 fi
 
 # --- 12/13) la base de la instancia ----------------------------------------
+# MEDIDO (2026-11-28, móvil): el esquema se aplica AL ABRIR el store ACP o al
+# escribir en el tablón ⇒ en un móvil recién instalado el `board.sqlite` puede
+# existir VACÍO (sin tablas) y eso NO es un fallo: es que aún no se ha
+# creado ninguna sesión (doc §7.3).  FALLA sólo si hay ALGUNAS tablas pero no
+# todas (esquema a medias = problema de verdad).
 _db="$STATE/board.sqlite"
 if [ -s "$_db" ]; then
   res PASA "board.sqlite existe ($(wc -c < "$_db" | tr -d ' ') B)"
   _faltan=""
+  _hay=0
   for _t in sessions messages message_nodes subagent_heads tool_call_state \
            prompt_history rendered_commits live_row_times session_window_tools \
            app_state; do
-    if ! grep -qa "$_t" "$_db" 2>/dev/null && ! grep -q "$_t" "$_db" 2>/dev/null; then
+    if grep -qa "$_t" "$_db" 2>/dev/null || grep -q "$_t" "$_db" 2>/dev/null; then
+      _hay=$((_hay + 1))
+    else
       _faltan="$_faltan $_t"
     fi
   done
-  if [ -z "$_faltan" ]; then
+  if [ "$_hay" = "10" ]; then
     res PASA "board.sqlite tiene las 10 tablas medidas"
+  elif [ "$_hay" = "0" ]; then
+    res SINDATOS "board.sqlite sin tablas todavía: es que no se ha creado ninguna sesión ACP (doc §7.3: crea una sesión y vuelve a mirar)"
   else
-    res FALLA "board.sqlite sin tablas:$_faltan"
+    res FALLA "board.sqlite con el esquema A MEDIAS: $_hay/10 tablas (faltan:$_faltan)"
   fi
 else
   res FALLA "no existe $_db (o está vacío): el binario es viejo"
@@ -255,13 +320,33 @@ else
 fi
 
 # --- 15/16) lo que el daemon dice de sí mismo ------------------------------
-_djson=$(MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" \
-         "$PREFIX/megadaemon-core" diagnostico --json 2>/dev/null | tr -d '\r\n')
-case "$_djson" in
-  \{*\}) res PASA "el daemon responde al diagnóstico" ;;
-  *) res FALLA "el daemon NO responde al diagnóstico (¿binario viejo?)" ;;
-esac
-_desf=$(printf '%s' "$_djson" | grep -o '"desfasados":[0-9]*' | head -1 | cut -d: -f2)
+# MEDIDO (2026-11-28, móvil): el diagnóstico entero lleva los logs de la app
+# (cientos de KB) => `printf '%s' "$json"` revienta con "Argument list too
+# long".  Ahora circula por tubería: nunca se guarda entero.
+_diag_cmd="MEGADAEMON_PREFIX='$PREFIX' MEGADAEMON_STATE_DIR='$STATE' '$PREFIX/megadaemon-core' diagnostico --json 2>/dev/null"
+# El temporal: se busca un directorio de verdad (en el móvil, el de Termux
+# puede no existir para root) y si no hay ninguno, la comprobación se
+# salta (SIN DATOS) en vez de reventar.
+_diag_tmp=""
+for _d in "${TMPDIR:-}" /data/local/tmp /tmp; do
+  if [ -n "$_d" ] && [ -d "$_d" ] && [ -w "$_d" ]; then
+    _diag_tmp="$_d/md-diag.$$"
+    break
+  fi
+done
+if [ -z "$_diag_tmp" ]; then
+  res SINDATOS "no hay directorio temporal escribible: no se puede pedir el diagnóstico"
+  _desf=""
+else
+  sh -c "$_diag_cmd" > "$_diag_tmp" 2>/dev/null
+  if head -c 1 "$_diag_tmp" 2>/dev/null | grep -q '{'; then
+    res PASA "el daemon responde al diagnóstico"
+  else
+    res FALLA "el daemon NO responde al diagnóstico (¿binario viejo?)"
+  fi
+  _desf=$(grep -o '"desfasados":[0-9]*' "$_diag_tmp" 2>/dev/null | head -1 | cut -d: -f2)
+  rm -f "$_diag_tmp" 2>/dev/null
+fi
 if [ -z "$_desf" ]; then
   res SINDATOS "el daemon no informa de builds desfasados"
 elif [ "$_desf" = "0" ]; then
@@ -309,6 +394,38 @@ elif [ -n "$_mem" ]; then
   res FALLA "memoria disponible: sólo $((_mem / 1024)) MB"
 else
   res SINDATOS "no se puede leer la memoria"
+fi
+
+# --- 19) EL DISCO (medido 2026-11-28: 0 MB libres y el bundle NO installs) --
+# MEDIDO (2026-11-28, móvil): `quedan 0 MB libres en /data/adb/megadaemon` =>
+# el `tar` del bundle no extrajo nada y la instalación se quedó a medias.  Sin
+# saber QUÉ se come el disco no hay arreglo posible, así que aquí se dice.
+_kb=$(df -k "$PREFIX" 2>/dev/null | tail -1 | awk '{print $4}')
+case "$_kb" in
+  ''|*[!0-9]*) res SINDATOS "no se puede leer el espacio de $PREFIX" ;;
+  *)
+    _mb=$((_kb / 1024))
+    if [ "$_mb" -lt 50 ]; then
+      res FALLA "espacio en $PREFIX: sólo $_mb MB libres (el bundle son 13 MB: no se instala)"
+    else
+      res PASA "espacio en $PREFIX: $_mb MB libres"
+    fi ;;
+esac
+echo "  lo que ocupa el prefijo (los 8 mayores):"
+ls -lS "$PREFIX" 2>/dev/null | head -9 | sed 's/^/    /'
+for _d in "$STATE" "$STATE/uploads" "$STATE/extracted"; do
+  [ -d "$_d" ] && echo "    $_d: $(du -sk "$_d" 2>/dev/null | awk '{print $1}') KB"
+done
+
+# --- 20) TOP DE CPU (para entender la carga) -------------------------------
+# MEDIDO (2026-11-28, movil): load1=32 con 5789 hilos => hay que saber QUIEN
+# carga el movil.  `top` existe en toybox (-b -n 1 -m N) y en procps (-b -n 1
+# -m N), asi que la misma llamada vale para los dos.
+if command -v top >/dev/null 2>&1; then
+  echo "  top de CPU (8 procesos):"
+  top -b -n 1 -m 8 2>/dev/null | head -12 | sed 's/^/    /'
+else
+  res SINDATOS "no hay `top`: no se puede ver quien carga el movil"
 fi
 
 # --- veredicto --------------------------------------------------------------
