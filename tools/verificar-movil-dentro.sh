@@ -452,15 +452,13 @@ fi
 # MEDIDO (2026-11-28, móvil): `quedan 0 MB libres en /data/adb/megadaemon` =>
 # el `tar` del bundle no extrajo nada y la instalación se quedó a medias.  Sin
 # saber QUÉ se come el disco no hay arreglo posible, así que aquí se dice.
-# MEDIDO (2026-11-29): se parsea df por la LINEA cuyo ultimo campo es el
-# punto de montaje (nunca por "la ultima linea": cualquier ruido la rompe).
+# MEDIDO (2026-11-29, movil): se parsea df por la PRIMERA linea de DATOS (4+
+# campos y $4 numerico) y NUNCA por "la ultima linea": el shell de Android
+# (mksh) escribe "fc: history functions not available" al salir de cada
+# subshell y ese RUIDO se colaba como ultima linea => "0 MB libres" con 32 GB
+# de verdad.
 _dfout=$(df -k "$PREFIX" 2>/dev/null)
-_kb=$(printf '%s\n' "$_dfout" | awk -v m="$PREFIX" '$NF == m {print $4; exit}')
-case "$_kb" in
-  ''|*[!0-9]*)
-    _kb=$(printf '%s\n' "$_dfout" | awk 'NR > 1 && NF >= 4 {print $4}' | tail -1)
-    ;;
-esac
+_kb=$(printf '%s\n' "$_dfout" | awk 'NF >= 6 && $5 ~ /%$/ && $6 ~ /^\// && $4 ~ /^[0-9]+$/ {print $4; exit}')
 case "$_kb" in
   ''|*[!0-9]*) res SINDATOS "no se puede leer el espacio de $PREFIX" ;;
   *)

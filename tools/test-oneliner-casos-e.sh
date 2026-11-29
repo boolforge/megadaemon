@@ -405,8 +405,12 @@ caso_g_03_el_script_unico_no_dice_cero_mb() {
   cat > "$BD/df" <<EOF
 #!/bin/sh
 echo "Filesystem 1K-blocks Used Available Use% Mounted on"
-echo "/dev/block/dm-5 100000 20000 80000 25% $VP"
+# El ruido DELANTE y DETRAS: la linea de DATOS de df es la que tiene 6
+# campos, el campo 5 con "%" y el 6 una ruta => el ruido no puede hacer de
+# ella.  OJO: heredoc SIN comillas => los $ hay que escaparlos.
 echo "shell history functions 0 0 0"
+echo "/dev/block/dm-5 100000 20000 80000 25% $VP"
+echo "/data/adb/megadaemon/state/oneliner.sh[1984]: fc: history functions not available"
 EOF
   chmod 755 "$BD/df"
   : > "$L/g3.log"

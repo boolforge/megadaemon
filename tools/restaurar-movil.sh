@@ -180,16 +180,18 @@ descargar() {
 fase_espacio() {
   say "=== 0/5 espacio: cuanto hay y quien lo ocupa ==="
   _libre_mb() {
-    # MEDIDO (2026-11-28, movil): se busca la LINEA de df cuyo ultimo campo
-    # es el punto de montaje y, si no esta, la ultima linea con 4 campos
-    # (no "la ultima linea" a pelo: cualquier ruido la rompe).
+    # MEDIDO (2026-11-28, movil): se buscaba la LINEA de df cuyo ultimo campo
+    # es el punto de montaje.
+    # MEDIDO (2026-11-29, movil): eso NO BASTABA.  El shell de Android (mksh)
+    # escribe "fc: history functions not available" al salir de cada subshell
+    # y ese RUIDO entra en la salida => "la ultima linea" era el ruido => 0 MB
+    # con 32 GB libres.  Ahora se toma la PRIMERA linea de DATOS de df (4+
+    # campos y $4 numerico) y NUNCA la ultima.
     _out=$(df -k "$1" 2>/dev/null)
-    _kb=$(printf '%s\n' "$_out" | awk -v m="$1" '$NF == m {print $4; exit}')
-    case "$_kb" in ''|*[!0-9]*)
-      _kb=$(printf '%s\n' "$_out" | awk 'NR > 1 && NF >= 4 {print $4}' | tail -1)
-      ;;
-    esac
-    case "$_kb" in ''|*[!0-9]*) echo 0 ;; *) echo $((_kb / 1024)) ;; esac
+    _kb=$(printf '%s\n' "$_out" | awk 'NF >= 6 && $5 ~ /%$/ && $6 ~ /^\// && $4 ~ /^[0-9]+$/ {print $4; exit}')
+    # MEDIDO (2026-11-29): si no se puede MEDIR se dice "?" (no "0 MB"), que
+    # es lo que hacia creer que el movil estaba sin disco.
+    case "$_kb" in ''|*[!0-9]*) echo "?" ;; *) echo $((_kb / 1024)) ;; esac
   }
   _libre=$(_libre_mb "$PREFIX")
   echo "  libres en $PREFIX: $_libre MB"

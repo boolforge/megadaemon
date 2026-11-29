@@ -849,3 +849,62 @@ caso_b_37_el_supervisor_canonico_se_queda() {
     comprobar "$f sigue en service.d" test -f "$SVC/$f"
   done
 }
+
+# --- B38 ---------------------------------------------------------------------
+# Qué prueba: el instalador NO se niega a instalar porque el `df` diga 0 MB
+#            cuando el shell mete RUIDO en su salida.
+# Por qué importa: MEDIDO (2026-11-29, movil, 4a vuelta) el shell de Android
+#            (mksh) escribe "fc: history functions not available" al salir de
+#            cada subshell; ese texto entra en la SALIDA de las substituciones
+#            de comando, y como la medida cogia "la ultima linea" de `df`,
+#            la ultima linea era el RUIDO => "0 MB libres" con 32 GB de
+#            verdad => "ERROR: no hay sitio para instalar (hacen falta 50 MB)"
+#            => el movil se quedaba con el binario VIEJO, sin instalar nada.
+# MEDIDO/NO MEDIDO: MEDIDO 2026-11-29 (laboratorio falso del banco).
+caso_b_38_el_instalador_no_dice_cero_mb_con_ruido() {
+  local kb=$(( 32681 * 1024 ))
+  rm -f "$TBR/df"
+  cat > "$TBR/df" <<EOF
+#!/bin/sh
+# df de mentira CON RUIDO: el shell de Android escribe esto al salir de cada
+# subshell y se cuela en la salida.
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+printf '/dev/fake $kb 1024 $kb 50%% /data/adb\n'
+printf 'shell history functions 0 0 0\n'
+printf '/data/adb/megadaemon/state/oneliner.sh[1984]: fc: history functions not available\n'
+exit 0
+EOF
+  chmod 755 "$TBR/df"
+  correr_instalador --instalar --sin-telemetria
+  no_salida_mensaje "el instalador NO dice que no hay sitio (el df trae ruido)" \
+    'no hay sitio para instalar'
+  salida_mensaje "el instalador midio el espacio real (32681 MB)" \
+    '32681 MB'
+}
+
+# --- B39 ---------------------------------------------------------------------
+# Qué prueba: si NO se puede MEDIR el espacio, el instalador NO se niega a
+#            instalar (que sea el `tar` quien diga la verdad).
+# Por qué importa: MEDIDO (2026-11-29, movil, 4a vuelta) la comprobacion de
+#            espacio devolvio "0 MB" con 32 GB de verdad y el instalador
+#            abortaba con "no hay sitio para instalar" => el movil se quedaba
+#            con el binario VIEJO.  Con la medida no fiable, la instalacion
+#            debe INTENTARSE igual.
+# MEDIDO/NO MEDIDO: MEDIDO 2026-11-29 (laboratorio falso del banco).
+caso_b_39_si_no_se_puede_medir_el_espacio_se_instala_igual() {
+  rm -f "$TBR/df"
+  cat > "$TBR/df" <<EOF
+#!/bin/sh
+# df de mentira que NO devuelve nada: la medida es imposible.
+exit 0
+EOF
+  chmod 755 "$TBR/df"
+  correr_instalador --instalar --sin-telemetria
+  no_salida_mensaje "el instalador NO dice que no hay sitio (no se pudo medir)" \
+    'no hay sitio para instalar'
+  if existe "$PRE/megadaemon-core"; then
+    ok "el instalador instalo el binario (la medida no fiable no bloquea)"
+  else
+    mal "el instalador NO instalo el binario (la medida no fiable bloqueo)"
+  fi
+}

@@ -177,7 +177,7 @@ modo_doctor() {
     r "'$DAEMON' doctor" 2>/dev/null || true
     return 1
   fi
-  say "nucleo forense: $(r "wc -c < '$DOC'" | tr -d ' \r\n') B"
+  say "nucleo forense: $(r "wc -c < '$DOC'" | head -1 | tr -d ' \r\n') B"
   if [ "$MODO" = "reconectar" ]; then
     say "--- reconexion (relanza tunel/daemon si hacen falta) ---"
     r "'$DOC' reconectar --apply --espera 30" 2>&1
@@ -629,7 +629,7 @@ verificar_movil() {
   VERIFICACIONES_FALLO=0
   VERIFICACIONES_SIN_DATOS=0
   VERIFICACIONES_TOTAL=0
-  _djson=$(r "'$DAEMON' diagnostico --json 2>/dev/null" | tr -d '\r\n')
+  _djson=$(r "'$DAEMON' diagnostico --json 2>/dev/null" | head -1 | tr -d '\r\n')
   _sup=$(printf '%s' "$_djson" | grep -o '"supervisores":[0-9]*' | head -1 | cut -d: -f2)
   _pt=$(printf '%s' "$_djson" | grep -o '"puertos":{[^}]*}' | head -1)
   _desfasados=$(printf '%s' "$_djson" | grep -o '"desfasados":[0-9]*' | head -1 | cut -d: -f2)
@@ -715,7 +715,7 @@ verificar_movil() {
   #    `mcp-legacy` en bucle (12 reinicios/15 min medidos) => el pastel de
   #    puertos y la URL cambiando cada minuto.  El invariante real no es el
   #    log (puede conservar una mencion historica) sino que no haya URL.
-  _legacy_url=$(r "cat '$PREFIX/mcp_tunnel.url' 2>/dev/null" | tr -d '\r\n')
+  _legacy_url=$(r "cat '$PREFIX/mcp_tunnel.url' 2>/dev/null" | head -1 | tr -d '\r\n')
   if [ -z "$_legacy_url" ]; then
     say "  tunel legacy (8765): apagado (sin URL)"
     informe_paso "verif_legacy" true "sin URL"
@@ -729,7 +729,7 @@ verificar_movil() {
 
   # 6) el tunel web (el bueno) ha publicado su URL: sin esto no hay nada
   #    que pegar en el chat.
-  _web_url=$(r "cat '$PREFIX/tunnel.url' 2>/dev/null" | tr -d '\r\n')
+  _web_url=$(r "cat '$PREFIX/tunnel.url' 2>/dev/null" | head -1 | tr -d '\r\n')
   if [ -n "$_web_url" ]; then
     say "  tunel web: URL viva"
     informe_paso "verif_url" true "$_web_url"
@@ -822,7 +822,7 @@ autorreparar() {
   if [ "$listo" != "1" ] && ejecutable "$DOC"; then
     say "el tunel no responde: relanzando el stack con el nucleo forense"
     r "'$DOC' reconectar --apply --espera 30" 2>&1 | tail -n 8 | sed 's/^/    /'
-    U2=$(r "cat '$STATE/tunnel.url' 2>/dev/null" | tr -d '\r\n ')
+    U2=$(r "cat '$STATE/tunnel.url' 2>/dev/null" | head -1 | tr -d '\r\n ')
     if [ -z "$U2" ]; then
       U2=$(url_tunel_del_log "$LOGDIR/tunnel.log")
       [ -n "$U2" ] && r "printf '%s' '$U2' > '$STATE/tunnel.url' && chmod 644 '$STATE/tunnel.url'" >/dev/null
@@ -997,7 +997,7 @@ verificar_sha() {
     # y la comparación NUNCA cuadraba => en el móvil (sin `sha256sum`) el
     # instalador moría siempre con "el sha256 NO cuadra".  Ahora se quita
     # sólo el CR/LF y se coge el PRIMER campo.
-    real=$(r "'$DAEMON' hash '$f' 2>/dev/null" | tr -d '\r\n' | awk '{print $1}')
+    real=$(r "'$DAEMON' hash '$f' 2>/dev/null" | head -1 | tr -d '\r\n' | awk '{print $1}')
   fi
   [ -n "$real" ] || return 2
   [ "$esperado" = "$real" ] || return 1
@@ -1071,11 +1071,11 @@ contar_procesos() {
   # SANO (el `/health` respondia 200 y el watchdog logueaba "tunel vivo").
   # Ahora se cuenta COMO ROOT (los helpers `daemon_vivo` y los contadores
   # ya usaban `r`; aqui faltaba el counting).
-  CONTAR_DAEMONS=$(r "grep -lsa megadaemon-core /proc/[0-9]*/cmdline 2>/dev/null | wc -l" | tr -d ' \r\n')
-  CONTAR_SUP=$(r "grep -lsa 99-megadaemon.sh /proc/[0-9]*/cmdline 2>/dev/null | wc -l" | tr -d ' \r\n')
-  CONTAR_WD=$(r "grep -lsa tunnel-watchdog.sh /proc/[0-9]*/cmdline 2>/dev/null | wc -l" | tr -d ' \r\n')
+  CONTAR_DAEMONS=$(r "grep -lsa megadaemon-core /proc/[0-9]*/cmdline 2>/dev/null | wc -l" | head -1 | tr -d ' \r\n')
+  CONTAR_SUP=$(r "grep -lsa 99-megadaemon.sh /proc/[0-9]*/cmdline 2>/dev/null | wc -l" | head -1 | tr -d ' \r\n')
+  CONTAR_WD=$(r "grep -lsa tunnel-watchdog.sh /proc/[0-9]*/cmdline 2>/dev/null | wc -l" | head -1 | tr -d ' \r\n')
   # El envoltorio `sh -c "… cloudflared …"` NO es un cloudflared: no cuenta.
-  CONTAR_CF=$(r "grep -lsa cloudflared /proc/[0-9]*/cmdline 2>/dev/null | grep -v 'sh -c' | wc -l" | tr -d ' \r\n')
+  CONTAR_CF=$(r "grep -lsa cloudflared /proc/[0-9]*/cmdline 2>/dev/null | grep -v 'sh -c' | wc -l" | head -1 | tr -d ' \r\n')
   [ -n "$CONTAR_DAEMONS" ] || CONTAR_DAEMONS=0
   [ -n "$CONTAR_SUP" ] || CONTAR_SUP=0
   [ -n "$CONTAR_WD" ] || CONTAR_WD=0
@@ -1155,16 +1155,26 @@ espacio_libre_mb() {
   # leerla => decia siempre "0 MB libres" y hacia creer que el movil estaba
   # sin disco.  Ahora se pregunta COMO ROOT.
   # MEDIDO (2026-11-28, movil): ademas el ruido del shell (ver `r`) se
-  # colaba como ultima linea => "0 MB" con 26 GB libres.  Ahora se busca la
-  # LINEA de df cuyo ultimo campo es el punto de montaje (no "la ultima
-  # linea"), y si no aparece se usa la ultima linea con 4 campos.
+  # colaba como ultima linea => "0 MB" con 26 GB libres.
+  # MEDIDO (2026-11-29, movil, 4a vuelta): el ruido seguia colandose.  El
+  # shell de Android (mksh) escribe "fc: history functions not available" al
+  # SALIR de cada subshell, y ese texto entra en la SALIDA de las
+  # substituciones de comando => "la ultima linea" era el RUIDO => 0 MB con
+  # 32 GB libres de verdad => "no hay sitio para instalar" => el movil se
+  # quedaba con el binario viejo.  Ahora se toma la PRIMERA linea de DATOS de
+  # df (4+ campos y $4 numerico) y NUNCA la ultima; y si no se puede leer,
+  # se DICE lo que devolvio df (para no tener que adivinar).
   _out=$(r "df -k '$PREFIX' 2>/dev/null")
-  e_kb=$(printf '%s\n' "$_out" | awk -v m="$PREFIX" '$NF == m {print $4; exit}')
-  case "$e_kb" in ''|*[!0-9]*)
-    e_kb=$(printf '%s\n' "$_out" | awk 'NR > 1 && NF >= 4 {print $4}' | tail -1)
-    ;;
+  e_kb=$(printf '%s\n' "$_out" | awk 'NF >= 6 && $5 ~ /%$/ && $6 ~ /^\// && $4 ~ /^[0-9]+$/ {print $4; exit}')
+  case "$e_kb" in
+    ''|*[!0-9]*)
+      # MEDIDO (2026-11-29, movil): aqui devolvia 0 MB y el instalador se
+      # negaba a instalar con 32 GB de verdad.  Ahora se distingue "NO SE PUDO
+      # MEDIR" (vacio) de "0 MB de verdad" (0): lo que no se puede medir NO
+      # bloquea la instalacion (que sea el `tar` quien diga la verdad).
+      warn "  (no se pudo MEDIR el espacio de $PREFIX; df dio: $(printf '%s' "$_out" | tr '\n' '|' | cut -c1-120))"
+      echo ""; return ;;
   esac
-  case "$e_kb" in ''|*[!0-9]*) echo 0; return ;; esac
   echo $(( e_kb / 1024 ))
 }
 
@@ -1176,12 +1186,14 @@ espacio_libre_mb() {
 _libera_espacio() {
   for d in "$PREFIX/dex" "$PREFIX/sync_snap"; do
     [ -d "$d" ] || continue
-    _k=$(r "du -sk '$d' 2>/dev/null" | awk 'NF == 2 {print $1}' | tail -1)
+    # MEDIDO (2026-11-29): "la ultima linea" era el RUIDO del shell => "? KB".
+    # Ahora: la PRIMERA linea con $1 numerico (la de datos de du).
+    _k=$(r "du -sk '$d' 2>/dev/null" | awk 'NF >= 2 && $1 ~ /^[0-9]+$/ && $2 ~ /^\// {print $1; exit}')
     r "rm -rf '$d'/* 2>/dev/null" >/dev/null
     say "  podado $d (${_k:-?} KB: se regeneran solos)"
   done
   if [ -f "$PREFIX/megadaemon-core.prev" ]; then
-    _k=$(r "du -sk '$PREFIX/megadaemon-core.prev' 2>/dev/null" | awk 'NF == 2 {print $1}' | tail -1)
+    _k=$(r "du -sk '$PREFIX/megadaemon-core.prev' 2>/dev/null" | awk 'NF >= 2 && $1 ~ /^[0-9]+$/ {print $1; exit}')
     r "rm -f '$PREFIX/megadaemon-core.prev' 2>/dev/null" >/dev/null
     say "  borrado el respaldo .prev (${_k:-?} KB: lo recrea la instalacion)"
   fi
@@ -1414,7 +1426,7 @@ diagnostico() {
 
   say "--- disco ---"
   DIAG_ESPACIO=$(espacio_libre_mb)
-  say "  libres en $PREFIX: ${DIAG_ESPACIO} MB"
+  say "  libres en $PREFIX: ${DIAG_ESPACIO:-?} MB"
 
   say "--- logs (últimas líneas) ---"
   for l in "$LOGDIR/daemon.log" "$LOGDIR/tunnel.log" "$LOGDIR/tunnel-watchdog.log"; do
@@ -1430,7 +1442,7 @@ diagnostico() {
   fi
 
   # Datos para el informe JSON.
-  DIAG_JSON="\"daemon\": \"$DIAG_DAEMON\", \"daemons\": $DIAG_N_DAEMONS, \"health_local\": $DIAG_HEALTH, \"binario_al_dia\": $DIAG_AL_DIA, \"tunel_responde\": $DIAG_TUNEL, \"quick\": \"$(json_esc "$DIAG_QUICK")\", \"supervisores\": $DIAG_SUP, \"watchdogs\": $DIAG_WD, \"cloudflared\": $DIAG_CF, \"drive_creds\": $DIAG_DRIVE, \"gh_token\": $DIAG_GH, \"espacio_mb\": $DIAG_ESPACIO, \"binario_bytes\": $DIAG_BIN_SZ, \"binario_sha16\": \"$DIAG_BIN_SHA\""
+  DIAG_JSON="\"daemon\": \"$DIAG_DAEMON\", \"daemons\": $DIAG_N_DAEMONS, \"health_local\": $DIAG_HEALTH, \"binario_al_dia\": $DIAG_AL_DIA, \"tunel_responde\": $DIAG_TUNEL, \"quick\": \"$(json_esc "$DIAG_QUICK")\", \"supervisores\": $DIAG_SUP, \"watchdogs\": $DIAG_WD, \"cloudflared\": $DIAG_CF, \"drive_creds\": $DIAG_DRIVE, \"gh_token\": $DIAG_GH, \"espacio_mb\": ${DIAG_ESPACIO:-0}, \"binario_bytes\": $DIAG_BIN_SZ, \"binario_sha16\": \"$DIAG_BIN_SHA\""
 }
 
 # ===========================================================================
@@ -1486,7 +1498,14 @@ instalar() {
   # usuario normal sobre /data/adb).  Ahora se mide COMO ROOT y se avisa
   # ANTES de descargar 13 MB.
   ESPACIO=$(espacio_libre_mb)
-  if [ "$ESPACIO" -lt 50 ]; then
+  if [ -z "$ESPACIO" ]; then
+    # MEDIDO (2026-11-29, movil): la medida era FALSA ("0 MB" con 32 GB de
+    # verdad) y esta comprobacion IMPEDIA instalar.  Si no se puede MEDIR, no
+    # se bloquea: que sea el `tar` (que dice la verdad) el que avise.
+    warn "no se pudo MEDIR el espacio en $PREFIX: se intenta instalar igualmente"
+    warn "  (si el disco estuviera lleno, lo dira la extraccion del bundle)"
+    informe_paso "espacio" true "no medido"
+  elif [ "$ESPACIO" -lt 50 ]; then
     # MEDIDO (2026-11-28, movil): con 0 MB libres el `tar` del bundle NO
     # extrajo nada => la instalacion se quedo a medias y el movil se quedo con
     # el binario viejo (sin avisar de por que).  Antes de descargar los 13 MB se poda lo
@@ -1494,15 +1513,19 @@ instalar() {
     warn "quedan $ESPACIO MB libres en $PREFIX: el bundle son 13 MB (y ~40 al extraerlo)"
     _libera_espacio
     ESPACIO=$(espacio_libre_mb)
-    if [ "$ESPACIO" -lt 50 ]; then
+    if [ -z "$ESPACIO" ]; then
+      warn "no se pudo MEDIR el espacio tras podar: se intenta instalar igualmente"
+      informe_paso "espacio" true "no medido"
+    elif [ "$ESPACIO" -lt 50 ]; then
       warn "siguen quedando $ESPACIO MB libres: lo que ocupa el disco es de OTRO"
       warn "  (la app, Magisk, el daemon).  Los mayores de $PREFIX:"
       r "du -sk '$PREFIX'/* 2>/dev/null | sort -rn | head -5" | sed 's/^/    /'
       informe_paso "espacio" false "$ESPACIO MB libres"
       die "no hay sitio para instalar (hacen falta 50 MB): libera espacio y reintenta"
+    else
+      say "espacio: $ESPACIO MB libres en $PREFIX (tras podar)"
+      informe_paso "espacio" true "$ESPACIO MB libres"
     fi
-    say "espacio: $ESPACIO MB libres en $PREFIX (tras podar)"
-    informe_paso "espacio" true "$ESPACIO MB libres"
   else
     say "espacio: $ESPACIO MB libres en $PREFIX"
     informe_paso "espacio" true "$ESPACIO MB libres"
@@ -1520,7 +1543,7 @@ instalar() {
 
   # Espacio: el bundle descomprimido + el binario nuevo + el .prev.
   LIBRES=$(espacio_libre_mb)
-  if [ "$LIBRES" -gt 0 ] && [ "$LIBRES" -lt 64 ]; then
+  if [ -n "$LIBRES" ] && [ "$LIBRES" -gt 0 ] && [ "$LIBRES" -lt 64 ]; then
     warn "quedan ${LIBRES} MB en $PREFIX: puede que la extracción falle"
   fi
 

@@ -743,3 +743,66 @@ del repo está **al día** ⇒ no puede quedar viejo por accidente.
 | `caso_g_07` | carga alta **con** el stack cargando ⇒ sí es FALLA (no se oculta) |
 | `caso_g_08` | la instalación **no puede fallar en silencio** (descarga a fichero + rc) |
 | `caso_g_09` | el script único está al día con sus fuentes |
+
+## 14. La 4ª vuelta: por qué el one-liner decía "0 MB" con 32 GB de verdad
+
+El jefe ejecutó el **script único** (`tools/megadaemon-movil.sh`, `9bfc0be`) y
+todo el mechanisms funcionó: descargó el one-liner (87.492 B), lo validó, lo
+ejecutó y **volvió a decir la verdad** cuando la instalación falló
+(`la instalacion HA FALLADO (rc=1)`) — el "falla en silencio" de `af200df`
+quedó atrás. Pero la instalación **sigue sin ocurrir**, y el culpable es otro:
+
+```
+[21:00:50] one-liner descargado (87492 bytes); instalando...
+[21:00:53] AVISO: quedan 0 MB libres en /data/adb/megadaemon: ...
+[21:00:54] ERROR: no hay sitio para instalar (hacen falta 50 MB)
+```
+
+Y el **restaurador, en la misma línea de tiempo, medía 32.681 MB**. Dos
+medidas del mismo disco, en el mismo segundo, con resultados opuestos.
+
+### 14.1 La causa (MEDIDO 2026-11-29)
+
+El shell de Android (mksh) escribe **`fc: history functions not available`**
+en **stderr** al salir de cada subshell. En el log del jefe aparece con el
+nombre del script y el número de línea:
+
+```
+/data/adb/megadaemon/state/.oneliner.8043[1984]: fc: history functions not available
+```
+
+El one-liner medía el disco así (`espacio_libre_mb`):
+
+```sh
+_out=$(r "df -k '$PREFIX' 2>/dev/null")
+e_kb=$(printf '%s\n' "$_out" | awk ... 'NR > 1 && NF >= 4 {print $4}' | tail -1)
+```
+
+`tail -1` cogía **la última línea**, y la última línea podía ser el **ruido**
+(o nada, si el `df` no devolvía nada). De ahí el **"0 MB" con 32 GB de
+verdad**, y de ahí el `die` que abortaba la instalación.
+
+### 14.2 Los tres arreglos (esta vuelta)
+
+1. **La medida ya no usa "la última línea"**: se toma la **primera línea de
+   DATOS** de `df` (6 campos, el 5º con `%` y el 6º una ruta) ⇒ el ruido no
+   puede pasar por ella, va antes o después. Aplicado al one-liner, al
+   restaurador y al verificador.
+2. **"No se pudo medir" ≠ "0 MB"**: `espacio_libre_mb` devuelve **vacío** si no
+   puede leer el `df`, y 0 sólo si el disco está **de verdad** lleno. El
+   diagnóstico lo dice (`? MB`) y el JSON sigue siendo válido.
+3. **Una medida no fiable NO bloquea la instalación**: si no se puede medir,
+   el instalador **avisa y sigue**; que sea el `tar` (que dice la verdad) el
+   que avise si el disco está lleno. Antes, una medida falsa impedía
+   instalar y el móvil se quedaba con el binario viejo **sin avisar**.
+
+### 14.3 Lo que el banco blinda (MEDIDO 2026-11-29)
+
+| Caso | Qué blinda | Con el código viejo |
+|---|---|---|
+| `caso_b_38` | el `df` con ruido **no** produce "no hay sitio" | **falla** (2 aserciones) |
+| `caso_b_39` | si no se puede medir, **se instala igual** | **falla** (2 aserciones) |
+| `caso_g_03` | el verificador lee la línea de datos con el ruido delante y detrás | **falla** |
+
+Los tres se comprobaron **reintroduciendo el bug**: con el código viejo
+fallan exactamente con el síntoma del jefe ("no hay sitio para instalar").
