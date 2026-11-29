@@ -675,3 +675,71 @@ FUERA del `su`, así que captura también el stderr del proceso root.
   solo instante);
 * el desglose de `$STATE` (los 8 mayores): dice **de quién** son los 434 MB
   que ocupaba el `state_dir`.
+
+## 13. El script ÚNICO y el comando one-liner (2026-11-29)
+
+### 13.0 Lo que destapó la 3ª pasada
+
+El jefe ejecutó los scripts de **`407f494`** (los de **antes** de los
+arreglos) ⇒ dos síntomas que ya no existen en `main`:
+
+| Síntoma | Causa en `407f494` | Arreglo (ya en `main`) |
+|---|---|---|
+| `AVISO: quedan 0 MB libres` ⇒ `ERROR: no hay sitio para instalar` | el one-liner fusionaba stderr con stdout (`r()`) y leía `df` con `tail -1` ⇒ leía la línea de ruido | `r()` no fusiona + `df` por la **línea** (`b7d7595`, `36fb112`, `8f529ef`) |
+| `supervisor: pid=32365853985 MUERTO` | el PID se leía con **todos** los dígitos del fichero ⇒ `32365` + `853985` | el PID es el **primer campo** (`8f529ef`) |
+
+Lo que **sí** funcionó en esa pasada (y hay que mantenerlo): el restaurador
+paró **1 de cada rol**, dejó **1 de cada rol** vivo, la URL del túnel fue
+buena (`den-conclusions-realm-configuration.trycloudflare.com`) y el binario
+en servicio medía 36.571.384 B.
+
+El único `[FALLA]` del verificador era **la carga** (`load1 = 23.38`), y era
+una **atribución falsa**: el mayor consumidor era `com.sec.android.app.myfiles`
+(Samsung) al 133 %, y nuestro daemon marcaba "106 %" en `top` (artefacto de
+un **solo instante**; el % real medido con `utime+stime` era ~13 %).
+**MEDIDO (2026-11-29)**: ahora la carga se **atribuye**: si nuestro stack va
+tranquilo, la carga es de otro y **no** es FALLA del stack.
+
+### 13.1 `tools/megadaemon-movil.sh`: UN script para TODO
+
+Espacio → instalar → parar → limpiar → arrancar → verificar, con **un
+veredicto** y **código de salida** (0 = todo PASA · 1 = hay FALLAs · 2 = no
+se pudo instalar).
+
+```sh
+# EL COMANDO ÚNICO (desde Termux):
+curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/megadaemon-movil.sh -o $HOME/md.sh && [ -s $HOME/md.sh ] && su -mm -c "sh $HOME/md.sh"
+```
+
+El `[ -s ... ]` es importante: si la descarga falla, `curl -f` no deja un
+fichero vacío que `sh` ejecutaría sin hacer nada (el agujero negro del
+"falla en silencio").
+
+Variantes:
+
+```sh
+# sólo verificar (SÓLO LECTURA: no para ni arranca nada)
+su -mm -c "sh $HOME/md.sh --solo=verificar"
+
+# restaurar sin tocar la release
+su -mm -c "sh $HOME/md.sh --solo=restaurar"
+```
+
+**El script único no es una copia a mano**: se **ensambla** con las piezas ya
+probadas de `tools/restaurar-movil.sh` y `tools/verificar-movil-dentro.sh`
+(`tools/generar-movil.py`), y el banco (`caso_g_09`) comprueba que el fichero
+del repo está **al día** ⇒ no puede quedar viejo por accidente.
+
+### 13.2 Lo que el banco blinda del script único
+
+| Caso | Qué blinda |
+|---|---|
+| `caso_g_01` | los roles se detectan por el argv; los envoltorios NO son el rol |
+| `caso_g_02` | el PID se lee del **primer** campo del fichero de PID |
+| `caso_g_03` | **regresión**: con ruido de shell al final del `df`, dice 78 MB y **no** "0 MB libres" |
+| `caso_g_04` | `--solo=verificar` no para ni arranca nada |
+| `caso_g_05` | el veredicto cuadra (PASA+FALLA+SIN DATOS = TOTAL) y el código de salida es 1 si hay FALLAs |
+| `caso_g_06` | carga alta con el stack tranquilo ⇒ **no** es FALLA del stack |
+| `caso_g_07` | carga alta **con** el stack cargando ⇒ sí es FALLA (no se oculta) |
+| `caso_g_08` | la instalación **no puede fallar en silencio** (descarga a fichero + rc) |
+| `caso_g_09` | el script único está al día con sus fuentes |
