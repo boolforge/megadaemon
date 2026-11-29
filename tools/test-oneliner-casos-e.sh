@@ -196,3 +196,34 @@ caso_e_04_el_verificador_lista_los_procesos_del_stack() {
     mal "el verificador NO lista el daemon con su PID"
   fi
 }
+
+# --- E5) el fichero de PID es "<pid> <starttime>": el PID es el 1er campo ---
+# MEDIDO (2026-11-28, movil): el verificador leia TODOS los digitos del
+# fichero => pegaba "32365" + "853985" = "32365853985" y decia "pid MUERTO"
+# (mentira: el supervisor vivo era el 32365).
+caso_e_05_el_verificador_lee_el_pid_por_el_primer_campo() {
+  local VP="$L/veri3"
+  local VS="$L/veri3/svc"
+  local VF="$L/veri3/proc"
+  rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF"
+  mkdir -p "$VF/300"
+  printf 'sh\0%s\0' "$VS/99-megadaemon.sh" > "$VF/300/cmdline"
+  echo "sh" > "$VS/99-megadaemon.sh"
+  # El formato real (ver `pid_escribe` del supervisor): "<pid> <starttime>".
+  printf '300 123456\n' > "$VP/supervisor.pid"
+  : > "$L/veri3.log"
+
+  MD_PREFIX="$VP" MD_SVC="$VS" MD_PROC="$VF" MD_LOG="$L/veri3.log" \
+    sh "$RAIZ/tools/verificar-movil-dentro.sh" > "$L/veri3.salida" 2>&1
+
+  if grep -q "supervisor: pid=300 VIVO" "$L/veri3.salida"; then
+    ok "el verificador lee el PID del primer campo del fichero"
+  else
+    mal "el verificador NO lee bien el PID del fichero de PID"
+  fi
+  if grep -qE "supervisor: pid=[0-9]{6,}" "$L/veri3.salida"; then
+    mal "el verificador PEGA los dos numeros del fichero de PID"
+  else
+    ok "el verificador no pega los dos numeros del fichero de PID"
+  fi
+}

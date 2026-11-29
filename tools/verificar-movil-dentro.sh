@@ -87,6 +87,32 @@ P_SUP=""; SUP_CANONICO=0
 
 argv_de() { tr '\000' '\n' < "$PROC/$1/cmdline" 2>/dev/null; }
 
+# El % de CPU REAL de un proceso: se calcula con utime+stime y el tiempo
+# que lleva vivo (NO con `top`, que en un solo instante miente: en el movil
+# dio 106% para un daemon que llevaba 63 s de CPU en 8 minutos = 13%).
+cpu_de() {
+  _cpid="$1"
+  _st=$(cat "$PROC/$_cpid/stat" 2>/dev/null) || return 0
+  [ -n "$_st" ] || return 0
+  # "pid (comm) state ppid ..." => se quita hasta el ULTIMO ") " (el comm
+  # puede llevar parentesis dentro).  Lo que queda empieza por el estado.
+  _st=${_st##*) }
+  set -- $_st
+  # Tras quitar "pid (comm) ": state=$1 ... utime=$12 stime=$13 ... starttime=$20
+  [ $# -ge 20 ] || return 0
+  # MEDIDO: en POSIX sh `$12` es `${1}2` => los campos >= 10 van con LLAVES.
+  _u=${12}; _t=${13}; _ini=${20}
+  _up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
+  [ -n "$_up" ] || return 0
+  awk -v u="$_u" -v t="$_t" -v i="$_ini" -v up="$_up" 'BEGIN {
+      hz = 100
+      cpu = (u + t) / hz
+      elapsed = up - (i / hz)
+      if (elapsed <= 0) { printf "cpu=0.0s media=0.0%%"; exit }
+      printf "cpu=%.1fs media=%.1f%%", cpu, (cpu / elapsed) * 100
+    }'
+}
+
 contar_roles() {
   for _p in "$PROC"/[0-9]*; do
     _pid=${_p##*/}
@@ -125,21 +151,22 @@ contar_roles() {
     IFS=$_ifs
     [ "$_envoltorio" = "1" ] && continue
     _cmd=$(printf '%s' "$_cmd" | sed 's/^ *//')
+    _cpu=$(cpu_de "$_pid")
     if [ "$_es_sup" = "1" ]; then
       C_SUP=$((C_SUP + 1))
       P_SUP="$_pid"
       [ "$_es_canon" = "1" ] && SUP_CANONICO=1
       DETALLE="$DETALLE
-    supervisor  pid=$_pid  $_cmd"
+    supervisor  pid=$_pid  $_cpu  $_cmd"
     fi
     [ "$_es_kee" = "1" ] && C_KEE=$((C_KEE + 1)) && DETALLE="$DETALLE
-    keeper      pid=$_pid  $_cmd"
+    keeper      pid=$_pid  $_cpu  $_cmd"
     [ "$_es_wat" = "1" ] && C_WAT=$((C_WAT + 1)) && DETALLE="$DETALLE
-    watchdog    pid=$_pid  $_cmd"
+    watchdog    pid=$_pid  $_cpu  $_cmd"
     [ "$_es_cfl" = "1" ] && C_CFL=$((C_CFL + 1)) && DETALLE="$DETALLE
-    cloudflared pid=$_pid  $_cmd"
+    cloudflared pid=$_pid  $_cpu  $_cmd"
     [ "$_es_dae" = "1" ] && C_DAE=$((C_DAE + 1)) && DETALLE="$DETALLE
-    daemon      pid=$_pid  $_cmd"
+    daemon      pid=$_pid  $_cpu  $_cmd"
   done
 }
 
@@ -203,13 +230,18 @@ _pidfile_estado() {
     echo "    $1: sin fichero de PID ($_f)"
     return
   fi
-  _pid=$(tr -dc '0-9' < "$_f" 2>/dev/null)
+  # MEDIDO (2026-11-28, movil): el fichero es "<pid> <starttime>" (ver
+  # `pid_escribe` en el supervisor) => leer TODOS los digitos pegaba los dos
+  # numeros y daba "pid=32365853985 MUERTO" (mentira: el vivo era el 32365).
+  # El PID es el PRIMER campo.
+  _pid=$(awk 'NR == 1 {print $1}' "$_f" 2>/dev/null | tr -dc '0-9')
+  _start=$(awk 'NR == 1 {print $2}' "$_f" 2>/dev/null | tr -dc '0-9')
   if [ -z "$_pid" ]; then
     echo "    $1: fichero de PID VACIO ($_f)"
   elif [ -d "$PROC/$_pid" ]; then
-    echo "    $1: pid=$_pid VIVO ($_f)"
+    echo "    $1: pid=$_pid VIVO (starttime=$_start) ($_f)"
   else
-    echo "    $1: pid=$_pid MUERTO ($_f)  <-- el guardian va a relanzar"
+    echo "    $1: pid=$_pid MUERTO (starttime=$_start) ($_f)  <-- el guardian va a relanzar"
   fi
 }
 echo "  ficheros de PID del stack:"
@@ -413,9 +445,15 @@ case "$_kb" in
 esac
 echo "  lo que ocupa el prefijo (los 8 mayores):"
 ls -lS "$PREFIX" 2>/dev/null | head -9 | sed 's/^/    /'
-for _d in "$STATE" "$STATE/uploads" "$STATE/extracted"; do
+for _d in "$STATE" "$STATE/uploads" "$STATE/extracted" "$STATE/logs"; do
   [ -d "$_d" ] && echo "    $_d: $(du -sk "$_d" 2>/dev/null | awk '{print $1}') KB"
 done
+# Los mayores DENTRO del estado (MEDIDO 2026-11-28: el state_dir del movil
+# pesaba 434 MB y hay que saber de quien es).
+if [ -d "$STATE" ]; then
+  echo "  lo que ocupa el estado (los 8 mayores):"
+  du -sk "$STATE"/* 2>/dev/null | sort -rn | head -8 | sed 's/^/    /'
+fi
 
 # --- 20) TOP DE CPU (para entender la carga) -------------------------------
 # MEDIDO (2026-11-28, movil): load1=32 con 5789 hilos => hay que saber QUIEN
