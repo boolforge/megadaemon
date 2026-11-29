@@ -102,7 +102,10 @@ cpu_de() {
   [ $# -ge 20 ] || return 0
   # MEDIDO: en POSIX sh `$12` es `${1}2` => los campos >= 10 van con LLAVES.
   _u=${12}; _t=${13}; _ini=${20}
-  _up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
+  # MEDIDO (2026-11-29): se lee del $PROC (parametrizable => se puede probar
+  # en un laboratorio falso); si no está, se cae al del sistema.
+  _up=$(cut -d' ' -f1 "$PROC/uptime" 2>/dev/null)
+  [ -n "$_up" ] || _up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
   [ -n "$_up" ] || return 0
   awk -v u="$_u" -v t="$_t" -v i="$_ini" -v up="$_up" 'BEGIN {
       hz = 100
@@ -410,16 +413,33 @@ else
 fi
 
 # --- 18) carga y memoria ----------------------------------------------------
-_load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)
+# MEDIDO (2026-11-29, movil, 3a pasada): load1=23.38 con 800% de CPU y el
+# verificador decia "el stack se multiplica" => era FALSO.  El mayor
+# consumidor era `com.sec.android.app.myfiles` (Samsung) al 133% y nuestro
+# daemon marcaba "106%" en `top` (artefacto de un SOLO instante: el % REAL
+# medido con utime+stime era ~13%).  Ahora la carga se ATRIBUYE: si NUESTRO
+# stack va tranquilo, la carga es de otro y NO es FALLA del stack.
+_load=$(cut -d' ' -f1 "$PROC/loadavg" 2>/dev/null)
+[ -n "$_load" ] || _load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)
+# El % de CPU REAL de nuestro stack: la suma de las medias por proceso que
+# calculo `contar_roles` (el campo "media=NN%" de cada linea de DETALLE).
+_stack_cpu=$(printf '%s\n' "$DETALLE" | awk '
+  { for (i = 1; i <= NF; i++) if ($i ~ /^media=/) {
+      v = $i; sub(/^media=/, "", v); sub(/%$/, "", v); s += v } }
+  END { printf "%.1f", s + 0 }')
+case "$_stack_cpu" in ''|*[!0-9.]*) _stack_cpu=0 ;; esac
 case "$_load" in
   ''|*[!0-9.]*) res SINDATOS "no se puede leer la carga" ;;
-  *) if [ "${_load%%.*}" -lt 5 ]; then
-       res PASA "carga (load1) = $_load"
-     else
-       res FALLA "carga (load1) = $_load: el móvil va cargado (el stack se multiplica)"
-     fi ;;
+  *)
+    if [ "${_load%%.*}" -lt 5 ]; then
+      res PASA "carga (load1) = $_load"
+    elif [ "${_stack_cpu%.*}" -lt 50 ]; then
+      res PASA "carga (load1) = $_load: alta, pero NO es de nuestro stack (el stack usa ${_stack_cpu}% de CPU: mira el top de abajo)"
+    else
+      res FALLA "carga (load1) = $_load Y nuestro stack usa ${_stack_cpu}% de CPU: el stack si se multiplica"
+    fi ;;
 esac
-_mem=$(grep '^MemAvailable' /proc/meminfo 2>/dev/null | tr -dc '0-9')
+_mem=$(grep '^MemAvailable' "$PROC/meminfo" 2>/dev/null | tr -dc '0-9')
 if [ -n "$_mem" ] && [ "$_mem" -gt 100000 ]; then
   res PASA "memoria disponible: $((_mem / 1024)) MB"
 elif [ -n "$_mem" ]; then
@@ -432,7 +452,15 @@ fi
 # MEDIDO (2026-11-28, móvil): `quedan 0 MB libres en /data/adb/megadaemon` =>
 # el `tar` del bundle no extrajo nada y la instalación se quedó a medias.  Sin
 # saber QUÉ se come el disco no hay arreglo posible, así que aquí se dice.
-_kb=$(df -k "$PREFIX" 2>/dev/null | tail -1 | awk '{print $4}')
+# MEDIDO (2026-11-29): se parsea df por la LINEA cuyo ultimo campo es el
+# punto de montaje (nunca por "la ultima linea": cualquier ruido la rompe).
+_dfout=$(df -k "$PREFIX" 2>/dev/null)
+_kb=$(printf '%s\n' "$_dfout" | awk -v m="$PREFIX" '$NF == m {print $4; exit}')
+case "$_kb" in
+  ''|*[!0-9]*)
+    _kb=$(printf '%s\n' "$_dfout" | awk 'NR > 1 && NF >= 4 {print $4}' | tail -1)
+    ;;
+esac
 case "$_kb" in
   ''|*[!0-9]*) res SINDATOS "no se puede leer el espacio de $PREFIX" ;;
   *)
