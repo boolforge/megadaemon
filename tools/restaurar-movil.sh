@@ -177,7 +177,15 @@ descargar() {
 fase_espacio() {
   say "=== 0/5 espacio: cuanto hay y quien lo ocupa ==="
   _libre_mb() {
-    _kb=$(df -k "$1" 2>/dev/null | tail -1 | awk '{print $4}')
+    # MEDIDO (2026-11-28, movil): se busca la LINEA de df cuyo ultimo campo
+    # es el punto de montaje y, si no esta, la ultima linea con 4 campos
+    # (no "la ultima linea" a pelo: cualquier ruido la rompe).
+    _out=$(df -k "$1" 2>/dev/null)
+    _kb=$(printf '%s\n' "$_out" | awk -v m="$1" '$NF == m {print $4; exit}')
+    case "$_kb" in ''|*[!0-9]*)
+      _kb=$(printf '%s\n' "$_out" | awk 'NR > 1 && NF >= 4 {print $4}' | tail -1)
+      ;;
+    esac
     case "$_kb" in ''|*[!0-9]*) echo 0 ;; *) echo $((_kb / 1024)) ;; esac
   }
   _libre=$(_libre_mb "$PREFIX")
