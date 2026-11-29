@@ -43,6 +43,9 @@ CANON="$SVC/99-megadaemon.sh"
 TOKEN=""
 TIMEOUT=45
 GUARDIAN=1
+# Si la fase 1 no puede instalar (sin descargador o descarga rota), el resto
+# sigue (parar, limpiar, arrancar, verificar) pero el resumen final lo dice.
+FALLO_INSTALAR=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -232,14 +235,57 @@ fase_espacio() {
 # --- 1/5 INSTALAR Y ACTUALIZAR ---------------------------------------------
 fase_instalar() {
   say "=== 1/5 instalando/actualizando (one-liner: release + sha256 + binario + stack) ==="
-  if [ -n "$TOKEN" ]; then
-    descargar "$RAW/deploy/megadaemon-oneliner.sh" \
-      | sh -s -- --instalar --timeout="$TIMEOUT" --token="$TOKEN"
+  # MEDIDO (2026-11-28): el one-liner se pasaba por TUBERIA a `sh -s`.  Con la
+  # tuberia, si la descarga fallaba, `sh -s` recibia la entrada VACIA y salia
+  # con rc=0 SIN HACER NADA: la instalacion se quedaba a medias y sin ningun
+  # error visible (el movil se quedaba con el binario viejo en silencio).
+  # Ademas `sh -s` deja $0="sh", que rompe el `--help` del one-liner (SELF).
+  # Ahora: se descarga a un FICHERO, se comprueba que no esta vacio ni es otra
+  # cosa, y se ejecuta desde el fichero (SELF = ruta real) con su rc.
+  if [ -z "$BUSCADOR" ]; then
+    say "  NO HAY DESCARGADOR (ni curl ni wget en el PATH ni en Termux)"
+    say "  => NO se puede instalar/actualizar; se sigue con el resto"
+    FALLO_INSTALAR=1
+    return 1
+  fi
+  _ol="$STATE/.oneliner.$$"
+  mkdir -p "$STATE" 2>/dev/null
+  _rc=0
+  descargar "$RAW/deploy/megadaemon-oneliner.sh" > "$_ol" 2>/dev/null || _rc=$?
+  if [ -f "$_ol" ]; then
+    _bytes=$(wc -c < "$_ol" 2>/dev/null | tr -d ' ')
   else
-    descargar "$RAW/deploy/megadaemon-oneliner.sh" \
-      | sh -s -- --instalar --timeout="$TIMEOUT"
+    _bytes=0
+  fi
+  case "$_bytes" in ''|*[!0-9]*) _bytes=0 ;; esac
+  if [ "$_rc" != "0" ] || [ "$_bytes" -lt 1000 ]; then
+    say "  FALLO al descargar el one-liner (rc=$_rc, $_bytes bytes)"
+    rm -f "$_ol" 2>/dev/null
+    FALLO_INSTALAR=1
+    return 1
+  fi
+  if ! grep -q -e 'megadaemon-oneliner' "$_ol" 2>/dev/null; then
+    say "  FALLO: lo descargado no es el one-liner (rc=0, $_bytes bytes)"
+    rm -f "$_ol" 2>/dev/null
+    FALLO_INSTALAR=1
+    return 1
+  fi
+  say "  one-liner descargado ($_bytes bytes); instalando..."
+  _rc=0
+  if [ -n "$TOKEN" ]; then
+    sh "$_ol" --instalar --timeout="$TIMEOUT" --token="$TOKEN" < /dev/null || _rc=$?
+  else
+    sh "$_ol" --instalar --timeout="$TIMEOUT" < /dev/null || _rc=$?
+  fi
+  rm -f "$_ol" 2>/dev/null
+  if [ "$_rc" = "0" ]; then
+    say "  instalacion OK (rc=0)"
+  else
+    say "  la instalacion HA FALLADO (rc=$_rc): mira el log de arriba"
+    FALLO_INSTALAR=1
   fi
   say "  (el one-liner deja 1 daemon y 1 cloudflared; los paramos en el paso 2)"
+  return "$_rc"
 }
 
 # --- 2/5 PARAR TODO -------------------------------------------------------
@@ -380,5 +426,10 @@ fase_parar
 fase_limpiar
 fase_arrancar
 fase_verificar
-say "=== restaurado (sin reiniciar). El guardian mantendra UN supervisor vivo. ==="
+if [ "$FALLO_INSTALAR" = "1" ]; then
+  say "=== restaurado (sin reiniciar), pero SIN INSTALAR: el movil sigue con el binario viejo ==="
+  say "    (revisa el paso 1/5 de arriba: sin curl ni wget no se puede descargar)"
+else
+  say "=== restaurado (sin reiniciar). El guardian mantendra UN supervisor vivo. ==="
+fi
 exit 0

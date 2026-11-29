@@ -620,3 +620,58 @@ arreglo **0**. El restaurador carga en *modo biblioteca* (`MD_LIB_ONLY=1` ⇒
 sólo define funciones, no ejecuta las fases) contra un `/proc` falso
 (`MD_PROC`), así que se puede probar sin root y sin matar nada.
 
+
+## 12. La 3ª pasada: que instale DE VERDAD (2026-11-28, noche)
+
+### 12.0 Lo que se arregló antes de esta pasada
+
+En la 2ª pasada la instalación **no ocurrió**, y el restaurador **no lo dijo**.
+La causa era doble y las dos están arregladas:
+
+| Qué | Por qué rompía | Arreglo | Dónde |
+|---|---|---|---|
+| `r()` fusionaba stderr con stdout | el ruido del shell (`fc: history functions not available`) quedaba como última línea ⇒ `tail -1` leía *"history"* ⇒ `df` daba **0 MB falsos** | `r()` ya no fusiona; `df` se parsea **por la línea** (último campo = punto de montaje) | `b7d7595`, `36fb112` |
+| el one-liner se pasaba por **tubería** a `sh -s` | si la descarga fallaba, `sh -s` recibía la entrada **vacía** y salía con **rc=0 sin hacer nada** ⇒ el móvil se quedaba con el binario viejo, **en silencio** | se descarga a un **fichero**, se comprueba (tamaño + que sea el one-liner) y se mira su **rc** | este tramo |
+
+Lo segundo lo blinda `caso_e_06` del banco (9 aserciones): descarga rota ⇒
+error visible; descarga que no es el one-liner ⇒ error visible; descarga
+buena ⇒ el one-liner se ejecuta y se ve su salida.
+
+### 12.1 Los comandos (desde Termux, en el móvil)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/restaurar-movil.sh -o $HOME/restaurar.sh
+su -mm -c "sh $HOME/restaurar.sh" 2>&1 | tee $HOME/md-restaurar.txt
+curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/verificar-movil-dentro.sh -o $HOME/verificar.sh
+su -mm -c "sh $HOME/verificar.sh" 2>&1 | tee $HOME/md-verificar.txt
+```
+
+MEDIDO (2026-11-28): los 4 scripts de `raw` son **byte a byte idénticos** a
+los de `main` (SHA-256), así que lo que se descarga es lo que hay aquí.
+
+El `tee` deja el log en `$HOME` (Termux) para poder pegarlo: el `tee` va
+FUERA del `su`, así que captura también el stderr del proceso root.
+
+### 12.2 Qué hay que ver en la salida del restaurador
+
+1. `=== 0/5 espacio` con **~26.000 MB libres** (MEDIDO: había 26.522 MB) y
+   **sin podar** (nada de `dex/`, `sync_snap/`, `.prev`).
+2. `=== 1/5` → **instalando de verdad**: `one-liner descargado (… bytes)`,
+   la salida del one-liner (release, sha256, extracción del bundle) y
+   **`instalacion OK (rc=0)`**.  Si sale `FALLO al descargar el one-liner` o
+   `la instalacion HA FALLADO (rc=N)`, **eso es el bug a arreglar**: ya no
+   pasa desapercibido.
+3. `vivos (…): 1` en los **5** roles (supervisor, keeper, watchdog,
+   cloudflared, daemon).
+4. La **URL del túnel** buena (no `api.trycloudflare.com`) y el binario con
+   el tamaño de la release (**36.571.384 B**).
+
+### 12.3 Qué hay que ver en la salida del verificador
+
+* la línea final `=== VEREDICTO: N PASA / M FALLA / K SIN DATOS (de T) ===`
+  ⇒ se busca **0 FALLA** (o sólo el de carga, si el móvil sigue saturado);
+* el bloque `procesos del stack` con **PID** y **% de CPU real** (media
+  calculada con `utime+stime` sobre el tiempo de vida, no el `top` de un
+  solo instante);
+* el desglose de `$STATE` (los 8 mayores): dice **de quién** son los 434 MB
+  que ocupaba el `state_dir`.

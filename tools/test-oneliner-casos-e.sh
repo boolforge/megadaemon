@@ -227,3 +227,86 @@ caso_e_05_el_verificador_lee_el_pid_por_el_primer_campo() {
     ok "el verificador no pega los dos numeros del fichero de PID"
   fi
 }
+
+# --- E6) la fase 1 NO puede fallar EN SILENCIO -------------------------------
+# MEDIDO (2026-11-28): el one-liner se pasaba por TUBERIA a `sh -s`.  Si la
+# descarga fallaba, `sh -s` recibia la entrada VACIA y salia con rc=0 SIN
+# HACER NADA => el movil se quedaba con el binario viejo y el restaurador
+# contaba la fase 1 como "instalada".  Ahora: descarga a FICHERO, se comprueba
+# que no esta vacio ni es otra cosa, y se mira el rc del one-liner.
+caso_e_06_el_restaurador_no_instala_en_silencio() {
+  local D="$L/inst"
+  rm -rf "$D"; mkdir -p "$D"
+  cargar_restaurador
+  STATE="$D"
+  BUSCADOR=curl
+
+  # (a) la descarga falla (rc != 0) => hay que VERLO, no seguir como si nada.
+  descargar() { return 22; }
+  FALLO_INSTALAR=0
+  fase_instalar > "$D/a.salida" 2>&1
+  rc_a=$?
+  if [ "$rc_a" != "0" ]; then
+    ok "descarga rota: la fase 1 devuelve error (rc=$rc_a)"
+  else
+    mal "descarga rota: la fase 1 devuelve 0 (falla EN SILENCIO)"
+  fi
+  if grep -q "FALLO al descargar el one-liner" "$D/a.salida"; then
+    ok "descarga rota: se avisa de que no se pudo descargar"
+  else
+    mal "descarga rota: NO se avisa de que no se pudo descargar"
+  fi
+  if [ "$FALLO_INSTALAR" = "1" ]; then
+    ok "descarga rota: se marca FALLO_INSTALAR"
+  else
+    mal "descarga rota: NO se marca FALLO_INSTALAR"
+  fi
+
+  # (b) descarga OK pero lo que baja NO es el one-liner => hay que verlo.
+  descargar() { head -c 2000 /dev/zero | tr '\0' 'X'; return 0; }
+  FALLO_INSTALAR=0
+  fase_instalar > "$D/b.salida" 2>&1
+  rc_b=$?
+  if [ "$rc_b" != "0" ]; then
+    ok "no-one-liner: la fase 1 devuelve error (rc=$rc_b)"
+  else
+    mal "no-one-liner: la fase 1 devuelve 0 (falla EN SILENCIO)"
+  fi
+  if grep -q "no es el one-liner" "$D/b.salida"; then
+    ok "no-one-liner: se avisa de que lo descargado no sirve"
+  else
+    mal "no-one-liner: NO se avisa de que lo descargado no sirve"
+  fi
+
+  # (c) descarga buena => el one-liner se EJECUTA y se ve su rc.
+  descargar() {
+    { printf '#!/bin/sh\n# megadaemon-oneliner.sh\n'
+      head -c 1200 /dev/zero | tr '\0' '#'
+      printf '\ncase "$1" in --instalar) echo "  (instalado)"; exit 0;; esac\nexit 0\n'
+    }
+    return 0
+  }
+  FALLO_INSTALAR=0
+  fase_instalar > "$D/c.salida" 2>&1
+  rc_c=$?
+  if [ "$rc_c" = "0" ]; then
+    ok "one-liner bueno: la fase 1 termina con rc=0"
+  else
+    mal "one-liner bueno: la fase 1 termina con rc=$rc_c (deberia ser 0)"
+  fi
+  if grep -q "instalacion OK" "$D/c.salida"; then
+    ok "one-liner bueno: se dice que la instalacion fue OK"
+  else
+    mal "one-liner bueno: NO se dice que la instalacion fue OK"
+  fi
+  if grep -q "(instalado)" "$D/c.salida"; then
+    ok "one-liner bueno: se ve la salida del one-liner"
+  else
+    mal "one-liner bueno: NO se ve la salida del one-liner"
+  fi
+  if [ "$FALLO_INSTALAR" = "0" ]; then
+    ok "one-liner bueno: NO se marca FALLO_INSTALAR"
+  else
+    mal "one-liner bueno: se marca FALLO_INSTALAR (no deberia)"
+  fi
+}
