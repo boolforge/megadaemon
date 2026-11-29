@@ -252,6 +252,15 @@ if [ "$DESTINO" = "movil" ] && [ "$ES_TERMUX" = "1" ] && [ -z "$CURL" ]; then
   warn "o vuelve a ejecutar el one-liner desde un PC con adb (--pc)"
 fi
 
+# MEDIDO (2026-11-28, movil): el shell de Android (mksh) intenta guardar el
+# historial al salir de un script leido de stdin y escribe en stderr
+# "fc: history functions not available".  Es ruido INOFENSIVO (ya no puede
+# contaminar nada: `r()` no fusiona stderr con stdout).
+# OJO: NO se usa `set +H` para callarlo: en `dash` (POSIX sh) una opcion
+# invalida de `set` es un error FATAL y mata el script en silencio (MEDIDO:
+# el instalador se detenia justo despues de "entorno detectado").
+HISTFILE=
+
 # --- root real (en Android, 'su -mm'; en Termux el 'sudo' es un wrapper) ---
 AS_ROOT=""
 if [ "$SOBRA_ROOT" = "1" ]; then
@@ -283,10 +292,20 @@ fi
 
 # Ejecuta un comando como root si hace falta.
 r() {
+  # MEDIDO (2026-11-28, movil): esto era `... 2>&1` y ROMPIA todas las
+  # medidas.  El shell de Android (mksh) escribe "fc: history functions not
+  # available" en stderr al salir de un script leido de stdin; fusionado con
+  # stdout, ese ruido quedaba como ULTIMA LINEA de la salida => todo
+  # `tail -1` leia la linea equivocada => `df` devolvia "history" en vez de
+  # los KB => "quedan 0 MB libres" con 26 GB libres de verdad (y el
+  # instalador se negaba a instalar).  Ahora stderr NO se fusiona: el error
+  # se sigue viendo en pantalla, pero no puede contaminar lo que se parsea.
+  # (Los comandos que necesitan su stderr lo silencian por dentro, con
+  #  `2>/dev/null`.)
   if [ -n "$AS_ROOT" ]; then
-    $AS_ROOT "$1" 2>&1
+    $AS_ROOT "$1"
   else
-    sh -c "$1" 2>&1
+    sh -c "$1"
   fi
 }
 
@@ -1135,7 +1154,16 @@ espacio_libre_mb() {
   # MEDIDO (2026-11-27): `df` sobre /data/adb como usuario normal NO puede
   # leerla => decia siempre "0 MB libres" y hacia creer que el movil estaba
   # sin disco.  Ahora se pregunta COMO ROOT.
-  e_kb=$(r "df -k '$PREFIX' 2>/dev/null" | tail -1 | awk '{print $4}')
+  # MEDIDO (2026-11-28, movil): ademas el ruido del shell (ver `r`) se
+  # colaba como ultima linea => "0 MB" con 26 GB libres.  Ahora se busca la
+  # LINEA de df cuyo ultimo campo es el punto de montaje (no "la ultima
+  # linea"), y si no aparece se usa la ultima linea con 4 campos.
+  _out=$(r "df -k '$PREFIX' 2>/dev/null")
+  e_kb=$(printf '%s\n' "$_out" | awk -v m="$PREFIX" '$NF == m {print $4; exit}')
+  case "$e_kb" in ''|*[!0-9]*)
+    e_kb=$(printf '%s\n' "$_out" | awk 'NR > 1 && NF >= 4 {print $4}' | tail -1)
+    ;;
+  esac
   case "$e_kb" in ''|*[!0-9]*) echo 0; return ;; esac
   echo $(( e_kb / 1024 ))
 }
@@ -1148,12 +1176,12 @@ espacio_libre_mb() {
 _libera_espacio() {
   for d in "$PREFIX/dex" "$PREFIX/sync_snap"; do
     [ -d "$d" ] || continue
-    _k=$(r "du -sk '$d' 2>/dev/null" | tail -1 | awk '{print $1}')
+    _k=$(r "du -sk '$d' 2>/dev/null" | awk 'NF == 2 {print $1}' | tail -1)
     r "rm -rf '$d'/* 2>/dev/null" >/dev/null
     say "  podado $d (${_k:-?} KB: se regeneran solos)"
   done
   if [ -f "$PREFIX/megadaemon-core.prev" ]; then
-    _k=$(r "du -sk '$PREFIX/megadaemon-core.prev' 2>/dev/null" | tail -1 | awk '{print $1}')
+    _k=$(r "du -sk '$PREFIX/megadaemon-core.prev' 2>/dev/null" | awk 'NF == 2 {print $1}' | tail -1)
     r "rm -f '$PREFIX/megadaemon-core.prev' 2>/dev/null" >/dev/null
     say "  borrado el respaldo .prev (${_k:-?} KB: lo recrea la instalacion)"
   fi
