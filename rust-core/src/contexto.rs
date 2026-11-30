@@ -52,6 +52,28 @@
 //! ahorro se cuenta en **caracteres** (escalares Unicode, como
 //! `compaction_epoch::Mensaje::chars`), nunca en tokens inventados.
 
+// ---------------------------------------------------------------------------
+// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, calidad al MÁXIMO)
+// ---------------------------------------------------------------------------
+// `forbid(unsafe_code)`: este módulo es **100 % seguro por construcción** —
+// arma texto en memoria, no toca el sistema (ni ficheros, ni sockets, ni
+// `libc`), y su única dependencia es `compaction_epoch`, que también es puro.
+// Es `forbid` y no `deny` a propósito: así ni una línea de `unsafe` puede
+// entrar aquí sin romper la compilación.
+// `warn(missing_docs)`: todo lo público está documentado; si mañana se añade
+// algo sin documentar, el compilador avisa.
+// `deny(clippy::unwrap_used)` / `deny(clippy::expect_used)` /
+// `deny(clippy::panic)`: en **producción** ni un `unwrap()`, ni un `expect()`,
+// ni un `panic!` — la construcción no puede fallar: `MetaContexto` y
+// `RecorteContexto` son **datos**, y el recorte se describe, no se propaga.
+// Los tests sí los pueden usar (para afirmar), y lo dicen con un `allow`
+// explícito.
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+#![deny(clippy::unwrap_used)]
+#![deny(clippy::expect_used)]
+#![deny(clippy::panic)]
+
 use crate::compaction_epoch::Historial;
 use std::collections::BTreeMap;
 
@@ -572,6 +594,12 @@ fn metadatos(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "los tests affirms: para comprobar hacen falta unwrap y panic"
+)]
 mod tests {
     use super::*;
 
@@ -935,6 +963,64 @@ Tarea: instalar el launcher"#;
             ctx.metadatos.chars_totales,
             ctx.bloques[0].texto.chars().count()
         );
+    }
+
+    /// El módulo **no tiene ni una línea de `unsafe`** (directiva del jefe:
+    /// `unsafe` al mínimo, y aquí el mínimo es cero).
+    ///
+    /// Se comprueba sobre el **código** del fichero (los comentarios se quitan
+    /// antes: si no, la propia documentación daría falsos positivos).  Las
+    /// needles se construyen en runtime para que este test no lleve escrito
+    /// lo que busca.
+    #[test]
+    fn el_modulo_no_tiene_unsafe() {
+        let codigo = sin_comentarios(include_str!("contexto.rs"));
+        let needles: Vec<String> = vec![
+            ["unsafe", " {"].concat(),
+            ["unsafe", " fn"].concat(),
+            ["unsafe", " impl"].concat(),
+            ["unsafe", " trait"].concat(),
+            ["unsafe", " extern"].concat(),
+        ];
+        for needle in &needles {
+            assert!(
+                !codigo.contains(needle.as_str()),
+                "el modulo de contexto tiene '{}' (debe ser 100 % seguro)",
+                needle
+            );
+        }
+        // Y la garantía está puesta: sin `forbid` esto es sólo una costumbre.
+        let garantia = ["forbid(unsafe_", "code)]"].concat();
+        assert!(
+            codigo.contains(garantia.as_str()),
+            "el modulo debe declarar el linter de prohibicion de unsafe"
+        );
+    }
+
+    /// En **producción** ni un `unwrap()`, ni un `expect()`, ni un `panic!`:
+    /// la construcción del contexto no puede fallar (los recortes se
+    /// *describen* en `MetaContexto`, no se propagan como errores).
+    #[test]
+    fn la_produccion_no_tiene_unwrap_ni_panic() {
+        let fuente = include_str!("contexto.rs");
+        // La parte de producción es todo lo anterior al módulo de tests.
+        let produccion = match fuente.find("#[cfg(test)]") {
+            Some(i) => &fuente[..i],
+            None => fuente,
+        };
+        let codigo = sin_comentarios(produccion);
+        let needles: Vec<String> = vec![
+            [".", "unwrap()"].concat(),
+            [".", "expect("].concat(),
+            ["panic", "!"].concat(),
+        ];
+        for needle in &needles {
+            assert!(
+                !codigo.contains(needle.as_str()),
+                "la produccion del modulo usa '{}' (los errores son tipados)",
+                needle
+            );
+        }
     }
 
     /// Quita los comentarios del código fuente (`//` y `/* */`), respetando
