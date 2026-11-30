@@ -977,7 +977,7 @@ compara **esa versión con la del release que se va a instalar**:
 
 ### 17.3 La sonda medía la forma EQUIVOCADA (MEDIDO 2026-11-30)
 
-El log del móvil决议 el enredo que quedaba: la sonda decía
+El log del móvil resolvió el enredo que quedaba: la sonda decía
 `mecanismo de ejecucion: eval` y, dos líneas después, `via r=NO`. **Las dos
 cosas no pueden ser verdad a la vez**, y el culpable era la propia sonda:
 
@@ -1091,3 +1091,77 @@ instalador dice "paquete local" y **no intenta resolver ningún release**.
   borraba: la fase 3/5 los limpia;
 * el atajo de idempotencia era **ciego a la versión** (§17.2): con el túnel
   vivo el móvil se quedaba en la versión anterior para siempre.
+
+## 19. RENOVAR el token de Drive EN EL MÓVIL (2026-11-30)
+
+### 19.1 El problema (MEDIDO 2026-11-30)
+
+El `refresh_token` de Drive está **revocado en los dos lados**:
+
+* el del móvil (`$STATE/gdrive_credentials.json`),
+* el de `/workspace/md-secrets/gdrive_credentials.json`.
+
+Contra `oauth2.googleapis.com/token` responde:
+
+```
+HTTP 400 error=invalid_grant | Token has been expired or revoked.
+```
+
+Y como **ADB está bloqueado a nivel de `adbd`**, el jefe no puede empujar
+un fichero nuevo al móvil desde fuera ⇒ hacía falta un camino que se cerrara
+**dentro** del teléfono.
+
+### 19.2 Lo que NO sirve (y está medido, no supuesto)
+
+* **device code** (el automático de Google): con NUESTRO cliente da
+  `invalid_client` / "Invalid client type." — el cliente OAuth de este
+  proyecto es de tipo **WEB**, y Google no admite ese flujo con clientes web.
+* `start_device_flow()` existe en `rust-core/src/google_auth.rs:395` pero
+  **nadie lo llama**: es código muerto (el flujo tampoco valdría con este
+  cliente).
+
+Por eso el script tiene **dos modos** y el `pega` es el que vale aquí.
+
+### 19.3 El script
+
+`tools/renovar-drive.sh` (POSIX sh, sólo `curl` + `sed`; sin `jq`, sin
+`python3`, sin `local`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/renovar-drive.sh -o $HOME/renovar.sh
+su -mm -c "sh $HOME/renovar.sh"
+```
+
+Hace, en este orden:
+
+1. **Busca** la credencial en los sitios canónicos (`$STATE_DIR`, la ruta
+   legada de `/data/local/tmp` —volátil— y la de `com.agy`); si no está en
+   ninguno, **dice dónde la espera**.
+2. Lee el `client_id` (y el `client_secret`) del propio fichero ⇒ se
+   reutiliza la misma app que ya usa el móvil.
+3. Imprime la URL de autorización; el jefe la abre, aprueba, y **pega el
+   `code`** (o la URL entera). Se acepta también un `redirect_uri` distinto
+   con `--redirect-uri=`.
+4. **Comprueba el token NUEVO antes de tocar el fichero**: si el refresh
+   nuevo no sirve, el fichero viejo **sigue intacto** (el móvil no queda
+   peor que antes).
+5. Escribe la credencial (0600, temporal + `mv`) y **verifica** que Drive
+   responde.
+
+El `refresh_token`, el `client_secret` y el token de acceso **no se
+imprimen nunca**: del token de acceso sólo se imprime su huella (sha16).
+
+### 19.4 El banco
+
+`tools/test-renovar-drive.sh`: 8 escenarios con un `curl` **falso** que
+imita a Google (device code, token, files). Comprueba las cuatro ramas
+—sin credencial, modo `pega`, flujo automático, cliente web que no admite
+device code— y que **ningún secreto se filtra** a la salida.
+
+### 19.5 Lo que el jefe tiene que hacer
+
+1. Mirar en la **consola de Google Cloud** los *URIs de redirección
+   autorizados* del cliente OAuth (si no hay ninguno `localhost`, añadir
+   `http://localhost`).
+2. Ejecutar el script de arriba y aprobar en el navegador.
+3. Comprobar que el verificador dice `Drive: credenciales presentes (...) B`.

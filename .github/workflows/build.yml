@@ -74,6 +74,14 @@ jobs:
         run: |
           bash tools/test-oneliner.sh
           bash tools/test-energia.sh
+      # El token de Drive REVOCADO (MEDIDO 2026-11-30: `invalid_grant`) se
+      # renueva EN EL MOVIL, porque ADB esta bloqueado y el jefe no puede
+      # empujar un fichero desde fuera.  El banco comprueba sus ramas con un
+      # `curl` FALSO (sin red): sin credencial, modo "pega", flujo automatico,
+      # cliente web que no admite device code, y que NINGUN secreto se
+      # imprime (solo su huella).
+      - name: banco de la renovacion del token de Drive (sin red)
+        run: bash tools/test-renovar-drive.sh
       # El "tubo" de Drive: el workspace tiene 5 GB de cuota y los artifacts
       # de RE son GB, asi que Drive (privado) es el almacen externo.  Se
       # prueba SIN RED, con un servidor de Drive falso: token (que nunca se
