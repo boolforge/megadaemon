@@ -65,7 +65,16 @@ fn main() {
             let acfg = megadaemon_core::movil::adb::ConfigAdb::desde_entorno();
             megadaemon_core::movil::adb::correr(&acfg)
         }
-        "antigravity" => megadaemon_core::movil::antigravity::correr_supervisor(&cfg),
+        "antigravity" => {
+            // El `Config` de Antigravity es OTRO tipo que el `Config` del
+            // móvil (éste es el de `prefix`/`port`): el suyo es el que lee
+            // `AGY_ROOT` y `ANTIGRAVITY_*` del entorno, con los MISMOS
+            // nombres y los MISMOS valores por defecto que el shell
+            // (`deploy/antigravity-task-supervisor.sh`).  Antes se le pasaba
+            // `&cfg` (el del móvil) y el crate ya no compilaba (E0308).
+            let acfg = megadaemon_core::movil::antigravity::Config::desde_entorno();
+            megadaemon_core::movil::antigravity::correr_supervisor(&acfg)
+        }
         "estado" => {
             // `EstadoActor` es un enum plano (no `Serialize`), asi que se
             // imprime con su `Debug`: el JSON es para maquinas y para el

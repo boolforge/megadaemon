@@ -774,10 +774,16 @@ pub fn ioctl_errno(
         Some(d) => d.as_mut_ptr() as *mut libc::c_void,
         None => std::ptr::null_mut(),
     };
+    // MEDIDO (2026-11-30): `libc::Ioctl` NO es el mismo tipo en todas las
+    // plataformas: en glibc es `c_ulong` (u64) y en bionic (Android) y en
+    // musl es `c_int` (i32)  =>  pasar `codigo as libc::c_ulong` compilaba
+    // en Linux y ROMPIA el build de ARM64/Android (E0308: "expected `i32`,
+    // found `u64`").  `libc::Ioctl` es el alias que vale en todas.
+    let codigo_ioctl = codigo as libc::Ioctl;
     // Safety: el búfer (si lo hay) es un slice vivo con `len()` bytes y el
     // kernel escribe como mucho ese tamaño; el fd es del llamante y sigue
     // abierto durante la llamada.
-    let rc = unsafe { libc::ioctl(fd, codigo as libc::c_ulong, puntero) };
+    let rc = unsafe { libc::ioctl(fd, codigo_ioctl, puntero) };
     if rc < 0 {
         return Err(io::Error::last_os_error().raw_os_error().unwrap_or(0));
     }

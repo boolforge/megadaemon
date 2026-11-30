@@ -1174,7 +1174,11 @@ pub fn valor_devuelto(r: &Registros) -> u64 {
 fn pila_de_retorno(_r: &Registros) -> u64 {
     #[cfg(target_arch = "aarch64")]
     {
-        r.x[30]
+        // MEDIDO (2026-11-30): aqui se usaba `r.x[30]` con el parametro
+        // llamado `_r` => en aarch64 (E0425: "cannot find value `r`") y el
+        // build de ARM64 del CI llevaba dias en rojo por esto.  En x86_64 la
+        // rama no se compila => el error estaba oculto.
+        _r.x[30]
     }
     #[cfg(target_arch = "x86_64")]
     {

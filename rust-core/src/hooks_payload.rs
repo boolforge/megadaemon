@@ -727,10 +727,15 @@ pub fn dispatch(accion: &str, args: &Value) -> Value {
     }
 }
 
-#[cfg(test)]
-
 /// MEDIDO (2026-11-25): el payload incrustado va COMPRIMIDO; el `.so` que
 /// se instala tiene que ser EXACTAMENTE el original (byte a byte).
+///
+/// MEDIDO (2026-11-30): el `#[cfg(test)]` de este fichero se habia quedado
+/// ORPHAN (aplicado a esta funcion, separado de `mod tests` por este
+/// comentario) => `mod tests` se compilaba en la LIB => 21 errores de
+/// compilacion en el target de test (`json!` sin importar, `estado`,
+/// `leer`, `dispatch`, `JS_CARGADOR`... sin resolver).
+#[cfg(test)]
 #[test]
 fn el_payload_comprimido_descomprime_al_original() {
     let crudo = payload_descomprimido();
@@ -751,8 +756,12 @@ fn el_payload_comprimido_descomprime_al_original() {
         crudo.len()
     );
 }
+/// Pruebas del payload de hooks (el `#[cfg(test)]` va AQUI, no huérfano).
+#[cfg(test)]
 mod tests {
-    
+    // El módulo hijo no hereda los `use` del padre: hay que importarlos.
+    use super::*;
+    use serde_json::json;
 
     #[test]
     fn el_estado_no_rompe_sin_movil() {
