@@ -4,7 +4,8 @@
 MEDIDO el 2026-11-30 sobre `rust-core/src`:
   `unsafe` 121 ocurrencias / 81 bloques / 10 ficheros -> la frontera
   lo baja a 44 bloques en `src/sys/` + las fronteras de los crates satelite.
-  `unwrap` en PRODUCCION: 213 (los otros 776 son de tests).
+  `unwrap` en PRODUCCION: 297 (los otros 1815 son de tests) — medido con
+  `tools/measure_prod_risk.py`.
 
 NO necesita cargo: es un chequeo estatico sobre el texto.
 

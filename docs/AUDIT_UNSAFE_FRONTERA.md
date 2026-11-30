@@ -266,7 +266,22 @@ Además, fuera del alcance de la frontera pero pendiente de la directiva:
 
 | # | Qué | Dónde | MEDIDO |
 |---|---|---|---|
-| 8 | `unwrap()` en producción | `rust-core/src` + `crates` | **213** (los otros 776 son de tests) |
+| 8 | `unwrap()` en producción | `rust-core/src` | **297** (los otros 1815 son de tests) |
 
 `tools/measure_prod_risk.py` los cuenta fichero a fichero (producción vs
-tests) para poder atacarlos por orden de riesgo.
+tests) para poder atacarlos por orden de riesgo.  MEDIDO 2026-11-30 (con el
+script ya arrancando, y separando bien los tests de integración):
+
+| fichero | `unwrap` en producción |
+|---|---|
+| `rust-core/src/signing.rs` | 81 (dueño "Firma Rust" ⇒ anunciar, no tocar) |
+| `rust-core/src/main.rs` | 35 |
+| `rust-core/src/cockpit_server.rs` | 24 |
+| `rust-core/src/llm_gateway.rs` | 20 |
+| `rust-core/src/service_bus.rs` | 18 |
+| `rust-core/src/shm.rs` | 16 |
+| `rust-core/src/github_connector.rs` | 15 |
+| `rust-core/src/channel.rs` | 14 |
+
+En todo el repo (con `crates/`): **317 `unwrap` en producción** y 2505 en
+tests.  `expect`: 73 de producción en `rust-core/src`; `panic!`: 1.
