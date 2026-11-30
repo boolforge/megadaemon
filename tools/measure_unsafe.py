@@ -1,6 +1,17 @@
+#!/usr/bin/env python3
 """Medidor de `unsafe` por modulo (antes/despues).
 
-MEDIDO el 2026-11-30 sobre `rust-core/src`:
+QUE MIDE
+--------
+Salida: TSV con una fila por fichero de codigo (no por crate) y columnas:
+  unsafe_kw   ocurrencias de la palabra `unsafe` (bloques, fn, impl, trait)
+  unsafe_blk  bloques `unsafe { ... }`
+  unsafe_fn   funciones `unsafe fn`
+  unsafe_impl `unsafe impl`
+  unwrap      llamadas .unwrap()
+  expect      llamadas .expect(
+
+MEDIDO (2026-11-30, rama rama/sys-boundary-2026-11-30):
   `unsafe` 121 ocurrencias / 81 bloques / 10 ficheros -> la frontera
   lo baja a 44 bloques en `src/sys/` + las fronteras de los crates satelite.
   `unwrap` en PRODUCCION: 213 (los otros 776 son de tests).
@@ -9,25 +20,6 @@ NO necesita cargo: es un chequeo estatico sobre el texto.
 
 USO
     python3 tools/measure_unsafe.py <ruta>
-"""
-#!/usr/bin/env python3
-measure_unsafe.py — inventario exacto de `unsafe` y de riesgos por fichero.
-
-Salida: TSV con una fila por fichero de código (no por crate) y columnas:
-  unsafe_kw   ocurrencias de la palabra `unsafe` (bloques, fn, impl, trait)
-  unsafe_blk  bloques `unsafe { ... }`
-  unsafe_fn   funciones `unsafe fn`
-  unsafe_impl `unsafe impl`
-  unwrap      llamadas .unwrap()
-  expect      llamadas .expect(
-  panic       macro panic!
-  transmute   transmute
-  rawptr     出现 de *mut / *const en código
-  fd_set      estructura fd_set artesanal
-  select      select( artesanal
-  inet_pton   inet_pton
-  cstr        CStr::from_bytes_with_nul
-  total       líneas del fichero
 """
 import pathlib
 import re
@@ -52,18 +44,39 @@ PATTERNS = [
 HEADER = ["file"] + [p[0] for p in PATTERNS] + ["total"]
 
 
+# MEDIDO (2026-11-30, integracion): este medidor contaba los `unsafe` de
+# los COMENTARIOS (la palabra "unsafe" esta en casi todas las notas de
+# seguridad) => sus cifras no cuadraban con el gate (que si las excluye):
+# decia `signing.rs` con 29 bloques cuando ya no tiene NINGUNO.  Ahora
+# reutiliza el MISMO `strip_comments` que `tools/unsafe_gate.py`: una sola
+# implementacion de "que es codigo" para el repo.
+_COMENTARIOS = [
+    re.compile(r"//.*$"),
+    re.compile(r"///.*$"),
+    re.compile(r"//!.*$"),
+    re.compile(r"/\*.*?\*/", re.S),
+]
+
+
+def strip_comments(text: str) -> str:
+    for rx in _COMENTARIOS:
+        text = rx.sub("", text)
+    return text
+
+
 def measure(root: pathlib.Path) -> list:
     rows = []
     for f in sorted(root.rglob("*.rs")):
         try:
-            text = f.read_text(encoding="utf-8", errors="replace")
+            crudo = f.read_text(encoding="utf-8", errors="replace")
         except Exception:
             continue
+        text = strip_comments(crudo)
         rel = str(f.relative_to(root))
         row = [rel]
         for _, rx in PATTERNS:
             row.append(len(re.findall(rx, text)))
-        row.append(text.count("\n") + 1)
+        row.append(crudo.count("\n") + 1)
         rows.append(row)
     return rows
 

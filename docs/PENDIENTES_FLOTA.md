@@ -9,6 +9,56 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 
 ---
 
+## 0. ESTADO MEDIDO HOY (2026-11-30, 23:30 UTC) — `main` = `5b46d88`
+
+### 0.1 Lo que se ha cerrado en este turno
+
+| # | qué | MEDIDO |
+|---|---|---|
+| 1 | **`main` NO COMPILABA** (57 errores de type-check) → compila | `cargo check --offline --lib`: **0 errores** (validador LOCAL, 1 m 55 s, en vez de 15-20 min de CI por iteración) |
+| 2 | El FFI del crate pasa a `libloading` | `unsafe`: **170 → 141 bloques**; fuera de la frontera **35 → 5** (96 % confinado, antes 79 %) |
+| 3 | **Pista "Firma Rust" CERRADA** (`signing.rs`) | **0 bloques `unsafe`** y **0 `transmute_copy`** (era el único patrón prohibido que quedaba) |
+| 4 | El `mmap` a la frontera con `libc::mmap` | `memmap2` **fuera** del `Cargo.toml` (una dependencia menos) y el banco de tipos vuelve a cubrir `sys/ficheros.rs` |
+| 5 | **UN** solo gate de `unsafe` (eran TRES, con formatos de lista distintos) | `tools/unsafe_gate.py` + `tools/unsafe-ceiling.tsv`; `check-unsafe.sh` es su wrapper; además exige la nota `// Safety:` |
+| 6 | **Ratchet del PYTHON** (no existía: el medidor sólo contaba shell) | 469 ficheros / **81.974 líneas** con techo por familia |
+| 7 | Los ratchets **vigilan en el CI** (gap cerrado) | job `sintaxis`: `banco-tipos.sh`, `check-unsafe.sh`, `check-nativo.sh`, `check-python.py`, `check-modulos.py` (estáticos, 4 s, bloqueantes) |
+| 8 | Seguridad de F4 | `drive_renovar.rs` con `cuerpo_seguro()`: un 200 de OAuth sin `refresh_token` ya no filtra el `access_token` al log |
+| 9 | 5 commits del jefe (`agent/frontera-ffi-2026-11-30`) + `5b46d88` (F6) integrados | `main` = `5b46d88` |
+
+### 0.2 Bugs REALES encontrados al integrar (ninguno era de formato)
+
+1. **`DynLib::get`/`get_opaco` no resolvían NINGÚN símbolo**: pasaban el nombre sin el NUL final y `libloading` lo exige (`cstr_cow_from_bytes`) ⇒ `dlsym` no se llamaba siquiera.
+2. **E0119 en `sys/nnapi.rs`** (6 implementaciones conflictivas): los `type FnX = extern "C" fn(...)` son *aliases estructurales* ⇒ dos símbolos con la misma firma son el mismo tipo.
+3. `parse_eventos` (`sys.rs`): `u32::from_ne_bytes(buf[..].try_into())` pasa un `Result` donde se espera `[u8; 4]`.
+4. `mantenimiento.rs`: usaba `crate::movil::Config` donde los frontalitos esperan `crate::movil::instalador::Config` (y `Modo::Movil`/`Pc` no existen: están en `Destino`).
+5. `subagentes.rs`: `obtener()` devuelve `Result<&Subagente, _>` (no `Option`) ⇒ la cadena `.cloned().ok_or_else()` era inválida.
+6. `pc/build.rs`: el `.replace(' ', "")` se aplicaba a la **cadena de formato** en vez de al puerto (bug de comportamiento, no de tipos).
+7. `tools/measure_unsafe.py` y `tools/measure_prod_risk.py`: **`SyntaxError` ⇒ los dos medidores NO arrancaban** (shebang fuera de sitio y un docstring sin abrir).
+8. `tools/measure_unsafe.py` contaba los `unsafe` de los **COMENTARIOS** ⇒ sus cifras no cuadraban con el gate (decía `signing.rs` con 29 bloques cuando ya no tiene ninguno).
+9. El medidor de `unsafe` **doblaba el conteo de la frontera** ⇒ la métrica "% confinado" mentía (decía 100 % con 33 bloques fuera).
+10. `tools/integrar-rama.py` comparaba contra `HEAD` del worktree (no contra `origin/main`) ⇒ **trabajo perdido en silencio** (lo detectó y corrigió el jefe).
+
+### 0.3 El BARRIDO de la flota (con la herramienta ya corregida)
+
+* **Ramas** (73; 22 con trabajo frente a `origin/main`): `ausentes = 0` en 20 y `ausentes = 1` en 2 (`feat/nativo-f3` y `feat/nativo-f6`).
+  Los 2 "ausentes" son **`movil/mod.rs` y `pc/mod.rs`**: la geometría ANTIGUA (`mod.rs`) del trabajo de F3 y F6, que en `main` está con la geometría NUEVA (`movil.rs` + `movil/`, `pc.rs` + `pc/`).  Verificado fichero a fichero ⇒ **NO se ha perdido trabajo de la flota**.
+* **Worktrees** (17 con cambios de contenido real, 1-5 ficheros cada uno):
+  el trabajo que queda **sin commitear** es de ajustes finos, no de
+  bloques grandes.  MEDIDO (diffstat por worktree): `megadaemon` 5 ficheros
+  (+209/-81) · `.wt-gen` 1 (+179/-68) · `md-chat` 2 (+492/-10) ·
+  `md-resc` 4 (+534/-24) · `md-gum` 3 (+301/-80) · `wt-b` 3 (+93) ·
+  `md-inject-frontera` 4 (+89/-37) · `md-principal` 2 (+54/-4) ·
+  `md-inject` 3 (+41/-97) · `md-bk-v2` 4 · `md-kde` 2 · `md-cert` 2 ·
+  `md-f4` 1 · `md-f6` 5 · `md-gore` 2 · `md-re-productos` 1 ·
+  `md-titan-v2` 4 · `md-root` 3 (los propios).
+  `md-mitm` queda fuera: su índice está desincronizado (7.645 ficheros
+  aparecen a la vez como borrados y como untracked ⇒ **ruido**, no trabajo).
+  ⇒ **No hay trabajo grande sin integrar**: lo que queda es revisar
+  fichero a fichero si alguno de esos ajustes aporta algo (y descartarlo si
+  ya está en `main` o si su rama está superada).
+
+---
+
 ## 1. EL CENSO (medido)
 
 ### 1.1 Las sesiones
@@ -300,10 +350,11 @@ tienen equivalente Rust:
    `adbd`).  El último veredicto real del móvil fue: **19 PASA / 1 FALLA /
    1 SIN DATOS**, con el daemon al **73,2 %** de CPU (carga del webview, no
    del shell, que va al 0,3-1,2 %).
-3. **`signing.rs:4068`** usa `transmute_copy` (copia de tamaño arbitrario ⇒
-   puede dejar basura en el puntero a función).  El gate de `unsafe` lo
-   **bloquea a propósito**; lo cierra la pista "Firma Rust" moviendo el
-   PKCS#11 a `sys::pkcs11` con `libloading`.
+3. ~~**`signing.rs:4068`** usaba `transmute_copy`~~ — **CERRADO el
+   2026-11-30**: la pista "Firma Rust" está hecha (el PKCS#11 se carga con
+   `crate::sys::DynLib` = `libloading`, que comprueba el tamaño del tipo de
+   cada símbolo) ⇒ `signing.rs` tiene **0 bloques `unsafe`** y **0
+   `transmute_copy`**.  Ya no es un bloqueo.
 
 ---
 
@@ -336,3 +387,63 @@ tienen equivalente Rust:
   de tipos (15-20 min/ciclo).  Los agentes entregan código + el comando
   exacto de verificación.
 * Los secretos: ficheros 0600, nunca en argv ni en logs.
+
+---
+
+## 9. LO QUE ESTABA PLANIFICADO O DOCUMENTADO Y AÚN NO ESTÁ IMPLEMENTADO
+
+REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
+(un plan, una tabla, un doc) pero **no está en el código**.  La columna
+"dónde está escrito" es la referencia; la de "MEDIDO" es el estado real.
+
+### 9.1 DEL SHELL (documentado en §4 de este parte)
+
+| # | lo planificado | dueño | MEDIDO del estado |
+|---|---|---|---|
+| 1 | **Ola 1 de retirada**: 20 ficheros / **4.673 líneas** sin dependencias y con equivalente nativo | root | PENDIENTE: borrar el fichero + quitar su línea de `tools/nativo-allowlist.txt` + `check-nativo.sh` + `check-modulos.py` |
+| 2 | **Cliente nativo del push al móvil** (`deploy/phone_push_arm64.sh`, 101) | F5/F6 | **FALTA**: no hay equivalente Rust (bloquea `tools/levantar_instancia.sh` y `tools/md-repair-entorno.sh`) |
+| 3 | **Banco nativo de la descarga de Drive** (`deploy/drive_stream_acceptance.sh`, 105) | F4 | **FALTA**: F4 lo dejó en shell |
+| 4 | Los **53 scripts de `tools/`** sin equivalente nativo (la tabla de §4.2) | root | PENDIENTE: son la cola larga (≈6.900 líneas) |
+| 5 | Las **olas 2-4** (dependientes, por orden topológico) | root | PENDIENTE: el grafo de dependencias está medido en §4.1 |
+
+### 9.2 DEL PYTHON (documentado en §5 de este parte)
+
+| # | lo planificado | dueño | MEDIDO del estado |
+|---|---|---|---|
+| 6 | **6 ficheros de Python de producto** con equivalente Rust (`md_doctor.py` 435, `web_bridge.py` 338, `bootstrap_canal.py` 721, `backup.py` 309, `kde_discover.py` 352, …) | root | PENDIENTE.  MEDIDO: el Python son 469 ficheros / **81.974 líneas**; el ratchet (`tools/check-python.py`) ya las vigila por familia |
+| 7 | Los **29.406 líneas candidatas** de `tools/regenerar-go/` (el pipeline de RE-Go) | root | PENDIENTE, pero es **infraestructura de RE**, no producto del móvil |
+
+### 9.3 DEL `unsafe` Y DE LA CALIDAD (documentado en `docs/AUDIT_UNSAFE_FRONTERA.md`)
+
+| # | lo planificado | dueño | MEDIDO del estado |
+|---|---|---|---|
+| 8 | **`inject.rs` a la frontera** | root | PENDIENTE: 4 bloques `unsafe` (`dlopen`, `waitpid`, `errno`) |
+| 9 | **Los crates de payload a su frontera** | root | PENDIENTE: **31 puntos** en `crates/forense`, `crates/hooks-payload` y `crates/injector-payload` (cada uno tiene su `sys.rs`) |
+| 10 | **`dlsym(RTLD_DEFAULT)` a la frontera** | root | PENDIENTE: MEDIDO hoy en `inject.rs:989` y `crates/injector-payload/src/lib.rs:88,90`.  NO es "abrir una librería" (es buscar un símbolo en el **propio proceso**) ⇒ necesita otro envoltorio, no `DynLib` |
+| 11 | **213 `unwrap()` + 19 `expect()` + 1 `panic!()` en PRODUCCIÓN** | root | PENDIENTE (medido por `tools/measure_prod_risk.py`).  La vía es `#![deny(clippy::unwrap_used)]` por módulo (el `contexto.rs` y el `efectos.rs` ya lo hacen) |
+| 12 | **2.546 avisos de `missing_docs`** | todos | PENDIENTE: el lint de raíz es `warn` (no `deny`) ⇒ el CI se llena de ruido.  El plan era subirlo a `deny` cuando el contador llegue a 0 |
+
+### 9.4 DE LOS PLANES Y LAS AUDITORÍAS (documentos escritos, código sin hacer)
+
+| # | lo planificado | dueño | MEDIDO del estado |
+|---|---|---|---|
+| 13 | **Plan del móvil B+C y robustez R1-R10** | root | PENDIENTE: `docs/PLAN_NATIVO_MOVIL.md` |
+| 14 | **Guía de mejora progresiva del RE** | root | LA GUÍA ESTÁ (`docs/RE_MEJORAR_PROGRESIVO.md`) y el pipeline + los índices (161.682 funciones) están versionados ⇒ **falta ejecutar el pipeline con ellos** |
+| 15 | **Auditoría de calidad del 23-11** | root | PENDIENTE de re-ejecutar: `docs/AUDITORIA-CALIDAD-2026-11-23.md` |
+| 16 | **Antigravity pendiente del 27-11** | root | PENDIENTE: `docs/ANTIGRAVITY_PENDIENTE_20261127.md` |
+
+### 9.5 LO QUE ESTÁ BLOQUEADO POR FUERA (no es código)
+
+| # | qué | MEDIDO |
+|---|---|---|
+| 17 | **La credencial de Drive está REVOCADA** (`invalid_grant`) | Sin ella no hay backup, ni túnel, ni auto-actualización desde Drive.  Hace falta un cliente OAuth **Desktop/TV** o una **service account**; el código de autorrenovación YA está listo (`movil::drive_renovar`) |
+| 18 | **El móvil no es medible desde el sandbox** (ADB bloqueado a nivel de `adbd`) | Último veredicto real: **19 PASA / 1 FALLA / 1 SIN DATOS**, daemon al **73,2 %** de CPU (es el webview, no el shell) |
+| 19 | **La suite del LS con el token revocado** | **9 PASS + 7 SKIP** (los SKIP son por entorno, no por código: `d731d39` separa PASS/SKIP/FAIL); con credencial vigente daba 16/16 |
+| 20 | **`qemu-user-static` no está en el sandbox** | Sin él el LS ARM64 no arranca; el jefe lo restauró a mano extrayendo el `.deb` de Debian (documentado en `docs/ANTIGRAVITY_TEST_SUITE.md`) |
+| 21 | El job **`release` del CI** está `skipped` | Falta probarlo en el móvil (auto-actualización de las instancias) |
+
+### 9.6 LA REGLA QUE RESUELVE ESTO
+
+Nada de lo de arriba se puede cerrar "a ojo": cada fila necesita (1) su
+código, (2) el gate que lo vigila, y (3) una medida que demuestre que la
+capacidad no se perdió.  El orden que deja el repo verde está en §7.

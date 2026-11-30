@@ -1,24 +1,23 @@
+#!/usr/bin/env python3
 """Medidor de `unwrap`/`expect`/`panic` separando PRODUCCION de TESTS.
 
-MEDIDO el 2026-11-30 sobre `rust-core/src`:
-  `unsafe` 121 ocurrencias / 81 bloques / 10 ficheros -> la frontera
-  lo baja a 44 bloques en `src/sys/` + las fronteras de los crates satelite.
+QUE MIDE
+--------
+Para cada fichero Rust cuenta, POR SEPARADO:
+  * `.unwrap()`, `.expect(`, `panic!`, `unreachable!`, `todo!` y
+    `unimplemented!` en PRODUCCION,
+  * y los mismos en bloques `#[cfg(test)]`.
+
+Detecta los bloques de test por el atributo `#[cfg(test)]` y hasta el final
+del bloque `mod` que abre (contando llaves).
+
+MEDIDO (2026-11-30, rama rama/sys-boundary-2026-11-30):
   `unwrap` en PRODUCCION: 213 (los otros 776 son de tests).
 
 NO necesita cargo: es un chequeo estatico sobre el texto.
 
 USO
     python3 tools/measure_prod_risk.py <ruta>
-"""
-#!/usr/bin/env python3
-measure_prod_risk.py — separa producción de tests y lista los riesgos.
-
-Para cada fichero Rust:
-  -.unwrap() / .expect( / panic! / unreachable! / todo! / unimplemented!
-contados por separado en PRODUCCIÓN y en bloques `#[cfg(test)]`.
-
-Detecta los bloques de test por el atributo `#[cfg(test)]` y hasta el final
-del bloque `mod` que abre (contando llaves).
 """
 import pathlib
 import re
