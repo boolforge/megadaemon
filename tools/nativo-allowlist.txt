@@ -93,6 +93,7 @@ tools/recuperar-en-movil.sh|607|pendiente|PRODUCTO: tiene que pasar a nativo (Fa
 tools/recuperar-movil-v2.sh|276|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/recuperar-movil.sh|261|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/regenerar-go/decomp-ghidra-pclntab.sh|59|queda|arnes/fixture de desarrollo (no se instala en el movil).
+tools/regenerar-go/pipeline-final-go.sh|65|queda|infraestructura del CI (no se instala en el movil).
 tools/renovar-drive.sh|429|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/restaurar-movil.sh|548|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/sincronizar-key.sh|55|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).

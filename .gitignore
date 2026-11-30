@@ -79,3 +79,12 @@ artifacts/acp-comparado/mcode_*
 artifacts/codex/simbolos/codex-app-server-simbolos.tsv
 artifacts/codex/simbolos/codex-app-server-simbolos.tsv-crates.tsv
 artifacts/codex/simbolos/codex-app-server-funciones.tsv
+
+# MEDIDO (2026-11-30): los indices del corpus RE-Go son SALIDA GENERADA.
+# Se regeneran con `tools/regenerar-go/pipeline-final-go.sh` (que SI se
+# versiona) y ocupaban 62 MB (2 ficheros de 31,9 y 30,5 MB) en el repo:
+# un artefacto que se puede reproducir no se guarda dos veces.
+docs/medidas/cobertura-total.tsv
+docs/medidas/indice-unificado.tsv
+docs/medidas/wrappers-compilador.tsv
+docs/medidas/gemelas-byte.tsv
