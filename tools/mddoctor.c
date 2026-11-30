@@ -1140,6 +1140,32 @@ static void elf_info(const char *path, char *out, size_t on) {
 /* pkill en C: termina procesos por nombre (no hay pgrep/pkill en Android)  */
 /* ---------------------------------------------------------------------- */
 
+/* ¿Cuantos procesos VIVOS tienen `patron` en su cmdline?  (sin matar nada)
+ * MEDIDO (2026-11-30, movil): el mddoctor relanzaba el supervisor
+ * INCONDICIONALMENTE => con uno ya vivo quedaban DOS, el segundo no podia
+ * coger el puerto del daemon (EADDRINUSE) y el movil se quedaba SIN daemon
+ * (el verificador: "supervisor: 2 procesos" y "daemon: NINGUN proceso").
+ * Antes de relanzar hay que preguntar si ya hay uno. */
+static int vivos_con(const char *patron) {
+    DIR *d = opendir("/proc");
+    if (!d) return 0;
+    struct dirent *e;
+    int self = (int)getpid();
+    int n = 0;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+        int pid = atoi(e->d_name);
+        if (pid == self) continue;
+        char p[256], cmd[600];
+        snprintf(p, sizeof(p), "/proc/%.200s/cmdline", e->d_name);
+        if (read_file(p, cmd, sizeof(cmd)) != 0) continue;
+        if (!strstr(cmd, patron)) continue;
+        n++;
+    }
+    closedir(d);
+    return n;
+}
+
 /* Termina los procesos cuyo cmdline contiene `patron`.  SIGTERM primero y
  * SIGKILL si hace falta.  Devuelve cuantos ha terminado. */
 static int matar(const char *patron, int espera_ms) {
@@ -1686,7 +1712,10 @@ MD_COLD static int reparar(int aplicar) {
     /* 4) relanzar el supervisor (si esta instalado) */
     char sup[512];
     snprintf(sup, sizeof(sup), "%s/99-megadaemon.sh", serviced());
-    if (existe(sup)) {
+    if (existe(sup) && vivos_con("99-megadaemon.sh") > 0) {
+        printf("  [ok]     el supervisor ya esta vivo: NO lo relanzo"
+               " (2 supervisores = sin daemon)\n");
+    } else if (existe(sup)) {
         if (aplicar) {
             char cmd[600];
             snprintf(cmd, sizeof(cmd), "'%.240s' >/dev/null 2>&1 &", sup);

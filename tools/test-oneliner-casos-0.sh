@@ -402,6 +402,52 @@ caso_pf_05_bloques_identicos() {
     fi
 }
 
+# --- 7) el barrido NO forkea un `tr` por PID (MEDIDO 2026-11-30, movil) ----
+# En el movil, el barrido leia el cmdline de LOS 849 procesos con un `tr` POR
+# CADA UNO, y lo hacian 4 scripts del stack cada 60 s => el movil se ahogaba
+# (load1=26, dos `tr` con 3 h de CPU cada uno) y el daemon no arrancaba.
+# Ahora: UN `grep` da los candidatos y solo se lee el cmdline de esos.
+# Este caso FALLA con el codigo viejo (300 `tr` por barrido).
+caso_pf_07_barrido_sin_forks() {
+    preparar_lab
+    # /proc de mentira con 300 procesos que NO son del stack.
+    rm -rf "$L/proc-real"
+    mkdir -p "$L/proc-real"
+    _i=0
+    while [ "$_i" -lt 300 ]; do
+        mkdir -p "$L/proc-real/$_i"
+        printf 'sleep\0001000\0' > "$L/proc-real/$_i/cmdline"
+        _i=$((_i + 1))
+    done
+    # Un `tr` de mentira que CUENTA las veces que lo llaman.
+    _REAL_TR=$(command -v tr)
+    mkdir -p "$L/bin"
+    {
+        echo '#!/bin/sh'
+        echo "echo x >> \"\${MD_TR_COUNT:-$L/tr.count}\""
+        echo "exec \"$_REAL_TR\" \"\$@\""
+    } > "$L/bin/tr"
+    chmod 755 "$L/bin/tr"
+    : > "$L/tr.count"
+    MD_TR_COUNT="$L/tr.count" MD_LANZAMIENTOS="$L/lanzamientos.log" MD_PREFIX="$PRE" \
+    MEGADAEMON_PREFIX="$PRE" MEGADAEMON_LOG="$L/keeper.log" \
+    MEGADAEMON_SUPERVISOR="$L/sup-falso.sh" \
+    KEEPER_START_WAIT=0 KEEPER_INTERVAL=1 KEEPER_RETRY_WAIT=1 \
+    PROC_DIR="$L/proc-real" PATH="$L/bin:$SB:$TBR" \
+    sh "$RAIZ/deploy/97-megadaemon-keeper.sh" > "$L/keeper.out" 2>&1 &
+    KP=$!
+    sleep 4
+    kill "$KP" 2>/dev/null
+    wait "$KP" 2>/dev/null
+    _n=$(grep -c . "$L/tr.count" 2>/dev/null || true)
+    [ -n "$_n" ] || _n=0
+    if [ "$_n" -le 20 ]; then
+        ok "el barrido forkea $_n tr con 300 procesos (antes: uno por PID)"
+    else
+        mal "el barrido forkea $_n tr con 300 procesos (deberia ser <20): vuelve a leer todos los cmdlines"
+    fi
+}
+
 # --- 6) dos supervisores a la vez => sólo uno arranca ---------------------
 caso_pf_06_dos_supervisores_uno_solo() {
     preparar_lab

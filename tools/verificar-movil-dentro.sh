@@ -85,7 +85,10 @@ res() {
 C_SUP=0; C_KEE=0; C_WAT=0; C_CFL=0; C_DAE=0
 P_SUP=""; SUP_CANONICO=0
 
-argv_de() { tr '\000' '\n' < "$PROC/$1/cmdline" 2>/dev/null; }
+# MEDIDO (2026-11-30, movil): el `2>/dev/null` va ANTES de la redireccion de
+# entrada: si el fichero no se puede abrir, el error del SHELL sale por el
+# stderr ya redirigido (con el orden contrario se ve en pantalla).
+argv_de() { tr '\000' '\n' 2>/dev/null < "$PROC/$1/cmdline"; }
 
 # El % de CPU REAL de un proceso: se calcula con utime+stime y el tiempo
 # que lleva vivo (NO con `top`, que en un solo instante miente: en el movil

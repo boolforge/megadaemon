@@ -216,22 +216,46 @@ proc_pids_scan() {
     _pat=$1; shift
     _PIDS=""
     _LECTURA=ok
+    # MEDIDO (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
+    # con un `tr` POR CADA UNO => ~850 forks en CADA barrido.  Con los 4
+    # scripts del stack barriendo cada 60 s, el movil se ahogaba: la cola de
+    # `tr` se acumulaba (MEDIDO: 2 procesos `tr` con 3 h de CPU cada uno), el
+    # load1 llegaba a 26 y el daemon NO arrancaba (el movil quedaba con
+    # "supervisor: 2 procesos" y sin daemon).
+    # AHORA: (1) una pasada de SOLO tests (sin forks) para saber si se puede
+    # leer TODO; (2) UN `grep` da los CANDIDATOS y solo se lee el cmdline de
+    # esos (unos pocos).  La lectura va ACOTADA (`head -c`): si la fuente no
+    # terminara, el `tr` se quedaria al 100% de CPU para siempre.
     for _pp in "$PROC_DIR"/[0-9]*; do
         [ -d "$_pp" ] || continue
-        if [ ! -r "$_pp/cmdline" ]; then
-            # El proceso se ha ido entre el glob y ahora: no es un problema.
-            # Si el directorio SIGUE ahí pero el cmdline no se puede leer
-            # (SELinux), el barrido es PARCIAL: no se puede concluir que ese
-            # proceso no existe (y antes se descartaba en silencio => el
-            # guardián relanzaba el supervisor DETRÁS del vivo).
+        if [ ! -f "$_pp/cmdline" ] || [ ! -r "$_pp/cmdline" ]; then
+            # El cmdline no se puede leer (SELinux) o no es un fichero normal:
+            # el barrido es PARCIAL: no se puede concluir que ese proceso no
+            # existe (y antes se descartaba en silencio => el guardian
+            # relanzaba el supervisor DETRAS del vivo).
+            [ -d "$_pp" ] || continue
+            _LECTURA=parcial
+        fi
+    done
+    # El primer token del patron basta para el grep: el patron COMPLETO se
+    # comprueba despues sobre la cadena convertida ("cloudflared tunnel"
+    # ocupa DOS elementos del argv, separados por NUL).
+    _pat1=${_pat%% *}
+    for _f in $(grep -lsaF "$_pat1" "$PROC_DIR"/[0-9]*/cmdline 2>/dev/null); do
+        _pp=${_f%/cmdline}
+        [ -d "$_pp" ] || continue
+        if [ ! -f "$_pp/cmdline" ] || [ ! -r "$_pp/cmdline" ]; then
             [ -d "$_pp" ] || continue
             _LECTURA=parcial
             continue
         fi
-        _pc=$(tr '\0' ' ' 2>/dev/null < "$_pp/cmdline") || {
+        _pc=$(head -c 4096 "$_pp/cmdline" 2>/dev/null | tr '\0' ' ')
+        if [ -z "$_pc" ]; then
+            # El proceso se ha ido entre el glob y ahora: no es un problema.
+            [ -d "$_pp" ] || continue
             _LECTURA=parcial
             continue
-        }
+        fi
         case "$_pc" in
             "sh -c "*|*/sh\ -c\ *) continue ;;
         esac

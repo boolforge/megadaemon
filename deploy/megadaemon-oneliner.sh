@@ -1744,7 +1744,14 @@ diagnostico() {
     # USUARIO NORMAL y el fichero de credenciales es de ROOT con 0600 =>
     # "Permission denied" (y el tamaño salia vacio).  El tamano se pide en
     # el ambito de ROOT (`r`), que si puede leerlo.
-    BYTES=$(r "wc -c < '$STATE/gdrive_credentials.json' 2>/dev/null" | tr -d ' \r\n')
+    # MEDIDO (2026-11-30, movil): esto pedia el tamano por `r` y en el movil
+    # `r` NO funciona (medido: "via r=NO") => salia "? B" (vacio) aunque la
+    # credencial estuviese ahi.  Si ya somos root, se pregunta DIRECTO.
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      BYTES=$(wc -c < "$STATE/gdrive_credentials.json" 2>/dev/null | tr -d ' \r\n')
+    else
+      BYTES=$(r "wc -c < '$STATE/gdrive_credentials.json' 2>/dev/null" | tr -d ' \r\n')
+    fi
     say "  Drive: credenciales presentes (${BYTES:-?} B)"
   else
     warn "  Drive: NO HAY credenciales (no podrá subir telemetría)"

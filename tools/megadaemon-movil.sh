@@ -122,7 +122,10 @@ res() {
 # --- helpers: el argv de un proceso, ELEMENTO a elemento --------------------
 # MEDIDO: el `case` sobre el texto UNIDO no vale: la copia `.bak-50k` tiene
 # la ruta canónica como PREFIJO y pasaría por canónica.
-argv_de() { cat "$PROC/$1/cmdline" 2>/dev/null | tr '\000' '\n'; }
+# MEDIDO (2026-11-30, movil): el `2>/dev/null` va ANTES de la redireccion de
+# entrada: si el fichero no se puede abrir, el error del SHELL sale por el
+# stderr ya redirigido (con el orden contrario se ve en pantalla).
+argv_de() { tr '\000' '\n' 2>/dev/null < "$PROC/$1/cmdline"; }
 
 # ¿algún elemento del argv de $1 TERMINA en $2? (p. ej. "cloudflared")
 #
@@ -183,10 +186,41 @@ dejar_uno_rol() {
 dejar_un_supervisor() {
   # El que se queda es el CANONICO (argv = ruta canonica, elemento a
   # elemento): la copia .bak-50k tiene la ruta canonica como PREFIJO.
-  for _p in "$PROC"/[0-9]*; do
+  #
+  # MEDIDO (2026-11-30, movil): esto iba PID a PID (2 forks por PID: `cat` +
+  # `tr`) => ~3400 forks en cada pasada, y el movil se ahogaba (load1=26).
+  # Ahora: UN `grep` da los candidatos y solo se lee el argv de esos.
+  #
+  # MEDIDO (2026-11-30, movil): ademas se quedaba MAS DE UN supervisor: los
+  # dos eran canonicos y la comprobacion "uno a uno" los dejaba a LOS DOS
+  # (=> el daemon no podia coger el puerto y el movil se quedaba sin
+  # daemon).  Ahora se queda SOLO el del fichero de PID (o el primero) y los
+  # demas mueren.
+  _cands=$(grep -lsa '99-megadaemon\.sh' "$PROC"/[0-9]*/cmdline 2>/dev/null)
+  [ -z "$_cands" ] && return 0
+  _pidsf=$(cat "$PREFIX/supervisor.pid" 2>/dev/null)
+  _pidf=${_pidsf%% *}
+  _quedado=0
+  for _f in $_cands; do
+    _p=${_f%/cmdline}
     _pid=${_p##*/}
     argv_de "$_pid" | grep -q '99-megadaemon\.sh$' || continue
-    argv_de "$_pid" | grep -qx "$CANON" && continue
+    if argv_de "$_pid" | grep -qx "$CANON"; then
+      # Canonico: se queda el del fichero de PID (si esta vivo) o el primero.
+      if [ "$_quedado" = "1" ] && [ "$_pid" != "$_pidf" ]; then
+        kill -9 "$_pid" 2>/dev/null && \
+          echo "  supervisor canonico duplicado $_pid eliminado (se queda uno)"
+        continue
+      fi
+      if [ "$_pid" = "$_pidf" ]; then
+        kill -9 "$_quedado_pid" 2>/dev/null && \
+          echo "  supervisor canonico duplicado $_quedado_pid eliminado (se queda el del fichero de PID)"
+        _quedado_pid=""
+      fi
+      _quedado=1
+      _quedado_pid=$_pid
+      continue
+    fi
     kill -9 "$_pid" 2>/dev/null && echo "  supervisor NO canonico $_pid eliminado"
   done
   return 0
@@ -418,10 +452,26 @@ fase_limpiar() {
 fase_arrancar() {
   say "=== 4/5 arrancando el stack CANONICO (uno de cada) ==="
   # El supervisor: el que sabe levantar el daemon y su cloudflared.
+  #
+  # MEDIDO (2026-11-30, movil): se arrancaba SIEMPRE un supervisor, aunque ya
+  # hubiera uno vivo.  Con dos supervisores, el segundo no puede coger el
+  # puerto del daemon (EADDRINUSE) y el movil se queda SIN daemon: el
+  # verificador|reportaba "supervisor: 2 procesos (duplicados)" y
+  # "daemon: NINGUN proceso".  Ahora: si ya hay uno vivo, NO se arranca otro.
   if [ -x "$CANON" ]; then
-    MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" \
-      setsid nohup sh "$CANON" >/dev/null 2>&1 </dev/null &
-    say "  supervisor arrancado"
+    _vivo=0
+    for _f in $(grep -lsa '99-megadaemon\.sh' "$PROC"/[0-9]*/cmdline 2>/dev/null); do
+      _pid=${_f%/cmdline}
+      _pid=${_pid##*/}
+      argv_de "$_pid" | grep -qx "$CANON" && { _vivo=1; break; }
+    done
+    if [ "$_vivo" = "1" ]; then
+      say "  el supervisor ya vive: NO arranco un segundo (duplicado = sin daemon)"
+    else
+      MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" \
+        setsid nohup sh "$CANON" >/dev/null 2>&1 </dev/null &
+      say "  supervisor arrancado"
+    fi
   else
     say "  NO existe $CANON"
   fi
@@ -452,8 +502,12 @@ fase_arrancar() {
         while true; do
           sleep 60
           _vivo=0
-          for _p in "$PROC"/[0-9]*; do
-            _pid=${_p##*/}
+          # MEDIDO (2026-11-30, movil): esto iba PID a PID (un `tr` por PID =>
+          # ~850 forks cada minuto, en bucle) => el movil se ahogaba.  Ahora:
+          # UN `grep` da los candidatos y solo se mira su argv.
+          for _f in $(grep -lsa '99-megadaemon\.sh' "$PROC"/[0-9]*/cmdline 2>/dev/null); do
+            _pid=${_f%/cmdline}
+            _pid=${_pid##*/}
             argv_de "$_pid" | grep -qx "$CANON" && { _vivo=1; break; }
           done
           if [ "$_vivo" = "0" ] && [ -x "$CANON" ]; then
