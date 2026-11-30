@@ -49,6 +49,7 @@ tools/acceptance_release.sh|146|queda|infraestructura del CI (no se instala en e
 tools/agente-entrega.sh|30|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/agy_harness/launch_ls.sh|232|queda|arnes/fixture de desarrollo (no se instala en el movil).
 tools/agy_install_token.sh|102|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/banco-tipos.sh|40|queda|gate de TIPOS del CI (no necesita cargo: compila la frontera con `rustc --emit=metadata`).
 tools/build-forense.sh|183|queda|infraestructura del CI (no se instala en el movil).
 tools/build-mddoctor.sh|136|queda|infraestructura del CI (no se instala en el movil).
 tools/build-queue.sh|158|queda|infraestructura del CI (no se instala en el movil).
@@ -56,7 +57,7 @@ tools/build.sh|71|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del pla
 tools/build_arm64_md_backup.sh|24|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/check-nativo.sh|153|queda|gate de nativizacion (este script).
 tools/check-sintaxis.sh|89|queda|infraestructura del CI (no se instala en el movil).
-tools/check-unsafe.sh|181|queda|infraestructura del CI (no se instala en el movil).
+tools/check-unsafe.sh|22|queda|infraestructura del CI (no se instala en el movil).
 tools/ci-suite.sh|242|queda|infraestructura del CI (no se instala en el movil).
 tools/compilar-demangle-rust.sh|58|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/completar_subida_movil.sh|159|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).

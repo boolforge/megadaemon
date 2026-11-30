@@ -1,0 +1,24 @@
+# Techos del PYTHON (los usa `tools/check-python.py`).
+#
+# Formato:  familia|techo_lineas|motivo
+#   familia = el PRIMER directorio del fichero Python.
+#
+# MEDIDO (2026-11-30): 468 ficheros Python, 82.542 lineas.  Antes de esta
+# lista el Python **no tenia ningun techo** (el medidor de nativizacion solo
+# cuenta shell) ⇒ podia crecer sin que nadie se enterase.
+#
+# MEDIDO: el techo no puede CRECER.  Cada fase que nativiza Python baja el
+# suyo.  Cuando una familia baje, el gate avisa para que se baje el techo.
+daad|37967|IRREDUCIBLE: el corpus de RE (harvester + tests + scripts).  Es la fuente del indice de 161.682 funciones; nativizarlo es otro proyecto y no aporta al producto.
+tools|27314|PRODUCTO: la herramienta que se instala y se usa.  Aqui hay trabajo pendiente (los ficheros con equivalente Rust).  El techo baja con cada nativizacion.
+re_pipeline|7039|IRREDUCIBLE: pipeline de extraccion del corpus (corre en el PC del analista, no en el movil).
+reference|3385|IRREDUCIBLE: material de referencia del RE.
+core|2231|IRREDUCIBLE: nucleo del pipeline del corpus (Python, en el PC del analista).
+go-retool|1049|IRREDUCIBLE: herramientas del RE en Go (no es Python de producto del movil).
+rust-core|774|PRODUCTO: scripts del crate (assets, tooling).  Bajara con la nativizacion.
+deploy|699|PRODUCTO: scripts de despliegue del movil.  Bajara con la nativizacion.
+lto-decomp|409|IRREDUCIBLE: utillaje de descompilacion (PC del analista).
+tests|373|PRODUCTO: pruebas del repo.
+plugins|166|PRODUCTO: plugins.
+docs|116|PRODUCTO: utilidades de los docs.
+web|21|PRODUCTO: servidor web auxiliar.

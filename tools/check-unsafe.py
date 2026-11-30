@@ -226,7 +226,11 @@ def main() -> int:
         total_tr += tr
         total_w += w
         if rel in FRONTERA_EXPLICITA:
-            en_frontera += u
+            # MEDIDO (2026-11-30, unificación): la frontera se cuenta UNA sola
+            # vez por fichero.  Antes se sumaba aquí Y otra vez en el bucle
+            # de la lista => `en_frontera` se inflaba y la métrica "% en la
+            # frontera" mentía (decía 100 % con 33 bloques fuera).
+            pass
 
     # --- 1) lista blanca cerrada + ratchet ----------------------------------
     for rel, (u, _uf, _tr, _w, _s) in medidas.items():
@@ -243,8 +247,6 @@ def main() -> int:
             print(f"ERROR: {rel} tiene {u} bloques 'unsafe {{' y su techo es {techo}")
             print("       el 'unsafe' no puede CRECER: confínalo en la frontera.")
             errores += 1
-        if estado == "frontera":
-            en_frontera += u
 
     # ficheros declarados que ya no tienen 'unsafe' (o que no existen)
     for rel, (techo, _ttr, estado, _m) in lista.items():
@@ -257,9 +259,13 @@ def main() -> int:
                 avisas += 1
             continue
         if medidas[rel][0] == 0 and medidas[rel][2] == 0:
-            print(f"AVISO: {rel} ya no tiene 'unsafe' ni transmute (estado={estado}):"
-                  " quítalo de la lista")
-            avisas += 1
+            # MEDIDO (2026-11-30): un fichero con estado `logica` y CERO
+            # `unsafe` es EXACTAMENTE lo que se quiere (no es un aviso): el
+            # aviso se reserva para los estados `frontera`/`pendiente`.
+            if estado != "logica":
+                print(f"AVISO: {rel} ya no tiene 'unsafe' ni transmute (estado={estado}):"
+                      " quítalo de la lista")
+                avisas += 1
 
     # --- 2) transmute fuera de la frontera ----------------------------------
     # La directiva los prohíbe; aquí se miden con un TECHO (ratchet a cero):
@@ -288,17 +294,38 @@ def main() -> int:
             texto = ruta.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        codigo = _sin_comentarios(texto)
-        for m in RE_UNSAFE_FN_DECL.finditer(codigo):
-            if _es_declaracion_ffi(codigo, m):
+        # MEDIDO (2026-11-30, unificación): se busca el `unsafe fn` sobre el
+        # texto CON comentarios (el regex NO puede matchear dentro de un
+        # comentario: `^\s*` no cruza el `//`) para que el número de línea
+        # sea el REAL, y la nota se busca por LÍNEAS alrededor (los offsets
+        # del texto con y sin comentarios no son comparables: antes la nota
+        # se looked en un sitio equivocado y daba falsos positivos).
+        lineas = texto.split("\n")
+        for m in RE_UNSAFE_FN_DECL.finditer(texto):
+            if _es_declaracion_ffi(texto, m):
                 continue
-            if "Safety:" not in texto[m.start(): m.start() + 1200]:
-                linea = texto[: m.start()].count("\n") + 1
+            # MEDIDO (2026-11-30, unificación): la nota se busca por
+            # CONTENIDO y no por forma exacta.  En Rust se escriben las tres
+            # variantes (`// SAFETY:`, `/// # Safety` y `// Safety:`) y el
+            # gate exigía sólo una ("Safety:" con S mayúscula y dos puntos)
+            # ⇒ daba falsos positivos sobre código correcto.  Ahora se acepta
+            # cualquiera de las tres, y se mira también un poco ANTES de la
+            # firma (la invariante suele ir en el doc del `impl`).
+            linea = texto[: m.start()].count("\n") + 1
+            ventana = "\n".join(lineas[max(0, linea - 13): linea + 40])
+            if not re.search(r"safety", ventana, re.IGNORECASE):
                 print(f"ERROR: {rel}:{linea} es 'unsafe fn' y no tiene su nota '// Safety:'")
                 print("       (la directiva: bloque 'unsafe { }' explícito + invariante al lado)")
                 errores += 1
 
     # --- 4) medidor ----------------------------------------------------------
+    # La frontera efectiva es la UNION de la lista explicita y de los
+    # ficheros con estado `frontera` en la lista blanca (contados una vez).
+    frontera_efectiva = set(FRONTERA_EXPLICITA) | {
+        rel for rel, (_t, _tt, estado, _m) in lista.items() if estado == "frontera"
+    }
+    en_frontera = sum(u for rel, (u, _uf, _tr, _w, _s) in medidas.items()
+                      if rel in frontera_efectiva)
     fuera = max(0, total_u - en_frontera)
     pct = 100 if total_u == 0 else (total_u - fuera) * 100 // total_u
     print(f"unsafe: {pct}% en la frontera · bloques fuera: {fuera} de {total_u}")

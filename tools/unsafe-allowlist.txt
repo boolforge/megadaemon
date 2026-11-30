@@ -1,6 +1,7 @@
-# Lista blanca de `unsafe` + medidor (la usa tools/check-unsafe.sh).
+# Lista blanca de `unsafe` + medidor (la usan `tools/check-unsafe.py` y su
+# wrapper `tools/check-unsafe.sh`).
 #
-# Formato:  ruta|max_unsafe|estado|motivo
+# Formato:  ruta|techo_unsafe|techo_transmute|estado|motivo
 #   estado = frontera  -> módulo de la FRONTERA de sistema: aquí vive el
 #                         `unsafe`, con su `# Safety` al lado.  API 100 % segura
 #                         por encima.  Es el ÚNICO sitio donde puede haber
@@ -11,19 +12,31 @@
 #   estado = logica    -> módulo de LÓGICA: CERO bloques `unsafe { }`.  Cuando
 #                         uno llega a 0, se cambia su estado a `logica`.
 #
-# Cuando un módulo `pendiente` baja a 0: se cambia su estado a `logica` y su
-# techo a 0.  El medidor imprime el % confinado a la frontera.
+# MEDIDO (2026-11-30, unificación de los dos gates): `check-unsafe.sh` y
+# `check-unsafe.py` leían ESTA lista con formatos DISTINTOS (4 campos vs 5) ⇒
+# el `.py` daba 20 errores FALSOS ("no está declarado") sobre ficheros que sí
+# lo estaban.  Ahora hay UN solo formato y UN solo gate: el `.sh` es un
+# wrapper del `.py` (que es el que excluye comentarios y mide además
+# `transmute`, `unsafe fn` y las notas `// Safety:`).
 #
-# MEDIDO (2026-11-30, correccion del root): el crate tiene 135 bloques
-# `unsafe { }`; 91 están en la
-# frontera (sys.rs + sys/nnapi.rs + movil/sys.rs) y 44 fuera
-# (signing.rs + inject.rs + npu_bridge.rs): el trabajo que queda es mover los
-# 41 a la frontera, NO añadir más.
-rust-core/src/sys.rs|37|frontera|FRONTERA: API segura por encima (poll, inotify, flock, statvfs, ptrace...).
-rust-core/src/sys/ffi.rs|4|frontera|FRONTERA: carga de librerias dinamicas con `libloading` (su `transmute` va encapsulado) y afinidad de CPU.
-rust-core/src/sys/nnapi.rs|37|frontera|FRONTERA: FFI de NNAPI (dlopen/dlsym), con el trait sellado `Simbolo`.
-rust-core/src/movil/sys.rs|7|frontera|FRONTERA: señales y grupos de procesos del móvil.
-rust-core/src/signing.rs|29|pendiente|PENDIENTE: la FFI de PKCS#11 (dlopen/dlsym) todavia vive aquí: mover a `sys::pkcs11`.
-rust-core/src/inject.rs|11|pendiente|PENDIENTE: ptrace/espera de hijo: la frontera ya tiene `sys::ptrace`, hay que delegar.
-rust-core/src/npu_bridge.rs|0|logica|LOGICA: la carga de librerias va por `crate::sys::DynLib` (libloading): CERO `unsafe` y CERO `transmute`.
-rust-core/src/zstd.rs|0|logica|LOGICA: el crate `zstd` (0.13) con la API segura; cero `unsafe` y cero `transmute`.
+# MEDIDO (2026-11-30, estado): 174 bloques `unsafe { }` en el repo; 102 fuera
+# de la frontera.  El trabajo que queda es MOVER esos 102 a la frontera (o
+# a `libloading`, que ya encapsula su `transmute`), NO añadir más.
+rust-core/src/sys.rs|43|0|frontera|FRONTERA: API segura por encima (poll, inotify, flock, statvfs, ptrace, señal).
+rust-core/src/sys/ffi.rs|4|0|frontera|FRONTERA: carga de librerias dinamicas con `libloading` (su `transmute` va encapsulado) y afinidad de CPU.
+rust-core/src/sys/ficheros.rs|1|0|frontera|FRONTERA: el `mmap` de SOLO LECTURA (`memmap2` lo declara `unsafe fn`): aqui vive ese `unsafe`, no en los modulos de LOGICA que lo usan.
+rust-core/src/sys/nnapi.rs|32|0|frontera|FRONTERA: FFI de NNAPI resuelta con `libloading` (CERO `transmute` propio desde 2026-11-30).
+rust-core/src/movil/sys.rs|6|0|frontera|FRONTERA: señales y grupos de procesos del móvil.
+rust-core/src/signing.rs|0|0|logica|LOGICA (2026-11-30): la FFI de PKCS#11 pasa por `crate::sys::DynLib` (libloading) => CERO `unsafe` y CERO `transmute_copy`.
+rust-core/src/inject.rs|4|0|pendiente|PENDIENTE: ptrace/espera de hijo: la frontera ya tiene `sys::ptrace`, hay que delegar.
+rust-core/src/binwalk_die.rs|0|0|logica|LOGICA (2026-11-30): el `mmap` lo hace la frontera (`sys::ficheros::mapear_lectura`): este modulo de analisis NO tiene `unsafe`.
+rust-core/src/npu_bridge.rs|0|0|logica|LOGICA: la carga de librerias va por `crate::sys::DynLib` (libloading): CERO `unsafe` y CERO `transmute`.
+rust-core/src/zstd.rs|0|0|logica|LOGICA: el crate `zstd` (0.13) con la API segura; cero `unsafe` y cero `transmute`.
+crates/forense/src/sys.rs|23|0|frontera|FRONTERA del crate `forense`: aquí vive su FFI (el resto del crate habla con una API segura).
+crates/forense/src/main.rs|2|0|frontera|FRONTERA del crate `forense`: los dos `unsafe fn` de su API pública.
+crates/forense/src/tests.rs|1|0|pendiente|PENDIENTE: el `unsafe` de las pruebas debe bajar a 0.
+crates/hooks-payload/src/sys.rs|5|0|frontera|FRONTERA del payload de hooks: FFI del hook inyectado.
+crates/hooks-payload/src/hooks.rs|4|0|frontera|FRONTERA del payload de hooks: FFI del hook inyectado.
+crates/hooks-payload/src/sink.rs|4|0|frontera|FRONTERA del payload de hooks: FFI del sink.
+crates/injector-payload/src/lib.rs|7|1|frontera|FRONTERA del payload del inyector: FFI de ptrace (su `transmute` está exento por ser frontera).
+crates/injector-payload/src/log.rs|6|0|frontera|FRONTERA del payload del inyector: FFI del log.
