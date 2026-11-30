@@ -201,6 +201,11 @@ dejar_un_supervisor() {
   _pidsf=$(cat "$PREFIX/supervisor.pid" 2>/dev/null)
   _pidf=${_pidsf%% *}
   _quedado=0
+  # MEDIDO (2026-11-30, movil): con `set -u` esta variable se USABA antes de
+  # existir (en la primera vuelta, si el PID del fichero de PID era el
+  # primero) => "_quedado_pid: parameter not set" => la limpieza de
+  # duplicados ABORTABA y se quedaban DOS supervisores canonicos vivos.
+  _quedado_pid=""
   for _f in $_cands; do
     _p=${_f%/cmdline}
     _pid=${_p##*/}
@@ -213,8 +218,12 @@ dejar_un_supervisor() {
         continue
       fi
       if [ "$_pid" = "$_pidf" ]; then
-        kill -9 "$_quedado_pid" 2>/dev/null && \
+        # Con `set -u` NO se puede referenciar una variable vacia sin
+        # protegerla: el `kill` de un PID vacio no es un error, es un bug.
+        if [ -n "$_quedado_pid" ]; then
+          kill -9 "$_quedado_pid" 2>/dev/null
           echo "  supervisor canonico duplicado $_quedado_pid eliminado (se queda el del fichero de PID)"
+        fi
         _quedado_pid=""
       fi
       _quedado=1

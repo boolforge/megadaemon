@@ -918,14 +918,21 @@ verificar_movil() {
   VERIFICACIONES_FALLO=0
   VERIFICACIONES_SIN_DATOS=0
   VERIFICACIONES_TOTAL=0
+  # MEDIDO (2026-11-30, movil): el JSON de diagnostico pesa ~61 KB y el
+  # ARG_MAX de este movil es ~64 KB => pasarlo por argv a `printf` daba
+  # "Argument list too long" (E2BIG) y las TRES comprobaciones de aqui salian
+  # vacias ("sin datos").  Ahora el diagnostico va a un FICHERO y se greppea el
+  # FICHERO: el blob viaja por la tuberia, nunca por el argv.
+  _dfile="$STATE/.diag-$$.json"
   if [ "$SOBRA_ROOT" = "1" ]; then
-    _djson=$("$DAEMON" diagnostico --json 2>/dev/null | head -1 | tr -d '\r\n')
+    "$DAEMON" diagnostico --json 2>/dev/null | head -1 > "$_dfile" 2>/dev/null || : > "$_dfile"
   else
-    _djson=$(r "'$DAEMON' diagnostico --json 2>/dev/null" | head -1 | tr -d '\r\n')
+    r "'$DAEMON' diagnostico --json 2>/dev/null" | head -1 > "$_dfile" 2>/dev/null || : > "$_dfile"
   fi
-  _sup=$(printf '%s' "$_djson" | grep -o '"supervisores":[0-9]*' | head -1 | cut -d: -f2)
-  _pt=$(printf '%s' "$_djson" | grep -o '"puertos":{[^}]*}' | head -1)
-  _desfasados=$(printf '%s' "$_djson" | grep -o '"desfasados":[0-9]*' | head -1 | cut -d: -f2)
+  _sup=$(grep -o '"supervisores":[0-9]*' "$_dfile" 2>/dev/null | head -1 | cut -d: -f2)
+  _pt=$(grep -o '"puertos":{[^}]*}' "$_dfile" 2>/dev/null | head -1)
+  _desfasados=$(grep -o '"desfasados":[0-9]*' "$_dfile" 2>/dev/null | head -1 | cut -d: -f2)
+  rm -f "$_dfile" 2>/dev/null
 
   # 1) service.d limpio (POSIX: sin sustitucion de procesos).
   _sobras=0
