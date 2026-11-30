@@ -612,3 +612,16 @@ secreto y poder fusionarlas a GitHub.
   con los sensores de verdad. **Pendiente**: la tool MCP `doctor` y la
   publicación del binario en el bundle del móvil (CI: paso añadido, sin
   verificar todavía contra el CI).
+- 2026-11-30 17:2x · agente General · **directiva `unsafe` — PARTE QUE TOMO: `rust-core/src/zstd.rs`**:
+  reescribo ese módulo para dejar **CERO `unsafe`** (tenía 14 ocurrencias, 5 `transmute` y 1 `dlopen`
+  a `libzstd.so.1`). El crate **`zstd` 0.13.5 ya es dependencia** (`Cargo.toml`, con `zstd-sys` y el
+  C de zstd **embebido**) y **ya se usa en 8+ sitios** (`backup_formats`, `backup_inventory`,
+  `backup_engine`, `backup_crypto`, `hooks_payload`) ⇒ el FFI a la lib del sistema era redundante y
+  se **elimina** (no se mueve a `sys.rs`). API pública **idéntica** (`descomprimir`,
+  `descomprimir_por_cli`, `comprimir`, `tamano_contenido`, `disponible`, `extraer_fichero`) ⇒ cero
+  regresión de contrato. De paso arreglo 2 bugs reales del mismo fichero: `extraer_fichero` cargaba
+  el fichero entero en RAM (su doc dice que no) y el fallback CLI **no respetaba `max_salida`**.
+  Añado 6 tests inline. **NO TOCO**: `rust-core/src/sys.rs` (lo toma `rama/sys-boundary-2026-11-30`),
+  el gate/medidor (lo toma `agentgeneral/unsafe-gate-2026-11-30`), `lib.rs`, `main.rs`, `Cargo.toml`
+  (el crate `zstd` ya está ⇒ **cero dependencias nuevas**). Rama `chore/unsafe-minimo`, worktree
+  `/workspace/md-unsafe-zstd`. Verificador local: `tools/check-sintaxis.sh` (lo compila el root).
