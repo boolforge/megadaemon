@@ -69,9 +69,6 @@
 // compilar (código muerto y ningún error visible).
 pub mod adb;
 pub mod antigravity;
-pub mod auto_update;
-pub mod bootstrap;
-pub mod canal;
 pub mod drive_renovar;
 pub mod instalador;
 pub mod keeper;
@@ -85,6 +82,21 @@ pub mod roles;
 pub mod supervisor;
 pub mod sys;
 pub mod verificar;
+
+// MÓDULOS DEL FRENTE 3, REEXPORTADOS (y NO re-declarados).
+//
+// `instalador.rs` los declara con `#[path = "..."]` ⇒ dentro de ellos
+// `super::` apunta a `movil::instalador` (su `Config` propio, `fix`,
+// `instalar`).  Si aquí se volvieran a declarar con `pub mod`, el MISMO
+// fichero se compilaría DOS veces y la copia de arriba se rompería:
+// `super::fix` no existe en `movil` (E0433) y `super::Config` resolvería
+// al `Config` equivocado (E0308/E0599 en sus tests).
+//
+// Con `pub use` hay UNA sola instancia y las rutas que el CLI y el resto
+// del crate usan siguen existiendo: `crate::movil::auto_update`,
+// `crate::movil::bootstrap`, `crate::movil::canal`, `crate::movil::fix`
+// y `crate::movil::instalar`.
+pub use instalador::{auto_update, bootstrap, canal, fix, instalar};
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
