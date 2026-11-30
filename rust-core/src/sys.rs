@@ -48,11 +48,14 @@ use std::path::Path;
 /// funciones por su API segura.
 pub mod nnapi;
 
-/// Envoltorio de **zstd** (la biblioteca del sistema, sin crates externos).
-///
-/// También aquí por lo mismo: la FFI (`dlopen`/`dlsym` de `libzstd`) es
-/// `unsafe` y no tiene por qué contaminar al resto del crate.
-pub mod zstd;
+// MEDIDO (2026-11-30, unificacion del root): aqui ya NO vive el envoltorio
+// de zstd.  La FFI (`dlopen`/`dlsym` de `libzstd`, 10 bloques `unsafe`) se
+// elimino: el crate `zstd` (0.13) ya es dependencia normal de
+// `megadaemon-core`, su `zstd-sys` compila el C de zstd EMBEBIDO y lo
+// ENLAZA ESTATICO (tambien en ARM64) => el modulo `crate::zstd` habla con
+// la API SEGURA del crate y queda con CERO `unsafe` (y sin `transmute`).
+// Ademas `zstd::bulk::decompress` es *streaming* con tope, donde la FFI
+// reservaba `max_salida` bytes DE ANTENO (256 MiB por llamada con Swift).
 
 /// Error tipado de la frontera.
 #[derive(Debug)]
