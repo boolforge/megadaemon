@@ -207,7 +207,11 @@ modo_dispositivo() {
   _resp=$(curl -s -X POST "$DEVICE_URL" \
             --data-urlencode "client_id=$CID" \
             --data-urlencode "scope=$SCOPE" 2>&1) || {
-    printf 'no se pudo pedir el device code (curl falló)\n' >&2
+    # MEDIDO (2026-11-30): el error de curl se queda en la respuesta; si no
+    # se enseña, el jefe ve un "curl falló" sin saber por qué (sin red, DNS,
+    # TLS...).  Se enseña el texto LITERAL.
+    printf 'no se pudo pedir el device code (curl falló): %s\n' \
+      "$(printf '%s' "$_resp" | tr '\n' ' ' | cut -c1-200)" >&2
     return 1
   }
   _err=$(json_str "$_resp" error)
@@ -325,7 +329,12 @@ EOF
   fi
   _rt=$(json_str "$_r" refresh_token)
   if [ -z "$_rt" ]; then
-    printf 'Google no devolvió refresh_token (mismo redirect_uri y con prompt=consent)\n' >&2
+    # Si no es JSON, es que curl falló (red, DNS, TLS): se enseña la
+    # respuesta LITERAL en vez de un "no devolvió refresh_token" que miente.
+    printf 'Google no devolvió refresh_token.  Respuesta cruda: %s\n' \
+      "$(printf '%s' "$_r" | tr '\n' ' ' | cut -c1-240)" >&2
+    printf '  (si eso no es JSON, falló la RED: no hay salida a internet, o\n' >&2
+    printf '   Google no responde)\n' >&2
     return 1
   fi
   REFRESH="$_rt"
@@ -415,4 +424,6 @@ _list=$(curl -s -H "Authorization: Bearer $_at" "$DRIVE_URL?fields=files(id,name
 _n=$(printf '%s' "$_list" | grep -o '"id"' 2>/dev/null | wc -l | tr -d ' ')
 printf '  Drive responde: %s fichero(s) en las primeras 5 posiciones\n' "${_n:-?}"
 printf '\nLISTO: el móvil vuelve a poder publicar en Drive.\n'
+printf '  el daemon NO necesita reinicio: al refreshing (o tras un 401) relee\n'
+printf '  este mismo fichero y ya usa el token nuevo.\n'
 exit 0
