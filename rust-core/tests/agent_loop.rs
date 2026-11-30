@@ -11,8 +11,7 @@
 
 use megadaemon_core::agent_loop::{
     parse_decision, Action, AgentLoop, AgentLoopConfig, BreakerState, ChatBackend, ChatOutcome,
-    CircuitBreaker, Cost, FailureMemory, HourBudget, PriceBook, ProviderRef, Router,
-    ToolExecutor,
+    CircuitBreaker, Cost, FailureMemory, HourBudget, PriceBook, ProviderRef, Router, ToolExecutor,
 };
 use std::path::PathBuf;
 
@@ -92,7 +91,12 @@ impl Router for Rtr {
 /// proveedores, no dos.
 fn loop_agente_tres(path: PathBuf) -> AgentLoop {
     let precios = PriceBook::new()
-        .with_source("modelo-remoto", 0.00015, 0.0006, "tarifa publicada (fuente: test)")
+        .with_source(
+            "modelo-remoto",
+            0.00015,
+            0.0006,
+            "tarifa publicada (fuente: test)",
+        )
         .without_source("modelo-local");
     AgentLoop::new(
         AgentLoopConfig {
@@ -113,7 +117,12 @@ fn loop_agente_tres(path: PathBuf) -> AgentLoop {
 
 fn loop_agente(path: PathBuf) -> AgentLoop {
     let precios = PriceBook::new()
-        .with_source("modelo-remoto", 0.00015, 0.0006, "tarifa publicada (fuente: test)")
+        .with_source(
+            "modelo-remoto",
+            0.00015,
+            0.0006,
+            "tarifa publicada (fuente: test)",
+        )
         .without_source("modelo-local");
     AgentLoop::new(
         AgentLoopConfig {
@@ -155,7 +164,13 @@ fn c1_el_mismo_error_no_se_repite_en_el_siguiente_ciclo() {
         task: None,
     };
 
-    let r = ag.tick(1_700_000_000, "instala el apk de prueba", &mut sim, &mut ex, &mut rtr);
+    let r = ag.tick(
+        1_700_000_000,
+        "instala el apk de prueba",
+        &mut sim,
+        &mut ex,
+        &mut rtr,
+    );
 
     // (a) la tool que falló queda registrada en `failures.ndjson`
     let errores = ag.failures.recent_errors("tool:shell", r.tick, 5);
@@ -177,7 +192,9 @@ fn c1_el_mismo_error_no_se_repite_en_el_siguiente_ciclo() {
 
     // (c) el siguiente ciclo lleva la memoria en el prompt
     let mut sim2 = Sim {
-        replies: vec![Ok("{\"action\":\"tool\",\"name\":\"otra\",\"args\":{}}".into())],
+        replies: vec![Ok(
+            "{\"action\":\"tool\",\"name\":\"otra\",\"args\":{}}".into()
+        )],
         seen: Vec::new(),
     };
     let mut ex2 = Exec {
@@ -188,7 +205,13 @@ fn c1_el_mismo_error_no_se_repite_en_el_siguiente_ciclo() {
         log: Vec::new(),
         task: None,
     };
-    ag.tick(1_700_000_001, "instala el apk de prueba", &mut sim2, &mut ex2, &mut rtr2);
+    ag.tick(
+        1_700_000_001,
+        "instala el apk de prueba",
+        &mut sim2,
+        &mut ex2,
+        &mut rtr2,
+    );
     assert!(
         sim2.seen[0].contains("YA fallo"),
         "el prompt siguiente debe llevar la memoria de fallos:\n{}",
@@ -221,7 +244,10 @@ fn c2_presupuesto_por_hora_y_coste_con_fuente_o_no_verificado() {
         source: None,
         note: String::new(),
     };
-    assert!(b.allows(100, 600, &neutro).is_ok(), "cabe la primera (600 <= 1000)");
+    assert!(
+        b.allows(100, 600, &neutro).is_ok(),
+        "cabe la primera (600 <= 1000)"
+    );
     b.spend(100, 600, &neutro);
     // El presupuesto es POR HORA, no por acción: se ACUMULA.  Con 600 ya
     // gastados, otra llamada de 600 NO cabe (600 + 600 = 1200 > 1000).
@@ -234,8 +260,14 @@ fn c2_presupuesto_por_hora_y_coste_con_fuente_o_no_verificado() {
         "600 + 400 = 1000: cabe justo, lo que demuestra que no es por acción"
     );
     b.spend(100, 400, &neutro);
-    assert!(b.allows(100, 1, &neutro).is_err(), "agotado hasta la próxima hora");
-    assert!(b.allows(100 + 3_600, 1, &neutro).is_ok(), "la ventana se reinicia");
+    assert!(
+        b.allows(100, 1, &neutro).is_err(),
+        "agotado hasta la próxima hora"
+    );
+    assert!(
+        b.allows(100 + 3_600, 1, &neutro).is_ok(),
+        "la ventana se reinicia"
+    );
 
     // (d) el bucle para cuando no queda presupuesto de hora
     ag.cfg.budget = HourBudget::new(10, None, 5);
@@ -256,7 +288,10 @@ fn c2_presupuesto_por_hora_y_coste_con_fuente_o_no_verificado() {
     // presupuesto de 10 y llamada de 120 tokens, la PRIMERA llamada pasa
     // (queda presupuesto) y se agota; el bucle se detiene a partir de ahi.
     let r = ag.tick(1_700_000_000, "tarea", &mut sim, &mut ex, &mut rtr);
-    assert_eq!(r.calls, 1, "la primera llamada pasa: el probe no conoce el coste");
+    assert_eq!(
+        r.calls, 1,
+        "la primera llamada pasa: el probe no conoce el coste"
+    );
 
     // Y la propiedad que de verdad importa: SIN presupuesto NO se llama al
     // LLM.  En el siguiente tick el presupuesto ya esta gastado.
@@ -364,9 +399,17 @@ fn c5_el_meta_agente_enruta_al_servicio_correcto() {
         log: Vec::new(),
         task: None,
     };
-    let r = ag.tick(1_700_000_000, "analiza la pantalla", &mut sim, &mut ex, &mut rtr);
+    let r = ag.tick(
+        1_700_000_000,
+        "analiza la pantalla",
+        &mut sim,
+        &mut ex,
+        &mut rtr,
+    );
     assert!(
-        r.actions.iter().any(|a| a.contains("enrutado a nodo:remoto")),
+        r.actions
+            .iter()
+            .any(|a| a.contains("enrutado a nodo:remoto")),
         "debe enrutar: {:?}",
         r.actions
     );

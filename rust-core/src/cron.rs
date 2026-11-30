@@ -72,13 +72,7 @@ pub fn civil_from_epoch(epoch: i64, tz_offset_min: i64) -> (i64, u32, u32, u32, 
     let days = local.div_euclid(86_400);
     let secs = local.rem_euclid(86_400);
     let (y, m, d) = civil_from_days(days);
-    (
-        y,
-        m,
-        d,
-        (secs / 3600) as u32,
-        ((secs % 3600) / 60) as u32,
-    )
+    (y, m, d, (secs / 3600) as u32, ((secs % 3600) / 60) as u32)
 }
 
 /// Día de la semana (0 = domingo).
@@ -88,7 +82,11 @@ fn weekday(days: i64) -> u32 {
 
 /// Interpreta `+0200`, `-0500`, `+02:00` como minutos de offset.
 pub fn parse_tz_offset(s: &str) -> Option<i64> {
-    let t: String = s.trim().chars().filter(|c| c.is_ascii_digit() || *c == '+' || *c == '-').collect();
+    let t: String = s
+        .trim()
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '+' || *c == '-')
+        .collect();
     if t.len() < 5 {
         return None;
     }
@@ -106,7 +104,12 @@ pub fn parse_tz_offset(s: &str) -> Option<i64> {
 // Expresión cron
 // ========================================================================= //
 
-fn parse_field(spec: &str, min: u32, max: u32, names: Option<&[(&str, u32)]>) -> Result<(Vec<u32>, bool), String> {
+fn parse_field(
+    spec: &str,
+    min: u32,
+    max: u32,
+    names: Option<&[(&str, u32)]>,
+) -> Result<(Vec<u32>, bool), String> {
     let spec = spec.trim();
     if spec.is_empty() {
         return Err("campo cron vacío".to_string());
@@ -130,7 +133,9 @@ fn parse_field(spec: &str, min: u32, max: u32, names: Option<&[(&str, u32)]>) ->
         // Rango con paso: a-b/n o a/n
         let (range_part, step) = match part.split_once('/') {
             Some((r, s)) => {
-                let st: u32 = s.parse().map_err(|_| format!("paso inválido en '{}'", part))?;
+                let st: u32 = s
+                    .parse()
+                    .map_err(|_| format!("paso inválido en '{}'", part))?;
                 if st == 0 {
                     return Err(format!("paso 0 en '{}'", part));
                 }
@@ -141,7 +146,10 @@ fn parse_field(spec: &str, min: u32, max: u32, names: Option<&[(&str, u32)]>) ->
         let (lo, hi) = if range_part == "*" {
             (min, max)
         } else if let Some((a, b)) = range_part.split_once('-') {
-            (parse_value(a, min, max, names)?, parse_value(b, min, max, names)?)
+            (
+                parse_value(a, min, max, names)?,
+                parse_value(b, min, max, names)?,
+            )
         } else {
             let v = parse_value(range_part, min, max, names)?;
             if step > 1 {
@@ -182,7 +190,10 @@ fn parse_value(s: &str, min: u32, max: u32, names: Option<&[(&str, u32)]>) -> Re
     // El domingo puede escribirse 7.
     let v = if max == 6 && v == 7 { 0 } else { v };
     if v < min || v > max {
-        return Err(format!("valor fuera de rango en cron: '{}' ({}..{})", s, min, max));
+        return Err(format!(
+            "valor fuera de rango en cron: '{}' ({}..{})",
+            s, min, max
+        ));
     }
     Ok(v)
 }
@@ -518,7 +529,12 @@ pub fn mark_running(state: &mut SchedulerState, job_id: &str, now: i64) -> Resul
 }
 
 /// Registra el resultado de una ejecución y calcula el siguiente disparo.
-pub fn mark_result(state: &mut SchedulerState, job_id: &str, ok: bool, now: i64) -> Result<(), String> {
+pub fn mark_result(
+    state: &mut SchedulerState,
+    job_id: &str,
+    ok: bool,
+    now: i64,
+) -> Result<(), String> {
     let j = state
         .jobs
         .iter_mut()
@@ -582,7 +598,10 @@ pub fn eligible(
         .find(|j| j.id == job_id)
         .ok_or_else(|| format!("tarea desconocida: {}", job_id))?;
     if running >= limits.max_concurrent.max(1) {
-        return Err(format!("ya hay {} tareas en curso (tope {})", running, limits.max_concurrent));
+        return Err(format!(
+            "ya hay {} tareas en curso (tope {})",
+            running, limits.max_concurrent
+        ));
     }
     if j.heavy && !limits.allow_heavy {
         return Err("la política de energía no permite tareas pesadas".to_string());
@@ -625,9 +644,21 @@ pub fn job_to_json(j: &Job) -> Value {
 
 pub fn job_from_json(v: &Value) -> Result<Job, String> {
     let mut j = Job {
-        id: v.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        name: v.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        cron: v.get("cron").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+        id: v
+            .get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
+        name: v
+            .get("name")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
+        cron: v
+            .get("cron")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
         action: v.get("action").cloned().unwrap_or(json!({})),
         enabled: v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(true),
         catch_up: v
@@ -636,8 +667,14 @@ pub fn job_from_json(v: &Value) -> Result<Job, String> {
             .and_then(CatchUp::from_str)
             .unwrap_or(CatchUp::Skip),
         max_attempts: v.get("max_attempts").and_then(|x| x.as_u64()).unwrap_or(3) as u32,
-        retry_backoff_secs: v.get("retry_backoff_secs").and_then(|x| x.as_u64()).unwrap_or(60),
-        timeout_ms: v.get("timeout_ms").and_then(|x| x.as_u64()).unwrap_or(300_000),
+        retry_backoff_secs: v
+            .get("retry_backoff_secs")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(60),
+        timeout_ms: v
+            .get("timeout_ms")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(300_000),
         heavy: v.get("heavy").and_then(|x| x.as_bool()).unwrap_or(false),
         last_run: v.get("last_run").and_then(|x| x.as_i64()),
         next_run: v.get("next_run").and_then(|x| x.as_i64()),
@@ -673,7 +710,10 @@ pub fn state_from_json(v: &Value) -> SchedulerState {
             .and_then(|x| x.as_array())
             .map(|a| a.iter().filter_map(|j| job_from_json(j).ok()).collect())
             .unwrap_or_default(),
-        max_concurrent: v.get("max_concurrent").and_then(|x| x.as_u64()).unwrap_or(2) as usize,
+        max_concurrent: v
+            .get("max_concurrent")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(2) as usize,
         tz_offset_min: v.get("tz_offset_min").and_then(|x| x.as_i64()).unwrap_or(0),
         max_catchup: v.get("max_catchup").and_then(|x| x.as_u64()).unwrap_or(10) as usize,
         updated_at: v.get("updated_at").and_then(|x| x.as_i64()).unwrap_or(0),
@@ -696,8 +736,11 @@ pub fn save(path: &str, s: &SchedulerState) -> Result<(), String> {
     if let Some(dir) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    std::fs::write(path, serde_json::to_string_pretty(&state_to_json(s)).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())
+    std::fs::write(
+        path,
+        serde_json::to_string_pretty(&state_to_json(s)).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
 }
 
 // ========================================================================= //

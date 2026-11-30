@@ -47,7 +47,9 @@
 
 use serde_json::{json, Value};
 
-use crate::providers::{ChatPolicy, ChatRequest, LlmTransport, LocalFallback, SeereLocal, UreqTransport};
+use crate::providers::{
+    ChatPolicy, ChatRequest, LlmTransport, LocalFallback, SeereLocal, UreqTransport,
+};
 
 /// Alias que significan "el modelo es MegaDaemon" (routing completo).
 pub const MEGADAEMON_ALIASES: &[&str] = &["megadaemon", "auto", "default", "megadaemon/router"];
@@ -249,7 +251,9 @@ pub fn content_to_text(content: Option<&Value>) -> String {
                 if let Some(t) = p.get("text").and_then(|t| t.as_str()) {
                     Some(t.to_string())
                 } else if p.get("type").and_then(|t| t.as_str()) == Some("text") {
-                    p.get("text").and_then(|t| t.as_str()).map(|t| t.to_string())
+                    p.get("text")
+                        .and_then(|t| t.as_str())
+                        .map(|t| t.to_string())
                 } else {
                     None
                 }
@@ -304,10 +308,7 @@ pub fn chat_completions_with(
     // el comportamiento hacia el proveedor NO cambia.
     let prompt = conv.user_text;
     let system = conv.system;
-    let max_tokens = body
-        .get("max_tokens")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0) as u32;
+    let max_tokens = body.get("max_tokens").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
     let include_trace = body
         .get("include_trace")
         .and_then(|v| v.as_bool())
@@ -724,7 +725,12 @@ pub fn modelo_del_cuerpo(body: &Value) -> Option<String> {
 /// trazabilidad propia) NO puede viajar dentro de `response`.
 pub fn gemini_solo_proto(v: &Value) -> Value {
     let mut out = json!({});
-    for campo in ["candidates", "usageMetadata", "modelVersion", "promptFeedback"] {
+    for campo in [
+        "candidates",
+        "usageMetadata",
+        "modelVersion",
+        "promptFeedback",
+    ] {
         if let Some(x) = v.get(campo) {
             out[campo] = x.clone();
         }
@@ -917,7 +923,11 @@ pub fn schema_master_a_json_schema(v: &Value) -> Value {
             "prefixItems" | "prefix_items" => {
                 let arr = val
                     .as_array()
-                    .map(|a| a.iter().map(schema_master_a_json_schema).collect::<Vec<_>>())
+                    .map(|a| {
+                        a.iter()
+                            .map(schema_master_a_json_schema)
+                            .collect::<Vec<_>>()
+                    })
                     .unwrap_or_default();
                 out.insert("prefixItems".to_string(), Value::Array(arr));
             }
@@ -929,7 +939,11 @@ pub fn schema_master_a_json_schema(v: &Value) -> Value {
                 };
                 let arr = val
                     .as_array()
-                    .map(|a| a.iter().map(schema_master_a_json_schema).collect::<Vec<_>>())
+                    .map(|a| {
+                        a.iter()
+                            .map(schema_master_a_json_schema)
+                            .collect::<Vec<_>>()
+                    })
                     .unwrap_or_default();
                 out.insert(destino.to_string(), Value::Array(arr));
             }
@@ -988,10 +1002,7 @@ pub fn schema_master_a_json_schema(v: &Value) -> Value {
     }
     if let Some(t) = tipo {
         if nullable {
-            out.insert(
-                "type".to_string(),
-                json!([t, "null"]),
-            );
+            out.insert("type".to_string(), json!([t, "null"]));
         } else {
             out.insert("type".to_string(), json!(t));
         }
@@ -1114,7 +1125,10 @@ pub fn gemini_a_mensajes_openai(contents: &Value) -> Vec<Value> {
                 }));
                 continue;
             }
-            if let Some(fr) = p.get("functionResponse").or_else(|| p.get("function_response")) {
+            if let Some(fr) = p
+                .get("functionResponse")
+                .or_else(|| p.get("function_response"))
+            {
                 let name = fr
                     .get("name")
                     .and_then(|n| n.as_str())
@@ -1257,7 +1271,10 @@ fn gemini_partes_completas(parts: Option<&Value>) -> String {
             ));
             continue;
         }
-        if let Some(fr) = p.get("functionResponse").or_else(|| p.get("function_response")) {
+        if let Some(fr) = p
+            .get("functionResponse")
+            .or_else(|| p.get("function_response"))
+        {
             let name = fr.get("name").and_then(|n| n.as_str()).unwrap_or("");
             let resp = fr.get("response").cloned().unwrap_or_else(|| json!({}));
             out.push_str(&format!(
@@ -1546,10 +1563,7 @@ fn gemini_chunk(v: &Value) -> Value {
 /// MEDIDO (2026-11-23): el chunk SSE **no** llevaba la trazabilidad => en
 /// streaming nadie sabia que modelo habia contestado.
 pub fn gemini_a_sse(v: &Value) -> String {
-    format!(
-        "data: {}\n\ndata: [DONE]\n\n",
-        gemini_chunk(v)
-    )
+    format!("data: {}\n\ndata: [DONE]\n\n", gemini_chunk(v))
 }
 
 /// SSE **con el envoltorio v1internal**: cada trama es un
@@ -1612,9 +1626,11 @@ mod tests {
         let barra = gemini_route("/v1internal/generateContent").expect("forma con barra");
         assert_eq!(barra.model, "");
         assert!(!barra.stream);
-        let barra_stream = gemini_route("/v1internal/streamGenerateContent").expect("stream con barra");
+        let barra_stream =
+            gemini_route("/v1internal/streamGenerateContent").expect("stream con barra");
         assert!(barra_stream.stream);
-        let v1beta = gemini_route("/v1beta/models/megadaemon/generateContent").expect("v1beta con barra");
+        let v1beta =
+            gemini_route("/v1beta/models/megadaemon/generateContent").expect("v1beta con barra");
         assert_eq!(v1beta.model, "megadaemon");
         assert_eq!(
             normalizar_ruta_gemini("/v1internal/listModels"),
@@ -1720,7 +1736,10 @@ mod tests {
         assert!(es_envoltorio_v1internal(&body));
         assert!(!es_envoltorio_v1internal(&json!({"contents": []})));
         // El cuerpo efectivo es el INTERIOR del envoltorio.
-        assert_eq!(cuerpo_gemini(&body)["contents"][0]["parts"][0]["text"], "hola");
+        assert_eq!(
+            cuerpo_gemini(&body)["contents"][0]["parts"][0]["text"],
+            "hola"
+        );
         // MEDIDO (2026-11-26, móvil): antes esto fallaba con
         // "'contents' debe ser una lista" (el `contents` de verdad está en
         // `request.contents`) ⇒ el LS veía un 502 y reintentaba 9 veces.
@@ -1772,7 +1791,10 @@ mod tests {
         let v = gemini_response(&res, 3);
         let env = envolver_v1internal(&v, "trace-1");
         assert_eq!(env["traceId"], "trace-1");
-        assert_eq!(env["response"]["candidates"][0]["content"]["parts"][0]["text"], "hola");
+        assert_eq!(
+            env["response"]["candidates"][0]["content"]["parts"][0]["text"],
+            "hola"
+        );
         assert_eq!(env["response"]["usageMetadata"]["candidatesTokenCount"], 7);
         // MEDIDO (2026-11-26): el protojson de Go falla con un campo
         // desconocido ⇒ el bloque `megadaemon` NO puede ir dentro de
@@ -2017,7 +2039,13 @@ mod tests {
         // El total de texto cabe en el tope.
         let total: usize = ms
             .iter()
-            .map(|m| m.get("content").and_then(|c| c.as_str()).unwrap_or("").chars().count())
+            .map(|m| {
+                m.get("content")
+                    .and_then(|c| c.as_str())
+                    .unwrap_or("")
+                    .chars()
+                    .count()
+            })
             .sum();
         assert!(total <= 600, "total={}", total);
         // Ningún `role:"tool"` sin su `assistant`.

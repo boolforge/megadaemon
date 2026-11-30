@@ -12,9 +12,17 @@
 
 use megadaemon_core::delegate;
 
-use megadaemon_core::delegate::{price_provenance, pricing_ledger, pricing_report, pricing_stale, DelegateEngine};
+use megadaemon_core::delegate::{
+    price_provenance, pricing_ledger, pricing_report, pricing_stale, DelegateEngine,
+};
 
-fn cuenta(id: &str, tier: &str, model: &str, caps: &[&str], cuota: Option<u32>) -> delegate::ProviderAccount {
+fn cuenta(
+    id: &str,
+    tier: &str,
+    model: &str,
+    caps: &[&str],
+    cuota: Option<u32>,
+) -> delegate::ProviderAccount {
     delegate::ProviderAccount {
         id: id.into(),
         provider: id.split('-').next().unwrap_or("x").into(),
@@ -53,11 +61,20 @@ fn tarea(kind: &str, caps: &[&str]) -> delegate::DelegationTask {
 #[test]
 fn el_enrutado_reserva_las_cuentas_de_pago() {
     let e = DelegateEngine::new(vec![
-        cuenta("paga-openai", "paid", "gpt-5.6-sol", &["research"], Some(999)),
+        cuenta(
+            "paga-openai",
+            "paid",
+            "gpt-5.6-sol",
+            &["research"],
+            Some(999),
+        ),
         cuenta("gratis-kimi", "free", "kimi-k3", &["research"], Some(5)),
     ]);
     let elegida = e.pick_account(&tarea("research", &["research"])).unwrap();
-    assert_eq!(elegida, "gratis-kimi", "la cuenta gratuita debe ganar siempre");
+    assert_eq!(
+        elegida, "gratis-kimi",
+        "la cuenta gratuita debe ganar siempre"
+    );
 
     // Cuando la gratuita no tiene la capacidad, entra la de pago.
     let e2 = DelegateEngine::new(vec![
@@ -73,7 +90,13 @@ fn el_enrutado_reserva_las_cuentas_de_pago() {
 fn una_cuenta_quemada_no_recibe_tareas() {
     let e = DelegateEngine::new(vec![
         cuenta("gratis-kimi", "free", "kimi-k3", &["research"], Some(0)),
-        cuenta("gratis-minimax", "free", "minimax-m3", &["research"], Some(3)),
+        cuenta(
+            "gratis-minimax",
+            "free",
+            "minimax-m3",
+            &["research"],
+            Some(3),
+        ),
     ]);
     let elegida = e.pick_account(&tarea("research", &["research"])).unwrap();
     assert_eq!(elegida, "gratis-minimax");
@@ -86,7 +109,9 @@ fn una_cuenta_quemada_no_recibe_tareas() {
         &["research"],
         Some(0),
     )]);
-    let err = e2.pick_account(&tarea("research", &["research"])).unwrap_err();
+    let err = e2
+        .pick_account(&tarea("research", &["research"]))
+        .unwrap_err();
     assert!(err.contains("cuota"), "error: {}", err);
 }
 
@@ -111,7 +136,10 @@ fn cada_precio_documenta_su_fuente_y_su_fecha() {
     // El informe JSON lleva la fuente, la fecha y los rancios.
     let r = pricing_report(30);
     assert!(r["ledger"].as_array().unwrap().len() == delegate::PRICING_TABLE.len());
-    assert!(r["ledger"][0]["source"].as_str().unwrap().starts_with("https://"));
+    assert!(r["ledger"][0]["source"]
+        .as_str()
+        .unwrap()
+        .starts_with("https://"));
     assert!(r["stale_models"].as_u64().is_some());
 }
 
@@ -144,7 +172,10 @@ fn el_coste_real_es_cero_en_cuentas_gratuitas_y_el_sombra_no() {
     let st = e.account_stats();
     assert_eq!(st.len(), 1);
     assert_eq!(st[0].cost_usd, 0.0, "una cuenta gratuita no cuesta dinero");
-    assert!(st[0].shadow_cost_usd > 0.0, "el coste sombra sí es el de lista");
+    assert!(
+        st[0].shadow_cost_usd > 0.0,
+        "el coste sombra sí es el de lista"
+    );
     let stats = e.stats();
     assert_eq!(stats["accounts"]["free"].as_u64(), Some(1));
     assert_eq!(stats["accounts"]["paid"].as_u64(), Some(0));
@@ -152,7 +183,11 @@ fn el_coste_real_es_cero_en_cuentas_gratuitas_y_el_sombra_no() {
     // habría costado con cuentas de pago.
     assert_eq!(stats["cost_usd"]["estimated"].as_f64(), Some(0.0));
     let sombra = stats["cost_usd"]["shadow_if_paid"].as_f64().unwrap();
-    assert!(sombra > 0.0, "el coste sombra debe ser el de lista: {}", sombra);
+    assert!(
+        sombra > 0.0,
+        "el coste sombra debe ser el de lista: {}",
+        sombra
+    );
     assert_eq!(stats["cost_usd"]["savings"].as_f64(), Some(sombra));
 }
 
@@ -164,7 +199,9 @@ fn los_precios_rancios_son_detectables() {
     let hoy = 20_776u64;
     let hoy_rancios = pricing_stale(0, hoy);
     assert!(
-        hoy_rancios.iter().all(|p| p.verified_on != delegate::PRICING_VERIFIED_ON),
+        hoy_rancios
+            .iter()
+            .all(|p| p.verified_on != delegate::PRICING_VERIFIED_ON),
         "lo verificado hoy no puede estar rancio: {:?}",
         hoy_rancios
     );

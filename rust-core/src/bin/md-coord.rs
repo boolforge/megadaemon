@@ -79,8 +79,8 @@ fn main() -> ExitCode {
                 let platform = arg("--platform").unwrap_or_else(|| "linux-x86_64".into());
                 let mut inst = Instance::load_or_register(&state, &device, &platform);
                 if let Some(r) = arg("--role") {
-                    let role = InstanceRole::parse(&r)
-                        .ok_or_else(|| format!("rol desconocido: {}", r))?;
+                    let role =
+                        InstanceRole::parse(&r).ok_or_else(|| format!("rol desconocido: {}", r))?;
                     inst.role = role;
                 }
                 if has("--primary") {
@@ -155,11 +155,7 @@ fn main() -> ExitCode {
                         // `--ok` puede actuar como bandera o portar el texto.
                         arg("--ok").filter(|v| !v.starts_with("--"))
                     })
-                    .or_else(|| {
-                        args.get(3)
-                            .cloned()
-                            .filter(|v| !v.starts_with("--"))
-                    })
+                    .or_else(|| args.get(3).cloned().filter(|v| !v.starts_with("--")))
                     .unwrap_or_else(|| "sin informe".into());
                 let board = TaskBoard::open(&board_path)?;
                 board.report_task(&task_id, &owner, ok, &report)?;
@@ -168,14 +164,12 @@ fn main() -> ExitCode {
             }
             "tasks" => {
                 let board = TaskBoard::open(&board_path)?;
-                let status = arg("--status").and_then(|s| {
-                    match s.as_str() {
-                        "queued" => Some(TaskStatus::Queued),
-                        "claimed" => Some(TaskStatus::Claimed),
-                        "done" => Some(TaskStatus::Done),
-                        "failed" => Some(TaskStatus::Failed),
-                        _ => None,
-                    }
+                let status = arg("--status").and_then(|s| match s.as_str() {
+                    "queued" => Some(TaskStatus::Queued),
+                    "claimed" => Some(TaskStatus::Claimed),
+                    "done" => Some(TaskStatus::Done),
+                    "failed" => Some(TaskStatus::Failed),
+                    _ => None,
                 });
                 let tasks = board.list_tasks(status)?;
                 println!(
@@ -197,13 +191,19 @@ fn main() -> ExitCode {
                 let target = arg("--target").unwrap_or_else(|| env!("CARGO_PKG_VERSION").into());
                 let board = TaskBoard::open(&board_path)?;
                 let plan = board.migration_plan(&target)?;
-                println!("{}", serde_json::to_string_pretty(&plan).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&plan).unwrap_or_default()
+                );
                 Ok(())
             }
             "snapshot" => {
                 let board = TaskBoard::open(&board_path)?;
                 let snap = board.snapshot()?;
-                println!("{}", serde_json::to_string_pretty(&snap).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&snap).unwrap_or_default()
+                );
                 Ok(())
             }
             other => Err(format!("comando desconocido: {} ({})", other, usage())),

@@ -20,7 +20,10 @@ use megadaemon_core::call_recorder::{
 
 #[test]
 fn se_reconocen_las_fuentes_de_llamada() {
-    assert!(matches!(detect_source("com.whatsapp", ""), CallSource::WhatsApp));
+    assert!(matches!(
+        detect_source("com.whatsapp", ""),
+        CallSource::WhatsApp
+    ));
     assert!(matches!(
         detect_source("org.telegram.messenger", ""),
         CallSource::Telegram
@@ -29,9 +32,14 @@ fn se_reconocen_las_fuentes_de_llamada() {
         detect_source("org.thoughtcrime.securesms", ""),
         CallSource::Signal
     ));
-    assert!(matches!(detect_source("com.discord", ""), CallSource::Discord));
-    assert!(matches!(detect_source("", "com.android.server.telecom"),
-        CallSource::System));
+    assert!(matches!(
+        detect_source("com.discord", ""),
+        CallSource::Discord
+    ));
+    assert!(matches!(
+        detect_source("", "com.android.server.telecom"),
+        CallSource::System
+    ));
     // Desconocido: se conserva el paquete crudo, no se inventa.
     match detect_source("com.empresa.rara", "") {
         CallSource::Unknown(s) => assert_eq!(s, "com.empresa.rara"),
@@ -51,7 +59,10 @@ fn el_plan_de_captura_es_puro_y_distingue_la_fuente() {
     let vid = plan_video_capture(&cfg, CallSource::WhatsApp);
     assert_ne!(vid.method, wa.method);
     // Determinista: dos llamadas dan lo mismo.
-    assert_eq!(plan_capture(&cfg, CallSource::System).commands, sys.commands);
+    assert_eq!(
+        plan_capture(&cfg, CallSource::System).commands,
+        sys.commands
+    );
 }
 
 #[test]

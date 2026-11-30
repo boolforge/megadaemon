@@ -41,7 +41,10 @@ pub struct DriveCredentials {
 impl DriveCredentials {
     /// Cabecera `Authorization`.
     pub fn auth_header(&self) -> (String, String) {
-        ("Authorization".to_string(), format!("Bearer {}", self.access_token))
+        (
+            "Authorization".to_string(),
+            format!("Bearer {}", self.access_token),
+        )
     }
 }
 
@@ -108,7 +111,12 @@ impl DriveRequest {
     /// `read_from` permite_pipear el cuerpo desde un fichero con `dd`
     /// (subida en streaming) sin escribir nunca el fichero entero en otro sitio.
     pub fn curl_command(&self, read_from: Option<&str>) -> String {
-        let mut parts: Vec<String> = vec!["curl".to_string(), "-sS".to_string(), "-X".to_string(), self.method.clone()];
+        let mut parts: Vec<String> = vec![
+            "curl".to_string(),
+            "-sS".to_string(),
+            "-X".to_string(),
+            self.method.clone(),
+        ];
         for (k, v) in &self.headers {
             parts.push("-H".to_string());
             parts.push(format!("{k}: {v}"));
@@ -201,11 +209,11 @@ pub fn open_upload_session(
         url: format!("{DRIVE_UPLOAD_API}?uploadType=resumable&supportsAllDrives=true"),
         headers: vec![
             (ak, av),
-            ("Content-Type".to_string(), "application/json; charset=UTF-8".to_string()),
             (
-                "X-Upload-Content-Length".to_string(),
-                size.to_string(),
+                "Content-Type".to_string(),
+                "application/json; charset=UTF-8".to_string(),
             ),
+            ("X-Upload-Content-Length".to_string(), size.to_string()),
         ],
         body: Some(file_metadata(name, size, target)),
     }
@@ -265,7 +273,10 @@ pub fn create_folder_request(
         url: format!("{DRIVE_API}?supportsAllDrives=true"),
         headers: vec![
             (ak, av),
-            ("Content-Type".to_string(), "application/json; charset=UTF-8".to_string()),
+            (
+                "Content-Type".to_string(),
+                "application/json; charset=UTF-8".to_string(),
+            ),
         ],
         body: Some(meta),
     }

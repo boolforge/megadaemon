@@ -100,7 +100,9 @@ impl ApiKeyConfig {
     /// Carga la configuración: env primero, luego fichero.
     pub fn load(state_dir: &str) -> Self {
         let forced = matches!(
-            std::env::var("MEGADAEMON_REQUIRE_API_KEY").unwrap_or_default().trim(),
+            std::env::var("MEGADAEMON_REQUIRE_API_KEY")
+                .unwrap_or_default()
+                .trim(),
             "1" | "true" | "yes" | "on"
         );
         Self::load_with(state_dir, forced)
@@ -137,7 +139,9 @@ impl ApiKeyConfig {
         // tapaba la key buena del fichero de estado => el daemon
         // rechazaba a todos con "API key invalida" y el puente inyectaba
         // la misma basura.  Mismo criterio de longitud que el fichero.
-        let env_key = env_key.map(|s| s.trim().to_string()).filter(|s| s.len() >= 16);
+        let env_key = env_key
+            .map(|s| s.trim().to_string())
+            .filter(|s| s.len() >= 16);
 
         if let Some(k) = env_key {
             if let Some(fk) = file_key.as_deref() {
@@ -161,10 +165,20 @@ impl ApiKeyConfig {
                     }
                 }
             }
-            return Self { key: k, extra_keys, enabled: true, forced };
+            return Self {
+                key: k,
+                extra_keys,
+                enabled: true,
+                forced,
+            };
         }
         if let Some(k) = file_key {
-            return Self { key: k, extra_keys, enabled: true, forced };
+            return Self {
+                key: k,
+                extra_keys,
+                enabled: true,
+                forced,
+            };
         }
         if forced {
             // A-04 (P0): `forced` sin key NO puede significar "sirve sin
@@ -179,7 +193,12 @@ impl ApiKeyConfig {
                         state_dir,
                         fingerprint(&k)
                     );
-                    return Self { key: k, extra_keys, enabled: true, forced };
+                    return Self {
+                        key: k,
+                        extra_keys,
+                        enabled: true,
+                        forced,
+                    };
                 }
                 Err(e) => {
                     eprintln!(
@@ -187,11 +206,21 @@ impl ApiKeyConfig {
                          una ({}).  El daemon responde 401 a todo (fail-closed).",
                         e
                     );
-                    return Self { key: String::new(), extra_keys, enabled: false, forced };
+                    return Self {
+                        key: String::new(),
+                        extra_keys,
+                        enabled: false,
+                        forced,
+                    };
                 }
             }
         }
-        Self { key: String::new(), extra_keys, enabled: false, forced }
+        Self {
+            key: String::new(),
+            extra_keys,
+            enabled: false,
+            forced,
+        }
     }
 
     /// Crea una key nueva con el prefijo de la casa y la deja en el disco
@@ -327,11 +356,7 @@ pub fn list_extra_keys(state_dir: &str, reveal: bool) -> Vec<(String, String)> {
             label = rest.trim().to_string();
             continue;
         }
-        let shown = if reveal {
-            t.to_string()
-        } else {
-            mask_key(t)
-        };
+        let shown = if reveal { t.to_string() } else { mask_key(t) };
         out.push((label.clone(), shown));
         label.clear();
     }
@@ -404,7 +429,10 @@ pub fn extract_key(headers: &str) -> Option<String> {
         } else if low.starts_with("authorization:") {
             if let Some(pos) = line.find(':') {
                 let v = line[pos + 1..].trim();
-                let v = v.strip_prefix("Bearer ").or_else(|| v.strip_prefix("bearer ")).unwrap_or(v);
+                let v = v
+                    .strip_prefix("Bearer ")
+                    .or_else(|| v.strip_prefix("bearer "))
+                    .unwrap_or(v);
                 found = Some(v.trim().to_string());
             }
         }
@@ -513,12 +541,7 @@ pub fn decide(
 }
 
 /// Línea de auditoría para una petición rechazada.
-pub fn audit_line(
-    peer: &IpAddr,
-    path: &str,
-    user_agent: &str,
-    reason: &str,
-) -> String {
+pub fn audit_line(peer: &IpAddr, path: &str, user_agent: &str, reason: &str) -> String {
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -555,7 +578,9 @@ pub fn fingerprint(key: &str) -> String {
 ///   - `key_rotated_at`: mtime del fichero de la key vigente => si la copia
 ///     local del agente es mas antigua, ve al instante que su key caducó.
 pub fn forbidden_body(state_dir: &str, presented: Option<&str>) -> String {
-    let fp = presented.map(fingerprint).unwrap_or_else(|| "-".to_string());
+    let fp = presented
+        .map(fingerprint)
+        .unwrap_or_else(|| "-".to_string());
     let key_path = format!("{}/megadaemon_api.key", state_dir);
     let meta = std::fs::metadata(&key_path).ok();
     let rotated = meta
@@ -697,21 +722,43 @@ mod tests {
 
     #[test]
     fn loopback_exento() {
-        let cfg = ApiKeyConfig { key: "k".into(), extra_keys: Vec::new(), enabled: true, forced: false };
+        let cfg = ApiKeyConfig {
+            key: "k".into(),
+            extra_keys: Vec::new(),
+            enabled: true,
+            forced: false,
+        };
         let lim = RateLimiter::new();
-        assert_eq!(decide(&cfg, &lim, &ip4(127, 0, 0, 1), "", Instant::now()), Decision::Allow);
         assert_eq!(
-            decide(&cfg, &lim, &IpAddr::V6(Ipv6Addr::LOCALHOST), "", Instant::now()),
+            decide(&cfg, &lim, &ip4(127, 0, 0, 1), "", Instant::now()),
+            Decision::Allow
+        );
+        assert_eq!(
+            decide(
+                &cfg,
+                &lim,
+                &IpAddr::V6(Ipv6Addr::LOCALHOST),
+                "",
+                Instant::now()
+            ),
             Decision::Allow
         );
     }
 
     #[test]
     fn sin_key_401_invalida_403() {
-        let cfg = ApiKeyConfig { key: "secreta".into(), extra_keys: Vec::new(), enabled: true, forced: false };
+        let cfg = ApiKeyConfig {
+            key: "secreta".into(),
+            extra_keys: Vec::new(),
+            enabled: true,
+            forced: false,
+        };
         let lim = RateLimiter::new();
         let ext = ip4(203, 0, 113, 9);
-        assert_eq!(decide(&cfg, &lim, &ext, "", Instant::now()), Decision::Unauthorized);
+        assert_eq!(
+            decide(&cfg, &lim, &ext, "", Instant::now()),
+            Decision::Unauthorized
+        );
         assert_eq!(
             decide(&cfg, &lim, &ext, "X-API-Key: otra\r\n", Instant::now()),
             Decision::Forbidden
@@ -724,18 +771,34 @@ mod tests {
 
     #[test]
     fn bearer_tambien_sirve() {
-        let cfg = ApiKeyConfig { key: "secreta".into(), extra_keys: Vec::new(), enabled: true, forced: false };
+        let cfg = ApiKeyConfig {
+            key: "secreta".into(),
+            extra_keys: Vec::new(),
+            enabled: true,
+            forced: false,
+        };
         let lim = RateLimiter::new();
         let ext = ip4(198, 51, 100, 7);
         assert_eq!(
-            decide(&cfg, &lim, &ext, "Authorization: Bearer secreta\r\n", Instant::now()),
+            decide(
+                &cfg,
+                &lim,
+                &ext,
+                "Authorization: Bearer secreta\r\n",
+                Instant::now()
+            ),
             Decision::Allow
         );
     }
 
     #[test]
     fn rate_limit_60_por_minuto() {
-        let cfg = ApiKeyConfig { key: "secreta".into(), extra_keys: Vec::new(), enabled: true, forced: false };
+        let cfg = ApiKeyConfig {
+            key: "secreta".into(),
+            extra_keys: Vec::new(),
+            enabled: true,
+            forced: false,
+        };
         let lim = RateLimiter::new();
         let ext = ip4(192, 0, 2, 55);
         let now = Instant::now();
@@ -763,14 +826,25 @@ mod tests {
     fn forced_exige_key_aunque_venga_de_loopback() {
         // Caso del túnel: el proxy conecta desde 127.0.0.1, pero el servicio
         // está expuesto -> la key es obligatoria.
-        let cfg = ApiKeyConfig { key: "secreta".into(), extra_keys: Vec::new(), enabled: true, forced: true };
+        let cfg = ApiKeyConfig {
+            key: "secreta".into(),
+            extra_keys: Vec::new(),
+            enabled: true,
+            forced: true,
+        };
         let lim = RateLimiter::new();
         assert_eq!(
             decide(&cfg, &lim, &ip4(127, 0, 0, 1), "", Instant::now()),
             Decision::Unauthorized
         );
         assert_eq!(
-            decide(&cfg, &lim, &ip4(127, 0, 0, 1), "X-API-Key: secreta\r\n", Instant::now()),
+            decide(
+                &cfg,
+                &lim,
+                &ip4(127, 0, 0, 1),
+                "X-API-Key: secreta\r\n",
+                Instant::now()
+            ),
             Decision::Allow
         );
     }
@@ -796,7 +870,10 @@ mod tests {
     #[test]
     fn extraccion_de_cabeceras() {
         assert_eq!(extract_key("X-API-Key: abc\r\n").as_deref(), Some("abc"));
-        assert_eq!(extract_key("authorization: Bearer xyz\r\n").as_deref(), Some("xyz"));
+        assert_eq!(
+            extract_key("authorization: Bearer xyz\r\n").as_deref(),
+            Some("xyz")
+        );
         assert_eq!(extract_key("x-api-key:  \r\n"), None);
         assert_eq!(extract_key("Host: x\r\n"), None);
     }
@@ -816,14 +893,21 @@ mod tests {
     #[test]
     fn acuñar_y_revocar_una_clave_no_toca_la_principal() {
         let dir = tmp_dir("mint");
-        fs::write(format!("{}/megadaemon_api.key", dir), "mdaemon_sk_live_principal").unwrap();
+        fs::write(
+            format!("{}/megadaemon_api.key", dir),
+            "mdaemon_sk_live_principal",
+        )
+        .unwrap();
         let key = generate_extra_key(&dir, "cloud-sandbox").unwrap();
         assert!(key.starts_with("mdaemon_sk_live_"));
         assert_eq!(key.len(), "mdaemon_sk_live_".len() + 64);
 
         let cfg = ApiKeyConfig::load_with_env(&dir, false, None);
         assert!(cfg.accepts(&key), "la clave acuñada debe autorizarse");
-        assert!(cfg.accepts("mdaemon_sk_live_principal"), "la principal sigue viva");
+        assert!(
+            cfg.accepts("mdaemon_sk_live_principal"),
+            "la principal sigue viva"
+        );
 
         // Revocar por prefijo (8+ caracteres): el target tiene que ser un
         // PREFIJO real de la key (la funcion hace `t.starts_with(target)`).
@@ -851,7 +935,10 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].0, "agente-externo");
         assert!(rows[0].1.contains("..."), "la clave debe ir enmascarada");
-        assert!(!rows[0].1.contains(&key), "la clave completa no debe aparecer");
+        assert!(
+            !rows[0].1.contains(&key),
+            "la clave completa no debe aparecer"
+        );
 
         let rows = list_extra_keys(&dir, true);
         assert_eq!(rows[0].1, key);
@@ -904,7 +991,10 @@ mod tests {
             .to_string_lossy()
             .to_string();
         let cfg = ApiKeyConfig::load_with_env(&dir, true, None);
-        assert!(cfg.enabled, "con forced la key autogenerada debe activar el middleware");
+        assert!(
+            cfg.enabled,
+            "con forced la key autogenerada debe activar el middleware"
+        );
         assert!(cfg.forced);
         assert!(cfg.key.len() >= 16);
         let stored = std::fs::read_to_string(format!("{}/megadaemon_api.key", &dir)).unwrap();
@@ -936,15 +1026,26 @@ mod tests {
         let dir = tmp_dir("sync");
         let de_fichero = "mdaemon_sk_live_fichero_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         let del_entorno = "mdaemon_sk_live_entorno_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-        fs::write(format!("{}/megadaemon_api.key", &dir), format!("{}\n", de_fichero)).unwrap();
+        fs::write(
+            format!("{}/megadaemon_api.key", &dir),
+            format!("{}\n", de_fichero),
+        )
+        .unwrap();
 
         let cfg = ApiKeyConfig::load_with_env(&dir, false, Some(del_entorno.to_string()));
-        assert_eq!(cfg.key, del_entorno, "manda el entorno (lo que impone el supervisor)");
+        assert_eq!(
+            cfg.key, del_entorno,
+            "manda el entorno (lo que impone el supervisor)"
+        );
         assert!(cfg.accepts(&del_entorno));
 
         // El fichero queda sincronizado con el entorno: una sola fuente.
         let despues = fs::read_to_string(format!("{}/megadaemon_api.key", &dir)).unwrap();
-        assert_eq!(despues.trim(), del_entorno, "el fichero debe quedar sincronizado");
+        assert_eq!(
+            despues.trim(),
+            del_entorno,
+            "el fichero debe quedar sincronizado"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -954,7 +1055,11 @@ mod tests {
     fn sin_entorno_manda_el_fichero_y_no_se_modifica() {
         let dir = tmp_dir("nofich");
         let de_fichero = "mdaemon_sk_live_fichero_cccccccccccccccccccccccccccccccc";
-        fs::write(format!("{}/megadaemon_api.key", &dir), format!("{}\n", de_fichero)).unwrap();
+        fs::write(
+            format!("{}/megadaemon_api.key", &dir),
+            format!("{}\n", de_fichero),
+        )
+        .unwrap();
 
         let cfg = ApiKeyConfig::load_with_env(&dir, false, None);
         assert_eq!(cfg.key, de_fichero);
@@ -972,10 +1077,17 @@ mod tests {
     fn una_basura_corta_en_el_entorno_no_tapa_la_key_del_fichero() {
         let dir = tmp_dir("basura");
         let de_fichero = "mdaemon_sk_live_fichero_dddddddddddddddddddddddddddddddd";
-        fs::write(format!("{}/megadaemon_api.key", &dir), format!("{}\n", de_fichero)).unwrap();
+        fs::write(
+            format!("{}/megadaemon_api.key", &dir),
+            format!("{}\n", de_fichero),
+        )
+        .unwrap();
 
         let cfg = ApiKeyConfig::load_with_env(&dir, false, Some("none".to_string()));
-        assert_eq!(cfg.key, de_fichero, "la basura del env no puede tapar la key buena");
+        assert_eq!(
+            cfg.key, de_fichero,
+            "la basura del env no puede tapar la key buena"
+        );
         assert!(cfg.accepts(&de_fichero));
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -991,7 +1103,11 @@ mod forbidden_body_tests {
         let b = forbidden_body("/no/existe", Some("mdaemon_sk_live_ABCDEF"));
         assert!(b.contains("\"error\":\"forbidden\""), "{}", b);
         assert!(b.contains("sent_key_fp"), "{}", b);
-        assert!(!b.contains("mdaemon_sk_live_ABCDEF"), "el secreto no debe aparecer: {}", b);
+        assert!(
+            !b.contains("mdaemon_sk_live_ABCDEF"),
+            "el secreto no debe aparecer: {}",
+            b
+        );
         let b2 = forbidden_body("/no/existe", None);
         assert!(b2.contains("sent_key_fp"), "{}", b2);
     }

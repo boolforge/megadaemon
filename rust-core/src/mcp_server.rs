@@ -40,16 +40,25 @@ pub fn tool_definitions() -> Value {
         }
         // v16 (asimilación de Antigravity): el modelo de la IDE y el entorno
         // que trae dentro son ya capacidades del daemon (una sola fuente).
-        if let Some(m_arr) = crate::antigravity_model::tool_definitions().as_array().cloned() {
+        if let Some(m_arr) = crate::antigravity_model::tool_definitions()
+            .as_array()
+            .cloned()
+        {
             arr.extend(m_arr);
         }
         // v16 (2026-11-23): el FICHERO FALSO del language server (el daemon
         // posee el original y pone un falso con la URL del proveedor
         // sustituida por la del gateway local).
-        if let Some(f_arr) = crate::antigravity_fake_so::tool_definitions().as_array().cloned() {
+        if let Some(f_arr) = crate::antigravity_fake_so::tool_definitions()
+            .as_array()
+            .cloned()
+        {
             arr.extend(f_arr);
         }
-        if let Some(e_arr) = crate::antigravity_env::tool_definitions().as_array().cloned() {
+        if let Some(e_arr) = crate::antigravity_env::tool_definitions()
+            .as_array()
+            .cloned()
+        {
             arr.extend(e_arr);
         }
     }
@@ -263,7 +272,10 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
         });
     }
     if name == "signing_vault" {
-        let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("list");
+        let action = args
+            .get("action")
+            .and_then(|v| v.as_str())
+            .unwrap_or("list");
         let r = crate::signing_vault::handle_action(
             action,
             args,
@@ -277,7 +289,10 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
         });
     }
     if name == "megadaemon_voice" {
-        let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("status");
+        let action = args
+            .get("action")
+            .and_then(|v| v.as_str())
+            .unwrap_or("status");
         let r = crate::voice_runtime::handle(action, args);
         let text = serde_json::to_string_pretty(&r).unwrap_or_default();
         return json!({
@@ -353,7 +368,10 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
             let pid = args["provider_id"].as_str().unwrap_or("local-seere");
             let att = args["attachment_path"].as_str();
             let res = providers::execute_chat(prompt, Some(pid), att, None, 1024);
-            let txt = format!("[{} | {} ms]\n{}", res.model_name, res.latency_ms, res.reply);
+            let txt = format!(
+                "[{} | {} ms]\n{}",
+                res.model_name, res.latency_ms, res.reply
+            );
             json!({ "content": [{ "type": "text", "text": txt }] })
         }
         "megadaemon_die_binwalk" => {

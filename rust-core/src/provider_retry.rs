@@ -165,7 +165,10 @@ mod tests {
     fn cabecera_vacia_o_rara_no_es_error() {
         assert_eq!(parse_retry_after_header(""), None);
         assert_eq!(parse_retry_after_header("   "), None);
-        assert_eq!(parse_retry_after_header("Wed, 21 Oct 2015 07:28:00 GMT"), None);
+        assert_eq!(
+            parse_retry_after_header("Wed, 21 Oct 2015 07:28:00 GMT"),
+            None
+        );
         assert_eq!(parse_retry_after_header("pronto"), None);
     }
 
@@ -251,10 +254,7 @@ mod tests {
     #[test]
     fn espera_respeta_al_proveedor() {
         // El proveedor manda: 42 s, aunque el backoff sea de 500 ms.
-        assert_eq!(
-            espera_reintento(250, 1, Some(42)),
-            Duration::from_secs(42)
-        );
+        assert_eq!(espera_reintento(250, 1, Some(42)), Duration::from_secs(42));
     }
 
     #[test]

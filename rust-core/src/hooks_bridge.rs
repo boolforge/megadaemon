@@ -177,14 +177,23 @@ pub fn tool_definition() -> Value {
 
 /// Despacha la tool.
 pub fn dispatch(args: &Value) -> Value {
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
     let i = |k: &str| args.get(k).and_then(|v| v.as_i64()).unwrap_or(0);
     match s("action").as_str() {
         "estado" | "status" => estado(&s("package")),
         "instalar" | "install" => instalar(&s("package"), &s("lib_path"), &s("bin_path")),
         "inyectar" | "inject" => inyectar(&s("package"), i("pid"), &s("via")),
         "leer" | "read" => leer(&s("package"), i("lines").max(1) as usize),
-        "" => error("falta_action", "hace falta la acción (estado|instalar|inyectar|leer)"),
+        "" => error(
+            "falta_action",
+            "hace falta la acción (estado|instalar|inyectar|leer)",
+        ),
         otra => error(
             "accion_desconocida",
             &format!("acción no conocida: {}", otra),
@@ -343,7 +352,8 @@ fn instalar(paquete: &str, lib_path: &str, bin_path: &str) -> Value {
                     }));
                 }
             }
-            Err(e) => pasos.push(json!({"que": "payload", "variante": format!("{:?}", variante), "error": e})),
+            Err(e) => pasos
+                .push(json!({"que": "payload", "variante": format!("{:?}", variante), "error": e})),
         }
     }
 
@@ -437,7 +447,12 @@ fn inyectar(paquete: &str, pid: i64, via: &str) -> Value {
             20_000,
             1024,
         );
-        let primero = |s: &str| s.trim().split_whitespace().next().and_then(|x| x.parse::<i64>().ok());
+        let primero = |s: &str| {
+            s.trim()
+                .split_whitespace()
+                .next()
+                .and_then(|x| x.parse::<i64>().ok())
+        };
         match primero(&r_ls.stdout).or_else(|| primero(&r_app.stdout)) {
             Some(p) => p,
             None => {
@@ -518,7 +533,12 @@ fn payload_para_inyectar(pkg: &str, variante: VariantePayload) -> Result<String,
         20_000,
         2048,
     );
-    if let Some(l) = cual.stdout.lines().map(|l| l.trim()).find(|l| l.ends_with(".so")) {
+    if let Some(l) = cual
+        .stdout
+        .lines()
+        .map(|l| l.trim())
+        .find(|l| l.ends_with(".so"))
+    {
         if l == privado {
             return Ok(privado);
         }
@@ -533,7 +553,10 @@ fn payload_para_inyectar(pkg: &str, variante: VariantePayload) -> Result<String,
     })?;
     let r = fs_write(&privado, &base64, true, PERM_PAYLOAD, false);
     if !r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
-        return Err(format!("no se pudo escribir el payload en {}: {}", privado, r));
+        return Err(format!(
+            "no se pudo escribir el payload en {}: {}",
+            privado, r
+        ));
     }
     let fix = format!(
         "restorecon {d} 2>&1; chown -R {uid}:{gid} {dir} 2>&1; chmod {perm} {d} 2>&1",
@@ -626,7 +649,11 @@ fn leer(paquete: &str, lineas: usize) -> Value {
                 continue;
             }
             let t = root_exec(
-                &format!("if [ -f {f} ]; then tail -n {n} {f}; fi", f = sh_quote(ruta), n = lineas),
+                &format!(
+                    "if [ -f {f} ]; then tail -n {n} {f}; fi",
+                    f = sh_quote(ruta),
+                    n = lineas
+                ),
                 30_000,
                 512 * 1024,
             );
@@ -786,8 +813,8 @@ fn asegurar_payload_local(
         }
     }
     // 3) Descargar del release y verificar.
-    let bytes = crate::self_update::descargar_bytes(&url)
-        .map_err(|e| format!("descargar {url}: {e}"))?;
+    let bytes =
+        crate::self_update::descargar_bytes(&url).map_err(|e| format!("descargar {url}: {e}"))?;
     let real = sha256_hex(&bytes);
     if !real.eq_ignore_ascii_case(&esperado) {
         return Err(format!(
@@ -840,8 +867,8 @@ fn asegurar_inyector_local(ruta: &str) -> Result<(String, String), String> {
             }
         }
     }
-    let bytes = crate::self_update::descargar_bytes(&url)
-        .map_err(|e| format!("descargar {url}: {e}"))?;
+    let bytes =
+        crate::self_update::descargar_bytes(&url).map_err(|e| format!("descargar {url}: {e}"))?;
     let real = sha256_hex(&bytes);
     if !real.eq_ignore_ascii_case(&esperado) {
         return Err(format!(
@@ -883,7 +910,10 @@ fn set_modo(ruta: &std::path::Path, modo: u32) {
 /// UID del paquete (para que el fichero quede legible por la app).
 pub(crate) fn uid_de(paquete: &str) -> String {
     let r = root_exec(
-        &format!("stat -c %u {p} 2>/dev/null", p = sh_quote(&format!("/data/data/{}", paquete))),
+        &format!(
+            "stat -c %u {p} 2>/dev/null",
+            p = sh_quote(&format!("/data/data/{}", paquete))
+        ),
         20_000,
         128,
     );
@@ -898,7 +928,10 @@ pub(crate) fn uid_de(paquete: &str) -> String {
 /// GID del paquete.
 fn gid_de(paquete: &str) -> String {
     let r = root_exec(
-        &format!("stat -c %g {p} 2>/dev/null", p = sh_quote(&format!("/data/data/{}", paquete))),
+        &format!(
+            "stat -c %g {p} 2>/dev/null",
+            p = sh_quote(&format!("/data/data/{}", paquete))
+        ),
         20_000,
         128,
     );
@@ -961,11 +994,12 @@ mod pruebas {
     fn las_candidatas_cubren_el_doble_de_cache_con_y_sin_uid() {
         let c = candidatas_hooks("com.agy", "11573");
         for base in ["/data/user/0/com.agy/cache", "/data/data/com.agy/cache"] {
-            assert!(c.iter().any(|x| x == &format!("{base}/megadaemon-hooks.ndjson")));
-            assert!(
-                c.iter()
-                    .any(|x| x == &format!("{base}/megadaemon-hooks-11573.ndjson"))
-            );
+            assert!(c
+                .iter()
+                .any(|x| x == &format!("{base}/megadaemon-hooks.ndjson")));
+            assert!(c
+                .iter()
+                .any(|x| x == &format!("{base}/megadaemon-hooks-11573.ndjson")));
         }
     }
 }

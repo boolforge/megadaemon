@@ -5,8 +5,8 @@
 //! cableados en `src/lib.rs`.
 
 use megadaemon_core::comms_automation::{
-    consent_from_json, consent_to_json, decide, CommsDecision, CommsEvent, CommsEventKind,
-    Consent, History,
+    consent_from_json, consent_to_json, decide, CommsDecision, CommsEvent, CommsEventKind, Consent,
+    History,
 };
 
 fn sms(num: &str, cuerpo: &str) -> CommsEvent {
@@ -21,14 +21,22 @@ fn por_defecto_todo_esta_autorizado_y_se_ejecuta() {
     assert!(c.forwarding);
     assert!(c.outgoing_allowed);
     assert!(c.allow_record_calls);
-    assert!(!c.dry_run, "por defecto NO es simulación: se ejecuta de verdad");
+    assert!(
+        !c.dry_run,
+        "por defecto NO es simulación: se ejecuta de verdad"
+    );
 }
 
 #[test]
 fn un_sms_produce_respuesta_y_reenvio() {
     let mut c = Consent::default();
     c.forward_to = Some("+34600999888".into());
-    let d = decide(&sms("+34600111222", "urgente"), &c, &History::default(), 100);
+    let d = decide(
+        &sms("+34600111222", "urgente"),
+        &c,
+        &History::default(),
+        100,
+    );
     let reply = d.iter().find_map(|x| match x {
         CommsDecision::Reply { to, body } => Some((to.clone(), body.clone())),
         _ => None,
@@ -38,7 +46,10 @@ fn un_sms_produce_respuesta_y_reenvio() {
         CommsDecision::Forward { to, body } => Some((to.clone(), body.clone())),
         _ => None,
     });
-    assert_eq!(fwd.unwrap(), ("+34600999888".to_string(), "urgente".to_string()));
+    assert_eq!(
+        fwd.unwrap(),
+        ("+34600999888".to_string(), "urgente".to_string())
+    );
     // Y siempre queda registro.
     assert!(d.iter().any(|x| matches!(x, CommsDecision::Log { .. })));
 }

@@ -2512,7 +2512,11 @@ mod tests {
         // 5.549 opcodes reservados (que ningún compilador emite) y sólo el
         // 93,60 % de los métodos termina en `return` (con 1: **0** reservados
         // y 96,35 %).
-        assert_eq!(insn_width(0x28), 1, "goto (medido, no como la tabla del repo)");
+        assert_eq!(
+            insn_width(0x28),
+            1,
+            "goto (medido, no como la tabla del repo)"
+        );
         assert_eq!(insn_width(0x29), 2, "goto/16");
     }
 

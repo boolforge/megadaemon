@@ -40,7 +40,11 @@ pub const CARPETA_POR_DEFECTO: &str = "megadaemon-backup";
 
 /// El ID de la carpeta remota donde se sube (si no se da, se busca por
 /// nombre en la raiz).
-pub fn resolver_carpeta(nombre: &str, folder_id: Option<&str>, state_dir: Option<&str>) -> Result<String, String> {
+pub fn resolver_carpeta(
+    nombre: &str,
+    folder_id: Option<&str>,
+    state_dir: Option<&str>,
+) -> Result<String, String> {
     match folder_id {
         Some(id) if !id.is_empty() => Ok(id.to_string()),
         _ => drive_native::ensure_folder(nombre, "", state_dir),
@@ -114,7 +118,8 @@ fn empaquetar(dir: &Path) -> Result<(PathBuf, u64, String), String> {
     // a encadenar dos `Write` con tipos distintos.
     let mut ar = tar::Builder::new(Vec::new());
     ar.append_dir_all(
-        dir.file_name().unwrap_or_else(|| std::ffi::OsStr::new("carpeta")),
+        dir.file_name()
+            .unwrap_or_else(|| std::ffi::OsStr::new("carpeta")),
         dir,
     )
     .map_err(|e| format!("empaquetar: {}", e))?;
@@ -122,7 +127,8 @@ fn empaquetar(dir: &Path) -> Result<(PathBuf, u64, String), String> {
     let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
     {
         use std::io::Write;
-        enc.write_all(&tar_bytes).map_err(|e| format!("comprimir: {}", e))?;
+        enc.write_all(&tar_bytes)
+            .map_err(|e| format!("comprimir: {}", e))?;
     }
     let gz = enc.finish().map_err(|e| format!("cerrar gzip: {}", e))?;
     std::fs::write(&destino, &gz).map_err(|e| format!("escribir tar.gz: {}", e))?;
@@ -147,16 +153,22 @@ pub fn subir(
     }
     let (subir_path, nombre_final, bytes, sha_local, es_carpeta, temporal) = if p.is_dir() {
         let (tgz, bytes, sha) = empaquetar(&p)?;
-        let nom = nombre
-            .map(|s| s.to_string())
-            .unwrap_or_else(|| format!("{}.tar.gz", p.file_name().unwrap_or_default().to_string_lossy()));
+        let nom = nombre.map(|s| s.to_string()).unwrap_or_else(|| {
+            format!(
+                "{}.tar.gz",
+                p.file_name().unwrap_or_default().to_string_lossy()
+            )
+        });
         (tgz, nom, bytes, sha, true, true)
     } else {
         let sha = sha256_file(&p)?;
         let bytes = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
-        let nom = nombre
-            .map(|s| s.to_string())
-            .unwrap_or_else(|| p.file_name().unwrap_or_default().to_string_lossy().to_string());
+        let nom = nombre.map(|s| s.to_string()).unwrap_or_else(|| {
+            p.file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string()
+        });
         (p.clone(), nom, bytes, sha, false, false)
     };
 
@@ -243,11 +255,7 @@ pub fn tubo(
     borrar_local: bool,
     state_dir: Option<&str>,
 ) -> Result<Value, String> {
-    let cid = resolver_carpeta(
-        carpeta.unwrap_or(CARPETA_POR_DEFECTO),
-        folder_id,
-        state_dir,
-    )?;
+    let cid = resolver_carpeta(carpeta.unwrap_or(CARPETA_POR_DEFECTO), folder_id, state_dir)?;
     let sub = subir(ruta, nombre, &cid, state_dir)?;
     let verificado = sub["verificado"].as_bool().unwrap_or(false);
     let mut out = sub.clone();
@@ -395,8 +403,10 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
                 Some(&st),
             )
         }
-        _ => Err("Uso: megadaemon-core drive-tubo <listar|inventario|subir|bajar|tubo> [args]"
-            .to_string()),
+        _ => Err(
+            "Uso: megadaemon-core drive-tubo <listar|inventario|subir|bajar|tubo> [args]"
+                .to_string(),
+        ),
     };
     res
 }
@@ -450,7 +460,11 @@ mod tests {
             .unwrap()
             .map(|e| e.unwrap().path().unwrap().to_string_lossy().to_string())
             .collect();
-        assert!(nombres.iter().any(|n| n.ends_with("a.rs")), "no a.rs: {:?}", nombres);
+        assert!(
+            nombres.iter().any(|n| n.ends_with("a.rs")),
+            "no a.rs: {:?}",
+            nombres
+        );
         let _ = std::fs::remove_file(&tgz);
         let _ = std::fs::remove_dir_all(&d);
     }

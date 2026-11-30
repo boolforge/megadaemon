@@ -163,20 +163,24 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
     let ruta = ruta_ls();
     let datos = std::fs::read(&ruta).map_err(|e| format!("leer {}: {e}", ruta.display()))?;
 
-    std::fs::create_dir_all(dir_daemon()).map_err(|e| format!("crear {}: {e}", dir_daemon().display()))?;
+    std::fs::create_dir_all(dir_daemon())
+        .map_err(|e| format!("crear {}: {e}", dir_daemon().display()))?;
 
     // 1) El daemon posee el original.
     let original = ruta_original();
     let (sha_original, original_nuevo) = if original.exists() {
-        let d = std::fs::read(&original).map_err(|e| format!("leer {}: {e}", original.display()))?;
+        let d =
+            std::fs::read(&original).map_err(|e| format!("leer {}: {e}", original.display()))?;
         (sha256_hex(&d), false)
     } else {
-        std::fs::write(&original, &datos).map_err(|e| format!("guardar {}: {e}", original.display()))?;
+        std::fs::write(&original, &datos)
+            .map_err(|e| format!("guardar {}: {e}", original.display()))?;
         (sha256_hex(&datos), true)
     };
 
     // 2) El falso, SIEMPRE desde el original (fuente de verdad).
-    let bytes_original = std::fs::read(&original).map_err(|e| format!("leer {}: {e}", original.display()))?;
+    let bytes_original =
+        std::fs::read(&original).map_err(|e| format!("leer {}: {e}", original.display()))?;
     let url = crate::antigravity_endpoint::url_destino(puerto);
     if url.len() != crate::antigravity_endpoint::CLOUCODE_URL.len() {
         return Err(format!(
@@ -187,10 +191,14 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
     }
     let (falso, cambios) = construir_falso(&bytes_original, &url)?;
     if cambios == 0 {
-        return Err("sin_cambios: la URL original no aparece en el original (¿ya parcheado antes?)".to_string());
+        return Err(
+            "sin_cambios: la URL original no aparece en el original (¿ya parcheado antes?)"
+                .to_string(),
+        );
     }
     let sha_falsa = sha256_hex(&falso);
-    std::fs::write(&ruta_falsa(), &falso).map_err(|e| format!("guardar {}: {e}", ruta_falsa().display()))?;
+    std::fs::write(&ruta_falsa(), &falso)
+        .map_err(|e| format!("guardar {}: {e}", ruta_falsa().display()))?;
 
     // 3) Instalación EN EL SITIO (mismo inode: se conservan etiqueta
     //    SELinux, dueño y permisos; borrar+recrear los perdería).
@@ -249,7 +257,8 @@ pub fn desactivar(confirmar: bool) -> Result<Value, String> {
     if !original.exists() {
         return Err("no tengo el original: no se puede restaurar".to_string());
     }
-    let bytes = std::fs::read(&original).map_err(|e| format!("leer {}: {e}", original.display()))?;
+    let bytes =
+        std::fs::read(&original).map_err(|e| format!("leer {}: {e}", original.display()))?;
     let sha = sha256_hex(&bytes);
     let ruta = ruta_ls();
     std::fs::write(&ruta, &bytes).map_err(|e| format!("restaurar {}: {e}", ruta.display()))?;
@@ -295,8 +304,14 @@ pub fn instalado_cheap() -> bool {
     let guardado = leer_estado().unwrap_or(Value::Null);
     let bytes = std::fs::metadata(&ruta).map(|m| m.len()).unwrap_or(0);
     let mt = mtime(&ruta);
-    let gb = guardado.get("app_bytes").and_then(|v| v.as_u64()).unwrap_or(0);
-    let gm = guardado.get("app_mtime").and_then(|v| v.as_u64()).unwrap_or(0);
+    let gb = guardado
+        .get("app_bytes")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let gm = guardado
+        .get("app_mtime")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
     if gb == 0 || gm == 0 {
         // Sin metadatos guardados: no se puede saber sin hashear.
         return false;
@@ -305,9 +320,8 @@ pub fn instalado_cheap() -> bool {
     // OBSOLETO: si cambia la URL destino (p.ej. el prefijo del agente con
     // su secreto), el falso instalado lleva la URL vieja ⇒ hay que
     // re-patchear los 181 MB.  La comparación es de una cadena (barata).
-    let url_actual = crate::antigravity_endpoint::url_destino(
-        crate::antigravity_endpoint::PUERTO_GATEWAY,
-    );
+    let url_actual =
+        crate::antigravity_endpoint::url_destino(crate::antigravity_endpoint::PUERTO_GATEWAY);
     let url_guardada = guardado
         .get("url_destino")
         .and_then(|v| v.as_str())
@@ -339,7 +353,10 @@ pub fn estado() -> Value {
             true,
         )
     } else {
-        let s = std::fs::read(&ruta).ok().map(|d| sha256_hex(&d)).unwrap_or_default();
+        let s = std::fs::read(&ruta)
+            .ok()
+            .map(|d| sha256_hex(&d))
+            .unwrap_or_default();
         let sf = std::fs::read(ruta_falsa())
             .ok()
             .map(|d| sha256_hex(&d))
@@ -470,7 +487,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if name != "antigravity_fake_so" {
         return None;
     }
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let accion = {
         let a = s("action");
         if a.trim().is_empty() {
@@ -479,7 +501,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             a
         }
     };
-    let confirm = args.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+    let confirm = args
+        .get("confirm")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let puerto: u16 = args
         .get("puerto")
         .and_then(|v| v.as_u64())
@@ -516,15 +541,15 @@ mod tests {
         let (falso, cambios) = construir_falso(&datos, &url).expect("falso");
         assert_eq!(cambios, 1);
         assert_eq!(falso.len(), datos.len(), "la longitud no puede cambiar");
-        assert!(!falso
-            .windows(original.len())
-            .any(|w| w == original));
+        assert!(!falso.windows(original.len()).any(|w| w == original));
         assert!(falso.windows(url.len()).any(|w| w == url.as_bytes()));
     }
 
     #[test]
     fn una_url_de_otra_longitud_se_rechaza() {
-        let datos = crate::antigravity_endpoint::CLOUCODE_URL.as_bytes().to_vec();
+        let datos = crate::antigravity_endpoint::CLOUCODE_URL
+            .as_bytes()
+            .to_vec();
         let r = construir_falso(&datos, "http://corto");
         assert!(r.is_err(), "una URL mas corta no vale: cambia el layout");
         let e = r.err().unwrap_or_default();

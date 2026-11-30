@@ -304,7 +304,8 @@ fn cmd_upload() -> ExitCode {
     let sink: Arc<dyn bs::ChunkSink> = if simulate {
         let dir = opt("--out-dir").unwrap_or_else(|| "/tmp/md-backup-sim".to_string());
         Arc::new(
-            bs::FileSink::new(Path::new(&dir), &name).expect("no se pudo preparar el destino local"),
+            bs::FileSink::new(Path::new(&dir), &name)
+                .expect("no se pudo preparar el destino local"),
         )
     } else {
         Arc::new(bs::DriveSink::new(
@@ -323,20 +324,14 @@ fn cmd_upload() -> ExitCode {
         .map(|s| s.done())
         .unwrap_or_default();
 
-    let mut pipeline = match bs::Pipeline::new(
-        sink.clone(),
-        &name,
-        total,
-        chunk_bytes(),
-        workers(),
-        done,
-    ) {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("no se pudo abrir la tubería: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
+    let mut pipeline =
+        match bs::Pipeline::new(sink.clone(), &name, total, chunk_bytes(), workers(), done) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("no se pudo abrir la tubería: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
 
     // 4) Progreso (el usuario quiere VER que avanza).
     let reporter = bs::ProgressReporter::start(pipeline.progress(), Duration::from_secs(2));
@@ -505,7 +500,11 @@ fn cmd_raw_dump() -> ExitCode {
         eprintln!("no se puede leer el tamaño de {device}");
         return ExitCode::FAILURE;
     }
-    let total = if max_bytes > 0 { max_bytes.min(size) } else { size };
+    let total = if max_bytes > 0 {
+        max_bytes.min(size)
+    } else {
+        size
+    };
 
     // AVISO de tamaño (requisito: 225 GB no caben en 10 GB libres).
     let free = free_bytes(&root);
@@ -525,7 +524,8 @@ fn cmd_raw_dump() -> ExitCode {
     let sink: Arc<dyn bs::ChunkSink> = if simulate {
         let dir = opt("--out-dir").unwrap_or_else(|| "/tmp/md-backup-sim".to_string());
         Arc::new(
-            bs::FileSink::new(Path::new(&dir), &name).expect("no se pudo preparar el destino local"),
+            bs::FileSink::new(Path::new(&dir), &name)
+                .expect("no se pudo preparar el destino local"),
         )
     } else {
         Arc::new(bs::DriveSink::new(
@@ -597,7 +597,10 @@ fn cmd_raw_dump() -> ExitCode {
         }));
     } else {
         println!("dispositivo : {}", report.device);
-        println!("fs          : {}", report.fs.clone().unwrap_or_else(|| "-".into()));
+        println!(
+            "fs          : {}",
+            report.fs.clone().unwrap_or_else(|| "-".into())
+        );
         println!("bytes       : {}", human(report.bytes));
         println!("bloques     : {}", report.chunks.len());
         println!("sha256      : {}", report.sha256);
@@ -644,7 +647,10 @@ fn cmd_raw_verify() -> ExitCode {
             } else {
                 println!("bloques comprobados : {}", v.blocks_checked);
                 println!("bytes releídos      : {}", human(v.bytes));
-                println!("resultado           : {}", if v.ok { "OK" } else { "FALLO" });
+                println!(
+                    "resultado           : {}",
+                    if v.ok { "OK" } else { "FALLO" }
+                );
                 for b in &v.blocks_bad {
                     println!("  {b}");
                 }

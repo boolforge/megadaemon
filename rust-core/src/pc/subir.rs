@@ -33,7 +33,6 @@
 //! * El secreto (la API key) se lee de un fichero **0600** y viaja en el
 //!   CUERPO HTTP: nunca en `argv` (quedaría en `/proc/*/cmdline`).
 
-
 #![warn(missing_docs)]
 
 use crate::pc::{b64_encode, Canal, Movil, Salida};
@@ -72,7 +71,10 @@ pub fn comando_escribir_parte(dir: &str, indice: usize, datos: &[u8]) -> String 
     debug_assert!(b64
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '='));
-    format!("printf %s {b64} | base64 -d > {dir}/{}", nombre_trozo(indice))
+    format!(
+        "printf %s {b64} | base64 -d > {dir}/{}",
+        nombre_trozo(indice)
+    )
 }
 
 /// Comando que **compara dentro del móvil** el tamaño de cada trozo.
@@ -133,7 +135,11 @@ pub fn parsear_malos(stdout: &str) -> Vec<TrozoMalo> {
         let (Ok(real), Ok(esperado)) = (p[1].parse::<u64>(), p[2].parse::<u64>()) else {
             continue;
         };
-        out.push(TrozoMalo { archivo: p[0].to_string(), real, esperado });
+        out.push(TrozoMalo {
+            archivo: p[0].to_string(),
+            real,
+            esperado,
+        });
     }
     out
 }
@@ -199,7 +205,11 @@ pub fn unwrap_stdout(v: &Value) -> Option<String> {
 /// usa las dos formas según el script).
 ///
 /// **La key NO va en la URL ni en los logs**: viaja en el cuerpo JSON.
-pub fn canjear_sesion(kanal: &mut dyn Canal, url_base: &str, api_key: &str) -> Result<String, String> {
+pub fn canjear_sesion(
+    kanal: &mut dyn Canal,
+    url_base: &str,
+    api_key: &str,
+) -> Result<String, String> {
     let url = format!("{}/api/session/exchange", url_base.trim_end_matches('/'));
     let cuerpo = json!({ "api_key": api_key }).to_string();
     let cabeceras = vec![("Content-Type".to_string(), "application/json".to_string())];
@@ -374,8 +384,13 @@ pub fn completar_subida(
     let sha_local = crate::pc::sha256_hex(datos);
     let tamanos: Vec<u64> = trozos.iter().map(|t| t.len() as u64).collect();
 
-    let salida_comparacion =
-        root_exec(kanal, url_base, &token, None, &comando_comparar(DIR_SUBIDA, &tamanos))?;
+    let salida_comparacion = root_exec(
+        kanal,
+        url_base,
+        &token,
+        None,
+        &comando_comparar(DIR_SUBIDA, &tamanos),
+    )?;
     let malos = parsear_malos(&salida_comparacion);
     let n_remoto = parsear_total_remoto(&salida_comparada_numero(&salida_comparacion));
 
@@ -384,7 +399,11 @@ pub fn completar_subida(
     if n_remoto.map(|n| n >= trozos.len()).unwrap_or(false) {
         a_reenviar = malos
             .iter()
-            .filter_map(|m| m.archivo.strip_prefix("parte_").and_then(|i| i.parse::<usize>().ok()))
+            .filter_map(|m| {
+                m.archivo
+                    .strip_prefix("parte_")
+                    .and_then(|i| i.parse::<usize>().ok())
+            })
             .collect();
     }
 
@@ -447,7 +466,12 @@ fn salida_comparada_numero(s: &str) -> String {
 /// * se usa **`mv`** y NUNCA `cp` (un binario en ejecución da "Text file busy").
 ///
 /// Devuelve el SHA-256 (completo) del fichero instalado.
-pub fn install_one(dir: &Path, src: &str, esperado_por_defecto: &str, dest: &Path) -> Result<String, String> {
+pub fn install_one(
+    dir: &Path,
+    src: &str,
+    esperado_por_defecto: &str,
+    dest: &Path,
+) -> Result<String, String> {
     let origen = dir.join(src);
     if !origen.exists() {
         return Err(format!("FALTA {src} (no se instala {})", dest.display()));
@@ -466,9 +490,12 @@ pub fn install_one(dir: &Path, src: &str, esperado_por_defecto: &str, dest: &Pat
         Err(_) => esperado_por_defecto.to_string(),
     };
     if !sha.starts_with(&esperado) {
-        return Err(format!("SHA DISCREPANTE en {src}: {sha} != {esperado} -> no se instala"));
+        return Err(format!(
+            "SHA DISCREPANTE en {src}: {sha} != {esperado} -> no se instala"
+        ));
     }
-    std::fs::rename(&origen, dest).map_err(|e| format!("mv falló ({} en uso?): {e}", dest.display()))?;
+    std::fs::rename(&origen, dest)
+        .map_err(|e| format!("mv falló ({} en uso?): {e}", dest.display()))?;
     crate::pc::escribir_atomico(
         &PathBuf::from(format!("{}.sha256", dest.display())),
         format!("{sha}\n").as_bytes(),
@@ -521,20 +548,27 @@ pub fn phone_push_arm64(
 ) -> Result<InformePush, String> {
     let datos = std::fs::read(binario).map_err(|e| format!("leer {}: {e}", binario.display()))?;
     let sha = crate::pc::sha256_hex(&datos);
-    let mut inf = InformePush { sha: sha.clone(), ..Default::default() };
+    let mut inf = InformePush {
+        sha: sha.clone(),
+        ..Default::default()
+    };
 
     // 1. Verificación contra el `.sha256` de al lado (si existe).
     let sha_file = PathBuf::from(format!("{}.sha256", binario.display()));
     if let Ok(txt) = std::fs::read_to_string(&sha_file) {
         let esperado = txt.split_whitespace().next().unwrap_or("").to_lowercase();
         if !esperado.is_empty() && esperado != sha {
-            return Err(format!("sha256 NO coincide: esperado {esperado}, obtenido {sha}"));
+            return Err(format!(
+                "sha256 NO coincide: esperado {esperado}, obtenido {sha}"
+            ));
         }
         inf.sha_verificado = true;
     }
 
     // 2. Copia de seguridad del binario actual.
-    let _ = movil.shell_root(&format!("cp -f {PREFIJO_MOVIL}/megadaemon-core {PREFIJO_MOVIL}/megadaemon-core.prev 2>/dev/null"));
+    let _ = movil.shell_root(&format!(
+        "cp -f {PREFIJO_MOVIL}/megadaemon-core {PREFIJO_MOVIL}/megadaemon-core.prev 2>/dev/null"
+    ));
 
     // 3. Subir y dar permisos.
     movil.push(&datos, &format!("{PREFIJO_MOVIL}/megadaemon-core"))?;
@@ -583,7 +617,11 @@ mod tests {
         // MEDIDO: Android limita cada ARGUMENTO a 128 KB (MAX_ARG_STRLEN).
         let trozo = vec![0u8; TAM_TROZO];
         let cmd = comando_escribir_parte(DIR_SUBIDA, 0, &trozo);
-        assert!(cmd.len() < 128 * 1024, "el comando mide {} bytes", cmd.len());
+        assert!(
+            cmd.len() < 128 * 1024,
+            "el comando mide {} bytes",
+            cmd.len()
+        );
         assert!(cmd.starts_with("printf %s "));
         assert!(cmd.ends_with(&format!("> {DIR_SUBIDA}/parte_000")));
     }
@@ -646,7 +684,10 @@ mod tests {
             200,
             "{\"auth_token\":\"tok1\"}",
         );
-        assert_eq!(canjear_sesion(&mut c, "http://movil", "clave").unwrap(), "tok1");
+        assert_eq!(
+            canjear_sesion(&mut c, "http://movil", "clave").unwrap(),
+            "tok1"
+        );
 
         let mut c = CanalFalso::nuevo().con_respuesta(
             "POST",
@@ -654,7 +695,10 @@ mod tests {
             200,
             "{\"token\":\"tok2\"}",
         );
-        assert_eq!(canjear_sesion(&mut c, "http://movil", "clave").unwrap(), "tok2");
+        assert_eq!(
+            canjear_sesion(&mut c, "http://movil", "clave").unwrap(),
+            "tok2"
+        );
     }
 
     #[test]
@@ -679,7 +723,10 @@ mod tests {
         );
         canjear_sesion(&mut c, "http://movil", "CLAVE-SECRETA").unwrap();
         let (_, url, _, cuerpo) = c.peticiones[0].clone();
-        assert!(!url.contains("CLAVE-SECRETA"), "la clave no puede ir en la URL");
+        assert!(
+            !url.contains("CLAVE-SECRETA"),
+            "la clave no puede ir en la URL"
+        );
         assert!(cuerpo.contains("CLAVE-SECRETA"), "la clave va en el cuerpo");
     }
 
@@ -744,18 +791,20 @@ mod tests {
         std::fs::write(raiz.join("megadaemon-core.sha256"), &sha).unwrap();
 
         let mut movil = crate::pc::dobles::MovilFalso::nuevo();
-        let mut canal = CanalFalso::nuevo()
-            .con_respuesta("GET", "http://127.0.0.1:9090/health", 200, "{}");
+        let mut canal =
+            CanalFalso::nuevo().con_respuesta("GET", "http://127.0.0.1:9090/health", 200, "{}");
         let mut salida = crate::pc::dobles::SalidaMem::nuevo();
         let inf = phone_push_arm64(&mut movil, &mut canal, &bin, 9090, 3, &mut salida).unwrap();
         assert!(inf.sha_verificado);
         assert_eq!(inf.health, 200);
         // El binario llegó al móvil.
-        assert!(movil.subidos.contains_key(&format!("{PREFIJO_MOVIL}/megadaemon-core")));
+        assert!(movil
+            .subidos
+            .contains_key(&format!("{PREFIJO_MOVIL}/megadaemon-core")));
 
         // Sin /health 200 => error.
-        let mut canal = CanalFalso::nuevo()
-            .con_respuesta("GET", "http://127.0.0.1:9090/health", 500, "{}");
+        let mut canal =
+            CanalFalso::nuevo().con_respuesta("GET", "http://127.0.0.1:9090/health", 500, "{}");
         let e = phone_push_arm64(&mut movil, &mut canal, &bin, 9090, 2, &mut salida).unwrap_err();
         assert!(e.contains("/health"), "{e}");
         let _ = std::fs::remove_dir_all(&raiz);
@@ -800,7 +849,9 @@ pub fn ejecutar(args: &[String]) -> i32 {
     match sub {
         "instalar-pendiente" => {
             let Some(dir) = crate::pc::opcion(args, "dir") else {
-                return crate::pc::uso("uso: subir instalar-pendiente --dir DIR --nombre NOMBRE --sha HEX --dest RUTA");
+                return crate::pc::uso(
+                    "uso: subir instalar-pendiente --dir DIR --nombre NOMBRE --sha HEX --dest RUTA",
+                );
             };
             let Some(nombre) = crate::pc::opcion(args, "nombre") else {
                 return crate::pc::uso("falta --nombre");
@@ -811,7 +862,11 @@ pub fn ejecutar(args: &[String]) -> i32 {
                 .unwrap_or_else(|| std::path::PathBuf::from(&dir).join(&nombre));
             match install_one(std::path::Path::new(&dir), &nombre, &sha, &dest) {
                 Ok(sha) => {
-                    println!("instalado: {} (sha {})", dest.display(), &sha[..16.min(sha.len())]);
+                    println!(
+                        "instalado: {} (sha {})",
+                        dest.display(),
+                        &sha[..16.min(sha.len())]
+                    );
                     0
                 }
                 Err(e) => crate::pc::error(&e),
@@ -826,7 +881,9 @@ pub fn ejecutar(args: &[String]) -> i32 {
                 .unwrap_or(9090);
             let serial = crate::pc::opcion(args, "serial").unwrap_or_default();
             if serial.is_empty() {
-                return crate::pc::error("falta --serial (el móvil no se puede ver desde el sandbox)");
+                return crate::pc::error(
+                    "falta --serial (el móvil no se puede ver desde el sandbox)",
+                );
             }
             let mut movil = crate::pc::MovilAdb::nuevo_servidor(
                 "127.0.0.1:5037",
@@ -852,7 +909,9 @@ pub fn ejecutar(args: &[String]) -> i32 {
         }
         "completar" | "" => {
             let Some(f) = pos.get(1) else {
-                return crate::pc::uso("uso: subir <FICHERO> --url URL --clave <FICHERO> [--dest RUTA]");
+                return crate::pc::uso(
+                    "uso: subir <FICHERO> --url URL --clave <FICHERO> [--dest RUTA]",
+                );
             };
             let Some(url) = crate::pc::opcion(args, "url") else {
                 return crate::pc::uso("falta --url (la URL del túnel o del móvil)");

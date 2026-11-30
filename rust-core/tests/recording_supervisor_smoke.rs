@@ -55,10 +55,12 @@ fn el_flujo_completo_marca_y_cierra() {
 
     let mut s = RecordingSupervisor::new();
     s.armar("THL", RECORDING_VALUE_WITH_DISCLAIMER).unwrap();
-    s.iniciar_llamada("ses-001", "2026-11-21T10:00:00Z").unwrap();
+    s.iniciar_llamada("ses-001", "2026-11-21T10:00:00Z")
+        .unwrap();
     assert_eq!(s.state, SupervisorState::Recording);
 
-    s.marcar(f.to_str().unwrap(), "2026-11-21T10:02:00Z").unwrap();
+    s.marcar(f.to_str().unwrap(), "2026-11-21T10:02:00Z")
+        .unwrap();
     assert_eq!(s.state, SupervisorState::Marked);
     assert_eq!(s.size_bytes, 28);
     assert_eq!(s.sha256.len(), 64, "sha256 en hex: 64 caracteres");
@@ -86,19 +88,29 @@ fn una_grabacion_vacia_o_ausente_no_se_marca() {
     let e = s.marcar(f.to_str().unwrap(), "t").unwrap_err();
     assert!(e.contains("vacío"), "{e}");
     assert!(s.marcar("/no/existe/xyz.omr", "t").is_err());
-    assert_eq!(s.state, SupervisorState::Recording, "un fallo no debe cerrar la sesión");
+    assert_eq!(
+        s.state,
+        SupervisorState::Recording,
+        "un fallo no debe cerrar la sesión"
+    );
     let _ = std::fs::remove_dir_all(&d);
 }
 
 #[test]
 fn las_fases_no_se_pueden_saltar() {
     let mut s = RecordingSupervisor::new();
-    assert!(s.iniciar_llamada("s", "t").is_err(), "no se puede llamar sin armar");
+    assert!(
+        s.iniciar_llamada("s", "t").is_err(),
+        "no se puede llamar sin armar"
+    );
     assert!(s.marcar("/x", "t").is_err());
     assert!(s.cerrar().is_err());
 
     s.armar("ILO", RECORDING_VALUE_WITH_DISCLAIMER).unwrap();
-    assert!(s.marcar("/x", "t").is_err(), "no se puede marcar sin llamada");
+    assert!(
+        s.marcar("/x", "t").is_err(),
+        "no se puede marcar sin llamada"
+    );
     assert!(s.cerrar().is_err(), "no se puede cerrar sin marcar");
     assert!(s.iniciar_llamada("", "t").is_err(), "la sesión necesita id");
 }
@@ -121,7 +133,9 @@ fn el_valor_de_aviso_se_reconoce() {
     assert!(recording_value_avisa(RECORDING_VALUE_WITH_DISCLAIMER_INDIA));
     assert!(!recording_value_avisa(RECORDING_VALUE_SILENT));
     assert!(recording_value_es_silenciosa(RECORDING_VALUE_SILENT));
-    assert!(!recording_value_es_silenciosa(RECORDING_VALUE_WITH_DISCLAIMER));
+    assert!(!recording_value_es_silenciosa(
+        RECORDING_VALUE_WITH_DISCLAIMER
+    ));
     assert!(csc_permite_grabacion_con_aviso("THL", RECORDING_VALUE_WITH_DISCLAIMER).is_ok());
     assert!(csc_permite_grabacion_con_aviso("", RECORDING_VALUE_WITH_DISCLAIMER).is_err());
 }

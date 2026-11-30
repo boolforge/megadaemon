@@ -76,16 +76,34 @@ exit 1
             fs::create_dir_all(p.parent().unwrap()).unwrap();
             fs::write(p, body).unwrap();
         };
-        write("/data/user/0/com.test.app/databases/app.db", b"contenido-db-1");
-        write("/data/user/0/com.test.app/shared_prefs/prefs.xml", b"<prefs/>");
+        write(
+            "/data/user/0/com.test.app/databases/app.db",
+            b"contenido-db-1",
+        );
+        write(
+            "/data/user/0/com.test.app/shared_prefs/prefs.xml",
+            b"<prefs/>",
+        );
         write("/data/user/0/com.test.app/cache/tmp.bin", b"basura-cache");
-        write("/data/user/0/com.test.app/code_cache/x.bin", b"basura-code-cache");
-        write("/data/user/0/com.test.app/no_backup/y.bin", b"basura-no-backup");
-        write("/data/user/0/com.test.other/files/other.txt", b"contenido-other");
+        write(
+            "/data/user/0/com.test.app/code_cache/x.bin",
+            b"basura-code-cache",
+        );
+        write(
+            "/data/user/0/com.test.app/no_backup/y.bin",
+            b"basura-no-backup",
+        );
+        write(
+            "/data/user/0/com.test.other/files/other.txt",
+            b"contenido-other",
+        );
         // Un fichero grande (> 256 KiB = el minimo de segmento de Drive)
         // para que el doble produzca VARIOS segmentos: sin el, el
         // pipelining y el "corte" no se pueden observar (medido 2026-11-23).
-        write("/data/user/0/com.test.app/files/big.bin", &vec![7u8; 700 * 1024]);
+        write(
+            "/data/user/0/com.test.app/files/big.bin",
+            &vec![7u8; 700 * 1024],
+        );
         write("/data/app/com.test.app/base.apk", b"APK-FALSO-1");
         write("/data/app/com.test.other/base.apk", b"APK-FALSO-2");
 
@@ -157,7 +175,6 @@ fn base_options(out: &Path) -> CreateOptions {
     }
 }
 
-
 #[test]
 fn el_ultimo_segmento_que_rota_no_panea() {
     // BUG REAL (medido el 2026-11-22 en el móvil): si el ÚLTIMO fichero hace
@@ -222,17 +239,26 @@ fn el_inventario_no_escribe_nada_en_disco() {
     // El doble incluye un fichero grande (700 KiB) para que el motor
     // produzca varios segmentos (pipelining y reanudar) => también cuenta.
     let solo_datos = "contenido-db-1".len() + "<prefs/>".len() + 700 * 1024;
-    assert_eq!(measured, solo_datos as u64, "se midió la basura regenerable");
+    assert_eq!(
+        measured, solo_datos as u64,
+        "se midió la basura regenerable"
+    );
     assert_eq!(app.file_count.unwrap(), 3);
 }
 
 #[test]
 fn lo_regenerable_se_reconoce() {
     assert!(backup_apps::is_regenerable("/data/user/0/x/cache/f.bin"));
-    assert!(backup_apps::is_regenerable("/data/user/0/x/code_cache/f.bin"));
-    assert!(backup_apps::is_regenerable("/data/user/0/x/no_backup/f.bin"));
+    assert!(backup_apps::is_regenerable(
+        "/data/user/0/x/code_cache/f.bin"
+    ));
+    assert!(backup_apps::is_regenerable(
+        "/data/user/0/x/no_backup/f.bin"
+    ));
     assert!(backup_apps::is_regenerable("/data/dalvik-cache/f.dm"));
-    assert!(!backup_apps::is_regenerable("/data/user/0/x/databases/app.db"));
+    assert!(!backup_apps::is_regenerable(
+        "/data/user/0/x/databases/app.db"
+    ));
 }
 
 #[test]
@@ -300,8 +326,14 @@ fn lo_regenerable_no_se_copia() {
     backup_apps::create(&opts, &mut sink).unwrap();
     let manifest = backup_apps::read_manifest(&out).unwrap();
     assert!(!manifest.entries.iter().any(|e| e.path.contains("/cache/")));
-    assert!(!manifest.entries.iter().any(|e| e.path.contains("/code_cache/")));
-    assert!(!manifest.entries.iter().any(|e| e.path.contains("/no_backup/")));
+    assert!(!manifest
+        .entries
+        .iter()
+        .any(|e| e.path.contains("/code_cache/")));
+    assert!(!manifest
+        .entries
+        .iter()
+        .any(|e| e.path.contains("/no_backup/")));
     let _ = fs::remove_dir_all(&out);
 }
 
@@ -603,7 +635,10 @@ fn el_manifiesto_se_escribe_al_final() {
     }
     impl SegmentSink for Probe {
         fn submit(&mut self, _seg: &backup_apps::SealedSegment) -> Result<(), String> {
-            self.seen.lock().unwrap().push(self.out.join("manifest.json").exists());
+            self.seen
+                .lock()
+                .unwrap()
+                .push(self.out.join("manifest.json").exists());
             Ok(())
         }
         fn finish(
@@ -694,7 +729,9 @@ fn el_gobierno_descansa_cuando_la_carga_se_dispara() {
     };
     // Fuente de carga falsa: siempre alta ⇒ el gobierno tiene que esperar.
     let t0 = std::time::Instant::now();
-    let info = gov.tick_with("20.00 19.00 19.00 1/100 1", || "20.00 19.00 19.00 1/100 1".to_string());
+    let info = gov.tick_with("20.00 19.00 19.00 1/100 1", || {
+        "20.00 19.00 19.00 1/100 1".to_string()
+    });
     assert!(info.paused, "no descansó con carga 20");
     assert!(info.pause_ms >= 1000, "esperó {} ms", info.pause_ms);
     assert!(t0.elapsed().as_millis() >= 900);
@@ -709,7 +746,9 @@ fn el_gobierno_no_descansa_si_la_carga_es_normal() {
         sleep_ms: 0,
         ..Governor::default()
     };
-    let info = gov.tick_with("0.50 0.60 0.70 1/100 1", || "0.50 0.60 0.70 1/100 1".to_string());
+    let info = gov.tick_with("0.50 0.60 0.70 1/100 1", || {
+        "0.50 0.60 0.70 1/100 1".to_string()
+    });
     assert!(!info.paused);
 }
 
@@ -815,5 +854,9 @@ fn megadaemon_tool_bridges_a_phone_backup() {
         true,
     );
     assert!(res.ok, "megadaemon_tool falló: {}", res.output);
-    assert!(res.output.contains("com.test.app"), "salida: {}", res.output);
+    assert!(
+        res.output.contains("com.test.app"),
+        "salida: {}",
+        res.output
+    );
 }

@@ -59,14 +59,20 @@ fn el_limite_de_carga_se_ajusta_al_perfil_y_se_corta_la_carga() {
         .actions
         .iter()
         .any(|a| matches!(a, EnergyAction::SetChargeLimit(85))));
-    assert!(d.actions.iter().any(|a| matches!(a, EnergyAction::StopCharging)));
+    assert!(d
+        .actions
+        .iter()
+        .any(|a| matches!(a, EnergyAction::StopCharging)));
 }
 
 #[test]
 fn por_debajo_del_minimo_del_perfil_se_deja_de_cargar() {
     let ps = builtin_profiles();
     let d = decide(&snap(20, true, 30.0), &ps, "conservacion");
-    assert!(d.actions.iter().any(|a| matches!(a, EnergyAction::StopCharging)));
+    assert!(d
+        .actions
+        .iter()
+        .any(|a| matches!(a, EnergyAction::StopCharging)));
     assert!(d.reasons.iter().any(|r| r.contains("mínimo")));
 }
 

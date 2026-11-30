@@ -229,7 +229,8 @@ fn un_índice_sin_tabla_backup_da_vacio_y_no_error() {
     let db = dir.join("vacio.db");
     {
         let conn = rusqlite::Connection::open(&db).unwrap();
-        conn.execute_batch("CREATE TABLE otra (x INTEGER);").unwrap();
+        conn.execute_batch("CREATE TABLE otra (x INTEGER);")
+            .unwrap();
     }
     let filas = tb::leer_indice_sqlite(&db).unwrap();
     assert!(filas.is_empty());
@@ -255,7 +256,11 @@ fn no_escribe_fuera_del_destino() {
     t[257..263].copy_from_slice(tb::MAGIC_USTAR);
     let mut suma: i64 = 0;
     for (i, &b) in t.iter().enumerate() {
-        suma += if (148..156).contains(&i) { 32 } else { b as i64 };
+        suma += if (148..156).contains(&i) {
+            32
+        } else {
+            b as i64
+        };
     }
     let chk = format!("{:06o}\0 ", suma);
     t[148..156].copy_from_slice(chk.as_bytes());
@@ -267,8 +272,15 @@ fn no_escribe_fuera_del_destino() {
     std::fs::write(&f, &tar).unwrap();
     let dest = dir.join("out");
     let r = tb::extraer_paquete(&f, &dest).unwrap();
-    assert!(r.ficheros.is_empty(), "no debe escribir nada: {:?}", r.ficheros);
-    assert!(!dir.join("escapado.txt").exists(), "no debe salir del destino");
+    assert!(
+        r.ficheros.is_empty(),
+        "no debe escribir nada: {:?}",
+        r.ficheros
+    );
+    assert!(
+        !dir.join("escapado.txt").exists(),
+        "no debe salir del destino"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

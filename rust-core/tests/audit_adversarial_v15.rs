@@ -124,13 +124,8 @@ fn adv_a01_fs_write_inyecta_comandos_por_el_heredoc() {
         "contenido legitimo\n__MD_EOF__\ntouch {}\n__MD_EOF__\n",
         marker.to_string_lossy()
     );
-    let res = megadaemon_core::android::fs_write(
-        &target.to_string_lossy(),
-        &payload,
-        false,
-        "",
-        false,
-    );
+    let res =
+        megadaemon_core::android::fs_write(&target.to_string_lossy(), &payload, false, "", false);
     // ¡OJO! el marcador se comprueba ANTES de borrarlo.
     let pwned = marker.exists();
     let written = std::fs::read_to_string(&target).unwrap_or_default();
@@ -193,11 +188,11 @@ fn adv_a02_find_duplicates_inyecta_comandos_por_el_nombre_de_fichero() {
 #[test]
 fn adv_a03_la_politica_destructiva_se_esquiva() {
     let bypasses = [
-        "dd  if=/dev/zero of=/dev/block/sda",     // doble espacio
-        "rm -rf --no-preserve-root /",             // opción larga
-        "cat /dev/zero > /dev/block/sda",          // borra la partición sin "dd"
-        ":(){ :|:& };:",                           // fork bomb
-        "reboot bootloader",                       // deja el móvil en el bootloader
+        "dd  if=/dev/zero of=/dev/block/sda", // doble espacio
+        "rm -rf --no-preserve-root /",        // opción larga
+        "cat /dev/zero > /dev/block/sda",     // borra la partición sin "dd"
+        ":(){ :|:& };:",                      // fork bomb
+        "reboot bootloader",                  // deja el móvil en el bootloader
         "mv /data/local/tmp/megadaemon /data/local/tmp/megadaemon.bak",
     ];
     // INVERTIDO (fix de ADV-A-03 en `android.rs`): la politica destructiva ya
@@ -212,7 +207,9 @@ fn adv_a03_la_politica_destructiva_se_esquiva() {
     }
     // Y el caso "bonito" sí se detecta: la cobertura es inconsistente.
     assert!(megadaemon_core::android::is_destructive("rm -rf /"));
-    assert!(megadaemon_core::android::is_destructive("dd if=/dev/zero of=/dev/block/sda"));
+    assert!(megadaemon_core::android::is_destructive(
+        "dd if=/dev/zero of=/dev/block/sda"
+    ));
 }
 
 /// **ADV-A-04 (P0)** — `MEGADAEMON_REQUIRE_API_KEY=1` NO fuerza la key cuando
@@ -277,7 +274,13 @@ fn adv_a06_escribir_en_data_adb_no_pide_confirmacion() {
         return;
     }
     let target = "/data/adb/modules/md_v15_probe/post-fs-data.sh";
-    let res = megadaemon_core::android::fs_write(target, "#!/system/bin/sh\necho pwned\n", false, "755", false);
+    let res = megadaemon_core::android::fs_write(
+        target,
+        "#!/system/bin/sh\necho pwned\n",
+        false,
+        "755",
+        false,
+    );
     let ok = res.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
     let needs_confirm = res.get("error").and_then(|v| v.as_str()) == Some("needs_confirm");
     let _ = std::fs::remove_file(target);
@@ -287,7 +290,11 @@ fn adv_a06_escribir_en_data_adb_no_pide_confirmacion() {
         "escribir en /data/adb NO pide confirmación: persistencia de backdoor sin confirm.  resp={}",
         res
     );
-    assert!(ok, "la escritura debería haberse hecho (el sandbox es root): resp={}", res);
+    assert!(
+        ok,
+        "la escritura debería haberse hecho (el sandbox es root): resp={}",
+        res
+    );
 }
 
 // ===========================================================================
@@ -645,13 +652,15 @@ fn adv_h01_el_conversor_duplica_el_valor_en_la_colision_signal_class() {
         v.get("class").and_then(|x| x.as_str()),
         Some("fs_path"),
         "la colisión debería mover el valor a class. salida={} stderr={}",
-        txt, err
+        txt,
+        err
     );
     assert_eq!(
         v.get("signal").and_then(|x| x.as_str()),
         Some("unknown"),
         "el valor queda DUPLICADO en signal: el conversor no cumple su propio contrato. \
          salida={} stderr={}",
-        txt, err
+        txt,
+        err
     );
 }

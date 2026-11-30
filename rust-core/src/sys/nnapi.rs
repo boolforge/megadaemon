@@ -300,10 +300,12 @@ impl NnapiApi {
         let get_device_count: FnGetDeviceCount =
             need_sym!(handle, b"ANeuralNetworks_getDeviceCount\0");
         let get_device: FnGetDevice = need_sym!(handle, b"ANeuralNetworks_getDevice\0");
-        let device_get_name: FnDeviceGetName = need_sym!(handle, b"ANeuralNetworksDevice_getName\0");
+        let device_get_name: FnDeviceGetName =
+            need_sym!(handle, b"ANeuralNetworksDevice_getName\0");
         let device_get_version: FnDeviceGetVersion =
             need_sym!(handle, b"ANeuralNetworksDevice_getVersion\0");
-        let device_get_type: FnDeviceGetType = need_sym!(handle, b"ANeuralNetworksDevice_getType\0");
+        let device_get_type: FnDeviceGetType =
+            need_sym!(handle, b"ANeuralNetworksDevice_getType\0");
         let model_create: FnModelCreate = need_sym!(handle, b"ANeuralNetworksModel_create\0");
         let model_add_operand: FnModelAddOperand =
             need_sym!(handle, b"ANeuralNetworksModel_addOperand\0");
@@ -323,7 +325,8 @@ impl NnapiApi {
             need_sym!(handle, b"ANeuralNetworksCompilation_finish\0");
         let compilation_free: FnCompilationFree =
             need_sym!(handle, b"ANeuralNetworksCompilation_free\0");
-        let execution_create: FnExecutionCreate = need_sym!(handle, b"ANeuralNetworksExecution_create\0");
+        let execution_create: FnExecutionCreate =
+            need_sym!(handle, b"ANeuralNetworksExecution_create\0");
         let execution_set_input: FnExecutionSetInput =
             need_sym!(handle, b"ANeuralNetworksExecution_setInput\0");
         let execution_set_output: FnExecutionSetOutput =
@@ -377,18 +380,19 @@ impl NnapiApi {
                     continue;
                 }
                 let mut name_ptr: *const c_char = ptr::null();
-                let name = if (self.device_get_name)(dev, &mut name_ptr) == 0 && !name_ptr.is_null() {
+                let name = if (self.device_get_name)(dev, &mut name_ptr) == 0 && !name_ptr.is_null()
+                {
                     CStr::from_ptr(name_ptr).to_string_lossy().into_owned()
                 } else {
                     format!("nnapi-device-{}", idx)
                 };
                 let mut ver_ptr: *const c_char = ptr::null();
-                let version = if (self.device_get_version)(dev, &mut ver_ptr) == 0 && !ver_ptr.is_null()
-                {
-                    CStr::from_ptr(ver_ptr).to_string_lossy().into_owned()
-                } else {
-                    "?".to_string()
-                };
+                let version =
+                    if (self.device_get_version)(dev, &mut ver_ptr) == 0 && !ver_ptr.is_null() {
+                        CStr::from_ptr(ver_ptr).to_string_lossy().into_owned()
+                    } else {
+                        "?".to_string()
+                    };
                 let mut dev_type: i32 = 0;
                 (self.device_get_type)(dev, &mut dev_type);
                 out.push((
@@ -594,7 +598,11 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
             inputs: vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
             outputs: vec![CONV_OUT],
         },
-        OpDesc { op: OP_RELU, inputs: vec![CONV_OUT], outputs: vec![RELU_OUT] },
+        OpDesc {
+            op: OP_RELU,
+            inputs: vec![CONV_OUT],
+            outputs: vec![RELU_OUT],
+        },
         // pool: [in, padL, padR, padT, padB, strideW, strideH, filtW, filtH, fused]
         OpDesc {
             op: OP_MAX_POOL_2D,
@@ -680,7 +688,11 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                 let sh = scalars[op.inputs[8] as usize].unwrap_or(1) as usize;
 
                 let od = &graph.operands[op.outputs[0] as usize];
-                let (oh, ow, od_out) = (od.dims[1] as usize, od.dims[2] as usize, od.dims[3] as usize);
+                let (oh, ow, od_out) = (
+                    od.dims[1] as usize,
+                    od.dims[2] as usize,
+                    od.dims[3] as usize,
+                );
                 let out_scale = od.scale;
                 let in_scale = graph.in_scale;
                 let filt_scale = graph.filter_scale;
@@ -695,15 +707,18 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                                 for dx in 0..3usize {
                                     let iy = (y * sh + dy) as isize - pad_t as isize;
                                     let ix = (x * sw + dx) as isize - pad_l as isize;
-                                    let qx = if iy < 0 || ix < 0 || iy >= h as isize || ix >= w as isize
-                                    {
-                                        0i32
-                                    } else if graph_input {
-                                        input[(iy as usize) * w + ix as usize] as i32
-                                    } else {
-                                        img.as_ref().unwrap()[(iy as usize) * w + ix as usize] as i32
-                                    };
-                                    let fw = filt_bytes[(c * 9 + dy * 3 + dx) as usize] as i8 as i32;
+                                    let qx =
+                                        if iy < 0 || ix < 0 || iy >= h as isize || ix >= w as isize
+                                        {
+                                            0i32
+                                        } else if graph_input {
+                                            input[(iy as usize) * w + ix as usize] as i32
+                                        } else {
+                                            img.as_ref().unwrap()[(iy as usize) * w + ix as usize]
+                                                as i32
+                                        };
+                                    let fw =
+                                        filt_bytes[(c * 9 + dy * 3 + dx) as usize] as i8 as i32;
                                     acc += qx * fw;
                                 }
                             }
@@ -730,7 +745,11 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                     .clone()
                     .ok_or("pool: entrada no disponible")?;
                 let od = &graph.operands[op.outputs[0] as usize];
-                let (oh, ow, ch) = (od.dims[1] as usize, od.dims[2] as usize, od.dims[3] as usize);
+                let (oh, ow, ch) = (
+                    od.dims[1] as usize,
+                    od.dims[2] as usize,
+                    od.dims[3] as usize,
+                );
                 let src_h = graph.operands[op.inputs[0] as usize].dims[1] as usize;
                 let src_w = graph.operands[op.inputs[0] as usize].dims[2] as usize;
                 let pad_l = scalars[op.inputs[1] as usize].unwrap_or(0) as usize;
@@ -749,7 +768,10 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                                 for dx in 0..fw {
                                     let iy = (y * sh + dy) as isize - pad_t as isize;
                                     let ix = (x * sw + dx) as isize - pad_l as isize;
-                                    if iy < 0 || ix < 0 || iy >= src_h as isize || ix >= src_w as isize
+                                    if iy < 0
+                                        || ix < 0
+                                        || iy >= src_h as isize
+                                        || ix >= src_w as isize
                                     {
                                         continue;
                                     }
@@ -975,7 +997,11 @@ impl NnapiBackend {
             unsafe { (api.compilation_free)(compilation) };
             return Err(format!("compilation_finish rc={}", rc));
         }
-        Ok(NnapiBackend { api, device, compilation })
+        Ok(NnapiBackend {
+            api,
+            device,
+            compilation,
+        })
     }
 }
 
@@ -1064,11 +1090,7 @@ impl EdgeBackend for NnapiBackend {
 ///
 /// Es **SEGURA**: cada llamada FFI va en su propio bloque `unsafe { }` con la
 /// invariante al lado, y el llamante no puede equivocarse de firma.
-fn build_model(
-    api: &NnapiApi,
-    model: *mut c_void,
-    graph: &GraphDesc,
-) -> Result<(), String> {
+fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<(), String> {
     // Los `dimensions` se copian dentro de `add_operand`, pero mantenemos los
     // vectores vivos durante TODAS las llamadas: un puntero colgante aquí
     // produciría formas basura en el driver (fallo silencioso).
@@ -1078,7 +1100,11 @@ fn build_model(
         let optype = OperandType {
             type_: od.type_,
             dimension_count: dims.len() as u32,
-            dimensions: if dims.is_empty() { ptr::null() } else { dims.as_ptr() },
+            dimensions: if dims.is_empty() {
+                ptr::null()
+            } else {
+                dims.as_ptr()
+            },
             scale: od.scale,
             zero_point: od.zero_point,
         };
@@ -1311,7 +1337,10 @@ pub fn probe() -> ExecInfo {
                     .first()
                     .map(|d| d.type_label.clone())
                     .unwrap_or_else(|| "UNKNOWN".into()),
-                nnapi_version: devices.first().map(|d| d.version.clone()).unwrap_or_default(),
+                nnapi_version: devices
+                    .first()
+                    .map(|d| d.version.clone())
+                    .unwrap_or_default(),
                 fallback_reason: String::new(),
                 latency_ms: 0.0,
                 executed_on_hardware: false,
@@ -1373,7 +1402,10 @@ mod unit {
         let g = build_edge_graph(16, 8);
         let luma = vec![100u8; 16 * 8];
         let out = interpret_graph(&g, &luma).unwrap();
-        assert!(out.iter().all(|v| *v == 0), "un frame plano no tiene bordes");
+        assert!(
+            out.iter().all(|v| *v == 0),
+            "un frame plano no tiene bordes"
+        );
     }
 }
 
@@ -1507,7 +1539,11 @@ pub fn bench(luma: &[u8], w: u32, h: u32, iterations: u32) -> BenchResult {
         }
         _ => format!(
             "sin ruta NNAPI en este dispositivo ({}): la visión va por CPU",
-            if fallback.is_empty() { "sin motivo" } else { &fallback }
+            if fallback.is_empty() {
+                "sin motivo"
+            } else {
+                &fallback
+            }
         ),
     };
 

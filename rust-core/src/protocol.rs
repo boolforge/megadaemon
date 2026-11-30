@@ -343,7 +343,10 @@ mod tests {
     fn una_respuesta_de_error_no_trae_result() {
         let r = Response::err(Some(json!(1)), error_code::METHOD_NOT_FOUND, "no existe");
         let v = serde_json::to_value(&r).unwrap();
-        assert!(v.get("result").is_none(), "error y result no pueden ir juntos");
+        assert!(
+            v.get("result").is_none(),
+            "error y result no pueden ir juntos"
+        );
         assert_eq!(v["error"]["code"], error_code::METHOD_NOT_FOUND);
         assert_eq!(v["error"]["message"], "no existe");
     }

@@ -332,7 +332,11 @@ pub fn parse_du(text: &str) -> Value {
             Some(v) => v,
             None => continue,
         };
-        let path = line.split_whitespace().skip(1).collect::<Vec<_>>().join(" ");
+        let path = line
+            .split_whitespace()
+            .skip(1)
+            .collect::<Vec<_>>()
+            .join(" ");
         if path.is_empty() {
             continue;
         }
@@ -373,7 +377,10 @@ pub fn parse_pm_versions(text: &str) -> Map<String, Value> {
         let mut pkg = rest.to_string();
         let mut code = Value::Null;
         if let Some((p, c)) = rest.rsplit_once(" versionCode:") {
-            pkg = p.rsplit_once('=').map(|x| x.1.to_string()).unwrap_or_else(|| p.to_string());
+            pkg = p
+                .rsplit_once('=')
+                .map(|x| x.1.to_string())
+                .unwrap_or_else(|| p.to_string());
             code = json!(c.trim().parse::<i64>().unwrap_or(0));
         } else if let Some((p, c)) = rest.rsplit_once('=') {
             pkg = p.to_string();
@@ -420,11 +427,15 @@ pub fn parse_accounts(text: &str) -> Value {
             let name = name.trim().trim_end_matches(',').trim();
             if let Some((_ty, after)) = rest.split_once("type=") {
                 let ty = after
-                    .split(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-'))
+                    .split(|c: char| {
+                        !(c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
+                    })
                     .next()
                     .unwrap_or("desconocido")
                     .to_string();
-                let entry = by_type.entry(ty.clone()).or_insert_with(|| json!({"total": 0, "nombres_sha16": []}));
+                let entry = by_type
+                    .entry(ty.clone())
+                    .or_insert_with(|| json!({"total": 0, "nombres_sha16": []}));
                 let total = entry["total"].as_u64().unwrap_or(0) + 1;
                 entry["total"] = json!(total);
                 if let Some(arr) = entry["nombres_sha16"].as_array_mut() {
@@ -693,7 +704,9 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { app_detail_limit: 0 }
+        Options {
+            app_detail_limit: 0,
+        }
     }
 }
 
@@ -887,7 +900,12 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
         let is_disabled = disabled.iter().any(|s| s == &pkg);
         let det = dumpsys.iter().find(|d| d["paquete"] == json!(pkg));
         let permisos = det
-            .map(|d| d["permisos_pedidos"].as_array().cloned().unwrap_or_default())
+            .map(|d| {
+                d["permisos_pedidos"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+            })
             .unwrap_or_default();
         let riesgos = filter_risky(&permisos);
         let enabled_dumpsys = det
@@ -912,11 +930,23 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
         }
     }
     let n_total = apps.len();
-    let n_system = apps.iter().filter(|a| a["es_sistema"] == json!(true)).count();
-    let n_disabled = apps.iter().filter(|a| a["habilitada"] == json!(false)).count();
-    let n_risk = apps.iter().filter(|a| {
-        a["permisos_riesgo"].as_array().map(|v| !v.is_empty()).unwrap_or(false)
-    }).count();
+    let n_system = apps
+        .iter()
+        .filter(|a| a["es_sistema"] == json!(true))
+        .count();
+    let n_disabled = apps
+        .iter()
+        .filter(|a| a["habilitada"] == json!(false))
+        .count();
+    let n_risk = apps
+        .iter()
+        .filter(|a| {
+            a["permisos_riesgo"]
+                .as_array()
+                .map(|v| !v.is_empty())
+                .unwrap_or(false)
+        })
+        .count();
     let apps_section = json!({
         "total": n_total,
         "de_sistema": n_system,

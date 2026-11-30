@@ -65,7 +65,11 @@ fn la_cascada_elige_el_proveedor_pedido() {
 #[test]
 fn cae_al_siguiente_si_el_primero_falla() {
     let t = MockTransport::new();
-    t.responde("https://p1.test/v1", 401, r#"{"error":{"message":"Invalid API key"}}"#);
+    t.responde(
+        "https://p1.test/v1",
+        401,
+        r#"{"error":{"message":"Invalid API key"}}"#,
+    );
     t.responde("https://p2.test/v1", 200, OK);
     let v = vault(
         vec![
@@ -79,7 +83,9 @@ fn cae_al_siguiente_si_el_primero_falla() {
     assert_eq!(res.model_id, "p2", "no cayó al siguiente proveedor");
     assert!(res.fallback_used, "fallback_used debe ser true");
     assert!(
-        res.provider_trace.iter().any(|l| l.contains("p1") && l.contains("401")),
+        res.provider_trace
+            .iter()
+            .any(|l| l.contains("p1") && l.contains("401")),
         "la traza debe decir que p1 falló con 401: {:?}",
         res.provider_trace
     );
@@ -89,7 +95,11 @@ fn cae_al_siguiente_si_el_primero_falla() {
 fn el_seere_local_es_el_ultimo_recurso() {
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 500, r#"{"error":{"message":"boom"}}"#);
-    t.responde("https://p2.test/v1", 401, r#"{"error":{"message":"Invalid API key"}}"#);
+    t.responde(
+        "https://p2.test/v1",
+        401,
+        r#"{"error":{"message":"Invalid API key"}}"#,
+    );
     let v = vault(
         vec![
             prov("p1", "https://p1.test/v1", "m1", "paid"),
@@ -99,7 +109,10 @@ fn el_seere_local_es_el_ultimo_recurso() {
     );
     let d = deps(&v, &t);
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
-    assert_eq!(res.model_id, "local-seere", "el local debe ser el último recurso");
+    assert_eq!(
+        res.model_id, "local-seere",
+        "el local debe ser el último recurso"
+    );
     assert!(res.fallback_used);
     assert!(
         res.reply.contains("Fallback offline activo"),
@@ -149,7 +162,12 @@ fn un_proveedor_retirado_no_se_usa_en_silencio() {
     let t = MockTransport::new();
     let v = vault(
         vec![
-            prov("minimax-m2.7", "https://m27.test/v1", "MiniMax-M2.7", "paid"),
+            prov(
+                "minimax-m2.7",
+                "https://m27.test/v1",
+                "MiniMax-M2.7",
+                "paid",
+            ),
             prov("p2", "https://p2.test/v1", "m2", "free"),
         ],
         "p2",
@@ -175,7 +193,12 @@ fn un_proveedor_retirado_no_se_usa_en_silencio() {
     let v2 = vault(
         vec![
             prov("p1", "https://p1.test/v1", "m1", "paid"),
-            prov("minimax-m2.7", "https://m27.test/v1", "MiniMax-M2.7", "paid"),
+            prov(
+                "minimax-m2.7",
+                "https://m27.test/v1",
+                "MiniMax-M2.7",
+                "paid",
+            ),
             prov("p2", "https://p2.test/v1", "m2", "free"),
         ],
         "p1",
@@ -210,12 +233,14 @@ fn el_presupuesto_bloquea_la_llamada_cara() {
     let sin_pago = |p: &ProviderEntry, _t: u32| p.tier != "paid";
     d.budget_permite = Some(&sin_pago);
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
-    assert_eq!(t.veces("https://p1.test/v1"), 0, "se llamó al proveedor caro");
+    assert_eq!(
+        t.veces("https://p1.test/v1"),
+        0,
+        "se llamó al proveedor caro"
+    );
     assert_eq!(res.model_id, "p2", "debe atender el gratuito");
     assert!(
-        res.provider_trace
-            .iter()
-            .any(|l| l.contains("presupuesto")),
+        res.provider_trace.iter().any(|l| l.contains("presupuesto")),
         "la traza debe decir que se saltó por presupuesto: {:?}",
         res.provider_trace
     );
@@ -236,12 +261,14 @@ fn en_pausa_de_cuota_la_cascada_salta_al_siguiente() {
     let mut d = deps(&v, &t);
     d.quota_paused = |id: &str| id == "p1";
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
-    assert_eq!(t.veces("https://p1.test/v1"), 0, "se llamó a un proveedor en pausa");
+    assert_eq!(
+        t.veces("https://p1.test/v1"),
+        0,
+        "se llamó a un proveedor en pausa"
+    );
     assert_eq!(res.model_id, "p2");
     assert!(
-        res.provider_trace
-            .iter()
-            .any(|l| l.contains("pausa")),
+        res.provider_trace.iter().any(|l| l.contains("pausa")),
         "la traza debe decir que se saltó por cuota en pausa: {:?}",
         res.provider_trace
     );
@@ -251,7 +278,12 @@ fn en_pausa_de_cuota_la_cascada_salta_al_siguiente() {
 fn un_4xx_no_se_reintenta_y_un_429_si() {
     // 401 => NO se reintenta (1 sola llamada)
     let t = MockTransport::new();
-    t.responde_n("https://p1.test/v1", 401, r#"{"error":{"message":"nope"}}"#, 5);
+    t.responde_n(
+        "https://p1.test/v1",
+        401,
+        r#"{"error":{"message":"nope"}}"#,
+        5,
+    );
     t.responde("https://p2.test/v1", 200, OK);
     let v = vault(
         vec![
@@ -287,7 +319,11 @@ fn un_4xx_no_se_reintenta_y_un_429_si() {
     d2.retries = 2;
     d2.backoff_ms = 0;
     let res2 = execute_chat_with("hola", Some("p1"), None, None, 128, &d2);
-    assert_eq!(t2.veces("https://p1.test/v1"), 3, "un 429 debe reintentarse 2 veces");
+    assert_eq!(
+        t2.veces("https://p1.test/v1"),
+        3,
+        "un 429 debe reintentarse 2 veces"
+    );
     assert_eq!(res2.model_id, "p2");
 }
 
@@ -300,10 +336,7 @@ fn la_api_key_del_proveedor_no_llega_al_cliente() {
         401,
         r#"{"error":{"message":"Invalid API key: sk-EXAMPLE-NO-ES-UNA-KEY-0000 (rejected)"}}"#,
     );
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "paid")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "paid")], "p1");
     let d = deps(&v, &t);
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
     assert!(
@@ -333,15 +366,14 @@ fn tools_used_refleja_las_tool_calls_nativas() {
         200,
         &fixtures::cuerpo("openrouter-free__tool_calls.json"),
     );
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let d = deps(&v, &t);
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
     assert_eq!(res.model_id, "p1");
     assert!(
-        res.tools_used.iter().any(|t| t == "provider_tool:leer_fichero"),
+        res.tools_used
+            .iter()
+            .any(|t| t == "provider_tool:leer_fichero"),
         "tools_used debe reflejar la tool nativa: {:?}",
         res.tools_used
     );
@@ -351,21 +383,16 @@ fn tools_used_refleja_las_tool_calls_nativas() {
 fn max_tokens_sale_acotado_y_el_timeout_se_pasa_al_transporte() {
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 200, OK);
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let mut d = deps(&v, &t);
     d.timeout = Duration::from_secs(7);
     let res = execute_chat_with("hola", Some("p1"), None, None, 10_000_000, &d);
     assert_eq!(res.model_id, "p1");
-    let cuerpo = t.cuerpo_enviado("https://p1.test/v1").expect("no se envió la petición");
+    let cuerpo = t
+        .cuerpo_enviado("https://p1.test/v1")
+        .expect("no se envió la petición");
     let mt = cuerpo["max_tokens"].as_u64().expect("max_tokens ausente");
-    assert!(
-        mt <= MAX_TOKENS_CAP as u64,
-        "max_tokens sin acotar: {}",
-        mt
-    );
+    assert!(mt <= MAX_TOKENS_CAP as u64, "max_tokens sin acotar: {}", mt);
     assert_eq!(
         t.timeout_usado("https://p1.test/v1"),
         Some(Duration::from_secs(7)),
@@ -377,13 +404,12 @@ fn max_tokens_sale_acotado_y_el_timeout_se_pasa_al_transporte() {
 fn max_tokens_cero_usa_el_defecto() {
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 200, OK);
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let d = deps(&v, &t);
     let _ = execute_chat_with("hola", Some("p1"), None, None, 0, &d);
-    let cuerpo = t.cuerpo_enviado("https://p1.test/v1").expect("no se envió la petición");
+    let cuerpo = t
+        .cuerpo_enviado("https://p1.test/v1")
+        .expect("no se envió la petición");
     let mt = cuerpo["max_tokens"].as_u64().expect("max_tokens ausente");
     assert!(mt > 0, "max_tokens 0 no puede ser 0: {}", mt);
     assert!(mt <= MAX_TOKENS_CAP as u64);
@@ -395,15 +421,15 @@ fn un_proveedor_sin_credencial_se_salta() {
     t.responde("https://p2.test/v1", 200, OK);
     let mut p1 = prov("p1", "https://p1.test/v1", "m1", "paid");
     p1.api_key = String::new();
-    let v = vault(vec![p1, prov("p2", "https://p2.test/v1", "m2", "free")], "p1");
+    let v = vault(
+        vec![p1, prov("p2", "https://p2.test/v1", "m2", "free")],
+        "p1",
+    );
     let d = deps(&v, &t);
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
     assert_eq!(t.veces("https://p1.test/v1"), 0);
     assert_eq!(res.model_id, "p2");
-    assert!(res
-        .provider_trace
-        .iter()
-        .any(|l| l.contains("credencial")));
+    assert!(res.provider_trace.iter().any(|l| l.contains("credencial")));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -457,7 +483,9 @@ fn propiedad_el_parseo_nunca_entra_en_panic_para_ningun_corte() {
             match parse_provider_reply(f.provider, &trozo) {
                 Ok(r) => {
                     assert!(
-                        !r.content.is_empty() || !r.reasoning.is_empty() || !r.tool_calls.is_empty(),
+                        !r.content.is_empty()
+                            || !r.reasoning.is_empty()
+                            || !r.tool_calls.is_empty(),
                         "{} (corte {}) devolvió una respuesta vacía",
                         f.file,
                         n
@@ -495,7 +523,10 @@ fn todos_los_fixtures_declaran_su_origen_y_no_tienen_credenciales() {
     for f in fixtures::FIXTURES {
         let v = fixtures::fichero(f.file);
         let meta = &v["_meta"];
-        assert_eq!(meta["id"].as_str().unwrap_or(""), f.file.trim_end_matches(".json"));
+        assert_eq!(
+            meta["id"].as_str().unwrap_or(""),
+            f.file.trim_end_matches(".json")
+        );
         assert_eq!(meta["provider"].as_str().unwrap_or(""), f.provider);
         assert_eq!(meta["status"].as_u64().unwrap_or(0), f.status as u64);
         let origen = meta["origen"].as_str().unwrap_or("");
@@ -598,7 +629,9 @@ fn un_error_dentro_de_un_200_es_fallo_del_proveedor() {
 fn un_texto_plano_se_acepta_tal_cual() {
     let cuerpo = fixtures::cuerpo("pollinations-free__text_plain.json");
     let r = parse_provider_reply("pollinations-free", &cuerpo).unwrap();
-    assert!(r.content.starts_with("Pollinations responde en texto plano"));
+    assert!(r
+        .content
+        .starts_with("Pollinations responde en texto plano"));
 }
 
 #[test]
@@ -762,7 +795,11 @@ fn la_traza_dice_quien_respondio_y_quien_se_salto() {
     let traza = res.provider_trace.join(" | ");
     assert!(traza.contains("p1"), "{}", traza);
     assert!(traza.contains("p3"), "{}", traza);
-    assert!(traza.contains("p2"), "el salto por credencial debe verse: {}", traza);
+    assert!(
+        traza.contains("p2"),
+        "el salto por credencial debe verse: {}",
+        traza
+    );
     assert!(traza.contains("OK"), "{}", traza);
 }
 
@@ -770,10 +807,7 @@ fn la_traza_dice_quien_respondio_y_quien_se_salto() {
 fn la_traza_va_dentro_del_json_del_resultado() {
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 200, OK);
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let d = deps(&v, &t);
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
     let json = serde_json::to_value(&res).unwrap();
@@ -796,7 +830,9 @@ fn la_traza_va_dentro_del_json_del_resultado() {
         traza
     );
     assert!(
-        traza.iter().any(|t| t.contains("=> POST https://p1.test/v1")),
+        traza
+            .iter()
+            .any(|t| t.contains("=> POST https://p1.test/v1")),
         "la traza dice a qué endpoint se mandó y con qué tamaño: {:?}",
         traza
     );
@@ -819,7 +855,9 @@ impl Drop for BudgetGuard {
 
 #[test]
 fn registrar_uso_y_fleet_cost_se_registran_en_cada_respuesta() {
-    let _lock = DAILY_BUDGET_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _lock = DAILY_BUDGET_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let _guard = BudgetGuard;
     megadaemon_core::providers::reset_daily_budget();
     megadaemon_core::providers::set_daily_budget_usd(None);
@@ -828,7 +866,12 @@ fn registrar_uso_y_fleet_cost_se_registran_en_cada_respuesta() {
     let t = MockTransport::new();
     t.responde("https://p-usage.test/v1", 200, ok_with_usage);
     let v = vault(
-        vec![prov("p-usage-test", "https://p-usage.test/v1", "gpt-4o-mini", "paid")],
+        vec![prov(
+            "p-usage-test",
+            "https://p-usage.test/v1",
+            "gpt-4o-mini",
+            "paid",
+        )],
         "p-usage-test",
     );
     let d = deps(&v, &t);
@@ -844,9 +887,13 @@ fn registrar_uso_y_fleet_cost_se_registran_en_cada_respuesta() {
     assert_eq!(res.tokens_used, 2000);
 
     let snap = megadaemon_core::providers::daily_budget_snapshot();
-    let llamadas = snap["calls_total"].as_u64().unwrap_or(0)
+    let llamadas = snap["calls_total"]
+        .as_u64()
+        .unwrap_or(0)
         .saturating_sub(antes["calls_total"].as_u64().unwrap_or(0));
-    let tokens = snap["tokens_total"].as_u64().unwrap_or(0)
+    let tokens = snap["tokens_total"]
+        .as_u64()
+        .unwrap_or(0)
         .saturating_sub(antes["tokens_total"].as_u64().unwrap_or(0));
     assert!(
         llamadas >= 1,
@@ -877,7 +924,9 @@ fn registrar_uso_y_fleet_cost_se_registran_en_cada_respuesta() {
 
 #[test]
 fn presupuesto_diario_bloquea_pago_al_superar_limite_y_permite_gratis() {
-    let _lock = DAILY_BUDGET_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _lock = DAILY_BUDGET_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let _guard = BudgetGuard;
     megadaemon_core::providers::reset_daily_budget();
     megadaemon_core::providers::set_daily_budget_usd(Some(0.0005));
@@ -903,7 +952,11 @@ fn presupuesto_diario_bloquea_pago_al_superar_limite_y_permite_gratis() {
     // 2a llamada: spend=0.00075 >= 0.0005 -> salta p-paid por presupuesto y cae a p-free.
     let r2 = execute_chat_with("hola", Some("p-paid"), None, None, 128, &d);
     assert_eq!(r2.model_id, "p-free");
-    assert_eq!(t.veces("https://paid.test/v1"), 1, "no debe volver a llamar a p-paid");
+    assert_eq!(
+        t.veces("https://paid.test/v1"),
+        1,
+        "no debe volver a llamar a p-paid"
+    );
     assert_eq!(t.veces("https://free.test/v1"), 1);
     assert!(
         r2.provider_trace.iter().any(|l| l.contains("presupuesto")),
@@ -911,7 +964,6 @@ fn presupuesto_diario_bloquea_pago_al_superar_limite_y_permite_gratis() {
         r2.provider_trace
     );
 }
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 6. Casos que faltaban (v16): default del vault, camino local, credencial

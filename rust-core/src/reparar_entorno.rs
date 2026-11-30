@@ -706,7 +706,10 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
         };
         match origen {
             Some(o) => {
-                match env.leer(&o).and_then(|c| env.escribir(&bin, &c, 0o755).ok()) {
+                match env
+                    .leer(&o)
+                    .and_then(|c| env.escribir(&bin, &c, 0o755).ok())
+                {
                     Some(_) => {
                         reparado = true;
                         v.push(Eslabon::nuevo(
@@ -747,7 +750,10 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
                 false,
             ));
         } else {
-            match env.leer(&legacy).and_then(|c| env.escribir(&bin, &c, 0o755).ok()) {
+            match env
+                .leer(&legacy)
+                .and_then(|c| env.escribir(&bin, &c, 0o755).ok())
+            {
                 Some(_) => {
                     reparado = true;
                     v.push(Eslabon::nuevo(
@@ -779,7 +785,11 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
 
     // --- 4) supervisor y keeper ----------------------------------------
     for (nombre, ruta, cuerpo) in [
-        ("supervisor", &cfg.ruta_supervisor, crate::supervisor::WATCHDOG_SH),
+        (
+            "supervisor",
+            &cfg.ruta_supervisor,
+            crate::supervisor::WATCHDOG_SH,
+        ),
         ("keeper", &cfg.ruta_keeper, crate::supervisor::KEEPER_SH),
     ] {
         match env.leer(ruta) {
@@ -910,11 +920,7 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
             false,
         ));
     } else {
-        match env.escribir(
-            &ruta_tpl,
-            crate::cockpit_server::EMBEDDED_TEMPLATE,
-            0o644,
-        ) {
+        match env.escribir(&ruta_tpl, crate::cockpit_server::EMBEDDED_TEMPLATE, 0o644) {
             Ok(_) => {
                 reparado = true;
                 v.push(Eslabon::nuevo(
@@ -935,7 +941,10 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
         }
     }
 
-    Veredicto { eslabones: v, reparado }
+    Veredicto {
+        eslabones: v,
+        reparado,
+    }
 }
 
 /// Diagnostica (sin tocar nada).
@@ -955,7 +964,9 @@ pub fn reparar_ahora() -> Veredicto {
 
 /// CLI: `megadaemon-core reparar [--diagnostico] [--json]`.
 pub fn run_cli(args: &[String]) -> i32 {
-    let solo = args.iter().any(|a| a == "--diagnostico" || a == "diagnostico");
+    let solo = args
+        .iter()
+        .any(|a| a == "--diagnostico" || a == "diagnostico");
     let json = args.iter().any(|a| a == "--json");
     let v = if solo {
         diagnosticar()
@@ -1002,7 +1013,9 @@ mod tests {
             self
         }
         fn con_fichero(self, r: &str, c: &str, m: u32) -> Fake {
-            self.ficheros.borrow_mut().insert(r.to_string(), c.to_string());
+            self.ficheros
+                .borrow_mut()
+                .insert(r.to_string(), c.to_string());
             self.modos.borrow_mut().insert(r.to_string(), m);
             self
         }
@@ -1074,11 +1087,7 @@ mod tests {
         Fake::nuevo()
             .con_dir("/data/adb/megadaemon")
             .con_dir("/data/adb/megadaemon/state")
-            .con_fichero(
-                "/data/adb/megadaemon/megadaemon-core",
-                "ELF",
-                0o755,
-            )
+            .con_fichero("/data/adb/megadaemon/megadaemon-core", "ELF", 0o755)
             .con_fichero(
                 "/data/adb/service.d/99-megadaemon.sh",
                 crate::supervisor::WATCHDOG_SH,
@@ -1110,7 +1119,10 @@ mod tests {
     fn un_entorno_sano_no_necesita_reparacion() {
         let e = entorno_sano();
         let v = verificar(&e, &cfg_de_prueba());
-        assert!(!v.iter().any(|x| x.bloquea), "no debe haber eslabones bloqueantes");
+        assert!(
+            !v.iter().any(|x| x.bloquea),
+            "no debe haber eslabones bloqueantes"
+        );
         assert!(v.iter().all(|x| x.estado == Estado::Ok));
     }
 
@@ -1142,7 +1154,10 @@ mod tests {
         let cfg = cfg_de_prueba();
         let v = verificar(&e, &cfg);
         let bin = v.iter().find(|x| x.nombre == "binario").unwrap();
-        assert!(bin.bloquea, "sin binario en el prefijo persistente no arranca");
+        assert!(
+            bin.bloquea,
+            "sin binario en el prefijo persistente no arranca"
+        );
         let r = reparar(&e, &cfg);
         let bin = r.eslabones.iter().find(|x| x.nombre == "binario").unwrap();
         assert_eq!(bin.estado, Estado::Reparado);
@@ -1163,12 +1178,17 @@ mod tests {
     #[test]
     fn el_supervisor_roto_se_reinstala() {
         let mut e = entorno_sano();
-        e.ficheros
-            .borrow_mut()
-            .insert("/data/adb/service.d/99-megadaemon.sh".to_string(), "viejo".to_string());
+        e.ficheros.borrow_mut().insert(
+            "/data/adb/service.d/99-megadaemon.sh".to_string(),
+            "viejo".to_string(),
+        );
         let cfg = cfg_de_prueba();
         let r = reparar(&e, &cfg);
-        let s = r.eslabones.iter().find(|x| x.nombre == "supervisor").unwrap();
+        let s = r
+            .eslabones
+            .iter()
+            .find(|x| x.nombre == "supervisor")
+            .unwrap();
         assert_eq!(s.estado, Estado::Reparado);
         assert_eq!(
             e.leer("/data/adb/service.d/99-megadaemon.sh").unwrap(),

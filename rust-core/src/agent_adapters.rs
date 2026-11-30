@@ -133,7 +133,10 @@ mod tests {
     fn el_tipo_de_tarea_se_traduce() {
         assert!(matches!(task_type_of("build"), TaskType::Build));
         assert!(matches!(task_type_of("RE"), TaskType::Analysis));
-        assert!(matches!(task_type_of("cualquier cosa"), TaskType::Inference));
+        assert!(matches!(
+            task_type_of("cualquier cosa"),
+            TaskType::Inference
+        ));
     }
 
     #[test]

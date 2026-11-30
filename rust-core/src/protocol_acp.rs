@@ -228,7 +228,8 @@ pub fn extensiones_propias() -> Vec<Extension> {
         Extension {
             namespace: NAMESPACE_PROPIO,
             metodo: "models/options/enrich",
-            para_que: "enriquecer las opciones con el catalogo nativo del cliente (model_options.rs)",
+            para_que:
+                "enriquecer las opciones con el catalogo nativo del cliente (model_options.rs)",
         },
         Extension {
             namespace: NAMESPACE_PROPIO,
@@ -263,7 +264,8 @@ pub fn extensiones_propias() -> Vec<Extension> {
         Extension {
             namespace: NAMESPACE_PROPIO,
             metodo: "context/build",
-            para_que: "armar el contexto (bloques y metadatos) sin hablar con el modelo (contexto.rs)",
+            para_que:
+                "armar el contexto (bloques y metadatos) sin hablar con el modelo (contexto.rs)",
         },
         Extension {
             namespace: NAMESPACE_PROPIO,
@@ -279,7 +281,10 @@ mod tests {
 
     #[test]
     fn metodo_de_extension_lleva_namespace() {
-        assert_eq!(metodo_extension("mdaemon", "board/publish"), "mdaemon/board/publish");
+        assert_eq!(
+            metodo_extension("mdaemon", "board/publish"),
+            "mdaemon/board/publish"
+        );
     }
 
     #[test]

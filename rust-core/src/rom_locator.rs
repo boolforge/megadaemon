@@ -29,7 +29,15 @@ const SEARCH_ROOTS: &[&str] = &[
     "/data/user/0/com.agy/files/scummvm",
 ];
 
-pub fn platform_metadata(plat: &str) -> (&'static str, &'static str, &'static [&'static str], &'static str, &'static str) {
+pub fn platform_metadata(
+    plat: &str,
+) -> (
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+    &'static str,
+    &'static str,
+) {
     match plat {
         "ps1" => (
             "PlayStation 1",
@@ -48,7 +56,12 @@ pub fn platform_metadata(plat: &str) -> (&'static str, &'static str, &'static [&
         "pce" => (
             "PC Engine CD-ROM²",
             "HuC6280 @ 7.16MHz",
-            &["pce_overlay.bin", "pce_boot.bin", "scene_06_sec0158_bank16.bin", "Track 02"],
+            &[
+                "pce_overlay.bin",
+                "pce_boot.bin",
+                "scene_06_sec0158_bank16.bin",
+                "Track 02",
+            ],
             "/data/user/0/com.agy/files/re-research/out/pce_overlay.c",
             "/data/user/0/com.agy/files/re-research/out/pce_overlay.asm",
         ),
@@ -150,17 +163,25 @@ pub fn locate_all(force_refresh: bool) -> HashMap<String, RomEntry> {
                 .unwrap_or("unknown.bin")
                 .to_string();
 
-            let (ghidra_c_path, ghidra_c_size) = if !c_path.is_empty() && Path::new(c_path).exists() {
-                (Some(c_path.to_string()), fs::metadata(c_path).map(|m| m.len()).unwrap_or(0))
+            let (ghidra_c_path, ghidra_c_size) = if !c_path.is_empty() && Path::new(c_path).exists()
+            {
+                (
+                    Some(c_path.to_string()),
+                    fs::metadata(c_path).map(|m| m.len()).unwrap_or(0),
+                )
             } else {
                 (None, 0)
             };
 
-            let (ghidra_asm_path, ghidra_asm_size) = if !asm_path.is_empty() && Path::new(asm_path).exists() {
-                (Some(asm_path.to_string()), fs::metadata(asm_path).map(|m| m.len()).unwrap_or(0))
-            } else {
-                (None, 0)
-            };
+            let (ghidra_asm_path, ghidra_asm_size) =
+                if !asm_path.is_empty() && Path::new(asm_path).exists() {
+                    (
+                        Some(asm_path.to_string()),
+                        fs::metadata(asm_path).map(|m| m.len()).unwrap_or(0),
+                    )
+                } else {
+                    (None, 0)
+                };
 
             discovered.insert(
                 plat.to_string(),

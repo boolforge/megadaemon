@@ -263,7 +263,10 @@ impl Progress {
     pub fn line(&self) -> String {
         let s = self.snapshot();
         let pct = if s.total_bytes > 0 {
-            format!("{:.1}%", (s.bytes_uploaded as f64 * 100.0) / s.total_bytes as f64)
+            format!(
+                "{:.1}%",
+                (s.bytes_uploaded as f64 * 100.0) / s.total_bytes as f64
+            )
         } else {
             "-".to_string()
         };
@@ -616,7 +619,12 @@ impl Pipeline {
 /// El último trozo del flujo puede ser más corto que los demás, así que el
 /// tramo se calcula con los **extremos reales** (del primer trozo al final
 /// del último), nunca con una multiplicación ciega.
-pub fn stream_bytes(total: u64, chunk_bytes: u64, first_chunk: u64, n_chunks_in_stream: u64) -> u64 {
+pub fn stream_bytes(
+    total: u64,
+    chunk_bytes: u64,
+    first_chunk: u64,
+    n_chunks_in_stream: u64,
+) -> u64 {
     if n_chunks_in_stream == 0 {
         return 0;
     }
@@ -740,7 +748,8 @@ impl FileSink {
 impl ChunkSink for FileSink {
     fn open_stream(&self, stream: usize, _total: u64) -> SinkResult {
         let path = self.dir.join(format!("{}.part{:02}", self.prefix, stream));
-        let file = std::fs::File::create(&path).map_err(|e| format!("crear {}: {e}", path.display()))?;
+        let file =
+            std::fs::File::create(&path).map_err(|e| format!("crear {}: {e}", path.display()))?;
         let mut st = self.streams.lock().map_err(|_| "estado envenenado")?;
         st.insert(
             stream,
@@ -1049,7 +1058,10 @@ impl DriveSink {
         let body = resp.into_body().read_to_vec().unwrap_or_default();
         if status == 401 {
             google_auth::invalidate();
-            return Err(format!("token de Google caducado en el trozo {}", chunk.index));
+            return Err(format!(
+                "token de Google caducado en el trozo {}",
+                chunk.index
+            ));
         }
         if status != 200 && status != 201 && status != 308 {
             let txt: String = String::from_utf8_lossy(&body).chars().take(200).collect();
@@ -1208,14 +1220,21 @@ pub fn parse_range_end(range: &str) -> Option<u64> {
 }
 
 /// Busca el id de un fichero por nombre (respaldo si la API no lo devolvió).
-fn find_by_name(name: &str, target: &DriveTarget, state_dir: Option<&str>) -> Result<String, String> {
+fn find_by_name(
+    name: &str,
+    target: &DriveTarget,
+    state_dir: Option<&str>,
+) -> Result<String, String> {
     let mut url = format!(
         "{}?supportsAllDrives=true&fields=files(id,name,size)&q=name%20%3D%20%27{}%27%20and%20trashed%20%3D%20false",
         crate::drive_client::DRIVE_API,
         name.replace(' ', "%20").replace('\'', "%27")
     );
     if !target.folder_id.is_empty() {
-        url.push_str(&format!("&q%20%3D%20%27%27%20in%20parents%20%3D%20%27{}%27", target.folder_id));
+        url.push_str(&format!(
+            "&q%20%3D%20%27%27%20in%20parents%20%3D%20%27{}%27",
+            target.folder_id
+        ));
     }
     let (ak, av) = google_auth::auth_header(state_dir)?;
     let resp = DriveSink::agent()
@@ -1326,16 +1345,8 @@ mod tests {
         // Ahora: 3 trozos de 4 bytes con un total de 12 y un tamano de
         // trozo de 256 KiB (que es lo que exige Drive).
         // Un `FileSink` es LOCAL: no le aplica la granularidad de Drive.
-        let mut p = Pipeline::new_con_granularidad(
-            sink,
-            "z",
-            10,
-            4,
-            1,
-            BTreeMap::new(),
-            1,
-        )
-        .unwrap();
+        let mut p =
+            Pipeline::new_con_granularidad(sink, "z", 10, 4, 1, BTreeMap::new(), 1).unwrap();
         p.push(b"abcd".to_vec()).unwrap();
         p.push(b"efgh".to_vec()).unwrap();
         p.push(b"ij".to_vec()).unwrap();

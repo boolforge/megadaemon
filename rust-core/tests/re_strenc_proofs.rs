@@ -64,7 +64,9 @@ fn detecta_un_string_cifrado_con_suma() {
 
     let r = detect(&datos, &opts());
     assert!(
-        r.found.iter().any(|s| s.plaintext.contains("custom_models")),
+        r.found
+            .iter()
+            .any(|s| s.plaintext.contains("custom_models")),
         "no lo encontro: {:?}",
         r.found
     );
@@ -79,7 +81,11 @@ fn una_clave_equivocada_no_recupera_el_texto_original() {
     let texto = b"secreto-de-prueba";
     let cifrado = encrypt(texto, &Transform::XorByte(0x5a));
     let (proof, plano) = prove(&cifrado, &Transform::XorByte(0x5b));
-    assert_ne!(plano, texto.to_vec(), "la clave equivocada no puede dar el original");
+    assert_ne!(
+        plano,
+        texto.to_vec(),
+        "la clave equivocada no puede dar el original"
+    );
     // La ida y vuelta si se cumple (XOR es involutiva) ⇒ por eso la prueba
     // declara tambien que no es la unica clave posible.
     assert!(proof.round_trip);

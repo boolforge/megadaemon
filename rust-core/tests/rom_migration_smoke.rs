@@ -13,7 +13,15 @@
 
 use megadaemon_core::rom_migration;
 
-use megadaemon_core::rom_migration::{compare_inventories, dry_run_report, efs_backup_plan, flash_plan, mark_efs_verified, plan_json, preflight, select_rom, AvbState, DeviceFacts, EfsBackupPlan, EFS_SAFE_WORLD, FlashStage, RomPackage, SelectionCriteria, UnlockState, omc_decode, omc_encode, omc_decode_gzip, omc_encode_gzip, csc_feature_get, csc_features, csc_feature_set, omc_feature_patch_plan, RECORDING_FEATURE, RECORDING_VALUE_ALLOWED, csc_recording_module_files, recording_value_recommended, recording_value_has_disclaimer, RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER, RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER_INDIA};
+use megadaemon_core::rom_migration::{
+    compare_inventories, csc_feature_get, csc_feature_set, csc_features,
+    csc_recording_module_files, dry_run_report, efs_backup_plan, flash_plan, mark_efs_verified,
+    omc_decode, omc_decode_gzip, omc_encode, omc_encode_gzip, omc_feature_patch_plan, plan_json,
+    preflight, recording_value_has_disclaimer, recording_value_recommended, select_rom, AvbState,
+    DeviceFacts, EfsBackupPlan, FlashStage, RomPackage, SelectionCriteria, UnlockState,
+    EFS_SAFE_WORLD, RECORDING_FEATURE, RECORDING_VALUE_ALLOWED,
+    RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER, RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER_INDIA,
+};
 use std::collections::BTreeMap;
 
 fn device_ready() -> DeviceFacts {
@@ -155,7 +163,11 @@ fn sin_efs_verificada_el_wipe_data_queda_bloqueado() {
     let plan = flash_plan(&rom, &dev, &efs, true);
     assert!(plan.abort);
     assert!(plan.steps[0].blocked_reason.is_some());
-    assert!(plan.steps[0].blocked_reason.as_ref().unwrap().contains("EFS"));
+    assert!(plan.steps[0]
+        .blocked_reason
+        .as_ref()
+        .unwrap()
+        .contains("EFS"));
     // Los otros tres pasos no dependen de EFS, pero el plan entero aborta.
     assert!(!plan.blockers.is_empty());
 }
@@ -231,7 +243,9 @@ fn omc_amo_bytes() -> Vec<u8> {
     let mut bits = 0;
     let mut out = Vec::new();
     for ch in AMO_OMC_B64.bytes() {
-        if ch == b'=' || ch == b'\n' { continue; }
+        if ch == b'=' || ch == b'\n' {
+            continue;
+        }
         let v = T.iter().position(|&c| c == ch).expect("base64 valido") as u32;
         acc = (acc << 6) | v;
         bits += 6;
@@ -290,11 +304,14 @@ fn insertar_la_bandera_de_grabacion_en_amo_y_verificarlo() {
 #[test]
 fn el_plan_de_parche_avisa_del_cambio_de_tamano() {
     let bytes = omc_amo_bytes();
-    let plan = omc_feature_patch_plan("AMO", &bytes, RECORDING_FEATURE, RECORDING_VALUE_ALLOWED)
-        .unwrap();
+    let plan =
+        omc_feature_patch_plan("AMO", &bytes, RECORDING_FEATURE, RECORDING_VALUE_ALLOWED).unwrap();
     assert_eq!(plan.csc, "AMO");
     assert!(plan.path.ends_with("/conf/system/cscfeature.xml"));
-    assert_ne!(plan.omc_before, plan.omc_after, "el tamano cambia => hay que actualizar contents.db");
+    assert_ne!(
+        plan.omc_before, plan.omc_after,
+        "el tamano cambia => hay que actualizar contents.db"
+    );
     assert!(plan.steps.iter().any(|s| s.contains("contents.db")));
     assert!(plan.revert.iter().any(|s| s.contains("Restaurar")));
 }
@@ -308,8 +325,12 @@ fn el_modulo_magisk_hace_bind_mount_del_cscfeature_parcheado() {
     assert!(prop.content.contains(RECORDING_VALUE_ALLOWED));
     assert_eq!(prop.mode, 0o644);
     let script = files.iter().find(|f| f.path == "post-fs-data.sh").unwrap();
-    assert!(script.content.contains("/optics/configs/carriers/single/AMO/conf/system/cscfeature.xml"));
-    assert!(script.content.contains("/prism/etc/carriers/single/AMO/contents.db"));
+    assert!(script
+        .content
+        .contains("/optics/configs/carriers/single/AMO/conf/system/cscfeature.xml"));
+    assert!(script
+        .content
+        .contains("/prism/etc/carriers/single/AMO/contents.db"));
     assert!(script.content.contains("mount --bind"));
     assert_eq!(script.mode, 0o755);
 }
@@ -333,6 +354,14 @@ fn el_valor_de_grabacion_recomendado_avisa_a_la_otra_parte() {
         .iter()
         .find(|f| f.path == "module.prop")
         .expect("module.prop");
-    assert!(desc.content.contains("disclaimer_latin"), "{}", desc.content);
-    assert!(!desc.content.contains("=RecordingAllowed."), "{}", desc.content);
+    assert!(
+        desc.content.contains("disclaimer_latin"),
+        "{}",
+        desc.content
+    );
+    assert!(
+        !desc.content.contains("=RecordingAllowed."),
+        "{}",
+        desc.content
+    );
 }

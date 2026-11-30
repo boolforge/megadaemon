@@ -387,10 +387,7 @@ pub fn extraer_descriptores(buf: &[u8]) -> Result<BTreeMap<String, Descriptor>, 
 /// Extrae los descriptores de un fichero y escribe un manifiesto TSV.
 ///
 /// El TSV lleva: nombre, offset, bytes y sha-256 de los bytes crudos.
-pub fn escribir_manifiesto(
-    ruta_binario: &Path,
-    ruta_salida: &Path,
-) -> Result<usize, Error> {
+pub fn escribir_manifiesto(ruta_binario: &Path, ruta_salida: &Path) -> Result<usize, Error> {
     let buf = fs::read(ruta_binario)?;
     let descriptores = extraer_descriptores(&buf)?;
     let mut texto = String::from("nombre\toffset\tbytes\tsha256\n");

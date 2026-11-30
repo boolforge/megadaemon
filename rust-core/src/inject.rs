@@ -135,7 +135,12 @@ pub fn leer_cmdline_en(raiz: &Path, pid: i32) -> Option<String> {
         // Proceso zombie: `cmdline` está vacío.
         return None;
     }
-    Some(String::from_utf8_lossy(&bytes).replace('\0', " ").trim_end().to_string())
+    Some(
+        String::from_utf8_lossy(&bytes)
+            .replace('\0', " ")
+            .trim_end()
+            .to_string(),
+    )
 }
 
 /// Lista los procesos cuyo nombre o `cmdline` contienen `filtro`.
@@ -170,8 +175,8 @@ pub fn listar_procesos_en(raiz: &Path, filtro: &str) -> Vec<Proceso> {
         };
         let proc_nombre = cmdline.split_whitespace().next().unwrap_or("").to_string();
         if !f.is_empty() {
-            let coincide = proc_nombre.to_lowercase().contains(&f)
-                || cmdline.to_lowercase().contains(&f);
+            let coincide =
+                proc_nombre.to_lowercase().contains(&f) || cmdline.to_lowercase().contains(&f);
             if !coincide {
                 continue;
             }
@@ -205,7 +210,11 @@ pub fn resolver_pid_en(raiz: &Path, objetivo: &str) -> Result<i32, String> {
         if leer_cmdline_en(raiz, pid).is_some() {
             return Ok(pid);
         }
-        return Err(format!("no existe el proceso {} en {}", pid, raiz.display()));
+        return Err(format!(
+            "no existe el proceso {} en {}",
+            pid,
+            raiz.display()
+        ));
     }
     let encontrados = listar_procesos_en(raiz, o);
     match encontrados.len() {
@@ -579,7 +588,11 @@ pub fn buscar_simbolo_elf(ruta: &str, mapas: &[Mapa], nombre: &str) -> Result<u6
         ));
     }
 
-    let syment = if dt_syment == 0 { 24 } else { dt_syment as usize };
+    let syment = if dt_syment == 0 {
+        24
+    } else {
+        dt_syment as usize
+    };
     for i in indices {
         let s = symtab_off + i * syment;
         if s + 24 > datos.len() {
@@ -867,7 +880,7 @@ mod tests {
         entrada(&mut d, off_sym, 0, 0); // entrada nula
         entrada(&mut d, off_sym + 24, 1, 0x1234); // "dlopen"
         entrada(&mut d, off_sym + 48, 8, 0x5678); // "dlsym"
-        // --- GNU_HASH: 1 bucket, symoffset=1, cadena de 2 ---
+                                                  // --- GNU_HASH: 1 bucket, symoffset=1, cadena de 2 ---
         put32(&mut d, off_gnu, 1); // nbuckets
         put32(&mut d, off_gnu + 4, 1); // symoffset
         put32(&mut d, off_gnu + 8, 1); // bloom_size
@@ -876,7 +889,7 @@ mod tests {
         put32(&mut d, off_gnu + 24, 1); // buckets[0] -> símbolo 1
         put32(&mut d, off_gnu + 28, 0); // chain[0]: sigue
         put32(&mut d, off_gnu + 32, 1); // chain[1]: fin (bit 0)
-        // --- DT_HASH clásico ---
+                                        // --- DT_HASH clásico ---
         put32(&mut d, off_hash, 1); // nbucket
         put32(&mut d, off_hash + 4, 3); // nchain (nº de símbolos)
 
@@ -938,7 +951,11 @@ mod tests {
         let ruta3 = dir.join("libnada.so");
         std::fs::write(&ruta3, elf_de_prueba(false, false)).unwrap();
         let e = buscar_simbolo_elf(ruta3.to_str().unwrap(), &mapas, "dlopen").unwrap_err();
-        assert!(e.contains("DT_GNU_HASH"), "el error debe nombrar la tabla: {}", e);
+        assert!(
+            e.contains("DT_GNU_HASH"),
+            "el error debe nombrar la tabla: {}",
+            e
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -952,7 +969,9 @@ mod tests {
         let ruta = mapas
             .iter()
             .find(|m| {
-                m.ruta.contains("libc.so") || m.ruta.contains("libc-") || m.ruta.contains("ld-linux")
+                m.ruta.contains("libc.so")
+                    || m.ruta.contains("libc-")
+                    || m.ruta.contains("ld-linux")
             })
             .map(|m| m.ruta.clone())
             .expect("no se encuentra la libc en /proc/self/maps");
@@ -965,14 +984,13 @@ mod tests {
                 return;
             }
         };
-        let por_dlsym =unsafe {
+        let por_dlsym = unsafe {
             let sim: *const libc::c_char = b"dlopen\0".as_ptr() as *const libc::c_char;
             libc::dlsym(libc::RTLD_DEFAULT, sim) as u64
         };
         assert_ne!(por_dlsym, 0, "dlsym no devolvió dlopen");
         assert_eq!(
-            por_elf,
-            por_dlsym,
+            por_elf, por_dlsym,
             "el parser de ELF y dlsym discrepan en {}",
             ruta
         );
@@ -1293,13 +1311,23 @@ fn texto_errno(e: i32) -> String {
 
 /// Llama a `ptrace` con el tipo correcto para cada plataforma.
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
-unsafe fn ptrace_raw(req: i32, pid: i32, addr: *mut libc::c_void, data: *mut libc::c_void) -> libc::c_long {
+unsafe fn ptrace_raw(
+    req: i32,
+    pid: i32,
+    addr: *mut libc::c_void,
+    data: *mut libc::c_void,
+) -> libc::c_long {
     libc::ptrace(req as libc::c_uint, pid, addr, data)
 }
 
 /// Llama a `ptrace` con el tipo correcto para cada plataforma.
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
-unsafe fn ptrace_raw(req: i32, pid: i32, addr: *mut libc::c_void, data: *mut libc::c_void) -> libc::c_long {
+unsafe fn ptrace_raw(
+    req: i32,
+    pid: i32,
+    addr: *mut libc::c_void,
+    data: *mut libc::c_void,
+) -> libc::c_long {
     libc::ptrace(req as libc::c_int, pid, addr, data)
 }
 
@@ -1399,11 +1427,7 @@ fn esperar(pid: i32, timeout_ms: u64) -> Result<i32, String> {
             if e == libc::EINTR {
                 continue;
             }
-            return Err(format!(
-                "waitpid({}) falló: {}",
-                pid,
-                texto_errno(e)
-            ));
+            return Err(format!("waitpid({}) falló: {}", pid, texto_errno(e)));
         }
         if Instant::now() >= limite {
             return Err(format!(
@@ -1530,9 +1554,9 @@ impl Memoria {
                     .as_ref()
                     .ok_or_else(|| "el fichero /proc/<pid>/mem no está abierto".to_string())?;
                 let mut buf = vec![0u8; len];
-                let n = f
-                    .read_at(&mut buf, addr)
-                    .map_err(|e| format!("read(/proc/{}/mem, 0x{:x}) falló: {}", self.pid, addr, e))?;
+                let n = f.read_at(&mut buf, addr).map_err(|e| {
+                    format!("read(/proc/{}/mem, 0x{:x}) falló: {}", self.pid, addr, e)
+                })?;
                 buf.truncate(n);
                 Ok(buf)
             }
@@ -1794,14 +1818,21 @@ fn inyectar_parado(
     let mut ruta = biblioteca.as_bytes().to_vec();
     ruta.push(0);
     if ruta.len() > OFFSET_RANURA as usize {
-        let e = format!("la ruta de la biblioteca es demasiado larga ({} B)", ruta.len());
+        let e = format!(
+            "la ruta de la biblioteca es demasiado larga ({} B)",
+            ruta.len()
+        );
         inf.paso(&e);
         return Err(e);
     }
     // Por encima del SP final (`ranura` en aarch64, `ranura+8` en x86_64).
     let dir_ruta = dir_ruta_por_encima_del_sp(sp_original);
     memoria.escribir(dir_ruta, &ruta)?;
-    inf.paso(&format!("ruta escrita en 0x{:x} ({} B)", dir_ruta, ruta.len()));
+    inf.paso(&format!(
+        "ruta escrita en 0x{:x} ({} B)",
+        dir_ruta,
+        ruta.len()
+    ));
 
     let llamada = preparar_llamada(regs_originales, dir_dlopen, dir_ruta);
     if llamada.ranura_retorno != 0 {
@@ -1937,7 +1968,10 @@ mod pruebas_llamada {
         assert_eq!(l.magico, RETORNO_MAGICO);
         // El hueco de trabajo (donde se escribe la ruta) queda POR DEBAJO
         // del SP original, y el nuevo SP apunta a la ranura.
-        assert!(l.sp < sp_actual(&r), "el hueco debe quedar bajo el SP original");
+        assert!(
+            l.sp < sp_actual(&r),
+            "el hueco debe quedar bajo el SP original"
+        );
         assert!(l.arg0 < sp_actual(&r), "la ruta se escribe bajo el SP");
     }
 
@@ -1998,7 +2032,11 @@ mod pruebas_llamada {
         #[cfg(target_arch = "aarch64")]
         assert_eq!(l.sp % 16, 0, "el SP de arm64 tiene que estar alineado a 16");
         #[cfg(target_arch = "x86_64")]
-        assert_eq!(l.sp % 16, 8, "tras un call, el RSP de x86_64 es ≡ 8 (mod 16)");
+        assert_eq!(
+            l.sp % 16,
+            8,
+            "tras un call, el RSP de x86_64 es ≡ 8 (mod 16)"
+        );
     }
 
     #[test]
@@ -2006,7 +2044,10 @@ mod pruebas_llamada {
         assert_eq!(ViaMemoria::desde_texto("ptrace"), Some(ViaMemoria::Ptrace));
         assert_eq!(ViaMemoria::desde_texto(""), Some(ViaMemoria::Ptrace));
         assert_eq!(ViaMemoria::desde_texto("mem"), Some(ViaMemoria::ProcMem));
-        assert_eq!(ViaMemoria::desde_texto("PROC-MEM"), Some(ViaMemoria::ProcMem));
+        assert_eq!(
+            ViaMemoria::desde_texto("PROC-MEM"),
+            Some(ViaMemoria::ProcMem)
+        );
         assert_eq!(ViaMemoria::desde_texto("xyz"), None);
     }
 }

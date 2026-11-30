@@ -712,10 +712,12 @@ pub fn dispatch(accion: &str, args: &Value) -> Value {
     match accion {
         "estado" => estado(args),
         "instalar" => instalar(args),
-        "instalar_embebido" => instalar_embebido().unwrap_or_else(|| json!({
-            "ok": false,
-            "error": "este build no trae el payload embebido",
-        })),
+        "instalar_embebido" => instalar_embebido().unwrap_or_else(|| {
+            json!({
+                "ok": false,
+                "error": "este build no trae el payload embebido",
+            })
+        }),
         "activar" => activar(args),
         "leer" => leer(args),
         otro => json!({
@@ -727,28 +729,28 @@ pub fn dispatch(accion: &str, args: &Value) -> Value {
 
 #[cfg(test)]
 
-    /// MEDIDO (2026-11-25): el payload incrustado va COMPRIMIDO; el `.so` que
-    /// se instala tiene que ser EXACTAMENTE el original (byte a byte).
-    #[test]
-    fn el_payload_comprimido_descomprime_al_original() {
-        let crudo = payload_descomprimido();
-        // Sin payload (build de desarrollo) no hay nada que comprobar.
-        let Some(crudo) = crudo else {
-            assert!(PAYLOAD_EMBEBIDO.is_empty());
-            return;
-        };
-        assert!(!crudo.is_empty());
-        // Es un ELF de 64 bits (el payload de frida-gum).
-        assert_eq!(&crudo[0..4], b"\x7fELF");
-        // Y lo incrustado es mas pequeño que el original (si no, comprimirlo
-        // no sirve de nada).
-        assert!(
-            PAYLOAD_EMBEBIDO.len() < crudo.len(),
-            "comprimir no ha ahorrado nada: {} vs {}",
-            PAYLOAD_EMBEBIDO.len(),
-            crudo.len()
-        );
-    }
+/// MEDIDO (2026-11-25): el payload incrustado va COMPRIMIDO; el `.so` que
+/// se instala tiene que ser EXACTAMENTE el original (byte a byte).
+#[test]
+fn el_payload_comprimido_descomprime_al_original() {
+    let crudo = payload_descomprimido();
+    // Sin payload (build de desarrollo) no hay nada que comprobar.
+    let Some(crudo) = crudo else {
+        assert!(PAYLOAD_EMBEBIDO.is_empty());
+        return;
+    };
+    assert!(!crudo.is_empty());
+    // Es un ELF de 64 bits (el payload de frida-gum).
+    assert_eq!(&crudo[0..4], b"\x7fELF");
+    // Y lo incrustado es mas pequeño que el original (si no, comprimirlo
+    // no sirve de nada).
+    assert!(
+        PAYLOAD_EMBEBIDO.len() < crudo.len(),
+        "comprimir no ha ahorrado nada: {} vs {}",
+        PAYLOAD_EMBEBIDO.len(),
+        crudo.len()
+    );
+}
 mod tests {
     use super::*;
 
@@ -802,9 +804,11 @@ mod tests {
     fn las_candidatas_con_uid_cubren_el_fichero_real() {
         // MEDIDO (2026-11-26, móvil): `/data/user/0/com.agy/cache/megadaemon-hooks-11573.ndjson`.
         let c = candidatas_ndjson_para("com.agy", "11573");
-        assert!(c.iter().any(|x| x
-            == "/data/user/0/com.agy/cache/megadaemon-hooks-11573.ndjson"));
-        assert!(c.iter().any(|x| x
-            == "/data/data/com.agy/cache/megadaemon-hooks-11573.ndjson"));
+        assert!(c
+            .iter()
+            .any(|x| x == "/data/user/0/com.agy/cache/megadaemon-hooks-11573.ndjson"));
+        assert!(c
+            .iter()
+            .any(|x| x == "/data/data/com.agy/cache/megadaemon-hooks-11573.ndjson"));
     }
 }

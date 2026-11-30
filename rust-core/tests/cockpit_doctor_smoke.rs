@@ -140,10 +140,10 @@ fn doctor_detecta_proceso_vivo_pero_sin_servidor() {
     );
     assert!(!r.ok, "not_operational no puede ser 'ok'");
     assert!(r.process_alive);
-    assert!(r
-        .problems
-        .iter()
-        .any(|p| p.contains("/health") || p.contains("atascado")),
+    assert!(
+        r.problems
+            .iter()
+            .any(|p| p.contains("/health") || p.contains("atascado")),
         "el problema debe explicar por qué: {:?}",
         r.problems
     );

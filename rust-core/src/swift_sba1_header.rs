@@ -46,9 +46,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 
-use crate::swift_archive::{
-    bloque_named, parse_header, sba1_detectar, sba1_layout, HeaderReport,
-};
+use crate::swift_archive::{bloque_named, parse_header, sba1_detectar, sba1_layout, HeaderReport};
 
 /// Magic del contenedor de archivo.
 pub const MAGIC: &[u8; 4] = b"SBA1";
@@ -347,8 +345,8 @@ pub fn leer_tar(bytes: &[u8]) -> Vec<Entrada> {
         let name = cstr(&hdr[0..100]);
         let prefix = cstr(&hdr[345..500]);
         let size_field = cstr(&hdr[124..136]);
-        let size = u64::from_str_radix(size_field.trim().trim_end_matches('\0').trim(), 8)
-            .unwrap_or(0);
+        let size =
+            u64::from_str_radix(size_field.trim().trim_end_matches('\0').trim(), 8).unwrap_or(0);
         let typeflag = hdr[156];
         pos += 512;
         match typeflag {

@@ -98,7 +98,12 @@ pub fn identificador(texto: &str) -> String {
     if out.is_empty() {
         out.push('_');
     }
-    if out.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) {
+    if out
+        .chars()
+        .next()
+        .map(|c| c.is_ascii_digit())
+        .unwrap_or(false)
+    {
         out.insert(0, '_');
     }
     out
@@ -144,8 +149,13 @@ pub fn instruccion_legible(
                 ),
             }
         }
-        "invoke-static" | "invoke-virtual" | "invoke-direct" | "invoke-super" | "invoke-interface"
-        | "invoke-static/range" | "invoke-virtual/range" => {
+        "invoke-static"
+        | "invoke-virtual"
+        | "invoke-direct"
+        | "invoke-super"
+        | "invoke-interface"
+        | "invoke-static/range"
+        | "invoke-virtual/range" => {
             let destino = dex
                 .methods
                 .get(ins.ref_index as usize)
@@ -193,7 +203,11 @@ pub fn decompila_metodo(
         if class.class_name != clase {
             continue;
         }
-        for em in class.direct_methods.iter().chain(class.virtual_methods.iter()) {
+        for em in class
+            .direct_methods
+            .iter()
+            .chain(class.virtual_methods.iter())
+        {
             let Some(code) = em.code.as_ref() else {
                 continue;
             };
@@ -256,7 +270,11 @@ fn llamantes_de_stub(
         if e.blob == e.plaintext {
             continue;
         }
-        let clave = (e.dex.clone(), e.caller_class.clone(), e.caller_method.clone());
+        let clave = (
+            e.dex.clone(),
+            e.caller_class.clone(),
+            e.caller_method.clone(),
+        );
         let lista = out.entry(clave).or_default();
         if !lista.contains(&e.blob) {
             lista.push(e.blob.clone());
@@ -328,10 +346,12 @@ pub fn emite_modulo_rust(
             stub.table_type.as_deref().unwrap_or("desconocida")
         );
         simbolos.insert(format!("{}->{}", stub.class, stub.method), nombre.clone());
-        let _ = writeln!(out, "/// Nombre ORIGINAL del descifrador (el del DEX ofuscado).");
+        let _ = writeln!(
+            out,
+            "/// Nombre ORIGINAL del descifrador (el del DEX ofuscado)."
+        );
         let _ = writeln!(out, "pub fn {}_original() -> &'static str {{", nombre);
-        let _ = writeln!(out, "    {:?}",
-            format!("{}.{}", stub.class, stub.method));
+        let _ = writeln!(out, "    {:?}", format!("{}.{}", stub.class, stub.method));
         let _ = writeln!(out, "}}");
         let _ = writeln!(out);
     }
@@ -339,7 +359,9 @@ pub fn emite_modulo_rust(
     // Un descifrador por stub, con su tabla.
     for (i, stub) in stubs.iter().enumerate() {
         let base = simbolo_de_stub(stub);
-        let Some(nombre) = simbolos.get(&format!("{}->{}", stub.class, stub.method)).cloned()
+        let Some(nombre) = simbolos
+            .get(&format!("{}->{}", stub.class, stub.method))
+            .cloned()
         else {
             continue;
         };
@@ -356,7 +378,11 @@ pub fn emite_modulo_rust(
             "/// {} equivalencias MEDIDAS (ejecutando el DEX ofuscado).",
             equivalencias.len()
         );
-        let _ = writeln!(out, "pub fn {}(blob: &str) -> Option<&'static str> {{", nombre);
+        let _ = writeln!(
+            out,
+            "pub fn {}(blob: &str) -> Option<&'static str> {{",
+            nombre
+        );
         if equivalencias.is_empty() {
             let _ = writeln!(out, "    let _ = blob;");
             let _ = writeln!(out, "    None");
@@ -402,7 +428,9 @@ pub fn emite_modulo_rust(
     // Un 函数 por llamante: reproduce el comportamiento medido.
     let mut cuenta = 0usize;
     for stub in stubs {
-        let Some(nombre) = simbolos.get(&format!("{}->{}", stub.class, stub.method)).cloned()
+        let Some(nombre) = simbolos
+            .get(&format!("{}->{}", stub.class, stub.method))
+            .cloned()
         else {
             continue;
         };
@@ -432,7 +460,10 @@ pub fn emite_modulo_rust(
                 nombre
             );
             let _ = writeln!(out, "///");
-            let _ = writeln!(out, "/// Comportamiento MEDIDO (el DEX ofuscado, ejecutado):");
+            let _ = writeln!(
+                out,
+                "/// Comportamiento MEDIDO (el DEX ofuscado, ejecutado):"
+            );
             let _ = writeln!(out, "/// ```text");
             if let Some(c) = cuerpo {
                 for linea in c.lines() {

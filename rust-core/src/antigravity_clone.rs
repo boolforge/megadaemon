@@ -276,7 +276,9 @@ pub fn estado() -> EstadoAntigravity {
     let clon = estado_clon();
     let runtime = estado_runtime();
     let canonico = sha256_de(Path::new(&bin_canonico()));
-    let canonico_bytes = std::fs::metadata(bin_canonico()).map(|m| m.len()).unwrap_or(0);
+    let canonico_bytes = std::fs::metadata(bin_canonico())
+        .map(|m| m.len())
+        .unwrap_or(0);
     let commit_esperado = std::fs::read_to_string(estado_dir().join("main_commit"))
         .ok()
         .map(|s| s.trim().to_string())
@@ -396,10 +398,9 @@ pub fn intrusos_presentes() -> bool {
 /// Es **idempotente**: sólo reescribe los `command` que apuntan a un
 /// `megadaemon-core` inexistente.  Devuelve `true` si cambió algo.
 pub fn arreglar_mcp_config() -> Result<bool, String> {
-    let raw = std::fs::read_to_string(MCP_CONFIG)
-        .map_err(|e| format!("leer {MCP_CONFIG}: {e}"))?;
-    let mut v: serde_json::Value = serde_json::from_str(&raw)
-        .map_err(|e| format!("parsear {MCP_CONFIG}: {e}"))?;
+    let raw = std::fs::read_to_string(MCP_CONFIG).map_err(|e| format!("leer {MCP_CONFIG}: {e}"))?;
+    let mut v: serde_json::Value =
+        serde_json::from_str(&raw).map_err(|e| format!("parsear {MCP_CONFIG}: {e}"))?;
     let servers = match v.get_mut("mcpServers").and_then(|m| m.as_object_mut()) {
         Some(m) => m,
         None => return Ok(false),
@@ -645,7 +646,11 @@ pub fn sincronizar_codigo() -> Result<ReporteSync, String> {
     };
 
     // El instalador canónico se delega: el daemon no reimplementa el pull.
-    let salida = crate::android::root_exec(&format!("sh '{}' --instalar", instalador), 300_000, 64 * 1024);
+    let salida = crate::android::root_exec(
+        &format!("sh '{}' --instalar", instalador),
+        300_000,
+        64 * 1024,
+    );
     Ok(ReporteSync {
         aplicado: salida.code == Some(0),
         commit,
@@ -656,7 +661,11 @@ pub fn sincronizar_codigo() -> Result<ReporteSync, String> {
             "sincronización DELEGADA al instalador canónico ({}){}{}",
             instalador,
             salida.stdout.lines().last().unwrap_or(""),
-            if salida.timed_out { " (TIEMPO AGOTADO)" } else { "" }
+            if salida.timed_out {
+                " (TIEMPO AGOTADO)"
+            } else {
+                ""
+            }
         ),
         mecanismo_canonico: Some(instalador),
         desfasado: false,
@@ -887,7 +896,10 @@ mod tests {
         // desempaquetador de Antigravity no puede borrarlo y el core de la
         // app NO arranca (`cannot unpack assets/runtime ... cannot delete`).
         assert!(!BIN_UNIFICADO.starts_with(RUNTIME), "ruta: {BIN_UNIFICADO}");
-        assert!(BIN_UNIFICADO.contains("/megadaemon/bin/"), "ruta: {BIN_UNIFICADO}");
+        assert!(
+            BIN_UNIFICADO.contains("/megadaemon/bin/"),
+            "ruta: {BIN_UNIFICADO}"
+        );
     }
 
     #[test]

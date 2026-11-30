@@ -200,7 +200,7 @@ fn eval_inner(expr: &MbaExpr, env: &HashMap<String, u64>) -> u64 {
                 MbaOp::Or => a | b,
             }
             .wrapping_add(0)
-            & mask
+                & mask
         }
         MbaExpr::Not(x) => {
             let w = x.width();
@@ -358,7 +358,11 @@ fn disprove_by_sampling(a: &MbaExpr, b: &MbaExpr, width: u32) -> Option<MbaProof
     for n in &names {
         env.insert(n.clone(), 0);
     }
-    let mask = if width >= 64 { u64::MAX } else { (1u64 << width) - 1 };
+    let mask = if width >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << width) - 1
+    };
     let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
     let mut tested = 0u64;
     for _ in 0..4096u32 {
@@ -400,7 +404,11 @@ fn all_vars(a: &MbaExpr, b: &MbaExpr) -> Vec<String> {
 }
 
 fn sample_vectors(names: &[String], width: u32, n: usize) -> Vec<Vec<u64>> {
-    let mask = if width >= 64 { u64::MAX } else { (1u64 << width) - 1 };
+    let mask = if width >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << width) - 1
+    };
     let mut out = Vec::with_capacity(n);
     out.push(vec![0u64; names.len()]);
     out.push(vec![mask; names.len()]);
@@ -573,7 +581,9 @@ impl<'a> Parser<'a> {
             while self.i < self.s.len() && self.s[self.i].is_ascii_digit() {
                 self.i += 1;
             }
-            let mut text = std::str::from_utf8(&self.s[start..self.i]).unwrap_or("0").to_string();
+            let mut text = std::str::from_utf8(&self.s[start..self.i])
+                .unwrap_or("0")
+                .to_string();
             let mut width = self.width;
             // Sufijo opcional de anchura: `123w32`, `0x1fw64`.
             if self.i < self.s.len() && (self.s[self.i] == b'w' || self.s[self.i] == b'W') {
@@ -583,7 +593,10 @@ impl<'a> Parser<'a> {
                     j += 1;
                 }
                 if j > ws {
-                    if let Ok(w) = std::str::from_utf8(&self.s[ws..j]).unwrap_or("").parse::<u32>() {
+                    if let Ok(w) = std::str::from_utf8(&self.s[ws..j])
+                        .unwrap_or("")
+                        .parse::<u32>()
+                    {
                         if w == 32 || w == 64 {
                             width = w;
                             self.i = j;
@@ -591,12 +604,12 @@ impl<'a> Parser<'a> {
                     }
                 }
             }
-            let value = if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"))
-            {
-                u64::from_str_radix(hex, 16).unwrap_or(0)
-            } else {
-                text.parse::<u64>().unwrap_or(0)
-            };
+            let value =
+                if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+                    u64::from_str_radix(hex, 16).unwrap_or(0)
+                } else {
+                    text.parse::<u64>().unwrap_or(0)
+                };
             text.clear();
             return Ok(MbaExpr::Const { value, width });
         }
@@ -607,7 +620,9 @@ impl<'a> Parser<'a> {
             {
                 self.i += 1;
             }
-            let name = std::str::from_utf8(&self.s[start..self.i]).unwrap_or("x").to_string();
+            let name = std::str::from_utf8(&self.s[start..self.i])
+                .unwrap_or("x")
+                .to_string();
             let mut width = self.width;
             if self.i < self.s.len() && (self.s[self.i] == b'w' || self.s[self.i] == b'W') {
                 let ws = self.i + 1;
@@ -616,7 +631,10 @@ impl<'a> Parser<'a> {
                     j += 1;
                 }
                 if j > ws {
-                    if let Ok(w) = std::str::from_utf8(&self.s[ws..j]).unwrap_or("").parse::<u32>() {
+                    if let Ok(w) = std::str::from_utf8(&self.s[ws..j])
+                        .unwrap_or("")
+                        .parse::<u32>()
+                    {
                         if w == 32 || w == 64 {
                             width = w;
                             self.i = j;
@@ -890,7 +908,9 @@ pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
                     MbaProof {
                         kind: ProofKind::CanonicalForm,
                         passed: true,
-                        detail: format!("los BDDs canónicos son constantes ⇒ la expresión vale siempre {k}"),
+                        detail: format!(
+                            "los BDDs canónicos son constantes ⇒ la expresión vale siempre {k}"
+                        ),
                         width,
                         inputs_tested: 0,
                     },
@@ -938,7 +958,9 @@ pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
                         MbaProof {
                             kind: ProofKind::Exhaustive,
                             passed: true,
-                            detail: format!("evaluación exhaustiva de 2^{width} vectores: siempre 0"),
+                            detail: format!(
+                                "evaluación exhaustiva de 2^{width} vectores: siempre 0"
+                            ),
                             width,
                             inputs_tested: total,
                         },
@@ -952,7 +974,9 @@ pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
                         MbaProof {
                             kind: ProofKind::Exhaustive,
                             passed: true,
-                            detail: format!("evaluación exhaustiva de 2^{width} vectores: siempre {k}"),
+                            detail: format!(
+                                "evaluación exhaustiva de 2^{width} vectores: siempre {k}"
+                            ),
                             width,
                             inputs_tested: total,
                         },

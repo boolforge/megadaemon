@@ -100,10 +100,7 @@ fn la_forma_openai_se_conserva_aunque_el_proveedor_falle() {
     // seguir siendo OpenAI-compatible (no un 500 opaco).
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 500, r#"{"error":{"message":"boom"}}"#);
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let d = deps(&v, &t);
     let body = json!({
         "model": "megadaemon",
@@ -299,10 +296,7 @@ fn ninguna_credencial_sale_por_la_respuesta() {
         401,
         r#"{"error":{"message":"Invalid API key: sk-EXAMPLE-NO-ES-UNA-KEY-0000 (rejected)"}}"#,
     );
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let d = deps(&v, &t);
     let body = json!({
         "model": "megadaemon",
@@ -353,7 +347,11 @@ fn las_rutas_gemini_son_las_del_language_server() {
         gemini_route("/v1internal:generateContent").unwrap().model,
         ""
     );
-    assert!(gemini_route("/v1internal:streamGenerateContent").unwrap().stream);
+    assert!(
+        gemini_route("/v1internal:streamGenerateContent")
+            .unwrap()
+            .stream
+    );
     assert_eq!(
         gemini_route("/v1beta/models/megadaemon:generateContent")
             .unwrap()
@@ -373,10 +371,7 @@ fn el_gateway_no_devuelve_el_razonamiento_si_no_hay_que_ello() {
         200,
         r#"{"choices":[{"index":0,"message":{"role":"assistant","content":"final","reasoning_content":"pensamiento interno"},"finish_reason":"stop"}],"usage":{"total_tokens":3}}"#,
     );
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let d = deps(&v, &t);
     let body = json!({
         "model": "megadaemon",

@@ -899,7 +899,10 @@ mod tests {
             meta: None,
         });
         let j = serde_json::to_string(&u).unwrap();
-        assert!(j.contains("\"sessionUpdate\":\"agent_message_chunk\""), "{j}");
+        assert!(
+            j.contains("\"sessionUpdate\":\"agent_message_chunk\""),
+            "{j}"
+        );
     }
 
     #[test]
@@ -914,10 +917,7 @@ mod tests {
     fn los_codigos_de_error_coinciden_con_json_rpc() {
         assert_eq!(ErrorCode::MethodNotFound.as_i64(), -32601);
         assert_eq!(ErrorCode::RequestCancelled.as_i64(), -32800);
-        assert_eq!(
-            ErrorCode::from_i64(-32601),
-            Some(ErrorCode::MethodNotFound)
-        );
+        assert_eq!(ErrorCode::from_i64(-32601), Some(ErrorCode::MethodNotFound));
         assert_eq!(ErrorCode::from_i64(1), None);
     }
 

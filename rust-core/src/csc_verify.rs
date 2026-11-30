@@ -205,7 +205,8 @@ pub fn check_contents_db(csc: &str, real_size: Option<u64>) -> Option<ContentsDb
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
     ) {
         Ok(con) => {
-            let sql = "SELECT filePath, fileSize FROM contents WHERE filePath LIKE '%cscfeature.xml'";
+            let sql =
+                "SELECT filePath, fileSize FROM contents WHERE filePath LIKE '%cscfeature.xml'";
             let mut st = match con.prepare(sql) {
                 Ok(s) => s,
                 Err(e) => {
@@ -213,9 +214,7 @@ pub fn check_contents_db(csc: &str, real_size: Option<u64>) -> Option<ContentsDb
                     return Some(chk);
                 }
             };
-            let rows = st.query_map([], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
-            });
+            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)));
             match rows {
                 Ok(it) => {
                     for row in it.flatten() {
@@ -415,11 +414,7 @@ pub fn verify_expecting(expect: Option<&str>) -> CscVerifyReport {
 
     // 4) matriz de CSC
     report.csc_matrix = csc_matrix();
-    let con_grab = report
-        .csc_matrix
-        .iter()
-        .filter(|r| r.has_feature)
-        .count();
+    let con_grab = report.csc_matrix.iter().filter(|r| r.has_feature).count();
     notes.push(format!(
         "{} de {} CSC presentes traen {}",
         con_grab,
@@ -430,7 +425,9 @@ pub fn verify_expecting(expect: Option<&str>) -> CscVerifyReport {
     // 5) veredicto
     report.value = value.clone();
     report.verdict = match value.as_deref() {
-        Some(v) if !v.is_empty() && !v.eq_ignore_ascii_case("false") && v != "0" => "ON".to_string(),
+        Some(v) if !v.is_empty() && !v.eq_ignore_ascii_case("false") && v != "0" => {
+            "ON".to_string()
+        }
         Some(_) => "OFF".to_string(),
         None => {
             if report.source.is_some() {
@@ -441,12 +438,22 @@ pub fn verify_expecting(expect: Option<&str>) -> CscVerifyReport {
         }
     };
     if report.verdict == "ON" {
-        notes.push("la feature está presente en el fichero del CSC activo (o en su copia en claro)".to_string());
+        notes.push(
+            "la feature está presente en el fichero del CSC activo (o en su copia en claro)"
+                .to_string(),
+        );
     } else if report.verdict == "OFF" {
-        notes.push("la feature NO está presente en el CSC activo => la grabación nativa está apagada".to_string());
+        notes.push(
+            "la feature NO está presente en el CSC activo => la grabación nativa está apagada"
+                .to_string(),
+        );
     }
     // 6) variante y comprobacion del valor exigido
-    report.variant = report.value.as_deref().map(classify_variant).map(|v| v.to_string());
+    report.variant = report
+        .value
+        .as_deref()
+        .map(classify_variant)
+        .map(|v| v.to_string());
     if let (Some(exp), Some(actual)) = (report.expected_value.clone(), report.value.clone()) {
         let ok = actual.trim() == exp.trim();
         report.value_matches = Some(ok);

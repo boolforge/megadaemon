@@ -1,6 +1,6 @@
+use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io::Read;
-use serde::{Deserialize, Serialize};
 
 pub const SHM_PATH: &str = "/data/user/0/com.agy/files/snatcher_vla_shm.bin";
 pub const SHM_SIZE: usize = 1048576; // 1 MB
@@ -117,7 +117,9 @@ pub fn encode_bmp_24(width: u32, height: u32, rgb_data: &[u8]) -> Vec<u8> {
     // Tope de píxeles realmente escritos: una imagen hostil no puede hacer
     // que el daemon reserve/rellene gigabytes.
     const MAX_PIXELS: u64 = 4_194_304; // 4 Mpx (~12 MiB de píxeles)
-    let max_rows = (MAX_PIXELS / (width as u64).max(1)).max(1).min(height as u64);
+    let max_rows = (MAX_PIXELS / (width as u64).max(1))
+        .max(1)
+        .min(height as u64);
     for y in (0..height).rev() {
         if (height as u64 - y as u64) > max_rows {
             break;
@@ -248,7 +250,10 @@ pub fn read_frame_snapshot() -> Result<FrameSnapshot, String> {
     }
     let frame_len = (pixels * 3) as usize;
     if frame_len as u64 > MAX_FRAME_BYTES {
-        return Err(format!("frame de {} bytes (max {})", frame_len, MAX_FRAME_BYTES));
+        return Err(format!(
+            "frame de {} bytes (max {})",
+            frame_len, MAX_FRAME_BYTES
+        ));
     }
     // Y no puede exceder lo que realmente hay en el fichero.
     let file_len = file.metadata().map(|m| m.len()).unwrap_or(0);

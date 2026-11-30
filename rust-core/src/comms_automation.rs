@@ -227,7 +227,12 @@ pub fn peer_allowed(consent: &Consent, peer: &str) -> bool {
 }
 
 /// Decide qué hacer con un evento.
-pub fn decide(ev: &CommsEvent, consent: &Consent, history: &History, now: i64) -> Vec<CommsDecision> {
+pub fn decide(
+    ev: &CommsEvent,
+    consent: &Consent,
+    history: &History,
+    now: i64,
+) -> Vec<CommsDecision> {
     let mut out: Vec<CommsDecision> = Vec::new();
     if !consent.enabled {
         out.push(CommsDecision::Ignore {
@@ -357,7 +362,10 @@ pub fn consent_from_json(v: &Value) -> Consent {
             .get("max_replies_per_hour")
             .and_then(|x| x.as_u64())
             .unwrap_or(d.max_replies_per_hour as u64) as u32,
-        cooldown_secs: v.get("cooldown_secs").and_then(|x| x.as_u64()).unwrap_or(d.cooldown_secs),
+        cooldown_secs: v
+            .get("cooldown_secs")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(d.cooldown_secs),
         allowed_peers: list("allowed_peers"),
         blocked_peers: list("blocked_peers"),
         reply_template: s("reply_template").unwrap_or(d.reply_template),
@@ -382,8 +390,11 @@ pub fn save_consent(path: &str, c: &Consent) -> Result<(), String> {
     if let Some(dir) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    std::fs::write(path, serde_json::to_string_pretty(&consent_to_json(c)).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())
+    std::fs::write(
+        path,
+        serde_json::to_string_pretty(&consent_to_json(c)).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Entrada de bitácora de un evento con sus decisiones.
@@ -410,8 +421,12 @@ pub fn append_journal(path: &str, entry: &Value) -> Result<(), String> {
         .append(true)
         .open(path)
         .map_err(|e| e.to_string())?;
-    writeln!(f, "{}", serde_json::to_string(entry).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())
+    writeln!(
+        f,
+        "{}",
+        serde_json::to_string(entry).map_err(|e| e.to_string())?
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Lee las últimas `n` entradas del journal.
@@ -448,7 +463,8 @@ mod tests {
 
     #[test]
     fn un_sms_dispara_respuesta() {
-        let ev = CommsEvent::new(CommsEventKind::SmsReceived, 100, "+34600111222").with_body("hola");
+        let ev =
+            CommsEvent::new(CommsEventKind::SmsReceived, 100, "+34600111222").with_body("hola");
         let d = decide(&ev, &Consent::default(), &History::default(), 100);
         assert!(d.iter().any(|x| matches!(x, CommsDecision::Reply { .. })));
         assert!(d.iter().any(|x| matches!(x, CommsDecision::Log { .. })));
@@ -458,7 +474,8 @@ mod tests {
     fn el_reenvio_sucede_si_hay_destino() {
         let mut c = Consent::default();
         c.forward_to = Some("+34600999888".into());
-        let ev = CommsEvent::new(CommsEventKind::SmsReceived, 100, "+34600111222").with_body("urgente");
+        let ev =
+            CommsEvent::new(CommsEventKind::SmsReceived, 100, "+34600111222").with_body("urgente");
         let d = decide(&ev, &c, &History::default(), 100);
         let f = d
             .iter()
@@ -580,7 +597,8 @@ mod tests {
     fn la_bitacora_guarda_y_se_lee() {
         let p = "/tmp/md_test_comms_journal.ndjson";
         let _ = std::fs::remove_file(p);
-        let ev = CommsEvent::new(CommsEventKind::SmsReceived, 100, "+34600111222").with_body("hola");
+        let ev =
+            CommsEvent::new(CommsEventKind::SmsReceived, 100, "+34600111222").with_body("hola");
         let d = decide(&ev, &Consent::default(), &History::default(), 100);
         let entry = journal_entry(&ev, &d, 100);
         append_journal(p, &entry).unwrap();

@@ -176,9 +176,9 @@ impl HostKey {
         let signer = RsaSigningKey::<Sha1>::new(self.key.clone());
         // `signature` 2.x: `sign()` devuelve la firma directamente y hace
         // panic si falla; `try_sign()` devuelve Result.
-        let sig = signer.try_sign(msg).map_err(|e| {
-            AdbError::Protocol(format!("fallo al firmar el token AUTH: {e}"))
-        })?;
+        let sig = signer
+            .try_sign(msg)
+            .map_err(|e| AdbError::Protocol(format!("fallo al firmar el token AUTH: {e}")))?;
         Ok(sig.to_vec())
     }
 
@@ -186,11 +186,10 @@ impl HostKey {
     /// (`usuario@host <base64 SPKI>`).
     pub fn public_key_b64(&self) -> Result<String> {
         use rsa::pkcs8::EncodePublicKey;
-        let der = self
-            .key
-            .to_public_key()
-            .to_public_key_der()
-            .map_err(|e| AdbError::Protocol(format!("no se pudo derivar la clave pública: {e}")))?;
+        let der =
+            self.key.to_public_key().to_public_key_der().map_err(|e| {
+                AdbError::Protocol(format!("no se pudo derivar la clave pública: {e}"))
+            })?;
         use base64ct::Encoding;
         Ok(base64ct::Base64::encode_string(der.as_bytes()))
     }
@@ -248,7 +247,11 @@ fn crc32_table() -> &'static [u32; 256] {
         for (i, e) in t.iter_mut().enumerate() {
             let mut c = i as u32;
             for _ in 0..8 {
-                c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+                c = if c & 1 != 0 {
+                    0xEDB8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
             }
             *e = c;
         }
@@ -281,7 +284,11 @@ pub fn crc32(data: &[u8]) -> u32 {
         for (i, e) in t.iter_mut().enumerate() {
             let mut c = i as u32;
             for _ in 0..8 {
-                c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+                c = if c & 1 != 0 {
+                    0xEDB8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
             }
             *e = c;
         }
@@ -305,7 +312,12 @@ pub struct Message {
 
 impl Message {
     pub fn new(command: u32, arg0: u32, arg1: u32, payload: Vec<u8>) -> Self {
-        Self { command, arg0, arg1, payload }
+        Self {
+            command,
+            arg0,
+            arg1,
+            payload,
+        }
     }
 
     /// Serializa el mensaje (cabecera + payload).
@@ -329,9 +341,7 @@ impl Message {
                 buf.len()
             )));
         }
-        let u32at = |o: usize| {
-            u32::from_le_bytes([buf[o], buf[o + 1], buf[o + 2], buf[o + 3]])
-        };
+        let u32at = |o: usize| u32::from_le_bytes([buf[o], buf[o + 1], buf[o + 2], buf[o + 3]]);
         let command = u32at(0);
         let arg0 = u32at(4);
         let arg1 = u32at(8);
@@ -369,7 +379,12 @@ impl Message {
         {
             return Err(AdbError::Protocol("crc32 incorrecto".into()));
         }
-        Ok(Message { command, arg0, arg1, payload })
+        Ok(Message {
+            command,
+            arg0,
+            arg1,
+            payload,
+        })
     }
 
     /// Nombre legible del comando.
@@ -405,7 +420,10 @@ impl AdbClient {
         stream.set_read_timeout(Some(timeout))?;
         stream.set_write_timeout(Some(timeout))?;
         stream.set_nodelay(true)?;
-        Ok(AdbClient { stream, buf: Vec::with_capacity(HEADER_LEN + MAX_PAYLOAD as usize) })
+        Ok(AdbClient {
+            stream,
+            buf: Vec::with_capacity(HEADER_LEN + MAX_PAYLOAD as usize),
+        })
     }
 
     /// Envía un mensaje.
@@ -420,7 +438,8 @@ impl AdbClient {
         self.buf.clear();
         self.buf.resize(HEADER_LEN, 0);
         self.stream.read_exact(&mut self.buf)?;
-        let len = u32::from_le_bytes([self.buf[12], self.buf[13], self.buf[14], self.buf[15]]) as usize;
+        let len =
+            u32::from_le_bytes([self.buf[12], self.buf[13], self.buf[14], self.buf[15]]) as usize;
         if len > 0 {
             let mut payload = vec![0u8; len];
             self.stream.read_exact(&mut payload)?;
@@ -467,7 +486,11 @@ pub fn parse_devices(out: &str) -> Vec<Device> {
             None => continue,
         };
         let state = it.next().unwrap_or("unknown").to_string();
-        let mut d = Device { serial, state, ..Default::default() };
+        let mut d = Device {
+            serial,
+            state,
+            ..Default::default()
+        };
         for kv in it {
             if let Some((k, v)) = kv.split_once(':') {
                 match k {
@@ -501,14 +524,22 @@ pub struct AdbServer {
 
 impl AdbServer {
     pub fn new(addr: impl Into<String>, timeout: Duration) -> AdbServer {
-        AdbServer { addr: addr.into(), timeout }
+        AdbServer {
+            addr: addr.into(),
+            timeout,
+        }
     }
 
     /// `host:devices-l`: lista los dispositivos conocidos por el servidor.
     pub fn devices(&self) -> Result<Vec<Device>> {
         let mut c = AdbClient::connect(&self.addr, self.timeout)?;
         let res = (|| -> Result<Vec<Device>> {
-            c.send(&Message::new(CMD_CNXN, ADB_VERSION, MAX_PAYLOAD, Vec::new()))?;
+            c.send(&Message::new(
+                CMD_CNXN,
+                ADB_VERSION,
+                MAX_PAYLOAD,
+                Vec::new(),
+            ))?;
             let mut body = Vec::new();
             loop {
                 let m = c.recv()?;
@@ -538,14 +569,14 @@ impl AdbServer {
         let t0 = Instant::now();
         let mut c = AdbClient::connect(&self.addr, self.timeout)?;
         let res = (|| -> Result<ShellOutput> {
-            c.send(&Message::new(CMD_CNXN, ADB_VERSION, MAX_PAYLOAD, Vec::new()))?;
-            let request = format!("host:transport:{serial}:shell:{cmd}");
             c.send(&Message::new(
-                CMD_OPEN,
-                0,
-                0,
-                request.into_bytes(),
+                CMD_CNXN,
+                ADB_VERSION,
+                MAX_PAYLOAD,
+                Vec::new(),
             ))?;
+            let request = format!("host:transport:{serial}:shell:{cmd}");
+            c.send(&Message::new(CMD_OPEN, 0, 0, request.into_bytes()))?;
             let mut out = Vec::new();
             let mut truncated = false;
             let mut ok = true;
@@ -587,7 +618,10 @@ pub struct Adbd {
 
 impl Adbd {
     pub fn new(host: &str, port: u16, timeout: Duration) -> Adbd {
-        Adbd { addr: format!("{host}:{port}"), timeout }
+        Adbd {
+            addr: format!("{host}:{port}"),
+            timeout,
+        }
     }
 
     /// Conecta y completa el handshake `CNXN`, **autenticando** si el
@@ -722,12 +756,7 @@ impl Adbd {
         let key = host_key();
         let (mut c, _) = self.connect_authenticated(key.as_ref())?;
         let stream_id = 1u32;
-        c.send(&Message::new(
-            CMD_OPEN,
-            stream_id,
-            0,
-            b"sync:".to_vec(),
-        ))?;
+        c.send(&Message::new(CMD_OPEN, stream_id, 0, b"sync:".to_vec()))?;
         // El daemon responde OKAY al OPEN.
         let mut opened = false;
         loop {
@@ -798,12 +827,7 @@ impl Adbd {
         let key = host_key();
         let (mut c, _) = self.connect_authenticated(key.as_ref())?;
         let stream_id = 1u32;
-        c.send(&Message::new(
-            CMD_OPEN,
-            stream_id,
-            0,
-            b"sync:".to_vec(),
-        ))?;
+        c.send(&Message::new(CMD_OPEN, stream_id, 0, b"sync:".to_vec()))?;
         let mut opened = false;
         loop {
             let m = c.recv()?;
@@ -877,8 +901,7 @@ fn read_sync_packet(c: &mut AdbClient, stream_id: u32) -> Result<(u32, Vec<u8>)>
             match id {
                 SYNC_DATA => {
                     if buf.len() >= 8 {
-                        let len =
-                            u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) as usize;
+                        let len = u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) as usize;
                         if buf.len() >= 8 + len {
                             let payload = buf[8..8 + len].to_vec();
                             buf.drain(..8 + len);
@@ -902,8 +925,7 @@ fn read_sync_packet(c: &mut AdbClient, stream_id: u32) -> Result<(u32, Vec<u8>)>
                 SYNC_FAIL => {
                     // FAIL <len u32> <mensaje>
                     if buf.len() >= 8 {
-                        let len =
-                            u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) as usize;
+                        let len = u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) as usize;
                         if buf.len() >= 8 + len {
                             let payload = buf[8..8 + len].to_vec();
                             buf.drain(..8 + len);
@@ -990,33 +1012,41 @@ mod tests {
         assert_ne!(crc32(b"123456789"), 0xCBF4_3926); // el de zlib
         assert_eq!(crc32(b""), 0);
 
-    #[test]
-    fn crc32_zlib_usa_la_convencion_estandar() {
-        // vector clasico de zlib/IEEE (distinto del JAMCRC de AOSP)
-        assert_eq!(crc32_zlib(b"123456789"), 0xCBF4_3926);
-        assert_eq!(crc32_zlib(b""), 0);
-        assert_ne!(crc32_zlib(b"123456789"), crc32(b"123456789"));
-    }
+        #[test]
+        fn crc32_zlib_usa_la_convencion_estandar() {
+            // vector clasico de zlib/IEEE (distinto del JAMCRC de AOSP)
+            assert_eq!(crc32_zlib(b"123456789"), 0xCBF4_3926);
+            assert_eq!(crc32_zlib(b""), 0);
+            assert_ne!(crc32_zlib(b"123456789"), crc32(b"123456789"));
+        }
 
-    #[test]
-    fn el_handshake_no_exige_crc() {
-        // CNXN con el campo CRC sin informar (0) debe aceptarse: es lo que
-        // envia AOSP en el handshake y lo que rompia la tool `adb`.
-        let mut m = Vec::new();
-        m.extend_from_slice(&CMD_CNXN.to_le_bytes());
-        m.extend_from_slice(&0x0100_0000u32.to_le_bytes()); // version
-        m.extend_from_slice(&0u32.to_le_bytes());           // arg1
-        m.extend_from_slice(&4u32.to_le_bytes());           // data_length
-        m.extend_from_slice(&0u32.to_le_bytes());           // data_crc32 sin informar
-        m.extend_from_slice(&(CMD_CNXN ^ 0xFFFF_FFFF).to_le_bytes()); // magic
-        m.extend_from_slice(b"test");
-        assert!(Message::decode(&m).is_ok(), "un CNXN con CRC sin informar debe aceptarse");
-    }
+        #[test]
+        fn el_handshake_no_exige_crc() {
+            // CNXN con el campo CRC sin informar (0) debe aceptarse: es lo que
+            // envia AOSP en el handshake y lo que rompia la tool `adb`.
+            let mut m = Vec::new();
+            m.extend_from_slice(&CMD_CNXN.to_le_bytes());
+            m.extend_from_slice(&0x0100_0000u32.to_le_bytes()); // version
+            m.extend_from_slice(&0u32.to_le_bytes()); // arg1
+            m.extend_from_slice(&4u32.to_le_bytes()); // data_length
+            m.extend_from_slice(&0u32.to_le_bytes()); // data_crc32 sin informar
+            m.extend_from_slice(&(CMD_CNXN ^ 0xFFFF_FFFF).to_le_bytes()); // magic
+            m.extend_from_slice(b"test");
+            assert!(
+                Message::decode(&m).is_ok(),
+                "un CNXN con CRC sin informar debe aceptarse"
+            );
+        }
     }
 
     #[test]
     fn mensaje_ida_y_vuelta() {
-        let m = Message::new(CMD_CNXN, ADB_VERSION, MAX_PAYLOAD, b"host::features=shell_v2\0".to_vec());
+        let m = Message::new(
+            CMD_CNXN,
+            ADB_VERSION,
+            MAX_PAYLOAD,
+            b"host::features=shell_v2\0".to_vec(),
+        );
         let bytes = m.encode();
         assert_eq!(bytes.len(), HEADER_LEN + m.payload.len());
         let back = Message::decode(&bytes).expect("decode");
@@ -1072,18 +1102,25 @@ mod tests {
                     };
                     match m.command {
                         CMD_CNXN => {
-                            let banner = b"device::ro.product.name=samsung_x;ro.product.model=SM-A536E\0".to_vec();
-                            s.write_all(&Message::new(CMD_CNXN, 0x0100_0000, MAX_PAYLOAD, banner).encode())
-                                .ok();
+                            let banner =
+                                b"device::ro.product.name=samsung_x;ro.product.model=SM-A536E\0"
+                                    .to_vec();
+                            s.write_all(
+                                &Message::new(CMD_CNXN, 0x0100_0000, MAX_PAYLOAD, banner).encode(),
+                            )
+                            .ok();
                         }
                         CMD_OPEN => {
                             let req = String::from_utf8_lossy(&m.payload).to_string();
-                            s.write_all(&Message::new(CMD_OKAY, m.arg0, 0, Vec::new()).encode()).ok();
+                            s.write_all(&Message::new(CMD_OKAY, m.arg0, 0, Vec::new()).encode())
+                                .ok();
                             if req.starts_with("shell:") {
                                 let out = script.as_bytes().to_vec();
-                                s.write_all(&Message::new(CMD_WRTE, m.arg0, 0, out).encode()).ok();
+                                s.write_all(&Message::new(CMD_WRTE, m.arg0, 0, out).encode())
+                                    .ok();
                             }
-                            s.write_all(&Message::new(CMD_CLSE, m.arg0, 0, Vec::new()).encode()).ok();
+                            s.write_all(&Message::new(CMD_CLSE, m.arg0, 0, Vec::new()).encode())
+                                .ok();
                         }
                         _ => {}
                     }
@@ -1114,7 +1151,10 @@ mod tests {
         let adbd = Adbd::new(host, port, Duration::from_secs(5));
 
         let banner = adbd.banner().expect("banner");
-        assert!(banner.contains("ro.product.model=SM-A536E"), "banner: {banner}");
+        assert!(
+            banner.contains("ro.product.model=SM-A536E"),
+            "banner: {banner}"
+        );
 
         let out = adbd.shell("id", DEFAULT_MAX_BYTES).expect("shell");
         assert!(out.ok);
@@ -1156,15 +1196,20 @@ mod tests {
                         None => break,
                     };
                     if m.command == CMD_CNXN {
-                        s.write_all(&Message::new(CMD_OKAY, 1, 0, Vec::new()).encode()).ok();
+                        s.write_all(&Message::new(CMD_OKAY, 1, 0, Vec::new()).encode())
+                            .ok();
                         let body = b"192.168.1.124:5555\tdevice product:samsung model:SM-A536E device:a53 transport_id:3\n";
-                        s.write_all(&Message::new(CMD_WRTE, 1, 0, body.to_vec()).encode()).ok();
-                        s.write_all(&Message::new(CMD_CLSE, 1, 0, Vec::new()).encode()).ok();
+                        s.write_all(&Message::new(CMD_WRTE, 1, 0, body.to_vec()).encode())
+                            .ok();
+                        s.write_all(&Message::new(CMD_CLSE, 1, 0, Vec::new()).encode())
+                            .ok();
                     }
                 }
             }
         });
-        let devs = AdbServer::new(addr, Duration::from_secs(5)).devices().expect("devices");
+        let devs = AdbServer::new(addr, Duration::from_secs(5))
+            .devices()
+            .expect("devices");
         assert_eq!(devs.len(), 1);
         assert_eq!(devs[0].serial, "192.168.1.124:5555");
         assert_eq!(devs[0].model.as_deref(), Some("SM-A536E"));

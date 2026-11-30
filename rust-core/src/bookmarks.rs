@@ -33,7 +33,10 @@ const PROFILES: &[(&str, &str)] = &[
     ("chrome", "/data/data/com.android.chrome/app_chrome/Default"),
     ("edge", "/data/data/com.microsoft.emmx/app_chrome/Default"),
     ("brave", "/data/data/com.brave.browser/app_chrome/Default"),
-    ("vivaldi", "/data/data/com.vivaldi.android/app_chrome/Default"),
+    (
+        "vivaldi",
+        "/data/data/com.vivaldi.android/app_chrome/Default",
+    ),
     ("opera", "/data/data/com.opera.browser/app_chrome/Default"),
     ("firefox", "/data/data/org.mozilla.firefox/files"),
 ];
@@ -55,10 +58,7 @@ fn read_text(path: &str, max: usize) -> Option<String> {
 /// Lee un fichero binario del dispositivo en base64.
 fn read_binary_b64(path: &str, max: usize) -> Option<String> {
     let r = crate::android::root_exec(
-        &format!(
-            "base64 -w 0 {} 2>/dev/null",
-            crate::android::sh_quote(path)
-        ),
+        &format!("base64 -w 0 {} 2>/dev/null", crate::android::sh_quote(path)),
         180_000,
         max,
     );
@@ -81,12 +81,24 @@ pub fn parse_chromium_bookmarks(json_text: &str, source: &str) -> Vec<Bookmark> 
         };
         for c in children {
             let ty = c.get("type").and_then(|t| t.as_str()).unwrap_or("");
-            let name = c.get("name").and_then(|t| t.as_str()).unwrap_or("").to_string();
-            let folder = if path.is_empty() { name.clone() } else { format!("{}/{}", path, name) };
+            let name = c
+                .get("name")
+                .and_then(|t| t.as_str())
+                .unwrap_or("")
+                .to_string();
+            let folder = if path.is_empty() {
+                name.clone()
+            } else {
+                format!("{}/{}", path, name)
+            };
             match ty {
                 "folder" => walk(c, &folder, source, out),
                 "url" => {
-                    let url = c.get("url").and_then(|t| t.as_str()).unwrap_or("").to_string();
+                    let url = c
+                        .get("url")
+                        .and_then(|t| t.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     if url.is_empty() {
                         continue;
                     }
@@ -172,7 +184,10 @@ pub fn firefox_bookmarks(limit: usize) -> Value {
     let mut errors = vec![];
     for p in paths.iter().take(2) {
         // Se copia antes de abrir: Firefox escribe a diario.
-        let tmp = format!("/data/local/tmp/megadaemon/places_{}.sqlite", std::process::id());
+        let tmp = format!(
+            "/data/local/tmp/megadaemon/places_{}.sqlite",
+            std::process::id()
+        );
         let cp = crate::android::root_exec(
             &format!(
                 "mkdir -p /data/local/tmp/megadaemon && cp {} {} 2>/dev/null",
@@ -239,7 +254,10 @@ pub fn export_netscape_html(bookmarks: &[Bookmark]) -> String {
     );
     for b in bookmarks {
         let esc = |t: &str| {
-            t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+            t.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('"', "&quot;")
         };
         s.push_str(&format!(
             "    <DT><A HREF=\"{}\" ADD_DATE=\"{}\">{}</A>\n",
@@ -258,7 +276,10 @@ pub fn inventory() -> Value {
     let mut total = 0usize;
     for (key, base) in PROFILES {
         let exists = crate::android::root_exec(
-            &format!("test -d {} && echo yes || echo no", crate::android::sh_quote(base)),
+            &format!(
+                "test -d {} && echo yes || echo no",
+                crate::android::sh_quote(base)
+            ),
             15_000,
             512,
         );
@@ -358,16 +379,29 @@ pub fn passkey_inventory() -> Value {
     for (svc, base) in [
         ("google", "/data/data/com.google.android.gms"),
         ("chromium", "/data/data/com.android.chrome"),
-        ("androidx-credential-manager", "/data/data/com.google.android.apps.credentialmanager"),
+        (
+            "androidx-credential-manager",
+            "/data/data/com.google.android.apps.credentialmanager",
+        ),
     ] {
         let r = crate::android::root_exec(
-            &format!("find {} -iname '*credential*' -o -iname '*passkey*' 2>/dev/null | head -5", crate::android::sh_quote(base)),
+            &format!(
+                "find {} -iname '*credential*' -o -iname '*passkey*' 2>/dev/null | head -5",
+                crate::android::sh_quote(base)
+            ),
             60_000,
             8192,
         );
-        let paths: Vec<String> = r.stdout.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+        let paths: Vec<String> = r
+            .stdout
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect();
         if !paths.is_empty() {
-            found.push(json!({ "service": svc, "artifacts": paths, "material": "keystore-no-exportable" }));
+            found.push(
+                json!({ "service": svc, "artifacts": paths, "material": "keystore-no-exportable" }),
+            );
         }
     }
     // 2) Gestores de contraseñas instalados (los datos sí son exportables).
@@ -376,7 +410,12 @@ pub fn passkey_inventory() -> Value {
         45_000,
         8192,
     );
-    let managers: Vec<String> = pm.stdout.lines().map(|l| l.trim().trim_start_matches("package:").to_string()).filter(|l| !l.is_empty()).collect();
+    let managers: Vec<String> = pm
+        .stdout
+        .lines()
+        .map(|l| l.trim().trim_start_matches("package:").to_string())
+        .filter(|l| !l.is_empty())
+        .collect();
     json!({
         "ok": true,
         "passkey_stores": found,
@@ -391,7 +430,11 @@ pub fn password_manager_export(package: &str, dest_path: &str) -> Value {
     if !dest_path.starts_with('/') || dest_path.contains("..") {
         return json!({ "ok": false, "error": "bad_path" });
     }
-    if package.is_empty() || !package.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-') {
+    if package.is_empty()
+        || !package
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
+    {
         return json!({ "ok": false, "error": "bad_package" });
     }
     let base = format!("/data/data/{}", package);
@@ -400,7 +443,12 @@ pub fn password_manager_export(package: &str, dest_path: &str) -> Value {
         60_000,
         8192,
     );
-    let files: Vec<String> = r.stdout.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+    let files: Vec<String> = r
+        .stdout
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect();
     if files.is_empty() {
         return json!({
             "ok": false, "error": "no_export_found",

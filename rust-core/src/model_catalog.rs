@@ -218,12 +218,18 @@ mod tests {
             ToolFormatter::Texto
         );
         assert_eq!(
-            tool_formatter("gpt-oss-120b", "https://api.groq.com/openai/v1/chat/completions"),
+            tool_formatter(
+                "gpt-oss-120b",
+                "https://api.groq.com/openai/v1/chat/completions"
+            ),
             ToolFormatter::OpenAiJson
         );
         // Pero si el endpoint es de Gemini, manda la API.
         assert_eq!(
-            tool_formatter("gpt-oss-120b", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"),
+            tool_formatter(
+                "gpt-oss-120b",
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+            ),
             ToolFormatter::GeminiNativo
         );
     }

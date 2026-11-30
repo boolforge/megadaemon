@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::os::raw::c_int;
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NnapiDeviceInfo {
@@ -110,8 +110,14 @@ fn check_kleidiai_dotprod() -> (bool, Vec<String>) {
     // CARGADO de verdad, y dotprod sólo se declara si el símbolo lo confirma.
     for (file, label) in &[
         ("libggml-cpu.so", "ggml-cpu (ARMv8.2 KleidiAI SDOT + FP16)"),
-        ("libggml-vulkan.so", "ggml-vulkan (Mali-G78 MP14 Vulkan Compute)"),
-        ("libggml-opencl.so", "ggml-opencl (Mali-G78 MP14 OpenCL 3.0)"),
+        (
+            "libggml-vulkan.so",
+            "ggml-vulkan (Mali-G78 MP14 Vulkan Compute)",
+        ),
+        (
+            "libggml-opencl.so",
+            "ggml-opencl (Mali-G78 MP14 OpenCL 3.0)",
+        ),
     ] {
         let full = format!("{}/{}", base_dir, file);
         if !Path::new(&full).exists() {
@@ -154,8 +160,14 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
     for core in 0..ncpu {
         let mut mhz = 0u32;
         for p in [
-            format!("/sys/devices/system/cpu/cpu{}/cpufreq/scaling_cur_freq", core),
-            format!("/sys/devices/system/cpu/cpu{}/cpufreq/cpuinfo_max_freq", core),
+            format!(
+                "/sys/devices/system/cpu/cpu{}/cpufreq/scaling_cur_freq",
+                core
+            ),
+            format!(
+                "/sys/devices/system/cpu/cpu{}/cpufreq/cpuinfo_max_freq",
+                core
+            ),
         ] {
             if let Ok(s) = fs::read_to_string(&p) {
                 if let Ok(khz) = s.trim().parse::<u32>() {
@@ -189,7 +201,9 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
     // la mesa.  Ahora se priorizan las zonas de SoC/GPU/CPU.
     let mut cpu_temp_c: f32 = f32::NAN;
     let mut best_is_soc = false;
-    let zones = fs::read_dir("/sys/class/thermal").map(|it| it.flatten().count()).unwrap_or(16);
+    let zones = fs::read_dir("/sys/class/thermal")
+        .map(|it| it.flatten().count())
+        .unwrap_or(16);
     for tz in 0..zones {
         let base = format!("/sys/class/thermal/thermal_zone{}", tz);
         let p = format!("{}/temp", base);
@@ -260,7 +274,12 @@ const PROBE_TTL_SECS: u64 = 5;
 
 /// Sondeo de hardware con cache corto.
 pub fn probe_exynos_npu_cached() -> ExynosNpuTelemetry {
-    let cache = PROBE_CACHE.get_or_init(|| Mutex::new((std::time::Instant::now() - std::time::Duration::from_secs(PROBE_TTL_SECS), probe_exynos_npu())));
+    let cache = PROBE_CACHE.get_or_init(|| {
+        Mutex::new((
+            std::time::Instant::now() - std::time::Duration::from_secs(PROBE_TTL_SECS),
+            probe_exynos_npu(),
+        ))
+    });
     let mut guard = cache.lock().unwrap_or_else(|p| p.into_inner());
     if guard.0.elapsed().as_secs() < PROBE_TTL_SECS {
         return guard.1.clone();

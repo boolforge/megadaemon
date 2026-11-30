@@ -96,14 +96,11 @@ pub fn sincronizar_drive() -> Result<Value, String> {
         urlencode(&q)
     );
     let (ak, av) = crate::google_auth::auth_header(Some(&state))?;
-    let (st, cuerpo) = crate::http_transfer::get_texto(
-        &url,
-        &{
-            let mut o = crate::http_transfer::Opciones::default();
-            o.cabeceras.push((ak, av));
-            o
-        },
-    )
+    let (st, cuerpo) = crate::http_transfer::get_texto(&url, &{
+        let mut o = crate::http_transfer::Opciones::default();
+        o.cabeceras.push((ak, av));
+        o
+    })
     .map_err(|e| format!("listar cola en Drive: {e}"))?;
     // MEDIDO (2026-11-23, auditoría de calidad): el status HTTP se
     // IGNORABA (`resp.1` y nada más).  Un 401/403/500 de Drive devolvía un

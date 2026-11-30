@@ -456,7 +456,8 @@ pub fn accion_del_actualizador(estado: &Estado, arranque: &str, disco: &str) -> 
 
 /// ¿Hay un supervisor que relance el daemon?  (Magisk `service.d` o el
 /// proceso `99-megadaemon.sh`).
-fn supervisor_presente() -> bool {    if std::env::var("MD_NO_AUTO_UPDATE_RESTART").ok().as_deref() == Some("1") {
+fn supervisor_presente() -> bool {
+    if std::env::var("MD_NO_AUTO_UPDATE_RESTART").ok().as_deref() == Some("1") {
         return false;
     }
     if std::path::Path::new("/data/adb/service.d/99-megadaemon.sh").exists() {
@@ -847,7 +848,9 @@ pub fn fijar_identidad_de_arranque() {
             .unwrap_or_default();
         let (ruta_hash, tamano) = match sha256_de_fichero(std::path::Path::new(PROC_EJECUCION)) {
             Some(s) => {
-                let t = std::fs::metadata(PROC_EJECUCION).map(|m| m.len()).unwrap_or(0);
+                let t = std::fs::metadata(PROC_EJECUCION)
+                    .map(|m| m.len())
+                    .unwrap_or(0);
                 (s, t)
             }
             // Si `/proc` no está disponible (PC, sandbox), se cae a la ruta.
@@ -870,7 +873,9 @@ pub fn fijar_identidad_de_arranque() {
 /// Identidad del binario en servicio (la foto del arranque).
 pub fn identidad_de_arranque() -> &'static Identidad {
     fijar_identidad_de_arranque();
-    IDENTIDAD.get().expect("la identidad de arranque se acaba de fijar")
+    IDENTIDAD
+        .get()
+        .expect("la identidad de arranque se acaba de fijar")
 }
 
 /// SHA-256 del binario **tal y como se ejecuta ahora mismo**.

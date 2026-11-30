@@ -84,7 +84,9 @@ fn main() -> std::process::ExitCode {
 
     // El token: fichero 0600. Si no está, se avisa con el motivo (y se sale).
     let token = match duckdns::read_token(&std::path::PathBuf::from(
-        token_file.clone().unwrap_or_else(|| duckdns::DEFAULT_TOKEN_FILE.to_string()),
+        token_file
+            .clone()
+            .unwrap_or_else(|| duckdns::DEFAULT_TOKEN_FILE.to_string()),
     )) {
         Some(t) => t,
         None => {

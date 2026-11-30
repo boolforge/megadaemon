@@ -5,15 +5,17 @@
 //! shell vivo** al que enviar comandos por un socket unix.
 
 use megadaemon_core::agent_loop::{Action, ToolExecutor};
-use megadaemon_core::persistent_shell::{
-    PersistentShell, ShellRequest, ShellToolExecutor,
-};
+use megadaemon_core::persistent_shell::{PersistentShell, ShellRequest, ShellToolExecutor};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 fn sock(name: &str) -> PathBuf {
     let mut p = std::env::temp_dir();
-    p.push(format!("megadaemon-f3-shell-{}-{}", name, std::process::id()));
+    p.push(format!(
+        "megadaemon-f3-shell-{}-{}",
+        name,
+        std::process::id()
+    ));
     let _ = std::fs::remove_file(&p);
     p
 }
@@ -29,7 +31,11 @@ fn el_shell_persiste_entre_llamadas() {
     let r2 = sh
         .run_inline(&ShellRequest::new("echo t=$MD_TOKEN"))
         .expect("cmd 2");
-    assert!(r2.stdout.contains("t=7"), "el shell debe ser el mismo: {:?}", r2.stdout);
+    assert!(
+        r2.stdout.contains("t=7"),
+        "el shell debe ser el mismo: {:?}",
+        r2.stdout
+    );
     sh.stop();
 }
 

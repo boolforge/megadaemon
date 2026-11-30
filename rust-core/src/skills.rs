@@ -364,7 +364,8 @@ mod tests {
 
     #[test]
     fn las_listas_y_las_comillas_se_parsean() {
-        let fm = parsear_frontmatter("a: [x, y, z]\nb: \"con espacio\"\nc: sin\n# comentario\nd:\n");
+        let fm =
+            parsear_frontmatter("a: [x, y, z]\nb: \"con espacio\"\nc: sin\n# comentario\nd:\n");
         assert_eq!(fm.get("a").unwrap(), "x, y, z");
         assert_eq!(fm.get("b").unwrap(), "con espacio");
         assert_eq!(fm.get("c").unwrap(), "sin");
@@ -409,7 +410,11 @@ mod tests {
     #[test]
     fn el_descubrimiento_ignora_lo_que_no_es_skill_y_no_rompe_con_una_rota() {
         let d = temporal("descubrimiento");
-        escribir(&d, "buena", "---\nname: buena\ndescription: ok\n---\ntexto\n");
+        escribir(
+            &d,
+            "buena",
+            "---\nname: buena\ndescription: ok\n---\ntexto\n",
+        );
         escribir(&d, "rota", "---\ndescription: sin nombre\n---\ntexto\n");
         std::fs::write(d.join("README.md"), "no es una skill").unwrap();
         let (skills, errores) = cargar_directorio(&d);
@@ -424,9 +429,21 @@ mod tests {
     fn el_primer_raiz_gana_cuando_hay_dos_skills_del_mismo_nombre() {
         let personal = temporal("personal");
         let proyecto = temporal("proyecto");
-        escribir(&personal, "comun", "---\nname: comun\ndescription: personal\n---\n");
-        escribir(&proyecto, "comun", "---\nname: comun\ndescription: proyecto\n---\n");
-        escribir(&proyecto, "propia", "---\nname: propia\ndescription: solo proyecto\n---\n");
+        escribir(
+            &personal,
+            "comun",
+            "---\nname: comun\ndescription: personal\n---\n",
+        );
+        escribir(
+            &proyecto,
+            "comun",
+            "---\nname: comun\ndescription: proyecto\n---\n",
+        );
+        escribir(
+            &proyecto,
+            "propia",
+            "---\nname: propia\ndescription: solo proyecto\n---\n",
+        );
         let (skills, _) = descubrir(&[personal.clone(), proyecto.clone()]);
         assert_eq!(skills.len(), 2);
         let comun = skills.iter().find(|s| s.nombre == "comun").unwrap();
@@ -441,7 +458,10 @@ mod tests {
         escribir(&d, "guia", "---\nname: guia\ndescription: g\n---\n");
         let s = cargar_fichero(&d.join("guia").join(SKILL_FILE)).unwrap();
         let linea = s.linea_directorio_base();
-        assert!(linea.starts_with("Base directory for this skill: "), "{linea}");
+        assert!(
+            linea.starts_with("Base directory for this skill: "),
+            "{linea}"
+        );
         assert!(linea.contains("guia"), "{linea}");
         let _ = std::fs::remove_dir_all(&d);
     }

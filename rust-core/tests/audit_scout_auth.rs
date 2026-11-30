@@ -29,7 +29,10 @@ fn free_port() -> u16 {
 fn http(port: u16, method: &str, path: &str, token: Option<&str>) -> (u16, String) {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
-    let mut req = format!("{} {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n", method, path, port);
+    let mut req = format!(
+        "{} {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n",
+        method, path, port
+    );
     if let Some(t) = token {
         req.push_str(&format!("X-Seere-Auth-Token: {}\r\n", t));
     }
@@ -65,12 +68,13 @@ fn start_cockpit() -> (u16, String) {
         });
         std::thread::sleep(Duration::from_millis(900));
         // El token vive en <STATE_DIR>/cockpit_token (0600).
-        let tok_path = std::path::PathBuf::from(
-            megadaemon_core::cockpit_server::state_dir(),
-        )
-        .join("cockpit_token");
+        let tok_path = std::path::PathBuf::from(megadaemon_core::cockpit_server::state_dir())
+            .join("cockpit_token");
         let mut token = String::new();
-        println!("[AUTH-BOOT] state_dir = {}", megadaemon_core::cockpit_server::state_dir());
+        println!(
+            "[AUTH-BOOT] state_dir = {}",
+            megadaemon_core::cockpit_server::state_dir()
+        );
         println!("[AUTH-BOOT] tok_path = {}", tok_path.display());
         for _ in 0..25 {
             if let Ok(t) = std::fs::read_to_string(&tok_path) {
@@ -93,7 +97,11 @@ fn start_cockpit() -> (u16, String) {
 fn auth01_arrancar_la_vision_continua_exige_token() {
     let (port, _tok) = start_cockpit();
     let (st, body) = http(port, "GET", "/api/vision_start", None);
-    println!("[AUTH-01] GET /api/vision_start sin token -> {} :: {}", st, &body[..body.len().min(160)]);
+    println!(
+        "[AUTH-01] GET /api/vision_start sin token -> {} :: {}",
+        st,
+        &body[..body.len().min(160)]
+    );
     assert_eq!(
         st, 403,
         "[AUTH-01] DEFECTO: arrancar la visión continua sin token devolvió {} (hilo permanente sin autenticación)",
@@ -108,8 +116,16 @@ fn auth01_arrancar_la_vision_continua_exige_token() {
 fn auth02_memory_freeze_exige_token() {
     let (port, _tok) = start_cockpit();
     let (st, body) = http(port, "GET", "/api/memory_freeze?target=/tmp/x", None);
-    println!("[AUTH-02] GET /api/memory_freeze sin token -> {} :: {}", st, &body[..body.len().min(160)]);
-    assert_eq!(st, 403, "[AUTH-02] DEFECTO: memory_freeze sin token devolvió {}", st);
+    println!(
+        "[AUTH-02] GET /api/memory_freeze sin token -> {} :: {}",
+        st,
+        &body[..body.len().min(160)]
+    );
+    assert_eq!(
+        st, 403,
+        "[AUTH-02] DEFECTO: memory_freeze sin token devolvió {}",
+        st
+    );
 }
 
 // ------------------------------------------------------------------------- //
@@ -119,8 +135,16 @@ fn auth02_memory_freeze_exige_token() {
 fn auth03_el_catalogo_de_proveedores_exige_token() {
     let (port, _tok) = start_cockpit();
     let (st, body) = http(port, "GET", "/api/providers", None);
-    println!("[AUTH-03] GET /api/providers sin token -> {} :: {}", st, &body[..body.len().min(160)]);
-    assert_eq!(st, 403, "[AUTH-03] DEFECTO: catálogo de proveedores sin token devolvió {}", st);
+    println!(
+        "[AUTH-03] GET /api/providers sin token -> {} :: {}",
+        st,
+        &body[..body.len().min(160)]
+    );
+    assert_eq!(
+        st, 403,
+        "[AUTH-03] DEFECTO: catálogo de proveedores sin token devolvió {}",
+        st
+    );
 }
 
 // ------------------------------------------------------------------------- //
@@ -131,7 +155,10 @@ fn auth04_control_el_post_sigue_exigiendo_token() {
     let (port, _tok) = start_cockpit();
     let (st, _) = http(port, "POST", "/api/chat", None);
     println!("[AUTH-04] POST /api/chat sin token -> {}", st);
-    assert_eq!(st, 403, "[AUTH-04] control: POST /api/chat debe seguir exigiendo token");
+    assert_eq!(
+        st, 403,
+        "[AUTH-04] control: POST /api/chat debe seguir exigiendo token"
+    );
 }
 
 // ------------------------------------------------------------------------- //
@@ -140,14 +167,33 @@ fn auth04_control_el_post_sigue_exigiendo_token() {
 #[test]
 fn auth05_con_token_los_endpoints_siguen_funcionando() {
     let (port, tok) = start_cockpit();
-    assert!(!tok.is_empty(), "[AUTH-05] no se pudo leer el token persistente");
+    assert!(
+        !tok.is_empty(),
+        "[AUTH-05] no se pudo leer el token persistente"
+    );
     let (st, body) = http(port, "GET", "/api/vision_start", Some(&tok));
-    println!("[AUTH-05] GET /api/vision_start CON token -> {} :: {}", st, &body[..body.len().min(200)]);
-    assert_eq!(st, 200, "[AUTH-05] con token debe arrancar la visión: {}", st);
+    println!(
+        "[AUTH-05] GET /api/vision_start CON token -> {} :: {}",
+        st,
+        &body[..body.len().min(200)]
+    );
+    assert_eq!(
+        st, 200,
+        "[AUTH-05] con token debe arrancar la visión: {}",
+        st
+    );
     let (st2, _) = http(port, "GET", "/api/vision_stop", Some(&tok));
-    assert_eq!(st2, 200, "[AUTH-05] con token debe poder parar la visión: {}", st2);
+    assert_eq!(
+        st2, 200,
+        "[AUTH-05] con token debe poder parar la visión: {}",
+        st2
+    );
     let (st3, _) = http(port, "GET", "/api/status", Some(&tok));
-    assert_eq!(st3, 200, "[AUTH-05] con token /api/status debe funcionar: {}", st3);
+    assert_eq!(
+        st3, 200,
+        "[AUTH-05] con token /api/status debe funcionar: {}",
+        st3
+    );
 }
 
 // ------------------------------------------------------------------------- //
@@ -157,10 +203,21 @@ fn auth05_con_token_los_endpoints_siguen_funcionando() {
 fn auth06_ningun_endpoint_api_responde_sin_token() {
     let (port, _tok) = start_cockpit();
     let paths = [
-        "/api/ping", "/api/status", "/api/power", "/api/uploads", "/api/brain_status",
-        "/api/npu_status", "/api/vision_status", "/api/npu_bench", "/api/llm_route",
-        "/api/vision_start", "/api/vision_stop", "/api/memory_freeze", "/api/providers",
-        "/api/live_frame", "/api/hex_inspect",
+        "/api/ping",
+        "/api/status",
+        "/api/power",
+        "/api/uploads",
+        "/api/brain_status",
+        "/api/npu_status",
+        "/api/vision_status",
+        "/api/npu_bench",
+        "/api/llm_route",
+        "/api/vision_start",
+        "/api/vision_stop",
+        "/api/memory_freeze",
+        "/api/providers",
+        "/api/live_frame",
+        "/api/hex_inspect",
     ];
     let mut fallos = Vec::new();
     for p in paths {
@@ -169,7 +226,10 @@ fn auth06_ningun_endpoint_api_responde_sin_token() {
             fallos.push(format!("{} -> {}", p, st));
         }
     }
-    println!("[AUTH-06] endpoints que respondieron sin token: {:?}", fallos);
+    println!(
+        "[AUTH-06] endpoints que respondieron sin token: {:?}",
+        fallos
+    );
     assert!(
         fallos.is_empty(),
         "[AUTH-06] DEFECTO (fail-closed roto): {:?} respondieron sin token",
@@ -186,7 +246,10 @@ fn auth07_la_pagina_publica_inyecta_el_token() {
     let (port, tok) = start_cockpit();
     let (st, body) = http(port, "GET", "/", None);
     println!("[AUTH-07] GET / -> {} ({} bytes)", st, body.len());
-    assert_eq!(st, 200, "[AUTH-07] la página principal debe seguir accesible");
+    assert_eq!(
+        st, 200,
+        "[AUTH-07] la página principal debe seguir accesible"
+    );
     assert!(
         body.contains("window.MEGADAEMON_TOKEN"),
         "[AUTH-07] la página debe inyectar el token en window.MEGADAEMON_TOKEN"

@@ -66,8 +66,14 @@ fn run(args: &Value) -> Value {
     let action = args["action"].as_str().unwrap_or("status");
     let host = args["host"].as_str().unwrap_or("127.0.0.1");
     let port = args["port"].as_u64().unwrap_or(5555) as u16;
-    let timeout = Duration::from_secs(args["timeout_secs"].as_u64().unwrap_or(DEFAULT_TIMEOUT_SECS));
-    let max_bytes = args["max_bytes"].as_u64().unwrap_or(DEFAULT_MAX_BYTES as u64) as usize;
+    let timeout = Duration::from_secs(
+        args["timeout_secs"]
+            .as_u64()
+            .unwrap_or(DEFAULT_TIMEOUT_SECS),
+    );
+    let max_bytes = args["max_bytes"]
+        .as_u64()
+        .unwrap_or(DEFAULT_MAX_BYTES as u64) as usize;
 
     let res = match action {
         "status" => status(host, port, timeout),
@@ -81,11 +87,17 @@ fn run(args: &Value) -> Value {
 
     match res {
         Ok(v) => {
-            crate::android::audit("adb", &json!({ "action": action, "host": host, "port": port, "ok": true }));
+            crate::android::audit(
+                "adb",
+                &json!({ "action": action, "host": host, "port": port, "ok": true }),
+            );
             v
         }
         Err(e) => {
-            crate::android::audit("adb", &json!({ "action": action, "host": host, "port": port, "ok": false, "error": e }));
+            crate::android::audit(
+                "adb",
+                &json!({ "action": action, "host": host, "port": port, "ok": false, "error": e }),
+            );
             json!({ "ok": false, "error": e })
         }
     }
@@ -95,13 +107,14 @@ fn run(args: &Value) -> Value {
 fn status(host: &str, port: u16, timeout: Duration) -> Result<Value, String> {
     let adbd = Adbd::new(host, port, timeout);
     let key = adb_client::host_key();
-    let key_path = adb_client::active_host_key_path()
-        .map(|p| p.display().to_string());
+    let key_path = adb_client::active_host_key_path().map(|p| p.display().to_string());
     let (adbd_ok, banner, err) = match adbd.banner() {
         Ok(b) => (true, b, None),
         Err(e) => (false, String::new(), Some(e.to_string())),
     };
-    let server_ok = adb_client::AdbServer::new("127.0.0.1:5037", timeout).devices().is_ok();
+    let server_ok = adb_client::AdbServer::new("127.0.0.1:5037", timeout)
+        .devices()
+        .is_ok();
     Ok(json!({
         "ok": adbd_ok,
         "adbd_ok": adbd_ok,
@@ -118,7 +131,13 @@ fn status(host: &str, port: u16, timeout: Duration) -> Result<Value, String> {
 }
 
 /// `shell`: ejecuta una orden en el dispositivo.
-fn shell(host: &str, port: u16, timeout: Duration, args: &Value, max_bytes: usize) -> Result<Value, String> {
+fn shell(
+    host: &str,
+    port: u16,
+    timeout: Duration,
+    args: &Value,
+    max_bytes: usize,
+) -> Result<Value, String> {
     let cmd = args["command"].as_str().unwrap_or("").trim();
     if cmd.is_empty() {
         return Err("falta 'command' para action=shell".into());
@@ -183,7 +202,13 @@ fn push(host: &str, port: u16, timeout: Duration, args: &Value) -> Result<Value,
 }
 
 /// `pull`: baja un fichero del dispositivo (protocolo SYNC de ADB).
-fn pull(host: &str, port: u16, timeout: Duration, args: &Value, max_bytes: usize) -> Result<Value, String> {
+fn pull(
+    host: &str,
+    port: u16,
+    timeout: Duration,
+    args: &Value,
+    max_bytes: usize,
+) -> Result<Value, String> {
     let src = args["src"].as_str().unwrap_or("");
     let dst = args["dst"].as_str().unwrap_or("");
     if src.is_empty() {

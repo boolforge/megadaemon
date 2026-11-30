@@ -302,8 +302,7 @@ pub fn ruta_plan_externo() -> Option<std::path::PathBuf> {
 ///
 /// Devuelve el número de hooks copiados.
 fn instalar_plan_externo(externo: &std::path::Path) -> Result<usize, String> {
-    let txt = std::fs::read(externo)
-        .map_err(|e| format!("{}: {e}", externo.display()))?;
+    let txt = std::fs::read(externo).map_err(|e| format!("{}: {e}", externo.display()))?;
     let ruta_txt = PathBuf::from(RUTA_PLAN_PAYLOAD);
     if let Some(dir) = ruta_txt.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -319,10 +318,7 @@ fn instalar_plan_externo(externo: &std::path::Path) -> Result<usize, String> {
         // hay ningun secreto) => 0644.
         let _ = std::fs::set_permissions(&ruta_txt, std::fs::Permissions::from_mode(0o644));
     }
-    let hooks = txt
-        .iter()
-        .filter(|b| **b == b'\n')
-        .count();
+    let hooks = txt.iter().filter(|b| **b == b'\n').count();
     // El JSON del state dir: mismo sitio, pero se marca de dónde sale.
     let ruta_json =
         std::path::PathBuf::from(crate::cockpit_server::state_dir()).join("agy/hooks-plan.json");
@@ -607,7 +603,8 @@ mod tests {
 
     #[test]
     fn la_ruta_del_plan_externo_vive_en_el_state_dir() {
-        let p = std::path::PathBuf::from(crate::cockpit_server::state_dir()).join(RUTA_PLAN_EXTERNO);
+        let p =
+            std::path::PathBuf::from(crate::cockpit_server::state_dir()).join(RUTA_PLAN_EXTERNO);
         assert!(p.to_string_lossy().ends_with("agy/hooks-plan-externo.txt"));
     }
 }

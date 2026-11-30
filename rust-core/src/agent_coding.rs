@@ -725,8 +725,8 @@ pub fn resolve_safe_path(
         return Err("path contains null byte".to_string());
     }
 
-    let canon_root = fs::canonicalize(workspace_root)
-        .unwrap_or_else(|_| lexical_normalize(workspace_root));
+    let canon_root =
+        fs::canonicalize(workspace_root).unwrap_or_else(|_| lexical_normalize(workspace_root));
 
     let candidate = {
         let p = Path::new(trimmed);
@@ -851,8 +851,8 @@ pub fn tool_view_file(
         .ok_or_else(|| "missing required string argument 'path'".to_string())?;
     let path = resolve_safe_path(workspace, raw_path, allow_outside)?;
 
-    let bytes = fs::read(&path)
-        .map_err(|e| format!("failed to read '{}': {}", path.display(), e))?;
+    let bytes =
+        fs::read(&path).map_err(|e| format!("failed to read '{}': {}", path.display(), e))?;
     let probe_len = bytes.len().min(4096);
     if bytes[..probe_len].contains(&0) {
         return Err(format!(
@@ -998,7 +998,12 @@ fn build_concise_diff(path: &str, original: &str, updated: &str, count: usize) -
     if omitted > 0 {
         lines.truncate(80);
     }
-    let mut out = format!("Replaced {} occurrence(s) in {}\n{}", count, path, lines.join("\n"));
+    let mut out = format!(
+        "Replaced {} occurrence(s) in {}\n{}",
+        count,
+        path,
+        lines.join("\n")
+    );
     if omitted > 0 {
         out.push_str(&format!("\n...[{} more diff lines omitted]", omitted));
     }
@@ -1181,9 +1186,17 @@ pub fn tool_list_dir(
     }
 
     let total = dirs.len() + files.len();
-    let mut out = format!("Directory: {} ({} entries)\n{}", raw_path, total, lines.join("\n"));
+    let mut out = format!(
+        "Directory: {} ({} entries)\n{}",
+        raw_path,
+        total,
+        lines.join("\n")
+    );
     if total > LIST_DIR_MAX_ENTRIES {
-        out.push_str(&format!("\n[showing first {} of {} entries]", LIST_DIR_MAX_ENTRIES, total));
+        out.push_str(&format!(
+            "\n[showing first {} of {} entries]",
+            LIST_DIR_MAX_ENTRIES, total
+        ));
     }
     Ok(out)
 }
@@ -1309,7 +1322,12 @@ pub fn tool_antigravity(args: &Value) -> Result<String, String> {
         .and_then(|v| v.as_str())
         .unwrap_or("status")
         .to_string();
-    let sget = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let sget = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let out: Value = match action.as_str() {
         "status" => br.agent_status().map_err(|e| e.to_string())?,
         "catalog" | "models" => {
@@ -1400,76 +1418,94 @@ pub fn dispatch_tool(
     );
     let audit_db = Path::new(&crate::cockpit_server::state_dir()).join("megadaemon_audit.db");
 
-    let res = crate::tool_policy::invoke_with_policy(&ctx, name, args, Some(&audit_db), || match name {
-        "view_file" => tool_view_file(workspace, allow_outside, args),
-        "replace_file_content" => {
-            let mut out = tool_replace_file_content(workspace, allow_outside, args)?;
-            if let Some(raw_path) = args.get("path").and_then(Value::as_str) {
-                if raw_path.ends_with(".rs") {
-                    if let Ok(p) = resolve_safe_path(workspace, raw_path, allow_outside) {
-                        if let Ok(ast) = crate::code_ast::analyze_file(&p) {
-                            if ast.ok {
-                                out.push_str(&format!("\n[AST CHECK: OK ({} symbols)]", ast.symbol_count));
-                            } else {
-                                out.push_str(&format!("\n[AST SYNTAX WARNING: {} error(s): {:?}]", ast.error_count, ast.errors));
+    let res =
+        crate::tool_policy::invoke_with_policy(&ctx, name, args, Some(&audit_db), || match name {
+            "view_file" => tool_view_file(workspace, allow_outside, args),
+            "replace_file_content" => {
+                let mut out = tool_replace_file_content(workspace, allow_outside, args)?;
+                if let Some(raw_path) = args.get("path").and_then(Value::as_str) {
+                    if raw_path.ends_with(".rs") {
+                        if let Ok(p) = resolve_safe_path(workspace, raw_path, allow_outside) {
+                            if let Ok(ast) = crate::code_ast::analyze_file(&p) {
+                                if ast.ok {
+                                    out.push_str(&format!(
+                                        "\n[AST CHECK: OK ({} symbols)]",
+                                        ast.symbol_count
+                                    ));
+                                } else {
+                                    out.push_str(&format!(
+                                        "\n[AST SYNTAX WARNING: {} error(s): {:?}]",
+                                        ast.error_count, ast.errors
+                                    ));
+                                }
                             }
                         }
                     }
                 }
+                Ok(out)
             }
-            Ok(out)
-        }
-        "write_to_file" => {
-            let mut out = tool_write_to_file(workspace, allow_outside, args)?;
-            if let Some(raw_path) = args.get("path").and_then(Value::as_str) {
-                if raw_path.ends_with(".rs") {
-                    if let Ok(p) = resolve_safe_path(workspace, raw_path, allow_outside) {
-                        if let Ok(ast) = crate::code_ast::analyze_file(&p) {
-                            if ast.ok {
-                                out.push_str(&format!("\n[AST CHECK: OK ({} symbols)]", ast.symbol_count));
-                            } else {
-                                out.push_str(&format!("\n[AST SYNTAX WARNING: {} error(s): {:?}]", ast.error_count, ast.errors));
+            "write_to_file" => {
+                let mut out = tool_write_to_file(workspace, allow_outside, args)?;
+                if let Some(raw_path) = args.get("path").and_then(Value::as_str) {
+                    if raw_path.ends_with(".rs") {
+                        if let Ok(p) = resolve_safe_path(workspace, raw_path, allow_outside) {
+                            if let Ok(ast) = crate::code_ast::analyze_file(&p) {
+                                if ast.ok {
+                                    out.push_str(&format!(
+                                        "\n[AST CHECK: OK ({} symbols)]",
+                                        ast.symbol_count
+                                    ));
+                                } else {
+                                    out.push_str(&format!(
+                                        "\n[AST SYNTAX WARNING: {} error(s): {:?}]",
+                                        ast.error_count, ast.errors
+                                    ));
+                                }
                             }
                         }
                     }
                 }
+                Ok(out)
             }
-            Ok(out)
-        }
-        "search_code" => tool_search_code(workspace, allow_outside, args),
-        "list_dir" => tool_list_dir(workspace, allow_outside, args),
-        "run_command" => tool_run_command(workspace, allow_outside, args),
-        "antigravity" => tool_antigravity(args),
-        "ast_symbols" => {
-            let raw_path = args
-                .get("path")
-                .and_then(Value::as_str)
-                .ok_or_else(|| "missing required string argument 'path'".to_string())?;
-            let path = resolve_safe_path(workspace, raw_path, allow_outside)?;
-            let rep = crate::code_ast::analyze_file(&path)?;
-            Ok(serde_json::to_string_pretty(&rep).unwrap_or_default())
-        }
-        "rhai_eval" => {
-            let script = args
-                .get("script")
-                .and_then(Value::as_str)
-                .ok_or_else(|| "missing required string argument 'script'".to_string())?;
-            let max_ops = args.get("max_ops").and_then(Value::as_u64).unwrap_or(50_000);
-            let rep = crate::script_sandbox::eval_sandboxed(script, max_ops);
-            Ok(serde_json::to_string_pretty(&rep).unwrap_or_default())
-        }
-        "megadaemon_tool" => match args.get("tool_name").and_then(Value::as_str) {
-            Some(tname) if !tname.trim().is_empty() => {
-                let targs = args.get("arguments").cloned().unwrap_or_else(|| json!({}));
-                match crate::mcp_ext::dispatch(tname, &targs) {
-                    Some(v) => Ok(serde_json::to_string_pretty(&v).unwrap_or_else(|_| v.to_string())),
-                    None => Err(format!("unknown MegaDaemon MCP tool '{}'", tname)),
+            "search_code" => tool_search_code(workspace, allow_outside, args),
+            "list_dir" => tool_list_dir(workspace, allow_outside, args),
+            "run_command" => tool_run_command(workspace, allow_outside, args),
+            "antigravity" => tool_antigravity(args),
+            "ast_symbols" => {
+                let raw_path = args
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing required string argument 'path'".to_string())?;
+                let path = resolve_safe_path(workspace, raw_path, allow_outside)?;
+                let rep = crate::code_ast::analyze_file(&path)?;
+                Ok(serde_json::to_string_pretty(&rep).unwrap_or_default())
+            }
+            "rhai_eval" => {
+                let script = args
+                    .get("script")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing required string argument 'script'".to_string())?;
+                let max_ops = args
+                    .get("max_ops")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(50_000);
+                let rep = crate::script_sandbox::eval_sandboxed(script, max_ops);
+                Ok(serde_json::to_string_pretty(&rep).unwrap_or_default())
+            }
+            "megadaemon_tool" => match args.get("tool_name").and_then(Value::as_str) {
+                Some(tname) if !tname.trim().is_empty() => {
+                    let targs = args.get("arguments").cloned().unwrap_or_else(|| json!({}));
+                    match crate::mcp_ext::dispatch(tname, &targs) {
+                        Some(v) => {
+                            Ok(serde_json::to_string_pretty(&v).unwrap_or_else(|_| v.to_string()))
+                        }
+                        None => Err(format!("unknown MegaDaemon MCP tool '{}'", tname)),
+                    }
                 }
-            }
-            _ => Err("missing required string 'tool_name'".to_string()),
-        },
-        other => Err(format!("unknown tool '{}'", other)),
-    });
+                _ => Err("missing required string 'tool_name'".to_string()),
+            },
+            other => Err(format!("unknown tool '{}'", other)),
+        });
 
     match res {
         Ok(output) => ToolExecResult { ok: true, output },
@@ -1606,15 +1642,12 @@ pub fn call_provider_messages_with(
         })?;
 
     let status = resp.status().as_u16();
-    let text = resp
-        .into_body()
-        .read_to_string()
-        .map_err(|e| {
-            crate::providers::redact_secret(
-                &format!("HTTP body read error ({}): {}", provider.id, e),
-                &api_key,
-            )
-        })?;
+    let text = resp.into_body().read_to_string().map_err(|e| {
+        crate::providers::redact_secret(
+            &format!("HTTP body read error ({}): {}", provider.id, e),
+            &api_key,
+        )
+    })?;
 
     if status >= 400 {
         let detail = serde_json::from_str::<Value>(text.trim())
@@ -1871,7 +1904,11 @@ impl LiveVaultBackend {
                 Role::Assistant => "ASSISTANT",
                 Role::Tool => "TOOL",
             };
-            prompt.push_str(&format!("[{}]\n{}\n\n", tag, truncate_utf8_prefix(&m.content, 1200)));
+            prompt.push_str(&format!(
+                "[{}]\n{}\n\n",
+                tag,
+                truncate_utf8_prefix(&m.content, 1200)
+            ));
         }
 
         let (_, pol) = crate::power_policy::current_policy();
@@ -2233,7 +2270,10 @@ pub fn run_coding_session_with_store(
     }
 
     if !completed && error.is_none() {
-        error = Some(format!("reached max_turns ({}) without final answer", max_turns));
+        error = Some(format!(
+            "reached max_turns ({}) without final answer",
+            max_turns
+        ));
     }
 
     let mut files_modified: Vec<String> = modified_set.into_iter().collect();
@@ -2537,8 +2577,12 @@ mod tests {
     fn test_session_store_jsonl_roundtrip_and_compaction() {
         let ws = TempWorkspace::new("session");
         let mut store = SessionStore::with_base_dir(ws.path(), "sess-01");
-        store.push_and_persist(ChatMessage::system("SYSTEM PROMPT")).unwrap();
-        store.push_and_persist(ChatMessage::user("Fix the bug")).unwrap();
+        store
+            .push_and_persist(ChatMessage::system("SYSTEM PROMPT"))
+            .unwrap();
+        store
+            .push_and_persist(ChatMessage::user("Fix the bug"))
+            .unwrap();
         for i in 0..8 {
             store
                 .push_and_persist(ChatMessage::assistant_with_tools(
@@ -2786,12 +2830,7 @@ mod tests {
         assert!(ast.ok);
         assert!(ast.output.contains("greet"));
 
-        let rhai = dispatch_tool(
-            "rhai_eval",
-            &json!({ "script": "6 * 7" }),
-            ws.path(),
-            false,
-        );
+        let rhai = dispatch_tool("rhai_eval", &json!({ "script": "6 * 7" }), ws.path(), false);
         assert!(rhai.ok);
         assert!(rhai.output.contains("\"value\": \"42\""));
     }

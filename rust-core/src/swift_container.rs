@@ -92,13 +92,8 @@ pub fn leer_cabecera(bytes: &[u8]) -> Result<Cabecera, String> {
     let layout = swift_archive::sba1_detectar(bytes)
         .ok_or_else(|| "no es un contenedor Swift Backup (sin magic SBA1)".to_string())?;
     let informe = swift_archive::parse_header(bytes, &layout)?;
-    let get = |n: &str| -> Option<u64> {
-        informe
-            .fields
-            .iter()
-            .find(|f| f.name == n)
-            .map(|f| f.value)
-    };
+    let get =
+        |n: &str| -> Option<u64> { informe.fields.iter().find(|f| f.name == n).map(|f| f.value) };
     let need = |n: &str| -> Result<u64, String> {
         get(n).ok_or_else(|| format!("la cabecera no tiene el campo {n}"))
     };
@@ -357,7 +352,9 @@ fn leer_metadatos(bytes: &[u8], pos: usize) -> Result<Metadatos, String> {
         bytes[pos + 15],
     ]) as usize;
     if header_size < 16 {
-        return Err(format!("headerSize de metadatos inverosímil: {header_size}"));
+        return Err(format!(
+            "headerSize de metadatos inverosímil: {header_size}"
+        ));
     }
     let ini = pos + header_size;
     if ini + len_json > bytes.len() {
@@ -459,11 +456,18 @@ pub fn buscar_clave(bytes: &[u8], passphrase: &str) -> Result<Clave, String> {
             ))
         }
     };
-    if let (Some(spec), Some(tag)) = (layout.key_check.as_mut(), swift_archive::key_check_tag(metodo)) {
+    if let (Some(spec), Some(tag)) = (
+        layout.key_check.as_mut(),
+        swift_archive::key_check_tag(metodo),
+    ) {
         spec.tag = tag.to_string();
     }
     // Disposiciones de los bloques: las 6 permutaciones (las prueba el repo).
-    let n_permutaciones = if layout.key_check.as_ref().map(|s| s.probar_permutaciones).unwrap_or(false)
+    let n_permutaciones = if layout
+        .key_check
+        .as_ref()
+        .map(|s| s.probar_permutaciones)
+        .unwrap_or(false)
     {
         6
     } else {
@@ -660,9 +664,10 @@ pub fn round_trip(bytes: &[u8], passphrase: &str) -> Result<RoundTrip, String> {
         pasos.push(Paso {
             paso: "descifrado".into(),
             ok: false,
-            detalle: "el AEAD por trozos de Swift Backup (AEGIS-256) no está replicado en el repo: \
+            detalle:
+                "el AEAD por trozos de Swift Backup (AEGIS-256) no está replicado en el repo: \
                       la derivación de nonce/AAD es nativa => el payload no se puede abrir todavía"
-                .into(),
+                    .into(),
         });
     } else {
         pasos.push(Paso {
@@ -707,8 +712,8 @@ pub fn leer_passphrase() -> Result<String, String> {
 
 /// Lee la passphrase de un fichero (0600, fuera del repo).
 pub fn leer_passphrase_de(ruta: &Path) -> Result<String, String> {
-    let meta = std::fs::metadata(ruta)
-        .map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
+    let meta =
+        std::fs::metadata(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -758,7 +763,10 @@ pub fn dispatch_mcp(name: &str, args: &Value) -> Option<Value> {
         return None;
     }
     let s = |k: &str| -> String {
-        args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string()
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
     };
     let accion = s("action");
     let fichero = s("file");

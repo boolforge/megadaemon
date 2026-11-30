@@ -377,7 +377,11 @@ pub fn parse_ddb_ir(data: &[u8], header: &DDBHeader) -> Result<DDBDocument, Stri
     let is_le = header.endianness == "little";
     let is_spanish = header.language == "es";
     let base = header.base_address;
-    let dialect = if header.major_version == 1 { "v1" } else { "v2" };
+    let dialect = if header.major_version == 1 {
+        "v1"
+    } else {
+        "v2"
+    };
 
     // Compute SHA-256 of payload
     let mut hasher = Sha256::new();
@@ -409,17 +413,25 @@ pub fn parse_ddb_ir(data: &[u8], header: &DDBHeader) -> Result<DDBDocument, Stri
     for entry in &vocabulary {
         match entry.word_type {
             VocabWordType::Verb => {
-                verb_map.entry(entry.word_id).or_insert_with(|| entry.word.clone());
+                verb_map
+                    .entry(entry.word_id)
+                    .or_insert_with(|| entry.word.clone());
             }
             VocabWordType::Noun => {
-                noun_map.entry(entry.word_id).or_insert_with(|| entry.word.clone());
+                noun_map
+                    .entry(entry.word_id)
+                    .or_insert_with(|| entry.word.clone());
                 // In DAAD, nouns with id < 20 can also act as convertible verbs
                 if entry.word_id < 20 {
-                    verb_map.entry(entry.word_id).or_insert_with(|| entry.word.clone());
+                    verb_map
+                        .entry(entry.word_id)
+                        .or_insert_with(|| entry.word.clone());
                 }
             }
             VocabWordType::Adjective => {
-                adj_map.entry(entry.word_id).or_insert_with(|| entry.word.clone());
+                adj_map
+                    .entry(entry.word_id)
+                    .or_insert_with(|| entry.word.clone());
             }
             _ => {}
         }
@@ -549,8 +561,8 @@ pub fn parse_ddb_ir(data: &[u8], header: &DDBHeader) -> Result<DDBDocument, Stri
             .and_then(|base_off| data.get(base_off + idx).copied())
             .unwrap_or(0);
 
-        let extended_attributes = obj_ext_attrs_off
-            .and_then(|base_off| read_word(data, base_off + idx * 2, is_le));
+        let extended_attributes =
+            obj_ext_attrs_off.and_then(|base_off| read_word(data, base_off + idx * 2, is_le));
 
         let (noun_id, adjective_id) = obj_words_off
             .and_then(|base_off| {
@@ -617,7 +629,8 @@ pub fn parse_ddb_ir(data: &[u8], header: &DDBHeader) -> Result<DDBDocument, Stri
             let condact_addr = read_word(data, pos + 2, is_le).unwrap_or(0);
             let condact_offset = resolve_pointer(condact_addr, base, data.len()).unwrap_or(0);
             let condacts = if condact_offset > 0 && condact_offset < data.len() {
-                let (disasm, _) = CondActDisassembler::disassemble_stream(data, condact_offset, dialect);
+                let (disasm, _) =
+                    CondActDisassembler::disassemble_stream(data, condact_offset, dialect);
                 disasm
             } else {
                 Vec::new()
@@ -1294,7 +1307,11 @@ fn scan_structural_markers(data: &[u8]) -> Vec<String> {
 
     let mut found = Vec::new();
     for &(label, needle) in needles {
-        let matched = if label == "DOS-MZ" || label == "Amiga-Hunk" || label == "AtariST-PRG" || label == "PLUS3DOS" {
+        let matched = if label == "DOS-MZ"
+            || label == "Amiga-Hunk"
+            || label == "AtariST-PRG"
+            || label == "PLUS3DOS"
+        {
             scan_slice.starts_with(needle)
         } else {
             contains_case_insensitive(scan_slice, needle)
@@ -1544,7 +1561,10 @@ mod tests {
         assert_eq!(doc.locations.len(), 2);
         assert_eq!(doc.locations[0].description, "A dark room.");
         assert_eq!(doc.locations[0].connections.len(), 1);
-        assert_eq!(doc.locations[0].connections[0].verb_word.as_deref(), Some("NORTH"));
+        assert_eq!(
+            doc.locations[0].connections[0].verb_word.as_deref(),
+            Some("NORTH")
+        );
         assert_eq!(doc.locations[0].connections[0].destination, 1);
 
         assert_eq!(doc.objects.len(), 1);
@@ -1558,7 +1578,10 @@ mod tests {
 
         assert_eq!(doc.processes.len(), 1);
         assert_eq!(doc.processes[0].entries.len(), 1);
-        assert_eq!(doc.processes[0].entries[0].verb_word.as_deref(), Some("NORTH"));
+        assert_eq!(
+            doc.processes[0].entries[0].verb_word.as_deref(),
+            Some("NORTH")
+        );
         assert_eq!(doc.processes[0].entries[0].condacts.len(), 2);
         assert_eq!(doc.processes[0].entries[0].condacts[0].name, "MESSAGE");
         assert_eq!(doc.processes[0].entries[0].condacts[1].name, "DONE");
@@ -1569,12 +1592,16 @@ mod tests {
         let fake_bin = b"MZ\x90\x00some PCDAAD v2 runtime bytes";
         let report = fingerprint_binary(fake_bin, "custom_runner.exe");
         assert!(!report.is_ddb);
-        let m = report.interpreter_match.expect("should match PCDAAD marker");
+        let m = report
+            .interpreter_match
+            .expect("should match PCDAAD marker");
         assert_eq!(m.profile_id, "daad-dos-pcdaad-community");
         assert_eq!(m.match_kind, "marker");
 
         let report2 = fingerprint_binary(b"dummy z80 binary", "DS48IS.P3F");
-        let m2 = report2.interpreter_match.expect("should match DS48IS filename");
+        let m2 = report2
+            .interpreter_match
+            .expect("should match DS48IS filename");
         assert_eq!(m2.profile_id, "daad-zx-ds48is-official");
         assert_eq!(m2.confidence, "strong");
         assert_eq!(m2.language.as_deref(), Some("es"));

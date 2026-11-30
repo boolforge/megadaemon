@@ -104,7 +104,9 @@ impl Entrada {
     /// El id de la petición a la que responde (si lo hay).
     pub fn id(&self) -> Option<&Value> {
         match self {
-            Entrada::Solicitud(m) | Entrada::Notificacion(m) | Entrada::Respuesta(m) => m.id.as_ref(),
+            Entrada::Solicitud(m) | Entrada::Notificacion(m) | Entrada::Respuesta(m) => {
+                m.id.as_ref()
+            }
         }
     }
 
@@ -148,9 +150,8 @@ pub fn parsear(linea: &str) -> Result<Entrada, ErrorRpc> {
             "framing LSP no soportado: ACP usa una línea por mensaje",
         ));
     }
-    let v: Value = serde_json::from_str(t).map_err(|e| {
-        ErrorRpc::nuevo(codigo::PARSE_ERROR, format!("JSON inválido: {}", e))
-    })?;
+    let v: Value = serde_json::from_str(t)
+        .map_err(|e| ErrorRpc::nuevo(codigo::PARSE_ERROR, format!("JSON inválido: {}", e)))?;
     parsear_valor(&v)
 }
 
@@ -163,11 +164,15 @@ pub fn parsear_valor(v: &Value) -> Result<Entrada, ErrorRpc> {
     if jsonrpc != VERSION_JSONRPC {
         return Err(ErrorRpc::nuevo(
             codigo::INVALID_REQUEST,
-            format!("jsonrpc debe ser \"{}\" (venía \"{}\")", VERSION_JSONRPC, jsonrpc),
+            format!(
+                "jsonrpc debe ser \"{}\" (venía \"{}\")",
+                VERSION_JSONRPC, jsonrpc
+            ),
         ));
     }
-    let m: Mensaje = serde_json::from_value(v.clone())
-        .map_err(|e| ErrorRpc::nuevo(codigo::INVALID_REQUEST, format!("mensaje inválido: {}", e)))?;
+    let m: Mensaje = serde_json::from_value(v.clone()).map_err(|e| {
+        ErrorRpc::nuevo(codigo::INVALID_REQUEST, format!("mensaje inválido: {}", e))
+    })?;
     if let Some(e) = &m.error {
         return Ok(Entrada::Respuesta(Mensaje {
             jsonrpc: VERSION_JSONRPC.to_string(),
@@ -421,7 +426,10 @@ mod tests {
 
     #[test]
     fn la_respuesta_de_error_conserva_el_id() {
-        let m = respuesta_error(Some(json!(9)), ErrorRpc::nuevo(codigo::METHOD_NOT_FOUND, "nope"));
+        let m = respuesta_error(
+            Some(json!(9)),
+            ErrorRpc::nuevo(codigo::METHOD_NOT_FOUND, "nope"),
+        );
         let e = parsear(enmarcar(&m).trim_end()).unwrap();
         assert!(e.es_error());
         assert_eq!(e.id(), Some(&json!(9)));

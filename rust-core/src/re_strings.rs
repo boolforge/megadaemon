@@ -318,7 +318,11 @@ mod tests {
         assert_eq!(todos.len(), 2);
         assert_eq!(todos[0].offset, 0);
         assert_eq!(todos[1].offset, 8);
-        assert_eq!(extract_ascii(datos, 4, 1).len(), 1, "el limite acota la salida");
+        assert_eq!(
+            extract_ascii(datos, 4, 1).len(),
+            1,
+            "el limite acota la salida"
+        );
     }
 
     #[test]
@@ -338,7 +342,10 @@ mod tests {
         let hits = extract_utf16le(&datos, 2, 0);
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].text, "ABC");
-        assert_eq!(hits[0].length, 6, "la longitud es en BYTES, no en caracteres");
+        assert_eq!(
+            hits[0].length, 6,
+            "la longitud es en BYTES, no en caracteres"
+        );
         assert_eq!(hits[0].encoding, StrEncoding::Utf16Le);
         assert_eq!(hits[0].offset, 0);
     }
@@ -364,7 +371,10 @@ mod tests {
         assert_eq!(hits[1].offset, 10, "el UTF-16 empieza en su primer byte");
         assert_eq!(hits[1].text, "UT");
         assert_eq!(hits[1].encoding, StrEncoding::Utf16Le);
-        assert!(hits[0].offset < hits[1].offset, "vienen ordenados por offset");
+        assert!(
+            hits[0].offset < hits[1].offset,
+            "vienen ordenados por offset"
+        );
     }
 
     #[test]

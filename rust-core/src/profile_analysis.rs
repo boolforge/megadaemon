@@ -55,15 +55,15 @@ const STOPWORDS_ES: &[&str] = &[
     "el", "ella", "ellas", "ello", "ellos", "en", "entre", "era", "eran", "eras", "eres", "es",
     "esa", "esas", "ese", "eso", "esos", "esta", "estaba", "estaban", "estado", "estan", "estar",
     "estas", "este", "esto", "estos", "estoy", "fue", "fueron", "fui", "ha", "habia", "han",
-    "hasta", "hay", "hace", "hacen", "hacia", "la", "las", "le", "les", "lo", "los", "mas",
-    "me", "mi", "mis", "mucho", "muy", "nada", "ni", "no", "nos", "nosotros", "nuestra",
-    "nuestro", "nunca", "o", "os", "otra", "otro", "para", "pero", "poco", "por", "porque",
-    "puede", "pueden", "pues", "que", "quien", "quienes", "se", "segun", "ser", "si", "sido",
-    "siempre", "sin", "sobre", "sois", "solo", "son", "soy", "su", "sus", "tal", "tambien",
-    "tampoco", "tan", "tanto", "te", "tenemos", "tener", "tengo", "ti", "tiene", "tienen",
-    "toda", "todas", "todo", "todos", "tras", "tu", "tus", "un", "una", "uno", "unos", "usted",
-    "va", "vamos", "van", "ver", "vez", "y", "ya", "yo", "cosa", "cosas", "gente", "sirve",
-    "usar", "usando", "puedes", "podemos", "decir", "dije", "tampoco", "vez", "vez",
+    "hasta", "hay", "hace", "hacen", "hacia", "la", "las", "le", "les", "lo", "los", "mas", "me",
+    "mi", "mis", "mucho", "muy", "nada", "ni", "no", "nos", "nosotros", "nuestra", "nuestro",
+    "nunca", "o", "os", "otra", "otro", "para", "pero", "poco", "por", "porque", "puede", "pueden",
+    "pues", "que", "quien", "quienes", "se", "segun", "ser", "si", "sido", "siempre", "sin",
+    "sobre", "sois", "solo", "son", "soy", "su", "sus", "tal", "tambien", "tampoco", "tan",
+    "tanto", "te", "tenemos", "tener", "tengo", "ti", "tiene", "tienen", "toda", "todas", "todo",
+    "todos", "tras", "tu", "tus", "un", "una", "uno", "unos", "usted", "va", "vamos", "van", "ver",
+    "vez", "y", "ya", "yo", "cosa", "cosas", "gente", "sirve", "usar", "usando", "puedes",
+    "podemos", "decir", "dije", "tampoco", "vez", "vez",
 ];
 
 /// Palabras vacías en inglés: artículos, preposiciones, pronombres, auxiliares
@@ -73,31 +73,229 @@ const STOPWORDS_ES: &[&str] = &[
 /// texto en inglés (código, logs, documentación pegada) y, si se colaran
 /// "to", "is", "of", "in"… el ranking de intereses sería basura.
 const STOPWORDS_EN: &[&str] = &[
-    "a", "about", "above", "after", "again", "against", "all", "also", "am", "an", "and", "any",
-    "are", "as", "at", "be", "because", "been", "before", "being", "below", "between", "both",
-    "but", "by", "can", "cannot", "could", "did", "do", "does", "doing", "done", "down", "during",
-    "each", "either", "else", "enough", "even", "ever", "every", "few", "for", "from", "further",
-    "get", "gets", "getting", "give", "given", "go", "goes", "going", "gonna", "got", "had", "has",
-    "have", "having", "he", "her", "here", "hers", "herself", "him", "himself", "his", "how",
-    "however", "i", "if", "in", "into", "is", "it", "its", "itself", "just", "know", "like", "made",
-    "make", "makes", "making", "many", "may", "me", "might", "mine", "more", "most", "much", "must",
-    "my", "myself", "need", "needs", "neither", "never", "new", "no", "nor", "not", "now", "of",
-    "off", "on", "once", "one", "only", "or", "other", "others", "ought", "our", "ours", "out",
-    "over", "own", "perhaps", "quite", "really", "same", "say", "says", "see", "seen", "several",
-    "shall", "she", "should", "so", "some", "such", "than", "that", "the", "their", "theirs",
-    "them", "themselves", "then", "there", "these", "they", "thing", "things", "this", "those",
-    "though", "through", "thus", "to", "too", "under", "until", "up", "upon", "us", "use", "used",
-    "using", "very", "want", "was", "way", "we", "well", "were", "what", "when", "where", "whether",
-    "which", "while", "who", "whom", "whose", "why", "will", "with", "within", "without", "would",
-    "yes", "yet", "you", "your", "yours", "yourself",
+    "a",
+    "about",
+    "above",
+    "after",
+    "again",
+    "against",
+    "all",
+    "also",
+    "am",
+    "an",
+    "and",
+    "any",
+    "are",
+    "as",
+    "at",
+    "be",
+    "because",
+    "been",
+    "before",
+    "being",
+    "below",
+    "between",
+    "both",
+    "but",
+    "by",
+    "can",
+    "cannot",
+    "could",
+    "did",
+    "do",
+    "does",
+    "doing",
+    "done",
+    "down",
+    "during",
+    "each",
+    "either",
+    "else",
+    "enough",
+    "even",
+    "ever",
+    "every",
+    "few",
+    "for",
+    "from",
+    "further",
+    "get",
+    "gets",
+    "getting",
+    "give",
+    "given",
+    "go",
+    "goes",
+    "going",
+    "gonna",
+    "got",
+    "had",
+    "has",
+    "have",
+    "having",
+    "he",
+    "her",
+    "here",
+    "hers",
+    "herself",
+    "him",
+    "himself",
+    "his",
+    "how",
+    "however",
+    "i",
+    "if",
+    "in",
+    "into",
+    "is",
+    "it",
+    "its",
+    "itself",
+    "just",
+    "know",
+    "like",
+    "made",
+    "make",
+    "makes",
+    "making",
+    "many",
+    "may",
+    "me",
+    "might",
+    "mine",
+    "more",
+    "most",
+    "much",
+    "must",
+    "my",
+    "myself",
+    "need",
+    "needs",
+    "neither",
+    "never",
+    "new",
+    "no",
+    "nor",
+    "not",
+    "now",
+    "of",
+    "off",
+    "on",
+    "once",
+    "one",
+    "only",
+    "or",
+    "other",
+    "others",
+    "ought",
+    "our",
+    "ours",
+    "out",
+    "over",
+    "own",
+    "perhaps",
+    "quite",
+    "really",
+    "same",
+    "say",
+    "says",
+    "see",
+    "seen",
+    "several",
+    "shall",
+    "she",
+    "should",
+    "so",
+    "some",
+    "such",
+    "than",
+    "that",
+    "the",
+    "their",
+    "theirs",
+    "them",
+    "themselves",
+    "then",
+    "there",
+    "these",
+    "they",
+    "thing",
+    "things",
+    "this",
+    "those",
+    "though",
+    "through",
+    "thus",
+    "to",
+    "too",
+    "under",
+    "until",
+    "up",
+    "upon",
+    "us",
+    "use",
+    "used",
+    "using",
+    "very",
+    "want",
+    "was",
+    "way",
+    "we",
+    "well",
+    "were",
+    "what",
+    "when",
+    "where",
+    "whether",
+    "which",
+    "while",
+    "who",
+    "whom",
+    "whose",
+    "why",
+    "will",
+    "with",
+    "within",
+    "without",
+    "would",
+    "yes",
+    "yet",
+    "you",
+    "your",
+    "yours",
+    "yourself",
 ];
 
 /// Términos de interfaz y cortesía: ruido habitual del chat (saludos, roles,
 /// confirmaciones) que no debe contar como interés del usuario.
 const UI_TERMS: &[&str] = &[
-    "hola", "buenas", "buenos", "buen", "gracias", "vale", "claro", "excelente", "genial",
-    "assistant", "user", "usuario", "sistema", "system", "prompt", "comando", "hey", "hi",
-    "hello", "thanks", "thank", "please", "yes", "sure", "right", "correct", "nada",
+    "hola",
+    "buenas",
+    "buenos",
+    "buen",
+    "gracias",
+    "vale",
+    "claro",
+    "excelente",
+    "genial",
+    "assistant",
+    "user",
+    "usuario",
+    "sistema",
+    "system",
+    "prompt",
+    "comando",
+    "hey",
+    "hi",
+    "hello",
+    "thanks",
+    "thank",
+    "please",
+    "yes",
+    "sure",
+    "right",
+    "correct",
+    "nada",
 ];
 
 /// Conjunto completo de palabras vacías (ES + EN + UI).
@@ -158,7 +356,9 @@ fn raw_words(s: &str) -> Vec<String> {
 
 /// ¿El token es sólo un número (o un número con separadores)?
 fn is_numberish(t: &str) -> bool {
-    !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',' || c == '.')
+    !t.is_empty()
+        && t.chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == ',' || c == '.')
 }
 
 /// Léxico genérico que NO describe un interés: verbos sin contenido ("hacer",
@@ -168,34 +368,202 @@ fn is_numberish(t: &str) -> bool {
 /// logro y bloqueo sí necesitan esas palabras para ser detectados.
 const GENERIC_TERMS: &[&str] = &[
     // verbos y sustantivos genéricos en español (forma normalizada, sin acentos)
-    "arreglar", "arreglado", "revisar", "revision", "mejorar", "hacer", "hecho",
-    "dejar", "dejarlo", "dejo", "poder", "puede", "puedo", "tengo", "tener",
-    "tengo que", "doy", "dar", "poner", "puesto", "sacar", "cambiar", "anadir",
-    "anadir", "borrar", "mover", "abrir", "cerrar", "leer", "escribir", "buscar",
-    "encontrar", "empezar", "empece", "terminar", "termine", "continuar", "parar",
-    "ayudar", "ayuda", "necesitar", "necesito", "querer", "quiero", "saber",
-    "entender", "explicar", "decir", "digo", "trabajar", "trabajo", "probar",
-    "intentar", "configurar", "instalar", "descargar", "compilar", "ejecutar",
-    "solucionar", "solucionado", "funciona", "funcionando", "funciono", "error",
-    "errores", "falla", "fallo", "fallos", "problema", "problemas", "imposible",
-    "cosa", "cosas", "manera", "modo", "forma", "parte", "partes", "vez", "veces",
-    "ahora", "hoy", "ayer", "manana", "luego", "entonces", "tambien", "ademas",
-    "despues", "todavia", "queda", "quedo", "debe", "debo", "sigo", "vuelvo",
-    "vale", "guiate", "ayudame", "favor", "cosa", "punto", "puntos", "nivel",
-    "gente", "mundo", "vida", "tiempo", "veces", "momento", "sitio",
+    "arreglar",
+    "arreglado",
+    "revisar",
+    "revision",
+    "mejorar",
+    "hacer",
+    "hecho",
+    "dejar",
+    "dejarlo",
+    "dejo",
+    "poder",
+    "puede",
+    "puedo",
+    "tengo",
+    "tener",
+    "tengo que",
+    "doy",
+    "dar",
+    "poner",
+    "puesto",
+    "sacar",
+    "cambiar",
+    "anadir",
+    "anadir",
+    "borrar",
+    "mover",
+    "abrir",
+    "cerrar",
+    "leer",
+    "escribir",
+    "buscar",
+    "encontrar",
+    "empezar",
+    "empece",
+    "terminar",
+    "termine",
+    "continuar",
+    "parar",
+    "ayudar",
+    "ayuda",
+    "necesitar",
+    "necesito",
+    "querer",
+    "quiero",
+    "saber",
+    "entender",
+    "explicar",
+    "decir",
+    "digo",
+    "trabajar",
+    "trabajo",
+    "probar",
+    "intentar",
+    "configurar",
+    "instalar",
+    "descargar",
+    "compilar",
+    "ejecutar",
+    "solucionar",
+    "solucionado",
+    "funciona",
+    "funcionando",
+    "funciono",
+    "error",
+    "errores",
+    "falla",
+    "fallo",
+    "fallos",
+    "problema",
+    "problemas",
+    "imposible",
+    "cosa",
+    "cosas",
+    "manera",
+    "modo",
+    "forma",
+    "parte",
+    "partes",
+    "vez",
+    "veces",
+    "ahora",
+    "hoy",
+    "ayer",
+    "manana",
+    "luego",
+    "entonces",
+    "tambien",
+    "ademas",
+    "despues",
+    "todavia",
+    "queda",
+    "quedo",
+    "debe",
+    "debo",
+    "sigo",
+    "vuelvo",
+    "vale",
+    "guiate",
+    "ayudame",
+    "favor",
+    "cosa",
+    "punto",
+    "puntos",
+    "nivel",
+    "gente",
+    "mundo",
+    "vida",
+    "tiempo",
+    "veces",
+    "momento",
+    "sitio",
     // vocabulario de los marcadores: son señales, no intereses
-    "conseguido", "logrado", "listo", "perfecto", "resuelto", "terminado",
-    "completado", "pendiente", "pendientes", "olvide", "olvidar",
-    "recordar", "recordatorio", "implementar", "fix", "aplicar", "aplicado",
-    "da", "dado", "ya", "aqui", "alli", "sigue", "siguiente", "mismo", "misma",
+    "conseguido",
+    "logrado",
+    "listo",
+    "perfecto",
+    "resuelto",
+    "terminado",
+    "completado",
+    "pendiente",
+    "pendientes",
+    "olvide",
+    "olvidar",
+    "recordar",
+    "recordatorio",
+    "implementar",
+    "fix",
+    "aplicar",
+    "aplicado",
+    "da",
+    "dado",
+    "ya",
+    "aqui",
+    "alli",
+    "sigue",
+    "siguiente",
+    "mismo",
+    "misma",
     // equivalentes en inglés
-    "thing", "things", "stuff", "work", "working", "works", "worked", "need",
-    "needs", "needed", "want", "wants", "help", "issue", "issues", "problem",
-    "problems", "error", "errors", "fail", "failed", "failing", "fix", "fixed",
-    "try", "tried", "trying", "add", "remove", "update", "updated", "check",
-    "checked", "set", "getting", "getting", "also", "maybe", "actually",
-    "probably", "take", "look", "see", "give", "find", "tell", "ask", "feel",
-    "day", "days", "time", "times", "way", "ways", "thing", "lot", "kind",
+    "thing",
+    "things",
+    "stuff",
+    "work",
+    "working",
+    "works",
+    "worked",
+    "need",
+    "needs",
+    "needed",
+    "want",
+    "wants",
+    "help",
+    "issue",
+    "issues",
+    "problem",
+    "problems",
+    "error",
+    "errors",
+    "fail",
+    "failed",
+    "failing",
+    "fix",
+    "fixed",
+    "try",
+    "tried",
+    "trying",
+    "add",
+    "remove",
+    "update",
+    "updated",
+    "check",
+    "checked",
+    "set",
+    "getting",
+    "getting",
+    "also",
+    "maybe",
+    "actually",
+    "probably",
+    "take",
+    "look",
+    "see",
+    "give",
+    "find",
+    "tell",
+    "ask",
+    "feel",
+    "day",
+    "days",
+    "time",
+    "times",
+    "way",
+    "ways",
+    "thing",
+    "lot",
+    "kind",
 ];
 
 /// Palabras vacías para la extracción de temas (vacías + léxico genérico).
@@ -523,7 +891,9 @@ const NEGATIONS: &[&str] = &[
 /// ¿La palabra está precedida (hasta dos posiciones antes) por una negación?
 fn negated_before(words: &[String], idx: usize) -> bool {
     let start = idx.saturating_sub(2);
-    words[start..idx].iter().any(|w| NEGATIONS.contains(&w.as_str()))
+    words[start..idx]
+        .iter()
+        .any(|w| NEGATIONS.contains(&w.as_str()))
 }
 
 /// Localiza la secuencia de palabras de `phrase` dentro de `words`.
@@ -578,10 +948,11 @@ fn match_markers(text: &str, phrases: &[&str], words: &[&str]) -> Vec<String> {
 fn pending_markers(text: &str) -> Vec<String> {
     let mut hits = match_markers(text, PENDING_PHRASES, PENDING_WORDS);
     let lower = text.to_lowercase();
-    let is_todo = lower.contains("todo:") || lower.lines().any(|l| {
-        let t = l.trim_start();
-        t == "todo" || t.starts_with("todo ")
-    });
+    let is_todo = lower.contains("todo:")
+        || lower.lines().any(|l| {
+            let t = l.trim_start();
+            t == "todo" || t.starts_with("todo ")
+        });
     if is_todo {
         hits.push("todo".to_string());
     }
@@ -721,7 +1092,11 @@ fn flatten(convs: &[Value]) -> Vec<FlatMsg> {
             .and_then(|x| x.as_str())
             .unwrap_or("unknown")
             .to_string();
-        let conv_id = c.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let conv_id = c
+            .get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let title = c
             .get("title")
             .and_then(|x| x.as_str())
@@ -739,7 +1114,11 @@ fn flatten(convs: &[Value]) -> Vec<FlatMsg> {
                 .and_then(|x| x.as_str())
                 .unwrap_or("")
                 .to_string();
-            let role = m.get("role").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let role = m
+                .get("role")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             let mut ts = m.get("ts").and_then(ts_of).unwrap_or(0.0);
             if ts <= 0.0 {
                 ts = updated;
@@ -875,7 +1254,10 @@ fn extract_topics(units: &[(String, String)]) -> Topics {
             .then(a.term.cmp(&b.term))
     });
     let total: usize = terms.iter().map(|t| t.mentions).sum();
-    Topics { terms, total_mentions: total }
+    Topics {
+        terms,
+        total_mentions: total,
+    }
 }
 
 /// Cuenta sólo unigramas (para ventanas temporales, donde los bigramas añaden
@@ -905,7 +1287,10 @@ fn extract_unigrams(units: &[(String, String)]) -> Topics {
             .then(a.term.cmp(&b.term))
     });
     let total: usize = terms.iter().map(|t| t.mentions).sum();
-    Topics { terms, total_mentions: total }
+    Topics {
+        terms,
+        total_mentions: total,
+    }
 }
 
 // --------------------------------------------------------------------------- //
@@ -979,7 +1364,10 @@ fn build_activity(flat: &[FlatMsg]) -> Value {
         let e = months.entry(key.clone()).or_insert((0, 0, 0));
         e.0 += 1;
         e.2 += m.content.chars().count();
-        month_convs.entry(key).or_default().insert(m.conv_id.clone());
+        month_convs
+            .entry(key)
+            .or_default()
+            .insert(m.conv_id.clone());
     }
 
     let share = |n: usize| -> f64 {
@@ -1054,7 +1442,12 @@ fn build_activity(flat: &[FlatMsg]) -> Value {
 
 /// Agrupación temática por co-ocurrencia de términos.
 fn build_themes(flat: &[FlatMsg], units: &[(String, String)], topics: &Topics) -> Vec<Value> {
-    let top: Vec<&TopicEntry> = topics.terms.iter().filter(|t| t.kind == "term").take(24).collect();
+    let top: Vec<&TopicEntry> = topics
+        .terms
+        .iter()
+        .filter(|t| t.kind == "term")
+        .take(24)
+        .collect();
     let topset: HashSet<&str> = top.iter().map(|t| t.term.as_str()).collect();
 
     let mut titles: HashMap<String, String> = HashMap::new();
@@ -1383,7 +1776,11 @@ pub fn topic_drift(window_days: u32) -> Value {
 /// Núcleo de `topic_drift` sobre un conjunto de conversaciones.
 pub fn topic_drift_from(convs: &[Value], window_days: u32) -> Value {
     let flat = flatten(convs);
-    let win_days = if window_days == 0 { 7 } else { window_days.min(365) };
+    let win_days = if window_days == 0 {
+        7
+    } else {
+        window_days.min(365)
+    };
     let w = win_days as f64;
     let anchor = flat
         .iter()
@@ -1740,8 +2137,14 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
     let interests = profile["interests"].as_array().cloned().unwrap_or_default();
     let pending = profile["pending"].as_array().cloned().unwrap_or_default();
     let strengths = profile["strengths"].as_array().cloned().unwrap_or_default();
-    let difficulties = profile["difficulties"].as_array().cloned().unwrap_or_default();
-    let questions = profile["open_questions"].as_array().cloned().unwrap_or_default();
+    let difficulties = profile["difficulties"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let questions = profile["open_questions"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     let themes = profile["themes"].as_array().cloned().unwrap_or_default();
     let activity = &profile["activity"];
 
@@ -1752,7 +2155,10 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
         .map(|i| i["topic"].as_str().unwrap_or("").to_string())
         .filter(|s| !s.is_empty())
         .collect();
-    let peak_hour = activity["peak_hour"]["label"].as_str().unwrap_or("—").to_string();
+    let peak_hour = activity["peak_hour"]["label"]
+        .as_str()
+        .unwrap_or("—")
+        .to_string();
     let late_night = activity["late_night_share"].as_f64().unwrap_or(0.0);
     let summary = format!(
         "El historial analizado contiene {} conversaciones y {} mensajes ({} caracteres) de {} servicios, \
@@ -1802,8 +2208,16 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
         Item {
             text: format!(
                 "Ventana temporal: {} → {}",
-                if first_iso.is_empty() { "—" } else { &first_iso },
-                if last_iso.is_empty() { "—" } else { &last_iso }
+                if first_iso.is_empty() {
+                    "—"
+                } else {
+                    &first_iso
+                },
+                if last_iso.is_empty() {
+                    "—"
+                } else {
+                    &last_iso
+                }
             ),
             citation: None,
         },
@@ -1889,7 +2303,12 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
         let topic = i["topic"].as_str().unwrap_or("");
         let ev: Vec<String> = i["evidence"]
             .as_array()
-            .map(|a| a.iter().filter_map(|x| x.as_str()).map(|s| s.to_string()).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str())
+                    .map(|s| s.to_string())
+                    .collect()
+            })
             .unwrap_or_default();
         items.push(Item {
             text: format!(
@@ -1910,14 +2329,23 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
         for t in themes.iter().take(6) {
             let samples: Vec<String> = t["sample_titles"]
                 .as_array()
-                .map(|a| a.iter().filter_map(|x| x.as_str()).map(|s| s.to_string()).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str())
+                        .map(|s| s.to_string())
+                        .collect()
+                })
                 .unwrap_or_default();
             items.push(Item {
                 text: format!(
                     "Agrupación temática \"{}\" ({} conversaciones) — ejemplos: {}",
                     t["label"].as_str().unwrap_or(""),
                     t["count"].as_u64().unwrap_or(0),
-                    if samples.is_empty() { "—".to_string() } else { samples.join(" / ") }
+                    if samples.is_empty() {
+                        "—".to_string()
+                    } else {
+                        samples.join(" / ")
+                    }
                 ),
                 citation: None,
             });
@@ -1926,7 +2354,8 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
     sections.push(Section {
         id: "intereses",
         title: "Intereses y áreas de trabajo",
-        summary: "De qué habla el usuario, con qué insistencia y en qué conversaciones.".to_string(),
+        summary: "De qué habla el usuario, con qué insistencia y en qué conversaciones."
+            .to_string(),
         items,
     });
 
@@ -1949,14 +2378,17 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
     }
     if items.is_empty() {
         items.push(Item {
-            text: "No se han encontrado señales explícitas de logro en el texto del usuario.".to_string(),
+            text: "No se han encontrado señales explícitas de logro en el texto del usuario."
+                .to_string(),
             citation: None,
         });
     }
     sections.push(Section {
         id: "fortalezas",
         title: "Fortalezas (evidencias del propio usuario)",
-        summary: "Logros que el usuario ha contado en primera persona. Son evidencia, no valoración.".to_string(),
+        summary:
+            "Logros que el usuario ha contado en primera persona. Son evidencia, no valoración."
+                .to_string(),
         items,
     });
 
@@ -1979,7 +2411,8 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
     }
     if items.is_empty() {
         items.push(Item {
-            text: "No se han encontrado señales explícitas de bloqueo en el texto del usuario.".to_string(),
+            text: "No se han encontrado señales explícitas de bloqueo en el texto del usuario."
+                .to_string(),
             citation: None,
         });
     }
@@ -2012,7 +2445,9 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
     sections.push(Section {
         id: "pendientes",
         title: "Pendientes y cosas que hay que hacer",
-        summary: "Compromisos que el usuario ha expresado en su propio texto: la lista de trabajo real.".to_string(),
+        summary:
+            "Compromisos que el usuario ha expresado en su propio texto: la lista de trabajo real."
+                .to_string(),
         items,
     });
 
@@ -2030,7 +2465,10 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
         })
         .collect();
     busiest.sort();
-    let weekdays = activity["by_weekday"].as_array().cloned().unwrap_or_default();
+    let weekdays = activity["by_weekday"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     let busiest_day = weekdays
         .iter()
         .max_by_key(|w| w["count"].as_u64().unwrap_or(0))
@@ -2141,7 +2579,8 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
     }
     if items.is_empty() {
         items.push(Item {
-            text: "Sin cambios temáticos significativos entre las dos últimas ventanas.".to_string(),
+            text: "Sin cambios temáticos significativos entre las dos últimas ventanas."
+                .to_string(),
             citation: None,
         });
     }
@@ -2213,9 +2652,18 @@ fn build_recommendations(profile: &Value, drift: &Value) -> Vec<Item> {
     let mut out: Vec<Item> = Vec::new();
     let pending = profile["pending"].as_array().cloned().unwrap_or_default();
     let strengths = profile["strengths"].as_array().cloned().unwrap_or_default();
-    let difficulties = profile["difficulties"].as_array().cloned().unwrap_or_default();
-    let questions = profile["open_questions"].as_array().cloned().unwrap_or_default();
-    let recurring = profile["recurring_topics"].as_array().cloned().unwrap_or_default();
+    let difficulties = profile["difficulties"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let questions = profile["open_questions"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let recurring = profile["recurring_topics"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     let interests = profile["interests"].as_array().cloned().unwrap_or_default();
     let activity = &profile["activity"];
     let corpus = &profile["corpus"];
@@ -2229,7 +2677,11 @@ fn build_recommendations(profile: &Value, drift: &Value) -> Vec<Item> {
         let oldest_txt = if oldest == f64::MAX {
             String::new()
         } else {
-            format!(" El más antiguo es de {} ({})", iso_date(oldest), iso_datetime(oldest))
+            format!(
+                " El más antiguo es de {} ({})",
+                iso_date(oldest),
+                iso_datetime(oldest)
+            )
         };
         out.push(Item {
             text: format!(
@@ -2378,7 +2830,9 @@ fn render_markdown(profile: &Value, sections: &[Section]) -> String {
     let mut md = String::new();
     md.push_str("# Informe de perfil personal — MegaDaemon\n\n");
     md.push_str("> Autoobservación a partir del historial de conversaciones del usuario.\n");
-    md.push_str("> Herramienta de apoyo para conversar con un profesional: **no es un diagnóstico**.\n\n");
+    md.push_str(
+        "> Herramienta de apoyo para conversar con un profesional: **no es un diagnóstico**.\n\n",
+    );
     md.push_str("| Dato | Valor |\n|---|---|\n");
     md.push_str(&format!(
         "| Generado | {} |\n",
@@ -2524,7 +2978,8 @@ mod tests {
                 .append(true)
                 .open(&path)
                 .expect("no se pudo abrir el NDJSON de pruebas");
-            f.write_all(buf.as_bytes()).expect("no se pudo escribir el NDJSON");
+            f.write_all(buf.as_bytes())
+                .expect("no se pudo escribir el NDJSON");
         }
         root
     }
@@ -2544,7 +2999,9 @@ mod tests {
         assert!(services.iter().any(|s| s == "kimi"));
         assert!(corpus["span_days"].as_f64().unwrap_or(0.0) > 0.0);
         assert!(corpus["first_at"].as_f64().unwrap_or(0.0) > 0.0);
-        assert!(corpus["last_at"].as_f64().unwrap_or(0.0) >= corpus["first_at"].as_f64().unwrap_or(0.0));
+        assert!(
+            corpus["last_at"].as_f64().unwrap_or(0.0) >= corpus["first_at"].as_f64().unwrap_or(0.0)
+        );
     }
 
     #[test]
@@ -2552,17 +3009,25 @@ mod tests {
         let convs = synthetic_conversations();
         let p = analyze_conversations(&convs);
         let pending = p["pending"].as_array().unwrap();
-        assert!(pending.len() >= 3, "esperaba varios pendientes: {:?}", pending);
+        assert!(
+            pending.len() >= 3,
+            "esperaba varios pendientes: {:?}",
+            pending
+        );
         let texts: Vec<String> = pending
             .iter()
             .map(|x| x["text"].as_str().unwrap_or("").to_string())
             .collect();
         assert!(
-            texts.iter().any(|t| t.contains("tengo que escribir la documentación")),
+            texts
+                .iter()
+                .any(|t| t.contains("tengo que escribir la documentación")),
             "no se encontró el pendiente esperado: {:?}",
             texts
         );
-        assert!(texts.iter().any(|t| t.contains("arreglar el servidor de kubernetes")));
+        assert!(texts
+            .iter()
+            .any(|t| t.contains("arreglar el servidor de kubernetes")));
         // Toda evidencia es reproducible: cita conversación y marca de tiempo.
         for p0 in pending {
             assert!(!p0["conversation_id"].as_str().unwrap_or("").is_empty());
@@ -2581,7 +3046,10 @@ mod tests {
             .iter()
             .find(|s| s["conversation_id"] == "c1")
             .expect("no se detectó el logro de c1");
-        assert!(hit["quote"].as_str().unwrap_or("").contains("he conseguido"));
+        assert!(hit["quote"]
+            .as_str()
+            .unwrap_or("")
+            .contains("he conseguido"));
         assert!(hit["evidence"].as_str().unwrap_or("").contains("logro"));
         assert!(hit["ts"].as_f64().unwrap_or(0.0) > 0.0);
     }
@@ -2722,7 +3190,10 @@ mod tests {
         assert_eq!(p["corpus"]["conversations"], json!(0));
         assert_eq!(p["interests"].as_array().unwrap().len(), 0);
         let b = briefing_from(&[], true);
-        assert!(b["markdown"].as_str().unwrap_or("").contains("Informe de perfil"));
+        assert!(b["markdown"]
+            .as_str()
+            .unwrap_or("")
+            .contains("Informe de perfil"));
         let d = daily_digest_from(&[], 7);
         assert_eq!(d["ok"], json!(true));
         let t = topic_drift_from(&[], 7);
@@ -2758,13 +3229,14 @@ mod tests {
             "last_at",
             "span_days",
         ] {
-            assert!(
-                p["corpus"].get(key).is_some(),
-                "falta corpus.{}",
-                key
-            );
+            assert!(p["corpus"].get(key).is_some(), "falta corpus.{}", key);
         }
-        for key in ["avg_msg_len", "longest_msg", "msgs_per_conversation", "top_models"] {
+        for key in [
+            "avg_msg_len",
+            "longest_msg",
+            "msgs_per_conversation",
+            "top_models",
+        ] {
             assert!(p["stats"].get(key).is_some(), "falta stats.{}", key);
         }
         for key in ["by_hour", "by_weekday", "by_month"] {
@@ -2808,7 +3280,10 @@ mod tests {
     fn la_negacion_no_convierte_un_bloqueo_en_logro() {
         // "no funciona" es un bloqueo, nunca un logro.
         let texto = "El build no funciona y no está solucionado";
-        assert!(strength_markers(texto).is_empty(), "falso positivo de logro");
+        assert!(
+            strength_markers(texto).is_empty(),
+            "falso positivo de logro"
+        );
         assert!(!difficulty_markers(texto).is_empty());
         // Esa frase tampoco expresa ninguna tarea pendiente.
         assert!(pending_markers(texto).is_empty());

@@ -137,7 +137,15 @@ fn argon2id_coincide_con_el_oraculo_c_en_el_rango_de_swift() {
     );
 
     // mínimo de Swift: iter 1, 1 carril, salida 16
-    let k = derive_key("abcd", &h("02020202020202020202020202020202"), 1, 16384, 1, 16).unwrap();
+    let k = derive_key(
+        "abcd",
+        &h("02020202020202020202020202020202"),
+        1,
+        16384,
+        1,
+        16,
+    )
+    .unwrap();
     assert_eq!(hex(&k), "1f045638d19142ba796b5066c968d919");
 
     // iter 100, 8 carriles, salt de 16 B no uniforme
@@ -196,7 +204,15 @@ fn derive_key_es_determinista_y_sensible_a_cada_entrada() {
 
     let otra_clave = derive_key("clave!", &salt, 3, 16384, 2, 32).unwrap();
     assert_ne!(a, otra_clave, "la frase de paso debe cambiar la clave");
-    let otra_sal = derive_key("clave", &h("03030303030303030303030303030303"), 3, 16384, 2, 32).unwrap();
+    let otra_sal = derive_key(
+        "clave",
+        &h("03030303030303030303030303030303"),
+        3,
+        16384,
+        2,
+        32,
+    )
+    .unwrap();
     assert_ne!(a, otra_sal, "la sal debe cambiar la clave");
     let otras_iter = derive_key("clave", &salt, 4, 16384, 2, 32).unwrap();
     assert_ne!(a, otras_iter, "las iteraciones deben cambiar la clave");
@@ -209,11 +225,26 @@ fn derive_key_es_determinista_y_sensible_a_cada_entrada() {
 #[test]
 fn derive_key_rechaza_parametros_invalidos() {
     let salt = h("02020202020202020202020202020202");
-    assert!(derive_key("clave", &salt, 0, 16384, 1, 32).is_err(), "iter 0");
-    assert!(derive_key("clave", &salt, 3, 16384, 1, 0).is_err(), "salida vacía");
-    assert!(derive_key("clave", &salt, 3, 16384, 1, 2048).is_err(), "salida enorme");
-    assert!(derive_key("clave", &salt, 3, 4, 1, 32).is_err(), "memoria < 8*p");
-    assert!(derive_key("clave", &[0x02u8; 4], 3, 16384, 1, 32).is_err(), "sal corta");
+    assert!(
+        derive_key("clave", &salt, 0, 16384, 1, 32).is_err(),
+        "iter 0"
+    );
+    assert!(
+        derive_key("clave", &salt, 3, 16384, 1, 0).is_err(),
+        "salida vacía"
+    );
+    assert!(
+        derive_key("clave", &salt, 3, 16384, 1, 2048).is_err(),
+        "salida enorme"
+    );
+    assert!(
+        derive_key("clave", &salt, 3, 4, 1, 32).is_err(),
+        "memoria < 8*p"
+    );
+    assert!(
+        derive_key("clave", &[0x02u8; 4], 3, 16384, 1, 32).is_err(),
+        "sal corta"
+    );
 }
 
 #[test]

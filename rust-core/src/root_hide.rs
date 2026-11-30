@@ -69,13 +69,19 @@ pub const SPANISH_TARGET_APPS: &[(&str, &str)] = &[
     ("es.openbank.mobile", "Openbank"),
     ("com.revolut.revolut", "Revolut"),
     ("es.bizum.wallet", "Bizum Pay"),
-    ("com.wirecash.android", "Bizum (app clásica) — id NO verificado"),
+    (
+        "com.wirecash.android",
+        "Bizum (app clásica) — id NO verificado",
+    ),
     (
         "es.fnmtrcm.ceres.certificadoDigitalFNMT",
         "Configurador/Certificado digital FNMT",
     ),
     ("es.aeat.dgc.mobile", "Agencia Tributaria (Hacienda)"),
-    ("gov.es.segsocial.lanzadera", "Seguridad Social (Seg-Social)"),
+    (
+        "gov.es.segsocial.lanzadera",
+        "Seguridad Social (Seg-Social)",
+    ),
     (
         "gov.es.segsocial.importass.android",
         "Importass Seguridad Social",
@@ -182,11 +188,7 @@ pub const ROOT_PATH_MARKERS: &[(&str, &str, &str)] = &[
         "medium",
         "fichero de Play Integrity Fix accesible",
     ),
-    (
-        "/data/adb/shamiko",
-        "medium",
-        "datos de Shamiko accesibles",
-    ),
+    ("/data/adb/shamiko", "medium", "datos de Shamiko accesibles"),
     (
         "/system/app/Superuser.apk",
         "high",
@@ -212,11 +214,7 @@ pub const ROOT_PATH_MARKERS: &[(&str, &str, &str)] = &[
         "high",
         "binarios de daemon de Magisk presentes",
     ),
-    (
-        "/dev/.magisk",
-        "high",
-        "socket de Magisk presente",
-    ),
+    ("/dev/.magisk", "high", "socket de Magisk presente"),
 ];
 
 /// Nombres de procesos que delatan al root.
@@ -454,7 +452,10 @@ impl DeviceEnv {
             ("ro.secure".to_string(), "0".to_string()),
             ("ro.build.tags".to_string(), "test-keys".to_string()),
             ("ro.build.type".to_string(), "userdebug".to_string()),
-            ("ro.boot.verifiedbootstate".to_string(), "orange".to_string()),
+            (
+                "ro.boot.verifiedbootstate".to_string(),
+                "orange".to_string(),
+            ),
             ("ro.boot.flash.locked".to_string(), "0".to_string()),
             ("service.adb.root".to_string(), "1".to_string()),
             ("ro.magisk.version".to_string(), "27000".to_string()),
@@ -510,7 +511,9 @@ fn path_has_marker(path: &str, marker: &str) -> bool {
 fn prop_severity(key: &str) -> &'static str {
     match key {
         "ro.debuggable" | "ro.secure" | "ro.boot.flash.locked" => "critical",
-        "ro.boot.verifiedbootstate" | "ro.boot.vbmeta.device_state" | "service.adb.root"
+        "ro.boot.verifiedbootstate"
+        | "ro.boot.vbmeta.device_state"
+        | "service.adb.root"
         | "ro.kernel.qemu" => "high",
         "ro.build.type" | "ro.build.characteristics" => "medium",
         _ => "high",
@@ -561,12 +564,11 @@ fn has_root(env: &DeviceEnv) -> bool {
     ROOT_PATH_MARKERS
         .iter()
         .any(|(marker, _, _)| env.files_present.iter().any(|p| path_has_marker(p, marker)))
-        || env
-            .files_present
-            .iter()
-            .any(|p| ["/system/bin/su", "/system/xbin/su", "/sbin/su", "/su"]
+        || env.files_present.iter().any(|p| {
+            ["/system/bin/su", "/system/xbin/su", "/sbin/su", "/su"]
                 .iter()
-                .any(|m| path_has_marker(p, m)))
+                .any(|m| path_has_marker(p, m))
+        })
 }
 
 // ========================================================================= //
@@ -585,11 +587,7 @@ pub fn detect_leaks(package: &str, env: &DeviceEnv) -> HideAudit {
 
     // --- 1. Ficheros y monturas de root -------------------------------- //
     for (marker, severity, desc) in ROOT_PATH_MARKERS {
-        if env
-            .files_present
-            .iter()
-            .any(|p| path_has_marker(p, marker))
-        {
+        if env.files_present.iter().any(|p| path_has_marker(p, marker)) {
             leaks.push(LeakSignal {
                 kind: "magisk_path".to_string(),
                 detail: format!("{} (encontrado: {})", desc, marker),
@@ -607,11 +605,7 @@ pub fn detect_leaks(package: &str, env: &DeviceEnv) -> HideAudit {
 
     // `su` genérico: sólo como binario (no cualquier cosa que contenga "/su").
     for marker in ["/system/bin/su", "/system/xbin/su", "/sbin/su", "/su"] {
-        if env
-            .files_present
-            .iter()
-            .any(|p| path_has_marker(p, marker))
-        {
+        if env.files_present.iter().any(|p| path_has_marker(p, marker)) {
             leaks.push(LeakSignal {
                 kind: "su_binary".to_string(),
                 detail: format!("binario `su` accesible en {}", marker),
@@ -759,7 +753,10 @@ pub fn detect_leaks(package: &str, env: &DeviceEnv) -> HideAudit {
 
     // --- 8. Políticas de Magisk ---------------------------------------- //
     for (marker, desc) in [
-        ("/data/adb/magisk.db", "base de datos de políticas de Magisk"),
+        (
+            "/data/adb/magisk.db",
+            "base de datos de políticas de Magisk",
+        ),
         ("/data/adb/ksu/.allowlist", "allowlist de KernelSU"),
         ("/data/adb/ksu/.denylist", "denylist de KernelSU"),
     ] {
@@ -853,10 +850,7 @@ pub fn detect_leaks(package: &str, env: &DeviceEnv) -> HideAudit {
 
 /// Audita un lote de paquetes contra el mismo entorno.
 pub fn audit_all(packages: &[String], env: &DeviceEnv) -> Vec<HideAudit> {
-    packages
-        .iter()
-        .map(|p| detect_leaks(p, env))
-        .collect()
+    packages.iter().map(|p| detect_leaks(p, env)).collect()
 }
 
 // ========================================================================= //
@@ -931,7 +925,10 @@ pub fn plan_remediation(audit: &HideAudit) -> Vec<Remediation> {
                 requires_root: true,
                 requires_confirm: true,
                 target: key.clone(),
-                notes: format!("propiedad propia de Magisk: se borra, no se falsea ({})", key),
+                notes: format!(
+                    "propiedad propia de Magisk: se borra, no se falsea ({})",
+                    key
+                ),
             });
         }
     }
@@ -1036,7 +1033,9 @@ pub fn plan_remediation(audit: &HideAudit) -> Vec<Remediation> {
     if has("play_integrity_hook") {
         plan.push(Remediation {
             action: "play_integrity_fix_check".to_string(),
-            command: Some("ls -l /data/adb/modules/playintegrityfix/pif.json /data/adb/pif.json".to_string()),
+            command: Some(
+                "ls -l /data/adb/modules/playintegrityfix/pif.json /data/adb/pif.json".to_string(),
+            ),
             reversible: true,
             requires_root: true,
             requires_confirm: true,
@@ -1477,12 +1476,22 @@ mod tests {
     #[test]
     fn el_perfil_por_defecto_cubre_las_apps_bancarias_espanolas() {
         let p = default_profile();
-        assert!(p.denylist_apps.contains(&"com.bbva.bbvacontigo".to_string()));
+        assert!(p
+            .denylist_apps
+            .contains(&"com.bbva.bbvacontigo".to_string()));
         assert!(p.denylist_apps.contains(&"com.revolut.revolut".to_string()));
-        assert!(p.denylist_apps.contains(&"es.bancosantander.apps".to_string()));
-        assert!(p.denylist_apps.contains(&"com.mcdonalds.mobileapp".to_string()));
-        assert!(p.hide_packages.contains(&"com.topjohnwu.magisk".to_string()));
-        assert!(p.deny_lsposed_modules.contains(&"org.lsposed.manager".to_string()));
+        assert!(p
+            .denylist_apps
+            .contains(&"es.bancosantander.apps".to_string()));
+        assert!(p
+            .denylist_apps
+            .contains(&"com.mcdonalds.mobileapp".to_string()));
+        assert!(p
+            .hide_packages
+            .contains(&"com.topjohnwu.magisk".to_string()));
+        assert!(p
+            .deny_lsposed_modules
+            .contains(&"org.lsposed.manager".to_string()));
         // Las props del perfil deben ser exactamente las limpias esperadas.
         assert_eq!(p.prop_overrides.len(), PROP_EXPECTATIONS.len());
         for (k, v) in &p.prop_overrides {
@@ -1533,7 +1542,9 @@ mod tests {
             prop_details
         );
         assert!(
-            prop_details.iter().any(|d| d.contains("ro.build.tags = test-keys")),
+            prop_details
+                .iter()
+                .any(|d| d.contains("ro.build.tags = test-keys")),
             "{:?}",
             prop_details
         );
@@ -1699,7 +1710,10 @@ mod tests {
     #[test]
     fn audit_all_devuelve_una_auditoria_por_paquete() {
         let env = DeviceEnv::fully_exposed();
-        let pkgs = vec!["com.bbva.bbvacontigo".to_string(), "es.bancosantander.apps".to_string()];
+        let pkgs = vec![
+            "com.bbva.bbvacontigo".to_string(),
+            "es.bancosantander.apps".to_string(),
+        ];
         let audits = audit_all(&pkgs, &env);
         assert_eq!(audits.len(), 2);
         assert_eq!(audits[0].package, "com.bbva.bbvacontigo");

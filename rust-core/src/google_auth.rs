@@ -195,8 +195,14 @@ pub fn refresh_from_file(path: &Path) -> Result<GoogleToken, String> {
         ));
     }
     let client_id = v.get("client_id").and_then(|x| x.as_str()).unwrap_or("");
-    let client_secret = v.get("client_secret").and_then(|x| x.as_str()).unwrap_or("");
-    let refresh = v.get("refresh_token").and_then(|x| x.as_str()).unwrap_or("");
+    let client_secret = v
+        .get("client_secret")
+        .and_then(|x| x.as_str())
+        .unwrap_or("");
+    let refresh = v
+        .get("refresh_token")
+        .and_then(|x| x.as_str())
+        .unwrap_or("");
     if refresh.is_empty() {
         return Err("la credencial no trae `refresh_token`".to_string());
     }
@@ -222,8 +228,8 @@ pub fn refresh_from_file(path: &Path) -> Result<GoogleToken, String> {
         let txt: String = String::from_utf8_lossy(&body).chars().take(200).collect();
         return Err(format!("oauth2 devolvió {}: {}", status, txt));
     }
-    let j: Value =
-        serde_json::from_slice(&body).map_err(|e| format!("respuesta de oauth2 no es JSON: {}", e))?;
+    let j: Value = serde_json::from_slice(&body)
+        .map_err(|e| format!("respuesta de oauth2 no es JSON: {}", e))?;
     let token = j.get("access_token").and_then(|x| x.as_str()).unwrap_or("");
     if token.is_empty() {
         return Err("oauth2 no devolvió `access_token`".to_string());
@@ -231,7 +237,8 @@ pub fn refresh_from_file(path: &Path) -> Result<GoogleToken, String> {
     let expires_in = j.get("expires_in").and_then(|x| x.as_u64()).unwrap_or(3600);
     Ok(GoogleToken {
         access_token: token.to_string(),
-        expires_at: Instant::now() + Duration::from_secs(expires_in.saturating_sub(RENEW_MARGIN_SECS)),
+        expires_at: Instant::now()
+            + Duration::from_secs(expires_in.saturating_sub(RENEW_MARGIN_SECS)),
     })
 }
 
@@ -312,7 +319,10 @@ pub fn token(state_dir: Option<&str>) -> Result<GoogleToken, String> {
             // Se registra el fallo con backoff creciente (tope: 1 hora).
             let intentos = match FALLO.lock() {
                 Ok(mut f) => {
-                    let n = f.as_ref().map(|x| x.intentos.saturating_add(1)).unwrap_or(1);
+                    let n = f
+                        .as_ref()
+                        .map(|x| x.intentos.saturating_add(1))
+                        .unwrap_or(1);
                     *f = Some(FalloDeRenovacion {
                         huella: huella.clone(),
                         error: e.clone(),
@@ -386,7 +396,10 @@ pub fn estado_renovacion(state_dir: Option<&str>) -> Value {
 /// Cabecera `Authorization` para las llamadas a Drive.
 pub fn auth_header(state_dir: Option<&str>) -> Result<(String, String), String> {
     let t = token(state_dir)?;
-    Ok(("Authorization".to_string(), format!("Bearer {}", t.access_token)))
+    Ok((
+        "Authorization".to_string(),
+        format!("Bearer {}", t.access_token),
+    ))
 }
 
 /// Huella sha16 de la credencial: permite registrarla **sin** exponerla.
@@ -395,7 +408,12 @@ pub fn credentials_fingerprint(path: &Path) -> String {
     match std::fs::read(path) {
         Ok(b) => {
             let h = Sha256::digest(&b);
-            h.iter().map(|x| format!("{:02x}", x)).collect::<String>().chars().take(16).collect()
+            h.iter()
+                .map(|x| format!("{:02x}", x))
+                .collect::<String>()
+                .chars()
+                .take(16)
+                .collect()
         }
         Err(_) => "sin-credencial".to_string(),
     }
@@ -432,9 +450,7 @@ pub fn status(state_dir: Option<&str>) -> Value {
 }
 
 /// Pure-sync `oauth2` v5.0 HTTP adapter backed by MegaDaemon's hardened `ureq` agent (zero `tokio`/`reqwest` bloat).
-fn ureq_oauth_http(
-    request: oauth2::HttpRequest,
-) -> Result<oauth2::HttpResponse, std::io::Error> {
+fn ureq_oauth_http(request: oauth2::HttpRequest) -> Result<oauth2::HttpResponse, std::io::Error> {
     let ag = agent();
     let uri = request.uri().to_string();
     let method = request.method().as_str();
@@ -506,7 +522,9 @@ pub fn build_pkce_auth_url(
         client = client.set_client_secret(ClientSecret::new(sec.to_string()));
     }
     let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
-    let mut req = client.authorize_url(CsrfToken::new_random).set_pkce_challenge(pkce_challenge);
+    let mut req = client
+        .authorize_url(CsrfToken::new_random)
+        .set_pkce_challenge(pkce_challenge);
     for sc in scopes {
         req = req.add_scope(Scope::new((*sc).to_string()));
     }
@@ -586,7 +604,10 @@ mod tests {
         assert!(p.display().to_string().contains("gdrive_credentials.json"));
         // Con state_dir => dentro del state_dir.
         let p2 = credentials_path(Some("/data/local/tmp/megadaemon/state"));
-        assert!(p2.display().to_string().ends_with("gdrive_credentials.json"));
+        assert!(p2
+            .display()
+            .to_string()
+            .ends_with("gdrive_credentials.json"));
         assert!(p2.display().to_string().contains("megadaemon"));
     }
 
@@ -625,7 +646,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("md_gauth3_{}", now_secs()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("c.json");
-        std::fs::write(&f, br#"{"type":"authorized_user","refresh_token":"secreto"}"#).unwrap();
+        std::fs::write(
+            &f,
+            br#"{"type":"authorized_user","refresh_token":"secreto"}"#,
+        )
+        .unwrap();
         let fp = credentials_fingerprint(&f);
         assert_eq!(fp.len(), 16);
         assert!(!fp.contains("secreto"));

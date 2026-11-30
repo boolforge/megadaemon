@@ -392,12 +392,36 @@ pub const PRICING_VERIFIED_ON: &str = "2026-11-19";
 /// **tarifa directa del proveedor**: OpenRouter (y otros revendedores) cobran
 /// otra cosa, así que comparar contra un agregador da falsos positivos.
 pub const PRICING_SOURCES: &[(&str, &str, &str)] = &[
-    ("anthropic", "https://platform.claude.com/docs/en/about-claude/pricing", "2026-11-19"),
-    ("openai", "https://developers.openai.com/api/docs/pricing", "2026-11-19"),
-    ("google", "https://ai.google.dev/gemini-api/docs/pricing", "2026-11-19"),
-    ("moonshot", "https://platform.kimi.ai/docs/pricing", "2026-11-19"),
-    ("minimax", "https://platform.minimax.io/docs/pricing/overview", "2026-11-19"),
-    ("deepseek", "https://api-docs.deepseek.com/quick_start/pricing", "2026-11-19"),
+    (
+        "anthropic",
+        "https://platform.claude.com/docs/en/about-claude/pricing",
+        "2026-11-19",
+    ),
+    (
+        "openai",
+        "https://developers.openai.com/api/docs/pricing",
+        "2026-11-19",
+    ),
+    (
+        "google",
+        "https://ai.google.dev/gemini-api/docs/pricing",
+        "2026-11-19",
+    ),
+    (
+        "moonshot",
+        "https://platform.kimi.ai/docs/pricing",
+        "2026-11-19",
+    ),
+    (
+        "minimax",
+        "https://platform.minimax.io/docs/pricing/overview",
+        "2026-11-19",
+    ),
+    (
+        "deepseek",
+        "https://api-docs.deepseek.com/quick_start/pricing",
+        "2026-11-19",
+    ),
 ];
 
 /// Excepciones por modelo: `(modelo, url, verificado_el, nota)`.
@@ -540,7 +564,11 @@ pub fn pricing_ledger() -> Vec<PriceProvenance> {
 pub fn pricing_stale(max_age_days: u64, today_epoch_day: u64) -> Vec<PriceProvenance> {
     pricing_ledger()
         .into_iter()
-        .filter(|p| days_since(&p.verified_on, today_epoch_day).map(|d| d > max_age_days).unwrap_or(true))
+        .filter(|p| {
+            days_since(&p.verified_on, today_epoch_day)
+                .map(|d| d > max_age_days)
+                .unwrap_or(true)
+        })
         .collect()
 }
 
@@ -614,20 +642,20 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 
 /// Marcas que identifican un modelo **gratuito** (coste 0) o local.
 pub const FREE_MODEL_MARKERS: &[&str] = &[
-    "free",       // cualquier "…-free", "…:free", "free-tier"
+    "free", // cualquier "…-free", "…:free", "free-tier"
     ":free",
     "-free",
-    "local",      // SEERE / ollama / lmstudio → offline
+    "local", // SEERE / ollama / lmstudio → offline
     "offline",
     "ollama",
     "llama.cpp",
     "lmstudio",
     "pollinations",
     "ovhcloud",
-    "gpt-oss",    // Groq free tier
+    "gpt-oss",       // Groq free tier
     "glm-4.7-flash", // Z.ai free
-    "qwen3-",     // Groq free (Qwen3)
-    "openrouter/", // OpenRouter :free
+    "qwen3-",        // Groq free (Qwen3)
+    "openrouter/",   // OpenRouter :free
 ];
 
 /// Normaliza el nombre de un modelo (minúsculas, sin espacios).
@@ -862,9 +890,12 @@ fn norm_cap(s: &str) -> String {
 
 /// Compara capacidades sin distinguir mayúsculas/espacios.
 pub fn has_capabilities(account: &ProviderAccount, task: &DelegationTask) -> bool {
-    task.required_capabilities
-        .iter()
-        .all(|need| account.capabilities.iter().any(|c| norm_cap(c) == norm_cap(need)))
+    task.required_capabilities.iter().all(|need| {
+        account
+            .capabilities
+            .iter()
+            .any(|c| norm_cap(c) == norm_cap(need))
+    })
 }
 
 /// Estimación de tokens de una tarea: entrada a partir del prompt y salida a
@@ -939,11 +970,7 @@ impl DelegateEngine {
             learning,
             seq: 0,
             breakers,
-            hour_budget: HourBudget::new(
-                DEFAULT_HOUR_TOKEN_LIMIT,
-                None,
-                DEFAULT_HOUR_CALL_LIMIT,
-            ),
+            hour_budget: HourBudget::new(DEFAULT_HOUR_TOKEN_LIMIT, None, DEFAULT_HOUR_CALL_LIMIT),
             model_budgets: HashMap::new(),
             price_book: DelegateEngine::price_book(),
             measured: Vec::new(),
@@ -1098,7 +1125,11 @@ impl DelegateEngine {
         let mut s = 0.0;
 
         // 1) capa gratuita primero (las de pago son último recurso).
-        s += if tier_is_free(&acc.tier) { 1000.0 } else { -1000.0 };
+        s += if tier_is_free(&acc.tier) {
+            1000.0
+        } else {
+            -1000.0
+        };
 
         // 1b) el local (SEERE) es la VOZ de seguridad: entra sólo si no hay
         //     nada mejor.  Sin esta penalización, su "cuota desconocida"
@@ -1127,7 +1158,13 @@ impl DelegateEngine {
         let l = self.learning.get(&acc.id);
         let consec = l.map(|x| x.consecutive_failures).unwrap_or(0);
         let rate = l
-            .map(|x| if x.attempts == 0 { 0.0 } else { x.failed as f64 / x.attempts as f64 })
+            .map(|x| {
+                if x.attempts == 0 {
+                    0.0
+                } else {
+                    x.failed as f64 / x.attempts as f64
+                }
+            })
             .unwrap_or(0.0);
         s -= consec as f64 * 30.0;
         s -= rate * 15.0;
@@ -1160,7 +1197,8 @@ impl DelegateEngine {
             .quality_score
             .unwrap_or(if ok { 1.0 } else { 0.0 })
             .clamp(0.0, 1.0);
-        let list_cost = estimate_cost_usd(&attempt.model, attempt.input_tokens, attempt.output_tokens);
+        let list_cost =
+            estimate_cost_usd(&attempt.model, attempt.input_tokens, attempt.output_tokens);
         let free = self
             .account(&account)
             .map(|a| tier_is_free(&a.tier))
@@ -1270,9 +1308,7 @@ impl DelegateEngine {
         idx.sort_by(|a, b| {
             let ta = &self.tasks[*a];
             let tb = &self.tasks[*b];
-            deadline_key(ta)
-                .cmp(&deadline_key(tb))
-                .then(a.cmp(b))
+            deadline_key(ta).cmp(&deadline_key(tb)).then(a.cmp(b))
         });
 
         let mut steps = Vec::with_capacity(idx.len());
@@ -1281,9 +1317,7 @@ impl DelegateEngine {
             let (in_tok, out_tok) = estimate_task_tokens(task);
             match self.pick_account(task) {
                 Ok(id) => {
-                    let acc = self
-                        .account(&id)
-                        .expect("la cuenta devuelta existe");
+                    let acc = self.account(&id).expect("la cuenta devuelta existe");
                     let cost = self.effective_cost(acc, task);
                     steps.push(PlanStep {
                         order: n + 1,
@@ -1467,8 +1501,9 @@ impl DelegateEngine {
             out.push(Adjustment {
                 account: a.account.clone(),
                 action: AdjustmentAction::Enable,
-                reason: "cuenta gratuita sin uso: activarla para repartir la carga y ahorrar tokens"
-                    .into(),
+                reason:
+                    "cuenta gratuita sin uso: activarla para repartir la carga y ahorrar tokens"
+                        .into(),
             });
         }
 
@@ -1526,15 +1561,18 @@ impl DelegateEngine {
 
         // 6) Rebalanceo: si hay una cuenta gratuita con las mismas
         //    capacidades que una de pago que ya se ha usado, relegar la de pago.
-        for a in st.iter().filter(|a| !tier_is_free(&a.tier) && a.attempts > 0) {
+        for a in st
+            .iter()
+            .filter(|a| !tier_is_free(&a.tier) && a.attempts > 0)
+        {
             let free_alt = st.iter().any(|f| {
                 f.account != a.account
                     && tier_is_free(&f.tier)
                     && f.enabled
                     && !f.burned
-                    && f.capabilities.iter().any(|c| {
-                        a.capabilities.iter().any(|ac| norm_cap(ac) == norm_cap(c))
-                    })
+                    && f.capabilities
+                        .iter()
+                        .any(|c| a.capabilities.iter().any(|ac| norm_cap(ac) == norm_cap(c)))
             });
             if free_alt {
                 let p = (a.priority - 20).max(-MAX_PRIORITY);
@@ -1663,8 +1701,8 @@ pub fn save_accounts(accounts: &[ProviderAccount]) -> String {
 /// [`MAX_DAILY_BUDGET_USD`], prioridades fuera de rango, `enabled` que no sea
 /// booleano y capacidades vacías.
 pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
-    let root: Value = serde_json::from_str(json_str)
-        .map_err(|e| format!("JSON inválido: {}", e))?;
+    let root: Value =
+        serde_json::from_str(json_str).map_err(|e| format!("JSON inválido: {}", e))?;
     let arr = match &root {
         Value::Array(a) => a.clone(),
         Value::Object(o) => match o.get("accounts") {
@@ -1745,7 +1783,10 @@ pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
                     format!("cuenta {}: \"remaining_quota\" debe ser un entero", i)
                 })?;
                 if q < 0 {
-                    return Err(format!("cuenta {}: \"remaining_quota\" negativo ({})", i, q));
+                    return Err(format!(
+                        "cuenta {}: \"remaining_quota\" negativo ({})",
+                        i, q
+                    ));
                 }
                 Some(q as u32)
             }
@@ -1861,12 +1902,19 @@ pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
     Ok(out)
 }
 
-fn req_str(obj: &serde_json::Map<String, Value>, field: &str, idx: usize) -> Result<String, String> {
+fn req_str(
+    obj: &serde_json::Map<String, Value>,
+    field: &str,
+    idx: usize,
+) -> Result<String, String> {
     match obj.get(field) {
         Some(Value::String(s)) if !s.trim().is_empty() => Ok(s.trim().to_string()),
         Some(Value::String(_)) => Err(format!("cuenta {}: \"{}\" vacío", idx, field)),
         Some(_) => Err(format!("cuenta {}: \"{}\" debe ser texto", idx, field)),
-        None => Err(format!("cuenta {}: falta el campo obligatorio \"{}\"", idx, field)),
+        None => Err(format!(
+            "cuenta {}: falta el campo obligatorio \"{}\"",
+            idx, field
+        )),
     }
 }
 
@@ -1962,7 +2010,10 @@ pub fn find_secret_field(value: &Value, path: &str) -> Option<String> {
                     format!("{}.{}", path, k)
                 };
                 let kl = k.to_ascii_lowercase();
-                if SECRET_FIELD_NAMES.iter().any(|s| kl == *s || kl.ends_with(s)) {
+                if SECRET_FIELD_NAMES
+                    .iter()
+                    .any(|s| kl == *s || kl.ends_with(s))
+                {
                     return Some(p);
                 }
                 if let Some(found) = find_secret_field(v, &p) {
@@ -2006,7 +2057,10 @@ pub fn accounts_from_seeds(seeds: &[AccountSeed]) -> Result<Vec<ProviderAccount>
             ));
         }
         if seed.count > 1000 {
-            return Err(format!("semilla {} ({}): \"count\" absurdo (>1000)", i, provider));
+            return Err(format!(
+                "semilla {} ({}): \"count\" absurdo (>1000)",
+                i, provider
+            ));
         }
 
         let tier = seed
@@ -2022,7 +2076,12 @@ pub fn accounts_from_seeds(seeds: &[AccountSeed]) -> Result<Vec<ProviderAccount>
             ));
         }
 
-        let model = match seed.model.as_deref().map(|m| m.trim()).filter(|m| !m.is_empty()) {
+        let model = match seed
+            .model
+            .as_deref()
+            .map(|m| m.trim())
+            .filter(|m| !m.is_empty())
+        {
             Some(m) => m.to_string(),
             None => match DEFAULT_FREE_MODEL
                 .iter()
@@ -2091,8 +2150,8 @@ pub fn accounts_from_seeds(seeds: &[AccountSeed]) -> Result<Vec<ProviderAccount>
 /// `providers`).  **Rechaza** cualquier JSON que traiga un campo con pinta
 /// de credencial: el inventario son cuentas, no tokens.
 pub fn load_inventory(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
-    let root: Value = serde_json::from_str(json_str)
-        .map_err(|e| format!("JSON inválido: {}", e))?;
+    let root: Value =
+        serde_json::from_str(json_str).map_err(|e| format!("JSON inválido: {}", e))?;
 
     if let Some(field) = find_secret_field(&root, "") {
         return Err(format!(
@@ -2553,7 +2612,9 @@ impl DelegateEngine {
     /// `kimi-k3`) y se cita la fuente de su proveedor.  Si no hay ninguna,
     /// el resultado es `NO VERIFICADO`.
     pub fn measured_cost(&self, model: &str, tokens_in: u64, tokens_out: u64) -> Cost {
-        let c = self.price_book.cost_of(&normalize_model(model), tokens_in, tokens_out);
+        let c = self
+            .price_book
+            .cost_of(&normalize_model(model), tokens_in, tokens_out);
         if c.is_verified() {
             return c;
         }
@@ -2627,7 +2688,11 @@ impl DelegateEngine {
         }
 
         let verificado: f64 = self.measured.iter().filter_map(|m| m.cost.usd).sum();
-        let no_verificado = self.measured.iter().filter(|m| !m.cost.is_verified()).count();
+        let no_verificado = self
+            .measured
+            .iter()
+            .filter(|m| !m.cost.is_verified())
+            .count();
         let llamadas = self.measured.len();
 
         json!({
@@ -2657,11 +2722,7 @@ impl DelegateEngine {
     ///
     /// Si todas las cuentas de pago están en circuito abierto, cae a la
     /// cuenta **local** (`tier = local`): el enjambre nunca se queda sin voz.
-    pub fn pick_account_live(
-        &mut self,
-        task: &DelegationTask,
-        now: u64,
-    ) -> Result<String, String> {
+    pub fn pick_account_live(&mut self, task: &DelegationTask, now: u64) -> Result<String, String> {
         let mut allowed: HashSet<String> = HashSet::new();
         let mut blocked = false;
         let ids: Vec<String> = self.accounts.iter().map(|a| a.id.clone()).collect();
@@ -2803,8 +2864,9 @@ impl DelegateEngine {
             Cost {
                 usd: Some(0.0),
                 source: cost.source.clone(),
-                note: "cuenta gratuita: gasto real 0 USD (el precio de lista queda en el histórico)"
-                    .to_string(),
+                note:
+                    "cuenta gratuita: gasto real 0 USD (el precio de lista queda en el histórico)"
+                        .to_string(),
             }
         } else {
             cost.clone()
@@ -2876,7 +2938,8 @@ impl DelegateEngine {
                         (
                             false,
                             format!("circuito abierto ({} fallos)", bfail),
-                            "sin comprobar: el circuito se abrió antes de una llamada medida".into(),
+                            "sin comprobar: el circuito se abrió antes de una llamada medida"
+                                .into(),
                             None,
                             None,
                         )
@@ -2997,9 +3060,30 @@ mod tests {
     #[test]
     fn enrutado_prefiere_siempre_la_cuenta_gratuita_adecuada() {
         let e = DelegateEngine::new(vec![
-            acc("paid-claude", "paid", "claude-sonnet-5.5", &["research"], Some(100), 90),
-            acc("free-kimi", "free", "kimi-k3.1-pro", &["research"], Some(50), 0),
-            acc("free-minimax", "free", "MiniMax-M3.1-Flash", &["research"], Some(50), 0),
+            acc(
+                "paid-claude",
+                "paid",
+                "claude-sonnet-5.5",
+                &["research"],
+                Some(100),
+                90,
+            ),
+            acc(
+                "free-kimi",
+                "free",
+                "kimi-k3.1-pro",
+                &["research"],
+                Some(50),
+                0,
+            ),
+            acc(
+                "free-minimax",
+                "free",
+                "MiniMax-M3.1-Flash",
+                &["research"],
+                Some(50),
+                0,
+            ),
         ]);
         let t = task("research", &["research"]);
         let picked = e.pick_account(&t).expect("debe elegir cuenta");
@@ -3008,36 +3092,83 @@ mod tests {
         assert_eq!(picked, "free-kimi");
         // Aunque la de pago tenga prioridad 90 y la gratuita 0.
         let e2 = DelegateEngine::new(vec![
-            acc("aaa-paid", "paid", "claude-sonnet-5.5", &["code"], Some(100), 100),
+            acc(
+                "aaa-paid",
+                "paid",
+                "claude-sonnet-5.5",
+                &["code"],
+                Some(100),
+                100,
+            ),
             acc("zzz-free", "free", "kimi-k3.1-pro", &["code"], Some(100), 0),
         ]);
-        assert_eq!(e2.pick_account(&task("code", &["code"])).unwrap(), "zzz-free");
+        assert_eq!(
+            e2.pick_account(&task("code", &["code"])).unwrap(),
+            "zzz-free"
+        );
     }
 
     #[test]
     fn una_cuenta_con_cuota_agotada_no_recibe_tareas() {
         let e = DelegateEngine::new(vec![
-            acc("free-kimi", "free", "kimi-k3.1-pro", &["research"], Some(0), 10),
-            acc("free-deepseek", "free", "deepseek-flash", &["research"], Some(30), 0),
+            acc(
+                "free-kimi",
+                "free",
+                "kimi-k3.1-pro",
+                &["research"],
+                Some(0),
+                10,
+            ),
+            acc(
+                "free-deepseek",
+                "free",
+                "deepseek-flash",
+                &["research"],
+                Some(30),
+                0,
+            ),
         ]);
         let t = task("research", &["research"]);
         let picked = e.pick_account(&t).unwrap();
         assert_eq!(picked, "free-deepseek");
         // Si todas están quemadas, error explícito.
-        let e2 = DelegateEngine::new(vec![acc("solo", "free", "kimi-k3", &["research"], Some(0), 0)]);
+        let e2 = DelegateEngine::new(vec![acc(
+            "solo",
+            "free",
+            "kimi-k3",
+            &["research"],
+            Some(0),
+            0,
+        )]);
         let err = e2.pick_account(&t).unwrap_err();
-        assert!(err.contains("cuota"), "el error debe mencionar la cuota: {}", err);
+        assert!(
+            err.contains("cuota"),
+            "el error debe mencionar la cuota: {}",
+            err
+        );
     }
 
     #[test]
     fn el_score_mejora_tras_buenos_intentos() {
-        let mut e = DelegateEngine::new(vec![acc("free-kimi", "free", "kimi-k3.1-pro", &[], Some(10), 0)]);
+        let mut e = DelegateEngine::new(vec![acc(
+            "free-kimi",
+            "free",
+            "kimi-k3.1-pro",
+            &[],
+            Some(10),
+            0,
+        )]);
         let before = e.score("free-kimi");
         assert!((before - QUALITY_PRIOR).abs() < 1e-6);
         let id = e.submit(task("research", &[]));
         e.record_attempt(&id, attempt("free-kimi", "kimi-k3.1-pro", true, None));
         let after = e.score("free-kimi");
-        assert!(after > before, "el score debe subir: {} -> {}", before, after);
+        assert!(
+            after > before,
+            "el score debe subir: {} -> {}",
+            before,
+            after
+        );
         // Un intento con calidad revisada también sube.
         e.record_attempt(&id, attempt("free-kimi", "kimi-k3.1-pro", true, Some(0.95)));
         assert!(e.score("free-kimi") > after);
@@ -3050,8 +3181,22 @@ mod tests {
     #[test]
     fn round_trip_de_load_y_save() {
         let original = vec![
-            acc("free-kimi", "free", "kimi-k3.1-pro", &["research", "summary"], Some(42), 5),
-            acc("paid-claude", "paid", "claude-sonnet-5.5", &["code"], Some(10), 20),
+            acc(
+                "free-kimi",
+                "free",
+                "kimi-k3.1-pro",
+                &["research", "summary"],
+                Some(42),
+                5,
+            ),
+            acc(
+                "paid-claude",
+                "paid",
+                "claude-sonnet-5.5",
+                &["code"],
+                Some(10),
+                20,
+            ),
         ];
         let json_txt = save_accounts(&original);
         let back = load_accounts(&json_txt).expect("el JSON exportado debe reimportarse");
@@ -3072,7 +3217,10 @@ mod tests {
         ]);
         let id = e.submit(task("research", &[]));
         e.record_attempt(&id, attempt("free-kimi", "kimi-k3.1-pro", true, None));
-        e.record_attempt(&id, attempt("paid-claude", "claude-sonnet-5.5", false, None));
+        e.record_attempt(
+            &id,
+            attempt("paid-claude", "claude-sonnet-5.5", false, None),
+        );
 
         let s = e.stats();
         assert_eq!(s["tokens"]["input"].as_u64().unwrap(), 2000);
@@ -3086,7 +3234,11 @@ mod tests {
         // La cuenta gratuita cuesta 0; la de pago cobra el precio de lista.
         let total_cost = s["cost_usd"]["estimated"].as_f64().unwrap();
         let expected = estimate_cost_usd("claude-sonnet-5.5", 1000, 500);
-        assert!((total_cost - expected).abs() < 1e-12, "coste: {}", total_cost);
+        assert!(
+            (total_cost - expected).abs() < 1e-12,
+            "coste: {}",
+            total_cost
+        );
         // El ahorro es el precio de sombra de lo que se habría pagado.
         let shadow = s["cost_usd"]["shadow_if_paid"].as_f64().unwrap();
         let savings = s["cost_usd"]["savings"].as_f64().unwrap();
@@ -3096,8 +3248,22 @@ mod tests {
     #[test]
     fn apply_adjustments_produce_el_efecto_esperado() {
         let mut e = DelegateEngine::new(vec![
-            acc("free-kimi", "free", "kimi-k3.1-pro", &["research"], Some(5), 0),
-            acc("paid-claude", "paid", "claude-sonnet-5.5", &["research"], Some(5), 0),
+            acc(
+                "free-kimi",
+                "free",
+                "kimi-k3.1-pro",
+                &["research"],
+                Some(5),
+                0,
+            ),
+            acc(
+                "paid-claude",
+                "paid",
+                "claude-sonnet-5.5",
+                &["research"],
+                Some(5),
+                0,
+            ),
         ]);
         let id = e.submit(task("research", &["research"]));
         e.record_attempt(&id, attempt("paid-claude", "claude-sonnet-5.5", true, None));
@@ -3110,13 +3276,17 @@ mod tests {
             .any(|a| a.account == "paid-claude"
                 && matches!(a.action, AdjustmentAction::SetPriority(_))));
 
-        e.apply_adjustments(&adj).expect("los ajustes deben aplicarse");
+        e.apply_adjustments(&adj)
+            .expect("los ajustes deben aplicarse");
         assert!(e.account("paid-claude").unwrap().priority < 0);
         // La cuenta gratuita oída y sin uso debe quedar activada.
-        let mut e2 = DelegateEngine::new(vec![acc("free-kimi", "free", "kimi-k3", &[], Some(5), 0)]);
+        let mut e2 =
+            DelegateEngine::new(vec![acc("free-kimi", "free", "kimi-k3", &[], Some(5), 0)]);
         e2.accounts[0].enabled = false;
         let a2 = e2.adjustments();
-        assert!(a2.iter().any(|a| matches!(a.action, AdjustmentAction::Enable)));
+        assert!(a2
+            .iter()
+            .any(|a| matches!(a.action, AdjustmentAction::Enable)));
         e2.apply_adjustments(&a2).unwrap();
         assert!(e2.account("free-kimi").unwrap().enabled);
     }
@@ -3124,8 +3294,22 @@ mod tests {
     #[test]
     fn el_plan_ordena_y_explica() {
         let mut e = DelegateEngine::new(vec![
-            acc("free-kimi", "free", "kimi-k3.1-pro", &["research", "summary"], Some(30), 0),
-            acc("free-gemini", "free", "gemini-3-flash", &["research"], Some(30), 0),
+            acc(
+                "free-kimi",
+                "free",
+                "kimi-k3.1-pro",
+                &["research", "summary"],
+                Some(30),
+                0,
+            ),
+            acc(
+                "free-gemini",
+                "free",
+                "gemini-3-flash",
+                &["research"],
+                Some(30),
+                0,
+            ),
         ]);
         let mut t1 = task("research", &["research"]);
         t1.id = "t-1".into();
@@ -3140,7 +3324,11 @@ mod tests {
         assert_eq!(plan[0].order, 1);
         assert_eq!(plan[0].task_id, "t-1", "la tarea con deadline va primero");
         assert!(!plan[0].account.is_empty());
-        assert!(plan[0].reason.contains("gratuita"), "razón: {}", plan[0].reason);
+        assert!(
+            plan[0].reason.contains("gratuita"),
+            "razón: {}",
+            plan[0].reason
+        );
         assert_eq!(plan[0].estimated_cost_usd, 0.0);
         assert_eq!(plan[1].task_id, "t-2");
         assert_eq!(plan[1].account, "free-kimi");
@@ -3148,7 +3336,14 @@ mod tests {
 
     #[test]
     fn las_plantillas_existen_por_tipo_y_se_renderizan() {
-        for k in ["research", "writing", "code", "summary", "audit", "classification"] {
+        for k in [
+            "research",
+            "writing",
+            "code",
+            "summary",
+            "audit",
+            "classification",
+        ] {
             let t = prompt_template(k).unwrap_or_else(|| panic!("falta plantilla {}", k));
             assert!(t.contains("{prompt}"));
             let r = render_prompt(k, "ENCARGO REAL").unwrap();
@@ -3166,7 +3361,10 @@ mod tests {
     #[test]
     fn los_modelos_gratis_cuestan_cero() {
         assert_eq!(estimate_cost_usd("local-seere", 1_000_000, 1_000_000), 0.0);
-        assert_eq!(estimate_cost_usd("openai/gpt-oss-120b", 1_000_000, 1_000_000), 0.0);
+        assert_eq!(
+            estimate_cost_usd("openai/gpt-oss-120b", 1_000_000, 1_000_000),
+            0.0
+        );
         assert_eq!(estimate_cost_usd("openrouter/free", 500_000, 500_000), 0.0);
         // Precio de lista real: Claude Sonnet 5.5 = 2 $/MTok in, 10 $/MTok out.
         let c = estimate_cost_usd("claude-sonnet-5.5", 1_000_000, 1_000_000);
@@ -3194,7 +3392,8 @@ mod tests {
         let bad4 = r#"{"accounts":[{"provider":"kimi","tier":"free","model":"kimi-k3"}]}"#;
         assert!(load_accounts(bad4).unwrap_err().contains("id"));
         // Tier inválido.
-        let bad5 = r#"{"accounts":[{"id":"a","provider":"kimi","tier":"barato","model":"kimi-k3"}]}"#;
+        let bad5 =
+            r#"{"accounts":[{"id":"a","provider":"kimi","tier":"barato","model":"kimi-k3"}]}"#;
         assert!(load_accounts(bad5).unwrap_err().contains("tier"));
         // Id duplicado.
         let bad6 = r#"{"accounts":[
@@ -3235,7 +3434,10 @@ mod tests {
             reason: "x".into(),
         }];
         assert!(e.apply_adjustments(&bad).is_err());
-        assert!(e.account("free-kimi").unwrap().enabled, "no debe haber cambios");
+        assert!(
+            e.account("free-kimi").unwrap().enabled,
+            "no debe haber cambios"
+        );
 
         let bad2 = vec![Adjustment {
             account: "free-kimi".into(),
@@ -3251,7 +3453,14 @@ mod tests {
         let e = DelegateEngine::new(vec![
             acc("b-free", "free", "kimi-k3", &["research"], Some(10), 0),
             acc("a-free", "free", "kimi-k3", &["research"], Some(10), 0),
-            acc("c-paid", "paid", "claude-sonnet-5.5", &["research"], Some(10), 50),
+            acc(
+                "c-paid",
+                "paid",
+                "claude-sonnet-5.5",
+                &["research"],
+                Some(10),
+                50,
+            ),
         ]);
         let t = task("research", &["research"]);
         let a = e.pick_account(&t).unwrap();
@@ -3266,14 +3475,22 @@ mod tests {
 
     #[test]
     fn sin_capacidades_no_hay_cuenta() {
-        let e = DelegateEngine::new(vec![acc("free-kimi", "free", "kimi-k3", &["research"], Some(10), 0)]);
+        let e = DelegateEngine::new(vec![acc(
+            "free-kimi",
+            "free",
+            "kimi-k3",
+            &["research"],
+            Some(10),
+            0,
+        )]);
         let err = e.pick_account(&task("code", &["code"])).unwrap_err();
         assert!(err.contains("capacidades"), "error: {}", err);
     }
 
     #[test]
     fn la_cola_guarda_los_intentos_y_el_estado() {
-        let mut e = DelegateEngine::new(vec![acc("free-kimi", "free", "kimi-k3", &[], Some(10), 0)]);
+        let mut e =
+            DelegateEngine::new(vec![acc("free-kimi", "free", "kimi-k3", &[], Some(10), 0)]);
         let id = e.submit(task("research", &["research"]));
         assert!(!id.is_empty());
         assert_eq!(e.tasks().len(), 1);
@@ -3281,7 +3498,10 @@ mod tests {
         e.record_attempt(&id, attempt("free-kimi", "kimi-k3", true, None));
         assert_eq!(e.task(&id).unwrap().status, "done");
         assert_eq!(e.task(&id).unwrap().attempts.len(), 1);
-        assert_eq!(e.task(&id).unwrap().assigned_account.as_deref(), Some("free-kimi"));
+        assert_eq!(
+            e.task(&id).unwrap().assigned_account.as_deref(),
+            Some("free-kimi")
+        );
         // Un fallo deja la tarea en retry hasta agotar los intentos.
         let id2 = e.submit(task("summary", &[]));
         for _ in 0..MAX_ATTEMPTS {
@@ -3297,7 +3517,12 @@ mod tests {
         for (model, inp, out, prov) in PRICING_TABLE {
             let p = price_provenance(model)
                 .unwrap_or_else(|| panic!("modelo {} sin procedencia", model));
-            assert!(p.source.starts_with("https://"), "{}: fuente no URL: {}", model, p.source);
+            assert!(
+                p.source.starts_with("https://"),
+                "{}: fuente no URL: {}",
+                model,
+                p.source
+            );
             assert!(
                 parse_iso_date(&p.verified_on).is_some(),
                 "{}: fecha inválida: {}",
@@ -3347,7 +3572,9 @@ mod tests {
         assert!(!rancios.is_empty(), "debería detectar precios rancios");
         assert!(
             rancios.iter().all(|p| {
-                days_since(&p.verified_on, fecha_max + 31).map(|d| d > 30).unwrap_or(false)
+                days_since(&p.verified_on, fecha_max + 31)
+                    .map(|d| d > 30)
+                    .unwrap_or(false)
             }),
             "todos los rancios deben superar el margen: {:?}",
             rancios
@@ -3422,11 +3649,13 @@ mod tests {
 
     #[test]
     fn un_proveedor_desconocido_exige_modelo_explicito() {
-        let err = load_inventory(r#"{"accounts":[{"provider":"inventado","count":1}]}"#).unwrap_err();
+        let err =
+            load_inventory(r#"{"accounts":[{"provider":"inventado","count":1}]}"#).unwrap_err();
         assert!(err.contains("model"), "error: {}", err);
 
         // Con modelo explícito, se acepta.
-        let ok = load_inventory(r#"{"accounts":[{"provider":"inventado","count":1,"model":"x-1"}]}"#);
+        let ok =
+            load_inventory(r#"{"accounts":[{"provider":"inventado","count":1,"model":"x-1"}]}"#);
         assert!(ok.is_ok(), "error: {:?}", ok.err());
     }
 
@@ -3623,10 +3852,16 @@ mod tests {
         )]);
         let id = e.submit(task("research", &["research"]));
         let mut runner = |_: &str, _: &str, _: u32| reply_ok(1000, 10.0);
-        let m = e.execute_measured_with(&id, "x-1", "hola", &mut runner).unwrap();
+        let m = e
+            .execute_measured_with(&id, "x-1", "hola", &mut runner)
+            .unwrap();
         assert!(!m.cost.is_verified());
         assert!(m.cost.usd.is_none());
-        assert!(m.cost.note.contains("NO VERIFICADO"), "nota: {}", m.cost.note);
+        assert!(
+            m.cost.note.contains("NO VERIFICADO"),
+            "nota: {}",
+            m.cost.note
+        );
     }
 
     #[test]
@@ -3645,7 +3880,10 @@ mod tests {
             .execute_measured_with(&id, "kimi-1", "hola", &mut runner)
             .unwrap();
         assert!(!m.ok, "la nube no respondió: la cuenta falló");
-        assert_eq!(m.tokens_total, 0, "los tokens son del local, no de la cuenta");
+        assert_eq!(
+            m.tokens_total, 0,
+            "los tokens son del local, no de la cuenta"
+        );
         assert!(!m.cost.is_verified());
         assert!(m.error.is_some());
         assert_eq!(e.breaker("kimi-1").unwrap().failures(), 1);
@@ -3672,11 +3910,7 @@ mod tests {
 
     #[test]
     fn la_salud_del_bus_refleja_la_ultima_llamada_real() {
-        let mut e = DelegateEngine::new(vec![cuenta_con_credencial(
-            "kimi-1",
-            "kimi-k3",
-            "free",
-        )]);
+        let mut e = DelegateEngine::new(vec![cuenta_con_credencial("kimi-1", "kimi-k3", "free")]);
         let id = e.submit(task("research", &["research"]));
         let mut runner = |_: &str, _: &str, _: u32| reply_ok(500, 42.0);
         e.execute_measured_with(&id, "kimi-1", "hola", &mut runner)
@@ -3727,5 +3961,4 @@ mod tests {
         assert!(!c2.is_verified());
         assert!(c2.note.contains("NO VERIFICADO"));
     }
-
 }

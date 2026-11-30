@@ -1048,34 +1048,32 @@ pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
             let v = crate::antigravity_endpoint::catalogo_gemini();
             salida = v.to_string();
         }
-        Dialecto::OpenAi => {
-            match crate::llm_gateway::chat_completions_con_traza(&cuerpo) {
-                Ok(mut v) => {
-                    requested = cuerpo
-                        .get("model")
-                        .and_then(|m| m.as_str())
-                        .unwrap_or(MODELO_CANONICO)
-                        .trim()
-                        .to_string();
-                    if requested.is_empty() {
-                        requested = MODELO_CANONICO.to_string();
-                    }
-                    real = v
-                        .pointer("/megadaemon/provider_id")
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("")
-                        .to_string();
-                    sustituido = v
-                        .pointer("/megadaemon/substituted")
-                        .and_then(|x| x.as_bool())
-                        .unwrap_or(false);
-                    salida = v.to_string();
+        Dialecto::OpenAi => match crate::llm_gateway::chat_completions_con_traza(&cuerpo) {
+            Ok(mut v) => {
+                requested = cuerpo
+                    .get("model")
+                    .and_then(|m| m.as_str())
+                    .unwrap_or(MODELO_CANONICO)
+                    .trim()
+                    .to_string();
+                if requested.is_empty() {
+                    requested = MODELO_CANONICO.to_string();
                 }
-                Err(e) => {
-                    error = Some(format!("gateway OpenAI: {}", e.message));
-                }
+                real = v
+                    .pointer("/megadaemon/provider_id")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                sustituido = v
+                    .pointer("/megadaemon/substituted")
+                    .and_then(|x| x.as_bool())
+                    .unwrap_or(false);
+                salida = v.to_string();
             }
-        }
+            Err(e) => {
+                error = Some(format!("gateway OpenAI: {}", e.message));
+            }
+        },
         Dialecto::Gemini => {
             let r = crate::llm_gateway::gemini_route(&ruta);
             let stream = r.as_ref().map(|x| x.stream).unwrap_or(false);
@@ -1393,9 +1391,15 @@ mod tests {
             "/v1internal:listModels",
         ] {
             assert!(es_ruta_proxy(ruta), "el shim no proxyfaria {ruta}");
-            assert!(dialecto_de(ruta).is_some(), "el shim no sabria el dialecto de {ruta}");
+            assert!(
+                dialecto_de(ruta).is_some(),
+                "el shim no sabria el dialecto de {ruta}"
+            );
             let (st, cuerpo) = procesar("POST", ruta, r#"{"model":"models/gemini-2.5-pro"}"#);
-            assert_ne!(st, 404, "404 en {ruta} => el LS se rinde y el core sale con 135");
+            assert_ne!(
+                st, 404,
+                "404 en {ruta} => el LS se rinde y el core sale con 135"
+            );
             assert!(
                 !cuerpo.contains("el shim no sirve la ruta"),
                 "el shim seatio de {ruta} con su propio 404"
@@ -1598,10 +1602,7 @@ mod tests {
             "el POST de {r} NO es un catálogo local: su `models` es un map de protojson"
         );
         // El GET (el que consume la UI) sí tolera la lista local.
-        assert_eq!(
-            dialecto_de_segun_metodo("GET", r),
-            Some(Dialecto::Catalogo)
-        );
+        assert_eq!(dialecto_de_segun_metodo("GET", r), Some(Dialecto::Catalogo));
         // Las rutas **Gemini** (lista) siguen siendo locales, para que el LS
         // pueda usar los modelos de MegaDaemon.
         for r in [
@@ -1799,7 +1800,10 @@ mod tests {
             e.get("ruta").and_then(|x| x.as_str()) == Some(ruta)
                 && e.get("status").and_then(|x| x.as_u64()) == Some(502)
         });
-        assert!(hay, "el fallo del gateway debe quedar registrado en el NDJSON");
+        assert!(
+            hay,
+            "el fallo del gateway debe quedar registrado en el NDJSON"
+        );
     }
 
     #[test]

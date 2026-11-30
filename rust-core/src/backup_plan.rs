@@ -335,8 +335,8 @@ pub fn parse_proposal(text: &str) -> Result<PlanProposal, String> {
     let raw = text.to_string();
     let json_text = extract_json_object(text)
         .ok_or_else(|| "el modelo no devolvió un objeto JSON".to_string())?;
-    let v: Value = serde_json::from_str(&json_text)
-        .map_err(|e| format!("JSON del modelo inválido: {e}"))?;
+    let v: Value =
+        serde_json::from_str(&json_text).map_err(|e| format!("JSON del modelo inválido: {e}"))?;
 
     let strings = |key: &str| -> Vec<String> {
         v.get(key)
@@ -418,7 +418,10 @@ pub fn build_prompt(inventory: &[AppEntry], max_apps: usize) -> String {
             .apk_bytes
             .map(|b| format!("{:.1}", b as f64 / (1024.0 * 1024.0)))
             .unwrap_or_else(|| "?".to_string());
-        s.push_str(&format!("{} | datos {} MiB | apk {} MiB\n", a.package, data, apk));
+        s.push_str(&format!(
+            "{} | datos {} MiB | apk {} MiB\n",
+            a.package, data, apk
+        ));
     }
     if inventory.len() > max_apps {
         s.push_str(&format!(
@@ -495,8 +498,8 @@ pub fn write_plan(path: &Path, decision: &PlanDecision) -> Result<(), String> {
 
 /// Lee un plan validado de `path`.
 pub fn read_plan(path: &Path) -> Result<PlanDecision, String> {
-    let data =
-        std::fs::read_to_string(path).map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
+    let data = std::fs::read_to_string(path)
+        .map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
     let v: Value = serde_json::from_str(&data)
         .map_err(|e| format!("plan inválido en {}: {e}", path.display()))?;
     let d = v

@@ -44,13 +44,37 @@ fn replica_public_zone_between_instances() {
     let cert = b"-----BEGIN CERTIFICATE-----\nMIIFakeCert\n-----END CERTIFICATE-----\n";
     let cms = b"\x30\x82\x00a0 fake-cms-cades";
     let pdf = b"%PDF-1.7 fake pades-bb";
-    primary.put("cert.pem", Zone::Public, cert, "application/x-pem-file", "primary").unwrap();
-    primary.put("doc.cms", Zone::Public, cms, "application/pkcs7-mime", "primary").unwrap();
-    primary.put("doc.pdf", Zone::Public, pdf, "application/pdf", "primary").unwrap();
+    primary
+        .put(
+            "cert.pem",
+            Zone::Public,
+            cert,
+            "application/x-pem-file",
+            "primary",
+        )
+        .unwrap();
+    primary
+        .put(
+            "doc.cms",
+            Zone::Public,
+            cms,
+            "application/pkcs7-mime",
+            "primary",
+        )
+        .unwrap();
+    primary
+        .put("doc.pdf", Zone::Public, pdf, "application/pdf", "primary")
+        .unwrap();
 
     // La zona privada NO se replica.
     primary
-        .put("device.key", Zone::Private, b"CLAVE PRIVADA DEL DISPOSITIVO", "", "primary")
+        .put(
+            "device.key",
+            Zone::Private,
+            b"CLAVE PRIVADA DEL DISPOSITIVO",
+            "",
+            "primary",
+        )
         .unwrap();
 
     let bundle = primary.export_public().unwrap();
@@ -62,11 +86,7 @@ fn replica_public_zone_between_instances() {
     assert_eq!(report.rejected, 0);
 
     // El material llega integro y verificado en destino.
-    let items: [(&str, &[u8]); 3] = [
-        ("cert.pem", cert),
-        ("doc.cms", cms),
-        ("doc.pdf", pdf),
-    ];
+    let items: [(&str, &[u8]); 3] = [("cert.pem", cert), ("doc.cms", cms), ("doc.pdf", pdf)];
     for (name, expected) in items.iter() {
         let (_entry, data) = replica.get(name).unwrap();
         assert_eq!(&data, expected, "contenido alterado: {}", name);
@@ -93,7 +113,9 @@ fn replica_public_zone_between_instances() {
 fn corrupt_bundle_is_rejected_at_destination() {
     let primary_dir = temp_dir("corrupt_src");
     let primary = SigningVault::new(&primary_dir).unwrap();
-    primary.put("firma.p7s", Zone::Public, b"firma original", "", "primary").unwrap();
+    primary
+        .put("firma.p7s", Zone::Public, b"firma original", "", "primary")
+        .unwrap();
     let bundle = primary.export_public().unwrap();
 
     let replica_dir = temp_dir("corrupt_dst");

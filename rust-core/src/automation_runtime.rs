@@ -335,10 +335,7 @@ pub fn probe_energy_text() -> String {
 
     // Xtreme Battery Saver (módulo Magisk).
     let xbs_dir = "/data/adb/modules/XtremeBS";
-    let xbs_prop = sh(
-        &format!("cat {}/module.prop 2>/dev/null", xbs_dir),
-        10_000,
-    );
+    let xbs_prop = sh(&format!("cat {}/module.prop 2>/dev/null", xbs_dir), 10_000);
     let present = xbs_prop.contains("id=XtremeBS");
     out.push_str(&format!("xbs_module={}\n", if present { 1 } else { 0 }));
     if present {
@@ -359,7 +356,11 @@ pub fn probe_energy_text() -> String {
         let ctl = format!("{}/system/bin/XBSctl", xbs_dir);
         out.push_str(&format!(
             "xbs_ctl={}\n",
-            if std::path::Path::new(&ctl).exists() { ctl } else { String::new() }
+            if std::path::Path::new(&ctl).exists() {
+                ctl
+            } else {
+                String::new()
+            }
         ));
     }
     // La app Xtreme Battery Saver (XBS de ryangconrad).
@@ -404,12 +405,12 @@ pub fn probe_installed_automation_apps() -> BTreeMap<String, String> {
 /// su base de datos o de su directorio de arranque.
 pub fn automation_app_configured(package: &str) -> Option<bool> {
     match package {
-        "vadimerenkov.autasker" => Some(
-            std::path::Path::new(&format!("/data/user/0/{}/databases", package)).exists(),
-        ),
-        "com.termux.boot" => Some(
-            std::path::Path::new("/data/user/0/com.termux/files/home/.termux/boot").exists(),
-        ),
+        "vadimerenkov.autasker" => {
+            Some(std::path::Path::new(&format!("/data/user/0/{}/databases", package)).exists())
+        }
+        "com.termux.boot" => {
+            Some(std::path::Path::new("/data/user/0/com.termux/files/home/.termux/boot").exists())
+        }
         _ => None,
     }
 }
@@ -446,7 +447,10 @@ pub fn poll_events() -> Vec<Event> {
     }
 
     // Red (LTE/WiFi).
-    let net = sh("dumpsys connectivity 2>/dev/null | grep -m1 -o 'MOBILE\\[[A-Z0-9]*\\]\\|WIFI' | head -1", 15_000);
+    let net = sh(
+        "dumpsys connectivity 2>/dev/null | grep -m1 -o 'MOBILE\\[[A-Z0-9]*\\]\\|WIFI' | head -1",
+        15_000,
+    );
     let net = net.trim();
     if !net.is_empty() {
         evs.push(
@@ -600,7 +604,10 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
             if r.code == Some(0) {
                 Ok("notificación publicada".to_string())
             } else {
-                Err(format!("cmd notification: {}", r.stderr.trim().chars().take(200).collect::<String>()))
+                Err(format!(
+                    "cmd notification: {}",
+                    r.stderr.trim().chars().take(200).collect::<String>()
+                ))
             }
         }
         EnergyAction::ResumeCharging => {
@@ -671,7 +678,10 @@ pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
     // 1) `service call isms`: vía clásica con root (sin GUI).
     let num = android::sh_quote(to);
     let txt = android::sh_quote(body);
-    let cmd = format!("service call isms 12 i32 1 s16 {} s16 {} s16 '' s16 ''", num, txt);
+    let cmd = format!(
+        "service call isms 12 i32 1 s16 {} s16 {} s16 '' s16 ''",
+        num, txt
+    );
     let r = android::root_exec(&cmd, 20_000, 4096);
     if r.code == Some(0) && !r.stdout.contains("Exception") {
         return Ok(format!("SMS enviado a {} (service call isms)", to));
@@ -725,7 +735,11 @@ pub fn load_active_profile() -> String {
     std::fs::read_to_string(active_profile_path())
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .and_then(|v| v.get("profile").and_then(|x| x.as_str()).map(|s| s.to_string()))
+        .and_then(|v| {
+            v.get("profile")
+                .and_then(|x| x.as_str())
+                .map(|s| s.to_string())
+        })
         .unwrap_or_default()
 }
 
@@ -1135,7 +1149,11 @@ pub fn bridge_report() -> Value {
 }
 
 /// Dispara una acción de un automatizador instalado.
-pub fn bridge_fire(package: &str, action_name: &str, extras: &[(String, String)]) -> Result<Value, String> {
+pub fn bridge_fire(
+    package: &str,
+    action_name: &str,
+    extras: &[(String, String)],
+) -> Result<Value, String> {
     let installed = probe_installed_automation_apps();
     let targets = crate::automation_bridge::detect(&installed);
     let target = targets

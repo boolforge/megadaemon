@@ -232,7 +232,9 @@ pub struct RomPackage {
 impl RomPackage {
     /// Busca un artefacto por nombre lógico.
     pub fn artifact(&self, name: &str) -> Option<&Artifact> {
-        self.artifacts.iter().find(|a| a.name.eq_ignore_ascii_case(name))
+        self.artifacts
+            .iter()
+            .find(|a| a.name.eq_ignore_ascii_case(name))
     }
 }
 
@@ -309,8 +311,12 @@ pub fn cmp_version(a: &str, b: &str) -> std::cmp::Ordering {
     // Fechas ISO: comparar como cadenas funciona y es lo correcto.
     if a.len() == 10
         && b.len() == 10
-        && a.as_bytes().iter().all(|c| c.is_ascii_digit() || *c == b'-')
-        && b.as_bytes().iter().all(|c| c.is_ascii_digit() || *c == b'-')
+        && a.as_bytes()
+            .iter()
+            .all(|c| c.is_ascii_digit() || *c == b'-')
+        && b.as_bytes()
+            .iter()
+            .all(|c| c.is_ascii_digit() || *c == b'-')
     {
         return a.cmp(b);
     }
@@ -595,9 +601,7 @@ pub fn preflight(
                 "boot.img NO stock: {}. Una boot.img reempaquetada \
                  (p. ej. con androidboot.selinux=permissive) deja el móvil \
                  sin cadena AVB válida: se aborta.",
-                rom.bootimg_note
-                    .as_deref()
-                    .unwrap_or("origen desconocido")
+                rom.bootimg_note.as_deref().unwrap_or("origen desconocido")
             )
         },
     });
@@ -609,7 +613,11 @@ pub fn preflight(
         ok: rom.pit_match,
         detail: format!(
             "PIT de la ROM {} para el modelo {}",
-            if rom.pit_match { "coherente" } else { "INCOHERENTE" },
+            if rom.pit_match {
+                "coherente"
+            } else {
+                "INCOHERENTE"
+            },
             device.model
         ),
     });
@@ -622,7 +630,10 @@ pub fn preflight(
         severity: Severity::Blocker,
         ok: efs.missing.is_empty(),
         detail: if efs.missing.is_empty() {
-            format!("las {} particiones del mundo seguro presentes", efs.partitions.len())
+            format!(
+                "las {} particiones del mundo seguro presentes",
+                efs.partitions.len()
+            )
         } else {
             format!(
                 "faltan particiones del mundo seguro: {} (sin copia de EFS no \
@@ -969,12 +980,14 @@ pub fn recovery_plan(device: &DeviceFacts) -> Vec<String> {
             EFS_SAFE_WORLD.join(", ")
         ),
         format!("#    destino sugerido: {}", "/sdcard/megadaemon/efs-backup"),
-        "# 1) Vía preferente: TWRP por sideload (NO borra EFS, ni el userdata si no se le pide)".to_string(),
+        "# 1) Vía preferente: TWRP por sideload (NO borra EFS, ni el userdata si no se le pide)"
+            .to_string(),
         format!(
             "adb -s {} sideload twrp-*.zip",
             device.model.replace(' ', "_")
         ),
-        "# 2) Alternativa desde PC Linux: heimdall (reparto por partición, con verificación)".to_string(),
+        "# 2) Alternativa desde PC Linux: heimdall (reparto por partición, con verificación)"
+            .to_string(),
         format!(
             "heimdall load --no-download --verify --pit {} --bootloader {} --boot {} --recovery {}",
             "PIT_*.pit", "BOOTLOADER_*.img", "boot.img", "recovery.img"
@@ -1139,9 +1152,7 @@ pub fn flash_plan(
         blocked_reason: if efs.verified {
             None
         } else {
-            Some(
-                "Erase Download sin copia de EFS verificada: prohibido (anti-brick)".into(),
-            )
+            Some("Erase Download sin copia de EFS verificada: prohibido (anti-brick)".into())
         },
     });
 
@@ -1364,7 +1375,11 @@ pub fn dry_run_report(
     out.push_str("══════ MEGADAEMON W4 · MIGRACIÓN DE ROM · DRY-RUN ══════\n");
     out.push_str(&format!(
         "dispositivo: {} · CSC {} · parche {} · Android {} · bootloader {}\n",
-        device.model, device.csc, device.patch_date, device.android_version, device.bootloader_version
+        device.model,
+        device.csc,
+        device.patch_date,
+        device.android_version,
+        device.bootloader_version
     ));
     out.push_str(&format!(
         "bloqueo: {} · AVB {} · FMM {} · FRP {} · OMI {}\n",
@@ -1418,16 +1433,10 @@ pub fn dry_run_report(
             }
         ));
         for v in &s.pre_verify {
-            out.push_str(&format!(
-                "    antes:  sha256 {} = {}\n",
-                v.name, v.sha256
-            ));
+            out.push_str(&format!("    antes:  sha256 {} = {}\n", v.name, v.sha256));
         }
         for v in &s.post_verify {
-            out.push_str(&format!(
-                "    después: sha256 {} = {}\n",
-                v.name, v.sha256
-            ));
+            out.push_str(&format!("    después: sha256 {} = {}\n", v.name, v.sha256));
         }
         if let Some(r) = &s.blocked_reason {
             out.push_str(&format!("    BLOQUEADO: {}\n", r));
@@ -1761,8 +1770,15 @@ pub fn csc_swap_via_mps_code(
 ) -> CscChangePlan {
     let code = target_code.trim().to_ascii_uppercase();
     let mut blockers: Vec<String> = Vec::new();
-    if code.len() != 3 || !code.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) {
-        blockers.push(format!("'{}' no parece un código de CSC válido", target_code));
+    if code.len() != 3
+        || !code
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+    {
+        blockers.push(format!(
+            "'{}' no parece un código de CSC válido",
+            target_code
+        ));
     }
     if code == device.csc.trim().to_ascii_uppercase() {
         blockers.push(format!("el CSC ya es {}", device.csc));
@@ -1852,10 +1868,7 @@ pub fn csc_revert_plan(device: &DeviceFacts, backup_path: &str) -> Vec<CscStep> 
         CscStep {
             id: "revert_reboot".into(),
             title: "Reiniciar: el CSC vuelve al original".into(),
-            command: format!(
-                "getprop ro.csc.sales_code   # debe volver a {}",
-                device.csc
-            ),
+            command: format!("getprop ro.csc.sales_code   # debe volver a {}", device.csc),
             needs_remount_rw: false,
             reversible: false,
         },
@@ -1943,7 +1956,10 @@ mod tests {
         use std::cmp::Ordering;
         assert_eq!(cmp_version("3.9.1", "3.14.4"), Ordering::Less);
         assert_eq!(cmp_version("3.14.4", "3.14.4"), Ordering::Equal);
-        assert_eq!(cmp_version("S21U_2A_14_1", "S21U_2A_14_0"), Ordering::Greater);
+        assert_eq!(
+            cmp_version("S21U_2A_14_1", "S21U_2A_14_0"),
+            Ordering::Greater
+        );
         assert_eq!(cmp_version("2024-06-01", "2024-07-01"), Ordering::Less);
     }
 
@@ -1973,7 +1989,6 @@ mod tests {
         assert!(plan2.steps.iter().any(|s| s.needs_remount_rw));
         assert!(plan2.steps[0].command.contains("prism"));
     }
-
 
     #[test]
     fn el_modelo_del_firmware_se_compara_sin_el_prefijo_sm() {
@@ -2048,7 +2063,11 @@ mod tests {
         let rep = preflight(&dev, &rom, &BTreeMap::new());
         assert!(rep.abort, "con FMM Lock el pre-flight debe abortar");
         assert!(!rep.can_flash());
-        let ids: Vec<&str> = rep.failed_blockers().iter().map(|c| c.id.as_str()).collect();
+        let ids: Vec<&str> = rep
+            .failed_blockers()
+            .iter()
+            .map(|c| c.id.as_str())
+            .collect();
         assert!(ids.contains(&"unlock_viability"));
         assert!(ids.contains(&"frp"));
         assert!(ids.contains(&"battery"));
@@ -2057,7 +2076,11 @@ mod tests {
     #[test]
     fn preflight_pasa_con_todo_en_verde() {
         let rep = preflight(&device_ok(), &rom_ok(), &BTreeMap::new());
-        assert!(!rep.abort, "con los checks en verde no debe abortar: {:?}", rep.blockers);
+        assert!(
+            !rep.abort,
+            "con los checks en verde no debe abortar: {:?}",
+            rep.blockers
+        );
         assert!(rep.can_flash());
     }
 
@@ -2068,7 +2091,10 @@ mod tests {
         rom.bootimg_note = Some("reempaquetada con androidboot.selinux=permissive".into());
         let rep = preflight(&device_ok(), &rom, &BTreeMap::new());
         assert!(rep.abort);
-        let c = rep.failed_blockers().into_iter().find(|c| c.id == "bootimg_stock");
+        let c = rep
+            .failed_blockers()
+            .into_iter()
+            .find(|c| c.id == "bootimg_stock");
         assert!(c.is_some());
         assert!(c.unwrap().detail.contains("selinux=permissive"));
     }
@@ -2079,7 +2105,10 @@ mod tests {
         rom.csc = "EUU".into();
         let rep = preflight(&device_ok(), &rom, &BTreeMap::new());
         assert!(rep.abort);
-        let c = rep.failed_blockers().into_iter().find(|c| c.id == "csc_coherence");
+        let c = rep
+            .failed_blockers()
+            .into_iter()
+            .find(|c| c.id == "csc_coherence");
         assert!(c.unwrap().detail.contains("AMO"));
     }
 
@@ -2090,7 +2119,10 @@ mod tests {
         computed.insert("AP_MDPO".to_string(), "f".repeat(64));
         let rep = preflight(&device_ok(), &rom, &computed);
         assert!(rep.abort);
-        let c = rep.failed_blockers().into_iter().find(|c| c.id == "rom_checksums");
+        let c = rep
+            .failed_blockers()
+            .into_iter()
+            .find(|c| c.id == "rom_checksums");
         assert!(c.is_some());
     }
 
@@ -2100,7 +2132,11 @@ mod tests {
         rom.patch_date = "2024-01-01".into();
         rom.bootloader_version = "S21U_2A_13_0".into();
         let rep = preflight(&device_ok(), &rom, &BTreeMap::new());
-        let ids: Vec<&str> = rep.failed_blockers().iter().map(|c| c.id.as_str()).collect();
+        let ids: Vec<&str> = rep
+            .failed_blockers()
+            .iter()
+            .map(|c| c.id.as_str())
+            .collect();
         assert!(ids.contains(&"patch_not_older"));
         assert!(ids.contains(&"bootloader_version"));
     }
@@ -2219,8 +2255,12 @@ mod tests {
         after.insert("root".to_string(), "yes".to_string());
         let diffs = compare_inventories(&before, &after);
         assert_eq!(diffs.len(), 2);
-        assert!(diffs.iter().any(|d| d.field == "patch" && d.after == "2024-07-01"));
-        assert!(diffs.iter().any(|d| d.field == "root" && d.before == "<ausente>"));
+        assert!(diffs
+            .iter()
+            .any(|d| d.field == "patch" && d.after == "2024-07-01"));
+        assert!(diffs
+            .iter()
+            .any(|d| d.field == "root" && d.before == "<ausente>"));
     }
 
     #[test]
@@ -2248,42 +2288,31 @@ mod tests {
 
 /// Rotaciones por byte del envoltorio OMC (la clave gira cada 256 bytes).
 pub const OMC_SHIFTS: [u8; 256] = [
-    1, 1, 0, 2, 2, 4, 5, 0, 4, 7, 1, 6, 5, 3, 3, 1,
-    2, 5, 0, 6, 2, 2, 4, 2, 2, 3, 0, 2, 1, 2, 4, 3,
-    4, 0, 0, 0, 3, 5, 3, 1, 6, 5, 6, 1, 1, 1, 0, 0,
-    3, 2, 7, 7, 5, 6, 7, 3, 5, 1, 0, 7, 6, 3, 6, 5,
-    4, 5, 3, 5, 1, 3, 3, 1, 5, 4, 1, 0, 0, 2, 6, 6,
-    6, 6, 4, 0, 1, 1, 0, 5, 5, 4, 2, 4, 6, 1, 7, 1,
-    2, 1, 1, 6, 5, 4, 7, 6, 5, 1, 6, 7, 0, 2, 6, 3,
-    1, 7, 1, 1, 7, 4, 0, 4, 2, 5, 3, 1, 1, 5, 6, 0,
-    3, 5, 3, 6, 5, 7, 2, 5, 6, 6, 2, 2, 3, 6, 0, 4,
-    3, 2, 0, 2, 2, 3, 5, 3, 3, 2, 5, 5, 5, 1, 3, 1,
-    1, 1, 4, 5, 1, 6, 2, 4, 7, 1, 4, 6, 0, 6, 4, 3,
-    2, 6, 1, 6, 3, 2, 1, 6, 7, 3, 2, 1, 1, 5, 6, 7,
-    2, 2, 2, 7, 4, 6, 7, 5, 3, 1, 4, 2, 7, 1, 6, 2,
-    4, 1, 5, 6, 5, 4, 5, 0, 1, 1, 6, 3, 7, 2, 0, 2,
-    5, 0, 1, 3, 3, 2, 6, 7, 7, 2, 5, 6, 0, 4, 1, 2,
-    5, 3, 7, 6, 5, 2, 5, 2, 0, 1, 3, 1, 4, 3, 4, 2,
+    1, 1, 0, 2, 2, 4, 5, 0, 4, 7, 1, 6, 5, 3, 3, 1, 2, 5, 0, 6, 2, 2, 4, 2, 2, 3, 0, 2, 1, 2, 4, 3,
+    4, 0, 0, 0, 3, 5, 3, 1, 6, 5, 6, 1, 1, 1, 0, 0, 3, 2, 7, 7, 5, 6, 7, 3, 5, 1, 0, 7, 6, 3, 6, 5,
+    4, 5, 3, 5, 1, 3, 3, 1, 5, 4, 1, 0, 0, 2, 6, 6, 6, 6, 4, 0, 1, 1, 0, 5, 5, 4, 2, 4, 6, 1, 7, 1,
+    2, 1, 1, 6, 5, 4, 7, 6, 5, 1, 6, 7, 0, 2, 6, 3, 1, 7, 1, 1, 7, 4, 0, 4, 2, 5, 3, 1, 1, 5, 6, 0,
+    3, 5, 3, 6, 5, 7, 2, 5, 6, 6, 2, 2, 3, 6, 0, 4, 3, 2, 0, 2, 2, 3, 5, 3, 3, 2, 5, 5, 5, 1, 3, 1,
+    1, 1, 4, 5, 1, 6, 2, 4, 7, 1, 4, 6, 0, 6, 4, 3, 2, 6, 1, 6, 3, 2, 1, 6, 7, 3, 2, 1, 1, 5, 6, 7,
+    2, 2, 2, 7, 4, 6, 7, 5, 3, 1, 4, 2, 7, 1, 6, 2, 4, 1, 5, 6, 5, 4, 5, 0, 1, 1, 6, 3, 7, 2, 0, 2,
+    5, 0, 1, 3, 3, 2, 6, 7, 7, 2, 5, 6, 0, 4, 1, 2, 5, 3, 7, 6, 5, 2, 5, 2, 0, 1, 3, 1, 4, 3, 4, 2,
 ];
 
 /// Sales por byte del envoltorio OMC (con signo en el original; aquí u8).
 pub const OMC_SALTS: [u8; 256] = [
-    65, 197, 33, 222, 107, 28, 149, 55, 78, 17, 175, 6, 176, 135, 221, 233,
-    72, 122, 193, 213, 68, 119, 178, 145, 196, 31, 60, 57, 92, 168, 156, 187,
-    150, 91, 69, 93, 110, 23, 93, 53, 212, 205, 64, 176, 46, 2, 252, 12,
-    211, 80, 212, 221, 145, 228, 190, 140, 39, 2, 229, 211, 204, 125, 39, 66,
-    166, 63, 151, 189, 84, 199, 252, 252, 101, 166, 81, 10, 223, 1, 67, 199,
-    185, 18, 182, 102, 96, 167, 64, 239, 54, 162, 172, 190, 14, 119, 121, 2,
-    178, 177, 89, 63, 93, 109, 178, 205, 66, 220, 32, 86, 3, 198, 241, 92,
-    58, 2, 167, 176, 243, 255, 122, 252, 48, 63, 212, 59, 100, 214, 211, 59,
-    249, 239, 202, 34, 202, 71, 192, 230, 169, 176, 239, 212, 218, 144, 70, 10,
-    150, 95, 232, 252, 138, 45, 171, 243, 85, 25, 154, 137, 13, 219, 116, 46,
-    187, 59, 42, 166, 218, 151, 101, 137, 220, 97, 253, 194, 165, 159, 131, 17,
-    14, 106, 184, 137, 99, 111, 20, 18, 229, 113, 64, 232, 74, 196, 156, 26,
-    56, 212, 186, 12, 205, 156, 224, 245, 26, 48, 139, 98, 163, 51, 231, 177,
-    225, 97, 87, 151, 192, 7, 243, 155, 33, 134, 5, 152, 89, 212, 139, 63,
-    176, 250, 185, 146, 227, 151, 116, 107, 163, 91, 215, 243, 20, 141, 178, 43,
-    79, 134, 6, 102, 224, 52, 138, 205, 72, 152, 41, 218, 124, 72, 130, 221,
+    65, 197, 33, 222, 107, 28, 149, 55, 78, 17, 175, 6, 176, 135, 221, 233, 72, 122, 193, 213, 68,
+    119, 178, 145, 196, 31, 60, 57, 92, 168, 156, 187, 150, 91, 69, 93, 110, 23, 93, 53, 212, 205,
+    64, 176, 46, 2, 252, 12, 211, 80, 212, 221, 145, 228, 190, 140, 39, 2, 229, 211, 204, 125, 39,
+    66, 166, 63, 151, 189, 84, 199, 252, 252, 101, 166, 81, 10, 223, 1, 67, 199, 185, 18, 182, 102,
+    96, 167, 64, 239, 54, 162, 172, 190, 14, 119, 121, 2, 178, 177, 89, 63, 93, 109, 178, 205, 66,
+    220, 32, 86, 3, 198, 241, 92, 58, 2, 167, 176, 243, 255, 122, 252, 48, 63, 212, 59, 100, 214,
+    211, 59, 249, 239, 202, 34, 202, 71, 192, 230, 169, 176, 239, 212, 218, 144, 70, 10, 150, 95,
+    232, 252, 138, 45, 171, 243, 85, 25, 154, 137, 13, 219, 116, 46, 187, 59, 42, 166, 218, 151,
+    101, 137, 220, 97, 253, 194, 165, 159, 131, 17, 14, 106, 184, 137, 99, 111, 20, 18, 229, 113,
+    64, 232, 74, 196, 156, 26, 56, 212, 186, 12, 205, 156, 224, 245, 26, 48, 139, 98, 163, 51, 231,
+    177, 225, 97, 87, 151, 192, 7, 243, 155, 33, 134, 5, 152, 89, 212, 139, 63, 176, 250, 185, 146,
+    227, 151, 116, 107, 163, 91, 215, 243, 20, 141, 178, 43, 79, 134, 6, 102, 224, 52, 138, 205,
+    72, 152, 41, 218, 124, 72, 130, 221,
 ];
 
 /// Quita el envoltorio OMC (rotación + XOR) ⇒ devuelve el `gzip` interior.
@@ -2291,7 +2320,11 @@ pub fn omc_decode(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     for (i, &b) in data.iter().enumerate() {
         let s = OMC_SHIFTS[i % 256];
-        let rot = if s == 0 { b } else { ((b << s) | (b >> (8 - s))) & 0xFF };
+        let rot = if s == 0 {
+            b
+        } else {
+            ((b << s) | (b >> (8 - s))) & 0xFF
+        };
         out.push(rot ^ OMC_SALTS[i % 256]);
     }
     out
@@ -2346,7 +2379,10 @@ pub fn csc_features(xml: &str) -> Vec<(String, String)> {
     let mut rest = xml;
     while let Some(i) = rest.find("<CscFeature_") {
         let after = &rest[i..];
-        let name_end = match after.find('>') { Some(e) => e, None => break };
+        let name_end = match after.find('>') {
+            Some(e) => e,
+            None => break,
+        };
         let name = after[13..name_end].to_string();
         let close = format!("</CscFeature_{name}>");
         let value_start = name_end + 1;
@@ -2467,7 +2503,8 @@ pub fn omc_feature_patch_plan(
         xml_after: xml_new.len(),
         steps,
         revert: vec![
-            "Restaurar el fichero original: `cp -a /data/local/tmp/cscfeature.<CSC>.bak <ruta>`".to_string(),
+            "Restaurar el fichero original: `cp -a /data/local/tmp/cscfeature.<CSC>.bak <ruta>`"
+                .to_string(),
             "Restaurar el `fileSize` original en `contents.db`.".to_string(),
             "Reiniciar.".to_string(),
         ],
@@ -2663,8 +2700,9 @@ pub fn preconfig_install_plan(state: &PreconfigState) -> Vec<String> {
     }
     plan.push(format!(
         "Comprobar: `cmd package list packages -u | grep -i preconfig` y \
-         `pm path {}`"
-    , state.package));
+         `pm path {}`",
+        state.package
+    ));
     plan.push(
         "Alternativa sin Preconfig (la que funciona aquí): cambiar el CSC con \
          `AT+PRECONFG=2,<CSC>` desde un PC o con `mps_code.dat` desde root \
@@ -2673,4 +2711,3 @@ pub fn preconfig_install_plan(state: &PreconfigState) -> Vec<String> {
     );
     plan
 }
-

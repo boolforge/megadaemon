@@ -262,7 +262,10 @@ fn check_dep(dep: &Dependency) -> (bool, String) {
         }
         Dependency::Path(p) => {
             let r = crate::android::root_exec(
-                &format!("test -e {} && echo yes || echo no", crate::android::sh_quote(p)),
+                &format!(
+                    "test -e {} && echo yes || echo no",
+                    crate::android::sh_quote(p)
+                ),
                 10_000,
                 1024,
             );
@@ -270,7 +273,9 @@ fn check_dep(dep: &Dependency) -> (bool, String) {
             (ok, p.to_string())
         }
         Dependency::Env(name) => {
-            let ok = std::env::var(name).map(|v| !v.trim().is_empty()).unwrap_or(false);
+            let ok = std::env::var(name)
+                .map(|v| !v.trim().is_empty())
+                .unwrap_or(false);
             (ok, name.to_string())
         }
         Dependency::Module(id) => {

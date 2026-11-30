@@ -186,7 +186,9 @@ fn toda_herramienta_que_pide_confirmacion_la_declara_en_su_esquema() {
             if descr.contains("confirm_destructive") {
                 let props = d["inputSchema"]["properties"].as_object();
                 assert!(
-                    props.map(|p| p.contains_key("confirm_destructive")).unwrap_or(false),
+                    props
+                        .map(|p| p.contains_key("confirm_destructive"))
+                        .unwrap_or(false),
                     "{}: la descripción menciona confirm_destructive pero el esquema no lo declara",
                     name
                 );

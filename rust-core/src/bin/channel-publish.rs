@@ -129,7 +129,10 @@ fn main() -> ExitCode {
 
     if flag("--print-only") {
         let estado = actual.unwrap_or_else(|| json!({}));
-        println!("{}", serde_json::to_string_pretty(&estado).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&estado).unwrap_or_default()
+        );
         return ExitCode::from(0);
     }
 
@@ -143,7 +146,9 @@ fn main() -> ExitCode {
         let (owner, name) = repo.split_once('/').unwrap_or(("boolforge", "megadaemon"));
         let path = arg("--path").unwrap_or_else(|| "state/channel.json".to_string());
         let token = match arg("--token-file") {
-            Some(p) => std::fs::read_to_string(p).ok().map(|s| s.trim().to_string()),
+            Some(p) => std::fs::read_to_string(p)
+                .ok()
+                .map(|s| s.trim().to_string()),
             None => token_github(),
         }
         .filter(|t| !t.is_empty());
@@ -201,10 +206,7 @@ mod pruebas {
 
     #[test]
     fn el_token_propio_tiene_preferencia() {
-        let t = token_entre(&[
-            Some("propio".to_string()),
-            Some("generico".to_string()),
-        ]);
+        let t = token_entre(&[Some("propio".to_string()), Some("generico".to_string())]);
         assert_eq!(t.as_deref(), Some("propio"));
     }
 

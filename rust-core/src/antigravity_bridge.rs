@@ -102,8 +102,7 @@ pub const AGY_STATE: &str =
 /// Directorio con las definiciones de tool MCP que Antigravity expone.
 pub const AGY_MCP_DIR: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/mcp";
 /// Cola de tareas del daemon de Antigravity.
-pub const AGY_TASKS: &str =
-    "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json";
+pub const AGY_TASKS: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json";
 /// Timeout por defecto de una llamada RPC (segundos).
 pub const DEFAULT_TIMEOUT_SECS: u64 = 25;
 
@@ -337,7 +336,11 @@ pub fn tool_catalog_from_dir(dir: &Path) -> Vec<McpToolInfo> {
             if let Ok(body) = fs::read_to_string(&p) {
                 if let Some(mut t) = parse_tool_definition(&server, &body) {
                     if t.name.is_empty() {
-                        t.name = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
+                        t.name = p
+                            .file_stem()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .to_string();
                     }
                     out.push(t);
                 }
@@ -532,7 +535,10 @@ pub fn model_catalog_from(v: &Value) -> Vec<ModelEntry> {
                     .and_then(|x| x.as_str())
                     .unwrap_or("")
                     .to_string(),
-                recommended: m.get("recommended").and_then(|x| x.as_bool()).unwrap_or(false),
+                recommended: m
+                    .get("recommended")
+                    .and_then(|x| x.as_bool())
+                    .unwrap_or(false),
                 supports_images: m
                     .get("supportsImages")
                     .and_then(|x| x.as_bool())
@@ -542,7 +548,10 @@ pub fn model_catalog_from(v: &Value) -> Vec<ModelEntry> {
                     .and_then(|x| x.as_bool())
                     .unwrap_or(false),
                 max_tokens: m.get("maxTokens").and_then(|x| x.as_u64()).unwrap_or(0),
-                max_output_tokens: m.get("maxOutputTokens").and_then(|x| x.as_u64()).unwrap_or(0),
+                max_output_tokens: m
+                    .get("maxOutputTokens")
+                    .and_then(|x| x.as_u64())
+                    .unwrap_or(0),
                 quota_remaining_fraction: quota
                     .and_then(|q| q.get("remainingFraction"))
                     .and_then(|x| x.as_f64()),
@@ -605,7 +614,11 @@ pub fn step_summaries_from(v: &Value) -> Vec<StepSummary> {
         .cloned()
         .unwrap_or_default();
     for s in steps {
-        let kind = s.get("type").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let kind = s
+            .get("type")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let status = s
             .get("metadata")
             .and_then(|m| m.get("status"))
@@ -740,7 +753,8 @@ impl AntigravityBridge {
     /// literales** del servidor.
     pub fn rpc(&self, method: &str, body: &Value) -> BridgeResult<Value> {
         let url = self.method_url(method);
-        let payload = serde_json::to_string(body).map_err(|e| BridgeError::BadJson(e.to_string()))?;
+        let payload =
+            serde_json::to_string(body).map_err(|e| BridgeError::BadJson(e.to_string()))?;
         let resp = self
             .agent
             .post(&url)
@@ -767,7 +781,12 @@ impl AntigravityBridge {
         if text.trim().is_empty() {
             return Ok(Value::Object(Map::new()));
         }
-        serde_json::from_str(&text).map_err(|e| BridgeError::BadJson(format!("{e}: {}", text.chars().take(200).collect::<String>())))
+        serde_json::from_str(&text).map_err(|e| {
+            BridgeError::BadJson(format!(
+                "{e}: {}",
+                text.chars().take(200).collect::<String>()
+            ))
+        })
     }
 
     /// `GetStatus`: el language server está vivo.
@@ -933,9 +952,8 @@ impl AntigravityBridge {
     /// Los campos vienen del mismo parseo que usa el inventario
     /// (`antigravity_intel::parse_daemon_tasks`).
     pub fn tasks(&self) -> BridgeResult<Vec<crate::antigravity_intel::HookInfo>> {
-        let raw = std::fs::read_to_string(AGY_TASKS).map_err(|e| {
-            BridgeError::Transport(format!("no se pudo leer {AGY_TASKS}: {e}"))
-        })?;
+        let raw = std::fs::read_to_string(AGY_TASKS)
+            .map_err(|e| BridgeError::Transport(format!("no se pudo leer {AGY_TASKS}: {e}")))?;
         Ok(crate::antigravity_intel::parse_daemon_tasks(&raw))
     }
 
@@ -1089,7 +1107,10 @@ mod tests {
     fn lee_el_modelo_del_estado() {
         // MEDIDO: `last_selected_agent_model: MODEL_PLACEHOLDER_M526`.
         let txt = "post_onboarding: {}\nlast_selected_agent_model: MODEL_PLACEHOLDER_M526\n";
-        assert_eq!(model_from_state(txt).as_deref(), Some("MODEL_PLACEHOLDER_M526"));
+        assert_eq!(
+            model_from_state(txt).as_deref(),
+            Some("MODEL_PLACEHOLDER_M526")
+        );
     }
 
     /// Catálogo con la forma REAL medida (`GetAvailableModels`).
@@ -1103,7 +1124,10 @@ mod tests {
         let v: Value = serde_json::from_str(CATALOG).expect("json válido");
         let cat = model_catalog_from(&v);
         assert_eq!(cat.len(), 2);
-        let h = cat.iter().find(|m| m.id == "gemini-4-hydrogen-medium").unwrap();
+        let h = cat
+            .iter()
+            .find(|m| m.id == "gemini-4-hydrogen-medium")
+            .unwrap();
         assert_eq!(h.placeholder, "MODEL_PLACEHOLDER_M526");
         assert_eq!(h.display_name, "Gemini 4 Hydrogen (Medium)");
         assert!(h.recommended);
@@ -1111,7 +1135,10 @@ mod tests {
         assert_eq!(h.quota_remaining_fraction, Some(0.6177));
         let c = cat.iter().find(|m| m.id == "claude-opus-5-5-high").unwrap();
         assert_eq!(c.vertex_model_id, "claude-opus-5-5@default");
-        assert_eq!(default_model_from(&v).as_deref(), Some("gemini-4-neon-high"));
+        assert_eq!(
+            default_model_from(&v).as_deref(),
+            Some("gemini-4-neon-high")
+        );
     }
 
     #[test]

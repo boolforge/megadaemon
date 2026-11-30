@@ -48,7 +48,8 @@ impl Mcp {
     fn from_env(secrets: Option<&str>) -> Result<Self, String> {
         let mut kv: Vec<(String, String)> = Vec::new();
         if let Some(path) = secrets {
-            let txt = fs::read_to_string(path).map_err(|e| format!("no se pudo leer {path}: {e}"))?;
+            let txt =
+                fs::read_to_string(path).map_err(|e| format!("no se pudo leer {path}: {e}"))?;
             for line in txt.lines() {
                 let line = line.trim();
                 if line.is_empty() || line.starts_with('#') {
@@ -115,9 +116,7 @@ impl Mcp {
         if !self.token.is_empty() {
             req = req.header("X-Seere-Auth-Token", &self.token);
         }
-        let mut resp = req
-            .send(body)
-            .map_err(|e| format!("fallo HTTP: {e}"))?;
+        let mut resp = req.send(body).map_err(|e| format!("fallo HTTP: {e}"))?;
         let txt = resp
             .body_mut()
             .read_to_string()
@@ -216,10 +215,16 @@ impl Source for DeviceSource {
         None
     }
     fn file(&self, name: &str) -> Option<String> {
-        self.files.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())
+        self.files
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.clone())
     }
     fn digest(&self, name: &str) -> Option<FileDigest> {
-        self.digests.iter().find(|(k, _)| k == name).map(|(_, d)| d.clone())
+        self.digests
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, d)| d.clone())
     }
 }
 
@@ -357,7 +362,10 @@ fn run() -> Result<(), String> {
             ));
         }
     }
-    eprintln!("[inv] ficheros capturados en el móvil: {}", device_digests.len());
+    eprintln!(
+        "[inv] ficheros capturados en el móvil: {}",
+        device_digests.len()
+    );
     if device_digests.is_empty() {
         return Err("la captura no devolvió ningún SHA256; revisa el directorio".to_string());
     }
@@ -407,7 +415,10 @@ fn run() -> Result<(), String> {
             .map_err(|e| format!("escritura {id}: {e}"))?;
         digests.push((
             id.clone(),
-            FileDigest { sha256: sha, bytes: content.len() as u64 },
+            FileDigest {
+                sha256: sha,
+                bytes: content.len() as u64,
+            },
         ));
         files.push((id.clone(), text));
     }
@@ -426,7 +437,7 @@ fn run() -> Result<(), String> {
             .map_err(|e| format!("serializar inventario: {e}"))?
             .as_bytes(),
     )
-        .map_err(|e| format!("escribir {inv_path}: {e}"))?;
+    .map_err(|e| format!("escribir {inv_path}: {e}"))?;
     let mut f = fs::File::create(&man_path).map_err(|e| format!("crear {man_path}: {e}"))?;
     f.write_all(manifest.as_bytes())
         .map_err(|e| format!("escribir {man_path}: {e}"))?;

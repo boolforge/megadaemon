@@ -24,7 +24,10 @@ pub fn scan_dex_origins(data: &[u8]) -> Value {
         ("Ldalvik/system/DexClassLoader;", "Dynamic DexClassLoader"),
         ("Ljavax/crypto/Cipher;", "Java Crypto Cipher"),
         ("Landroid/hardware/usb/", "Android USB Host API"),
-        ("Landroid/nfc/tech/IsoDep;", "Android NFC IsoDep (Smartcard)"),
+        (
+            "Landroid/nfc/tech/IsoDep;",
+            "Android NFC IsoDep (Smartcard)",
+        ),
     ];
     let patterns: Vec<&str> = SIGNATURES.iter().map(|(p, _)| *p).collect();
     let ac = match aho_corasick::AhoCorasick::new(&patterns) {

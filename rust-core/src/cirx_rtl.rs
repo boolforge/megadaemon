@@ -26,16 +26,75 @@ use std::fmt;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Reg {
-    X0, X1, X2, X3, X4, X5, X6, X7, X8, X9, X10, X11, X12, X13, X14, X15,
-    X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30,
-    Sp, Pc,
+    X0,
+    X1,
+    X2,
+    X3,
+    X4,
+    X5,
+    X6,
+    X7,
+    X8,
+    X9,
+    X10,
+    X11,
+    X12,
+    X13,
+    X14,
+    X15,
+    X16,
+    X17,
+    X18,
+    X19,
+    X20,
+    X21,
+    X22,
+    X23,
+    X24,
+    X25,
+    X26,
+    X27,
+    X28,
+    X29,
+    X30,
+    Sp,
+    Pc,
 }
 
 const ALL_REGS: [Reg; 33] = [
-    Reg::X0, Reg::X1, Reg::X2, Reg::X3, Reg::X4, Reg::X5, Reg::X6, Reg::X7, Reg::X8,
-    Reg::X9, Reg::X10, Reg::X11, Reg::X12, Reg::X13, Reg::X14, Reg::X15, Reg::X16,
-    Reg::X17, Reg::X18, Reg::X19, Reg::X20, Reg::X21, Reg::X22, Reg::X23, Reg::X24,
-    Reg::X25, Reg::X26, Reg::X27, Reg::X28, Reg::X29, Reg::X30, Reg::Sp, Reg::Pc,
+    Reg::X0,
+    Reg::X1,
+    Reg::X2,
+    Reg::X3,
+    Reg::X4,
+    Reg::X5,
+    Reg::X6,
+    Reg::X7,
+    Reg::X8,
+    Reg::X9,
+    Reg::X10,
+    Reg::X11,
+    Reg::X12,
+    Reg::X13,
+    Reg::X14,
+    Reg::X15,
+    Reg::X16,
+    Reg::X17,
+    Reg::X18,
+    Reg::X19,
+    Reg::X20,
+    Reg::X21,
+    Reg::X22,
+    Reg::X23,
+    Reg::X24,
+    Reg::X25,
+    Reg::X26,
+    Reg::X27,
+    Reg::X28,
+    Reg::X29,
+    Reg::X30,
+    Reg::Sp,
+    Reg::Pc,
 ];
 
 impl Reg {
@@ -51,21 +110,57 @@ impl fmt::Display for Reg {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Width { W32, W64 }
+pub enum Width {
+    W32,
+    W64,
+}
 
 impl Width {
-    fn bits(self) -> u32 { match self { Width::W32 => 32, Width::W64 => 64 } }
-    fn mask(self) -> u64 { match self { Width::W32 => 0xFFFF_FFFF, Width::W64 => u64::MAX } }
-    fn sign_bit(self) -> u64 { 1u64 << (self.bits() - 1) }
+    fn bits(self) -> u32 {
+        match self {
+            Width::W32 => 32,
+            Width::W64 => 64,
+        }
+    }
+    fn mask(self) -> u64 {
+        match self {
+            Width::W32 => 0xFFFF_FFFF,
+            Width::W64 => u64::MAX,
+        }
+    }
+    fn sign_bit(self) -> u64 {
+        1u64 << (self.bits() - 1)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum FlagBit { N, Z, C, V }
+pub enum FlagBit {
+    N,
+    Z,
+    C,
+    V,
+}
 
 const ALL_FLAGS: [FlagBit; 4] = [FlagBit::N, FlagBit::Z, FlagBit::C, FlagBit::V];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CondCode { Eq, Ne, Cs, Cc, Mi, Pl, Vs, Vc, Hi, Ls, Ge, Lt, Gt, Le, Always }
+pub enum CondCode {
+    Eq,
+    Ne,
+    Cs,
+    Cc,
+    Mi,
+    Pl,
+    Vs,
+    Vc,
+    Hi,
+    Ls,
+    Ge,
+    Lt,
+    Gt,
+    Le,
+    Always,
+}
 
 impl CondCode {
     /// Flag bits read by the condition (used for SSA use sets).
@@ -85,7 +180,12 @@ impl CondCode {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Nzcv { pub n: bool, pub z: bool, pub c: bool, pub v: bool }
+pub struct Nzcv {
+    pub n: bool,
+    pub z: bool,
+    pub c: bool,
+    pub v: bool,
+}
 
 impl Nzcv {
     pub fn eval(&self, cc: CondCode) -> bool {
@@ -133,50 +233,120 @@ impl Nzcv {
 
     /// ANDS and similar: C = V = 0 (AArch64; AArch32 differs, see Section 20.3.1).
     pub fn from_logical(w: Width, r: u64) -> Nzcv {
-        Nzcv { n: r & w.sign_bit() != 0, z: r & w.mask() == 0, c: false, v: false }
+        Nzcv {
+            n: r & w.sign_bit() != 0,
+            z: r & w.mask() == 0,
+            c: false,
+            v: false,
+        }
     }
 }
 
 // ---------------------------------------------------------------- instructions
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MemSize { B8, B16, B32, B64 }
+pub enum MemSize {
+    B8,
+    B16,
+    B32,
+    B64,
+}
 
 impl MemSize {
-    fn bytes(self) -> u64 { match self { MemSize::B8 => 1, MemSize::B16 => 2, MemSize::B32 => 4, MemSize::B64 => 8 } }
+    fn bytes(self) -> u64 {
+        match self {
+            MemSize::B8 => 1,
+            MemSize::B16 => 2,
+            MemSize::B32 => 4,
+            MemSize::B64 => 8,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BinOpKind { Add, Sub, And, Or, Xor, Mul, Lsl, Lsr, Asr }
+pub enum BinOpKind {
+    Add,
+    Sub,
+    And,
+    Or,
+    Xor,
+    Mul,
+    Lsl,
+    Lsr,
+    Asr,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Operand { Reg(Reg), Imm(u64) }
+pub enum Operand {
+    Reg(Reg),
+    Imm(u64),
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MicroInstr {
     /// A W32 destination write zero-extends to 64 bits.
-    Mov { w: Width, dst: Reg, src: Operand },
-    BinOp { op: BinOpKind, w: Width, dst: Reg, a: Operand, b: Operand, set_flags: bool },
-    Load { dst: Reg, base: Reg, offset: i64, size: MemSize, signed: bool },
-    Store { src: Reg, base: Reg, offset: i64, size: MemSize },
-    Branch { cond: CondCode, target: u64 },
+    Mov {
+        w: Width,
+        dst: Reg,
+        src: Operand,
+    },
+    BinOp {
+        op: BinOpKind,
+        w: Width,
+        dst: Reg,
+        a: Operand,
+        b: Operand,
+        set_flags: bool,
+    },
+    Load {
+        dst: Reg,
+        base: Reg,
+        offset: i64,
+        size: MemSize,
+        signed: bool,
+    },
+    Store {
+        src: Reg,
+        base: Reg,
+        offset: i64,
+        size: MemSize,
+    },
+    Branch {
+        cond: CondCode,
+        target: u64,
+    },
     /// `ret_addr` is supplied by the lifter (the fall-through address); the interpreter never
     /// guesses an instruction length.
-    Call { target: Operand, ret_addr: u64, clobbers: Vec<Reg> },
+    Call {
+        target: Operand,
+        ret_addr: u64,
+        clobbers: Vec<Reg>,
+    },
     Ret,
-    Label { id: u64 },
+    Label {
+        id: u64,
+    },
 }
 
 // ---------------------------------------------------------------- memory
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Region { Stack, Heap, Global, Unknown }
+pub enum Region {
+    Stack,
+    Heap,
+    Global,
+    Unknown,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum MemError { Uninitialized(u64) }
+pub enum MemError {
+    Uninitialized(u64),
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ExecError { Mem(MemError) }
+pub enum ExecError {
+    Mem(MemError),
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct MemorySpace {
@@ -185,13 +355,19 @@ pub struct MemorySpace {
 }
 
 impl MemorySpace {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
-    pub fn add_region(&mut self, start: u64, len: u64, r: Region) { self.regions.push((start, len, r)); }
+    pub fn add_region(&mut self, start: u64, len: u64, r: Region) {
+        self.regions.push((start, len, r));
+    }
 
     pub fn region_of(&self, addr: u64) -> Region {
         for (s, l, r) in &self.regions {
-            if addr.wrapping_sub(*s) < *l { return *r; }
+            if addr.wrapping_sub(*s) < *l {
+                return *r;
+            }
         }
         Region::Unknown
     }
@@ -200,13 +376,16 @@ impl MemorySpace {
     /// (b - a) <u sa  or  (a - b) <u sb   (Section 3.3.2). Different known regions never alias.
     pub fn may_alias(&self, a: u64, sa: u64, b: u64, sb: u64) -> bool {
         let (ra, rb) = (self.region_of(a), self.region_of(b));
-        if ra != rb && ra != Region::Unknown && rb != Region::Unknown { return false; }
+        if ra != rb && ra != Region::Unknown && rb != Region::Unknown {
+            return false;
+        }
         b.wrapping_sub(a) < sa || a.wrapping_sub(b) < sb
     }
 
     pub fn store(&mut self, addr: u64, size: MemSize, value: u64) {
         for i in 0..size.bytes() {
-            self.bytes.insert(addr.wrapping_add(i), ((value >> (8 * i)) & 0xff) as u8);
+            self.bytes
+                .insert(addr.wrapping_add(i), ((value >> (8 * i)) & 0xff) as u8);
         }
     }
 
@@ -221,7 +400,9 @@ impl MemorySpace {
         }
         if signed && n < 8 {
             let bits = (n * 8) as u32;
-            if v & (1u64 << (bits - 1)) != 0 { v |= u64::MAX << bits; }
+            if v & (1u64 << (bits - 1)) != 0 {
+                v |= u64::MAX << bits;
+            }
         }
         Ok(v)
     }
@@ -240,57 +421,124 @@ pub struct Machine {
 
 impl Machine {
     pub fn new() -> Self {
-        Machine { regs: [0u64; 33], nzcv: Nzcv::default(), mem: MemorySpace::new(), branch_taken: None, halted: false }
+        Machine {
+            regs: [0u64; 33],
+            nzcv: Nzcv::default(),
+            mem: MemorySpace::new(),
+            branch_taken: None,
+            halted: false,
+        }
     }
-    pub fn get(&self, r: Reg) -> u64 { self.regs[r.index()] }
-    pub fn set(&mut self, r: Reg, v: u64) { self.regs[r.index()] = v; }
+    pub fn get(&self, r: Reg) -> u64 {
+        self.regs[r.index()]
+    }
+    pub fn set(&mut self, r: Reg, v: u64) {
+        self.regs[r.index()] = v;
+    }
     fn read(&self, o: &Operand, w: Width) -> u64 {
-        match o { Operand::Reg(r) => self.get(*r) & w.mask(), Operand::Imm(v) => *v & w.mask() }
+        match o {
+            Operand::Reg(r) => self.get(*r) & w.mask(),
+            Operand::Imm(v) => *v & w.mask(),
+        }
     }
 
     pub fn step(&mut self, i: &MicroInstr) -> Result<(), ExecError> {
         match i {
-            MicroInstr::Mov { w, dst, src } => { let v = self.read(src, *w); self.set(*dst, v); }
-            MicroInstr::BinOp { op, w, dst, a, b, set_flags } => {
+            MicroInstr::Mov { w, dst, src } => {
+                let v = self.read(src, *w);
+                self.set(*dst, v);
+            }
+            MicroInstr::BinOp {
+                op,
+                w,
+                dst,
+                a,
+                b,
+                set_flags,
+            } => {
                 let (x, y) = (self.read(a, *w), self.read(b, *w));
                 let (r, fl) = match op {
                     BinOpKind::Add => Nzcv::from_add(*w, x, y),
                     BinOpKind::Sub => Nzcv::from_sub(*w, x, y),
-                    BinOpKind::And => { let r = x & y; (r, Nzcv::from_logical(*w, r)) }
-                    BinOpKind::Or => { let r = x | y; (r, Nzcv::from_logical(*w, r)) }
-                    BinOpKind::Xor => { let r = x ^ y; (r, Nzcv::from_logical(*w, r)) }
+                    BinOpKind::And => {
+                        let r = x & y;
+                        (r, Nzcv::from_logical(*w, r))
+                    }
+                    BinOpKind::Or => {
+                        let r = x | y;
+                        (r, Nzcv::from_logical(*w, r))
+                    }
+                    BinOpKind::Xor => {
+                        let r = x ^ y;
+                        (r, Nzcv::from_logical(*w, r))
+                    }
                     BinOpKind::Mul => ((x.wrapping_mul(y)) & w.mask(), self.nzcv.clone()),
-                    BinOpKind::Lsl => ((x.wrapping_shl((y % w.bits() as u64) as u32)) & w.mask(), self.nzcv.clone()),
-                    BinOpKind::Lsr => ((x.wrapping_shr((y % w.bits() as u64) as u32)) & w.mask(), self.nzcv.clone()),
+                    BinOpKind::Lsl => (
+                        (x.wrapping_shl((y % w.bits() as u64) as u32)) & w.mask(),
+                        self.nzcv.clone(),
+                    ),
+                    BinOpKind::Lsr => (
+                        (x.wrapping_shr((y % w.bits() as u64) as u32)) & w.mask(),
+                        self.nzcv.clone(),
+                    ),
                     BinOpKind::Asr => {
                         let sh = (y % w.bits() as u64) as u32;
-                        let sx = if *w == Width::W32 { x as u32 as i32 as i64 } else { x as i64 };
+                        let sx = if *w == Width::W32 {
+                            x as u32 as i32 as i64
+                        } else {
+                            x as i64
+                        };
                         (((sx >> sh) as u64) & w.mask(), self.nzcv.clone())
                     }
                 };
                 self.set(*dst, r); // masked to w, hence zero-extended for W32
-                if *set_flags { self.nzcv = fl; }
+                if *set_flags {
+                    self.nzcv = fl;
+                }
             }
-            MicroInstr::Load { dst, base, offset, size, signed } => {
+            MicroInstr::Load {
+                dst,
+                base,
+                offset,
+                size,
+                signed,
+            } => {
                 let addr = self.get(*base).wrapping_add(*offset as u64);
-                let v = self.mem.load(addr, *size, *signed).map_err(ExecError::Mem)?;
+                let v = self
+                    .mem
+                    .load(addr, *size, *signed)
+                    .map_err(ExecError::Mem)?;
                 self.set(*dst, v);
             }
-            MicroInstr::Store { src, base, offset, size } => {
+            MicroInstr::Store {
+                src,
+                base,
+                offset,
+                size,
+            } => {
                 let addr = self.get(*base).wrapping_add(*offset as u64);
                 let v = self.get(*src);
                 self.mem.store(addr, *size, v);
             }
             MicroInstr::Branch { cond, target } => {
-                if self.nzcv.eval(*cond) { self.branch_taken = Some(*target); self.set(Reg::Pc, *target); }
+                if self.nzcv.eval(*cond) {
+                    self.branch_taken = Some(*target);
+                    self.set(Reg::Pc, *target);
+                }
             }
-            MicroInstr::Call { target, ret_addr, .. } => {
+            MicroInstr::Call {
+                target, ret_addr, ..
+            } => {
                 let t = self.read(target, Width::W64);
                 self.set(Reg::X30, *ret_addr);
                 self.set(Reg::Pc, t);
                 self.branch_taken = Some(t);
             }
-            MicroInstr::Ret => { let lr = self.get(Reg::X30); self.set(Reg::Pc, lr); self.halted = true; }
+            MicroInstr::Ret => {
+                let lr = self.get(Reg::X30);
+                self.set(Reg::Pc, lr);
+                self.halted = true;
+            }
             MicroInstr::Label { .. } => {}
         }
         Ok(())
@@ -301,7 +549,9 @@ impl Machine {
         self.halted = false;
         for i in instrs {
             self.step(i)?;
-            if self.halted || self.branch_taken.is_some() { break; }
+            if self.halted || self.branch_taken.is_some() {
+                break;
+            }
         }
         Ok(())
     }
@@ -310,32 +560,55 @@ impl Machine {
 // ---------------------------------------------------------------- CFG, dominators, SSA
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Var { Reg(Reg), Flag(FlagBit), Mem }
+pub enum Var {
+    Reg(Reg),
+    Flag(FlagBit),
+    Mem,
+}
 
 impl fmt::Display for Var {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self { Var::Reg(r) => write!(f, "{}", r), Var::Flag(b) => write!(f, "{:?}", b), Var::Mem => write!(f, "Mem") }
+        match self {
+            Var::Reg(r) => write!(f, "{}", r),
+            Var::Flag(b) => write!(f, "{:?}", b),
+            Var::Mem => write!(f, "Mem"),
+        }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct SsaName { pub var: Var, pub version: u32 }
+pub struct SsaName {
+    pub var: Var,
+    pub version: u32,
+}
 
 impl fmt::Display for SsaName {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{}_{}", self.var, self.version) }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}_{}", self.var, self.version)
+    }
 }
 
 #[derive(Clone, Debug)]
-pub struct BlockDef { pub instrs: Vec<MicroInstr>, pub succs: Vec<usize> }
+pub struct BlockDef {
+    pub instrs: Vec<MicroInstr>,
+    pub succs: Vec<usize>,
+}
 
 #[derive(Clone, Debug)]
-pub struct Cfg { pub blocks: Vec<BlockDef>, pub preds: Vec<Vec<usize>> }
+pub struct Cfg {
+    pub blocks: Vec<BlockDef>,
+    pub preds: Vec<Vec<usize>>,
+}
 
 impl Cfg {
     /// Block 0 is the entry. `succs` lists successor block indices.
     pub fn new(blocks: Vec<BlockDef>) -> Self {
         let mut preds = vec![Vec::new(); blocks.len()];
-        for (i, b) in blocks.iter().enumerate() { for s in &b.succs { preds[*s].push(i); } }
+        for (i, b) in blocks.iter().enumerate() {
+            for s in &b.succs {
+                preds[*s].push(i);
+            }
+        }
         Cfg { blocks, preds }
     }
 
@@ -345,7 +618,11 @@ impl Cfg {
         let mut post = Vec::new();
         fn dfs(c: &Cfg, u: usize, seen: &mut Vec<bool>, post: &mut Vec<usize>) {
             seen[u] = true;
-            for &s in &c.blocks[u].succs { if !seen[s] { dfs(c, s, seen, post); } }
+            for &s in &c.blocks[u].succs {
+                if !seen[s] {
+                    dfs(c, s, seen, post);
+                }
+            }
             post.push(u);
         }
         dfs(self, 0, &mut seen, &mut post);
@@ -362,8 +639,12 @@ impl Cfg {
         idom.insert(0, 0);
         let intersect = |idom: &HashMap<usize, usize>, mut a: usize, mut b: usize| -> usize {
             while a != b {
-                while order[&a] > order[&b] { a = idom[&a]; }
-                while order[&b] > order[&a] { b = idom[&b]; }
+                while order[&a] > order[&b] {
+                    a = idom[&a];
+                }
+                while order[&b] > order[&a] {
+                    b = idom[&b];
+                }
             }
             a
         };
@@ -373,11 +654,19 @@ impl Cfg {
             for &b in rpo.iter().skip(1) {
                 let mut new_idom: Option<usize> = None;
                 for &p in &self.preds[b] {
-                    if !idom.contains_key(&p) { continue; }
-                    new_idom = Some(match new_idom { None => p, Some(cur) => intersect(&idom, p, cur) });
+                    if !idom.contains_key(&p) {
+                        continue;
+                    }
+                    new_idom = Some(match new_idom {
+                        None => p,
+                        Some(cur) => intersect(&idom, p, cur),
+                    });
                 }
                 if let Some(ni) = new_idom {
-                    if idom.get(&b) != Some(&ni) { idom.insert(b, ni); changed = true; }
+                    if idom.get(&b) != Some(&ni) {
+                        idom.insert(b, ni);
+                        changed = true;
+                    }
                 }
             }
         }
@@ -388,10 +677,18 @@ impl Cfg {
     pub fn dominance_frontiers(&self) -> BTreeMap<usize, BTreeSet<usize>> {
         let idom = self.idoms();
         let mut df: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
-        for b in 0..self.blocks.len() { df.insert(b, BTreeSet::new()); }
         for b in 0..self.blocks.len() {
-            if !idom.contains_key(&b) { continue; }
-            let reach_preds: Vec<usize> = self.preds[b].iter().copied().filter(|p| idom.contains_key(p)).collect();
+            df.insert(b, BTreeSet::new());
+        }
+        for b in 0..self.blocks.len() {
+            if !idom.contains_key(&b) {
+                continue;
+            }
+            let reach_preds: Vec<usize> = self.preds[b]
+                .iter()
+                .copied()
+                .filter(|p| idom.contains_key(p))
+                .collect();
             if reach_preds.len() >= 2 {
                 for p in reach_preds {
                     let mut runner = p;
@@ -410,42 +707,93 @@ impl Cfg {
 fn defs_uses(i: &MicroInstr) -> (Vec<Var>, Vec<Var>) {
     let mut d = Vec::new();
     let mut u = Vec::new();
-    let op_use = |o: &Operand, u: &mut Vec<Var>| { if let Operand::Reg(r) = o { u.push(Var::Reg(*r)); } };
-    match i {
-        MicroInstr::Mov { dst, src, .. } => { op_use(src, &mut u); d.push(Var::Reg(*dst)); }
-        MicroInstr::BinOp { dst, a, b, set_flags, .. } => {
-            op_use(a, &mut u); op_use(b, &mut u);
-            d.push(Var::Reg(*dst));
-            if *set_flags { for f in ALL_FLAGS { d.push(Var::Flag(f)); } }
+    let op_use = |o: &Operand, u: &mut Vec<Var>| {
+        if let Operand::Reg(r) = o {
+            u.push(Var::Reg(*r));
         }
-        MicroInstr::Load { dst, base, .. } => { u.push(Var::Reg(*base)); u.push(Var::Mem); d.push(Var::Reg(*dst)); }
-        MicroInstr::Store { src, base, .. } => { u.push(Var::Reg(*src)); u.push(Var::Reg(*base)); d.push(Var::Mem); }
-        MicroInstr::Branch { cond, .. } => { for f in cond.reads() { u.push(Var::Flag(*f)); } }
-        MicroInstr::Call { target, clobbers, .. } => {
+    };
+    match i {
+        MicroInstr::Mov { dst, src, .. } => {
+            op_use(src, &mut u);
+            d.push(Var::Reg(*dst));
+        }
+        MicroInstr::BinOp {
+            dst,
+            a,
+            b,
+            set_flags,
+            ..
+        } => {
+            op_use(a, &mut u);
+            op_use(b, &mut u);
+            d.push(Var::Reg(*dst));
+            if *set_flags {
+                for f in ALL_FLAGS {
+                    d.push(Var::Flag(f));
+                }
+            }
+        }
+        MicroInstr::Load { dst, base, .. } => {
+            u.push(Var::Reg(*base));
+            u.push(Var::Mem);
+            d.push(Var::Reg(*dst));
+        }
+        MicroInstr::Store { src, base, .. } => {
+            u.push(Var::Reg(*src));
+            u.push(Var::Reg(*base));
+            d.push(Var::Mem);
+        }
+        MicroInstr::Branch { cond, .. } => {
+            for f in cond.reads() {
+                u.push(Var::Flag(*f));
+            }
+        }
+        MicroInstr::Call {
+            target, clobbers, ..
+        } => {
             op_use(target, &mut u);
             d.push(Var::Reg(Reg::X30));
             d.push(Var::Mem);
-            for f in ALL_FLAGS { d.push(Var::Flag(f)); }   // AAPCS64: NZCV is not preserved across calls
-            for r in clobbers { d.push(Var::Reg(*r)); }
+            for f in ALL_FLAGS {
+                d.push(Var::Flag(f));
+            } // AAPCS64: NZCV is not preserved across calls
+            for r in clobbers {
+                d.push(Var::Reg(*r));
+            }
         }
-        MicroInstr::Ret => { u.push(Var::Reg(Reg::X30)); }
+        MicroInstr::Ret => {
+            u.push(Var::Reg(Reg::X30));
+        }
         MicroInstr::Label { .. } => {}
     }
-    d.sort(); d.dedup();
+    d.sort();
+    d.dedup();
     (d, u)
 }
 
 #[derive(Clone, Debug)]
-pub struct SsaInstr { pub text: String, pub defs: Vec<SsaName>, pub uses: Vec<SsaName> }
+pub struct SsaInstr {
+    pub text: String,
+    pub defs: Vec<SsaName>,
+    pub uses: Vec<SsaName>,
+}
 
 #[derive(Clone, Debug)]
-pub struct Phi { pub dst: SsaName, pub incomings: Vec<(usize, SsaName)> }
+pub struct Phi {
+    pub dst: SsaName,
+    pub incomings: Vec<(usize, SsaName)>,
+}
 
 #[derive(Clone, Debug)]
-pub struct SsaBlock { pub phis: Vec<Phi>, pub instrs: Vec<SsaInstr> }
+pub struct SsaBlock {
+    pub phis: Vec<Phi>,
+    pub instrs: Vec<SsaInstr>,
+}
 
 #[derive(Clone, Debug)]
-pub struct SsaFunction { pub blocks: Vec<SsaBlock> }
+pub struct SsaFunction {
+    pub blocks: Vec<SsaBlock>,
+}
 
 /// Build SSA with minimal phi placement for every variable class (registers, flags, memory).
 /// Every variable is live-in at entry with version 0.
@@ -456,7 +804,11 @@ pub fn build_ssa(cfg: &Cfg) -> SsaFunction {
 
     let mut def_blocks: BTreeMap<Var, BTreeSet<usize>> = BTreeMap::new();
     for (bi, b) in cfg.blocks.iter().enumerate() {
-        for i in &b.instrs { for v in defs_uses(i).0 { def_blocks.entry(v).or_default().insert(bi); } }
+        for i in &b.instrs {
+            for v in defs_uses(i).0 {
+                def_blocks.entry(v).or_default().insert(bi);
+            }
+        }
     }
     // phi placement
     let mut phi_vars: Vec<BTreeSet<Var>> = vec![BTreeSet::new(); n];
@@ -467,36 +819,73 @@ pub fn build_ssa(cfg: &Cfg) -> SsaFunction {
             for &y in df[&x].iter() {
                 if has_phi.insert(y) {
                     phi_vars[y].insert(*v);
-                    if !defs.contains(&y) { work.push(y); }
+                    if !defs.contains(&y) {
+                        work.push(y);
+                    }
                 }
             }
         }
     }
-    let mut out = SsaFunction { blocks: (0..n).map(|_| SsaBlock { phis: vec![], instrs: vec![] }).collect() };
+    let mut out = SsaFunction {
+        blocks: (0..n)
+            .map(|_| SsaBlock {
+                phis: vec![],
+                instrs: vec![],
+            })
+            .collect(),
+    };
     for b in 0..n {
         for v in &phi_vars[b] {
-            out.blocks[b].phis.push(Phi { dst: SsaName { var: *v, version: 0 }, incomings: vec![] });
+            out.blocks[b].phis.push(Phi {
+                dst: SsaName {
+                    var: *v,
+                    version: 0,
+                },
+                incomings: vec![],
+            });
         }
     }
     // dominator tree children
     let mut children: Vec<Vec<usize>> = vec![vec![]; n];
-    for (&b, &p) in idom.iter() { if b != 0 { children[p].push(b); } }
-    for c in &mut children { c.sort(); }
+    for (&b, &p) in idom.iter() {
+        if b != 0 {
+            children[p].push(b);
+        }
+    }
+    for c in &mut children {
+        c.sort();
+    }
 
     let mut counter: HashMap<Var, u32> = HashMap::new();
     let mut stacks: HashMap<Var, Vec<u32>> = HashMap::new();
     fn top(stacks: &HashMap<Var, Vec<u32>>, v: Var) -> SsaName {
-        SsaName { var: v, version: stacks.get(&v).and_then(|s| s.last().copied()).unwrap_or(0) }
+        SsaName {
+            var: v,
+            version: stacks.get(&v).and_then(|s| s.last().copied()).unwrap_or(0),
+        }
     }
-    fn fresh(counter: &mut HashMap<Var, u32>, stacks: &mut HashMap<Var, Vec<u32>>, v: Var) -> SsaName {
+    fn fresh(
+        counter: &mut HashMap<Var, u32>,
+        stacks: &mut HashMap<Var, Vec<u32>>,
+        v: Var,
+    ) -> SsaName {
         let c = counter.entry(v).or_insert(0);
         *c += 1;
         stacks.entry(v).or_default().push(*c);
-        SsaName { var: v, version: *c }
+        SsaName {
+            var: v,
+            version: *c,
+        }
     }
     #[allow(clippy::too_many_arguments)]
-    fn rename(b: usize, cfg: &Cfg, children: &Vec<Vec<usize>>, out: &mut SsaFunction,
-              counter: &mut HashMap<Var, u32>, stacks: &mut HashMap<Var, Vec<u32>>) {
+    fn rename(
+        b: usize,
+        cfg: &Cfg,
+        children: &Vec<Vec<usize>>,
+        out: &mut SsaFunction,
+        counter: &mut HashMap<Var, u32>,
+        stacks: &mut HashMap<Var, Vec<u32>>,
+    ) {
         let mut pushed: Vec<Var> = Vec::new();
         for pi in 0..out.blocks[b].phis.len() {
             let v = out.blocks[b].phis[pi].dst.var;
@@ -507,7 +896,13 @@ pub fn build_ssa(cfg: &Cfg) -> SsaFunction {
         for ins in &cfg.blocks[b].instrs {
             let (d, u) = defs_uses(ins);
             let uses: Vec<SsaName> = u.iter().map(|v| top(stacks, *v)).collect();
-            let defs: Vec<SsaName> = d.iter().map(|v| { pushed.push(*v); fresh(counter, stacks, *v) }).collect();
+            let defs: Vec<SsaName> = d
+                .iter()
+                .map(|v| {
+                    pushed.push(*v);
+                    fresh(counter, stacks, *v)
+                })
+                .collect();
             let text = format!("{:?}", ins);
             out.blocks[b].instrs.push(SsaInstr { text, defs, uses });
         }
@@ -518,8 +913,12 @@ pub fn build_ssa(cfg: &Cfg) -> SsaFunction {
                 out.blocks[s].phis[pi].incomings.push((b, nm));
             }
         }
-        for &c in &children[b] { rename(c, cfg, children, out, counter, stacks); }
-        for v in pushed.into_iter().rev() { stacks.get_mut(&v).unwrap().pop(); }
+        for &c in &children[b] {
+            rename(c, cfg, children, out, counter, stacks);
+        }
+        for v in pushed.into_iter().rev() {
+            stacks.get_mut(&v).unwrap().pop();
+        }
     }
     rename(0, cfg, &children, &mut out, &mut counter, &mut stacks);
     out
@@ -530,38 +929,76 @@ pub fn build_ssa(cfg: &Cfg) -> SsaFunction {
 pub fn check_ssa(cfg: &Cfg, ssa: &SsaFunction) -> Result<(), String> {
     let idom = cfg.idoms();
     let dominates = |a: usize, mut b: usize| -> bool {
-        loop { if a == b { return true; } if b == 0 { return false; } b = idom[&b]; }
+        loop {
+            if a == b {
+                return true;
+            }
+            if b == 0 {
+                return false;
+            }
+            b = idom[&b];
+        }
     };
     let mut def_site: HashMap<SsaName, (usize, usize)> = HashMap::new(); // (block, position; phis = 0)
     for (bi, b) in ssa.blocks.iter().enumerate() {
-        if !idom.contains_key(&bi) { continue; }
+        if !idom.contains_key(&bi) {
+            continue;
+        }
         for p in &b.phis {
-            if def_site.insert(p.dst, (bi, 0)).is_some() { return Err(format!("duplicate def {}", p.dst)); }
+            if def_site.insert(p.dst, (bi, 0)).is_some() {
+                return Err(format!("duplicate def {}", p.dst));
+            }
         }
         for (ii, i) in b.instrs.iter().enumerate() {
             for d in &i.defs {
-                if def_site.insert(*d, (bi, ii + 1)).is_some() { return Err(format!("duplicate def {}", d)); }
+                if def_site.insert(*d, (bi, ii + 1)).is_some() {
+                    return Err(format!("duplicate def {}", d));
+                }
             }
         }
     }
     for (bi, b) in ssa.blocks.iter().enumerate() {
-        if !idom.contains_key(&bi) { continue; }
+        if !idom.contains_key(&bi) {
+            continue;
+        }
         for p in &b.phis {
-            let rp = cfg.preds[bi].iter().filter(|q| idom.contains_key(q)).count();
-            if p.incomings.len() != rp { return Err(format!("phi {} has {} incomings for {} preds", p.dst, p.incomings.len(), rp)); }
+            let rp = cfg.preds[bi]
+                .iter()
+                .filter(|q| idom.contains_key(q))
+                .count();
+            if p.incomings.len() != rp {
+                return Err(format!(
+                    "phi {} has {} incomings for {} preds",
+                    p.dst,
+                    p.incomings.len(),
+                    rp
+                ));
+            }
             for (pred, nm) in &p.incomings {
                 if nm.version != 0 {
-                    let (db, _) = *def_site.get(nm).ok_or(format!("phi use {} undefined", nm))?;
-                    if !dominates(db, *pred) { return Err(format!("phi use {} does not dominate pred {}", nm, pred)); }
+                    let (db, _) = *def_site
+                        .get(nm)
+                        .ok_or(format!("phi use {} undefined", nm))?;
+                    if !dominates(db, *pred) {
+                        return Err(format!("phi use {} does not dominate pred {}", nm, pred));
+                    }
                 }
             }
         }
         for (ii, i) in b.instrs.iter().enumerate() {
             for u in &i.uses {
-                if u.version == 0 { continue; } // live-in at entry
+                if u.version == 0 {
+                    continue;
+                } // live-in at entry
                 let (db, dpos) = *def_site.get(u).ok_or(format!("use {} undefined", u))?;
-                let ok = if db == bi { dpos <= ii } else { dominates(db, bi) };
-                if !ok { return Err(format!("use {} not dominated by its definition", u)); }
+                let ok = if db == bi {
+                    dpos <= ii
+                } else {
+                    dominates(db, bi)
+                };
+                if !ok {
+                    return Err(format!("use {} not dominated by its definition", u));
+                }
             }
         }
     }
@@ -574,11 +1011,10 @@ pub fn check_ssa(cfg: &Cfg, ssa: &SsaFunction) -> Result<(), String> {
 /// (circular byte ranges modulo 2^64). `sat` means a may-alias witness exists.
 pub fn smt_overlap_query(sa: u64, sb: u64) -> String {
     format!(
-"(set-logic QF_BV)\n(declare-const a (_ BitVec 64))\n(declare-const b (_ BitVec 64))\n\
-(assert (or (bvult (bvsub b a) (_ bv{sa} 64)) (bvult (bvsub a b) (_ bv{sb} 64))))\n(check-sat)\n")
+        "(set-logic QF_BV)\n(declare-const a (_ BitVec 64))\n(declare-const b (_ BitVec 64))\n\
+(assert (or (bvult (bvsub b a) (_ bv{sa} 64)) (bvult (bvsub a b) (_ bv{sb} 64))))\n(check-sat)\n"
+    )
 }
-
-
 
 // ---------------------------------------------------------------- MegaDaemon LTO-Decomp v3.4 Normative API
 
@@ -605,10 +1041,19 @@ pub struct CirxPipelineReport {
 /// Normative §15.2 Absolute Set Closure Lemma validator
 pub fn verify_badge_closure(guarantee_class: &str, claimed_absolute: bool) -> (bool, String) {
     if !claimed_absolute {
-        return (true, format!("ACCEPTED (relational/empirical claim for {})", guarantee_class));
+        return (
+            true,
+            format!(
+                "ACCEPTED (relational/empirical claim for {})",
+                guarantee_class
+            ),
+        );
     }
     if guarantee_class == "formal_control_flow" {
-        (true, "ACCEPTED: formal_control_flow ∈ A (Layer-1 CF-GKAT absolute set)".into())
+        (
+            true,
+            "ACCEPTED: formal_control_flow ∈ A (Layer-1 CF-GKAT absolute set)".into(),
+        )
     } else {
         (
             false,
@@ -630,11 +1075,20 @@ pub fn compute_risk_score(m: f64, p: f64, a: f64, l: f64, i: f64) -> (f64, u32) 
 /// Normative MAS Track Routing
 pub fn route_track(mas: f64) -> (&'static str, &'static str) {
     if mas >= 0.70 {
-        ("Track A", "Formal cascade (Layers 1-5) inside bounded policy walls")
+        (
+            "Track A",
+            "Formal cascade (Layers 1-5) inside bounded policy walls",
+        )
     } else if mas >= 0.30 {
-        ("Track A'", "Rehabilitation only (partial metadata recovery)")
+        (
+            "Track A'",
+            "Rehabilitation only (partial metadata recovery)",
+        )
     } else {
-        ("Track B", "Conformal + VIF-SPRT triage only (NO formal equivalence claims)")
+        (
+            "Track B",
+            "Conformal + VIF-SPRT triage only (NO formal equivalence claims)",
+        )
     }
 }
 
@@ -671,7 +1125,11 @@ pub fn run_reference_pipeline(
     // Build canonical loop CFG and run Cooper-Harvey-Kennedy dominators + Cytron dominance frontiers + SSA verification
     let cfg = Cfg::new(vec![
         BlockDef {
-            instrs: vec![MicroInstr::Mov { w: Width::W64, dst: Reg::X0, src: Operand::Imm(0) }],
+            instrs: vec![MicroInstr::Mov {
+                w: Width::W64,
+                dst: Reg::X0,
+                src: Operand::Imm(0),
+            }],
             succs: vec![1],
         },
         BlockDef {
@@ -684,7 +1142,10 @@ pub fn run_reference_pipeline(
                     b: Operand::Imm(10),
                     set_flags: true,
                 },
-                MicroInstr::Branch { cond: CondCode::Lt, target: 0x1008 },
+                MicroInstr::Branch {
+                    cond: CondCode::Lt,
+                    target: 0x1008,
+                },
             ],
             succs: vec![2, 3],
         },
@@ -723,7 +1184,12 @@ pub fn run_reference_pipeline(
         for ins in &blk.instrs {
             let ds: Vec<String> = ins.defs.iter().map(|d| d.to_string()).collect();
             let us: Vec<String> = ins.uses.iter().map(|u| u.to_string()).collect();
-            listing.push(format!("  defs=[{}] uses=[{}] // {}", ds.join(","), us.join(","), ins.text));
+            listing.push(format!(
+                "  defs=[{}] uses=[{}] // {}",
+                ds.join(","),
+                us.join(","),
+                ins.text
+            ));
         }
     }
 
@@ -778,7 +1244,15 @@ mod tests {
     fn add_sin_acarreo() {
         let (r, f) = Nzcv::from_add(Width::W64, 1, 2);
         assert_eq!(r, 3);
-        assert_eq!(f, Nzcv { n: false, z: false, c: false, v: false });
+        assert_eq!(
+            f,
+            Nzcv {
+                n: false,
+                z: false,
+                c: false,
+                v: false
+            }
+        );
     }
 
     #[test]
@@ -821,7 +1295,12 @@ mod tests {
 
     #[test]
     fn las_condiciones_leen_las_banderas() {
-        let f = Nzcv { n: true, z: true, c: false, v: false };
+        let f = Nzcv {
+            n: true,
+            z: true,
+            c: false,
+            v: false,
+        };
         assert!(f.eval(CondCode::Eq));
         assert!(!f.eval(CondCode::Ne));
         assert!(f.eval(CondCode::Mi));
@@ -888,8 +1367,12 @@ mod tests {
     fn la_maquina_ejecuta_mov_y_binop() {
         let mut m = Machine::new();
         m.set(Reg::X0, 5);
-        m.step(&MicroInstr::Mov { w: Width::W64, dst: Reg::X1, src: Operand::Reg(Reg::X0) })
-            .unwrap();
+        m.step(&MicroInstr::Mov {
+            w: Width::W64,
+            dst: Reg::X1,
+            src: Operand::Reg(Reg::X0),
+        })
+        .unwrap();
         assert_eq!(m.get(Reg::X1), 5);
         m.step(&MicroInstr::BinOp {
             op: BinOpKind::Add,
@@ -908,8 +1391,12 @@ mod tests {
     fn una_escritura_de_32_bits_no_ensucia_los_64() {
         let mut m = Machine::new();
         m.set(Reg::X0, 0xFFFF_FFFF_FFFF_FFFF);
-        m.step(&MicroInstr::Mov { w: Width::W32, dst: Reg::X1, src: Operand::Reg(Reg::X0) })
-            .unwrap();
+        m.step(&MicroInstr::Mov {
+            w: Width::W32,
+            dst: Reg::X1,
+            src: Operand::Reg(Reg::X0),
+        })
+        .unwrap();
         assert_eq!(m.get(Reg::X1), 0xFFFF_FFFF, "W32 hace zero-extend");
     }
 
@@ -932,9 +1419,17 @@ mod tests {
     #[test]
     fn el_branco_condicionado_usa_las_banderas() {
         let mut m = Machine::new();
-        m.nzcv = Nzcv { n: false, z: true, c: false, v: false };
-        m.step(&MicroInstr::Branch { cond: CondCode::Eq, target: 0x1008 })
-            .unwrap();
+        m.nzcv = Nzcv {
+            n: false,
+            z: true,
+            c: false,
+            v: false,
+        };
+        m.step(&MicroInstr::Branch {
+            cond: CondCode::Eq,
+            target: 0x1008,
+        })
+        .unwrap();
         assert_eq!(m.branch_taken, Some(0x1008));
         assert_eq!(m.get(Reg::Pc), 0x1008);
     }
@@ -942,9 +1437,17 @@ mod tests {
     #[test]
     fn un_branco_no_tomado_no_mueve_el_pc() {
         let mut m = Machine::new();
-        m.nzcv = Nzcv { n: false, z: false, c: false, v: false };
-        m.step(&MicroInstr::Branch { cond: CondCode::Eq, target: 0x1008 })
-            .unwrap();
+        m.nzcv = Nzcv {
+            n: false,
+            z: false,
+            c: false,
+            v: false,
+        };
+        m.step(&MicroInstr::Branch {
+            cond: CondCode::Eq,
+            target: 0x1008,
+        })
+        .unwrap();
         assert_eq!(m.branch_taken, None);
         assert_eq!(m.get(Reg::Pc), 0);
     }
@@ -954,8 +1457,13 @@ mod tests {
         let mut m = Machine::new();
         m.set(Reg::X0, 0x1000);
         m.set(Reg::X1, 0xDEAD_BEEF);
-        m.step(&MicroInstr::Store { src: Reg::X1, base: Reg::X0, offset: 8, size: MemSize::B32 })
-            .unwrap();
+        m.step(&MicroInstr::Store {
+            src: Reg::X1,
+            base: Reg::X0,
+            offset: 8,
+            size: MemSize::B32,
+        })
+        .unwrap();
         m.step(&MicroInstr::Load {
             dst: Reg::X2,
             base: Reg::X0,
@@ -1003,7 +1511,11 @@ mod tests {
     fn cfg_del_lazo() -> Cfg {
         Cfg::new(vec![
             BlockDef {
-                instrs: vec![MicroInstr::Mov { w: Width::W64, dst: Reg::X0, src: Operand::Imm(0) }],
+                instrs: vec![MicroInstr::Mov {
+                    w: Width::W64,
+                    dst: Reg::X0,
+                    src: Operand::Imm(0),
+                }],
                 succs: vec![1],
             },
             BlockDef {
@@ -1016,7 +1528,10 @@ mod tests {
                         b: Operand::Imm(10),
                         set_flags: true,
                     },
-                    MicroInstr::Branch { cond: CondCode::Lt, target: 0x1008 },
+                    MicroInstr::Branch {
+                        cond: CondCode::Lt,
+                        target: 0x1008,
+                    },
                 ],
                 succs: vec![2, 3],
             },
@@ -1031,7 +1546,10 @@ mod tests {
                 }],
                 succs: vec![1],
             },
-            BlockDef { instrs: vec![MicroInstr::Ret], succs: vec![] },
+            BlockDef {
+                instrs: vec![MicroInstr::Ret],
+                succs: vec![],
+            },
         ])
     }
 
@@ -1045,20 +1563,29 @@ mod tests {
             check_ssa(&cfg, &ssa)
         );
         let phis: usize = ssa.blocks.iter().map(|b| b.phis.len()).sum();
-        assert_eq!(phis, 6, "MEDIDO: el lazo genera 6 phis (X0, X9 y las banderas)");
+        assert_eq!(
+            phis, 6,
+            "MEDIDO: el lazo genera 6 phis (X0, X9 y las banderas)"
+        );
     }
 
     #[test]
     fn el_checker_detecta_un_uso_sin_definir() {
         // SSA construida a mano con un uso que no tiene definicion.
-        let cfg = Cfg::new(vec![BlockDef { instrs: vec![], succs: vec![] }]);
+        let cfg = Cfg::new(vec![BlockDef {
+            instrs: vec![],
+            succs: vec![],
+        }]);
         let ssa = SsaFunction {
             blocks: vec![SsaBlock {
                 phis: vec![],
                 instrs: vec![SsaInstr {
                     text: "uso inventado".into(),
                     defs: vec![],
-                    uses: vec![SsaName { var: Var::Reg(Reg::X1), version: 7 }],
+                    uses: vec![SsaName {
+                        var: Var::Reg(Reg::X1),
+                        version: 7,
+                    }],
                 }],
             }],
         };

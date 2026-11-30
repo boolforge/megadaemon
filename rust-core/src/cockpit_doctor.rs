@@ -170,7 +170,8 @@ impl Probe for FsProbe {
         use std::time::Duration;
         let mut s = TcpStream::connect(("127.0.0.1", port)).ok()?;
         s.set_read_timeout(Some(Duration::from_millis(1500))).ok()?;
-        s.set_write_timeout(Some(Duration::from_millis(1500))).ok()?;
+        s.set_write_timeout(Some(Duration::from_millis(1500)))
+            .ok()?;
         let req = format!(
             "GET {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
             path, port
@@ -288,12 +289,22 @@ impl DoctorReport {
         ));
         v.push(format!(
             "binario: {} ({})",
-            if self.binary_present { "presente" } else { "FALTA" },
-            self.binary_version.clone().unwrap_or_else(|| "sin versión".into())
+            if self.binary_present {
+                "presente"
+            } else {
+                "FALTA"
+            },
+            self.binary_version
+                .clone()
+                .unwrap_or_else(|| "sin versión".into())
         ));
         v.push(format!(
             "proceso: {}",
-            if self.process_alive { "vivo" } else { "NO está corriendo" }
+            if self.process_alive {
+                "vivo"
+            } else {
+                "NO está corriendo"
+            }
         ));
         for p in &self.ports {
             v.push(format!(
@@ -316,7 +327,11 @@ impl DoctorReport {
         ));
         v.push(format!(
             "token de sesión: {}",
-            if self.token_present { "presente" } else { "FALTA" }
+            if self.token_present {
+                "presente"
+            } else {
+                "FALTA"
+            }
         ));
         v.push(format!(
             "API key remota: {}",
@@ -372,7 +387,8 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
     let process_alive = probe.process_running(&env.process_pattern);
     if !process_alive {
         problems.push(
-            "no hay ningún proceso 'megadaemon-core cockpit': el supervisor debería relanzarlo".to_string(),
+            "no hay ningún proceso 'megadaemon-core cockpit': el supervisor debería relanzarlo"
+                .to_string(),
         );
     }
 
@@ -402,9 +418,8 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
         _ => ("falta".to_string(), None),
     };
     if template_source == "falta" {
-        problems.push(
-            "no hay plantilla web ni embebida: la UI cairá en un placeholder".to_string(),
-        );
+        problems
+            .push("no hay plantilla web ni embebida: la UI cairá en un placeholder".to_string());
     }
 
     // ── token y API key ──
@@ -441,7 +456,11 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
         .and_then(|s| serde_json::from_str::<Value>(&s).ok())
         .and_then(|v| v.get("last_sync_epoch").and_then(|x| x.as_u64()))
         .map(|t| env.now_epoch.saturating_sub(t))
-        .or_else(|| probe.mtime(&meta_path).map(|t| env.now_epoch.saturating_sub(t)));
+        .or_else(|| {
+            probe
+                .mtime(&meta_path)
+                .map(|t| env.now_epoch.saturating_sub(t))
+        });
 
     // ── log ──
     let last_log_lines = probe.log_tail(&env.log_path, 40);
@@ -638,8 +657,10 @@ mod unit {
         let mut f = Fake::new();
         f.proc = true;
         f.files.insert("/p/megadaemon-core".into(), "bin".into());
-        f.files.insert("/p/state/cockpit_token".into(), "tok".into());
-        f.files.insert("/p/web/cockpit_template.html".into(), "<html>".into());
+        f.files
+            .insert("/p/state/cockpit_token".into(), "tok".into());
+        f.files
+            .insert("/p/web/cockpit_template.html".into(), "<html>".into());
         let r = diagnose(&env_ok(), &f);
         assert_eq!(r.health, Health::NotOperational);
         assert!(!r.ok);
@@ -651,8 +672,10 @@ mod unit {
         f.proc = true;
         f.http.insert(3000, Some(200));
         f.files.insert("/p/megadaemon-core".into(), "bin".into());
-        f.files.insert("/p/state/cockpit_token".into(), "tok".into());
-        f.files.insert("/p/web/cockpit_template.html".into(), "<html>".into());
+        f.files
+            .insert("/p/state/cockpit_token".into(), "tok".into());
+        f.files
+            .insert("/p/web/cockpit_template.html".into(), "<html>".into());
         let r = diagnose(&env_ok(), &f);
         assert_eq!(r.health, Health::Ok);
         assert!(r.ok);

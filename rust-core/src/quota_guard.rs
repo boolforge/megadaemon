@@ -203,7 +203,9 @@ pub fn status_de_error(msg: &str) -> Option<u16> {
     while let Some(i) = msg[desde..].find("HTTP ") {
         let ini = desde + i + 5;
         let resto = &msg[ini..];
-        let fin = resto.find(|c: char| !c.is_ascii_digit()).unwrap_or(resto.len());
+        let fin = resto
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(resto.len());
         if let Ok(n) = resto[..fin].trim().parse::<u16>() {
             return Some(n);
         }
@@ -430,11 +432,7 @@ pub fn establecer_ventanas(provider: &str, ventanas: Vec<Ventana>) {
 pub fn estado(provider: Option<&str>) -> Vec<Estado> {
     let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
     match provider {
-        Some(p) => m
-            .get(p)
-            .cloned()
-            .map(|e| vec![e])
-            .unwrap_or_default(),
+        Some(p) => m.get(p).cloned().map(|e| vec![e]).unwrap_or_default(),
         None => m.values().cloned().collect(),
     }
 }
@@ -442,10 +440,7 @@ pub fn estado(provider: Option<&str>) -> Vec<Estado> {
 /// El peor nivel entre todos los proveedores.
 pub fn nivel_global() -> Nivel {
     let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
-    m.values()
-        .map(|e| e.nivel)
-        .max()
-        .unwrap_or(Nivel::Normal)
+    m.values().map(|e| e.nivel).max().unwrap_or(Nivel::Normal)
 }
 
 /// Espera por defecto cuando el proveedor dice 429 pero **no** dice cuándo
@@ -507,8 +502,7 @@ pub fn evaluar_pausa(e: &Estado, now: u64, cooldown_s: u64) -> (bool, bool) {
         .ventanas
         .iter()
         .any(|v| v.nombre == "cupo" && v.reset_at.is_some());
-    let expirada_por_cooldown =
-        !con_reset && now >= e.actualizado_at.saturating_add(cooldown_s);
+    let expirada_por_cooldown = !con_reset && now >= e.actualizado_at.saturating_add(cooldown_s);
     let caducada = expirada_por_reset || expirada_por_cooldown;
     // Si caducó, el proveedor **vuelve a la cascada** (media abierta): la
     // pausa ya no aplica, aunque el nivel guardado siga siendo "Pausa"
@@ -628,11 +622,7 @@ pub fn aviso_para_agente() -> Option<String> {
         .iter()
         .map(|v| v.pct_usado)
         .fold(0.0f64, f64::max);
-    let reset = e
-        .ventanas
-        .iter()
-        .filter_map(|v| v.reset_at)
-        .min();
+    let reset = e.ventanas.iter().filter_map(|v| v.reset_at).min();
     let mut msg = format!(
         "QUOTA {} {}% ({})",
         e.provider,
@@ -697,7 +687,10 @@ pub fn snapshot_compacto_de(provider: Option<&str>) -> Value {
             }
             out.insert("w".into(), Value::Object(w));
             if let Some(s) = segundos_hasta_reset(&e.provider) {
-                out.insert("r_h".into(), json!((s as f64 / 3600.0 * 10.0).round() / 10.0));
+                out.insert(
+                    "r_h".into(),
+                    json!((s as f64 / 3600.0 * 10.0).round() / 10.0),
+                );
             }
             if let Some(d) = &e.detalle {
                 out.insert("m".into(), json!(d.chars().take(120).collect::<String>()));
@@ -713,7 +706,9 @@ mod tests {
 
     #[test]
     fn detecta_429_de_quota() {
-        let e = parsear_error_cuota("{\"error\":{\"message\":\"You have exceeded your quota for this organization\"}}");
+        let e = parsear_error_cuota(
+            "{\"error\":{\"message\":\"You have exceeded your quota for this organization\"}}",
+        );
         assert!(e.is_some());
     }
 
@@ -856,7 +851,10 @@ mod tests {
     fn la_pausa_sin_reset_expira_con_el_cooldown() {
         // Sin `reset_at` (el proveedor no lo dice) ⇒ cooldown acotado.
         let e = estado_de_prueba(Nivel::Pausa, None, 1_000);
-        assert!(evaluar_pausa(&e, 1_000 + 899, 900).0, "aún dentro del cooldown");
+        assert!(
+            evaluar_pausa(&e, 1_000 + 899, 900).0,
+            "aún dentro del cooldown"
+        );
         let (en_pausa, caducada) = evaluar_pausa(&e, 1_000 + 900, 900);
         assert!(caducada, "el cooldown se agota");
         assert!(!en_pausa);
@@ -875,6 +873,11 @@ mod tests {
         registrar_error_cuota(p, 429, "rate limit reached; resets at 1700000000");
         assert!(!en_pausa(p), "no debe seguir en pausa");
         let e = estado(Some(p)).pop().unwrap();
-        assert_ne!(e.nivel, Nivel::Pausa, "el estado guardado dice: {:?}", e.nivel);
+        assert_ne!(
+            e.nivel,
+            Nivel::Pausa,
+            "el estado guardado dice: {:?}",
+            e.nivel
+        );
     }
 }

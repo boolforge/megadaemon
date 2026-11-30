@@ -161,9 +161,7 @@ pub fn prove(data: &[u8], t: &Transform) -> (DecryptProof, Vec<u8>) {
     } else if printable < 0.9 {
         format!("el texto plano solo es {printable:.0}% imprimible")
     } else {
-        format!(
-            "ida y vuelta exacta y texto plano valido (UTF-8, {printable:.0}% imprimible)"
-        )
+        format!("ida y vuelta exacta y texto plano valido (UTF-8, {printable:.0}% imprimible)")
     };
     (
         DecryptProof {
@@ -307,9 +305,32 @@ fn es_caracter_de_texto(b: u8) -> bool {
         || b.is_ascii_whitespace()
         || matches!(
             b,
-            b'.' | b',' | b':' | b';' | b'!' | b'?' | b'-' | b'_' | b'/' | b'\\'
-                | b'@' | b'#' | b'$' | b'%' | b'&' | b'=' | b'+' | b'*' | b'\'' | b'"'
-                | b'(' | b')' | b'[' | b']' | b'{' | b'}' | b'<'
+            b'.' | b','
+                | b':'
+                | b';'
+                | b'!'
+                | b'?'
+                | b'-'
+                | b'_'
+                | b'/'
+                | b'\\'
+                | b'@'
+                | b'#'
+                | b'$'
+                | b'%'
+                | b'&'
+                | b'='
+                | b'+'
+                | b'*'
+                | b'\''
+                | b'"'
+                | b'('
+                | b')'
+                | b'['
+                | b']'
+                | b'{'
+                | b'}'
+                | b'<'
         )
 }
 
@@ -477,12 +498,7 @@ pub fn detect(data: &[u8], opts: &DetectOptions) -> ScanResult {
 }
 
 /// Aplica una transformación byte a byte y recoge las tiradas que pasan la prueba.
-fn recoge(
-    out: &mut Vec<DecryptedString>,
-    bloque: &[u8],
-    t: &Transform,
-    opts: &DetectOptions,
-) {
+fn recoge(out: &mut Vec<DecryptedString>, bloque: &[u8], t: &Transform, opts: &DetectOptions) {
     for (off, len) in runs_bytewise(bloque, t, opts.min_len, opts.min_printable) {
         let blob = &bloque[off..off + len];
         let (_, plain) = prove(blob, t);

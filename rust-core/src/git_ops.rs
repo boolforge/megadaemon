@@ -109,7 +109,13 @@ pub fn commit_push(message: &str, paths: Option<Vec<String>>, confirm: bool, pus
         return json!({ "ok": false, "error": "empty_message" });
     }
     let add_args = match paths {
-        Some(p) if !p.is_empty() => format!("add -- {}", p.iter().map(|x| crate::android::sh_quote(x)).collect::<Vec<String>>().join(" ")),
+        Some(p) if !p.is_empty() => format!(
+            "add -- {}",
+            p.iter()
+                .map(|x| crate::android::sh_quote(x))
+                .collect::<Vec<String>>()
+                .join(" ")
+        ),
         _ => "add -A".to_string(),
     };
     let (c1, _, e1) = git(&format!("{} 2>&1", add_args), 60_000);
@@ -117,7 +123,13 @@ pub fn commit_push(message: &str, paths: Option<Vec<String>>, confirm: bool, pus
         return json!({ "ok": false, "error": "git_add_failed", "detail": e1.trim() });
     }
     let (_, stat, _) = git("diff --cached --stat 2>&1", 30_000);
-    let msg = format!("{}\\n\\nCo-Authored-By: {} <{}>\\nAgent-Version: {}", message, AGENT_NAME, AGENT_EMAIL, env!("CARGO_PKG_VERSION"));
+    let msg = format!(
+        "{}\\n\\nCo-Authored-By: {} <{}>\\nAgent-Version: {}",
+        message,
+        AGENT_NAME,
+        AGENT_EMAIL,
+        env!("CARGO_PKG_VERSION")
+    );
     let (c2, out2, e2) = git(
         &format!("commit -m {} 2>&1", crate::android::sh_quote(&msg)),
         60_000,

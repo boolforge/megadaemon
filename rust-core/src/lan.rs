@@ -136,7 +136,11 @@ impl Beacon {
         if v.get("kind").and_then(|k| k.as_str()) != Some(BEACON_KIND) {
             return None;
         }
-        let id = v.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let id = v
+            .get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let ips = v
             .get("ips")
             .and_then(|x| x.as_array())
@@ -147,10 +151,7 @@ impl Beacon {
             })
             .unwrap_or_default();
         let port = v.get("port").and_then(|p| p.as_u64()).unwrap_or(9090) as u16;
-        let url = v
-            .get("url")
-            .and_then(|u| u.as_str())
-            .map(|s| s.to_string());
+        let url = v.get("url").and_then(|u| u.as_str()).map(|s| s.to_string());
         Some(Beacon {
             id,
             ips,
@@ -166,7 +167,8 @@ impl Beacon {
 /// Pensado para el lado PC/sandbox: `md-lan-listen` o el script de Python.
 pub fn listen_beacons(timeout: Duration) -> Option<Beacon> {
     let sock = UdpSocket::bind(("0.0.0.0", BEACON_PORT)).ok()?;
-    sock.set_read_timeout(Some(Duration::from_millis(500))).ok()?;
+    sock.set_read_timeout(Some(Duration::from_millis(500)))
+        .ok()?;
     let deadline = std::time::Instant::now() + timeout;
     let mut buf = [0u8; 4096];
     while std::time::Instant::now() < deadline {

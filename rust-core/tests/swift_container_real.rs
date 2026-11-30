@@ -28,8 +28,8 @@
 //! * `keyLength` = **32**
 //! * `encryptionMethodId` = **4** (AEGIS-256)
 
-use megadaemon_core::swift_container as sc;
 use megadaemon_core::swift_archive;
+use megadaemon_core::swift_container as sc;
 use std::path::PathBuf;
 
 fn fixture() -> PathBuf {
@@ -150,14 +150,19 @@ fn el_contenedor_sba1_no_se_descifra_a_ciegas() {
     assert!(!r.ok);
     assert!(!r.pasos.is_empty());
     let kc = r.pasos.iter().find(|p| p.paso == "key_check").unwrap();
-    assert!(!kc.ok, "el key-check NO puede pasar con una passphrase falsa");
+    assert!(
+        !kc.ok,
+        "el key-check NO puede pasar con una passphrase falsa"
+    );
     assert!(
         kc.detalle.contains("passphrase") || kc.detalle.contains("candidatos"),
         "el motivo debe ser explícito: {}",
         kc.detalle
     );
     // Los metadatos en claro se leen **igual** (no dependen de la clave).
-    let m = r.metadatos.expect("los metadatos en claro no dependen de la clave");
+    let m = r
+        .metadatos
+        .expect("los metadatos en claro no dependen de la clave");
     assert_eq!(m["encrypted"], true);
 }
 

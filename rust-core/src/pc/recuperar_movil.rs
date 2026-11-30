@@ -29,7 +29,6 @@
 //!   inyección ([`Descarga`]) para que el root la enchufe al `http_transfer`
 //!   que ya existe.
 
-
 #![warn(missing_docs)]
 
 use crate::pc::{Canal, Entorno, Movil, Salida};
@@ -421,7 +420,12 @@ pub fn diagnostico(e: &Entorno, proc_root: &Path) -> InformeMovil {
         .map(|(p, _)| *p);
     inf.cmdline = inf
         .daemon
-        .and_then(|p| cmdlines.iter().find(|(q, _)| *q == p).map(|(_, c)| c.clone()))
+        .and_then(|p| {
+            cmdlines
+                .iter()
+                .find(|(q, _)| *q == p)
+                .map(|(_, c)| c.clone())
+        })
         .unwrap_or_default();
 
     if let Ok(meta) = std::fs::metadata(&e.binario) {
@@ -439,7 +443,10 @@ pub fn diagnostico(e: &Entorno, proc_root: &Path) -> InformeMovil {
             inf.prev_sha16 = sha[..16.min(sha.len())].to_string();
         }
     }
-    inf.tunnel_url = crate::pc::leer_si_existe(&e.tunnel_url()).unwrap_or_default().trim().to_string();
+    inf.tunnel_url = crate::pc::leer_si_existe(&e.tunnel_url())
+        .unwrap_or_default()
+        .trim()
+        .to_string();
 
     let estado_fichero = e.sdcard.join("megadaemon.state");
     inf.estado = crate::pc::leer_si_existe(&estado_fichero).unwrap_or_default();
@@ -468,7 +475,8 @@ pub fn diagnostico(e: &Entorno, proc_root: &Path) -> InformeMovil {
             .and_then(|m| m.modified().ok())
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs());
-        let stat = std::fs::read_to_string(format!("{}/{pid}/stat", proc_root.display())).unwrap_or_default();
+        let stat = std::fs::read_to_string(format!("{}/{pid}/stat", proc_root.display()))
+            .unwrap_or_default();
         let arr = btime(proc_root).and_then(|b| arranque_epoch(&stat, b));
         inf.daemon_al_dia = daemon_usa_binario_nuevo(&exe, mtime, arr);
     }
@@ -490,7 +498,8 @@ pub fn hay_que_reiniciar_daemon(e: &Entorno, proc_root: &Path) -> bool {
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs());
-    let stat = std::fs::read_to_string(format!("{}/{pid}/stat", proc_root.display())).unwrap_or_default();
+    let stat =
+        std::fs::read_to_string(format!("{}/{pid}/stat", proc_root.display())).unwrap_or_default();
     let arr = btime(proc_root).and_then(|b| arranque_epoch(&stat, b));
     !daemon_usa_binario_nuevo(&exe, mtime, arr)
 }
@@ -603,7 +612,9 @@ pub fn extraer_ips(texto: &str) -> Vec<String> {
             }
             let trozo: String = bytes[ini..i].iter().collect();
             if trozo.split('.').count() == 4
-                && trozo.split('.').all(|p| !p.is_empty() && p.parse::<u8>().is_ok())
+                && trozo
+                    .split('.')
+                    .all(|p| !p.is_empty() && p.parse::<u8>().is_ok())
             {
                 if !out.contains(&trozo) {
                     out.push(trozo);
@@ -649,7 +660,12 @@ pub fn estado_tunel(kanal: &mut dyn Canal, url: &str) -> (u16, bool) {
 ///
 /// Réplica de `reparar_entorno()` del shell v2. Todo dentro del prefijo
 /// persistente; las credenciales a **0600**.
-pub fn comandos_reparar_entorno(prefijo: &Path, estado: &Path, bin: &Path, env_file: &Path) -> Vec<String> {
+pub fn comandos_reparar_entorno(
+    prefijo: &Path,
+    estado: &Path,
+    bin: &Path,
+    env_file: &Path,
+) -> Vec<String> {
     let prefijo = prefijo.display();
     let estado = estado.display();
     let bin = bin.display();
@@ -760,8 +776,14 @@ pub fn diagnostico_pc(
         }
     }
     let url = if tunnel_guaradada.trim().is_empty() {
-        url_de_tunel(&textos_ip.iter().map(|t| t.to_string()).collect::<Vec<_>>().join("\n"))
-            .unwrap_or_default()
+        url_de_tunel(
+            &textos_ip
+                .iter()
+                .map(|t| t.to_string())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+        .unwrap_or_default()
     } else {
         tunnel_guaradada.trim().to_string()
     };
@@ -802,7 +824,8 @@ mod tests {
     use std::path::PathBuf;
 
     fn temporal(nombre: &str) -> PathBuf {
-        let base = std::env::temp_dir().join(format!("f6-recuperar-{nombre}-{}", std::process::id()));
+        let base =
+            std::env::temp_dir().join(format!("f6-recuperar-{nombre}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         base
@@ -819,14 +842,18 @@ mod tests {
         // Sin la variable => defecto.
         assert_eq!(puerto_del_env("OTRO=1\n"), 9090);
         // Sólo la PRIMERA línea que casa.
-        assert_eq!(puerto_del_env("MEGADAEMON_COCKPIT_PORT=7000\nMEGADAEMON_COCKPIT_PORT=8000\n"), 7000);
+        assert_eq!(
+            puerto_del_env("MEGADAEMON_COCKPIT_PORT=7000\nMEGADAEMON_COCKPIT_PORT=8000\n"),
+            7000
+        );
     }
 
     #[test]
     fn el_arranque_epoch_usa_el_campo_22() {
         // stat de ejemplo: pid, comm, ... campo 22 = 250000 jiffies.
         // Campos 3..21 = 18 valores; el campo 22 (starttime) = 250000 jiffies.
-        let stat = "1234 (megadaemon-core) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 250000 0 0";
+        let stat =
+            "1234 (megadaemon-core) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 250000 0 0";
         // btime 1700000000 + 250000/100 = 1700000000 + 2500
         assert_eq!(arranque_epoch(stat, 1_700_000_000), Some(1_700_002_500));
     }
@@ -843,11 +870,23 @@ mod tests {
     fn el_daemon_que_usa_el_binario_viejo_se_detecta_por_el_mtime() {
         // Caso MEDIDO (2026-11-25): el binario en disco es más nuevo que el
         // arranque => el proceso corre el código VIEJO.
-        assert!(!daemon_usa_binario_nuevo("/data/adb/megadaemon/megadaemon-core", Some(200), Some(100)));
+        assert!(!daemon_usa_binario_nuevo(
+            "/data/adb/megadaemon/megadaemon-core",
+            Some(200),
+            Some(100)
+        ));
         // Al revés: ya está al día.
-        assert!(daemon_usa_binario_nuevo("/data/adb/megadaemon/megadaemon-core", Some(100), Some(200)));
+        assert!(daemon_usa_binario_nuevo(
+            "/data/adb/megadaemon/megadaemon-core",
+            Some(100),
+            Some(200)
+        ));
         // (deleted) => viejo, siempre.
-        assert!(!daemon_usa_binario_nuevo("/data/adb/megadaemon/megadaemon-core (deleted)", Some(1), Some(2)));
+        assert!(!daemon_usa_binario_nuevo(
+            "/data/adb/megadaemon/megadaemon-core (deleted)",
+            Some(1),
+            Some(2)
+        ));
         // Sin información => no se toca.
         assert!(daemon_usa_binario_nuevo("", None, None));
         assert!(daemon_usa_binario_nuevo("/otra/cosa", None, None));
@@ -867,7 +906,8 @@ mod tests {
 
     #[test]
     fn la_url_del_tunel_se_saca_del_log() {
-        let log = "2026-11-25 ... INF |  https://graphical-subscriber-sys-oil.trycloudflare.com  |\n";
+        let log =
+            "2026-11-25 ... INF |  https://graphical-subscriber-sys-oil.trycloudflare.com  |\n";
         assert_eq!(
             url_de_tunel(log).unwrap(),
             "https://graphical-subscriber-sys-oil.trycloudflare.com"
@@ -883,7 +923,10 @@ mod tests {
         let datos = b"contenido";
         let sha = crate::pc::sha256_hex(datos);
         assert!(verificar_sha256(datos, &sha));
-        assert!(!verificar_sha256(datos, "0000000000000000000000000000000000000000000000000000000000000000"));
+        assert!(!verificar_sha256(
+            datos,
+            "0000000000000000000000000000000000000000000000000000000000000000"
+        ));
     }
 
     #[test]
@@ -924,13 +967,23 @@ mod tests {
         // El bueno, sí.
         let bueno = "#!/system/bin/sh\nPREFIX=/data/adb/megadaemon\n";
         assert_eq!(
-            instalar_supervisor(&service_d, &estado.join("bak.sh"), "99-megadaemon.sh", bueno),
+            instalar_supervisor(
+                &service_d,
+                &estado.join("bak.sh"),
+                "99-megadaemon.sh",
+                bueno
+            ),
             Supervisor::Instalado
         );
         assert!(service_d.join("99-megadaemon.sh").exists());
         // Idempotente.
         assert_eq!(
-            instalar_supervisor(&service_d, &estado.join("bak.sh"), "99-megadaemon.sh", bueno),
+            instalar_supervisor(
+                &service_d,
+                &estado.join("bak.sh"),
+                "99-megadaemon.sh",
+                bueno
+            ),
             Supervisor::YaActual
         );
         let _ = std::fs::remove_dir_all(&raiz);
@@ -946,7 +999,10 @@ mod tests {
         std::fs::write(service_d.join("99-megadaemon.sh"), "x").unwrap();
         std::fs::write(service_d.join("99-megadaemon.sh.bak-50k"), "x").unwrap();
         std::fs::write(service_d.join("99-megadaemon.sh.bak"), "x").unwrap();
-        assert_eq!(limpiar_backups_en_service_d(&service_d, "99-megadaemon.sh"), 2);
+        assert_eq!(
+            limpiar_backups_en_service_d(&service_d, "99-megadaemon.sh"),
+            2
+        );
         assert!(!service_d.join("99-megadaemon.sh.bak-50k").exists());
         assert!(service_d.join("99-megadaemon.sh").exists());
         let _ = std::fs::remove_dir_all(&raiz);
@@ -992,9 +1048,11 @@ mod tests {
 
     #[test]
     fn health_acepta_401_y_403() {
-        let mut c = CanalFalso::nuevo().con_respuesta("GET", "http://127.0.0.1:9090/health", 403, "{}");
+        let mut c =
+            CanalFalso::nuevo().con_respuesta("GET", "http://127.0.0.1:9090/health", 403, "{}");
         assert!(health(&mut c, 9090).unwrap());
-        let mut c = CanalFalso::nuevo().con_respuesta("GET", "http://127.0.0.1:9090/health", 500, "{}");
+        let mut c =
+            CanalFalso::nuevo().con_respuesta("GET", "http://127.0.0.1:9090/health", 500, "{}");
         assert!(!health(&mut c, 9090).unwrap());
         let mut c = CanalFalso::nuevo().con_respuesta("GET", "http://127.0.0.1:9090/health", 0, "");
         assert!(!health(&mut c, 9090).unwrap());
@@ -1015,7 +1073,10 @@ mod tests {
 
     #[test]
     fn los_candidatos_a_ip_son_unicos_y_validos() {
-        let ips = candidatos_ip("10.0.0.9", &["url https://x.com 192.168.1.7 y", "1.2.3.4 1.2.3.4"]);
+        let ips = candidatos_ip(
+            "10.0.0.9",
+            &["url https://x.com 192.168.1.7 y", "1.2.3.4 1.2.3.4"],
+        );
         assert_eq!(ips, vec!["10.0.0.9", "192.168.1.7", "1.2.3.4"]);
         // Un número de versión no es una IP.
         let ips = candidatos_ip("", &["release 13.4.0"]);
@@ -1035,7 +1096,8 @@ mod tests {
 
     #[test]
     fn el_diagnostico_pc_encuentra_el_vector_lan() {
-        let mut c = CanalFalso::nuevo().con_respuesta("GET", "http://192.168.1.7:9090/health", 200, "{}");
+        let mut c =
+            CanalFalso::nuevo().con_respuesta("GET", "http://192.168.1.7:9090/health", 200, "{}");
         let d = diagnostico_pc(&mut c, "", &["ip 192.168.1.7"], "", 9090);
         assert_eq!(d.vectores, vec![Vector::Lan("192.168.1.7".into(), 9090)]);
     }

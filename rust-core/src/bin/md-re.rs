@@ -195,10 +195,7 @@ fn main() {
                 "rizin-ghidra" => {
                     let cfg = megadaemon_core::re_decompilers::RizinGhidraConfig::from_env();
                     match megadaemon_core::re_decompilers::decompile_anchors_rizin(
-                        &bin,
-                        &cfg,
-                        &anchors,
-                        &out,
+                        &bin, &cfg, &anchors, &out,
                     ) {
                         Ok(o) => json!({
                             "ok": o.report.ok,
@@ -260,16 +257,21 @@ fn main() {
                     let gh = match megadaemon_core::ghidra::GhidraTool::detect(&cfg) {
                         Err(e) => Err(e),
                         Ok(tool) => megadaemon_core::ghidra::decompile_anchors(
-                            &tool, &cfg, &anchors_path, &out_gh, "",
+                            &tool,
+                            &cfg,
+                            &anchors_path,
+                            &out_gh,
+                            "",
                         )
                         .map(|o| o.report),
                     };
-                    let (filas, resumen) = megadaemon_core::re_decompilers::comparar_con_pseudocodigo(
-                        &out_gh,
-                        &out_r2,
-                        "ghidra",
-                        "rizin-ghidra",
-                    );
+                    let (filas, resumen) =
+                        megadaemon_core::re_decompilers::comparar_con_pseudocodigo(
+                            &out_gh,
+                            &out_r2,
+                            "ghidra",
+                            "rizin-ghidra",
+                        );
                     json!({
                         "ok": true,
                         "rizin_ghidra": r2.map(|o| o.report).map_err(|e| e.to_string()),

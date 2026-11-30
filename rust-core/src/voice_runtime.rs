@@ -1180,7 +1180,11 @@ pub fn handle(action: &str, args: &Value) -> Value {
             }
         }
         "code" => {
-            let goal = args.get("goal").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let goal = args
+                .get("goal")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim();
             if goal.is_empty() {
                 json!({"ok": false, "error": "code necesita 'goal'"})
             } else {

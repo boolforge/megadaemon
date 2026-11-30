@@ -48,7 +48,16 @@ fn heuristic_plan(goal: &str) -> Plan {
 
     let has = |k: &[&str]| k.iter().any(|w| g.contains(w));
 
-    if has(&["sincroniz", "sync", "conversacion", "chatgpt", "claude", "deepseek", "kimi", "historial"]) {
+    if has(&[
+        "sincroniz",
+        "sync",
+        "conversacion",
+        "chatgpt",
+        "claude",
+        "deepseek",
+        "kimi",
+        "historial",
+    ]) {
         tasks.push(PlannedTask {
             kind: "sync.local".into(),
             payload: json!({}),
@@ -70,7 +79,16 @@ fn heuristic_plan(goal: &str) -> Plan {
             deps: vec![],
         });
     }
-    if has(&["apk", "aplicacion", "app", "paquete", "instal", "actualiz", "update", "repo"]) {
+    if has(&[
+        "apk",
+        "aplicacion",
+        "app",
+        "paquete",
+        "instal",
+        "actualiz",
+        "update",
+        "repo",
+    ]) {
         tasks.push(PlannedTask {
             kind: "apk.inventory".into(),
             payload: json!({}),
@@ -84,7 +102,15 @@ fn heuristic_plan(goal: &str) -> Plan {
             deps: vec![],
         });
     }
-    if has(&["perfil", "interes", "fortaleza", "debilidad", "psicolog", "adiccion", "pendiente"]) {
+    if has(&[
+        "perfil",
+        "interes",
+        "fortaleza",
+        "debilidad",
+        "psicolog",
+        "adiccion",
+        "pendiente",
+    ]) {
         tasks.push(PlannedTask {
             kind: "profile.analyze".into(),
             payload: json!({}),
@@ -92,7 +118,9 @@ fn heuristic_plan(goal: &str) -> Plan {
             deps: vec![],
         });
     }
-    if has(&["telegram", "whatsapp", "sms", "mensaje", "cita", "medic", "salud"]) {
+    if has(&[
+        "telegram", "whatsapp", "sms", "mensaje", "cita", "medic", "salud",
+    ]) {
         tasks.push(PlannedTask {
             kind: "messaging.ingest".into(),
             payload: json!({}),
@@ -100,7 +128,9 @@ fn heuristic_plan(goal: &str) -> Plan {
             deps: vec![],
         });
     }
-    if has(&["banco", "bbva", "a eat", "aeat", "fiscal", "root", "stealth", "ocult"]) {
+    if has(&[
+        "banco", "bbva", "a eat", "aeat", "fiscal", "root", "stealth", "ocult",
+    ]) {
         tasks.push(PlannedTask {
             kind: "root.stealth.status".into(),
             payload: json!({}),
@@ -108,7 +138,15 @@ fn heuristic_plan(goal: &str) -> Plan {
             deps: vec![],
         });
     }
-    if has(&["detector", "detect", "rootcheck", "shamiko", "magisk", "su ", "veredicto"]) {
+    if has(&[
+        "detector",
+        "detect",
+        "rootcheck",
+        "shamiko",
+        "magisk",
+        "su ",
+        "veredicto",
+    ]) {
         tasks.push(PlannedTask {
             kind: "root.occlusion.audit".into(),
             payload: json!({ "mode": "audit" }),
@@ -124,7 +162,15 @@ fn heuristic_plan(goal: &str) -> Plan {
             deps: vec![],
         });
     }
-    if has(&["dispositivo", "movil", "telefono", "bateria", "memoria", "almacenamiento", "espacio"]) {
+    if has(&[
+        "dispositivo",
+        "movil",
+        "telefono",
+        "bateria",
+        "memoria",
+        "almacenamiento",
+        "espacio",
+    ]) {
         tasks.push(PlannedTask {
             kind: "device.overview".into(),
             payload: json!({}),
@@ -198,7 +244,8 @@ fn llm_plan(goal: &str) -> Option<Plan> {
         if !is_known_kind(&kind) {
             continue;
         }
-        let payload: Value = serde_json::from_str(&payload).unwrap_or_else(|_| json!({ "query": goal }));
+        let payload: Value =
+            serde_json::from_str(&payload).unwrap_or_else(|_| json!({ "query": goal }));
         tasks.push(PlannedTask {
             kind,
             payload,
@@ -280,11 +327,24 @@ pub fn run(goal: &str, prefer_llm: bool, max_tasks: usize) -> Value {
     let mut ids = vec![];
     for t in &p.tasks {
         let res = crate::task_scheduler::Resources {
-            cpu: if t.kind.starts_with("sync") || t.kind == "messaging.ingest" { 2 } else { 1 },
-            net: matches!(t.kind.as_str(), "sync.web" | "updates.plan" | "web.scrape" | "messaging.ingest"),
+            cpu: if t.kind.starts_with("sync") || t.kind == "messaging.ingest" {
+                2
+            } else {
+                1
+            },
+            net: matches!(
+                t.kind.as_str(),
+                "sync.web" | "updates.plan" | "web.scrape" | "messaging.ingest"
+            ),
             heavy: matches!(t.kind.as_str(), "messaging.ingest"),
         };
-        let id = crate::task_scheduler::submit(&t.kind, t.payload.clone(), t.priority, t.deps.clone(), res);
+        let id = crate::task_scheduler::submit(
+            &t.kind,
+            t.payload.clone(),
+            t.priority,
+            t.deps.clone(),
+            res,
+        );
         ids.push(json!({ "id": id, "kind": t.kind }));
     }
     let results = crate::task_scheduler::run_due(max_tasks.max(1));
@@ -309,7 +369,9 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
     match kind {
         "sync.local" => {
             let services = payload.get("services").and_then(|v| v.as_array()).map(|a| {
-                a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect::<Vec<String>>()
+                a.iter()
+                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                    .collect::<Vec<String>>()
             });
             let r = crate::sync::run_sync(services, false);
             json!({ "ok": r["ok"].clone(), "summary": format!(
@@ -355,7 +417,10 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             json!({ "ok": true, "summary": "Perfil generado", "detail": r })
         }
         "profile.briefing" => {
-            let md = payload.get("markdown").and_then(|v| v.as_bool()).unwrap_or(true);
+            let md = payload
+                .get("markdown")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
             let r = crate::profile_analysis::briefing(md);
             json!({ "ok": true, "summary": "Informe de perfil generado", "detail": r })
         }
@@ -380,7 +445,10 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             json!({ "ok": true, "summary": "Resumen del dispositivo", "detail": r })
         }
         "device.apps" => {
-            let scope = payload.get("scope").and_then(|v| v.as_str()).unwrap_or("third_party");
+            let scope = payload
+                .get("scope")
+                .and_then(|v| v.as_str())
+                .unwrap_or("third_party");
             let r = crate::android::app_control("list", scope, "", "", "", "", "", false);
             json!({ "ok": true, "summary": format!("{} apps", r["count"].clone()), "detail": r })
         }
@@ -389,8 +457,14 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             if url.is_empty() {
                 return json!({ "ok": false, "error": "missing_url" });
             }
-            let ident = payload.get("identity").and_then(|v| v.as_str()).unwrap_or("browser.mobile");
-            let respect = payload.get("respect_robots").and_then(|v| v.as_bool()).unwrap_or(true);
+            let ident = payload
+                .get("identity")
+                .and_then(|v| v.as_str())
+                .unwrap_or("browser.mobile");
+            let respect = payload
+                .get("respect_robots")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
             let r = crate::service_identity::scrape(url, ident, respect, 512 * 1024);
             json!({ "ok": r["ok"].clone(), "summary": format!("Scrape {} → {} bytes", url, r["bytes"].clone()), "detail": r })
         }
@@ -403,8 +477,14 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             json!({ "ok": true, "summary": "Estado del perfil de ocultación", "detail": r })
         }
         "root.stealth.apply" => {
-            let confirm = payload.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
-            let scope = payload.get("scope").and_then(|v| v.as_str()).unwrap_or("all");
+            let confirm = payload
+                .get("confirm")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let scope = payload
+                .get("scope")
+                .and_then(|v| v.as_str())
+                .unwrap_or("all");
             let r = crate::root_stealth::apply(scope, confirm);
             json!({ "ok": r["ok"].clone(), "summary": "Perfil de ocultación aplicado", "detail": r })
         }
@@ -416,8 +496,14 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
                 .get("packages")
                 .cloned()
                 .unwrap_or_else(|| serde_json::json!([]));
-            let package = payload.get("package").and_then(|v| v.as_str()).unwrap_or("");
-            let mode = payload.get("mode").and_then(|v| v.as_str()).unwrap_or("audit");
+            let package = payload
+                .get("package")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let mode = payload
+                .get("mode")
+                .and_then(|v| v.as_str())
+                .unwrap_or("audit");
             let r = crate::android::root_occlusion_audit(&packages, package, mode);
             let summary = match mode {
                 "state" => format!(
@@ -440,14 +526,28 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             json!({ "ok": true, "summary": summary, "detail": r })
         }
         "magisk.modules" => {
-            let action = payload.get("action").and_then(|v| v.as_str()).unwrap_or("list");
-            let module_id = payload.get("module_id").and_then(|v| v.as_str()).unwrap_or("");
-            let zip_path = payload.get("zip_path").and_then(|v| v.as_str()).unwrap_or("");
-            let enable = payload.get("enable").and_then(|v| v.as_bool()).unwrap_or(false);
-            let dry_run = payload.get("dry_run").and_then(|v| v.as_bool()).unwrap_or(true);
-            let r = crate::android::magisk_module(
-                action, module_id, "", "", zip_path, enable, dry_run,
-            );
+            let action = payload
+                .get("action")
+                .and_then(|v| v.as_str())
+                .unwrap_or("list");
+            let module_id = payload
+                .get("module_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let zip_path = payload
+                .get("zip_path")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let enable = payload
+                .get("enable")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let dry_run = payload
+                .get("dry_run")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let r =
+                crate::android::magisk_module(action, module_id, "", "", zip_path, enable, dry_run);
             json!({ "ok": r["ok"].clone(), "summary": format!("magisk {}", action), "detail": r })
         }
         "tasks.list" => {
@@ -465,12 +565,17 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             json!({ "ok": true, "summary": format!("{} eventos sondeados, {} acciones disparadas", r["events"].as_array().map(|a| a.len()).unwrap_or(0), n), "detail": r })
         }
         "automation.fire" => {
-            let kind = payload.get("event").and_then(|v| v.as_str()).unwrap_or("schedule");
+            let kind = payload
+                .get("event")
+                .and_then(|v| v.as_str())
+                .unwrap_or("schedule");
             let key = payload.get("key").and_then(|v| v.as_str()).unwrap_or("");
             let value = payload.get("value").and_then(|v| v.as_f64());
             let text = payload.get("text").and_then(|v| v.as_str()).unwrap_or("");
             match crate::automation_runtime::automation_fire(kind, key, value, text, true) {
-                Ok(r) => json!({ "ok": true, "summary": format!("evento {} disparado", kind), "detail": r }),
+                Ok(r) => {
+                    json!({ "ok": true, "summary": format!("evento {} disparado", kind), "detail": r })
+                }
                 Err(e) => json!({ "ok": false, "error": e }),
             }
         }
@@ -487,7 +592,10 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             json!({ "ok": true, "summary": format!("perfil '{}'", r["decision"]["profile"].clone()), "detail": r })
         }
         "energy.apply" => {
-            let profile = payload.get("profile").and_then(|v| v.as_str()).unwrap_or("");
+            let profile = payload
+                .get("profile")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             let r = crate::automation_runtime::energy_apply(profile);
             json!({ "ok": true, "summary": format!("política de energía aplicada (perfil '{}')", r["profile"].clone()), "detail": r })
         }
@@ -496,11 +604,16 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             json!({ "ok": true, "summary": "estado de la automatización de comunicaciones", "detail": r })
         }
         "comms.decide" => {
-            let kind = payload.get("event").and_then(|v| v.as_str()).unwrap_or("sms_received");
+            let kind = payload
+                .get("event")
+                .and_then(|v| v.as_str())
+                .unwrap_or("sms_received");
             let peer = payload.get("peer").and_then(|v| v.as_str()).unwrap_or("");
             let body = payload.get("body").and_then(|v| v.as_str()).unwrap_or("");
             match crate::automation_runtime::comms_decide(kind, peer, body) {
-                Ok(r) => json!({ "ok": true, "summary": format!("{} decisiones para {}", r["decisions"].as_array().map(|a| a.len()).unwrap_or(0), kind), "detail": r }),
+                Ok(r) => {
+                    json!({ "ok": true, "summary": format!("{} decisiones para {}", r["decisions"].as_array().map(|a| a.len()).unwrap_or(0), kind), "detail": r })
+                }
                 Err(e) => json!({ "ok": false, "error": e }),
             }
         }
@@ -544,11 +657,29 @@ pub fn status() -> Value {
 /// Lista de tipos de tarea soportados.
 pub fn is_known_kind_list() -> Vec<&'static str> {
     vec![
-        "sync.local", "sync.web", "sync.harvest", "search.conversations", "apk.inventory",
-        "apk.analyze", "updates.plan", "updates.status", "profile.analyze", "profile.briefing",
-        "messaging.ingest", "messaging.inventory", "alerts.check", "alerts.list", "device.overview",
-        "device.apps", "web.scrape", "capabilities.verify", "root.stealth.status",
-        "root.stealth.apply", "root.occlusion.audit", "magisk.modules", "tasks.list",
+        "sync.local",
+        "sync.web",
+        "sync.harvest",
+        "search.conversations",
+        "apk.inventory",
+        "apk.analyze",
+        "updates.plan",
+        "updates.status",
+        "profile.analyze",
+        "profile.briefing",
+        "messaging.ingest",
+        "messaging.inventory",
+        "alerts.check",
+        "alerts.list",
+        "device.overview",
+        "device.apps",
+        "web.scrape",
+        "capabilities.verify",
+        "root.stealth.status",
+        "root.stealth.apply",
+        "root.occlusion.audit",
+        "magisk.modules",
+        "tasks.list",
     ]
 }
 

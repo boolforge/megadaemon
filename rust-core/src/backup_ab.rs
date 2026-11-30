@@ -700,7 +700,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn test_aes256_cbc_roundtrip() {
         let key = [7u8; 32];

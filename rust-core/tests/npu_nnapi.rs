@@ -19,7 +19,7 @@
 //!    ABI sí está verificado contra el header AOSP (`nnapi-sys` 0.1.1).
 
 use megadaemon_core::accelerator_policy;
-use megadaemon_core::npu_nnapi::{self, NnapiApi, NnapiBackend, CpuBackend, EdgeBackend};
+use megadaemon_core::npu_nnapi::{self, CpuBackend, EdgeBackend, NnapiApi, NnapiBackend};
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -89,8 +89,12 @@ fn camino_ffi_nnapi_es_equivalente_a_la_referencia_cpu() {
 
     // 3) Ejecutar y comparar con la referencia CPU.
     let frame = synth_frame(w as usize, h as usize, Some(20));
-    let npu_out = backend.run(&graph, &frame).expect("la ejecución NNAPI debe funcionar");
-    let cpu_out = CpuBackend.run(&graph, &frame).expect("la referencia CPU debe funcionar");
+    let npu_out = backend
+        .run(&graph, &frame)
+        .expect("la ejecución NNAPI debe funcionar");
+    let cpu_out = CpuBackend
+        .run(&graph, &frame)
+        .expect("la referencia CPU debe funcionar");
 
     assert_eq!(npu_out.len(), cpu_out.len());
     assert_eq!(
@@ -165,8 +169,14 @@ fn sin_nnapi_se_cae_a_cpu_y_la_telemetria_lo_dice() {
     let luma = synth_frame(w as usize, h as usize, None);
     let (res, info) = npu_nnapi::analyze_edges(&luma, w, h);
     assert_eq!(info.backend, "cpu-reference");
-    assert!(!info.executed_on_hardware, "no se puede afirmar ejecución en hardware");
-    assert!(!info.fallback_reason.is_empty(), "el motivo de fallback debe quedar registrado");
+    assert!(
+        !info.executed_on_hardware,
+        "no se puede afirmar ejecución en hardware"
+    );
+    assert!(
+        !info.fallback_reason.is_empty(),
+        "el motivo de fallback debe quedar registrado"
+    );
     assert!(res.total_energy > 0 || res.total_energy == 0); // consistente
 }
 
@@ -241,7 +251,10 @@ fn la_politica_de_energia_prohibe_el_trabajo_pesado_cuando_toca() {
         ..Default::default()
     });
     assert_eq!(critico.name, "critical");
-    assert!(!critico.allow_heavy, "el trabajo pesado debe quedar prohibido");
+    assert!(
+        !critico.allow_heavy,
+        "el trabajo pesado debe quedar prohibido"
+    );
 
     // Batería al 25 % sin cargador → ahorro: tampoco trabajo pesado.
     let ahorro = policy_for(&PowerState {

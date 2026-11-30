@@ -15,11 +15,7 @@ use self::antigravity_intel::*;
 
 fn tmp_root(tag: &str) -> PathBuf {
     let mut p = std::env::temp_dir();
-    p.push(format!(
-        "agy-intel-smoke-{}-{}",
-        tag,
-        std::process::id()
-    ));
+    p.push(format!("agy-intel-smoke-{}-{}", tag, std::process::id()));
     let _ = fs::remove_dir_all(&p);
     fs::create_dir_all(&p).unwrap();
     p
@@ -70,11 +66,19 @@ fn escanea_instalacion_de_antigravity() {
     write(&root.join("config").join("mcp_config.json"), MCP_CONFIG);
     write(&root.join("config").join("config.json"), CONFIG);
     write(
-        &root.join("antigravity-app").join("daemon").join("tasks.json"),
+        &root
+            .join("antigravity-app")
+            .join("daemon")
+            .join("tasks.json"),
         TASKS,
     );
     fs::create_dir_all(root.join("config").join("plugins").join("gemini-api")).unwrap();
-    fs::create_dir_all(root.join("config").join("skills").join("minimax-megadaemon")).unwrap();
+    fs::create_dir_all(
+        root.join("config")
+            .join("skills")
+            .join("minimax-megadaemon"),
+    )
+    .unwrap();
     fs::create_dir_all(root.join("antigravity-app").join("brain").join("conv-1")).unwrap();
     write(&root.join("jetski-standalone-oauth-token"), "oauth-opaque");
 
@@ -88,7 +92,11 @@ fn escanea_instalacion_de_antigravity() {
 
     // --- servidores MCP ---
     assert_eq!(inv.servers.len(), 2);
-    let stdio = inv.servers.iter().find(|s| s.name == "megadaemon-minimax").unwrap();
+    let stdio = inv
+        .servers
+        .iter()
+        .find(|s| s.name == "megadaemon-minimax")
+        .unwrap();
     assert_eq!(stdio.transport, "stdio");
     assert_eq!(stdio.args, vec!["mcp-server".to_string()]);
     assert!(stdio.env_names.contains(&"MEGADAEMON_MCP".to_string()));
@@ -96,16 +104,26 @@ fn escanea_instalacion_de_antigravity() {
     assert!(!stdio.command_exists);
     assert!(!inv.stdio_binary_present);
 
-    let http = inv.servers.iter().find(|s| s.name == "otro-remoto").unwrap();
+    let http = inv
+        .servers
+        .iter()
+        .find(|s| s.name == "otro-remoto")
+        .unwrap();
     assert_eq!(http.transport, "http");
     assert_eq!(http.url.as_deref(), Some("http://127.0.0.1:9090/mcp"));
     // sólo NOMBRES de cabecera: el valor no debe existir en la estructura
     assert!(http.header_names.contains(&"X-API-Key".to_string()));
-    assert!(http.header_names.contains(&"X-Seere-Auth-Token".to_string()));
+    assert!(http
+        .header_names
+        .contains(&"X-Seere-Auth-Token".to_string()));
 
     // --- proveedores: estructura, nunca valores ---
     assert_eq!(inv.providers.len(), 2);
-    let mm = inv.providers.iter().find(|p| p.provider == "minimax").unwrap();
+    let mm = inv
+        .providers
+        .iter()
+        .find(|p| p.provider == "minimax")
+        .unwrap();
     assert!(mm.fields.contains(&"api_key".to_string()));
     assert_eq!(mm.value_len, "mdaemon_sk_live_MINIMAX_VALOR_SECRETO".len());
     assert_eq!(mm.value_sha16.len(), 1);

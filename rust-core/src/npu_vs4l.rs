@@ -119,7 +119,13 @@ pub fn ioc_macro(code: u32) -> String {
         2 => "_IOR",
         _ => "_IOWR",
     };
-    format!("{}('{}',{},{})", d, ioc_type(code) as char, ioc_nr(code), ioc_size(code))
+    format!(
+        "{}('{}',{},{})",
+        d,
+        ioc_type(code) as char,
+        ioc_nr(code),
+        ioc_size(code)
+    )
 }
 
 /// Nombre corto de un `errno`.

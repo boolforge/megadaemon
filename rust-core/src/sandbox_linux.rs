@@ -62,12 +62,20 @@ pub struct Regla {
 impl Regla {
     /// Regla que permite el patrón.
     pub fn permitir(patron: &str, base: &Path) -> Self {
-        Regla { permitido: true, patron: patron.to_string(), base: base.to_path_buf() }
+        Regla {
+            permitido: true,
+            patron: patron.to_string(),
+            base: base.to_path_buf(),
+        }
     }
 
     /// Regla que prohíbe el patrón.
     pub fn prohibir(patron: &str, base: &Path) -> Self {
-        Regla { permitido: false, patron: patron.to_string(), base: base.to_path_buf() }
+        Regla {
+            permitido: false,
+            patron: patron.to_string(),
+            base: base.to_path_buf(),
+        }
     }
 
     /// ¿Coincide esta regla con la ruta dada?
@@ -175,7 +183,8 @@ impl Perfil {
 
     /// Monta en escritura un camino (normalmente el workspace).
     pub fn con_escritura(mut self, ruta: &Path) -> Self {
-        self.montajes.retain(|m| !matches!(m, Montaje::Lectura(p) if p == ruta));
+        self.montajes
+            .retain(|m| !matches!(m, Montaje::Lectura(p) if p == ruta));
         self.montajes.push(Montaje::Escritura(ruta.to_path_buf()));
         self
     }
@@ -292,7 +301,12 @@ impl Perfil {
         v.push("--dev".to_string());
         v.push("/dev".to_string());
         v.push("--".to_string());
-        v.push(programa.first().cloned().unwrap_or_else(|| "/bin/sh".to_string()));
+        v.push(
+            programa
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "/bin/sh".to_string()),
+        );
         if let Some(p) = programa.get(1..) {
             v.extend(p.iter().cloned());
         }
@@ -357,7 +371,12 @@ impl Perfil {
             "-p".to_string(),
             perfil,
         ];
-        v.push(programa.first().cloned().unwrap_or_else(|| "/bin/sh".to_string()));
+        v.push(
+            programa
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "/bin/sh".to_string()),
+        );
         if let Some(p) = programa.get(1..) {
             v.extend(p.iter().cloned());
         }
@@ -369,7 +388,14 @@ impl Perfil {
     pub fn describe(&self) -> String {
         let mut s = String::new();
         s.push_str(&format!("raiz: {}\n", self.raiz.display()));
-        s.push_str(&format!("red: {}\n", if self.red == Red::Host { "host" } else { "ninguna" }));
+        s.push_str(&format!(
+            "red: {}\n",
+            if self.red == Red::Host {
+                "host"
+            } else {
+                "ninguna"
+            }
+        ));
         s.push_str(&format!("escapable: {}\n", self.escapable));
         for m in &self.montajes {
             let t = match m {
@@ -507,7 +533,10 @@ mod tests {
         // quiere comprobar que el argv lleva LOS DOS montajes: se escribe
         // en un path distinto.
         let p = Perfil::minimo(Path::new("/w")).con_escritura(Path::new("/w/salida"));
-        let argv = p.argv_bwrap(&["/bin/sh".to_string()], &["-c".to_string(), "ls".to_string()]);
+        let argv = p.argv_bwrap(
+            &["/bin/sh".to_string()],
+            &["-c".to_string(), "ls".to_string()],
+        );
         assert_eq!(argv[0], "bwrap");
         assert!(argv.contains(&"--die-with-parent".to_string()));
         assert!(argv.contains(&"--unshare-net".to_string()));

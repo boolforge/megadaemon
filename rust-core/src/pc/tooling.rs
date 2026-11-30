@@ -26,7 +26,6 @@
 //!   (Python) ⇒ aquí se **reutiliza** `google_auth::refresh_from_file` (que
 //!   ya habla con `oauth2.googleapis.com` y cachea).
 
-
 #![warn(missing_docs)]
 
 use crate::pc::{Canal, Salida};
@@ -51,7 +50,11 @@ pub fn respaldar_grabaciones(
     destino: &Path,
 ) -> Result<crate::recordings::ResultadoBackup, String> {
     let lista = crate::recordings::escanear(raiz_audio);
-    crate::recordings::respaldar(&lista, destino, &crate::recordings::OpcionesBackup::default())
+    crate::recordings::respaldar(
+        &lista,
+        destino,
+        &crate::recordings::OpcionesBackup::default(),
+    )
 }
 
 /// Verifica el destino de la copia de seguridad.
@@ -69,8 +72,11 @@ pub fn auto_test_recordings(dir: &Path) -> Result<bool, String> {
     let dest = dir.join("dest");
     std::fs::create_dir_all(audio.join("whatsapp")).map_err(|e| format!("whatsapp: {e}"))?;
     std::fs::create_dir_all(audio.join("samsung")).map_err(|e| format!("samsung: {e}"))?;
-    std::fs::write(audio.join("whatsapp/call-2024-01-01_10-30-00.wav"), b"audio-de-whatsapp")
-        .map_err(|e| format!("wav: {e}"))?;
+    std::fs::write(
+        audio.join("whatsapp/call-2024-01-01_10-30-00.wav"),
+        b"audio-de-whatsapp",
+    )
+    .map_err(|e| format!("wav: {e}"))?;
     std::fs::write(audio.join("samsung/0001.amr"), b"audio-de-samsung")
         .map_err(|e| format!("amr: {e}"))?;
 
@@ -237,7 +243,13 @@ pub fn plan_prueba_backup(
         },
         Paso {
             nombre: "VERIFICAR LOCAL (manifiesto + AEAD)".into(),
-            args: vec![bin.into(), "verify".into(), out.clone(), "--key".into(), claves.clone()],
+            args: vec![
+                bin.into(),
+                "verify".into(),
+                out.clone(),
+                "--key".into(),
+                claves.clone(),
+            ],
         },
         Paso {
             nombre: "VERIFICAR REMOTO (Drive: tamaño + SHA-256 por trozo)".into(),
@@ -438,7 +450,10 @@ pub fn listar_tools(
         return Err(format!("tools/list devolvió HTTP {status}"));
     }
     let v: Value = serde_json::from_str(&cuerpo).map_err(|e| format!("respuesta no JSON: {e}"))?;
-    let Some(tools) = v.get("result").and_then(|r| r.get("tools")).and_then(|t| t.as_array())
+    let Some(tools) = v
+        .get("result")
+        .and_then(|r| r.get("tools"))
+        .and_then(|t| t.as_array())
     else {
         return Ok(Vec::new());
     };
@@ -446,7 +461,10 @@ pub fn listar_tools(
         .iter()
         .map(|t| {
             (
-                t.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string(),
+                t.get("name")
+                    .and_then(|n| n.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 t.get("description")
                     .and_then(|d| d.as_str())
                     .unwrap_or("")
@@ -541,7 +559,9 @@ pub fn plan_kernel(dir: &Path, prefijo_nombre: &str) -> Vec<PlanSubida> {
         .collect();
     rutas.sort();
     for ruta in rutas {
-        let Ok(meta) = std::fs::metadata(&ruta) else { continue };
+        let Ok(meta) = std::fs::metadata(&ruta) else {
+            continue;
+        };
         let bytes = meta.len();
         let sha = match std::fs::read(&ruta) {
             Ok(d) => crate::pc::sha256_hex(&d),
@@ -549,10 +569,18 @@ pub fn plan_kernel(dir: &Path, prefijo_nombre: &str) -> Vec<PlanSubida> {
         };
         let nombre = format!(
             "{prefijo_nombre}-{}",
-            ruta.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+            ruta.file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default()
         );
         let trozos = crate::drive_client::chunk_plan(bytes, TROZO_KERNEL);
-        out.push(PlanSubida { nombre, ruta, bytes, sha256: sha, trozos });
+        out.push(PlanSubida {
+            nombre,
+            ruta,
+            bytes,
+            sha256: sha,
+            trozos,
+        });
     }
     out
 }
@@ -574,10 +602,7 @@ pub fn metadatos_subida(nombre: &str, sha256: &str, folder_id: &str) -> String {
     match serde_json::from_str::<Value>(&cuerpo) {
         Ok(mut v) => {
             if let Some(o) = v.as_object_mut() {
-                o.insert(
-                    "appProperties".to_string(),
-                    json!({ "sha256": sha256 }),
-                );
+                o.insert("appProperties".to_string(), json!({ "sha256": sha256 }));
             }
             v.to_string()
         }
@@ -727,7 +752,10 @@ mod tests {
         assert!(subida.args.contains(&"--create".to_string()));
         assert!(subida.args.contains(&"--verify-download".to_string()));
         // El restore NUNCA va sin `--confirm`.
-        let rest = plan.iter().find(|p| p.nombre.contains("RESTAURAR")).unwrap();
+        let rest = plan
+            .iter()
+            .find(|p| p.nombre.contains("RESTAURAR"))
+            .unwrap();
         assert!(rest.args.contains(&"--confirm".to_string()));
         let _ = std::fs::remove_dir_all(temporal("recordings"));
     }
@@ -738,7 +766,11 @@ mod tests {
         let proc = raiz.join("proc");
         std::fs::create_dir_all(&proc).unwrap();
         std::fs::write(proc.join("loadavg"), "0.42 0.31 0.20 1/200 1234\n").unwrap();
-        std::fs::write(proc.join("meminfo"), "MemTotal: 8000000 kB\nMemAvailable: 1234567 kB\n").unwrap();
+        std::fs::write(
+            proc.join("meminfo"),
+            "MemTotal: 8000000 kB\nMemAvailable: 1234567 kB\n",
+        )
+        .unwrap();
         std::fs::write(proc.join("cpuinfo"), "processor\t: 0\nprocessor\t: 1\n").unwrap();
         let e = estado_movil(&proc);
         assert_eq!(e.mem_libre_kb, 1_234_567);
@@ -820,7 +852,15 @@ mod tests {
             200,
             "{\"result\":{\"structuredContent\":{\"result\":{\"stdout\":\"ok\"}}}}",
         );
-        let s = llamar_tool(&mut c, "http://movil", "tok", None, "root_exec", &json!({"command":"ls"})).unwrap();
+        let s = llamar_tool(
+            &mut c,
+            "http://movil",
+            "tok",
+            None,
+            "root_exec",
+            &json!({"command":"ls"}),
+        )
+        .unwrap();
         assert_eq!(s.stdout, "ok");
         let (_, _url, _cab, cuerpo) = c.peticiones[0].clone();
         assert!(cuerpo.contains("root_exec"));
@@ -872,11 +912,18 @@ mod tests {
         std::fs::create_dir_all(&g2).unwrap();
         let n = instalar_token(&[g1.clone(), g2.clone()], b"{\"token\":\"x\"}").unwrap();
         assert_eq!(n, 2);
-        assert_eq!(std::fs::read(g1.join(FICHERO_TOKEN_AGY)).unwrap(), b"{\"token\":\"x\"}");
+        assert_eq!(
+            std::fs::read(g1.join(FICHERO_TOKEN_AGY)).unwrap(),
+            b"{\"token\":\"x\"}"
+        );
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let modo = std::fs::metadata(g2.join(FICHERO_TOKEN_AGY)).unwrap().permissions().mode() & 0o777;
+            let modo = std::fs::metadata(g2.join(FICHERO_TOKEN_AGY))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777;
             assert_eq!(modo, 0o600);
         }
         // El resumen NO contiene el valor del token.
@@ -944,7 +991,8 @@ pub fn ejecutar(args: &[String]) -> i32 {
                     }
                 }
                 "self-test" => {
-                    let dir = std::env::temp_dir().join(format!("md-recordings-selftest-{}", std::process::id()));
+                    let dir = std::env::temp_dir()
+                        .join(format!("md-recordings-selftest-{}", std::process::id()));
                     let _ = std::fs::remove_dir_all(&dir);
                     match auto_test_recordings(&dir) {
                         Ok(true) => {
@@ -969,9 +1017,20 @@ pub fn ejecutar(args: &[String]) -> i32 {
                 .unwrap_or_else(|| "/data/local/tmp/megadaemon/backup".to_string());
             let folder = crate::pc::opcion(args, "folder")
                 .unwrap_or_else(|| "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0".to_string());
-            let subfolder = crate::pc::opcion(args, "subfolder").unwrap_or_else(|| "P0-apps".to_string());
-            let carga = crate::pc::opcion(args, "load-high").and_then(|v| v.parse().ok()).unwrap_or(40);
-            let plan = plan_prueba_backup(&bin, &state, &work, PAQUETES_PRUEBA, &folder, &subfolder, carga);
+            let subfolder =
+                crate::pc::opcion(args, "subfolder").unwrap_or_else(|| "P0-apps".to_string());
+            let carga = crate::pc::opcion(args, "load-high")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(40);
+            let plan = plan_prueba_backup(
+                &bin,
+                &state,
+                &work,
+                PAQUETES_PRUEBA,
+                &folder,
+                &subfolder,
+                carga,
+            );
             for p in &plan {
                 println!("== {} ==", p.nombre);
                 if !p.args.is_empty() {
@@ -1028,7 +1087,9 @@ pub fn ejecutar(args: &[String]) -> i32 {
                         Err(e) => crate::pc::error(&e),
                     }
                 }
-                _ => crate::pc::uso("uso: tooling mcp {list|call TOOL JSON} --url URL --clave FICHERO"),
+                _ => crate::pc::uso(
+                    "uso: tooling mcp {list|call TOOL JSON} --url URL --clave FICHERO",
+                ),
             }
         }
         "swift" => {
@@ -1044,7 +1105,8 @@ pub fn ejecutar(args: &[String]) -> i32 {
             let Some(dir) = pos.get(1) else {
                 return crate::pc::uso("uso: tooling kernel-plan <DIR> [--prefijo P]");
             };
-            let prefijo = crate::pc::opcion(args, "prefijo").unwrap_or_else(|| "kernel-backup".to_string());
+            let prefijo =
+                crate::pc::opcion(args, "prefijo").unwrap_or_else(|| "kernel-backup".to_string());
             let plan = plan_kernel(std::path::Path::new(&dir), &prefijo);
             for p in plan {
                 println!(

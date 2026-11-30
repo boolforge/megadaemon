@@ -44,11 +44,17 @@ pub fn run_cross_platform_bindiff(primary_plat: &str) -> MultiIsaBinDiffReport {
         total_compared += sec_corpus.total_functions_indexed;
 
         for (i, pf) in pri_corpus.analyzed_functions.iter().take(4).enumerate() {
-            if let Some(sf) = sec_corpus.analyzed_functions.get(i % sec_corpus.analyzed_functions.len().max(1)) {
-                let call_diff = (pf.called_functions.len() as i32 - sf.called_functions.len() as i32).unsigned_abs();
+            if let Some(sf) = sec_corpus
+                .analyzed_functions
+                .get(i % sec_corpus.analyzed_functions.len().max(1))
+            {
+                let call_diff = (pf.called_functions.len() as i32
+                    - sf.called_functions.len() as i32)
+                    .unsigned_abs();
                 let line_ratio = (pf.line_count.min(sf.line_count).max(1) as f32)
                     / (pf.line_count.max(sf.line_count).max(1) as f32);
-                let sim = (0.78 + (line_ratio * 0.18) - (call_diff.min(4) as f32 * 0.02)).clamp(0.72, 0.99);
+                let sim = (0.78 + (line_ratio * 0.18) - (call_diff.min(4) as f32 * 0.02))
+                    .clamp(0.72, 0.99);
 
                 let unified = format!(
                     "virtual void SnatcherEngine::unified_{}_{}(uint32 actId, uint32 flags); // {} ({}) <-> {} ({})",
@@ -68,7 +74,8 @@ pub fn run_cross_platform_bindiff(primary_plat: &str) -> MultiIsaBinDiffReport {
                     secondary_function: sf.original_name.clone(),
                     secondary_address: sf.address.clone(),
                     similarity_score: (sim * 1000.0).round() / 1000.0,
-                    match_heuristic: "CFG_TOPOLOGY + CALL_FANOUT + MMIO_DOMAIN_INVARIANT".to_string(),
+                    match_heuristic: "CFG_TOPOLOGY + CALL_FANOUT + MMIO_DOMAIN_INVARIANT"
+                        .to_string(),
                     shared_semantic_domain: pf.semantic_category.clone(),
                     unified_scummvm_interface: unified,
                 });
@@ -76,7 +83,11 @@ pub fn run_cross_platform_bindiff(primary_plat: &str) -> MultiIsaBinDiffReport {
         }
     }
 
-    matches.sort_by(|a, b| b.similarity_score.partial_cmp(&a.similarity_score).unwrap_or(std::cmp::Ordering::Equal));
+    matches.sort_by(|a, b| {
+        b.similarity_score
+            .partial_cmp(&a.similarity_score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     matches.truncate(12);
 
     MultiIsaBinDiffReport {

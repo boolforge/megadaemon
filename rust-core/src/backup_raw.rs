@@ -90,7 +90,10 @@ impl FsKind {
 
     /// ¿Es un FS de datos (los de sistema son de sólo lectura)?
     pub fn is_data_fs(self) -> bool {
-        matches!(self, FsKind::F2fs | FsKind::ExFat | FsKind::Vfat | FsKind::Ext4)
+        matches!(
+            self,
+            FsKind::F2fs | FsKind::ExFat | FsKind::Vfat | FsKind::Ext4
+        )
     }
 
     /// ¿El nombre corresponde a un FS de datos?
@@ -394,7 +397,10 @@ pub fn list_partitions(root: &str) -> Vec<PartitionInfo> {
             None
         };
         out.push(PartitionInfo {
-            name: logical.get(&p.name).cloned().unwrap_or_else(|| p.name.clone()),
+            name: logical
+                .get(&p.name)
+                .cloned()
+                .unwrap_or_else(|| p.name.clone()),
             device: real,
             major: p.major,
             minor: p.minor,
@@ -449,19 +455,15 @@ pub fn plan_raw(root: &str, selection: &[String], free_bytes: u64) -> RawPlan {
     let mut warnings = Vec::new();
     for p in all {
         let wanted = selection.is_empty()
-            || selection.iter().any(|s| {
-                *s == p.name || *s == p.device || p.device.ends_with(&format!("/{s}"))
-            });
+            || selection
+                .iter()
+                .any(|s| *s == p.name || *s == p.device || p.device.ends_with(&format!("/{s}")));
         if !wanted {
             continue;
         }
         // Si no se ha pedido ninguna en concreto, sólo las de datos.
         if selection.is_empty() {
-            let is_data = p
-                .fs
-                .as_deref()
-                .map(FsKind::is_data_fs_str)
-                .unwrap_or(false);
+            let is_data = p.fs.as_deref().map(FsKind::is_data_fs_str).unwrap_or(false);
             if !is_data {
                 continue;
             }

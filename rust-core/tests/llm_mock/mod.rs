@@ -118,17 +118,25 @@ impl LlmTransport for MockTransport {
             .lock()
             .unwrap()
             .push((req.endpoint.clone(), req.body.clone(), timeout));
-        if self.caidas.lock().unwrap().iter().any(|e| *e == req.endpoint) {
+        if self
+            .caidas
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| *e == req.endpoint)
+        {
             return Err(ProviderError::Transport {
                 provider: req.model.clone(),
                 detail: "conexión rechazada (simulado)".to_string(),
             });
         }
         let mut m = self.por_endpoint.lock().unwrap();
-        let cola = m.get_mut(&req.endpoint).ok_or_else(|| ProviderError::Transport {
-            provider: req.model.clone(),
-            detail: "sin respuesta programada".to_string(),
-        })?;
+        let cola = m
+            .get_mut(&req.endpoint)
+            .ok_or_else(|| ProviderError::Transport {
+                provider: req.model.clone(),
+                detail: "sin respuesta programada".to_string(),
+            })?;
         if cola.is_empty() {
             return Err(ProviderError::Transport {
                 provider: req.model.clone(),

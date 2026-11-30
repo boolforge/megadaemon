@@ -69,20 +69,20 @@ pub const CATALOG_LIMIT: usize = 400;
 ///
 /// El orden es el de utilidad, no el alfabético.
 pub const KEY_TOOLS: &[&str] = &[
-    "git",         // control de versiones (el clon de Antigravity)
-    "python3",    // los scripts de RE del usuario
-    "java",       // runtime de apksigner
-    "apksigner",  // firma de APK
-    "aapt",       // inspection de APK
-    "zipalign",   // alineación de APK
-    "llvm-ar",    // toolchain NDK
-    "clang",      // toolchain NDK
-    "cmake",      // build
-    "make",       // build
-    "node",       // runtime JS
-    "curl",       // cliente HTTP (habla con la IDE)
-    "bash",       // shell
-    "rish",       // shell "real" de Android
+    "git",       // control de versiones (el clon de Antigravity)
+    "python3",   // los scripts de RE del usuario
+    "java",      // runtime de apksigner
+    "apksigner", // firma de APK
+    "aapt",      // inspection de APK
+    "zipalign",  // alineación de APK
+    "llvm-ar",   // toolchain NDK
+    "clang",     // toolchain NDK
+    "cmake",     // build
+    "make",      // build
+    "node",      // runtime JS
+    "curl",      // cliente HTTP (habla con la IDE)
+    "bash",      // shell
+    "rish",      // shell "real" de Android
 ];
 
 /// Una herramienta del entorno de Antigravity, con su lanzador y su real.
@@ -213,7 +213,9 @@ pub fn version_of(name: &str, timeout_ms: u64) -> Option<String> {
 /// Ficha completa de una herramienta: datos estáticos + versión real.
 pub fn tool_report(name: &str, timeout_ms: u64) -> Value {
     match resolve(name) {
-        None => json!({ "ok": false, "name": name, "error": "no está en el runtime de Antigravity" }),
+        None => {
+            json!({ "ok": false, "name": name, "error": "no está en el runtime de Antigravity" })
+        }
         Some(t) => {
             let version = version_of(name, timeout_ms);
             json!({
@@ -324,7 +326,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if name != "antigravity_env" {
         return None;
     }
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let accion = {
         let a = s("action");
         if a.trim().is_empty() {

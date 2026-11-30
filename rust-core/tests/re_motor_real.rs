@@ -159,7 +159,6 @@ fn los_placeholders_del_enum_real_valen_mas_mil() {
             "{nombre} deberia valer {valor} (medido en el binario real)"
         );
     }
-
 }
 
 #[test]
@@ -269,7 +268,11 @@ fn el_codigo_arm64_real_se_desensambla_y_da_un_cfg() {
     // Capstone se detiene en la primera instruccion no valida (en un binario
     // real el .text tiene datos intercalados): basta con que decodifique el
     // prologo de la funcion.
-    assert!(rep.count >= 10, "instrucciones desensambladas: {}", rep.count);
+    assert!(
+        rep.count >= 10,
+        "instrucciones desensambladas: {}",
+        rep.count
+    );
     let instrs: Vec<(u64, String)> = rep
         .instructions
         .iter()

@@ -166,7 +166,10 @@ mod tests {
         }
         // Y el estado de un test es un temporal, escribible y único por hilo.
         let s = state_dir();
-        assert!(s.starts_with(std::env::temp_dir().to_str().unwrap_or("/tmp")), "{s}");
+        assert!(
+            s.starts_with(std::env::temp_dir().to_str().unwrap_or("/tmp")),
+            "{s}"
+        );
         assert!(s.contains("megadaemon-test-"), "{s}");
     }
 
@@ -188,9 +191,7 @@ mod tests {
     #[test]
     fn el_estado_es_distinto_por_hilo() {
         let a = state_dir();
-        let b = std::thread::spawn(|| state_dir())
-            .join()
-            .expect("hilo");
+        let b = std::thread::spawn(|| state_dir()).join().expect("hilo");
         assert_ne!(a, b, "dos hilos no pueden compartir el estado");
     }
 }

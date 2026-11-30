@@ -386,7 +386,11 @@ impl Action {
             Action::Script { cmd, .. } => format!("script: {}", cmd),
             Action::Http { method, url, .. } => format!("http {} {}", method, url),
             Action::WriteFile { path, append, .. } => {
-                format!("escribir {} ({})", path, if *append { "anexar" } else { "sobrescribir" })
+                format!(
+                    "escribir {} ({})",
+                    path,
+                    if *append { "anexar" } else { "sobrescribir" }
+                )
             }
             Action::Setting {
                 namespace,
@@ -475,7 +479,9 @@ pub struct NullEffector {
 
 impl Default for NullEffector {
     fn default() -> Self {
-        NullEffector { performed: Vec::new() }
+        NullEffector {
+            performed: Vec::new(),
+        }
     }
 }
 
@@ -675,16 +681,32 @@ pub fn run_rule(rule: &Rule, ev: &Event, eff: &mut dyn Effector, now: i64) -> Ve
 fn action_to_json(a: &Action) -> Value {
     match a {
         Action::Notify { title, body } => json!({"type":"notify","title":title,"body":body}),
-        Action::Script { cmd, timeout_ms } => json!({"type":"script","cmd":cmd,"timeout_ms":timeout_ms}),
-        Action::Http { method, url, body, headers, timeout_ms } => json!({
+        Action::Script { cmd, timeout_ms } => {
+            json!({"type":"script","cmd":cmd,"timeout_ms":timeout_ms})
+        }
+        Action::Http {
+            method,
+            url,
+            body,
+            headers,
+            timeout_ms,
+        } => json!({
             "type":"http","method":method,"url":url,"body":body,
             "headers": headers.iter().map(|(k,v)| json!([k,v])).collect::<Vec<_>>(),
             "timeout_ms":timeout_ms
         }),
-        Action::WriteFile { path, content, append } => {
+        Action::WriteFile {
+            path,
+            content,
+            append,
+        } => {
             json!({"type":"write_file","path":path,"content":content,"append":append})
         }
-        Action::Setting { namespace, key, value } => {
+        Action::Setting {
+            namespace,
+            key,
+            value,
+        } => {
             json!({"type":"setting","namespace":namespace,"key":key,"value":value})
         }
         Action::RootCommand { cmd } => json!({"type":"root_command","cmd":cmd}),
@@ -726,17 +748,32 @@ pub fn action_from_json(v: &Value) -> Result<Action, String> {
         },
         "script" => Action::Script {
             cmd: s("cmd"),
-            timeout_ms: if u("timeout_ms") == 0 { 15_000 } else { u("timeout_ms") },
+            timeout_ms: if u("timeout_ms") == 0 {
+                15_000
+            } else {
+                u("timeout_ms")
+            },
         },
         "http" => Action::Http {
             method: {
                 let m = s("method");
-                if m.is_empty() { "GET".to_string() } else { m }
+                if m.is_empty() {
+                    "GET".to_string()
+                } else {
+                    m
+                }
             },
             url: s("url"),
-            body: v.get("body").and_then(|x| x.as_str()).map(|x| x.to_string()),
+            body: v
+                .get("body")
+                .and_then(|x| x.as_str())
+                .map(|x| x.to_string()),
             headers: extras("headers"),
-            timeout_ms: if u("timeout_ms") == 0 { 15_000 } else { u("timeout_ms") },
+            timeout_ms: if u("timeout_ms") == 0 {
+                15_000
+            } else {
+                u("timeout_ms")
+            },
         },
         "write_file" => Action::WriteFile {
             path: s("path"),
@@ -746,7 +783,11 @@ pub fn action_from_json(v: &Value) -> Result<Action, String> {
         "setting" => Action::Setting {
             namespace: {
                 let n = s("namespace");
-                if n.is_empty() { "global".to_string() } else { n }
+                if n.is_empty() {
+                    "global".to_string()
+                } else {
+                    n
+                }
             },
             key: s("key"),
             value: s("value"),
@@ -828,16 +869,27 @@ pub fn rule_from_json(v: &Value) -> Result<Rule, String> {
             .unwrap_or("")
             .to_string(),
         enabled: v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(true),
-        cooldown_secs: v.get("cooldown_secs").and_then(|x| x.as_u64()).unwrap_or(60),
+        cooldown_secs: v
+            .get("cooldown_secs")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(60),
         max_fires: v.get("max_fires").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
-        stop_on_error: v.get("stop_on_error").and_then(|x| x.as_bool()).unwrap_or(false),
-        allow_root: v.get("allow_root").and_then(|x| x.as_bool()).unwrap_or(true),
+        stop_on_error: v
+            .get("stop_on_error")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false),
+        allow_root: v
+            .get("allow_root")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(true),
         ..Rule::default()
     };
     if r.id.is_empty() {
         r.id = slug(&r.name);
     }
-    let t = v.get("trigger").ok_or_else(|| "regla sin 'trigger'".to_string())?;
+    let t = v
+        .get("trigger")
+        .ok_or_else(|| "regla sin 'trigger'".to_string())?;
     let tt = t
         .get("type")
         .and_then(|x| x.as_str())
@@ -915,9 +967,7 @@ pub fn load_rules(path: &str) -> Vec<Rule> {
         .cloned()
         .or_else(|| v.as_array().cloned())
         .unwrap_or_default();
-    arr.iter()
-        .filter_map(|r| rule_from_json(r).ok())
-        .collect()
+    arr.iter().filter_map(|r| rule_from_json(r).ok()).collect()
 }
 
 /// Guarda las reglas.
@@ -929,8 +979,11 @@ pub fn save_rules(path: &str, rules: &[Rule]) -> Result<(), String> {
         "version": 1,
         "rules": rules.iter().map(rule_to_json).collect::<Vec<_>>(),
     });
-    std::fs::write(path, serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())
+    std::fs::write(
+        path,
+        serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Añade resultados al journal (JSON Lines).
@@ -991,8 +1044,11 @@ pub fn save_cooldowns(path: &str, c: &Cooldowns) -> Result<(), String> {
         let _ = std::fs::create_dir_all(dir);
     }
     let v = json!(c);
-    std::fs::write(path, serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())
+    std::fs::write(
+        path,
+        serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Nº de disparos accumulated por regla (para `max_fires`).
@@ -1017,8 +1073,11 @@ pub fn save_fire_counts(path: &str, c: &BTreeMap<String, u32>) -> Result<(), Str
         let _ = std::fs::create_dir_all(dir);
     }
     let v = json!(c);
-    std::fs::write(path, serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())
+    std::fs::write(
+        path,
+        serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
 }
 
 // ========================================================================= //
@@ -1076,9 +1135,18 @@ mod tests {
     #[test]
     fn la_comparacion_numerica_usa_el_valor_del_evento() {
         let ev = Event::new(EventKind::BatteryChanged, 10).with_value(15.0);
-        assert!(condition_ok(&ev, &Condition::new(Field::BatteryPct, Op::Lt, "20")));
-        assert!(!condition_ok(&ev, &Condition::new(Field::BatteryPct, Op::Gt, "20")));
-        assert!(condition_ok(&ev, &Condition::new(Field::BatteryPct, Op::Ge, "15")));
+        assert!(condition_ok(
+            &ev,
+            &Condition::new(Field::BatteryPct, Op::Lt, "20")
+        ));
+        assert!(!condition_ok(
+            &ev,
+            &Condition::new(Field::BatteryPct, Op::Gt, "20")
+        ));
+        assert!(condition_ok(
+            &ev,
+            &Condition::new(Field::BatteryPct, Op::Ge, "15")
+        ));
     }
 
     #[test]
@@ -1183,9 +1251,7 @@ mod tests {
             id: "x".into(),
             allow_root: false,
             trigger: Trigger::Event(EventKind::SmsReceived),
-            actions: vec![Action::RootCommand {
-                cmd: "id".into(),
-            }],
+            actions: vec![Action::RootCommand { cmd: "id".into() }],
             ..Rule::default()
         };
         let out = run_rule(&r, &ev_sms(), &mut NullEffector::default(), 1);

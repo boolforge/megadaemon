@@ -42,12 +42,12 @@ fn main() -> std::process::ExitCode {
         Some(b) => b,
         None => {
             if json {
-                println!(
-                    "{{\"ok\":false,\"error\":\"no_beacon\",\"timeout_s\":{timeout}}}"
-                );
+                println!("{{\"ok\":false,\"error\":\"no_beacon\",\"timeout_s\":{timeout}}}");
             } else {
                 println!("NO se ha encontrado el móvil por el canal LAN en {timeout} s");
-                println!("  · ¿está el móvil en la misma subred? (la difusión UDP no cruza routers)");
+                println!(
+                    "  · ¿está el móvil en la misma subred? (la difusión UDP no cruza routers)"
+                );
                 println!("  · ¿está el daemon vivo? (ps | grep megadaemon-core)");
             }
             return std::process::ExitCode::from(1);

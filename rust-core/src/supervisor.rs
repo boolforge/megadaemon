@@ -247,8 +247,6 @@ fn ya_corre_keeper() -> bool {
     }
 }
 
-
-
 /// Marca el fichero como ejecutable.
 fn set_exec(p: &Path) {
     use std::os::unix::fs::PermissionsExt;
@@ -370,10 +368,16 @@ mod tests {
         assert!(v.get("vigente").is_some());
         assert!(v.get("desfasado").is_some());
         // 'vigente' = IDENTICO al embebido; 'desfasado' = instalado pero otro.
-        let instalado = v.get("instalado").and_then(|x| x.as_bool()).unwrap_or(false);
+        let instalado = v
+            .get("instalado")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false);
         if instalado {
             let vigente = v.get("vigente").and_then(|x| x.as_bool()).unwrap_or(false);
-            let desfasado = v.get("desfasado").and_then(|x| x.as_bool()).unwrap_or(false);
+            let desfasado = v
+                .get("desfasado")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false);
             assert_ne!(vigente, desfasado, "vigente y desfasado son excluyentes");
         }
     }

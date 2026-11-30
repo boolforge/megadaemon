@@ -6,8 +6,8 @@
 //! terminación).
 
 use megadaemon_core::re_cff::{
-    analyze_cff, detect_cff, deflatten, prove_deflatten, run, test_inputs, BinOp, Block, FlatProgram,
-    Stmt, Terminator,
+    analyze_cff, deflatten, detect_cff, prove_deflatten, run, test_inputs, BinOp, Block,
+    FlatProgram, Stmt, Terminator,
 };
 use std::collections::BTreeMap;
 

@@ -83,7 +83,11 @@ const DEDUP_WINDOW: u64 = 3600;
 
 /// Emite una alerta. Devuelve el id (mismo id si ya existía la clave).
 pub fn raise(rule: &str, severity: Severity, title: &str, body: &str, dedup_key: &str) -> String {
-    let key = if dedup_key.is_empty() { rule } else { dedup_key };
+    let key = if dedup_key.is_empty() {
+        rule
+    } else {
+        dedup_key
+    };
     let ts = now();
     let mut s = store().lock().unwrap_or_else(|p| p.into_inner());
     let existing = s
@@ -185,9 +189,18 @@ pub fn list(min_severity: Option<Severity>, include_ack: bool, limit: usize) -> 
 /// Estado del sistema de alertas.
 pub fn status() -> Value {
     let s = store().lock().unwrap_or_else(|p| p.into_inner());
-    let crit = s.iter().filter(|a| a.severity == Severity::Crit && !a.acknowledged).count();
-    let warn = s.iter().filter(|a| a.severity == Severity::Warn && !a.acknowledged).count();
-    let info = s.iter().filter(|a| a.severity == Severity::Info && !a.acknowledged).count();
+    let crit = s
+        .iter()
+        .filter(|a| a.severity == Severity::Crit && !a.acknowledged)
+        .count();
+    let warn = s
+        .iter()
+        .filter(|a| a.severity == Severity::Warn && !a.acknowledged)
+        .count();
+    let info = s
+        .iter()
+        .filter(|a| a.severity == Severity::Info && !a.acknowledged)
+        .count();
     json!({
         "ok": true,
         "active": crit + warn + info,
@@ -230,7 +243,18 @@ fn deliver(entry: &Value) {
     let body = entry.to_string();
     std::thread::spawn(move || {
         let mut cmd = std::process::Command::new("/data/data/com.termux/files/usr/bin/curl");
-        cmd.args(["-s", "-m", "10", "-X", "POST", "-H", "Content-Type: application/json", "-d", &body, &url]);
+        cmd.args([
+            "-s",
+            "-m",
+            "10",
+            "-X",
+            "POST",
+            "-H",
+            "Content-Type: application/json",
+            "-d",
+            &body,
+            &url,
+        ]);
         cmd.stdin(std::process::Stdio::null());
         cmd.stdout(std::process::Stdio::null());
         cmd.stderr(std::process::Stdio::null());
@@ -330,7 +354,10 @@ pub fn check_rules() -> Value {
     }
 
     // 4) Citas/recordatorios detectados por el módulo de mensajería.
-    if let Some(cands) = crate::messaging::alert_candidates().get("candidates").cloned() {
+    if let Some(cands) = crate::messaging::alert_candidates()
+        .get("candidates")
+        .cloned()
+    {
         if let Some(arr) = cands.as_array() {
             for c in arr.iter().take(5) {
                 raised.push(raise(
@@ -339,7 +366,12 @@ pub fn check_rules() -> Value {
                     "Cita o recordatorio detectado",
                     &format!(
                         "{} ({})",
-                        c["text"].as_str().unwrap_or("").chars().take(160).collect::<String>(),
+                        c["text"]
+                            .as_str()
+                            .unwrap_or("")
+                            .chars()
+                            .take(160)
+                            .collect::<String>(),
                         c["when"].as_str().unwrap_or("sin fecha")
                     ),
                     &format!("health.appointment:{}", c["id"].as_str().unwrap_or("?")),

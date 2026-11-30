@@ -682,11 +682,7 @@ pub const MAGIC_CIFRADO: &[u8; 5] = b"MCLP1";
 /// Con `passphrase`: **cifrado** con AEGIS-256 y clave derivada con Argon2id
 /// (los módulos canónicos del repo).  Sin passphrase: NDJSON plano, que es
 /// lo que se usa para el estado efímero.
-pub fn guardar(
-    ruta: &Path,
-    items: &[&Item],
-    passphrase: Option<&str>,
-) -> Result<(), String> {
+pub fn guardar(ruta: &Path, items: &[&Item], passphrase: Option<&str>) -> Result<(), String> {
     let ndjson: String = items
         .iter()
         .map(|i| i.a_json().to_string())
@@ -699,7 +695,9 @@ pub fn guardar(
             let nonce = random_bytes(32);
             let clave = crate::argon2::derive_key(p, &salt, 3, 64 * 1024, 2, 32)?;
             let (ct, tag) = crate::aegis::encrypt(&clave, &nonce, bytes, MAGIC_CIFRADO, 16)?;
-            let mut out = Vec::with_capacity(MAGIC_CIFRADO.len() + salt.len() + nonce.len() + ct.len() + tag.len());
+            let mut out = Vec::with_capacity(
+                MAGIC_CIFRADO.len() + salt.len() + nonce.len() + ct.len() + tag.len(),
+            );
             out.extend_from_slice(MAGIC_CIFRADO);
             out.extend_from_slice(&salt);
             out.extend_from_slice(&nonce);
@@ -728,9 +726,8 @@ pub fn guardar(
 pub fn cargar(ruta: &Path, passphrase: Option<&str>) -> Result<Vec<Item>, String> {
     let bytes = std::fs::read(ruta).map_err(|e| format!("leer {}: {e}", ruta.display()))?;
     if bytes.len() >= MAGIC_CIFRADO.len() && &bytes[..MAGIC_CIFRADO.len()] == MAGIC_CIFRADO {
-        let pass = passphrase.ok_or_else(|| {
-            "el fichero esta cifrado y falta la passphrase".to_string()
-        })?;
+        let pass = passphrase
+            .ok_or_else(|| "el fichero esta cifrado y falta la passphrase".to_string())?;
         let salto = MAGIC_CIFRADO.len();
         let salt = &bytes[salto..salto + 16];
         let nonce = &bytes[salto + 16..salto + 48];
@@ -775,11 +772,13 @@ pub fn random_bytes(n: usize) -> Vec<u8> {
     }
     // Fallback (no debería llegar aquí en Linux).
     let mut s = String::new();
-    s.push_str(&std::time::SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0)
-        .to_string());
+    s.push_str(
+        &std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+            .to_string(),
+    );
     for (i, b) in v.iter_mut().enumerate() {
         *b = (s.as_bytes().get(i % s.len()).copied().unwrap_or(0) ^ (i as u8)).wrapping_add(1);
     }
@@ -973,11 +972,17 @@ mod tests {
         assert!(es_sensible("mi contraseña es 1234"));
         assert!(es_sensible("API_KEY=abc123"));
         assert!(es_sensible("-----BEGIN PRIVATE KEY-----"));
-        assert!(es_sensible("tu código es 482913"), "un OTP con contexto es sensible");
+        assert!(
+            es_sensible("tu código es 482913"),
+            "un OTP con contexto es sensible"
+        );
         assert!(es_sensible("482913"), "un OTP a secas tambien");
         assert!(!es_sensible("hola"), "un texto normal no");
         assert!(!es_sensible("600123456"), "un teléfono no es un secreto");
-        assert!(!es_sensible("600 123 456"), "un teléfono con espacios tampoco");
+        assert!(
+            !es_sensible("600 123 456"),
+            "un teléfono con espacios tampoco"
+        );
     }
 
     #[test]
@@ -1159,7 +1164,10 @@ mod tests {
         // y el fichero en disco NO contiene el texto en claro
         let crudo = std::fs::read(&ruta).unwrap();
         let s = String::from_utf8_lossy(&crudo);
-        assert!(!s.contains("secreto de prueba"), "el texto esta en claro en disco");
+        assert!(
+            !s.contains("secreto de prueba"),
+            "el texto esta en claro en disco"
+        );
         // y con otra clave falla
         assert!(cargar(&ruta, Some("otra")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
@@ -1190,7 +1198,11 @@ mod tests {
         assert_eq!(r["sensible"], json!(true));
         assert_eq!(r["guardado"], json!(false), "lo sensible no se persiste");
         let l = handle_action("list", &json!({}), &sd);
-        assert_eq!(l["items"].as_array().unwrap().len(), 1, "solo el texto normal");
+        assert_eq!(
+            l["items"].as_array().unwrap().len(),
+            1,
+            "solo el texto normal"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1233,6 +1245,10 @@ mod tests {
         i.ttl_s = Some(30);
         fusionar(&mut h, i, 1000);
         assert_eq!(h.len(), 1);
-        assert_eq!(h.items()[0].ts, 1000, "el TTL se recalcula desde la llegada");
+        assert_eq!(
+            h.items()[0].ts,
+            1000,
+            "el TTL se recalcula desde la llegada"
+        );
     }
 }

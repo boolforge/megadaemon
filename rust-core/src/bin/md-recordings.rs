@@ -232,15 +232,15 @@ fn cmd_scan(args: &[String]) -> ExitCode {
             "grabaciones": registros,
             "duplicados": grupos,
         });
-        println!("{}", serde_json::to_string_pretty(&salida).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&salida).unwrap_or_default()
+        );
     } else {
         println!("raíz: {root}");
         let cuentas = cuenta_por_app(&registros);
         if !cuentas.is_empty() {
-            let texto: Vec<String> = cuentas
-                .iter()
-                .map(|(a, n)| format!("{a}={n}"))
-                .collect();
+            let texto: Vec<String> = cuentas.iter().map(|(a, n)| format!("{a}={n}")).collect();
             println!("  apps: {}", texto.join(" "));
         }
         imprime_informe(&informe);
@@ -321,7 +321,10 @@ fn cmd_backup(args: &[String]) -> ExitCode {
             "informe": informe,
             "backup": resultado,
         });
-        println!("{}", serde_json::to_string_pretty(&salida).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&salida).unwrap_or_default()
+        );
     } else {
         println!("BACKUP DE GRABACIONES");
         println!("  raíz:    {root}");
@@ -372,7 +375,10 @@ fn cmd_verify(args: &[String]) -> ExitCode {
             "destino": dest.to_string_lossy(),
             "verificacion": v,
         });
-        println!("{}", serde_json::to_string_pretty(&salida).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&salida).unwrap_or_default()
+        );
     } else {
         println!("VERIFICACIÓN DEL BACKUP");
         println!("  destino: {}", dest.to_string_lossy());

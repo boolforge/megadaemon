@@ -52,7 +52,8 @@ fn decode_shift_jis_slice(bytes: &[u8]) -> Option<(String, &'static str)> {
                 valid_chars += 1;
             }
             i += 1;
-        } else if ((0x81..=0x9F).contains(&b) || (0xE0..=0xEF).contains(&b)) && i + 1 < bytes.len() {
+        } else if ((0x81..=0x9F).contains(&b) || (0xE0..=0xEF).contains(&b)) && i + 1 < bytes.len()
+        {
             let t = bytes[i + 1];
             if (0x40..=0x7E).contains(&t) || (0x80..=0xFC).contains(&t) {
                 has_sjis = true;
@@ -92,7 +93,11 @@ fn decode_shift_jis_slice(bytes: &[u8]) -> Option<(String, &'static str)> {
     }
 
     if valid_chars >= 6 {
-        let enc = if has_sjis { "SHIFT-JIS (Japanese Konami)" } else { "ASCII/CP437" };
+        let enc = if has_sjis {
+            "SHIFT-JIS (Japanese Konami)"
+        } else {
+            "ASCII/CP437"
+        };
         Some((out, enc))
     } else {
         None

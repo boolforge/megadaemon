@@ -176,9 +176,10 @@ fn main() {
                     if id.device_id == identity.device_id {
                         continue;
                     }
-                    if vistos.iter().any(|v: &kdeconnect::DiscoveredPeer| {
-                        v.identity.device_id == id.device_id
-                    }) {
+                    if vistos
+                        .iter()
+                        .any(|v: &kdeconnect::DiscoveredPeer| v.identity.device_id == id.device_id)
+                    {
                         continue;
                     }
                     vistos.push(kdeconnect::DiscoveredPeer {
@@ -191,7 +192,8 @@ fn main() {
             }
             if broadcast {
                 // Se renueva el anuncio cada 15 s (como el beacon LAN).
-                let _ = kdeconnect::broadcast_discovery(&sock, &identity, identity.tcp_port, &ports);
+                let _ =
+                    kdeconnect::broadcast_discovery(&sock, &identity, identity.tcp_port, &ports);
             }
         }
     }
@@ -226,8 +228,8 @@ fn main() {
             framing: Some(framing),
             timeout: Duration::from_secs(8),
         };
-        let resultado = Session::connect(addr, &device_id, &identity, &material, &peers, &cfg).and_then(
-            |mut s| {
+        let resultado = Session::connect(addr, &device_id, &identity, &material, &peers, &cfg)
+            .and_then(|mut s| {
                 let emparejado = s.trusted;
                 let mut out = json!({
                     "peer": s.peer.device_name,
@@ -246,8 +248,7 @@ fn main() {
                     out["note"] = json!("el peer NO está emparejado: no responde al ping");
                 }
                 Ok(out)
-            },
-        );
+            });
         ping_json = match resultado {
             Ok(v) => v,
             Err(e) => json!({ "error": e }),
@@ -290,7 +291,10 @@ fn main() {
         }
         println!("{}", out);
     } else {
-        println!("nodo local: {} ({})", identity.device_name, identity.device_id);
+        println!(
+            "nodo local: {} ({})",
+            identity.device_name, identity.device_id
+        );
         println!("certificado: {}", material.fingerprint);
         if vecinos.is_empty() {
             println!("vecinos: ninguno en {} s", timeout);
@@ -305,11 +309,11 @@ fn main() {
                     v["tcp_port"],
                     v["paired"]
                 );
-                let caps = v["incoming_capabilities"].as_array().cloned().unwrap_or_default();
-                let caps: Vec<&str> = caps
-                    .iter()
-                    .filter_map(|c| c.as_str())
-                    .collect();
+                let caps = v["incoming_capabilities"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                let caps: Vec<&str> = caps.iter().filter_map(|c| c.as_str()).collect();
                 if !caps.is_empty() {
                     println!("      capacidades: {}", caps.join(", "));
                 }
@@ -326,7 +330,10 @@ fn main() {
                         .and_then(|v| v.as_f64())
                         .map(|v| format!("{v:.1}"))
                         .unwrap_or_else(|| "-".into()),
-                    ping_json.get("paired").and_then(|v| v.as_bool()).unwrap_or(false)
+                    ping_json
+                        .get("paired")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false)
                 );
                 if let Some(req) = ping_json.get("request") {
                     println!("md.request: {}", req);

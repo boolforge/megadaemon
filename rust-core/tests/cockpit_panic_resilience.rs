@@ -78,7 +78,8 @@ fn serve_patched(listener: TcpListener) {
             }));
             if outcome.is_err() {
                 // 500 en la petición que falló: la conexión no se corta.
-                let _ = stream.write_all(b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n");
+                let _ = stream
+                    .write_all(b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n");
             } else {
                 let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
             }
@@ -88,7 +89,8 @@ fn serve_patched(listener: TcpListener) {
 
 fn request(port: u16, path: &str) -> Option<(u16, String)> {
     let mut s = TcpStream::connect(("127.0.0.1", port)).ok()?;
-    s.write_all(format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes()).ok()?;
+    s.write_all(format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes())
+        .ok()?;
     let mut buf = String::new();
     s.read_to_string(&mut buf).ok()?;
     let code: u16 = buf.split_whitespace().nth(1)?.parse().ok()?;
@@ -120,7 +122,10 @@ fn un_panic_no_tumba_el_servidor() {
     // 1) la petición que provoca el panic responde 500 (no conexión cortada)
     let (code, body) = request(port, "/panic").expect("sin respuesta del servidor");
     assert_eq!(code, 500, "la peticion que hace panic debe responder 500");
-    assert!(body.starts_with("HTTP/1.1 500"), "cuerpo inesperado: {body}");
+    assert!(
+        body.starts_with("HTTP/1.1 500"),
+        "cuerpo inesperado: {body}"
+    );
 
     // 2) las siguientes peticiones siguen sirviendo
     for i in 0..5 {

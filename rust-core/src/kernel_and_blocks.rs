@@ -341,7 +341,9 @@ pub fn parse_sha256_line(out: &str) -> Option<String> {
         let line = line.trim();
         if line.len() >= 64 {
             let head = &line[..64];
-            if head.chars().all(|c| c.is_ascii_hexdigit()) && !head.chars().all(|c| c.is_ascii_digit()) {
+            if head.chars().all(|c| c.is_ascii_hexdigit())
+                && !head.chars().all(|c| c.is_ascii_digit())
+            {
                 return Some(head.to_ascii_lowercase());
             }
         }
@@ -352,7 +354,11 @@ pub fn parse_sha256_line(out: &str) -> Option<String> {
 /// Espacio libre (en bytes) en el sistema de ficheros que contiene `dir`.
 pub fn free_space(dir: &str) -> Option<u64> {
     let r = root_exec(&format!("df -P {} 2>/dev/null", sh_quote(dir)), 20_000);
-    let last = r.stdout.lines().filter(|l| !l.trim().is_empty()).next_back()?;
+    let last = r
+        .stdout
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .next_back()?;
     let fields: Vec<&str> = last.split_whitespace().collect();
     if fields.len() < 5 {
         return None;
@@ -525,19 +531,13 @@ pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
         });
     }
 
-    let file_sha = root_exec(
-        &format!("sha256sum {} 2>/dev/null", sh_quote(dst)),
-        120_000,
-    );
+    let file_sha = root_exec(&format!("sha256sum {} 2>/dev/null", sh_quote(dst)), 120_000);
     let file_sha = parse_sha256_line(&file_sha.stdout);
-    let file_bytes = root_exec(
-        &format!("stat -c %s {} 2>/dev/null", sh_quote(dst)),
-        20_000,
-    )
-    .stdout
-    .trim()
-    .parse::<u64>()
-    .ok();
+    let file_bytes = root_exec(&format!("stat -c %s {} 2>/dev/null", sh_quote(dst)), 20_000)
+        .stdout
+        .trim()
+        .parse::<u64>()
+        .ok();
 
     let match_sha = match (&src_sha, &file_sha) {
         (Some(a), Some(b)) => a == b,
@@ -589,10 +589,7 @@ pub fn iso_utc_from_unix(secs: i64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
 
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-        y, m, d, h, mi, s
-    )
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, m, d, h, mi, s)
 }
 
 /// Ahora mismo en ISO-8601 UTC.
@@ -636,10 +633,7 @@ pub fn backup_set(parts: &[String], dir: &str, overwrite: bool) -> Value {
     if let Err(e) = validate_dst(dir) {
         return json!({ "ok": false, "error": e });
     }
-    let mk = root_exec(
-        &format!("mkdir -p {}", sh_quote(dir)),
-        20_000,
-    );
+    let mk = root_exec(&format!("mkdir -p {}", sh_quote(dir)), 20_000);
     if !mk.ok() {
         return json!({
             "ok": false,
@@ -655,10 +649,7 @@ pub fn backup_set(parts: &[String], dir: &str, overwrite: bool) -> Value {
         let dst = default_dump_path(dir, p);
         let r = dump_partition(p, &dst, overwrite);
         let ok = r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
-        let ausente = r
-            .get("ausente")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
+        let ausente = r.get("ausente").and_then(|v| v.as_bool()).unwrap_or(false);
         if ausente {
             missing.push(p.clone());
         } else if !ok {
@@ -688,7 +679,7 @@ pub fn backup_set(parts: &[String], dir: &str, overwrite: bool) -> Value {
         "entries": entries,
         "absent_partitions": missing,
         "restore_policy": "RESTAURAR SÓLO CON EL MÓVIL EN RECOVERY (sideload) O DESPUÉS DE UN BOOTLOOP. \
-El comando dd de este manifiesto ESCRIBE en la partición: no lo ejecutes sin el volcado verificado.",
+    El comando dd de este manifiesto ESCRIBE en la partición: no lo ejecutes sin el volcado verificado.",
     });
 
     let manifest_path = format!("{}/manifest.json", dir.trim_end_matches('/'));
@@ -861,7 +852,10 @@ pub fn rollback_plan(path: &str) -> Value {
             .map(|s| {
                 let p = s.get("partition").and_then(|v| v.as_str()).unwrap_or("");
                 let pre = s.get("preflight").and_then(|v| v.as_str()).unwrap_or("");
-                let w = s.get("write_command").and_then(|v| v.as_str()).unwrap_or("");
+                let w = s
+                    .get("write_command")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
                 let post = s.get("postflight").and_then(|v| v.as_str()).unwrap_or("");
                 format!("# --- {}\n{}\n{}\n{}\n", p, pre, w, post)
             })
@@ -943,10 +937,24 @@ pub fn parse_drive_file_meta(body: &str, name: &str) -> Option<DriveFileMeta> {
         .find(|f| f.get("name").and_then(|n| n.as_str()) == Some(name))
         .or_else(|| files.first())?;
     Some(DriveFileMeta {
-        id: f.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        name: f.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        size: f.get("size").and_then(|x| x.as_str()).and_then(|s| s.parse().ok()),
-        md5: f.get("md5Checksum").and_then(|x| x.as_str()).map(|s| s.to_string()),
+        id: f
+            .get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
+        name: f
+            .get("name")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
+        size: f
+            .get("size")
+            .and_then(|x| x.as_str())
+            .and_then(|s| s.parse().ok()),
+        md5: f
+            .get("md5Checksum")
+            .and_then(|x| x.as_str())
+            .map(|s| s.to_string()),
         sha256: f
             .get("appProperties")
             .and_then(|p| p.get("sha256"))
@@ -1035,7 +1043,10 @@ pub fn drive_upload_file(
     let agent = drive_agent();
 
     // 1) Sesión de subida.
-    let url = format!("{}?uploadType=resumable&supportsAllDrives=true", DRIVE_UPLOAD_API);
+    let url = format!(
+        "{}?uploadType=resumable&supportsAllDrives=true",
+        DRIVE_UPLOAD_API
+    );
     let resp = agent
         .post(&url)
         .header("Authorization", format!("Bearer {}", token))
@@ -1080,7 +1091,10 @@ pub fn drive_upload_file(
             .put(&session)
             .header("Authorization", format!("Bearer {}", token))
             .header("Content-Type", "application/octet-stream")
-            .header("Content-Range", drive_content_range(offset, got as u64, size))
+            .header(
+                "Content-Range",
+                drive_content_range(offset, got as u64, size),
+            )
             .header("Content-Length", got.to_string())
             .send(&buf[..got])
             .map_err(|e| format!("subir trozo en {}: {}", offset, e))?;
@@ -1208,7 +1222,12 @@ pub fn upload_manifest_to_drive(
 /// Acciones: `info` | `dmesg` | `partitions` | `processes` | `fingerprint` |
 /// `backup` | `verify` | `upload_drive` | `rollback_plan`.
 pub fn tool_dispatch(args: &Value) -> Value {
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let b = |k: &str| args.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
     let u = |k: &str| args.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
 
@@ -1257,8 +1276,7 @@ pub fn tool_dispatch(args: &Value) -> Value {
             };
             let creds = s("credentials");
             let creds = if creds.is_empty() {
-                "/data/user/0/com.agy/files/megadaemon/state/gdrive_credentials.json"
-                    .to_string()
+                "/data/user/0/com.agy/files/megadaemon/state/gdrive_credentials.json".to_string()
             } else {
                 creds
             };
@@ -1281,8 +1299,8 @@ pub fn tool_definition() -> Value {
     json!({
         "name": "kernel_backup",
         "description": "Estado del kernel y RESPALDO SEGURO de particiones de arranque: vuelca a fichero, \
-verifica SHA-256 (origen y fichero), sube el respaldo a Google Drive y genera el plan de rollback. \
-Nunca escribe en /dev/block: el volcado es de sólo lectura y la restauración se genera como texto.",
+    verifica SHA-256 (origen y fichero), sube el respaldo a Google Drive y genera el plan de rollback. \
+    Nunca escribe en /dev/block: el volcado es de sólo lectura y la restauración se genera como texto.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1312,8 +1330,8 @@ Nunca escribe en /dev/block: el volcado es de sólo lectura y la restauración s
 
 /// SHA-256 de un fichero local (streaming).
 pub fn sha256_file(path: &Path) -> Result<String, String> {
-    let mut f = std::fs::File::open(path)
-        .map_err(|e| format!("abrir {}: {}", path.display(), e))?;
+    let mut f =
+        std::fs::File::open(path).map_err(|e| format!("abrir {}: {}", path.display(), e))?;
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 256 * 1024];
     loop {
@@ -1406,11 +1424,18 @@ mod tests {
         let v: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(v.get("name").unwrap().as_str().unwrap(), "k-boot.img");
         assert_eq!(
-            v.get("parents").unwrap().as_array().unwrap()[0].as_str().unwrap(),
+            v.get("parents").unwrap().as_array().unwrap()[0]
+                .as_str()
+                .unwrap(),
             "folder123"
         );
         assert_eq!(
-            v.get("appProperties").unwrap().get("sha256").unwrap().as_str().unwrap(),
+            v.get("appProperties")
+                .unwrap()
+                .get("sha256")
+                .unwrap()
+                .as_str()
+                .unwrap(),
             "deadbeef"
         );
     }
@@ -1456,7 +1481,11 @@ mod tests {
         let plan = rollback_plan(manifest.to_str().unwrap());
         assert_eq!(plan.get("ok").unwrap().as_bool().unwrap(), true);
         let steps = plan.get("steps").unwrap().as_array().unwrap();
-        assert_eq!(steps.len(), 1, "init_boot ausente no debe generar paso de escritura");
+        assert_eq!(
+            steps.len(),
+            1,
+            "init_boot ausente no debe generar paso de escritura"
+        );
         assert_eq!(plan.get("executed").unwrap().as_bool().unwrap(), false);
         let script = plan.get("script").unwrap().as_str().unwrap();
         assert!(script.contains("dd if="));
@@ -1468,7 +1497,12 @@ mod tests {
     fn manifiesto_invalido_da_error_legible() {
         let v = verify_manifest("/no/existe/manifest.json", false);
         assert_eq!(v.get("ok").unwrap().as_bool().unwrap(), false);
-        assert!(v.get("error").unwrap().as_str().unwrap().contains("no se pudo leer"));
+        assert!(v
+            .get("error")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .contains("no se pudo leer"));
     }
 
     #[test]
@@ -1476,7 +1510,12 @@ mod tests {
         let v = tool_dispatch(&json!({}));
         assert_eq!(v.get("ok").unwrap().as_bool().unwrap(), false);
         let v = tool_dispatch(&json!({"action": "inventada"}));
-        assert!(v.get("error").unwrap().as_str().unwrap().contains("no soportada"));
+        assert!(v
+            .get("error")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .contains("no soportada"));
     }
 
     #[test]

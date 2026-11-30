@@ -226,8 +226,7 @@ pub fn is_registered(bridge: &AntigravityBridge, label: &str, base_url: &str) ->
     current_models(bridge)
         .map(|ms| {
             ms.iter().any(|(k, v)| {
-                k == label
-                    && v.get("modelName").and_then(|x| x.as_str()).unwrap_or("") == base_url
+                k == label && v.get("modelName").and_then(|x| x.as_str()).unwrap_or("") == base_url
             })
         })
         .unwrap_or(false)
@@ -253,11 +252,7 @@ pub fn provider_key(config_raw: &str, label: &str) -> Option<String> {
 ///
 /// Devuelve el JSON nuevo (el original se conserva íntegro: el resto de
 /// servidores MCP y de proveedores no se tocan).
-pub fn patch_provider_key(
-    config_raw: &str,
-    label: &str,
-    api_key: &str,
-) -> Result<String, String> {
+pub fn patch_provider_key(config_raw: &str, label: &str, api_key: &str) -> Result<String, String> {
     let mut v: Value = serde_json::from_str(config_raw)
         .map_err(|e| format!("mcp_config.json no es JSON válido: {e}"))?;
     if !v.is_object() {
@@ -273,10 +268,7 @@ pub fn patch_provider_key(
     providers
         .as_object_mut()
         .expect("objecto")
-        .insert(
-            label.to_string(),
-            json!({ "api_key": api_key }),
-        );
+        .insert(label.to_string(), json!({ "api_key": api_key }));
     serde_json::to_string_pretty(&v).map_err(|e| format!("no se puede serializar: {e}"))
 }
 
@@ -324,26 +316,26 @@ pub fn integracion_estado() -> Value {
             json!({ "error": format!("no se pudo abrir el puente: {e}") }),
         ),
         Ok(bridge) => match current_models(&bridge) {
-        Ok(ms) => {
-            let m = ms.iter().find(|(k, _)| k == DEFAULT_LABEL);
-            (
-                json!({
-                    "ok": true,
-                    "etiqueta": DEFAULT_LABEL,
-                    "base_url": m
-                        .and_then(|(_, v)| v.get("modelName").and_then(|x| x.as_str()).map(|s| s.to_string()))
-                        .unwrap_or_default(),
-                    "api_provider": m
-                        .and_then(|(_, v)| v.get("apiProvider").and_then(|x| x.as_str()).map(|s| s.to_string()))
-                        .unwrap_or_default(),
-                }),
-                Value::Null,
-            )
-        }
-        Err(e) => (
-            json!({ "ok": false, "modelos": [] }),
-            json!({ "error": e.to_string() }),
-        ),
+            Ok(ms) => {
+                let m = ms.iter().find(|(k, _)| k == DEFAULT_LABEL);
+                (
+                    json!({
+                        "ok": true,
+                        "etiqueta": DEFAULT_LABEL,
+                        "base_url": m
+                            .and_then(|(_, v)| v.get("modelName").and_then(|x| x.as_str()).map(|s| s.to_string()))
+                            .unwrap_or_default(),
+                        "api_provider": m
+                            .and_then(|(_, v)| v.get("apiProvider").and_then(|x| x.as_str()).map(|s| s.to_string()))
+                            .unwrap_or_default(),
+                    }),
+                    Value::Null,
+                )
+            }
+            Err(e) => (
+                json!({ "ok": false, "modelos": [] }),
+                json!({ "error": e.to_string() }),
+            ),
         },
     };
     json!({
@@ -496,7 +488,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if name != "antigravity_model" {
         return None;
     }
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let accion = {
         let a = s("action");
         if a.trim().is_empty() {
@@ -527,7 +524,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     };
 
     // Las escrituras modifican el estado de la IDE: exigen confirmación.
-    if matches!(accion.as_str(), "register" | "remove" | "provider_key" | "integrar") && !confirm {
+    if matches!(
+        accion.as_str(),
+        "register" | "remove" | "provider_key" | "integrar"
+    ) && !confirm
+    {
         return Some(wrap(json!({
             "ok": false,
             "error": "confirm_required",
@@ -596,7 +597,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let crudo = match std::fs::read_to_string(&ruta) {
                 Ok(c) => c,
                 Err(e) => {
-                    return Some(wrap(json!({ "ok": false, "error": format!("no se pudo leer {ruta}: {e}") })))
+                    return Some(wrap(
+                        json!({ "ok": false, "error": format!("no se pudo leer {ruta}: {e}") }),
+                    ))
                 }
             };
             let nuevo = match patch_provider_key(&crudo, &label, &key) {
@@ -614,7 +617,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "proveedor": label,
                     "clave_escrita": true,
                 }))),
-                Err(e) => Some(wrap(json!({ "ok": false, "error": format!("escribir {ruta}: {e}") }))),
+                Err(e) => Some(wrap(
+                    json!({ "ok": false, "error": format!("escribir {ruta}: {e}") }),
+                )),
             }
         }
         _ => {
@@ -655,10 +660,7 @@ mod tests {
 
     #[test]
     fn el_payload_lleva_el_mapa_bajo_custom_models_config() {
-        let modelos = vec![(
-            "megadaemon".to_string(),
-            model_info(&ModelSpec::default()),
-        )];
+        let modelos = vec![("megadaemon".to_string(), model_info(&ModelSpec::default()))];
         let p = app_state_payload(&modelos);
         assert!(p["appState"]["customModelsConfig"]["customModels"]["megadaemon"].is_object());
     }

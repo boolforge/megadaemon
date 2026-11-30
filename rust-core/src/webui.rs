@@ -5442,7 +5442,10 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("POST", "/api/v2/admin/install_apk") => admin_install_apk(&b),
             ("POST", "/api/v2/admin/shell") => admin_shell(&b),
             ("POST", "/api/v2/antigravity/reparar-proyectos") => {
-                let confirm = body.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+                let confirm = body
+                    .get("confirm")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
                 crate::antigravity_sessions::reparar_proyectos(confirm)
             }
             // MEDIDO (2026-11-28): activar/desactivar el hooking desde la UI.

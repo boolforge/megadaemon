@@ -175,7 +175,8 @@ pub fn parse_encrypted_mounts(mounts: &str) -> Vec<String> {
             None => continue,
         };
         let opts = it.collect::<Vec<_>>().join(",");
-        if fstype.contains(".crypto") || opts.contains("encrypt") || mountpoint.ends_with(".crypto") {
+        if fstype.contains(".crypto") || opts.contains("encrypt") || mountpoint.ends_with(".crypto")
+        {
             out.push(format!("{} {} {}", mountpoint, fstype, opts));
         }
     }
@@ -337,9 +338,14 @@ pub fn cobertura_mundo_secreto(
     }
     let mut rutas_criticas = Vec::new();
     for (ruta, desc) in SECURE_WORLD_CRITICAL {
-        let presente = rutas_vistas.iter().any(|r| r == ruta || r.starts_with(ruta));
+        let presente = rutas_vistas
+            .iter()
+            .any(|r| r == ruta || r.starts_with(ruta));
         if !presente {
-            avisos.push(format!("ruta critica del mundo seguro ausente: {} ({})", ruta, desc));
+            avisos.push(format!(
+                "ruta critica del mundo seguro ausente: {} ({})",
+                ruta, desc
+            ));
         }
         rutas_criticas.push(SecureWorldPath {
             ruta: (*ruta).to_string(),
@@ -354,9 +360,7 @@ pub fn cobertura_mundo_secreto(
                 .to_string(),
         );
     }
-    let completo = faltan == 0
-        && rutas_criticas.iter().all(|r| r.presente)
-        && keystore2;
+    let completo = faltan == 0 && rutas_criticas.iter().all(|r| r.presente) && keystore2;
     if completo {
         avisos.push("mundo seguro completo: 7/7 particiones + rutas criticas + keystore2".into());
     }
@@ -380,13 +384,18 @@ pub fn cobertura_mundo_secreto_live() -> SecureWorldCoverage {
             vistas.push(*ruta);
         }
     }
-    let keystore2 = ["/system/bin/keystore2", "/system/bin/keystore2_ibd", "/vendor/bin/keystore2"]
-        .iter()
-        .any(|p| std::path::Path::new(p).exists());
+    let keystore2 = [
+        "/system/bin/keystore2",
+        "/system/bin/keystore2_ibd",
+        "/vendor/bin/keystore2",
+    ]
+    .iter()
+    .any(|p| std::path::Path::new(p).exists());
     let mut cov = cobertura_mundo_secreto(&montajes, &vistas, keystore2);
     if montajes.is_empty() {
-        cov.avisos
-            .push("no se pudo leer /proc/mounts => la cobertura del mundo seguro es DESCONOCIDA".into());
+        cov.avisos.push(
+            "no se pudo leer /proc/mounts => la cobertura del mundo seguro es DESCONOCIDA".into(),
+        );
     }
     cov
 }
@@ -412,9 +421,14 @@ pub fn efs_state() -> SecureStorageState {
         mp == "/data" || mp.starts_with("/data/") || mp.starts_with("/mnt/efs")
     });
     // Indicador (no prueba) de keystore hardware-backed: nodo TEE/SE.
-    let tee = ["/dev/tee", "/dev/fkeymaster", "/dev/qseecom", "/dev/hardware_keymaster"]
-        .iter()
-        .any(|p| std::path::Path::new(p).exists());
+    let tee = [
+        "/dev/tee",
+        "/dev/fkeymaster",
+        "/dev/qseecom",
+        "/dev/hardware_keymaster",
+    ]
+    .iter()
+    .any(|p| std::path::Path::new(p).exists());
     let verdict = if !enc.is_empty() && tee {
         "EFS+HW".to_string()
     } else if !enc.is_empty() {
@@ -429,7 +443,8 @@ pub fn efs_state() -> SecureStorageState {
         );
     }
     if !tee {
-        notes.push("sin nodo TEE/SE visible => no se puede afirmar keystore hardware-backed".into());
+        notes
+            .push("sin nodo TEE/SE visible => no se puede afirmar keystore hardware-backed".into());
     }
     SecureStorageState {
         efs_present: !enc.is_empty(),
@@ -974,8 +989,14 @@ pub fn seal_with_iterations(
     let aes = Aes256::new(enc_key);
 
     let mut entries: Vec<VaultEntry> = Vec::new();
-    let mut records: Vec<(String, usize, Vec<u8>, Vec<u8>, [u8; TAG_LEN], [u8; NONCE_LEN])> =
-        Vec::new();
+    let mut records: Vec<(
+        String,
+        usize,
+        Vec<u8>,
+        Vec<u8>,
+        [u8; TAG_LEN],
+        [u8; NONCE_LEN],
+    )> = Vec::new();
     let mut total_plain_bytes: u64 = 0;
 
     for (path, rel) in &rels {
@@ -1020,8 +1041,8 @@ pub fn seal_with_iterations(
         source_encryption: classify_source_encryption_live(dir),
         secure_world: Some(cobertura_mundo_secreto_live()),
     };
-    let manifest_bytes =
-        serde_json::to_vec(&manifest).map_err(|e| format!("serialización del manifiesto: {}", e))?;
+    let manifest_bytes = serde_json::to_vec(&manifest)
+        .map_err(|e| format!("serialización del manifiesto: {}", e))?;
 
     let mut buf: Vec<u8> = Vec::with_capacity(VAULT_HEADER_LEN + manifest_bytes.len() + 4096);
     buf.extend_from_slice(VAULT_MAGIC);
@@ -1187,7 +1208,12 @@ pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, St
     let raw = fs::read(vault).map_err(|e| format!("lectura de {}: {}", vault, e))?;
     let (hdr, manifest, offset) = parse_header(&raw)?;
 
-    let dk = pbkdf2_hmac_sha256(passphrase.as_bytes(), &hdr.salt, hdr.iterations, KEY_LEN * 2);
+    let dk = pbkdf2_hmac_sha256(
+        passphrase.as_bytes(),
+        &hdr.salt,
+        hdr.iterations,
+        KEY_LEN * 2,
+    );
     let aes = Aes256::new(&dk[..KEY_LEN]);
 
     let mut buffers: Vec<(String, Vec<u8>)> = Vec::new();
@@ -1233,7 +1259,9 @@ pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, St
         if buf.1.len() as u64 != entry.plaintext_len {
             return Err(format!(
                 "tamaño incorrecto en {}: {} != {}",
-                entry.rel_path, buf.1.len(), entry.plaintext_len
+                entry.rel_path,
+                buf.1.len(),
+                entry.plaintext_len
             ));
         }
         let sha = sha256_hex(&buf.1);
@@ -1561,8 +1589,8 @@ pub fn seal_dir_streaming(
         source_encryption: classify_source_encryption_live(dir),
         secure_world: Some(cobertura_mundo_secreto_live()),
     };
-    let manifest_bytes =
-        serde_json::to_vec(&manifest).map_err(|e| format!("serialización del manifiesto: {}", e))?;
+    let manifest_bytes = serde_json::to_vec(&manifest)
+        .map_err(|e| format!("serialización del manifiesto: {}", e))?;
 
     if let Some(parent) = Path::new(out).parent() {
         if !parent.as_os_str().is_empty() {
@@ -1571,7 +1599,8 @@ pub fn seal_dir_streaming(
         }
     }
     let tmp = tmp_de(out);
-    let mut f = fs::File::create(&tmp).map_err(|e| format!("escritura de {}: {}", tmp.display(), e))?;
+    let mut f =
+        fs::File::create(&tmp).map_err(|e| format!("escritura de {}: {}", tmp.display(), e))?;
 
     // Cabecera + manifiesto.
     let mut head: Vec<u8> = Vec::with_capacity(VAULT_HEADER_LEN + manifest_bytes.len());
@@ -1648,11 +1677,7 @@ fn hash_file_streaming(path: &Path) -> Option<(u64, String)> {
 /// A diferencia de [`open`], aquí la memoria queda acotada a un chunk: es lo
 /// que permite restaurar un pack de decenas de GB en un móvil con 5,9 GB
 /// libres.
-pub fn open_streaming(
-    vault: &str,
-    passphrase: &str,
-    dest: &str,
-) -> Result<Vec<String>, String> {
+pub fn open_streaming(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, String> {
     use std::collections::BTreeMap;
     use std::io::{Read, Seek, SeekFrom, Write};
 
@@ -1665,7 +1690,12 @@ pub fn open_streaming(
         .map_err(|e| format!("lectura de {}: {}", vault, e))?;
     let (hdr, manifest, offset) = parse_header(&raw)?;
 
-    let dk = pbkdf2_hmac_sha256(passphrase.as_bytes(), &hdr.salt, hdr.iterations, KEY_LEN * 2);
+    let dk = pbkdf2_hmac_sha256(
+        passphrase.as_bytes(),
+        &hdr.salt,
+        hdr.iterations,
+        KEY_LEN * 2,
+    );
     let aes = Aes256::new(&dk[..KEY_LEN]);
 
     fs::create_dir_all(dest).map_err(|e| format!("creación de {}: {}", dest, e))?;
@@ -1714,9 +1744,9 @@ pub fn open_streaming(
 
     // Verificación por fichero contra el manifiesto.
     for entry in &manifest.entries {
-        let h = hashes.get(&entry.rel_path).ok_or_else(|| {
-            format!("falta el fichero {} en la bóveda", entry.rel_path)
-        })?;
+        let h = hashes
+            .get(&entry.rel_path)
+            .ok_or_else(|| format!("falta el fichero {} en la bóveda", entry.rel_path))?;
         let got = hex(&h.clone().finalize());
         if got != entry.sha256_plain {
             return Err(format!(
@@ -1769,11 +1799,7 @@ pub struct RestoreRead {
 ///
 /// `picks` son las rutas relativas a releer (por ejemplo las tres lecturas
 /// reales mínimas: un fichero de texto, uno multimedia y uno del estado).
-pub fn restore_verify(
-    vault: &str,
-    dest: &str,
-    picks: &[&str],
-) -> Result<RestoreReport, String> {
+pub fn restore_verify(vault: &str, dest: &str, picks: &[&str]) -> Result<RestoreReport, String> {
     let raw = fs::read(vault).map_err(|e| format!("lectura de {}: {}", vault, e))?;
     let (_hdr, manifest, _offset) = parse_header(&raw)?;
     let mut reads: Vec<RestoreRead> = Vec::new();
@@ -1976,10 +2002,7 @@ mod tests {
         let nonce = [0u8; 12];
         let (ct, tag) = gcm_encrypt(&aes, &nonce, &[], &[]);
         assert!(ct.is_empty());
-        assert_eq!(
-            hex(&tag),
-            "530f8afbc74536b9a963b4f1c4cb738b"
-        );
+        assert_eq!(hex(&tag), "530f8afbc74536b9a963b4f1c4cb738b");
 
         let (ct, tag) = gcm_encrypt(&aes, &nonce, &[], &[0u8; 16]);
         assert_eq!(hex(&ct), "cea7403d4d606b6e074ec5d3baf39d18");
@@ -2031,7 +2054,10 @@ mod tests {
         // P="password", S="salt", c=1  -> 120fb6cffcf8b32c43e7225256c4f837
         //                            c=2  -> ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43
         let d1 = pbkdf2_hmac_sha256(b"password", b"salt", 1, 32);
-        assert_eq!(hex(&d1), "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b");
+        assert_eq!(
+            hex(&d1),
+            "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b"
+        );
         let d2 = pbkdf2_hmac_sha256(b"password", b"salt", 2, 32);
         assert_eq!(
             hex(&d2),
@@ -2057,9 +2083,7 @@ mod tests {
         assert!(manifest.total_plain_bytes > 0);
         // El texto plano NO debe aparecer en el fichero de bóveda.
         let raw = fs::read(&vault).unwrap();
-        assert!(!raw
-            .windows(20)
-            .any(|w| w == b"contenido secreto A"));
+        assert!(!raw.windows(20).any(|w| w == b"contenido secreto A"));
 
         let out = format!("{}/out", dst);
         let written = open(&vault, "clave-de-prueba", &out).unwrap();
@@ -2068,7 +2092,10 @@ mod tests {
             fs::read(format!("{}/a.txt", out)).unwrap(),
             b"contenido secreto A"
         );
-        assert_eq!(fs::read(format!("{}/sub/b.bin", out)).unwrap(), vec![0xABu8; 5000]);
+        assert_eq!(
+            fs::read(format!("{}/sub/b.bin", out)).unwrap(),
+            vec![0xABu8; 5000]
+        );
         let _ = fs::remove_dir_all(&src);
         let _ = fs::remove_dir_all(&dst);
     }
@@ -2330,7 +2357,11 @@ mod tests {
         fs::write(format!("{}/texto.txt", src), b"hola").unwrap();
         let vault = format!("{}/v.mdv", dst);
         let m = seal_dir_streaming(&src, &vault, "clave", 1000).unwrap();
-        let grande = m.entries.iter().find(|e| e.rel_path == "grande.bin").unwrap();
+        let grande = m
+            .entries
+            .iter()
+            .find(|e| e.rel_path == "grande.bin")
+            .unwrap();
         assert_eq!(grande.plaintext_len, 2_500_000);
         assert_eq!(grande.cipher_len, 2_500_000 + 3 * TAG_LEN as u64);
 
@@ -2381,12 +2412,7 @@ mod tests {
         open_streaming(&vault, "clave", &out).unwrap();
 
         // Las 3 lecturas reales mínimas.
-        let rep = restore_verify(
-            &vault,
-            &out,
-            &["nota.txt", "foto.jpg", "estado.log"],
-        )
-        .unwrap();
+        let rep = restore_verify(&vault, &out, &["nota.txt", "foto.jpg", "estado.log"]).unwrap();
         assert!(rep.ok, "el restore debe verificar: {:?}", rep.reads);
         assert_eq!(rep.reads.len(), 3);
         assert_eq!(rep.reads[0].bytes_read, 8);
@@ -2466,7 +2492,10 @@ mod tests {
     #[test]
     fn test_classify_source_encryption() {
         let m = mounts_sample();
-        assert_eq!(classify_source_encryption("/data/media/0/DCIM/a.jpg", &m), "EFS");
+        assert_eq!(
+            classify_source_encryption("/data/media/0/DCIM/a.jpg", &m),
+            "EFS"
+        );
         assert_eq!(classify_source_encryption("/mnt/efs/keystore", &m), "EFS");
         // f2fs sin cifrado explicito => DESCONOCIDO (el FBE va por DEBAJO del fs:
         // /proc/mounts no lo ensena y no se puede afirmar que este en claro).
@@ -2474,7 +2503,10 @@ mod tests {
         // tmpfs => CLARO.
         assert_eq!(classify_source_encryption("/dev/shm/x", &m), "CLARO");
         // Ruta que no esta en ningun montaje => DESCONOCIDO.
-        assert_eq!(classify_source_encryption("/no/montado/x", &m), "DESCONOCIDO");
+        assert_eq!(
+            classify_source_encryption("/no/montado/x", &m),
+            "DESCONOCIDO"
+        );
     }
 
     #[test]

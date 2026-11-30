@@ -25,7 +25,9 @@
 
 use serde_json::{json, Value};
 
-use super::super::acp_schema::{ContentBlock, ContentChunk, SessionUpdate, ToolCall, ToolCallUpdate};
+use super::super::acp_schema::{
+    ContentBlock, ContentChunk, SessionUpdate, ToolCall, ToolCallUpdate,
+};
 use super::sesion;
 use super::transport;
 
@@ -111,14 +113,18 @@ mod tests {
     #[test]
     fn la_notificacion_lleva_el_id_de_sesion_y_el_update() {
         let n = notificacion("ses-1", &texto_agente("hola"));
-        assert_eq!(n.get("method").and_then(|m| m.as_str()), Some("session/update"));
+        assert_eq!(
+            n.get("method").and_then(|m| m.as_str()),
+            Some("session/update")
+        );
         assert!(n.get("id").is_none(), "una notificación no lleva id");
         assert_eq!(
             n.pointer("/params/sessionId").and_then(|v| v.as_str()),
             Some("ses-1")
         );
         assert_eq!(
-            n.pointer("/params/update/sessionUpdate").and_then(|v| v.as_str()),
+            n.pointer("/params/update/sessionUpdate")
+                .and_then(|v| v.as_str()),
             Some("agent_message_chunk")
         );
     }
@@ -167,6 +173,10 @@ mod tests {
     #[test]
     fn registrar_en_una_sesion_inexistente_falla() {
         let e = registrar("no-existe-xyz", &texto_agente("hola")).unwrap_err();
-        assert!(e.contains("no-existe-xyz"), "el error dice qué sesión: {}", e);
+        assert!(
+            e.contains("no-existe-xyz"),
+            "el error dice qué sesión: {}",
+            e
+        );
     }
 }

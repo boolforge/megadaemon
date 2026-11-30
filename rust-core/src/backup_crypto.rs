@@ -162,7 +162,8 @@ pub fn sha256_hex(data: &[u8]) -> String {
 /// SHA-256 en hexadecimal de un fichero, **en streaming** (no carga el
 /// fichero en memoria: sirve para backups de gigas).
 pub fn sha256_file(path: &std::path::Path) -> Result<(u64, String), String> {
-    let mut f = std::fs::File::open(path).map_err(|e| format!("no se puede abrir {}: {e}", path.display()))?;
+    let mut f = std::fs::File::open(path)
+        .map_err(|e| format!("no se puede abrir {}: {e}", path.display()))?;
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1024 * 1024];
     let mut total = 0u64;
@@ -396,7 +397,10 @@ impl ChunkCipher {
             ));
         }
         let mut nonce_key = [0u8; 32];
-        nonce_key.copy_from_slice(&crate::backup_vault::hmac_sha256(master, LABEL_NONCE_KEY.as_bytes()));
+        nonce_key.copy_from_slice(&crate::backup_vault::hmac_sha256(
+            master,
+            LABEL_NONCE_KEY.as_bytes(),
+        ));
         Ok(ChunkCipher {
             master: master.to_vec(),
             nonce_key,
@@ -582,7 +586,8 @@ pub fn manifest_entry(
     package: &str,
     source: &str,
 ) -> Result<ManifestEntry, String> {
-    let meta = std::fs::metadata(path).map_err(|e| format!("no se puede ver {}: {e}", path.display()))?;
+    let meta =
+        std::fs::metadata(path).map_err(|e| format!("no se puede ver {}: {e}", path.display()))?;
     let (size, sha) = sha256_file(path)?;
     let mtime = meta
         .modified()
@@ -739,44 +744,44 @@ pub enum InteropLevel {
 pub fn swift_interop_status() -> Vec<(&'static str, InteropLevel, &'static str)> {
     vec![
         (
-        "KDF Argon2id + rangos",
-        InteropLevel::Measured,
-        "salt 16 B, iter 1..100, m 16384..65536 KiB, p 1..8, salida 16..128 B",
-    ),
+            "KDF Argon2id + rangos",
+            InteropLevel::Measured,
+            "salt 16 B, iter 1..100, m 16384..65536 KiB, p 1..8, salida 16..128 B",
+        ),
         (
             "Etiquetas SBA1-…",
-        InteropLevel::Measured,
-        "key-check, AAD y nonce por chunk (contrato de formato)",
-    ),
+            InteropLevel::Measured,
+            "key-check, AAD y nonce por chunk (contrato de formato)",
+        ),
         (
             "ids de cifrado y de KDF",
-        InteropLevel::Measured,
-        "4 = AEGIS-256, 1 = Argon2id",
-    ),
+            InteropLevel::Measured,
+            "4 = AEGIS-256, 1 = Argon2id",
+        ),
         (
             "AEGIS-256 (RFC 10032)",
-        InteropLevel::Measured,
-        "validado con los vectores oficiales de la RFC",
+            InteropLevel::Measured,
+            "validado con los vectores oficiales de la RFC",
         ),
         (
             "Layout byte a byte de la info page",
-        InteropLevel::Experimental,
-        "orden de campos medido en el escritor x86_64; los offsets no confirmados",
+            InteropLevel::Experimental,
+            "orden de campos medido en el escritor x86_64; los offsets no confirmados",
         ),
         (
             "Fórmula del key-check",
-        InteropLevel::Experimental,
-        "se prueban un número acotado de mezclas; el key-check decide",
+            InteropLevel::Experimental,
+            "se prueban un número acotado de mezclas; el key-check decide",
         ),
         (
             "Derivación de nonce/AAD por chunk",
-        InteropLevel::Experimental,
-        "etiquetas medidas; la mezcla con la ruta no confirmada",
+            InteropLevel::Experimental,
+            "etiquetas medidas; la mezcla con la ruta no confirmada",
         ),
         (
             "Layout del índice de entradas",
-        InteropLevel::Unsupported,
-        "medidas sólo las cotas (cabecera 16 B, mínimo 84 B, máximo 1 MiB)",
+            InteropLevel::Unsupported,
+            "medidas sólo las cotas (cabecera 16 B, mínimo 84 B, máximo 1 MiB)",
         ),
     ]
 }
@@ -818,7 +823,12 @@ fn rd_u32(b: &[u8], off: usize) -> Option<u32> {
     if off + 4 > b.len() {
         return None;
     }
-    Some(u32::from_le_bytes([b[off], b[off + 1], b[off + 2], b[off + 3]]))
+    Some(u32::from_le_bytes([
+        b[off],
+        b[off + 1],
+        b[off + 2],
+        b[off + 3],
+    ]))
 }
 
 fn rd_u64(b: &[u8], off: usize) -> Option<u64> {
@@ -890,8 +900,7 @@ pub fn parse_swift_info_page(bytes: &[u8]) -> Result<SwiftInfoPage, String> {
         .filter(|v| (**v as u32) >= SBA_ITER_MIN && (**v as u32) <= SBA_ITER_MAX)
         .map(|v| *v as u32)
         .chain(
-            u32s
-                .iter()
+            u32s.iter()
                 .filter(|v| **v >= SBA_ITER_MIN && **v <= SBA_ITER_MAX)
                 .map(|v| *v),
         )
@@ -899,7 +908,11 @@ pub fn parse_swift_info_page(bytes: &[u8]) -> Result<SwiftInfoPage, String> {
     let mut iteration_candidates = iteration_candidates;
     iteration_candidates.dedup();
     // El flag de KDF medido ocupa la penúltima posición del campo u16.
-    let kdf_method_id = if method_id != SBA_CIPHER_NONE { SBA_KDF_ARGON2ID } else { SBA_KDF_NONE };
+    let kdf_method_id = if method_id != SBA_CIPHER_NONE {
+        SBA_KDF_ARGON2ID
+    } else {
+        SBA_KDF_NONE
+    };
 
     Ok(SwiftInfoPage {
         magic_ok,
@@ -1115,7 +1128,9 @@ pub fn read_swift_backup(path: &str, passphrase: &str) -> Result<serde_json::Val
                         Ok(k) => k,
                         Err(_) => continue,
                     };
-                    for formula in swift_key_check_formulas(SBA_LABEL_KEY_CHECK, SBA_CIPHER_AEGIS256, &key) {
+                    for formula in
+                        swift_key_check_formulas(SBA_LABEL_KEY_CHECK, SBA_CIPHER_AEGIS256, &key)
+                    {
                         attempts += 1;
                         for stored in &stored_checks {
                             if key_check_eq(&formula, stored) {
@@ -1282,8 +1297,10 @@ pub fn build_tar_from_dir(dir: &str) -> Result<Vec<u8>, String> {
     files.sort_by(|a, b| a.0.cmp(&b.0));
     let mut out: Vec<u8> = Vec::new();
     for (rel, path) in files {
-        let meta = std::fs::metadata(&path).map_err(|e| format!("no se puede ver {}: {e}", path.display()))?;
-        let data = std::fs::read(&path).map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
+        let meta = std::fs::metadata(&path)
+            .map_err(|e| format!("no se puede ver {}: {e}", path.display()))?;
+        let data = std::fs::read(&path)
+            .map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
         let mtime = meta
             .modified()
             .ok()
@@ -1343,7 +1360,8 @@ fn collect_files(
     if depth > 16 {
         return Err("árbol demasiado profundo".to_string());
     }
-    let rd = std::fs::read_dir(base).map_err(|e| format!("no se puede leer {}: {e}", base.display()))?;
+    let rd =
+        std::fs::read_dir(base).map_err(|e| format!("no se puede leer {}: {e}", base.display()))?;
     for entry in rd {
         let entry = entry.map_err(|e| format!("no se puede leer {}: {e}", base.display()))?;
         let path = entry.path();
@@ -1402,7 +1420,9 @@ mod tests {
                 0x0e, 0x0f,
             ],
         };
-        let key = p.derive_key("contrasena-de-ejemplo").expect("debería derivar");
+        let key = p
+            .derive_key("contrasena-de-ejemplo")
+            .expect("debería derivar");
         assert_eq!(
             hex(&key),
             "19cc3464d21d32b2c2fcbc9a042574c360019110c23a0ec692c82456c9bb10f5"
@@ -1413,22 +1433,34 @@ mod tests {
     fn los_parametros_fuera_de_rango_se_rechazan_como_la_app() {
         let mut p = params_rapidos();
         p.iterations = 0;
-        assert!(p.validate().unwrap_err().contains("iterations must be in 1..100"));
+        assert!(p
+            .validate()
+            .unwrap_err()
+            .contains("iterations must be in 1..100"));
         p = params_rapidos();
         p.iterations = 101;
         assert!(p.validate().is_err());
         p = params_rapidos();
         p.memory_kib = 16383;
-        assert!(p.validate().unwrap_err().contains("memoryKiB must be in 16384..65536"));
+        assert!(p
+            .validate()
+            .unwrap_err()
+            .contains("memoryKiB must be in 16384..65536"));
         p = params_rapidos();
         p.memory_kib = 65537;
         assert!(p.validate().is_err());
         p = params_rapidos();
         p.parallelism = 9;
-        assert!(p.validate().unwrap_err().contains("parallelism must be in 1..8"));
+        assert!(p
+            .validate()
+            .unwrap_err()
+            .contains("parallelism must be in 1..8"));
         p = params_rapidos();
         p.output_len = 15;
-        assert!(p.validate().unwrap_err().contains("outputBytes must be in 16..128"));
+        assert!(p
+            .validate()
+            .unwrap_err()
+            .contains("outputBytes must be in 16..128"));
         p = params_rapidos();
         p.salt = vec![0u8; 15];
         assert!(p.validate().unwrap_err().contains("salt must be 16 bytes"));
@@ -1459,15 +1491,27 @@ mod tests {
         let p = params_rapidos();
         let key = p.derive_key("buena").unwrap();
         let check = hex(&key_check(&key, LABEL_KEY_CHECK, SBA_CIPHER_AEGIS256));
-        assert!(verify_key_check(&key, LABEL_KEY_CHECK, SBA_CIPHER_AEGIS256, &check));
-        assert!(!verify_key_check(&key, LABEL_KEY_CHECK, SBA_CIPHER_AEGIS256, "no-hex"));
+        assert!(verify_key_check(
+            &key,
+            LABEL_KEY_CHECK,
+            SBA_CIPHER_AEGIS256,
+            &check
+        ));
+        assert!(!verify_key_check(
+            &key,
+            LABEL_KEY_CHECK,
+            SBA_CIPHER_AEGIS256,
+            "no-hex"
+        ));
     }
 
     #[test]
     fn el_aead_por_trozos_ida_y_vuelta() {
         let key = vec![9u8; AEGIS_KEY_LEN];
         let c = ChunkCipher::own(&key).unwrap();
-        let datos = "contenido de prueba, con acentos: ñ é 😀".repeat(10).into_bytes();
+        let datos = "contenido de prueba, con acentos: ñ é 😀"
+            .repeat(10)
+            .into_bytes();
         let frame = c.seal_chunk("payload/app.dat", 0, &datos);
         let abierto = c.open_chunk("payload/app.dat", 0, &frame).unwrap();
         assert_eq!(abierto, datos);
@@ -1559,7 +1603,9 @@ mod tests {
         });
         let mut malo = bytes.clone();
         malo[0] = b'X';
-        assert!(decode_container_header(&malo).unwrap_err().contains("magic"));
+        assert!(decode_container_header(&malo)
+            .unwrap_err()
+            .contains("magic"));
     }
 
     #[test]
@@ -1583,7 +1629,9 @@ mod tests {
         // magic bueno pero headerSize fuera de lo medido
         page[0..4].copy_from_slice(SBA_MAGIC);
         page[6..8].copy_from_slice(&999u16.to_le_bytes());
-        assert!(parse_swift_info_page(&page).unwrap_err().contains("headerSizeDeclared"));
+        assert!(parse_swift_info_page(&page)
+            .unwrap_err()
+            .contains("headerSizeDeclared"));
         // headerSize válido y método AEGIS-256 => se acepta
         page[6..8].copy_from_slice(&96u16.to_le_bytes());
         page[8..12].copy_from_slice(&SBA_CIPHER_AEGIS256.to_le_bytes());
@@ -1595,9 +1643,15 @@ mod tests {
     #[test]
     fn el_estado_de_interop_no_promete_mas_de_lo_medido() {
         let st = swift_interop_status();
-        let idx = st.iter().position(|(n, _, _)| *n == "Layout byte a byte de la info page").unwrap();
+        let idx = st
+            .iter()
+            .position(|(n, _, _)| *n == "Layout byte a byte de la info page")
+            .unwrap();
         assert_eq!(st[idx].1, InteropLevel::Experimental);
-        let idx = st.iter().position(|(n, _, _)| *n == "KDF Argon2id + rangos").unwrap();
+        let idx = st
+            .iter()
+            .position(|(n, _, _)| *n == "KDF Argon2id + rangos")
+            .unwrap();
         assert_eq!(st[idx].1, InteropLevel::Measured);
     }
 }

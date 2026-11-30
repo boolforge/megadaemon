@@ -686,9 +686,7 @@ pub fn merge_conversation(existing: Option<Conversation>, incoming: Conversation
 
 /// Ordena los mensajes por `(ts, id)`.
 fn sort_messages(msgs: &mut [ChatMessage]) {
-    msgs.sort_by(|a, b| {
-        a.ts.cmp(&b.ts).then_with(|| a.id.cmp(&b.id))
-    });
+    msgs.sort_by(|a, b| a.ts.cmp(&b.ts).then_with(|| a.id.cmp(&b.id)));
 }
 
 /// Resultado de un merge.
@@ -982,7 +980,11 @@ fn open_ro(path: &Path) -> Result<Connection, String> {
 /// copiada del dispositivo).
 pub fn temp_db_file(bytes: &[u8], tag: &str) -> Result<PathBuf, String> {
     let mut p = std::env::temp_dir();
-    p.push(format!("md_sync_chats_{}_{}.db", tag, short_hash(&bytes.len().to_string())));
+    p.push(format!(
+        "md_sync_chats_{}_{}.db",
+        tag,
+        short_hash(&bytes.len().to_string())
+    ));
     fs::write(&p, bytes).map_err(|e| format!("write {:?}: {}", p, e))?;
     Ok(p)
 }
@@ -1146,7 +1148,12 @@ fn telegram_from_conn(
             .as_ref()
             .map(|c| ident(c))
             .unwrap_or_else(|| "NULL".to_string());
-        let sql = format!("SELECT {}, {} FROM {}", key_col, title_expr, ident(chats_table));
+        let sql = format!(
+            "SELECT {}, {} FROM {}",
+            key_col,
+            title_expr,
+            ident(chats_table)
+        );
         if let Ok(mut st) = conn.prepare(&sql) {
             if let Ok(mut rows) = st.query_map([], |row| {
                 let k = cell_i64(row, 0);
@@ -1171,7 +1178,13 @@ fn telegram_from_conn(
         let id_col = pick_col(&cols, &["user_id", "uid", "id", "_id"]);
         let name_col = pick_col(
             &cols,
-            &["first_name", "name", "display_name", "full_name", "username"],
+            &[
+                "first_name",
+                "name",
+                "display_name",
+                "full_name",
+                "username",
+            ],
         );
         if let (Some(id_col), Some(name_col)) = (id_col, name_col) {
             let sql = format!(
@@ -1252,8 +1265,13 @@ fn telegram_from_conn(
         limit.clamp(1, 20_000)
     );
 
-    let mut rows_raw: Vec<(Option<i64>, Option<i64>, Option<i64>, Option<i64>, Option<String>)> =
-        vec![];
+    let mut rows_raw: Vec<(
+        Option<i64>,
+        Option<i64>,
+        Option<i64>,
+        Option<i64>,
+        Option<String>,
+    )> = vec![];
     if let Ok(mut st) = conn.prepare(&sql) {
         if let Ok(mut rows) = st.query_map([], |row| {
             Ok::<_, rusqlite::Error>((
@@ -1297,7 +1315,10 @@ fn telegram_from_conn(
         if !groups.contains_key(&chat_id) {
             order.push(chat_id);
         }
-        groups.entry(chat_id).or_default().push((id, from, date, text));
+        groups
+            .entry(chat_id)
+            .or_default()
+            .push((id, from, date, text));
     }
 
     let mut conversations: Vec<Conversation> = vec![];
@@ -1422,7 +1443,10 @@ pub fn whatsapp_metadata_from_path(path: &Path, limit: usize) -> AdapterReport {
         });
         let has_name = cols.iter().any(|c| {
             let l = c.to_lowercase();
-            l == "name" || l.contains("display_name") || l.contains("push_name") || l.contains("first_name")
+            l == "name"
+                || l.contains("display_name")
+                || l.contains("push_name")
+                || l.contains("first_name")
         });
         let has_chat = cols.iter().any(|c| {
             let l = c.to_lowercase();
@@ -1470,7 +1494,11 @@ pub fn whatsapp_metadata_from_path(path: &Path, limit: usize) -> AdapterReport {
             msgs.push(ChatMessage {
                 id: format!("wa-chat-{}", jid),
                 ts,
-                author: if name.is_empty() { jid.to_string() } else { name.to_string() },
+                author: if name.is_empty() {
+                    jid.to_string()
+                } else {
+                    name.to_string()
+                },
                 text: format!("{} mensajes sin leer", unread),
                 kind: "sistema".to_string(),
                 // NO VERIFICADO: esto NO es el texto de un mensaje, es un
@@ -1530,7 +1558,10 @@ pub fn whatsapp_contacts(path: &Path, limit: usize) -> Vec<Value> {
         });
         let has_name = cols.iter().any(|c| {
             let l = c.to_lowercase();
-            l == "name" || l.contains("display_name") || l.contains("push_name") || l.contains("first_name")
+            l == "name"
+                || l.contains("display_name")
+                || l.contains("push_name")
+                || l.contains("first_name")
         });
         if has_jid && has_name {
             return rows_as_json(&conn, t, limit);
@@ -1541,7 +1572,11 @@ pub fn whatsapp_contacts(path: &Path, limit: usize) -> Vec<Value> {
 
 /// Vuelca filas de una tabla como array de objetos JSON.
 fn rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Value> {
-    let sql = format!("SELECT * FROM {} LIMIT {}", ident(table), limit.clamp(1, 5000));
+    let sql = format!(
+        "SELECT * FROM {} LIMIT {}",
+        ident(table),
+        limit.clamp(1, 5000)
+    );
     let Ok(mut st) = conn.prepare(&sql) else {
         return vec![];
     };
@@ -1554,10 +1589,16 @@ fn rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Value> {
                 Ok(rusqlite::types::ValueRef::Integer(x)) => json!(x),
                 Ok(rusqlite::types::ValueRef::Real(x)) => json!(x),
                 Ok(rusqlite::types::ValueRef::Text(t)) => {
-                    json!(String::from_utf8_lossy(t).chars().take(2000).collect::<String>())
+                    json!(String::from_utf8_lossy(t)
+                        .chars()
+                        .take(2000)
+                        .collect::<String>())
                 }
                 Ok(rusqlite::types::ValueRef::Blob(b)) => {
-                    json!(String::from_utf8_lossy(b).chars().take(2000).collect::<String>())
+                    json!(String::from_utf8_lossy(b)
+                        .chars()
+                        .take(2000)
+                        .collect::<String>())
                 }
                 Err(_) => Value::Null,
             };
@@ -1609,14 +1650,21 @@ pub fn notifications_conversations(
         if !by_title.contains_key(&title) {
             order.push(title.clone());
         }
-        by_title.entry(title.clone()).or_default().push(ChatMessage {
-            id,
-            ts,
-            author: if title.is_empty() { "peer".to_string() } else { title.clone() },
-            text: body,
-            kind: "notificacion".to_string(),
-            verified: true,
-        });
+        by_title
+            .entry(title.clone())
+            .or_default()
+            .push(ChatMessage {
+                id,
+                ts,
+                author: if title.is_empty() {
+                    "peer".to_string()
+                } else {
+                    title.clone()
+                },
+                text: body,
+                kind: "notificacion".to_string(),
+                verified: true,
+            });
     }
     order
         .into_iter()
@@ -1761,11 +1809,8 @@ pub fn parse_discord_export(text: &str, cursor: &Cursor, limit: usize) -> Adapte
         } else {
             format!("{} / {}", guild, name)
         };
-        let msgs = discord_messages_from_array(
-            ch.get("messages").and_then(|m| m.as_array()),
-            id,
-            cursor,
-        );
+        let msgs =
+            discord_messages_from_array(ch.get("messages").and_then(|m| m.as_array()), id, cursor);
         total += msgs.len();
         if msgs.is_empty() {
             continue;
@@ -1866,7 +1911,11 @@ fn discord_messages_from_array(
     let mut out: Vec<ChatMessage> = vec![];
     let Some(arr) = arr else { return out };
     for m in arr {
-        let id = m.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let id = m
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         let ts = m
             .get("timestamp")
             .and_then(|v| v.as_str())
@@ -1930,7 +1979,10 @@ fn discord_messages_from_array(
 /// responde 401/403 se reporta el código TAL CUAL, sin inventar nada.
 pub const GROK_ENDPOINTS: &[(&str, &str)] = &[
     ("channels", "https://grok.com/rest/app-chat/conversations"),
-    ("messages", "https://grok.com/rest/app-chat/conversations/{id}"),
+    (
+        "messages",
+        "https://grok.com/rest/app-chat/conversations/{id}",
+    ),
 ];
 
 /// Parsea una exportación de Grok (JSON tolerante).
@@ -2058,9 +2110,17 @@ pub fn from_sync_conversation(v: &Value, service: &str, origin: Origin) -> Optio
     if id.is_empty() {
         return None;
     }
-    let title = v.get("title").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let title = v
+        .get("title")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
     let updated_at = v.get("updated_at").and_then(|x| x.as_f64()).unwrap_or(0.0) as i64;
-    let source = v.get("source").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let source = v
+        .get("source")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
     let mut msgs: Vec<ChatMessage> = vec![];
     if let Some(arr) = v.get("messages").and_then(|m| m.as_array()) {
         for (i, m) in arr.iter().enumerate() {
@@ -2165,10 +2225,16 @@ fn device_shell(cmd: &str, timeout_ms: u64) -> crate::android::ExecResult {
 /// python3, ni curl, ni sqlite3).
 fn device_read_bytes(path: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
     let quoted = crate::android::sh_quote(path);
-    let stat = device_shell(&format!("stat -c %s {} 2>/dev/null || echo 0", quoted), 30_000);
+    let stat = device_shell(
+        &format!("stat -c %s {} 2>/dev/null || echo 0", quoted),
+        30_000,
+    );
     let size: usize = stat.stdout.trim().parse().unwrap_or(0);
     if size == 0 {
-        return Err(format!("no se pudo leer {} (fichero vacío o inaccesible)", path));
+        return Err(format!(
+            "no se pudo leer {} (fichero vacío o inaccesible)",
+            path
+        ));
     }
     const CHUNK: usize = 4 * 1024 * 1024;
     let total = size.min(max_bytes);
@@ -2234,7 +2300,10 @@ pub fn decode_base64_bytes(s: &str) -> Option<Vec<u8>> {
 
 /// Primer fichero existente entre los candidatos.
 fn device_find_first<S: AsRef<str>>(paths: &[S]) -> Option<String> {
-    let list: Vec<String> = paths.iter().map(|p| crate::android::sh_quote(p.as_ref())).collect();
+    let list: Vec<String> = paths
+        .iter()
+        .map(|p| crate::android::sh_quote(p.as_ref()))
+        .collect();
     let script = format!(
         "for f in {}; do if [ -e \"$f\" ]; then echo \"$f\"; break; fi; done",
         list.join(" ")
@@ -2352,7 +2421,9 @@ pub fn pull_telegram(cursor: &Cursor, limit: usize) -> AdapterReport {
     }
     if merged.conversations.is_empty() && merged.errors.is_empty() {
         merged.status = "sin_acceso".to_string();
-        merged.notes.push("no hay mensajes nuevos desde el cursor".to_string());
+        merged
+            .notes
+            .push("no hay mensajes nuevos desde el cursor".to_string());
     }
     merged.access = if merged.messages() > 0 {
         AccessLevel::Completo
@@ -2400,9 +2471,7 @@ pub fn pull_whatsapp(cursor: &Cursor, limit: usize) -> AdapterReport {
         match device_read_bytes(&msg, 4 * 1024 * 1024) {
             Ok(bytes) => match classify_db(&bytes) {
                 DbState::Encrypted => {
-                    merged
-                        .notes
-                        .push(format!("{}: {}", msg, ENCRYPTION_REASON));
+                    merged.notes.push(format!("{}: {}", msg, ENCRYPTION_REASON));
                     merged.schema = json!({
                         "msgstore": msg,
                         "cifrado": true,
@@ -2516,7 +2585,9 @@ pub fn pull_discord(cursor: &Cursor, limit: usize) -> AdapterReport {
     );
     if status != 200 {
         merged.status = "sin_acceso".to_string();
-        merged.errors.push(format!("HTTP {} en la API de Discord", status));
+        merged
+            .errors
+            .push(format!("HTTP {} en la API de Discord", status));
         merged.notes.push(
             "el token puede estar caducado o ser inválido: se reporta el \
              código HTTP tal cual, sin inventar conversaciones"
@@ -2526,7 +2597,9 @@ pub fn pull_discord(cursor: &Cursor, limit: usize) -> AdapterReport {
     }
     let Ok(v) = serde_json::from_str::<Value>(&body) else {
         merged.status = "error".to_string();
-        merged.errors.push("la respuesta de la API no es JSON".to_string());
+        merged
+            .errors
+            .push("la respuesta de la API no es JSON".to_string());
         return merged;
     };
     let channels = v.as_array().cloned().unwrap_or_default();
@@ -2546,7 +2619,9 @@ pub fn pull_discord(cursor: &Cursor, limit: usize) -> AdapterReport {
             &[("Authorization", token.as_str()), ("User-Agent", UA)],
         );
         if st != 200 {
-            merged.errors.push(format!("HTTP {} en el canal {}", st, id));
+            merged
+                .errors
+                .push(format!("HTTP {} en el canal {}", st, id));
             continue;
         }
         let sub = parse_discord_api_messages(&body2, id, &name, cursor);
@@ -2590,7 +2665,9 @@ pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
     );
     if status != 200 {
         merged.status = "sin_acceso".to_string();
-        merged.errors.push(format!("HTTP {} en {}", status, GROK_ENDPOINTS[0].1));
+        merged
+            .errors
+            .push(format!("HTTP {} en {}", status, GROK_ENDPOINTS[0].1));
         merged.notes.push(
             "endpoint NO VERIFICADO: hay que medirlo en el móvil (ver las \
              órdenes de `measure` del catálogo)"
@@ -2600,7 +2677,9 @@ pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
     }
     let Ok(v) = serde_json::from_str::<Value>(&body) else {
         merged.status = "error".to_string();
-        merged.errors.push("la respuesta de Grok no es JSON".to_string());
+        merged
+            .errors
+            .push("la respuesta de Grok no es JSON".to_string());
         return merged;
     };
     let convs = v
@@ -2640,10 +2719,7 @@ pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
                     .and_then(|x| x.as_str())
                     .unwrap_or("user")
                     .to_string();
-                let ts = m
-                    .get("timestamp")
-                    .and_then(|x| x.as_f64())
-                    .unwrap_or(0.0) as i64;
+                let ts = m.get("timestamp").and_then(|x| x.as_f64()).unwrap_or(0.0) as i64;
                 let mid = m
                     .get("id")
                     .and_then(|x| x.as_str())
@@ -2767,7 +2843,7 @@ fn pull_ai_local(service: &str, cursor: &Cursor) -> AdapterReport {
                 notes: vec![],
                 errors: vec![],
                 source: "sync_extract.py".to_string(),
-    data: Value::Null,
+                data: Value::Null,
             }
         }
         Err(e) => AdapterReport::sin_acceso(service, Origin::LocalDb, &e),
@@ -2977,7 +3053,11 @@ pub fn ingest_export(path: &str) -> Value {
         let convs = crate::sync_web::parse_export(&text, fmt);
         let mut out = vec![];
         for c in convs {
-            let svc = c.get("service").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let svc = c
+                .get("service")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             if let Some(u) = from_sync_conversation(&c, &svc, Origin::Export) {
                 out.push(u);
             }
@@ -2992,7 +3072,7 @@ pub fn ingest_export(path: &str) -> Value {
             notes: vec![],
             errors: vec![],
             source: format!("export:{}", path),
-    data: Value::Null,
+            data: Value::Null,
         }
     } else {
         return json!({
@@ -3048,9 +3128,7 @@ pub fn status() -> Value {
     let cursors = load_cursors();
     let mut per_service: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
     for c in store.values() {
-        let e = per_service
-            .entry(c.service.clone())
-            .or_insert((0, 0, 0));
+        let e = per_service.entry(c.service.clone()).or_insert((0, 0, 0));
         e.0 += 1;
         e.1 += c.verified_messages();
         e.2 += c.messages.len();
@@ -3254,7 +3332,12 @@ pub fn tool_definitions() -> Value {
 
 /// Despacha las herramientas de chats.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let n = |k: &str| args.get(k).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
     match name {
         "sync_chats_pull" => {
@@ -3268,7 +3351,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "sync_chats_list" => {
             let svc = s("service");
             Some(list_conversations(
-                if svc.is_empty() { None } else { Some(svc.as_str()) },
+                if svc.is_empty() {
+                    None
+                } else {
+                    Some(svc.as_str())
+                },
                 if n("limit") == 0 { 50 } else { n("limit") },
             ))
         }
@@ -3362,7 +3449,11 @@ mod tests {
 
     fn fixture_path(tag: &str) -> PathBuf {
         let mut p = std::env::temp_dir();
-        p.push(format!("md_sync_chats_test_{}_{}.db", tag, std::process::id()));
+        p.push(format!(
+            "md_sync_chats_test_{}_{}.db",
+            tag,
+            std::process::id()
+        ));
         p
     }
 
@@ -3427,7 +3518,10 @@ mod tests {
             "cifrado_no_descifrado"
         );
         assert_eq!(Origin::parse("notificaciones"), Some(Origin::Notifications));
-        assert_eq!(AccessLevel::parse("cifrado_no_descifrado"), Some(AccessLevel::CifradoNoDescifrado));
+        assert_eq!(
+            AccessLevel::parse("cifrado_no_descifrado"),
+            Some(AccessLevel::CifradoNoDescifrado)
+        );
         assert_eq!(Origin::parse("inventado"), None);
     }
 
@@ -3500,14 +3594,7 @@ mod tests {
         assert_eq!(s2.new_messages, 0);
         assert_eq!(s2.repeated_messages, 1);
         assert_eq!(store.len(), 1);
-        assert_eq!(
-            store
-                .get("telegram::chat_42")
-                .unwrap()
-                .messages
-                .len(),
-            1
-        );
+        assert_eq!(store.get("telegram::chat_42").unwrap().messages.len(), 1);
     }
 
     #[test]
@@ -3660,7 +3747,10 @@ mod tests {
         assert_eq!(c.access, AccessLevel::Metadatos);
         assert_eq!(c.origin, Origin::LocalDb);
         assert_eq!(c.messages.len(), 1);
-        assert!(!c.messages[0].verified, "un contador no leídos no es un mensaje");
+        assert!(
+            !c.messages[0].verified,
+            "un contador no leídos no es un mensaje"
+        );
         assert_eq!(c.verified_messages(), 0);
         let _ = fs::remove_file(&path);
     }
@@ -3771,7 +3861,9 @@ mod tests {
         #[cfg(unix)]
         let modo = {
             use std::os::unix::fs::PermissionsExt;
-            fs::metadata(&path).map(|m| m.permissions().mode() & 0o777).unwrap_or(0)
+            fs::metadata(&path)
+                .map(|m| m.permissions().mode() & 0o777)
+                .unwrap_or(0)
         };
 
         assert!(res.is_ok(), "no se pudo guardar el token: {:?}", res);
@@ -3831,13 +3923,20 @@ mod tests {
             AccessLevel::CifradoNoDescifrado
         );
         assert!(spec("signal").unwrap().missing.contains("NO se intenta"));
-        assert!(spec("whatsapp").unwrap().missing.contains("AndroidKeyStore"));
+        assert!(spec("whatsapp")
+            .unwrap()
+            .missing
+            .contains("AndroidKeyStore"));
     }
 
     #[test]
     fn cada_servicio_tiene_sus_ordenes_de_medicion() {
         for s in catalog() {
-            assert!(!s.measure.is_empty(), "{} sin comandos de medición", s.service);
+            assert!(
+                !s.measure.is_empty(),
+                "{} sin comandos de medición",
+                s.service
+            );
             for m in s.measure {
                 assert!(!m.trim().is_empty());
             }
@@ -3882,8 +3981,14 @@ mod tests {
 
     #[test]
     fn el_iso8601_de_discord_se_convierte_bien() {
-        assert_eq!(parse_iso8601("2024-01-02T03:04:05.000+00:00"), Some(1704164645));
-        assert_eq!(parse_iso8601("2024-01-02T04:04:05.000+01:00"), Some(1704164645));
+        assert_eq!(
+            parse_iso8601("2024-01-02T03:04:05.000+00:00"),
+            Some(1704164645)
+        );
+        assert_eq!(
+            parse_iso8601("2024-01-02T04:04:05.000+01:00"),
+            Some(1704164645)
+        );
         assert_eq!(parse_iso8601("2024-01-02T03:04:05Z"), Some(1704164645));
         assert_eq!(parse_iso8601("no es una fecha"), None);
     }
@@ -3899,7 +4004,8 @@ mod tests {
     }
 
     fn base64_encode(data: &[u8]) -> String {
-        const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        const TABLE: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         let mut out = String::new();
         for chunk in data.chunks(3) {
             let b = [

@@ -44,7 +44,15 @@ const GUARDADOS: &[(&str, &[&str])] = &[
             "RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER",
         ],
     ),
-    ("aegis", &["pub fn encrypt", "pub fn decrypt", "pub const C0", "pub const C1"]),
+    (
+        "aegis",
+        &[
+            "pub fn encrypt",
+            "pub fn decrypt",
+            "pub const C0",
+            "pub const C1",
+        ],
+    ),
     (
         "drive_client",
         &[
@@ -55,10 +63,20 @@ const GUARDADOS: &[(&str, &[&str])] = &[
     ),
     (
         "backup_formats",
-        &["pub fn read_tar", "pub fn read_zip", "pub fn scan_swift_backup"],
+        &[
+            "pub fn read_tar",
+            "pub fn read_zip",
+            "pub fn scan_swift_backup",
+        ],
     ),
-    ("recording_vault", &["pub fn scan_recordings", "pub fn vault_pack"]),
-    ("backup_vault", &["pub fn aes_round", "pub fn seal_dir_streaming"]),
+    (
+        "recording_vault",
+        &["pub fn scan_recordings", "pub fn vault_pack"],
+    ),
+    (
+        "backup_vault",
+        &["pub fn aes_round", "pub fn seal_dir_streaming"],
+    ),
     (
         "argon2",
         &[
@@ -69,10 +87,21 @@ const GUARDADOS: &[(&str, &[&str])] = &[
             "pub fn h0",
         ],
     ),
-    ("zstd", &["pub fn descomprimir", "pub fn comprimir", "pub fn disponible"]),
+    (
+        "zstd",
+        &[
+            "pub fn descomprimir",
+            "pub fn comprimir",
+            "pub fn disponible",
+        ],
+    ),
     (
         "swift_sba1",
-        &["pub fn leer_cabecera", "pub fn leer_tar_zstd", "pub fn es_sba1"],
+        &[
+            "pub fn leer_cabecera",
+            "pub fn leer_tar_zstd",
+            "pub fn es_sba1",
+        ],
     ),
 ];
 

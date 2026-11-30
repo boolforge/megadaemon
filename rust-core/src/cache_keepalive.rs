@@ -362,10 +362,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
         }
         "evaluar" => {
             let entradas = leer_entradas(args.get(1).map(|s| s.as_str()).unwrap_or(""))?;
-            let ahora: u64 = args
-                .get(2)
-                .and_then(|s| s.parse::<u64>().ok())
-                .unwrap_or(0);
+            let ahora: u64 = args.get(2).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
             let politica = Politica::default();
             let plan = evaluar(None, &entradas, ahora, &politica);
             Ok(json!({
@@ -384,7 +381,9 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
                 "presupuesto_chars": p.presupuesto_chars,
             }))
         }
-        "" => Err("uso: cache-keepalive <prefijo|evaluar|politica> [entradas] [ahora_s]".to_string()),
+        "" => {
+            Err("uso: cache-keepalive <prefijo|evaluar|politica> [entradas] [ahora_s]".to_string())
+        }
         otro => Err(format!("subcomando desconocido: {}", otro)),
     }
 }
@@ -462,7 +461,10 @@ mod tests {
     fn la_firma_no_cambia_si_el_prefijo_es_identico() {
         let a = prompt_largo();
         let b = prompt_largo();
-        assert_eq!(firma(&Prefijo::calcular(&a).entradas), firma(&Prefijo::calcular(&b).entradas));
+        assert_eq!(
+            firma(&Prefijo::calcular(&a).entradas),
+            firma(&Prefijo::calcular(&b).entradas)
+        );
     }
 
     #[test]
@@ -470,7 +472,10 @@ mod tests {
         let a = prompt_largo();
         let mut b = prompt_largo();
         b[0].contenido.push('X');
-        assert_ne!(firma(&Prefijo::calcular(&a).entradas), firma(&Prefijo::calcular(&b).entradas));
+        assert_ne!(
+            firma(&Prefijo::calcular(&a).entradas),
+            firma(&Prefijo::calcular(&b).entradas)
+        );
     }
 
     #[test]
@@ -483,7 +488,10 @@ mod tests {
             Entrada::estable(Rol::Usuario, "dos"),
             Entrada::estable(Rol::Sistema, "uno"),
         ];
-        assert_ne!(firma(&Prefijo::calcular(&a).entradas), firma(&Prefijo::calcular(&b).entradas));
+        assert_ne!(
+            firma(&Prefijo::calcular(&a).entradas),
+            firma(&Prefijo::calcular(&b).entradas)
+        );
     }
 
     #[test]

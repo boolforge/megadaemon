@@ -124,7 +124,11 @@ impl Historial {
     /// * `seq` es global y no se reinicia.
     /// * Si la vista viva NO pasa del presupuesto, NO se compacta (crear una
     ///   epoch para eso gastaria mas de lo que ahorra).
-    pub fn compactar(&mut self, resumen: impl Into<String>, presupuesto_chars: usize) -> Compactacion {
+    pub fn compactar(
+        &mut self,
+        resumen: impl Into<String>,
+        presupuesto_chars: usize,
+    ) -> Compactacion {
         let resumen = resumen.into();
         let epoch_sellada = self.current_epoch;
         let chars_vivos = self.chars_vivos();
@@ -398,7 +402,9 @@ mod tests {
     fn el_ddl_medido_esta_documentado() {
         let h = Historial::nuevo("s3");
         assert!(h.ddl().contains("compaction_epoch"));
-        assert!(h.ddl().contains("UNIQUE(session_id, compaction_epoch, sequence_number)"));
+        assert!(h
+            .ddl()
+            .contains("UNIQUE(session_id, compaction_epoch, sequence_number)"));
         assert!(h.ddl().contains("idx_messages_session_epoch"));
     }
 }

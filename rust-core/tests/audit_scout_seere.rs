@@ -238,7 +238,10 @@ fn s01_normalize_action_no_panea_con_prefijo_unicode() {
     let (tool, arg) = r.unwrap();
     println!("[S01] normalize_action -> ({}, {:?})", tool, arg);
     assert_eq!(tool, "ISS");
-    assert_eq!(arg, "hola", "[S01] el prefijo debe quitarse sin partir caracteres");
+    assert_eq!(
+        arg, "hola",
+        "[S01] el prefijo debe quitarse sin partir caracteres"
+    );
 }
 
 #[test]
@@ -455,8 +458,7 @@ fn s05_grounding_no_acepta_enteros_inventados() {
         miss1
     );
 
-    let (ok2, miss2) =
-        S::verify_grounding("La memoria es 4 GB", &obs, "uid=0", "ram", Some(&ids));
+    let (ok2, miss2) = S::verify_grounding("La memoria es 4 GB", &obs, "uid=0", "ram", Some(&ids));
     println!("[S05] '4 GB'        -> ok={} miss={:?}", ok2, miss2);
     assert!(
         !ok2,
@@ -471,7 +473,11 @@ fn s05b_control_un_entero_que_si_esta_en_el_observado_pasa() {
     let ids = vec!["1".to_string()];
     let (ok, miss) = S::verify_grounding("La memoria es 4 GB", &obs, "uid=0", "ram", Some(&ids));
     println!("[S05b] '4 GB' respaldado -> ok={} miss={:?}", ok, miss);
-    assert!(ok, "[S05b] un 4 GB respaldado por el OBS debe pasar: {:?}", miss);
+    assert!(
+        ok,
+        "[S05b] un 4 GB respaldado por el OBS debe pasar: {:?}",
+        miss
+    );
 }
 
 // ========================================================================= //
@@ -484,8 +490,16 @@ fn s06_exec_root_hace_fallback_si_el_runner_existe_y_falla() {
     let _g = serial();
 
     let dir = fake_bin_dir("s06_bin");
-    write_exec(&dir, "su", "#!/bin/sh\necho 'su: permission denied' >&2\nexit 1\n");
-    write_exec(&dir, "rish", "#!/bin/sh\necho 'Server is not running' >&2\nexit 1\n");
+    write_exec(
+        &dir,
+        "su",
+        "#!/bin/sh\necho 'su: permission denied' >&2\nexit 1\n",
+    );
+    write_exec(
+        &dir,
+        "rish",
+        "#!/bin/sh\necho 'Server is not running' >&2\nexit 1\n",
+    );
     write_exec(&dir, "sh", "#!/bin/sh\necho FALLBACK_VIA_SH_OK\n");
 
     let old_path = std::env::var("PATH").unwrap_or_default();
@@ -523,10 +537,7 @@ fn s06b_un_comando_que_falla_no_se_reintenta_con_otro_runner() {
     std::env::set_var("PATH", format!("{}:{}", dir.to_string_lossy(), old_path));
 
     let a = S::Arsenal::new(false, true, false);
-    let out = a.exec_root(&format!(
-        "echo run >> {}; echo 'denied' >&2; exit 3",
-        cpath
-    ));
+    let out = a.exec_root(&format!("echo run >> {}; echo 'denied' >&2; exit 3", cpath));
     println!("[S06b] exec_root() -> {}", out);
     let runs = std::fs::read_to_string(&counter).unwrap_or_default();
     let n = runs.lines().filter(|l| l.trim() == "run").count();
@@ -635,9 +646,13 @@ fn s08_el_cockpit_exige_autenticacion_para_ejecutar() {
     thread::sleep(Duration::from_millis(500));
 
     let marker = "S08_COCKPIT_UNAUTH_RCE_MARKER";
-    let body = json!({ "message": format!("$ echo {}", marker), "model": "local-seere" }).to_string();
+    let body =
+        json!({ "message": format!("$ echo {}", marker), "model": "local-seere" }).to_string();
     let resp = http_post(port, "/api/chat", &body, "Origin: https://evil.example\r\n");
-    println!("[S08] ---- respuesta cruda ----\n{}\n----------------------------", resp);
+    println!(
+        "[S08] ---- respuesta cruda ----\n{}\n----------------------------",
+        resp
+    );
 
     assert!(
         !resp.contains(marker),
@@ -957,7 +972,10 @@ fn s12_el_fallback_no_filtra_la_observacion_como_answer() {
     let ans = r["answer"].as_str().unwrap_or("").to_string();
     println!("[S12] hits   = {}", hits.load(Ordering::SeqCst));
     println!("[S12] answer = {:?}", ans);
-    println!("[S12] answer_is_observation = {}", r["answer_is_observation"]);
+    println!(
+        "[S12] answer_is_observation = {}",
+        r["answer_is_observation"]
+    );
     std::env::remove_var("SEERE_LLM");
     assert!(
         !ans.contains("OBS_LEAK_MARKER"),
@@ -985,7 +1003,10 @@ fn s13_el_truncado_de_texto_no_panea() {
         s.is_char_boundary(t.len())
     );
     assert!(t.len() <= 65536);
-    assert!(s.is_char_boundary(t.len()), "[S13] el corte parte un carácter");
+    assert!(
+        s.is_char_boundary(t.len()),
+        "[S13] el corte parte un carácter"
+    );
     let c = megadaemon_core::util_text::truncate_chars(&s, 65536);
     assert!(c.chars().count() <= 65536);
 }
@@ -993,7 +1014,8 @@ fn s13_el_truncado_de_texto_no_panea() {
 #[test]
 fn s13b_no_queda_truncado_por_bytes_sobre_str() {
     let main_src = std::fs::read_to_string("src/main.rs").expect("leer main.rs");
-    let cock_src = std::fs::read_to_string("src/cockpit_server.rs").expect("leer cockpit_server.rs");
+    let cock_src =
+        std::fs::read_to_string("src/cockpit_server.rs").expect("leer cockpit_server.rs");
     let p1 = main_src.contains("s[..s.len().min(65536)]");
     let p2 = cock_src.contains("s[..s.len().min(65536)]");
     println!("[S13b] main.rs contiene el patrón: {}", p1);
@@ -1036,7 +1058,10 @@ fn s14_la_tarea_delegada_no_se_pierde() {
     };
     megadaemon_core::providers::save_vault(&vault).expect("escribir bóveda vacía");
     assert!(
-        Path::new(&vault_path).parent().map(|p| p.is_dir()).unwrap_or(false),
+        Path::new(&vault_path)
+            .parent()
+            .map(|p| p.is_dir())
+            .unwrap_or(false),
         "[S14] DEFECTO: el escritor de la bóveda NO creó el directorio padre de {}",
         vault_path
     );

@@ -216,7 +216,10 @@ fn write_shm(width: u16, height: u16, payload: u8) {
     buf[24..26].copy_from_slice(&24u16.to_le_bytes());
     buf[26..28].copy_from_slice(&1u16.to_le_bytes());
     buf[32..41].copy_from_slice(b"SCOUTFRAM");
-    let end = std::cmp::min(FRAME_OFFSET + width as usize * height as usize * 3, buf.len());
+    let end = std::cmp::min(
+        FRAME_OFFSET + width as usize * height as usize * 3,
+        buf.len(),
+    );
     for b in buf[FRAME_OFFSET..end].iter_mut() {
         *b = payload;
     }
@@ -336,12 +339,18 @@ fn ui01_get_api_input_no_puede_mutar_la_shm_sin_token() {
     // ── control: sin token NO debe poder mutar el registro de mando ──
     write_shm(64, 64, 0x11);
     let (status, _h, body) = http_raw(port, "GET", "/api/input?mask=16909060", None, "");
-    println!("[UI-01] GET /api/input?mask=16909060 (SIN token) -> {}\n{}", status, body);
+    println!(
+        "[UI-01] GET /api/input?mask=16909060 (SIN token) -> {}\n{}",
+        status, body
+    );
     let reg = {
         let b = fs::read(SHM_PATH).unwrap();
         u32::from_le_bytes(b[28..32].try_into().unwrap())
     };
-    println!("[UI-01] registro INPUT (offset 28) tras la petición = {:#x}", reg);
+    println!(
+        "[UI-01] registro INPUT (offset 28) tras la petición = {:#x}",
+        reg
+    );
     assert_eq!(
         status, 403,
         "UI-01: un GET que MUTA el registro de mando del juego debe exigir token (403), no {}",
@@ -356,7 +365,10 @@ fn ui01_get_api_input_no_puede_mutar_la_shm_sin_token() {
     // ── DEFECTO: con token, si la escritura falla NO debe decir "ok" ──
     fs::rename(SHM_PATH, "/tmp/ui01_shm_hidden.bin").unwrap();
     let (st2, _h2, body2) = http_with_token(port, "GET", "/api/input?mask=1", None);
-    println!("[UI-01b] GET /api/input con la SHM ausente -> {} {}", st2, body2);
+    println!(
+        "[UI-01b] GET /api/input con la SHM ausente -> {} {}",
+        st2, body2
+    );
     let _ = fs::rename("/tmp/ui01_shm_hidden.bin", SHM_PATH);
     assert!(
         !body2.contains("\"status\":\"ok\""),
@@ -394,8 +406,8 @@ fn ui02_runners_control_exige_token_y_no_destruye_el_frame_vivo() {
     let shm_backup = Backup::take(SHM_PATH);
 
     write_shm(64, 64, 0x5A); // frame "vivo" recognizable
-    // CONTROL EN REPOSO: el cockpit puede tener un productor de frames que
-    // reescriba el buffer (artefacto del sandbox, no culpa de la petición).
+                             // CONTROL EN REPOSO: el cockpit puede tener un productor de frames que
+                             // reescriba el buffer (artefacto del sandbox, no culpa de la petición).
     std::thread::sleep(std::time::Duration::from_millis(1200));
     let idle = fs::read(SHM_PATH).unwrap();
     let idle_frame = idle[FRAME_OFFSET..FRAME_OFFSET + 8].to_vec();
@@ -405,9 +417,7 @@ fn ui02_runners_control_exige_token_y_no_destruye_el_frame_vivo() {
     let frame_before = before[FRAME_OFFSET..FRAME_OFFSET + 8].to_vec();
     println!(
         "[UI-02] frame vivo antes: tag={:?} frame={:?} | control en reposo: frame={:?}",
-        tag_before,
-        frame_before,
-        idle_frame
+        tag_before, frame_before, idle_frame
     );
 
     let (status, _h, body) = http_raw(
@@ -417,7 +427,10 @@ fn ui02_runners_control_exige_token_y_no_destruye_el_frame_vivo() {
         Some(r#"{"action":"launch","target":"segacd"}"#),
         "",
     );
-    println!("[UI-02] POST /api/runners/control (SIN token) -> {}\n{}", status, body);
+    println!(
+        "[UI-02] POST /api/runners/control (SIN token) -> {}\n{}",
+        status, body
+    );
 
     let after = fs::read(SHM_PATH).unwrap();
     let tag_after = String::from_utf8_lossy(&after[32..44]).to_string();
@@ -540,12 +553,12 @@ fn ui04_los_endpoints_re_no_leen_ficheros_fuera_del_sandbox() {
     // leer un fichero fuera de <state_dir>?
     let token = auth_token();
     println!("[UI-04] token del state dir: {} bytes", token.len());
-    assert!(!token.is_empty(), "UI-04: no hay token de sesión en el state dir");
-
-    let url = format!(
-        "/api/hex_inspect?file={}&offset=0&size=256",
-        secret_path
+    assert!(
+        !token.is_empty(),
+        "UI-04: no hay token de sesión en el state dir"
     );
+
+    let url = format!("/api/hex_inspect?file={}&offset=0&size=256", secret_path);
     let (status, _h, body) = http_raw(
         port,
         "GET",
@@ -553,10 +566,16 @@ fn ui04_los_endpoints_re_no_leen_ficheros_fuera_del_sandbox() {
         None,
         &format!("X-Seere-Auth-Token: {}\r\n", token),
     );
-    println!("[UI-04] GET {} (con el token de la página PÚBLICA) -> {}\n{}", url, status, body);
-    let leaked = body.contains("hostname") && !body.contains("not found")
-        && !body.contains("error");
-    println!("[UI-04] contenido devuelto: {:?}", body.chars().take(200).collect::<String>());
+    println!(
+        "[UI-04] GET {} (con el token de la página PÚBLICA) -> {}\n{}",
+        url, status, body
+    );
+    let leaked =
+        body.contains("hostname") && !body.contains("not found") && !body.contains("error");
+    println!(
+        "[UI-04] contenido devuelto: {:?}",
+        body.chars().take(200).collect::<String>()
+    );
     assert!(
         !leaked,
         "UI-04: el cockpit devolvió el contenido de un fichero FUERA del sandbox: {:?}",
@@ -604,9 +623,14 @@ fn ui05_cambiar_endpoint_no_puede_destruir_la_key_justo_introducida() {
         port,
         "POST",
         "/api/providers",
-        Some(r#"{"id":"scout-p1","api_key":"sk-NUEVA-999999","endpoint":"https://nuevo.invalid/v1/chat/completions"}"#),
+        Some(
+            r#"{"id":"scout-p1","api_key":"sk-NUEVA-999999","endpoint":"https://nuevo.invalid/v1/chat/completions"}"#,
+        ),
     );
-    println!("[UI-05] POST /api/providers (key nueva + endpoint nuevo) -> {}\n{}", status, body);
+    println!(
+        "[UI-05] POST /api/providers (key nueva + endpoint nuevo) -> {}\n{}",
+        status, body
+    );
 
     let v: serde_json::Value = serde_json::from_str(&body).unwrap_or(serde_json::json!({}));
     let p = v["vault"]["providers"]
@@ -617,17 +641,20 @@ fn ui05_cambiar_endpoint_no_puede_destruir_la_key_justo_introducida() {
     println!("[UI-05] proveedor tras el guardado: {}", p);
 
     assert_eq!(
-        p["has_key"], serde_json::json!(true),
+        p["has_key"],
+        serde_json::json!(true),
         "UI-05: la API key que el usuario acababa de escribir se perdió al cambiar el endpoint: {}",
         p
     );
     assert_ne!(
-        p["auth_type"], serde_json::json!("none"),
+        p["auth_type"],
+        serde_json::json!("none"),
         "UI-05: auth_type quedó en 'none': el proveedor ya no podrá autenticarse nunca: {}",
         p
     );
     assert_ne!(
-        p["ready"], serde_json::json!(true),
+        p["ready"],
+        serde_json::json!(true),
         "UI-05: la UI marcaría [READY] a un proveedor que no puede autenticarse: {}",
         p
     );
@@ -687,7 +714,12 @@ fn ui06_actualizaciones_concurrentes_de_la_boveda_no_pierden_keys() {
                 .collect()
         })
         .unwrap_or_default();
-    println!("[UI-06] keys de proveedor guardadas: {}/{} -> {:?}", saved.len(), n, saved);
+    println!(
+        "[UI-06] keys de proveedor guardadas: {}/{} -> {:?}",
+        saved.len(),
+        n,
+        saved
+    );
     assert_eq!(
         saved.len(),
         n,
@@ -723,7 +755,12 @@ fn ui07_un_proveedor_deshabilitado_no_debe_recibir_peticiones() {
     // El chat pide explícitamente el proveedor deshabilitado.
     let port_c = port;
     std::thread::spawn(move || {
-        let _ = http_with_token(port_c, "POST", "/api/chat", Some(r#"{"message":"hola","model":"scout-p1"}"#));
+        let _ = http_with_token(
+            port_c,
+            "POST",
+            "/api/chat",
+            Some(r#"{"message":"hola","model":"scout-p1"}"#),
+        );
     });
 
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -732,7 +769,10 @@ fn ui07_un_proveedor_deshabilitado_no_debe_recibir_peticiones() {
     }
     let hits = fake.hits.load(Ordering::SeqCst);
     let auths = fake.auths.lock().unwrap().clone();
-    println!("[UI-07] peticiones recibidas por el proveedor DESHABILITADO: {}", hits);
+    println!(
+        "[UI-07] peticiones recibidas por el proveedor DESHABILITADO: {}",
+        hits
+    );
     println!("[UI-07] cabeceras Authorization: {:?}", auths);
     assert_eq!(
         hits, 0,
@@ -761,10 +801,17 @@ fn ui08_guar_provider_con_id_vacio_no_puede_perder_la_key_en_silencio() {
         "/api/providers",
         Some(r#"{"id":"","api_key":"sk-ORFAN-123456"}"#),
     );
-    println!("[UI-08] POST /api/providers {{\"id\":\"\",\"api_key\":\"sk-ORFAN-123456\"}} -> {}\n{}", status, &body.chars().take(200).collect::<String>());
+    println!(
+        "[UI-08] POST /api/providers {{\"id\":\"\",\"api_key\":\"sk-ORFAN-123456\"}} -> {}\n{}",
+        status,
+        &body.chars().take(200).collect::<String>()
+    );
 
     let raw = fs::read_to_string(providers_path()).unwrap_or_default();
-    println!("[UI-08] la bóveda contiene la key: {}", raw.contains("sk-ORFAN-123456"));
+    println!(
+        "[UI-08] la bóveda contiene la key: {}",
+        raw.contains("sk-ORFAN-123456")
+    );
 
     let says_ok = body.contains("\"status\":\"OK\"");
     assert!(
@@ -793,7 +840,11 @@ fn ui09_el_html_publico_no_debe_contener_el_token_de_autenticacion() {
     let token = auth_token();
 
     let (status, _h, body) = http_raw(port, "GET", "/", None, "");
-    println!("[UI-09] GET / (SIN token) -> {} ({} bytes)", status, body.len());
+    println!(
+        "[UI-09] GET / (SIN token) -> {} ({} bytes)",
+        status,
+        body.len()
+    );
     let leaked = body.contains(&token);
     let idx = body.find("window.MEGADAEMON_TOKEN").unwrap_or(0);
     println!(
@@ -802,8 +853,18 @@ fn ui09_el_html_publico_no_debe_contener_el_token_de_autenticacion() {
     );
 
     // CONTROL: sin credenciales, un POST protegido NO puede pasar.
-    let (st2, _h2, b2) = http_raw(port, "POST", "/api/providers", Some(r#"{"id":"scout-leak"}"#), "");
-    println!("[UI-09] POST /api/providers SIN credenciales -> {} {}", st2, b2.trim());
+    let (st2, _h2, b2) = http_raw(
+        port,
+        "POST",
+        "/api/providers",
+        Some(r#"{"id":"scout-leak"}"#),
+        "",
+    );
+    println!(
+        "[UI-09] POST /api/providers SIN credenciales -> {} {}",
+        st2,
+        b2.trim()
+    );
     assert!(
         !leaked,
         "UI-09: GET / publica el token de autenticación en claro: cualquiera que llegue a 127.0.0.1 lo lee y ya puede ejecutar /api/chat (root)"
@@ -865,9 +926,16 @@ fn ui16_el_navegador_puede_cambiar_la_api_key_por_un_token_de_sesion() {
     // (c) Con ese token, una llamada de datos debe funcionar.
     let tok = serde_json::from_str::<serde_json::Value>(&body)
         .ok()
-        .and_then(|v| v.get("token").and_then(|t| t.as_str()).map(|s| s.to_string()))
+        .and_then(|v| {
+            v.get("token")
+                .and_then(|t| t.as_str())
+                .map(|s| s.to_string())
+        })
         .unwrap_or_default();
-    assert!(!tok.is_empty(), "UI-16: el intercambio no devolvió ningún token");
+    assert!(
+        !tok.is_empty(),
+        "UI-16: el intercambio no devolvió ningún token"
+    );
     let (st2, _h2, _b2) = http_raw(
         port,
         "GET",
@@ -875,8 +943,14 @@ fn ui16_el_navegador_puede_cambiar_la_api_key_por_un_token_de_sesion() {
         None,
         &format!("X-Seere-Auth-Token: {}\r\n", tok),
     );
-    println!("[UI-16] GET /api/providers con el token de sesión -> {}", st2);
-    assert_eq!(st2, 200, "UI-16: el token de sesión no sirve para las llamadas de datos");
+    println!(
+        "[UI-16] GET /api/providers con el token de sesión -> {}",
+        st2
+    );
+    assert_eq!(
+        st2, 200,
+        "UI-16: el token de sesión no sirve para las llamadas de datos"
+    );
 }
 
 // ========================================================================= //
@@ -942,7 +1016,10 @@ fn ui10_el_servidor_mcp_responde_a_toda_peticion_con_id() {
             Err(_) => {}
         }
     }
-    println!("[UI-10] ids respondidos: {:?} · errores de parseo: {}", ids, parse_errors);
+    println!(
+        "[UI-10] ids respondidos: {:?} · errores de parseo: {}",
+        ids, parse_errors
+    );
 
     assert!(
         ids.iter().any(|i| i == "2"),
@@ -984,7 +1061,11 @@ fn ui11_el_freezer_no_puede_escribir_fuera_del_sandbox_con_un_symlink() {
             target
         )),
     );
-    println!("[UI-11] add lock -> {} {}", status, body.chars().take(200).collect::<String>());
+    println!(
+        "[UI-11] add lock -> {} {}",
+        status,
+        body.chars().take(200).collect::<String>()
+    );
     assert_eq!(status, 200, "UI-11: no se pudo crear el lock: {}", body);
 
     // TOCTOU: se sustituye el fichero por un symlink a una ruta fuera del sandbox.
@@ -1298,7 +1379,10 @@ fn run_node_harness(port: u16, mode: &str) -> String {
             let so = String::from_utf8_lossy(&o.stdout).trim().to_string();
             if so.is_empty() {
                 let se = String::from_utf8_lossy(&o.stderr).trim().to_string();
-                format!("{{\"error\":\"sin salida de node\",\"stderr\":\"{}\"}}", se.replace('\n', " "))
+                format!(
+                    "{{\"error\":\"sin salida de node\",\"stderr\":\"{}\"}}",
+                    se.replace('\n', " ")
+                )
             } else {
                 so
             }

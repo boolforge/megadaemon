@@ -252,7 +252,11 @@ fn user_repos() -> Vec<RepoSpec> {
     };
     let list = match &parsed {
         Value::Array(a) => a.clone(),
-        Value::Object(o) => o.get("repos").and_then(|r| r.as_array()).cloned().unwrap_or_default(),
+        Value::Object(o) => o
+            .get("repos")
+            .and_then(|r| r.as_array())
+            .cloned()
+            .unwrap_or_default(),
         _ => Vec::new(),
     };
 
@@ -263,7 +267,8 @@ fn user_repos() -> Vec<RepoSpec> {
             _ => continue,
         };
         let kind = first_str(&e, &["kind", "type"]).unwrap_or_else(|| "generic".to_string());
-        let index_url = first_str(&e, &["index_url", "indexUrl", "url", "index"]).unwrap_or_default();
+        let index_url =
+            first_str(&e, &["index_url", "indexUrl", "url", "index"]).unwrap_or_default();
         let auth = first_str(&e, &["auth", "auth_type"]).unwrap_or_else(|| "none".to_string());
         let token = first_str(&e, &["token", "api_key", "apikey"]).unwrap_or_default();
         let cookie = first_str(&e, &["cookie"]).unwrap_or_default();
@@ -272,7 +277,8 @@ fn user_repos() -> Vec<RepoSpec> {
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
         let name = first_str(&e, &["name"]).unwrap_or_else(|| id.clone());
-        let note = first_str(&e, &["note"]).unwrap_or_else(|| "Repo definido por el usuario.".to_string());
+        let note =
+            first_str(&e, &["note"]).unwrap_or_else(|| "Repo definido por el usuario.".to_string());
 
         let index_urls: Vec<String> = if index_url.is_empty() {
             Vec::new()
@@ -429,16 +435,35 @@ fn normalize_entry(raw: &Value, base_url: &str) -> Option<Value> {
     if !raw.is_object() {
         return None;
     }
-    let package = first_str(raw, &["packageName", "package", "package_id", "packageId", "appId"])?;
-    let version_name =
-        first_str(raw, &["versionName", "version_name", "version", "versionLabel"]).unwrap_or_default();
-    let version_code = first_i64(raw, &["versionCode", "version_code", "versioncode"]).unwrap_or(-1);
+    let package = first_str(
+        raw,
+        &["packageName", "package", "package_id", "packageId", "appId"],
+    )?;
+    let version_name = first_str(
+        raw,
+        &["versionName", "version_name", "version", "versionLabel"],
+    )
+    .unwrap_or_default();
+    let version_code =
+        first_i64(raw, &["versionCode", "version_code", "versioncode"]).unwrap_or(-1);
     let apk_name = first_str(raw, &["apkName", "apk_name", "fileName", "filename"]);
-    let explicit_url = first_str(raw, &["url", "apk_url", "apkUrl", "downloadUrl", "download_url"]);
-    let sha256 = valid_sha256(first_str(raw, &["hash", "sha256", "sha_256", "sha256sum", "checksum"]));
+    let explicit_url = first_str(
+        raw,
+        &["url", "apk_url", "apkUrl", "downloadUrl", "download_url"],
+    );
+    let sha256 = valid_sha256(first_str(
+        raw,
+        &["hash", "sha256", "sha_256", "sha256sum", "checksum"],
+    ));
     let size = first_i64(raw, &["size", "sizeBytes", "fileSize", "file_size"]).unwrap_or(0);
-    let added_raw = first_str(raw, &["addedDate", "added_date", "added", "addedTime", "published"]);
-    let added_epoch = first_i64(raw, &["addedDate", "added_date", "added", "addedTime", "timestamp"]);
+    let added_raw = first_str(
+        raw,
+        &["addedDate", "added_date", "added", "addedTime", "published"],
+    );
+    let added_epoch = first_i64(
+        raw,
+        &["addedDate", "added_date", "added", "addedTime", "timestamp"],
+    );
 
     let added_date = match added_epoch {
         Some(ms) if ms > 0 => epoch_ms_to_date(ms),
@@ -561,7 +586,8 @@ fn now_secs() -> u64 {
 /// Escribe un fichero de forma atómica (escribe a `.tmp` y renombra).
 fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("no se pudo crear {}: {}", parent.display(), e))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("no se pudo crear {}: {}", parent.display(), e))?;
     }
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, text).map_err(|e| format!("no se pudo escribir {}: {}", tmp.display(), e))?;
@@ -628,7 +654,12 @@ fn apply_auth<B>(req: ureq::RequestBuilder<B>, spec: &RepoSpec) -> ureq::Request
 /// Devuelve `(status, bytes)`.  Un 4xx/5xx NO es un error de ureq (viene
 /// como `Err(StatusCode)`), se traduce a `Ok((status, vacío))` para poder
 ///Diagnostics: "HTTP 403" en vez de un error genérico.
-fn http_get_bytes(url: &str, spec: &RepoSpec, max_bytes: u64, timeout: Duration) -> Result<(u16, Vec<u8>), String> {
+fn http_get_bytes(
+    url: &str,
+    spec: &RepoSpec,
+    max_bytes: u64,
+    timeout: Duration,
+) -> Result<(u16, Vec<u8>), String> {
     let agent = http_agent(timeout, Duration::from_secs(CONNECT_TIMEOUT_SECS));
     let req = apply_auth(agent.get(url), spec);
     match req.call() {
@@ -651,7 +682,12 @@ fn http_get_bytes(url: &str, spec: &RepoSpec, max_bytes: u64, timeout: Duration)
 ///
 /// Devuelve el número de bytes escritos.  Si algo falla, el fichero parcial
 /// se borra: nunca dejamos un `.apk` a medias.
-fn http_download_to_file(url: &str, spec: &RepoSpec, dest: &Path, max_bytes: u64) -> Result<u64, String> {
+fn http_download_to_file(
+    url: &str,
+    spec: &RepoSpec,
+    dest: &Path,
+    max_bytes: u64,
+) -> Result<u64, String> {
     let agent = http_agent(
         Duration::from_secs(APK_TIMEOUT_SECS),
         Duration::from_secs(CONNECT_TIMEOUT_SECS),
@@ -666,8 +702,13 @@ fn http_download_to_file(url: &str, spec: &RepoSpec, dest: &Path, max_bytes: u64
     if !(200..300).contains(&status) {
         return Err(format!("HTTP {}", status));
     }
-    let mut reader = resp.into_body().into_with_config().limit(max_bytes).reader();
-    let file = fs::File::create(dest).map_err(|e| format!("no se pudo crear {}: {}", dest.display(), e))?;
+    let mut reader = resp
+        .into_body()
+        .into_with_config()
+        .limit(max_bytes)
+        .reader();
+    let file = fs::File::create(dest)
+        .map_err(|e| format!("no se pudo crear {}: {}", dest.display(), e))?;
     let mut writer = std::io::BufWriter::new(file);
     let written = match std::io::copy(&mut reader, &mut writer) {
         Ok(n) => n,
@@ -729,7 +770,8 @@ fn normalize_installed(item: &Value) -> Option<Value> {
         return None;
     }
     let package = first_str(item, &["package", "packageName", "package_name", "id"])?;
-    let version_name = first_str(item, &["version_name", "versionName", "version"]).unwrap_or_default();
+    let version_name =
+        first_str(item, &["version_name", "versionName", "version"]).unwrap_or_default();
     let version_code = first_i64(item, &["version_code", "versionCode"]).unwrap_or(-1);
     let apk_path = first_str(item, &["apk_path", "apkPath", "path"]).unwrap_or_default();
     let sha256 = first_str(item, &["sha256", "hash"]).unwrap_or_default();
@@ -786,7 +828,10 @@ fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
             continue;
         }
         if let Some(rest) = t.strip_prefix("versionCode=") {
-            let num: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '-').collect();
+            let num: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_digit() || *c == '-')
+                .collect();
             code = num.parse::<i64>().unwrap_or(-1);
         } else if let Some(rest) = t.strip_prefix("versionName=") {
             name = rest.split_whitespace().next().unwrap_or("").to_string();
@@ -821,7 +866,8 @@ fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
 pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
     // 1) Aplanar los índices: paquete → (entrada, fuente).
     //    Si dos repos tienen la misma app, gana el de mayor versionCode.
-    let mut available: std::collections::HashMap<String, (Value, String)> = std::collections::HashMap::new();
+    let mut available: std::collections::HashMap<String, (Value, String)> =
+        std::collections::HashMap::new();
     for idx in indexes {
         let (source, list) = flatten_index(idx);
         for e in list {
@@ -923,7 +969,9 @@ pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
         let is_system = app
             .get("apk_path")
             .and_then(|v| v.as_str())
-            .map(|p| p.starts_with("/system") || p.starts_with("/vendor") || p.starts_with("/product"))
+            .map(|p| {
+                p.starts_with("/system") || p.starts_with("/vendor") || p.starts_with("/product")
+            })
             .unwrap_or(false);
         let risk = if sha256.is_empty() {
             // Sin hash no se puede verificar la integridad antes de instalar.
@@ -1037,8 +1085,14 @@ pub fn repos() -> Value {
             obj.insert("cached".into(), json!(age.is_some()));
             obj.insert("cache_age_secs".into(), json!(age));
             obj.insert("cached_count".into(), json!(count));
-            obj.insert("cache_path".into(), json!(cache_path(&r.id).to_string_lossy()));
-            obj.insert("usable".into(), json!(r.configured && !r.index_urls.is_empty()));
+            obj.insert(
+                "cache_path".into(),
+                json!(cache_path(&r.id).to_string_lossy()),
+            );
+            obj.insert(
+                "usable".into(),
+                json!(r.configured && !r.index_urls.is_empty()),
+            );
         }
         list.push(item);
     }
@@ -1087,36 +1141,38 @@ pub fn fetch_index(repo_id: &str) -> Value {
     let mut last_err = String::from("no se pudo contactar con ninguna URL");
     for url in &spec.index_urls {
         match http_get_bytes(url, &spec, MAX_INDEX_BYTES, timeout) {
-            Ok((status, bytes)) if (200..300).contains(&status) => match serde_json::from_slice::<Value>(&bytes) {
-                Ok(body) => {
-                    let packages = normalize_index(&spec, &body, url);
-                    let now = now_secs();
-                    let payload = json!({
-                        "repo": spec.id,
-                        "source_url": url,
-                        "fetched_at": now,
-                        "timestamp": crate::util_text::format_iso8601(now),
-                        "count": packages.len(),
-                        "packages": packages,
-                    });
-                    let _ = write_cache(&spec.id, &payload);
-                    return json!({
-                        "ok": true,
-                        "repo": spec.id,
-                        "count": packages.len(),
-                        "packages": packages,
-                        "stale": false,
-                        "fetched_at": now,
-                        "timestamp": crate::util_text::format_iso8601(now),
-                        "source_url": url,
-                        "cache_path": cache_path(&spec.id).to_string_lossy(),
-                        "error": Value::Null,
-                    });
+            Ok((status, bytes)) if (200..300).contains(&status) => {
+                match serde_json::from_slice::<Value>(&bytes) {
+                    Ok(body) => {
+                        let packages = normalize_index(&spec, &body, url);
+                        let now = now_secs();
+                        let payload = json!({
+                            "repo": spec.id,
+                            "source_url": url,
+                            "fetched_at": now,
+                            "timestamp": crate::util_text::format_iso8601(now),
+                            "count": packages.len(),
+                            "packages": packages,
+                        });
+                        let _ = write_cache(&spec.id, &payload);
+                        return json!({
+                            "ok": true,
+                            "repo": spec.id,
+                            "count": packages.len(),
+                            "packages": packages,
+                            "stale": false,
+                            "fetched_at": now,
+                            "timestamp": crate::util_text::format_iso8601(now),
+                            "source_url": url,
+                            "cache_path": cache_path(&spec.id).to_string_lossy(),
+                            "error": Value::Null,
+                        });
+                    }
+                    Err(e) => {
+                        last_err = format!("JSON inválido en {}: {}", url, e);
+                    }
                 }
-                Err(e) => {
-                    last_err = format!("JSON inválido en {}: {}", url, e);
-                }
-            },
+            }
             Ok((status, _)) => {
                 last_err = format!("HTTP {} en {}", status, url);
             }
@@ -1128,7 +1184,11 @@ pub fn fetch_index(repo_id: &str) -> Value {
 
     // Sin red: caché (si la hay).
     if let Some(cached) = read_cache(&spec.id) {
-        let packages = cached.get("packages").and_then(|p| p.as_array()).cloned().unwrap_or_default();
+        let packages = cached
+            .get("packages")
+            .and_then(|p| p.as_array())
+            .cloned()
+            .unwrap_or_default();
         let count = packages.len();
         return json!({
             "ok": true,
@@ -1227,7 +1287,10 @@ pub fn plan(sources: Option<Vec<String>>) -> Value {
         obj.insert("sources".into(), json!(used));
         obj.insert("errors".into(), json!(errors));
         obj.insert("generated_at".into(), json!(now_secs()));
-        obj.insert("timestamp".into(), json!(crate::util_text::format_iso8601(now_secs())));
+        obj.insert(
+            "timestamp".into(),
+            json!(crate::util_text::format_iso8601(now_secs())),
+        );
     }
     save_last_plan(&plan);
     plan
@@ -1341,7 +1404,12 @@ pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
 ///
 /// Función aparte (y sin red) para poder testearla: si el hash NO cuadra, el
 /// fichero se BORRA y se devuelve el error.
-fn finalize_download(tmp_path: &Path, final_path: &Path, expected_sha256: &str, downloaded: u64) -> Value {
+fn finalize_download(
+    tmp_path: &Path,
+    final_path: &Path,
+    expected_sha256: &str,
+    downloaded: u64,
+) -> Value {
     let (digest, size) = match sha256_file(tmp_path) {
         Ok(v) => v,
         Err(e) => {
@@ -1462,7 +1530,10 @@ pub fn apply(package: &str, apk_path: &str, confirm: bool) -> Value {
     // `-r` reemplaza la versión instalada, `-g` concede todos los permisos en
     // tiempo de instalación.  La ruta va entrecomillada (sh_quote) para que
     // ningún nombre de fichero pueda inyectar comandos.
-    let cmd = format!("pm install -r -g {}", crate::android::sh_quote(&path.to_string_lossy()));
+    let cmd = format!(
+        "pm install -r -g {}",
+        crate::android::sh_quote(&path.to_string_lossy())
+    );
     let res = crate::android::root_exec(&cmd, 300_000, 64 * 1024);
     let ok = res.code == Some(0) && !res.timed_out;
 
@@ -1489,7 +1560,11 @@ pub fn apply(package: &str, apk_path: &str, confirm: bool) -> Value {
 /// actualizaciones pendientes y último plan.
 pub fn status() -> Value {
     let catalog = repos();
-    let repos_list = catalog.get("repos").and_then(|r| r.as_array()).cloned().unwrap_or_default();
+    let repos_list = catalog
+        .get("repos")
+        .and_then(|r| r.as_array())
+        .cloned()
+        .unwrap_or_default();
 
     // Edad del último índice (el más reciente entre todas las fuentes).
     let mut ages: Vec<u64> = repos_list
@@ -1564,7 +1639,11 @@ pub fn watch_once() -> Value {
         let res = fetch_index(&id);
         let ok = res.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
         if ok {
-            let packages = res.get("packages").and_then(|p| p.as_array()).cloned().unwrap_or_default();
+            let packages = res
+                .get("packages")
+                .and_then(|p| p.as_array())
+                .cloned()
+                .unwrap_or_default();
             fetched.push(json!({
                 "repo": id,
                 "ok": true,
@@ -1576,7 +1655,10 @@ pub fn watch_once() -> Value {
                 "packages": packages,
             }));
         } else {
-            let err = res.get("error").cloned().unwrap_or(json!("error desconocido"));
+            let err = res
+                .get("error")
+                .cloned()
+                .unwrap_or(json!("error desconocido"));
             errors.push(json!({ "repo": id, "error": err }));
             fetched.push(json!({ "repo": id, "ok": false, "error": err }));
         }
@@ -1588,7 +1670,10 @@ pub fn watch_once() -> Value {
         obj.insert("sources".into(), json!(fetched));
         obj.insert("errors".into(), json!(errors));
         obj.insert("generated_at".into(), json!(now_secs()));
-        obj.insert("timestamp".into(), json!(crate::util_text::format_iso8601(now_secs())));
+        obj.insert(
+            "timestamp".into(),
+            json!(crate::util_text::format_iso8601(now_secs())),
+        );
     }
     save_last_plan(&plan);
 
@@ -1889,8 +1974,7 @@ pub fn remote_adb(enable: bool, confirm: bool, allow_from: &str) -> Value {
 
     let res = crate::android::root_exec(&cmd, 45_000, 4096);
     let out = res.combined();
-    let ok = res.code == Some(0)
-        && (out.contains("ENABLED:") || out.contains("DISABLED:"));
+    let ok = res.code == Some(0) && (out.contains("ENABLED:") || out.contains("DISABLED:"));
     let mut status = adb_status();
     if let Some(obj) = status.as_object_mut() {
         obj.insert("ok".into(), json!(ok));
@@ -2028,8 +2112,14 @@ mod tests {
         assert_eq!(entries.len(), 2, "la entrada sin paquete se descarta");
         assert_eq!(entries[0]["version_code"], -1, "versión desconocida = -1");
         assert_eq!(entries[0]["apk_url"], "");
-        assert_eq!(entries[1]["version_code"], 42, "el versionCode en texto se parsea");
-        assert_eq!(entries[1]["sha256"], "", "un hash que no es SHA-256 se descarta");
+        assert_eq!(
+            entries[1]["version_code"], 42,
+            "el versionCode en texto se parsea"
+        );
+        assert_eq!(
+            entries[1]["sha256"], "",
+            "un hash que no es SHA-256 se descarta"
+        );
     }
 
     // (b) DETECCIÓN DE ACTUALIZACIÓN ----------------------------------
@@ -2076,7 +2166,10 @@ mod tests {
         assert_eq!(plan["updatable"], 0);
         assert_eq!(plan["updates"].as_array().unwrap().len(), 0);
         assert_eq!(plan["blocked"], 0);
-        assert_eq!(plan["total"], 1, "la app se evaluó, pero no hay nada que hacer");
+        assert_eq!(
+            plan["total"], 1,
+            "la app se evaluó, pero no hay nada que hacer"
+        );
     }
 
     // (d) DOWNGRADE -> RIESGO ALTO -----------------------------------
@@ -2099,7 +2192,10 @@ mod tests {
         assert_eq!(u["blocked"], true);
         assert!(u["reason"].as_str().unwrap().contains("downgrade"));
         assert_eq!(plan["blocked"], 1);
-        assert_eq!(plan["updatable"], 0, "un downgrade NO es una actualización accionable");
+        assert_eq!(
+            plan["updatable"], 0,
+            "un downgrade NO es una actualización accionable"
+        );
     }
 
     // (e) PLAN VACÍO SIN DATOS ----------------------------------------
@@ -2125,7 +2221,11 @@ mod tests {
     fn gana_el_repo_con_la_version_mas_alta() {
         let spec = repo_fdummy();
         let fdroid = normaliza(&fdroid_index_sintetico(), &spec, &spec.index_urls[0]);
-        let obtainium = normaliza(&obtainium_index_sintetico(), &spec, "https://host/index.json");
+        let obtainium = normaliza(
+            &obtainium_index_sintetico(),
+            &spec,
+            "https://host/index.json",
+        );
         let indexes = vec![
             json!({ "source": "fdroid", "packages": fdroid }),
             json!({ "source": "obtainium", "packages": obtainium }),
@@ -2138,14 +2238,21 @@ mod tests {
         let plan = build_plan(&installed, &indexes);
         assert_eq!(plan["updatable"], 1);
         let u = &plan["updates"][0];
-        assert_eq!(u["source"], "obtainium", "gana el repo con el versionCode más alto");
+        assert_eq!(
+            u["source"], "obtainium",
+            "gana el repo con el versionCode más alto"
+        );
         assert_eq!(u["available_version_code"], 10900);
     }
 
     #[test]
     fn una_app_sin_hash_nunca_es_de_riesgo_bajo() {
         let spec = repo_fdummy();
-        let entries = normaliza(&obtainium_index_sintetico(), &spec, "https://host/index.json");
+        let entries = normaliza(
+            &obtainium_index_sintetico(),
+            &spec,
+            "https://host/index.json",
+        );
         let installed = vec![json!({
             "package": "org.fdroid.fdroid",
             "version_name": "0.108.0",
@@ -2161,19 +2268,31 @@ mod tests {
         let catalogo = repos();
         let lista = catalogo["repos"].as_array().unwrap();
         assert!(!lista.is_empty());
-        let fdroid = lista.iter().find(|r| r["id"] == "fdroid").expect("F-Droid debe estar");
+        let fdroid = lista
+            .iter()
+            .find(|r| r["id"] == "fdroid")
+            .expect("F-Droid debe estar");
         assert_eq!(fdroid["kind"], "fdroid");
         assert_eq!(fdroid["auth"], "none");
         assert_eq!(fdroid["direct_download"], true);
-        assert!(fdroid["index_url"].as_str().unwrap().contains("index-v1.json"));
+        assert!(fdroid["index_url"]
+            .as_str()
+            .unwrap()
+            .contains("index-v1.json"));
 
         // Play: sin endpoint inventado y explicado.
-        let play = lista.iter().find(|r| r["id"] == "play").expect("Play debe estar");
+        let play = lista
+            .iter()
+            .find(|r| r["id"] == "play")
+            .expect("Play debe estar");
         assert_eq!(play["kind"], "play");
         assert_eq!(play["index_url"], "");
         assert_eq!(play["configured"], false);
         assert_eq!(play["direct_download"], false);
-        assert!(play["note"].as_str().unwrap().contains("NO ofrece API pública"));
+        assert!(play["note"]
+            .as_str()
+            .unwrap()
+            .contains("NO ofrece API pública"));
     }
 
     #[test]
@@ -2216,7 +2335,10 @@ mod tests {
         assert_eq!(r["ok"], false);
         assert_eq!(r["verified"], false);
         assert!(r["error"].as_str().unwrap().contains("SHA-256"));
-        assert!(!tmp.exists(), "el fichero con hash incorrecto debe borrarse");
+        assert!(
+            !tmp.exists(),
+            "el fichero con hash incorrecto debe borrarse"
+        );
         assert!(!final_path.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2236,7 +2358,10 @@ mod tests {
         assert_eq!(r["ok"], true);
         assert_eq!(r["verified"], true);
         assert_eq!(r["sha256"], digest.as_str());
-        assert!(final_path.exists(), "el APK verificado debe quedarse en su sitio");
+        assert!(
+            final_path.exists(),
+            "el APK verificado debe quedarse en su sitio"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2310,7 +2435,4 @@ mod tests {
     }
 
     // ── Despliegue y ADB remoto ───────────────────────────────────────
-
-
-
 }

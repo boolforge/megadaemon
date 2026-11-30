@@ -122,8 +122,8 @@ pub fn constantes_del_bloque(b: &Block) -> BTreeMap<String, u64> {
                     vals.remove(ins.op0());
                 }
             }
-            "cmp" | "test" | "jmp" | "je" | "jne" | "jz" | "jnz" | "jg" | "jge" | "jl"
-            | "jle" | "ja" | "jae" | "jb" | "jbe" => {}
+            "cmp" | "test" | "jmp" | "je" | "jne" | "jz" | "jnz" | "jg" | "jge" | "jl" | "jle"
+            | "ja" | "jae" | "jb" | "jbe" => {}
             _ => {
                 // Cualquier otra escritura invalida el valor conocido.
                 vals.remove(ins.op0());
@@ -306,7 +306,10 @@ pub fn plegar(cfg: &Cfg) -> (Cfg, Vec<Opaco>) {
     let ops = detectar_opacos(cfg);
     let mut bloques = Vec::with_capacity(cfg.blocks.len());
     for b in &cfg.blocks {
-        match ops.iter().find(|o| o.addr == b.ins.last().map(|i| i.addr).unwrap_or(0)) {
+        match ops
+            .iter()
+            .find(|o| o.addr == b.ins.last().map(|i| i.addr).unwrap_or(0))
+        {
             Some(o) => bloques.push(plegar_bloque(b, o)),
             None => bloques.push(b.clone()),
         }

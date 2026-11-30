@@ -272,8 +272,8 @@ pub fn listar_drive_recursivo(
                 let txt: String = String::from_utf8_lossy(&body).chars().take(200).collect();
                 return Err(format!("Drive devolvió {status}: {txt}"));
             }
-            let v: serde_json::Value =
-                serde_json::from_slice(&body).map_err(|e| format!("respuesta de Drive ilegible: {e}"))?;
+            let v: serde_json::Value = serde_json::from_slice(&body)
+                .map_err(|e| format!("respuesta de Drive ilegible: {e}"))?;
             if let Some(files) = v.get("files").and_then(|f| f.as_array()) {
                 for f in files {
                     let nombre = f
@@ -359,21 +359,54 @@ mod tests {
             clasificar("com.foo.bar.dat (SM-G998B) (id-2026)", None),
             ClaseBackup::SwiftData
         );
-        assert_eq!(clasificar("com.foo.bar.app (SM-G998B)", None), ClaseBackup::SwiftApk);
-        assert_eq!(clasificar("com.foo.bar.extra (SM-G998B)", None), ClaseBackup::SwiftExtra);
-        assert_eq!(clasificar("com.foo.bar.splits (SM-G998B)", None), ClaseBackup::SwiftSplits);
-        assert_eq!(clasificar("com.foo.bar.extdat (SM-G998B)", None), ClaseBackup::SwiftExternal);
-        assert_eq!(clasificar("com.foo.bar.med (SM-G998B)", None), ClaseBackup::SwiftMedia);
-        assert_eq!(clasificar("v3.1.2.cls (SM-G998B)", None), ClaseBackup::SwiftCallsSms);
-        assert_eq!(clasificar("v3.1.2.msg (SM-G998B)", None), ClaseBackup::SwiftCallsSms);
-        assert_eq!(clasificar("1624728450496.wal", None), ClaseBackup::SwiftWalls);
-        assert_eq!(clasificar("wifi_networks.wfi", None), ClaseBackup::SwiftWifi);
+        assert_eq!(
+            clasificar("com.foo.bar.app (SM-G998B)", None),
+            ClaseBackup::SwiftApk
+        );
+        assert_eq!(
+            clasificar("com.foo.bar.extra (SM-G998B)", None),
+            ClaseBackup::SwiftExtra
+        );
+        assert_eq!(
+            clasificar("com.foo.bar.splits (SM-G998B)", None),
+            ClaseBackup::SwiftSplits
+        );
+        assert_eq!(
+            clasificar("com.foo.bar.extdat (SM-G998B)", None),
+            ClaseBackup::SwiftExternal
+        );
+        assert_eq!(
+            clasificar("com.foo.bar.med (SM-G998B)", None),
+            ClaseBackup::SwiftMedia
+        );
+        assert_eq!(
+            clasificar("v3.1.2.cls (SM-G998B)", None),
+            ClaseBackup::SwiftCallsSms
+        );
+        assert_eq!(
+            clasificar("v3.1.2.msg (SM-G998B)", None),
+            ClaseBackup::SwiftCallsSms
+        );
+        assert_eq!(
+            clasificar("1624728450496.wal", None),
+            ClaseBackup::SwiftWalls
+        );
+        assert_eq!(
+            clasificar("wifi_networks.wfi", None),
+            ClaseBackup::SwiftWifi
+        );
     }
 
     #[test]
     fn clasifica_titanium_por_extension() {
-        assert_eq!(clasificar("com.foo.bar.tar", None), ClaseBackup::TitaniumTar);
-        assert_eq!(clasificar("com.foo.bar.tib", None), ClaseBackup::TitaniumTar);
+        assert_eq!(
+            clasificar("com.foo.bar.tar", None),
+            ClaseBackup::TitaniumTar
+        );
+        assert_eq!(
+            clasificar("com.foo.bar.tib", None),
+            ClaseBackup::TitaniumTar
+        );
     }
 
     #[test]

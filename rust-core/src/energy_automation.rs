@@ -336,7 +336,11 @@ pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision
         reasons.push(format!(
             "XtremeBS {} detectado (daemon {}) → la política lo respeta",
             snap.xbs.version.clone().unwrap_or_else(|| "?".into()),
-            if snap.xbs.daemon_running { "vivo" } else { "parado" }
+            if snap.xbs.daemon_running {
+                "vivo"
+            } else {
+                "parado"
+            }
         ));
     }
 
@@ -477,11 +481,26 @@ pub fn profile_from_json(v: &Value) -> Result<Profile, String> {
     Ok(Profile {
         name: name.to_string(),
         enabled: v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(true),
-        charge_limit_pct: v.get("charge_limit_pct").and_then(|x| x.as_u64()).map(|x| x as u8),
-        charge_start_pct: v.get("charge_start_pct").and_then(|x| x.as_u64()).map(|x| x as u8),
-        thermal_limit_c: v.get("thermal_limit_c").and_then(|x| x.as_f64()).map(|x| x as f32),
-        heavy_allowed: v.get("heavy_allowed").and_then(|x| x.as_bool()).unwrap_or(true),
-        max_cpu_percent: v.get("max_cpu_percent").and_then(|x| x.as_u64()).map(|x| x as u8),
+        charge_limit_pct: v
+            .get("charge_limit_pct")
+            .and_then(|x| x.as_u64())
+            .map(|x| x as u8),
+        charge_start_pct: v
+            .get("charge_start_pct")
+            .and_then(|x| x.as_u64())
+            .map(|x| x as u8),
+        thermal_limit_c: v
+            .get("thermal_limit_c")
+            .and_then(|x| x.as_f64())
+            .map(|x| x as f32),
+        heavy_allowed: v
+            .get("heavy_allowed")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(true),
+        max_cpu_percent: v
+            .get("max_cpu_percent")
+            .and_then(|x| x.as_u64())
+            .map(|x| x as u8),
         source: v
             .get("source")
             .and_then(|x| x.as_str())
@@ -504,7 +523,10 @@ pub fn load_profiles(path: &str) -> Vec<Profile> {
         .cloned()
         .or_else(|| v.as_array().cloned())
         .unwrap_or_default();
-    let user: Vec<Profile> = arr.iter().filter_map(|p| profile_from_json(p).ok()).collect();
+    let user: Vec<Profile> = arr
+        .iter()
+        .filter_map(|p| profile_from_json(p).ok())
+        .collect();
     if user.is_empty() {
         builtin_profiles()
     } else {
@@ -520,8 +542,11 @@ pub fn save_profiles(path: &str, profiles: &[Profile]) -> Result<(), String> {
         "version": 1,
         "profiles": profiles.iter().map(profile_to_json).collect::<Vec<_>>(),
     });
-    std::fs::write(path, serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())
+    std::fs::write(
+        path,
+        serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
 }
 
 // ========================================================================= //
@@ -600,14 +625,20 @@ mod tests {
     fn el_tope_de_carga_corta_la_carga() {
         let ps = builtin_profiles();
         let d = decide(&snap(85, true, 30.0), &ps, "viaje");
-        assert!(d.actions.iter().any(|a| matches!(a, EnergyAction::StopCharging)));
+        assert!(d
+            .actions
+            .iter()
+            .any(|a| matches!(a, EnergyAction::StopCharging)));
     }
 
     #[test]
     fn por_debajo_del_minimo_se_deja_de_cargar() {
         let ps = builtin_profiles();
         let d = decide(&snap(20, true, 30.0), &ps, "conservacion");
-        assert!(d.actions.iter().any(|a| matches!(a, EnergyAction::StopCharging)));
+        assert!(d
+            .actions
+            .iter()
+            .any(|a| matches!(a, EnergyAction::StopCharging)));
     }
 
     #[test]

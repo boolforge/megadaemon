@@ -36,7 +36,11 @@ pub fn parse_aob_pattern(pat_str: &str) -> Result<Vec<PatternByte>, String> {
     Ok(tokens)
 }
 
-pub fn scan_pattern(data: &[u8], pat_str: &str, max_matches: usize) -> Result<PatternResult, String> {
+pub fn scan_pattern(
+    data: &[u8],
+    pat_str: &str,
+    max_matches: usize,
+) -> Result<PatternResult, String> {
     let pattern = parse_aob_pattern(pat_str)?;
     let pat_len = pattern.len();
     if pat_len > data.len() {

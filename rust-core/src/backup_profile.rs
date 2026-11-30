@@ -509,10 +509,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
     let mut warnings: Vec<String> = Vec::new();
     let mut packages: Vec<String> = Vec::new();
 
-    let data_user = first_existing(&[
-        &format!("{root}/data/user/0"),
-        &format!("{root}/data/data"),
-    ]);
+    let data_user = first_existing(&[&format!("{root}/data/user/0"), &format!("{root}/data/data")]);
     if data_user.is_none() {
         warnings.push(
             "no se encuentra /data/user/0: sin root el sandbox de las apps es \
@@ -539,7 +536,12 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
                 continue;
             }
             let mut files = Vec::new();
-            collect_files(&base, &format!("profile/apps/{pkg}/shared_prefs"), &mut files, 0);
+            collect_files(
+                &base,
+                &format!("profile/apps/{pkg}/shared_prefs"),
+                &mut files,
+                0,
+            );
             for (rel, path) in files {
                 push_entry(
                     &mut entries,
@@ -642,8 +644,14 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
     // 3) Certificados.
     if buckets.contains(&Bucket::Certificates) {
         for (dir, rel) in [
-            (format!("{root}/data/misc/keychain"), "profile/certs/keychain"),
-            (format!("{root}/data/misc/keystore"), "profile/certs/keystore"),
+            (
+                format!("{root}/data/misc/keychain"),
+                "profile/certs/keychain",
+            ),
+            (
+                format!("{root}/data/misc/keystore"),
+                "profile/certs/keystore",
+            ),
         ] {
             let mut files = Vec::new();
             collect_files(Path::new(&dir), rel, &mut files, 0);
@@ -708,15 +716,15 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
                                     && p.file_name()
                                         .map(|n| {
                                             let n = n.to_string_lossy().to_string();
-                                            n.ends_with(".default") || n.ends_with(".default-release")
+                                            n.ends_with(".default")
+                                                || n.ends_with(".default-release")
                                         })
                                         .unwrap_or(false)
                             })
                             .collect();
                         profiles.sort();
                         for prof in profiles {
-                            let fname =
-                                prof.file_name().unwrap().to_string_lossy().to_string();
+                            let fname = prof.file_name().unwrap().to_string_lossy().to_string();
                             let full = prof.join(rel);
                             let r = format!("profile/browser/{}/{}/{}", spec.package, fname, rel);
                             if full.is_file() {

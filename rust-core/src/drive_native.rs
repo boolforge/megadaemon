@@ -211,7 +211,10 @@ pub fn upload_file(
             match upload_agent()
                 .put(&session)
                 .header(ak2, av2)
-                .header("Content-Range", format!("bytes {}-{}/{}", offset, end, size))
+                .header(
+                    "Content-Range",
+                    format!("bytes {}-{}/{}", offset, end, size),
+                )
                 .header("Content-Length", got.to_string())
                 .send(&buf[..got])
             {
@@ -246,7 +249,10 @@ pub fn upload_file(
                         backoff_with_jitter(attempt);
                         continue;
                     }
-                    return Err(format!("subir trozo en {} devolvió {}: {}", offset, st, txt));
+                    return Err(format!(
+                        "subir trozo en {} devolvió {}: {}",
+                        offset, st, txt
+                    ));
                 }
                 Err(e) if attempt < 4 => {
                     chunk_err = format!("subir trozo en {}: {}", offset, e);
@@ -275,14 +281,21 @@ pub fn upload_file(
 }
 
 /// Busca el id de un fichero por nombre (respaldo si la API no lo devolvió).
-fn find_by_name(name: &str, target: &DriveTarget, state_dir: Option<&str>) -> Result<String, String> {
+fn find_by_name(
+    name: &str,
+    target: &DriveTarget,
+    state_dir: Option<&str>,
+) -> Result<String, String> {
     let mut url = format!(
         "{}?supportsAllDrives=true&fields=files(id,name,size)&q=name%20%3D%20%27{}%27%20and%20trashed%20%3D%20false",
         crate::drive_client::DRIVE_API,
         name.replace(' ', "%20").replace('\'', "%27")
     );
     if !target.folder_id.is_empty() {
-        url.push_str(&format!("&q%20%3D%20%27%27%20in%20parents%20%3D%20%27{}%27", target.folder_id));
+        url.push_str(&format!(
+            "&q%20%3D%20%27%27%20in%20parents%20%3D%20%27{}%27",
+            target.folder_id
+        ));
     }
     let (ak, av) = google_auth::auth_header(state_dir)?;
     let resp = agent()
@@ -397,11 +410,7 @@ fn ruta_parcial(dest: &Path) -> PathBuf {
 /// * se compara con el `Content-Length` que declara el servidor: si no
 ///   cuadra, la descarga está truncada ⇒ error y el destino no se toca;
 /// * el destino anterior se conserva íntegro si algo falla.
-pub fn download_file(
-    file_id: &str,
-    dest: &Path,
-    state_dir: Option<&str>,
-) -> Result<u64, String> {
+pub fn download_file(file_id: &str, dest: &Path, state_dir: Option<&str>) -> Result<u64, String> {
     let url = format!(
         "{}/{}?alt=media&supportsAllDrives=true",
         crate::drive_client::DRIVE_API,
@@ -434,11 +443,11 @@ pub fn download_file(
     let parcial = ruta_parcial(dest);
     if let Some(dir) = parcial.parent() {
         if !dir.as_os_str().is_empty() {
-            std::fs::create_dir_all(dir)
-                .map_err(|e| format!("crear {}: {}", dir.display(), e))?;
+            std::fs::create_dir_all(dir).map_err(|e| format!("crear {}: {}", dir.display(), e))?;
         }
     }
-    let mut out = File::create(&parcial).map_err(|e| format!("crear {}: {}", parcial.display(), e))?;
+    let mut out =
+        File::create(&parcial).map_err(|e| format!("crear {}: {}", parcial.display(), e))?;
     let mut total = 0u64;
     let mut buf = vec![0u8; 256 * 1024];
     loop {
@@ -550,7 +559,10 @@ pub fn ensure_folder(
         meta["parents"] = json!([parent_id]);
     }
     let (ak2, av2) = google_auth::auth_header(state_dir)?;
-    let create_url = format!("{}?supportsAllDrives=true&fields=id", crate::drive_client::DRIVE_API);
+    let create_url = format!(
+        "{}?supportsAllDrives=true&fields=id",
+        crate::drive_client::DRIVE_API
+    );
     let resp2 = ag
         .post(&create_url)
         .header(ak2, av2)
@@ -697,7 +709,12 @@ pub fn upload_dir_parallel(
                 "eta_secs": eta_s.round() as u64,
                 "errors": err_count,
             });
-            if std::fs::write(&tmp, serde_json::to_string_pretty(&payload).unwrap_or_default()).is_ok() {
+            if std::fs::write(
+                &tmp,
+                serde_json::to_string_pretty(&payload).unwrap_or_default(),
+            )
+            .is_ok()
+            {
                 let _ = std::fs::rename(&tmp, &p);
             }
         }
@@ -818,11 +835,7 @@ mod tests {
     use super::*;
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!(
-            "md_dn_{}_{}",
-            tag,
-            std::process::id()
-        ));
+        let d = std::env::temp_dir().join(format!("md_dn_{}_{}", tag, std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -858,13 +871,7 @@ mod tests {
 
     #[test]
     fn subir_un_directorio_que_no_existe_falla_con_mensaje_util() {
-        let e = upload_path(
-            Path::new("/no/existe/esto"),
-            "x.zip",
-            "",
-            None,
-        )
-        .unwrap_err();
+        let e = upload_path(Path::new("/no/existe/esto"), "x.zip", "", None).unwrap_err();
         assert!(!e.is_empty());
     }
 }

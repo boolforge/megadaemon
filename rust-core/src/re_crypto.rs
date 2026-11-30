@@ -276,9 +276,7 @@ pub fn buscar_patron(datos: &[u8], patron: &[u8]) -> Option<usize> {
     if patron.is_empty() || patron.len() > datos.len() {
         return None;
     }
-    datos
-        .windows(patron.len())
-        .position(|w| w == patron)
+    datos.windows(patron.len()).position(|w| w == patron)
 }
 
 /// Detecta **cadenas cifradas** en un bloque de datos.
@@ -393,7 +391,13 @@ fn claves_candidatas(datos: &[u8], k: usize) -> Option<Vec<Vec<u8>>> {
     if k == 0 || datos.len() < k * 2 {
         return None;
     }
-    let top = if k <= 3 { 12usize } else if k == 4 { 8 } else { 1 };
+    let top = if k <= 3 {
+        12usize
+    } else if k == 4 {
+        8
+    } else {
+        1
+    };
     let mut por_pos: Vec<Vec<(usize, u8)>> = Vec::with_capacity(k);
     for pos in 0..k {
         let mut scored: Vec<(usize, u8)> = Vec::new();
@@ -458,10 +462,46 @@ fn claves_candidatas(datos: &[u8], k: usize) -> Option<Vec<Vec<u8>>> {
 
 /// Palabras tecnicas que delatan una cadena real (no un gibberish imprimible).
 pub const DICCIONARIO: &[&str] = &[
-    "api", "key", "secret", "token", "http", "https", "user", "pass", "password", "model",
-    "gemini", "claude", "gpt", "openai", "anthropic", "google", "server", "client", "config",
-    "error", "debug", "version", "name", "type", "value", "data", "file", "path", "url", "port",
-    "host", "login", "auth", "bearer", "header", "request", "response", "json", "proto", "id",
+    "api",
+    "key",
+    "secret",
+    "token",
+    "http",
+    "https",
+    "user",
+    "pass",
+    "password",
+    "model",
+    "gemini",
+    "claude",
+    "gpt",
+    "openai",
+    "anthropic",
+    "google",
+    "server",
+    "client",
+    "config",
+    "error",
+    "debug",
+    "version",
+    "name",
+    "type",
+    "value",
+    "data",
+    "file",
+    "path",
+    "url",
+    "port",
+    "host",
+    "login",
+    "auth",
+    "bearer",
+    "header",
+    "request",
+    "response",
+    "json",
+    "proto",
+    "id",
 ];
 
 /// Calidad de un texto como cadena: imprimible + palabras del diccionario +
@@ -492,9 +532,30 @@ pub fn es_caracter_de_texto(b: u8) -> bool {
     b.is_ascii_alphanumeric()
         || matches!(
             b,
-            b' ' | b'.' | b'_' | b'-' | b':' | b'/' | b'\\' | b'=' | b'?' | b'&' | b'%'
-                | b'#' | b'@' | b',' | b';' | b'(' | b')' | b'[' | b']' | b'{' | b'}' | b'+'
-                | b'\'' | b'"' | b'!'
+            b' ' | b'.'
+                | b'_'
+                | b'-'
+                | b':'
+                | b'/'
+                | b'\\'
+                | b'='
+                | b'?'
+                | b'&'
+                | b'%'
+                | b'#'
+                | b'@'
+                | b','
+                | b';'
+                | b'('
+                | b')'
+                | b'['
+                | b']'
+                | b'{'
+                | b'}'
+                | b'+'
+                | b'\''
+                | b'"'
+                | b'!'
         )
 }
 
@@ -583,9 +644,7 @@ mod tests {
             ins,
             flow: Flow::Fallthrough,
         };
-        let cfg = Cfg {
-            blocks: vec![b],
-        };
+        let cfg = Cfg { blocks: vec![b] };
         // El binario "real" contiene la constante descifrada en claro.
         let real = (0xdeadbeefu32 ^ 0x0f0f0f0fu32).to_le_bytes();
         let mut datos = vec![0u8; 16];

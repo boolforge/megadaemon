@@ -154,7 +154,10 @@ fn main() -> ExitCode {
                 println!("{}", tasks_json(&store, now(), limit));
             } else {
                 let tasks = store.list_tasks(&filter).unwrap_or_default();
-                println!("{:<24} {:<10} {:<14} {:<6} {}", "id", "estado", "dueno", "prio", "titulo");
+                println!(
+                    "{:<24} {:<10} {:<14} {:<6} {}",
+                    "id", "estado", "dueno", "prio", "titulo"
+                );
                 for t in &tasks {
                     println!(
                         "{:<24} {:<10} {:<14} {:<6} {}",
@@ -322,7 +325,8 @@ fn main() -> ExitCode {
                 if dry {
                     warns.push(format!("legacy-sqlite {} (no migrado: dry-run)", l));
                 } else {
-                    let r = migrate_legacy_sqlite(&mut store, Path::new(&l), now()).unwrap_or_default();
+                    let r =
+                        migrate_legacy_sqlite(&mut store, Path::new(&l), now()).unwrap_or_default();
                     inserted += r.inserted as u64;
                     skipped += r.skipped as u64;
                     deps += r.deps as u64;
@@ -341,11 +345,7 @@ fn main() -> ExitCode {
             println!("{}", out);
         }
         "snapshot" => {
-            let out = arg("--out").unwrap_or_else(|| {
-                dir.join(SNAPSHOT_FILE)
-                    .display()
-                    .to_string()
-            });
+            let out = arg("--out").unwrap_or_else(|| dir.join(SNAPSHOT_FILE).display().to_string());
             match store.snapshot_to(Path::new(&out)) {
                 Ok(()) => println!("{}", out),
                 Err(e) => return die(&format!("error: {}", e)),

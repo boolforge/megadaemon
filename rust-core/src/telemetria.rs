@@ -157,8 +157,11 @@ fn clasificar_interfaz(iface: &str) -> &'static str {
     let i = iface.to_ascii_lowercase();
     if i.starts_with("wlan") || i.starts_with("wifi") {
         "wifi"
-    } else if i.starts_with("rmnet") || i.starts_with("ccmni") || i.starts_with("ppp")
-        || i.starts_with("wwan") || i.starts_with("cdma")
+    } else if i.starts_with("rmnet")
+        || i.starts_with("ccmni")
+        || i.starts_with("ppp")
+        || i.starts_with("wwan")
+        || i.starts_with("cdma")
     {
         "movil"
     } else if i.starts_with("eth") {
@@ -225,8 +228,15 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
         let Some((k, resto)) = linea.split_once(':') else {
             continue;
         };
-        if ["MemTotal", "MemAvailable", "MemFree", "Cached", "SwapTotal", "SwapFree"]
-            .contains(&k.trim())
+        if [
+            "MemTotal",
+            "MemAvailable",
+            "MemFree",
+            "Cached",
+            "SwapTotal",
+            "SwapFree",
+        ]
+        .contains(&k.trim())
         {
             let kb: u64 = resto
                 .trim()
@@ -252,7 +262,10 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
         "load15": cargas.get(2).copied().unwrap_or(0.0),
     });
     v["uptime_seg"] = json!(leer(sd.as_deref(), "/proc/uptime")
-        .and_then(|s| s.split_whitespace().next().and_then(|x| x.parse::<f64>().ok()))
+        .and_then(|s| s
+            .split_whitespace()
+            .next()
+            .and_then(|x| x.parse::<f64>().ok()))
         .map(|x| x as u64)
         .unwrap_or(0));
 
@@ -307,10 +320,7 @@ fn resumen_instrumentacion(state_dir: Option<&str>) -> Value {
     // El NDJSON de los hooks vive en la caché de la app instrumentada; se
     // buscan las candidatas conocidas (el UID va en el nombre).
     let mut candidatas: Vec<PathBuf> = Vec::new();
-    for base in [
-        "/data/user/0/com.agy/cache",
-        "/data/data/com.agy/cache",
-    ] {
+    for base in ["/data/user/0/com.agy/cache", "/data/data/com.agy/cache"] {
         if let Ok(rd) = std::fs::read_dir(base) {
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().to_string();
@@ -322,9 +332,10 @@ fn resumen_instrumentacion(state_dir: Option<&str>) -> Value {
     }
     let mut out = serde_json::Map::new();
     out.insert("candidatas".to_string(), json!(candidatas.len()));
-    if let Some(p) = candidatas.iter().max_by_key(|p| {
-        std::fs::metadata(p).and_then(|m| m.modified()).ok()
-    }) {
+    if let Some(p) = candidatas
+        .iter()
+        .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+    {
         let bytes = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
         let texto = std::fs::read_to_string(p).unwrap_or_default();
         let lineas = texto.lines().count();
@@ -349,9 +360,7 @@ fn resumen_instrumentacion(state_dir: Option<&str>) -> Value {
 /// Sólo URLs, puertos y hashes: **nunca** claves ni tokens.
 pub fn datos_conexion(state_dir: Option<&str>) -> Value {
     let sd = state_dir.map(|s| s.to_string());
-    let base = sd
-        .clone()
-        .unwrap_or_else(|| crate::state_dir::state_dir());
+    let base = sd.clone().unwrap_or_else(|| crate::state_dir::state_dir());
     let canal = crate::channel::read_channel_json(sd.as_deref()).unwrap_or(Value::Null);
 
     let quick = canal
@@ -377,7 +386,10 @@ pub fn datos_conexion(state_dir: Option<&str>) -> Value {
             let t = txt.trim();
             if !t.is_empty() {
                 claves.insert(
-                    p.file_name().unwrap_or_default().to_string_lossy().to_string(),
+                    p.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string(),
                     json!({"sha16": sha16_real(t), "bytes": t.len()}),
                 );
             }
@@ -406,9 +418,7 @@ pub fn datos_conexion(state_dir: Option<&str>) -> Value {
 /// (`sonda_tunel`), porque requiere red y no debe fallar el diagnóstico local.
 pub fn estado_listo(state_dir: Option<&str>) -> Value {
     let sd = state_dir.map(|s| s.to_string());
-    let base = sd
-        .clone()
-        .unwrap_or_else(|| crate::state_dir::state_dir());
+    let base = sd.clone().unwrap_or_else(|| crate::state_dir::state_dir());
 
     let binarios = [
         "/data/adb/megadaemon/megadaemon-core",
@@ -468,12 +478,10 @@ pub fn escribir_local(v: &Value, state_dir: Option<&str>) -> Result<(PathBuf, Pa
     std::fs::create_dir_all(&dir).map_err(|e| format!("crear {}: {e}", dir.display()))?;
     let json_p = dir.join(ULTIMO_JSON);
     let md_p = dir.join(ULTIMO_MD);
-    std::fs::write(
-        &json_p,
-        serde_json::to_vec_pretty(v).unwrap_or_default(),
-    )
-    .map_err(|e| format!("escribir {}: {e}", json_p.display()))?;
-    std::fs::write(&md_p, a_markdown(v)).map_err(|e| format!("escribir {}: {e}", md_p.display()))?;
+    std::fs::write(&json_p, serde_json::to_vec_pretty(v).unwrap_or_default())
+        .map_err(|e| format!("escribir {}: {e}", json_p.display()))?;
+    std::fs::write(&md_p, a_markdown(v))
+        .map_err(|e| format!("escribir {}: {e}", md_p.display()))?;
     Ok((json_p, md_p))
 }
 
@@ -487,7 +495,10 @@ pub fn a_markdown(v: &Value) -> String {
         v["build"].as_str().unwrap_or("?")
     ));
     if let Some(c) = v["bateria"]["capacidad_pct"].as_u64() {
-        s.push_str(&format!("- batería: {c} % ({})\n", v["bateria"]["estado"].as_str().unwrap_or("?")));
+        s.push_str(&format!(
+            "- batería: {c} % ({})\n",
+            v["bateria"]["estado"].as_str().unwrap_or("?")
+        ));
     }
     s.push_str(&format!(
         "- carga (1m): {}\n",
@@ -523,16 +534,20 @@ pub fn publicar(state_dir: Option<&str>) -> Result<Value, String> {
     let v = recoger(sd.as_deref());
     let (json_p, md_p) = escribir_local(&v, sd.as_deref())?;
 
-    let base = sd
-        .clone()
-        .unwrap_or_else(|| crate::state_dir::state_dir());
+    let base = sd.clone().unwrap_or_else(|| crate::state_dir::state_dir());
     let vfs = format!("{CARPETA_VFS}/{}", nodo());
     let stamp = v["ts"].as_u64().unwrap_or(0);
 
-    let j = crate::drive_vfs::write_local_file(&json_p, &vfs, &format!("t-{stamp}.json"), sd.as_deref())
-        .map_err(|e| format!("subir json a Drive: {e}"))?;
-    let m = crate::drive_vfs::write_local_file(&md_p, &vfs, &format!("t-{stamp}.md"), sd.as_deref())
-        .map_err(|e| format!("subir md a Drive: {e}"))?;
+    let j = crate::drive_vfs::write_local_file(
+        &json_p,
+        &vfs,
+        &format!("t-{stamp}.json"),
+        sd.as_deref(),
+    )
+    .map_err(|e| format!("subir json a Drive: {e}"))?;
+    let m =
+        crate::drive_vfs::write_local_file(&md_p, &vfs, &format!("t-{stamp}.md"), sd.as_deref())
+            .map_err(|e| format!("subir md a Drive: {e}"))?;
 
     // Índice local: el último estado, sin listar la carpeta.
     let dir = dir_local(sd.as_deref());
@@ -608,13 +623,11 @@ pub fn subir_artefacto(
     if !p.exists() {
         return Err(format!("no existe: {ruta}"));
     }
-    let nombre = nombre
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| {
-            p.file_name()
-                .map(|f| f.to_string_lossy().to_string())
-                .unwrap_or_else(|| "artefacto.bin".to_string())
-        });
+    let nombre = nombre.map(|s| s.to_string()).unwrap_or_else(|| {
+        p.file_name()
+            .map(|f| f.to_string_lossy().to_string())
+            .unwrap_or_else(|| "artefacto.bin".to_string())
+    });
     let vfs = carpeta
         .map(|c| c.to_string())
         .unwrap_or_else(|| format!("{CARPETA_VFS}/{}", nodo()));
@@ -724,8 +737,16 @@ pub fn dispatch(args: &Value) -> Value {
             if r.is_empty() {
                 json!({"ok": false, "error": "falta la ruta del artefacto"})
             } else {
-                let opt_n = if nombre.is_empty() { None } else { Some(nombre.as_str()) };
-                let opt_c = if carpeta.is_empty() { None } else { Some(carpeta.as_str()) };
+                let opt_n = if nombre.is_empty() {
+                    None
+                } else {
+                    Some(nombre.as_str())
+                };
+                let opt_c = if carpeta.is_empty() {
+                    None
+                } else {
+                    Some(carpeta.as_str())
+                };
                 match subir_artefacto(&r, opt_n, opt_c, None) {
                     Ok(v) => v,
                     Err(e) => json!({"ok": false, "error": e}),

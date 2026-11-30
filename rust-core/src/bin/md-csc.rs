@@ -54,37 +54,35 @@ fn main() {
     let csc = csc.or_else(active_csc).unwrap_or_else(|| "AMO".to_string());
 
     match modo.as_str() {
-        "list" => {
-            match read_csc_xml(&csc) {
-                Ok((xml, fuente)) => {
-                    let feats = list_features(&xml);
-                    if json {
-                        println!(
-                            "{}",
-                            serde_json::json!({
-                                "csc": csc,
-                                "fichero": fuente.display().to_string(),
-                                "features": feats,
-                            })
-                        );
-                    } else {
-                        println!("CSC: {csc} | fichero: {}", fuente.display());
-                        println!("features CscFeature_*: {}", feats.len());
-                        for f in &feats {
-                            println!("  {:58} = {}", f.name, f.value);
-                        }
-                    }
-                    let cs = carriers();
-                    if !cs.is_empty() {
-                        println!("carriers presentes: {}", cs.join(", "));
+        "list" => match read_csc_xml(&csc) {
+            Ok((xml, fuente)) => {
+                let feats = list_features(&xml);
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "csc": csc,
+                            "fichero": fuente.display().to_string(),
+                            "features": feats,
+                        })
+                    );
+                } else {
+                    println!("CSC: {csc} | fichero: {}", fuente.display());
+                    println!("features CscFeature_*: {}", feats.len());
+                    for f in &feats {
+                        println!("  {:58} = {}", f.name, f.value);
                     }
                 }
-                Err(e) => {
-                    eprintln!("ERROR: {e}");
-                    std::process::exit(1);
+                let cs = carriers();
+                if !cs.is_empty() {
+                    println!("carriers presentes: {}", cs.join(", "));
                 }
             }
-        }
+            Err(e) => {
+                eprintln!("ERROR: {e}");
+                std::process::exit(1);
+            }
+        },
         "set" => {
             let Some(valor) = valor else {
                 eprintln!("ERROR: falta el valor.  uso: megadaemon-core csc set <valor>");
@@ -124,7 +122,10 @@ fn main() {
             if json {
                 println!("{}", serde_json::to_string(&rows).unwrap_or_default());
             } else {
-                println!("{:<8} {:>8}  {:<44} {}", "CSC", "features", "grabacion", "legible");
+                println!(
+                    "{:<8} {:>8}  {:<44} {}",
+                    "CSC", "features", "grabacion", "legible"
+                );
                 for r in &rows {
                     println!(
                         "{:<8} {:>8}  {:<44} {}",
@@ -136,24 +137,22 @@ fn main() {
                 }
             }
         }
-        "inventory" => {
-            match megadaemon_core::csc_patch::inventory(&csc) {
-                Ok(rows) => {
-                    if json {
-                        println!("{}", serde_json::to_string(&rows).unwrap_or_default());
-                    } else {
-                        println!("inventario del CSC {csc}: {} ficheros", rows.len());
-                        for r in &rows {
-                            println!("  {:<70} {}", r.file_path, r.file_size);
-                        }
+        "inventory" => match megadaemon_core::csc_patch::inventory(&csc) {
+            Ok(rows) => {
+                if json {
+                    println!("{}", serde_json::to_string(&rows).unwrap_or_default());
+                } else {
+                    println!("inventario del CSC {csc}: {} ficheros", rows.len());
+                    for r in &rows {
+                        println!("  {:<70} {}", r.file_path, r.file_size);
                     }
                 }
-                Err(e) => {
-                    eprintln!("ERROR: {e}");
-                    std::process::exit(1);
-                }
             }
-        }
+            Err(e) => {
+                eprintln!("ERROR: {e}");
+                std::process::exit(1);
+            }
+        },
         "rutas" => {
             for p in xml_candidates(&csc) {
                 println!("{}", p.display());

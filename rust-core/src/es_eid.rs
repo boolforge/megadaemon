@@ -164,7 +164,11 @@ pub fn encode_apdu(cla: u8, ins: u8, p1: u8, p2: u8, data: &[u8], le: Option<u8>
 
 /// Builds the canonical DNIe (DNI Electrónico) ISO-7816-4 APDU sequence for
 /// selecting the PKCS#15 app, verifying the user PIN, and computing a SHA-256 DigestInfo signature.
-pub fn dnie_sign_apdu_sequence(pin: &str, key_ref: u8, sha256_digest: &[u8; 32]) -> Vec<DnieApduFrame> {
+pub fn dnie_sign_apdu_sequence(
+    pin: &str,
+    key_ref: u8,
+    sha256_digest: &[u8; 32],
+) -> Vec<DnieApduFrame> {
     let mut frames = Vec::new();
 
     // 1. SELECT MF / PKCS#15 AID (`00 A4 04 00 Lc AID`)

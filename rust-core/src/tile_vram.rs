@@ -75,7 +75,11 @@ fn build_palette(mode: &str, file_data: &[u8], pal_offset: usize) -> Vec<[u8; 3]
                 } else {
                     255
                 };
-                let b = if i < 192 { (i / 2) as u8 } else { ((i - 192) * 4) as u8 };
+                let b = if i < 192 {
+                    (i / 2) as u8
+                } else {
+                    ((i - 192) * 4) as u8
+                };
                 pal[i] = [r, g, b];
             }
         }
@@ -240,7 +244,11 @@ pub fn render_vram_bmp(
                     _ => {
                         // Default 4bpp_linear (Sega MD / Sega CD / GBA / PS1 TIM)
                         let b = data[base + py * 4 + (px / 2)];
-                        let ci = if px % 2 == 0 { (b >> 4) & 0x0F } else { b & 0x0F } as usize;
+                        let ci = if px % 2 == 0 {
+                            (b >> 4) & 0x0F
+                        } else {
+                            b & 0x0F
+                        } as usize;
                         let mapped = if palette_mode == "sega_cram_9bit"
                             || palette_mode == "ps1_clut_15bit"
                             || palette_mode == "cga_cyber"

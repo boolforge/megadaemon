@@ -78,7 +78,11 @@ fn la_bandeja_recibe_y_consume_eventos() {
     let dir = std::env::temp_dir().join("md_test_bridge_inbox");
     let _ = std::fs::remove_dir_all(&dir);
     let d = dir.to_str().unwrap();
-    inbox_write(d, &serde_json::json!({"ts": 1000, "kind": "boot_completed"})).unwrap();
+    inbox_write(
+        d,
+        &serde_json::json!({"ts": 1000, "kind": "boot_completed"}),
+    )
+    .unwrap();
     let leidos = inbox_read(d);
     assert_eq!(leidos.len(), 1);
     assert_eq!(leidos[0]["kind"], serde_json::json!("boot_completed"));

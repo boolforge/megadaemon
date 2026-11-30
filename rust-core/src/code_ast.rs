@@ -33,7 +33,12 @@ pub struct AstReport {
     pub errors: Vec<AstSyntaxError>,
 }
 
-fn collect_symbols_and_errors(node: Node<'_>, src: &[u8], symbols: &mut Vec<AstSymbol>, errors: &mut Vec<AstSyntaxError>) {
+fn collect_symbols_and_errors(
+    node: Node<'_>,
+    src: &[u8],
+    symbols: &mut Vec<AstSymbol>,
+    errors: &mut Vec<AstSyntaxError>,
+) {
     if node.is_error() || node.is_missing() {
         let start = node.start_position();
         let end = node.end_position();
@@ -92,7 +97,12 @@ pub fn analyze_rust_source(source: &str) -> Result<AstReport, String> {
         .ok_or_else(|| "tree-sitter failed to produce syntax tree".to_string())?;
     let mut symbols = Vec::new();
     let mut errors = Vec::new();
-    collect_symbols_and_errors(tree.root_node(), source.as_bytes(), &mut symbols, &mut errors);
+    collect_symbols_and_errors(
+        tree.root_node(),
+        source.as_bytes(),
+        &mut symbols,
+        &mut errors,
+    );
     Ok(AstReport {
         ok: errors.is_empty(),
         language: "rust".to_string(),
@@ -107,10 +117,13 @@ pub fn analyze_rust_source(source: &str) -> Result<AstReport, String> {
 pub fn analyze_file(path: &Path) -> Result<AstReport, String> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     if ext != "rs" {
-        return Err(format!("unsupported AST extension '.{}' (supported: .rs)", ext));
+        return Err(format!(
+            "unsupported AST extension '.{}' (supported: .rs)",
+            ext
+        ));
     }
-    let src = std::fs::read_to_string(path)
-        .map_err(|e| format!("read {}: {}", path.display(), e))?;
+    let src =
+        std::fs::read_to_string(path).map_err(|e| format!("read {}: {}", path.display(), e))?;
     analyze_rust_source(&src)
 }
 
@@ -129,8 +142,14 @@ mod tests {
         let rep = analyze_rust_source(valid).unwrap();
         assert!(rep.ok);
         assert_eq!(rep.error_count, 0);
-        assert!(rep.symbols.iter().any(|s| s.kind == "struct" && s.name == "Engine"));
-        assert!(rep.symbols.iter().any(|s| s.kind == "function" && s.name == "start"));
+        assert!(rep
+            .symbols
+            .iter()
+            .any(|s| s.kind == "struct" && s.name == "Engine"));
+        assert!(rep
+            .symbols
+            .iter()
+            .any(|s| s.kind == "function" && s.name == "start"));
 
         let broken = "pub fn broken( { let x = ; }";
         let bad = analyze_rust_source(broken).unwrap();

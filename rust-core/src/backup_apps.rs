@@ -37,8 +37,8 @@ use crate::backup_crypto::{self, ChunkCipher, KdfMethod, KdfParams, ManifestEntr
 // El manifiesto es parte de la API pública del motor (lo usan el CLI, el MCP
 // y los tests) ⇒ se re-exporta.
 pub use crate::backup_crypto::Manifest;
-use crate::backup_glob::glob_match;
 use crate::backup_formats::{safe_relative_path, TarStream};
+use crate::backup_glob::glob_match;
 use crate::backup_io::{apply_io_limits, loadavg_tuple};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -789,9 +789,10 @@ pub struct SealedSegment {
 /// Lee la cabecera de un contenedor.
 pub fn read_header(dir: &Path) -> Result<ContainerHeader, String> {
     let p = dir.join(CONTAINER_FILE);
-    let data = fs::read_to_string(&p).map_err(|e| format!("no se puede leer {}: {e}", p.display()))?;
-    let h: ContainerHeader =
-        serde_json::from_str(&data).map_err(|e| format!("cabecera inválida en {}: {e}", p.display()))?;
+    let data =
+        fs::read_to_string(&p).map_err(|e| format!("no se puede leer {}: {e}", p.display()))?;
+    let h: ContainerHeader = serde_json::from_str(&data)
+        .map_err(|e| format!("cabecera inválida en {}: {e}", p.display()))?;
     if h.magic != CONTAINER_MAGIC {
         return Err(format!(
             "no es un contenedor de apps: magic {:?} (se esperaba {:?})",
@@ -804,7 +805,8 @@ pub fn read_header(dir: &Path) -> Result<ContainerHeader, String> {
 /// Lee el manifiesto de un contenedor.
 pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
     let p = dir.join(MANIFEST_FILE);
-    let data = fs::read_to_string(&p).map_err(|e| format!("no se puede leer {}: {e}", p.display()))?;
+    let data =
+        fs::read_to_string(&p).map_err(|e| format!("no se puede leer {}: {e}", p.display()))?;
     serde_json::from_str(&data).map_err(|e| format!("manifiesto inválido en {}: {e}", p.display()))
 }
 
@@ -828,7 +830,11 @@ pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
 /// 32  .. marco AEAD: [u32 len][nonce 32][cifrado][etiqueta 32]
 /// ..  32 SHA-256 del texto plano
 /// ```
-pub fn seal_segment(plain: &[u8], index: u32, cipher: Option<&ChunkCipher>) -> Result<Vec<u8>, String> {
+pub fn seal_segment(
+    plain: &[u8],
+    index: u32,
+    cipher: Option<&ChunkCipher>,
+) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(SEGMENT_HEADER_LEN + plain.len() + 128);
     out.extend_from_slice(SEGMENT_MAGIC);
     out.push(SEGMENT_VERSION);
@@ -866,8 +872,7 @@ pub fn open_segment(bytes: &[u8], key: Option<&[u8]>) -> Result<(Vec<u8>, Segmen
     let plain_len = u64::from_le_bytes([
         bytes[16], bytes[17], bytes[18], bytes[19], bytes[20], bytes[21], bytes[22], bytes[23],
     ]);
-    let frame_len =
-        u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]) as usize;
+    let frame_len = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]) as usize;
     let frame_start = SEGMENT_HEADER_LEN;
     let frame_end = frame_start
         .checked_add(frame_len)
@@ -1185,8 +1190,7 @@ pub trait SegmentSink: Send {
     /// Recibe un segmento ya cerrado (cifrado y sellado).
     fn submit(&mut self, seg: &SealedSegment) -> Result<(), String>;
     /// Se llama al terminar (para subir manifiesto y cabecera).
-    fn finish(&mut self, header: &ContainerHeader, manifest: &Manifest)
-        -> Result<(), String>;
+    fn finish(&mut self, header: &ContainerHeader, manifest: &Manifest) -> Result<(), String>;
 }
 
 /// Consumidor nulo (sólo para `create` sin subida).
@@ -1196,11 +1200,7 @@ impl SegmentSink for NullSink {
     fn submit(&mut self, _seg: &SealedSegment) -> Result<(), String> {
         Ok(())
     }
-    fn finish(
-        &mut self,
-        _header: &ContainerHeader,
-        _manifest: &Manifest,
-    ) -> Result<(), String> {
+    fn finish(&mut self, _header: &ContainerHeader, _manifest: &Manifest) -> Result<(), String> {
         Ok(())
     }
 }
@@ -1557,7 +1557,10 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
     let mut resumed_from = seg_infos.len();
     let mut resumed_partial: Option<(u32, u64, Vec<ManifestEntry>)> = None;
     if let Some(p) = &journal.partial {
-        let pp = opts.out.join(SEGMENTS_DIR).join(format!("seg-{:05}.plain", p.index));
+        let pp = opts
+            .out
+            .join(SEGMENTS_DIR)
+            .join(format!("seg-{:05}.plain", p.index));
         if pp.exists() {
             for e in &p.entries {
                 skipped.insert(e.path.clone(), ());
@@ -1619,8 +1622,15 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
                 .unwrap_or(0),
             backup_crypto::unix_mode(&md),
         );
-        let sha = match writer.add_file(&src.inside, &src.package, &src.source, &full, size, mtime, mode)
-        {
+        let sha = match writer.add_file(
+            &src.inside,
+            &src.package,
+            &src.source,
+            &full,
+            size,
+            mtime,
+            mode,
+        ) {
             Ok(sha) => sha,
             Err(e) => {
                 // Un fichero que desaparece o cambia mientras se copia se salta
@@ -1832,7 +1842,8 @@ fn write_key_file(
         "master_key_hex": backup_crypto::hex(master),
     });
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("no se puede crear {}: {e}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("no se puede crear {}: {e}", parent.display()))?;
     }
     fs::write(path, serde_json::to_vec_pretty(&obj).unwrap_or_default())
         .map_err(|e| format!("no se puede escribir {}: {e}", path.display()))?;
@@ -1856,8 +1867,10 @@ pub fn read_key_file(path: &Path) -> Result<Vec<u8>, String> {
             path.display()
         ));
     }
-    let data = fs::read_to_string(path).map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
-    let v: Value = serde_json::from_str(&data).map_err(|e| format!("fichero de claves inválido: {e}"))?;
+    let data = fs::read_to_string(path)
+        .map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
+    let v: Value =
+        serde_json::from_str(&data).map_err(|e| format!("fichero de claves inválido: {e}"))?;
     let hexkey = v
         .get("master_key_hex")
         .and_then(|k| k.as_str())
@@ -1949,7 +1962,8 @@ impl<'a> SegmentWriter<'a> {
         // Cabecera tar (con nombre largo).
         let header = tar_header_long(inside, size, mode | 0o400, mtime);
         let mut h = Sha256::new();
-        let mut f = File::open(full).map_err(|e| format!("no se puede abrir {}: {e}", full.display()))?;
+        let mut f =
+            File::open(full).map_err(|e| format!("no se puede abrir {}: {e}", full.display()))?;
         let mut buf = vec![0u8; 256 * 1024];
         let mut total = 0u64;
         if !self.dry_run {
@@ -1992,7 +2006,11 @@ impl<'a> SegmentWriter<'a> {
                 .map_err(|e| format!("no se puede escribir el relleno: {e}"))?;
         }
         self.plain_len += 512 + size + pad as u64;
-        let sha = h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let sha = h
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
         self.pending_entries.push(ManifestEntry {
             path: inside.to_string(),
             package: package.to_string(),
@@ -2091,12 +2109,16 @@ impl<'a> SegmentWriter<'a> {
             // había rotado justo el segmento (caso normal: el panic tumbaba
             // el backup entero y se perdían los segmentos ya subida).
             let p = self.plain_path();
-            let f = File::create(&p).map_err(|e| format!("no se puede crear {}: {e}", p.display()))?;
+            let f =
+                File::create(&p).map_err(|e| format!("no se puede crear {}: {e}", p.display()))?;
             self.plain = Some(f);
             self.plain_len = 0;
         }
         {
-            let w = self.plain.as_mut().ok_or("el segmento en curso se perdió")?;
+            let w = self
+                .plain
+                .as_mut()
+                .ok_or("el segmento en curso se perdió")?;
             w.write_all(&[0u8; 1024])
                 .map_err(|e| format!("no se puede escribir el fin del tar: {e}"))?;
             w.flush().ok();
@@ -2198,9 +2220,10 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
                 written: 0,
             };
             if let Err(e) = tar.copy_data(&mut sink) {
-                report
-                    .mismatches
-                    .push(format!("no se puede leer el contenido de {}: {e}", entry.name));
+                report.mismatches.push(format!(
+                    "no se puede leer el contenido de {}: {e}",
+                    entry.name
+                ));
                 break;
             }
         }
@@ -2215,9 +2238,10 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
         match by_path.get(entry.name.as_str()) {
             Some(m) => {
                 if m.sha256 != sha {
-                    report
-                        .mismatches
-                        .push(format!("{}: manifiesto {} ≠ calculado {sha}", entry.name, m.sha256));
+                    report.mismatches.push(format!(
+                        "{}: manifiesto {} ≠ calculado {sha}",
+                        entry.name, m.sha256
+                    ));
                 }
                 if m.size != current_size {
                     report.mismatches.push(format!(
@@ -2393,11 +2417,13 @@ pub fn restore(opts: &RestoreOptions) -> Result<RestoreReport, String> {
         // Se escribe en un temporal y se **verifica el SHA-256 antes** de
         // ponerlo en su sitio: un fichero corrupto no llega al destino.
         if let Some(parent) = dest.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("no se puede crear {}: {e}", parent.display()))?;
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("no se puede crear {}: {e}", parent.display()))?;
         }
         let tmp = dest.with_extension("mdbtmp");
         {
-            let mut f = File::create(&tmp).map_err(|e| format!("no se puede crear {}: {e}", tmp.display()))?;
+            let mut f = File::create(&tmp)
+                .map_err(|e| format!("no se puede crear {}: {e}", tmp.display()))?;
             let mut hasher = Sha256::new();
             let mut hw = HashingWriter {
                 inner: Some(&mut f),
@@ -2713,7 +2739,10 @@ pub fn upload_file_chunked_hashed(
             let r = crate::drive_native::upload_agent()
                 .put(&session)
                 .header(ak2, av2)
-                .header("Content-Range", format!("bytes {}-{}/{}", offset, end, size))
+                .header(
+                    "Content-Range",
+                    format!("bytes {}-{}/{}", offset, end, size),
+                )
                 .header("Content-Length", got.to_string())
                 .send(&buf[..got]);
             match r {
@@ -2722,7 +2751,11 @@ pub fn upload_file_chunked_hashed(
                     let body = resp.into_body().read_to_vec().unwrap_or_default();
                     // 308 = "Resume Incomplete": el trozo se ha guardado
                     // pero el fichero aún no está completo ⇒ NO es un error.
-                    let chunk_ok = if last { st == 200 || st == 201 } else { st == 308 || st == 200 || st == 201 };
+                    let chunk_ok = if last {
+                        st == 200 || st == 201
+                    } else {
+                        st == 308 || st == 200 || st == 201
+                    };
                     if chunk_ok {
                         if last {
                             if let Ok(j) = serde_json::from_slice::<Value>(&body) {
@@ -2790,7 +2823,11 @@ pub fn upload_file_chunked_hashed(
 }
 
 /// Busca el id de un fichero de Drive por nombre (respaldo).
-fn find_drive_file_by_name(name: &str, folder_id: &str, state_dir: Option<&str>) -> Result<String, String> {
+fn find_drive_file_by_name(
+    name: &str,
+    folder_id: &str,
+    state_dir: Option<&str>,
+) -> Result<String, String> {
     let q = format!(
         "name = '{}' and trashed = false{}",
         name.replace('\'', "\\'"),
@@ -2857,9 +2894,21 @@ pub fn list_drive_files(
     let mut out = Vec::new();
     if let Some(files) = j.get("files").and_then(|f| f.as_array()) {
         for f in files {
-            let id = f.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let nm = f.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let sz = f.get("size").and_then(|v| v.as_str()).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+            let id = f
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let nm = f
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let sz = f
+                .get("size")
+                .and_then(|v| v.as_str())
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
             if !id.is_empty() && !nm.is_empty() {
                 out.push((id, nm, sz));
             }
@@ -2908,10 +2957,13 @@ pub fn fetch_from_drive(
     let t0 = Instant::now();
     let files = list_drive_files(folder_id, name, state_dir)?;
     if files.is_empty() {
-        return Err(format!("no hay ningún fichero '{name}' en la carpeta {folder_id}"));
+        return Err(format!(
+            "no hay ningún fichero '{name}' en la carpeta {folder_id}"
+        ));
     }
     let segs_dir = dest.join(SEGMENTS_DIR);
-    fs::create_dir_all(&segs_dir).map_err(|e| format!("no se puede crear {}: {e}", segs_dir.display()))?;
+    fs::create_dir_all(&segs_dir)
+        .map_err(|e| format!("no se puede crear {}: {e}", segs_dir.display()))?;
 
     let mut report = FetchReport {
         folder_id: folder_id.to_string(),
@@ -2944,7 +2996,8 @@ pub fn fetch_from_drive(
         // Ficha de trozos (si está).
         let side_name = format!("{fname}.chunks.json");
         if let Some((sid, _, _)) = files.iter().find(|(_, n, _)| *n == side_name) {
-            let tmp = std::env::temp_dir().join(format!("md-fetch-{}-{digits}", std::process::id()));
+            let tmp =
+                std::env::temp_dir().join(format!("md-fetch-{}-{digits}", std::process::id()));
             if crate::drive_native::download_file(sid, &tmp, state_dir).is_ok() {
                 if let Ok(text) = fs::read_to_string(&tmp) {
                     if let Ok(cm) = serde_json::from_str::<ChunkManifest>(&text) {
@@ -2964,7 +3017,9 @@ pub fn fetch_from_drive(
                             }
                         } else {
                             ok = false;
-                            report.mismatches.push(format!("{fname}: no se pudo trocear el fichero descargado"));
+                            report
+                                .mismatches
+                                .push(format!("{fname}: no se pudo trocear el fichero descargado"));
                         }
                     }
                 }
@@ -2996,7 +3051,9 @@ pub fn fetch_from_drive(
                 "ok": true,
             }));
         } else {
-            return Err(format!("falta '{want}' en Drive: el backup no es restaurable"));
+            return Err(format!(
+                "falta '{want}' en Drive: el backup no es restaurable"
+            ));
         }
     }
 
@@ -3004,10 +3061,14 @@ pub fn fetch_from_drive(
     if let (Ok(h), Ok(m)) = (read_header(dest), read_manifest(dest)) {
         report.manifest_ok = m.hash() == h.manifest_sha256;
         if !report.manifest_ok {
-            report.mismatches.push("el manifiesto no cuadra con la cabecera".to_string());
+            report
+                .mismatches
+                .push("el manifiesto no cuadra con la cabecera".to_string());
         }
     } else {
-        report.mismatches.push("cabecera o manifiesto ilegibles".to_string());
+        report
+            .mismatches
+            .push("cabecera o manifiesto ilegibles".to_string());
     }
     report.elapsed_ms = t0.elapsed().as_millis() as u64;
     Ok(report)
@@ -3027,7 +3088,10 @@ pub fn verify_chunks(path: &Path, chunks: &[ChunkHash]) -> Option<Vec<String>> {
             let want = left.min(buf.len() as u64) as usize;
             let n = f.read(&mut buf[..want]).ok()?;
             if n == 0 {
-                bad.push(format!("trozo {}: el fichero se acaba antes de tiempo", c.index));
+                bad.push(format!(
+                    "trozo {}: el fichero se acaba antes de tiempo",
+                    c.index
+                ));
                 break;
             }
             h.update(&buf[..n]);
@@ -3111,7 +3175,8 @@ impl DriveUploader {
             name: name.to_string(),
             container_dir: None,
             workers: workers.clamp(1, 16),
-            queue_capacity: (workers.clamp(1, 16) * 2).clamp(MIN_INFLIGHT_SEGMENTS, MAX_INFLIGHT_SEGMENTS),
+            queue_capacity: (workers.clamp(1, 16) * 2)
+                .clamp(MIN_INFLIGHT_SEGMENTS, MAX_INFLIGHT_SEGMENTS),
             chunk_bytes: DRIVE_CHUNK_MIN,
             state_dir: None,
             delete_after_upload: false,
@@ -3283,7 +3348,9 @@ impl SegmentSink for DriveUploader {
             .total_bytes
             .fetch_add(seg.info.bytes, Ordering::Relaxed);
         if self.dry_run {
-            self.stats.bytes.fetch_add(seg.info.bytes, Ordering::Relaxed);
+            self.stats
+                .bytes
+                .fetch_add(seg.info.bytes, Ordering::Relaxed);
             self.stats.segments.fetch_add(1, Ordering::Relaxed);
             let _ = self.stats.started_ms.compare_exchange(
                 0,
@@ -3302,15 +3369,12 @@ impl SegmentSink for DriveUploader {
             .map_err(|e| format!("no se puede encolar el segmento {}: {e}", seg.index))
     }
 
-    fn finish(
-        &mut self,
-        header: &ContainerHeader,
-        manifest: &Manifest,
-    ) -> Result<(), String> {
+    fn finish(&mut self, header: &ContainerHeader, manifest: &Manifest) -> Result<(), String> {
         // Cierra el canal y espera a los hilos.
         self.tx = None;
         for h in self.workers_handles.drain(..) {
-            h.join().map_err(|_| "un hilo de subida ha muerto".to_string())?;
+            h.join()
+                .map_err(|_| "un hilo de subida ha muerto".to_string())?;
         }
         if self.dry_run {
             return Ok(());

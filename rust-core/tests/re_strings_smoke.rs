@@ -68,7 +68,7 @@ fn detecta_un_elf_minimo() {
     data[4] = 2; // ELFCLASS64
     data[5] = 1; // ELFDATA2LSB
     data[6] = 1; // EV_CURRENT
-    // e_machine = EM_X86_64 (62) en little endian
+                 // e_machine = EM_X86_64 (62) en little endian
     data[18..20].copy_from_slice(&62u16.to_le_bytes());
     // Los símbolos vienen vacíos (secciones sin tabla), pero el parseo no debe fallar.
     let syms = collect_symbols(&data);

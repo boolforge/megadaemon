@@ -33,7 +33,11 @@ fn a1_huella_ausente_del_prompt_por_defecto() {
         "la huella del host vuelve al prompt del modelo: {}",
         user
     );
-    assert!(!user.contains("uid="), "la huella vuelve al prompt: {}", user);
+    assert!(
+        !user.contains("uid="),
+        "la huella vuelve al prompt: {}",
+        user
+    );
 }
 
 #[test]
@@ -44,7 +48,10 @@ fn a2_huella_es_opcional_y_explicita() {
     };
     let msgs = S::seere_messages("hola", &cfg, "es");
     let user = msgs[1]["content"].as_str().unwrap();
-    assert!(user.contains("<ENV"), "la opción --env-in-prompt debe funcionar");
+    assert!(
+        user.contains("<ENV"),
+        "la opción --env-in-prompt debe funcionar"
+    );
 }
 
 #[test]
@@ -54,7 +61,10 @@ fn a3_system_prompt_es_estatico() {
     let b = S::sys_prompt("REACT", "es");
     assert_eq!(a, b);
     assert!(!a.contains("uid="), "el system prompt lleva la huella");
-    assert!(!a.contains("/data/user"), "el system prompt lleva rutas de host");
+    assert!(
+        !a.contains("/data/user"),
+        "el system prompt lleva rutas de host"
+    );
 }
 
 // ========================================================================= //
@@ -64,14 +74,25 @@ fn a3_system_prompt_es_estatico() {
 #[test]
 fn b1_eco_de_ops_se_descarta() {
     let p = S::parse_model_output("A: $ OPS  $ shell | ? web search | W wiki search | C read file");
-    assert_eq!(p.out_type, "echo", "un eco de OPS debe clasificarse como echo");
-    assert!(p.actions.is_empty(), "el eco no debe producir acciones ejecutables");
+    assert_eq!(
+        p.out_type, "echo",
+        "un eco de OPS debe clasificarse como echo"
+    );
+    assert!(
+        p.actions.is_empty(),
+        "el eco no debe producir acciones ejecutables"
+    );
     assert!(p.echo);
 }
 
 #[test]
 fn b2_eco_simple_se_descarta() {
-    for raw in ["A: $ shell", "A: W wiki search", "A: ? web search", "A: C read file"] {
+    for raw in [
+        "A: $ shell",
+        "A: W wiki search",
+        "A: ? web search",
+        "A: C read file",
+    ] {
         let p = S::parse_model_output(raw);
         assert!(
             p.actions.is_empty(),
@@ -119,7 +140,12 @@ fn c1_cadena_de_acciones_separte() {
 fn c2_pipeline_con_opcode_repetido_se_normaliza() {
     // El modelo escribe "cat x | $ grep y": es UN pipeline, no dos acciones.
     let p = S::parse_model_output("A: $ cat /tmp/x | $ grep error");
-    assert_eq!(p.actions.len(), 1, "un pipeline no son dos acciones: {:?}", p.actions);
+    assert_eq!(
+        p.actions.len(),
+        1,
+        "un pipeline no son dos acciones: {:?}",
+        p.actions
+    );
     assert_eq!(p.actions[0].1, "cat /tmp/x | grep error");
 }
 
@@ -173,15 +199,26 @@ fn d3_sin_observaciones_un_numero_es_inventado() {
 fn d4_matching_por_limite_de_palabra() {
     // "4" NO puede estar soportado por "pid=1414".
     let ids: Vec<String> = vec![];
-    let (ok, _) = S::verify_grounding("La memoria es 4 GB", &[], "uid=0 gid=0 pid=1414", "ram", Some(&ids));
+    let (ok, _) = S::verify_grounding(
+        "La memoria es 4 GB",
+        &[],
+        "uid=0 gid=0 pid=1414",
+        "ram",
+        Some(&ids),
+    );
     assert!(!ok, "'4' no puede casar dentro de pid=1414");
 }
 
 #[test]
 fn d5_numero_con_unidad_es_dato() {
     let ids: Vec<String> = vec![];
-    let (ok, miss) = S::verify_grounding("La memoria es 5.10.144 MB", &[], "uid=0", "ram", Some(&ids));
-    assert!(!ok, "un tamaño con unidad es dato aunque no haya OBS: {:?}", miss);
+    let (ok, miss) =
+        S::verify_grounding("La memoria es 5.10.144 MB", &[], "uid=0", "ram", Some(&ids));
+    assert!(
+        !ok,
+        "un tamaño con unidad es dato aunque no haya OBS: {:?}",
+        miss
+    );
 }
 
 #[test]

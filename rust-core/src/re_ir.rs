@@ -100,9 +100,30 @@ impl Ins {
                 } else {
                     matches!(
                         m,
-                        "je" | "jne" | "jz" | "jnz" | "jg" | "jge" | "jl" | "jle" | "ja" | "jae"
-                            | "jb" | "jbe" | "js" | "jns" | "jo" | "jno" | "jp" | "jnp" | "jc"
-                            | "jnc" | "jeq" | "cbz" | "cbnz" | "tbz" | "tbnz"
+                        "je" | "jne"
+                            | "jz"
+                            | "jnz"
+                            | "jg"
+                            | "jge"
+                            | "jl"
+                            | "jle"
+                            | "ja"
+                            | "jae"
+                            | "jb"
+                            | "jbe"
+                            | "js"
+                            | "jns"
+                            | "jo"
+                            | "jno"
+                            | "jp"
+                            | "jnp"
+                            | "jc"
+                            | "jnc"
+                            | "jeq"
+                            | "cbz"
+                            | "cbnz"
+                            | "tbz"
+                            | "tbnz"
                     )
                 }
             }
@@ -478,7 +499,10 @@ fn flow_of(i: &Ins, _block: &[Ins]) -> Flow {
             }
             _ => {
                 if let Some(t) = i.target() {
-                    return Flow::Cond { target: t, cc: i.mnem.clone() };
+                    return Flow::Cond {
+                        target: t,
+                        cc: i.mnem.clone(),
+                    };
                 }
                 return Flow::Indirect { target: None };
             }
@@ -503,7 +527,10 @@ mod tests {
         let cfg = Cfg::from_ins(&ins);
         assert_eq!(cfg.blocks.len(), 3);
         assert_eq!(cfg.blocks[0].addr, 0x1000);
-        assert!(matches!(cfg.blocks[0].flow, Flow::Cond { target: 0x1020, .. }));
+        assert!(matches!(
+            cfg.blocks[0].flow,
+            Flow::Cond { target: 0x1020, .. }
+        ));
         assert_eq!(cfg.succs(&cfg.blocks[0]), vec![0x1020, 0x1008]);
     }
 

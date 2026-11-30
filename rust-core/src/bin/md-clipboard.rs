@@ -39,7 +39,14 @@ fn flag(name: &str) -> bool {
 
 /// Opciones que llevan valor detrás (para no confundirlas con posicionales).
 const OPCIONES_CON_VALOR: &[&str] = &[
-    "--state-dir", "--text", "--id", "--limit", "--interval", "--out", "--in", "--query",
+    "--state-dir",
+    "--text",
+    "--id",
+    "--limit",
+    "--interval",
+    "--out",
+    "--in",
+    "--query",
 ];
 
 /// Primer argumento posicional (el subcomando o el texto).
@@ -122,7 +129,8 @@ fn main() -> ExitCode {
     let json = flag("--json");
     let mock = flag("--mock");
     let state_dir = arg("--state-dir").unwrap_or_else(|| {
-        std::env::var("MEGADAEMON_STATE_DIR").unwrap_or_else(|_| "/data/local/tmp/megadaemon".to_string())
+        std::env::var("MEGADAEMON_STATE_DIR")
+            .unwrap_or_else(|_| "/data/local/tmp/megadaemon".to_string())
     });
 
     match sub.as_deref() {
@@ -168,7 +176,11 @@ fn main() -> ExitCode {
             } else {
                 println!(
                     "guardado{} (proveedor: {})",
-                    if aceptado { "" } else { " [no guardado: sensible]" },
+                    if aceptado {
+                        ""
+                    } else {
+                        " [no guardado: sensible]"
+                    },
                     p.nombre()
                 );
             }
@@ -219,7 +231,13 @@ fn main() -> ExitCode {
                     } else {
                         txt
                     };
-                    println!("[{}] {} {}{}", i.tipo.as_str(), &i.id[..8.min(i.id.len())], txt, resto);
+                    println!(
+                        "[{}] {} {}{}",
+                        i.tipo.as_str(),
+                        &i.id[..8.min(i.id.len())],
+                        txt,
+                        resto
+                    );
                 }
             }
             ExitCode::SUCCESS
@@ -272,7 +290,11 @@ fn main() -> ExitCode {
                             let _ = guardar(&state_dir, &h);
                             println!(
                                 "capturado{} [{}]",
-                                if sensible { " (sensible, no persistente)" } else { "" },
+                                if sensible {
+                                    " (sensible, no persistente)"
+                                } else {
+                                    ""
+                                },
                                 &t.chars().take(60).collect::<String>()
                             );
                             let _ = aceptado;
@@ -290,11 +312,11 @@ fn main() -> ExitCode {
 
         Some("export") => {
             let h = cargar(&state_dir);
-            let out = arg("--out").unwrap_or_else(|| {
-                format!("{}/clipboard-export.ndjson", state_dir)
-            });
+            let out =
+                arg("--out").unwrap_or_else(|| format!("{}/clipboard-export.ndjson", state_dir));
             let items = h.items();
-            let res = clipboard::guardar(std::path::Path::new(&out), &items, passphrase().as_deref());
+            let res =
+                clipboard::guardar(std::path::Path::new(&out), &items, passphrase().as_deref());
             match res {
                 Ok(()) => {
                     println!("exportado {} item(s) a {out}", items.len());
@@ -315,7 +337,8 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
             };
-            let items = match clipboard::cargar(std::path::Path::new(&inp), passphrase().as_deref()) {
+            let items = match clipboard::cargar(std::path::Path::new(&inp), passphrase().as_deref())
+            {
                 Ok(i) => i,
                 Err(e) => {
                     eprintln!("No se pudo importar: {e}");

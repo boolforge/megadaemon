@@ -254,11 +254,7 @@ pub fn write_url_file(state_dir: Option<&str>, name: &str, url: &str) -> std::io
 
 /// Actualiza **un** campo del `channel.json` sin perder los demás.
 /// Devuelve el JSON resultante.
-pub fn merge_channel_field(
-    state_dir: Option<&str>,
-    key: &str,
-    value: Value,
-) -> Value {
+pub fn merge_channel_field(state_dir: Option<&str>, key: &str, value: Value) -> Value {
     let mut actual = read_channel_json(state_dir).unwrap_or_else(|| json!({}));
     if !actual.is_object() {
         actual = json!({});
@@ -511,7 +507,10 @@ mod tests {
             v.get("quick").and_then(|x| x.as_str()),
             Some("https://a.trycloudflare.com")
         );
-        assert_eq!(v.get("ip_publica").and_then(|x| x.as_str()), Some("1.2.3.4"));
+        assert_eq!(
+            v.get("ip_publica").and_then(|x| x.as_str()),
+            Some("1.2.3.4")
+        );
         assert!(v.get("ts").is_some());
         let _ = fs::remove_dir_all(&d);
     }
@@ -594,11 +593,17 @@ mod tests {
     fn sin_tunnel_url_el_quick_sigue_vacio() {
         let d = dir_tmp("md_channel_test_quick3");
         let s = d.to_string_lossy().to_string();
-        fs::write(channel_path(Some(&s), CHANNEL_JSON), r#"{"ts":"2026-11-21T00:00:00Z"}"#)
-            .unwrap();
+        fs::write(
+            channel_path(Some(&s), CHANNEL_JSON),
+            r#"{"ts":"2026-11-21T00:00:00Z"}"#,
+        )
+        .unwrap();
         let v = read_channel_json(Some(&s)).unwrap();
         assert!(
-            v.get("quick").and_then(|x| x.as_str()).unwrap_or("").is_empty(),
+            v.get("quick")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .is_empty(),
             "no debe inventarse un quick: {v}"
         );
         let _ = fs::remove_dir_all(&d);

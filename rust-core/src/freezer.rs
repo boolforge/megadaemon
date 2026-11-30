@@ -62,8 +62,7 @@ pub fn validate_target(target: &str) -> Result<(), String> {
             c, SANDBOX_ROOTS
         ));
     }
-    let md = std::fs::metadata(&canonical)
-        .map_err(|e| format!("metadata: {}", e))?;
+    let md = std::fs::metadata(&canonical).map_err(|e| format!("metadata: {}", e))?;
     if !md.is_file() {
         return Err(format!("target no es un fichero regular: {}", c));
     }
@@ -93,7 +92,9 @@ fn ensure_freezer_started() -> &'static Mutex<HashMap<String, MemoryLock>> {
                     let ts = now_sec();
                     for lock in map.values_mut() {
                         if lock.active && !lock.value_bytes.is_empty() {
-                            if let Ok(mut f) = OpenOptions::new().read(true).write(true).open(&lock.target) {
+                            if let Ok(mut f) =
+                                OpenOptions::new().read(true).write(true).open(&lock.target)
+                            {
                                 if f.seek(SeekFrom::Start(lock.offset)).is_ok() {
                                     if f.write_all(&lock.value_bytes).is_ok() {
                                         let _ = f.flush();
@@ -112,17 +113,14 @@ fn ensure_freezer_started() -> &'static Mutex<HashMap<String, MemoryLock>> {
 }
 
 pub fn decode_hex_bytes(hex_str: &str) -> Result<Vec<u8>, String> {
-    let clean: String = hex_str
-        .chars()
-        .filter(|c| c.is_ascii_hexdigit())
-        .collect();
+    let clean: String = hex_str.chars().filter(|c| c.is_ascii_hexdigit()).collect();
     if clean.len() % 2 != 0 {
         return Err("Odd hex length".into());
     }
     let mut out = Vec::with_capacity(clean.len() / 2);
     for i in (0..clean.len()).step_by(2) {
-        let b = u8::from_str_radix(&clean[i..i + 2], 16)
-            .map_err(|e| format!("Invalid hex: {}", e))?;
+        let b =
+            u8::from_str_radix(&clean[i..i + 2], 16).map_err(|e| format!("Invalid hex: {}", e))?;
         out.push(b);
     }
     Ok(out)

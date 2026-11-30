@@ -387,7 +387,9 @@ fn limpiar_servicios_sobrantes(cfg: &Config, inf: &mut Informe) {
         }
         match std::fs::remove_file(&ruta) {
             Ok(()) => inf.borrados.push(ruta.display().to_string()),
-            Err(e) => inf.fallidos.push((ruta.display().to_string(), e.to_string())),
+            Err(e) => inf
+                .fallidos
+                .push((ruta.display().to_string(), e.to_string())),
         }
     }
 }

@@ -155,7 +155,13 @@ fn new_id(kind: &str) -> String {
 }
 
 /// Encola una tarea y devuelve su id.
-pub fn submit(kind: &str, payload: Value, priority: u8, deps: Vec<String>, res: Resources) -> String {
+pub fn submit(
+    kind: &str,
+    payload: Value,
+    priority: u8,
+    deps: Vec<String>,
+    res: Resources,
+) -> String {
     let t = Task {
         id: new_id(kind),
         kind: kind.to_string(),
@@ -198,7 +204,12 @@ pub fn list() -> Vec<Task> {
 
 /// Una tarea por id.
 pub fn get(id: &str) -> Option<Task> {
-    queue().lock().unwrap_or_else(|p| p.into_inner()).iter().find(|t| t.id == id).cloned()
+    queue()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .iter()
+        .find(|t| t.id == id)
+        .cloned()
 }
 
 /// Cancela una tarea pendiente.
@@ -413,11 +424,9 @@ pub fn persist() {
     // silencio.  Ahora se escribe de forma ATÓMICA (tmp + rename): el
     // fichero que hay en disco es siempre el de la última cola COMPLETA.
     let datos = serde_json::to_string_pretty(&json!({ "tasks": items })).unwrap_or_default();
-    if let Err(e) = crate::util_fs::write_atomic(
-        std::path::Path::new(&ruta),
-        datos.as_bytes(),
-        0o600,
-    ) {
+    if let Err(e) =
+        crate::util_fs::write_atomic(std::path::Path::new(&ruta), datos.as_bytes(), 0o600)
+    {
         eprintln!("[task_scheduler] no se pudo guardar la cola en {ruta}: {e}");
     }
 }
@@ -467,7 +476,11 @@ pub fn restore() -> usize {
     for it in items {
         let state = State::from_str(it["state"].as_str().unwrap_or("pending"));
         // Una tarea que quedó "running" al morir el proceso vuelve a pendiente.
-        let state = if state == State::Running { State::Pending } else { state };
+        let state = if state == State::Running {
+            State::Pending
+        } else {
+            state
+        };
         q.push(Task {
             id: it["id"].as_str().unwrap_or("").to_string(),
             kind: it["kind"].as_str().unwrap_or("").to_string(),
@@ -478,7 +491,11 @@ pub fn restore() -> usize {
             max_attempts: it["max_attempts"].as_u64().unwrap_or(2) as u32,
             deps: it["deps"]
                 .as_array()
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
                 .unwrap_or_default(),
             res: Resources::default(),
             created_at: it["created_at"].as_u64().unwrap_or(0),
@@ -580,7 +597,11 @@ pub fn merge_tasks(v: &Value) -> (usize, usize) {
                     max_attempts: it["max_attempts"].as_u64().unwrap_or(2) as u32,
                     deps: it["deps"]
                         .as_array()
-                        .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                                .collect()
+                        })
                         .unwrap_or_default(),
                     res: Resources::default(),
                     created_at: it["created_at"].as_u64().unwrap_or_else(now),
@@ -638,7 +659,11 @@ pub fn import_tasks(v: &Value) -> usize {
             max_attempts: 2,
             deps: it["deps"]
                 .as_array()
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
                 .unwrap_or_default(),
             res: Resources::default(),
             created_at: now(),
@@ -709,7 +734,13 @@ mod tests {
 
     #[test]
     fn encolar_y_listar() {
-        let id = submit("test.kind", json!({ "x": 1 }), 5, vec![], Resources::default());
+        let id = submit(
+            "test.kind",
+            json!({ "x": 1 }),
+            5,
+            vec![],
+            Resources::default(),
+        );
         assert!(!id.is_empty());
         let t = get(&id).expect("la tarea debe existir");
         assert_eq!(t.kind, "test.kind");
@@ -722,7 +753,13 @@ mod tests {
     #[test]
     fn las_dependencias_bloquean_hasta_que_se_resuelven() {
         let a = submit("test.dep_a", json!({}), 5, vec![], Resources::default());
-        let b = submit("test.dep_b", json!({}), 5, vec![a.clone()], Resources::default());
+        let b = submit(
+            "test.dep_b",
+            json!({}),
+            5,
+            vec![a.clone()],
+            Resources::default(),
+        );
         // "b" depende de "a": no es elegible hasta que "a" esté hecha.
         let q = list();
         let tb = q.iter().find(|t| t.id == b).unwrap();
@@ -752,7 +789,17 @@ mod tests {
 
     #[test]
     fn las_tareas_pesadas_se_omiten_sin_presupuesto() {
-        let id = submit("test.heavy", json!({}), 9, vec![], Resources { cpu: 3, net: false, heavy: true });
+        let id = submit(
+            "test.heavy",
+            json!({}),
+            9,
+            vec![],
+            Resources {
+                cpu: 3,
+                net: false,
+                heavy: true,
+            },
+        );
         let q = list();
         assert!(pick(&q, false, 3).is_none() || pick(&q, false, 3).unwrap() != id);
         cancel(&id);
@@ -760,9 +807,19 @@ mod tests {
 
     #[test]
     fn exportar_e_importar_reparte_tareas() {
-        let id = submit("test.export", json!({ "k": 1 }), 3, vec![], Resources::default());
+        let id = submit(
+            "test.export",
+            json!({ "k": 1 }),
+            3,
+            vec![],
+            Resources::default(),
+        );
         let exp = export_tasks("nodo-b");
-        assert!(exp["tasks"].as_array().unwrap().iter().any(|t| t["id"] == json!(id)));
+        assert!(exp["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["id"] == json!(id)));
         // El nodo receptor no duplica ids ya conocidos.
         let n = import_tasks(&exp);
         assert_eq!(n, 0, "no debe reimportar tareas ya presentes");
@@ -926,7 +983,13 @@ mod tests_migracion {
     /// pierde y otro nodo puede cogerla.
     #[test]
     fn pausar_por_cuota_deja_las_tareas_para_el_reset() {
-        let id = submit("test-cuota", json!({"x": 1}), 1, vec![], Resources::default());
+        let id = submit(
+            "test-cuota",
+            json!({"x": 1}),
+            1,
+            vec![],
+            Resources::default(),
+        );
         {
             let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
             if let Some(t) = q.iter_mut().find(|t| t.id == id) {

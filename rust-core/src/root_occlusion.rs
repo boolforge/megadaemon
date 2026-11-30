@@ -572,9 +572,7 @@ pub fn scan_apk(apk_path: &str) -> StaticScan {
     let names: Vec<String> = archive.file_names().map(|n| n.to_string()).collect();
     let dex_names: Vec<String> = names
         .iter()
-        .filter(|n| {
-            n.starts_with("classes") && n.ends_with(".dex") && !n.contains('/')
-        })
+        .filter(|n| n.starts_with("classes") && n.ends_with(".dex") && !n.contains('/'))
         .take(MAX_DEX_ANALYZED)
         .cloned()
         .collect();
@@ -723,7 +721,11 @@ pub fn launch_and_pid(pkg: &str) -> Option<u32> {
         pkg = crate::android::sh_quote(pkg)
     );
     let r = crate::android::root_exec(&cmd, PROBE_TIMEOUT_MS, 4096);
-    r.stdout.trim().split_whitespace().next().and_then(|s| s.parse().ok())
+    r.stdout
+        .trim()
+        .split_whitespace()
+        .next()
+        .and_then(|s| s.parse().ok())
 }
 
 /// Sondea lo que ve la app: montajes, ficheros visibles y props.
@@ -832,10 +834,7 @@ pub const EXEC_KEYWORDS: &[&str] = &[
 pub fn execution_test(pkg: &str) -> Value {
     let mut steps: Vec<String> = Vec::new();
     let clear = crate::android::root_exec("logcat -c 2>/dev/null", 15_000, 1024);
-    steps.push(format!(
-        "logcat -c => rc={:?}",
-        clear.code
-    ));
+    steps.push(format!("logcat -c => rc={:?}", clear.code));
     let pid = launch_and_pid(pkg);
     let start = std::time::Instant::now();
     std::thread::sleep(std::time::Duration::from_secs(EXEC_SETTLE_SECS as u64));
@@ -850,7 +849,10 @@ pub fn execution_test(pkg: &str) -> Value {
         total_lines = r.stdout.lines().count();
         for line in r.stdout.lines() {
             let low = line.to_lowercase();
-            if EXEC_KEYWORDS.iter().any(|k| low.contains(&k.to_lowercase())) {
+            if EXEC_KEYWORDS
+                .iter()
+                .any(|k| low.contains(&k.to_lowercase()))
+            {
                 hits.push(line.chars().take(220).collect());
             }
         }
@@ -969,7 +971,11 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
             mm,
             v.mounts_total.unwrap_or(0)
         ),
-        status: if v.pid.is_some() { "medido" } else { "no-medido" },
+        status: if v.pid.is_some() {
+            "medido"
+        } else {
+            "no-medido"
+        },
     });
 
     // --- /data/adb ---------------------------------------------------------
@@ -983,7 +989,11 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
              viven ahí)",
             if data_adb { "existe" } else { "NO existe" }
         ),
-        status: if v.pid.is_some() { "medido" } else { "no-medido" },
+        status: if v.pid.is_some() {
+            "medido"
+        } else {
+            "no-medido"
+        },
     });
 
     // --- props -------------------------------------------------------------
@@ -1001,7 +1011,11 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
             if tags.is_empty() { "?" } else { &tags },
             if ty.is_empty() { "?" } else { &ty }
         ),
-        status: if v.props.is_empty() { "no-medido" } else { "medido" },
+        status: if v.props.is_empty() {
+            "no-medido"
+        } else {
+            "medido"
+        },
     });
 
     // --- frameworks de hook ------------------------------------------------
@@ -1014,7 +1028,11 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
             "/data/adb {} desde la app (LSPosed vive en /data/adb/modules)",
             if lsp { "visible" } else { "oculto" }
         ),
-        status: if v.pid.is_some() { "medido" } else { "no-medido" },
+        status: if v.pid.is_some() {
+            "medido"
+        } else {
+            "no-medido"
+        },
     });
 
     // --- atestación --------------------------------------------------------
@@ -1245,7 +1263,10 @@ pub fn package_apk_path(pkg: &str) -> Option<String> {
 
 /// ¿Existe este path en el dispositivo?
 pub fn device_path_exists(path: &str) -> bool {
-    let cmd = format!("[ -e {} ] && echo 1 || echo 0", crate::android::sh_quote(path));
+    let cmd = format!(
+        "[ -e {} ] && echo 1 || echo 0",
+        crate::android::sh_quote(path)
+    );
     let r = crate::android::root_exec(&cmd, PROBE_TIMEOUT_MS, 1024);
     r.stdout.trim() == "1"
 }
@@ -1258,7 +1279,8 @@ pub fn csc_feature_live() -> Option<(String, Option<String>)> {
     let bytes = read_device_file(CSC_ACTIVE_PATH, 1 << 20)?;
     let sha = sha256_hex(&bytes);
     let (xml, _enc, _err) = crate::csc_verify::decode_csc_file(&bytes);
-    let val = xml.and_then(|x| crate::rom_migration::csc_feature_get(&x, crate::csc_verify::FEATURE));
+    let val =
+        xml.and_then(|x| crate::rom_migration::csc_feature_get(&x, crate::csc_verify::FEATURE));
     Some((sha, val))
 }
 
@@ -1308,7 +1330,10 @@ mod tests {
 
     #[test]
     fn la_consulta_de_señal_es_estable() {
-        assert_eq!(signal_by_id("su_binary").unwrap().family, SignalFamily::SuBinary);
+        assert_eq!(
+            signal_by_id("su_binary").unwrap().family,
+            SignalFamily::SuBinary
+        );
         assert_eq!(
             signal_by_id("build_props").unwrap().family,
             SignalFamily::BuildProps

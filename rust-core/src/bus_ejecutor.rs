@@ -279,7 +279,11 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     // 3) Seleccionar y ejecutar.
     let mut ejecutadas = claves_ejecutadas(state_dir);
     let mut nuevas = Vec::new();
-    let maximo = if opts.maximo == 0 { MAX_POR_CICLO } else { opts.maximo };
+    let maximo = if opts.maximo == 0 {
+        MAX_POR_CICLO
+    } else {
+        opts.maximo
+    };
 
     for carta in tablon.cartas.clone() {
         if carta.tipo != TIPO_ORDEN {
@@ -432,18 +436,34 @@ mod tests {
 
     #[test]
     fn una_orden_para_otro_nodo_no_se_ejecuta_aqui() {
-        let c = carta("orden", "otro", json!({"destino": "movil", "tool": "system_overview"}));
+        let c = carta(
+            "orden",
+            "otro",
+            json!({"destino": "movil", "tool": "system_overview"}),
+        );
         // "movil" no es este nodo (en el test el nodo es "pc").
         assert!(!es_para(&c, "pc"));
-        let d = carta("orden", "otro", json!({"destino": "pc", "tool": "system_overview"}));
+        let d = carta(
+            "orden",
+            "otro",
+            json!({"destino": "pc", "tool": "system_overview"}),
+        );
         assert!(es_para(&d, "pc"));
-        let e = carta("orden", "otro", json!({"destino": "*", "tool": "system_overview"}));
+        let e = carta(
+            "orden",
+            "otro",
+            json!({"destino": "*", "tool": "system_overview"}),
+        );
         assert!(es_para(&e, "pc"));
     }
 
     #[test]
     fn un_nodo_no_se_da_ordenes_a_si_mismo() {
-        let c = carta("orden", "pc", json!({"destino": "pc", "tool": "system_overview"}));
+        let c = carta(
+            "orden",
+            "pc",
+            json!({"destino": "pc", "tool": "system_overview"}),
+        );
         assert!(!es_para(&c, "pc"));
     }
 

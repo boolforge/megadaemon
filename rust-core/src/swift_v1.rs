@@ -82,7 +82,9 @@ impl Bloque {
 
     /// ¿Empieza por la cabecera común `01 02`?
     pub fn empieza_con_0102(&self) -> bool {
-        self.datos.len() >= 2 && self.datos[0] == CABECERA_COMUN[0] && self.datos[1] == CABECERA_COMUN[1]
+        self.datos.len() >= 2
+            && self.datos[0] == CABECERA_COMUN[0]
+            && self.datos[1] == CABECERA_COMUN[1]
     }
 
     /// Bytes de cabecera tal cual (los 2 primeros, o lo que haya).

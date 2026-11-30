@@ -77,7 +77,10 @@ pub fn known_apps() -> Vec<BridgeTarget> {
                 broadcast_action: "com.termux.RUN_COMMAND".into(),
                 component: Some("com.termux/.app.RunCommandService".into()),
                 extras: vec![
-                    ("com.termux.RUN_COMMAND_PATH".into(), "/data/local/tmp/md_bridge.sh".into()),
+                    (
+                        "com.termux.RUN_COMMAND_PATH".into(),
+                        "/data/local/tmp/md_bridge.sh".into(),
+                    ),
                     ("com.termux.RUN_COMMAND_ARGUMENTS".into(), "-f".into()),
                     ("com.termux.RUN_COMMAND_BACKGROUND".into(), "true".into()),
                     ("com.termux.RUN_COMMAND_WAIT".into(), "false".into()),
@@ -121,7 +124,9 @@ pub fn known_apps() -> Vec<BridgeTarget> {
             actions: vec![BridgeAction {
                 name: "boot".into(),
                 broadcast_action: "android.intent.action.BOOT_COMPLETED".into(),
-                component: Some("vadimerenkov.autasker/.core.presentation.reminders.BootReceiver".into()),
+                component: Some(
+                    "vadimerenkov.autasker/.core.presentation.reminders.BootReceiver".into(),
+                ),
                 extras: vec![],
                 permission: None,
                 measured: true,
@@ -230,8 +235,28 @@ pub fn quote(s: &str) -> String {
 
 /// Caracteres que rompen un comando si se cuelan sin cotizar.
 fn tiene_metacaracteres(s: &str) -> bool {
-    s.chars()
-        .any(|c| matches!(c, ';' | '|' | '&' | '`' | '$' | '>' | '<' | '\n' | '\r' | '(' | ')' | '{' | '}' | '*' | '?' | '!' | '#' | '\\'))
+    s.chars().any(|c| {
+        matches!(
+            c,
+            ';' | '|'
+                | '&'
+                | '`'
+                | '$'
+                | '>'
+                | '<'
+                | '\n'
+                | '\r'
+                | '('
+                | ')'
+                | '{'
+                | '}'
+                | '*'
+                | '?'
+                | '!'
+                | '#'
+                | '\\'
+        )
+    })
 }
 
 /// Construye el comando para lanzar una acción de un automatizador.
@@ -345,15 +370,12 @@ pub fn parse_command(s: &str) -> Result<Command, String> {
 pub fn inbox_write(dir: &str, event: &Value) -> Result<String, String> {
     let inbox = format!("{}/inbox", dir);
     std::fs::create_dir_all(&inbox).map_err(|e| e.to_string())?;
-    let ts = event
-        .get("ts")
-        .and_then(|x| x.as_i64())
-        .unwrap_or_else(|| {
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs() as i64)
-                .unwrap_or(0)
-        });
+    let ts = event.get("ts").and_then(|x| x.as_i64()).unwrap_or_else(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0)
+    });
     let path = format!("{}/{}-{:06}.json", inbox, ts, event_counter());
     std::fs::write(
         &path,
@@ -466,7 +488,10 @@ mod tests {
         let termux = t.iter().find(|x| x.package == "com.termux").unwrap();
         assert!(termux.installed);
         assert_eq!(termux.version.as_deref(), Some("0.118.0"));
-        let tasker = t.iter().find(|x| x.package == "net.dinglisch.android.tasker").unwrap();
+        let tasker = t
+            .iter()
+            .find(|x| x.package == "net.dinglisch.android.tasker")
+            .unwrap();
         assert!(!tasker.installed);
     }
 
@@ -489,7 +514,10 @@ mod tests {
     #[test]
     fn no_se_puede_lanzar_una_app_que_no_esta_instalada() {
         let t = detect(&instalado());
-        let tasker = t.iter().find(|x| x.package == "net.dinglisch.android.tasker").unwrap();
+        let tasker = t
+            .iter()
+            .find(|x| x.package == "net.dinglisch.android.tasker")
+            .unwrap();
         assert!(command_for(tasker, "task", &[]).is_err());
     }
 

@@ -121,8 +121,16 @@ fn java_missing_message_names_the_fix() {
         searched: vec!["/usr/bin/java".to_string()],
     };
     let msg = err.to_string();
-    assert!(msg.contains("JDK"), "el mensaje debe mencionar el JDK: {}", msg);
-    assert!(msg.contains("openjdk"), "el mensaje debe decir qué instalar: {}", msg);
+    assert!(
+        msg.contains("JDK"),
+        "el mensaje debe mencionar el JDK: {}",
+        msg
+    );
+    assert!(
+        msg.contains("openjdk"),
+        "el mensaje debe decir qué instalar: {}",
+        msg
+    );
 }
 
 #[test]
@@ -197,11 +205,18 @@ fn end_to_end_import_and_decompile_if_ghidra_available() {
     let syms = out.join("symbols.tsv");
     std::fs::write(&syms, "0x1000\tmd_test_symbol\ttest\n").expect("escribir TSV");
     let rep2 = megadaemon_core::ghidra::apply_symbols(&tool, &cfg, &syms);
-    assert!(rep2.is_ok(), "apply_symbols no debe fallar: {:?}", rep2.err());
+    assert!(
+        rep2.is_ok(),
+        "apply_symbols no debe fallar: {:?}",
+        rep2.err()
+    );
 
     let anchors = out.join("anchors.tsv");
-    std::fs::write(&anchors, "0x1000\tmd_test_symbol\tmd_test_symbol\ttest.c:1\tentry\n")
-        .expect("escribir TSV");
+    std::fs::write(
+        &anchors,
+        "0x1000\tmd_test_symbol\tmd_test_symbol\ttest.c:1\tentry\n",
+    )
+    .expect("escribir TSV");
     let dec = decompile_anchors(&tool, &cfg, &anchors, &out, "").expect("decompile");
     assert!(dec.report.ok, "decompile falló: {}", dec.report.message);
 }

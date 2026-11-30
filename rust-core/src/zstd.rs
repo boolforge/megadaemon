@@ -129,10 +129,7 @@ pub fn descomprimir_por_cli(datos: &[u8]) -> Result<Vec<u8>, String> {
         .spawn()
         .map_err(|e| format!("no se puede lanzar `zstd`: {e}"))?;
     {
-        let entrada = hijo
-            .stdin
-            .as_mut()
-            .ok_or("zstd sin stdin")?;
+        let entrada = hijo.stdin.as_mut().ok_or("zstd sin stdin")?;
         entrada
             .write_all(datos)
             .map_err(|e| format!("zstd no acepta la entrada: {e}"))?;
@@ -199,9 +196,7 @@ pub fn extraer_fichero(entrada: &Path, salida: &Path, max_salida: usize) -> Resu
     let mut buf = vec![0u8; 64 * 1024];
     let mut total: usize = 0;
     loop {
-        let n = dec
-            .read(&mut buf)
-            .map_err(|e| format!("zstd: {e}"))?;
+        let n = dec.read(&mut buf).map_err(|e| format!("zstd: {e}"))?;
         if n == 0 {
             break;
         }

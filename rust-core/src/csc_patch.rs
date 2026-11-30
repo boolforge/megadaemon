@@ -142,7 +142,13 @@ pub fn active_csc() -> Option<String> {
     if let Ok(raw) = std::fs::read(MPS_CODE_PATH) {
         let s: String = raw
             .iter()
-            .map(|b| if b.is_ascii_graphic() { *b as char } else { ' ' })
+            .map(|b| {
+                if b.is_ascii_graphic() {
+                    *b as char
+                } else {
+                    ' '
+                }
+            })
             .collect();
         let csc = s.trim().to_string();
         if !csc.is_empty() {
@@ -160,7 +166,9 @@ pub fn carriers() -> Vec<String> {
         if let Ok(rd) = std::fs::read_dir(p) {
             for e in rd.flatten() {
                 let name = e.file_name().to_string_lossy().to_string();
-                if name.len() == 3 && name.chars().all(|c| c.is_ascii_uppercase()) && !out.contains(&name)
+                if name.len() == 3
+                    && name.chars().all(|c| c.is_ascii_uppercase())
+                    && !out.contains(&name)
                 {
                     out.push(name);
                 }
@@ -225,12 +233,7 @@ pub fn update_contents_db(csc: &str, nuevo_tamano: u64) -> Result<usize, String>
 /// módulo y cuadra el `contents.db`.
 ///
 /// `modulo` permite probar en un directorio aparte (tests).
-pub fn patch(
-    csc: &str,
-    feature: &str,
-    valor: &str,
-    modulo: &Path,
-) -> Result<PatchReport, String> {
+pub fn patch(csc: &str, feature: &str, valor: &str, modulo: &Path) -> Result<PatchReport, String> {
     let (xml, fuente) = read_csc_xml(csc)?;
     patch_con_xml(&xml, &fuente, csc, feature, valor, modulo)
 }

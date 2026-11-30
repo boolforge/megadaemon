@@ -105,10 +105,7 @@ pub fn iso8601(secs: u64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-        y, m, d, h, mi, s
-    )
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, m, d, h, mi, s)
 }
 
 /// Extrae `host:puerto` de una URL; si no hay puerto, 9090.
@@ -194,7 +191,9 @@ pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Opt
             // HTTP a pelo: basta con una peticion minima, sin depender de
             // ureq, para no gastar un TLS handshake en cada par.
             let addr = (host.as_str(), port).to_socket_addrs().ok()?.next()?;
-            let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(timeout_ms.max(500))).ok()?;
+            let mut s =
+                TcpStream::connect_timeout(&addr, Duration::from_millis(timeout_ms.max(500)))
+                    .ok()?;
             let mut req = format!(
                 "GET /health HTTP/1.1\r\nHost: {}\r\nUser-Agent: megadaemon-peers\r\nConnection: close\r\n",
                 host
@@ -409,7 +408,10 @@ mod tests {
         let txt = serde_json::to_string(&snap).unwrap();
         let key = std::env::var("MEGADAEMON_API_KEY").unwrap_or_default();
         if !key.is_empty() {
-            assert!(!txt.contains(&key), "la API key no puede salir en la respuesta");
+            assert!(
+                !txt.contains(&key),
+                "la API key no puede salir en la respuesta"
+            );
         }
     }
 }

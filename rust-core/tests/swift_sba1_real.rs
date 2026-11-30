@@ -110,8 +110,14 @@ fn los_tres_bloques_de_16_bytes_estan_esperados() {
     assert_eq!(nonce2.len(), 16);
     assert_eq!(key_check.len(), 16);
     // no son todo ceros (o no habria cifrado que verificar)
-    assert!(salt.iter().any(|x| *x != 0), "el salt no puede ser todo ceros");
-    assert!(nonce2.iter().any(|x| *x != 0), "el nonce no puede ser todo ceros");
+    assert!(
+        salt.iter().any(|x| *x != 0),
+        "el salt no puede ser todo ceros"
+    );
+    assert!(
+        nonce2.iter().any(|x| *x != 0),
+        "el nonce no puede ser todo ceros"
+    );
     assert!(
         key_check.iter().any(|x| *x != 0),
         "el key-check no puede ser todo ceros"
@@ -157,8 +163,14 @@ fn el_parser_reconoce_la_cabecera_real() {
 
     // los nombres con significado medido
     let nombres: Vec<&str> = layout.fields.iter().map(|f| f.name.as_str()).collect();
-    assert!(nombres.contains(&"chunkSize"), "falta chunkSize: {nombres:?}");
-    assert!(nombres.contains(&"argon2MemoryKib"), "falta argon2MemoryKib");
+    assert!(
+        nombres.contains(&"chunkSize"),
+        "falta chunkSize: {nombres:?}"
+    );
+    assert!(
+        nombres.contains(&"argon2MemoryKib"),
+        "falta argon2MemoryKib"
+    );
     assert!(nombres.contains(&"keyLength"), "falta keyLength");
     assert!(nombres.contains(&"payloadHmac"), "falta payloadHmac");
 

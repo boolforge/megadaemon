@@ -320,7 +320,11 @@ fn aplicar_entorno(cfg: &mut Value) {
         }
     }
     if let Ok(v) = std::env::var("MEGADAEMON_VOICE") {
-        set(cfg, "agente.voz", json!(matches!(v.as_str(), "1" | "true" | "yes")));
+        set(
+            cfg,
+            "agente.voz",
+            json!(matches!(v.as_str(), "1" | "true" | "yes")),
+        );
     }
     if let Ok(v) = std::env::var("MEGADAEMON_VOICE_INTERVAL") {
         if let Ok(n) = v.parse::<u64>() {
@@ -400,9 +404,7 @@ pub fn u64_de(ruta: &str, defecto: u64) -> u64 {
 
 /// Lee un `f64` por ruta punteada (con defecto).
 pub fn f64_de(ruta: &str, defecto: f64) -> f64 {
-    valor(ruta)
-        .and_then(|v| v.as_f64())
-        .unwrap_or(defecto)
+    valor(ruta).and_then(|v| v.as_f64()).unwrap_or(defecto)
 }
 
 /// Lee un `String` por ruta punteada (con defecto).
@@ -441,12 +443,7 @@ pub fn informe() -> Value {
     let fichero = leer_fichero();
     let efectivo = leer();
     let mut editado: Vec<String> = Vec::new();
-    fn recorrido(
-        base: &Value,
-        actual: &Value,
-        prefijo: &str,
-        editado: &mut Vec<String>,
-    ) {
+    fn recorrido(base: &Value, actual: &Value, prefijo: &str, editado: &mut Vec<String>) {
         if let (Some(b), Some(a)) = (base.as_object(), actual.as_object()) {
             for (k, av) in a {
                 let bv = b.get(k);
@@ -499,16 +496,26 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
     let mut cfg = leer();
     fusionar(&mut cfg, cambios);
 
-    for ruta_p in ["general.puerto_cockpit", "general.puerto_gateway", "general.puerto_mcp"] {
+    for ruta_p in [
+        "general.puerto_cockpit",
+        "general.puerto_gateway",
+        "general.puerto_mcp",
+    ] {
         if let Some(v) = get(&cfg, ruta_p).and_then(|v| v.as_u64()) {
             if !(1024..=65535).contains(&v) {
                 return Err(format!("{ruta_p} fuera de rango (1024..65535): {v}"));
             }
         }
     }
-    let aviso = get(&cfg, "energia.termico_aviso_c").and_then(|v| v.as_u64()).unwrap_or(45);
-    let hard = get(&cfg, "energia.termico_hard_c").and_then(|v| v.as_u64()).unwrap_or(55);
-    let crit = get(&cfg, "energia.termico_critico_c").and_then(|v| v.as_u64()).unwrap_or(65);
+    let aviso = get(&cfg, "energia.termico_aviso_c")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(45);
+    let hard = get(&cfg, "energia.termico_hard_c")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(55);
+    let crit = get(&cfg, "energia.termico_critico_c")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(65);
     if !(aviso <= hard && hard <= crit) {
         return Err(format!(
             "umbrales termicos desordenados: aviso({aviso}) <= hard({hard}) <= critico({crit})"
@@ -530,10 +537,16 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
             }
         }
     }
-    let aw = get(&cfg, "cuota.umbral_aviso_pct").and_then(|v| v.as_u64()).unwrap_or(15);
-    let ah = get(&cfg, "cuota.umbral_ahorro_pct").and_then(|v| v.as_u64()).unwrap_or(5);
+    let aw = get(&cfg, "cuota.umbral_aviso_pct")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(15);
+    let ah = get(&cfg, "cuota.umbral_ahorro_pct")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(5);
     if ah > aw {
-        return Err(format!("cuota: umbral de ahorro({ah}) mayor que el de aviso({aw})"));
+        return Err(format!(
+            "cuota: umbral de ahorro({ah}) mayor que el de aviso({aw})"
+        ));
     }
     Ok(())
 }
@@ -546,8 +559,18 @@ mod tests {
     fn los_valores_de_fabrica_cubren_todas_las_secciones() {
         let d = por_defecto();
         for s in [
-            "general", "seguridad", "instrumentacion_agy", "auto_update", "energia", "cuota",
-            "agente", "cola", "drive", "re", "tunel", "ui",
+            "general",
+            "seguridad",
+            "instrumentacion_agy",
+            "auto_update",
+            "energia",
+            "cuota",
+            "agente",
+            "cola",
+            "drive",
+            "re",
+            "tunel",
+            "ui",
         ] {
             assert!(d.get(s).is_some(), "falta la seccion {s}");
         }

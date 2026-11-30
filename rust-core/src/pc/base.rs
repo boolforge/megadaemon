@@ -73,8 +73,12 @@ pub trait Canal {
     fn get(&mut self, url: &str, cabeceras: &[(String, String)]) -> Result<(u16, String), String>;
 
     /// POST con cuerpo.
-    fn post(&mut self, url: &str, cabeceras: &[(String, String)], cuerpo: &str)
-        -> Result<(u16, String), String>;
+    fn post(
+        &mut self,
+        url: &str,
+        cabeceras: &[(String, String)],
+        cuerpo: &str,
+    ) -> Result<(u16, String), String>;
 }
 
 /// Canal al móvil (ADB).
@@ -115,7 +119,9 @@ pub struct CanalHttp {
 impl CanalHttp {
     /// Canal HTTP con los valores por defecto de `http_transfer`.
     pub fn nuevo() -> CanalHttp {
-        CanalHttp { opciones: crate::http_transfer::Opciones::default() }
+        CanalHttp {
+            opciones: crate::http_transfer::Opciones::default(),
+        }
     }
 }
 
@@ -198,7 +204,9 @@ impl MovilAdb {
 impl Movil for MovilAdb {
     fn shell(&mut self, cmd: &str) -> Result<String, String> {
         if let Some(s) = &self.servidor {
-            let out = s.shell(&self.serial, cmd, 1 << 20).map_err(|e| e.to_string())?;
+            let out = s
+                .shell(&self.serial, cmd, 1 << 20)
+                .map_err(|e| e.to_string())?;
             return Ok(out.output);
         }
         if let Some(d) = &mut self.directo {
@@ -209,12 +217,20 @@ impl Movil for MovilAdb {
     }
 
     fn push(&mut self, datos: &[u8], destino: &str) -> Result<(), String> {
-        let d = self.directo.as_mut().ok_or("push necesita el modo adbd directo")?;
-        d.push_file(destino, datos).map(|_| ()).map_err(|e| e.to_string())
+        let d = self
+            .directo
+            .as_mut()
+            .ok_or("push necesita el modo adbd directo")?;
+        d.push_file(destino, datos)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     }
 
     fn pull(&mut self, origen: &str) -> Result<Vec<u8>, String> {
-        let d = self.directo.as_mut().ok_or("pull necesita el modo adbd directo")?;
+        let d = self
+            .directo
+            .as_mut()
+            .ok_or("pull necesita el modo adbd directo")?;
         d.pull_file(origen, 64 << 20).map_err(|e| e.to_string())
     }
 }
@@ -364,7 +380,6 @@ impl Entorno {
     }
 }
 
-
 /// Parsea `--clave valor` (o `--clave=valor`) de una lista de argumentos.
 ///
 /// Devuelve `None` si la opción no está.
@@ -447,15 +462,11 @@ pub mod dobles {
         }
 
         /// Programa una respuesta para `(metodo, url)`.
-        pub fn con_respuesta(
-            mut self,
-            metodo: &str,
-            url: &str,
-            status: u16,
-            cuerpo: &str,
-        ) -> Self {
-            self.respuestas
-                .insert((metodo.to_string(), url.to_string()), (status, cuerpo.to_string()));
+        pub fn con_respuesta(mut self, metodo: &str, url: &str, status: u16, cuerpo: &str) -> Self {
+            self.respuestas.insert(
+                (metodo.to_string(), url.to_string()),
+                (status, cuerpo.to_string()),
+            );
             self
         }
     }
@@ -480,8 +491,12 @@ pub mod dobles {
             cabeceras: &[(String, String)],
             cuerpo: &str,
         ) -> Result<(u16, String), String> {
-            self.peticiones
-                .push(("POST".into(), url.into(), cabeceras.to_vec(), cuerpo.to_string()));
+            self.peticiones.push((
+                "POST".into(),
+                url.into(),
+                cabeceras.to_vec(),
+                cuerpo.to_string(),
+            ));
             match self.respuestas.get(&("POST".to_string(), url.to_string())) {
                 Some(r) => Ok(r.clone()),
                 None => Ok((0, String::new())),
@@ -535,7 +550,8 @@ pub mod dobles {
             if self.root_igual {
                 return self.shell(cmd);
             }
-            self.comandos.push(format!("su -mm -c '{}'", cmd.replace('\'', "'\\''")));
+            self.comandos
+                .push(format!("su -mm -c '{}'", cmd.replace('\'', "'\\''")));
             Ok(String::new())
         }
 

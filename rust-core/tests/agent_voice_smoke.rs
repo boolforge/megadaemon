@@ -15,7 +15,12 @@ use std::cell::RefCell;
 /// Tablero de pruebas: 3 tareas (una tomada, dos libres) y 2 peers.
 fn ctx() -> VoiceContext {
     let mut ctx = VoiceContext::default();
-    ctx.profile = VoiceProfile::new("megadaemon-voice", "samsung-s21-ultra", "https://x/mcp", true);
+    ctx.profile = VoiceProfile::new(
+        "megadaemon-voice",
+        "samsung-s21-ultra",
+        "https://x/mcp",
+        true,
+    );
     ctx.tasks = vec![
         TaskView {
             task_id: "re-exynos2100".into(),
@@ -65,7 +70,9 @@ struct Recorder {
 
 impl Executor for Recorder {
     fn call(&self, tool: &str, args: &Value) -> Result<Value, String> {
-        self.calls.borrow_mut().push((tool.to_string(), args.clone()));
+        self.calls
+            .borrow_mut()
+            .push((tool.to_string(), args.clone()));
         Ok(json!({"summary": format!("hecho: {}", tool)}))
     }
 }
@@ -156,7 +163,12 @@ fn el_llm_manda_y_si_responde_basura_se_cae_al_criterio_fijo() {
         reply: r#"{"action":"speak","text":"hola enjambre"}"#.into(),
     };
     let out = tick(&ctx, &fake, &exec);
-    assert_eq!(out.action, Action::Speak { text: "hola enjambre".into() });
+    assert_eq!(
+        out.action,
+        Action::Speak {
+            text: "hola enjambre".into()
+        }
+    );
     assert_eq!(exec.calls.borrow()[0].0, "swarm_chat");
 
     // 2) El LLM devuelve basura → el criterio fijo decide (reclamar).
@@ -190,7 +202,10 @@ fn la_voz_respeta_el_cooldown_y_el_tope_por_tick() {
     };
     let out = tick(&ctx, &RuleBrain, &exec);
     assert!(matches!(out.action, Action::Idle { .. }));
-    assert!(exec.calls.borrow().is_empty(), "en cooldown no se ejecuta nada");
+    assert!(
+        exec.calls.borrow().is_empty(),
+        "en cooldown no se ejecuta nada"
+    );
     assert!(out.broadcast.is_empty(), "un idle no se difunde");
 }
 

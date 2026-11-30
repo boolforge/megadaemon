@@ -5,7 +5,9 @@
 //! glob/name search, range reads, atomic writes, mkdir, and delete.
 
 use crate::drive_client::{DriveTarget, DRIVE_API};
-use crate::drive_native::{agent, backoff_with_jitter, ensure_folder, is_transient_status, upload_file_retry};
+use crate::drive_native::{
+    agent, backoff_with_jitter, ensure_folder, is_transient_status, upload_file_retry,
+};
 use crate::google_auth;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -124,7 +126,9 @@ fn now_epoch() -> i64 {
 fn cache_upsert(state_dir: Option<&str>, path: &str, entry: &VfsEntry) {
     let Some(sd) = state_dir else { return };
     let db = Path::new(sd).join("drive_vfs_cache.db");
-    let Ok(conn) = Connection::open(&db) else { return };
+    let Ok(conn) = Connection::open(&db) else {
+        return;
+    };
     let _ = conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS vfs_cache (
             path TEXT PRIMARY KEY,
@@ -173,8 +177,8 @@ pub fn parent_de(file_id: &str, state_dir: Option<&str>) -> Result<String, Strin
         DRIVE_API, file_id
     );
     let body = drive_get_retry(&url, state_dir)?;
-    let v: Value = serde_json::from_slice(&body)
-        .map_err(|e| format!("parent_de: JSON invalido: {}", e))?;
+    let v: Value =
+        serde_json::from_slice(&body).map_err(|e| format!("parent_de: JSON invalido: {}", e))?;
     v["parents"]
         .as_array()
         .and_then(|a| a.first())
@@ -184,7 +188,11 @@ pub fn parent_de(file_id: &str, state_dir: Option<&str>) -> Result<String, Strin
 }
 
 /// Lists children of a Drive folder ID (`"root"` for My Drive root).
-pub fn list_folder_id(folder_id: &str, state_dir: Option<&str>, limit: usize) -> Result<Vec<VfsEntry>, String> {
+pub fn list_folder_id(
+    folder_id: &str,
+    state_dir: Option<&str>,
+    limit: usize,
+) -> Result<Vec<VfsEntry>, String> {
     let q = format!("'{}' in parents and trashed = false", folder_id);
     let url = format!(
         "{}?q={}&pageSize={}&fields=files(id,name,mimeType,size,modifiedTime)&orderBy=folder,name&supportsAllDrives=true&includeItemsFromAllDrives=true",
@@ -232,7 +240,10 @@ pub fn stat_path(vfs_path: &str, state_dir: Option<&str>) -> Result<VfsEntry, St
     let mut last_entry: Option<VfsEntry> = None;
     for seg in &segs {
         let escaped = seg.replace('\\', "\\\\").replace('\'', "\\'");
-        let q = format!("'{}' in parents and name = '{}' and trashed = false", cur_id, escaped);
+        let q = format!(
+            "'{}' in parents and name = '{}' and trashed = false",
+            cur_id, escaped
+        );
         let url = format!(
             "{}?q={}&pageSize=5&fields=files(id,name,mimeType,size,modifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true",
             DRIVE_API,
@@ -274,12 +285,19 @@ pub fn ls(vfs_path: &str, state_dir: Option<&str>, limit: usize) -> Result<Vec<V
 }
 
 /// Reads up to `max_bytes` from a Drive file at `vfs_path` (supports Range requests).
-pub fn read_file_bytes(vfs_path: &str, max_bytes: usize, state_dir: Option<&str>) -> Result<Vec<u8>, String> {
+pub fn read_file_bytes(
+    vfs_path: &str,
+    max_bytes: usize,
+    state_dir: Option<&str>,
+) -> Result<Vec<u8>, String> {
     let entry = stat_path(vfs_path, state_dir)?;
     if entry.is_dir {
         return Err(format!("'{}' is a directory", vfs_path));
     }
-    let url = format!("{}?alt=media&supportsAllDrives=true", format!("{}/{}", DRIVE_API, entry.id));
+    let url = format!(
+        "{}?alt=media&supportsAllDrives=true",
+        format!("{}/{}", DRIVE_API, entry.id)
+    );
     let (ak, av) = google_auth::auth_header(state_dir)?;
     let end = max_bytes.saturating_sub(1);
     let resp = agent()
@@ -288,12 +306,19 @@ pub fn read_file_bytes(vfs_path: &str, max_bytes: usize, state_dir: Option<&str>
         .header("Range", &format!("bytes=0-{}", end))
         .call()
         .map_err(|e| format!("drive vfs read: {}", e))?;
-    let bytes = resp.into_body().read_to_vec().map_err(|e| format!("read body: {}", e))?;
+    let bytes = resp
+        .into_body()
+        .read_to_vec()
+        .map_err(|e| format!("read body: {}", e))?;
     Ok(bytes)
 }
 
 /// Searches Drive files by substring query (`name contains '...'`).
-pub fn find_by_name(query: &str, state_dir: Option<&str>, limit: usize) -> Result<Vec<VfsEntry>, String> {
+pub fn find_by_name(
+    query: &str,
+    state_dir: Option<&str>,
+    limit: usize,
+) -> Result<Vec<VfsEntry>, String> {
     let escaped = query.replace('\\', "\\\\").replace('\'', "\\'");
     let q = format!("name contains '{}' and trashed = false", escaped);
     let url = format!(
@@ -337,11 +362,20 @@ pub fn mkdir_p(vfs_path: &str, state_dir: Option<&str>) -> Result<String, String
     for seg in segs {
         cur = ensure_folder(&seg, &cur, state_dir)?;
     }
-    Ok(if cur.is_empty() { "root".to_string() } else { cur })
+    Ok(if cur.is_empty() {
+        "root".to_string()
+    } else {
+        cur
+    })
 }
 
 /// Uploads a local file directly to a Drive VFS directory path.
-pub fn write_local_file(local_path: &Path, vfs_dir: &str, remote_name: &str, state_dir: Option<&str>) -> Result<Value, String> {
+pub fn write_local_file(
+    local_path: &Path,
+    vfs_dir: &str,
+    remote_name: &str,
+    state_dir: Option<&str>,
+) -> Result<Value, String> {
     let folder_id = mkdir_p(vfs_dir, state_dir)?;
     let target = DriveTarget::folder(&folder_id);
     let up = upload_file_retry(local_path, remote_name, &target, state_dir, 3)?;

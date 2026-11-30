@@ -69,7 +69,10 @@ fn main() -> ExitCode {
         "list" => {
             let value = sync_chats::list_services();
             if json_out {
-                println!("{}", serde_json::to_string_pretty(&value).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&value).unwrap_or_default()
+                );
             } else {
                 print_list(&value);
             }
@@ -82,7 +85,10 @@ fn main() -> ExitCode {
             };
             let value = sync_chats::pull(&service);
             if json_out {
-                println!("{}", serde_json::to_string_pretty(&value).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&value).unwrap_or_default()
+                );
             } else {
                 print_pull(&value);
             }
@@ -95,7 +101,10 @@ fn main() -> ExitCode {
         "status" => {
             let value = sync_chats::status();
             if json_out {
-                println!("{}", serde_json::to_string_pretty(&value).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&value).unwrap_or_default()
+                );
             } else {
                 print_status(&value);
             }
@@ -108,13 +117,14 @@ fn main() -> ExitCode {
             };
             let value = sync_chats::ingest_export(&path);
             if json_out {
-                println!("{}", serde_json::to_string_pretty(&value).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&value).unwrap_or_default()
+                );
             } else {
                 println!(
                     "ingesta: {} conversación(es), {} mensaje(s), {} nuevo(s)",
-                    value["conversations"],
-                    value["messages"],
-                    value["new_messages"]
+                    value["conversations"], value["messages"], value["new_messages"]
                 );
             }
             if value["ok"] == json!(false) {
@@ -127,7 +137,10 @@ fn main() -> ExitCode {
             // de IA (`crate::sync`), sin volver a descargarlo del móvil.
             let value = sync_chats::migrate_legacy();
             if json_out {
-                println!("{}", serde_json::to_string_pretty(&value).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&value).unwrap_or_default()
+                );
             } else {
                 println!(
                     "migradas {} conversación(es), {} mensaje(s) nuevo(s)",
@@ -140,7 +153,10 @@ fn main() -> ExitCode {
             if let Some(tok) = arg("--set") {
                 match sync_chats::write_discord_token(&tok) {
                     Ok(()) => {
-                        println!("token de Discord guardado en {} (0600)", sync_chats::discord_token_path().display());
+                        println!(
+                            "token de Discord guardado en {} (0600)",
+                            sync_chats::discord_token_path().display()
+                        );
                         ExitCode::SUCCESS
                     }
                     Err(e) => {
@@ -182,7 +198,12 @@ fn print_list(value: &Value) {
             it["service"].as_str().unwrap_or("?"),
             it["origin"].as_str().unwrap_or("?"),
             it["access"].as_str().unwrap_or("?"),
-            it["missing"].as_str().unwrap_or("").chars().take(60).collect::<String>()
+            it["missing"]
+                .as_str()
+                .unwrap_or("")
+                .chars()
+                .take(60)
+                .collect::<String>()
         );
     }
     println!("\n{} servicio(s).", items.len());
@@ -232,9 +253,15 @@ fn print_status(value: &Value) {
         "total: {} conversación(es), {} mensaje(s) verificado(s)",
         value["total_conversations"], value["total_messages"]
     );
-    println!("token de Discord: {}", value["discord_token"].as_str().unwrap_or("?"));
+    println!(
+        "token de Discord: {}",
+        value["discord_token"].as_str().unwrap_or("?")
+    );
     if let Some(cat) = value["catalog"].as_object() {
-        println!("\n{:<18} {:<24} {:<10} {}", "SERVICIO", "NIVEL", "EN ALMACÉN", "CURSOR");
+        println!(
+            "\n{:<18} {:<24} {:<10} {}",
+            "SERVICIO", "NIVEL", "EN ALMACÉN", "CURSOR"
+        );
         for (svc, info) in cat {
             let cursor = info
                 .get("cursor")

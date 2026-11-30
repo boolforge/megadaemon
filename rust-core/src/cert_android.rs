@@ -49,7 +49,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
 
-use crate::cert_vault::{parse_certificate, sha256_hex, CertVault, KeyMaterial, KdfParams};
+use crate::cert_vault::{parse_certificate, sha256_hex, CertVault, KdfParams, KeyMaterial};
 
 // ---------------------------------------------------------------------------
 // Rutas por defecto
@@ -360,9 +360,7 @@ pub fn extract_der_certs(data: &[u8]) -> Vec<Vec<u8>> {
     if data.is_empty() {
         return Vec::new();
     }
-    let looks_pem = data
-        .windows(11)
-        .any(|w| w == b"-----BEGIN ");
+    let looks_pem = data.windows(11).any(|w| w == b"-----BEGIN ");
     if !looks_pem {
         // ¿DER?  Un certificado empieza por SEQUENCE (0x30) con longitud
         // coherente: comprobamos que el TLV declarado quepa en el fichero.
@@ -396,7 +394,10 @@ pub fn extract_der_certs(data: &[u8]) -> Vec<Vec<u8>> {
         let Some(end) = after.find("-----END CERTIFICATE-----") else {
             break;
         };
-        let b64: String = after[..end].chars().filter(|c| !c.is_whitespace()).collect();
+        let b64: String = after[..end]
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
         if let Ok(der) = base64ct::Base64::decode_vec(b64.as_str()) {
             if !der.is_empty() {
                 out.push(der);
@@ -448,10 +449,8 @@ pub fn import_into_vault(
                 continue;
             }
             rep.rejected += 1;
-            rep.errors.push(format!(
-                "{}: ya existe con otra huella: no se pisa",
-                c.id
-            ));
+            rep.errors
+                .push(format!("{}: ya existe con otra huella: no se pisa", c.id));
             continue;
         }
         match vault.add_certificate(

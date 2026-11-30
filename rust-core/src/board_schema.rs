@@ -1114,10 +1114,7 @@ pub fn aplicar(conn: &Connection) -> Result<ResumenMigracion, rusqlite::Error> {
 }
 
 /// El cuerpo de la migración (con la transacción ya abierta o no).
-fn aplicar_dentro(
-    c: &Connection,
-    resumen: &mut ResumenMigracion,
-) -> Result<(), rusqlite::Error> {
+fn aplicar_dentro(c: &Connection, resumen: &mut ResumenMigracion) -> Result<(), rusqlite::Error> {
     for tabla in ESQUEMA_ESPERADO {
         if tabla_existe(c, tabla.nombre)? {
             resumen.tablas_existentes.push(tabla.nombre.to_string());

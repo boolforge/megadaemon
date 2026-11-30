@@ -139,7 +139,10 @@ pub struct Cabeza {
 /// Consulta las cabeceras de una URL (equivale a `curl -I`).
 pub fn head(url: &str, opts: &Opciones) -> Result<Cabeza, String> {
     let ag = agente(opts);
-    let resp = ag.head(url).call().map_err(|e| format!("HEAD {url}: {e}"))?;
+    let resp = ag
+        .head(url)
+        .call()
+        .map_err(|e| format!("HEAD {url}: {e}"))?;
     let status = resp.status().as_u16();
     let cabeceras: Vec<(String, String)> = resp
         .headers()
@@ -260,7 +263,11 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     // `Accept-Encoding: identity` por defecto: `ureq` NO descomprime gzip
     // solo (a diferencia de reqwest) y no queremos un ZIP con el nombre
     // del binario.  Si el caller pone su propia cabecera, manda la suya.
-    if !opts.cabeceras.iter().any(|(k, _)| k.eq_ignore_ascii_case("accept-encoding")) {
+    if !opts
+        .cabeceras
+        .iter()
+        .any(|(k, _)| k.eq_ignore_ascii_case("accept-encoding"))
+    {
         req = req.header("Accept-Encoding", "identity");
     }
     for (k, v) in &opts.cabeceras {
@@ -369,10 +376,12 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
                 }
                 sha.update(&buf[..n]);
                 hasher3.update(&buf[..n]);
-                f.write_all(&buf[..n]).map_err(|e| format!("escribir: {e}"))?;
+                f.write_all(&buf[..n])
+                    .map_err(|e| format!("escribir: {e}"))?;
                 total += n as u64;
             }
-            f.flush().map_err(|e| format!("volcar {}: {e}", destino_parcial.display()))?;
+            f.flush()
+                .map_err(|e| format!("volcar {}: {e}", destino_parcial.display()))?;
             // fsync: el contenido tiene que estar EN DISCO antes de que el
             // nombre final lo apunte (si no, un corte de luz puede dejar el
             // destino publicado y vacío).
@@ -407,9 +416,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     let mut error = None;
     if let Some(esp) = &opts.sha256_esperado {
         if !esp.eq_ignore_ascii_case(&hex) {
-            error = Some(format!(
-                "SHA-256 NO coincide: esperaba {esp}, obtuve {hex}"
-            ));
+            error = Some(format!("SHA-256 NO coincide: esperaba {esp}, obtuve {hex}"));
         }
     }
     // PUBLICACIÓN atómica y SÓLO si el contenido es el esperado.
@@ -426,9 +433,8 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     if let (Some(d), Some(p)) = (&opts.destino, &parte) {
         if p != d {
             if error.is_none() {
-                std::fs::rename(p, d).map_err(|e| {
-                    format!("renombrar {} -> {}: {e}", p.display(), d.display())
-                })?;
+                std::fs::rename(p, d)
+                    .map_err(|e| format!("renombrar {} -> {}: {e}", p.display(), d.display()))?;
             } else {
                 let _ = std::fs::remove_file(p);
             }
@@ -552,36 +558,34 @@ pub fn descargar_paralelo(
             let resultados = std::sync::Arc::clone(&resultados);
             let dir = destino_dir.to_path_buf();
             let opts = opts.clone();
-            sc.spawn(move || {
-                loop {
-                    let url = {
-                        let mut g = cola.lock().unwrap_or_else(|p| p.into_inner());
-                        match g.pop() {
-                            Some(u) => u,
-                            None => break,
-                        }
-                    };
-                    let nombre = url
-                        .rsplit('/')
-                        .find(|s| !s.is_empty())
-                        .unwrap_or("descarga.bin")
-                        .split('?')
-                        .next()
-                        .unwrap_or("descarga.bin")
-                        .to_string();
-                    let mut o = opts.clone();
-                    o.destino = Some(dir.join(nombre));
-                    let r = descargar_con_reintentos(&url, &o);
-                    let mut g = resultados.lock().unwrap_or_else(|p| p.into_inner());
-                    g.push(match r {
-                        Ok(res) => json!({
-                            "url": res.url, "ok": res.ok, "status": res.status,
-                            "bytes": res.bytes, "sha256": res.sha256,
-                            "error": res.error, "segundos": res.segundos,
-                        }),
-                        Err(e) => json!({"url": url, "ok": false, "error": e}),
-                    });
-                }
+            sc.spawn(move || loop {
+                let url = {
+                    let mut g = cola.lock().unwrap_or_else(|p| p.into_inner());
+                    match g.pop() {
+                        Some(u) => u,
+                        None => break,
+                    }
+                };
+                let nombre = url
+                    .rsplit('/')
+                    .find(|s| !s.is_empty())
+                    .unwrap_or("descarga.bin")
+                    .split('?')
+                    .next()
+                    .unwrap_or("descarga.bin")
+                    .to_string();
+                let mut o = opts.clone();
+                o.destino = Some(dir.join(nombre));
+                let r = descargar_con_reintentos(&url, &o);
+                let mut g = resultados.lock().unwrap_or_else(|p| p.into_inner());
+                g.push(match r {
+                    Ok(res) => json!({
+                        "url": res.url, "ok": res.ok, "status": res.status,
+                        "bytes": res.bytes, "sha256": res.sha256,
+                        "error": res.error, "segundos": res.segundos,
+                    }),
+                    Err(e) => json!({"url": url, "ok": false, "error": e}),
+                });
             });
         }
     });
@@ -591,7 +595,10 @@ pub fn descargar_paralelo(
         .iter()
         .filter_map(|r| r.get("bytes").and_then(|v| v.as_u64()))
         .sum();
-    let fallos = res.iter().filter(|r| !r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false)).count();
+    let fallos = res
+        .iter()
+        .filter(|r| !r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false))
+        .count();
     json!({
         "ok": fallos == 0,
         "ficheros": res.len(),

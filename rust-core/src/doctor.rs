@@ -195,7 +195,10 @@ mod tests {
         let v = dispatch(&json!({ "accion": "doctor" }));
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(true));
         let fuente = v.get("fuente").and_then(|x| x.as_str()).unwrap_or("");
-        assert!(fuente == "mddoctor" || fuente == "nativo", "fuente inesperada: {fuente}");
+        assert!(
+            fuente == "mddoctor" || fuente == "nativo",
+            "fuente inesperada: {fuente}"
+        );
     }
 
     #[test]

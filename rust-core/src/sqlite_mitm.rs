@@ -359,7 +359,10 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
                 m.insert("battle_id".into(), json!(f.battle_id));
             }
             if !m.contains_key("winning_conversation_id") {
-                m.insert("winning_conversation_id".into(), json!(f.winning_conversation_id));
+                m.insert(
+                    "winning_conversation_id".into(),
+                    json!(f.winning_conversation_id),
+                );
             }
             let meta = serde_json::to_string(&Value::Object(m)).unwrap_or_default();
             let n = tx
@@ -457,8 +460,7 @@ pub fn generar_db_servida_desde(
     // COMPLETA (si se corta a mitad, el destino conserva la anterior).
     let temporal = destino.with_extension("tmp");
     let _ = std::fs::remove_file(&temporal);
-    let mut dst =
-        Connection::open(&temporal).map_err(|e| format!("abrir destino: {e}"))?;
+    let mut dst = Connection::open(&temporal).map_err(|e| format!("abrir destino: {e}"))?;
     // Copiamos el esquema real (y sus columnas) de la tabla de origen.
     let flags2 = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let src2 = Connection::open_with_flags(origen, flags2)
@@ -612,7 +614,11 @@ fn shell_quote(s: &str) -> String {
 fn ejecutar_helper_mitm(accion: &str, extra: &[String]) -> Result<Value, String> {
     let helper =
         ruta_helper_mitm().ok_or_else(|| "no encuentro el helper del MITM (mitm-sqlite.sh). Sube el modulo Magisk o exporta MEGADAEMON_MITM_HELPER".to_string())?;
-    let mut cmd = format!("sh {} {}", shell_quote(&helper.display().to_string()), accion);
+    let mut cmd = format!(
+        "sh {} {}",
+        shell_quote(&helper.display().to_string()),
+        accion
+    );
     for a in extra {
         cmd.push(' ');
         cmd.push_str(a);
@@ -640,8 +646,12 @@ fn ejecutar_helper_mitm(accion: &str, extra: &[String]) -> Result<Value, String>
             ));
         }
     }
-    parsear_json_line(&r.stdout)
-        .ok_or_else(|| format!("el helper del MITM ({accion}) no devolvio JSON: {}", r.stdout.trim()))
+    parsear_json_line(&r.stdout).ok_or_else(|| {
+        format!(
+            "el helper del MITM ({accion}) no devolvio JSON: {}",
+            r.stdout.trim()
+        )
+    })
 }
 
 /// Parsea la **última** línea que sea JSON válido.
@@ -702,10 +712,7 @@ pub fn leer_estado_mitm_de(p: &Path) -> Option<Value> {
 /// * Se guarda el estado (0600).
 ///
 /// Devuelve el JSON del helper + lo que hizo el daemon.
-pub fn activar(
-    ocultar: &[String],
-    reescribir: &[(String, String)],
-) -> Result<Value, String> {
+pub fn activar(ocultar: &[String], reescribir: &[(String, String)]) -> Result<Value, String> {
     let original = ruta_db_antigravity();
     if !original.exists() {
         return Err(format!(
@@ -733,7 +740,10 @@ pub fn activar(
     // 3) El montaje (root).  Todo el bloque privilegiado va en UNA
     //    invocación del helper (mismo namespace de montaje).
     let extra = vec![
-        format!("--original {}", shell_quote(&original.display().to_string())),
+        format!(
+            "--original {}",
+            shell_quote(&original.display().to_string())
+        ),
         format!("--served {}", shell_quote(&servida.display().to_string())),
     ];
     let mont = ejecutar_helper_mitm("activar", &extra)?;
@@ -773,7 +783,10 @@ fn checkpoint_original(original: &Path) -> (bool, String) {
         Ok(c) => c,
         Err(e) => return (false, format!("abrir RW {}: {e}", original.display())),
     };
-    if con.busy_timeout(std::time::Duration::from_millis(2000)).is_err() {
+    if con
+        .busy_timeout(std::time::Duration::from_millis(2000))
+        .is_err()
+    {
         return (false, "no se pudo fijar busy_timeout".to_string());
     }
     match con.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
@@ -785,7 +798,10 @@ fn checkpoint_original(original: &Path) -> (bool, String) {
             if v == 0 {
                 (true, "WAL volcado al fichero principal".to_string())
             } else {
-                (false, format!("wal_checkpoint devolvio {v} (1 = WAL activo, 2 = bloqueado)"))
+                (
+                    false,
+                    format!("wal_checkpoint devolvio {v} (1 = WAL activo, 2 = bloqueado)"),
+                )
             }
         }
         Err(e) => (false, format!("wal_checkpoint: {e}")),
@@ -804,7 +820,10 @@ pub fn desactivar() -> Result<Value, String> {
     let servida = ruta_db_servida();
 
     let extra = vec![
-        format!("--original {}", shell_quote(&original.display().to_string())),
+        format!(
+            "--original {}",
+            shell_quote(&original.display().to_string())
+        ),
         format!("--served {}", shell_quote(&servida.display().to_string())),
     ];
     let desmont = ejecutar_helper_mitm("desactivar", &extra)?;
@@ -956,7 +975,10 @@ pub fn estado_mitm() -> Result<Value, String> {
 
     // ¿Montado?  (el helper lo pregunta en SU namespace de montaje)
     let extra = vec![
-        format!("--original {}", shell_quote(&original.display().to_string())),
+        format!(
+            "--original {}",
+            shell_quote(&original.display().to_string())
+        ),
         format!("--served {}", shell_quote(&servida.display().to_string())),
     ];
     let montaje = match ejecutar_helper_mitm("estado", &extra) {
@@ -1108,7 +1130,9 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let modo = std::fs::metadata(&p).map(|m| m.permissions().mode() & 0o777).unwrap_or(0);
+            let modo = std::fs::metadata(&p)
+                .map(|m| m.permissions().mode() & 0o777)
+                .unwrap_or(0);
             assert_eq!(modo, 0o600, "el estado debe ser 0600");
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -1126,7 +1150,10 @@ mod tests {
 
     #[test]
     fn la_cita_de_shell_escapa_las_comillas() {
-        assert_eq!(shell_quote("/data/user/0/com.agy"), "'/data/user/0/com.agy'");
+        assert_eq!(
+            shell_quote("/data/user/0/com.agy"),
+            "'/data/user/0/com.agy'"
+        );
         assert_eq!(shell_quote("a'b"), "'a'\\''b'");
     }
 
@@ -1134,7 +1161,11 @@ mod tests {
     fn las_candidatas_de_la_db_cubren_las_dos_ubicaciones() {
         let c = candidatas_db_antigravity();
         assert!(c.len() >= 2, "debe probar las dos ubicaciones medidas");
-        let s = c.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("|");
+        let s = c
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+            .join("|");
         assert!(s.contains("conversation_summaries.db"));
         assert!(s.contains("conversations/conversation_summaries.db"));
     }
@@ -1173,11 +1204,17 @@ mod tests {
 
         let con = Connection::open(&orig).unwrap();
         let estado_a: String = con
-            .query_row("SELECT state FROM conversation_summaries WHERE conversation_id='a'", [], |r| r.get(0))
+            .query_row(
+                "SELECT state FROM conversation_summaries WHERE conversation_id='a'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(estado_a, "OCULTA", "la fila que ya existia NO se toca");
         let n: i64 = con
-            .query_row("SELECT COUNT(*) FROM conversation_summaries", [], |r| r.get(0))
+            .query_row("SELECT COUNT(*) FROM conversation_summaries", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(n, 2);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1240,7 +1277,9 @@ mod tests {
         .expect("se genera la DB servida");
         let con = Connection::open(&dest).unwrap();
         let n: i64 = con
-            .query_row("SELECT COUNT(*) FROM conversation_summaries", [], |r| r.get(0))
+            .query_row("SELECT COUNT(*) FROM conversation_summaries", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(n, 1, "la conversacion 'b' queda oculta");
         let estado: String = con

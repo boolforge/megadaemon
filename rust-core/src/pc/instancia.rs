@@ -24,7 +24,6 @@
 //! * `deploy/relay-pc.sh` (304) es de OTRO frente ⇒ aquí sólo se expone su
 //!   diagnóstico como texto (el root lo enchufa).
 
-
 #![warn(missing_docs)]
 
 use crate::pc::{Canal, Movil, Salida};
@@ -155,7 +154,8 @@ pub fn diagnostico_instancia(
             salida.linea("  ! adb no ve ningún móvil en estado 'device'");
         }
     } else {
-        salida.linea("  ! no hay 'adb' (instala platform-tools) ⇒ los pasos del móvil los hace otro");
+        salida
+            .linea("  ! no hay 'adb' (instala platform-tools) ⇒ los pasos del móvil los hace otro");
     }
 
     inf.pasos.push(
@@ -263,7 +263,10 @@ pub fn detectar_ghidra(candidatos: &[PathBuf]) -> Option<PathBuf> {
 
 /// Detecta el JDK 21 (el que tenga `bin/javac`).
 pub fn detectar_java(candidatos: &[PathBuf]) -> Option<PathBuf> {
-    candidatos.iter().find(|c| c.join("bin/javac").is_file()).cloned()
+    candidatos
+        .iter()
+        .find(|c| c.join("bin/javac").is_file())
+        .cloned()
 }
 
 /// Genera el TSV de anclas a partir del TSV de símbolos.
@@ -427,8 +430,14 @@ pub fn info_git(repo: &Path) -> InfoGit {
     };
     info.sha = g(&["rev-parse", "--short", "HEAD"]);
     info.rama = g(&["rev-parse", "--abbrev-ref", "HEAD"]);
-    info.sucios = g(&["status", "--porcelain"]).lines().filter(|l| !l.is_empty()).count();
-    info.sin_push = g(&["log", "--oneline", "origin/main..HEAD"]).lines().filter(|l| !l.is_empty()).count();
+    info.sucios = g(&["status", "--porcelain"])
+        .lines()
+        .filter(|l| !l.is_empty())
+        .count();
+    info.sin_push = g(&["log", "--oneline", "origin/main..HEAD"])
+        .lines()
+        .filter(|l| !l.is_empty())
+        .count();
     if info.sha.is_empty() {
         info.sha = "?".into();
     }
@@ -466,7 +475,9 @@ pub fn backlog_desde_md(texto: &str) -> ResumenBacklog {
         let celdas: Vec<&str> = linea.split('|').collect();
         // `celdas[0]` es "" (antes del primer `|`); `celdas[1]` es la primera
         // celda real.
-        let Some(primera) = celdas.get(1) else { continue };
+        let Some(primera) = celdas.get(1) else {
+            continue;
+        };
         let t = primera.trim();
         let mut ch = t.chars();
         let Some(letra) = ch.next() else { continue };
@@ -523,7 +534,11 @@ pub fn parsear_runs(cuerpo: &str) -> Vec<RunCi> {
                 .chars()
                 .take(9)
                 .collect(),
-            sha: r.get("head_sha").and_then(|s| s.as_str()).unwrap_or("").to_string(),
+            sha: r
+                .get("head_sha")
+                .and_then(|s| s.as_str())
+                .unwrap_or("")
+                .to_string(),
         })
         .collect()
 }
@@ -592,14 +607,33 @@ pub fn tablon(
 ) -> String {
     let mut s = String::new();
     s.push_str("== GIT ==\n");
-    s.push_str(&format!("{:<22} {}\n", "rama/HEAD", format!("{} @ {}", git.rama, git.sha)));
-    s.push_str(&format!("{:<22} {}\n", "sin pushear", format!("{} commit(s)", git.sin_push)));
-    s.push_str(&format!("{:<22} {}\n", "arbol sucio", format!("{} fichero(s)", git.sucios)));
+    s.push_str(&format!(
+        "{:<22} {}\n",
+        "rama/HEAD",
+        format!("{} @ {}", git.rama, git.sha)
+    ));
+    s.push_str(&format!(
+        "{:<22} {}\n",
+        "sin pushear",
+        format!("{} commit(s)", git.sin_push)
+    ));
+    s.push_str(&format!(
+        "{:<22} {}\n",
+        "arbol sucio",
+        format!("{} fichero(s)", git.sucios)
+    ));
     if !runs.is_empty() {
         s.push_str("== CI ==\n");
         let txt = runs
             .iter()
-            .map(|r| format!("{}:{}{}", r.numero, r.resultado, if r.sha.starts_with(&git.sha) { "" } else { "*" }))
+            .map(|r| {
+                format!(
+                    "{}:{}{}",
+                    r.numero,
+                    r.resultado,
+                    if r.sha.starts_with(&git.sha) { "" } else { "*" }
+                )
+            })
             .collect::<Vec<_>>()
             .join(" ");
         s.push_str(&format!("{:<22} {}\n", "CI (run:resultado)", txt));
@@ -627,11 +661,14 @@ pub fn tablon(
         s.push_str(&format!("{:<22} {}\n", "sintaxis", g));
     }
     s.push_str("== MOVIL ==\n");
-    s.push_str(&format!("{:<22} {}\n", "adb local", adb_local.unwrap_or("desconocido")));
     s.push_str(&format!(
         "{:<22} {}\n",
-        "movil real",
-        "ver docs/TELEMETRIA_DRIVE.md (bloqueado: sin tunel ni ADB)"
+        "adb local",
+        adb_local.unwrap_or("desconocido")
+    ));
+    s.push_str(&format!(
+        "{:<22} {}\n",
+        "movil real", "ver docs/TELEMETRIA_DRIVE.md (bloqueado: sin tunel ni ADB)"
     ));
     s.push_str("== ACCION SIGUIENTE ==\n");
     s.push_str("  1) CI: si 'calidad' esta en rojo por tests NUESTROS, se arreglan; los\n");
@@ -721,8 +758,17 @@ mod tests {
     #[test]
     fn las_opciones_de_reconstruir_se_parsean() {
         let args: Vec<String> = [
-            "binario", "--out", "/tmp/o", "--project", "Foo", "--batch", "50",
-            "--skip-ghidra", "--skip-import", "--symbols", "/tmp/s.tsv",
+            "binario",
+            "--out",
+            "/tmp/o",
+            "--project",
+            "Foo",
+            "--batch",
+            "50",
+            "--skip-ghidra",
+            "--skip-import",
+            "--symbols",
+            "/tmp/s.tsv",
         ]
         .iter()
         .map(|s| s.to_string())
@@ -763,7 +809,10 @@ mod tests {
         std::fs::create_dir_all(jdk.join("bin")).unwrap();
         std::fs::write(jdk.join("bin/javac"), "#!/bin/sh").unwrap();
 
-        assert_eq!(detectar_ghidra(&[raiz.join("no"), ghidra.clone()]), Some(ghidra.clone()));
+        assert_eq!(
+            detectar_ghidra(&[raiz.join("no"), ghidra.clone()]),
+            Some(ghidra.clone())
+        );
         assert_eq!(detectar_java(&[raiz.join("no"), jdk.clone()]), Some(jdk));
         // Si no hay nada, `None`.
         assert!(detectar_ghidra(&[raiz.join("no")]).is_none());
@@ -778,7 +827,9 @@ mod tests {
             ..Default::default()
         };
         let plan = plan_reconstruir(&o, None, None, None);
-        assert!(plan.iter().any(|p| matches!(p, Paso::Aviso(a) if a.contains("Ghidra: omitido"))));
+        assert!(plan
+            .iter()
+            .any(|p| matches!(p, Paso::Aviso(a) if a.contains("Ghidra: omitido"))));
         let fusion = plan.iter().find_map(|p| match p {
             Paso::Fusion(a) => Some(a.clone()),
             _ => None,
@@ -827,15 +878,32 @@ mod tests {
 
     #[test]
     fn el_tablon_es_compacto_y_tiene_las_secciones() {
-        let git = InfoGit { sha: "abc1234".into(), rama: "main".into(), sucios: 2, sin_push: 1 };
+        let git = InfoGit {
+            sha: "abc1234".into(),
+            rama: "main".into(),
+            sucios: 2,
+            sin_push: 1,
+        };
         let b = backlog_desde_md("| A1 | x | ✅ |\n");
-        let t = tablon(&Path::new("."), &git, Some(&b), Some("sintaxis OK en los 42 ficheros"), Some("adb: caido"), &[], None);
+        let t = tablon(
+            &Path::new("."),
+            &git,
+            Some(&b),
+            Some("sintaxis OK en los 42 ficheros"),
+            Some("adb: caido"),
+            &[],
+            None,
+        );
         assert!(t.contains("== GIT =="));
         assert!(t.contains("== BACKLOG =="));
         assert!(t.contains("== GATES =="));
         assert!(t.contains("== MOVIL =="));
         assert!(t.contains("abc1234"));
-        assert!(t.len() < 2000, "el tablón debe ser compacto: {} bytes", t.len());
+        assert!(
+            t.len() < 2000,
+            "el tablón debe ser compacto: {} bytes",
+            t.len()
+        );
     }
 }
 
@@ -885,15 +953,7 @@ pub fn ejecutar(args: &[String]) -> i32 {
             let git = info_git(&repo);
             let backlog = crate::pc::leer_si_existe(&repo.join("docs/IDEAS_BACKLOG.md"))
                 .map(|t| backlog_desde_md(&t));
-            let texto = tablon(
-                &repo,
-                &git,
-                backlog.as_ref(),
-                None,
-                None,
-                &[],
-                None,
-            );
+            let texto = tablon(&repo, &git, backlog.as_ref(), None, None, &[], None);
             if crate::pc::bandera(args, "json") {
                 let v = tablon_json(&git, backlog.as_ref(), None, None, &[], None);
                 println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
@@ -933,7 +993,8 @@ pub fn ejecutar(args: &[String]) -> i32 {
                 let c = o.out.parent().map(|p| p.join("go.funcs.tsv"));
                 c.filter(|p| p.is_file())
             });
-            let plan = plan_reconstruir(&o, ghidra.as_deref(), java.as_deref(), simbolos.as_deref());
+            let plan =
+                plan_reconstruir(&o, ghidra.as_deref(), java.as_deref(), simbolos.as_deref());
             for paso in &plan {
                 match paso {
                     Paso::Crear(d) => println!("crear {d}"),

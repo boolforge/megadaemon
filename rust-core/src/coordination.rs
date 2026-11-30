@@ -339,7 +339,11 @@ impl TaskBoard {
                 ],
             )
             .map_err(|e| format!("register_instance: {}", e))?;
-        self.log_event("instance_registered", &inst.id, &json!({"role": inst.role.as_str()}))
+        self.log_event(
+            "instance_registered",
+            &inst.id,
+            &json!({"role": inst.role.as_str()}),
+        )
     }
 
     /// Señal de vida de una instancia; renueva también el lease de las
@@ -386,12 +390,7 @@ impl TaskBoard {
 
     /// Reclama una tarea de forma atómica: sólo un agente puede ganar.
     /// Devuelve `true` si este agente se quedó con ella.
-    pub fn claim_task(
-        &self,
-        task_id: &str,
-        owner: &str,
-        lease_secs: i64,
-    ) -> Result<bool, String> {
+    pub fn claim_task(&self, task_id: &str, owner: &str, lease_secs: i64) -> Result<bool, String> {
         let now = now_secs();
         let changed = self
             .conn
@@ -412,7 +411,11 @@ impl TaskBoard {
             .map_err(|e| format!("claim_task: {}", e))?;
         let won = changed == 1;
         self.log_event(
-            if won { "task_claimed" } else { "task_claim_lost" },
+            if won {
+                "task_claimed"
+            } else {
+                "task_claim_lost"
+            },
             owner,
             &json!({"id": task_id}),
         )?;
@@ -521,7 +524,8 @@ impl TaskBoard {
                 let caps: String = row.get(6)?;
                 Ok(Instance {
                     id: row.get(0)?,
-                    role: InstanceRole::parse(&row.get::<_, String>(1)?).unwrap_or(InstanceRole::Worker),
+                    role: InstanceRole::parse(&row.get::<_, String>(1)?)
+                        .unwrap_or(InstanceRole::Worker),
                     device: row.get(2)?,
                     platform: row.get(3)?,
                     version: row.get(4)?,
@@ -822,19 +826,40 @@ impl TaskBoard {
                     Some(i) if !i.is_empty() => i.to_string(),
                     _ => continue,
                 };
-                let title = t.get("title").and_then(|v| v.as_str()).unwrap_or("(sin título)");
-                let owner = t.get("owner").and_then(|v| v.as_str()).map(|s| s.to_string());
+                let title = t
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("(sin título)");
+                let owner = t
+                    .get("owner")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string());
                 let status = t
                     .get("status")
                     .and_then(|v| v.as_str())
                     .unwrap_or("queued")
                     .to_string();
                 let priority = t.get("priority").and_then(|v| v.as_i64()).unwrap_or(5) as i32;
-                let owner_hint = t.get("owner_hint").and_then(|v| v.as_str()).map(|s| s.to_string());
-                let report = t.get("report").and_then(|v| v.as_str()).map(|s| s.to_string());
-                let created_at = t.get("created_at").and_then(|v| v.as_i64()).unwrap_or(now_secs());
-                let updated_at = t.get("updated_at").and_then(|v| v.as_i64()).unwrap_or(created_at);
-                let lease = t.get("lease_expires_at").and_then(|v| v.as_i64()).unwrap_or(0);
+                let owner_hint = t
+                    .get("owner_hint")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string());
+                let report = t
+                    .get("report")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string());
+                let created_at = t
+                    .get("created_at")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(now_secs());
+                let updated_at = t
+                    .get("updated_at")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(created_at);
+                let lease = t
+                    .get("lease_expires_at")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
 
                 let local: Option<(String, i64)> = self
                     .conn
@@ -980,7 +1005,6 @@ impl TaskBoard {
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -1062,7 +1086,8 @@ mod tests {
     #[test]
     fn el_heartbeat_renueva_el_lease_de_las_tareas() {
         let b = TaskBoard::open_in_memory().unwrap();
-        b.register_instance(&inst("movil", InstanceRole::Primary)).unwrap();
+        b.register_instance(&inst("movil", InstanceRole::Primary))
+            .unwrap();
         let id = b.add_task("tarea", 5, None).unwrap();
         b.claim_task(&id, "movil", 1).unwrap();
         b.heartbeat("movil", 3600).unwrap();
@@ -1073,9 +1098,12 @@ mod tests {
     #[test]
     fn el_plan_de_migracion_migra_el_primary_el_ultimo() {
         let b = TaskBoard::open_in_memory().unwrap();
-        b.register_instance(&inst("movil", InstanceRole::Primary)).unwrap();
-        b.register_instance(&inst("pc", InstanceRole::Worker)).unwrap();
-        b.register_instance(&inst("visor", InstanceRole::Observer)).unwrap();
+        b.register_instance(&inst("movil", InstanceRole::Primary))
+            .unwrap();
+        b.register_instance(&inst("pc", InstanceRole::Worker))
+            .unwrap();
+        b.register_instance(&inst("visor", InstanceRole::Observer))
+            .unwrap();
         let plan = b.migration_plan("13.5.0").unwrap();
         let steps = plan["steps"].as_array().unwrap();
         assert_eq!(steps.len(), 3);
@@ -1087,7 +1115,8 @@ mod tests {
     #[test]
     fn el_snapshot_refleja_el_estado_del_tablero() {
         let b = TaskBoard::open_in_memory().unwrap();
-        b.register_instance(&inst("movil", InstanceRole::Primary)).unwrap();
+        b.register_instance(&inst("movil", InstanceRole::Primary))
+            .unwrap();
         let id = b.add_task("tarea", 1, None).unwrap();
         b.claim_task(&id, "movil", 60).unwrap();
         let snap = b.snapshot().unwrap();
@@ -1100,8 +1129,10 @@ mod tests {
     fn fusionar_es_idempotente_y_convergente() {
         let a = TaskBoard::open_in_memory().unwrap();
         let b = TaskBoard::open_in_memory().unwrap();
-        a.register_instance(&inst("pc", InstanceRole::Worker)).unwrap();
-        b.register_instance(&inst("movil", InstanceRole::Primary)).unwrap();
+        a.register_instance(&inst("pc", InstanceRole::Worker))
+            .unwrap();
+        b.register_instance(&inst("movil", InstanceRole::Primary))
+            .unwrap();
         let id = a.add_task("tarea compartida", 1, None).unwrap();
 
         let snap_a = a.export_for_sync().unwrap();
@@ -1126,7 +1157,8 @@ mod tests {
         let b = TaskBoard::open_in_memory().unwrap();
         let id = a.add_task("tarea", 1, None).unwrap();
         a.claim_task(&id, "pc", 60).unwrap();
-        a.report_task(&id, "pc", true, "hecho / nada / nada").unwrap();
+        a.report_task(&id, "pc", true, "hecho / nada / nada")
+            .unwrap();
 
         // `b` todavía la tiene en curso: al fusionar, gana el terminal.
         b.add_task(&format!("tarea"), 1, None).ok();
@@ -1144,7 +1176,8 @@ mod tests {
     #[test]
     fn registrar_instancia_es_idempotente() {
         let b = TaskBoard::open_in_memory().unwrap();
-        b.register_instance(&inst("pc", InstanceRole::Worker)).unwrap();
+        b.register_instance(&inst("pc", InstanceRole::Worker))
+            .unwrap();
         let mut i = inst("pc", InstanceRole::Worker);
         i.version = "13.4.1".into();
         b.register_instance(&i).unwrap();

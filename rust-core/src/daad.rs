@@ -22,20 +22,73 @@ pub struct TargetSpec {
 }
 
 pub const MACHINE_TARGETS: &[TargetSpec] = &[
-    TargetSpec { machine_id: 0x0, platform: "dos", base_address: 0x0000, is_little_endian: false },
-    TargetSpec { machine_id: 0x1, platform: "zx", base_address: 0x8400, is_little_endian: false },
-    TargetSpec { machine_id: 0x2, platform: "c64", base_address: 0x3880, is_little_endian: false },
-    TargetSpec { machine_id: 0x3, platform: "cpc", base_address: 0x2880, is_little_endian: false },
-    TargetSpec { machine_id: 0x4, platform: "msx", base_address: 0x0100, is_little_endian: false },
-    TargetSpec { machine_id: 0x5, platform: "atarist", base_address: 0x0000, is_little_endian: true },
-    TargetSpec { machine_id: 0x6, platform: "amiga", base_address: 0x0000, is_little_endian: true },
-    TargetSpec { machine_id: 0x7, platform: "pcw", base_address: 0x0100, is_little_endian: false },
-    TargetSpec { machine_id: 0xE, platform: "plus4", base_address: 0x7080, is_little_endian: false },
-    TargetSpec { machine_id: 0xF, platform: "msx2", base_address: 0x0000, is_little_endian: false },
+    TargetSpec {
+        machine_id: 0x0,
+        platform: "dos",
+        base_address: 0x0000,
+        is_little_endian: false,
+    },
+    TargetSpec {
+        machine_id: 0x1,
+        platform: "zx",
+        base_address: 0x8400,
+        is_little_endian: false,
+    },
+    TargetSpec {
+        machine_id: 0x2,
+        platform: "c64",
+        base_address: 0x3880,
+        is_little_endian: false,
+    },
+    TargetSpec {
+        machine_id: 0x3,
+        platform: "cpc",
+        base_address: 0x2880,
+        is_little_endian: false,
+    },
+    TargetSpec {
+        machine_id: 0x4,
+        platform: "msx",
+        base_address: 0x0100,
+        is_little_endian: false,
+    },
+    TargetSpec {
+        machine_id: 0x5,
+        platform: "atarist",
+        base_address: 0x0000,
+        is_little_endian: true,
+    },
+    TargetSpec {
+        machine_id: 0x6,
+        platform: "amiga",
+        base_address: 0x0000,
+        is_little_endian: true,
+    },
+    TargetSpec {
+        machine_id: 0x7,
+        platform: "pcw",
+        base_address: 0x0100,
+        is_little_endian: false,
+    },
+    TargetSpec {
+        machine_id: 0xE,
+        platform: "plus4",
+        base_address: 0x7080,
+        is_little_endian: false,
+    },
+    TargetSpec {
+        machine_id: 0xF,
+        platform: "msx2",
+        base_address: 0x0000,
+        is_little_endian: false,
+    },
 ];
 
 pub fn get_target_spec(machine_id: u8) -> Option<TargetSpec> {
-    MACHINE_TARGETS.iter().copied().find(|t| t.machine_id == machine_id)
+    MACHINE_TARGETS
+        .iter()
+        .copied()
+        .find(|t| t.machine_id == machine_id)
 }
 
 pub const HEADER_SIZE: usize = 60;
@@ -131,11 +184,12 @@ impl DAADBytecodeParser {
         let lower_name = filename.to_lowercase();
         let ext = lower_name.rsplit('.').next().unwrap_or("");
         match ext {
-            "php" | "html" | "htm" | "xml" | "json" | "css" | "js" | "py" | "cpp" | "h"
-            | "c" | "txt" | "md" | "rpy" | "rpyc" | "nes" | "sfc" | "smc" | "z64" | "v64"
-            | "n64" | "gba" | "gbc" | "gb" | "nds" | "3ds" | "iso" | "cue" | "mp3" | "mp4"
-            | "wav" | "flac" | "ogg" | "png" | "jpg" | "jpeg" | "gif" | "bmp" | "avi"
-            | "mkv" => return (true, "explicit_non_daad_extension"),
+            "php" | "html" | "htm" | "xml" | "json" | "css" | "js" | "py" | "cpp" | "h" | "c"
+            | "txt" | "md" | "rpy" | "rpyc" | "nes" | "sfc" | "smc" | "z64" | "v64" | "n64"
+            | "gba" | "gbc" | "gb" | "nds" | "3ds" | "iso" | "cue" | "mp3" | "mp4" | "wav"
+            | "flac" | "ogg" | "png" | "jpg" | "jpeg" | "gif" | "bmp" | "avi" | "mkv" => {
+                return (true, "explicit_non_daad_extension")
+            }
             _ => {}
         }
         let check_len = data.len().min(4096);
@@ -156,7 +210,9 @@ impl DAADBytecodeParser {
             return (true, "raw_archive_header");
         }
         let initial1k = &data[..data.len().min(1024)];
-        if initial1k.windows(9).any(|w| w == b"The Quill" || w == b"SWAN Syst")
+        if initial1k
+            .windows(9)
+            .any(|w| w == b"The Quill" || w == b"SWAN Syst")
             || initial1k.windows(4).any(|w| w == b"PAWS")
         {
             return (true, "other_authoring_engine");
@@ -235,8 +291,18 @@ impl DAADBytecodeParser {
             machine_id,
             platform: target.platform.to_string(),
             base_address: target.base_address,
-            endianness: if target.is_little_endian { "little" } else { "big" }.into(),
-            language: if (machine_language & 0x01) != 0 { "es" } else { "en" }.into(),
+            endianness: if target.is_little_endian {
+                "little"
+            } else {
+                "big"
+            }
+            .into(),
+            language: if (machine_language & 0x01) != 0 {
+                "es"
+            } else {
+                "en"
+            }
+            .into(),
             submachine: data[offset + 2],
             object_count: data[offset + 3],
             location_count: data[offset + 4],
@@ -278,7 +344,8 @@ impl DAADBytecodeParser {
             let p = Self::read_word(data, offset + 8 + (index * 2), is_little_endian)?;
             pointers.push(p);
         }
-        let file_length = Self::read_word(data, offset + 8 + (pointer_count * 2), is_little_endian)?;
+        let file_length =
+            Self::read_word(data, offset + 8 + (pointer_count * 2), is_little_endian)?;
         let available_size = data.len() - offset;
         let absolute_size = file_length.saturating_sub(target.base_address) as usize;
         let base_address = if target.base_address > 0
@@ -296,7 +363,12 @@ impl DAADBytecodeParser {
             platform: target.platform.to_string(),
             base_address,
             endianness: if is_little_endian { "little" } else { "big" }.into(),
-            language: if (machine_language & 0x01) != 0 { "es" } else { "en" }.into(),
+            language: if (machine_language & 0x01) != 0 {
+                "es"
+            } else {
+                "en"
+            }
+            .into(),
             submachine: data[offset + 2],
             object_count: data[offset + 3],
             location_count: data[offset + 4],
@@ -540,7 +612,12 @@ impl DAADBytecodeParser {
             let padding = available_size - expected_size;
             let padded_end = ((expected_size + 127) / 128) * 128;
             let padding_bytes = &data[offset + expected_size..offset + available_size];
-            if !(legacy && padding > 0 && padding < 128 && available_size == padded_end && padding_bytes.iter().all(|&b| b == 0)) {
+            if !(legacy
+                && padding > 0
+                && padding < 128
+                && available_size == padded_end
+                && padding_bytes.iter().all(|&b| b == 0))
+            {
                 return None;
             }
         }
@@ -555,7 +632,10 @@ impl DAADBytecodeParser {
             pointer_offsets.push(Self::pointer_index(ptr, header.base_address));
         }
 
-        if pointer_offsets.len() <= 7 || pointer_offsets[1].is_none() || pointer_offsets[7].is_none() {
+        if pointer_offsets.len() <= 7
+            || pointer_offsets[1].is_none()
+            || pointer_offsets[7].is_none()
+        {
             return None;
         }
         for opt in &pointer_offsets {
@@ -681,247 +761,1195 @@ pub struct OpcodeDef {
 
 // Full V1 Opcode Table (ADP DDB_VERSION1_CONDACTS)
 pub const V1_OPCODES: &[OpcodeDef] = &[
-    OpcodeDef { opcode: 0, name: "AT", arity: 1 },
-    OpcodeDef { opcode: 1, name: "NOTAT", arity: 1 },
-    OpcodeDef { opcode: 2, name: "ATGT", arity: 1 },
-    OpcodeDef { opcode: 3, name: "ATLT", arity: 1 },
-    OpcodeDef { opcode: 4, name: "PRESENT", arity: 1 },
-    OpcodeDef { opcode: 5, name: "ABSENT", arity: 1 },
-    OpcodeDef { opcode: 6, name: "WORN", arity: 1 },
-    OpcodeDef { opcode: 7, name: "NOTWORN", arity: 1 },
-    OpcodeDef { opcode: 8, name: "CARRIED", arity: 1 },
-    OpcodeDef { opcode: 9, name: "NOTCARR", arity: 1 },
-    OpcodeDef { opcode: 10, name: "CHANCE", arity: 1 },
-    OpcodeDef { opcode: 11, name: "ZERO", arity: 1 },
-    OpcodeDef { opcode: 12, name: "NOTZERO", arity: 1 },
-    OpcodeDef { opcode: 13, name: "EQ", arity: 2 },
-    OpcodeDef { opcode: 14, name: "GT", arity: 2 },
-    OpcodeDef { opcode: 15, name: "LT", arity: 2 },
-    OpcodeDef { opcode: 16, name: "ADJECT1", arity: 1 },
-    OpcodeDef { opcode: 17, name: "ADVERB", arity: 1 },
-    OpcodeDef { opcode: 18, name: "SFX", arity: 2 },
-    OpcodeDef { opcode: 19, name: "DESC", arity: 0 },
-    OpcodeDef { opcode: 20, name: "QUIT", arity: 0 },
-    OpcodeDef { opcode: 21, name: "END", arity: 0 },
-    OpcodeDef { opcode: 22, name: "DONE", arity: 0 },
-    OpcodeDef { opcode: 23, name: "OK", arity: 0 },
-    OpcodeDef { opcode: 24, name: "ANYKEY", arity: 0 },
-    OpcodeDef { opcode: 25, name: "SAVE", arity: 0 },
-    OpcodeDef { opcode: 26, name: "LOAD", arity: 0 },
-    OpcodeDef { opcode: 27, name: "TURNS", arity: 0 },
-    OpcodeDef { opcode: 28, name: "DISPLAY", arity: 1 },
-    OpcodeDef { opcode: 29, name: "CLS", arity: 0 },
-    OpcodeDef { opcode: 30, name: "DROPALL", arity: 0 },
-    OpcodeDef { opcode: 31, name: "AUTOG", arity: 0 },
-    OpcodeDef { opcode: 32, name: "AUTOD", arity: 0 },
-    OpcodeDef { opcode: 33, name: "AUTOW", arity: 0 },
-    OpcodeDef { opcode: 34, name: "AUTOR", arity: 0 },
-    OpcodeDef { opcode: 35, name: "PAUSE", arity: 1 },
-    OpcodeDef { opcode: 36, name: "TIMEOUT", arity: 0 },
-    OpcodeDef { opcode: 37, name: "GOTO", arity: 1 },
-    OpcodeDef { opcode: 38, name: "MESSAGE", arity: 1 },
-    OpcodeDef { opcode: 39, name: "REMOVE", arity: 1 },
-    OpcodeDef { opcode: 40, name: "GET", arity: 1 },
-    OpcodeDef { opcode: 41, name: "DROP", arity: 1 },
-    OpcodeDef { opcode: 42, name: "WEAR", arity: 1 },
-    OpcodeDef { opcode: 43, name: "DESTROY", arity: 1 },
-    OpcodeDef { opcode: 44, name: "CREATE", arity: 1 },
-    OpcodeDef { opcode: 45, name: "SWAP", arity: 2 },
-    OpcodeDef { opcode: 46, name: "PLACE", arity: 2 },
-    OpcodeDef { opcode: 47, name: "SET", arity: 1 },
-    OpcodeDef { opcode: 48, name: "CLEAR", arity: 1 },
-    OpcodeDef { opcode: 49, name: "PLUS", arity: 2 },
-    OpcodeDef { opcode: 50, name: "MINUS", arity: 2 },
-    OpcodeDef { opcode: 51, name: "LET", arity: 2 },
-    OpcodeDef { opcode: 52, name: "NEWLINE", arity: 0 },
-    OpcodeDef { opcode: 53, name: "PRINT", arity: 1 },
-    OpcodeDef { opcode: 54, name: "SYSMESS", arity: 1 },
-    OpcodeDef { opcode: 55, name: "ISAT", arity: 2 },
-    OpcodeDef { opcode: 56, name: "COPYOF", arity: 2 },
-    OpcodeDef { opcode: 57, name: "COPYOO", arity: 2 },
-    OpcodeDef { opcode: 58, name: "COPYFO", arity: 2 },
-    OpcodeDef { opcode: 59, name: "COPYFF", arity: 2 },
-    OpcodeDef { opcode: 60, name: "LISTOBJ", arity: 0 },
-    OpcodeDef { opcode: 61, name: "EXTERN", arity: 2 },
-    OpcodeDef { opcode: 62, name: "RAMSAVE", arity: 0 },
-    OpcodeDef { opcode: 63, name: "RAMLOAD", arity: 1 },
-    OpcodeDef { opcode: 64, name: "BEEP", arity: 2 },
-    OpcodeDef { opcode: 65, name: "PAPER", arity: 1 },
-    OpcodeDef { opcode: 66, name: "INK", arity: 1 },
-    OpcodeDef { opcode: 67, name: "BORDER", arity: 1 },
-    OpcodeDef { opcode: 68, name: "PREP", arity: 1 },
-    OpcodeDef { opcode: 69, name: "NOUN2", arity: 1 },
-    OpcodeDef { opcode: 70, name: "ADJECT2", arity: 1 },
-    OpcodeDef { opcode: 71, name: "ADD", arity: 2 },
-    OpcodeDef { opcode: 72, name: "SUB", arity: 2 },
-    OpcodeDef { opcode: 73, name: "PARSE", arity: 0 },
-    OpcodeDef { opcode: 74, name: "LISTAT", arity: 1 },
-    OpcodeDef { opcode: 75, name: "PROCESS", arity: 1 },
-    OpcodeDef { opcode: 76, name: "SAME", arity: 2 },
-    OpcodeDef { opcode: 77, name: "MES", arity: 1 },
-    OpcodeDef { opcode: 78, name: "WINDOW", arity: 1 },
-    OpcodeDef { opcode: 79, name: "NOTEQ", arity: 2 },
-    OpcodeDef { opcode: 80, name: "NOTSAME", arity: 2 },
-    OpcodeDef { opcode: 81, name: "MODE", arity: 1 },
-    OpcodeDef { opcode: 82, name: "WINAT", arity: 2 },
-    OpcodeDef { opcode: 83, name: "TIME", arity: 2 },
-    OpcodeDef { opcode: 84, name: "PICTURE", arity: 1 },
-    OpcodeDef { opcode: 85, name: "DOALL", arity: 1 },
-    OpcodeDef { opcode: 86, name: "PROMPT", arity: 1 },
-    OpcodeDef { opcode: 87, name: "GRAPHIC", arity: 2 },
-    OpcodeDef { opcode: 88, name: "ISNOTAT", arity: 2 },
-    OpcodeDef { opcode: 89, name: "WEIGH", arity: 2 },
-    OpcodeDef { opcode: 90, name: "PUTIN", arity: 2 },
-    OpcodeDef { opcode: 91, name: "TAKEOUT", arity: 2 },
-    OpcodeDef { opcode: 92, name: "NEWTEXT", arity: 0 },
-    OpcodeDef { opcode: 93, name: "ABILITY", arity: 2 },
-    OpcodeDef { opcode: 94, name: "WEIGHT", arity: 1 },
-    OpcodeDef { opcode: 95, name: "RANDOM", arity: 1 },
-    OpcodeDef { opcode: 96, name: "INPUT", arity: 2 },
-    OpcodeDef { opcode: 97, name: "SAVEAT", arity: 0 },
-    OpcodeDef { opcode: 98, name: "BACKAT", arity: 0 },
-    OpcodeDef { opcode: 99, name: "PRINTAT", arity: 2 },
-    OpcodeDef { opcode: 100, name: "WHATO", arity: 0 },
-    OpcodeDef { opcode: 101, name: "RESET", arity: 1 },
-    OpcodeDef { opcode: 102, name: "PUTO", arity: 1 },
-    OpcodeDef { opcode: 103, name: "NOTDONE", arity: 0 },
-    OpcodeDef { opcode: 104, name: "AUTOP", arity: 1 },
-    OpcodeDef { opcode: 105, name: "AUTOT", arity: 1 },
-    OpcodeDef { opcode: 106, name: "MOVE", arity: 1 },
-    OpcodeDef { opcode: 107, name: "WINSIZE", arity: 2 },
-    OpcodeDef { opcode: 108, name: "REDO", arity: 0 },
+    OpcodeDef {
+        opcode: 0,
+        name: "AT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 1,
+        name: "NOTAT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 2,
+        name: "ATGT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 3,
+        name: "ATLT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 4,
+        name: "PRESENT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 5,
+        name: "ABSENT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 6,
+        name: "WORN",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 7,
+        name: "NOTWORN",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 8,
+        name: "CARRIED",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 9,
+        name: "NOTCARR",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 10,
+        name: "CHANCE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 11,
+        name: "ZERO",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 12,
+        name: "NOTZERO",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 13,
+        name: "EQ",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 14,
+        name: "GT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 15,
+        name: "LT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 16,
+        name: "ADJECT1",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 17,
+        name: "ADVERB",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 18,
+        name: "SFX",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 19,
+        name: "DESC",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 20,
+        name: "QUIT",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 21,
+        name: "END",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 22,
+        name: "DONE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 23,
+        name: "OK",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 24,
+        name: "ANYKEY",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 25,
+        name: "SAVE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 26,
+        name: "LOAD",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 27,
+        name: "TURNS",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 28,
+        name: "DISPLAY",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 29,
+        name: "CLS",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 30,
+        name: "DROPALL",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 31,
+        name: "AUTOG",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 32,
+        name: "AUTOD",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 33,
+        name: "AUTOW",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 34,
+        name: "AUTOR",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 35,
+        name: "PAUSE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 36,
+        name: "TIMEOUT",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 37,
+        name: "GOTO",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 38,
+        name: "MESSAGE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 39,
+        name: "REMOVE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 40,
+        name: "GET",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 41,
+        name: "DROP",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 42,
+        name: "WEAR",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 43,
+        name: "DESTROY",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 44,
+        name: "CREATE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 45,
+        name: "SWAP",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 46,
+        name: "PLACE",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 47,
+        name: "SET",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 48,
+        name: "CLEAR",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 49,
+        name: "PLUS",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 50,
+        name: "MINUS",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 51,
+        name: "LET",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 52,
+        name: "NEWLINE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 53,
+        name: "PRINT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 54,
+        name: "SYSMESS",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 55,
+        name: "ISAT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 56,
+        name: "COPYOF",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 57,
+        name: "COPYOO",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 58,
+        name: "COPYFO",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 59,
+        name: "COPYFF",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 60,
+        name: "LISTOBJ",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 61,
+        name: "EXTERN",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 62,
+        name: "RAMSAVE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 63,
+        name: "RAMLOAD",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 64,
+        name: "BEEP",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 65,
+        name: "PAPER",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 66,
+        name: "INK",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 67,
+        name: "BORDER",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 68,
+        name: "PREP",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 69,
+        name: "NOUN2",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 70,
+        name: "ADJECT2",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 71,
+        name: "ADD",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 72,
+        name: "SUB",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 73,
+        name: "PARSE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 74,
+        name: "LISTAT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 75,
+        name: "PROCESS",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 76,
+        name: "SAME",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 77,
+        name: "MES",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 78,
+        name: "WINDOW",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 79,
+        name: "NOTEQ",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 80,
+        name: "NOTSAME",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 81,
+        name: "MODE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 82,
+        name: "WINAT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 83,
+        name: "TIME",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 84,
+        name: "PICTURE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 85,
+        name: "DOALL",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 86,
+        name: "PROMPT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 87,
+        name: "GRAPHIC",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 88,
+        name: "ISNOTAT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 89,
+        name: "WEIGH",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 90,
+        name: "PUTIN",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 91,
+        name: "TAKEOUT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 92,
+        name: "NEWTEXT",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 93,
+        name: "ABILITY",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 94,
+        name: "WEIGHT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 95,
+        name: "RANDOM",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 96,
+        name: "INPUT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 97,
+        name: "SAVEAT",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 98,
+        name: "BACKAT",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 99,
+        name: "PRINTAT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 100,
+        name: "WHATO",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 101,
+        name: "RESET",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 102,
+        name: "PUTO",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 103,
+        name: "NOTDONE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 104,
+        name: "AUTOP",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 105,
+        name: "AUTOT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 106,
+        name: "MOVE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 107,
+        name: "WINSIZE",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 108,
+        name: "REDO",
+        arity: 0,
+    },
 ];
 
 // Full V2 Opcode Table (ADP DDB_VERSION2_CONDACTS)
 pub const V2_OPCODES: &[OpcodeDef] = &[
-    OpcodeDef { opcode: 0, name: "AT", arity: 1 },
-    OpcodeDef { opcode: 1, name: "NOTAT", arity: 1 },
-    OpcodeDef { opcode: 2, name: "ATGT", arity: 1 },
-    OpcodeDef { opcode: 3, name: "ATLT", arity: 1 },
-    OpcodeDef { opcode: 4, name: "PRESENT", arity: 1 },
-    OpcodeDef { opcode: 5, name: "ABSENT", arity: 1 },
-    OpcodeDef { opcode: 6, name: "WORN", arity: 1 },
-    OpcodeDef { opcode: 7, name: "NOTWORN", arity: 1 },
-    OpcodeDef { opcode: 8, name: "CARRIED", arity: 1 },
-    OpcodeDef { opcode: 9, name: "NOTCARR", arity: 1 },
-    OpcodeDef { opcode: 10, name: "CHANCE", arity: 1 },
-    OpcodeDef { opcode: 11, name: "ZERO", arity: 1 },
-    OpcodeDef { opcode: 12, name: "NOTZERO", arity: 1 },
-    OpcodeDef { opcode: 13, name: "EQ", arity: 2 },
-    OpcodeDef { opcode: 14, name: "GT", arity: 2 },
-    OpcodeDef { opcode: 15, name: "LT", arity: 2 },
-    OpcodeDef { opcode: 16, name: "ADJECT1", arity: 1 },
-    OpcodeDef { opcode: 17, name: "ADVERB", arity: 1 },
-    OpcodeDef { opcode: 18, name: "SFX", arity: 2 },
-    OpcodeDef { opcode: 19, name: "DESC", arity: 1 },
-    OpcodeDef { opcode: 20, name: "QUIT", arity: 0 },
-    OpcodeDef { opcode: 21, name: "END", arity: 0 },
-    OpcodeDef { opcode: 22, name: "DONE", arity: 0 },
-    OpcodeDef { opcode: 23, name: "OK", arity: 0 },
-    OpcodeDef { opcode: 24, name: "ANYKEY", arity: 0 },
-    OpcodeDef { opcode: 25, name: "SAVE", arity: 1 },
-    OpcodeDef { opcode: 26, name: "LOAD", arity: 1 },
-    OpcodeDef { opcode: 27, name: "DPRINT", arity: 1 },
-    OpcodeDef { opcode: 28, name: "DISPLAY", arity: 1 },
-    OpcodeDef { opcode: 29, name: "CLS", arity: 0 },
-    OpcodeDef { opcode: 30, name: "DROPALL", arity: 0 },
-    OpcodeDef { opcode: 31, name: "AUTOG", arity: 0 },
-    OpcodeDef { opcode: 32, name: "AUTOD", arity: 0 },
-    OpcodeDef { opcode: 33, name: "AUTOW", arity: 0 },
-    OpcodeDef { opcode: 34, name: "AUTOR", arity: 0 },
-    OpcodeDef { opcode: 35, name: "PAUSE", arity: 1 },
-    OpcodeDef { opcode: 36, name: "SYNONYM", arity: 2 },
-    OpcodeDef { opcode: 37, name: "GOTO", arity: 1 },
-    OpcodeDef { opcode: 38, name: "MESSAGE", arity: 1 },
-    OpcodeDef { opcode: 39, name: "REMOVE", arity: 1 },
-    OpcodeDef { opcode: 40, name: "GET", arity: 1 },
-    OpcodeDef { opcode: 41, name: "DROP", arity: 1 },
-    OpcodeDef { opcode: 42, name: "WEAR", arity: 1 },
-    OpcodeDef { opcode: 43, name: "DESTROY", arity: 1 },
-    OpcodeDef { opcode: 44, name: "CREATE", arity: 1 },
-    OpcodeDef { opcode: 45, name: "SWAP", arity: 2 },
-    OpcodeDef { opcode: 46, name: "PLACE", arity: 2 },
-    OpcodeDef { opcode: 47, name: "SET", arity: 1 },
-    OpcodeDef { opcode: 48, name: "CLEAR", arity: 1 },
-    OpcodeDef { opcode: 49, name: "PLUS", arity: 2 },
-    OpcodeDef { opcode: 50, name: "MINUS", arity: 2 },
-    OpcodeDef { opcode: 51, name: "LET", arity: 2 },
-    OpcodeDef { opcode: 52, name: "NEWLINE", arity: 0 },
-    OpcodeDef { opcode: 53, name: "PRINT", arity: 1 },
-    OpcodeDef { opcode: 54, name: "SYSMESS", arity: 1 },
-    OpcodeDef { opcode: 55, name: "ISAT", arity: 2 },
-    OpcodeDef { opcode: 56, name: "SETCO", arity: 1 },
-    OpcodeDef { opcode: 57, name: "SPACE", arity: 0 },
-    OpcodeDef { opcode: 58, name: "HASAT", arity: 1 },
-    OpcodeDef { opcode: 59, name: "HASNAT", arity: 1 },
-    OpcodeDef { opcode: 60, name: "LISTOBJ", arity: 0 },
-    OpcodeDef { opcode: 61, name: "EXTERN", arity: 2 },
-    OpcodeDef { opcode: 62, name: "RAMSAVE", arity: 0 },
-    OpcodeDef { opcode: 63, name: "RAMLOAD", arity: 1 },
-    OpcodeDef { opcode: 64, name: "BEEP", arity: 2 },
-    OpcodeDef { opcode: 65, name: "PAPER", arity: 1 },
-    OpcodeDef { opcode: 66, name: "INK", arity: 1 },
-    OpcodeDef { opcode: 67, name: "BORDER", arity: 1 },
-    OpcodeDef { opcode: 68, name: "PREP", arity: 1 },
-    OpcodeDef { opcode: 69, name: "NOUN2", arity: 1 },
-    OpcodeDef { opcode: 70, name: "ADJECT2", arity: 1 },
-    OpcodeDef { opcode: 71, name: "ADD", arity: 2 },
-    OpcodeDef { opcode: 72, name: "SUB", arity: 2 },
-    OpcodeDef { opcode: 73, name: "PARSE", arity: 1 },
-    OpcodeDef { opcode: 74, name: "LISTAT", arity: 1 },
-    OpcodeDef { opcode: 75, name: "PROCESS", arity: 1 },
-    OpcodeDef { opcode: 76, name: "SAME", arity: 2 },
-    OpcodeDef { opcode: 77, name: "MES", arity: 1 },
-    OpcodeDef { opcode: 78, name: "WINDOW", arity: 1 },
-    OpcodeDef { opcode: 79, name: "NOTEQ", arity: 2 },
-    OpcodeDef { opcode: 80, name: "NOTSAME", arity: 2 },
-    OpcodeDef { opcode: 81, name: "MODE", arity: 1 },
-    OpcodeDef { opcode: 82, name: "WINAT", arity: 2 },
-    OpcodeDef { opcode: 83, name: "TIME", arity: 2 },
-    OpcodeDef { opcode: 84, name: "PICTURE", arity: 1 },
-    OpcodeDef { opcode: 85, name: "DOALL", arity: 1 },
-    OpcodeDef { opcode: 86, name: "MOUSE", arity: 2 },
-    OpcodeDef { opcode: 87, name: "GFX", arity: 2 },
-    OpcodeDef { opcode: 88, name: "ISNOTAT", arity: 2 },
-    OpcodeDef { opcode: 89, name: "WEIGH", arity: 2 },
-    OpcodeDef { opcode: 90, name: "PUTIN", arity: 2 },
-    OpcodeDef { opcode: 91, name: "TAKEOUT", arity: 2 },
-    OpcodeDef { opcode: 92, name: "NEWTEXT", arity: 0 },
-    OpcodeDef { opcode: 93, name: "ABILITY", arity: 2 },
-    OpcodeDef { opcode: 94, name: "WEIGHT", arity: 1 },
-    OpcodeDef { opcode: 95, name: "RANDOM", arity: 1 },
-    OpcodeDef { opcode: 96, name: "INPUT", arity: 2 },
-    OpcodeDef { opcode: 97, name: "SAVEAT", arity: 0 },
-    OpcodeDef { opcode: 98, name: "BACKAT", arity: 0 },
-    OpcodeDef { opcode: 99, name: "PRINTAT", arity: 2 },
-    OpcodeDef { opcode: 100, name: "WHATO", arity: 0 },
-    OpcodeDef { opcode: 101, name: "CALL", arity: 1 },
-    OpcodeDef { opcode: 102, name: "PUTO", arity: 1 },
-    OpcodeDef { opcode: 103, name: "NOTDONE", arity: 0 },
-    OpcodeDef { opcode: 104, name: "AUTOP", arity: 1 },
-    OpcodeDef { opcode: 105, name: "AUTOT", arity: 1 },
-    OpcodeDef { opcode: 106, name: "MOVE", arity: 1 },
-    OpcodeDef { opcode: 107, name: "WINSIZE", arity: 2 },
-    OpcodeDef { opcode: 108, name: "REDO", arity: 0 },
-    OpcodeDef { opcode: 109, name: "CENTRE", arity: 0 },
-    OpcodeDef { opcode: 110, name: "EXIT", arity: 1 },
-    OpcodeDef { opcode: 111, name: "INKEY", arity: 0 },
-    OpcodeDef { opcode: 112, name: "BIGGER", arity: 2 },
-    OpcodeDef { opcode: 113, name: "SMALLER", arity: 2 },
-    OpcodeDef { opcode: 114, name: "ISDONE", arity: 0 },
-    OpcodeDef { opcode: 115, name: "ISNDONE", arity: 0 },
-    OpcodeDef { opcode: 116, name: "SKIP", arity: 1 },
-    OpcodeDef { opcode: 117, name: "RESTART", arity: 0 },
-    OpcodeDef { opcode: 118, name: "TAB", arity: 1 },
-    OpcodeDef { opcode: 119, name: "COPYOF", arity: 2 },
-    OpcodeDef { opcode: 120, name: "XMESSAGE", arity: 2 },
-    OpcodeDef { opcode: 121, name: "COPYOO", arity: 2 },
-    OpcodeDef { opcode: 122, name: "INDIR", arity: 1 },
-    OpcodeDef { opcode: 123, name: "COPYFO", arity: 2 },
-    OpcodeDef { opcode: 124, name: "SETAT", arity: 2 },
-    OpcodeDef { opcode: 125, name: "COPYFF", arity: 2 },
-    OpcodeDef { opcode: 126, name: "COPYBF", arity: 2 },
-    OpcodeDef { opcode: 127, name: "RESET", arity: 0 },
+    OpcodeDef {
+        opcode: 0,
+        name: "AT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 1,
+        name: "NOTAT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 2,
+        name: "ATGT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 3,
+        name: "ATLT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 4,
+        name: "PRESENT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 5,
+        name: "ABSENT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 6,
+        name: "WORN",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 7,
+        name: "NOTWORN",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 8,
+        name: "CARRIED",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 9,
+        name: "NOTCARR",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 10,
+        name: "CHANCE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 11,
+        name: "ZERO",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 12,
+        name: "NOTZERO",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 13,
+        name: "EQ",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 14,
+        name: "GT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 15,
+        name: "LT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 16,
+        name: "ADJECT1",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 17,
+        name: "ADVERB",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 18,
+        name: "SFX",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 19,
+        name: "DESC",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 20,
+        name: "QUIT",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 21,
+        name: "END",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 22,
+        name: "DONE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 23,
+        name: "OK",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 24,
+        name: "ANYKEY",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 25,
+        name: "SAVE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 26,
+        name: "LOAD",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 27,
+        name: "DPRINT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 28,
+        name: "DISPLAY",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 29,
+        name: "CLS",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 30,
+        name: "DROPALL",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 31,
+        name: "AUTOG",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 32,
+        name: "AUTOD",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 33,
+        name: "AUTOW",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 34,
+        name: "AUTOR",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 35,
+        name: "PAUSE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 36,
+        name: "SYNONYM",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 37,
+        name: "GOTO",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 38,
+        name: "MESSAGE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 39,
+        name: "REMOVE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 40,
+        name: "GET",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 41,
+        name: "DROP",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 42,
+        name: "WEAR",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 43,
+        name: "DESTROY",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 44,
+        name: "CREATE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 45,
+        name: "SWAP",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 46,
+        name: "PLACE",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 47,
+        name: "SET",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 48,
+        name: "CLEAR",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 49,
+        name: "PLUS",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 50,
+        name: "MINUS",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 51,
+        name: "LET",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 52,
+        name: "NEWLINE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 53,
+        name: "PRINT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 54,
+        name: "SYSMESS",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 55,
+        name: "ISAT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 56,
+        name: "SETCO",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 57,
+        name: "SPACE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 58,
+        name: "HASAT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 59,
+        name: "HASNAT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 60,
+        name: "LISTOBJ",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 61,
+        name: "EXTERN",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 62,
+        name: "RAMSAVE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 63,
+        name: "RAMLOAD",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 64,
+        name: "BEEP",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 65,
+        name: "PAPER",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 66,
+        name: "INK",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 67,
+        name: "BORDER",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 68,
+        name: "PREP",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 69,
+        name: "NOUN2",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 70,
+        name: "ADJECT2",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 71,
+        name: "ADD",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 72,
+        name: "SUB",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 73,
+        name: "PARSE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 74,
+        name: "LISTAT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 75,
+        name: "PROCESS",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 76,
+        name: "SAME",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 77,
+        name: "MES",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 78,
+        name: "WINDOW",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 79,
+        name: "NOTEQ",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 80,
+        name: "NOTSAME",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 81,
+        name: "MODE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 82,
+        name: "WINAT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 83,
+        name: "TIME",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 84,
+        name: "PICTURE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 85,
+        name: "DOALL",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 86,
+        name: "MOUSE",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 87,
+        name: "GFX",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 88,
+        name: "ISNOTAT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 89,
+        name: "WEIGH",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 90,
+        name: "PUTIN",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 91,
+        name: "TAKEOUT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 92,
+        name: "NEWTEXT",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 93,
+        name: "ABILITY",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 94,
+        name: "WEIGHT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 95,
+        name: "RANDOM",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 96,
+        name: "INPUT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 97,
+        name: "SAVEAT",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 98,
+        name: "BACKAT",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 99,
+        name: "PRINTAT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 100,
+        name: "WHATO",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 101,
+        name: "CALL",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 102,
+        name: "PUTO",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 103,
+        name: "NOTDONE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 104,
+        name: "AUTOP",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 105,
+        name: "AUTOT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 106,
+        name: "MOVE",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 107,
+        name: "WINSIZE",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 108,
+        name: "REDO",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 109,
+        name: "CENTRE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 110,
+        name: "EXIT",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 111,
+        name: "INKEY",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 112,
+        name: "BIGGER",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 113,
+        name: "SMALLER",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 114,
+        name: "ISDONE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 115,
+        name: "ISNDONE",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 116,
+        name: "SKIP",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 117,
+        name: "RESTART",
+        arity: 0,
+    },
+    OpcodeDef {
+        opcode: 118,
+        name: "TAB",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 119,
+        name: "COPYOF",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 120,
+        name: "XMESSAGE",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 121,
+        name: "COPYOO",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 122,
+        name: "INDIR",
+        arity: 1,
+    },
+    OpcodeDef {
+        opcode: 123,
+        name: "COPYFO",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 124,
+        name: "SETAT",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 125,
+        name: "COPYFF",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 126,
+        name: "COPYBF",
+        arity: 2,
+    },
+    OpcodeDef {
+        opcode: 127,
+        name: "RESET",
+        arity: 0,
+    },
 ];
 
 pub fn get_opcode_def(opcode: u8, dialect: &str) -> Option<OpcodeDef> {
@@ -935,7 +1963,9 @@ pub fn get_opcode_def(opcode: u8, dialect: &str) -> Option<OpcodeDef> {
 
 pub fn condact_name(opcode: u8, version: u8) -> &'static str {
     let dialect = if version == 1 { "v1" } else { "v2" };
-    get_opcode_def(opcode, dialect).map(|d| d.name).unwrap_or("CONDACT")
+    get_opcode_def(opcode, dialect)
+        .map(|d| d.name)
+        .unwrap_or("CONDACT")
 }
 
 /// Disassembled CondAct instruction with source offsets and parameter formatting.
@@ -954,7 +1984,11 @@ pub struct CondActDisassembler;
 
 impl CondActDisassembler {
     /// Disassembles a stream of condacts until STREAM_TERMINATOR (0xFF).
-    pub fn disassemble_stream(data: &[u8], offset: usize, dialect: &str) -> (Vec<DisassembledCondAct>, usize) {
+    pub fn disassemble_stream(
+        data: &[u8],
+        offset: usize,
+        dialect: &str,
+    ) -> (Vec<DisassembledCondAct>, usize) {
         let mut results = Vec::new();
         let mut pos = offset;
         let mut next_second_indirect = false;
@@ -990,10 +2024,20 @@ impl CondActDisassembler {
 
             let mut display = name.clone();
             if !params.is_empty() {
-                let p_strs: Vec<String> = params.iter().enumerate().map(|(idx, &p)| {
-                    let ind = if idx == 0 && first_indirect { "@" } else if idx == 1 && second_indirect { "@" } else { "" };
-                    format!("{}{}", ind, p)
-                }).collect();
+                let p_strs: Vec<String> = params
+                    .iter()
+                    .enumerate()
+                    .map(|(idx, &p)| {
+                        let ind = if idx == 0 && first_indirect {
+                            "@"
+                        } else if idx == 1 && second_indirect {
+                            "@"
+                        } else {
+                            ""
+                        };
+                        format!("{}{}", ind, p)
+                    })
+                    .collect();
                 display.push(' ');
                 display.push_str(&p_strs.join(", "));
             }
@@ -1053,8 +2097,16 @@ impl MediaInspector {
 
         MediaInspection {
             parser: "cbm-tap".into(),
-            status: if valid { "recognized_evidence".into() } else { "rejected".into() },
-            validation: if valid { "valid_pulse_stream".into() } else { "length_mismatch".into() },
+            status: if valid {
+                "recognized_evidence".into()
+            } else {
+                "rejected".into()
+            },
+            validation: if valid {
+                "valid_pulse_stream".into()
+            } else {
+                "length_mismatch".into()
+            },
             details: json!({
                 "version": version,
                 "platform_code": platform_code,
@@ -1076,7 +2128,9 @@ impl MediaInspector {
             };
         }
         let name_bytes = &data[8..24];
-        let name = String::from_utf8_lossy(name_bytes).trim_matches(|c| c == ' ' || c == '\0').to_string();
+        let name = String::from_utf8_lossy(name_bytes)
+            .trim_matches(|c| c == ' ' || c == '\0')
+            .to_string();
         MediaInspection {
             parser: "cbm-p00".into(),
             status: "recognized_evidence".into(),
@@ -1107,7 +2161,8 @@ impl MediaInspector {
                 details: json!({ "load_address": format!("0x{:04X}", load_address) }),
             };
         }
-        if data[6] != 0x9E { // SYS token
+        if data[6] != 0x9E {
+            // SYS token
             return MediaInspection {
                 parser: "c64-basic-sys-prg".into(),
                 status: "rejected".into(),
@@ -1143,43 +2198,68 @@ impl MediaInspector {
             pos += 1;
             blocks += 1;
             match block_id {
-                0x10 => { // Standard Speed Data Block
-                    if pos + 4 > data.len() { break; }
+                0x10 => {
+                    // Standard Speed Data Block
+                    if pos + 4 > data.len() {
+                        break;
+                    }
                     let len = u16::from_le_bytes([data[pos + 2], data[pos + 3]]) as usize;
                     pos += 4 + len;
                 }
-                0x11 => { // Turbo Speed Data Block
-                    if pos + 0x12 > data.len() { break; }
-                    let len = (data[pos + 15] as usize) | ((data[pos + 16] as usize) << 8) | ((data[pos + 17] as usize) << 16);
+                0x11 => {
+                    // Turbo Speed Data Block
+                    if pos + 0x12 > data.len() {
+                        break;
+                    }
+                    let len = (data[pos + 15] as usize)
+                        | ((data[pos + 16] as usize) << 8)
+                        | ((data[pos + 17] as usize) << 16);
                     pos += 0x12 + len;
                 }
-                0x12 => { // Pure Tone
+                0x12 => {
+                    // Pure Tone
                     pos += 4;
                 }
-                0x13 => { // Pulse sequence
-                    if pos >= data.len() { break; }
+                0x13 => {
+                    // Pulse sequence
+                    if pos >= data.len() {
+                        break;
+                    }
                     let count = data[pos] as usize;
                     pos += 1 + count * 2;
                 }
-                0x14 => { // Pure Data Block
-                    if pos + 10 > data.len() { break; }
-                    let len = (data[pos + 7] as usize) | ((data[pos + 8] as usize) << 8) | ((data[pos + 9] as usize) << 16);
+                0x14 => {
+                    // Pure Data Block
+                    if pos + 10 > data.len() {
+                        break;
+                    }
+                    let len = (data[pos + 7] as usize)
+                        | ((data[pos + 8] as usize) << 8)
+                        | ((data[pos + 9] as usize) << 16);
                     pos += 10 + len;
                 }
-                0x20 => { // Pause or Stop the Tape command
+                0x20 => {
+                    // Pause or Stop the Tape command
                     pos += 2;
                 }
-                0x30 => { // Text Description
-                    if pos >= data.len() { break; }
+                0x30 => {
+                    // Text Description
+                    if pos >= data.len() {
+                        break;
+                    }
                     let len = data[pos] as usize;
                     pos += 1 + len;
                 }
-                0x32 => { // Archive Info
-                    if pos + 2 > data.len() { break; }
+                0x32 => {
+                    // Archive Info
+                    if pos + 2 > data.len() {
+                        break;
+                    }
                     let len = u16::from_le_bytes([data[pos], data[pos + 1]]) as usize;
                     pos += 2 + len;
                 }
-                _ => { // Unknown or unsupported block length, break safely
+                _ => {
+                    // Unknown or unsupported block length, break safely
                     break;
                 }
             }
@@ -1215,8 +2295,16 @@ impl MediaInspector {
 
         MediaInspection {
             parser: "cpc-dsk".into(),
-            status: if valid_geom { "recognized_evidence".into() } else { "rejected".into() },
-            validation: if valid_geom { "validated_cpc_dsk".into() } else { "invalid_geometry".into() },
+            status: if valid_geom {
+                "recognized_evidence".into()
+            } else {
+                "rejected".into()
+            },
+            validation: if valid_geom {
+                "validated_cpc_dsk".into()
+            } else {
+                "invalid_geometry".into()
+            },
             details: json!({
                 "variant": if is_ext { "extended" } else { "standard" },
                 "tracks": tracks,
@@ -1258,7 +2346,11 @@ impl MediaInspector {
 
     /// Automatic format inspection dispatcher.
     pub fn inspect_media(data: &[u8], filename: &str) -> MediaInspection {
-        let ext = Path::new(filename).extension().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
+        let ext = Path::new(filename)
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_lowercase();
         match ext.as_str() {
             "tap" => Self::inspect_cbm_tap(data),
             "p00" => Self::inspect_cbm_p00(data),
@@ -1281,7 +2373,8 @@ impl MediaInspector {
             _ => {
                 if data.starts_with(b"ZXTape!\x1a") {
                     Self::inspect_tzx(data)
-                } else if data.starts_with(b"MV - CPCEMU") || data.starts_with(b"EXTENDED CPC DSK") {
+                } else if data.starts_with(b"MV - CPCEMU") || data.starts_with(b"EXTENDED CPC DSK")
+                {
                     Self::inspect_cpc_dsk(data)
                 } else if data.starts_with(b"DOS") && data.len() >= 512 * 80 * 11 * 2 {
                     Self::inspect_amiga_adf(data)
@@ -1381,14 +2474,30 @@ impl DAADCatalog {
     /// Retrieve catalog summary statistics.
     pub fn get_stats(&self) -> Result<CatalogStats, String> {
         let conn = self.conn()?;
-        let total_sources: i64 = conn.query_row("SELECT count(*) FROM sources", [], |r| r.get(0)).unwrap_or(0);
-        let total_artifacts: i64 = conn.query_row("SELECT count(*) FROM artifacts", [], |r| r.get(0)).unwrap_or(0);
-        let total_daad_payloads: i64 = conn.query_row("SELECT count(*) FROM artifacts WHERE is_daad_payload = 1", [], |r| r.get(0)).unwrap_or(0);
-        let total_games: i64 = conn.query_row("SELECT count(*) FROM games", [], |r| r.get(0)).unwrap_or(0);
+        let total_sources: i64 = conn
+            .query_row("SELECT count(*) FROM sources", [], |r| r.get(0))
+            .unwrap_or(0);
+        let total_artifacts: i64 = conn
+            .query_row("SELECT count(*) FROM artifacts", [], |r| r.get(0))
+            .unwrap_or(0);
+        let total_daad_payloads: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM artifacts WHERE is_daad_payload = 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let total_games: i64 = conn
+            .query_row("SELECT count(*) FROM games", [], |r| r.get(0))
+            .unwrap_or(0);
 
-        let mut stmt = conn.prepare("SELECT DISTINCT platform FROM games WHERE platform IS NOT NULL ORDER BY platform")
+        let mut stmt = conn
+            .prepare(
+                "SELECT DISTINCT platform FROM games WHERE platform IS NOT NULL ORDER BY platform",
+            )
             .map_err(|e| e.to_string())?;
-        let platforms = stmt.query_map([], |row| row.get::<_, String>(0))
+        let platforms = stmt
+            .query_map([], |row| row.get::<_, String>(0))
             .map_err(|e| e.to_string())?
             .filter_map(|r| r.ok())
             .collect();
@@ -1403,7 +2512,11 @@ impl DAADCatalog {
     }
 
     /// Query preserved games with optional platform and title filter.
-    pub fn query_games(&self, platform: Option<&str>, query: Option<&str>) -> Result<Vec<CatalogGame>, String> {
+    pub fn query_games(
+        &self,
+        platform: Option<&str>,
+        query: Option<&str>,
+    ) -> Result<Vec<CatalogGame>, String> {
         let conn = self.conn()?;
         let mut sql = "SELECT id, game_id, title, platform, language, year, publisher, author FROM games WHERE 1=1".to_string();
         if platform.is_some() {
@@ -1423,17 +2536,14 @@ impl DAADCatalog {
                 let pattern = format!("%{}%", q);
                 stmt.query_map(rusqlite::params![p, pattern, pattern], mapper)
             }
-            (Some(p), None) => {
-                stmt.query_map(rusqlite::params![p], mapper)
-            }
+            (Some(p), None) => stmt.query_map(rusqlite::params![p], mapper),
             (None, Some(q)) => {
                 let pattern = format!("%{}%", q);
                 stmt.query_map(rusqlite::params![pattern, pattern], mapper)
             }
-            (None, None) => {
-                stmt.query_map([], mapper)
-            }
-        }.map_err(|e| e.to_string())?;
+            (None, None) => stmt.query_map([], mapper),
+        }
+        .map_err(|e| e.to_string())?;
 
         for g in rows {
             if let Ok(game) = g {
@@ -1463,7 +2573,8 @@ mod tests {
 
     #[test]
     fn test_rejection_rules() {
-        let (rej, reason) = DAADBytecodeParser::is_explicit_rejection(b"<html></html>", "index.html");
+        let (rej, reason) =
+            DAADBytecodeParser::is_explicit_rejection(b"<html></html>", "index.html");
         assert!(rej);
         assert_eq!(reason, "explicit_non_daad_extension");
 
@@ -1488,7 +2599,7 @@ mod tests {
         data[4] = 10; // locations
         data[5] = 10; // messages
         data[6] = 10; // sys messages
-        data[7] = 1;  // 1 process
+        data[7] = 1; // 1 process
 
         // Pointers table (13 pointers, big-endian)
         // Offset 8: Pointers
@@ -1530,7 +2641,7 @@ mod tests {
 
         // At Condact stream (offset 220):
         data[220] = 45; // MES opcode
-        data[221] = 1;  // mes param
+        data[221] = 1; // mes param
         data[222] = 0xFF; // Stream terminator
 
         // Test with exact file length (500 bytes)

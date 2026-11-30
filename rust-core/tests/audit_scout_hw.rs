@@ -104,10 +104,7 @@ fn write_shm(width: u16, height: u16, frame_byte: u8) {
     // marca un byte no nulo (si no, `is_active` sería false y el daemon ni
     // miraría la cabecera).
     let start = FRAME_OFFSET;
-    let end = std::cmp::min(
-        start + width as usize * height as usize * 3,
-        buf.len(),
-    );
+    let end = std::cmp::min(start + width as usize * height as usize * 3, buf.len());
     for b in buf[start..end].iter_mut() {
         *b = frame_byte;
     }
@@ -160,7 +157,10 @@ fn http_raw_auth(
     s.set_write_timeout(Some(Duration::from_secs(20))).unwrap();
     let payload = body.unwrap_or("");
     let auth = if with_token {
-        format!("X-Seere-Auth-Token: {}\r\n", megadaemon_core::cockpit_server::auth_token())
+        format!(
+            "X-Seere-Auth-Token: {}\r\n",
+            megadaemon_core::cockpit_server::auth_token()
+        )
     } else {
         String::new()
     };
@@ -288,7 +288,11 @@ fn write_vault(endpoint: &str, api_key: &str) -> Backup {
             "enabled": true
         }]
     });
-    std::fs::write(providers_path(), serde_json::to_string_pretty(&vault).unwrap()).unwrap();
+    std::fs::write(
+        providers_path(),
+        serde_json::to_string_pretty(&vault).unwrap(),
+    )
+    .unwrap();
     backup
 }
 
@@ -297,14 +301,23 @@ fn rss_kb() -> u64 {
     let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     for l in s.lines() {
         if let Some(v) = l.strip_prefix("VmRSS:") {
-            return v.split_whitespace().next().unwrap_or("0").parse().unwrap_or(0);
+            return v
+                .split_whitespace()
+                .next()
+                .unwrap_or("0")
+                .parse()
+                .unwrap_or(0);
         }
     }
     0
 }
 
 /// Ejecuta un test del propio binario en un proceso hijo (estado limpio).
-fn run_child(test_name: &str, extra_env: &[(&str, &str)], limit: Duration) -> Option<std::process::Output> {
+fn run_child(
+    test_name: &str,
+    extra_env: &[(&str, &str)],
+    limit: Duration,
+) -> Option<std::process::Output> {
     let exe = std::env::current_exe().unwrap();
     let mut cmd = Command::new(exe);
     cmd.arg("--exact")
@@ -401,7 +414,10 @@ fn hw02_memory_freeze_no_escribe_fuera_del_sandbox() {
 
     std::thread::sleep(Duration::from_millis(400));
     let content = std::fs::read(&victim).unwrap_or_default();
-    println!("[HW-02] contenido de la víctima: {:?}", String::from_utf8_lossy(&content));
+    println!(
+        "[HW-02] contenido de la víctima: {:?}",
+        String::from_utf8_lossy(&content)
+    );
     let _ = megadaemon_core::freezer::remove_lock("scout-hw02");
     let _ = std::fs::remove_file(&victim);
 
@@ -436,7 +452,11 @@ fn hw03_endpoint_de_proveedor_no_puede_redirigir_la_key() {
         None,
         false,
     );
-    assert!(r.is_ok(), "no se pudo re-apuntar el endpoint: {:?}", r.err());
+    assert!(
+        r.is_ok(),
+        "no se pudo re-apuntar el endpoint: {:?}",
+        r.err()
+    );
 
     let res = megadaemon_core::providers::execute_chat("hola", Some("scout-p1"), None, None, 32);
     println!("[HW-03] respuesta del proveedor: {:?}", res.reply);
@@ -487,7 +507,9 @@ fn hw04_adjunto_no_filtra_contenido_de_ficheros_locales() {
     backup.restore();
 
     assert!(
-        !reqs.iter().any(|q| q.contains("SCOUT_TOP_SECRET_WALLET_ABC123")),
+        !reqs
+            .iter()
+            .any(|q| q.contains("SCOUT_TOP_SECRET_WALLET_ABC123")),
         "HW-04: el daemon leyó y subió el contenido de un fichero local arbitrario al proveedor"
     );
 }
@@ -507,10 +529,8 @@ fn hw05_content_length_no_reserva_100mb_por_conexion() {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     // 40 bytes de payload ⇒ ~100 MB reservados en el servidor.
-    s.write_all(
-        b"POST /api/chat HTTP/1.1\r\nHost: x\r\nContent-Length: 104857600\r\n\r\n",
-    )
-    .unwrap();
+    s.write_all(b"POST /api/chat HTTP/1.1\r\nHost: x\r\nContent-Length: 104857600\r\n\r\n")
+        .unwrap();
     std::thread::sleep(Duration::from_millis(700));
     let after = rss_kb();
     println!(
@@ -657,7 +677,11 @@ fn hw07_cabecera_shm_no_puede_forzar_12gb() {
 
     let exe = std::env::current_exe().unwrap();
     let out = Command::new(&exe)
-        .args(["--exact", "hw07_cabecera_shm_no_puede_forzar_12gb", "--nocapture"])
+        .args([
+            "--exact",
+            "hw07_cabecera_shm_no_puede_forzar_12gb",
+            "--nocapture",
+        ])
         .env("SCOUT_CHILD", "1")
         .output()
         .unwrap();
@@ -825,7 +849,10 @@ fn hw11_primer_frame_no_inventa_movimiento() {
             "[HW-11] 1er análisis: delta={} scene_changed={} | 2º: delta={} scene_changed={}",
             r1.frame_delta_l1, r1.scene_changed, r2.frame_delta_l1, r2.scene_changed
         );
-        println!("[HW-11] PRIMER_DELTA={} PRIMER_CHANGED={}", r1.frame_delta_l1, r1.scene_changed);
+        println!(
+            "[HW-11] PRIMER_DELTA={} PRIMER_CHANGED={}",
+            r1.frame_delta_l1, r1.scene_changed
+        );
         return;
     }
 
@@ -883,7 +910,11 @@ fn hw12_mascara_de_key_no_filtra_casi_toda_la_key() {
 
     // Cuántos caracteres de la clave original quedan visibles en la máscara.
     let revealed = key.chars().filter(|c| masked.contains(*c)).count();
-    println!("[HW-12] caracteres de la clave visibles en la máscara: {}/{}", revealed, key.len());
+    println!(
+        "[HW-12] caracteres de la clave visibles en la máscara: {}/{}",
+        revealed,
+        key.len()
+    );
 
     assert!(
         revealed <= 4,
@@ -941,8 +972,16 @@ fn hw14_structs_inferidos_no_pueden_ser_contradicitorios() {
     let a = megadaemon_core::hw_mapper::analyze_text_for_mmio_and_structs("msx2", "0x98 0x44");
     let b = megadaemon_core::hw_mapper::analyze_text_for_mmio_and_structs("pce", "0x0000 0x0400");
 
-    let na: Vec<&str> = a.inferred_structs.iter().map(|s| s.struct_name.as_str()).collect();
-    let nb: Vec<&str> = b.inferred_structs.iter().map(|s| s.struct_name.as_str()).collect();
+    let na: Vec<&str> = a
+        .inferred_structs
+        .iter()
+        .map(|s| s.struct_name.as_str())
+        .collect();
+    let nb: Vec<&str> = b
+        .inferred_structs
+        .iter()
+        .map(|s| s.struct_name.as_str())
+        .collect();
     println!("[HW-14] structs msx2={:?} pce={:?}", na, nb);
 
     // 1) Coherencia interna: el tamaño declarado debe cubrir los campos.
@@ -1055,6 +1094,7 @@ fn hw16_telemetria_termica_no_inventa_lecturas() {
         batt != 32.0 && cpu != 35.0,
         "HW-16: sin sensores se reportan las constantes inventadas (batt={} cpu={}) como si \
          fuesen medidas; además el estado térmico se deriva de ellas",
-        batt, cpu
+        batt,
+        cpu
     );
 }

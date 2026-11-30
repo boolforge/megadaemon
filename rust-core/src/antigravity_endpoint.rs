@@ -210,9 +210,7 @@ fn descubrir_ls() -> Option<PathBuf> {
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
             let clave = tam.saturating_mul(1000).saturating_add(fecha);
-            if tam > 50 * 1024 * 1024
-                && mejor.as_ref().map(|(c, _)| clave > *c).unwrap_or(true)
-            {
+            if tam > 50 * 1024 * 1024 && mejor.as_ref().map(|(c, _)| clave > *c).unwrap_or(true) {
                 *mejor = Some((clave, p.clone()));
             }
         }
@@ -328,7 +326,11 @@ fn secreto_agente_real() -> String {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos() as u64)
                 .unwrap_or(0);
-            format!("{:0width$x}", n ^ (std::process::id() as u64).wrapping_mul(0x9E3779B97F4A7C15), width = LARGO_SECRETO)
+            format!(
+                "{:0width$x}",
+                n ^ (std::process::id() as u64).wrapping_mul(0x9E3779B97F4A7C15),
+                width = LARGO_SECRETO
+            )
         }
     };
     let _ = std::fs::create_dir_all(&dir);
@@ -536,7 +538,10 @@ pub fn plan_endpoint(puerto: u16) -> Value {
             });
         }
     };
-    let occ = datos.windows(CLOUCODE_URL.len()).filter(|w| *w == CLOUCODE_URL.as_bytes()).count();
+    let occ = datos
+        .windows(CLOUCODE_URL.len())
+        .filter(|w| *w == CLOUCODE_URL.as_bytes())
+        .count();
     json!({
         "ok": true,
         "ruta": ruta_ls().to_string_lossy(),
@@ -758,7 +763,8 @@ pub fn restaurar(confirmar: bool) -> Result<Value, String> {
         (ruta_gate(), ruta_gate().with_extension("js.bak-megadaemon")),
     ] {
         if bak.exists() {
-            std::fs::copy(&bak, &orig).map_err(|e| format!("restaurar {}: {e}", orig.to_string_lossy()))?;
+            std::fs::copy(&bak, &orig)
+                .map_err(|e| format!("restaurar {}: {e}", orig.to_string_lossy()))?;
             restaurados.push(orig.to_string_lossy().to_string());
         }
     }
@@ -775,7 +781,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if name != "antigravity_endpoint" {
         return None;
     }
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let accion = {
         let a = s("action");
         if a.trim().is_empty() {
@@ -784,7 +795,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             a
         }
     };
-    let confirm = args.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+    let confirm = args
+        .get("confirm")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let puerto: u16 = args
         .get("puerto")
         .and_then(|v| v.as_u64())
@@ -830,7 +844,10 @@ mod tests {
             assert_eq!(url_destino(p).len(), CLOUCODE_URL.len(), "puerto {p}");
             assert!(url_destino_valido(p), "puerto {p}");
         }
-        assert!(!url_destino_valido(50999), "con 5 dígitos no cabe el secreto");
+        assert!(
+            !url_destino_valido(50999),
+            "con 5 dígitos no cabe el secreto"
+        );
     }
 
     #[test]
@@ -848,7 +865,10 @@ mod tests {
     fn url_destino_apunta_al_gateway() {
         let u = url_destino(9090);
         assert!(u.starts_with("http://127.0.0.1:9090/mda/"), "{}", u);
-        assert!(u.contains(&secreto_agente()), "la URL debe llevar el secreto");
+        assert!(
+            u.contains(&secreto_agente()),
+            "la URL debe llevar el secreto"
+        );
     }
 
     /// MEDIDO (2026-11-23): el LS llama al gateway con el prefijo del
@@ -932,7 +952,10 @@ mod tests {
     #[test]
     fn el_plan_avisa_del_puerto_muerto() {
         let p = plan_endpoint(50999);
-        assert_eq!(p.get("puerto_servido").and_then(|v| v.as_bool()), Some(false));
+        assert_eq!(
+            p.get("puerto_servido").and_then(|v| v.as_bool()),
+            Some(false)
+        );
         assert!(p
             .get("aviso")
             .and_then(|v| v.as_str())
@@ -954,7 +977,11 @@ mod tests {
             let v = dispatch("antigravity_endpoint", &json!({ "action": accion }))
                 .expect("la tool siempre responde");
             assert_eq!(v.get("accion").and_then(|x| x.as_str()), Some(accion));
-            assert!(v.get("resultado").is_some(), "falta el resultado de {}", accion);
+            assert!(
+                v.get("resultado").is_some(),
+                "falta el resultado de {}",
+                accion
+            );
         }
         let v = dispatch("antigravity_endpoint", &json!({ "action": "inventada" })).unwrap();
         assert_eq!(
@@ -962,5 +989,4 @@ mod tests {
             Some("accion_desconocida")
         );
     }
-
 }

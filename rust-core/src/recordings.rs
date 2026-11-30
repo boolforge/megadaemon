@@ -265,13 +265,25 @@ pub struct Recording {
     #[serde(rename = "estado")]
     pub state: RecordingState,
     /// SHA-256 **calculado** en disco (si se pudo leer).
-    #[serde(rename = "sha256_disco", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "sha256_disco",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub disk_sha256: Option<String>,
     /// SHA-256 **declarado** por la app (si lo publica).
-    #[serde(rename = "sha256_declarado", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "sha256_declarado",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub declared_sha256: Option<String>,
     /// Cómo se emparejó con el disco: `ruta`, `hash`, `nombre`, `tamano_prefijo`, `tamano`.
-    #[serde(rename = "emparejado_por", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "emparejado_por",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub matched_by: Option<String>,
     /// Clase de la llamada si la app la publica (`voice`, `video`).
     #[serde(rename = "clase", default, skip_serializing_if = "Option::is_none")]
@@ -433,20 +445,34 @@ pub fn listas_desde_json(valor: &Value) -> Vec<Value> {
         }
         Value::Object(obj) => {
             let arr_key = [
-                "recordings", "items", "files", "entries", "lista", "grabaciones", "audios",
+                "recordings",
+                "items",
+                "files",
+                "entries",
+                "lista",
+                "grabaciones",
+                "audios",
             ]
             .iter()
             .find(|k| obj.get(**k).map(|v| v.is_array()).unwrap_or(false));
             if let Some(k) = arr_key {
                 let app = first_str(obj, &["app", "package", "source", "recorder", "name", "id"])
                     .unwrap_or_default();
-                let arr = obj.get(*k).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                let arr = obj
+                    .get(*k)
+                    .and_then(|v| v.as_array())
+                    .cloned()
+                    .unwrap_or_default();
                 out.push(json!({"app": app, "recordings": arr}));
             } else if let Some(k) = ["apps", "sources", "recorders", "list"]
                 .iter()
                 .find(|k| obj.get(**k).map(|v| v.is_array()).unwrap_or(false))
             {
-                let arr = obj.get(*k).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                let arr = obj
+                    .get(*k)
+                    .and_then(|v| v.as_array())
+                    .cloned()
+                    .unwrap_or_default();
                 out.extend(listas_desde_json(&Value::Array(arr)));
             } else {
                 out.push(valor.clone());
@@ -478,13 +504,19 @@ fn parse_entrada(v: &Value, app_por_defecto: &str) -> Option<Declarada> {
             "uri",
         ],
     );
-    d.name = first_str(obj, &["name", "file_name", "filename", "display_name", "title"])
-        .or_else(|| d.path.as_deref().map(|p| basename(p)));
-    d.bytes = first_num(obj, &["bytes", "size", "size_bytes", "length", "filesize"])
-        .map(|n| n as u64);
-    d.sha256 = first_str(obj, &["sha256", "sha_256", "hash", "sha", "checksum", "digest"])
-        .map(|h| h.trim().to_ascii_lowercase())
-        .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()));
+    d.name = first_str(
+        obj,
+        &["name", "file_name", "filename", "display_name", "title"],
+    )
+    .or_else(|| d.path.as_deref().map(|p| basename(p)));
+    d.bytes =
+        first_num(obj, &["bytes", "size", "size_bytes", "length", "filesize"]).map(|n| n as u64);
+    d.sha256 = first_str(
+        obj,
+        &["sha256", "sha_256", "hash", "sha", "checksum", "digest"],
+    )
+    .map(|h| h.trim().to_ascii_lowercase())
+    .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()));
     d.head_hex = first_str(obj, &["head_hex", "prefix_hex", "first_bytes_hex", "head"])
         .map(|h| h.trim().to_ascii_lowercase());
     d.duration_s = first_num(
@@ -501,11 +533,21 @@ fn parse_entrada(v: &Value, app_por_defecto: &str) -> Option<Declarada> {
     .map(|n| n as u32);
     d.mtime = first_num(
         obj,
-        &["mtime", "modified_unix", "modified", "timestamp", "time", "date"],
+        &[
+            "mtime",
+            "modified_unix",
+            "modified",
+            "timestamp",
+            "time",
+            "date",
+        ],
     )
     .map(|n| n as i64);
     d.kind = first_str(obj, &["type", "kind", "format", "ext", "extension", "mime"]);
-    d.class = first_str(obj, &["class", "call_kind", "media", "media_kind", "call_type"]);
+    d.class = first_str(
+        obj,
+        &["class", "call_kind", "media", "media_kind", "call_type"],
+    );
     Some(d)
 }
 
@@ -523,14 +565,21 @@ fn parse_listas(lista_por_app: &[Value]) -> Vec<Declarada> {
             }
             Value::Object(obj) => {
                 let arr_key = [
-                    "recordings", "items", "files", "entries", "lista", "grabaciones", "audios",
+                    "recordings",
+                    "items",
+                    "files",
+                    "entries",
+                    "lista",
+                    "grabaciones",
+                    "audios",
                 ]
                 .iter()
                 .find(|k| obj.get(**k).map(|v| v.is_array()).unwrap_or(false));
                 match arr_key {
                     Some(k) => {
-                        let app = first_str(obj, &["app", "package", "source", "recorder", "name", "id"])
-                            .unwrap_or_default();
+                        let app =
+                            first_str(obj, &["app", "package", "source", "recorder", "name", "id"])
+                                .unwrap_or_default();
                         if let Some(arr) = obj.get(*k).and_then(|v| v.as_array()) {
                             for e in arr {
                                 if let Some(d) = parse_entrada(e, &app) {
@@ -654,7 +703,9 @@ fn quitar_rachas_digitos(s: &str) -> String {
 pub fn normalizar_nombre(nombre: &str) -> String {
     let base = basename(nombre);
     let stem = match base.rsplit_once('.') {
-        Some((b, e)) if !e.is_empty() && e.len() <= 5 && !e.chars().all(|c| c.is_ascii_digit()) => b,
+        Some((b, e)) if !e.is_empty() && e.len() <= 5 && !e.chars().all(|c| c.is_ascii_digit()) => {
+            b
+        }
         _ => base.as_str(),
     };
     let low = stem.to_ascii_lowercase();
@@ -803,7 +854,11 @@ fn resolver_ruta(p: &str, raiz: &str) -> String {
     if p.starts_with('/') {
         p.to_string()
     } else {
-        format!("{}/{}", raiz.trim_end_matches('/'), p.trim_start_matches("./"))
+        format!(
+            "{}/{}",
+            raiz.trim_end_matches('/'),
+            p.trim_start_matches("./")
+        )
     }
 }
 
@@ -881,7 +936,8 @@ fn emparejar(d: &Declarada, raiz: &str, idx: &Indice) -> Option<(usize, &'static
             if let Some(cands) = idx.por_tamano.get(&sz) {
                 for &i in cands {
                     let pfx = &idx.ficheros[i].prefix;
-                    if !pfx.is_empty() && (pfx.starts_with(&want) || want.starts_with(pfx.as_str())) {
+                    if !pfx.is_empty() && (pfx.starts_with(&want) || want.starts_with(pfx.as_str()))
+                    {
                         return Some((i, "tamano_prefijo"));
                     }
                 }
@@ -942,7 +998,10 @@ pub fn detectar_fuente(app: &str) -> String {
 fn deducir_app(raiz: &str, ruta: &Path) -> String {
     let r = raiz.trim_end_matches('/');
     let s = ruta.to_string_lossy().to_string();
-    let rel = s.strip_prefix(r).map(|x| x.trim_start_matches('/')).unwrap_or("");
+    let rel = s
+        .strip_prefix(r)
+        .map(|x| x.trim_start_matches('/'))
+        .unwrap_or("");
     let mut parts = rel.split('/').filter(|p| !p.is_empty());
     let first = parts.next().unwrap_or("");
     if first.is_empty() || parts.next().is_none() {
@@ -995,17 +1054,17 @@ pub fn reconciliar(lista_por_app: &[Value], raiz_audio: &str) -> (Vec<Recording>
                     bytes: f.bytes,
                     sha256: declarado.clone().unwrap_or_else(|| f.sha256.clone()),
                     duration_s: d.duration_s.unwrap_or(0),
-                    mtime: if f.mtime > 0 { f.mtime } else { d.mtime.unwrap_or(0) },
+                    mtime: if f.mtime > 0 {
+                        f.mtime
+                    } else {
+                        d.mtime.unwrap_or(0)
+                    },
                     source: detectar_fuente(&app),
                     app,
                     kind: d
                         .kind
                         .clone()
-                        .or_else(|| {
-                            f.path
-                                .extension()
-                                .map(|x| x.to_string_lossy().to_string())
-                        })
+                        .or_else(|| f.path.extension().map(|x| x.to_string_lossy().to_string()))
                         .unwrap_or_default(),
                     state: estado,
                     disk_sha256: if f.legible {
@@ -1069,7 +1128,11 @@ pub fn reconciliar(lista_por_app: &[Value], raiz_audio: &str) -> (Vec<Recording>
                 .map(|x| x.to_string_lossy().to_string())
                 .unwrap_or_default(),
             state: RecordingState::Orphan,
-            disk_sha256: if f.legible { Some(f.sha256.clone()) } else { None },
+            disk_sha256: if f.legible {
+                Some(f.sha256.clone())
+            } else {
+                None
+            },
             declared_sha256: None,
             matched_by: None,
             class: None,
@@ -1229,7 +1292,11 @@ pub fn escanear(raiz_audio: &str) -> Vec<Recording> {
             } else {
                 RecordingState::Missing
             },
-            disk_sha256: if f.legible { Some(f.sha256.clone()) } else { None },
+            disk_sha256: if f.legible {
+                Some(f.sha256.clone())
+            } else {
+                None
+            },
             declared_sha256: None,
             matched_by: None,
             class: None,
@@ -1438,7 +1505,11 @@ fn ruta_relativa(r: &Recording, dia: &str, ocupados: &BTreeMap<String, String>) 
                 Some((s, e)) => (s.to_string(), format!(".{e}")),
                 None => (nombre.clone(), String::new()),
             };
-            let corto = if r.sha256.len() > 8 { &r.sha256[..8] } else { "" };
+            let corto = if r.sha256.len() > 8 {
+                &r.sha256[..8]
+            } else {
+                ""
+            };
             rel = format!("{dia}/{app}/{stem}-{corto}{ext}");
         }
     }
@@ -1484,8 +1555,7 @@ pub fn respaldar(
     // La base es donde vive el MANIFEST: el destino dado o su padre (si el
     // destino es la carpeta de un día y el MANIFEST está en la raíz del backup).
     let base = base_manifest(destino);
-    fs::create_dir_all(&base)
-        .map_err(|e| format!("no se puede crear {}: {e}", base.display()))?;
+    fs::create_dir_all(&base).map_err(|e| format!("no se puede crear {}: {e}", base.display()))?;
 
     let existentes = leer_manifest(&base)?;
     let mut ocupados: BTreeMap<String, String> = BTreeMap::new();
@@ -1563,10 +1633,7 @@ pub fn respaldar(
                 continue;
             }
             None => {
-                fallos.push(format!(
-                    "no se puede releer {}",
-                    destino_fichero.display()
-                ));
+                fallos.push(format!("no se puede releer {}", destino_fichero.display()));
                 let _ = fs::remove_file(&destino_fichero);
                 continue;
             }
@@ -1705,11 +1772,7 @@ pub struct ItemDrive {
 /// habla HTTP** (igual que `drive_client` y `recording_vault`): deja el plan
 /// listo y quien tenga el token ejecuta
 /// `open_upload_session` + un `upload_chunk_request` por trozo.
-pub fn plan_drive(
-    grabaciones: &[Recording],
-    folder_id: &str,
-    chunk_size: u64,
-) -> Vec<ItemDrive> {
+pub fn plan_drive(grabaciones: &[Recording], folder_id: &str, chunk_size: u64) -> Vec<ItemDrive> {
     grabaciones
         .iter()
         .filter(|r| !r.path.is_empty() && r.bytes > 0)
@@ -1797,7 +1860,11 @@ mod tests {
     #[test]
     fn fichero_sin_entrada_es_huerfano() {
         let raiz = tmpdir("b");
-        escribir(&raiz, "samsung/SoundRecordings/solto.amr", b"audio huerfano");
+        escribir(
+            &raiz,
+            "samsung/SoundRecordings/solto.amr",
+            b"audio huerfano",
+        );
         let (registros, informe) = reconciliar(&[], raiz.to_str().unwrap());
         assert_eq!(registros.len(), 1);
         assert_eq!(registros[0].state, RecordingState::Orphan);

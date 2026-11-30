@@ -122,9 +122,15 @@ Interceptor.attach(target, {{
 "#,
             mod_clean = mod_clean,
             target_expr = if is_hex_offset {
-                format!("Module.findBaseAddress(\"{}\").add({})", mod_clean, sym_clean)
+                format!(
+                    "Module.findBaseAddress(\"{}\").add({})",
+                    mod_clean, sym_clean
+                )
             } else {
-                format!("Module.findExportByName(\"{}\", \"{}\")", mod_clean, sym_clean)
+                format!(
+                    "Module.findExportByName(\"{}\", \"{}\")",
+                    mod_clean, sym_clean
+                )
             }
         ),
         "native_call" => format!(
@@ -146,7 +152,10 @@ console.log(hexdump(probeBuf, {{ length: 64, header: true, ansi: false }}));
             target_expr = if is_hex_offset {
                 format!("base.add({})", sym_clean)
             } else {
-                format!("Module.findExportByName(\"{}\", \"{}\")", mod_clean, sym_clean)
+                format!(
+                    "Module.findExportByName(\"{}\", \"{}\")",
+                    mod_clean, sym_clean
+                )
             }
         ),
         "android_jni" => format!(
@@ -192,9 +201,15 @@ Interceptor.attach(target, {{
 }});
 "#,
             target_expr = if is_hex_offset {
-                format!("Module.findBaseAddress(\"{}\").add({})", mod_clean, sym_clean)
+                format!(
+                    "Module.findBaseAddress(\"{}\").add({})",
+                    mod_clean, sym_clean
+                )
             } else {
-                format!("Module.findExportByName(\"{}\", \"{}\")", mod_clean, sym_clean)
+                format!(
+                    "Module.findExportByName(\"{}\", \"{}\")",
+                    mod_clean, sym_clean
+                )
             }
         ),
         _ => format!(
@@ -221,9 +236,15 @@ if (!target) {{
             mod_clean = mod_clean,
             sym_clean = sym_clean,
             target_expr = if is_hex_offset {
-                format!("Module.findBaseAddress(\"{}\").add({})", mod_clean, sym_clean)
+                format!(
+                    "Module.findBaseAddress(\"{}\").add({})",
+                    mod_clean, sym_clean
+                )
             } else {
-                format!("Module.findExportByName(\"{}\", \"{}\")", mod_clean, sym_clean)
+                format!(
+                    "Module.findExportByName(\"{}\", \"{}\")",
+                    mod_clean, sym_clean
+                )
             }
         ),
     };
@@ -263,7 +284,10 @@ pub fn inspect_live_processes(filter: &str, pid_maps: Option<u32>) -> Value {
     let cmd = if clean_f.is_empty() {
         "ps -A -o PID,USER,RSS,NAME | head -n 45".to_string()
     } else {
-        format!("ps -A -o PID,USER,RSS,NAME | grep -i '{}' | head -n 45", clean_f)
+        format!(
+            "ps -A -o PID,USER,RSS,NAME | grep -i '{}' | head -n 45",
+            clean_f
+        )
     };
     let out = arsenal.exec_root(&cmd);
     json!({

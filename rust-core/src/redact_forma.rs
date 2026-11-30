@@ -35,14 +35,7 @@
 
 /// Prefijos típicos de token de credencial.
 const PREFIJOS: &[&str] = &[
-    "sk-cp-",
-    "sk-",
-    "AIza",
-    "gsk_",
-    "xoxb-",
-    "xapp-",
-    "ghp_",
-    "glpat-",
+    "sk-cp-", "sk-", "AIza", "gsk_", "xoxb-", "xapp-", "ghp_", "glpat-",
 ];
 
 /// Longitud mínima para que un fragmento con prefijo se considere token.

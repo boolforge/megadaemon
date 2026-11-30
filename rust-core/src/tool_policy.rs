@@ -56,7 +56,11 @@ pub struct ToolContext {
 }
 
 impl ToolContext {
-    pub fn for_agent(workspace_root: PathBuf, session_id: impl Into<String>, allow_outside: bool) -> Self {
+    pub fn for_agent(
+        workspace_root: PathBuf,
+        session_id: impl Into<String>,
+        allow_outside: bool,
+    ) -> Self {
         Self {
             caller: "agent_coding".to_string(),
             session_id: session_id.into(),
@@ -126,7 +130,12 @@ pub fn evaluate_policy(ctx: &ToolContext, tool_name: &str, args: &Value) -> Poli
     if tool_name == "run_command" {
         let cmd = args.get("command").and_then(Value::as_str).unwrap_or("");
         let lower = cmd.to_ascii_lowercase();
-        for blocked in ["rm -rf /", "mkfs.", ":(){:|:&};:", "dd if=/dev/zero of=/dev/"] {
+        for blocked in [
+            "rm -rf /",
+            "mkfs.",
+            ":(){:|:&};:",
+            "dd if=/dev/zero of=/dev/",
+        ] {
             if lower.contains(blocked) {
                 return PolicyDecision::Deny {
                     reason: format!("blocked destructive command pattern '{}'", blocked),
@@ -203,8 +212,7 @@ impl AuditJournal {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("create audit db dir {}: {}", parent.display(), e))?;
         }
-        let conn =
-            Connection::open(db_path).map_err(|e| format!("open audit db: {}", e))?;
+        let conn = Connection::open(db_path).map_err(|e| format!("open audit db: {}", e))?;
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
              CREATE TABLE IF NOT EXISTS tool_audit (
@@ -237,8 +245,7 @@ impl AuditJournal {
         duration_ms: i64,
         summary: &str,
     ) -> Result<(), String> {
-        let conn =
-            Connection::open(&self.db_path).map_err(|e| format!("open audit db: {}", e))?;
+        let conn = Connection::open(&self.db_path).map_err(|e| format!("open audit db: {}", e))?;
         let ts = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs() as i64)
@@ -269,8 +276,7 @@ impl AuditJournal {
     }
 
     pub fn recent(&self, limit: usize) -> Result<Vec<AuditRecord>, String> {
-        let conn =
-            Connection::open(&self.db_path).map_err(|e| format!("open audit db: {}", e))?;
+        let conn = Connection::open(&self.db_path).map_err(|e| format!("open audit db: {}", e))?;
         let mut stmt = conn
             .prepare(
                 "SELECT id, ts_epoch, caller, session_id, tool_name, capability, decision, ok, duration_ms, summary
@@ -329,7 +335,15 @@ where
                 Ok(s) => s.lines().next().unwrap_or("ok").to_string(),
                 Err(e) => e.clone(),
             };
-            let _ = journal.record(ctx, tool_name, cap, &decision, res.is_ok(), elapsed, &summary);
+            let _ = journal.record(
+                ctx,
+                tool_name,
+                cap,
+                &decision,
+                res.is_ok(),
+                elapsed,
+                &summary,
+            );
         }
     }
     res
@@ -353,7 +367,11 @@ mod tests {
     fn policy_blocks_destructive_shell_and_secrets_by_default() {
         let ctx = ToolContext::for_agent(PathBuf::from("/tmp/ws"), "s1", false);
         assert!(matches!(
-            evaluate_policy(&ctx, "run_command", &json!({"command": "rm -rf / --no-preserve-root"})),
+            evaluate_policy(
+                &ctx,
+                "run_command",
+                &json!({"command": "rm -rf / --no-preserve-root"})
+            ),
             PolicyDecision::Deny { .. }
         ));
         assert!(matches!(
@@ -373,9 +391,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let ctx = ToolContext::for_agent(dir.clone(), "test-sess", false);
 
-        let out = invoke_with_policy(&ctx, "view_file", &json!({"path": "a.rs"}), Some(&db), || {
-            Ok("read 10 lines".to_string())
-        })
+        let out = invoke_with_policy(
+            &ctx,
+            "view_file",
+            &json!({"path": "a.rs"}),
+            Some(&db),
+            || Ok("read 10 lines".to_string()),
+        )
         .unwrap();
         assert_eq!(out, "read 10 lines");
 

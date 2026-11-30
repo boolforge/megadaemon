@@ -26,7 +26,6 @@
 //! * `file` (el `file(1)` del script) no aporta nada verificable ⇒ se
 //!   sustituye por el tamaño + SHA-256, que sí se pueden comprobar.
 
-
 #![warn(missing_docs)]
 
 use crate::pc::{Canal, Salida};
@@ -123,7 +122,9 @@ pub fn plan_build(
         ),
         (
             "CXX_aarch64_linux_android".to_string(),
-            tc.join("bin/aarch64-linux-android-clang++").to_string_lossy().to_string(),
+            tc.join("bin/aarch64-linux-android-clang++")
+                .to_string_lossy()
+                .to_string(),
         ),
         (
             "AR_aarch64_linux_android".to_string(),
@@ -133,10 +134,16 @@ pub fn plan_build(
             "RANLIB_aarch64_linux_android".to_string(),
             tc.join("bin/llvm-ranlib").to_string_lossy().to_string(),
         ),
-        ("CARGO_TARGET_DIR".to_string(), target_dir.to_string_lossy().to_string()),
+        (
+            "CARGO_TARGET_DIR".to_string(),
+            target_dir.to_string_lossy().to_string(),
+        ),
         // Overrides de perfil: evitan que el rustc muera por OOM.
         ("CARGO_PROFILE_RELEASE_DEBUG".to_string(), "0".to_string()),
-        ("CARGO_PROFILE_RELEASE_CODEGEN_UNITS".to_string(), "16".to_string()),
+        (
+            "CARGO_PROFILE_RELEASE_CODEGEN_UNITS".to_string(),
+            "16".to_string(),
+        ),
         ("CARGO_PROFILE_RELEASE_LTO".to_string(), "false".to_string()),
     ];
     let cargo_args = vec![
@@ -147,7 +154,15 @@ pub fn plan_build(
         "-j".to_string(),
         jobs.to_string(),
     ];
-    Ok(PlanBuild { root: root.to_path_buf(), ndk, api, target_dir, jobs, env, cargo_args })
+    Ok(PlanBuild {
+        root: root.to_path_buf(),
+        ndk,
+        api,
+        target_dir,
+        jobs,
+        env,
+        cargo_args,
+    })
 }
 
 /// Ejecuta el build (sin shell) y devuelve la ruta del binario.
@@ -163,9 +178,16 @@ pub fn ejecutar_build(plan: &PlanBuild, salida: &mut dyn Salida) -> Result<PathB
     let out = cmd.output().map_err(|e| format!("cargo: {e}"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("cargo falló (rc={:?}): {}", out.status.code(), err.lines().last().unwrap_or("")));
+        return Err(format!(
+            "cargo falló (rc={:?}): {}",
+            out.status.code(),
+            err.lines().last().unwrap_or("")
+        ));
     }
-    Ok(plan.target_dir.join(TARGET_ARM64).join("release/megadaemon-core"))
+    Ok(plan
+        .target_dir
+        .join(TARGET_ARM64)
+        .join("release/megadaemon-core"))
 }
 
 /// Copia el binario a `dist/` y escribe su `.sha256`.
@@ -332,8 +354,8 @@ mod tests {
     #[test]
     fn sin_ndk_el_plan_falla_con_el_mensaje_del_script() {
         let raiz = temporal("ndk");
-        let e = plan_build(&raiz, Some("/opt/ndk/que-no-existe"), Some(24), None, None)
-            .unwrap_err();
+        let e =
+            plan_build(&raiz, Some("/opt/ndk/que-no-existe"), Some(24), None, None).unwrap_err();
         assert!(e.contains("no encuentro el clang del NDK"), "{e}");
         assert!(e.contains("API=24"), "{e}");
         let _ = std::fs::remove_dir_all(&raiz);
@@ -349,7 +371,11 @@ mod tests {
         std::fs::write(tc.join("aarch64-linux-android24-clang"), "#!/bin/sh").unwrap();
         let plan = plan_build(&raiz, Some(ndk.to_str().unwrap()), Some(24), None, None).unwrap();
         let get = |k: &str| {
-            plan.env.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_default()
+            plan.env
+                .iter()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
         };
         assert_eq!(get("CARGO_TARGET_DIR"), TARGET_DIR_POR_DEFECTO);
         assert_eq!(get("CARGO_PROFILE_RELEASE_LTO"), "false");
@@ -415,8 +441,14 @@ mod tests {
         let src = raiz.join("nuevo");
         std::fs::write(&src, b"nuevo").unwrap();
         instalar_binario_local(&prefijo, &src).unwrap();
-        assert_eq!(std::fs::read(prefijo.join("megadaemon-core")).unwrap(), b"nuevo");
-        assert_eq!(std::fs::read(prefijo.join("megadaemon-core.prev")).unwrap(), b"viejo");
+        assert_eq!(
+            std::fs::read(prefijo.join("megadaemon-core")).unwrap(),
+            b"nuevo"
+        );
+        assert_eq!(
+            std::fs::read(prefijo.join("megadaemon-core.prev")).unwrap(),
+            b"viejo"
+        );
         let _ = std::fs::remove_dir_all(&raiz);
     }
 
@@ -430,7 +462,11 @@ mod tests {
             .con_respuesta("GET", "http://127.0.0.1:8080/", 200, &"z".repeat(20_000));
         let inf = verificar_servicios(&mut c, 9090);
         assert_eq!(inf.health, 200);
-        assert_eq!(inf.alias_ok, 2, "sólo 3030 y 8080 sirven la interfaz: {:?}", inf.aliases);
+        assert_eq!(
+            inf.alias_ok, 2,
+            "sólo 3030 y 8080 sirven la interfaz: {:?}",
+            inf.aliases
+        );
         assert_eq!(inf.aliases.len(), 4);
     }
 }
@@ -450,7 +486,9 @@ pub fn ejecutar(args: &[String]) -> i32 {
     let pos = crate::pc::posicionales(args);
     match pos.first().map(|s| s.as_str()) {
         Some("plan") => {
-            let root = crate::pc::opcion(args, "root").map(std::path::PathBuf::from).unwrap_or_else(|| ".".into());
+            let root = crate::pc::opcion(args, "root")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| ".".into());
             match plan_build(
                 &root,
                 crate::pc::opcion(args, "ndk").as_deref(),
@@ -476,7 +514,9 @@ pub fn ejecutar(args: &[String]) -> i32 {
             let Some(b) = pos.get(1) else {
                 return crate::pc::uso("uso: build dist <BINARIO> [--root DIR]");
             };
-            let root = crate::pc::opcion(args, "root").map(std::path::PathBuf::from).unwrap_or_else(|| ".".into());
+            let root = crate::pc::opcion(args, "root")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| ".".into());
             match publicar_dist(&root, std::path::Path::new(b)) {
                 Ok((destino, sha)) => {
                     println!("{} ({sha})", destino.display());
@@ -486,14 +526,19 @@ pub fn ejecutar(args: &[String]) -> i32 {
             }
         }
         Some("deploy-check") => {
-            let puerto = crate::pc::opcion(args, "puerto").and_then(|v| v.parse().ok()).unwrap_or(PUERTO_COCKPIT);
+            let puerto = crate::pc::opcion(args, "puerto")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(PUERTO_COCKPIT);
             let mut canal = crate::pc::CanalHttp::nuevo();
             let inf = verificar_servicios(&mut canal, puerto);
             println!("health={}", inf.health);
             for (p, c) in &inf.aliases {
                 println!("  alias {p} => {c}");
             }
-            println!("RESULTADO: health={} alias_ok={}/4 ipv6={}", inf.health, inf.alias_ok, inf.ipv6);
+            println!(
+                "RESULTADO: health={} alias_ok={}/4 ipv6={}",
+                inf.health, inf.alias_ok, inf.ipv6
+            );
             if inf.health == 200 {
                 0
             } else {

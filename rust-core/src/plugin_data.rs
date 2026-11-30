@@ -114,12 +114,18 @@ pub fn raiz() -> PathBuf {
 }
 
 /// Escribe un fichero de datos de un plugin.  Devuelve la ruta escrita.
-pub fn escribir(base: &Path, identidad: &str, nombre: &str, contenido: &[u8]) -> Result<PathBuf, String> {
+pub fn escribir(
+    base: &Path,
+    identidad: &str,
+    nombre: &str,
+    contenido: &[u8],
+) -> Result<PathBuf, String> {
     let dir = dir_datos(base, identidad)?;
     validar_nombre(nombre)?;
     fs::create_dir_all(&dir).map_err(|e| format!("no se pudo crear {}: {}", dir.display(), e))?;
     let ruta = dir.join(nombre);
-    fs::write(&ruta, contenido).map_err(|e| format!("no se pudo escribir {}: {}", ruta.display(), e))?;
+    fs::write(&ruta, contenido)
+        .map_err(|e| format!("no se pudo escribir {}: {}", ruta.display(), e))?;
     Ok(ruta)
 }
 
@@ -182,7 +188,8 @@ pub fn purgar(base: &Path, identidad: &str) -> Result<u64, String> {
         bytes += e.bytes;
     }
     if dir.exists() {
-        fs::remove_dir_all(&dir).map_err(|e| format!("no se pudo borrar {}: {}", dir.display(), e))?;
+        fs::remove_dir_all(&dir)
+            .map_err(|e| format!("no se pudo borrar {}: {}", dir.display(), e))?;
     }
     Ok(bytes)
 }
@@ -276,7 +283,10 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
             let bytes = purgar(&base, id)?;
             Ok(json!({ "ok": true, "bytes_borrados": bytes }))
         }
-        "" => Err("uso: plugin-data <validar-glob|validar-identidad|listar|plugins|escribir|leer|purgar>".to_string()),
+        "" => Err(
+            "uso: plugin-data <validar-glob|validar-identidad|listar|plugins|escribir|leer|purgar>"
+                .to_string(),
+        ),
         otro => Err(format!("subcomando desconocido: {}", otro)),
     }
 }
@@ -289,7 +299,8 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("md-plugin-data-{}-{}", name, std::process::id()));
+        let p =
+            std::env::temp_dir().join(format!("md-plugin-data-{}-{}", name, std::process::id()));
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p

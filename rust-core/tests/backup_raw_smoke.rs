@@ -6,10 +6,10 @@
 
 use megadaemon_core::backup_raw as br;
 use megadaemon_core::backup_stream as bs;
+use sha2::Digest;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sha2::Digest;
 
 fn tmp(tag: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("md_raw_test_{}_{}", tag, std::process::id()));
@@ -151,9 +151,5 @@ fn fake_device(root: &Path) {
         "major minor  #blocks  name\n\n   8       34 235732992 sda34\n",
     )
     .unwrap();
-    std::fs::write(
-        root.join("proc/mounts"),
-        "/dev/block/dm-0 / ext4 ro 0 0\n",
-    )
-    .unwrap();
+    std::fs::write(root.join("proc/mounts"), "/dev/block/dm-0 / ext4 ro 0 0\n").unwrap();
 }

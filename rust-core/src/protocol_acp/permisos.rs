@@ -72,7 +72,9 @@ pub fn evaluar(
     Veredicto {
         decision,
         motivo,
-        capacidad: crate::tool_policy::classify_tool(tool_name, args).as_str().to_string(),
+        capacidad: crate::tool_policy::classify_tool(tool_name, args)
+            .as_str()
+            .to_string(),
         aislamiento,
     }
 }
@@ -118,11 +120,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
                 .get(2)
                 .and_then(|s| serde_json::from_str(s).ok())
                 .unwrap_or_else(|| json!({}));
-            let ctx = ToolContext::for_agent(
-                std::path::PathBuf::from("/tmp"),
-                "acp-cli",
-                false,
-            );
+            let ctx = ToolContext::for_agent(std::path::PathBuf::from("/tmp"), "acp-cli", false);
             let v = evaluar(&ctx, tool, &args_json, Some(None));
             Ok(json!({ "ok": true, "veredicto": v.a_json() }))
         }
@@ -178,7 +176,12 @@ mod tests {
 
     #[test]
     fn una_escritura_pide_confirmacion() {
-        let v = evaluar(&ctx(), "write_to_file", &json!({"path":"/tmp/x"}), Some(None));
+        let v = evaluar(
+            &ctx(),
+            "write_to_file",
+            &json!({"path":"/tmp/x"}),
+            Some(None),
+        );
         assert_eq!(v.decision, "ask");
         assert!(!v.permitido());
     }

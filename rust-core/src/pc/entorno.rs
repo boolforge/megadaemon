@@ -27,7 +27,6 @@
 //! * El `contents.db` del CSC sólo se actualiza si existe en el móvil
 //!   (`rusqlite`): en el sandbox no está ⇒ la función devuelve 0.
 
-
 #![warn(missing_docs)]
 
 use crate::pc::Salida;
@@ -110,7 +109,9 @@ pub fn repatch_disclaimer(modulo: &Path, valor: &str) -> Result<String, String> 
     let xml = crate::rom_migration::omc_decode_gzip(&datos)
         .map_err(|e| format!("decodificar el cscfeature.xml del módulo: {e}"))?;
     let nuevo_xml = crate::rom_migration::csc_feature_set(&xml, FEATURE_RECORDING, valor)?;
-    if crate::rom_migration::csc_feature_get(&nuevo_xml, FEATURE_RECORDING).as_deref() != Some(valor) {
+    if crate::rom_migration::csc_feature_get(&nuevo_xml, FEATURE_RECORDING).as_deref()
+        != Some(valor)
+    {
         return Err(format!(
             "el parche NO se aplicó: '{FEATURE_RECORDING}' sigue sin ser {valor:?}"
         ));
@@ -120,7 +121,8 @@ pub fn repatch_disclaimer(modulo: &Path, valor: &str) -> Result<String, String> 
     // Verificación en frío: lo escrito, re-decodificado, debe traer el valor.
     let releido = crate::rom_migration::omc_decode_gzip(&nuevos)
         .map_err(|e| format!("re-decodificar lo escrito: {e}"))?;
-    if crate::rom_migration::csc_feature_get(&releido, FEATURE_RECORDING).as_deref() != Some(valor) {
+    if crate::rom_migration::csc_feature_get(&releido, FEATURE_RECORDING).as_deref() != Some(valor)
+    {
         return Err("el fichero escrito no contiene el valor tras re-codificar (OMC)".into());
     }
     crate::pc::escribir_atomico(&ruta, &nuevos, 0o644)?;
@@ -320,7 +322,10 @@ pub fn ejecutar(args: &[String]) -> i32 {
                 .unwrap_or_else(|| PathBuf::from(MODULO_CSC));
             match aplicar_parche_csc(&csc, FEATURE_RECORDING, &valor, &modulo) {
                 Ok(r) => {
-                    println!("modulo listo en {} (se activa en el siguiente reinicio)", r.modulo);
+                    println!(
+                        "modulo listo en {} (se activa en el siguiente reinicio)",
+                        r.modulo
+                    );
                     println!("bytes escritos: {}", r.bytes_escritos);
                     0
                 }

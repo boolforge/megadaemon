@@ -67,7 +67,11 @@ fn una_peticion_gemini_vacia_da_error_claro() {
     let e = gw::gemini_prompt(&json!({"contents": []})).expect_err("debe fallar");
     // El error dice QUE falta: no un 500 opaco.
     assert!(!e.message.is_empty());
-    assert!(e.message.contains("texto") || e.message.contains("contents"), "mensaje: {}", e.message);
+    assert!(
+        e.message.contains("texto") || e.message.contains("contents"),
+        "mensaje: {}",
+        e.message
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -141,8 +145,14 @@ fn la_credencial_se_escribe_sin_romper_el_resto() {
     .to_string();
 
     let nuevo = am::patch_provider_key(&original, "megadaemon", "NUEVA").expect("parche ok");
-    assert_eq!(am::provider_key(&nuevo, "megadaemon").as_deref(), Some("NUEVA"));
-    assert_eq!(am::provider_key(&nuevo, "minimax").as_deref(), Some("VIEJA"));
+    assert_eq!(
+        am::provider_key(&nuevo, "megadaemon").as_deref(),
+        Some("NUEVA")
+    );
+    assert_eq!(
+        am::provider_key(&nuevo, "minimax").as_deref(),
+        Some("VIEJA")
+    );
     // El servidor MCP sigue intacto.
     assert!(nuevo.contains("127.0.0.1:9090/mcp"));
 }
@@ -163,11 +173,17 @@ fn el_entorno_se_cataloga_sin_petar_sin_movil() {
 fn las_herramientas_clave_son_las_que_tenia_antigravity() {
     // MEDIDO 2026-11-22 en el móvil: git 2.56.0, python3 3.14.10,
     // openjdk 17.0.21.1, aapt 1.360.584 B, zipalign, llvm-ar, node, curl.
-    for t in ["git", "python3", "java", "apksigner", "aapt", "zipalign", "llvm-ar", "curl"] {
-        assert!(
-            ae::KEY_TOOLS.contains(&t),
-            "falta la herramienta clave {t}"
-        );
+    for t in [
+        "git",
+        "python3",
+        "java",
+        "apksigner",
+        "aapt",
+        "zipalign",
+        "llvm-ar",
+        "curl",
+    ] {
+        assert!(ae::KEY_TOOLS.contains(&t), "falta la herramienta clave {t}");
     }
 }
 
@@ -237,8 +253,14 @@ fn el_catalogo_mcp_anuncia_las_tools_nuevas() {
         .iter()
         .filter_map(|d| d.get("name").and_then(|n| n.as_str()))
         .collect();
-    assert!(nombres.contains(&"antigravity_model"), "catálogo: {nombres:?}");
-    assert!(nombres.contains(&"antigravity_env"), "catálogo: {nombres:?}");
+    assert!(
+        nombres.contains(&"antigravity_model"),
+        "catálogo: {nombres:?}"
+    );
+    assert!(
+        nombres.contains(&"antigravity_env"),
+        "catálogo: {nombres:?}"
+    );
 }
 
 #[test]
