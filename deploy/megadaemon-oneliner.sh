@@ -638,6 +638,42 @@ dejar_uno() {
 # el supervisor relanza el daemon: matarlos en ese orden deja que se
 # RE-CONSTRUYAN.  Al final de la limpieza seguían vivos 4 supervisores,
 # 4 watchdogs, 5 cloudflared y 6 daemons (load1=58).
+# Mata los `tr` COLGADOS que dejaron las versiones viejas del stack.
+# MEDIDO (2026-11-30, movil): esas versiones leian el cmdline de LOS 849
+# procesos con un `tr` POR CADA UNO => ~850 forks por barrido, y lo hacian
+# 4 scripts cada 60 s.  La cola de `tr` se acumulo (MEDIDO: 2 procesos con
+# 3 h de CPU cada uno), el movil fue con load1=26 y el daemon NO arranco.
+# La FIRMA es el argv: "tr" y a continuacion "\0" (un `tr` de verdad lleva
+# "tr SET1 SET2" con sets normales; el nuestro lleva el escape "\0" suelto).
+matar_tr_colgados() {
+  _n=0
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    _cands=$(grep -lsaF '\0' /proc/[0-9]*/cmdline 2>/dev/null)
+  else
+    _cands=$(r "grep -lsaF '\\0' /proc/[0-9]*/cmdline 2>/dev/null")
+  fi
+  for _f in $_cands; do
+    _p=${_f%/cmdline}
+    _pid=${_p##*/}
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      # OJO: `_f` es el FICHERO (…/cmdline); `_p` es su directorio.
+      _argv=$(head -c 4096 "$_f" 2>/dev/null | tr '\0' '\n')
+    else
+      _argv=$(r "head -c 4096 '$_f' 2>/dev/null | tr '\0' '\n'")
+    fi
+    _a1=$(printf '%s\n' "$_argv" | sed -n '1p')
+    _a2=$(printf '%s\n' "$_argv" | sed -n '2p')
+    [ "$_a1" = "tr" ] || continue
+    [ "$_a2" = '\0' ] || continue
+    if matar_pid "$_pid"; then
+      say "  'tr' COLGADO (PID $_pid) terminado (el movil iba con load 26)"
+      _n=$((_n + 1))
+    fi
+  done
+  [ "$_n" -gt 0 ] && say "  ($_n proceso(s) 'tr' colgado(s) terminado(s))"
+  return 0
+}
+
 # El orden correcto es el INVERSO al de arranque:
 #     cloudflared → watchdog → keeper → supervisor → daemon
 # (se mata primero a quien puede resucitar a los demás) y el único
@@ -646,6 +682,14 @@ dejar_uno() {
 # elemento).
 limpiar_stack_duplicado() {
   say "--- limpiando duplicados del stack (si los hay) ---"
+  # 0) Los `tr` COLGADOS de las versiones viejas del stack.
+  # MEDIDO (2026-11-30, movil): las versiones viejas leian el cmdline de LOS
+  # 849 procesos con un `tr` POR CADA UNO; con 4 scripts del stack barriendo
+  # cada 60 s la cola de `tr` se acumulo (MEDIDO: 2 procesos `tr` con 3 h de
+  # CPU cada uno) y el movil se ahogo (load1=26) => el daemon no arrancaba y
+  # el verificador daba 5 FALLA.  La FIRMA es el argv: "tr" y luego "\0"
+  # (un `tr` de verdad lleva "tr SET1 SET2" con sets normales).
+  matar_tr_colgados
   # 1) cloudflared: el que puede resucitar el túnel.
   dejar_uno "cloudflared" "cloudflared" "tunnel"
   # 2) watchdog: el que resucita al cloudflared.

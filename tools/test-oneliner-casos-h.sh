@@ -209,3 +209,47 @@ caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
   no_salida_mensaje "la sonda NO dice que la escalada funciona" \
     'mecanismo de ejecucion: as_root'
 }
+
+# --- H08 ---------------------------------------------------------------------
+# Qué prueba: el instalador MATA los `tr` COLGADOS que dejaron las versiones
+#            viejas del stack.
+# Por qué importa: MEDIDO (2026-11-30, movil): esas versiones leian el
+# cmdline de LOS 849 procesos con un `tr` POR CADA UNO, y lo hacian 4 scripts
+# cada 60 s => la cola de `tr` se acumulo (2 procesos con 3 h de CPU cada
+# uno) => load1=26 y el daemon NO arrancaba (el verificador daba 5 FALLA).
+# Con el stack viejo, reinstalar NO lo arreglaba: los `tr` seguian ahi.
+# Con este codigo, el instalador los mata (firma del argv: tr, "\0", " ").
+caso_h_08_mata_los_tr_colgados() {
+  preparar_lab
+  # Un `tr` con la firma del stack viejo (argv: tr, "\0", " ").
+  tr '\0' ' ' < /dev/zero > /dev/null 2>&1 &
+  sleep 0.5
+  # El PID real del `tr` (el shell puede haber creado un subshell antes).
+  _real=""
+  for _p in /proc/[0-9]*; do
+    case "$(readlink "$_p/exe" 2>/dev/null)" in */tr) _real=${_p##*/}; break ;; esac
+  done
+  if [ -z "$_real" ]; then
+    omitir "el sandbox no deja crear un tr de prueba"
+    return 0
+  fi
+  # El `grep` del laboratorio es de mentira: intercepta cualquier busqueda en
+  # /proc/*/cmdline y devuelve la lista FICTA que fija el escenario (la clave
+  # es el patron con los caracteres no alfanumericos cambiados por "_": el
+  # patron "\0" => "_0").  Se apunta el PID REAL del `tr`.
+  mkdir -p "$LAB_PROC"
+  printf '%s\n' "$_real" > "$LAB_PROC/_0.pids"
+  correr_instalador --instalar --sin-telemetria
+  sleep 0.4
+  if grep -q "kill $_real" "$MD_KILLS" 2>/dev/null; then
+    ok "el instalador mato el tr COLGADO (el movil deja de ir con load 26)"
+  else
+    mal "el instalador NO mato el tr COLGADO (el movil se queda con load 26)"
+  fi
+  if grep -q "COLGADO" "$OUT" 2>/dev/null; then
+    ok "el instalador dice en el log que mato un tr COLGADO"
+  else
+    mal "el instalador no dice que mato un tr COLGADO"
+  fi
+  kill -9 "$_real" 2>/dev/null
+}
