@@ -79,6 +79,11 @@ case "$url" in
     exit 0
     ;;
   *oauth2.googleapis.com/token*)
+    # La RED CAE (sin salida a internet, DNS, TLS...): curl no llega.
+    if [ "${MD_LAB_RED:-}" = "caida" ]; then
+      printf 'curl: (6) Could not resolve host: oauth2.googleapis.com' >&2
+      exit 6
+    fi
     case "$form" in
       *grant_type=urn:ietf:params:oauth:grant-type:device_code*)
         # Primero "pending", luego OK (el movil va sonriendo con cada intento).
@@ -453,6 +458,30 @@ if grep -q "redirect_uri_mismatch" "$OUT" || grep -q "prueba la siguiente" "$OUT
   ok "dice qué hacer si Google rechaza la URI"
 else
   mal "no dice qué hacer si Google rechaza la URI"
+fi
+
+# =============================================================================
+say "caso 13: la RED CAE -> lo dice con el error LITERAL y no toca el fichero"
+# =============================================================================
+res
+preparar
+cp "$CRED" "$LAB/work/cred.antigua"
+PIPE_IN="4/0CODIGO" MD_LAB_RED=caida ejecutar --cred="$CRED" --modo=pega
+_rc=$?
+if [ "$_rc" -ne 0 ]; then
+  ok "falla (rc!=0)"
+else
+  mal "debería fallar si no hay red"
+fi
+if grep -q "Could not resolve host" "$OUT"; then
+  ok "enseña el error LITERAL de curl"
+else
+  mal "no enseña el error literal de curl"
+fi
+if cmp -s "$CRED" "$LAB/work/cred.antigua"; then
+  ok "la credencial NO se ha tocado"
+else
+  mal "la credencial se ha tocado sin red"
 fi
 
 # =============================================================================
