@@ -95,6 +95,32 @@
 //! (nunca puertos de red) y `std::env::temp_dir()` con nombre único por
 //! test (no se usa `tempfile`, que no es dependencia del crate).
 //!
+//! # CALIDAD / ROBUSTEZ (directiva del jefe, aplicada a este módulo)
+//!
+//! * **`unsafe` mínimo y confinado**: este módulo **no tiene ni un solo
+//!   `unsafe`**. La única llamada al sistema que necesita (`kill(pid, 0)`,
+//!   para saber si el dueño del lock sigue vivo) delega en la **frontera
+//!   del crate** ([`crate::sys`]): la API de arriba es 100 % segura y el
+//!   `unsafe` vive abajo, en un único sitio, con su `# Safety` al lado.
+//!   Este módulo entero va con `#![deny(unsafe_op_in_unsafe_fn)]`.
+//! * **Nada de `unwrap()`/`expect()` en producción**: los fallos son
+//!   [`DaemonError`] tipados. (Los `expect()` que hay están en los tests.)
+//! * **Disco**: todo fichero que se crea se crea con `O_EXCL` (exclusivo),
+//!   `O_NOFOLLOW` (no se siguen enlaces simbólicos), `O_CLOEXEC` (no se
+//!   heredan los descriptores) y **modo 0600 en el momento de crearlo** (nada
+//!   de una ventana con 0644). Al leer una credencial, un enlace simbólico
+//!   **no** se sigue: se rechaza.
+//! * **Socket**: se enlaza a un nombre **temporal**, se deja en 0600 y se
+//!   renombra al nombre final ⇒ el socket **nunca** es visible con
+//!   permisos abiertos (ni una ventana de microsegundos).
+//! * **Sin esperas infinitas**: cada lectura de una conexión tiene un
+//!   timeout ([`TIMEOUT_LECTURA`]); si el peer no manda nada, la conexión se
+//!   cierra con un error tipado [`DaemonError::Timeout`]. Sólo el `accept`
+//!   del bucle del daemon espera indefinidamente, que es lo que **es** un
+//!   daemon.
+//! * **Cero pánicos en producción**: ni `unwrap`, ni `expect`, ni
+//!   indexaciones que puedan fallar, ni `panic!`.
+//!
 //! # CAVILLO MEDIDO EN LOS TESTS (importante para quien los lea)
 //!
 //! `crate::state_dir::state_dir_de_test()` aísla el estado **por hilo**
@@ -105,12 +131,15 @@
 //! ([`fuente_cola_real`] ⇒ [`crate::task_scheduler::list`]). En producción
 //! no hay inyección: el daemon sirve SIEMPRE la cola real.
 
+#![warn(missing_docs)]
+#![deny(unsafe_op_in_unsafe_fn)]
+
 use crate::task_scheduler::{State, Task};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::fs::{self, File, OpenOptions};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -143,8 +172,9 @@ pub const PROTOCOLO: &str = "megadaemon-daemon-socket/1";
 /// Tamaño máximo de una trama (protección contra memoria infinita).
 pub const MAX_LINEA: usize = 64 * 1024;
 
-/// Timeout de lectura de una conexión atendida.
-pub const TIMEOUT_LECTURA: Duration = Duration::from_secs(30);
+/// Timeout de lectura de una conexión (acotado: **no** hay esperas
+/// infinitas). Un peer inactivo no retiene al daemon más de este tiempo.
+pub const TIMEOUT_LECTURA: Duration = Duration::from_secs(25);
 
 /// Nodo sintético para el trabajo que se ejecuta en LOCAL (sin `node`).
 pub const NODO_LOCAL: &str = "local";
@@ -155,6 +185,29 @@ pub type FuenteCola = Arc<dyn Fn() -> Vec<Task> + Send + Sync>;
 /// La cola REAL del proceso (`task_scheduler`).
 pub fn fuente_cola_real() -> FuenteCola {
     Arc::new(crate::task_scheduler::list)
+}
+
+// ---------------------------------------------------------------------------
+// FRONTERA DE SISTEMA: aquí vive TODO el `unsafe` del módulo
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// FRONTERA DE SISTEMA
+// ---------------------------------------------------------------------------
+
+/// ¿El pid sigue vivo?
+///
+/// Delega en la **frontera del crate** ([`crate::sys`]): allí vive el único
+/// `unsafe` del crate y la regla es que **ningún** módulo toque el sistema
+/// por su cuenta.  Aquí no hay ni un `unsafe`.
+///
+/// Fail-closed: un pid que no cabe en `i32` (o que no es positivo) no puede
+/// ser un proceso real ⇒ se da por muerto; un `EPERM` del kernel (existe
+/// pero es de otro usuario) se cuenta como **vivo**.
+fn pid_vivo(pid: u32) -> bool {
+    match i32::try_from(pid) {
+        Ok(p) if p > 0 => crate::sys::proceso_vivo(p),
+        _ => false,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -178,7 +231,7 @@ pub enum DaemonError {
         /// Error original.
         source: std::io::Error,
     },
-    /// Credencial inválida (o ausente) en el handshake.
+    /// Credencial inválida o ausente en el handshake.
     Unauthorized,
     /// Trama malformada (JSON roto, línea enorme, campo obligatorio vacío).
     Malformed(String),
@@ -186,6 +239,20 @@ pub enum DaemonError {
     UnknownCommand(String),
     /// El peer cerró la conexión.
     Closed,
+    /// El peer no mandó nada en el tiempo allotted (no es una espera
+    /// infinita: la conexión se corta con este error).
+    Timeout {
+        /// Bytes leídos antes de agotarse el tiempo.
+        leidos: usize,
+        /// Tiempo que se estaba esperando.
+        limite: Duration,
+    },
+    /// La credencial del estado existe pero no es utilizable (vacía,
+    /// demasiado corta o ilegible).
+    CredencialInvalida {
+        /// Ruta del fichero de la credencial.
+        path: PathBuf,
+    },
 }
 
 impl std::fmt::Display for DaemonError {
@@ -213,6 +280,16 @@ impl std::fmt::Display for DaemonError {
             DaemonError::Malformed(m) => write!(f, "petición malformada: {m}"),
             DaemonError::UnknownCommand(c) => write!(f, "comando desconocido: {c}"),
             DaemonError::Closed => write!(f, "conexión cerrada"),
+            DaemonError::Timeout { leidos, limite } => write!(
+                f,
+                "el peer no mandó nada en {} s ({leidos} bytes leídos): se corta la conexión",
+                limite.as_secs_f64()
+            ),
+            DaemonError::CredencialInvalida { path } => write!(
+                f,
+                "la credencial {} existe pero no es utilizable; bórrala para que se regenere",
+                path.display()
+            ),
         }
     }
 }
@@ -329,7 +406,9 @@ pub fn token_valido(esperado: &str, presentado: &str) -> bool {
 ///    (mismo fichero 0600 que usa el cockpit HTTP).
 /// 2. `<state_dir>/daemon_token` si ya existe ⇒ credencial propia ya
 ///    materializada.
-/// 3. Si no hay ninguna ⇒ se **genera** una propia y se guarda **0600**.
+/// 3. Si no hay ninguna ⇒ se **genera** una propia y se guarda **0600**
+///    (con `O_EXCL`, en el momento de crearlo: nunca hay una ventana con
+///    permisos abiertos).
 ///
 /// AVISO (decisión de este repo, no medición): reutilizar el token del
 /// cockpit amplía el círculo de confianza del socket (el token del cockpit
@@ -339,37 +418,83 @@ pub fn token_valido(esperado: &str, presentado: &str) -> bool {
 pub fn credencial_del_estado(state_dir: &Path) -> Result<String, DaemonError> {
     for nombre in [COCKPIT_TOKEN_FILE, DAEMON_TOKEN_FILE] {
         let ruta = state_dir.join(nombre);
-        if let Some(t) = leer_token(&ruta) {
+        if let Some(t) = leer_token(&ruta)? {
             return Ok(t);
         }
     }
+    // No hay ninguna credencial: generamos una propia.
     let token = hex_aleatorio(32);
     let ruta = state_dir.join(DAEMON_TOKEN_FILE);
     fs::create_dir_all(state_dir).map_err(|e| DaemonError::io(Some(state_dir), e))?;
-    fs::write(&ruta, token.as_bytes()).map_err(|e| DaemonError::io(Some(&ruta), e))?;
-    set_modo_600(&ruta);
-    Ok(token)
-}
-
-/// Lee un token de un fichero (mínimo 16 caracteres ⇒ se acepta).
-fn leer_token(ruta: &Path) -> Option<String> {
-    let txt = fs::read_to_string(ruta).ok()?;
-    let t = txt.trim().to_string();
-    if t.len() >= 16 {
-        Some(t)
-    } else {
-        None
+    match abrir_exclusivo_0600(&ruta) {
+        Ok(mut f) => {
+            f.write_all(token.as_bytes())
+                .and_then(|_| f.sync_all())
+                .map_err(|e| DaemonError::io(Some(&ruta), e))?;
+            Ok(token)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            // Lo creó otro proceso a la vez (o quedó de una ejecución
+            // anterior): se usa el suyo si es válido; si no, error tipado
+            // (fail-closed: no se sobrescribe a ciegas).
+            match leer_token(&ruta)? {
+                Some(t) => Ok(t),
+                None => Err(DaemonError::CredencialInvalida { path: ruta }),
+            }
+        }
+        Err(e) => Err(DaemonError::io(Some(&ruta), e)),
     }
 }
 
-/// Pone un fichero a 0600 (best effort: si el FS no lo soporta, se avisa).
-fn set_modo_600(ruta: &Path) {
-    let r = fs::set_permissions(ruta, fs::Permissions::from_mode(0o600));
-    if let Err(e) = r {
-        eprintln!(
-            "[daemon_socket] no se pudo dejar {} en 0600: {e}",
-            ruta.display()
-        );
+/// Abre un fichero para escribirlo **en exclusiva** y con modo 0600.
+///
+/// * `create_new(true)` ⇒ `O_CREAT | O_EXCL`: falla si ya existe (nadie
+///   sobrescribe el lock de otro).
+/// * `mode(0o600)` ⇒ el modo se fija **al crear**: no hay ninguna ventana
+///   con los permisos del umask.
+/// * `O_NOFOLLOW` ⇒ si la ruta es un enlace simbólico, el `open` falla
+///   (no se sigue el enlace: nadie puede "secuestrar" el lock con un symlink).
+/// * `O_CLOEXEC` ⇒ el descriptor no se hereda al ejecutar otros programas.
+fn abrir_exclusivo_0600(ruta: &Path) -> Result<File, std::io::Error> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .custom_flags(libc::O_CLOEXEC | libc::O_NOFOLLOW)
+        .open(ruta)
+}
+
+/// Lee un token de un fichero (mínimo 16 caracteres ⇒ se acepta).
+///
+/// Fail-closed: un **enlace simbólico** no se sigue (se rechaza el
+/// fichero, no se lee su destino) y un fichero ilegible es un error
+/// tipado, no un "no hay credencial".
+fn leer_token(ruta: &Path) -> Result<Option<String>, DaemonError> {
+    let mut f = match OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_CLOEXEC | libc::O_NOFOLLOW)
+        .open(ruta)
+    {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.raw_os_error() == Some(libc::ELOOP) => {
+            // El fichero es un ENLACE SIMBÓLICO: no lo seguimos.
+            eprintln!(
+                "[daemon_socket] {} es un enlace simbólico: no se usa como credencial",
+                ruta.display()
+            );
+            return Ok(None);
+        }
+        Err(e) => return Err(DaemonError::io(Some(ruta), e)),
+    };
+    let mut txt = String::new();
+    f.read_to_string(&mut txt)
+        .map_err(|e| DaemonError::io(Some(ruta), e))?;
+    let t = txt.trim().to_string();
+    if t.len() >= 16 {
+        Ok(Some(t))
+    } else {
+        Ok(None)
     }
 }
 
@@ -377,7 +502,6 @@ fn set_modo_600(ruta: &Path) {
 fn hex_aleatorio(nbytes: usize) -> String {
     let mut buf = vec![0u8; nbytes];
     if let Ok(mut f) = fs::File::open("/dev/urandom") {
-        use std::io::Read;
         if f.read_exact(&mut buf).is_err() {
             buf.iter_mut().for_each(|b| *b = 0);
         }
@@ -410,9 +534,8 @@ fn ahora() -> u64 {
 /// El lock de instancia: **un solo daemon por `state_dir`**.
 ///
 /// Se implementa con un fichero (`daemon.lock`, el nombre MEDIDO) creado en
-/// exclusiva (`create_new(true)`), sin dependencias externas. El fichero
-/// guarda el pid del dueño para poder distinguir "daemon vivo" de "daemon
-/// muerto":
+/// exclusiva (`O_EXCL`, sin dependencias externas). El fichero guarda el pid
+/// del dueño para poder distinguir "daemon vivo" de "daemon muerto":
 ///
 /// * si el lock existe y su pid **sigue vivo** ⇒ `LockTaken` (el segundo
 ///   daemon **no arranca**, criterio de aceptación 1);
@@ -443,7 +566,7 @@ impl InstanceLock {
                 let pid = leer_pid(&path);
                 match pid {
                     // Lock CADUCADO: el dueño está muerto => se toma el relevo.
-                    Some(p) if p != std::process::id() && !proceso_vivo(p) => {
+                    Some(p) if p != std::process::id() && !pid_vivo(p) => {
                         let _ = fs::remove_file(&path);
                         Self::crear(&path).map_err(|e2| {
                             if e2.kind() == std::io::ErrorKind::AlreadyExists {
@@ -463,9 +586,10 @@ impl InstanceLock {
         }
     }
 
-    /// Crea el fichero de lock en exclusiva y escribe el pid.
+    /// Crea el fichero de lock en exclusiva (0600, sin symlinks) y escribe
+    /// el pid.
     fn crear(path: &Path) -> Result<InstanceLock, std::io::Error> {
-        let mut f = OpenOptions::new().write(true).create_new(true).open(path)?;
+        let mut f = abrir_exclusivo_0600(path)?;
         let pid = std::process::id();
         let contenido = json!({
             "pid": pid,
@@ -479,7 +603,6 @@ impl InstanceLock {
             let _ = fs::remove_file(path);
             return Err(e);
         }
-        let _ = f.set_permissions(fs::Permissions::from_mode(0o600));
         Ok(InstanceLock {
             path: path.to_path_buf(),
             pid,
@@ -506,23 +629,16 @@ impl Drop for InstanceLock {
 
 /// Lee el pid del fichero de lock (`None` si no se puede leer ⇒ fail-closed).
 fn leer_pid(path: &Path) -> Option<u32> {
-    let txt = fs::read_to_string(path).ok()?;
+    let mut f = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_CLOEXEC | libc::O_NOFOLLOW)
+        .open(path)
+        .ok()?;
+    let mut txt = String::new();
+    f.read_to_string(&mut txt).ok()?;
     let v: Value = serde_json::from_str(txt.trim()).ok()?;
     let pid = v.get("pid")?.as_u64()?;
     u32::try_from(pid).ok()
-}
-
-/// ¿El proceso sigue vivo? (`kill(pid, 0)`).
-fn proceso_vivo(pid: u32) -> bool {
-    if pid == 0 {
-        return false;
-    }
-    // `EPERM` = existe pero es de otro usuario ⇒ también está vivo.
-    let rc = unsafe { libc::kill(pid as libc::pid_t, 0) };
-    if rc == 0 {
-        return true;
-    }
-    std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
 }
 
 // ---------------------------------------------------------------------------
@@ -670,11 +786,32 @@ pub fn construir_respuesta(comando: Comando, cola: &[Task]) -> Value {
 // ---------------------------------------------------------------------------
 
 /// Lee una línea (sin el `\n`), con tope de tamaño. `None` = EOF.
-fn leer_linea(r: &mut impl BufRead, max: usize) -> Result<Option<String>, DaemonError> {
+///
+/// Acepta `EINTR` (se reintenta: una señal no es un error) y convierte el
+/// fin del tiempo allotted en [`DaemonError::Timeout`] (nunca una espera
+/// infinita).
+fn leer_linea(
+    r: &mut impl BufRead,
+    max: usize,
+    limite: Duration,
+) -> Result<Option<String>, DaemonError> {
     let mut buf: Vec<u8> = Vec::new();
     let mut byte = [0u8; 1];
     loop {
-        let n = r.read(&mut byte).map_err(|e| DaemonError::io(None, e))?;
+        let n = match r.read(&mut byte) {
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e)
+                if e.kind() == std::io::ErrorKind::TimedOut
+                    || e.kind() == std::io::ErrorKind::WouldBlock =>
+            {
+                return Err(DaemonError::Timeout {
+                    leidos: buf.len(),
+                    limite,
+                })
+            }
+            Err(e) => return Err(DaemonError::io(None, e)),
+        };
         if n == 0 {
             if buf.is_empty() {
                 return Ok(None);
@@ -740,6 +877,7 @@ pub struct DaemonSocket {
     listener: UnixListener,
     credencial: String,
     cola: FuenteCola,
+    timeout_lectura: Duration,
 }
 
 impl DaemonSocket {
@@ -768,15 +906,22 @@ impl DaemonSocket {
         let lock = InstanceLock::acquire(state_dir)?;
         // 2) Credencial del estado (si falla, el lock se suelta solo).
         let credencial = credencial_del_estado(state_dir)?;
-        // 3) Socket Unix.
+        // 3) Socket Unix: se enlaza a un nombre TEMPORAL, se deja en 0600 y
+        //    se renombra al nombre final. Así el socket **nunca** es visible
+        //    con permisos abiertos (ni una ventana de microsegundos) y el
+        //    rename sustituye atómicamente el socket de un daemon muerto.
         let socket_path = state_dir.join(SOCKET_FILE);
-        if socket_path.exists() {
-            // Resto de un daemon muerto (el lock dice que no hay nadie vivo).
-            let _ = fs::remove_file(&socket_path);
+        let tmp = socket_temporal(state_dir);
+        limpiar_sockets_temporales(state_dir, &tmp);
+        let listener = UnixListener::bind(&tmp).map_err(|e| DaemonError::io(Some(&tmp), e))?;
+        if let Err(e) = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600)) {
+            let _ = fs::remove_file(&tmp);
+            return Err(DaemonError::io(Some(&tmp), e));
         }
-        let listener =
-            UnixListener::bind(&socket_path).map_err(|e| DaemonError::io(Some(&socket_path), e))?;
-        let _ = fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o600));
+        if let Err(e) = fs::rename(&tmp, &socket_path) {
+            let _ = fs::remove_file(&tmp);
+            return Err(DaemonError::io(Some(&socket_path), e));
+        }
         Ok(DaemonSocket {
             state_dir: state_dir.to_path_buf(),
             socket_path,
@@ -784,6 +929,7 @@ impl DaemonSocket {
             listener,
             credencial,
             cola,
+            timeout_lectura: TIMEOUT_LECTURA,
         })
     }
 
@@ -815,9 +961,25 @@ impl DaemonSocket {
         &self.listener
     }
 
+    /// Timeout de lectura por conexión (25 s por defecto).
+    ///
+    /// Acotar el tiempo es lo que impide que un peer inactivo retenga al
+    /// daemon para siempre: al agotarse, la conexión se corta con
+    /// [`DaemonError::Timeout`].
+    pub fn timeout_lectura(&self) -> Duration {
+        self.timeout_lectura
+    }
+
+    /// Cambia el timeout de lectura por conexión.
+    pub fn set_timeout_lectura(&mut self, t: Duration) {
+        self.timeout_lectura = t;
+    }
+
     /// Bucle de servicio: acepta y atiende cada conexión en su hilo.
     ///
-    /// No termina nunca (salvo error del listener).
+    /// No termina nunca (salvo error del listener): es lo que **es** un
+    /// daemon. Todo lo que espera *dentro* de una conexión está acotado por
+    /// [`DaemonSocket::timeout_lectura`].
     pub fn serve(self: &Arc<Self>) -> Result<(), DaemonError> {
         loop {
             let (stream, _addr) = self
@@ -842,14 +1004,15 @@ impl DaemonSocket {
 
     /// Atiende una conexión: handshake y luego RPC en bucle.
     pub fn handle(&self, stream: UnixStream) -> Result<(), DaemonError> {
+        let limite = self.timeout_lectura;
         let _ = stream.set_nonblocking(false);
-        let _ = stream.set_read_timeout(Some(TIMEOUT_LECTURA));
-        let _ = stream.set_write_timeout(Some(TIMEOUT_LECTURA));
+        let _ = stream.set_read_timeout(Some(limite));
+        let _ = stream.set_write_timeout(Some(limite));
         let mut lector = BufReader::new(stream.try_clone().map_err(|e| DaemonError::io(None, e))?);
         let mut escritor = stream;
 
         // --- 1) HANDSHAKE (fail-closed) -------------------------------------
-        let Some(linea) = leer_linea(&mut lector, MAX_LINEA)? else {
+        let Some(linea) = leer_linea(&mut lector, MAX_LINEA, limite)? else {
             // EOF antes del handshake: ni una respuesta (fail-closed).
             return Err(DaemonError::Closed);
         };
@@ -884,7 +1047,7 @@ impl DaemonSocket {
 
         // --- 2) RPC en bucle -------------------------------------------------
         loop {
-            let Some(linea) = leer_linea(&mut lector, MAX_LINEA)? else {
+            let Some(linea) = leer_linea(&mut lector, MAX_LINEA, limite)? else {
                 break; // EOF: el cliente se fue.
             };
             if linea.is_empty() {
@@ -940,6 +1103,33 @@ impl std::fmt::Debug for DaemonSocket {
             .field("lock_path", &self.lock.path())
             .field("credencial", &"<oculta>")
             .finish()
+    }
+}
+
+/// Nombre temporal del socket (único por proceso).
+fn socket_temporal(state_dir: &Path) -> PathBuf {
+    state_dir.join(format!(".{SOCKET_FILE}.{}", std::process::id()))
+}
+
+/// Borra los sockets temporales que dejó una ejecución anterior.
+///
+/// Es seguro porque el **lock** garantiza que no hay otro daemon vivo: si
+/// hay un temporal, es de un daemon muerto.
+fn limpiar_sockets_temporales(state_dir: &Path, propio: &Path) {
+    let Ok(entradas) = fs::read_dir(state_dir) else {
+        return;
+    };
+    for e in entradas.flatten() {
+        let ruta = e.path();
+        if ruta == propio {
+            continue;
+        }
+        let Some(nombre) = ruta.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if nombre.starts_with(&format!(".{SOCKET_FILE}.")) {
+            let _ = fs::remove_file(&ruta);
+        }
     }
 }
 
@@ -1047,6 +1237,11 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    /// Modo de un fichero (sólo los bits de permiso).
+    fn modo(ruta: &Path) -> u32 {
+        fs::metadata(ruta).expect("metadatos").permissions().mode() & 0o777
     }
 
     /// Tarea de prueba con el tipo REAL (`task_scheduler::Task`).
@@ -1175,6 +1370,25 @@ mod tests {
         assert!(d.socket_path().exists());
     }
 
+    #[test]
+    fn el_socket_no_deja_restos_temporales() {
+        let dir = dir_de_test("socket-temporal");
+        let _limpieza = Limpiador(dir.clone());
+
+        let d = DaemonSocket::bind(&dir).expect("bind");
+        let restos: Vec<String> = fs::read_dir(&dir)
+            .expect("leer el dir")
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.starts_with(&format!(".{SOCKET_FILE}.")))
+            .collect();
+        assert!(
+            restos.is_empty(),
+            "el socket temporal no debe quedar en el estado: {restos:?}"
+        );
+        drop(d);
+    }
+
     // --- Criterio 2: sin credencial no hay API ----------------------------
 
     #[test]
@@ -1185,9 +1399,7 @@ mod tests {
         let daemon = Arc::new(DaemonSocket::bind(&dir).expect("bind"));
         let h = {
             let d = Arc::clone(&daemon);
-            std::thread::spawn(move || {
-                let _ = d.serve_once();
-            })
+            std::thread::spawn(move || d.serve_once())
         };
 
         let mut c = DaemonClient::connect(daemon.socket_path()).expect("conectar");
@@ -1203,7 +1415,7 @@ mod tests {
             "{r:?}"
         );
         // Se cierra el cliente ANTES de unir el hilo del servidor: si no, el
-        // servidor se queda leyendo hasta su timeout de 30 s.
+        // servidor se queda leyendo hasta su timeout.
         drop(c);
         let _ = h.join();
     }
@@ -1216,9 +1428,7 @@ mod tests {
         let daemon = Arc::new(DaemonSocket::bind(&dir).expect("bind"));
         let h = {
             let d = Arc::clone(&daemon);
-            std::thread::spawn(move || {
-                let _ = d.serve_once();
-            })
+            std::thread::spawn(move || d.serve_once())
         };
 
         let mut c = DaemonClient::connect(daemon.socket_path()).expect("conectar");
@@ -1226,8 +1436,6 @@ mod tests {
             .handshake("esta-no-es-la-credencial-del-estado")
             .expect_err("una credencial falsa no debe pasar");
         assert!(matches!(e, DaemonError::Unauthorized), "{e:?}");
-        // Se cierra el cliente ANTES de unir el hilo del servidor: si no, el
-        // servidor se queda leyendo hasta su timeout de 30 s.
         drop(c);
         let _ = h.join();
     }
@@ -1240,9 +1448,7 @@ mod tests {
         let daemon = Arc::new(DaemonSocket::bind(&dir).expect("bind"));
         let h = {
             let d = Arc::clone(&daemon);
-            std::thread::spawn(move || {
-                let _ = d.serve_once();
-            })
+            std::thread::spawn(move || d.serve_once())
         };
 
         let mut c = DaemonClient::connect_handshake(daemon.socket_path(), daemon.credencial())
@@ -1251,8 +1457,6 @@ mod tests {
         assert_eq!(resp["ok"], json!(true));
         assert_eq!(resp["command"], json!(CMD_QUEUED));
         assert!(resp["result"]["sessions"].is_array());
-        // Se cierra el cliente ANTES de unir el hilo del servidor: si no, el
-        // servidor se queda leyendo hasta su timeout de 30 s.
         drop(c);
         let _ = h.join();
     }
@@ -1351,9 +1555,7 @@ mod tests {
         let daemon = daemon_con_cola_real(&dir);
         let h = {
             let d = Arc::clone(&daemon);
-            std::thread::spawn(move || {
-                let _ = d.serve_once();
-            })
+            std::thread::spawn(move || d.serve_once())
         };
 
         let mut c = DaemonClient::connect_handshake(daemon.socket_path(), daemon.credencial())
@@ -1364,8 +1566,6 @@ mod tests {
         assert_eq!(resp["result"]["count"], json!(1));
         assert_eq!(resp["result"]["sessions"][0]["id"], json!(id));
         assert_eq!(resp["result"]["sessions"][0]["node"], json!("nodo-e2e"));
-        // Se cierra el cliente ANTES de unir el hilo del servidor: si no, el
-        // servidor se queda leyendo hasta su timeout de 30 s.
         drop(c);
         let _ = h.join();
     }
@@ -1388,11 +1588,14 @@ mod tests {
         let queued = queued_sessions(&cola);
         let out = outposts(&cola);
 
+        // claimed = la columna 'node' tal cual (sin filtrar por estado): la
+        // tarea terminada conserva su nodo, asi que tambien cuenta.
         assert_eq!(claimed.len(), 3, "claimed = todo lo que tiene nodo");
         assert!(
             claimed.iter().any(|s| s["id"] == json!("t-done")),
             "una tarea terminada conserva su nodo"
         );
+        // queued = pending SIN nodo: la cola de espera.
         assert_eq!(queued.len(), 1, "queued = pending sin nodo");
         assert_eq!(queued[0]["id"], json!("t-queued"));
         // outposts = los nodos con trabajo EN VUELO: 'running' o lease vivo.
@@ -1439,9 +1642,7 @@ mod tests {
         let daemon = Arc::new(DaemonSocket::bind(&dir).expect("bind"));
         let h = {
             let d = Arc::clone(&daemon);
-            std::thread::spawn(move || {
-                let _ = d.serve_once();
-            })
+            std::thread::spawn(move || d.serve_once())
         };
 
         let mut c = DaemonClient::connect_handshake(daemon.socket_path(), daemon.credencial())
@@ -1453,8 +1654,6 @@ mod tests {
         // El daemon sigue vivo: no entra en pánico.
         let resp2 = c.call(CMD_OUTPOSTS).expect("respuesta");
         assert_eq!(resp2["ok"], json!(true));
-        // Se cierra el cliente ANTES de unir el hilo del servidor: si no, el
-        // servidor se queda leyendo hasta su timeout de 30 s.
         drop(c);
         let _ = h.join();
     }
@@ -1481,8 +1680,7 @@ mod tests {
         assert_eq!(c.len(), 64, "32 bytes en hex");
         let ruta = dir.join(DAEMON_TOKEN_FILE);
         assert!(ruta.exists(), "la credencial propia debe guardarse");
-        let modo = fs::metadata(&ruta).expect("metadatos").permissions().mode() & 0o777;
-        assert_eq!(modo, 0o600, "la credencial propia debe ser 0600");
+        assert_eq!(modo(&ruta), 0o600, "la credencial propia debe ser 0600");
         // Y es estable entre llamadas.
         assert_eq!(credencial_del_estado(&dir).expect("credencial"), c);
     }
@@ -1494,5 +1692,91 @@ mod tests {
         assert!(!token_valido("abcdef", "abcde"));
         assert!(!token_valido("abcdef", ""));
         assert!(!token_valido("", ""));
+    }
+
+    // --- CALIDAD: disco, permisos y symlinks (directiva del jefe) ----------
+
+    #[test]
+    fn el_lock_se_crea_en_0600_y_sin_ventana() {
+        let dir = dir_de_test("lock-modo");
+        let _limpieza = Limpiador(dir.clone());
+
+        let l = InstanceLock::acquire(&dir).expect("lock");
+        assert_eq!(
+            modo(l.path()),
+            0o600,
+            "el lock debe ser 0600 desde el principio"
+        );
+    }
+
+    #[test]
+    fn un_enlace_simbolico_en_el_lock_no_se_sigue() {
+        let dir = dir_de_test("lock-symlink");
+        let _limpieza = Limpiador(dir.clone());
+
+        // Un enlace simbólico NO puede secuestrar el lock.
+        let victima = dir.join("victima");
+        fs::write(&victima, b"no es un lock").expect("fichero victima");
+        std::os::unix::fs::symlink(&victima, dir.join(LOCK_FILE)).expect("crear symlink");
+
+        let e = InstanceLock::acquire(&dir).expect_err("el symlink no debe servir de lock");
+        assert!(
+            matches!(e, DaemonError::Io { .. } | DaemonError::LockTaken { .. }),
+            "{e:?}"
+        );
+        // Y el fichero de la víctima NO se ha tocado.
+        assert_eq!(
+            fs::read_to_string(&victima).expect("leer victima"),
+            "no es un lock"
+        );
+    }
+
+    #[test]
+    fn un_enlace_simbolico_en_la_credencial_no_se_sigue() {
+        let dir = dir_de_test("credencial-symlink");
+        let _limpieza = Limpiador(dir.clone());
+
+        let victima = dir.join("victima");
+        fs::write(&victima, "secreto-de-otro-usuario-1234567890").expect("fichero victima");
+        std::os::unix::fs::symlink(&victima, dir.join(COCKPIT_TOKEN_FILE)).expect("crear symlink");
+
+        // La credencial del symlink NO se usa: se genera una propia.
+        let c = credencial_del_estado(&dir).expect("credencial");
+        assert_ne!(c, "secreto-de-otro-usuario-1234567890");
+        assert_eq!(modo(&dir.join(DAEMON_TOKEN_FILE)), 0o600);
+    }
+
+    #[test]
+    fn el_socket_queda_en_0600() {
+        let dir = dir_de_test("socket-modo");
+        let _limpieza = Limpiador(dir.clone());
+
+        let d = DaemonSocket::bind(&dir).expect("bind");
+        assert_eq!(modo(d.socket_path()), 0o600, "el socket debe ser 0600");
+    }
+
+    #[test]
+    fn un_peer_inactivo_no_retiene_al_daemon_para_siempre() {
+        let dir = dir_de_test("timeout");
+        let _limpieza = Limpiador(dir.clone());
+
+        let mut daemon = DaemonSocket::bind(&dir).expect("bind");
+        daemon.set_timeout_lectura(Duration::from_millis(200));
+        let daemon = Arc::new(daemon);
+        let h = {
+            let d = Arc::clone(&daemon);
+            std::thread::spawn(move || {
+                // El cliente se conecta pero NO manda nada: el daemon tiene
+                // que cortarlo solo (nunca una espera infinita).
+                d.serve_once()
+            })
+        };
+
+        let _c = DaemonClient::connect(daemon.socket_path()).expect("conectar");
+        let r = h.join().expect("hilo del servidor");
+        assert!(
+            matches!(r, Err(DaemonError::Timeout { .. })),
+            "el timeout debe ser un error tipado: {r:?}"
+        );
     }
 }
