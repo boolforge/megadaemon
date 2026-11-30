@@ -239,7 +239,7 @@ pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     };
 
     // --- 1) la credencial en un solo sitio ---------------------------------
-    eslabones.push(match crate::movil::instalar::unificar_credencial(cfg) {
+    eslabones.push(match super::instalar::unificar_credencial(cfg) {
         Ok((origen, huella)) => eslabon(
             "credencial",
             Estado::Reparado,
@@ -580,7 +580,8 @@ pub fn log(cfg: &super::Config, linea: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::movil::pruebas::{foto, nombres, temporal};
+    // `pruebas` cuelga del padre (`instalador`), no de `movil`.
+    use super::super::pruebas::{foto, nombres, temporal};
 
     fn movil_falso(nombre: &str) -> (std::path::PathBuf, super::super::Config) {
         let raiz = temporal(nombre);
@@ -621,10 +622,15 @@ mod tests {
 
         let antes = foto(&raiz);
         let v = arreglar(&cfg, &Opciones::default());
+        // El veredicto tiene que SÍ o SÍ: es el paso del cerrojo, y dice
+        // que no se toca nada.
+        assert_eq!(v.eslabones.len(), 1, "{:?}", v.eslabones);
+        assert_eq!(v.eslabones[0].nombre, "cerrojo");
+        assert_eq!(v.eslabones[0].estado, Estado::Aviso);
         assert!(
-            !v.ok(),
-            "con el cerrojo ocupado el veredicto tiene que avisar: {:?}",
-            v.eslabones
+            v.eslabones[0].que.contains("no hago nada"),
+            "{}",
+            v.eslabones[0].que
         );
         let despues = foto(&raiz);
         // Lo único que puede cambiar es el propio fichero del cerrojo (lo

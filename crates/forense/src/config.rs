@@ -15,8 +15,8 @@
 extern crate alloc;
 
 use alloc::ffi::CString;
-use core::ffi::CStr;
 use alloc::string::{String, ToString};
+use core::ffi::CStr;
 
 /// La configuración del forense.
 #[derive(Debug, Clone)]
@@ -35,10 +35,7 @@ impl Config {
         Config {
             prefijo: entorno("MDDOCTOR_PREFIX", "/data/local/tmp/megadaemon"),
             service_d: entorno("MDDOCTOR_SERVICE_D", "/data/adb/service.d"),
-            state_dir: entorno(
-                "MEGADAEMON_STATE_DIR",
-                "/data/user/0/com.agy/files/state",
-            ),
+            state_dir: entorno("MEGADAEMON_STATE_DIR", "/data/user/0/com.agy/files/state"),
         }
     }
 

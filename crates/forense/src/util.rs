@@ -154,7 +154,11 @@ pub fn linea_stdout(texto: &str) {
 /// cambiaría el comportamiento (mataría de más).
 pub fn cmdline_primero(pid: i32) -> Option<String> {
     let bytes = sys::leer(&format!("/proc/{pid}/cmdline"), 4096)?;
-    let corte = bytes.as_bytes().iter().position(|c| *c == 0).unwrap_or(bytes.len());
+    let corte = bytes
+        .as_bytes()
+        .iter()
+        .position(|c| *c == 0)
+        .unwrap_or(bytes.len());
     Some(String::from_utf8_lossy(&bytes[..corte]).into_owned())
 }
 

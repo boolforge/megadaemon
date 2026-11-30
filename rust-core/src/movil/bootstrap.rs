@@ -457,7 +457,7 @@ fn paso_entorno(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 
 /// Paso 5: el stack (supervisor + keeper, desde STACK).
 fn paso_stack(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
-    let inf = crate::movil::instalar::instalar_stack(cfg);
+    let inf = super::instalar::instalar_stack(cfg);
     if !inf.ok() {
         return eslabon(
             "stack",
@@ -567,7 +567,8 @@ fn paso_sonda(cfg: &super::Config, opts: &Opciones) -> crate::reparar_entorno::E
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::movil::pruebas::{foto, nombres, temporal};
+    // `pruebas` cuelga del padre (`instalador`), no de `movil`.
+    use super::super::pruebas::{foto, nombres, temporal};
 
     fn movil_falso(nombre: &str) -> (std::path::PathBuf, super::super::Config) {
         let raiz = temporal(nombre);

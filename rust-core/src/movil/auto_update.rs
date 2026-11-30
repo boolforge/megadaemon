@@ -427,7 +427,8 @@ pub fn es_mas_viejo(a: &Path, b: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::movil::pruebas::{foto, nombres, temporal};
+    // `pruebas` cuelga del padre (`instalador`), no de `movil`.
+    use super::super::pruebas::{foto, nombres, temporal};
     use std::time::{Duration, SystemTime};
 
     fn movil_falso(nombre: &str) -> (std::path::PathBuf, super::super::Config) {

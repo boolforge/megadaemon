@@ -45,6 +45,7 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::drive_client;
@@ -408,7 +409,7 @@ fn localizar(opts: &Opciones) -> Result<PathBuf, Error> {
 /// (con saltos de línea y espacio tras los dos puntos).  `serde_json` lo lee
 /// igual; un parser que exija `"clave":"valor"` (sin espacio) NO encuentra
 /// nada y dice "no sé el client_id".
-fn leer_cliente(cred: &Path, opts: &Opciones) -> Result<(String, String, Value), Error> {
+fn leer_cliente(cred: &Path, opts: &Opciones) -> Result<(String, String, Value, String), Error> {
     let raw = std::fs::read_to_string(cred).map_err(|e| {
         Error::nuevo(
             Motivo::CredencialInvalida,
@@ -446,7 +447,9 @@ fn leer_cliente(cred: &Path, opts: &Opciones) -> Result<(String, String, Value),
             .unwrap_or("")
             .to_string();
     }
-    Ok((cid, csec, v))
+    // El texto original se devuelve para poder conservar el FORMATO del
+    // fichero al reescribirlo (MEDIDO: el real va pretty-printed).
+    Ok((cid, csec, v, raw))
 }
 
 // ===========================================================================
@@ -1033,6 +1036,7 @@ fn escribir_credencial(
     client_id: &str,
     client_secret: &str,
     refresh: &str,
+    bonito: bool,
 ) -> Result<u64, Error> {
     let mut m: Map<String, Value> = match original {
         Value::Object(o) => o.clone(),
@@ -1047,7 +1051,16 @@ fn escribir_credencial(
     }
     m.insert("refresh_token".to_string(), json!(refresh));
     m.insert("universe_domain".to_string(), json!("googleapis.com"));
-    let bytes = serde_json::to_vec(&Value::Object(m)).map_err(|e| {
+    // MEDIDO (2026-11-30): el fichero REAL va pretty-printed.  Si se
+    // reescribe en compacto, otro lector que busque `"clave": "valor"` deja
+    // de encontrar las claves: se conserva el formato del original.
+    let doc = Value::Object(m);
+    let bytes = if bonito {
+        serde_json::to_vec_pretty(&doc)
+    } else {
+        serde_json::to_vec(&doc)
+    }
+    .map_err(|e| {
         Error::nuevo(
             Motivo::Io,
             format!("no se pudo preparar la credencial: {}", e),
@@ -1116,7 +1129,7 @@ pub fn renovar(
     salida: &mut dyn Write,
 ) -> Result<Resultado, Error> {
     let cred = localizar(opts)?;
-    let (client_id, client_secret, original) = leer_cliente(&cred, opts)?;
+    let (client_id, client_secret, original, raw) = leer_cliente(&cred, opts)?;
 
     linea!(salida, "== renovar el token de Drive ==");
     linea!(salida, "credencial: {}", cred.display());
@@ -1163,7 +1176,14 @@ pub fn renovar(
     linea!(salida, "  token de acceso: OK (huella {})", huella(&access));
 
     // --- 5) ESCRIBIR LA CREDENCIAL (0600, en el mismo sitio) ---------------
-    let tam = escribir_credencial(&cred, &original, &client_id, &client_secret, &refresh)?;
+    let tam = escribir_credencial(
+        &cred,
+        &original,
+        &client_id,
+        &client_secret,
+        &refresh,
+        raw.contains('\n'),
+    )?;
     linea!(
         salida,
         "\ncredencial escrita: {} (0600, {} B)",
@@ -1706,6 +1726,487 @@ pub fn fichero_grande(dir: &Path, minimo: u64) -> Option<(u64, PathBuf)> {
 // Tests: los 13 escenarios del banco de shell, uno a uno, contra un
 // servidor OAuth de mentira en localhost.
 // ===========================================================================
+// ===========================================================================
+// AUTORREPARACIÓN de la credencial de Drive
+// ===========================================================================
+//
+// MEDIDO (2026-11-30): el `refresh_token` de Drive está REVOCADO en los dos
+// lados (el del móvil y el de `/workspace/md-secrets`); Google responde
+// `invalid_grant` ("Token has been expired or revoked.").  Un "arreglo" a lo
+// bruto deja el móvil PEOR que antes (fichero a medias, modo 644, JSON
+// corrupto).  Esta función:
+//
+//   1. PRUEBA la credencial (sin tocar nada);
+//   2. si el `refresh_token` sirve -> deja el fichero como debe estar (JSON
+//      válido, 0600, escritura atómica) y dice "LISTO";
+//   3. si Google dice `invalid_grant` -> NO toca la credencial (queda
+//      INTACTA), escribe un fichero de estado (0600, atómico) con el
+//      diagnóstico LITERAL y el arreglo (modo "pega"), y lo dice;
+//   4. si el jefe pegó un código de autorización, RENUEVA la credencial
+//      entera (intercambio -> se VERIFICA el token nuevo -> escritura
+//      atómica 0600);
+//   5. si se cae la RED -> lo dice con el error LITERAL y no toca nada.
+//
+// IDEMPOTENTE: llamarla dos veces no rompe nada (la segunda ve la credencial
+// ya sana y la deja igual; si sigue revocado, reescribe el mismo fichero de
+// estado con el mismo contenido).
+
+/// Estado en el que queda la credencial tras la autoreparación.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EstadoCredencial {
+    /// El `refresh_token` refresca bien: la credencial está sana.
+    Sana,
+    /// NO servía y se ha reparado con un código de autorización pegado.
+    Reparada,
+    /// El `refresh_token` está revocado o caducado (`invalid_grant`).
+    Revocado,
+    /// La credencial no trae lo mínimo (`client_id` o `refresh_token`).
+    Incompleta,
+}
+
+/// Lo que hay que hacer cuando el `refresh_token` está revocado (modo "pega").
+pub const INSTRUCCION_PEGA: &str = "\
+el refresh_token de Drive está REVOCADO (Google dice invalid_grant): hay que
+autorizar de cero con el modo \"pega\".
+  1) ejecuta el flujo de renovación en modo \"pega\": imprime las URLs de
+     autorización (abre la 1ª en el navegador; si Google dice
+     \"redirect_uri_mismatch\", prueba la siguiente);
+  2) aprueba el acceso con la cuenta de Google que quieras;
+  3) copia el código (o la URL ENTERA) de la barra de direcciones y pégalo;
+  4) la credencial se VERIFICA antes de escribirse y se reescribe sola, 0600
+     y de forma atómica (nunca a medias).";
+
+/// Informe de la autoreparación (SIN secretos: sólo huellas).
+#[derive(Debug, Clone)]
+pub struct Informe {
+    /// Estado en el que queda la credencial.
+    pub estado: EstadoCredencial,
+    /// La credencial (la reparada o la que hay que renovar).
+    pub credencial: PathBuf,
+    /// El error LITERAL de la API (p. ej. `invalid_grant: Token has been expired or revoked.`).
+    pub error_literal: String,
+    /// Cómo se arregla (modo "pega"): texto para el jefe.
+    pub como_arreglar: String,
+    /// La traza del flujo (p. ej. las URLs de autorización si se pegó un código).
+    pub log: String,
+    /// Huella sha16 del `refresh_token` (NUNCA el token).
+    pub huella_refresh: String,
+    /// Huella sha16 de la credencial (después de la reparación).
+    pub huella_credencial: String,
+    /// `true` si se ha (re)escrito la credencial (atómicamente, 0600).
+    pub credencial_escrita: bool,
+    /// Fichero de estado escrito (atómicamente, 0600) o `None`.
+    pub estado_escrito: Option<PathBuf>,
+    /// Lo que ve el daemon (`drive_native::status`): sin secretos.
+    pub estado_daemon: Value,
+    /// Avisos.
+    pub avisos: Vec<String>,
+}
+
+/// Configuración de la autoreparación.
+pub struct ConfigAutorreparacion {
+    /// La credencial a reparar.  Si no se pone, la resuelve `google_auth`
+    /// (variable de entorno > state dir > ruta canónica del móvil).
+    pub credencial: Option<PathBuf>,
+    /// State dir del daemon (lo usan `google_auth` y `drive_native`).
+    pub state_dir: Option<String>,
+    /// Endpoints OAuth (los de Google; los tests apuntan a `localhost`).
+    pub endpoints: Endpoints,
+    /// Scope de las URLs de autorización.
+    pub scope: String,
+    /// Lo que el jefe pega (el código o la URL entera).  Si viene y el token
+    /// está revocado, la autoreparación RENUEVA la credencial del todo.
+    pub entrada: Option<String>,
+    /// Cómo se prueba el `refresh_token` guardado.
+    ///
+    /// Por defecto: `google_auth::refresh_from_file` (el cliente OAuth del
+    /// repo; NO se reimplementa aquí).  Los tests inyectan el suyo porque el
+    /// endpoint de Google es una constante y no se puede apuntar a un
+    /// servidor de mentira.
+    pub probar_refresh: Option<Arc<dyn Fn(&Path) -> Result<String, String>>>,
+    /// Dónde se escribe el fichero de estado (diagnóstico).
+    /// Por defecto, junto a la credencial: `<credencial>.estado.json`.
+    pub fichero_estado: Option<PathBuf>,
+}
+
+impl Default for ConfigAutorreparacion {
+    fn default() -> Self {
+        ConfigAutorreparacion {
+            credencial: None,
+            state_dir: None,
+            endpoints: Endpoints::default(),
+            scope: SCOPE_POR_DEFECTO.to_string(),
+            entrada: None,
+            probar_refresh: None,
+            fichero_estado: None,
+        }
+    }
+}
+
+/// Prueba el `refresh_token` guardado con el cliente OAuth DEL REPO.
+///
+/// REUTILIZACIÓN: `google_auth::refresh_from_file` (el mismo que usa el
+/// daemon).  El cliente OAuth NO se reimplementa aquí.
+fn refresh_por_defecto(path: &Path) -> Result<String, String> {
+    let t = google_auth::refresh_from_file(path)?;
+    Ok(t.access_token)
+}
+
+/// ¿El fichero está ya en modo 0600?
+#[cfg(unix)]
+fn ya_es_0600(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path)
+        .map(|m| m.permissions().mode() & 0o777 == 0o600)
+        .unwrap_or(false)
+}
+
+/// ¿El fichero está ya en modo 0600?  (en plataformas sin permisos: se asume
+/// que sí, para no reescribir por gusto).
+#[cfg(not(unix))]
+fn ya_es_0600(_path: &Path) -> bool {
+    true
+}
+
+/// Valor de una clave JSON (texto) dentro de otro texto.
+fn valor_json_str(texto: &str, clave: &str) -> Option<String> {
+    let patron = format!("\"{}\"", clave);
+    let i = texto.find(&patron)? + patron.len();
+    let resto = texto[i..].trim_start();
+    let resto = resto.strip_prefix(':')?.trim_start();
+    let resto = resto.strip_prefix('"')?;
+    let fin = resto.find('"')?;
+    Some(resto[..fin].to_string())
+}
+
+/// Saca el error de OAuth (y su descripción) del mensaje de error.
+///
+/// El mensaje trae el cuerpo CRUDO de la respuesta de Google, así que el
+/// error sale LITERAL (`invalid_grant`, `Token has been expired or revoked.`).
+fn extraer_error_oauth(msg: &str) -> Option<(String, String)> {
+    let e = valor_json_str(msg, "error")?;
+    let d = valor_json_str(msg, "error_description").unwrap_or_default();
+    Some((e, d))
+}
+
+/// Deja la credencial como debe estar (JSON válido, 0600) SIN tocar el
+/// `refresh_token`.
+///
+/// Devuelve `true` si ha escrito algo (si ya estaba bien, no toca nada:
+/// eso es lo que hace que la llamada sea idempotente).
+fn sanear_credencial(
+    cred: &Path,
+    raw: &str,
+    v: &Value,
+    client_id: &str,
+    client_secret: &str,
+    refresh: &str,
+    bonito: bool,
+) -> Result<bool, String> {
+    let tipo_ok = v.get("type").and_then(|x| x.as_str()).unwrap_or("") == "authorized_user";
+    let secreto_ok = client_secret.is_empty() || v.get("client_secret").is_some();
+    let falta = !tipo_ok || !secreto_ok;
+    let modo_ok = ya_es_0600(cred);
+    if !falta && modo_ok {
+        return Ok(false);
+    }
+    if falta {
+        // Se reescribe normalizada (conservando el formato del original).
+        escribir_credencial(cred, v, client_id, client_secret, refresh, bonito)
+            .map_err(|e| e.msg)?;
+    } else {
+        // Sólo el modo está mal: se reescriben los MISMOS bytes, 0600.
+        util_fs::write_atomic(cred, raw.as_bytes(), 0o600)
+            .map_err(|e| format!("no se pudo arreglar el modo de {}: {}", cred.display(), e))?;
+    }
+    Ok(true)
+}
+
+/// Escribe el fichero de estado (diagnóstico) de forma ATÓMICA y 0600.
+///
+/// No contiene ningún secreto: sólo la huella del `refresh_token` y el
+/// error literal de la API.
+fn escribir_estado(path: &Path, informe: &Informe) -> Result<(), String> {
+    let estado = match informe.estado {
+        EstadoCredencial::Sana => "sana",
+        EstadoCredencial::Reparada => "reparada",
+        EstadoCredencial::Revocado => "revocado",
+        EstadoCredencial::Incompleta => "incompleta",
+    };
+    let doc = json!({
+        "estado": estado,
+        "error_literal": informe.error_literal,
+        "como_arreglar": informe.como_arreglar,
+        "credencial": informe.credencial.display().to_string(),
+        "huella_refresh": informe.huella_refresh,
+        "huella_credencial": informe.huella_credencial,
+        "fecha": google_auth::now_secs(),
+    });
+    let bytes = serde_json::to_vec_pretty(&doc)
+        .map_err(|e| format!("no se pudo preparar el estado: {}", e))?;
+    util_fs::write_atomic(path, &bytes, 0o600)
+        .map_err(|e| format!("no se pudo escribir el estado {}: {}", path.display(), e))
+}
+
+/// Informe de una credencial incompleta (falta `client_id` o `refresh_token`).
+fn informe_incompleta(
+    cred: &Path,
+    fichero_estado: &Path,
+    error_literal: &str,
+    huella_refresh: &str,
+    state_dir: Option<&str>,
+) -> Result<Informe, String> {
+    let mut informe = Informe {
+        estado: EstadoCredencial::Incompleta,
+        credencial: cred.to_path_buf(),
+        error_literal: error_literal.to_string(),
+        como_arreglar: INSTRUCCION_PEGA.to_string(),
+        log: String::new(),
+        huella_refresh: huella_refresh.to_string(),
+        huella_credencial: google_auth::credentials_fingerprint(cred),
+        credencial_escrita: false,
+        estado_escrito: None,
+        estado_daemon: drive_native::status(state_dir),
+        avisos: vec![format!(
+            "la credencial {} NO se ha tocado (sigue como estaba)",
+            cred.display()
+        )],
+    };
+    escribir_estado(fichero_estado, &informe)?;
+    informe.estado_escrito = Some(fichero_estado.to_path_buf());
+    Ok(informe)
+}
+
+/// Repara (o diagnostica) la credencial de Drive.
+///
+/// REUTILIZACIÓN (no se reimplementa el cliente OAuth):
+/// * `google_auth` -> dónde está la credencial (`credentials_candidates`), el
+///   refresco (`refresh_from_file`), la caché (`invalidate`), el reloj
+///   (`now_secs`) y la huella (`credentials_fingerprint`);
+/// * `drive_native` -> lo que ve el daemon (`status`);
+/// * `util_fs::write_atomic` -> la escritura atómica con modo 0600.
+///
+/// Devuelve `Err` sólo cuando NO se puede ni DIAGNOSTICAR (no hay
+/// credencial, el fichero no es JSON, se ha caído la RED).  En ese caso NO se
+/// ha tocado NADA: la credencial sigue como estaba.
+pub fn autoreparar_credencial(cfg: &ConfigAutorreparacion) -> Result<Informe, String> {
+    // --- 1) DÓNDE ESTÁ LA CREDENCIAL (REUTILIZACIÓN: google_auth) ---------
+    let cred = match &cfg.credencial {
+        Some(p) => {
+            if !p.is_file() {
+                return Err(format!("la credencial {} no existe", p.display()));
+            }
+            p.to_path_buf()
+        }
+        None => {
+            let cands = google_auth::credentials_candidates(cfg.state_dir.as_deref());
+            match cands.iter().find(|p| p.is_file()) {
+                Some(p) => p.to_path_buf(),
+                None => {
+                    return Err(format!(
+                        "no encuentro la credencial.  Se espera en: {}",
+                        cands
+                            .iter()
+                            .map(|p| p.display().to_string())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))
+                }
+            }
+        }
+    };
+
+    // --- 2) LEERLA (JSON bonito o compacto: MEDIDO 2026-11-30) -------------
+    let raw = std::fs::read_to_string(&cred)
+        .map_err(|e| format!("no se puede leer la credencial {}: {}", cred.display(), e))?;
+    let v: Value = serde_json::from_str(&raw)
+        .map_err(|e| format!("la credencial {} no es JSON: {}", cred.display(), e))?;
+    let bonito = raw.contains('\n');
+    let client_id = v
+        .get("client_id")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let client_secret = v
+        .get("client_secret")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let refresh = v
+        .get("refresh_token")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let huella_refresh = if refresh.is_empty() {
+        String::new()
+    } else {
+        huella(&refresh)
+    };
+
+    let opts = Opciones {
+        cred: Some(cred.clone()),
+        state_dir: cfg.state_dir.clone(),
+        endpoints: cfg.endpoints.clone(),
+        scope: cfg.scope.clone(),
+        modo: Modo::Pega,
+        ..Default::default()
+    };
+    let fichero_estado = cfg.fichero_estado.clone().unwrap_or_else(|| {
+        let mut s = cred.clone().into_os_string();
+        s.push(".estado.json");
+        PathBuf::from(s)
+    });
+
+    // --- 3) ¿TRAE LO MÍNIMO? ----------------------------------------------
+    if client_id.is_empty() {
+        return Err(format!(
+            "no sé el client_id: ponlo en {} o pásalo en la configuración",
+            cred.display()
+        ));
+    }
+    if refresh.is_empty() {
+        return informe_incompleta(
+            &cred,
+            &fichero_estado,
+            "la credencial no trae `refresh_token`",
+            &huella_refresh,
+            cfg.state_dir.as_deref(),
+        );
+    }
+
+    // --- 4) ¿SIRVE EL refresh_token? ---------------------------------------
+    let probar: Arc<dyn Fn(&Path) -> Result<String, String>> = match cfg.probar_refresh.clone() {
+        Some(f) => f,
+        None => Arc::new(refresh_por_defecto),
+    };
+    match probar(&cred) {
+        Ok(_access) => {
+            // --- 4a) SANA: se deja el fichero como debe estar ---------------
+            let escrita = sanear_credencial(
+                &cred,
+                &raw,
+                &v,
+                &client_id,
+                &client_secret,
+                &refresh,
+                bonito,
+            )?;
+            // El daemon puede tener el token viejo en su caché: a invalidarla.
+            google_auth::invalidate();
+            // El aviso viejo (si lo había) ya no vale: el sistema queda coherente.
+            let _ = std::fs::remove_file(&fichero_estado);
+            // La huella se calcula ANTES de mover `cred` al informe.
+            let huella_cred = google_auth::credentials_fingerprint(&cred);
+            Ok(Informe {
+                estado: EstadoCredencial::Sana,
+                credencial: cred,
+                error_literal: String::new(),
+                como_arreglar: "nada que arreglar: el refresh_token sirve.".to_string(),
+                log: String::new(),
+                huella_refresh,
+                huella_credencial: huella_cred,
+                credencial_escrita: escrita,
+                estado_escrito: None,
+                estado_daemon: drive_native::status(cfg.state_dir.as_deref()),
+                avisos: Vec::new(),
+            })
+        }
+        Err(e) => {
+            // --- 4b) ¿ES UN `invalid_grant`? ------------------------------
+            if !e.contains("invalid_grant") {
+                if e.contains("tipo de credencial") || e.contains("no trae `refresh_token`") {
+                    return informe_incompleta(
+                        &cred,
+                        &fichero_estado,
+                        &e,
+                        &huella_refresh,
+                        cfg.state_dir.as_deref(),
+                    );
+                }
+                // Fallo de RED (u otro): se dice LITERAL y NO se toca nada.
+                return Err(e);
+            }
+            let (cod, desc) =
+                extraer_error_oauth(&e).unwrap_or_else(|| ("invalid_grant".to_string(), e.clone()));
+            let error_literal = if desc.is_empty() {
+                cod.clone()
+            } else {
+                format!("{}: {}", cod, desc)
+            };
+
+            // --- 4c) EL JEFE HA PEGADO UN CÓDIGO: se RENUEVA ---------------
+            if let Some(entrada) = cfg.entrada.as_deref() {
+                if !entrada.trim().is_empty() {
+                    let mut log: Vec<u8> = Vec::new();
+                    let nuevo = match flujo_pega(
+                        &opts,
+                        &client_id,
+                        &client_secret,
+                        Some(entrada),
+                        &mut log,
+                    ) {
+                        Ok(rt) => rt,
+                        Err(err) => {
+                            return Err(format!("{}\n{}", err.msg, String::from_utf8_lossy(&log)))
+                        }
+                    };
+                    // El token NUEVO se comprueba ANTES de tocar el fichero.
+                    verificar_refresh(&opts, &client_id, &client_secret, &nuevo)
+                        .map_err(|e| e.msg)?;
+                    escribir_credencial(&cred, &v, &client_id, &client_secret, &nuevo, bonito)
+                        .map_err(|e| e.msg)?;
+                    google_auth::invalidate();
+                    let _ = std::fs::remove_file(&fichero_estado);
+                    // La huella se calcula ANTES de mover `cred` al informe.
+                    let huella_cred = google_auth::credentials_fingerprint(&cred);
+                    return Ok(Informe {
+                        estado: EstadoCredencial::Reparada,
+                        credencial: cred,
+                        error_literal,
+                        como_arreglar:
+                            "arreglado: la credencial se ha reescrito con el token nuevo (0600)."
+                                .to_string(),
+                        log: String::from_utf8_lossy(&log).to_string(),
+                        huella_refresh: huella(&nuevo),
+                        huella_credencial: huella_cred,
+                        credencial_escrita: true,
+                        estado_escrito: None,
+                        estado_daemon: drive_native::status(cfg.state_dir.as_deref()),
+                        avisos: vec![format!(
+                            "la credencial {} se ha reescrito (0600, atómicamente)",
+                            cred.display()
+                        )],
+                    });
+                }
+            }
+
+            // --- 4d) REVOCADO Y SIN CÓDIGO: diagnóstico, sin tocar nada -----
+            let mut informe = Informe {
+                estado: EstadoCredencial::Revocado,
+                credencial: cred.clone(),
+                error_literal,
+                como_arreglar: INSTRUCCION_PEGA.to_string(),
+                log: String::new(),
+                huella_refresh,
+                huella_credencial: google_auth::credentials_fingerprint(&cred),
+                credencial_escrita: false,
+                estado_escrito: None,
+                estado_daemon: drive_native::status(cfg.state_dir.as_deref()),
+                avisos: vec![format!(
+                    "la credencial {} NO se ha tocado (sigue como estaba)",
+                    cred.display()
+                )],
+            };
+            escribir_estado(&fichero_estado, &informe)?;
+            informe.estado_escrito = Some(fichero_estado);
+            Ok(informe)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1728,6 +2229,7 @@ mod tests {
         device: String,
         code: String,
         refresh_fallo: bool,
+        refresh_viejo_fallo: bool,
         pendientes: u32,
         pendientes_objetivo: u32,
         peticiones: Vec<String>,
@@ -1884,6 +2386,15 @@ mod tests {
             if cuerpo.contains("grant_type=refresh_token") {
                 let e = estado.lock().expect("estado");
                 if e.refresh_fallo {
+                    return (
+                        400,
+                        r#"{"error":"invalid_grant","error_description":"Token has been expired or revoked."}"#
+                            .to_string(),
+                    );
+                }
+                // El token VIEJO revoked (el del fichero) falla, pero el NUEVO
+                // sirve: es lo que pasa en la autoreparación.
+                if e.refresh_viejo_fallo && cuerpo.contains("REF_VIEJO") {
                     return (
                         400,
                         r#"{"error":"invalid_grant","error_description":"Token has been expired or revoked."}"#
@@ -2544,5 +3055,245 @@ mod tests {
             std::fs::write(dest, &datos).map_err(|e| e.to_string())?;
             Ok((datos.len() as u64, sha256_hex(&datos)))
         }
+    }
+
+    // =====================================================================
+    // AUTORREPARACIÓN de la credencial (servidor OAuth de mentira)
+    // =====================================================================
+
+    /// Probador de `refresh_token` contra el servidor de mentira.
+    ///
+    /// Reproduce el formato del error de `google_auth::refresh_from_file`
+    /// ("oauth2 devolvió 400: <cuerpo crudo>"), así que la detección de
+    /// `invalid_grant` es EXACTAMENTE la misma que en producción.
+    fn probador_falso(url: String) -> Arc<dyn Fn(&Path) -> Result<String, String>> {
+        Arc::new(move |p: &Path| {
+            let raw = std::fs::read_to_string(p).map_err(|e| e.to_string())?;
+            let v: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+            let cid = v.get("client_id").and_then(|x| x.as_str()).unwrap_or("");
+            let csec = v
+                .get("client_secret")
+                .and_then(|x| x.as_str())
+                .unwrap_or("");
+            let rt = v
+                .get("refresh_token")
+                .and_then(|x| x.as_str())
+                .unwrap_or("");
+            let campos: Vec<(&str, &str)> = vec![
+                ("grant_type", "refresh_token"),
+                ("client_id", cid),
+                ("client_secret", csec),
+                ("refresh_token", rt),
+            ];
+            let r = post_form(&url, &campos, "no se pudo comprobar el token").map_err(|e| e.msg)?;
+            if r.status != 200 {
+                return Err(format!("oauth2 devolvió {}: {}", r.status, r.cuerpo));
+            }
+            let j: Value = serde_json::from_str(&r.cuerpo)
+                .map_err(|e| format!("respuesta de oauth2 no es JSON: {}", e))?;
+            let at = j.get("access_token").and_then(|x| x.as_str()).unwrap_or("");
+            if at.is_empty() {
+                return Err("oauth2 no devolvió `access_token`".to_string());
+            }
+            Ok(at.to_string())
+        })
+    }
+
+    fn cfg_autorreparar(srv: &Servidor, cred: &Path, dir: &Path) -> ConfigAutorreparacion {
+        let ep = srv.endpoints();
+        ConfigAutorreparacion {
+            credencial: Some(cred.to_path_buf()),
+            state_dir: Some(dir.display().to_string()),
+            endpoints: ep.clone(),
+            probar_refresh: Some(probador_falso(ep.token)),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn autoreparar_detecta_invalid_grant_y_no_toca_la_credencial() {
+        let srv = Servidor::nuevo();
+        srv.estado.lock().expect("estado").refresh_viejo_fallo = true;
+        let dir = lab("autorep_revocado");
+        let cred = credencial(&dir, false);
+        let antes = std::fs::read(&cred).expect("leer");
+        let cfg = cfg_autorreparar(&srv, &cred, &dir);
+        let inf = autoreparar_credencial(&cfg).expect("informe");
+        assert_eq!(inf.estado, EstadoCredencial::Revocado);
+        assert!(
+            inf.error_literal.contains("invalid_grant"),
+            "error literal: {}",
+            inf.error_literal
+        );
+        assert!(inf
+            .error_literal
+            .contains("Token has been expired or revoked."));
+        assert!(inf.como_arreglar.contains("pega"), "cómo arreglar");
+        assert!(!inf.credencial_escrita, "no se escribe la credencial");
+        // la credencial NO se ha tocado (byte a byte)
+        assert_eq!(antes, std::fs::read(&cred).expect("leer"));
+        // el fichero de estado existe y es 0600
+        let est = inf.estado_escrito.clone().expect("fichero de estado");
+        assert!(est.is_file());
+        assert_eq!(modo(&est), 0o600);
+        // y no filtra ningún secreto
+        let txt = std::fs::read_to_string(&est).expect("leer estado");
+        assert!(!txt.contains(SECRETO));
+        assert!(!txt.contains(REFRESH));
+        assert!(!txt.contains("REF_VIEJO_MARCADOR"));
+    }
+
+    #[test]
+    fn autoreparar_con_refresh_bueno_no_toca_nada_y_es_idempotente() {
+        let srv = Servidor::nuevo();
+        let dir = lab("autorep_sana");
+        let cred = credencial(&dir, false);
+        let antes = std::fs::read(&cred).expect("leer");
+        let cfg = cfg_autorreparar(&srv, &cred, &dir);
+        let a = autoreparar_credencial(&cfg).expect("informe");
+        assert_eq!(a.estado, EstadoCredencial::Sana);
+        assert!(!a.credencial_escrita, "una credencial sana no se reescribe");
+        assert_eq!(antes, std::fs::read(&cred).expect("leer"));
+        // IDEMPOTENTE: la segunda llamada tampoco rompe nada
+        let b = autoreparar_credencial(&cfg).expect("informe");
+        assert_eq!(b.estado, EstadoCredencial::Sana);
+        assert_eq!(antes, std::fs::read(&cred).expect("leer"));
+    }
+
+    #[test]
+    fn autoreparar_lee_la_credencial_pretty_printed_y_conserva_el_formato() {
+        let srv = Servidor::nuevo();
+        let dir = lab("autorep_bonito");
+        let cred = credencial(&dir, true);
+        let cfg = cfg_autorreparar(&srv, &cred, &dir);
+        let inf = autoreparar_credencial(&cfg).expect("informe");
+        assert_eq!(inf.estado, EstadoCredencial::Sana);
+        let txt = std::fs::read_to_string(&cred).expect("leer");
+        assert!(txt.contains("\"client_id\": \"CLIENTE_BONITO_4321\""));
+        assert!(txt.contains('\n'), "sigue pretty-printed");
+    }
+
+    #[test]
+    fn autoreparar_con_error_de_red_lo_dice_literal_y_no_toca_nada() {
+        let srv = Servidor::nuevo();
+        let dir = lab("autorep_red");
+        let cred = credencial(&dir, false);
+        let antes = std::fs::read(&cred).expect("leer");
+        let mut cfg = cfg_autorreparar(&srv, &cred, &dir);
+        let puerto = puerto_muerto();
+        cfg.probar_refresh = Some(probador_falso(format!("http://127.0.0.1:{}/token", puerto)));
+        let e = autoreparar_credencial(&cfg).expect_err("debería fallar");
+        assert!(e.contains("fallo de RED"), "mensaje: {}", e);
+        assert!(
+            e.contains("refused") || e.contains("Connection refused"),
+            "el error literal de la red: {}",
+            e
+        );
+        assert_eq!(antes, std::fs::read(&cred).expect("leer"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn autoreparar_deja_el_fichero_en_0600() {
+        let srv = Servidor::nuevo();
+        let dir = lab("autorep_modo");
+        let cred = credencial(&dir, false);
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = std::fs::metadata(&cred).expect("meta").permissions();
+            perms.set_mode(0o644);
+            std::fs::set_permissions(&cred, perms).expect("chmod");
+        }
+        assert_eq!(modo(&cred), 0o644);
+        let cfg = cfg_autorreparar(&srv, &cred, &dir);
+        let inf = autoreparar_credencial(&cfg).expect("informe");
+        assert_eq!(inf.estado, EstadoCredencial::Sana);
+        assert!(inf.credencial_escrita, "se ha arreglado el modo");
+        assert_eq!(modo(&cred), 0o600);
+        // el contenido NO ha cambiado (mismos bytes)
+        let txt = std::fs::read_to_string(&cred).expect("leer");
+        assert!(txt.contains("CLIENTE_MARCADOR_1234"));
+    }
+
+    #[test]
+    fn autoreparar_es_idempotente_con_el_token_revocado() {
+        let srv = Servidor::nuevo();
+        srv.estado.lock().expect("estado").refresh_viejo_fallo = true;
+        let dir = lab("autorep_idem");
+        let cred = credencial(&dir, false);
+        let antes = std::fs::read(&cred).expect("leer");
+        let cfg = cfg_autorreparar(&srv, &cred, &dir);
+        let a = autoreparar_credencial(&cfg).expect("informe");
+        let b = autoreparar_credencial(&cfg).expect("informe");
+        assert_eq!(a.estado, EstadoCredencial::Revocado);
+        assert_eq!(b.estado, EstadoCredencial::Revocado);
+        assert_eq!(a.error_literal, b.error_literal);
+        assert_eq!(antes, std::fs::read(&cred).expect("leer"));
+        assert_eq!(modo(&b.estado_escrito.clone().expect("estado")), 0o600);
+    }
+
+    #[test]
+    fn autoreparar_renueva_la_credencial_cuando_pegas_el_codigo() {
+        let srv = Servidor::nuevo();
+        srv.estado.lock().expect("estado").refresh_viejo_fallo = true;
+        let dir = lab("autorep_pega");
+        let cred = credencial(&dir, false);
+        let mut cfg = cfg_autorreparar(&srv, &cred, &dir);
+        cfg.entrada = Some(CODIGO.to_string());
+        let inf = autoreparar_credencial(&cfg).expect("informe");
+        assert_eq!(inf.estado, EstadoCredencial::Reparada);
+        assert!(inf.credencial_escrita);
+        let txt = std::fs::read_to_string(&cred).expect("leer");
+        assert!(txt.contains(REFRESH), "guarda el refresh_token NUEVO");
+        assert!(!txt.contains("REF_VIEJO_MARCADOR"), "el viejo ya no está");
+        assert_eq!(modo(&cred), 0o600);
+        // el fichero de estado viejo ya no está (el sistema queda coherente)
+        let est = PathBuf::from(format!("{}.estado.json", cred.display()));
+        assert!(!est.exists());
+    }
+
+    #[test]
+    fn autoreparar_no_filtra_el_secreto_en_el_informe() {
+        let srv = Servidor::nuevo();
+        srv.estado.lock().expect("estado").refresh_viejo_fallo = true;
+        let dir = lab("autorep_secreto");
+        let cred = credencial(&dir, false);
+        let cfg = cfg_autorreparar(&srv, &cred, &dir);
+        let inf = autoreparar_credencial(&cfg).expect("informe");
+        let todo = format!(
+            "{:?} {} {} {}",
+            inf, inf.error_literal, inf.como_arreglar, inf.log
+        );
+        assert!(!todo.contains(SECRETO), "filtra el client_secret");
+        assert!(!todo.contains("REF_VIEJO_MARCADOR"), "filtra el refresh");
+        assert!(!todo.contains(REFRESH), "filtra un token nuevo");
+    }
+
+    #[test]
+    fn autoreparar_sin_credencial_lo_dice() {
+        let dir = lab("autorep_vacia");
+        let cfg = ConfigAutorreparacion {
+            credencial: Some(dir.join("no-existe.json")),
+            state_dir: Some(dir.display().to_string()),
+            ..Default::default()
+        };
+        let e = autoreparar_credencial(&cfg).expect_err("debería fallar");
+        assert!(e.contains("no existe"), "mensaje: {}", e);
+    }
+
+    #[test]
+    fn autoreparar_con_credencial_incompleta_lo_dice_sin_tocarla() {
+        let srv = Servidor::nuevo();
+        let dir = lab("autorep_incompleta");
+        let cred = dir.join("gdrive_credentials.json");
+        std::fs::write(&cred, "{\"type\":\"authorized_user\",\"client_id\":\"X\"}").expect("crear");
+        modo_0600(&cred);
+        let antes = std::fs::read(&cred).expect("leer");
+        let cfg = cfg_autorreparar(&srv, &cred, &dir);
+        let inf = autoreparar_credencial(&cfg).expect("informe");
+        assert_eq!(inf.estado, EstadoCredencial::Incompleta);
+        assert!(!inf.credencial_escrita);
+        assert_eq!(antes, std::fs::read(&cred).expect("leer"));
+        assert!(inf.estado_escrito.is_some());
     }
 }

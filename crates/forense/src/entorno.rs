@@ -124,7 +124,8 @@ pub fn montajes() -> String {
     let mut lista = String::new();
     for linea in texto.lines() {
         let mut partes = linea.split_whitespace();
-        let (Some(mp), Some(_fs), Some(opts)) = (partes.next(), partes.next(), partes.next()) else {
+        let (Some(mp), Some(_fs), Some(opts)) = (partes.next(), partes.next(), partes.next())
+        else {
             continue;
         };
         total += 1;
@@ -188,7 +189,11 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
     informe.add(
         "permisos",
         &v,
-        if euid == 0 { Veredicto::Ok } else { Veredicto::Aviso },
+        if euid == 0 {
+            Veredicto::Ok
+        } else {
+            Veredicto::Aviso
+        },
         if euid == 0 {
             "root: se puede actuar en el sistema (ajustes, hooks, reinicios)"
         } else {
@@ -202,7 +207,11 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
         informe.add(
             "selinux",
             &enf,
-            if perm { Veredicto::Ok } else { Veredicto::Aviso },
+            if perm {
+                Veredicto::Ok
+            } else {
+                Veredicto::Aviso
+            },
             if perm {
                 "SELinux permisivo: los hooks se pueden poner sin pelea"
             } else {
@@ -214,7 +223,11 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
     if let Some(ro) = util::montaje_solo_lectura("/system") {
         informe.add(
             "sistema-fs",
-            if ro { "/system solo lectura" } else { "/system escribible" },
+            if ro {
+                "/system solo lectura"
+            } else {
+                "/system escribible"
+            },
             if ro { Veredicto::Ok } else { Veredicto::Aviso },
             if ro {
                 "normal en Android: no se puede tocar el sistema"
@@ -232,11 +245,7 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
         ("curl", "/system/bin/curl", false),
         ("wget", "/system/bin/wget", false),
         ("adb", "/system/bin/adb", false),
-        (
-            "termux",
-            "/data/data/com.termux/files/usr/bin/bash",
-            false,
-        ),
+        ("termux", "/data/data/com.termux/files/usr/bin/bash", false),
     ];
     let mut faltan = String::new();
     let mut hay = String::new();
@@ -287,7 +296,11 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
         informe.add(
             "capacidades",
             &caps,
-            if es_root { Veredicto::Ok } else { Veredicto::Aviso },
+            if es_root {
+                Veredicto::Ok
+            } else {
+                Veredicto::Aviso
+            },
             if es_root {
                 "el proceso tiene capacidades casi de root"
             } else {
@@ -314,15 +327,24 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
     );
 
     let lim = limites();
-    informe.add("limites", &lim, Veredicto::Ok, "limites del proceso (ficheros, pila, memoria)");
+    informe.add(
+        "limites",
+        &lim,
+        Veredicto::Ok,
+        "limites del proceso (ficheros, pila, memoria)",
+    );
 }
 
 /// Los linkers de Android (si no hay `linker64`, los binarios ARM64 no
 /// arrancan).
 pub fn hay_linker_android() -> bool {
-    ["/system/bin/linker64", "/system/bin/linker", "/system/xbin/linker64"]
-        .iter()
-        .any(|r| util::existe(r))
+    [
+        "/system/bin/linker64",
+        "/system/bin/linker",
+        "/system/xbin/linker64",
+    ]
+    .iter()
+    .any(|r| util::existe(r))
 }
 
 /// Las herramientas del sistema que se encontrarían en los directorios

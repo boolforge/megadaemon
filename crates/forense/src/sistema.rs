@@ -158,7 +158,12 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
     // --- batería -------------------------------------------------------
     match bateria() {
         None => {
-            informe.add("bateria", "sin sensor", Veredicto::Ok, "no aplica (no hay power_supply)");
+            informe.add(
+                "bateria",
+                "sin sensor",
+                Veredicto::Ok,
+                "no aplica (no hay power_supply)",
+            );
         }
         Some((pct, det)) => {
             if pct <= 15 {
@@ -173,9 +178,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
                     "bateria",
                     &det,
                     Veredicto::Aviso,
-                    &format!(
-                        "bateria al {pct}%: conviene modo ahorro y nada de trabajo pesado"
-                    ),
+                    &format!("bateria al {pct}%: conviene modo ahorro y nada de trabajo pesado"),
                 );
             } else {
                 informe.add("bateria", &det, Veredicto::Ok, "carga suficiente");
@@ -189,7 +192,11 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
             informe.add("termica", "sin sensores", Veredicto::Ok, "no aplica");
         }
         Some((t, tipo)) => {
-            let v = format!("{:.1} C ({})", t as f64 / 1000.0, &tipo[..tipo.len().min(40)]);
+            let v = format!(
+                "{:.1} C ({})",
+                t as f64 / 1000.0,
+                &tipo[..tipo.len().min(40)]
+            );
             if t >= 45000 {
                 informe.add(
                     "termica",
@@ -234,12 +241,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
                     &format!("{pctused}% usada: sin swap, roza el limite"),
                 );
             } else {
-                informe.add(
-                    "memoria",
-                    &v,
-                    Veredicto::Ok,
-                    &format!("{pctused}% usada"),
-                );
+                informe.add("memoria", &v, Veredicto::Ok, &format!("{pctused}% usada"));
             }
         }
         _ => {
@@ -309,7 +311,12 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
                 &format!("{ruta}: casi sin sitio; el daemon no puede escribir"),
             );
         } else if mb < 800 {
-            informe.add("disco", &v, Veredicto::Aviso, &format!("{ruta}: poco sitio"));
+            informe.add(
+                "disco",
+                &v,
+                Veredicto::Aviso,
+                &format!("{ruta}: poco sitio"),
+            );
         } else {
             informe.add(
                 "disco",
@@ -340,12 +347,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
                     "ninguna interfaz arriba: el daemon no puede publicar",
                 );
             } else {
-                informe.add(
-                    "red",
-                    &v,
-                    Veredicto::Ok,
-                    "hay ConnectivityManager y tunel",
-                );
+                informe.add("red", &v, Veredicto::Ok, "hay ConnectivityManager y tunel");
             }
         }
     }

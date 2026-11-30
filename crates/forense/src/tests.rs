@@ -137,8 +137,12 @@ fn http_get_contra_un_servidor_real() {
     let mut buf = [0u8; 4096];
     let code = net::http_get("127.0.0.1", puerto as i32, "/health", &mut buf);
     assert_eq!(code, 200);
-    let texto = String::from_utf8_lossy(&buf[..buf.iter().position(|c| *c == 0).unwrap()]).to_string();
-    assert!(texto.contains("abc1234"), "el cuerpo llega íntegro: {texto}");
+    let texto =
+        String::from_utf8_lossy(&buf[..buf.iter().position(|c| *c == 0).unwrap()]).to_string();
+    assert!(
+        texto.contains("abc1234"),
+        "el cuerpo llega íntegro: {texto}"
+    );
     assert!(texto.contains("deadbeef"));
     assert!(texto.starts_with("HTTP/1.0 200 OK"), "la cabecera llega");
 }
@@ -201,10 +205,7 @@ fn el_tunel_cae_al_fichero_url() {
         "/no/existe/service.d",
         "/no/existe/state",
     );
-    assert_eq!(
-        salud::leer_tunel(&cfg),
-        "https://abc-def.trycloudflare.com"
-    );
+    assert_eq!(salud::leer_tunel(&cfg), "https://abc-def.trycloudflare.com");
 }
 
 // ---------------------------------------------------------------------------
@@ -257,7 +258,10 @@ fn la_cabecera_elf() {
     // Un ELF de verdad: la cabecera del propio binario de prueba.
     let propio = std::env::current_exe().unwrap();
     let info = salud::elf_info(propio.to_str().unwrap());
-    assert!(info.starts_with("ELF"), "un ELF de verdad se identifica: {info}");
+    assert!(
+        info.starts_with("ELF"),
+        "un ELF de verdad se identifica: {info}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -328,7 +332,10 @@ fn reconectar_en_modo_plan_no_toca_nada() {
     let rc = reparacion::reconectar(&cfg, false, 0, &mut out);
     assert_eq!(rc, 0);
     assert!(out.contains("SOLO un plan"), "{out}");
-    assert!(out.contains("NO ENCONTRADO") || out.contains("MUERTO"), "{out}");
+    assert!(
+        out.contains("NO ENCONTRADO") || out.contains("MUERTO"),
+        "{out}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -390,7 +397,10 @@ fn el_json_escapa_las_comillas() {
         json.contains("--flag=\\\"x\\\""),
         "la comilla se escapa: {json}"
     );
-    assert!(!json.contains("--flag=\"x\""), "no queda una comilla suelta");
+    assert!(
+        !json.contains("--flag=\"x\""),
+        "no queda una comilla suelta"
+    );
 }
 
 /// FALLA CON EL CÓDIGO VIEJO: lo mismo, con un salto de línea en el
@@ -419,8 +429,14 @@ fn el_recorte_no_parte_un_utf8() {
     informe.add("largo", &valor, Veredicto::Ok, "valor largo");
     let h = &informe.hallazgos[0];
     assert!(h.valor.len() <= 220);
-    assert!(std::str::from_utf8(h.valor.as_bytes()).is_ok(), "UTF-8 válido");
-    assert!(h.valor.chars().count() <= 220, "el recorte es por caracteres");
+    assert!(
+        std::str::from_utf8(h.valor.as_bytes()).is_ok(),
+        "UTF-8 válido"
+    );
+    assert!(
+        h.valor.chars().count() <= 220,
+        "el recorte es por caracteres"
+    );
 }
 
 /// El informe no crece sin límite (el `MAXH` del C).
@@ -447,7 +463,10 @@ fn la_tabla_lleva_el_resumen() {
     let tabla = informe.tabla();
     assert!(tabla.contains("CLAVE"));
     assert!(tabla.contains("VEREDICTO"));
-    assert!(tabla.contains("resumen: 1 OK, 1 avisos, 1 criticos"), "{tabla}");
+    assert!(
+        tabla.contains("resumen: 1 OK, 1 avisos, 1 criticos"),
+        "{tabla}"
+    );
     assert_eq!(informe.peor, Veredicto::Critico);
     assert_eq!(informe.peor.codigo(), 2);
 }
@@ -548,7 +567,10 @@ fn el_informe_de_entorno_tiene_los_hallazgos_del_c() {
         "linker-android",
         "herramientas",
     ] {
-        assert!(claves.contains(&k.to_string()), "falta el hallazgo {k}: {claves:?}");
+        assert!(
+            claves.contains(&k.to_string()),
+            "falta el hallazgo {k}: {claves:?}"
+        );
     }
 }
 
@@ -717,9 +739,15 @@ fn la_sonda_de_escritura_no_pisa_ni_sigue_enlaces() {
 /// El parser IPv4 es Rust puro: ni `inet_pton` ni `unsafe`.
 #[test]
 fn el_parser_ipv4_es_ruesto_puro() {
-    assert_eq!(crate::sys::ipv4_a_octetos("127.0.0.1"), Some([127, 0, 0, 1]));
+    assert_eq!(
+        crate::sys::ipv4_a_octetos("127.0.0.1"),
+        Some([127, 0, 0, 1])
+    );
     assert_eq!(crate::sys::ipv4_a_octetos("0.0.0.0"), Some([0, 0, 0, 0]));
-    assert_eq!(crate::sys::ipv4_a_octetos("255.255.255.255"), Some([255; 4]));
+    assert_eq!(
+        crate::sys::ipv4_a_octetos("255.255.255.255"),
+        Some([255; 4])
+    );
     assert_eq!(crate::sys::ipv4_a_octetos("1.2.3"), None);
     assert_eq!(crate::sys::ipv4_a_octetos("1.2.3.4.5"), None);
     assert_eq!(crate::sys::ipv4_a_octetos("1.2.3.256"), None);

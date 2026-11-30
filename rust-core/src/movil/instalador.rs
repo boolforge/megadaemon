@@ -33,6 +33,18 @@
 //! -----------------------------------------------------------
 //! 1. **`rust-core/src/lib.rs`**: una línea más —
 //!    `pub mod movil;` (junto a los demás `pub mod`).
+//!
+//!    Y **`rust-core/src/movil.rs`** (el módulo padre) declara:
+//!
+//!    ```rust
+//!    pub mod instalador; // → rust-core/src/movil/instalador.rs
+//!    ```
+//!
+//!    Los seis frontalitos cuelgan de [`instalador`] y se alcanzan como
+//!    `crate::movil::instalador::<frontalito>::…`.  Si el root quiere los
+//!    nombres cortos (`crate::movil::instalar::…`), basta con que en
+//!    `movil.rs` añada
+//!    `pub use instalador::{auto_update, bootstrap, canal, fix, instalar};`.
 //! 2. **`rust-core/src/main.rs`**: un grupo de subcomandos.  Contrato
 //!    propuesto (los códigos de salida son los del shell):
 //!
@@ -79,6 +91,13 @@
 // del crate).
 #![warn(missing_docs)]
 
+// Los seis frontalitos siguen viviendo en `movil/` (NO se mueven a
+// `movil/instalador/`).  Como este fichero ya **no** es `mod.rs`, Rust lo
+// buscaría en `movil/instalador/`, así que cada hijo se declara con
+// `#[path]` apuntando al fichero hermano de `movil/`.
+// MEDIDO (2026-11-30): verificado con `rustc` que un `#[path]` en un fichero
+// que no es `mod.rs` se resuelve **relativo al directorio del fichero**
+// (`movil/auto_update.rs`), no a `movil/instalador/auto_update.rs`.
 #[path = "auto_update.rs"]
 pub mod auto_update;
 #[path = "bootstrap.rs"]
@@ -543,7 +562,8 @@ pub fn informe_json(v: &Veredicto) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::movil::pruebas::temporal;
+    // `pruebas` es un hijo de ESTE modulo (`instalador`), no de `movil`.
+    use super::pruebas::temporal;
 
     // ------------------------------------------------------------------
     // El entorno (`.env`): idempotente y sin duplicar

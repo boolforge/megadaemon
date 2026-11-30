@@ -120,7 +120,11 @@ pub fn forense(informe: &mut Informe, dir: &str) {
     );
     for (i, g) in e.grandes.iter().take(3).enumerate() {
         let k = format!("fichero-grande-{}", i + 1);
-        let val = format!("{} KiB  {}", g.bytes / 1024, &g.ruta[..g.ruta.len().min(180)]);
+        let val = format!(
+            "{} KiB  {}",
+            g.bytes / 1024,
+            &g.ruta[..g.ruta.len().min(180)]
+        );
         informe.add(&k, &val, Veredicto::Ok, "ocupa espacio");
     }
 }

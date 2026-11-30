@@ -58,6 +58,15 @@
 // aparecer ni una línea.
 #![deny(unsafe_code)]
 
+// MÓDULOS QUE ENTREGA ESTE FRENTE (F1 — runtime nativo del móvil).
+//
+// OJO AL INTEGRAR (root): los demás frentes añaden sus módulos a ESTE MISMO
+// fichero (`canal`, `instalar`, `fix`, `auto_update`, `bootstrap`,
+// `drive_renovar`, `instalador`, `local`, `mock`, `reparar_entorno`,
+// `restaurar`, `verificar`). Esta rama declara SÓLO los seis que entrega,
+// para que compile y pase el gate por su cuenta; al integrar, la lista
+// `pub mod` debe ser la UNIÓN de todas, o los módulos ajenos quedan sin
+// compilar (código muerto y ningún error visible).
 pub mod adb;
 pub mod antigravity;
 pub mod drive_renovar;
@@ -68,11 +77,26 @@ pub mod local;
 #[cfg(test)]
 pub mod mock;
 pub mod reparar_entorno;
-pub mod roles;
 pub mod restaurar;
+pub mod roles;
 pub mod supervisor;
 pub mod sys;
 pub mod verificar;
+
+// MÓDULOS DEL FRENTE 3, REEXPORTADOS (y NO re-declarados).
+//
+// `instalador.rs` los declara con `#[path = "..."]` ⇒ dentro de ellos
+// `super::` apunta a `movil::instalador` (su `Config` propio, `fix`,
+// `instalar`).  Si aquí se volvieran a declarar con `pub mod`, el MISMO
+// fichero se compilaría DOS veces y la copia de arriba se rompería:
+// `super::fix` no existe en `movil` (E0433) y `super::Config` resolvería
+// al `Config` equivocado (E0308/E0599 en sus tests).
+//
+// Con `pub use` hay UNA sola instancia y las rutas que el CLI y el resto
+// del crate usan siguen existiendo: `crate::movil::auto_update`,
+// `crate::movil::bootstrap`, `crate::movil::canal`, `crate::movil::fix`
+// y `crate::movil::instalar`.
+pub use instalador::{auto_update, bootstrap, canal, fix, instalar};
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -300,10 +324,7 @@ impl Config {
             "MEGADAEMON_PREFIX".into(),
             self.prefix.display().to_string(),
         ));
-        env.push((
-            "MEGADAEMON_BIN".into(),
-            self.bin.display().to_string(),
-        ));
+        env.push(("MEGADAEMON_BIN".into(), self.bin.display().to_string()));
         env.push((
             "MEGADAEMON_LISTEN".into(),
             format!("127.0.0.1:{}", self.port),
@@ -539,7 +560,10 @@ pub fn puerto_en_escucha(puerto: u16) -> bool {
             continue;
         };
         for linea in texto.lines().skip(1) {
-            let Some((local, estado)) = linea.split_whitespace().nth(1).zip(linea.split_whitespace().nth(3))
+            let Some((local, estado)) = linea
+                .split_whitespace()
+                .nth(1)
+                .zip(linea.split_whitespace().nth(3))
             else {
                 continue;
             };

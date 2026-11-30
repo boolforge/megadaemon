@@ -175,10 +175,7 @@ pub fn clasificar_con_ruta(argv: &[String], ruta_supervisor: &str) -> Option<Rol
 /// Es la vía "de verdad" cuando el llamante ya tiene una
 /// [`crate::autorreparacion::Config`] (por ejemplo el diagnóstico del
 /// daemon).  Delega en [`crate::autorreparacion::rol_de`].
-pub fn clasificar_con(
-    cfg: &crate::autorreparacion::Config,
-    argv: &[String],
-) -> Option<RolMovil> {
+pub fn clasificar_con(cfg: &crate::autorreparacion::Config, argv: &[String]) -> Option<RolMovil> {
     if let Some(rol) = rol_nativo(argv) {
         return Some(rol);
     }
@@ -281,7 +278,10 @@ pub fn es_rol(p: &Proceso, rol: RolMovil) -> bool {
 /// lectura de `/proc` y cero hijos.
 pub fn vivos(rol: RolMovil) -> Vec<Proceso> {
     let encontrados = procs::escanear_con(|p| clasificar(&p.argv) == Some(rol));
-    encontrados.into_iter().filter(|p| procs::vivo(p.pid)).collect()
+    encontrados
+        .into_iter()
+        .filter(|p| procs::vivo(p.pid))
+        .collect()
 }
 
 /// Un barrido de un rol: los que hay **y** si el barrido fue **CONCLUYENTE**.
@@ -417,7 +417,10 @@ mod tests {
     #[test]
     fn el_runtime_nativo_se_reconoce_por_su_subcomando() {
         assert_eq!(
-            clasificar(&argv(&["/data/adb/megadaemon/megadaemon-movil", "supervise"])),
+            clasificar(&argv(&[
+                "/data/adb/megadaemon/megadaemon-movil",
+                "supervise"
+            ])),
             Some(RolMovil::Supervisor)
         );
         assert_eq!(
@@ -441,7 +444,10 @@ mod tests {
     #[test]
     fn el_guardian_y_el_watchdog_se_reconocen() {
         assert_eq!(
-            clasificar(&argv(&["sh", "/data/adb/service.d/97-megadaemon-keeper.sh"])),
+            clasificar(&argv(&[
+                "sh",
+                "/data/adb/service.d/97-megadaemon-keeper.sh"
+            ])),
             Some(RolMovil::Keeper)
         );
         assert_eq!(
@@ -457,7 +463,11 @@ mod tests {
             Some(RolMovil::Cloudflared)
         );
         assert_eq!(
-            clasificar(&argv(&["/data/adb/megadaemon/megadaemon-core", "cockpit", "9090"])),
+            clasificar(&argv(&[
+                "/data/adb/megadaemon/megadaemon-core",
+                "cockpit",
+                "9090"
+            ])),
             Some(RolMovil::Daemon)
         );
     }

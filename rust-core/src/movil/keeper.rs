@@ -125,7 +125,10 @@ pub fn matar_duplicados(cfg: &Config) -> Vec<i32> {
             muertos.push(p.pid);
             super::log_linea(
                 cfg,
-                &format!("supervisor duplicado PID {} eliminado (se queda el canonico)", p.pid),
+                &format!(
+                    "supervisor duplicado PID {} eliminado (se queda el canonico)",
+                    p.pid
+                ),
             );
         }
     }
@@ -235,7 +238,10 @@ pub fn relanzar_supervisor(cfg: &Config) -> bool {
     // 2) El script de Magisk (legacy).
     let script = super::RUTA_SUPERVISOR_CANONICO;
     if !std::path::Path::new(script).exists() {
-        super::log_linea(cfg, &format!("keeper: ERROR: no existe {script} (no se puede relanzar)"));
+        super::log_linea(
+            cfg,
+            &format!("keeper: ERROR: no existe {script} (no se puede relanzar)"),
+        );
         return false;
     }
     let mut cmd = std::process::Command::new("sh");
@@ -256,11 +262,8 @@ mod tests {
     use super::*;
 
     fn temporal(nombre: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "md-f1-keeper-{}-{}",
-            std::process::id(),
-            nombre
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("md-f1-keeper-{}-{}", std::process::id(), nombre));
         let _ = std::fs::create_dir_all(&dir);
         dir
     }
@@ -298,7 +301,10 @@ mod tests {
     fn el_guardian_no_lanza_procesos_al_sondear() {
         let src = include_str!("keeper.rs");
         let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
-        let sondeo = codigo.split("pub fn estado_supervisor").nth(1).unwrap_or("");
+        let sondeo = codigo
+            .split("pub fn estado_supervisor")
+            .nth(1)
+            .unwrap_or("");
         let sondeo = sondeo.split("pub fn ").nth(1).unwrap_or("");
         assert!(
             !sondeo.contains("process::Command"),

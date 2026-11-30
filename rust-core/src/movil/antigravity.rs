@@ -459,19 +459,29 @@ pub fn catchup(cfg: &Config) -> Vec<Pendiente> {
             .get("last_run_ts")
             .map(|v| !v.is_null() && v.as_str().map(|s| !s.is_empty()).unwrap_or(true))
             .unwrap_or(false)
-            || t
-                .get("last_run_status")
+            || t.get("last_run_status")
                 .map(|v| !v.is_null() && v.as_str().map(|s| !s.is_empty()).unwrap_or(true))
                 .unwrap_or(false);
         if corrio {
             continue;
         }
-        let run_at = trigger.get("run_at").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let run_at = trigger
+            .get("run_at")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
         if run_at > ahora {
             continue;
         }
-        let id = t.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let comando = t.get("command").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let id = t
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let comando = t
+            .get("command")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         if id.is_empty() || comando.is_empty() {
             continue;
         }
@@ -487,12 +497,7 @@ pub fn ejecutar_catchup(cfg: &Config) -> Vec<String> {
     for p in catchup(cfg) {
         let marca = marca_temporal();
         let log = cfg.log_dir().join(format!("catchup-{marca}-{}.log", p.id));
-        let rc = ejecutar_con_timeout(
-            &p.comando,
-            cfg.catchup_max_runtime,
-            &log,
-            &cfg.path(),
-        );
+        let rc = ejecutar_con_timeout(&p.comando, cfg.catchup_max_runtime, &log, &cfg.path());
         hecho.push(format!("{} rc={rc} log={}", p.id, log.display()));
     }
     hecho

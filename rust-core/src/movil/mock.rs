@@ -117,9 +117,10 @@ impl MockSistema {
 
     /// Añade un directorio con sus entradas.
     pub fn con_dir(&mut self, ruta: &str, entradas: &[&str]) -> &mut MockSistema {
-        self.dirs
-            .borrow_mut()
-            .insert(ruta.to_string(), entradas.iter().map(|s| s.to_string()).collect());
+        self.dirs.borrow_mut().insert(
+            ruta.to_string(),
+            entradas.iter().map(|s| s.to_string()).collect(),
+        );
         self
     }
 
@@ -169,7 +170,10 @@ impl Sistema for MockSistema {
     }
 
     fn leer(&self, ruta: &str) -> Option<String> {
-        self.ficheros.borrow().get(ruta).map(|f| f.contenido.clone())
+        self.ficheros
+            .borrow()
+            .get(ruta)
+            .map(|f| f.contenido.clone())
     }
 
     fn escribir(&self, ruta: &str, contenido: &str, modo: u32) -> Result<(), String> {
@@ -247,11 +251,12 @@ impl Sistema for MockSistema {
     }
 
     fn sha256(&self, ruta: &str) -> Option<String> {
-        self.shas
-            .borrow()
-            .get(ruta)
-            .cloned()
-            .or_else(|| self.ficheros.borrow().get(ruta).map(|_| "sha-de-mentira".to_string()))
+        self.shas.borrow().get(ruta).cloned().or_else(|| {
+            self.ficheros
+                .borrow()
+                .get(ruta)
+                .map(|_| "sha-de-mentira".to_string())
+        })
     }
 
     fn reconciliar_stack(&self) -> Vec<String> {

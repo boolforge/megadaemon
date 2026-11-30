@@ -128,12 +128,29 @@ pub fn enable(cfg: &ConfigAdb) -> bool {
     let _ = setprop("service.adb.tcp.port", &cfg.puerto.to_string());
     if !cfg.allow_from.is_empty() {
         let _ = iptables(&[
-            "-I", "INPUT", "-p", "tcp", "--dport", &cfg.puerto.to_string(), "-s", &cfg.allow_from,
-            "-j", "ACCEPT",
+            "-I",
+            "INPUT",
+            "-p",
+            "tcp",
+            "--dport",
+            &cfg.puerto.to_string(),
+            "-s",
+            &cfg.allow_from,
+            "-j",
+            "ACCEPT",
         ]);
         let _ = iptables(&[
-            "-I", "INPUT", "-p", "tcp", "--dport", &cfg.puerto.to_string(), "!", "-s",
-            &cfg.allow_from, "-j", "DROP",
+            "-I",
+            "INPUT",
+            "-p",
+            "tcp",
+            "--dport",
+            &cfg.puerto.to_string(),
+            "!",
+            "-s",
+            &cfg.allow_from,
+            "-j",
+            "DROP",
         ]);
     }
     // Reiniciar `adbd` es lo que hace que abra el socket TCP.
@@ -163,7 +180,14 @@ pub fn enable(cfg: &ConfigAdb) -> bool {
 /// Deshabilita el ADB por TCP.
 pub fn disable(cfg: &ConfigAdb) {
     let _ = setprop("service.adb.tcp.port", "-1");
-    let _ = iptables(&["-D", "INPUT", "-p", "tcp", "--dport", &cfg.puerto.to_string()]);
+    let _ = iptables(&[
+        "-D",
+        "INPUT",
+        "-p",
+        "tcp",
+        "--dport",
+        &cfg.puerto.to_string(),
+    ]);
     let _ = comando("stop", &["adbd"]);
     let _ = comando("start", &["adbd"]);
     cfg.log_linea("ADB TCP desactivado");

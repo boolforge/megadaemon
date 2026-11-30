@@ -164,7 +164,7 @@ fn paso_tuneles(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
         // RAM y calor; MEDIDO: un túnel `mcp-legacy` relanzado en bucle).
         let muertos = terminar_legacy();
         if !muertos.is_empty() {
-            crate::movil::fix::log(
+            super::fix::log(
                 cfg,
                 &format!("tunel legacy {PUERTO_LEGACY} terminado: {muertos:?}"),
             );
@@ -331,7 +331,8 @@ pub fn ruta_log_legacy(cfg: &super::Config) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::movil::pruebas::{foto, nombres, temporal};
+    // `pruebas` cuelga del padre (`instalador`), no de `movil`.
+    use super::super::pruebas::{foto, nombres, temporal};
 
     fn movil_falso(nombre: &str) -> (std::path::PathBuf, super::super::Config) {
         let raiz = temporal(nombre);

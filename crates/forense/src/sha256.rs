@@ -171,4 +171,3 @@ pub fn sha256_bytes(datos: &[u8]) -> String {
 pub fn sha256_texto(texto: &str) -> String {
     sha256_bytes(texto.as_bytes())
 }
-

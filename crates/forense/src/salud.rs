@@ -37,10 +37,7 @@ pub fn leer_tunel(cfg: &Config) -> String {
         let bytes = texto.as_bytes();
         let mut i = 0usize;
         while i < bytes.len() {
-            if bytes[i] == b'h'
-                && i + 8 <= bytes.len()
-                && &texto[i..i + 8] == "https://"
-            {
+            if bytes[i] == b'h' && i + 8 <= bytes.len() && &texto[i..i + 8] == "https://" {
                 let mut j = i + 8;
                 let mut host = String::new();
                 while j < bytes.len() {
@@ -356,7 +353,11 @@ pub fn salud(cfg: &Config, informe: &mut Informe, espera: i32) {
     informe.add(
         "autoarranque",
         &v,
-        if hay_sup { Veredicto::Ok } else { Veredicto::Critico },
+        if hay_sup {
+            Veredicto::Ok
+        } else {
+            Veredicto::Critico
+        },
         if hay_sup {
             "el supervisor esta instalado: el daemon arranca solo"
         } else {
@@ -368,7 +369,12 @@ pub fn salud(cfg: &Config, informe: &mut Informe, espera: i32) {
         Some(binpath) => {
             let hex = sha256_hex(&binpath);
             let v: String = hex.chars().take(64).collect();
-            informe.add("sha-servicio", &v, Veredicto::Ok, "sha256 del binario en servicio");
+            informe.add(
+                "sha-servicio",
+                &v,
+                Veredicto::Ok,
+                "sha256 del binario en servicio",
+            );
             let elf = elf_info(&binpath);
             informe.add(
                 "elf-servicio",

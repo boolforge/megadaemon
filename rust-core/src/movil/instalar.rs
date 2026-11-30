@@ -849,7 +849,8 @@ pub fn proceso_de_esta_instalacion(pid: i32, prefijo: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::movil::pruebas::{foto, nombres, temporal};
+    // `pruebas` cuelga del padre (`instalador`), no de `movil`.
+    use super::super::pruebas::{foto, nombres, temporal};
 
     /// Un móvil de mentira: `<tmp>/megadaemon` (prefijo) + `<tmp>/service.d`.
     fn movil_falso(nombre: &str) -> (std::path::PathBuf, super::super::Config) {
