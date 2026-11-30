@@ -77,10 +77,17 @@ if [ "$RUSTFMT" -eq 1 ]; then
   for f in "${ARCHIVOS[@]}"; do
     case "$f" in
       *.rs)
-        if ! out="$(rustfmt --edition 2021 --check "$f" 2>&1)"; then
-          echo "::error file=$f::no parsea (o no formatea):"
+        # BLOQUEANTE (igual que el gate global): si el fichero NO PARSEA.
+        if ! out="$(rustfmt --edition 2021 --emit stdout --quiet "$f" 2>&1 >/dev/null)"; then
+          echo "::error file=$f::no parsea (sintaxis):"
           printf '%s\n' "$out" | head -8
           MAL=$((MAL + 1))
+          continue
+        fi
+        # AVISO (NO bloqueante): el formato es estilo, no sintaxis.  El gate
+        # global tampoco lo bloquea; aqui se avisa para que quede visible.
+        if ! rustfmt --edition 2021 --check "$f" >/dev/null 2>&1; then
+          echo "AVISO: $f no esta formateado (no bloquea)"
         fi
         ;;
     esac

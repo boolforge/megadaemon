@@ -112,7 +112,7 @@ tools/test-oneliner-casos-h.sh|336|queda|banco/arnes: falsifica el movil (tiene 
 tools/test-oneliner.sh|1423|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/test-renovar-drive.sh|642|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/verificar-arm64.sh|180|queda|infraestructura del CI (no se instala en el movil).
-tools/verificar-commit.sh|114|queda|infraestructura del CI (no se instala en el movil).
+tools/verificar-commit.sh|121|queda|infraestructura del CI (no se instala en el movil).
 tools/verificar-movil-dentro.sh|523|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/verificar-movil.sh|69|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/verify_canal.sh|228|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
