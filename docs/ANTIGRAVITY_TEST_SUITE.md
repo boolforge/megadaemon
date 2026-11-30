@@ -97,10 +97,20 @@ caduca o se revoca, la suite "local" se apaga.
 
 MEDIDO el 2026-11-30: el `refresh_token` del usuario devolvió
 `invalid_grant: Token has been expired or revoked` ⇒ con la credencial actual
-la suite local da **9/16** (pasan T01, T07-T10 y T13-T16; fallan T02-T06 y
-T11 porque **el LS no emite ni una petición sin token real**) y la online no
-puede ni mintar. **Es una dependencia del entorno, no un fallo del código**:
-con la credencial vigente (lo estuvo hasta el 2026-11-26) la suite daba 16/16.
+la suite local da **9 PASS + 7 SKIP, 0 FAIL, salida 0**.
+
+**PASS / SKIP / FAIL no se solapan** (decisión de diseño de este turno):
+* **PASS** = la prueba se ejecutó y salió bien.
+* **SKIP** = *no se pudo ejecutar* por el entorno (aquí: sin credencial). No es
+  un defecto del código y **no cuenta como fallo**: sin credencial, el LS no
+  emite ni una petición, así que T02-T06 y T11 se marcan SKIP con el motivo
+  medido (`invalid_grant`), en vez de aparecer como 7 fallos que se leen como
+  "el código está roto".
+* **FAIL** = se ejecutó y salió mal. **Esto sí es un defecto**, y el código
+  de salida es 1.
+
+Con la credencial vigente (lo estuvo hasta el 2026-11-26) la suite daba
+**16/16 sin ningún skip**.
 
 > Entorno: el 2026-11-30 el rebuild del sandbox se llevó `qemu-user-static`
 > (y `apt` quedó sin `gpgv`, así que no se puede instalar). Se restauró

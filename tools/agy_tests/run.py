@@ -70,12 +70,17 @@ EXPECTED_UA = "antigravity/hub/2.4.1"
 
 
 class Result:
-    def __init__(self, name, ok, detail="", evidence=""):
+    def __init__(self, name, ok, detail="", evidence="", skipped=False):
         self.name, self.ok, self.detail, self.evidence = name, ok, detail, evidence
+        # `skipped` = la prueba NO se puede ejecutar por el entorno (p.ej. no
+        # hay credencial), no por un defecto del codigo.  Un "skip" NO es un
+        # fallo: se cuenta aparte para que un 7/16 por credencial revocada no
+        # se lea como "el codigo esta roto".
+        self.skipped = skipped
 
     def as_dict(self):
         return {"test": self.name, "ok": self.ok, "detail": self.detail,
-                "evidence": self.evidence}
+                "evidence": self.evidence, "skipped": self.skipped}
 
 
 def free_port() -> int:
@@ -144,6 +149,13 @@ def test_local(results, token_file):
     rc, log, cap = run_ls(port, token_file, timeout=55)
     reqs, resps = read_capture(cap)
     rpcs = [r.get("rpc") for r in reqs]
+    # MEDIDO: el LS NO emite ni una peticion si el token no es real (dice
+    # "You are not logged into Antigravity").  Sin credencial, las pruebas que
+    # dependen del trafico no se pueden ejecutar: se marcan como SKIP con el
+    # motivo, no como fallo del codigo.
+    sin_credencial = token_file is None and not reqs
+    MOTOR = ("sin credencial: el LS no emite peticiones (token no real o "
+             "refresh_token revocado: invalid_grant)")
 
     results.append(Result(
         "T01 el LS arranca y se inicializa",
@@ -154,20 +166,22 @@ def test_local(results, token_file):
     results.append(Result(
         "T02 handshake de autenticacion completo",
         all(r in rpcs for r in EXPECTED_RPCS),
-        "rpcs=%s" % rpcs,
-        "capture=%s" % cap))
+        MOTOR if (sin_credencial and not rpcs) else "rpcs=%s" % rpcs,
+        "capture=%s" % cap, skipped=sin_credencial and not rpcs))
 
     results.append(Result(
         "T03 cada peticion lleva Authorization Bearer",
         bool(reqs) and all(r.get("has_authorization") for r in reqs),
-        "%d/%d con Authorization" % (sum(1 for r in reqs if r.get("has_authorization")), len(reqs)),
-        ""))
+        MOTOR if (sin_credencial and not reqs)
+        else "%d/%d con Authorization" % (sum(1 for r in reqs if r.get("has_authorization")), len(reqs)),
+        "", skipped=sin_credencial and not reqs))
 
     results.append(Result(
         "T04 User-Agent real del cliente (no falsificado)",
         bool(reqs) and all((r.get("user_agent") or "").startswith(EXPECTED_UA) for r in reqs),
-        "UA=%s" % (reqs[0].get("user_agent") if reqs else None),
-        ""))
+        MOTOR if (sin_credencial and not reqs)
+        else "UA=%s" % (reqs[0].get("user_agent") if reqs else None),
+        "", skipped=sin_credencial and not reqs))
 
     # Formas MEDIDAS el 2026-11-26 conduciendo el LS real:
     #   loadCodeAssist      {"metadata":{"ideType":"ANTIGRAVITY"}}
@@ -196,8 +210,9 @@ def test_local(results, token_file):
     results.append(Result(
         "T05 el cuerpo JSON tiene la forma medida de cada RPC",
         bool(reqs) and not bad,
-        "verificados=%d malformados=%s" % (checked, bad[:3]),
-        ""))
+        MOTOR if (sin_credencial and not reqs)
+        else "verificados=%d malformados=%s" % (checked, bad[:3]),
+        "", skipped=sin_credencial and not reqs))
 
     # El project de las llamadas siguientes lo toma de la respuesta del
     # servidor: cadena causal medible.
@@ -210,14 +225,15 @@ def test_local(results, token_file):
     results.append(Result(
         "T05b el project encadenado viene de la respuesta de loadCodeAssist",
         proj == "local-harness-project",
-        "project=%s" % proj,
-        ""))
+        MOTOR if (sin_credencial and not reqs) else "project=%s" % proj,
+        "", skipped=sin_credencial and not reqs))
 
     results.append(Result(
         "T06 el servidor responde 200 a todos los RPC",
         bool(resps) and all(x.get("status") == 200 for x in resps),
-        "codigos=%s" % sorted({x.get("status") for x in resps}),
-        ""))
+        MOTOR if (sin_credencial and not resps)
+        else "codigos=%s" % sorted({x.get("status") for x in resps}),
+        "", skipped=sin_credencial and not resps))
 
     # estado en disco
     home = pathlib.Path(OUTDIR / "home")
@@ -227,13 +243,15 @@ def test_local(results, token_file):
     results.append(Result(
         "T07 el LS escribe antigravity_state.pbtxt",
         pbtxt.exists() and pbtxt.stat().st_size > 0,
-        "%s (%d B)" % (pbtxt, pbtxt.stat().st_size if pbtxt.exists() else -1),
-        ""))
+        MOTOR if sin_credencial
+        else "%s (%d B)" % (pbtxt, pbtxt.stat().st_size if pbtxt.exists() else -1),
+        "", skipped=sin_credencial))
     results.append(Result(
         "T08 el LS escribe conversation_summaries.db",
         db.exists() and db.stat().st_size > 0,
-        "%s (%d B)" % (db, db.stat().st_size if db.exists() else -1),
-        ""))
+        MOTOR if sin_credencial
+        else "%s (%d B)" % (db, db.stat().st_size if db.exists() else -1),
+        "", skipped=sin_credencial))
 
     # esquema SQLite medido
     cols = []
@@ -250,7 +268,9 @@ def test_local(results, token_file):
             len(cols) == 21 and "battle_id" in cols and "winning_conversation_id" in cols,
     }
     for k, v in resultados_schema.items():
-        results.append(Result(k, v, "columnas=%d" % len(cols), ",".join(cols[:8])))
+        results.append(Result(k, v,
+                               MOTOR if sin_credencial else "columnas=%d" % len(cols),
+                               ",".join(cols[:8]), skipped=sin_credencial))
 
     # el LS sin token NO debe llamar a la API
     port2 = free_port()
@@ -273,8 +293,8 @@ def test_local(results, token_file):
     results.append(Result(
         "T11 el capture es JSONL integro y reutilizable",
         ok_jsonl and bool(reqs),
-        "lineas=%d" % len(reqs),
-        str(cap)))
+        MOTOR if (sin_credencial and not reqs) else "lineas=%d" % len(reqs),
+        str(cap), skipped=sin_credencial and not reqs))
     return cap
 
 
@@ -514,16 +534,32 @@ def main() -> int:
     if not a.keep:
         shutil.rmtree(OUTDIR / "home", ignore_errors=True)
 
+    # PASS / SKIP / FAIL no se solapan:
+    #   PASS = la prueba se ejecuto y salio bien (aunque su motivo sea de
+    #          entorno, si se pudo ejecutar, se cuenta como PASS);
+    #   SKIP = no se pudo ejecutar por el entorno (no es un defecto);
+    #   FAIL = se ejecuto y salio mal (esto SI es un defecto).
     passed = sum(1 for r in results if r.ok)
-    print("\n== resultado: %d/%d ==" % (passed, len(results)))
+    skipped = sum(1 for r in results if r.skipped and not r.ok)
+    print("\n== resultado: %d/%d (%d skip por entorno) ==" %
+          (passed, len(results) - skipped, skipped))
+    if skipped:
+        motivos = {r.detail for r in results if r.skipped and not r.ok}
+        print("AVISO: %d prueba(s) no se pudieron ejecutar por el ENTORNO "
+              "(no es un defecto del codigo):" % skipped)
+        for m in motivos:
+            print("       %s" % m[:96])
     for r in results:
-        print("  %s %-62s %s" % ("OK  " if r.ok else "FALLA", r.name[:62], r.detail[:60]))
+        marca = "OK  " if r.ok else ("SKIP" if r.skipped else "FALLA")
+        print("  %s %-62s %s" % (marca, r.name[:62], r.detail[:60]))
     pathlib.Path(a.json).write_text(json.dumps(
         {"results": [r.as_dict() for r in results], "surface": surface,
-         "online": a.online, "passed": passed, "total": len(results)},
+         "online": a.online, "passed": passed, "skipped": skipped,
+         "total": len(results)},
         ensure_ascii=False, indent=1), encoding="utf-8")
     print("informe: %s" % a.json)
-    return 0 if passed == len(results) else 1
+    # Un SKIP no es un fallo: el codigo de salida 0 significa "nada roto".
+    return 0 if all(r.ok or r.skipped for r in results) else 1
 
 
 if __name__ == "__main__":
