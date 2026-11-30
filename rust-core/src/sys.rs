@@ -919,6 +919,49 @@ pub fn esperar_hijo(pid: i32, no_bloqueante: bool) -> Result<Option<(i32, i32)>>
     Ok(Some((rc, status)))
 }
 
+/// Pone `errno` a 0 (para distinguir "el peek devolvió -1" de "falló").
+///
+/// MEDIDO (2026-11-23, CI Android): `__errno_location` es de **glibc**; en
+/// Android (bionic) la función es `__errno` y el crate `libc` no expone la
+/// primera ⇒ E0425 y el build ARM64 (el binario del móvil) no compilaba.
+/// Aquí se usa la variante que existe en cada plataforma.
+///
+/// Antes vivía en `inject.rs` con dos bloques `unsafe` (uno por plataforma);
+/// ahora es de la frontera y el módulo que la usa no toca `unsafe`.
+pub fn limpiar_errno() {
+    #[cfg(target_os = "android")]
+    // SAFETY: `__errno` devuelve el puntero válido y alineado al `errno` del
+    // hilo (siempre lo es en Android/bionic).
+    unsafe {
+        *libc::__errno() = 0;
+    }
+    #[cfg(not(target_os = "android"))]
+    // SAFETY: `__errno_location` devuelve el puntero válido y alineado al
+    // `errno` del hilo (siempre lo es en glibc/musl).
+    unsafe {
+        *libc::__errno_location() = 0;
+    }
+}
+
+/// Dirección de un símbolo en el espacio global (`RTLD_DEFAULT`).
+///
+/// Sirve para **comprobar** que lo que dice el parser de ELF de este crate
+/// coincide con lo que dice el cargador real: un test compara ambas
+/// direcciones.  `None` si el símbolo no existe.
+pub fn simbolo_global(nombre: &str) -> Option<u64> {
+    let mut n = nombre.as_bytes().to_vec();
+    n.push(0);
+    // SAFETY: `n` es un `[u8]` válido terminado en NUL (NUL final garantizado);
+    // `dlsym` con `RTLD_DEFAULT` busca en el espacio de nombres global y no
+    // escribe en la memoria del proceso.
+    let p = unsafe { libc::dlsym(libc::RTLD_DEFAULT, n.as_ptr() as *const libc::c_char) };
+    if p.is_null() {
+        None
+    } else {
+        Some(p as u64)
+    }
+}
+
 /// Código de salida de un hijo terminado (`None` si terminó por señal).
 pub fn codigo_de_salida(status: i32) -> Option<i32> {
     if libc::WIFEXITED(status) {

@@ -48,15 +48,35 @@ ROOTS = ["rust-core/src", "crates"]
 # por `sys/`: es donde vive el `unsafe` de ese crate.
 FRONTIER_RE = re.compile(r"(^|/)sys\.rs$|(^|/)sys/")
 
+# Primero los LITERALES (para que un "//" dentro de una cadena no se tome
+# por un comentario), luego los comentarios.
+LITERALES = [
+    re.compile(r'r#*"(?:[^"\\]|\\.)*"#*', re.S),  # cadenas (normales y crudas)
+    re.compile(r"'(?:[^'\\]|\\.)'", re.S),           # literales de carácter
+]
 COMMENTS = [
-    re.compile(r"//.*$"),          # línea
-    re.compile(r"///.*$"),         # doc de línea
-    re.compile(r"//!.*$"),         # doc de módulo
-    re.compile(r"/\*.*?\*/", re.S),  # bloque
+    re.compile(r"/\*.*?\*/", re.S),   # bloque
+    re.compile(r"//[^\n]*"),          # línea (cubre `///` y `//!`)
 ]
 
 
 def strip_comments(text: str) -> str:
+    """Deja sólo el código.
+
+    MEDIDO (2026-11-30): la versión anterior usaba `//.*$` **sin `re.M`**, así
+    que `.*$` sólo podía casar en la ÚLTIMA línea del fichero ⇒ **no se
+    quitaba ningún comentario de línea**.  Consecuencia medida: el gate
+    contaba como código las menciones a `unsafe` dentro de comentarios (p.ej.
+    `rust-core/src/lib.rs` con "3 puntos" que eran 3 líneas de un comentario
+    sobre los lints) ⇒ el techo quedaba inflado y **el ratchet era más flojo
+    de lo que parecía** (permitía que `signing.rs` volviera a 14 sin que
+    nadie se enterara).
+
+    Ahora: literales primero (para que un `//` dentro de una cadena no se
+    confunda con un comentario), luego comentarios de bloque y de línea.
+    """
+    for rx in LITERALES:
+        text = rx.sub('""', text)
     for rx in COMMENTS:
         text = rx.sub("", text)
     return text

@@ -1,7 +1,7 @@
 # La frontera de `unsafe` del crate Rust — auditoría y manual de migración
 
-> MEDIDO el 2026-11-30 sobre la rama `rama/sys-boundary-2026-11-30`
-> (`5797e32`) + la migración del backend NNAPI de este turno.
+> MEDIDO el 2026-11-30 sobre `main` (5491768) + este turno
+> (`agent/inject-frontera-2026-11-30`).
 > Todo lo de aquí son **cifras medidas sobre el código**, no opiniones.
 
 ---
@@ -28,30 +28,62 @@ Los dos lints de raíz (ya en `rust-core/src/lib.rs`):
 
 ## 2. El antes y el después (medido)
 
-| métrica | antes de la frontera | ahora |
+Las cifras de la derecha están medidas con `tools/unsafe_gate.py` (que cuenta
+sobre **código**, sin comentarios — ver §5.1). Un "punto" = un bloque
+`unsafe {}` + un `unsafe fn` + un `unsafe impl`.
+
+| métrica | antes de la frontera | ahora (MEDIDO) |
 |---|---|---|
-| ocurrencias de `unsafe` en `rust-core/src` | **121** | 72 (44 en la frontera + 28 en fronteras satélite) |
-| bloques `unsafe {}` en `rust-core/src` | **81** | 44 en `src/sys/` |
-| ficheros con `unsafe` en `rust-core/src` | **10** | 7 (4 fronteras + 3 excepciones registradas) |
-| `transmute` reales | **3** | 1 (`signing.rs`, dueño "Firma Rust") |
-| `unsafe` en `npu_nnapi.rs` / `sys/nnapi.rs` | **34 bloques** | **3** (el trait sellado + el helper de CStr) |
+| puntos de `unsafe` en `rust-core/src` | **121** | **63** (60 bloques + 3 `unsafe fn`) |
+| bloques `unsafe {}` en `rust-core/src` | **81** | **60**, todos en fronteras |
+| ficheros con `unsafe` en `rust-core/src` | **10** | **5**, **todos fronteras** ⇒ **0 fuera** |
+| `transmute` reales (todo el repo) | **3** | **1** (`crates/injector-payload/src/lib.rs`) |
+| `unsafe` en `sys/nnapi.rs` | **34 bloques** | **1 bloque** |
+| `unsafe` en `inject.rs` | **4 bloques** | **0** |
+| `unsafe` en `signing.rs` | **30 bloques** | **0** |
 | `dlopen`/`dlsym` a mano | 2 sitios | 0 (`libloading`, en `sys/ffi.rs`) |
+
+Inventario completo del repo (14 ficheros con `unsafe`):
+
+| fichero | bloques | fn/impl | transm | puntos | frontera |
+|---|---|---|---|---|---|
+| `rust-core/src/sys.rs` | 45 | 0 | 0 | 45 | **SI** |
+| `rust-core/src/movil/sys.rs` | 6 | 1 | 0 | 7 | **SI** |
+| `rust-core/src/sys/ficheros.rs` | 3 | 2 | 0 | 5 | **SI** |
+| `rust-core/src/sys/ffi.rs` | 5 | 0 | 0 | 5 | **SI** |
+| `rust-core/src/sys/nnapi.rs` | 1 | 0 | 0 | 1 | **SI** |
+| `crates/forense/src/sys.rs` | 23 | 0 | 0 | 23 | **SI** |
+| `crates/hooks-payload/src/sys.rs` | 5 | 0 | 0 | 5 | **SI** |
+| `crates/injector-payload/src/lib.rs` | 7 | 0 | 1 | 7 | no (7) |
+| `crates/forense/src/main.rs` | 2 | 3 | 0 | 5 | no (5) |
+| `crates/hooks-payload/src/hooks.rs` | 4 | 0 | 0 | 4 | no (4) |
+| `crates/hooks-payload/src/sink.rs` | 4 | 0 | 0 | 4 | no (4) |
+| `crates/injector-payload/src/log.rs` | 4 | 0 | 0 | 4 | no (4) |
+| `crates/hooks-payload/src/lib.rs` | 0 | 1 | 0 | 1 | no (1) |
+| `crates/forense/src/tests.rs` | 1 | 0 | 0 | 1 | no (1) |
+
+**Total: 14 ficheros · 7 fuera de la frontera · 26 puntos fuera.**
+`rust-core/src` tiene el **100 % de su `unsafe` dentro de fronteras**.
 
 Lo que **NO** se ha hecho (y por qué):
 
-* `signing.rs` (30 bloques): es del dueño "Firma Rust". No se toca.
+* `crates/*`: cada crate satélite tiene su propia frontera
+  (`crates/forense/src/sys.rs`, `crates/hooks-payload/src/sys.rs`, …), pero
+  su código de aplicación sigue con `unsafe` ⇒ son los 26 puntos que quedan
+  (§6).
 * `mesh.rs` / `voice_runtime.rs`: `flock`; la frontera ya trae
   `bloquear_exclusivo` / `bloquear_exclusivo_no_bloqueante` / `desbloquear`.
-* `crates/*`: cada crate satélite tiene su propia frontera
-  (`crates/forense/src/sys.rs`, `crates/hooks-payload/src/sys.rs`, …).
+  (Medido: hoy ya no tienen `unsafe`.)
 
 ---
 
-## 3. Lo que cambió en esta rama (el NNAPI)
+## 3. Lo que cambió (NNAPI y el inyector)
 
-`rust-core/src/sys/nnapi.rs` es FFI puro contra el driver NNAPI de Android.
-Antes de este turno tenía 34 bloques `unsafe` y su propio `dlopen`/`dlsym`
-(duplicando lo que `sys/ffi.rs` ya hacía con `libloading`).
+### 3.1 El backend NNAPI (`rust-core/src/sys/nnapi.rs`)
+
+Es FFI puro contra el driver NNAPI de Android. Antes de este turno tenía
+**34 bloques `unsafe`** y su propio `dlopen`/`dlsym` (duplicando lo que
+`sys/ffi.rs` ya hacía con `libloading`).
 
 Tres cambios, en orden de valor:
 
@@ -65,15 +97,38 @@ Tres cambios, en orden de valor:
 2. **La carga pasa a `crate::sys::DynLib`** (`libloading`): fuera el
    `dlopen`/`dlsym` a mano, fuera el `dlclose` manual (lo hace el `Drop` de
    `DynLib`) y fuera el `transmute` genérico.
-3. **El trait sellado `Simbolo` se conserva**: la conversión de "puntero
-   opaco" a "puntero a función" la hace una implementación por firma
-   concreta, con `transmute` **comprobado en compilación** (mismo tamaño),
-   no con un `transmute` genérico que cualquiera podía invocar con un tipo
-   de otro tamaño (UB silencioso).
+3. **El trait sellado `Simbolo` se RETIRÓ** (decisión del root, MEDIDO):
+   los alias `type FnX = extern "C" fn(...)` son **estructurales**, así que
+   dos firmas idénticas son **el mismo tipo** ⇒ implementar el trait dos
+   veces para la misma firma es **E0119** (error de compilación, no de
+   estilo).  La comprobación de tamaño la hace `libloading`, que ya la
+   rechaza si el símbolo no encaja.
 
-Lo que queda en el fichero (3 bloques) es exactamente lo que debe quedar:
-la declaración del trait, su implementación y el helper que copia la cadena
-C que devuelve el driver.
+Queda **1 bloque** en el fichero: el que inevitablemente queda (la
+conversión que `libloading` no cubre).
+
+### 3.2 El inyector (`rust-core/src/inject.rs`)
+
+De **4 bloques `unsafe`** a **0**, sin crear un módulo nuevo: se usa la
+frontera que ya existe (`crate::sys`).
+
+| antes | ahora |
+|---|---|
+| `unsafe { libc::dlsym(RTLD_DEFAULT, …) }` en el test | `crate::sys::simbolo_global("dlopen")` (frontera) |
+| dos bloques `unsafe` para `errno` (uno por plataforma) | `crate::sys::limpiar_errno()` (frontera) |
+| `waitpid` a mano con una constante `WALL` local | `crate::sys::esperar_hijo(pid, true)` (frontera) |
+
+Las dos primeras son Subscriber de la frontera (`sys.rs` gana
+`limpiar_errno()` y `simbolo_global()`).
+
+**El `WALL` local era una trampa**: `waitpid` con `__WALL` (0x40000000) es lo
+que hace falta para ver el stop de un proceso al que se le ha hecho
+`PTRACE_ATTACH` (que **no** es hijo del inyector).  Con un `WALL` mal
+puesto, `waitpid` devolvía 0 sin más y el inyector acababa con
+*"el proceso N no se ha parado en 15000 ms"* con el proceso **bien** parado.
+La frontera usa `libc::__WALL` (no `libc::WALL`: el símbolo se llama así en
+`libc` 0.2.191) y devuelve `Ok(None)` cuando el hijo todavía no ha parado, de
+modo que el llamante distingue "todavía no" de "falló" y mantiene su plazo.
 
 ---
 
@@ -89,12 +144,14 @@ let f: MiFirma = unsafe { std::mem::transmute(sym) };   // <- comprobación de t
 
 // AHORA (la frontera):
 let lib = crate::sys::DynLib::open(ruta).ok()?;
-let f: MiFirma = lib.get_opaco("mi_simbolo").map(sym_as).unwrap_or(None);
+let f: MiFirma = lib.get("mi_simbolo").ok()?;   // `get` comprueba el TAMAÑO
 ```
 
-`DynLib::get_opaco` devuelve la dirección **sin convertir**: la conversión la
-hace el módulo que tiene la tabla de firmas (con el trait sellado), y así el
-compilador comprueba el tamaño en la conversión.
+`DynLib::get_opaco` devuelve la dirección **sin convertir** (para el caso de
+que la tabla de firmas viva en otro crate).  `libloading` exige **NUL final**
+en el nombre: por eso la frontera normaliza la cadena (MEDIDO: sin el NUL,
+`get`/`has_symbol`/`get_opaco` no encontraban **ningún** símbolo y el fallo
+era silencioso).
 
 ### 4.2 `flock` sin espera infinita
 
@@ -129,14 +186,25 @@ match crate::sys::ioctl_errno(fd, codigo, None) {
 }
 ```
 
+### 4.5 Esperar a un hijo sin espera infinita
+
+```rust
+// AHORA: la frontera decide el `__WALL` y el `EINTR`:
+match crate::sys::esperar_hijo(pid, true) {       // true = no bloqueante
+    Ok(Some((_pid, status))) => { /* parado */ }
+    Ok(None) => { /* todavía no */ }
+    Err(e) => { /* errno real en `e.causa()` */ }
+}
+```
+
 ---
 
 ## 5. El gate: `tools/unsafe_gate.py`
 
 ```
-python3 tools/unsafe_gate.py            # código 1 si el ratchet falla
-python3 tools/unsafe_gate.py --print    # inventario
-python3 tools/unsafe_gate.py --update   # reescribe el techo
+bash tools/check-unsafe.sh              # el gate (sale 1 si el ratchet falla)
+bash tools/check-unsafe.sh --print      # sólo el inventario
+bash tools/check-unsafe.sh --update     # reescribe el techo medido
 ```
 
 * **RATCHET**: ningún fichero fuera de su frontera puede *crecer*. El techo
@@ -147,19 +215,58 @@ python3 tools/unsafe_gate.py --update   # reescribe el techo
   se imprimen con una pista de a quién pertenece.
 
 No necesita `cargo`: es un chequeo estático sobre el texto, en 4 segundos
-(como el gate de tipos `tools/banco-tipos.sh` del root). Se puede soltar en
-el job `sintaxis` del CI.
+(como el gate de tipos `tools/banco-tipos.sh` del root). Vive en el job
+`sintaxis` del CI, junto con los otros cuatro ratchets.
+
+### 5.1 El bug del `strip_comments` (MEDIDO 2026-11-30) — el ratchet era más flojo de lo que parecía
+
+El gate eliminaba los comentarios con el patrón `//.*$` **sin `re.M`**.
+Sin `re.M`, `.*$` sólo puede casar en la **última línea** del fichero ⇒
+**no se quitaba ni un comentario de línea**. Consecuencia medida:
+
+* las menciones a `unsafe` dentro de comentarios contaban como código (p.ej.
+  `rust-core/src/lib.rs` con "3 puntos" que eran 3 líneas de un comentario
+  sobre los lints);
+* el techo quedaba **inflado** ⇒ el ratchet era **más flojo de lo que
+  parecía**: `signing.rs` podía volver a 14 puntos sin que nadie se enterara.
+
+Arreglo: primero los **literales** (para que un `//` dentro de una cadena no
+se tome por un comentario), luego los comentarios de bloque (`/\*…\*/`) y de
+línea (`//[^\n]*`, que cubre `///` y `//!`).  Con el arreglo, el techo real
+baja de 10 ficheros / 35 puntos a **7 ficheros / 26 puntos** (los ficheros
+que "desaparecen" —`signing.rs`, `lib.rs`, `binwalk_die.rs`, `inject.rs`,
+`forense/src/lib.rs`— ya no tienen `unsafe` de verdad).
+
+El medidor `tools/measure_unsafe.py` usa **la misma** limpieza (la importa
+del gate) para que las dos cifras no se contradigan.  (También estaba roto
+en `main`: tenía la cabecera fuera del docstring ⇒ `SyntaxError`; arreglado.)
 
 ---
 
 ## 6. Lo que falta (para quien lo coja)
 
+Los 26 puntos que quedan fuera de la frontera, con su dueño:
+
 | # | Qué | Fichero | Puntos | Nota |
 |---|---|---|---|---|
-| 1 | PKCS#11 (`dlopen`/`dlsym`/PKCS#11 calls) | `rust-core/src/signing.rs` | 30 | dueño "Firma Rust". La receta 4.1 aplica tal cual: `DynLib` + trait sellado |
-| 2 | `inject` (inyección de procesos) | `rust-core/src/inject.rs` | 4 | 후보 a `sys::inject` |
-| 3 | `crates/injector-payload` | `crates/injector-payload/src/{lib,log}.rs` | 13 | un `transmute` fuera de la frontera |
-| 4 | `crates/hooks-payload` | `crates/hooks-payload/src/{hooks,sink,lib}.rs` | 10 | |
-| 5 | `crates/forense` | `crates/forense/src/{lib,main,tests}.rs` | 8 | |
+| 1 | inyector del payload | `crates/injector-payload/src/lib.rs` | 7 | el único `transmute` real que queda |
+| 2 | `forense` (aplicación) | `crates/forense/src/main.rs` | 5 | 2 `unsafe fn` + 1 `unsafe impl` fuera de la frontera |
+| 3 | `hooks-payload` (gancho) | `crates/hooks-payload/src/hooks.rs` | 4 | |
+| 4 | `hooks-payload` (sumidero) | `crates/hooks-payload/src/sink.rs` | 4 | |
+| 5 | `injector-payload` (log) | `crates/injector-payload/src/log.rs` | 4 | |
+| 6 | `hooks-payload` (lib) | `crates/hooks-payload/src/lib.rs` | 1 | 1 `unsafe impl` |
+| 7 | `forense` (tests) | `crates/forense/src/tests.rs` | 1 | |
 
-Cuando uno se migra: se baja su línea del techo y el ratchet sigue valiendo.
+Cada uno tiene ya su frontera (`crates/<crate>/src/sys.rs`): la receta es
+la de §4 (mover el `unsafe` a `sys.rs` y bajar su línea del techo).  El
+techo está en `tools/unsafe-ceiling.tsv`; cuando uno se migra, se baja su
+línea y el ratchet sigue valiendo.
+
+Además, fuera del alcance de la frontera pero pendiente de la directiva:
+
+| # | Qué | Dónde | MEDIDO |
+|---|---|---|---|
+| 8 | `unwrap()` en producción | `rust-core/src` + `crates` | **213** (los otros 776 son de tests) |
+
+`tools/measure_prod_risk.py` los cuenta fichero a fichero (producción vs
+tests) para poder atacarlos por orden de riesgo.

@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Medidor de `unsafe` por modulo (antes/despues).
 
 MEDIDO el 2026-11-30 sobre `rust-core/src`:
@@ -7,13 +8,13 @@ MEDIDO el 2026-11-30 sobre `rust-core/src`:
 
 NO necesita cargo: es un chequeo estatico sobre el texto.
 
-USO
-    python3 tools/measure_unsafe.py <ruta>
-"""
-#!/usr/bin/env python3
-measure_unsafe.py — inventario exacto de `unsafe` y de riesgos por fichero.
+AVISO (2026-11-30): este fichero estaba CORROTO en `main` (la cabecera de
+abajo estaba fuera del docstring => `SyntaxError` al arrancar).  Arreglado.
+Ahora ademas cuenta sobre CODIGO (sin comentarios), igual que el gate
+(`tools/unsafe_gate.py`), porque si no las menciones a `unsafe` dentro de
+comentarios inflaban el inventario.
 
-Salida: TSV con una fila por fichero de código (no por crate) y columnas:
+Salida: TSV con una fila por fichero de codigo (no por crate) y columnas:
   unsafe_kw   ocurrencias de la palabra `unsafe` (bloques, fn, impl, trait)
   unsafe_blk  bloques `unsafe { ... }`
   unsafe_fn   funciones `unsafe fn`
@@ -22,16 +23,41 @@ Salida: TSV con una fila por fichero de código (no por crate) y columnas:
   expect      llamadas .expect(
   panic       macro panic!
   transmute   transmute
-  rawptr     出现 de *mut / *const en código
+  rawptr    出现 de *mut / *const en codigo
   fd_set      estructura fd_set artesanal
   select      select( artesanal
   inet_pton   inet_pton
   cstr        CStr::from_bytes_with_nul
-  total       líneas del fichero
+  total       lineas del fichero
+
+USO
+    python3 tools/measure_unsafe.py [<ruta>]
 """
 import pathlib
 import re
 import sys
+
+# La MISMA limpieza de comentarios que usa el gate: una sola definicion.
+try:
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from unsafe_gate import strip_comments  # noqa: E402
+except Exception:  # pragma: no cover - si el gate no esta, se usa la copia local
+    _LITERALES = [
+        re.compile(r'r#*"(?:[^"\\]|\\.)*"#*', re.S),
+        re.compile(r"'(?:[^'\\]|\\.)'", re.S),
+    ]
+    _COMENTARIOS = [
+        re.compile(r"/\*.*?\*/", re.S),
+        re.compile(r"//[^\n]*"),
+    ]
+
+    def strip_comments(text: str) -> str:
+        for rx in _LITERALES:
+            text = rx.sub('""', text)
+        for rx in _COMENTARIOS:
+            text = rx.sub("", text)
+        return text
+
 
 PATTERNS = [
     ("unsafe_kw", r"\bunsafe\b"),
@@ -60,9 +86,10 @@ def measure(root: pathlib.Path) -> list:
         except Exception:
             continue
         rel = str(f.relative_to(root))
+        code = strip_comments(text)
         row = [rel]
         for _, rx in PATTERNS:
-            row.append(len(re.findall(rx, text)))
+            row.append(len(re.findall(rx, code)))
         row.append(text.count("\n") + 1)
         rows.append(row)
     return rows
@@ -84,9 +111,9 @@ def main() -> int:
     hot = [r for r in rows if r[1] > 0]
     hot.sort(key=lambda r: -r[2])
     for r in hot:
-        print("  %-34s unsafe_kw=%-4d bloques=%-4d unwrap=%-4d transmute=%-3d "
-              "rawptr=%-4d fd_set=%-3d select=%-3d inet_pton=%-3d"
-              % (r[0], r[1], r[2], r[6], r[8], r[9], r[10], r[11], r[12]))
+        print("  %-34s unsafe_kw=%-4d bloques=%-4d unwrap=%-4d expect=%-4d "
+              "transmute=%-3d rawptr=%-4d fd_set=%-3d select=%-3d inet_pton=%-3d"
+              % (r[0], r[1], r[2], r[5], r[6], r[8], r[9], r[10], r[11], r[12]))
     return 0
 
 

@@ -984,10 +984,9 @@ mod tests {
                 return;
             }
         };
-        let por_dlsym = unsafe {
-            let sim: *const libc::c_char = b"dlopen\0".as_ptr() as *const libc::c_char;
-            libc::dlsym(libc::RTLD_DEFAULT, sim) as u64
-        };
+        // La dirección la da la frontera (`dlsym` con `RTLD_DEFAULT`), sin
+        // `unsafe` en el test.
+        let por_dlsym = crate::sys::simbolo_global("dlopen").unwrap_or(0);
         assert_ne!(por_dlsym, 0, "dlsym no devolvió dlopen");
         assert_eq!(
             por_elf, por_dlsym,
@@ -1013,10 +1012,6 @@ const PTRACE_CONT: i32 = 7;
 const PTRACE_GETREGSET: i32 = 0x4204;
 const PTRACE_SETREGSET: i32 = 0x4205;
 
-/// `__WALL` para `waitpid`: esperar **también** a los procesos que no son
-/// hijos (los attachados con ptrace).  Sin él, el stop de un proceso
-/// attachado no se ve (MEDIDO 2026-11-26, móvil).
-const WALL: i32 = 0x4000_0000;
 const PTRACE_ATTACH: i32 = 16;
 const PTRACE_DETACH: i32 = 17;
 /// Tipo de la nota de `ptrace` que lleva los registros generales.
@@ -1294,14 +1289,9 @@ fn errno_actual() -> i32 {
 /// primera => E0425 y el build ARM64 (el binario del movil) no compilaba.
 /// Aqui se usa la variante que existe en cada plataforma.
 fn limpiar_errno() {
-    #[cfg(target_os = "android")]
-    unsafe {
-        *libc::__errno() = 0;
-    }
-    #[cfg(not(target_os = "android"))]
-    unsafe {
-        *libc::__errno_location() = 0;
-    }
+    // La puesta a cero del `errno` del hilo es de la FRONTERA: aquí ya no
+    // hay ni un `unsafe` (antes había dos bloques, uno por plataforma).
+    crate::sys::limpiar_errno();
 }
 
 /// Texto legible de un `errno`.
@@ -1393,17 +1383,21 @@ fn continuar(pid: i32) -> Result<(), String> {
 fn esperar(pid: i32, timeout_ms: u64) -> Result<i32, String> {
     let limite = Instant::now() + Duration::from_millis(timeout_ms);
     loop {
-        let mut status: i32 = 0;
-        let r = unsafe { libc::waitpid(pid, &mut status, libc::WNOHANG | WALL) };
-        if r == pid {
-            return Ok(status);
-        }
-        if r == -1 {
-            let e = errno_actual();
-            if e == libc::EINTR {
-                continue;
+        // La espera la hace la FRONTERA (`esperar_hijo`): usa `__WALL`, que
+        // es lo que hace falta para ver el stop de un proceso al que se ha
+        // hecho `PTRACE_ATTACH` (no es un hijo real del inyector) ⇒ sin él
+        // devolvía 0 sin más y el inyector acababa con "el proceso N no se ha
+        // parado en 15000 ms" con el proceso **bien** parado.
+        match crate::sys::esperar_hijo(pid, true) {
+            Ok(Some((_pid, status))) => return Ok(status),
+            Ok(None) => {} // todavía no ha parado (`WNOHANG`)
+            Err(e) => {
+                let errno = e.causa().and_then(|c| c.raw_os_error()).unwrap_or(0);
+                if errno == libc::EINTR {
+                    continue;
+                }
+                return Err(format!("waitpid({}) falló: {}", pid, texto_errno(errno)));
             }
-            return Err(format!("waitpid({}) falló: {}", pid, texto_errno(e)));
         }
         if Instant::now() >= limite {
             return Err(format!(
