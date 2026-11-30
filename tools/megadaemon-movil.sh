@@ -58,7 +58,11 @@ RAW=https://raw.githubusercontent.com/boolforge/megadaemon/main
 
 TOKEN=""
 LOCAL=""
-TIMEOUT=45
+# MEDIDO (2026-11-30, movil): con 45 s el instalador se cansaba antes de que
+# el tunel levantara (el movil tarda en arrancar el stack) => decia "el movil
+# NO es alcanzable todavia" y relanzaba el stack de mas (la 7a vuelta del
+# jefe tardo 12 minutos).  El propio instalador usa 120 s por defecto.
+TIMEOUT=120
 GUARDIAN=1
 MODO=todo
 SIN_INSTALAR=0
