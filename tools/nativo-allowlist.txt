@@ -49,10 +49,12 @@ tools/acceptance_release.sh|146|queda|infraestructura del CI (no se instala en e
 tools/agente-entrega.sh|30|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/agy_harness/launch_ls.sh|232|queda|arnes/fixture de desarrollo (no se instala en el movil).
 tools/agy_install_token.sh|102|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/build-forense.sh|183|queda|infraestructura del CI (no se instala en el movil).
 tools/build-mddoctor.sh|136|queda|infraestructura del CI (no se instala en el movil).
 tools/build-queue.sh|158|queda|infraestructura del CI (no se instala en el movil).
 tools/build.sh|71|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/build_arm64_md_backup.sh|24|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/check-nativo.sh|153|queda|gate de nativizacion (este script).
 tools/check-sintaxis.sh|89|queda|infraestructura del CI (no se instala en el movil).
 tools/ci-suite.sh|242|queda|infraestructura del CI (no se instala en el movil).
 tools/compilar-demangle-rust.sh|58|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
@@ -65,6 +67,7 @@ tools/estado.sh|133|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del p
 tools/extraer-ghidra-script.sh|27|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/git-commit-retry.sh|15|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/guardia-compilacion.sh|148|queda|infraestructura del CI (no se instala en el movil).
+tools/integrar-frente.sh|181|queda|integrador de los frentes de nativizacion (el root es el unico integrador).
 tools/kernel_backup_drive.sh|113|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/levantar_instancia.sh|169|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/limpieza-emergencia-movil.sh|42|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
@@ -107,8 +110,7 @@ tools/test-oneliner-casos-h.sh|336|queda|banco/arnes: falsifica el movil (tiene 
 tools/test-oneliner.sh|1423|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/test-renovar-drive.sh|642|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/verificar-arm64.sh|180|queda|infraestructura del CI (no se instala en el movil).
+tools/verificar-commit.sh|114|queda|infraestructura del CI (no se instala en el movil).
 tools/verificar-movil-dentro.sh|523|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/verificar-movil.sh|69|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/verify_canal.sh|228|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/check-nativo.sh|153|queda|gate de nativizacion (este script).
-tools/integrar-frente.sh|181|queda|integrador de los frentes de nativizacion (el root es el unico integrador).
