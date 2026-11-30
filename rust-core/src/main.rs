@@ -598,6 +598,105 @@ fn main() {
             std::process::exit(rc);
         }
 
+        // v17 — EL TOOLING DEL PC, en NATIVO (frentes 5 y 6).
+        //   megadaemon-core pc <recuperar|instalar|finalizar|conectar|relay|rom|backup> [args]
+        //
+        // Esto sustituye a los guiones `deploy/phone-recover.sh`,
+        // `deploy/phone-recover-from-pc.sh`, `deploy/phone_finalize.sh`,
+        // `deploy/install-phone.sh`, `deploy/mdo.sh`, `deploy/megadaemon-connect.sh`,
+        // `deploy/relay-pc.sh`, `deploy/rom_migrate.sh` y `deploy/backup_phone.sh`.
+        //
+        // MEDIDO: el transporte real es el cliente ADB NATIVO (`crate::pc::MovilAdb`
+        // sobre `crate::adb_client`): no se invoca el binario `adb` de
+        // platform-tools, que era lo que uninstallaba el `adb` de al lado.
+        "pc" => {
+            let sub = args.get(2).cloned().unwrap_or_else(|| "ayuda".to_string());
+            // `--timeout <seg>` (por defecto 20).
+            let timeout = std::time::Duration::from_secs(
+                args.get(3)
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .unwrap_or(20),
+            );
+            // El servidor ADB local (127.0.0.1:5037) con el serie que
+            // diga `ANDROID_SERIAL`; si no hay ninguno, el propio decide.
+            let serie = std::env::var("ANDROID_SERIAL").unwrap_or_default();
+            let mut movil =
+                megadaemon_core::pc::MovilAdb::nuevo_servidor("127.0.0.1:5037", &serie, timeout);
+            let mut web = megadaemon_core::pc::web::WebUreq::nuevo();
+
+            let informe = match sub.as_str() {
+                "recuperar" => {
+                    let o = megadaemon_core::pc::recuperar::Opciones::default();
+                    megadaemon_core::pc::recuperar::recuperar(&mut movil, &mut web, &o)
+                }
+                "instalar" => {
+                    let mut o = megadaemon_core::pc::instalar::Opciones::default();
+                    o.modo = megadaemon_core::pc::instalar::Modo::Instalar;
+                    megadaemon_core::pc::instalar::instalar(&mut movil, &o)
+                }
+                "finalizar" => {
+                    let mut o = megadaemon_core::pc::instalar::Opciones::default();
+                    o.modo = megadaemon_core::pc::instalar::Modo::Finalizar;
+                    megadaemon_core::pc::instalar::finalizar(&mut movil, &mut web, &o)
+                }
+                "conectar" => {
+                    let o = megadaemon_core::pc::conectar::Opciones::default();
+                    match args.get(4).map(|s| s.as_str()).unwrap_or("listar") {
+                        "listar" => megadaemon_core::pc::conectar::listar_herramientas(&mut web, &o),
+                        "doctor" => megadaemon_core::pc::conectar::doctor(&mut web, &o),
+                        "llamar" => {
+                            let nombre = args.get(5).map(|s| s.as_str()).unwrap_or("");
+                            let argumentos: serde_json::Value = args
+                                .get(6)
+                                .and_then(|s| serde_json::from_str(s).ok())
+                                .unwrap_or_else(|| serde_json::json!({}));
+                            megadaemon_core::pc::conectar::llamar_herramienta(
+                                &mut web, &o, nombre, argumentos,
+                            )
+                        }
+                        otro => {
+                            let mut inf = megadaemon_core::pc::Informe::nuevo(format!(
+                                "MEGADAEMON · conectar {otro}: uso=listar|doctor|llamar <tool> [json]"
+                            ));
+                            inf.ok = false;
+                            inf
+                        }
+                    }
+                }
+                "relay" => {
+                    let o = megadaemon_core::pc::relay::Opciones::default();
+                    let mut beacon = megadaemon_core::pc::relay::BeaconLan::default();
+                    megadaemon_core::pc::relay::relay(&mut web, &mut beacon, &o)
+                }
+                "rom" => {
+                    let o = megadaemon_core::pc::rom::Opciones::default();
+                    megadaemon_core::pc::rom::migrar_rom(&mut movil, &o)
+                }
+                "backup" => {
+                    let o = megadaemon_core::pc::backup::Opciones::default();
+                    megadaemon_core::pc::backup::respaldar(&mut web, &o)
+                }
+                otro => {
+                    let mut inf = megadaemon_core::pc::Informe::nuevo(format!(
+                        "MEGADAEMON · pc {otro}: uso=recuperar|instalar|finalizar|conectar|relay|rom|backup"
+                    ));
+                    inf.ok = false;
+                    inf
+                }
+            };
+            // El informe en texto para el humano; con `--json`, tambien el
+            // JSON para el agente.
+            print!("{}", informe.texto());
+            if args.iter().any(|a| a.as_str() == "--json") {
+                if let Ok(txt) = serde_json::to_string_pretty(&informe) {
+                    println!("{txt}");
+                }
+            }
+            if !informe.ok {
+                std::process::exit(1);
+            }
+        }
+
         // v17 — Telemetría a Drive (nativa, sin curl: el móvil no lo tiene).
         //   megadaemon-core telemetria [estado|publicar|conexion|listo|sonda <url>|artefacto <ruta>]
         "telemetria" => {
