@@ -887,6 +887,45 @@ pub fn tool_definitions() -> Value {
                 }
             },
             {
+                "name": "mantenimiento",
+                "description": "PLANO DE CONTROL DEL MOVIL (directiva del jefe 2026-11-30): actualizar, verificar, reparar, restaurar y recuperar el sistema, todo desde la web o desde aqui. Acciones: estado (el parte consolidado, no toca el disco) | comprobar (hay version nueva?) | actualizar (instala la version nueva y reinicia el daemon) | verificar (el entorno y los ficheros del stack) | reparar (arregla lo que se pueda) | restaurar (un fichero o un arbol desde un backup, verificado por SHA-256) | recuperar (levanta el tunel si lo tiro el watchdog) | instalar (reinstala el stack) | selftest (la prueba de humo del instalador). Todo es NATIVO (sin shell) y cada accion es idempotente.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "accion": {
+                            "type": "string",
+                            "description": "estado | comprobar | actualizar | verificar | reparar | restaurar | restaurar_arbol | recuperar | instalar | selftest",
+                            "default": "estado"
+                        },
+                        "origen": {
+                            "type": "string",
+                            "description": "(restaurar) el fichero de origen dentro del backup"
+                        },
+                        "destino": {
+                            "type": "string",
+                            "description": "(restaurar/restaurar_arbol) donde debe quedar el fichero o el arbol"
+                        },
+                        "backup": {
+                            "type": "string",
+                            "description": "(restaurar_arbol) la carpeta del backup"
+                        },
+                        "sha": {
+                            "type": "string",
+                            "description": "(restaurar) el SHA-256 esperado del origen: si no coincide, NO se restaura"
+                        },
+                        "manifiesto": {
+                            "type": "string",
+                            "description": "(restaurar_arbol) fichero con el manifiesto ruta->SHA-256; si se omite, se calcula sobre el backup"
+                        },
+                        "simular": {
+                            "type": "boolean",
+                            "description": "(instalar) no tocar nada: decir que se haria",
+                            "default": false
+                        }
+                    }
+                }
+            },
+            {
                 "name": "diagnostico",
                 "description": "DIAGNOSTICO AUTOMATICO: el nodo recoge su estado completo (procesos, puertos, /health, stack autocontenido, binario y su SHA-256, energia, red, log del supervisor y NDJSON del shim) y lo publica en Drive (MegaDaemon/diagnostico/<nodo>/). El root lo lee desde el sandbox, sin ADB y sin que nadie tenga que pegar texto. Acciones: recoger (solo lee) | publicar (sube el informe a Drive).",
                 "inputSchema": {
@@ -1749,6 +1788,13 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let v = crate::autorreparacion::tool_dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
+        // PLANO DE CONTROL DEL MOVIL (actualizar/verificar/reparar/restaurar/
+        // recuperar) — el mismo dispatcher que sirve el cockpit en
+        // `/api/mantenimiento` ⇒ una sola implementación, dos puertas.
+        "mantenimiento" => {
+            let v = crate::mantenimiento::dispatch(args);
+            json!({ "content": [{ "type": "text", "text": v.to_string() }] })
+        }
         // Stack autocontenido: el daemon lleva dentro el supervisor, el
         // keeper, los scripts de Antigravity y la Web UI, y los reconcilia.
         // MEDIDO (2026-11-25): sin esto, el movil se rompia al actualizar
@@ -1756,7 +1802,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         // Diagnostico automatico: el nodo publica su estado en Drive y el
         // root lo lee desde el sandbox (sin ADB, sin pegar texto).
         "diagnostico" => {
-            let accion = args.get("accion").and_then(|v| v.as_str()).unwrap_or("recoger");
+            let accion = args
+                .get("accion")
+                .and_then(|v| v.as_str())
+                .unwrap_or("recoger");
             let v = match accion {
                 "publicar" | "publish" => match crate::diagnostico::publicar() {
                     Ok(v) => v,
@@ -2950,7 +2999,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let base = crate::plugin_data::raiz();
             let action = {
                 let a = s("action");
-                if a.is_empty() { "listar".to_string() } else { a }
+                if a.is_empty() {
+                    "listar".to_string()
+                } else {
+                    a
+                }
             };
             let identidad = s("identidad");
             let nombre = s("nombre");
@@ -2986,7 +3039,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     if nombre.is_empty() {
                         return Err("falta 'nombre'".to_string());
                     }
-                    let ruta = crate::plugin_data::escribir(&base, &identidad, &nombre, contenido.as_bytes())?;
+                    let ruta = crate::plugin_data::escribir(
+                        &base,
+                        &identidad,
+                        &nombre,
+                        contenido.as_bytes(),
+                    )?;
                     Ok(json!({ "ok": true, "ruta": ruta.display().to_string() }))
                 })(),
                 "leer" | "read" => (|| -> Result<Value, String> {
@@ -3009,8 +3067,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 otro => Err(format!("acción desconocida: {}", otro)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "cache_keepalive" => {
@@ -3018,7 +3080,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             // prefijo cacheable y si el caché sigue vivo.
             let action = {
                 let a = s("action");
-                if a.is_empty() { "prefijo".to_string() } else { a }
+                if a.is_empty() {
+                    "prefijo".to_string()
+                } else {
+                    a
+                }
             };
             let spec = s("entradas");
             let ahora_s = args.get("ahora_s").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -3056,21 +3122,33 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 otro => Err(format!("acción desconocida: {}", otro)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "compaction_epoch" => {
             // Compactación por época, sin borrar (patrón 4).
             let action = {
                 let a = s("action");
-                if a.is_empty() { "epochs".to_string() } else { a }
+                if a.is_empty() {
+                    "epochs".to_string()
+                } else {
+                    a
+                }
             };
             let session_id = s("session_id");
             let resumen = s("resumen");
             let epoch = args.get("epoch").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
             let res: Result<Value, String> = (|| -> Result<Value, String> {
-                let sid = if session_id.is_empty() { "sesion".to_string() } else { session_id.clone() };
+                let sid = if session_id.is_empty() {
+                    "sesion".to_string()
+                } else {
+                    session_id.clone()
+                };
                 let mut h = crate::compaction_epoch::Historial::nuevo(sid);
                 if let Some(ms) = args.get("mensajes").and_then(|v| v.as_array()) {
                     for m in ms {
@@ -3137,15 +3215,23 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
             })();
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "acp_transport" => {
             // Transporte JSON-RPC 2.0 de ACP (patrón de protocol.rs).
             let action = {
                 let a = s("action");
-                if a.is_empty() { "parsear".to_string() } else { a }
+                if a.is_empty() {
+                    "parsear".to_string()
+                } else {
+                    a
+                }
             };
             let linea = s("linea");
             let metodo = s("metodo");
@@ -3154,9 +3240,15 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     match crate::protocol_acp::transport::parsear(&linea) {
                         Ok(e) => {
                             let tipo = match e {
-                                crate::protocol_acp::transport::Entrada::Solicitud(_) => "solicitud",
-                                crate::protocol_acp::transport::Entrada::Notificacion(_) => "notificacion",
-                                crate::protocol_acp::transport::Entrada::Respuesta(_) => "respuesta",
+                                crate::protocol_acp::transport::Entrada::Solicitud(_) => {
+                                    "solicitud"
+                                }
+                                crate::protocol_acp::transport::Entrada::Notificacion(_) => {
+                                    "notificacion"
+                                }
+                                crate::protocol_acp::transport::Entrada::Respuesta(_) => {
+                                    "respuesta"
+                                }
                             };
                             Ok(json!({
                                 "ok": true,
@@ -3185,15 +3277,23 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 otro => Err(format!("acción desconocida: {}", otro)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "acp_sesion" => {
             // Ciclo de vida de sesión ACP.
             let action = {
                 let a = s("action");
-                if a.is_empty() { "listar".to_string() } else { a }
+                if a.is_empty() {
+                    "listar".to_string()
+                } else {
+                    a
+                }
             };
             let session_id = s("session_id");
             let cwd = s("cwd");
@@ -3257,15 +3357,23 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 })
             })();
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "acp_permisos" => {
             // mdaemon/policy/evaluate y mdaemon/sandbox/describe.
             let action = {
                 let a = s("action");
-                if a.is_empty() { "describir".to_string() } else { a }
+                if a.is_empty() {
+                    "describir".to_string()
+                } else {
+                    a
+                }
             };
             let tool = s("tool");
             let caller = s("caller");
@@ -3283,7 +3391,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     };
                     let ctx = crate::tool_policy::ToolContext::for_agent(
                         root,
-                        if caller.is_empty() { "acp-mcp".to_string() } else { caller.clone() },
+                        if caller.is_empty() {
+                            "acp-mcp".to_string()
+                        } else {
+                            caller.clone()
+                        },
                         false,
                     );
                     let v = crate::protocol_acp::permisos::evaluar(&ctx, &tool, &args, None);
@@ -3296,8 +3408,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 otro => Err(format!("acción desconocida: {}", otro)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "drive_tubo" => {
@@ -3305,7 +3421,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let st = crate::cockpit_server::state_dir();
             let action = {
                 let a = s("action");
-                if a.is_empty() { "listar".to_string() } else { a }
+                if a.is_empty() {
+                    "listar".to_string()
+                } else {
+                    a
+                }
             };
             let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(200) as usize;
             let carpeta = s("carpeta");
@@ -3322,8 +3442,16 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             // brazo es una closure que SI devuelve `Result<Value, String>`.
             let cid_de = || -> Result<String, String> {
                 crate::drive_tube::resolver_carpeta(
-                    if carpeta.is_empty() { crate::drive_tube::CARPETA_POR_DEFECTO } else { &carpeta },
-                    if folder_id.is_empty() { None } else { Some(&folder_id) },
+                    if carpeta.is_empty() {
+                        crate::drive_tube::CARPETA_POR_DEFECTO
+                    } else {
+                        &carpeta
+                    },
+                    if folder_id.is_empty() {
+                        None
+                    } else {
+                        Some(&folder_id)
+                    },
                     Some(&st),
                 )
             };
@@ -3343,7 +3471,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     let cid = cid_de()?;
                     crate::drive_tube::subir(
                         &ruta,
-                        if nombre.is_empty() { None } else { Some(&nombre) },
+                        if nombre.is_empty() {
+                            None
+                        } else {
+                            Some(&nombre)
+                        },
                         &cid,
                         Some(&st),
                     )
@@ -3363,9 +3495,21 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     } else {
                         crate::drive_tube::tubo(
                             &ruta,
-                            if nombre.is_empty() { None } else { Some(&nombre) },
-                            if carpeta.is_empty() { None } else { Some(&carpeta) },
-                            if folder_id.is_empty() { None } else { Some(&folder_id) },
+                            if nombre.is_empty() {
+                                None
+                            } else {
+                                Some(&nombre)
+                            },
+                            if carpeta.is_empty() {
+                                None
+                            } else {
+                                Some(&carpeta)
+                            },
+                            if folder_id.is_empty() {
+                                None
+                            } else {
+                                Some(&folder_id)
+                            },
                             borrar,
                             Some(&st),
                         )
@@ -3374,8 +3518,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 _ => Err(format!("accion '{}' desconocida", action)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "drive_vfs" => {

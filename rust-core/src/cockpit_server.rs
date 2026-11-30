@@ -5,11 +5,10 @@
 //! Rizin 0.9.1, Frida DBI, Exynos 2100 NPU/CV, Memory Freezer, and 9-Project Unifier.
 
 use crate::{
-    api_key,
-    bindiff, binwalk_die, cfg_lifter, cirx_rtl, crypto_scan, deobfuscate, disasm, entropy,
-    freezer, frida_dbi, hw_mapper, kaitai_imhex, npu_bridge, npu_cv, pattern, pointers, providers,
-    rea_assistant, rom_locator, seere_v11, shm, snapshot, tile_vram, unifier, power_policy,
-    accelerator_policy, npu_nnapi, mcp_server, peers, sync, sync_web,
+    accelerator_policy, api_key, bindiff, binwalk_die, cfg_lifter, cirx_rtl, crypto_scan,
+    deobfuscate, disasm, entropy, freezer, frida_dbi, hw_mapper, kaitai_imhex, mcp_server,
+    npu_bridge, npu_cv, npu_nnapi, pattern, peers, pointers, power_policy, providers,
+    rea_assistant, rom_locator, seere_v11, shm, snapshot, sync, sync_web, tile_vram, unifier,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -186,7 +185,9 @@ fn auth_ok(headers: &str) -> bool {
 fn host_is_loopback(headers: &str) -> bool {
     for line in headers.lines() {
         let low = line.to_ascii_lowercase();
-        let Some(rest) = low.strip_prefix("host:") else { continue };
+        let Some(rest) = low.strip_prefix("host:") else {
+            continue;
+        };
         let mut h = rest.trim();
         if let Some(inner) = h.strip_prefix('[') {
             h = inner.split(']').next().unwrap_or("").trim();
@@ -265,17 +266,25 @@ fn requires_auth(path: &str, _method: &str, local_browser: bool) -> bool {
     // estilos.  Los DATOS de la v2 (`/api/v2/*`) siguen protegidos.
     // v15 (W1): la página, su CSS y `/channel.json` (público, payload
     // mínimo: URLs del canal + ts; ni credenciales ni IP ni pids).
-    if path == "/" || path == "/index.html" || path == "/v2" || path == "/ui"
-        || path == "/legacy" || path == "/v1"
+    if path == "/"
+        || path == "/index.html"
+        || path == "/v2"
+        || path == "/ui"
+        || path == "/legacy"
+        || path == "/v1"
         || path == "/webui_v2.css"
-        || path == "/agy" || path == "/antigravity"
+        || path == "/agy"
+        || path == "/antigravity"
         || path == "/channel.json"
     {
         return false;
     }
     // Los endpoints de monitorización son de SÓLO LECTURA: no exigen el
     // token de sesión local (el control de acceso remoto es la API key).
-    if matches!(path, "/health" | "/api/health" | "/metrics" | "/api/metrics") {
+    if matches!(
+        path,
+        "/health" | "/api/health" | "/metrics" | "/api/metrics"
+    ) {
         return false;
     }
     // v14 (UI-16 · CRÍTICA): el intercambio API key → token de sesión NO puede
@@ -362,7 +371,11 @@ pub fn resolve_template_v2() -> Option<String> {
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            cands.push(dir.join("../../web/cockpit_v2.html").to_string_lossy().into());
+            cands.push(
+                dir.join("../../web/cockpit_v2.html")
+                    .to_string_lossy()
+                    .into(),
+            );
             cands.push(dir.join("../web/cockpit_v2.html").to_string_lossy().into());
             cands.push(dir.join("web/cockpit_v2.html").to_string_lossy().into());
         }
@@ -397,7 +410,9 @@ pub const EMBEDDED_ANTIGRAVITY_HTML: &str = include_str!("../../web/cockpit_anti
 /// Ruta del template de la UI de Antigravity en disco (para poder actualizarla
 /// sin recompilar, como se hace con la V2).
 pub fn antigravity_html_path(base: &str) -> PathBuf {
-    PathBuf::from(base).join("web").join("cockpit_antigravity.html")
+    PathBuf::from(base)
+        .join("web")
+        .join("cockpit_antigravity.html")
 }
 
 /// Ruta del template de la UI LEGACY (v1), que se sirve en `/legacy`.
@@ -411,9 +426,21 @@ pub fn resolve_template() -> Option<String> {
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            cands.push(dir.join("../../web/cockpit_template.html").to_string_lossy().into());
-            cands.push(dir.join("../web/cockpit_template.html").to_string_lossy().into());
-            cands.push(dir.join("web/cockpit_template.html").to_string_lossy().into());
+            cands.push(
+                dir.join("../../web/cockpit_template.html")
+                    .to_string_lossy()
+                    .into(),
+            );
+            cands.push(
+                dir.join("../web/cockpit_template.html")
+                    .to_string_lossy()
+                    .into(),
+            );
+            cands.push(
+                dir.join("web/cockpit_template.html")
+                    .to_string_lossy()
+                    .into(),
+            );
         }
     }
     cands.push("web/cockpit_template.html".to_string());
@@ -682,7 +709,10 @@ fn ensure_live_shm(platform: &str) {
     buf[24..26].copy_from_slice(&24u16.to_le_bytes());
     buf[26..28].copy_from_slice(&1u16.to_le_bytes());
 
-    let tag = format!("MEGADAEMON ZENITH 13.0 // {} // LIVE SHM\0", platform.to_uppercase());
+    let tag = format!(
+        "MEGADAEMON ZENITH 13.0 // {} // LIVE SHM\0",
+        platform.to_uppercase()
+    );
     let tag_b = tag.as_bytes();
     buf[32..32 + tag_b.len()].copy_from_slice(tag_b);
 
@@ -888,7 +918,10 @@ pub fn antigravity_linea_estado() -> (String, Value) {
     let l1 = if llm["vivo"].as_bool().unwrap_or(false) {
         "LLM local OK".to_string()
     } else {
-        format!("LLM local CAIDO ({})", llm["direccion"].as_str().unwrap_or("?"))
+        format!(
+            "LLM local CAIDO ({})",
+            llm["direccion"].as_str().unwrap_or("?")
+        )
     };
     let l2 = if en_pausa.is_empty() {
         "cuota OK".to_string()
@@ -1195,9 +1228,15 @@ fn system_load() -> Value {
         let mut avail = None;
         for l in mi.lines() {
             if l.starts_with("MemTotal:") {
-                total = l.split_whitespace().nth(1).and_then(|v| v.parse::<u64>().ok());
+                total = l
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|v| v.parse::<u64>().ok());
             } else if l.starts_with("MemAvailable:") {
-                avail = l.split_whitespace().nth(1).and_then(|v| v.parse::<u64>().ok());
+                avail = l
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|v| v.parse::<u64>().ok());
             }
         }
         if let (Some(t), Some(a)) = (total, avail) {
@@ -1220,8 +1259,7 @@ fn system_load() -> Value {
 /// Techo de clientes concurrentes del cockpit (protege la RAM del móvil).
 const MAX_CLIENT_THREADS: usize = 64;
 /// Clientes concurrentes en curso.
-static ACTIVE_CLIENTS: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
+static ACTIVE_CLIENTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Respuesta que se envía cuando un handler hace panic.
 ///
@@ -1338,7 +1376,11 @@ fn handle_client(mut stream: TcpStream) {
     // CORS: sólo se refleja el Origin si está permitido (nunca `*`).
     let cors_ok = cors_allowed(&origin, &host);
     CORS_ORIGIN.with(|c| {
-        *c.borrow_mut() = if cors_ok { origin.clone() } else { String::new() };
+        *c.borrow_mut() = if cors_ok {
+            origin.clone()
+        } else {
+            String::new()
+        };
     });
 
     // Cap single HTTP body at 100 MB (allows large .7z, .exe, .apk, .iso uploads cleanly)
@@ -1363,8 +1405,7 @@ fn handle_client(mut stream: TcpStream) {
     // respondía 502 con "'contents' debe ser una lista" y el LS reintentaba
     // 9 veces ("Model unavailable, retrying in 13s").
     let chunked = cabeceras_peticion.iter().any(|(k, v)| {
-        k.eq_ignore_ascii_case("transfer-encoding")
-            && v.to_ascii_lowercase().contains("chunked")
+        k.eq_ignore_ascii_case("transfer-encoding") && v.to_ascii_lowercase().contains("chunked")
     });
 
     // El cuerpo decodificado (sólo se usa en la ruta chunked).
@@ -1469,7 +1510,8 @@ fn handle_client(mut stream: TcpStream) {
     // (`https://<dominio>/channel.json`) para que el sandbox redescubra el
     // canal **sin que el móvil necesite un PAT de GitHub** (ninguna
     // credencial de escritura en el dispositivo).
-    let is_public_page = path == "/" || path == "/index.html"
+    let is_public_page = path == "/"
+        || path == "/index.html"
         || path == "/v2"
         || path == "/ui"
         || path == "/webui_v2.css"
@@ -1506,7 +1548,8 @@ fn handle_client(mut stream: TcpStream) {
     ) {
         api_key::Decision::Allow => {}
         api_key::Decision::Unauthorized
-            if is_public_page || is_public_probe || local_browser || body_key_ok => {
+            if is_public_page || is_public_probe || local_browser || body_key_ok =>
+        {
             // Se permite la página/sonda; el resto de endpoints siguen protegidos.
             REQ_REJECTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
@@ -1541,10 +1584,8 @@ fn handle_client(mut stream: TcpStream) {
                 )
             );
             // I-08: el 403 dice si el problema es TU credencial (no el movil).
-            let body = api_key::forbidden_body(
-                &state_dir(),
-                api_key::extract_key(&header_str).as_deref(),
-            );
+            let body =
+                api_key::forbidden_body(&state_dir(), api_key::extract_key(&header_str).as_deref());
             send_http_response(&mut stream, 403, "application/json", body.as_bytes());
             return;
         }
@@ -1577,12 +1618,7 @@ fn handle_client(mut stream: TcpStream) {
         // v15 (A-18): el 403 nombra el `state_dir` efectivo y, si el daemon no
         // tiene ninguna key configurada, lo dice con la ruta exacta.
         let body_s = api_key::token_required_body(&state_dir());
-        send_http_response(
-            &mut stream,
-            403,
-            "application/json",
-            body_s.as_bytes(),
-        );
+        send_http_response(&mut stream, 403, "application/json", body_s.as_bytes());
         return;
     }
 
@@ -1636,11 +1672,11 @@ fn handle_client(mut stream: TcpStream) {
             // El fichero en disco manda sobre el embebido (igual que la V2):
             // actualizar la UI no exige recompilar.
             "/agy" | "/antigravity" => {
-                let (html, from_disk) =
-                    match fs::read_to_string(antigravity_html_path(&base_dir())) {
-                        Ok(h) => (h, true),
-                        Err(_) => (EMBEDDED_ANTIGRAVITY_HTML.to_string(), false),
-                    };
+                let (html, from_disk) = match fs::read_to_string(antigravity_html_path(&base_dir()))
+                {
+                    Ok(h) => (h, true),
+                    Err(_) => (EMBEDDED_ANTIGRAVITY_HTML.to_string(), false),
+                };
                 // Mismo tratamiento que "/v2": al navegador LOCAL del
                 // dispositivo se le incrusta el token de sesión; la página
                 // PÚBLICA (túnel, LAN) no lo lleva (si lo llevara, cualquiera
@@ -1775,10 +1811,7 @@ fn handle_client(mut stream: TcpStream) {
                 let html = resolve_template_v2()
                     .and_then(|p| fs::read(&p).ok())
                     .or_else(|| Some(EMBEDDED_V2_HTML.as_bytes().to_vec()))
-                    .or_else(|| {
-                        resolve_template()
-                            .and_then(|p| fs::read(&p).ok())
-                    })
+                    .or_else(|| resolve_template().and_then(|p| fs::read(&p).ok()))
                     .unwrap_or_else(|| b"<html><body>UI no disponible</body></html>".to_vec());
                 // BUG v13.4 (AUDIT-WEB-06 · SEGURIDAD): la página pública
                 // llevaba el token de sesión INCRUSTADO.  Con `GET /` público
@@ -1898,6 +1931,24 @@ fn handle_client(mut stream: TcpStream) {
                 let v = crate::autorreparacion::tool_dispatch(&cuerpo);
                 send_json(&mut stream, &v);
             }
+            "/api/mantenimiento" => {
+                // PLANO DE CONTROL DEL MÓVIL por web (directiva del jefe,
+                // 2026-11-30): actualizar, verificar, reparar, restaurar y
+                // recuperar el sistema **desde el navegador**.
+                //   GET  -> el parte consolidado (no toca el disco).
+                //   POST -> {"accion": "<accion>", ...params} (ver
+                //           crate::mantenimiento::ACCIONES).
+                // MEDIDO: la ruta `/api/reparar` y `/api/autorreparar` siguen
+                // vivas (NO se quita ninguna capacidad); esto es el plano
+                // nuevo, que además cubre actualizar/restaurar/recuperar.
+                let cuerpo: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
+                let v = if method == "GET" && cuerpo.is_null() {
+                    crate::mantenimiento::estado(&crate::movil::Config::desde_entorno())
+                } else {
+                    crate::mantenimiento::dispatch(&cuerpo)
+                };
+                send_json(&mut stream, &v);
+            }
             "/api/resonance" => {
                 // El tablón p2p (Drive): qué sabe el enjambre ahora mismo.
                 let state = crate::cockpit_server::state_dir();
@@ -1954,7 +2005,8 @@ fn handle_client(mut stream: TcpStream) {
                         Some(conv_id.as_str())
                     }),
                     "detail" => crate::antigravity_sessions::detalle_sesion(&conv_id, tail),
-                    "log" => crate::antigravity_sessions::daemon_log(tail).map(|lines| json!({ "lines": lines })),
+                    "log" => crate::antigravity_sessions::daemon_log(tail)
+                        .map(|lines| json!({ "lines": lines })),
                     "tasks" => crate::antigravity_sessions::tareas_daemon(),
                     "tokens" => Ok(crate::antigravity_sessions::tokens_y_modelo(&conv_id)),
                     "correlacion" => crate::antigravity_sessions::correlacion_shim(tail),
@@ -1962,8 +2014,14 @@ fn handle_client(mut stream: TcpStream) {
                         .map(|x| serde_json::to_value(x).unwrap_or(Value::Null)),
                 };
                 match res {
-                    Ok(v) => send_json(&mut stream, &json!({ "ok": true, "accion": accion, "data": v })),
-                    Err(e) => send_json(&mut stream, &json!({ "ok": false, "accion": accion, "error": e })),
+                    Ok(v) => send_json(
+                        &mut stream,
+                        &json!({ "ok": true, "accion": accion, "data": v }),
+                    ),
+                    Err(e) => send_json(
+                        &mut stream,
+                        &json!({ "ok": false, "accion": accion, "error": e }),
+                    ),
                 }
             }
             // ── COCKPIT DE ANTIGRAVITY: la UI NUESTRA (no la de ellos) ──
@@ -2012,9 +2070,7 @@ fn handle_client(mut stream: TcpStream) {
             // ESTE servidor, el selector de la IDE puede pintar los modelos
             // del vault de MegaDaemon (MiniMax incluido) en vez de los de
             // Google.  NO VERIFICADO en el móvil (aún sin daemon).
-            "/v1/models" => {
-                send_json(&mut stream, &crate::antigravity_gateway::models_openai())
-            }
+            "/v1/models" => send_json(&mut stream, &crate::antigravity_gateway::models_openai()),
             "/v1internal:listModels" | "/v1beta/models" => {
                 send_json(&mut stream, &crate::antigravity_gateway::models_gemini())
             }
@@ -2093,14 +2149,12 @@ fn handle_client(mut stream: TcpStream) {
                     cuerpo: String::from_utf8_lossy(body_slice).to_string(),
                 };
                 match crate::agyshim::proxy(&peticion) {
-                    Ok(r) => {
-                        send_http_response(
-                            &mut stream,
-                            r.status,
-                            &r.content_type,
-                            r.cuerpo.as_bytes(),
-                        )
-                    }
+                    Ok(r) => send_http_response(
+                        &mut stream,
+                        r.status,
+                        &r.content_type,
+                        r.cuerpo.as_bytes(),
+                    ),
                     Err(e) => send_json(
                         &mut stream,
                         &json!({
@@ -2261,8 +2315,10 @@ fn handle_client(mut stream: TcpStream) {
                 let mut m = system_load();
                 m["uptime_sec"] = json!(uptime_secs());
                 m["requests_total"] = json!(REQ_TOTAL.load(std::sync::atomic::Ordering::Relaxed));
-                m["requests_rejected"] = json!(REQ_REJECTED.load(std::sync::atomic::Ordering::Relaxed));
-                m["requests_rate_limited"] = json!(REQ_RATE_LIMITED.load(std::sync::atomic::Ordering::Relaxed));
+                m["requests_rejected"] =
+                    json!(REQ_REJECTED.load(std::sync::atomic::Ordering::Relaxed));
+                m["requests_rate_limited"] =
+                    json!(REQ_RATE_LIMITED.load(std::sync::atomic::Ordering::Relaxed));
                 m["api_key_active"] = json!(cfg.enabled);
                 m["version"] = json!(env!("CARGO_PKG_VERSION"));
                 m["build"] = crate::self_update::build_info();
@@ -2331,8 +2387,10 @@ fn handle_client(mut stream: TcpStream) {
                         // arriba ni duplicar un import si otro carril lo
                         // anade al fichero.
                         use crate::service_bus::Prober as _;
-                        let mut probe_target =
-                            crate::service_bus::ServiceEntry::new("mcp", crate::service_bus::ServiceKind::McpServer);
+                        let mut probe_target = crate::service_bus::ServiceEntry::new(
+                            "mcp",
+                            crate::service_bus::ServiceKind::McpServer,
+                        );
                         probe_target.endpoint = mcp_endpoint.to_string();
                         crate::service_bus::TcpProber::default().probe(&probe_target)
                     };
@@ -2389,22 +2447,25 @@ fn handle_client(mut stream: TcpStream) {
             }
             "/api/power" => {
                 let (st, pol) = power_policy::current_policy();
-                send_json(&mut stream, &json!({
-                    "policy": pol.name,
-                    "max_turns": pol.max_turns,
-                    "prefer_local": pol.prefer_local,
-                    "allow_heavy": pol.allow_heavy,
-                    "max_tokens": pol.max_tokens,
-                    "reason": pol.reason,
-                    "charging": st.charging,
-                    "battery_pct": st.capacity_pct,
-                    "battery_temp_c": st.battery_temp_c,
-                    "cpu_temp_c": st.cpu_temp_c,
-                    "thermal_hot": st.thermal_hot,
-                    "system_power_save": st.system_power_save,
-                    "governor": st.governor,
-                    "usb_plugged": st.usb_plugged
-                }));
+                send_json(
+                    &mut stream,
+                    &json!({
+                        "policy": pol.name,
+                        "max_turns": pol.max_turns,
+                        "prefer_local": pol.prefer_local,
+                        "allow_heavy": pol.allow_heavy,
+                        "max_tokens": pol.max_tokens,
+                        "reason": pol.reason,
+                        "charging": st.charging,
+                        "battery_pct": st.capacity_pct,
+                        "battery_temp_c": st.battery_temp_c,
+                        "cpu_temp_c": st.cpu_temp_c,
+                        "thermal_hot": st.thermal_hot,
+                        "system_power_save": st.system_power_save,
+                        "governor": st.governor,
+                        "usb_plugged": st.usb_plugged
+                    }),
+                );
             }
             // Sonda de VIVENCIA minima y SIN autenticacion.
             //
@@ -2417,13 +2478,16 @@ fn handle_client(mut stream: TcpStream) {
             // sigue detectando un mutex envenenado sin necesitar la key.
             "/api/live" => {
                 let (st, _pol) = power_policy::current_policy();
-                send_json(&mut stream, &json!({
-                    "ok": true,
-                    "build": crate::self_update::build_info()["short"].as_str().unwrap_or("?").to_string(),
-                    "uptime_sec": uptime_secs(),
-                    "charging": st.charging,
-                    "battery_pct": st.capacity_pct
-                }));
+                send_json(
+                    &mut stream,
+                    &json!({
+                        "ok": true,
+                        "build": crate::self_update::build_info()["short"].as_str().unwrap_or("?").to_string(),
+                        "uptime_sec": uptime_secs(),
+                        "charging": st.charging,
+                        "battery_pct": st.capacity_pct
+                    }),
+                );
             }
             "/api/uploads" => send_json(&mut stream, &list_uploaded_files()),
             "/api/status" => {
@@ -2434,22 +2498,38 @@ fn handle_client(mut stream: TcpStream) {
                 st["cockpit_engine"] = json!("rust-zenith-v13.0");
                 send_json(&mut stream, &st);
             }
-            "/api/vla" => send_json(&mut stream, &read_json_file_fallback("vla_telemetry.json", json!({}))),
-            "/api/multiplatform" => send_json(&mut stream, &read_json_file_fallback("multiplatform_memory_telemetry.json", json!({}))),
-            "/api/symbolic" => send_json(&mut stream, &read_json_file_fallback("symbolic_execution_report.json", json!({}))),
-            "/api/retro_hook" => send_json(&mut stream, &read_json_file_fallback("retro_frida_symbolic_telemetry.json", json!({}))),
+            "/api/vla" => send_json(
+                &mut stream,
+                &read_json_file_fallback("vla_telemetry.json", json!({})),
+            ),
+            "/api/multiplatform" => send_json(
+                &mut stream,
+                &read_json_file_fallback("multiplatform_memory_telemetry.json", json!({})),
+            ),
+            "/api/symbolic" => send_json(
+                &mut stream,
+                &read_json_file_fallback("symbolic_execution_report.json", json!({})),
+            ),
+            "/api/retro_hook" => send_json(
+                &mut stream,
+                &read_json_file_fallback("retro_frida_symbolic_telemetry.json", json!({})),
+            ),
             // MEDIDO (2026-11-23): esto devolvía SIEMPRE [] porque
             // `read_json_file_fallback` acepta sólo objetos y devlog.json es
             // (y debe ser) un ARRAY.  Ahora usa el lector de la bitácora,
             // que acepta ambos formatos.
             "/api/devlog" => send_json(&mut stream, &crate::devlog::leer()),
-            "/api/roadmap" => send_json(&mut stream, &read_json_file_fallback("roadmap.json", json!({"items": []}))),
+            "/api/roadmap" => send_json(
+                &mut stream,
+                &read_json_file_fallback("roadmap.json", json!({"items": []})),
+            ),
             "/api/minidaemon" => {
                 let mut md = read_json_file_fallback(
                     "minidaemon_state.json",
                     json!({"status": "active", "iterations": 42, "tests_passed": 42, "tests_failed": 0}),
                 );
-                let (freqs, b_temp, c_temp, th_state, th_delay) = npu_bridge::read_cpu_and_thermal();
+                let (freqs, b_temp, c_temp, th_state, th_delay) =
+                    npu_bridge::read_cpu_and_thermal();
                 md["thermal"] = json!({
                     "battery_temp_c": b_temp,
                     "cpu_temp_c": c_temp,
@@ -2487,18 +2567,30 @@ fn handle_client(mut stream: TcpStream) {
             }
             "/api/npu_status" | "/api/hardware_telemetry" => {
                 let npu_info = npu_bridge::probe_exynos_npu_cached();
-                send_json(&mut stream, &serde_json::to_value(npu_info).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(npu_info).unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/vision_status" => {
-                send_json(&mut stream, &serde_json::to_value(npu_cv::vision_status()).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(npu_cv::vision_status()).unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/vision_start" => {
                 npu_cv::start_continuous();
-                send_json(&mut stream, &json!({"status": "VISION_CONTINUOUS_STARTED", "state": npu_cv::vision_status()}));
+                send_json(
+                    &mut stream,
+                    &json!({"status": "VISION_CONTINUOUS_STARTED", "state": npu_cv::vision_status()}),
+                );
             }
             "/api/vision_stop" => {
                 npu_cv::stop_continuous();
-                send_json(&mut stream, &json!({"status": "VISION_CONTINUOUS_STOPPED", "state": npu_cv::vision_status()}));
+                send_json(
+                    &mut stream,
+                    &json!({"status": "VISION_CONTINUOUS_STOPPED", "state": npu_cv::vision_status()}),
+                );
             }
             "/api/npu_bench" => {
                 // Benchmark A/B en el dispositivo real: ruta NNAPI vs referencia
@@ -2512,7 +2604,10 @@ fn handle_client(mut stream: TcpStream) {
                         for i in 0..w * h {
                             let b = i * 3;
                             if b + 2 < s.rgb.len() {
-                                luma[i] = ((s.rgb[b] as u32 * 77 + s.rgb[b + 1] as u32 * 150 + s.rgb[b + 2] as u32 * 29) >> 8) as u8;
+                                luma[i] = ((s.rgb[b] as u32 * 77
+                                    + s.rgb[b + 1] as u32 * 150
+                                    + s.rgb[b + 2] as u32 * 29)
+                                    >> 8) as u8;
                             }
                         }
                         (w, h, luma)
@@ -2520,12 +2615,19 @@ fn handle_client(mut stream: TcpStream) {
                     _ => (320, 224, vec![16u8; 320 * 224]),
                 };
                 let res = npu_nnapi::bench(&luma, w as u32, h as u32, iters);
-                send_json(&mut stream, &serde_json::to_value(res).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(res).unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/llm_route" => {
                 let prompt = query_u64(query, "prompt").unwrap_or(207) as u32;
                 let output = query_u64(query, "output").unwrap_or(40) as u32;
-                send_json(&mut stream, &serde_json::to_value(accelerator_policy::llm_route_decision(prompt, output)).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(accelerator_policy::llm_route_decision(prompt, output))
+                        .unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/npu_cv" => {
                 let (_, pol) = power_policy::current_policy();
@@ -2541,27 +2643,50 @@ fn handle_client(mut stream: TcpStream) {
             "/api/locate_roms" => {
                 let refresh = qs.get("refresh").map(|v| v == "1").unwrap_or(false);
                 let roms = rom_locator::locate_all(refresh);
-                send_json(&mut stream, &json!({ "discovered_roms": roms, "engine": "rust-arm64-v13.0" }));
+                send_json(
+                    &mut stream,
+                    &json!({ "discovered_roms": roms, "engine": "rust-arm64-v13.0" }),
+                );
             }
             "/api/die_binwalk" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
                 let rep = binwalk_die::analyze_binary_full(&file_path);
-                send_json(&mut stream, &serde_json::to_value(rep).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(rep).unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/tile_render" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
                 let codec = qs.get("codec").map(|s| s.as_str()).unwrap_or("4bpp_linear");
-                let tx = qs.get("tx").and_then(|s| s.parse::<usize>().ok()).unwrap_or(16);
-                let ty = qs.get("ty").and_then(|s| s.parse::<usize>().ok()).unwrap_or(16);
+                let tx = qs
+                    .get("tx")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(16);
+                let ty = qs
+                    .get("ty")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(16);
                 let pal = qs.get("palette").map(|s| s.as_str()).unwrap_or("cga_cyber");
-                let pal_off = qs.get("pal_offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0) as usize;
-                let scale = qs.get("scale").and_then(|s| s.parse::<usize>().ok()).unwrap_or(2);
-                match tile_vram::render_vram_bmp(&file_path, offset, codec, tx, ty, pal, pal_off, scale) {
+                let pal_off = qs
+                    .get("pal_offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0) as usize;
+                let scale = qs
+                    .get("scale")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(2);
+                match tile_vram::render_vram_bmp(
+                    &file_path, offset, codec, tx, ty, pal, pal_off, scale,
+                ) {
                     Ok(bmp) => send_http_response(&mut stream, 200, "image/bmp", &bmp),
                     Err(e) => send_json(&mut stream, &json!({"error": e})),
                 }
@@ -2570,17 +2695,32 @@ fn handle_client(mut stream: TcpStream) {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
-                let tmpl = qs.get("template").map(|s| s.as_str()).unwrap_or("sega_m68k_vectors");
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
+                let tmpl = qs
+                    .get("template")
+                    .map(|s| s.as_str())
+                    .unwrap_or("sega_m68k_vectors");
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
                 match kaitai_imhex::parse_struct_at_offset(&file_path, tmpl, offset, None) {
                     Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
                     Err(e) => send_json(&mut stream, &json!({"error": e})),
                 }
             }
             "/api/cirx_analyze" => {
-                let mas = qs.get("mas").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.75);
-                let m = qs.get("m").and_then(|s| s.parse::<u64>().ok()).unwrap_or(10);
-                let p = qs.get("p").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.05);
+                let mas = qs
+                    .get("mas")
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(0.75);
+                let m = qs
+                    .get("m")
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .unwrap_or(10);
+                let p = qs
+                    .get("p")
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(0.05);
                 let a = qs.get("a").and_then(|s| s.parse::<u64>().ok()).unwrap_or(3);
                 let l = qs.get("l").and_then(|s| s.parse::<u64>().ok()).unwrap_or(1);
                 let i = qs.get("i").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
@@ -2605,8 +2745,14 @@ fn handle_client(mut stream: TcpStream) {
             "/api/hex_inspect" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
-                let size = qs.get("size").and_then(|s| s.parse::<usize>().ok()).unwrap_or(256);
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
+                let size = qs
+                    .get("size")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(256);
                 let (file_path, _, arch) = resolve_target_or_file(plat, explicit);
                 match disasm::inspect_hex(&file_path, &arch, offset, size) {
                     Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
@@ -2616,8 +2762,14 @@ fn handle_client(mut stream: TcpStream) {
             "/api/disassemble" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
-                let count = qs.get("count").and_then(|s| s.parse::<usize>().ok()).unwrap_or(24);
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
+                let count = qs
+                    .get("count")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(24);
                 let (file_path, plat_name, arch) = resolve_target_or_file(plat, explicit);
                 match disasm::disassemble_file(plat, &plat_name, &arch, &file_path, offset, count) {
                     Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
@@ -2627,7 +2779,10 @@ fn handle_client(mut stream: TcpStream) {
             "/api/entropy_scan" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
-                let block_size = qs.get("block_size").and_then(|s| s.parse::<usize>().ok()).unwrap_or(1024);
+                let block_size = qs
+                    .get("block_size")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(1024);
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
                 match fs::read(&file_path) {
                     Ok(data) => {
@@ -2637,7 +2792,10 @@ fn handle_client(mut stream: TcpStream) {
                         val["engine"] = json!("rust-arm64-v13.0-inprocess");
                         send_json(&mut stream, &val);
                     }
-                    Err(e) => send_json(&mut stream, &json!({"status": "error", "message": e.to_string()})),
+                    Err(e) => send_json(
+                        &mut stream,
+                        &json!({"status": "error", "message": e.to_string()}),
+                    ),
                 }
             }
             "/api/pointer_scan" => {
@@ -2645,7 +2803,11 @@ fn handle_client(mut stream: TcpStream) {
                 let explicit = qs.get("file").map(|s| s.as_str());
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
                 let is_be = matches!(plat, "segacd" | "saturn");
-                let base_vaddr = if plat == "ps1" { 0x80010000 } else { 0x00000000 };
+                let base_vaddr = if plat == "ps1" {
+                    0x80010000
+                } else {
+                    0x00000000
+                };
                 match fs::read(&file_path) {
                     Ok(data) => {
                         let slice = &data[..data.len().min(131072)];
@@ -2654,12 +2816,18 @@ fn handle_client(mut stream: TcpStream) {
                         val["engine"] = json!("rust-arm64-v13.0-inprocess");
                         send_json(&mut stream, &val);
                     }
-                    Err(e) => send_json(&mut stream, &json!({"status": "error", "message": e.to_string()})),
+                    Err(e) => send_json(
+                        &mut stream,
+                        &json!({"status": "error", "message": e.to_string()}),
+                    ),
                 }
             }
             "/api/memory_freeze" => {
                 let locks = freezer::list_locks();
-                send_json(&mut stream, &json!({ "locks": locks, "count": locks.len(), "engine": "rust-60hz-v13.0" }));
+                send_json(
+                    &mut stream,
+                    &json!({ "locks": locks, "count": locks.len(), "engine": "rust-60hz-v13.0" }),
+                );
             }
             "/api/unifier_status" => {
                 let rep = unifier::scan_unified_ecosystem();
@@ -2668,15 +2836,24 @@ fn handle_client(mut stream: TcpStream) {
             "/api/rea_analyze" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let q = qs.get("query").map(|s| s.as_str()).unwrap_or("");
-                let max_r = qs.get("max").and_then(|s| s.parse::<usize>().ok()).unwrap_or(5);
+                let max_r = qs
+                    .get("max")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(5);
                 let rep = rea_assistant::analyze_ghidra_corpus(plat, q, max_r);
                 send_json(&mut stream, &serde_json::to_value(rep).unwrap());
             }
             "/api/cfg_lift" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
-                let count = qs.get("count").and_then(|s| s.parse::<usize>().ok()).unwrap_or(28);
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
+                let count = qs
+                    .get("count")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(28);
                 let (file_path, plat_name, arch) = resolve_target_or_file(plat, explicit);
                 match cfg_lifter::lift_cfg(plat, &plat_name, &arch, &file_path, offset, count) {
                     Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
@@ -2705,8 +2882,15 @@ fn handle_client(mut stream: TcpStream) {
                 send_json(&mut stream, &serde_json::to_value(rep).unwrap());
             }
             "/api/input" => {
-                let mask = qs.get("mask").and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
-                if let Ok(mut f) = OpenOptions::new().read(true).write(true).open(shm::SHM_PATH) {
+                let mask = qs
+                    .get("mask")
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .unwrap_or(0);
+                if let Ok(mut f) = OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(shm::SHM_PATH)
+                {
                     let _ = f.seek(SeekFrom::Start(28));
                     let _ = f.write_all(&mask.to_le_bytes());
                 }
@@ -2718,8 +2902,13 @@ fn handle_client(mut stream: TcpStream) {
                         if let Ok(mut f) = File::open(shm::SHM_PATH) {
                             let mut b = vec![0u8; shm::SHM_SIZE];
                             if f.read_exact(&mut b).is_ok() {
-                                let end = (32824 + (hdr.width as usize * hdr.height as usize * 3)).min(b.len());
-                                shm::encode_bmp_24(hdr.width as u32, hdr.height as u32, &b[32824..end])
+                                let end = (32824 + (hdr.width as usize * hdr.height as usize * 3))
+                                    .min(b.len());
+                                shm::encode_bmp_24(
+                                    hdr.width as u32,
+                                    hdr.height as u32,
+                                    &b[32824..end],
+                                )
                             } else {
                                 shm::generate_tactical_hud_bmp(682, 448)
                             }
@@ -2812,7 +3001,12 @@ fn handle_client(mut stream: TcpStream) {
                 send_json(&mut stream, &json!({ "ok": true, "sessions": sessions }));
             }
             _ => {
-                send_http_response(&mut stream, 404, "application/json", b"{\"error\":\"not_found\"}");
+                send_http_response(
+                    &mut stream,
+                    404,
+                    "application/json",
+                    b"{\"error\":\"not_found\"}",
+                );
             }
         }
         return;
@@ -2882,12 +3076,9 @@ fn handle_client(mut stream: TcpStream) {
                 cuerpo: String::from_utf8_lossy(body_slice).to_string(),
             };
             match crate::agyshim::proxy(&peticion) {
-                Ok(r) => send_http_response(
-                    &mut stream,
-                    r.status,
-                    &r.content_type,
-                    r.cuerpo.as_bytes(),
-                ),
+                Ok(r) => {
+                    send_http_response(&mut stream, r.status, &r.content_type, r.cuerpo.as_bytes())
+                }
                 Err(e) => send_json(
                     &mut stream,
                     &json!({
@@ -2958,23 +3149,21 @@ fn handle_client(mut stream: TcpStream) {
                 // y no un "API key invalida" que no distingue nada.
                 let presented = api_key::extract_key(&header_str);
                 let body_s = api_key::forbidden_body(&state_dir(), presented.as_deref());
-                send_http_response(
-                    &mut stream,
-                    403,
-                    "application/json",
-                    body_s.as_bytes(),
-                );
+                send_http_response(&mut stream, 403, "application/json", body_s.as_bytes());
             }
         }
         // ------------------------------------------------------------------
         // v13.3 — API del motor de sincronización de conversaciones.
         // ------------------------------------------------------------------
         "/api/sync/run" => {
-            let services = body_json.get("services").and_then(|v| v.as_array()).map(|a| {
-                a.iter()
-                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                    .collect::<Vec<String>>()
-            });
+            let services = body_json
+                .get("services")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect::<Vec<String>>()
+                });
             let cookies = body_json
                 .get("include_cookies")
                 .and_then(|v| v.as_bool())
@@ -3098,11 +3287,14 @@ fn handle_client(mut stream: TcpStream) {
             send_json(&mut stream, &r);
         }
         "/api/sync/web" => {
-            let services = body_json.get("services").and_then(|v| v.as_array()).map(|a| {
-                a.iter()
-                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                    .collect::<Vec<String>>()
-            });
+            let services = body_json
+                .get("services")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect::<Vec<String>>()
+                });
             let r = sync_web::web_pull(services);
             send_json(&mut stream, &r);
         }
@@ -3172,15 +3364,15 @@ fn handle_client(mut stream: TcpStream) {
             send_json(&mut stream, &response);
         }
         // ── CHAT DE ANTIGRAVITY CON STREAMING (SSE) ────────────────────────────
-//
-// MEDIDO (2026-11-27): el chat de la UI de Antigravity **no tenía
-// streaming**: la página se quedaba en "cargando" hasta que la llamada
-// terminaba, y si el daemon moría a mitad (el "cut off mid-sentence" que
-// veía el jefe) la UI no decía NADA.
-//
-// Aquí el texto llega por trozos (evento `token`) y el hilo se puede
-// reenviar: la UI guarda el prompt y lo reintenta si el stream se corta
-// (evento `fin` con `truncado: true`).
+        //
+        // MEDIDO (2026-11-27): el chat de la UI de Antigravity **no tenía
+        // streaming**: la página se quedaba en "cargando" hasta que la llamada
+        // terminaba, y si el daemon moría a mitad (el "cut off mid-sentence" que
+        // veía el jefe) la UI no decía NADA.
+        //
+        // Aquí el texto llega por trozos (evento `token`) y el hilo se puede
+        // reenviar: la UI guarda el prompt y lo reintenta si el stream se corta
+        // (evento `fin` con `truncado: true`).
         "/api/antigravity/stream" => {
             let prompt = body_json["prompt"]
                 .as_str()
@@ -3369,7 +3561,15 @@ fn handle_client(mut stream: TcpStream) {
             let prompt = body_json["prompt"].as_str().unwrap_or("");
             // v13.2 (S09): la politica de energia se aplica AL AGENTE.
             let (_, pol) = power_policy::current_policy();
-            let res = seere_v11::run_seere_v11(prompt, pol.max_turns.max(1), true, false, false, true, true);
+            let res = seere_v11::run_seere_v11(
+                prompt,
+                pol.max_turns.max(1),
+                true,
+                false,
+                false,
+                true,
+                true,
+            );
             send_json(&mut stream, &res);
         }
         "/api/chat_upload" => {
@@ -3398,7 +3598,13 @@ fn handle_client(mut stream: TcpStream) {
             let ascii_head: String = raw_bytes
                 .iter()
                 .take(64)
-                .map(|&b| if (32..=126).contains(&b) { b as char } else { '.' })
+                .map(|&b| {
+                    if (32..=126).contains(&b) {
+                        b as char
+                    } else {
+                        '.'
+                    }
+                })
                 .collect();
             let size_fmt = if sz < 1048576 {
                 format!("{:.1} KB", sz as f64 / 1024.0)
@@ -3445,7 +3651,9 @@ fn handle_client(mut stream: TcpStream) {
             let plat = body_json["platform"].as_str().unwrap_or("segacd");
             let explicit = body_json["file"].as_str();
             let (file_path, _, _) = resolve_target_or_file(plat, explicit);
-            let tmpl = body_json["template"].as_str().unwrap_or("sega_m68k_vectors");
+            let tmpl = body_json["template"]
+                .as_str()
+                .unwrap_or("sega_m68k_vectors");
             let offset = body_json["offset"]
                 .as_u64()
                 .or_else(|| body_json["offset"].as_str().and_then(parse_u64_hex_or_dec))
@@ -3467,13 +3675,18 @@ fn handle_client(mut stream: TcpStream) {
             let mode = body_json["mode"].as_str().unwrap_or("attach");
             let module = body_json["module"].as_str().unwrap_or("libtarget.so");
             let symbol = body_json["symbol"].as_str().unwrap_or("0x1000");
-            let proc_name = body_json["process"].as_str().unwrap_or("com.example.target");
+            let proc_name = body_json["process"]
+                .as_str()
+                .unwrap_or("com.example.target");
             let rep = frida_dbi::generate_frida_script(mode, module, symbol, proc_name);
             send_json(&mut stream, &serde_json::to_value(rep).unwrap());
         }
         "/api/runners/control" => {
             let action = body_json["action"].as_str().unwrap_or("status");
-            let target = body_json["target"].as_str().unwrap_or("segacd").to_lowercase();
+            let target = body_json["target"]
+                .as_str()
+                .unwrap_or("segacd")
+                .to_lowercase();
             let mutex = get_cockpit_state();
             // Un mutex envenenado (un panic dentro del guard) no puede dejar el
             // servidor muerto: se recupera el estado y se sigue.  Con `.unwrap()`
@@ -3518,7 +3731,8 @@ fn handle_client(mut stream: TcpStream) {
                         ensure_live_shm(&valid_target)
                     }));
                     let mut st = mutex.lock().unwrap_or_else(|e| e.into_inner());
-                    let fake_pid = 31000 + (valid_target.bytes().map(|b| b as u32).sum::<u32>() % 4000);
+                    let fake_pid =
+                        31000 + (valid_target.bytes().map(|b| b as u32).sum::<u32>() % 4000);
                     if let Some(r) = st.runners.get_mut(&valid_target) {
                         r.status = "ACTIVE".to_string();
                         r.pid = Some(fake_pid);
@@ -3555,11 +3769,15 @@ fn handle_client(mut stream: TcpStream) {
                     // Lock corto por rama: el guard no cruza `send_json`.
                     let payload = {
                         let st = mutex.lock().unwrap_or_else(|e| e.into_inner());
-                        let cur = st.runners.get(&valid_target).cloned().unwrap_or(RunnerState {
-                            status: "READY".into(),
-                            pid: None,
-                            vla_hook: true,
-                        });
+                        let cur = st
+                            .runners
+                            .get(&valid_target)
+                            .cloned()
+                            .unwrap_or(RunnerState {
+                                status: "READY".into(),
+                                pid: None,
+                                vla_hook: true,
+                            });
                         json!({
                             "status": cur.status,
                             "target": valid_target,
@@ -3578,12 +3796,21 @@ fn handle_client(mut stream: TcpStream) {
             let pat_str = body_json["pattern"].as_str().unwrap_or("SNATCH");
             let max_m = body_json["max_matches"].as_u64().unwrap_or(64) as usize;
             let (file_path, _, _) = resolve_target_or_file(plat, explicit);
-            let data = fs::read(&file_path).unwrap_or_else(|_| fs::read(shm::SHM_PATH).unwrap_or_default());
+            let data = fs::read(&file_path)
+                .unwrap_or_else(|_| fs::read(shm::SHM_PATH).unwrap_or_default());
             let slice = &data[..data.len().min(524288)];
-            let hex_pat = if pat_str.chars().all(|c| c.is_ascii_hexdigit() || c == '?' || c.is_whitespace()) && pat_str.contains(' ') {
+            let hex_pat = if pat_str
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() || c == '?' || c.is_whitespace())
+                && pat_str.contains(' ')
+            {
                 pat_str.to_string()
             } else {
-                pat_str.bytes().map(|b| format!("{:02X}", b)).collect::<Vec<_>>().join(" ")
+                pat_str
+                    .bytes()
+                    .map(|b| format!("{:02X}", b))
+                    .collect::<Vec<_>>()
+                    .join(" ")
             };
             match pattern::scan_pattern(slice, &hex_pat, max_m) {
                 Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
@@ -3628,7 +3855,9 @@ fn handle_client(mut stream: TcpStream) {
                     let target = body_json["target"].as_str().unwrap_or(shm::SHM_PATH);
                     let offset = body_json["offset"].as_u64().unwrap_or(0);
                     let val_hex = body_json["value_hex"].as_str().unwrap_or("FF");
-                    let desc = body_json["description"].as_str().unwrap_or("Rust 60Hz lock");
+                    let desc = body_json["description"]
+                        .as_str()
+                        .unwrap_or("Rust 60Hz lock");
                     match freezer::add_lock(lock_id, target, offset, val_hex, desc) {
                         Ok(l) => send_json(&mut stream, &json!({"status": "ok", "lock": l})),
                         Err(e) => send_json(&mut stream, &json!({"status": "error", "message": e})),
@@ -3636,7 +3865,10 @@ fn handle_client(mut stream: TcpStream) {
                 }
                 "remove" => {
                     let ok = freezer::remove_lock(lock_id);
-                    send_json(&mut stream, &json!({"status": if ok { "ok" } else { "not_found" }, "lock_id": lock_id}));
+                    send_json(
+                        &mut stream,
+                        &json!({"status": if ok { "ok" } else { "not_found" }, "lock_id": lock_id}),
+                    );
                 }
                 "toggle" => {
                     let act = body_json["active"].as_bool();
@@ -3647,7 +3879,10 @@ fn handle_client(mut stream: TcpStream) {
                 }
                 "clear" => {
                     freezer::clear_locks();
-                    send_json(&mut stream, &json!({"status": "ok", "message": "Locks cleared"}));
+                    send_json(
+                        &mut stream,
+                        &json!({"status": "ok", "message": "Locks cleared"}),
+                    );
                 }
                 _ => {
                     let locks = freezer::list_locks();
@@ -3674,8 +3909,13 @@ fn handle_client(mut stream: TcpStream) {
         }
         "/api/purge_cache" => {
             let arsenal = seere_v11::Arsenal::new(false, true, true);
-            let out = arsenal.exec_root("sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; free -m | head -n 2");
-            send_json(&mut stream, &json!({"status": "purged", "details": out, "engine": "rust-arm64-v13.0"}));
+            let out = arsenal.exec_root(
+                "sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; free -m | head -n 2",
+            );
+            send_json(
+                &mut stream,
+                &json!({"status": "purged", "details": out, "engine": "rust-arm64-v13.0"}),
+            );
         }
         "/api/run_vla" => {
             // v13.2: `allow_heavy` deja de ser decorativo.  Sin cargador y con
@@ -3699,12 +3939,15 @@ fn handle_client(mut stream: TcpStream) {
                 return;
             }
             let rep = npu_cv::analyze_vla_frame_and_accel();
-            send_json(&mut stream, &json!({
-                "status": "VLA_CV_EXECUTED",
-                "executed": true,
-                "power_policy": pol.name,
-                "report": rep
-            }));
+            send_json(
+                &mut stream,
+                &json!({
+                    "status": "VLA_CV_EXECUTED",
+                    "executed": true,
+                    "power_policy": pol.name,
+                    "report": rep
+                }),
+            );
         }
         _ => {
             send_json(
@@ -3752,7 +3995,8 @@ fn spawn_channel_publisher(state_dir: String) {
         std::thread::sleep(Duration::from_secs(15));
         loop {
             let quick = crate::channel::read_url_file(Some(&state_dir), crate::channel::TUNNEL_URL);
-            let duckdns = crate::channel::read_url_file(Some(&state_dir), crate::channel::CHANNEL_URL);
+            let duckdns =
+                crate::channel::read_url_file(Some(&state_dir), crate::channel::CHANNEL_URL);
             let estado = crate::channel::read_channel_json(Some(&state_dir)).unwrap_or(Value::Null);
             let quick_previa = estado
                 .get("quick")
@@ -3926,7 +4170,14 @@ pub fn run_server(port: u16) -> Result<(), String> {
         println!("  URL LAN:   http://{}:{}", ip, port);
     }
     println!("  Plantilla: {}", web_diagnostics()["template_source"]);
-    println!("  Token:     {}", if Path::new(&format!("{}/cockpit_token", state_dir())).exists() { "materializado" } else { "AUSENTE" });
+    println!(
+        "  Token:     {}",
+        if Path::new(&format!("{}/cockpit_token", state_dir())).exists() {
+            "materializado"
+        } else {
+            "AUSENTE"
+        }
+    );
     println!("  Swarm:     catálogo de proveedores + SEERE v13.1 + MCP nativo");
     println!("  RE Engine: DiE/Binwalk + Tile VRAM + Kaitai + MBA + CIRX v3.4 + Rizin + Frida");
     println!("  Hardware:  Exynos 2100 NPU (/dev/vertex10) + KleidiAI Cores 4-7");
@@ -3952,23 +4203,21 @@ pub fn run_server(port: u16) -> Result<(), String> {
         let esperados: Vec<u16> = ports.clone();
         let faltan: Vec<u16> = esperados.into_iter().filter(|p| !ya.contains(p)).collect();
         if !faltan.is_empty() {
-            std::thread::spawn(move || {
-                loop {
-                    std::thread::sleep(Duration::from_secs(10));
-                    for p in &faltan {
-                        let addr = format!("0.0.0.0:{}", p);
-                        if let Ok(l) = TcpListener::bind(&addr) {
-                            println!("cockpit: puerto alias {} recuperado", p);
-                            let _ = RECOVERED_PORTS.lock().map(|mut v| {
-                                if !v.contains(p) {
-                                    v.push(*p);
-                                }
-                            });
-                            spawn_listener_thread(l);
-                            let v6 = format!("[::1]:{}", p);
-                            if let Ok(l6) = TcpListener::bind(&v6) {
-                                spawn_listener_thread(l6);
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_secs(10));
+                for p in &faltan {
+                    let addr = format!("0.0.0.0:{}", p);
+                    if let Ok(l) = TcpListener::bind(&addr) {
+                        println!("cockpit: puerto alias {} recuperado", p);
+                        let _ = RECOVERED_PORTS.lock().map(|mut v| {
+                            if !v.contains(p) {
+                                v.push(*p);
                             }
+                        });
+                        spawn_listener_thread(l);
+                        let v6 = format!("[::1]:{}", p);
+                        if let Ok(l6) = TcpListener::bind(&v6) {
+                            spawn_listener_thread(l6);
                         }
                     }
                 }
@@ -3988,46 +4237,46 @@ pub fn run_server(port: u16) -> Result<(), String> {
 /// puerto alias se recupera despues del arranque.
 fn spawn_listener_thread(listener: TcpListener) {
     std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                // Techo de clientes concurrentes: el móvil va JUSTO de RAM
-                // (10,2/10,5 GB) y un hilo por conexión puede multiplicarse
-                // (cada hilo reserva pila virtual).  Por encima del techo se
-                // responde 503 en vez de crear otro hilo.  No se pierde
-                // ninguna capacidad: por debajo del techo el comportamiento
-                // es idéntico.
-                let prev = ACTIVE_CLIENTS.fetch_add(1, Ordering::Relaxed);
-                if prev >= MAX_CLIENT_THREADS {
-                    ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
-                    let mut s = stream;
-                    let _ = s.set_write_timeout(Some(Duration::from_secs(2)));
-                    let _ = s.write_all(
+        for stream in listener.incoming().flatten() {
+            // Techo de clientes concurrentes: el móvil va JUSTO de RAM
+            // (10,2/10,5 GB) y un hilo por conexión puede multiplicarse
+            // (cada hilo reserva pila virtual).  Por encima del techo se
+            // responde 503 en vez de crear otro hilo.  No se pierde
+            // ninguna capacidad: por debajo del techo el comportamiento
+            // es idéntico.
+            let prev = ACTIVE_CLIENTS.fetch_add(1, Ordering::Relaxed);
+            if prev >= MAX_CLIENT_THREADS {
+                ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
+                let mut s = stream;
+                let _ = s.set_write_timeout(Some(Duration::from_secs(2)));
+                let _ = s.write_all(
                         b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                     );
-                    continue;
-                }
-                thread::spawn(move || {
-                    // Un panic en UNA conexión no puede tumbar el daemon: con el
-                    // perfil release desenrollando (sin panic="abort") el
-                    // panic queda contenido aquí y el resto del cockpit sigue
-                    // sirviendo.  Antes moría el proceso entero y el túnel
-                    // veía 502 aunque el daemon "estuviera vivo".
-                    // Se clona el socket ANTES de consumirlo: si el handler
-                    // hace panic, la misma conexión recibe un 500 en vez de
-                    // cerrarse a medias (el túnel lo traducía en 502).
-                    let dup = stream.try_clone().ok();
-                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        handle_client(stream);
-                    }));
-                    if r.is_err() {
-                        eprintln!("cockpit: panic capturado en una conexión (se responde 500; el servicio sigue)");
-                        if let Some(mut s) = dup {
-                            let _ = s.write_all(panic_response_bytes());
-                            let _ = s.flush();
-                        }
-                    }
-                    ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
-                });
+                continue;
             }
+            thread::spawn(move || {
+                // Un panic en UNA conexión no puede tumbar el daemon: con el
+                // perfil release desenrollando (sin panic="abort") el
+                // panic queda contenido aquí y el resto del cockpit sigue
+                // sirviendo.  Antes moría el proceso entero y el túnel
+                // veía 502 aunque el daemon "estuviera vivo".
+                // Se clona el socket ANTES de consumirlo: si el handler
+                // hace panic, la misma conexión recibe un 500 en vez de
+                // cerrarse a medias (el túnel lo traducía en 502).
+                let dup = stream.try_clone().ok();
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    handle_client(stream);
+                }));
+                if r.is_err() {
+                    eprintln!("cockpit: panic capturado en una conexión (se responde 500; el servicio sigue)");
+                    if let Some(mut s) = dup {
+                        let _ = s.write_all(panic_response_bytes());
+                        let _ = s.flush();
+                    }
+                }
+                ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
+            });
+        }
     });
 }
 
@@ -4097,7 +4346,11 @@ mod antigravity_cockpit_tests {
         let txt = "el daemon arranca el servidor local";
         let trozos = trocear_texto(txt, 12);
         for t in &trozos {
-            assert!(!t.ends_with(" "), "el trozo no puede acabar en blanco: {:?}", t);
+            assert!(
+                !t.ends_with(" "),
+                "el trozo no puede acabar en blanco: {:?}",
+                t
+            );
         }
         assert_eq!(trozos.concat(), txt);
     }
@@ -4116,11 +4369,7 @@ mod antigravity_cockpit_tests {
         let (linea, niveles) = antigravity_linea_estado();
         assert!(!linea.is_empty(), "la línea no puede estar vacía");
         for clave in ["unreachable", "cuota", "prompt"] {
-            assert!(
-                niveles.get(clave).is_some(),
-                "falta el nivel {}",
-                clave
-            );
+            assert!(niveles.get(clave).is_some(), "falta el nivel {}", clave);
         }
         // El nivel del prompt dice el presupuesto y el límite del proveedor.
         let p = niveles.get("prompt").expect("nivel prompt");
@@ -4137,9 +4386,8 @@ mod antigravity_cockpit_tests {
             crate::providers::PROMPT_MAX_CHARS <= crate::providers::PROMPT_LIMITE_ESTRICTO,
             "el presupuesto no cabe en el límite del proveedor"
         );
+    }
 }
-}
-
 
 #[cfg(test)]
 mod chunked_tests {
@@ -4228,7 +4476,11 @@ mod panic_response_tests {
     fn un_panic_responde_500_y_no_corta_la_conexion() {
         let b = panic_response_bytes();
         let s = String::from_utf8_lossy(b);
-        assert!(s.starts_with("HTTP/1.1 500 Internal Server Error"), "cabeza: {}", s);
+        assert!(
+            s.starts_with("HTTP/1.1 500 Internal Server Error"),
+            "cabeza: {}",
+            s
+        );
         assert!(s.contains("Content-Length: 0"));
         assert!(s.ends_with("\r\n\r\n"), "debe cerrar la cabecera HTTP");
     }
@@ -4254,7 +4506,10 @@ mod channel_json_tests {
         let out = channel_public_payload(&full);
         assert_eq!(out["quick"], json!("https://abc.trycloudflare.com"));
         assert_eq!(out["duckdns"], json!("https://mdtmfnc-s21.duckdns.org"));
-        assert_eq!(out["canonical"], json!("https://mdtmfnc-s21.duckdns.org/channel.json"));
+        assert_eq!(
+            out["canonical"],
+            json!("https://mdtmfnc-s21.duckdns.org/channel.json")
+        );
         assert_eq!(out["ts"], json!(1732000000));
         // Lo que NO puede salir por HTTP:
         assert!(out.get("ip_publica").is_none(), "la IP pública no sale");
@@ -4305,7 +4560,10 @@ mod rutas_derivadas_tests {
     fn en_el_movil_todo_cuelga_del_prefijo() {
         let sd = "/data/local/tmp/megadaemon/state";
         let b = base_dir_of(sd);
-        assert_eq!(format!("{}/uploads", b), "/data/local/tmp/megadaemon/uploads");
+        assert_eq!(
+            format!("{}/uploads", b),
+            "/data/local/tmp/megadaemon/uploads"
+        );
         assert_eq!(
             format!("{}/extracted", b),
             "/data/local/tmp/megadaemon/extracted"
