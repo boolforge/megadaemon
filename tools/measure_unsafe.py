@@ -1,20 +1,8 @@
 #!/usr/bin/env python3
 """Medidor de `unsafe` por modulo (antes/despues).
 
-MEDIDO el 2026-11-30 sobre `rust-core/src`:
-  `unsafe` 121 ocurrencias / 81 bloques / 10 ficheros -> la frontera
-  lo baja a 44 bloques en `src/sys/` + las fronteras de los crates satelite.
-  `unwrap` en PRODUCCION: 297 (los otros 1815 son de tests) — medido con
-  `tools/measure_prod_risk.py`.
-
-NO necesita cargo: es un chequeo estatico sobre el texto.
-
-AVISO (2026-11-30): este fichero estaba CORROTO en `main` (la cabecera de
-abajo estaba fuera del docstring => `SyntaxError` al arrancar).  Arreglado.
-Ahora ademas cuenta sobre CODIGO (sin comentarios), igual que el gate
-(`tools/unsafe_gate.py`), porque si no las menciones a `unsafe` dentro de
-comentarios inflaban el inventario.
-
+QUE MIDE
+--------
 Salida: TSV con una fila por fichero de codigo (no por crate) y columnas:
   unsafe_kw   ocurrencias de la palabra `unsafe` (bloques, fn, impl, trait)
   unsafe_blk  bloques `unsafe { ... }`
@@ -24,12 +12,26 @@ Salida: TSV con una fila por fichero de codigo (no por crate) y columnas:
   expect      llamadas .expect(
   panic       macro panic!
   transmute   transmute
-  rawptr    出现 de *mut / *const en codigo
+  rawptr     出现 de *mut / *const en codigo
   fd_set      estructura fd_set artesanal
   select      select( artesanal
   inet_pton   inet_pton
   cstr        CStr::from_bytes_with_nul
   total       lineas del fichero
+
+MEDIDO (2026-11-30):
+  `unsafe` 121 ocurrencias / 81 bloques / 10 ficheros -> la frontera
+  lo baja a 44 bloques en `src/sys/` + las fronteras de los crates satelite.
+  `unwrap` en PRODUCCION: 297 (los otros 1815 son de tests) en
+  `rust-core/src` — medido con `tools/measure_prod_risk.py`.
+
+NO necesita cargo: es un chequeo estatico sobre el texto.
+
+AVISO (2026-11-30): este fichero estaba CORROTO en `main` (la cabecera de
+abajo estaba fuera del docstring => `SyntaxError` al arrancar).  Arreglado.
+Ahora ademas cuenta sobre CODIGO (sin comentarios), igual que el gate
+(`tools/unsafe_gate.py`), porque si no las menciones a `unsafe` dentro de
+comentarios inflaban el inventario.
 
 USO
     python3 tools/measure_unsafe.py [<ruta>]
@@ -39,6 +41,11 @@ import re
 import sys
 
 # La MISMA limpieza de comentarios que usa el gate: una sola definicion.
+# MEDIDO (2026-11-30): la copia local del gate usaba `//.*$` SIN `re.M`, asi
+# que no quitaba NINGUN comentario de linea => las menciones a `unsafe` en
+# comentarios contaban como codigo (decia `signing.rs` con 29 bloques
+# cuando ya no tiene NINGUNO).  Importar el gate evita que las dos
+# implementaciones se separen otra vez.
 try:
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
     from unsafe_gate import strip_comments  # noqa: E402
@@ -66,7 +73,7 @@ PATTERNS = [
     ("unsafe_fn", r"\bunsafe\s+fn\b"),
     ("unsafe_impl", r"\bunsafe\s+impl\b"),
     ("unwrap", r"\.unwrap\(\)"),
-    ("expect", r"\.expect\("),
+    ("expect", re.compile(r"\.expect\(").pattern),
     ("panic", r"panic!\s*[\(\{]"),
     ("transmute", r"\btransmute\b"),
     ("rawptr", r"\*mut\s|\*const\s"),
@@ -83,15 +90,15 @@ def measure(root: pathlib.Path) -> list:
     rows = []
     for f in sorted(root.rglob("*.rs")):
         try:
-            text = f.read_text(encoding="utf-8", errors="replace")
+            crudo = f.read_text(encoding="utf-8", errors="replace")
         except Exception:
             continue
+        text = strip_comments(crudo)
         rel = str(f.relative_to(root))
-        code = strip_comments(text)
         row = [rel]
         for _, rx in PATTERNS:
-            row.append(len(re.findall(rx, code)))
-        row.append(text.count("\n") + 1)
+            row.append(len(re.findall(rx, text)))
+        row.append(crudo.count("\n") + 1)
         rows.append(row)
     return rows
 

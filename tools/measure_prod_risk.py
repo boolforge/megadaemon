@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
 """Medidor de `unwrap`/`expect`/`panic` separando PRODUCCION de TESTS.
 
-MEDIDO el 2026-11-30 sobre `rust-core/src`:
-  `unsafe` 121 ocurrencias / 81 bloques / 10 ficheros -> la frontera
-  lo baja a 44 bloques en `src/sys/` + las fronteras de los crates satelite.
-  `unwrap` en PRODUCCION: 297 (los otros 1815 son de tests).
-  En todo el repo (con `crates/`): 317 en produccion y 2505 en tests.
-
-NO necesita cargo: es un chequeo estatico sobre el texto.
-
-Para cada fichero Rust:
-  -.unwrap() / .expect( / panic! / unreachable! / todo! / unimplemented!
-  contados por separado en PRODUCCION y en bloques `#[cfg(test)]`.
+QUE MIDE
+--------
+Para cada fichero Rust cuenta, POR SEPARADO:
+  * `.unwrap()`, `.expect(`, `panic!`, `unreachable!`, `todo!` y
+    `unimplemented!` en PRODUCCION,
+  * y los mismos en bloques `#[cfg(test)]`.
 
 Detecta los bloques de test por el atributo `#[cfg(test)]` y hasta el final
 del bloque `mod` que abre (contando llaves).
 
-AVISO (2026-11-30): este fichero estaba CORROTO en `main` (esta segunda
-cabecera quedaba fuera del docstring => `SyntaxError` al arrancar).  Ya
-arranca.
+Ademas, un fichero que vive en un directorio `tests/` o que se llama
+`tests.rs` es TEST ENTERO: los tests de integracion de Rust no llevan
+`#[cfg(test)]` y sin esa regla se contaban como produccion.
+
+MEDIDO (2026-11-30, con este script ya arrancando):
+  `unwrap` en PRODUCCION: 297 (los otros 1815 son de tests) en
+  `rust-core/src`; en todo el repo (con `crates/`): 317 y 2505.
+
+NO necesita cargo: es un chequeo estatico sobre el texto.
 
 USO
     python3 tools/measure_prod_risk.py [<ruta>]
@@ -42,10 +43,10 @@ RISK = [
 def es_fichero_de_test(rel: str) -> bool:
     """Un fichero es de TEST si vive en un directorio `tests/` o se llama `tests.rs`.
 
-    MEDIDO (2026-11-30): los tests de integración de Rust (`rust-core/tests/*.rs`)
-    NO llevan `#[cfg(test)]` ⇒ sin esta regla el script los contaba como
-    PRODUCCIÓN y la cifra se inflaba (p.ej. `backup_apps_smoke.rs` con 71
-    `unwrap` "de producción").
+    MEDIDO (2026-11-30): los tests de integracion de Rust (`rust-core/tests/*.rs`)
+    NO llevan `#[cfg(test)]` => sin esta regla el script los contaba como
+    PRODUCCION y la cifra se inflaba (p.ej. `backup_apps_smoke.rs` con 71
+    `unwrap` "de produccion").
     """
     partes = pathlib.PurePath(rel).parts
     return "tests" in partes or rel.endswith("tests.rs")
@@ -90,7 +91,6 @@ def main() -> int:
             bucket = 1 if (es_test or i in inside) else 0
             for k, rx in RISK:
                 counts[k][bucket] += len(rx.findall(ln))
-        rel = str(f.relative_to(root))
         parts = []
         for k, _ in RISK:
             parts.append("%-12s" % ("%d/%d" % (counts[k][0], counts[k][1])))

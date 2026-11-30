@@ -333,7 +333,7 @@ pub fn verificar_servicios(kanal: &mut dyn Canal, puerto_cockpit: u16) -> Inform
         }
     }
     let (c6, _) = kanal
-        .get(&format!("http://[::1]:{}", puerto_cockpit), &[])
+        .get(&format!("http://[::1]:{puerto_cockpit}"), &[])
         .unwrap_or((0, String::new()));
     inf.ipv6 = c6;
     inf
