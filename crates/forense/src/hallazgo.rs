@@ -141,7 +141,10 @@ impl Informe {
     /// La tabla de texto (el `imprimir_tabla` del C).
     pub fn tabla(&self) -> String {
         let mut s = String::new();
-        s.push_str(&format!("{:<16} {:<44} {:<8} {}\n", "CLAVE", "VALOR", "VEREDICTO", "MOTIVO"));
+        s.push_str(&format!(
+            "{:<16} {:<44} {:<8} {}\n",
+            "CLAVE", "VALOR", "VEREDICTO", "MOTIVO"
+        ));
         s.push_str(&format!("{}\n", "-".repeat(112)));
         for h in &self.hallazgos {
             s.push_str(&format!(
@@ -154,7 +157,9 @@ impl Informe {
         }
         s.push_str(&format!("{}\n", "-".repeat(112)));
         let (nok, nwa, ncr) = self.recuento();
-        s.push_str(&format!("resumen: {nok} OK, {nwa} avisos, {ncr} criticos\n"));
+        s.push_str(&format!(
+            "resumen: {nok} OK, {nwa} avisos, {ncr} criticos\n"
+        ));
         s
     }
 

@@ -100,7 +100,12 @@ pub fn entorno_informe(cfg: &Config) -> Informe {
     let mut informe = Informe::nuevo();
     let (euid, uid, egid) = entorno::identidad();
     let v = format!("euid={euid} uid={uid} egid={egid}");
-    informe.add("identidad", &v, Veredicto::Ok, "con quien se ejecuta este binario");
+    informe.add(
+        "identidad",
+        &v,
+        Veredicto::Ok,
+        "con quien se ejecuta este binario",
+    );
 
     if let Some(cap) = entorno::status_hex("CapEff") {
         let caps = entorno::capacidades(cap);
@@ -108,7 +113,11 @@ pub fn entorno_informe(cfg: &Config) -> Informe {
         informe.add(
             "capacidades",
             &caps,
-            if es_root { Veredicto::Ok } else { Veredicto::Aviso },
+            if es_root {
+                Veredicto::Ok
+            } else {
+                Veredicto::Aviso
+            },
             if es_root {
                 "capacidades casi de root"
             } else {
@@ -148,7 +157,11 @@ pub fn entorno_informe(cfg: &Config) -> Informe {
     informe.add(
         "linker-android",
         if hay_linker { "presente" } else { "AUSENTE" },
-        if hay_linker { Veredicto::Ok } else { Veredicto::Critico },
+        if hay_linker {
+            Veredicto::Ok
+        } else {
+            Veredicto::Critico
+        },
         if hay_linker {
             "los binarios ARM64 arrancan"
         } else {
@@ -264,9 +277,7 @@ pub fn main(argv: &[String]) -> i32 {
         "selftest" => {
             let (ok, total, fallos) = selftest();
             util::escribir_stdout("== AUTOTEST (las sondas que usa este binario) ==\n");
-            util::escribir_stdout(&format!(
-                "autotest: {ok}/{total} sondas responden\n"
-            ));
+            util::escribir_stdout(&format!("autotest: {ok}/{total} sondas responden\n"));
             return if fallos > 0 { 1 } else { 0 };
         }
         "repair" => {

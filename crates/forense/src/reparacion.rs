@@ -26,9 +26,8 @@ pub fn ruta_segura(p: &str) -> bool {
     if p.is_empty() {
         return false;
     }
-    !p.chars().any(|c| {
-        matches!(c, '\'' | '"' | ';' | '|' | '&' | '$' | '`' | '\n')
-    })
+    !p.chars()
+        .any(|c| matches!(c, '\'' | '"' | ';' | '|' | '&' | '$' | '`' | '\n'))
 }
 
 /// Borra los ficheros regulares de `dir` más viejos de `dias`.
@@ -87,7 +86,11 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     } else {
         out.push_str(&format!(
             "  [nada]  temporales: {}\n",
-            if n < 0 { "no existe" } else { "ninguno antiguo" }
+            if n < 0 {
+                "no existe"
+            } else {
+                "ninguno antiguo"
+            }
         ));
     }
 
@@ -129,7 +132,9 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
 
     out.push_str("== fin ==\n");
     if !aplicar {
-        out.push_str("nada se ha aplicado (usa --apply para ejecutar, y --yes para no preguntar)\n");
+        out.push_str(
+            "nada se ha aplicado (usa --apply para ejecutar, y --yes para no preguntar)\n",
+        );
     }
     let _ = borrados;
     acciones
@@ -144,9 +149,7 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     let mut problemas = 0i32;
 
     if !ruta_segura(sd) {
-        out.push_str(
-            "  [FALLO] la ruta del estado contiene caracteres peligrosos: no se toca\n",
-        );
+        out.push_str("  [FALLO] la ruta del estado contiene caracteres peligrosos: no se toca\n");
         return 1;
     }
 
@@ -207,7 +210,9 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
             }
         } else {
             let elf = salud::elf_info(&bin);
-            out.push_str(&format!("  [ok]     el binario en servicio esta bien ({elf})\n"));
+            out.push_str(&format!(
+                "  [ok]     el binario en servicio esta bien ({elf})\n"
+            ));
         }
     } else {
         out.push_str(&format!("  [FALLO] no hay binario en {bin}\n"));
@@ -343,7 +348,11 @@ pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) ->
     // 3) esperar a que /health vuelva
     let mut body = [0u8; 4096];
     let mut code = 0i32;
-    let intentos = if espera > 0 { (espera / 3 + 1) as usize } else { 1 };
+    let intentos = if espera > 0 {
+        (espera / 3 + 1) as usize
+    } else {
+        1
+    };
     for _ in 0..intentos {
         code = crate::net::http_get("127.0.0.1", 9090, "/health", &mut body);
         if code == 200 {

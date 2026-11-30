@@ -76,6 +76,11 @@ TOPE="${MDDOCTOR_TOPE:-102400}"
 
 SALIDA_DIR="$RAIZ/dist"
 OBJETIVO="mddoctor"
+# El binario RUST sale con prefijo PROPIO: `dist/mddoctor-android-arm64`
+# (y `dist/mddoctor`) son del binario en C que publica el CI
+# (`.github/workflows/build.yml`) => si el forense escribiera ahí, pisaría
+# el artefacto del CI y su `.sha256` dejaría de cuadrar.
+PREFIX="mddoctor-rust"
 
 # -----------------------------------------------------------------------------
 # UTILIDADES
@@ -109,7 +114,7 @@ comprobar_gate() {
 # COMPILACIÓN
 # -----------------------------------------------------------------------------
 compilar_host() {
-  local out="$SALIDA_DIR/$OBJETIVO-host"
+  local out="$SALIDA_DIR/$PREFIX-host"
   mkdir -p "$SALIDA_DIR"
   echo "  compilando el forense (host)…"
   ( cd "$CRATE" && RUSTFLAGS="${RUSTFLAGS_COMUN[*]}" \
@@ -126,7 +131,7 @@ compilar_aarch64() {
   # 1) el clang del NDK (es el que usa el CI)
   local ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
   if [ -n "$ndk" ] && [ -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang" ]; then
-    local out="$SALIDA_DIR/$OBJETIVO-android-arm64"
+    local out="$SALIDA_DIR/$PREFIX-android-arm64"
     echo "  compilando el forense (aarch64, NDK)…"
     ( cd "$CRATE" && RUSTFLAGS="${RUSTFLAGS_COMUN[*]} -C linker=$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang" \
         cargo build --release --offline --target aarch64-linux-android )
@@ -140,7 +145,7 @@ compilar_aarch64() {
   # 2) rust-lld + la toolchain de Rust para aarch64-linux-android (sin NDK
   #    no hay bionic: se compila, pero NO se puede publicar para Android).
   if rustc --print target-list 2>/dev/null | grep -qx aarch64-linux-android; then
-    local out="$SALIDA_DIR/$OBJETIVO-aarch64-linux-android"
+    local out="$SALIDA_DIR/$PREFIX-aarch64-linux-android"
     echo "  compilando el forense (aarch64-linux-android, rust-lld; SIN NDK: no publicable)…"
     if ( cd "$CRATE" && RUSTFLAGS="${RUSTFLAGS_COMUN[*]} -C linker=rust-lld -C linker-flavor=ld.lld" \
         cargo build --release --offline --target aarch64-linux-android ) 2>/tmp/forense-aarch64.log; then
@@ -157,7 +162,7 @@ compilar_aarch64() {
   # 3) aarch64-unknown-linux-musl (estático): sirve para MEDIR el tamaño
   #    en ARM64 sin NDK.  Es un TEORICO (incluye la libc dentro).
   if rustc --print target-list 2>/dev/null | grep -qx aarch64-unknown-linux-musl; then
-    local out="$SALIDA_DIR/$OBJETIVO-aarch64-musl"
+    local out="$SALIDA_DIR/$PREFIX-aarch64-musl"
     echo "  compilando el forense (aarch64-unknown-linux-musl, estático: TEÓRICO)…"
     ( cd "$CRATE" && RUSTFLAGS="${RUSTFLAGS_COMUN[*]} -C linker=rust-lld -C linker-flavor=ld.lld" \
         cargo build --release --offline --target aarch64-unknown-linux-musl )
