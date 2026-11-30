@@ -990,3 +990,73 @@ rompen el mecanismo a propósito:
 
 Con el código de antes, `caso_h_01` falla exactamente como el móvil: "el
 bundle no trae el binario" con el bundle delante.
+
+## 18. El one-liner AUTOCONTENIDO (2026-11-30)
+
+Lo que faltaba era el último salto: **una sola descarga**. La instalación
+normal son TRES pasos de red (el script del `raw`, el bundle y su sha256), y
+con cualquiera de los tres caído el móvil se queda sin daemon. La 7ª vuelta
+del jefe lo demostró: el móvil acabó **BIEN** (20 PASA / 0 FALLA / 1 SIN
+DATOS) pero tardó 12 minutos y pasó por tres descargas.
+
+### 18.1 Qué es (MEDIDO 2026-11-30)
+
+Un **único fichero** que lleva el paquete **dentro, comprimido** (la idea del
+instalador `.run` de los drivers de NVIDIA o de las apps proprietarias de
+Linux: te bajas UN fichero y se descomprime solo):
+
+```
+megadaemon-movil-autocontenido.sh   (13,7 MB: cabecera POSIX-sh + payload tar.gz)
+```
+
+* **cabecera**: se saca a sí mismo el payload (`tail -c +N`), comprueba su
+  **sha256** (el que va escrito dentro) y llama al instalador de verdad con
+  `--local`: **no resuelve ningún release y no descarga nada**;
+* **payload**: `pkg/` (el daemon ARM64, el núcleo forense y el stack de
+  Magisk) + `md/` (el instalador y el script del móvil).
+
+Comando (desde Termux):
+
+```sh
+curl -fsSL https://github.com/boolforge/megadaemon/releases/latest/download/megadaemon-movil-autocontenido.sh -o $HOME/md.sh && [ -s $HOME/md.sh ] && su -mm -c "sh $HOME/md.sh"
+```
+
+### 18.2 Qué aporta
+
+| | normal | autocontenido |
+|---|---|---|
+| descargas de red | 3 (script, bundle, sha256) | **1** |
+| si la red se cae a mitad | el móvil se queda sin daemon | no importa: el paquete ya está dentro |
+| contenido instalado | el de la release | el **mismo** (el sha256 va dentro y se comprueba) |
+| tamaño | 107 KB + 13,6 MB | 13,7 MB (un solo fichero) |
+
+### 18.3 Lo que se añadió para poder hacerlo
+
+* el instalador acepta `--bundle-dir=<dir>`: no resuelve release, no descarga
+  nada y usa el paquete tal cual (`deploy/megadaemon-oneliner.sh`);
+* el script del móvil acepta `--local=<dir>`: usa el instalador y el paquete
+  que vienen dentro (`tools/restaurar-movil.sh`);
+* `tools/crear-movil-autocontenido.sh` arma el fichero (cabecera + payload) y
+  `tools/megadaemon-movil-autocontenido.sh.in` es su cabecera;
+* el CI lo construye y lo publica como asset de la release, y **verifica**
+  que el payload va dentro y que su sha256 cuadra.
+
+### 18.4 El banco lo prueba (MEDIDO 2026-11-30)
+
+`caso_h_06_el_autocontenido_instala_sin_red`: construye el autocontenido con
+el paquete de mentira del laboratorio y lo ejecuta **sin red**
+(`MD_NET=down`): el binario se instala **desde el paquete local**, el
+instalador dice "paquete local" y **no intenta resolver ningún release**.
+
+### 18.5 Lo que el log del jefe destapó (y ya está arreglado)
+
+* el mensaje "informe de instalación subido a Drive" **mentía**: el token de
+  Drive está revocado (`invalid_grant`) y la subida fallaba. Ahora se mira el
+  resultado de verdad (`"ok":true`) y si no, se avisa;
+* el ruido `fc: history functions not available` (el shell de Android al salir
+  de cada subshell) manchaba el log: ahora se filtra en la tubería del
+  instalador;
+* en el prefijo había **dos binarios viejos** (`.bad-*`, 72 MB) que nadie
+  borraba: la fase 3/5 los limpia;
+* el atajo de idempotencia era **ciego a la versión** (§17.2): con el túnel
+  vivo el móvil se quedaba en la versión anterior para siempre.

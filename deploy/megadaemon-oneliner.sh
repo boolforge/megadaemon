@@ -94,6 +94,12 @@ SIN_TELEMETRIA=0
 SIN_PUBLICAR=0
 REINTENTOS=5
 TIMEOUT_S=120
+# El paquete LOCAL (one-liner autocontenido): con `--bundle-dir` no se
+# resuelve ningun release ni se descarga nada (el paquete ya esta dentro).
+# ⚠️ Se inicializan aqui: con `set -u`, referenciarlos sin inicializar
+# MATABA el instalador (MEDIDO 2026-11-30, banco).
+BUNDLE_DIR=""
+BUNDLE_LOCAL=""
 
 for a in "$@"; do
   case "$a" in
@@ -109,6 +115,8 @@ for a in "$@"; do
     --reintentos=*)            REINTENTOS="${a#*=}" ;;
     --timeout=*)               TIMEOUT_S="${a#*=}" ;;
     --token=*)                 GH_TOKEN="${a#*=}" ;;
+    --bundle-dir=*)            BUNDLE_DIR="${a#*=}" ;;
+    --bundle=*)                BUNDLE_LOCAL="${a#*=}" ;;
     -h|--help) sed -n '2,70p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'opción desconocida: %s\n' "$a" >&2; exit 2 ;;
   esac
@@ -1557,14 +1565,20 @@ publicar_telemetria() {
   if [ -s "$INFORME" ]; then
     # El informe se sube como ARTEFACTO a la carpeta PRIVADA de Drive: el
     # repo es público, aquí no van datos del dispositivo.
+    # MEDIDO (2026-11-30, movil): el token de Drive estaba REVOCADO
+    # ("invalid_grant") y el mensaje decia "informe de instalacion subido a
+    # Drive" => MENTIA.  Ahora se mira el resultado de verdad (rc + "ok").
     if [ "$SOBRA_ROOT" = "1" ]; then
-      "$DAEMON" telemetria artefacto "$INFORME" 2>&1 | head -4 | sed 's/^/    /'
+      _sal=$("$DAEMON" telemetria artefacto "$INFORME" 2>&1)
     else
-      r "'$DAEMON' telemetria artefacto '$INFORME'" 2>&1 | head -4 | sed 's/^/    /'
+      _sal=$(r "'$DAEMON' telemetria artefacto '$INFORME'" 2>&1)
     fi
-    if [ -s "$INFORME" ]; then
-      say "    informe de instalación subido a Drive ($INFORME)"
-    fi
+    _rc=$?
+    printf '%s\n' "$_sal" | head -4 | sed 's/^/    /'
+    case "$_sal" in
+      *'"ok":true'*) say "    informe de instalación subido a Drive ($INFORME)" ;;
+      *) warn "    el informe NO se pudo subir a Drive (rc=$_rc): mira el error de arriba" ;;
+    esac
   fi
   if [ "$SOBRA_ROOT" = "1" ]; then
     "$DAEMON" diagnostico --publicar 2>&1 | head -4 | sed 's/^/    /'
@@ -1745,14 +1759,27 @@ instalar() {
   say "  (prueba) mecanismo=$MECANISMO · PATH=$PATH"
   say "  (prueba) df=$(command -v df 2>/dev/null) · tar=$(command -v tar 2>/dev/null) · cp=$(command -v cp 2>/dev/null) · gzip=$(command -v gzip 2>/dev/null)"
 
-  say "=== 1/8 resolviendo el release ==="
-  if ! resolver_release; then
-    informe_add_txt "resultado" "no se pudo resolver el release"
-    informe_cierra
-    die "no se pudo resolver el release (sin tag). ¿Hay red? ¿El repo es público?"
+  # --- el bundle: de la RED o de DENTRO (one-liner autocontenido) ------------
+  # MEDIDO (2026-11-30): el one-liner autocontenido lleva el paquete DENTRO
+  # (payload comprimido, estilo el driver de NVIDIA): asi el movil instala
+  # con UNA sola descarga y sin depender de que el CDN de las releases esté
+  # vivo.  Con `--bundle-dir` no se resuelve ningun release ni se descarga
+  # nada: todo es local.
+  if [ -n "$BUNDLE_DIR" ]; then
+    TAG="local"
+    say "=== 1/8 usando el paquete LOCAL (sin red) ==="
+    say "paquete: $BUNDLE_DIR"
+    informe_paso "resolver_release" true "paquete local (sin red)"
+  else
+    say "=== 1/8 resolviendo el release ==="
+    if ! resolver_release; then
+      informe_add_txt "resultado" "no se pudo resolver el release"
+      informe_cierra
+      die "no se pudo resolver el release (sin tag). ¿Hay red? ¿El repo es público?"
+    fi
+    say "release: ${TAG:-(última)}"
+    informe_paso "resolver_release" true "${TAG:-(última)}"
   fi
-  say "release: ${TAG:-(última)}"
-  informe_paso "resolver_release" true "${TAG:-(última)}"
 
   # --- atajo de idempotencia (CON VERSION) ----------------------------------
   # Si ya está instalado Y el túnel responde Y la versión instalada es la
@@ -1826,7 +1853,6 @@ instalar() {
     informe_paso "espacio" true "$ESPACIO MB libres"
   fi
 
-  say "=== 2/8 descargando el bundle ==="
   # ⚠️ `/data/local/tmp` NO es escribible por el uid de Termux ⇒ el temporal
   # va a $TMPDIR (Termux lo define) o a /tmp.
   WORK=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}/mdo.$$")
@@ -1842,6 +1868,20 @@ instalar() {
     warn "quedan ${LIBRES} MB en $PREFIX: puede que la extracción falle"
   fi
 
+  if [ -n "$BUNDLE_DIR" ]; then
+    # El paquete YA esta dentro (one-liner autocontenido): no se descarga
+    # nada y no se extrae nada (el stage es el propio paquete).
+    say "=== 2/8 usando el paquete local (sin descarga) ==="
+    STAGE="$BUNDLE_DIR"
+    [ -d "$STAGE" ] || die "el paquete local no existe: $STAGE"
+    if [ ! -f "$STAGE/bin/megadaemon-core" ] && [ ! -f "$STAGE/megadaemon-core" ]; then
+      die "el paquete local no trae el binario (esperado: bin/megadaemon-core)"
+    fi
+    say "paquete local: $STAGE"
+    informe_paso "descargar" true "paquete local"
+    informe_paso "sha256" true "verificado por el propio autocontenido"
+  else
+  say "=== 2/8 descargando el bundle ==="
   i=1; ok=0
   while [ "$i" -le "$REINTENTOS" ]; do
     if descargar "$ASSET_URL" "$TAR" 900 && [ -s "$TAR" ]; then ok=1; break; fi
@@ -1900,12 +1940,18 @@ instalar() {
     warn "sha256: no disponible en el release (sigo: la verificación real es que el daemon arranque)"
     informe_paso "sha256" true "no disponible en el release"
   fi
+  fi
 
   # El publicador del canal (lo necesita para publicar en el REPO, que es el
   # punto canónico de descubrimiento: el `raw` de GitHub cachea en CDN).
   PUBLISH_BIN="$PREFIX/channel-publish"
   if [ ! -x "$PUBLISH_BIN" ]; then
-    if descargar "$RELEASES_LATEST/download/$PUBLISH_ASSET" "$WORK/$PUBLISH_ASSET" 300; then
+    # Con el paquete LOCAL, el publicador viene DENTRO (si no, no hay red).
+    if [ -n "$BUNDLE_DIR" ] && [ -f "$BUNDLE_DIR/bin/channel-publish" ]; then
+      cp -f "$BUNDLE_DIR/bin/channel-publish" "$PUBLISH_BIN" 2>/dev/null && chmod 755 "$PUBLISH_BIN" 2>/dev/null \
+        && say "channel-publish instalado (del paquete local)" \
+        || warn "no se pudo instalar channel-publish (el canal no irá al repo)"
+    elif descargar "$RELEASES_LATEST/download/$PUBLISH_ASSET" "$WORK/$PUBLISH_ASSET" 300; then
       r "cp -f '$WORK/$PUBLISH_ASSET' '$PUBLISH_BIN' && chmod 755 '$PUBLISH_BIN'" >/dev/null 2>&1 \
         && say "channel-publish instalado" \
         || warn "no se pudo instalar channel-publish (el canal no irá al repo)"
@@ -1930,6 +1976,9 @@ instalar() {
     fi
   fi
 
+  # Con el paquete LOCAL (one-liner autocontenido) el stage ES el paquete:
+  # no se descarga ni se extrae nada.
+  if [ -z "$BUNDLE_DIR" ]; then
   STAGE="$PREFIX/.stage.$$"
   # MEDIDO (2026-11-30, movil): `tar -xzf` fallaba SIN NINGUN ERROR (ni una
   # linea de tar), asi que no se podia saber por que.  Ahora se prueban
@@ -1963,6 +2012,9 @@ instalar() {
     warn "  TODOS los intentos de extraccion fallaron:"
     printf '%s\n' "$_err" | sed 's/^/    /'
     die "no se pudo extraer el bundle (tar) => no instalo nada"
+  fi
+  else
+    say "  paquete local: ya viene extraido (no se extrae nada)"
   fi
 
   # Verificación DIFERIDA: si el hash no se pudo calcular antes (no hay

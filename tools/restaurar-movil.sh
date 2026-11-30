@@ -98,9 +98,17 @@ argv_acaba_en() {
 pids_del_rol() {
   # $1 = expresión regular ERE (los llamantes pasan el sufijo con `$`).
   # Imprime los PID (uno por línea).
-  for _p in "$PROC"/[0-9]*; do
+  # MEDIDO (2026-11-30, movil): esto iba PID a PID (y `argv_acaba_en` lanzaba
+  # un `tr` por PID => ~4000 forks en el movil: la fase 2/5 tardaba 4
+  # minutos y quemaba un nucleo).  Ahora: UN `grep -lsa` da los candidatos
+  # (pocos) y el FINAL del argv se comprueba solo en esos.
+  _pat="$1"
+  _g=$(printf '%s' "$_pat" | sed 's/\\\$//; s/\$$//')
+  [ -n "$_g" ] || return 0
+  for _f in $(grep -lsa "$_g" "$PROC"/[0-9]*/cmdline 2>/dev/null); do
+    _p=${_f%/cmdline}
     _pid=${_p##*/}
-    argv_acaba_en "$_pid" "$1" && printf '%s\n' "$_pid"
+    argv_acaba_en "$_pid" "$_pat" && printf '%s\n' "$_pid"
   done
   return 0
 }
@@ -244,7 +252,7 @@ fase_instalar() {
   # Ademas `sh -s` deja $0="sh", que rompe el `--help` del one-liner (SELF).
   # Ahora: se descarga a un FICHERO, se comprueba que no esta vacio ni es otra
   # cosa, y se ejecuta desde el fichero (SELF = ruta real) con su rc.
-  if [ -z "$BUSCADOR" ]; then
+  if [ -z "$BUSCADOR" ] && [ -z "$LOCAL" ]; then
     say "  NO HAY DESCARGADOR (ni curl ni wget en el PATH ni en Termux)"
     say "  => NO se puede instalar/actualizar; se sigue con el resto"
     FALLO_INSTALAR=1
@@ -253,6 +261,21 @@ fase_instalar() {
   _ol="$STATE/.oneliner.$$"
   mkdir -p "$STATE" 2>/dev/null
   _rc=0
+  # MEDIDO (2026-11-30): el one-liner AUTOCONTENIDO lleva el instalador y el
+  # paquete dentro => con `--local` no se descarga NADA (ni el instalador ni
+  # el bundle): se instalan los ficheros que ya estan en el temporal.
+  if [ -n "$LOCAL" ] && [ -f "$LOCAL/md/oneliner.sh" ]; then
+    cp -f "$LOCAL/md/oneliner.sh" "$_ol" 2>/dev/null
+    say "  instalador LOCAL (viene dentro): $_ol"
+    _bytes=$(wc -c < "$_ol" 2>/dev/null | tr -d ' ')
+    case "$_bytes" in ''|*[!0-9]*) _bytes=0 ;; esac
+    if [ "$_bytes" -lt 1000 ]; then
+      say "  FALLO: el instalador local esta vacio ($_bytes bytes)"
+      rm -f "$_ol" 2>/dev/null
+      FALLO_INSTALAR=1
+      return 1
+    fi
+  else
   descargar "$RAW/deploy/megadaemon-oneliner.sh" > "$_ol" 2>/dev/null || _rc=$?
   if [ -f "$_ol" ]; then
     _bytes=$(wc -c < "$_ol" 2>/dev/null | tr -d ' ')
@@ -272,13 +295,28 @@ fase_instalar() {
     FALLO_INSTALAR=1
     return 1
   fi
+  fi
   say "  one-liner descargado ($_bytes bytes); instalando..."
   _rc=0
+  # El paquete local (si viene dentro) se le pasa al instalador.
+  _extra=""
+  [ -n "$LOCAL" ] && [ -d "$LOCAL/pkg" ] && _extra="--bundle-dir=$LOCAL/pkg"
+  # MEDIDO (2026-11-30, movil): el shell de Android (mksh) escribe "fc:
+  # history functions not available" en stderr al salir de cada subshell => el
+  # log del jefe sale manchado con lineas que no son del script.  Se filtran
+  # en la TUBERIA (el rc se recoge en un fichero aparte, porque en POSIX el
+  # rc de una tuberia es el del ULTIMO comando).
+  _rcf="$STATE/.oneliner.rc.$$"
   if [ -n "$TOKEN" ]; then
-    sh "$_ol" --instalar --timeout="$TIMEOUT" --token="$TOKEN" < /dev/null || _rc=$?
+    ( sh "$_ol" --instalar --timeout="$TIMEOUT" --token="$TOKEN" $_extra < /dev/null; echo $? > "$_rcf" ) 2>&1 \
+      | sed '/fc: history functions not available/d'
   else
-    sh "$_ol" --instalar --timeout="$TIMEOUT" < /dev/null || _rc=$?
+    ( sh "$_ol" --instalar --timeout="$TIMEOUT" $_extra < /dev/null; echo $? > "$_rcf" ) 2>&1 \
+      | sed '/fc: history functions not available/d'
   fi
+  _rc=0
+  [ -f "$_rcf" ] && _rc=$(cat "$_rcf" 2>/dev/null)
+  rm -f "$_rcf" 2>/dev/null
   rm -f "$_ol" 2>/dev/null
   if [ "$_rc" = "0" ]; then
     say "  instalacion OK (rc=0)"
@@ -305,7 +343,7 @@ fase_parar() {
 
 # --- 3/5 LIMPIAR ----------------------------------------------------------
 fase_limpiar() {
-  say "=== 3/5 limpiando restos (copias .bak* en service.d y URLs viejas) ==="
+  say "=== 3/5 limpiando restos (copias .bak* en service.d, binarios viejos y URLs viejas) ==="
   for _c in 99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-adb-tcp.sh; do
     for _f in $(ls -1 "$SVC" 2>/dev/null); do
       [ "$_f" = "$_c" ] && continue
@@ -314,6 +352,16 @@ fase_limpiar() {
           rm -f "$SVC/$_f" 2>/dev/null && echo "  borrada la copia $_f" ;;
       esac
     done
+  done
+  # MEDIDO (2026-11-30, movil): en el prefijo habia DOS binarios viejos
+  # (`megadaemon-core.bad-1795794551` y `.bad-1795855198`, 36 MB cada uno) de
+  # instalaciones anteriores: 72 MB que NADIE borra (el `.prev` si, los
+  # `.bad-*` no).  Se limpian aqui (el binario en servicio y el `.prev` NO
+  # se tocan).
+  for _b in "$PREFIX"/megadaemon-core.bad-*; do
+    [ -e "$_b" ] || continue
+    _k=$(wc -c < "$_b" 2>/dev/null | tr -d ' ')
+    rm -f "$_b" 2>/dev/null && echo "  borrado el binario viejo ${_b##*/} (${_k:-?} B)"
   done
   # Las URLs las reescribe el supervisor al arrancar (con su extraccion
   # correcta, que NO casa api.trycloudflare.com).

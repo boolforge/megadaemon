@@ -743,6 +743,42 @@ jobs:
           PY2
           sha256sum dist/megadaemon-movil.tar.gz > dist/megadaemon-movil.tar.gz.sha256
           echo "bundle verificado ✓"
+      - name: El one-liner AUTOCONTENIDO (el paquete va DENTRO)
+        # MEDIDO (2026-11-30, movil): la instalacion normal son TRES pasos de
+        # red (el script del raw, el bundle y su sha256).  Con cualquiera de
+        # los tres caido, el movil se queda sin daemon.  Este fichero lleva el
+        # paquete DENTRO (comprimido, como el instalador .run de los drivers
+        # de NVIDIA): UNA descarga y CERO red despues.
+        run: |
+          set -u
+          bash tools/crear-movil-autocontenido.sh \
+               dist/megadaemon-movil.tar.gz dist/megadaemon-movil-autocontenido.sh
+          # El payload tiene que ir PEGADO detras (o sea: el fichero tiene que
+          # pesar mas que su cabecera) y el sha256 tiene que cuadrar.
+          python3 - <<'PY2'
+          import hashlib, re, sys
+          ruta = "dist/megadaemon-movil-autocontenido.sh"
+          datos = open(ruta, "rb").read()
+          m = re.search(rb"^#PAYLOAD_BYTES=(\d+)$", datos, re.M)
+          if not m:
+              print("::error::el autocontenido no dice cuanto mide el payload")
+              sys.exit(1)
+          n = int(m.group(1))
+          if n < 1000000 or len(datos) <= n:
+              print(f"::error::el payload no va dentro ({n} B de {len(datos)} B)")
+              sys.exit(1)
+          s = re.search(rb'^#PAYLOAD_SHA256="([0-9a-f]{64})"$', datos, re.M)
+          if not s:
+              print("::error::el autocontenido no lleva el sha256 del payload")
+              sys.exit(1)
+          got = hashlib.sha256(datos[-n:]).hexdigest()
+          if got != s.group(1).decode():
+              print(f"::error::el payload NO cuadra ({got} != {s.group(1).decode()})")
+              sys.exit(1)
+          print(f"   payload dentro: {n} B, sha256 verificado ✓")
+          PY2
+          sha256sum dist/megadaemon-movil-autocontenido.sh > dist/megadaemon-movil-autocontenido.sh.sha256
+          echo "autocontenido verificado ✓"
       - name: Publicar el estado del release (manifiesto con SÓLO los assets que existen)
         # El manifiesto se genera DINÁMICO: si una pata de Linux falló, su
         # asset NO aparece en `latest.json` (antes siempre aparecía => la

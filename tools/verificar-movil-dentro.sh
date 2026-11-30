@@ -117,8 +117,20 @@ cpu_de() {
 }
 
 contar_roles() {
-  for _p in "$PROC"/[0-9]*; do
-    _pid=${_p##*/}
+  # MEDIDO (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos con
+  # un `tr` POR CADA UNO => ~1700 forks, un `tr` al 109% de CPU quemando un
+  # nucleo del movil y la fase 5 tardaba 4 minutos.  Ahora: UN `grep -lsa`
+  # por patron (5 forks) da los CANDIDATOS, y el analisis detallado (con su
+  # `tr`) solo se hace con los que de verdad pueden ser un rol (unos pocos).
+  _cands=""
+  for _pat in 99-megadaemon.sh 97-megadaemon-keeper.sh tunnel-watchdog.sh cloudflared megadaemon-core; do
+    for _f in $(grep -lsa "$_pat" "$PROC"/[0-9]*/cmdline 2>/dev/null); do
+      _p=${_f%/cmdline}
+      _cands="$_cands ${_p##*/}"
+    done
+  done
+  for _pid in $_cands; do
+    _p="$PROC/$_pid"
     [ -e "$_p/cmdline" ] || continue
     _argv=$(tr '\000' '\n' < "$_p/cmdline" 2>/dev/null)
     [ -n "$_argv" ] || continue

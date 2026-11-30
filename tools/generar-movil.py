@@ -68,6 +68,7 @@ CABECERA = r'''#!/bin/sh
 #   --sin-guardian     no arranca el guardian
 #   --timeout=N        segundos que espera el one-liner al túnel (45)
 #   --token=XXX        pasa el token de GitHub al one-liner
+#   --local=DIR       el paquete esta DENTRO (autocontenido): sin red
 #
 # CÓDIGO DE SALIDA: 0 = todo PASA · 1 = hay FALLAs · 2 = no se pudo instalar.
 #
@@ -100,6 +101,7 @@ CANON="$SVC/99-megadaemon.sh"
 RAW=https://raw.githubusercontent.com/boolforge/megadaemon/main
 
 TOKEN=""
+LOCAL=""
 TIMEOUT=45
 GUARDIAN=1
 MODO=todo
@@ -120,6 +122,9 @@ P_SUP=""; SUP_CANONICO=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --token=*) TOKEN="${1#--token=}" ;;
+    # --local=<dir>: el paquete esta DENTRO (one-liner autocontenido): no se
+    # descarga nada (ni el instalador ni el bundle).
+    --local=*) LOCAL="${1#--local=}" ;;
     --sin-guardian) GUARDIAN=0 ;;
     --sin-instalar) SIN_INSTALAR=1 ;;
     --solo=verificar) MODO=verificar ;;

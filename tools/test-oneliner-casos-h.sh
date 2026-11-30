@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # ===========================================================================
-# BANCO DEL INSTALADOR — SERIE H: el mecanismo de ejecución
+# BANCO DEL INSTALADOR — SERIE H: el mecanismo de ejecución y el autocontenido
 # ===========================================================================
 # Qué prueba esta serie: que el instalador NO depende de que el shell pueda
-# ejecutar una ORDEN EN UNA CADENA (`eval` / `sh -c`).
+# ejecutar una ORDEN EN UNA CADENA (`eval` / `sh -c`), y que el paquete
+# autocontenido (el que lleva todo dentro) instala SIN RED.
 #
 # Por qué importa: MEDIDO (2026-11-29 y 2026-11-30, móvil) que en el
 # teléfono NINGUNO de los dos mecanismos respondía:
@@ -109,4 +110,74 @@ caso_h_05_version_antigua_se_actualiza_aunque_el_tunel_responda() {
     [ -n "$URL1" ] && [ "$URL1" = "$URL2" ]
   comprobar "la versión instalada es ahora la del release" \
     [ "$(cat "$PRE/.release" 2>/dev/null | head -1)" = "vabc1234" ]
+}
+
+# --- H06 ---------------------------------------------------------------------
+# Qué prueba: el one-liner AUTOCONTENIDO (el paquete va DENTRO, como el
+#            instalador .run de los drivers de NVIDIA) instala SIN RED.
+# Por qué importa: la instalación normal son TRES pasos de red (el script,
+#            el bundle y su sha256).  Con cualquiera de los tres caído, el
+#            móvil se queda sin daemon.  Con el autocontenido: UNA descarga
+#            y CERO red después.
+# MEDIDO/NO MEDIDO: MEDIDO 2026-11-30 (laboratorio falso del banco).
+caso_h_06_el_autocontenido_instala_sin_red() {
+  local D="$L/h6"
+  rm -rf "$D"; mkdir -p "$D"
+  preparar_lab
+  # Las rutas del móvil -> las del laboratorio (el payload lleva dentro los
+  # scripts, y en el laboratorio los paths son otros).
+  printf 's#/data/adb/megadaemon#%s#g\ns#/data/adb/service.d#%s#g\ns#/data/data/com.termux/files/usr/bin#%s#g\n' \
+    "$PRE" "$SVC" "$L/termux" > "$D/sed.txt"
+  if ! bash "$RAIZ/tools/crear-movil-autocontenido.sh" \
+        "$L/bundle/mdo.tar.gz" "$D/auto.sh" "$D/sed.txt" > "$D/build.log" 2>&1; then
+    mal "el autocontenido no se pudo construir"
+    sed 's/^/    /' "$D/build.log" | head -5
+    return 0
+  fi
+  ok "el autocontenido se construyo"
+  # El paquete va DENTRO: el fichero pesa mas que la cabecera (o sea: hay
+  # payload pegado detras).
+  _cab=$(wc -c < "$D/auto.sh" | tr -d ' ')
+  _pb=$(grep -a '^#PAYLOAD_BYTES=' "$D/auto.sh" | cut -d= -f2 | tr -d ' \r')
+  case "$_pb" in ''|*[!0-9]*) _pb=0 ;; esac
+  if [ "$_pb" -gt 1000 ] && [ "$_cab" -gt "$_pb" ]; then
+    ok "el paquete va DENTRO ($_pb B de $_cab B)"
+  else
+    mal "el paquete NO va dentro (cabecera=$_cab payload=$_pb)"
+  fi
+  # Y AHORA lo importante: se ejecuta SIN RED (MD_NET=down) y tiene que
+  # instalar el binario desde el paquete local.
+  rm -f "$PRE/megadaemon-core"
+  MD_NET=down MD_PROC="$L/proc-falso" MD_TMP="$D/tmp" \
+    PATH="$SB:$TBR" HOME="$HOME" TMPDIR="$TMPDIR" MD_LOG="$LOG" \
+    sh "$D/auto.sh" > "$D/salida.log" 2>&1
+  _rc=$?
+  # El veredicto final del laboratorio NO es el de un movil de verdad (aqui no
+  # hay daemon escuchando ni tunel real): lo que se comprueba es que la
+  # INSTALACION (la fase 1/5) salio bien.
+  if grep -q "binario instalado" "$D/salida.log"; then
+    ok "la fase 1/5 instalo el binario"
+  else
+    mal "la fase 1/5 NO instalo el binario"
+  fi
+  if grep -q "la instalacion HA FALLADO" "$D/salida.log"; then
+    mal "la fase 1/5 fallo (mira el log)"
+  else
+    ok "la fase 1/5 no fallo"
+  fi
+  if [ -x "$PRE/megadaemon-core" ]; then
+    ok "el binario se instalo DESDE EL PAQUETE LOCAL (sin red)"
+  else
+    mal "el binario NO se instalo (el paquete local no llego)"
+  fi
+  if grep -q "paquete local" "$D/salida.log"; then
+    ok "el instalador dice que uso el paquete local"
+  else
+    mal "el instalador NO dice que uso el paquete local"
+  fi
+  if grep -q "no se pudo resolver el release" "$D/salida.log"; then
+    mal "el instalador intento resolver el release (deberia usar el paquete local)"
+  else
+    ok "el instalador NO intento resolver el release"
+  fi
 }
