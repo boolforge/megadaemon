@@ -417,6 +417,100 @@ fn el_restore_con_confirm_escribe_y_el_sha256_cuadra() {
     let _ = fs::remove_dir_all(&dest);
 }
 
+/// REGRESIÓN del bug REAL del 22/11 (medido en el móvil): el `restore`
+/// informaba "968 escritos, 0 desajustes" pero los ficheros quedaban
+/// **VACÍOS** (580 kB en disco) porque los bytes se hasheaban y **no** se
+/// escribían. Este test falla con ese bug.
+#[test]
+fn el_restore_no_deja_ficheros_vacios_ni_contenido_distinto() {
+    let out = work_dir("restaura-vacios");
+    let opts = base_options(&out);
+    let mut sink = backup_apps::NullSink;
+    backup_apps::create(&opts, &mut sink).unwrap();
+    let key = backup_apps::read_key_file(&out.with_extension("keys.json")).unwrap();
+    let dest = work_dir("dest-vacios");
+    let r = backup_apps::restore(&RestoreOptions {
+        dir: out.clone(),
+        dest: dest.clone(),
+        packages: vec![],
+        confirm: true,
+        overwrite: true,
+        key: Some(key),
+    })
+    .unwrap();
+    assert!(r.written >= 3, "escritos: {}", r.written);
+    assert!(r.mismatches.is_empty(), "desajustes: {:?}", r.mismatches);
+
+    // Todos los ficheros restaurados tienen contenido real.
+    let mut n = 0usize;
+    let mut stack = vec![dest.clone()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                stack.push(e.path());
+            } else {
+                let md = e.metadata().unwrap();
+                assert!(
+                    md.len() > 0,
+                    "fichero restaurado VACÍO: {} (0 bytes)",
+                    e.path().display()
+                );
+                n += 1;
+            }
+        }
+    }
+    assert!(n >= 3, "ficheros restaurados: {n}");
+    // Y el contenido es el **original**, byte a byte.
+    let db = dest.join("data/user/0/com.test.app/databases/app.db");
+    assert_eq!(fs::read(&db).unwrap(), b"contenido-db-1");
+    let _ = fs::remove_dir_all(&out);
+    let _ = fs::remove_dir_all(&dest);
+}
+
+/// REGRESIÓN del bug REAL del 22/11: el APK **no** se respaldaba cuando el
+/// `root` no era `/` (la ruta se componía dos veces) ⇒ el motor respaldaba
+/// los datos pero no el APK. Este test falla con ese bug.
+#[test]
+fn el_apk_tambien_se_respalda_y_se_restaura() {
+    let out = work_dir("apk");
+    let opts = base_options(&out);
+    let mut sink = backup_apps::NullSink;
+    let rep = backup_apps::create(&opts, &mut sink).unwrap();
+    assert!(rep.files >= 3, "ficheros respaldados: {}", rep.files);
+
+    // El APK está en el manifiesto, con su ruta relativa estilo dispositivo.
+    let man = backup_apps::read_manifest(&out).unwrap();
+    let apk = man
+        .entries
+        .iter()
+        .find(|e| e.path.contains("base.apk"))
+        .expect("el APK no está en el manifiesto");
+    assert!(!apk.path.starts_with('/'), "ruta absoluta: {}", apk.path);
+    assert!(
+        apk.path.starts_with("data/app/"),
+        "ruta del APK inesperada: {}",
+        apk.path
+    );
+
+    let key = backup_apps::read_key_file(&out.with_extension("keys.json")).unwrap();
+    let dest = work_dir("dest-apk");
+    backup_apps::restore(&RestoreOptions {
+        dir: out.clone(),
+        dest: dest.clone(),
+        packages: vec![],
+        confirm: true,
+        overwrite: true,
+        key: Some(key),
+    })
+    .unwrap();
+    let apk_dest = dest.join(&apk.path);
+    assert!(apk_dest.exists(), "no se restauró el APK");
+    assert_eq!(fs::read(&apk_dest).unwrap(), b"APK-FALSO-1");
+    let _ = fs::remove_dir_all(&out);
+    let _ = fs::remove_dir_all(&dest);
+}
+
 #[test]
 fn el_restore_no_sobrescribe_sin_overwrite() {
     let out = work_dir("no-sobrescribe");
@@ -657,8 +751,18 @@ fn list_los_contenedores() {
 
 // ---------------------------------------------------------------------------
 // Paridad: MCP y agent_coding
+//
+// Estos 3 tests necesitan `mcp_ext` y `agent_coding`, que **sólo existen en
+// el crate principal** (`megadaemon-core`). El crate delgado
+// (`md-backup-crate`, el que compila para ARM64 con 400 MB de pico) NO los
+// incluye ⇒ ahí se saltan (`paridad_mcp` no está en su `default`).
+//
+// MEDIDO 2026-11-22: el crate delgado compilaba el test pero **fallaba** con
+// `E0432: unresolved import megadaemon_core::mcp_ext` ⇒ el error era
+// real, no del código del backup.
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "paridad_mcp")]
 #[test]
 fn la_tool_mcp_phone_backup_exige_confirm() {
     use megadaemon_core::mcp_ext;
@@ -672,6 +776,7 @@ fn la_tool_mcp_phone_backup_exige_confirm() {
     assert!(txt.contains("confirm=true"), "texto: {txt}");
 }
 
+#[cfg(feature = "paridad_mcp")]
 #[test]
 fn la_tool_mcp_phone_backup_inventaria() {
     use megadaemon_core::mcp_ext;
@@ -692,6 +797,7 @@ fn la_tool_mcp_phone_backup_inventaria() {
     assert!(j["packages"].as_u64().unwrap_or(0) >= 2);
 }
 
+#[cfg(feature = "paridad_mcp")]
 #[test]
 fn megadaemon_tool_bridges_a_phone_backup() {
     use megadaemon_core::agent_coding;

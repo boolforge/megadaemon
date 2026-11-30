@@ -507,11 +507,54 @@ fn measure_dir(root: &Path, dir: &str, max_depth: usize) -> (u64, u64) {
 }
 
 /// Junta la raíz del dispositivo con una ruta absoluta del móvil.
-pub fn join_root(root: &Path, path: &Path) -> PathBuf {
-    if root == Path::new("/") {
-        path.to_path_buf()
+/// Ruta de `p` **relativa al `root`** (con `/` como separador).
+///
+/// El motor trabaja con un `root` que puede no ser `/` (tests, y en el
+/// futuro un subárbol). La ruta que se guarda en el manifiesto tiene que ser
+/// **relativa al root**, porque es la que se vuelve a componer con
+/// `join_root` al escribir el fichero.
+pub fn relative_to_root(root: &Path, p: &Path) -> String {
+    let rel = p.strip_prefix(root).unwrap_or(p);
+    let s = rel.to_string_lossy().trim_start_matches('/').to_string();
+    if s.is_empty() {
+        p.to_string_lossy().to_string()
     } else {
-        root.join(path.to_string_lossy().trim_start_matches('/'))
+        s
+    }
+}
+
+/// Une `path` (relativo al dispositivo) con `root`.
+///
+/// BUG REAL (medido el 2026-11-22 con los tests): `join_root` con una ruta
+/// **absoluta** y un `root` que no es `/` producía `root + ruta_absoluta`
+/// ⇒ el fichero no se encontraba ⇒ el motor respaldaba **0 ficheros** con
+/// cualquier raíz que no sea `/` (los tests lo detectaron; en el móvil, con
+/// `root = /`, funcionaba por casualidad).
+///
+/// Ahora la ruta **debe ser relativa al `root`** y el resultado se comprueba:
+/// si la unión se sale del `root`, se devuelve la propia raíz (y el llamante
+/// lo descarta al no existir el fichero) ⇒ no hay escapatoria del root.
+pub fn join_root(root: &Path, path: &Path) -> PathBuf {
+    let raw = path.to_string_lossy();
+    let rel = raw.trim_start_matches('/');
+    // Se rechaza cualquier `..` (no debe ocurrir: las rutas se construyen
+    // walking el árbol, pero mejor comprobar).
+    if rel.split('/').any(|c| c == "..") {
+        return root.to_path_buf();
+    }
+    let joined = if root == Path::new("/") {
+        Path::new("/").join(rel)
+    } else {
+        root.join(rel)
+    };
+    // Comprobación de contención: `joined` debe empezar por `root`.
+    if root == Path::new("/") {
+        joined
+    } else {
+        match joined.strip_prefix(root) {
+            Ok(_) => joined,
+            Err(_) => root.to_path_buf(),
+        }
     }
 }
 
@@ -1264,7 +1307,11 @@ pub fn collect_sources(
                             continue;
                         }
                         out.push(SourceFile {
-                            device_path: p.to_string_lossy().to_string(),
+                            // Ruta **relativa al root** (no absoluta): es lo
+                            // que `join_root` espera (ver la nota de
+                            // `join_root`: con una ruta absoluta y un root
+                            // distinto de `/` el motor no encontraba nada).
+                            device_path: relative_to_root(root, &p),
                             // La ruta DENTRO del contenedor es **relativa**
                             // (como la del APK): sin la `/` inicial.
                             //
@@ -1311,7 +1358,10 @@ pub fn collect_sources(
                     continue;
                 }
                 out.push(SourceFile {
-                    device_path: full.to_string_lossy().to_string(),
+                    // Relativa al root (igual que los datos): si fuese
+                    // absoluta, `join_root` la compondría mal con un root
+                    // distinto de `/` ⇒ el APK no se respaldaba.
+                    device_path: relative_to_root(root, &full),
                     inside,
                     package: app.package.clone(),
                     source: "apk".to_string(),
@@ -1541,13 +1591,18 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
         if skipped.contains_key(&src.inside) {
             continue;
         }
-        // `device_path` ya es la ruta ABSOLUTA en disco (incluye la raiz):
-        // `collect_sources` la construye con `join_root`.  Prefijarle la
-        // raiz otra vez producia una ruta DOBLE ('<root>/<root>/data/...')
-        // => el fichero no existia => el contenedor se creaba VACIO.
-        // MEDIDO (2026-11-23): 'ficheros respaldados: 0' en todos los tests
-        // de backup y en los contenedores reales de Drive (0 B).
-        let full = PathBuf::from(&src.device_path);
+        // `device_path` es la ruta RELATIVA al root (MEDIDO 2026-11-30: lo
+        // construye `collect_sources` con `relative_to_root`), asi que hay que
+        // recomponerla con `join_root`.
+        //
+        // MEDIDO (2026-11-23, el bug que esto arregla): la version anterior
+        // prefijaba la raiz a una ruta que ya era absoluta => ruta DOBLE
+        // ('<root>/<root>/data/...') => el fichero no existia => el
+        // contenedor se creaba VACIO ('ficheros respaldados: 0' en todos los
+        // tests de backup y en los contenedores reales de Drive, 0 B).
+        // MEDIDO (2026-11-30, el bug LATENTE que esto arregla): con un root
+        // distinto de '/', `join_root` componia mal => 0 ficheros respaldados.
+        let full = join_root(&opts.root, Path::new(&src.device_path));
         let md = match fs::symlink_metadata(&full) {
             Ok(m) => m,
             Err(_) => continue,
@@ -2138,6 +2193,7 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
         current_size = entry.size;
         {
             let mut sink = HashingWriter {
+                inner: None,
                 hasher: &mut hasher,
                 written: 0,
             };
@@ -2186,44 +2242,45 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
     Ok(report)
 }
 
-/// Escritor que sólo hashea (para **verificar**: ahí no hay fichero).
+/// Escritor en **tee**: escribe en el fichero Y calcula el SHA-256.
+///
+/// MEDIDO (2026-11-23): el escritor anterior sólo hasheaba y NUNCA escribía
+/// en el fichero => el restore creaba ficheros VACIOS y, aun asi, daba la
+/// verificacion por buena (el hash era del flujo copiado, no el del fichero
+/// en disco) => perdida silenciosa de datos al restaurar.
+///
+/// MEDIDO (2026-11-30, unificacion del root): ese `TeeWriter` era un SEGUNDO
+/// escritor para lo mismo.  Ahora hay **UNO** solo: con `inner: Some(f)`
+/// escribe y hashea en la misma pasada, y con `inner: None` solo hashea
+/// (que es lo que usa la verificacion).
 struct HashingWriter<'a> {
+    /// Destino de los bytes; `None` = sólo hashear (verificación).
+    inner: Option<&'a mut File>,
+    /// Se hashean **los mismos bytes** que se escriben (una sola pasada).
     hasher: &'a mut Sha256,
     written: u64,
 }
 
 impl Write for HashingWriter<'_> {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.hasher.update(buf);
-        self.written += buf.len() as u64;
-        Ok(buf.len())
+        // BUG REAL (medido el 2026-11-22 en el móvil): antes los bytes sólo se
+        // hasheaban y **nunca** se escribían en el fichero ⇒ el `restore`
+        // creaba 968 ficheros **VACÍOS** (580 kB en total) mientras
+        // informaba "968 escritos, 0 desajustes" (el SHA-256 sí cuadraba,
+        // porque se calculaba sobre el flujo, no sobre el fichero).
+        let n = match self.inner.as_mut() {
+            Some(f) => f.write(buf)?,
+            None => buf.len(),
+        };
+        self.hasher.update(&buf[..n]);
+        self.written += n as u64;
+        Ok(n)
     }
     fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-/// Escritor en **tee**: escribe en el fichero Y calcula el SHA-256.
-///
-/// MEDIDO (2026-11-23): el escritor anterior sólo hasheaba (`HashingWriter`)
-/// y NUNCA escribía en el fichero ⇒ el restore creaba ficheros VACÍOS y, aun
-/// así, daba la verificación por buena (el hash era el del flujo copiado, no
-/// el del fichero en disco) ⇒ **pérdida silenciosa de datos al restaurar**.
-struct TeeWriter<'a> {
-    file: &'a mut File,
-    hasher: &'a mut Sha256,
-    written: u64,
-}
-
-impl Write for TeeWriter<'_> {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.file.write_all(buf)?;
-        self.hasher.update(buf);
-        self.written += buf.len() as u64;
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.file.flush()
+        match self.inner.as_mut() {
+            Some(f) => f.flush(),
+            None => Ok(()),
+        }
     }
 }
 
@@ -2342,17 +2399,13 @@ pub fn restore(opts: &RestoreOptions) -> Result<RestoreReport, String> {
         {
             let mut f = File::create(&tmp).map_err(|e| format!("no se puede crear {}: {e}", tmp.display()))?;
             let mut hasher = Sha256::new();
-            {
-                // Escribe en el temporal y hashea a la vez: el SHA que se
-                // comprueba después es el del CONTENIDO REAL en disco.
-                let mut hw = TeeWriter {
-                    file: &mut f,
-                    hasher: &mut hasher,
-                    written: 0,
-                };
-                tar.copy_data(&mut hw)
-                    .map_err(|e| format!("no se puede escribir {}: {e}", tmp.display()))?;
-            }
+            let mut hw = HashingWriter {
+                inner: Some(&mut f),
+                hasher: &mut hasher,
+                written: 0,
+            };
+            tar.copy_data(&mut hw)
+                .map_err(|e| format!("no se puede escribir {}: {e}", tmp.display()))?;
             let sha = hasher
                 .finalize()
                 .iter()
