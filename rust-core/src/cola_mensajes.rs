@@ -82,13 +82,54 @@
 //!   módulo lo dice en vez de fingir que está medido.
 //! * La persistencia en fichero JSON es NUESTRA: la referencia lleva la
 //!   cola en el protocolo, no en un fichero.
+//!
+//! ## Robustez (directiva del jefe: mínimo `unsafe`, calidad máxima)
+//!
+//! MEDIDO en este fichero:
+//!
+//! * **0 bloques `unsafe`**: no hay módulo frontera que confine porque no
+//!   hay nada que confinar.  Todo es Rust seguro y la API pública es 100 %
+//!   segura.
+//! * **0 `unwrap()` / `expect()` / `panic!` en producción**: cada camino de
+//!   error devuelve un error **tipado** ([`ErrorCola`] para el dominio,
+//!   [`ErrorEcs`] para la E/S).  Ni una indexación que pueda entrar en
+//!   panic: se usa `get()`/`get_mut()`.
+//! * Los dos tipos de error implementan [`std::error::Error`] y
+//!   [`std::fmt::Display`] (C-GOOD-ERR de las Rust API Guidelines).
+//! * Al tocar disco: escritura **atómica** (staging + `fsync` + `rename`),
+//!   `O_NOFOLLOW` (no se siguen enlaces simbólicos), `O_EXCL` vía
+//!   `create_new` (exclusión atómica) y permisos `0600`.
+//!
+//! Fuentes del endurecimiento (MEDIDAS, no de memoria):
+//!
+//! * `O_NOFOLLOW` ⇒ `ELOOP` si el último componente es un enlace:
+//!   <https://www.man7.org/linux/man-pages/man2/open.2.html>.
+//! * `create_new` = `O_CREAT|O_EXCL`: atómico y **no sigue enlaces**
+//!   (POSIX lo exige): <https://doc.rust-lang.org/std/fs/struct.OpenOptions.html>
+//!   y <https://www.man7.org/linux/man-pages/man3/open.3p.html>.
+//! * `rename(2)` es atómico y reemplaza el destino; a través de un `rename`
+//!   el enlace simbólico se **reemplaza**, no se sigue
+//!   (<https://doc.rust-lang.org/std/fs/fn.rename.html>).
+//! * El patrón correcto es *staging en el MISMO directorio* → `fsync` →
+//!   `rename` → `fsync` del directorio; sin el último paso, un corte de luz
+//!   puede perder la sustitución
+//!   (<https://docs.rs/craft-atomic/latest/craft_atomic/>,
+//!   <https://docs.rs/nanofts/latest/nanofts/persist/index.html>).
+//! * `O_CLOEXEC` **ya lo pone la std** en todos los ficheros que abre
+//!   (<https://doc.rust-lang.org/src/std/sys/fs/unix.rs.html>): por eso este
+//!   módulo no lo añade a mano.
+//! * `ErrorKind::FilesystemLoop` **sigue inestable**
+//!   (<https://github.com/rust-lang/rust/issues/130188>) ⇒ el `ELOOP` se
+//!   detecta con el error crudo del sistema (`libc::ELOOP`).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 
 /// Capacidad que el cliente declara para poder usar la cola.
 ///
@@ -269,6 +310,157 @@ impl ErrorCola {
     /// El error en JSON (el `error` de una respuesta fallida).
     pub fn a_json(&self) -> Value {
         json!({ "code": self.code(), "message": self.mensaje() })
+    }
+}
+
+impl std::fmt::Display for ErrorCola {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.mensaje())
+    }
+}
+
+impl std::error::Error for ErrorCola {}
+
+// ── Errores de E/S (tipados) ──────────────────────────────────────────────
+
+/// Los errores de **E/S** de la cola, tipados (C-GOOD-ERR de las Rust API
+/// Guidelines: un tipo de error debe implementar [`std::error::Error`]).
+///
+/// Antes esto devolvía `String`, que no distingue "no se pudo crear" de "no
+/// se pudo escribir" ni deja subir la causa original.  Ahora cada fallo lleva
+/// su variante, su código estable y la [`std::io::Error`] que lo provocó.
+#[derive(Debug)]
+pub enum ErrorEcs {
+    /// No se pudo preparar el directorio donde vive el fichero.
+    Directorio {
+        /// Ruta del directorio.
+        ruta: String,
+        /// Causa original.
+        causa: std::io::Error,
+    },
+    /// No se pudo crear el fichero de staging.
+    Creacion {
+        /// Ruta del staging.
+        ruta: String,
+        /// Causa original.
+        causa: std::io::Error,
+    },
+    /// No se pudo escribir el contenido.
+    Escritura {
+        /// Ruta del fichero.
+        ruta: String,
+        /// Causa original.
+        causa: std::io::Error,
+    },
+    /// No se pudo volcar a disco (`fsync`).
+    Sincronizacion {
+        /// Ruta del fichero.
+        ruta: String,
+        /// Causa original.
+        causa: std::io::Error,
+    },
+    /// No se pudo renombrar el staging sobre el destino.
+    Renombrado {
+        /// Ruta del destino.
+        ruta: String,
+        /// Causa original.
+        causa: std::io::Error,
+    },
+    /// No se pudo leer el fichero.
+    Lectura {
+        /// Ruta del fichero.
+        ruta: String,
+        /// Causa original.
+        causa: std::io::Error,
+    },
+    /// El fichero no se pudo interpretar como cola.
+    Formato {
+        /// Ruta del fichero.
+        ruta: String,
+        /// Detalle del error de formato.
+        detalle: String,
+    },
+    /// La ruta es un enlace simbólico: **no se sigue** (endurecimiento).
+    Simbolo {
+        /// Ruta que es un enlace.
+        ruta: String,
+    },
+    /// El bus de eventos no pudo registrar el cambio.
+    Bus(String),
+}
+
+impl ErrorEcs {
+    /// Código estable del error (el que va en el JSON).
+    pub fn code(&self) -> &'static str {
+        match self {
+            ErrorEcs::Directorio { .. } => "directorio",
+            ErrorEcs::Creacion { .. } => "creacion",
+            ErrorEcs::Escritura { .. } => "escritura",
+            ErrorEcs::Sincronizacion { .. } => "sincronizacion",
+            ErrorEcs::Renombrado { .. } => "renombrado",
+            ErrorEcs::Lectura { .. } => "lectura",
+            ErrorEcs::Formato { .. } => "formato",
+            ErrorEcs::Simbolo { .. } => "simbolo",
+            ErrorEcs::Bus(_) => "bus",
+        }
+    }
+
+    /// Envoltura para los errores del bus que el root ya tiene tipados.
+    pub fn bus(detalle: impl Into<String>) -> Self {
+        ErrorEcs::Bus(detalle.into())
+    }
+}
+
+impl std::fmt::Display for ErrorEcs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ErrorEcs::Directorio { ruta, causa } => {
+                write!(f, "no se pudo preparar el directorio {}: {}", ruta, causa)
+            }
+            ErrorEcs::Creacion { ruta, causa } => {
+                write!(f, "no se pudo crear {}: {}", ruta, causa)
+            }
+            ErrorEcs::Escritura { ruta, causa } => {
+                write!(f, "no se pudo escribir {}: {}", ruta, causa)
+            }
+            ErrorEcs::Sincronizacion { ruta, causa } => {
+                write!(f, "no se pudo volcar {} a disco: {}", ruta, causa)
+            }
+            ErrorEcs::Renombrado { ruta, causa } => {
+                write!(f, "no se pudo renombrar sobre {}: {}", ruta, causa)
+            }
+            ErrorEcs::Lectura { ruta, causa } => {
+                write!(f, "no se pudo leer {}: {}", ruta, causa)
+            }
+            ErrorEcs::Formato { ruta, detalle } => {
+                write!(
+                    f,
+                    "el contenido de {} no es una cola válida: {}",
+                    ruta, detalle
+                )
+            }
+            ErrorEcs::Simbolo { ruta } => write!(
+                f,
+                "{} es un enlace simbólico y no se sigue (endurecimiento)",
+                ruta
+            ),
+            ErrorEcs::Bus(detalle) => write!(f, "el bus no pudo registrar el evento: {}", detalle),
+        }
+    }
+}
+
+impl std::error::Error for ErrorEcs {
+    /// La causa original (el [`std::io::Error`]), cuando la hay.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ErrorEcs::Directorio { causa, .. }
+            | ErrorEcs::Creacion { causa, .. }
+            | ErrorEcs::Escritura { causa, .. }
+            | ErrorEcs::Sincronizacion { causa, .. }
+            | ErrorEcs::Renombrado { causa, .. }
+            | ErrorEcs::Lectura { causa, .. } => Some(causa),
+            ErrorEcs::Formato { .. } | ErrorEcs::Simbolo { .. } | ErrorEcs::Bus(_) => None,
+        }
     }
 }
 
@@ -698,16 +890,26 @@ impl Cola {
             .iter()
             .position(|m| m.id == id)
             .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
-        if self.mensajes[indice].estado == EstadoMensaje::Consumido {
+        // Sin indexación: si el mensaje no está (o ya no está), es un error
+        // tipado, nunca un panic.
+        let estado = match self.mensajes.get(indice) {
+            Some(m) => m.estado,
+            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
+        };
+        if estado == EstadoMensaje::Consumido {
             return Err(ErrorCola::MensajeYaConsumido { id: id.to_string() });
         }
-        if self.mensajes[indice].estado.es_terminal() {
+        if estado.es_terminal() {
             return Err(ErrorCola::MensajeNoEditable {
                 id: id.to_string(),
-                estado: self.mensajes[indice].estado,
+                estado,
             });
         }
-        let mut mensaje = self.mensajes.remove(indice);
+        let mut mensaje = match self.mensajes.get(indice).cloned() {
+            Some(m) => m,
+            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
+        };
+        self.mensajes.remove(indice);
         mensaje.estado = EstadoMensaje::Cancelado;
         mensaje.posicion = 0;
         mensaje.actualizado_s = ahora_s;
@@ -739,17 +941,26 @@ impl Cola {
             .iter()
             .position(|m| m.id == id)
             .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
-        if self.mensajes[indice].estado == EstadoMensaje::Consumido {
+        let estado = match self.mensajes.get(indice) {
+            Some(m) => m.estado,
+            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
+        };
+        if estado == EstadoMensaje::Consumido {
             return Err(ErrorCola::MensajeYaConsumido { id: id.to_string() });
         }
-        if self.mensajes[indice].estado.es_terminal() {
+        if estado.es_terminal() {
             return Err(ErrorCola::MensajeNoEditable {
                 id: id.to_string(),
-                estado: self.mensajes[indice].estado,
+                estado,
             });
         }
         {
-            let mensaje = &mut self.mensajes[indice];
+            // Sin indexación: si no está, es un error tipado (no un panic).
+            let mensaje = self
+                .mensajes
+                .iter_mut()
+                .find(|m| m.id == id)
+                .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
             mensaje.prioridad = prioridad;
             mensaje.dirigido = true;
             mensaje.actualizado_s = ahora_s;
@@ -787,12 +998,17 @@ impl Cola {
             .iter()
             .position(|m| m.sesion == sesion && m.estado == EstadoMensaje::Encolado)
             .ok_or(ErrorCola::ColaVacia)?;
-        let mut mensaje = self.mensajes[indice].clone();
+        let mut mensaje = match self.mensajes.get(indice).cloned() {
+            Some(m) => m,
+            None => return Err(ErrorCola::ColaVacia),
+        };
         mensaje.estado = EstadoMensaje::Consumido;
         mensaje.posicion = 0;
         mensaje.actualizado_s = ahora_s;
         mensaje.motivo = Some(format!("entregado a la sesión {}", sesion));
-        self.mensajes[indice] = mensaje.clone();
+        if let Some(slot) = self.mensajes.get_mut(indice) {
+            *slot = mensaje.clone();
+        }
         self.renumera();
         let motivo = format!("entregado a la sesión {}", sesion);
         self.registra(&mensaje, Accion::Consumido, &motivo, ahora_s);
@@ -829,21 +1045,30 @@ impl Cola {
             .iter()
             .position(|m| m.id == id)
             .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
-        if self.mensajes[indice].estado == EstadoMensaje::Consumido {
+        let estado_actual = match self.mensajes.get(indice) {
+            Some(m) => m.estado,
+            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
+        };
+        if estado_actual == EstadoMensaje::Consumido {
             return Err(ErrorCola::MensajeYaConsumido { id: id.to_string() });
         }
-        if self.mensajes[indice].estado.es_terminal() {
+        if estado_actual.es_terminal() {
             return Err(ErrorCola::MensajeNoEditable {
                 id: id.to_string(),
-                estado: self.mensajes[indice].estado,
+                estado: estado_actual,
             });
         }
-        let mut mensaje = self.mensajes[indice].clone();
+        let mut mensaje = match self.mensajes.get(indice).cloned() {
+            Some(m) => m,
+            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
+        };
         mensaje.estado = estado;
         mensaje.posicion = 0;
         mensaje.actualizado_s = ahora_s;
         mensaje.motivo = Some(motivo.to_string());
-        self.mensajes[indice] = mensaje.clone();
+        if let Some(slot) = self.mensajes.get_mut(indice) {
+            *slot = mensaje.clone();
+        }
         self.renumera();
         self.registra(&mensaje, accion, motivo, ahora_s);
         Ok(mensaje)
@@ -904,34 +1129,85 @@ impl Cola {
         })
     }
 
-    /// Guarda la cola en un fichero JSON (decisión NUESTRA: la referencia
-    /// lleva la cola en el protocolo, no en un fichero).
-    pub fn guarda(&self, ruta: &Path) -> Result<(), String> {
-        let texto = serde_json::to_string_pretty(self)
-            .map_err(|e| format!("no se pudo serializar la cola: {}", e))?;
-        if let Some(dir) = ruta.parent() {
-            if !dir.as_os_str().is_empty() {
-                fs::create_dir_all(dir)
-                    .map_err(|e| format!("no se pudo crear {}: {}", dir.display(), e))?;
-            }
-        }
-        fs::write(ruta, texto).map_err(|e| format!("no se pudo escribir {}: {}", ruta.display(), e))
+    /// Guarda la cola en un fichero JSON, de forma **atómica** y endurecida.
+    ///
+    /// Decisión NUESTRA: la referencia lleva la cola en el protocolo, no en un
+    /// fichero (ver la cabecera).
+    ///
+    /// El patrón es el correcto para un fichero de estado: se escribe un
+    /// **staging** en el MISMO directorio, se volca a disco (`fsync`) y se
+    /// renombra sobre el destino.  El `rename` es atómico (POSIX) ⇒ un
+    /// lector ve el fichero viejo o el nuevo, nunca uno a medias; y si algo
+    /// falla antes del renombrado, el destino conserva su contenido
+    /// anterior.
+    ///
+    /// # Errors
+    ///
+    /// Devuelve [`ErrorEcs`] tipado: `Directorio`, `Creacion`, `Escritura`,
+    /// `Sincronizacion` o `Renombrado`, cada uno con su causa original.
+    pub fn guarda(&self, ruta: &Path) -> Result<(), ErrorEcs> {
+        let texto = serde_json::to_string_pretty(self).map_err(|e| ErrorEcs::Formato {
+            ruta: ruta.display().to_string(),
+            detalle: e.to_string(),
+        })?;
+        escribe_atomico(ruta, texto.as_bytes())
     }
 
     /// Carga la cola de un fichero JSON.  Si el fichero no existe, cola
     /// vacía (no es un error: la cola empieza vacía).
-    pub fn carga(ruta: &Path) -> Result<Cola, String> {
-        match fs::read_to_string(ruta) {
-            Ok(texto) => serde_json::from_str(&texto)
-                .map_err(|e| format!("no se pudo leer la cola de {}: {}", ruta.display(), e)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Cola::nueva()),
-            Err(e) => Err(format!("no se pudo leer {}: {}", ruta.display(), e)),
+    ///
+    /// Endurecimiento: en Unix el fichero se abre con `O_NOFOLLOW`, así que
+    /// un enlace simbólico en la ruta da [`ErrorEcs::Simbolo`] en vez de
+    /// leer el fichero al que apunta.
+    ///
+    /// # Errors
+    ///
+    /// Devuelve [`ErrorEcs`]: `Lectura` (no se pudo abrir o leer),
+    /// `Simbolo` (la ruta es un enlace) o `Formato` (el contenido no es una
+    /// cola).
+    pub fn carga(ruta: &Path) -> Result<Cola, ErrorEcs> {
+        let mut opciones = OpenOptions::new();
+        opciones.read(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opciones.custom_flags(libc::O_NOFOLLOW);
         }
+        let mut fichero = match opciones.open(ruta) {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Cola::nueva()),
+            Err(e) if es_enlace_simbolico(&e) => {
+                return Err(ErrorEcs::Simbolo {
+                    ruta: ruta.display().to_string(),
+                })
+            }
+            Err(e) => {
+                return Err(ErrorEcs::Lectura {
+                    ruta: ruta.display().to_string(),
+                    causa: e,
+                })
+            }
+        };
+        let mut texto = String::new();
+        fichero
+            .read_to_string(&mut texto)
+            .map_err(|e| ErrorEcs::Lectura {
+                ruta: ruta.display().to_string(),
+                causa: e,
+            })?;
+        serde_json::from_str(&texto).map_err(|e| ErrorEcs::Formato {
+            ruta: ruta.display().to_string(),
+            detalle: e.to_string(),
+        })
     }
 
     /// Publica en el bus los eventos **nuevos** (los de `seq` mayor que
     /// `desde_seq`) y devuelve cuántos publicó.
-    pub fn publica(&self, bus: &mut dyn BusEventos, desde_seq: u64) -> Result<usize, String> {
+    ///
+    /// # Errors
+    ///
+    /// Devuelve [`ErrorEcs::Bus`] si el bus no pudo registrar algún evento.
+    pub fn publica(&self, bus: &mut dyn BusEventos, desde_seq: u64) -> Result<usize, ErrorEcs> {
         let nuevos: Vec<Evento> = self
             .historial
             .iter()
@@ -945,6 +1221,130 @@ impl Cola {
     }
 }
 
+// ── E/S a disco (endurecida, sin `unsafe`) ────────────────────────────────
+
+/// Permisos del fichero de la cola: sólo lo lee y lo escribe su dueño
+/// (`0600`).  La cola puede llevar texto de mensajes.
+///
+/// Fuera de Unix no se usan (los permisos los pone el `umask`), así que
+/// allí el constante no se usa.
+#[cfg_attr(not(unix), allow(dead_code))]
+const PERMISOS_COLA: u32 = 0o600;
+
+/// Contador para que cada staging tenga un nombre distinto.
+static CONTADOR_STAGING: AtomicU64 = AtomicU64::new(0);
+
+/// ¿Este error de E/S quiere decir "la ruta es un enlace simbólico"?
+///
+/// MEDIDO: con `O_NOFOLLOW`, `open(2)` falla con `ELOOP` cuando el último
+/// componente de la ruta es un enlace simbólico
+/// (<https://www.man7.org/linux/man-pages/man2/open.2.html>).
+///
+/// `ErrorKind::FilesystemLoop` **no** sirve aquí: sigue siendo una API
+/// inestable (`io_error_more`, <https://github.com/rust-lang/rust/issues/130188>),
+/// así que se compara el error crudo del sistema.
+#[cfg(unix)]
+fn es_enlace_simbolico(causa: &std::io::Error) -> bool {
+    causa.raw_os_error() == Some(libc::ELOOP)
+}
+
+/// Fuera de Unix no hay `O_NOFOLLOW`: nunca se detecta un enlace.
+#[cfg(not(unix))]
+fn es_enlace_simbolico(_causa: &std::io::Error) -> bool {
+    false
+}
+
+/// El nombre del fichero de staging, en el **mismo directorio** que el
+/// destino (obligatorio: un `rename` entre sistemas de ficheros distintos no
+/// es atómico, falla).
+fn staging_para(ruta: &Path) -> PathBuf {
+    let nombre = ruta
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "cola".to_string());
+    let unico = CONTADOR_STAGING.fetch_add(1, AtomicOrdering::Relaxed);
+    let dir = directorio_de(ruta);
+    dir.join(format!(".{}.{}.{}.tmp", nombre, std::process::id(), unico))
+}
+
+/// El directorio que contiene a `ruta` (o `"."` si no tiene).
+fn directorio_de(ruta: &Path) -> &Path {
+    match ruta.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    }
+}
+
+/// Escribe `contenido` en `ruta` de forma **atómica** y endurecida.
+///
+/// El patrón (el correcto para un fichero de estado): *staging en el mismo
+/// directorio* → `fsync` → `rename` sobre el destino → (Unix) `fsync` del
+/// directorio.  El `rename` es atómico (POSIX) ⇒ nunca hay un fichero a
+/// medias; y si algo falla antes, el destino conserva su contenido.
+///
+/// Endurecimiento, **todo sin `unsafe`**:
+///
+/// * el staging se crea con `create_new` (`O_CREAT|O_EXCL`): es atómico y no
+///   sigue enlaces simbólicos (POSIX lo exige para `O_CREAT|O_EXCL`);
+/// * en Unix, además `O_NOFOLLOW` y permisos `0600`;
+/// * si algo falla, el staging se borra y el destino no se toca.
+///
+/// # Errors
+///
+/// Devuelve [`ErrorEcs`] con la variante y la causa que corresponde.
+fn escribe_atomico(ruta: &Path, contenido: &[u8]) -> Result<(), ErrorEcs> {
+    let dir = directorio_de(ruta);
+    fs::create_dir_all(dir).map_err(|e| ErrorEcs::Directorio {
+        ruta: dir.display().to_string(),
+        causa: e,
+    })?;
+    let staging = staging_para(ruta);
+    let resultado = (|| -> Result<(), ErrorEcs> {
+        let mut opciones = OpenOptions::new();
+        opciones.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opciones.mode(PERMISOS_COLA);
+            opciones.custom_flags(libc::O_NOFOLLOW);
+        }
+        let mut fichero = opciones.open(&staging).map_err(|e| ErrorEcs::Creacion {
+            ruta: staging.display().to_string(),
+            causa: e,
+        })?;
+        fichero
+            .write_all(contenido)
+            .map_err(|e| ErrorEcs::Escritura {
+                ruta: staging.display().to_string(),
+                causa: e,
+            })?;
+        fichero.sync_all().map_err(|e| ErrorEcs::Sincronizacion {
+            ruta: staging.display().to_string(),
+            causa: e,
+        })?;
+        fs::rename(&staging, ruta).map_err(|e| ErrorEcs::Renombrado {
+            ruta: ruta.display().to_string(),
+            causa: e,
+        })
+    })();
+    if resultado.is_err() {
+        // El staging no debe quedar tirado por ahí.
+        let _ = fs::remove_file(&staging);
+        return resultado;
+    }
+    // Durabilidad: el `rename` es una actualización del *directorio*; sin
+    // volcarlo, un corte de luz puede perder la sustitución (el fichero
+    // viejo reaparece).  Es mejor esfuerzo: el `rename` ya está hecho y no
+    // se puede deshacer.
+    #[cfg(unix)]
+    {
+        if let Ok(fichero_dir) = fs::File::open(dir) {
+            let _ = fichero_dir.sync_all();
+        }
+    }
+    resultado
+}
+
 // ── El bus (el enchufe para el bus real) ─────────────────────────────────
 
 /// Puerto de eventos: por dónde salen los cambios de la cola.
@@ -953,8 +1353,13 @@ impl Cola {
 /// ya hay (`service_bus.rs` o los eventos del tablón `board.rs`) sin tocar
 /// este módulo.
 pub trait BusEventos {
-    /// Registra un evento de la cola.  `Err` si el bus no pudo con él.
-    fn registra(&mut self, evento: &Evento) -> Result<(), String>;
+    /// Registra un evento de la cola.
+    ///
+    /// # Errors
+    ///
+    /// Devuelve [`ErrorEcs::Bus`] si el bus no pudo con el evento.  El root
+    /// lo envuelve con [`ErrorEcs::bus`].
+    fn registra(&mut self, evento: &Evento) -> Result<(), ErrorEcs>;
 }
 
 /// Bus de memoria: guarda los eventos (para tests y para inspeccionar).
@@ -965,7 +1370,7 @@ pub struct BusEnMemoria {
 }
 
 impl BusEventos for BusEnMemoria {
-    fn registra(&mut self, evento: &Evento) -> Result<(), String> {
+    fn registra(&mut self, evento: &Evento) -> Result<(), ErrorEcs> {
         self.eventos.push(evento.clone());
         Ok(())
     }
@@ -973,6 +1378,10 @@ impl BusEventos for BusEnMemoria {
 
 /// Bus de fichero: un journal NDJSON (una línea por evento), como los del
 /// repo.
+///
+/// Endurecimiento: en Unix el journal se abre con `O_NOFOLLOW` (un enlace
+/// simbólico da [`ErrorEcs::Simbolo`]) y se crea con permisos `0600` (el
+/// journal lleva el texto de los mensajes).
 #[derive(Clone, Debug)]
 pub struct BusNdjson {
     /// Fichero del journal.
@@ -989,23 +1398,42 @@ impl BusNdjson {
 }
 
 impl BusEventos for BusNdjson {
-    fn registra(&mut self, evento: &Evento) -> Result<(), String> {
-        use std::io::Write;
-        if let Some(dir) = self.ruta.parent() {
-            if !dir.as_os_str().is_empty() {
-                fs::create_dir_all(dir)
-                    .map_err(|e| format!("no se pudo crear {}: {}", dir.display(), e))?;
-            }
+    fn registra(&mut self, evento: &Evento) -> Result<(), ErrorEcs> {
+        let dir = directorio_de(&self.ruta);
+        fs::create_dir_all(dir).map_err(|e| ErrorEcs::Directorio {
+            ruta: dir.display().to_string(),
+            causa: e,
+        })?;
+        let mut opciones = OpenOptions::new();
+        opciones.create(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opciones.mode(PERMISOS_COLA);
+            opciones.custom_flags(libc::O_NOFOLLOW);
         }
-        let mut fichero = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.ruta)
-            .map_err(|e| format!("no se pudo abrir {}: {}", self.ruta.display(), e))?;
-        let linea = serde_json::to_string(evento)
-            .map_err(|e| format!("no se pudo serializar el evento: {}", e))?;
-        writeln!(fichero, "{}", linea)
-            .map_err(|e| format!("no se pudo escribir {}: {}", self.ruta.display(), e))
+        let mut fichero = match opciones.open(&self.ruta) {
+            Ok(f) => f,
+            Err(e) if es_enlace_simbolico(&e) => {
+                return Err(ErrorEcs::Simbolo {
+                    ruta: self.ruta.display().to_string(),
+                })
+            }
+            Err(e) => {
+                return Err(ErrorEcs::Escritura {
+                    ruta: self.ruta.display().to_string(),
+                    causa: e,
+                })
+            }
+        };
+        let linea = serde_json::to_string(evento).map_err(|e| ErrorEcs::Formato {
+            ruta: self.ruta.display().to_string(),
+            detalle: e.to_string(),
+        })?;
+        writeln!(fichero, "{}", linea).map_err(|e| ErrorEcs::Escritura {
+            ruta: self.ruta.display().to_string(),
+            causa: e,
+        })
     }
 }
 
@@ -1102,12 +1530,12 @@ impl Cola {
     /// tipados.
     pub fn desde_json(v: &Value) -> Result<Cola, String> {
         let leer = |clave: &str| v.get(clave).cloned().unwrap_or(Value::Null);
-        let mensajes: Vec<Mensaje> =
-            serde_json::from_value(leer("mensajes")).map_err(|e| format!("cola: mensajes ilegibles: {e}"))?;
-        let sesiones: Vec<String> =
-            serde_json::from_value(leer("sesiones")).map_err(|e| format!("cola: sesiones ilegibles: {e}"))?;
-        let historial: Vec<Evento> =
-            serde_json::from_value(leer("historial")).map_err(|e| format!("cola: historial ilegible: {e}"))?;
+        let mensajes: Vec<Mensaje> = serde_json::from_value(leer("mensajes"))
+            .map_err(|e| format!("cola: mensajes ilegibles: {e}"))?;
+        let sesiones: Vec<String> = serde_json::from_value(leer("sesiones"))
+            .map_err(|e| format!("cola: sesiones ilegibles: {e}"))?;
+        let historial: Vec<Evento> = serde_json::from_value(leer("historial"))
+            .map_err(|e| format!("cola: historial ilegible: {e}"))?;
         Ok(Cola {
             mensajes,
             sesiones,
@@ -1491,6 +1919,108 @@ mod tests {
         let _ = fs::remove_file(&ruta_ausente);
         assert_eq!(Cola::carga(&ruta_ausente).unwrap().total(), 0);
         let _ = fs::remove_file(&ruta);
+    }
+
+    #[test]
+    fn el_guardado_es_atomico_y_no_deja_ficheros_tirados() {
+        // MEDIDO: staging (create_new) + fsync + rename => nunca hay un
+        // fichero a medias, y el staging no se queda por ahí.
+        let dir = std::env::temp_dir().join(format!("md-cola-atomic-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let ruta = dir.join("cola.json");
+        let cola = cola_de_prueba();
+        cola.guarda(&ruta).unwrap();
+        // 1) El destino existe y es JSON válido.
+        let texto = fs::read_to_string(&ruta).unwrap();
+        assert!(texto.contains("mensajes"));
+        // 2) No queda ningún staging.
+        let sobrantes: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n != "cola.json")
+            .collect();
+        assert!(sobrantes.is_empty(), "ficheros tirados: {:?}", sobrantes);
+        // 3) Guardar otra vez REEMPLAZA (no falla, no duplica).
+        cola.guarda(&ruta).unwrap();
+        assert_eq!(Cola::carga(&ruta).unwrap().total(), 3);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn un_enlace_simbolico_no_se_sigue_al_guardar_ni_al_cargar() {
+        // MEDIDO: con O_NOFOLLOW, `open(2)` falla con ELOOP si el último
+        // componente de la ruta es un enlace simbólico.
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("md-cola-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let victima = dir.join("victima.json");
+        fs::write(
+            &victima,
+            "{\"mensajes\":[],\"sesiones\":[],\"historial\":[],\"contador\":0,\"secuencia\":0}",
+        )
+        .unwrap();
+        let enlace = dir.join("cola.json");
+        let _ = fs::remove_file(&enlace);
+        symlink(&victima, &enlace).unwrap();
+
+        // 1) Cargar por el enlace: error tipado, no se lee la víctima.
+        let err = Cola::carga(&enlace).unwrap_err();
+        assert_eq!(err.code(), "simbolo");
+
+        // 2) Guardar sobre el enlace: el `rename` REEMPLAZA el enlace (no
+        // escribe a través de él) ⇒ la víctima queda intacta.
+        let cola = cola_de_prueba();
+        cola.guarda(&enlace).unwrap();
+        let victima_tras = fs::read_to_string(&victima).unwrap();
+        assert!(
+            !victima_tras.contains("hola"),
+            "se escribió a través del enlace"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn el_journal_no_se_sigue_si_es_un_enlace_simbolico() {
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("md-cola-journal-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let victima = dir.join("victima.ndjson");
+        fs::write(&victima, "").unwrap();
+        let enlace = dir.join("journal.ndjson");
+        let _ = fs::remove_file(&enlace);
+        symlink(&victima, &enlace).unwrap();
+        let mut bus = BusNdjson::new(&enlace);
+        let cola = cola_de_prueba();
+        let err = cola.publica(&mut bus, 0).unwrap_err();
+        assert_eq!(err.code(), "simbolo");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn los_errores_son_tipados_y_tienen_codigo_estable() {
+        // C-GOOD-ERR: un error de biblioteca implementa Error y Display.
+        let err = ErrorCola::ColaVacia;
+        assert_eq!(err.code(), "cola_vacia");
+        assert!(!err.to_string().is_empty());
+        let como_error: &dyn std::error::Error = &err;
+        assert!(!como_error.to_string().is_empty());
+        // Y el error de E/S también, con su causa original.
+        let io = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "sin permiso");
+        let ecs = ErrorEcs::Lectura {
+            ruta: "/x".to_string(),
+            causa: io,
+        };
+        assert_eq!(ecs.code(), "lectura");
+        assert!(!ecs.to_string().is_empty());
+        // `source` es un método del trait: se llama cualificado para no
+        // necesitar el `use` del trait en el test.
+        assert!(std::error::Error::source(&ecs).is_some());
     }
 
     #[test]

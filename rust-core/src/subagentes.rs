@@ -74,6 +74,20 @@
 //!
 //! Las extensiones a registrar salen de [`extensiones`] (la lista completa) o
 //! de [`anuncios`] (sólo las que el cliente ha pedido: el opt-in medido).
+//!
+//! ## Robustez (directiva del jefe: mínimo `unsafe`, calidad máxima)
+//!
+//! MEDIDO en este fichero:
+//!
+//! * **0 bloques `unsafe`**: no hay módulo frontera que confine porque no
+//!   hay nada que confinar.  La API pública es 100 % segura.
+//! * **0 `unwrap()` / `expect()` / `panic!` en producción**: los errores son
+//!   **tipados** ([`ErrorSubagente`], que implementa [`std::error::Error`] y
+//!   [`std::fmt::Display`]) y ni una indexación que pueda entrar en panic:
+//!   se usa `get()`/`get_mut()`.
+//! * Este módulo **no toca el disco**: todo el estado vive en memoria y lo
+//!   persiste quien lo use (el mismo patrón atómico y endurecido que el
+//!   módulo `cola_mensajes` aplica a la cola).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -226,6 +240,14 @@ impl ErrorSubagente {
         json!({ "code": self.code(), "message": self.mensaje() })
     }
 }
+
+impl std::fmt::Display for ErrorSubagente {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.mensaje())
+    }
+}
+
+impl std::error::Error for ErrorSubagente {}
 
 // ── Modelo ────────────────────────────────────────────────────────────────
 
@@ -479,14 +501,20 @@ impl Subagentes {
     /// (con su motivo) y el nuevo pasa a primer plano.
     pub fn foreground(&mut self, id: &str, ahora_s: u64) -> Result<Subagente, ErrorSubagente> {
         self.comprueba_vivo(id)?;
-        let objetivo = self
+        // Sin indexación: si el subagente no está, es un error tipado (no un
+        // panic).
+        let ya_esta = self
             .lista
             .iter()
-            .position(|s| s.id == id)
-            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
-        if self.lista[objetivo].estado == EstadoSubagente::PrimerPlano {
+            .find(|s| s.id == id)
+            .map(|s| s.estado == EstadoSubagente::PrimerPlano)
+            .unwrap_or(false);
+        if ya_esta {
             // Ya está en primer plano: no hay nada que cambiar.
-            return Ok(self.lista[objetivo].clone());
+            return self
+                .obtener(id)
+                .cloned()
+                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() });
         }
         // El que estaba en primer plano baja.
         let indice_previo = self
@@ -494,10 +522,15 @@ impl Subagentes {
             .iter()
             .position(|s| s.estado == EstadoSubagente::PrimerPlano);
         if let Some(previo) = indice_previo {
-            let saliente = self.lista[previo].clone();
-            self.lista[previo].estado = EstadoSubagente::Vivo;
-            self.lista[previo].motivo = Some("degradado: otro subagente tomó el turno".to_string());
-            self.lista[previo].actualizado_s = ahora_s;
+            let saliente = match self.lista.get(previo).cloned() {
+                Some(s) => s,
+                None => return Err(ErrorSubagente::SubagenteDesconocido { id: id.to_string() }),
+            };
+            if let Some(slot) = self.lista.get_mut(previo) {
+                slot.estado = EstadoSubagente::Vivo;
+                slot.motivo = Some("degradado: otro subagente tomó el turno".to_string());
+                slot.actualizado_s = ahora_s;
+            }
             self.registra(
                 &saliente,
                 Accion::Apartado,
@@ -506,13 +539,20 @@ impl Subagentes {
             );
         }
         {
-            let mensaje = &mut self.lista[objetivo];
+            let mensaje = self
+                .lista
+                .iter_mut()
+                .find(|s| s.id == id)
+                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
             mensaje.estado = EstadoSubagente::PrimerPlano;
             mensaje.motivo = Some("promovido a primer plano".to_string());
             mensaje.actualizado_s = ahora_s;
         }
         self.turno = Turno::Subagente(id.to_string());
-        let promovido = self.lista[objetivo].clone();
+        let promovido = self
+            .obtener(id)
+            .cloned()
+            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
         self.registra(&promovido, Accion::Promovido, "toma el turno", ahora_s);
         Ok(promovido)
     }
@@ -522,16 +562,24 @@ impl Subagentes {
     /// Si tenía el turno, el control vuelve al lead.
     pub fn background(&mut self, id: &str, ahora_s: u64) -> Result<Subagente, ErrorSubagente> {
         self.comprueba_vivo(id)?;
-        let indice = self
+        let ya_esta = self
             .lista
             .iter()
-            .position(|s| s.id == id)
-            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
-        if self.lista[indice].estado == EstadoSubagente::Fondo {
-            return Ok(self.lista[indice].clone());
+            .find(|s| s.id == id)
+            .map(|s| s.estado == EstadoSubagente::Fondo)
+            .unwrap_or(false);
+        if ya_esta {
+            return self
+                .obtener(id)
+                .cloned()
+                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() });
         }
         {
-            let mensaje = &mut self.lista[indice];
+            let mensaje = self
+                .lista
+                .iter_mut()
+                .find(|s| s.id == id)
+                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
             mensaje.estado = EstadoSubagente::Fondo;
             mensaje.motivo = Some("mandado a segundo plano".to_string());
             mensaje.actualizado_s = ahora_s;
@@ -540,7 +588,10 @@ impl Subagentes {
         if tenia_el_turno {
             self.turno = Turno::Lead;
         }
-        let apartado = self.lista[indice].clone();
+        let apartado = self
+            .obtener(id)
+            .cloned()
+            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
         self.registra(&apartado, Accion::Apartado, "a segundo plano", ahora_s);
         Ok(apartado)
     }
@@ -555,13 +606,12 @@ impl Subagentes {
         ahora_s: u64,
     ) -> Result<Subagente, ErrorSubagente> {
         self.comprueba_vivo(id)?;
-        let indice = self
-            .lista
-            .iter()
-            .position(|s| s.id == id)
-            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
         {
-            let mensaje = &mut self.lista[indice];
+            let mensaje = self
+                .lista
+                .iter_mut()
+                .find(|s| s.id == id)
+                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
             mensaje.estado = EstadoSubagente::Cancelado;
             mensaje.motivo = Some(motivo.to_string());
             mensaje.actualizado_s = ahora_s;
@@ -570,7 +620,10 @@ impl Subagentes {
         if tenia_el_turno {
             self.turno = Turno::Lead;
         }
-        let cancelado = self.lista[indice].clone();
+        let cancelado = self
+            .obtener(id)
+            .cloned()
+            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
         self.registra(&cancelado, Accion::Cancelado, motivo, ahora_s);
         Ok(cancelado)
     }
@@ -589,16 +642,14 @@ impl Subagentes {
         ahora_s: u64,
     ) -> Result<Gasto, ErrorSubagente> {
         self.comprueba_vivo(id)?;
-        let indice = self
-            .lista
-            .iter()
-            .position(|s| s.id == id)
-            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
-        let agotado;
-        {
-            let mensaje = &mut self.lista[indice];
+        let agotado = {
+            let mensaje = self
+                .lista
+                .iter_mut()
+                .find(|s| s.id == id)
+                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
             mensaje.gastado_tokens = mensaje.gastado_tokens.saturating_add(tokens);
-            agotado = mensaje.gastado_tokens >= mensaje.presupuesto_tokens;
+            let agotado = mensaje.gastado_tokens >= mensaje.presupuesto_tokens;
             if agotado {
                 mensaje.estado = EstadoSubagente::Terminado;
                 mensaje.motivo = Some(format!(
@@ -607,18 +658,25 @@ impl Subagentes {
                 ));
                 mensaje.actualizado_s = ahora_s;
             }
-        }
+            agotado
+        };
         if agotado {
             let tenia_el_turno = self.turno == Turno::Subagente(id.to_string());
             if tenia_el_turno {
                 self.turno = Turno::Lead;
             }
-            let parada = self.lista[indice].clone();
+            let parada = self
+                .obtener(id)
+                .cloned()
+                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
             let motivo = parada.motivo.clone().unwrap_or_default();
             self.registra(&parada, Accion::PresupuestoAgotado, &motivo, ahora_s);
             Ok(Gasto::Agotado)
         } else {
-            let mensaje = self.lista[indice].clone();
+            let mensaje = self
+                .obtener(id)
+                .cloned()
+                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
             self.registra(&mensaje, Accion::Apartado, "presupuesto consumido", ahora_s);
             Ok(Gasto::Continua)
         }
@@ -634,13 +692,12 @@ impl Subagentes {
         ahora_s: u64,
     ) -> Result<Subagente, ErrorSubagente> {
         self.comprueba_vivo(id)?;
-        let indice = self
-            .lista
-            .iter()
-            .position(|s| s.id == id)
-            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
         {
-            let mensaje = &mut self.lista[indice];
+            let mensaje = self
+                .lista
+                .iter_mut()
+                .find(|s| s.id == id)
+                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
             mensaje.estado = EstadoSubagente::Terminado;
             mensaje.resultado = Some(resultado);
             mensaje.motivo = Some("terminado".to_string());
@@ -650,7 +707,10 @@ impl Subagentes {
         if tenia_el_turno {
             self.turno = Turno::Lead;
         }
-        let terminado = self.lista[indice].clone();
+        let terminado = self
+            .obtener(id)
+            .cloned()
+            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
         self.registra(&terminado, Accion::Terminado, "terminado", ahora_s);
         Ok(terminado)
     }
@@ -799,12 +859,12 @@ impl Subagentes {
     /// logica de los subagentes, que si tiene errores tipados.
     pub fn desde_json(v: &Value) -> Result<Subagentes, String> {
         let leer = |clave: &str| v.get(clave).cloned().unwrap_or(Value::Null);
-        let lead: String =
-            serde_json::from_value(leer("lead")).map_err(|e| format!("subagentes: lead ilegible: {e}"))?;
-        let lista: Vec<Subagente> =
-            serde_json::from_value(leer("lista")).map_err(|e| format!("subagentes: lista ilegible: {e}"))?;
-        let turno: Turno =
-            serde_json::from_value(leer("turno")).map_err(|e| format!("subagentes: turno ilegible: {e}"))?;
+        let lead: String = serde_json::from_value(leer("lead"))
+            .map_err(|e| format!("subagentes: lead ilegible: {e}"))?;
+        let lista: Vec<Subagente> = serde_json::from_value(leer("lista"))
+            .map_err(|e| format!("subagentes: lista ilegible: {e}"))?;
+        let turno: Turno = serde_json::from_value(leer("turno"))
+            .map_err(|e| format!("subagentes: turno ilegible: {e}"))?;
         let eventos: Vec<EventoSubagente> = serde_json::from_value(leer("eventos"))
             .map_err(|e| format!("subagentes: eventos ilegibles: {e}"))?;
         Ok(Subagentes {
@@ -1284,6 +1344,45 @@ mod tests {
         assert_eq!(mio[2].accion, Accion::Apartado);
         assert_eq!(mio[3].accion, Accion::Cancelado);
         assert_eq!(mio[3].motivo, "fin");
+    }
+
+    #[test]
+    fn los_errores_son_tipados_y_tienen_codigo_estable() {
+        // C-GOOD-ERR: un error de biblioteca implementa Error y Display.
+        let err = ErrorSubagente::CapacidadNoAnunciada {
+            metodo: "subagent/foreground".to_string(),
+        };
+        assert_eq!(err.code(), "capacidad_no_anunciada");
+        assert!(err.to_string().contains("subagent/foreground"));
+        let como_error: &dyn std::error::Error = &err;
+        assert!(!como_error.to_string().is_empty());
+    }
+
+    #[test]
+    fn tocar_un_subagente_inexistente_es_error_y_no_panic() {
+        // Ninguna operación puede entrar en panic: o devuelve el error
+        // tipado o hace su trabajo.
+        let mut s = subagentes_de_prueba();
+        assert_eq!(
+            s.foreground("no-existe", 300).unwrap_err().code(),
+            "desconocido"
+        );
+        assert_eq!(
+            s.background("no-existe", 301).unwrap_err().code(),
+            "desconocido"
+        );
+        assert_eq!(
+            s.cancelar("no-existe", "x", 302).unwrap_err().code(),
+            "desconocido"
+        );
+        assert_eq!(
+            s.consumir("no-existe", 1, 303).unwrap_err().code(),
+            "desconocido"
+        );
+        assert_eq!(
+            s.terminar("no-existe", json!({}), 304).unwrap_err().code(),
+            "desconocido"
+        );
     }
 
     #[test]
