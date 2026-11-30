@@ -9,6 +9,19 @@
 //! crate, que es donde rustc lo lee. OJO: sólo puede aparecer UNA vez
 //! por crate — dos `#![recursion_limit]` son un error de compilacion.)
 #![recursion_limit = "4096"]
+// DIRECTIVA 2026-11-30 (frontera de `unsafe`):
+//
+// * `#![deny(unsafe_op_in_unsafe_fn)]`: dentro de un `unsafe fn` hay que
+//   escribir el `unsafe { ... }` EXPLÍCITO.  MEDIDO (2026-11-30): el crate
+//   compila con este `deny` porque los dos únicos `unsafe fn` que quedan
+//   (`signing.rs`: `load_symbol`, de la pista "Firma Rust") lo desactivan en
+//   su propio fichero con un `#![allow(unsafe_op_in_unsafe_fn)]` ⇒ la deuda
+//   queda VISIBLE y ACOTADA, y el ratchet sólo puede bajarla.
+// * `#![warn(missing_docs)]`: todo lo público documentado.  El CI **no** rompe
+//   con los avisos (`build.yml`: `cargo clippy ... || echo "::warning::"`),
+//   así que se puede activar ya; sube a `deny` cuando el contador llegue a 0.
+#![deny(unsafe_op_in_unsafe_fn)]
+#![warn(missing_docs)]
 
 pub mod accelerator_policy;
 pub mod acp_schema;

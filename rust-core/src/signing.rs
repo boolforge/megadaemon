@@ -1,4 +1,12 @@
+#![allow(unsafe_op_in_unsafe_fn)]
 //! Motor de firma electrónica en Rust puro para MegaDaemon (sin JVM).
+//!
+//! DEUDA MEDIDA (DIRECTIVA 2026-11-30): `load_symbol` (FFI de PKCS#11) usa
+//! `unsafe fn` sin bloque `unsafe { ... }` explícito, y `transmute_copy` que
+//! puede dejar basura en el puntero.  El gate de `unsafe` lo **bloquea a
+//! propósito**: se confina en `crate::sys` (con `libloading`, sin
+//! `transmute`) cuando la pista "Firma Rust" migre este módulo.  Este
+//! `allow` se borra entonces ⇒ el ratchet sólo puede bajarlo.
 //!
 //! Este módulo implementa, sin Java y sin binarios externos en tiempo de
 //! ejecución, las tres piezas que hacen falta para firmar electrónicamente
