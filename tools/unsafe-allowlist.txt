@@ -1,0 +1,28 @@
+# Lista blanca de `unsafe` + medidor (la usa tools/check-unsafe.sh).
+#
+# Formato:  ruta|max_unsafe|estado|motivo
+#   estado = frontera  -> módulo de la FRONTERA de sistema: aquí vive el
+#                         `unsafe`, con su `# Safety` al lado.  API 100 % segura
+#                         por encima.  Es el ÚNICO sitio donde puede haber
+#                         `unsafe` a largo plazo.
+#   estado = pendiente -> tiene `unsafe` HOY pero DEBE bajar a 0 (aún no está
+#                         en la frontera).  El gate NO le deja CRECER
+#                         (ratchet): cada fase que lo reduce baja su techo.
+#   estado = logica    -> módulo de LÓGICA: CERO bloques `unsafe { }`.  Cuando
+#                         uno llega a 0, se cambia su estado a `logica`.
+#
+# Cuando un módulo `pendiente` baja a 0: se cambia su estado a `logica` y su
+# techo a 0.  El medidor imprime el % confinado a la frontera.
+#
+# MEDIDO (2026-11-30, correccion del root): el crate tiene 135 bloques
+# `unsafe { }`; 91 están en la
+# frontera (sys.rs + sys/nnapi.rs + sys/zstd.rs + movil/sys.rs) y 41 fuera
+# (signing.rs + inject.rs + npu_bridge.rs): el trabajo que queda es mover los
+# 41 a la frontera, NO añadir más.
+rust-core/src/sys.rs|37|frontera|FRONTERA: API segura por encima (poll, inotify, flock, statvfs, ptrace...).
+rust-core/src/sys/nnapi.rs|37|frontera|FRONTERA: FFI de NNAPI (dlopen/dlsym), con el trait sellado `Simbolo`.
+rust-core/src/sys/zstd.rs|10|frontera|FRONTERA: FFI de libzstd (dlopen/dlsym), con el trait sellado `Simbolo`.
+rust-core/src/movil/sys.rs|7|frontera|FRONTERA: señales y grupos de procesos del móvil.
+rust-core/src/signing.rs|29|pendiente|PENDIENTE: la FFI de PKCS#11 (dlopen/dlsym) todavia vive aquí: mover a `sys::pkcs11`.
+rust-core/src/inject.rs|11|pendiente|PENDIENTE: ptrace/espera de hijo: la frontera ya tiene `sys::ptrace`, hay que delegar.
+rust-core/src/npu_bridge.rs|4|pendiente|PENDIENTE: dlopen/dlclose y afinado de CPU: mover a la frontera.
