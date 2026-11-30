@@ -47,6 +47,7 @@ deploy/rom_migrate.sh|329|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4
 deploy/tunnel-watchdog.sh|528|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/acceptance_release.sh|146|queda|infraestructura del CI (no se instala en el movil).
 tools/agente-entrega.sh|30|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/agy_harness/launch_ls_online.sh|153|queda|arnes/fixture de desarrollo (el modo `--online` de la suite del LS; no se instala en el movil).
 tools/agy_harness/launch_ls.sh|232|queda|arnes/fixture de desarrollo (no se instala en el movil).
 tools/agy_install_token.sh|102|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/banco-tipos.sh|40|queda|gate de TIPOS del CI (no necesita cargo: compila la frontera con `rustc --emit=metadata`).
