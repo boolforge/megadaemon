@@ -99,6 +99,22 @@ impl DynLib {
         // `libloading` es valida; ademas no se desreferencia nunca.
         unsafe { self.inner.get::<*mut c_void>(name.as_bytes()) }.is_ok()
     }
+
+    /// Resuelve un simbolo y devuelve su **direccion opaca** (sin convertir).
+    ///
+    /// MEDIDO (2026-11-30): el backend NNAPI no llama al simbolo con una
+    /// firma generica, sino con la **firma exacta** del driver de Android.
+    /// Por eso aqui se devuelve el puntero opaco y la conversion la hace el
+    /// modulo que tiene la tabla de firmas (con un trait sellado, de modo que
+    /// el compilador comprueba el tamaño en la conversion).
+    ///
+    /// `None` si la libreria no expone el simbolo.
+    pub fn get_opaco(&self, name: &str) -> Option<*mut c_void> {
+        // SAFETY: `name` no lleva NUL (los nombres de simbolo son
+        // identificadores ASCII) y el puntero devuelto no se desreferencia
+        // aqui: lo convierte el modulo que conoce la firma.
+        unsafe { self.inner.get::<*mut c_void>(name.as_bytes()) }.ok()
+    }
 }
 
 /// Fija la mascara de afinidad de un proceso a los nucleos indicados.
