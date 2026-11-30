@@ -253,3 +253,46 @@ caso_h_08_mata_los_tr_colgados() {
   fi
   kill -9 "$_real" 2>/dev/null
 }
+
+# --- H09 ---------------------------------------------------------------------
+# Qué prueba: el diagnóstico del daemon NUNCA se pasa por argv a una orden
+#            externa: va SIEMPRE por un fichero.
+# Por qué importa: MEDIDO (2026-11-30, móvil) que el `printf '%s' "$_djson"`
+#            devolvía "Argument list too long" (E2BIG: el ARG_MAX de ese móvil
+#            es ~64 KB y el diagnóstico pesa ~61 KB) => las TRES comprobaciones
+#            del diagnóstico salían "sin datos" y el veredicto mentía.
+#            ⚠️ En el laboratorio el `printf` es el BUILTIN de bash (los
+#            builtins no hacen execve => no hay E2BIG aquí), así que el fallo
+#            dinámico no se puede reproducir en el banco: por eso el caso
+#            comprueba la ESTRUCTURA (el blob va por fichero) y, además, que
+#            el instalador siga extrayendo bien los datos con un diagnóstico
+#            gigante (de ~192 KB).
+# Con el código viejo este caso falla: el blob pasaba por argv.
+caso_h_09_el_diagnostico_no_pasa_por_argv() {
+  preparar_lab
+  if grep -qF "printf '%s' \"\$_djson\"" "$RAIZ/deploy/megadaemon-oneliner.sh"; then
+    mal "el diagnostico se pasa por argv (E2BIG en el movil)"
+  else
+    ok "el diagnostico NO se pasa por argv"
+  fi
+  if grep -qF '_dfile=' "$RAIZ/deploy/megadaemon-oneliner.sh"; then
+    ok "el diagnostico se lee de un fichero"
+  else
+    mal "el diagnostico NO se lee de un fichero"
+  fi
+  # Y con un diagnostico gigante (~192 KB) los datos se siguen extrayendo.
+  MD_DIAG_GRANDE=1
+  export MD_DIAG_GRANDE
+  correr_instalador --instalar --sin-telemetria
+  unset MD_DIAG_GRANDE
+  if grep -q "supervisores: sin datos" "$OUT" 2>/dev/null; then
+    mal "con un diagnostico gigante no se extrajeron los datos"
+  else
+    ok "con un diagnostico gigante se extrajeron los datos"
+  fi
+  if grep -q "Argument list too long" "$OUT" 2>/dev/null; then
+    mal "el instalador complains de E2BIG (argv)"
+  else
+    ok "el instalador no complains de E2BIG"
+  fi
+}

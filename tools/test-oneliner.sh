@@ -216,6 +216,21 @@ case "\$1" in
         [ -n "\$_line" ] && _nsup=\$((_nsup + 1))
       done < "\$LAB_PROC/99-megadaemon.sh.pids"
     fi
+    # MEDIDO (2026-11-30, movil): el diagnostico real pesa ~61 KB y el ARG_MAX
+    # de ese movil es ~64 KB => pasarlo por argv a `printf` daba E2BIG.
+    # Con MD_DIAG_GRANDE=1 el laboratorio devuelve uno de ~192 KB (por encima
+    # del tope de un argumento, 128 KB) para comprobar que el instalador lo
+    # maneja SIN pasarlo por argv.
+    if [ -n "\${MD_DIAG_GRANDE:-}" ]; then
+      _relleno=""
+      i=0
+      while [ \$i -lt 3000 ]; do
+        _relleno="\${_relleno}0123456789012345678901234567890123456789012345678901234567890123"
+        i=\$((i+1))
+      done
+      echo "{\"ok\":true,\"supervisores\":\$_nsup,\"puertos\":{\"8080\":true,\"9090\":true,\"2235\":false},\"stack\":{\"total\":4,\"correctos\":4,\"desfasados\":0},\"relleno\":\"\$_relleno\"}"
+      exit 0
+    fi
     echo "{\"ok\":true,\"supervisores\":\$_nsup,\"puertos\":{\"8080\":true,\"9090\":true,\"2235\":false},\"stack\":{\"total\":4,\"correctos\":4,\"desfasados\":0}}"
     exit 0 ;;
   update)     echo '{"ok":true,"estado":"actual"}'; exit 0 ;;
