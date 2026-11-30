@@ -3181,7 +3181,24 @@ mod tests {
 
     /// Crea una BD SQLite temporal con el esquema simplificado de Telegram.
     fn temp_telegram_db(with_info: bool, self_id: i64) -> (PathBuf, Connection) {
-        let dir = std::env::temp_dir().join(format!("megadaemon-msg-test-{}", std::process::id()));
+        // MEDIDO (2026-11-30, CI): la ruta estaba indexada SÓLO por el PID (y
+        // por el par with_info/self_id) => TRES tests usaban a la vez la MISMA
+        // base (`temp_telegram_db(true, 42)` en las líneas 3439, 3490 y 3650)
+        // y los tests corren EN PARALELO: uno borraba el fichero con
+        // `remove_file` mientras otro lo tenía abierto => "attempt to write a
+        // readonly database" y "disk I/O error" => el job `calidad` de `main`
+        // caía en rojo (MEDIDO en el run 46424406020).
+        //
+        // Ahora cada llamada tiene su PROPIA ruta (contador atómico): es el
+        // mismo criterio que ya aplica `state_dir.rs` (aislar por hilo, no
+        // por proceso).
+        static CONTADOR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "megadaemon-msg-test-{}-{}",
+            std::process::id(),
+            n
+        ));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join(format!(
             "telegram_{}_{}.db",
