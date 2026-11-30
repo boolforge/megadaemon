@@ -375,6 +375,31 @@ else
 fi
 
 # =============================================================================
+say "caso 10: pega la URL ENTERA -> deduce el redirect_uri de ella"
+# =============================================================================
+res
+preparar
+# El jefe copia la URL de la barra de direcciones (con su redirect_uri).
+PIPE_IN="http://localhost:8080/?code=4/0CODIGO_EN_LA_URL&scope=x" \
+  ejecutar --cred="$CRED" --modo=pega
+_rc=$?
+if [ "$_rc" = "0" ]; then
+  ok "termina con rc=0"
+else
+  mal "debería terminar con rc=0 (salida: $(tail -3 "$OUT" | tr '\n' ' '))"
+fi
+if grep -q "redirect_uri de lo que pegaste: http://localhost:8080" "$OUT"; then
+  ok "deduce el redirect_uri de la URL pegada"
+else
+  mal "no deduce el redirect_uri de la URL pegada"
+fi
+if grep -q "$REF" "$CRED"; then
+  ok "guarda el refresh_token nuevo"
+else
+  mal "no guarda el refresh_token nuevo"
+fi
+
+# =============================================================================
 printf '\n===== BANCO DE RENOVAR-DRIVE: %d escenario(s), %d fallo(s) =====\n' "$CASOS" "$FALLO"
 [ "$FALLO" -eq 0 ] || exit 1
 exit 0

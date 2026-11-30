@@ -263,8 +263,12 @@ modo_pega() {
 
   printf '\n1) abre esta URL en el navegador y aprueba el acceso:\n   %s?%s\n' "$AUTH_URL" "$_q"
   printf '2) la redirección va a %s: si no se abre, COPIA el código de la barra\n' "$_ru"
-  printf '   de direcciones (o la URL entera) y pégalo aquí.\n\n'
-  printf 'código (pégalo aquí): '
+  printf '   de direcciones (o la URL entera) y pégalo aquí.\n'
+  printf '   Si Google dice que esa URI no está autorizada, prueba con otra de\n'
+  printf '   estas (mira los "URIs de redirección autorizados" del cliente en la\n'
+  printf '   consola de Google Cloud):\n'
+  printf '     %s\n' "http://localhost:8080 · http://localhost:3000 · http://127.0.0.1:8765"
+  printf '\ncódigo (pégalo aquí): '
   _in=""
   read _in || _in=""
   _in=$(printf '%s' "$_in" | tr -d '\n')
@@ -276,6 +280,14 @@ modo_pega() {
   if [ -z "$_code" ]; then _code="$_in"; fi
   _code=$(urldec "$_code")
   [ -n "$_code" ] || { printf 'no se pudo sacar el código\n' >&2; return 1; }
+  # Si lo pegado era la URL ENTERA, el `redirect_uri` se deduce de ella: así
+  # el intercambio usa EXACTAMENTE la misma que la del authorize (Google
+  # exige que coincidan, puerto incluido).
+  _ru_pegado=$(printf '%s' "$_in" | sed -n 's|^\(https\{0,1\}://[^/?]*\).*|\1|p')
+  if [ -n "$_ru_pegado" ] && [ "$_ru_pegado" != "$_ru" ]; then
+    printf '  (uso el redirect_uri de lo que pegaste: %s)\n' "$_ru_pegado"
+    _ru="$_ru_pegado"
+  fi
 
   _r=$(post_token \
          --data-urlencode "code=$_code" \
