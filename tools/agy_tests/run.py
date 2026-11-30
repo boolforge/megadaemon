@@ -5,21 +5,26 @@ DOS MUNDOS, SEPARADOS POR DISEÑO
 =================================
 * **LOCAL** (por defecto): todo contra el servidor local `fake_cloudcode`.
   Cero tráfico a Google. Determinista y rápido. Es el 95% de la suite.
+  Incluye el ensayo del forwarder (T13-T16): allowlist, cadencia, tope y
+  registro se validan contra el servidor fake, sin salir a la red.
 
 * **ONLINE** (opt-in explícito, `--online`): usa la cuenta real del usuario.
-  Aquí NO se sondea ni se barre nada. Se hacen **una llamada por prueba**, en
-  serie, con un intervalo mínimo con jitter, tope de peticiones por
-  ejecución, sin paralelismo, abortando ante 429/403, y con registro completo
-  de lo enviado y lo recibido. El tráfico es indistinguible del de un cliente
-  real porque lo produce el LS real con su propio User-Agent, su OAuth y su
-  TLS: no se falsifica ninguna identidad ni se reenvían peticiones ajenas.
+  Aquí NO se sondea ni se barre nada. Se abre **una sola sesión** del LS real
+  y el tráfico lo produce el LS con su propio User-Agent, su OAuth y su TLS:
+  no se falsifica ninguna identidad ni se reenvían peticiones ajenas. Entre el
+  LS y Google hay un forwarder local (`online_forwarder.mjs`) que:
+    - deja pasar SÓLO rutas `/v1internal:*` (todo lo demás se bloquea en local),
+    - pone ritmo humano al envío (intervalo mínimo con jitter, serie),
+    - impone un tope duro de peticiones por ejecución,
+    - para en seco si Google responde 401/403/429/5xx.
+  Lo que se mide y se reporta es el tráfico REAL, no un simulacro.
 
 MEDIDA DE CADENCIA (para que la carga sea indistinguible de uso normal):
   * 1 petición cada vez, nunca en paralelo.
   * intervalo mínimo entre peticiones (--min-interval, por defecto 20 s)
     con jitter uniforme de ±30%.
   * tope duro de peticiones por ejecución (--max-requests, por defecto 30).
-  * ante 429/5xx: backoff exponencial y se abandona al 3º intento.
+  * ante 429/5xx: se abandona la sesión en seco (no hay reintentos).
   * registro en JSONL de cada petición (método, path, código, latencia).
 
 USO
@@ -46,7 +51,11 @@ import urllib.request
 ROOT = pathlib.Path("/workspace/antigravity")
 HARNESS = ROOT / "tools" / "agy_harness"
 OUTDIR = ROOT / "recon" / "testruns"
-TOKEN_ADC = "/workspace/attachments/a6503a5b90d2066a/application_default_credentials.json"
+# El ADC vive en un sitio PERSISTENTE y con permisos 0600. Los adjuntos de
+# /workspace/attachments/ son efímeros: si el ADC sólo está ahí, el primer día
+# sin adjuntos no se puede acuñar token.
+TOKEN_ADC = os.environ.get(
+    "AGY_ADC", "/workspace/md-secrets/agy-auth/application_default_credentials.json")
 
 # Superficie medida el 2026-11-26 conduciendo el LS real contra el servidor
 # local. Se usa como expectativa: si el LS llama a algo nuevo, la suite lo
@@ -282,12 +291,107 @@ def discover_surface(cap: pathlib.Path):
 
 
 # ----------------------------------------------------------------------
+# prueba LOCAL del forwarder (no toca Google en absoluto)
+# ----------------------------------------------------------------------
+def test_forwarder(results):
+    """Valida allowlist, cadencia, tope y registro del forwarder contra el
+    server fake local. Es el ensayo del mecanismo ANTES de tocar la red."""
+    fake_port, fwd_port = free_port(), free_port()
+    while fwd_port == fake_port:
+        fwd_port = free_port()
+    fwd_log = OUTDIR / "forwarder_selftest.jsonl"
+    if fwd_log.exists():
+        fwd_log.unlink()
+    fake = subprocess.Popen(
+        ["node", str(HARNESS / "fake_cloudcode.mjs"), "--port", str(fake_port),
+         "--out", str(OUTDIR / "fake_selftest.jsonl"), "--quiet"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    fwd = subprocess.Popen(
+        ["node", str(HARNESS / "online_forwarder.mjs"), "--port", str(fwd_port),
+         "--upstream-base", "http://127.0.0.1:%d" % fake_port,
+         "--min-interval", "1", "--max-requests", "3",
+         "--out", str(fwd_log), "--quiet"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    codes, outside = [], None
+    try:
+        time.sleep(1.5)
+        for _ in range(5):
+            try:
+                rq = urllib.request.Request(
+                    "http://127.0.0.1:%d/v1internal:loadCodeAssist" % fwd_port,
+                    data=b'{"metadata":{"ideType":"ANTIGRAVITY"}}',
+                    headers={"Content-Type": "application/json"}, method="POST")
+                r = urllib.request.urlopen(rq, timeout=20)
+                codes.append(r.status)
+            except urllib.error.HTTPError as e:
+                codes.append(e.code)
+            except Exception as e:
+                codes.append("err:%s" % e)
+        try:
+            r = urllib.request.urlopen("http://127.0.0.1:%d/otra/ruta" % fwd_port, timeout=10)
+            outside = r.status
+        except urllib.error.HTTPError as e:
+            outside = e.code
+        except Exception as e:
+            outside = "err:%s" % e
+    finally:
+        for pr in (fwd, fake):
+            pr.terminate()
+            try:
+                pr.wait(timeout=10)
+            except Exception:
+                pr.kill()
+
+    recs = []
+    for line in fwd_log.read_text(encoding="utf-8", errors="replace").splitlines() if fwd_log.exists() else []:
+        line = line.strip()
+        if line:
+            try:
+                recs.append(json.loads(line))
+            except Exception:
+                pass
+    fwd_recs = [r for r in recs if r.get("kind") == "forward"]
+    blk_recs = [r for r in recs if r.get("kind") == "blocked"]
+
+    results.append(Result(
+        "T13 el forwarder bloquea las rutas fuera de /v1internal:*",
+        outside == 404,
+        "http=%s (debe ser 404, nunca sale a la red)" % outside,
+        ""))
+    results.append(Result(
+        "T14 el forwarder respeta el tope de peticiones",
+        codes == [200, 200, 200, 429, 429] and len(fwd_recs) == 3,
+        "codigos=%s real=%d" % (codes, len(fwd_recs)),
+        ""))
+    results.append(Result(
+        "T15 el registro del forwarder es JSONL integro y trazable",
+        bool(recs) and all(r.get("kind") in
+                           ("forward", "blocked", "pace", "abort_trigger", "error", "shutdown")
+                           for r in recs),
+        "registros=%d (reenviadas=%d bloqueadas=%d)" % (len(recs), len(fwd_recs), len(blk_recs)),
+        str(fwd_log)))
+    results.append(Result(
+        "T16 el forwarder nunca registra el valor del Authorization",
+        all("authorization" not in str(r.get("auth_len", "")) and "auth_present" in r
+            for r in fwd_recs) and all("Bearer" not in json.dumps(r) for r in recs),
+        "sólo metadatos (auth_present/auth_len)",
+        ""))
+    return fwd_log
+
+
+# ----------------------------------------------------------------------
 # pruebas online (prudentes)
 # ----------------------------------------------------------------------
 def test_online(results, min_interval, max_requests):
-    """UNA llamada por prueba, en serie, con cadencia humana."""
+    """UNA sesion real del LS, con cadencia, tope y parada automatica.
+
+    El trafico lo produce el LS real (su User-Agent, su OAuth, su TLS): no se
+    falsifica ninguna identidad. El forwarder solo hace tres cosas: dejar pasar
+    unicamente rutas /v1internal:*, poner ritmo humano al envio y cortar en
+    seco si Google responde 401/403/429/5xx."""
     print("\n[ONLINE] cuenta real del usuario. Cadencia: 1 peticion cada ~%ds, "
-          "tope %d, serie, sin paralelismo.\n" % (min_interval, max_requests))
+          "tope %d, serie, allowlist /v1internal:*, parada automatica.\n"
+          % (min_interval, max_requests))
     token_file = OUTDIR / "online-token.json"
     ok, info = mint_token(token_file)
     if not ok:
@@ -295,33 +399,85 @@ def test_online(results, min_interval, max_requests):
         return
     results.append(Result("O00 se puede acuñar un token real", True,
                            "acuinado (valores no impresos)"))
-    # Se reutiliza el LS local pero con el endpoint real. El LS ES el cliente
-    # real: su User-Agent, su TLS y su OAuth son los de verdad.
-    env_proxy = {"HTTP_PROXY": "", "HTTPS_PROXY": "", "http_proxy": "", "https_proxy": "",
-                 "NO_PROXY": "*", "no_proxy": "*"}
-    os.environ.update(env_proxy)
+
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    fwd_log = OUTDIR / ("online_forward_%s.jsonl" % stamp)
+    ls_log = OUTDIR / ("ls_online_%s.log" % stamp)
     port = free_port()
-    rc, log, cap = run_ls(port, str(token_file), timeout=45)
-    reqs, _ = read_capture(cap)
-    real = [r for r in reqs if "googleapis.com" in (r.get("path") or "")]
+    budget = max(120, min_interval * (max_requests + 2) + 90)
+    cmd = ["bash", str(HARNESS / "launch_ls_online.sh"), "--port", str(port),
+           "--timeout", str(budget), "--token-file", str(token_file),
+           "--min-interval", str(min_interval), "--max-requests", str(max_requests),
+           "--out", str(ls_log), "--home", str(OUTDIR / "home-online"),
+           "--forward-log", str(fwd_log)]
+    try:
+        subprocess.run(cmd, capture_output=True, text=True, timeout=budget + 120)
+    except subprocess.TimeoutExpired:
+        results.append(Result("O01 el LS arranca y sale contra el endpoint real", False,
+                               "timeout de la sesion online"))
+
+    recs = []
+    if fwd_log.exists():
+        for line in fwd_log.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    recs.append(json.loads(line))
+                except Exception:
+                    pass
+    fwd_recs = [r for r in recs if r.get("kind") == "forward"]
+    blk_recs = [r for r in recs if r.get("kind") == "blocked"]
+    abort = [r for r in recs if r.get("kind") == "abort_trigger"]
+    ls_text = ls_log.read_text(encoding="utf-8", errors="replace") if ls_log.exists() else ""
+    statuses = [r.get("status") for r in fwd_recs]
+
     results.append(Result(
-        "O01 el LS habla con el endpoint real con su identidad real",
-        bool(reqs),
-        "peticiones=%d (sin proxy)" % len(reqs),
-        "UA=%s" % (reqs[0].get("user_agent") if reqs else None)))
+        "O01 el LS sale de verdad al endpoint real de Google",
+        len(fwd_recs) > 0,
+        "peticiones reales=%d (no simuladas)" % len(fwd_recs),
+        "log=%s" % ls_log))
     results.append(Result(
-        "O02 el LS autentica contra Google (Auth succeeded)",
-        "Auth succeeded" in log,
+        "O02 toda peticion real es un RPC /v1internal:*",
+        all((r.get("path") or "").startswith("/v1internal:") for r in fwd_recs),
+        "rutas=%s" % sorted({(r.get("path") or "").split("?")[0] for r in fwd_recs}),
+        ""))
+    results.append(Result(
+        "O03 el tope de peticiones se respeta",
+        len(fwd_recs) <= max_requests,
+        "reenviadas=%d <= %d (bloqueadas en local=%d)" % (len(fwd_recs), max_requests, len(blk_recs)),
+        ""))
+    results.append(Result(
+        "O04 el LS se autentica contra Google (Auth succeeded)",
+        "Auth succeeded" in ls_text,
         "",
         ""))
-    # nunca mas de max_requests en una ejecucion
     results.append(Result(
-        "O03 la cadencia se respeta (tope de peticiones)",
-        len(reqs) <= max_requests,
-        "peticiones=%d <= %d" % (len(reqs), max_requests),
+        "O05 ninguna peticion real va sin Authorization",
+        bool(fwd_recs) and all(r.get("auth_present") for r in fwd_recs),
+        "%d/%d con Authorization" % (sum(1 for r in fwd_recs if r.get("auth_present")),
+                                      len(fwd_recs)),
         ""))
-    for i in range(min_interval, 0, -1):
-        time.sleep(1)
+    results.append(Result(
+        "O06 el User-Agent es el del cliente real (no falsificado)",
+        bool(fwd_recs) and all((r.get("user_agent") or "").startswith(EXPECTED_UA)
+                               for r in fwd_recs),
+        "UA=%s" % (fwd_recs[0].get("user_agent") if fwd_recs else None),
+        ""))
+    results.append(Result(
+        "O07 Google no respondio 401/403/429/5xx",
+        not abort and not any(s in (401, 403, 429) or (s or 0) >= 500 for s in statuses),
+        "codigos=%s%s" % (statuses, " (parada automatica)" if abort else ""),
+        ""))
+    results.append(Result(
+        "O08 nada salio por una ruta fuera de la allowlist",
+        all((r.get("path") or "").startswith("/v1internal:") for r in fwd_recs),
+        "bloqueadas en local=%d" % len(blk_recs),
+        ""))
+    results.append(Result(
+        "O09 el registro del trafico real queda en disco",
+        fwd_log.exists() and len(fwd_recs) > 0,
+        str(fwd_log),
+        ""))
 
 
 # ----------------------------------------------------------------------
@@ -348,6 +504,9 @@ def main() -> int:
     print("\nsuperficie RPC descubierta (medida, no supuesta):")
     for m in surface:
         print("   ", m)
+
+    print("\n== ensayo LOCAL del forwarder (allowlist, cadencia, tope) ==")
+    test_forwarder(results)
 
     if a.online:
         test_online(results, a.min_interval, a.max_requests)
