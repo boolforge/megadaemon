@@ -619,9 +619,17 @@ fn main() {
             );
             // El servidor ADB local (127.0.0.1:5037) con el serie que
             // diga `ANDROID_SERIAL`; si no hay ninguno, el propio decide.
+            //
+            // MEDIDO (2026-11-30, aviso de F5): el tipo es el de F5
+            // (`pc::adbio::AdbServidor`), NO el `pc::MovilAdb` de F6: los dos
+            // implementan traits DISTINTOS con formas distintas (el de F6
+            // devuelve `Result<String,String>` y empuja bytes sueltos; el de
+            // F5 devuelve `Resultado<Salida>` y trabaja con ficheros), y las
+            // funciones de este frente piden el de F5 => con el otro no
+            // coerciona (E0277).
             let serie = std::env::var("ANDROID_SERIAL").unwrap_or_default();
             let mut movil =
-                megadaemon_core::pc::MovilAdb::nuevo_servidor("127.0.0.1:5037", &serie, timeout);
+                megadaemon_core::pc::adbio::AdbServidor::nuevo("127.0.0.1:5037", &serie, timeout);
             let mut web = megadaemon_core::pc::web::WebUreq::nuevo();
 
             let informe = match sub.as_str() {
