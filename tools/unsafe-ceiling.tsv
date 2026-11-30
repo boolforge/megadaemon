@@ -11,9 +11,10 @@
 #   y en las fronteras de los crates satelite (movil/sys.rs, crates/*/src/sys.rs)
 #
 #fichero	puntos	dueño
+rust-core/src/binwalk_die.rs	1	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
 rust-core/src/inject.rs	4	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
 rust-core/src/lib.rs	3	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
-rust-core/src/signing.rs	34	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
+rust-core/src/signing.rs	14	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
 crates/forense/src/lib.rs	2	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
 crates/forense/src/main.rs	5	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
 crates/forense/src/tests.rs	1	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)

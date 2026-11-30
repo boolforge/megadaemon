@@ -282,7 +282,7 @@ tienen equivalente Rust:
 | `tools/md_doctor.py` | 435 | `crates/forense/` (el núcleo forense en Rust) |
 | `deploy/web_bridge.py` | 338 | `pc::web` + `sync_chats` |
 | `tools/bootstrap_canal.py` | 721 | `movil::instalador::canal` + `movil::canal` |
-| `tools/check-unsafe.py` | 315 | **ya está en Rust** (`tools/check-unsafe.sh` es el wrapper) |
+| `tools/check-unsafe.py` | 315 | **BORRADO** (2026-11-30): el gate de `unsafe` es UNO solo (`tools/unsafe_gate.py` + `tools/unsafe-ceiling.tsv`); `tools/check-unsafe.sh` es su wrapper |
 | `tools/backup.py` | 309 | `backup_engine` + `backup_vault` (Rust) |
 | `tools/kde_discover.py` | 352 | `kdeconnect` (Rust) |
 

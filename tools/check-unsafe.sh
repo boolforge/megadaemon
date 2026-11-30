@@ -1,22 +1,20 @@
 #!/usr/bin/env bash
-# check-unsafe.sh — el gate de `unsafe` de MegaDaemon.
+# check-unsafe.sh — el gate de `unsafe` de MegaDaemon (wrapper).
 #
-# MEDIDO (2026-11-30, unificación del root): este script y
-# `tools/check-unsafe.py` eran DOS implementaciones del mismo gate, con
-# formatos de lista DISTINTOS (4 campos vs 5) ⇒ el `.py` daba 20 errores
-# FALSOS ("no está declarado") sobre ficheros que sí lo estaban, y el `.sh`
-# contaba como bloques de `unsafe` los que aparecen en COMENTARIOS.
+# MEDIDO (2026-11-30, unificación del root): el repo tenía TRES
+# implementaciones del mismo gate (`check-unsafe.sh`, `check-unsafe.py` y
+# `unsafe_gate.py`) con formatos de lista DISTINTOS ⇒ se contradecían
+# (20 errores falsos por un lado, `unsafe` en comentarios contado por otro).
 #
-# Ahora hay UNA sola implementación: `tools/check-unsafe.py` (que excluye
-# comentarios, mide además `transmute`, `unsafe fn` y las notas `// Safety:`,
-# y mide el REPO versionado con `git ls-files`).  Este fichero es su
-# wrapper, para que los scripts que lo llaman en shell sigan funcionando.
+# Ahora hay UNA: `tools/unsafe_gate.py` (+ `tools/unsafe-ceiling.tsv`, su
+# ratchet).  Este fichero es su wrapper, porque es el nombre que consume el
+# CI (`bash tools/check-unsafe.sh`).
 #
-# Uso:  bash tools/check-unsafe.sh          (sale 1 si hay un error)
-#       bash tools/check-unsafe.sh --actualizar   (reescribe la lista con la
-#                                                medición de ahora)
+# Uso:  bash tools/check-unsafe.sh            (sale 1 si el ratchet falla)
+#       bash tools/check-unsafe.sh --print    (sólo el inventario)
+#       bash tools/check-unsafe.sh --update   (reescribe el techo medido)
 
 set -eu
 
 AQUI="$(cd "$(dirname "$0")" && pwd)"
-exec python3 "$AQUI/check-unsafe.py" "$@"
+exec python3 "$AQUI/unsafe_gate.py" "$@"

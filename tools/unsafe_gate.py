@@ -175,6 +175,33 @@ def main() -> int:
             avisos.append("%s declara %d `unsafe impl`: sólo dentro de la frontera" %
                           (rel, c["impl"]))
 
+    # --- nota `// Safety:` de cada `unsafe fn` (la directiva) ---------------
+    # MEDIDO (2026-11-30, unificación del root): el gate comprueba tambien
+    # que cada `unsafe fn` (que NO sea una declaración de FFI) lleve su
+    # invariante escrita al lado.  Se aceptan las tres formas que se usan
+    # en el repo (`// SAFETY:`, `/// # Safety` y `// Safety:`).
+    RE_UNSAFE_FN = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?unsafe\s+fn\b", re.MULTILINE)
+    for rel, _c, _p, _f in filas:
+        path = ROOT / rel
+        try:
+            texto = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        lineas = texto.split("\n")
+        for m in RE_UNSAFE_FN.finditer(texto):
+            # Una DECLARACION de FFI (acaba en `;`) no lleva nota: su
+            # contrato va en el bloque `extern`.
+            resto = texto[m.end(): m.end() + 400].split("\n\n")[0]
+            if ";" in "".join(resto.split("\n")[:6]):
+                continue
+            linea = texto[: m.start()].count("\n") + 1
+            ventana = "\n".join(lineas[max(0, linea - 13): linea + 40])
+            if not re.search(r"safety", ventana, re.IGNORECASE):
+                problemas.append(
+                    "%s:%d es `unsafe fn` y no tiene su nota `// Safety:` "
+                    "(la directiva: bloque `unsafe { }` explicito + invariante al lado)"
+                    % (rel, linea))
+
     print()
     if avisos:
         print("AVISOS (no rompen el build, pero hay que saberlos):")
