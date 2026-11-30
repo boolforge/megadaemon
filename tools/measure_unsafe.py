@@ -48,20 +48,19 @@ HEADER = ["file"] + [p[0] for p in PATTERNS] + ["total"]
 # los COMENTARIOS (la palabra "unsafe" esta en casi todas las notas de
 # seguridad) => sus cifras no cuadraban con el gate (que si las excluye):
 # decia `signing.rs` con 29 bloques cuando ya no tiene NINGUNO.  Ahora
-# reutiliza el MISMO `strip_comments` que `tools/unsafe_gate.py`: una sola
+# reutiliza el MISMO limpiado que `tools/unsafe_gate.py`: una sola
 # implementacion de "que es codigo" para el repo.
-_COMENTARIOS = [
-    re.compile(r"//.*$"),
-    re.compile(r"///.*$"),
-    re.compile(r"//!.*$"),
-    re.compile(r"/\*.*?\*/", re.S),
-]
-
-
-def strip_comments(text: str) -> str:
-    for rx in _COMENTARIOS:
-        text = rx.sub("", text)
-    return text
+#
+# MEDIDO (2026-11-30, 2a vuelta): ese "compartido" era una COPIA con el mismo
+# bug: `re.compile(r"//.*$")` sin `re.M` NO limpia los comentarios de linea
+# (solo el de la ultima linea del fichero).  MEDIDO: 12 de los 133 puntos de
+# `unsafe` del repo eran TEXTO de comentario.  Y el arreglo ingenuo con `re.M`
+# es peor: borra el `//` de DENTRO de una cadena y con el se va el resto de la
+# linea (falsos negativos).  Por eso los dos medidores usan ahora
+# `tools/lex_rust.py`, que escanea el fichero con una maquina de estados
+# (comentarios anidados, cadenas crudas `r#"…"#`, lifetimes, escapes).
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from lex_rust import sin_comentarios as strip_comments  # noqa: E402
 
 
 def measure(root: pathlib.Path) -> list:
@@ -82,8 +81,11 @@ def measure(root: pathlib.Path) -> list:
 
 
 def main() -> int:
+    # MEDIDO (2026-11-30): la ruta por defecto era `/workspace/megadaemon/...`,
+    # que no existe en este repo => sin argumento, el medidor no media nada.
+    raiz = pathlib.Path(__file__).resolve().parent.parent
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1
-                        else "/workspace/megadaemon/rust-core/src")
+                        else raiz / "rust-core" / "src")
     rows = measure(root)
     print("\t".join(HEADER))
     tot = [0] * (len(HEADER) - 1)

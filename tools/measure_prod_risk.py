@@ -23,6 +23,15 @@ import pathlib
 import re
 import sys
 
+# MEDIDO (2026-11-30, 2a vuelta): este medidor contaba tambien lo que hay
+# DENTRO de comentarios y de cadenas (un `// no uses unwrap()` contaba como
+# un `unwrap()`).  MEDIDO: 3 falsos de 2.955 en `rust-core/src` (poco, pero
+# el numero que se cita en el bus tiene que ser el numero real).  Ahora usa
+# `tools/lex_rust.py`, el mismo limpiado que el gate y que
+# `tools/measure_unsafe.py`: una sola definicion de "que es codigo".
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from lex_rust import sin_comentarios_linea_a_linea  # noqa: E402
+
 RISK = [
     ("unwrap", re.compile(r"\.unwrap\(\)")),
     ("expect", re.compile(r"\.expect\(")),
@@ -35,14 +44,29 @@ RISK = [
 ]
 
 
+# MEDIDO (2026-11-30, 2a vuelta): hay DOS formas de marcar un test, y el
+# detector sólo veía una:
+#   * `#[cfg(test)] mod tests { … }`  (el `mod` entero es test)
+#   * `#[test] fn … { … }`             (un test suelto, SIN `#[cfg(test)]`)
+# MEDIDO: en `rust-core/src/agyshim.rs` hay UN `#[cfg(test)]` (el primero) y
+# después varios `#[test]` sueltos ⇒ el detector antiguo contaba los
+# `unwrap()` de esos tests como si fueran de PRODUCCIÓN.
+# `#[tokio::test]` es el mismo caso.
+RE_TEST = re.compile(
+    r"#\s*\[\s*(?:cfg\s*\(\s*test\s*\)|(?:[A-Za-z_][A-Za-z0-9_]*\s*::\s*)*test)\s*\]")
+
+
 def test_regions(lines):
-    """Devuelve el conjunto de índices de línea que están bajo `#[cfg(test)]`."""
+    """Devuelve el conjunto de índices de línea que son CÓDIGO DE TEST.
+
+    Cubre `#[cfg(test)] mod … { }`, `#[cfg(test)] fn … { }` y los tests
+    sueltos `#[test] fn … { }` / `#[tokio::test] async fn … { }`.
+    """
     inside = set()
-    stack = []
     for i, ln in enumerate(lines):
         stripped = ln.strip()
-        if re.search(r"#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]", stripped):
-            # cuenta llaves desde esta línea para saber dónde acaba el mod
+        if RE_TEST.search(stripped):
+            # cuenta llaves desde esta línea para saber dónde acaba el bloque
             depth = 0
             started = False
             for j in range(i, len(lines)):
@@ -59,16 +83,23 @@ def test_regions(lines):
 
 
 def main() -> int:
+    # MEDIDO (2026-11-30): la ruta por defecto era `/workspace/megadaemon/...`,
+    # que no existe en este repo => sin argumento, el medidor no media nada.
+    raiz = pathlib.Path(__file__).resolve().parent.parent
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1
-                        else "/workspace/megadaemon/rust-core/src")
+                        else raiz / "rust-core" / "src")
     grand = {k: [0, 0] for k, _ in RISK}   # [prod, test]
     print("%-34s %s" % ("file", "  ".join("%-12s" % k for k, _ in RISK)))
     for f in sorted(root.rglob("*.rs")):
         text = f.read_text(encoding="utf-8", errors="replace")
         lines = text.splitlines()
-        inside = test_regions(lines)
+        # El codigo "de verdad": sin comentarios y sin el contenido de las
+        # cadenas.  Conserva el numero de lineas, asi que las regiones de
+        # test se calculan igual.
+        codigo = sin_comentarios_linea_a_linea(lines)
+        inside = test_regions(codigo)
         counts = {k: [0, 0] for k, _ in RISK}
-        for i, ln in enumerate(lines):
+        for i, ln in enumerate(codigo):
             bucket = 1 if i in inside else 0
             for k, rx in RISK:
                 counts[k][bucket] += len(rx.findall(ln))
