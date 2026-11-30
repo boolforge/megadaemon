@@ -58,8 +58,20 @@
 // aparecer ni una línea.
 #![deny(unsafe_code)]
 
+// MÓDULOS QUE ENTREGA ESTE FRENTE (F1 — runtime nativo del móvil).
+//
+// OJO AL INTEGRAR (root): los demás frentes añaden sus módulos a ESTE MISMO
+// fichero (`canal`, `instalar`, `fix`, `auto_update`, `bootstrap`,
+// `drive_renovar`, `instalador`, `local`, `mock`, `reparar_entorno`,
+// `restaurar`, `verificar`). Esta rama declara SÓLO los seis que entrega,
+// para que compile y pase el gate por su cuenta; al integrar, la lista
+// `pub mod` debe ser la UNIÓN de todas, o los módulos ajenos quedan sin
+// compilar (código muerto y ningún error visible).
 pub mod adb;
 pub mod antigravity;
+pub mod auto_update;
+pub mod bootstrap;
+pub mod canal;
 pub mod drive_renovar;
 pub mod instalador;
 pub mod keeper;
@@ -68,8 +80,8 @@ pub mod local;
 #[cfg(test)]
 pub mod mock;
 pub mod reparar_entorno;
-pub mod roles;
 pub mod restaurar;
+pub mod roles;
 pub mod supervisor;
 pub mod sys;
 pub mod verificar;
@@ -300,10 +312,7 @@ impl Config {
             "MEGADAEMON_PREFIX".into(),
             self.prefix.display().to_string(),
         ));
-        env.push((
-            "MEGADAEMON_BIN".into(),
-            self.bin.display().to_string(),
-        ));
+        env.push(("MEGADAEMON_BIN".into(), self.bin.display().to_string()));
         env.push((
             "MEGADAEMON_LISTEN".into(),
             format!("127.0.0.1:{}", self.port),
@@ -539,7 +548,10 @@ pub fn puerto_en_escucha(puerto: u16) -> bool {
             continue;
         };
         for linea in texto.lines().skip(1) {
-            let Some((local, estado)) = linea.split_whitespace().nth(1).zip(linea.split_whitespace().nth(3))
+            let Some((local, estado)) = linea
+                .split_whitespace()
+                .nth(1)
+                .zip(linea.split_whitespace().nth(3))
             else {
                 continue;
             };
