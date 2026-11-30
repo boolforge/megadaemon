@@ -28,7 +28,7 @@
 //! Cada apartado lleva su valor por defecto **documentado en el propio
 //! código**: la UI los muestra como "por defecto" frente a "editado".
 
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 

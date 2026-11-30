@@ -33,7 +33,7 @@
 //! `backup_inventory` (`apply_io_limits`, `loadavg_tuple`),
 //! `drive_client`/`drive_native`/`google_auth` (subida resumible nativa).
 
-use crate::backup_crypto::{self, ChunkCipher, KdfMethod, KdfParams, ManifestEntry, AEGIS_KEY_LEN};
+use crate::backup_crypto::{self, ChunkCipher, KdfParams, ManifestEntry, AEGIS_KEY_LEN};
 // El manifiesto es parte de la API pública del motor (lo usan el CLI, el MCP
 // y los tests) ⇒ se re-exporta.
 pub use crate::backup_crypto::Manifest;
@@ -483,7 +483,7 @@ fn measure_dir(root: &Path, dir: &str, max_depth: usize) -> (u64, u64) {
             continue;
         };
         for e in rd.flatten() {
-            let p = e.path();
+            let _p = e.path();
             let name = e.file_name().to_string_lossy().to_string();
             let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
             let rel = format!("{}/{}", path.to_string_lossy(), name);

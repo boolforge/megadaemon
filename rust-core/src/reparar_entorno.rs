@@ -602,7 +602,7 @@ pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
 ///
 /// Es IDEMPOTENTE: se puede repetir mil veces; sólo toca lo que está roto.
 pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
-    let antes = verificar(env, cfg);
+    let _antes = verificar(env, cfg);
     let mut v: Vec<Eslabon> = Vec::new();
     let mut reparado = false;
 

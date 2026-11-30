@@ -265,7 +265,7 @@ impl Bdd {
 pub use self::canonical::Canonical;
 
 mod canonical {
-    use super::*;
+    
 
     /// Forma canónica de una expresión: un hash estructural por bit.
     ///

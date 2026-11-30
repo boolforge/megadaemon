@@ -41,7 +41,6 @@
 //! | `magisk_module_layout()` | Layout de un módulo Magisk propio de ocultación |
 
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use std::process::Command;
 
 // ========================================================================= //

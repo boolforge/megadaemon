@@ -769,7 +769,7 @@ fn ghash_mul(x: &mut [u8; 16], h: &[u8; 16]) {
 /// GHASH sobre AAD + texto cifrado.
 fn ghash(h: &[u8; 16], aad: &[u8], ct: &[u8]) -> [u8; 16] {
     let mut y = [0u8; 16];
-    let mut feed = |data: &[u8], y: &mut [u8; 16]| {
+    let feed = |data: &[u8], y: &mut [u8; 16]| {
         let mut i = 0usize;
         while i < data.len() {
             let mut block = [0u8; 16];
@@ -1679,7 +1679,7 @@ fn hash_file_streaming(path: &Path) -> Option<(u64, String)> {
 /// libres.
 pub fn open_streaming(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, String> {
     use std::collections::BTreeMap;
-    use std::io::{Read, Seek, SeekFrom, Write};
+    use std::io::{Read, Write};
 
     if passphrase.is_empty() {
         return Err("la passphrase no puede estar vacía".to_string());

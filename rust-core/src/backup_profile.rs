@@ -668,7 +668,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
             }
         }
         // Los `.p12`/`.cer` del usuario (bancos, FNMT, etc.).
-        if let Some(dr) = &data_user {
+        if let Some(_dr) = &data_user {
             for (pkg, dir) in &package_dirs {
                 let mut hits = Vec::new();
                 collect_by_extension(dir, &["p12", "pfx", "cer", "crt", "pem"], 5, &mut hits);
@@ -904,7 +904,7 @@ fn push_entry(
     policy: &ProfilePolicy,
     packages: &[String],
 ) {
-    let (size, mtime) = stat_of(path);
+    let (size, _mtime) = stat_of(path);
     let abs = path.to_string_lossy().to_string();
     let (included, why) = decide(policy, pkg, &abs, size, packages);
     push_entry_with(

@@ -924,7 +924,7 @@ const ULTIMO_RECURSO: &str =
 /// `contexto` es el que decide el orden de los bloques, los recorta si
 /// llega un presupuesto y devuelve los metadatos (chars por bloque).
 fn estado_de_contexto(
-    tarea: &str,
+    _tarea: &str,
     proveedores: &[ProviderRef],
     fallos: &[String],
 ) -> crate::contexto::EstadoContexto {

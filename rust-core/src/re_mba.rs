@@ -54,7 +54,7 @@
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 
 /// Anchura máxima (en bits) que se admite para una expresión.
 pub const MAX_WIDTH: u32 = 64;

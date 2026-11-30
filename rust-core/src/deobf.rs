@@ -358,7 +358,7 @@ pub fn emite_modulo_rust(
 
     // Un descifrador por stub, con su tabla.
     for (i, stub) in stubs.iter().enumerate() {
-        let base = simbolo_de_stub(stub);
+        let _base = simbolo_de_stub(stub);
         let Some(nombre) = simbolos
             .get(&format!("{}->{}", stub.class, stub.method))
             .cloned()

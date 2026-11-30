@@ -193,7 +193,7 @@ fn puntos_familia(familia: &str) -> u32 {
 /// donde se ajustan las heurísticas sin tocar el resto del pipeline.
 pub fn puntuar(ev: &Evidencia) -> Puntaje {
     let mut motivos: Vec<(String, u32)> = Vec::new();
-    let mut suma = |m: &str, p: u32, motivos: &mut Vec<(String, u32)>| {
+    let suma = |m: &str, p: u32, motivos: &mut Vec<(String, u32)>| {
         if p > 0 {
             motivos.push((m.to_string(), p));
         }

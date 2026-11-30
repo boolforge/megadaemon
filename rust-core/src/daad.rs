@@ -593,7 +593,7 @@ impl DAADBytecodeParser {
     fn validate_at(
         data: &[u8],
         offset: usize,
-        wrapper: &str,
+        _wrapper: &str,
         allow_trailing: bool,
         legacy: bool,
     ) -> Option<(DDBHeader, ProcessValidation, usize)> {

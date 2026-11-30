@@ -36,9 +36,9 @@ fn git(args: &str, timeout_ms: u64) -> (i32, String, String) {
 /// Estado del repo: rama, cambios pendientes, remoto, identidad.
 pub fn status() -> Value {
     let (code, out, err) = git("status --porcelain=v1 -b 2>&1", 30_000);
-    let (c2, branch_out, _) = git("rev-parse --abbrev-ref HEAD 2>&1", 15_000);
-    let (c3, remote_out, _) = git("remote -v 2>&1", 15_000);
-    let (c4, log_out, _) = git("log --oneline -3 2>&1", 20_000);
+    let (_c2, _branch_out, _) = git("rev-parse --abbrev-ref HEAD 2>&1", 15_000);
+    let (_c3, remote_out, _) = git("remote -v 2>&1", 15_000);
+    let (_c4, log_out, _) = git("log --oneline -3 2>&1", 20_000);
     let mut changed = vec![];
     let mut branch = String::new();
     for line in out.lines() {

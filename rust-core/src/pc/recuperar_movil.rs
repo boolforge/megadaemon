@@ -295,7 +295,7 @@ pub fn instalar_binario(ruta: &Path, datos: &[u8], esperado: &str) -> Result<Str
     let padre = ruta.parent().ok_or("ruta sin directorio")?;
     std::fs::create_dir_all(padre).map_err(|e| format!("crear {}: {e}", padre.display()))?;
     if ruta.exists() {
-        let prev = ruta.with_extension(format!(
+        let _prev = ruta.with_extension(format!(
             "{}prev",
             ruta.extension().map(|_| ".").unwrap_or("")
         ));
@@ -771,7 +771,7 @@ pub fn diagnostico_pc(
     let mut d = DiagnosticoPc::default();
     d.ips = candidatos_ip(ip_forzada, textos_ip);
     for ip in &d.ips {
-        if let Some(v) = sondear_lan(kanal, ip, puerto_cockpit) {
+        if let Some(_v) = sondear_lan(kanal, ip, puerto_cockpit) {
             d.vectores.push(Vector::Lan(ip.clone(), puerto_cockpit));
         }
     }

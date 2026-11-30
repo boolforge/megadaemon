@@ -218,7 +218,7 @@ pub fn extract_single_layer(
 
     // 2b. BZIP2 (pure-Rust libbz2-rs-sys via bzip2 crate)
     if data.starts_with(b"BZh") || ext == "bz2" {
-        let mut dec = bzip2::read::BzDecoder::new(Cursor::new(data));
+        let dec = bzip2::read::BzDecoder::new(Cursor::new(data));
         let mut out = Vec::new();
         if dec
             .take(MAX_MEMBER_SIZE as u64 + 1)

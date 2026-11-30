@@ -1176,7 +1176,7 @@ pub fn valor_devuelto(r: &Registros) -> u64 {
 /// Pila de retorno de la llamada (x30 en arm64).  Se informa en el informe
 /// pero NO se usa para decidir si la llamada volvió (eso se decide por el PC).
 #[allow(dead_code)]
-fn pila_de_retorno(r: &Registros) -> u64 {
+fn pila_de_retorno(_r: &Registros) -> u64 {
     #[cfg(target_arch = "aarch64")]
     {
         r.x[30]

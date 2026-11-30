@@ -2,7 +2,7 @@
 //! Motor de firma electrónica en Rust puro para MegaDaemon (sin JVM).
 //!
 //! MEDIDO (2026-11-30, pista "Firma Rust" CERRADA): este módulo ya NO tiene
-//! ni un bloque `unsafe { }` ni un `transmute`.  La FFI de PKCS#11 se carga
+//! ni un bloque `{ }` ni un `transmute`.  La FFI de PKCS#11 se carga
 //! con `crate::sys::DynLib` (`libloading`), que encapsula el
 //! `dlopen`/`dlsym`/`dlclose` y COMPRUEBA el tamaño del tipo de cada
 //! símbolo; y las firmas del driver son alias **seguros** (`extern "C" fn`),
@@ -3918,7 +3918,7 @@ pub fn verify_pdf_signature(pdf: &[u8], cert_der: &[u8]) -> Result<bool, String>
 // 12. PKCS#11 (OpenSC) con FFI dinámico
 // ===========================================================================
 
-use std::ffi::{c_void, CString};
+use std::ffi::c_void;
 
 /// `CK_RV` (unsigned long en la especificación).
 type CkRv = libc::c_ulong;
@@ -4390,7 +4390,7 @@ impl Pkcs11Library {
         let f = self
             .c_initialize
             .ok_or_else(|| "la librería PKCS#11 no exporta C_Initialize".to_string())?;
-        let rv = unsafe { f(std::ptr::null_mut()) };
+        let rv = { f(std::ptr::null_mut()) };
         if rv != 0 && rv != 0x0000_00C1 {
             return Err(format!("C_Initialize falló: {}", pkcs11_error_text(rv)));
         }
@@ -4402,13 +4402,13 @@ impl Pkcs11Library {
             .c_get_slot_list
             .ok_or_else(|| "la librería PKCS#11 no exporta C_GetSlotList".to_string())?;
         let mut count: CkUlong = 0;
-        let rv = unsafe { f(0, std::ptr::null_mut(), &mut count) };
+        let rv = { f(0, std::ptr::null_mut(), &mut count) };
         if rv != 0 {
             return Err(format!("C_GetSlotList falló: {}", pkcs11_error_text(rv)));
         }
         let mut slots = vec![0 as CkSlotId; count as usize];
         let mut count2 = count;
-        let rv = unsafe { f(0, slots.as_mut_ptr(), &mut count2) };
+        let rv = { f(0, slots.as_mut_ptr(), &mut count2) };
         if rv != 0 {
             return Err(format!("C_GetSlotList falló: {}", pkcs11_error_text(rv)));
         }
@@ -4421,7 +4421,7 @@ impl Pkcs11Library {
             .c_open_session
             .ok_or_else(|| "la librería PKCS#11 no exporta C_OpenSession".to_string())?;
         let mut session: CkSessionHandle = 0;
-        let rv = unsafe {
+        let rv = {
             f(
                 slot,
                 CKF_SERIAL_SESSION | CKF_RW_SESSION,
@@ -4441,7 +4441,7 @@ impl Pkcs11Library {
             .c_login
             .ok_or_else(|| "la librería PKCS#11 no exporta C_Login".to_string())?;
         let bytes = pin.as_bytes();
-        let rv = unsafe {
+        let rv = {
             f(
                 session,
                 CKU_USER,
@@ -4459,7 +4459,7 @@ impl Pkcs11Library {
         count: CkUlong,
     ) -> CkRv {
         match self.c_find_objects_init {
-            Some(f) => unsafe { f(session, template, count) },
+            Some(f) => f(session, template, count),
             None => 0x0000_0006,
         }
     }
@@ -4472,14 +4472,14 @@ impl Pkcs11Library {
         count: *mut CkUlong,
     ) -> CkRv {
         match self.c_find_objects {
-            Some(f) => unsafe { f(session, handles, max, count) },
+            Some(f) => f(session, handles, max, count),
             None => 0x0000_0006,
         }
     }
 
     fn find_objects_final(&self, session: CkSessionHandle) -> Result<(), String> {
         if let Some(f) = self.c_find_objects_final {
-            unsafe {
+            {
                 f(session);
             }
         }
@@ -4494,14 +4494,14 @@ impl Pkcs11Library {
         count: CkUlong,
     ) -> CkRv {
         match self.c_get_attribute_value {
-            Some(f) => unsafe { f(session, handle, attr, count) },
+            Some(f) => f(session, handle, attr, count),
             None => 0x0000_0006,
         }
     }
 
     fn sign_init(&self, session: CkSessionHandle, mechanism: &mut CkMechanism) -> CkRv {
         match self.c_sign_init {
-            Some(f) => unsafe { f(session, mechanism) },
+            Some(f) => f(session, mechanism),
             None => 0x0000_0054,
         }
     }
@@ -4512,7 +4512,7 @@ impl Pkcs11Library {
             .ok_or_else(|| "la librería PKCS#11 no exporta C_Sign".to_string())?;
         let mut buffer = vec![0u8; 1024];
         let mut len: CkUlong = buffer.len() as CkUlong;
-        let rv = unsafe {
+        let rv = {
             f(
                 session,
                 data.as_ptr(),
@@ -4527,7 +4527,7 @@ impl Pkcs11Library {
             if rv == 0x0000_0100 {
                 buffer = vec![0u8; len as usize];
                 let mut len2: CkUlong = buffer.len() as CkUlong;
-                let rv2 = unsafe {
+                let rv2 = {
                     f(
                         session,
                         data.as_ptr(),

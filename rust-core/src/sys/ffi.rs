@@ -138,7 +138,8 @@ impl DynLib {
         simbolo.push(0);
         // SAFETY: el puntero devuelto no se desreferencia aqui: lo
         // convierte el modulo que conoce la firma.
-        unsafe { self.inner.get::<*mut c_void>(&simbolo) }.ok()
+        let sym = unsafe { self.inner.get::<*mut c_void>(&simbolo) }.ok()?;
+        Some(*sym)
     }
 }
 

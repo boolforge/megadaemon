@@ -33,8 +33,7 @@
 //! (el layout byte a byte de su info page no está confirmado).
 
 use crate::backup_crypto::{
-    build_tar_from_dir, hex, key_check, sha256_file, unhex, ChunkCipher, ContainerHeader,
-    KdfMethod, KdfParams, Manifest, ManifestEntry, AEGIS_KEY_LEN, CONTAINER_HEADER_SIZE,
+    hex, key_check, sha256_file, unhex, ChunkCipher, ContainerHeader, KdfParams, Manifest, ManifestEntry, CONTAINER_HEADER_SIZE,
     CONTAINER_VERSION, DEFAULT_CHUNK_SIZE, FLAG_ENCRYPTED, LABEL_KEY_CHECK,
 };
 use crate::backup_formats::{safe_relative_path, TarStream};

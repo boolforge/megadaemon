@@ -286,7 +286,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             )
         })
         .collect();
-    let content_length = cabeceras
+    let _content_length = cabeceras
         .iter()
         .find(|(k, _)| k == "content-length")
         .and_then(|(_, v)| v.trim().parse::<u64>().ok());
@@ -393,7 +393,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
         }
         None => {
             let mut buf = vec![0u8; 64 * 1024];
-            let mut r = resp.into_body().into_reader();
+            let r = resp.into_body().into_reader();
             let mut r: Box<dyn Read> = if encoding_br {
                 Box::new(brotli::Decompressor::new(r, 8192))
             } else {

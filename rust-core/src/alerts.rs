@@ -93,7 +93,7 @@ pub fn raise(rule: &str, severity: Severity, title: &str, body: &str, dedup_key:
     let existing = s
         .iter_mut()
         .find(|a| a.dedup_key == key && ts.saturating_sub(a.last_seen) < DEDUP_WINDOW);
-    let (id, count, is_new) = match existing {
+    let (id, _count, is_new) = match existing {
         Some(a) => {
             a.count += 1;
             a.last_seen = ts;

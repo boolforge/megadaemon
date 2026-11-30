@@ -543,7 +543,7 @@ fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, Stri
 fn firmar(priv_hex: &str, datos: &[u8]) -> Option<String> {
     let bytes = hex_bytes(priv_hex).ok()?;
     let kp = ring::signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(&bytes).ok()?;
-    use ring::signature::KeyPair;
+    
     // MEDIDO (2026-11-23): en ring 0.17 `sign` devuelve `Signature` (no un
     // Result) => `.ok()` no existe (E0599).
     let sig = kp.sign(datos);

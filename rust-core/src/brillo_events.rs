@@ -95,7 +95,6 @@
 //! `brillo shim_probar` lo prueba end-to-end sin hook.
 
 use std::io::Read;
-use std::os::unix::io::FromRawFd;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// FIFO donde un shim escribe los eventos (si existe).

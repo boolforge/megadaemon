@@ -46,8 +46,6 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-#[cfg(unix)]
-use std::os::unix::io::AsRawFd;
 
 // ---------------------------------------------------------------------------
 // Constantes
@@ -405,7 +403,7 @@ pub fn desplegar_bus(state_dir: &str) -> Result<Value, String> {
     me.last_seen = now_iso();
     me.load = current_load();
     let _ = save_instance(&inst_path, &me);
-    let mut mesh = Mesh::attach(&board.to_string_lossy(), me.clone())?;
+    let mesh = Mesh::attach(&board.to_string_lossy(), me.clone())?;
     let snap = mesh.snapshot();
     Ok(json!({
         "ok": true,

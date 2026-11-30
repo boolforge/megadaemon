@@ -47,7 +47,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as Json};
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
 use crate::dex_decompile::{DexCode, DexFile};
@@ -514,7 +514,7 @@ fn array_get(arr: &Value, idx: i64, mnemonic: &str) -> Option<Value> {
 }
 
 /// Escribe un elemento en un arreglo Dalvik (in place sobre el valor).
-fn array_set(arr: &mut Value, idx: i64, value: Value, mnemonic: &str) -> bool {
+fn array_set(arr: &mut Value, idx: i64, value: Value, _mnemonic: &str) -> bool {
     if idx < 0 {
         return false;
     }
@@ -2170,7 +2170,7 @@ impl<'a> Interpreter<'a> {
         decoded: &[DecodedInsn],
         con_return: &BTreeSet<u32>,
         ins: &DecodedInsn,
-        fr: &mut Frame,
+        _fr: &mut Frame,
         a: Option<i64>,
         b: Option<i64>,
         next: usize,
@@ -2591,7 +2591,7 @@ fn returns_alcanzables(decoded: &[DecodedInsn]) -> BTreeSet<u32> {
                 rest.iter()
                     .enumerate()
                     .find(|(_, d)| !d.is_payload)
-                    .map(|(k, d)| d.offset)
+                    .map(|(_k, d)| d.offset)
             });
             if let Some(off) = siguiente {
                 pred.entry(off).or_default().push(ins.offset);

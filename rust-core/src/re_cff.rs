@@ -634,7 +634,7 @@ pub fn analyze_cff(p: &FlatProgram, n: usize) -> CffReport {
             Terminator::Goto(t) => *t,
             Terminator::Cond {
                 then_block,
-                else_block,
+                else_block: _,
                 ..
             } => *then_block,
             Terminator::Switch { cases, default, .. } => {

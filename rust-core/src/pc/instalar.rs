@@ -304,7 +304,7 @@ pub fn instalar(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
             return inf;
         }
     };
-    let sha_previo = sha256_remoto(movil, BIN_MOVIL);
+    let _sha_previo = sha256_remoto(movil, BIN_MOVIL);
     // Copia de seguridad del binario anterior (el guion guardaba un `.bak`).
     if diag.binario {
         let _ = movil.shell(&format!("cp -f {BIN_MOVIL} {BIN_MOVIL}.bak"));

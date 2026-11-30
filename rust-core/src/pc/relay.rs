@@ -304,7 +304,7 @@ pub fn detectar_proxy(preferido: Option<&str>) -> Option<&'static str> {
 }
 
 /// Arranca o recarga el proxy.
-pub fn arrancar_proxy(caddyfile: &std::path::Path, proxy: &str) -> Resultado<()> {
+pub fn arrancar_proxy(_caddyfile: &std::path::Path, proxy: &str) -> Resultado<()> {
     let salida = match proxy {
         "caddy" => std::process::Command::new("systemctl")
             .args(["reload", "caddy"])

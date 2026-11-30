@@ -495,7 +495,7 @@ pub fn cfg_de_ventana(
     datos: &[u8],
     arch: &str,
     base: u64,
-    ventana: usize,
+    _ventana: usize,
 ) -> Option<crate::re_ir::Cfg> {
     let rep = crate::re_disasm::disasm_capstone(datos, arch, base, 200_000).ok()?;
     let instrs: Vec<(u64, String)> = rep

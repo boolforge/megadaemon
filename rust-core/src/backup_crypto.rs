@@ -707,7 +707,7 @@ pub fn decode_container_header(bytes: &[u8]) -> Result<(ContainerHeader, usize),
     if version != CONTAINER_VERSION {
         return Err(format!("versión de contenedor no soportada: {version}"));
     }
-    let flags = bytes[6];
+    let _flags = bytes[6];
     let json_len = u16::from_le_bytes([bytes[7], bytes[8]]) as usize;
     let start = 9usize;
     let end = start
@@ -1144,7 +1144,7 @@ pub fn read_swift_backup(path: &str, passphrase: &str) -> Result<serde_json::Val
         }
     }
 
-    let Some((key, params)) = recovered else {
+    let Some((_key, params)) = recovered else {
         return Ok(serde_json::json!({
             "ok": false,
             "support": "experimental",

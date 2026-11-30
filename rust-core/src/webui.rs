@@ -4064,7 +4064,7 @@ fn board_claim_at(path: &str, body: &Value) -> Value {
             return json!({ "ok": false, "error": "board_open_failed", "reason": e.to_string() })
         }
     };
-    let now = now_epoch();
+    let _now = now_epoch();
     let mut won = false;
     let now = now_epoch();
     // `BEGIN IMMEDIATE` toma el lock de escritura YA: por eso dos agentes que
