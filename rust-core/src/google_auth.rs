@@ -61,6 +61,65 @@ impl GoogleToken {
 
 static CACHE: Mutex<Option<GoogleToken>> = Mutex::new(None);
 
+/// El último fallo al renovar, con la **huella de la credencial** que se
+/// intentó.
+///
+/// MEDIDO (2026-11-30): sin esto, cada llamada a [`token()`] que encontraba el
+/// token caducado reintentaba el `POST /token` contra Google ⇒ la API
+/// respondía `invalid_grant` una y otra vez (y el daemon, que publica
+/// telemetría cada poco, quemaba CPU en eso).  Y, peor: si el jefe dejaba una
+/// credencial **nueva** en el móvil, el daemon no se enteraba (la caché
+/// seguía con el token viejo) ⇒ sin autoreparación.
+///
+/// Con este registro:
+///
+/// * si la credencial **no ha cambiado**, se devuelve el error guardado sin
+///   llamar a la API (backoff: 1 min → 2 → 5 → 15 → 60 min, tope 60 min);
+/// * si la credencial **ha cambiado** (huella distinta), se reintenta YA
+///   ⇒ el daemon **adopta solo** la credencial nueva, sin reiniciar.
+///
+/// La huella es el sha16 del fichero (no el secreto): [`credentials_fingerprint`].
+#[derive(Debug, Clone)]
+struct FalloDeRenovacion {
+    /// sha16 de la credencial que se intentó.
+    huella: String,
+    /// Último error (el literal de la API, sin secretos).
+    error: String,
+    /// Epoch del último intento.
+    intento: u64,
+    /// Epoch del próximo intento permitido.
+    proximo: u64,
+    /// Nº de intentos consecutivos (para el backoff).
+    intentos: u32,
+}
+
+/// El registro de fallos (global: el token es global del proceso).
+static FALLO: Mutex<Option<FalloDeRenovacion>> = Mutex::new(None);
+
+/// Backoff de los reintentos (segundos), por intento consecutivo.
+const BACKOFF: [u64; 5] = [60, 120, 300, 900, 3600];
+
+/// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+fn espera_reintento(intentos: u32) -> u64 {
+    let i = (intentos.saturating_sub(1) as usize).min(BACKOFF.len() - 1);
+    BACKOFF[i]
+}
+
+/// ¿Toca llamar a la API?
+///
+/// Función **pura** (sin red, sin reloj): el banco la testea directamente.
+/// * sin fallo previo ⇒ sí;
+/// * fallo con la MISMA credencial y aún dentro del backoff ⇒ **no** (no se
+///   martillea la API);
+/// * fallo con OTRA credencial (el jefe dejó una nueva) ⇒ **sí** (adopción
+///   automática).
+fn debe_reintentar(huella: &str, fallo: Option<&FalloDeRenovacion>, ahora: u64) -> bool {
+    match fallo {
+        None => true,
+        Some(f) => !(f.huella == huella && ahora < f.proximo),
+    }
+}
+
 /// Epoch en segundos (0 si el reloj está antes de 1970).
 pub fn now_secs() -> u64 {
     SystemTime::now()
@@ -218,15 +277,61 @@ pub fn token(state_dir: Option<&str>) -> Result<GoogleToken, String> {
         .find(|p| p.exists())
         .cloned()
         .unwrap_or_else(|| candidatas[0].clone());
+    // El BACKOFF (MEDIDO 2026-11-30): si ya fallamos con ESTA credencial y
+    // no toca reintentar, se devuelve el error guardado SIN llamar a la API
+    // (antes se reintentaba en cada llamada => `invalid_grant` una y otra
+    // vez y el daemon quemando CPU).  Si la credencial ha CAMBIADO (huella
+    // distinta: el jefe ha dejado una nueva), se reintenta YA => el daemon
+    // adopta solo la credencial nueva, sin reiniciar.
+    let huella = credentials_fingerprint(&path);
+    let ahora = now_secs();
+    if let Ok(f) = FALLO.lock() {
+        if !debe_reintentar(&huella, f.as_ref(), ahora) {
+            if let Some(x) = f.as_ref() {
+                return Err(x.error.clone());
+            }
+        }
+    }
     let t = if path.exists() {
-        refresh_from_file(&path)?
+        refresh_from_file(&path)
     } else if let Some(tok) = fallback_rclone_token() {
-        tok
+        Ok(tok)
     } else {
-        refresh_from_file(&path)?
+        refresh_from_file(&path)
     };
-    *guard = Some(t.clone());
-    Ok(t)
+    match t {
+        Ok(tok) => {
+            *guard = Some(tok.clone());
+            // Se limpia el fallo: el sistema vuelve a estar sano.
+            if let Ok(mut f) = FALLO.lock() {
+                *f = None;
+            }
+            Ok(tok)
+        }
+        Err(e) => {
+            // Se registra el fallo con backoff creciente (tope: 1 hora).
+            let intentos = match FALLO.lock() {
+                Ok(mut f) => {
+                    let n = f.as_ref().map(|x| x.intentos.saturating_add(1)).unwrap_or(1);
+                    *f = Some(FalloDeRenovacion {
+                        huella: huella.clone(),
+                        error: e.clone(),
+                        intento: ahora,
+                        proximo: ahora.saturating_add(espera_reintento(n)),
+                        intentos: n,
+                    });
+                    n
+                }
+                Err(_) => 1,
+            };
+            Err(format!(
+                "{} (credencial sin renovar; reintento en {} s, intento {})",
+                e,
+                espera_reintento(intentos),
+                intentos
+            ))
+        }
+    }
 }
 
 /// Fuerza el refresco (tras un 401 de Drive).
@@ -234,6 +339,48 @@ pub fn invalidate() {
     if let Ok(mut g) = CACHE.lock() {
         *g = None;
     }
+    // Un refresco forzado reinicia también el backoff: si el jefe acaba de
+    // dejar una credencial nueva, se intenta YA.
+    if let Ok(mut f) = FALLO.lock() {
+        *f = None;
+    }
+}
+
+/// Estado de la renovación: ¿hay una credencial sin renovar? ¿cuándo se
+/// reintenta? (sin exponer ningún secreto).
+pub fn estado_renovacion(state_dir: Option<&str>) -> Value {
+    let candidatas = credentials_candidates(state_dir);
+    let path = candidatas
+        .iter()
+        .find(|p| p.exists())
+        .cloned()
+        .unwrap_or_else(|| candidatas[0].clone());
+    let huella = credentials_fingerprint(&path);
+    let ahora = now_secs();
+    let (fallo, reintento_en) = match FALLO.lock() {
+        Ok(f) => match f.as_ref() {
+            None => (None, None),
+            Some(x) => {
+                let en = x.proximo.saturating_sub(ahora);
+                let json = json!({
+                    "motivo": x.error,
+                    "intentos": x.intentos,
+                    "ultimo_intento": x.intento,
+                    "proximo_intento": x.proximo,
+                    "credencial_cambiada": x.huella != huella,
+                });
+                (Some(json), Some(en))
+            }
+        },
+        Err(_) => (None, None),
+    };
+    json!({
+        "renovacion_ok": fallo.is_none(),
+        "fallo": fallo,
+        "reintento_en_s": reintento_en,
+        "credencial_sha16": huella,
+        "credencial_presente": path.exists(),
+    })
 }
 
 /// Cabecera `Authorization` para las llamadas a Drive.
@@ -275,6 +422,10 @@ pub fn status(state_dir: Option<&str>) -> Value {
         "credentials_fingerprint_sha16": fp,
         "token_cached": cached.is_some(),
         "token_expired": cached.map(|t| t.is_expired()).unwrap_or(true),
+        // MEDIDO (2026-11-30): el estado de la RENOVACIÓN (backoff y motivo),
+        // para que el daemon no repita el intento a lo loco y se vea POR QUÉ
+        // Drive no publica (y cuándo lo intentará de nuevo).
+        "renovacion": estado_renovacion(state_dir),
         "state_dir": state_dir.unwrap_or(""),
         "oauth2_crate": "oauth2 5.0 (PKCE + Device Flow + Refresh Token via ureq)",
     })
@@ -479,5 +630,65 @@ mod tests {
         assert_eq!(fp.len(), 16);
         assert!(!fp.contains("secreto"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // --- AUTORREPARACION DE DRIVE (MEDIDO 2026-11-30) ----------------------
+
+    #[test]
+    fn el_backoff_crece_y_tiene_tope_de_una_hora() {
+        assert_eq!(espera_reintento(1), 60);
+        assert_eq!(espera_reintento(2), 120);
+        assert_eq!(espera_reintento(3), 300);
+        assert_eq!(espera_reintento(4), 900);
+        assert_eq!(espera_reintento(5), 3600);
+        // Tope: nunca mas de una hora.
+        assert_eq!(espera_reintento(99), 3600);
+    }
+
+    #[test]
+    fn sin_fallo_previo_siempre_se_reintenta() {
+        assert!(debe_reintentar("abc", None, 1000));
+    }
+
+    #[test]
+    fn con_la_misma_credencial_no_se_martillea_la_api() {
+        // MEDIDO (2026-11-30): antes, cada llamada reintentaba el POST /token
+        // y Google respondia `invalid_grant` una y otra vez (el daemon
+        // quemaba CPU en eso).
+        let f = FalloDeRenovacion {
+            huella: "abc".to_string(),
+            error: "oauth2 devolvio 400: invalid_grant".to_string(),
+            intento: 1000,
+            proximo: 1060,
+            intentos: 1,
+        };
+        assert!(!debe_reintentar("abc", Some(&f), 1010));
+    }
+
+    #[test]
+    fn pasado_el_backoff_se_reintenta() {
+        let f = FalloDeRenovacion {
+            huella: "abc".to_string(),
+            error: "oauth2 devolvio 400: invalid_grant".to_string(),
+            intento: 1000,
+            proximo: 1060,
+            intentos: 1,
+        };
+        assert!(debe_reintentar("abc", Some(&f), 1060));
+        assert!(debe_reintentar("abc", Some(&f), 5000));
+    }
+
+    #[test]
+    fn una_credencial_nueva_se_adopta_sola() {
+        // El jefe deja una credencial nueva => la huella cambia => se reintenta
+        // YA (sin esperar al backoff): el daemon se recupera solo.
+        let f = FalloDeRenovacion {
+            huella: "abc".to_string(),
+            error: "oauth2 devolvio 400: invalid_grant".to_string(),
+            intento: 1000,
+            proximo: 100_000,
+            intentos: 3,
+        };
+        assert!(debe_reintentar("nueva", Some(&f), 1010));
     }
 }

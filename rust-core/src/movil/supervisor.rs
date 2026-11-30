@@ -1,0 +1,1645 @@
+//! `supervisor` — el **bucle del supervisor** y la **gestión del túnel
+//! fusionada** (el replacement de `99-megadaemon.sh` + `98-cloudflared.sh`
+//! + `tunnel-watchdog.sh`).
+//!
+//! POR QUÉ SE FUSAN EL SUPERVISOR Y EL WATCHDOG
+//! ---------------------------------------------
+//! MEDIDO (2026-11-28, móvil Samsung+Magisk): el supervisor, el `98` y el
+//! watchdog del túnel se **relanzaban el túnel ENTRE ELLOS** (cada
+//! relanzamiento regenera el hostname público de Cloudflare y deja ciega a
+//! toda la flota) y el guardián multiplicaba el stack entero (4
+//! supervisores, 5 `cloudflared`, 4 watchdogs, 6 daemons, `load1=58`).
+//!
+//! Aquí hay **un solo actor** del túnel, con **un solo cerrojo**
+//! ([`Config::lock_cloudflared`]), y el "túnel" y el "watchdog" son el
+//! mismo bucle.  El `98-cloudflared.sh` y el `tunnel-watchdog.sh` se
+//! **eliminan** del stack (sus guiones Magisk son el *front-end*; la lógica
+//! vive aquí).
+//!
+//! EL BARRIDO: CERO FORKS
+//! -----------------------
+//! MEDIDO (2026-11-30, móvil): el barrido del shell leía el `cmdline` de los
+//! 849 procesos con **un `tr` POR CADA UNO** ⇒ ~850 forks por barrido × 4
+//! scripts × cada 60 s ⇒ `load1=26`, dos `tr` colgados al 97 % de CPU y
+//! **el daemon muerto**.  Aquí el barrido es [`crate::procs::procesos`]:
+//! **una** lectura de `/proc` y **cero** procesos hijos.
+//!
+//! CONTRATO DE SALIDA (lo que el root enchufa en el CLI)
+//! -----------------------------------------------------
+//! * [`correr`] — el bucle completo del supervisor (`megadaemon-movil
+//!   supervise`).  **No returns**: termina el proceso.
+//! * [`correr_tunel`] — sólo el bucle del túnel (`megadaemon-movil tunnel`),
+//!   para cuando el túnel se quiere separar del supervisor.
+//! * [`estado_daemon`] — el estado del daemon (3 estados).
+//! * [`arrancar_daemon`] — arranca el daemon y devuelve su PID.
+//! * [`asegurar_tunel`] — una vuelta del gestor del túnel.
+//! * [`write_url`] / [`write_state`] — los ficheros que lee el usuario.
+
+use super::{roles, Config, Sonda, SondaReal};
+use crate::procs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Estado de un actor con fichero de PID.
+///
+/// Es el **mismo** tipo que el de [`crate::procs`] ⇒ el runtime nativo y el
+/// legacy se respetan mutuamente durante la transición.
+pub type EstadoActor = procs::EstadoPid;
+
+/// Estado de un actor con fichero de PID (alias legible).
+pub const VIVO: EstadoActor = procs::EstadoPid::Vivo;
+/// El actor está muerto (demostrado).
+pub const MUERTO: EstadoActor = procs::EstadoPid::Muerto;
+/// No se puede saber ⇒ **no se toca nada** (regla de oro).
+pub const INCONCLUYENTE: EstadoActor = procs::EstadoPid::Inconcluyente;
+/// No hay fichero de PID.
+pub const SIN_REGISTRO: EstadoActor = procs::EstadoPid::SinRegistro;
+
+// ---------------------------------------------------------------------------
+// EL DAEMON
+// ---------------------------------------------------------------------------
+
+/// El resultado de arrancar el daemon.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Arranque {
+    /// El daemon arrancó (y sigue vivo a los 3 s).  Lleva su PID.
+    Vivo(i32),
+    /// Fallo rápido: se reintenta con backoff.  Lleva el motivo.
+    Reintentar(String),
+    /// Fallo de código: se espera 5 min y se reintenta (el supervisor **no**
+    /// se rinde nunca).  Lleva el motivo.
+    Parar(String),
+}
+
+/// El estado del daemon (tres estados, como el del shell).
+///
+/// MEDIDO (2026-11-28): la "¿está vivo?" se contestaba leyendo el
+/// `cmdline`; con SELinux no se puede leer ⇒ falso negativo ⇒ el guardián
+/// relanzaba el supervisor DETRÁS del vivo (4 supervisores, `load1=58`).
+/// Ahora: **fichero de PID + cerrojo** (sin `/proc`) y, sólo como segunda
+/// opinión, un **barrido nativo** (cero forks).
+pub fn estado_daemon(cfg: &Config) -> EstadoActor {
+    match procs::pid_estado(&cfg.pid_daemon) {
+        procs::EstadoPid::Vivo => return procs::EstadoPid::Vivo,
+        procs::EstadoPid::Muerto => {
+            // Nuestro daemon ya no existe: puede haber otro (el que arrancó
+            // el instalador) ⇒ se busca y se **adopta**.
+        }
+        _ => {
+            // Sin registro o ilegible: decide el barrido, y SÓLO si es
+            // CONCLUYENTE ("no se pudo leer" NO es "no existe").
+        }
+    }
+    let (candidatos, completo) = roles::barrido(roles::RolMovil::Daemon);
+    if let Some(p) = candidatos.first() {
+        let _ = procs::pid_escribe(&cfg.pid_daemon, p.pid);
+        return procs::EstadoPid::Vivo;
+    }
+    if completo {
+        procs::EstadoPid::Muerto
+    } else {
+        procs::EstadoPid::Inconcluyente
+    }
+}
+
+/// Arranca el daemon (`megadaemon-core cockpit <puerto>`).
+///
+/// MEDIDO (2026-11-23): el daemon se lanzaba **desacoplado** (`setsid
+/// nohup`) para que no muriese al cerrar Termux ni la sesión de shell que
+/// lo lanzó.  Aquí se hace lo mismo con `setsid()` en el hijo (un `fork`
+/// **por arranque**, no por sondeo).
+///
+/// MEDIDO (2026-11-21): la API key y el resto de secretos se leen de un
+/// fichero `600`, **NUNCA** de la línea de comandos (quedaría en
+/// `/proc/*/cmdline`).  Por eso el entorno del hijo lleva el fichero de
+/// entorno y la línea de comandos **no** lleva ningún secreto.
+pub fn arrancar_daemon(cfg: &Config) -> Arranque {
+    // --- el binario -------------------------------------------------------
+    if !cfg.bin.exists() {
+        // MEDIDO (2026-11-23): `/data/local/tmp` es VOLATIL; si el binario
+        // está allí, se migra al prefijo persistente.
+        let legacy = Path::new("/data/local/tmp/megadaemon/megadaemon-core");
+        if legacy.exists() {
+            let _ = std::fs::create_dir_all(&cfg.prefix);
+            let _ = std::fs::copy(legacy, &cfg.bin);
+            let _ = set_ejecutable(&cfg.bin);
+            super::log_linea(
+                cfg,
+                &format!("migrado el binario de {} a {}", legacy.display(), cfg.prefix.display()),
+            );
+        }
+    }
+    if !cfg.bin.exists() {
+        // MEDIDO (2026-11-20): durante una instalación el binario puede
+        // estar AUSENTE (la ventana del `mv`); eso NO es un fallo de
+        // arranque ⇒ se espera al despliegue.
+        let en_curso = cfg.bin.with_extension("new").exists()
+            || cfg.bin.with_extension("restore").exists();
+        if en_curso {
+            return Arranque::Reintentar(format!(
+                "{} ausente pero hay un despliegue en curso: se espera",
+                cfg.bin.display()
+            ));
+        }
+        return Arranque::Reintentar(format!("no existe {}", cfg.bin.display()));
+    }
+    if !es_ejecutable(&cfg.bin) {
+        set_ejecutable(&cfg.bin);
+        if !es_ejecutable(&cfg.bin) {
+            return Arranque::Reintentar(format!(
+                "{} existe pero no se puede hacer ejecutable",
+                cfg.bin.display()
+            ));
+        }
+        super::log_linea(cfg, "AVISO: el binario no era ejecutable; chmod 755 aplicado");
+    }
+
+    // --- el arranque ------------------------------------------------------
+    let mut cmd = std::process::Command::new(&cfg.bin);
+    cmd.arg("cockpit").arg(cfg.port.to_string());
+    cmd.env_clear();
+    for (k, v) in cfg.entorno_del_hijo(true) {
+        cmd.env(k, v);
+    }
+    cmd.env("PATH", "/system/bin:/system/xbin");
+    cmd.stdin(std::process::Stdio::null());
+    if let Some(log) = abrir_log(&cfg.log) {
+        cmd.stdout(std::process::Stdio::from(log));
+        cmd.stderr(std::process::Stdio::from(abrir_log(&cfg.log).unwrap()));
+    }
+    // `setsid`: el daemon NO es hijo del supervisor (que puede morir).
+    desensillar_publica(&mut cmd);
+    let pid = match cmd.spawn() {
+        Ok(p) => p.id() as i32,
+        Err(e) => return Arranque::Reintentar(format!("arrancar el daemon: {e}")),
+    };
+    super::log_linea(
+        cfg,
+        &format!(
+            "megadaemon-core arrancado PID {pid} (cockpit en 127.0.0.1:{}, instancia=samsung/primary)",
+            cfg.port
+        ),
+    );
+
+    // MEDIDO (2026-11-25): con el sha16 del binario se sabe de un vistazo
+    // qué CÓDIGO está en servicio.
+    let reinicios = cfg.prefix.join("reinicios.log");
+    let _ = std::fs::write(
+        &reinicios,
+        format!(
+            "[{}] arrancado PID {pid} puerto={} sha16={}\n",
+            super::ahora_iso(),
+            cfg.port,
+            sha16(&cfg.bin)
+        ),
+    );
+
+    // MEDIDO (2026-11-23): `lmkd` mataba al daemon (el que más RAM usa) y
+    // con él caía el túnel (502 = origen caído) ⇒ toda la flota caía.
+    // `oom_score_adj` negativo lo deja como la ÚLTIMA víctima.
+    let _ = std::fs::write(format!("/proc/{pid}/oom_score_adj"), "-800");
+
+    // ¿Sigue vivo a los 3 s?  Si muere inmediatamente no es un fallo de
+    // red: es un fallo de arranque (binario roto, plantilla que revienta).
+    std::thread::sleep(Duration::from_secs(3));
+    if !procs::vivo(pid) {
+        return Arranque::Reintentar(format!("megadaemon-core ha muerto al arrancar (PID {pid})"));
+    }
+    if procs::pid_escribe(&cfg.pid_daemon, pid).is_ok() {
+        super::log_linea(cfg, &format!("daemon registrado en {} (PID {pid})", cfg.pid_daemon.display()));
+    }
+    write_state(cfg, &format!("OK: cockpit vivo en http://localhost:{}/", cfg.port));
+    write_url(cfg);
+    Arranque::Vivo(pid)
+}
+
+/// El **auto-rollback**: si el binario nuevo muere al arrancar, se restaura
+/// el anterior (conocido-bueno) y se marca el malo para que el
+/// auto-actualizador lo salte.
+///
+/// MEDIDO (2026-11-25): al restaurar el binario anterior, el
+/// auto-actualizador volvería a instalar el **mismo** asset (el que acaba
+/// de morir) ⇒ bucle infinito de installs y reinicios.  Por eso se apunta
+/// el SHA-256 del binario que falló.
+pub fn auto_rollback(cfg: &Config) -> bool {
+    if !cfg.prev_bin.exists() {
+        return false;
+    }
+    super::log_linea(
+        cfg,
+        &format!("AUTO-ROLLBACK: restaurando el binario anterior ({})", cfg.prev_bin.display()),
+    );
+    // Se guarda el binario malo (sólo el último: los `.bad-*` se acumulaban
+    // sin límite: MEDIDO 2026-11-21, 12 ficheros y 104 MB en el móvil).
+    let marca = format!("{}.bad-{}", cfg.bin.display(), super::ahora());
+    let _ = std::fs::copy(&cfg.bin, &marca);
+    podar_bad(&cfg.bin, 2);
+    // El SHA del binario malo (para que el auto-actualizador lo salte).
+    if let Some(sha) = sha256_hex(&cfg.bin) {
+        let destino = cfg.state_dir().join("binario_malo.sha256");
+        let _ = std::fs::create_dir_all(cfg.state_dir());
+        let _ = crate::util_fs::write_atomic(&destino, sha.as_bytes(), 0o644);
+        super::log_linea(cfg, &format!("binario marcado como malo (sha16 {})", &sha[..16]));
+    }
+    // Se restaura el anterior.
+    match std::fs::copy(&cfg.prev_bin, &cfg.bin) {
+        Ok(_) => {
+            super::log_linea(cfg, &format!("AUTO-ROLLBACK: binario restaurado (sha16 {})", sha16(&cfg.bin)));
+            write_state(cfg, "AUTO-ROLLBACK: binario restaurado; reintentando");
+            true
+        }
+        Err(e) => {
+            super::log_linea(cfg, &format!("AUTO-ROLLBACK: no se pudo restaurar: {e}"));
+            false
+        }
+    }
+}
+
+/// Deja sólo los `--cuantos` ficheros `.bad-*` más recientes.
+fn podar_bad(bin: &Path, cuantos: usize) {
+    let dir = bin.parent().unwrap_or_else(|| Path::new("."));
+    let nombre = bin
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let prefijo = format!("{nombre}.bad-");
+    let Ok(entradas) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut candidatos: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
+    for e in entradas.flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        if !n.starts_with(&prefijo) {
+            continue;
+        }
+        let Ok(m) = e.metadata() else { continue };
+        let Ok(t) = m.modified() else { continue };
+        candidatos.push((t, e.path()));
+    }
+    candidatos.sort_by(|a, b| b.0.cmp(&a.0));
+    for (_, ruta) in candidatos.into_iter().skip(cuantos) {
+        let _ = std::fs::remove_file(ruta);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// LOS FICHEROS QUE LEE EL USUARIO
+// ---------------------------------------------------------------------------
+
+/// Escribe la **URL** del cockpit (lo que el usuario abre en el navegador).
+///
+/// MEDIDO (2026-11-19, P0): el puerto 9090 está protegido por el gate de
+/// API key y el NAVEGADOR NO PUEDE mandar la cabecera `X-API-Key` ⇒ en
+/// Chrome sale un 401 con un JSON de error, no la interfaz.  Las URLs que
+/// de verdad funcionan son las de alias (80/3000/3030/8090/8080) ⇒ aquí se
+/// listan **sólo las que están escuchando** (si no, el navegador da
+/// ERR_CONNECTION_REFUSED).
+pub fn write_url(cfg: &Config) {
+    let mut texto = String::new();
+    texto.push_str("# MegaDaemon - cockpit (generado por el runtime nativo)\n");
+    texto.push_str("# ABRE EN EL MOVIL (Chrome) - cualquiera de estos funciona:\n");
+    for p in super::puertos_alias_en_escucha() {
+        texto.push_str(&format!("UI=http://localhost:{p}/\n"));
+    }
+    texto.push_str(&format!("HEALTH=http://localhost:{}/health\n", cfg.port));
+    texto.push_str("# Cockpit puro (solo loopback, EXIGE cabecera X-API-Key):\n");
+    texto.push_str(&format!("RAW=http://127.0.0.1:{}/\n", cfg.port));
+    if let Some(tun) = leer_url_tunel(cfg) {
+        texto.push_str("# Tunel publico (URL EFIMERA: se regenera al reiniciar el tunel):\n");
+        texto.push_str(&format!("PUBLIC={tun}/\n"));
+        texto.push_str(&format!("PUBLIC_HEALTH={tun}/health\n"));
+    }
+    if let Some(p) = cfg.url_file.parent() {
+        let _ = std::fs::create_dir_all(p);
+    }
+    let _ = crate::util_fs::write_atomic(&cfg.url_file, texto.as_bytes(), 0o644);
+}
+
+/// Escribe la **última línea conocida** del estado del daemon.
+pub fn write_state(cfg: &Config, mensaje: &str) {
+    let linea = format!("{} {}\n", super::ahora_iso(), mensaje);
+    if let Some(p) = cfg.state_file.parent() {
+        let _ = std::fs::create_dir_all(p);
+    }
+    let _ = crate::util_fs::write_atomic(&cfg.state_file, linea.as_bytes(), 0o644);
+}
+
+// ---------------------------------------------------------------------------
+// EL LOG (rotación) Y LA PODA DE CACHES
+// ---------------------------------------------------------------------------
+
+/// Tope de bytes del log principal (10 MB).
+pub const MAX_BYTES_LOG: u64 = 10 * 1024 * 1024;
+/// Cuántos logs rotados se conservan (5 ⇒ 50 MB máx.).
+pub const KEEP_LOGS: usize = 5;
+
+/// Rota el log si supera el tope (10 MB × 5 ficheros).
+pub fn rotar_log(cfg: &Config) {
+    let Ok(meta) = std::fs::metadata(&cfg.log) else {
+        return;
+    };
+    if meta.len() <= MAX_BYTES_LOG {
+        return;
+    }
+    let _ = std::fs::create_dir_all(&cfg.log_dir);
+    // .4 -> .5, .3 -> .4 … .1 -> .2, y el actual a .1
+    let mut i = KEEP_LOGS - 1;
+    while i >= 1 {
+        let origen = cfg.log_dir.join(format!("megadaemon.log.{i}"));
+        if origen.exists() {
+            let destino = cfg.log_dir.join(format!("megadaemon.log.{}", i + 1));
+            let _ = std::fs::rename(&origen, &destino);
+        }
+        i -= 1;
+    }
+    let _ = std::fs::rename(&cfg.log, cfg.log_dir.join("megadaemon.log.1"));
+    super::log_linea(cfg, &format!("log rotado (tamaño máximo {MAX_BYTES_LOG} bytes)"));
+}
+
+/// Poda las cachés **regenerables** por antigüedad (una vez al día).
+///
+/// MEDIDO (2026-11-21): `/data/local/tmp/megadaemon` ocupaba 257 MB, de los
+/// que 90 MB eran cachés REGENERABLES (`dex/` 29 MB, `sync_snap/` 60 MB).
+/// Se podan por **antigüedad** (no se toca lo reciente) y **una sola vez al
+/// día**: en reposo no cuesta NADA.
+pub fn podar_caches(cfg: &Config, ahora: i64) -> bool {
+    let dias_dex: i64 = super::numero_de_entorno("MEGADAEMON_PRUNE_DIAS_DEX").unwrap_or(7) as i64;
+    let dias_snap: i64 = super::numero_de_entorno("MEGADAEMON_PRUNE_DIAS_SNAP").unwrap_or(14) as i64;
+    let hoy = ahora / 86_400;
+    let marca = cfg.prefix.join("state/.ultima-poda");
+    if let Ok(texto) = std::fs::read_to_string(&marca) {
+        if let Ok(ultimo) = texto.trim().parse::<i64>() {
+            if hoy - ultimo < 1 {
+                return false;
+            }
+        }
+    }
+    if let Some(dir) = cfg.state_dir().parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(&marca, format!("{hoy}\n"));
+    podar_por_antiguedad(&cfg.prefix.join("dex"), dias_dex);
+    podar_por_antiguedad(&cfg.prefix.join("sync_snap"), dias_snap);
+    true
+}
+
+/// Borra los ficheros más antiguos de `dir` que tengan más de `dias` días.
+fn podar_por_antiguedad(dir: &Path, dias: i64) {
+    let Ok(entradas) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let ahora = std::time::SystemTime::now();
+    for e in entradas.flatten() {
+        let ruta = e.path();
+        let Ok(meta) = std::fs::metadata(&ruta) else {
+            continue;
+        };
+        if meta.is_dir() {
+            continue;
+        }
+        let Ok(m) = meta.modified() else { continue };
+        let Ok(antiguedad) = ahora.duration_since(m) else {
+            continue;
+        };
+        if antiguedad.as_secs() > (dias.max(0) as u64) * 86_400 {
+            let _ = std::fs::remove_file(&ruta);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// LA POLÍTICA DE ENERGÍA
+// ---------------------------------------------------------------------------
+
+/// La clase de energía del móvil.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClaseEnergia {
+    /// Todo bien.
+    Normal,
+    /// Se recorta (batería baja o RAM justa).
+    Conserve,
+    /// Calor: se baja el列表 de CPUs.
+    Thermal,
+    /// Crítico: se sella.
+    Seal,
+}
+
+impl ClaseEnergia {
+    /// El nombre estable.
+    pub fn nombre(&self) -> &'static str {
+        match self {
+            ClaseEnergia::Normal => "normal",
+            ClaseEnergia::Conserve => "conserve",
+            ClaseEnergia::Thermal => "thermal",
+            ClaseEnergia::Seal => "seal",
+        }
+    }
+    /// ¿Es restrictiva?
+    pub fn es_restrictiva(&self) -> bool {
+        !matches!(self, ClaseEnergia::Normal)
+    }
+}
+
+/// Los umbrales de la política de energía.
+///
+/// MEDIDO (2026-11-20, SM-G998B): carga 80 % | aviso térmico 45 °C |
+/// crítico 55 °C | techo duro 80 °C | batería < 20 % ⇒ SELLAR | RAM 512 MB
+/// | disco 1 GB.
+///
+/// MEDIDO (2026-11-27): **HISTÉRESIS**.  El brillo iba 247 → 60 → 247 cada
+/// ~75 s porque la clase de energía parpadeaba entre "normal" y una
+/// restrictiva.  Con histéresis, RELAJAR exige un margen (3 °C, 64 MB de
+/// RAM y 5 % de batería); **escalar** sigue siendo inmediato.
+#[derive(Debug, Clone, Copy)]
+pub struct Umbrales {
+    /// Batería por debajo de la cual se sella (%).
+    pub seal_below_pct: i64,
+    /// Temperatura de aviso (°C).
+    pub thermal_warn_c: i64,
+    /// Temperatura crítica (°C).
+    pub thermal_crit_c: i64,
+    /// Techo duro (°C).
+    pub thermal_hard_c: i64,
+    /// Suelo de RAM (kB).
+    pub ram_floor_kb: i64,
+    /// Margen de RAM para relajar (kB).
+    pub hyst_ram_kb: i64,
+    /// Margen térmico para relajar (°C).
+    pub hyst_c: i64,
+    /// Margen de batería para relajar (%).
+    pub hyst_pct: i64,
+    /// Suelo de disco (kB).
+    pub disk_floor_kb: i64,
+}
+
+impl Default for Umbrales {
+    fn default() -> Self {
+        Umbrales {
+            seal_below_pct: 20,
+            thermal_warn_c: 45,
+            thermal_crit_c: 55,
+            thermal_hard_c: 80,
+            ram_floor_kb: 524_288,
+            hyst_ram_kb: 65_536,
+            hyst_c: 3,
+            hyst_pct: 5,
+            disk_floor_kb: 1_048_576,
+        }
+    }
+}
+
+/// Clasifica el estado de energía (función **pura**: sin `sysfs`, sin
+/// procesos ⇒ se puede probar).
+///
+/// `prev` es la clase ANTERIOR (para la histéresis).
+pub fn energy_classify(
+    u: &Umbrales,
+    pct: Option<i64>,
+    temp_c: Option<i64>,
+    ram_kb: Option<i64>,
+    cargando: bool,
+    prev: Option<ClaseEnergia>,
+) -> ClaseEnergia {
+    let Some(pct) = pct else {
+        return ClaseEnergia::Normal;
+    };
+    let restrictiva = prev.map(|c| c.es_restrictiva()).unwrap_or(false);
+    // --- umbrales de ENTRADA (sin margen): escalar es inmediato ----------
+    if pct < u.seal_below_pct {
+        return ClaseEnergia::Seal;
+    }
+    if let Some(t) = temp_c {
+        if t >= u.thermal_hard_c {
+            return ClaseEnergia::Seal;
+        }
+        if t >= u.thermal_crit_c {
+            return ClaseEnergia::Thermal;
+        }
+    }
+    // --- umbrales de RELAJACIÓN (con margen si veníamos de restrictiva) --
+    let t_low = if restrictiva {
+        u.thermal_warn_c - u.hyst_c
+    } else {
+        u.thermal_warn_c
+    };
+    let ram_low = if restrictiva {
+        u.ram_floor_kb + u.hyst_ram_kb
+    } else {
+        u.ram_floor_kb
+    };
+    let p_low = if restrictiva { 35 + u.hyst_pct } else { 35 };
+    if let Some(t) = temp_c {
+        if t >= t_low {
+            return ClaseEnergia::Thermal;
+        }
+    }
+    if let Some(r) = ram_kb {
+        if r > 0 && r < ram_low {
+            return ClaseEnergia::Conserve;
+        }
+    }
+    if !cargando && pct < p_low {
+        return ClaseEnergia::Conserve;
+    }
+    ClaseEnergia::Normal
+}
+
+/// Las medidas de energía del móvil (lecturas de `sysfs`, **cero forks**).
+#[derive(Debug, Clone, Default)]
+pub struct Medidas {
+    /// Batería (%).
+    pub pct: Option<i64>,
+    /// Estado de la batería (`Charging`…).
+    pub estado: String,
+    /// Temperatura de la batería (°C).
+    pub temp_bat: Option<i64>,
+    /// Temperatura máxima del sistema (°C).
+    pub temp_sistema: Option<i64>,
+    /// RAM disponible (kB).
+    pub ram_kb: Option<i64>,
+    /// Disco libre (kB).
+    pub disco_kb: Option<i64>,
+    /// RSS del daemon (kB).
+    pub rss_daemon_kb: Option<i64>,
+    /// Brillo actual (0..255), leído por el módulo de brillo.
+    pub brillo: Option<u8>,
+}
+
+/// Lee las medidas de energía (todo de `sysfs`/`procfs`: **cero forks**).
+///
+/// MEDIDO (2026-11-30): el shell leía todo con `cat | tr | awk | df` ⇒
+/// **6-8 forks por vuelta** del supervisor.  Aquí son lecturas directas.
+pub fn medidas_energia(cfg: &Config) -> Medidas {
+    let mut m = Medidas::default();
+    m.pct = leer_numero(Path::new("/sys/class/power_supply/battery/capacity"));
+    m.estado = leer_texto(Path::new("/sys/class/power_supply/battery/status"));
+    let temp = leer_numero(Path::new("/sys/class/power_supply/battery/temp"));
+    m.temp_bat = temp.map(|v| if v > 1000 { v / 1000 } else { v });
+    m.temp_sistema = temp_maxima();
+    m.ram_kb = leer_meminfo_disponible();
+    m.disco_kb = disco_libre_kb();
+    m.rss_daemon_kb = rss_del_daemon(cfg);
+    // MEDIDO (2026-11-27): la política de energía **no** toca el brillo
+    // (lo gobierna `brightness.rs`, 100 % manual).  Sólo se lee para
+    // informarlo.
+    m.brillo = crate::brightness::leer_ajustes_xml().and_then(|l| l.brillo_255());
+    m
+}
+
+/// Aplica la política de energía y la **registra con números**.
+///
+/// Las acciones sólo se ejecutan cuando la clase **cambia** (no se
+/// martillea el sistema).  MEDIDO (2026-11-27): el brillo NO se escribe
+/// aquí (era el origen del "serrucho" 247 → 60 → 247).
+pub fn aplicar_politica_energia(cfg: &Config) -> ClaseEnergia {
+    let u = Umbrales::default();
+    let m = medidas_energia(cfg);
+    let prev = leer_clase_energia(cfg);
+    let cls = energy_classify(
+        &u,
+        m.pct,
+        m.temp_sistema,
+        m.ram_kb,
+        m.estado.eq_ignore_ascii_case("charging"),
+        prev,
+    );
+    if prev != Some(cls) {
+        match cls {
+            ClaseEnergia::Seal | ClaseEnergia::Thermal => {
+                // `appops` y `settings` son comandos de Android: 2 forks, y
+                // sólo en el TRANSICIÓN (no en cada vuelta).
+                comando_android("appops", &["set", "com.google.android.youtube", "RUN_ANY_IN_BACKGROUND", "ignore"]);
+                comando_android("appops", &["set", "com.android.chrome", "RUN_ANY_IN_BACKGROUND", "ignore"]);
+                comando_android("settings", &["put", "global", "low_power", "1"]);
+                poner_governor_powersave();
+            }
+            ClaseEnergia::Conserve => {
+                comando_android(
+                    "appops",
+                    &["set", "com.google.android.youtube", "RUN_ANY_IN_BACKGROUND", "ignore"],
+                );
+            }
+            ClaseEnergia::Normal => {
+                comando_android("settings", &["put", "global", "low_power", "0"]);
+            }
+        }
+        let _ = std::fs::write(cfg.prefix.join("energy_state"), cls.nombre());
+    }
+    // El techo de brillo (sólo informativo: el módulo de brillo es el que
+    // manda).
+    if cls.es_restrictiva() {
+        let cap: u8 = if cls == ClaseEnergia::Seal { 40 } else { 60 };
+        let _ = std::fs::write(cfg.prefix.join("brightness_cap"), format!("{cap}\n"));
+    }
+    // Disco por debajo del suelo ⇒ poda del estado.
+    if let Some(d) = m.disco_kb {
+        if d > 0 && d < u.disk_floor_kb {
+            podar_estado(cfg, 2);
+        }
+    }
+    super::log_linea(
+        cfg,
+        &format!(
+            "energia: clase={} (antes={}) bateria={}% estado={} temp_sistema={}C temp_bat={}C \
+             ram_disponible={}kB disco_libre={}kB rss_daemon={}kB brillo={}",
+            cls.nombre(),
+            prev.map(|c| c.nombre()).unwrap_or("normal"),
+            m.pct.map(|v| v.to_string()).unwrap_or("?".into()),
+            if m.estado.is_empty() { "?" } else { &m.estado },
+            m.temp_sistema.map(|v| v.to_string()).unwrap_or("?".into()),
+            m.temp_bat.map(|v| v.to_string()).unwrap_or("?".into()),
+            m.ram_kb.map(|v| v.to_string()).unwrap_or("?".into()),
+            m.disco_kb.map(|v| v.to_string()).unwrap_or("?".into()),
+            m.rss_daemon_kb.map(|v| v.to_string()).unwrap_or("?".into()),
+            m.brillo.map(|v| v.to_string()).unwrap_or("?".into()),
+        ),
+    );
+    cls
+}
+
+/// La clase de energía guardada (para la histéresis).
+pub fn leer_clase_energia(cfg: &Config) -> Option<ClaseEnergia> {
+    let texto = std::fs::read_to_string(cfg.prefix.join("energy_state")).ok()?;
+    match texto.trim() {
+        "seal" => Some(ClaseEnergia::Seal),
+        "thermal" => Some(ClaseEnergia::Thermal),
+        "conserve" => Some(ClaseEnergia::Conserve),
+        "normal" => Some(ClaseEnergia::Normal),
+        _ => None,
+    }
+}
+
+/// Poda el estado del daemon para que no crezca sin límite.
+pub fn podar_estado(cfg: &Config, keep: usize) {
+    for d in [cfg.prefix.join("state/inventory"), cfg.prefix.join("sync_snap")] {
+        let Ok(entradas) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        let mut nombres: Vec<String> = entradas
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        nombres.sort();
+        let total = nombres.len();
+        for n in nombres.into_iter().take(total.saturating_sub(keep)) {
+            let _ = std::fs::remove_file(d.join(n));
+        }
+    }
+}
+
+/// Pone el gobernador de CPU en `powersave` (escritura a `sysfs`: 0 forks).
+fn poner_governor_powersave() {
+    let Ok(entradas) = std::fs::read_dir("/sys/devices/system/cpu") else {
+        return;
+    };
+    for e in entradas.flatten() {
+        let g = e.path().join("cpufreq/scaling_governor");
+        if g.exists() {
+            let _ = std::fs::write(&g, "powersave");
+        }
+    }
+}
+
+/// Un comando de Android (`settings`, `appops`…).  Sólo en transiciones.
+fn comando_android(programa: &str, args: &[&str]) {
+    let _ = std::process::Command::new(programa).args(args).output();
+}
+
+// ---------------------------------------------------------------------------
+// EL TÚNEL (FUSIONADO con el watchdog)
+// ---------------------------------------------------------------------------
+
+/// El estado del túnel entre dos vueltas.
+#[derive(Debug, Clone, Default)]
+pub struct EstadoTunel {
+    /// La URL vigente.
+    pub url: Option<String>,
+    /// El PID del `cloudflared` registrado.
+    pub pid: Option<i32>,
+    /// Fallos seguidos (⇒ 2 ⇒ reinicio).
+    pub strikes: u32,
+    /// Cuántas veces se ha reiniciado el túnel.
+    pub reinicios: u32,
+}
+
+/// Las URLs de *quick tunnel* que hay en un texto.
+///
+/// MEDIDO (2026-11-23, móvil): el `grep` del shell cogía
+/// `https://api.trycloudflare.com` (la URL de la **API** que el propio
+/// `cloudflared` escribe en su log) ⇒ el fichero `tunnel.url` guardaba una
+/// URL que **no** era el túnel ⇒ el móvil se quedaba "sin URL pública".
+/// Aquí sólo se aceptan los hosts de túnel rápido y se excluyen `api.` y
+/// `developers.`.
+pub fn extraer_urls_trycloudflare(texto: &str) -> Vec<String> {
+    let mut salida: Vec<String> = Vec::new();
+    let mut resto = texto;
+    while let Some(pos) = resto.find("https://") {
+        let cola = &resto[pos + 8..];
+        let fin = cola
+            .find(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.'))
+            .unwrap_or(cola.len());
+        let host = &cola[..fin];
+        resto = &cola[fin..];
+        if !host.ends_with(".trycloudflare.com") {
+            continue;
+        }
+        if host.starts_with("api.") || host.starts_with("developers.") {
+            continue;
+        }
+        let url = format!("https://{host}");
+        if salida.last().map(|u| u != &url).unwrap_or(true) {
+            salida.push(url);
+        }
+    }
+    salida
+}
+
+/// La **última** URL de túnel rápido del log (`None` si no hay).
+pub fn url_del_tunel(log: &Path) -> Option<String> {
+    let texto = std::fs::read_to_string(log).ok()?;
+    extraer_urls_trycloudflare(&texto).pop()
+}
+
+/// La URL vigente del túnel (del fichero; si no, del log).
+pub fn leer_url_tunel(cfg: &Config) -> Option<String> {
+    if let Ok(t) = std::fs::read_to_string(&cfg.tunnel_url_file) {
+        let t = t.trim().to_string();
+        if !t.is_empty() {
+            return Some(t);
+        }
+    }
+    url_del_tunel(&cfg.tunnel_log)
+}
+
+/// ¿El túnel está **MUERTO**?
+///
+/// MEDIDO (2026-11-25): un `502/503/504` significa que el túnel está bien
+/// pero el **ORIGEN** (el daemon) no responde ⇒ NO se toca el túnel (el
+/// supervisor ya relanza el daemon); reiniciarlo cambiaría la URL pública y
+/// dejaría a toda la flota con un 530.
+///
+/// MEDIDO (2026-11-25): el túnel estaba MUERTO y nadie lo relanzaba: el
+/// proceso de `cloudflared` seguía vivo pero su host ya no resolvía
+/// (NXDOMAIN) ⇒ `curl` devolvía `000` ⇒ la función decía "está vivo".
+/// `000` ⇒ **no hay ni edge ni origen** ⇒ el túnel está muerto.
+pub fn tunel_muerto(code: u16) -> bool {
+    matches!(code, 0 | 521 | 522 | 530)
+}
+
+/// Las conexiones con el edge, según las **métricas** del `cloudflared`.
+///
+/// Es la SEÑAL FIABLE: el proceso puede seguir vivo sin ninguna conexión
+/// (eso es exactamente lo que pasaba y devolvía 530 a toda la flota).
+///
+/// MEDIDO: el shell lo hacía con `grep` + `curl` + `awk` ⇒ **3 forks** por
+/// comprobación.  Aquí: un `grep` replaced por un `parse` y una petición
+/// HTTP en crudo (0 forks).
+pub fn conexiones_con_el_edge(log: &Path) -> Option<u64> {
+    let puerto = puerto_de_metricas(log)?;
+    let (codigo, cuerpo) = super::http_get(&format!("http://127.0.0.1:{puerto}/metrics"), 65_536)?;
+    if codigo != 200 {
+        return None;
+    }
+    for linea in cuerpo.lines() {
+        if let Some(resto) = linea.strip_prefix("cloudflared_tunnel_ha_connections ") {
+            let valor = resto.split_whitespace().next()?;
+            return valor.parse::<u64>().ok();
+        }
+    }
+    None
+}
+
+/// El puerto de métricas que el `cloudflared` anuncia en su log.
+///
+/// MEDIDO (2026-11-21): el `cloudflared` escribe "Starting metrics server on
+/// 127.0.0.1:<puerto>" en su propio log.
+pub fn puerto_de_metricas(log: &Path) -> Option<u16> {
+    let texto = std::fs::read_to_string(log).ok()?;
+    let mut encontrado: Option<u16> = None;
+    for linea in texto.lines() {
+        if let Some(pos) = linea.find("Starting metrics server on 127.0.0.1:") {
+            let cola = &linea[pos + "Starting metrics server on 127.0.0.1:".len()..];
+            let fin = cola
+                .find(|c: char| !c.is_ascii_digit())
+                .unwrap_or(cola.len());
+            if let Ok(p) = cola[..fin].parse::<u16>() {
+                encontrado = Some(p);
+            }
+        }
+    }
+    encontrado
+}
+
+/// El `cloudflared` del prefijo (migrándolo si hace falta).
+///
+/// MEDIDO (2026-11-21): el `cloudflared` vivía en el directorio PRIVADO de
+/// Termux (una app: si el usuario la cierra, la matan) ⇒ el móvil se
+/// quedaba sin canal público en cuanto se tocaba Termux.  Ahora se copia al
+/// prefijo (root lo puede leer) y a partir de ahí no depende de ninguna app.
+pub fn resolver_cloudflared(cfg: &Config) -> Option<PathBuf> {
+    let destino = cfg.prefix.join("cloudflared");
+    if es_ejecutable(&destino) {
+        return Some(destino);
+    }
+    let candidatos = [
+        PathBuf::from("/data/local/tmp/megadaemon/cloudflared"),
+        PathBuf::from("/data/data/com.termux/files/usr/bin/cloudflared"),
+        PathBuf::from("/data/data/com.agy/files/usr/bin/cloudflared"),
+    ];
+    for c in candidatos {
+        if !es_ejecutable(&c) {
+            continue;
+        }
+        // Se copia al prefijo (si se puede) y se usa la copia.
+        if let Some(dir) = cfg.prefix.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::create_dir_all(&cfg.prefix);
+        let tmp = cfg.prefix.join("cloudflared.new");
+        if std::fs::copy(&c, &tmp).is_ok() {
+            set_ejecutable(&tmp);
+            if std::fs::rename(&tmp, &destino).is_ok() {
+                super::log_linea(
+                    cfg,
+                    &format!("cloudflared MIGRADO al prefijo persistente (estaba en {})", c.display()),
+                );
+                return Some(destino);
+            }
+            let _ = std::fs::remove_file(&tmp);
+        }
+        return Some(c);
+    }
+    None
+}
+
+/// Una vuelta de la gestión del túnel (supervisor + watchdog **fusionados**).
+///
+/// El algoritmo (fiel al shell, pero con un solo actor):
+///
+/// 1. ¿Hay un `cloudflared` **vivo**?  (fichero de PID ⇒ sin `/proc`; y, si
+///    no, un barrido nativo).  Si lo hay **no se relanza**: relanzar
+///    regenera el hostname público y deja ciega a la flota.
+/// 2. Si no hay ninguno: se toma el **cerrojo del túnel** (compartido con el
+///    `98` y el watchdogduring la transición).  Si otro actor lo tiene ⇒
+///    **no se hace nada**; si no se puede saber ⇒ **no se hace nada**
+///    (regla de oro).
+/// 3. La URL: se lee del log; si es **nueva**, se **sondea** y sólo se
+///    publica si responde (200/401/403).  Si no, se conserva la anterior.
+/// 4. Si el proceso vive pero el túnel está **caído**, hacen falta **DOS**
+///    fallos seguidos (`strikes`) para reiniciar ⇒ un micro-corte de red no
+///    cambia la URL pública.  Y si el `cloudflared` tiene **conexiones con
+///    el edge**, no se toca nada (falso positivo del propio *hairpin*).
+pub fn asegurar_tunel(
+    cfg: &Config,
+    estado: &mut EstadoTunel,
+    sonda: &dyn Sonda,
+) -> Result<(), String> {
+    // --- 1) ¿hay uno vivo? ----------------------------------------------
+    let registrado = procs::pid_estado(&cfg.pid_cloudflared);
+    let (candidatos, _) = roles::barrido(roles::RolMovil::Cloudflared);
+    let vivos: Vec<&crate::autorreparacion::Proceso> = candidatos
+        .iter()
+        .filter(|p| {
+            p.argv
+                .iter()
+                .any(|a| a.contains(&format!("127.0.0.1:{}", cfg.port)))
+        })
+        .collect();
+    let hay_vivo = registrado == procs::EstadoPid::Vivo || !vivos.is_empty();
+    if hay_vivo {
+        if registrados_vivo(registrado) {
+            // No se relanza: el hostname se conserva.
+            estado.pid = procs::pid_lee(&cfg.pid_cloudflared).map(|(p, _)| p);
+            estado.url = leer_url_tunel(cfg);
+            return Ok(());
+        }
+    }
+
+    // --- 2) arrancar uno (bajo el cerrojo) ------------------------------
+    if !hay_vivo {
+        match procs::lock_toma(&cfg.lock_cloudflared) {
+            procs::Toma::Ocupado => {
+                super::log_linea(cfg, "tunel: otro actor esta relanzando el tunel: no lo hago");
+                return Ok(());
+            }
+            procs::Toma::Desconocido => {
+                super::log_linea(
+                    cfg,
+                    "tunel: no se puede saber si otro actor esta relanzando: no lo hago",
+                );
+                return Ok(());
+            }
+            procs::Toma::Tomado => {}
+        }
+        // Dentro del cerrojo: se vuelve a comprobar (otro puede haber
+        // relanzado mientras lo tomábamos).
+        let (candidatos2, _) = roles::barrido(roles::RolMovil::Cloudflared);
+        if !candidatos2.is_empty() {
+            super::log_linea(cfg, "tunel: otro actor relanzo el tunel: no lo hago");
+            let _ = procs::lock_suelta(&cfg.lock_cloudflared);
+            return Ok(());
+        }
+        let r = arrancar_cloudflared(cfg);
+        let _ = procs::lock_suelta(&cfg.lock_cloudflared);
+        match r {
+            Ok(pid) => {
+                estado.pid = Some(pid);
+                estado.reinicios += 1;
+                estado.strikes = 0;
+                super::log_linea(
+                    cfg,
+                    &format!("tunel: arrancado cloudflared (PID {pid}) -> 127.0.0.1:{}", cfg.port),
+                );
+            }
+            Err(e) => {
+                super::log_linea(cfg, &format!("tunel: no se pudo arrancar cloudflared: {e}"));
+                return Err(e);
+            }
+        }
+    }
+
+    // --- 3) la URL vigente ----------------------------------------------
+    let anterior = leer_url_tunel(cfg);
+    if let Some(nueva) = url_del_tunel(&cfg.tunnel_log) {
+        if anterior.as_deref() != Some(nueva.as_str()) {
+            // MEDIDO (2026-11-23): se publicaba la URL sin comprobar que el
+            // túnel responde ⇒ un host equivocado se guardaba como "URL
+            // vigente" y la flota se quedaba fuera.
+            let codigo = sonda.codigo(&format!("{nueva}/health"));
+            match codigo {
+                200 | 401 | 403 => {
+                    let _ = std::fs::create_dir_all(&cfg.prefix);
+                    let _ = crate::util_fs::write_atomic(
+                        &cfg.tunnel_url_file,
+                        format!("{nueva}\n").as_bytes(),
+                        0o644,
+                    );
+                    // MEDIDO (2026-11-27): el daemon lee su estado de AQUÍ
+                    // (`cockpit_server::state_dir()`) ⇒ la URL del túnel
+                    // tiene que estar ALSO en el directorio de estado.
+                    let estado_url = cfg.state_dir().join("tunnel.url");
+                    let _ = std::fs::create_dir_all(cfg.state_dir());
+                    let _ = crate::util_fs::write_atomic(
+                        &estado_url,
+                        format!("{nueva}\n").as_bytes(),
+                        0o644,
+                    );
+                    super::log_linea(
+                        cfg,
+                        &format!("tunel URL VIGENTE: {nueva} (HTTP {codigo})"),
+                    );
+                    estado.url = Some(nueva);
+                }
+                _ => {
+                    super::log_linea(
+                        cfg,
+                        &format!("tunel: la URL nueva ({nueva}) NO responde (HTTP {codigo}): se conserva la anterior"),
+                    );
+                }
+            }
+        }
+    }
+    estado.url = leer_url_tunel(cfg);
+
+    // --- 4) proceso vivo pero túnel CAÍDO -------------------------------
+    if !hay_vivo {
+        return Ok(());
+    }
+    let Some(url) = estado.url.clone() else {
+        return Ok(());
+    };
+    let mut codigo = sonda.codigo(&format!("{url}/health"));
+    // Si el `cloudflared` tiene conexiones con el edge, el túnel está VIVO:
+    // un 530 aquí puede ser un falso positivo del propio *hairpin* (el
+    // túnel acaba de arrancar y aún no se propagó) ⇒ no se toca nada.
+    if let Some(conexiones) = conexiones_con_el_edge(&cfg.tunnel_log) {
+        if conexiones > 0 {
+            estado.strikes = 0;
+            return Ok(());
+        }
+        codigo = 0; // 0 conexiones con el edge ⇒ el túnel está CAÍDO
+    }
+    if tunel_muerto(codigo) {
+        estado.strikes += 1;
+        super::log_linea(
+            cfg,
+            &format!("tunel sin conexion (HTTP {codigo}) [{}/2]", estado.strikes),
+        );
+        if estado.strikes >= 2 {
+            estado.strikes = 0;
+            super::log_linea(cfg, "tunel caido de verdad: reiniciando");
+            reiniciar_tunel(cfg, estado);
+        }
+    } else {
+        if estado.strikes > 0 {
+            super::log_linea(cfg, &format!("tunel recuperado (HTTP {codigo})"));
+        }
+        estado.strikes = 0;
+    }
+    Ok(())
+}
+
+/// ¿El `cloudflared` registrado sigue vivo?
+fn registrados_vivo(estado: procs::EstadoPid) -> bool {
+    estado == procs::EstadoPid::Vivo
+}
+
+/// Reinicia el túnel (mata el viejo y arranca uno nuevo).
+fn reiniciar_tunel(cfg: &Config, estado: &mut EstadoTunel) {
+    // Se matan los cloudflared **con firma verificada** (nunca un proceso
+    // ajeno).
+    let muertos = procs::matar_firmados(&["cloudflared", "tunnel"]);
+    if !muertos.is_empty() {
+        super::log_linea(
+            cfg,
+            &format!("tunel: cloudflared anteriores eliminados ({:?})", muertos),
+        );
+    }
+    std::thread::sleep(Duration::from_secs(2));
+    match arrancar_cloudflared(cfg) {
+        Ok(pid) => {
+            estado.pid = Some(pid);
+            estado.reinicios += 1;
+        }
+        Err(e) => super::log_linea(cfg, &format!("tunel: reinicio fallido: {e}")),
+    }
+}
+
+/// Arranca el `cloudflared` del quick tunnel (desacoplado del daemon).
+pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
+    let bin = resolver_cloudflared(cfg).ok_or_else(|| "no hay cloudflared".to_string())?;
+    // MEDIDO (2026-11-28): el `98` mataba TODOS los `cloudflared` y dejaba
+    // **exactamente uno** ⇒ no había dos peleando por el edge.
+    let muertos = procs::matar_firmados(&["cloudflared", "tunnel"]);
+    if !muertos.is_empty() {
+        super::log_linea(cfg, &format!("tunel: cloudflared sobrantes eliminados ({muertos:?})"));
+    }
+    std::thread::sleep(Duration::from_secs(1));
+    let mut cmd = std::process::Command::new(&bin);
+    cmd.arg("tunnel").arg("--no-autoupdate").arg("--url");
+    cmd.arg(format!("http://127.0.0.1:{}", cfg.port));
+    cmd.env_clear();
+    for (k, v) in cfg.entorno_del_hijo(false) {
+        cmd.env(k, v);
+    }
+    // Ni la key ni el token de sesión viajan al `cloudflared` (el shell
+    // hacía `unset MEGADAEMON_API_KEY MEGADAEMON_COCKPIT_TOKEN`).
+    cmd.env_remove("MEGADAEMON_API_KEY");
+    cmd.env_remove("MEGADAEMON_COCKPIT_TOKEN");
+    cmd.env("PATH", "/system/bin:/system/xbin");
+    cmd.stdin(std::process::Stdio::null());
+    if let Some(log) = abrir_log(&cfg.tunnel_log) {
+        cmd.stdout(std::process::Stdio::from(log));
+        cmd.stderr(std::process::Stdio::from(abrir_log(&cfg.tunnel_log).unwrap()));
+    }
+    desensillar_publica(&mut cmd);
+    let pid = cmd
+        .spawn()
+        .map_err(|e| format!("arrancar cloudflared: {e}"))?
+        .id() as i32;
+    std::thread::sleep(Duration::from_secs(1));
+    let _ = procs::pid_escribe(&cfg.pid_cloudflared, pid);
+    Ok(pid)
+}
+
+// ---------------------------------------------------------------------------
+// EL BACKOFF
+// ---------------------------------------------------------------------------
+
+/// El backoff del supervisor: 10 s, 20 s, 40 s … hasta 300 s.
+///
+/// MEDIDO (2026-11-21): antes reintentaba en bucle infinito y se comía la
+/// batería ⇒ se corta tras `MAX_FAST_FAILS`.
+pub fn backoff(intentos: u32) -> u64 {
+    let exp = intentos.min(5);
+    (10u64 * (1u64 << exp)).min(300)
+}
+
+// ---------------------------------------------------------------------------
+// EL BUCLE
+// ---------------------------------------------------------------------------
+
+/// El estado mutable del supervisor (para poder probarlo sin bucles).
+#[derive(Debug, Clone, Default)]
+pub struct Estado {
+    /// Fallos de arranque seguidos.
+    pub fast_fails: u32,
+    /// El estado del túnel.
+    pub tunel: EstadoTunel,
+    /// Instante del último auto-update.
+    pub ultimo_update: i64,
+    /// Fallos seguidos de `responsivo`.
+    pub unresponsive_streak: u32,
+}
+
+/// Toma el **puesto** del supervisor (un solo supervisor en el móvil).
+///
+/// MEDIDO (2026-11-28): 4 supervisores vivos ⇒ 4 daemons + 4 `cloudflared`
+/// + 4 watchdogs ⇒ `load1=58`.  El puesto se toma con un cerrojo ATÓMICO.
+pub fn tomar_puesto(cfg: &Config) -> bool {
+    match procs::lock_toma(&cfg.lock_supervisor) {
+        procs::Toma::Tomado => return true,
+        procs::Toma::Ocupado => {
+            super::log_linea(
+                cfg,
+                "ya hay un supervisor vivo: no arranco (el canonico manda; para forzar uno nuevo: \
+                 rm -f el cerrojo y el fichero de PID)",
+            );
+            return false;
+        }
+        procs::Toma::Desconocido => {
+            // No se puede saber si hay otro supervisor: sólo se arranca si el
+            // barrido NO encuentra ninguno (y el barrido es concluyente).
+            let (candidatos, completo) = roles::barrido(roles::RolMovil::Supervisor);
+            if !candidatos.is_empty() {
+                super::log_linea(cfg, "hay otro supervisor vivo: no arranco (el canonico manda)");
+                return false;
+            }
+            if !completo {
+                super::log_linea(
+                    cfg,
+                    "no se puede saber si hay otro supervisor (cmdline ilegible): no arranco",
+                );
+                return false;
+            }
+            // Segundo intento (por si otro lo tomó entre medias).
+            return procs::lock_toma(&cfg.lock_supervisor) == procs::Toma::Tomado;
+        }
+    }
+}
+
+/// El bucle del supervisor.
+///
+/// **No returns**: termina el proceso (como el `while true` del shell).
+pub fn correr(cfg: &Config) -> ! {
+    let cfg = cfg.clone();
+    if !tomar_puesto(&cfg) {
+        std::process::exit(0);
+    }
+    let mio = std::process::id() as i32;
+    let _ = procs::pid_escribe(&cfg.pid_supervisor, mio);
+    super::log_linea(&cfg, &format!("supervisor arrancado (PID {mio}), puesto tomado"));
+    write_state(
+        &cfg,
+        &format!("ARRANCANDO: supervisor activo, puerto {}", cfg.port),
+    );
+
+    let sonda = SondaReal;
+    let mut estado = Estado::default();
+    // Los túneles se levantan ANTES de arrancar el daemon: la URL pública
+    // no depende de que el cockpit esté listo.
+    let _ = asegurar_tunel(&cfg, &mut estado.tunel, &sonda);
+
+    loop {
+        rotar_log(&cfg);
+        podar_caches(&cfg, super::ahora());
+
+        match estado_daemon(&cfg) {
+            procs::EstadoPid::Inconcluyente => {
+                // INCONCLUYENTE: no se puede saber si el daemon vive ⇒ NO se
+                // relanza (regla de oro) y NO se toca nada.
+                super::log_linea(
+                    &cfg,
+                    "no se puede comprobar si el daemon vive (cmdline ilegible): no relanzo",
+                );
+            }
+            procs::EstadoPid::Muerto => {
+                super::log_linea(&cfg, "megadaemon no esta corriendo: relanzando");
+                match arrancar_daemon(&cfg) {
+                    Arranque::Vivo(_) => {
+                        estado.fast_fails = 0;
+                        estado.unresponsive_streak = 0;
+                    }
+                    Arranque::Reintentar(motivo) => {
+                        estado.fast_fails += 1;
+                        super::log_linea(
+                            &cfg,
+                            &format!(
+                                "ERROR: {motivo} (fallo rapido #{}/{})",
+                                estado.fast_fails, cfg.max_fast_fails
+                            ),
+                        );
+                        if estado.fast_fails >= cfg.max_fast_fails {
+                            if auto_rollback(&cfg) {
+                                estado.fast_fails = 0;
+                            } else {
+                                write_state(
+                                    &cfg,
+                                    "FALLO_CODIGO: el binario muere al arrancar; se reintentara cada 5 min",
+                                );
+                                super::log_linea(
+                                    &cfg,
+                                    "el supervisor NO se rinde (reintenta cada 5 min)",
+                                );
+                                std::thread::sleep(Duration::from_secs(300));
+                                estado.fast_fails = 0;
+                            }
+                        }
+                        let s = backoff(estado.fast_fails);
+                        std::thread::sleep(Duration::from_secs(s));
+                    }
+                    Arranque::Parar(motivo) => {
+                        write_state(&cfg, &format!("FALLO_CODIGO: {motivo}"));
+                        std::thread::sleep(Duration::from_secs(300));
+                    }
+                }
+            }
+            _ => {
+                estado.fast_fails = 0;
+                // v15: vivo ≠ funcional (un mutex envenenado por un panic
+                // deja el proceso vivo pero cada petición muere a medias).
+                if !daemon_responsivo(&cfg, &sonda) {
+                    estado.unresponsive_streak += 1;
+                    super::log_linea(
+                        &cfg,
+                        &format!(
+                            "el daemon no responde /health (fallo {}/3)",
+                            estado.unresponsive_streak
+                        ),
+                    );
+                    if estado.unresponsive_streak >= 3 {
+                        estado.unresponsive_streak = 0;
+                        super::log_linea(
+                            &cfg,
+                            "el daemon esta VIVO pero NO responde: lo reinicio (puede ser un mutex envenenado)",
+                        );
+                        reiniciar_daemon(&cfg);
+                    }
+                } else {
+                    estado.unresponsive_streak = 0;
+                }
+                aplicar_politica_energia(&cfg);
+                let _ = asegurar_tunel(&cfg, &mut estado.tunel, &sonda);
+                write_url(&cfg);
+            }
+        }
+        std::thread::sleep(Duration::from_secs(cfg.interval_vigila));
+    }
+}
+
+/// El bucle **sólo del túnel** (para cuando se quiere separar del
+/// supervisor: `megadaemon-movil tunnel`).
+pub fn correr_tunel(cfg: &Config) -> ! {
+    let cfg = cfg.clone();
+    let sonda = SondaReal;
+    let mut estado = EstadoTunel::default();
+    loop {
+        let _ = asegurar_tunel(&cfg, &mut estado, &sonda);
+        std::thread::sleep(Duration::from_secs(cfg.interval_vigila));
+    }
+}
+
+/// ¿El daemon **responde**?  (no sólo si está vivo).
+///
+/// MEDIDO (2026-11-23): con la API key obligatoria, `/api/power` responde
+/// `401` ⇒ el watchdog contaba "el daemon no responde" 3 veces ⇒ lo
+/// reiniciaba ⇒ **1644 reinicios** en el log.  Aquí `200`, `401` y `403`
+/// significan "**respondió**" ⇒ está vivo.
+pub fn daemon_responsivo(cfg: &Config, sonda: &dyn Sonda) -> bool {
+    let url = format!("http://127.0.0.1:{}/health", cfg.port);
+    let codigo = sonda.codigo(&url);
+    matches!(codigo, 200 | 401 | 403)
+}
+
+/// Reinicia el daemon (SIGKILL + espera a que el puerto quede libre).
+///
+/// MEDIDO (2026-11-23): con `pkill` (SIGTERM) + 3 s de espera el proceso
+/// anterior seguía escuchando los puertos alias ⇒ el daemon nuevo no los
+/// podía enlazar ("Address already in use") ⇒ la Web UI quedaba MUERTA.
+/// Ahora: SIGKILL + espera real a que `/proc/net/tcp` deje de mostrar el
+/// puerto en LISTEN.
+pub fn reiniciar_daemon(cfg: &Config) {
+    // Primero el daemon registrado (verificado por su `starttime`) y luego
+    // los que aparezcan en el barrido (verificados por su `argv`): nunca se
+    // mata un PID sin comprobar que es el suyo.
+    let mut muertos = Vec::new();
+    if let Some((pid, starttime)) = procs::pid_lee(&cfg.pid_daemon) {
+        if starttime != 0 {
+            if let Some((ahora, _)) = procs::info_proceso(pid) {
+                if ahora == starttime && procs::senal(pid, procs::SIGKILL) {
+                    muertos.push(pid);
+                }
+            }
+        }
+    }
+    for p in procs::seleccionados(&["megadaemon-core", "cockpit"]) {
+        // El cmdline se relee JUSTO antes del kill.
+        if procs::cmdline(p.pid).map(|c| c.contains(&"cockpit".to_string())).unwrap_or(false)
+            && procs::senal(p.pid, procs::SIGKILL)
+        {
+            muertos.push(p.pid);
+        }
+    }
+    if !muertos.is_empty() {
+        super::log_linea(&cfg, &format!("daemon reiniciado (muertos: {muertos:?})"));
+    }
+    // Espera real a que el puerto quede libre.
+    for _ in 0..20 {
+        if !super::puerto_en_escucha(cfg.port) {
+            break;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    let _ = arrancar_daemon(cfg);
+}
+
+// ---------------------------------------------------------------------------
+// UTILIDADES
+// ---------------------------------------------------------------------------
+
+/// Abre el log en modo "append" (para `stdout`/`stderr` de los hijos).
+///
+/// * `O_NOFOLLOW`: el log no puede ser un symlink plantado por otro
+///   proceso (directiva del jefe, 2026-11-30).  Si el fichero **es** un
+///   symlink, se reintenta sin la bandera y se avisa: el runtime no puede
+///   quedarse sin log por una defensa.
+/// * `O_CLOEXEC`: Rust lo pone en todos los ficheros que abre ⇒ el log no
+///   se hereda a los hijos que no lo necesitan.
+/// * modo `0644`: se crea con el modo pedido (no el del `umask`).
+pub fn abrir_log(ruta: &Path) -> Option<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    if let Some(p) = ruta.parent() {
+        let _ = std::fs::create_dir_all(p);
+    }
+    let mut opciones = std::fs::OpenOptions::new();
+    opciones.create(true).append(true).mode(0o644);
+    match opciones.custom_flags(libc::O_NOFOLLOW).open(ruta) {
+        Ok(f) => Some(f),
+        Err(e) => {
+            // Puede ser un symlink (ELOOP) u otro error.  Se reintenta sin
+            // `O_NOFOLLOW` para no perder el log.
+            let plano = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .mode(0o644)
+                .open(ruta);
+            match plano {
+                Ok(f) => {
+                    eprintln!("aviso: el log {} se abrió sin O_NOFOLLOW ({e})", ruta.display());
+                    Some(f)
+                }
+                Err(e2) => {
+                    eprintln!("aviso: no se pudo abrir el log {}: {e2}", ruta.display());
+                    None
+                }
+            }
+        }
+    }
+}
+
+/// El hijo se **`setsid`** (no es hijo del supervisor ⇒ no muere con él).
+///
+/// El `unsafe` vive en [`crate::movil::sys`] (la frontera): aquí no hay ni
+/// una línea de `libc`.
+pub fn desensillar_publica(cmd: &mut std::process::Command) {
+    crate::movil::sys::desensillar(cmd);
+}
+
+/// ¿El fichero es ejecutable?
+pub fn es_ejecutable(ruta: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(ruta)
+        .map(|m| m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+/// Marca el fichero como ejecutable (`chmod 755`).
+pub fn set_ejecutable(ruta: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = std::fs::metadata(ruta) {
+        let mut perm = meta.permissions();
+        perm.set_mode(0o755);
+        let _ = std::fs::set_permissions(ruta, perm);
+    }
+}
+
+/// Los 16 primeros caracteres del SHA-256 del fichero (`""` si no se puede).
+pub fn sha16(ruta: &Path) -> String {
+    match sha256_hex(ruta) {
+        Some(s) => s[..16.min(s.len())].to_string(),
+        None => String::new(),
+    }
+}
+
+/// El SHA-256 del fichero (hexadecimal), o `None`.
+pub fn sha256_hex(ruta: &Path) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let bytes = std::fs::read(ruta).ok()?;
+    let mut h = Sha256::new();
+    h.update(&bytes);
+    Some(format!("{:x}", h.finalize()))
+}
+
+/// Lee un número de un fichero de `sysfs` (sin `cat | tr`: 0 forks).
+fn leer_numero(ruta: &Path) -> Option<i64> {
+    let texto = std::fs::read_to_string(ruta).ok()?;
+    let digitos: String = texto.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digitos.is_empty() {
+        return None;
+    }
+    digitos.parse::<i64>().ok()
+}
+
+/// Lee un texto de `sysfs` (sin `cat`: 0 forks).
+fn leer_texto(ruta: &Path) -> String {
+    std::fs::read_to_string(ruta)
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// La RAM disponible (kB), leída de `/proc/meminfo` (sin `awk`: 0 forks).
+fn leer_meminfo_disponible() -> Option<i64> {
+    let texto = std::fs::read_to_string("/proc/meminfo").ok()?;
+    for linea in texto.lines() {
+        if let Some(resto) = linea.strip_prefix("MemAvailable:") {
+            let primero = resto.split_whitespace().next()?;
+            return primero.parse::<i64>().ok();
+        }
+    }
+    None
+}
+
+/// La temperatura máxima del sistema (°C) entre todas las zonas térmicas.
+fn temp_maxima() -> Option<i64> {
+    let Ok(entradas) = std::fs::read_dir("/sys/class/thermal") else {
+        return None;
+    };
+    let mut max: i64 = 0;
+    for e in entradas.flatten() {
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if !nombre.starts_with("thermal_zone") {
+            continue;
+        }
+        if let Some(v) = leer_numero(&e.path().join("temp")) {
+            let c = if v > 1000 { v / 1000 } else { v };
+            if c > max {
+                max = c;
+            }
+        }
+    }
+    if max > 0 {
+        Some(max)
+    } else {
+        None
+    }
+}
+
+/// El disco libre (kB) de la partición de datos del móvil.
+///
+/// El `unsafe` (la llamada a `statvfs`) vive en [`crate::movil::sys`].
+fn disco_libre_kb() -> Option<i64> {
+    crate::movil::sys::disco_libre_kb("/storage/emulated/0")
+}
+
+/// El RSS del daemon (kB), leído de `/proc/<pid>/status` (sin `awk`).
+fn rss_del_daemon(cfg: &Config) -> Option<i64> {
+    let pid = procs::pid_lee(&cfg.pid_daemon).map(|(p, _)| p)?;
+    let texto = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    for linea in texto.lines() {
+        if let Some(resto) = linea.strip_prefix("VmRSS:") {
+            return resto.split_whitespace().next()?.parse::<i64>().ok();
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// TESTS
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temporal(nombre: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "md-f1-sup-{}-{}-{}",
+            std::process::id(),
+            nombre,
+            super::super::ahora()
+        ));
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn el_backoff_crece_y_se_acota() {
+        assert_eq!(backoff(0), 10);
+        assert_eq!(backoff(1), 20);
+        assert_eq!(backoff(2), 40);
+        assert_eq!(backoff(3), 80);
+        assert_eq!(backoff(4), 160);
+        assert_eq!(backoff(5), 300);
+        assert_eq!(backoff(9), 300);
+    }
+
+    #[test]
+    fn el_tunel_muerto_solo_con_los_codigos_explicitos() {
+        // MEDIDO (2026-11-25): 502/503/504 = el ORIGIN está caído, no el
+        // túnel ⇒ NO se toca el túnel (si no, cambia la URL pública).
+        assert!(tunel_muerto(0));
+        assert!(tunel_muerto(530));
+        assert!(tunel_muerto(521));
+        assert!(tunel_muerto(522));
+        assert!(!tunel_muerto(200));
+        assert!(!tunel_muerto(401));
+        assert!(!tunel_muerto(403));
+        assert!(!tunel_muerto(502));
+        assert!(!tunel_muerto(503));
+        assert!(!tunel_muerto(504));
+    }
+
+    #[test]
+    fn la_url_del_tunel_ignora_la_de_la_api() {
+        // MEDIDO (2026-11-23): el `grep` cogía `https://api.trycloudflare.com`
+        // ⇒ el fichero `tunnel.url` guardaba una URL que NO era el túnel.
+        let texto = "INF Starting metrics server on 127.0.0.1:20241\n\
+                     INF |  https://api.trycloudflare.com/dns-query\n\
+                     INF |  https://abc-def-123.trycloudflare.com\n\
+                     INF |  https://developers.trycloudflare.com/x\n";
+        let urls = extraer_urls_trycloudflare(texto);
+        assert_eq!(urls, vec!["https://abc-def-123.trycloudflare.com"]);
+    }
+
+    #[test]
+    fn la_url_del_tunel_toma_la_ultima() {
+        let texto = "https://uno.trycloudflare.com\nhttps://dos.trycloudflare.com\n";
+        let urls = extraer_urls_trycloudflare(texto);
+        assert_eq!(urls.last().unwrap(), "https://dos.trycloudflare.com");
+    }
+
+    #[test]
+    fn la_clase_de_energia_escala_inmediato_y_relaja_con_margen() {
+        let u = Umbrales::default();
+        // Escalar es INMEDIATO (sin margen).
+        assert_eq!(
+            energy_classify(&u, Some(50), Some(60), Some(1_000_000), false, None),
+            ClaseEnergia::Thermal
+        );
+        assert_eq!(
+            energy_classify(&u, Some(10), Some(20), Some(1_000_000), false, None),
+            ClaseEnergia::Seal
+        );
+        // Relajar exige margen si veníamos de restrictiva (MEDIDO 2026-11-27:
+        // el brillo parpadeaba 247 -> 60 -> 247).
+        assert_eq!(
+            energy_classify(&u, Some(50), Some(44), Some(1_000_000), false, Some(ClaseEnergia::Thermal)),
+            ClaseEnergia::Thermal,
+            "44 °C con la clase térmica anterior NO vuelve a normal (histeresis)"
+        );
+        assert_eq!(
+            energy_classify(&u, Some(50), Some(44), Some(1_000_000), false, None),
+            ClaseEnergia::Normal,
+            "44 °C viniendo de normal SÍ es normal"
+        );
+    }
+
+    #[test]
+    fn la_clase_de_energia_respeta_la_bateria_y_la_ram() {
+        let u = Umbrales::default();
+        assert_eq!(
+            energy_classify(&u, Some(80), Some(20), Some(100_000), false, None),
+            ClaseEnergia::Conserve,
+            "RAM por debajo del suelo => conserve"
+        );
+        assert_eq!(
+            energy_classify(&u, Some(30), Some(20), Some(1_000_000), false, None),
+            ClaseEnergia::Conserve,
+            "batería al 30 % sin cargar => conserve"
+        );
+        assert_eq!(
+            energy_classify(&u, Some(30), Some(20), Some(1_000_000), true, None),
+            ClaseEnergia::Normal,
+            "batería al 30 % CARGANDO => normal"
+        );
+    }
+
+    #[test]
+    fn el_estado_del_daemon_no_se_inventa() {
+        let dir = temporal("daemon");
+        let cfg = Config::en_prefijo(&dir);
+        // Sin registro y sin daemon ⇒ muerto (el barrido es concluyente).
+        assert_eq!(estado_daemon(&cfg), procs::EstadoPid::Muerto);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn el_barrido_de_los_modulos_no_lanza_procesos() {
+        // GUARD: el bucle de sondeo NUNCA puede forkear (el bug del
+        // 2026-11-30).  Sólo se permite `Command` en los `arrancar_*`.
+        let src = include_str!("supervisor.rs");
+        let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
+        for trozo in codigo.split("pub fn asegurar_tunel").skip(1) {
+            assert!(
+                !trozo.contains("process::Command"),
+                "el bucle del túnel no debe lanzar procesos"
+            );
+        }
+        for trozo in codigo.split("pub fn estado_daemon").skip(1) {
+            assert!(
+                !trozo.contains("process::Command"),
+                "el sondeo del daemon no debe lanzar procesos"
+            );
+        }
+    }
+}

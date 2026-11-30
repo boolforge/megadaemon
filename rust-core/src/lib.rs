@@ -58,6 +58,8 @@ pub mod protocol;
 pub mod acp_schema;
 pub mod acp_sesion_store;
 pub mod protocol_acp;
+pub mod movil;
+pub mod pc;
 pub mod procs;
 pub mod skills;
 pub mod state_dir;
