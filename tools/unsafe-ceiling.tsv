@@ -23,12 +23,19 @@
 #   Esos NO están en la lista: si alguien vuelve a meter `unsafe` en ellos,
 #   el gate lo avisa (no están registrados = prohibido).
 #
+# MEDIDO el 2026-11-30 (3a vuelta, la migración de `inject.rs`):
+#   `rust-core/src/inject.rs` bajó de 4 bloques `unsafe` a CERO (su `errno`,
+#   su `waitpid` y el `dlsym` del test viven ahora en la frontera) ⇒ se
+#   quitó de esta lista, y `rust-core/src` queda con el `unsafe` REAL al
+#   100 % dentro de las fronteras (`sys.rs` 46, `sys/ffi.rs` 5,
+#   `sys/ficheros.rs` 3, `sys/nnapi.rs` 1, `movil/sys.rs` 6).
+#   Puntos fuera de la frontera: 31 -> 27.
+#
 # La columna `puntos` es el numero MEDIDO de `unsafe` {bloques + fn + impl}
 # del fichero, con el limpiado de `tools/lex_rust.py` (comentarios y
 # cadenas fuera).  Si bajas un fichero a la frontera, baja su techo.
 #
 #fichero	puntos	dueño
-rust-core/src/inject.rs	4	agente General (frontera `sys.rs`): 4 bloques (dlsym del test, `errno`, `waitpid`) — MEDIDO 2026-11-30
 crates/forense/src/main.rs	5	dueño del frente 5 (forense): su `crates/forense/src/sys.rs` ya es la frontera
 crates/hooks-payload/src/hooks.rs	4	frontera de Frida (payload): la tiene que injectar dentro de la app
 crates/hooks-payload/src/lib.rs	1	frontera de Frida (payload)
