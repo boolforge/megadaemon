@@ -15,6 +15,12 @@ description = "MegaDaemon v13.0 Zenith — Pure Rust Multi-OS RE Workbench (DiE,
 zstd = { version = "0.13", default-features = false, features = ["arrays"] }
 
 [dependencies]
+# `dlopen`/`dlsym`/`dlclose` con API segura: encapsula el `unsafe` de la
+# resolucion de simbolos y elimina el `transmute` de puntero a funcion que
+# tenia el crate escrito a mano (ver `src/sys/ffi.rs`).
+# MEDIDO (2026-11-30): 0.8.9 esta en la cache local => el build `--offline`
+# del CI no necesita red.
+libloading = "0.8"
 # **ACP (Agent Client Protocol)**: esquema canónico de la industria para
 # que un editor hable con un agente. MEDIDO (2026-11-27):
 #   * el crate oficial `agent-client-protocol-schema` v1.22.0 es **Apache-2.0**

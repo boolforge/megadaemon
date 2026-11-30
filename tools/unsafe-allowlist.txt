@@ -20,9 +20,10 @@
 # (signing.rs + inject.rs + npu_bridge.rs): el trabajo que queda es mover los
 # 41 a la frontera, NO añadir más.
 rust-core/src/sys.rs|37|frontera|FRONTERA: API segura por encima (poll, inotify, flock, statvfs, ptrace...).
+rust-core/src/sys/ffi.rs|4|frontera|FRONTERA: carga de librerias dinamicas con `libloading` (su `transmute` va encapsulado) y afinidad de CPU.
 rust-core/src/sys/nnapi.rs|37|frontera|FRONTERA: FFI de NNAPI (dlopen/dlsym), con el trait sellado `Simbolo`.
 rust-core/src/movil/sys.rs|7|frontera|FRONTERA: señales y grupos de procesos del móvil.
 rust-core/src/signing.rs|29|pendiente|PENDIENTE: la FFI de PKCS#11 (dlopen/dlsym) todavia vive aquí: mover a `sys::pkcs11`.
 rust-core/src/inject.rs|11|pendiente|PENDIENTE: ptrace/espera de hijo: la frontera ya tiene `sys::ptrace`, hay que delegar.
-rust-core/src/npu_bridge.rs|4|pendiente|PENDIENTE: dlopen/dlclose y afinado de CPU: mover a la frontera.
+rust-core/src/npu_bridge.rs|0|logica|LOGICA: la carga de librerias va por `crate::sys::DynLib` (libloading): CERO `unsafe` y CERO `transmute`.
 rust-core/src/zstd.rs|0|logica|LOGICA: el crate `zstd` (0.13) con la API segura; cero `unsafe` y cero `transmute`.

@@ -1,6 +1,5 @@
 use crate::accelerator_policy;
 use serde::{Deserialize, Serialize};
-use std::ffi::{CStr, CString};
 use std::fs;
 use std::os::raw::c_int;
 use std::path::Path;
@@ -66,29 +65,26 @@ fn probe_elf_symbols(lib_path: &str, symbols: &[&str]) -> EdenLibraryProbe {
     let mut resolved = Vec::new();
 
     if exists {
-        if let Ok(c_path) = CString::new(lib_path) {
-            unsafe {
-                let handle = libc::dlopen(c_path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
-                if !handle.is_null() {
-                    dlopen_ok = true;
-                    for &sym in symbols {
-                        if let Ok(c_sym) = CString::new(sym) {
-                            let ptr = libc::dlsym(handle, c_sym.as_ptr());
-                            if !ptr.is_null() {
-                                resolved.push(sym.to_string());
-                            }
-                        }
+        // La carga y la resolución de símbolos pasan por la API segura de
+        // `sys` (libloading): sin `dlopen` a mano, sin `transmute` y sin
+        // `dlclose` explícito (lo hace el `Drop` de la librería).
+        match crate::sys::DynLib::open(lib_path) {
+            Ok(lib) => {
+                dlopen_ok = true;
+                for &sym in symbols {
+                    if lib.has_symbol(sym) {
+                        resolved.push(sym.to_string());
                     }
-                    libc::dlclose(handle);
-                } else {
-                    // v13.2 (HW-10): antes se listaban los símbolos como
-                    // "resueltos (ELF-verified)" aunque la librería NO se
-                    // pudo cargar.  Ahora se declara el hecho sin fingir.
-                    resolved.push(format!(
-                        "dlopen fallo: {} simbolos presentes en el ELF pero NO cargados",
-                        symbols.len()
-                    ));
                 }
+            }
+            Err(_) => {
+                // v13.2 (HW-10): antes se listaban los símbolos como
+                // "resueltos (ELF-verified)" aunque la librería NO se
+                // pudo cargar.  Ahora se declara el hecho sin fingir.
+                resolved.push(format!(
+                    "dlopen fallo: {} simbolos presentes en el ELF pero NO cargados",
+                    symbols.len()
+                ));
             }
         }
     }
@@ -121,34 +117,24 @@ fn check_kleidiai_dotprod() -> (bool, Vec<String>) {
         if !Path::new(&full).exists() {
             continue;
         }
-        if let Ok(c_path) = CString::new(full.clone()) {
-            unsafe {
-                let h = libc::dlopen(c_path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
-                if !h.is_null() {
-                    backends.push(label.to_string());
-                    if *file == "libggml-cpu.so" {
-                        // El literal YA lleva el NUL final, asi que se puede
-                        // pasar su puntero tal cual a `dlsym`.  MEDIDO: usar
-                        // `CStr::from_bytes_with_nul_unchecked` aqui es el
-                        // patron que el gate de `unsafe` prohibe (UB
-                        // silencioso si el literal no trae NUL); el puntero
-                        // de un literal estatico con NUL es seguro.
-                        let sym = libc::dlsym(
-                            h,
-                            b"ggml_cpu_has_dotprod\0".as_ptr() as *const libc::c_char,
-                        );
-                        if !sym.is_null() {
-                            type HasDotprodFn = unsafe extern "C" fn() -> c_int;
-                            let f: HasDotprodFn = std::mem::transmute(sym);
-                            dotprod = f() != 0;
-                        } else if let Ok(cpuinfo) = fs::read_to_string("/proc/cpuinfo") {
-                            if cpuinfo.contains("asimddp") {
-                                dotprod = true;
-                            }
-                        }
-                    }
-                    libc::dlclose(h);
-                }
+        // La librería se carga con la API segura de `sys`: el `dlopen` a
+        // mano, el `transmute` del símbolo y el `dlclose` desaparecen.
+        let Ok(lib) = crate::sys::DynLib::open(&full) else {
+            continue;
+        };
+        backends.push(label.to_string());
+        if *file == "libggml-cpu.so" {
+            type HasDotprodFn = extern "C" fn() -> c_int;
+            if let Some(f) = lib.get::<HasDotprodFn>("ggml_cpu_has_dotprod") {
+                dotprod = f() != 0;
+            }
+        }
+    }
+
+    if !dotprod {
+        if let Ok(cpuinfo) = fs::read_to_string("/proc/cpuinfo") {
+            if cpuinfo.contains("asimddp") {
+                dotprod = true;
             }
         }
     }
@@ -248,30 +234,17 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
 /// Pins current process and any running `llama-server` threads to Exynos 2100 performance cluster (Cores 4-7: 3x Cortex-A78 + 1x Cortex-X1)
 pub fn pin_performance_cluster() -> bool {
     let mut pinned = false;
-    unsafe {
-        let mut set: libc::cpu_set_t = std::mem::zeroed();
-        for core in 4..=7 {
-            libc::CPU_SET(core, &mut set);
-        }
-        if libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set) == 0 {
-            pinned = true;
-        }
-    }
+    // Los núcleos 4..=7 son el cluster de rendimiento del Exynos 2100
+    // (3x Cortex-A78 + 1x Cortex-X1).  La afinidad la aplica la frontera
+    // de sistema, con los índices acotados a `CPU_SETSIZE`.
+    pinned |= crate::sys::set_affinity_cores(0, &[4, 5, 6, 7]);
 
     // Also pin running llama-server processes via taskset -a -p f0 <pid>
     if let Ok(out) = Command::new("pgrep").arg("-f").arg("llama-server").output() {
         let s = String::from_utf8_lossy(&out.stdout);
         for line in s.lines() {
             if let Ok(pid) = line.trim().parse::<i32>() {
-                unsafe {
-                    let mut set: libc::cpu_set_t = std::mem::zeroed();
-                    for core in 4..=7 {
-                        libc::CPU_SET(core, &mut set);
-                    }
-                    if libc::sched_setaffinity(pid, std::mem::size_of::<libc::cpu_set_t>(), &set) == 0 {
-                        pinned = true;
-                    }
-                }
+                pinned |= crate::sys::set_affinity_cores(pid, &[4, 5, 6, 7]);
             }
         }
     }

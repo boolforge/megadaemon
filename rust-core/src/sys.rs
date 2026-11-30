@@ -48,6 +48,16 @@ use std::path::Path;
 /// funciones por su API segura.
 pub mod nnapi;
 
+// MEDIDO (2026-11-30, unificacion del root): la carga de librerias
+// dinamicas (`dlopen`/`dlsym`) con `libloading` y la afinidad de CPU.  El
+// `transmute` de puntero a funcion desaparece del crate: lo encapsula
+// `libloading` con su invariante.
+pub mod ffi;
+
+/// La libreria dinamica y la afinidad de CPU, reexportadas para que se
+/// usen como `crate::sys::DynLib` (las usaba `npu_bridge.rs`).
+pub use ffi::{set_affinity_cores, DynLib};
+
 // MEDIDO (2026-11-30, unificacion del root): aqui ya NO vive el envoltorio
 // de zstd.  La FFI (`dlopen`/`dlsym` de `libzstd`, 10 bloques `unsafe`) se
 // elimino: el crate `zstd` (0.13) ya es dependencia normal de
