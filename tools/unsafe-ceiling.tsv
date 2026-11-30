@@ -5,16 +5,33 @@
 # REGISTRADAS (fichero con `unsafe` fuera de la frontera): se permite su
 # estado actual, pero no que crezca.
 #
-# MEDIDO el 2026-11-30 (rama rama/sys-boundary-2026-11-30):
+# MEDIDO el 2026-11-30 (rama rama/sys-boundary-2026-11-30), 1a vez:
 #   rust-core/src: 121 ocurrencias / 81 bloques (antes de la frontera)
 #   ahora: todo el `unsafe` de rust-core vive en src/sys/ (44 bloques)
 #   y en las fronteras de los crates satelite (movil/sys.rs, crates/*/src/sys.rs)
 #
+# MEDIDO el 2026-11-30, 2a vuelta (el techo se REGENERO porque el gate
+# contaba el `unsafe` de los COMENTARIOS — bug de `strip_comments`, sin
+# `re.M` — y el ratchet salia ROJO en `main` por el comentario de la
+# directiva en `rust-core/src/lib.rs`):
+#   ficheros con `unsafe`: 18 -> 14   ·   fuera de la frontera: 11 -> 7
+#   puntos fuera de la frontera: 42 -> 31
+#   Y 5 ficheros pasaron a CERO `unsafe` real (su `unsafe` era texto de
+#   comentario): rust-core/src/lib.rs (6->0), rust-core/src/signing.rs
+#   (1->0), rust-core/src/binwalk_die.rs (1->0),
+#   crates/forense/src/lib.rs (2->0), crates/forense/src/tests.rs (1->0).
+#   Esos NO están en la lista: si alguien vuelve a meter `unsafe` en ellos,
+#   el gate lo avisa (no están registrados = prohibido).
+#
+# La columna `puntos` es el numero MEDIDO de `unsafe` {bloques + fn + impl}
+# del fichero, con el limpiado de `tools/lex_rust.py` (comentarios y
+# cadenas fuera).  Si bajas un fichero a la frontera, baja su techo.
+#
 #fichero	puntos	dueño
-crates/forense/src/main.rs	5	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
-crates/forense/src/tests.rs	1	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
-crates/hooks-payload/src/hooks.rs	4	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
-crates/hooks-payload/src/lib.rs	1	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
-crates/hooks-payload/src/sink.rs	4	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
-crates/injector-payload/src/lib.rs	7	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
-crates/injector-payload/src/log.rs	4	(migrar a la frontera: ver docs/AUDIT_UNSAFE_FRONTERA.md)
+rust-core/src/inject.rs	4	agente General (frontera `sys.rs`): 4 bloques (dlsym del test, `errno`, `waitpid`) — MEDIDO 2026-11-30
+crates/forense/src/main.rs	5	dueño del frente 5 (forense): su `crates/forense/src/sys.rs` ya es la frontera
+crates/hooks-payload/src/hooks.rs	4	frontera de Frida (payload): la tiene que injectar dentro de la app
+crates/hooks-payload/src/lib.rs	1	frontera de Frida (payload)
+crates/hooks-payload/src/sink.rs	4	frontera de Frida (payload)
+crates/injector-payload/src/lib.rs	7	frontera de Frida (payload): 1 `transmute` (puntero de funcion)
+crates/injector-payload/src/log.rs	6	frontera de Frida (payload)

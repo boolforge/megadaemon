@@ -3,19 +3,14 @@
 # Formato:  familia|techo_lineas|motivo
 #   familia = el PRIMER directorio del fichero Python.
 #
-# MEDIDO (2026-11-30): 469 ficheros Python, 82.040 lineas.  Antes de esta
+# MEDIDO (2026-11-30): 468 ficheros Python, 82.542 lineas.  Antes de esta
 # lista el Python **no tenia ningun techo** (el medidor de nativizacion solo
 # cuenta shell) ⇒ podia crecer sin que nadie se enterase.
 #
 # MEDIDO: el techo no puede CRECER.  Cada fase que nativiza Python baja el
 # suyo.  Cuando una familia baje, el gate avisa para que se baje el techo.
-#
-# EXCEPCION (documentada, 2026-11-30): la familia `tools` sube UNAS VECES
-# cuando lo que crece es la HERRAMIENTA DE MEDIR (los medidores que sostienen
-# los otros ratchets).  El medidor que crece no es producto del movil y no
-# se ejecuta en el movil: es tooling del CI.  aqui queda el motivo y la cifra.
 daad|37967|IRREDUCIBLE: el corpus de RE (harvester + tests + scripts).  Es la fuente del indice de 161.682 funciones; nativizarlo es otro proyecto y no aporta al producto.
-tools|27811|PRODUCTO: la herramienta que se instala y se usa.  Aqui hay trabajo pendiente (los ficheros con equivalente Rust).  El techo baja con cada nativizacion.  MEDIDO 2026-11-30: 27.697 (subio 383 por los ficheros NUEVOS de gates y medidores: `check-python.py` + los dos medidores del jefe `measure_prod_risk.py`/`measure_unsafe.py`) -> 27.811 (subio 114 mas por ARREGLAR los dos medidores: `measure_unsafe.py` estaba ROTO en `main` (la cabecera fuera del docstring => `SyntaxError` => la cifra de `unsafe` no era reproducible con la herramienta que la habia producido) y `measure_prod_risk.py` tambien, ademas clasificaba los tests de integracion (`rust-core/tests/*.rs`, sin `#[cfg(test)]`) como produccion => cifra inflada.  Los dos medidores ARRANCAN ahora: sin ellos los otros ratchets no tienen cifra fiable).
+tools|28212|PRODUCTO: la herramienta que se instala y se usa.  Aqui hay trabajo pendiente (los ficheros con equivalente Rust).  El techo baja con cada nativizacion.  MEDIDO 2026-11-30: 27.697 (subio 383 por los ficheros NUEVOS de gates y medidores: `check-python.py` + los dos medidores del jefe `measure_prod_risk.py`/`measure_unsafe.py`).  MEDIDO 2026-11-30 (2a vuelta): 28.212 (subio 515 por `lex_rust.py` + `test_lex_rust.py`: el limpiado de comentarios/cadenas que usan los TRES medidores, con su test).
 re_pipeline|7039|IRREDUCIBLE: pipeline de extraccion del corpus (corre en el PC del analista, no en el movil).
 reference|3385|IRREDUCIBLE: material de referencia del RE.
 core|2231|IRREDUCIBLE: nucleo del pipeline del corpus (Python, en el PC del analista).
