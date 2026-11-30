@@ -27,6 +27,7 @@
 
 use super::{Error, Result};
 use std::io;
+use std::os::unix::fs::OpenOptionsExt;
 use std::time::{Duration, Instant};
 
 /// `PTRACE_PEEKDATA`: lee una palabra (8 bytes) de la memoria del objetivo.

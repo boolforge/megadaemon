@@ -91,7 +91,7 @@ pub fn crear_exclusivo(path: &Path, modo: u32) -> Result<()> {
                 })?;
             Ok(())
         }
-        Err(e) => Err(classificar_ruta(path, "crear_exclusivo", e)),
+        Err(e) => Err(clasificar_ruta(path, "crear_exclusivo", e)),
     }
 }
 

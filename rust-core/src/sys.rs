@@ -772,8 +772,21 @@ pub fn abrir_nodo(ruta: &Path, escritura: bool) -> Result<std::fs::File> {
 
 /// `ptrace` con direcciones y datos como enteros (nada de punteros).
 pub fn ptrace(peticion: i32, pid: i32, direccion: u64, datos: u64) -> Result<i64> {
-    // Safety: `ptrace` recibe escalares (el kernel los traduce); la API no
-    // expone punteros, así que no hay direcciones de memoria que validar.
+    // MEDIDO (2026-11-30, libc 0.2.191): el primer parámetro de `ptrace` es
+    // `c_uint` en **glibc** y `c_int` en **musl/Android** ⇒ con el tipo
+    // equivocado el crate NO COMPILA ni en el CI (x86_64-glibc) ni en el móvil
+    // (bionic).  La llamada es variádica: los argumentos siguientes viajan
+    // como punteros, que es lo que espera la ABI.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    let rc = unsafe {
+        libc::ptrace(
+            peticion as libc::c_uint,
+            pid as libc::pid_t,
+            direccion as *mut libc::c_void,
+            datos as *mut libc::c_void,
+        )
+    };
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
     let rc = unsafe {
         libc::ptrace(
             peticion as libc::c_int,
@@ -819,8 +832,21 @@ pub fn ptrace_con_errno(peticion: i32, pid: i32, direccion: u64, datos: u64) -> 
     // Pone `errno` a 0 para distinguir "el valor fue -1" de "falló".
     // Safety: `errno_del_hilo` devuelve un puntero válido y alineado.
     unsafe { *errno_del_hilo() = 0 };
-    // Safety: `ptrace` recibe escalares (el kernel los traduce); la API no
-    // expone punteros, así que no hay direcciones de memoria que validar.
+    // MEDIDO (2026-11-30, libc 0.2.191): el primer parámetro de `ptrace` es
+    // `c_uint` en **glibc** y `c_int` en **musl/Android** ⇒ con el tipo
+    // equivocado el crate NO COMPILA ni en el CI (x86_64-glibc) ni en el móvil
+    // (bionic).  La llamada es variádica: los argumentos siguientes viajan
+    // como punteros, que es lo que espera la ABI.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    let rc = unsafe {
+        libc::ptrace(
+            peticion as libc::c_uint,
+            pid as libc::pid_t,
+            direccion as *mut libc::c_void,
+            datos as *mut libc::c_void,
+        )
+    };
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
     let rc = unsafe {
         libc::ptrace(
             peticion as libc::c_int,
@@ -840,10 +866,12 @@ pub fn ptrace_con_errno(peticion: i32, pid: i32, direccion: u64, datos: u64) -> 
 /// [`codigo_de_salida`].
 pub fn esperar_hijo(pid: i32, no_bloqueante: bool) -> Result<Option<(i32, i32)>> {
     let mut status: libc::c_int = 0;
+    // MEDIDO (2026-11-30, libc 0.2.191): el símbolo es `__WALL` (0x40000000),
+    // NO `WALL` ⇒ con `WALL` el crate no compila.
     let flags = if no_bloqueante {
-        libc::WNOHANG | libc::WALL
+        libc::WNOHANG | libc::__WALL
     } else {
-        libc::WALL
+        libc::__WALL
     };
     // Safety: `status` es un `c_int` válido y `waitpid` sólo escribe en él.
     let rc = unsafe { libc::waitpid(pid, &mut status, flags) };
