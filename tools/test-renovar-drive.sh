@@ -400,6 +400,62 @@ else
 fi
 
 # =============================================================================
+say "caso 11: credencial en formato BONITO (el real) -> la lee igual"
+# =============================================================================
+res
+preparar
+# MEDIDO (2026-11-30): el fichero REAL de credenciales va pretty-printed:
+#   {
+#     "account": "",
+#     "client_id": "5355...apps.googleusercontent.com",
+#     ...
+#   }
+# Un parser que exija "clave":"valor" sin espacio NO encuentra el client_id.
+printf '{\n  "account": "",\n  "client_id": "CLIENTE_BONITO_4321",\n  "client_secret": "%s",\n  "refresh_token": "REF_VIEJO",\n  "type": "authorized_user"\n}\n' \
+  "$SEC" > "$CRED"
+chmod 600 "$CRED"
+PIPE_IN="4/0CODIGO" ejecutar --cred="$CRED" --modo=pega
+_rc=$?
+if [ "$_rc" = "0" ]; then
+  ok "termina con rc=0"
+else
+  mal "debería terminar con rc=0 (salida: $(tail -3 "$OUT" | tr '\n' ' '))"
+fi
+if grep -q "CLIENTE_BONITO_4321" "$OUT"; then
+  ok "lee el client_id del JSON bonito"
+else
+  mal "no lee el client_id del JSON bonito"
+fi
+if grep -q "$REF" "$CRED"; then
+  ok "guarda el refresh_token nuevo"
+else
+  mal "no guarda el refresh_token nuevo"
+fi
+
+# =============================================================================
+say "caso 12: imprime VARIAS URLs de authorization (para probar en orden)"
+# =============================================================================
+res
+preparar
+PIPE_IN="4/0CODIGO" ejecutar --cred="$CRED" --modo=pega
+_n=$(grep -c "accounts.google.com/o/oauth2/auth?client_id=" "$OUT")
+if [ "$_n" -ge 3 ]; then
+  ok "imprime $_n URLs de authorization (una por redirect_uri candidato)"
+else
+  mal "debería imprimir varias URLs (imprimió $_n)"
+fi
+if grep -q "redirect_uri=http%3A%2F%2Flocalhost$" "$OUT"; then
+  ok "la 1a candidata es http://localhost (sin puerto)"
+else
+  mal "la 1ª candidata no es http://localhost"
+fi
+if grep -q "redirect_uri_mismatch" "$OUT" || grep -q "prueba la siguiente" "$OUT"; then
+  ok "dice qué hacer si Google rechaza la URI"
+else
+  mal "no dice qué hacer si Google rechaza la URI"
+fi
+
+# =============================================================================
 printf '\n===== BANCO DE RENOVAR-DRIVE: %d escenario(s), %d fallo(s) =====\n' "$CASOS" "$FALLO"
 [ "$FALLO" -eq 0 ] || exit 1
 exit 0

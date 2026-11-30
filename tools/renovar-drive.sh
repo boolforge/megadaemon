@@ -90,16 +90,20 @@ if [ "$AYUDA" = "1" ]; then
 fi
 
 # --- utilidades -------------------------------------------------------------
-# Extrae un valor STRING de un JSON (las respuestas de Google no tienen
-# espacios ni saltos de línea; `tr` los quita por si acaso).
+# Extrae un valor STRING de un JSON.
+# ⚠️ MEDIDO (2026-11-30): el fichero de credenciales REAL va "bonito" (con
+# saltos de línea y ESPACIO tras los dos puntos):
+#   {\n  "client_id": "5355...apps.googleusercontent.com",\n  ...
+# Un parser que exija `"clave":"valor"` (sin espacio) NO encuentra nada y el
+# script dice "no sé el client_id".  Por eso se admiten espacios y saltos.
 json_str() {
   # $1 = json ; $2 = clave
-  printf '%s' "$1" | tr -d '\n' | sed -n "s/.*\"$2\":\"\\([^\"]*\\)\".*/\\1/p"
+  printf '%s' "$1" | tr '\n' ' ' | sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p"
 }
 
 # Extrae un valor NÚMERO de un JSON.
 json_num() {
-  printf '%s' "$1" | tr -d '\n' | sed -n "s/.*\"$2\":\([0-9][0-9]*\).*/\\1/p"
+  printf '%s' "$1" | tr '\n' ' ' | sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\\([0-9][0-9]*\\).*/\\1/p"
 }
 
 # Decodifica lo mínimo de un %-encoding (códigos de Google: %2F, %3D, %26).
@@ -254,21 +258,36 @@ modo_dispositivo() {
 
 # MODO `pega`: authorization code; el jefe abre la URL y pega el `code`.
 modo_pega() {
-  _ru="${REDIRECTO:-http://localhost:8765}"
-  _q="client_id=$(urlenc "$CID")"
-  _q="$_q&redirect_uri=$(urlenc "$_ru")"
-  _q="$_q&response_type=code"
-  _q="$_q&scope=$(urlenc "$SCOPE")"
-  _q="$_q&access_type=offline&prompt=consent&state=megadaemon"
-
-  printf '\n1) abre esta URL en el navegador y aprueba el acceso:\n   %s?%s\n' "$AUTH_URL" "$_q"
-  printf '2) la redirección va a %s: si no se abre, COPIA el código de la barra\n' "$_ru"
-  printf '   de direcciones (o la URL entera) y pégalo aquí.\n'
-  printf '   Si Google dice que esa URI no está autorizada, prueba con otra de\n'
-  printf '   estas (mira los "URIs de redirección autorizados" del cliente en la\n'
-  printf '   consola de Google Cloud):\n'
-  printf '     %s\n' "http://localhost:8080 · http://localhost:3000 · http://127.0.0.1:8765"
-  printf '\ncódigo (pégalo aquí): '
+  _ru="${REDIRECTO:-http://localhost}"
+  # Candidatos: el primero que se pruebe y funcione es el que se acaba
+  # usando (de él se deduce el `redirect_uri` al pegar la URL).  Google
+  # comprueba el `redirect_uri` ANTES del login y avisa con
+  # "redirect_uri_mismatch" si no está autorizado => probando se llega al
+  # bueno sin necesidad de mirar la consola de Google Cloud.
+  _cands="${REDIRECTO:-}
+http://localhost
+http://localhost:8080
+http://localhost:3000
+http://127.0.0.1:8765
+http://127.0.0.1"
+  _n=0
+  _base="client_id=$(urlenc "$CID")"
+  _base="$_base&response_type=code"
+  _base="$_base&scope=$(urlenc "$SCOPE")"
+  _base="$_base&access_type=offline&prompt=consent&state=megadaemon"
+  printf '\nAbre ESTA URL en el navegador y aprueba el acceso:\n'
+  while IFS= read -r _r; do
+    [ -z "$_r" ] && continue
+    _n=$((_n + 1))
+    printf '  %s) %s?%s&redirect_uri=%s\n' "$_n" "$AUTH_URL" "$_base" "$(urlenc "$_r")"
+  done <<EOF
+$_cands
+EOF
+  printf '\n(la 1ª es la que se usa por defecto; si Google dice "redirect_uri_mismatch",\n'
+  printf ' prueba la siguiente: son las que se autorizan normalmente)\n'
+  printf '\ntras aprobar, COPIA el código de la barra de direcciones (o la URL\n'
+  printf 'entera) y pégalo aquí:\n\n'
+  printf 'código (pégalo aquí): '
   _in=""
   read _in || _in=""
   _in=$(printf '%s' "$_in" | tr -d '\n')
