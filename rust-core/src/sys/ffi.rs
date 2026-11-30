@@ -25,7 +25,7 @@
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use std::ffi::CString;
+use std::ffi::c_void;
 use std::io;
 
 /// Libreria del sistema cargada en tiempo de ejecucion.
@@ -47,17 +47,17 @@ impl DynLib {
     /// **todos** los simbolos al abrir, asi que una libreria con la version
     /// equivocada falla al abrir y no a media ejecucion.
     pub fn open(path: &str) -> io::Result<Self> {
-        let c = CString::new(path).map_err(|_| {
-            io::Error::new(
+        if path.as_bytes().contains(&0) {
+            return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "la ruta de la libreria contiene un NUL",
-            )
-        })?;
-        // SAFETY: `c` es un `CString` vivo durante toda la llamada y
+            ));
+        }
+        // SAFETY: `path` no lleva NUL (comprobado arriba) y
         // `Library::open` solo lee la ruta (no la conserva mas alla).  Los
         // flags reproducen el `dlopen` manual anterior.
         let inner = unsafe {
-            libloading::os::unix::Library::open(Some(c.as_ref()), libc::RTLD_NOW | libc::RTLD_LOCAL)
+            libloading::os::unix::Library::open(Some(path), libc::RTLD_NOW | libc::RTLD_LOCAL)
         }
         .map_err(|e| io::Error::new(io::ErrorKind::NotFound, e.to_string()))?;
         Ok(Self {
@@ -72,15 +72,18 @@ impl DynLib {
     /// `dlsym` opcional que se usaba antes).
     ///
     /// **Invariante**: `T` tiene que ser el tipo *exacto* del simbolo (una
-    /// firma `extern "C" fn(...)` que coincida con la de la libreria).  Si no
-    /// coincide, el comportamiento es indefinido, igual que en un `dlsym`
-    /// escrito a mano.
+    /// firma `extern "C" fn(...)` que coincida con la de la libreria).  El
+    /// tamano lo comprueba el propio `libloading`
+    /// (`ensure_compatible_types`), que devuelve `SizeMismatch` si `T` no
+    /// mide lo mismo que un puntero.
     pub fn get<T: Copy>(&self, name: &str) -> Option<T> {
-        // SAFETY: `name` no lleva NUL (los nombres de simbolo son
-        // identificadores ASCII) y `T` cumple el invariante documentado
-        // arriba: el simbolo existe con esa firma, comprobado por el
-        // llamante en la tabla de la libreria.
-        let sym = unsafe { self.inner.get::<T>(name.as_bytes()) }.ok()?;
+        // `libloading` exige que el nombre del simbolo termine en NUL
+        // (`cstr_cow_from_bytes`): sin el, `dlsym` no se llama siquiera.
+        let mut simbolo = name.as_bytes().to_vec();
+        simbolo.push(0);
+        // SAFETY: `simbolo` es un `[u8]` valido terminado en NUL y `T` mide
+        // lo mismo que un puntero (comprobado por `libloading`).
+        let sym = unsafe { self.inner.get::<T>(&simbolo) }.ok()?;
         Some(*sym)
     }
 
@@ -89,15 +92,34 @@ impl DynLib {
         &self.path
     }
 
+    /// Consume la libreria y la deja **cargada para siempre** (nunca hay
+    /// `dlclose`).
+    ///
+    /// MEDIDO (2026-11-30): es la semantica que tenian los modulos que
+    /// hacian `dlopen` a mano (p. ej. `sys/nnapi.rs`): la libreria del
+    /// driver NPU se queda mapeada porque los objetos que entrega (modelos,
+    /// compilaciones) pueden seguir vivos **despues** de que el backend
+    /// suelte su envoltorio; un `dlclose` en ese momento dejaria punteros
+    /// colgando.
+    pub fn into_persistida(self) -> String {
+        let Self { inner, path } = self;
+        // `into_raw` del `Library` de `libloading`: devuelve el handle y NO
+        // llama a `dlclose` al dropear (fuga controlada y documentada).
+        let _handle = inner.into_raw();
+        path
+    }
+
     /// ¿La libreria expone este simbolo?
     ///
     /// Sirve para los sondeos que solo quieren saber si el simbolo existe
     /// (no lo llaman), sin tener que inventar una firma de funcion.
     pub fn has_symbol(&self, name: &str) -> bool {
+        let mut simbolo = name.as_bytes().to_vec();
+        simbolo.push(0);
         // SAFETY: el simbolo se resuelve como puntero opaco (`*mut c_void`),
         // que es del tamaño de un puntero, asi que la conversion interna de
         // `libloading` es valida; ademas no se desreferencia nunca.
-        unsafe { self.inner.get::<*mut c_void>(name.as_bytes()) }.is_ok()
+        unsafe { self.inner.get::<*mut c_void>(&simbolo) }.is_ok()
     }
 }
 

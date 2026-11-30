@@ -47,8 +47,9 @@
 //! ±1 LSB (8 unidades de luma) en un pixel; el test delega esa tolerancia
 //! explícitamente (ver `tests/npu_nnapi.rs`).
 
+use crate::sys::ffi::DynLib;
 use serde::{Deserialize, Serialize};
-use std::ffi::{CStr, CString};
+use std::ffi::CStr;
 use std::os::raw::{c_char, c_int, c_uint, c_void};
 use std::ptr;
 
@@ -161,7 +162,14 @@ type FnExecutionFree = unsafe extern "C" fn(*mut c_void);
 /// sandbox, desktop) sin `libneuralnetworks.so` y sin dependencia de
 /// link-time.  En el móvil la ruta existe y se resuelve sin problema.
 pub struct NnapiApi {
-    handle: *mut c_void,
+    /// La librería cargada.
+    ///
+    /// MEDIDO (2026-11-30): antes era un `*mut c_void` con un `Drop` propio
+    /// que hacía `dlclose`.  Ahora es la [`DynLib`] de la frontera, cuyo
+    /// `Drop` (el de `libloading`) hace EXACTAMENTE lo mismo: `dlclose` al
+    /// soltar el backend.  La semántica no cambia, pero el `unsafe` propio
+    /// desaparece de este fichero.
+    lib: DynLib,
     get_device_count: FnGetDeviceCount,
     get_device: FnGetDevice,
     device_get_name: FnDeviceGetName,
@@ -185,102 +193,23 @@ pub struct NnapiApi {
     execution_free: FnExecutionFree,
 }
 
-/// Símbolo de la librería NNAPI cargada con `dlopen`.
+/// Símbolo de la librería NNAPI.
 ///
-/// Trait **sellado**: sólo lo implementa la macro [`simbolo!`] de este
-/// fichero.  Obliga a que la conversión de "puntero opaco" a "puntero a
-/// función" se haga **con la firma exacta** del símbolo (la comprueba el
-/// compilador), en vez de con un `transmute` genérico que cualquiera podía
-/// invocar con un tipo de otro tamaño (UB silencioso).
-trait Simbolo: Copy {
-    /// Convierte el puntero opaco de `dlsym` en el puntero a función.
-    ///
-    /// # Safety
-    ///
-    /// `p` debe proceder de `dlsym` sobre el handle de la librería, y el
-    /// símbolo debe tener **exactamente** la firma de `Self`.
-    unsafe fn desde_opaco(p: *mut c_void) -> Self;
-}
-
-/// Implementa [`Simbolo`] para una firma concreta.
+/// MEDIDO (2026-11-30): aquí había un trait **sellado** `Simbolo` con una
+/// macro `simbolo!` que implementaba `impl Simbolo for FnX` para cada alias
+/// de firma.  Eso **NO COMPILABA** (E0119, 6 implementaciones conflictivas):
+/// los `type FnX = unsafe extern "C" fn(...)` son **aliases estructurales**, así
+/// que dos símbolos con la misma firma (`ANeuralNetworksModel_free` y
+/// `ANeuralNetworksCompilation_free`, p. ej.) son el *mismo* tipo para el
+/// compilador y sus `impl` chocan.
 ///
-/// El `unsafe` vive **una sola vez** (aquí).  Se usa `transmute` y no
-/// `transmute_copy` a propósito: `transmute` comprueba **en compilación** que
-/// ambos tipos tienen el mismo tamaño, así que un cambio de plataforma que lo
-/// incumpliera rompe el build en vez de corromper memoria en runtime.
-macro_rules! simbolo {
-    ($tipo:ty) => {
-        // Safety: `T` es la firma exacta del símbolo (alias de tipo justo
-        // encima) y `p` viene de `dlsym` sobre un handle válido.
-        impl Simbolo for $tipo {
-            unsafe fn desde_opaco(p: *mut c_void) -> Self {
-                unsafe { std::mem::transmute(p) }
-            }
-        }
-    };
-}
-simbolo!(FnGetDeviceCount);
-simbolo!(FnGetDevice);
-simbolo!(FnDeviceGetName);
-simbolo!(FnDeviceGetVersion);
-simbolo!(FnDeviceGetType);
-simbolo!(FnModelCreate);
-simbolo!(FnModelAddOperand);
-simbolo!(FnModelSetOperandValue);
-simbolo!(FnModelAddOperation);
-simbolo!(FnModelFinish);
-simbolo!(FnModelFree);
-simbolo!(FnCompilationCreate);
-simbolo!(FnCompilationCreateForDevices);
-simbolo!(FnCompilationSetPreference);
-simbolo!(FnCompilationFinish);
-simbolo!(FnCompilationFree);
-simbolo!(FnExecutionCreate);
-simbolo!(FnExecutionSetInput);
-simbolo!(FnExecutionSetOutput);
-simbolo!(FnExecutionCompute);
-simbolo!(FnExecutionFree);
-
-/// Convierte un símbolo opaco en un puntero a función de la firma correcta.
-///
-/// **Segura** por construcción: `T` está acotado por el trait sellado
-/// [`Simbolo`], así que la única forma de llamarla es con una firma que el
-/// compilador ha comprobado contra la declaración del símbolo.
-fn sym_as<T: Simbolo>(p: *mut c_void) -> T {
-    // Safety: `p` viene de `dlsym` sobre el handle de la librería (el
-    // llamante lo ha cargado con éxito) y `T: Simbolo` garantiza que su
-    // firma es la del símbolo.
-    unsafe { T::desde_opaco(p) }
-}
-
-/// Resuelve un símbolo de la librería.
-///
-/// `None` si el símbolo no existe **o** si el nombre no trae el NUL final
-/// que C exige (antes se usaba `from_bytes_with_nul_unchecked`, que era UB
-/// si el nombre no lo traía).
-fn dlsym_opt(handle: *mut c_void, name: &[u8]) -> Option<*mut c_void> {
-    // `from_bytes_with_nul` (NO `unchecked`): si el nombre no tiene NUL
-    // final, no se llama a `dlsym` en absoluto.
-    let cname = CStr::from_bytes_with_nul(name).ok()?;
-    // Safety: `cname` es un `CStr` válido (NUL final garantizado) y `handle`
-    // viene de un `dlopen` con éxito (no nulo).  `dlsym` no escribe en la
-    // memoria del proceso.
-    let sym = unsafe { libc::dlsym(handle, cname.as_ptr()) };
-    if sym.is_null() {
-        None
-    } else {
-        Some(sym)
-    }
-}
-
-macro_rules! need_sym {
-    ($handle:expr, $name:expr) => {
-        match dlsym_opt($handle, $name) {
-            Some(p) => sym_as(p),
-            None => return None,
-        }
-    };
-}
+/// La solución es la misma que usa el resto de la frontera: la librería
+/// [`crate::sys::ffi::DynLib`] (que envuelve `libloading`) resuelve el símbolo
+/// y **comprueba el tamaño** del tipo (`ensure_compatible_types` de
+/// `libloading`), de modo que no hace falta ningún `transmute` propio ni
+/// ningún trait sellado.  Se conservan los alias de firma (que son
+/// documentación ejecutable del ABI) y los punteros a función que se guardan
+/// en [`NnapiApi`].
 
 impl NnapiApi {
     /// Carga `libneuralnetworks.so` y resuelve los símbolos requeridos.
@@ -291,52 +220,40 @@ impl NnapiApi {
     }
 
     pub fn open_path(path: &str) -> Option<NnapiApi> {
-        let c_path = CString::new(path).ok()?;
-        let handle = unsafe { libc::dlopen(c_path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
-        if handle.is_null() {
-            return None;
-        }
+        let lib = DynLib::open(path).ok()?;
 
-        let get_device_count: FnGetDeviceCount =
-            need_sym!(handle, b"ANeuralNetworks_getDeviceCount\0");
-        let get_device: FnGetDevice = need_sym!(handle, b"ANeuralNetworks_getDevice\0");
-        let device_get_name: FnDeviceGetName =
-            need_sym!(handle, b"ANeuralNetworksDevice_getName\0");
-        let device_get_version: FnDeviceGetVersion =
-            need_sym!(handle, b"ANeuralNetworksDevice_getVersion\0");
-        let device_get_type: FnDeviceGetType =
-            need_sym!(handle, b"ANeuralNetworksDevice_getType\0");
-        let model_create: FnModelCreate = need_sym!(handle, b"ANeuralNetworksModel_create\0");
-        let model_add_operand: FnModelAddOperand =
-            need_sym!(handle, b"ANeuralNetworksModel_addOperand\0");
+        let get_device_count: FnGetDeviceCount = lib.get("ANeuralNetworks_getDeviceCount")?;
+        let get_device: FnGetDevice = lib.get("ANeuralNetworks_getDevice")?;
+        let device_get_name: FnDeviceGetName = lib.get("ANeuralNetworksDevice_getName")?;
+        let device_get_version: FnDeviceGetVersion = lib.get("ANeuralNetworksDevice_getVersion")?;
+        let device_get_type: FnDeviceGetType = lib.get("ANeuralNetworksDevice_getType")?;
+        let model_create: FnModelCreate = lib.get("ANeuralNetworksModel_create")?;
+        let model_add_operand: FnModelAddOperand = lib.get("ANeuralNetworksModel_addOperand")?;
         let model_set_operand_value: FnModelSetOperandValue =
-            need_sym!(handle, b"ANeuralNetworksModel_setOperandValue\0");
+            lib.get("ANeuralNetworksModel_setOperandValue")?;
         let model_add_operation: FnModelAddOperation =
-            need_sym!(handle, b"ANeuralNetworksModel_addOperation\0");
-        let model_finish: FnModelFinish = need_sym!(handle, b"ANeuralNetworksModel_finish\0");
-        let model_free: FnModelFree = need_sym!(handle, b"ANeuralNetworksModel_free\0");
+            lib.get("ANeuralNetworksModel_addOperation")?;
+        let model_finish: FnModelFinish = lib.get("ANeuralNetworksModel_finish")?;
+        let model_free: FnModelFree = lib.get("ANeuralNetworksModel_free")?;
         let compilation_create: FnCompilationCreate =
-            need_sym!(handle, b"ANeuralNetworksCompilation_create\0");
+            lib.get("ANeuralNetworksCompilation_create")?;
         let compilation_create_for_devices: FnCompilationCreateForDevices =
-            need_sym!(handle, b"ANeuralNetworksCompilation_createForDevices\0");
+            lib.get("ANeuralNetworksCompilation_createForDevices")?;
         let compilation_set_preference: FnCompilationSetPreference =
-            need_sym!(handle, b"ANeuralNetworksCompilation_setPreference\0");
+            lib.get("ANeuralNetworksCompilation_setPreference")?;
         let compilation_finish: FnCompilationFinish =
-            need_sym!(handle, b"ANeuralNetworksCompilation_finish\0");
-        let compilation_free: FnCompilationFree =
-            need_sym!(handle, b"ANeuralNetworksCompilation_free\0");
-        let execution_create: FnExecutionCreate =
-            need_sym!(handle, b"ANeuralNetworksExecution_create\0");
+            lib.get("ANeuralNetworksCompilation_finish")?;
+        let compilation_free: FnCompilationFree = lib.get("ANeuralNetworksCompilation_free")?;
+        let execution_create: FnExecutionCreate = lib.get("ANeuralNetworksExecution_create")?;
         let execution_set_input: FnExecutionSetInput =
-            need_sym!(handle, b"ANeuralNetworksExecution_setInput\0");
+            lib.get("ANeuralNetworksExecution_setInput")?;
         let execution_set_output: FnExecutionSetOutput =
-            need_sym!(handle, b"ANeuralNetworksExecution_setOutput\0");
-        let execution_compute: FnExecutionCompute =
-            need_sym!(handle, b"ANeuralNetworksExecution_compute\0");
-        let execution_free: FnExecutionFree = need_sym!(handle, b"ANeuralNetworksExecution_free\0");
+            lib.get("ANeuralNetworksExecution_setOutput")?;
+        let execution_compute: FnExecutionCompute = lib.get("ANeuralNetworksExecution_compute")?;
+        let execution_free: FnExecutionFree = lib.get("ANeuralNetworksExecution_free")?;
 
         Some(NnapiApi {
-            handle,
+            lib,
             get_device_count,
             get_device,
             device_get_name,
@@ -359,6 +276,11 @@ impl NnapiApi {
             execution_compute,
             execution_free,
         })
+    }
+
+    /// La ruta con la que se cargo la libreria (para diagnostico).
+    pub fn ruta_libreria(&self) -> &str {
+        self.lib.path()
     }
 
     /// Lista los dispositivos NNAPI con su tipo (CPU / GPU / ACCELERATOR).
@@ -411,13 +333,10 @@ impl NnapiApi {
     }
 }
 
-impl Drop for NnapiApi {
-    fn drop(&mut self) {
-        if !self.handle.is_null() {
-            unsafe { libc::dlclose(self.handle) };
-        }
-    }
-}
+// MEDIDO (2026-11-30): el `Drop` manual (con su `dlclose`) ya no hace
+// falta: el `Drop` de `libloading::os::unix::Library` (dentro de `DynLib`)
+// hace el `dlclose` en el mismo momento —el `NnapiApi` se suelta— y con las
+// MISMAS invariantes.
 
 /// Dispositivo NNAPI.
 #[derive(Debug, Clone, Serialize, Deserialize)]

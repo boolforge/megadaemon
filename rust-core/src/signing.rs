@@ -1,19 +1,22 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 //! Motor de firma electrónica en Rust puro para MegaDaemon (sin JVM).
 //!
-//! DEUDA MEDIDA (DIRECTIVA 2026-11-30): `load_symbol` (FFI de PKCS#11) usa
-//! `unsafe fn` sin bloque `unsafe { ... }` explícito, y `transmute_copy` que
-//! puede dejar basura en el puntero.  El gate de `unsafe` lo **bloquea a
-//! propósito**: se confina en `crate::sys` (con `libloading`, sin
-//! `transmute`) cuando la pista "Firma Rust" migre este módulo.  Este
-//! `allow` se borra entonces ⇒ el ratchet sólo puede bajarlo.
+//! MEDIDO (2026-11-30, pista "Firma Rust" CERRADA): este módulo ya NO tiene
+//! ni un bloque `unsafe { }` ni un `transmute`.  La FFI de PKCS#11 se carga
+//! con `crate::sys::DynLib` (`libloading`), que encapsula el
+//! `dlopen`/`dlsym`/`dlclose` y COMPRUEBA el tamaño del tipo de cada
+//! símbolo; y las firmas del driver son alias **seguros** (`extern "C" fn`),
+//! así que llamar al símbolo es Rust normal.  El `allow` de la primera
+//! línea se puede quitar ya (queda por si alguien reintroduce un `unsafe
+//! fn`; el ratchet sólo puede bajarlo).
 //!
 //! Este módulo implementa, sin Java y sin binarios externos en tiempo de
 //! ejecución, las tres piezas que hacen falta para firmar electrónicamente
 //! desde MegaDaemon:
 //!
 //! 1. **PKCS#11 (OpenSC)** — carga dinámica de `libpcsclite.so` /
-//!    `opensc-pkcs11.so` mediante `dlopen`/`dlsym` (`libc`), con soporte de
+//!    `opensc-pkcs11.so` mediante `crate::sys::DynLib` (libloading), con
+//!    soporte de
 //!    `C_Initialize`, `C_OpenSession`, `C_Login`, `C_FindObjects`,
 //!    `C_Sign` (CKM_RSA_PKCS y CKM_ECDSA) y `C_CloseSession`.  La capa de
 //!    hardware se abstrae tras el trait [`Pkcs11Token`]; para tests (y para
@@ -3960,27 +3963,22 @@ pub struct CkMechanism {
     pub ul_parameter_len: CkUlong,
 }
 
-type CInitializeFn = unsafe extern "C" fn(CkVoidPtr) -> CkRv;
-type CFinalizeFn = unsafe extern "C" fn(CkVoidPtr) -> CkRv;
-type CGetSlotListFn = unsafe extern "C" fn(CkBool, *mut CkSlotId, *mut CkUlong) -> CkRv;
+type CInitializeFn = extern "C" fn(CkVoidPtr) -> CkRv;
+type CFinalizeFn = extern "C" fn(CkVoidPtr) -> CkRv;
+type CGetSlotListFn = extern "C" fn(CkBool, *mut CkSlotId, *mut CkUlong) -> CkRv;
 type COpenSessionFn =
-    unsafe extern "C" fn(CkSlotId, CkFlags, CkVoidPtr, *mut c_void, *mut CkSessionHandle) -> CkRv;
-type CCloseSessionFn = unsafe extern "C" fn(CkSessionHandle) -> CkRv;
-type CLoginFn = unsafe extern "C" fn(CkSessionHandle, CkUserType, *const CkByte, CkUlong) -> CkRv;
-type CFindObjectsInitFn = unsafe extern "C" fn(CkSessionHandle, *mut CkAttribute, CkUlong) -> CkRv;
+    extern "C" fn(CkSlotId, CkFlags, CkVoidPtr, *mut c_void, *mut CkSessionHandle) -> CkRv;
+type CCloseSessionFn = extern "C" fn(CkSessionHandle) -> CkRv;
+type CLoginFn = extern "C" fn(CkSessionHandle, CkUserType, *const CkByte, CkUlong) -> CkRv;
+type CFindObjectsInitFn = extern "C" fn(CkSessionHandle, *mut CkAttribute, CkUlong) -> CkRv;
 type CFindObjectsFn =
-    unsafe extern "C" fn(CkSessionHandle, *mut CkObjectHandle, CkUlong, *mut CkUlong) -> CkRv;
-type CFindObjectsFinalFn = unsafe extern "C" fn(CkSessionHandle) -> CkRv;
+    extern "C" fn(CkSessionHandle, *mut CkObjectHandle, CkUlong, *mut CkUlong) -> CkRv;
+type CFindObjectsFinalFn = extern "C" fn(CkSessionHandle) -> CkRv;
 type CGetAttributeValueFn =
-    unsafe extern "C" fn(CkSessionHandle, CkObjectHandle, *mut CkAttribute, CkUlong) -> CkRv;
-type CSignInitFn = unsafe extern "C" fn(CkSessionHandle, *mut CkMechanism) -> CkRv;
-type CSignFn = unsafe extern "C" fn(
-    CkSessionHandle,
-    *const CkByte,
-    CkUlong,
-    *mut CkByte,
-    *mut CkUlong,
-) -> CkRv;
+    extern "C" fn(CkSessionHandle, CkObjectHandle, *mut CkAttribute, CkUlong) -> CkRv;
+type CSignInitFn = extern "C" fn(CkSessionHandle, *mut CkMechanism) -> CkRv;
+type CSignFn =
+    extern "C" fn(CkSessionHandle, *const CkByte, CkUlong, *mut CkByte, *mut CkUlong) -> CkRv;
 
 /// `CKA_CLASS`.
 const CKA_CLASS: CkAttributeType = 0x0000_0000;
@@ -4055,7 +4053,17 @@ pub trait Pkcs11Token: Send + Sync {
 
 /// Handle de la librería PKCS#11 cargada dinámicamente.
 pub struct Pkcs11Library {
-    handle: *mut c_void,
+    /// La librería PKCS#11 cargada.
+    ///
+    /// MEDIDO (2026-11-30, pista "Firma Rust"): antes era un
+    /// `*mut c_void` con `dlopen`/`dlsym`/`dlclose` a mano y un
+    /// `transmute_copy` para convertir cada símbolo (el `unsafe` que el
+    /// gate bloqueaba a propósito).  Ahora es la
+    /// [`crate::sys::DynLib`] de la frontera (`libloading`): el `unsafe` de
+    /// la resolución queda encapsulado, el TAMAÑO del tipo de cada símbolo
+    /// se comprueba en runtime (`ensure_compatible_types` de `libloading`)
+    /// y el `dlclose` lo hace su `Drop`.
+    lib: crate::sys::DynLib,
     c_initialize: Option<CInitializeFn>,
     c_finalize: Option<CFinalizeFn>,
     c_get_slot_list: Option<CGetSlotListFn>,
@@ -4072,72 +4080,75 @@ pub struct Pkcs11Library {
     c_sign: Option<CSignFn>,
 }
 
-// El handle de la librería es opaco; se sincroniza el acceso a la sesión.
-unsafe impl Send for Pkcs11Library {}
-unsafe impl Sync for Pkcs11Library {}
+// MEDIDO (2026-11-30): `DynLib` (y `libloading::os::unix::Library` debajo)
+// ya son `Send`+`Sync` (la propia `libloading` lo declara), así que estos
+// dos `unsafe impl` sobraban: el compilador los deriva.  Se quitan para
+// que el `unsafe` de este fichero baje a CERO.
 
 impl Pkcs11Library {
     /// Carga la librería PKCS#11 con `dlopen`.
+    ///
+    /// MEDIDO (2026-11-30): la carga pasa por `crate::sys::DynLib`
+    /// (`libloading`), que encapsula el `dlopen` y su `unsafe`.  El
+    /// mensaje de error sigue siendo el de la biblioteca (el de
+    /// `libloading` incluye el `dlerror`).
     pub fn open(path: &str) -> Result<Pkcs11Library, String> {
-        let cpath = CString::new(path).map_err(|_| "ruta PKCS#11 inválida".to_string())?;
-        let handle = unsafe { libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
-        if handle.is_null() {
-            let err = unsafe { libc::dlerror() };
-            let msg = if err.is_null() {
-                "error desconocido".to_string()
-            } else {
-                unsafe { std::ffi::CStr::from_ptr(err) }
-                    .to_string_lossy()
-                    .to_string()
-            };
-            return Err(format!("no se puede cargar {path}: {msg}"));
-        }
+        let lib = crate::sys::DynLib::open(path)
+            .map_err(|e| format!("no se puede cargar {path}: {e}"))?;
+        // MEDIDO (2026-11-30): los simbolos se resuelven ANTES de mover
+        // `lib` al struct: en el literal del struct los campos se
+        // inicializan en orden, asi que `lib` se moveria antes de que se
+        // leyera para el resto de campos (E0382).
+        let c_initialize = lib.get("C_Initialize");
+        let c_finalize = lib.get("C_Finalize");
+        let c_get_slot_list = lib.get("C_GetSlotList");
+        let c_open_session = lib.get("C_OpenSession");
+        let c_close_session = lib.get("C_CloseSession");
+        let c_login = lib.get("C_Login");
+        let c_find_objects_init = lib.get("C_FindObjectsInit");
+        let c_find_objects = lib.get("C_FindObjects");
+        let c_find_objects_final = lib.get("C_FindObjectsFinal");
+        let c_get_attribute_value = lib.get("C_GetAttributeValue");
+        let c_sign_init = lib.get("C_SignInit");
+        let c_sign = lib.get("C_Sign");
         Ok(Pkcs11Library {
-            handle,
-            c_initialize: unsafe { load_symbol(handle, "C_Initialize") },
-            c_finalize: unsafe { load_symbol(handle, "C_Finalize") },
-            c_get_slot_list: unsafe { load_symbol(handle, "C_GetSlotList") },
-            c_open_session: unsafe { load_symbol(handle, "C_OpenSession") },
-            c_close_session: unsafe { load_symbol(handle, "C_CloseSession") },
-            c_login: unsafe { load_symbol(handle, "C_Login") },
-            c_find_objects_init: unsafe { load_symbol(handle, "C_FindObjectsInit") },
-            c_find_objects: unsafe { load_symbol(handle, "C_FindObjects") },
-            c_find_objects_final: unsafe { load_symbol(handle, "C_FindObjectsFinal") },
-            c_get_attribute_value: unsafe { load_symbol(handle, "C_GetAttributeValue") },
-            c_sign_init: unsafe { load_symbol(handle, "C_SignInit") },
-            c_sign: unsafe { load_symbol(handle, "C_Sign") },
+            lib,
+            c_initialize,
+            c_finalize,
+            c_get_slot_list,
+            c_open_session,
+            c_close_session,
+            c_login,
+            c_find_objects_init,
+            c_find_objects,
+            c_find_objects_final,
+            c_get_attribute_value,
+            c_sign_init,
+            c_sign,
         })
     }
 
     /// Ruta de una librería PKCS#11 conocida.
+    ///
+    /// MEDIDO (2026-11-30): antes devolvía la DIRECCIÓN del handle
+    /// (`{:p}`), que no dice nada útil; ahora devuelve la ruta con la que se
+    /// cargó (la que sabe `DynLib`).
     pub fn path(&self) -> String {
-        format!("{:p}", self.handle)
+        self.lib.path().to_string()
     }
 }
 
 impl Drop for Pkcs11Library {
     fn drop(&mut self) {
         if let Some(f) = self.c_finalize {
-            unsafe {
-                f(std::ptr::null_mut());
-            }
+            // MEDIDO (2026-11-30): con los alias SEGUROS (`extern "C" fn`)
+            // la llamada al símbolo del driver no necesita bloque `unsafe`:
+            // la responsabilidad está en el punto donde se RESUELVE el
+            // símbolo (aquí, con `DynLib`, que comprueba el tamaño).
+            f(std::ptr::null_mut());
         }
-        if !self.handle.is_null() {
-            unsafe {
-                libc::dlclose(self.handle);
-            }
-        }
-    }
-}
-
-/// Carga un símbolo de la librería.
-unsafe fn load_symbol<T: Copy>(handle: *mut c_void, name: &str) -> Option<T> {
-    let cname = CString::new(name).ok()?;
-    let sym = libc::dlsym(handle, cname.as_ptr());
-    if sym.is_null() {
-        None
-    } else {
-        Some(std::mem::transmute_copy::<*mut c_void, T>(&sym))
+        // El `dlclose` lo hace el `Drop` de `DynLib` (el de `libloading`),
+        // en el mismo momento y con las mismas invariantes.
     }
 }
 

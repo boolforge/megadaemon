@@ -26,6 +26,7 @@
 //! se comparte es la seguridad (`O_NOFOLLOW`) y la durabilidad (`fsync`).
 
 use super::{Error, Result};
+use memmap2::Mmap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
@@ -443,4 +444,32 @@ mod pruebas {
         assert!(!eliminar_si_existe(&f).expect("borrar otra vez"));
         let _ = fs::remove_dir_all(&d);
     }
+}
+
+/// Mapea un fichero en memoria para leerlo **sin copiarlo**.
+///
+/// Devuelve `None` si el fichero está vacío o si el kernel no deja mapearlo
+/// (el llamante cae a leerlo con [`std::fs::read`]).
+///
+/// MEDIDO (2026-11-30): en `memmap2` 0.9 **todas** las funciones de mapeo
+/// son `unsafe fn` (`Mmap::map`, `MmapOptions::map`, …).  Ese `unsafe` vive
+/// AQUÍ, en la frontera, y no en los módulos de LÓGICA que lo usan: antes
+/// `binwalk_die.rs` (análisis de binarios) tenía su propio `unsafe` para el
+/// `mmap` y el gate de `unsafe` lo marcaba como módulo de producto con FFI.
+///
+/// # Contrato
+///
+/// El mapa es de **SOLO LECTURA** y el fichero **no se muta** mientras vive
+/// el mapa (el llamante no expone `&mut File`).
+pub fn mapear_lectura(f: &File) -> Option<Mmap> {
+    // Un fichero vacío no se puede mapear (`Mmap::map` fallaría): es el
+    // caso que el llamante trata como "fichero vacío".
+    if f.metadata().map(|m| m.len()).unwrap_or(0) == 0 {
+        return None;
+    }
+    // SAFETY: `f` es un `File` válido y ABIERTO (el mapa sólo puede existir
+    // mientras el fichero esté abierto); el mapa es de SOLO LECTURA y el
+    // contrato de este módulo exige que el fichero no se mute mientras el
+    // mapa viva.
+    unsafe { Mmap::map(f).ok() }
 }

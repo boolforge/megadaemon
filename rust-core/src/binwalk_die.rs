@@ -761,9 +761,11 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
 
     // Zero-copy mmap via memmap2 (with fallback to Vec read if special proc/fs file)
     let owned_fallback: Vec<u8>;
-    // `Mmap::map` es SEGURO en memmap2 (no necesita `unsafe`): el mapa
-    // apunta a un fichero que Rust mantiene abierto.
-    let mmap_holder: Option<Mmap> = Mmap::map(&file).ok();
+    // MEDIDO (2026-11-30): el `mmap` lo hace la FRONTERA
+    // (`crate::sys::ficheros::mapear_lectura`): en `memmap2` 0.9 todas las
+    // funciones de mapeo son `unsafe fn`, y ese `unsafe` vive en la
+    // frontera, no en este módulo de LÓGICA (que antes lo llevaba dentro).
+    let mmap_holder: Option<Mmap> = crate::sys::ficheros::mapear_lectura(&file);
     let data: &[u8] = if let Some(ref m) = mmap_holder {
         &m[..]
     } else {
