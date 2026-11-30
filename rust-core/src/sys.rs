@@ -58,6 +58,30 @@ pub mod ffi;
 /// usen como `crate::sys::DynLib` (las usaba `npu_bridge.rs`).
 pub use ffi::{set_affinity_cores, DynLib};
 
+/// **Memoria y registros de otro proceso** (`ptrace`).
+///
+/// Vive aquí porque es `unsafe` de verdad (punteros que el kernel valida
+/// contra el ABI del proceso objetivo).  La API de arriba es 100 % segura.
+pub mod proc;
+
+/// **Semántica de ficheros del crate**: `O_EXCL`/`O_NOFOLLOW`/`O_CLOEXEC`,
+/// modo 0600, escritura atómica y errores tipados.
+///
+/// Una sola fuente de verdad para todo el crate: nadie abre un fichero
+/// "a su manera".
+pub mod ficheros;
+
+pub use ficheros::{
+    abrir_para_escribir_sin_seguir, abrir_sin_seguir_enlaces, crear_directorio_privado,
+    crear_exclusivo, crear_exclusivo_privado, eliminar_si_existe, endurecer_fichero,
+    es_enlace_simbolico, escribir_atomico, escribir_atomico_con_modo, existe, leer_texto_con_tope,
+    sincronizar,
+};
+/// Reexportados para que se usen como `crate::sys::{Memoria, ViaMemoria, …}`.
+pub use proc::{
+    escribir_registros, esperar_parado, leer_registros, Memoria, Registros, ViaMemoria,
+};
+
 // MEDIDO (2026-11-30, unificacion del root): aqui ya NO vive el envoltorio
 // de zstd.  La FFI (`dlopen`/`dlsym` de `libzstd`, 10 bloques `unsafe`) se
 // elimino: el crate `zstd` (0.13) ya es dependencia normal de
@@ -93,6 +117,21 @@ pub enum Error {
     Ip {
         /// La IP que se pasó.
         texto: String,
+    },
+    /// La ruta es un enlace simbólico: **no** se sigue nunca.
+    ///
+    /// MEDIDO (2026-11-30): el kernel reporta este caso de dos formas
+    /// distintas según la llamada (`EEXIST` al crear con `O_EXCL`, `ELOOP` al
+    /// abrir con `O_NOFOLLOW`).  Aquí se **unifica**: quien llama recibe
+    /// siempre el mismo diagnóstico, sea cual sea la syscall.
+    Inseguro {
+        /// Por qué se considera insegura la ruta.
+        motivo: String,
+    },
+    /// El contenido leído no es UTF-8 válido.
+    NoUtf8 {
+        /// La ruta del fichero leído.
+        ruta: String,
     },
 }
 
@@ -131,6 +170,12 @@ impl fmt::Display for Error {
             }
             Error::Ip { texto } => {
                 write!(f, "IP invalida: {texto:?}")
+            }
+            Error::Inseguro { motivo } => {
+                write!(f, "ruta insegura: {motivo}")
+            }
+            Error::NoUtf8 { ruta } => {
+                write!(f, "{ruta}: el contenido no es UTF-8 valido")
             }
         }
     }
@@ -741,6 +786,52 @@ pub fn ptrace(peticion: i32, pid: i32, direccion: u64, datos: u64) -> Result<i64
         return Err(Error::sys("ptrace"));
     }
     Ok(rc as i64)
+}
+
+/// Puntero al `errno` del hilo.
+///
+/// MEDIDO (2026-11-30): Android (bionic) expone `__errno`; glibc y musl,
+/// `__errno_location`.  Usar el equivocado rompe la compilación en el móvil
+/// (el CI compila para glibc, el móvil corre con bionic).
+fn errno_del_hilo() -> *mut libc::c_int {
+    #[cfg(target_os = "android")]
+    {
+        // Safety: `__errno` devuelve el puntero válido y alineado al `errno`
+        // del hilo (siempre lo es en Linux/Android).
+        unsafe { libc::__errno() }
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        // Safety: `__errno_location` devuelve el puntero válido y alineado al
+        // `errno` del hilo (siempre lo es en Linux/Android).
+        unsafe { libc::__errno_location() }
+    }
+}
+
+/// `ptrace` que **no** confunde un `-1` legítimo con un error.
+///
+/// `PTRACE_PEEKDATA` devuelve el valor leído, y ese valor **puede ser `-1`**
+/// ⇒ el único indicador de error real es `errno`.  Esta función pone `errno`
+/// a 0 antes de la llamada y lo devuelve después.
+///
+/// Devuelve `(valor, errno)`: `errno == 0` ⇒ la llamada fue buena.
+pub fn ptrace_con_errno(peticion: i32, pid: i32, direccion: u64, datos: u64) -> Result<(i64, i32)> {
+    // Pone `errno` a 0 para distinguir "el valor fue -1" de "falló".
+    // Safety: `errno_del_hilo` devuelve un puntero válido y alineado.
+    unsafe { *errno_del_hilo() = 0 };
+    // Safety: `ptrace` recibe escalares (el kernel los traduce); la API no
+    // expone punteros, así que no hay direcciones de memoria que validar.
+    let rc = unsafe {
+        libc::ptrace(
+            peticion as libc::c_int,
+            pid as libc::pid_t,
+            direccion as *mut libc::c_void,
+            datos as *mut libc::c_void,
+        )
+    };
+    // Safety: lee el `errno` del hilo (mismo puntero que arriba).
+    let errno = unsafe { *errno_del_hilo() };
+    Ok((rc as i64, errno))
 }
 
 /// Espera a un hijo: `None` si sigue vivo (con `no_bloqueante`).
