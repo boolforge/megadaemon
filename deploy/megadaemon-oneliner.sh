@@ -232,9 +232,13 @@ esac
 # (/system/bin) y no hay curl ni wget, aunque Termux los tenga => el
 # instalador se quedaba SIN descargador y no podia actualizar el binario.
 # Se anade el bin de Termux al PATH antes de buscar.
-for _d in /data/data/com.termux/files/usr/bin; do
+# MEDIDO (2026-11-30, movil): el PATH del shell root puede no llevar
+# /system/bin, y entonces se usan las herramientas de TERMUX (que en
+# /data/adb fallan).  Se ponen AMBAS, con las de Android primero: el
+# restaurador SI mide el disco con /system/bin/df y le va bien.
+for _d in /system/bin /data/data/com.termux/files/usr/bin; do
   if [ -d "$_d" ]; then
-    case ":$PATH:" in *":$_d:"*) ;; *) PATH="$PATH:$_d" ;; esac
+    case ":$PATH:" in *":$_d:"*) ;; *) PATH="$_d:$PATH" ;; esac
   fi
 done
 export PATH
@@ -317,6 +321,14 @@ r() {
   else
     sh -c "$1"
   fi
+  _rc=$?
+  # MEDIDO (2026-11-30, movil): hubo fallos SIN NINGUN ERROR visible (ni una
+  # linea de `tar`), asi que no se podia saber que habia pasado.  Con
+  # MD_TRACE=1 se ve cada llamada, su rc y su salida.
+  if [ "${MD_TRACE:-0}" = "1" ]; then
+    printf '[r rc=%s] %s\n' "$_rc" "$1" >&2
+  fi
+  return "$_rc"
 }
 
 # --- preguntas y ejecuciones sobre rutas de ROOT ---------------------------
@@ -1174,15 +1186,36 @@ espacio_libre_mb() {
   # quedaba con el binario viejo.  Ahora se toma la PRIMERA linea de DATOS de
   # df (4+ campos y $4 numerico) y NUNCA la ultima; y si no se puede leer,
   # se DICE lo que devolvio df (para no tener que adivinar).
-  _out=$(r "df -k '$PREFIX' 2>/dev/null")
+  # MEDIDO (2026-11-30, movil): `df` via `sh -c` (y tambien via `eval`)
+  # devolvia VACIO en el movil y no decia POR QUE.  Ahora:
+  #   * seCaptura el stderr tambien (asi se ve el error real de `df`);
+  #   * se prueban varias formas (con la ruta, sin ella, y `df -k .`).
+  # MEDIDO (2026-11-30, movil): via `r` el df salia VACIO; DIRECTO (el
+  # patron exacto del restaurador, que en el movil mide 28.612 MB) funciona.
+  # Por eso se pregunta DIRECTO primero.
+  _raw=$(df -k "$PREFIX" 2>&1)
+  _out=$_raw
   e_kb=$(printf '%s\n' "$_out" | awk 'NF >= 6 && $5 ~ /%$/ && $6 ~ /^\// && $4 ~ /^[0-9]+$/ {print $4; exit}')
+  if [ -z "$e_kb" ]; then
+    _raw=$(r "df -k '$PREFIX'" 2>&1)
+    e_kb=$(printf '%s\n' "$_raw" | awk 'NF >= 6 && $5 ~ /%$/ && $6 ~ /^\// && $4 ~ /^[0-9]+$/ {print $4; exit}')
+    [ -n "$e_kb" ] && _out=$_raw
+  fi
+  if [ -z "$e_kb" ]; then
+    # Sin la ruta (a veces el punto de montaje no es el que se pidio).
+    _raw2=$(df -k 2>&1)
+    e_kb=$(printf '%s\n' "$_raw2" | awk 'NF >= 6 && $5 ~ /%$/ && $4 ~ /^[0-9]+$/ {print $4; exit}')
+    [ -n "$e_kb" ] && _out=$_raw2
+  fi
   case "$e_kb" in
     ''|*[!0-9]*)
       # MEDIDO (2026-11-29, movil): aqui devolvia 0 MB y el instalador se
       # negaba a instalar con 32 GB de verdad.  Ahora se distingue "NO SE PUDO
       # MEDIR" (vacio) de "0 MB de verdad" (0): lo que no se puede medir NO
       # bloquea la instalacion (que sea el `tar` quien diga la verdad).
-      warn "  (no se pudo MEDIR el espacio de $PREFIX; df dio: $(printf '%s' "$_out" | tr '\n' '|' | cut -c1-120))"
+      warn "  (no se pudo MEDIR el espacio de $PREFIX)"
+      warn "     df dio: $(printf '%s' "$_out" | tr '\n' '|' | cut -c1-200)"
+      warn "     df (sin ruta) dio: $(printf '%s' "$_raw2" | tr '\n' '|' | cut -c1-200)"
       echo ""; return ;;
   esac
   echo $(( e_kb / 1024 ))
@@ -1494,6 +1527,22 @@ instalar() {
     fi
   fi
 
+  # --- prueba de escritura en el prefijo (MEDIDO 2026-11-30) ---------------
+  # En el movil el `df` sobre /data/adb salia VACIO y el `tar` no extraia:
+  # todo lo que TOCA /data/adb fallaba mientras que lo demas (curl,
+  # sha256sum, mktemp, wc) funcionaba.  Aqui se comprueba de forma DIRECTA si
+  # este shell puede escribir en el prefijo (y si puede con `r`), para no
+  # tener que adivinar por que.
+  _pw="$PREFIX/.prueba.$$"
+  if echo ok > "$_pw" 2>/dev/null; then _pw_dir="si"; else _pw_dir="NO"; fi
+  rm -f "$_pw" 2>/dev/null
+  _pw_r="?"
+  if r "echo ok > '$_pw'" >/dev/null 2>&1; then _pw_r="si"; else _pw_r="NO"; fi
+  rm -f "$_pw" 2>/dev/null
+  say "  (prueba) escribir en $PREFIX: directo=$_pw_dir · via r=$_pw_r · uid=$(id -u)"
+  say "  (prueba) PATH=$PATH"
+  say "  (prueba) df=$(command -v df 2>/dev/null) · tar=$(command -v tar 2>/dev/null) · cp=$(command -v cp 2>/dev/null) · gzip=$(command -v gzip 2>/dev/null)"
+
   say "=== 1/8 resolviendo el release ==="
   if ! resolver_release; then
     informe_add_txt "resultado" "no se pudo resolver el release"
@@ -1633,17 +1682,50 @@ instalar() {
   BACKUP=""
   if existe "$DAEMON"; then
     BACKUP="$PREFIX/megadaemon-core.prev"
-    r "cp -f '$DAEMON' '$BACKUP'" >/dev/null 2>&1 && say "respaldo del binario actual: $BACKUP"
+    # MEDIDO (2026-11-30, movil): este `cp` (via `sh -c`) no hacia nada y no
+    # decia error.  Ahora se prueban las dos formas y, si ninguna funciona,
+    # se DICE (no es fatal: el respaldo es una comodidad, no un requisito).
+    if cp -f "$DAEMON" "$BACKUP" 2>/dev/null; then
+      say "respaldo del binario actual: $BACKUP"
+    elif r "cp -f '$DAEMON' '$BACKUP'" >/dev/null 2>&1; then
+      say "respaldo del binario actual: $BACKUP"
+    else
+      warn "  no se pudo hacer el respaldo del binario actual (sigue adelante)"
+    fi
   fi
 
   STAGE="$PREFIX/.stage.$$"
-  r "rm -rf '$STAGE' && mkdir -p '$STAGE'" >/dev/null
+  # MEDIDO (2026-11-30, movil): `tar -xzf` fallaba SIN NINGUN ERROR (ni una
+  # linea de tar), asi que no se podia saber por que.  Ahora se prueban
+  # varias formas y se DICE el error REAL de cada una.
+  _err=""
+  _ok=0
+  for _est in "directo" "via r" "android" "busybox" "gzip|tar"; do
+    rm -rf "$STAGE" 2>/dev/null
+    mkdir -p "$STAGE" 2>/dev/null
+    case "$_est" in
+      "directo") _o=$(tar -xzf "$TAR" -C "$STAGE" 2>&1) ;;
+      "via r")   _o=$(r "tar -xzf '$TAR' -C '$STAGE'" 2>&1) ;;
+      "android") _o=$(/system/bin/tar -xzf "$TAR" -C "$STAGE" 2>&1) ;;
+      "busybox") _o=$(busybox tar -xzf "$TAR" -C "$STAGE" 2>&1) ;;
+      *)         _o=$(gzip -dc "$TAR" 2>/dev/null | tar -x -C "$STAGE" 2>&1) ;;
+    esac
+    if [ $? -eq 0 ] && [ -n "$(ls -A "$STAGE" 2>/dev/null)" ]; then
+      _ok=1
+      say "  bundle extraido ($_est)"
+      break
+    fi
+    _err="$_err
+    $_est: $(printf '%s' "$_o" | tr '\n' '|' | cut -c1-200)"
+  done
   # Si el bundle no se extrae, NO se toca nada y se aborta: el peor resultado
   # posible es "móvil sin daemon + dice que lo instaló".
-  if ! r "tar -xzf '$TAR' -C '$STAGE'"; then
+  if [ "$_ok" != "1" ]; then
     r "rm -rf '$STAGE'" >/dev/null 2>&1
     informe_paso "extraer" false "tar"
     informe_cierra
+    warn "  TODOS los intentos de extraccion fallaron:"
+    printf '%s\n' "$_err" | sed 's/^/    /'
     die "no se pudo extraer el bundle (tar) => no instalo nada"
   fi
 

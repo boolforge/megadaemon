@@ -843,3 +843,57 @@ mktemp, wc) sí.
 
 Con el `r()` viejo, `caso_b_40` falla con las 2 aserciones; con el arreglo,
 0.
+
+## 16. La 6ª vuelta: de adivinar a MEDIR (2026-11-30)
+
+El jefe repitió el comando único y la instalación volvió a fallar **igual**,
+aunque el one-liner ya era el nuevo (89.778 B). El log del jefe:
+
+```
+[06:38:23] AVISO:   (no se pudo MEDIR el espacio de /data/adb/megadaemon; df dio: )
+[06:38:27] bundle: 13643912 B
+[06:38:29] sha256: VERIFICADO por valor
+[06:38:31] ERROR: no se pudo extraer el bundle (tar) => no instalo nada
+```
+
+Tres cosas que JUNTAS cuentan la historia:
+
+| Qué | Cómo se ejecuta | Resultado |
+|---|---|---|
+| `df` de `/data/adb/megadaemon` | dentro de `r()` | **vacío** (y sin decir por qué) |
+| `sha256sum` | **directo** | **verificado** |
+| `tar -xzf` | dentro de `r()` | **falla sin decir nada** |
+
+Y el dato que faltaba: **el restaurador, en el mismo segundo, mide 28.612 MB
+con un `df` DIRECTO sobre el mismo path**.
+
+⇒ Todo lo que pasa por `r()` falla; lo que va directo funciona. Pero el
+`df` directo del restaurador y el `df` directo del one-liner deberían ser lo
+mismo... salvo que **el entorno del one-liner no es el mismo** (PATH, uid,
+namespace).
+
+### 16.1 Qué se hace ahora (MEDIDO 2026-11-30)
+
+1. **Se deja de adivinar**: el one-liner **DICE** su entorno y su capacidad
+   antes de instalar:
+   * `(prueba) escribir en $PREFIX: directo=si|NO · via r=si|NO · uid=0`
+   * `(prueba) PATH=…`
+   * `(prueba) df=… · tar=… · cp=… · gzip=…`
+2. **Los errores ya no se tragan**: el `df` se pide con su stderr, y si no
+   se puede medir se imprime **literalmente lo que devolvió** (con su
+   error); la extracción imprime **el error real de cada intento**.
+3. **Cadena de estrategias** (la que el restaurador demuestra que funciona
+   va primera):
+   * `df`: **directo** → vía `r` → `df -k` sin ruta.
+   * `tar`: **directo** → vía `r` → `/system/bin/tar` → `busybox tar` →
+     `gzip -dc | tar -x`.
+   * El respaldo del binario: `cp` directo → vía `r` → aviso (no es fatal).
+4. **El PATH** lleva `/system/bin` **primero** (las herramientas de Android),
+   por si el shell root venía sin él y usaba las de Termux.
+
+### 16.2 Por qué importa
+
+Tres vueltas seguidas fallando "igual" significan que **faltaba el
+diagnóstico**, no el arreglo: sin ver el error real no se puede saber si es
+el path, el uid, el binario o el namespace. Con la prueba de escritura y el
+PATH impresos, la próxima vuelta trae **datos**, no conjeturas.
