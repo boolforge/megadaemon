@@ -110,3 +110,4 @@ tools/verificar-arm64.sh|135|queda|infraestructura del CI (no se instala en el m
 tools/verificar-movil-dentro.sh|523|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/verificar-movil.sh|69|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/verify_canal.sh|228|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/check-nativo.sh|114|queda|gate de nativizacion (este script).
