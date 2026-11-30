@@ -52,3 +52,14 @@ if ! out="$(python3 tools/check-arnes.py 2>&1)"; then
   exit 1
 fi
 printf '%s\n' "$out" | tail -2
+
+# MEDIDO (2026-11-30): el objetivo es "nativizar al maximo posible, al 100%".
+# Este gate mide cuantas lineas de shell quedan por nativizar y prohibe que
+# el shell CREZCA (ratchet). Vive aqui para que corra en el job `sintaxis`,
+# que dura segundos: el shell no puede volver a colarse sin que el CI lo vea.
+if ! out="$(bash tools/check-nativo.sh 2>&1)"; then
+  printf '%s\n' "$out"
+  echo "NATIVIZACION ROTA - no compiles todavia"
+  exit 1
+fi
+printf '%s\n' "$out"

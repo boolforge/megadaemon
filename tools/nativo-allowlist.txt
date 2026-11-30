@@ -1,0 +1,112 @@
+# Lista blanca de shell + medidor de nativización (la usa tools/check-nativo.sh).
+#
+# Formato:  ruta|max_lineas|estado|motivo
+#   estado = queda     -> irreducible (portón, módulo Magisk, banco o infra del CI)
+#   estado = pendiente -> PRODUCTO: tiene que pasar a nativo. El gate NO le
+#                          deja CRECER (ratchet): cada fase baja su techo.
+#
+# Cuando un fichero "pendiente" se nativiza: se borra del repo y se quita de
+# aquí (el gate avisa de los que sobran). El medidor imprime el %.
+deploy/91-adb-tcp.sh|89|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/97-megadaemon-keeper.sh|422|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/98-cloudflared.sh|460|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/99-megadaemon.sh|1927|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/antigravity-task-runner.sh|255|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/antigravity-task-supervisor.sh|229|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/auto-update.sh|169|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/backup_phone.sh|192|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/bootstrap-movil.sh|145|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/bootstrap_megadaemon.sh|239|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/build-arm64.sh|44|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/deploy-arm64.sh|112|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/drive_stream_acceptance.sh|105|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/fix-entorno.sh|13|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/fix-movil.sh|403|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/instalador-megadaemon.sh|802|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/install-phone.sh|379|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/install_pending_arm64.sh|77|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/magisk-mitm-sqlite/customize.sh|23|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
+deploy/magisk-mitm-sqlite/mitm-sqlite.sh|251|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
+deploy/magisk-mitm-sqlite/post-fs-data.sh|15|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
+deploy/magisk-mitm-sqlite/service.sh|38|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
+deploy/magisk-mitm-sqlite/uninstall.sh|25|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
+deploy/magisk_csc_recording/post-fs-data.sh|30|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
+deploy/mdo.sh|185|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/megadaemon-connect.sh|92|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/megadaemon-oneliner.sh|2606|queda|PORTON: es lo PRIMERO que corre en el movil (aun no hay binario). Irreducible; su logica migra al binario nativo.
+deploy/migrate_to_un1ca.sh|190|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/patch_csc_recording.sh|36|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/phone-recover-from-pc.sh|291|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/phone-recover.sh|497|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/phone_finalize.sh|261|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/phone_push_arm64.sh|101|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/recover_channels.sh|113|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/relay-pc.sh|304|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/repatch_csc_disclaimer.sh|11|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/rom_migrate.sh|329|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/tunnel-watchdog.sh|528|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/acceptance_release.sh|109|queda|infraestructura del CI (no se instala en el movil).
+tools/agente-entrega.sh|30|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/agy_harness/launch_ls.sh|175|queda|arnes/fixture de desarrollo (no se instala en el movil).
+tools/agy_install_token.sh|102|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/build-mddoctor.sh|101|queda|infraestructura del CI (no se instala en el movil).
+tools/build-queue.sh|118|queda|infraestructura del CI (no se instala en el movil).
+tools/build.sh|71|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/build_arm64_md_backup.sh|24|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/check-sintaxis.sh|65|queda|infraestructura del CI (no se instala en el movil).
+tools/ci-suite.sh|183|queda|infraestructura del CI (no se instala en el movil).
+tools/compilar-demangle-rust.sh|58|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/completar_subida_movil.sh|159|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/construir-bundle.sh|154|queda|infraestructura del CI (no se instala en el movil).
+tools/crear-movil-autocontenido.sh|113|queda|infraestructura del CI (no se instala en el movil).
+tools/diagnostico-movil.sh|50|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/estado-movil.sh|64|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/estado.sh|133|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/extraer-ghidra-script.sh|27|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/git-commit-retry.sh|15|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/guardia-compilacion.sh|110|queda|infraestructura del CI (no se instala en el movil).
+tools/kernel_backup_drive.sh|113|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/levantar_instancia.sh|169|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/limpieza-emergencia-movil.sh|42|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/md-board.sh|32|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/md-recordings.sh|129|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/md-repair-entorno.sh|517|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/md-telecom.sh|34|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/md_backup_prueba.sh|145|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/md_backup_prueba_launch.sh|22|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/md_mcp.sh|127|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/mdmcp.sh|90|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/megadaemon-movil.sh|1027|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/megadaemon_local_doctor.sh|218|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/mitm-sqlite.sh|18|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/nh_backup_phone.sh|85|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/phone_mcp.sh|63|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/proto-regen/regenerar.sh|116|queda|arnes/fixture de desarrollo (no se instala en el movil).
+tools/re-claude-code.sh|51|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/reconstruir.sh|160|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/recuperar-en-movil.sh|607|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/recuperar-movil-v2.sh|276|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/recuperar-movil.sh|261|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/regenerar-go/decomp-ghidra-pclntab.sh|42|queda|arnes/fixture de desarrollo (no se instala en el movil).
+tools/renovar-drive.sh|429|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/restaurar-movil.sh|548|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/sincronizar-key.sh|55|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/store_fixtures/store_manager_fixture.sh|45|queda|arnes/fixture de desarrollo (no se instala en el movil).
+tools/subir_binario_movil.sh|124|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/swift_drive_pull.sh|99|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/swift_extract.sh|144|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/test-energia.sh|99|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/test-mddoctor.sh|100|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-oneliner-casos-0.sh|497|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-oneliner-casos-a.sh|555|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-oneliner-casos-b.sh|944|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-oneliner-casos-c.sh|745|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-oneliner-casos-d.sh|271|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-oneliner-casos-e.sh|632|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-oneliner-casos-h.sh|255|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-oneliner.sh|1091|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-renovar-drive.sh|490|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/verificar-arm64.sh|135|queda|infraestructura del CI (no se instala en el movil).
+tools/verificar-movil-dentro.sh|523|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/verificar-movil.sh|69|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/verify_canal.sh|228|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
