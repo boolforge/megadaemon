@@ -84,7 +84,7 @@ fn puede_instalar() -> bool {
     use std::os::unix::fs::PermissionsExt;
     let modo = meta.permissions().mode();
     // root (uid 0) escribe en cualquier sitio
-    unsafe { libc::geteuid() == 0 || (modo & 0o200 != 0 && modo & 0o002 != 0) }
+    crate::sys::es_root() || (modo & 0o200 != 0 && modo & 0o002 != 0)
 }
 
 /// Instala el watchdog en `/data/adb/service.d/`.

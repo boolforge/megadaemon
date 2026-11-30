@@ -1778,8 +1778,9 @@ impl Sistema for SistemaReal {
         if pid <= 0 {
             return false;
         }
-        // SAFETY: `kill` con pid > 0 sólo manda la señal.
-        unsafe { libc::kill(pid, sig) == 0 }
+        // La señal la manda la frontera de sistema (`sys`): es el único
+        // módulo del crate que toca `unsafe`.
+        crate::sys::enviar_senal(pid, sig)
     }
 
     fn leer(&self, ruta: &str) -> Option<String> {

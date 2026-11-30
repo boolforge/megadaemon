@@ -702,16 +702,8 @@ pub fn write_report(path: &Path, report: &RawReport) -> Result<(), String> {
 /// En el móvil `/` es la partición de sistema (sólo lectura): para el
 /// volcado raw lo que importa es el sitio donde vive `/data`.
 pub fn free_space(path: &str) -> u64 {
-    let c = match std::ffi::CString::new(path) {
-        Ok(c) => c,
-        Err(_) => return 0,
-    };
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    let rc = unsafe { libc::statvfs(c.as_ptr(), &mut st) };
-    if rc != 0 {
-        return 0;
-    }
-    (st.f_bavail as u64).saturating_mul(st.f_frsize as u64)
+    // La llamada al sistema (statvfs) vive en la frontera común del crate.
+    crate::sys::espacio_libre(std::path::Path::new(path)).unwrap_or(0)
 }
 
 #[cfg(test)]

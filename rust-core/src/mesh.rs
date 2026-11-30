@@ -1750,11 +1750,12 @@ impl BoardLock {
             {
                 Ok(file) => {
                     #[cfg(unix)]
-                    unsafe {
+                    {
                         // `flock` sobre el fichero recién creado: refuerza el
                         // `O_EXCL` (evita el robo del lock si el fichero se
-                        // borra por error y otro lo recrea).
-                        libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB);
+                        // borra por error y otro lo recrea).  La llamada la
+                        // hace la frontera común del crate (`crate::sys`).
+                        let _ = crate::sys::bloquear_exclusivo_no_bloqueante(&file);
                     }
                     return Ok(BoardLock {
                         path: lock_path,
@@ -1790,9 +1791,7 @@ impl Drop for BoardLock {
     fn drop(&mut self) {
         #[cfg(unix)]
         if let Some(f) = &self.file {
-            unsafe {
-                libc::flock(f.as_raw_fd(), libc::LOCK_UN);
-            }
+            crate::sys::desbloquear(f);
         }
         self.file = None;
         let _ = fs::remove_file(&self.path);
@@ -1823,12 +1822,14 @@ fn break_stale_lock(path: &Path) -> bool {
     {
         match OpenOptions::new().read(true).write(true).open(path) {
             Ok(f) => {
-                let rc = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
-                if rc == 0 {
-                    unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_UN) };
-                    true
-                } else {
-                    false
+                // La frontera común decide si el lock está libre; si lo
+                // está, se toma y se suelta enseguida (probando el candado).
+                match crate::sys::bloquear_exclusivo_no_bloqueante(&f) {
+                    Ok(true) => {
+                        crate::sys::desbloquear(&f);
+                        true
+                    }
+                    _ => false,
                 }
             }
             Err(_) => false,

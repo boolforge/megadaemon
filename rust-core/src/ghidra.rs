@@ -556,10 +556,7 @@ pub fn run_with_timeout(
 #[cfg(unix)]
 fn kill_group(pid: i32) {
     // killing al grupo entero evita javas huérfanas.
-    unsafe {
-        libc::kill(-pid, libc::SIGKILL);
-        libc::kill(pid, libc::SIGKILL);
-    }
+    crate::sys::matar_grupo(pid);
 }
 
 #[cfg(not(unix))]

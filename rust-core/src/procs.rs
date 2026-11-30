@@ -126,8 +126,9 @@ pub fn senal(pid: i32, sig: i32) -> bool {
     if pid <= 0 {
         return false;
     }
-    // SAFETY: `kill` con pid > 0 sólo manda la señal al proceso indicado.
-    unsafe { libc::kill(pid, sig) == 0 }
+    // La señal la manda la frontera de sistema (`sys`): es el único módulo
+    // del crate que toca `unsafe`.
+    crate::sys::enviar_senal(pid, sig)
 }
 
 /// ¿Está vivo el proceso?

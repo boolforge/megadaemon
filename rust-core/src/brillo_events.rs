@@ -241,12 +241,10 @@ pub fn asegurar_fifo() -> bool {
     if let Some(dir) = p.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let c = match std::ffi::CString::new(RUTA_FIFO) {
-        Ok(c) => c,
-        Err(_) => return false,
-    };
-    // 0o666: el shim puede ser otro usuario; el contenido no lleva secretos.
-    unsafe { libc::mkfifo(c.as_ptr(), 0o666) == 0 }
+    // El FIFO lo crea la frontera común del crate (`crate::sys`): allí vive
+    // el único `unsafe`.  0o666: el shim puede ser otro usuario; el
+    // contenido no lleva secretos.
+    crate::sys::crear_fifo(p).is_ok()
 }
 
 /// Escribe el latido (para el diagnóstico del arranque en frío).
@@ -323,17 +321,23 @@ where
 
     // El fd se abre AQUI (no en el hilo) para poder decir si inotify sirve:
     // si no, el llamador cae al sondeo y el brillo no se queda sin vigilar.
-    let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
-    let inotify_ok = fd >= 0 && registrar_watches(fd);
+    // La apertura la hace la frontera común del crate (`crate::sys`): allí
+    // vive el único `unsafe` del crate.
+    let inotify = crate::sys::Inotify::new().ok();
+    let inotify_ok = match &inotify {
+        Some(i) => registrar_watches(i),
+        None => false,
+    };
     if !inotify_ok {
         CONTADORES.errores.fetch_add(1, Ordering::Relaxed);
     }
 
     let manejador_inotify = on_event.clone();
     let hilo_inotify = if inotify_ok {
+        let Some(inotify) = inotify else { false };
         std::thread::Builder::new()
             .name("brillo-inotify".into())
-            .spawn(move || bucle_inotify(fd, manejador_inotify))
+            .spawn(move || bucle_inotify(inotify, manejador_inotify))
             .is_ok()
     } else {
         false
@@ -377,21 +381,14 @@ impl Arranque {
 }
 
 /// Registra los watches de inotify (los directorios de los ficheros vigilados).
-fn registrar_watches(fd: i32) -> bool {
+fn registrar_watches(inotify: &crate::sys::Inotify) -> bool {
     let mut alguno = false;
     for f in FICHEROS_VIGILADOS {
         let p = std::path::Path::new(f);
         let Some(dir) = p.parent() else {
             continue;
         };
-        let c = std::ffi::CString::new(dir.to_string_lossy().to_string()).unwrap_or_default();
-        let wd = unsafe {
-            libc::inotify_add_watch(
-                fd,
-                c.as_ptr(),
-                libc::IN_MOVED_TO | libc::IN_CREATE | libc::IN_CLOSE_WRITE | libc::IN_MODIFY,
-            )
-        };
+        let wd = inotify.add_watch(dir, crate::sys::mascara_inotify());
         if wd >= 0 {
             alguno = true;
         }
@@ -407,7 +404,7 @@ pub fn parar() {
 }
 
 /// Bucle de inotify: bloquea en `read()` hasta que hay un evento.
-fn bucle_inotify<F>(fd: i32, on_event: F)
+fn bucle_inotify<F>(inotify: crate::sys::Inotify, on_event: F)
 where
     F: Fn(Evento) + Send + 'static,
 {
@@ -431,55 +428,41 @@ where
         }
     }
     CONTADORES.vivo.store(true, Ordering::Relaxed);
-    let mut buf = vec![0u8; 8192];
-    let tam_evento = std::mem::size_of::<libc::inotify_event>();
     loop {
         if PARAR.load(Ordering::Relaxed) {
             break;
         }
-        let n = unsafe { libc::read(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len()) };
-        if n <= 0 {
-            if n < 0 {
+        // La espera tiene TIEMPO LÍMITE (500 ms): el hilo puede parar rápido
+        // y nunca se queda bloqueado para siempre.  Antes era un `read`
+        // bloqueante sin límite.
+        let eventos = match inotify.read_events(500) {
+            Ok(evs) => evs,
+            Err(_) => {
                 CONTADORES.errores.fetch_add(1, Ordering::Relaxed);
+                break;
             }
-            break;
-        }
-        let total = n as usize;
-        let mut off = 0usize;
-        while off + tam_evento <= total {
-            let (len, nombre_off) = unsafe {
-                let ev = &*(buf.as_ptr().add(off) as *const libc::inotify_event);
-                (ev.len as usize, off + tam_evento)
-            };
-            if len > 0 && nombre_off + len <= total {
-                let bruto = &buf[nombre_off..nombre_off + len];
-                let nombre = String::from_utf8_lossy(bruto)
-                    .trim_end_matches('\0')
-                    .trim()
-                    .to_string();
-                if !nombre.is_empty() && dirs.iter().any(|(_, n)| n.contains(&nombre)) {
-                    let clave = FICHEROS_VIGILADOS
-                        .iter()
-                        .find(|f| f.ends_with(&nombre))
-                        .map(|f| f.to_string())
-                        .unwrap_or(nombre);
-                    CONTADORES.inotify.fetch_add(1, Ordering::Relaxed);
-                    CONTADORES.ultimo_ts.store(ahora(), Ordering::Relaxed);
-                    on_event(Evento {
-                        ts: ahora(),
-                        fuente: "inotify",
-                        clave,
-                        valor: None,
-                    });
-                }
+        };
+        for ev in eventos {
+            let nombre = ev.nombre.trim_end_matches('\0').trim().to_string();
+            if !nombre.is_empty() && dirs.iter().any(|(_, n)| n.contains(&nombre)) {
+                let clave = FICHEROS_VIGILADOS
+                    .iter()
+                    .find(|f| f.ends_with(&nombre))
+                    .map(|f| f.to_string())
+                    .unwrap_or(nombre);
+                CONTADORES.inotify.fetch_add(1, Ordering::Relaxed);
+                CONTADORES.ultimo_ts.store(ahora(), Ordering::Relaxed);
+                on_event(Evento {
+                    ts: ahora(),
+                    fuente: "inotify",
+                    clave,
+                    valor: None,
+                });
             }
-            off = nombre_off + len;
         }
-    }
-    unsafe {
-        libc::close(fd);
     }
     // Si el hilo muere, `vivo` queda a false y el supervisor lo rearranca.
+    // (El fd lo cierra el `Drop` de la frontera.)
     CONTADORES.vivo.store(false, Ordering::Relaxed);
 }
 
@@ -489,18 +472,16 @@ where
     F: Fn(Evento) + Send + 'static,
 {
     let _ = asegurar_fifo();
-    let c = std::ffi::CString::new(RUTA_FIFO).unwrap_or_default();
     // O_RDWR: al mantener nosotros el extremo de escritura, el FIFO no da
-    // EOF cuando el shim cierra ⇒ `read` bloquea sin perder eventos.
-    let fd = unsafe { libc::open(c.as_ptr(), libc::O_RDWR | libc::O_NONBLOCK) };
-    if fd < 0 {
-        CONTADORES.errores.fetch_add(1, Ordering::Relaxed);
-        return;
-    }
-    unsafe {
-        libc::fcntl(fd, libc::F_SETFL, 0);
-    }
-    let mut fichero = unsafe { std::fs::File::from_raw_fd(fd) };
+    // EOF cuando el shim cierra ⇒ `read` bloquea sin perder eventos.  La
+    // apertura la hace la frontera común del crate (`crate::sys`).
+    let mut fichero = match crate::sys::abrir_fifo_bloqueante(std::path::Path::new(RUTA_FIFO)) {
+        Ok(f) => f,
+        Err(_) => {
+            CONTADORES.errores.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+    };
     let mut resto = String::new();
     loop {
         if PARAR.load(Ordering::Relaxed) {

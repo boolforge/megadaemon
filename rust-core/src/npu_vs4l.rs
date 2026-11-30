@@ -179,10 +179,14 @@ pub fn errno_name(e: i32) -> &'static str {
 /// El `arg` viaja como variádico y **siempre es un puntero** (`*mut c_void`),
 /// que es lo que el prototipo C espera; en el sondeo real es `NULL` a
 /// propósito, para que el driver responda con el tamaño que espera.
-#[inline]
-unsafe fn ioctl_raw(fd: RawFd, code: u32, arg: *mut libc::c_void) -> libc::c_int {
-    libc::ioctl(fd, code as libc::Ioctl, arg)
-}
+///
+/// El `ioctl` crudo ya no vive aquí: lo envuelve la frontera común del
+/// crate ([`crate::sys::ioctl_errno`]), que es el único módulo con `unsafe`.
+///
+/// Se conserva la nota del código: el `arg` viaja como variádico y **siempre
+/// es un puntero** (`*mut c_void`), que es lo que el prototipo C espera; en
+/// el sondeo real es `NULL` a propósito, para que el driver responda con el
+/// tamaño que espera.
 
 /// Emite **un** ioctl **sin argumento** contra un fd ya abierto.
 ///
@@ -190,14 +194,11 @@ unsafe fn ioctl_raw(fd: RawFd, code: u32, arg: *mut libc::c_void) -> libc::c_int
 /// con el tamaño que espera; si el código no existe ⇒ `EINVAL`/`ENOTTY`.
 pub fn probe_code(fd: RawFd, code: u32) -> (bool, Option<i64>, Option<i32>) {
     // `arg = NULL` ⇒ el driver ve `!arg` ⇒ devuelve el tamaño que espera.
-    let ret = unsafe { ioctl_raw(fd, code, std::ptr::null_mut::<libc::c_void>()) };
-    if ret >= 0 {
-        (true, Some(ret as i64), None)
-    } else {
-        let e = std::io::Error::last_os_error()
-            .raw_os_error()
-            .unwrap_or(0);
-        (false, None, Some(e))
+    // La llamada la hace la frontera común del crate (`crate::sys`): allí
+    // vive el único `unsafe`.
+    match crate::sys::ioctl_errno(fd, code, None) {
+        Ok(ret) => (true, Some(ret as i64), None),
+        Err(e) => (false, None, Some(e)),
     }
 }
 
@@ -303,36 +304,40 @@ pub fn probe() -> Vs4lReport {
         }
     }
 
-    let fd = unsafe {
-        libc::open(
-            VERTEX10.as_ptr() as *const libc::c_char,
-            libc::O_RDWR | libc::O_CLOEXEC,
-        )
-    };
-    if fd < 0 {
-        let e = std::io::Error::last_os_error();
-        // El nodo EXISTE (node_mode informado) pero el daemon no lo abre =>
-        // el driver devuelve ENOENT al propio daemon => se delega en un hijo,
-        // que si abre (medido en el S21 Ultra real).
-        if let Some(codes) = probe_via_helper() {
-            rep.probed = codes.len();
-            rep.live = codes.iter().filter(|c| c.live).count();
-            rep.matches_expected = rep.live == rep.expected_live as usize;
-            rep.method = format!(
-                "{} [DELEGADO en un proceso hijo: el open() del propio daemon devuelve {}]",
-                rep.method,
-                errno_name(e.raw_os_error().unwrap_or(0))
-            );
-            rep.node_error = Some(format!(
-                "open {} desde el daemon: {} (el nodo abre bien desde un proceso hijo: mismo uid, mismo dominio SELinux, mismo namespace)",
-                VERTEX10, e
-            ));
-            rep.codes = codes;
+    // La apertura del nodo la hace la frontera común del crate (`crate::sys`):
+    // allí vive el único `unsafe` (y con `O_CLOEXEC|O_NOFOLLOW`).
+    let fichero = match crate::sys::abrir_nodo(std::path::Path::new(VERTEX10), true) {
+        Ok(f) => f,
+        Err(e) => {
+            let errno = e.causa().and_then(|c| c.raw_os_error()).unwrap_or(0);
+            let texto = e
+                .causa()
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| e.to_string());
+            // El nodo EXISTE (node_mode informado) pero el daemon no lo abre =>
+            // el driver devuelve ENOENT al propio daemon => se delega en un hijo,
+            // que si abre (medido en el S21 Ultra real).
+            if let Some(codes) = probe_via_helper() {
+                rep.probed = codes.len();
+                rep.live = codes.iter().filter(|c| c.live).count();
+                rep.matches_expected = rep.live == rep.expected_live as usize;
+                rep.method = format!(
+                    "{} [DELEGADO en un proceso hijo: el open() del propio daemon devuelve {}]",
+                    rep.method,
+                    errno_name(errno)
+                );
+                rep.node_error = Some(format!(
+                    "open {} desde el daemon: {} (el nodo abre bien desde un proceso hijo: mismo uid, mismo dominio SELinux, mismo namespace)",
+                    VERTEX10, texto
+                ));
+                rep.codes = codes;
+                return rep;
+            }
+            rep.node_error = Some(format!("open {}: {}", VERTEX10, texto));
             return rep;
         }
-        rep.node_error = Some(format!("open {}: {}", VERTEX10, e));
-        return rep;
-    }
+    };
+    let fd = fichero.as_raw_fd();
 
     for (name, code, nr, size, note) in VS4L_IOCTLS {
         let (live, driver_size, errno) = probe_code(fd, *code);
@@ -354,9 +359,7 @@ pub fn probe() -> Vs4lReport {
         }
     }
 
-    unsafe {
-        libc::close(fd);
-    }
+    // El fd lo cierra el `Drop` del `File` de la frontera (`sys::abrir_nodo`).
     rep.matches_expected = rep.live as u32 == rep.expected_live;
     rep
 }

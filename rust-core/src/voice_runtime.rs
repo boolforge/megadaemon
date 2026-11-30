@@ -690,25 +690,22 @@ fn append_locked(path: &str, line: &str) -> Result<(), String> {
         .append(true)
         .open(path)
         .map_err(|e| format!("open {}: {}", path, e))?;
-    // SAFETY: `flock` sólo muta el estado del lock del descriptor; el
-    // descriptor sigue vivo y es único durante toda la llamada.
-    let rc = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX) };
-    if rc != 0 {
-        return Err(format!(
-            "flock {}: {}",
-            path,
-            std::io::Error::last_os_error()
-        ));
-    }
+    // El lock lo pone la frontera común del crate (`crate::sys`): allí vive
+    // el único `unsafe` y el error viene tipado.
+    crate::sys::bloquear_exclusivo(&f).map_err(|e| {
+        let causa = e
+            .causa()
+            .map(|c| c.to_string())
+            .unwrap_or_else(|| e.to_string());
+        format!("flock {}: {}", path, causa)
+    })?;
     let mut f = f;
     let r = f
         .write_all(line.as_bytes())
         .and_then(|_| f.write_all(b"\n"))
         .map_err(|e| format!("write {}: {}", path, e));
-    // SAFETY: se suelta el lock del mismo descriptor.
-    unsafe {
-        libc::flock(f.as_raw_fd(), libc::LOCK_UN);
-    }
+    // Se suelta el lock del mismo descriptor.
+    crate::sys::desbloquear(&f);
     r
 }
 

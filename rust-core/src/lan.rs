@@ -53,37 +53,10 @@ pub fn now_epoch() -> u64 {
 /// (hotspot) al mismo tiempo, y cada uno es una ruta de entrada distinta.
 #[cfg(unix)]
 pub fn local_ipv4_all() -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
-    unsafe {
-        if libc::getifaddrs(&mut ifap) != 0 {
-            return Vec::new();
-        }
-        let mut cur = ifap;
-        while !cur.is_null() {
-            let ifa = &*cur;
-            if !ifa.ifa_addr.is_null() {
-                let sa = unsafe { &*ifa.ifa_addr };
-                if sa.sa_family as i32 == libc::AF_INET {
-                    let flags = ifa.ifa_flags as i32;
-                    let up = flags & libc::IFF_UP != 0;
-                    let loopback = flags & libc::IFF_LOOPBACK != 0;
-                    if up && !loopback {
-                        let sin = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in) };
-                        // `s_addr` está en orden de red en memoria.
-                        let ip = Ipv4Addr::from(sin.sin_addr.s_addr.to_ne_bytes());
-                        let s = ip.to_string();
-                        if !out.contains(&s) {
-                            out.push(s);
-                        }
-                    }
-                }
-            }
-            cur = ifa.ifa_next;
-        }
-        libc::freeifaddrs(ifap);
-    }
-    out
+    // La enumeración de interfaces vive en la frontera común del crate
+    // (`crate::sys`): allí está el único `unsafe` y la regla es que ningún
+    // otro módulo hable con el sistema por su cuenta.
+    crate::sys::ipv4_locales().unwrap_or_default()
 }
 
 /// Igual que [`local_ipv4_all`] pero sin `getifaddrs` (respaldo).

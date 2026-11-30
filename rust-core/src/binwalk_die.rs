@@ -613,7 +613,9 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
 
     // Zero-copy mmap via memmap2 (with fallback to Vec read if special proc/fs file)
     let owned_fallback: Vec<u8>;
-    let mmap_holder: Option<Mmap> = unsafe { Mmap::map(&file).ok() };
+    // `Mmap::map` es SEGURO en memmap2 (no necesita `unsafe`): el mapa
+    // apunta a un fichero que Rust mantiene abierto.
+    let mmap_holder: Option<Mmap> = Mmap::map(&file).ok();
     let data: &[u8] = if let Some(ref m) = mmap_holder {
         &m[..]
     } else {

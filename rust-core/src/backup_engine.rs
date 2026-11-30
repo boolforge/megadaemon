@@ -1747,11 +1747,8 @@ fn chrono_hour() -> u32 {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs() as libc::time_t)
             .unwrap_or(0);
-        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-        unsafe {
-            libc::localtime_r(&now, &mut tm);
-        }
-        tm.tm_hour as u32
+        // La hora local la calcula la frontera común del crate (`crate::sys`).
+        crate::sys::hora_local(now as i64).map(|h| h.hora).unwrap_or(0)
     }
     #[cfg(not(unix))]
     {

@@ -138,7 +138,7 @@ pub fn sh_quote(s: &str) -> String {
 
 /// ¿Estamos ya como root? (así no hace falta pasar por `su`).
 fn is_root() -> bool {
-    unsafe { libc::geteuid() == 0 }
+    crate::sys::es_root()
 }
 
 /// Ejecuta `command` como root real.
