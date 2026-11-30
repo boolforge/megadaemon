@@ -1139,24 +1139,42 @@ Hace, en este orden:
    ninguno, **dice dónde la espera**.
 2. Lee el `client_id` (y el `client_secret`) del propio fichero ⇒ se
    reutiliza la misma app que ya usa el móvil.
-3. Imprime la URL de autorización; el jefe la abre, aprueba, y **pega el
-   `code`** (o la URL entera). Se acepta también un `redirect_uri` distinto
-   con `--redirect-uri=`.
-4. **Comprueba el token NUEVO antes de tocar el fichero**: si el refresh
+3. Imprime **5 URLs de autorización** (localhost, localhost:8080,
+   localhost:3000, 127.0.0.1:8765, 127.0.0.1): el jefe abre la primera y,
+   si Google contesta `redirect_uri_mismatch` (comprueba la URI ANTES del
+   login), prueba la siguiente. Se acepta también una sola con
+   `--redirect-uri=`.
+4. El jefe **pega el `code`** (o la URL entera). Si pega la URL, el
+   `redirect_uri` del intercambio **se deduce de ella** ⇒ el intercambio
+   usa exactamente la misma URI que el authorize (Google exige que
+   coincidan, puerto incluido).
+5. **Comprueba el token NUEVO antes de tocar el fichero**: si el refresh
    nuevo no sirve, el fichero viejo **sigue intacto** (el móvil no queda
    peor que antes).
-5. Escribe la credencial (0600, temporal + `mv`) y **verifica** que Drive
-   responde.
+6. Escribe la credencial (0600, temporal + `mv`) y **verifica** que Drive
+   responde. Si hay credenciales en **otro** sitio canónico, avisa (con la
+   ruta y la orden para renewarla): renovar una y dejar la otra con el
+   token muerto haría que el daemon siguiera sin acceso.
 
 El `refresh_token`, el `client_secret` y el token de acceso **no se
 imprimen nunca**: del token de acceso sólo se imprime su huella (sha16).
 
 ### 19.4 El banco
 
-`tools/test-renovar-drive.sh`: 8 escenarios con un `curl` **falso** que
-imita a Google (device code, token, files). Comprueba las cuatro ramas
-—sin credencial, modo `pega`, flujo automático, cliente web que no admite
-device code— y que **ningún secreto se filtra** a la salida.
+`tools/test-renovar-drive.sh`: **12 escenarios** con un `curl` **falso** que
+imita a Google (device code, token, files). Comprueba las ramas —sin
+credencial, `--cred` inexistente, modo `pega`, el fichero intacto si el token
+nuevo no sirve, cliente web que no admite device code, flujo automático,
+`redirect_uri` no autorizado, cliente sin `client_secret`, credencial en
+formato **bonito** (el real), URL pegada entera y lista de candidatas— y que
+**ningún secreto se filtra** a la salida.
+
+> El banco con dobles daba verde, pero contra el **servicio real** y el
+> **fichero real** aparecieron dos fallos (el JSON real va pretty-printed y
+> el `redirect_uri` por defecto podía no ser el autorizado). Por eso el
+> script se probó también contra la API de verdad: lee el `client_id` real,
+> obtiene el `invalid_client` real, monta la URL real y **no toca** el
+> fichero de credenciales.
 
 ### 19.5 Lo que el jefe tiene que hacer
 
