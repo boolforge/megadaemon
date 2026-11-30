@@ -607,7 +607,7 @@ pub fn scan_apk(apk_path: &str) -> StaticScan {
 
     for name in &so_names {
         let mut buf = Vec::new();
-        if let Ok(mut e) = archive.by_name(name) {
+        if let Ok(e) = archive.by_name(name) {
             let mut limited = e.take(MAX_SO_BYTES as u64);
             let _ = limited.read_to_end(&mut buf);
         }

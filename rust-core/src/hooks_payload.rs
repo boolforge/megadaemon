@@ -752,7 +752,7 @@ fn el_payload_comprimido_descomprime_al_original() {
     );
 }
 mod tests {
-    use super::*;
+    
 
     #[test]
     fn el_estado_no_rompe_sin_movil() {

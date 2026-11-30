@@ -511,10 +511,7 @@ impl Subagentes {
             .unwrap_or(false);
         if ya_esta {
             // Ya está en primer plano: no hay nada que cambiar.
-            return self
-                .obtener(id)
-                .cloned()
-                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() });
+            return Ok(self.obtener(id)?.clone());
         }
         // El que estaba en primer plano baja.
         let indice_previo = self
@@ -549,10 +546,7 @@ impl Subagentes {
             mensaje.actualizado_s = ahora_s;
         }
         self.turno = Turno::Subagente(id.to_string());
-        let promovido = self
-            .obtener(id)
-            .cloned()
-            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
+        let promovido = self.obtener(id)?.clone();
         self.registra(&promovido, Accion::Promovido, "toma el turno", ahora_s);
         Ok(promovido)
     }
@@ -569,10 +563,7 @@ impl Subagentes {
             .map(|s| s.estado == EstadoSubagente::Fondo)
             .unwrap_or(false);
         if ya_esta {
-            return self
-                .obtener(id)
-                .cloned()
-                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() });
+            return Ok(self.obtener(id)?.clone());
         }
         {
             let mensaje = self
@@ -588,10 +579,7 @@ impl Subagentes {
         if tenia_el_turno {
             self.turno = Turno::Lead;
         }
-        let apartado = self
-            .obtener(id)
-            .cloned()
-            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
+        let apartado = self.obtener(id)?.clone();
         self.registra(&apartado, Accion::Apartado, "a segundo plano", ahora_s);
         Ok(apartado)
     }
@@ -620,10 +608,7 @@ impl Subagentes {
         if tenia_el_turno {
             self.turno = Turno::Lead;
         }
-        let cancelado = self
-            .obtener(id)
-            .cloned()
-            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
+        let cancelado = self.obtener(id)?.clone();
         self.registra(&cancelado, Accion::Cancelado, motivo, ahora_s);
         Ok(cancelado)
     }
@@ -665,18 +650,12 @@ impl Subagentes {
             if tenia_el_turno {
                 self.turno = Turno::Lead;
             }
-            let parada = self
-                .obtener(id)
-                .cloned()
-                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
+            let parada = self.obtener(id)?.clone();
             let motivo = parada.motivo.clone().unwrap_or_default();
             self.registra(&parada, Accion::PresupuestoAgotado, &motivo, ahora_s);
             Ok(Gasto::Agotado)
         } else {
-            let mensaje = self
-                .obtener(id)
-                .cloned()
-                .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
+            let mensaje = self.obtener(id)?.clone();
             self.registra(&mensaje, Accion::Apartado, "presupuesto consumido", ahora_s);
             Ok(Gasto::Continua)
         }
@@ -707,10 +686,7 @@ impl Subagentes {
         if tenia_el_turno {
             self.turno = Turno::Lead;
         }
-        let terminado = self
-            .obtener(id)
-            .cloned()
-            .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })?;
+        let terminado = self.obtener(id)?.clone();
         self.registra(&terminado, Accion::Terminado, "terminado", ahora_s);
         Ok(terminado)
     }

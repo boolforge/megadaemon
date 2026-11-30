@@ -347,7 +347,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
     let mut dst = abrir_db_propia()?;
     let ids: Vec<String> = filas.iter().map(|f| f.id.clone()).collect();
     let mut ins = 0u64;
-    let mut upd = 0u64;
+    let upd = 0u64;
     {
         let tx = dst.transaction().map_err(|e| format!("tx: {e}"))?;
         for f in &filas {
@@ -494,7 +494,7 @@ pub fn generar_db_servida_desde(
         .map(|i| format!("?{i}"))
         .collect::<Vec<_>>()
         .join(",");
-    let mut tx = dst.transaction().map_err(|e| format!("tx: {e}"))?;
+    let tx = dst.transaction().map_err(|e| format!("tx: {e}"))?;
     let mut insertadas = 0usize;
     for f in &filas {
         if ocultar.iter().any(|h| h == &f.id) {

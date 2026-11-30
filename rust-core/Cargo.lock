@@ -1974,7 +1974,6 @@ dependencies = [
  "lzma-rs",
  "megadaemon-redact",
  "memchr",
- "memmap2",
  "oauth2",
  "p12-keystore",
  "rdnie",

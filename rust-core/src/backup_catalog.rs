@@ -254,7 +254,7 @@ pub fn listar_drive_recursivo(
         visitadas.push(pid.clone());
         let mut pagina: Option<String> = None;
         for _ in 0..max_paginas {
-            let mut q = format!("'{pid}' in parents and trashed=false");
+            let q = format!("'{pid}' in parents and trashed=false");
             let mut url = format!(
                 "https://www.googleapis.com/drive/v3/files?q={}&pageSize=1000&fields=nextPageToken,files(id,name,size,mimeType,mimeType)&includeItemsFromAllDrives=true&supportsAllDrives=true",
                 urlencode(&q)

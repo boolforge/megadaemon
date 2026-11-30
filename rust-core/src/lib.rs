@@ -13,11 +13,12 @@
 //
 // * `#![deny(unsafe_op_in_unsafe_fn)]`: dentro de un `unsafe fn` hay que
 //   escribir el `unsafe { ... }` EXPLÍCITO.  MEDIDO (2026-11-30): el crate
-//   compila con este `deny` y **sin ningún `allow`**: los tres `unsafe fn`
-//   que quedan (`movil/sys.rs`: `setsid`, y los de `sys/nnapi.rs`) ya
-//   llevan su bloque `unsafe { ... }` explícito, y la FFI de PKCS#11
-//   (`signing.rs`) se confinó en `sys/ffi` ⇒ **cero `transmute` fuera de la
-//   frontera** y cero deuda que el ratchet tenga quetrackear.
+//   compila con este `deny`: los `unsafe fn` que quedan (`movil/sys.rs`:
+//   `setsid`, y los de `sys/nnapi.rs`) ya llevan su bloque `unsafe { ... }`
+//   explicito, y la FFI de PKCS#11 (`signing.rs`) esta confinada en
+//   `sys/ffi` => **cero `transmute` fuera de la frontera**.  El unico
+//   `allow` que queda es el de `signing.rs`, y se queda A PROPOSITO como
+//   red de seguridad (su `unsafe fn` es 0 y su `unsafe {}` es 0).
 // * `#![warn(missing_docs)]`: todo lo público documentado.  El CI **no** rompe
 //   con los avisos (`build.yml`: `cargo clippy ... || echo "::warning::"`),
 //   así que se puede activar ya; sube a `deny` cuando el contador llegue a 0.

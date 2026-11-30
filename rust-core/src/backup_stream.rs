@@ -595,7 +595,7 @@ impl Pipeline {
         let mut ids = Vec::new();
         let mut names = Vec::new();
         let mut chunks = 0u64;
-        for (i, (_c, _ini, n)) in self.plan.iter().enumerate() {
+        for (i, (_c, _ini, _n)) in self.plan.iter().enumerate() {
             let s = self.sink.close_stream(i)?;
             chunks += s.chunks;
             ids.push(s.file_id);
@@ -988,7 +988,7 @@ impl DriveSink {
         if let Some(sess) = saved {
             if let Some(off) = resume_offset(&sess, total, self.state_dir.as_deref()) {
                 if off > 0 {
-                    let mut st = self.state.lock().map_err(|_| "estado envenenado")?;
+                    let st = self.state.lock().map_err(|_| "estado envenenado")?;
                     let done = st.uploaded.get(&stream).cloned().unwrap_or_default();
                     return Ok((sess, off, done));
                 }

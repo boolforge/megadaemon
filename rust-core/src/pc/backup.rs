@@ -378,7 +378,7 @@ pub fn subir_fichero(
     web: &mut dyn Web,
     opts: &Opciones,
     ruta: &Path,
-    remoto: &str,
+    _remoto: &str,
     entrada: &EntradaManifiesto,
 ) -> Resultado<usize> {
     if let Some(folder) = &opts.folder_id {

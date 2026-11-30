@@ -1100,7 +1100,7 @@ impl FlashPlan {
 /// después; y el plan aborta entero si el pre-flight falló.
 pub fn flash_plan(
     rom: &RomPackage,
-    device: &DeviceFacts,
+    _device: &DeviceFacts,
     efs: &EfsBackupPlan,
     preflight_ok: bool,
 ) -> FlashPlan {

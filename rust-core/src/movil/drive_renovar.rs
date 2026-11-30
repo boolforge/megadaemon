@@ -268,6 +268,51 @@ fn recorte(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
+/// Cuerpo de respuesta de OAuth, recortado y SIN tokens.
+///
+/// MEDIDO (2026-11-30): un 200 sin `refresh_token` trae el `access_token`
+/// DENTRO (`{"access_token":"ya29...","expires_in":3599}`) => imprimir el
+/// cuerpo CRUDO filtra un token al log.  Aqui los valores de los campos
+/// sensibles se sustituyen por `***` antes de enseñarlos.
+fn cuerpo_seguro(cuerpo: &str, n: usize) -> String {
+    let recortado = recorte(cuerpo, n);
+    let mut out = recortado;
+    for clave in ["access_token", "refresh_token", "id_token", "client_secret"] {
+        out = redactar_campo(&out, clave);
+    }
+    out
+}
+
+/// Sustituye el VALOR de un campo JSON por `***` (deja la clave y el resto).
+fn redactar_campo(texto: &str, clave: &str) -> String {
+    let patron = format!("\"{}\"", clave);
+    let mut out = String::with_capacity(texto.len());
+    let mut pos = 0usize;
+    while let Some(i) = texto[pos..].find(&patron) {
+        let ini = pos + i;
+        let tras = ini + patron.len();
+        out.push_str(&texto[pos..tras]);
+        let cola = &texto[tras..];
+        let Some(colon) = cola.find(':') else {
+            out.push_str(cola);
+            return out;
+        };
+        let Some(comilla) = cola[colon..].find('"') else {
+            out.push_str(cola);
+            return out;
+        };
+        let vini = tras + colon + comilla + 1;
+        let Some(fin) = texto[vini..].find('"') else {
+            out.push_str(&texto[pos..]);
+            return out;
+        };
+        out.push_str(": \"***\"");
+        pos = vini + fin + 1;
+    }
+    out.push_str(&texto[pos..]);
+    out
+}
+
 /// Huella sha16 de un secreto: permite decir "este token" sin verlo.
 fn huella(s: &str) -> String {
     let h = Sha256::digest(s.as_bytes());
@@ -549,7 +594,7 @@ fn flujo_dispositivo(
                 format!(
                     "no se pudo pedir el device code.  Respuesta cruda (HTTP {}): {}",
                     r.status,
-                    recorte(&r.cuerpo, 200)
+                    cuerpo_seguro(&r.cuerpo, 200)
                 ),
             ))
         }
@@ -618,7 +663,7 @@ fn flujo_dispositivo(
                     format!(
                         "no se pudo pedir el token.  Respuesta cruda (HTTP {}): {}",
                         r.status,
-                        recorte(&r.cuerpo, 200)
+                        cuerpo_seguro(&r.cuerpo, 200)
                     ),
                 ))
             }
@@ -634,7 +679,10 @@ fn flujo_dispositivo(
                 }
                 return Err(Error::nuevo(
                     Motivo::TokenInvalido,
-                    format!("respuesta sin refresh_token: {}", recorte(&r.cuerpo, 120)),
+                    format!(
+                        "respuesta sin refresh_token: {}",
+                        cuerpo_seguro(&r.cuerpo, 120)
+                    ),
                 ));
             }
             Some((e, d)) => match e.as_str() {
@@ -848,7 +896,7 @@ fn intercambiar(
                      (si eso no es JSON, falló la RED: no hay salida a internet, o\n   \
                      Google no responde)",
                     r.status,
-                    recorte(&r.cuerpo, 240)
+                    cuerpo_seguro(&r.cuerpo, 240)
                 ),
             ));
         }
@@ -875,7 +923,7 @@ fn intercambiar(
             format!(
                 "Google no devolvió refresh_token.  Respuesta cruda (HTTP {}): {}",
                 r.status,
-                recorte(&r.cuerpo, 240)
+                cuerpo_seguro(&r.cuerpo, 240)
             ),
         ));
     }
@@ -999,7 +1047,7 @@ fn verificar_refresh(
                 format!(
                     "el refresh_token NUEVO no sirve.  Respuesta cruda (HTTP {}): {}",
                     r.status,
-                    recorte(&r.cuerpo, 240)
+                    cuerpo_seguro(&r.cuerpo, 240)
                 ),
             ))
         }
@@ -1017,7 +1065,7 @@ fn verificar_refresh(
             format!(
                 "el refresh_token NUEVO no sirve.  Respuesta cruda (HTTP {}): {}",
                 r.status,
-                recorte(&r.cuerpo, 240)
+                cuerpo_seguro(&r.cuerpo, 240)
             ),
         ));
     }
@@ -2164,7 +2212,7 @@ pub fn autoreparar_credencial(cfg: &ConfigAutorreparacion) -> Result<Informe, St
                     let huella_cred = google_auth::credentials_fingerprint(&cred);
                     return Ok(Informe {
                         estado: EstadoCredencial::Reparada,
-                        credencial: cred,
+                        credencial: cred.clone(),
                         error_literal,
                         como_arreglar:
                             "arreglado: la credencial se ha reescrito con el token nuevo (0600)."
@@ -3295,5 +3343,25 @@ mod tests {
         assert!(!inf.credencial_escrita);
         assert_eq!(antes, std::fs::read(&cred).expect("leer"));
         assert!(inf.estado_escrito.is_some());
+    }
+
+    #[test]
+    fn el_cuerpo_de_google_se_imprime_sin_tokens() {
+        // MEDIDO (2026-11-30): un 200 SIN `refresh_token` trae el
+        // `access_token` DENTRO => imprimir el cuerpo crudo filtra un token
+        // al log (el "raw" se redacta antes de enseñarlo).
+        let cuerpo = r#"{"access_token":"ACCESO_MARCADOR_5555555555","expires_in":3599,"token_type":"Bearer"}"#;
+        let seguro = cuerpo_seguro(cuerpo, 240);
+        assert!(
+            !seguro.contains(ACCESO),
+            "filtra el access_token: {}",
+            seguro
+        );
+        assert!(seguro.contains("\"access_token\": \"***\""), "{}", seguro);
+        let otro = r#"{"refresh_token":"REFRESH_MARCADOR_1234567890"}"#;
+        let s2 = cuerpo_seguro(otro, 240);
+        assert!(!s2.contains(REFRESH), "filtra el refresh_token: {}", s2);
+        // el resto del cuerpo se conserva (sigue siendo diagnostico)
+        assert!(seguro.contains("expires_in"));
     }
 }

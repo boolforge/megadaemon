@@ -1973,7 +1973,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
             }
             "31c" => {
                 ins.a = ((u0 >> 8) & 0xff) as i64;
-                ins.ref_index = ((u2 as u32) << 16 | u1 as u32);
+                ins.ref_index = (u2 as u32) << 16 | u1 as u32;
             }
             "35c" => {
                 // MEDIDO: nº de args en bits 12-15, G en bits 8-11,

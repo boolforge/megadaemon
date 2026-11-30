@@ -70,7 +70,7 @@ pub fn dispatch(args: &Value) -> Value {
         .and_then(|v| v.as_str())
         .unwrap_or("estado")
         .to_string();
-    let cfg = crate::movil::Config::desde_entorno();
+    let cfg = crate::movil::instalador::Config::del_entorno();
     let cuerpo = args.clone();
 
     let resultado = catch_unwind(AssertUnwindSafe(|| ejecutar(&accion, &cuerpo, &cfg)));
@@ -95,7 +95,7 @@ pub fn dispatch(args: &Value) -> Value {
 }
 
 /// La ejecución real (fuera del `catch_unwind`).
-fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::Config) -> Value {
+fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::instalador::Config) -> Value {
     match accion {
         "estado" | "state" => estado(cfg),
         "comprobar" | "check" => con_accion("comprobar", auto_update::estado(cfg)),
@@ -132,11 +132,21 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::Config) -> Value {
         "recuperar" | "recover" => con_accion("recuperar", canal::recuperar(cfg)),
         "instalar" | "install" => {
             let mut opts = instalar::Opciones::default();
-            opts.modo = match args.get("modo").and_then(|v| v.as_str()) {
-                Some("instalar") => instalar::Modo::Instalar,
-                Some("movil") => instalar::Modo::Movil,
-                Some("pc") => instalar::Modo::Pc,
+            // MEDIDO (2026-11-30): `instalar::Modo` sólo tiene
+            // {Diagnostico, Instalar, Selftest}; "movil" y "pc" son
+            // `instalar::Destino` (DÓNDE se instala), no el modo.  Se
+            // mantiene la intención del dispatcher: "instalar" (y sus dos
+            // variantes de destino) instalan de verdad; por defecto, sólo
+            // diagnóstico.
+            let modo = args.get("modo").and_then(|v| v.as_str());
+            opts.modo = match modo {
+                Some("instalar") | Some("movil") | Some("pc") => instalar::Modo::Instalar,
                 _ => instalar::Modo::Diagnostico,
+            };
+            opts.destino = match modo {
+                Some("movil") => instalar::Destino::Movil,
+                Some("pc") => instalar::Destino::Pc,
+                _ => instalar::Destino::Auto,
             };
             opts.simular = args
                 .get("simular")
@@ -174,7 +184,7 @@ fn con_accion(accion: &str, v: crate::reparar_entorno::Veredicto) -> Value {
 }
 
 /// El parte consolidado: el estado de todo, sin tocar el disco.
-pub fn estado(cfg: &crate::movil::Config) -> Value {
+pub fn estado(cfg: &crate::movil::instalador::Config) -> Value {
     let auto = auto_update::estado(cfg);
     let entorno = crate::movil::reparar_entorno::eslabones(
         &crate::movil::reparar_entorno::Config::del_entorno(),
@@ -183,8 +193,8 @@ pub fn estado(cfg: &crate::movil::Config) -> Value {
 
     json!({
         "ok": auto.ok() && verif.ok(),
-        "prefijo": cfg.prefijo.to_string_lossy(),
-        "puerto": cfg.port,
+        "prefijo": cfg.prefijo.clone(),
+        "puerto": cfg.puerto,
         "actualizacion": auto.a_json(),
         "entorno": entorno.iter().map(eslabon_json).collect::<Vec<_>>(),
         "fix": verif.a_json(),
@@ -202,7 +212,7 @@ fn eslabon_json(e: &crate::movil::reparar_entorno::Eslabon) -> Value {
 }
 
 /// Verificar: el entorno (fix) **y** los ficheros del stack.
-fn verificar(cfg: &crate::movil::Config) -> Value {
+fn verificar(cfg: &crate::movil::instalador::Config) -> Value {
     let fix_v = fix::verificar(cfg);
     let stack = crate::movil::instalador::instalar::diagnostico(cfg);
     let mut out = con_accion("verificar", fix_v);

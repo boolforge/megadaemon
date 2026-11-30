@@ -45,7 +45,6 @@ argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
 base64ct = { version = "1", features = ["alloc"] }   # base64 de la clave publica (SPKI)
 flate2 = "1"           # inflate (entradas deflate de los ZIP/APK)
 libc = "0.2"
-memmap2 = "0.9"
 ring = "0.17"          # Ed25519 (certificado propio) + CSPRNG del canal KDE Connect
 rsa = { version = "0.9", features = ["pem"] }
 rusqlite = { version = "0.32", features = ["bundled"] }  # SQLite nativo: navegadores, gestores, Telegram, SMS

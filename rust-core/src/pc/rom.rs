@@ -605,8 +605,7 @@ pub fn migrar_rom(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
     let Some(etapa) = opts.etapa else {
         inf.push(Linea::ok(
             "dry-run",
-            "no se ha escrito nada en el móvil",
-            "para ejecutar de verdad: --confirm --stage <etapa> (y --wipe-confirm para el borrado)",
+            "no se ha escrito nada en el móvil; para ejecutar de verdad: --confirm --stage <etapa> (y --wipe-confirm para el borrado)",
         ));
         return inf;
     };
@@ -731,7 +730,12 @@ pub fn inventario(movil: &mut dyn Movil) -> Value {
     }
     let paquetes = movil
         .shell("pm list packages")
-        .map(|s| s.lineas().filter(|l| l.starts_with("package:")).count())
+        .map(|s| {
+            s.lineas()
+                .into_iter()
+                .filter(|l| l.starts_with("package:"))
+                .count()
+        })
         .unwrap_or(0);
     json!({
         "device": getprop(movil, "ro.product.device"),

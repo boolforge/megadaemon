@@ -1528,7 +1528,7 @@ impl LocalFallback for SeereLocal {
     }
 
     fn run(&self, prompt: &str, max_turns: usize) -> Value {
-        let (_, pol) = crate::power_policy::current_policy();
+        let (_, _pol) = crate::power_policy::current_policy();
         seere_v11::run_seere_v11(prompt, max_turns.max(1), true, false, false, true, true)
     }
 }
@@ -1995,11 +1995,11 @@ pub fn update_provider(
     if !found {
         // Allow creating custom OpenAI-compatible provider dynamically
         let id = validate_provider_id(id)?;
-        let ep = match nuevo_endpoint.as_ref() {
+        let _ep = match nuevo_endpoint.as_ref() {
             Some(e) => e.clone(),
             None => "https://openrouter.ai/api/v1/chat/completions".to_string(),
         };
-        let m = match nuevo_modelo.as_ref() {
+        let _m = match nuevo_modelo.as_ref() {
             Some(m) => m.clone(),
             None => "openai/gpt-4o-mini".to_string(),
         };
@@ -2081,7 +2081,7 @@ pub fn split_think_tags(raw: &str) -> (String, String) {
     if let Some(start) = raw.find("<think>") {
         let after = &raw[start + 7..];
         if let Some(rel_end) = after.find("</think>") {
-            let end = start + 7 + rel_end;
+            let _end = start + 7 + rel_end;
             let thought = after[..rel_end].trim().to_string();
             let before = raw[..start].trim();
             let after_text = after[rel_end + 8..].trim();
@@ -4085,7 +4085,7 @@ pub fn execute_chat_con_tools_with(
             tools_used.push(format!("{}:{}", tn, ta));
         }
     }
-    let mut note = if errors.is_empty() {
+    let note = if errors.is_empty() {
         ans
     } else {
         format!(

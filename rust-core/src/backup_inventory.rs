@@ -43,7 +43,6 @@
 
 use crate::backup_crypto::{
     hex, key_check, sha256_hex, tar_header, unhex, ChunkCipher, KdfParams, AEGIS_KEY_LEN,
-    LABEL_KEY_CHECK,
 };
 use crate::backup_formats::{safe_relative_path, TarStream};
 use serde::{Deserialize, Serialize};

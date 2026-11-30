@@ -966,7 +966,7 @@ fn parse_class_data(
     let direct_methods_size = read_uleb128(bytes, &mut pos)? as usize;
     let virtual_methods_size = read_uleb128(bytes, &mut pos)? as usize;
 
-    let mut read_fields = |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedField>, String> {
+    let read_fields = |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedField>, String> {
         let mut out = Vec::with_capacity(count);
         let mut last_idx: u32 = 0;
         for _ in 0..count {
@@ -984,7 +984,7 @@ fn parse_class_data(
     class_def.static_fields = read_fields(&mut pos, static_fields_size)?;
     class_def.instance_fields = read_fields(&mut pos, instance_fields_size)?;
 
-    let mut read_methods =
+    let read_methods =
         |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedMethod>, String> {
             let mut out = Vec::with_capacity(count);
             let mut last_idx: u32 = 0;

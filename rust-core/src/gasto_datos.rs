@@ -349,7 +349,7 @@ pub fn estado(state_dir: Option<&str>) -> Value {
 }
 
 /// Desglose explícito: WiFi frente a datos móviles.
-pub fn desglose(state_dir: Option<&str>) -> Value {
+pub fn desglose(_state_dir: Option<&str>) -> Value {
     let med = medir_transportes();
     let t = &med["por_transporte"];
     json!({

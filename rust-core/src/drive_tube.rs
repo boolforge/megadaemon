@@ -290,7 +290,7 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
 
 /// Lee un fichero entero a memoria (con tope).
 pub fn leer_con_tope(path: &Path, tope: usize) -> Result<Vec<u8>, String> {
-    let mut f = File::open(path).map_err(|e| format!("abrir: {}", e))?;
+    let f = File::open(path).map_err(|e| format!("abrir: {}", e))?;
     let mut buf = Vec::new();
     f.take(tope as u64 + 1)
         .read_to_end(&mut buf)

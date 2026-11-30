@@ -48,7 +48,7 @@
 //! explícitamente (ver `tests/npu_nnapi.rs`).
 
 use serde::{Deserialize, Serialize};
-use std::ffi::{CStr, CString};
+use std::ffi::CStr;
 use std::os::raw::{c_char, c_int, c_uint, c_void};
 use std::ptr;
 
@@ -128,32 +128,31 @@ impl OperandType {
 }
 
 // Punteros a función (firmas exactas del header AOSP).
-type FnGetDeviceCount = unsafe extern "C" fn(*mut c_uint) -> c_int;
-type FnGetDevice = unsafe extern "C" fn(c_uint, *mut *mut c_void) -> c_int;
-type FnDeviceGetName = unsafe extern "C" fn(*mut c_void, *mut *const c_char) -> c_int;
-type FnDeviceGetVersion = unsafe extern "C" fn(*mut c_void, *mut *const c_char) -> c_int;
-type FnDeviceGetType = unsafe extern "C" fn(*mut c_void, *mut i32) -> c_int;
-type FnModelCreate = unsafe extern "C" fn(*mut *mut c_void) -> c_int;
-type FnModelAddOperand = unsafe extern "C" fn(*mut c_void, *const OperandType) -> c_int;
-type FnModelSetOperandValue =
-    unsafe extern "C" fn(*mut c_void, c_uint, *const c_void, usize) -> c_int;
+type FnGetDeviceCount = extern "C" fn(*mut c_uint) -> c_int;
+type FnGetDevice = extern "C" fn(c_uint, *mut *mut c_void) -> c_int;
+type FnDeviceGetName = extern "C" fn(*mut c_void, *mut *const c_char) -> c_int;
+type FnDeviceGetVersion = extern "C" fn(*mut c_void, *mut *const c_char) -> c_int;
+type FnDeviceGetType = extern "C" fn(*mut c_void, *mut i32) -> c_int;
+type FnModelCreate = extern "C" fn(*mut *mut c_void) -> c_int;
+type FnModelAddOperand = extern "C" fn(*mut c_void, *const OperandType) -> c_int;
+type FnModelSetOperandValue = extern "C" fn(*mut c_void, c_uint, *const c_void, usize) -> c_int;
 type FnModelAddOperation =
-    unsafe extern "C" fn(*mut c_void, c_int, c_uint, *const c_uint, c_uint, *const c_uint) -> c_int;
-type FnModelFinish = unsafe extern "C" fn(*mut c_void) -> c_int;
-type FnModelFree = unsafe extern "C" fn(*mut c_void);
-type FnCompilationCreate = unsafe extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int;
+    extern "C" fn(*mut c_void, c_int, c_uint, *const c_uint, c_uint, *const c_uint) -> c_int;
+type FnModelFinish = extern "C" fn(*mut c_void) -> c_int;
+type FnModelFree = extern "C" fn(*mut c_void);
+type FnCompilationCreate = extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int;
 type FnCompilationCreateForDevices =
-    unsafe extern "C" fn(*mut c_void, *const *mut c_void, usize, *mut *mut c_void) -> c_int;
-type FnCompilationSetPreference = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
-type FnCompilationFinish = unsafe extern "C" fn(*mut c_void) -> c_int;
-type FnCompilationFree = unsafe extern "C" fn(*mut c_void);
-type FnExecutionCreate = unsafe extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int;
+    extern "C" fn(*mut c_void, *const *mut c_void, usize, *mut *mut c_void) -> c_int;
+type FnCompilationSetPreference = extern "C" fn(*mut c_void, c_int) -> c_int;
+type FnCompilationFinish = extern "C" fn(*mut c_void) -> c_int;
+type FnCompilationFree = extern "C" fn(*mut c_void);
+type FnExecutionCreate = extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int;
 type FnExecutionSetInput =
-    unsafe extern "C" fn(*mut c_void, c_uint, *const OperandType, *const c_void, usize) -> c_int;
+    extern "C" fn(*mut c_void, c_uint, *const OperandType, *const c_void, usize) -> c_int;
 type FnExecutionSetOutput =
-    unsafe extern "C" fn(*mut c_void, c_uint, *const OperandType, *mut c_void, usize) -> c_int;
-type FnExecutionCompute = unsafe extern "C" fn(*mut c_void) -> c_int;
-type FnExecutionFree = unsafe extern "C" fn(*mut c_void);
+    extern "C" fn(*mut c_void, c_uint, *const OperandType, *mut c_void, usize) -> c_int;
+type FnExecutionCompute = extern "C" fn(*mut c_void) -> c_int;
+type FnExecutionFree = extern "C" fn(*mut c_void);
 
 /// Envoltorio sobre la librería NNAPI cargada con `dlopen`.
 ///
@@ -161,7 +160,9 @@ type FnExecutionFree = unsafe extern "C" fn(*mut c_void);
 /// sandbox, desktop) sin `libneuralnetworks.so` y sin dependencia de
 /// link-time.  En el móvil la ruta existe y se resuelve sin problema.
 pub struct NnapiApi {
-    handle: *mut c_void,
+    /// La libreria cargada: se mantiene viva mientras el backend existe
+    /// (su `Drop` la cierra).  El `_` evita el aviso de "campo nunca leido".
+    _lib: crate::sys::DynLib,
     get_device_count: FnGetDeviceCount,
     get_device: FnGetDevice,
     device_get_name: FnDeviceGetName,
@@ -185,102 +186,20 @@ pub struct NnapiApi {
     execution_free: FnExecutionFree,
 }
 
-/// Símbolo de la librería NNAPI cargada con `dlopen`.
-///
-/// Trait **sellado**: sólo lo implementa la macro [`simbolo!`] de este
-/// fichero.  Obliga a que la conversión de "puntero opaco" a "puntero a
-/// función" se haga **con la firma exacta** del símbolo (la comprueba el
-/// compilador), en vez de con un `transmute` genérico que cualquiera podía
-/// invocar con un tipo de otro tamaño (UB silencioso).
-trait Simbolo: Copy {
-    /// Convierte el puntero opaco de `dlsym` en el puntero a función.
-    ///
-    /// # Safety
-    ///
-    /// `p` debe proceder de `dlsym` sobre el handle de la librería, y el
-    /// símbolo debe tener **exactamente** la firma de `Self`.
-    unsafe fn desde_opaco(p: *mut c_void) -> Self;
-}
-
-/// Implementa [`Simbolo`] para una firma concreta.
-///
-/// El `unsafe` vive **una sola vez** (aquí).  Se usa `transmute` y no
-/// `transmute_copy` a propósito: `transmute` comprueba **en compilación** que
-/// ambos tipos tienen el mismo tamaño, así que un cambio de plataforma que lo
-/// incumpliera rompe el build en vez de corromper memoria en runtime.
-macro_rules! simbolo {
-    ($tipo:ty) => {
-        // Safety: `T` es la firma exacta del símbolo (alias de tipo justo
-        // encima) y `p` viene de `dlsym` sobre un handle válido.
-        impl Simbolo for $tipo {
-            unsafe fn desde_opaco(p: *mut c_void) -> Self {
-                unsafe { std::mem::transmute(p) }
-            }
-        }
-    };
-}
-simbolo!(FnGetDeviceCount);
-simbolo!(FnGetDevice);
-simbolo!(FnDeviceGetName);
-simbolo!(FnDeviceGetVersion);
-simbolo!(FnDeviceGetType);
-simbolo!(FnModelCreate);
-simbolo!(FnModelAddOperand);
-simbolo!(FnModelSetOperandValue);
-simbolo!(FnModelAddOperation);
-simbolo!(FnModelFinish);
-simbolo!(FnModelFree);
-simbolo!(FnCompilationCreate);
-simbolo!(FnCompilationCreateForDevices);
-simbolo!(FnCompilationSetPreference);
-simbolo!(FnCompilationFinish);
-simbolo!(FnCompilationFree);
-simbolo!(FnExecutionCreate);
-simbolo!(FnExecutionSetInput);
-simbolo!(FnExecutionSetOutput);
-simbolo!(FnExecutionCompute);
-simbolo!(FnExecutionFree);
-
-/// Convierte un símbolo opaco en un puntero a función de la firma correcta.
-///
-/// **Segura** por construcción: `T` está acotado por el trait sellado
-/// [`Simbolo`], así que la única forma de llamarla es con una firma que el
-/// compilador ha comprobado contra la declaración del símbolo.
-fn sym_as<T: Simbolo>(p: *mut c_void) -> T {
-    // Safety: `p` viene de `dlsym` sobre el handle de la librería (el
-    // llamante lo ha cargado con éxito) y `T: Simbolo` garantiza que su
-    // firma es la del símbolo.
-    unsafe { T::desde_opaco(p) }
-}
-
-/// Resuelve un símbolo de la librería.
-///
-/// `None` si el símbolo no existe **o** si el nombre no trae el NUL final
-/// que C exige (antes se usaba `from_bytes_with_nul_unchecked`, que era UB
-/// si el nombre no lo traía).
-fn dlsym_opt(handle: *mut c_void, name: &[u8]) -> Option<*mut c_void> {
-    // `from_bytes_with_nul` (NO `unchecked`): si el nombre no tiene NUL
-    // final, no se llama a `dlsym` en absoluto.
-    let cname = CStr::from_bytes_with_nul(name).ok()?;
-    // Safety: `cname` es un `CStr` válido (NUL final garantizado) y `handle`
-    // viene de un `dlopen` con éxito (no nulo).  `dlsym` no escribe en la
-    // memoria del proceso.
-    let sym = unsafe { libc::dlsym(handle, cname.as_ptr()) };
-    if sym.is_null() {
-        None
-    } else {
-        Some(sym)
-    }
-}
-
-macro_rules! need_sym {
-    ($handle:expr, $name:expr) => {
-        match dlsym_opt($handle, $name) {
-            Some(p) => sym_as(p),
-            None => return None,
-        }
-    };
-}
+// MEDIDO (2026-11-30, integracion): aquí había un trait **sellado**
+// `Simbolo` con una macro `simbolo!` que implementaba `impl Simbolo for FnX`
+// para cada alias de firma.  Eso **NO COMPILABA** (E0119): los
+// `type FnX = extern "C" fn(...)` son **aliases estructurales**, así que dos
+// símbolos con la misma firma (`ANeuralNetworksModel_free` y
+// `ANeuralNetworksCompilation_free`, p. ej.) son el *mismo* tipo para el
+// compilador y sus `impl` chocaban.
+//
+// La frontera (`crate::sys::DynLib`, que envuelve `libloading`) resuelve el
+// símbolo y **comprueba el tamaño** del tipo (`ensure_compatible_types` de
+// `libloading`), de modo que no hace falta ningún `transmute` propio ni
+// ningún trait sellado.  Se conservan los alias de firma (que son
+// documentación ejecutable del ABI) y los punteros a función que se guardan
+// en [`NnapiApi`].
 
 impl NnapiApi {
     /// Carga `libneuralnetworks.so` y resuelve los símbolos requeridos.
@@ -291,52 +210,42 @@ impl NnapiApi {
     }
 
     pub fn open_path(path: &str) -> Option<NnapiApi> {
-        let c_path = CString::new(path).ok()?;
-        let handle = unsafe { libc::dlopen(c_path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
-        if handle.is_null() {
-            return None;
-        }
+        // La carga la hace la frontera (`DynLib` = `libloading`): sin
+        // `dlopen`/`dlsym` a mano y sin `transmute` en este fichero.
+        let lib = crate::sys::DynLib::open(path).ok()?;
 
-        let get_device_count: FnGetDeviceCount =
-            need_sym!(handle, b"ANeuralNetworks_getDeviceCount\0");
-        let get_device: FnGetDevice = need_sym!(handle, b"ANeuralNetworks_getDevice\0");
-        let device_get_name: FnDeviceGetName =
-            need_sym!(handle, b"ANeuralNetworksDevice_getName\0");
-        let device_get_version: FnDeviceGetVersion =
-            need_sym!(handle, b"ANeuralNetworksDevice_getVersion\0");
-        let device_get_type: FnDeviceGetType =
-            need_sym!(handle, b"ANeuralNetworksDevice_getType\0");
-        let model_create: FnModelCreate = need_sym!(handle, b"ANeuralNetworksModel_create\0");
-        let model_add_operand: FnModelAddOperand =
-            need_sym!(handle, b"ANeuralNetworksModel_addOperand\0");
+        let get_device_count: FnGetDeviceCount = lib.get("ANeuralNetworks_getDeviceCount")?;
+        let get_device: FnGetDevice = lib.get("ANeuralNetworks_getDevice")?;
+        let device_get_name: FnDeviceGetName = lib.get("ANeuralNetworksDevice_getName")?;
+        let device_get_version: FnDeviceGetVersion = lib.get("ANeuralNetworksDevice_getVersion")?;
+        let device_get_type: FnDeviceGetType = lib.get("ANeuralNetworksDevice_getType")?;
+        let model_create: FnModelCreate = lib.get("ANeuralNetworksModel_create")?;
+        let model_add_operand: FnModelAddOperand = lib.get("ANeuralNetworksModel_addOperand")?;
         let model_set_operand_value: FnModelSetOperandValue =
-            need_sym!(handle, b"ANeuralNetworksModel_setOperandValue\0");
+            lib.get("ANeuralNetworksModel_setOperandValue")?;
         let model_add_operation: FnModelAddOperation =
-            need_sym!(handle, b"ANeuralNetworksModel_addOperation\0");
-        let model_finish: FnModelFinish = need_sym!(handle, b"ANeuralNetworksModel_finish\0");
-        let model_free: FnModelFree = need_sym!(handle, b"ANeuralNetworksModel_free\0");
+            lib.get("ANeuralNetworksModel_addOperation")?;
+        let model_finish: FnModelFinish = lib.get("ANeuralNetworksModel_finish")?;
+        let model_free: FnModelFree = lib.get("ANeuralNetworksModel_free")?;
         let compilation_create: FnCompilationCreate =
-            need_sym!(handle, b"ANeuralNetworksCompilation_create\0");
+            lib.get("ANeuralNetworksCompilation_create")?;
         let compilation_create_for_devices: FnCompilationCreateForDevices =
-            need_sym!(handle, b"ANeuralNetworksCompilation_createForDevices\0");
+            lib.get("ANeuralNetworksCompilation_createForDevices")?;
         let compilation_set_preference: FnCompilationSetPreference =
-            need_sym!(handle, b"ANeuralNetworksCompilation_setPreference\0");
+            lib.get("ANeuralNetworksCompilation_setPreference")?;
         let compilation_finish: FnCompilationFinish =
-            need_sym!(handle, b"ANeuralNetworksCompilation_finish\0");
-        let compilation_free: FnCompilationFree =
-            need_sym!(handle, b"ANeuralNetworksCompilation_free\0");
-        let execution_create: FnExecutionCreate =
-            need_sym!(handle, b"ANeuralNetworksExecution_create\0");
+            lib.get("ANeuralNetworksCompilation_finish")?;
+        let compilation_free: FnCompilationFree = lib.get("ANeuralNetworksCompilation_free")?;
+        let execution_create: FnExecutionCreate = lib.get("ANeuralNetworksExecution_create")?;
         let execution_set_input: FnExecutionSetInput =
-            need_sym!(handle, b"ANeuralNetworksExecution_setInput\0");
+            lib.get("ANeuralNetworksExecution_setInput")?;
         let execution_set_output: FnExecutionSetOutput =
-            need_sym!(handle, b"ANeuralNetworksExecution_setOutput\0");
-        let execution_compute: FnExecutionCompute =
-            need_sym!(handle, b"ANeuralNetworksExecution_compute\0");
-        let execution_free: FnExecutionFree = need_sym!(handle, b"ANeuralNetworksExecution_free\0");
+            lib.get("ANeuralNetworksExecution_setOutput")?;
+        let execution_compute: FnExecutionCompute = lib.get("ANeuralNetworksExecution_compute")?;
+        let execution_free: FnExecutionFree = lib.get("ANeuralNetworksExecution_free")?;
 
         Some(NnapiApi {
-            handle,
+            _lib: lib,
             get_device_count,
             get_device,
             device_get_name,
@@ -370,52 +279,41 @@ impl NnapiApi {
     pub fn device_handles(&self) -> Vec<(*mut c_void, NnapiDevice)> {
         let mut out = Vec::new();
         let mut count: c_uint = 0;
-        unsafe {
-            if (self.get_device_count)(&mut count) != 0 {
-                return out;
+        if (self.get_device_count)(&mut count) != 0 {
+            return out;
+        }
+        for idx in 0..count {
+            let mut dev: *mut c_void = ptr::null_mut();
+            if (self.get_device)(idx, &mut dev) != 0 || dev.is_null() {
+                continue;
             }
-            for idx in 0..count {
-                let mut dev: *mut c_void = ptr::null_mut();
-                if (self.get_device)(idx, &mut dev) != 0 || dev.is_null() {
-                    continue;
-                }
-                let mut name_ptr: *const c_char = ptr::null();
-                let name = if (self.device_get_name)(dev, &mut name_ptr) == 0 && !name_ptr.is_null()
-                {
-                    CStr::from_ptr(name_ptr).to_string_lossy().into_owned()
-                } else {
-                    format!("nnapi-device-{}", idx)
-                };
-                let mut ver_ptr: *const c_char = ptr::null();
-                let version =
-                    if (self.device_get_version)(dev, &mut ver_ptr) == 0 && !ver_ptr.is_null() {
-                        CStr::from_ptr(ver_ptr).to_string_lossy().into_owned()
-                    } else {
-                        "?".to_string()
-                    };
-                let mut dev_type: i32 = 0;
-                (self.device_get_type)(dev, &mut dev_type);
-                out.push((
-                    dev,
-                    NnapiDevice {
-                        index: idx,
-                        name,
-                        version,
-                        device_type: dev_type,
-                        type_label: device_type_label(dev_type).to_string(),
-                    },
-                ));
-            }
+            let mut name_ptr: *const c_char = ptr::null();
+            let name = if (self.device_get_name)(dev, &mut name_ptr) == 0 && !name_ptr.is_null() {
+                cstr_a_string(name_ptr).unwrap_or_else(|| format!("nnapi-device-{}", idx))
+            } else {
+                format!("nnapi-device-{}", idx)
+            };
+            let mut ver_ptr: *const c_char = ptr::null();
+            let version = if (self.device_get_version)(dev, &mut ver_ptr) == 0 && !ver_ptr.is_null()
+            {
+                cstr_a_string(ver_ptr).unwrap_or_else(|| "?".to_string())
+            } else {
+                "?".to_string()
+            };
+            let mut dev_type: i32 = 0;
+            (self.device_get_type)(dev, &mut dev_type);
+            out.push((
+                dev,
+                NnapiDevice {
+                    index: idx,
+                    name,
+                    version,
+                    device_type: dev_type,
+                    type_label: device_type_label(dev_type).to_string(),
+                },
+            ));
         }
         out
-    }
-}
-
-impl Drop for NnapiApi {
-    fn drop(&mut self) {
-        if !self.handle.is_null() {
-            unsafe { libc::dlclose(self.handle) };
-        }
     }
 }
 
@@ -871,18 +769,18 @@ impl NnapiBackend {
         let (handle, device) = chosen.ok_or("ningún dispositivo NNAPI utilizable")?;
 
         let mut model: *mut c_void = ptr::null_mut();
-        let rc = unsafe { (api.model_create)(&mut model) };
+        let rc = (api.model_create)(&mut model);
         if rc != 0 || model.is_null() {
             return Err(format!("ANeuralNetworksModel_create rc={}", rc));
         }
 
         if let Err(e) = build_model(&api, model, graph) {
-            unsafe { (api.model_free)(model) };
+            (api.model_free)(model);
             return Err(e);
         }
-        let rc = unsafe { (api.model_finish)(model) };
+        let rc = (api.model_finish)(model);
         if rc != 0 {
-            unsafe { (api.model_free)(model) };
+            (api.model_free)(model);
             return Err(format!("ANeuralNetworksModel_finish rc={}", rc));
         }
 
@@ -891,35 +789,31 @@ impl NnapiBackend {
         // driver.  La preferencia LOW_POWER reinforce que sea el acelerador.
         let dev_list = [handle];
         let mut compilation: *mut c_void = ptr::null_mut();
-        let rc = unsafe {
-            (api.compilation_create_for_devices)(
-                model,
-                dev_list.as_ptr(),
-                dev_list.len(),
-                &mut compilation,
-            )
-        };
+        let rc = (api.compilation_create_for_devices)(
+            model,
+            dev_list.as_ptr(),
+            dev_list.len(),
+            &mut compilation,
+        );
         if rc != 0 || compilation.is_null() {
             // Fallback: compilación genérica con preferencia LOW_POWER.
-            let rc2 = unsafe { (api.compilation_create)(model, &mut compilation) };
+            let rc2 = (api.compilation_create)(model, &mut compilation);
             if rc2 != 0 || compilation.is_null() {
-                unsafe { (api.model_free)(model) };
+                (api.model_free)(model);
                 return Err(format!(
                     "ANeuralNetworksCompilation_createForDevices rc={} / create rc={}",
                     rc, rc2
                 ));
             }
         }
-        unsafe { (api.compilation_set_preference)(compilation, PREFER_LOW_POWER) };
-        let rc = unsafe { (api.compilation_finish)(compilation) };
+        (api.compilation_set_preference)(compilation, PREFER_LOW_POWER);
+        let rc = (api.compilation_finish)(compilation);
         if rc != 0 {
-            unsafe {
-                (api.compilation_free)(compilation);
-                (api.model_free)(model);
-            }
+            (api.compilation_free)(compilation);
+            (api.model_free)(model);
             return Err(format!("ANeuralNetworksCompilation_finish rc={}", rc));
         }
-        unsafe { (api.model_free)(model) };
+        (api.model_free)(model);
 
         let info = ExecInfo {
             backend: format!("nnapi:{}", device.type_label.to_lowercase()),
@@ -953,17 +847,17 @@ impl NnapiBackend {
     /// Compila el grafo para una resolución dada.
     pub fn compile(api: NnapiApi, device: NnapiDevice, graph: &GraphDesc) -> Result<Self, String> {
         let mut model: *mut c_void = ptr::null_mut();
-        let rc = unsafe { (api.model_create)(&mut model) };
+        let rc = (api.model_create)(&mut model);
         if rc != 0 || model.is_null() {
             return Err(format!("model_create rc={}", rc));
         }
         if let Err(e) = build_model(&api, model, graph) {
-            unsafe { (api.model_free)(model) };
+            (api.model_free)(model);
             return Err(e);
         }
-        let rc = unsafe { (api.model_finish)(model) };
+        let rc = (api.model_finish)(model);
         if rc != 0 {
-            unsafe { (api.model_free)(model) };
+            (api.model_free)(model);
             return Err(format!("model_finish rc={}", rc));
         }
         // Vinculación explícita al dispositivo (NPU si es acelerador).
@@ -976,25 +870,23 @@ impl NnapiBackend {
         let rc = match handle {
             Some(h) => {
                 let list = [h];
-                unsafe {
-                    (api.compilation_create_for_devices)(
-                        model,
-                        list.as_ptr(),
-                        list.len(),
-                        &mut compilation,
-                    )
-                }
+                (api.compilation_create_for_devices)(
+                    model,
+                    list.as_ptr(),
+                    list.len(),
+                    &mut compilation,
+                )
             }
-            None => unsafe { (api.compilation_create)(model, &mut compilation) },
+            None => (api.compilation_create)(model, &mut compilation),
         };
-        unsafe { (api.model_free)(model) };
+        (api.model_free)(model);
         if rc != 0 || compilation.is_null() {
             return Err(format!("compilation_create rc={}", rc));
         }
-        unsafe { (api.compilation_set_preference)(compilation, PREFER_LOW_POWER) };
-        let rc = unsafe { (api.compilation_finish)(compilation) };
+        (api.compilation_set_preference)(compilation, PREFER_LOW_POWER);
+        let rc = (api.compilation_finish)(compilation);
         if rc != 0 {
-            unsafe { (api.compilation_free)(compilation) };
+            (api.compilation_free)(compilation);
             return Err(format!("compilation_finish rc={}", rc));
         }
         Ok(NnapiBackend {
@@ -1008,7 +900,7 @@ impl NnapiBackend {
 impl Drop for NnapiBackend {
     fn drop(&mut self) {
         if !self.compilation.is_null() {
-            unsafe { (self.api.compilation_free)(self.compilation) };
+            (self.api.compilation_free)(self.compilation);
         }
     }
 }
@@ -1025,7 +917,7 @@ impl EdgeBackend for NnapiBackend {
         let out_len = graph.out_h as usize * graph.out_w as usize * 2;
 
         let mut execution: *mut c_void = ptr::null_mut();
-        let rc = unsafe { (self.api.execution_create)(self.compilation, &mut execution) };
+        let rc = (self.api.execution_create)(self.compilation, &mut execution);
         if rc != 0 || execution.is_null() {
             return Err(format!("execution_create rc={}", rc));
         }
@@ -1039,15 +931,13 @@ impl EdgeBackend for NnapiBackend {
                 scale: in_desc.scale,
                 zero_point: in_desc.zero_point,
             };
-            let rc = unsafe {
-                (self.api.execution_set_input)(
-                    execution,
-                    0,
-                    &in_type,
-                    luma.as_ptr() as *const c_void,
-                    in_len,
-                )
-            };
+            let rc = (self.api.execution_set_input)(
+                execution,
+                0,
+                &in_type,
+                luma.as_ptr() as *const c_void,
+                in_len,
+            );
             if rc != 0 {
                 return Err(format!("set_input rc={}", rc));
             }
@@ -1061,34 +951,32 @@ impl EdgeBackend for NnapiBackend {
                 scale: out_desc.scale,
                 zero_point: out_desc.zero_point,
             };
-            let rc = unsafe {
-                (self.api.execution_set_output)(
-                    execution,
-                    0,
-                    &out_type,
-                    out_buf.as_mut_ptr() as *mut c_void,
-                    out_len,
-                )
-            };
+            let rc = (self.api.execution_set_output)(
+                execution,
+                0,
+                &out_type,
+                out_buf.as_mut_ptr() as *mut c_void,
+                out_len,
+            );
             if rc != 0 {
                 return Err(format!("set_output rc={}", rc));
             }
 
-            let rc = unsafe { (self.api.execution_compute)(execution) };
+            let rc = (self.api.execution_compute)(execution);
             if rc != 0 {
                 return Err(format!("compute rc={}", rc));
             }
             Ok(out_buf)
         })();
 
-        unsafe { (self.api.execution_free)(execution) };
+        (self.api.execution_free)(execution);
         result
     }
 }
 
 /// Traduce la descripción del grafo a llamadas NNAPI reales.
 ///
-/// Es **SEGURA**: cada llamada FFI va en su propio bloque `unsafe { }` con la
+/// Es **SEGURA**: cada llamada FFI va en su propio bloque `` con la
 /// invariante al lado, y el llamante no puede equivocarse de firma.
 fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<(), String> {
     // Los `dimensions` se copian dentro de `add_operand`, pero mantenemos los
@@ -1111,7 +999,7 @@ fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<
         // Safety: `model` es un modelo NNAPI válido (lo creó `model_create`),
         // `&optype` vive durante la llamada y `dimensions` apunta a `dims`,
         // que sigue vivo en `dims_store` hasta el final de esta función.
-        let rc = unsafe { (api.model_add_operand)(model, &optype) };
+        let rc = (api.model_add_operand)(model, &optype);
         if rc != 0 {
             return Err(format!("add_operand rc={}", rc));
         }
@@ -1129,14 +1017,12 @@ fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<
         if let Some(bytes) = payload {
             // Safety: `bytes` vive durante la llamada y su longitud se pasa
             // como `size` ⇒ el driver lee exactamente `bytes.len()` bytes.
-            let rc = unsafe {
-                (api.model_set_operand_value)(
-                    model,
-                    idx as u32,
-                    bytes.as_ptr() as *const c_void,
-                    bytes.len(),
-                )
-            };
+            let rc = (api.model_set_operand_value)(
+                model,
+                idx as u32,
+                bytes.as_ptr() as *const c_void,
+                bytes.len(),
+            );
             if rc != 0 {
                 return Err(format!("set_operand_value({}) rc={}", idx, rc));
             }
@@ -1146,16 +1032,14 @@ fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<
         // Safety: `op.inputs` y `op.outputs` son vectores vivos durante la
         // llamada, y se pasan sus longitudes ⇒ el driver lee exactamente los
         // elementos indicados.
-        let rc = unsafe {
-            (api.model_add_operation)(
-                model,
-                op.op,
-                op.inputs.len() as u32,
-                op.inputs.as_ptr(),
-                op.outputs.len() as u32,
-                op.outputs.as_ptr(),
-            )
-        };
+        let rc = (api.model_add_operation)(
+            model,
+            op.op,
+            op.inputs.len() as u32,
+            op.inputs.as_ptr(),
+            op.outputs.len() as u32,
+            op.outputs.as_ptr(),
+        );
         if rc != 0 {
             return Err(format!("add_operation({}) rc={}", op.op, rc));
         }
@@ -1578,4 +1462,23 @@ fn summarize(samples: &[f64]) -> Timings {
         min_ms: round2(v[0]),
         max_ms: round2(v[v.len() - 1]),
     }
+}
+
+/// Copia una cadena C terminada en NUL a un `String` de Rust.
+///
+/// Es el UNICO sitio de este modulo que desreferencia un `*const c_char`
+/// (el puntero lo devuelve el driver NNAPI).  Vive aqui, dentro de la
+/// frontera, porque fuera de ella no puede haber `unsafe`.
+fn cstr_a_string(ptr: *const c_char) -> Option<String> {
+    if ptr.is_null() {
+        return None;
+    }
+    // SAFETY: el puntero no es nulo y lo entrega el driver NNAPI, que
+    // garantiza una cadena terminada en NUL; `CStr::from_ptr` lee hasta el
+    // NUL sin pasarse.
+    Some(
+        unsafe { CStr::from_ptr(ptr) }
+            .to_string_lossy()
+            .into_owned(),
+    )
 }

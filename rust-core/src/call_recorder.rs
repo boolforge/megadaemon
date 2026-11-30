@@ -1214,7 +1214,7 @@ pub struct CaptureLaunch {
 /// arregle**: la vía real sería el grabador nativo de Samsung (CSC THL/INS).
 pub fn capture_launch_plan(source: CaptureSource, binary: &str) -> CaptureLaunch {
     let mut notes = Vec::new();
-    let mut command;
+    let command;
     let mut uid = 0u32;
     let mut needs_root = false;
 

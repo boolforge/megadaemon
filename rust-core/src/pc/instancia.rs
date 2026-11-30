@@ -229,7 +229,7 @@ pub fn parsear_opciones_reconstruir(args: &[String]) -> Result<OpcionesReconstru
     let mut i = 1;
     while i < args.len() {
         let a = args[i].as_str();
-        let mut valor = |i: &mut usize| -> Option<String> {
+        let valor = |i: &mut usize| -> Option<String> {
             *i += 1;
             args.get(*i).cloned()
         };
@@ -324,7 +324,7 @@ pub fn plan_reconstruir(
         pasos.push(Paso::Aviso("java    : <no encontrado>".into()));
     }
     let mut anclas = o.anclas.clone();
-    if let Some(s) = simbolos {
+    if let Some(_s) = simbolos {
         if anclas.is_none() {
             let destino = o.out.join("anchors.tsv");
             pasos.push(Paso::Anclas(destino.clone()));
@@ -597,7 +597,7 @@ pub fn parsear_iso8601(s: &str) -> Option<i64> {
 /// MEDIDO: el script existía para que cada sesión nueva **no** releyera el
 /// repo entero: menos de 30 líneas y menos de 15 segundos.
 pub fn tablon(
-    repo: &Path,
+    _repo: &Path,
     git: &InfoGit,
     backlog: Option<&ResumenBacklog>,
     gate_sintaxis: Option<&str>,

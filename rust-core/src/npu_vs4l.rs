@@ -23,7 +23,7 @@
 //! ```
 
 use serde::{Deserialize, Serialize};
-use std::os::unix::io::RawFd;
+use std::os::unix::io::{AsRawFd, RawFd};
 
 use crate::dex_decompile::{VS4L_IOCTLS, VS4L_LIVE_CODES};
 

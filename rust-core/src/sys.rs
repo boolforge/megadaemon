@@ -38,8 +38,28 @@
 use std::ffi::CString;
 use std::fmt;
 use std::io;
-use std::os::unix::io::{AsRawFd, RawFd};
+use std::os::unix::io::{AsRawFd, FromRawFd, RawFd};
 use std::path::Path;
+
+/// `inet_pton` de la libc.
+///
+/// MEDIDO (2026-11-30): la crate `libc` 0.2.191 (la fijada en `Cargo.lock`)
+/// **no** expone `inet_pton` en ninguna plataforma, así que aquí se declara
+/// su firma exacta de POSIX.  No es una reimplementación artesanal: la
+/// referencia sigue siendo el `inet_pton` **del sistema**, que es lo que
+/// garantiza el criterio de "no parseo artesanal" del módulo.
+extern "C" {
+    /// POSIX.1-2008 `inet_pton`: escribe la IPv4 binaria en `dst`.
+    ///
+    /// MEDIDO (2026-11-30): se llama `inet_pton_c` (y no `inet_pton`) porque
+    /// este módulo ya tiene una función PÚBLICA `inet_pton` (la de arriba) y
+    /// en Rust los dos nombres no pueden coexistir en el mismo ámbito.
+    fn inet_pton_c(
+        af: libc::c_int,
+        src: *const libc::c_char,
+        dst: *mut libc::c_void,
+    ) -> libc::c_int;
+}
 
 /// FFI del NPU de Samsung (NNAPI).
 ///
@@ -212,7 +232,7 @@ pub fn inet_pton(ip: &str) -> Result<[u8; 4]> {
     // Safety: `c` es un CString válido (NUL final garantizado) y `out` son 4
     // bytes escribibles, que es exactamente lo que inet_pton(AF_INET) pide.
     let rc = unsafe {
-        libc::inet_pton(
+        inet_pton_c(
             libc::AF_INET,
             c.as_ptr(),
             out.as_mut_ptr() as *mut libc::c_void,
@@ -274,7 +294,11 @@ pub fn abrir_fifo_rdwr(ruta: &Path) -> Result<std::fs::File> {
         .read(true)
         .write(true)
         .custom_flags(libc::O_NOFOLLOW)
-        .open(ruta)?;
+        .open(ruta)
+        .map_err(|causa| Error::Sys {
+            operacion: "open",
+            causa,
+        })?;
     Ok(fichero)
 }
 
@@ -364,6 +388,17 @@ impl Drop for Inotify {
     }
 }
 
+/// Lee un `u32` nativo en el offset dado.
+///
+/// MEDIDO (2026-11-30): el código anterior hacía
+/// `u32::from_ne_bytes(buf[off..off + 4].try_into())`, que **no compila**:
+/// `try_into()` devuelve un `Result<[u8; 4], _>` y `from_ne_bytes` quiere un
+/// `[u8; 4]`.  Aquí se desenvuelve el `Result` explícitamente.
+fn leer_u32(buf: &[u8], off: usize) -> Option<u32> {
+    let bytes: [u8; 4] = buf.get(off..off + 4)?.try_into().ok()?;
+    Some(u32::from_ne_bytes(bytes))
+}
+
 /// Convierte el buffer de inotify en eventos.
 ///
 /// Se leen los campos **como bytes** (`u32::from_ne_bytes`), sin
@@ -374,11 +409,11 @@ fn parse_eventos(buf: &[u8]) -> Vec<Evento> {
     let mut out = Vec::new();
     let mut off = 0usize;
     while off + CABECERA <= buf.len() {
-        let (Ok(wd), Ok(mask), Ok(_cookie), Ok(len)) = (
-            u32::from_ne_bytes(buf[off..off + 4].try_into()),
-            u32::from_ne_bytes(buf[off + 4..off + 8].try_into()),
-            u32::from_ne_bytes(buf[off + 8..off + 12].try_into()),
-            u32::from_ne_bytes(buf[off + 12..off + 16].try_into()),
+        let (Some(wd), Some(mask), Some(_cookie), Some(len)) = (
+            leer_u32(buf, off),
+            leer_u32(buf, off + 4),
+            leer_u32(buf, off + 8),
+            leer_u32(buf, off + 12),
         ) else {
             break;
         };

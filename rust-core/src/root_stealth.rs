@@ -86,7 +86,7 @@ pub fn apply(scope: &str, confirm: bool) -> Value {
             "hint": "el perfil de ocultación modifica el dispositivo: repítelo con confirm=true",
         });
     }
-    let acts = actions(scope);
+    let _acts = actions(scope);
     let mut applied = vec![];
     let mut errors = vec![];
 

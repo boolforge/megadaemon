@@ -1575,8 +1575,8 @@ pub fn call_provider_messages(
 ///     `providers.rs` (buscaba el primer `</think>` en todo el texto).
 /// Ahora comparte el parseo, el retr y la redacción de `providers.rs`.
 pub fn call_provider_messages_with(
-    transport: &dyn providers::LlmTransport,
-    policy: &providers::ChatPolicy,
+    _transport: &dyn providers::LlmTransport,
+    _policy: &providers::ChatPolicy,
     provider: &ProviderEntry,
     messages: &[ChatMessage],
     tools: &Value,

@@ -171,7 +171,7 @@ pub fn firefox_bookmarks(limit: usize) -> Value {
         60_000,
         4096,
     );
-    let mut paths: Vec<String> = find
+    let paths: Vec<String> = find
         .stdout
         .lines()
         .map(|l| l.trim().to_string())

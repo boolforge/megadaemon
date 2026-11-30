@@ -25,8 +25,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// Error del registro de motores.
 #[derive(Debug)]
@@ -787,7 +786,7 @@ pub fn comparar_con_pseudocodigo(
     // separamos los dos textos
     let mut a_txt: Vec<(String, String)> = Vec::with_capacity(pares.len());
     let mut b_txt: Vec<(String, String)> = Vec::with_capacity(pares.len());
-    for (i, (n, t)) in pares.into_iter().enumerate() {
+    for (i, (_n, t)) in pares.into_iter().enumerate() {
         let mut partes = t.splitn(2, '\u{1}');
         let ta = partes.next().unwrap_or("").to_string();
         let tb = partes.next().unwrap_or("").to_string();

@@ -361,7 +361,7 @@ pub fn resolver_instalador(
         .map_err(|e| ErrorPc::Io(format!("{}: {e}", opts.destino_dir.display())))?;
     // El nombre viene de la URL (servidor remoto): se sanea para que no
     // pueda ser un `..` ni traer una ruta.
-    let ruta = opts.destino_dir.join(nombre_seguro(url));
+    let ruta = opts.destino_dir.join(nombre_seguro(&url));
     crate::util_fs::write_atomic(&ruta, cuerpo.as_bytes(), 0o755)
         .map_err(|e| ErrorPc::Io(format!("{}: {e}", ruta.display())))?;
 

@@ -62,7 +62,7 @@
 //! sin necesidad de tocar ningún fichero.
 
 use crate::util_text::civil_from_days;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::Write;

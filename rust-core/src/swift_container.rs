@@ -568,7 +568,7 @@ pub fn round_trip(bytes: &[u8], passphrase: &str) -> Result<RoundTrip, String> {
     let mut pasos: Vec<Paso> = Vec::new();
 
     // 1) Cabecera.
-    let cab = match leer_cabecera(bytes) {
+    let _cab = match leer_cabecera(bytes) {
         Ok(c) => {
             pasos.push(Paso {
                 paso: "cabecera".into(),

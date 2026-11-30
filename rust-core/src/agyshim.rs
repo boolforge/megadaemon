@@ -1049,7 +1049,7 @@ pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
             salida = v.to_string();
         }
         Dialecto::OpenAi => match crate::llm_gateway::chat_completions_con_traza(&cuerpo) {
-            Ok(mut v) => {
+            Ok(v) => {
                 requested = cuerpo
                     .get("model")
                     .and_then(|m| m.as_str())

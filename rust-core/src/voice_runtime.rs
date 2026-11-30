@@ -684,7 +684,7 @@ impl Executor for DaemonExecutor {
 /// acotado a la llamada al sistema.
 fn append_locked(path: &str, line: &str) -> Result<(), String> {
     use std::io::Write;
-    use std::os::unix::io::AsRawFd;
+    
     let f = fs::OpenOptions::new()
         .create(true)
         .append(true)

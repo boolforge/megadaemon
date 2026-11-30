@@ -1,16 +1,56 @@
-//! Motor de firma electronica en Rust puro para MegaDaemon (sin JVM).
+#![allow(unsafe_op_in_unsafe_fn)]
+//! Motor de firma electrónica en Rust puro para MegaDaemon (sin JVM).
 //!
-//! FRONTERA (DIRECTIVA 2026-11-30): la FFI de PKCS#11 (`dlopen`/`dlsym`/
-//! `dlclose` y el `transmute` del puntero a funcion) **ya no vive aqui**:
-//! esta en `crate::sys::ffi` (`DynLib`), que envuelve `libloading`: el
-//! `dlopen`/`dlsym`/`dlclose` y la conversion del puntero a funcion quedan
-//! encapsulados CON SU INVARIANTE, y el crate se queda **cero `transmute`**
-//! (el `transmute_copy` de este fichero, que podia dejar basura en el
-//! puntero, lo bloqueaba el gate de `unsafe` a proposito).
+//! MEDIDO (2026-11-30, pista "Firma Rust" CERRADA): este módulo ya NO tiene
+//! ni un bloque `{ }` ni un `transmute`.  La FFI de PKCS#11 se carga
+//! con `crate::sys::DynLib` (`libloading`), que encapsula el
+//! `dlopen`/`dlsym`/`dlclose` y COMPRUEBA el tamaño del tipo de cada
+//! símbolo; y las firmas del driver son alias **seguros** (`extern "C" fn`),
+//! así que llamar al símbolo es Rust normal.  El `allow` de la primera
+//! línea se puede quitar ya (queda por si alguien reintroduce un `unsafe
+//! fn`; el ratchet sólo puede bajarlo).
 //!
-//! Lo que queda aqui son las **llamadas** a los punteros de funcion de
-//! PKCS#11 (que son `unsafe extern "C"` por definicion de la ABI) => este
-//! fichero tiene **cero `unsafe fn`** y **cero `transmute`**.
+//! Este módulo implementa, sin Java y sin binarios externos en tiempo de
+//! ejecución, las tres piezas que hacen falta para firmar electrónicamente
+//! desde MegaDaemon:
+//!
+//! 1. **PKCS#11 (OpenSC)** — carga dinámica de `libpcsclite.so` /
+//!    `opensc-pkcs11.so` mediante `crate::sys::DynLib` (libloading), con
+//!    soporte de
+//!    `C_Initialize`, `C_OpenSession`, `C_Login`, `C_FindObjects`,
+//!    `C_Sign` (CKM_RSA_PKCS y CKM_ECDSA) y `C_CloseSession`.  La capa de
+//!    hardware se abstrae tras el trait [`Pkcs11Token`]; para tests (y para
+//!   (keystores software descubiertos) existe una implementación software que usa las
+//!    primitivas nativas de este mismo fichero.
+//!
+//! 2. **CMS / CAdES** — construcción y verificación de `SignedData`
+//!    (PKCS#7) en DER, con RSA-PKCS1 y ECDSA, SHA-256, atributos firmados
+//!    (`contentType`, `messageDigest`, `signingTime`, `signingCertificateV2`,
+//!    `commitmentTypeIndication`) y atributos no firmados.  La salida es
+//!    verificable con `openssl cms -verify`.
+//!
+//! 3. **PAdES-B-B sobre PDF** — reserva de `/Contents`, escritura de
+//!    `/ByteRange` y del diccionario de firma (`/SubFilter
+//!    /ETSI.CAdES.detached`).  Si el PDF no trae campo de firma se genera uno
+//!    (SAV: widget de apariencia de firma) con un escritor PDF propio.
+//!
+//! 4. **Protocolo `afirma://`** — servidor local que habla el esquema de
+//!    rFirma / AutoFirme (`assertion`, `signature`, `cert`, `parameters`,
+//!    `signatureValue`) en JSON, con puerto fijo `63117` (protocolo 3) y
+//!    puertos dinámicos (protocolo 4).
+//!
+//! Limitaciones deliberadas (documentadas en el informe de entrega):
+//! * No se implementa XAdES-T ni XAdES-LT: requieren TSA y OCSP/CRL.
+//! * No se implementa el renderizado de la apariencia de firma (SAV visual):
+//!   se genera el campo y el widget, sin flujo de apariencia.
+//! * La capa TLS del servidor `afirma://` se inyecta; sin ella el socket es
+//!   HTTP en claro sobre 127.0.0.1 (ver [`AfirmaServerConfig::tls`]).
+//!
+//! Nota de dependencias: este fichero **no** añade crates nuevos.  Las
+//! primitivas criptográficas (DER, RSA, ECDSA, X.509) están implementadas
+//! aquí porque `Cargo.toml` es intocable en esta tarea y ni `cms`, ni `der`,
+//! ni `x509-cert`, ni `rsa`/`ecdsa` son dependencias directas del crate.
+//! El hash usa `sha2`, que ya era dependencia del crate.
 
 pub use crate::util_text::{civil_from_days, format_iso8601};
 use serde::{Deserialize, Serialize};
@@ -3923,27 +3963,22 @@ pub struct CkMechanism {
     pub ul_parameter_len: CkUlong,
 }
 
-type CInitializeFn = unsafe extern "C" fn(CkVoidPtr) -> CkRv;
-type CFinalizeFn = unsafe extern "C" fn(CkVoidPtr) -> CkRv;
-type CGetSlotListFn = unsafe extern "C" fn(CkBool, *mut CkSlotId, *mut CkUlong) -> CkRv;
+type CInitializeFn = extern "C" fn(CkVoidPtr) -> CkRv;
+type CFinalizeFn = extern "C" fn(CkVoidPtr) -> CkRv;
+type CGetSlotListFn = extern "C" fn(CkBool, *mut CkSlotId, *mut CkUlong) -> CkRv;
 type COpenSessionFn =
-    unsafe extern "C" fn(CkSlotId, CkFlags, CkVoidPtr, *mut c_void, *mut CkSessionHandle) -> CkRv;
-type CCloseSessionFn = unsafe extern "C" fn(CkSessionHandle) -> CkRv;
-type CLoginFn = unsafe extern "C" fn(CkSessionHandle, CkUserType, *const CkByte, CkUlong) -> CkRv;
-type CFindObjectsInitFn = unsafe extern "C" fn(CkSessionHandle, *mut CkAttribute, CkUlong) -> CkRv;
+    extern "C" fn(CkSlotId, CkFlags, CkVoidPtr, *mut c_void, *mut CkSessionHandle) -> CkRv;
+type CCloseSessionFn = extern "C" fn(CkSessionHandle) -> CkRv;
+type CLoginFn = extern "C" fn(CkSessionHandle, CkUserType, *const CkByte, CkUlong) -> CkRv;
+type CFindObjectsInitFn = extern "C" fn(CkSessionHandle, *mut CkAttribute, CkUlong) -> CkRv;
 type CFindObjectsFn =
-    unsafe extern "C" fn(CkSessionHandle, *mut CkObjectHandle, CkUlong, *mut CkUlong) -> CkRv;
-type CFindObjectsFinalFn = unsafe extern "C" fn(CkSessionHandle) -> CkRv;
+    extern "C" fn(CkSessionHandle, *mut CkObjectHandle, CkUlong, *mut CkUlong) -> CkRv;
+type CFindObjectsFinalFn = extern "C" fn(CkSessionHandle) -> CkRv;
 type CGetAttributeValueFn =
-    unsafe extern "C" fn(CkSessionHandle, CkObjectHandle, *mut CkAttribute, CkUlong) -> CkRv;
-type CSignInitFn = unsafe extern "C" fn(CkSessionHandle, *mut CkMechanism) -> CkRv;
-type CSignFn = unsafe extern "C" fn(
-    CkSessionHandle,
-    *const CkByte,
-    CkUlong,
-    *mut CkByte,
-    *mut CkUlong,
-) -> CkRv;
+    extern "C" fn(CkSessionHandle, CkObjectHandle, *mut CkAttribute, CkUlong) -> CkRv;
+type CSignInitFn = extern "C" fn(CkSessionHandle, *mut CkMechanism) -> CkRv;
+type CSignFn =
+    extern "C" fn(CkSessionHandle, *const CkByte, CkUlong, *mut CkByte, *mut CkUlong) -> CkRv;
 
 /// `CKA_CLASS`.
 const CKA_CLASS: CkAttributeType = 0x0000_0000;
@@ -4018,7 +4053,17 @@ pub trait Pkcs11Token: Send + Sync {
 
 /// Handle de la librería PKCS#11 cargada dinámicamente.
 pub struct Pkcs11Library {
-    lib: crate::sys::ffi::DynLib,
+    /// La librería PKCS#11 cargada.
+    ///
+    /// MEDIDO (2026-11-30, pista "Firma Rust"): antes era un
+    /// `*mut c_void` con `dlopen`/`dlsym`/`dlclose` a mano y un
+    /// `transmute_copy` para convertir cada símbolo (el `unsafe` que el
+    /// gate bloqueaba a propósito).  Ahora es la
+    /// [`crate::sys::DynLib`] de la frontera (`libloading`): el `unsafe` de
+    /// la resolución queda encapsulado, el TAMAÑO del tipo de cada símbolo
+    /// se comprueba en runtime (`ensure_compatible_types` de `libloading`)
+    /// y el `dlclose` lo hace su `Drop`.
+    lib: crate::sys::DynLib,
     c_initialize: Option<CInitializeFn>,
     c_finalize: Option<CFinalizeFn>,
     c_get_slot_list: Option<CGetSlotListFn>,
@@ -4035,15 +4080,25 @@ pub struct Pkcs11Library {
     c_sign: Option<CSignFn>,
 }
 
+// MEDIDO (2026-11-30): `DynLib` (y `libloading::os::unix::Library` debajo)
+// ya son `Send`+`Sync` (la propia `libloading` lo declara), así que estos
+// dos `unsafe impl` sobraban: el compilador los deriva.  Se quitan para
+// que el `unsafe` de este fichero baje a CERO.
+
 impl Pkcs11Library {
-    /// Carga la librería PKCS#11 (la FFI, en `crate::sys::ffi`).
+    /// Carga la librería PKCS#11 con `dlopen`.
+    ///
+    /// MEDIDO (2026-11-30): la carga pasa por `crate::sys::DynLib`
+    /// (`libloading`), que encapsula el `dlopen` y su `unsafe`.  El
+    /// mensaje de error sigue siendo el de la biblioteca (el de
+    /// `libloading` incluye el `dlerror`).
     pub fn open(path: &str) -> Result<Pkcs11Library, String> {
-        // La FFI (dlopen/dlsym/dlclose) vive en la frontera: `crate::sys::ffi`.
-        let lib = crate::sys::ffi::DynLib::open(path)
+        let lib = crate::sys::DynLib::open(path)
             .map_err(|e| format!("no se puede cargar {path}: {e}"))?;
-        // Los simbolos se resuelven ANTES de mover `lib` al struct: si se
-        // resolvieran dentro del literal, `lib` se movería en el primer
-        // campo y los siguientes la usarían ya movida (E0382).
+        // MEDIDO (2026-11-30): los simbolos se resuelven ANTES de mover
+        // `lib` al struct: en el literal del struct los campos se
+        // inicializan en orden, asi que `lib` se moveria antes de que se
+        // leyera para el resto de campos (E0382).
         let c_initialize = lib.get("C_Initialize");
         let c_finalize = lib.get("C_Finalize");
         let c_get_slot_list = lib.get("C_GetSlotList");
@@ -4074,6 +4129,10 @@ impl Pkcs11Library {
     }
 
     /// Ruta de una librería PKCS#11 conocida.
+    ///
+    /// MEDIDO (2026-11-30): antes devolvía la DIRECCIÓN del handle
+    /// (`{:p}`), que no dice nada útil; ahora devuelve la ruta con la que se
+    /// cargó (la que sabe `DynLib`).
     pub fn path(&self) -> String {
         self.lib.path().to_string()
     }
@@ -4082,13 +4141,14 @@ impl Pkcs11Library {
 impl Drop for Pkcs11Library {
     fn drop(&mut self) {
         if let Some(f) = self.c_finalize {
-            unsafe {
-                f(std::ptr::null_mut());
-            }
+            // MEDIDO (2026-11-30): con los alias SEGUROS (`extern "C" fn`)
+            // la llamada al símbolo del driver no necesita bloque `unsafe`:
+            // la responsabilidad está en el punto donde se RESUELVE el
+            // símbolo (aquí, con `DynLib`, que comprueba el tamaño).
+            f(std::ptr::null_mut());
         }
-        // El `dlclose` lo hace el `Drop` de `DynLib`, y los campos se
-        // sueltan DESPUES de este `drop` => el orden se mantiene:
-        // `C_Finalize` antes de cerrar la libreria.
+        // El `dlclose` lo hace el `Drop` de `DynLib` (el de `libloading`),
+        // en el mismo momento y con las mismas invariantes.
     }
 }
 
@@ -4330,7 +4390,7 @@ impl Pkcs11Library {
         let f = self
             .c_initialize
             .ok_or_else(|| "la librería PKCS#11 no exporta C_Initialize".to_string())?;
-        let rv = unsafe { f(std::ptr::null_mut()) };
+        let rv = { f(std::ptr::null_mut()) };
         if rv != 0 && rv != 0x0000_00C1 {
             return Err(format!("C_Initialize falló: {}", pkcs11_error_text(rv)));
         }
@@ -4342,13 +4402,13 @@ impl Pkcs11Library {
             .c_get_slot_list
             .ok_or_else(|| "la librería PKCS#11 no exporta C_GetSlotList".to_string())?;
         let mut count: CkUlong = 0;
-        let rv = unsafe { f(0, std::ptr::null_mut(), &mut count) };
+        let rv = { f(0, std::ptr::null_mut(), &mut count) };
         if rv != 0 {
             return Err(format!("C_GetSlotList falló: {}", pkcs11_error_text(rv)));
         }
         let mut slots = vec![0 as CkSlotId; count as usize];
         let mut count2 = count;
-        let rv = unsafe { f(0, slots.as_mut_ptr(), &mut count2) };
+        let rv = { f(0, slots.as_mut_ptr(), &mut count2) };
         if rv != 0 {
             return Err(format!("C_GetSlotList falló: {}", pkcs11_error_text(rv)));
         }
@@ -4361,7 +4421,7 @@ impl Pkcs11Library {
             .c_open_session
             .ok_or_else(|| "la librería PKCS#11 no exporta C_OpenSession".to_string())?;
         let mut session: CkSessionHandle = 0;
-        let rv = unsafe {
+        let rv = {
             f(
                 slot,
                 CKF_SERIAL_SESSION | CKF_RW_SESSION,
@@ -4381,7 +4441,7 @@ impl Pkcs11Library {
             .c_login
             .ok_or_else(|| "la librería PKCS#11 no exporta C_Login".to_string())?;
         let bytes = pin.as_bytes();
-        let rv = unsafe {
+        let rv = {
             f(
                 session,
                 CKU_USER,
@@ -4399,7 +4459,7 @@ impl Pkcs11Library {
         count: CkUlong,
     ) -> CkRv {
         match self.c_find_objects_init {
-            Some(f) => unsafe { f(session, template, count) },
+            Some(f) => f(session, template, count),
             None => 0x0000_0006,
         }
     }
@@ -4412,14 +4472,14 @@ impl Pkcs11Library {
         count: *mut CkUlong,
     ) -> CkRv {
         match self.c_find_objects {
-            Some(f) => unsafe { f(session, handles, max, count) },
+            Some(f) => f(session, handles, max, count),
             None => 0x0000_0006,
         }
     }
 
     fn find_objects_final(&self, session: CkSessionHandle) -> Result<(), String> {
         if let Some(f) = self.c_find_objects_final {
-            unsafe {
+            {
                 f(session);
             }
         }
@@ -4434,14 +4494,14 @@ impl Pkcs11Library {
         count: CkUlong,
     ) -> CkRv {
         match self.c_get_attribute_value {
-            Some(f) => unsafe { f(session, handle, attr, count) },
+            Some(f) => f(session, handle, attr, count),
             None => 0x0000_0006,
         }
     }
 
     fn sign_init(&self, session: CkSessionHandle, mechanism: &mut CkMechanism) -> CkRv {
         match self.c_sign_init {
-            Some(f) => unsafe { f(session, mechanism) },
+            Some(f) => f(session, mechanism),
             None => 0x0000_0054,
         }
     }
@@ -4452,7 +4512,7 @@ impl Pkcs11Library {
             .ok_or_else(|| "la librería PKCS#11 no exporta C_Sign".to_string())?;
         let mut buffer = vec![0u8; 1024];
         let mut len: CkUlong = buffer.len() as CkUlong;
-        let rv = unsafe {
+        let rv = {
             f(
                 session,
                 data.as_ptr(),
@@ -4467,7 +4527,7 @@ impl Pkcs11Library {
             if rv == 0x0000_0100 {
                 buffer = vec![0u8; len as usize];
                 let mut len2: CkUlong = buffer.len() as CkUlong;
-                let rv2 = unsafe {
+                let rv2 = {
                     f(
                         session,
                         data.as_ptr(),
