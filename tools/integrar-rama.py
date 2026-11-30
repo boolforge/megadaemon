@@ -44,8 +44,17 @@ def blob(rama, ruta):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def en_head(ruta):
-    r = subprocess.run(["git", "rev-parse", "HEAD:%s" % ruta],
+def en_main(ruta):
+    """Blob del fichero en la BASE (`origin/main`), NO en el HEAD actual.
+
+    MEDIDO (2026-11-30): antes comparaba contra `HEAD:<ruta>`, o sea el
+    worktree desde el que se ejecuta el script.  Ejecutado desde cualquier
+    worktree que NO sea `main` (el caso normal: cada agente tiene el suyo),
+    todo fichero de la rama daba "IDENTICO (ya integrado)" => el root
+    integraba NADA y el trabajo se perdia EN SILENCIO.  Ahora la referencia
+    es siempre `origin/main`, que es contra quien se decide integrar.
+    """
+    r = subprocess.run(["git", "rev-parse", "%s:%s" % (BASE, ruta)],
                        capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
 
@@ -72,7 +81,7 @@ def plan(rama):
     identico, ausente, difiere, borrado = [], [], [], []
     for f in ficheros:
         b = blob(rama, f)
-        h = en_head(f)
+        h = en_main(f)
         if b is None:
             continue
         if h is None:
