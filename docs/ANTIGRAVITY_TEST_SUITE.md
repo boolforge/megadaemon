@@ -97,9 +97,17 @@ caduca o se revoca, la suite "local" se apaga.
 
 MEDIDO el 2026-11-30: el `refresh_token` del usuario devolvió
 `invalid_grant: Token has been expired or revoked` ⇒ con la credencial actual
-la suite local da **4/16** (T13-T16, que no necesitan token) y la online no
+la suite local da **9/16** (pasan T01, T07-T10 y T13-T16; fallan T02-T06 y
+T11 porque **el LS no emite ni una petición sin token real**) y la online no
 puede ni mintar. **Es una dependencia del entorno, no un fallo del código**:
 con la credencial vigente (lo estuvo hasta el 2026-11-26) la suite daba 16/16.
+
+> Entorno: el 2026-11-30 el rebuild del sandbox se llevó `qemu-user-static`
+> (y `apt` quedó sin `gpgv`, así que no se puede instalar). Se restauró
+> extrayendo el `.deb` del pool de Debian a mano:
+> `http://deb.debian.org/debian/pool/main/q/qemu/qemu-user-static_7.2+dfsg-7+deb12u18+b3_amd64.deb`
+> ⇒ `dpkg-deb -x` y el binario a `/usr/local/bin`. Sin ese binario **toda** la
+> suite (local y online) es inviable: el LS es ARM64 y necesita qemu-user.
 
 Por eso el ADC está **persistido** en
 `/workspace/md-secrets/agy-auth/application_default_credentials.json` (0600,
