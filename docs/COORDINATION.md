@@ -612,3 +612,30 @@ secreto y poder fusionarlas a GitHub.
   con los sensores de verdad. **Pendiente**: la tool MCP `doctor` y la
   publicación del binario en el bundle del móvil (CI: paso añadido, sin
   verificar todavía contra el CI).
+
+- 2026-11-30 · agente General (FRENTE 3) · **instalación, bootstrap y
+  auto-actualización del móvil en NATIVO** (`rust-core/src/movil/`, 4.331 líneas
+  nativas que portan 1.871 líneas de shell de `deploy/`).
+  `AGENTE: General | RAMA: feat/nativo-f3 | WORKTREE: /workspace/wt-f3 |
+  SHA: f79dee4f97a1a50a8673146e865b54d9f44f17e7 |
+  TENGO: rust-core/src/movil/{mod.rs,instalar.rs,bootstrap.rs,fix.rs,auto_update.rs,canal.rs,pruebas.rs} |
+  NO TENGO: lib.rs, main.rs, stack.rs, supervisor.rs, self_update.rs, bundle.rs,
+  procs.rs, csc_*.rs, tools/*, deploy/* |
+  HAGO: `movil::instalar` (porta `deploy/instalador-megadaemon.sh`),
+  `movil::bootstrap` (porta `deploy/bootstrap_megadaemon.sh` +
+  `deploy/bootstrap-movil.sh`), `movil::fix` (porta `deploy/fix-movil.sh`),
+  `movil::auto_update` (porta `deploy/auto-update.sh`), `movil::canal` (porta
+  `deploy/recover_channels.sh`) |
+  VERIFICO: `rustfmt --edition 2021 --check` de los 7 `.rs` ⇒ 0 diferencias ·
+  `bash tools/check-sintaxis.sh` ⇒ "sintaxis OK en los 405 ficheros" +
+  "nativización OK (0 aviso(s))" · crate AISLADO (`/workspace/f3check`, bajo
+  `flock /tmp/cargo.lock`): **143 tests, 0 fallos** (35 nuevos de este frente).
+  **HALLAZGO PARA EL INTEGRADOR**: los 6 shell de este frente **NO están
+  embebidos** con `include_str!` en ningún sitio del crate
+  (`grep -rn include_str! rust-core/src` ⇒ ninguno) ⇒ se pueden borrar sin
+  romper la compilación; después se quitan sus 6 líneas de
+  `tools/nativo-allowlist.txt` y el medidor de nativización sube.
+  **Calidad**: `#![forbid(unsafe_code)]` + `#![deny(unsafe_op_in_unsafe_fn)]` +
+  `#![warn(missing_docs)]` en `movil/mod.rs` ⇒ **cero `unsafe`**, **cero
+  `unwrap()`** en producción, **cero esperas infinitas**. Es el patrón de
+  referencia para módulos nuevos (el que el principal puede copiar al resto).
