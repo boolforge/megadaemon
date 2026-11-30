@@ -176,21 +176,23 @@ pub fn errno_name(e: i32) -> &'static str {
 /// `0xffffffff_c0205600` en vez de `0x00000000_c0205600` ⇒ el ioctl no se
 /// reconocería. Lo fija el test `el_request_conserva_los_32_bits_del_codigo`.
 ///
-/// El `arg` viaja como variádico y **siempre es un puntero** (`*mut c_void`),
-/// que es lo que el prototipo C espera; en el sondeo real es `NULL` a
-/// propósito, para que el driver responda con el tamaño que espera.
-#[inline]
-unsafe fn ioctl_raw(fd: RawFd, code: u32, arg: *mut libc::c_void) -> libc::c_int {
-    libc::ioctl(fd, code as libc::Ioctl, arg)
-}
-
 /// Emite **un** ioctl **sin argumento** contra un fd ya abierto.
 ///
 /// Devuelve `(live, driver_size, errno)`. Con `arg = NULL` el driver responde
 /// con el tamaño que espera; si el código no existe ⇒ `EINVAL`/`ENOTTY`.
+///
+/// El `arg` viaja como variádico y **siempre es un puntero** (`*mut c_void`),
+/// que es lo que el prototipo C espera; en el sondeo real es `NULL` a
+/// propósito, para que el driver responda con el tamaño que espera.
+///
+/// La llamada vive en la frontera de sistema ([`crate::sys::ioctl_probe`]):
+/// allí se conserva el `arg = NULL` y los 32 bits del código sin
+/// sign-extension (un `_IOWR` tiene el bit 31 puesto y un cast con signo lo
+/// mandaría al driver como `0xffffffff_c0205600` en vez de
+/// `0x00000000_c0205600`).
 pub fn probe_code(fd: RawFd, code: u32) -> (bool, Option<i64>, Option<i32>) {
     // `arg = NULL` ⇒ el driver ve `!arg` ⇒ devuelve el tamaño que espera.
-    let ret = unsafe { ioctl_raw(fd, code, std::ptr::null_mut::<libc::c_void>()) };
+    let ret = crate::sys::ioctl_probe(fd, code);
     if ret >= 0 {
         (true, Some(ret as i64), None)
     } else {
@@ -303,36 +305,32 @@ pub fn probe() -> Vs4lReport {
         }
     }
 
-    let fd = unsafe {
-        libc::open(
-            VERTEX10.as_ptr() as *const libc::c_char,
-            libc::O_RDWR | libc::O_CLOEXEC,
-        )
-    };
-    if fd < 0 {
-        let e = std::io::Error::last_os_error();
-        // El nodo EXISTE (node_mode informado) pero el daemon no lo abre =>
-        // el driver devuelve ENOENT al propio daemon => se delega en un hijo,
-        // que si abre (medido en el S21 Ultra real).
-        if let Some(codes) = probe_via_helper() {
-            rep.probed = codes.len();
-            rep.live = codes.iter().filter(|c| c.live).count();
-            rep.matches_expected = rep.live == rep.expected_live as usize;
-            rep.method = format!(
-                "{} [DELEGADO en un proceso hijo: el open() del propio daemon devuelve {}]",
-                rep.method,
-                errno_name(e.raw_os_error().unwrap_or(0))
-            );
-            rep.node_error = Some(format!(
-                "open {} desde el daemon: {} (el nodo abre bien desde un proceso hijo: mismo uid, mismo dominio SELinux, mismo namespace)",
-                VERTEX10, e
-            ));
-            rep.codes = codes;
+    let fd = match crate::sys::open_device_rw(VERTEX10) {
+        Ok(fd) => fd,
+        Err(e) => {
+            // El nodo EXISTE (node_mode informado) pero el daemon no lo abre =>
+            // el driver devuelve ENOENT al propio daemon => se delega en un hijo,
+            // que si abre (medido en el S21 Ultra real).
+            if let Some(codes) = probe_via_helper() {
+                rep.probed = codes.len();
+                rep.live = codes.iter().filter(|c| c.live).count();
+                rep.matches_expected = rep.live == rep.expected_live as usize;
+                rep.method = format!(
+                    "{} [DELEGADO en un proceso hijo: el open() del propio daemon devuelve {}]",
+                    rep.method,
+                    errno_name(e.raw_os_error().unwrap_or(0))
+                );
+                rep.node_error = Some(format!(
+                    "open {} desde el daemon: {} (el nodo abre bien desde un proceso hijo: mismo uid, mismo dominio SELinux, mismo namespace)",
+                    VERTEX10, e
+                ));
+                rep.codes = codes;
+                return rep;
+            }
+            rep.node_error = Some(format!("open {}: {}", VERTEX10, e));
             return rep;
         }
-        rep.node_error = Some(format!("open {}: {}", VERTEX10, e));
-        return rep;
-    }
+    };
 
     for (name, code, nr, size, note) in VS4L_IOCTLS {
         let (live, driver_size, errno) = probe_code(fd, *code);
@@ -354,9 +352,7 @@ pub fn probe() -> Vs4lReport {
         }
     }
 
-    unsafe {
-        libc::close(fd);
-    }
+    let _ = crate::sys::close_fd(fd);
     rep.matches_expected = rep.live as u32 == rep.expected_live;
     rep
 }

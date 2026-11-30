@@ -233,7 +233,7 @@ pub fn detect_lang(text: &str) -> &'static str {
 }
 
 pub fn host_fingerprint() -> String {
-    let uid = unsafe { libc::getuid() };
+    let uid = crate::sys::current_uid();
     let shm_sz = fs::metadata(SHM_PATH).map(|m| m.len()).unwrap_or(0);
     let npu = if Path::new("/dev/vertex10").exists() {
         "vertex10"

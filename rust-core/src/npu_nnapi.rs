@@ -48,7 +48,6 @@
 //! explícitamente (ver `tests/npu_nnapi.rs`).
 
 use serde::{Deserialize, Serialize};
-use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int, c_uint, c_void};
 use std::ptr;
 
@@ -128,32 +127,32 @@ impl OperandType {
 }
 
 // Punteros a función (firmas exactas del header AOSP).
-type FnGetDeviceCount = unsafe extern "C" fn(*mut c_uint) -> c_int;
-type FnGetDevice = unsafe extern "C" fn(c_uint, *mut *mut c_void) -> c_int;
-type FnDeviceGetName = unsafe extern "C" fn(*mut c_void, *mut *const c_char) -> c_int;
-type FnDeviceGetVersion = unsafe extern "C" fn(*mut c_void, *mut *const c_char) -> c_int;
-type FnDeviceGetType = unsafe extern "C" fn(*mut c_void, *mut i32) -> c_int;
-type FnModelCreate = unsafe extern "C" fn(*mut *mut c_void) -> c_int;
-type FnModelAddOperand = unsafe extern "C" fn(*mut c_void, *const OperandType) -> c_int;
+type FnGetDeviceCount = extern "C" fn(*mut c_uint) -> c_int;
+type FnGetDevice = extern "C" fn(c_uint, *mut *mut c_void) -> c_int;
+type FnDeviceGetName = extern "C" fn(*mut c_void, *mut *const c_char) -> c_int;
+type FnDeviceGetVersion = extern "C" fn(*mut c_void, *mut *const c_char) -> c_int;
+type FnDeviceGetType = extern "C" fn(*mut c_void, *mut i32) -> c_int;
+type FnModelCreate = extern "C" fn(*mut *mut c_void) -> c_int;
+type FnModelAddOperand = extern "C" fn(*mut c_void, *const OperandType) -> c_int;
 type FnModelSetOperandValue =
-    unsafe extern "C" fn(*mut c_void, c_uint, *const c_void, usize) -> c_int;
+    extern "C" fn(*mut c_void, c_uint, *const c_void, usize) -> c_int;
 type FnModelAddOperation =
-    unsafe extern "C" fn(*mut c_void, c_int, c_uint, *const c_uint, c_uint, *const c_uint) -> c_int;
-type FnModelFinish = unsafe extern "C" fn(*mut c_void) -> c_int;
-type FnModelFree = unsafe extern "C" fn(*mut c_void);
-type FnCompilationCreate = unsafe extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int;
+    extern "C" fn(*mut c_void, c_int, c_uint, *const c_uint, c_uint, *const c_uint) -> c_int;
+type FnModelFinish = extern "C" fn(*mut c_void) -> c_int;
+type FnModelFree = extern "C" fn(*mut c_void);
+type FnCompilationCreate = extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int;
 type FnCompilationCreateForDevices =
-    unsafe extern "C" fn(*mut c_void, *const *mut c_void, usize, *mut *mut c_void) -> c_int;
-type FnCompilationSetPreference = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
-type FnCompilationFinish = unsafe extern "C" fn(*mut c_void) -> c_int;
-type FnCompilationFree = unsafe extern "C" fn(*mut c_void);
-type FnExecutionCreate = unsafe extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int;
+    extern "C" fn(*mut c_void, *const *mut c_void, usize, *mut *mut c_void) -> c_int;
+type FnCompilationSetPreference = extern "C" fn(*mut c_void, c_int) -> c_int;
+type FnCompilationFinish = extern "C" fn(*mut c_void) -> c_int;
+type FnCompilationFree = extern "C" fn(*mut c_void);
+type FnExecutionCreate = extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int;
 type FnExecutionSetInput =
-    unsafe extern "C" fn(*mut c_void, c_uint, *const OperandType, *const c_void, usize) -> c_int;
+    extern "C" fn(*mut c_void, c_uint, *const OperandType, *const c_void, usize) -> c_int;
 type FnExecutionSetOutput =
-    unsafe extern "C" fn(*mut c_void, c_uint, *const OperandType, *mut c_void, usize) -> c_int;
-type FnExecutionCompute = unsafe extern "C" fn(*mut c_void) -> c_int;
-type FnExecutionFree = unsafe extern "C" fn(*mut c_void);
+    extern "C" fn(*mut c_void, c_uint, *const OperandType, *mut c_void, usize) -> c_int;
+type FnExecutionCompute = extern "C" fn(*mut c_void) -> c_int;
+type FnExecutionFree = extern "C" fn(*mut c_void);
 
 /// Envoltorio sobre la librería NNAPI cargada con `dlopen`.
 ///
@@ -161,7 +160,7 @@ type FnExecutionFree = unsafe extern "C" fn(*mut c_void);
 /// sandbox, desktop) sin `libneuralnetworks.so` y sin dependencia de
 /// link-time.  En el móvil la ruta existe y se resuelve sin problema.
 pub struct NnapiApi {
-    handle: *mut c_void,
+    lib: crate::sys::DynLib,
     get_device_count: FnGetDeviceCount,
     get_device: FnGetDevice,
     device_get_name: FnDeviceGetName,
@@ -185,19 +184,10 @@ pub struct NnapiApi {
     execution_free: FnExecutionFree,
 }
 
-fn dlsym_opt(handle: *mut c_void, name: &[u8]) -> Option<*mut c_void> {
-    let sym = unsafe { libc::dlsym(handle, CStr::from_bytes_with_nul_unchecked(name).as_ptr()) };
-    if sym.is_null() {
-        None
-    } else {
-        Some(sym)
-    }
-}
-
 macro_rules! need_sym {
-    ($handle:expr, $name:expr) => {
-        match dlsym_opt($handle, $name) {
-            Some(p) => unsafe { std::mem::transmute(p) },
+    ($lib:expr, $ty:ty, $name:expr) => {
+        match $lib.get::<$ty>($name) {
+            Some(f) => f,
             None => return None,
         }
     };
@@ -212,49 +202,32 @@ impl NnapiApi {
     }
 
     pub fn open_path(path: &str) -> Option<NnapiApi> {
-        let c_path = CString::new(path).ok()?;
-        let handle = unsafe { libc::dlopen(c_path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
-        if handle.is_null() {
-            return None;
-        }
+        let lib = crate::sys::DynLib::open(path).ok()?;
 
-        let get_device_count: FnGetDeviceCount =
-            need_sym!(handle, b"ANeuralNetworks_getDeviceCount\0");
-        let get_device: FnGetDevice = need_sym!(handle, b"ANeuralNetworks_getDevice\0");
-        let device_get_name: FnDeviceGetName = need_sym!(handle, b"ANeuralNetworksDevice_getName\0");
-        let device_get_version: FnDeviceGetVersion =
-            need_sym!(handle, b"ANeuralNetworksDevice_getVersion\0");
-        let device_get_type: FnDeviceGetType = need_sym!(handle, b"ANeuralNetworksDevice_getType\0");
-        let model_create: FnModelCreate = need_sym!(handle, b"ANeuralNetworksModel_create\0");
-        let model_add_operand: FnModelAddOperand =
-            need_sym!(handle, b"ANeuralNetworksModel_addOperand\0");
-        let model_set_operand_value: FnModelSetOperandValue =
-            need_sym!(handle, b"ANeuralNetworksModel_setOperandValue\0");
-        let model_add_operation: FnModelAddOperation =
-            need_sym!(handle, b"ANeuralNetworksModel_addOperation\0");
-        let model_finish: FnModelFinish = need_sym!(handle, b"ANeuralNetworksModel_finish\0");
-        let model_free: FnModelFree = need_sym!(handle, b"ANeuralNetworksModel_free\0");
-        let compilation_create: FnCompilationCreate =
-            need_sym!(handle, b"ANeuralNetworksCompilation_create\0");
-        let compilation_create_for_devices: FnCompilationCreateForDevices =
-            need_sym!(handle, b"ANeuralNetworksCompilation_createForDevices\0");
-        let compilation_set_preference: FnCompilationSetPreference =
-            need_sym!(handle, b"ANeuralNetworksCompilation_setPreference\0");
-        let compilation_finish: FnCompilationFinish =
-            need_sym!(handle, b"ANeuralNetworksCompilation_finish\0");
-        let compilation_free: FnCompilationFree =
-            need_sym!(handle, b"ANeuralNetworksCompilation_free\0");
-        let execution_create: FnExecutionCreate = need_sym!(handle, b"ANeuralNetworksExecution_create\0");
-        let execution_set_input: FnExecutionSetInput =
-            need_sym!(handle, b"ANeuralNetworksExecution_setInput\0");
-        let execution_set_output: FnExecutionSetOutput =
-            need_sym!(handle, b"ANeuralNetworksExecution_setOutput\0");
-        let execution_compute: FnExecutionCompute =
-            need_sym!(handle, b"ANeuralNetworksExecution_compute\0");
-        let execution_free: FnExecutionFree = need_sym!(handle, b"ANeuralNetworksExecution_free\0");
+        let get_device_count: FnGetDeviceCount = need_sym!(lib, FnGetDeviceCount, "ANeuralNetworks_getDeviceCount");
+        let get_device: FnGetDevice = need_sym!(lib, FnGetDevice, "ANeuralNetworks_getDevice");
+        let device_get_name: FnDeviceGetName = need_sym!(lib, FnDeviceGetName, "ANeuralNetworksDevice_getName");
+        let device_get_version: FnDeviceGetVersion = need_sym!(lib, FnDeviceGetVersion, "ANeuralNetworksDevice_getVersion");
+        let device_get_type: FnDeviceGetType = need_sym!(lib, FnDeviceGetType, "ANeuralNetworksDevice_getType");
+        let model_create: FnModelCreate = need_sym!(lib, FnModelCreate, "ANeuralNetworksModel_create");
+        let model_add_operand: FnModelAddOperand = need_sym!(lib, FnModelAddOperand, "ANeuralNetworksModel_addOperand");
+        let model_set_operand_value: FnModelSetOperandValue = need_sym!(lib, FnModelSetOperandValue, "ANeuralNetworksModel_setOperandValue");
+        let model_add_operation: FnModelAddOperation = need_sym!(lib, FnModelAddOperation, "ANeuralNetworksModel_addOperation");
+        let model_finish: FnModelFinish = need_sym!(lib, FnModelFinish, "ANeuralNetworksModel_finish");
+        let model_free: FnModelFree = need_sym!(lib, FnModelFree, "ANeuralNetworksModel_free");
+        let compilation_create: FnCompilationCreate = need_sym!(lib, FnCompilationCreate, "ANeuralNetworksCompilation_create");
+        let compilation_create_for_devices: FnCompilationCreateForDevices = need_sym!(lib, FnCompilationCreateForDevices, "ANeuralNetworksCompilation_createForDevices");
+        let compilation_set_preference: FnCompilationSetPreference = need_sym!(lib, FnCompilationSetPreference, "ANeuralNetworksCompilation_setPreference");
+        let compilation_finish: FnCompilationFinish = need_sym!(lib, FnCompilationFinish, "ANeuralNetworksCompilation_finish");
+        let compilation_free: FnCompilationFree = need_sym!(lib, FnCompilationFree, "ANeuralNetworksCompilation_free");
+        let execution_create: FnExecutionCreate = need_sym!(lib, FnExecutionCreate, "ANeuralNetworksExecution_create");
+        let execution_set_input: FnExecutionSetInput = need_sym!(lib, FnExecutionSetInput, "ANeuralNetworksExecution_setInput");
+        let execution_set_output: FnExecutionSetOutput = need_sym!(lib, FnExecutionSetOutput, "ANeuralNetworksExecution_setOutput");
+        let execution_compute: FnExecutionCompute = need_sym!(lib, FnExecutionCompute, "ANeuralNetworksExecution_compute");
+        let execution_free: FnExecutionFree = need_sym!(lib, FnExecutionFree, "ANeuralNetworksExecution_free");
 
         Some(NnapiApi {
-            handle,
+            lib,
             get_device_count,
             get_device,
             device_get_name,
@@ -288,8 +261,7 @@ impl NnapiApi {
     pub fn device_handles(&self) -> Vec<(*mut c_void, NnapiDevice)> {
         let mut out = Vec::new();
         let mut count: c_uint = 0;
-        unsafe {
-            if (self.get_device_count)(&mut count) != 0 {
+        if (self.get_device_count)(&mut count) != 0 {
                 return out;
             }
             for idx in 0..count {
@@ -299,14 +271,14 @@ impl NnapiApi {
                 }
                 let mut name_ptr: *const c_char = ptr::null();
                 let name = if (self.device_get_name)(dev, &mut name_ptr) == 0 && !name_ptr.is_null() {
-                    CStr::from_ptr(name_ptr).to_string_lossy().into_owned()
+                    crate::sys::cstr_to_string(name_ptr).unwrap_or_else(|| format!("nnapi-device-{}", idx))
                 } else {
                     format!("nnapi-device-{}", idx)
                 };
                 let mut ver_ptr: *const c_char = ptr::null();
                 let version = if (self.device_get_version)(dev, &mut ver_ptr) == 0 && !ver_ptr.is_null()
                 {
-                    CStr::from_ptr(ver_ptr).to_string_lossy().into_owned()
+                    crate::sys::cstr_to_string(ver_ptr).unwrap_or_else(|| "?".to_string())
                 } else {
                     "?".to_string()
                 };
@@ -323,16 +295,7 @@ impl NnapiApi {
                     },
                 ));
             }
-        }
         out
-    }
-}
-
-impl Drop for NnapiApi {
-    fn drop(&mut self) {
-        if !self.handle.is_null() {
-            unsafe { libc::dlclose(self.handle) };
-        }
     }
 }
 
@@ -770,18 +733,18 @@ impl NnapiBackend {
         let (handle, device) = chosen.ok_or("ningún dispositivo NNAPI utilizable")?;
 
         let mut model: *mut c_void = ptr::null_mut();
-        let rc = unsafe { (api.model_create)(&mut model) };
+        let rc = (api.model_create)(&mut model);
         if rc != 0 || model.is_null() {
             return Err(format!("ANeuralNetworksModel_create rc={}", rc));
         }
 
-        if let Err(e) = unsafe { build_model(&api, model, graph) } {
-            unsafe { (api.model_free)(model) };
+        if let Err(e) = build_model(&api, model, graph) {
+            (api.model_free)(model);
             return Err(e);
         }
-        let rc = unsafe { (api.model_finish)(model) };
+        let rc = (api.model_finish)(model);
         if rc != 0 {
-            unsafe { (api.model_free)(model) };
+            (api.model_free)(model);
             return Err(format!("ANeuralNetworksModel_finish rc={}", rc));
         }
 
@@ -790,35 +753,31 @@ impl NnapiBackend {
         // driver.  La preferencia LOW_POWER reinforce que sea el acelerador.
         let dev_list = [handle];
         let mut compilation: *mut c_void = ptr::null_mut();
-        let rc = unsafe {
-            (api.compilation_create_for_devices)(
+        let rc = (api.compilation_create_for_devices)(
                 model,
                 dev_list.as_ptr(),
                 dev_list.len(),
                 &mut compilation,
-            )
-        };
+            );
         if rc != 0 || compilation.is_null() {
             // Fallback: compilación genérica con preferencia LOW_POWER.
-            let rc2 = unsafe { (api.compilation_create)(model, &mut compilation) };
+            let rc2 = (api.compilation_create)(model, &mut compilation);
             if rc2 != 0 || compilation.is_null() {
-                unsafe { (api.model_free)(model) };
+                (api.model_free)(model);
                 return Err(format!(
                     "ANeuralNetworksCompilation_createForDevices rc={} / create rc={}",
                     rc, rc2
                 ));
             }
         }
-        unsafe { (api.compilation_set_preference)(compilation, PREFER_LOW_POWER) };
-        let rc = unsafe { (api.compilation_finish)(compilation) };
+        (api.compilation_set_preference)(compilation, PREFER_LOW_POWER);
+        let rc = (api.compilation_finish)(compilation);
         if rc != 0 {
-            unsafe {
-                (api.compilation_free)(compilation);
+            (api.compilation_free)(compilation);
                 (api.model_free)(model);
-            }
             return Err(format!("ANeuralNetworksCompilation_finish rc={}", rc));
         }
-        unsafe { (api.model_free)(model) };
+        (api.model_free)(model);
 
         let info = ExecInfo {
             backend: format!("nnapi:{}", device.type_label.to_lowercase()),
@@ -852,17 +811,17 @@ impl NnapiBackend {
     /// Compila el grafo para una resolución dada.
     pub fn compile(api: NnapiApi, device: NnapiDevice, graph: &GraphDesc) -> Result<Self, String> {
         let mut model: *mut c_void = ptr::null_mut();
-        let rc = unsafe { (api.model_create)(&mut model) };
+        let rc = (api.model_create)(&mut model);
         if rc != 0 || model.is_null() {
             return Err(format!("model_create rc={}", rc));
         }
-        if let Err(e) = unsafe { build_model(&api, model, graph) } {
-            unsafe { (api.model_free)(model) };
+        if let Err(e) = build_model(&api, model, graph) {
+            (api.model_free)(model);
             return Err(e);
         }
-        let rc = unsafe { (api.model_finish)(model) };
+        let rc = (api.model_finish)(model);
         if rc != 0 {
-            unsafe { (api.model_free)(model) };
+            (api.model_free)(model);
             return Err(format!("model_finish rc={}", rc));
         }
         // Vinculación explícita al dispositivo (NPU si es acelerador).
@@ -875,25 +834,23 @@ impl NnapiBackend {
         let rc = match handle {
             Some(h) => {
                 let list = [h];
-                unsafe {
-                    (api.compilation_create_for_devices)(
+                (api.compilation_create_for_devices)(
                         model,
                         list.as_ptr(),
                         list.len(),
                         &mut compilation,
                     )
-                }
             }
-            None => unsafe { (api.compilation_create)(model, &mut compilation) },
+            None => (api.compilation_create)(model, &mut compilation),
         };
-        unsafe { (api.model_free)(model) };
+        (api.model_free)(model);
         if rc != 0 || compilation.is_null() {
             return Err(format!("compilation_create rc={}", rc));
         }
-        unsafe { (api.compilation_set_preference)(compilation, PREFER_LOW_POWER) };
-        let rc = unsafe { (api.compilation_finish)(compilation) };
+        (api.compilation_set_preference)(compilation, PREFER_LOW_POWER);
+        let rc = (api.compilation_finish)(compilation);
         if rc != 0 {
-            unsafe { (api.compilation_free)(compilation) };
+            (api.compilation_free)(compilation);
             return Err(format!("compilation_finish rc={}", rc));
         }
         Ok(NnapiBackend { api, device, compilation })
@@ -903,7 +860,7 @@ impl NnapiBackend {
 impl Drop for NnapiBackend {
     fn drop(&mut self) {
         if !self.compilation.is_null() {
-            unsafe { (self.api.compilation_free)(self.compilation) };
+            (self.api.compilation_free)(self.compilation);
         }
     }
 }
@@ -920,7 +877,7 @@ impl EdgeBackend for NnapiBackend {
         let out_len = graph.out_h as usize * graph.out_w as usize * 2;
 
         let mut execution: *mut c_void = ptr::null_mut();
-        let rc = unsafe { (self.api.execution_create)(self.compilation, &mut execution) };
+        let rc = (self.api.execution_create)(self.compilation, &mut execution);
         if rc != 0 || execution.is_null() {
             return Err(format!("execution_create rc={}", rc));
         }
@@ -934,15 +891,13 @@ impl EdgeBackend for NnapiBackend {
                 scale: in_desc.scale,
                 zero_point: in_desc.zero_point,
             };
-            let rc = unsafe {
-                (self.api.execution_set_input)(
+            let rc = (self.api.execution_set_input)(
                     execution,
                     0,
                     &in_type,
                     luma.as_ptr() as *const c_void,
                     in_len,
-                )
-            };
+                );
             if rc != 0 {
                 return Err(format!("set_input rc={}", rc));
             }
@@ -956,33 +911,31 @@ impl EdgeBackend for NnapiBackend {
                 scale: out_desc.scale,
                 zero_point: out_desc.zero_point,
             };
-            let rc = unsafe {
-                (self.api.execution_set_output)(
+            let rc = (self.api.execution_set_output)(
                     execution,
                     0,
                     &out_type,
                     out_buf.as_mut_ptr() as *mut c_void,
                     out_len,
-                )
-            };
+                );
             if rc != 0 {
                 return Err(format!("set_output rc={}", rc));
             }
 
-            let rc = unsafe { (self.api.execution_compute)(execution) };
+            let rc = (self.api.execution_compute)(execution);
             if rc != 0 {
                 return Err(format!("compute rc={}", rc));
             }
             Ok(out_buf)
         })();
 
-        unsafe { (self.api.execution_free)(execution) };
+        (self.api.execution_free)(execution);
         result
     }
 }
 
 /// Traduce la descripción del grafo a llamadas NNAPI reales.
-unsafe fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<(), String> {
+fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<(), String> {
     // Los `dimensions` se copian dentro de `add_operand`, pero mantenemos los
     // vectores vivos durante TODAS las llamadas: un puntero colgante aquí
     // produciría formas basura en el driver (fallo silencioso).

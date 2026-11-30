@@ -613,7 +613,7 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
 
     // Zero-copy mmap via memmap2 (with fallback to Vec read if special proc/fs file)
     let owned_fallback: Vec<u8>;
-    let mmap_holder: Option<Mmap> = unsafe { Mmap::map(&file).ok() };
+    let mmap_holder: Option<Mmap> = crate::sys::mmap_file(&file).ok();
     let data: &[u8] = if let Some(ref m) = mmap_holder {
         &m[..]
     } else {

@@ -1748,19 +1748,12 @@ fn policy_name() -> String {
 }
 
 /// Hora local (0..23). Sin chrono: se usa la zona horaria del sistema por
-/// el desplazamiento de `localtime`, vía `libc` (el crate ya depende de él).
+/// el desplazamiento de `localtime`, vía la frontera de sistema (`sys::local_hour`,
+/// que envuelve `localtime_r` sin dejar un `tm` a medias).
 fn chrono_hour() -> u32 {
     #[cfg(unix)]
     {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as libc::time_t)
-            .unwrap_or(0);
-        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-        unsafe {
-            libc::localtime_r(&now, &mut tm);
-        }
-        tm.tm_hour as u32
+        crate::sys::local_hour()
     }
     #[cfg(not(unix))]
     {

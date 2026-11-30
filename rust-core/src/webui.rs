@@ -389,7 +389,9 @@ fn process_uptime_secs() -> Option<u64> {
     let fields: Vec<&str> = rest.split_whitespace().collect();
     // Tras ")" el primer campo es `state` (campo 3); starttime es el 22 → 19.
     let starttime: f64 = fields.get(19)?.parse().ok()?;
-    let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
+    // `_SC_CLK_TCK` con el valor por defecto de la POSIX (100) si el sistema
+    // no lo publica: antes devolvía -1 y el cálculo del uptime salía basura.
+    let hz = crate::sys::clock_ticks().unwrap_or(100) as f64;
     if hz <= 0.0 {
         return None;
     }
