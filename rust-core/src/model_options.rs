@@ -49,6 +49,25 @@
 //!    cada entrada a [`DaemonProvider`] (id, nombre, vendor, endpoint, modelo,
 //!    habilitado) y llama a [`list_options`].
 
+// ---------------------------------------------------------------------------
+// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, calidad al MÁXIMO)
+// ---------------------------------------------------------------------------
+// `forbid(unsafe_code)`: este módulo es **100 % seguro** por construcción
+// (sólo datos y JSON: ni ficheros, ni sockets, ni `libc`).  Es `forbid` y no
+// `deny` a propósito: así ni una línea de `unsafe` puede entrar aquí sin
+// romper la compilación.
+// `warn(missing_docs)`: todo lo público está documentado; si mañana se añade
+// algo sin documentar, el compilador avisa.
+// `deny(clippy::unwrap_used)` / `deny(clippy::expect_used)` /
+// `deny(clippy::panic)`: en **producción** ni un `unwrap()`, ni un `expect()`,
+// ni un `panic!` — los errores son TIPADOS (`ModelOptionError`).  Los tests sí
+// los pueden usar (para afirmar), y lo dicen con un `allow` explícito.
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+#![deny(clippy::unwrap_used)]
+#![deny(clippy::expect_used)]
+#![deny(clippy::panic)]
+
 use crate::model_catalog::{familia, tool_formatter, umbral_compactacion, ToolFormatter};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -433,6 +452,10 @@ pub fn extensiones() -> Vec<(&'static str, &'static str)> {
 
 #[cfg(test)]
 mod tests {
+    // En los tests sí se puede afirmar (unwrap/expect/panic): lo que se
+    // prohíbe es el `unwrap()` en PRODUCCIÓN (ver los lints del módulo).
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
     use super::*;
 
     fn proveedor(

@@ -54,11 +54,32 @@
 //! 4. Implementar `McpRegistry` sobre el `mcp_config.json` real (leer
 //!    `mcpServers`, escribir `enabled` + `enabled_tools`).
 
+// ---------------------------------------------------------------------------
+// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, calidad al MÁXIMO)
+// ---------------------------------------------------------------------------
+// `forbid(unsafe_code)`: este módulo es **100 % seguro** por construcción
+// (no toca el sistema: ni ficheros, ni sockets, ni `libc`; el acceso al
+// registro real va por el rasgo `McpRegistry`, que es seguro).  Es `forbid`
+// y no `deny` a propósito: así ni una línea de `unsafe` puede entrar aquí
+// sin romper la compilación.
+// `warn(missing_docs)`: todo lo público está documentado; si mañana se añade
+// algo sin documentar, el compilador avisa.
+// `deny(clippy::unwrap_used)` / `deny(clippy::expect_used)` /
+// `deny(clippy::panic)`: en **producción** ni un `unwrap()`, ni un `expect()`,
+// ni un `panic!` — los errores son TIPADOS (`McpControlError`).  Los tests sí
+// los pueden usar (para afirmar), y lo dicen con un `allow` explícito.
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+#![deny(clippy::unwrap_used)]
+#![deny(clippy::expect_used)]
+#![deny(clippy::panic)]
+
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::PathBuf;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 
 /// Cómo se alcanza un servidor MCP.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -315,6 +336,14 @@ pub enum McpControlError {
         /// Por qué.
         reason: String,
     },
+    /// La ruta es un **enlace simbólico** y no se sigue (`O_NOFOLLOW`).
+    ///
+    /// MEDIDO (directiva del jefe, 2026-11-30): el mismo criterio que
+    /// `cola_mensajes::ErrorEcs::Simbolo` y `acp_sesion_store::ErrorStore::RutaNoSegura`.
+    RutaNoSegura {
+        /// La ruta peligrosa.
+        ruta: String,
+    },
     /// El registro real no se pudo leer o escribir.
     Registry {
         /// Por qué.
@@ -342,6 +371,12 @@ impl fmt::Display for McpControlError {
             }
             McpControlError::MalformedState { reason } => {
                 write!(f, "estado MCP mal formado: {reason}")
+            }
+            McpControlError::RutaNoSegura { ruta } => {
+                write!(
+                    f,
+                    "ruta no segura (es un enlace simbólico y no se sigue): {ruta}"
+                )
             }
             McpControlError::Registry { reason } => {
                 write!(f, "no se pudo tocar el registro MCP: {reason}")
@@ -679,25 +714,99 @@ impl FileRegistry {
 
 impl McpRegistry for FileRegistry {
     fn read(&self) -> Result<McpState, McpControlError> {
-        let texto = std::fs::read_to_string(&self.ruta).map_err(|e| McpControlError::Registry {
-            reason: format!("leer {}: {}", self.ruta.display(), e),
-        })?;
+        let texto = self.leer_texto()?;
         estado_desde_mcp_config(&texto)
     }
 
     fn write(&mut self, state: &McpState) -> Result<(), McpControlError> {
-        let texto = std::fs::read_to_string(&self.ruta).map_err(|e| McpControlError::Registry {
-            reason: format!("leer {}: {}", self.ruta.display(), e),
-        })?;
+        let texto = self.leer_texto()?;
         let salida = aplicar_estado_a_mcp_config(&texto, state)?;
         // MEDIDO (2026-11-28): se escribe **en el sitio** (truncar) y no con
         // rename: el fichero pertenece a la app (`u0_a1573`) y con `rename`
         // cambiaría el propietario (los permisos del móvil importan).  Es lo
         // mismo que hace `antigravity_clone::sincronizar_mcp_config`.
-        std::fs::write(&self.ruta, salida.as_bytes()).map_err(|e| McpControlError::Registry {
-            reason: format!("escribir {}: {}", self.ruta.display(), e),
-        })
+        escribir_en_sitio(&self.ruta, salida.as_bytes())
+            .map_err(|e| self.error_de_io("escribir", e))
     }
+}
+
+impl FileRegistry {
+    /// Lee el fichero de la config (texto).
+    fn leer_texto(&self) -> Result<String, McpControlError> {
+        let mut texto = String::new();
+        let mut fichero =
+            abrir_config_para_leer(&self.ruta).map_err(|e| self.error_de_io("leer", e))?;
+        fichero
+            .read_to_string(&mut texto)
+            .map_err(|e| self.error_de_io("leer", e))?;
+        Ok(texto)
+    }
+
+    /// El error TIPADO de una operación de disco sobre la config.
+    ///
+    /// Un enlace simbólico da [`McpControlError::RutaNoSegura`] (no se
+    /// sigue); cualquier otro fallo da [`McpControlError::Registry`] con el
+    /// detalle del sistema.
+    fn error_de_io(&self, operacion: &str, causa: std::io::Error) -> McpControlError {
+        if es_enlace_simbolico(&causa) {
+            return McpControlError::RutaNoSegura {
+                ruta: self.ruta.display().to_string(),
+            };
+        }
+        McpControlError::Registry {
+            reason: format!("{} {}: {}", operacion, self.ruta.display(), causa),
+        }
+    }
+}
+
+/// ¿El fallo fue porque la ruta es un enlace simbólico? (`ELOOP` con
+/// `O_NOFOLLOW`).
+#[cfg(unix)]
+fn es_enlace_simbolico(causa: &std::io::Error) -> bool {
+    causa.raw_os_error() == Some(libc::ELOOP)
+}
+
+/// Fuera de Unix no hay `O_NOFOLLOW`: nunca se detecta un enlace.
+#[cfg(not(unix))]
+fn es_enlace_simbolico(_causa: &std::io::Error) -> bool {
+    false
+}
+
+/// Abre la config para **leerla** sin seguir enlaces simbólicos.
+///
+/// MEDIDO (directiva del jefe, 2026-11-30): al tocar disco, `O_NOFOLLOW` +
+/// `O_CLOEXEC` (std ya pone `O_CLOEXEC` en todo lo que abre).  Es el mismo
+/// patrón que `cola_mensajes::carga` y `acp_sesion_store`: un enlace
+/// simbólico da un error TIPADO, no se sigue en silencio.
+fn abrir_config_para_leer(ruta: &Path) -> std::io::Result<std::fs::File> {
+    let mut opciones = std::fs::OpenOptions::new();
+    opciones.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opciones.custom_flags(libc::O_NOFOLLOW);
+    }
+    opciones.open(ruta)
+}
+
+/// Escribe el fichero **en el sitio** (truncando), sin seguir enlaces y con
+/// `fsync` (que la escritura quede en disco antes de dar el visto bueno).
+///
+/// MEDIDO (directiva del jefe, 2026-11-30): `O_NOFOLLOW` + `O_CLOEXEC` (std
+/// ya pone `O_CLOEXEC`), y `sync_all()` ⇒ si se corta la luz a mitad, el
+/// fichero no queda truncado a medias sin avisar.
+fn escribir_en_sitio(ruta: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut opciones = std::fs::OpenOptions::new();
+    opciones.write(true).truncate(true).create(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opciones.custom_flags(libc::O_NOFOLLOW);
+    }
+    let mut fichero = opciones.open(ruta)?;
+    fichero.write_all(bytes)?;
+    fichero.sync_all()?;
+    Ok(())
 }
 
 /// Decide si hay que encender o apagar un servidor (puro: no muta nada).
@@ -1091,6 +1200,10 @@ fn error_envelope(msg: &str) -> Value {
 
 #[cfg(test)]
 mod tests {
+    // En los tests sí se puede afirmar (unwrap/expect/panic): lo que se
+    // prohíbe es el `unwrap()` en PRODUCCIÓN (ver los lints del módulo).
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
     use super::*;
 
     fn servidor(nombre: &str, habilitado: bool, tools: &[(&str, bool)]) -> McpServer {
@@ -1557,5 +1670,50 @@ mod tests {
             .expect("enum de acciones");
         assert_eq!(acciones.len(), 3);
         assert_eq!(cat[0]["name"], json!("mcp_control"));
+    }
+
+    #[test]
+    fn el_registro_real_da_error_tipado_si_el_fichero_no_existe() {
+        let ruta = std::env::temp_dir().join(format!(
+            "mcp-control-inexistente-{}.json",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&ruta);
+        let reg = FileRegistry::en(&ruta);
+        match reg.read() {
+            Err(McpControlError::Registry { reason }) => {
+                assert!(reason.contains("leer"), "el error lo dice: {reason}")
+            }
+            otro => panic!("se esperaba Registry, llegó {otro:?}"),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn un_enlace_simbolico_da_error_tipado_y_no_se_sigue() {
+        // Endurecimiento (directiva del jefe, 2026-11-30): la config se abre
+        // con `O_NOFOLLOW` ⇒ un enlace simbólico NO se sigue; sale un error
+        // TIPADO (`RutaNoSegura`), el mismo criterio que
+        // `cola_mensajes` y `acp_sesion_store`.
+        let dir = std::env::temp_dir().join(format!("mcp-control-link-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let destino = dir.join("real.json");
+        let enlace = dir.join("enlace.json");
+        std::fs::write(&destino, CONFIG_EJEMPLO).expect("escribe el destino");
+        let _ = std::fs::remove_file(&enlace);
+        std::os::unix::fs::symlink(&destino, &enlace).expect("crea el enlace");
+        let reg = FileRegistry::en(&enlace);
+        match reg.read() {
+            Err(McpControlError::RutaNoSegura { ruta }) => {
+                assert!(
+                    ruta.contains("enlace.json"),
+                    "el error dice la ruta: {ruta}"
+                )
+            }
+            otro => panic!("se esperaba RutaNoSegura, llegó {otro:?}"),
+        }
+        let _ = std::fs::remove_file(&enlace);
+        let _ = std::fs::remove_file(&destino);
+        let _ = std::fs::remove_dir(&dir);
     }
 }
