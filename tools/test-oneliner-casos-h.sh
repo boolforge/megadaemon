@@ -181,3 +181,31 @@ caso_h_06_el_autocontenido_instala_sin_red() {
     ok "el instalador NO intento resolver el release"
   fi
 }
+
+# --- H07 ---------------------------------------------------------------------
+# Qué prueba: la sonda del mecanismo mide la FORMA EXACTA que usa `r` (una
+#            orden con su redireccion, dentro de una funcion con la salida
+#            redirigida).  Si midiera otra forma, elegiria un mecanismo que
+#            luego no sirve y el movil se quedaria sin datos (tunel, informe).
+# Por qué importa: MEDIDO (2026-11-30, movil) la sonda de antes decia
+#            "eval funciona" (por la forma con `&& cat`) mientras que `r`
+#            (forma de una sola orden) NO funcionaba: el mecanismo elegido era el
+#            equivocado.  Aqui se simula justo ese `sh`.
+# Con el codigo viejo este caso falla: el instalador se queda sin instalar.
+caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
+  PREFIX_0700=1
+  ROMPER_SU_FORMA=1
+  preparar_lab
+  if [ "$USUARIO_DISPONIBLE" != "1" ]; then
+    omitir "este entorno no permite escalada (ni root con cc, ni usuario de pruebas)"
+    return
+  fi
+  correr_instalador_como_usuario --instalar --sin-telemetria
+  # La escalada (`su`) de mentira solo admite la forma "orden && cat" (la de
+  # la sonda VIEJA).  La sonda nueva, que mide la forma EXACTA de `r`, tiene
+  # que decir que NO sirve (con el error literal) en vez de darlo por bueno.
+  salida_mensaje "la sonda dice que la escalada NO sirve (la sonda mide la forma exacta)" \
+    'no soporta la forma de una sola orden'
+  no_salida_mensaje "la sonda NO dice que la escalada funciona" \
+    'mecanismo de ejecucion: as_root'
+}

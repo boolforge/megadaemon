@@ -310,18 +310,43 @@ fi
 # verdad.  Ademas se imprime el error LITERAL de cada intento fallido: el log
 # dice la verdad en vez de callarse.
 MECANISMO=""
+MECANISMO_ANTES=""
+MECANISMOS_ALT=""
 _EP=""
 
-_probar_mecanismo() {
-  # $1 = eval|sh|as_root -> escribe un fichero y lo lee de vuelta.
-  # Se prueba en $PREFIX (donde de verdad se trabaja), no en un sitio
-  # "facil" que luego no sirva para nada.
+# Una copia EXACTA de `r` (mismo cuerpo, misma redireccion en la llamada):
+# la sonda tiene que medir la MISMA forma que se usa de verdad.
+_mini_r() {
+  # $1 = mecanismo ; $2 = la orden (con su redireccion DENTRO)
   case "$1" in
-    eval)    eval "printf ok > '$_EP' && cat '$_EP'" 2>&1 ;;
-    sh)      sh -c "printf ok > '$_EP' && cat '$_EP'" 2>&1 ;;
-    as_root) $AS_ROOT "printf ok > '$_EP' && cat '$_EP'" 2>&1 ;;
+    eval)    eval "$2" ;;
+    sh)      sh -c "$2" ;;
+    as_root) $AS_ROOT "$2" ;;
     *)       return 1 ;;
   esac
+}
+
+_probar_mecanismo() {
+  # $1 = eval|sh|as_root -> escribe un fichero.
+  #
+  # ⚠️ MEDIDO (2026-11-30, móvil): la sonda probeba la FORMA EXACTA que usa
+  # `r`: una FUNCION con la redireccion en la llamada y UNA orden con su
+  # redireccion dentro (SIN `&& cat` detras).  La sonda de antes usaba la
+  # forma con `&& cat` y decia "eval funciona" mientras que `r` NO
+  # funcionaba => se elegia el mecanismo equivocado y el movil se quedaba
+  # sin datos en el informe (y con el tunnel sin leer).
+  # El EFECTO se comprueba DESDE FUERA (el fichero y su contenido), nunca
+  # desde dentro del propio mecanismo.
+  rm -f "$_EP" 2>/dev/null
+  _err=$( { _mini_r "$1" "printf ok > '$_EP'"; } 2>&1 )
+  if [ -s "$_EP" ] && [ "$(cat "$_EP" 2>/dev/null)" = "ok" ]; then
+    return 0
+  fi
+  # El error LITERAL se queda en `_err` (para el log: el jefe no adivina, el
+  # log lo dice).  Aqui no se imprime nada: esta funcion se usa como
+  # CONDICION y su salida ira al log, no a la pantalla.
+  [ -n "$_err" ] || _err="no se pudo escribir $_EP"
+  return 1
 }
 
 detectar_mecanismo() {
@@ -347,19 +372,26 @@ detectar_mecanismo() {
   else
     _cands="eval sh"
   fi
+  MECANISMOS_ALT=""
   for _m in $_cands; do
-    _o=$(_probar_mecanismo "$_m" 2>&1)
-    if [ "$_o" = "ok" ]; then
+    if _probar_mecanismo "$_m"; then
       MECANISMO="$_m"
+      MECANISMO_ANTES="$_m"
+      # Los demas quedan como RESERVA: si este estalla a media instalacion,
+      # `r` prueba el siguiente (cadena de estrategias).
+      MECANISMOS_ALT=$(printf '%s' "$_cands" | tr ' ' '\n' | grep -v "^$_m$" | tr '\n' ' ')
       rm -f "$_EP" 2>/dev/null
       return 0
     fi
-    say "  mecanismo '$_m': NO funciona -> $(printf '%s' "$_o" | tr '\n' '|' | cut -c1-160)"
+    say "  mecanismo '$_m': NO funciona -> $(printf '%s' "$_err" | tr '\n' '|' | cut -c1-160)"
   done
   rm -f "$_EP" 2>/dev/null
   # Ninguno funciona: se deja el de este shell (es el que ha funcionado
-  # siempre) y se avisa, para que el log diga lo que pasa.
+  # siempre) y se avisa, para que el log diga lo que pasa.  Los demas quedan
+  # como RESERVA: `r` los probara si este falla (cadena de estrategias).
   MECANISMO="eval"
+  MECANISMO_ANTES="eval"
+  MECANISMOS_ALT="$_cands"
   warn "  ningun mecanismo de ejecucion responde: se usa 'eval' (puede fallar)"
   return 1
 }
@@ -399,6 +431,29 @@ r() {
     *)       eval "$1" ;;
   esac
   _rc=$?
+  # MEDIDO (2026-11-30, movil): un mecanismo puede ESTALLAR a media
+  # instalacion (el `eval` del movil).  Si da un error REAL (rc >= 2: el 1 es
+  # el "falso" legitimo de un `test`), se prueba el siguiente mecanismo y se
+  # recuerda cual funciono (el movil lo dice en el log).
+  if [ "$_rc" -ge 2 ] 2>/dev/null; then
+    for _m2 in $MECANISMOS_ALT; do
+      case "$_m2" in
+        sh)      sh -c "$1" ;;
+        as_root) $AS_ROOT "$1" ;;
+        su-mm)   su -mm -c "$1" ;;
+        su)      su -c "$1" ;;
+        *)       eval "$1" ;;
+      esac
+      _rc2=$?
+      if [ "$_rc2" = "0" ] || [ "$_rc2" = "1" ]; then
+        _rc=$_rc2
+        MECANISMO="$_m2"
+        warn "  [r] el mecanismo '$MECANISMO_ANTES' fallo (rc=$_rc); ahora uso '$_m2'"
+        MECANISMO_ANTES="$_m2"
+        break
+      fi
+    done
+  fi
   # MEDIDO (2026-11-30, movil): hubo fallos SIN NINGUN ERROR visible (ni una
   # linea de `tar`), asi que no se podia saber que habia pasado.  Ahora cada
   # fallo REAL (rc distinto de 0 y de 1; el 1 es el "false" normal de un

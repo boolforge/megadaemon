@@ -975,7 +975,36 @@ compara **esa versión con la del release que se va a instalar**:
 * versión distinta ⇒ **actualiza**, y el túnel NO se relanza (cloudflared vivo
   ⇒ se respeta su hostname).
 
-### 17.3 El banco lo demuestra (MEDIDO 2026-11-30)
+### 17.3 La sonda medía la forma EQUIVOCADA (MEDIDO 2026-11-30)
+
+El log del móvil决议 el enredo que quedaba: la sonda decía
+`mecanismo de ejecucion: eval` y, dos líneas después, `via r=NO`. **Las dos
+cosas no pueden ser verdad a la vez**, y el culpable era la propia sonda:
+
+* la sonda probaba `eval "printf ok > F && cat F"` (una orden **y** una
+  lectura);
+* `r()` usa `eval "una orden > F"` (una sola orden).
+
+⇒ La sonda daba por bueno un mecanismo que `r` **no** puede usar. En el móvil
+eso significaba: el mecanismo elegido era el que no funcionaba, y por eso el
+informe salía con huecos (`proceso: PID 5364 ()` — sin línea de comandos, sin
+URL del túnel, sin tamaños).
+
+**El arreglo** (MEDIDO 2026-11-30, banco):
+
+1. la sonda mide **la forma exacta de `r`**: una función con la redirección en
+   la llamada y una orden con su redirección dentro (`_mini_r` es una copia
+   exacta de `r`), y el **efecto se comprueba desde fuera** (el fichero y su
+   contenido), nunca desde dentro del propio mecanismo;
+2. `r()` tiene **cadena de estrategias**: si el mecanismo elegido estalla
+   (rc ≥ 2; el 1 es el "falso" legítimo de un `test`), prueba el siguiente y
+   **lo dice** (`el mecanismo 'eval' falló (rc=127); ahora uso 'sh'`).
+
+El banco lo ata con `caso_h_07`: un `su` de mentira que solo admite la forma
+`orden && cat` (la de la sonda vieja) ⇒ la sonda nueva tiene que decir que
+**no** sirve, con el error literal. Con la sonda vieja, ese caso falla.
+
+### 17.4 El banco lo demuestra (MEDIDO 2026-11-30)
 
 Serie nueva `caso_h_*` (`tools/test-oneliner-casos-h.sh`), con dos knobs que
 rompen el mecanismo a propósito:
@@ -987,6 +1016,8 @@ rompen el mecanismo a propósito:
 | `caso_h_03` | — | el log dice **qué mecanismo** usa |
 | `caso_h_04` | el por cadena | **no hay rollback** del binario nuevo |
 | `caso_h_05` | una versión vieja instalada | **actualiza** aunque el túnel responda (y no cambia la URL) |
+| `caso_h_06` | sin red | el **autocontenido** instala desde el paquete de dentro |
+| `caso_h_07` | una escalada que solo admite otra forma | la sonda dice la verdad (y con el error literal) |
 
 Con el código de antes, `caso_h_01` falla exactamente como el móvil: "el
 bundle no trae el binario" con el bundle delante.

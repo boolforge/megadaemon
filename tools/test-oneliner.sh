@@ -111,6 +111,9 @@ omitir(){ printf '  OMIT  %s\n' "$*"; printf '%s\n' "$*" >> "$L/omites.txt"; }
 #            movil): `r` falla siempre => el instalador tiene que instalar
 #            igual por la via DIRECTA.
 # ROMPER_SH   1 = el `sh -c` esta ROTO (como en el movil el 2026-11-29).
+# ROMPER_SH_FORMA 1 = el `sh -c` solo soporta la forma "orden && cat" (la de
+#            la sonda VIEJA): la de una sola orden (la que usa `r`) falla.
+# ROMPER_SU_FORMA 1 = la escalada (`su`) solo soporta esa misma forma.
 knobs_reset() {
   NET=ok; BUNDLE=ok; SHA=ok; DL=curl; SIN_SHA256SUM=0; PREFIX_0700=0
   TUNEL=ok; HEALTH=ok; ESPACIO_MB=999999; SIN_CURL=0; SIN_MDOCTOR=0
@@ -119,7 +122,7 @@ knobs_reset() {
   # orden DIRECTA si => el instalador tiene que funcionar por la directa).
   #   R_ROTO=1     => `r` falla siempre (MD_R_ROTO=1 en el instalador)
   #   ROMPER_SH=1  => el `sh -c` del PATH esta roto (un `sh` de mentira)
-  R_ROTO=0; ROMPER_SH=0
+  R_ROTO=0; ROMPER_SH=0; ROMPER_SH_FORMA=0; ROMPER_SU_FORMA=0
   # TERMUX=1 simula el movil (Termux): /data/data/com.termux y uname -o.
   TERMUX=0
   # RELOJ_VIRTUAL=1: el `sleep` es instantaneo y el `date +%s` avanza 6 s por
@@ -694,15 +697,31 @@ EOF
   # MEDIDO (2026-11-29/30, movil): ni `sh -c` ni `eval` funcionaban en el
   # telefono (la orden DIRECTA si).  Aqui se rompen a proposito para
   # comprobar que el instalador NO depende de ellos.
-  if [ "$ROMPER_SH" = "1" ]; then
-    cat > "$SB/sh" <<EOF
+  if [ "$ROMPER_SH" = "1" ] || [ "$ROMPER_SH_FORMA" = "1" ]; then
+    if [ "$ROMPER_SH_FORMA" = "1" ]; then
+      cat > "$SB/sh" <<EOF
 #!/bin/sh
-# `sh` de mentira: el modo -c (orden en una cadena) esta ROTO.
+# sh de mentira: SOLO soporta la forma "orden && cat" (la que usaba la sonda
+# VIEJA).  La forma de UNA sola orden (la que usa r) NO: con la sonda vieja
+# este sh pasaba la prueba y r se rompia.
+case "\$1" in
+  -c) case "\$2" in
+        *"&& cat"*) exec /bin/sh -c "\$2" ;;
+        *) echo "sh: no suporta la forma de una sola orden" >&2; exit 127 ;;
+      esac ;;
+esac
+exec /bin/sh "\$@"
+EOF
+    else
+      cat > "$SB/sh" <<EOF
+#!/bin/sh
+# sh de mentira: el modo -c (orden en una cadena) esta ROTO.
 case "\$1" in
   -c) echo "sh: -c roto (laboratorio)" >&2; exit 127 ;;
 esac
 exec /bin/sh "\$@"
 EOF
+    fi
     chmod 755 "$SB/sh"
   fi
   # TERMUX=1: el instalador debe detectar el MOVIL (para probar sus avisos:
@@ -771,6 +790,7 @@ EOF
 #include <stdio.h>
 #include <pwd.h>
 #include <string.h>
+#include <stdlib.h>
 int main(int argc, char **argv) {
     int i = 1;
     uid_t target = 0;                 /* por defecto: root (escalada) */
@@ -785,6 +805,15 @@ int main(int argc, char **argv) {
     char *cmd = NULL;
     for (; i < argc; i++) {
         if (strcmp(argv[i], "-c") == 0 && i + 1 < argc) { cmd = argv[i + 1]; break; }
+    }
+    /* MEDIDO (2026-11-30, movil): un mecanismo puede servir para una forma de
+       orden y no para otra (la sonda nueva mide la forma EXACTA de `r`).
+       Con MD_SU_SOLO_AND=1 este `su` solo admite la forma "orden && cat". */
+    const char *solo = getenv("MD_SU_SOLO_AND");
+    if (cmd && solo && strcmp(solo, "1") == 0 && !strstr(cmd, "&& cat")
+        && strstr(cmd, "printf ok")) {
+        fprintf(stderr, "su: no soporta la forma de una sola orden\n");
+        return 127;
     }
     if (cmd) { execl("/bin/sh", "sh", "-c", cmd, (char *)NULL); return 127; }
     execvp(argv[i], argv + i);
@@ -861,7 +890,7 @@ correr_instalador_como_usuario() {
   chown root:root "$L/su" 2>/dev/null || true
   chmod 4755 "$L/su" 2>/dev/null || true
   chmod 755 "$L" "$HOME" "$TMPDIR" 2>/dev/null || true
-  "$TBR/su" mdlab -s /bin/sh -c "cd '$L' && HOME='$HOME' TMPDIR='$TMPDIR' MD_LOG='$LOG' PATH='$SB:$TBR' MD_NET='$NET' MD_BUNDLE='$BUNDLE' MD_SHA='$SHA' MD_HEALTH='$HEALTH' sh '$L/oneliner.sh' $*" \
+  "$TBR/su" mdlab -s /bin/sh -c "cd '$L' && HOME='$HOME' TMPDIR='$TMPDIR' MD_LOG='$LOG' PATH='$SB:$TBR' MD_NET='$NET' MD_BUNDLE='$BUNDLE' MD_SHA='$SHA' MD_HEALTH='$HEALTH' MD_SU_SOLO_AND='$ROMPER_SU_FORMA' sh '$L/oneliner.sh' $*" \
     > "$OUT" 2>&1
   CODIGO=$?
   return $CODIGO
