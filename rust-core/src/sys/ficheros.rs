@@ -26,7 +26,6 @@
 //! se comparte es la seguridad (`O_NOFOLLOW`) y la durabilidad (`fsync`).
 
 use super::{Error, Result};
-use memmap2::Mmap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
@@ -446,30 +445,90 @@ mod pruebas {
     }
 }
 
-/// Mapea un fichero en memoria para leerlo **sin copiarlo**.
+/// Un fichero mapeado en memoria, de **SOLO LECTURA**.
 ///
-/// Devuelve `None` si el fichero está vacío o si el kernel no deja mapearlo
-/// (el llamante cae a leerlo con [`std::fs::read`]).
+/// MEDIDO (2026-11-30): se implementa con `libc::mmap` y NO con el crate
+/// `memmap2`, por dos razones medidas:
+/// * el **banco de tipos** (`tools/banco-tipos.sh`) compila este fichero
+///   con `rustc --emit=metadata` y SIN cargo: sólo tiene el rlib de `libc`,
+///   así que una dependencia externa más (como `memmap2`) lo dejaba sin
+///   poder validar este fichero (que es justo lo que hay que validar);
+/// * `libc` ya es dependencia del crate ⇒ **cero** dependencias nuevas.
 ///
-/// MEDIDO (2026-11-30): en `memmap2` 0.9 **todas** las funciones de mapeo
-/// son `unsafe fn` (`Mmap::map`, `MmapOptions::map`, …).  Ese `unsafe` vive
-/// AQUÍ, en la frontera, y no en los módulos de LÓGICA que lo usan: antes
-/// `binwalk_die.rs` (análisis de binarios) tenía su propio `unsafe` para el
-/// `mmap` y el gate de `unsafe` lo marcaba como módulo de producto con FFI.
-///
-/// # Contrato
-///
-/// El mapa es de **SOLO LECTURA** y el fichero **no se muta** mientras vive
-/// el mapa (el llamante no expone `&mut File`).
-pub fn mapear_lectura(f: &File) -> Option<Mmap> {
-    // Un fichero vacío no se puede mapear (`Mmap::map` fallaría): es el
-    // caso que el llamante trata como "fichero vacío".
-    if f.metadata().map(|m| m.len()).unwrap_or(0) == 0 {
-        return None;
-    }
-    // SAFETY: `f` es un `File` válido y ABIERTO (el mapa sólo puede existir
-    // mientras el fichero esté abierto); el mapa es de SOLO LECTURA y el
-    // contrato de este módulo exige que el fichero no se mute mientras el
-    // mapa viva.
-    unsafe { Mmap::map(f).ok() }
+/// El `unsafe` vive aquí (en la frontera) y el resto del crate recibe un
+/// `&[u8]`.
+pub struct Mapa {
+    ptr: *mut u8,
+    len: usize,
 }
+
+impl Mapa {
+    /// Mapea un fichero en memoria para leerlo **sin copiarlo**.
+    ///
+    /// `None` si el fichero está vacío (un `mmap` de 0 bytes falla) o si el
+    /// kernel no deja mapearlo (el llamante cae a leerlo con
+    /// [`std::fs::read`]).
+    ///
+    /// # Contrato
+    ///
+    /// El mapa es de **SOLO LECTURA** y el fichero **no se muta** mientras
+    /// vive el mapa (el llamante no expone `&mut File`).
+    pub fn mapear(f: &File) -> Option<Mapa> {
+        let len = f.metadata().ok()?.len() as usize;
+        if len == 0 {
+            return None;
+        }
+        // SAFETY: `fd` es un descriptor válido y ABIERTO (el mapa sólo puede
+        // existir mientras el fichero esté abierto); `PROT_READ` con
+        // `MAP_PRIVATE` ⇒ el mapa es de SOLO LECTURA y las escrituras del
+        // proceso no tocan el fichero (ni al revés).
+        let ptr = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                len,
+                libc::PROT_READ,
+                libc::MAP_PRIVATE,
+                std::os::unix::io::AsRawFd::as_raw_fd(f),
+                0,
+            )
+        };
+        if ptr == libc::MAP_FAILED {
+            return None;
+        }
+        Some(Mapa {
+            ptr: ptr as *mut u8,
+            len,
+        })
+    }
+
+    /// Los bytes mapeados.
+    pub fn as_slice(&self) -> &[u8] {
+        // SAFETY: el puntero y la longitud los puso `mmap` (que garantiza
+        // `len` bytes mapped) y el mapa sigue vivo mientras existe `self`.
+        unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
+    }
+}
+
+impl std::ops::Deref for Mapa {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        self.as_slice()
+    }
+}
+
+impl Drop for Mapa {
+    fn drop(&mut self) {
+        if !self.ptr.is_null() {
+            // SAFETY: `self.ptr`/`self.len` son los que devolvió `mmap` y el
+            // mapa no se ha liberado antes (sólo lo libera este `Drop`).
+            unsafe {
+                libc::munmap(self.ptr as *mut libc::c_void, self.len);
+            }
+        }
+    }
+}
+
+// SAFETY: el mapa es de SOLO LECTURA y no escribe en el fichero; que dos
+// hilos lo lean a la vez es seguro (el kernel lo permite).
+unsafe impl Send for Mapa {}
+unsafe impl Sync for Mapa {}

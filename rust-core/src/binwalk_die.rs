@@ -1,8 +1,7 @@
 //! MegaDaemon v13.0 Zenith — Detect It Easy (DiE) + Binwalk + Unblob + Scalpel + Bulk Extractor + Comtype Scanner
 //! Multi-OS binary identification (Windows PE/PE32+, Linux/Android ELF/DEX/APK, macOS Mach-O/Fat,
-//! DOS MZ/COM, Retro ROMs, Archives) using zero-copy `memmap2` file mapping.
+//! DOS MZ/COM, Retro ROMs, Archives) using zero-copy file mapping (via the crate frontier).
 
-use memmap2::Mmap;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -759,13 +758,12 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
         return rep;
     }
 
-    // Zero-copy mmap via memmap2 (with fallback to Vec read if special proc/fs file)
+    // Zero-copy mmap (via the crate frontier; with fallback to Vec read if special proc/fs file)
     let owned_fallback: Vec<u8>;
     // MEDIDO (2026-11-30): el `mmap` lo hace la FRONTERA
-    // (`crate::sys::ficheros::mapear_lectura`): en `memmap2` 0.9 todas las
-    // funciones de mapeo son `unsafe fn`, y ese `unsafe` vive en la
+    // (`crate::sys::ficheros::Mapa`): el `unsafe` del `mmap` vive en la
     // frontera, no en este módulo de LÓGICA (que antes lo llevaba dentro).
-    let mmap_holder: Option<Mmap> = crate::sys::ficheros::mapear_lectura(&file);
+    let mmap_holder: Option<crate::sys::ficheros::Mapa> = crate::sys::ficheros::Mapa::mapear(&file);
     let data: &[u8] = if let Some(ref m) = mmap_holder {
         &m[..]
     } else {
