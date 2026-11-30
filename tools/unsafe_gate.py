@@ -48,38 +48,19 @@ ROOTS = ["rust-core/src", "crates"]
 # por `sys/`: es donde vive el `unsafe` de ese crate.
 FRONTIER_RE = re.compile(r"(^|/)sys\.rs$|(^|/)sys/")
 
-# Primero los LITERALES (para que un "//" dentro de una cadena no se tome
-# por un comentario), luego los comentarios.
-LITERALES = [
-    re.compile(r'r#*"(?:[^"\\]|\\.)*"#*', re.S),  # cadenas (normales y crudas)
-    re.compile(r"'(?:[^'\\]|\\.)'", re.S),           # literales de carácter
-]
-COMMENTS = [
-    re.compile(r"/\*.*?\*/", re.S),   # bloque
-    re.compile(r"//[^\n]*"),          # línea (cubre `///` y `//!`)
-]
-
-
-def strip_comments(text: str) -> str:
-    """Deja sólo el código.
-
-    MEDIDO (2026-11-30): la versión anterior usaba `//.*$` **sin `re.M`**, así
-    que `.*$` sólo podía casar en la ÚLTIMA línea del fichero ⇒ **no se
-    quitaba ningún comentario de línea**.  Consecuencia medida: el gate
-    contaba como código las menciones a `unsafe` dentro de comentarios (p.ej.
-    `rust-core/src/lib.rs` con "3 puntos" que eran 3 líneas de un comentario
-    sobre los lints) ⇒ el techo quedaba inflado y **el ratchet era más flojo
-    de lo que parecía** (permitía que `signing.rs` volviera a 14 sin que
-    nadie se enterara).
-
-    Ahora: literales primero (para que un `//` dentro de una cadena no se
-    confunda con un comentario), luego comentarios de bloque y de línea.
-    """
-    for rx in LITERALES:
-        text = rx.sub('""', text)
-    for rx in COMMENTS:
-        text = rx.sub("", text)
-    return text
+# MEDIDO (2026-11-30, 2a vuelta): esto NO limptaba los comentarios de linea.
+# `re.compile(r"//.*$")` sin `re.M` sólo casa en la ULTIMA linea del fichero
+# (`.` no cruza el salto de linea), asi que TODOS los comentarios de linea se
+# contaban como codigo.  MEDIDO en este repo: 12 de los 133 puntos de
+# `unsafe` eran texto de comentario, y el ratchet salia ROJO en `main`
+# (`rust-core/src/lib.rs` con 6 puntos, todos del comentario de la directiva).
+# El arreglo ingenuo con `re.M` tampoco vale: borra el `//` de dentro de una
+# cadena y con el se va el resto de la linea (falsos negativos).  Ahora el
+# limpiado vive en `tools/lex_rust.py` (maquina de estados: comentarios
+# anidados, cadenas crudas `r#"…"#`, lifetimes, escapes) y lo comparten este
+# gate, `tools/measure_unsafe.py` y `tools/measure_prod_risk.py`.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from lex_rust import sin_comentarios as strip_comments  # noqa: E402
 
 
 def measure(path: pathlib.Path) -> dict:
@@ -200,6 +181,12 @@ def main() -> int:
     # que cada `unsafe fn` (que NO sea una declaración de FFI) lleve su
     # invariante escrita al lado.  Se aceptan las tres formas que se usan
     # en el repo (`// SAFETY:`, `/// # Safety` y `// Safety:`).
+    #
+    # MEDIDO (2026-11-30, 2a vuelta): el `unsafe fn` se busca en el texto
+    # YA LIMPIO (si no, cuenta el `unsafe fn` de un comentario y pide una
+    # nota que no toca), pero la nota se busca en el texto ORIGINAL (la nota
+    # es un comentario, claro).  El limpiado conserva los numeros de linea,
+    # asi que las dos coordenadas son la misma.
     RE_UNSAFE_FN = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?unsafe\s+fn\b", re.MULTILINE)
     for rel, _c, _p, _f in filas:
         path = ROOT / rel
@@ -207,14 +194,15 @@ def main() -> int:
             texto = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
+        limpio = strip_comments(texto)
         lineas = texto.split("\n")
-        for m in RE_UNSAFE_FN.finditer(texto):
+        for m in RE_UNSAFE_FN.finditer(limpio):
             # Una DECLARACION de FFI (acaba en `;`) no lleva nota: su
             # contrato va en el bloque `extern`.
-            resto = texto[m.end(): m.end() + 400].split("\n\n")[0]
+            resto = limpio[m.end(): m.end() + 400].split("\n\n")[0]
             if ";" in "".join(resto.split("\n")[:6]):
                 continue
-            linea = texto[: m.start()].count("\n") + 1
+            linea = limpio[: m.start()].count("\n") + 1
             ventana = "\n".join(lineas[max(0, linea - 13): linea + 40])
             if not re.search(r"safety", ventana, re.IGNORECASE):
                 problemas.append(

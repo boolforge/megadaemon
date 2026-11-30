@@ -1,6 +1,7 @@
 # La frontera de `unsafe` del crate Rust — auditoría y manual de migración
 
-> MEDIDO el 2026-11-30 sobre `main` (5491768) + este turno
+> MEDIDO el 2026-11-30 sobre `main` (0d74271) + la rama
+> `rama/sys-boundary-2026-11-30` (b146986, el lexer) + este turno
 > (`agent/inject-frontera-2026-11-30`).
 > Todo lo de aquí son **cifras medidas sobre el código**, no opiniones.
 
@@ -29,13 +30,13 @@ Los dos lints de raíz (ya en `rust-core/src/lib.rs`):
 ## 2. El antes y el después (medido)
 
 Las cifras de la derecha están medidas con `tools/unsafe_gate.py` (que cuenta
-sobre **código**, sin comentarios — ver §5.1). Un "punto" = un bloque
-`unsafe {}` + un `unsafe fn` + un `unsafe impl`.
+sobre **código**, sin comentarios ni cadenas — ver §5.1). Un "punto" = un
+bloque `unsafe {}` + un `unsafe fn` + un `unsafe impl`.
 
 | métrica | antes de la frontera | ahora (MEDIDO) |
 |---|---|---|
-| puntos de `unsafe` en `rust-core/src` | **121** | **63** (60 bloques + 3 `unsafe fn`) |
-| bloques `unsafe {}` en `rust-core/src` | **81** | **60**, todos en fronteras |
+| puntos de `unsafe` en `rust-core/src` | **121** | **64** (61 bloques + 3 `unsafe fn`) |
+| bloques `unsafe {}` en `rust-core/src` | **81** | **61**, todos en fronteras |
 | ficheros con `unsafe` en `rust-core/src` | **10** | **5**, **todos fronteras** ⇒ **0 fuera** |
 | `transmute` reales (todo el repo) | **3** | **1** (`crates/injector-payload/src/lib.rs`) |
 | `unsafe` en `sys/nnapi.rs` | **34 bloques** | **1 bloque** |
@@ -43,21 +44,24 @@ sobre **código**, sin comentarios — ver §5.1). Un "punto" = un bloque
 | `unsafe` en `signing.rs` | **30 bloques** | **0** |
 | `dlopen`/`dlsym` a mano | 2 sitios | 0 (`libloading`, en `sys/ffi.rs`) |
 
-Inventario completo del repo (14 ficheros con `unsafe`):
+Inventario completo del repo (**13** ficheros con `unsafe`; **6** fuera de la
+frontera; **27** puntos fuera):
 
 | fichero | bloques | fn/impl | transm | puntos | frontera |
 |---|---|---|---|---|---|
-| `rust-core/src/sys.rs` | 45 | 0 | 0 | 45 | **SI** |
+| `rust-core/src/sys.rs` | 46 | 0 | 0 | 46 | **SI** |
+| `crates/forense/src/sys.rs` | 23 | 0 | 0 | 23 | **SI** |
 | `rust-core/src/movil/sys.rs` | 6 | 1 | 0 | 7 | **SI** |
 | `rust-core/src/sys/ficheros.rs` | 3 | 2 | 0 | 5 | **SI** |
 | `rust-core/src/sys/ffi.rs` | 5 | 0 | 0 | 5 | **SI** |
 | `rust-core/src/sys/nnapi.rs` | 1 | 0 | 0 | 1 | **SI** |
-| `crates/forense/src/sys.rs` | 23 | 0 | 0 | 23 | **SI** |
 | `crates/hooks-payload/src/sys.rs` | 5 | 0 | 0 | 5 | **SI** |
 | `crates/injector-payload/src/lib.rs` | 7 | 0 | 1 | 7 | no (7) |
 | `crates/forense/src/main.rs` | 2 | 3 | 0 | 5 | no (5) |
 | `crates/hooks-payload/src/hooks.rs` | 4 | 0 | 0 | 4 | no (4) |
 | `crates/hooks-payload/src/sink.rs` | 4 | 0 | 0 | 4 | no (4) |
+| `crates/injector-payload/src/log.rs` | 6 | 0 | 0 | 6 | no (6) |
+| `crates/hooks-payload/src/lib.rs` | 0 | 1 | 0 | 1 | no (1) |
 | `crates/injector-payload/src/log.rs` | 4 | 0 | 0 | 4 | no (4) |
 | `crates/hooks-payload/src/lib.rs` | 0 | 1 | 0 | 1 | no (1) |
 | `crates/forense/src/tests.rs` | 1 | 0 | 0 | 1 | no (1) |
@@ -225,27 +229,47 @@ Sin `re.M`, `.*$` sólo puede casar en la **última línea** del fichero ⇒
 **no se quitaba ni un comentario de línea**. Consecuencia medida:
 
 * las menciones a `unsafe` dentro de comentarios contaban como código (p.ej.
-  `rust-core/src/lib.rs` con "3 puntos" que eran 3 líneas de un comentario
-  sobre los lints);
+  `rust-core/src/lib.rs` con "6 puntos" que eran las seis líneas del
+  comentario de la directiva);
 * el techo quedaba **inflado** ⇒ el ratchet era **más flojo de lo que
-  parecía**: `signing.rs` podía volver a 14 puntos sin que nadie se enterara.
+  parecía**: `signing.rs` podía volver a 14 puntos sin que nadie se enterara;
+* y el ratchet salía **ROJO** en `main` (`lib.rs` con 6 puntos contra un
+  techo de 3).
 
-Arreglo: primero los **literales** (para que un `//` dentro de una cadena no
-se tome por un comentario), luego los comentarios de bloque (`/\*…\*/`) y de
-línea (`//[^\n]*`, que cubre `///` y `//!`).  Con el arreglo, el techo real
-baja de 10 ficheros / 35 puntos a **7 ficheros / 26 puntos** (los ficheros
-que "desaparecen" —`signing.rs`, `lib.rs`, `binwalk_die.rs`, `inject.rs`,
-`forense/src/lib.rs`— ya no tienen `unsafe` de verdad).
+**El arreglo "obvio" con `re.M` es PEOR que el bug**: borra el `//` que hay
+**dentro de una cadena** y con él se va el resto de la línea
+(`let url = "http://x"; Self::comprobar(url);` ⇒ se come el `Self::comprobar`)
+⇒ produce falsos **negativos**: código real que no se cuenta.
 
-El medidor `tools/measure_unsafe.py` usa **la misma** limpieza (la importa
-del gate) para que las dos cifras no se contradigan.  (También estaba roto
-en `main`: tenía la cabecera fuera del docstring ⇒ `SyntaxError`; arreglado.)
+**La solución que se quedó** (`tools/lex_rust.py`, rama
+`rama/sys-boundary-2026-11-30` @ b146986): un **escáner de estados** que
+recorre el fichero entero y sabe dónde está cada cosa —comentarios de línea
+y de bloque **anidados**, cadenas normales y **crudas** (`r#"…"#`), cadenas
+que **continúan de línea** con `\`, literales de carácter frente a
+**lifetimes** (`'a`, `'static`)— y sustituye comentarios y cadenas por
+**espacios**, conservando los saltos de línea (los números de línea no
+cambian).
+
+Lo usa **todo el mundo**: `tools/unsafe_gate.py`, `tools/measure_unsafe.py` y
+`tools/measure_prod_risk.py` importan `sin_comentarios` de ahí ⇒ **una sola
+definición de "qué es código"** en el repo.  Con tests:
+`tools/test_lex_rust.py` (20 casos + el invariante de los 351 ficheros del
+repo: el balance de llaves del código limpio tiene que ser 0).
+
+Efecto medido (sobre el mismo árbol): ficheros con `unsafe` **18 → 14**,
+fuera de la frontera **11 → 7**, puntos fuera **42 → 31**, y **5 ficheros a
+CERO `unsafe` real** (su `unsafe` era texto de comentario): `lib.rs`,
+`signing.rs`, `binwalk_die.rs`, `forense/src/lib.rs`, `forense/src/tests.rs`.
+
+> Nota: el lexer también cuenta los `unsafe` que mi versión con regex perdía
+> al comerse cadenas ⇒ el inventario de `crates/injector-payload/src/log.rs`
+> es **6**, no 4.
 
 ---
 
 ## 6. Lo que falta (para quien lo coja)
 
-Los 26 puntos que quedan fuera de la frontera, con su dueño:
+Los **27** puntos que quedan fuera de la frontera, con su dueño:
 
 | # | Qué | Fichero | Puntos | Nota |
 |---|---|---|---|---|
@@ -253,9 +277,11 @@ Los 26 puntos que quedan fuera de la frontera, con su dueño:
 | 2 | `forense` (aplicación) | `crates/forense/src/main.rs` | 5 | 2 `unsafe fn` + 1 `unsafe impl` fuera de la frontera |
 | 3 | `hooks-payload` (gancho) | `crates/hooks-payload/src/hooks.rs` | 4 | |
 | 4 | `hooks-payload` (sumidero) | `crates/hooks-payload/src/sink.rs` | 4 | |
-| 5 | `injector-payload` (log) | `crates/injector-payload/src/log.rs` | 4 | |
+| 5 | `injector-payload` (log) | `crates/injector-payload/src/log.rs` | 6 | |
 | 6 | `hooks-payload` (lib) | `crates/hooks-payload/src/lib.rs` | 1 | 1 `unsafe impl` |
-| 7 | `forense` (tests) | `crates/forense/src/tests.rs` | 1 | |
+
+(`crates/forense/src/tests.rs` ya no está: su `unsafe` era texto de
+comentario ⇒ 0 real.)
 
 Cada uno tiene ya su frontera (`crates/<crate>/src/sys.rs`): la receta es
 la de §4 (mover el `unsafe` a `sys.rs` y bajar su línea del techo).  El
@@ -266,11 +292,16 @@ Además, fuera del alcance de la frontera pero pendiente de la directiva:
 
 | # | Qué | Dónde | MEDIDO |
 |---|---|---|---|
-| 8 | `unwrap()` en producción | `rust-core/src` | **297** (los otros 1815 son de tests) |
+| 7 | `unwrap()` en producción | `rust-core/src` | **126** (los otros 1983 son de tests) |
 
 `tools/measure_prod_risk.py` los cuenta fichero a fichero (producción vs
-tests) para poder atacarlos por orden de riesgo.  MEDIDO 2026-11-30 (con el
-script ya arrancando, y separando bien los tests de integración):
+tests) para poder atacarlos por orden de riesgo.  MEDIDO 2026-11-30:
+
+* Detecta el test por **atributo** (`#[cfg(test)]`, `#[test]`, `#[tokio::test]`)
+  y por **ruta** (un fichero bajo `tests/` o llamado `tests.rs` es test
+  entero: los tests de integración no llevan `#[cfg(test)]` y sus
+  `unwrap()` contaban como producción).
+* TOP de producción (orden de ataque):
 
 | fichero | `unwrap` en producción |
 |---|---|
@@ -283,5 +314,5 @@ script ya arrancando, y separando bien los tests de integración):
 | `rust-core/src/github_connector.rs` | 15 |
 | `rust-core/src/channel.rs` | 14 |
 
-En todo el repo (con `crates/`): **317 `unwrap` en producción** y 2505 en
-tests.  `expect`: 73 de producción en `rust-core/src`; `panic!`: 1.
+En todo el repo (con `crates/`): **146 `unwrap` en producción** y 2671 en
+tests.  `expect`: 26 de producción en `rust-core/src`.
