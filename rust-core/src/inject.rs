@@ -1309,60 +1309,50 @@ fn texto_errno(e: i32) -> String {
     format!("{} (errno {})", std::io::Error::from_raw_os_error(e), e)
 }
 
-/// Llama a `ptrace` con el tipo correcto para cada plataforma.
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
-unsafe fn ptrace_raw(
-    req: i32,
-    pid: i32,
-    addr: *mut libc::c_void,
-    data: *mut libc::c_void,
-) -> libc::c_long {
-    libc::ptrace(req as libc::c_uint, pid, addr, data)
-}
-
-/// Llama a `ptrace` con el tipo correcto para cada plataforma.
-#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
-unsafe fn ptrace_raw(
-    req: i32,
-    pid: i32,
-    addr: *mut libc::c_void,
-    data: *mut libc::c_void,
-) -> libc::c_long {
-    libc::ptrace(req as libc::c_int, pid, addr, data)
+/// `ptrace` con la semántica de este módulo.
+///
+/// MEDIDO (2026-11-30): la llamada vive en la FRONTERA
+/// (`crate::sys::ptrace_con_errno`), que pone `errno` a 0 antes de la llamada
+/// y lo devuelve después.  Hace falta porque `PTRACE_PEEKDATA` **puede
+/// devolver `-1` legítimamente** ⇒ el error se decide por `errno`, nunca por
+/// el valor de retorno.
+///
+/// Devuelve `-1` si la llamada falló; el `errno` queda puesto en el hilo
+/// (que es lo que leen los llamantes con [`errno_actual`]).
+fn ptrace_raw(req: i32, pid: i32, addr: u64, datos: u64) -> libc::c_long {
+    match crate::sys::ptrace_con_errno(req, pid, addr, datos) {
+        // `errno == 0` ⇒ la llamada fue buena (aunque el valor sea -1).
+        Ok((valor, 0)) => valor as libc::c_long,
+        Ok((_, _)) => -1,
+        Err(_) => -1,
+    }
 }
 
 /// Adjunta el proceso al inyector (`PTRACE_ATTACH`) y espera a que pare.
 pub fn adjuntar(pid: i32) -> Result<(), String> {
-    unsafe {
-        limpiar_errno();
-        let r = ptrace_raw(
-            PTRACE_ATTACH,
+    limpiar_errno();
+    let r = ptrace_raw(PTRACE_ATTACH, pid, 0, 0);
+    if r == -1 {
+        let e = errno_actual();
+        let pista = match e {
+            libc::EPERM => {
+                "EPERM: el objetivo no permite ptrace. En Android con SELinux en Enforcing \
+                 prueba: magiskpolicy --live \"allow magisk tracer trace:process\" \
+                 (y que el proceso NO sea de otra app con dumpable=0)"
+            }
+            libc::ESRCH => "ESRCH: el proceso no existe (¿ha muerto?)",
+            _ => "",
+        };
+        return Err(format!(
+            "PTRACE_ATTACH(pid={}) falló: {}{}",
             pid,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        );
-        if r == -1 {
-            let e = errno_actual();
-            let pista = match e {
-                libc::EPERM => {
-                    "EPERM: el objetivo no permite ptrace. En Android con SELinux en Enforcing \
-                     prueba: magiskpolicy --live \"allow magisk tracer trace:process\" \
-                     (y que el proceso NO sea de otra app con dumpable=0)"
-                }
-                libc::ESRCH => "ESRCH: el proceso no existe (¿ha muerto?)",
-                _ => "",
-            };
-            return Err(format!(
-                "PTRACE_ATTACH(pid={}) falló: {}{}",
-                pid,
-                texto_errno(e),
-                if pista.is_empty() {
-                    String::new()
-                } else {
-                    format!(" — {}", pista)
-                }
-            ));
-        }
+            texto_errno(e),
+            if pista.is_empty() {
+                String::new()
+            } else {
+                format!(" — {}", pista)
+            }
+        ));
     }
     let status = esperar(pid, 5_000)?;
     if !libc::WIFSTOPPED(status) {
@@ -1376,33 +1366,19 @@ pub fn adjuntar(pid: i32) -> Result<(), String> {
 
 /// Suelta el proceso (lo deja seguir como estaba).
 pub fn soltar(pid: i32) {
-    unsafe {
-        ptrace_raw(
-            PTRACE_DETACH,
-            pid,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        );
-    }
+    ptrace_raw(PTRACE_DETACH, pid, 0, 0);
 }
 
 /// Reanuda el proceso **sin** entregarle ninguna señal.
 fn continuar(pid: i32) -> Result<(), String> {
-    unsafe {
-        limpiar_errno();
-        let r = ptrace_raw(
-            PTRACE_CONT,
+    limpiar_errno();
+    let r = ptrace_raw(PTRACE_CONT, pid, 0, 0);
+    if r == -1 {
+        return Err(format!(
+            "PTRACE_CONT(pid={}) falló: {}",
             pid,
-            std::ptr::null_mut(),
-            0usize as *mut libc::c_void,
-        );
-        if r == -1 {
-            return Err(format!(
-                "PTRACE_CONT(pid={}) falló: {}",
-                pid,
-                texto_errno(errno_actual())
-            ));
-        }
+            texto_errno(errno_actual())
+        ));
     }
     Ok(())
 }
@@ -1446,21 +1422,19 @@ pub fn leer_registros(pid: i32) -> Result<Registros, String> {
         iov_base: &mut regs as *mut Registros as *mut libc::c_void,
         iov_len: std::mem::size_of::<Registros>(),
     };
-    unsafe {
-        limpiar_errno();
-        let r = ptrace_raw(
-            PTRACE_GETREGSET,
+    limpiar_errno();
+    let r = ptrace_raw(
+        PTRACE_GETREGSET,
+        pid,
+        NT_PRSTATUS as u64,
+        &mut iov as *mut libc::iovec as u64,
+    );
+    if r == -1 {
+        return Err(format!(
+            "PTRACE_GETREGSET(pid={}) falló: {}",
             pid,
-            NT_PRSTATUS as *mut libc::c_void,
-            &mut iov as *mut libc::iovec as *mut libc::c_void,
-        );
-        if r == -1 {
-            return Err(format!(
-                "PTRACE_GETREGSET(pid={}) falló: {}",
-                pid,
-                texto_errno(errno_actual())
-            ));
-        }
+            texto_errno(errno_actual())
+        ));
     }
     Ok(regs)
 }
@@ -1471,21 +1445,19 @@ pub fn escribir_registros(pid: i32, regs: &Registros) -> Result<(), String> {
         iov_base: regs as *const Registros as *mut libc::c_void,
         iov_len: std::mem::size_of::<Registros>(),
     };
-    unsafe {
-        limpiar_errno();
-        let r = ptrace_raw(
-            PTRACE_SETREGSET,
+    limpiar_errno();
+    let r = ptrace_raw(
+        PTRACE_SETREGSET,
+        pid,
+        NT_PRSTATUS as u64,
+        &mut iov as *mut libc::iovec as u64,
+    );
+    if r == -1 {
+        return Err(format!(
+            "PTRACE_SETREGSET(pid={}) falló: {}",
             pid,
-            NT_PRSTATUS as *mut libc::c_void,
-            &mut iov as *mut libc::iovec as *mut libc::c_void,
-        );
-        if r == -1 {
-            return Err(format!(
-                "PTRACE_SETREGSET(pid={}) falló: {}",
-                pid,
-                texto_errno(errno_actual())
-            ));
-        }
+            texto_errno(errno_actual())
+        ));
     }
     Ok(())
 }
@@ -1614,47 +1586,33 @@ impl Memoria {
 
 /// Lee una palabra (8 bytes) de la memoria del objetivo con `PTRACE_PEEKDATA`.
 fn leer_palabra(pid: i32, addr: u64) -> Result<u64, String> {
-    unsafe {
-        limpiar_errno();
-        let v = ptrace_raw(
-            PTRACE_PEEKDATA,
-            pid,
-            addr as *mut libc::c_void,
-            std::ptr::null_mut(),
-        );
-        if v == -1 {
-            let e = errno_actual();
-            if e != 0 {
-                return Err(format!(
-                    "PTRACE_PEEKDATA(0x{:x}) falló: {}",
-                    addr,
-                    texto_errno(e)
-                ));
-            }
+    limpiar_errno();
+    let v = ptrace_raw(PTRACE_PEEKDATA, pid, addr, 0);
+    if v == -1 {
+        let e = errno_actual();
+        if e != 0 {
+            return Err(format!(
+                "PTRACE_PEEKDATA(0x{:x}) falló: {}",
+                addr,
+                texto_errno(e)
+            ));
         }
-        Ok(v as u64)
     }
+    Ok(v as u64)
 }
 
 /// Escribe una palabra en la memoria del objetivo con `PTRACE_POKEDATA`.
 fn escribir_palabra(pid: i32, addr: u64, valor: u64) -> Result<(), String> {
-    unsafe {
-        limpiar_errno();
-        let v = ptrace_raw(
-            PTRACE_POKEDATA,
-            pid,
-            addr as *mut libc::c_void,
-            valor as usize as *mut libc::c_void,
-        );
-        if v == -1 {
-            let e = errno_actual();
-            if e != 0 {
-                return Err(format!(
-                    "PTRACE_POKEDATA(0x{:x}) falló: {}",
-                    addr,
-                    texto_errno(e)
-                ));
-            }
+    limpiar_errno();
+    let v = ptrace_raw(PTRACE_POKEDATA, pid, addr, valor);
+    if v == -1 {
+        let e = errno_actual();
+        if e != 0 {
+            return Err(format!(
+                "PTRACE_POKEDATA(0x{:x}) falló: {}",
+                addr,
+                texto_errno(e)
+            ));
         }
     }
     Ok(())
