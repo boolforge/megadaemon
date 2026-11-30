@@ -1760,38 +1760,14 @@ impl Sistema for SistemaReal {
     }
 
     fn procesos(&self) -> Vec<Proceso> {
-        let mut v = Vec::new();
-        let Ok(entradas) = std::fs::read_dir("/proc") else {
-            return v;
-        };
-        for e in entradas.flatten() {
-            let nombre = e.file_name().to_string_lossy().to_string();
-            if !nombre.chars().all(|c| c.is_ascii_digit()) {
-                continue;
-            }
-            let Ok(pid) = nombre.parse::<i32>() else {
-                continue;
-            };
-            match std::fs::read(e.path().join("cmdline")) {
-                Ok(b) => {
-                    let argv: Vec<String> = b
-                        .split(|c| *c == 0)
-                        .filter(|s| !s.is_empty())
-                        .map(|s| String::from_utf8_lossy(s).to_string())
-                        .collect();
-                    v.push(Proceso {
-                        pid,
-                        argv,
-                        legible: true,
-                    });
-                }
-                // MEDIDO (2026-11-28): SELinux puede impedir leer el cmdline.
-                // Eso **NO** significa que el proceso esté muerto: se marca
-                // como ilegible y la vida se comprueba por PID + señal 0.
-                Err(_) => v.push(Proceso::ilegible(pid)),
-            }
-        }
-        v
+        // MEDIDO (2026-11-30): la lectura de `/proc` vive en `crate::procs`,
+        // la **fuente única** (el mismo módulo que usará el runtime nativo
+        // `megadaemon-movil`). Aquí sólo se delega: no puede haber dos
+        // implementaciones del barrido.
+        //
+        // La lectura del `cmdline` está **acotada** a 4.096 B (antes se leía
+        // entero): es el mismo tope que usa el shell con `head -c 4096`.
+        crate::procs::procesos()
     }
 
     fn proc_existe(&self, pid: i32) -> bool {
