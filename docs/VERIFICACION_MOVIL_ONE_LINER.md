@@ -806,3 +806,40 @@ verdad**, y de ahí el `die` que abortaba la instalación.
 
 Los tres se comprobaron **reintroduciendo el bug**: con el código viejo
 fallan exactamente con el síntoma del jefe ("no hay sitio para instalar").
+
+## 15. La 5ª vuelta: el eslabón roto era el hijo `sh -c` (2026-11-30)
+
+Con el script único, la 5ª vuelta pasó de "no hay sitio" a "no se pudo
+extraer":
+
+```
+[06:25:11] AVISO:   (no se pudo MEDIR el espacio de /data/adb/megadaemon; df dio: )
+[06:25:12] bundle: 13643912 B
+[06:25:13] sha256: VERIFICADO por valor
+[06:25:15] ERROR: no se pudo extraer el bundle (tar) => no instalo nada
+```
+
+Tres datos que lo dicen todo:
+
+| Qué | Resultado | Qué dice |
+|---|---|---|
+| `df` (vía `sh -c`) | **vacío** | el hijo `sh -c` no ejecutó el `df` |
+| `sha256sum` (**directo**) | **verificado** | las llamadas directas del script sí funcionan |
+| `cp` del respaldo (vía `sh -c`) | **no hice nada** (no salió su línea) | otra orden vía `sh -c` |
+
+⇒ **El eslabón roto era el hijo `sh -c`**, no el disco, no la red y no el
+bundle (el sha256 cuadró). En el móvil, `r()` → `sh -c "…"` no ejecutaba la
+orden; las llamadas **directas** del propio script (curl, sha256sum,
+mktemp, wc) sí.
+
+**Arreglo**: si ya somos root, `r()` ejecuta la orden **en este shell**
+(`eval`), sin hijo de por medio; si no, sigue usando `su`.
+
+### 15.1 Lo que el banco blinda
+
+| Caso | Qué blinda | Con el código viejo |
+|---|---|---|
+| `caso_b_40` | el instalador funciona aunque `sh -c` esté roto (el banco mete un `sh` simulado que falla en `-c`) | **falla** con el síntoma EXACTO del móvil: "no se pudo extraer el bundle" |
+
+Con el `r()` viejo, `caso_b_40` falla con las 2 aserciones; con el arreglo,
+0.

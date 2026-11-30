@@ -908,3 +908,37 @@ EOF
     mal "el instalador NO instalo el binario (la medida no fiable bloqueo)"
   fi
 }
+
+# --- B40 ---------------------------------------------------------------------
+# Qué prueba: el instalador funciona AUNQUE `sh -c` esté roto.
+# Por qué importa: MEDIDO (2026-11-29, movil, 5a vuelta) las ordenes que
+#            pasaban por `sh -c` fallaban: `df` salia VACIO (=> "quedan 0 MB
+#            libres"), el `cp` del respaldo no hacia nada y el `tar` no
+#            extraia el bundle ("no se pudo extraer el bundle").  En cambio
+#            las llamadas DIRECTAS del script (curl, sha256sum, mktemp) SI
+#            funcionaban => el eslabon roto era el hijo `sh -c`.  Con root,
+#            `r()` ahora ejecuta en este shell (sin hijo).
+# MEDIDO/NO MEDIDO: MEDIDO 2026-11-29 (laboratorio falso del banco).
+caso_b_40_el_instalador_funciona_sin_sh_c() {
+  local REALSH
+  REALSH=$(command -v sh)
+  rm -f "$TBR/sh"
+  cat > "$TBR/sh" <<EOF
+#!/bin/sh
+# \`sh -c\` ROTO (como en el movil el 2026-11-29); todo lo demas funciona.
+case "\$1" in
+  -c*) echo "sh: -c no disponible (simulado)" >&2; exit 127 ;;
+esac
+exec $REALSH "\$@"
+EOF
+  chmod 755 "$TBR/sh"
+  correr_instalador --instalar --sin-telemetria
+  if existe "$PRE/megadaemon-core"; then
+    ok "el instalador instalo el binario sin necesitar 'sh -c'"
+  else
+    mal "el instalador NO instalo el binario ('sh -c' roto lo bloqueo)"
+  fi
+  no_salida_mensaje "el instalador NO dice que no hay sitio" 'no hay sitio para instalar'
+  no_salida_mensaje "el instalador NO dice que no se pudo extraer" \
+    'no se pudo extraer el bundle'
+}

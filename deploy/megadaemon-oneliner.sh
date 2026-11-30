@@ -302,8 +302,18 @@ r() {
   # se sigue viendo en pantalla, pero no puede contaminar lo que se parsea.
   # (Los comandos que necesitan su stderr lo silencian por dentro, con
   #  `2>/dev/null`.)
+  # MEDIDO (2026-11-29, movil): las ordenes que pasaban por `sh -c`
+  # FALLABAN en el movil: `df` devolvia VACIO ("quedan 0 MB libres"), el
+  # `cp` del respaldo no hacia nada y el `tar` no extraia el bundle
+  # ("no se pudo extraer el bundle").  En cambio las llamadas DIRECTAS de
+  # este mismo script (curl, sha256sum, mktemp, wc) SI funcionaban.
+  # => El eslabon roto era el hijo `sh -c`.  Ahora, si YA somos root, la
+  # orden se ejecuta AQUI MISMO (con `eval`), sin hijo de por medio; si
+  # no, se sigue usando `su`.
   if [ -n "$AS_ROOT" ]; then
     $AS_ROOT "$1"
+  elif [ "$SOBRA_ROOT" = "1" ]; then
+    eval "$1"
   else
     sh -c "$1"
   fi
