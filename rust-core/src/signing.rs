@@ -1,53 +1,16 @@
-#![allow(unsafe_op_in_unsafe_fn)]
-//! Motor de firma electrónica en Rust puro para MegaDaemon (sin JVM).
+//! Motor de firma electronica en Rust puro para MegaDaemon (sin JVM).
 //!
-//! DEUDA MEDIDA (DIRECTIVA 2026-11-30): `load_symbol` (FFI de PKCS#11) usa
-//! `unsafe fn` sin bloque `unsafe { ... }` explícito, y `transmute_copy` que
-//! puede dejar basura en el puntero.  El gate de `unsafe` lo **bloquea a
-//! propósito**: se confina en `crate::sys` (con `libloading`, sin
-//! `transmute`) cuando la pista "Firma Rust" migre este módulo.  Este
-//! `allow` se borra entonces ⇒ el ratchet sólo puede bajarlo.
+//! FRONTERA (DIRECTIVA 2026-11-30): la FFI de PKCS#11 (`dlopen`/`dlsym`/
+//! `dlclose` y el `transmute` del puntero a funcion) **ya no vive aqui**:
+//! esta en `crate::sys::ffi` (`DynLib`), que envuelve `libloading`: el
+//! `dlopen`/`dlsym`/`dlclose` y la conversion del puntero a funcion quedan
+//! encapsulados CON SU INVARIANTE, y el crate se queda **cero `transmute`**
+//! (el `transmute_copy` de este fichero, que podia dejar basura en el
+//! puntero, lo bloqueaba el gate de `unsafe` a proposito).
 //!
-//! Este módulo implementa, sin Java y sin binarios externos en tiempo de
-//! ejecución, las tres piezas que hacen falta para firmar electrónicamente
-//! desde MegaDaemon:
-//!
-//! 1. **PKCS#11 (OpenSC)** — carga dinámica de `libpcsclite.so` /
-//!    `opensc-pkcs11.so` mediante `dlopen`/`dlsym` (`libc`), con soporte de
-//!    `C_Initialize`, `C_OpenSession`, `C_Login`, `C_FindObjects`,
-//!    `C_Sign` (CKM_RSA_PKCS y CKM_ECDSA) y `C_CloseSession`.  La capa de
-//!    hardware se abstrae tras el trait [`Pkcs11Token`]; para tests (y para
-//!   (keystores software descubiertos) existe una implementación software que usa las
-//!    primitivas nativas de este mismo fichero.
-//!
-//! 2. **CMS / CAdES** — construcción y verificación de `SignedData`
-//!    (PKCS#7) en DER, con RSA-PKCS1 y ECDSA, SHA-256, atributos firmados
-//!    (`contentType`, `messageDigest`, `signingTime`, `signingCertificateV2`,
-//!    `commitmentTypeIndication`) y atributos no firmados.  La salida es
-//!    verificable con `openssl cms -verify`.
-//!
-//! 3. **PAdES-B-B sobre PDF** — reserva de `/Contents`, escritura de
-//!    `/ByteRange` y del diccionario de firma (`/SubFilter
-//!    /ETSI.CAdES.detached`).  Si el PDF no trae campo de firma se genera uno
-//!    (SAV: widget de apariencia de firma) con un escritor PDF propio.
-//!
-//! 4. **Protocolo `afirma://`** — servidor local que habla el esquema de
-//!    rFirma / AutoFirme (`assertion`, `signature`, `cert`, `parameters`,
-//!    `signatureValue`) en JSON, con puerto fijo `63117` (protocolo 3) y
-//!    puertos dinámicos (protocolo 4).
-//!
-//! Limitaciones deliberadas (documentadas en el informe de entrega):
-//! * No se implementa XAdES-T ni XAdES-LT: requieren TSA y OCSP/CRL.
-//! * No se implementa el renderizado de la apariencia de firma (SAV visual):
-//!   se genera el campo y el widget, sin flujo de apariencia.
-//! * La capa TLS del servidor `afirma://` se inyecta; sin ella el socket es
-//!   HTTP en claro sobre 127.0.0.1 (ver [`AfirmaServerConfig::tls`]).
-//!
-//! Nota de dependencias: este fichero **no** añade crates nuevos.  Las
-//! primitivas criptográficas (DER, RSA, ECDSA, X.509) están implementadas
-//! aquí porque `Cargo.toml` es intocable en esta tarea y ni `cms`, ni `der`,
-//! ni `x509-cert`, ni `rsa`/`ecdsa` son dependencias directas del crate.
-//! El hash usa `sha2`, que ya era dependencia del crate.
+//! Lo que queda aqui son las **llamadas** a los punteros de funcion de
+//! PKCS#11 (que son `unsafe extern "C"` por definicion de la ABI) => este
+//! fichero tiene **cero `unsafe fn`** y **cero `transmute`**.
 
 pub use crate::util_text::{civil_from_days, format_iso8601};
 use serde::{Deserialize, Serialize};
@@ -3915,7 +3878,7 @@ pub fn verify_pdf_signature(pdf: &[u8], cert_der: &[u8]) -> Result<bool, String>
 // 12. PKCS#11 (OpenSC) con FFI dinámico
 // ===========================================================================
 
-use std::ffi::{c_void, CString};
+use std::ffi::c_void;
 
 /// `CK_RV` (unsigned long en la especificación).
 type CkRv = libc::c_ulong;
@@ -4055,7 +4018,7 @@ pub trait Pkcs11Token: Send + Sync {
 
 /// Handle de la librería PKCS#11 cargada dinámicamente.
 pub struct Pkcs11Library {
-    handle: *mut c_void,
+    lib: crate::sys::ffi::DynLib,
     c_initialize: Option<CInitializeFn>,
     c_finalize: Option<CFinalizeFn>,
     c_get_slot_list: Option<CGetSlotListFn>,
@@ -4072,46 +4035,47 @@ pub struct Pkcs11Library {
     c_sign: Option<CSignFn>,
 }
 
-// El handle de la librería es opaco; se sincroniza el acceso a la sesión.
-unsafe impl Send for Pkcs11Library {}
-unsafe impl Sync for Pkcs11Library {}
-
 impl Pkcs11Library {
-    /// Carga la librería PKCS#11 con `dlopen`.
+    /// Carga la librería PKCS#11 (la FFI, en `crate::sys::ffi`).
     pub fn open(path: &str) -> Result<Pkcs11Library, String> {
-        let cpath = CString::new(path).map_err(|_| "ruta PKCS#11 inválida".to_string())?;
-        let handle = unsafe { libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
-        if handle.is_null() {
-            let err = unsafe { libc::dlerror() };
-            let msg = if err.is_null() {
-                "error desconocido".to_string()
-            } else {
-                unsafe { std::ffi::CStr::from_ptr(err) }
-                    .to_string_lossy()
-                    .to_string()
-            };
-            return Err(format!("no se puede cargar {path}: {msg}"));
-        }
+        // La FFI (dlopen/dlsym/dlclose) vive en la frontera: `crate::sys::ffi`.
+        let lib = crate::sys::ffi::DynLib::open(path)
+            .map_err(|e| format!("no se puede cargar {path}: {e}"))?;
+        // Los simbolos se resuelven ANTES de mover `lib` al struct: si se
+        // resolvieran dentro del literal, `lib` se movería en el primer
+        // campo y los siguientes la usarían ya movida (E0382).
+        let c_initialize = lib.get("C_Initialize");
+        let c_finalize = lib.get("C_Finalize");
+        let c_get_slot_list = lib.get("C_GetSlotList");
+        let c_open_session = lib.get("C_OpenSession");
+        let c_close_session = lib.get("C_CloseSession");
+        let c_login = lib.get("C_Login");
+        let c_find_objects_init = lib.get("C_FindObjectsInit");
+        let c_find_objects = lib.get("C_FindObjects");
+        let c_find_objects_final = lib.get("C_FindObjectsFinal");
+        let c_get_attribute_value = lib.get("C_GetAttributeValue");
+        let c_sign_init = lib.get("C_SignInit");
+        let c_sign = lib.get("C_Sign");
         Ok(Pkcs11Library {
-            handle,
-            c_initialize: unsafe { load_symbol(handle, "C_Initialize") },
-            c_finalize: unsafe { load_symbol(handle, "C_Finalize") },
-            c_get_slot_list: unsafe { load_symbol(handle, "C_GetSlotList") },
-            c_open_session: unsafe { load_symbol(handle, "C_OpenSession") },
-            c_close_session: unsafe { load_symbol(handle, "C_CloseSession") },
-            c_login: unsafe { load_symbol(handle, "C_Login") },
-            c_find_objects_init: unsafe { load_symbol(handle, "C_FindObjectsInit") },
-            c_find_objects: unsafe { load_symbol(handle, "C_FindObjects") },
-            c_find_objects_final: unsafe { load_symbol(handle, "C_FindObjectsFinal") },
-            c_get_attribute_value: unsafe { load_symbol(handle, "C_GetAttributeValue") },
-            c_sign_init: unsafe { load_symbol(handle, "C_SignInit") },
-            c_sign: unsafe { load_symbol(handle, "C_Sign") },
+            lib,
+            c_initialize,
+            c_finalize,
+            c_get_slot_list,
+            c_open_session,
+            c_close_session,
+            c_login,
+            c_find_objects_init,
+            c_find_objects,
+            c_find_objects_final,
+            c_get_attribute_value,
+            c_sign_init,
+            c_sign,
         })
     }
 
     /// Ruta de una librería PKCS#11 conocida.
     pub fn path(&self) -> String {
-        format!("{:p}", self.handle)
+        self.lib.path().to_string()
     }
 }
 
@@ -4122,22 +4086,9 @@ impl Drop for Pkcs11Library {
                 f(std::ptr::null_mut());
             }
         }
-        if !self.handle.is_null() {
-            unsafe {
-                libc::dlclose(self.handle);
-            }
-        }
-    }
-}
-
-/// Carga un símbolo de la librería.
-unsafe fn load_symbol<T: Copy>(handle: *mut c_void, name: &str) -> Option<T> {
-    let cname = CString::new(name).ok()?;
-    let sym = libc::dlsym(handle, cname.as_ptr());
-    if sym.is_null() {
-        None
-    } else {
-        Some(std::mem::transmute_copy::<*mut c_void, T>(&sym))
+        // El `dlclose` lo hace el `Drop` de `DynLib`, y los campos se
+        // sueltan DESPUES de este `drop` => el orden se mantiene:
+        // `C_Finalize` antes de cerrar la libreria.
     }
 }
 
