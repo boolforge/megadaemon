@@ -29,7 +29,10 @@
 
 #![warn(missing_docs)]
 
-use crate::pc::Salida;
+// MEDIDO (2026-11-30): faltaba el trait `Canal` en el ámbito: sin él,
+// `canal.get(...)` no resuelve (los métodos de trait necesitan el trait
+// importado).
+use crate::pc::{Canal, Salida};
 use std::path::{Path, PathBuf};
 
 /// CSC por defecto (el del Samsung del repo).

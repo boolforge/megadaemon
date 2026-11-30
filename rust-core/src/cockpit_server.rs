@@ -1943,7 +1943,11 @@ fn handle_client(mut stream: TcpStream) {
                 // nuevo, que además cubre actualizar/restaurar/recuperar.
                 let cuerpo: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
                 let v = if method == "GET" && cuerpo.is_null() {
-                    crate::mantenimiento::estado(&crate::movil::Config::desde_entorno())
+                    // MEDIDO (2026-11-30): el dispatcher trabaja con la
+                    // configuración de los frontalitos del instalador
+                    // (`prefijo`, `puerto`, `state_dir`), no con la del
+                    // supervisor (`prefix`, `port`, `log`).
+                    crate::mantenimiento::estado(&crate::movil::instalador::Config::del_entorno())
                 } else {
                     crate::mantenimiento::dispatch(&cuerpo)
                 };

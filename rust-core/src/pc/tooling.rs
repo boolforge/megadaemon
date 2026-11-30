@@ -701,10 +701,10 @@ pub fn plan_swift(destino: &Path) -> Vec<String> {
     vec![
         format!("destino: {}", destino.display()),
         format!("paquete: {PAQUETE_SWIFT}"),
-        "  apk      -> swiftbackup.apk (0600)",
-        "  backups  -> backups/ (sólo .xml, .extra y .wfi; los .7z se listan)",
-        "  db       -> app/ (swiftbackup-db, -wal, preferencias)",
-        "  drive    -> drive_token.txt (0600) sólo si hay un token 'ya29.*'",
+        "  apk      -> swiftbackup.apk (0600)".to_string(),
+        "  backups  -> backups/ (sólo .xml, .extra y .wfi; los .7z se listan)".to_string(),
+        "  db       -> app/ (swiftbackup-db, -wal, preferencias)".to_string(),
+        "  drive    -> drive_token.txt (0600) sólo si hay un token 'ya29.*'".to_string(),
     ]
 }
 

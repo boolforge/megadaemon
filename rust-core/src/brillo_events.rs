@@ -333,14 +333,17 @@ where
     }
 
     let manejador_inotify = on_event.clone();
-    let hilo_inotify = if inotify_ok {
-        let Some(inotify) = inotify else { false };
-        std::thread::Builder::new()
+    // MEDIDO (2026-11-30): el `let...else` anterior (`else { false }`) no
+    // compilaba: la rama `else` de un `let...else` tiene que **diverger**,
+    // y esta función devuelve `Arranque`, no `bool`.  Con el `match` se
+    // conserva EXACTAMENTE la misma semántica: si no hay `inotify` viable,
+    // no se arranca el hilo.
+    let hilo_inotify = match (inotify_ok, inotify) {
+        (true, Some(inotify)) => std::thread::Builder::new()
             .name("brillo-inotify".into())
             .spawn(move || bucle_inotify(inotify, manejador_inotify))
-            .is_ok()
-    } else {
-        false
+            .is_ok(),
+        _ => false,
     };
 
     let manejador_fifo = on_event.clone();
@@ -388,8 +391,14 @@ fn registrar_watches(inotify: &crate::sys::Inotify) -> bool {
         let Some(dir) = p.parent() else {
             continue;
         };
-        let wd = inotify.add_watch(dir, crate::sys::mascara_inotify());
-        if wd >= 0 {
+        // MEDIDO (2026-11-30): `add_watch` devuelve `Result<i32, sys::Error>`
+        // (no un `i32` pelado): el código comparaba el `Result` con `>= 0`,
+        // que no compila.  `matches!` con guarda conserva la condición
+        // original (el watch se registró y su descriptor es >= 0).
+        if matches!(
+            inotify.add_watch(dir, crate::sys::mascara_inotify()),
+            Ok(wd) if wd >= 0
+        ) {
             alguno = true;
         }
     }
