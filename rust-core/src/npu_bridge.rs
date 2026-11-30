@@ -127,9 +127,15 @@ fn check_kleidiai_dotprod() -> (bool, Vec<String>) {
                 if !h.is_null() {
                     backends.push(label.to_string());
                     if *file == "libggml-cpu.so" {
+                        // El literal YA lleva el NUL final, asi que se puede
+                        // pasar su puntero tal cual a `dlsym`.  MEDIDO: usar
+                        // `CStr::from_bytes_with_nul_unchecked` aqui es el
+                        // patron que el gate de `unsafe` prohibe (UB
+                        // silencioso si el literal no trae NUL); el puntero
+                        // de un literal estatico con NUL es seguro.
                         let sym = libc::dlsym(
                             h,
-                            CStr::from_bytes_with_nul_unchecked(b"ggml_cpu_has_dotprod\0").as_ptr(),
+                            b"ggml_cpu_has_dotprod\0".as_ptr() as *const libc::c_char,
                         );
                         if !sym.is_null() {
                             type HasDotprodFn = unsafe extern "C" fn() -> c_int;
