@@ -356,6 +356,25 @@ else
 fi
 
 # =============================================================================
+say "caso 9: hay otra credencial en otro sitio -> avisa"
+# =============================================================================
+res
+preparar
+# Se pone una credencial "vieja" en el segundo sitio canonico.
+mkdir -p "$LAB/work/com.agy"
+printf '{"type":"authorized_user","client_id":"CLIENTE_OTRO_7777","refresh_token":"REF_OTRO"}' \
+  > "$LAB/work/com.agy/gdrive_credentials.json"
+# El segundo sitio se busca con la env var (asi el laboratorio no toca /data).
+export MEGADAEMON_GDRIVE_CREDENTIALS="$LAB/work/com.agy/gdrive_credentials.json"
+PIPE_IN="4/0CODIGO" ejecutar --cred="$CRED" --modo=pega
+unset MEGADAEMON_GDRIVE_CREDENTIALS
+if grep -q "ATENCIÓN" "$OUT" && grep -q "com.agy/gdrive_credentials.json" "$OUT"; then
+  ok "avisa de que hay otra credencial con el token viejo"
+else
+  mal "debería avisar de la otra credencial"
+fi
+
+# =============================================================================
 printf '\n===== BANCO DE RENOVAR-DRIVE: %d escenario(s), %d fallo(s) =====\n' "$CASOS" "$FALLO"
 [ "$FALLO" -eq 0 ] || exit 1
 exit 0

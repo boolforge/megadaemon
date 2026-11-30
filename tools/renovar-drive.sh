@@ -356,6 +356,29 @@ chmod 600 "$_tmp" || die "no se pudo poner 0600 a $_tmp"
 mv "$_tmp" "$CRED" || die "no se pudo renombrar $_tmp a $CRED"
 printf '\ncredencial escrita: %s (0600, %s B)\n' "$CRED" "$(wc -c < "$CRED" | tr -d ' ')"
 
+# --- 5.b) AVISO: si hay OTRA credencial en otro sitio -----------------------
+# MEDIDO (2026-11-30): el daemon lee la credencial de `MEGADAEMON_GDRIVE_CREDENTIALS`
+# (que el bootstrap pone a `/data/adb/megadaemon/state/...`) y, si esa env var
+# no está, del state dir de Android (`/data/user/0/com.agy/files/megadaemon/state`).
+# Si existen las DOS, renovar una deja la otra con el token muerto => el
+# daemon puede seguir sin acceso.  Se avisa (no se copia el secreto a otro
+# sitio por la espalda).
+_otras=""
+while IFS= read -r _line; do
+  [ -z "$_line" ] && continue
+  [ "$_line" = "$CRED" ] && continue
+  if [ -f "$_line" ]; then _otras="$_otras$_line
+"; fi
+done <<EOF
+$CANDIDATOS
+EOF
+if [ -n "$_otras" ]; then
+  printf '\nATENCIÓN: hay credenciales de Drive en OTRO sitio (con el token viejo):\n'
+  printf '%s' "$_otras" | sed 's/^/  /'
+  printf '  Si el daemon lee esa, dime cuál y la renuevo:\n'
+  printf '    su -mm -c "sh %s --cred=<esa ruta>"\n' "$0"
+fi
+
 # --- 6) VERIFICAR QUE DRIVE RESPONDE (sin imprimir el token) ----------------
 _list=$(curl -s -H "Authorization: Bearer $_at" "$DRIVE_URL?fields=files(id,name)&pageSize=5" 2>&1)
 _n=$(printf '%s' "$_list" | grep -o '"id"' 2>/dev/null | wc -l | tr -d ' ')
