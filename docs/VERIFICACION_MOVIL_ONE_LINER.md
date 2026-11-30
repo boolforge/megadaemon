@@ -897,3 +897,96 @@ Tres vueltas seguidas fallando "igual" significan que **faltaba el
 diagnóstico**, no el arreglo: sin ver el error real no se puede saber si es
 el path, el uid, el binario o el namespace. Con la prueba de escritura y el
 PATH impresos, la próxima vuelta trae **datos**, no conjeturas.
+
+## 17. La 7ª vuelta: el mecanismo se MIDE y la vía DIRECTA manda (2026-11-30)
+
+La 6ª vuelta trajo el dato que faltaba (MEDIDO, en el móvil):
+
+```
+(prueba) escribir en /data/adb/megadaemon: directo=si · via r=NO · uid=0
+(prueba) PATH=/data/data/com.termux/files/usr/bin:…:/system/bin:…
+(prueba) df=…/termux/bin/df · tar=…/termux/bin/tar · cp=…/termux/bin/cp · gzip=…/termux/bin/gzip
+espacio: 33581 MB
+bundle extraido (directo)
+ERROR: el bundle no trae el binario (esperado: bin/megadaemon-core)
+```
+
+Traducción: **la orden DIRECTA funciona; la que pasa por `r()` no**. Y `r()`
+es, para todo lo que no es el PATH, una orden **en una cadena** (`eval` si ya
+somos root, `sh -c` si no). Las dos han fallado en el móvil, una tras otra
+(2026-11-29 el `sh -c`, 2026-11-30 el `eval`).
+
+El último error es la prueba: el bundle **sí** traía `bin/megadaemon-core`
+(13.643.622 B, sha256 OK, MEDIDO en el release), pero la búsqueda del binario
+iba por `r()` → vacío → "el bundle no trae el binario".
+
+### 17.1 Qué se hace ahora (MEDIDO 2026-11-30, banco)
+
+1. **El mecanismo de ejecución se MIDE en el propio teléfono.** Al arrancar, el
+   instalador escribe un fichero y lo lee de vuelta por cada mecanismo
+   (`eval`, `sh -c`, y la escalada `su` si no somos root) y **usa el primero
+   que funciona**. El log dice cuál:
+
+   ```
+   mecanismo 'eval': NO funciona -> <error literal>
+   mecanismo de ejecucion: sh
+   ```
+
+   Y si no funciona ninguno, lo dice y sigue con el mejor intento.
+
+2. **Lo que decide si la instalación sigue adelante va DIRECTO** (orden con
+   argumentos reales, sin cadena y sin hijo), porque es lo MEDIDO que funciona
+   en el móvil:
+
+   | Paso | Antes | Ahora |
+   |---|---|---|
+   | buscar el binario en el bundle | `r "find …"` | `find …` directo |
+   | comprobar que es ejecutable | `r "test -x …"` | `[ -x … ]` directo |
+   | instalarlo (`cp`/`chmod`/`mv`) | `r "…"` | directo (respaldo por `r`) |
+   | copiar el stack a `service.d` | `r "…"` | directo |
+   | arrancar daemon/cloudflared/watchdog | `r "setsid nohup … &"` | directo (con `env` para el entorno) |
+   | contar y matar procesos | `r "grep -lsa /proc/…"` | directo (`grep_proc`) |
+   | borrar el stage | `r "rm -rf …"` | directo |
+
+   `r()` **no desaparece**: sigue siendo la vía para escalar con `su` cuando no
+   somos root, y para lo que solo informa.
+
+3. **Un fallo ya no se traga**: `r()` avisa de cada fallo real (rc ∉ {0,1}; el
+   1 es el "falso" normal de un `test`) y con `MD_TRACE=1` se ve cada llamada.
+
+4. **Un error de redirección ya no mata el instalador.** MEDIDO (2026-11-30,
+   banco): con `: >>fichero`, una redirección fallida de un builtin *especial*
+   es un error FATAL en POSIX → el shell muere en silencio. El toque del
+   fichero de prueba va en un subshell.
+
+### 17.2 El atajo de idempotencia ahora sabe VERSIÓN (MEDIDO 2026-11-30)
+
+El atajo viejo ("si hay binario y el túnel responde, no toco nada") **era un
+bloqueo de la actualización**: el móvil del jefe tenía el binario VIEJO y el
+túnel vivo ⇒ el instalador contestaba "no toco nada" y se quedaba en la
+versión anterior para siempre (el bug más caro del script era el contrario:
+reinstalar y cambiar el hostname en cada reejecución).
+
+Ahora la versión instalada se deja escrita en `$PREFIX/.release` y el atajo
+compara **esa versión con la del release que se va a instalar**:
+
+* misma versión + túnel vivo ⇒ "no toco nada" (idempotencia real, el hostname
+  no se toca);
+* versión distinta ⇒ **actualiza**, y el túnel NO se relanza (cloudflared vivo
+  ⇒ se respeta su hostname).
+
+### 17.3 El banco lo demuestra (MEDIDO 2026-11-30)
+
+Serie nueva `caso_h_*` (`tools/test-oneliner-casos-h.sh`), con dos knobs que
+rompen el mecanismo a propósito:
+
+| Caso | Qué rompe | Qué exige |
+|---|---|---|
+| `caso_h_01` | el mecanismo por cadena (`MD_R_ROTO=1`) | el binario **se instala** |
+| `caso_h_02` | el por cadena **y** el `sh -c` | el binario **se instala** |
+| `caso_h_03` | — | el log dice **qué mecanismo** usa |
+| `caso_h_04` | el por cadena | **no hay rollback** del binario nuevo |
+| `caso_h_05` | una versión vieja instalada | **actualiza** aunque el túnel responda (y no cambia la URL) |
+
+Con el código de antes, `caso_h_01` falla exactamente como el móvil: "el
+bundle no trae el binario" con el bundle delante.

@@ -107,9 +107,19 @@ omitir(){ printf '  OMIT  %s\n' "$*"; printf '%s\n' "$*" >> "$L/omites.txt"; }
 # DAEMONS    número = cuántos daemons "viven"
 # SUPERVISORS/WATCHDOGS/CLOUDFLARED/KEEPERS = cuántos viven de cada clase
 # SIN_MDOCTOR 1 = el bundle NO trae el núcleo forense
+# R_ROTO      1 = el mecanismo de ejecucion por CADENA esta ROTO (como en el
+#            movil): `r` falla siempre => el instalador tiene que instalar
+#            igual por la via DIRECTA.
+# ROMPER_SH   1 = el `sh -c` esta ROTO (como en el movil el 2026-11-29).
 knobs_reset() {
   NET=ok; BUNDLE=ok; SHA=ok; DL=curl; SIN_SHA256SUM=0; PREFIX_0700=0
   TUNEL=ok; HEALTH=ok; ESPACIO_MB=999999; SIN_CURL=0; SIN_MDOCTOR=0
+  # R_ROTO / ROMPER_SH: rompen el mecanismo de ejecucion por CADENA (MEDIDO
+  # 2026-11-29/30 en el movil: ni `sh -c` ni `eval` funcionaban ahi, pero la
+  # orden DIRECTA si => el instalador tiene que funcionar por la directa).
+  #   R_ROTO=1     => `r` falla siempre (MD_R_ROTO=1 en el instalador)
+  #   ROMPER_SH=1  => el `sh -c` del PATH esta roto (un `sh` de mentira)
+  R_ROTO=0; ROMPER_SH=0
   # TERMUX=1 simula el movil (Termux): /data/data/com.termux y uname -o.
   TERMUX=0
   # RELOJ_VIRTUAL=1: el `sleep` es instantaneo y el `date +%s` avanza 6 s por
@@ -681,6 +691,20 @@ EOF
       "$RAIZ/deploy/megadaemon-oneliner.sh" > "$L/oneliner.sh"
   fi
   chmod 755 "$L/oneliner.sh"
+  # MEDIDO (2026-11-29/30, movil): ni `sh -c` ni `eval` funcionaban en el
+  # telefono (la orden DIRECTA si).  Aqui se rompen a proposito para
+  # comprobar que el instalador NO depende de ellos.
+  if [ "$ROMPER_SH" = "1" ]; then
+    cat > "$SB/sh" <<EOF
+#!/bin/sh
+# `sh` de mentira: el modo -c (orden en una cadena) esta ROTO.
+case "\$1" in
+  -c) echo "sh: -c roto (laboratorio)" >&2; exit 127 ;;
+esac
+exec /bin/sh "\$@"
+EOF
+    chmod 755 "$SB/sh"
+  fi
   # TERMUX=1: el instalador debe detectar el MOVIL (para probar sus avisos:
   # "no hay curl ni wget en Termux", "necesito root para instalar en ...").
   if [ "$TERMUX" = "1" ]; then
@@ -814,6 +838,7 @@ correr_instalador() {
   done
   case " $* " in *" --timeout="*) ;; *) extra="--timeout=30" ;; esac
   MD_NET="$NET" MD_BUNDLE="$BUNDLE" MD_SHA="$SHA" MD_HEALTH="$HEALTH" MD_TUNEL="$TUNEL" \
+  MD_R_ROTO="$R_ROTO" \
   PATH="$SB:$TBR" HOME="$HOME" TMPDIR="$TMPDIR" MD_LOG="$LOG" \
     sh "$L/oneliner.sh" "$@" $extra > "$OUT" 2>&1
   CODIGO=$?

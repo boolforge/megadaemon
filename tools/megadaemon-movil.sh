@@ -753,7 +753,11 @@ if [ -z "$_diag_tmp" ]; then
   res SINDATOS "no hay directorio temporal escribible: no se puede pedir el diagnóstico"
   _desf=""
 else
-  sh -c "$_diag_cmd" > "$_diag_tmp" 2>/dev/null
+  # MEDIDO (2026-11-30, movil): la orden va DIRECTA (sin `sh -c`): en el
+  # telefono el hijo `sh -c` no respondia y el verificador daba un FALLA
+  # FALSO ("el daemon NO responde al diagnostico") con el daemon sano.
+  env MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" \
+    "$PREFIX/megadaemon-core" diagnostico --json > "$_diag_tmp" 2>/dev/null
   if head -c 1 "$_diag_tmp" 2>/dev/null | grep -q '{'; then
     res PASA "el daemon responde al diagnóstico"
   else

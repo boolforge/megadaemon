@@ -294,8 +294,77 @@ elif [ "$ES_ANDROID" = "1" ] || command -v su >/dev/null 2>&1 \
   fi
 fi
 
+# --- MECANISMO DE EJECUCION: se PRUEBA en el dispositivo, no se supone ----
+# MEDIDO (2026-11-30, movil): la orden DIRECTA funciona y la que pasa por
+# `r` NO, y NO se sabe por que (el `sh -c` fallo el 2026-11-29 y el `eval`
+# fallo el 2026-11-30).  Suponer seria volver a adivinar, asi que se PRUEBAN
+# los mecanismos en el propio telefono y se usa el primero que funciona de
+# verdad.  Ademas se imprime el error LITERAL de cada intento fallido: el log
+# dice la verdad en vez de callarse.
+MECANISMO=""
+_EP=""
+
+_probar_mecanismo() {
+  # $1 = eval|sh|as_root -> escribe un fichero y lo lee de vuelta.
+  # Se prueba en $PREFIX (donde de verdad se trabaja), no en un sitio
+  # "facil" que luego no sirva para nada.
+  case "$1" in
+    eval)    eval "printf ok > '$_EP' && cat '$_EP'" 2>&1 ;;
+    sh)      sh -c "printf ok > '$_EP' && cat '$_EP'" 2>&1 ;;
+    as_root) $AS_ROOT "printf ok > '$_EP' && cat '$_EP'" 2>&1 ;;
+    *)       return 1 ;;
+  esac
+}
+
+detectar_mecanismo() {
+  _EP="$PREFIX/.mdprobe.$$"
+  # ⚠️ MEDIDO (2026-11-30, banco): con `: >>fichero` la redireccion FALLIDA
+  # de un builtin ESPECIAL (`:`) es un error FATAL en POSIX => el shell MUERE
+  # (y el instalador se callaba sin decir nada).  Por eso el fichero se toca
+  # en un SUBSHELL: si no se puede, se dice y se sigue.
+  if ! ( : >>"$_EP" ) 2>/dev/null; then
+    _EP="${WORKDIR:-/data/local/tmp}/.mdprobe.$$"
+    ( : >>"$_EP" ) 2>/dev/null
+  fi
+  rm -f "$_EP" 2>/dev/null
+  # Candidatos: este shell (eval), un hijo (sh) y la escalada real (su).
+  # ⚠️ Si NO somos root, la escalada es la que vale: `r` se usa sobre rutas
+  # de ROOT (/data/adb es 0700), asi que un `eval` que "funciona" en el
+  # directorio del usuario NO sirve.  MEDIDO (2026-11-30, banco): sin esto la
+  # telemetria se publicaba con el uid del usuario y no con el de root.
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    _cands="eval sh"
+  elif [ -n "$AS_ROOT" ]; then
+    _cands="as_root eval sh"
+  else
+    _cands="eval sh"
+  fi
+  for _m in $_cands; do
+    _o=$(_probar_mecanismo "$_m" 2>&1)
+    if [ "$_o" = "ok" ]; then
+      MECANISMO="$_m"
+      rm -f "$_EP" 2>/dev/null
+      return 0
+    fi
+    say "  mecanismo '$_m': NO funciona -> $(printf '%s' "$_o" | tr '\n' '|' | cut -c1-160)"
+  done
+  rm -f "$_EP" 2>/dev/null
+  # Ninguno funciona: se deja el de este shell (es el que ha funcionado
+  # siempre) y se avisa, para que el log diga lo que pasa.
+  MECANISMO="eval"
+  warn "  ningun mecanismo de ejecucion responde: se usa 'eval' (puede fallar)"
+  return 1
+}
+
 # Ejecuta un comando como root si hace falta.
 r() {
+  # MEDIDO (2026-11-30, movil): ni `eval` ni `sh -c` respondian ahi.  Este
+  # interruptor existe para el BANCO: con MD_R_ROTO=1, `r` falla SIEMPRE
+  # (como en el movil) y se comprueba que el instalador instala igual por la
+  # via DIRECTA (que es lo que MEDIDO funcionaba en el telefono).
+  if [ "${MD_R_ROTO:-0}" = "1" ]; then
+    return 1
+  fi
   # MEDIDO (2026-11-28, movil): esto era `... 2>&1` y ROMPIA todas las
   # medidas.  El shell de Android (mksh) escribe "fc: history functions not
   # available" en stderr al salir de un script leido de stdin; fusionado con
@@ -314,22 +383,49 @@ r() {
   # => El eslabon roto era el hijo `sh -c`.  Ahora, si YA somos root, la
   # orden se ejecuta AQUI MISMO (con `eval`), sin hijo de por medio; si
   # no, se sigue usando `su`.
-  if [ -n "$AS_ROOT" ]; then
-    $AS_ROOT "$1"
-  elif [ "$SOBRA_ROOT" = "1" ]; then
-    eval "$1"
-  else
-    sh -c "$1"
-  fi
+  case "$MECANISMO" in
+    sh)      sh -c "$1" ;;
+    as_root) $AS_ROOT "$1" ;;
+    su-mm)   su -mm -c "$1" ;;
+    su)      su -c "$1" ;;
+    *)       eval "$1" ;;
+  esac
   _rc=$?
   # MEDIDO (2026-11-30, movil): hubo fallos SIN NINGUN ERROR visible (ni una
-  # linea de `tar`), asi que no se podia saber que habia pasado.  Con
-  # MD_TRACE=1 se ve cada llamada, su rc y su salida.
+  # linea de `tar`), asi que no se podia saber que habia pasado.  Ahora cada
+  # fallo REAL (rc distinto de 0 y de 1; el 1 es el "false" normal de un
+  # `test`) se avisa, y con MD_TRACE=1 se ve TODAS las llamadas.
   if [ "${MD_TRACE:-0}" = "1" ]; then
     printf '[r rc=%s] %s\n' "$_rc" "$1" >&2
+  elif [ "$_rc" != "0" ] && [ "$_rc" != "1" ]; then
+    warn "  [r] fallo (rc=$_rc): $1"
   fi
   return "$_rc"
 }
+
+# --- ORDEN DIRECTA, con argumentos de verdad (sin cadena y sin hijo) --------
+# MEDIDO (2026-11-30, movil): lo que SI funciona en el telefono es la orden
+# DIRECTA.  `rr` la ejecuta con sus argumentos reales (sin `eval`, sin
+# `sh -c`, sin cadena que reinterpretar): si ya somos root, se ejecuta aqui
+# mismo; si no, se escala con `r`.
+# ⚠️ `rr` NO admite redirecciones (serian argumentos literales): para eso,
+# `r` con su cadena, o el comando directo en el sitio.
+rr() {
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    "$@"
+    return $?
+  fi
+  _q=""
+  for _a in "$@"; do
+    _q="$_q '$(printf '%s' "$_a" | sed "s/'/'\\\\''/g")'"
+  done
+  r "$_q"
+  return $?
+}
+
+# La detaccion se hace UNA vez, antes de la primera orden con `r`:
+detectar_mecanismo
+say "  mecanismo de ejecucion: $MECANISMO"
 
 # --- preguntas y ejecuciones sobre rutas de ROOT ---------------------------
 # MEDIDO (2026-11-27, móvil SM-G998B): /data/adb es 0700 (sólo root).  Con el
@@ -343,8 +439,16 @@ r() {
 #   * sin copia de seguridad: el rollback no tenía de qué volver;
 #   * un diagnóstico que siempre decía "NO INSTALADO".
 # Toda pregunta, lectura y ejecución sobre rutas de root se hace COMO ROOT.
-existe()     { r "test -e '$1'" >/dev/null 2>&1; }
-ejecutable() { r "test -x '$1'" >/dev/null 2>&1; }
+# MEDIDO (2026-11-30, movil): la prueba dio "directo=si · via r=NO" => `r`
+# NO funciona en el movil (aunque el shell sea root), mientras que las
+# llamadas DIRECTAS si.  Asi que, si ya somos root, se pregunta DIRECTO (que
+# es lo que funciona) y `r` queda para lo que de verdad necesita `su`.
+existe() {
+  if [ "$SOBRA_ROOT" = "1" ]; then [ -e "$1" ]; else rr test -e "$1"; fi
+}
+ejecutable() {
+  if [ "$SOBRA_ROOT" = "1" ]; then [ -x "$1" ]; else rr test -x "$1"; fi
+}
 # Ejecuta el daemon COMO ROOT (vive en $PREFIX, que es de root).
 daemon()     { r "'$DAEMON' $*" 2>&1; }
 
@@ -362,7 +466,14 @@ daemon()     { r "'$DAEMON' $*" 2>&1; }
 #   * EXCLUIDOS `api.` y `developers.` (no son tuneles).
 # Se escribe UNA vez (aqui) y lo usan los dos sitios que lo necesitan.
 url_tunel_del_log() {
-  r "grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' '$1' 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1" | tr -d '\r\n '
+  # MEDIDO (2026-11-30, movil): DIRECTO si ya somos root (por `r` no salia
+  # la URL => el informe decia que el tunel no estaba).
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' "$1" 2>/dev/null \
+      | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1 | tr -d '\r\n '
+  else
+    r "grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' '$1' 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1" | tr -d '\r\n '
+  fi
 }
 
 # --- inventario de procesos POR /proc (toybox no tiene pgrep -f fiable) ---
@@ -387,7 +498,7 @@ proc_pids() {
   # => `kill -9 cmdline` no mataba NADA y la limpieza de duplicados del movil
   # seguia siendo un no-op.  Primero se quita "/cmdline" y LUEGO el
   # directorio (que es el PID).
-  _cand=$(r "grep -lsa '$_pat' /proc/[0-9]*/cmdline 2>/dev/null" | sed 's#/cmdline$##; s#.*/##')
+  _cand=$(grep_proc "$_pat" | sed 's#/cmdline$##; s#.*/##')
   [ -z "$_cand" ] && return 0
   for _p in $_cand; do
     # MEDIDO (2026-11-28, banco): `r` fusiona stderr con stdout => el
@@ -396,7 +507,11 @@ proc_pids() {
     # nada.  Con `cat 2>/dev/null < ...` el 2>/dev/null se aplica ANTES de
     # la redireccion => el error del shell tambien se calla y el cmdline
     # ilegible sale VACIO (que es lo que distingue "no se puede leer").
-    _pc=$(r "cat '/proc/$_p/cmdline' 2>/dev/null | tr '\0' ' '")
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      _pc=$(cat "/proc/$_p/cmdline" 2>/dev/null | tr '\0' ' ')
+    else
+      _pc=$(r "cat '/proc/$_p/cmdline' 2>/dev/null | tr '\0' ' '")
+    fi
     if [ -n "$_pc" ]; then
       case "$_pc" in *"sh -c"*) continue ;; esac
       case "$_pc" in *"$_pat"*) ;; *) continue ;; esac
@@ -418,6 +533,12 @@ proc_vivo() { [ -n "$(proc_pids "$@")" ]; }
 # PIDs "existen") NUNCA se ejecutaba.  `env kill` sí llega al binario: en el
 # móvil el de toybox, en el banco el falso.  El builtin queda de reserva.
 matar_pid() {
+  # MEDIDO (2026-11-30, movil): DIRECTO cuando ya somos root (por `r` no
+  # mataba NADA ahi => el movil se quedaba con el pastel de procesos).
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    env kill -9 "$1" 2>/dev/null || kill -9 "$1" 2>/dev/null
+    return $?
+  fi
   r "env kill -9 $1 2>/dev/null || kill -9 $1 2>/dev/null" >/dev/null 2>&1
 }
 
@@ -501,7 +622,14 @@ plantar_token() {
     ghp_*|github_pat_*|gho_*) : ;;
     *) warn "el token no tiene forma de token de GitHub: se ignora"; return 1 ;;
   esac
-  if r "printf '%s' '$GH_TOKEN' > '$PREFIX/.gh_token' && chmod 600 '$PREFIX/.gh_token'" >/dev/null 2>&1; then
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    printf '%s' "$GH_TOKEN" > "$PREFIX/.gh_token" && chmod 600 "$PREFIX/.gh_token"
+    _ok=$?
+  else
+    r "printf '%s' '$GH_TOKEN' > '$PREFIX/.gh_token' && chmod 600 '$PREFIX/.gh_token'" >/dev/null 2>&1
+    _ok=$?
+  fi
+  if [ "$_ok" = "0" ]; then
     say "token de GitHub plantado en $PREFIX/.gh_token (0600)"
     informe_paso "token_github" true "plantado en $PREFIX/.gh_token"
   else
@@ -516,6 +644,20 @@ plantar_token() {
 # recibiendo órdenes por el tablón de Drive => hay que dejarlo SIEMPRE
 # encendido (`bus.ciclo_min`).
 asegurar_bus() {
+  # MEDIDO (2026-11-30, movil): el bus se activa DIRECTO si ya somos root
+  # (por `r` no se tocaba el fichero => el canal al repo se quedaba mudo).
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    [ -f "$ENV_FILE" ] || return 0
+    if grep -q '^bus.ciclo_min=' "$ENV_FILE" 2>/dev/null; then
+      sed -i 's/^bus.ciclo_min=.*/bus.ciclo_min=10/' "$ENV_FILE" 2>/dev/null
+    else
+      printf 'bus.ciclo_min=10\n' >> "$ENV_FILE" 2>/dev/null
+    fi
+    if grep -q '^bus.ciclo_min=' "$ENV_FILE" 2>/dev/null; then
+      say "bus de ordenes (Drive) activo: bus.ciclo_min=10"
+    fi
+    return 0
+  fi
   r "test -f '$ENV_FILE'" >/dev/null 2>&1 || return 0
   if r "grep -q '^bus.ciclo_min=' '$ENV_FILE'" >/dev/null 2>&1; then
     r "sed -i 's/^bus.ciclo_min=.*/bus.ciclo_min=10/' '$ENV_FILE'" >/dev/null 2>&1
@@ -544,7 +686,14 @@ STACK_CANONICOS="99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-a
 
 limpiar_copias_service_d() {
   _n=0
-  for _f in $(r "ls -1 '$SERVICE_D' 2>/dev/null" | tr -d '\r'); do
+  # MEDIDO (2026-11-30, movil): la lista y el borrado van DIRECTOS si ya somos
+  # root (por `r` no se borraba la copia => el pastel de supervisores volvia).
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    _files=$(ls -1 "$SERVICE_D" 2>/dev/null | tr -d '\r')
+  else
+    _files=$(r "ls -1 '$SERVICE_D' 2>/dev/null" | tr -d '\r')
+  fi
+  for _f in $_files; do
     _es_canonico=0
     for _c in $STACK_CANONICOS; do
       [ "$_f" = "$_c" ] && _es_canonico=1
@@ -558,7 +707,14 @@ limpiar_copias_service_d() {
       esac
     done
     [ "$_nuestro" = "1" ] || continue
-    if r "rm -f '$SERVICE_D/$_f'" >/dev/null 2>&1; then
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      rm -f "$SERVICE_D/$_f" 2>/dev/null
+      _ok=$?
+    else
+      r "rm -f '$SERVICE_D/$_f'" >/dev/null 2>&1
+      _ok=$?
+    fi
+    if [ "$_ok" = "0" ]; then
       say "  service.d: copia sobrante eliminada ($_f)"
       _n=$((_n + 1))
     fi
@@ -581,7 +737,7 @@ matar_supervisores_no_canonicos() {
   # los PID por nombre de fichero ("99-megadaemon.sh.pids") y con
   # "99-megadaemon" no encontraba NINGUNO => la funcion era un no-op y la
   # copia .bak se quedaba de supervisor.
-  _pids=$(r "grep -lsa '99-megadaemon.sh' /proc/[0-9]*/cmdline 2>/dev/null" | sed 's#/cmdline$##; s#.*/##')
+  _pids=$(grep_proc "99-megadaemon.sh" | sed 's#/cmdline$##; s#.*/##')
   [ -z "$_pids" ] && return 0
   _n=0
   _nd=0
@@ -590,7 +746,11 @@ matar_supervisores_no_canonicos() {
     # El argv, elemento a elemento (los NUL son separadores).
     # (mismo motivo que en `proc_pids`: el error del shell contaminaba el
     # argv => se creia haber leido el cmdline de un proceso que no existe)
-    _argv=$(r "cat '/proc/$_p/cmdline' 2>/dev/null | tr '\0' '\n'")
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      _argv=$(cat "/proc/$_p/cmdline" 2>/dev/null | tr '\0' '\n')
+    else
+      _argv=$(r "cat '/proc/$_p/cmdline' 2>/dev/null | tr '\0' '\n'")
+    fi
     # Si el cmdline NO se puede leer (zombie, PID ficticio del banco):
     # NO se mata a nadie (matar a ciegas es peor que dejar un duplicado).
     [ -z "$_argv" ] && continue
@@ -651,14 +811,23 @@ verificar_movil() {
   VERIFICACIONES_FALLO=0
   VERIFICACIONES_SIN_DATOS=0
   VERIFICACIONES_TOTAL=0
-  _djson=$(r "'$DAEMON' diagnostico --json 2>/dev/null" | head -1 | tr -d '\r\n')
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    _djson=$("$DAEMON" diagnostico --json 2>/dev/null | head -1 | tr -d '\r\n')
+  else
+    _djson=$(r "'$DAEMON' diagnostico --json 2>/dev/null" | head -1 | tr -d '\r\n')
+  fi
   _sup=$(printf '%s' "$_djson" | grep -o '"supervisores":[0-9]*' | head -1 | cut -d: -f2)
   _pt=$(printf '%s' "$_djson" | grep -o '"puertos":{[^}]*}' | head -1)
   _desfasados=$(printf '%s' "$_djson" | grep -o '"desfasados":[0-9]*' | head -1 | cut -d: -f2)
 
   # 1) service.d limpio (POSIX: sin sustitucion de procesos).
   _sobras=0
-  for _f in $(r "ls -1 '$SERVICE_D' 2>/dev/null" | tr -d '\r'); do
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    _files=$(ls -1 "$SERVICE_D" 2>/dev/null | tr -d '\r')
+  else
+    _files=$(r "ls -1 '$SERVICE_D' 2>/dev/null" | tr -d '\r')
+  fi
+  for _f in $_files; do
     _es_canonico=0
     for _c in $STACK_CANONICOS; do
       [ "$_f" = "$_c" ] && _es_canonico=1
@@ -808,7 +977,13 @@ instalar_stack() {
   for f in 99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-adb-tcp.sh; do
     for cand in "$st/deploy/$f" "$st/megadaemon-movil/$f" "$st/$f"; do
       if existe "$cand"; then
-        r "mkdir -p /data/adb/service.d && cp -f '$cand' /data/adb/service.d/$f && chmod 755 /data/adb/service.d/$f" >/dev/null
+        # MEDIDO (2026-11-30, movil): la copia va DIRECTA si ya somos root
+        # (por `r` no se copiaba => el movil se quedaba sin stack).
+        if [ "$SOBRA_ROOT" = "1" ]; then
+          mkdir -p /data/adb/service.d && cp -f "$cand" "/data/adb/service.d/$f" && chmod 755 "/data/adb/service.d/$f"
+        else
+          r "mkdir -p /data/adb/service.d && cp -f '$cand' /data/adb/service.d/$f && chmod 755 /data/adb/service.d/$f" >/dev/null
+        fi
         break
       fi
     done
@@ -816,7 +991,11 @@ instalar_stack() {
   # El watchdog, al prefijo (lo lanza 98-cloudflared.sh con su entorno).
   for cand in "$st/deploy/tunnel-watchdog.sh" "$st/tunnel-watchdog.sh"; do
     if existe "$cand"; then
-      r "cp -f '$cand' '$PREFIX/tunnel-watchdog.sh' && chmod 755 '$PREFIX/tunnel-watchdog.sh'" >/dev/null
+      if [ "$SOBRA_ROOT" = "1" ]; then
+        cp -f "$cand" "$PREFIX/tunnel-watchdog.sh" && chmod 755 "$PREFIX/tunnel-watchdog.sh"
+      else
+        r "cp -f '$cand' '$PREFIX/tunnel-watchdog.sh' && chmod 755 '$PREFIX/tunnel-watchdog.sh'" >/dev/null
+      fi
       break
     fi
   done
@@ -1041,6 +1220,30 @@ sha16_de() {
 # ===========================================================================
 # 4) DIAGNÓSTICO REAL (patrones de tools/recuperar-en-movil.sh)
 # ===========================================================================
+# --- grep en /proc: DIRECTO si ya somos root --------------------------------
+# MEDIDO (2026-11-30, movil): ni `eval` ni `sh -c` son de fiar ahi (la orden
+# que pasa por `r` no encuentra los procesos => el movil creia que el stack
+# estaba MUERTO cuando estaba sano).  Con la orden DIRECTA si, y el glob se
+# expande AQUI (no dentro de una cadena).
+grep_proc() {
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    grep -lsa "$1" /proc/[0-9]*/cmdline 2>/dev/null
+  else
+    r "grep -lsa '$1' /proc/[0-9]*/cmdline 2>/dev/null"
+  fi
+}
+
+# Borra el directorio de stage (DIRECTO si ya somos root).
+# MEDIDO (2026-11-30, movil): por `r` no se borraba => el stage se quedaba
+# ocupando 40 MB en el movil en cada intento.
+limpiar_stage() {
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    rm -rf "$STAGE" 2>/dev/null
+  else
+    r "rm -rf '$STAGE'" >/dev/null 2>&1
+  fi
+}
+
 # ¿Hay un proceso megadaemon-core?  Devuelve el PID.
 daemon_vivo() {
   # MEDIDO (2026-11-27, movil): como usuario normal, `/proc/<pid>/cmdline` de
@@ -1054,7 +1257,7 @@ daemon_vivo() {
   # y la comprobacion de "el binario en servicio es el nuevo" NUNCA podia
   # hacerse (miraba /proc/cmdline/stat).  Ahora se quita "/cmdline" y LUEGO
   # el directorio, que es el PID.
-  r "grep -lsa megadaemon-core /proc/[0-9]*/cmdline 2>/dev/null | head -1" \
+  grep_proc megadaemon-core | head -1 \
     | tr -d ' \r\n' | sed 's#/cmdline$##; s#.*/##'
 }
 
@@ -1093,11 +1296,11 @@ contar_procesos() {
   # SANO (el `/health` respondia 200 y el watchdog logueaba "tunel vivo").
   # Ahora se cuenta COMO ROOT (los helpers `daemon_vivo` y los contadores
   # ya usaban `r`; aqui faltaba el counting).
-  CONTAR_DAEMONS=$(r "grep -lsa megadaemon-core /proc/[0-9]*/cmdline 2>/dev/null | wc -l" | head -1 | tr -d ' \r\n')
-  CONTAR_SUP=$(r "grep -lsa 99-megadaemon.sh /proc/[0-9]*/cmdline 2>/dev/null | wc -l" | head -1 | tr -d ' \r\n')
-  CONTAR_WD=$(r "grep -lsa tunnel-watchdog.sh /proc/[0-9]*/cmdline 2>/dev/null | wc -l" | head -1 | tr -d ' \r\n')
+  CONTAR_DAEMONS=$(grep_proc megadaemon-core | wc -l | head -1 | tr -d ' \r\n')
+  CONTAR_SUP=$(grep_proc 99-megadaemon.sh | wc -l | head -1 | tr -d ' \r\n')
+  CONTAR_WD=$(grep_proc tunnel-watchdog.sh | wc -l | head -1 | tr -d ' \r\n')
   # El envoltorio `sh -c "… cloudflared …"` NO es un cloudflared: no cuenta.
-  CONTAR_CF=$(r "grep -lsa cloudflared /proc/[0-9]*/cmdline 2>/dev/null | grep -v 'sh -c' | wc -l" | head -1 | tr -d ' \r\n')
+  CONTAR_CF=$(grep_proc cloudflared | grep -v 'sh -c' | wc -l | head -1 | tr -d ' \r\n')
   [ -n "$CONTAR_DAEMONS" ] || CONTAR_DAEMONS=0
   [ -n "$CONTAR_SUP" ] || CONTAR_SUP=0
   [ -n "$CONTAR_WD" ] || CONTAR_WD=0
@@ -1309,7 +1512,11 @@ informe_cierra() {
   # El informe final vive en $STATE (lo lee el root desde Drive): se escribe
   # COMO ROOT, que es lo que exige el prefijo.
   if [ -s "$WORKDIR/instalacion.json.final" ]; then
-    r "mkdir -p '$STATE' && cat '$WORKDIR/instalacion.json.final' > '$INFORME'" >/dev/null 2>&1
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      mkdir -p "$STATE" 2>/dev/null && cat "$WORKDIR/instalacion.json.final" > "$INFORME" 2>/dev/null
+    else
+      r "mkdir -p '$STATE' && cat '$WORKDIR/instalacion.json.final' > '$INFORME'" >/dev/null 2>&1
+    fi
   fi
   rm -f "$INFORME_TMP" "$INFORME_PASOS_TMP" "$WORKDIR/instalacion.json.final" 2>/dev/null
   [ -s "$INFORME" ] && return 0
@@ -1340,16 +1547,30 @@ publicar_telemetria() {
   # y la telemetria NO se publicaba desde el script (la flota no recibia
   # nada).  El daemon vive en el prefijo de root => se ejecuta COMO ROOT
   # (mismo patron que el resto del fichero: `r`).
-  r "'$DAEMON' telemetria publicar" 2>&1 | head -6 | sed 's/^/    /'
-  r "'$DAEMON' telemetria conexion" 2>&1 | head -6 | sed 's/^/    /'
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    "$DAEMON" telemetria publicar 2>&1 | head -6 | sed 's/^/    /'
+    "$DAEMON" telemetria conexion 2>&1 | head -6 | sed 's/^/    /'
+  else
+    r "'$DAEMON' telemetria publicar" 2>&1 | head -6 | sed 's/^/    /'
+    r "'$DAEMON' telemetria conexion" 2>&1 | head -6 | sed 's/^/    /'
+  fi
   if [ -s "$INFORME" ]; then
     # El informe se sube como ARTEFACTO a la carpeta PRIVADA de Drive: el
     # repo es público, aquí no van datos del dispositivo.
-    if r "'$DAEMON' telemetria artefacto '$INFORME'" 2>&1 | head -4 | sed 's/^/    /'; then
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      "$DAEMON" telemetria artefacto "$INFORME" 2>&1 | head -4 | sed 's/^/    /'
+    else
+      r "'$DAEMON' telemetria artefacto '$INFORME'" 2>&1 | head -4 | sed 's/^/    /'
+    fi
+    if [ -s "$INFORME" ]; then
       say "    informe de instalación subido a Drive ($INFORME)"
     fi
   fi
-  r "'$DAEMON' diagnostico --publicar" 2>&1 | head -4 | sed 's/^/    /'
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    "$DAEMON" diagnostico --publicar 2>&1 | head -4 | sed 's/^/    /'
+  else
+    r "'$DAEMON' diagnostico --publicar" 2>&1 | head -4 | sed 's/^/    /'
+  fi
   return 0
 }
 
@@ -1508,25 +1729,6 @@ instalar() {
     die "no hay root: en un PC, ejecuta esto con sudo"
   fi
 
-  # --- atajo de idempotencia -------------------------------------------------
-  # Si ya está instalado Y el túnel responde, NO se toca nada: matar el
-  # daemon y relanzar cloudflared cambiaría el hostname y ciegaría a la flota
-  # en cada reejecución (el bug más caro de este script).
-  if [ "$FORCE" != "1" ] && ejecutable "$DAEMON"; then
-    URL0=$(r "cat '$STATE/tunnel.url' 2>/dev/null" | tr -d '\r\n ')
-    if [ -n "$URL0" ] && tunel_responde "$URL0"; then
-      say "ya está instalado y el túnel responde ($URL0): no toco nada."
-      say "usa --force si de verdad quieres reinstalar."
-      say ""
-      say "estado:"
-      diagnostico
-      informe_add_txt "resultado" "sin cambios (ya instalado y sano)"
-      informe_cierra
-      publicar_telemetria
-      return 0
-    fi
-  fi
-
   # --- prueba de escritura en el prefijo (MEDIDO 2026-11-30) ---------------
   # En el movil el `df` sobre /data/adb salia VACIO y el `tar` no extraia:
   # todo lo que TOCA /data/adb fallaba mientras que lo demas (curl,
@@ -1540,7 +1742,7 @@ instalar() {
   if r "echo ok > '$_pw'" >/dev/null 2>&1; then _pw_r="si"; else _pw_r="NO"; fi
   rm -f "$_pw" 2>/dev/null
   say "  (prueba) escribir en $PREFIX: directo=$_pw_dir · via r=$_pw_r · uid=$(id -u)"
-  say "  (prueba) PATH=$PATH"
+  say "  (prueba) mecanismo=$MECANISMO · PATH=$PATH"
   say "  (prueba) df=$(command -v df 2>/dev/null) · tar=$(command -v tar 2>/dev/null) · cp=$(command -v cp 2>/dev/null) · gzip=$(command -v gzip 2>/dev/null)"
 
   say "=== 1/8 resolviendo el release ==="
@@ -1551,6 +1753,40 @@ instalar() {
   fi
   say "release: ${TAG:-(última)}"
   informe_paso "resolver_release" true "${TAG:-(última)}"
+
+  # --- atajo de idempotencia (CON VERSION) ----------------------------------
+  # Si ya está instalado Y el túnel responde Y la versión instalada es la
+  # MISMA que la que se va a instalar, NO se toca nada: matar el daemon y
+  # relanzar cloudflared cambiaría el hostname y ciegaría a la flota en cada
+  # reejecución (el bug más caro de este script).
+  # MEDIDO (2026-11-30, móvil): el atajo viejo (binario + túnel) IMPEDÍA la
+  # actualización: el móvil tenía el binario VIEJO y el túnel vivo => el
+  # instalador decía "no toco nada" y se quedaba en la versión anterior.
+  # Ahora se compara la versión instalada ($PREFIX/.release) con la que se
+  # va a instalar: si no son la misma, se actualiza (sin tocar el túnel).
+  if [ "$FORCE" != "1" ] && ejecutable "$DAEMON"; then
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      URL0=$(cat "$STATE/tunnel.url" 2>/dev/null | head -1 | tr -d '\r\n ')
+      _tag_instalado=$(cat "$PREFIX/.release" 2>/dev/null | head -1 | tr -d '\r\n ')
+    else
+      URL0=$(r "cat '$STATE/tunnel.url' 2>/dev/null" | head -1 | tr -d '\r\n ')
+      _tag_instalado=$(r "cat '$PREFIX/.release' 2>/dev/null" | head -1 | tr -d '\r\n ')
+    fi
+    if [ -n "$URL0" ] && tunel_responde "$URL0"; then
+      if [ -z "$TAG" ] || [ "$_tag_instalado" = "$TAG" ]; then
+        say "ya está instalado y el túnel responde ($URL0): no toco nada."
+        say "usa --force si de verdad quieres reinstalar."
+        say ""
+        say "estado:"
+        diagnostico
+        informe_add_txt "resultado" "sin cambios (ya instalado y sano)"
+        informe_cierra
+        publicar_telemetria
+        return 0
+      fi
+      say "hay una versión anterior instalada (${_tag_instalado:-sin registro}) y el túnel responde: la actualizo sin tocar el túnel."
+    fi
+  fi
 
   # --- espacio: sin sitio el movil instala y luego no arranca NADA --------
   # MEDIDO (2026-11-27): el aviso de espacio era una lectura falsa (df como
@@ -1721,7 +1957,7 @@ instalar() {
   # Si el bundle no se extrae, NO se toca nada y se aborta: el peor resultado
   # posible es "móvil sin daemon + dice que lo instaló".
   if [ "$_ok" != "1" ]; then
-    r "rm -rf '$STAGE'" >/dev/null 2>&1
+    limpiar_stage
     informe_paso "extraer" false "tar"
     informe_cierra
     warn "  TODOS los intentos de extraccion fallaron:"
@@ -1742,7 +1978,7 @@ instalar() {
       fi
     done
     if [ -z "$NUEVO_HASH" ]; then
-      r "rm -rf '$STAGE'" >/dev/null 2>&1
+    limpiar_stage
       informe_paso "sha256" false "no se pudo calcular"
       informe_cierra
       die "no se pudo calcular el sha256 del bundle (ni sha256sum ni el daemon) => no instalo nada"
@@ -1751,7 +1987,7 @@ instalar() {
       say "sha256: VERIFICADO por valor (con el daemon del bundle)"
       informe_paso "sha256" true "verificado por valor (con el daemon del bundle)"
     else
-      r "rm -rf '$STAGE'" >/dev/null 2>&1
+    limpiar_stage
       informe_paso "sha256" false "NO cuadra"
       informe_cierra
       die "el sha256 del bundle NO cuadra => el fichero está manipulado o corrupto. NO instalo nada"
@@ -1761,17 +1997,31 @@ instalar() {
   # Instalar el binario (del stage o del propio bundle).
   NUEVO=""
   for cand in "$STAGE/bin/megadaemon-core" "$STAGE/megadaemon-core" "$STAGE/megadaemon-movil/megadaemon-core"; do
-    ejecutable "$cand" && { NUEVO="$cand"; break; }
+    # MEDIDO (2026-11-30, movil): la busqueda va DIRECTA (no por `r`): en el
+    # movil `r` no funcionaba y el bundle SI traia el binario (13.643.622 B,
+    # sha256 OK) => el instalador decia "el bundle no trae el binario" y no
+    # instalaba NADA.  El binario tiene que estar Y ser ejecutable: si el
+    # bundle lo trae sin permiso de ejecucion, el bundle esta roto y se
+    # aborta (no se "arregla" a escondidas).
+    if [ -f "$cand" ] && [ -x "$cand" ]; then NUEVO="$cand"; break; fi
   done
   if [ -z "$NUEVO" ]; then
-    NUEVO=$(r "find '$STAGE' -name 'megadaemon-core' -type f 2>/dev/null | head -1" | tr -d '\r\n')
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      NUEVO=$(find "$STAGE" -name megadaemon-core -type f 2>/dev/null | head -1 | tr -d '\r\n')
+    else
+      NUEVO=$(r "find '$STAGE' -name 'megadaemon-core' -type f 2>/dev/null" | head -1 | tr -d '\r\n')
+    fi
   fi
   # La comprobacion va COMO ROOT: /data/adb es 0700 y el usuario normal no
   # puede ni mirar dentro.  MEDIDO (2026-11-27, movil): el bundle SI traia
   # bin/megadaemon-core (13.101.098 B, sha256 verificado) y el instalador
   # decia que no => no instalaba nada.
-  if [ -z "$NUEVO" ] || ! ejecutable "$NUEVO"; then
-    r "rm -rf '$STAGE'" >/dev/null 2>&1
+  # MEDIDO (2026-11-30, movil): el bundle SI trae bin/megadaemon-core (MEDIDO
+  # en el release: 13.643.622 B, sha256 OK) pero la comprobacion de
+  # "ejecutable" (via `r`) daba FALSO y el instalador decia "el bundle no
+  # trae el binario".  Ahora se comprueba DIRECTO.
+  if [ -z "$NUEVO" ] || [ ! -f "$NUEVO" ] || [ ! -x "$NUEVO" ]; then
+    limpiar_stage
     informe_paso "instalar_binario" false "no viene en el bundle"
     informe_cierra
     die "el bundle no trae el binario (esperado: bin/megadaemon-core)"
@@ -1779,15 +2029,45 @@ instalar() {
   # .new + mv (atómico en el MISMO sistema de ficheros) + ejecutable.
   # Nunca se copia ENCIMA del binario en ejecución: si el móvil se duerme a
   # mitad, el binario queda truncado y el móvil se queda sin daemon.
-  r "mkdir -p '$PREFIX' && cp -f '$NUEVO' '$DAEMON.new' && chmod 755 '$DAEMON.new' && mv -f '$DAEMON.new' '$DAEMON'" >/dev/null
-  r "test -x '$DAEMON'" >/dev/null 2>&1 || {
-    [ -n "$BACKUP" ] && r "cp -f '$BACKUP' '$DAEMON' && chmod 755 '$DAEMON'" >/dev/null 2>&1
+  # DIRECTO si ya somos root (MEDIDO: via `r` no funciona en el movil).
+  if ! { mkdir -p "$PREFIX" && cp -f "$NUEVO" "$DAEMON.new" && chmod 755 "$DAEMON.new" && mv -f "$DAEMON.new" "$DAEMON"; }; then
+    r "mkdir -p '$PREFIX' && cp -f '$NUEVO' '$DAEMON.new' && chmod 755 '$DAEMON.new' && mv -f '$DAEMON.new' '$DAEMON'" >/dev/null
+  fi
+  # La comprobacion va DIRECTA: por `r` daba FALSO en el movil => el
+  # instalador deshacia lo que acababa de hacer (ROLLBACK) y se iba.
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    [ -x "$DAEMON" ]
+    _dx=$?
+  else
+    r "test -x '$DAEMON'" >/dev/null 2>&1
+    _dx=$?
+  fi
+  if [ "$_dx" != "0" ]; then
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      [ -n "$BACKUP" ] && cp -f "$BACKUP" "$DAEMON" && chmod 755 "$DAEMON"
+    else
+      [ -n "$BACKUP" ] && r "cp -f '$BACKUP' '$DAEMON' && chmod 755 '$DAEMON'" >/dev/null 2>&1
+    fi
     informe_paso "instalar_binario" false "no ejecutable"
     informe_cierra
     die "el binario nuevo no quedó ejecutable: binario anterior restaurado"
-  }
-  say "binario instalado: $(r "wc -c < '$DAEMON'" | tr -d ' \r\n') B (sha16 $(sha16_de "$DAEMON"))"
+  fi
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    _bsz=$(wc -c < "$DAEMON" 2>/dev/null | tr -d ' \r\n ')
+  else
+    _bsz=$(r "wc -c < '$DAEMON'" | tr -d ' \r\n ')
+  fi
+  say "binario instalado: ${_bsz:-?} B (sha16 $(sha16_de "$DAEMON"))"
   informe_paso "instalar_binario" true "sha16 $(sha16_de "$DAEMON")"
+  # La VERSIÓN instalada se deja escrita en el prefijo: el atajo de
+  # idempotencia la compara con la del release para saber si hay que
+  # actualizar (MEDIDO 2026-11-30: sin esto el móvil se quedaba en la
+  # versión anterior para siempre, porque el túnel respondía).
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    printf '%s\n' "${TAG:-(última)}" > "$PREFIX/.release" 2>/dev/null || true
+  else
+    r "printf '%s\n' '${TAG:-(última)}' > '$PREFIX/.release'" >/dev/null 2>&1 || true
+  fi
 
   # Instalar el stack (Magisk service.d) desde el bundle.
   # ⚠️ `tunnel-watchdog.sh` NO va a service.d: Magisk lo ejecutaría en cada
@@ -1804,22 +2084,43 @@ instalar() {
   # puede ejecutar; ahora el CI mete el ARM64 y se verifica la arquitectura.
   for cand in "$STAGE/bin/mddoctor" "$STAGE/megadaemon-movil/bin/mddoctor" "$STAGE/mddoctor"; do
     if existe "$cand"; then
-      r "cp -f '$cand' '$DOC.new' && chmod 755 '$DOC.new' && mv -f '$DOC.new' '$DOC'" >/dev/null
+      if [ "$SOBRA_ROOT" = "1" ]; then
+        cp -f "$cand" "$DOC.new" && chmod 755 "$DOC.new" && mv -f "$DOC.new" "$DOC"
+      else
+        r "cp -f '$cand' '$DOC.new' && chmod 755 '$DOC.new' && mv -f '$DOC.new' '$DOC'" >/dev/null
+      fi
       break
     fi
   done
-  if r "test -x '$DOC'" >/dev/null 2>&1; then
-    say "nucleo forense instalado: $(r "wc -c < '$DOC'" | tr -d ' \r\n') B"
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    [ -x "$DOC" ]
+    _dxd=$?
+    _dsz=$(wc -c < "$DOC" 2>/dev/null | tr -d ' \r\n ')
+  else
+    r "test -x '$DOC'" >/dev/null 2>&1
+    _dxd=$?
+    _dsz=$(r "wc -c < '$DOC'" | tr -d ' \r\n ')
+  fi
+  if [ "$_dxd" = "0" ]; then
+    say "nucleo forense instalado: ${_dsz:-?} B"
     # Se EJECUTA como root ahora mismo: el instalador demuestra que el
     # enlace "online -> root" funciona, no lo promete.
     say "--- comprobacion del nucleo forense (root) ---"
-    r "'$DOC' entorno" 2>&1 | head -6
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      "$DOC" entorno 2>&1 | head -6
+    else
+      r "'$DOC' entorno" 2>&1 | head -6
+    fi
   else
     warn "el bundle no traia mddoctor utilizable (arquitectura o empaquetado)"
   fi
 
   say "=== 4/8 arrancando el stack ==="
-  r "mkdir -p '$STATE' '$LOGDIR'" >/dev/null
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    mkdir -p "$STATE" "$LOGDIR" 2>/dev/null
+  else
+    r "mkdir -p '$STATE' '$LOGDIR'" >/dev/null
+  fi
   # ANTES de arrancar: si el stack está MULTIPLICADO (pastel de Android) se
   # deja uno de cada.  MEDIDO (2026-11-27, móvil): 6 supervisores + 6
   # cloudflared + 5 watchdogs => load 58 y el túnel sin poder arrancar.
@@ -1847,15 +2148,35 @@ instalar() {
   # leyendo /proc (mismo criterio que `proc_pids`); los mata
   # `limpiar_stack_duplicado` (el último del orden inverso al de arranque).
   sleep 1
-  r "MEGADAEMON_PREFIX='$PREFIX' MEGADAEMON_STATE_DIR='$STATE' MEGADAEMON_BIN='$DAEMON' setsid nohup '$DAEMON' cockpit $PORT >> '$LOGDIR/daemon.log' 2>&1 < /dev/null &" >/dev/null
+  # MEDIDO (2026-11-30, movil): el arranque va DIRECTO si ya somos root (por
+  # `r` no arrancaba NADA ahi).  `env` pone las variables de entorno sin
+  # cadena, y `setsid nohup … &` deja el proceso desligado de la sesion.
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    env MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" MEGADAEMON_BIN="$DAEMON" \
+      setsid nohup "$DAEMON" cockpit "$PORT" >> "$LOGDIR/daemon.log" 2>&1 < /dev/null &
+  else
+    r "MEGADAEMON_PREFIX='$PREFIX' MEGADAEMON_STATE_DIR='$STATE' MEGADAEMON_BIN='$DAEMON' setsid nohup '$DAEMON' cockpit $PORT >> '$LOGDIR/daemon.log' 2>&1 < /dev/null &" >/dev/null
+  fi
 
   # El túnel: si ya hay un cloudflared (el supervisor puede estar vivo), se
   # RESPETA.  Relanzarlo a ciegas genera un hostname nuevo ⇒ la flota se
   # queda ciega, que es justo lo que este script debe evitar.
   CF_BIN="$PREFIX/cloudflared"
   [ -x "$CF_BIN" ] || CF_BIN="/data/data/com.termux/files/usr/bin/cloudflared"
-  if ! r "ps -A -o NAME 2>/dev/null | grep -q '^cloudflared$'" >/dev/null 2>&1; then
-    r "setsid nohup '$CF_BIN' tunnel --no-autoupdate --url http://127.0.0.1:$PORT >> '$LOGDIR/tunnel.log' 2>&1 < /dev/null &" >/dev/null
+  if [ "$SOBRA_ROOT" = "1" ]; then
+    ps -A -o NAME 2>/dev/null | grep -q '^cloudflared$'
+    _cfv=$?
+  else
+    r "ps -A -o NAME 2>/dev/null | grep -q '^cloudflared$'" >/dev/null 2>&1
+    _cfv=$?
+  fi
+  if [ "$_cfv" != "0" ]; then
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      setsid nohup "$CF_BIN" tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" \
+        >> "$LOGDIR/tunnel.log" 2>&1 < /dev/null &
+    else
+      r "setsid nohup '$CF_BIN' tunnel --no-autoupdate --url http://127.0.0.1:$PORT >> '$LOGDIR/tunnel.log' 2>&1 < /dev/null &" >/dev/null
+    fi
   else
     say "hay un cloudflared vivo: no lo relanzo (el hostname se conserva)"
   fi
@@ -1870,21 +2191,38 @@ instalar() {
   if [ "${CONTAR_WD:-0}" -gt 0 ]; then
     say "hay $CONTAR_WD watchdogs vivos: no relanzo (se pelean por el túnel)"
   else
-    r "LOG_DIR='$PREFIX' DAEMON_BIN='$DAEMON' PUBLISH='$PREFIX/channel-publish' MEGADAEMON_STATE_DIR='$STATE' MEGADAEMON_ENV='$PREFIX/megadaemon.env' CF='$CF_BIN' CFT_TARGET='http://127.0.0.1:$PORT' setsid nohup sh '$PREFIX/tunnel-watchdog.sh' >> '$LOGDIR/tunnel-watchdog.log' 2>&1 < /dev/null &" >/dev/null
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      env LOG_DIR="$PREFIX" DAEMON_BIN="$DAEMON" PUBLISH="$PREFIX/channel-publish" \
+        MEGADAEMON_STATE_DIR="$STATE" MEGADAEMON_ENV="$PREFIX/megadaemon.env" \
+        CF="$CF_BIN" CFT_TARGET="http://127.0.0.1:$PORT" \
+        setsid nohup sh "$PREFIX/tunnel-watchdog.sh" \
+        >> "$LOGDIR/tunnel-watchdog.log" 2>&1 < /dev/null &
+    else
+      r "LOG_DIR='$PREFIX' DAEMON_BIN='$DAEMON' PUBLISH='$PREFIX/channel-publish' MEGADAEMON_STATE_DIR='$STATE' MEGADAEMON_ENV='$PREFIX/megadaemon.env' CF='$CF_BIN' CFT_TARGET='http://127.0.0.1:$PORT' setsid nohup sh '$PREFIX/tunnel-watchdog.sh' >> '$LOGDIR/tunnel-watchdog.log' 2>&1 < /dev/null &" >/dev/null
+    fi
   fi
   say "servicios lanzados"
 
   # El daemon tiene que ARRANCAR: si no, se restaura el anterior.
+  # MEDIDO (2026-11-30, movil): `pgrep` no existe en toybox => la espera
+  # acababa siempre en "no arrancó" (con el daemon sano).  Ahora se cuenta por
+  # /proc (el mismo criterio que el resto del script).
   i=0
   while [ "$i" -lt 25 ]; do
-    r "pgrep -f 'megadaemon-core cockpit' >/dev/null 2>&1" && break
+    [ "$(daemons_vivos)" -gt 0 ] && break
     sleep 1
     i=$((i + 1))
   done
   if [ "$i" -ge 25 ]; then
-    [ -n "$BACKUP" ] && r "cp -f '$BACKUP' '$DAEMON' && chmod 755 '$DAEMON'" >/dev/null 2>&1
-    r "pkill -f 'megadaemon-core cockpit' 2>/dev/null" >/dev/null
-    r "setsid nohup '$DAEMON' cockpit $PORT >> '$LOGDIR/daemon.log' 2>&1 < /dev/null &" >/dev/null
+    if [ "$SOBRA_ROOT" = "1" ]; then
+      [ -n "$BACKUP" ] && cp -f "$BACKUP" "$DAEMON" && chmod 755 "$DAEMON"
+      for _p in $(proc_pids "megadaemon-core" "cockpit"); do matar_pid "$_p"; done
+      setsid nohup "$DAEMON" cockpit "$PORT" >> "$LOGDIR/daemon.log" 2>&1 < /dev/null &
+    else
+      [ -n "$BACKUP" ] && r "cp -f '$BACKUP' '$DAEMON' && chmod 755 '$DAEMON'" >/dev/null 2>&1
+      r "pkill -f 'megadaemon-core cockpit' 2>/dev/null" >/dev/null
+      r "setsid nohup '$DAEMON' cockpit $PORT >> '$LOGDIR/daemon.log' 2>&1 < /dev/null &" >/dev/null
+    fi
     informe_paso "arrancar_daemon" false "no arrancó"
     informe_cierra
     die "el daemon no arrancó con el binario nuevo: binario anterior restaurado"
@@ -1902,11 +2240,15 @@ instalar() {
     # tunel no podia arrancar).  Ahora los PIDs se listan leyendo /proc
     # COMO ROOT, y se deja UN solo daemon de verdad (los envoltorios `sh -c`
     # no cuentan: si cuentan, se mata el daemon bueno y se queda el envoltorio).
-    for p in $(r "grep -lsa 'megadaemon-core cockpit' /proc/[0-9]*/cmdline 2>/dev/null" | sed 's#/cmdline$##; s#.*/##'); do
+    for p in $(grep_proc "megadaemon-core cockpit" | sed 's#/cmdline$##; s#.*/##'); do
       # Si la linea de comandos es un envoltorio `sh -c ...`, NO es el daemon:
       # matarlo no mata al daemon (y al revés: matar al hijo del daemon SI
       # lo rompe).  MEDIDO (2026-11-27, movil).
-      CMDLINE=$(r "cat '/proc/$p/cmdline' 2>/dev/null | tr '\0' ' '")
+      if [ "$SOBRA_ROOT" = "1" ]; then
+        CMDLINE=$(cat "/proc/$p/cmdline" 2>/dev/null | tr '\0' ' ')
+      else
+        CMDLINE=$(r "cat '/proc/$p/cmdline' 2>/dev/null | tr '\0' ' '")
+      fi
       case "$CMDLINE" in
         *"sh -c"*) continue ;;
       esac
