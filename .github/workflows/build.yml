@@ -314,6 +314,18 @@ jobs:
           python3 tools/check_lang.py --catalogo || fail=1
           [ "$fail" = 0 ] || exit 1
           echo "higiene de modulos OK"
+      # MEASURED 2026-12-01: `state/` es la SALIDA del daemon que el repo
+      # tiene commiteada (gramaticas, prompts, board.sqlite, journal).  Una
+      # CREDENCIAL en ese arbol es GRAVE (bloquea) y un JSON sin version avisa
+      # (un cambio de formato sin version es rotura, no migracion).  El
+      # binario ya esta compilado por el gate de idioma de arriba.
+      - name: "inventory of state/ and reference/ (no credential, versioned)"
+        run: |
+          set -eu
+          BIN=crates/gates/target/release/md-gates
+          [ -x "$BIN" ] || cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+          "$BIN" estado state
+          "$BIN" estado reference
 
   build-android:
     name: build ARM64 (Android / NDK)
