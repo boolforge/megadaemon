@@ -4737,6 +4737,34 @@ function paintDevlog(dv) {
   }).join("") + "</tbody></table></div>";
 }
 
+/**
+ * Loads the locale catalog: the UI paints its labels with it.
+ *
+ * MEASURED (2026-12-01): the texts the boss reads were hardcoded in the HTML
+ * and in the Rust code, so the UI could only speak one language.  Now they
+ * live in `i18n/en.json` (the source of truth) and the daemon serves the
+ * catalog here: the same UI speaks the language of whoever reads it
+ * (?locale=xx on the URL, MEGADAEMON_LOCALE on the daemon).
+ */
+async function loadI18n() {
+  const asked = new URLSearchParams(location.search).get("locale") || "";
+  const q = asked ? "?locale=" + encodeURIComponent(asked) : "";
+  try {
+    const data = await apiGet("/api/v2/i18n", 5000, () => fetch("/api/v2/i18n" + q, { cache: "no-store", headers: authHeaders() }));
+    if (!data || !data.ok) return;
+    state.data.i18n = data.catalog || {};
+    if (data.locale) document.documentElement.lang = data.locale;
+  } catch (e) {
+    /* best-effort: the UI keeps the texts it already has */
+  }
+}
+
+/** The text of a key in the catalog that is loaded (the key itself if there is none). */
+function i18nText(key) {
+  const cat = (state.data && state.data.i18n) || {};
+  return cat[key] || key;
+}
+
 async function loadSistema() {
   const [loop, routes, sys, quota, inv, dv] = await Promise.all([
     apiGet("/api/v2/agentic", 3000, () => fetch("/api/v2/agentic", { cache: "no-store", headers: authHeaders() })),
@@ -6073,6 +6101,10 @@ function boot() {
 
   // MEASURED (2026-12-01): una sola conexión SSE para todo el estado vivo.
   conectarEventos();
+
+  // El catálogo de idiomas: la UI pinta sus etiquetas en el idioma del que
+  // lee (el daemon lo sirve en /api/v2/i18n).
+  loadI18n().catch(function () { /* best-effort */ });
 }
 
 if (document.readyState === "loading") {

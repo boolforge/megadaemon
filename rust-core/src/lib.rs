@@ -153,6 +153,7 @@ pub mod hooks_bridge;
 pub mod hooks_payload;
 pub mod http_transfer;
 pub mod hw_mapper;
+pub mod i18n;
 pub mod inject;
 pub mod instrumentacion_agy;
 pub mod job_queue;
