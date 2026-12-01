@@ -274,7 +274,18 @@ else
 fi
 
 # ===========================================================================
-say "9. la escalada a root ocurre UNA vez (y no en bucle)"
+say "9. --solo-auditar NO planta el token de GitHub"
+montar_movil
+printf '%s' "$GH_BUENO" > "$LAB/phone/github.token"
+correr --auto --solo-auditar --sin-drive
+if [ -f "$LAB/phone/.gh_token" ]; then
+  mal "--solo-auditar PLANTÓ el token (no debe escribir nada)"
+else
+  ok "--solo-auditar no plantó el token"
+fi
+
+# ===========================================================================
+say "10. la escalada a root ocurre UNA vez (y no en bucle)"
 montar_movil
 OUT="$(PATH="$LAB/bin:$PATH" \
   TMPDIR="$LAB/tmp" \

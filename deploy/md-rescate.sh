@@ -344,15 +344,30 @@ if [ -z "$MDDOCTOR_BIN" ] && [ "$TIENE_CURL" = "1" ]; then
     fi
   fi
 fi
+# Si no hay binario pero hay compilador, se compila el forense de C
+# (tools/mddoctor.c): en un PC es la unica forma de tener auditoria
+# forense (en el movil esta el asset de la release).
+if [ -z "$MDDOCTOR_BIN" ]; then
+  CC_BIN=""
+  for c in cc gcc clang; do command -v "$c" >/dev/null 2>&1 && { CC_BIN="$c"; break; }; done
+  if [ -n "$CC_BIN" ] && descargar "$RAW/tools/mddoctor.c" "$TRABAJO/mddoctor.c"; then
+    if "$CC_BIN" -O2 -o "$TRABAJO/mddoctor" "$TRABAJO/mddoctor.c" >/dev/null 2>&1; then
+      chmod 755 "$TRABAJO/mddoctor" 2>/dev/null || true
+      MDDOCTOR_BIN="$TRABAJO/mddoctor"
+      nota "forense compilado aqui ($CC_BIN)"
+    fi
+  fi
+fi
 if [ -n "$MDDOCTOR_BIN" ]; then
   nota "forense: $MDDOCTOR_BIN ($("$MDDOCTOR_BIN" --version 2>/dev/null | head -1))"
 else
-  aviso "no hay forense nativo: la auditoría será la del script"
+  aviso "no hay forense: no habra auditoria forense (en el movil sale de la release)"
   acumula 1
 fi
 
 # El instalador de UNA SOLA descarga (paquete embebido, cero red después).
-if [ ! -s "$TRABAJO/autocontenido.sh" ]; then
+# (En modo auditoría no se baja: son 14 MB que no se usan.)
+if [ "$SOLO_AUDITAR" = "0" ] && [ ! -s "$TRABAJO/autocontenido.sh" ]; then
   if descargar "https://github.com/$REPO/releases/latest/download/megadaemon-movil-autocontenido.sh" \
               "$TRABAJO/autocontenido.sh"; then
     chmod 755 "$TRABAJO/autocontenido.sh" 2>/dev/null || true
@@ -528,13 +543,16 @@ else
 
   if [ "$VALIDO" = "1" ]; then
     nota "el token de GitHub SIRVE (no se imprime)"
-    if [ "$ORIGEN" != "$GHT" ]; then
+    if [ "$SOLO_AUDITAR" = "1" ]; then
+      nota "(--solo-auditar: el token NO se planta)"
+    elif [ "$ORIGEN" != "$GHT" ]; then
       printf '%s' "$TOK" > "$GHT" 2>/dev/null && chmod 600 "$GHT" 2>/dev/null
       nota "plantado en $GHT (0600)"
     fi
     # La publicación la hace el binario NATIVO `channel-publish` (el mismo
     # que usa el watchdog): aquí no se reimplementa la escritura en el repo.
     PUB="$PREFIXO/channel-publish"
+    [ "$SOLO_AUDITAR" = "1" ] && PUB=""
     if [ -x "$PUB" ]; then
       if MEGADAEMON_GITHUB_TOKEN="$TOK" "$PUB" --repo-publish --state-dir "$ESTADO" \
            >>"$TRABAJO/canal.log" 2>&1; then
