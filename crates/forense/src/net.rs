@@ -16,7 +16,7 @@
 
 extern crate alloc;
 
-use crate::sys;
+use alloc::format;
 use alloc::string::{String, ToString};
 
 /// Conecta por TCP al `host:puerto`.

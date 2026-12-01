@@ -108,7 +108,7 @@ pub fn status_txt(clave: &str) -> String {
         let Some(p) = linea.find(':') else {
             return "?".to_string();
         };
-        return util::trim(linea[p + 1..]).to_string();
+        return util::trim(&linea[p + 1..]).to_string();
     }
     "?".to_string()
 }
@@ -238,7 +238,7 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
     }
 
     // Herramientas que el entorno puede usar de verdad.
-    let herramientas: [(&str, &str, bool); 8] = [
+    let herramientas: [(&str, &str, bool); 7] = [
         ("su", "/system/bin/su", true),
         ("magisk", "/sbin/magisk", false),
         ("busybox", "/data/adb/magisk/busybox", false),

@@ -13,7 +13,6 @@
 extern crate alloc;
 
 use alloc::string::{String, ToString};
-use alloc::vec;
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -154,10 +153,13 @@ impl Sha256 {
 pub fn sha256_hex(ruta: &str) -> String {
     // La lectura del fichero va por la frontera segura (`sys`): este
     // módulo NO toca `unsafe`.
-    let Some(datos) = crate::sys::leer(ruta, 64 * 1024 * 1024) else {
+    // Los bytes CRUDOS: con `leer` (que devuelve `String`) el hash de un
+    // binario salía distinto del de `sha256sum` (MEDIDO: el forense
+    // declaraba "el binario en servicio no es el nuevo" SIEMPRE).
+    let Some(datos) = crate::sys::leer_bytes(ruta, 64 * 1024 * 1024) else {
         return "?".to_string();
     };
-    sha256_bytes(datos.as_bytes())
+    sha256_bytes(&datos)
 }
 
 /// El SHA-256 de un trozo de bytes (para los tests).

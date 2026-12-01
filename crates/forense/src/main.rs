@@ -71,7 +71,11 @@ static ASIGNADOR: CAlloc = CAlloc;
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     let mut msg = alloc::string::String::from("mddoctor: panic interno: ");
-    msg.push_str(info.message().as_str());
+    // MEDIDO: la API de `PanicInfo::message()` ha cambiado TRES veces
+    // (&str en 1.81 · Option<&str> en 1.82 · PanicMessage<_> en 1.87+).
+    // `write!` con `Display` funciona en las TRES: `PanicMessage`
+    // implementa Display y `Option<&str>` también.
+    let _ = core::fmt::Write::write_fmt(&mut msg, format_args!("{}", info.message()));
     msg.push('\n');
     mddoctor_forense::sys::escribir_stderr(&msg);
     mddoctor_forense::sys::salir(70)

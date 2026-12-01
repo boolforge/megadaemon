@@ -438,8 +438,9 @@ pub fn salud_tails(cfg: &Config) -> String {
 /// EL AUTOTEST: el propio diagnóstico se prueba a sí mismo.
 ///
 /// Comprueba que responden las sondas que usa este binario.
-pub fn autotest() -> (usize, usize, usize) {
-    let sondas: [(&str, &str); 10] = [
+/// Las sondas del autotest (públicas: el banco las usa para saber cuántas
+/// DEBERÍAN fallar en una plataforma que no tiene esa sonda).
+pub const SONDAS: [(&str, &str); 10] = [
         ("meminfo", "/proc/meminfo"),
         ("loadavg", "/proc/loadavg"),
         ("uptime", "/proc/uptime"),
@@ -449,14 +450,27 @@ pub fn autotest() -> (usize, usize, usize) {
         ("power_supply", "/sys/class/power_supply"),
         ("thermal", "/sys/class/thermal"),
         ("class-net", "/sys/class/net"),
-        ("self-limits", "/proc/self/limits"),
-    ];
+    ("self-limits", "/proc/self/limits"),
+];
+
+pub fn autotest() -> (usize, usize, usize) {
+    let sondas = SONDAS;
     let mut ok = 0usize;
     let mut total = 0usize;
     let mut fallos = 0usize;
-    for (n, r) in sondas.iter() {
+    for (_n, r) in sondas.iter() {
         total += 1;
-        if util::leer_acotado(r, 64).is_some() {
+        // MEDIDO: el C abría los DIRECTORIOS (/sys/class/thermal,
+        // /sys/class/net, /sys/class/power_supply) con open+read; en un
+        // directorio `read` falla con EISDIR => declaraba 3 sondas
+        // "rotas" SIEMPRE en un móvil real.  Un directorio EXISTE; lo que
+        // tiene que poder leerse es un FICHERO.
+        let bien = if crate::sys::es_dir(r) {
+            true
+        } else {
+            util::leer_acotado(r, 64).is_some()
+        };
+        if bien {
             ok += 1;
         } else {
             fallos += 1;

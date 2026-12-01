@@ -116,6 +116,33 @@ jobs:
           python3 tools/agentes_fuentes.py --help > /dev/null
           echo "tubo de Drive: OK"
 
+  # EL FORENSE NATIVO (crates/forense): la implementacion en Rust del
+  # nucleo de diagnostico del movil (sin rust-core, sin std: 5 KB).
+  #
+  # MEDIDO (2026-12-01): el CI NO lo compilaba NUNCA (solo la version en C,
+  # tools/mddoctor.c) => el crate llevaba 11 errores de compilacion y 5
+  # tests rojos, entre ellos el SHA-256 (que hasheaba el binario a traves de
+  # una conversion UTF-8 *lossy* => el hash de un ELF NUNCA cuadraba con
+  # `sha256sum` y el forense declaraba "el binario en servicio no es el
+  # nuevo" SIEMPRE).  Este job lo compila y lo prueba para que no vuelva a
+  # pudrirse en silencio.
+  forense:
+    name: forense nativo (crates/forense)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache de cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            crates/forense/target
+          key: forense-${{ runner.os }}-${{ hashFiles('crates/forense/Cargo.toml') }}
+      - name: compilar y probar el nucleo forense
+        working-directory: crates/forense
+        run: cargo test --lib
+
   quality:
     name: calidad (fmt + clippy + tests)
     runs-on: ubuntu-latest

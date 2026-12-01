@@ -230,7 +230,7 @@ pub fn parsear(argv: &[String]) -> Option<Opciones> {
     };
     let mut i = 1usize;
     while i < argv.len() {
-        match argv[i] {
+        match argv[i].as_str() {
             a if a == "scan" => o.modo = "scan".to_string(),
             a if a == "doctor" => o.modo = "doctor".to_string(),
             a if a == "recover" => o.modo = "recover".to_string(),
@@ -264,7 +264,7 @@ pub fn parsear(argv: &[String]) -> Option<Opciones> {
 /// `argv[0]` es el nombre del programa (como en el C).
 pub fn main(argv: &[String]) -> i32 {
     let cfg = Config::del_entorno();
-    let Some(mut o) = parsear(argv) else {
+    let Some(o) = parsear(argv) else {
         // `--version` ya salió por stdout; el resto es uso incorrecto.
         if argv.iter().any(|a| a == "--version") {
             return 0;

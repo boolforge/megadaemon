@@ -39,6 +39,7 @@
 
 extern crate alloc;
 
+use alloc::borrow::ToOwned;
 use alloc::ffi::CString;
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -97,6 +98,18 @@ pub fn stat(ruta: &str) -> Option<Stat> {
 /// MEDIDO: abrir con `O_CLOEXEC` para que el descriptor no se herede en
 /// los hijos (el modo `reparar` lanza un supervisor).
 pub fn leer(ruta: &str, max: usize) -> Option<String> {
+    let buf = leer_bytes(ruta, max)?;
+    Some(String::from_utf8_lossy(&buf).into_owned())
+}
+
+/// Los bytes CRUDOS de un fichero (sin pasar por UTF-8).
+///
+/// POR QUÉ EXISTE: `leer` convierte el contenido a `String` con
+/// `from_utf8_lossy` ⇒ los bytes que no son UTF-8 válido se convierten en
+/// U+FFFD.  Para TEXTO da igual, pero para HASHEAR un binario cambia el
+/// resultado: el SHA-256 de un ELF salía distinto del de `sha256sum` y el
+/// forense declaraba "el binario en servicio NO es el nuevo" SIEMPRE.
+pub fn leer_bytes(ruta: &str, max: usize) -> Option<Vec<u8>> {
     let c = ruta_c(ruta)?;
     // SAFETY: `c` es un NUL-terminado válido.  `fd` se comprueba antes de
     // usarse y se cierra exactamente una vez (ni `read` ni `close` fallan).
@@ -121,7 +134,7 @@ pub fn leer(ruta: &str, max: usize) -> Option<String> {
             }
         }
         libc::close(fd);
-        Some(String::from_utf8_lossy(&buf).into_owned())
+        Some(buf)
     }
 }
 
@@ -440,15 +453,15 @@ pub fn system(cmd: &str) -> i32 {
 
 /// Escribe por `stdout` (sin `std::io`: aquí no hay `std`).
 pub fn escribir_stdout(texto: &str) {
-    escribir(libc::STDOUT_FILENO, texto.as_bytes());
+    escribir_fd(libc::STDOUT_FILENO, texto.as_bytes());
 }
 
 /// Escribe por `stderr`.
 pub fn escribir_stderr(texto: &str) {
-    escribir(libc::STDERR_FILENO, texto.as_bytes());
+    escribir_fd(libc::STDERR_FILENO, texto.as_bytes());
 }
 
-fn escribir(fd: libc::c_int, datos: &[u8]) {
+fn escribir_fd(fd: libc::c_int, datos: &[u8]) {
     // SAFETY: `datos` es un slice vivo durante la llamada; `write` no lo
     // retiene.  Se comprueba el retorno y se sale del bucle ante un error.
     unsafe {
@@ -605,7 +618,7 @@ pub fn http_get(host: &str, puerto: i32, path: &str, out: &mut [u8]) -> i32 {
         if libc::connect(
             fd,
             &a as *const libc::sockaddr_in as *const libc::sockaddr,
-            core::mem::size_of::<libc::sockaddr_in>(),
+            core::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t,
         ) != 0
         {
             libc::close(fd);
@@ -666,17 +679,22 @@ pub fn http_get(host: &str, puerto: i32, path: &str, out: &mut [u8]) -> i32 {
 /// CERO `unsafe`: el C usaba `inet_pton` de la libc.
 pub fn ipv4_a_octetos(host: &str) -> Option<[u8; 4]> {
     let mut out = [0u8; 4];
-    let mut partes = host.split('.');
-    for (i, p) in partes.by_ref().enumerate() {
-        if i >= 4 {
+    let mut n = 0usize;
+    for p in host.split('.') {
+        if n >= 4 {
+            // "1.2.3.4.5": sobran octetos.
             return None;
         }
         if p.is_empty() || p.len() > 3 || !p.bytes().all(|b| b.is_ascii_digit()) {
             return None;
         }
-        out[i] = p.parse::<u8>().ok()?;
+        out[n] = p.parse::<u8>().ok()?;
+        n += 1;
     }
-    if partes.next().is_some() {
+    // MEDIDO: "1.2.3" se aceptaba como [1,2,3,0] (el cuarto octeto se
+    // quedaba a 0 sin decir nada) => el forense hablaba con una IP que
+    // nadie habia pedido.  Una IPv4 tiene EXACTAMENTE 4 octetos.
+    if n != 4 {
         return None;
     }
     Some(out)

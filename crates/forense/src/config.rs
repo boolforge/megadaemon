@@ -14,9 +14,8 @@
 
 extern crate alloc;
 
-use alloc::ffi::CString;
+use crate::sys;
 use alloc::string::{String, ToString};
-use core::ffi::CStr;
 
 /// La configuración del forense.
 #[derive(Debug, Clone)]

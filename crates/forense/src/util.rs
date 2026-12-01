@@ -159,7 +159,7 @@ pub fn cmdline_primero(pid: i32) -> Option<String> {
         .iter()
         .position(|c| *c == 0)
         .unwrap_or(bytes.len());
-    Some(String::from_utf8_lossy(&bytes[..corte]).into_owned())
+    Some(bytes[..corte].to_string())
 }
 
 /// Los PIDs que hay en `/proc` (los nombres que son números).
