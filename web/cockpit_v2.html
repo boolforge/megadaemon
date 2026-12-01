@@ -683,11 +683,31 @@
           <h2 class="card__title">Instrumentación</h2>
           <div class="btn-row">
             <button class="btn btn--sm btn--ghost" id="btn-inst-refresh">Ver estado</button>
-            <button class="btn btn--sm btn--primary" id="btn-inst-apply">Aplicar</button>
-            <button class="btn btn--sm btn--danger" id="btn-inst-restore">Restaurar</button>
+            <button class="btn btn--sm btn--primary" id="btn-inst-apply">Aplicar todo</button>
+            <button class="btn btn--sm btn--danger" id="btn-inst-restore">Restaurar todo</button>
           </div>
         </div>
-        <div id="agy-instrumentacion"></div>
+        <!-- MEDIDO (2026-12-01, queja del jefe): "las funciones no se desactivan
+             ni activan bien... mala granularidad, modos predeterminados,
+             eficacia al activar y desactivar, mayor configurabilidad y datos
+             por defecto".  Antes sólo había "Aplicar"/"Restaurar" (todo o
+             nada) y "Restaurar" no apagaba la política: el ciclo automático
+             volvía a aplicar lo que el jefe acababa de apagar.
+
+             Ahora: un interruptor por PIEZA (la granularidad), los MODOS (los
+             datos por defecto) y los AJUSTES finos (qué se aplica y con qué
+             valores).  El interruptor es la POLÍTICA (lo que se quiere); la
+             etiqueta de al lado es el ESTADO REAL (lo que hay ahora). -->
+        <div class="row row--between">
+          <span class="small muted">Modo</span>
+          <div class="btn-row" id="agy-modos"></div>
+        </div>
+        <div id="agy-instrumentacion" class="mt-3"></div>
+        <div id="agy-piezas" class="mt-3"></div>
+        <details class="mt-3" id="agy-ajustes">
+          <summary class="small muted">Ajustes finos (qué se aplica y con qué valores)</summary>
+          <div class="mt-3" id="agy-knobs"></div>
+        </details>
       </div>
 
       <div class="card">
@@ -1189,16 +1209,31 @@
 
       <div class="grid grid--stats" id="movil-stats"></div>
 
+      <!-- ══════════════════ CREDENCIALES (Drive + GitHub + importar) ══════════════════
+           MEDIDO (2026-12-01, queja del jefe): "en Drive y demás es horrible".
+           Antes: dos tarjetas con un muro de texto y un <dl> de claves en
+           minúsculas, y sin forma de IMPORTAR una credencial (que es lo que
+           hace falta cuando Google revoca el refresh_token).  Ahora: una
+           tarjeta, el estado legible (de quién es la credencial y qué hacer),
+           y el import (pegar o elegir el fichero) con verificación real. -->
       <div class="card">
         <div class="card__head">
-          <h2 class="card__title">Google Drive</h2>
-          <span class="badge" id="movil-drive-badge">—</span>
+          <h2 class="card__title">Credenciales</h2>
+          <span class="card__hint">se verifican contra la API antes de guardarse · el secreto nunca se imprime</span>
         </div>
-        <p class="small muted">La credencial se <strong>verifica contra la API de Drive antes de guardarse</strong>: si el token no vale, el fichero bueno se conserva intacto. El secreto nunca se imprime (sólo su <span class="mono">sha16</span>).</p>
-        <div id="movil-drive-estado" class="mt-3"></div>
+
+        <div class="row row--between">
+          <div class="row" style="gap:var(--sp-2);align-items:center;">
+            <span class="chip chip--info">Google Drive</span>
+            <span class="badge" id="movil-drive-badge">—</span>
+          </div>
+          <span class="small muted" id="movil-drive-cuenta"></span>
+        </div>
+        <div id="movil-drive-estado" class="mt-2"></div>
         <div class="btn-row mt-3">
-          <button class="btn btn--sm btn--primary" id="btn-drive-autorizar">1 · Obtener URL de autorización</button>
+          <button class="btn btn--sm btn--primary" id="btn-drive-autorizar">Autorizar en el navegador</button>
           <button class="btn btn--sm" id="btn-drive-verificar">Comprobar</button>
+          <button class="btn btn--sm btn--ghost" id="btn-drive-importar">Importar un JSON…</button>
         </div>
         <div class="field mt-3">
           <label class="field__label" for="drive-redirect">redirect_uri (tiene que estar en la consola de Google Cloud)</label>
@@ -1218,15 +1253,17 @@
           <span class="field__hint">Abre la URL de arriba, aprueba el acceso y pega aquí el <span class="mono">code</span> (o la URL completa de la barra de direcciones).</span>
         </div>
         <button class="btn btn--sm btn--primary mt-2 hidden" id="btn-drive-codigo">2 · Canjear código y guardar</button>
-      </div>
 
-      <div class="card">
-        <div class="card__head">
-          <h2 class="card__title">GitHub</h2>
-          <span class="badge" id="movil-github-badge">—</span>
+        <div class="divider"></div>
+
+        <div class="row row--between">
+          <div class="row" style="gap:var(--sp-2);align-items:center;">
+            <span class="chip chip--violet">GitHub</span>
+            <span class="badge" id="movil-github-badge">—</span>
+          </div>
+          <span class="small muted" id="movil-github-cuenta"></span>
         </div>
-        <p class="small muted">El token se comprueba contra <span class="mono">api.github.com/user</span> antes de plantarlo (0600). Si no vale, no se escribe nada.</p>
-        <div id="movil-github-estado" class="mt-3"></div>
+        <div id="movil-github-estado" class="mt-2"></div>
         <div class="field mt-3">
           <label class="field__label" for="github-token">Token personal (PAT) con permiso <span class="mono">repo</span></label>
           <input class="input mono" id="github-token" type="password" placeholder="ghp_… o github_pat_…" autocomplete="off" spellcheck="false">
@@ -1235,6 +1272,28 @@
         <div class="btn-row mt-2">
           <button class="btn btn--sm btn--primary" id="btn-github-guardar">Verificar y guardar</button>
           <button class="btn btn--sm" id="btn-github-verificar">Comprobar</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- MEDIDO (2026-12-01): el jefe tenía la credencial de Google en un
+             `application_default_credentials.json` y no había forma de
+             meterla sin renewing el flujo del navegador. -->
+        <div id="movil-importar" class="hidden">
+          <div class="row row--between">
+            <span class="chip chip--accent">Importar</span>
+            <button class="btn btn--sm btn--ghost" id="btn-cred-importar-cerrar">Cerrar</button>
+          </div>
+          <div class="field mt-2">
+            <label class="field__label" for="cred-importar">Pega la credencial (o elige el fichero)</label>
+            <textarea class="textarea mono" id="cred-importar" rows="5" spellcheck="false" placeholder='{"type":"authorized_user","client_id":"…","client_secret":"…","refresh_token":"…"}'></textarea>
+            <span class="field__hint">Se acepta el <span class="mono">application_default_credentials.json</span> de Google (con <span class="mono">refresh_token</span>), el <span class="mono">{"installed":{…}}</span> del cliente OAuth, o un token de GitHub (suelto o dentro de un JSON). Antes de guardar, se verifica contra la API: si no vale, no se escribe nada.</span>
+          </div>
+          <input type="file" id="cred-importar-fichero" class="input input--sm mt-2" accept=".json,.txt,application/json,text/plain">
+          <div class="btn-row mt-2">
+            <button class="btn btn--sm btn--primary" id="btn-cred-importar">Importar y verificar</button>
+          </div>
+          <div id="movil-importar-resultado" class="mt-2"></div>
         </div>
       </div>
 
@@ -1528,8 +1587,8 @@ function cfgRender(v, prefijo, editados, out) {
 
 async function loadStack() {
   const r = await Promise.all([
-    apiCall("/api/v2/stack", () => fetch("/api/v2/stack", { cache: "no-store", headers: authHeaders() })),
-    apiCall("/api/v2/diagnostico", () => fetch("/api/v2/diagnostico", { cache: "no-store", headers: authHeaders() }))
+    apiGet("/api/v2/stack", 3000, () => fetch("/api/v2/stack", { cache: "no-store", headers: authHeaders() })),
+    apiGet("/api/v2/diagnostico", 3000, () => fetch("/api/v2/diagnostico", { cache: "no-store", headers: authHeaders() }))
   ]);
   const stack = r[0] || {}, diag = r[1] || {};
   const ficheros = stack.ficheros || [];
@@ -1587,7 +1646,7 @@ async function diagnosticoPublicar() {
 async function loadConfig() {
   // El stack y el diagnostico van en paralelo: no bloquean la vista.
   loadStack();
-  const data = await apiCall("/api/v2/config", () => fetch("/api/v2/config", { cache: "no-store", headers: authHeaders() }));
+  const data = await apiGet("/api/v2/config", 3000, () => fetch("/api/v2/config", { cache: "no-store", headers: authHeaders() }));
   const out = [];
   (data.secciones || []).forEach(function (sec) {
     out.push('<div class="cfg__sec">' + esc(sec) + "</div>");
@@ -1679,7 +1738,7 @@ const CHAT_CHIPS = [
 ];
 
 async function chatCargarModelos() {
-  const d = await apiCall("/api/v2/llm", () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
+  const d = await apiGet("/api/v2/llm", 3000, () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
   const sel = $("#chat-model");
   const modelos = [];
   const prov = (d.proveedores || d.providers || []);
@@ -2015,6 +2074,79 @@ async function ensureSession() {
  *  · el error nombra el endpoint y el código: el usuario tiene que saber QUÉ
  *    falló, no ver un "HTTP 403" genérico.
  */
+/* ═══════════════════════════════════════════════════════════════════════════
+   LECTURAS COMPARTIDAS: caché + coalescencia (MEDIDO 2026-12-01)
+   ═══════════════════════════════════════════════════════════════════════════
+   Al recorrer TODAS las vistas con un navegador real se midió esto:
+     · 42 rutas distintas pedidas al daemon,
+     · `/api/v2/logs` 9 veces, `/api/v2/instrumentacion` 7, `/api/v2/dashboard` 5.
+   O sea: varias vistas piden lo MISMO una y otra vez.  En un móvil eso es
+   latencia y batería de sobra, y en un daemon lento se nota más.
+
+   Aquí hay DOS mecanismos, distintos:
+     · COALESCENCIA: si dos pintados piden la misma ruta A LA VEZ, sale UNA
+       sola petición (el segundo espera a la primera).  Gratis y siempre bien.
+     · CACHÉ: la misma ruta dentro de `ttl` ms devuelve lo ya vine (sin ir al
+       servidor).  Sólo para lecturas con TTL explícito; por defecto NO hay
+       caché (ttl = 0) ⇒ el comportamiento no cambia hasta que se pide.
+
+   Las escrituras (POST) NUNCA se cachean y además vacían la caché: si se
+   acaba de cambiar algo, la siguiente lectura tiene que ir al daemon.
+   ────────────────────────────────────────────────────────────────────────── */
+const lectCache = new Map();   // ruta -> {t, cuerpo} | {t:0, promesa}
+
+/** Vacía la caché de lecturas (se llama tras cualquier escritura). */
+function cacheInvalida() {
+  lectCache.clear();
+}
+
+/**
+ * Una lectura con caché y coalescencia.
+ *
+ * @param path   la ruta (es la clave de caché: incluye el query string)
+ * @param ttl    milisegundos de validez (0 = sin caché, sólo coalescencia)
+ * @param fn     la llamada real (apiCall la envuelve)
+ */
+async function apiGet(path, ttl, fn) {
+  const ahora = Date.now();
+  const hit = lectCache.get(path);
+  if (hit) {
+    // En curso: se espera a esa misma petición (no se duplica).
+    if (hit.promesa) return hit.promesa;
+    if (ttl > 0 && ahora - hit.t < ttl) return hit.cuerpo;
+  }
+  const p = apiCall(path, fn).then(
+    function (cuerpo) {
+      lectCache.set(path, { t: Date.now(), cuerpo: cuerpo });
+      return cuerpo;
+    },
+    function (e) {
+      lectCache.delete(path);
+      throw e;
+    }
+  );
+  // Marcada como "en curso" hasta que resuelva (coalescencia).
+  lectCache.set(path, { t: 0, promesa: p });
+  return p;
+}
+
+/* MEDIDO (2026-12-01): cualquier ESCRITURA vacía la caché de lecturas (si
+   no, un interruptor recién movido se vería "old" hasta que expirase el TTL).
+   Se envuelve `fetch` una sola vez, así que TODO POST queda cubierto (y los
+   que se añadan en el futuro, también).  Va aquí, después de `lectCache`,
+   para no tocar la zona temporal muerta de `const`. */
+(function () {
+  const original = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    const metodo = String((init && init.method) || "GET").toUpperCase();
+    const p = original(input, init);
+    if (metodo !== "GET") {
+      p.then(function () { cacheInvalida(); }, function () { /* falló: se queda */ });
+    }
+    return p;
+  };
+})();
+
 async function apiCall(path, fn) {
   let res = await fn();
   // MEDIDO (2026-11-23): el daemon reinició (build nuevo) ⇒ el token de
@@ -2052,6 +2184,26 @@ async function apiCall(path, fn) {
 /** ¿Hay ya una sesión (token embebido o canjeado)? */
 function hasSession() {
   return !!(state.token || (window.MEGADAEMON_TOKEN && window.MEGADAEMON_TOKEN.length >= 16));
+}
+
+/**
+ * El mensaje de un fallo del daemon, con el caso "el daemon es viejo".
+ *
+ * MEDIDO (2026-12-01): el supervisor actualiza el HTML en el móvil SIN
+ * recompilar el binario (`cockpit_server::v2_html_path`) ⇒ puede haber una
+ * interfaz más nueva que el daemon.  Entonces el daemon responde
+ * "accion desconocida" y la UI pintaba un «falló» sin más: el jefe veía
+ * "falla en todo" sin saber por qué.  Ahora se dice exactamente qué pasa y
+ * qué hacer.
+ */
+function mensajeDaemon(res, accion) {
+  if (!res) return "sin respuesta del daemon";
+  const err = String(res.error || "");
+  if (err === "accion_desconocida" || err.indexOf("accion desconocida") >= 0) {
+    return "Este daemon NO conoce «" + (accion || "esa acción") + "»: es un build viejo. "
+      + "Reinstala el binario en el móvil (md-rescate.sh) y recarga la página.";
+  }
+  return res.motivo || err || "falló";
 }
 
 /* ── Toasts ─────────────────────────────────────────────────────────────── */
@@ -2218,7 +2370,7 @@ function paintHeader(data) {
    VISTA 1 · RESUMEN
    ═══════════════════════════════════════════════════════════════════════════ */
 async function loadResumen() {
-  const d = await apiCall("/api/v2/dashboard", () => fetch("/api/v2/dashboard", { cache: "no-store", headers: authHeaders() }));
+  const d = await apiGet("/api/v2/dashboard", 2500, () => fetch("/api/v2/dashboard", { cache: "no-store", headers: authHeaders() }));
   state.data.resumen = d;
   paintHeader(d);
 
@@ -2226,8 +2378,8 @@ async function loadResumen() {
   // no sólo cascos vacíos (el usuario: «es un caserón y faltan muchas
   // cosas»).  Van en paralelo: no bloquean la vista.
   Promise.all([
-    apiCall("/api/v2/instrumentacion", () => fetch("/api/v2/instrumentacion", { cache: "no-store", headers: authHeaders() })),
-    apiCall("/api/v2/logs?fuente=daemon&lineas=40", () => fetch("/api/v2/logs?fuente=daemon&lineas=40", { cache: "no-store", headers: authHeaders() }))
+    apiGet("/api/v2/instrumentacion", 2000, () => fetch("/api/v2/instrumentacion", { cache: "no-store", headers: authHeaders() })),
+    apiGet("/api/v2/logs?fuente=daemon&lineas=40", 2000, () => fetch("/api/v2/logs?fuente=daemon&lineas=40", { cache: "no-store", headers: authHeaders() }))
   ]).then(function (r) {
     const inst = r[0], logs = r[1];
     const chips = [
@@ -2950,7 +3102,7 @@ async function adminSyncStatus() {
    VISTA 4 · AGENTE
    ═══════════════════════════════════════════════════════════════════════════ */
 async function loadAgente() {
-  const d = await apiCall("/api/v2/llm", () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
+  const d = await apiGet("/api/v2/llm", 3000, () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
   state.data.llm = d;
 
   const routing = d.routing || {};
@@ -3173,6 +3325,198 @@ function paintInstrumentacion(inst) {
               inst.endpoint_local.estado.gate.parcheado) ? "parcheado" : "regenerado por la app")) + "</dd>" +
     "<dt>Config</dt><dd class='mono small'>" + esc(JSON.stringify(cfg)) + "</dd></dl>";
   el.innerHTML = html;
+  // MEDIDO (2026-12-01): los interruptores por pieza, los modos y los
+  // ajustes (antes no existían: sólo "Aplicar"/"Restaurar" sobre todo).
+  pintarModosAgy(inst);
+  pintarPiezasAgy(inst);
+  pintarKnobsAgy(inst);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PIEZAS, MODOS Y AJUSTES (2026-12-01).
+
+   El problema (queja del jefe): "las funciones no se desactivan ni activan
+   bien... mala granularidad, modos predeterminados, eficacia al activar y
+   desactivar, mayor configurabilidad y datos por defecto".
+
+   Antes había DOS botones ("Aplicar" y "Restaurar") que actuaban sobre TODO,
+   y "Restaurar" no tocaba la política: el ciclo automático volvía a aplicar
+   lo que el jefe acababa de apagar (y el estado que se veía era el de la
+   última aplicación, no el de ahora).
+
+   Ahora cada pieza lleva DOS cosas:
+     · el INTERRUPTOR = la política (lo que se quiere),
+     · la ETIQUETA = el estado real (lo que hay ahora en el móvil).
+   Y los MODOS son los paquetes de valores por defecto.
+   ═══════════════════════════════════════════════════════════════════════════ */
+function estadoPieza(e) {
+  if (e === "aplicado") return ["badge--accent", "aplicado"];
+  if (e === "sin_aplicar") return ["badge--warn", "sin aplicar"];
+  if (e === "omitido") return ["", "apagado"];
+  if (e === "se_aplica_en_el_ciclo") return ["badge--info", "en el ciclo"];
+  if (e === "fallo") return ["badge--danger", "fallo"];
+  return ["", e || "—"];
+}
+
+function pintarPiezasAgy(inst) {
+  const cont = $("#agy-piezas");
+  if (!cont) return;
+  const ps = (inst && inst.piezas) || [];
+  if (!ps.length) {
+    cont.innerHTML = '<div class="empty"><div class="empty__title">Sin piezas</div><div class="empty__reason">El daemon todavía no ha dicho qué se puede activar.</div></div>';
+    return;
+  }
+  cont.innerHTML = '<div class="stack">' + ps.map(function (p) {
+    const st = estadoPieza(p.estado);
+    const det = p.detalle && typeof p.detalle === "object" ? JSON.stringify(p.detalle) : (p.detalle || "");
+    return '<div class="card card--inset">' +
+      '<div class="row row--between">' +
+        '<div class="grow"><div class="strong">' + esc(p.titulo) + "</div>" +
+        '<div class="small muted">' + esc(p.que) + "</div></div>" +
+        '<div class="row" style="gap:var(--sp-2);align-items:center;">' +
+          '<span class="badge ' + st[0] + '">' + esc(st[1]) + "</span>" +
+          '<label class="switch" title="' + (p.politica ? "desactivar" : "activar") + ' esta pieza">' +
+            '<input type="checkbox" class="toggle" data-pieza="' + esc(p.pieza) + '"' + (p.politica ? " checked" : "") + ">" +
+          "</label>" +
+        "</div>" +
+      "</div>" +
+      (det ? '<div class="small muted mono mt-2" style="word-break:break-word">' + esc(String(det).slice(0, 260)) + "</div>" : "") +
+    "</div>";
+  }).join("") + "</div>";
+  cont.querySelectorAll("input.toggle").forEach(function (el) {
+    el.addEventListener("change", function () {
+      agyConmutar(el.getAttribute("data-pieza"), el.checked);
+    });
+  });
+}
+
+function pintarModosAgy(inst) {
+  const cont = $("#agy-modos");
+  if (!cont) return;
+  const ms = (inst && inst.modos) || [];
+  if (!ms.length) { cont.innerHTML = ""; return; }
+  cont.innerHTML = ms.map(function (m) {
+    return '<button class="btn btn--sm btn--ghost" data-modo="' + esc(m.id) + '" title="' + esc(m.que) + '">' + esc(m.titulo) + "</button>";
+  }).join("");
+  cont.querySelectorAll("[data-modo]").forEach(function (el) {
+    el.addEventListener("click", function () { agyModo(el.getAttribute("data-modo")); });
+  });
+}
+
+function pintarKnobsAgy(inst) {
+  const cont = $("#agy-knobs");
+  if (!cont) return;
+  const k = (inst && inst.knobs) || {};
+  const sel = function(idSel, valor, ops) {
+    return '<select class="input input--sm" id="' + idSel + '">' + ops.map(function (o) {
+      return '<option value="' + esc(o[0]) + '"' + (o[0] === valor ? " selected" : "") + ">" + esc(o[1]) + "</option>";
+    }).join("") + "</select>";
+  };
+  const chk = function(idChk, valor, etiqueta) {
+    return '<label class="row small" style="gap:var(--sp-2);"><input type="checkbox" class="toggle" id="' + idChk + '"' + (valor ? " checked" : "") + "> " + esc(etiqueta) + "</label>";
+  };
+  const ocultar = (k.ocultar || []).join(", ");
+  const reescribir = (k.reescribir || []).map(function (r) { return r.clave + "=" + r.valor; }).join("\n");
+  cont.innerHTML =
+    '<div class="grid grid--wide">' +
+      '<div class="field"><label class="field__label" for="knob-modo-so">Modo del .so</label>' +
+        sel("knob-modo-so", k.modo_so || "falso", [["falso", "falso — el daemon posee el original"], ["in situ", "in situ — parche en el sitio"], ["ninguno", "ninguno — no se toca"]]) +
+        '<span class="field__hint">«falso» es el modo por defecto: el binario original queda en poder del daemon (se puede restaurar).</span></div>' +
+      '<div class="field"><label class="field__label" for="knob-intervalo">Cada cuánto se aplica (s)</label>' +
+        '<input class="input input--sm" id="knob-intervalo" type="number" min="15" max="3600" value="' + esc(String(k.intervalo_s || 60)) + '">' +
+        '<span class="field__hint">El ciclo automático comprueba y repara. Mínimo 15 s.</span></div>' +
+    "</div>" +
+    '<div class="field mt-2"><label class="field__label" for="knob-ocultar">Conversaciones a ocultar (ids, separados por coma)</label>' +
+      '<input class="input input--sm" id="knob-ocultar" value="' + esc(ocultar) + '" placeholder="(ninguna)">' +
+      '<span class="field__hint">Sólo se usa si el MITM de la DB está activado.</span></div>' +
+    '<div class="field mt-2"><label class="field__label" for="knob-reescribir">Reescribir (id=valor, uno por línea)</label>' +
+      '<textarea class="textarea mono" id="knob-reescribir" rows="3" spellcheck="false">' + esc(reescribir) + "</textarea></div>" +
+    '<div class="row mt-3" style="gap:var(--sp-4);flex-wrap:wrap;">' +
+      chk("knob-reiniciar-app", k.reiniciar_app, "reiniciar la app tras parchar") +
+      chk("knob-relanzar-ls", k.relanzar_ls, "relanzar el language server") +
+      chk("knob-automatica", k.automatica, "ciclo automático") +
+    "</div>" +
+    '<div class="btn-row mt-3"><button class="btn btn--sm btn--primary" id="btn-knob-guardar">Guardar ajustes</button></div>';
+  const b = $("#btn-knob-guardar");
+  if (b) b.addEventListener("click", agyGuardarKnobs);
+}
+
+/** Activa o desactiva UNA pieza (y guarda la política). */
+async function agyConmutar(pieza, activar) {
+  const ok = await confirmModal(
+    (activar ? "Activar" : "Desactivar") + " esta pieza",
+    activar
+      ? "<p>Se aplica <strong>sólo</strong> esta pieza: las demás no se tocan. Y la decisión se guarda, así que el ciclo automático la respeta.</p>"
+      : "<p>Se deshace <strong>sólo</strong> esta pieza y se apaga en la configuración (si el ciclo automático la volvía a aplicar, ése era el problema).</p>",
+    "Aplicar");
+  if (!ok) {
+    // El interruptor se ha movido: se vuelve a pintar como estaba.
+    pintarPiezasAgy(state.data.instrumentacion);
+    return;
+  }
+  const res = await apiCall("/api/v2/instrumentacion", function () {
+    return fetch("/api/v2/instrumentacion", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ accion: "pieza", pieza: pieza, activar: activar, confirmar: true })
+    });
+  });
+  toast(res && res.ok === false ? "error" : "ok", "Pieza " + pieza,
+    res && res.ok === false ? mensajeDaemon(res, "activar/desactivar una pieza") : (activar ? "activada" : "desactivada"));
+  await loadAntigravity();
+}
+
+/** Aplica un MODO (los valores por defecto). */
+async function agyModo(modo) {
+  const ok = await confirmModal(
+    "Aplicar el modo «" + modo + "»",
+    "<p>Se pone la configuración a los valores de ese modo y se aplica <strong>sólo</strong> lo que cambia (lo que ya está bien no se toca).</p>",
+    "Aplicar");
+  if (!ok) return;
+  const res = await apiCall("/api/v2/instrumentacion", function () {
+    return fetch("/api/v2/instrumentacion", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ accion: "modo", modo: modo, confirmar: true })
+    });
+  });
+  toast(res && res.ok === false ? "error" : "ok", "Modo " + modo,
+    res && res.ok === false ? mensajeDaemon(res, "aplicar un modo") : "aplicado");
+  await loadAntigravity();
+}
+
+/** Guarda los ajustes finos. */
+async function agyGuardarKnobs() {
+  const g = function(id) { const e = $(id); return e ? e.value : ""; };
+  const c = function(id) { const e = $(id); return e ? e.checked : false; };
+  const ocultar = g("knob-ocultar").split(",").map(function (s) { return s.trim(); })
+    .filter(function (s) { return s.length > 0; });
+  const reescribir = g("knob-reescribir").split("\n").map(function (l) {
+    const i = l.indexOf("=");
+    if (i < 0) return null;
+    return { clave: l.slice(0, i).trim(), valor: l.slice(i + 1).trim() };
+  }).filter(Boolean);
+  const res = await apiCall("/api/v2/instrumentacion", function () {
+    return fetch("/api/v2/instrumentacion", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        accion: "config",
+        config: {
+          modo_so: g("knob-modo-so"),
+          intervalo_s: parseInt(g("knob-intervalo"), 10) || 60,
+          ocultar: ocultar,
+          reescribir: reescribir,
+          reiniciar_app: c("knob-reiniciar-app"),
+          relanzar_ls: c("knob-relanzar-ls"),
+          automatica: c("knob-automatica")
+        }
+      })
+    });
+  });
+  toast(res && res.ok === false ? "error" : "ok", "Ajustes",
+    res && res.ok === false ? mensajeDaemon(res, "guardar los ajustes") : "guardados");
+  await loadAntigravity();
 }
 
 /** Aplica (o restaura) la instrumentación. */
@@ -3360,7 +3704,7 @@ async function loadAntigravity() {
   // pinta un esqueleto de inmediato y las llamadas van EN PARALELO.
   const esq = $("#agy-instrumentacion");
   if (esq && !esq.innerHTML.trim()) esq.innerHTML = '<div class="notice"><div>cargando estado de la instrumentación…</div></div>';
-  const inst = await apiCall("/api/v2/instrumentacion", () => fetch("/api/v2/instrumentacion", { cache: "no-store", headers: authHeaders() }))
+  const inst = await apiGet("/api/v2/instrumentacion", 2000, () => fetch("/api/v2/instrumentacion", { cache: "no-store", headers: authHeaders() }))
     .catch(function (e) {
       const el = $("#agy-instrumentacion");
       if (el) el.innerHTML = '<div class="notice notice--danger"><div>' + esc(String(e && e.message || e)) + "</div></div>";
@@ -4279,8 +4623,8 @@ function paintDevlog(dv) {
 
 async function loadSistema() {
   const [loop, routes, sys, quota, inv, dv] = await Promise.all([
-    apiCall("/api/v2/agentic", () => fetch("/api/v2/agentic", { cache: "no-store", headers: authHeaders() })),
-    apiCall("/api/v2/routes", () => fetch("/api/v2/routes", { cache: "no-store", headers: authHeaders() })),
+    apiGet("/api/v2/agentic", 3000, () => fetch("/api/v2/agentic", { cache: "no-store", headers: authHeaders() })),
+    apiGet("/api/v2/routes", 5000, () => fetch("/api/v2/routes", { cache: "no-store", headers: authHeaders() })),
     apiCall("/api/v2/system", () => fetch("/api/v2/system", { cache: "no-store", headers: authHeaders() })),
     apiCall("/api/v2/quota", () => fetch("/api/v2/quota", { cache: "no-store", headers: authHeaders() })),
     apiCall("/api/v2/inventario", () => fetch("/api/v2/inventario", { cache: "no-store", headers: authHeaders() })),
@@ -4684,20 +5028,30 @@ function estadoBadge(estado) {
   return ["", estado || "—"];
 }
 
+/** La credencial, en plan legible: de QUIÉN es, su huella y qué hacer.
+ *  MEDIDO (2026-12-01): esto era un <dl> con las claves en minúsculas
+ *  (estado, sha16, fichero, motivo) ⇒ ilegible en un móvil. */
 function kvCredencial(v) {
-  const filas = [];
-  const anota = (k, val) => {
-    if (val === undefined || val === null || val === "") return;
-    filas.push("<dt>" + esc(k) + "</dt><dd>" + esc(val) + "</dd>");
-  };
-  anota("estado", v.estado);
-  anota("sha16", v.sha16);
-  anota("fichero", v.ruta);
-  anota("motivo", v.motivo);
-  if (v.formato) anota("formato", v.formato);
-  if (v.verificado_ts) anota("verificado", new Date(Number(v.verificado_ts) * 1000).toLocaleString());
-  if (!filas.length) return '<div class="empty"><div class="empty__title">Sin datos</div><div class="empty__reason">El daemon no ha dicho nada de esta credencial.</div></div>';
-  return '<dl class="kv">' + filas.join("") + "</dl>";
+  if (!v || !Object.keys(v).length) {
+    return '<div class="empty"><div class="empty__title">Sin datos</div><div class="empty__reason">El daemon todavía no ha dicho nada de esta credencial.</div></div>';
+  }
+  const chips = [];
+  if (v.cuenta) chips.push('<span class="chip chip--info">' + esc(v.cuenta) + "</span>");
+  if (v.sha16) chips.push('<span class="chip chip--ghost mono">sha16 ' + esc(v.sha16) + "</span>");
+  if (v.verificado_ts) {
+    chips.push('<span class="chip chip--ghost">verificada ' +
+      esc(new Date(Number(v.verificado_ts) * 1000).toLocaleString()) + "</span>");
+  }
+  if (v.formato) chips.push('<span class="chip chip--warn">' + esc(v.formato) + "</span>");
+  let html = "";
+  if (chips.length) {
+    html += '<div class="row" style="gap:var(--sp-2);flex-wrap:wrap;">' + chips.join("") + "</div>";
+  }
+  if (v.motivo) html += '<p class="small muted mt-2">' + esc(v.motivo) + "</p>";
+  if (v.ruta) {
+    html += '<div class="small muted mono mt-2" style="word-break:break-all">' + esc(v.ruta) + "</div>";
+  }
+  return html;
 }
 
 function pintarCredenciales(c) {
@@ -4715,10 +5069,81 @@ function pintarCredenciales(c) {
     gb.className = "badge " + cls[0];
     gb.textContent = cls[1];
   }
+  const dc = $("#movil-drive-cuenta");
+  if (dc) dc.textContent = drive.cuenta || "";
+  const gc = $("#movil-github-cuenta");
+  if (gc) gc.textContent = gh.cuenta || "";
   const de = $("#movil-drive-estado");
   if (de) de.innerHTML = kvCredencial(drive);
   const ge = $("#movil-github-estado");
   if (ge) ge.innerHTML = kvCredencial(gh);
+}
+
+/** Abre (o cierra) la caja de importar una credencial. */
+function credencialesImportarAbrir() {
+  const caja = $("#movil-importar");
+  if (!caja) return;
+  caja.classList.toggle("hidden");
+  if (!caja.classList.contains("hidden")) {
+    const t = $("#cred-importar");
+    if (t) t.focus();
+  }
+}
+
+/** Importa la credencial pegada (o la del fichero elegido).
+ *
+ * MEDIDO (2026-12-01): el jefe tenía el `application_default_credentials.json`
+ * de Google y no había forma de meterlo sin renewing el flujo del navegador.
+ * El daemon lo VERIFICA contra la API antes de plantarlo: si no vale, no se
+ * escribe nada y aquí se dice por qué. */
+async function credencialesImportar() {
+  const ta = $("#cred-importar");
+  const fi = $("#cred-importar-fichero");
+  const salida = $("#movil-importar-resultado");
+  let contenido = ta && ta.value ? ta.value.trim() : "";
+  if (!contenido && fi && fi.files && fi.files[0]) {
+    try {
+      contenido = await fi.files[0].text();
+      if (ta) ta.value = contenido;
+    } catch (e) {
+      contenido = "";
+    }
+  }
+  if (!contenido) {
+    if (salida) {
+      salida.innerHTML = '<div class="notice notice--warn"><div>Pega el JSON de la credencial o elige el fichero.</div></div>';
+    }
+    return;
+  }
+  const res = await apiCall("/api/credenciales", function () {
+    return fetch("/api/credenciales", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ accion: "importar", contenido: contenido })
+    });
+  });
+  const ok = res && res.ok;
+  if (salida) {
+    salida.innerHTML = ok
+      ? '<div class="notice notice--accent"><div><div class="notice__title">Importada y verificada</div><div>' +
+        esc(res.motivo || "") + "</div></div></div>"
+      : '<div class="notice notice--danger"><div><div class="notice__title">No se ha importado nada</div><div>' +
+        esc(mensajeDaemon(res, "importar la credencial")) + "</div></div></div>";
+  }
+  toast(ok ? "ok" : "error", "Importar credencial",
+    ok ? (res.cuenta || res.motivo || "verificada") : mensajeDaemon(res, "importar la credencial"));
+  if (ok) {
+    // El secreto no se queda en el DOM.
+    if (ta) ta.value = "";
+    if (fi) fi.value = "";
+    const caja = $("#movil-importar");
+    if (caja) caja.classList.add("hidden");
+    try {
+      const creds = await movilCredenciales();
+      pintarCredenciales(creds);
+      pintarPendientes(creds, null);
+    } catch (e) { /* ya avisa el toast */ }
+  }
 }
 
 /** Los problemas de verdad, con su arreglo. */
@@ -4733,7 +5158,7 @@ function pintarPendientes(creds, resc) {
       pend.push({
         titulo: "Google Drive: " + (d.motivo || d.estado || "sin verificar"),
         como: d.estado === "revocada"
-          ? "Pulsa «Obtener URL de autorización», ábrela, aprueba y pega el código."
+          ? "Pulsa «Importar un JSON…» y pega el application_default_credentials.json de la cuenta, o «Autorizar en el navegador»."
           : "Pulsa «Comprobar» para saber si Google la acepta."
       });
     }
@@ -5232,6 +5657,12 @@ function bindEvents() {
       if (caja && caja.innerHTML.trim()) driveAutorizar();
     });
   }
+  // MEDIDO (2026-12-01): importar la credencial (el
+  // `application_default_credentials.json` del jefe) sin rehacer el flujo
+  // del navegador: el daemon lo verifica contra la API antes de plantarlo.
+  btnMovil("#btn-drive-importar", credencialesImportarAbrir);
+  btnMovil("#btn-cred-importar", credencialesImportar);
+  btnMovil("#btn-cred-importar-cerrar", credencialesImportarAbrir);
   btnMovil("#btn-github-guardar", githubGuardar);
   btnMovil("#btn-github-verificar", credencialesVerificar);
   btnMovil("#btn-rescate-lanzar", rescateLanzar);

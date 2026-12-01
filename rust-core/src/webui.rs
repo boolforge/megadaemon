@@ -5225,7 +5225,20 @@ pub fn quota_view() -> Value {
 
 /// **Instrumentación AGY**: estado vivo de cada pieza.
 pub fn instrumentacion_view() -> Value {
-    crate::instrumentacion_agy::estado()
+    let est = crate::instrumentacion_agy::estado();
+    let piezas = crate::instrumentacion_agy::piezas_lista(&est);
+    let modos = crate::instrumentacion_agy::modos();
+    let knobs = crate::instrumentacion_agy::knobs();
+    let mut v = est;
+    if let Some(o) = v.as_object_mut() {
+        // MEDIDO (2026-12-01): el estado a secas no decía qué piezas se
+        // pueden activar UNA A UNA (ni los modos ni los ajustes) ⇒ la UI
+        // tenía que adivinarlo.
+        o.insert("piezas".to_string(), json!(piezas));
+        o.insert("modos".to_string(), modos);
+        o.insert("knobs".to_string(), knobs);
+    }
+    v
 }
 
 /// **Instrumentación AGY**: aplica (o restaura) lo que diga la configuración.
@@ -5249,7 +5262,30 @@ pub fn instrumentacion_apply(body: &Value) -> Value {
         "restore" => crate::instrumentacion_agy::dispatch(
             &json!({"accion": "restore", "confirmar": confirmar}),
         ),
-        other => json!({"ok": false, "error": format!("accion desconocida: {other}")}),
+        // MEDIDO (2026-12-01): la UI no tenía forma de actuar sobre UNA pieza
+        // (todo o nada).  Esto es lo que faltaba para que "activar y
+        // desactivar" fuera de verdad granular.
+        "piezas" => crate::instrumentacion_agy::piezas(),
+        "pieza" => {
+            let pieza = body.get("pieza").and_then(|v| v.as_str()).unwrap_or("");
+            let activar = body
+                .get("activar")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            crate::instrumentacion_agy::conmutar(pieza, activar, puerto, confirmar)
+        }
+        "modos" => json!({"ok": true, "modos": crate::instrumentacion_agy::modos()}),
+        "modo" => {
+            let modo = body.get("modo").and_then(|v| v.as_str()).unwrap_or("");
+            crate::instrumentacion_agy::aplicar_modo(modo, puerto, confirmar)
+        }
+        "knobs" => json!({"ok": true, "knobs": crate::instrumentacion_agy::knobs()}),
+        "config" => {
+            let cambios = body.get("config").cloned().unwrap_or(json!({}));
+            crate::instrumentacion_agy::guardar_knobs(&cambios)
+        }
+        other => json!({"ok": false, "error": format!("accion desconocida: {other}"),
+                       "motivo": "acciones: aplicar|plan|restore|piezas|pieza|modos|modo|knobs|config"}),
     }
 }
 
@@ -5615,6 +5651,25 @@ mod tests {
             .join("cockpit_v2.html")
     }
 
+    /// Ruta del HTML de la GUI de Antigravity (`/agy`).
+    ///
+    /// MEDIDO (2026-12-01): esta página NO tenía ni un test (la validación de
+    /// la UI v2 es sobre `cockpit_v2.html`).  Es la que el jefe llama "la gui
+    /// web de Antigravity", así que es la que más importa validar.
+    fn ui_agy_path() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("web")
+            .join("cockpit_antigravity.html")
+    }
+
+    /// Texto de la GUI de Antigravity (embebido en el binario como respaldo).
+    const UI_AGY_FALLBACK: &str = include_str!("../../web/cockpit_antigravity.html");
+
+    fn ui_agy_source() -> String {
+        fs::read_to_string(ui_agy_path()).unwrap_or_else(|_| UI_AGY_FALLBACK.to_string())
+    }
+
     /// Texto de la UI v2 (embebido en el binario como respaldo).
     const UI_FALLBACK: &str = include_str!("../../web/cockpit_v2.html");
 
@@ -5869,6 +5924,128 @@ mod tests {
             );
             vistos.push(id);
         }
+    }
+
+    /// MEDIDO (2026-12-01): la UI tiene que poder IMPORTAR credenciales (el
+    /// jefe tiene un `application_default_credentials.json`) y la
+    /// instrumentación de Antigravity tiene que tener un interruptor por
+    /// pieza (la "granularidad" que faltaba), los MODOS y los ajustes.
+    #[test]
+    fn la_ui_importa_credenciales_y_tiene_un_interruptor_por_pieza() {
+        let html = ui_source();
+        assert!(
+            html.contains("accion: \"importar\""),
+            "la UI no llama a la importación de credenciales"
+        );
+        assert!(
+            html.contains("id=\"movil-importar\""),
+            "no hay caja de importar"
+        );
+        assert!(
+            html.contains("id=\"agy-piezas\""),
+            "no hay interruptores por pieza en la instrumentación"
+        );
+        assert!(
+            html.contains("accion: \"pieza\""),
+            "la UI no conmuta una pieza suelta"
+        );
+        assert!(html.contains("accion: \"modo\""), "la UI no aplica modos");
+        assert!(html.contains("id=\"agy-modos\""), "no hay los modos");
+        assert!(
+            html.contains("id=\"agy-knobs\""),
+            "no hay los ajustes finos"
+        );
+    }
+
+    /// La GUI de Antigravity (`/agy`) tiene lo mismo: sin ids repetidos, sin
+    /// rutas inexistentes y CON la granularidad que pedía el jefe.
+    ///
+    /// MEDIDO (2026-12-01): esta página no tenía NI UN test (la validación de
+    /// la UI era sólo sobre `cockpit_v2.html`), así que "funcionaba" sin que
+    /// nadie lo comprobara.
+    #[test]
+    fn la_gui_de_antigravity_no_tiene_ids_duplicados() {
+        let html = ui_agy_source();
+        let mut ids: Vec<&str> = vec![];
+        let mut resto = html.as_str();
+        while let Some(i) = resto.find(" id=\"") {
+            let after = &resto[i + " id=\"".len()..];
+            let end = after.find('"').unwrap_or(0);
+            ids.push(&after[..end]);
+            resto = &after[end..];
+        }
+        assert!(!ids.is_empty(), "la GUI de Antigravity no tiene ningún id");
+        let mut vistos: Vec<&str> = vec![];
+        for id in ids {
+            assert!(
+                !vistos.contains(&id),
+                "el id «{}» está repetido en la GUI de Antigravity",
+                id
+            );
+            vistos.push(id);
+        }
+    }
+
+    /// La GUI de Antigravity sólo llama a rutas que existen de verdad.
+    #[test]
+    fn la_gui_de_antigravity_no_llama_a_rutas_inexistentes() {
+        let html = ui_agy_source();
+        let v2: Vec<String> = api_v2_routes()
+            .into_iter()
+            .map(|(_, p)| p.to_string())
+            .collect();
+        let v1 = v1_server_paths();
+        for literal in ui_api_literals(&html) {
+            if v2.contains(&literal) || v1.contains(&literal) {
+                continue;
+            }
+            if matches!(
+                literal.as_str(),
+                "/api/health" | "/api/metrics" | "/api/ping" | "/api/session/exchange"
+            ) {
+                continue;
+            }
+            panic!(
+                "la GUI de Antigravity llama a una ruta que no existe: {}",
+                literal
+            );
+        }
+    }
+
+    /// La granularidad que pedía el jefe, en la página que él usa.
+    #[test]
+    fn la_gui_de_antigravity_tiene_interruptores_modos_y_ajustes() {
+        let html = ui_agy_source();
+        assert!(
+            html.contains("id=\"instPiezas\""),
+            "no hay interruptores por pieza en /agy"
+        );
+        assert!(
+            html.contains("id=\"instModos\""),
+            "no hay los modos en /agy"
+        );
+        assert!(
+            html.contains("id=\"instGuardarKnobs\""),
+            "no hay botón de guardar los ajustes en /agy"
+        );
+        assert!(
+            html.contains("accion: \"pieza\""),
+            "/agy no conmuta una pieza suelta"
+        );
+        assert!(html.contains("accion: \"modo\""), "/agy no aplica modos");
+        assert!(
+            html.contains("accion: \"config\""),
+            "/agy no guarda los ajustes finos"
+        );
+        // Y los botones "todo o nada" que NO guardaban la política: fuera.
+        assert!(
+            !html.contains("instHookActivar") && !html.contains("instHookDesactivar"),
+            "los botones viejos de hook siguen en /agy (no guardan la política)"
+        );
+        assert!(
+            !html.contains("instMitmActivar") && !html.contains("instMitmDesactivar"),
+            "los botones viejos de MITM siguen en /agy (no guardan la política)"
+        );
     }
 
     /// Las tools que la UI llama por `callTool("…")` existen en el catálogo MCP.

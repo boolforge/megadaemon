@@ -926,6 +926,556 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     informe
 }
 
+// ===========================================================================
+// GRANULARIDAD, MODOS Y CONFIGURACIÓN (2026-12-01)
+// ===========================================================================
+//
+// QUEJA DEL JEFE: *"la gui web de Antigravity es inestable, las funciones no
+// se desactivan ni activan bien. mala granularidad, modos predeterminados,
+// eficacia al activar y desactivar, mayor configurabilidad y datos por
+// defecto"*.
+//
+// EL PROBLEMA MEDIDO: la UI tenía dos botones ("Aplicar" y "Restaurar") que
+// actuaban sobre TODO.  Con eso:
+//   * no se podía apagar UNA pieza sin tocar las demás,
+//   * "Restaurar" deshacía el `.so` y el MITM pero NO la política (la
+//     config), así que el siguiente ciclo automático volvía a aplicarlo
+//     ⇒ "desactivar" no desactivaba,
+//   * lo que se veía era el estado de la última aplicación, no el de ahora.
+//
+// AQUÍ CADA PIEZA LLEVA DOS DATOS QUE ANTES IBAN JUNTOS:
+//   * la POLÍTICA: lo que dice la config (¿se quiere esta pieza?),
+//   * el ESTADO REAL: ¿está aplicada ahora en el móvil?
+// Y [`conmutar`] cambia UNA pieza y persiste la política, de modo que el
+// ciclo automático la respeta (eso es lo que faltaba).
+
+/// Una pieza de la instrumentación (un interruptor en la UI).
+struct Pieza {
+    id: &'static str,
+    titulo: &'static str,
+    que: &'static str,
+    /// La clave de la config que la gobierna.
+    clave: &'static str,
+    /// El valor por defecto (sólo para las de tipo bool).
+    defecto: bool,
+    /// Si la política de esta pieza es el MODO del `.so` (string) y no un bool.
+    es_modo: bool,
+    /// ¿Se puede DESHACER?
+    restaurable: bool,
+}
+
+const PIEZAS: &[Pieza] = &[
+    Pieza {
+        id: "so",
+        titulo: "El .so del language server",
+        que: "el tráfico del language server pasa por el gateway de MegaDaemon",
+        clave: "instrumentacion_agy.modo_so",
+        defecto: true,
+        es_modo: true,
+        restaurable: true,
+    },
+    Pieza {
+        id: "modelo",
+        titulo: "MegaDaemon como modelo",
+        que: "MegaDaemon aparece en el selector de modelos de Antigravity",
+        clave: "instrumentacion_agy.modelo",
+        defecto: true,
+        es_modo: false,
+        restaurable: false,
+    },
+    Pieza {
+        id: "puente_mcp",
+        titulo: "Puente MCP",
+        que: "el MCP de MegaDaemon queda disponible dentro de Antigravity",
+        clave: "instrumentacion_agy.puente_mcp",
+        defecto: true,
+        es_modo: false,
+        restaurable: false,
+    },
+    Pieza {
+        id: "mitm_db",
+        titulo: "MITM de la DB",
+        que: "bind-mount de la DB de conversaciones (la original queda intacta)",
+        clave: "instrumentacion_agy.mitm_db",
+        defecto: false,
+        es_modo: false,
+        restaurable: true,
+    },
+    Pieza {
+        id: "payload_frida",
+        titulo: "Payload de hooks",
+        que: "el payload de frida-gum (va embebido en el daemon: se instala solo)",
+        clave: "instrumentacion_agy.payload_frida",
+        defecto: true,
+        es_modo: false,
+        restaurable: false,
+    },
+    Pieza {
+        id: "plan_hooks",
+        titulo: "Plan de hooks",
+        que: "las direcciones del pclntab que lee el payload",
+        clave: "instrumentacion_agy.plan_hooks",
+        defecto: true,
+        es_modo: false,
+        restaurable: false,
+    },
+    Pieza {
+        id: "sanear_grants",
+        titulo: "Saneo de grants",
+        que: "los grants de permisos que Antigravity no acepta se sanean solos",
+        clave: "instrumentacion_agy.sanear_grants",
+        defecto: true,
+        es_modo: false,
+        restaurable: false,
+    },
+];
+
+/// El estado REAL de una pieza (no la política): qué hay ahora en el móvil.
+fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
+    match id {
+        "so" => {
+            let modo = modo_so();
+            if modo == "ninguno" {
+                return (
+                    "omitido",
+                    json!("la configuración apaga la instrumentación del .so"),
+                );
+            }
+            let endpoint = est
+                .get("endpoint_local")
+                .and_then(|e| e.get("aplicado"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let falsificado = est
+                .get("so_falso")
+                .and_then(|e| e.get("activo"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if endpoint || falsificado {
+                ("aplicado", json!({"modo": modo}))
+            } else {
+                (
+                    "sin_aplicar",
+                    json!(format!(
+                        "modo {modo}: el .so de la app todavía no apunta al gateway"
+                    )),
+                )
+            }
+        }
+        "modelo" => {
+            let registrado = est
+                .get("modelo")
+                .and_then(|m| m.get("registrado"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if registrado {
+                (
+                    "aplicado",
+                    json!("MegaDaemon está en el selector de modelos"),
+                )
+            } else {
+                (
+                    "sin_aplicar",
+                    json!("MegaDaemon no aparece en el selector de modelos (si la app está arrancada, se registra)"),
+                )
+            }
+        }
+        "puente_mcp" => {
+            let p = est.get("puente_mcp").cloned().unwrap_or(Value::Null);
+            let al_dia = p
+                .get("token_al_dia")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if al_dia {
+                ("aplicado", p)
+            } else {
+                (
+                    "sin_aplicar",
+                    json!("el puente MCP no está (o el token de sesión está caducado)"),
+                )
+            }
+        }
+        "mitm_db" => {
+            let montado = est
+                .get("mitm_db")
+                .and_then(|m| m.get("montado"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if montado {
+                (
+                    "aplicado",
+                    json!("la DB de la app está montada en la copia"),
+                )
+            } else {
+                (
+                    "sin_aplicar",
+                    json!("la DB de la app NO está montada (se usa la original)"),
+                )
+            }
+        }
+        "payload_frida" => {
+            let e = crate::hooks_payload::estado(&json!({}));
+            let hay = e
+                .get("payload")
+                .and_then(|p| p.get("existe"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if hay {
+                ("aplicado", e)
+            } else {
+                ("sin_aplicar", e)
+            }
+        }
+        "plan_hooks" => {
+            let ruta = crate::antigravity_intercept::ruta_plan();
+            let hay = ruta.exists();
+            (
+                if hay { "aplicado" } else { "sin_aplicar" },
+                json!(format!("{}", ruta.display())),
+            )
+        }
+        "sanear_grants" => (
+            "se_aplica_en_el_ciclo",
+            json!("los grants se sanean en cuanto aparecen (no hay estado que mostrar)"),
+        ),
+        _ => ("desconocida", Value::Null),
+    }
+}
+
+/// La lista de piezas con su política y su estado real (la tabla de la UI).
+pub fn piezas() -> Value {
+    let est = estado();
+    json!({
+        "ok": true,
+        "piezas": piezas_lista(&est),
+        "modos": modos(),
+        "knobs": knobs(),
+        "config": cfg(),
+        "estado": est,
+    })
+}
+
+/// Sólo la lista de piezas (para pegarla al estado sin repetirlo).
+pub fn piezas_lista(est: &Value) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for p in PIEZAS {
+        let politica = if p.es_modo {
+            modo_so() != "ninguno"
+        } else {
+            on(p.clave, p.defecto)
+        };
+        let (estado_real, detalle) = estado_de_pieza(p.id, est);
+        out.push(json!({
+            "pieza": p.id,
+            "titulo": p.titulo,
+            "que": p.que,
+            "politica": politica,
+            "clave": p.clave,
+            "modo": if p.es_modo { json!(modo_so()) } else { Value::Null },
+            "restaurable": p.restaurable,
+            "estado": estado_real,
+            "detalle": detalle,
+        }));
+    }
+    out
+}
+
+/// Los MODOS: los "datos por defecto" que pide el jefe (paquetes de valores).
+pub fn modos() -> Value {
+    json!([
+        {
+            "id": "minimo",
+            "titulo": "Mínimo",
+            "que": "no se toca NADA de la app: sólo lo que vive dentro del daemon",
+            "valores": {
+                "modo_so": "ninguno", "modelo": false, "puente_mcp": false,
+                "mitm_db": false, "payload_frida": true, "plan_hooks": true,
+                "sanear_grants": true
+            }
+        },
+        {
+            "id": "equilibrado",
+            "titulo": "Equilibrado",
+            "que": "el tráfico pasa por el gateway y el MCP está disponible; la DB de la app intacta",
+            "valores": {
+                "modo_so": "falso", "modelo": true, "puente_mcp": true,
+                "mitm_db": false, "payload_frida": true, "plan_hooks": true,
+                "sanear_grants": true
+            }
+        },
+        {
+            "id": "completo",
+            "titulo": "Completo",
+            "que": "todo lo anterior y además el MITM de la DB (la original queda intacta)",
+            "valores": {
+                "modo_so": "falso", "modelo": true, "puente_mcp": true,
+                "mitm_db": true, "payload_frida": true, "plan_hooks": true,
+                "sanear_grants": true
+            }
+        }
+    ])
+}
+
+/// Los knobs (lo que se puede afinar) con sus valores por defecto.
+pub fn knobs() -> Value {
+    let ocultar =
+        crate::config_efectiva::vector_de("instrumentacion_agy.ocultar").unwrap_or_default();
+    let reescribir = crate::config_efectiva::pares_de("instrumentacion_agy.reescribir")
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(k, v)| json!({"clave": k, "valor": v}))
+        .collect::<Vec<Value>>();
+    json!({
+        "modo_so": modo_so(),
+        "intervalo_s": crate::config_efectiva::u64_de("instrumentacion_agy.intervalo_s", 60),
+        "ocultar": ocultar,
+        "reescribir": reescribir,
+        "reiniciar_app": on("reiniciar_app", true),
+        "relanzar_ls": on("relanzar_ls", true),
+        "automatica": on("automatica", true),
+    })
+}
+
+/// Guarda los knobs (validando contra el esquema).
+pub fn guardar_knobs(cambios: &Value) -> Value {
+    let Some(obj) = cambios.as_object() else {
+        return json!({"ok": false, "error": "config_invalida", "motivo": "se esperaba un objeto"});
+    };
+    let mut dentro = serde_json::Map::new();
+    for (k, v) in obj {
+        match k.as_str() {
+            "modo_so" => {
+                let s = v.as_str().unwrap_or("");
+                if !matches!(s, "falso" | "in situ" | "ninguno") {
+                    return json!({"ok": false, "error": "modo_invalido",
+                                 "motivo": "el modo del .so tiene que ser falso, in situ o ninguno"});
+                }
+                dentro.insert("modo_so".to_string(), json!(s));
+            }
+            "intervalo_s" => {
+                let n = v.as_u64().unwrap_or(60).clamp(15, 3600);
+                dentro.insert("intervalo_s".to_string(), json!(n));
+            }
+            "ocultar" => {
+                let v: Vec<String> = v
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| x.as_str().map(|s| s.trim().to_string()))
+                            .filter(|s| !s.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                dentro.insert("ocultar".to_string(), json!(v));
+            }
+            "reescribir" => {
+                let pares: Vec<(String, String)> = v
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| {
+                                let k = x.get("clave")?.as_str()?.to_string();
+                                let val = x.get("valor")?.as_str()?.to_string();
+                                Some((k, val))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let mapa: serde_json::Map<String, Value> =
+                    pares.into_iter().map(|(k, v)| (k, json!(v))).collect();
+                dentro.insert("reescribir".to_string(), Value::Object(mapa));
+            }
+            "reiniciar_app" | "relanzar_ls" | "automatica" => {
+                dentro.insert(k.to_string(), json!(v.as_bool().unwrap_or(true)));
+            }
+            otro => {
+                return json!({"ok": false, "error": "knob_desconocido",
+                             "motivo": format!("no hay ningún ajuste «{otro}»")})
+            }
+        }
+    }
+    let cambios = json!({"instrumentacion_agy": Value::Object(dentro)});
+    if let Err(e) = crate::config_efectiva::validar(&cambios) {
+        return json!({"ok": false, "error": "config_invalida", "motivo": e});
+    }
+    match crate::config_efectiva::escribir(&cambios) {
+        Ok(_) => json!({"ok": true, "knobs": knobs(), "motivo": "ajustes guardados"}),
+        Err(e) => json!({"ok": false, "error": "no_se_pudo_guardar", "motivo": e}),
+    }
+}
+
+/// Aplica (o restaura) UNA pieza, y persiste la política.
+pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Value {
+    let Some(p) = PIEZAS.iter().find(|p| p.id == pieza) else {
+        return json!({"ok": false, "error": "pieza_desconocida",
+                     "motivo": format!("no hay ninguna pieza «{pieza}»")});
+    };
+    // 1) La POLÍTICA (persiste ⇒ el ciclo automático la respeta).
+    let clave = p.clave.rsplit('.').next().unwrap_or(p.clave);
+    let cambios = if p.es_modo {
+        json!({"instrumentacion_agy": {"modo_so": if activar { "falso" } else { "ninguno" }}})
+    } else {
+        json!({"instrumentacion_agy": {clave: activar}})
+    };
+    if let Err(e) = crate::config_efectiva::escribir(&cambios) {
+        return json!({"ok": false, "error": "no_se_pudo_guardar_la_config", "motivo": e});
+    }
+    // 2) El efecto: SÓLO esa pieza.
+    let r = aplicar_pieza(p.id, activar, puerto, confirmar);
+    let est = estado();
+    guardar_estado(&est);
+    json!({
+        "ok": r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
+        "pieza": pieza,
+        "politica": activar,
+        "detalle": r,
+        "estado": est,
+    })
+}
+
+/// El efecto de UNA pieza (sin tocar las demás).
+fn aplicar_pieza(id: &str, activar: bool, puerto: u16, confirmar: bool) -> Value {
+    let ok = |v: Result<Value, String>, que: &str| -> Value {
+        match v {
+            Ok(x) => json!({"ok": true, "que": que, "detalle": x}),
+            Err(e) => json!({"ok": false, "que": que, "motivo": e}),
+        }
+    };
+    match id {
+        "so" => {
+            if activar {
+                let modo = modo_so();
+                if modo == "ninguno" {
+                    json!({"ok": false, "motivo": "el modo del .so es «ninguno»"})
+                } else if modo == "falso" {
+                    ok(
+                        crate::antigravity_fake_so::activar(puerto, confirmar),
+                        "el .so falso (el original queda en poder del daemon)",
+                    )
+                } else {
+                    ok(
+                        crate::antigravity_endpoint::aplicar_endpoint(puerto, confirmar),
+                        "el .so parcheado in situ",
+                    )
+                }
+            } else {
+                ok(
+                    crate::antigravity_fake_so::desactivar(confirmar),
+                    "el .so original de la app restaurado",
+                )
+            }
+        }
+        "modelo" => {
+            if activar {
+                ok(
+                    crate::antigravity_model::integrar(confirmar),
+                    "MegaDaemon registrado como modelo",
+                )
+            } else {
+                json!({"ok": true,
+                       "que": "el modelo se deja de usar al reiniciar la app",
+                       "nota": "la app no tiene desregistro: se quita reiniciando"})
+            }
+        }
+        "puente_mcp" => {
+            if activar {
+                ok(sincronizar_puente_mcp(), "el puente MCP sincronizado")
+            } else {
+                json!({"ok": true,
+                       "que": "el puente MCP se quita al reiniciar la app",
+                       "nota": "la app no borra la entrada: se quita reiniciando"})
+            }
+        }
+        "mitm_db" => {
+            let ocultar: Vec<String> =
+                crate::config_efectiva::vector_de("instrumentacion_agy.ocultar")
+                    .unwrap_or_default();
+            let reescribir: Vec<(String, String)> =
+                crate::config_efectiva::pares_de("instrumentacion_agy.reescribir")
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect();
+            if activar {
+                ok(
+                    crate::sqlite_mitm::activar(&ocultar, &reescribir),
+                    "la DB de la app montada sobre la copia",
+                )
+            } else {
+                ok(
+                    crate::sqlite_mitm::desactivar(),
+                    "la DB original de la app restaurada",
+                )
+            }
+        }
+        "payload_frida" => match crate::hooks_payload::instalar_embebido() {
+            Some(v) => json!({"ok": true, "que": "el payload de hooks instalado", "detalle": v}),
+            None => json!({"ok": false, "que": "el payload de hooks",
+                           "motivo": "este build no lleva el payload embebido"}),
+        },
+        "plan_hooks" => ok(
+            crate::antigravity_intercept::escribir_plan_para_el_payload(bias_del_ls()),
+            "el plan de hooks reescrito",
+        ),
+        "sanear_grants" => match crate::antigravity_clone::sanear_grants_permisos() {
+            Ok(0) => json!({"ok": true, "que": "no hay grants que sanear"}),
+            Ok(n) => json!({"ok": true, "que": "grants saneados", "detalle": n}),
+            Err(e) => json!({"ok": false, "que": "sanear grants", "motivo": e}),
+        },
+        otro => json!({"ok": false, "motivo": format!("no hay ninguna pieza «{otro}»")}),
+    }
+}
+
+/// Aplica un MODO (un paquete de valores por defecto) y ejecuta lo que cambia.
+pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
+    let modos = modos();
+    let modo = modos
+        .as_array()
+        .and_then(|a| {
+            a.iter()
+                .find(|m| m.get("id").and_then(|x| x.as_str()) == Some(nombre))
+        })
+        .cloned();
+    let Some(modo) = modo else {
+        return json!({"ok": false, "error": "modo_desconocido",
+                     "motivo": format!("no hay ningún modo «{nombre}»")});
+    };
+    let valores = modo.get("valores").cloned().unwrap_or(json!({}));
+    // La política del modo (todo de golpe).
+    let cambios = json!({"instrumentacion_agy": valores});
+    if let Err(e) = crate::config_efectiva::escribir(&cambios) {
+        return json!({"ok": false, "error": "no_se_pudo_guardar_la_config", "motivo": e});
+    }
+    // Y sólo lo que ha CAMBIADO (eficacia: no se toca lo que ya está bien).
+    let mut ejecutadas: Vec<Value> = Vec::new();
+    for p in PIEZAS {
+        let quiere = if p.es_modo {
+            modo_so() != "ninguno"
+        } else {
+            on(p.clave, p.defecto)
+        };
+        let (estado_real, _) = estado_de_pieza(p.id, &estado());
+        let ya = matches!(estado_real, "aplicado");
+        if quiere && !ya {
+            ejecutadas.push(json!({"pieza": p.id, "accion": "aplicada",
+                                   "detalle": aplicar_pieza(p.id, true, puerto, confirmar)}));
+        } else if !quiere && ya {
+            ejecutadas.push(json!({"pieza": p.id, "accion": "restaurada",
+                                   "detalle": aplicar_pieza(p.id, false, puerto, confirmar)}));
+        } else {
+            ejecutadas.push(json!({"pieza": p.id, "accion": "sin_cambios"}));
+        }
+    }
+    let est = estado();
+    guardar_estado(&est);
+    json!({
+        "ok": true,
+        "modo": nombre,
+        "titulo": modo.get("titulo").cloned().unwrap_or(Value::Null),
+        "piezas": ejecutadas,
+        "estado": est,
+    })
+}
+
 /// **Plan**: qué se haría, sin hacerlo (para la UI: "qué va a pasar").
 pub fn plan() -> Value {
     let modo = modo_so();
@@ -1059,5 +1609,63 @@ mod tests {
     fn una_accion_desconocida_no_panica() {
         let v = dispatch(&json!({"accion": "inventada"}));
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(false));
+    }
+
+    /// MEDIDO (2026-12-01): los MODOS son los "datos por defecto" que pide el
+    /// jefe (mala granularidad ⇒ un paquete de valores por pieza).
+    #[test]
+    fn los_modos_traen_los_valores_por_defecto() {
+        let arr = modos().as_array().expect("modos").clone();
+        assert_eq!(arr.len(), 3, "mínimo, equilibrado y completo");
+        let de = |id: &str| {
+            arr.iter()
+                .find(|x| x.get("id").and_then(|v| v.as_str()) == Some(id))
+                .cloned()
+                .unwrap_or_else(|| panic!("falta el modo {id}"))
+        };
+        let minimo = de("minimo");
+        let v = minimo.get("valores").expect("valores");
+        assert_eq!(v.get("modo_so").and_then(|x| x.as_str()), Some("ninguno"));
+        assert_eq!(v.get("mitm_db").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(v.get("payload_frida").and_then(|x| x.as_bool()), Some(true));
+        let completo = de("completo");
+        let v = completo.get("valores").expect("valores");
+        assert_eq!(v.get("modo_so").and_then(|x| x.as_str()), Some("falso"));
+        assert_eq!(v.get("mitm_db").and_then(|x| x.as_bool()), Some(true));
+        let equilibrado = de("equilibrado");
+        let v = equilibrado.get("valores").expect("valores");
+        assert_eq!(v.get("mitm_db").and_then(|x| x.as_bool()), Some(false));
+    }
+
+    /// Cada pieza lleva las DOS cosas que antes iban juntas: la política (el
+    /// interruptor de la UI) y el estado real (lo que hay en el móvil).
+    #[test]
+    fn cada_pieza_tiene_politica_y_estado() {
+        let arr = piezas()
+            .get("piezas")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .expect("piezas");
+        assert!(arr.len() >= 7, "faltan piezas: {}", arr.len());
+        for x in &arr {
+            assert!(
+                x.get("politica").and_then(|v| v.as_bool()).is_some(),
+                "la pieza no dice su política: {}",
+                x
+            );
+            assert!(
+                x.get("estado").and_then(|v| v.as_str()).is_some(),
+                "la pieza no dice su estado real: {}",
+                x
+            );
+            assert!(x.get("titulo").and_then(|v| v.as_str()).is_some(), "{}", x);
+            assert!(x.get("que").and_then(|v| v.as_str()).is_some(), "{}", x);
+        }
+        // La pieza del .so se gobierna con un MODO (no con un bool).
+        let so = arr
+            .iter()
+            .find(|x| x.get("pieza").and_then(|v| v.as_str()) == Some("so"))
+            .expect("la pieza del .so");
+        assert!(so.get("modo").and_then(|v| v.as_str()).is_some(), "{}", so);
     }
 }

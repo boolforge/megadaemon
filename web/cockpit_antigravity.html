@@ -111,6 +111,37 @@
     background:var(--card2); padding:8px; border-radius:8px; max-height:220px;
     overflow:auto; }
   .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  /* ── (f) GRANULARIDAD (2026-12-01) ─────────────────────────────────────
+     El interruptor por pieza (un toggle de verdad, 44x26) y las fichas.
+     MEDIDO: el CSS generico de arriba (`input,textarea,button`) pondria un
+     borde y un relleno de boton al checkbox => aqui se anula.           */
+  .toggle{ appearance:none; -webkit-appearance:none; -moz-appearance:none;
+    width:44px; height:26px; min-width:44px; padding:0; margin:0; flex:0 0 auto;
+    border-radius:999px; border:1px solid var(--edge); background:var(--card2);
+    position:relative; cursor:pointer; transition:background .15s ease, border-color .15s ease; }
+  .toggle::after{ content:""; position:absolute; top:2px; left:2px; width:20px; height:20px;
+    border-radius:50%; background:var(--txt2); transition:transform .15s ease, background .15s ease; }
+  .toggle:checked{ background:var(--accent); border-color:var(--accent); }
+  .toggle:checked::after{ transform:translateX(18px); background:#fff; }
+  .toggle:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .toggle:disabled{ opacity:.5; cursor:not-allowed; }
+
+  .piezas{ display:flex; flex-direction:column; gap:6px; width:100%; }
+  .pieza{ display:flex; align-items:center; gap:10px; padding:7px 9px;
+    border:1px solid var(--edge); border-radius:10px; background:var(--card2); }
+  .pieza .grow{ flex:1; min-width:0; }
+  .pieza .t{ font-size:12.5px; font-weight:600; color:var(--txt); }
+  .pieza .d{ font-size:10.5px; color:var(--txt2); }
+  .pieza .st{ font-size:10px; padding:1px 8px; border-radius:999px;
+    border:1px solid var(--edge); white-space:nowrap; color:var(--txt2); }
+  .pieza .st.aplicado{ color:var(--ok); border-color:var(--ok); }
+  .pieza .st.sin_aplicar{ color:var(--warn); border-color:var(--warn); }
+  .pieza .st.omitido{ color:var(--txt2); }
+  .pieza .st.se_aplica_en_el_ciclo{ color:var(--accent); border-color:var(--accent); }
+  .pieza .st.fallo{ color:var(--bad); border-color:var(--bad); }
+  .modos{ display:flex; gap:6px; flex-wrap:wrap; }
+  .chk{ display:inline-flex; align-items:center; gap:6px; font-size:11px; color:var(--txt2); }
 </style>
 </head>
 <body>
@@ -128,14 +159,67 @@
   <span class="nivel" id="niv-prompt"><span class="pt"></span><span>comprobando…</span></span>
 </div>
 
-<!-- MEDIDO (2026-11-30): la instrumentación de Antigravity (el HOOK del
-     language server y el MITM de SQLite) NO se podía activar ni desactivar
-     desde esta página: los controles estaban en `web/panels/antigravity_panel.html`,
-     un fichero que NADA servía (huérfano), y esta página (la que sí se sirve)
-     no tenía ninguno.  Aquí están, contra los MISMOS endpoints que usa el MCP:
-     `/api/v2/antigravity/hook` y `/api/v2/antigravity/mitm`. -->
+<!-- (f) GRANULARIDAD (MEDIDO 2026-12-01).
+     La queja del jefe: "la gui web de Antigravity es inestable, las funciones
+     no se desactivan ni activan bien. mala granularidad, modos predeterminados,
+     eficacia al activar y desactivar, mayor configurabilidad y datos por
+     defecto".
+
+     MEDIDO (2026-11-30): aquí había 8 botones "todo o nada" (HOOK: estado /
+     aplicar / aplicar_gate / restaurar; MITM: estado / activar / capturar /
+     desactivar).  Y "restaurar" NO tocaba la política (la config) => el ciclo
+     automático volvía a aplicar lo que el jefe acababa de apagar => "no se
+     desactiva bien".
+
+     Ahora el control es POR PIEZA (interruptor = la política, que se guarda;
+     etiqueta = el estado real), hay MODOS con valores por defecto y ajustes
+     finos.  Todo contra `POST /api/v2/instrumentacion` (accion=pieza|modo|config).
+     Las piezas que no son un interruptor (capturar el MITM, el gate) se quedan
+     como acciones puntuales, abajo.                                        -->
 <details class="detalle" id="detalle-instrumentacion">
-  <summary>Instrumentación (hook del LS · MITM de SQLite)</summary>
+  <summary>Instrumentación (por piezas · modos · ajustes)</summary>
+
+  <div class="barra" style="margin-top:8px;">
+    <b>MODOS</b>
+    <span id="instModos" class="modos"></span>
+  </div>
+
+  <div class="barra" style="flex-direction:column;align-items:stretch;gap:8px;">
+    <b>PIEZAS</b>
+    <div id="instPiezas" class="piezas"></div>
+  </div>
+
+  <details class="detalle" style="margin-top:8px;">
+    <summary>Ajustes finos</summary>
+    <div class="barra" style="flex-wrap:wrap;gap:8px;">
+      <label class="sr" for="instModoSo">Modo del .so</label>
+      <select id="instModoSo" title="Qué se le pone a la app">
+        <option value="falso">falso — el daemon posee el original</option>
+        <option value="in situ">in situ — parche en el sitio</option>
+        <option value="ninguno">ninguno — no se toca</option>
+      </select>
+      <label class="sr" for="instIntervalo">Cada cuánto se aplica (s)</label>
+      <input id="instIntervalo" type="number" min="15" max="3600" value="60"
+             style="width:92px;font-size:12px;padding:6px 8px;">
+    </div>
+    <div class="barra" style="flex-wrap:wrap;gap:8px;">
+      <label class="sr" for="instOcultar">Conversaciones a ocultar</label>
+      <input id="instOcultar" placeholder="ids a ocultar (separados por coma)"
+             style="flex:1;max-width:none;font-size:12px;padding:6px 8px;">
+      <label class="sr" for="instReescribir">Reescribir</label>
+      <input id="instReescribir" placeholder="id=valor (uno por línea)"
+             style="flex:1;max-width:none;font-size:12px;padding:6px 8px;">
+    </div>
+    <div class="barra" style="flex-wrap:wrap;gap:14px;">
+      <label class="chk"><input type="checkbox" class="toggle" id="instReiniciarApp"> reiniciar la app</label>
+      <label class="chk"><input type="checkbox" class="toggle" id="instRelanzarLs"> relanzar el LS</label>
+      <label class="chk"><input type="checkbox" class="toggle" id="instAutomatica"> ciclo automático</label>
+    </div>
+    <div class="barra">
+      <button type="button" class="primary" id="instGuardarKnobs">Guardar ajustes</button>
+    </div>
+  </details>
+
   <div class="barra" style="margin-top:8px;">
     <b>HOOK</b>
     <select id="instHookPuerto" title="Puerto que el daemon escucha de verdad">
@@ -143,17 +227,12 @@
       <option value="8080">puerto 8080 (el de la app)</option>
     </select>
     <button type="button" id="instHookEstado">Estado</button>
-    <button class="primary" type="button" id="instHookActivar">Activar hook</button>
-    <button type="button" id="instHookGate">Activar gate</button>
-    <button class="ghost" type="button" id="instHookDesactivar">Desactivar (restaurar)</button>
+    <button type="button" id="instHookGate">Aplicar gate</button>
   </div>
   <div class="barra">
     <b>MITM</b>
-    <input id="instMitmOcultar" placeholder="ids a ocultar (separados por coma)" style="flex:1;max-width:none;font-size:12px;padding:6px 8px;">
     <button type="button" id="instMitmEstado">Estado</button>
-    <button class="primary" type="button" id="instMitmActivar">Activar MITM</button>
     <button type="button" id="instMitmCapturar">Capturar</button>
-    <button class="ghost" type="button" id="instMitmDesactivar">Desactivar MITM</button>
   </div>
   <pre id="inst-salida">—</pre>
 </details>
@@ -491,19 +570,35 @@ $("#prompt").addEventListener("input", (ev) => {
   if (state.token && state.token.length >= 16){ /* vale */ }
   else if (state.apiKey){ await recuperarToken(); }
   await Promise.all([ cargarModelos(), refrescarEstado() ]);
+  // (f) La instrumentación también se refresca sola (pero sólo si no hay una
+  // acción en curso, y sólo repintando si el estado ha cambiado).
+  await instCargar();
   setInterval(refrescarEstado, 15000);
+  setInterval(function(){ if (!instOcupado) instCargar(); }, 15000);
 })();
 
-/* ── Instrumentación: hook del LS y MITM de SQLite ──────────────────────────
-   MEDIDO (2026-11-30): estos controles NO existían en esta página (sólo en
-   `web/panels/antigravity_panel.html`, que NADA servía).  Se habla con los
-   MISMOS endpoints que usa el MCP:
-     POST /api/v2/antigravity/hook   {accion, puerto, confirmar}
-     GET  /api/v2/antigravity/mitm
-     POST /api/v2/antigravity/mitm   {accion, ocultar}
-   El 401 se recupera con `recuperarToken()` (el token pudo caducar con un
-   reinicio del daemon) y, si tampoco, se dice en vez de callar.
+/* ── (f) INSTRUMENTACIÓN: piezas, modos y ajustes ──────────────────────────
+   MEDIDO (2026-12-01): esta página tenía 8 botones "todo o nada" (HOOK:
+   estado/aplicar/aplicar_gate/restaurar; MITM: estado/activar/capturar/
+   desactivar) y el "restaurar" NO tocaba la política (la config) ⇒ el ciclo
+   automático volvía a aplicar lo que el jefe acababa de apagar ⇒ "no se
+   desactiva bien".
+
+   Ahora el control es POR PIEZA contra `POST /api/v2/instrumentacion`:
+     accion=pieza  {pieza, activar, puerto, confirmar} → persiste la POLÍTICA
+     accion=modo   {modo, puerto, confirmar}           → paquete de valores
+     accion=config {config:{…}}                        → ajustes finos
+   y el estado (POLÍTICA + ESTADO REAL) con `GET /api/v2/instrumentacion`.
+
+   Las acciones que NO son un interruptor (estado del hook, gate, capturar el
+   MITM) se quedan contra sus endpoints de siempre: `/api/v2/antigravity/hook`
+   y `/api/v2/antigravity/mitm`.  El 401 se recupera con `recuperarToken()`
+   (el token pudo caducar con un reinicio del daemon) y, si tampoco, se dice
+   en vez de callar.
    ────────────────────────────────────────────────────────────────────────── */
+let instEstado = null;     // el último GET /api/v2/instrumentacion
+let instFirma = "";        // para no repintar si nada ha cambiado
+let instOcupado = false;   // hay una acción en curso
 async function instrumentacionFetch(ruta, cuerpo){
   const r = await fetch(ruta, {
     method: cuerpo ? "POST" : "GET",
@@ -544,11 +639,197 @@ function instrumentacionPinta(d){
   pre.textContent = lineas.length ? lineas.join("\n") : JSON.stringify(d, null, 2).slice(0, 1200);
 }
 
+/* ── El panel granular ─────────────────────────────────────────────────── */
+
+/** La firma del estado: si no cambia, NO se repinta (optimización). */
+function instFirmaDe(d){
+  const ps = (d && Array.isArray(d.piezas)) ? d.piezas : [];
+  return ps.map(function(p){
+    return [p.pieza, p.politica ? 1 : 0, p.estado].join(":");
+  }).join("|");
+}
+
+/** El estado real, en palabras. */
+function instEtiqueta(est){
+  if (est === "aplicado") return "aplicado";
+  if (est === "sin_aplicar") return "sin aplicar";
+  if (est === "omitido") return "apagado";
+  if (est === "se_aplica_en_el_ciclo") return "en el ciclo";
+  if (est === "fallo") return "fallo";
+  return est || "—";
+}
+
+/** Los interruptores: uno por pieza. El interruptor = la POLÍTICA. */
+function instPintarPiezas(d){
+  const c = $("#instPiezas");
+  if (!c) return;
+  const ps = (d && Array.isArray(d.piezas)) ? d.piezas : [];
+  if (!ps.length){
+    c.innerHTML = '<span class="d">Este daemon todavía no dice qué se puede activar ' +
+      "(¿build viejo? reinstala el binario).</span>";
+    return;
+  }
+  c.innerHTML = ps.map(function(p){
+    const est = p.estado || "";
+    return '<div class="pieza">' +
+      '<input type="checkbox" class="toggle" data-pieza="' + esc(p.pieza) + '"' +
+        (p.politica ? " checked" : "") + ' title="' +
+        (p.politica ? "desactivar" : "activar") + ' esta pieza">' +
+      '<div class="grow"><div class="t">' + esc(p.titulo || p.pieza) + "</div>" +
+      '<div class="d">' + esc(p.que || "") + "</div></div>" +
+      '<span class="st ' + esc(est) + '">' + esc(instEtiqueta(est)) + "</span>" +
+    "</div>";
+  }).join("");
+  c.querySelectorAll("input.toggle").forEach(function(el){
+    el.addEventListener("change", function(){
+      instConmutar(el.getAttribute("data-pieza"), el.checked);
+    });
+  });
+}
+
+/** Los MODOS (los "datos por defecto"). */
+function instPintarModos(d){
+  const c = $("#instModos");
+  if (!c) return;
+  const ms = (d && Array.isArray(d.modos)) ? d.modos : [];
+  if (!ms.length){ c.innerHTML = ""; return; }
+  c.innerHTML = ms.map(function(m){
+    return '<button type="button" class="ghost" data-modo="' + esc(m.id) + '" title="' +
+      esc(m.que || "") + '">' + esc(m.titulo || m.id) + "</button>";
+  }).join("");
+  c.querySelectorAll("[data-modo]").forEach(function(el){
+    el.addEventListener("click", function(){
+      instModo(el.getAttribute("data-modo"));
+    });
+  });
+}
+
+/** Los ajustes finos. */
+function instPintarKnobs(d){
+  const k = (d && d.knobs) ? d.knobs : {};
+  const set = function(id, valor){
+    const el = document.getElementById(id);
+    if (el) el.value = valor;
+  };
+  const chk = function(id, valor){
+    const el = document.getElementById(id);
+    if (el) el.checked = !!valor;
+  };
+  set("instModoSo", k.modo_so || "falso");
+  set("instIntervalo", String(k.intervalo_s || 60));
+  set("instOcultar", (k.ocultar || []).join(", "));
+  set("instReescribir", (k.reescribir || []).map(function(r){
+    return (r.clave || "") + "=" + (r.valor || "");
+  }).join("\n"));
+  chk("instReiniciarApp", k.reiniciar_app);
+  chk("instRelanzarLs", k.relanzar_ls);
+  chk("instAutomatica", k.automatica);
+}
+
+/** El puerto que el daemon escucha de verdad. */
+function instPuerto(){
+  const el = document.getElementById("instHookPuerto");
+  return parseInt((el && el.value) || "9090", 10) || 9090;
+}
+
+/** Lee el estado (POLÍTICA + ESTADO REAL) y lo pinta. */
+async function instCargar(){
+  try{
+    const d = await instrumentacionFetch("/api/v2/instrumentacion", null);
+    instEstado = d;
+    const f = instFirmaDe(d);
+    // MEDIDO (2026-12-01): repintar cada 15 s movía los interruptores
+    // mientras el jefe iba a pulsarlos ⇒ ahora sólo se repinta si ha cambiado.
+    if (f !== instFirma){
+      instFirma = f;
+      instPintarPiezas(d);
+    }
+    instPintarModos(d);
+    instPintarKnobs(d);
+  }catch(e){
+    instEstado = null;
+    const c = $("#instPiezas");
+    if (c && !c.textContent.trim())
+      c.innerHTML = '<span class="d">No se pudo leer la instrumentación: ' +
+        esc(String(e)) + "</span>";
+  }
+}
+
+/** Activa o desactiva UNA pieza (y guarda la política). */
+async function instConmutar(pieza, activar){
+  instOcupado = true;
+  const pre = $("#inst-salida");
+  if (pre) pre.textContent = "Aplicando «" + pieza + "»…";
+  try{
+    const d = await instrumentacionFetch("/api/v2/instrumentacion", {
+      accion: "pieza", pieza: pieza, activar: activar,
+      puerto: instPuerto(), confirmar: true
+    });
+    if (pre) pre.textContent = JSON.stringify(d.detalle || d, null, 2).slice(0, 1200);
+  }catch(e){
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }finally{
+    instOcupado = false;
+    await instCargar();
+  }
+}
+
+/** Aplica un MODO (paquete de valores por defecto). */
+async function instModo(modo){
+  instOcupado = true;
+  const pre = $("#inst-salida");
+  if (pre) pre.textContent = "Aplicando el modo «" + modo + "»…";
+  try{
+    const d = await instrumentacionFetch("/api/v2/instrumentacion", {
+      accion: "modo", modo: modo, puerto: instPuerto(), confirmar: true
+    });
+    if (pre) pre.textContent = JSON.stringify(d.detalle || d, null, 2).slice(0, 1200);
+  }catch(e){
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }finally{
+    instOcupado = false;
+    await instCargar();
+  }
+}
+
+/** Guarda los ajustes finos. */
+async function instGuardarKnobs(){
+  const g = function(id){ const e = document.getElementById(id); return e ? e.value : ""; };
+  const c = function(id){ const e = document.getElementById(id); return e ? e.checked : false; };
+  const ocultar = g("instOcultar").split(",").map(function(s){ return s.trim(); })
+    .filter(function(s){ return s.length > 0; });
+  const reescribir = g("instReescribir").split("\n").map(function(l){
+    const i = l.indexOf("=");
+    if (i < 0) return null;
+    return { clave: l.slice(0, i).trim(), valor: l.slice(i + 1).trim() };
+  }).filter(Boolean);
+  const pre = $("#inst-salida");
+  try{
+    const d = await instrumentacionFetch("/api/v2/instrumentacion", {
+      accion: "config",
+      config: {
+        modo_so: g("instModoSo"),
+        intervalo_s: parseInt(g("instIntervalo"), 10) || 60,
+        ocultar: ocultar,
+        reescribir: reescribir,
+        reiniciar_app: c("instReiniciarApp"),
+        relanzar_ls: c("instRelanzarLs"),
+        automatica: c("instAutomatica")
+      }
+    });
+    if (pre) pre.textContent = (d && d.motivo) ? d.motivo
+      : JSON.stringify(d, null, 2).slice(0, 1200);
+  }catch(e){
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }
+  await instCargar();
+}
+
 async function instHook(accion){
   try{
     const d = await instrumentacionFetch("/api/v2/antigravity/hook", {
       accion: accion,
-      puerto: parseInt(($("#instHookPuerto") || {}).value || "9090", 10),
+      puerto: instPuerto(),
       confirmar: true
     });
     instrumentacionPinta(d);
@@ -560,13 +841,7 @@ async function instHook(accion){
 
 async function instMitm(accion){
   try{
-    const cuerpo = { accion: accion };
-    if (accion === "activar"){
-      const el = $("#instMitmOcultar");
-      const bruto = (el && el.value) ? el.value : "";
-      cuerpo.ocultar = bruto.split(",").map(s => s.trim()).filter(s => s.length > 0);
-    }
-    const d = await instrumentacionFetch("/api/v2/antigravity/mitm", cuerpo);
+    const d = await instrumentacionFetch("/api/v2/antigravity/mitm", { accion: accion });
     instrumentacionPinta(d);
   }catch(e){
     const pre = $("#inst-salida");
@@ -579,14 +854,16 @@ async function instMitm(accion){
     const el = document.getElementById(id);
     if (el) el.addEventListener("click", fn);
   };
+  // MEDIDO (2026-12-01): "Activar hook", "Desactivar (restaurar)",
+  // "Activar MITM" y "Desactivar MITM" YA NO están: los sustituyen los
+  // interruptores POR PIEZA (que además guardan la política ⇒ el ciclo
+  // automático respeta lo que el jefe apagó).  Aquí sólo quedan las acciones
+  // que no son un interruptor.
   enlace("instHookEstado",   () => instHook("estado"));
-  enlace("instHookActivar",  () => instHook("aplicar"));
   enlace("instHookGate",     () => instHook("aplicar_gate"));
-  enlace("instHookDesactivar", () => instHook("restaurar"));
   enlace("instMitmEstado",   () => instMitm("estado"));
-  enlace("instMitmActivar",  () => instMitm("activar"));
   enlace("instMitmCapturar", () => instMitm("capturar"));
-  enlace("instMitmDesactivar", () => instMitm("desactivar"));
+  enlace("instGuardarKnobs", () => instGuardarKnobs());
 })();
 </script>
 </body>
