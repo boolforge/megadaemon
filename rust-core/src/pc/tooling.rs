@@ -719,7 +719,14 @@ mod tests {
     use crate::pc::dobles::CanalFalso;
 
     fn temporal(nombre: &str) -> PathBuf {
-        let base = std::env::temp_dir().join(format!("f6-tooling-{nombre}-{}", std::process::id()));
+        // MEDIDO (2026-12-01): dos tests usaban el MISMO temporal (el pid
+        // NO basta: los tests corren EN PARALELO dentro del mismo proceso) ⇒
+        // uno borraba el directorio del otro y el CI salía rojo de forma
+        // intermitente.  Cada llamada usa su propio directorio.
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let base =
+            std::env::temp_dir().join(format!("f6-tooling-{nombre}-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         base
