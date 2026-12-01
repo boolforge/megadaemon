@@ -60,6 +60,16 @@ jobs:
       # 15-20 min de runner.  Este gate lo detecta en segundos.
       - name: ningun arnés copia módulos de la librería
         run: python3 tools/check-arnes.py
+      # MEDIDO (2026-12-01): la UI v2 es un fichero HTML gigante que va
+      # EMBEBIDO en el binario ⇒ ningún `cargo test` la compila: un `id`
+      # duplicado, un `data-goto` roto o un HTML mal anidado sólo se ven en
+      # el móvil, delante del usuario.  Este chequeo es ESTÁTICO (0,2 s, sin
+      # navegador, sin red): ids duplicados, `data-goto` rotos, vistas
+      # inalcanzables, repeticiones en la navegación, botones que el JS
+      # engancha y no existen y el ANIDAMIENTO del HTML (el bug que pintaba
+      # la tarjeta "Pares registrados" fuera de su vista).
+      - name: comprobaciones estaticas de la UI v2
+        run: python3 tools/check-ui.py
       # El nucleo forense en C se prueba aqui (no en 'calidad'): compila en
       # un segundo y su banco contrasta el SHA-256 contra `sha256sum`, el
       # cliente HTTP contra un servidor local y el parser del tunel contra un
