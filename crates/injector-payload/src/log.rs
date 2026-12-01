@@ -64,34 +64,17 @@ pub fn paquete_actual() -> Option<String> {
 }
 
 /// Crea el directorio del NDJSON (mkdir -p, ignorando "ya existe").
+///
+/// MEDIDO (2026-12-01): la llamada a `mkdir` vive en la FRONTERA
+/// ([`crate::sys::mkdir_p`]): aquí no queda ningún `unsafe`.
 fn mkdir_p(ruta: &str) -> bool {
-    let mut acumulado = String::new();
-    for parte in ruta.split('/') {
-        if parte.is_empty() {
-            acumulado.push('/');
-            continue;
-        }
-        if !acumulado.is_empty() && !acumulado.ends_with('/') {
-            acumulado.push('/');
-        }
-        acumulado.push_str(parte);
-        let c = match std::ffi::CString::new(acumulado.clone()) {
-            Ok(c) => c,
-            Err(_) => return false,
-        };
-        // 0700: el NDJSON puede contener fragmentos de consultas.
-        let r = unsafe { libc::mkdir(c.as_ptr(), 0o700) };
-        if r != 0 {
-            let e = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
-            if e != libc::EEXIST {
-                return false;
-            }
-        }
-    }
-    true
+    crate::sys::mkdir_p(ruta)
 }
 
 /// Abre el NDJSON en modo "añadir".
+///
+/// MEDIDO (2026-12-01): el `openat` por syscall directo vive en la FRONTERA
+/// ([`crate::sys::abrir_ndjson`]): aquí no queda ningún `unsafe`.
 fn abrir(ruta: &str) -> Option<i32> {
     let dir = match ruta.rfind('/') {
         Some(i) => &ruta[..i],
@@ -100,26 +83,7 @@ fn abrir(ruta: &str) -> Option<i32> {
     if !mkdir_p(dir) {
         return None;
     }
-    let c = match std::ffi::CString::new(ruta) {
-        Ok(c) => c,
-        Err(_) => return None,
-    };
-    // `openat` por syscall directo: si usáramos `open()` entraríamos en
-    // nuestro propio hook (que registraria su propia escritura: bucle).
-    let flags = libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND | libc::O_CLOEXEC;
-    let fd = unsafe {
-        libc::syscall(
-            libc::SYS_openat,
-            libc::AT_FDCWD,
-            c.as_ptr(),
-            flags,
-            0o600 as libc::c_uint,
-        )
-    };
-    if fd < 0 {
-        return None;
-    }
-    Some(fd as i32)
+    crate::sys::abrir_ndjson(ruta)
 }
 
 /// El descriptor del NDJSON (abre la primera ruta que funcione).
@@ -138,9 +102,7 @@ fn descriptor() -> i32 {
                     return f;
                 }
                 Err(v) => {
-                    unsafe {
-                        libc::close(f);
-                    }
+                    crate::sys::cerrar(f);
                     return v;
                 }
             }
@@ -178,20 +140,19 @@ pub fn escapar(s: &str) -> String {
 }
 
 /// Marca de tiempo en milisegundos (reloj de pared).
+///
+/// MEDIDO (2026-12-01): el `clock_gettime` vive en la FRONTERA
+/// ([`crate::sys::ahora_ms`]).
 fn ahora_ms() -> u64 {
-    let mut ts = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    unsafe {
-        libc::clock_gettime(libc::CLOCK_REALTIME, &mut ts);
-    }
-    (ts.tv_sec as u64) * 1000 + (ts.tv_nsec as u64) / 1_000_000
+    crate::sys::ahora_ms()
 }
 
 /// ID del hilo (para distinguir hilos en el NDJSON).
+///
+/// MEDIDO (2026-12-01): el `gettid` vive en la FRONTERA
+/// ([`crate::sys::tid`]).
 fn tid() -> i64 {
-    unsafe { libc::syscall(libc::SYS_gettid) as i64 }
+    crate::sys::tid()
 }
 
 /// Escribe un evento en el NDJSON.
@@ -220,11 +181,12 @@ pub fn evento(hook: &str, tipo: &str, detalle: Option<&str>) {
         det,
         escapar(&ruta_actual()),
     );
-    unsafe {
-        // Una sola llamada a `write`: con O_APPEND la línea entra entera (no
-        // se parte en dos escrituras de otro proceso).
-        libc::write(fd, linea.as_ptr() as *const libc::c_void, linea.len());
-    }
+    // Una sola llamada a `write`: con O_APPEND la línea entra entera (no se
+    // parte en dos escrituras de otro proceso).
+    //
+    // MEDIDO (2026-12-01): la escritura vive en la FRONTERA
+    // ([`crate::sys::escribir`]).
+    crate::sys::escribir(fd, linea.as_bytes());
 }
 
 #[cfg(test)]
