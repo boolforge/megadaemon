@@ -39,6 +39,142 @@ use std::path::{Path, PathBuf};
 const SCOPES: &[&str] = &["https://www.googleapis.com/auth/drive"];
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/auth";
 const REDIRECT_URL: &str = "http://localhost";
+/// Los `redirect_uri` que se ofrecen en la UI.
+///
+/// MEDIDO (2026-12-01): el `redirect_uri` tiene que estar **exactamente**
+/// como está en la consola de Google Cloud (puerto incluido) o Google
+/// responde `redirect_uri_mismatch`.  Con uno fijo, el flujo sólo funciona
+/// si el jefe autorizó justo ése ⇒ se ofrecen varios y, además, se puede
+/// **deducir del código pegado** (la URL a la que redirigió Google).
+pub const REDIRECT_URIS: &[&str] = &[
+    "http://localhost",
+    "http://localhost:8080",
+    "http://localhost:3000",
+    "http://127.0.0.1:8765",
+    "http://127.0.0.1",
+];
+/// Extrae el `code` (y el `redirect_uri`) de lo que el jefe pegará.
+///
+/// Acepta las DOS formas que se ven en la práctica:
+///   * el código pelado (`4/0Ab_c-d…`);
+///   * la URL entera a la que redirigió Google
+///     (`http://localhost:8080/?code=4%2F0Ab_c-d…&scope=…`).
+///
+/// MEDIDO (2026-12-01): el navegador **codifica** la barra del código
+/// (`%2F`), así que el código pegado hay que **decodificarlo**; sin eso el
+/// canje falla con `invalid_grant` aunque el código sea bueno.  Y la base de
+/// la URL es el `redirect_uri` REAL que usó Google ⇒ no hay que adivinarlo.
+pub fn extraer_codigo(pegado: &str) -> (String, String) {
+    let p = pegado.trim();
+    if p.is_empty() {
+        return (String::new(), String::new());
+    }
+    if !p.starts_with("http://") && !p.starts_with("https://") {
+        return (p.to_string(), String::new());
+    }
+    let (base, query) = match p.split_once('?') {
+        Some((b, q)) => (b.to_string(), q.to_string()),
+        None => (p.to_string(), String::new()),
+    };
+    // El fragmento (#…) también puede traer el código.
+    let query = match query.split_once('#') {
+        Some((q, frag)) => format!("{q}&{frag}"),
+        None => query,
+    };
+    let mut code = String::new();
+    for par in query.split('&') {
+        if let Some((k, v)) = par.split_once('=') {
+            if k.eq_ignore_ascii_case("code") {
+                code = percent_decode(v);
+            }
+        }
+    }
+    (code, base)
+}
+
+/// Percent-decoding mínimo (`+` = espacio).
+pub fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'%' if i + 2 < b.len() => {
+                let hex = std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("");
+                match u8::from_str_radix(hex, 16) {
+                    Ok(v) => {
+                        out.push(v);
+                        i += 3;
+                    }
+                    Err(_) => {
+                        out.push(b[i]);
+                        i += 1;
+                    }
+                }
+            }
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            c => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+/// El `redirect_uri` elegido: el preferido si está en la lista; si no, el
+/// primero (que es el que usa el script de rescate).
+pub fn elegir_redirect_uri(preferido: &str) -> String {
+    let p = preferido.trim();
+    if !p.is_empty() && REDIRECT_URIS.contains(&p) {
+        return p.to_string();
+    }
+    REDIRECT_URIS[0].to_string()
+}
+
+/// Variantes de un `redirect_uri` (con y sin barra final).
+///
+/// MEDIDO (2026-12-01, con el banco de integración): Google redirige a
+/// `http://localhost:8080/?code=…` **aunque lo autorizado sea
+/// `http://localhost:8080`** (la barra final la pone el navegador) ⇒
+/// canjear con la URL tal cual devuelve `redirect_uri_mismatch`.
+pub fn variantes_redirect_uri(uri: &str) -> Vec<String> {
+    let u = uri.trim();
+    if u.is_empty() {
+        return vec![];
+    }
+    let mut v = vec![u.to_string()];
+    let sin_barra = u.trim_end_matches('/');
+    if !sin_barra.is_empty() && sin_barra != u {
+        v.push(sin_barra.to_string());
+    } else if !u.ends_with('/') {
+        v.push(format!("{u}/"));
+    }
+    v
+}
+
+/// Candidatos de `redirect_uri` para el canje, en orden de preferencia:
+/// el **deducido de la URL pegada** (es el que Google usó de verdad), con y
+/// sin barra final; y después el que se usó al pedir la autorización.
+pub fn candidatas_redirect_uri(url_base: &str, elegido: &str) -> Vec<String> {
+    let mut v: Vec<String> = vec![];
+    for u in variantes_redirect_uri(url_base)
+        .iter()
+        .chain(variantes_redirect_uri(elegido).iter())
+    {
+        if !v.contains(u) {
+            v.push(u.clone());
+        }
+    }
+    if v.is_empty() {
+        v.push(elegir_redirect_uri(""));
+    }
+    v
+}
+
 /// Dónde se guarda la autorización a medias (el verifier PKCE y el CSRF).
 const PENDIENTE: &str = "drive_auth_pendiente.json";
 /// Dónde se guarda el estado PUBLICADO de las credenciales (nunca el
@@ -166,18 +302,24 @@ fn google_drive_estado() -> Value {
         v["motivo"] = json!(motivo.clone());
         // MEDIDO 2026-12-01: `invalid_grant` = Google revocó la credencial.
         // Hay que autorizarla OTRA vez (no basta con reintentar).
-        v["estado"] = json!(if motivo.contains("invalid_grant") || motivo.contains("revoked") {
-            "revocada"
-        } else {
-            "renovacion_fallida"
-        });
+        v["estado"] = json!(
+            if motivo.contains("invalid_grant") || motivo.contains("revoked") {
+                "revocada"
+            } else {
+                "renovacion_fallida"
+            }
+        );
         v["ultimo_error"] = json!(motivo);
     } else {
-        v["motivo"] = json!("la credencial está presente; pulsa «Comprobar» para ver si Google la acepta");
+        v["motivo"] =
+            json!("la credencial está presente; pulsa «Comprobar» para ver si Google la acepta");
     }
     // Lo que se sabía de la última verificación (puede ser viejo: se dice).
     if let Some(e) = drive_guardado.get("estado").and_then(|x| x.as_str()) {
-        let ts = drive_guardado.get("ts").and_then(|x| x.as_u64()).unwrap_or(0);
+        let ts = drive_guardado
+            .get("ts")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(0);
         if ts > 0 {
             v["verificado"] = json!(e == "ok");
             v["verificado_ts"] = json!(ts);
@@ -187,7 +329,10 @@ fn google_drive_estado() -> Value {
             // fallo), el error ya no describe el fichero de ahora.  Sin esto,
             // después de autorizar Drive desde la web la UI seguía diciendo
             // "REVOCADA" (el error viejo ganaba).
-            let guardado_sha = drive_guardado.get("sha16").and_then(|x| x.as_str()).unwrap_or("");
+            let guardado_sha = drive_guardado
+                .get("sha16")
+                .and_then(|x| x.as_str())
+                .unwrap_or("");
             let sha_actual = v["sha16"].as_str().unwrap_or("");
             let fallo_mas_nuevo = ultimo_intento > ts;
             if e == "ok" && !fallo_mas_nuevo && guardado_sha == sha_actual {
@@ -228,7 +373,11 @@ fn github_estado() -> Value {
     v["bytes"] = json!(bytes);
     // MEDIDO 2026-12-01: el token del móvil eran 12 bytes (un marcador, no
     // un PAT).  Un PAT de GitHub son 40 (ghp_) o 93 (github_pat_) bytes.
-    v["formato"] = json!(if bytes >= 40 { "parece un PAT" } else { "NO parece un PAT" });
+    v["formato"] = json!(if bytes >= 40 {
+        "parece un PAT"
+    } else {
+        "NO parece un PAT"
+    });
     v["motivo"] = json!("presente; pulsa «Comprobar» para ver si la API lo acepta");
     if let Some(e) = gh_guardado.get("estado").and_then(|x| x.as_str()) {
         let ts = gh_guardado.get("ts").and_then(|x| x.as_u64()).unwrap_or(0);
@@ -346,7 +495,11 @@ fn verificar_github() -> Value {
 ///
 /// La devuelve el daemon; el jefe la abre en el navegador, aprueba y pega
 /// el `code` (o la URL entera) en la UI.
-pub fn drive_autorizar() -> Value {
+///
+/// `redirect_uri` es opcional: si no se pasa, se usa el primero de
+/// `REDIRECT_URIS`.  El que se usa **se guarda** con el verifier PKCE: el
+/// canje tiene que mandar **exactamente** el mismo (RFC 6749 §4.1.3).
+pub fn drive_autorizar(redirect_uri: &str) -> Value {
     let path = cred_path();
     let client_id = match leer_campo(&path, "client_id") {
         Some(c) if !c.is_empty() => c,
@@ -359,6 +512,7 @@ pub fn drive_autorizar() -> Value {
         }
     };
     let client_secret = leer_campo(&path, "client_secret").unwrap_or_default();
+    let elegido = elegir_redirect_uri(redirect_uri);
     let url = match crate::google_auth::build_pkce_auth_url(
         &client_id,
         if client_secret.is_empty() {
@@ -368,15 +522,16 @@ pub fn drive_autorizar() -> Value {
         },
         AUTH_URL,
         crate::google_auth::TOKEN_URL,
-        REDIRECT_URL,
+        &elegido,
         SCOPES,
     ) {
         Ok((u, verifier, csrf)) => {
             // El verifier y el CSRF se guardan: el canje del código los
-            // necesita (PKCE).
+            // necesita (PKCE).  También el `redirect_uri` usado.
             let pend = json!({
                 "verifier": verifier,
                 "csrf": csrf,
+                "redirect_uri": elegido,
                 "ts": crate::webui::now_epoch(),
             });
             let _ = escribir_atomico(&pendiente_path(), pend.to_string().as_bytes());
@@ -394,25 +549,17 @@ pub fn drive_autorizar() -> Value {
         "ok": true,
         "url": url,
         "aviso": "abre esta URL en el navegador, aprueba y pega aquí el código (o la URL entera).",
-        "redirect_uri": REDIRECT_URL,
+        "redirect_uri": elegido,
+        "redirect_uris": REDIRECT_URIS,
     })
 }
 
 /// Intercambia el código pegado por un token, lo VERIFICA y lo guarda.
-pub fn drive_codigo(codigo: &str) -> Value {
-    let codigo = codigo.trim();
-    // El jefe pega el `code` o la URL entera: se queda con el `code`.
-    let codigo = if codigo.contains("code=") {
-        codigo
-            .split("code=")
-            .nth(1)
-            .unwrap_or("")
-            .split('&')
-            .next()
-            .unwrap_or("")
-    } else {
-        codigo
-    };
+pub fn drive_codigo(pegado: &str) -> Value {
+    // El jefe pega el `code` o la URL entera.  MEDIDO (2026-12-01): la URL
+    // de la barra de direcciones trae el código CODIFICADO (`%2F`) ⇒ hay que
+    // decodificarlo, y su base es el `redirect_uri` REAL que usó Google.
+    let (codigo, redirect_de_url) = extraer_codigo(pegado);
     if codigo.is_empty() {
         return json!({"ok": false, "error": "codigo_vacio", "motivo": "no se pegó ningún código"});
     }
@@ -432,19 +579,49 @@ pub fn drive_codigo(codigo: &str) -> Value {
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
+    let elegido = pend
+        .get("redirect_uri")
+        .and_then(|v| v.as_str())
+        .unwrap_or(REDIRECT_URL)
+        .to_string();
+    // Candidatos: el deducido de la URL pegada (con y sin barra final) y el
+    // que se usó al pedir la autorización.  Google exige que coincidan
+    // EXACTAMENTE (RFC 6749 §4.1.3).
+    let candidatas = candidatas_redirect_uri(&redirect_de_url, &elegido);
     let path = cred_path();
     let client_id = leer_campo(&path, "client_id").unwrap_or_default();
     let client_secret = leer_campo(&path, "client_secret").unwrap_or_default();
 
     // ── El canje (oauth2 5.0, con PKCE) ─────────────────────────────────────
-    let token = canjear_codigo(&client_id, &client_secret, codigo, &verifier);
+    let mut ultima = String::new();
+    let mut token: Option<Value> = None;
+    for cand in &candidatas {
+        match canjear_codigo(&client_id, &client_secret, &codigo, &verifier, cand) {
+            Ok(t) => {
+                token = Some(t);
+                break;
+            }
+            Err(e) => {
+                // Sólo se reintenta con otra variante si el problema es el
+                // `redirect_uri` (Google lo dice explícitamente).
+                let desajuste = e.contains("redirect_uri")
+                    || e.contains("redirect")
+                    || e.contains("redirect_uri_mismatch");
+                ultima = e;
+                if !desajuste {
+                    break;
+                }
+            }
+        }
+    }
     let token = match token {
-        Ok(t) => t,
-        Err(e) => {
+        Some(t) => t,
+        None => {
             return json!({
                 "ok": false,
                 "error": "no_se_pudo_canjear",
-                "motivo": e,
+                "motivo": format!("{ultima} · se probaron estos redirect_uri: {}", candidatas.join(", ")),
+                "redirect_uris": REDIRECT_URIS,
             })
         }
     };
@@ -514,20 +691,33 @@ fn canjear_codigo(
     client_secret: &str,
     codigo: &str,
     verifier: &str,
+    redirect_uri: &str,
 ) -> Result<Value, String> {
     use oauth2::basic::BasicClient;
     use oauth2::{
-        AuthorizationCode, ClientId, ClientSecret, PkceCodeVerifier, TokenResponse, TokenUrl,
+        AuthorizationCode, ClientId, ClientSecret, PkceCodeVerifier, RedirectUrl, TokenResponse,
+        TokenUrl,
     };
 
-    let mut client = BasicClient::new(ClientId::new(client_id.to_string()))
-        .set_token_uri(TokenUrl::new(crate::google_auth::TOKEN_URL.to_string()).map_err(|e| e.to_string())?);
+    let mut client = BasicClient::new(ClientId::new(client_id.to_string())).set_token_uri(
+        TokenUrl::new(crate::google_auth::TOKEN_URL.to_string()).map_err(|e| e.to_string())?,
+    );
     if !client_secret.is_empty() {
         client = client.set_client_secret(ClientSecret::new(client_secret.to_string()));
     }
     let mut req = client.exchange_code(AuthorizationCode::new(codigo.to_string()));
     if !verifier.is_empty() {
         req = req.set_pkce_verifier(PkceCodeVerifier::new(verifier.to_string()));
+    }
+    // MEDIDO (2026-12-01): el `redirect_uri` es **obligatorio** en la
+    // petición de canje cuando se incluyó en la de autorización (RFC 6749
+    // §4.1.3) y para un cliente WEB de Google tiene que coincidir
+    // EXACTAMENTE (puerto incluido).  Sin él, Google responde 400
+    // (`redirect_uri_mismatch` / `invalid_request`) ⇒ el canje falla
+    // siempre.
+    if !redirect_uri.trim().is_empty() {
+        let ru = RedirectUrl::new(redirect_uri.to_string()).map_err(|e| e.to_string())?;
+        req = req.set_redirect_uri(std::borrow::Cow::Owned(ru));
     }
     let tok = req
         .request(&crate::google_auth::ureq_oauth_http)
@@ -578,7 +768,10 @@ pub fn github_token(token: &str) -> Value {
                 "motivo": format!("la API de GitHub lo acepta ({})", user),
                 "ts": crate::webui::now_epoch(),
             });
-            let drive = estado_guardado().get("drive").cloned().unwrap_or(Value::Null);
+            let drive = estado_guardado()
+                .get("drive")
+                .cloned()
+                .unwrap_or(Value::Null);
             guardar_estado(&drive, &github);
             json!({
                 "ok": true,
@@ -619,9 +812,7 @@ fn pedir_github(token: &str) -> Result<String, String> {
 fn leer_campo(path: &Path, campo: &str) -> Option<String> {
     let texto = std::fs::read_to_string(path).ok()?;
     let v: Value = serde_json::from_str(&texto).ok()?;
-    v.get(campo)
-        .and_then(|x| x.as_str())
-        .map(|s| s.to_string())
+    v.get(campo).and_then(|x| x.as_str()).map(|s| s.to_string())
 }
 
 #[cfg(test)]
@@ -633,8 +824,14 @@ mod tests {
         let v = estado();
         let texto = v.to_string();
         // Ni el refresh_token ni el PAT pueden aparecer en el estado.
-        assert!(!texto.contains("refresh_token"), "el estado lleva el secreto");
-        assert!(!texto.contains("client_secret"), "el estado lleva el secreto");
+        assert!(
+            !texto.contains("refresh_token"),
+            "el estado lleva el secreto"
+        );
+        assert!(
+            !texto.contains("client_secret"),
+            "el estado lleva el secreto"
+        );
     }
 
     #[test]

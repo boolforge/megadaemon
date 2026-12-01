@@ -585,7 +585,17 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
                 .unwrap_or("estado")
                 .to_string();
             match accion.as_str() {
-                "drive_autorizar" | "autorizar" => crate::credenciales::drive_autorizar(),
+                "drive_autorizar" | "autorizar" => {
+                    // MEDIDO (2026-12-01): el `redirect_uri` tiene que
+                    // coincidir EXACTAMENTE con uno autorizado en la consola
+                    // de Google Cloud ⇒ la UI puede elegir el suyo.
+                    let ru = cuerpo
+                        .get("redirect_uri")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    crate::credenciales::drive_autorizar(&ru)
+                }
                 "drive_codigo" | "codigo" => {
                     let codigo = cuerpo.get("codigo").and_then(|v| v.as_str()).unwrap_or("");
                     crate::credenciales::drive_codigo(codigo)
@@ -612,10 +622,7 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
             if method == "POST" {
                 crate::rescate::lanzar()
             } else {
-                let n = cuerpo
-                    .get("lineas")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(200) as usize;
+                let n = cuerpo.get("lineas").and_then(|v| v.as_u64()).unwrap_or(200) as usize;
                 crate::rescate::estado(n)
             }
         }
@@ -2018,8 +2025,8 @@ fn handle_client(mut stream: TcpStream) {
                 };
                 send_json(&mut stream, &v);
             }
-            "/api/reparar" | "/api/autorreparar" | "/api/mantenimiento"
-            | "/api/credenciales" | "/api/rescate" => {
+            "/api/reparar" | "/api/autorreparar" | "/api/mantenimiento" | "/api/credenciales"
+            | "/api/rescate" => {
                 // MEDIDO (2026-12-01): estas cinco rutas estaban SÓLO en el
                 // router GET ⇒ un POST caía en el 404 final y el plano de
                 // control del móvil era inusable desde el navegador (que es
@@ -3108,7 +3115,11 @@ fn handle_client(mut stream: TcpStream) {
     // llaman al MISMO manejador.
     if matches!(
         path,
-        "/api/reparar" | "/api/autorreparar" | "/api/mantenimiento" | "/api/credenciales" | "/api/rescate"
+        "/api/reparar"
+            | "/api/autorreparar"
+            | "/api/mantenimiento"
+            | "/api/credenciales"
+            | "/api/rescate"
     ) {
         let v = control_movil(method, path, body_slice);
         send_json(&mut stream, &v);

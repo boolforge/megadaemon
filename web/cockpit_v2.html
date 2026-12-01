@@ -1200,6 +1200,17 @@
           <button class="btn btn--sm btn--primary" id="btn-drive-autorizar">1 · Obtener URL de autorización</button>
           <button class="btn btn--sm" id="btn-drive-verificar">Comprobar</button>
         </div>
+        <div class="field mt-3">
+          <label class="field__label" for="drive-redirect">redirect_uri (tiene que estar en la consola de Google Cloud)</label>
+          <select class="input" id="drive-redirect">
+            <option value="http://localhost">http://localhost</option>
+            <option value="http://localhost:8080">http://localhost:8080</option>
+            <option value="http://localhost:3000">http://localhost:3000</option>
+            <option value="http://127.0.0.1:8765">http://127.0.0.1:8765</option>
+            <option value="http://127.0.0.1">http://127.0.0.1</option>
+          </select>
+          <span class="field__hint">MEDIDO (2026-12-01): Google exige que coincida <strong>exactamente</strong> (puerto incluido) o responde <span class="mono">redirect_uri_mismatch</span>. Si cambias esto, se rehace la URL.</span>
+        </div>
         <div id="movil-drive-url" class="mt-3"></div>
         <div class="field mt-3 hidden" id="movil-drive-campo">
           <label class="field__label" for="drive-codigo">Código de autorización (o la URL entera)</label>
@@ -1219,7 +1230,7 @@
         <div class="field mt-3">
           <label class="field__label" for="github-token">Token personal (PAT) con permiso <span class="mono">repo</span></label>
           <input class="input mono" id="github-token" type="password" placeholder="ghp_… o github_pat_…" autocomplete="off" spellcheck="false">
-          <span class="field__hint">Se guarda en <span class="mono">&lt;prefijo&gt;/.gh_token</span> con permisos 0600. Con esto, el canal puede publicarse en el repo.</span>
+          <span class="field__hint">Se guarda en <span class="mono">&lt;state_dir&gt;/.gh_token</span> con permisos 0600 (esa es una de las rutas que lee el watchdog del túnel). Con esto, el canal puede publicarse en el repo.</span>
         </div>
         <div class="btn-row mt-2">
           <button class="btn btn--sm btn--primary" id="btn-github-guardar">Verificar y guardar</button>
@@ -4803,6 +4814,12 @@ async function credencialesVerificar() {
   else toast("warn", "Hay credenciales que no valen", [d.motivo, g.motivo].filter(Boolean).join(" · "));
 }
 
+/** El `redirect_uri` elegido en el desplegable (vacío = el que pone el daemon). */
+function driveRedirectElegido() {
+  const sel = $("#drive-redirect");
+  return (sel && sel.value) || "";
+}
+
 /** Paso 1: la URL de autorización de Drive (con PKCE). */
 async function driveAutorizar() {
   let r;
@@ -4811,7 +4828,7 @@ async function driveAutorizar() {
       return fetch("/api/credenciales", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ accion: "drive_autorizar" })
+        body: JSON.stringify({ accion: "drive_autorizar", redirect_uri: driveRedirectElegido() })
       });
     });
   } catch (e) {
@@ -5205,6 +5222,16 @@ function bindEvents() {
   btnMovil("#btn-drive-autorizar", driveAutorizar);
   btnMovil("#btn-drive-verificar", credencialesVerificar);
   btnMovil("#btn-drive-codigo", driveCanjear);
+  // MEDIDO (2026-12-01): el `redirect_uri` va DENTRO de la petición de
+  // autorización ⇒ si cambia, la URL hay que rehacerla (si no, Google
+  // redirige a un sitio que no es el del canje ⇒ `redirect_uri_mismatch`).
+  const selRedirect = $("#drive-redirect");
+  if (selRedirect) {
+    selRedirect.addEventListener("change", function () {
+      const caja = $("#movil-drive-url");
+      if (caja && caja.innerHTML.trim()) driveAutorizar();
+    });
+  }
   btnMovil("#btn-github-guardar", githubGuardar);
   btnMovil("#btn-github-verificar", credencialesVerificar);
   btnMovil("#btn-rescate-lanzar", rescateLanzar);
