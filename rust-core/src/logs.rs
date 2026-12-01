@@ -154,6 +154,23 @@ pub fn buscar(id: &str) -> Option<Fuente> {
     fuentes().into_iter().find(|f| f.id == id)
 }
 
+/// **Firma** de un log: (bytes, mtime).  Si cambia, el fichero cambió.
+///
+/// MEDIDO (2026-12-01): el stream SSE comprueba esta firma (un `stat`) en vez
+/// de releer las últimas líneas cada 2 s: en el móvil, leer 64 KB cada dos
+/// segundos no es gratis.
+pub fn firma(id: &str) -> Option<(u64, u64)> {
+    let f = buscar(id)?;
+    let m = std::fs::metadata(&f.ruta).ok()?;
+    let mtime = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    Some((m.len(), mtime))
+}
+
 /// **Listado** de fuentes con su estado real en disco.
 pub fn listar() -> Value {
     let mut out = Vec::new();

@@ -1211,7 +1211,7 @@
 
       <!-- ══════════════════ CREDENCIALES (Drive + GitHub + importar) ══════════════════
            MEDIDO (2026-12-01, queja del jefe): "en Drive y demás es horrible".
-           Antes: dos tarjetas con un muro de texto y un <dl> de claves en
+           Antes: dos tarjetas con un muro de texto y una lista de claves en
            minúsculas, y sin forma de IMPORTAR una credencial (que es lo que
            hace falta cuando Google revoca el refresh_token).  Ahora: una
            tarjeta, el estado legible (de quién es la credencial y qué hacer),
@@ -2146,6 +2146,122 @@ async function apiGet(path, ttl, fn) {
     return p;
   };
 })();
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   EVENTOS EN VIVO (SSE) — MEDIDO 2026-12-01
+   ═══════════════════════════════════════════════════════════════════════════
+   Antes la UI preguntaba cada 5-30 s (sondeo) y el panel de instrumentación
+   sólo se enteraba de un cambio cuando recargabas ⇒ MENTÍA: el ciclo
+   automático volvía a aplicar una pieza que habías apagado y el panel
+   seguía mostrando lo viejo.
+
+   Ahora el daemon empuja (una sola conexión):
+     · "estado"       → la instrumentación (política + estado real)
+     · "log"          → la cola del log del daemon
+     · "credenciales" → el estado de las credenciales (nunca los secretos)
+
+   El navegador reconecta solo si se cae la conexión.
+   ────────────────────────────────────────────────────────────────────────── */
+let esEventos = null;
+
+/**
+ * Suscripción al stream de eventos (SSE) CON `fetch()`.
+ *
+ * MEDIDO (2026-12-01): `EventSource` NO puede mandar cabeceras, y esta API
+ * exige el token de sesión ⇒ con `EventSource` el stream moría con 403 y la
+ * UI se quedaba sin estado vivo (sin que se notase).  Con `fetch()` + un
+ * lector de flujo se mandan las cabeceras de verdad y además se puede
+ * recuperar el token como se hace con el resto de llamadas.
+ */
+function conectarEventos() {
+  if (esEventos || typeof fetch === "undefined") return;
+  const ctrl = new AbortController();
+  esEventos = ctrl;
+  (async function () {
+    for (;;) {
+      try {
+        const res = await fetch("/api/v2/eventos", {
+          headers: authHeaders(),
+          signal: ctrl.signal,
+          cache: "no-store"
+        });
+        if (res.status === 401 || res.status === 403) {
+          // El token caducó (el daemon reinició): se canjea y se reintenta.
+          if (state.apiKey && await exchangeToken(state.apiKey)) continue;
+          return;
+        }
+        if (!res.ok || !res.body) return;
+        const lector = res.body.getReader();
+        const dec = new TextDecoder("utf-8");
+        let buf = "";
+        for (;;) {
+          const paso = await lector.read();
+          if (paso.done) break;
+          buf += dec.decode(paso.value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n\n")) >= 0) {
+            const crudo = buf.slice(0, i);
+            buf = buf.slice(i + 2);
+            eventoSse(crudo);
+          }
+        }
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+      }
+      // Reconexión tras un corte (el daemon reinició, se cayó la red…).
+      await new Promise(function (r) { setTimeout(r, 3000); });
+    }
+  })();
+}
+
+/** Traduce un marco SSE y lo aplica. */
+function eventoSse(crudo) {
+  let evento = "message";
+  let datos = "";
+  for (const l of crudo.split("\n")) {
+    if (l.startsWith("event:")) evento = l.slice(6).trim();
+    else if (l.startsWith("data:")) datos += l.slice(5).trim();
+  }
+  if (!datos) return;
+  let d = null;
+  try { d = JSON.parse(datos); } catch (e) { return; }
+  if (evento === "estado") {
+    if (!d.piezas) return;
+    state.data.instrumentacion = d;
+    // El panel granular se repinta AL INSTANTE (sin recargar).
+    pintarPiezasAgy(d);
+    pintarModosAgy(d);
+    pintarKnobsAgy(d);
+    const chips = $("#resumen-instrumentacion");
+    if (chips) {
+      chips.innerHTML = [
+        ["AGY", d.agy_vivo ? "vivo" : "parado"],
+        [".so " + (d.modo_so || "?"), (d.so_falso && d.so_falso.activo) || (d.endpoint_local && d.endpoint_local.aplicado) ? "puesto" : "sin poner"],
+        ["modelo", d.modelo && d.modelo.registrado ? "registrado" : "no"],
+        ["MCP", d.puente_mcp && d.puente_mcp.token_al_dia ? "al día" : "pendiente"],
+        ["MITM", d.mitm_db && d.mitm_db.montado ? "montado" : "no"]
+      ].map(function (c) {
+        return '<div class="row" style="justify-content:space-between"><span class="small muted">' + esc(c[0]) + "</span>" +
+          '<span class="small">' + esc(c[1]) + "</span></div>";
+      }).join("");
+    }
+  } else if (evento === "credenciales") {
+    if (d && d.drive) pintarCredenciales(d);
+  } else if (evento === "log") {
+    const lineas = (d && d.lineas) || [];
+    if (!lineas.length) return;
+    // Sólo si la vista de logs está a la vista (si no, no se toca el DOM).
+    if (state.view !== "logs") return;
+    const caja = $("#logs-lineas");
+    if (!caja) return;
+    caja.innerHTML = lineas.slice(-120).map(function (l) {
+      const lvl = l.nivel || "info";
+      return '<div class="row small" style="gap:var(--sp-3)"><span class="muted">' + esc(String(l.n)) +
+        '</span><span class="badge badge--' + esc(lvl) + '">' + esc(lvl) + "</span>" +
+        '<span class="mono" style="flex:1;word-break:break-word">' + esc(l.texto || "") + "</span></div>";
+    }).join("");
+  }
+}
 
 async function apiCall(path, fn) {
   let res = await fn();
@@ -5954,6 +6070,9 @@ function boot() {
 
   // Voz del agente (W0): se consulta por el MCP y degrada honestamente.
   refreshVoice().catch(function () { /* best-effort */ });
+
+  // MEDIDO (2026-12-01): una sola conexión SSE para todo el estado vivo.
+  conectarEventos();
 }
 
 if (document.readyState === "loading") {

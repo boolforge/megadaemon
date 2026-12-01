@@ -135,6 +135,10 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/quota"),
         ("GET", "/api/v2/instrumentacion"),
         ("POST", "/api/v2/instrumentacion"),
+        // MEDIDO (2026-12-01): the LIVE event stream (SSE).  The daemon pushes
+        // the instrumentación state and the log; the UI stops polling (and
+        // stops lying about what is applied on the phone).
+        ("GET", "/api/v2/eventos"),
         ("GET", "/api/v2/stack"),
         ("POST", "/api/v2/stack"),
         ("GET", "/api/v2/diagnostico"),
@@ -199,12 +203,6 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("POST", "/api/v2/antigravity/hook", "Activa o DESACTIVA el hooking de Antigravity. Cuerpo: {accion: aplicar|aplicar_gate|restaurar|estado|plan, puerto?: 8080|9090, confirmar: true}. Aplicar exige confirmar=true y un puerto que el daemon escuche; restaurar deja el binario y el gate como estaban."),
         ("GET", "/api/v2/antigravity/mitm", "Estado del MITM de SQLite de Antigravity: si esta montado (bind-mount), las rutas (original y servida), los bytes de cada una y la ultima captura."),
         ("POST", "/api/v2/antigravity/mitm", "Activa o DESACTIVA el MITM de SQLite de Antigravity. Cuerpo: {accion: activar|desactivar|capturar|estado, ocultar?: [ids], reescribir?: [[viejo, nuevo]], limite?: n}. Activar exige root (monta la DB servida sobre la original); desactivar desmonta y re-mergea."),
-        ("POST", "/api/v2/tasks/claim", "Reclama una tarea del tablero del bus bajo lock (BEGIN IMMEDIATE) con lease y rol; won=false si otro se adelantó."),
-        ("POST", "/api/v2/tasks/release", "Devuelve una tarea a `queued`; sólo quien la tiene puede soltarla."),
-        ("POST", "/api/v2/tasks/report", "Reporta el resultado de una tarea (hecha/fallida) con su informe."),
-        ("GET", "/api/v2/voice", "Estado real de la voz del daemon (identidad, cooldown, presupuesto, bucle autónomo) + rol e id de la instancia."),
-        ("POST", "/api/v2/voice", "Acción de la voz: status | whoami | plan | act | speak."),
-        ("POST", "/api/v2/admin/restart", "Reinicia la instancia (confirm:true): el daemon sale y el supervisor lo relanza."),
         ("GET", "/api/v2/logs", "Fuentes de log del nodo (14) y tail en vivo de una: ?fuente=daemon&lineas=200&filtro=error&nivel=warn. Sin 'fuente' devuelve el catalogo con el resumen de errores."),
         ("GET", "/api/v2/config", "Configuracion efectiva del daemon (12 secciones), valores de fabrica y que claves se han editado."),
         ("POST", "/api/v2/config", "Aplica cambios de configuracion en caliente. Valida antes de escribir (puertos, umbrales termicos, coherencia de cuotas)."),
@@ -214,6 +212,10 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/quota", "Cuota de cada modelo/proveedor, aviso al agente, presupuesto diario en USD y la configuracion de cuotas."),
         ("GET", "/api/v2/instrumentacion", "Estado vivo de la instrumentacion de Antigravity: .so (falso o in situ), modelo tras MegaDaemon, puente MCP y MITM de la DB."),
         ("POST", "/api/v2/instrumentacion", "Aplica, planifica o restaura la instrumentacion de Antigravity (accion=aplicar|plan|restore, confirmar=bool)."),
+        // MEDIDO (2026-12-01): el stream de eventos en vivo (SSE).  El daemon
+        // empuja el estado de la instrumentacion y el log; la UI deja de
+        // preguntar cada 5-30 s (y deja de mentir sobre lo que está aplicado).
+        ("GET", "/api/v2/eventos", "Stream de eventos en vivo (SSE): el estado de la instrumentacion, la cola del log del daemon y el estado de las credenciales, empujados por el daemon (sin sondeo)."),
         ("GET", "/api/v2/stack", "Estado del stack autocontenido: supervisor, keeper, cloudflared, scripts de Antigravity y Web UI (SHA-256 embebido vs el de disco)."),
         ("POST", "/api/v2/stack", "Reconcilia el stack (accion=reconciliar, confirmar=bool): reescribe lo que difiere y reinicia el supervisor si cambio."),
         ("GET", "/api/v2/diagnostico", "Estado completo del nodo: procesos, puertos, /health, stack, binario, energia, red, log y NDJSON del shim."),
@@ -227,11 +229,15 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
 /// Documentación de la API v2 en JSON (la consume el panel "Sistema" de la UI).
 pub fn routes_doc() -> Value {
     let mut items = vec![];
+    let descripciones = route_descriptions();
     for (method, path) in api_v2_routes() {
-        let desc = route_descriptions()
-            .into_iter()
-            .find(|(_, p, _)| *p == path)
-            .map(|(_, _, d)| d)
+        // MEASURED (2026-12-01): the lookup used to match ONLY by path, so the
+        // 9 routes that have a GET and a POST documented the POST with the
+        // GET's text.  Now it matches by (method, path).
+        let desc = descripciones
+            .iter()
+            .find(|(m, p, _)| *m == method && *p == path)
+            .map(|(_, _, d)| *d)
             .unwrap_or("");
         items.push(json!({ "method": method, "path": path, "description": desc }));
     }
@@ -5684,24 +5690,25 @@ mod tests {
     fn ui_fetch_paths(html: &str) -> Vec<String> {
         let mut out = vec![];
         let bytes = html.as_bytes();
-        // El needle va como `&str`: ni `&[u8; 6]` ni `&[u8]` implementan
-        // `Pattern` para `str::find` en este toolchain (E0277). Con `&str` la
-        // semántica es idéntica (mismo texto, misma longitud) y `.len()` = 6.
-        let needle = "fetch(";
-        let mut i = 0;
-        while let Some(pos) = html[i..].find(needle) {
-            let start = i + pos + needle.len();
-            let rest = &html[start..];
-            let rest = rest.trim_start();
-            if let Some(stripped) = rest.strip_prefix('"') {
-                if let Some(end) = stripped.find('"') {
-                    let raw = &stripped[..end];
-                    out.push(raw.split('?').next().unwrap_or(raw).to_string());
+        // MEDIDO (2026-12-01): el stream de eventos va con `EventSource`
+        // (no con `fetch`), así que se buscan los dos: si no, la ruta
+        // `/api/v2/eventos` parecería "que nadie la usa".
+        for needle in ["fetch(", "new EventSource(\""] {
+            let mut i = 0;
+            while let Some(pos) = html[i..].find(needle) {
+                let start = i + pos + needle.len();
+                let rest = &html[start..];
+                let rest = rest.trim_start();
+                if let Some(stripped) = rest.strip_prefix('"') {
+                    if let Some(end) = stripped.find('"') {
+                        let raw = &stripped[..end];
+                        out.push(raw.split('?').next().unwrap_or(raw).to_string());
+                    }
                 }
-            }
-            i = start;
-            if i >= bytes.len() {
-                break;
+                i = start;
+                if i >= bytes.len() {
+                    break;
+                }
             }
         }
         out
@@ -6046,6 +6053,55 @@ mod tests {
             !html.contains("instMitmActivar") && !html.contains("instMitmDesactivar"),
             "los botones viejos de MITM siguen en /agy (no guardan la política)"
         );
+    }
+
+    /// MEDIDO (2026-12-01): la tabla de rutas y sus descripciones se
+    /// emparejaban por PATH (no por método+path) ⇒ de las 9 rutas con GET y
+    /// POST, la POST documentaba con el texto de la GET.  Y había 6
+    /// descripciones duplicadas.  Ahora: una descripción por (método, ruta),
+    /// ninguna repetida y ninguna vacía.
+    #[test]
+    fn cada_ruta_de_la_api_v2_tiene_exactamente_una_descripcion() {
+        let desc = route_descriptions();
+        let mut vistas: Vec<(&str, &str)> = desc.iter().map(|(m, p, _)| (*m, *p)).collect();
+        let total = vistas.len();
+        vistas.sort();
+        vistas.dedup();
+        assert_eq!(
+            vistas.len(),
+            total,
+            "hay descripciones duplicadas de la misma (método, ruta)"
+        );
+        for (m, p) in api_v2_routes() {
+            let encontradas = desc
+                .iter()
+                .filter(|(dm, dp, _)| *dm == m && *dp == p)
+                .count();
+            assert_eq!(
+                encontradas, 1,
+                "la ruta {m} {p} tiene {encontradas} descripciones (debe tener 1)"
+            );
+            let texto = desc
+                .iter()
+                .find(|(dm, dp, _)| *dm == m && *dp == p)
+                .map(|(_, _, d)| *d)
+                .unwrap_or("");
+            assert!(
+                !texto.trim().is_empty(),
+                "la ruta {m} {p} no tiene descripción"
+            );
+        }
+        // Y la doc generada dice lo que debe.
+        let doc = routes_doc();
+        let items = doc
+            .get("routes")
+            .and_then(|v| v.as_array())
+            .expect("routes");
+        assert_eq!(items.len(), api_v2_routes().len());
+        for it in items {
+            let descr = it.get("description").and_then(|v| v.as_str()).unwrap_or("");
+            assert!(!descr.trim().is_empty(), "ruta sin texto: {it}");
+        }
     }
 
     /// Las tools que la UI llama por `callTool("…")` existen en el catálogo MCP.

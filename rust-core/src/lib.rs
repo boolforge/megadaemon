@@ -92,8 +92,6 @@ pub mod cert_android;
 pub mod cert_vault;
 pub mod cfg_lifter;
 pub mod channel;
-pub mod credenciales;
-pub mod rescate;
 pub mod cirx_rtl;
 pub mod clipboard;
 pub mod cockpit_doctor;
@@ -105,6 +103,7 @@ pub mod compaction_epoch;
 pub mod config_efectiva;
 pub mod contexto;
 pub mod coordination;
+pub mod credenciales;
 pub mod cron;
 pub mod crypto_scan;
 pub mod csc_patch;
@@ -135,6 +134,10 @@ pub mod energy_automation;
 pub mod entropy;
 pub mod env_introspect;
 pub mod es_eid;
+pub mod rescate;
+// MEDIDO (2026-12-01): el bus de eventos en vivo (el "broadcast" del daemon:
+// la UI deja de preguntar y el daemon empuja).  Sin dependencias nuevas.
+pub mod eventos;
 pub mod format_oracle;
 pub mod freezer;
 pub mod frida_dbi;

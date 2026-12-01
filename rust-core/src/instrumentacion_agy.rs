@@ -909,12 +909,18 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
         }
     }
 
-    let fallos = piezas
+    // MEDIDO (2026-12-01): the pieces are normalized to the CANONICAL shape
+    // (same fields as the GET) and the side effects (the "ls" relaunch, the
+    // "app" restart) go to their own key: a client can no longer mistake a
+    // side effect for a piece.
+    let (piezas_norm, efectos) = normaliza_piezas(piezas);
+    let fallos = piezas_norm
         .iter()
         .filter(|p| p.get("estado").and_then(|e| e.as_str()) == Some("fallo"))
         .count();
     if let Some(o) = informe.as_object_mut() {
-        o.insert("piezas".to_string(), json!(piezas));
+        o.insert("piezas".to_string(), json!(piezas_norm));
+        o.insert("efectos".to_string(), json!(efectos));
         o.insert("fallos".to_string(), json!(fallos));
         o.insert("ok".to_string(), json!(fallos == 0));
     }
@@ -923,6 +929,9 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     if let Some(o) = informe.as_object_mut() {
         o.insert("estado".to_string(), est);
     }
+    // MEDIDO (2026-12-01): the UI is told at once (SSE) instead of waiting
+    // for the next poll to find out what happened.
+    crate::eventos::publicar("estado", &crate::webui::instrumentacion_view());
     informe
 }
 
@@ -1159,25 +1168,95 @@ pub fn piezas() -> Value {
 pub fn piezas_lista(est: &Value) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for p in PIEZAS {
-        let politica = if p.es_modo {
-            modo_so() != "ninguno"
-        } else {
-            on(p.clave, p.defecto)
-        };
         let (estado_real, detalle) = estado_de_pieza(p.id, est);
-        out.push(json!({
-            "pieza": p.id,
-            "titulo": p.titulo,
-            "que": p.que,
-            "politica": politica,
-            "clave": p.clave,
-            "modo": if p.es_modo { json!(modo_so()) } else { Value::Null },
-            "restaurable": p.restaurable,
-            "estado": estado_real,
-            "detalle": detalle,
-        }));
+        out.push(pieza_canonica(p, estado_real, detalle));
     }
     out
+}
+
+/// The POLICY of a piece: what the CONFIG says (not what is applied).
+pub fn politica_de(p: &Pieza) -> bool {
+    if p.es_modo {
+        modo_so() != "ninguno"
+    } else {
+        on(p.clave, p.defecto)
+    }
+}
+
+/// The CANONICAL shape of a piece.
+///
+/// MEDIDO (2026-12-01): the same key `piezas` had THREE different shapes
+/// depending on the action (the GET returned `politica`, `aplicar` returned
+/// `modo` and `plan` returned `activo`).  A client that read `politica`
+/// broke with the "aplicar" action, and the UI had to know three vocabularies
+/// of states.  Now every piece has the same fields and the same states.
+pub fn pieza_canonica(p: &Pieza, estado: &str, detalle: Value) -> Value {
+    json!({
+        "pieza": p.id,
+        "titulo": p.titulo,
+        "que": p.que,
+        "politica": politica_de(p),
+        "clave": p.clave,
+        "modo": if p.es_modo { json!(modo_so()) } else { Value::Null },
+        "restaurable": p.restaurable,
+        "estado": estado,
+        "detalle": detalle,
+    })
+}
+
+/// Normalizes the pieces of an action to the canonical shape and vocabulary.
+///
+/// MEDIDO (2026-12-01): `aplicar()` reported states the UI did not know
+/// (`aplicado_ahora`, `aplazado`) and pushed SIDE EFFECTS ("ls" relaunched,
+/// "app" restarted) among the pieces, so a client could not tell a piece
+/// from a side effect.  Now: the states are the five the UI knows, and the
+/// side effects go to their own key (`efectos`).
+fn normaliza_piezas(brutas: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
+    let mut estados: Vec<(String, String, Value)> = Vec::new();
+    let mut efectos: Vec<Value> = Vec::new();
+    for p in brutas {
+        let id = p
+            .get("pieza")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let bruto = p.get("estado").and_then(|v| v.as_str()).unwrap_or("");
+        let estado = match bruto {
+            "aplicado" | "aplicado_ahora" => "aplicado",
+            "omitido" => "omitido",
+            "fallo" => "fallo",
+            // "aplazado" = the app is not running: it will be done by the
+            // cycle ⇒ the same state the UI shows for those pieces.
+            "aplazado" => "se_aplica_en_el_ciclo",
+            "sin_aplicar" => "sin_aplicar",
+            "se_aplica_en_el_ciclo" => "se_aplica_en_el_ciclo",
+            otro => otro,
+        };
+        let detalle = p.get("detalle").cloned().unwrap_or(Value::Null);
+        if PIEZAS.iter().any(|x| x.id == id) {
+            estados.push((id, estado.to_string(), detalle));
+        } else {
+            // NOT a piece (the "ls" relaunch, the "app" restart): it is a
+            // side effect and goes to its own key.
+            efectos.push(json!({
+                "efecto": id,
+                "estado": estado,
+                "detalle": detalle,
+            }));
+        }
+    }
+    let out: Vec<Value> = PIEZAS
+        .iter()
+        .map(|p| {
+            let (estado, detalle) = estados
+                .iter()
+                .find(|(id, _, _)| id == p.id)
+                .map(|(_, e, d)| (e.clone(), d.clone()))
+                .unwrap_or_else(|| ("sin_aplicar".to_string(), Value::Null));
+            pieza_canonica(p, &estado, detalle)
+        })
+        .collect();
+    (out, efectos)
 }
 
 /// Los MODOS: los "datos por defecto" que pide el jefe (paquetes de valores).
@@ -1324,6 +1403,9 @@ pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Val
     let r = aplicar_pieza(p.id, activar, puerto, confirmar);
     let est = estado();
     guardar_estado(&est);
+    // MEDIDO (2026-12-01): the UI is told at once (SSE), so the switch does
+    // not look "pending" until the next poll.
+    crate::eventos::publicar("estado", &crate::webui::instrumentacion_view());
     json!({
         "ok": r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
         "pieza": pieza,
@@ -1446,27 +1528,32 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
         return json!({"ok": false, "error": "no_se_pudo_guardar_la_config", "motivo": e});
     }
     // Y sólo lo que ha CAMBIADO (eficacia: no se toca lo que ya está bien).
+    //
+    // MEDIDO (2026-12-01): the report used a FOURTH shape for `piezas`
+    // ({pieza, accion}); now every piece carries the canonical fields and the
+    // action it had ("aplicada" / "restaurada" / "sin_cambios").
     let mut ejecutadas: Vec<Value> = Vec::new();
     for p in PIEZAS {
-        let quiere = if p.es_modo {
-            modo_so() != "ninguno"
-        } else {
-            on(p.clave, p.defecto)
-        };
+        let quiere = politica_de(p);
         let (estado_real, _) = estado_de_pieza(p.id, &estado());
         let ya = matches!(estado_real, "aplicado");
-        if quiere && !ya {
-            ejecutadas.push(json!({"pieza": p.id, "accion": "aplicada",
-                                   "detalle": aplicar_pieza(p.id, true, puerto, confirmar)}));
+        let (accion, detalle) = if quiere && !ya {
+            ("aplicada", aplicar_pieza(p.id, true, puerto, confirmar))
         } else if !quiere && ya {
-            ejecutadas.push(json!({"pieza": p.id, "accion": "restaurada",
-                                   "detalle": aplicar_pieza(p.id, false, puerto, confirmar)}));
+            ("restaurada", aplicar_pieza(p.id, false, puerto, confirmar))
         } else {
-            ejecutadas.push(json!({"pieza": p.id, "accion": "sin_cambios"}));
+            ("sin_cambios", Value::Null)
+        };
+        let mut v = pieza_canonica(p, estado_real, detalle);
+        if let Some(o) = v.as_object_mut() {
+            o.insert("accion".to_string(), json!(accion));
         }
+        ejecutadas.push(v);
     }
     let est = estado();
     guardar_estado(&est);
+    // MEDIDO (2026-12-01): the UI is told at once (SSE).
+    crate::eventos::publicar("estado", &crate::webui::instrumentacion_view());
     json!({
         "ok": true,
         "modo": nombre,
@@ -1478,21 +1565,16 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
 
 /// **Plan**: qué se haría, sin hacerlo (para la UI: "qué va a pasar").
 pub fn plan() -> Value {
-    let modo = modo_so();
+    // MEDIDO (2026-12-01): the plan used to list only 4 pieces (there are 7)
+    // and with a THIRD shape ("activo").  Now it is the canonical shape of
+    // every piece, so the UI can read the plan and the state the same way.
+    let est = estado();
+    let piezas = piezas_lista(&est);
     json!({
         "ok": true,
-        "modo_so": modo,
-        "piezas": [
-            {"pieza": "so", "modo": modo, "activo": modo != "ninguno",
-             "que": "el trafico del language server pasa por el gateway de MegaDaemon"},
-            {"pieza": "modelo", "activo": on("modelo", true),
-             "que": "MegaDaemon aparece en el selector de modelos de Antigravity"},
-            {"pieza": "puente_mcp", "activo": on("puente_mcp", true),
-             "que": "el MCP de MegaDaemon queda disponible dentro de Antigravity"},
-            {"pieza": "mitm_db", "activo": on("mitm_db", false),
-             "que": "bind-mount de la DB de conversaciones (la original queda intacta)"},
-        ],
-        "estado": estado(),
+        "modo_so": modo_so(),
+        "piezas": piezas,
+        "estado": est,
     })
 }
 
@@ -1594,7 +1676,12 @@ mod tests {
     fn el_plan_lista_las_cuatro_piezas() {
         let p = plan();
         let piezas = p.get("piezas").and_then(|v| v.as_array()).unwrap();
-        assert_eq!(piezas.len(), 4);
+        // MEDIDO (2026-12-01): el plan listaba 4 piezas de las 7 que existen.
+        assert_eq!(
+            piezas.len(),
+            PIEZAS.len(),
+            "el plan debe listar las 7 piezas"
+        );
         let nombres: Vec<&str> = piezas
             .iter()
             .filter_map(|p| p.get("pieza").and_then(|v| v.as_str()))
@@ -1603,6 +1690,65 @@ mod tests {
         assert!(nombres.contains(&"modelo"));
         assert!(nombres.contains(&"puente_mcp"));
         assert!(nombres.contains(&"mitm_db"));
+        assert!(nombres.contains(&"payload_frida"));
+        assert!(nombres.contains(&"plan_hooks"));
+        assert!(nombres.contains(&"sanear_grants"));
+    }
+
+    /// MEDIDO (2026-12-01): la MISMA clave `piezas` tenía cuatro formas
+    /// distintas según la acción (`politica` en el GET, `modo` en `aplicar`,
+    /// `activo` en `plan`, `accion` en el modo).  Un cliente que leyera
+    /// `politica` se rompía con las demás.  Ahora es UNA sola forma.
+    #[test]
+    fn las_piezas_tienen_siempre_la_misma_forma() {
+        let est = estado();
+        let lista = piezas_lista(&est);
+        let plan_piezas = plan()
+            .get("piezas")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .expect("plan");
+        assert_eq!(lista.len(), plan_piezas.len());
+        for (a, b) in lista.iter().zip(plan_piezas.iter()) {
+            for campo in [
+                "pieza",
+                "titulo",
+                "que",
+                "politica",
+                "clave",
+                "modo",
+                "restaurable",
+                "estado",
+                "detalle",
+            ] {
+                assert!(
+                    a.get(campo).is_some(),
+                    "a la pieza le falta «{campo}»: {}",
+                    a
+                );
+                assert!(b.get(campo).is_some(), "el plan le falta «{campo}»: {}", b);
+            }
+        }
+    }
+
+    /// El vocabulario de estados es el que la UI conoce (cinco).
+    #[test]
+    fn los_estados_de_las_piezas_son_del_vocabulario_conocido() {
+        let vocabulary = [
+            "aplicado",
+            "sin_aplicar",
+            "omitido",
+            "fallo",
+            "se_aplica_en_el_ciclo",
+        ];
+        for p in piezas_lista(&estado()) {
+            let e = p.get("estado").and_then(|v| v.as_str()).unwrap_or("");
+            assert!(
+                vocabulary.contains(&e),
+                "estado desconocido «{e}» en la pieza {}",
+                p.get("pieza").and_then(|v| v.as_str()).unwrap_or("?")
+            );
+        }
     }
 
     #[test]

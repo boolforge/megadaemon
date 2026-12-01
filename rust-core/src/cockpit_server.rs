@@ -1933,6 +1933,58 @@ fn handle_client(mut stream: TcpStream) {
             }
             _ => {}
         }
+        // ── LIVE EVENTS (SSE) ─────────────────────────────────────────────
+        //
+        // MEASURED (2026-12-01): the UI used to POLL (every 5-30 s) and the
+        // instrumentación panel only noticed a change when the user
+        // reloaded it, so it LIED: the automatic cycle re-applied a piece the
+        // boss had just switched off and the panel kept showing the old
+        // state.  Here the daemon PUSHES the changes over one long lived
+        // connection.
+        //
+        // The frames are:
+        //   · `estado`      the instrumentación state (policy + real state)
+        //   · `log`         the tail of the daemon log (only when it changes)
+        //   · `credenciales` the credentials state (never the secrets)
+        //
+        // The connection is closed after 30 minutes: the browser reconnects
+        // on its own, and a daemon that never closes connections would leak
+        // threads on a phone.
+        if path == "/api/v2/eventos" {
+            if method != "GET" {
+                send_json(
+                    &mut stream,
+                    &json!({"ok": false, "error": "esta ruta es de sólo lectura"}),
+                );
+                return;
+            }
+            if send_sse_headers(&mut stream).is_err() {
+                return;
+            }
+            let rx = crate::eventos::suscribir();
+            // 1) The current state, so the panel is never blank.
+            let _ = sse_event(&mut stream, "estado", &crate::webui::instrumentacion_view());
+            // 2) The daemon log, live (only re-read when the file changes).
+            let mut firma = crate::logs::firma("daemon");
+            for _ in 0..900 {
+                match rx.recv_timeout(Duration::from_secs(2)) {
+                    Ok(marco) => {
+                        if stream.write_all(marco.as_bytes()).is_err() || stream.flush().is_err() {
+                            return; // the browser went away
+                        }
+                    }
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                }
+                let ahora = crate::logs::firma("daemon");
+                if ahora != firma {
+                    firma = ahora;
+                    let cola = crate::logs::tail("daemon", 60, "", "", 0);
+                    let _ = sse_event(&mut stream, "log", &cola);
+                }
+            }
+            return;
+        }
         // v15 (W1): API v2 (`webui.rs`).  Va DESPUÉS de los gates de API key y
         // de token de sesión: estas rutas no son públicas.
         if let Some(v) = crate::webui::dispatch("GET", &with_query(path, query), &json!({})) {

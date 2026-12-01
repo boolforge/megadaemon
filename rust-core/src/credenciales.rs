@@ -1051,6 +1051,9 @@ pub fn importar(contenido: &str) -> Value {
         .cloned()
         .unwrap_or_else(|| json!({"estado": "sin_verificar"}));
     guardar_estado(&drive, &github);
+    // MEDIDO (2026-12-01): the UI is told at once (SSE) instead of waiting
+    // for the next poll to see the new credential.
+    crate::eventos::publicar("credenciales", &estado());
     json!({
         "ok": true,
         "sha16": sha,

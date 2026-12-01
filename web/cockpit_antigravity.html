@@ -19,7 +19,7 @@
     (a) STREAMING de verdad: el texto llega por trozos (evento SSE `token`)
         y se ve progresivo en el móvil.  Antes: una espera sin fin.
     (b) SELECTOR DE MODELO que REALMENTE cambia el backend: el `value` del
-        `<select>` es el ID del proveedor y se manda en el POST; el daemon
+        el desplegable es el ID del proveedor y se manda en el POST; el daemon
         responde con el proveedor REAL y la UI lo enseña ("respondió X").
         Antes: un desplegable decorativo.
     (c) RECONEXIÓN AUTOMÁTICA sin perder el hilo: si el stream se corta a
@@ -573,6 +573,7 @@ $("#prompt").addEventListener("input", (ev) => {
   // (f) La instrumentación también se refresca sola (pero sólo si no hay una
   // acción en curso, y sólo repintando si el estado ha cambiado).
   await instCargar();
+  conectarEventos();
   setInterval(refrescarEstado, 15000);
   setInterval(function(){ if (!instOcupado) instCargar(); }, 15000);
 })();
@@ -730,6 +731,76 @@ function instPintarKnobs(d){
 function instPuerto(){
   const el = document.getElementById("instHookPuerto");
   return parseInt((el && el.value) || "9090", 10) || 9090;
+}
+
+/* ── (f) EVENTOS EN VIVO (SSE) ────────────────────────────────────────────
+   MEDIDO (2026-12-01): el panel se enteraba de los cambios por sondeo, así
+   que cuando el ciclo automático volvía a aplicar una pieza apagada, la
+   pantalla seguía diciendo lo viejo.  Con SSE el daemon lo empuja y el panel
+   se repinta al instante.
+   ────────────────────────────────────────────────────────────────────────── */
+let esEventos = null;
+
+/**
+ * Suscripción al stream de eventos (SSE) CON `fetch()`.
+ *
+ * MEDIDO (2026-12-01): `EventSource` no puede mandar cabeceras y esta API
+ * exige el token de sesión ⇒ con `EventSource` el stream moría con 403.
+ * Con `fetch()` + lector de flujo se mandan las cabeceras de verdad.
+ */
+function conectarEventos(){
+  if (esEventos || typeof fetch === "undefined") return;
+  const ctrl = new AbortController();
+  esEventos = ctrl;
+  (async function(){
+    for(;;){
+      try{
+        const r = await fetch("/api/v2/eventos", {
+          headers: cabeceras(), signal: ctrl.signal, cache: "no-store"
+        });
+        if (r.status === 401 && await recuperarToken()) continue;
+        if (!r.ok || !r.body) return;
+        const lector = r.body.getReader();
+        const dec = new TextDecoder("utf-8");
+        let buf = "";
+        for(;;){
+          const paso = await lector.read();
+          if (paso.done) break;
+          buf += dec.decode(paso.value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n\n")) >= 0){
+            const crudo = buf.slice(0, i);
+            buf = buf.slice(i + 2);
+            eventoSse(crudo);
+          }
+        }
+      }catch(e){
+        if (e && e.name === "AbortError") return;
+      }
+      await new Promise(function(r){ setTimeout(r, 3000); });
+    }
+  })();
+}
+
+/** Traduce un marco SSE y lo aplica. */
+function eventoSse(crudo){
+  let evento = "message", datos = "";
+  for (const l of crudo.split("\n")){
+    if (l.startsWith("event:")) evento = l.slice(6).trim();
+    else if (l.startsWith("data:")) datos += l.slice(5).trim();
+  }
+  if (!datos) return;
+  let d = null;
+  try { d = JSON.parse(datos); } catch(e){ return; }
+  if (evento !== "estado" || !d.piezas) return;
+  const f = instFirmaDe(d);
+  // Sólo si ha cambiado de verdad (no se repinta por el sake de repintar).
+  if (f !== instFirma){
+    instFirma = f;
+    instPintarPiezas(d);
+    instPintarModos(d);
+    instPintarKnobs(d);
+  }
 }
 
 /** Lee el estado (POLÍTICA + ESTADO REAL) y lo pinta. */

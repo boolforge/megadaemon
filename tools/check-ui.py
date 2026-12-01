@@ -101,15 +101,15 @@ def anidamiento(html: str) -> list[str]:
             fallos.append(f"línea {pos_fin}: cierre huérfano </{tag}>")
 
     # Se recorre el HTML a mano (regex) para tener el nº de línea.
-    # 1) Se vacían <script> y <style> (su contenido puede tener "<dl>" o
-    #    "</g>" dentro de una cadena de JS).  Se conservan los saltos de
-    #    línea para que los números de línea sigan siendo los de verdad.
-    limpio = re.sub(
-        r"(?is)<script\b.*?</script>", lambda m: re.sub(r"[^\n]", " ", m.group(0)), html
-    )
-    limpio = re.sub(
-        r"(?is)<style\b.*?</style>", lambda m: re.sub(r"[^\n]", " ", m.group(0)), limpio
-    )
+    # 1) Se vacían <script>, <style> y los COMENTARIOS (su contenido puede
+    #    tener "<dl>" dentro de una cadena de JS; y un comentario que menciona
+    #    una etiqueta la contaba como abierta: MEDIDO 2026-12-01, un "<dl>"
+    #    escrito en un comentario rompió el CI).  Los saltos de línea se
+    #    conservan para que los números de línea sigan siendo los de verdad.
+    vacia = lambda m: re.sub(r"[^\n]", " ", m.group(0))
+    limpio = re.sub(r"(?is)<script\b.*?</script>", vacia, html)
+    limpio = re.sub(r"(?is)<style\b.*?</style>", vacia, limpio)
+    limpio = re.sub(r"(?is)<!--.*?-->", vacia, limpio)
     patron = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*?)(/?)>", re.S)
     for m in patron.finditer(limpio):
         cierre, tag, auto = m.group(1), m.group(2).lower(), m.group(4)
