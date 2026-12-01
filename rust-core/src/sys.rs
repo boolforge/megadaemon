@@ -41,13 +41,18 @@ use std::io;
 use std::os::unix::io::{AsRawFd, FromRawFd, RawFd};
 use std::path::Path;
 
-/// `inet_pton` de la libc.
-///
-/// MEDIDO (2026-11-30): la crate `libc` 0.2.191 (la fijada en `Cargo.lock`)
-/// **no** expone `inet_pton` en ninguna plataforma, así que aquí se declara
-/// su firma exacta de POSIX.  No es una reimplementación artesanal: la
-/// referencia sigue siendo el `inet_pton` **del sistema**, que es lo que
-/// garantiza el criterio de "no parseo artesanal" del módulo.
+// `inet_pton` de la libc.
+//
+// MEDIDO (2026-11-30): la crate `libc` 0.2.191 (la fijada en `Cargo.lock`)
+// **no** expone `inet_pton` en ninguna plataforma, así que aquí se declara
+// su firma exacta de POSIX.  No es una reimplementación artesanal: la
+// referencia sigue siendo el `inet_pton` **del sistema**, que es lo que
+// garantiza el criterio de "no parseo artesanal" del módulo.
+//
+// MEDIDO (2026-11-30, 2a vuelta): esto es un comentario normal (`//`) y no
+// de documentación (`///`) porque rustdoc no genera nada para un bloque
+// `extern` ⇒ con `///` el compilador avisa (unused_doc_comments) en CADA
+// build del crate.
 extern "C" {
     /// POSIX.1-2008 `inet_pton`: escribe la IPv4 binaria en `dst`.
     ///
@@ -859,6 +864,45 @@ fn errno_del_hilo() -> *mut libc::c_int {
         // Safety: `__errno_location` devuelve el puntero válido y alineado al
         // `errno` del hilo (siempre lo es en Linux/Android).
         unsafe { libc::__errno_location() }
+    }
+}
+
+/// `errno` actual del hilo.
+///
+/// MEDIDO (2026-11-30): el puntero al `errno` es **por hilo**, y Android
+/// (bionic) lo llama `__errno` mientras que glibc y musl lo llaman
+/// `__errno_location` ⇒ la diferencia vive AQUÍ, en la frontera, y no en cada
+/// módulo que necesite mirar el error.
+pub fn errno_actual() -> i32 {
+    // Safety: lee el `errno` del hilo (mismo puntero que `errno_del_hilo`).
+    unsafe { *errno_del_hilo() }
+}
+
+/// Pone `errno` a 0.
+///
+/// Sirve para distinguir "la llamada devolvió -1" de "la llamada falló": con
+/// `errno` a 0 antes de la llamada, un `-1` con `errno == 0` es un valor
+/// legítimo.
+pub fn limpiar_errno() {
+    // Safety: `errno_del_hilo` devuelve un puntero válido y alineado.
+    unsafe { *errno_del_hilo() = 0 };
+}
+
+/// Dirección de un símbolo ya cargado en el proceso (`dlsym` con
+/// `RTLD_DEFAULT`).
+///
+/// MEDIDO (2026-11-30, libc 0.2.191): `RTLD_DEFAULT` existe en glibc, en
+/// musl y en Android (b32 y b64) ⇒ el mismo código compila en el CI y en el
+/// móvil.  Devuelve `None` si el símbolo no está.
+pub fn dlsym_por_defecto(nombre: &str) -> Option<u64> {
+    let c = CString::new(nombre).ok()?;
+    // Safety: `c` es un `CString` válido (con su NUL final) y `dlsym` sólo
+    // LEE el nombre; `RTLD_DEFAULT` es el handle del proceso actual.
+    let p = unsafe { libc::dlsym(libc::RTLD_DEFAULT, c.as_ptr()) };
+    if p.is_null() {
+        None
+    } else {
+        Some(p as u64)
     }
 }
 

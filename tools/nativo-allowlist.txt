@@ -119,3 +119,4 @@ tools/verificar-commit.sh|121|queda|infraestructura del CI (no se instala en el 
 tools/verificar-movil-dentro.sh|523|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/verificar-movil.sh|69|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/verify_canal.sh|228|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/movil-diag.sh|42|queda|DIAGNOSTICO del movil por el bus de Drive (solo lectura, arnes de diagnostico: se queda en shell porque corre en el movil, no en el PC).
