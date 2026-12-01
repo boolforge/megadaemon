@@ -388,7 +388,9 @@ elif [ -s "$TRABAJO/autocontenido.sh" ]; then
   # (MEDIDO 2026-11-30: con cualquiera de los tres pasos de red caído, el
   # móvil se quedaba sin daemon).
   paso "3. INSTALAR (autocontenido: una descarga, cero red después)"
-  correr sh "$TRABAJO/autocontenido.sh"
+  # MD_PREFIX: el autocontenido usa ese nombre (tools/megadaemon-movil-
+  # autocontenido.sh.in:33), no MEGADAEMON_PREFIX.
+  MD_PREFIX="$PREFIXO" correr sh "$TRABAJO/autocontenido.sh"
   rc=$?
   acumula "$rc"
   [ "$rc" = "0" ] && nota "instalado (autocontenido)"
