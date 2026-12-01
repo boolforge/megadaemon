@@ -730,26 +730,13 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
     assert_eq!(pol.max_turns, 1);
 
     let src = std::fs::read_to_string("src/cockpit_server.rs").expect("leer cockpit_server.rs");
-    let agent_line = src
-        .lines()
-        .find(|l| l.contains("run_seere_v11"))
-        .expect("llamada a run_seere_v11");
-    println!("[S09] cockpit: {}", agent_line.trim());
-    assert!(
-        agent_line.contains("pol.max_turns"),
-        "[S09] DEFECTO: /api/llm_agent ignora pol.max_turns (turnos fijos): {}",
-        agent_line.trim()
-    );
 
-    let src2 = std::fs::read_to_string("src/providers.rs").expect("leer providers.rs");
-    // MEDIDO (2026-11-28): el guard recorria el fichero LINEA A LINEA y
-    // exigia que cada linea con `run_seere_v11` trajera `pol.max_turns`.
-    // En `providers.rs` la llamada esta PARTIDA en varias lineas y el
-    // parametro se llama `max_turns` (es el del trait `LocalFallback`), y
-    // la politica llega un nivel mas arriba (`deps.local.run(...)`) =>
-    // el guard fallaba SIN que hubiera defecto (falso positivo).  Ahora se
-    // mira la LLAMA COMPLETA: el bloque desde la linea hasta que se cierra
-    // el parentesis.
+    // MEDIDO (2026-12-01): el guard del COCKPIT miraba UNA SOLA linea (la
+    // que contiene "run_seere_v11") y exigia que en ESA linea estuviera
+    // "pol.max_turns".  Pero la llamada esta PARTIDA en varias lineas (el
+    // parametro va en la siguiente) => el guard fallaba SIN que hubiera
+    // defecto (el mismo falso positivo que ya se habia arreglado para
+    // `providers.rs`).  Ahora se mira la LLAMA COMPLETA.
     let bloque_de_la_llamada = |lineas: &[&str], desde: usize| -> String {
         let mut out = String::new();
         let mut paren: i32 = 0;
@@ -769,6 +756,39 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
         }
         out
     };
+    let lineas_cockpit: Vec<&str> = src.lines().collect();
+    let mut llamadas_cockpit = 0usize;
+    for (i, l) in lineas_cockpit.iter().enumerate() {
+        if !l.contains("run_seere_v11") {
+            continue;
+        }
+        // Los COMENTARIOS que mencionan la llamada NO son la llamada.
+        if l.trim_start().starts_with("//") {
+            continue;
+        }
+        llamadas_cockpit += 1;
+        let bloque = bloque_de_la_llamada(&lineas_cockpit, i);
+        println!("[S09] cockpit: {}", bloque);
+        assert!(
+            bloque.contains("pol.max_turns"),
+            "[S09] DEFECTO: /api/llm_agent ignora pol.max_turns (turnos fijos): {}",
+            bloque
+        );
+    }
+    assert!(
+        llamadas_cockpit > 0,
+        "[S09] no se encontro ninguna llamada a run_seere_v11 en cockpit_server.rs"
+    );
+
+    let src2 = std::fs::read_to_string("src/providers.rs").expect("leer providers.rs");
+    // MEDIDO (2026-11-28): el guard recorria el fichero LINEA A LINEA y
+    // exigia que cada linea con `run_seere_v11` trajera `pol.max_turns`.
+    // En `providers.rs` la llamada esta PARTIDA en varias lineas y el
+    // parametro se llama `max_turns` (es el del trait `LocalFallback`), y
+    // la politica llega un nivel mas arriba (`deps.local.run(...)`) =>
+    // el guard fallaba SIN que hubiera defecto (falso positivo).  Ahora se
+    // mira la LLAMA COMPLETA: el bloque desde la linea hasta que se cierra
+    // el parentesis (el helper de arriba).
     let lineas: Vec<&str> = src2.lines().collect();
     let mut llamadas = 0usize;
     for (i, l) in lineas.iter().enumerate() {
