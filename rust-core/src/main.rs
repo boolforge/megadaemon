@@ -248,9 +248,27 @@ fn main() {
                                 ] {
                                     if let Ok(t) = std::fs::read_to_string(&cand) {
                                         let t = t.trim().to_string();
-                                        if t.starts_with("https://") {
+                                        // MEDIDO (2026-12-01, móvil del jefe):
+                                        // `tunnel.url` llegó a valer
+                                        // "https://api.trycloudflare.com" (la
+                                        // URL de la API de Cloudflare, NO un
+                                        // túnel) ⇒ el daemon lo anunciaba a
+                                        // la flota y lo publicaba como
+                                        // marcador de presencia: el root
+                                        // conectaba a una URL que no era del
+                                        // móvil.  Aquí se filtra con el
+                                        // MISMO criterio que usa el resto del
+                                        // daemon (`autorreparacion`).
+                                        if t.starts_with("https://")
+                                            && megadaemon_core::autorreparacion::url_tunel_valida(&t)
+                                        {
                                             url = t;
                                             break;
+                                        }
+                                        if t.starts_with("https://") {
+                                            eprintln!(
+                                                "tunel anunciado: NO, {t} no es un túnel (API de Cloudflare)"
+                                            );
                                         }
                                     }
                                 }
