@@ -123,9 +123,56 @@ static void hostname(void) {
  * telefono, pero se pueden mover con el entorno: asi el banco de pruebas
  * (tools/test-mddoctor.c) puede trabajar en un directorio temporal, y un
  * movil con otro layout no necesita recompilar el binario. */
+static int existe(const char *p);
+
 static const char *prefijo(void) {
     const char *p = getenv("MDDOCTOR_PREFIX");
-    return (p && *p) ? p : "/data/local/tmp/megadaemon";
+    if (p && *p) return p;
+    /* MEDIDO (2026-12-01, movil del jefe): el default era
+     * `/data/local/tmp/megadaemon`, que en Android se BORRA al reiniciar
+     * => el forense miraba en un sitio donde el daemon NO esta, y de ahi
+     * los falsos "no hay binario", "sin canal" y "sin tunnel.url" que
+     * salian en el movil de verdad.  El prefijo real (el persistente) es
+     * `/data/adb/megadaemon`; el legacy se mira por si acaso. */
+    if (existe("/data/adb/megadaemon")) return "/data/adb/megadaemon";
+    if (existe("/data/local/tmp/megadaemon")) return "/data/local/tmp/megadaemon";
+    return "/data/adb/megadaemon";
+}
+
+/* El directorio de estado del daemon.
+ *
+ * MEDIDO (2026-12-01, movil del jefe): el default era
+ * `/data/user/0/com.agy/files/state`, que NO es donde vive el estado (le
+ * falta el component `megadaemon/`) => el forense decia "sin instance.json",
+ * "sin canal" y "forense-estado: 0 ficheros" en un movil con todo eso
+ * puesto.  El orden de resolucion:
+ *   1. `MEGADAEMON_STATE_DIR` (la env var manda siempre);
+ *   2. `<prefijo>/state` (el prefijo ya resuelto);
+ *   3. los sitios conocidos, el PRIMERO que exista;
+ *   4. si ninguno existe, `<prefijo>/state` (para poder crearlo). */
+static void estado_dir(char *out, size_t on) {
+    const char *e = getenv("MEGADAEMON_STATE_DIR");
+    if (e && *e) {
+        snprintf(out, on, "%s", e);
+        return;
+    }
+    char b1[512], b2[512], b3[512], b4[512];
+    snprintf(b1, sizeof(b1), "%s/state", prefijo());
+    snprintf(b2, sizeof(b2), "/data/adb/megadaemon/state");
+    snprintf(b3, sizeof(b3), "/data/local/tmp/megadaemon/state");
+    snprintf(b4, sizeof(b4), "/data/user/0/com.agy/files/megadaemon/state");
+    const char *cand[4];
+    cand[0] = b1;
+    cand[1] = b2;
+    cand[2] = b3;
+    cand[3] = b4;
+    for (unsigned i = 0; i < 4; i++) {
+        if (existe(cand[i])) {
+            snprintf(out, on, "%s", cand[i]);
+            return;
+        }
+    }
+    snprintf(out, on, "%s", b1);
 }
 
 static const char *serviced(void) {
@@ -370,8 +417,8 @@ static void permisos(void) {
     else
         add("herramientas", hay[0] ? hay : "ninguna", VER_OK, "el entorno tiene lo basico");
 
-    const char *sd = getenv("MEGADAEMON_STATE_DIR");
-    if (!sd || !*sd) sd = "/data/user/0/com.agy/files/state";
+    char sd[512];
+    estado_dir(sd, sizeof(sd));
     if (existe(sd)) {
         int w = escribible(sd);
         add("estado-escribible", w ? "si" : "no", w ? VER_OK : VER_CRITICO,
@@ -681,9 +728,11 @@ MD_COLD static void clasificar(void) {
         add("daemon-procesos", v, VER_OK, "el daemon esta vivo");
 
     /* --- estado de MegaDaemon ------------------------------------------- */
-    const char *sd = getenv("MEGADAEMON_STATE_DIR");
-    if (!sd || !*sd) sd = "/data/user/0/com.agy/files/state";
-    char f[512];
+    char sd[512];
+    estado_dir(sd, sizeof(sd));
+    /* `f` tiene que caber el estado + el nombre del fichero: con 512 no
+     * cabía (gcc -Werror=format-truncation lo dice). */
+    char f[600];
     snprintf(f, sizeof(f), "%s", sd);
     struct stat st;
     if (stat(f, &st) != 0) {
@@ -743,8 +792,8 @@ static int rm_older(const char *dir, int dias, int *borrados) {
 }
 
 static int recuperar(int aplicar) {
-    const char *sd = getenv("MEGADAEMON_STATE_DIR");
-    if (!sd || !*sd) sd = "/data/user/0/com.agy/files/state";
+    char sd[512];
+    estado_dir(sd, sizeof(sd));
     char tmp[1024], f[1200];
     int borrados = 0, acciones = 0;
 
@@ -1628,8 +1677,7 @@ static int ruta_segura(const char *p) {
 
 MD_COLD static int reparar(int aplicar) {
     char sd[512], bin[512];
-    const char *est = getenv("MEGADAEMON_STATE_DIR");
-    snprintf(sd, sizeof(sd), "%s", (est && *est) ? est : "/data/user/0/com.agy/files/state");
+    estado_dir(sd, sizeof(sd));
     snprintf(bin, sizeof(bin), "%s/megadaemon-core", prefijo());
 
     int problemas = 0;
@@ -1705,13 +1753,33 @@ MD_COLD static int reparar(int aplicar) {
         problemas++;
     }
 
-    /* 3) procesos zombis del daemon (pkill en C: no hay pkill en Android) */
+    /* 3) los procesos del daemon: SOLO se tocan si están ROTOS.
+     *
+     * MEDIDO (2026-12-01, móvil del jefe): `repair --apply` terminaba el
+     * daemon SIEMPRE, aunque el doctor acabara de decir "daemon: vivo" y
+     * "/health: 200".  Eso no es reparar: es reiniciar, y en un móvil
+     * saturado (load1=58) tira el stack abajo un momento.  Ahora:
+     *   * binario roto (no existe o no es ejecutable) -> se mata: está
+     *     corriendo algo roto;
+     *   * el daemon no responde a /health -> se mata: está COLGADO (el
+     *     defecto medido del móvil: 68 veces en 49 h);
+     *   * el daemon responde -> NO se toca. */
     char procs[1024];
     procesos_megadaemon(procs, sizeof(procs));
     int hay = strcmp(procs, "ninguno") != 0;
-    if (hay && aplicar) {
+    int bin_roto = !existe(bin) || access(bin, X_OK) != 0;
+    int responde = 0;
+    if (hay && !bin_roto) {
+        char hb[256];
+        responde = (http_get("127.0.0.1", 9090, "/health", hb, sizeof(hb)) == 200);
+    }
+    if (hay && aplicar && !bin_roto && responde) {
+        printf("  [ok]     el daemon esta vivo y responde: NO lo toco\n");
+    } else if (hay && aplicar) {
         int n = matar("megadaemon-core", 500);
-        printf("  [hecho] %d proceso(s) de megadaemon-core terminado(s)\n", n);
+        printf("  [hecho] %d proceso(s) de megadaemon-core terminado(s)%s\n", n,
+               bin_roto ? " (el binario en servicio estaba roto)"
+                        : " (no respondia a /health: estaba colgado)");
     } else if (hay) {
         printf("  [plan]   terminar los procesos de megadaemon-core (%s)\n", procs);
     }

@@ -104,7 +104,7 @@ tools/subir_binario_movil.sh|124|pendiente|PRODUCTO: tiene que pasar a nativo (F
 tools/swift_drive_pull.sh|99|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/swift_extract.sh|144|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/test-energia.sh|99|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/test-mddoctor.sh|140|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
+tools/test-mddoctor.sh|183|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/test-oneliner-casos-0.sh|651|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/test-oneliner-casos-a.sh|726|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/test-oneliner-casos-b.sh|1232|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).

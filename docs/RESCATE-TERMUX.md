@@ -176,6 +176,38 @@ Además, `state/auto_update.log` termina en `instalado d71bb5e` pero
 `reinicios.log` muestra tres sha16 posteriores (`3e16acae`, `87bb5086`,
 `9006dcf3`): el auto-update **no** es quien cambió el binario la última vez.
 
+### 2.9 El forense miraba en la ruta equivocada (falsos negativos)
+
+MEDIDO (2026-12-01, móvil del jefe, con `mddoctor` en el móvil): el forense
+resolvía sus rutas por defecto a sitios donde el daemon **no está**:
+
+| lo que buscaba | lo que buscaba de verdad | lo que hay |
+|---|---|---|
+| prefijo | `/data/local/tmp/megadaemon` (legacy: Android lo borra al reiniciar) | `/data/adb/megadaemon` |
+| estado | `/data/user/0/com.agy/files/state` (le falta el componente `megadaemon/`) | `/data/adb/megadaemon/state` |
+
+Consecuencia medida en el móvil, con el móvil **sano**: "no hay binario en
+`/data/local/tmp/megadaemon/megadaemon-core`", "sin canal", "sin tunnel.url",
+"forense-estado: 0 ficheros" y "el directorio de estado no existe: el daemon
+nunca arrancó aquí" — **todo falso**, y con el `repair --apply` además de
+matar el daemon que estaba sano.
+
+Corregido en los dos forenses (el de C, que es el que va al móvil, y el
+crate Rust): la env var manda; si no, se resuelve el primer sitio que
+**existe** (`/data/adb/megadaemon` → `/data/local/tmp/megadaemon` →
+`<prefijo>/state` → `/data/user/0/com.agy/files/megadaemon/state`).
+
+### 2.10 `repair --apply` mataba un daemon sano
+
+MEDIDO (2026-12-01, móvil del jefe): `mddoctor repair --apply` terminó el
+daemon **aunque el doctor dijera "daemon: vivo" y `/health` 200**. Eso no es
+reparar, es reiniciar: en un móvil saturado (load1=28, 51 °C) tira el stack
+abajo un momento, y el daemon que vuelve puede ser el cuelgado otra vez.
+
+Ahora sólo se toca el daemon si está **roto**: binario que no existe o no es
+ejecutable, o daemon que **no responde** a `/health` (que es el defecto
+medido de 2.1: 68 veces en 49 h). Si responde, se dice y no se toca.
+
 ---
 
 ## 3. Lo que SÍ estaba bien (para no tirar el móvil entero)

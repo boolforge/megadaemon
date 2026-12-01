@@ -138,3 +138,46 @@ else
     *) echo "FALLO: 'todo --apply' no recupera" >&2; exit 1 ;;
   esac
 fi
+
+# --- la resolución de las rutas (MEDIDO 2026-12-01, móvil del jefe) ---------
+# FALLA CON EL CÓDIGO VIEJO: el estado por defecto era
+# `/data/user/0/com.agy/files/state` (le faltaba el componente `megadaemon/`)
+# y el prefijo por defecto era `/data/local/tmp/megadaemon` (que Android
+# borra al reiniciar).  En el móvil real eso daba "sin canal", "sin
+# tunnel.url" y "no hay binario" con el móvil SANO: falsos negativos que
+# mandaban al rescate a "reparar" lo que no estaba roto.
+#
+# Aquí: con `MDDOCTOR_PREFIX` puesto y SIN `MEGADAEMON_STATE_DIR`, el estado
+# que se mira tiene que ser `<prefijo>/state`.
+RUTAS="$(
+  MDDOCTOR_PREFIX="$TMP/prefix" \
+  MDDOCTOR_SERVICE_D="$TMP/service" \
+  env -u MEGADAEMON_STATE_DIR \
+  "$TMP/md" doctor 2>&1 || true
+)"
+case "$RUTAS" in
+  *"$TMP/prefix/state"*) echo "ok: el estado se resuelve en <prefijo>/state" ;;
+  *) echo "FALLO: el estado no se resuelve en <prefijo>/state" >&2
+     printf '%s\n' "$RUTAS" | grep -i "estado" >&2 || true
+     exit 1 ;;
+esac
+case "$RUTAS" in
+  *com.agy*) echo "FALLO: el estado apunta a la ruta de la app (le falta megadaemon/)" >&2; exit 1 ;;
+  *) echo "ok: el estado NO es la ruta de la app" ;;
+esac
+
+# Y el binario en servicio se busca en el prefijo (no en el legacy).
+BINARIO="$(
+  MDDOCTOR_PREFIX="$TMP/prefix" \
+  MDDOCTOR_SERVICE_D="$TMP/service" \
+  env -u MEGADAEMON_STATE_DIR \
+  "$TMP/md" repair 2>&1 || true
+)"
+case "$BINARIO" in
+  *"binario: $TMP/prefix/megadaemon-core"*)
+    echo "ok: el binario se busca en el prefijo" ;;
+  *)
+    echo "FALLO: el binario no se busca en el prefijo" >&2
+    printf '%s\n' "$BINARIO" | grep -i "binario" >&2 || true
+    exit 1 ;;
+esac

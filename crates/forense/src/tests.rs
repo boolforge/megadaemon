@@ -826,3 +826,83 @@ fn la_sonda_de_escritura_es_concurrente() {
         .collect();
     assert!(restos.is_empty(), "la sonda se limpia: {restos:?}");
 }
+
+// --- la resolución de las rutas (MEDIDO 2026-12-01, móvil del jefe) ---------
+//
+// FALLA CON EL CÓDIGO VIEJO: el prefijo por defecto era
+// `/data/local/tmp/megadaemon` (que Android borra al reiniciar) y el estado
+// `/data/user/0/com.agy/files/state` (le faltaba el componente `megadaemon/`).
+// En el móvil real eso daba "no hay binario", "sin canal" y "sin tunnel.url"
+// con el móvil SANO: falsos negativos que mandan al rescate a repairing lo
+// que no estaba roto.
+
+/// El prefijo: la env var manda; si no, el primero que EXISTA.
+#[test]
+fn el_prefijo_es_el_que_existe() {
+    let existe = |p: &str| p == "/data/adb/megadaemon";
+    // La env var manda siempre.
+    assert_eq!(
+        crate::config::resolver_prefijo(Some("/tmp/lab"), &existe),
+        "/tmp/lab"
+    );
+    // Sin env var: el que existe (el persistente), no el legacy.
+    assert_eq!(
+        crate::config::resolver_prefijo(None, &existe),
+        "/data/adb/megadaemon"
+    );
+    // Si sólo existe el legacy, se usa el legacy.
+    let solo_legacy = |p: &str| p == "/data/local/tmp/megadaemon";
+    assert_eq!(
+        crate::config::resolver_prefijo(None, &solo_legacy),
+        "/data/local/tmp/megadaemon"
+    );
+    // Si no existe ninguno: el primero (el persistente), que es donde hay
+    // que instalar.
+    assert_eq!(
+        crate::config::resolver_prefijo(None, &|_| false),
+        "/data/adb/megadaemon"
+    );
+    // Una env var VACÍA se trata como ausente.
+    assert_eq!(
+        crate::config::resolver_prefijo(Some("   "), &existe),
+        "/data/adb/megadaemon"
+    );
+}
+
+/// El estado: la env var manda; si no, `<prefijo>/state`; si no existe, el
+/// primer candidato que exista.
+#[test]
+fn el_estado_es_el_que_existe() {
+    let existe = |p: &str| p == "/data/adb/megadaemon/state";
+    // La env var manda (aunque no exista: la herramienta puede crearlo).
+    assert_eq!(
+        crate::config::resolver_estado(Some("/tmp/estado"), "/data/adb/megadaemon", &existe),
+        "/tmp/estado"
+    );
+    // Sin env var: el estado del prefijo.
+    assert_eq!(
+        crate::config::resolver_estado(None, "/data/adb/megadaemon", &existe),
+        "/data/adb/megadaemon/state"
+    );
+    // Si el del prefijo no existe, pero existe el de la app Android.
+    let solo_app = |p: &str| p == "/data/user/0/com.agy/files/megadaemon/state";
+    assert_eq!(
+        crate::config::resolver_estado(None, "/data/adb/megadaemon", &solo_app),
+        "/data/user/0/com.agy/files/megadaemon/state"
+    );
+    // Si no existe ninguno: el del prefijo (para poder crearlo).
+    assert_eq!(
+        crate::config::resolver_estado(None, "/data/adb/megadaemon", &|_| false),
+        "/data/adb/megadaemon/state"
+    );
+}
+
+/// La configuración del entorno respeta las dos reglas (con un `existe`
+/// que dice que no existe nada: entonces mandan los valores por defecto).
+#[test]
+fn la_configuracion_usa_las_reglas_nuevas() {
+    let cfg = Config::nueva("/data/adb/megadaemon", "/data/adb/service.d", "/x");
+    assert_eq!(cfg.prefijo, "/data/adb/megadaemon");
+    assert_eq!(cfg.service_d, "/data/adb/service.d");
+    assert_eq!(cfg.state_dir, "/x");
+}

@@ -219,13 +219,36 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
         problemas += 1;
     }
 
-    // 3) procesos zombis del daemon (sin pkill: no hay pkill en Android)
+    // 3) los procesos del daemon: SOLO se tocan si están ROTOS.
+    //
+    // MEDIDO (2026-12-01, móvil del jefe): `repair --apply` terminaba el
+    // daemon SIEMPRE, aunque el doctor acabara de decir "daemon: vivo" y
+    // "/health: 200".  Eso no es reparar: es reiniciar, y en un móvil
+    // saturado (load1=58) tira el stack abajo un momento.  Ahora:
+    //   * binario roto (no existe o no es ejecutable) -> se mata: está
+    //     corriendo algo roto;
+    //   * el daemon no responde a /health -> se mata: está COLGADO (el
+    //     defecto medido del móvil: 68 veces en 49 h);
+    //   * el daemon responde -> NO se toca.
     let procs = salud::procesos_megadaemon();
     let hay = procs != "ninguno";
-    if hay && aplicar {
+    let bin_roto = !util::existe(&bin) || !es_ejecutable(&bin);
+    let mut responde = false;
+    if hay && !bin_roto {
+        let mut hb = [0u8; 256];
+        responde = crate::net::http_get("127.0.0.1", 9090, "/health", &mut hb) == 200;
+    }
+    if hay && aplicar && !bin_roto && responde {
+        out.push_str("  [ok]     el daemon esta vivo y responde: NO lo toco\n");
+    } else if hay && aplicar {
         let n = salud::matar("megadaemon-core", 500);
         out.push_str(&format!(
-            "  [hecho] {n} proceso(s) de megadaemon-core terminado(s)\n"
+            "  [hecho] {n} proceso(s) de megadaemon-core terminado(s){}\n",
+            if bin_roto {
+                " (el binario en servicio estaba roto)"
+            } else {
+                " (no respondia a /health: estaba colgado)"
+            }
         ));
     } else if hay {
         out.push_str(&format!(
