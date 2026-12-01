@@ -159,6 +159,30 @@ int main(void) {
     procesos_megadaemon(procs, sizeof(procs));
     ok(strlen(procs) > 0, "devuelve algo (o 'ninguno')");
 
+    printf("== sondas: fichero, carpeta y ruta ausente ==\n");
+    /* MEDIDO (2026-12-01, móvil del jefe): `mddoctor selftest` respondía 6/9
+     * y los tres fallos eran EXACTAMENTE las tres rutas de /sys que son
+     * CARPETAS (power_supply, thermal, net): la sonda las leía con
+     * open()+read() ⇒ read() devolvía EISDIR ⇒ [FALLO] en un móvil SANO
+     * (y el forense lo traducía como "sin batería" y "sin red").
+     * FALLA CON EL CÓDIGO VIEJO (la carpeta daba [FALLO]). */
+    {
+        char carpeta[512];
+        snprintf(carpeta, sizeof(carpeta), "%s/carpeta", fixdir());
+        mkdir(carpeta, 0755);
+        const struct sonda ps[] = {
+            {"fichero", "/proc/meminfo"},
+            {"carpeta", carpeta},
+            {"ausente", fx("no-existe-jamas")},
+            {NULL, NULL}
+        };
+        int fallos = correr_sondas(ps);
+        ok(fallos == 1, "una carpeta responde OK y una ruta ausente da FALLO");
+        ok(sonda_ok("/proc/meminfo") == 1, "un fichero legible responde OK");
+        ok(sonda_ok(carpeta) == 1, "una carpeta responde OK (no se lee como fichero)");
+        ok(sonda_ok(fx("no-existe-jamas")) == 0, "una ruta que no existe da FALLO");
+    }
+
     printf("\n%d pruebas, %d fallos\n", pruebas, fallos);
     return fallos ? 1 : 0;
 }

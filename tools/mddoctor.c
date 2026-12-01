@@ -190,6 +190,36 @@ static int read_file(const char *path, char *buf, size_t n) {
     return 0;
 }
 
+/* La raíz de las sondas de /sys.  Se puede redirigir (MEDIDO 2026-12-01):
+ * el banco necesita un laboratorio con carpetas Y ficheros, y el CI no tiene
+ * ni batería ni thermal_zone. */
+static const char *sys_class(void) {
+    const char *e = getenv("MDDOCTOR_SYS_CLASS");
+    return (e && *e) ? e : "/sys/class";
+}
+
+/* Una sonda de "estado" puede ser un FICHERO (`/proc/meminfo`) o un
+ * DIRECTORIO (`/sys/class/thermal`).  Leer un directorio con open()+read()
+ * falla con EISDIR => la sonda daba [FALLO] en el móvil aunque el sensor
+ * estuviese ahí.
+ *
+ * MEDIDO (2026-12-01, móvil del jefe): `mddoctor selftest` respondía 6/9 y
+ * los tres fallos eran EXACTAMENTE las tres rutas que son carpetas:
+ * `/sys/class/power_supply`, `/sys/class/thermal` y `/sys/class/net`
+ * (⇒ el forense decía "sin batería" y "sin red" en un móvil sano).
+ *
+ * Ahora la pregunta es la que importa: ¿se puede LEER?  Un fichero se lee;
+ * un directorio se abre y se lista.
+ */
+static int sonda_ok(const char *ruta) {
+    char buf[64];
+    if (read_file(ruta, buf, sizeof(buf)) == 0) return 1;
+    DIR *d = opendir(ruta);
+    if (!d) return 0;
+    closedir(d);
+    return 1;
+}
+
 /* Quita el salto de linea y los espacios del final: `read_file` deja el
  * "\n" y comparar "up\n" con "up" NO casa (fallo real: ninguna interfaz
  * de red contaba como arriba). */
@@ -514,25 +544,15 @@ MD_COLD static void forense(const char *dir) {
 /* AUTOTEST: el propio diagnostico se prueba a si mismo                    */
 /* ---------------------------------------------------------------------- */
 
-MD_COLD static int autotest(void) {
-    struct { const char *n; const char *r; } p[] = {
-        {"meminfo", "/proc/meminfo"},
-        {"loadavg", "/proc/loadavg"},
-        {"uptime", "/proc/uptime"},
-        {"self-status", "/proc/self/status"},
-        {"mounts", "/proc/mounts"},
-        {"pressure-cpu", "/proc/pressure/cpu"},
-        {"power_supply", "/sys/class/power_supply"},
-        {"thermal", "/sys/class/thermal"},
-        {"class-net", "/sys/class/net"},
-        {NULL, NULL}
-    };
+/* Una sonda del autotest. */
+struct sonda { const char *n; const char *r; };
+
+/* Corre una lista de sondas y devuelve cuántas FALLARON (0 = todo bien). */
+static int correr_sondas(const struct sonda *p) {
     int ok = 0, total = 0, fallos = 0;
-    printf("== AUTOTEST (las sondas que usa este binario) ==\n");
     for (int i = 0; p[i].n; i++) {
-        char buf[64];
         total++;
-        if (read_file(p[i].r, buf, sizeof(buf)) == 0) {
+        if (sonda_ok(p[i].r)) {
             ok++;
             printf("  [ OK  ] %-14s %s\n", p[i].n, p[i].r);
         } else {
@@ -542,6 +562,27 @@ MD_COLD static int autotest(void) {
     }
     printf("autotest: %d/%d sondas responden\n", ok, total);
     return fallos;
+}
+
+MD_COLD static int autotest(void) {
+    const char *sc = sys_class();
+    char ruta_ps[512], ruta_th[512], ruta_net[512];
+    snprintf(ruta_ps, sizeof(ruta_ps), "%s/power_supply", sc);
+    snprintf(ruta_th, sizeof(ruta_th), "%s/thermal", sc);
+    snprintf(ruta_net, sizeof(ruta_net), "%s/net", sc);
+    struct sonda p[] = {
+        {"meminfo", "/proc/meminfo"},
+        {"loadavg", "/proc/loadavg"},
+        {"uptime", "/proc/uptime"},
+        {"self-status", "/proc/self/status"},
+        {"mounts", "/proc/mounts"},
+        {"pressure-cpu", "/proc/pressure/cpu"},
+        {"power_supply", ruta_ps},
+        {"thermal", ruta_th},
+        {"class-net", ruta_net},
+        {NULL, NULL}
+    };
+    return correr_sondas(p);
 }
 
 /* ---------------------------------------------------------------------- */
