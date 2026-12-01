@@ -123,8 +123,18 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
 
     // 3) el tunel: si hay URL pero el daemon no esta vivo, hay que relanzar
     let f = format!("{sd}/tunnel.url");
-    if util::existe(&f) {
+    // MEDIDO (2026-12-01, móvil del jefe): el fichero puede valer
+    // "https://api.trycloudflare.com" (la API de Cloudflare, NO un túnel) =>
+    // el plan decía "hay URL de tunel: el root puede entrar al móvil" y no
+    // relanzaba nada.  Ahora se mira el CONTENIDO.
+    let url = util::leer(&f).map(|t| util::trim(&t).to_string()).unwrap_or_default();
+    if util::url_tunel_valida(&url) {
         out.push_str("  [info]  hay URL de tunel: el root puede entrar al movil\n");
+    } else if !url.is_empty() {
+        out.push_str(
+            "  [plan]  la URL del tunel NO vale (la API de Cloudflare no es un tunel): relanzar el stack\n",
+        );
+        acciones += 1;
     } else {
         out.push_str("  [plan]  sin tunnel.url: relanzar el stack (cloudflared + daemon)\n");
         acciones += 1;

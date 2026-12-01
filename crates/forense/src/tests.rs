@@ -906,3 +906,60 @@ fn la_configuracion_usa_las_reglas_nuevas() {
     assert_eq!(cfg.service_d, "/data/adb/service.d");
     assert_eq!(cfg.state_dir, "/x");
 }
+
+// ---------------------------------------------------------------------------
+// LA URL BOGUS DEL TÚNEL
+// ---------------------------------------------------------------------------
+
+/// MEDIDO (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
+/// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
+/// un túnel) y el doctor lo daba por BUENO ("OK · URL del túnel publicada").
+/// Con la URL buena, OK; con la bogus, CRÍTICO (y el plan de recuperación
+/// relanza el stack en vez de decir "el root puede entrar al móvil").
+#[test]
+fn la_url_de_la_api_de_cloudflare_no_se_da_por_tunel() {
+    let d = tmpdir("tunel_bogus");
+    let estado = d.join("state");
+    fs::create_dir_all(&estado).unwrap();
+
+    // 1) la URL buena: OK.
+    fs::write(estado.join("tunnel.url"), "https://abc-def.trycloudflare.com\n").unwrap();
+    let mut informe = Informe::nuevo();
+    crate::sistema::hallazgos_estado(&mut informe, estado.to_str().unwrap());
+    let tabla = informe.tabla();
+    assert!(
+        tabla.contains("URL del tunel publicada"),
+        "la URL buena tiene que salir como publicada: {tabla}"
+    );
+
+    // 2) la URL bogus: CRÍTICO, y NO puede decir "publicada".
+    fs::write(estado.join("tunnel.url"), "https://api.trycloudflare.com\n").unwrap();
+    let mut informe = Informe::nuevo();
+    crate::sistema::hallazgos_estado(&mut informe, estado.to_str().unwrap());
+    let tabla = informe.tabla();
+    assert!(
+        !tabla.contains("URL del tunel publicada"),
+        "la URL de la API de Cloudflare NO es un túnel: {tabla}"
+    );
+    assert!(
+        tabla.contains("NO es una URL de tunel"),
+        "tiene que decir por qué: {tabla}"
+    );
+
+    // 3) el plan de recuperación tampoco puede decir "hay URL de túnel".
+    let cfg = Config::nueva(
+        d.join("prefix").to_str().unwrap(),
+        d.join("service").to_str().unwrap(),
+        estado.to_str().unwrap(),
+    );
+    let mut out = String::new();
+    crate::reparacion::recuperar(&cfg, false, &mut out);
+    assert!(
+        !out.contains("hay URL de tunel"),
+        "el plan no puede decir que hay URL de túnel: {out}"
+    );
+    assert!(
+        out.contains("NO vale"),
+        "el plan tiene que decir que la URL no vale: {out}"
+    );
+}

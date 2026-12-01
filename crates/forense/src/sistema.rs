@@ -430,7 +430,27 @@ pub fn hallazgos_estado(informe: &mut Informe, state_dir: &str) {
         if let Some(p) = u.find(['\r', '\n']) {
             u.truncate(p);
         }
-        informe.add("tunel", &u, Veredicto::Ok, "URL del tunel publicada");
+        u = u.trim().to_string();
+        // MEDIDO (2026-12-01, móvil del jefe): "https://api.trycloudflare.com"
+        // NO es un túnel (es la API de Cloudflare) y el doctor lo daba por
+        // bueno.  Ahora sale como CRÍTICO con el motivo.
+        if util::url_tunel_valida(&u) {
+            informe.add("tunel", &u, Veredicto::Ok, "URL del tunel publicada");
+        } else if u.is_empty() {
+            informe.add(
+                "tunel",
+                "sin tunnel.url",
+                Veredicto::Aviso,
+                "sin URL de tunel: el root no tiene entrada al movil",
+            );
+        } else {
+            informe.add(
+                "tunel",
+                &u,
+                Veredicto::Critico,
+                "NO es una URL de tunel (la API de Cloudflare no lo es): hay que relanzar el tunel",
+            );
+        }
     } else {
         informe.add(
             "tunel",

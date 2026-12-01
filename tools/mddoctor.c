@@ -86,6 +86,7 @@ static int matar(const char *patron, int espera_ms);
 static void url_host(const char *url, char *out, size_t on);
 static const char *prefijo(void);
 static const char *serviced(void);
+static int es_url_tunel(const char *u);
 
 /* ---------------------------------------------------------------------- */
 /* OPTIMIZACIÓN MIXTA: velocidad donde importa, tamaño donde NO.          */
@@ -190,10 +191,27 @@ static int read_file(const char *path, char *buf, size_t n) {
     return 0;
 }
 
+/* ¿La ruta es un DIRECTORIO?
+ *
+ * MEDIDO (2026-12-01, móvil del jefe): el autotest leía sus rutas con
+ * `open`+`read`.  En un DIRECTORIO (`/sys/class/thermal`, ...) `read`
+ * falla con EISDIR ⇒ las tres sondas de /sys salían "rotas" SIEMPRE
+ * (6/9) y el código de salida era 1 (fallo) aunque el forense funcionara
+ * (el doctor sí leía la térmica y la batería: leía los FICHEROS de dentro).
+ *
+ * Un directorio EXISTE: lo que tiene que poder leerse es un FICHERO.  El
+ * forense de Rust ya lo hacía así (crates/forense/src/salud.rs); el C, que
+ * es el que va al móvil, no.
+ */
+static int es_dir(const char *path) {
+    struct stat st;
+    if (stat(path, &st) != 0) return 0;
+    return S_ISDIR(st.st_mode) ? 1 : 0;
+}
+
 /* Quita el salto de linea y los espacios del final: `read_file` deja el
  * "\n" y comparar "up\n" con "up" NO casa (fallo real: ninguna interfaz
- * de red contaba como arriba). */
-static void trim(char *s) {
+ * de red contaba como arriba). */static void trim(char *s) {
     if (!s) return;
     size_t n = strlen(s);
     while (n && (s[n - 1] == '\n' || s[n - 1] == '\r' || s[n - 1] == ' ' ||
@@ -525,6 +543,7 @@ MD_COLD static int autotest(void) {
         {"power_supply", "/sys/class/power_supply"},
         {"thermal", "/sys/class/thermal"},
         {"class-net", "/sys/class/net"},
+        {"self-limits", "/proc/self/limits"},
         {NULL, NULL}
     };
     int ok = 0, total = 0, fallos = 0;
@@ -532,7 +551,10 @@ MD_COLD static int autotest(void) {
     for (int i = 0; p[i].n; i++) {
         char buf[64];
         total++;
-        if (read_file(p[i].r, buf, sizeof(buf)) == 0) {
+        /* MEDIDO (2026-12-01): un DIRECTORIO existe (no se puede leer con
+         * read(): EISDIR) ⇒ no es una sonda rota.  Ver `es_dir`. */
+        int bien = es_dir(p[i].r) ? 1 : (read_file(p[i].r, buf, sizeof(buf)) == 0);
+        if (bien) {
             ok++;
             printf("  [ OK  ] %-14s %s\n", p[i].n, p[i].r);
         } else {
@@ -757,7 +779,19 @@ MD_COLD static void clasificar(void) {
             read_file(f, u, sizeof(u));
             char *nl = strpbrk(u, "\r\n");
             if (nl) *nl = 0;
-            add("tunel", u, VER_OK, "URL del tunel publicada");
+            trim(u);
+            /* MEDIDO (2026-12-01, movil del jefe): "https://api.trycloudflare.com"
+             * NO es un tunel (es la API de Cloudflare) y el doctor lo daba por
+             * bueno ("OK - URL del tunel publicada").  Ahora sale como CRITICO
+             * con el motivo, y el rescate puede relanzar el tunel. */
+            if (es_url_tunel(u))
+                add("tunel", u, VER_OK, "URL del tunel publicada");
+            else if (u[0])
+                add("tunel", u, VER_CRITICO,
+                    "NO es una URL de tunel (la API de Cloudflare no lo es): hay que relanzar el tunel");
+            else
+                add("tunel", "sin tunnel.url", VER_AVISO,
+                    "sin URL de tunel: el root no tiene entrada al movil");
         } else {
             add("tunel", "sin tunnel.url", VER_AVISO,
                 "sin URL de tunel: el root no tiene entrada al movil");
@@ -837,8 +871,23 @@ static int recuperar(int aplicar) {
     /* 3) el tunel: si hay URL pero el daemon no esta vivo, hay que relanzar */
     snprintf(f, sizeof(f), "%s/tunnel.url", sd);
     struct stat st;
+    /* MEDIDO (2026-12-01, movil del jefe): el fichero puede valer
+     * "https://api.trycloudflare.com" (la API de Cloudflare, NO un tunel) =>
+     * el plan de recuperacion decia "hay URL de tunel: el root puede entrar
+     * al movil" y no relanzaba nada.  Ahora se mira el CONTENIDO. */
+    char _url[256];
+    _url[0] = 0;
     if (stat(f, &st) == 0) {
+        read_file(f, _url, sizeof(_url));
+        char *_nl = strpbrk(_url, "\r\n");
+        if (_nl) *_nl = 0;
+        trim(_url);
+    }
+    if (es_url_tunel(_url)) {
         printf("  [info]  hay URL de tunel: el root puede entrar al movil\n");
+    } else if (_url[0]) {
+        printf("  [plan]  la URL del tunel NO vale (la API de Cloudflare no es un tunel): relanzar el stack\n");
+        acciones++;
     } else {
         printf("  [plan]  sin tunnel.url: relanzar el stack (cloudflared + daemon)\n");
         acciones++;
@@ -1359,9 +1408,38 @@ static void leer_tunel(char *out, size_t on) {
         snprintf(u, sizeof(u), "%s/tunnel.url", prefs[i]);
         if (read_file(u, b, sizeof(b)) == 0) {
             trim(b);
-            if (b[0]) { snprintf(out, on, "%.400s", b); return; }
+            /* MEDIDO (2026-12-01): el fichero puede valer
+             * "https://api.trycloudflare.com" (la API de Cloudflare, NO un
+             * tunel) => no se anuncia como si lo fuera. */
+            if (b[0] && es_url_tunel(b)) { snprintf(out, on, "%.400s", b); return; }
         }
     }
+}
+
+/* ¿Es esta URL un TÚNEL válido?
+ *
+ * MEDIDO (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
+ * "https://api.trycloudflare.com" (la URL de la **API** de Cloudflare, NO
+ * un túnel) y el doctor lo daba por BUENO ("OK · URL del tunel publicada").
+ * El daemon incluso lo anunciaba a la flota.  El criterio es el mismo que
+ * usa el resto del daemon (autorreparacion::url_tunel_valida): host
+ * `*.trycloudflare.com` que no sea `api.` ni `developers.`.
+ */
+static int es_url_tunel(const char *u) {
+    if (!u) return 0;
+    const char *h = strstr(u, "https://");
+    if (!h) return 0;
+    h += 8;
+    size_t k = 0;
+    char host[256];
+    while (*h && *h != '/' && *h != ':' && *h != '?' && *h != '\n' && *h != '\r' &&
+           k < sizeof(host) - 1)
+        host[k++] = *h++;
+    host[k] = 0;
+    if (!strstr(host, ".trycloudflare.com")) return 0;
+    if (strncmp(host, "api.", 4) == 0) return 0;
+    if (strncmp(host, "developers.", 12) == 0) return 0;
+    return 1;
 }
 
 /* Procesos de MegaDaemon leyendo /proc (sin pgrep: pgrep no existe en

@@ -66,7 +66,10 @@ pub fn leer_tunel(cfg: &Config) -> String {
         let u = format!("{pre}/tunnel.url");
         if let Some(b) = util::leer(&u) {
             let b = util::trim(&b).to_string();
-            if !b.is_empty() {
+            // MEDIDO (2026-12-01, móvil del jefe): el fichero llegó a valer
+            // "https://api.trycloudflare.com" (la API de Cloudflare, NO un
+            // túnel) y el forense lo daba por bueno.
+            if !b.is_empty() && util::url_tunel_valida(&b) {
                 return b.chars().take(400).collect();
             }
         }

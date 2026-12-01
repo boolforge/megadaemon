@@ -181,3 +181,49 @@ case "$BINARIO" in
     printf '%s\n' "$BINARIO" | grep -i "binario" >&2 || true
     exit 1 ;;
 esac
+
+# --- el AUTOTEST: un DIRECTORIO no es una sonda rota (MEDIDO 2026-12-01) ---
+# FALLA CON EL CÓDIGO VIEJO: el autotest leía sus rutas con `open`+`read`; en
+# un DIRECTORIO (`/sys/class/thermal`, ...) `read` falla con EISDIR => las
+# tres sondas de /sys salían "rotas" SIEMPRE.  En el móvil del jefe eso fue
+# "autotest: 6/9 sondas responden" y el código de salida 1 (fallo) aunque el
+# forense funcionara (el doctor sí leía la térmica y la batería: leía los
+# FICHEROS de dentro).  Un directorio EXISTE: lo que tiene que poder leerse
+# es un FICHERO.
+AUTOTEST="$("$TMP/md" selftest 2>&1 || true)"
+case "$AUTOTEST" in
+  *"[FALLO] power_supply"*)
+    echo "FALLO: el autotest cuenta un DIRECTORIO como sonda rota" >&2
+    printf '%s\n' "$AUTOTEST" >&2
+    exit 1 ;;
+  *) echo "ok: el autotest no cuenta los directorios como sondas rotas" ;;
+esac
+case "$AUTOTEST" in
+  *"[ OK  ] thermal"*)
+    echo "ok: la sonda thermal (/sys/class/thermal) responde" ;;
+  *)
+    echo "FALLO: la sonda thermal no responde (es un directorio: debe EXISTIR, no leerse)" >&2
+    printf '%s\n' "$AUTOTEST" >&2
+    exit 1 ;;
+esac
+
+# --- la URL BOGUS del túnel no se da por buena (MEDIDO 2026-12-01) --------
+# `state/tunnel.url` llegó a valer "https://api.trycloudflare.com" (la URL
+# de la API de Cloudflare, NO un túnel) y el doctor lo daba por BUENO
+# ("OK · URL del tunel publicada").  Ahora tiene que salir como CRÍTICO.
+mkdir -p "$TMP/state_bogus"
+printf 'https://api.trycloudflare.com\n' > "$TMP/state_bogus/tunnel.url"
+BOGUS="$(
+  MDDOCTOR_PREFIX="$TMP/prefix" \
+  MDDOCTOR_SERVICE_D="$TMP/service" \
+  MEGADAEMON_STATE_DIR="$TMP/state_bogus" \
+  "$TMP/md" doctor 2>&1 || true
+)"
+case "$BOGUS" in
+  *"NO es una URL de tunel"*)
+    echo "ok: la URL de la API de Cloudflare NO se da por un túnel" ;;
+  *)
+    echo "FALLO: la URL de la API de Cloudflare se da por un túnel válido" >&2
+    printf '%s\n' "$BOGUS" | grep -i "tunel" >&2 || true
+    exit 1 ;;
+esac

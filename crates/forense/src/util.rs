@@ -93,6 +93,28 @@ pub fn existe(ruta: &str) -> bool {
     sys::existe(ruta)
 }
 
+/// ¿Es esta URL un **túnel** válido?
+///
+/// MEDIDO (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
+/// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
+/// un túnel) y el doctor lo daba por BUENO.  El criterio es el mismo que
+/// usa el daemon (`autorreparacion::url_tunel_valida`): host
+/// `*.trycloudflare.com` que no sea `api.` ni `developers.`.
+pub fn url_tunel_valida(url: &str) -> bool {
+    let u = url.trim();
+    let Some((_, resto)) = u.split_once("://") else {
+        return false;
+    };
+    let host = resto.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.split('@').next_back().unwrap_or(host);
+    let host = host.split(':').next().unwrap_or(host);
+    if !host.ends_with(".trycloudflare.com") {
+        return false;
+    }
+    let primero = host.split('.').next().unwrap_or("");
+    primero != "api" && primero != "developers"
+}
+
 /// Lo que el C guardaba en su `struct stat`.
 pub use crate::sys::Stat;
 
