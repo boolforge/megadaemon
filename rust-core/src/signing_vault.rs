@@ -557,7 +557,7 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
                 Err(e) => json!({"ok": false, "error": e}),
             }
         }
-        other => json!({"ok": false, "error": format!("accion desconocida: {}", other)}),
+        other => json!({"ok": false, "error": format!("accion_desconocida: {}", other)}),
     }
 }
 

@@ -30,7 +30,7 @@
 //!   registros de `35c` en `unit2` con el primer argumento en el nibble bajo.
 //! * La tabla de opcodes del repo (`dex_decompile::opcode_info`) se ha
 //!   contrastado contra un APK real: `int-to-char` = `0x8e`, `aget-char` =
-//!   `0x49`, `aput-char` = `0x50` (MEDIDO, ver `re_obf` tests).
+//!   `0x49`, `aput-char` = `0x50` (MEASURED, ver `re_obf` tests).
 //! * El AES/ECB de la capa 5e se validó antes en Python contra los **tres**
 //!   vectores FIPS-197 (AES-128/192/256) y se porta aquí sin cambios de
 //!   algoritmo.
@@ -1491,7 +1491,7 @@ impl<'a> Interpreter<'a> {
     ///
     /// **Multi-DEX**: el índice de método es local a cada DEX, pero una
     /// referencia *sí* puede apuntar a un método implementado en otro DEX
-    /// (así seMEDIDO en el APK de Jazztel: `Lpx;->D` se referencia en
+    /// (así se ve MEASURED en el APK de Jazztel: `Lpx;->D` se referencia en
     /// `classes.dex` y se implementa en `classes4.dex`). Por eso, si el
     /// índice no resuelve, se busca por `(clase, nombre)` en todos los DEX.
     fn locate(&self, dex_idx: usize, method_idx: u32) -> Option<MethodInfo> {
@@ -2088,7 +2088,7 @@ impl<'a> Interpreter<'a> {
                     let v = result?;
                     fr.pending = v.clone();
                     // Un **constructor** deja su resultado en el receptor:
-                    // en Dalvik no hace falta `move-result` (MEDIDO en
+                    // en Dalvik no hace falta `move-result` (MEASURED en
                     // Jazztel: `new-instance v8, String;` +
                     // `invoke-direct {v8, v0}, String;-><init>([C)` +
                     // `return-object v8`).
@@ -2216,7 +2216,7 @@ impl<'a> Interpreter<'a> {
                 // gusto.  Un camino que **no puede alcanzar ningún return**
                 // es código muerto del ofuscador (bloque opaco) y se
                 // descarta; si sólo uno de los dos es viable, ése es el
-                // bueno.  MEDIDO en Jazztel: en `0x26` la caída es el
+                // bueno.  MEASURED en Jazztel: en `0x26` la caída es el
                 // bloque muerto `0x28..0xa1` y el salto hacia atrás (`0x0f`)
                 // es el bucle real.
                 let caida_viva = con_return.contains(&(next as u32));
@@ -3619,7 +3619,7 @@ mod unit {
         // v0 = 3; v1 = 1; v0 -= v1; if-nez v0 -> -1 (vuelve al cuerpo);
         // return v0.
         //
-        // MEDIDO: el destino de un salto es el offset de la rama más el
+        // MEASURED: el destino de un salto es el offset de la rama más el
         // delta (como en Dalvik), y en este banco cada instrucción ocupa una
         // palabra.  El cuerpo del bucle es la palabra 2 (el `v0 -= v1`),
         // así que el delta es -1; con -3 se volvería al inicio (al `v0 = 3`)

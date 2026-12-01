@@ -94,7 +94,7 @@ pub fn construir_falso(datos: &[u8], url_destino: &str) -> Result<(Vec<u8>, usiz
     let despues = url_destino.as_bytes();
     if antes.len() != despues.len() {
         return Err(format!(
-            "url_destino_invalida: {} bytes (se necesitan {})",
+            "url_destino_invalida: {} bytes ({} are needed)",
             despues.len(),
             antes.len()
         ));
@@ -124,7 +124,7 @@ pub fn plan(puerto: u16) -> Value {
                 "ok": false,
                 "error": e.to_string(),
                 "ruta": ruta.to_string_lossy(),
-                "nota": "si el LS esta en otro sitio, se puede mover a runtime/bin/liblanguage_server.so",
+                "nota": "if the LS is somewhere else, it can be moved to runtime/bin/liblanguage_server.so",
             })
         }
     };
@@ -144,7 +144,7 @@ pub fn plan(puerto: u16) -> Value {
         "de": crate::antigravity_endpoint::CLOUCODE_URL,
         "a": url,
         "conserva_longitud": url.len() == crate::antigravity_endpoint::CLOUCODE_URL.len(),
-        "nota": "el daemon se queda con el ORIGINAL (fuera del dir de la app) y pone el FALSO en su sitio (mismo inode: conserva etiqueta SELinux, dueño y permisos)",
+        "nota": "MegaDaemon keeps the ORIGINAL (outside the app dir) and puts the FAKE in its place (same inode: it keeps the SELinux label, the owner and the permissions)",
     })
 }
 
@@ -161,30 +161,30 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
         return Err("confirm_required".to_string());
     }
     let ruta = ruta_ls();
-    let datos = std::fs::read(&ruta).map_err(|e| format!("leer {}: {e}", ruta.display()))?;
+    let datos = std::fs::read(&ruta).map_err(|e| format!("read {}: {e}", ruta.display()))?;
 
     std::fs::create_dir_all(dir_daemon())
-        .map_err(|e| format!("crear {}: {e}", dir_daemon().display()))?;
+        .map_err(|e| format!("create {}: {e}", dir_daemon().display()))?;
 
     // 1) El daemon posee el original.
     let original = ruta_original();
     let (sha_original, original_nuevo) = if original.exists() {
         let d =
-            std::fs::read(&original).map_err(|e| format!("leer {}: {e}", original.display()))?;
+            std::fs::read(&original).map_err(|e| format!("read {}: {e}", original.display()))?;
         (sha256_hex(&d), false)
     } else {
         std::fs::write(&original, &datos)
-            .map_err(|e| format!("guardar {}: {e}", original.display()))?;
+            .map_err(|e| format!("write {}: {e}", original.display()))?;
         (sha256_hex(&datos), true)
     };
 
     // 2) El falso, SIEMPRE desde el original (fuente de verdad).
     let bytes_original =
-        std::fs::read(&original).map_err(|e| format!("leer {}: {e}", original.display()))?;
+        std::fs::read(&original).map_err(|e| format!("read {}: {e}", original.display()))?;
     let url = crate::antigravity_endpoint::url_destino(puerto);
     if url.len() != crate::antigravity_endpoint::CLOUCODE_URL.len() {
         return Err(format!(
-            "url_destino_invalida: {} bytes (se necesitan {})",
+            "url_destino_invalida: {} bytes ({} are needed)",
             url.len(),
             crate::antigravity_endpoint::CLOUCODE_URL.len()
         ));
@@ -192,22 +192,22 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
     let (falso, cambios) = construir_falso(&bytes_original, &url)?;
     if cambios == 0 {
         return Err(
-            "sin_cambios: la URL original no aparece en el original (¿ya parcheado antes?)"
+            "sin_cambios: the original URL does not appear in the original (already patched before?)"
                 .to_string(),
         );
     }
     let sha_falsa = sha256_hex(&falso);
     std::fs::write(&ruta_falsa(), &falso)
-        .map_err(|e| format!("guardar {}: {e}", ruta_falsa().display()))?;
+        .map_err(|e| format!("write {}: {e}", ruta_falsa().display()))?;
 
     // 3) Instalación EN EL SITIO (mismo inode: se conservan etiqueta
     //    SELinux, dueño y permisos; borrar+recrear los perdería).
     //
-    // MEDIDO (2026-11-23): `std::fs::write` conserva el dueño ✔, pero el
+    // MEASURED (2026-11-23): `std::fs::write` conserva el dueño ✔, pero el
     // RESPALDO (si no existía) lo crea root ⇒ dentro del runtime de la app
     // la app no lo puede borrar al desempaquetar y NO ARRANCA.  Se devuelve
     // al dueño de la app.
-    std::fs::write(&ruta, &falso).map_err(|e| format!("instalar {}: {e}", ruta.display()))?;
+    std::fs::write(&ruta, &falso).map_err(|e| format!("install {}: {e}", ruta.display()))?;
     crate::antigravity_clone::devolver_al_dueno_de_la_app(&ruta);
 
     // 4) El manifiesto del runtime lleva el sha256 del fichero.
@@ -244,7 +244,7 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
         "sha256_falso": sha_falsa,
         "cambios": cambios,
         "manifiesto_actualizado": manifiesto,
-        "efecto": "la app carga el FALSO (su trafico va al gateway local); el ORIGINAL lo tiene el daemon, fuera del alcance de la app.",
+        "efecto": "the app loads the FAKE (its traffic goes to the local gateway); the ORIGINAL is held by MegaDaemon, out of the app's reach.",
     }))
 }
 
@@ -255,13 +255,13 @@ pub fn desactivar(confirmar: bool) -> Result<Value, String> {
     }
     let original = ruta_original();
     if !original.exists() {
-        return Err("no tengo el original: no se puede restaurar".to_string());
+        return Err("I do not have the original: it cannot be restored".to_string());
     }
     let bytes =
-        std::fs::read(&original).map_err(|e| format!("leer {}: {e}", original.display()))?;
+        std::fs::read(&original).map_err(|e| format!("read {}: {e}", original.display()))?;
     let sha = sha256_hex(&bytes);
     let ruta = ruta_ls();
-    std::fs::write(&ruta, &bytes).map_err(|e| format!("restaurar {}: {e}", ruta.display()))?;
+    std::fs::write(&ruta, &bytes).map_err(|e| format!("restore {}: {e}", ruta.display()))?;
     let manifiesto = crate::antigravity_endpoint::actualizar_manifesto_publico(&sha);
     let _ = std::fs::remove_file(ruta_falsa());
     let estado = json!({
@@ -277,7 +277,7 @@ pub fn desactivar(confirmar: bool) -> Result<Value, String> {
         "accion": "desactivar",
         "sha256_restaurado": sha,
         "manifiesto_actualizado": manifiesto,
-        "efecto": "la app vuelve a cargar el ORIGINAL (el falso ya no esta).",
+        "efecto": "the app loads the ORIGINAL again (the fake is not there any more).",
     }))
 }
 
@@ -316,7 +316,7 @@ pub fn instalado_cheap() -> bool {
         // Sin metadatos guardados: no se puede saber sin hashear.
         return false;
     }
-    // MEDIDO (2026-11-23): el fichero puede estar intacto y aun así estar
+    // MEASURED (2026-11-23): el fichero puede estar intacto y aun así estar
     // OBSOLETO: si cambia la URL destino (p.ej. el prefijo del agente con
     // su secreto), el falso instalado lleva la URL vieja ⇒ hay que
     // re-patchear los 181 MB.  La comparación es de una cadena (barata).
@@ -334,7 +334,7 @@ pub fn instalado_cheap() -> bool {
 
 /// Estado: qué hay instalado, quién tiene el original y sus sha256.
 ///
-/// MEDIDO (2026-11-23): hashear las tres copias del `.so` (181 MB cada una)
+/// MEASURED (2026-11-23): hashear las tres copias del `.so` (181 MB cada una)
 /// cuesta varios segundos y jeringa RAM en un móvil de 4 GB.  Ahora el sha256
 /// del `.so` de la app **sólo** se calcula cuando los metadatos indican que
 /// algo ha cambiado; en el caso normal no se lee el fichero.
@@ -390,7 +390,7 @@ pub fn estado() -> Value {
     } else {
         sha_falsa
     };
-    // MEDIDO (2026-11-23): el parche del endpoint reinstala el binario de la
+    // MEASURED (2026-11-23): el parche del endpoint reinstala el binario de la
     // app de forma atómica (fichero nuevo) ⇒ cambia su mtime ⇒ la
     // comprobación barata (bytes + mtime) fallaba y la UI pintaba
     // «.so sin aplicar» aunque el sha256 del binario de la app era IDÉNTICO
@@ -429,7 +429,7 @@ pub fn estado() -> Value {
         "falso_instalado": instalado,
         "estado_guardado": guardado,
         "comprobacion_barata": barato_ok,
-        "nota": "el daemon posee el ORIGINAL (fuera del dir de la app) y el FALSO es lo que la app carga.",
+        "nota": "MegaDaemon owns the ORIGINAL (outside the app dir) and the FAKE is what the app loads.",
     })
 }
 
@@ -437,9 +437,9 @@ pub fn estado() -> Value {
 fn escribir_estado(v: &Value) -> Result<(), String> {
     let p = ruta_estado();
     if let Some(dir) = p.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("crear {}: {e}", dir.display()))?;
+        std::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     }
-    let txt = serde_json::to_string_pretty(v).map_err(|e| format!("serializar: {e}"))?;
+    let txt = serde_json::to_string_pretty(v).map_err(|e| format!("serialize: {e}"))?;
     std::fs::write(&p, txt).map_err(|e| format!("escribir {}: {e}", p.display()))?;
     set_0600(&p)?;
     Ok(())
@@ -469,13 +469,13 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "antigravity_fake_so",
-            "description": "INSTRUMENTA el binario del language server de Antigravity (liblanguage_server.so) con un FICHERO FALSO: el daemon se queda con el ORIGINAL (fuera del dir de la app, en su propio state dir) y pone en su lugar un falso con la URL del proveedor sustituida por la del gateway local (misma longitud => mismo layout del ELF). Se escribe EN EL SITIO (mismo inode) para no perder la etiqueta SELinux, el dueno ni los permisos. Acciones: plan (no escribe), activar (exige confirm), desactivar (exige confirm; restaura el original y verifica su sha256), estado.",
+            "description": "INSTRUMENTS the Antigravity language server binary (liblanguage_server.so) with a FAKE FILE: MegaDaemon keeps the ORIGINAL (outside the app dir, in its own state dir) and puts a fake in its place with the provider URL replaced by the local gateway one (same length => same ELF layout). It is written IN PLACE (same inode) so that the SELinux label, the owner and the permissions are not lost. Actions: plan (writes nothing), activar (requires confirm), desactivar (requires confirm; restores the original and verifies its sha256), estado.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["estado", "plan", "activar", "desactivar"], "default": "estado" },
-                    "puerto": { "type": "integer", "description": "Puerto del gateway local (defecto 9090)." },
-                    "confirm": { "type": "boolean", "description": "Obligatorio para activar/desactivar: escriben en el binario de la app." }
+                    "puerto": { "type": "integer", "description": "Port of the local gateway (default 9090)." },
+                    "confirm": { "type": "boolean", "description": "Required to activate/deactivate: they write into the app binary." }
                 }
             }
         }
@@ -540,7 +540,7 @@ mod tests {
         let url = crate::antigravity_endpoint::url_destino(9090);
         let (falso, cambios) = construir_falso(&datos, &url).expect("falso");
         assert_eq!(cambios, 1);
-        assert_eq!(falso.len(), datos.len(), "la longitud no puede cambiar");
+        assert_eq!(falso.len(), datos.len(), "the length cannot change");
         assert!(!falso.windows(original.len()).any(|w| w == original));
         assert!(falso.windows(url.len()).any(|w| w == url.as_bytes()));
     }
@@ -551,14 +551,17 @@ mod tests {
             .as_bytes()
             .to_vec();
         let r = construir_falso(&datos, "http://corto");
-        assert!(r.is_err(), "una URL mas corta no vale: cambia el layout");
+        assert!(
+            r.is_err(),
+            "a shorter URL does not do: it changes the layout"
+        );
         let e = r.err().unwrap_or_default();
         assert!(e.contains("url_destino_invalida"));
     }
 
     #[test]
     fn sin_la_url_no_hay_cambios() {
-        let datos = b"nada que ver aqui".to_vec();
+        let datos = b"nothing to see here".to_vec();
         let url = crate::antigravity_endpoint::url_destino(9090);
         let (falso, cambios) = construir_falso(&datos, &url).expect("falso");
         assert_eq!(cambios, 0);

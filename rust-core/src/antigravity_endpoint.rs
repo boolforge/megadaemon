@@ -7,7 +7,7 @@
 //! 1. `runtime/bin/liblanguage_server.so` (ELF aarch64, 181.358.800 B) contiene
 //!    **una** vez la cadena `https://daily-cloudcode-pa.googleapis.com`
 //!    (42 B) → es el endpoint de Cloud Code. El LS llama
-//!    `<base>/v1internal:generateContent` (MEDIDO: strings
+//!    `<base>/v1internal:generateContent` (MEASURED: strings
 //!    `/v1internal:generateContent` y `/v1internal:streamGenerateContent`).
 //! 2. `web/generated/main.js` contiene la condición del selector de modelos:
 //!    `osName==="linux"&&k.isGoogleInternal` ⇒ en Android los modelos
@@ -52,7 +52,7 @@ pub const PUERTO_GATEWAY: u16 = 9090;
 
 /// Puertos que el daemon **escucha de verdad** (principal + alias).
 ///
-/// MEDIDO (2026-11-28, captura del jefe en el móvil): el parche del
+/// MEASURED (2026-11-28, captura del jefe en el móvil): el parche del
 /// language server se aplicó con el puerto **8080** y el daemon **no
 /// escuchaba** ahí ⇒ la app de Antigravity respondía
 /// `ERR_LLM_UNREACHABLE: LLM_UNREACHABLE:127.0.0.1:8080: Connection
@@ -70,7 +70,7 @@ pub fn puerto_servido(p: u16) -> bool {
 
 /// ¿Hay **algo** escuchando en `127.0.0.1:p` AHORA?
 ///
-/// MEDIDO (2026-11-28, telemetría del móvil): el 8080 lo sirve el **web
+/// MEASURED (2026-11-28, telemetría del móvil): el 8080 lo sirve el **web
 /// bridge** (`web_bridge.py`, un proceso de Termux) que reenvía al 9090 del
 /// daemon; y si el bridge no está, lo sirve el propio daemon con su alias.
 /// O sea: "puerto del daemon" y "puerto con listener" NO son lo mismo, y
@@ -88,7 +88,7 @@ pub fn puerto_con_listener(p: u16) -> bool {
 /// * el daemon lo sirve (alias o principal) ⇒ sí; o
 /// * hay alguien escuchando ahora mismo (el web bridge del móvil).
 ///
-/// MEDIDO (2026-11-28): parchear a un puerto sin listener deja al agente
+/// MEASURED (2026-11-28): parchear a un puerto sin listener deja al agente
 /// apuntando a un puerto muerto ⇒ `ERR_LLM_UNREACHABLE:127.0.0.1:8080`.
 pub fn puerto_usable(p: u16) -> bool {
     puerto_servido(p) || puerto_con_listener(p)
@@ -109,9 +109,9 @@ pub fn puertos_con_listener() -> Vec<u16> {
 /// Texto del error cuando se parchea a un puerto que nadie escucha.
 fn error_puerto_muerto(p: u16) -> String {
     format!(
-        "puerto_muerto: el daemon no escucha en {} (sirve {:?}). \
-         Si el agente apunta a un puerto sin listener, la app da \
-         ERR_LLM_UNREACHABLE y el modelo no llega nunca.",
+        "puerto_muerto: MegaDaemon does not listen on {} (it serves {:?}). \
+         If the agent points at a port without a listener, the app gives \
+         ERR_LLM_UNREACHABLE and the model never arrives.",
         p, PUERTOS_SERVIDOS
     )
 }
@@ -130,7 +130,7 @@ fn sha256_de(p: &Path) -> Option<String> {
 
 /// Candidatas del binario del language server.
 ///
-/// MEDIDO (2026-11-23): la ruta estaba HARDCODEADA y Antigravity, al
+/// MEASURED (2026-11-23): la ruta estaba HARDCODEADA y Antigravity, al
 /// actualizarse, movió su runtime: el `.so` ya no está en
 /// `runtime/bin/liblanguage_server.so` sino en
 /// `standalone_runtime/bin/language_server`, y en `agy_standalone/bin` hay
@@ -246,7 +246,7 @@ pub fn ruta_gate() -> PathBuf {
 
 /// Longitud del secreto local del agente (hex).
 ///
-/// MEDIDO (2026-11-23): la URL original (`https://daily-cloudcode-pa.googleapis.com`)
+/// MEASURED (2026-11-23): la URL original (`https://daily-cloudcode-pa.googleapis.com`)
 /// mide **41** bytes, no 42 ⇒ con el prefijo "/mda/" (5) el secreto tiene que
 /// medir 15 (21 + 5 + 15 = 41) o la URL no cabe y el parche se rechaza.
 pub const LARGO_SECRETO: usize = 15;
@@ -254,7 +254,7 @@ pub const LARGO_SECRETO: usize = 15;
 /// Prefijo de la ruta que usa el **language server** para hablar con el
 /// gateway.
 ///
-/// MEDIDO (2026-11-23): con el prefijo anterior (`/v1internal/xxxx…`) las
+/// MEASURED (2026-11-23): con el prefijo anterior (`/v1internal/xxxx…`) las
 /// peticiones del LS al gateway acababan en **403 «falta la cabecera
 /// X-Seere-Auth-Token»**: el LS no lleva nuestro token de sesión (no puede
 /// saberlo) y el gate lo rechazaba antes de llegar al shim ⇒ la app no
@@ -276,7 +276,7 @@ pub fn secreto_agente() -> String {
     // Cache: se consulta en CADA petición del agente (el gate lo llama) y
     // el fichero es de 16 bytes: no hace falta leerlo cada vez.
     //
-    // MEDIDO (2026-11-23): con `get` + `set` dos hilos podían inicializar a
+    // MEASURED (2026-11-23): con `get` + `set` dos hilos podían inicializar a
     // la vez y obtener **secretos DISTINTOS** (el plan B usa el reloj) ⇒ la
     // URL parcheada y el secreto del gate no cuadraban (y el fichero
     // acababa con otro valor).  `get_or_init` garantiza una sola
@@ -410,7 +410,7 @@ pub fn catalogo_gemini() -> Value {
         "name": "models/megadaemon",
         "version": "1.0",
         "displayName": "MegaDaemon",
-        "description": "Gateway canónico del MegaDaemon: enruta a los proveedores del vault con fallback real.",
+        "description": "Canonical gateway of MegaDaemon: it routes to the vault providers with a real fallback.",
         "inputTokenLimit": 1_000_000,
         "outputTokenLimit": 65_536,
         "supportedGenerationMethods": ["generateContent", "countTokens", "streamGenerateContent"],
@@ -424,7 +424,7 @@ pub fn catalogo_gemini() -> Value {
             "name": format!("models/{}", p.id),
             "version": "1.0",
             "displayName": if p.name.trim().is_empty() { p.id.clone() } else { p.name.clone() },
-            "description": format!("Proveedor del MegaDaemon: {} ({}).", p.vendor, p.model),
+            "description": format!("MegaDaemon provider: {} ({}).", p.vendor, p.model),
             "inputTokenLimit": 200_000,
             "outputTokenLimit": 32_768,
             "supportedGenerationMethods": ["generateContent", "countTokens", "streamGenerateContent"],
@@ -447,7 +447,7 @@ pub fn estado() -> Value {
         Ok(d) => {
             let original = CLOUCODE_URL.as_bytes();
             let occ = d.windows(original.len()).filter(|w| *w == original).count();
-            // MEDIDO (2026-11-28): el parche puede haberse aplicado con
+            // MEASURED (2026-11-28): el parche puede haberse aplicado con
             // CUALQUIERA de los puertos servidos (8080 o 9090).  Mirar sólo
             // el de por defecto daba "parcheado: false" con el binario
             // parcheado de verdad ⇒ el Web UI no podía ni mostrar el estado.
@@ -473,7 +473,7 @@ pub fn estado() -> Value {
                 "ruta": gate.to_string_lossy(),
                 "ocurrencias": occ,
                 "parcheado": occ == 0 && t.contains("isGoogleInternal") == false,
-                "nota": "parcheado = la condición `osName===\"linux\"&&k.isGoogleInternal` ya no aparece",
+                "nota": "patched = the condition `osName===\"linux\"&&k.isGoogleInternal` does not appear any more",
             })
         }
         Err(e) => json!({ "ruta": gate.to_string_lossy(), "error": e.to_string() }),
@@ -514,7 +514,7 @@ pub fn estado() -> Value {
 /// Plan del parche del binario (no escribe nada).
 pub fn plan_endpoint(puerto: u16) -> Value {
     let url = url_destino(puerto);
-    // MEDIDO (2026-11-28): el aviso del puerto va ANTES de leer el binario:
+    // MEASURED (2026-11-28): el aviso del puerto va ANTES de leer el binario:
     // si el LS no está (o no se puede leer) el aviso se perdía, y el
     // puerto muerto era justo lo que había que decir.
     let servido = puerto_servido(puerto);
@@ -556,7 +556,7 @@ pub fn plan_endpoint(puerto: u16) -> Value {
         "longitud_destino": url.len(),
         "conserva_longitud": url.len() == CLOUCODE_URL.len(),
         "respaldo": format!("{}.bak-megadaemon", ruta_ls().to_string_lossy()),
-        "nota": "el manifiesto (runtime/manifest.json) se actualiza con el sha256 nuevo",
+        "nota": "the manifest (runtime/manifest.json) is updated with the new sha256",
     })
 }
 
@@ -565,7 +565,7 @@ pub fn aplicar_endpoint(puerto: u16, confirmar: bool) -> Result<Value, String> {
     if !confirmar {
         return Err("confirm_required".to_string());
     }
-    // MEDIDO (2026-11-28): aplicar el parche hacia un puerto que nadie
+    // MEASURED (2026-11-28): aplicar el parche hacia un puerto que nadie
     // escucha deja al agente apuntando a un puerto muerto => la app da
     // ERR_LLM_UNREACHABLE.  Se rechaza ANTES de tocar el binario.
     //
@@ -576,7 +576,7 @@ pub fn aplicar_endpoint(puerto: u16, confirmar: bool) -> Result<Value, String> {
     }
     if !url_destino_valido(puerto) {
         return Err(format!(
-            "url_destino_invalida: {} bytes (se necesitan {})",
+            "url_destino_invalida: {} bytes ({} are needed)",
             url_destino(puerto).len(),
             CLOUCODE_URL.len()
         ));
@@ -600,17 +600,17 @@ pub fn aplicar_endpoint(puerto: u16, confirmar: bool) -> Result<Value, String> {
         }
     }
     if cambios == 0 {
-        return Err("sin_cambios: la URL original no aparece (¿ya parcheado?)".to_string());
+        return Err("sin_cambios: the original URL does not appear (already patched?)".to_string());
     }
 
     if !respaldo.exists() {
-        std::fs::copy(&ruta, &respaldo).map_err(|e| format!("respaldo: {e}"))?;
-        // MEDIDO (2026-11-23): la copia la crea ROOT ⇒ si queda dentro del
+        std::fs::copy(&ruta, &respaldo).map_err(|e| format!("backup: {e}"))?;
+        // MEASURED (2026-11-23): la copia la crea ROOT ⇒ si queda dentro del
         // runtime de la app, la app no lo puede borrar al desempaquetar y
         // NO ARRANCA.  Se devuelve al dueño de la app.
         crate::antigravity_clone::devolver_al_dueno_de_la_app(&respaldo);
     }
-    std::fs::write(&ruta, &datos).map_err(|e| format!("escritura: {e}"))?;
+    std::fs::write(&ruta, &datos).map_err(|e| format!("write: {e}"))?;
 
     let sha = sha256_hex(&datos);
     let actualizado = actualizar_manifesto(&sha);
@@ -635,7 +635,7 @@ pub fn actualizar_manifesto_publico(sha: &str) -> bool {
 
 /// Actualiza el sha256 del LS en el manifiesto del runtime.
 ///
-/// MEDIDO (2026-11-23): el manifiesto declara `bin/liblanguage_server.so`,
+/// MEASURED (2026-11-23): el manifiesto declara `bin/liblanguage_server.so`,
 /// pero tras actualizarse la app el fichero se llama `language_server` y
 /// vive en otro directorio.  Si el manifiesto no cuadra, la app **restaura
 /// su runtime** y la instrumentación se pierde (y el ciclo vuelve a
@@ -718,8 +718,8 @@ pub fn plan_gate() -> Value {
                 "ocurrencias": occ,
                 "de": GATE_CONDICION,
                 "a": "!0",
-                "nota": "`!0` es true en JS: habilita los modelos personalizados en cualquier SO",
-                "riesgo": "bundle web regenerado por la app => puede perder el parche",
+                "nota": "`!0` is true in JS: it enables the custom models in any binary",
+                "riesgo": "web bundle regenerated by the app => it can lose the patch",
             })
         }
         Err(e) => json!({ "ok": false, "error": e.to_string() }),
@@ -736,14 +736,14 @@ pub fn aplicar_gate(confirmar: bool) -> Result<Value, String> {
     let texto = std::fs::read_to_string(&ruta).map_err(|e| e.to_string())?;
     let occ = texto.matches(GATE_CONDICION).count();
     if occ == 0 {
-        return Err("sin_cambios: la condición del gate no aparece".to_string());
+        return Err("sin_cambios: the gate condition does not appear".to_string());
     }
     let nuevo = texto.replace(GATE_CONDICION, "!0");
     if !respaldo.exists() {
-        std::fs::copy(&ruta, &respaldo).map_err(|e| format!("respaldo: {e}"))?;
+        std::fs::copy(&ruta, &respaldo).map_err(|e| format!("backup: {e}"))?;
         crate::antigravity_clone::devolver_al_dueno_de_la_app(&respaldo);
     }
-    std::fs::write(&ruta, nuevo).map_err(|e| format!("escritura: {e}"))?;
+    std::fs::write(&ruta, nuevo).map_err(|e| format!("write: {e}"))?;
     Ok(json!({
         "ok": true,
         "cambios": occ,
@@ -764,7 +764,7 @@ pub fn restaurar(confirmar: bool) -> Result<Value, String> {
     ] {
         if bak.exists() {
             std::fs::copy(&bak, &orig)
-                .map_err(|e| format!("restaurar {}: {e}", orig.to_string_lossy()))?;
+                .map_err(|e| format!("restore {}: {e}", orig.to_string_lossy()))?;
             restaurados.push(orig.to_string_lossy().to_string());
         }
     }
@@ -846,13 +846,13 @@ mod tests {
         }
         assert!(
             !url_destino_valido(50999),
-            "con 5 dígitos no cabe el secreto"
+            "with 5 digits the secret does not fit"
         );
     }
 
     #[test]
     fn la_url_del_agente_cabe_exacta_como_la_original() {
-        // MEDIDO (2026-11-23): la URL original mide 41 bytes; con el
+        // MEASURED (2026-11-23): la URL original mide 41 bytes; con el
         // prefijo y el secreto hay que llegar EXACTAMENTE a 41 o el parche
         // se rechaza (el binario es ELF: cambiar la longitud lo rompe).
         let u = url_destino(9090);
@@ -867,11 +867,11 @@ mod tests {
         assert!(u.starts_with("http://127.0.0.1:9090/mda/"), "{}", u);
         assert!(
             u.contains(&secreto_agente()),
-            "la URL debe llevar el secreto"
+            "the URL must carry the secret"
         );
     }
 
-    /// MEDIDO (2026-11-23): el LS llama al gateway con el prefijo del
+    /// MEASURED (2026-11-23): el LS llama al gateway con el prefijo del
     /// agente; si el secreto no cuadra, la petición NO está autenticada.
     #[test]
     fn el_prefijo_del_agente_autentica_y_se_quita() {
@@ -916,22 +916,22 @@ mod tests {
     }
     #[test]
     fn solo_se_puede_parchear_a_un_puerto_que_el_daemon_escucha() {
-        // MEDIDO (2026-11-28): el parche se aplico con el 8080 y el daemon no
+        // MEASURED (2026-11-28): el parche se aplico con el 8080 y el daemon no
         // lo escuchaba => la app: ERR_LLM_UNREACHABLE:127.0.0.1:8080.
-        assert!(puerto_servido(8080), "8080 es alias del cockpit");
-        assert!(puerto_servido(9090), "9090 es el puerto principal");
-        assert!(!puerto_servido(50999), "con 5 digitos no cabe la URL");
-        assert!(!puerto_servido(3000), "3000 no lo usa el agente");
+        assert!(puerto_servido(8080), "8080 is an alias of the cockpit");
+        assert!(puerto_servido(9090), "9090 is the main port");
+        assert!(!puerto_servido(50999), "with 5 digits the URL does not fit");
+        assert!(!puerto_servido(3000), "3000 is not used by the agent");
     }
 
     #[test]
     fn el_puerto_usable_acepta_el_del_daemon_y_descarta_los_muertos() {
-        // MEDIDO (2026-11-28, móvil): el 8080 lo sirve el web bridge hacia
+        // MEASURED (2026-11-28, móvil): el 8080 lo sirve el web bridge hacia
         // el 9090 del daemon; si el bridge no esta, lo sirve el daemon con
         // su alias.  Lo que decide es que HAYA listener.
-        assert!(puerto_usable(8080), "el daemon sirve el 8080");
-        assert!(puerto_usable(9090), "el daemon sirve el 9090");
-        assert!(!puerto_usable(50999), "nadie escucha en un puerto raro");
+        assert!(puerto_usable(8080), "MegaDaemon serves the 8080");
+        assert!(puerto_usable(9090), "MegaDaemon serves the 9090");
+        assert!(!puerto_usable(50999), "nobody listens on a weird port");
     }
 
     #[test]
@@ -941,7 +941,7 @@ mod tests {
         let e = aplicar_endpoint(50999, true).unwrap_err();
         assert!(
             e.contains("puerto_muerto"),
-            "debe senalar el puerto muerto: {}",
+            "it must point at the dead port: {}",
             e
         );
         // Y sin confirmar tampoco se toca nada.
@@ -975,11 +975,11 @@ mod tests {
             "restaurar",
         ] {
             let v = dispatch("antigravity_endpoint", &json!({ "action": accion }))
-                .expect("la tool siempre responde");
+                .expect("the tool always answers");
             assert_eq!(v.get("accion").and_then(|x| x.as_str()), Some(accion));
             assert!(
                 v.get("resultado").is_some(),
-                "falta el resultado de {}",
+                "the result of {} is missing",
                 accion
             );
         }

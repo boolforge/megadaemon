@@ -368,7 +368,7 @@ fn main() -> ExitCode {
             );
         }
         other => {
-            eprintln!("accion desconocida: {}", other);
+            eprintln!("accion_desconocida: {}", other);
             eprintln!("{}", usage());
             return ExitCode::from(2);
         }

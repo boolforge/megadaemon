@@ -14,7 +14,7 @@
 //!   que instalar.  Aquí no se reimplementa: se invoca.
 //! * La salida va a un fichero y la UI la va leyendo: así se ve EN VIVO,
 //!   igual que en el terminal.
-//! * MEDIDO (2026-12-01): el portón se deja instalado en `<prefijo>/md-rescate.sh`
+//! * MEASURED (2026-12-01): el portón se deja instalado en `<prefijo>/md-rescate.sh`
 //!   (persistente), no en el temporal: `/data/local/tmp` lo borra Android
 //!   al reiniciar y `$HOME` es temporal en Android.
 
@@ -47,13 +47,13 @@ fn pid_path() -> PathBuf {
 /// Lanza el rescate en segundo plano.  Devuelve el pid y el log.
 pub fn lanzar() -> Value {
     // Si ya hay uno en curso, NO se lanza otro (dos rescates se pelean por
-    // el túnel y por el binario: MEDIDO en el banco, el segundo falla).
+    // el túnel y por el binario: MEASURED en el banco, el segundo falla).
     if let Some(pid) = rescate_en_curso() {
         return json!({
             "ok": false,
             "error": "ya_esta_corriendo",
             "pid": pid,
-            "motivo": format!("ya hay un rescate en marcha (pid {}): no se lanza otro", pid),
+            "motivo": format!("a rescue is already running (pid {}): another one is not launched", pid),
         });
     }
     let script = script_path();
@@ -62,7 +62,7 @@ pub fn lanzar() -> Value {
             "ok": false,
             "error": "no_hay_rescate",
             "motivo": format!(
-                "no está instalado {} (ejecuta el comando de rescate una vez en el móvil; el portón se queda ahí y a partir de entonces se puede lanzar desde aquí)",
+                "{} is not installed (run the rescue command once on the phone; the gate stays there and from then on it can be launched from here)",
                 script.display()
             ),
         });
@@ -97,7 +97,7 @@ pub fn lanzar() -> Value {
                 "ok": true,
                 "pid": h.id(),
                 "log": log.to_string_lossy().to_string(),
-                "aviso": "lanzado; la salida sale en vivo en el log",
+                "aviso": "launched; the output shows up live in the log",
             })
         }
         Err(e) => json!({"ok": false, "error": "no_se_puede_lanzar", "motivo": e.to_string()}),

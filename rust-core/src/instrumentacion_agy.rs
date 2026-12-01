@@ -473,20 +473,22 @@ pub fn sincronizar_puente_mcp() -> Result<Value, String> {
     let ruta = crate::antigravity_model::AGY_MCP_CONFIG;
     let token = crate::cockpit_server::auth_token();
     if token.is_empty() {
-        return Err("no hay token de sesión: el puente MCP no se puede sincronizar".to_string());
+        return Err(
+            "the session token is missing: the MCP bridge cannot be synchronized".to_string(),
+        );
     }
     let mut v: Value = std::fs::read_to_string(ruta)
-        .map_err(|e| format!("leer {ruta}: {e}"))?
+        .map_err(|e| format!("read {ruta}: {e}"))?
         .parse()
         .map_err(|e| format!("parsear {ruta}: {e}"))?;
     let base = format!("http://127.0.0.1:{PUERTO_GATEWAY}/mcp");
     let servers = v
         .as_object_mut()
-        .ok_or("la config de Antigravity no es un objeto")?
+        .ok_or("the Antigravity config is not an object")?
         .entry("mcpServers")
         .or_insert_with(|| json!({}))
         .as_object_mut()
-        .ok_or("mcpServers no es un objeto")?;
+        .ok_or("mcpServers is not an object")?;
     let mut cambios = 0usize;
     for (_, spec) in servers.iter_mut() {
         let Some(obj) = spec.as_object_mut() else {
@@ -500,7 +502,7 @@ pub fn sincronizar_puente_mcp() -> Result<Value, String> {
             .entry("headers")
             .or_insert_with(|| json!({}))
             .as_object_mut()
-            .ok_or("headers no es un objeto")?;
+            .ok_or("headers is not an object")?;
         if headers.get("X-Seere-Auth-Token").and_then(|t| t.as_str()) != Some(token) {
             headers.insert("X-Seere-Auth-Token".to_string(), json!(token));
             cambios += 1;
@@ -623,14 +625,14 @@ pub fn bucle_automatico(puerto: u16) {
         match crate::antigravity_intercept::escribir_plan_para_el_payload(bias_del_ls()) {
             Ok(v) => {
                 eprintln!(
-                    "instrumentación AGY: plan de hooks listo ({} hooks → {})",
+                    "AGY instrumentation: hooks plan ready ({} hooks → {})",
                     v.get("hooks").and_then(|x| x.as_u64()).unwrap_or(0),
                     v.get("ruta_payload")
                         .and_then(|x| x.as_str())
                         .unwrap_or("?")
                 );
             }
-            Err(e) => eprintln!("instrumentación AGY: no se pudo escribir el plan de hooks: {e}"),
+            Err(e) => eprintln!("AGY instrumentation: the hooks plan could not be written: {e}"),
         }
     }
     loop {
@@ -656,7 +658,7 @@ pub fn bucle_automatico(puerto: u16) {
         // checked on every cycle, with the deterministic mtime criterion.
         if let Some(r) = relanzar_ls_si_tiene_el_binario_viejo() {
             eprintln!(
-                "instrumentación AGY: el LS tenía el binario viejo; relanzado (pid {})",
+                "AGY instrumentation: the LS had the old binary; relaunched (pid {})",
                 r.get("pid").and_then(|v| v.as_u64()).unwrap_or(0)
             );
         }
@@ -665,7 +667,7 @@ pub fn bucle_automatico(puerto: u16) {
             continue;
         }
         eprintln!(
-            "instrumentación AGY: faltan {} → se aplica",
+            "AGY instrumentation: {} missing → applying",
             faltan.join(", ")
         );
         let r = aplicar(puerto, true);
@@ -693,7 +695,7 @@ pub fn bucle_automatico(puerto: u16) {
             } else {
                 format!(": {detalle}")
             };
-            eprintln!("instrumentación AGY: {pieza} → {estado}{sufijo}");
+            eprintln!("AGY instrumentation: {pieza} → {estado}{sufijo}");
         }
         // Event in the log: the automatic cycle has just touched something
         // (it only gets here if `revision_cheap()` found missing pieces).
@@ -721,7 +723,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     if modo == "ninguno" {
         piezas.push(json!({
             "pieza": "so", "modo": modo, "estado": "omitido",
-            "detalle": "la configuracion apaga la instrumentacion del .so",
+            "detalle": "the configuration turns the .so instrumentation off",
         }));
     } else if modo == "falso" {
         match crate::antigravity_fake_so::activar(puerto, confirmar) {
@@ -785,7 +787,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
             // the automatic cycle will do it when it starts).
             piezas.push(json!({
                 "pieza": "modelo", "estado": "aplazado",
-                "detalle": "Antigravity no esta en marcha; se registrara cuando arranque",
+                "detalle": "Antigravity is not running; it will be registered when it starts",
             }));
         } else {
             match crate::antigravity_model::integrar(confirmar) {
@@ -800,7 +802,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     } else {
         piezas.push(json!({
             "pieza": "modelo", "estado": "omitido",
-            "detalle": "la configuracion no pone a MegaDaemon como modelo",
+            "detalle": "the configuration does not set MegaDaemon as the model",
         }));
     }
 
@@ -822,7 +824,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     } else {
         piezas.push(json!({
             "pieza": "puente_mcp", "estado": "omitido",
-            "detalle": "la configuracion apaga el puente MCP",
+            "detalle": "the configuration turns the MCP bridge off",
         }));
     }
 
@@ -859,7 +861,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     } else {
         piezas.push(json!({
             "pieza": "mitm_db", "estado": "omitido",
-            "detalle": "la configuracion no monta el MITM de la DB (por defecto NO: toca el fichero de la app)",
+            "detalle": "the configuration does not mount the DB MITM (by default it does NOT: it touches the app file)",
         }));
     }
 
@@ -888,7 +890,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
             Ok(0) => {}
             Ok(n) => piezas.push(json!({
                 "pieza": "grants", "estado": "aplicado_ahora",
-                "detalle": format!("{n} grants de permisos saneados (unsandboxed( -> n()"),
+                "detalle": format!("{n} permission grants sanitized (unsandboxed( -> n()"),
             })),
             Err(e) => piezas.push(json!({ "pieza": "grants", "estado": "fallo", "detalle": e })),
         }
@@ -976,8 +978,8 @@ struct Pieza {
 const PIEZAS: &[Pieza] = &[
     Pieza {
         id: "so",
-        titulo: "El .so del language server",
-        que: "el tráfico del language server pasa por el gateway de MegaDaemon",
+        titulo: "The language server .so",
+        que: "the language server traffic goes through the MegaDaemon gateway",
         clave: "instrumentacion_agy.modo_so",
         defecto: true,
         es_modo: true,
@@ -985,8 +987,8 @@ const PIEZAS: &[Pieza] = &[
     },
     Pieza {
         id: "modelo",
-        titulo: "MegaDaemon como modelo",
-        que: "MegaDaemon aparece en el selector de modelos de Antigravity",
+        titulo: "MegaDaemon as the model",
+        que: "MegaDaemon shows up in the Antigravity model selector",
         clave: "instrumentacion_agy.modelo",
         defecto: true,
         es_modo: false,
@@ -995,7 +997,7 @@ const PIEZAS: &[Pieza] = &[
     Pieza {
         id: "puente_mcp",
         titulo: "Puente MCP",
-        que: "el MCP de MegaDaemon queda disponible dentro de Antigravity",
+        que: "the MegaDaemon MCP is available inside Antigravity",
         clave: "instrumentacion_agy.puente_mcp",
         defecto: true,
         es_modo: false,
@@ -1003,8 +1005,8 @@ const PIEZAS: &[Pieza] = &[
     },
     Pieza {
         id: "mitm_db",
-        titulo: "MITM de la DB",
-        que: "bind-mount de la DB de conversaciones (la original queda intacta)",
+        titulo: "DB MITM",
+        que: "bind-mount of the conversations DB (the original stays intact)",
         clave: "instrumentacion_agy.mitm_db",
         defecto: false,
         es_modo: false,
@@ -1012,8 +1014,8 @@ const PIEZAS: &[Pieza] = &[
     },
     Pieza {
         id: "payload_frida",
-        titulo: "Payload de hooks",
-        que: "el payload de frida-gum (va embebido en el daemon: se instala solo)",
+        titulo: "Hooks payload",
+        que: "the frida-gum payload (it is embedded in MegaDaemon: it installs itself)",
         clave: "instrumentacion_agy.payload_frida",
         defecto: true,
         es_modo: false,
@@ -1021,8 +1023,8 @@ const PIEZAS: &[Pieza] = &[
     },
     Pieza {
         id: "plan_hooks",
-        titulo: "Plan de hooks",
-        que: "las direcciones del pclntab que lee el payload",
+        titulo: "Hooks plan",
+        que: "the pclntab addresses that the payload reads",
         clave: "instrumentacion_agy.plan_hooks",
         defecto: true,
         es_modo: false,
@@ -1030,8 +1032,8 @@ const PIEZAS: &[Pieza] = &[
     },
     Pieza {
         id: "sanear_grants",
-        titulo: "Saneo de grants",
-        que: "los grants de permisos que Antigravity no acepta se sanean solos",
+        titulo: "Grants sanitizing",
+        que: "the permission grants that Antigravity does not accept are sanitized on their own",
         clave: "instrumentacion_agy.sanear_grants",
         defecto: true,
         es_modo: false,
@@ -1047,7 +1049,7 @@ fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
             if modo == "ninguno" {
                 return (
                     "omitido",
-                    json!("la configuración apaga la instrumentación del .so"),
+                    json!("the configuration turns the .so instrumentation off"),
                 );
             }
             let endpoint = est
@@ -1066,7 +1068,7 @@ fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
                 (
                     "sin_aplicar",
                     json!(format!(
-                        "modo {modo}: el .so de la app todavía no apunta al gateway"
+                        "mode {modo}: the app .so does not point at the gateway yet"
                     )),
                 )
             }
@@ -1078,14 +1080,11 @@ fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
             if registrado {
-                (
-                    "aplicado",
-                    json!("MegaDaemon está en el selector de modelos"),
-                )
+                ("aplicado", json!("MegaDaemon is in the model selector"))
             } else {
                 (
                     "sin_aplicar",
-                    json!("MegaDaemon no aparece en el selector de modelos (si la app está arrancada, se registra)"),
+                    json!("MegaDaemon does not show up in the model selector (if the app is running, it is registered)"),
                 )
             }
         }
@@ -1100,7 +1099,7 @@ fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
             } else {
                 (
                     "sin_aplicar",
-                    json!("el puente MCP no está (o el token de sesión está caducado)"),
+                    json!("the MCP bridge is not there (or the session token has expired)"),
                 )
             }
         }
@@ -1111,14 +1110,11 @@ fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
             if montado {
-                (
-                    "aplicado",
-                    json!("la DB de la app está montada en la copia"),
-                )
+                ("aplicado", json!("the app DB is mounted on the copy"))
             } else {
                 (
                     "sin_aplicar",
-                    json!("la DB de la app NO está montada (se usa la original)"),
+                    json!("the app DB is NOT mounted (the original is used)"),
                 )
             }
         }
@@ -1145,7 +1141,7 @@ fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
         }
         "sanear_grants" => (
             "se_aplica_en_el_ciclo",
-            json!("los grants se sanean en cuanto aparecen (no hay estado que mostrar)"),
+            json!("the grants are sanitized as soon as they appear (there is nothing to show)"),
         ),
         _ => ("desconocida", Value::Null),
     }
@@ -1264,8 +1260,8 @@ pub fn modos() -> Value {
     json!([
         {
             "id": "minimo",
-            "titulo": "Mínimo",
-            "que": "no se toca NADA de la app: sólo lo que vive dentro del daemon",
+            "titulo": "Minimal",
+            "que": "nothing of the app is touched: only what lives inside MegaDaemon",
             "valores": {
                 "modo_so": "ninguno", "modelo": false, "puente_mcp": false,
                 "mitm_db": false, "payload_frida": true, "plan_hooks": true,
@@ -1274,8 +1270,8 @@ pub fn modos() -> Value {
         },
         {
             "id": "equilibrado",
-            "titulo": "Equilibrado",
-            "que": "el tráfico pasa por el gateway y el MCP está disponible; la DB de la app intacta",
+            "titulo": "Balanced",
+            "que": "the traffic goes through the gateway and the MCP is available; the app DB stays intact",
             "valores": {
                 "modo_so": "falso", "modelo": true, "puente_mcp": true,
                 "mitm_db": false, "payload_frida": true, "plan_hooks": true,
@@ -1284,8 +1280,8 @@ pub fn modos() -> Value {
         },
         {
             "id": "completo",
-            "titulo": "Completo",
-            "que": "todo lo anterior y además el MITM de la DB (la original queda intacta)",
+            "titulo": "Complete",
+            "que": "all of the above plus the DB MITM (the original stays intact)",
             "valores": {
                 "modo_so": "falso", "modelo": true, "puente_mcp": true,
                 "mitm_db": true, "payload_frida": true, "plan_hooks": true,
@@ -1318,7 +1314,7 @@ pub fn knobs() -> Value {
 /// Saves the knobs (validating against the schema).
 pub fn guardar_knobs(cambios: &Value) -> Value {
     let Some(obj) = cambios.as_object() else {
-        return json!({"ok": false, "error": "config_invalida", "motivo": "se esperaba un objeto"});
+        return json!({"ok": false, "error": "config_invalida", "motivo": "an object was expected"});
     };
     let mut dentro = serde_json::Map::new();
     for (k, v) in obj {
@@ -1327,7 +1323,7 @@ pub fn guardar_knobs(cambios: &Value) -> Value {
                 let s = v.as_str().unwrap_or("");
                 if !matches!(s, "falso" | "in situ" | "ninguno") {
                     return json!({"ok": false, "error": "modo_invalido",
-                                 "motivo": "el modo del .so tiene que ser falso, in situ o ninguno"});
+                                 "motivo": "the .so mode has to be falso, in situ or ninguno"});
                 }
                 dentro.insert("modo_so".to_string(), json!(s));
             }
@@ -1369,7 +1365,7 @@ pub fn guardar_knobs(cambios: &Value) -> Value {
             }
             otro => {
                 return json!({"ok": false, "error": "knob_desconocido",
-                             "motivo": format!("no hay ningún ajuste «{otro}»")})
+                             "motivo": format!("the knob «{otro}» does not exist")})
             }
         }
     }
@@ -1378,7 +1374,7 @@ pub fn guardar_knobs(cambios: &Value) -> Value {
         return json!({"ok": false, "error": "config_invalida", "motivo": e});
     }
     match crate::config_efectiva::escribir(&cambios) {
-        Ok(_) => json!({"ok": true, "knobs": knobs(), "motivo": "ajustes guardados"}),
+        Ok(_) => json!({"ok": true, "knobs": knobs(), "motivo": "knobs saved"}),
         Err(e) => json!({"ok": false, "error": "no_se_pudo_guardar", "motivo": e}),
     }
 }
@@ -1387,7 +1383,7 @@ pub fn guardar_knobs(cambios: &Value) -> Value {
 pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Value {
     let Some(p) = PIEZAS.iter().find(|p| p.id == pieza) else {
         return json!({"ok": false, "error": "pieza_desconocida",
-                     "motivo": format!("no hay ninguna pieza «{pieza}»")});
+                     "motivo": format!("the piece «{pieza}» does not exist")});
     };
     // 1) The POLICY (persisted ⇒ the automatic cycle respects it).
     let clave = p.clave.rsplit('.').next().unwrap_or(p.clave);
@@ -1428,22 +1424,22 @@ fn aplicar_pieza(id: &str, activar: bool, puerto: u16, confirmar: bool) -> Value
             if activar {
                 let modo = modo_so();
                 if modo == "ninguno" {
-                    json!({"ok": false, "motivo": "el modo del .so es «ninguno»"})
+                    json!({"ok": false, "motivo": "the .so mode is «ninguno»"})
                 } else if modo == "falso" {
                     ok(
                         crate::antigravity_fake_so::activar(puerto, confirmar),
-                        "el .so falso (el original queda en poder del daemon)",
+                        "the fake .so (the original stays in the hands of MegaDaemon)",
                     )
                 } else {
                     ok(
                         crate::antigravity_endpoint::aplicar_endpoint(puerto, confirmar),
-                        "el .so parcheado in situ",
+                        "the .so patched in situ",
                     )
                 }
             } else {
                 ok(
                     crate::antigravity_fake_so::desactivar(confirmar),
-                    "el .so original de la app restaurado",
+                    "the app's original .so restored",
                 )
             }
         }
@@ -1451,21 +1447,21 @@ fn aplicar_pieza(id: &str, activar: bool, puerto: u16, confirmar: bool) -> Value
             if activar {
                 ok(
                     crate::antigravity_model::integrar(confirmar),
-                    "MegaDaemon registrado como modelo",
+                    "MegaDaemon registered as the model",
                 )
             } else {
                 json!({"ok": true,
-                       "que": "el modelo se deja de usar al reiniciar la app",
-                       "nota": "la app no tiene desregistro: se quita reiniciando"})
+                       "que": "the model stops being used when the app is restarted",
+                       "nota": "the app cannot unregister it: it is removed by restarting"})
             }
         }
         "puente_mcp" => {
             if activar {
-                ok(sincronizar_puente_mcp(), "el puente MCP sincronizado")
+                ok(sincronizar_puente_mcp(), "the MCP bridge synchronized")
             } else {
                 json!({"ok": true,
-                       "que": "el puente MCP se quita al reiniciar la app",
-                       "nota": "la app no borra la entrada: se quita reiniciando"})
+                       "que": "the MCP bridge is removed when the app is restarted",
+                       "nota": "the app does not delete the entry: it is removed by restarting"})
             }
         }
         "mitm_db" => {
@@ -1480,30 +1476,30 @@ fn aplicar_pieza(id: &str, activar: bool, puerto: u16, confirmar: bool) -> Value
             if activar {
                 ok(
                     crate::sqlite_mitm::activar(&ocultar, &reescribir),
-                    "la DB de la app montada sobre la copia",
+                    "the app DB mounted over the copy",
                 )
             } else {
                 ok(
                     crate::sqlite_mitm::desactivar(),
-                    "la DB original de la app restaurada",
+                    "the app's original DB restored",
                 )
             }
         }
         "payload_frida" => match crate::hooks_payload::instalar_embebido() {
-            Some(v) => json!({"ok": true, "que": "el payload de hooks instalado", "detalle": v}),
-            None => json!({"ok": false, "que": "el payload de hooks",
-                           "motivo": "este build no lleva el payload embebido"}),
+            Some(v) => json!({"ok": true, "que": "the hooks payload installed", "detalle": v}),
+            None => json!({"ok": false, "que": "the hooks payload",
+                           "motivo": "this build does not carry the embedded payload"}),
         },
         "plan_hooks" => ok(
             crate::antigravity_intercept::escribir_plan_para_el_payload(bias_del_ls()),
-            "el plan de hooks reescrito",
+            "the hooks plan rewritten",
         ),
         "sanear_grants" => match crate::antigravity_clone::sanear_grants_permisos() {
-            Ok(0) => json!({"ok": true, "que": "no hay grants que sanear"}),
-            Ok(n) => json!({"ok": true, "que": "grants saneados", "detalle": n}),
-            Err(e) => json!({"ok": false, "que": "sanear grants", "motivo": e}),
+            Ok(0) => json!({"ok": true, "que": "there is nothing to sanitize"}),
+            Ok(n) => json!({"ok": true, "que": "grants sanitized", "detalle": n}),
+            Err(e) => json!({"ok": false, "que": "sanitize grants", "motivo": e}),
         },
-        otro => json!({"ok": false, "motivo": format!("no hay ninguna pieza «{otro}»")}),
+        otro => json!({"ok": false, "motivo": format!("the piece «{otro}» does not exist")}),
     }
 }
 
@@ -1519,7 +1515,7 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
         .cloned();
     let Some(modo) = modo else {
         return json!({"ok": false, "error": "modo_desconocido",
-                     "motivo": format!("no hay ningún modo «{nombre}»")});
+                     "motivo": format!("the mode «{nombre}» does not exist")});
     };
     let valores = modo.get("valores").cloned().unwrap_or(json!({}));
     // The mode's policy (all at once).
@@ -1582,7 +1578,7 @@ pub fn plan() -> Value {
 pub fn tool_definitions() -> Value {
     json!([{
         "name": "instrumentacion_agy",
-        "description": "Instrumentacion de Antigravity (com.agy) en el movil: el .so del language server apuntando al gateway local (falso, con el original en poder del daemon, o parcheado in situ), MegaDaemon registrado como modelo, el puente MCP dentro de Antigravity y el MITM (bind-mount) de la DB de conversaciones. Acciones: estado (que hay aplicado ahora), plan (que se haria), aplicar (aplica lo que diga la configuracion; es idempotente), restore (deja el .so original y desmonta el MITM).",
+        "description": "Antigravity instrumentation (com.agy) on the phone: the language server .so pointing at the local gateway (fake, with the original in the hands of MegaDaemon, or patched in situ), MegaDaemon registered as the model, the MCP bridge inside Antigravity and the MITM (bind-mount) of the conversations DB. Actions: estado (what is applied now), plan (what would be done), aplicar (applies what the configuration says; it is idempotent), restore (leaves the original .so and unmounts the MITM).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1593,12 +1589,12 @@ pub fn tool_definitions() -> Value {
                 },
                 "confirmar": {
                     "type": "boolean",
-                    "description": "Confirmacion explicita para tocar el .so de la app (destructivo: se puede restaurar)",
+                    "description": "Explicit confirmation to touch the app .so (destructive: it can be restored)",
                     "default": false
                 },
                 "puerto": {
                     "type": "integer",
-                    "description": "Puerto local del gateway de MegaDaemon (defecto 9090)"
+                    "description": "Local port of the MegaDaemon gateway (default 9090)"
                 }
             }
         }
@@ -1635,7 +1631,7 @@ pub fn dispatch(args: &Value) -> Value {
             })
         }
         other => {
-            json!({"ok": false, "error": format!("accion desconocida: {other} (estado|plan|aplicar|restore)")})
+            json!({"ok": false, "error": format!("accion_desconocida: {other} (estado|plan|aplicar|restore)")})
         }
     }
 }
@@ -1649,11 +1645,11 @@ mod tests {
         // The current process exists on Linux: its start must be a plausible
         // epoch (same order of magnitude as now).
         let pid = std::process::id().to_string();
-        let a = arranque_de_proceso(&pid).expect("arranque del proceso actual");
+        let a = arranque_de_proceso(&pid).expect("the current process start");
         let ahora = crate::webui::now_epoch() as u64;
         assert!(
             a <= ahora && ahora - a < 86_400,
-            "arranque {a} fuera de rango (ahora {ahora})"
+            "start {a} out of range (now {ahora})"
         );
     }
 
@@ -1680,7 +1676,7 @@ mod tests {
         assert_eq!(
             piezas.len(),
             PIEZAS.len(),
-            "el plan debe listar las 7 piezas"
+            "the plan must list the 7 pieces"
         );
         let nombres: Vec<&str> = piezas
             .iter()
@@ -1723,10 +1719,14 @@ mod tests {
             ] {
                 assert!(
                     a.get(campo).is_some(),
-                    "a la pieza le falta «{campo}»: {}",
+                    "the piece is missing «{campo}»: {}",
                     a
                 );
-                assert!(b.get(campo).is_some(), "el plan le falta «{campo}»: {}", b);
+                assert!(
+                    b.get(campo).is_some(),
+                    "the plan is missing «{campo}»: {}",
+                    b
+                );
             }
         }
     }
@@ -1745,7 +1745,7 @@ mod tests {
             let e = p.get("estado").and_then(|v| v.as_str()).unwrap_or("");
             assert!(
                 vocabulary.contains(&e),
-                "estado desconocido «{e}» en la pieza {}",
+                "unknown state «{e}» in piece {}",
                 p.get("pieza").and_then(|v| v.as_str()).unwrap_or("?")
             );
         }
@@ -1762,12 +1762,12 @@ mod tests {
     #[test]
     fn the_modes_carry_the_default_values() {
         let arr = modos().as_array().expect("modos").clone();
-        assert_eq!(arr.len(), 3, "mínimo, equilibrado y completo");
+        assert_eq!(arr.len(), 3, "minimal, balanced and complete");
         let de = |id: &str| {
             arr.iter()
                 .find(|x| x.get("id").and_then(|v| v.as_str()) == Some(id))
                 .cloned()
-                .unwrap_or_else(|| panic!("falta el modo {id}"))
+                .unwrap_or_else(|| panic!("the mode {id} is missing"))
         };
         let minimo = de("minimo");
         let v = minimo.get("valores").expect("valores");
@@ -1792,16 +1792,16 @@ mod tests {
             .and_then(|v| v.as_array())
             .cloned()
             .expect("piezas");
-        assert!(arr.len() >= 7, "faltan piezas: {}", arr.len());
+        assert!(arr.len() >= 7, "pieces are missing: {}", arr.len());
         for x in &arr {
             assert!(
                 x.get("politica").and_then(|v| v.as_bool()).is_some(),
-                "la pieza no dice su política: {}",
+                "the piece does not state its policy: {}",
                 x
             );
             assert!(
                 x.get("estado").and_then(|v| v.as_str()).is_some(),
-                "la pieza no dice su estado real: {}",
+                "the piece does not state its real state: {}",
                 x
             );
             assert!(x.get("titulo").and_then(|v| v.as_str()).is_some(), "{}", x);
@@ -1811,7 +1811,7 @@ mod tests {
         let so = arr
             .iter()
             .find(|x| x.get("pieza").and_then(|v| v.as_str()) == Some("so"))
-            .expect("la pieza del .so");
+            .expect("the .so piece");
         assert!(so.get("modo").and_then(|v| v.as_str()).is_some(), "{}", so);
     }
 }

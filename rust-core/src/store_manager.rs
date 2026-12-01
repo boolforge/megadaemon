@@ -987,7 +987,7 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
                 "registry": reg_path.to_string_lossy(),
             })
         }
-        other => json!({ "ok": false, "error": format!("accion desconocida: {other}") }),
+        other => json!({ "ok": false, "error": format!("accion_desconocida: {other}") }),
     }
 }
 
@@ -1134,7 +1134,7 @@ mod tests {
     /// `openssl dgst -sha256 -sign` (PKCS#1 v1.5) y clave publica en el
     /// formato `n:e` que exige `parse_public_key` (base64 del ASCII "n:e").
     ///
-    /// MEDIDO el 2026-11-22: el fixture ANTERIOR traia la clave publica en
+    /// MEASURED el 2026-11-22: el fixture ANTERIOR traia la clave publica en
     /// binario (260 bytes sin separador ':') => `parse_public_key` devolvia
     /// "clave publica sin separador ':'" => `verify_index` caia en
     /// `SignatureInvalid` => **este test no podia pasar jams** (y por tanto

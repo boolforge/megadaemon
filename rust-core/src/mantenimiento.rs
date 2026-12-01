@@ -44,7 +44,7 @@ use crate::movil::instalador::{auto_update, canal, fix, instalar};
 
 /// Las acciones que entiende el dispatcher.
 ///
-/// MEDIDO (2026-11-30): es la lista que el cockpit publica en
+/// MEASURED (2026-11-30): es la lista que el cockpit publica en
 /// `/api/mantenimiento` para que el cliente (navegador o MCP) sepa qué
 /// puede pedir sin adivinar.
 pub const ACCIONES: &[&str] = &[
@@ -84,11 +84,11 @@ pub fn dispatch(args: &Value) -> Value {
                 .downcast_ref::<&str>()
                 .map(|s| (*s).to_string())
                 .or_else(|| panico.downcast_ref::<String>().cloned())
-                .unwrap_or_else(|| "pánico desconocido".to_string());
+                .unwrap_or_else(|| "unknown panic".to_string());
             json!({
                 "ok": false,
                 "accion": accion,
-                "error": format!("la operación falló: {detalle}"),
+                "error": format!("the operation failed: {detalle}"),
             })
         }
     }
@@ -132,7 +132,7 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::instalador::Config) 
         "recuperar" | "recover" => con_accion("recuperar", canal::recuperar(cfg)),
         "instalar" | "install" => {
             let mut opts = instalar::Opciones::default();
-            // MEDIDO (2026-11-30): `instalar::Modo` sólo tiene
+            // MEASURED (2026-11-30): `instalar::Modo` sólo tiene
             // {Diagnostico, Instalar, Selftest}; "movil" y "pc" son
             // `instalar::Destino` (DÓNDE se instala), no el modo.  Se
             // mantiene la intención del dispatcher: "instalar" (y sus dos
@@ -165,7 +165,7 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::instalador::Config) 
         "selftest" => con_accion("selftest", instalar::selftest(cfg)),
         otra => json!({
             "ok": false,
-            "error": format!("acción desconocida: {otra}"),
+            "error": format!("unknown action: {otra}"),
             "acciones": ACCIONES,
         }),
     }
@@ -229,10 +229,10 @@ fn verificar(cfg: &crate::movil::instalador::Config) -> Value {
 /// su SHA-256 coincide ⇒ un backup corrupto no se propaga.
 fn restaurar(args: &Value) -> Value {
     let Some(origen) = args.get("origen").and_then(|v| v.as_str()) else {
-        return json!({"ok": false, "error": "falta `origen`"});
+        return json!({"ok": false, "error": "missing `origen`"});
     };
     let Some(destino) = args.get("destino").and_then(|v| v.as_str()) else {
-        return json!({"ok": false, "error": "falta `destino`"});
+        return json!({"ok": false, "error": "missing `destino`"});
     };
     let sha = args.get("sha").and_then(|v| v.as_str());
     let modo = args.get("modo").and_then(|v| v.as_u64()).unwrap_or(0o644) as u32;
@@ -255,10 +255,10 @@ fn restaurar(args: &Value) -> Value {
 /// ([`crate::movil::verificar::ruta_segura`]).
 fn restaurar_arbol(args: &Value) -> Value {
     let Some(backup) = args.get("backup").and_then(|v| v.as_str()) else {
-        return json!({"ok": false, "error": "falta `backup`"});
+        return json!({"ok": false, "error": "missing `backup`"});
     };
     let Some(destino) = args.get("destino").and_then(|v| v.as_str()) else {
-        return json!({"ok": false, "error": "falta `destino`"});
+        return json!({"ok": false, "error": "missing `destino`"});
     };
     let backup = PathBuf::from(backup);
     let destino = PathBuf::from(destino);
@@ -267,14 +267,14 @@ fn restaurar_arbol(args: &Value) -> Value {
         Some(ruta) => match std::fs::read_to_string(ruta) {
             Ok(texto) => crate::movil::verificar::leer_manifiesto(&texto),
             Err(e) => {
-                return json!({"ok": false, "error": format!("leer manifiesto {ruta}: {e}")});
+                return json!({"ok": false, "error": format!("read manifest {ruta}: {e}")});
             }
         },
         None => manifiesto_de_directorio(&backup),
     };
 
     if manifiesto.is_empty() {
-        return json!({"ok": false, "error": "el manifiesto está vacío: nada que restaurar"});
+        return json!({"ok": false, "error": "the manifest is empty: nothing to restore"});
     }
     let modo = args.get("modo").and_then(|v| v.as_u64()).unwrap_or(0o644) as u32;
     let lineas = crate::movil::restaurar::restaurar_arbol(&backup, &destino, &manifiesto, modo);
@@ -383,7 +383,7 @@ mod tests {
     fn el_manifiesto_no_sigue_enlaces_simbolicos() {
         let d = temporal("symlink");
         let fuera = temporal("fuera");
-        std::fs::write(fuera.join("secreto.txt"), b"no me tocas").unwrap();
+        std::fs::write(fuera.join("secreto.txt"), b"do not touch me").unwrap();
         std::fs::write(d.join("real.txt"), b"ok").unwrap();
         #[cfg(unix)]
         {

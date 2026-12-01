@@ -82,7 +82,7 @@ fn run(args: &Value) -> Value {
         "keyinfo" => keyinfo(),
         "push" => push(host, port, timeout, args),
         "pull" => pull(host, port, timeout, args, max_bytes),
-        other => Err(format!("accion desconocida: {other}")),
+        other => Err(format!("accion_desconocida: {other}")),
     };
 
     match res {

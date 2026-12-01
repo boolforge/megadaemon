@@ -1,6 +1,6 @@
 //! **Fachada de las capacidades propias**: un solo punto de entrada.
 //!
-//! MEDIDO (2026-11-28): las capacidades escritas con el procedimiento
+//! MEASURED (2026-11-28): las capacidades escritas con el procedimiento
 //! AST → Rust de `docs/EXTENSIONES_PROPIETARIAS.md` §4 y los patrones
 //! CLI/Rust cerrados tienen **módulo propio** (`cola_mensajes.rs`,
 //! `subagentes.rs`, `mcp_control.rs`, `model_options.rs`, `contexto.rs`,
@@ -20,7 +20,7 @@
 //! * Cada respuesta dice de dónde sale el estado (`persisted: true/false`)
 //!   y qué parte **no** está persistida todavía, para no fingir.
 //!
-//! LO QUE NO ESTÁ MEDIDO
+//! LO QUE NO ESTÁ MEASURED
 //! ---------------------
 //!
 //! * El **opt-in mutuo** de los subagentes lo aplica el cliente ACP al
@@ -372,7 +372,7 @@ pub fn despachar(args: &Value) -> Value {
         "modelos" => modelos(&sub, &params),
         "contexto" => contexto(&sub, &params),
         "revert" => revert(&sub, &params),
-        _ => Err(format!("accion desconocida: {accion}")),
+        _ => Err(format!("accion_desconocida: {accion}")),
     };
 
     // Sólo se guarda lo que tiene estado (cola y subagentes).
@@ -439,7 +439,7 @@ mod tests {
     fn la_accion_inexistente_devuelve_error_tipado() {
         let r = despachar(&json!({ "accion": "nada.de.nada" }));
         assert_eq!(r["ok"], false);
-        assert!(r["error"].as_str().unwrap().contains("accion desconocida"));
+        assert!(r["error"].as_str().unwrap().contains("accion_desconocida"));
         assert!(r["acciones"].as_array().unwrap().len() > 5);
     }
 

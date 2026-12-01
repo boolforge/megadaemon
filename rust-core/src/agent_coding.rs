@@ -1393,7 +1393,7 @@ pub fn tool_antigravity(args: &Value) -> Result<String, String> {
             let cid = br.enqueue(&prompt, &[]).map_err(|e| e.to_string())?;
             json!({ "ok": true, "cascade_id": cid, "model": br.model() })
         }
-        other => return Err(format!("antigravity: accion desconocida '{}'", other)),
+        other => return Err(format!("antigravity: accion_desconocida '{}'", other)),
     };
     serde_json::to_string_pretty(&out).map_err(|e| e.to_string())
 }
@@ -1701,7 +1701,7 @@ pub fn call_provider_messages_with(
         ));
     }
 
-    // MEDIDO (2026-11-27, CI 46073417966): este bloque usaba `parsed`,
+    // MEASURED (2026-11-27, CI 46073417966): este bloque usaba `parsed`,
     // `final_content` y `tool_calls` SIN DEFINIR ⇒ E0425 ×9.  La v16 movió
     // el parseo de la respuesta a `providers::parse_provider_reply` (función
     // pura y testeada) y este módulo se quedó a medias.

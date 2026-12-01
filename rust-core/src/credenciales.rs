@@ -207,13 +207,13 @@ fn estado_path() -> PathBuf {
 /// Writes a file ATOMICALLY (new file + rename) with 0600.
 fn escribir_atomico(path: &Path, datos: &[u8]) -> Result<(), String> {
     let tmp = path.with_extension("tmp-nuevo");
-    std::fs::write(&tmp, datos).map_err(|e| format!("no se pudo escribir {:?}: {}", tmp, e))?;
+    std::fs::write(&tmp, datos).map_err(|e| format!("could not write {:?}: {}", tmp, e))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
     }
-    std::fs::rename(&tmp, path).map_err(|e| format!("no se pudo renombrar a {:?}: {}", path, e))
+    std::fs::rename(&tmp, path).map_err(|e| format!("could not rename to {:?}: {}", path, e))
 }
 
 /// The sha16 of a file (so the secret is never printed).
@@ -286,7 +286,7 @@ fn google_drive_estado() -> Value {
         "ruta": path.to_string_lossy().to_string(),
     });
     if !presente {
-        v["motivo"] = json!("no hay credencial de Drive (el fichero no existe)");
+        v["motivo"] = json!("the Drive credential is missing (the file does not exist)");
         return v;
     }
     // The renewal state the daemon already knows (backoff, last error).
@@ -300,7 +300,7 @@ fn google_drive_estado() -> Value {
         let motivo = fallo
             .get("motivo")
             .and_then(|x| x.as_str())
-            .unwrap_or("la renovación falló")
+            .unwrap_or("the renewal failed")
             .to_string();
         v["motivo"] = json!(motivo.clone());
         // MEASURED 2026-12-01: `invalid_grant` = Google revoked the
@@ -315,7 +315,7 @@ fn google_drive_estado() -> Value {
         v["ultimo_error"] = json!(motivo);
     } else {
         v["motivo"] =
-            json!("la credencial está presente; pulsa «Comprobar» para ver si Google la acepta");
+            json!("the credential is present; press «Check» to see whether Google accepts it");
     }
     // What was known at the last verification (it may be old: it says so).
     if let Some(e) = drive_guardado.get("estado").and_then(|x| x.as_str()) {
@@ -341,14 +341,14 @@ fn google_drive_estado() -> Value {
             if e == "ok" && !fallo_mas_nuevo && guardado_sha == sha_actual {
                 v["estado"] = json!("ok");
                 v["motivo"] = json!(
-                    "verificada contra la API de Drive y la credencial no ha cambiado desde entonces"
+                    "verified against the Drive API and the credential has not changed since then"
                 );
             } else if !fallo_mas_nuevo && guardado_sha != sha_actual {
                 // The credential is a DIFFERENT one (the boss has just
                 // authorized): the stored error describes the previous one.
                 v["estado"] = json!("sin_verificar");
                 v["motivo"] = json!(
-                    "la credencial ha cambiado desde el último intento: pulsa «Comprobar» para ver si Google la acepta"
+                    "the credential has changed since the last attempt: press «Check» to see whether Google accepts it"
                 );
             }
         }
@@ -375,7 +375,7 @@ fn github_estado() -> Value {
         "ruta": path.to_string_lossy().to_string(),
     });
     if !presente {
-        v["motivo"] = json!("no hay token de GitHub (el canal nunca se publica)");
+        v["motivo"] = json!("the GitHub token is missing (the channel is never published)");
         return v;
     }
     let bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
@@ -383,11 +383,11 @@ fn github_estado() -> Value {
     // MEASURED 2026-12-01: the phone's token was 12 bytes (a marker, not a
     // PAT).  A GitHub PAT is 40 (ghp_) or 93 (github_pat_) bytes.
     v["formato"] = json!(if bytes >= 40 {
-        "parece un PAT"
+        "looks like a PAT"
     } else {
-        "NO parece un PAT"
+        "does NOT look like a PAT"
     });
-    v["motivo"] = json!("presente; pulsa «Comprobar» para ver si la API lo acepta");
+    v["motivo"] = json!("present; press «Check» to see whether the API accepts it");
     if let Some(e) = gh_guardado.get("estado").and_then(|x| x.as_str()) {
         let ts = gh_guardado.get("ts").and_then(|x| x.as_u64()).unwrap_or(0);
         if ts > 0 {
@@ -428,7 +428,7 @@ fn verificar_drive() -> Value {
         return json!({
             "estado": "sin_credencial",
             "sha16": String::new(),
-            "motivo": "no hay credencial de Drive (el fichero no existe)",
+            "motivo": "the Drive credential is missing (the file does not exist)",
             "ts": crate::webui::now_epoch(),
         });
     }
@@ -440,13 +440,13 @@ fn verificar_drive() -> Value {
                 Ok(()) => json!({
                     "estado": "ok",
                     "sha16": sha,
-                    "motivo": "Google la acepta (el token se renovó y la API de Drive respondió 200)",
+                    "motivo": "Google accepts it (the token was renewed and the Drive API answered 200)",
                     "ts": crate::webui::now_epoch(),
                 }),
                 Err(e) => json!({
                     "estado": "no_sirve",
                     "sha16": sha,
-                    "motivo": format!("el token se renovó pero la API de Drive no lo acepta: {}", e),
+                    "motivo": format!("the token was renewed but the Drive API does not accept it: {}", e),
                     "ts": crate::webui::now_epoch(),
                 }),
             }
@@ -457,9 +457,9 @@ fn verificar_drive() -> Value {
                 "estado": if revocada { "revocada" } else { "no_sirve" },
                 "sha16": sha,
                 "motivo": if revocada {
-                    format!("REVOCADA por Google (invalid_grant): hay que autorizarla otra vez ({})", e)
+                    format!("REVOKED by Google (invalid_grant): it has to be authorized again ({})", e)
                 } else {
-                    format!("no se pudo renovar: {}", e)
+                    format!("could not renew it: {}", e)
                 },
                 "ts": crate::webui::now_epoch(),
             })
@@ -474,7 +474,7 @@ fn verificar_github() -> Value {
         return json!({
             "estado": "sin_token",
             "sha16": String::new(),
-            "motivo": "no hay token de GitHub (el canal nunca se publica)",
+            "motivo": "the GitHub token is missing (the channel is never published)",
             "ts": crate::webui::now_epoch(),
         });
     }
@@ -485,7 +485,7 @@ fn verificar_github() -> Value {
             return json!({
                 "estado": "ilegible",
                 "sha16": sha,
-                "motivo": format!("no se pudo leer el token: {}", e),
+                "motivo": format!("could not read the token: {}", e),
                 "ts": crate::webui::now_epoch(),
             })
         }
@@ -494,7 +494,7 @@ fn verificar_github() -> Value {
         Ok(user) => json!({
             "estado": "ok",
             "sha16": sha,
-            "motivo": format!("la API de GitHub lo acepta ({})", user),
+            "motivo": format!("the GitHub API accepts it ({})", user),
             "ts": crate::webui::now_epoch(),
         }),
         Err(e) => json!({
@@ -523,7 +523,7 @@ pub fn drive_autorizar(redirect_uri: &str) -> Value {
             return json!({
                 "ok": false,
                 "error": "no_hay_client_id",
-                "motivo": "no se encuentra el client_id de Google en la credencial del nodo",
+                "motivo": "the Google client_id is not found in the node credential",
             })
         }
     };
@@ -564,7 +564,7 @@ pub fn drive_autorizar(redirect_uri: &str) -> Value {
     json!({
         "ok": true,
         "url": url,
-        "aviso": "abre esta URL en el navegador, aprueba y pega aquí el código (o la URL entera).",
+        "aviso": "open this URL in the browser, approve it and paste the code here (or the whole URL).",
         "redirect_uri": elegido,
         "redirect_uris": REDIRECT_URIS,
     })
@@ -577,7 +577,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
     // decoded, and its base is the REAL `redirect_uri` Google used.
     let (codigo, redirect_de_url) = extraer_codigo(pegado);
     if codigo.is_empty() {
-        return json!({"ok": false, "error": "codigo_vacio", "motivo": "no se pegó ningún código"});
+        return json!({"ok": false, "error": "codigo_vacio", "motivo": "you did not paste any code"});
     }
     let pend = match std::fs::read_to_string(pendiente_path()) {
         Ok(t) => t,
@@ -585,7 +585,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
             return json!({
                 "ok": false,
                 "error": "no_hay_autorizacion_a_media",
-                "motivo": "pide primero la URL de autorización (no se guardó el verifier PKCE)",
+                "motivo": "ask first for the authorization URL (the PKCE verifier was not stored)",
             })
         }
     };
@@ -636,7 +636,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
             return json!({
                 "ok": false,
                 "error": "no_se_pudo_canjear",
-                "motivo": format!("{ultima} · se probaron estos redirect_uri: {}", candidatas.join(", ")),
+                "motivo": format!("{ultima} · these redirect_uri were tried: {}", candidatas.join(", ")),
                 "redirect_uris": REDIRECT_URIS,
             })
         }
@@ -650,7 +650,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
         return json!({
             "ok": false,
             "error": "sin_refresh_token",
-            "motivo": "Google no devolvió refresh_token: revisa que elscope sea el de Drive y que se haya aprobado con acceso offline",
+            "motivo": "Google did not return a refresh_token: check that the scope is the Drive one and that it was approved with offline access",
         });
     }
     // ── VERIFY before writing (the good file is not touched) ──────────────
@@ -663,7 +663,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
         return json!({
             "ok": false,
             "error": "el_token_no_sirve",
-            "motivo": format!("el token nuevo no sirve contra la API de Drive ({}): no se ha escrito nada", e),
+            "motivo": format!("the new token does not work against the Drive API ({}): nothing was written", e),
         });
     }
     // ── Store (atomic, 0600, with .bak) ────────────────────────────────────
@@ -686,7 +686,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
     let drive = json!({
         "estado": "ok",
         "sha16": sha,
-        "motivo": "credencial renovada y VERIFICADA contra la API (no se imprime el token)",
+        "motivo": "credential renewed and VERIFIED against the API (the token is not printed)",
         "ts": crate::webui::now_epoch(),
     });
     let github = estado_guardado()
@@ -697,7 +697,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
     json!({
         "ok": true,
         "sha16": sha,
-        "motivo": "credencial de Drive renovada y VERIFICADA contra la API (no se imprime el token)",
+        "motivo": "Drive credential renewed and VERIFIED against the API (the token is not printed)",
     })
 }
 
@@ -737,7 +737,7 @@ fn canjear_codigo(
     }
     let tok = req
         .request(&crate::google_auth::ureq_oauth_http)
-        .map_err(|e| format!("oauth2 canje falló: {}", e))?;
+        .map_err(|e| format!("the oauth2 exchange failed: {}", e))?;
     let mut out = json!({
         "access_token": tok.access_token().secret(),
         "expires_in": tok.expires_in().map(|d| d.as_secs()).unwrap_or(3600),
@@ -751,13 +751,13 @@ fn canjear_codigo(
 /// Checks the access token against the REAL Drive API.
 fn verificar_drive_api(access: &str) -> Result<(), String> {
     if access.is_empty() {
-        return Err("no hay access token".to_string());
+        return Err("the access token is missing".to_string());
     }
     let req = ureq::get("https://www.googleapis.com/drive/v3/about?fields=user")
         .header("Authorization", &format!("Bearer {}", access));
     match req.call() {
         Ok(r) if r.status() == 200 => Ok(()),
-        Ok(r) => Err(format!("la API de Drive respondió {}", r.status())),
+        Ok(r) => Err(format!("the Drive API answered {}", r.status())),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -766,7 +766,7 @@ fn verificar_drive_api(access: &str) -> Result<(), String> {
 pub fn github_token(token: &str) -> Value {
     let token = token.trim();
     if token.is_empty() {
-        return json!({"ok": false, "error": "token_vacio", "motivo": "no se pegó ningún token"});
+        return json!({"ok": false, "error": "token_vacio", "motivo": "you did not paste any token"});
     }
     // MEASURED: the phone's token was 12 bytes (not a PAT).  It warns BUT
     // it is checked against the real API: the size is a hint, the API is
@@ -782,7 +782,7 @@ pub fn github_token(token: &str) -> Value {
                 "estado": "ok",
                 "sha16": sha,
                 "cuenta": user,
-                "motivo": format!("la API de GitHub lo acepta ({})", user),
+                "motivo": format!("the GitHub API accepts it ({})", user),
                 "ts": crate::webui::now_epoch(),
             });
             let drive = estado_guardado()
@@ -793,13 +793,13 @@ pub fn github_token(token: &str) -> Value {
             json!({
                 "ok": true,
                 "sha16": sha,
-                "motivo": format!("token de GitHub VERIFICADO contra la API y plantado (0600) · {}", user),
+                "motivo": format!("GitHub token VERIFIED against the API and planted (0600) · {}", user),
             })
         }
         Err(e) => json!({
             "ok": false,
             "error": "el_token_no_sirve",
-            "motivo": format!("{}: no se ha plantado nada", e),
+            "motivo": format!("{}: nothing was planted", e),
         }),
     }
 }
@@ -817,11 +817,11 @@ fn pedir_github(token: &str) -> Result<String, String> {
             let login = v
                 .get("login")
                 .and_then(|x| x.as_str())
-                .unwrap_or("(sin login)");
+                .unwrap_or("(without login)");
             Ok(login.to_string())
         }
-        Ok(r) => Err(format!("la API de GitHub respondió {}", r.status())),
-        Err(e) => Err(format!("no se pudo preguntar a la API de GitHub: {}", e)),
+        Ok(r) => Err(format!("the GitHub API answered {}", r.status())),
+        Err(e) => Err(format!("could not ask the GitHub API: {}", e)),
     }
 }
 
@@ -880,7 +880,7 @@ impl std::fmt::Debug for Importado {
 /// "present" or "(empty)": never the secret.
 fn tapa(s: &str) -> String {
     if s.is_empty() {
-        "(vacío)".to_string()
+        "(empty)".to_string()
     } else {
         format!("({} bytes)", s.len())
     }
@@ -896,7 +896,7 @@ fn tapa(s: &str) -> String {
 pub fn normalizar(contenido: &str) -> Result<Importado, String> {
     let texto = contenido.trim();
     if texto.is_empty() {
-        return Err("no se pegó nada".to_string());
+        return Err("nothing was pasted".to_string());
     }
     let vacio = || Importado {
         tipo: "",
@@ -943,12 +943,14 @@ pub fn normalizar(contenido: &str) -> Result<Importado, String> {
         // OAuth client (not an authorized credential) => it is explained.
         if !campo("client_id").is_empty() {
             return Err(
-                "este JSON es el CLIENTE de Google (client_id y client_secret), no una credencial \
-                 autorizada: necesita un «refresh_token» (pide a Google acceso offline)"
+                "this JSON is the Google CLIENT (client_id and client_secret), not an authorized \
+                 credential: it needs a «refresh_token» (ask Google for offline access)"
                     .to_string(),
             );
         }
-        return Err("el JSON no tiene «refresh_token» (Google) ni «token» (GitHub)".to_string());
+        return Err(
+            "the JSON has neither «refresh_token» (Google) nor «token» (GitHub)".to_string(),
+        );
     }
     // --- 2) Is it a bare token? -------------------------------------------
     if texto.starts_with("ghp_")
@@ -970,7 +972,7 @@ pub fn normalizar(contenido: &str) -> Result<Importado, String> {
         return Ok(i);
     }
     Err(
-        "no se reconoce el formato: pega el JSON de la credencial (Google) o el token (GitHub)"
+        "the format is not recognized: paste the credential JSON (Google) or the token (GitHub)"
             .to_string(),
     )
 }
@@ -1006,7 +1008,7 @@ pub fn importar(contenido: &str) -> Value {
         return json!({
             "ok": false,
             "error": "sin_client_id",
-            "motivo": "el JSON no trae «client_id» y no hay ninguna credencial guardada de la que tomarlo",
+            "motivo": "the JSON carries no «client_id» and there is no stored credential to take it from",
         });
     }
     // 1) Is the refresh_token good?  (if Google revoked it: `invalid_grant`).
@@ -1016,7 +1018,7 @@ pub fn importar(contenido: &str) -> Value {
             return json!({
                 "ok": false,
                 "error": "el_refresh_token_no_sirve",
-                "motivo": format!("{e}: no se ha escrito nada (si dice «invalid_grant», Google ha revocado esa credencial)"),
+                "motivo": format!("{e}: nothing was written (if it says «invalid_grant», Google revoked that credential)"),
             })
         }
     };
@@ -1027,7 +1029,7 @@ pub fn importar(contenido: &str) -> Value {
             return json!({
                 "ok": false,
                 "error": "el_token_no_sirve",
-                "motivo": format!("el token no sirve contra la API de Drive ({e}): no se ha escrito nada"),
+                "motivo": format!("the token does not work against the Drive API ({e}): nothing was written"),
             })
         }
     };
@@ -1049,7 +1051,7 @@ pub fn importar(contenido: &str) -> Value {
         "estado": "ok",
         "sha16": sha,
         "cuenta": cuenta,
-        "motivo": format!("credencial IMPORTADA y VERIFICADA contra la API de Drive ({cuenta}); no se imprime el token"),
+        "motivo": format!("credential IMPORTED and VERIFIED against the Drive API ({cuenta}); the token is not printed"),
         "ts": crate::webui::now_epoch(),
     });
     let github = estado_guardado()
@@ -1064,7 +1066,7 @@ pub fn importar(contenido: &str) -> Value {
         "ok": true,
         "sha16": sha,
         "cuenta": cuenta,
-        "motivo": format!("credencial IMPORTADA y VERIFICADA contra la API de Drive ({cuenta}); no se imprime el token"),
+        "motivo": format!("credential IMPORTED and VERIFIED against the Drive API ({cuenta}); the token is not printed"),
     })
 }
 
@@ -1082,14 +1084,14 @@ fn canjear_refresh(client_id: &str, client_secret: &str, refresh: &str) -> Resul
     let tok = client
         .exchange_refresh_token(&RefreshToken::new(refresh.to_string()))
         .request(&crate::google_auth::ureq_oauth_http)
-        .map_err(|e| format!("Google no aceptó el refresh_token ({e})"))?;
+        .map_err(|e| format!("Google did not accept the refresh_token ({e})"))?;
     Ok(tok.access_token().secret().to_string())
 }
 
 /// Checks the access token against the REAL Drive API and returns the account.
 fn verificar_drive_api_cuenta(access: &str) -> Result<String, String> {
     if access.is_empty() {
-        return Err("no hay access token".to_string());
+        return Err("the access token is missing".to_string());
     }
     let req = ureq::get("https://www.googleapis.com/drive/v3/about?fields=user")
         .header("Authorization", &format!("Bearer {}", access));
@@ -1117,7 +1119,7 @@ fn verificar_drive_api_cuenta(access: &str) -> Result<String, String> {
                 format!("{nombre} ({email})")
             })
         }
-        Ok(r) => Err(format!("la API de Drive respondió {}", r.status())),
+        Ok(r) => Err(format!("the Drive API answered {}", r.status())),
         Err(e) => Err(e.to_string()),
     }
 }

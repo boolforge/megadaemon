@@ -109,7 +109,7 @@ impl ConfigAdb {
 
 /// ¿Hay alguien escuchando en el puerto de ADB?
 ///
-/// MEDIDO (2026-11-30): el shell usaba
+/// MEASURED (2026-11-30): el shell usaba
 /// `grep -qiE ":$(printf '%04X' "$PORT") " /proc/net/tcp /proc/net/tcp6`
 /// ⇒ **dos procesos `grep` por comprobación**.  Aquí se parsea el fichero:
 /// **cero procesos**.
@@ -119,7 +119,7 @@ pub fn escuchando(puerto: u16) -> bool {
 
 /// Habilita el ADB por TCP.
 ///
-/// MEDIDO (2026-11-21): `setprop` + `stop adbd` + `start adbd` es lo que
+/// MEASURED (2026-11-21): `setprop` + `stop adbd` + `start adbd` es lo que
 /// hace que `adbd` abra el socket TCP.  Son **cuatro** llamadas a programas
 /// (cuatro forks), pero sólo ocurren **al habilitar** (y cada 60 s como
 /// mucho, y sólo si el puerto se ha caído) ⇒ no es el barrido que tumbó el
@@ -160,17 +160,17 @@ pub fn enable(cfg: &ConfigAdb) -> bool {
     let ok = escuchando(cfg.puerto);
     if ok {
         cfg.log_linea(&format!(
-            "ADB TCP habilitado en {}{}",
+            "ADB TCP enabled on {}{}",
             cfg.puerto,
             if cfg.allow_from.is_empty() {
                 String::new()
             } else {
-                format!(" (sólo desde {})", cfg.allow_from)
+                format!(" (only from {})", cfg.allow_from)
             }
         ));
     } else {
         cfg.log_linea(&format!(
-            "ADB TCP: el puerto {} no quedó escuchando",
+            "ADB TCP: port {} did not end up listening",
             cfg.puerto
         ));
     }
@@ -190,7 +190,7 @@ pub fn disable(cfg: &ConfigAdb) {
     ]);
     let _ = comando("stop", &["adbd"]);
     let _ = comando("start", &["adbd"]);
-    cfg.log_linea("ADB TCP desactivado");
+    cfg.log_linea("ADB TCP disabled");
 }
 
 /// El estado del ADB por TCP (JSON).
@@ -202,8 +202,8 @@ pub fn status(cfg: &ConfigAdb) -> Value {
         "escuchando": escuchando(cfg.puerto),
         "allow_from": cfg.allow_from,
         "watch": cfg.watch,
-        "nota": "MEDIDO: adbd por TCP da control del dispositivo (y con su, control root); \
-                 se puede apagar con `megadaemon-movil adb off`",
+        "nota": "MEASURED: adbd over TCP gives control of the device (and with it, root control); \
+                 it can be turned off with `megadaemon-movil adb off`",
     })
 }
 
@@ -211,7 +211,7 @@ pub fn status(cfg: &ConfigAdb) -> Value {
 ///
 /// **No returns**: termina el proceso.
 ///
-/// MEDIDO: el bucle del shell comprobaba con dos `grep` cada 60 s.  Aquí la
+/// MEASURED: el bucle del shell comprobaba con dos `grep` cada 60 s.  Aquí la
 /// comprobación es una lectura de `/proc/net/tcp` (cero procesos) ⇒ el
 /// vigilante no puede volver a ahogar el móvil.
 pub fn correr(cfg: &ConfigAdb) -> ! {
@@ -227,7 +227,7 @@ pub fn correr(cfg: &ConfigAdb) -> ! {
         std::thread::sleep(std::time::Duration::from_secs(cfg.intervalo));
         if !escuchando(cfg.puerto) {
             cfg.log_linea(&format!(
-                "ADB TCP: el puerto {} ha caído: lo vuelvo a levantar",
+                "ADB TCP: port {} went down: bringing it back up",
                 cfg.puerto
             ));
             enable(&cfg);
@@ -287,7 +287,7 @@ mod tests {
         let comprobar = comprobar.split("pub fn ").next().unwrap_or("");
         assert!(
             !comprobar.contains("process::Command"),
-            "comprobar el puerto no debe lanzar procesos"
+            "checking the port must not spawn processes"
         );
         // Pero el módulo SÍ puede lanzar procesos para HABILITAR (cuatro
         // forks, y sólo cuando el puerto se ha caído).

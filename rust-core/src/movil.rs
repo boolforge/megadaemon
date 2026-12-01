@@ -2,10 +2,10 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! MEDIDO (2026-11-30, móvil Samsung SM-G998B): el stack del móvil era
+//! MEASURED (2026-11-30, móvil Samsung SM-G998B): el stack del móvil era
 //! **shell**, y el shell **for-keaba un `tr` POR CADA PID** al recorrer
 //! `/proc` (849 PIDs ⇒ ~850 forks por barrido; 4 scripts × cada 60 s). La
-//! cola de `tr` se acumuló (MEDIDO: 2 procesos con 3 h de CPU cada uno),
+//! cola de `tr` se acumuló (MEASURED: 2 procesos con 3 h de CPU cada uno),
 //! el `load1` llegó a **26** y **el daemon murió**: el móvil se quedó con
 //! "supervisor: 2 procesos" y sin daemon.
 //!
@@ -107,7 +107,7 @@ use std::time::Duration;
 
 /// Prefijo persistente de la instalación en Android.
 ///
-/// MEDIDO (2026-11-23): `/data/local/tmp` es **VOLATIL** (al reiniciar el
+/// MEASURED (2026-11-23): `/data/local/tmp` es **VOLATIL** (al reiniciar el
 /// móvil desaparece) ⇒ el supervisor se quedaba relanzando y fallando con
 /// "no existe megadaemon-core".  Todo vive en `/data/adb/megadaemon`.
 pub const PREFIJO_POR_DEFECTO: &str = "/data/adb/megadaemon";
@@ -266,7 +266,7 @@ impl Config {
 
     /// El directorio de estado (la key, `tunnel.url`, `channel.json`…).
     ///
-    /// MEDIDO (2026-11-21): el shell exportaba `MEGADAEMON_STATE_DIR` a sus
+    /// MEASURED (2026-11-21): el shell exportaba `MEGADAEMON_STATE_DIR` a sus
     /// hijos; si no estaba, el daemon caía al default DEL CRATE
     /// (`/data/user/0/com.agy/files/megadaemon/state`), que en el móvil NO
     /// existe ⇒ la key, `tunnel.url`, `channel.json`, `peers.json`,
@@ -307,7 +307,7 @@ impl Config {
 
     /// El entorno que se le pasa a los hijos (daemon, `cloudflared`…).
     ///
-    /// MEDIDO (2026-11-23): el supervisor es **hermano** de `98-cloudflared.sh`
+    /// MEASURED (2026-11-23): el supervisor es **hermano** de `98-cloudflared.sh`
     /// y del watchdog (los lanza Magisk), no su padre ⇒ **no heredan** su
     /// entorno ⇒ cada uno lee `megadaemon.env` por su cuenta.  Aquí el
     /// runtime nativo lee el fichero de entorno **una vez** y lo reparte:
@@ -353,7 +353,7 @@ impl Config {
 /// `. "$ENV_FILE"`, pero **sin** ejecutar nada: el fichero de entorno es
 /// datos, no código.
 ///
-/// MEDIDO (2026-11-23): el entorno se leía en la CABECERA del supervisor, no
+/// MEASURED (2026-11-23): el entorno se leía en la CABECERA del supervisor, no
 /// justo antes de arrancar el daemon, porque los scripts hermanos (los que
 /// lanza Magisk) NO heredan su entorno.
 pub fn leer_env_file(ruta: &Path) -> Vec<(String, String)> {
@@ -409,7 +409,7 @@ pub fn puerto_de_entorno(nombre: &str) -> Option<u16> {
 
 /// Una sonda HTTP: "¿qué código devuelve esta URL?".
 ///
-/// MEDIDO (2026-11-21): el móvil **NO tiene `curl` ni `wget`**
+/// MEASURED (2026-11-21): el móvil **NO tiene `curl` ni `wget`**
 /// (`toybox wget` → "Unknown command", rc=127) ⇒ el shell acababa
 /// invocando `channel-publish` o el binario del daemon **por cada sondeo**
 /// (un fork por sondeo).  Aquí la sonda es una **librería**: cero procesos.
@@ -445,7 +445,7 @@ impl Sonda for SondaReal {
 
 /// Una sonda HTTP GET en crudo, sin TLS y **sin procesos**.
 ///
-/// MEDIDO: el sondeo del watchdog era `curl` (o `channel-publish`, o el
+/// MEASURED: el sondeo del watchdog era `curl` (o `channel-publish`, o el
 /// binario del daemon) ⇒ **un fork por sondeo**.  Aquí es un socket.
 pub fn sondear_http(url: &str) -> u16 {
     match http_get(url, 4096) {
@@ -548,7 +548,7 @@ pub fn desglosar_url(url: &str) -> (String, u16, String) {
 
 /// ¿Hay alguien escuchando en este puerto TCP?
 ///
-/// MEDIDO (2026-11-27): el shell comprobaba los puertos con
+/// MEASURED (2026-11-27): el shell comprobaba los puertos con
 /// `grep -qiE ":$hp [0-9a-f]{8}:[0-9a-f]{4} 0A" /proc/net/tcp{,6}` ⇒ **dos
 /// `grep` por comprobación** (y el supervisor hacía varias por vuelta).
 /// Aquí se **parsea** el fichero: cero procesos.
@@ -586,7 +586,7 @@ pub fn puerto_de_hex(local: &str) -> Option<u16> {
 
 /// Los puertos **alias** que el cockpit sirve en el navegador.
 ///
-/// MEDIDO (2026-11-27): el navegador (Chrome) no puede mandar la cabecera
+/// MEASURED (2026-11-27): el navegador (Chrome) no puede mandar la cabecera
 /// `X-API-Key` ⇒ el puerto 9090 (protegido) da un 401 en el navegador.  Las
 /// URLs que de verdad funcionan son las de alias (80/3000/3030/8090/8080).
 pub const PUERTOS_ALIAS: &[u16] = &[80, 3000, 3030, 8090, 8080];
@@ -607,7 +607,7 @@ pub fn puertos_alias_en_escucha() -> Vec<u16> {
 /// Instala un manejador de **panic** que deja rastro y sale con un código
 /// claro.
 ///
-/// MEDIDO (2026-11-30): el runtime del móvil es el proceso del que depende
+/// MEASURED (2026-11-30): el runtime del móvil es el proceso del que depende
 /// el túnel de Cloudflare ⇒ si hace panic y muere, el túnel responde 502 y
 /// la flota entera ve el móvil "caído" sin estarlo.
 ///
@@ -627,7 +627,7 @@ pub fn instalar_panic_handler(cfg: &Config) {
     let log = cfg.log.clone();
     let estado = cfg.state_file.clone();
     std::panic::set_hook(Box::new(move |info| {
-        let mensaje = format!("PANIC del runtime nativo: {info}");
+        let mensaje = format!("PANIC of the native runtime: {info}");
         // El log.
         let linea = format!("[{}] {mensaje}\n", ahora_iso());
         use std::io::Write;
@@ -658,7 +658,7 @@ pub const CODIGO_PANIC: i32 = 70;
 
 /// Escribe una línea en el log del supervisor (con marca de tiempo).
 ///
-/// MEDIDO: el log se rota a 10 MB × 5 ficheros (50 MB máx.) ⇒ ver
+/// MEASURED: el log se rota a 10 MB × 5 ficheros (50 MB máx.) ⇒ ver
 /// [`supervisor::rotar_log`].
 pub fn log_linea(cfg: &Config, mensaje: &str) {
     let linea = format!("[{}] {}\n", ahora_iso(), mensaje);
@@ -701,7 +701,7 @@ pub fn ahora() -> i64 {
 /// Descompone un instante UNIX en `(año, mes, día, hora, minuto, segundo)`
 /// **en hora local**.
 ///
-/// MEDIDO: el móvil va con el huso del usuario; el log del shell salía en
+/// MEASURED: el móvil va con el huso del usuario; el log del shell salía en
 /// hora local ⇒ hay que mantenerlo (el diagnóstico lo compara con el log
 /// del `dmesg` y con las capturas del usuario).
 pub fn civil_desde_epoch(epoch: i64) -> (i64, u32, u32, u32, u32, u32) {
@@ -765,7 +765,7 @@ mod tests {
             .iter()
             .find(|(k, _)| k == "MEGADAEMON_STATE_DIR")
             .map(|(_, v)| v.clone());
-        assert!(sd.is_some(), "el estado siempre se pasa al hijo");
+        assert!(sd.is_some(), "the state is always passed to the child");
     }
 
     #[test]
@@ -780,7 +780,7 @@ mod tests {
         )
         .unwrap();
         let pares = leer_env_file(&ruta);
-        assert_eq!(pares.len(), 2, "sólo los pares válidos: {pares:?}");
+        assert_eq!(pares.len(), 2, "only the valid pairs: {pares:?}");
         assert_eq!(pares[0].0, "MEGADAEMON_API_KEY");
         assert_eq!(pares[0].1, "secreto");
         assert_eq!(pares[1].0, "MEGADAEMON_LISTEN");
@@ -806,7 +806,7 @@ mod tests {
 
     #[test]
     fn la_fecha_civil_es_correcta() {
-        // MEDIDO (2026-11-30): el epoch que tenía el test (1_793_685_728) es
+        // MEASURED (2026-11-30): el epoch que tenía el test (1_793_685_728) es
         // el **2026-11-03 06:02:08 UTC**, no el 2026-11-30 que decía el
         // comentario ⇒ la aserción era falsa y el test caía en el CI.
         // Ahora el epoch es el del 2026-11-30 **a mediodía UTC**: a esa hora

@@ -10,7 +10,7 @@
 //!                            └──gestiona──▶ cloudflared (túnel)
 //! ```
 //!
-//! MEDIDO (2026-11-28, móvil Samsung+Magisk): el stack se **multiplicaba**
+//! MEASURED (2026-11-28, móvil Samsung+Magisk): el stack se **multiplicaba**
 //! (4 supervisores, 5 `cloudflared`, 4 watchdogs, 6 daemons, `load1=58`)
 //! porque la pregunta "¿esta vivo?" se contestaba **leyendo el `cmdline`**:
 //! con SELinux ese `cmdline` no se puede leer ⇒ el proceso se descartaba ⇒
@@ -26,7 +26,7 @@
 //!
 //! LA REGLA DEL ENVOLTORIO
 //! -----------------------
-//! MEDIDO (2026-11-28): un envoltorio (`sh -c "…"` o `setsid nohup sh …`)
+//! MEASURED (2026-11-28): un envoltorio (`sh -c "…"` o `setsid nohup sh …`)
 //! **NO cuenta como el rol**: es el lanzador, no el rol.  El instalador
 //! (`tools/megadaemon-movil.sh`) cuenta los roles así, y por eso el
 //! `grep -lsa` del shell contaba **3** supervisores donde había **1** (el
@@ -119,7 +119,7 @@ pub const SUBCOMANDOS_NATIVOS: &[(&str, RolMovil)] = &[
 
 /// ¿Este `argv` es un **ENVOLTORIO** (el lanzador) y no el rol de verdad?
 ///
-/// MEDIDO (2026-11-28): el shell descartaba los procesos cuyo `cmdline`
+/// MEASURED (2026-11-28): el shell descartaba los procesos cuyo `cmdline`
 /// empezaba por `sh -c ` o contenía `/sh -c `.  Aquí se hace lo mismo, pero
 /// elemento a elemento: `argv[0]` acaba en `sh` y `argv[1]` es `-c`.
 pub fn es_envoltorio(argv: &[String]) -> bool {
@@ -273,7 +273,7 @@ pub fn es_rol(p: &Proceso, rol: RolMovil) -> bool {
 
 /// Los procesos **vivos** de un rol (barrido NATIVO, **cero forks**).
 ///
-/// MEDIDO (2026-11-30): el barrido del shell forkeaba un `tr` POR CADA PID
+/// MEASURED (2026-11-30): el barrido del shell forkeaba un `tr` POR CADA PID
 /// (849 forks por barrido).  Aquí es [`crate::procs::procesos`]: una
 /// lectura de `/proc` y cero hijos.
 pub fn vivos(rol: RolMovil) -> Vec<Proceso> {
@@ -292,7 +292,7 @@ pub fn vivos(rol: RolMovil) -> Vec<Proceso> {
 /// * `false` = algún `cmdline` fue ilegible (SELinux) ⇒ "no hay ninguno"
 ///   **NO** es una prueba ⇒ no se puede relanzar nada (regla de oro).
 ///
-/// MEDIDO (2026-11-28): el barrido del shell descartaba en silencio los
+/// MEASURED (2026-11-28): el barrido del shell descartaba en silencio los
 /// procesos con `cmdline` ilegible ⇒ el guardián creía que el supervisor
 /// estaba muerto y lo relanzaba DETRÁS del vivo (4 supervisores, `load1=58`).
 pub fn barrido(rol: RolMovil) -> (Vec<Proceso>, bool) {
@@ -320,7 +320,7 @@ pub fn todos() -> Vec<(RolMovil, Proceso)> {
 
 /// Los **duplicados** de un rol: todos menos el que se queda.
 ///
-/// MEDIDO (2026-11-28): con 4 supervisores vivos, cada uno relanzaba el
+/// MEASURED (2026-11-28): con 4 supervisores vivos, cada uno relanzaba el
 /// daemon mientras otro lo mataba ⇒ bucle de reinicios.  Aquí se
 /// identifica al **canónico** (el del fichero de PID; si no, el del
 /// cerrojo; si no, el más antiguo) y el resto son sobrantes.
@@ -342,7 +342,7 @@ pub fn duplicados(rol: RolMovil, canonico: Option<i32>) -> Vec<Proceso> {
 
 /// El recuento de roles del stack (JSON) para el diagnóstico.
 ///
-/// MEDIDO (2026-11-28): el diagnóstico del daemon decía `"supervisores": 0`
+/// MEASURED (2026-11-28): el diagnóstico del daemon decía `"supervisores": 0`
 /// mientras el instalador (shell, root, en el mismo móvil y en el mismo
 /// minuto) decía "4 supervisores vivos".  **Las dos cifras mentían**, y por
 /// motivos distintos (el `grep` se contaba a sí mismo; el `unwrap_or_default`
@@ -369,8 +369,8 @@ pub fn resumen() -> serde_json::Value {
         "roles": serde_json::Value::Object(cuentas),
         "ilegibles": ilegibles,
         "lectura_completa": ilegibles.is_empty(),
-        "nota": "MEDIDO 2026-11-28: un cmdline ilegible (SELinux) NO es un proceso muerto; \
-                 ilegibles != 0 => el barrido es INCONCLUYENTE y no se puede relanzar nada",
+        "nota": "MEASURED 2026-11-28: an unreadable cmdline (SELinux) is NOT a dead process; \
+                 ilegibles != 0 => the sweep is INCONCLUSIVE and nothing can be relaunched",
     })
 }
 
@@ -392,7 +392,7 @@ mod tests {
         assert_eq!(
             clasificar(&a),
             Some(RolMovil::Supervisor),
-            "el supervisor de Magisk es un supervisor"
+            "the Magisk supervisor is a supervisor"
         );
     }
 
@@ -407,10 +407,10 @@ mod tests {
 
     #[test]
     fn el_envoltorio_no_cuenta_como_el_rol() {
-        // MEDIDO (2026-11-28): el `grep -lsa` del shell contaba 3
+        // MEASURED (2026-11-28): el `grep -lsa` del shell contaba 3
         // supervisores donde había 1.
         let a = argv(&["sh", "-c", "/data/adb/service.d/99-megadaemon.sh"]);
-        assert_eq!(clasificar(&a), None, "el envoltorio no es el rol");
+        assert_eq!(clasificar(&a), None, "the wrapper is not the role");
         assert!(es_envoltorio(&a));
     }
 
@@ -496,8 +496,8 @@ mod tests {
         let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
         assert!(
             !codigo.contains("process::Command"),
-            "roles.rs no debe lanzar procesos hijos"
+            "roles.rs must not spawn child processes"
         );
-        assert!(!codigo.contains("fork("), "roles.rs no debe forkear");
+        assert!(!codigo.contains("fork("), "roles.rs must not fork");
     }
 }

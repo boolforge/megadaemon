@@ -1201,7 +1201,7 @@ pub fn handle(action: &str, args: &Value) -> Value {
         "status" => status(),
         _ => json!({
             "ok": false,
-            "error": "accion desconocida",
+            "error": "accion_desconocida",
             "hint": "acciones: plan | act | speak | code | whoami | status",
         }),
     }

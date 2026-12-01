@@ -10,7 +10,7 @@ este script, un `id` duplicado o un `data-goto` que apuntaba a una vista
 inexistente sólo se descubrían **en el móvil**, en la UI, delante del
 usuario.
 
-MEDIDO (2026-12-01): la barra de navegación tenía 19 pestañas y una estaba
+MEASURED (2026-12-01): la barra de navegación tenía 19 pestañas y una estaba
 DUPLICADA (`tab-antigravity` dos veces, con el mismo `id`) ⇒ HTML inválido y
 dos pestañas que iban a la misma vista.  Este script lo detecta (ids
 duplicados) y además comprueba que **toda** vista sigue siendo alcanzable.
@@ -121,15 +121,15 @@ def main() -> int:
                 pagina.click("#modal-ok")
                 pagina.wait_for_timeout(2500)
 
-        # ── 2) La app debe pintar la cabecera (estado real del daemon) ──────
+        # ── 2) The app must paint the header (MEDIDO 2026-12-01: UI text is English now)
         try:
             pagina.wait_for_function(
                 "() => { const c = document.querySelector('#chip-auth');"
-                " return c && c.textContent && c.textContent.indexOf('sesión') >= 0; }",
+                " return c && c.textContent && c.textContent.indexOf('session') >= 0; }",
                 timeout=args.timeout * 1000,
             )
         except Exception:
-            avisos.append("el chip de sesión no llegó a 'sesión: ok' (¿el daemon no está?)")
+            avisos.append("the session chip did not reach 'session: ok' (is the daemon up?)")
 
         # ── 3) ids duplicados (HTML inválido) ────────────────────────────────
         ids = pagina.eval_on_selector_all("[id]", "els => els.map(e => e.id)")
@@ -186,7 +186,7 @@ def main() -> int:
             errores.append(f"la vista Móvil no pintó la credencial de Drive: {drive_txt[:120]!r}")
         if not gh_txt.strip():
             errores.append(f"la vista Móvil no pintó el token de GitHub: {gh_txt[:120]!r}")
-        # El selector de `redirect_uri` (MEDIDO 2026-12-01: Google exige que
+        # El selector de `redirect_uri` (MEASURED 2026-12-01: Google exige que
         # coincida EXACTAMENTE ⇒ tiene que haber más de uno).
         opciones = pagina.eval_on_selector_all(
             "#drive-redirect option", "els => els.map(e => e.value)"

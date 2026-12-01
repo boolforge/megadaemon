@@ -73,11 +73,11 @@ pub fn por_defecto() -> Value {
             "modelo": true,
             "puente_mcp": true,
             "mitm_db": false,
-            // MEDIDO (2026-11-23): tras re-parchear el `.so` hay que
+            // MEASURED (2026-11-23): tras re-parchear el `.so` hay que
             // reiniciar la app para que el language server cargue el
             // binario nuevo (lo tiene en memoria).  Con cooldown de 5 min.
             "reiniciar_app": true,
-            // MEDIDO (2026-11-24): la app re-extrae su runtime en cada
+            // MEASURED (2026-11-24): la app re-extrae su runtime en cada
             // arranque ⇒ reiniciarla se come el parche del `.so`.  En vez de
             // eso se mata el LS (que la app relanza solo) para que cargue el
             // binario parcheado sin tumbar la UI.
@@ -503,7 +503,7 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
     ] {
         if let Some(v) = get(&cfg, ruta_p).and_then(|v| v.as_u64()) {
             if !(1024..=65535).contains(&v) {
-                return Err(format!("{ruta_p} fuera de rango (1024..65535): {v}"));
+                return Err(format!("{ruta_p} out of range (1024..65535): {v}"));
             }
         }
     }
@@ -518,12 +518,12 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
         .unwrap_or(65);
     if !(aviso <= hard && hard <= crit) {
         return Err(format!(
-            "umbrales termicos desordenados: aviso({aviso}) <= hard({hard}) <= critico({crit})"
+            "thermal thresholds out of order: aviso({aviso}) <= hard({hard}) <= critico({crit})"
         ));
     }
     if let Some(m) = get(&cfg, "instrumentacion_agy.modo_so").and_then(|v| v.as_str()) {
         if !["falso", "in situ", "ninguno"].contains(&m) {
-            return Err(format!("modo_so invalido: {m} (falso|in situ|ninguno)"));
+            return Err(format!("invalid modo_so: {m} (falso|in situ|ninguno)"));
         }
     }
     for ruta_p in [
@@ -533,7 +533,7 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
     ] {
         if let Some(v) = get(&cfg, ruta_p).and_then(|v| v.as_u64()) {
             if v > 100 {
-                return Err(format!("{ruta_p} fuera de rango (0..100): {v}"));
+                return Err(format!("{ruta_p} out of range (0..100): {v}"));
             }
         }
     }
@@ -545,7 +545,7 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
         .unwrap_or(5);
     if ah > aw {
         return Err(format!(
-            "cuota: umbral de ahorro({ah}) mayor que el de aviso({aw})"
+            "quota: the saving threshold({ah}) is greater than the warning one({aw})"
         ));
     }
     Ok(())
@@ -572,7 +572,7 @@ mod tests {
             "tunel",
             "ui",
         ] {
-            assert!(d.get(s).is_some(), "falta la seccion {s}");
+            assert!(d.get(s).is_some(), "the section {s} is missing");
         }
     }
 

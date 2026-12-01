@@ -291,7 +291,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "acp_sesion",
-                "description": "CICLO DE VIDA DE SESION ACP v1 (docs/DECISION_ACP.md §3): new/list/cancel/resume/fork. MEDIDO (registro ACP, 2026-11-26): loadSession 39/41, sessionList 35/41, sessionResume 25/41, sessionFork 18/41, y sessionStop 0/41 (NO es minimo comun). El fork crea un HIJO que conserva el historial del padre (el 'bosque'), sin tocar el padre.",
+                "description": "CICLO DE VIDA DE SESION ACP v1 (docs/DECISION_ACP.md §3): new/list/cancel/resume/fork. MEASURED (registro ACP, 2026-11-26): loadSession 39/41, sessionList 35/41, sessionResume 25/41, sessionFork 18/41, y sessionStop 0/41 (NO es minimo comun). El fork crea un HIJO que conserva el historial del padre (el 'bosque'), sin tocar el padre.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -664,8 +664,8 @@ pub fn tool_definitions() -> Value {
                         "politica": { "type": "string", "enum": ["respetar_usuario", "firme", "pasivo"], "description": "respetar_usuario: si el usuario mueve el deslizador, se respeta. firme: se reimpone siempre. pasivo: no se toca nada.", "default": "respetar_usuario" },
                         "intervalo_vigilancia_s": { "type": "integer", "description": "Periodo del vigilante en segundos (2-3600).", "default": 15 },
                         "permitir_automatico": { "type": "boolean", "description": "Si es true, el módulo NO toca el modo y el brillo automático puede vivir.", "default": false },
-                        "escribir_ajuste_legacy": { "type": "boolean", "description": "Escribir también el ajuste entero 'screen_brightness' (0-255). MEDIDO en el SM-G998B: ése es el que existe (247); el float no.", "default": true },
-                        "solo_float_si_existe": { "type": "boolean", "description": "Escribir 'screen_brightness_float' sólo si la clave YA existe en el firmware (MEDIDO: en One UI 6 no existe ⇒ no se crea).", "default": true },
+                        "escribir_ajuste_legacy": { "type": "boolean", "description": "Escribir también el ajuste entero 'screen_brightness' (0-255). MEASURED en el SM-G998B: ése es el que existe (247); el float no.", "default": true },
+                        "solo_float_si_existe": { "type": "boolean", "description": "Escribir 'screen_brightness_float' sólo si la clave YA existe en el firmware (MEASURED: en One UI 6 no existe ⇒ no se crea).", "default": true },
                         "usar_cmd_display": { "type": "boolean", "description": "Usar además 'cmd display set-brightness' (float 0-1) si la vía del proveedor no surte efecto.", "default": true },
                         "verificar_aplicado": { "type": "boolean", "description": "Verificar el brillo aplicado con 'dumpsys power' (1 JVM más).", "default": true },
                         "vigilante_accion": { "type": "string", "enum": ["arrancar", "parar", "tick"], "default": "tick", "description": "Qué hacer con el vigilante (accion vigilante)." }
@@ -797,7 +797,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "delegate",
-                "description": "Delegación parasitaria a cuentas gratuitas cloud: breaker de 3 estados POR CUENTA, presupuesto por hora (global y por modelo), coste MEDIDO (tokens y latencia reales de providers::execute_chat) con la fuente del precio (NO VERIFICADO si no hay fuente) y anuncio al bus SIN credenciales (sólo modo de auth y ruta del fichero). Con el circuito abierto, la voz local (SEERE) sigue disponible: el enjambre nunca se queda mudo.",
+                "description": "Delegación parasitaria a cuentas gratuitas cloud: breaker de 3 estados POR CUENTA, presupuesto por hora (global y por modelo), coste MEASURED (tokens y latencia reales de providers::execute_chat) con la fuente del precio (NO VERIFICADO si no hay fuente) y anuncio al bus SIN credenciales (sólo modo de auth y ruta del fichero). Con el circuito abierto, la voz local (SEERE) sigue disponible: el enjambre nunca se queda mudo.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -869,7 +869,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "autorreparar",
-                "description": "AUTORREPARACION AUTOMATICA: el daemon detecta los 9 sintomas MEDIDOS del movil (pastel de procesos, URL de tunel invalida, tunel caido, 8765 legacy con listener, daemon sin /health, build desfasado, telemetria sin publicar, canal sin publicar, base de la instancia ausente, stack desfasado, ficheros del stack ausentes) y se ARREGLA SOLO, sin que nadie lance un script a mano. Es el proceso de tools/restaurar-movil.sh hecho desde dentro. Acciones: diagnostico (solo mira) | restaurar (repara y deja rastro en el log y en el registro) | estado (presupuesto + registro). El presupuesto (maximo por hora), la marca de 'ya restaurado' y el backoff creciente evitan el bucle.",
+                "description": "AUTORREPARACION AUTOMATICA: el daemon detecta los 9 sintomas MEASURED del movil (pastel de procesos, URL de tunel invalida, tunel caido, 8765 legacy con listener, daemon sin /health, build desfasado, telemetria sin publicar, canal sin publicar, base de la instancia ausente, stack desfasado, ficheros del stack ausentes) y se ARREGLA SOLO, sin que nadie lance un script a mano. Es el proceso de tools/restaurar-movil.sh hecho desde dentro. Acciones: diagnostico (solo mira) | restaurar (repara y deja rastro en el log y en el registro) | estado (presupuesto + registro). El presupuesto (maximo por hora), la marca de 'ya restaurado' y el backoff creciente evitan el bucle.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -1307,7 +1307,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     }
     // El control MCP: el registro REAL (el `mcp_config.json` del móvil).
     //
-    // MEDIDO (2026-11-28): el opt-in mutuo se cumple aquí de otra manera:
+    // MEASURED (2026-11-28): el opt-in mutuo se cumple aquí de otra manera:
     // en la superficie MCP **la llamada a la tool ES la declaración** (el
     // cliente elige llamar a `mcp_control`), así que se le pasan las tres
     // capacidades declaradas.  En la vía ACP el opt-in sigue siendo estricto
@@ -1472,7 +1472,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     Ok(json!({ "ok": true, "cascade_id": cid, "model": br.model() }))
                 }
                 other => {
-                    Ok(json!({ "ok": false, "error": format!("accion desconocida: {other}") }))
+                    Ok(json!({ "ok": false, "error": format!("accion_desconocida: {other}") }))
                 }
             })();
             match out {
@@ -1707,7 +1707,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     let export = crate::task_scheduler::export_all_tasks(nodo);
                     json!({ "ok": true, "export": export })
                 }
-                _ => json!({ "ok": false, "error": format!("accion desconocida: {accion}") }),
+                _ => json!({ "ok": false, "error": format!("accion_desconocida: {accion}") }),
             };
             let txt = serde_json::to_string(&v).unwrap_or_default();
             json!({ "content": [{ "type": "text", "text": txt }] })
@@ -1756,7 +1756,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     Err(e) => json!({"ok": false, "error": e.to_string()}),
                 },
                 _ => {
-                    json!({"ok": false, "error": "accion desconocida (estado|publicar|sincronizar|plegar)"})
+                    json!({"ok": false, "error": "accion_desconocida (estado|publicar|sincronizar|plegar)"})
                 }
             };
             json!({ "content": [{ "type": "text", "text": r.to_string() }] })
@@ -1797,7 +1797,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
         // Stack autocontenido: el daemon lleva dentro el supervisor, el
         // keeper, los scripts de Antigravity y la Web UI, y los reconcilia.
-        // MEDIDO (2026-11-25): sin esto, el movil se rompia al actualizar
+        // MEASURED (2026-11-25): sin esto, el movil se rompia al actualizar
         // (el supervisor viejo no encontraba el binario nuevo).
         // Diagnostico automatico: el nodo publica su estado en Drive y el
         // root lo lee desde el sandbox (sin ADB, sin pegar texto).
@@ -2382,7 +2382,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                 .collect()
                         })
                         .unwrap_or_default();
-                    // MEDIDO (2026-11-30): el parseo de las reglas de
+                    // MEASURED (2026-11-30): el parseo de las reglas de
                     // reescritura es el MISMO que usa la web UI
                     // (`sqlite_mitm::parsear_reescrituras`): una sola
                     // implementacion => las dos superficies no divergen.
@@ -2462,7 +2462,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     }
                 }
                 _ => {
-                    json!({"ok": false, "error": "accion desconocida: usa estado|activar|desactivar|capturar|replicar|servida|montaje"})
+                    json!({"ok": false, "error": "accion_desconocida: use estado|activar|desactivar|capturar|replicar|servida|montaje"})
                 }
             }
         }
@@ -3151,7 +3151,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
                 // Si hay resumen y presupuesto, se compacta (o se compacta
                 // siempre si no hay presupuesto: 0 = sin limite).
-                // Patrón 5(b) (MEDIDO 2026-11-28): el umbral de
+                // Patrón 5(b) (MEASURED 2026-11-28): el umbral de
                 // compactación es POR MODELO y sale del CATÁLOGO, no de
                 // una constante hardcodeada en el llamador.  Si el
                 // llamador no pasa presupuesto y dice el modelo, se usa
@@ -3290,11 +3290,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let session_id = s("session_id");
             let cwd = s("cwd");
             let res: Result<Value, String> = (|| -> Result<Value, String> {
-                // MEDIDO: el registro es GLOBAL del proceso: `cancelar`,
+                // MEASURED: el registro es GLOBAL del proceso: `cancelar`,
                 // `reanudar` y `fork` son llamadas sueltas y tienen que ver
                 // la sesión que se creó antes.
                 crate::protocol_acp::sesion::con_global(|r| {
-                    // MEDIDO (2026-11-28): la sesion se creaba ANTES de
+                    // MEASURED (2026-11-28): la sesion se creaba ANTES de
                     // mirar la accion => CADA llamada (incluso "listar")
                     // dejaba una sesion basura en el registro.  Ahora solo
                     // se crea en la accion "nueva".
@@ -3317,7 +3317,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             Ok(json!({ "ok": true, "sesion": h.resumen() }))
                         }
                         "bosque" => Ok(json!({ "ok": true, "bosque": r.bosque() })),
-                        // MEDIDO (2026-11-28, docs/DECISION_ACP.md §3.2): el
+                        // MEASURED (2026-11-28, docs/DECISION_ACP.md §3.2): el
                         // dispatch de `session/update` no estaba cableado.
                         // Aquí sí: se construye la notificación canónica,
                         // se mete en el HISTORIAL de la sesión (lo que
@@ -3429,7 +3429,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .get("borrar_local")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            // MEDIDO 2026-11-27: los brazos del `match` devolvian `Value`
+            // MEASURED 2026-11-27: los brazos del `match` devolvian `Value`
             // (no `Result`), asi que el `?` no aplicaba => E0277.  Ahora cada
             // brazo es una closure que SI devuelve `Result<Value, String>`.
             let cid_de = || -> Result<String, String> {
@@ -3574,7 +3574,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     if destino.is_empty() {
                         Err("falta 'to' (la carpeta destino)".to_string())
                     } else {
-                        // MEDIDO (2026-11-23): `?` sobre un Result NO vale
+                        // MEASURED (2026-11-23): `?` sobre un Result NO vale
                         // aqui (el dispatch devuelve Option) => E0277.  Se
                         // encapsula en una closure que SI devuelve Result.
                         (|| -> Result<Value, String> {
@@ -3762,7 +3762,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         },
         // v16: RE masivo por app (worklist + analisis por unidad + digest).
         // Modulo propio: `mass_re.rs`.
-        // MEDIDO (2026-11-27, CI 46073417966): este brazo devolvía
+        // MEASURED (2026-11-27, CI 46073417966): este brazo devolvía
         // `Option<Value>` mientras que TODOS los demás devuelven `Value`
         // ⇒ E0308 "match arms have incompatible types".  El `Some` sobra:
         // el `match` entero se envuelve en `Some(r)` al final.
@@ -3860,7 +3860,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "root_hide" => match s("action").as_str() {
             "audit" => {
                 let pkgs = sa("packages");
-                // MEDIDO: el entorno se sondea en el dispositivo real, no se
+                // MEASURED: el entorno se sondea en el dispositivo real, no se
                 // simula. Antes usaba DeviceEnv::clean() y devolvia
                 // "clean (simulado)" con un 100 de score falso.
                 let env = crate::root_intel::probe_env(&pkgs);
@@ -4541,7 +4541,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "ruta_destino": crate::supervisor::RUTA_SERVICE_D,
                 }),
                 _ => {
-                    json!({"ok": false, "error": "accion desconocida: usa estado|instalar|desinstalar|watchdog"})
+                    json!({"ok": false, "error": "accion_desconocida: use estado|instalar|desinstalar|watchdog"})
                 }
             }
         }
@@ -4566,7 +4566,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         None => json!({"ok": false, "error": format!("hook desconocido: {n}")}),
                     }
                 }
-                _ => json!({"ok": false, "error": "accion desconocida: usa listar|obtener"}),
+                _ => json!({"ok": false, "error": "accion_desconocida: use listar|obtener"}),
             }
         }
         // Payload de instrumentacion en Rust con frida-gum (bindings

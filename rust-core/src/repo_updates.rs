@@ -172,11 +172,11 @@ fn builtin_repos() -> Vec<RepoSpec> {
             cookie: String::new(),
             direct_download: true,
             configured: true,
-            note: "Índice oficial v1: cada entrada trae versionCode y hash SHA-256 del APK.".into(),
+            note: "Official v1 index: every entry carries the versionCode and the SHA-256 hash of the APK.".into(),
         },
         RepoSpec {
             id: "fdroid-official".into(),
-            name: "F-Droid (servidor oficial)".into(),
+            name: "F-Droid (official server)".into(),
             kind: "fdroid".into(),
             index_urls: vec!["https://f-droid.org/repo/index-v1.json".into()],
             auth: "none".into(),
@@ -184,11 +184,11 @@ fn builtin_repos() -> Vec<RepoSpec> {
             cookie: String::new(),
             direct_download: true,
             configured: true,
-            note: "Servidor principal de F-Droid (el mirror fdlf01 es la copia de lectura rápida).".into(),
+            note: "Main F-Droid server (the fdlf01 mirror is the fast-reading copy).".into(),
         },
         RepoSpec {
             id: "obtainium".into(),
-            name: "Obtainium (índice propio)".into(),
+            name: "Obtainium (own index)".into(),
             kind: "obtainium".into(),
             index_urls: obtainium_url.clone().into_iter().collect(),
             auth: "none".into(),
@@ -196,8 +196,8 @@ fn builtin_repos() -> Vec<RepoSpec> {
             cookie: String::new(),
             direct_download: true,
             configured: obtainium_url.is_some(),
-            note: "Define MEGADAEMON_OBTAINIUM_INDEX_URL=https://<host>/index.json \
-                   o añade el repo en <state_dir>/repos.json (formato: id, name, kind, index_url, auth, token)."
+            note: "Set MEGADAEMON_OBTAINIUM_INDEX_URL=https://<host>/index.json \
+                   or add the repo in <state_dir>/repos.json (format: id, name, kind, index_url, auth, token)."
                 .into(),
         },
         RepoSpec {
@@ -210,18 +210,18 @@ fn builtin_repos() -> Vec<RepoSpec> {
             cookie: String::new(),
             direct_download: false,
             configured: false,
-            note: "Google Play NO ofrece API pública de catálogo ni de descarga de APK: \
-                   la versión de cada app y el propio fichero sólo están disponibles \
-                   dentro de la app oficial y para la cuenta del usuario (o con un \
-                   instalador externo tipo Aurora, que necesita sus credenciales y \
-                   va contra las condiciones de servicio). Por eso aquí no hay ningún \
-                   endpoint que consultar: se gestiona desde la Play Store del \
-                   dispositivo, o desde Obtainium con Play como fuente."
+            note: "Google Play does NOT offer a public API for the catalog or for APK downloads: \
+                   the version of each app and the file itself are only available \
+                   inside the official app and for the user account (or with an \
+                   external installer such as Aurora, which needs their credentials and \
+                   goes against the terms of service). That is why there is not a single endpoint \
+                   to query here: it is managed from the Play Store of the \
+                   device, or from Obtainium with Play as the source."
                 .into(),
         },
         RepoSpec {
             id: "generic".into(),
-            name: "Repositorio genérico (JSON)".into(),
+            name: "Generic repository (JSON)".into(),
             kind: "generic".into(),
             index_urls: Vec::new(),
             auth: "none".into(),
@@ -229,8 +229,8 @@ fn builtin_repos() -> Vec<RepoSpec> {
             cookie: String::new(),
             direct_download: true,
             configured: false,
-            note: "Plantilla para repositorios propios: añade la entrada en <state_dir>/repos.json \
-                   con kind \"generic\" y su index_url."
+            note: "Template for your own repositories: add the entry in <state_dir>/repos.json \
+                   with kind \"generic\" and its index_url."
                 .into(),
         },
     ]
@@ -277,8 +277,8 @@ fn user_repos() -> Vec<RepoSpec> {
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
         let name = first_str(&e, &["name"]).unwrap_or_else(|| id.clone());
-        let note =
-            first_str(&e, &["note"]).unwrap_or_else(|| "Repo definido por el usuario.".to_string());
+        let note = first_str(&e, &["note"])
+            .unwrap_or_else(|| "Repository defined by the user.".to_string());
 
         let index_urls: Vec<String> = if index_url.is_empty() {
             Vec::new()
@@ -587,11 +587,11 @@ fn now_secs() -> u64 {
 fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
-            .map_err(|e| format!("no se pudo crear {}: {}", parent.display(), e))?;
+            .map_err(|e| format!("could not create {}: {}", parent.display(), e))?;
     }
     let tmp = path.with_extension("tmp");
-    fs::write(&tmp, text).map_err(|e| format!("no se pudo escribir {}: {}", tmp.display(), e))?;
-    fs::rename(&tmp, path).map_err(|e| format!("no se pudo renombrar {}: {}", path.display(), e))
+    fs::write(&tmp, text).map_err(|e| format!("could not write {}: {}", tmp.display(), e))?;
+    fs::rename(&tmp, path).map_err(|e| format!("could not rename {}: {}", path.display(), e))
 }
 
 /// Guarda el índice normalizado de un repo en la caché.
@@ -708,18 +708,18 @@ fn http_download_to_file(
         .limit(max_bytes)
         .reader();
     let file = fs::File::create(dest)
-        .map_err(|e| format!("no se pudo crear {}: {}", dest.display(), e))?;
+        .map_err(|e| format!("could not create {}: {}", dest.display(), e))?;
     let mut writer = std::io::BufWriter::new(file);
     let written = match std::io::copy(&mut reader, &mut writer) {
         Ok(n) => n,
         Err(e) => {
             let _ = fs::remove_file(dest);
-            return Err(format!("descarga interrumpida: {}", e));
+            return Err(format!("the download was interrupted: {}", e));
         }
     };
     if let Err(e) = writer.flush() {
         let _ = fs::remove_file(dest);
-        return Err(format!("no se pudo volcar el APK: {}", e));
+        return Err(format!("could not write out the APK: {}", e));
     }
     Ok(written)
 }
@@ -921,7 +921,7 @@ pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
 
         // Versión no comparable (falta versionCode): no se inventa nada.
         if installed_code < 0 || available_code < 0 {
-            let reason = "no se puede comparar la versión (falta versionCode)".to_string();
+            let reason = "the versions cannot be compared (versionCode is missing)".to_string();
             blocked_items.push(json!({
                 "package": pkg,
                 "reason": reason,
@@ -937,7 +937,7 @@ pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
         // por defecto, bloqueado (instalar un downgrade rompe la app).
         if available_code < installed_code {
             let reason = format!(
-                "downgrade: el repo ofrece versionCode {} y la instalada es {}",
+                "downgrade: the repo offers versionCode {} and the installed one is {}",
                 available_code, installed_code
             );
             let item = json!({
@@ -984,7 +984,8 @@ pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
         };
         let blocked = apk_url.is_empty();
         let reason = if blocked {
-            "la fuente no ofrece descarga directa: hay que instalarla a mano".to_string()
+            "the source does not offer a direct download: it has to be installed by hand"
+                .to_string()
         } else {
             String::new()
         };
@@ -1119,7 +1120,7 @@ pub fn fetch_index(repo_id: &str) -> Value {
                 "count": 0,
                 "packages": [],
                 "stale": false,
-                "error": format!("fuente desconocida: {}", repo_id),
+                "error": format!("unknown source: {}", repo_id),
             })
         }
     };
@@ -1138,7 +1139,7 @@ pub fn fetch_index(repo_id: &str) -> Value {
     }
 
     let timeout = Duration::from_secs(INDEX_TIMEOUT_SECS);
-    let mut last_err = String::from("no se pudo contactar con ninguna URL");
+    let mut last_err = String::from("none of the URLs could be contacted");
     for url in &spec.index_urls {
         match http_get_bytes(url, &spec, MAX_INDEX_BYTES, timeout) {
             Ok((status, bytes)) if (200..300).contains(&status) => {
@@ -1169,7 +1170,7 @@ pub fn fetch_index(repo_id: &str) -> Value {
                         });
                     }
                     Err(e) => {
-                        last_err = format!("JSON inválido en {}: {}", url, e);
+                        last_err = format!("invalid JSON in {}: {}", url, e);
                     }
                 }
             }
@@ -1198,7 +1199,7 @@ pub fn fetch_index(repo_id: &str) -> Value {
             "stale": true,
             "fetched_at": cached.get("fetched_at").cloned().unwrap_or(Value::Null),
             "source_url": cached.get("source_url").cloned().unwrap_or(Value::Null),
-            "error": format!("red no disponible ({}); se sirve la caché", last_err),
+            "error": format!("network not available ({}); the cache is served", last_err),
         });
     }
 
@@ -1243,7 +1244,7 @@ fn load_index(repo_id: &str) -> Result<(Vec<Value>, bool), String> {
     Err(res
         .get("error")
         .and_then(|v| v.as_str())
-        .unwrap_or("índice no disponible")
+        .unwrap_or("index not available")
         .to_string())
 }
 
@@ -1303,7 +1304,7 @@ pub fn plan(sources: Option<Vec<String>>) -> Value {
 pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
     let pkg = package.trim();
     if pkg.is_empty() {
-        return json!({"ok": false, "package": package, "error": "falta el nombre del paquete"});
+        return json!({"ok": false, "package": package, "error": "the package name is missing"});
     }
     let spec = match find_repo(repo_id) {
         Some(s) => s,
@@ -1312,7 +1313,7 @@ pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
                 "ok": false,
                 "package": pkg,
                 "repo": repo_id,
-                "error": format!("fuente desconocida: {}", repo_id),
+                "error": format!("unknown source: {}", repo_id),
             })
         }
     };
@@ -1340,7 +1341,7 @@ pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
                 "ok": false,
                 "package": pkg,
                 "repo": spec.id,
-                "error": format!("el paquete {} no está en el índice de {}", pkg, spec.id),
+                "error": format!("the package {} is not in the index of {}", pkg, spec.id),
                 "stale_index": stale,
             })
         }
@@ -1356,7 +1357,7 @@ pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
             "ok": false,
             "package": pkg,
             "repo": spec.id,
-            "error": "la fuente no ofrece URL de descarga directa para este paquete",
+            "error": "the source does not offer a direct download URL for this package",
         });
     }
 
@@ -1370,7 +1371,7 @@ pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
             "ok": false,
             "package": pkg,
             "repo": spec.id,
-            "error": format!("no se pudo crear {}: {}", dest.display(), e),
+            "error": format!("could not create {}: {}", dest.display(), e),
         });
     }
     let final_path = dest.join(format!("{}.apk", safe_file_name(pkg)));
@@ -1385,7 +1386,7 @@ pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
                 "ok": false,
                 "package": pkg,
                 "repo": spec.id,
-                "error": format!("fallo la descarga: {}", e),
+                "error": format!("the download failed: {}", e),
                 "apk_url": apk_url,
             });
         }
@@ -1420,7 +1421,7 @@ fn finalize_download(
                 "size": downloaded,
                 "sha256": Value::Null,
                 "verified": false,
-                "error": format!("no se pudo calcular el SHA-256: {}", e),
+                "error": format!("the SHA-256 could not be computed: {}", e),
             });
         }
     };
@@ -1436,7 +1437,7 @@ fn finalize_download(
             "sha256": digest,
             "expected_sha256": expected,
             "verified": false,
-            "error": format!("SHA-256 no coincide: esperado {}, obtenido {}", expected, digest),
+            "error": format!("SHA-256 mismatch: expected {}, got {}", expected, digest),
         });
     }
 
@@ -1448,7 +1449,7 @@ fn finalize_download(
             "size": size,
             "sha256": digest,
             "verified": false,
-            "error": format!("no se pudo renombrar el APK: {}", e),
+            "error": format!("the APK could not be renamed: {}", e),
         });
     }
 
@@ -1460,9 +1461,9 @@ fn finalize_download(
         "verified": !expected.is_empty(),
         "error": Value::Null,
         "note": if expected.is_empty() {
-            "la fuente no publica hash: la integridad no se ha podido verificar"
+            "the source does not publish a hash: the integrity could not be verified"
         } else {
-            "SHA-256 verificado contra el índice"
+            "SHA-256 verified against the index"
         },
     })
 }
@@ -1511,8 +1512,8 @@ pub fn apply(package: &str, apk_path: &str, confirm: bool) -> Value {
             "package": package,
             "apk_path": apk_path,
             "installed": false,
-            "error": "confirm debe ser true: no se instala nada sin confirmación explícita",
-            "hint": "repite la llamada con confirm=true",
+            "error": "confirm must be true: nothing is installed without explicit confirmation",
+            "hint": "repeat the call with confirm=true",
         });
     }
 
@@ -1523,7 +1524,7 @@ pub fn apply(package: &str, apk_path: &str, confirm: bool) -> Value {
             "package": package,
             "apk_path": apk_path,
             "installed": false,
-            "error": format!("no existe el APK: {}", apk_path),
+            "error": format!("the APK does not exist: {}", apk_path),
         });
     }
 
@@ -1549,9 +1550,9 @@ pub fn apply(package: &str, apk_path: &str, confirm: bool) -> Value {
         "error": if ok {
             Value::Null
         } else if res.timed_out {
-            json!("timeout instalando el APK")
+            json!("timeout while installing the APK")
         } else {
-            json!(format!("pm install falló (código {:?})", res.code))
+            json!(format!("pm install failed (code {:?})", res.code))
         },
     })
 }
@@ -1655,10 +1656,7 @@ pub fn watch_once() -> Value {
                 "packages": packages,
             }));
         } else {
-            let err = res
-                .get("error")
-                .cloned()
-                .unwrap_or(json!("error desconocido"));
+            let err = res.get("error").cloned().unwrap_or(json!("unknown error"));
             errors.push(json!({ "repo": id, "error": err }));
             fetched.push(json!({ "repo": id, "ok": false, "error": err }));
         }
@@ -1742,7 +1740,7 @@ pub fn health(port: u16) -> Value {
         "port": port,
         "http_code": code,
         "process_alive": alive,
-        "error": if ok { Value::Null } else { json!("el cockpit no responde en el puerto indicado") },
+        "error": if ok { Value::Null } else { json!("the cockpit does not answer on the given port") },
     })
 }
 
@@ -1780,8 +1778,8 @@ pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: 
             "ok": false,
             "package": package,
             "installed": false,
-            "error": "confirm debe ser true: no se sustituye el daemon sin confirmación explícita",
-            "hint": "repite la llamada con confirm=true",
+            "error": "confirm must be true: the running daemon is not replaced without explicit confirmation",
+            "hint": "repeat the call with confirm=true",
         });
     }
     let src = Path::new(src_path.trim());
@@ -1790,7 +1788,7 @@ pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: 
             "ok": false,
             "package": package,
             "installed": false,
-            "error": format!("no existe el fichero a desplegar: {}", src_path),
+            "error": format!("the file to deploy does not exist: {}", src_path),
         });
     }
     let target = if target_path.trim().is_empty() {
@@ -1806,7 +1804,7 @@ pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: 
                 "ok": false,
                 "package": package,
                 "installed": false,
-                "error": format!("no se pudo calcular el SHA-256: {}", e),
+                "error": format!("the SHA-256 could not be computed: {}", e),
             })
         }
     };
@@ -1839,7 +1837,7 @@ pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: 
             "ok": false,
             "package": package,
             "installed": false,
-            "error": "no se pudo copiar el binario al dispositivo",
+            "error": "the binary could not be copied to the device",
             "output": install.combined(),
         });
     }
@@ -1883,7 +1881,7 @@ pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: 
         "size": size,
         "sha256": digest,
         "health": probe,
-        "error": "el binario nuevo no arrancó el cockpit: se ha revertido al anterior",
+        "error": "the new binary did not start the cockpit: it has been rolled back to the previous one",
     })
 }
 
@@ -1918,9 +1916,9 @@ pub fn adb_status() -> Value {
         "adbd_running": adbd,
         "ips": ips,
         "hint": if enabled {
-            "desde un PC: adb connect <ip>:<puerto> (varios equipos a la vez)"
+            "from a PC: adb connect <ip>:<port> (several devices at once)"
         } else {
-            "ADB por TCP desactivado: actívalo con remote_adb(true, confirm=true)"
+            "ADB over TCP is disabled: enable it with remote_adb(true, confirm=true)"
         },
     })
 }
@@ -1939,8 +1937,8 @@ pub fn remote_adb(enable: bool, confirm: bool, allow_from: &str) -> Value {
         return json!({
             "ok": false,
             "enabled": false,
-            "error": "confirm debe ser true: abrir ADB por TCP da control remoto del dispositivo",
-            "hint": "repite la llamada con confirm=true (y usa allow_from para limitar a una IP)",
+            "error": "confirm must be true: opening ADB over TCP gives remote control of the device",
+            "hint": "repeat the call with confirm=true (and use allow_from to limit it to one IP)",
         });
     }
 
@@ -2053,7 +2051,7 @@ mod tests {
     fn normaliza_el_indice_de_fdroid() {
         let spec = repo_fdummy();
         let entries = normaliza(&fdroid_index_sintetico(), &spec, &spec.index_urls[0]);
-        assert_eq!(entries.len(), 2, "deben salir las 2 apps del índice");
+        assert_eq!(entries.len(), 2, "the 2 apps of the index must come out");
 
         let e = &entries[0];
         assert_eq!(e["package"], "org.fdroid.fdroid");
@@ -2109,16 +2107,16 @@ mod tests {
             ]
         });
         let entries = normaliza(&indice, &spec, &spec.index_urls[0]);
-        assert_eq!(entries.len(), 2, "la entrada sin paquete se descarta");
-        assert_eq!(entries[0]["version_code"], -1, "versión desconocida = -1");
+        assert_eq!(entries.len(), 2, "the entry without a package is discarded");
+        assert_eq!(entries[0]["version_code"], -1, "unknown version = -1");
         assert_eq!(entries[0]["apk_url"], "");
         assert_eq!(
             entries[1]["version_code"], 42,
-            "el versionCode en texto se parsea"
+            "a versionCode in text is parsed"
         );
         assert_eq!(
             entries[1]["sha256"], "",
-            "un hash que no es SHA-256 se descarta"
+            "a hash that is not SHA-256 is discarded"
         );
     }
 
@@ -2168,7 +2166,7 @@ mod tests {
         assert_eq!(plan["blocked"], 0);
         assert_eq!(
             plan["total"], 1,
-            "la app se evaluó, pero no hay nada que hacer"
+            "the app was evaluated, but there is nothing to do"
         );
     }
 
@@ -2194,7 +2192,7 @@ mod tests {
         assert_eq!(plan["blocked"], 1);
         assert_eq!(
             plan["updatable"], 0,
-            "un downgrade NO es una actualización accionable"
+            "a downgrade is NOT an actionable update"
         );
     }
 
@@ -2210,7 +2208,11 @@ mod tests {
         assert_eq!(plan["blocked_items"].as_array().unwrap().len(), 0);
 
         // Inventario con basura tampoco debe romper nada.
-        let basura = vec![json!({}), json!("no soy un objeto"), json!({"package": ""})];
+        let basura = vec![
+            json!({}),
+            json!("i am not an object"),
+            json!({"package": ""}),
+        ];
         let plan2 = build_plan(&basura, &[]);
         assert_eq!(plan2["total"], 0);
         assert_eq!(plan2["updatable"], 0);
@@ -2240,7 +2242,7 @@ mod tests {
         let u = &plan["updates"][0];
         assert_eq!(
             u["source"], "obtainium",
-            "gana el repo con el versionCode más alto"
+            "the repo with the highest versionCode wins"
         );
         assert_eq!(u["available_version_code"], 10900);
     }
@@ -2271,7 +2273,7 @@ mod tests {
         let fdroid = lista
             .iter()
             .find(|r| r["id"] == "fdroid")
-            .expect("F-Droid debe estar");
+            .expect("F-Droid must be there");
         assert_eq!(fdroid["kind"], "fdroid");
         assert_eq!(fdroid["auth"], "none");
         assert_eq!(fdroid["direct_download"], true);
@@ -2284,7 +2286,7 @@ mod tests {
         let play = lista
             .iter()
             .find(|r| r["id"] == "play")
-            .expect("Play debe estar");
+            .expect("Play must be there");
         assert_eq!(play["kind"], "play");
         assert_eq!(play["index_url"], "");
         assert_eq!(play["configured"], false);
@@ -2292,7 +2294,7 @@ mod tests {
         assert!(play["note"]
             .as_str()
             .unwrap()
-            .contains("NO ofrece API pública"));
+            .contains("does NOT offer a public API"));
     }
 
     #[test]
@@ -2301,7 +2303,7 @@ mod tests {
         let lista = all_repos();
         let play = lista.iter().find(|r| r.id == "play").unwrap();
         assert!(play.index_urls.is_empty());
-        assert!(play.note.to_lowercase().contains("api pública"));
+        assert!(play.note.to_lowercase().contains("public api"));
         // Y no debe aparecer entre las fuentes por defecto.
         assert!(!default_sources().contains(&"play".to_string()));
     }
@@ -2337,7 +2339,7 @@ mod tests {
         assert!(r["error"].as_str().unwrap().contains("SHA-256"));
         assert!(
             !tmp.exists(),
-            "el fichero con hash incorrecto debe borrarse"
+            "the file with the wrong hash must be deleted"
         );
         assert!(!final_path.exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -2360,7 +2362,7 @@ mod tests {
         assert_eq!(r["sha256"], digest.as_str());
         assert!(
             final_path.exists(),
-            "el APK verificado debe quedarse en su sitio"
+            "the verified APK must stay in its place"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2423,7 +2425,7 @@ mod tests {
     fn desplegar_un_fichero_inexistente_falla() {
         let r = deploy_binary("megadaemon-core", "/no/existe/megadaemon-core", "", true);
         assert_eq!(r["ok"], false);
-        assert!(r["error"].as_str().unwrap().contains("no existe"));
+        assert!(r["error"].as_str().unwrap().contains("does not exist"));
     }
 
     #[test]
