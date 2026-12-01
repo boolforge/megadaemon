@@ -83,6 +83,17 @@ pub fn capacidades(mask: u64) -> String {
 /// El valor hexadecimal de una clave de `/proc/self/status`.
 pub fn status_hex(clave: &str) -> Option<u64> {
     let texto = util::leer("/proc/self/status")?;
+    status_hex_de_lineas(&texto, clave)
+}
+
+/// El valor hexadecimal de una clave en un TEXTO de `/proc/self/status`.
+///
+/// MEDIDO (2026-12-01): el parser estaba metido dentro de `status_hex`, que
+/// lee el fichero real ⇒ el banco no podía probarlo sin depender de la
+/// plataforma (en el runner del CI, que va en un contenedor SIN
+/// capacidades, `/proc/self/status` no tiene la línea `CapEff` y el test
+/// fallaba por el ENTORNO, no por el código).
+pub fn status_hex_de_lineas(texto: &str, clave: &str) -> Option<u64> {
     for linea in texto.lines() {
         if !linea.starts_with(clave) {
             continue;

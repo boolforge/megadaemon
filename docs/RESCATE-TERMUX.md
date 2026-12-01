@@ -224,7 +224,32 @@ sitio correcto para estos ajustes.
 
 ---
 
-## 7. Lo que NO hace (y por qué)
+## 7. Lo que se encontró de paso (y se arregló)
+
+Al construir el comando de rescate salieron **dos bugs que lo habrían hecho
+inútil**, ambos del lado del forense:
+
+1. **`mddoctor todo --apply` no reparaba NADA** en el binario que va al
+   móvil (el de C, `tools/mddoctor.c`): la rama `todo` leía `--apply` pero
+   no lo usaba (sólo `repair`, `reconectar` y `recover` lo honraban).  El
+   comando de rescate se apoyaba justo ahí ⇒ arreglado en `51e266f` y fijado
+   con un test hermético en el banco (`tools/test-mddoctor.sh`).
+
+2. **El crate forense nativo (`crates/forense`) no compilaba** (11 errores)
+   y **nadie lo notaba**: el CI nunca lo compilaba (sólo la versión en C).
+   Tenía además un bug grave: el SHA-256 de los ficheros pasaba por un
+   `from_utf8_lossy` ⇒ **el hash de un ELF nunca cuadraba con
+   `sha256sum`** ⇒ el forense declararía "el binario en servicio NO es el
+   nuevo" siempre.  Arreglado (`523d027`), con su job de CI propio
+   (`forense`) para que no vuelva a pudrirse en silencio.
+
+Y dos bugs del propio comando, cazados por el banco y la prueba end-to-end:
+
+3. `--solo-auditar` **sí plantaba** el token de GitHub ⇒ ahora no escribe
+   nada (ni token, ni publicación).
+4. La escalada a root podía meterse en **bucle** si `su` no daba root.
+
+## 8. Lo que NO hace (y por qué)
 
 * **No reinicia el móvil.** Todo es en caliente: por eso `phone-recover.sh`
   evita relanzar el daemon si `/health` ya responde.
