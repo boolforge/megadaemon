@@ -43,7 +43,6 @@ mod sys;
 
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
-use frida_gum::interceptor::Interceptor;
 use frida_gum::Gum;
 
 // El constructor de ELF sólo existe fuera de los tests (en el binario de
@@ -62,14 +61,11 @@ static GUM: OnceLock<Gum> = OnceLock::new();
 ///
 /// Va detrás de un `Mutex` y NO se expone como `&'static mut`: dos `&mut`
 /// al mismo objeto serían UB (aliasing).  El mutex da acceso exclusivo.
-struct InterceptorBloqueado(Interceptor);
+///
+/// MEDIDO (2026-12-01): el tipo (y su `unsafe impl Send`) viven en la
+/// FRONTERA ([`sys::InterceptorBloqueado`]): aquí no queda ningún `unsafe`.
 
-// SAFETY: el `Interceptor` de gum contiene un puntero crudo y NO es `Send`.
-// Aquí sólo se usa bajo el mutex de abajo (`instalar` es la única vía) y
-// gum no exige que el hilo que adjunta y el que llama sean el mismo.
-unsafe impl Send for InterceptorBloqueado {}
-
-static INTERCEPTOR: OnceLock<Mutex<InterceptorBloqueado>> = OnceLock::new();
+static INTERCEPTOR: OnceLock<Mutex<sys::InterceptorBloqueado>> = OnceLock::new();
 
 /// Informe de la instalación (para que la llamada sea idempotente).
 static INFORME: OnceLock<hooks::Informe> = OnceLock::new();
@@ -83,13 +79,13 @@ pub fn gum() -> &'static Gum {
 }
 
 /// El interceptor global (vive lo que el proceso).
-fn interceptor() -> &'static Mutex<InterceptorBloqueado> {
-    INTERCEPTOR.get_or_init(|| Mutex::new(InterceptorBloqueado(Interceptor::obtain(gum()))))
+fn interceptor() -> &'static Mutex<sys::InterceptorBloqueado> {
+    INTERCEPTOR.get_or_init(|| Mutex::new(sys::InterceptorBloqueado(frida_gum::interceptor::Interceptor::obtain(gum()))))
 }
 
 /// Acceso exclusivo al interceptor (sin envenenarse: un panic en un hook no
 /// puede dejar el mutex envenenado para los demás hilos).
-fn interceptor_bloqueado() -> MutexGuard<'static, InterceptorBloqueado> {
+fn interceptor_bloqueado() -> MutexGuard<'static, sys::InterceptorBloqueado> {
     match interceptor().lock() {
         Ok(g) => g,
         Err(e) => e.into_inner(),
