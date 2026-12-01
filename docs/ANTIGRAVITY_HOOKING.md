@@ -69,7 +69,9 @@ La Web UI **reutiliza el mismo dispatch del tool MCP**
 reglas (confirmar obligatorio, puerto con listener).
 
 En la interfaz: tarjeta "Hooking del endpoint" en `web/cockpit_v2.html` y
-en `web/panels/antigravity_panel.{html,js}`.
+sección "Instrumentación" en `web/cockpit_antigravity.html`.  MEDIDO
+2026-11-30: el panel suelto `web/panels/antigravity_panel.{html,js}` **no lo
+servía NADA** (era una copia muerta) y se borró.
 
 ### 3.2 Desde el MCP
 

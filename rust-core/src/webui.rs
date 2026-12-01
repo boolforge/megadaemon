@@ -118,6 +118,13 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         // Web UI, reutilizando el MISMO dispatch del tool (fuente única).
         ("GET", "/api/v2/antigravity/hook"),
         ("POST", "/api/v2/antigravity/hook"),
+        // MEDIDO (2026-11-30): el MITM de SQLite (la instrumentacion de la
+        // DB de Antigravity) SOLO se podia activar desde el MCP: la web UI
+        // no tenia ningun control => "activar y desactivar" no era "incluso
+        // en la web UI".  Estas rutas lo hacen desde la UI, reutilizando el
+        // MISMO codigo que el tool (fuente unica).
+        ("GET", "/api/v2/antigravity/mitm"),
+        ("POST", "/api/v2/antigravity/mitm"),
         // ── Superficie nueva (2026-11-23): la UI refleja de verdad el daemon
         ("GET", "/api/v2/logs"),
         ("GET", "/api/v2/config"),
@@ -190,6 +197,8 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("POST", "/api/v2/antigravity/reparar-proyectos", "Repara la lista de PROYECTOS de Antigravity: borra las conversaciones con project_id vacio (huerfanas), que hacen que el language server falle con read_projects_empty_id y la app pida el login. Copia de seguridad antes; exige confirm=true."),
         ("GET", "/api/v2/antigravity/hook", "Estado del HOOKING de Antigravity: si el binario del language server está parcheado (y con qué URL), si el gate de la GUI está parcheado, y los puertos que el daemon escucha de verdad."),
         ("POST", "/api/v2/antigravity/hook", "Activa o DESACTIVA el hooking de Antigravity. Cuerpo: {accion: aplicar|aplicar_gate|restaurar|estado|plan, puerto?: 8080|9090, confirmar: true}. Aplicar exige confirmar=true y un puerto que el daemon escuche; restaurar deja el binario y el gate como estaban."),
+        ("GET", "/api/v2/antigravity/mitm", "Estado del MITM de SQLite de Antigravity: si esta montado (bind-mount), las rutas (original y servida), los bytes de cada una y la ultima captura."),
+        ("POST", "/api/v2/antigravity/mitm", "Activa o DESACTIVA el MITM de SQLite de Antigravity. Cuerpo: {accion: activar|desactivar|capturar|estado, ocultar?: [ids], reescribir?: [[viejo, nuevo]], limite?: n}. Activar exige root (monta la DB servida sobre la original); desactivar desmonta y re-mergea."),
         ("POST", "/api/v2/tasks/claim", "Reclama una tarea del tablero del bus bajo lock (BEGIN IMMEDIATE) con lease y rol; won=false si otro se adelantó."),
         ("POST", "/api/v2/tasks/release", "Devuelve una tarea a `queued`; sólo quien la tiene puede soltarla."),
         ("POST", "/api/v2/tasks/report", "Reporta el resultado de una tarea (hecha/fallida) con su informe."),
@@ -4561,6 +4570,62 @@ pub fn antigravity_hook(body: &Value) -> Value {
     }
 }
 
+/// MEDIDO (2026-11-30): el MITM de SQLite de Antigravity desde la web UI.
+///
+/// El MITM (la "DB mentirosa" que se monta sobre la de la app) **solo** se
+/// podia activar desde el MCP: la web UI no tenia ningun control, asi que
+/// "activar y desactivar" no era "incluso en la web UI".
+///
+/// Aqui se llama al MISMO codigo que el tool (`sqlite_mitm::activar` /
+/// `desactivar` / `capturar` / `estado_mitm`) y se parsean las reglas de
+/// reescritura con la MISMA funcion (`sqlite_mitm::parsear_reescrituras`)
+/// => las dos superficies hacen exactamente lo mismo.
+///
+/// Cuerpo: `{accion: activar|desactivar|capturar|estado, ocultar?: [ids],
+/// reescribir?: ["viejo=nuevo"] | [["viejo","nuevo"]], limite?: n}`.
+pub fn antigravity_mitm(body: &Value) -> Value {
+    let accion = body
+        .get("accion")
+        .or_else(|| body.get("action"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("estado")
+        .to_string();
+    let limite = body.get("limite").and_then(|v| v.as_u64()).unwrap_or(5000) as usize;
+    let ocultar: Vec<String> = body
+        .get("ocultar")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let reescribir = crate::sqlite_mitm::parsear_reescrituras(body.get("reescribir"));
+    match accion.as_str() {
+        "activar" => match crate::sqlite_mitm::activar(&ocultar, &reescribir) {
+            Ok(v) => v,
+            Err(e) => json!({"ok": false, "error": e}),
+        },
+        "desactivar" => match crate::sqlite_mitm::desactivar() {
+            Ok(v) => v,
+            Err(e) => json!({"ok": false, "error": e}),
+        },
+        "capturar" => match crate::sqlite_mitm::capturar(limite) {
+            Ok(v) => v,
+            Err(e) => json!({"ok": false, "error": e}),
+        },
+        "estado" => match crate::sqlite_mitm::estado_mitm() {
+            Ok(v) => v,
+            Err(e) => json!({"ok": false, "error": e}),
+        },
+        otro => json!({
+            "ok": false,
+            "error": format!("accion_desconocida: {otro}"),
+            "acciones": ["estado", "activar", "desactivar", "capturar"],
+        }),
+    }
+}
+
 fn antigravity_overview() -> Value {
     let br = match antigravity_bridge() {
         Ok(b) => b,
@@ -5451,6 +5516,9 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             // MEDIDO (2026-11-28): activar/desactivar el hooking desde la UI.
             ("GET", "/api/v2/antigravity/hook") => antigravity_hook(&json!({})),
             ("POST", "/api/v2/antigravity/hook") => antigravity_hook(&b),
+            // MEDIDO (2026-11-30): el MITM de SQLite desde la web UI.
+            ("GET", "/api/v2/antigravity/mitm") => antigravity_mitm(&json!({})),
+            ("POST", "/api/v2/antigravity/mitm") => antigravity_mitm(&b),
             ("POST", "/api/v2/antigravity/enqueue") => {
                 let prompt = s("prompt");
                 let confirm = b.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);

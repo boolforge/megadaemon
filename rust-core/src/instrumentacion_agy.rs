@@ -837,11 +837,15 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
                 .collect();
         match crate::sqlite_mitm::activar(&ocultar, &reescribir) {
             Ok(v) => {
+                // MEDIDO (2026-11-30): el helper devuelve `montaje` como
+                // CADENA (el comando `mount -o bind ...`) y el booleano en
+                // `ya_montado`.  El código pedía `montaje.montaje` => nunca
+                // encontraba nada => la pieza salía SIEMPRE como
+                // "aplicado_ahora", y la UI perdía el dato de idempotencia.
                 let ya = v
                     .get("montaje")
-                    .and_then(|m| m.get("montaje"))
-                    .and_then(|x| x.as_str())
-                    .map(|s| s.contains("bind"))
+                    .and_then(|m| m.get("ya_montado"))
+                    .and_then(|x| x.as_bool())
                     .unwrap_or(false);
                 piezas.push(json!({
                     "pieza": "mitm_db", "estado": if ya { "aplicado" } else { "aplicado_ahora" },

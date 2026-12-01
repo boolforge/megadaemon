@@ -128,6 +128,36 @@
   <span class="nivel" id="niv-prompt"><span class="pt"></span><span>comprobando…</span></span>
 </div>
 
+<!-- MEDIDO (2026-11-30): la instrumentación de Antigravity (el HOOK del
+     language server y el MITM de SQLite) NO se podía activar ni desactivar
+     desde esta página: los controles estaban en `web/panels/antigravity_panel.html`,
+     un fichero que NADA servía (huérfano), y esta página (la que sí se sirve)
+     no tenía ninguno.  Aquí están, contra los MISMOS endpoints que usa el MCP:
+     `/api/v2/antigravity/hook` y `/api/v2/antigravity/mitm`. -->
+<details class="detalle" id="detalle-instrumentacion">
+  <summary>Instrumentación (hook del LS · MITM de SQLite)</summary>
+  <div class="barra" style="margin-top:8px;">
+    <b>HOOK</b>
+    <select id="instHookPuerto" title="Puerto que el daemon escucha de verdad">
+      <option value="9090">puerto 9090 (principal)</option>
+      <option value="8080">puerto 8080 (el de la app)</option>
+    </select>
+    <button type="button" id="instHookEstado">Estado</button>
+    <button class="primary" type="button" id="instHookActivar">Activar hook</button>
+    <button type="button" id="instHookGate">Activar gate</button>
+    <button class="ghost" type="button" id="instHookDesactivar">Desactivar (restaurar)</button>
+  </div>
+  <div class="barra">
+    <b>MITM</b>
+    <input id="instMitmOcultar" placeholder="ids a ocultar (separados por coma)" style="flex:1;max-width:none;font-size:12px;padding:6px 8px;">
+    <button type="button" id="instMitmEstado">Estado</button>
+    <button class="primary" type="button" id="instMitmActivar">Activar MITM</button>
+    <button type="button" id="instMitmCapturar">Capturar</button>
+    <button class="ghost" type="button" id="instMitmDesactivar">Desactivar MITM</button>
+  </div>
+  <pre id="inst-salida">—</pre>
+</details>
+
 <main id="hilo">
   <div class="vacio" id="vacio">
     Escribe abajo y el texto llega por trozos.<br />
@@ -462,6 +492,101 @@ $("#prompt").addEventListener("input", (ev) => {
   else if (state.apiKey){ await recuperarToken(); }
   await Promise.all([ cargarModelos(), refrescarEstado() ]);
   setInterval(refrescarEstado, 15000);
+})();
+
+/* ── Instrumentación: hook del LS y MITM de SQLite ──────────────────────────
+   MEDIDO (2026-11-30): estos controles NO existían en esta página (sólo en
+   `web/panels/antigravity_panel.html`, que NADA servía).  Se habla con los
+   MISMOS endpoints que usa el MCP:
+     POST /api/v2/antigravity/hook   {accion, puerto, confirmar}
+     GET  /api/v2/antigravity/mitm
+     POST /api/v2/antigravity/mitm   {accion, ocultar}
+   El 401 se recupera con `recuperarToken()` (el token pudo caducar con un
+   reinicio del daemon) y, si tampoco, se dice en vez de callar.
+   ────────────────────────────────────────────────────────────────────────── */
+async function instrumentacionFetch(ruta, cuerpo){
+  const r = await fetch(ruta, {
+    method: cuerpo ? "POST" : "GET",
+    headers: cabeceras(),
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined
+  });
+  if (r.status === 401 && await recuperarToken()){
+    return instrumentacionFetch(ruta, cuerpo);
+  }
+  const d = await r.json().catch(() => ({ ok:false, error:"respuesta no JSON" }));
+  if (r.status === 401 || (d && d.ok === false)){
+    throw new Error((d && d.error) ? d.error : ("HTTP " + r.status));
+  }
+  return d;
+}
+
+function instrumentacionPinta(d){
+  const pre = $("#inst-salida");
+  if (!pre) return;
+  const lineas = [];
+  // Forma del HOOK: {endpoint:{parcheado,url_en_disco,...}, gate:{...}}
+  if (d && d.endpoint){
+    lineas.push("LS parcheado: " + (d.endpoint.parcheado ? "SI" : "no"));
+    if (d.endpoint.url_en_disco) lineas.push("URL en el binario: " + d.endpoint.url_en_disco);
+    if (d.endpoint.puertos_con_listener)
+      lineas.push("puertos con listener: " + JSON.stringify(d.endpoint.puertos_con_listener));
+    if (d.gate) lineas.push("gate de la GUI: " + (d.gate.parcheado ? "parcheado" : "sin parchear"));
+  }
+  // Forma del MITM: {original, servida, montaje:{montado}, ultima_captura}
+  if (d && d.original) lineas.push("DB original: " + d.original.ruta + " (" + d.original.bytes + " B)");
+  if (d && d.servida) lineas.push("DB servida:  " + d.servida.ruta + " (" + d.servida.bytes + " B)");
+  if (d && d.montaje && d.montaje.montado !== undefined)
+    lineas.push("MITM montado: " + (d.montaje.montado ? "SI" : "no"));
+  const cap = (d && d.ultima_captura) ? d.ultima_captura : null;
+  if (cap) lineas.push("última captura: " + cap.filas + " filas, " + cap.huerfanos + " huérfanos");
+  if (d && d.efecto) lineas.push(d.efecto);
+  if (d && d.error) lineas.push("ERROR: " + d.error);
+  pre.textContent = lineas.length ? lineas.join("\n") : JSON.stringify(d, null, 2).slice(0, 1200);
+}
+
+async function instHook(accion){
+  try{
+    const d = await instrumentacionFetch("/api/v2/antigravity/hook", {
+      accion: accion,
+      puerto: parseInt(($("#instHookPuerto") || {}).value || "9090", 10),
+      confirmar: true
+    });
+    instrumentacionPinta(d);
+  }catch(e){
+    const pre = $("#inst-salida");
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }
+}
+
+async function instMitm(accion){
+  try{
+    const cuerpo = { accion: accion };
+    if (accion === "activar"){
+      const el = $("#instMitmOcultar");
+      const bruto = (el && el.value) ? el.value : "";
+      cuerpo.ocultar = bruto.split(",").map(s => s.trim()).filter(s => s.length > 0);
+    }
+    const d = await instrumentacionFetch("/api/v2/antigravity/mitm", cuerpo);
+    instrumentacionPinta(d);
+  }catch(e){
+    const pre = $("#inst-salida");
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }
+}
+
+(function(){
+  const enlace = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", fn);
+  };
+  enlace("instHookEstado",   () => instHook("estado"));
+  enlace("instHookActivar",  () => instHook("aplicar"));
+  enlace("instHookGate",     () => instHook("aplicar_gate"));
+  enlace("instHookDesactivar", () => instHook("restaurar"));
+  enlace("instMitmEstado",   () => instMitm("estado"));
+  enlace("instMitmActivar",  () => instMitm("activar"));
+  enlace("instMitmCapturar", () => instMitm("capturar"));
+  enlace("instMitmDesactivar", () => instMitm("desactivar"));
 })();
 </script>
 </body>

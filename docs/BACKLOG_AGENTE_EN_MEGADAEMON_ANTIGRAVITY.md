@@ -51,12 +51,14 @@ Catálogo real: **36 modelos**; `MODEL_PLACEHOLDER_M526` ⇄
 
 ## 2. Pendientes con puerta de aceptación
 
-### P0-3 · Aplicar el panel ANTIG al cockpit (pieza ya escrita)
+### P0-3 · Aplicar el panel ANTIG al cockpit — **HECHO** (2026-11-30)
 
-* **Qué**: `web/panels/antigravity_panel.html` + `.js` están **listos** (vista
-  ANTIG: estado, catálogo real con cuota, conversaciones, búsqueda, encolado,
-  cola de tareas). **No** se han metido en `cockpit_template.html` porque la
-  plantilla se está rediseñando (`e81fade1`).
+* **Qué**: la vista ANTIG del cockpit **v2** (`web/cockpit_v2.html`) ya tiene
+  todo el panel (estado, catálogo real con cuota, conversaciones, búsqueda,
+  encolado, cola de tareas) **más** el control de la instrumentación (hook del
+  LS y MITM de la DB).  MEDIDO: el panel suelto `web/panels/antigravity_panel.*`
+  **no lo servía NADA** ⇒ era una copia muerta; se borró (era la tercera
+  copia, y no funcionaba).
 * **Puerta**: en el cockpit nuevo, la vista ANTIG carga con **1 fetch**
   (`GET /api/v2/antigravity`), muestra los **36** modelos con su id real y su
   cuota, y `ENCOLAR` devuelve un `cascade_id` real.

@@ -672,6 +672,31 @@
         <div id="agy-hook"></div>
       </div>
 
+      <!-- MEDIDO (2026-11-30): el MITM de SQLite (la DB "mentirosa" que se
+           monta sobre la de la app) NO se podía activar ni desactivar desde
+           la UI: la instrumentación unificada sólo lo monta si la
+           configuración tiene `instrumentacion_agy.mitm_db` a true (por
+           defecto NO, porque toca el fichero de la app), y no había forma
+           de cambiarlo desde el navegador.  Aquí está el control EXPLÍCITO,
+           contra el mismo código que usa el MCP (`sqlite_mitm::activar` /
+           `desactivar` / `capturar` / `estado_mitm`). -->
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">MITM de la DB (bind-mount sobre la DB de la app)</h2>
+          <div class="btn-row">
+            <button class="btn btn--sm btn--ghost" id="btn-mitm-refresh">Ver estado</button>
+            <button class="btn btn--sm btn--primary" id="btn-mitm-apply">Activar MITM</button>
+            <button class="btn btn--sm" id="btn-mitm-capture">Capturar</button>
+            <button class="btn btn--sm btn--danger" id="btn-mitm-restore">Desactivar MITM</button>
+          </div>
+        </div>
+        <div class="row mt-3" style="gap:8px;flex-wrap:wrap;">
+          <label class="small muted" for="mitm-ocultar">Conversaciones a ocultar (ids, separados por coma)</label>
+          <input id="mitm-ocultar" class="input input--sm" style="max-width:320px;" placeholder="(ninguna)">
+        </div>
+        <div id="agy-mitm"></div>
+      </div>
+
       <div class="card">
         <div class="card__head">
           <h2 class="card__title">Estado y catálogo real de modelos</h2>
@@ -3070,6 +3095,72 @@ async function loadAntigravityHook() {
   hookPintar(res);
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   MITM DE LA DB (la DB "mentirosa" que se monta sobre la de la app).
+
+   MEDIDO (2026-11-30): no había forma de activarlo desde la UI (la
+   instrumentación unificada sólo lo monta con `instrumentacion_agy.mitm_db`
+   a true, y eso no se puede cambiar desde el navegador).  Aquí está el
+   control EXPLÍCITO, contra el MISMO código que usa el MCP.
+   ═══════════════════════════════════════════════════════════════════════════ */
+function mitmPintar(res) {
+  var el = $("#agy-mitm");
+  if (!el) return;
+  if (!res || res.ok === false) {
+    el.innerHTML = '<p class="small muted">ERROR: ' + esc((res && res.error) || "respuesta vacía") + "</p>";
+    return;
+  }
+  var mont = res.montaje || {};
+  var cap = res.ultima_captura || null;
+  var piezas = [
+    ["Montado", (mont.montado === 1 || mont.montado === true) ? "sí" : "no",
+      (mont.montado === 1 || mont.montado === true) ? "" : "stat--warn"],
+    ["DB original", (res.original && res.original.bytes) || 0, ""],
+    ["DB servida", (res.servida && res.servida.bytes) || 0, ""],
+    ["Última captura", cap ? (cap.filas + " filas") : "—", ""],
+    ["Huérfanos", cap ? String(cap.huerfanos) : "—", ""]
+  ];
+  var html = '<div class="grid grid--stats">' + piezas.map(function (p) {
+    return '<div class="stat ' + (p[2] || "") + '"><div class="stat__label">' + esc(p[0]) + "</div>" +
+      '<div class="stat__value stat__value--sm">' + esc(String(p[1])) + "</div></div>";
+  }).join("") + "</div>";
+  html += '<dl class="kv mt-3">' +
+    "<dt>Original</dt><dd class='mono small'>" + esc((res.original && res.original.ruta) || "—") + "</dd>" +
+    "<dt>Servida</dt><dd class='mono small'>" + esc((res.servida && res.servida.ruta) || "—") + "</dd>" +
+    "<dt>Efecto</dt><dd class='small'>" + esc(res.efecto || "—") + "</dd></dl>";
+  el.innerHTML = html;
+}
+
+async function mitmAccion(accion) {
+  if (accion === "activar" || accion === "desactivar") {
+    var ok = await confirmModal(
+      accion === "desactivar" ? "Desactivar el MITM de la DB" : "Activar el MITM de la DB",
+      accion === "desactivar"
+        ? "<p>Se desmonta la DB servida y se re-mergean las conversaciones en la original (no se pierde nada).</p>"
+        : "<p>Se genera una copia de la DB de la app y se monta encima con <code>mount --bind</code>: la app escribe en la copia y la original queda intacta. Requiere root.</p>",
+      "Aplicar"
+    );
+    if (!ok) return;
+  }
+  var cuerpo = { accion: accion };
+  if (accion === "activar") {
+    var el = $("#mitm-ocultar");
+    var bruto = (el && el.value) ? el.value : "";
+    cuerpo.ocultar = bruto.split(",").map(function (s) { return s.trim(); })
+      .filter(function (s) { return s.length > 0; });
+  }
+  var res = await apiCall("/api/v2/antigravity/mitm", function () {
+    return fetch("/api/v2/antigravity/mitm", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(cuerpo)
+    });
+  });
+  mitmPintar(res);
+  toast(res && res.ok === false ? "error" : "ok", "MITM de la DB",
+    res && res.ok === false ? (res.error || "falló") : ("acción " + accion + " aplicada"));
+}
+
 async function hookAccion(accion) {
   var confirmar = accion !== "plan";
   if (confirmar) {
@@ -4579,6 +4670,11 @@ function bindEvents() {
   $("#btn-hook-refresh").addEventListener("click", function () { loadAntigravityHook(); });
   $("#btn-hook-apply").addEventListener("click", function () { hookAccion("aplicar"); });
   $("#btn-hook-restore").addEventListener("click", function () { hookAccion("restaurar"); });
+  // MEDIDO (2026-11-30): el MITM de la DB también se controla desde la UI.
+  $("#btn-mitm-refresh").addEventListener("click", function () { mitmAccion("estado"); });
+  $("#btn-mitm-apply").addEventListener("click", function () { mitmAccion("activar"); });
+  $("#btn-mitm-capture").addEventListener("click", function () { mitmAccion("capturar"); });
+  $("#btn-mitm-restore").addEventListener("click", function () { mitmAccion("desactivar"); });
 
   $("#logs-refresh").addEventListener("click", loadLogs);
   $("#logs-fuente").addEventListener("change", loadLogs);
