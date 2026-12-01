@@ -372,6 +372,35 @@ preguntar() {
   fi
 }
 
+# --- el portón, PERSISTENTE --------------------------------------------------
+# MEDIDO (2026-12-01): el portón se quedaba en $HOME (que en Android es
+# TEMPORAL) o en /data/local/tmp (que Android borra al reiniciar).  Con eso,
+# la Web UI (`/api/rescate`) no encontraba nada que lanzar y el rescate sólo
+# se podía repetir pegando el comando a mano.
+#
+# Aquí se copia el portón a `<prefijo>/md-rescate.sh`, que sí sobrevive al
+# reinicio (es el directorio que usa Magisk/service.d).  Con eso, el mismo
+# comando que se pegó una vez se puede lanzar DESDE EL NAVEGADOR.
+#
+# Con el cuidado de no copiarse encima de sí mismo (la Web UI lo invoca
+# DESDE ahí: un `cp` a sí mismo lo truncaría a cero).
+instalar_porton_persistente() {
+  _yo="$1"
+  _dest="$PREFIXO/md-rescate.sh"
+  [ -n "$_yo" ] && [ -f "$_yo" ] || return 1
+  [ "$_yo" = "$_dest" ] && return 0
+  mkdir -p "$PREFIXO" 2>/dev/null || return 1
+  if cp "$_yo" "$_dest.nuevo" 2>/dev/null; then
+    chmod 755 "$_dest.nuevo" 2>/dev/null || true
+    if mv -f "$_dest.nuevo" "$_dest" 2>/dev/null; then
+      nota "portón instalado en $_dest (persistente: la web UI puede lanzarlo)"
+      return 0
+    fi
+  fi
+  rm -f "$_dest.nuevo" 2>/dev/null
+  return 1
+}
+
 # --- 1) el entorno local: lo que NO necesita red -----------------------------
 # Éste es el núcleo del rescate de un Termux averiado: el móvil tiene que
 # funcionar aunque Termux esté muerto y aunque no haya red.
@@ -389,6 +418,15 @@ else
     ENVF="$PREFIXO/megadaemon.env"
     mkdir -p "$(dirname "$ENVF")" 2>/dev/null || true
     [ -f "$ENVF" ] || : > "$ENVF"
+
+    # (0) el portón se queda en el prefijo (persistente).  Con esto, la Web UI
+    #     puede lanzar el rescate sin que nadie pegue el comando a mano.
+    if instalar_porton_persistente "$0"; then
+      :
+    else
+      aviso "no se pudo dejar el portón en $PREFIXO (la web UI no podrá lanzarlo)"
+      acumula 1
+    fi
 
     # (a) el prefijo: el móvil real usa /data/adb/megadaemon (PERSISTENTE).
     #     /data/local/tmp se BORRA al reiniciar (MEDIDO, lo dice el propio repo).

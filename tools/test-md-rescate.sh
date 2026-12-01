@@ -200,6 +200,19 @@ if grep -q "^MEGADAEMON_STATE_DIR=$LAB/phone/state" "$ENVF" 2>/dev/null; then
 else
   mal "MEGADAEMON_STATE_DIR no se declaró"
 fi
+# MEDIDO (2026-12-01): el portón se quedaba en $HOME (temporal en Android) y
+# en /data/local/tmp (que Android borra al reiniciar): la Web UI no encontraba
+# nada que lanzar.  Ahora se deja en el prefijo, que sí sobrevive.
+if [ -s "$LAB/phone/md-rescate.sh" ]; then
+  ok "el portón queda instalado en el prefijo (la web UI puede lanzarlo)"
+else
+  mal "el portón NO se dejó en el prefijo (la web UI no podrá lanzarlo)"
+fi
+if cmp -s "$SCRIPT" "$LAB/phone/md-rescate.sh" 2>/dev/null; then
+  ok "el portón instalado es idéntico al del repo"
+else
+  mal "el portón instalado NO es el del repo"
+fi
 
 # ===========================================================================
 say "2. el tunnel.url BOGUS se vacía y el REAL se conserva"
