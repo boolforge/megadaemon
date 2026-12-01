@@ -604,11 +604,38 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
                     let tok = cuerpo.get("token").and_then(|v| v.as_str()).unwrap_or("");
                     crate::credenciales::github_token(tok)
                 }
+                // MEDIDO (2026-12-01): el jefe tiene la credencial de Google en
+                // un `application_default_credentials.json` y quiere pegarla
+                // (o subirla) desde la web: hasta ahora sólo se podía
+                // renewing el flujo del navegador.
+                "importar" | "import" => {
+                    let contenido = cuerpo
+                        .get("contenido")
+                        .or_else(|| cuerpo.get("json"))
+                        .or_else(|| cuerpo.get("token"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    crate::credenciales::importar(contenido)
+                }
                 // MEDIDO (2026-12-01): el estado NO pregunta a Google ni a
                 // GitHub (el móvil va con load1=21 y la red justa): la
                 // comprobación real es una ACCIÓN aparte.
                 "verificar" | "check" => crate::credenciales::verificar(),
-                _ => crate::credenciales::estado(),
+                "estado" | "state" => crate::credenciales::estado(),
+                // MEDIDO (2026-12-01): una acción DESCONOCIDA se respondía
+                // con el estado, sin decir nada ⇒ la UI no podía distinguir
+                // "no sé qué es esto" de "no hay credenciales" y el jefe veía
+                // un «falló» sin más.  Ahora se dice (y de paso se avisa de
+                // que el daemon es viejo, que es lo que pasa en el móvil
+                // mientras no se reinstale el binario nuevo).
+                _ => json!({
+                    "ok": false,
+                    "error": "accion_desconocida",
+                    "motivo": format!(
+                        "la acción «{accion}» no existe en este daemon \
+                         (¿build viejo? reinstala el binario: md-rescate.sh)"
+                    ),
+                }),
             }
         }
         // El RESCATE desde el navegador: GET -> el estado de la última

@@ -350,6 +350,12 @@ fn google_drive_estado() -> Value {
             }
         }
     }
+    // La cuenta (sólo si se verificó alguna vez): el jefe ve de QUIÉN es.
+    if let Some(c) = drive_guardado.get("cuenta").and_then(|x| x.as_str()) {
+        if !c.is_empty() {
+            v["cuenta"] = json!(c);
+        }
+    }
     v
 }
 
@@ -384,6 +390,12 @@ fn github_estado() -> Value {
         if ts > 0 {
             v["verificado"] = json!(e == "ok");
             v["verificado_ts"] = json!(ts);
+        }
+    }
+    // De QUIÉN es el token (el login que devolvió la API).
+    if let Some(c) = gh_guardado.get("cuenta").and_then(|x| x.as_str()) {
+        if !c.is_empty() {
+            v["cuenta"] = json!(c);
         }
     }
     v
@@ -765,6 +777,7 @@ pub fn github_token(token: &str) -> Value {
             let github = json!({
                 "estado": "ok",
                 "sha16": sha,
+                "cuenta": user,
                 "motivo": format!("la API de GitHub lo acepta ({})", user),
                 "ts": crate::webui::now_epoch(),
             });
@@ -815,6 +828,291 @@ fn leer_campo(path: &Path, campo: &str) -> Option<String> {
     v.get(campo).and_then(|x| x.as_str()).map(|s| s.to_string())
 }
 
+// ===========================================================================
+// IMPORTAR (2026-12-01)
+// ===========================================================================
+//
+// Petición del jefe: *"estaría bien poder importar las credenciales de Drive
+// y demás, en formato similar a este"* (el `application_default_credentials.json`
+// de una cuenta de Google: `type: authorized_user` con client_id,
+// client_secret y refresh_token).
+//
+// El daemon ya sabía guardar EXACTAMENTE ese formato, pero sólo se podía
+// llegar a él renewing el flujo de autorización (abrir el navegador y pegar
+// un `code`).  Aquí se acepta el fichero (y los formatos parecidos) y se
+// VERIFICA contra la API real ANTES de plantarlo: si el `refresh_token` está
+// revocado (`invalid_grant`), no se escribe nada y se dice por qué.
+
+/// Lo que se ha pegado, ya normalizado (sin red y sin escribir nada).
+pub struct Importado {
+    /// "google" o "github".
+    pub tipo: &'static str,
+    pub client_id: String,
+    pub client_secret: String,
+    pub refresh_token: String,
+    /// El token de GitHub (sólo para ese tipo).
+    pub token: String,
+}
+
+/// `Debug` a mano y CON REDACCIÓN.
+///
+/// MEDIDO (2026-12-01): `#[derive(Debug)]` aquí filtraría el `client_secret`
+/// y el `refresh_token` a cualquier log (un `{:?}` en un error o en un test
+/// basta).  El struct lleva secretos ⇒ su `Debug` los tapa.
+impl std::fmt::Debug for Importado {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Importado")
+            .field("tipo", &self.tipo)
+            .field("client_id", &self.client_id)
+            .field("client_secret", &tapa(&self.client_secret))
+            .field("refresh_token", &tapa(&self.refresh_token))
+            .field("token", &tapa(&self.token))
+            .finish()
+    }
+}
+
+/// "presente" o "(vacío)": nunca el secreto.
+fn tapa(s: &str) -> String {
+    if s.is_empty() {
+        "(vacío)".to_string()
+    } else {
+        format!("({} bytes)", s.len())
+    }
+}
+
+/// Normaliza lo pegado: JSON de Google, JSON de un cliente OAuth, o un token.
+///
+/// MEDIDO (2026-12-01): el fichero que trajo el jefe es
+/// `{"type":"authorized_user","client_id":…,"client_secret":…,"refresh_token":…}`.
+/// Se aceptan también el `{"installed":{…}}` / `{"web":{…}}` de la consola de
+/// Google (que traen client_id y client_secret, pero NO el refresh_token) y
+/// el token de GitHub solo o dentro de un JSON.
+pub fn normalizar(contenido: &str) -> Result<Importado, String> {
+    let texto = contenido.trim();
+    if texto.is_empty() {
+        return Err("no se pegó nada".to_string());
+    }
+    let vacio = || Importado {
+        tipo: "",
+        client_id: String::new(),
+        client_secret: String::new(),
+        refresh_token: String::new(),
+        token: String::new(),
+    };
+    // --- 1) ¿Es JSON? ---------------------------------------------------
+    if let Ok(v) = serde_json::from_str::<Value>(texto) {
+        // El cliente OAuth de Google viene envuelto en "installed"/"web".
+        let raiz = v
+            .get("installed")
+            .or_else(|| v.get("web"))
+            .cloned()
+            .unwrap_or_else(|| v.clone());
+        let campo = |k: &str| -> String {
+            raiz.get(k)
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        };
+        let refresh = campo("refresh_token");
+        if !refresh.is_empty() {
+            let mut i = vacio();
+            i.tipo = "google";
+            i.client_id = campo("client_id");
+            i.client_secret = campo("client_secret");
+            i.refresh_token = refresh;
+            return Ok(i);
+        }
+        // Un token de GitHub puede venir en un JSON.
+        for k in ["token", "pat", "access_token", "github_token"] {
+            let t = campo(k);
+            if !t.is_empty() {
+                let mut i = vacio();
+                i.tipo = "github";
+                i.token = t;
+                return Ok(i);
+            }
+        }
+        // JSON pero sin nada reconocible: si trae client_id es un cliente
+        // OAuth (no una credencial autorizada) ⇒ se explica.
+        if !campo("client_id").is_empty() {
+            return Err(
+                "este JSON es el CLIENTE de Google (client_id y client_secret), no una credencial \
+                 autorizada: necesita un «refresh_token» (pide a Google acceso offline)"
+                    .to_string(),
+            );
+        }
+        return Err("el JSON no tiene «refresh_token» (Google) ni «token» (GitHub)".to_string());
+    }
+    // --- 2) ¿Es un token suelto? ----------------------------------------
+    if texto.starts_with("ghp_")
+        || texto.starts_with("gho_")
+        || texto.starts_with("ghu_")
+        || texto.starts_with("ghs_")
+        || texto.starts_with("ghr_")
+        || texto.starts_with("github_pat_")
+    {
+        let mut i = vacio();
+        i.tipo = "github";
+        i.token = texto.to_string();
+        return Ok(i);
+    }
+    if texto.starts_with("1//") {
+        let mut i = vacio();
+        i.tipo = "google";
+        i.refresh_token = texto.to_string();
+        return Ok(i);
+    }
+    Err(
+        "no se reconoce el formato: pega el JSON de la credencial (Google) o el token (GitHub)"
+            .to_string(),
+    )
+}
+
+/// Importa una credencial pegada (Google o GitHub).
+///
+/// Se verifica contra la API REAL antes de escribir: el fichero bueno no se
+/// toca si lo nuevo no vale.
+pub fn importar(contenido: &str) -> Value {
+    let imp = match normalizar(contenido) {
+        Ok(i) => i,
+        Err(e) => return json!({"ok": false, "error": "formato_no_reconocido", "motivo": e}),
+    };
+    if imp.tipo == "github" {
+        // El mismo camino que el campo de la web: verifica y planta (0600).
+        return github_token(&imp.token);
+    }
+    // ── Google ────────────────────────────────────────────────────────────
+    let path = cred_path();
+    // El client_id/secret pueden venir en el JSON o estar ya en el fichero
+    // guardado (si se importan sólo el refresh_token).
+    let client_id = if !imp.client_id.is_empty() {
+        imp.client_id.clone()
+    } else {
+        leer_campo(&path, "client_id").unwrap_or_default()
+    };
+    let client_secret = if !imp.client_secret.is_empty() {
+        imp.client_secret.clone()
+    } else {
+        leer_campo(&path, "client_secret").unwrap_or_default()
+    };
+    if client_id.is_empty() {
+        return json!({
+            "ok": false,
+            "error": "sin_client_id",
+            "motivo": "el JSON no trae «client_id» y no hay ninguna credencial guardada de la que tomarlo",
+        });
+    }
+    // 1) ¿El refresh_token vale?  (si Google lo revocó, `invalid_grant`).
+    let access = match canjear_refresh(&client_id, &client_secret, &imp.refresh_token) {
+        Ok(a) => a,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "error": "el_refresh_token_no_sirve",
+                "motivo": format!("{e}: no se ha escrito nada (si dice «invalid_grant», Google ha revocado esa credencial)"),
+            })
+        }
+    };
+    // 2) ¿Sirve contra la API de Drive?  (y ¿de quién es?)
+    let cuenta = match verificar_drive_api_cuenta(&access) {
+        Ok(c) => c,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "error": "el_token_no_sirve",
+                "motivo": format!("el token no sirve contra la API de Drive ({e}): no se ha escrito nada"),
+            })
+        }
+    };
+    // 3) Guardar (atómico, 0600, con .bak).
+    let nuevo = json!({
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "refresh_token": imp.refresh_token,
+        "type": "authorized_user",
+    });
+    if path.exists() {
+        let _ = std::fs::copy(&path, path.with_extension("json.bak"));
+    }
+    if let Err(e) = escribir_atomico(&path, nuevo.to_string().as_bytes()) {
+        return json!({"ok": false, "error": "no_se_pudo_guardar", "motivo": e});
+    }
+    let sha = sha16_fichero(&path);
+    let drive = json!({
+        "estado": "ok",
+        "sha16": sha,
+        "cuenta": cuenta,
+        "motivo": format!("credencial IMPORTADA y VERIFICADA contra la API de Drive ({cuenta}); no se imprime el token"),
+        "ts": crate::webui::now_epoch(),
+    });
+    let github = estado_guardado()
+        .get("github")
+        .cloned()
+        .unwrap_or_else(|| json!({"estado": "sin_verificar"}));
+    guardar_estado(&drive, &github);
+    json!({
+        "ok": true,
+        "sha16": sha,
+        "cuenta": cuenta,
+        "motivo": format!("credencial IMPORTADA y VERIFICADA contra la API de Drive ({cuenta}); no se imprime el token"),
+    })
+}
+
+/// Canjea un `refresh_token` por un `access_token` (oauth2 5.0).
+fn canjear_refresh(client_id: &str, client_secret: &str, refresh: &str) -> Result<String, String> {
+    use oauth2::basic::BasicClient;
+    use oauth2::{ClientId, ClientSecret, RefreshToken, TokenResponse, TokenUrl};
+
+    let mut client = BasicClient::new(ClientId::new(client_id.to_string())).set_token_uri(
+        TokenUrl::new(crate::google_auth::TOKEN_URL.to_string()).map_err(|e| e.to_string())?,
+    );
+    if !client_secret.is_empty() {
+        client = client.set_client_secret(ClientSecret::new(client_secret.to_string()));
+    }
+    let tok = client
+        .exchange_refresh_token(&RefreshToken::new(refresh.to_string()))
+        .request(&crate::google_auth::ureq_oauth_http)
+        .map_err(|e| format!("Google no aceptó el refresh_token ({e})"))?;
+    Ok(tok.access_token().secret().to_string())
+}
+
+/// Comprueba el access token contra la API REAL de Drive y devuelve la cuenta.
+fn verificar_drive_api_cuenta(access: &str) -> Result<String, String> {
+    if access.is_empty() {
+        return Err("no hay access token".to_string());
+    }
+    let req = ureq::get("https://www.googleapis.com/drive/v3/about?fields=user")
+        .header("Authorization", &format!("Bearer {}", access));
+    match req.call() {
+        Ok(r) if r.status() == 200 => {
+            let cuerpo = r.into_body().read_to_string().unwrap_or_default();
+            let v: Value = serde_json::from_str(&cuerpo).unwrap_or(Value::Null);
+            let email = v
+                .get("user")
+                .and_then(|u| u.get("emailAddress"))
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            let nombre = v
+                .get("user")
+                .and_then(|u| u.get("displayName"))
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            Ok(if nombre.is_empty() {
+                email
+            } else if email.is_empty() {
+                nombre
+            } else {
+                format!("{nombre} ({email})")
+            })
+        }
+        Ok(r) => Err(format!("la API de Drive respondió {}", r.status())),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -848,5 +1146,66 @@ mod tests {
             assert_eq!(m, 0o600, "los permisos son {m:o}");
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MEDIDO (2026-12-01): el jefe trajo un
+    /// `application_default_credentials.json` (el de una cuenta de Google) y
+    /// pidió poder importarlo desde la web.  Aquí se normaliza ESE formato
+    /// (con valores FICTICIOS: el fichero real nunca entra en el repo).
+    #[test]
+    fn el_json_de_google_se_normaliza() {
+        let j = r#"{"account":"","client_id":"CID.apps.googleusercontent.com","client_secret":"SECRET","refresh_token":"1//REFRESH","type":"authorized_user","universe_domain":"googleapis.com"}"#;
+        let i = normalizar(j).expect("normaliza");
+        assert_eq!(i.tipo, "google");
+        assert_eq!(i.client_id, "CID.apps.googleusercontent.com");
+        assert_eq!(i.client_secret, "SECRET");
+        assert_eq!(i.refresh_token, "1//REFRESH");
+    }
+
+    /// El `{"installed":{…}}` de la consola de Google es el CLIENTE, no una
+    /// credencial autorizada: sin `refresh_token` no hay nada que importar.
+    #[test]
+    fn el_cliente_oauth_sin_refresh_no_se_importa() {
+        let j = r#"{"installed":{"client_id":"CID","client_secret":"SECRET","auth_uri":"https://accounts.google.com/o/oauth2/auth"}}"#;
+        let e = normalizar(j).expect_err("debe fallar");
+        assert!(e.contains("refresh_token"), "{}", e);
+    }
+
+    #[test]
+    fn un_token_de_github_se_normaliza() {
+        let i = normalizar("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").expect("normaliza");
+        assert_eq!(i.tipo, "github");
+        assert!(i.token.starts_with("ghp_"));
+        // Y dentro de un JSON también.
+        let i = normalizar(r#"{"token":"github_pat_11ABCDEFG0"}"#).expect("normaliza");
+        assert_eq!(i.tipo, "github");
+        assert_eq!(i.token, "github_pat_11ABCDEFG0");
+    }
+
+    #[test]
+    fn lo_que_no_se_reconoce_se_dice() {
+        assert!(normalizar("").is_err());
+        assert!(normalizar("hola qué tal").is_err());
+        assert!(normalizar("{\"sin\":\"nada\"}").is_err());
+    }
+
+    /// El `Debug` de un struct con secretos NO puede filtrarlos.
+    #[test]
+    fn el_debug_no_filtra_los_secretos() {
+        let i = normalizar(
+            r#"{"client_id":"CID","client_secret":"SEGRETO","refresh_token":"1//REFRESCO"}"#,
+        )
+        .expect("normaliza");
+        let d = format!("{:?}", i);
+        assert!(
+            !d.contains("SEGRETO"),
+            "el Debug filtra el client_secret: {d}"
+        );
+        assert!(
+            !d.contains("REFRESCO"),
+            "el Debug filtra el refresh_token: {d}"
+        );
+        // Pero sí dice lo útil (qué tipo es y el client_id, que no es secreto).
+        assert!(d.contains("google"), "{d}");
     }
 }
