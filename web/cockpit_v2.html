@@ -195,6 +195,7 @@
       <div class="card">
         <div class="card__head"><h2 class="card__title">Tareas publicadas y claims</h2></div>
         <div id="nodos-tasks"></div>
+      </div>
 
       <div class="card">
         <div class="card__head">
@@ -203,7 +204,7 @@
         </div>
         <div id="nodos-pares"></div>
       </div>
-    </section></section>
+    </section>
 
     <!-- ─────────── 3. TABLERO DE TAREAS ─────────── -->
     <section class="view" id="view-tablero" role="tabpanel" aria-labelledby="tab-tablero" tabindex="-1">
@@ -877,6 +878,92 @@
       </div>
     </section>
 
+    <!-- ══════════════════ OPERACIONES ══════════════════ -->
+    <!--
+      MEDIDO (2026-12-01, móvil del jefe): renovar el token de Drive y plantar
+      el de GitHub exigían un script de shell + un terminal root ⇒ el móvil
+      quedaba medio arreglado (sin telemetría ni canal) y el ciclo era largo.
+      Esta vista hace esas tareas desde el navegador, contra la MISMA lógica
+      del daemon (no hay una segunda implementación: `ops.rs`).
+    -->
+    <section class="view" id="view-operaciones" role="tabpanel" aria-labelledby="tab-operaciones" tabindex="-1">
+      <div class="view__head">
+        <h1 class="view__title">Operaciones</h1>
+        <span class="view__subtitle" id="ops-sub">credenciales, canal y salud del móvil · sin scripts</span>
+      </div>
+
+      <div id="ops-alert"></div>
+
+      <div class="grid grid--wide">
+        <!-- ── Google Drive ── -->
+        <div class="card">
+          <div class="card__head">
+            <h2 class="card__title">Google Drive</h2>
+            <span class="badge" id="ops-drive-badge">—</span>
+          </div>
+          <p class="small muted">El daemon publica telemetría, canal y respaldos en tu Drive. Si el token está revocado, todo eso deja de salir: aquí se renueva con el código que da Google.</p>
+          <dl class="kv" id="ops-drive"></dl>
+          <div class="btn-row mt-3">
+            <button class="btn btn--sm btn--primary" id="btn-drive-renovar">Renovar token…</button>
+          </div>
+        </div>
+
+        <!-- ── GitHub ── -->
+        <div class="card">
+          <div class="card__head">
+            <h2 class="card__title">GitHub</h2>
+            <span class="badge" id="ops-gh-badge">—</span>
+          </div>
+          <p class="small muted">Token de escritura del repo (el canal público). Se valida contra la API de GitHub <strong>antes</strong> de guardarse: si no vale, no se toca el fichero bueno.</p>
+          <dl class="kv" id="ops-github"></dl>
+          <div class="field mt-3">
+            <label class="field__label" for="ops-gh-token">Token nuevo (pat · permiso <code>repo</code>)</label>
+            <input class="input mono" id="ops-gh-token" type="password" autocomplete="off" placeholder="ghp_…">
+            <span class="field__hint">Se guarda en <code>&lt;prefijo&gt;/.gh_token</code> con permisos 0600. El token nunca se vuelve a mostrar.</span>
+          </div>
+          <div class="btn-row mt-2">
+            <button class="btn btn--sm btn--primary" id="btn-gh-save">Validar y guardar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Canal ── -->
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Canal</h2>
+          <span class="small muted">cómo te encuentra el enjambre</span>
+        </div>
+        <dl class="kv" id="ops-canal"></dl>
+        <div class="btn-row mt-3">
+          <button class="btn btn--sm" id="btn-canal-publicar">Publicar canal…</button>
+        </div>
+      </div>
+
+      <!-- ── Salud del móvil ── -->
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Salud del móvil</h2>
+          <span class="small muted">lo que el forense mide de verdad</span>
+        </div>
+        <div class="grid grid--stats" id="ops-salud"></div>
+        <div class="btn-row mt-3">
+          <button class="btn btn--sm" id="btn-ops-reparar">Reparar ahora…</button>
+          <button class="btn btn--sm btn--ghost" id="btn-ops-stack">Reconciliar stack</button>
+          <button class="btn btn--sm btn--ghost" id="btn-ops-diag">Publicar diagnóstico en Drive…</button>
+          <button class="btn btn--sm btn--danger" id="btn-ops-restart">Reiniciar instancia…</button>
+        </div>
+      </div>
+
+      <!-- ── Log ── -->
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Últimas líneas del daemon</h2>
+          <button class="btn btn--sm btn--ghost" data-goto="logs">Ver logs</button>
+        </div>
+        <pre class="logbox mono" id="ops-log">cargando…</pre>
+      </div>
+    </section>
+
     <!-- ══════════════════ LOGS ══════════════════ -->
     <section class="view" id="view-logs" role="tabpanel" aria-labelledby="tab-logs" tabindex="-1">
       <div class="view__head">
@@ -1143,6 +1230,13 @@
   </main>
 
   <!-- ══════════════════ NAVEGACIÓN ══════════════════ -->
+  <!--
+    MEDIDO (2026-12-01): la barra tenía 19 pestañas y una estaba DUPLICADA
+    (`tab-antigravity` dos veces, con el mismo id) ⇒ en un móvil de 6" se veían
+    cuatro y media y no se sabía en qué vista estabas.  Ahora hay 5 pestañas
+    principales y un cajón "Más" con el resto: **no se pierde ninguna vista**
+    (las 19 siguen ahí), pero el suelo es legible.
+  -->
   <nav class="tabbar" id="tabbar" role="tablist" aria-label="Vistas del cockpit">
     <button class="tabbar__btn" role="tab" id="tab-resumen" data-view="resumen" aria-selected="true" aria-controls="view-resumen">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 13h8V3H3zM13 21h8v-8h-8zM13 3v6h8V3zM3 21h8v-6H3z"/></svg><span>Resumen</span>
@@ -1150,61 +1244,58 @@
     <button class="tabbar__btn" role="tab" id="tab-nodos" data-view="nodos" aria-selected="false" aria-controls="view-nodos">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v5M12 12.5 6.5 17M12 12.5 17.5 17"/></svg><span>Nodos</span>
     </button>
-    <button class="tabbar__btn" role="tab" id="tab-tablero" data-view="tablero" aria-selected="false" aria-controls="view-tablero">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Tareas</span>
-    </button>
     <button class="tabbar__btn" role="tab" id="tab-agente" data-view="agente" aria-selected="false" aria-controls="view-agente">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M8.5 13h.01M15.5 13h.01M9.5 16h5"/></svg><span>Agente</span>
     </button>
-    <button class="tabbar__btn" role="tab" id="tab-delegacion" data-view="delegacion" aria-selected="false" aria-controls="view-delegacion">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M9.5 7H14a3 3 0 0 1 3 3v4.5"/></svg><span>Delegación</span>
+    <button class="tabbar__btn" role="tab" id="tab-operaciones" data-view="operaciones" aria-selected="false" aria-controls="view-operaciones">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5a4.5 4.5 0 0 0 5.9 5.9L21 12l-9 9-9-9 9-9z"/><path d="M13 8 8 13l3 3 5-5"/></svg><span>Operaciones</span>
     </button>
-    <button class="tabbar__btn" role="tab" id="tab-alertas" data-view="alertas" aria-selected="false" aria-controls="view-alertas">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6c0 5-2 6-2 6h16s-2-1-2-6a6 6 0 0 0-6-6zM10.5 20a2 2 0 0 0 3 0"/></svg><span>Alertas</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-antigravity" data-view="antigravity" aria-selected="false" aria-controls="view-antigravity">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 2 22h20L12 2z"/><path d="M12 9v5"/><path d="M12 17h.01"/></svg><span>Antigravity</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-re" data-view="re" aria-selected="false" aria-controls="view-re">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 3 7 7-9 9H5v-7z"/><path d="m12 5 7 7"/></svg><span>RE</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-archivos" data-view="archivos" aria-selected="false" aria-controls="view-archivos">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Archivos</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-reparto" data-view="reparto" aria-selected="false" aria-controls="view-reparto">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.5 6h4a3 3 0 0 1 3 3v1M8 17.5h6.5"/></svg><span>Reparto</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-enjambre" data-view="enjambre" aria-selected="false" aria-controls="view-enjambre">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="12" cy="20" r="2"/><path d="M5.5 7.5 9.5 10M18.5 7.5 14.5 10M12 15v2"/></svg><span>Enjambre</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-antigravity" data-view="antigravity" aria-selected="false" aria-controls="view-antigravity">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 9 8 10 4.6-1 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Antigravity</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-chat" data-view="chat" aria-selected="false" aria-controls="view-chat">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chat</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-inspect" data-view="inspect" aria-selected="false" aria-controls="view-inspect">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Inspect</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-npu" data-view="npu" aria-selected="false" aria-controls="view-npu">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 3v3M14 3v3M10 18v3M14 18v3M3 10h3M3 14h3M18 10h3M18 14h3"/></svg><span>NPU</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-vram" data-view="vram" aria-selected="false" aria-controls="view-vram">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>VRAM</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-logs" data-view="logs" aria-selected="false" aria-controls="view-logs">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M7 9h10M7 13h6"/></svg><span>Logs</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-config" data-view="config" aria-selected="false" aria-controls="view-config">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Config</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-tools" data-view="tools" aria-selected="false" aria-controls="view-tools">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14.7 6.3 3 3M4 20l9-9M14 4l6 6-3 3-6-6z"/></svg><span>Tools</span>
-    </button>
-    <button class="tabbar__btn" role="tab" id="tab-sistema" data-view="sistema" aria-selected="false" aria-controls="view-sistema">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg><span>Sistema</span>
+    <button class="tabbar__btn" role="tab" id="tab-mas" data-view="__mas" aria-selected="false" aria-haspopup="true" aria-expanded="false" aria-controls="sheet-mas">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Más</span>
     </button>
   </nav>
+
+  <!-- ══════════════════ CAJÓN "MÁS" (todas las vistas) ══════════════════ -->
+  <div class="sheet" id="sheet-mas" role="dialog" aria-modal="true" aria-labelledby="sheet-mas-title" hidden>
+    <div class="sheet__panel">
+      <div class="sheet__head">
+        <h2 class="sheet__title" id="sheet-mas-title">Todas las vistas</h2>
+        <button class="btn btn--icon btn--ghost" id="sheet-mas-close" aria-label="Cerrar el cajón">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet__body">
+        <p class="sheet__group">Coordinación</p>
+        <div class="sheet__grid">
+          <button class="sheet__item" data-goto="tablero"><span>Tareas</span></button>
+          <button class="sheet__item" data-goto="enjambre"><span>Enjambre</span></button>
+          <button class="sheet__item" data-goto="reparto"><span>Reparto</span></button>
+          <button class="sheet__item" data-goto="delegacion"><span>Delegación</span></button>
+          <button class="sheet__item" data-goto="alertas"><span>Alertas</span></button>
+        </div>
+        <p class="sheet__group">Agente</p>
+        <div class="sheet__grid">
+          <button class="sheet__item" data-goto="antigravity"><span>Antigravity</span></button>
+          <button class="sheet__item" data-goto="chat"><span>Chat</span></button>
+          <button class="sheet__item" data-goto="inspect"><span>Inspect</span></button>
+        </div>
+        <p class="sheet__group">Análisis</p>
+        <div class="sheet__grid">
+          <button class="sheet__item" data-goto="re"><span>RE</span></button>
+          <button class="sheet__item" data-goto="npu"><span>NPU</span></button>
+          <button class="sheet__item" data-goto="vram"><span>VRAM</span></button>
+        </div>
+        <p class="sheet__group">Sistema</p>
+        <div class="sheet__grid">
+          <button class="sheet__item" data-goto="sistema"><span>Sistema</span></button>
+          <button class="sheet__item" data-goto="archivos"><span>Archivos</span></button>
+          <button class="sheet__item" data-goto="logs"><span>Logs</span></button>
+          <button class="sheet__item" data-goto="config"><span>Config</span></button>
+          <button class="sheet__item" data-goto="tools"><span>Tools</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- ══════════════════ TOASTS ══════════════════ -->
@@ -1318,6 +1409,7 @@ const VIEW_LOADERS = {
   enjambre: loadEnjambre,
   antigravity: loadAntigravity,
   sistema: loadSistema,
+  operaciones: loadOperaciones,
   logs: loadLogs,
   config: loadConfig,
 
@@ -1455,6 +1547,326 @@ async function diagnosticoPublicar() {
   } else {
     toast("error", "No se pudo publicar", (res && res.error) || "error desconocido");
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   OPERACIONES — credenciales, canal y salud del móvil (sin scripts)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/** Pinta el estado de una credencial (Drive o GitHub) en su <dl>. */
+function opsKV(el, filas) {
+  if (!el) return;
+  el.innerHTML = filas.map(function (f) {
+    const valor = f[3] ? f[3] : (f[1] == null ? "—" : esc(f[1]));
+    return "<dt>" + esc(f[0]) + "</dt><dd" + (f[2] ? ' class="' + f[2] + '"' : "") + ">" + valor + "</dd>";
+  }).join("");
+}
+
+async function loadOperaciones() {
+  // MEDIDO (2026-12-01): `/api/v2/diagnostico` es LENTO (barre /proc y los
+  // datos de la app) ⇒ si el panel lo espera, las credenciales no se pintan
+  // hasta que acaba.  Por eso va aparte: primero lo rápido, y la salud del
+  // móvil llega cuando llega (sin bloquear).
+  const r = await Promise.all([
+    apiCall("/api/v2/ops", () => fetch("/api/v2/ops", { cache: "no-store", headers: authHeaders() })),
+    apiCall("/api/v2/ops/github", () => fetch("/api/v2/ops/github", { cache: "no-store", headers: authHeaders() })),
+    apiCall("/api/v2/logs?fuente=daemon&lineas=40", () => fetch("/api/v2/logs?fuente=daemon&lineas=40", { cache: "no-store", headers: authHeaders() }))
+  ]);
+  const ops = r[0] || {}, gh = r[1] || {}, logs = r[2] || {};
+  const drive = ops.drive || {};
+  const cred = drive.credencial || {};
+  const renov = drive.renovacion || {};
+  const canal = ops.canal || {};
+
+  /* ── Drive ── */
+  const badgeDrive = $("#ops-drive-badge");
+  const driveOk = cred.presente && cred.utilizable && renov.renovacion_ok !== false;
+  if (badgeDrive) {
+    badgeDrive.textContent = driveOk ? "operativo" : (cred.presente ? "token vencido" : "sin credencial");
+    badgeDrive.className = "badge " + (driveOk ? "badge--accent" : "badge--danger");
+  }
+  const filasDrive = [];
+  filasDrive.push(["Credencial", cred.ruta || "(no encontrada)", "", '<span class="mono small">' + esc(cred.ruta || "—") + "</span>"]);
+  filasDrive.push(["Presente", cred.presente ? "sí (" + cred.bytes + " B)" : "no", cred.presente ? "" : "kv--warn"]);
+  filasDrive.push(["Huella", cred.huella || "—", "", '<span class="mono small">' + esc(cred.huella || "—") + "</span>"]);
+  if (renov.fallo && renov.fallo.motivo) {
+    filasDrive.push(["Último fallo", renov.fallo.motivo, "", '<span class="kv--danger small">' + esc(renov.fallo.motivo) + "</span>"]);
+    filasDrive.push(["Reintento", renov.reintento_en_s != null ? "en " + renov.reintento_en_s + " s" : "—"]);
+  } else {
+    filasDrive.push(["Renovación", renov.renovacion_ok === false ? "con fallos" : "sin fallos", ""]);
+  }
+  opsKV($("#ops-drive"), filasDrive);
+
+  /* ── GitHub ── */
+  const verif = gh.verificacion || {};
+  const badgeGh = $("#ops-gh-badge");
+  if (badgeGh) {
+    badgeGh.textContent = verif.valido ? ("válido · " + (verif.login || "")) : (gh.ruta ? "inválido" : "sin token");
+    badgeGh.className = "badge " + (verif.valido ? "badge--accent" : "badge--danger");
+  }
+  const filasGh = [];
+  filasGh.push(["Token en", gh.ruta || "(ninguna ruta)", "", '<span class="mono small">' + esc(gh.ruta || "—") + "</span>"]);
+  filasGh.push(["Huella", gh.huella || "—", "", '<span class="mono small">' + esc(gh.huella || "—") + "</span>"]);
+  if (verif.login) filasGh.push(["Cuenta", verif.login]);
+  if (verif.scopes) filasGh.push(["Permisos", verif.scopes, "", '<span class="mono small">' + esc(verif.scopes) + "</span>"]);
+  if (verif.error) filasGh.push(["Problema", verif.error, "", '<span class="kv--danger small">' + esc(verif.error) + "</span>"]);
+  opsKV($("#ops-github"), filasGh);
+
+  /* ── Canal ── */
+  const filasCanal = [];
+  filasCanal.push(["Túnel", canal.quick || "(sin túnel)", "", '<span class="mono small">' + esc(canal.quick || "—") + "</span>"]);
+  filasCanal.push(["DuckDNS", canal.duckdns || "(sin canal estable)", "", '<span class="mono small">' + esc(canal.duckdns || "—") + "</span>"]);
+  filasCanal.push(["Canónica", canal.canonica || "—", "", '<span class="mono small">' + esc(canal.canonica || "—") + "</span>"]);
+  const pub = canal.publico || {};
+  if (pub.paste) filasCanal.push(["Paste", pub.paste, "", '<span class="mono small">' + esc(pub.paste) + "</span>"]);
+  opsKV($("#ops-canal"), filasCanal);
+
+  /* ── Salud: va aparte (el diagnóstico es lento) ── */
+  const elSalud = $("#ops-salud");
+  if (elSalud && !elSalud.textContent.trim()) {
+    elSalud.innerHTML = '<div class="empty"><div class="empty__title">Midiendo…</div><div class="empty__reason">el diagnóstico del nodo tarda (barre /proc y los datos de la app).</div></div>';
+  }
+  loadOpsSalud();
+
+  /* ── Log ── */
+  const lineas = logs.lineas || [];
+  const elLog = $("#ops-log");
+  if (elLog) {
+    elLog.innerHTML = lineas.length
+      ? lineas.map(function (l) {
+          const cls = l.nivel === "error" ? "logbox__err" : (l.nivel === "warn" ? "logbox__warn" : (l.nivel === "debug" ? "logbox__dbg" : "logbox__info"));
+          return '<span class="' + cls + '">' + esc(l.texto) + "</span>";
+        }).join("\n")
+      : '<span class="logbox__info">(sin líneas)</span>';
+    elLog.scrollTop = elLog.scrollHeight;
+  }
+
+  const sub = $("#ops-sub");
+  if (sub) {
+    sub.textContent = "Drive: " + (driveOk ? "operativo" : "necesita atención") +
+      " · GitHub: " + (verif.valido ? "token válido" : "sin token válido") +
+      " · túnel: " + (canal.quick ? "publicado" : "sin URL");
+  }
+  const alert = $("#ops-alert");
+  if (alert) {
+    const problemas = [];
+    if (!driveOk) problemas.push("Google Drive no puede publicar (renueva el token)");
+    if (!verif.valido) problemas.push("GitHub no tiene un token válido (el canal no llega al repo)");
+    if (!canal.quick) problemas.push("no hay URL de túnel publicada");
+    alert.innerHTML = problemas.length
+      ? '<div class="notice notice--warn"><div><div class="notice__title">Hay ' + problemas.length + " cosa(s) que arreglar</div><div>" +
+        problemas.map(esc).join(" · ") + "</div></div></div>"
+      : "";
+  }
+}
+
+/** La salud del móvil: el diagnóstico es lento, así que se pide aparte y se
+ *  pinta cuando llega (sin bloquear el resto del panel). */
+async function loadOpsSalud() {
+  let diag;
+  try {
+    diag = await apiCall("/api/v2/diagnostico", () => fetch("/api/v2/diagnostico", { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    const el = $("#ops-salud");
+    if (el) el.innerHTML = '<div class="empty"><div class="empty__title">No se pudo medir</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    return;
+  }
+  const energia = (diag && diag.energia) || {};
+  const stack = (diag && diag.stack) || {};
+  const salud = [];
+  const temp = energia.temp_sistema;
+  salud.push(["Temperatura", temp != null ? temp + " °C" : "—", temp != null && temp >= 45 ? "stat--danger" : (temp != null && temp >= 38 ? "stat--warn" : ""), temp != null ? temp + " °C" : "—", temp != null && temp >= 45 ? "límite del forense: 45 °C" : ""]);
+  salud.push(["Batería", energia.bateria_nivel != null ? energia.bateria_nivel + " %" : "—", "", energia.bateria_nivel != null ? energia.bateria_nivel + " %" : "—"]);
+  salud.push(["Health", diag.health && diag.health.ok === false ? "no responde" : "ok", "", diag.health && diag.health.ok === false ? "no responde" : "ok"]);
+  salud.push(["Supervisores", String(diag.supervisores != null ? diag.supervisores : "—"), "", String(diag.supervisores != null ? diag.supervisores : "—")]);
+  salud.push(["Stack", (stack.total != null ? stack.total + " ficheros" : "—"), "", stack.total != null ? stack.total + " ficheros" : "—"]);
+  salud.push(["Build", (diag.build && (diag.build.short || diag.build.commit)) || "—", "", (diag.build && (diag.build.short || diag.build.commit)) || "—"]);
+  const el = $("#ops-salud");
+  if (el) {
+    el.innerHTML = salud.map(function (s) {
+      return '<div class="stat ' + (s[2] || "") + '"' + (s[4] ? ' title="' + esc(s[4]) + '"' : "") + ">" +
+        '<div class="stat__label">' + esc(s[0]) + "</div>" +
+        '<div class="stat__value stat__value--sm">' + esc(s[1]) + "</div></div>";
+    }).join("");
+  }
+}
+
+/** Renovar el token de Drive: URL de autorización + código pegado. */
+async function driveRenovar() {
+  let auth;
+  try {
+    auth = await apiCall("/api/v2/ops/drive/autorizar", () => fetch("/api/v2/ops/drive/autorizar", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({})
+    }));
+  } catch (e) {
+    toast("error", "No se pudo pedir la URL", String(e && e.message || e));
+    return;
+  }
+  if (!auth || auth.ok === false) {
+    toast("error", "No se pudo autorizar Drive", (auth && (auth.error || auth.hint)) || "error desconocido");
+    return;
+  }
+  const cuerpo = $('#modal-body');
+  cuerpo.innerHTML =
+    '<div class="notice"><div><div class="notice__title">Paso 1 · abre la URL y aprueba</div>' +
+    '<div>Google redirige a un localhost que no existe: es normal, sólo hace falta copiar la URL de la barra de direcciones.</div></div></div>' +
+    '<div class="field"><label class="field__label" for="drive-redirect">redirect_uri (si Google dice mismatch, prueba otro)</label>' +
+    '<select class="select" id="drive-redirect">' +
+    (auth.redirect_uris || []).map(function (u) {
+      return '<option value="' + esc(u) + '"' + (u === auth.redirect_uri ? " selected" : "") + ">" + esc(u) + "</option>";
+    }).join("") + "</select></div>" +
+    '<div class="field"><label class="field__label" for="drive-url">URL de autorización</label>' +
+    '<input class="input mono" id="drive-url" readonly value="' + esc(auth.auth_url) + '">' +
+    '<span class="field__hint"><a href="' + esc(auth.auth_url) + '" target="_blank" rel="noopener">Abrir en el navegador ↗</a></span></div>' +
+    '<div class="field"><label class="field__label" for="drive-code">Paso 2 · pega aquí el código o la URL completa</label>' +
+    '<textarea class="textarea mono" id="drive-code" placeholder="4/0Ab_c-d…  ó  http://localhost/?code=4/0Ab_c-d…"></textarea></div>' +
+    '<div id="drive-out"></div>';
+  const ok = $("#modal-ok");
+  ok.textContent = "Canjear y guardar";
+  // Si se cambia el redirect_uri hay que REGENERAR la URL: Google exige que
+  // el `redirect_uri` del canje sea EXACTAMENTE el de la autorización.
+  const sel = $("#drive-redirect");
+  if (sel) {
+    sel.addEventListener("change", async function () {
+      const nuevo = sel.value;
+      try {
+        const r = await apiCall("/api/v2/ops/drive/autorizar", () => fetch("/api/v2/ops/drive/autorizar", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ redirect_uri: nuevo })
+        }));
+        const campo = $("#drive-url");
+        if (r && r.auth_url && campo) campo.value = r.auth_url;
+        const enlace = campo && campo.parentNode ? campo.parentNode.querySelector("a") : null;
+        if (enlace && r && r.auth_url) enlace.href = r.auth_url;
+      } catch (e) {
+        toast("error", "No se pudo rehacer la URL", String(e && e.message || e));
+      }
+    });
+  }
+  ok.onclick = async function () {
+    const code = ($("#drive-code") && $("#drive-code").value || "").trim();
+    if (!code) { toast("warn", "Falta el código", "pégalo antes de canjear"); return; }
+    const redirect = ($("#drive-redirect") && $("#drive-redirect").value) || "";
+    ok.disabled = true;
+    ok.textContent = "Canjeando…";
+    let res;
+    try {
+      res = await apiCall("/api/v2/ops/drive/renovar", () => fetch("/api/v2/ops/drive/renovar", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ code: code, redirect_uri: redirect })
+      }));
+    } catch (e) {
+      res = { ok: false, error: String(e && e.message || e) };
+    }
+    ok.disabled = false;
+    ok.textContent = "Canjear y guardar";
+    const out = $("#drive-out");
+    if (res && res.ok) {
+      if (out) out.innerHTML = '<div class="notice notice--accent"><div><div class="notice__title">Token nuevo verificado y guardado</div><div>Cuenta: ' + esc(res.cuenta || "?") + " · huella " + esc(res.huella || "?") + "</div></div></div>";
+      toast("ok", "Drive renovado", "el daemon ya usa el token nuevo");
+      setTimeout(function () { closeModal(); loadOperaciones(); }, 900);
+    } else {
+      const msg = (res && (res.error || res.detalle)) || "error desconocido";
+      const hint = (res && res.hint) ? " · " + res.hint : "";
+      if (out) out.innerHTML = '<div class="notice notice--danger"><div><div class="notice__title">No se pudo renovar</div><div>' + esc(msg + hint) + (res && res.credencial_intacta ? " · la credencial anterior queda intacta" : "") + "</div></div></div>";
+      toast("error", "No se pudo renovar", msg);
+    }
+  };
+  $("#modal-cancel").onclick = function () { closeModal(); };
+  openModal();
+}
+
+/** Guarda un token de GitHub (tras validarlo contra la API). */
+async function githubGuardar() {
+  const input = $("#ops-gh-token");
+  const token = (input && input.value || "").trim();
+  if (!token) { toast("warn", "Falta el token", "pégalo en el campo"); return; }
+  let res;
+  try {
+    res = await apiCall("/api/v2/ops/github/token", () => fetch("/api/v2/ops/github/token", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ token: token })
+    }));
+  } catch (e) {
+    res = { ok: false, error: String(e && e.message || e) };
+  }
+  if (res && res.ok) {
+    if (input) input.value = "";
+    toast("ok", "Token de GitHub guardado", "cuenta " + (res.login || "?") + " · " + (res.ruta || ""));
+    loadOperaciones();
+  } else {
+    toast("error", "El token no vale", (res && res.error) || "error desconocido");
+  }
+}
+
+/** Publica el canal (paste + repo). */
+async function canalPublicar() {
+  const ok = await confirmModal("Publicar el canal",
+    "<p>Se publica en un <strong>paste público</strong> (paste.rs) y en <code>state/channel.json</code> del repo <code>boolforge/megadaemon</code>.</p>" +
+    "<p class=\"small muted\">El payload es el mínimo público: las URLs del canal. Ni IP ni pids.</p>",
+    "Publicar");
+  if (!ok) return;
+  let res;
+  try {
+    res = await apiCall("/api/v2/ops/canal", () => fetch("/api/v2/ops/canal", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ confirmar: true })
+    }));
+  } catch (e) {
+    res = { ok: false, error: String(e && e.message || e) };
+  }
+  const paste = res && res.paste && res.paste.published;
+  const repo = res && res.repo && res.repo.ok;
+  if (paste || repo) {
+    toast("ok", "Canal publicado", (paste ? "paste ✓" : "paste ✗") + " · " + (repo ? "repo ✓" : "repo ✗"));
+  } else {
+    toast("error", "No se pudo publicar", (res && (res.error || (res.repo && res.repo.error))) || "error desconocido");
+  }
+  loadOperaciones();
+}
+
+/** Reparar ahora (el mismo motor de autorreparación que usa el watchdog). */
+async function opsReparar() {
+  const ok = await confirmModal("Reparar ahora",
+    "<p>Se comprueban los síntomas del móvil (túnel, supervisor, cloudflared, watchdog) y se arregla lo que falte.</p>" +
+    "<p class=\"small muted\">Es la misma lógica que el watchdog del móvil, ejecutada bajo demanda.</p>",
+    "Reparar");
+  if (!ok) return;
+  let res;
+  try {
+    res = await apiCall("/api/autorreparar", () => fetch("/api/autorreparar", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ accion: "restaurar", fuerza: true })
+    }));
+  } catch (e) {
+    res = { ok: false, error: String(e && e.message || e) };
+  }
+  const resultado = (res && res.resultado) || (res && res.ok ? "hecho" : "sin cambios");
+  toast(res && res.ok === false ? "error" : "ok", "Reparación", String(resultado));
+  loadOperaciones();
+}
+
+/** Reconciliar el stack (reescribe lo que difiere del embebido). */
+async function opsStack() {
+  let res;
+  try {
+    res = await apiCall("/api/v2/stack", () => fetch("/api/v2/stack", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ accion: "reconciliar", confirmar: true })
+    }));
+  } catch (e) {
+    res = { ok: false, error: String(e && e.message || e) };
+  }
+  toast(res && res.ok ? "ok" : "error", "Stack reconciliado", res && res.ok ? "todo en su sitio" : (res && res.error) || "con fallos");
+  loadOperaciones();
 }
 
 async function loadConfig() {
@@ -1963,6 +2375,24 @@ function confirmModal(title, bodyHtml, okLabel) {
   });
 }
 
+/* ── Cajón "Más" (todas las vistas) ────────────────────────────────────── */
+function openSheet() {
+  const s = $("#sheet-mas");
+  if (!s) return;
+  s.hidden = false;
+  s.classList.add("is-open");
+  const btn = $("#tab-mas");
+  if (btn) btn.setAttribute("aria-expanded", "true");
+}
+function closeSheet() {
+  const s = $("#sheet-mas");
+  if (!s || s.hidden) return;
+  s.classList.remove("is-open");
+  s.hidden = true;
+  const btn = $("#tab-mas");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
 /* ── Navegación ─────────────────────────────────────────────────────────── */
 function go(view) {
   if (!VIEW_LOADERS[view]) return;
@@ -1970,9 +2400,15 @@ function go(view) {
   $$(".view").forEach(function (v) { v.classList.remove("is-active"); });
   const el = document.getElementById("view-" + view);
   if (el) el.classList.add("is-active");
+  // MEDIDO (2026-12-01): con la barra de 5 pestañas, una vista que no está
+  // en la barra (las del cajón "Más") deja la barra sin pestaña activa ⇒ se
+  // marca "Más" para que se sepa dónde estás.
+  const enBarra = $$(".tabbar__btn").some(function (b) { return b.getAttribute("data-view") === view; });
   $$(".tabbar__btn").forEach(function (b) {
-    b.setAttribute("aria-selected", b.getAttribute("data-view") === view ? "true" : "false");
+    const v = b.getAttribute("data-view");
+    b.setAttribute("aria-selected", v === view || (!enBarra && v === "__mas") ? "true" : "false");
   });
+  closeSheet();
   try { history.replaceState(null, "", "#" + view); } catch (e) { /* noop */ }
   const active = document.getElementById("view-" + view);
   if (active) active.focus({ preventScroll: true });
@@ -4443,6 +4879,7 @@ const PALETTE_ACTIONS = [
   { group: "Ir a", label: "Enjambre", hint: "hallazgos de los nodos", run: function () { go("enjambre"); } },
   { group: "Acciones", label: "Generar prompt para agente externo", hint: "servidor", run: function () { go("enjambre"); generatePrompt(); } },
   { group: "Ir a", label: "Sistema", hint: "bucle agéntico y API", run: function () { go("sistema"); } },
+  { group: "Ir a", label: "Operaciones", hint: "Drive, GitHub y canal", run: function () { go("operaciones"); } },
   { group: "Acciones", label: "Refrescar la vista", hint: "Ctrl+R", run: function () { refresh(true); } },
   { group: "Acciones", label: "Evaluar reglas de alerta", hint: "alerts.check", run: function () { alertAction("check"); } },
   { group: "Acciones", label: "Ejecutar lote de tareas", hint: "task_queue.run", run: function () { taskAction("run", null, { max: 5 }); } },
@@ -4510,8 +4947,18 @@ function toggleTheme() {
 function bindEvents() {
   // Navegación
   $$(".tabbar__btn").forEach(function (b) {
-    b.addEventListener("click", function () { go(b.getAttribute("data-view")); });
+    b.addEventListener("click", function () {
+      // La pestaña "Más" abre el cajón; las demás navegan.
+      if (b.getAttribute("data-view") === "__mas") { openSheet(); return; }
+      go(b.getAttribute("data-view"));
+    });
   });
+  const cerrar = $("#sheet-mas-close");
+  if (cerrar) cerrar.addEventListener("click", closeSheet);
+  const sheet = $("#sheet-mas");
+  if (sheet) {
+    sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
+  }
   document.addEventListener("click", function (e) {
     const goto = e.target.closest("[data-goto]");
     if (goto) { go(goto.getAttribute("data-goto")); return; }
@@ -4761,6 +5208,15 @@ function bindEvents() {
   $("#btn-sync-status").addEventListener("click", adminSyncStatus);
   $("#btn-apk-install").addEventListener("click", adminInstallApk);
   $("#btn-shell-run").addEventListener("click", adminShell);
+
+  /* Operaciones (credenciales, canal y salud) */
+  $("#btn-drive-renovar").addEventListener("click", driveRenovar);
+  $("#btn-gh-save").addEventListener("click", githubGuardar);
+  $("#btn-canal-publicar").addEventListener("click", canalPublicar);
+  $("#btn-ops-reparar").addEventListener("click", opsReparar);
+  $("#btn-ops-stack").addEventListener("click", opsStack);
+  $("#btn-ops-diag").addEventListener("click", diagnosticoPublicar);
+  $("#btn-ops-restart").addEventListener("click", adminRestart);
 
   // Selector de nodo
   $("#node-select").addEventListener("change", function (e) {

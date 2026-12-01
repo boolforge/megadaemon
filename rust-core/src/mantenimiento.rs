@@ -58,6 +58,14 @@ pub const ACCIONES: &[&str] = &[
     "recuperar",
     "instalar",
     "selftest",
+    // MEDIDO (2026-12-01): el plano de control lacked de las credenciales.
+    // El token de Drive estaba REVOCADO y el de GitHub era basura (12 B):
+    // arreglarlo exigía un script + un terminal root.  Ahora también se
+    // hacen desde aquí (y desde la web UI).
+    "drive_autorizar",
+    "drive_renovar",
+    "github_token",
+    "canal_publicar",
 ];
 
 /// El dispatcher: una acción + sus parámetros → un JSON.
@@ -163,6 +171,11 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::instalador::Config) 
             con_accion("instalar", instalar::instalar(cfg, &opts))
         }
         "selftest" => con_accion("selftest", instalar::selftest(cfg)),
+        // ── Credenciales y canal (2026-12-01) ───────────────────────────────
+        "drive_autorizar" => crate::ops::drive_autorizar(args),
+        "drive_renovar" => crate::ops::drive_renovar(args),
+        "github_token" => crate::ops::github_token(args),
+        "canal_publicar" => crate::ops::canal_publicar(args),
         otra => json!({
             "ok": false,
             "error": format!("acción desconocida: {otra}"),

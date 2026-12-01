@@ -60,6 +60,15 @@ jobs:
       # 15-20 min de runner.  Este gate lo detecta en segundos.
       - name: ningun arnés copia módulos de la librería
         run: python3 tools/check-arnes.py
+      # MEDIDO (2026-12-01): la barra de navegación de la UI v2 tenía 19
+      # pestañas y una estaba DUPLICADA (`tab-antigravity` dos veces, con el
+      # mismo `id`) ⇒ HTML inválido que NINGÚN test veía (el HTML no se
+      # compila: sólo se descubre en el móvil, delante del usuario).
+      # Este chequeo es ESTÁTICO (0,2 s, sin navegador, sin red): ids
+      # duplicados, `data-goto` rotos, vistas inalcanzables y botones que el
+      # JS engancha pero que no existen en el HTML.
+      - name: comprobaciones estaticas de la UI v2
+        run: python3 tools/check-ui.py
       # El nucleo forense en C se prueba aqui (no en 'calidad'): compila en
       # un segundo y su banco contrasta el SHA-256 contra `sha256sum`, el
       # cliente HTTP contra un servidor local y el parser del tunel contra un

@@ -780,6 +780,84 @@ avisa).
 
 ---
 
+## 5.16 Panel de operaciones (`/api/v2/ops*`)
+
+MEDIDO (2026-12-01): renovar el token de **Google Drive**, plantar el de
+**GitHub** y publicar el **canal** exigían un script de shell (`md-rescate.sh`,
+`tools/renovar-drive.sh`) y un terminal root ⇒ el móvil quedaba medio
+arreglado (sin telemetría ni canal) y cada fallo era opaco.  Estas rutas lo
+hacen **desde el navegador**, con la misma política de *verificar antes de
+escribir*.  Implementación: `rust-core/src/ops.rs` (fuente única: reutiliza
+`google_auth`, `channel`, `stack` y `mantenimiento`).
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/v2/ops` | parte consolidado: estado de Drive, de GitHub, del canal y del stack. **Ligero** (sin barrido de `/proc`) |
+| `POST /api/v2/ops/drive/autorizar` | devuelve la `auth_url` de Google para el `client_id` de la credencial |
+| `POST /api/v2/ops/drive/renovar` | canjea el código pegado, **verifica el token nuevo** y sólo entonces escribe la credencial |
+| `GET /api/v2/ops/github` | dónde está el token de GitHub, su huella y si vale (`?validar=1` llama a la API) |
+| `POST /api/v2/ops/github/token` | valida un token de GitHub y lo planta (0600) en las rutas que lee el watchdog |
+| `POST /api/v2/ops/canal` | publica el canal (paste + repo) — **exige `confirmar=true`** |
+
+### `POST /api/v2/ops/drive/autorizar`
+
+```json
+{ "redirect_uri": "http://localhost:8080" }
+```
+
+* `redirect_uri` es opcional: si no se pasa, se usa el primero de
+  `redirect_uris` (`http://localhost`, `http://localhost:8080`,
+  `http://localhost:3000`, `http://127.0.0.1:8765`, `http://127.0.0.1`).
+* Un `redirect_uri` que no está en la lista **se ignora** (se usa el primero):
+  Google exige que coincida exactamente con uno autorizado.
+* Respuesta: `auth_url` (`prompt=consent` + `access_type=offline` ⇒ pide
+  `refresh_token` nuevo), `client_id`, `scope` e `instrucciones`.
+
+### `POST /api/v2/ops/drive/renovar`
+
+```json
+{ "code": "http://localhost:8080/?code=4/0Ab_c-d…&scope=…", "redirect_uri": "" }
+```
+
+* `code` admite el **código pelado** o la **URL completa** a la que redirigió
+  Google; en el segundo caso el `redirect_uri` se deduce de la URL (Google lo
+  exige tal cual, puerto incluido).
+* Orden: canje (`authorization_code`, sin PKCE: el cliente es WEB) → **verificar
+  el `access_token` contra `GET https://www.googleapis.com/drive/v3/about`** →
+  escribir la credencial (atómico, **0600**) → `google_auth::invalidate()`.
+* Si **algo** falla (código malo, `redirect_uri_mismatch`, `invalid_grant`, red
+  caída), la respuesta trae `"credencial_intacta": true`: **la credencial
+  anterior no se toca**.
+* La respuesta **no contiene el token**: sólo `huella` (sha16), `bytes`,
+  `cuenta` y la ruta.
+
+### `POST /api/v2/ops/github/token`
+
+```json
+{ "token": "ghp_…" }
+```
+
+* **Primero se valida** (`GET https://api.github.com/user`, 8 s / 4 s de
+  timeout): si no vale, `token_guardado: false` y no se escribe nada.
+* Se escribe en `$PREFIXO/.gh_token` **y** `$STATE_DIR/.gh_token` (0600,
+  atómico): son las dos rutas que lee `deploy/tunnel-watchdog.sh` ⇒ con el token
+  plantado, el watchdog publica el canal solo.
+* La respuesta trae `login`, `scopes` y `huella`; **nunca el token**.
+
+### `POST /api/v2/ops/canal`
+
+```json
+{ "confirmar": true }
+```
+
+* Sin `confirmar=true` ⇒ `ok:false` con el motivo (publica fuera del nodo).
+* Publica en el paste público y, si hay token de GitHub, en
+  `state/channel.json` del repo `boolforge/megadaemon` (Contents API con el
+  `sha` del blob).  Sin token ⇒ el `repo` viene con `no_github_token` y el
+  paste sigue saliendo.
+
+---
+
 ## 6. Firmas públicas de `rust-core/src/webui.rs`
 
 ```rust

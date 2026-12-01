@@ -399,8 +399,12 @@ pre {
   right: 0;
   z-index: 45;
   display: grid;
+  /* MEDIDO (2026-12-01): con 19 pestañas la barra era un scroll horizontal
+     de 1.482 px ⇒ en un móvil de 6" se veían cuatro y media.  Ahora son 5
+     (Resumen · Nodos · Agente · Operaciones · Más) y caben SIEMPRE: el
+     resto de vistas vive en el cajón "Más". */
   grid-auto-flow: column;
-  grid-auto-columns: minmax(78px, 1fr);
+  grid-auto-columns: minmax(58px, 1fr);
   gap: 2px;
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
@@ -420,7 +424,7 @@ pre {
   justify-content: center;
   gap: 2px;
   min-height: var(--tap);
-  min-width: 78px;
+  min-width: 58px;
   padding: var(--sp-1);
   background: none;
   border: 0;
@@ -448,6 +452,78 @@ pre {
   line-height: 16px;
   text-align: center;
 }
+
+/* ---------------------------------------------------------------------------
+   14.b Cajón "Más" (todas las vistas)
+   --------------------------------------------------------------------------- */
+
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(4, 7, 12, 0.62);
+  padding: var(--sp-3);
+  padding-bottom: calc(var(--sp-3) + env(safe-area-inset-bottom));
+}
+.sheet[hidden] { display: none; }
+.sheet__panel {
+  width: 100%;
+  max-width: 560px;
+  max-height: 82dvh;
+  overflow-y: auto;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+  padding: var(--sp-4);
+  animation: modal-in var(--transition);
+}
+.sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.sheet__title { font-size: var(--fs-lg); }
+.sheet__body { display: flex; flex-direction: column; gap: var(--sp-2); }
+.sheet__group {
+  margin: var(--sp-2) 0 0;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sheet__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--sp-2);
+}
+.sheet__item {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+.sheet__item:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.sheet__item:active { transform: translateY(1px); }
+
+/* Modificadores de los <dl class="kv"> del panel de operaciones */
+.kv dd.kv--warn { color: var(--warn); }
+.kv dd.kv--danger { color: var(--danger); }
 
 /* En pantallas grandes la navegación pasa a rail lateral */
 @media (min-width: 900px) {

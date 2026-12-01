@@ -179,6 +179,7 @@ pub mod npu_bridge;
 pub mod npu_cv;
 pub mod npu_nnapi;
 pub mod npu_vs4l;
+pub mod ops;
 pub mod otp;
 pub mod pattern;
 pub mod pc;

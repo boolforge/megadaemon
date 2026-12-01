@@ -146,6 +146,18 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         // falló en el CI: la UI las pedía y la tabla no las conocía.
         ("GET", "/api/v2/inventario"),
         ("GET", "/api/v2/devlog"),
+        // ── Panel de operaciones (2026-12-01) ───────────────────────────────
+        // MEDIDO (2026-12-01, móvil del jefe): renovar el token de Drive y
+        // plantar el de GitHub exigían un script de shell + un terminal root
+        // ⇒ el móvil quedaba medio arreglado (sin telemetría ni canal).
+        // Estas rutas lo hacen desde el navegador, con la misma política de
+        // "verificar antes de escribir" (docs/API_V2.md §5.16).
+        ("GET", "/api/v2/ops"),
+        ("POST", "/api/v2/ops/drive/autorizar"),
+        ("POST", "/api/v2/ops/drive/renovar"),
+        ("GET", "/api/v2/ops/github"),
+        ("POST", "/api/v2/ops/github/token"),
+        ("POST", "/api/v2/ops/canal"),
     ]
 }
 
@@ -221,6 +233,12 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/backups", "Estado de Drive y de los respaldos: si hay credenciales, inventario real en disco y ultimos jobs de la cola durable."),
         ("GET", "/api/v2/inventario", "Inventario VIVO de la API: que rutas existen (v1 y v2) y cuales las consume la UI, medido contra el HTML que el daemon esta sirviendo."),
         ("GET", "/api/v2/devlog", "Bitacora de desarrollo del daemon (eventos, no telemetria): lo que ha escrito el propio daemon en devlog.json."),
+        ("GET", "/api/v2/ops", "Panel de operaciones: estado de Google Drive (credencial, token, ultimo error), de GitHub (token y si vale), del canal (URLs) y del stack. No toca nada."),
+        ("POST", "/api/v2/ops/drive/autorizar", "Devuelve la URL de autorizacion de Google (con el client_id real de la credencial) y los redirect_uri candidatos. Cuerpo: {redirect_uri?}."),
+        ("POST", "/api/v2/ops/drive/renovar", "Canjea el codigo de autorizacion por un token nuevo de Drive, lo VERIFICA contra la API y solo entonces lo guarda (0600). Cuerpo: {code, redirect_uri?}. Si algo falla, la credencial anterior queda intacta."),
+        ("GET", "/api/v2/ops/github", "Estado del token de GitHub: rutas candidatas, bytes, huella sha16 y si el token vale (GET /user). Nunca devuelve el token."),
+        ("POST", "/api/v2/ops/github/token", "Valida un token de GitHub (GET /user) y, si sirve, lo guarda en <prefijo>/.gh_token con permisos 0600. Cuerpo: {token}."),
+        ("POST", "/api/v2/ops/canal", "Publica el canal: paste publico + state/channel.json en el repo. Exige confirmar=true."),
     ]
 }
 
@@ -5550,6 +5568,13 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
                 work_rules_set(&node, &b)
             }
             ("POST", "/api/v2/market/route") => work_route(&b),
+            // ── Panel de operaciones (2026-12-01): lo que exigía un script.
+            ("GET", "/api/v2/ops") => crate::ops::estado(),
+            ("POST", "/api/v2/ops/drive/autorizar") => crate::ops::drive_autorizar(&b),
+            ("POST", "/api/v2/ops/drive/renovar") => crate::ops::drive_renovar(&b),
+            ("GET", "/api/v2/ops/github") => crate::ops::github_estado(true),
+            ("POST", "/api/v2/ops/github/token") => crate::ops::github_token(&b),
+            ("POST", "/api/v2/ops/canal") => crate::ops::canal_publicar(&b),
             _ => json!({
                 "ok": false,
                 "error": "unknown_route",
