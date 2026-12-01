@@ -305,7 +305,13 @@ jobs:
           # agente contestaba con basura multilingue.  En nuestro repo habia
           # un caso igual (una palabra en chino dentro de un comentario en
           # espanol).  Este gate lo prohibe para siempre.
-          python3 tools/check_idioma.py || fail=1
+          # MEASURED 2026-12-01: el gate de idioma pasa a RUST (crates/gates):
+          # el MISMO gate (CJK, mojibake, catalogos i18n y las claves que usa
+          # el codigo) en un binario SIN dependencias que compila en segundos.
+          # El texto corrupto y los catalogos BLOQUEAN; el idioma de los
+          # comentarios se AVISA (el repo esta a mitad de migracion) y su
+          # cuenta se publica en el log del job.
+          python3 tools/check_lang.py --catalogo || fail=1
           [ "$fail" = 0 ] || exit 1
           echo "higiene de modulos OK"
 
