@@ -379,3 +379,56 @@ deja el shim en todos los entornos, refresca la credencial de Drive (y
 guarda el token si Google lo rota) y publica el estado de las credenciales.
 El comando de rescate lo instala en `service.d` y lo ejecuta de inmediato, sin
 esperar al siguiente reinicio.
+
+### 9.5 Todo esto, también desde el navegador
+
+> *"Que todo esto se pueda hacer por web ui… poder configurar por web el
+> Google Drive, el GitHub etc."* (jefe, 2026-12-01)
+
+La Web UI (`web/cockpit_v2.html`) tiene una pestaña **Móvil** con las tres
+cosas que antes exigían un terminal:
+
+| Qué | Ruta | Notas |
+|-----|------|-------|
+| El rescate | `GET/POST /api/rescate` | Lanza el portón y enseña su salida **en vivo**. |
+| El mantenimiento | `GET/POST /api/mantenimiento` | Las 10 acciones del plano de control. |
+| Las credenciales | `GET/POST /api/credenciales` | Estado, autorización de Drive (PKCE) y PAT de GitHub. |
+
+**MEDIDO (2026-12-01), el bug que lo impedía**: esas cinco rutas
+(`/api/reparar`, `/api/autorreparar`, `/api/mantenimiento`,
+`/api/credenciales`, `/api/rescate`) estaban **sólo en el router GET** del
+cockpit. Un `POST` caía en el `404` final ⇒ el plano de control era
+inusable desde el navegador. El MCP sí funcionaba (llama a las funciones de
+Rust), por eso el fallo no se veía en ningún banco: **la Web UI estaba
+rota**. Ahora los dos routers llaman al mismo manejador
+(`cockpit_server::control_movil`).
+
+**El portón se queda en el prefijo**: el rescate se dejaba en `$HOME`
+(temporal en Android) y en `/data/local/tmp` (que Android borra al
+reiniciar), así que la Web UI no encontraba nada que lanzar. Ahora
+`md-rescate.sh` se copia a `<prefijo>/md-rescate.sh`, que sí sobrevive al
+reinicio ⇒ el comando que se pegó una vez se puede lanzar desde el
+navegador, para siempre.
+
+**El secreto no sale nunca**: de las credenciales sólo se ve su `sha16` y
+un estado (`ok` / `revocada` / `no_sirve`). Los tokens se **verifican
+contra la API real antes de plantarse**: si no valen, no se escribe nada y
+el fichero bueno se conserva intacto.
+
+### 9.6 La Web UI deja de ser un caos
+
+MEDIDO (2026-12-01) sobre `web/cockpit_v2.html`:
+
+* La barra inferior tenía **19 pestañas y una DUPLICADA** ("Antigravity",
+  dos botones con el mismo `id` y el mismo `data-view`): en un móvil de 6"
+  eran veinte destinos sin jerarquía. Ahora hay **5 secciones** (Estado,
+  Enjambre, Agente, Móvil, Tools) y las vistas de la sección salen en una
+  **sub-navegación** debajo de la cabecera.
+* El HTML estaba **roto**: un `<div class="card">` sin cerrar y un
+  `</section>` de más en la vista de Nodos.
+* La command palette listaba **10 vistas de 19** y ninguna acción del plano
+  de control. Ahora las vistas se **generan** de las secciones (no pueden
+  quedarse viejas) y hay acciones para el rescate, Drive, GitHub y el
+  mantenimiento.
+* El Resumen dice **qué está roto y cómo se arregla** (no sólo números), y
+  la barra lleva un contador de pendientes.

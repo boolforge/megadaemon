@@ -5827,6 +5827,50 @@ mod tests {
         }
     }
 
+    /// MEDIDO (2026-12-01): el plano de control del móvil (`/api/mantenimiento`)
+    /// existía desde el 2026-11-30 y la Web UI **no lo usaba** (cero
+    /// referencias).  Y las credenciales (Drive/GitHub) y el rescate no se
+    /// podían tocar desde el navegador.  Estas tres rutas tienen que estar
+    /// en la UI: si alguien las quita, el jefe pierde el botón.
+    #[test]
+    fn la_ui_consume_el_plano_de_control_del_movil() {
+        let html = ui_source();
+        let pedidas = ui_fetch_paths(&html);
+        for r in ["/api/mantenimiento", "/api/credenciales", "/api/rescate"] {
+            assert!(
+                pedidas.iter().any(|p| p == r),
+                "la UI no llama a {} (el plano de control del móvil no se puede usar desde el navegador)",
+                r
+            );
+        }
+    }
+
+    /// MEDIDO (2026-12-01): la barra de pestañas tenía "Antigravity" DUPLICADO
+    /// (dos botones con el mismo `id` y el mismo `data-view`).  Los ids
+    /// repetidos rompen el `aria-labelledby` y cualquier script que los
+    /// busque por id.
+    #[test]
+    fn la_ui_no_tiene_ids_duplicados() {
+        let html = ui_source();
+        let mut ids: Vec<&str> = Vec::new();
+        let mut resto = html.as_str();
+        while let Some(i) = resto.find(" id=\"") {
+            let after = &resto[i + " id=\"".len()..];
+            let end = after.find('"').unwrap_or(0);
+            ids.push(&after[..end]);
+            resto = &after[end..];
+        }
+        let mut vistos: Vec<&str> = Vec::new();
+        for id in ids {
+            assert!(
+                !vistos.contains(&id),
+                "el id «{}» está repetido en la UI (MEDIDO 2026-12-01: «Antigravity» estaba duplicado)",
+                id
+            );
+            vistos.push(id);
+        }
+    }
+
     /// Las tools que la UI llama por `callTool("…")` existen en el catálogo MCP.
     #[test]
     fn las_tools_que_llama_la_ui_existen_en_el_catalogo_mcp() {

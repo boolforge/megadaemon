@@ -92,6 +92,8 @@ pub mod cert_android;
 pub mod cert_vault;
 pub mod cfg_lifter;
 pub mod channel;
+pub mod credenciales;
+pub mod rescate;
 pub mod cirx_rtl;
 pub mod clipboard;
 pub mod cockpit_doctor;

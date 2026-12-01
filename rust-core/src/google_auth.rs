@@ -450,7 +450,12 @@ pub fn status(state_dir: Option<&str>) -> Value {
 }
 
 /// Pure-sync `oauth2` v5.0 HTTP adapter backed by MegaDaemon's hardened `ureq` agent (zero `tokio`/`reqwest` bloat).
-fn ureq_oauth_http(request: oauth2::HttpRequest) -> Result<oauth2::HttpResponse, std::io::Error> {
+/// El cliente HTTP del crate `oauth2` (TLS incluido).
+///
+/// MEDIDO (2026-12-01): pasa a ser `pub` porque el canje del código de
+/// autorización (el flujo de la Web UI, `crate::credenciales`) lo necesita:
+/// el `oauth2` exige su propia función de transporte.
+pub fn ureq_oauth_http(request: oauth2::HttpRequest) -> Result<oauth2::HttpResponse, std::io::Error> {
     let ag = agent();
     let uri = request.uri().to_string();
     let method = request.method().as_str();

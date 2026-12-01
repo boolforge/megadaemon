@@ -496,6 +496,133 @@ fn with_query(path: &str, query: &str) -> String {
     }
 }
 
+/// EL PLANO DE CONTROL DEL MÓVIL por HTTP (el MISMO manejador para GET y
+/// POST).
+///
+/// MEDIDO (2026-12-01): estas cinco rutas estaban **sólo** en el router GET
+/// ⇒ un POST caía en el `404` final del router POST y el plano de control
+/// era inusable desde el navegador (que es justo lo que pidió el jefe:
+/// *"que todo esto se pueda hacer por web ui"*).  El MCP sí funcionaba
+/// (llama a las funciones de Rust), por eso el fallo no se veía desde el
+/// banco: era la **Web UI** la que estaba rota.
+///
+/// * `GET  /api/reparar`        → diagnóstico del entorno.
+/// * `POST /api/reparar`        → `{"reparar": true}` lo arregla.
+/// * `POST /api/autorreparar`   → `{"accion": "diagnostico|restaurar|estado"}`.
+/// * `GET  /api/mantenimiento` → el parte consolidado (no toca el disco).
+/// * `POST /api/mantenimiento` → `{"accion": "<accion>"}` (las 10 de
+///   `crate::mantenimiento::ACCIONES`).
+/// * `GET  /api/credenciales`  → el estado de Drive y GitHub (nunca el
+///   secreto: sólo su sha16).
+/// * `POST /api/credenciales`  → `{"accion": "drive_autorizar" |
+///   "drive_codigo" | "github" | "verificar", ...}`.
+/// * `GET  /api/rescate`        → el estado del rescate y su log.
+/// * `POST /api/rescate`        → lo lanza.
+fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
+    let cuerpo: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
+    match path {
+        // El daemon repara SU PROPIO entorno.  GET = solo diagnostica;
+        // POST {"reparar": true} = diagnostica y arregla.
+        // Es idempotente y cada eslabon dice que/toque/bloquea.
+        // MEDIDO (2026-11-28): se anade {"accion": "restaurar"}
+        // (el proceso COMPLETO de tools/restaurar-movil.sh, con
+        // presupuesto) y {"accion": "estado"}.
+        "/api/reparar" => {
+            let accion = cuerpo
+                .get("accion")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            match accion.as_str() {
+                "restaurar" | "restore" | "estado" | "state" => {
+                    crate::autorreparacion::tool_dispatch(&cuerpo)
+                }
+                _ => {
+                    let reparar = method == "POST"
+                        && cuerpo
+                            .get("reparar")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false);
+                    if reparar {
+                        crate::reparar_entorno::reparar_ahora().a_json()
+                    } else {
+                        crate::reparar_entorno::diagnosticar().a_json()
+                    }
+                }
+            }
+        }
+        // AUTORREPARACION: el daemon se arregla SOLO (los sintomas
+        // MEDIDOS del movil).  POST {"accion": "diagnostico" |
+        // "restaurar" | "estado", "fuerza": bool}.
+        "/api/autorreparar" => crate::autorreparacion::tool_dispatch(&cuerpo),
+        // PLANO DE CONTROL DEL MÓVIL por web (directiva del jefe,
+        // 2026-11-30): actualizar, verificar, reparar, restaurar y
+        // recuperar el sistema **desde el navegador**.
+        // MEDIDO: la ruta `/api/reparar` y `/api/autorreparar` siguen
+        // vivas (NO se quita ninguna capacidad); esto es el plano
+        // nuevo, que además cubre actualizar/restaurar/recuperar.
+        "/api/mantenimiento" => {
+            if method == "GET" {
+                // MEDIDO (2026-11-30): el dispatcher trabaja con la
+                // configuración de los frontalitos del instalador
+                // (`prefijo`, `puerto`, `state_dir`), no con la del
+                // supervisor (`prefix`, `port`, `log`).
+                crate::mantenimiento::estado(&crate::movil::instalador::Config::del_entorno())
+            } else {
+                crate::mantenimiento::dispatch(&cuerpo)
+            }
+        }
+        // LAS CREDENCIALES DEL NODO, desde el navegador (petición del
+        // jefe, 2026-12-01): "que todo esto se pueda hacer por web ui…
+        // configurar por web el Google Drive, el GitHub".
+        //
+        // MEDIDO: antes había que ir al móvil, pegar un `code` en una
+        // ventana de sh y escribir un PAT a mano.
+        "/api/credenciales" => {
+            let accion = cuerpo
+                .get("accion")
+                .and_then(|v| v.as_str())
+                .unwrap_or("estado")
+                .to_string();
+            match accion.as_str() {
+                "drive_autorizar" | "autorizar" => crate::credenciales::drive_autorizar(),
+                "drive_codigo" | "codigo" => {
+                    let codigo = cuerpo.get("codigo").and_then(|v| v.as_str()).unwrap_or("");
+                    crate::credenciales::drive_codigo(codigo)
+                }
+                "github" | "github_token" => {
+                    let tok = cuerpo.get("token").and_then(|v| v.as_str()).unwrap_or("");
+                    crate::credenciales::github_token(tok)
+                }
+                // MEDIDO (2026-12-01): el estado NO pregunta a Google ni a
+                // GitHub (el móvil va con load1=21 y la red justa): la
+                // comprobación real es una ACCIÓN aparte.
+                "verificar" | "check" => crate::credenciales::verificar(),
+                _ => crate::credenciales::estado(),
+            }
+        }
+        // El RESCATE desde el navegador: GET -> el estado de la última
+        // pasada (con las últimas líneas del log, para verlo EN VIVO);
+        // POST -> lo lanza.
+        //
+        // MEDIDO: el portón es shell por naturaleza (es lo PRIMERO que
+        // corre en un móvil averiado); aquí no se reimplementa, se invoca
+        // y se lee su salida.
+        "/api/rescate" => {
+            if method == "POST" {
+                crate::rescate::lanzar()
+            } else {
+                let n = cuerpo
+                    .get("lineas")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(200) as usize;
+                crate::rescate::estado(n)
+            }
+        }
+        _ => json!({"ok": false, "error": "ruta desconocida del plano de control"}),
+    }
+}
+
 /// Puertos realmente enlazados (los alias son best-effort).
 static OPEN_PORTS: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
 /// Puertos alias recuperados DESPUÉS del arranque (ver `spawn_alias_recovery`).
@@ -1891,66 +2018,14 @@ fn handle_client(mut stream: TcpStream) {
                 };
                 send_json(&mut stream, &v);
             }
-            "/api/reparar" => {
-                // El daemon repara SU PROPIO entorno.  GET = solo diagnostica;
-                // POST {"reparar": true} = diagnostica y arregla.
-                // Es idempotente y cada eslabon dice que/toque/bloquea.
-                // MEDIDO (2026-11-28): se anade {"accion": "restaurar"}
-                // (el proceso COMPLETO de tools/restaurar-movil.sh, con
-                // presupuesto) y {"accion": "estado"}.
-                let cuerpo: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
-                let accion = cuerpo
-                    .get("accion")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string();
-                let v = match accion.as_str() {
-                    "restaurar" | "restore" | "estado" | "state" => {
-                        crate::autorreparacion::tool_dispatch(&cuerpo)
-                    }
-                    _ => {
-                        let reparar = method == "POST"
-                            && cuerpo
-                                .get("reparar")
-                                .and_then(|v| v.as_bool())
-                                .unwrap_or(false);
-                        if reparar {
-                            crate::reparar_entorno::reparar_ahora().a_json()
-                        } else {
-                            crate::reparar_entorno::diagnosticar().a_json()
-                        }
-                    }
-                };
-                send_json(&mut stream, &v);
-            }
-            "/api/autorreparar" => {
-                // AUTORREPARACION: el daemon se arregla SOLO (los sintomas
-                // MEDIDOS del movil).  POST {"accion": "diagnostico" |
-                // "restaurar" | "estado", "fuerza": bool}.
-                let cuerpo: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
-                let v = crate::autorreparacion::tool_dispatch(&cuerpo);
-                send_json(&mut stream, &v);
-            }
-            "/api/mantenimiento" => {
-                // PLANO DE CONTROL DEL MÓVIL por web (directiva del jefe,
-                // 2026-11-30): actualizar, verificar, reparar, restaurar y
-                // recuperar el sistema **desde el navegador**.
-                //   GET  -> el parte consolidado (no toca el disco).
-                //   POST -> {"accion": "<accion>", ...params} (ver
-                //           crate::mantenimiento::ACCIONES).
-                // MEDIDO: la ruta `/api/reparar` y `/api/autorreparar` siguen
-                // vivas (NO se quita ninguna capacidad); esto es el plano
-                // nuevo, que además cubre actualizar/restaurar/recuperar.
-                let cuerpo: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
-                let v = if method == "GET" && cuerpo.is_null() {
-                    // MEDIDO (2026-11-30): el dispatcher trabaja con la
-                    // configuración de los frontalitos del instalador
-                    // (`prefijo`, `puerto`, `state_dir`), no con la del
-                    // supervisor (`prefix`, `port`, `log`).
-                    crate::mantenimiento::estado(&crate::movil::instalador::Config::del_entorno())
-                } else {
-                    crate::mantenimiento::dispatch(&cuerpo)
-                };
+            "/api/reparar" | "/api/autorreparar" | "/api/mantenimiento"
+            | "/api/credenciales" | "/api/rescate" => {
+                // MEDIDO (2026-12-01): estas cinco rutas estaban SÓLO en el
+                // router GET ⇒ un POST caía en el 404 final y el plano de
+                // control del móvil era inusable desde el navegador (que es
+                // justo lo que pidió el jefe).  Ahora los dos routers llaman
+                // al MISMO manejador (`control_movil`).
+                let v = control_movil(method, path, body_slice);
                 send_json(&mut stream, &v);
             }
             "/api/resonance" => {
@@ -3022,6 +3097,20 @@ fn handle_client(mut stream: TcpStream) {
     // v15 (W1): API v2 (`webui.rs`) también en POST (asignar nodos, mensajes,
     // prompt externo con include_secrets, exportar tareas, subir ficheros).
     if let Some(v) = crate::webui::dispatch("POST", &with_query(path, query), &body_json) {
+        send_json(&mut stream, &v);
+        return;
+    }
+
+    // MEDIDO (2026-12-01): el plano de control del móvil (reparar,
+    // autorreparar, mantenimiento, credenciales y rescate) estaba SÓLO en el
+    // router GET ⇒ desde el navegador un POST devolvía 404 y la Web UI no
+    // podía hacer NADA de lo que el jefe pidió.  Ahora los dos routers
+    // llaman al MISMO manejador.
+    if matches!(
+        path,
+        "/api/reparar" | "/api/autorreparar" | "/api/mantenimiento" | "/api/credenciales" | "/api/rescate"
+    ) {
+        let v = control_movil(method, path, body_slice);
         send_json(&mut stream, &v);
         return;
     }
