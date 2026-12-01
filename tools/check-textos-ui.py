@@ -54,15 +54,24 @@ HTML = [
 # Words that give Spanish prose away.  NOTE: "no" and "error" are NOT here:
 # they are English words ("no data", "unknown error") and would be false
 # positives.
+#
+# MEASURED 2026-12-01: the list is split in two.  The WEAK ones are ALSO
+# machine values of this codebase (the node "movil", the actions "todo",
+# "guardar", "comprobar", "buscar", "vista", "cuando"): an English text that
+# mentions them ("In accion=salud or todo:") is NOT Spanish prose.  One weak
+# word is not enough to condemn a text; two are.
 PALABRAS = re.compile(
     r"\b(el|la|los|las|un|una|unos|unas|del|que|para|con|por|sin|sobre|"
-    r"está|están|más|cuando|como|pero|sólo|esto|esta|este|ya|todo|toda|"
-    r"todos|todas|hay|ser|puede|pueden|debe|deben|usa|usar|guarda|"
-    r"guardar|verifica|comprobar|credencial|fichero|archivo|móvil|movil|"
-    r"botón|pantalla|vista|cargar|volver|salir|cerrar|abrir|buscar|"
-    r"añadir|añade|rescate|sigue|vuelve|queda|deja|falta|revisa|pide|"
-    r"puede|tienes|tenemos|hay|nada|otro|otra|mismo|misma)\b",
+    r"está|están|más|como|pero|sólo|esto|esta|este|ya|todos|todas|hay|"
+    r"ser|puede|pueden|debe|deben|usa|usar|guarda|verifica|credencial|"
+    r"fichero|archivo|móvil|botón|pantalla|cargar|volver|salir|cerrar|"
+    r"abrir|añadir|añade|rescate|sigue|vuelve|queda|deja|falta|revisa|"
+    r"pide|tienes|tenemos|nada|otro|otra|mismo|misma)\b",
     re.IGNORECASE,
+)
+# The weak ones, counted separately (see above).
+DEBILES = re.compile(
+    r"\b(todo|toda|movil|guardar|comprobar|buscar|vista|cuando)\b", re.IGNORECASE
 )
 ACENTOS = re.compile(r"[áéíóúñÁÉÍÓÚÑ¡¿]")
 
@@ -98,7 +107,14 @@ def prosa(texto: str) -> bool:
         return False
     if ACENTOS.search(t):
         return True
-    return bool(PALABRAS.search(t))
+    if PALABRAS.search(t):
+        return True
+    # One weak word (a machine value that is also a Spanish word) is not
+    # enough: two are.  But if the text carries a LIST of machine values
+    # ("estado | movil | guardar"), the weak words are values, not prose.
+    if "|" in t:
+        return False
+    return len(DEBILES.findall(t)) >= 2
 
 
 def texto_visible(html: str) -> list[str]:
