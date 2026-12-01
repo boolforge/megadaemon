@@ -1,32 +1,32 @@
-//! MegaDaemon — **lector de logs**.
+//! MegaDaemon — **log reader**.
 //!
-//! EL PROBLEMA
+//! THE PROBLEM
 //! -----------
-//! El daemon escribía en 4 sitios distintos (`/sdcard/megadaemon.log`,
-//! `state/auto_update.log`, `prefix/tunnel.log`, journals NDJSON) y **ninguno
-//! era visible** desde la Web UI.  Cuando algo fallaba en el móvil, el único
-//! modo de saberlo era un `root_exec` a mano.
+//! The daemon wrote to 4 different places (`/sdcard/megadaemon.log`,
+//! `state/auto_update.log`, `prefix/tunnel.log`, NDJSON journals) and
+//! **none of them was visible** from the Web UI.  When something failed on
+//! the phone, the only way to find out was a hand written `root_exec`.
 //!
-//! QUÉ HACE
-//! ---------
-//! Un catálogo **único** de fuentes de log, con:
+//! WHAT IT DOES
+//! ------------
+//! A **single** catalog of log sources, with:
 //!
-//! * `listar()` ⇒ qué hay, cuánto pesa, cuándo se escribió.
-//! * `tail()` ⇒ las últimas N líneas, con filtro de texto y nivel.
-//! * soporte de NDJSON (cada línea se parsea como evento ⇒ la UI puede
-//!   pintar eventos estructurados, no sólo texto).
+//! * `listar()` => what is there, how much it weighs, when it was written.
+//! * `tail()` => the last N lines, with a text and a level filter.
+//! * NDJSON support (every line is parsed as an event => the UI can paint
+//!   structured events, not only text).
 //!
-//! BARATO
-//! ------
-//! Lee **sólo el final** del fichero (busca el último salto de línea hacia
-//! atrás), así que da igual que el log del móvil pese 50 MB: no se carga en
-//! memoria.
+//! CHEAP
+//! -----
+//! It reads **only the end** of the file (it looks for the last line break
+//! backwards), so it does not matter if the phone's log weighs 50 MB: it is
+//! never loaded into memory.
 
 use serde_json::{json, Value};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::PathBuf;
 
-/// Una fuente de log.
+/// A log source.
 pub struct Fuente {
     pub id: &'static str,
     pub nombre: &'static str,
@@ -42,7 +42,7 @@ fn sdcard() -> PathBuf {
     PathBuf::from("/sdcard")
 }
 
-/// Catálogo de fuentes: una sola lista, la UI la pinta entera.
+/// Catalog of sources: one single list, the UI paints it whole.
 pub fn fuentes() -> Vec<Fuente> {
     let estado = crate::cockpit_server::state_dir();
     let p = prefijo();
@@ -131,9 +131,9 @@ pub fn fuentes() -> Vec<Fuente> {
             tipo: "texto",
             ruta: crate::instrumentacion_agy::ruta_estado(),
         },
-        // MEDIDO (2026-11-25): el login de Antigravity fallaba y el error
-        // de verdad NO esta en el log del supervisor ni en el NDJSON del
-        // shim: esta en el log de la PROPIA app.  Se anaden sus fuentes.
+        // MEASURED (2026-11-25): the Antigravity login failed and the real
+        // error is NEITHER in the supervisor log NOR in the shim's NDJSON:
+        // it is in the app's OWN log.  Its sources are added here.
         Fuente {
             id: "agy_app",
             nombre: "Antigravity (log de la app)",
@@ -149,16 +149,17 @@ pub fn fuentes() -> Vec<Fuente> {
     ]
 }
 
-/// Busca una fuente por id.
+/// Looks a source up by id.
 pub fn buscar(id: &str) -> Option<Fuente> {
     fuentes().into_iter().find(|f| f.id == id)
 }
 
-/// **Firma** de un log: (bytes, mtime).  Si cambia, el fichero cambió.
+/// The **signature** of a log: (bytes, mtime).  If it changes, the file
+/// changed.
 ///
-/// MEDIDO (2026-12-01): el stream SSE comprueba esta firma (un `stat`) en vez
-/// de releer las últimas líneas cada 2 s: en el móvil, leer 64 KB cada dos
-/// segundos no es gratis.
+/// MEASURED (2026-12-01): the SSE stream checks this signature (a `stat`)
+/// instead of re-reading the last lines every 2 s: on the phone, reading
+/// 64 KB every two seconds is not free.
 pub fn firma(id: &str) -> Option<(u64, u64)> {
     let f = buscar(id)?;
     let m = std::fs::metadata(&f.ruta).ok()?;
@@ -171,7 +172,7 @@ pub fn firma(id: &str) -> Option<(u64, u64)> {
     Some((m.len(), mtime))
 }
 
-/// **Listado** de fuentes con su estado real en disco.
+/// **Listing** of the sources with their real state on disk.
 pub fn listar() -> Value {
     let mut out = Vec::new();
     for f in fuentes() {
@@ -201,11 +202,11 @@ pub fn listar() -> Value {
     json!({ "ok": true, "fuentes": out })
 }
 
-/// Lee las últimas `lineas` del final de un fichero sin cargarlo entero.
+/// Reads the last `lineas` lines of a file without loading it whole.
 ///
-/// Estrategia: se leen los últimos 64 KB (o el fichero entero si es menor) y
-/// se parte por líneas.  Si no hay suficientes líneas, se amplía el bloque
-/// (hasta 1 MB) y se reintenta.
+/// Strategy: the last 64 KB are read (or the whole file if it is smaller)
+/// and split into lines.  If there are not enough lines, the block is
+/// enlarged (up to 1 MB) and it is retried.
 fn leer_final(ruta: &PathBuf, lineas: usize) -> Result<Vec<String>, String> {
     let mut f = std::fs::File::open(ruta).map_err(|e| e.to_string())?;
     let tam = f.metadata().map_err(|e| e.to_string())?.len();
@@ -217,7 +218,7 @@ fn leer_final(ruta: &PathBuf, lineas: usize) -> Result<Vec<String>, String> {
         f.read_to_end(&mut buf).map_err(|e| e.to_string())?;
         let texto = String::from_utf8_lossy(&buf);
         let mut l: Vec<&str> = texto.lines().collect();
-        // Si el bloque empieza en mitad de una línea, la primera es parcial.
+        // If the block starts in the middle of a line, the first one is partial.
         if inicio > 0 && !l.is_empty() {
             l.remove(0);
         }
@@ -229,7 +230,7 @@ fn leer_final(ruta: &PathBuf, lineas: usize) -> Result<Vec<String>, String> {
     }
 }
 
-/// Niveles reconocidos en las líneas de log.
+/// Levels recognized in the log lines.
 fn nivel(linea: &str) -> Option<&'static str> {
     let l = linea.to_ascii_uppercase();
     for n in [
@@ -247,12 +248,12 @@ fn nivel(linea: &str) -> Option<&'static str> {
     None
 }
 
-/// **Tail** de una fuente.
+/// **Tail** of a source.
 ///
-/// * `lineas`: cuántas líneas devolver (por defecto 100, máx 2000).
-/// * `filtro`: subcadena (sin distinguir mayúsculas) — vacío = todas.
-/// * `nivel`: filtro por nivel (`error`/`warn`/`info`/`debug`).
-/// * `contiene_error`: sólo líneas de error (atajo).
+/// * `lineas`: how many lines to return (100 by default, 2000 max).
+/// * `filtro`: substring (case insensitive) — empty means all of them.
+/// * `nivel`: level filter (`error`/`warn`/`info`/`debug`).
+/// * `contiene_error`: error lines only (shortcut).
 pub fn tail(id: &str, lineas: usize, filtro: &str, nivel_f: &str, desde: usize) -> Value {
     let Some(f) = buscar(id) else {
         return json!({"ok": false, "error": format!("fuente de log desconocida: {id}")});
@@ -310,7 +311,7 @@ pub fn tail(id: &str, lineas: usize, filtro: &str, nivel_f: &str, desde: usize) 
     })
 }
 
-/// Resumen: cuántas líneas de error hay por fuente (para la vista de salud).
+/// Summary: how many error lines each source has (for the health view).
 pub fn resumen() -> Value {
     let mut out = Vec::new();
     for f in fuentes() {
@@ -359,7 +360,7 @@ mod tests {
         let v = tail("no-existe", 10, "", "", 0);
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(false));
         let v2 = tail("daemon", 10, "", "", 0);
-        // el daemon puede no existir: debe devolver algo valido igual
+        // the daemon may not exist: it still has to return something valid
         assert!(v2.get("ok").is_some());
     }
 
