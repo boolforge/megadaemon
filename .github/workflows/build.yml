@@ -59,11 +59,18 @@ jobs:
       # the control channel (everybody's letters were uploaded to Drive, and
       # the merged ones were lost when `sincronizar()` returned) - and even
       # gate 1) `exige_confirmacion` was executed by NOBODY.
+      #
+      # MEASURED (2026-12-01): TWO MORE were executed by nobody:
+      # `tests/test_bootstrap_canal.py` (26 tests of the channel bootstrap) and
+      # `tools/check-propietario.py` (the gate that forbids COPYING third
+      # party code instead of documenting it).
       - name: "test banks (no cargo, no network)"
         run: |
           python3 tools/test_lex_rust.py
           python3 tools/test_yaml_lint.py
           python3 tools/test_bus_orden.py
+          python3 tests/test_bootstrap_canal.py
+          python3 tools/check-propietario.py
       # MEASURED (2026-12-01): the texts the boss READS must be English.  The
       # gate BLOCKS, and it is proven to have teeth: a gate that always
       # passes is a broken gate (the `ui-chromium` job was green without
@@ -660,6 +667,14 @@ jobs:
           fi
           rc=0
           python3 tools/validar-ui.py --state-dir "$MEGADAEMON_STATE_DIR" --out /tmp/ui-shots || rc=$?
+          # MEASURED 2026-12-01: the adversarial test throws garbage at the
+          # REAL daemon (malformed bodies, huge payloads, path traversal, 50
+          # parallel requests) and checks that it answers cleanly, does not
+          # panic and keeps serving afterwards.  It was dead code from
+          # another product: nobody ran it, and against the current daemon it
+          # reported 9 false failures and then crashed.
+          python3 tests/adversarial_stress_test.py \
+            --url http://127.0.0.1:3999 --state-dir "$MEGADAEMON_STATE_DIR" || rc=$?
           kill "$pid" 2>/dev/null || true
           echo "--- log del daemon (las 40 ultimas lineas) ---"
           tail -40 /tmp/daemon.log || true
