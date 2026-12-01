@@ -428,7 +428,10 @@ uso: mddoctor [doctor|salud|entorno|repair|reconectar|scan|recover|selftest|todo
   reconectar relanza tunel y/o daemon y dice la URL nueva (--apply lo hace)\n\
   scan      recoge los hechos y los lista\n\
   recover   plan de recuperacion (--apply lo ejecuta)\n\
-  todo      doctor + salud en un solo informe (para integrar)\n\
+  todo      doctor + salud en un solo informe (para integrar).  Con --apply\n\
+            REPARA, RECUPERA y vuelve a auditar: el comando unico para\n\
+            reparar + recuperar + auditar el sistema y todo a la vez\n\
+
   selftest  prueba las sondas que usa este binario\n\
   --json    salida en JSON (schema {schema})\n\
   --version version y contrato\n\

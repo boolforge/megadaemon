@@ -316,6 +316,21 @@ pub fn main(argv: &[String]) -> i32 {
         "todo" => {
             let mut informe = clasificar(&cfg);
             salud::salud(&cfg, &mut informe, o.espera);
+            // MEDIDO (2026-12-01): `todo` era de SÓLO LECTURA.  Con
+            // `--apply` ahora es EL comando único que hace lo que pedia el
+            // jefe: "reparar y recuperar y auditar el sistema y todo a la
+            // vez, diagnostico maximo" => repara lo reparable, ejecuta el
+            // plan de recuperacion y RE-AUDITA (el informe final es el
+            // estado de DESPUES, que es el que importa).
+            if o.aplicar {
+                let mut acc = String::new();
+                reparacion::reparar(&cfg, true, &mut acc);
+                reparacion::recuperar(&cfg, true, &mut acc);
+                util::escribir_stdout(&acc);
+                let mut despues = clasificar(&cfg);
+                salud::salud(&cfg, &mut despues, o.espera);
+                informe = despues;
+            }
             if o.json {
                 imprimir(&informe, o.json);
             } else {
