@@ -497,7 +497,14 @@ mod tests {
     use super::*;
 
     fn arena() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("md-f5-backup-{}", std::process::id()));
+        // MEDIDO (2026-12-01): seis tests usaban el MISMO temporal (el pid
+        // NO basta: los tests corren EN PARALELO dentro del mismo proceso) ⇒
+        // uno borraba el directorio del otro (o se colaba un
+        // `manifiesto.json` en la lista de ficheros) y el CI salía rojo de
+        // forma intermitente.  Cada llamada usa su propio directorio.
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("md-f5-backup-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).expect("dir");
         std::fs::write(dir.join("a.txt"), b"0123456789").expect("a");
