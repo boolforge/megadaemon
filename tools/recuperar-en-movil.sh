@@ -22,7 +22,7 @@
 #   su -mm -c 'sh /data/local/tmp/recuperar-en-movil.sh'
 #   su -mm -c 'sh /data/local/tmp/recuperar-en-movil.sh --diagnostico'
 #
-# MEDIDO 2026-11-25: `sudo` en Android NO es root; para root puntual, `su -mm -c`.
+# MEASURED 2026-11-25: `sudo` en Android NO es root; para root puntual, `su -mm -c`.
 
 PREFIX=/data/adb/megadaemon
 STATE="$PREFIX/state"
@@ -30,7 +30,7 @@ BIN="$PREFIX/megadaemon-core"
 ENV_FILE="$PREFIX/megadaemon.env"
 LOG=/sdcard/megadaemon.log
 
-# MEDIDO (2026-11-25, movil): el daemon NO sirve en el 3000.  El supervisor
+# MEASURED (2026-11-25, movil): el daemon NO sirve en el 3000.  El supervisor
 # (deploy/99-megadaemon.sh) lo arranca con "cockpit $PORT", y su PORT por
 # defecto es **9090** (configurable con MEGADAEMON_COCKPIT_PORT en
 # megadaemon.env).  Con 3000 el script arrancaba un daemon que nadie
@@ -57,9 +57,9 @@ daemon_vivo() {
 }
 
 health() {
-    # MEDIDO: /health responde sin credencial; 401/403 también significa vivo.
+    # MEASURED: /health responde sin credencial; 401/403 también significa vivo.
     #
-    # MEDIDO (2026-11-25, 23:25, movil): esta comprobación usaba
+    # MEASURED (2026-11-25, 23:25, movil): esta comprobación usaba
     # `toybox wget`, que **NO EXISTE** en este movil ("toybox: Unknown
     # command wget").  Como `toybox` devolvía un error, `health()` SIEMPRE
     # fallaba ⇒ el script anunciaba "el daemon vivo no responde" y "AVISO:
@@ -105,7 +105,7 @@ log "=== recuperacion manual"
 # 0) BINARIO: si falta, o si su SHA-256 no es el de la release, se
 #    descarga, se VERIFICA y se instala (con copia del anterior a .prev).
 #
-#    MEDIDO 2026-11-25: el binario del movil era del 2026-11-23 (d7d72f1)
+#    MEASURED 2026-11-25: el binario del movil era del 2026-11-23 (d7d72f1)
 #    y su `update`_buscaba el binario en la ruta VOLATIL antigua => no se
 #    actualizaba nunca.  Por eso aqui se hace a mano, con verificacion.
 #
@@ -168,7 +168,7 @@ instalar_nuevo
 
 # 0) SUPERVISOR: actualizarlo es parte de la recuperacion.
 #
-#    MEDIDO (2026-11-25, movil, log del supervisor):
+#    MEASURED (2026-11-25, movil, log del supervisor):
 #      "ERROR: no existe /data/local/tmp/megadaemon/megadaemon-core (y no hay
 #       despliegue en curso)"
 #    El supervisor INSTALADO en el movil es una version ANTIGUA cuyo PREFIX
@@ -206,7 +206,7 @@ actualizar_supervisor() {
         echo "  el supervisor ya es el actual"
     else
         mkdir -p "$SERVICED" 2>/dev/null
-        # MEDIDO (2026-11-28, movil): la copia de seguridad NO puede quedar
+        # MEASURED (2026-11-28, movil): la copia de seguridad NO puede quedar
         # dentro de `service.d/`: Magisk ejecuta TODO lo ejecutable de ese
         # directorio => el `.bak` era un SEGUNDO supervisor (medido:
         # `99-megadaemon.sh.bak-50k` junto al canónico) => dos supervisores
@@ -241,7 +241,7 @@ supervisor_vivo() {
     done
     return 1
 }
-# MEDIDO (2026-11-25, movil): HABIA DOS SUPERVISORES vivos
+# MEASURED (2026-11-25, movil): HABIA DOS SUPERVISORES vivos
 #   4808 sh /data/adb/service.d/99-megadaemon.sh
 #   4823 sh /data/adb/service.d/99-megadaemon.sh.bak-50k
 # Con dos, uno reinicia el daemon mientras el otro lo mata => bucle de
@@ -263,14 +263,14 @@ log "supervisores tras la limpieza: $(supervisores_vivos) (0 = el keeper lo rela
 
 # 1) Daemon: hay que matarlo DE VERD y esperar a que quede libre el puerto.
 #
-#    MEDIDO (2026-11-25, movil): con un simple "kill + 2 s" el daemon NUEVO
+#    MEASURED (2026-11-25, movil): con un simple "kill + 2 s" el daemon NUEVO
 #    arranco y fallo con "Failed to bind Rust Cockpit on 0.0.0.0:3000:
 #    Address already in use" => el daemon VIEJO seguia sirviendo la UI (la
 #    V1, sin la vista Antigravity) y el usuario creia que la UI habia
 #    "perdido cosas".  El supervisor ya lo hacia bien (SIGKILL + esperar a
 #    que /proc/net/tcp deje de mostrar el puerto en LISTEN); aqui se copia
 #    esa tecnica.
-# MEDIDO (2026-11-25, movil): el script MATABA el daemon sano y luego
+# MEASURED (2026-11-25, movil): el script MATABA el daemon sano y luego
 # arrancaba otro a mano => el nuevo fallaba con "Failed to bind Rust
 # Cockpit on 0.0.0.0:9090: Address already in use" (el supervisor habia
 # relanzado el suyo) y el movil se quedaba sin daemon en el 9090.
@@ -311,7 +311,7 @@ arranque_epoch() {
 
 # ¿El daemon corre el binario que hay en disco?
 #
-# MEDIDO (2026-11-25, 23:19, movil): `readlink /proc/<pid>/exe` NO marca
+# MEASURED (2026-11-25, 23:19, movil): `readlink /proc/<pid>/exe` NO marca
 # "(deleted)" cuando el binario se SUSTITUYE sobrescribiendo el fichero
 # en el sitio (mismo inode): el proceso sigue ejecutando el codigo VIEJO
 # en memoria mientras el symlink apunta al binario nuevo.  El script
@@ -372,7 +372,7 @@ if [ ! -x "$BIN" ]; then
     exit 1
 fi
 
-# MEDIDO (2026-11-25): el daemon lo debe levantar EL SUPERVISOR (es el que
+# MEASURED (2026-11-25): el daemon lo debe levantar EL SUPERVISOR (es el que
 # gestiona energia, tunel, auto-update y watchdog).  Este script solo lo
 # levanta si el supervisor no lo hace.
 arrancar_daemon_a_mano() {
@@ -418,7 +418,7 @@ if [ $i -ge 45 ]; then
 fi
 
 # 2) Espera a que responda y COMPRUEBA que es el daemon NUEVO.
-# MEDIDO (2026-11-25, 23:25): con el movil a 66 C y clase "thermal" el
+# MEASURED (2026-11-25, 23:25): con el movil a 66 C y clase "thermal" el
 # arranque del daemon tarda mas de 50 s => el aviso era un falso positivo
 # (ademas de que `health` usaba toybox wget, que no existe).  Ahora se
 # esperan 90 s.
@@ -430,7 +430,7 @@ done
 if [ $i -ge 45 ]; then
     log "AVISO: el cockpit no respondio tras 90 s"
 else
-    # MEDIDO (2026-11-25): hay que comprobar que el que responde es el NUEVO:
+    # MEASURED (2026-11-25): hay que comprobar que el que responde es el NUEVO:
     # si el viejo sobrevive, la UI que se ve es la VIEJA (y parece que "la UI
     # ha perdido la vista Antigravity").
     d2=$(daemon_vivo)
@@ -445,7 +445,7 @@ fi
 
 # 2.b) El LS instrumentado, DESPUES del parche.
 #
-#      MEDIDO (2026-11-25, movil): la app RE-EXTRAE files/runtime/ en CADA
+#      MEASURED (2026-11-25, movil): la app RE-EXTRAE files/runtime/ en CADA
 #      arranque => el .so parcheado se pierde.  Lo que funciona es MATAR el
 #      LS (libloader.so) DESPUES de que el daemon haya re-aplicado el
 #      parche: la app lo relanza en ~1 s y el LS nuevo carga el .so ya
@@ -497,7 +497,7 @@ done
 # 3) Tunel: lo relanza el watchdog (98) o el propio daemon; aqui se espera
 #    a que exista una URL valida Y a que responda de verdad.
 #
-#    MEDIDO (2026-11-25): el tunel estaba MUERTO (DNS caido => 000) y el
+#    MEASURED (2026-11-25): el tunel estaba MUERTO (DNS caido => 000) y el
 #    supervisor NO lo relanzaba (solo contaba 530/521/522).  El supervisor
 #    nuevo ya trata 000 como muerto; aqui, para no depender de el, se
 #    relanza el cloudflared si la URL guardada no responde.
@@ -524,7 +524,7 @@ if ! tunel_responde; then
     log "el tunel NO responde: relanzo cloudflared"
     pkill -f 'cloudflared tunnel .*9090' 2>/dev/null
     sleep 2
-    # MEDIDO (2026-11-25, movil): el cloudflared NO esta en el prefijo
+    # MEASURED (2026-11-25, movil): el cloudflared NO esta en el prefijo
     # persistente sino en la ruta legacy (/data/local/tmp/megadaemon) y el
     # script solo miraba en el prefijo => "no hay cloudflared" y el movil
     # se quedaba sin tunel.  Se buscan en las dos rutas y se copia al
@@ -579,7 +579,7 @@ if [ -x "$BIN" ]; then
 
     # 4.c) REACTIVAR la instrumentacion de Antigravity.
     #
-    # MEDIDO (2026-11-25, movil): hubo que DESACTIVARLA a mano (por HTTP)
+    # MEASURED (2026-11-25, movil): hubo que DESACTIVARLA a mano (por HTTP)
     # para que el language server llegara a "core ready": con el shim, el
     # LS pedia `/v1internal/` 32 veces y la app se quedaba sin core
     # ("core did not become ready within 60000ms").  La causa era que el
@@ -587,7 +587,7 @@ if [ -x "$BIN" ]; then
     # corregido (el shim es transparente).  Aqui se reactiva sola, para
     # que el usuario no tenga que tocar nada.
     #
-    # MEDIDO (2026-11-26, 01:45): sin exportar MEGADAEMON_STATE_DIR, el
+    # MEASURED (2026-11-26, 01:45): sin exportar MEGADAEMON_STATE_DIR, el
     # binario escribe la config en `/data/user/0/com.agy/files/megadaemon/
     # state` (su STATE_DIR por defecto) y NO en `/data/adb/megadaemon/state`
     # (donde la lee el daemon) => el `config-set` decia "reactivada" y la

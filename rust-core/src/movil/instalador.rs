@@ -21,7 +21,7 @@
 //!    si mañana el stack cambia, el instalador nativo cambia con él.
 //! 2. **Nunca se forkea por PID al recorrer `/proc`**: todo el inventario de
 //!    procesos pasa por [`crate::procs::procesos`], que lee `/proc` directamente
-//!    (MEDIDO 2026-11-30: la versión anterior forkeaba un `tr` por PID — 849
+//!    (MEASURED 2026-11-30: la versión anterior forkeaba un `tr` por PID — 849
 //!    forks por barrido — y tumbó el móvil).
 //! 3. **Toda escritura de estado es ATÓMICA** ([`crate::util_fs::write_atomic`]):
 //!    un estado a medias deja el móvil sin daemon.
@@ -73,7 +73,7 @@
 //!    `deploy/bootstrap_megadaemon.sh`, `deploy/bootstrap-movil.sh`,
 //!    `deploy/fix-movil.sh`, `deploy/auto-update.sh` y
 //!    `deploy/recover_channels.sh` **no están embebidos** con `include_str!`
-//!    en ningún sitio (MEDIDO 2026-11-30: `grep -rn include_str! rust-core/src`
+//!    en ningún sitio (MEASURED 2026-11-30: `grep -rn include_str! rust-core/src`
 //!    ⇒ ninguno) ⇒ se pueden borrar sin romper la compilación.  Después,
 //!    `tools/nativo-allowlist.txt` pierde sus seis entradas y el medidor de
 //!    nativización sube.
@@ -95,7 +95,7 @@
 // `movil/instalador/`).  Como este fichero ya **no** es `mod.rs`, Rust lo
 // buscaría en `movil/instalador/`, así que cada hijo se declara con
 // `#[path]` apuntando al fichero hermano de `movil/`.
-// MEDIDO (2026-11-30): verificado con `rustc` que un `#[path]` en un fichero
+// MEASURED (2026-11-30): verificado con `rustc` que un `#[path]` en un fichero
 // que no es `mod.rs` se resuelve **relativo al directorio del fichero**
 // (`movil/auto_update.rs`), no a `movil/instalador/auto_update.rs`.
 #[path = "auto_update.rs"]
@@ -121,7 +121,7 @@ use crate::reparar_entorno::{Eslabon, Estado, Veredicto};
 
 /// Prefijo **persistente** de la instalación en Android.
 ///
-/// MEDIDO (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
+/// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
 /// el binario y el estado NO pueden vivir ahí.  `/data/adb` sobrevive a los
 /// reinicios y es el directorio que usa Magisk.
 pub const PREFIJO: &str = "/data/adb/megadaemon";
@@ -265,7 +265,7 @@ pub fn veredicto(eslabones: Vec<Eslabon>) -> Veredicto {
 
 /// ¿Estamos en un móvil (y no en un PC/sandbox)?
 ///
-/// MEDIDO (2026-11-21): `/data/adb` existe también en algunos sandboxes ⇒ NO
+/// MEASURED (2026-11-21): `/data/adb` existe también en algunos sandboxes ⇒ NO
 /// basta con eso para decir "esto es Android".  El shell miraba
 /// `/system/build.prop`, `getprop` y `uname`; aquí se hace lo mismo (más el
 /// propio target de compilación).
@@ -290,7 +290,7 @@ pub fn es_movil() -> bool {
 
 /// Huella de 16 hex de un secreto (la API key NUNCA se imprime).
 ///
-/// MEDIDO (2026-11-21): de las keys y URLs sólo se publica su `sha16` para
+/// MEASURED (2026-11-21): de las keys y URLs sólo se publica su `sha16` para
 /// poder compararlas sin filtrarlas.
 pub fn sha16(texto: &str) -> String {
     let h = crate::self_update::sha256_hex(texto.as_bytes());
@@ -333,7 +333,7 @@ pub fn url_de_fichero(ruta: &Path) -> Option<String> {
 
 /// La **URL vigente** del túnel.
 ///
-/// MEDIDO (2026-11-21): el watchdog la publicaba en
+/// MEASURED (2026-11-21): el watchdog la publicaba en
 /// `/data/local/tmp/megadaemon/tunnel.url`, pero el daemon (y la flota) leen
 /// `<state_dir>/tunnel.url` ⇒ el "quick" salía VACÍO.  Se miran los tres
 /// sitios y se gana el último que exista (el del daemon es la fuente de
@@ -355,7 +355,7 @@ pub fn url_vigente(cfg: &Config) -> Option<String> {
 
 /// Escribe una URL de forma **atómica**.
 ///
-/// MEDIDO: `channel::write_url_file` usa `fs::write` (trunca el destino) ⇒ si
+/// MEASURED: `channel::write_url_file` usa `fs::write` (trunca el destino) ⇒ si
 /// el móvil se queda sin batería en mitad, `tunnel.url` queda a medias y la
 /// flota cree que tiene una URL muerta.  Aquí se usa
 /// [`crate::util_fs::write_atomic`].
@@ -375,7 +375,7 @@ pub fn vaciar_url(ruta: &Path) -> Result<(), String> {
 ///
 /// Lee `/proc/net/tcp` y `/proc/net/tcp6` (CERO forks, CERO `ss`/`netstat`).
 ///
-/// MEDIDO: el shell usaba `grep -q ':2382 ' /proc/net/tcp`; aquí se parsea el
+/// MEASURED: el shell usaba `grep -q ':2382 ' /proc/net/tcp`; aquí se parsea el
 /// campo `st` (0A = LISTEN) para no contar conexiones establecerdas.
 pub fn puerto_escuchando(puerto: u16) -> bool {
     let hex = format!("{puerto:04X}");
@@ -405,7 +405,7 @@ pub fn puerto_escuchando(puerto: u16) -> bool {
 
 /// Los PIDs de **nuestros** ascendientes: NUNCA se matan.
 ///
-/// MEDIDO (2026-11-21): matar al padre deja el script a medias y puede tumbar
+/// MEASURED (2026-11-21): matar al padre deja el script a medias y puede tumbar
 /// la sesión de Termux.
 pub fn ancestros() -> Vec<i32> {
     let mut salida = Vec::new();
@@ -449,8 +449,8 @@ pub fn pids_con_aguja(aguja: &str) -> Vec<i32> {
 
 /// El PID del daemon (`megadaemon-core`), buscado por **nombre exacto**.
 ///
-/// MEDIDO (2026-11-21): el shell usaba `pgrep -x megadaemon-core`; con `-f`
-/// (subcadena) el propio comando de búsqueda se cuenta a sí mismo (MEDIDO
+/// MEASURED (2026-11-21): el shell usaba `pgrep -x megadaemon-core`; con `-f`
+/// (subcadena) el propio comando de búsqueda se cuenta a sí mismo (MEASURED
 /// 2026-11-28: el diagnóstico decía "1 supervisor" y ese "1" era su propio
 /// `grep`).
 pub fn pid_del_daemon() -> Option<i32> {
@@ -569,7 +569,7 @@ mod tests {
     // El entorno (`.env`): idempotente y sin duplicar
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-23): el shell hacía
+    /// MEASURED (2026-11-23): el shell hacía
     /// `grep -q 'MD_AUTO_UPDATE_INTERVAL_MIN' "$ENVF" || echo … >> "$ENVF"`
     /// ⇒ la clave se escribía **una** vez, pero el fichero crecía con cada
     /// clave y nunca se reordenaba.  Aquí la clave queda **una** vez y el
@@ -645,7 +645,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// MEDIDO (2026-11-30): un estado a medias deja el móvil sin daemon.  Si
+    /// MEASURED (2026-11-30): un estado a medias deja el móvil sin daemon.  Si
     /// la escritura atómica falla, el fichero ANTERIOR tiene que quedar
     /// intacto (ni truncado ni vacío).
     #[test]
@@ -690,7 +690,7 @@ mod tests {
     // Los puertos: `/proc/net/tcp`, sin forkar
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-30): el shell comprobaba los puertos con `curl` (un
+    /// MEASURED (2026-11-30): el shell comprobaba los puertos con `curl` (un
     /// fork por puerto y por comprobación) o con `grep` sobre `/proc/net/tcp`
     /// (otro fork).  Aquí se lee `/proc/net/tcp` **directlyamente**.
     #[test]
@@ -711,7 +711,7 @@ mod tests {
     // Los ascendientes: NUNCA se matan
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-21): matar al padre deja el script a medias y puede
+    /// MEASURED (2026-11-21): matar al padre deja el script a medias y puede
     /// tumbar la sesión de Termux.
     #[test]
     fn los_ancestros_nunca_se_matan() {
@@ -727,7 +727,7 @@ mod tests {
     // El inventario de procesos: cero forks
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-30): el barrido del shell forkeaba un `tr` por PID
+    /// MEASURED (2026-11-30): el barrido del shell forkeaba un `tr` por PID
     /// (849 forks por barrido) y tumbó el móvil.  El nativo lee `/proc` y ya.
     #[test]
     fn el_inventario_de_procesos_responde_sin_forkar() {

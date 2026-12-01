@@ -27,7 +27,7 @@
 //!   desde fuera no cabe).
 //! * El ensamblado usa una **lista explícita** de trozos: con un glob entran
 //!   ficheros de subidas anteriores y el ensamblado sale más largo que el
-//!   original (bug MEDIDO del script original, ya corregido en el shell).
+//!   original (bug MEASURED del script original, ya corregido en el shell).
 //! * `install_pending` usa `mv` y **nunca** `cp` sobre un binario en
 //!   ejecución ("Text file busy").
 //! * El secreto (la API key) se lee de un fichero **0600** y viaja en el
@@ -39,7 +39,7 @@ use crate::pc::{b64_encode, Canal, Movil, Salida};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Tamaño de un trozo (MEDIDO: 80 KiB ⇒ ~107 KB de base64 ⇒ cabe en 128 KB).
+/// Tamaño de un trozo (MEASURED: 80 KiB ⇒ ~107 KB de base64 ⇒ cabe en 128 KB).
 pub const TAM_TROZO: usize = 80 * 1024;
 
 /// Directorio de subida en el móvil (el del script original).
@@ -158,7 +158,7 @@ pub fn parsear_total_remoto(stdout: &str) -> Option<usize> {
 ///
 /// El plugin MCP devuelve el resultado **serializado dentro de
 /// `result.content[0].text`**, y según la versión también aparece en
-/// `result.structuredContent`. Se aceptan todas las formas (MEDIDO: el shell
+/// `result.structuredContent`. Se aceptan todas las formas (MEASURED: el shell
 /// tenía dos guiones distintos, uno para `root_exec` y otro para `md_mcp`).
 pub fn unwrap_stdout(v: &Value) -> Option<String> {
     let r = v.get("result")?;
@@ -506,7 +506,7 @@ pub fn install_one(
 
 /// ¿El daemon ha vuelto a escuchar en el puerto?
 ///
-/// MEDIDO (2026-11-22): el reinicio del S21 tarda ⇒ hay que **esperar**, no
+/// MEASURED (2026-11-22): el reinicio del S21 tarda ⇒ hay que **esperar**, no
 /// asumir. El puerto 9090 es `2382` en hexadecimal.
 pub fn puerto_escuchando(proc_net: &str, puerto: u16) -> bool {
     !crate::pc::recuperar_movil::puerto_libre(proc_net, puerto)
@@ -614,7 +614,7 @@ mod tests {
 
     #[test]
     fn el_comando_de_escritura_cabe_en_128_kb() {
-        // MEDIDO: Android limita cada ARGUMENTO a 128 KB (MAX_ARG_STRLEN).
+        // MEASURED: Android limita cada ARGUMENTO a 128 KB (MAX_ARG_STRLEN).
         let trozo = vec![0u8; TAM_TROZO];
         let cmd = comando_escribir_parte(DIR_SUBIDA, 0, &trozo);
         assert!(
@@ -637,7 +637,7 @@ mod tests {
     #[test]
     fn el_ensamblado_usa_lista_explicita_y_no_un_glob() {
         // Con un glob entran ficheros de subidas anteriores y el ensamblado
-        // sale más largo que el original (bug MEDIDO del script).
+        // sale más largo que el original (bug MEASURED del script).
         let nombres = vec!["parte_000".to_string(), "parte_001".to_string()];
         let cmd = comando_ensamblar(DIR_SUBIDA, "/data/local/tmp/x", &nombres);
         assert!(cmd.contains("cat parte_000 parte_001 > /data/local/tmp/x.new"));

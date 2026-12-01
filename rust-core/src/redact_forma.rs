@@ -1,6 +1,6 @@
 //! Redacción de credenciales **por FORMA** (no por nombre de campo).
 //!
-//! MEDIDO (2026-11-23): la política de redacción por **nombre** de campo
+//! MEASURED (2026-11-23): la política de redacción por **nombre** de campo
 //! (`api_key`, `Authorization`, `x-api-key`, `token`, `cookie`…) la tiene
 //! el crate compartido `megadaemon-redact` (`crates/redact/`), que es la
 //! fuente única para el shim, el payload de hooks y el del inyector.

@@ -917,7 +917,7 @@ const ULTIMO_RECURSO: &str =
 
 /// El estado del contexto del meta-agente, **ya resuelto**.
 ///
-/// MEDIDO (2026-11-28, patrón 6): el prompt **no** se escribe a mano aquí:
+/// MEASURED (2026-11-28, patrón 6): el prompt **no** se escribe a mano aquí:
 /// se le pide al módulo de contexto (`crate::contexto`) que lo arme.  Esta
 /// función sólo **traduce** lo que el bucle tiene (la tarea, los
 /// proveedores, la memoria de fallos) al modelo del contexto; el módulo
@@ -962,7 +962,7 @@ fn estado_de_contexto(
 /// Construye el prompt.  **Nunca** lleva API key, token ni secretos: sólo
 /// la tarea, la memoria de fallos y la lista de proveedores.
 ///
-/// MEDIDO (2026-11-28, patrón 6): el prompt sale de
+/// MEASURED (2026-11-28, patrón 6): el prompt sale de
 /// `crate::contexto::construir_contexto` (puro: sin red, sin disco, sin
 /// modelo) ⇒ los bloques son los canónicos (`[SISTEMA]`, `[REGLAS]`,
 /// `[MEMORIA]`, `[ENTRADA]`) y el prompt es **determinista** (mismo estado
@@ -1830,7 +1830,7 @@ mod tests {
 
     #[test]
     fn el_prompt_lo_arma_el_modulo_de_contexto() {
-        // MEDIDO (2026-11-28, patrón 6): el prompt del meta-agente sale de
+        // MEASURED (2026-11-28, patrón 6): el prompt del meta-agente sale de
         // `contexto::construir_contexto` => los bloques son los canónicos.
         let p = construir_prompt("la tarea", &[prov("seere", true)], &[]);
         assert!(p.contains("[SISTEMA]"), "{}", p);
@@ -1848,7 +1848,7 @@ mod tests {
 
     #[test]
     fn la_memoria_de_fallos_va_en_su_bloque() {
-        // MEDIDO (2026-11-28): la frase que el bucle usa ("YA fallo") se
+        // MEASURED (2026-11-28): la frase que el bucle usa ("YA fallo") se
         // mantiene: el bloque [MEMORIA] la lleva como cabecera.
         let fallos = vec!["tool ls: no such file".to_string()];
         let p = construir_prompt("la tarea", &[], &fallos);
@@ -1859,7 +1859,7 @@ mod tests {
 
     #[test]
     fn sin_fallos_no_hay_bloque_de_memoria() {
-        // MEDIDO (2026-11-28): no hay bloques de adorno: sin fallos, el
+        // MEASURED (2026-11-28): no hay bloques de adorno: sin fallos, el
         // bloque [MEMORIA] no aparece (igual que antes del cableado).
         let p = construir_prompt("la tarea", &[], &[]);
         assert!(!p.contains("[MEMORIA]"), "{}", p);
@@ -1870,7 +1870,7 @@ mod tests {
 
     #[test]
     fn el_prompt_es_determinista_byte_a_byte() {
-        // MEDIDO (2026-11-28): mismo estado => mismo prompt (el módulo de
+        // MEASURED (2026-11-28): mismo estado => mismo prompt (el módulo de
         // contexto no mete el reloj ni el azar).
         let a = construir_prompt("la tarea", &[prov("seere", true)], &["x".to_string()]);
         let b = construir_prompt("la tarea", &[prov("seere", true)], &["x".to_string()]);
@@ -1894,7 +1894,7 @@ mod tests {
 
     #[test]
     fn el_prompt_y_el_contexto_coinciden_byte_a_byte() {
-        // MEDIDO (2026-11-28): el prompt **es** el contexto (no hay dos
+        // MEASURED (2026-11-28): el prompt **es** el contexto (no hay dos
         // fuentes de verdad): se puede comparar con el prompt exacto que
         // arma `contexto::construir_contexto` sin red.
         let proveedores = [prov("seere", true)];

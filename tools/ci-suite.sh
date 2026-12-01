@@ -46,14 +46,14 @@ fi
 
 # `--lib --tests` y NO `--all-targets`: los *ejemplos* (`examples/`) no son
 # tests y compilarse como arnés de prueba sólo añade riesgo (LTO +
-# codegen-units=1) sin aportar cobertura.  MEDIDO el 2026-11-21: con
+# codegen-units=1) sin aportar cobertura.  MEASURED el 2026-11-21: con
 # `--all-targets` el job daba "rojo sin binario identificable" y con el
 # gate acotado a lib+tests la suite pasa.
 env -u MEGADAEMON_API_KEY -u MEGADAEMON_TOKEN -u SEERE_AUTH_TOKEN \
     cargo test $PERFIL --lib --tests --no-fail-fast >"$LOG" 2>&1
 RC=$?
 
-# MEDIDO el 2026-11-22: el runner tiene CARGO_TERM_COLOR=always => el log trae
+# MEASURED el 2026-11-22: el runner tiene CARGO_TERM_COLOR=always => el log trae
 # CÓDIGOS ANSI => los `grep '^error'` y los `awk '/^test result: FAILED/'` del
 # gate NO casaban NUNCA => el gate decía "la suite falló pero no se pudo
 # identificar el binario" **aunque los tests se hubieran ejecutado y fallado**
@@ -69,7 +69,7 @@ grep -E '^test result:' "$LOG" | sed 's/^/  /' | tail -60
 # Qué binarios de test han fallado.  Cargo imprime la línea "Running <algo>.rs"
 # justo antes del "test result:" de ese binario.
 #
-# MEDIDO el 2026-11-21: un binario que **muere** (SIGKILL/OOM) NO deja
+# MEASURED el 2026-11-21: un binario que **muere** (SIGKILL/OOM) NO deja
 # "test result: FAILED": cargo deja "error: test failed, but no test output" o
 # "error: signal: 9".  Con la busqueda antigua, la suite entera daba "rojo
 # sin binario identificable" y no se podia saber cual era.  Ahora tambien se
@@ -102,9 +102,9 @@ if [ -z "$FALLANOS" ]; then
         # SIEMPRE se publica el final del log: es lo único que se puede leer
         # sin permisos de admin (las anotaciones del check run).
         # Las anotaciones de GitHub son de UNA LINEA: los saltos de linea
-        # reales cortan el mensaje.  Se codifican como %0A (MEDIDO el
+        # reales cortan el mensaje.  Se codifican como %0A (MEASURED el
         # 2026-11-21: sin esto solo se leia la primera linea del log).
-        # MEDIDO el 2026-11-21: el log de cargo trae CODIGOS ANSI (\x1b[1m...)
+        # MEASURED el 2026-11-21: el log de cargo trae CODIGOS ANSI (\x1b[1m...)
         # => `grep '^error'` NO casa nunca con nada (por eso el job daba
         # "rojo sin binario identificable" sin decir cual era el error).
         # Y `sed` NO convierte separadores de linea: hay que hacerlo con
@@ -150,7 +150,7 @@ done
 for b in $FALLANOS; do
     if printf '%s\n' "$CONOCIDOS" | grep -qx "$b"; then
         echo "::warning::test $b: rojo CONOCIDO (auditoria adversarial: falla mientras el defecto exista)"
-        # MEDIDO el 2026-11-22: los rojos CONOCIDOS eran una CAJA NEGRA: el
+        # MEASURED el 2026-11-22: los rojos CONOCIDOS eran una CAJA NEGRA: el
         # gate sólo imprimia la salida de los inesperados => su dueño no podia
         # ver por que seguian fallando (ni comprobar si su fix los habia
         # arreglado).  Aqui se imprime tambien la salida de los conocidos

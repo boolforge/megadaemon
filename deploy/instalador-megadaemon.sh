@@ -123,7 +123,7 @@ sha16() { printf '%s' "$1" | sha256sum 2>/dev/null | cut -c1-16; }
 # --- detección de entorno ---------------------------------------------------
 es_android() {
   # OJO: /data/adb existe tambien en algunos sandboxes ⇒ NO basta con eso
-  # para decir "esto es Android" (MEDIDO el 2026-11-21: con la deteccion
+  # para decir "esto es Android" (MEASURED el 2026-11-21: con la deteccion
   # laxa el script creia estar en el movil y ejecutaba `su` en el PC).
   [ -n "${PREFIX:-}" ] && case "$PREFIX" in *com.termux*) return 0 ;; esac
   [ -f /system/build.prop ] && return 0
@@ -221,7 +221,7 @@ selftest() {
 }
 
 # --- token de GitHub en el movil (para publicar el canal al repo) ---------
-# MEDIDO el 2026-11-22: sin esto, el hostname del tunel rapido cambia en
+# MEASURED el 2026-11-22: sin esto, el hostname del tunel rapido cambia en
 # cada reinicio y la flota se queda ciega (el "quick" de channel.json
 # salia vacio).  Con un token de escritura en el repo, el movil publica
 # su URL viva en state/channel.json y la flota la lee siempre de ahi.
@@ -247,7 +247,7 @@ publicar_canal() {
     "$CURL" -fsSL -o "$PUB" "https://github.com/$REPO_SLUG/releases/latest/download/channel-publish-arm64" 2>/dev/null \
       && chmod 755 "$PUB" || { warn "  no pude bajar channel-publish"; return 1; }
   fi
-  # MEDIDO (2026-11-26): el token pasaba por `GITHUB_TOKEN=` pero el binario
+  # MEASURED (2026-11-26): el token pasaba por `GITHUB_TOKEN=` pero el binario
   # leia `MEGADAEMON_GITHUB_TOKEN` => la publicacion al repo fallaba siempre
   # ("no_github_token") y el `raw` del repo se quedaba con la URL VIEJA => el
   # sandbox no podia redescubrir el movil tras un cambio de tunel.  Ahora se
@@ -278,7 +278,7 @@ mis_ancestros() {
 inspeccionar_antigravity() {
   say "--- Antigravity: instalacion y procesos (INSPECCION, no se toca nada) ---"
   # -a: las lineas de comandos traen bytes no imprimibles y grep diria
-  # "binary file matches" sin listar nada (MEDIDO en el movil el 2026-11-22).
+  # "binary file matches" sin listar nada (MEASURED en el movil el 2026-11-22).
   AG="$(procs | grep -a -i "antigravity\|language_server\|liblanguage_server" || true)"
   if [ -n "$AG" ]; then
     printf '%s\n' "$AG" | head -20 | while read -r pid rss cmd; do
@@ -410,7 +410,7 @@ release_json=""
 # URL ESTABLE de GitHub: /releases/latest/download/<asset> redirige a la
 # ultima release.  No usa la API (que se agota por cuota de IP compartida)
 # y no depende de que exista un tag "latest" (NO existe: son v<sha>).
-# MEDIDO el 2026-11-21: responde 206 (binario) y 200 (.sha256).
+# MEASURED el 2026-11-21: responde 206 (binario) y 200 (.sha256).
 STABLE_ASSET="https://github.com/$REPO_SLUG/releases/latest/download/megadaemon-core-android-arm64"
 resolve_release() {
   [ -n "$CURL" ] || return 1
@@ -542,7 +542,7 @@ if [ -z "$release_json" ] && [ "$ASSET" = "$STABLE_ASSET" ]; then
 else
   [ -n "$release_json" ] && SA="$(printf '%s' "$release_json" | tr ',' '\n' | grep 'browser_download_url' | grep 'megadaemon-core-android-arm64.sha256"' | sed -n 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
 fi
-# MEDIDO el 2026-11-22 (revisión de W2, P0-3): la descarga del .sha256 era
+# MEASURED el 2026-11-22 (revisión de W2, P0-3): la descarga del .sha256 era
 # opcional y, si fallaba, se instalaba el binario SIN verificar (con un simple
 # aviso) => el móvil podía quedarse con un binario que nadie ha comprobado.
 # Ahora es FATAL: sin .sha256 no se instala nada.
@@ -556,7 +556,7 @@ GOT="$(sha256sum "$DL" | cut -d' ' -f1)"
 [ "$EXPECT" = "$GOT" ] || die "sha256 del release ($EXPECT) != el descargado ($GOT)"
 say "sha256 verificado: $GOT"
 # ¿es realmente un ELF aarch64?
-# MEDIDO el 2026-11-22 (revisión de W2, P0-2): la comprobación sólo corría si
+# MEASURED el 2026-11-22 (revisión de W2, P0-2): la comprobación sólo corría si
 # había `readelf` (que el móvil/Termux no tiene) => la puerta se saltaba en
 # silencio y, con el 404 de P0-1, se podía instalar un HTML de error como si
 # fuera el daemon.  Ahora se comprueba la CABECERA ELF directamente (magic
@@ -638,7 +638,7 @@ fi
 TURL="$(root 'cat /sdcard/megadaemon.url 2>/dev/null; cat /data/local/tmp/megadaemon/tunnel.url 2>/dev/null' | tr -d '\r\n' | grep -o 'https://[a-z0-9.-]*' | tail -1)"
 if [ -n "$TURL" ]; then
   say "URL vigente: $TURL (sha16 $(sha16 "$TURL"))"
-  # MEDIDO el 2026-11-21: el watchdog publicaba la URL en
+  # MEASURED el 2026-11-21: el watchdog publicaba la URL en
   # /data/local/tmp/megadaemon/tunnel.url, pero el daemon (y la flota)
   # leen <state_dir>/tunnel.url  =>  el "quick" salia VACIO y el enjambre
   # se quedaba ciego.  Se escribe en LOS DOS sitios.

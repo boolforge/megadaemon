@@ -760,7 +760,7 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
 
     // Zero-copy mmap (via the crate frontier; with fallback to Vec read if special proc/fs file)
     let owned_fallback: Vec<u8>;
-    // MEDIDO (2026-11-30): el `mmap` lo hace la FRONTERA
+    // MEASURED (2026-11-30): el `mmap` lo hace la FRONTERA
     // (`crate::sys::ficheros::Mapa`): el `unsafe` del `mmap` vive en la
     // frontera, no en este módulo de LÓGICA (que antes lo llevaba dentro).
     let mmap_holder: Option<crate::sys::ficheros::Mapa> = crate::sys::ficheros::Mapa::mapear(&file);
@@ -920,7 +920,7 @@ pub fn extract_archive_or_carve(
 
 // ---------------------------------------------------------------- tests
 //
-// MEDIDO (2026-11-28): este módulo tenía 759 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): este módulo tenía 759 líneas y **CERO** tests (uno de
 // los 46 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Los valores esperados salen del propio detector: son los literales que el
 // módulo escribe en el informe.

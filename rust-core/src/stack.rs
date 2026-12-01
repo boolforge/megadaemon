@@ -83,7 +83,7 @@ impl Entrada {
 
 /// **El stack del móvil, embebido.**
 ///
-/// MEDIDO (2026-11-25): el supervisor es el fichero CRÍTICO (es el que
+/// MEASURED (2026-11-25): el supervisor es el fichero CRÍTICO (es el que
 /// relanza el daemon, el túnel y la política de energía).  El keeper es su
 /// guardián.  Los scripts de Antigravity son los que lanzan las tareas.  Y
 /// la Web UI en disco es la que sirve el daemon si existe (si no, la
@@ -108,7 +108,7 @@ pub const STACK: &[Entrada] = &[
         contenido: include_str!("../../deploy/98-cloudflared.sh"),
     },
     Entrada {
-        // MEDIDO (2026-11-26): el watchdog del túnel estaba FUERA del stack
+        // MEASURED (2026-11-26): el watchdog del túnel estaba FUERA del stack
         // embebido ⇒ sólo lo instalaba el instalador manual ⇒ la
         // auto-actualización del daemon NUNCA lo refrescaba (y `98-cloudflared.sh`
         // lo lanza: sin él, "NO existe $WATCHDOG").  Con el watchdog en el
@@ -216,7 +216,7 @@ pub struct Informe {
     /// Ficheros **sobrantes** que se han borrado (copias `.bak` del
     /// supervisor en `service.d`).
     ///
-    /// MEDIDO 2026-11-28 (móvil): una copia `.bak-50k` del supervisor se
+    /// MEASURED 2026-11-28 (móvil): una copia `.bak-50k` del supervisor se
     /// quedó en `/data/adb/service.d/` ⇒ **Magisk la ejecutaba en cada
     /// arranque** ⇒ dos supervisores peleándose por el daemon y un túnel
     /// `mcp-legacy` relanzado en bucle (12 reinicios/15 min medidos).
@@ -279,7 +279,7 @@ pub fn escribir_atomico_bytes(destino: &Path, datos: &[u8], modo: u32) -> Result
 
 /// Escribe un fichero de forma ATÓMICA (`.tmp` + `rename`) y con permisos.
 ///
-/// MEDIDO: un `cp` directo deja el fichero a medias si el sistema se queda
+/// MEASURED: un `cp` directo deja el fichero a medias si el sistema se queda
 /// sin batería en mitad ⇒ el supervisor puede leer un shell truncated.
 pub fn escribir_atomico(destino: &Path, contenido: &str, modo: u32) -> Result<(), String> {
     if let Some(p) = destino.parent() {
@@ -348,7 +348,7 @@ fn nombres_de_servicio() -> Vec<String> {
 
 /// **Borra los sobrantes** del directorio de servicios de Magisk.
 ///
-/// MEDIDO 2026-11-28 (móvil): el `.bak` del supervisor (la copia de
+/// MEASURED 2026-11-28 (móvil): el `.bak` del supervisor (la copia de
 /// seguridad que se hace al actualizar) se quedaba **dentro** de
 /// `/data/adb/service.d/` ⇒ Magisk lo ejecutaba igual que al canónico
 /// (Magisk ejecuta todo lo ejecutable de ese directorio) ⇒ dos
@@ -438,7 +438,7 @@ pub const RUTA_SUPERVISOR_CANONICO: &str = "/data/adb/service.d/99-megadaemon.sh
 /// **Reinicia el supervisor** si su fichero en disco cambió, y se
 /// **queda con UN SOLO supervisor**.
 ///
-/// MEDIDO (2026-11-25, movil): el diagnóstico automático encontró DOS
+/// MEASURED (2026-11-25, movil): el diagnóstico automático encontró DOS
 /// supervisores vivos:
 ///
 /// ```text
@@ -458,7 +458,7 @@ pub const RUTA_SUPERVISOR_CANONICO: &str = "/data/adb/service.d/99-megadaemon.sh
 /// Patrón con corchetes: el propio comando no se mata a sí mismo.
 pub fn reiniciar_supervisor() -> bool {
     // Patrón con corchetes: el propio comando no se mata a sí mismo.
-    // MEDIDO: `pkill -f` con un patrón que aparece en la propia línea de
+    // MEASURED: `pkill -f` con un patrón que aparece en la propia línea de
     // comandos se suicida ⇒ por eso se usa el truco de los corchetes.
     let _ = std::process::Command::new("pkill")
         .args(["-9", "-f", "service.d/99-megadaemo[n].sh"])
@@ -467,7 +467,7 @@ pub fn reiniciar_supervisor() -> bool {
     let _ = std::process::Command::new("pkill")
         .args(["-9", "-f", "service.d/99-megadaemo[n].sh.bak"])
         .output();
-    // MEDIDO 2026-11-28 (móvil): matarlo NO basta.  El fichero `.bak*` se
+    // MEASURED 2026-11-28 (móvil): matarlo NO basta.  El fichero `.bak*` se
     // queda en `service.d/` ⇒ Magisk lo vuelve a ejecutar en el siguiente
     // arranque ⇒ el supervisor obsoleto vuelve y con él el túnel
     // `mcp-legacy` relanzado en bucle.  Ahora el fichero también se borra.
@@ -485,7 +485,7 @@ pub fn reiniciar_supervisor() -> bool {
 
 /// Borra las copias `.bak*` del supervisor en `service.d`.
 ///
-/// MEDIDO 2026-11-28 (móvil): Magisk ejecuta **todo** fichero ejecutable de
+/// MEASURED 2026-11-28 (móvil): Magisk ejecuta **todo** fichero ejecutable de
 /// `/data/adb/service.d/`, así que la "copia de seguridad" del supervisor
 /// (`99-megadaemon.sh.bak-50k`) era un **segundo supervisor** ⇒ bucle de
 /// reinicios del daemon y del túnel `mcp-legacy`.
@@ -523,14 +523,14 @@ pub struct SupervisorVivo {
 /// Estado COMPLETO de los supervisores: los canónicos, los que no lo son,
 /// y lo que **no se ha podido leer**.
 ///
-/// MEDIDO (2026-11-28, móvil real, build 4a51e82): el diagnóstico del daemon
+/// MEASURED (2026-11-28, móvil real, build 4a51e82): el diagnóstico del daemon
 /// decía `"supervisores": 0` mientras el instalador (shell, root, en el mismo
 /// móvil y en el mismo minuto) decía "4 supervisores vivos".  **Las dos
 /// cifras mentían**, y por motivos distintos:
 ///
 /// * El instalador cuenta con `grep -lsa '99-megadaemon.sh' /proc/[0-9]*/cmdline`
 ///   ⇒ **el comando se cuenta a SÍ MISMO**: su propio `cmdline` contiene el
-///   patrón, y el del envoltorio (`su -mm -c ...`) también.  MEDIDO (2026-11-28,
+///   patrón, y el del envoltorio (`su -mm -c ...`) también.  MEASURED (2026-11-28,
 ///   sandbox): con UN solo supervisor real, ese `grep | wc -l` devuelve **3**
 ///   (1 real + el `grep` + su envoltorio); en el móvil, con el envoltorio del
 ///   proveedor de Magisk encima, son **4** ⇒ el "4" del móvil eran CUATRO
@@ -603,7 +603,7 @@ fn elementos_cmdline(bytes: &[u8]) -> Vec<String> {
 
 /// ¿Es este elemento del `argv` la RUTA de un supervisor?
 ///
-/// MEDIDO (2026-11-28, móvil): tiene que ser una RUTA (con `/`) y **sin
+/// MEASURED (2026-11-28, móvil): tiene que ser una RUTA (con `/`) y **sin
 /// espacios**:
 ///
 /// * el comando que cuenta los supervisores (`grep -lsa 99-megadaemon.sh ...`)
@@ -622,7 +622,7 @@ fn es_ruta_de_supervisor(elemento: &str) -> bool {
 
 /// ¿Este `argv` es el del supervisor **CANÓNICO**?  (elemento a elemento)
 ///
-/// MEDIDO (2026-11-28): la copia `.bak-50k` tiene la ruta canónica como
+/// MEASURED (2026-11-28): la copia `.bak-50k` tiene la ruta canónica como
 /// PREFIJO ⇒ con una comparación por subcadena la copia PASABA por canónica
 /// (y el canónico de verdad no se relanzaba nunca).  Aquí se comparan los
 /// elementos del `argv` uno a uno, como hace el instalador (`grep -qx`).
@@ -700,7 +700,7 @@ pub fn estado_supervisores_en(raiz: &Path) -> EstadoSupervisores {
 
 /// ¿Cuántos supervisores hay vivos?  (canónicos + copias)
 ///
-/// MEDIDO (2026-11-28, móvil): antes contaba por SUBSTRING ⇒ contaba el
+/// MEASURED (2026-11-28, móvil): antes contaba por SUBSTRING ⇒ contaba el
 /// comando que cuenta (`grep -lsa 99-megadaemon.sh ...`) y las copias
 /// `.bak*` indistinguibles del canónico.  Ahora es el total real.
 pub fn numero_supervisores() -> usize {
@@ -714,7 +714,7 @@ pub fn numero_supervisores_en(raiz: &Path) -> usize {
 
 /// ¿Existe el proceso del supervisor **CANÓNICO**?
 ///
-/// MEDIDO (2026-11-28): antes cualquier copia `.bak*` hacía de canónico ⇒
+/// MEASURED (2026-11-28): antes cualquier copia `.bak*` hacía de canónico ⇒
 /// el canónico de verdad NO se relanzaba (el móvil se quedaba sin él).
 pub fn supervisor_vivo() -> bool {
     estado_supervisores().hay_canonico()
@@ -753,7 +753,7 @@ mod tests {
 
     /// Prefijo temporal **unico por hilo**, con su propio padre.
     ///
-    /// MEDIDO (2026-11-25, CI): los destinos `servicio/` caen en
+    /// MEASURED (2026-11-25, CI): los destinos `servicio/` caen en
     /// `<padre del prefijo>/service.d/`.  Con el prefijo directamente en
     /// /tmp, TODOS los hilos compartian `/tmp/service.d` => los tests se
     /// pisaban (uno escribia, otro veia el hash ya correcto y contaba 5 de
@@ -772,7 +772,7 @@ mod tests {
 
     // --- Los supervisores: el argv manda, no la subcadena ---------------
     //
-    // MEDIDO (2026-11-28, movil real, build 4a51e82): el diagnostico decia
+    // MEASURED (2026-11-28, movil real, build 4a51e82): el diagnostico decia
     // "supervisores: 0" y el instalador "4".  Las dos cifras eran
     // FALSOS POSITIVOS del comando que cuenta (su propio `cmdline` contiene
     // el patron) y ningun supervisor estaba vivo de verdad.
@@ -801,7 +801,7 @@ mod tests {
         dir
     }
 
-    /// MEDIDO (2026-11-28, movil): el argv real del supervisor es
+    /// MEASURED (2026-11-28, movil): el argv real del supervisor es
     /// `busybox\0sh\0/data/adb/service.d/99-megadaemon.sh\0` ⇒ el
     /// canónico se reconoce ELEMENTO A ELEMENTO.
     #[test]
@@ -827,7 +827,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MEDIDO (2026-11-28, movil): la copia `.bak-50k` tiene la ruta
+    /// MEASURED (2026-11-28, movil): la copia `.bak-50k` tiene la ruta
     /// canónica como PREFIJO ⇒ con subcadena pasaba por canónica y el
     /// canónico de verdad no se relanzaba nunca.
     #[test]
@@ -860,7 +860,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MEDIDO (2026-11-28, movil): el comando que cuenta los supervisores
+    /// MEASURED (2026-11-28, movil): el comando que cuenta los supervisores
     /// tiene el patron en SU PROPIO `cmdline` ⇒ se contaba a si mismo.  El
     /// diagnostico de las 11:50:38 (build 4a51e82) decia "1" y ese "1" era
     /// el `grep -lsa 99-megadaemon.sh ...` del instalador.
@@ -902,7 +902,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MEDIDO (2026-11-28, movil): `unwrap_or_default()` se tragaba el error
+    /// MEASURED (2026-11-28, movil): `unwrap_or_default()` se tragaba el error
     /// de lectura ⇒ "no se pudo leer" era INDISTINGUIBLE de "no hay".
     #[test]
     fn un_cmdline_ilegible_no_es_cero_supervisores() {
@@ -1012,7 +1012,7 @@ mod tests {
     /// lo LANZA (sin él, el túnel se queda sin vigilante y el móvil se queda
     /// inalcanzable cuando cloudflared muere).
     ///
-    /// MEDIDO (2026-11-26): estaba fuera del stack ⇒ la auto-actualización
+    /// MEASURED (2026-11-26): estaba fuera del stack ⇒ la auto-actualización
     /// del daemon nunca lo refrescaba.
     #[test]
     fn el_watchdog_del_tunel_esta_en_el_stack() {
@@ -1032,7 +1032,7 @@ mod tests {
 
     /// El supervisor embebido DEBE usar el prefijo persistente.
     ///
-    /// MEDIDO (2026-11-25): el bug REAL del móvil era un supervisor viejo
+    /// MEASURED (2026-11-25): el bug REAL del móvil era un supervisor viejo
     /// con `PREFIX=/data/local/tmp/megadaemon` ⇒ no encontraba el binario
     /// y no podía relanzar el daemon.  Este test es la red de seguridad.
     #[test]
@@ -1041,13 +1041,13 @@ mod tests {
             .iter()
             .find(|e| e.origen == "deploy/99-megadaemon.sh")
             .expect("el supervisor esta en el stack");
-        // MEDIDO (2026-11-25, CI): el assert buscar la subcadena
+        // MEASURED (2026-11-25, CI): el assert buscar la subcadena
         // "PREFIX=/data/local/tmp/megadaemon" saltaba porque el supervisor
         // tiene `LEGACY_PREFIX=/data/local/tmp/megadaemon` (que es
         // CORRECTO: es la ruta que se migra).  Se comprueba la linea
         // completa, al principio de linea.
         //
-        // MEDIDO (2026-11-25, CI run 46145859102): el commit fb07dab hizo
+        // MEASURED (2026-11-25, CI run 46145859102): el commit fb07dab hizo
         // CONFIGURABLE el prefijo => la linea pasa a ser
         //   PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
         // El test acepta LAS DOS formas (fija o configurable) pero sigue
@@ -1159,7 +1159,7 @@ mod tests {
 
     #[test]
     fn reconciliar_borra_las_copias_bak_del_service_d() {
-        // MEDIDO (2026-11-28, movil): el `.bak` del supervisor dentro de
+        // MEASURED (2026-11-28, movil): el `.bak` del supervisor dentro de
         // `service.d/` era un SEGUNDO supervisor (Magisk ejecuta todo lo
         // ejecutable de ahi) => bucle de reinicios y tunel mcp-legacy
         // relanzado sin parar.

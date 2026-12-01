@@ -1,6 +1,6 @@
 //! INTROSPECCIÓN DEL ENTORNO: qué permisos tiene REALMENTE este proceso.
 //!
-//! MEDIDO: el shell de Android NO tiene `su` fiable, ni `getcap`, ni
+//! MEASURED: el shell de Android NO tiene `su` fiable, ni `getcap`, ni
 //! `capsh`, ni `ping`, ni `curl`.  Todo esto se lee de `/proc` y `/sys`,
 //! que siempre existen.  Es la respuesta a "¿qué puede hacer este binario
 //! AQUÍ?".
@@ -16,7 +16,7 @@ use alloc::vec::Vec;
 
 /// Los nombres de las capacidades, EN ORDEN (bit 0 = CHOWN).
 ///
-/// MEDIDO (en el C): la tabla era un blob CONTIGUO y no un array de
+/// MEASURED (en el C): la tabla era un blob CONTIGUO y no un array de
 /// punteros, porque cada puntero costaba una relocalización de 24 B en
 /// `.rela.dyn` (el binario tiene que ser pequeño: va al móvil con un
 /// `cat`).  Aquí es un `&[&str]`, que en Rust es un puntero + longitud en
@@ -88,7 +88,7 @@ pub fn status_hex(clave: &str) -> Option<u64> {
 
 /// El valor hexadecimal de una clave en un TEXTO de `/proc/self/status`.
 ///
-/// MEDIDO (2026-12-01): el parser estaba metido dentro de `status_hex`, que
+/// MEASURED (2026-12-01): el parser estaba metido dentro de `status_hex`, que
 /// lee el fichero real ⇒ el banco no podía probarlo sin depender de la
 /// plataforma (en el runner del CI, que va en un contenedor SIN
 /// capacidades, `/proc/self/status` no tiene la línea `CapEff` y el test

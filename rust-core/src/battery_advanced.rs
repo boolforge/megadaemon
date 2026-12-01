@@ -112,7 +112,7 @@ pub const STATE_DIR_LEGADO: &str = "/data/local/tmp/megadaemon/state";
 
 /// Directorio de estado del daemon (state dir canónico).
 ///
-/// MEDIDO (2026-11-23): era `/data/local/tmp/megadaemon/state`, que en
+/// MEASURED (2026-11-23): era `/data/local/tmp/megadaemon/state`, que en
 /// Android se borra al reiniciar ⇒ la política de energía (y todo lo que
 /// el daemon guarda ahí) se perdía.  Ahora es el state dir canónico
 /// (`MEGADAEMON_STATE_DIR`, y en el móvil `/data/adb/megadaemon/state`).
@@ -1727,7 +1727,7 @@ use std::collections::BTreeMap;
 /// Umbrales de la política del dispositivo.
 ///
 /// Todos son configurables por entorno (para no tener que recompilar el
-/// daemon en el móvil).  Los valores por defecto son los MEDIDOS en este
+/// daemon en el móvil).  Los valores por defecto son los MEASURED en este
 /// SM-G998B, no los de otro móvil.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Thresholds {
@@ -1867,7 +1867,7 @@ impl PolicyClass {
 /// 4. `Normal` en caso contrario.
 /// ¿Está el móvil en modo de AHORRO (batería baja o temperatura alta)?
 ///
-/// MEDIDO (2026-11-25, móvil): la batería bajó al 14 % con el móvil
+/// MEASURED (2026-11-25, móvil): la batería bajó al 14 % con el móvil
 /// descargando mientras el daemon hacía un ciclo de instrumentación cada
 /// 60 s.  El trabajo discrecional es lo primero que debe caer, así que el
 /// daemon consulta esto para alargar sus ciclos.
@@ -1993,7 +1993,7 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
 
     // 3) Brillo: **la politica de energia NO lo toca**.
     //
-    // MEDIDO (2026-11-27, SM-G998B): recortar a 60 y luego restaurar producia
+    // MEASURED (2026-11-27, SM-G998B): recortar a 60 y luego restaurar producia
     // el serrucho 247 -> 60 -> 247 cada ~75 s, que es exactamente el "el
     // brillo se me cambia a random" que reporto el usuario.  El brillo es una
     // decision de USABILIDAD, no de energia: lo gobierna el modulo de brillo
@@ -2081,7 +2081,7 @@ pub fn read_device_state(root: &str) -> DeviceState {
         //   * >= 10000 -> milikelvin  (38100 = 38.1 C)
         //   * >= 100   -> decigrados  (381   = 38.1 C)  <-- el de este S21
         //   * <  100   -> centigrados (38    = 38 C)
-        // MEDIDO en este SM-G998B: battery/temp = 381 con la bateria a 38.1 C.
+        // MEASURED en este SM-G998B: battery/temp = 381 con la bateria a 38.1 C.
         st.battery_temp_c = Some(if v >= 10_000.0 {
             (v / 1000.0) as f32
         } else if v >= 100.0 {
@@ -2370,7 +2370,7 @@ mod device_tests {
         assert!(cmds
             .iter()
             .any(|c| c.contains("RUN_ANY_IN_BACKGROUND ignore")));
-        // MEDIDO 2026-11-27 (SM-G998B): la politica de energia recortaba el
+        // MEASURED 2026-11-27 (SM-G998B): la politica de energia recortaba el
         // brillo a 60 y lo restauraba (247 -> 60 -> 247 cada ~75 s).  Ahora
         // SOLO informa: el brillo es del modulo de brillo, que lo deja
         // 100% manual.

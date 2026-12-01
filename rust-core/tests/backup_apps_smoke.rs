@@ -36,7 +36,7 @@ fn phone() -> &'static FakePhone {
         // El `pm` real imprime la RUTA DE DISPOSITIVO (medido en el S21:
         // 'package:/data/app/~~abc==/com.x-y==/base.apk=com.x uid:10342') y
         // es el motor quien le antepone la raiz.  Este doble hacia lo mismo.
-        // MEDIDO (2026-11-23): imprimia la ruta ya prefijada con la raiz del
+        // MEASURED (2026-11-23): imprimia la ruta ya prefijada con la raiz del
         // doble => el motor la prefijaba otra vez y no encontraba nada
         // (contenedor vacio).
         let pm = r#"#!/bin/sh
@@ -310,7 +310,7 @@ fn el_manifiesto_lleva_el_sha256_de_cada_fichero() {
         .find(|e| e.path.ends_with("databases/app.db"))
         .expect("no está el fichero de datos");
     assert_eq!(e.sha256, sha256_hex(b"contenido-db-1"));
-    // MEDIDO (2026-11-23): el test afirmaba 13 y el contenido son 14 B.
+    // MEASURED (2026-11-23): el test afirmaba 13 y el contenido son 14 B.
     assert_eq!(e.size, 14);
     // La cabecera guarda el hash del manifiesto.
     let h = backup_apps::read_header(&out).unwrap();
@@ -796,7 +796,7 @@ fn list_los_contenedores() {
 // (`md-backup-crate`, el que compila para ARM64 con 400 MB de pico) NO los
 // incluye ⇒ ahí se saltan (`paridad_mcp` no está en su `default`).
 //
-// MEDIDO 2026-11-22: el crate delgado compilaba el test pero **fallaba** con
+// MEASURED 2026-11-22: el crate delgado compilaba el test pero **fallaba** con
 // `E0432: unresolved import megadaemon_core::mcp_ext` ⇒ el error era
 // real, no del código del backup.
 // ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 //!
 //! POR QUÉ ESTE MÓDULO EXISTE
 //! ---------------------------
-//! El binario forense se compila con `no_std` (MEDIDO: 5.464 B con
+//! El binario forense se compila con `no_std` (MEASURED: 5.464 B con
 //! `no_std`+`alloc` frente a 281.928 B con `std`; el gate del CI es de
 //! 100 KB).  Eso deja fuera `std::fs`, `std::io` y `std::time`.
 //!
@@ -23,7 +23,7 @@ use alloc::vec::Vec;
 
 /// Quita el salto de línea y los espacios del final.
 ///
-/// MEDIDO (en el C, 2026-11-27): `read_file` deja el `"\n"` y comparar
+/// MEASURED (en el C, 2026-11-27): `read_file` deja el `"\n"` y comparar
 /// `"up\n"` con `"up"` NO casa ⇒ ninguna interfaz de red contaba como
 /// "arriba".  Esta función es la corrección.
 pub fn trim(s: &str) -> &str {
@@ -95,7 +95,7 @@ pub fn existe(ruta: &str) -> bool {
 
 /// ¿Es esta URL un **túnel** válido?
 ///
-/// MEDIDO (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
+/// MEASURED (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
 /// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
 /// un túnel) y el doctor lo daba por BUENO.  El criterio es el mismo que
 /// usa el daemon (`autorreparacion::url_tunel_valida`): host

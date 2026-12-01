@@ -577,7 +577,7 @@ fn cmd_upload() -> Result<ExitCode, String> {
         _ => folder,
     };
     let workers = arg_usize("--workers", 3);
-    // 1 MiB por defecto (MEDIDO: la subida va a ~297,6 KiB/s ⇒ el trozo no
+    // 1 MiB por defecto (MEASURED: la subida va a ~297,6 KiB/s ⇒ el trozo no
     // es el cuello; 1 MiB son 16 peticiones por segmento de 16 MiB).
     let chunk_bytes = arg_u64("--chunk-bytes", backup_apps::UPLOAD_CHUNK_BYTES);
     let name = arg("--name").unwrap_or_else(|| {

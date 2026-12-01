@@ -34,7 +34,7 @@
 
 /// El desfase de la zona horaria local (segundos) para un instante UNIX.
 ///
-/// MEDIDO (2026-11-30): el log del shell salía en **hora local**
+/// MEASURED (2026-11-30): el log del shell salía en **hora local**
 /// (`date '+%Y-%m-%d %H:%M:%S'`) ⇒ hay que conservarlo: el diagnóstico
 /// lo compara con el `dmesg` y con las capturas del usuario.
 ///
@@ -59,7 +59,7 @@ pub fn offset_local(epoch: i64) -> i64 {
 ///
 /// El hijo queda en su propio grupo de procesos y **no** es hijo del
 /// supervisor ⇒ cuando el supervisor muere, el daemon y el túnel siguen
-/// vivos (MEDIDO 2026-11-23: el `setsid nohup` del shell hacía esto).
+/// vivos (MEASURED 2026-11-23: el `setsid nohup` del shell hacía esto).
 ///
 /// Es seguro: `setsid` sólo cambia la sesión y el grupo del proceso que
 /// llama; no toca la memoria ni puede fallar de forma fatal.

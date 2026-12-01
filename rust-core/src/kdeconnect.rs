@@ -1995,7 +1995,7 @@ fn read_packet(secure: &mut Secure, decoder: &mut FrameDecoder) -> Result<Vec<u8
     loop {
         let n = match secure.read(&mut buf) {
             Ok(n) => n,
-            // MEDIDO el 2026-11-21 (test `dos_nodos_hacen_ping_por_el_canal_
+            // MEASURED el 2026-11-21 (test `dos_nodos_hacen_ping_por_el_canal_
             // cifrado`): con un timeout de lectura configurado, Rust devuelve
             // `WouldBlock` (os error 11) cuando todavia no han llegado bytes.
             // Antes eso se traducía a un error y el test fallaba segun el
@@ -2629,7 +2629,7 @@ mod tests {
         // identidad cifrada → pin/pong) y el `md.request`.
         use std::net::TcpListener;
 
-        // MEDIDO (2026-11-26, CI): este test era **flaky** (fallaba a
+        // MEASURED (2026-11-26, CI): este test era **flaky** (fallaba a
         // veces en el CI y pasaba en local).  Dos causas:
         //   a) el directorio temporal dépendía SÓLO del PID ⇒ dos ejecuciones
         //      (o dos binarios de test a la vez) se pisaban el estado;
@@ -2681,7 +2681,7 @@ mod tests {
         let identity_b = id_b.to_identity("desktop", 0);
         let cfg = SessionConfig {
             framing: Some(Framing::LengthPrefixed),
-            // MEDIDO (2026-11-26, CI): 5 s era demasiado justo con la CI
+            // MEASURED (2026-11-26, CI): 5 s era demasiado justo con la CI
             // cargada (el test fallaba a veces).  El RTT medido sigue
             // teniendo que ser < 5 s (eso lo comprueba el assert de abajo).
             timeout: Duration::from_secs(20),

@@ -1,10 +1,10 @@
-# Rescate de un móvil con el Termux averiado — dossier MEDIDO
+# Rescate de un móvil con el Termux averiado — dossier MEASURED
 
 > Fecha: 2026-12-01 · Móvil: Samsung (Exynos 2100, Android, Magisk) · Nodo `samsung`
 > Fuentes: `megadaemon.log` (595.002 B), `megadaemon.state` (63 B), `megadaemon.url` (539 B)
 > y el **entero `/data/adb/megadaemon`** (7z partido en 2 partes, reensamblado y
 > extraído: 1.142 ficheros, 609 MB descomprimidos).
-> Todo lo de abajo está **MEDIDO** sobre esos ficheros, no deducido.
+> Todo lo de abajo está **MEASURED** sobre esos ficheros, no deducido.
 
 ---
 
@@ -52,14 +52,14 @@ por qué ser un móvil averiado.
 Códigos de salida: **0** todo verde · **1** avisos · **2** críticos ·
 **3** uso incorrecto.
 
-**Por qué recuperar (3) ANTES de instalar (4).** MEDIDO (2026-12-01): con el
+**Por qué recuperar (3) ANTES de instalar (4).** MEASURED (2026-12-01): con el
 orden viejo el instalador preguntaba por `/health` a un daemon que todavía
 no estaba vivo, así que el health-check fallaba por el motivo equivocado y el
 rescate no arreglaba el nudo real (el túnel muerto). Recuperando primero, el
 daemon ya responde cuando el instalador pregunta. Los canales se repiten en
 la fase 6, ya con lo nuevo instalado.
 
-**Por qué la salida sale EN VIVO.** MEDIDO (2026-12-01, móvil del jefe): el
+**Por qué la salida sale EN VIVO.** MEASURED (2026-12-01, móvil del jefe): el
 rescate "se quedaba pillado" en la fase de instalación. La causa era del
 propio script: la salida se **bufferizaba** hasta que el paso acababa, así
 que un paso de minutos (14 MB que descomprimir e instalar en un móvil
@@ -70,7 +70,7 @@ que corta lo que se cuelga en vez de dejar el rescate colgado para siempre.
 
 ---
 
-## 2. Los 8 defectos MEDIDOS del móvil
+## 2. Los 8 defectos MEASURED del móvil
 
 ### 2.1 El daemon se cuelga cada 10 minutos (no se cae)
 
@@ -146,7 +146,7 @@ telemetria: conexion no publicada: ...
 ```
 
 El cliente OAuth del proyecto es de tipo **WEB** ⇒ el flujo de *device code*
-responde `invalid_client` ("Invalid client type.", MEDIDO el 2026-11-30): la
+responde `invalid_client` ("Invalid client type.", MEASURED el 2026-11-30): la
 renovación es **manual** (el jefe approves en el navegador y pega el código).
 
 ### 2.7 `.gh_token` no es un token
@@ -178,7 +178,7 @@ Además, `state/auto_update.log` termina en `instalado d71bb5e` pero
 
 ### 2.9 El forense miraba en la ruta equivocada (falsos negativos)
 
-MEDIDO (2026-12-01, móvil del jefe, con `mddoctor` en el móvil): el forense
+MEASURED (2026-12-01, móvil del jefe, con `mddoctor` en el móvil): el forense
 resolvía sus rutas por defecto a sitios donde el daemon **no está**:
 
 | lo que buscaba | lo que buscaba de verdad | lo que hay |
@@ -199,7 +199,7 @@ crate Rust): la env var manda; si no, se resuelve el primer sitio que
 
 ### 2.10 `repair --apply` mataba un daemon sano
 
-MEDIDO (2026-12-01, móvil del jefe): `mddoctor repair --apply` terminó el
+MEASURED (2026-12-01, móvil del jefe): `mddoctor repair --apply` terminó el
 daemon **aunque el doctor dijera "daemon: vivo" y `/health` 200**. Eso no es
 reparar, es reiniciar: en un móvil saturado (load1=28, 51 °C) tira el stack
 abajo un momento, y el daemon que vuelve puede ser el cuelgado otra vez.
@@ -326,7 +326,7 @@ Y dos bugs del propio comando, cazados por el banco y la prueba end-to-end:
 
 ### 9.1 El shim: el stack presente en CUALQUIER entorno
 
-MEDIDO: el stack vive en `/data/adb/megadaemon` (Magisk, root) y **ese
+MEASURED: el stack vive en `/data/adb/megadaemon` (Magisk, root) y **ese
 directorio no está en el PATH de ningún entorno de app**: ni en el de
 Antigravity (`/data/user/0/com.agy/files/runtime/bin`), ni en el de Termux,
 ni en el de ninguna otra. "Tener Antigravity" y "tener el móvil" eran, de
@@ -362,7 +362,7 @@ jefe) y también a un fichero.
 ### 9.3 El token de Google: refrescado, guardado y publicado
 
 * **Refrescado**: se pregunta a `oauth2.googleapis.com/token` de verdad.
-* **Guardado bien**: MEDIDO, la respuesta de Google traía un `refresh_token`
+* **Guardado bien**: MEASURED, la respuesta de Google traía un `refresh_token`
   **nuevo** y el script lo **tiraba**. Si Google rota ese token, el fichero
   se quedaba con uno muerto y el siguiente refresco volvía a fallar. Ahora
   se guarda **atómicamente** (fichero nuevo + `mv`, `0600`, copia `.bak`).
@@ -394,7 +394,7 @@ cosas que antes exigían un terminal:
 | El mantenimiento | `GET/POST /api/mantenimiento` | Las 10 acciones del plano de control. |
 | Las credenciales | `GET/POST /api/credenciales` | Estado, autorización de Drive (PKCE) y PAT de GitHub. |
 
-**MEDIDO (2026-12-01), el bug que lo impedía**: esas cinco rutas
+**MEASURED (2026-12-01), el bug que lo impedía**: esas cinco rutas
 (`/api/reparar`, `/api/autorreparar`, `/api/mantenimiento`,
 `/api/credenciales`, `/api/rescate`) estaban **sólo en el router GET** del
 cockpit. Un `POST` caía en el `404` final ⇒ el plano de control era
@@ -417,7 +417,7 @@ el fichero bueno se conserva intacto.
 
 ### 9.6 La Web UI deja de ser un caos
 
-MEDIDO (2026-12-01) sobre `web/cockpit_v2.html`:
+MEASURED (2026-12-01) sobre `web/cockpit_v2.html`:
 
 * La barra inferior tenía **19 pestañas y una DUPLICADA** ("Antigravity",
   dos botones con el mismo `id` y el mismo `data-view`): en un móvil de 6"

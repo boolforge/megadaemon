@@ -31,7 +31,7 @@
 //! `no-medido` y el veredicto lo dice. Un `PASS` sin cobertura no vale.
 //!
 //! ---------------------------------------------------------------------------
-//! MEDIDO el 2026-11-22 en el SM-G998B (Kitsune Mask 27.2, Zygisk on)
+//! MEASURED el 2026-11-22 en el SM-G998B (Kitsune Mask 27.2, Zygisk on)
 //! ---------------------------------------------------------------------------
 //!
 //! * `ro.debuggable=0`, `ro.build.tags=release-keys`, `ro.build.type=user`

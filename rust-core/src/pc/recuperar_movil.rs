@@ -23,7 +23,7 @@
 //! LO QUE NO SE PUEDE PORTAR (y por qué)
 //! -------------------------------------
 //! * La descarga de la release (`curl`/`wget` del móvil): el móvil no tiene
-//!   `wget` de `toybox` (MEDIDO 2026-11-25: "toybox: Unknown command
+//!   `wget` de `toybox` (MEASURED 2026-11-25: "toybox: Unknown command
 //!   wget") y el daemon nativo no trae un cliente HTTP de *descarga a
 //!   fichero* exportado. Aquí se deja el **hueco** como función de
 //!   inyección ([`Descarga`]) para que el root la enchufe al `http_transfer`
@@ -36,7 +36,7 @@ use std::path::{Path, PathBuf};
 
 /// Puerto por defecto del cockpit.
 ///
-/// MEDIDO (2026-11-25, móvil): el daemon **NO** sirve en el 3000. El
+/// MEASURED (2026-11-25, móvil): el daemon **NO** sirve en el 3000. El
 /// supervisor (deploy/99-megadaemon.sh) lo arranca con `cockpit $PORT`, y su
 /// PORT por defecto es **9090**. Con 3000 el script arrancaba un daemon que
 /// nadie escuchaba y daba por muerto un cockpit que estaba vivo.
@@ -44,7 +44,7 @@ pub const PUERTO_COCKPIT_POR_DEFECTO: u16 = 9090;
 
 /// Prefijo persistente canónico.
 ///
-/// MEDIDO (2026-11-25, móvil, log del supervisor): el supervisor instalado
+/// MEASURED (2026-11-25, móvil, log del supervisor): el supervisor instalado
 /// era una versión ANTIGUA cuyo PREFIX era la ruta VOLÁTIL
 /// (`/data/local/tmp/megadaemon`); el binario canónico vive en
 /// `/data/adb/megadaemon` ⇒ el supervisor no lo encontraba y NO PODÍA
@@ -74,7 +74,7 @@ pub const REPO_RAW: &str = "https://raw.githubusercontent.com/boolforge/megadaem
 /// case "$p" in ''|*[!0-9]*) ;; *) PORT="$p";; esac
 /// ```
 ///
-/// MEDIDO: se coge **sólo la primera** línea que casa, se quitan los `\r` y
+/// MEASURED: se coge **sólo la primera** línea que casa, se quitan los `\r` y
 /// las comillas, y si el valor **no** es puramente numérico se conserva el
 /// defecto (no se inventa un puerto).
 pub fn puerto_del_env(contenido: &str) -> u16 {
@@ -145,7 +145,7 @@ pub fn daemon_vivo(proc_root: &Path) -> Option<i32> {
 
 /// El Language Server instrumentado (`libloader.so`) vivo, si lo hay.
 ///
-/// MEDIDO (2026-11-25, móvil): la app RE-EXTRAE `files/runtime/` en CADA
+/// MEASURED (2026-11-25, móvil): la app RE-EXTRAE `files/runtime/` en CADA
 /// arranque ⇒ el `.so` parcheado se pierde. Lo que funciona es MATAR el LS
 /// **después** de que el daemon re-aplique el parche: la app lo relanza en
 /// ~1 s y el LS nuevo carga el `.so` ya parcheado.
@@ -182,7 +182,7 @@ pub fn arranque_epoch(stat: &str, btime: u64) -> Option<u64> {
 
 /// ¿El daemon corre el binario que hay ahora en disco?
 ///
-/// MEDIDO (2026-11-25, 23:19, móvil): `readlink /proc/<pid>/exe` **NO**
+/// MEASURED (2026-11-25, 23:19, móvil): `readlink /proc/<pid>/exe` **NO**
 /// marca `(deleted)` cuando el binario se SUSTITUYE sobrescribiendo el
 /// fichero en el sitio (mismo inode): el proceso sigue ejecutando el código
 /// VIEJO en memoria mientras el symlink apunta al binario nuevo. El script
@@ -326,7 +326,7 @@ pub enum Supervisor {
 /// Instala el supervisor de Magisk, con la copia de seguridad FUERA de
 /// `service.d`.
 ///
-/// MEDIDO (2026-11-28, móvil): la copia de seguridad **no** puede quedar
+/// MEASURED (2026-11-28, móvil): la copia de seguridad **no** puede quedar
 /// dentro de `service.d/`: Magisk ejecuta TODO lo ejecutable de ese
 /// directorio ⇒ el `.bak` era un SEGUNDO supervisor (medido:
 /// `99-megadaemon.sh.bak-50k` junto al canónico) ⇒ dos supervisores
@@ -365,7 +365,7 @@ pub fn instalar_supervisor(
 
 /// Limpia las copias de seguridad que quedaron dentro de `service.d`.
 ///
-/// MEDIDO (2026-11-28): Magisk ejecuta TODO lo ejecutable de `service.d` ⇒
+/// MEASURED (2026-11-28): Magisk ejecuta TODO lo ejecutable de `service.d` ⇒
 /// un `99-megadaemon.sh.bak-50k` es un SEGUNDO supervisor. Hay que borrarlos.
 pub fn limpiar_backups_en_service_d(service_d: &Path, nombre: &str) -> usize {
     let Ok(entradas) = std::fs::read_dir(service_d) else {
@@ -506,7 +506,7 @@ pub fn hay_que_reiniciar_daemon(e: &Entorno, proc_root: &Path) -> bool {
 
 /// La URL del túnel **responde**.
 ///
-/// MEDIDO (2026-11-25, móvil): 200/401/403/502/503 significan «vivo» (el
+/// MEASURED (2026-11-25, móvil): 200/401/403/502/503 significan «vivo» (el
 /// 401/403 es la credencial, no la muerte). `000` es DNS caído.
 pub fn codigo_sano(code: u16) -> bool {
     matches!(code, 200 | 401 | 403 | 502 | 503)
@@ -685,7 +685,7 @@ pub fn comandos_reparar_entorno(
 
 /// Comandos root para **arrancar el daemon** en el móvil.
 ///
-/// MEDIDO (2026-11-22): la forma que SOBREVIVE en Android es
+/// MEASURED (2026-11-22): la forma que SOBREVIVE en Android es
 /// `cd dir && nohup sh -c ... &` (no `setsid`, que no existe en el shell del
 /// móvil).
 pub fn comandos_arrancar_daemon(prefijo: &Path, bin: &Path, puerto: u16) -> Vec<String> {
@@ -712,7 +712,7 @@ pub fn comandos_levantar_tunel(prefijo: &Path, puerto: u16) -> Vec<String> {
 
 /// Descarga de ficheros al móvil (inyectable: el móvil no tiene `wget`).
 ///
-/// MEDIDO (2026-11-25, móvil): `toybox wget` **NO EXISTE** en este móvil
+/// MEASURED (2026-11-25, móvil): `toybox wget` **NO EXISTE** en este móvil
 /// ("toybox: Unknown command wget"). El shell tenía que probar curl, wget y
 /// `toybox wget`. Aquí la descarga se **inyecta**, para que el root la
 /// enchufe al `http_transfer` que ya existe en la lib.
@@ -868,7 +868,7 @@ mod tests {
 
     #[test]
     fn el_daemon_que_usa_el_binario_viejo_se_detecta_por_el_mtime() {
-        // Caso MEDIDO (2026-11-25): el binario en disco es más nuevo que el
+        // Caso MEASURED (2026-11-25): el binario en disco es más nuevo que el
         // arranque => el proceso corre el código VIEJO.
         assert!(!daemon_usa_binario_nuevo(
             "/data/adb/megadaemon/megadaemon-core",
@@ -957,7 +957,7 @@ mod tests {
         let estado = raiz.join("state");
         std::fs::create_dir_all(&service_d).unwrap();
         std::fs::create_dir_all(&estado).unwrap();
-        // El supervisor VOLÁTIL (el bug MEDIDO del 2026-11-25) NO se instala.
+        // El supervisor VOLÁTIL (el bug MEASURED del 2026-11-25) NO se instala.
         let malo = "#!/system/bin/sh\nPREFIX=/data/local/tmp/megadaemon\n";
         assert_eq!(
             instalar_supervisor(&service_d, &estado.join("bak.sh"), "99-megadaemon.sh", malo),
@@ -991,7 +991,7 @@ mod tests {
 
     #[test]
     fn los_backups_del_supervisor_se_borran_de_service_d() {
-        // MEDIDO (2026-11-28): Magisk ejecuta TODO lo ejecutable de
+        // MEASURED (2026-11-28): Magisk ejecuta TODO lo ejecutable de
         // service.d => un .bak es un SEGUNDO supervisor.
         let raiz = temporal("bak");
         let service_d = raiz.join("service.d");

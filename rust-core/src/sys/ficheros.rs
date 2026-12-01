@@ -447,7 +447,7 @@ mod pruebas {
 
 /// Un fichero mapeado en memoria, de **SOLO LECTURA**.
 ///
-/// MEDIDO (2026-11-30): se implementa con `libc::mmap` y NO con el crate
+/// MEASURED (2026-11-30): se implementa con `libc::mmap` y NO con el crate
 /// `memmap2`, por dos razones medidas:
 /// * el **banco de tipos** (`tools/banco-tipos.sh`) compila este fichero
 ///   con `rustc --emit=metadata` y SIN cargo: sólo tiene el rlib de `libc`,

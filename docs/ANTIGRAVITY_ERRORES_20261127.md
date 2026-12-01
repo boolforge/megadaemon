@@ -1,4 +1,4 @@
-# Antigravity: los 4 errores de la captura del 2026-11-27 (MEDIDO)
+# Antigravity: los 4 errores de la captura del 2026-11-27 (MEASURED)
 
 Todo lo de aquí está **medido**, no supuesto.  Cada afirmación lleva su
 `fichero:línea` o su comando.  Lo que **no** se pudo medir en el sandbox
@@ -81,7 +81,7 @@ rechazado es el 8080** (el del LLM local), y ahora es el **8081**.
 
 ## 2. La UI: por qué la de ellos no vale y la nuestra sí
 
-**MEDIDO**: `web/cockpit_antigravity.html` ya existía en el repo pero
+**MEASURED**: `web/cockpit_antigravity.html` ya existía en el repo pero
 **no lo servía nadie** (`cockpit_server.rs` sólo embebía
 `cockpit_template.html`, `cockpit_v2.html` y `webui_v2.css`) ⇒ era una
 página **muerta**.  Y el "streaming" que sí había (`gemini_a_sse`) hacia la

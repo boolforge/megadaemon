@@ -1,6 +1,6 @@
 # La frontera de `unsafe` del crate Rust — auditoría y manual de migración
 
-> MEDIDO el 2026-11-30 sobre `main` (5491768) + este turno
+> MEASURED el 2026-11-30 sobre `main` (5491768) + este turno
 > (`agent/inject-frontera-2026-11-30`).
 > Todo lo de aquí son **cifras medidas sobre el código**, no opiniones.
 
@@ -32,7 +32,7 @@ Las cifras de la derecha están medidas con `tools/unsafe_gate.py` (que cuenta
 sobre **código**, sin comentarios — ver §5.1). Un "punto" = un bloque
 `unsafe {}` + un `unsafe fn` + un `unsafe impl`.
 
-| métrica | antes de la frontera | ahora (MEDIDO) |
+| métrica | antes de la frontera | ahora (MEASURED) |
 |---|---|---|
 | puntos de `unsafe` en `rust-core/src` | **121** | **63** (60 bloques + 3 `unsafe fn`) |
 | bloques `unsafe {}` en `rust-core/src` | **81** | **60**, todos en fronteras |
@@ -97,7 +97,7 @@ Tres cambios, en orden de valor:
 2. **La carga pasa a `crate::sys::DynLib`** (`libloading`): fuera el
    `dlopen`/`dlsym` a mano, fuera el `dlclose` manual (lo hace el `Drop` de
    `DynLib`) y fuera el `transmute` genérico.
-3. **El trait sellado `Simbolo` se RETIRÓ** (decisión del root, MEDIDO):
+3. **El trait sellado `Simbolo` se RETIRÓ** (decisión del root, MEASURED):
    los alias `type FnX = extern "C" fn(...)` son **estructurales**, así que
    dos firmas idénticas son **el mismo tipo** ⇒ implementar el trait dos
    veces para la misma firma es **E0119** (error de compilación, no de
@@ -149,7 +149,7 @@ let f: MiFirma = lib.get("mi_simbolo").ok()?;   // `get` comprueba el TAMAÑO
 
 `DynLib::get_opaco` devuelve la dirección **sin convertir** (para el caso de
 que la tabla de firmas viva en otro crate).  `libloading` exige **NUL final**
-en el nombre: por eso la frontera normaliza la cadena (MEDIDO: sin el NUL,
+en el nombre: por eso la frontera normaliza la cadena (MEASURED: sin el NUL,
 `get`/`has_symbol`/`get_opaco` no encontraban **ningún** símbolo y el fallo
 era silencioso).
 
@@ -218,7 +218,7 @@ No necesita `cargo`: es un chequeo estático sobre el texto, en 4 segundos
 (como el gate de tipos `tools/banco-tipos.sh` del root). Vive en el job
 `sintaxis` del CI, junto con los otros cuatro ratchets.
 
-### 5.1 El bug del `strip_comments` (MEDIDO 2026-11-30) — el ratchet era más flojo de lo que parecía
+### 5.1 El bug del `strip_comments` (MEASURED 2026-11-30) — el ratchet era más flojo de lo que parecía
 
 El gate eliminaba los comentarios con el patrón `//.*$` **sin `re.M`**.
 Sin `re.M`, `.*$` sólo puede casar en la **última línea** del fichero ⇒
@@ -264,12 +264,12 @@ línea y el ratchet sigue valiendo.
 
 Además, fuera del alcance de la frontera pero pendiente de la directiva:
 
-| # | Qué | Dónde | MEDIDO |
+| # | Qué | Dónde | MEASURED |
 |---|---|---|---|
 | 8 | `unwrap()` en producción | `rust-core/src` | **297** (los otros 1815 son de tests) |
 
 `tools/measure_prod_risk.py` los cuenta fichero a fichero (producción vs
-tests) para poder atacarlos por orden de riesgo.  MEDIDO 2026-11-30 (con el
+tests) para poder atacarlos por orden de riesgo.  MEASURED 2026-11-30 (con el
 script ya arrancando, y separando bien los tests de integración):
 
 | fichero | `unwrap` en producción |

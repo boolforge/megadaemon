@@ -6,7 +6,7 @@
 # ejecutar una ORDEN EN UNA CADENA (`eval` / `sh -c`), y que el paquete
 # autocontenido (el que lleva todo dentro) instala SIN RED.
 #
-# Por qué importa: MEDIDO (2026-11-29 y 2026-11-30, móvil) que en el
+# Por qué importa: MEASURED (2026-11-29 y 2026-11-30, móvil) que en el
 # teléfono NINGUNO de los dos mecanismos respondía:
 #   * 2026-11-29: las órdenes que pasaban por `sh -c` fallaban (`df` vacío,
 #     `cp` que no copiaba, `tar` que no extraía);
@@ -20,7 +20,7 @@
 # FIDELIDAD: cada caso de esta serie falla con el código de antes del arreglo
 # (el que iba todo por `r`).  Eso es lo que los hace útiles.
 #
-# MEDIDO/NO MEDIDO: MEDIDO en el laboratorio falso del banco (2026-11-30).
+# MEASURED/NOT MEASURED: MEASURED en el laboratorio falso del banco (2026-11-30).
 # ===========================================================================
 
 # --- H01 ---------------------------------------------------------------------
@@ -90,7 +90,7 @@ caso_h_04_no_hay_rollback_del_binario_nuevo() {
 # --- H05 ---------------------------------------------------------------------
 # Qué prueba: si la versión instalada NO es la del release, el instalador
 #            ACTUALIZA aunque el túnel responda (y sin tocar el túnel).
-# Por qué importa: MEDIDO (2026-11-30, móvil) el atajo de idempotencia viejo
+# Por qué importa: MEASURED (2026-11-30, móvil) el atajo de idempotencia viejo
 #            (binario + túnel vivo) IMPEDÍA la actualización: el móvil se
 #            quedaba en la versión anterior para siempre.  Es justo lo que
 #            le pasó al jefe en la 6ª vuelta (binario viejo, túnel vivo).
@@ -119,7 +119,7 @@ caso_h_05_version_antigua_se_actualiza_aunque_el_tunel_responda() {
 #            el bundle y su sha256).  Con cualquiera de los tres caído, el
 #            móvil se queda sin daemon.  Con el autocontenido: UNA descarga
 #            y CERO red después.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-30 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-30 (laboratorio falso del banco).
 caso_h_06_el_autocontenido_instala_sin_red() {
   local D="$L/h6"
   rm -rf "$D"; mkdir -p "$D"
@@ -187,7 +187,7 @@ caso_h_06_el_autocontenido_instala_sin_red() {
 #            orden con su redireccion, dentro de una funcion con la salida
 #            redirigida).  Si midiera otra forma, elegiria un mecanismo que
 #            luego no sirve y el movil se quedaria sin datos (tunel, informe).
-# Por qué importa: MEDIDO (2026-11-30, movil) la sonda de antes decia
+# Por qué importa: MEASURED (2026-11-30, movil) la sonda de antes decia
 #            "eval funciona" (por la forma con `&& cat`) mientras que `r`
 #            (forma de una sola orden) NO funcionaba: el mecanismo elegido era el
 #            equivocado.  Aqui se simula justo ese `sh`.
@@ -213,7 +213,7 @@ caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
 # --- H08 ---------------------------------------------------------------------
 # Qué prueba: el instalador MATA los `tr` COLGADOS que dejaron las versiones
 #            viejas del stack.
-# Por qué importa: MEDIDO (2026-11-30, movil): esas versiones leian el
+# Por qué importa: MEASURED (2026-11-30, movil): esas versiones leian el
 # cmdline de LOS 849 procesos con un `tr` POR CADA UNO, y lo hacian 4 scripts
 # cada 60 s => la cola de `tr` se acumulo (2 procesos con 3 h de CPU cada
 # uno) => load1=26 y el daemon NO arrancaba (el verificador daba 5 FALLA).
@@ -257,7 +257,7 @@ caso_h_08_mata_los_tr_colgados() {
 # --- H09 ---------------------------------------------------------------------
 # Qué prueba: el diagnóstico del daemon NUNCA se pasa por argv a una orden
 #            externa: va SIEMPRE por un fichero.
-# Por qué importa: MEDIDO (2026-11-30, móvil) que el `printf '%s' "$_djson"`
+# Por qué importa: MEASURED (2026-11-30, móvil) que el `printf '%s' "$_djson"`
 #            devolvía "Argument list too long" (E2BIG: el ARG_MAX de ese móvil
 #            es ~64 KB y el diagnóstico pesa ~61 KB) => las TRES comprobaciones
 #            del diagnóstico salían "sin datos" y el veredicto mentía.

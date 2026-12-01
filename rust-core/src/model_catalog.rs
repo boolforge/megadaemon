@@ -1,6 +1,6 @@
 //! Catálogo **POR MODELO**: formateador de tools y umbral de compactación.
 //!
-//! MEDIDO (2026-11-28, `docs/RE_DEVIN_CLI_RUST.md` §3): en el CLI de
+//! MEASURED (2026-11-28, `docs/RE_DEVIN_CLI_RUST.md` §3): en el CLI de
 //! referencia los **umbrales de compactación** y el **`tool_formatter_type`**
 //! son **POR MODELO**, no globales: el formateador decide cómo se le
 //! mandan las tools a ese modelo y el umbral cuándo se compacta su
@@ -68,7 +68,7 @@ pub struct PerfilModelo {
 
 /// Umbral de compactación por defecto.
 ///
-/// MEDIDO (2026-11-27, móvil): `pollinations-free` (API clásica, sin key)
+/// MEASURED (2026-11-27, móvil): `pollinations-free` (API clásica, sin key)
 /// acepta **16.000 caracteres** contando mensajes **y** tools, y el
 /// presupuesto de la cascada son 12.000 (`providers::PROMPT_MAX_CHARS`):
 /// es el número que cabe en el proveedor **más estricto** ⇒ es el umbral
@@ -77,7 +77,7 @@ pub const UMBRAL_POR_DEFECTO: usize = 12_000;
 
 /// Tabla de umbrales por familia de modelo.
 ///
-/// MEDIDO: el valor por defecto es el de arriba (12.000).  Las familias
+/// MEASURED: el valor por defecto es el de arriba (12.000).  Las familias
 /// **offline** usan la mitad porque el motor local (SEERE, GBNF) trabaja
 /// con una ventana mucho más pequeña que un modelo de nube: mandar 12.000
 /// caracteres al motor local es gastar contexto sin que lo entienda.
@@ -93,7 +93,7 @@ const UMBRALES: &[(&str, usize)] = &[
 
 /// La familia de un modelo (por prefijo del nombre).
 ///
-/// MEDIDO (catálogo de proveedores): los modelos que usa MegaDaemon se
+/// MEASURED (catálogo de proveedores): los modelos que usa MegaDaemon se
 /// agrupan por prefijo (`gemini-*`, `claude-*`, `qwen*`, `llama*`…).
 pub fn familia(modelo: &str) -> String {
     let m = modelo.trim().to_ascii_lowercase();
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn la_api_manda_en_el_formateador() {
-        // MEDIDO (2026-11-28): con el endpoint OpenAI-compat, Google
+        // MEASURED (2026-11-28): con el endpoint OpenAI-compat, Google
         // devolvia HTTP 400 por la ESTRUCTURA => el dialecto nativo no es
         // negociable.
         assert_eq!(
@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn el_umbral_de_compactacion_sale_del_catalogo() {
-        // MEDIDO: el defecto es el presupuesto que cabe en el proveedor
+        // MEASURED: el defecto es el presupuesto que cabe en el proveedor
         // mas estricto (16.000 con margen => 12.000).
         assert_eq!(umbral_compactacion("gemini-3.8-flash"), 12_000);
         assert_eq!(umbral_compactacion("claude-sonnet-4"), 12_000);
@@ -266,7 +266,7 @@ mod tests {
 
     #[test]
     fn el_proveedor_anthropic_del_catalogo_habla_el_dialecto_de_anthropic() {
-        // MEDIDO (2026-11-28): el catálogo de proveedores tiene a Anthropic
+        // MEASURED (2026-11-28): el catálogo de proveedores tiene a Anthropic
         // como proveedor de primera clase (endpoint `api.anthropic.com`),
         // así que el formateador del catálogo le tiene que asignar SU
         // dialecto.  Si esto se rompe, el catálogo y el código dejan de

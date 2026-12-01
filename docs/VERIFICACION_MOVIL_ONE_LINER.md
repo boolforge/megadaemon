@@ -9,7 +9,7 @@
 > mismo fichero y **todos son de permisos** (leer como usuario normal lo que
 > es de root).  Se comprueban en la **§3**.
 >
-> MEDIDO 2026-11-28.  Todos los comandos son de **lectura**: no borran nada.
+> MEASURED 2026-11-28.  Todos los comandos son de **lectura**: no borran nada.
 > Rutas medidas en `deploy/megadaemon-oneliner.sh`:
 > `PREFIX=/data/adb/megadaemon`, `STATE=$PREFIX/state`,
 > `DAEMON=$PREFIX/megadaemon-core`.
@@ -28,13 +28,13 @@ En el móvil (Termux, Magisk o el shell admin de Android):
 sh -c 'curl -fsSL --retry 3 https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/megadaemon-oneliner.sh | sh'
 ```
 
-> MEDIDO (2026-11-28, móvil): la variante que **guardaba** el fichero
+> MEASURED (2026-11-28, móvil): la variante que **guardaba** el fichero
 > (`-o /data/local/tmp/mdo.sh`) falla con `curl: (23) client returned ERROR on
 > write` ⇒ **la descarga va bien, la ESCRITURA no**: `/data/local/tmp` es de
 > otra app (o está lleno, o el fichero quedó de root).  Por eso la forma
 > **oficial es la de la tubería**: no escribe nada.
 >
-> El script **no lee de `stdin`** (MEDIDO: cero `read` en el fichero) ⇒
+> El script **no lee de `stdin`** (MEASURED: cero `read` en el fichero) ⇒
 > `curl | sh` es seguro: `sh` no se come el resto del script.
 >
 > Si aun así quieres el fichero en disco, guárdalo en `$HOME` (siempre
@@ -145,7 +145,7 @@ reiniciar.
 
 ## 3. Los 4 bugs que destapó el móvil (`d0b7fd2`)
 
-> MEDIDO 2026-11-27 en el SM-G998B.  Los cuatro eran **lecturas hechas como
+> MEASURED 2026-11-27 en el SM-G998B.  Los cuatro eran **lecturas hechas como
 > usuario normal** de cosas que son de **root** (`/data/adb` es `0700`), así
 > que el síntoma era siempre "no hay daemon" / "no hay token" **con el daemon
 > vivo**.  Se comprueban mirando **la salida del instalador** y con cuatro
@@ -266,7 +266,7 @@ cat /proc/loadavg
 
 ### 3.5 No queda un **supervisor duplicado** en `service.d` (2026-11-28)
 
-MEDIDO (2026-11-28, telemetria del movil): el tunel `mcp-legacy`
+MEASURED (2026-11-28, telemetria del movil): el tunel `mcp-legacy`
 (`127.0.0.1:8765`) se relanzaba **en bucle** (12 reinicios/15 min, load 20,
 1 GB de datos, 26 reinicios/dia) y **nadie escuchaba en el 8765**.
 
@@ -418,7 +418,7 @@ que haber **una** entrada con `id` = `capacidades` y de tipo `local_tool`, y
 sus `capabilities` tienen que ser las familias: `cola`, `contexto`,
 `modelos`, `revert`, `subagente`.
 
-Antes (MEDIDO) el bus sólo conocía los modelos, los peers y el cliente MCP ⇒
+Antes (MEASURED) el bus sólo conocía los modelos, los peers y el cliente MCP ⇒
 las capacidades propias no aparecían por ninguna parte.
 
 ### 7.2 Los servidores MCP **reales** salen del `mcp_config.json`
@@ -491,7 +491,7 @@ Además, el instalador ahora:
 * **deja UN daemon** (antes `pgrep -f`/`pkill -f` no existen en toybox ⇒ la
   limpieza no mataba nada).
 
-> MEDIDO (2026-11-28, banco): `kill` es un **builtin** de `sh`/dash ⇒ tapa al
+> MEASURED (2026-11-28, banco): `kill` es un **builtin** de `sh`/dash ⇒ tapa al
 > binario; por eso el instalador mata con `env kill` (al binario de verdad).
 > Y el `sed` que extrae el PID de `/proc/<pid>/cmdline` va en este orden:
 > primero `s#/cmdline$##` y **después** `s#.*/##` (al revés, el voraz se
@@ -581,7 +581,7 @@ Qué mira (todo lo que estaba repartido por las §2, §3.5, §5 y §7):
   desfasados** (§7.1).
 * `/api/health` → 200, carga (`load1`) y memoria disponible.
 
-MEDIDO (2026-11-28): el shell de Android **no** trae `curl`, `wget`, `pgrep`
+MEASURED (2026-11-28): el shell de Android **no** trae `curl`, `wget`, `pgrep`
 ni `sqlite3`; este script no usa ninguno de los cuatro (los puertos se leen
 de `/proc/net/tcp` con `awk`, los procesos de `/proc/<pid>/cmdline` y las
 tablas del binario SQLite con `grep`).
@@ -600,7 +600,7 @@ argv_de "$1" | grep -q "$2\$"      # el patrón resultante es 99-megadaemon\.sh$
 
 `"$2\$"` = el sufijo del rol **más un `$` de más** ⇒ el patrón lleva **DOS
 anclas de fin**. GNU grep trata el `$` interior como un **literal** ⇒ no
-casa con NADA y **no se queja** (MEDIDO: `printf 'sh\n' | grep -q 'sh$$'` →
+casa con NADA y **no se queja** (MEASURED: `printf 'sh\n' | grep -q 'sh$$'` →
 `rc=1`, sin error).
 
 **Consecuencia**: el restaurador paraba **0** procesos, no dejaba uno de
@@ -615,7 +615,7 @@ canónico y **no** con la copia `.bak-50k`. El banco lo blinda:
 * `caso_e_02` ⇒ el "pastel" del móvil (4 supervisores, 3 watchdogs, 3
   cloudflared, 3 daemons, 3 keepers) se cuenta **completo**.
 
-MEDIDO (banco): con el bug reintroducido **12 aserciones fallan**; con el
+MEASURED (banco): con el bug reintroducido **12 aserciones fallan**; con el
 arreglo **0**. El restaurador carga en *modo biblioteca* (`MD_LIB_ONLY=1` ⇒
 sólo define funciones, no ejecuta las fases) contra un `/proc` falso
 (`MD_PROC`), así que se puede probar sin root y sin matar nada.
@@ -646,7 +646,7 @@ curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/ver
 su -mm -c "sh $HOME/verificar.sh" 2>&1 | tee $HOME/md-verificar.txt
 ```
 
-MEDIDO (2026-11-28): los 4 scripts de `raw` son **byte a byte idénticos** a
+MEASURED (2026-11-28): los 4 scripts de `raw` son **byte a byte idénticos** a
 los de `main` (SHA-256), así que lo que se descarga es lo que hay aquí.
 
 El `tee` deja el log en `$HOME` (Termux) para poder pegarlo: el `tee` va
@@ -654,7 +654,7 @@ FUERA del `su`, así que captura también el stderr del proceso root.
 
 ### 12.2 Qué hay que ver en la salida del restaurador
 
-1. `=== 0/5 espacio` con **~26.000 MB libres** (MEDIDO: había 26.522 MB) y
+1. `=== 0/5 espacio` con **~26.000 MB libres** (MEASURED: había 26.522 MB) y
    **sin podar** (nada de `dex/`, `sync_snap/`, `.prev`).
 2. `=== 1/5` → **instalando de verdad**: `one-liner descargado (… bytes)`,
    la salida del one-liner (release, sha256, extracción del bundle) y
@@ -697,7 +697,7 @@ El único `[FALLA]` del verificador era **la carga** (`load1 = 23.38`), y era
 una **atribución falsa**: el mayor consumidor era `com.sec.android.app.myfiles`
 (Samsung) al 133 %, y nuestro daemon marcaba "106 %" en `top` (artefacto de
 un **solo instante**; el % real medido con `utime+stime` era ~13 %).
-**MEDIDO (2026-11-29)**: ahora la carga se **atribuye**: si nuestro stack va
+**MEASURED (2026-11-29)**: ahora la carga se **atribuye**: si nuestro stack va
 tranquilo, la carga es de otro y **no** es FALLA del stack.
 
 ### 13.1 `tools/megadaemon-movil.sh`: UN script para TODO
@@ -761,7 +761,7 @@ quedó atrás. Pero la instalación **sigue sin ocurrir**, y el culpable es otro
 Y el **restaurador, en la misma línea de tiempo, medía 32.681 MB**. Dos
 medidas del mismo disco, en el mismo segundo, con resultados opuestos.
 
-### 14.1 La causa (MEDIDO 2026-11-29)
+### 14.1 La causa (MEASURED 2026-11-29)
 
 El shell de Android (mksh) escribe **`fc: history functions not available`**
 en **stderr** al salir de cada subshell. En el log del jefe aparece con el
@@ -796,7 +796,7 @@ verdad**, y de ahí el `die` que abortaba la instalación.
    que avise si el disco está lleno. Antes, una medida falsa impedía
    instalar y el móvil se quedaba con el binario viejo **sin avisar**.
 
-### 14.3 Lo que el banco blinda (MEDIDO 2026-11-29)
+### 14.3 Lo que el banco blinda (MEASURED 2026-11-29)
 
 | Caso | Qué blinda | Con el código viejo |
 |---|---|---|
@@ -872,7 +872,7 @@ con un `df` DIRECTO sobre el mismo path**.
 mismo... salvo que **el entorno del one-liner no es el mismo** (PATH, uid,
 namespace).
 
-### 16.1 Qué se hace ahora (MEDIDO 2026-11-30)
+### 16.1 Qué se hace ahora (MEASURED 2026-11-30)
 
 1. **Se deja de adivinar**: el one-liner **DICE** su entorno y su capacidad
    antes de instalar:
@@ -900,7 +900,7 @@ PATH impresos, la próxima vuelta trae **datos**, no conjeturas.
 
 ## 17. La 7ª vuelta: el mecanismo se MIDE y la vía DIRECTA manda (2026-11-30)
 
-La 6ª vuelta trajo el dato que faltaba (MEDIDO, en el móvil):
+La 6ª vuelta trajo el dato que faltaba (MEASURED, en el móvil):
 
 ```
 (prueba) escribir en /data/adb/megadaemon: directo=si · via r=NO · uid=0
@@ -917,10 +917,10 @@ somos root, `sh -c` si no). Las dos han fallado en el móvil, una tras otra
 (2026-11-29 el `sh -c`, 2026-11-30 el `eval`).
 
 El último error es la prueba: el bundle **sí** traía `bin/megadaemon-core`
-(13.643.622 B, sha256 OK, MEDIDO en el release), pero la búsqueda del binario
+(13.643.622 B, sha256 OK, MEASURED en el release), pero la búsqueda del binario
 iba por `r()` → vacío → "el bundle no trae el binario".
 
-### 17.1 Qué se hace ahora (MEDIDO 2026-11-30, banco)
+### 17.1 Qué se hace ahora (MEASURED 2026-11-30, banco)
 
 1. **El mecanismo de ejecución se MIDE en el propio teléfono.** Al arrancar, el
    instalador escribe un fichero y lo lee de vuelta por cada mecanismo
@@ -935,7 +935,7 @@ iba por `r()` → vacío → "el bundle no trae el binario".
    Y si no funciona ninguno, lo dice y sigue con el mejor intento.
 
 2. **Lo que decide si la instalación sigue adelante va DIRECTO** (orden con
-   argumentos reales, sin cadena y sin hijo), porque es lo MEDIDO que funciona
+   argumentos reales, sin cadena y sin hijo), porque es lo MEASURED que funciona
    en el móvil:
 
    | Paso | Antes | Ahora |
@@ -954,12 +954,12 @@ iba por `r()` → vacío → "el bundle no trae el binario".
 3. **Un fallo ya no se traga**: `r()` avisa de cada fallo real (rc ∉ {0,1}; el
    1 es el "falso" normal de un `test`) y con `MD_TRACE=1` se ve cada llamada.
 
-4. **Un error de redirección ya no mata el instalador.** MEDIDO (2026-11-30,
+4. **Un error de redirección ya no mata el instalador.** MEASURED (2026-11-30,
    banco): con `: >>fichero`, una redirección fallida de un builtin *especial*
    es un error FATAL en POSIX → el shell muere en silencio. El toque del
    fichero de prueba va en un subshell.
 
-### 17.2 El atajo de idempotencia ahora sabe VERSIÓN (MEDIDO 2026-11-30)
+### 17.2 El atajo de idempotencia ahora sabe VERSIÓN (MEASURED 2026-11-30)
 
 El atajo viejo ("si hay binario y el túnel responde, no toco nada") **era un
 bloqueo de la actualización**: el móvil del jefe tenía el binario VIEJO y el
@@ -975,7 +975,7 @@ compara **esa versión con la del release que se va a instalar**:
 * versión distinta ⇒ **actualiza**, y el túnel NO se relanza (cloudflared vivo
   ⇒ se respeta su hostname).
 
-### 17.3 La sonda medía la forma EQUIVOCADA (MEDIDO 2026-11-30)
+### 17.3 La sonda medía la forma EQUIVOCADA (MEASURED 2026-11-30)
 
 El log del móvil resolvió el enredo que quedaba: la sonda decía
 `mecanismo de ejecucion: eval` y, dos líneas después, `via r=NO`. **Las dos
@@ -990,7 +990,7 @@ eso significaba: el mecanismo elegido era el que no funcionaba, y por eso el
 informe salía con huecos (`proceso: PID 5364 ()` — sin línea de comandos, sin
 URL del túnel, sin tamaños).
 
-**El arreglo** (MEDIDO 2026-11-30, banco):
+**El arreglo** (MEASURED 2026-11-30, banco):
 
 1. la sonda mide **la forma exacta de `r`**: una función con la redirección en
    la llamada y una orden con su redirección dentro (`_mini_r` es una copia
@@ -1004,7 +1004,7 @@ El banco lo ata con `caso_h_07`: un `su` de mentira que solo admite la forma
 `orden && cat` (la de la sonda vieja) ⇒ la sonda nueva tiene que decir que
 **no** sirve, con el error literal. Con la sonda vieja, ese caso falla.
 
-### 17.4 El banco lo demuestra (MEDIDO 2026-11-30)
+### 17.4 El banco lo demuestra (MEASURED 2026-11-30)
 
 Serie nueva `caso_h_*` (`tools/test-oneliner-casos-h.sh`), con dos knobs que
 rompen el mecanismo a propósito:
@@ -1030,7 +1030,7 @@ con cualquiera de los tres caído el móvil se queda sin daemon. La 7ª vuelta
 del jefe lo demostró: el móvil acabó **BIEN** (20 PASA / 0 FALLA / 1 SIN
 DATOS) pero tardó 12 minutos y pasó por tres descargas.
 
-### 18.1 Qué es (MEDIDO 2026-11-30)
+### 18.1 Qué es (MEASURED 2026-11-30)
 
 Un **único fichero** que lleva el paquete **dentro, comprimido** (la idea del
 instalador `.run` de los drivers de NVIDIA o de las apps proprietarias de
@@ -1072,7 +1072,7 @@ curl -fsSL https://github.com/boolforge/megadaemon/releases/latest/download/mega
 * el CI lo construye y lo publica como asset de la release, y **verifica**
   que el payload va dentro y que su sha256 cuadra.
 
-### 18.4 El banco lo prueba (MEDIDO 2026-11-30)
+### 18.4 El banco lo prueba (MEASURED 2026-11-30)
 
 `caso_h_06_el_autocontenido_instala_sin_red`: construye el autocontenido con
 el paquete de mentira del laboratorio y lo ejecuta **sin red**
@@ -1094,7 +1094,7 @@ instalador dice "paquete local" y **no intenta resolver ningún release**.
 
 ## 19. RENOVAR el token de Drive EN EL MÓVIL (2026-11-30)
 
-### 19.1 El problema (MEDIDO 2026-11-30)
+### 19.1 El problema (MEASURED 2026-11-30)
 
 El `refresh_token` de Drive está **revocado en los dos lados**:
 

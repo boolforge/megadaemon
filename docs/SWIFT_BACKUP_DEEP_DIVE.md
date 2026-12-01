@@ -348,13 +348,13 @@ Descargada con `Range` (HTTP 206) del primer bloque de un `.dat` de 2,35 GB.
 @ 68  16   bloque3  = KEY-CHECK
 @ 84   2   flags3               = 0
 @ 86   2   flags4               = 0
-@ 88   4   chunkSize            = 1048576      (1 MiB)   <-- MEDIDO HOY
-@ 92   4   argon2MemoryKib      = 16384        (16 MiB) <-- MEDIDO HOY
+@ 88   4   chunkSize            = 1048576      (1 MiB)   <-- MEASURED HOY
+@ 92   4   argon2MemoryKib      = 16384        (16 MiB) <-- MEASURED HOY
 @ 96   2   campo14              = 1
 @ 98   2   campo15              = 1
 @100   2   keyLength            = 32
 @102   2   campo17              = 1
-@104  32   payloadHmac                       (32 B no nulos)  <-- MEDIDO HOY
+@104  32   payloadHmac                       (32 B no nulos)  <-- MEASURED HOY
 @136   8   reservado            = 0 (ocho ceros)
 ```
 

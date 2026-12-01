@@ -7,7 +7,7 @@
 //! que el runtime usa para convertir un `entryoff` de la functab en una VA
 //! (`f.entry() == moduledata.text + entryoff`).
 //!
-//! MEDIDO 2026-11-23 (liblanguage_server.so de Antigravity, Go 1.28 RC02):
+//! MEASURED 2026-11-23 (liblanguage_server.so de Antigravity, Go 1.28 RC02):
 //!   * `pcHeader.textStart` = 0  (en una biblioteca compartida el linker no
 //!     puede conocer la VA final) => no sirve.
 //!   * La heuristica por secciones daba 0x4d06cb8 (`.text.hot`, seccion de
@@ -197,7 +197,7 @@ pub fn read_moduledata(data: &[u8]) -> Option<Moduledata> {
 ///   * `base + entryoff[0] == minpc`  (la primera funcion)
 ///   * `base + sentinel == maxpc`     (la ultima funcion, por su fin)
 ///
-/// MEDIDO 2026-11-23: con la base heuristica 0x4d06cb8 estas dos
+/// MEASURED 2026-11-23: con la base heuristica 0x4d06cb8 estas dos
 /// comprobaciones FALLAN (daban 0x4d06cb8 y 0x71c89d9); con la base real
 /// 0x4d0f0b0 pasan las dos.
 pub fn verify_text_base(

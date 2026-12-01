@@ -210,7 +210,7 @@ pub fn probe_code(fd: RawFd, code: u32) -> (bool, Option<i64>, Option<i32>) {
 
 /// Sondeo **delegado en un proceso hijo**.
 ///
-/// MEDIDO (2026-11-21, S21 Ultra real): `/dev/vertex10` existe y **abre bien**
+/// MEASURED (2026-11-21, S21 Ultra real): `/dev/vertex10` existe y **abre bien**
 /// desde cualquier proceso hijo del daemon (shell y python de Termux: mismo
 /// uid 0, mismo dominio SELinux `u:r:magisk:s0`, mismo namespace de montaje),
 /// pero la llamada `open()` **del propio daemon** devuelve `ENOENT` (os error 2).

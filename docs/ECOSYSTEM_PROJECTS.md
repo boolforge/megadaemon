@@ -161,7 +161,7 @@ Endpoints `v1internal` observados por la comunidad (y presentes en nuestro binar
 
 ---
 
-## 7. Darling (macOS) — estado MEDIDO
+## 7. Darling (macOS) — estado MEASURED
 
 - Release más reciente: **v0.1.20260608** (2026-06-09) — sólo `darling-source.tar.xz` (505 MB) y `debs_20260608.zip` (118 MB). Releases anteriores: `v0.1.20260222`, `v0.1.20251023`, … No hay release más nueva. **No hay forks relevantes**: el repositorio oficial es el único con volumen; los forks son mirrors sin actividad.
 - Los `.deb` son **`~noble_amd64`** ⇒ exigen **glibc ≥ 2.38**; el host es Debian 12 (glibc 2.36) ⇒ instalamos **glibc 2.41 (Debian 13)** en `scratch/darling_glibc/root/` y relanzamos con su loader.

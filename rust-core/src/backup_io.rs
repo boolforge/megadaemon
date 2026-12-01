@@ -7,7 +7,7 @@
 //! backup) sólo necesita de él **tres** cosas: bajar la prioridad de I/O,
 //! leer el loadavg y sacar bytes del CSPRNG.
 //!
-//! MEDIDO 2026-11-22: con esas tres funciones dentro de `backup_inventory`,
+//! MEASURED 2026-11-22: con esas tres funciones dentro de `backup_inventory`,
 //! el binario `md-backup` para ARM64 **no se podía compilar** en un contenedor
 //! de 3 GB: rustc pide ~2,2 GB para el crate entero y el OOM killer lo mata
 //! (6 SIGKILL medidos). Sacándolas a este módulo, el mismo binario se compila

@@ -98,7 +98,7 @@ Con esto el invariante `import "unsafe" ⇔ unsafe.Pointer en el fichero` es
 
 ---
 
-## 3. Estado de la compilación (MEDIDO)
+## 3. Estado de la compilación (MEASURED)
 
 Sobre el módulo regenerado (`/workspace/entrega/regenerado/gomodulo`,
 `module mdl.local/go-regenerado`, `go 1.21`), con
@@ -216,7 +216,7 @@ cd /workspace/md-re-productos && python3 tools/regenerar-go/test_regenerar.py
 
 ---
 
-## 5. Recuento de legibilidad (MEDIDO)
+## 5. Recuento de legibilidad (MEASURED)
 
 ### 5.1 El método (para que se pueda repetir y auditar)
 
@@ -371,7 +371,7 @@ anterior eran 660 sin usar).
 
 ---
 
-## 5 bis. Cobertura del CORPUS con los tres motores (MEDIDO)
+## 5 bis. Cobertura del CORPUS con los tres motores (MEASURED)
 
 El índice unificado (`docs/medidas/indice-unificado.tsv`, generado por
 `tools/regenerar-go/indice-unificado.py`) cruza las 161.682 funciones del
@@ -419,7 +419,7 @@ sin cuerpo, no que mejoren las firmas.
 
 ---
 
-## 5 ter. Cobertura TOTAL: cada función, con su vía de lectura (MEDIDO)
+## 5 ter. Cobertura TOTAL: cada función, con su vía de lectura (MEASURED)
 
 El 94,39 % de antes era solo "pseudocodigo". Hay **cuatro vías** por las que una
 función del binario se puede leer, y sumándolas se llega al **159.377 de
@@ -451,7 +451,7 @@ python3 tools/regenerar-go/cobertura-total.py \
 (la ruta va en el campo 3 o en un campo 1 repetido, y el detector del extractor,
 que busca `0x0A + longitud + nombre`, no los ve). Hay una herramienta que lo
 diagnostica y empieza a resolverlo (`tools/regenerar-go/recuperar-protos-google.py`),
-pero **de 129 sólo 5 se recuperan bien** ⇒ el resto queda **NO MEDIDO**. Los 163
+pero **de 129 sólo 5 se recuperan bien** ⇒ el resto queda **NOT MEASURED**. Los 163
 wrappers sin destino tampoco: no tienen llamada que resolver.
 
 
@@ -560,7 +560,7 @@ Herramientas que dejan el problema DIAGNOSTICADO (no resuelto):
 * `tools/regenerar-go/recuperar-protos-google.py`: reconstruye un
   `FileDescriptorProto` estándar a partir del formato interno de Google
   (cirugía de bytes: la ruta va al campo 1, el paquete al 2). De los 129
-  `.proto` que faltan **recupera 5 bien** ⇒ el resto queda **NO MEDIDO**.
+  `.proto` que faltan **recupera 5 bien** ⇒ el resto queda **NOT MEASURED**.
 * `tools/regenerar-go/gemelas-byte.py`: 458 funciones huérfanas tienen gemela
   byte a byte con pseudocódigo (dedup del enlazador).
 * `tools/regenerar-go/reconstruir-wrappers-compilador.py`: 5.057 de 5.232
@@ -640,7 +640,7 @@ carpeta `15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0`) contiene el módulo **con el bug**
   y `redress types` / `redress source` leen **fuentes Go**, no binarios.
   El pclntab de este binario lo lee el motor propio del repo
   (`rust-core/src/gobook.rs` + `go-retool/`), que es el que produce
-  `go.funcs.tsv`. **Tipos y strings: NO MEDIDO con redress** (la vía no existe
+  `go.funcs.tsv`. **Tipos y strings: NOT MEASURED con redress** (la vía no existe
   para este artefacto).
 * **No se ha commiteado código ajeno**: `tools/regenerar-go/comparar-decompiladores.py`
   y `tools/regenerar-go/decomp-r2ghidra.py` tienen cambios de otro agente en el

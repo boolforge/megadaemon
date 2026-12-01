@@ -3,7 +3,7 @@
 
 POR QUÉ EXISTE
 --------------
-MEDIDO (2026-11-30): el medidor de nativización (`tools/check-nativo.sh`)
+MEASURED (2026-11-30): el medidor de nativización (`tools/check-nativo.sh`)
 cuenta **sólo el shell**.  El Python del repo son 82.204 líneas (468
 ficheros) y **no tenía ningún techo**: podía crecer sin que nadie se
 enterase.  Este fichero es ese techo.
@@ -16,7 +16,7 @@ QUÉ MIDE
 
 POR QUÉ FAMILIAS Y NO TECHO POR FICHERO
 ---------------------------------------
-MEDIDO: 468 ficheros Python.  Un techo por fichero serían 468 líneas de
+MEASURED: 468 ficheros Python.  Un techo por fichero serían 468 líneas de
 lista que nadie mantiene (y el primero que se olvidara de actualizar rompería
 el gate sin avisar).  Por familia el gate es mantenible y el ratchet sigue
 siendo estricto.

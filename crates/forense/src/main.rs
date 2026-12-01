@@ -2,7 +2,7 @@
 //!
 //! POR QUÉ ESTE FICHERO ES TANOSO
 //! -------------------------------
-//! El binario se compila con `no_std` (MEDIDO: 281.928 B con `std` frente
+//! El binario se compila con `no_std` (MEASURED: 281.928 B con `std` frente
 //! a 5.464 B con `no_std`+`alloc`; el gate del CI es de 100 KB ⇒ con
 //! `std` no cabe).  Eso obliga a:
 //!
@@ -19,7 +19,7 @@
 //! pánicos usa la frontera segura ([`mddoctor_forense::sys`]).  El único
 //! `unsafe` que queda aquí es el que Rust EXIGE: el asignador global.
 //!
-//! MEDIDO: el arranque con `__libc_start_main` (y no con un `_start` propio)
+//! MEASURED: el arranque con `__libc_start_main` (y no con un `_start` propio)
 //! es lo que deja la TLS lista ⇒ `errno` funciona ⇒ `getaddrinfo` y
 //! `connect` (que comprueban `errno`) funcionan.
 
@@ -66,12 +66,12 @@ static ASIGNADOR: CAlloc = CAlloc;
 /// mensaje claro en `stderr` y un código de salida, no una pantalla
 /// deforme ni un `abort` del runtime.
 ///
-/// MEDIDO: se usa `_exit` (y no `exit`) para no depender del estado de las
+/// MEASURED: se usa `_exit` (y no `exit`) para no depender del estado de las
 /// bibliotecas de E/S en el momento de abortar.
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     let mut msg = alloc::string::String::from("mddoctor: panic interno: ");
-    // MEDIDO: la API de `PanicInfo::message()` ha cambiado TRES veces
+    // MEASURED: la API de `PanicInfo::message()` ha cambiado TRES veces
     // (&str en 1.81 · Option<&str> en 1.82 · PanicMessage<_> en 1.87+).
     // `write!` con `Display` funciona en las TRES: `PanicMessage`
     // implementa Display y `Option<&str>` también.

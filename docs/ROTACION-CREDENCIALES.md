@@ -49,7 +49,7 @@
    su -mm -c 'cat /data/user/0/com.agy/files/megadaemon/state/megadaemon_api.key'
    # compara su sha16 con el de la clave expuesta: si NO coinciden, la vieja ya no sirve
    ```
-   MEDIDO por mí: la clave expuesta devuelve **403** contra el nodo alcanzable por el túnel
+   MEASURED por mí: la clave expuesta devuelve **403** contra el nodo alcanzable por el túnel
    (`POST /api/session/exchange` ⇒ `{"error":"forbidden"}`), y las credenciales locales
    (`3df6fd…`, `9b31c3…`, `3839e4…`) **tampoco** autentican contra ese túnel ⇒ **el túnel
    apunta a un nodo cuya key no está en `/workspace/md-secrets`** ⇒ la comprobación

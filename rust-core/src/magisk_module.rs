@@ -315,7 +315,7 @@ start_tunnel() {{
     log "tunnel arrancado PID $(cat "$TUNNEL_PIDFILE")"
     n=0
     while [ "$n" -lt 30 ]; do
-        # MEDIDO (2026-11-28, movil SM-G998B): este regex TAMBIEN casa
+        # MEASURED (2026-11-28, movil SM-G998B): este regex TAMBIEN casa
         # "https://api.trycloudflare.com" (la URL de la API que el propio
         # cloudflared escribe en su log) => "tunnel.url" guardaba una URL
         # que NO es el tunel => la sonda de salud decia "el tunel NO
@@ -1714,7 +1714,7 @@ pub fn shamiko_prepare(zip_path: &str, enable: bool, dry_run: bool) -> Value {
     let mut v = install_module_zip(zip_path, enable, dry_run);
     if let Some(o) = v.get_mut("zip") {
         let id = o.get("module_id").and_then(|x| x.as_str()).unwrap_or("");
-        // MEDIDO 2026-11-22: el module.prop de Shamiko dice id=zygisk_shamiko
+        // MEASURED 2026-11-22: el module.prop de Shamiko dice id=zygisk_shamiko
         // (no 'shamiko'). Se aceptan las dos formas.
         let valid_id = id == "shamiko" || id == "zygisk_shamiko";
         let o2 = o.clone();

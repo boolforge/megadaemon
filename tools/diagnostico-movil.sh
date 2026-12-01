@@ -3,7 +3,7 @@
 #
 # POR QUÉ EXISTE
 # --------------
-# MEDIDO (2026-11-25): el móvil estaba en un bucle (arrancaba, moría, el
+# MEASURED (2026-11-25): el móvil estaba en un bucle (arrancaba, moría, el
 # supervisor lo reiniciaba) y cada diagnóstico exigía que el usuario pegase
 # un bloque de texto en el chat.  Eso es lento, se pierde y no se
 # reproducible.

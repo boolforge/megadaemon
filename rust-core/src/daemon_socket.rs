@@ -28,14 +28,14 @@
 //!   `list queued sessions`, `list outposts` (y además `create outpost` y
 //!   `SSH forward supervisor`, que **NO** se implementan aquí: ver abajo).
 //! * La **cola** que se consulta es la real del repo, `task_scheduler.rs`
-//!   (MEDIDO): estados `Pending`, `Running`, `Paused`, `Done`, `Failed`,
+//!   (MEASURED): estados `Pending`, `Running`, `Paused`, `Done`, `Failed`,
 //!   `Cancelled`; y por tarea `node` (a quién se asignó), `lease_expira`
 //!   (lease), `resume_after` (pausa), `attempts`/`max_attempts`.
 //! * El **patrón de autenticación fail-closed** ya existe en el repo
 //!   (`cockpit_server.rs`): token 0600 en `<state_dir>/cockpit_token` ⇒ aquí
 //!   se replica tal cual, con la MISMA fuente de credencial.
 //!
-//! # QUÉ **NO** ESTÁ MEDIDO (y por tanto NO se finge)
+//! # QUÉ **NO** ESTÁ MEASURED (y por tanto NO se finge)
 //!
 //! * **El protocolo de la referencia, byte a byte.** La referencia medida no
 //!   publica el formato de sus tramas (ni su framing, ni el JSON, ni el
@@ -44,7 +44,7 @@
 //!   reimplementación byte a byte de `chisel-server`.
 //! * **Qué es exactamente un "outpost".** §5 enumera el RPC `list outposts`
 //!   y `create outpost` pero **NO define** el concepto. Por eso
-//!   `list outposts` va marcado aquí como **NO MEDIDO** y se implementa con
+//!   `list outposts` va marcado aquí como **NOT MEASURED** y se implementa con
 //!   una interpretación **conservadora y razonada** (los "puestos de
 //!   avanzada": los nodos que **tienen trabajo en vuelo**), declarada
 //!   explícitamente en la propia respuesta (`result.definition`) para que el
@@ -121,10 +121,10 @@
 //! * **Cero pánicos en producción**: ni `unwrap`, ni `expect`, ni
 //!   indexaciones que puedan fallar, ni `panic!`.
 //!
-//! # CAVILLO MEDIDO EN LOS TESTS (importante para quien los lea)
+//! # CAVILLO MEASURED EN LOS TESTS (importante para quien los lea)
 //!
 //! `crate::state_dir::state_dir_de_test()` aísla el estado **por hilo**
-//! (MEDIDO 2026-11-25: los tests en paralelo se pisaban la cola). Por eso
+//! (MEASURED 2026-11-25: los tests en paralelo se pisaban la cola). Por eso
 //! el hilo que atiende el socket vería **otra cola, vacía**. La fuente de
 //! la cola es por tanto **inyectable** ([`DaemonSocket::bind_con_cola`]) y el
 //! proveedor **por defecto** es la cola real del proceso
@@ -163,7 +163,7 @@ pub const CMD_CLAIMED: &str = "list claimed sessions";
 /// RPC medido: sesiones en cola de espera.
 pub const CMD_QUEUED: &str = "list queued sessions";
 
-/// RPC medido: "outposts" (**concepto NO MEDIDO**, ver la cabecera).
+/// RPC medido: "outposts" (**concepto NOT MEASURED**, ver la cabecera).
 pub const CMD_OUTPOSTS: &str = "list outposts";
 
 /// Etiqueta del protocolo (va en la respuesta del handshake).
@@ -317,14 +317,14 @@ impl DaemonError {
 // COMANDOS (puro)
 // ---------------------------------------------------------------------------
 
-/// Los tres RPC de cola del patrón 7 (los nombres son los MEDIDOS).
+/// Los tres RPC de cola del patrón 7 (los nombres son los MEASURED).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Comando {
     /// `list claimed sessions`: tareas ya asignadas a un nodo (`node`).
     ListClaimedSessions,
     /// `list queued sessions`: tareas pendientes de ejecutar, sin dueño.
     ListQueuedSessions,
-    /// `list outposts`: puestos con trabajo en vuelo (**concepto NO MEDIDO**).
+    /// `list outposts`: puestos con trabajo en vuelo (**concepto NOT MEASURED**).
     ListOutposts,
 }
 
@@ -401,7 +401,7 @@ pub fn token_valido(esperado: &str, presentado: &str) -> bool {
 
 /// La credencial del estado para el socket.
 ///
-/// Orden (MEDIDO en el repo, replicado del cockpit):
+/// Orden (MEASURED en el repo, replicado del cockpit):
 /// 1. `<state_dir>/cockpit_token` si ya existe ⇒ **esa** es la credencial
 ///    (mismo fichero 0600 que usa el cockpit HTTP).
 /// 2. `<state_dir>/daemon_token` si ya existe ⇒ credencial propia ya
@@ -533,7 +533,7 @@ fn ahora() -> u64 {
 
 /// El lock de instancia: **un solo daemon por `state_dir`**.
 ///
-/// Se implementa con un fichero (`daemon.lock`, el nombre MEDIDO) creado en
+/// Se implementa con un fichero (`daemon.lock`, el nombre MEASURED) creado en
 /// exclusiva (`O_EXCL`, sin dependencias externas). El fichero guarda el pid
 /// del dueño para poder distinguir "daemon vivo" de "daemon muerto":
 ///
@@ -668,13 +668,13 @@ fn tarea_json(t: &Task) -> Value {
 }
 
 /// Definición textual de `list claimed sessions` (va en la respuesta).
-const DEF_CLAIMED: &str = "Tareas de la cola real con 'node' no vacio: ya estan asignadas a un nodo. Es la columna 'node' tal cual (MEDIDO en task_scheduler), sin filtrar por estado: una tarea terminada conserva su nodo, asi que tambien aparece aqui. Las que estan 'pending' sin nodo estan en 'list queued sessions'.";
+const DEF_CLAIMED: &str = "Tareas de la cola real con 'node' no vacio: ya estan asignadas a un nodo. Es la columna 'node' tal cual (MEASURED en task_scheduler), sin filtrar por estado: una tarea terminada conserva su nodo, asi que tambien aparece aqui. Las que estan 'pending' sin nodo estan en 'list queued sessions'.";
 
 /// Definición textual de `list queued sessions` (va en la respuesta).
 const DEF_QUEUED: &str = "Tareas de la cola real en estado 'pending' y sin nodo asignado: la cola de espera, lo que todavia no ha separado nadie (nadie las ha reclamado). Las tareas 'paused' NO estan aqui (esperan a 'resume_after').";
 
 /// Definición textual de `list outposts` (va en la respuesta).
-const DEF_OUTPOSTS: &str = "NO MEDIDO en la referencia: §5 enumera el RPC 'list outposts' pero no define que es un outpost. Interpretacion conservadora de este repo: los puestos con trabajo EN VUELO, es decir los nodos que tienen alguna tarea 'running' o con un lease vivo ('lease_expira' en el futuro). Las tareas sin 'node' se agrupan bajo el nodo sintetico 'local' (se ejecutan en esta maquina).";
+const DEF_OUTPOSTS: &str = "NOT MEASURED en la referencia: §5 enumera el RPC 'list outposts' pero no define que es un outpost. Interpretacion conservadora de este repo: los puestos con trabajo EN VUELO, es decir los nodos que tienen alguna tarea 'running' o con un lease vivo ('lease_expira' en el futuro). Las tareas sin 'node' se agrupan bajo el nodo sintetico 'local' (se ejecutan en esta maquina).";
 
 /// `list claimed sessions`: lo ya asignado a un nodo (columna `node`).
 pub fn claimed_sessions(cola: &[Task]) -> Vec<Value> {
@@ -692,7 +692,7 @@ pub fn queued_sessions(cola: &[Task]) -> Vec<Value> {
         .collect()
 }
 
-/// `list outposts`: los puestos con trabajo en vuelo (**concepto NO MEDIDO**).
+/// `list outposts`: los puestos con trabajo en vuelo (**concepto NOT MEASURED**).
 ///
 /// Interpretación conservadora (ver la cabecera del módulo): un "outpost" es
 /// un nodo que **tiene trabajo en vuelo**:
@@ -1535,7 +1535,7 @@ mod tests {
         assert!(resp["result"]["definition"]
             .as_str()
             .unwrap()
-            .contains("NO MEDIDO"));
+            .contains("NOT MEASURED"));
     }
 
     #[test]

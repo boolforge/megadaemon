@@ -20,7 +20,7 @@
 //! son offsets DIRECTOS dentro de pctab, NO indices del array `pcdata[]`
 //! (ver `writeFuncs` en el linker: `sb.SetUint32(... pcfile)`).
 //!
-//! MEDIDO 2026-11-22 (liblanguage_server.so de Antigravity, Go 1.28 RC02):
+//! MEASURED 2026-11-22 (liblanguage_server.so de Antigravity, Go 1.28 RC02):
 //! con este mecanismo se reproduce EXACTAMENTE el `fichero:linea` de la
 //! tabla de referencia del agente de RE en 161.680 de 161.682 funciones;
 //! las 2 que no cuadran (`go:textfipsstart` y `go:textfipsend`) no tienen

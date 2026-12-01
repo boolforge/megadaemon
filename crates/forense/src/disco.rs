@@ -1,6 +1,6 @@
 //! FORENSE DE DISCO: qué se está comiendo el espacio.
 //!
-//! MEDIDO (2026-11-27, el C): el escaneo bajaba 4 niveles y paraba ahí
+//! MEASURED (2026-11-27, el C): el escaneo bajaba 4 niveles y paraba ahí
 //! (`prof > 3`), con un tope de 32 ficheros grandes.  Se replica EXACTO:
 //! el mismo límite de profundidad y el mismo tope, porque el tiempo de
 //! escaneo es tiempo de daemon parado.

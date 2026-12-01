@@ -329,7 +329,7 @@ pub struct DownloadResult {
 /// No se guarda el contenido en memoria (se va en bloques de 1 MiB) ⇒ sirve
 /// para ficheros de cualquier tamaño con la RAM justa del móvil.
 ///
-/// MEDIDO (2026-11-23, auditoría de calidad): escribía DIRECTAMENTE en el
+/// MEASURED (2026-11-23, auditoría de calidad): escribía DIRECTAMENTE en el
 /// destino (`File::create` trunca) ⇒ una descarga interrumpida dejaba un
 /// fichero a medias en la ruta final y destruía el que hubiera ahí.  Ahora
 /// escribe en `<dest>.part` y **publica** con un rename al terminar (el

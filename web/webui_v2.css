@@ -392,7 +392,7 @@ pre {
 }
 
 /* --- Barra de pestañas inferior (móvil) ---
-   MEDIDO (2026-12-01): la barra tenía 19 destinos (y uno duplicado).  Ahora
+   MEASURED (2026-12-01): la barra tenía 19 destinos (y uno duplicado).  Ahora
    tiene 5 SECCIONES (abajo) y las vistas de la sección están en la
    sub-navegación (#subnav, justo debajo de la cabecera). */
 .tabbar {
@@ -742,7 +742,7 @@ pre {
   user-select: none;
 }
 
-/* MEDIDO (2026-12-01): los interruptores de la instrumentación de Antigravity
+/* MEASURED (2026-12-01): los interruptores de la instrumentación de Antigravity
    usaban el checkbox pelado del navegador (una cajita de 13 px que en un móvil
    no se ve y que no dice si está ON u OFF).  Esto es un interruptor de verdad:
    44×26, con la palanca que se mueve. */

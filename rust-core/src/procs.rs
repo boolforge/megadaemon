@@ -12,7 +12,7 @@
 //! * `lock_estado` / `lock_toma` / `lock_suelta` — cerrojos de exclusión;
 //! * `proc_pids_scan` / `proc_pids` — barrido de `/proc`.
 //!
-//! MEDIDO (2026-11-30, móvil): **ese barrido era la causa del ahogo**. La
+//! MEASURED (2026-11-30, móvil): **ese barrido era la causa del ahogo**. La
 //! versión antigua forkeaba **un `tr` por PID** (849 forks por barrido, 4
 //! scripts, cada 60 s) y dejó el móvil con `load1 = 26`, dos `tr` colgados al
 //! 97 % de CPU y **el daemon muerto**. La regla que queda escrita aquí:
@@ -40,7 +40,7 @@ use std::path::Path;
 
 /// Tope de bytes leídos de un `cmdline`.
 ///
-/// MEDIDO (2026-11-30): el shell usa `head -c 4096`; el mismo tope aquí
+/// MEASURED (2026-11-30): el shell usa `head -c 4096`; el mismo tope aquí
 /// evita leer un `cmdline` desmedido.
 pub const MAX_CMDLINE: usize = 4096;
 
@@ -84,7 +84,7 @@ fn leer_acotado(ruta: &Path, tope: usize) -> Option<Vec<u8>> {
 
 /// El `starttime` (campo 22 de `/proc/<pid>/stat`) y el estado (campo 3).
 ///
-/// MEDIDO (2026-11-30): el `comm` de un proceso puede llevar paréntesis
+/// MEASURED (2026-11-30): el `comm` de un proceso puede llevar paréntesis
 /// dentro, así que hay que quitar **hasta el ÚLTIMO** `") "`, igual que
 /// hacía el shell con `${_pi_s##*) }`.
 pub fn info_proceso(pid: i32) -> Option<(u64, char)> {
@@ -133,7 +133,7 @@ pub fn senal(pid: i32, sig: i32) -> bool {
 
 /// ¿Está vivo el proceso?
 ///
-/// MEDIDO (2026-11-28): con SELinux puede no poder señalarse aunque exista
+/// MEASURED (2026-11-28): con SELinux puede no poder señalarse aunque exista
 /// ⇒ se combina la existencia de `/proc/<pid>` con la señal 0.
 pub fn vivo(pid: i32) -> bool {
     existe(pid) && senal(pid, 0)
@@ -411,7 +411,7 @@ pub fn lock_suelta(ruta: &Path) -> bool {
 
 /// Mata (SIGKILL) los procesos que cumplen el predicado y devuelve sus PIDs.
 ///
-/// MEDIDO (2026-11-30): el shell mata con `kill -9` (`matar_pid` del
+/// MEASURED (2026-11-30): el shell mata con `kill -9` (`matar_pid` del
 /// one-liner); aquí se replica ese comportamiento.
 pub fn matar_con<F: Fn(&Proceso) -> bool>(f: F) -> Vec<i32> {
     let mut muertos: Vec<i32> = Vec::new();
@@ -438,7 +438,7 @@ pub fn seleccionados(firma: &[&str]) -> Vec<Proceso> {
 /// Mata (SIGKILL) los procesos cuyo `argv` contiene **todos** los elementos de
 /// `firma` y devuelve sus PIDs.
 ///
-/// MEDIDO (2026-11-30): el shell mata con `kill -9` (`matar_pid` del
+/// MEASURED (2026-11-30): el shell mata con `kill -9` (`matar_pid` del
 /// one-liner); aquí se replica ese comportamiento.
 pub fn matar_firmados(firma: &[&str]) -> Vec<i32> {
     let mut muertos: Vec<i32> = Vec::new();

@@ -32,17 +32,17 @@
 #   curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/verificar-movil-dentro.sh -o $HOME/verificar.sh
 #   su -mm -c "sh $HOME/verificar.sh"
 #
-# MEDIDO (2026-11-28, móvil): el shell de Android NO trae `curl`/`wget`/
+# MEASURED (2026-11-28, móvil): el shell de Android NO trae `curl`/`wget`/
 # `pgrep`/`sha256sum`; este script no usa ninguno de los cuatro.  Los puertos
 # se leen de `/proc/net/tcp` con `awk` y los procesos de `/proc/<pid>/cmdline`
 # elemento a elemento (la ruta canónica como PREFIJO no basta: la copia
 # `.bak-50k` la tiene y por eso se compara el elemento ENTERO).
 #
-# MEDIDO (2026-11-28, móvil, 2ª vuelta): los ENVOLTORIOS (`setsid nohup sh …`,
+# MEASURED (2026-11-28, móvil, 2ª vuelta): los ENVOLTORIOS (`setsid nohup sh …`,
 # `sh -c …`) NO son el rol: son el lanzador.  Contarlos como el rol daba
 # "3 supervisores" fantasma (el supervisor real era 1).  Ahora se excluyen.
 #
-# MEDIDO (2026-11-28, móvil, 2ª vuelta): `printf '%s' "$json"` con el
+# MEASURED (2026-11-28, móvil, 2ª vuelta): `printf '%s' "$json"` con el
 # diagnóstico ENTERO reventaba con "Argument list too long" (el JSON lleva los
 # logs de la app: cientos de KB).  Ahora el diagnóstico circula por tubería y
 # nunca se guarda entero en una variable.
@@ -78,14 +78,14 @@ res() {
 }
 
 # --- una sola pasada por /proc ----------------------------------------------
-# MEDIDO (2026-11-28): la primera versión contaba un rol por pasada y con
+# MEASURED (2026-11-28): la primera versión contaba un rol por pasada y con
 # `cat|tr|grep` por proceso => 3 forks x N procesos x 5 roles.  En el móvil
 # (cientos de procesos) eso son miles de forks: lento.  Ahora se hace UNA
 # pasada y las comparaciones son del shell (sin fork).
 C_SUP=0; C_KEE=0; C_WAT=0; C_CFL=0; C_DAE=0
 P_SUP=""; SUP_CANONICO=0
 
-# MEDIDO (2026-11-30, movil): el `2>/dev/null` va ANTES de la redireccion de
+# MEASURED (2026-11-30, movil): el `2>/dev/null` va ANTES de la redireccion de
 # entrada: si el fichero no se puede abrir, el error del SHELL sale por el
 # stderr ya redirigido (con el orden contrario se ve en pantalla).
 argv_de() { tr '\000' '\n' 2>/dev/null < "$PROC/$1/cmdline"; }
@@ -103,9 +103,9 @@ cpu_de() {
   set -- $_st
   # Tras quitar "pid (comm) ": state=$1 ... utime=$12 stime=$13 ... starttime=$20
   [ $# -ge 20 ] || return 0
-  # MEDIDO: en POSIX sh `$12` es `${1}2` => los campos >= 10 van con LLAVES.
+  # MEASURED: en POSIX sh `$12` es `${1}2` => los campos >= 10 van con LLAVES.
   _u=${12}; _t=${13}; _ini=${20}
-  # MEDIDO (2026-11-29): se lee del $PROC (parametrizable => se puede probar
+  # MEASURED (2026-11-29): se lee del $PROC (parametrizable => se puede probar
   # en un laboratorio falso); si no está, se cae al del sistema.
   _up=$(cut -d' ' -f1 "$PROC/uptime" 2>/dev/null)
   [ -n "$_up" ] || _up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
@@ -120,7 +120,7 @@ cpu_de() {
 }
 
 contar_roles() {
-  # MEDIDO (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos con
+  # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos con
   # un `tr` POR CADA UNO => ~1700 forks, un `tr` al 109% de CPU quemando un
   # nucleo del movil y la fase 5 tardaba 4 minutos.  Ahora: UN `grep -lsa`
   # por patron (5 forks) da los CANDIDATOS, y el analisis detallado (con su
@@ -145,7 +145,7 @@ contar_roles() {
     _envoltorio=0
     _primero=1
     for _e in $_argv; do
-      # MEDIDO (2026-11-28, movil): `setsid nohup sh /ruta` y `sh -c /ruta`
+      # MEASURED (2026-11-28, movil): `setsid nohup sh /ruta` y `sh -c /ruta`
       # llevan el rol en su argv pero NO son el rol: son el lanzador.
       if [ "$_primero" = "1" ]; then
         case "${_e##*/}" in
@@ -238,7 +238,7 @@ for _rol in sup keeper watchdog cloudflared daemon; do
 done
 
 # --- 6a) los ficheros de PID del stack (¿dice el keeper la verdad?) --------
-# MEDIDO (2026-11-28, movil): el keeper decide si el supervisor vive por el
+# MEASURED (2026-11-28, movil): el keeper decide si el supervisor vive por el
 # FICHERO DE PID; si ese fichero apunta a un PID muerto, el keeper relanza =>
 # multiplicacion.  Aqui se ve si el fichero y la realidad coinciden.
 _pidfile_estado() {
@@ -248,7 +248,7 @@ _pidfile_estado() {
     echo "    $1: sin fichero de PID ($_f)"
     return
   fi
-  # MEDIDO (2026-11-28, movil): el fichero es "<pid> <starttime>" (ver
+  # MEASURED (2026-11-28, movil): el fichero es "<pid> <starttime>" (ver
   # `pid_escribe` en el supervisor) => leer TODOS los digitos pegaba los dos
   # numeros y daba "pid=32365853985 MUERTO" (mentira: el vivo era el 32365).
   # El PID es el PRIMER campo.
@@ -311,7 +311,7 @@ case "$_url" in
 esac
 
 # --- 11) el log no anuncia el túnel legacy --------------------------------
-# MEDIDO (2026-11-28, móvil): el log ACUMULA (1325 avisos antiguos) ⇒ contar
+# MEASURED (2026-11-28, móvil): el log ACUMULA (1325 avisos antiguos) ⇒ contar
 # todo el fichero no dice nada del AHORA.  Se mira sólo la cola (las 200
 # últimas líneas): lo que importa es si el túnel legacy sigue CAYENDO.
 if [ -r "$LOG" ]; then
@@ -327,7 +327,7 @@ else
 fi
 
 # --- 12/13) la base de la instancia ----------------------------------------
-# MEDIDO (2026-11-28, móvil): el esquema se aplica AL ABRIR el store ACP o al
+# MEASURED (2026-11-28, móvil): el esquema se aplica AL ABRIR el store ACP o al
 # escribir en el tablón ⇒ en un móvil recién instalado el `board.sqlite` puede
 # existir VACÍO (sin tablas) y eso NO es un fallo: es que aún no se ha
 # creado ninguna sesión (doc §7.3).  FALLA sólo si hay ALGUNAS tablas pero no
@@ -370,7 +370,7 @@ else
 fi
 
 # --- 15/16) lo que el daemon dice de sí mismo ------------------------------
-# MEDIDO (2026-11-28, móvil): el diagnóstico entero lleva los logs de la app
+# MEASURED (2026-11-28, móvil): el diagnóstico entero lleva los logs de la app
 # (cientos de KB) => `printf '%s' "$json"` revienta con "Argument list too
 # long".  Ahora circula por tubería: nunca se guarda entero.
 _diag_cmd="MEGADAEMON_PREFIX='$PREFIX' MEGADAEMON_STATE_DIR='$STATE' '$PREFIX/megadaemon-core' diagnostico --json 2>/dev/null"
@@ -388,7 +388,7 @@ if [ -z "$_diag_tmp" ]; then
   res SINDATOS "no hay directorio temporal escribible: no se puede pedir el diagnóstico"
   _desf=""
 else
-  # MEDIDO (2026-11-30, movil): la orden va DIRECTA (sin `sh -c`): en el
+  # MEASURED (2026-11-30, movil): la orden va DIRECTA (sin `sh -c`): en el
   # telefono el hijo `sh -c` no respondia y el verificador daba un FALLA
   # FALSO ("el daemon NO responde al diagnostico") con el daemon sano.
   env MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" \
@@ -432,7 +432,7 @@ else
 fi
 
 # --- 18) carga y memoria ----------------------------------------------------
-# MEDIDO (2026-11-29, movil, 3a pasada): load1=23.38 con 800% de CPU y el
+# MEASURED (2026-11-29, movil, 3a pasada): load1=23.38 con 800% de CPU y el
 # verificador decia "el stack se multiplica" => era FALSO.  El mayor
 # consumidor era `com.sec.android.app.myfiles` (Samsung) al 133% y nuestro
 # daemon marcaba "106%" en `top` (artefacto de un SOLO instante: el % REAL
@@ -468,10 +468,10 @@ else
 fi
 
 # --- 19) EL DISCO (medido 2026-11-28: 0 MB libres y el bundle NO installs) --
-# MEDIDO (2026-11-28, móvil): `quedan 0 MB libres en /data/adb/megadaemon` =>
+# MEASURED (2026-11-28, móvil): `quedan 0 MB libres en /data/adb/megadaemon` =>
 # el `tar` del bundle no extrajo nada y la instalación se quedó a medias.  Sin
 # saber QUÉ se come el disco no hay arreglo posible, así que aquí se dice.
-# MEDIDO (2026-11-29, movil): se parsea df por la PRIMERA linea de DATOS (4+
+# MEASURED (2026-11-29, movil): se parsea df por la PRIMERA linea de DATOS (4+
 # campos y $4 numerico) y NUNCA por "la ultima linea": el shell de Android
 # (mksh) escribe "fc: history functions not available" al salir de cada
 # subshell y ese RUIDO se colaba como ultima linea => "0 MB libres" con 32 GB
@@ -493,7 +493,7 @@ ls -lS "$PREFIX" 2>/dev/null | head -9 | sed 's/^/    /'
 for _d in "$STATE" "$STATE/uploads" "$STATE/extracted" "$STATE/logs"; do
   [ -d "$_d" ] && echo "    $_d: $(du -sk "$_d" 2>/dev/null | awk '{print $1}') KB"
 done
-# Los mayores DENTRO del estado (MEDIDO 2026-11-28: el state_dir del movil
+# Los mayores DENTRO del estado (MEASURED 2026-11-28: el state_dir del movil
 # pesaba 434 MB y hay que saber de quien es).
 if [ -d "$STATE" ]; then
   echo "  lo que ocupa el estado (los 8 mayores):"
@@ -501,7 +501,7 @@ if [ -d "$STATE" ]; then
 fi
 
 # --- 20) TOP DE CPU (para entender la carga) -------------------------------
-# MEDIDO (2026-11-28, movil): load1=32 con 5789 hilos => hay que saber QUIEN
+# MEASURED (2026-11-28, movil): load1=32 con 5789 hilos => hay que saber QUIEN
 # carga el movil.  `top` existe en toybox (-b -n 1 -m N) y en procps (-b -n 1
 # -m N), asi que la misma llamada vale para los dos.
 if command -v top >/dev/null 2>&1; then

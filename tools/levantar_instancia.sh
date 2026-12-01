@@ -12,7 +12,7 @@
 #   tools/levantar_instancia.sh movil --bin <ruta> --serial <serial-adb>
 #   tools/levantar_instancia.sh relay         # pasos del relay del PC (URL estable)
 #
-# MEDIDO el 2026-11-21:
+# MEASURED el 2026-11-21:
 #   * el 403 del enjambre NO es "key caducada": el daemon busca su key en
 #     /data/user/0/com.agy/files/megadaemon/state y el instalador la deja en
 #     /data/local/tmp/megadaemon/state;

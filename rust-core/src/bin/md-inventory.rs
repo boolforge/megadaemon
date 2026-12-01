@@ -80,7 +80,7 @@ fn opt(args: &[String], name: &str) -> Option<String> {
 
 /// Lee un flag (presente = true).
 fn flag(args: &[String], name: &str) -> bool {
-    // MEDIDO 2026-11-22: comparaba `&String` con `String` (E0277).
+    // MEASURED 2026-11-22: comparaba `&String` con `String` (E0277).
     let flag = format!("--{name}");
     args.iter().any(|a| a == &flag)
 }

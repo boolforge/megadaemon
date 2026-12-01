@@ -106,7 +106,7 @@ mod tests {
 
     /// A subscriber whose browser is gone must not break the bus.
     ///
-    /// MEDIDO (2026-12-01): this test does NOT assert on the global
+    /// MEASURED (2026-12-01): this test does NOT assert on the global
     /// subscriber COUNT: the tests run in parallel, so another test can
     /// subscribe in between and the count would be a coin flip (a flaky
     /// test is worse than no test).

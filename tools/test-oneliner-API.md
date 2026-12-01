@@ -96,7 +96,7 @@ vez; si cambias un knob, vuelve a llamarla).
 # caso_a_01_nombre_del_escenario() {
 #   Qué prueba: <una frase>
 #   Por qué importa: <por qué>
-#   MEDIDO/NO MEDIDO: <fecha y medida>
+#   MEASURED/NOT MEASURED: <fecha y medida>
 caso_a_01_nombre_del_escenario() {
   NET=down
   preparar_lab

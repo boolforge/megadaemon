@@ -23,7 +23,7 @@
 //!     * [`crate::api_key::ApiKeyConfig::generate_and_store`] — acuñar la API key;
 //!     * [`crate::cockpit_server::EMBEDDED_TEMPLATE`] — plantilla web.
 //!
-//! MEDIDO (2026-11-23, S21 Ultra): las 4 causas por las que el móvil se
+//! MEASURED (2026-11-23, S21 Ultra): las 4 causas por las que el móvil se
 //! quedaba sin daemon eran, en orden de frecuencia:
 //!   1. el binario vivía en `/data/local/tmp` (volátil) y el reinicio lo
 //!      borraba ⇒ el supervisor entraba en bucle;
@@ -40,7 +40,7 @@ use std::path::Path;
 
 /// Prefijo **persistente** de la instalación en Android.
 ///
-/// MEDIDO (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
+/// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
 /// el binario y el estado NO pueden vivir ahí.  `/data/adb` sobrevive a los
 /// reinicios y es el directorio que usa Magisk.
 pub const PREFIJO_PERSISTENTE: &str = "/data/adb/megadaemon";
@@ -282,7 +282,7 @@ pub struct Config {
     pub ruta_keeper: String,
     /// Directorio de los scripts de Magisk (`service.d`).
     ///
-    /// MEDIDO (2026-11-28): Magisk ejecuta **TODO** lo ejecutable de
+    /// MEASURED (2026-11-28): Magisk ejecuta **TODO** lo ejecutable de
     /// `service.d` ⇒ una copia `.bak*` de un script es un SEGUNDO
     /// servicio (y de ahí el "pastel" de procesos).
     pub service_d: String,
@@ -1144,7 +1144,7 @@ mod tests {
 
     #[test]
     fn el_binario_se_migra_desde_la_ruta_volatil() {
-        // MEDIDO (2026-11-23): el bug que tumbaba el movil era el binario en
+        // MEASURED (2026-11-23): el bug que tumbaba el movil era el binario en
         // /data/local/tmp (volatil) => el reinicio lo borraba.
         let e = Fake::nuevo()
             .con_dir("/data/local/tmp/megadaemon")

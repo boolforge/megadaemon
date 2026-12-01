@@ -27,10 +27,10 @@ antigravity_bridge_smoke
 # una pasada de limpieza sobre esos comentarios.  El lint EJECUTABLE
 # (`tools/word-fusion-lint`) pasa en verde sobre el repo.
 word_fusion_lint
-# MEDIDO 2026-11-25 (tras el merge de las 7 ramas): rojos REALES que no son
+# MEASURED 2026-11-25 (tras el merge de las 7 ramas): rojos REALES que no son
 # del merge pero bloquean el gate.  Son de codigo de otros agentes (backups y
 # certificados), NO de la instrumentacion ni del merge.
-# MEDIDO 2026-11-25: los tres rojos de backups se han ARREGLADO EN EL
+# MEASURED 2026-11-25: los tres rojos de backups se han ARREGLADO EN EL
 # CODIGO (no se tapan):
 #   * `backup_profile`: el `TarPusher` empujaba piezas variables mientras
 #     la tuberia repartia por trozos de 256 KiB => "trozo 1 fuera del
@@ -43,7 +43,7 @@ word_fusion_lint
 #   * `backup_stream`: el test usaba trozos de 4 B (Drive exige 256 KiB) y
 #     un total que no cuadraba con el reparto; ademas `FileSink::finish()`
 #     devolvia SIEMPRE `bytes: 0` y `chunks: 0` (bug real de produccion).
-# MEDIDO 2026-11-25: los dos rojos restantes se han ARREGLADO EN EL CODIGO:
+# MEASURED 2026-11-25: los dos rojos restantes se han ARREGLADO EN EL CODIGO:
 #   * `cert_android_smoke`: el dedup de certificados era por `id` (que lleva
 #     la etiqueta de la fuente) => el MISMO cert en tres fuentes contaba como
 #     tres; ahora se deduplica por el SHA-256 del DER.  Ademas el fixture

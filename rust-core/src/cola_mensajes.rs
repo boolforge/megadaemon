@@ -85,7 +85,7 @@
 //!
 //! ## Robustez (directiva del jefe: mínimo `unsafe`, calidad máxima)
 //!
-//! MEDIDO en este fichero:
+//! MEASURED en este fichero:
 //!
 //! * **0 bloques `unsafe`**: no hay módulo frontera que confine porque no
 //!   hay nada que confinar.  Todo es Rust seguro y la API pública es 100 %
@@ -133,7 +133,7 @@ use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 
 /// Capacidad que el cliente declara para poder usar la cola.
 ///
-/// MEDIDO: las capacidades del dialecto propietario son **opt-in** (el agente
+/// MEASURED: las capacidades del dialecto propietario son **opt-in** (el agente
 /// sólo anuncia la que el cliente pide) — `docs/RE_ACP.md:320`.
 pub const CAPACIDAD_COLA: &str = "mdaemon/queue";
 
@@ -1112,7 +1112,7 @@ impl Cola {
 
     /// La **actualización de información** de la cola.
     ///
-    /// MEDIDO: la cola de envío se lee de `messages_in_queued`
+    /// MEASURED: la cola de envío se lee de `messages_in_queued`
     /// (`docs/RE_ACP.md:331`), así que ese es el campo que lleva la lista.
     pub fn info(&self) -> Value {
         let encolados: Vec<Value> = self
@@ -1236,7 +1236,7 @@ static CONTADOR_STAGING: AtomicU64 = AtomicU64::new(0);
 
 /// ¿Este error de E/S quiere decir "la ruta es un enlace simbólico"?
 ///
-/// MEDIDO: con `O_NOFOLLOW`, `open(2)` falla con `ELOOP` cuando el último
+/// MEASURED: con `O_NOFOLLOW`, `open(2)` falla con `ELOOP` cuando el último
 /// componente de la ruta es un enlace simbólico
 /// (<https://www.man7.org/linux/man-pages/man2/open.2.html>).
 ///
@@ -1441,7 +1441,7 @@ impl BusEventos for BusNdjson {
 
 /// Lo que el cliente ha declarado que extiende.
 ///
-/// MEDIDO: las capacidades son **opt-in**; el agente sólo anuncia la que el
+/// MEASURED: las capacidades son **opt-in**; el agente sólo anuncia la que el
 /// cliente pide (`docs/RE_ACP.md:320`).  Este módulo lleva **su propio** juego
 /// de capacidades para no depender de `subagentes.rs`: el root construye las
 /// dos desde el mismo `_meta` del `initialize`.
@@ -1507,7 +1507,7 @@ impl Capacidades {
 impl Cola {
     /// El estado **COMPLETO** de la cola en JSON (lo que se persiste).
     ///
-    /// MEDIDO (2026-11-28): el `a_json` de cada mensaje es el formato de la
+    /// MEASURED (2026-11-28): el `a_json` de cada mensaje es el formato de la
     /// API (no lleva `dirigido` ni `llegada`, que son internos), asi que
     /// para persistir se serializa el estado entero con serde, que si los
     /// lleva.  Sin esto, recargar la cola perderia el redireccionamiento y
@@ -1923,7 +1923,7 @@ mod tests {
 
     #[test]
     fn el_guardado_es_atomico_y_no_deja_ficheros_tirados() {
-        // MEDIDO: staging (create_new) + fsync + rename => nunca hay un
+        // MEASURED: staging (create_new) + fsync + rename => nunca hay un
         // fichero a medias, y el staging no se queda por ahí.
         let dir = std::env::temp_dir().join(format!("md-cola-atomic-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -1951,7 +1951,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn un_enlace_simbolico_no_se_sigue_al_guardar_ni_al_cargar() {
-        // MEDIDO: con O_NOFOLLOW, `open(2)` falla con ELOOP si el último
+        // MEASURED: con O_NOFOLLOW, `open(2)` falla con ELOOP si el último
         // componente de la ruta es un enlace simbólico.
         use std::os::unix::fs::symlink;
         let dir = std::env::temp_dir().join(format!("md-cola-link-{}", std::process::id()));
@@ -2100,7 +2100,7 @@ mod tests {
 
     #[test]
     fn sin_declaracion_del_cliente_no_se_anuncia_la_cola() {
-        // MEDIDO: el opt-in es mutuo (`docs/RE_ACP.md:320`).
+        // MEASURED: el opt-in es mutuo (`docs/RE_ACP.md:320`).
         let vacio = Capacidades::nueva();
         assert!(anuncios(&vacio).is_empty());
         let mut declara = Capacidades::nueva();

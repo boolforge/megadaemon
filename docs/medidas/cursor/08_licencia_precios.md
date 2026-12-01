@@ -91,7 +91,7 @@ para MegaDaemon**: usar `re2` (crate de Rust) en vez de `regex` para los matcher
 - **URLs de marketplace/extensions**, telemetry, updates y del servicio de cuentas.
 - Flags de producto y configuración del update service.
 
-**NO MEDIDO con detalle**: no se ha extraído el bloque literal de `product.json` en este informe
+**NOT MEASURED con detalle**: no se ha extraído el bloque literal de `product.json` en este informe
 (marca de tiempo y contenido exactos pendientes). Lo que sí está medido:
 
 - `build-info.json` del daemon (`extensions/cursor-agent-host/dist/agent-host-daemon/dist/bin/build-info.json`):
@@ -100,13 +100,13 @@ para MegaDaemon**: usar `re2` (crate de Rust) en vez de `regex` para los matcher
    "buildDate":"2026-11-24T06:34:58.000Z","agentHarnessCdnUrl":"https://downloads.cursor.com/agent-host-harness/"}
   ```
   → **`agentHarnessCdnUrl`**: el harness del agente se descarga de un CDN. En un entorno offline
-  (MegaDaemon), esto significa que el runtime del agente NO está en el paquete → **NO MEDIDO**.
+  (MegaDaemon), esto significa que el runtime del agente NO está en el paquete → **NOT MEASURED**.
 
 ---
 
 ## 8.4 Precios y planes
 
-**NO MEDIDO / NO PRESENTE EN EL PAQUETE.** Razón medible: en los bundles analizados
+**NOT MEASURED / NO PRESENTE EN EL PAQUETE.** Razón medible: en los bundles analizados
 (`workbench.desktop.main.js`, `cursor-agent-host`, `cursor-mcp`, `molten`) los literales de
 pricing/plan no aparecen como constantes de precio; el producto **pregunta al servidor**.
 Lo que sí se puede afirmar con evidencia:
@@ -134,9 +134,9 @@ NO son recuperables del paquete.** Hay que leerlos en `cursor.com/pricing` (con 
 | Formatos de fichero como "contratos de interoperabilidad" | **ADAPTABLE (con Caution)** | Reimplementar el *formato* sí; copiar la *implementación* no. |
 | Lista de licencias de terceros | **COPIABLE tal cual** | Hechos de licencia, no expresión protegida. |
 | `re2js` → usar RE2 en Rust | **COPIABLE tal cual (recomendación)** | Evitar ReDoS en matchers de hooks. |
-| Precios / planes / límites de cuota | **NO MEDIDO** | No están en el paquete. Requiere `curl` a cursor.com. |
-| `agentHarnessCdnUrl` (runtime descargado del CDN) | **NO MEDIDO** | El runtime no está en el paquete; no es analizable offline. |
-| Términos de privacidad / TOS | **NO MEDIDO** | Solo el enlace; el texto está en la web. |
+| Precios / planes / límites de cuota | **NOT MEASURED** | No están en el paquete. Requiere `curl` a cursor.com. |
+| `agentHarnessCdnUrl` (runtime descargado del CDN) | **NOT MEASURED** | El runtime no está en el paquete; no es analizable offline. |
+| Términos de privacidad / TOS | **NOT MEASURED** | Solo el enlace; el texto está en la web. |
 
 **Destino en MegaDaemon**: no aplica a `rust-core/src/` (esto es política/legal).
 → **Acción para el root**: decidir si `docs/RE_CURSOR_CONTRATOS.md` (con citas literales del

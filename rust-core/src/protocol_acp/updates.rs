@@ -1,6 +1,6 @@
 //! **Dispatch de `session/update`** (la notificación ACP v1).
 //!
-//! MEDIDO (2026-11-28, `docs/DECISION_ACP.md` §3.2): el TIPO `SessionUpdate`
+//! MEASURED (2026-11-28, `docs/DECISION_ACP.md` §3.2): el TIPO `SessionUpdate`
 //! estaba en el esquema canónico vendorizado (`crate::acp_schema`), pero el
 //! **dispatch** (emitir los updates hacia el cliente) NO estaba cableado:
 //! el agente hacía su trabajo y el cliente ACP no se enteraba de nada
@@ -36,7 +36,7 @@ pub const METODO: &str = "session/update";
 
 /// Los `params` de la notificación: `{sessionId, update}`.
 ///
-/// MEDIDO (esquema canónico ACP v1): la notificación lleva el id de la
+/// MEASURED (esquema canónico ACP v1): la notificación lleva el id de la
 /// sesión y el update; el update es un objeto con su discriminante
 /// (`sessionUpdate`).
 pub fn params(session_id: &str, update: &SessionUpdate) -> Value {
@@ -92,7 +92,7 @@ pub fn tool_call_update(u: ToolCallUpdate) -> SessionUpdate {
 /// Emite un update: lo mete en el historial de la sesión y devuelve la
 /// línea NDJSON para el cable.
 ///
-/// MEDIDO (2026-11-28): el historial de la sesión es lo que `session/load`
+/// MEASURED (2026-11-28): el historial de la sesión es lo que `session/load`
 /// devuelve; si el update no se guarda, el cliente que recarga la sesión
 /// pierde el progreso del turno.
 ///

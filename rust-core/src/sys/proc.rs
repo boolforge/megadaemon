@@ -498,7 +498,7 @@ mod pruebas {
         // `orig_rax`) + rip + cs + eflags + rsp + ss = 21 u64 (los 168 bytes
         // del `user_regs_struct` del kernel, EXACTO).
         //
-        // MEDIDO (2026-11-30): el test decía 17 porque el struct tenía 17
+        // MEASURED (2026-11-30): el test decía 17 porque el struct tenía 17
         // campos ⇒ `leer_registros` pasaba a ptrace 136 bytes de los 168 que
         // el kernel escribe ⇒ los últimos registros (rip, cs, eflags, rsp,
         // ss) salían SIN LEER.  El struct ya tiene los 21; el que estaba

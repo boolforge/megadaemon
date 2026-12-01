@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Valida la SINTAXIS del Go generado SIN toolchain de Go.
 
-El sandbox no tiene `go` ni `gofmt` (MEDIDO: `which go gofmt` no devuelve
+El sandbox no tiene `go` ni `gofmt` (MEASURED: `which go gofmt` no devuelve
 nada y no hay /usr/local/go), asi que la validacion es a NIVEL DE LEXER:
 
   1. se tokeniza el fichero como lo hace el lexer de Go:

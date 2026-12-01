@@ -34,7 +34,7 @@ pub const ASSET_PAYLOAD: &str = "hooks-payload-arm64";
 
 /// Variante del payload **enlazada contra glibc**.
 ///
-/// MEDIDO (2026-11-26, móvil): el LS de Antigravity corre con un runtime de
+/// MEASURED (2026-11-26, móvil): el LS de Antigravity corre con un runtime de
 /// glibc propio (`libc.so.6`), no con la libc de Bionic ⇒ el payload de
 /// Bionic (NEEDED `libc.so`, `libdl.so`, `liblog.so`) no se puede cargar
 /// ahí.  Esta variante se compila para `aarch64-unknown-linux-gnu`.
@@ -102,7 +102,7 @@ pub fn candidatas_ndjson() -> Vec<String> {
 
 /// Como [`candidatas_ndjson`], pero para un paquete y un UID concretos.
 ///
-/// MEDIDO (2026-11-26, móvil, inyección REAL en el LS de Antigravity): el
+/// MEASURED (2026-11-26, móvil, inyección REAL en el LS de Antigravity): el
 /// payload escribe en `{cache de la app}/megadaemon-hooks-{uid}.ndjson` — el
 /// `tmp_dir` que ve frida-gum **dentro** del proceso, con el UID en el
 /// nombre.  Sin esa variante en la lista, el informe de `estado` decía
@@ -305,7 +305,7 @@ fn estado_real(args: &Value) -> Value {
 /// **PAYLOAD EMBEBIDO**: el `.so` de frida-gum compilado EN LA MISMA BUILD
 /// que este binario, incrustado con `include_bytes!`.
 ///
-/// MEDIDO (2026-11-24): el payload era un crate AISLADO (`crates/hooks-payload`)
+/// MEASURED (2026-11-24): el payload era un crate AISLADO (`crates/hooks-payload`)
 /// ⇒ dos builds, dos jobs de CI, dos artefactos y el móvil tenía que
 /// BAJARLO de un release aparte (y si ese job fallaba, el móvil se quedaba
 /// sin instrumentación).
@@ -317,7 +317,7 @@ fn estado_real(args: &Value) -> Value {
 /// El `.so` embebido se compila aparte (es un `cdylib`: no se puede linkear
 /// dentro de un binario), pero el ARTEFACTO que descarga el móvil es UNO.
 ///
-/// MEDIDO (2026-11-25): lo que va incrustado va **COMPRIMIDO** (zstd) para
+/// MEASURED (2026-11-25): lo que va incrustado va **COMPRIMIDO** (zstd) para
 /// no gastar 3,12 MiB del binario del movil (7,6 %).  El `.so` que se
 /// instala es EXACTAMENTE el mismo: se descomprime y se verifica con su
 /// SHA-256 antes de escribirlo.
@@ -325,7 +325,7 @@ pub const PAYLOAD_EMBEBIDO: &[u8] = include_bytes!(env!("MEGADAEMON_PAYLOAD_BIN"
 
 /// Descomprime el payload incrustado (vacío si no hay).
 ///
-/// MEDIDO: 3.269.720 B -> 1.054.700 B (zstd -19) y la descompresion en el
+/// MEASURED: 3.269.720 B -> 1.054.700 B (zstd -19) y la descompresion en el
 /// movil es de microsegundos.
 pub fn payload_descomprimido() -> Option<Vec<u8>> {
     if PAYLOAD_EMBEBIDO.is_empty() {
@@ -355,7 +355,7 @@ pub fn instalar_embebido() -> Option<Value> {
     if PAYLOAD_EMBEBIDO.is_empty() {
         return None;
     }
-    // MEDIDO (2026-11-25): lo incrustado va COMPRIMIDO; el payload real (el
+    // MEASURED (2026-11-25): lo incrustado va COMPRIMIDO; el payload real (el
     // .so que se instala) es el descomprimido, y su SHA-256 es el que se
     // verifica y se publica.
     let real = payload_descomprimido()?;
@@ -403,7 +403,7 @@ pub fn instalar_embebido() -> Option<Value> {
 
 pub fn instalar(args: &Value) -> Value {
     let _ = args;
-    // MEDIDO (2026-11-24): si el build trae el payload embebido, se usa
+    // MEASURED (2026-11-24): si el build trae el payload embebido, se usa
     // ESO (sin red).  La descarga del Release queda como respaldo.
     if let Some(v) = instalar_embebido() {
         return v;
@@ -675,7 +675,7 @@ pub fn leer(args: &Value) -> Value {
 
     let candidatas = match &ruta {
         Some(r) => vec![r.clone()],
-        // MEDIDO (2026-11-26): el payload escribe en
+        // MEASURED (2026-11-26): el payload escribe en
         // `{cache de la app}/megadaemon-hooks-{uid}.ndjson` ⇒ sin el UID la
         // lista no lo cubre y el lector decía "no hay NDJSON".
         None => {
@@ -727,10 +727,10 @@ pub fn dispatch(accion: &str, args: &Value) -> Value {
     }
 }
 
-/// MEDIDO (2026-11-25): el payload incrustado va COMPRIMIDO; el `.so` que
+/// MEASURED (2026-11-25): el payload incrustado va COMPRIMIDO; el `.so` que
 /// se instala tiene que ser EXACTAMENTE el original (byte a byte).
 ///
-/// MEDIDO (2026-11-30): el `#[cfg(test)]` de este fichero se habia quedado
+/// MEASURED (2026-11-30): el `#[cfg(test)]` de este fichero se habia quedado
 /// ORPHAN (aplicado a esta funcion, separado de `mod tests` por este
 /// comentario) => `mod tests` se compilaba en la LIB => 21 errores de
 /// compilacion en el target de test (`json!` sin importar, `estado`,
@@ -811,7 +811,7 @@ mod tests {
 
     #[test]
     fn las_candidatas_con_uid_cubren_el_fichero_real() {
-        // MEDIDO (2026-11-26, móvil): `/data/user/0/com.agy/cache/megadaemon-hooks-11573.ndjson`.
+        // MEASURED (2026-11-26, móvil): `/data/user/0/com.agy/cache/megadaemon-hooks-11573.ndjson`.
         let c = candidatas_ndjson_para("com.agy", "11573");
         assert!(c
             .iter()

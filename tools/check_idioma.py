@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Gate de IDIOMA y CODIFICACIÓN de la UI (MEDIDO 2026-11-27).
+"""Gate de IDIOMA y CODIFICACIÓN de la UI (MEASURED 2026-11-27).
 
 PROBLEMA REAL (captura del móvil del jefe, 2026-11-27)
 -------------------------------------------------------

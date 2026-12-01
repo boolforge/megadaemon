@@ -43,20 +43,20 @@ use std::path::Path;
 
 // `inet_pton` de la libc.
 //
-// MEDIDO (2026-11-30): la crate `libc` 0.2.191 (la fijada en `Cargo.lock`)
+// MEASURED (2026-11-30): la crate `libc` 0.2.191 (la fijada en `Cargo.lock`)
 // **no** expone `inet_pton` en ninguna plataforma, así que aquí se declara
 // su firma exacta de POSIX.  No es una reimplementación artesanal: la
 // referencia sigue siendo el `inet_pton` **del sistema**, que es lo que
 // garantiza el criterio de "no parseo artesanal" del módulo.
 //
-// MEDIDO (2026-11-30, 2a vuelta): esto es un comentario normal (`//`) y no
+// MEASURED (2026-11-30, 2a vuelta): esto es un comentario normal (`//`) y no
 // de documentación (`///`) porque rustdoc no genera nada para un bloque
 // `extern` ⇒ con `///` el compilador avisa (unused_doc_comments) en CADA
 // build del crate.
 extern "C" {
     /// POSIX.1-2008 `inet_pton`: escribe la IPv4 binaria en `dst`.
     ///
-    /// MEDIDO (2026-11-30): se llama `inet_pton_c` (y no `inet_pton`) porque
+    /// MEASURED (2026-11-30): se llama `inet_pton_c` (y no `inet_pton`) porque
     /// este módulo ya tiene una función PÚBLICA `inet_pton` (la de arriba) y
     /// en Rust los dos nombres no pueden coexistir en el mismo ámbito.
     fn inet_pton_c(
@@ -73,7 +73,7 @@ extern "C" {
 /// funciones por su API segura.
 pub mod nnapi;
 
-// MEDIDO (2026-11-30, unificacion del root): la carga de librerias
+// MEASURED (2026-11-30, unificacion del root): la carga de librerias
 // dinamicas (`dlopen`/`dlsym`) con `libloading` y la afinidad de CPU.  El
 // `transmute` de puntero a funcion desaparece del crate: lo encapsula
 // `libloading` con su invariante.
@@ -107,7 +107,7 @@ pub use proc::{
     escribir_registros, esperar_parado, leer_registros, Memoria, Registros, ViaMemoria,
 };
 
-// MEDIDO (2026-11-30, unificacion del root): aqui ya NO vive el envoltorio
+// MEASURED (2026-11-30, unificacion del root): aqui ya NO vive el envoltorio
 // de zstd.  La FFI (`dlopen`/`dlsym` de `libzstd`, 10 bloques `unsafe`) se
 // elimino: el crate `zstd` (0.13) ya es dependencia normal de
 // `megadaemon-core`, su `zstd-sys` compila el C de zstd EMBEBIDO y lo
@@ -145,7 +145,7 @@ pub enum Error {
     },
     /// La ruta es un enlace simbólico: **no** se sigue nunca.
     ///
-    /// MEDIDO (2026-11-30): el kernel reporta este caso de dos formas
+    /// MEASURED (2026-11-30): el kernel reporta este caso de dos formas
     /// distintas según la llamada (`EEXIST` al crear con `O_EXCL`, `ELOOP` al
     /// abrir con `O_NOFOLLOW`).  Aquí se **unifica**: quien llama recibe
     /// siempre el mismo diagnóstico, sea cual sea la syscall.
@@ -395,7 +395,7 @@ impl Drop for Inotify {
 
 /// Lee un `u32` nativo en el offset dado.
 ///
-/// MEDIDO (2026-11-30): el código anterior hacía
+/// MEASURED (2026-11-30): el código anterior hacía
 /// `u32::from_ne_bytes(buf[off..off + 4].try_into())`, que **no compila**:
 /// `try_into()` devuelve un `Result<[u8; 4], _>` y `from_ne_bytes` quiere un
 /// `[u8; 4]`.  Aquí se desenvuelve el `Result` explícitamente.
@@ -637,7 +637,7 @@ pub struct Prioridad {
 
 /// Baja la prioridad del proceso actual: CPU (`nice`) e I/O (`ioprio_set`).
 ///
-/// MEDIDO (2026-11-22, en el móvil): el número de syscall de `ioprio_set`
+/// MEASURED (2026-11-22, en el móvil): el número de syscall de `ioprio_set`
 /// cambia con la arquitectura (AArch64: 28; x86_64: 251).  Con el número
 /// equivocado la syscall fallaba y la prioridad de I/O **nunca** se bajaba.
 pub fn bajar_prioridad(nice: i32, clase_ionice: u8) -> Result<Prioridad> {
@@ -779,7 +779,7 @@ pub fn ioctl_errno(
         Some(d) => d.as_mut_ptr() as *mut libc::c_void,
         None => std::ptr::null_mut(),
     };
-    // MEDIDO (2026-11-30): `libc::Ioctl` NO es el mismo tipo en todas las
+    // MEASURED (2026-11-30): `libc::Ioctl` NO es el mismo tipo en todas las
     // plataformas: en glibc es `c_ulong` (u64) y en bionic (Android) y en
     // musl es `c_int` (i32)  =>  pasar `codigo as libc::c_ulong` compilaba
     // en Linux y ROMPIA el build de ARM64/Android (E0308: "expected `i32`,
@@ -818,7 +818,7 @@ pub fn abrir_nodo(ruta: &Path, escritura: bool) -> Result<std::fs::File> {
 
 /// `ptrace` con direcciones y datos como enteros (nada de punteros).
 pub fn ptrace(peticion: i32, pid: i32, direccion: u64, datos: u64) -> Result<i64> {
-    // MEDIDO (2026-11-30, libc 0.2.191): el primer parámetro de `ptrace` es
+    // MEASURED (2026-11-30, libc 0.2.191): el primer parámetro de `ptrace` es
     // `c_uint` en **glibc** y `c_int` en **musl/Android** ⇒ con el tipo
     // equivocado el crate NO COMPILA ni en el CI (x86_64-glibc) ni en el móvil
     // (bionic).  La llamada es variádica: los argumentos siguientes viajan
@@ -849,7 +849,7 @@ pub fn ptrace(peticion: i32, pid: i32, direccion: u64, datos: u64) -> Result<i64
 
 /// Puntero al `errno` del hilo.
 ///
-/// MEDIDO (2026-11-30): Android (bionic) expone `__errno`; glibc y musl,
+/// MEASURED (2026-11-30): Android (bionic) expone `__errno`; glibc y musl,
 /// `__errno_location`.  Usar el equivocado rompe la compilación en el móvil
 /// (el CI compila para glibc, el móvil corre con bionic).
 fn errno_del_hilo() -> *mut libc::c_int {
@@ -869,7 +869,7 @@ fn errno_del_hilo() -> *mut libc::c_int {
 
 /// `errno` actual del hilo.
 ///
-/// MEDIDO (2026-11-30): el puntero al `errno` es **por hilo**, y Android
+/// MEASURED (2026-11-30): el puntero al `errno` es **por hilo**, y Android
 /// (bionic) lo llama `__errno` mientras que glibc y musl lo llaman
 /// `__errno_location` ⇒ la diferencia vive AQUÍ, en la frontera, y no en cada
 /// módulo que necesite mirar el error.
@@ -881,7 +881,7 @@ pub fn errno_actual() -> i32 {
 /// Dirección de un símbolo ya cargado en el proceso (`dlsym` con
 /// `RTLD_DEFAULT`).
 ///
-/// MEDIDO (2026-11-30, libc 0.2.191): `RTLD_DEFAULT` existe en glibc, en
+/// MEASURED (2026-11-30, libc 0.2.191): `RTLD_DEFAULT` existe en glibc, en
 /// musl y en Android (b32 y b64) ⇒ el mismo código compila en el CI y en el
 /// móvil.  Devuelve `None` si el símbolo no está.
 pub fn dlsym_por_defecto(nombre: &str) -> Option<u64> {
@@ -907,7 +907,7 @@ pub fn ptrace_con_errno(peticion: i32, pid: i32, direccion: u64, datos: u64) -> 
     // Pone `errno` a 0 para distinguir "el valor fue -1" de "falló".
     // Safety: `errno_del_hilo` devuelve un puntero válido y alineado.
     unsafe { *errno_del_hilo() = 0 };
-    // MEDIDO (2026-11-30, libc 0.2.191): el primer parámetro de `ptrace` es
+    // MEASURED (2026-11-30, libc 0.2.191): el primer parámetro de `ptrace` es
     // `c_uint` en **glibc** y `c_int` en **musl/Android** ⇒ con el tipo
     // equivocado el crate NO COMPILA ni en el CI (x86_64-glibc) ni en el móvil
     // (bionic).  La llamada es variádica: los argumentos siguientes viajan
@@ -941,7 +941,7 @@ pub fn ptrace_con_errno(peticion: i32, pid: i32, direccion: u64, datos: u64) -> 
 /// [`codigo_de_salida`].
 pub fn esperar_hijo(pid: i32, no_bloqueante: bool) -> Result<Option<(i32, i32)>> {
     let mut status: libc::c_int = 0;
-    // MEDIDO (2026-11-30, libc 0.2.191): el símbolo es `__WALL` (0x40000000),
+    // MEASURED (2026-11-30, libc 0.2.191): el símbolo es `__WALL` (0x40000000),
     // NO `WALL` ⇒ con `WALL` el crate no compila.
     let flags = if no_bloqueante {
         libc::WNOHANG | libc::__WALL
@@ -961,7 +961,7 @@ pub fn esperar_hijo(pid: i32, no_bloqueante: bool) -> Result<Option<(i32, i32)>>
 
 /// Pone `errno` a 0 (para distinguir "el peek devolvió -1" de "falló").
 ///
-/// MEDIDO (2026-11-23, CI Android): `__errno_location` es de **glibc**; en
+/// MEASURED (2026-11-23, CI Android): `__errno_location` es de **glibc**; en
 /// Android (bionic) la función es `__errno` y el crate `libc` no expone la
 /// primera ⇒ E0425 y el build ARM64 (el binario del móvil) no compilaba.
 /// Aquí se usa la variante que existe en cada plataforma.

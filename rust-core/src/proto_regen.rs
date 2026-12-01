@@ -492,7 +492,7 @@ mod tests {
         // Se simula un binario: no es un ELF, asi que se comprueba el
         // camino de error y el parser sobre un buffer plano.
         let d = descriptor_minimo("x/y.proto", "x.y", "proto3");
-        // MEDIDO (2026-11-23): el buffer minimo mide 24 B; el test cortaba
+        // MEASURED (2026-11-23): el buffer minimo mide 24 B; el test cortaba
         // `d[..64]` => "range end index 64 out of range" (panic por el
         // propio test, no por el escaner).  Se pasa el buffer entero: no es
         // un ELF, asi que el escaner debe rechazarlo.

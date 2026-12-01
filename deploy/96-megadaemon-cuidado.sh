@@ -7,7 +7,7 @@
 #   "que sea fácil, muy fácil, se integre automáticamente en MegaDaemon".
 #
 #   El stack de MegaDaemon vive en Magisk (/data/adb/service.d), NO en
-#   Termux.  MEDIDO en el móvil del jefe: el directorio del stack
+#   Termux.  MEASURED en el móvil del jefe: el directorio del stack
 #   (/data/adb/megadaemon) NO está en el PATH de los entornos de las apps
 #   (Antigravity → /data/user/0/com.agy/files/runtime/bin, Termux, ni
 #   cualquier otra) ⇒ "tener Antigravity" y "tener el móvil" eran cosas

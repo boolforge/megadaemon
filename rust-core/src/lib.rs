@@ -5,14 +5,14 @@
 //! El limite de recursion se sube a 4096 porque el catalogo MCP
 //! (`mcp_ext::tool_definitions`) es un unico `json!([...])` con ~100
 //! tools: su expansion supera el limite por defecto del compilador.
-//! (MEDIDO: con 256 el CI falla al compilar; el atributo va a nivel de
+//! (MEASURED: con 256 el CI falla al compilar; el atributo va a nivel de
 //! crate, que es donde rustc lo lee. OJO: sólo puede aparecer UNA vez
 //! por crate — dos `#![recursion_limit]` son un error de compilacion.)
 #![recursion_limit = "4096"]
 // DIRECTIVA 2026-11-30 (frontera de `unsafe`):
 //
 // * `#![deny(unsafe_op_in_unsafe_fn)]`: dentro de un `unsafe fn` hay que
-//   escribir el `unsafe { ... }` EXPLÍCITO.  MEDIDO (2026-11-30): el crate
+//   escribir el `unsafe { ... }` EXPLÍCITO.  MEASURED (2026-11-30): el crate
 //   compila con este `deny` porque los dos únicos `unsafe fn` que quedan
 //   (`signing.rs`: `load_symbol`, de la pista "Firma Rust") lo desactivan en
 //   su propio fichero con un `#![allow(unsafe_op_in_unsafe_fn)]` ⇒ la deuda
@@ -135,7 +135,7 @@ pub mod entropy;
 pub mod env_introspect;
 pub mod es_eid;
 pub mod rescate;
-// MEDIDO (2026-12-01): el bus de eventos en vivo (el "broadcast" del daemon:
+// MEASURED (2026-12-01): el bus de eventos en vivo (el "broadcast" del daemon:
 // la UI deja de preguntar y el daemon empuja).  Sin dependencias nuevas.
 pub mod eventos;
 pub mod format_oracle;

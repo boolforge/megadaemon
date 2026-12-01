@@ -431,7 +431,7 @@ pub fn hallazgos_estado(informe: &mut Informe, state_dir: &str) {
             u.truncate(p);
         }
         u = u.trim().to_string();
-        // MEDIDO (2026-12-01, móvil del jefe): "https://api.trycloudflare.com"
+        // MEASURED (2026-12-01, móvil del jefe): "https://api.trycloudflare.com"
         // NO es un túnel (es la API de Cloudflare) y el doctor lo daba por
         // bueno.  Ahora sale como CRÍTICO con el motivo.
         if util::url_tunel_valida(&u) {

@@ -222,7 +222,7 @@ fn las_capacidades_se_decodifican_con_nombres() {
 
 /// `CapEff` se lee de `/proc/self/status`.
 ///
-/// MEDIDO (2026-12-01): este test exigía "CapEff existe y > 0" y fallaba en
+/// MEASURED (2026-12-01): este test exigía "CapEff existe y > 0" y fallaba en
 /// el runner del CI, que va en un contenedor SIN capacidades (ahí
 /// `/proc/self/status` no tiene la línea `CapEff`): era un fallo por el
 /// ENTORNO, no por el código.  Ahora el PARSER se prueba con líneas
@@ -698,7 +698,7 @@ fn el_primer_entero_de_un_texto() {
 /// Este test es la MÁQUINA que lo vigila: si alguien añade un `unsafe` en
 /// `util.rs`, `net.rs`, `salud.rs`… el banco lo dice y el CI se pone rojo.
 ///
-/// MEDIDO (2026-11-30): el `unsafe` bajó de 35 bloques en 8 ficheros a
+/// MEASURED (2026-11-30): el `unsafe` bajó de 35 bloques en 8 ficheros a
 /// 15 en UN (`sys.rs`) + 2 en `main.rs` (los que Rust EXIGE: el asignador
 /// global y… el gestor de pánicos ya no lleva `unsafe`).
 #[test]
@@ -746,8 +746,8 @@ fn el_unsafe_solo_vive_en_la_frontera() {
 /// La frontera está acotada: `sys.rs` tiene `unsafe`, pero no una barbaridad.
 ///
 /// El número es un TECHO, no un objetivo: si el crate crece, el techo
-/// avisa.  MEDIDO (2026-11-30): 15 bloques de `unsafe` en `sys.rs`.
-/// MEDIDO (2026-12-01): 23.  El techo GLOBAL del repo
+/// avisa.  MEASURED (2026-11-30): 15 bloques de `unsafe` en `sys.rs`.
+/// MEASURED (2026-12-01): 23.  El techo GLOBAL del repo
 /// (`tools/unsafe-ceiling.tsv`) ya sanciona esos 23 => el de aquí estaba
 /// caducado y el test era un rojo permanente.
 #[test]
@@ -827,7 +827,7 @@ fn la_sonda_de_escritura_es_concurrente() {
     assert!(restos.is_empty(), "la sonda se limpia: {restos:?}");
 }
 
-// --- la resolución de las rutas (MEDIDO 2026-12-01, móvil del jefe) ---------
+// --- la resolución de las rutas (MEASURED 2026-12-01, móvil del jefe) ---------
 //
 // FALLA CON EL CÓDIGO VIEJO: el prefijo por defecto era
 // `/data/local/tmp/megadaemon` (que Android borra al reiniciar) y el estado
@@ -911,7 +911,7 @@ fn la_configuracion_usa_las_reglas_nuevas() {
 // LA URL BOGUS DEL TÚNEL
 // ---------------------------------------------------------------------------
 
-/// MEDIDO (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
+/// MEASURED (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
 /// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
 /// un túnel) y el doctor lo daba por BUENO ("OK · URL del túnel publicada").
 /// Con la URL buena, OK; con la bogus, CRÍTICO (y el plan de recuperación

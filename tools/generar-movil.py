@@ -102,7 +102,7 @@ RAW=https://raw.githubusercontent.com/boolforge/megadaemon/main
 
 TOKEN=""
 LOCAL=""
-# MEDIDO (2026-11-30, movil): con 45 s el instalador se cansaba antes de que
+# MEASURED (2026-11-30, movil): con 45 s el instalador se cansaba antes de que
 # el tunel levantara (el movil tarda en arrancar el stack) => decia "el movil
 # NO es alcanzable todavia" y relanzaba el stack de mas (la 7a vuelta del
 # jefe tardo 12 minutos).  El propio instalador usa 120 s por defecto.
@@ -118,7 +118,7 @@ FALLO=0
 SINDATOS=0
 TOTAL=0
 DETALLE=""
-# Los contadores de rol (los rellena `contar_roles`): MEDIDO (2026-11-28) los
+# Los contadores de rol (los rellena `contar_roles`): MEASURED (2026-11-28) los
 # envoltorios (`setsid nohup sh …`, `sh -c …`) NO son el rol: son el lanzador.
 C_SUP=0; C_KEE=0; C_WAT=0; C_CFL=0; C_DAE=0
 P_SUP=""; SUP_CANONICO=0

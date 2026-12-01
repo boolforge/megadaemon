@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gate RÁPIDO y DIRIGIDO: comprueba SÓLO los ficheros de un commit.
 #
-# POR QUÉ EXISTE (MEDIDO 2026-11-30)
+# POR QUÉ EXISTE (MEASURED 2026-11-30)
 # ---------------------------------
 # `tools/check-sintaxis.sh` barre TODO el repo con `find` + un `rustfmt` por
 # fichero.  Con el NFS saturado eso son **minutos** de I/O y una carga de
@@ -16,7 +16,7 @@
 #    que están formateados.
 #  * `tools/check-modulos.py` si el commit toca `lib.rs` o cualquier padre de
 #    módulos: comprueba que TODA declaración de módulo resuelva a un fichero.
-#    MEDIDO: esto es lo que `rustfmt` NO ve (da un veredicto FALSO sobre un
+#    MEASURED: esto es lo que `rustfmt` NO ve (da un veredicto FALSO sobre un
 #    fichero suelto) y lo que rompe el crate con E0583.
 #  * `tools/check-nativo.sh` si el commit toca shell de producto (el ratchet
 #    de nativización).

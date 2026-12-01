@@ -997,7 +997,7 @@ pub fn fs_read(path: &str, base64: bool, max_bytes: usize) -> Value {
 
 /// Trocea el base64 para que **ningún argv** pase del límite del kernel.
 ///
-/// MEDIDO (2026-11-26, móvil): un argumento de Linux no puede pasar de
+/// MEASURED (2026-11-26, móvil): un argumento de Linux no puede pasar de
 /// 128 KiB (`MAX_ARG_STRLEN`) y el comando entero viaja como un único
 /// argumento de `su -c` ⇒ escribir un binario de 133 KB (180 KB de base64)
 /// moría con `Argument list too long (os error 7)`.
@@ -1069,7 +1069,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
         use base64ct::Encoding;
         base64ct::Base64::encode_string(content.as_bytes())
     };
-    // MEDIDO (2026-11-26, móvil): con TODO el base64 en el argv, escribir
+    // MEASURED (2026-11-26, móvil): con TODO el base64 en el argv, escribir
     // el inyector (133 KB → 180 KB de base64) moría con
     //     "no se pudo ejecutar 'su': Argument list too long (os error 7)"
     // porque el límite de UN argumento en Linux son 128 KiB (`MAX_ARG_STRLEN`)
@@ -1502,7 +1502,7 @@ mod tests {
 
     #[test]
     fn el_troceado_no_pierde_un_solo_byte() {
-        // MEDIDO (2026-11-26, movil): con el base64 entero en el argv la
+        // MEASURED (2026-11-26, movil): con el base64 entero en el argv la
         // escritura del inyector (180 KB) moria con E2BIG.
         let payload = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo="; // 36 B
         let trozos = trocear_para_escritura(payload, 10);

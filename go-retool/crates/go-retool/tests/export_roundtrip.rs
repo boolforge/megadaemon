@@ -8,7 +8,7 @@
 //!    hexadecimal, JSON truncado, JSON con `count` incorrecto y JSON con el
 //!    checksum de filas manipulado.
 //!
-//! CONTEXTO MEDIDO (2026-11-22): con el binario real de Antigravity
+//! CONTEXTO MEASURED (2026-11-22): con el binario real de Antigravity
 //! (`/workspace/agy-re/liblanguage_server.so`, 181.358.800 B, Go 1.28 RC02,
 //! pclntab en `.lrodata` @ 0x1449ff0, base de texto 0x4d06cb8) el export
 //! produce 161.682 funciones, 161.680 con fichero y linea, y coincide
@@ -23,11 +23,11 @@ use go_retool::symbols::{
 };
 use go_retool::{parse_go118_plus, Result};
 
-/// Offset de la pclntab del binario real (MEDIDO).
+/// Offset de la pclntab del binario real (MEASURED).
 const PCLNTAB_OFFSET: u64 = 0x1449ff0;
-/// Base de texto real (MEDIDO: `.text.hot`, seccion de tamano 0).
+/// Base de texto real (MEASURED: `.text.hot`, seccion de tamano 0).
 const TEXT_BASE: u64 = 0x4d06cb8;
-/// Numero de funciones del binario real (MEDIDO).
+/// Numero de funciones del binario real (MEASURED).
 const NFUNC: u64 = 161_682;
 
 fn ruta_binario_real() -> Option<std::path::PathBuf> {
@@ -60,7 +60,7 @@ fn el_export_se_relee_identico() {
         eprintln!("binario real no presente: test omitido");
         return;
     };
-    assert_eq!(exp.count, NFUNC, "numero de funciones MEDIDO");
+    assert_eq!(exp.count, NFUNC, "numero de funciones MEASURED");
     assert_eq!(exp.functions.len() as u64, NFUNC);
 
     // TSV: ida y vuelta.

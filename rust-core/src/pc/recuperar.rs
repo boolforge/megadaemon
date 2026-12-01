@@ -33,7 +33,7 @@
 //!    `set -e`).  Aquí la auto-actualización es una función de Rust que
 //!    siempre existe.
 //! 2. `phone-recover-from-pc.sh` usaba `pgrep -f` para saber si el daemon
-//!    vivía: MEDIDO (2026-11-27) `pgrep -f` no es de fiar en `toybox` (el
+//!    vivía: MEASURED (2026-11-27) `pgrep -f` no es de fiar en `toybox` (el
 //!    guardian duplicaba el stack).  Aquí se usa `pidof`/`ps` por PID, que es
 //!    lo que no confunde.
 //! 3. El guion leía la RAM libre con `awk` sobre `/proc/meminfo` dentro de un
@@ -152,7 +152,7 @@ pub struct EstadoMovil {
 
 /// Topes del tope adaptativo de RSS del daemon.
 ///
-/// MEDIDO (2026-11-23): `99-megadaemon.sh` usa
+/// MEASURED (2026-11-23): `99-megadaemon.sh` usa
 /// `ENERGY_DAEMON_RSS_MAX_KB=${MEGADAEMON_DAEMON_RSS_MAX_KB:-204800}` (200 MB)
 /// y **mata** al daemon si lo pasa; el supervisor CARGA el `megadaemon.env`
 /// ⇒ se sube el tope **ahí** (reversible, sin `sed`).
@@ -211,7 +211,7 @@ pub fn leer_estado(movil: &mut dyn Movil) -> EstadoMovil {
         st.root = s.stdout.trim().lines().any(|l| l.trim() == "0");
     }
 
-    // Procesos: `pidof` (no `pgrep -f`: MEDIDO 2026-11-27, no es de fiar en
+    // Procesos: `pidof` (no `pgrep -f`: MEASURED 2026-11-27, no es de fiar en
     // toybox y hacía que el guardian duplicara el stack).
     if let Ok(s) = movil.shell("pidof megadaemon-core") {
         st.daemon_vivo = !s.stdout.trim().is_empty();
@@ -335,7 +335,7 @@ pub fn subir_bytes(movil: &mut dyn Movil, remoto: &str, datos: &[u8]) -> Resulta
 /// credencial sigue siendo un daemon vivo).
 pub fn daemon_sano(movil: &mut dyn Movil, puertos: &[u16]) -> Option<u16> {
     for p in puertos {
-        // MEDIDO (2026-12-01): se sondeaba la RAÍZ del puerto; el daemon
+        // MEASURED (2026-12-01): se sondeaba la RAÍZ del puerto; el daemon
         // sirve el estado en `/health` (como hace el shell: `probe_path
         // "$port" /health`) ⇒ la raíz puede contestar 404 y el daemon se
         // daba por MUERTO.
@@ -764,7 +764,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
 
 /// El "modo rápido": relanzar **sólo** el daemon (el túnel no se toca).
 ///
-/// MEDIDO (2026-11-23): el túnel rápido contestaba **502 Bad Gateway** ⇒
+/// MEASURED (2026-11-23): el túnel rápido contestaba **502 Bad Gateway** ⇒
 /// `cloudflared` estaba vivo y lo que estaba caído era el **origin**
 /// (`127.0.0.1:9090` = el daemon).  Relanzar el daemon NO cambia el hostname
 /// del túnel ⇒ la URL de la flota sigue valiendo.

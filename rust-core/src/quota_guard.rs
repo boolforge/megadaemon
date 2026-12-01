@@ -177,7 +177,7 @@ pub fn persistir() {
     let v = serde_json::to_value(&*m).unwrap_or_else(|_| json!({}));
     drop(m);
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
-    // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
     // `fs::write` el fichero de cuota se TRUNCABA antes de escribir ⇒ un
     // corte a mitad dejaba un JSON corrupto y `restaurar_en` lo descartaba
     // en silencio (el daemon se olvidaba de la cuota del proveedor y
@@ -267,7 +267,7 @@ pub fn parsear_error_cuota(cuerpo: &str) -> Option<ErrorCuota> {
             break;
         }
     }
-    // MEDIDO (2026-11-28): el parseo del `retry_after` **no** es una copia:
+    // MEASURED (2026-11-28): el parseo del `retry_after` **no** es una copia:
     // vive en `provider_retry` (fuente única) y lo usan tanto la pausa por
     // cuota como el error que viaja por la cascada (patrón 5).
     let retry_after = crate::provider_retry::parse_retry_after_text(cuerpo);
@@ -299,7 +299,7 @@ pub fn registrar_error_cuota(provider: &str, status: u16, cuerpo: &str) -> Optio
 /// Como [`registrar_error_cuota`], pero con el `retry_after` **estructurado**
 /// (el que dice el proveedor en la cabecera `Retry-After`).
 ///
-/// MEDIDO (2026-11-28): el `retry_after` de la **cabecera** es más fiable
+/// MEASURED (2026-11-28): el `retry_after` de la **cabecera** es más fiable
 /// que el del texto del cuerpo (el cuerpo es texto libre y muchas veces no
 /// lo trae) ⇒ si viene estructurado, MANDA.  Antes se perdía: la pausa se
 /// caía al cooldown a ciegas en vez de esperar lo que pidió el proveedor.
@@ -331,7 +331,7 @@ pub fn registrar_error_cuota_con_retry_after(
     e2.ventanas.retain(|v| v.nombre != "cupo");
     e2.ventanas.push(ventana);
     e2.nivel = peor_nivel(&e2.ventanas);
-    // MEDIDO (2026-11-28, móvil): el detalle decía "vuelve 1795820506" (un
+    // MEASURED (2026-11-28, móvil): el detalle decía "vuelve 1795820506" (un
     // epoch crudo, ilegible).  Ahora dice "vuelve en 15 min" y el estado
     // guardado conserva el `reset_at` exacto (en `ventanas`).
     e2.detalle = Some(format!(
@@ -396,7 +396,7 @@ pub fn registrar_uso(provider: &str, tokens: u64, limite: Option<u64>) {
     }
     e.nivel = peor_nivel(&e.ventanas);
     e.actualizado_at = ahora();
-    // MEDIDO (2026-11-23, auditoría de calidad): esta función NO persistía
+    // MEASURED (2026-11-23, auditoría de calidad): esta función NO persistía
     // ⇒ el uso real que se observa (tokens gastados) se quedaba en
     // memoria y se perdía en cada reinicio del daemon.  Como el resto de
     // las funciones del módulo (`registrar_error_cuota`,
@@ -450,7 +450,7 @@ pub const COOLDOWN_POR_DEFECTO_S: u64 = 900; // 15 minutos
 
 /// ¿Este proveedor está en pausa (cuota agotada)?
 ///
-/// MEDIDO (2026-11-27, captura del móvil): la pausa era **ETERNA**.
+/// MEASURED (2026-11-27, captura del móvil): la pausa era **ETERNA**.
 ///
 /// * [`registrar_error_cuota`] guarda el `reset_at` que dice el proveedor.
 /// * [`en_pausa`] **nunca lo miraba**: un solo 429 (perfectamente normal en
@@ -524,7 +524,7 @@ pub fn texto_restante(seg: u64) -> String {
 
 /// Detalle legible de por qué un proveedor está en pausa **y cuánto falta**.
 ///
-/// MEDIDO (2026-11-28, móvil): el jefe veía 5 proveedores "en pausa" sin
+/// MEASURED (2026-11-28, móvil): el jefe veía 5 proveedores "en pausa" sin
 /// saber por qué ni hasta cuándo.  El motivo ya se guardaba en
 /// [`Estado::detalle`], pero no se exponía: aquí se devuelve junto con el
 /// tiempo que queda (recalculado al leer, no el que quedó escrito).
@@ -811,7 +811,7 @@ mod tests {
         assert!(e.detalle.is_some());
     }
 
-    // --- MEDIDO 2026-11-27: la pausa era ETERNA -------------------------
+    // --- MEASURED 2026-11-27: la pausa era ETERNA -------------------------
     // Un solo 429 dejaba al proveedor quemado para siempre y la cascada se
     // quedaba sin nube.  Ahora la pausa EXPIRA.
 

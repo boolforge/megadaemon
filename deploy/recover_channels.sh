@@ -14,7 +14,7 @@
 # Qué hace: ¿daemon vivo? → relanza cloudflared (9090) y el legacy (8765)
 #   si faltan → escribe tunnel.url / tunnel8765.url → imprime el estado.
 # ---------------------------------------------------------------------------
-# MEDIDO (2026-12-01): el prefijo era el LEGADO (/data/local/tmp), que Android
+# MEASURED (2026-12-01): el prefijo era el LEGADO (/data/local/tmp), que Android
 # BORRA al reiniciar => el tunnel.url se escribía donde el daemon NO lo lee.
 LOG="${MEGADAEMON_PREFIX:-/data/local/tmp/megadaemon}"
 CF="${CF:-$LOG/cloudflared}"
@@ -61,7 +61,7 @@ if [ -z "$U" ] && [ -x "$CF" ]; then
   : > "$LOG/tunnel.url"
   setsid "$CF" tunnel --no-autoupdate --url http://127.0.0.1:9090 >"$LOG/tunnel.log" 2>&1 &
 fi
-# MEDIDO (2026-11-23): el MCP ya lo sirve el daemon en el MISMO puerto que el
+# MEASURED (2026-11-23): el MCP ya lo sirve el daemon en el MISMO puerto que el
 # cockpit (9090).  El 8765 no tiene NADIE escuchando => ese túnel no puede
 # funcionar y solo consume RAM (y calor) en el móvil.  Por defecto NO se
 # relanza; se puede forzar con MD_MCP_LEGACY_TUNNEL=1.

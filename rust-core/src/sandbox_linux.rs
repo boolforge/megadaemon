@@ -527,7 +527,7 @@ mod tests {
 
     #[test]
     fn argv_de_bwrap_lleva_los_montajes_y_el_guion() {
-        // MEDIDO (2026-11-27): `con_escritura` SUSTITUYE el montaje de
+        // MEASURED (2026-11-27): `con_escritura` SUSTITUYE el montaje de
         // lectura del mismo path (no se puede montar dos veces el mismo
         // sitio), asi que con "/w" no queda ningun `--ro-bind`.  El test
         // quiere comprobar que el argv lleva LOS DOS montajes: se escribe

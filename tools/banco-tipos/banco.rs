@@ -12,7 +12,7 @@
 //! los modulos nuevos con `rustc --emit=metadata` (sin `cargo`, sin enlazar,
 //! sin los 3 GB): **4 segundos**.
 //!
-//! MEDIDO (2026-11-30): asi se cazaron 3 errores que `main` tenia
+//! MEASURED (2026-11-30): asi se cazaron 3 errores que `main` tenia
 //! (`libc::ptrace` con `c_int` donde glibc quiere `c_uint`, `libc::WALL` que
 //! no existe en libc 0.2.191, y un `clasificar`/`classificar` mio).
 //!

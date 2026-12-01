@@ -24,7 +24,7 @@
 set -eu
 RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 
-# FLAGS DE TAMAÑO (MEDIDO 2026-11-27): el binario SIN estos flags pesa
+# FLAGS DE TAMAÑO (MEASURED 2026-11-27): el binario SIN estos flags pesa
 # 57.536 B y CON ellos 43.384 B (-25%), con las MISMAS capacidades y SIN
 # perder rapidez ni robustez.
 #   -O2 + LTO + --gc-sections  : el codigo que no se usa no se genera
@@ -36,7 +36,7 @@ RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 # El codigo tiene ademas los atributos MD_HOT (O3) y MD_COLD (Os) por
 # funcion: RAPIDEZ en el camino critico (sha256, HTTP) y TAMANO en las
 # funciones voluminosas, que se ejecutan una vez y dependen de E/S.
-# MEDIDO: en el banco caliente las diferencias entre -O2/-Os/mixto caen
+# MEASURED: en el banco caliente las diferencias entre -O2/-Os/mixto caen
 # DENTRO del ruido del sandbox, asi que se elige la que mas gana en tamaño
 # sin tocar la velocidad.  Se conservan el stack protector (robustez), las
 # comprobaciones de rango y el enlazado dinamico (el estatico pesa 762 KB:
@@ -45,7 +45,7 @@ OPT="-O2 -s -flto -ffunction-sections -fdata-sections -Wl,--gc-sections"
 OPT="$OPT -fmerge-all-constants -fno-ident -fno-plt -Wl,--as-needed"
 OPT="$OPT -fno-unwind-tables -fno-asynchronous-unwind-tables"
 # -z noseparate-code: el enlazador pone .text y .rodata en segmentos de
-# pagina distintos y deja ~8 KB de RELLENO entre medias (MEDIDO: 51.576 B
+# pagina distintos y deja ~8 KB de RELLENO entre medias (MEASURED: 51.576 B
 # con, 43.384 B sin).  Se cede aqui y NO en el daemon principal, que si es
 # un daemon de red: W^X protege frente a inyeccion de codigo, y este
 # binario es una herramienta local que ya corre como root.

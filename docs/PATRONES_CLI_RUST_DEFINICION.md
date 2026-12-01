@@ -8,7 +8,7 @@
 > El índice con el coste y el módulo destino está en
 > `docs/DISENO_PATRONES_CLI_RUST.md` §1.  Aquí está el detalle.
 >
-> MEDIDO 2026-11-28.  Lo que no está medido va marcado **NO MEDIDO**.
+> MEASURED 2026-11-28.  Lo que no está medido va marcado **NOT MEASURED**.
 
 ---
 
@@ -172,7 +172,7 @@ las ramas.
   sesión se guardó sin bosque, se **reconstruye** de su historial persistido
   (no se pierde nada).  El `session/fork` copia el bosque (el padre no
   cambia) y el **revert por pasos** lo bifurca (nada se borra).
-* MEDIDO: si el almacén no abre o no escribe, el ACP **sigue en memoria** y
+* MEASURED: si el almacén no abre o no escribe, el ACP **sigue en memoria** y
   avisa por stderr (la persistencia es un efecto secundario, nunca un
   bloqueo).
 
@@ -357,7 +357,7 @@ al fallar un proveedor:
   El módulo `contexto` es la **única** fuente de los bloques del prompt.
 
   El prompt del meta-agente pasa de un texto plano a los bloques canónicos
-  (MEDIDO, el contenido se conserva **todo**; lo que cambia son las
+  (MEASURED, el contenido se conserva **todo**; lo que cambia son las
   etiquetas y los saltos de línea):
 
   ```
@@ -427,7 +427,7 @@ cola (`list claimed sessions`, `list queued sessions`, `list outposts`).
   `task_scheduler.rs` (criterio 3).
 * La E/S (bind/aceptar) está separada de la **decisión** (parseo, validación
   de la credencial, construcción de la respuesta), que es pura y testeable.
-* **NO MEDIDO**: qué es un "outpost" (la referencia no lo define): se
+* **NOT MEASURED**: qué es un "outpost" (la referencia no lo define): se
   implementa una interpretación conservadora y la definición viaja en cada
   respuesta, para no fingir una medición que no hay.
 
@@ -524,7 +524,7 @@ el suyo (`acp_sessions`, `acp_messages`, `acp_meta`).  Ahora:
 * La instancia tiene **una** base SQLite: el tablón y las sesiones
   comparten `board.sqlite` (el nombre sale de `board_schema::DB_FILE`, una
   sola fuente de verdad).  Test: `el_tablon_y_las_sesiones_comparten_la_misma_base`.
-* **MEDIDO**: los dos tests están en `board.rs` y el store tiene 18 tests.
+* **MEASURED**: los dos tests están en `board.rs` y el store tiene 18 tests.
 
 Validado en crates AISLADOS: **56 tests** (tablón + esquema medido + store)
 y **53 tests** (store + ACP) verdes.
@@ -599,7 +599,7 @@ como los de `protocol_acp.rs`):
     tool_definitions()` la concatena ⇒ sale en `tools/list`) y su dispatch
     llama al registro real (`mcp_ext::dispatch` ⇒ `mcp_control::
     dispatch_mcp`).
-  * MEDIDO: el opt-in mutuo, en la vía ACP, sigue siendo estricto; en la
+  * MEASURED: el opt-in mutuo, en la vía ACP, sigue siendo estricto; en la
     superficie MCP **la llamada a la tool ES la declaración** (el cliente la
     pide explícitamente).
 * El `/api/service_bus` del cockpit cataloga los servidores MCP reales (y

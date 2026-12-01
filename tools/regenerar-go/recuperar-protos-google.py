@@ -3,7 +3,7 @@
 """recuperar-protos-google.py — recupera los `.proto` que el extractor
 estándar descarta por usar el FORMATO INTERNO de Google.
 
-MEDIDO (2026-11-27): de los 704 candidatos a descriptor, 585 parsean y 557
+MEASURED (2026-11-27): de los 704 candidatos a descriptor, 585 parsean y 557
 son `.proto` únicos; los 119 restantes fallan con "no-es-file-descriptor-proto".
 El motivo es que **no son `FileDescriptorProto` estándar**: el sistema de
 build de Google los guarda con el nombre CON PREFIJO y el paquete en un SEGUNDO
@@ -191,7 +191,7 @@ def _campos(buf: bytes, off: int) -> List[Tuple[int, int, bytes]]:
 def reconstruir(datos: bytes, off: int, esperado: Optional[str] = None) -> Optional[bytes]:
     """Bytes de un FileDescriptorProto estándar a partir del formato Google.
 
-    Se han MEDIDO dos variantes en este binario:
+    Se han MEASURED dos variantes en este binario:
 
     * la ruta va en el campo 1 (repetido) como "proto_file:<ruta>", y el
       paquete en un SEGUNDO campo 1;

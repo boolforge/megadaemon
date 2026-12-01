@@ -186,7 +186,7 @@ pub struct NnapiApi {
     execution_free: FnExecutionFree,
 }
 
-// MEDIDO (2026-11-30, integracion): aquí había un trait **sellado**
+// MEASURED (2026-11-30, integracion): aquí había un trait **sellado**
 // `Simbolo` con una macro `simbolo!` que implementaba `impl Simbolo for FnX`
 // para cada alias de firma.  Eso **NO COMPILABA** (E0119): los
 // `type FnX = extern "C" fn(...)` son **aliases estructurales**, así que dos

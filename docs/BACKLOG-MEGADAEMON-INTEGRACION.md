@@ -18,7 +18,7 @@ Antigravity».
 | Pieza | Estado | Dónde |
 |---|---|---|
 | El gateway canónico habla el dialecto **Gemini** (el idioma del LS) | ✅ | `llm_gateway.rs` (`gemini_route`, `gemini_generate_content`) |
-| El modelo `megadaemon` **registrado** en el estado de la IDE | ✅ MEDIDO | `antigravity_model.rs` → `JetboxWriteState` |
+| El modelo `megadaemon` **registrado** en el estado de la IDE | ✅ MEASURED | `antigravity_model.rs` → `JetboxWriteState` |
 | El **gate** de la GUI (que habilita los modelos personalizados) con su parche | ✅ (existe) | `antigravity_endpoint::aplicar_gate` (`main.js`) |
 | El **endpoint** del LS apuntando al gateway, con su parche | ✅ (existe) | `antigravity_endpoint::aplicar_endpoint` |
 | La GUI usa el gateway **como modelo** | ❌ **NO VERIFICADO** (móvil caído) | ver `docs/MITM-SQLITE-Y-PROXY.md` §4 |

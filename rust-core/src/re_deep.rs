@@ -134,7 +134,7 @@ pub fn const_string_indexes(insns: &[u16]) -> Vec<u32> {
 /// Por qué NO se usa directamente `dex_decompile::instruction_width`: la tabla
 /// del repo pone el `goto` (0x28, formato `10t`) en **dos** unidades, y con
 /// esa medida el desensamblado de esta app se desalinea tras cada salto.
-/// MEDIDO sobre el APK real (5 DEX, 36.248 clases, 323.861 métodos):
+/// MEASURED sobre el APK real (5 DEX, 36.248 clases, 323.861 métodos):
 ///
 /// | ancho del `goto` | opcodes reservados (nunca los emite un compilador) | métodos que terminan en `return`/`throw` |
 /// |---|---|---|
@@ -264,7 +264,7 @@ pub fn rest_paths(dex: &DexFile) -> Vec<RestPath> {
 /// Regla por segmento:
 ///
 /// * Un **parámetro** (`{subscriptionId}`) se acepta con camelCase: es el
-///   nombre de una variable Java, no un segmento estático. MEDIDO en la app
+///   nombre de una variable Java, no un segmento estático. MEASURED en la app
 ///   del operador: **todas** sus rutas llevan parámetros en camelCase
 ///   (`{subscriptionId}`, `{accountId}`, `{productId}`), así que rechazar las
 ///   mayúsculas aquí dejaba el inventario de rutas **vacío**.
@@ -1805,7 +1805,7 @@ pub fn dispatch(args: &Value) -> Value {
 pub fn dalvik_width(op: u8) -> usize {
     match crate::dex_decompile::opcode_info(op).1 {
         "10x" | "12x" | "11n" | "11x" => 1,
-        // MEDIDO: el `goto` (10t) ocupa UNA unidad; el repo pone 2.
+        // MEASURED: el `goto` (10t) ocupa UNA unidad; el repo pone 2.
         "10t" => 1,
         "20t" | "20bc" | "22x" | "21t" | "21s" | "21h" | "21c" | "23x" | "22b" | "22t" | "22s"
         | "22c" => 2,
@@ -1937,7 +1937,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
                 ins.ref_index = u1 as u32;
             }
             "22c" => {
-                // MEDIDO: el índice está en unit1 (no en unit2).
+                // MEASURED: el índice está en unit1 (no en unit2).
                 ins.a = ((u0 >> 8) & 0x0f) as i64;
                 ins.b = ((u0 >> 12) & 0x0f) as i64;
                 ins.ref_index = u1 as u32;
@@ -1948,7 +1948,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
                 ins.c = (u1 & 0xff) as i64;
             }
             "22b" => {
-                // MEDIDO: literal en el byte ALTO, registro B en el BAJO.
+                // MEASURED: literal en el byte ALTO, registro B en el BAJO.
                 ins.a = ((u0 >> 8) & 0xff) as i64;
                 ins.b = (u1 & 0xff) as i64;
                 ins.literal = (((u1 >> 8) & 0xff) as u8 as i8) as i64;
@@ -1976,7 +1976,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
                 ins.ref_index = (u2 as u32) << 16 | u1 as u32;
             }
             "35c" => {
-                // MEDIDO: nº de args en bits 12-15, G en bits 8-11,
+                // MEASURED: nº de args en bits 12-15, G en bits 8-11,
                 // índice de método en unit1, word de registros en unit2.
                 let cnt = ((u0 >> 12) & 0x0f) as usize;
                 let g = ((u0 >> 8) & 0x0f) as u8;
@@ -2506,7 +2506,7 @@ mod tests {
         assert_eq!(insn_width(0x18), 5, "const-wide");
         assert_eq!(insn_width(0x97), 2, "xor-int");
         assert_eq!(insn_width(0xB7), 1, "xor-int/2addr");
-        // MEDIDO sobre el APK real: el `goto` (0x28, formato 10t) ocupa UNA
+        // MEASURED sobre el APK real: el `goto` (0x28, formato 10t) ocupa UNA
         // unidad.  La tabla del repo (`dex_decompile::instruction_width`) pone
         // 2, y con 2 el desensamblado se desalinea tras cada salto: aparecen
         // 5.549 opcodes reservados (que ningún compilador emite) y sólo el
@@ -2628,7 +2628,7 @@ mod tests {
 
     #[test]
     fn los_parametros_en_camel_case_no_descartan_la_ruta() {
-        // MEDIDO en la app del operador (docs/RE_GASTO_DATOS_JAZZTEL.md §B.4):
+        // MEASURED en la app del operador (docs/RE_GASTO_DATOS_JAZZTEL.md §B.4):
         // **todas** sus rutas llevan parámetros en camelCase.  Con el filtro
         // anterior (mayúsculas prohibidas en cualquier segmento) el
         // inventario de rutas salía VACÍO en la app real.
@@ -2966,7 +2966,7 @@ mod tests {
     // 12) Decodificador validado: las convenciones MEDIDAS
     // ---------------------------------------------------------------- //
 
-    /// MEDIDO: el `goto` (formato 10t) ocupa **una** unidad.  El repo lo
+    /// MEASURED: el `goto` (formato 10t) ocupa **una** unidad.  El repo lo
     /// tiene en 2 y con 2 el 36,6 % de los destinos de salto caen fuera de
     /// una frontera de instrucción (con 1: 100 %).
     #[test]
@@ -2974,7 +2974,7 @@ mod tests {
         assert_eq!(dalvik_width(0x28), 1);
     }
 
-    /// MEDIDO: en `35c` el índice de método está en `unit1` y el word de
+    /// MEASURED: en `35c` el índice de método está en `unit1` y el word de
     /// registros en `unit2`.  Con el índice en `unit1` la firma del callee
     /// coincide en el 100 % de las invocaciones con argumentos.
     #[test]
@@ -2988,7 +2988,7 @@ mod tests {
         assert_eq!(d[0].regs, vec![0u8]);
     }
 
-    /// MEDIDO: en `22b` el literal va en el byte ALTO de `unit1` y el registro
+    /// MEASURED: en `22b` el literal va en el byte ALTO de `unit1` y el registro
     /// B en el BAJO (con la convención contraria sólo el 53 % de las
     /// instrucciones tiene registros dentro de `registers_size`).
     #[test]

@@ -8,7 +8,7 @@
 
 ---
 
-## 1. El contrato del protocolo, MEDIDO (no supuesto)
+## 1. El contrato del protocolo, MEASURED (no supuesto)
 
 Capturado el **2026-11-26** conduciendo el Language Server real contra el
 servidor local. Esto no es de la documentación del vendor: es lo que el
@@ -95,7 +95,7 @@ pueden correr con un `access_token` real de Google. **El token no sale de la
 máquina**: las peticiones van al servidor fake local. Pero si la credencial
 caduca o se revoca, la suite "local" se apaga.
 
-MEDIDO el 2026-11-30: el `refresh_token` del usuario devolvió
+MEASURED el 2026-11-30: el `refresh_token` del usuario devolvió
 `invalid_grant: Token has been expired or revoked` ⇒ con la credencial actual
 la suite local da **9 PASS + 7 SKIP, 0 FAIL, salida 0**.
 
@@ -124,7 +124,7 @@ Por eso el ADC está **persistido** en
 fuera del repo y fuera de `attachments/`, que es efímero) y la suite lo toma
 por `--adc` / `$AGY_ADC`.
 
-### 2.2 El primer contacto real con Google (MEDIDO, 2026-11-26)
+### 2.2 El primer contacto real con Google (MEASURED, 2026-11-26)
 
 ```
 POST /v1internal:loadCodeAssist  ->  cloudcode-pa.googleapis.com

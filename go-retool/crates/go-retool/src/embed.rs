@@ -27,7 +27,7 @@ pub struct EmbeddedFile{pub name_bytes:Vec<u8>,pub data:Vec<u8>,pub hash:[u8;32]
 /// ```
 /// => el registro mide 4 punteros + 32 bytes = 64 bytes con puntero de 8.
 ///
-/// MEDIDO 2026-11-22: la version anterior de este crate asumia un hash de
+/// MEASURED 2026-11-22: la version anterior de este crate asumia un hash de
 /// 16 bytes y por tanto un registro de 48: era un error de formato (el
 /// hash de `//go:embed` es SHA-256).  El test que lo cubria NUNCA se
 /// ejecuto (el paquete venia sin compilar), asi que el error salio a la luz
@@ -35,7 +35,7 @@ pub struct EmbeddedFile{pub name_bytes:Vec<u8>,pub data:Vec<u8>,pub hash:[u8;32]
 pub fn decode_embed_records(image:&MemoryImage,records_va:u64,count:u64,ptr_size:u8,max_records:u64,max_file_size:u64)->Result<Vec<EmbeddedFile>>{
  if ptr_size!=4&&ptr_size!=8{return Err(Error::Invalid("embed pointer width must be 4 or 8"));}
  if count>max_records{return Err(Error::Limit("embed record count"));}
- // BUG REAL corregido (MEDIDO 2026-11-22): el hash de `//go:embed` es
+ // BUG REAL corregido (MEASURED 2026-11-22): el hash de `//go:embed` es
  // SHA-256 (32 B), no 16 => el registro mide 4 punteros + 32 = 64 B
  // con puntero de 8.  Antes se calculaba 48 y el hash se truncaba.
  let rec_size=(ptr_size as u64)*4+32;
@@ -61,7 +61,7 @@ pub fn decode_embed_records(image:&MemoryImage,records_va:u64,count:u64,ptr_size
 #[cfg(test)]mod tests{
  use super::*;
  /// El registro de `//go:embed` mide 4 punteros + SHA-256 (32 B) = 64 B.
- /// MEDIDO 2026-11-22: el test anterior usaba rec_size=10 y metia el
+ /// MEASURED 2026-11-22: el test anterior usaba rec_size=10 y metia el
  /// nombre en una VA fuera de la imagen => el test, no el parser, estaba mal.
  #[test]fn parse_one_64bit_record(){
   let mut b=vec![0u8;256];let base=0x1000u64;

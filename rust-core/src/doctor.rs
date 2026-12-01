@@ -16,7 +16,7 @@
 //! ------------------------------------------------------
 //! `tools/estado-movil.sh` y `tools/verificar-movil.sh` hacen lo mismo a
 //! pelo, con una diferencia: el shell de Android **no tiene curl ni wget**
-//! (MEDIDO), así que el chequeo de `/health` o no se hacía o dependía de
+//! (MEASURED), así que el chequeo de `/health` o no se hacía o dependía de
 //! `toybox`.  Aquí el chequeo va dentro del binario en C, con sockets POSIX.
 //!
 //! Y hay una diferencia de SEGURIDAD: el binario calcula el SHA-256 del

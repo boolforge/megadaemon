@@ -2,7 +2,7 @@
 
 Todo lo de aquí está **medido** (telemetría del móvil y capturas del jefe) o
 **verificado en el código** con `fichero:línea`.  Lo que no está medido
-dice **NO MEDIDO** ⇒ no se inventa.
+dice **NOT MEASURED** ⇒ no se inventa.
 
 ## 1. Qué es el "hooking"
 
@@ -25,11 +25,11 @@ lo mismo) y hay dos piezas:
 | Puerto | Quién lo sirve | Nota |
 |---|---|---|
 | 9090 | El daemon (cockpit) | El puerto canónico (`PUERTO_GATEWAY`) |
-| 8080 | El daemon (alias) o el **web bridge** del móvil | MEDIDO: el 8080 estaba en `BRIDGE_CANDIDATES` del supervisor, pero el daemon **no** lo escuchaba |
+| 8080 | El daemon (alias) o el **web bridge** del móvil | MEASURED: el 8080 estaba en `BRIDGE_CANDIDATES` del supervisor, pero el daemon **no** lo escuchaba |
 | 8081 | El motor local (llama-server) | Se movió aquí para dejarle el 8080 al cockpit (`seere_v11::LLM_LOCAL_PORT`, línea 1754) |
 | 3000 / 3030 / 8090 | El daemon (alias) o el web bridge | Los que el usuario tenía en marcadores |
 
-MEDIDO (captura del jefe, 2026-11-27 22:33): la app respondía
+MEASURED (captura del jefe, 2026-11-27 22:33): la app respondía
 
 ```
 ERR_LLM_UNREACHABLE: LLM_UNREACHABLE:127.0.0.1:8080: Connection refused (os error 111)
@@ -69,7 +69,7 @@ La Web UI **reutiliza el mismo dispatch del tool MCP**
 reglas (confirmar obligatorio, puerto con listener).
 
 En la interfaz: tarjeta "Hooking del endpoint" en `web/cockpit_v2.html` y
-sección "Instrumentación" en `web/cockpit_antigravity.html`.  MEDIDO
+sección "Instrumentación" en `web/cockpit_antigravity.html`.  MEASURED
 2026-11-30: el panel suelto `web/panels/antigravity_panel.{html,js}` **no lo
 servía NADA** (era una copia muerta) y se borró.
 
@@ -97,7 +97,7 @@ servía NADA** (era una copia muerta) y se borró.
 
 ## 5. Por qué la ruta NATIVA de Gemini y no la OpenAI-compat
 
-MEDIDO (2026-11-28): el LS de Antigravity manda **750 KB** de contexto; el
+MEASURED (2026-11-28): el LS de Antigravity manda **750 KB** de contexto; el
 daemon lo recorta por la frente ⇒ el primer turno que sobrevive es del
 **modelo**, y su respuesta de herramienta se queda **sin llamada**.
 
@@ -113,7 +113,7 @@ API nativa (`/v1beta/models/{model}:generateContent`):
 traza de lo que corrige ("gemini nativo: … respuesta(s) de herramienta sin
 llamada -> fuera").
 
-## 6. Lo que falta por medir (NO MEDIDO)
+## 6. Lo que falta por medir (NOT MEASURED)
 
 * Que el 8080 como alias del cockpit **arregle de verdad** el
   `ERR_LLM_UNREACHABLE` en el móvil: depende de que el jefe re-ejecute el
@@ -124,4 +124,4 @@ llamada -> fuera").
   una llamada real a `google-ai-studio` desde el móvil).
 * Por qué el túnel `mcp-legacy` apunta a `127.0.0.1:8765`, que no escucha
   (bucle de reinicio de `cloudflared`, load 20, 1 GB de datos): **NO
-  MEDIDO**, no está localizado en el repo.
+  MEASURED**, no está localizado en el repo.

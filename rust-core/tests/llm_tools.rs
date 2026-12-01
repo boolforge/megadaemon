@@ -1,6 +1,6 @@
 //! MegaDaemon — AUDITORÍA DEL **BUCLE DE HERRAMIENTAS** (2026-11-26).
 //!
-//! MEDIDO (2026-11-26, móvil): el language server de Antigravity manda sus
+//! MEASURED (2026-11-26, móvil): el language server de Antigravity manda sus
 //! `functionDeclarations` y espera una `functionCall` de vuelta.  Antes de
 //! este cambio:
 //!

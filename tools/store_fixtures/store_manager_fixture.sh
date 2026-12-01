@@ -3,7 +3,7 @@
 # formato `n:e` que exige `parse_public_key`) y lo VERIFICA con openssl
 # antes de escribirlo.
 #
-# MEDIDO el 2026-11-22: el fixture que tenía el repo traía la clave pública
+# MEASURED el 2026-11-22: el fixture que tenía el repo traía la clave pública
 # en binario ⇒ `parse_public_key` fallaba ⇒ el test de la firma RSA no podía
 # pasar nunca ⇒ la firma nunca se daba por válida.
 #

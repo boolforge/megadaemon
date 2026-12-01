@@ -36,7 +36,7 @@ const FRAME_OFFSET: usize = 32824;
 
 /// Directorio de estado de los TESTS (no el del móvil).
 ///
-/// MEDIDO 2026-11-23: estas rutas estaban FIJAS en el móvil
+/// MEASURED 2026-11-23: estas rutas estaban FIJAS en el móvil
 /// (`/data/user/0/com.agy/files/...`), que en el runner del CI no existe y
 /// no se puede crear sin root => el token del cockpit no se escribía, la
 /// bóveda tampoco, y TODOS los tests de este fichero morían por el

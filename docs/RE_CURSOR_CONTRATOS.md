@@ -368,7 +368,7 @@ caso proto al nombre de la tool en el cable. Catálogo completo (por familia):
 - **Otros**: `fetch`, `reflect`, `await`, `truncated`, `apply_agent_diff`, `ai_attribution`,
   `manage_access`, `search_conversations`, `start_grind_execution`, `start_grind_planning`
 
-### 5.2 Los esquemas de entrada: NO MEDIDO ⛔
+### 5.2 Los esquemas de entrada: NOT MEASURED ⛔
 
 Los JSON Schema de las tools nativas **no están en el cliente**: los genera el backend
 (`api2.cursor.sh`) y llegan por RPC. Lo que sí está en el cliente es el `ToolSchema` MCP
@@ -415,7 +415,7 @@ queda excluido para ellos).
 
 11 ocurrencias en `workbench.desktop.main.js` (líneas 746, 747, 914, 928, 17567, 17584, 17585,
 19514, 20225, 20248, 20263) → existe y se respeta.
-**NO MEDIDO**: los patrones exactos y su precedencia frente a `.gitignore`.
+**NOT MEASURED**: los patrones exactos y su precedencia frente a `.gitignore`.
 
 ---
 
@@ -439,7 +439,7 @@ queda excluido para ellos).
 `/auth/poll` (POST, línea 27) → `/auth/exchange_user_api_key` (POST, línea 23, con cabecera
 `Authorization: Bearer <apiKey>`; un **403** se interpreta como violación de la política de
 sign-in).
-**NO MEDIDO**: el cuerpo de `login_intent` y el refresco de tokens.
+**NOT MEASURED**: el cuerpo de `login_intent` y el refresco de tokens.
 
 ### 7.3 Telemetría: convenciones OTel GenAI ⭐
 
@@ -459,7 +459,7 @@ ocurrencias) gestiona feature flags, con el flag de cliente `disable_statsig`
 
 ### 7.4 Modelos
 
-**NO MEDIDO el catálogo**: los ids de modelo no son constantes del cliente. El model picker
+**NOT MEASURED el catálogo**: los ids de modelo no son constantes del cliente. El model picker
 (`molten/dist/renderer/assets/glass-model-picker-DIQ_38mA.js:2`) consume la lista por RPC y
 sólo referencia `https://cursor.com/docs/models`. Lo medido es el **mecanismo**: preferencias de
 parámetros por modelo persistidas (`modelParameterPreferences`, con `modelId` y `parameters`),
@@ -507,7 +507,7 @@ De `agent-host-daemon/dist/bin/daemon.cjs.LEGAL.txt` (11 025 B): `undici`/formda
 sin riesgo de backtracking. **Requisito para MegaDaemon: los matchers de hooks deben usar `re2`
 o un motor lineal, nunca backtracking con `regex`.**
 
-### 8.3 Precios: NO MEDIDO
+### 8.3 Precios: NOT MEASURED
 
 No hay literales de precio ni de plan en los bundles: el producto pregunta al servidor. Lo
 medido es que el billing es **por uso** y que existe una UI de *teams* que enlaza a
@@ -618,7 +618,7 @@ Ficheros de destino ya existentes en el repo (tamaño actual medido):
 | **Límites 64/1024/5000** | **SÍ, tal cual** | Ya parecidos | `rust-core/src/skills.rs` | Constantes `SKILL_NOMBRE_MAX=64`, `SKILL_DESCRIPCION_MAX=1024`, `SKILL_CUERPO_TOKENS_MAX=5000` + validaciones con los mensajes medidos | +60 L |
 | **Lectura multi-ecosistema** | **SÍ, tal cual (estrategia)** | Lo más valuable: MD ya lee skills de Claude y Codex | `rust-core/src/skills.rs` | Ampliar `descubrir()` con las raíces `.agents/skills`, `.claude/skills`, `.codex/skills`, `.grok/skills` además de `.cursor/skills`, con deduplicación por nombre | +50 L |
 | **73 nombres de tool** | **SÍ (nombres)** | Vocabulario de dominio | `rust-core/src/protocol.rs` | `pub const TOOLS_CURSOR: &[&str] = &[…73…]` + helper de normalización (`mcp-<prov>-<tool>` → `mcp__<prov>__<tool>`) | +100 L |
-| **Esquemas de entrada de tools nativas** | **NO MEDIDO ⛔** | Backend | — | — | — |
+| **Esquemas de entrada de tools nativas** | **NOT MEASURED ⛔** | Backend | — | — | — |
 | **Taxonomía de errores de tool** | **SÍ, tal cual** | Errores accionables | `rust-core/src/protocol.rs` | `enum ToolErrorKind { FileNotFound, NotFile{actual_type}, PermissionDenied, FileBusy, Rejected{reason}, Error{message} }` | +60 L |
 | **`ToolSchema` MCP (+annotations, taskSupport)** | **SÍ, tal cual** | MCP estándar + 2 extensiones | `rust-core/src/mcp_server.rs` (extiende) | Añadir `output_schema`, `annotations` (5 hints) y `execution.task_support` al `tool_definitions()` que ya existe | +120 L |
 | **JSON-RPC 2.0 + MCP stateless** | **SÍ, tal cual** | MCP ya es estándar | `rust-core/src/mcp_server.rs` (extiende) | `handle_rpc` ya existe: añadir paginación (`nextCursor`), `resources/read`, `prompts/get`, `logging/setLevel`, `notifications/progress`, transporte HTTP stateless (hoy sólo stdio) | +250 L |
@@ -635,10 +635,10 @@ Ficheros de destino ya existentes en el repo (tamaño actual medido):
 | **`RequestContext` (54 campos)** | **ADAPTABLE (muy valioso)** | Copiar los campos; el protobuf no | `rust-core/src/agent_core.rs` (extiende) | `struct RequestContext { rules, file_contents: BTreeMap<PathBuf,String>, repository_info, git_repos, project_layouts, env, tools, mcp_instructions, agent_skills, custom_subagents, hooks_config, skill_options, user_intent_summary, permissions_auto_run, disabled_team_rules, admin_command_denylist, system_prompt_override }` | +150 L |
 | **Scopes (`project/user/workspaces/team/sources`)** | **SÍ, tal cual** | Simple y útil | `rust-core/src/protocol.rs` | `enum ResourceScope` + `fn scope_admite(tipo, scope) -> bool` con la regla de que skills/agents/hooks no admiten `team` | +50 L |
 | **Flujo de auth `login_intent`→`poll`→`exchange_user_api_key`** | **ADAPTABLE** | Patrón copy-paste-able | `rust-core/src/api_key.rs` | Los tres pasos + el `Bearer` + el manejo del 403 como violación de política | +100 L |
-| **Catálogo de modelos y precios** | **NO MEDIDO ⛔** | Server-side | — | — | — |
-| **`.cursorignore` vs `.gitignore`** | **NO MEDIDO ⛔** | Pendiente | — | — | — |
-| **CLI `cursor-agent`** | **NO MEDIDO ⛔** | El binario no está en el `.deb` | — | — | — |
-| **Prompt del sistema** | **NO MEDIDO ⛔** | Backend (sólo hay `system_prompt_override`) | — | — | — |
+| **Catálogo de modelos y precios** | **NOT MEASURED ⛔** | Server-side | — | — | — |
+| **`.cursorignore` vs `.gitignore`** | **NOT MEASURED ⛔** | Pendiente | — | — | — |
+| **CLI `cursor-agent`** | **NOT MEASURED ⛔** | El binario no está en el `.deb` | — | — | — |
+| **Prompt del sistema** | **NOT MEASURED ⛔** | Backend (sólo hay `system_prompt_override`) | — | — | — |
 | **Manifiesto de extensión (formato VS Code)** | **NO** | MD tiene su propio registro | `plugins/` | — | — |
 | **Proceso MCP aislado** | **SÍ, tal cual (patrón)** | Aislar código de terceros | `rust-core/src/mcp_server.rs` | Mantener el MCP en proceso aparte del principal | — |
 | **Ingest NDJSON por HTTP** | **SÍ, tal cual** | Patrón útil para trazas | nuevo `rust-core/src/agent_traces.rs` | Endpoint HTTP de ingest NDJSON a un log de trazas | **nuevo ≈ 100 L** |

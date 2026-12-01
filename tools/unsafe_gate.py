@@ -48,10 +48,10 @@ ROOTS = ["rust-core/src", "crates"]
 # por `sys/`: es donde vive el `unsafe` de ese crate.
 FRONTIER_RE = re.compile(r"(^|/)sys\.rs$|(^|/)sys/")
 
-# MEDIDO (2026-11-30, 2a vuelta): esto NO limptaba los comentarios de linea.
+# MEASURED (2026-11-30, 2a vuelta): esto NO limptaba los comentarios de linea.
 # `re.compile(r"//.*$")` sin `re.M` sólo casa en la ULTIMA linea del fichero
 # (`.` no cruza el salto de linea), asi que TODOS los comentarios de linea se
-# contaban como codigo.  MEDIDO en este repo: 12 de los 133 puntos de
+# contaban como codigo.  MEASURED en este repo: 12 de los 133 puntos de
 # `unsafe` eran texto de comentario, y el ratchet salia ROJO en `main`
 # (`rust-core/src/lib.rs` con 6 puntos, todos del comentario de la directiva).
 # El arreglo ingenuo con `re.M` tampoco vale: borra el `//` de dentro de una
@@ -138,7 +138,7 @@ def main() -> int:
             "# REGISTRADAS (fichero con `unsafe` fuera de la frontera): se permite su",
             "# estado actual, pero no que crezca.",
             "#",
-            "# MEDIDO el 2026-11-30 (rama rama/sys-boundary-2026-11-30):",
+            "# MEASURED el 2026-11-30 (rama rama/sys-boundary-2026-11-30):",
             "#   rust-core/src: 121 ocurrencias / 81 bloques (antes de la frontera)",
             "#   ahora: todo el `unsafe` de rust-core vive en src/sys/ (44 bloques)",
             "#   y en las fronteras de los crates satelite (movil/sys.rs, crates/*/src/sys.rs)",
@@ -177,12 +177,12 @@ def main() -> int:
                           (rel, c["impl"]))
 
     # --- nota `// Safety:` de cada `unsafe fn` (la directiva) ---------------
-    # MEDIDO (2026-11-30, unificación del root): el gate comprueba tambien
+    # MEASURED (2026-11-30, unificación del root): el gate comprueba tambien
     # que cada `unsafe fn` (que NO sea una declaración de FFI) lleve su
     # invariante escrita al lado.  Se aceptan las tres formas que se usan
     # en el repo (`// SAFETY:`, `/// # Safety` y `// Safety:`).
     #
-    # MEDIDO (2026-11-30, 2a vuelta): el `unsafe fn` se busca en el texto
+    # MEASURED (2026-11-30, 2a vuelta): el `unsafe fn` se busca en el texto
     # YA LIMPIO (si no, cuenta el `unsafe fn` de un comentario y pide una
     # nota que no toca), pero la nota se busca en el texto ORIGINAL (la nota
     # es un comentario, claro).  El limpiado conserva los numeros de linea,

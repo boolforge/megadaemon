@@ -6,7 +6,7 @@
 
 use base64ct::Encoding;
 
-// MEDIDO (2026-11-25): este arnés copiaba SEIS modulos de la libreria con
+// MEASURED (2026-11-25): este arnés copiaba SEIS modulos de la libreria con
 // `#[path]`.  Eso prohibe `tests/declared_modules.rs` y obliga a que cada
 // copia compile por separado (con su propio `crate::`).  Ahora todos son
 // `pub mod` de `megadaemon_core` y se usan desde la libreria.

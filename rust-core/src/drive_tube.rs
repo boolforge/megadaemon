@@ -77,7 +77,7 @@ pub fn listar(folder_id: &str, limit: usize, state_dir: Option<&str>) -> Result<
 
 /// **Inventario** de una carpeta: qué hay, de qué tipo y con qué sha256.
 ///
-/// MEDIDO: el sha256 se calcula del CONTENIDO ya subido, no del remoto: Drive
+/// MEASURED: el sha256 se calcula del CONTENIDO ya subido, no del remoto: Drive
 /// no lo da para ficheros de usuario.  Por eso el inventario se guarda
 /// localmente cuando se sube (ver `tubo`).
 pub fn inventario(folder_id: &str, limit: usize, state_dir: Option<&str>) -> Result<Value, String> {
@@ -219,7 +219,7 @@ pub fn bajar(file_id: &str, destino: &str, state_dir: Option<&str>) -> Result<Va
 
 /// Borra un arbol de disco de forma **robusta**.
 ///
-/// MEDIDO 2026-11-27: un `rm -rf` a pelo devuelve "Directory not empty" y
+/// MEASURED 2026-11-27: un `rm -rf` a pelo devuelve "Directory not empty" y
 /// deja el arbol a medias (los ficheros se crean mientras se borra) => el
 /// proceso se queda ATASCADO.  Aqui se reintenta y, si sigue fallando, se
 /// **renombra** el arbol (que siempre funciona) y se borra el renombrado.
@@ -317,7 +317,7 @@ pub fn sha256_bytes(datos: &[u8]) -> String {
 ///   * `bajar <file_id> <destino>`
 ///   * `tubo <ruta> [--carpeta C] [--folder-id ID] [--nombre N] [--borrar]`
 pub fn run_cli(args: &[String]) -> i32 {
-    // MEDIDO 2026-11-27: `run_cli` devuelve `i32`, asi que no admitia el `?`
+    // MEASURED 2026-11-27: `run_cli` devuelve `i32`, asi que no admitia el `?`
     // (E0277).  El trabajo real va en `run_cli_res` (que SI devuelve Result)
     // y aqui solo se traduce el resultado al codigo de salida.
     match run_cli_res(args) {
@@ -424,7 +424,7 @@ mod tests {
 
     #[test]
     fn sha256_de_bytes_conocidos() {
-        // MEDIDO: sha256("abc") = ba7816bf...
+        // MEASURED: sha256("abc") = ba7816bf...
         assert_eq!(
             sha256_bytes(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"

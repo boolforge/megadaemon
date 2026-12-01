@@ -31,7 +31,7 @@ docs/CONCURRENCY_PLAN_V15.md:nobarrier
 docs/EXTERNAL_AGENT_PROMPT_FINAL.md:unpackers
 docs/F3_PRECIOS.md:enumerado
 docs/QA_SECURITY_HARNESS_SPEC.md:layouts
-# Falsos positivos reales (MEDIDO el 2026-11-21):
+# Falsos positivos reales (MEASURED el 2026-11-21):
 #  - "unterminated" y "unpacks" son palabras INGLESAS, no lafusion "un"+"..."
 #  - "deserializa" es "de"+"serializa" (español correcto), no una fusion.
 rust-core/src/daad_ir.rs:unterminated
@@ -46,7 +46,7 @@ rust-core/src/crypto_scan.rs:push('「'),
 rust-core/src/crypto_scan.rs:push('」'),
 rust-core/src/crypto_scan.rs:push('漢');
 
-# MEDIDO el 2026-11-22 (falsos positivos del lint de fusiones):
+# MEASURED el 2026-11-22 (falsos positivos del lint de fusiones):
 # - "decompiled" = "de" + "compiled": es una palabra inglesa, no una fusión.
 # - "seeglob"     = "see" + "glob":     es un identificador, no una fusión.
 docs/ANTIGRAVITY_BACKLOG.md:decompiled
@@ -61,7 +61,7 @@ docs/BACKUP_PERFIL_Y_RAW.md:nocache
 docs/CERTIFICADOS_Y_SEDES_ELECTRONICAS.md:sincfiles
 docs/COORDINATION.md:deobfuscated
 docs/FORENSE_ONLINE.md:noseparate
-# MEDIDO el 2026-11-27 (informe de la RE de Jazztel):
+# MEASURED el 2026-11-27 (informe de la RE de Jazztel):
 # - "sepolicy" = "se" + "policy": es el nombre de un archivo de Android
 #   ("/system/etc/selinux/*/sepolicy"), no una fusión.
 # - "deofuscador" = "de" + "ofuscador": "deofuscador" es una palabra (la

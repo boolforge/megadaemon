@@ -390,7 +390,7 @@ fn random_hex(nbytes: usize) -> String {
 /// Escribe un fichero de **secreto** con permisos `0600` DESDE EL PRINCIPIO
 /// (y de forma atómica: tmp + rename).
 ///
-/// MEDIDO (2026-11-23, auditoría de calidad): el patrón que se usaba en los
+/// MEASURED (2026-11-23, auditoría de calidad): el patrón que se usaba en los
 /// cuatro sitios que guardan la key era
 ///     fs::write(&path, ...)?;   // crea el fichero con el modo del umask
 ///     set_mode_600(&path);       // (además IGNORANDO el error del chmod)

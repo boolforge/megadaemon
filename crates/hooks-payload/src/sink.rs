@@ -147,7 +147,7 @@ impl Sink {
     /// quedaron instalados) no se puede perder: si se descarta, el payload
     /// parece mudo aunque este escribiendo.
     ///
-    /// MEDIDO (2026-11-23, CI): el llamador usaba `evento_bloqueante`, que
+    /// MEASURED (2026-11-23, CI): el llamador usaba `evento_bloqueante`, que
     /// no existia => E0599 y el crate no compilaba.
     pub fn evento_bloqueante(&self, tid: u32, cuerpo: &str) {
         self.escribir(&linea_evento(tid, cuerpo));

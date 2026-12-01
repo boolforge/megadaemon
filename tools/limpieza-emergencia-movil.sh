@@ -1,5 +1,5 @@
 #!/bin/sh
-# Limpieza de emergencia del "pastel" del movil (MEDIDO 2026-11-28).
+# Limpieza de emergencia del "pastel" del movil (MEASURED 2026-11-28).
 # Que se ejecuta COMO ROOT: su -mm -c '...'
 # Que hace: 1) mata a los keepers (que relanzan al supervisor en bucle),
 # 2) mata a los supervisores NO canonicos (se queda el de la ruta canonica).

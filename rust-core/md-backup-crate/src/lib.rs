@@ -8,7 +8,7 @@
 //! `drive_native`, `drive_client`, `google_auth`, `backup_plan`, `llm_gateway`
 //! y `providers`.
 //!
-//! MEDIDO 2026-11-22: compilar el crate entero para ARM64 pedía **~2,2 GB**
+//! MEASURED 2026-11-22: compilar el crate entero para ARM64 pedía **~2,2 GB**
 //! al rustc ⇒ el OOM killer lo mataba (6 SIGKILL) en este sandbox de 3 GB,
 //! donde además otros agentes compilan a la vez. Con este crate, el pico baja
 //! a ~400 MB y el binario `md-backup` **entra**.
@@ -90,7 +90,7 @@ pub mod llm_gateway;
 /// cuando todos los proveedores cloud fallan (y para el arsenal de root del
 /// modo híbrido), que es un camino opcional.
 ///
-/// MEDIDO 2026-11-22: `seere_v11` arrastra `bindiff`, `cfg_lifter`,
+/// MEASURED 2026-11-22: `seere_v11` arrastra `bindiff`, `cfg_lifter`,
 /// `freezer`, `rea_assistant` y `rom_locator` (92 KB + 5 módulos) ⇒ incluirlo
 /// aquí arrastraría medio crate al binario del backup. Este shim **lo dice
 /// claramente** en vez de fingir: el camino cloud (el que se usa) no lo

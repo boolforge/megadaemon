@@ -87,7 +87,7 @@ pub fn known_apps() -> Vec<BridgeTarget> {
                 ],
                 permission: Some("com.termux.permission.RUN_COMMAND".into()),
                 measured: true,
-                notes: "MEDIDO en el S21: `am startservice -a com.termux.RUN_COMMAND` \
+                notes: "MEASURED en el S21: `am startservice -a com.termux.RUN_COMMAND` \
                         (RunCommandService) con permiso com.termux.permission.RUN_COMMAND."
                     .into(),
             }],
@@ -108,8 +108,8 @@ pub fn known_apps() -> Vec<BridgeTarget> {
                 extras: vec![],
                 permission: None,
                 measured: true,
-                notes: "MEDIDO: `com.termux.boot/.BootReceiver` escucha BOOT_COMPLETED y \
-                        ejecuta los scripts de ~/.termux/boot/. MEDIDO ALSO: ese \
+                notes: "MEASURED: `com.termux.boot/.BootReceiver` escucha BOOT_COMPLETED y \
+                        ejecuta los scripts de ~/.termux/boot/. MEASURED ALSO: ese \
                         directorio NO existe (no hay un solo script)."
                     .into(),
             }],
@@ -130,7 +130,7 @@ pub fn known_apps() -> Vec<BridgeTarget> {
                 extras: vec![],
                 permission: None,
                 measured: true,
-                notes: "MEDIDO: AutoTasker sólo declara un receptor, y es para los \
+                notes: "MEASURED: AutoTasker sólo declara un receptor, y es para los \
                         recordatorios al arrancar. NO expone ninguna acción para \
                         lanzar tareas desde fuera: un puente de intents hacia él \
                         no puede existir sin tocar su código."

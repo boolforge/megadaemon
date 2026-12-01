@@ -151,7 +151,7 @@ deploy_files() {
         chmod 755 "$BIN" 2>/dev/null
         [ -f "$REPO_ROOT/web/cockpit_template.html" ] && cp -f "$REPO_ROOT/web/cockpit_template.html" "$TEMPLATE"
         # La V2 (la que se sirve ahora) va tambien a $WEB_DIR: es el primer
-        # sitio donde mira el supervisor.  MEDIDO (2026-11-23): sin esto, el
+        # sitio donde mira el supervisor.  MEASURED (2026-11-23): sin esto, el
         # movil se queda con la V1 en disco y sirve la UI vieja.
         [ -f "$REPO_ROOT/web/cockpit_v2.html" ] && cp -f "$REPO_ROOT/web/cockpit_v2.html" "$WEB_DIR/cockpit_v2.html" 2>/dev/null
         [ -f "$REPO_ROOT/web/webui_v2.css" ]  && cp -f "$REPO_ROOT/web/webui_v2.css"  "$WEB_DIR/webui_v2.css" 2>/dev/null

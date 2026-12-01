@@ -198,7 +198,7 @@ pub struct PackageRule {
 
 /// Rutas REALES del daemon en este dispositivo (persistentes).
 ///
-/// MEDIDO (2026-11-23): la matriz tenía fijas rutas de `/data/local/tmp/…`,
+/// MEASURED (2026-11-23): la matriz tenía fijas rutas de `/data/local/tmp/…`,
 /// que en Android son VOLÁTILES y además ya no son donde vive el daemon
 /// (ahora `/data/adb/megadaemon`).  Sin esto, el inventario de respaldo
 /// P0 se llevaba una API key y una URL de túnel que ya no existen.
@@ -654,7 +654,7 @@ pub const EXCLUSION_PATTERNS: &[&str] = &[
     "/code_cache/",
     "/no_backup/",
     "/thumbnails/",
-    // MEDIDO 2026-11-22: Android nombra la carpeta de miniaturas del usuario
+    // MEASURED 2026-11-22: Android nombra la carpeta de miniaturas del usuario
     // con punto delante (".thumbnails"), y el patron "/thumbnails/" NO la
     // cubria (test exclusiones_p5).
     ".thumbnails",
@@ -1489,7 +1489,7 @@ impl KeyMaterial {
 
     /// Escribe el fichero de claves con permisos `0600`.
     ///
-    /// MEDIDO (2026-11-23, auditoría de calidad): antes usaba
+    /// MEASURED (2026-11-23, auditoría de calidad): antes usaba
     /// `fs::write` + `set_permissions(0o600)` ⇒ el fichero (que contiene la
     /// clave MAESTRA y la SENSIBLE en hexadecimal) se creaba con el modo del
     /// umask (0644) y sólo después seaba restrictivo: hay una ventana en la
@@ -1729,7 +1729,7 @@ pub fn export(
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     let manifest_sha16 = export_manifest_sha16(&files);
-    // MEDIDO 2026-11-22: `ExportManifest { files, }` MUEVE el vector, asi que
+    // MEASURED 2026-11-22: `ExportManifest { files, }` MUEVE el vector, asi que
     // los recuentos se hacen ANTES de construirlo.
     let sensitive_files = files.iter().filter(|f| f.sensitive).count();
     let sensitive_bytes: u64 = files.iter().filter(|f| f.sensitive).map(|f| f.size).sum();
@@ -1758,7 +1758,7 @@ pub fn export(
     let sens_cipher = ChunkCipher::own(&sensitive_key)
         .map_err(|e| format!("no se puede crear el cifrador sensible: {e}"))?;
 
-    // MEDIDO (2026-11-23, auditoría de calidad): el contenedor se escribía
+    // MEASURED (2026-11-23, auditoría de calidad): el contenedor se escribía
     // EN EL SITIO (`File::create(container_path)`) ⇒ si la exportación
     // fallaba a mitad (disco lleno, proceso muerto), quedaba un contenedor
     // CORRUPTO en la ruta final y el anterior (si lo había) ya estaba
@@ -1781,7 +1781,7 @@ pub fn export(
             &normal_tar,
             &main_cipher,
             &main_key,
-            // MEDIDO 2026-11-22: el array de flujos mezclaba `&String` (main_kdf)
+            // MEASURED 2026-11-22: el array de flujos mezclaba `&String` (main_kdf)
             // y `&str` ("raw") en la misma posicion => E0308.  Ahora los dos
             // son &str.
             main_kdf.as_str(),
@@ -1814,7 +1814,7 @@ pub fn export(
         version: INVENTORY_VERSION,
         profile: opts.level.profile().to_string(),
         created_at: now_epoch(),
-        // MEDIDO 2026-11-22: se clonaba porque el valor se usa DESPUES en el
+        // MEASURED 2026-11-22: se clonaba porque el valor se usa DESPUES en el
         // struct de salida (use of moved value).
         manifest_sha16: manifest_sha16.clone(),
         streams: descs,
@@ -1852,7 +1852,7 @@ pub fn export(
     let manifest_path = opts
         .out_dir
         .join(format!("{}.manifest.json", opts.level.profile()));
-    // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
     // `fs::write` el manifiesto se TRUNCABA antes de escribir ⇒ un corte a
     // mitad dejaba un JSON corrupto, y el manifiesto es la REFERENCIA que
     // usa `verify` y el restore ("el manifiesto manda"): un manifiesto a
@@ -2093,10 +2093,10 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
     }
 
     let ok = files_bad.is_empty();
-    // MEDIDO 2026-11-22: `files_bad` se mueve al struct de salida y DESPUES se
+    // MEASURED 2026-11-22: `files_bad` se mueve al struct de salida y DESPUES se
     // usaba `.len()` => borrow of moved value.  Se cuenta antes.
     let files_bad_count = files_bad.len();
-    // MEDIDO 2026-11-22: el detalle del informe necesita los NOMBRES de los
+    // MEASURED 2026-11-22: el detalle del informe necesita los NOMBRES de los
     // fallos, pero `files_bad` se mueve al struct => se copia el resumen
     // ANTES del move.
     let files_bad_preview = files_bad
@@ -2294,7 +2294,7 @@ pub struct RestoreReport {
     pub ok: bool,
     /// Ficheros escritos.
     pub written: Vec<String>,
-    /// Número de ficheros escritos (MEDIDO 2026-11-22: se cuenta antes de
+    /// Número de ficheros escritos (MEASURED 2026-11-22: se cuenta antes de
     /// mover el vector, porque se usaba despues del move).
     pub written_count: usize,
     /// Ficheros saltados.
@@ -2419,7 +2419,7 @@ pub fn restore(
                     continue;
                 }
             }
-            // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad):
+            // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
             // `fs::write` TRUNCA el destino antes de escribir ⇒ con
             // `--overwrite`, un fallo a mitad dejaba un fichero PARCIAL y
             // el bueno ya estaba destruido.  Con tmp + rename, el destino
@@ -2432,7 +2432,7 @@ pub fn restore(
         }
     }
 
-    // MEDIDO 2026-11-22: `written` se mueve al struct; el numero se cuenta
+    // MEASURED 2026-11-22: `written` se mueve al struct; el numero se cuenta
     // ANTES (el campo `written_count` solo vive dentro del literal).
     let written_count = written.len();
     Ok(RestoreReport {
@@ -2722,7 +2722,7 @@ pub fn is_commercial(package: &str) -> bool {
 }
 
 /// Detecta la familia de un paquete.
-/// MEDIDO 2026-11-22: la version anterior devolvia `Option<&'static Family>`
+/// MEASURED 2026-11-22: la version anterior devolvia `Option<&'static Family>`
 /// PERO `families()` construye el Vec en el HEAP en cada llamada => era
 /// imposible devolver una referencia a ese temporal (E0515).  Ahora se
 /// devuelve una COPIA (`Option<Family>`).
@@ -2981,7 +2981,7 @@ mod tests {
             sha16: Some("0123456789abcdef".into()),
             package: None,
         };
-        // MEDIDO 2026-11-22: `e` se movia al array temporal y luego se
+        // MEASURED 2026-11-22: `e` se movia al array temporal y luego se
         // usaba otra vez (use of moved value).  Se clona.
         let m = canonical_manifest(std::slice::from_ref(&e));
         assert!(!m.contains("clave"));

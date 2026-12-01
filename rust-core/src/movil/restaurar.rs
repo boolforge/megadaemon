@@ -2,7 +2,7 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! MEDIDO (2026-11-30, móvil SM-G998B): el daemon subía ficheros al móvil y
+//! MEASURED (2026-11-30, móvil SM-G998B): el daemon subía ficheros al móvil y
 //! el que subía **no comprobaba** que lo que había quedado en disco fuera lo
 //! que se quería subir (una subida interrumpida dejaba el fichero a medias y
 //! nadie se enteraba).
@@ -204,7 +204,7 @@ mod tests {
 
         let lineas = restaurar_arbol(&backup, &destino, &manifiesto, 0o644);
         assert_eq!(lineas.len(), 2);
-        // MEDIDO (2026-12-01): el manifiesto es un `BTreeMap` => las líneas
+        // MEASURED (2026-12-01): el manifiesto es un `BTreeMap` => las líneas
         // salen ORDENADAS por ruta ("../fuera.txt" ANTES que "a.txt"), no en
         // el orden del manifiesto: el test pedía la posición equivocada.
         assert!(

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Descarga el binario más nuevo de Claude Code y extrae lo legible.
 #
-# MEDIDO 2026-11-24: el paquete npm de la CLI ya no publica código fuente.
+# MEASURED 2026-11-24: el paquete npm de la CLI ya no publica código fuente.
 # Son 32 KB con un lanzador (`cli-wrapper.cjs`) que copia encima un BINARIO
 # NATIVO por plataforma (el paquete opcional `@anthropic-ai/claude-code-linux-x64`).
 # Ese binario (398 MB, Bun compilado a ELF) SÍ tiene dentro las prompts, los

@@ -404,7 +404,7 @@ impl Pipeline {
     /// Igual que [`Pipeline::new`], pero con la **granularidad** exigida
     /// parametrizable.
     ///
-    /// MEDIDO (2026-11-25): la granularidad de 256 KiB es una EXIGENCIA DE
+    /// MEASURED (2026-11-25): la granularidad de 256 KiB es una EXIGENCIA DE
     /// DRIVE, no del pipeline: un `FileSink` (local, para pruebas) no la
     /// necesita.  Antes estaba fija ⇒ el test del hash del trozo no podía
     /// usar trozos de 4 bytes y quedaba rojo.
@@ -710,7 +710,7 @@ pub struct FileSink {
     prefix: String,
     streams: Mutex<BTreeMap<usize, FileStreamState>>,
     hasher: Mutex<Sha256>,
-    /// Totales REALES de lo subido (MEDIDO 2026-11-25): `close_stream`
+    /// Totales REALES de lo subido (MEASURED 2026-11-25): `close_stream`
     /// borra el tramo del mapa, así que hay que acumularlo ahí.
     totales: Mutex<Totales>,
 }
@@ -783,7 +783,7 @@ impl ChunkSink for FileSink {
         let s = st
             .remove(&stream)
             .ok_or_else(|| format!("el tramo {stream} no está abierto"))?;
-        // MEDIDO (2026-11-25): al cerrar el tramo seBORRA del mapa ⇒
+        // MEASURED (2026-11-25): al cerrar el tramo seBORRA del mapa ⇒
         // `finish()` ya no lo encuentra y reportaba 0 bytes.  Ahora el
         // total se acumula aquí, que es donde se conoce lo escrito.
         {
@@ -807,7 +807,7 @@ impl ChunkSink for FileSink {
 
     fn finish(&self) -> Result<UploadSummary, String> {
         let h = self.hasher.lock().map_err(|_| "hash envenenado")?;
-        // MEDIDO (2026-11-25): aquí devolvía `bytes: 0` y `chunks: 0`
+        // MEASURED (2026-11-25): aquí devolvía `bytes: 0` y `chunks: 0`
         // FIJOS ⇒ cualquier subida local (el `FileSink` de pruebas y de los
         // respaldos a disco) reportaba 0 bytes y 0 trozos, aunque hubiera
         // escrito los datos.  Ahora se cuenta lo REAL de cada tramo.
@@ -1331,10 +1331,10 @@ mod tests {
         let d = std::env::temp_dir().join(format!("md-stream-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let sink = Arc::new(FileSink::new(&d, "z").unwrap());
-        // MEDIDO (2026-11-25): el test usaba un tamaño de trozo de 4 bytes
+        // MEASURED (2026-11-25): el test usaba un tamaño de trozo de 4 bytes
         // y el pipeline lo RECHAZA con error: Drive exige múltiplos de
         // 256 KiB (DRIVE_GRANULARITY).  El test estaba mal, el código bien.
-        // MEDIDO (2026-11-25): este test estaba mal en TRES cosas (el
+        // MEASURED (2026-11-25): este test estaba mal en TRES cosas (el
         // codigo estaba bien):
         //   * el tamano de trozo era 4 bytes y el pipeline lo RECHAZA
         //     (Drive exige multiplos de 256 KiB),

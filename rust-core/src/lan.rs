@@ -4,7 +4,7 @@
 //!
 //! El canal "estable" (`mdtmfnc.duckdns.org`) depende de internet y de un
 //! tercero (DuckDNS) y de otro tercero (Cloudflare) para el quick tunnel.
-//! MEDIDO (2026-11-21): el canónico daba `000` porque el A record apuntaba a
+//! MEASURED (2026-11-21): el canónico daba `000` porque el A record apuntaba a
 //! la IP del sandbox en vez de a la del PC de casa, y el quick tunnel es
 //! efímero por diseño.
 //!

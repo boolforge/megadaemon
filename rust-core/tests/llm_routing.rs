@@ -665,7 +665,7 @@ fn un_429_dice_el_motivo_de_la_cuota() {
 
 #[test]
 fn el_retry_after_del_cuerpo_viaja_en_el_error() {
-    // MEDIDO (2026-11-28): el `retry_after` se parseaba del texto **sólo**
+    // MEASURED (2026-11-28): el `retry_after` se parseaba del texto **sólo**
     // en `quota_guard` (para la pausa por cuota).  El error que usa el bucle
     // de reintentos NO lo llevaba ⇒ se reintentaba antes de tiempo y el
     // proveedor volvía a contestar 429.
@@ -818,7 +818,7 @@ fn la_traza_va_dentro_del_json_del_resultado() {
         .iter()
         .map(|v| v.as_str().unwrap_or("").to_string())
         .collect::<Vec<_>>();
-    // MEDIDO (2026-11-27): la traza es una CRONOLOGÍA de la cascada, así que
+    // MEASURED (2026-11-27): la traza es una CRONOLOGÍA de la cascada, así que
     // ya no empieza por el "OK" (ahora empieza por la línea del POST: qué
     // endpoint, qué modelo y cuántos caracteres se mandaron — sin eso no se
     // podía diagnosticar el 400 de google-ai-studio).  El contenido del
@@ -875,7 +875,7 @@ fn registrar_uso_y_fleet_cost_se_registran_en_cada_respuesta() {
         "p-usage-test",
     );
     let d = deps(&v, &t);
-    // MEDIDO 2026-11-23: los contadores del presupuesto diario son de
+    // MEASURED 2026-11-23: los contadores del presupuesto diario son de
     // PROCESO (globales) y `cargo test` corre los tests de este binario en
     // PARALELO: cualquier otro test que hace una llamada con exito tambien
     // los incrementa => los valores ABSOLUTOS ("1 llamada", "2000 tokens")
@@ -1095,7 +1095,7 @@ fn la_traza_dice_el_tier_del_proveedor() {
 
 /// Las esperas que el bucle de reintentos pidió (patrón 5).
 ///
-/// MEDIDO (2026-11-28): antes la espera era un `thread::sleep` clavado y los
+/// MEASURED (2026-11-28): antes la espera era un `thread::sleep` clavado y los
 /// tests usaban `backoff_ms = 0` ⇒ `espera_reintento` devolvía CERO y el
 /// `retry_after` del proveedor quedaba **enmascarado**: ningún test podía
 /// detectar que el bucle hubiera vuelto al backoff fijo.
@@ -1149,7 +1149,7 @@ fn cuerpo_anthropic_ok() -> String {
 
 #[test]
 fn el_bucle_espera_lo_que_dice_el_proveedor() {
-    // MEDIDO (2026-11-28): el `retry_after` viaja en el error, pero la
+    // MEASURED (2026-11-28): el `retry_after` viaja en el error, pero la
     // espera era invisible ⇒ el "esperar lo que dice el proveedor" no lo
     // fijaba NINGÚN test.  Con el hook de espera sí.
     ESPERAS.lock().unwrap_or_else(|p| p.into_inner()).clear();
@@ -1219,7 +1219,7 @@ fn un_401_no_espera_nada() {
 
 #[test]
 fn el_retry_after_de_la_cabecera_llega_a_la_pausa_de_cuota() {
-    // MEDIDO (2026-11-28): el `retry_after` de la CABECERA se perdía al
+    // MEASURED (2026-11-28): el `retry_after` de la CABECERA se perdía al
     // llegar al quota_guard (sólo se pasaba el TEXTO del error) ⇒ la pausa
     // se caía a un cooldown a ciegas en vez de esperar lo que pidió el
     // proveedor.
@@ -1264,7 +1264,7 @@ fn el_retry_after_de_la_cabecera_llega_a_la_pausa_de_cuota() {
 
 #[test]
 fn la_cascada_pasa_el_retry_after_de_la_cabecera_a_la_pausa() {
-    // MEDIDO (2026-11-28): el `retry_after` de la CABECERA se perdía al
+    // MEASURED (2026-11-28): el `retry_after` de la CABECERA se perdía al
     // llegar al quota_guard (sólo se pasaba el TEXTO del error) ⇒ la pausa
     // se caía a un cooldown a ciegas.  Aquí el proveedor dice "42 s" en la
     // cabecera y el cuerpo NO lo repite: la cascada tiene que arrastrarlo.
@@ -1350,7 +1350,7 @@ fn un_motor_offline_no_recibe_tools_estructuradas() {
 
 #[test]
 fn el_proveedor_anthropic_habla_su_dialecto() {
-    // MEDIDO (2026-11-28): el catálogo declara `AnthropicTools` para
+    // MEASURED (2026-11-28): el catálogo declara `AnthropicTools` para
     // `api.anthropic.com` y Anthropic es proveedor de primera clase, pero
     // el cuerpo que se le mandaba era el de **OpenAI** (`messages` con rol
     // `system`, `tools: [{type:"function",…}]`, `tool_choice: "auto"`) ⇒

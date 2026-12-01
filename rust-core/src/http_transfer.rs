@@ -219,7 +219,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     //    destino final sólo aparece cuando el contenido está completo y
     //    verificado.
     //
-    //    MEDIDO (2026-11-23, auditoría de calidad): antes el "resume" medía
+    //    MEASURED (2026-11-23, auditoría de calidad): antes el "resume" medía
     //    el tamaño del DESTINO FINAL (`d`), pero la descarga se escribía en
     //    el `.part` ⇒ dos bugs:
     //      a) una descarga cortada dejaba el `.part` a medias y el destino
@@ -338,7 +338,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             let destino_parcial = parte.clone().unwrap_or_else(|| d.clone());
             // Si el servidor aceptó el Range, el prefijo que ya está en el
             // `.part` FORMA PARTE del fichero: se hashea para que el sha-256
-            // sea el del FICHERO COMPLETO.  (MEDIDO 2026-11-23: antes el sha
+            // sea el del FICHERO COMPLETO.  (MEASURED 2026-11-23: antes el sha
             // sólo cubría la cola descargada => con `sha256_esperado` una
             // descarga reanudada NUNCA podía dar bien, aunque el fichero
             // estuviera bien.)
@@ -358,7 +358,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             // contesta con `Content-Encoding: br`, el fichero guardado tiene
             // que ser el CONTENIDO, no los bytes comprimidos.
             //
-            // MEDIDO (2026-11-23, auditoría de calidad): la rama de fichero
+            // MEASURED (2026-11-23, auditoría de calidad): la rama de fichero
             // NO descomprimía (la de memoria sí) => el mismo URL guardado en
             // disco y pedido en memoria daba dos contenidos distintos, y el
             // sha-256 se calculaba sobre los bytes comprimidos (o sea, del
@@ -421,7 +421,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     }
     // PUBLICACIÓN atómica y SÓLO si el contenido es el esperado.
     //
-    // MEDIDO (2026-11-23, auditoría de calidad): antes el renombrado
+    // MEASURED (2026-11-23, auditoría de calidad): antes el renombrado
     // `.part` -> destino se hacia ANTES de comparar el sha-256 ⇒ un fichero
     // que NO cuadra quedaba **publicado** en el destino: el resultado decía
     // ok=false, pero el fichero roto ya estaba ahí (el agente que sólo mira
@@ -613,7 +613,7 @@ pub fn descargar_paralelo(
 /// **POST** de texto ⇒ lo usa el proxy del shim para reenviar al upstream
 /// las peticiones del language server (que son POST).
 ///
-/// MEDIDO (2026-11-23): el shim reenviaba TODO con `get_texto` ⇒ un proxy
+/// MEASURED (2026-11-23): el shim reenviaba TODO con `get_texto` ⇒ un proxy
 /// que manda un POST con un GET no funciona; y el `ureq` por defecto
 /// convierte 4xx/5xx en error, así que un 429 del proveedor se perdía
 /// como "fallo de transporte" (el status era imprescindible).

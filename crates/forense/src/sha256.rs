@@ -6,7 +6,7 @@
 //! la crate `sha2` arrastra `digest` + `generic-array` + `typenum` (y su
 //! tabla de constantes) por un hash que son 80 líneas.
 //!
-//! MEDIDO (2026-11-27, en el C): el SHA-256 de 64 MB tardaba 1.261 ms con
+//! MEASURED (2026-11-27, en el C): el SHA-256 de 64 MB tardaba 1.261 ms con
 //! `-O2`; aquí se compila con `opt-level = 3` + LTO, así que el camino
 //! caliente es el mismo o mejor.
 
@@ -154,7 +154,7 @@ pub fn sha256_hex(ruta: &str) -> String {
     // La lectura del fichero va por la frontera segura (`sys`): este
     // módulo NO toca `unsafe`.
     // Los bytes CRUDOS: con `leer` (que devuelve `String`) el hash de un
-    // binario salía distinto del de `sha256sum` (MEDIDO: el forense
+    // binario salía distinto del de `sha256sum` (MEASURED: el forense
     // declaraba "el binario en servicio no es el nuevo" SIEMPRE).
     let Some(datos) = crate::sys::leer_bytes(ruta, 64 * 1024 * 1024) else {
         return "?".to_string();

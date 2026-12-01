@@ -2,7 +2,7 @@
 # =====================================================================
 # bootstrap-movil.sh — DEJA EL MÓVIL CON MEGADAEMON EN PIE, de una vez.
 #
-# POR QUÉ (MEDIDO 2026-11-23, en el móvil del usuario):
+# POR QUÉ (MEASURED 2026-11-23, en el móvil del usuario):
 #   * el binario vivía en `/data/local/tmp/megadaemon` y esa ruta es
 #     VOLÁTIL: al reiniciar el móvil desapareció el binario y el supervisor
 #     se quedó relanzando en bucle con "no existe megadaemon-core"
@@ -30,7 +30,7 @@ LOG=/sdcard/megadaemon.log
 log() { printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 
 # --- 1) root (se re-lanza con `su -mm` si no lo somos) --------------------
-# MEDIDO (2026-11-23, Termux en Android): `bash <(curl ...)` NO funciona:
+# MEASURED (2026-11-23, Termux en Android): `bash <(curl ...)` NO funciona:
 # Android no expone /proc/self/fd para el proceso de Termux =>
 # "No such file or directory".  Con este script hay DOS formas:
 #   A) curl -sL <url> -o bootstrap-movil.sh && bash bootstrap-movil.sh   (mejor)
@@ -92,7 +92,7 @@ for f in 99-megadaemon.sh 97-megadaemon-keeper.sh; do
 done
 
 # --- 5b) la API KEY (sin ella el daemon arranca pero TODO queda en 403) ---
-# MEDIDO (2026-11-23): al mover el estado a la ruta persistente, la key se
+# MEASURED (2026-11-23): al mover el estado a la ruta persistente, la key se
 # quedo en la carpeta vieja => el daemon arranco "sano" pero sin key
 # ("el daemon no tiene ninguna key configurada") => /mcp y las tools
 # inaccesibles.  Si no existe, se genera una (32 bytes, 0600) y se ANUNCIAS

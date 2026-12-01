@@ -2,7 +2,7 @@
 # launch_ls.sh — arranca el Language Server REAL de Antigravity contra un
 # servidor local y captura todo lo que envía y recibe.
 #
-# TRES REQUISITOS MEDIDOS (sin ellos el LS sale con rc=1 y SIN mensaje):
+# TRES REQUISITOS MEASURED (sin ellos el LS sale con rc=1 y SIN mensaje):
 #   1. **PTY**: el LS hace `ioctl(1, TCGETS)` y aborta con EACCES si stdout
 #      no es una terminal. Se resuelve con `script -qec ... /dev/null`.
 #   2. **bit +x**: el binario extraído del APK viene con 0644; qemu-user
@@ -98,7 +98,7 @@ rm -rf "$HOME/.gemini"
 mkdir -p "$HOME/.gemini"
 
 # Token OAuth.
-#   MEDIDO con strace: el LS abre exactamente
+#   MEASURED con strace: el LS abre exactamente
 #       $HOME/.gemini/jetski-standalone-oauth-token
 #   y lo deserializa como JSON. Con un token FALSO responde
 #   "error getting token source: You are not logged into Antigravity" y

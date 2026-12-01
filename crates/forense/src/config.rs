@@ -9,11 +9,11 @@
 //! | `MDDOCTOR_SERVICE_D`| `/data/adb/service.d`                              |
 //! | `MEGADAEMON_STATE_DIR` | el estado que **exista** (el primero)          |
 //!
-//! MEDIDO (2026-11-30): esto es lo que permite que el banco de pruebas
+//! MEASURED (2026-11-30): esto es lo que permite que el banco de pruebas
 //! (`tools/test-mddoctor.c`) trabaje en un directorio temporal y que un
 //! móvil con otro layout NO necesite recompilar el binario.
 //!
-//! MEDIDO (2026-12-01, móvil del jefe): los valores por defecto anteriores
+//! MEASURED (2026-12-01, móvil del jefe): los valores por defecto anteriores
 //! eran `/data/local/tmp/megadaemon` (prefijo) y
 //! `/data/user/0/com.agy/files/state` (estado).  Los dos están MAL en el
 //! móvil real:
@@ -34,7 +34,7 @@ use alloc::string::{String, ToString};
 
 /// Los prefijos candidatos, en orden de preferencia.
 ///
-/// MEDIDO: el primero es el PERSISTENTE (`/data/adb/megadaemon`, en Magisk)
+/// MEASURED: el primero es el PERSISTENTE (`/data/adb/megadaemon`, en Magisk)
 /// y el segundo el legacy (`/data/local/tmp/megadaemon`, que Android borra
 /// al reiniciar).
 pub const PREFIJOS: [&str; 2] = ["/data/adb/megadaemon", "/data/local/tmp/megadaemon"];
@@ -140,7 +140,7 @@ pub fn resolver_estado(env: Option<&str>, prefijo: &str, existe: &dyn Fn(&str) -
 
 /// Lee una variable del entorno (o el valor por defecto).
 ///
-/// MEDIDO: el C usaba `getenv` + un chequeo de "no vacío"; aquí igual
+/// MEASURED: el C usaba `getenv` + un chequeo de "no vacío"; aquí igual
 /// (una variable vacía se trata como ausente).
 pub fn entorno(nombre: &str, defecto: &str) -> String {
     // `std::env` no existe en `no_std`: se usa `getenv` de la libc (a

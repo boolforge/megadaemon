@@ -140,7 +140,7 @@ fn acepta_system_user_assistant() {
         .cuerpo_enviado("https://p1.test/v1")
         .expect("no se envió la petición");
     let mensajes = enviado["messages"].as_array().unwrap();
-    // MEDIDO 2026-11-28 (CI run 46106444833): este test llevaba **meses** sin
+    // MEASURED 2026-11-28 (CI run 46106444833): este test llevaba **meses** sin
     // ejecutarse (la suite no compilaba) y afirmaba un comportamiento que v16
     // cambió a propósito: el assistant se pegaba al prompt del usuario ("el
     // modelo recibía su propia respuesta anterior como si la hubiera dicho el
@@ -386,7 +386,7 @@ fn el_gateway_no_devuelve_el_razonamiento_si_no_hay_que_ello() {
         "pensamiento interno"
     );
 
-    // Y si el cliente NO lo pide, el razonamiento no sale (MEDIDO
+    // Y si el cliente NO lo pide, el razonamiento no sale (MEASURED
     // 2026-11-28: antes se filtraba el CoT del proveedor al cliente).
     let body_sin = json!({
         "model": "megadaemon",

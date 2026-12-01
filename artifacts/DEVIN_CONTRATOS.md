@@ -2,7 +2,7 @@
 
 > Subagente de RE de productos · MegaDaemon · 2026‑11‑27
 > Todo lo afirmado aquí está **medido** en el paquete. Lo que no lo está va marcado
-> **NO MEDIDO**. Las rutas son exactas dentro del tarball, con raíz `Devin/`.
+> **NOT MEASURED**. Las rutas son exactas dentro del tarball, con raíz `Devin/`.
 > Copia idéntica de este documento en `artifacts/DEVIN_CONTRATOS.md`;
 > ficheros extraídos en `artifacts/devin/contratos/`; inventario en
 > `artifacts/devin/INVENTARIO.tsv`.
@@ -532,7 +532,7 @@ agentes locales), `-h/--help`.
 
 **Persistencia de sesión**: `session_store` con `type: "sqlite"` o `"files"`
 (`config-file.mdx` / strings `SessionStoreSettingsqlitefiles`).
-**NO MEDIDO**: el esquema de la tabla SQLite y el layout exacto de los ficheros.
+**NOT MEASURED**: el esquema de la tabla SQLite y el layout exacto de los ficheros.
 
 ### 4.j — Capa ACP (el contrato más profundo)
 

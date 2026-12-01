@@ -99,12 +99,12 @@ fn el_contenedor_real_tiene_sae1_sai1_y_saf1() {
     // del contenedor real, cuyo payload declarado son 11.264 B: la seccion
     // SAI1 (los metadatos) queda fuera de la muestra.  Sin ella el
     // contenedor no se puede abrir y el test no puede afirmar nada.
-    // MEDIDO (2026-11-23): el test fallaba en el CI con "una entrada: []".
+    // MEASURED (2026-11-23): el test fallaba en el CI con "una entrada: []".
     // El contenedor completo vive en la carpeta PRIVADA de Drive del
     // usuario (no en el repo publico) => aqui el test se salta.
     let cont = sc::abrir(&b).expect("debe abrir");
     if cont.entradas.is_empty() {
-        // MEDIDO (2026-11-23, CI): el fixture commiteado es una MUESTRA de
+        // MEASURED (2026-11-23, CI): el fixture commiteado es una MUESTRA de
         // 944 B (cabecera + SAE1 + SAI1 + SAF1).  El PAYLOAD cifrado (11.264
         // B) NO esta: sin el, el contenedor no puede listar entradas y el
         // test fallaba con "una entrada: []".  El contenedor COMPLETO vive en

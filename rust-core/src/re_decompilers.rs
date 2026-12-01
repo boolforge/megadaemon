@@ -274,7 +274,7 @@ pub fn build_r2_script(
         if !usados.insert(nombre.clone()) {
             nombre = format!("{}_{:x}", nombre, a.addr);
         }
-        // MEDIDO 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
+        // MEASURED 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
         // "third_party/go"); el script de Ghidra lo usaba tal cual en el nombre
         // de fichero y fallaba con FileNotFoundException en 351 de 400
         // funciones. Aqui se sanea igual que en el motor propio.
@@ -418,7 +418,7 @@ fn decompile_lote(
     sizes: &std::collections::BTreeMap<u64, u64>,
     out_dir: &Path,
 ) -> DeResult<(Vec<DecompileRow>, Vec<String>)> {
-    // MEDIDO (2026-11-27): `lote` es `&[&Anchor]` (el lote se arma con
+    // MEASURED (2026-11-27): `lote` es `&[&Anchor]` (el lote se arma con
     // referencias para no copiar los anchors) pero `build_r2_script` toma
     // `&[Anchor]` => E0308.  Se desreferencia el lote aqui.
     let lote_plano: Vec<Anchor> = lote.iter().map(|a| (*a).clone()).collect();
@@ -606,7 +606,7 @@ pub fn llamadas(texto: &str) -> BTreeSet<String> {
                 j += 1;
             }
             if j < bytes.len() && bytes[j] == '(' && j > inicio {
-                // MEDIDO (2026-11-27): `nombre()` seguido de `{` es la
+                // MEASURED (2026-11-27): `nombre()` seguido de `{` es la
                 // DEFINICION de una funcion, no una llamada: si se contaba,
                 // cada funcion figuraba como si se llamara a si misma (y el
                 // nombre de la funcion no es informacion de similitud entre
@@ -730,7 +730,7 @@ pub fn leer_informe(path: &Path) -> DeResult<Vec<DecompileRow>> {
         if p.len() < 11 {
             continue;
         }
-        // MEDIDO (2026-11-27): la primera linea del informe de Ghidra es la
+        // MEASURED (2026-11-27): la primera linea del informe de Ghidra es la
         // CABECERA ("addr\tname\torig\tloc\t..."), no una fila: se leia
         // como si fuera una función mas (y con 11 columnas, el filtro de
         // "p.len() < 11" no la descartaba).

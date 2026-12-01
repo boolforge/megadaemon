@@ -61,7 +61,7 @@ def api_json(url, method="GET", body=None, headers=None):
 def md5_de_drive(file_id: str) -> tuple[str | None, int]:
     """(md5 que Drive calcula sobre el ORIGINAL, tamano) SIN descargar el fichero.
 
-    MEDIDO (2026-11-27): descargar con `alt=media` y hashear el flujo **corta**
+    MEASURED (2026-11-27): descargar con `alt=media` y hashear el flujo **corta**
     (125.369.335 announced, 110.722.056 leidos) y da un sha256 falso => la
     subida "no verificaba" cuando era perfecta (md5 y tamano si coincidian).
     Drive publica `md5Checksum` y `size` del original: es la verificacion

@@ -108,7 +108,7 @@ fn la_prueba_canonica_detecta_desigualdades_reales() {
 
 #[test]
 fn el_motor_encuentra_las_identidades_falsas_de_la_tabla_del_repo() {
-    // MEDIDO el 2026-11-22: la tabla de reglas del simplificador antigo
+    // MEASURED el 2026-11-22: la tabla de reglas del simplificador antigo
     // (`kaitai_imhex::simplify_mba_expression`) tenía DOS identidades falsas, y su
     // flag `equivalence_verified` no verificaba nada.  Este test fija el hallazgo:
     // si alguien "arregla" el catálogo sin arreglar la tabla vieja, el motor lo

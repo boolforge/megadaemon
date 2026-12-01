@@ -149,7 +149,7 @@ def test_local(results, token_file):
     rc, log, cap = run_ls(port, token_file, timeout=55)
     reqs, resps = read_capture(cap)
     rpcs = [r.get("rpc") for r in reqs]
-    # MEDIDO: el LS NO emite ni una peticion si el token no es real (dice
+    # MEASURED: el LS NO emite ni una peticion si el token no es real (dice
     # "You are not logged into Antigravity").  Sin credencial, las pruebas que
     # dependen del trafico no se pueden ejecutar: se marcan como SKIP con el
     # motivo, no como fallo del codigo.

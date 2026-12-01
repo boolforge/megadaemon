@@ -298,7 +298,7 @@ impl Tablon {
         // Escritura ATÓMICA: primero a `.tmp`, luego rename ⇒ un corte de
         // luz no deja una instantánea corrupta (que rompería el tablón).
         // `util_fs::write_atomic` YA hace el tmp+rename (escritura atomica):
-        // MEDIDO (2026-11-23): al hacerlo aqui tambien, el `rename` manual
+        // MEASURED (2026-11-23): al hacerlo aqui tambien, el `rename` manual
         // fallaba (el tmp ya no existia) y la instantanea NO se creaba.
         crate::util_fs::write_atomic(&foto, txt.as_bytes(), 0o600)
             .map_err(|e| std::io::Error::other(e))?;
@@ -379,7 +379,7 @@ pub fn sincronizar() -> Result<Value, String> {
         o
     })
     .map_err(|e| format!("listar el tablón en Drive: {e}"))?;
-    // MEDIDO (2026-11-23): sin comprobar el status, un 403 de Drive se
+    // MEASURED (2026-11-23): sin comprobar el status, un 403 de Drive se
     // traducía en "0 cartas traytas" con `ok: true` (fallo silencioso).
     if st >= 400 {
         let detalle: String = cuerpo.chars().take(160).collect();
@@ -528,7 +528,7 @@ fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, Stri
     let bytes = pkcs8.as_ref().to_vec();
     let kp = ring::signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(&bytes)
         .map_err(|e| std::io::Error::other(format!("leer clave: {e}")))?;
-    // MEDIDO (2026-11-23): en ring 0.17 `public_key()` es un metodo del
+    // MEASURED (2026-11-23): en ring 0.17 `public_key()` es un metodo del
     // trait `KeyPair` (no un campo) => hay que importar el trait.
     use ring::signature::KeyPair as _;
     let pub_hex = hex_bytes_of(kp.public_key().as_ref());
@@ -544,7 +544,7 @@ fn firmar(priv_hex: &str, datos: &[u8]) -> Option<String> {
     let bytes = hex_bytes(priv_hex).ok()?;
     let kp = ring::signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(&bytes).ok()?;
     
-    // MEDIDO (2026-11-23): en ring 0.17 `sign` devuelve `Signature` (no un
+    // MEASURED (2026-11-23): en ring 0.17 `sign` devuelve `Signature` (no un
     // Result) => `.ok()` no existe (E0599).
     let sig = kp.sign(datos);
     Some(hex_bytes_of(sig.as_ref()))
@@ -631,7 +631,7 @@ mod tests {
         let (n, bytes) = t.plegar().expect("plegar");
         assert_eq!(n, 2);
         assert!(bytes > 0);
-        // MEDIDO (2026-11-23): la instantánea vive en `<state>/tablon/`
+        // MEASURED (2026-11-23): la instantánea vive en `<state>/tablon/`
         // (el subdirectorio del tablón), NO en `<state>/` => el test miraba
         // en la ruta equivocada y fallaba aunque la escritura fuese buena.
         assert!(

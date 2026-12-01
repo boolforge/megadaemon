@@ -214,7 +214,7 @@ pub fn modulos_para(f: Formato) -> Vec<String> {
 
 /// Busca el `pclntab` de Go (magic `0xfffffff1`, go1.18+) y cuenta funciones.
 ///
-/// MEDIDO 2026-11-22 en el `liblanguage_server.so` de Antigravity: magic en
+/// MEASURED 2026-11-22 en el `liblanguage_server.so` de Antigravity: magic en
 /// `.lrodata` @ `0x1449ff0`, **161.682 funciones**.
 pub fn detectar_go_pclntab(datos: &[u8]) -> Option<(u64, Option<String>)> {
     let (_offset, n, ver) = detectar_go_pclntab_offset(datos)?;
@@ -223,7 +223,7 @@ pub fn detectar_go_pclntab(datos: &[u8]) -> Option<(u64, Option<String>)> {
 
 /// Igual que [`detectar_go_pclntab`] pero devuelve **también el OFFSET**.
 ///
-/// MEDIDO (2026-11-25, movil): `detectar_go_pclntab` devuelve el NÚMERO de
+/// MEASURED (2026-11-25, movil): `detectar_go_pclntab` devuelve el NÚMERO de
 /// funciones, y `antigravity_intercept::resolver` lo usaba como si fuera el
 /// offset de la pclntab => el parser de go-retool leia bytes arbitrarios y
 /// fallaba con "unsupported pclntab magic 0x00000424" => **el plan de hooks
@@ -246,7 +246,7 @@ fn mejor_cabecera_pclntab(datos: &[u8]) -> Option<(u64, u64, String)> {
     // (FF FF FF F1) la comparacion NUNCA se cumplia y el motor no detectaba
     // NINGUN binario Go: era el bug que hacia rojo el test del repo.
     const MAGIC: [u8; 4] = [0xf1, 0xff, 0xff, 0xff];
-    // MEDIDO 2026-11-22 (liblanguage_server.so de Antigravity): hay **189**
+    // MEASURED 2026-11-22 (liblanguage_server.so de Antigravity): hay **189**
     // apariciones del magic en el binario y sólo UNA es la pclntab de verdad.
     // La version anterior se quedaba con la PRIMERA que-"cuadraba" y devolvia
     // 17.684 en vez de 161.682 (el test del repo fallaba).
@@ -771,7 +771,7 @@ mod tests {
 
     #[test]
     fn detecta_elf_y_go() {
-        // MEDIDO 2026-11-23 (job `calidad`): la ruta estaba FIJA a la máquina
+        // MEASURED 2026-11-23 (job `calidad`): la ruta estaba FIJA a la máquina
         // que tiene el binario real (`/workspace/agy-re/...`), así que en el
         // runner el test se saltaba SIN DECIR NADA (un verde que no comprueba
         // nada).  Ahora:
@@ -812,7 +812,7 @@ mod tests {
         assert_eq!(n, 1234);
     }
 
-    /// MEDIDO (2026-11-25, movil): el bug de leer el OFFSET.
+    /// MEASURED (2026-11-25, movil): el bug de leer el OFFSET.
     ///
     /// El detector devolvia el numero de funciones y `resolver` lo usaba
     /// como offset => go-retool leia bytes arbitrarios ("unsupported pclntab
@@ -840,7 +840,7 @@ mod tests {
         );
         // Y go-retool NO puede quejarse del magic en ese offset.
         //
-        // MEDIDO (2026-11-25, CI): este fixture no es una pclntab completa
+        // MEASURED (2026-11-25, CI): este fixture no es una pclntab completa
         // (el parser real quiere functab, _func, etc.), asi que puede fallar
         // por otra cosa; lo que NO puede es quejarse del MAGIC, que es
         // exactamente lo que pasaba cuando se le pasaba nfunc como offset

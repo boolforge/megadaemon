@@ -108,7 +108,7 @@ def buscar_carpeta(tok: str, padre: str, nombre: str, prof: int = 0) -> str | No
 def url_del_movil(tok: str) -> tuple[str, str, str]:
     """(url, nodo, build) del marcador de PRESENCIA más reciente.
 
-    MEDIDO (2026-11-25): el marcador `presencia-<nodo>-<ts>.json` lo publica
+    MEASURED (2026-11-25): el marcador `presencia-<nodo>-<ts>.json` lo publica
     el daemon en cuanto cambia la URL del túnel ⇒ es la vía rápida (el
     diagnóstico completo va cada 30 min).
     """

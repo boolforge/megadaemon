@@ -1139,7 +1139,7 @@ pub struct FalseIdentity {
 /// Identidades **falsas** que el motor encontró en la tabla de reglas que ya tenía
 /// el repo (`kaitai_imhex::simplify_mba_expression`).
 ///
-/// MEDIDO el 2026-11-22: aquella tabla aplicaba reglas **sin verificarlas**
+/// MEASURED el 2026-11-22: aquella tabla aplicaba reglas **sin verificarlas**
 /// (su flag `equivalence_verified` valía `!steps.is_empty()`), y dos de sus reglas
 /// eran **falsas** ⇒ el simplificador antigo podía devolver una expresión que no
 /// era equivalente a la original.  Estas dos son las reglas rotas:

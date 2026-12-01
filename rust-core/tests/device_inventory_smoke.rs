@@ -1,7 +1,7 @@
 //! W2 · Tests del inventario del dispositivo (`device_inventory`).
 //!
 //! El módulo se usa desde la libreria (`use megadaemon_core::...`).
-//! MEDIDO el 2026-11-21: antes se copiaba con `#[path = "../src/x.rs"]`; dentro de
+//! MEASURED el 2026-11-21: antes se copiaba con `#[path = "../src/x.rs"]`; dentro de
 //! un arnés `crate::` es la raíz del ARNÉS, así que un módulo copiado que usa
 //! `crate::otro_modulo` no resolvía (E0433) y **el target de test no compilaba**
 //! => la suite entera moría sin ejecutar ni un test.

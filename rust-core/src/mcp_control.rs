@@ -338,7 +338,7 @@ pub enum McpControlError {
     },
     /// La ruta es un **enlace simbólico** y no se sigue (`O_NOFOLLOW`).
     ///
-    /// MEDIDO (directiva del jefe, 2026-11-30): el mismo criterio que
+    /// MEASURED (directiva del jefe, 2026-11-30): el mismo criterio que
     /// `cola_mensajes::ErrorEcs::Simbolo` y `acp_sesion_store::ErrorStore::RutaNoSegura`.
     RutaNoSegura {
         /// La ruta peligrosa.
@@ -577,7 +577,7 @@ pub fn list_servers(state: &McpState) -> Vec<McpServer> {
 
 /// La ruta del `mcp_config.json` donde se declaran los servidores MCP.
 ///
-/// MEDIDO (2026-11-28): es la misma ruta que usa
+/// MEASURED (2026-11-28): es la misma ruta que usa
 /// `antigravity_clone::AGY_MCP_CONFIG`; se repite aquí para que este módulo
 /// no dependa del runtime de Antigravity (y para que el **root** sea el que
 /// implementa el registro real, como dice el trait).
@@ -585,7 +585,7 @@ pub const AGY_MCP_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/mcp_
 
 /// El estado REAL a partir del `mcp_config.json` (**puro**: sólo lee texto).
 ///
-/// MEDIDO (2026-11-28): el formato es el de Gemini/Antigravity: un mapa
+/// MEASURED (2026-11-28): el formato es el de Gemini/Antigravity: un mapa
 /// `mcpServers` donde cada servidor declara `url` (remoto) **o** `command` +
 /// `args` (local).  El fichero **no** declara las tools (se descubren en
 /// runtime, con `tools/list`) ⇒ la lista de tools de cada servidor sale
@@ -650,7 +650,7 @@ pub fn estado_desde_mcp_config(texto: &str) -> Result<McpState, McpControlError>
 
 /// Aplica el estado al `mcp_config.json` (**puro**: devuelve el texto nuevo).
 ///
-/// MEDIDO (2026-11-28): el fichero tiene **más** cosas (cabeceras, `env`,
+/// MEASURED (2026-11-28): el fichero tiene **más** cosas (cabeceras, `env`,
 /// `timeout`…), así que se parte del JSON **original** y sólo se toca el
 /// estado del servidor (`enabled` / `disabled`).  Nada se borra.
 pub fn aplicar_estado_a_mcp_config(
@@ -721,7 +721,7 @@ impl McpRegistry for FileRegistry {
     fn write(&mut self, state: &McpState) -> Result<(), McpControlError> {
         let texto = self.leer_texto()?;
         let salida = aplicar_estado_a_mcp_config(&texto, state)?;
-        // MEDIDO (2026-11-28): se escribe **en el sitio** (truncar) y no con
+        // MEASURED (2026-11-28): se escribe **en el sitio** (truncar) y no con
         // rename: el fichero pertenece a la app (`u0_a1573`) y con `rename`
         // cambiaría el propietario (los permisos del móvil importan).  Es lo
         // mismo que hace `antigravity_clone::sincronizar_mcp_config`.
@@ -774,7 +774,7 @@ fn es_enlace_simbolico(_causa: &std::io::Error) -> bool {
 
 /// Abre la config para **leerla** sin seguir enlaces simbólicos.
 ///
-/// MEDIDO (directiva del jefe, 2026-11-30): al tocar disco, `O_NOFOLLOW` +
+/// MEASURED (directiva del jefe, 2026-11-30): al tocar disco, `O_NOFOLLOW` +
 /// `O_CLOEXEC` (std ya pone `O_CLOEXEC` en todo lo que abre).  Es el mismo
 /// patrón que `cola_mensajes::carga` y `acp_sesion_store`: un enlace
 /// simbólico da un error TIPADO, no se sigue en silencio.
@@ -792,7 +792,7 @@ fn abrir_config_para_leer(ruta: &Path) -> std::io::Result<std::fs::File> {
 /// Escribe el fichero **en el sitio** (truncando), sin seguir enlaces y con
 /// `fsync` (que la escritura quede en disco antes de dar el visto bueno).
 ///
-/// MEDIDO (directiva del jefe, 2026-11-30): `O_NOFOLLOW` + `O_CLOEXEC` (std
+/// MEASURED (directiva del jefe, 2026-11-30): `O_NOFOLLOW` + `O_CLOEXEC` (std
 /// ya pone `O_CLOEXEC`), y `sync_all()` ⇒ si se corta la luz a mitad, el
 /// fichero no queda truncado a medias sin avisar.
 fn escribir_en_sitio(ruta: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -1551,7 +1551,7 @@ mod tests {
     // El registro REAL (el `mcp_config.json` del móvil)
     // -----------------------------------------------------------------------
 
-    /// Un `mcp_config.json` de ejemplo (MEDIDO: el formato de Gemini).
+    /// Un `mcp_config.json` de ejemplo (MEASURED: el formato de Gemini).
     const CONFIG_EJEMPLO: &str = r#"{
       "mcpServers": {
         "megadaemon-minimax": {
@@ -1569,7 +1569,7 @@ mod tests {
 
     #[test]
     fn el_mcp_config_real_se_lee_como_registro() {
-        // MEDIDO (2026-11-28): el `mcp_config.json` real (el de Antigravity)
+        // MEASURED (2026-11-28): el `mcp_config.json` real (el de Antigravity)
         // es el registro MCP de verdad: `url` para los remotos y
         // `command`+`args` para los locales.
         let estado = estado_desde_mcp_config(CONFIG_EJEMPLO).expect("lee el config");
@@ -1612,7 +1612,7 @@ mod tests {
 
     #[test]
     fn escribir_el_estado_no_pierde_lo_que_no_se_toca() {
-        // MEDIDO (2026-11-28): el config tiene cabeceras, `env` y compañía:
+        // MEASURED (2026-11-28): el config tiene cabeceras, `env` y compañía:
         // al escribir sólo se cambia el estado del servidor, NADA más.
         let mut estado = estado_desde_mcp_config(CONFIG_EJEMPLO).expect("lee");
         let apagado = estado.server("apagado").expect("el apagado").clone();

@@ -1,6 +1,6 @@
 # Cómo MEJORAR PROGRESIVAMENTE el código de RE (Go, Rust y el que sea)
 
-> MEDIDO (2026-11-30): todas las cifras de esta guía salen de los ficheros de
+> MEASURED (2026-11-30): todas las cifras de esta guía salen de los ficheros de
 > `docs/medidas/` que están en el repo.  No hay ni un número inventado.
 
 Esta guía existe para que **cualquiera que llegue mañana** sepa (1) qué hay
@@ -9,7 +9,7 @@ sin tener que reconstruir el contexto.
 
 ---
 
-## 1. EL ESTADO MEDIDO
+## 1. EL ESTADO MEASURED
 
 El corpus es el binario `liblanguage_server.so` (el servidor de lenguaje de
 Go que usa Antigravity) y sus **161.682 funciones**.
@@ -50,7 +50,7 @@ Go que usa Antigravity) y sus **161.682 funciones**.
 | `docs/medidas/wrappers-compilador.tsv` | 2,8 MB | Los 5.232 wrappers del compilador y su destino resuelto. |
 | `docs/medidas/gemelas-byte.tsv` | 140 kB | Las funciones con código byte a byte idéntico. |
 
-> MEDIDO: estos índices ocupan 65 MB.  **Se versionan a propósito** (decisión
+> MEASURED: estos índices ocupan 65 MB.  **Se versionan a propósito** (decisión
 > del jefe, 2026-11-30): son lo que permite que un agente nuevo **busque** en
 > vez de re-ejecutar el pipeline entero (que son horas de Ghidra/r2dec).
 
@@ -66,7 +66,7 @@ Go que usa Antigravity) y sus **161.682 funciones**.
 5. cobertura medida -> medir_cobertura.py
 ```
 
-MEDIDO: el paso 4 está **condicionado**: si el módulo nuevo no compila, se
+MEASURED: el paso 4 está **condicionado**: si el módulo nuevo no compila, se
 aborta y **se deja el módulo entregado intacto**.  El pipeline nunca deja el
 módulo en peor estado del que estaba.
 
@@ -106,7 +106,7 @@ python3 tools/regenerar-go/anclas-pendientes.py       # las anclas de codigo rea
 python3 tools/regenerar-go/analizar-irreconstrubles.py --pendientes <fichero>
 ```
 
-MEDIDO (2026-11-30), el caso de las 103 funciones que el motor propio no
+MEASURED (2026-11-30), el caso de las 103 funciones que el motor propio no
 puede y `r2dec` sí:
 
 | Motor | Resultado |
@@ -137,7 +137,7 @@ función (`decomp-ghidra-pclntab.sh` con la extensión
 
 1. **El módulo entregado sólo se cambia si el nuevo compila y pasa `go vet`.**
    El pipeline lo garantiza; si se edita a mano, hay que decirlo.
-2. **Ningún secreto en los volcados del corpus.**  MEDIDO: el volcado de
+2. **Ningún secreto en los volcados del corpus.**  MEASURED: el volcado de
    `docs/corpus/sessions/` tiene el token redactado (`ghp_<REDACTADO>`) en la
    línea 934.  Si regeneras un volcado, **redacta** (el redactor del crate es
    `crate::redact_forma`) y comprueba con `grep` antes de commitear.

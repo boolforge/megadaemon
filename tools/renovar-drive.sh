@@ -2,7 +2,7 @@
 # ===========================================================================
 # renovar-drive.sh — RENUEVA el token de Google Drive EN EL MÓVIL
 # ===========================================================================
-# POR QUÉ (MEDIDO 2026-11-30): el `refresh_token` de Drive está REVOCADO en
+# POR QUÉ (MEASURED 2026-11-30): el `refresh_token` de Drive está REVOCADO en
 # los dos lados (el del móvil y el de `/workspace/md-secrets`): el token de
 # Google responde `invalid_grant` ("Token has been expired or revoked").
 # ADB está bloqueado a nivel de `adbd`, así que el jefe NO puede empujar un
@@ -33,7 +33,7 @@
 # MODO `pega` (por defecto): el script imprime la URL de autorización; el
 # jefe la abre en el navegador, aprueba, Google devuelve a `redirect_uri`; de
 # ahí se copia el `code` y se pega aquí.  Sirve con un cliente OAuth de tipo
-# WEB (que es el nuestro: MEDIDO 2026-11-30, el flujo de device code responde
+# WEB (que es el nuestro: MEASURED 2026-11-30, el flujo de device code responde
 # `invalid_client` / "Invalid client type.").
 #
 # MODO `dispositivo`: el flujo automático de Google (el móvil da URL y código;
@@ -54,7 +54,7 @@ REDIRECTO=""
 AYUDA=0
 
 # --- los sitios donde puede estar la credencial ------------------------------
-# MEDIDO (2026-11-30): el daemon la lee de `$STATE_DIR/gdrive_credentials.json`
+# MEASURED (2026-11-30): el daemon la lee de `$STATE_DIR/gdrive_credentials.json`
 # (rust-core/src/google_auth.rs: credentials_path) y, por compatibilidad, de
 # la ruta LEGADA (`/data/local/tmp/...`, que Android BORRA al reiniciar) y de
 # la de la app (com.agy).  Se prueban en orden.
@@ -91,7 +91,7 @@ fi
 
 # --- utilidades -------------------------------------------------------------
 # Extrae un valor STRING de un JSON.
-# ⚠️ MEDIDO (2026-11-30): el fichero de credenciales REAL va "bonito" (con
+# ⚠️ MEASURED (2026-11-30): el fichero de credenciales REAL va "bonito" (con
 # saltos de línea y ESPACIO tras los dos puntos):
 #   {\n  "client_id": "5355...apps.googleusercontent.com",\n  ...
 # Un parser que exija `"clave":"valor"` (sin espacio) NO encuentra nada y el
@@ -207,7 +207,7 @@ modo_dispositivo() {
   _resp=$(curl -s -X POST "$DEVICE_URL" \
             --data-urlencode "client_id=$CID" \
             --data-urlencode "scope=$SCOPE" 2>&1) || {
-    # MEDIDO (2026-11-30): el error de curl se queda en la respuesta; si no
+    # MEASURED (2026-11-30): el error de curl se queda en la respuesta; si no
     # se enseña, el jefe ve un "curl falló" sin saber por qué (sin red, DNS,
     # TLS...).  Se enseña el texto LITERAL.
     printf 'no se pudo pedir el device code (curl falló): %s\n' \
@@ -345,7 +345,7 @@ case "$MODO" in
   dispositivo)
     modo_dispositivo
     _rc=$?
-    # MEDIDO (2026-11-30): con el cliente WEB de este proyecto el flujo de
+    # MEASURED (2026-11-30): con el cliente WEB de este proyecto el flujo de
     # device code responde `invalid_client` ("Invalid client type") => se cae
     # al modo `pega`, que sí funciona con un cliente web.
     if [ "$_rc" = "2" ]; then
@@ -364,7 +364,7 @@ case "$MODO" in
 esac
 
 # --- 4) COMPROBAR EL TOKEN NUEVO (ANTES de tocar el fichero) ---------------
-# MEDIDO (2026-11-30): si se escribe primero y se comprueba después, un
+# MEASURED (2026-11-30): si se escribe primero y se comprueba después, un
 # refresh_token MUERTO deja el móvil peor que antes (el fichero bueno, con el
 # token viejo que al menos funcionaba, se pierde).  Así que primero se
 # comprueba y sólo después se escribe.
@@ -397,7 +397,7 @@ mv "$_tmp" "$CRED" || die "no se pudo renombrar $_tmp a $CRED"
 printf '\ncredencial escrita: %s (0600, %s B)\n' "$CRED" "$(wc -c < "$CRED" | tr -d ' ')"
 
 # --- 5.b) AVISO: si hay OTRA credencial en otro sitio -----------------------
-# MEDIDO (2026-11-30): el daemon lee la credencial de `MEGADAEMON_GDRIVE_CREDENTIALS`
+# MEASURED (2026-11-30): el daemon lee la credencial de `MEGADAEMON_GDRIVE_CREDENTIALS`
 # (que el bootstrap pone a `/data/adb/megadaemon/state/...`) y, si esa env var
 # no está, del state dir de Android (`/data/user/0/com.agy/files/megadaemon/state`).
 # Si existen las DOS, renovar una deja la otra con el token muerto => el

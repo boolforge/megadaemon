@@ -208,7 +208,7 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
 
     // Batería: `dumpsys battery` (nivel y temperatura).
     //
-    // MEDIDO (2026-11-30): el `dumpsys battery` REAL indenta sus líneas
+    // MEASURED (2026-11-30): el `dumpsys battery` REAL indenta sus líneas
     // ("  level: 62", "  temperature: 340") y el código hacía
     // `strip_prefix("level:")` SIN quitar la sangría => **el porcentaje de
     // batería era SIEMPRE 0** y la temperatura caía al valor de defecto
@@ -243,7 +243,7 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
         Ok(s) => {
             // `df -k` => Filesystem 1K-blocks Used Available Capacity Mounted
             //
-            // MEDIDO (2026-12-01): la columna se busca por NOMBRE en la
+            // MEASURED (2026-12-01): la columna se busca por NOMBRE en la
             // cabecera.  En Android la "Capacity" es un porcentaje ("20%"),
             // no un número: contar números dejaba el espacio libre SIEMPRE
             // en 0 (y el móvil "lleno" con 4 GB libres).
@@ -963,7 +963,7 @@ mod tests {
     fn el_mundo_se_copia_y_se_verifica() {
         // Base64 de "datos-particion" (con que el móvil devuelva algo).
         let b64 = "ZGF0b3MtcGFydGljaW9u";
-        // MEDIDO (2026-12-01): el móvil falso casa por PREFIJO y gana la
+        // MEASURED (2026-12-01): el móvil falso casa por PREFIJO y gana la
         // PRIMERA regla: la del `dd` se comía también el comando del
         // `sha256sum` ⇒ la copia se bloqueaba ("la partición cambió") sin
         // motivo.  Ahora la regla del hash va ANTES que la del `dd`.
@@ -988,7 +988,7 @@ mod tests {
     fn una_copia_que_no_cuadra_bloquea() {
         // El móvil devuelve un hash que NO es el de la copia local.
         //
-        // MEDIDO (2026-12-01): la regla del `sha256sum` tiene que ir ANTES
+        // MEASURED (2026-12-01): la regla del `sha256sum` tiene que ir ANTES
         // que la del `dd` (el móvil falso casa por prefijo y gana la
         // primera): si no, el `dd` respondía al comando del hash.
         let mut m = MovilFalso::nuevo()

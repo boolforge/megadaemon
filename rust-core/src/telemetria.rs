@@ -3,7 +3,7 @@
 //!
 //! POR QUÉ ESTE MÓDULO
 //! --------------------
-//! MEDIDO (2026-11-26): el problema de fondo del enjambre NO es el protocolo
+//! MEASURED (2026-11-26): el problema de fondo del enjambre NO es el protocolo
 //! sino el **canal**.  El túnel del móvil es un *quick tunnel* de Cloudflare:
 //! su hostname cambia en cada reconexión y el relé canónico
 //! (`mdtmfnc.duckdns.org`) puede estar caído.  Cuando eso pasa, el sandbox se
@@ -148,7 +148,7 @@ fn parsear_net_dev(texto: &str) -> Value {
 /// Clasifica una interfaz de red: `"wifi"`, `"movil"`, `"ethernet"` o
 /// `"otra"`.
 ///
-/// MEDIDO (2026-11-26, Samsung S22): la interfaz de **datos móviles** en
+/// MEASURED (2026-11-26, Samsung S22): la interfaz de **datos móviles** en
 /// Android se llama `rmnet_data0` (o `rmnet_data1`, `ccmni0`… según el
 /// módem) y la de **WiFi** es `wlan0`.  Distinguirlas es lo que permite
 /// separar "gasto por WiFi" de "gasto por red móvil" (el Jazztel factura

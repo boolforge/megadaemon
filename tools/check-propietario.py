@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gate de PROPIEDAD INTELECTUAL: documentar sí, copiar no.
 
-MEDIDO (2026-11-28): el repo contiene material de TERCEROS (el esquema ACP
+MEASURED (2026-11-28): el repo contiene material de TERCEROS (el esquema ACP
 vendorizado, que es Apache-2.0, y los contratos de productos, que son
 proprietarios).  La regla del proyecto es:
 
@@ -76,7 +76,7 @@ def fail(msg, detalle=None):
 def normaliza(linea):
     """Normaliza una línea para comparar.
 
-    MEDIDO (2026-11-28): la primera versión devolvía "" para las líneas de
+    MEASURED (2026-11-28): la primera versión devolvía "" para las líneas de
     comentario ⇒ una copia literal se rompía en rachas de 8 líneas (justo
     donde empieza el comentario) y NO se detectaba.  Una copia literal
     INCLUYE los comentarios, así que aquí se comparan también (sólo se
@@ -92,7 +92,7 @@ def normaliza(linea):
 def bloques_coincidentes(nuestro_dir, terceros_dir):
     """Rachas de ≥ MIN_LINEAS_COPIA líneas iguales y consecutivas.
 
-    MEDIDO (2026-11-28): la primera versión excluía las líneas
+    MEASURED (2026-11-28): la primera versión excluía las líneas
     estructurales (`}`, `);`…) del índice ⇒ rompía las rachas en cada
     cierre de bloque y NO detectaba una copia literal.  Ahora el índice
     incluye TODAS las líneas no vacías y lo que se exige es que la racha

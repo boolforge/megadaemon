@@ -1,7 +1,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 //! Motor de firma electrónica en Rust puro para MegaDaemon (sin JVM).
 //!
-//! MEDIDO (2026-11-30, pista "Firma Rust" CERRADA): este módulo ya NO tiene
+//! MEASURED (2026-11-30, pista "Firma Rust" CERRADA): este módulo ya NO tiene
 //! ni un bloque `{ }` ni un `transmute`.  La FFI de PKCS#11 se carga
 //! con `crate::sys::DynLib` (`libloading`), que encapsula el
 //! `dlopen`/`dlsym`/`dlclose` y COMPRUEBA el tamaño del tipo de cada
@@ -4055,7 +4055,7 @@ pub trait Pkcs11Token: Send + Sync {
 pub struct Pkcs11Library {
     /// La librería PKCS#11 cargada.
     ///
-    /// MEDIDO (2026-11-30, pista "Firma Rust"): antes era un
+    /// MEASURED (2026-11-30, pista "Firma Rust"): antes era un
     /// `*mut c_void` con `dlopen`/`dlsym`/`dlclose` a mano y un
     /// `transmute_copy` para convertir cada símbolo (el `unsafe` que el
     /// gate bloqueaba a propósito).  Ahora es la
@@ -4080,7 +4080,7 @@ pub struct Pkcs11Library {
     c_sign: Option<CSignFn>,
 }
 
-// MEDIDO (2026-11-30): `DynLib` (y `libloading::os::unix::Library` debajo)
+// MEASURED (2026-11-30): `DynLib` (y `libloading::os::unix::Library` debajo)
 // ya son `Send`+`Sync` (la propia `libloading` lo declara), así que estos
 // dos `unsafe impl` sobraban: el compilador los deriva.  Se quitan para
 // que el `unsafe` de este fichero baje a CERO.
@@ -4088,14 +4088,14 @@ pub struct Pkcs11Library {
 impl Pkcs11Library {
     /// Carga la librería PKCS#11 con `dlopen`.
     ///
-    /// MEDIDO (2026-11-30): la carga pasa por `crate::sys::DynLib`
+    /// MEASURED (2026-11-30): la carga pasa por `crate::sys::DynLib`
     /// (`libloading`), que encapsula el `dlopen` y su `unsafe`.  El
     /// mensaje de error sigue siendo el de la biblioteca (el de
     /// `libloading` incluye el `dlerror`).
     pub fn open(path: &str) -> Result<Pkcs11Library, String> {
         let lib = crate::sys::DynLib::open(path)
             .map_err(|e| format!("no se puede cargar {path}: {e}"))?;
-        // MEDIDO (2026-11-30): los simbolos se resuelven ANTES de mover
+        // MEASURED (2026-11-30): los simbolos se resuelven ANTES de mover
         // `lib` al struct: en el literal del struct los campos se
         // inicializan en orden, asi que `lib` se moveria antes de que se
         // leyera para el resto de campos (E0382).
@@ -4130,7 +4130,7 @@ impl Pkcs11Library {
 
     /// Ruta de una librería PKCS#11 conocida.
     ///
-    /// MEDIDO (2026-11-30): antes devolvía la DIRECCIÓN del handle
+    /// MEASURED (2026-11-30): antes devolvía la DIRECCIÓN del handle
     /// (`{:p}`), que no dice nada útil; ahora devuelve la ruta con la que se
     /// cargó (la que sabe `DynLib`).
     pub fn path(&self) -> String {
@@ -4141,7 +4141,7 @@ impl Pkcs11Library {
 impl Drop for Pkcs11Library {
     fn drop(&mut self) {
         if let Some(f) = self.c_finalize {
-            // MEDIDO (2026-11-30): con los alias SEGUROS (`extern "C" fn`)
+            // MEASURED (2026-11-30): con los alias SEGUROS (`extern "C" fn`)
             // la llamada al símbolo del driver no necesita bloque `unsafe`:
             // la responsabilidad está en el punto donde se RESUELVE el
             // símbolo (aquí, con `DynLib`, que comprueba el tamaño).

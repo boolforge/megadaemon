@@ -85,7 +85,7 @@ MDDOCTOR_TEST_FIX="$TMP" MDDOCTOR_TEST_PORT="$PUERTO" "$TMP/test"
 # --- GATE DE TAMAÑO -------------------------------------------------------
 # El usuario fijó un tope ESTRICTO de 100 KB para el binario forense (va al
 # movil con un `cat`, y el movil es el que tiene la RAM justa).
-# MEDIDO 2026-11-27: 43.576 B con los flags optimizados.
+# MEASURED 2026-11-27: 43.576 B con los flags optimizados.
 # Los MISMOS flags que tools/build-mddoctor.sh: si el gate midiera con otros,
 # mediria un binario que no existe.
 "$CC" -O2 -s -flto -ffunction-sections -fdata-sections -Wl,--gc-sections \
@@ -100,7 +100,7 @@ if [ "$TAM" -gt 102400 ]; then
 fi
 
 # --- `todo --apply`: REPARA, RECUPERA y RE-AUDITA --------------------------
-# MEDIDO (2026-12-01): la rama `todo` del CLI leia `--apply` pero NO lo
+# MEASURED (2026-12-01): la rama `todo` del CLI leia `--apply` pero NO lo
 # usaba => `mddoctor todo --apply` (el comando del rescate del movil
 # averiado) no reparaba NADA: solo volvia a auditar.  Este test lo fija.
 #
@@ -139,7 +139,7 @@ else
   esac
 fi
 
-# --- la resolución de las rutas (MEDIDO 2026-12-01, móvil del jefe) ---------
+# --- la resolución de las rutas (MEASURED 2026-12-01, móvil del jefe) ---------
 # FALLA CON EL CÓDIGO VIEJO: el estado por defecto era
 # `/data/user/0/com.agy/files/state` (le faltaba el componente `megadaemon/`)
 # y el prefijo por defecto era `/data/local/tmp/megadaemon` (que Android
@@ -182,7 +182,7 @@ case "$BINARIO" in
     exit 1 ;;
 esac
 
-# --- el AUTOTEST: un DIRECTORIO no es una sonda rota (MEDIDO 2026-12-01) ---
+# --- el AUTOTEST: un DIRECTORIO no es una sonda rota (MEASURED 2026-12-01) ---
 # FALLA CON EL CÓDIGO VIEJO: el autotest leía sus rutas con `open`+`read`; en
 # un DIRECTORIO (`/sys/class/thermal`, ...) `read` falla con EISDIR => las
 # tres sondas de /sys salían "rotas" SIEMPRE.  En el móvil del jefe eso fue
@@ -207,7 +207,7 @@ case "$AUTOTEST" in
     exit 1 ;;
 esac
 
-# --- la URL BOGUS del túnel no se da por buena (MEDIDO 2026-12-01) --------
+# --- la URL BOGUS del túnel no se da por buena (MEASURED 2026-12-01) --------
 # `state/tunnel.url` llegó a valer "https://api.trycloudflare.com" (la URL
 # de la API de Cloudflare, NO un túnel) y el doctor lo daba por BUENO
 # ("OK · URL del tunel publicada").  Ahora tiene que salir como CRÍTICO.

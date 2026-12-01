@@ -42,7 +42,7 @@ mkdir -p "$STAGE/deploy" "$STAGE/web" "$STAGE/bin"
 # 1) El binario.
 cp -f "$BINARIO" "$STAGE/bin/megadaemon-core"
 chmod 755 "$STAGE/bin/megadaemon-core"
-# El nucleo forense (`mddoctor`).  MEDIDO 2026-11-27: sin esto el bundle
+# El nucleo forense (`mddoctor`).  MEASURED 2026-11-27: sin esto el bundle
 # llevaba el binario COMPILADO EN EL HOST (x86-64) y el movil se descargaba
 # un ejecutable que no puede correr: el enlace "online -> root" estaba roto.
 # Ahora se usa el binario ya compilado para la arquitectura del daemon (el

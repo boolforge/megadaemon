@@ -6,9 +6,9 @@
 //! `rust-core/src/frida_hooks.rs` genera los scripts de gancho y
 //! `frida_dbi.rs` los inspecciona, pero **ninguno de los dos inyecta**: la
 //! crate `frida` (Rust) compila `frida-gum` (C enorme) y el móvil **no tiene
-//! `frida-server` instalado** (MEDIDO 2026-11-23).  Sin embargo, el móvil es
+//! `frida-server` instalado** (MEASURED 2026-11-23).  Sin embargo, el móvil es
 //! un Samsung SM-G998B con **Magisk**: `root_exec` da `uid=0(root)` y
-//! `context=u:r:magisk:s0` (MEDIDO).  Con eso se puede hacer `ptrace`.
+//! `context=u:r:magisk:s0` (MEASURED).  Con eso se puede hacer `ptrace`.
 //!
 //! MECANISMO (el clásico "remote dlopen")
 //! --------------------------------------
@@ -243,7 +243,7 @@ pub fn leer_maps(pid: i32) -> Vec<Mapa> {
 /// Igual que [`leer_maps`] pero con la raíz de `/proc` parametrizable.
 pub fn leer_maps_en(raiz: &Path, pid: i32) -> Vec<Mapa> {
     let ruta = raiz.join(pid.to_string()).join("maps");
-    // MEDIDO (2026-11-26, móvil): `/proc/<pid>/maps` puede contener bytes
+    // MEASURED (2026-11-26, móvil): `/proc/<pid>/maps` puede contener bytes
     // **NO UTF-8**: los nombres de las regiones `[anon:…]` son arbitrarios
     // (p. ej. `[anon:(??Lq]`).  `read_to_string` falla entonces con
     // `InvalidData` ⇒ el inyector concluía "no se puede leer
@@ -773,7 +773,7 @@ mod tests {
         assert_eq!(bias_de_carga(&mapas, "/b/otro.so"), None);
     }
 
-    /// MEDIDO (2026-11-26, móvil): `/proc/<pid>/maps` del LS de Antigravity
+    /// MEASURED (2026-11-26, móvil): `/proc/<pid>/maps` del LS de Antigravity
     /// tiene bytes **NO UTF-8** en los nombres `[anon:…]`.  Con
     /// `read_to_string` la lectura falla (`InvalidData`) y el inyector
     /// decía "no se puede leer /proc/<pid>/maps (¿el proceso ha muerto?)"
@@ -917,7 +917,7 @@ mod tests {
         d
     }
 
-    /// MEDIDO (2026-11-26, móvil): la libc del runtime de Antigravity
+    /// MEASURED (2026-11-26, móvil): la libc del runtime de Antigravity
     /// (`/data/user/0/com.agy/files/runtime/lib/libc.so.6`) declara **sólo**
     /// `DT_GNU_HASH` (no `DT_HASH`) y exporta `dlopen` en 0x871e0.  El
     /// parser exigía `DT_HASH`, así que no veía **ningún** símbolo y la
@@ -1172,7 +1172,7 @@ pub fn valor_devuelto(r: &Registros) -> u64 {
 fn pila_de_retorno(_r: &Registros) -> u64 {
     #[cfg(target_arch = "aarch64")]
     {
-        // MEDIDO (2026-11-30): aqui se usaba `r.x[30]` con el parametro
+        // MEASURED (2026-11-30): aqui se usaba `r.x[30]` con el parametro
         // llamado `_r` => en aarch64 (E0425: "cannot find value `r`") y el
         // build de ARM64 del CI llevaba dias en rojo por esto.  En x86_64 la
         // rama no se compila => el error estaba oculto.
@@ -1215,7 +1215,7 @@ pub struct LlamadaRemota {
 /// Dirección donde se escribe la ruta de la biblioteca en la pila del
 /// objetivo.
 ///
-/// MEDIDO (2026-11-26, móvil): tiene que quedar **POR ENCIMA** del SP final.
+/// MEASURED (2026-11-26, móvil): tiene que quedar **POR ENCIMA** del SP final.
 /// La pila de AArch64 crece hacia abajo: si la ruta queda por debajo del SP,
 /// `dlopen` la pisa al usar la pila y devuelve NULL (handle=0) sin explicar
 /// por qué.  Con la ruta por encima hay `OFFSET_RANURA` de hueco libre para
@@ -1281,7 +1281,7 @@ impl LlamadaRemota {
 
 /// `errno` actual del proceso.
 ///
-/// MEDIDO (2026-11-30): la parte específica de la plataforma de `errno`
+/// MEASURED (2026-11-30): la parte específica de la plataforma de `errno`
 /// (`__errno` en Android, `__errno_location` en glibc) vive en la FRONTERA
 /// ([`crate::sys`]); aquí sólo se delega, sin `unsafe`.
 fn errno_actual() -> i32 {
@@ -1290,10 +1290,10 @@ fn errno_actual() -> i32 {
 
 /// Pone `errno` a 0 (para distinguir "el peek devolvió -1" de "falló").
 ///
-/// MEDIDO (2026-11-23, CI Android): `__errno_location` es de **glibc**; en
+/// MEASURED (2026-11-23, CI Android): `__errno_location` es de **glibc**; en
 /// Android (bionic) la funcion es `__errno` y el crate `libc` no expone la
 /// primera => E0425 y el build ARM64 (el binario del movil) no compilaba.
-/// MEDIDO (2026-11-30): esa diferencia vive ahora en la FRONTERA
+/// MEASURED (2026-11-30): esa diferencia vive ahora en la FRONTERA
 /// ([`crate::sys::limpiar_errno`]); este módulo ya no tiene `unsafe`.
 fn limpiar_errno() {
     crate::sys::limpiar_errno()
@@ -1306,7 +1306,7 @@ fn texto_errno(e: i32) -> String {
 
 /// `ptrace` con la semántica de este módulo.
 ///
-/// MEDIDO (2026-11-30): la llamada vive en la FRONTERA
+/// MEASURED (2026-11-30): la llamada vive en la FRONTERA
 /// (`crate::sys::ptrace_con_errno`), que pone `errno` a 0 antes de la llamada
 /// y lo devuelve después.  Hace falta porque `PTRACE_PEEKDATA` **puede
 /// devolver `-1` legítimamente** ⇒ el error se decide por `errno`, nunca por
@@ -1380,7 +1380,7 @@ fn continuar(pid: i32) -> Result<(), String> {
 
 /// Espera a que el proceso se pare otra vez (con tope de tiempo).
 ///
-/// MEDIDO (2026-11-26, móvil): `waitpid` **sin** `__WALL` NO ve el stop de
+/// MEASURED (2026-11-26, móvil): `waitpid` **sin** `__WALL` NO ve el stop de
 /// un proceso al que se ha hecho `PTRACE_ATTACH` (no es un hijo real del
 /// inyector) ⇒ devolvía 0 sin más y el inyector acababa con "el proceso N
 /// no se ha parado en 15000 ms" con el proceso **bien** parado.  Con
@@ -1388,7 +1388,7 @@ fn continuar(pid: i32) -> Result<(), String> {
 fn esperar(pid: i32, timeout_ms: u64) -> Result<i32, String> {
     let limite = Instant::now() + Duration::from_millis(timeout_ms);
     loop {
-        // MEDIDO (2026-11-30): la llamada a `waitpid` (con `__WALL`) vive en
+        // MEASURED (2026-11-30): la llamada a `waitpid` (con `__WALL`) vive en
         // la FRONTERA ([`crate::sys::esperar_hijo`]); aquí no queda ningún
         // `unsafe`.  `EINTR` ⇒ se reintenta.
         match crate::sys::esperar_hijo(pid, true) {
@@ -1763,7 +1763,7 @@ fn inyectar_parado(
 
     // 5) Escribir la ruta de la `.so` (con `\0`) y preparar la llamada.
     //
-    // MEDIDO (2026-11-26, móvil): la ruta tiene que estar **POR ENCIMA** del
+    // MEASURED (2026-11-26, móvil): la ruta tiene que estar **POR ENCIMA** del
     // SP final (la pila de AArch64 crece hacia abajo: si la ruta queda por
     // debajo del SP, `dlopen` la pisa al usar la pila y devuelve NULL sin
     // decir por qué).  Con la ruta en `scratch` (= sp-0x100) y el SP en
@@ -1804,7 +1804,7 @@ fn inyectar_parado(
     // 6) REANUDAR el proceso: hasta aquí estaba parado desde el
     //    `PTRACE_ATTACH`, así que `dlopen` no se ejecutaba nunca y la
     //    espera de abajo expiraba con "el proceso N no se ha parado en
-    //    15000 ms" (MEDIDO 2026-11-26, móvil).
+    //    15000 ms" (MEASURED 2026-11-26, móvil).
     //
     //    Se continúa con señal 0: cuando `dlopen` vuelva a la dirección
     //    mágica (0) el kernel le entrega un SIGSEGV y eso PARA al proceso
@@ -1896,7 +1896,7 @@ mod pruebas_llamada {
 
     /// Registros con un SP **realista**.
     ///
-    /// MEDIDO (2026-11-23): `Registros::default()` deja el SP a 0, y con SP a
+    /// MEASURED (2026-11-23): `Registros::default()` deja el SP a 0, y con SP a
     /// 0 la comprobacion "la ruta se escribe por debajo del SP" no se puede
     /// cumplir (0x1234 < 0 es falso) => el test era rojo por un motivo
     /// artificial, no por un defecto del inyector.
@@ -1930,7 +1930,7 @@ mod pruebas_llamada {
         assert!(l.arg0 < sp_actual(&r), "la ruta se escribe bajo el SP");
     }
 
-    /// MEDIDO (2026-11-26, móvil): la ruta de la biblioteca tiene que quedar
+    /// MEASURED (2026-11-26, móvil): la ruta de la biblioteca tiene que quedar
     /// **POR ENCIMA** del SP final.  La pila de AArch64 crece hacia abajo: si
     /// la ruta queda por debajo del SP, `dlopen` la pisa al usar la pila y
     /// devuelve NULL (handle=0) sin decir por qué.  Este test fija eso.

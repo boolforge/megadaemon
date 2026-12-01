@@ -10,7 +10,7 @@ limpian los comentarios, cada frase del tipo
 
     // el `unsafe fn` es 0 y su `unsafe {}` es 0
 
-cuenta como si fuera código real. MEDIDO el 2026-11-30 con el limpiado
+cuenta como si fuera código real. MEASURED el 2026-11-30 con el limpiado
 ingenuo (`re.compile(r"//.*$")` sin `re.M`): **12 de los 133 puntos** de
 `unsafe` del repo eran texto de comentario, y el ratchet de
 `tools/unsafe-ceiling.tsv` salía **ROJO en `main`** porque el comentario de la
@@ -26,12 +26,12 @@ Eso produce falsos NEGATIVOS (código real que no se cuenta). Por eso aquí no
 hay expresiones regulares para los comentarios: hay un **escáner de estados**
 que recorre el fichero entero y sabe dónde está cada cosa.
 
-QUÉ ENTIENDE (MEDIDO sobre los 351 ficheros Rust del repo)
+QUÉ ENTIENDE (MEASURED sobre los 351 ficheros Rust del repo)
 ----------------------------------------------------------
 * comentarios de línea `// …` y de bloque `/* … */` (**anidados**, como en Rust);
 * cadenas normales `"…"` con escapes `\\`, `\"`, `\n`;
 * **cadenas que continúan de línea** con `\` al final (`"… y \` + salto) ⇒ el
-  resto de la línea siguiente sigue siendo cadena.  MEDIDO: sin esto, el
+  resto de la línea siguiente sigue siendo cadena.  MEASURED: sin esto, el
   escáner se comía el resto del fichero y `rust-core/src/sync_chats.rs`
   quedaba con una llave de menos (el `}` que cierra `catalog()`);
 * cadenas crudas `r"…"`, `r#"…"#`, `br#"…"#` (el `#"…"` se cierra con el mismo
@@ -46,7 +46,7 @@ del original**.
 INVARIANTE QUE SE COMPRUEBA EN EL REPO
 --------------------------------------
 Tras el limpiado, un fichero Rust que compila tiene el balance de llaves a 0.
-MEDIDO (2026-11-30): 351/351 ficheros del repo lo cumplen con este escáner.
+MEASURED (2026-11-30): 351/351 ficheros del repo lo cumplen con este escáner.
 Es también el test más duro: si el escáner se equivoca con una cadena, el
 balance se descuadra y se ve.
 
@@ -66,7 +66,7 @@ _RAW = re.compile(r'(?:b?r)(#*)"')
 _CHAR = re.compile(r"'(?:\\.|[^\\'\n])'")
 
 # Salta de un "carácter interesante" al siguiente; el resto se copia tal cual
-# (es código normal).  MEDIDO (2026-11-30): así el escáner del repo entero
+# (es código normal).  MEASURED (2026-11-30): así el escáner del repo entero
 # tarda 2 s en vez de 15 s.
 _INTERES = re.compile(r"[/\"'r]")
 # Dentro de un comentario de bloque: el siguiente `/*` o `*/`.
@@ -233,7 +233,7 @@ def sin_comentarios_linea_a_linea(lineas):
 def balance_llaves(texto: str) -> int:
     """Balance de llaves del CÓDIGO (sin comentarios ni cadenas).
 
-    En un fichero Rust que compila tiene que ser 0.  MEDIDO (2026-11-30):
+    En un fichero Rust que compila tiene que ser 0.  MEASURED (2026-11-30):
     351/351 ficheros del repo lo cumplen.
     """
     limpio = sin_comentarios(texto)

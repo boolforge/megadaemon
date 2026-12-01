@@ -2,7 +2,7 @@
 //!
 //! # Por qué
 //!
-//! MEDIDO el 2026-11-21 en el S21 (Android 14):
+//! MEASURED el 2026-11-21 en el S21 (Android 14):
 //!   * el móvil **no tiene curl**;
 //!   * el móvil **no tiene wget** (`toybox wget` → "Unknown command");
 //!   * el supervisor pedía `$PREFIX/auto-update.sh`, que **no existe** en el
@@ -120,7 +120,7 @@ pub struct Resultado {
     pub detalle: String,
     /// Hay que **reiniciar el daemon** aunque no se haya instalado nada.
     ///
-    /// MEDIDO (2026-11-25, movil): el binario en disco era el nuevo pero el
+    /// MEASURED (2026-11-25, movil): el binario en disco era el nuevo pero el
     /// proceso seguía con el viejo (el fichero se sobrescribe en el sitio y
     /// `/proc/<pid>/exe` no lo delata).  El movil se quedó **7 horas**
     /// ejecutando el codigo viejo: el shim resolvía en local
@@ -139,7 +139,7 @@ pub const MARCA_SELFTEST: &str = "MEGADAEMON-SELFTEST-OK";
 /// Autocomprobación de arranque (lo que ejecuta `megadaemon-core
 /// self-test`).
 ///
-/// MEDIDO 2026-11-25: el auto-actualizador verificaba el SHA-256 pero NO
+/// MEASURED 2026-11-25: el auto-actualizador verificaba el SHA-256 pero NO
 /// que el binario ARRANQUE.  Esta función es el arranque mínimo: prepara el
 /// state dir, comprueba que se puede escribir, carga la configuración
 /// efectiva y verifica el SHA-256.  **No** toca la red ni abre el cockpit:
@@ -178,7 +178,7 @@ pub fn autocomprobacion() -> Result<String, String> {
 /// Comprueba que un binario **arranca**: lo ejecuta con `self-test` y
 /// exige código de salida 0 y la marca.
 ///
-/// MEDIDO 2026-11-25: es la puerta que evita que un asset bueno en SHA-256
+/// MEASURED 2026-11-25: es la puerta que evita que un asset bueno en SHA-256
 /// pero que no arranca (o que no arranca EN ESE móvil) se instale y deje al
 /// móvil sin daemon.  El `.prev` está, pero nadie lo restauraba.
 pub fn verificar_binario(ruta: &Path) -> Result<(), String> {
@@ -356,7 +356,7 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
             // Jitter (hasta 1 minuto): evita que toda la flota golpee a la
             // vez la API de GitHub en el mismo instante.
             //
-            // MEDIDO (2026-11-23, auditoría de calidad): (a) el jitter salía
+            // MEASURED (2026-11-23, auditoría de calidad): (a) el jitter salía
             // del **mtime del binario**, o sea que era SIEMPRE el mismo
             // ⇒ todos los nodos con el mismo build preguntaban en el mismo
             // instante (justo lo que el jitter quería evitar); y (b) el
@@ -371,7 +371,7 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
                 % 300;
             std::thread::sleep(std::time::Duration::from_secs(jitter * 60 / 300));
             let estado = comprobar(&ruta_bin);
-            // MEDIDO (2026-11-26): antes esto era `matches!(estado,
+            // MEASURED (2026-11-26): antes esto era `matches!(estado,
             // Estado::Actualizable)` y, cuando era `Actual`, NO se llamaba
             // a `aplicar()` ⇒ la rama `r.reiniciar` (la que reinicia cuando
             // el fichero es el nuevo pero el proceso sigue con el viejo)
@@ -395,7 +395,7 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
                             std::process::exit(10);
                         }
                     }
-                    // MEDIDO (2026-11-25, movil): el binario en disco era el
+                    // MEASURED (2026-11-25, movil): el binario en disco era el
                     // nuevo pero el proceso seguía con el viejo (7 horas de
                     // desfase).  Ahora se reinicia también en ese caso.
                     Ok(r) if r.reiniciar => {
@@ -438,7 +438,7 @@ pub enum Accion {
 
 /// Decide la acción de una vuelta del auto-actualizador (puro, testeable).
 ///
-/// MEDIDO (2026-11-26, móvil): `comprobar()` compara el SHA-256 **del
+/// MEASURED (2026-11-26, móvil): `comprobar()` compara el SHA-256 **del
 /// fichero en disco** con el de la release.  Si el fichero ya es el nuevo
 /// pero el **proceso** sigue con el viejo (el móvil estuvo 7 horas así), el
 /// estado es `Actual` y `aplicar()` —que es quien sabe reiniciar— no se
@@ -543,7 +543,7 @@ pub fn sha_esperado_del_asset(m: &Manifiesto) -> Option<String> {
 /// Decisión **por hash de artefacto**: ¿el binario instalado es exactamente
 /// el que publica la release?
 ///
-/// MEDIDO (2026-11-23, móvil): la comparación anterior era "sha256 del
+/// MEASURED (2026-11-23, móvil): la comparación anterior era "sha256 del
 /// FICHERO" contra "commit del manifiesto" (`c8ab17e`).  Son identificadores
 /// distintos: NUNCA coinciden, así que el daemon se reinstalaba a sí mismo
 /// en bucle (41 MB por vuelta) y el supervisor lo relanzaba sin parar.
@@ -571,7 +571,7 @@ pub fn comprobar(ruta_bin: &Path) -> Estado {
         Ok(m) => m,
         Err(e) => return Estado::Desconocido { motivo: e },
     };
-    // MEDIDO (2026-11-23, móvil): antes se comparaba el sha256 del FICHERO
+    // MEASURED (2026-11-23, móvil): antes se comparaba el sha256 del FICHERO
     // con el COMMIT del manifiesto ('c8ab17e') => nunca coincidían => el
     // daemon se reinstalaba a sí mismo en bucle (41 MB por vuelta) y el
     // supervisor lo relanzaba sin parar (el móvil se caía cada 30 min).
@@ -596,7 +596,7 @@ pub fn comprobar(ruta_bin: &Path) -> Estado {
 /// 2. asset + su `.sha256`;
 /// 3. **verificación OBLIGATORIA**: el SHA del asset debe coincidir con el
 ///    `.sha256`; si el `.sha256` no se puede leer o no cuadra, **no se
-///    instala nada** y el binario actual sigue intacto (MEDIDO 2026-11-23:
+///    instala nada** y el binario actual sigue intacto (MEASURED 2026-11-23:
 ///    antes se instalaba sin verificar cuando faltaba el `.sha256`);
 /// 4. instalación atómica: `.new` → verificar → renombrar encima del
 ///    destino (el anterior queda copiado en `.prev` para el rollback).
@@ -610,7 +610,7 @@ pub fn aplicar(ruta_bin: &Path) -> Result<Resultado, String> {
 
     // La verificación del SHA-256 es **obligatoria**.
     //
-    // MEDIDO (2026-11-23, auditoría de calidad): antes, si el `.sha256` no se
+    // MEASURED (2026-11-23, auditoría de calidad): antes, si el `.sha256` no se
     // podía leer, se instalaba **sin verificar** (el propio comentario lo
     // admitía: "el cálculo se hace sobre lo descargado y se acepta (se
     // avisa)") ⇒ un `.sha256` caído por un fallo de red (o una descarga
@@ -642,7 +642,7 @@ pub fn aplicar(ruta_bin: &Path) -> Result<Resultado, String> {
         ));
     }
 
-    // MEDIDO 2026-11-25 (auto-actualización SIN bucles): si este MISMO
+    // MEASURED 2026-11-25 (auto-actualización SIN bucles): si este MISMO
     // asset ya murió al arrancar en este móvil, el supervisor restauró el
     // binario anterior y apuntó su SHA-256 en
     // `<state>/binario_malo.sha256`.  Sin esta comprobación, el
@@ -671,7 +671,7 @@ pub fn aplicar(ruta_bin: &Path) -> Result<Resultado, String> {
     // de 41 MB medido el 2026-11-23).
     if let Some(h) = sha256_de_fichero(ruta_bin) {
         if h.eq_ignore_ascii_case(&esperado) {
-            // MEDIDO (2026-11-25, movil): el FICHERO puede ser el nuevo
+            // MEASURED (2026-11-25, movil): el FICHERO puede ser el nuevo
             // mientras el PROCESO sigue con el viejo (el fichero se
             // sobrescribe en el sitio y `/proc/<pid>/exe` no lo delata).
             // El movil se quedo 7 horas asi.  Ahora se compara con el
@@ -715,7 +715,7 @@ pub fn aplicar(ruta_bin: &Path) -> Result<Resultado, String> {
         return Err("el binario escrito no coincide con el descargado".to_string());
     }
 
-    // MEDIDO 2026-11-25: el SHA-256 no dice si el binario ARRANCA.  Un asset
+    // MEASURED 2026-11-25: el SHA-256 no dice si el binario ARRANCA.  Un asset
     // que no arranca en el móvil (o que se ha roto al escribirlo) se
     // instalaba y el móvil se quedaba SIN DAEMON: el `.prev` estaba, pero
     // nadie lo restauraba.  Ahora el `.new` se EJECUTA (`self-test`) antes
@@ -735,7 +735,7 @@ pub fn aplicar(ruta_bin: &Path) -> Result<Resultado, String> {
 
     // Instalación ATÓMICA: el destino NUNCA deja de existir.
     //
-    // MEDIDO (2026-11-23, auditoría de calidad): antes se RENOMBRABA el
+    // MEASURED (2026-11-23, auditoría de calidad): antes se RENOMBRABA el
     // binario actual a `.prev` y LUEGO se renombraba el `.new` al destino:
     // entre esos dos `rename` hay una ventana en la que el binario **NO
     // EXISTE**.  Si el proceso moría ahí (móvil sin batería, OOM) o si
@@ -788,7 +788,7 @@ pub fn aplicar(ruta_bin: &Path) -> Result<Resultado, String> {
 
 /// SHA-256 del binario **en ejecución**.
 ///
-/// MEDIDO: el móvil sirve `/health` sin credencial, así que publicar aquí el
+/// MEASURED: el móvil sirve `/health` sin credencial, así que publicar aquí el
 /// hash permite comprobar (desde fuera y sin key) si el móvil ya corre el
 /// build nuevo.  Es la forma de verificar una auto-actualización.
 pub fn build_sha() -> String {
@@ -806,7 +806,7 @@ pub fn build_sha() -> String {
 
 /// Identidad del binario en el **momento del arranque**.
 ///
-/// MEDIDO (2026-11-25, movil, 23:19-01:40): el daemon anunciaba el SHA del
+/// MEASURED (2026-11-25, movil, 23:19-01:40): el daemon anunciaba el SHA del
 /// binario **de disco** mientras ejecutaba otro **en memoria** (7 horas de
 /// desfase): `/health` decia una cosa y el proceso hacia otra, y hasta el
 /// script de recuperacion creia que el movil estaba al dia.
@@ -833,7 +833,7 @@ static IDENTIDAD: std::sync::OnceLock<Identidad> = std::sync::OnceLock::new();
 /// (que no es el que se esta ejecutando).
 pub fn fijar_identidad_de_arranque() {
     let _ = IDENTIDAD.get_or_init(|| {
-        // MEDIDO (2026-11-26): hashear la **ruta** miente.  `current_exe()`
+        // MEASURED (2026-11-26): hashear la **ruta** miente.  `current_exe()`
         // devuelve "/data/adb/megadaemon/megadaemon-core" aunque el proceso
         // esté ejecutando el inodo VIEJO (el auto-update instala con
         // `rename(2)`), así que la "foto" podía ser la del binario **nuevo**:
@@ -880,7 +880,7 @@ pub fn identidad_de_arranque() -> &'static Identidad {
 
 /// SHA-256 del binario **tal y como se ejecuta ahora mismo**.
 ///
-/// MEDIDO (2026-11-25, movil, 23:19-01:40): `build_sha()` leia el
+/// MEASURED (2026-11-25, movil, 23:19-01:40): `build_sha()` leia el
 /// **fichero de disco**, asi que un daemon que llevaba 7 HORAS con el
 /// codigo VIEJO en memoria (porque el auto-update habia instalado el nuevo
 /// con `rename(2)` y nadie lo reinicio) anunciaba el SHA del binario
@@ -924,7 +924,7 @@ pub fn sha_en_disco() -> String {
 
 /// ¿El proceso esta ejecutando un binario **distinto** del que hay en disco?
 ///
-/// MEDIDO (2026-11-25): con la respuesta "si" hay que **reiniciar** el
+/// MEASURED (2026-11-25): con la respuesta "si" hay que **reiniciar** el
 /// daemon: el auto-actualizador instala con `rename(2)` y, sin reinicio,
 /// el movil sigue con el codigo viejo (7 horas asi, con el login roto).
 pub fn desfasado() -> bool {
@@ -954,7 +954,7 @@ pub fn build_commit() -> &'static str {
 
 /// Información del build en servicio: hash del binario + short del commit.
 ///
-/// MEDIDO (2026-11-23): `short` salía SIEMPRE a null porque el fichero
+/// MEASURED (2026-11-23): `short` salía SIEMPRE a null porque el fichero
 /// `state/build_short` sólo lo escribía el auto-actualizador y nunca se
 /// creaba.  Ahora se prioriza el commit EMBEBIDO en el binario (el CI lo
 /// inyecta al compilar) y, si no lo hay, el que dejó el auto-actualizador.
@@ -970,7 +970,7 @@ pub fn build_info() -> Value {
         .ok()
         .map(|s| s.trim().to_string());
     json!({
-        // MEDIDO (2026-11-25): `sha256` es el del binario **en servicio**
+        // MEASURED (2026-11-25): `sha256` es el del binario **en servicio**
         // (la foto del arranque: el codigo que se esta ejecutando de verdad)
         // y `sha256_en_disco` el del fichero.  Si difieren, el proceso corre
         // un binario viejo y hay que reiniciarlo (asi se puede detectar
@@ -1037,7 +1037,7 @@ pub fn cli(ruta_bin: &Path, solo_comprobar: bool) -> i32 {
 mod tests {
     use super::*;
 
-    /// MEDIDO 2026-11-25: la puerta que evita instalar un binario que no
+    /// MEASURED 2026-11-25: la puerta que evita instalar un binario que no
     /// arranca.  Se prueba con dos scripts: uno sano (imprime la marca) y
     /// otro que falla.
     #[test]
@@ -1092,7 +1092,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// MEDIDO 2026-11-25: el asset que ya murió al arrancar NO se reinstala
+    /// MEASURED 2026-11-25: el asset que ya murió al arrancar NO se reinstala
     /// (si no, el auto-actualizador y el supervisor se pelean en un bucle
     /// infinito de installs y reinicios).
     #[test]
@@ -1279,7 +1279,7 @@ mod tests {
 
     #[test]
     fn el_sha_en_disco_sigue_a_la_ruta_configurada() {
-        // MEDIDO (2026-11-25): `current_exe()` NO vale para esto: tras
+        // MEASURED (2026-11-25): `current_exe()` NO vale para esto: tras
         // instalar con `rename(2)`, `/proc/self/exe` apunta al inodo viejo
         // ("(deleted)").  La ruta real sale de `MEGADAEMON_BIN`.
         let dir = std::env::temp_dir().join(format!("md_disco_{}", std::process::id()));
@@ -1321,7 +1321,7 @@ mod tests {
         assert!(!hay_que_reiniciar("abc", "desconocido"));
     }
 
-    /// MEDIDO 2026-11-26: la rama `reiniciar` del auto-actualizador era
+    /// MEASURED 2026-11-26: la rama `reiniciar` del auto-actualizador era
     /// **código muerto**.  `comprobar()` compara el SHA **de disco** con el
     /// de la release, así que el caso "el fichero es el nuevo pero el
     /// proceso sigue con el viejo" daba `Estado::Actual` y `aplicar()` no se

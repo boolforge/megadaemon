@@ -77,7 +77,7 @@
 //!
 //! ## Robustez (directiva del jefe: mínimo `unsafe`, calidad máxima)
 //!
-//! MEDIDO en este fichero:
+//! MEASURED en este fichero:
 //!
 //! * **0 bloques `unsafe`**: no hay módulo frontera que confine porque no
 //!   hay nada que confinar.  La API pública es 100 % segura.
@@ -738,7 +738,7 @@ impl Subagentes {
 
 /// Lo que el cliente ha declarado que extiende.
 ///
-/// MEDIDO: el opt-in es **mutuo** (`docs/RE_ACP.md:333`): el cliente declara
+/// MEASURED: el opt-in es **mutuo** (`docs/RE_ACP.md:333`): el cliente declara
 /// la capacidad y el agente sólo anuncia la que se le ha pedido
 /// (`docs/RE_ACP.md:320`).  Si el cliente no declara nada, **no** se anuncia
 /// nada.
@@ -814,7 +814,7 @@ pub fn capacidades_agente() -> Vec<&'static str> {
 impl Subagentes {
     /// El estado **COMPLETO** en JSON (lo que se persiste).
     ///
-    /// MEDIDO (2026-11-28): el `a_json` de cada subagente es el formato de
+    /// MEASURED (2026-11-28): el `a_json` de cada subagente es el formato de
     /// la API; para persistir hace falta el estado entero (incluido el
     /// turno y los contadores), asi que se serializa con serde.
     pub fn estado_json(&self) -> Value {
@@ -1159,7 +1159,7 @@ mod tests {
 
     #[test]
     fn sin_declaracion_del_cliente_no_se_anuncia_nada() {
-        // MEDIDO: opt-in (`docs/RE_ACP.md:320` y `:333`).
+        // MEASURED: opt-in (`docs/RE_ACP.md:320` y `:333`).
         let vacio = CapacidadesCliente::nueva();
         assert!(anuncios(&vacio).is_empty());
         assert!(!permitido(&vacio, "subagent/list"));

@@ -1,7 +1,7 @@
 # Genealogía de nombres de Antigravity: ¿era «Jetski»? ¿Siempre fue de Google?
 
 > Documento de trabajo · 2026-11-26 · workspace canónico `/workspace/antigravity/`
-> Todo lo que va marcado **[MEDIDO]** está verificado contra el binario que analizamos
+> Todo lo que va marcado **[MEASURED]** está verificado contra el binario que analizamos
 > (`/workspace/agy-re/liblanguage_server.so`, 181 358 800 B, sha256 `f25135e4…0ff27`,
 > crc32 `6207a1b8`, idéntico al `assets/runtime/bin/liblanguage_server.so` del APK
 > `antigravity-region-bypass.apk` v2.4.1).
@@ -14,14 +14,14 @@
 
 | Pregunta | Respuesta | Estado |
 |---|---|---|
-| ¿Antigravity se llamaba antes *Jetski*? | **No como nombre de producto.** *Jetski* es el **nombre interno del árbol de código** (`google3/third_party/jetski/`) que Google heredó del equipo de Windsurf/Codeium. El producto se Called **Antigravity** desde su anuncio público. | **[MEDIDO]** + **[FUENTE]** |
-| ¿Fue publicado alguna vez como «Jetski»? | **No consta ninguna publicación con ese nombre.** No hay release, paquete ni registro de nombre «jetski» en ningún canal oficial (Play Store, VS Code Marketplace, Homebrew, npm, PyPI, bucket `antigravity-public`). | **[MEDIDO]** (ausencia en 48 artefactos catalogados + 102 versiones de CLI + 9 plataformas) |
-| ¿Siempre fue de Google? | **No.** El linaje es Codeium (empresa, 2022) → Windsurf (rebranding, 2024) → Google DeepMind (licencia de tecnología + contratación, 11 jul 2025) → Antigravity (preview pública, 18 nov 2025). El *language server* que analisamos es **el LS de Codeium/Windsurf forkado**, no código original de Google. | **[FUENTE]** + **[MEDIDO]** (los símbolos del binario lo delatan) |
-| ¿Ha tenido otros nombres? | **Sí, muchos, y de tres clases**: nombres de producto (`Antigravity` → `Antigravity IDE` + `Antigravity` Hub + `Antigravity CLI`/`agy`), nombres internos de código (`jetski`, `jetbox`, `cortex`, `cascade`, `exa`, `gaia`, `stubby`, `modelproxy`) y predecesores vivos (`gemini-cli`, Codeium/Windsurf). | **[MEDIDO]** |
+| ¿Antigravity se llamaba antes *Jetski*? | **No como nombre de producto.** *Jetski* es el **nombre interno del árbol de código** (`google3/third_party/jetski/`) que Google heredó del equipo de Windsurf/Codeium. El producto se Called **Antigravity** desde su anuncio público. | **[MEASURED]** + **[FUENTE]** |
+| ¿Fue publicado alguna vez como «Jetski»? | **No consta ninguna publicación con ese nombre.** No hay release, paquete ni registro de nombre «jetski» en ningún canal oficial (Play Store, VS Code Marketplace, Homebrew, npm, PyPI, bucket `antigravity-public`). | **[MEASURED]** (ausencia en 48 artefactos catalogados + 102 versiones de CLI + 9 plataformas) |
+| ¿Siempre fue de Google? | **No.** El linaje es Codeium (empresa, 2022) → Windsurf (rebranding, 2024) → Google DeepMind (licencia de tecnología + contratación, 11 jul 2025) → Antigravity (preview pública, 18 nov 2025). El *language server* que analisamos es **el LS de Codeium/Windsurf forkado**, no código original de Google. | **[FUENTE]** + **[MEASURED]** (los símbolos del binario lo delatan) |
+| ¿Ha tenido otros nombres? | **Sí, muchos, y de tres clases**: nombres de producto (`Antigravity` → `Antigravity IDE` + `Antigravity` Hub + `Antigravity CLI`/`agy`), nombres internos de código (`jetski`, `jetbox`, `cortex`, `cascade`, `exa`, `gaia`, `stubby`, `modelproxy`) y predecesores vivos (`gemini-cli`, Codeium/Windsurf). | **[MEASURED]** |
 
 ---
 
-## 1. Lo que el binario delata (evidencia primaria, [MEDIDO])
+## 1. Lo que el binario delata (evidencia primaria, [MEASURED])
 
 Conteos de ocurrencias literales sobre `liblanguage_server.so` (ELF64 aarch64 PIE, Go):
 

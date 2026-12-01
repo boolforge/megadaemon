@@ -395,7 +395,7 @@ impl TaskBoard {
         let changed = self
             .conn
             .execute(
-                // MEDIDO (2026-11-23, auditoría de calidad): la condición
+                // MEASURED (2026-11-23, auditoría de calidad): la condición
                 // sólo aceptaba 'queued' o 'claimed' con lease caducada ⇒
                 // una tarea que se quedó en 'running' cuando su agente
                 // murió NO se podía reclamar nunca (y `reclaim_expired`
@@ -428,7 +428,7 @@ impl TaskBoard {
         let n = self
             .conn
             .execute(
-                // MEDIDO (2026-11-23, auditoría de calidad): sólo miraba
+                // MEASURED (2026-11-23, auditoría de calidad): sólo miraba
                 // `status='claimed'` ⇒ una tarea que se quedó en 'running'
                 // cuando su agente murió NO se liberaba nunca: el reclaim
                 // no la tocaba y el `claim_task` tampoco la podía reclamar

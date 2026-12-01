@@ -7,14 +7,14 @@
 //!
 //! POR QUÉ EL `CARGO_TARGET_DIR` VA A DISCO LOCAL
 //! ----------------------------------------------
-//! MEDIDO (en el script): en NFS los builds fallan con "failed to copy
+//! MEASURED (en el script): en NFS los builds fallan con "failed to copy
 //! bitcode" / "cannot open .rcgu.o". Además, los overrides de perfil evitan
 //! que el `rustc` muera por OOM: con `lto = true` + `codegen-units = 1` el
 //! `rustc` acaba en SIGKILL.
 //!
 //! POR QUÉ EL DEPLOY PARE PUENTE Y SUPERVISOR
 //! -------------------------------------------
-//! MEDIDO (en el script): si el daemon nuevo hace bind de esos puertos con
+//! MEASURED (en el script): si el daemon nuevo hace bind de esos puertos con
 //! el puente python vivo => EADDRINUSE y el daemon **MUERE**. Por eso el
 //! orden es: parar puente y supervisor -> instalar -> arrancar -> verificar.
 //!
@@ -32,7 +32,7 @@ use crate::pc::{Canal, Salida};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// NDK por defecto (MEDIDO: el que estaba instalado).
+/// NDK por defecto (MEASURED: el que estaba instalado).
 pub const NDK_POR_DEFECTO: &str = "/opt/ndk/android-ndk-r27c";
 
 /// API por defecto del NDK.
@@ -222,7 +222,7 @@ pub const PUERTOS_ALIAS: &[u16] = &[3000, 3030, 8090, 8080];
 
 /// Tamaño mínimo (en bytes) que debe devolver `/` para que el alias cuente.
 ///
-/// MEDIDO (en el script): con el binario nuevo el gate de API key devolvía
+/// MEASURED (en el script): con el binario nuevo el gate de API key devolvía
 /// un 401 JSON también en `/` ⇒ el navegador no veía la interfaz. El
 /// criterio del script era `200` **y** más de 10 000 bytes.
 pub const BYTES_MINIMOS_ALIAS: usize = 10_000;
@@ -242,7 +242,7 @@ pub fn verificar_material(binario: &Path, sha_esperado: &str) -> Result<String, 
 
 /// Procesos que hay que PARAR antes de instalar (evitan EADDRINUSE).
 ///
-/// MEDIDO (en el script): el daemon viejo, el puente python
+/// MEASURED (en el script): el daemon viejo, el puente python
 /// (`web_bridge.py`) y el supervisor (`service.d/99-megadaemon.sh`).
 pub fn procesos_a_parar(proc_root: &Path) -> Vec<(i32, &'static str)> {
     let cmdlines = crate::pc::recuperar_movil::cmdlines_de(proc_root);

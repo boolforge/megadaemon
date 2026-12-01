@@ -397,7 +397,7 @@ fn ruta_parcial(dest: &Path) -> PathBuf {
 
 /// Descarga un fichero de Drive (`alt=media`) a disco.
 ///
-/// MEDIDO (2026-11-23, auditoría de calidad): antes escribía **directamente
+/// MEASURED (2026-11-23, auditoría de calidad): antes escribía **directamente
 /// en el destino** con `File::create`, que TRUNCA el fichero que hubiera
 /// ahí ⇒ una descarga interrumpida (o que fallaba a mitad) destruía la
 /// copia buena que ya estaba, y la función devolvía `Ok` con los bytes

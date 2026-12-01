@@ -12,7 +12,7 @@ const MAX_NAME_BYTES_TOTAL:u64=128*1024*1024;
 
 #[derive(Debug,Clone)]
 pub struct ParseOptions { pub module_index:u32, pub file_offset:u64, pub text_base:Option<u64>, pub max_functions:u64,
- /// De donde salio el text_base ("explicit", "estimated-from-container-sections", ...). MEDIDO 2026-11-22.
+ /// De donde salio el text_base ("explicit", "estimated-from-container-sections", ...). MEASURED 2026-11-22.
  pub text_base_source:Option<String> }
 impl Default for ParseOptions { fn default()->Self{Self{module_index:0,file_offset:0,text_base:None,max_functions:MAX_FUNCS,text_base_source:None}} }
 
@@ -52,7 +52,7 @@ pub fn parse_go118_plus(data:&[u8], opt:ParseOptions)->Result<Analysis>{
  // Six pointer-sized fields follow nfunc/nfiles: textStart, then
  // funcname/cutab/filetab/pctab/pcln offsets.
  //
- // MEDIDO 2026-11-22 (liblanguage_server.so de Antigravity, Go 1.28 RC,
+ // MEASURED 2026-11-22 (liblanguage_server.so de Antigravity, Go 1.28 RC,
  // layout 1.20, minLC=4): el primer campo NO es "reservado" como decia la
  // version anterior de este parser => es `textStart` (pcHeader.textStart del
  // runtime Go), que es la VA de inicio del texto.  Con el, los `entryoff`
@@ -71,7 +71,7 @@ pub fn parse_go118_plus(data:&[u8], opt:ParseOptions)->Result<Analysis>{
  let pcln_base=base.checked_add(pcln_off).ok_or(Error::Overflow("pcln base"))?;
  let funcname_base=base.checked_add(funcname_off).ok_or(Error::Overflow("funcname base"))?;
  // Resolutor de fichero:linea (cutab/filetab/pctab del pcHeader).
- // MEDIDO 2026-11-22: con este mecanismo se reproduce el fichero:linea de
+ // MEASURED 2026-11-22: con este mecanismo se reproduce el fichero:linea de
  // la tabla de referencia en 161.680 de 161.682 funciones del binario real
  // (las 2 restantes no tienen fichero en la referencia tampoco).
  let resolver=SourceResolver::new(
@@ -159,7 +159,7 @@ pub fn parse_go118_plus(data:&[u8], opt:ParseOptions)->Result<Analysis>{
  }
  Ok(Analysis{schema_version:"1.2".into(),parser:ParserInfo{name:"go-retool".into(),version:env!("CARGO_PKG_VERSION").into(),pclntab_layout:"go1.18+ modern functab; Go1.20 magic family; V5 semantic coverage not implied".into()},modules:vec![Module{module_index:opt.module_index,module_identity:"offline-pclntab-module".into(),pclntab_file_offset:format!("0x{base:x}"),go_version:None,text_base_va:effective_base.map(|v|format!("0x{v:x}")),text_base_status:match (opt.text_base,effective_base){
    (Some(_),_)=>match opt.text_base_source{Some(src)=>format!("{src}; caller attests the mapping"),None=>"explicitly-supplied; caller must attest mapping".into()},
-   // MEDIDO 2026-11-23: `moduledata.text` es la base REAL (verificada con
+   // MEASURED 2026-11-23: `moduledata.text` es la base REAL (verificada con
    // los invariantes minpc/maxpc); la estimacion por secciones NO lo es.
    (None,Some(v))=>format!("from pcHeader.textStart (0x{v:x}); Go runtime text base"),
    (None,None)=>"unresolved; relative offsets only".into(),

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # check-unsafe.sh — el gate de `unsafe` de MegaDaemon (wrapper).
 #
-# MEDIDO (2026-11-30, unificación del root): el repo tenía TRES
+# MEASURED (2026-11-30, unificación del root): el repo tenía TRES
 # implementaciones del mismo gate (`check-unsafe.sh`, `check-unsafe.py` y
 # `unsafe_gate.py`) con formatos de lista DISTINTOS ⇒ se contradecían
 # (20 errores falsos por un lado, `unsafe` en comentarios contado por otro).

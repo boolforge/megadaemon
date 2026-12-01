@@ -13,7 +13,7 @@
 # sube a root (su), arregla el entorno local SIN RED y luego instala,
 # recupera, repara, audita y resuelve las dos credenciales.  NO reinicia.
 #
-# EL NUDO (MEDIDO en el móvil del jefe, 2026-12-01; dossier completo en
+# EL NUDO (MEASURED en el móvil del jefe, 2026-12-01; dossier completo en
 # docs/RESCATE-TERMUX.md): `tunnel-watchdog.sh:65` busca cloudflared SÓLO en
 # la ruta de Termux, pero el binario está en /data/adb/megadaemon/cloudflared
 # => con Termux roto el watchdog no relanza el túnel; y con MAX_LOAD=8 y
@@ -54,7 +54,7 @@ SALIDA_JSON=0
 HACER_DRIVE=1
 HACER_GITHUB=1
 PEOR_RC=0
-# Techos de tiempo de los pasos que pueden tardar (MEDIDO: sin techo, un
+# Techos de tiempo de los pasos que pueden tardar (MEASURED: sin techo, un
 # instalador que se queda esperando cuelga el rescate entero).  El banco los
 # baja con MD_TECHO_*; en el móvil valen estos.
 TECHO_RECUPERAR="${MD_TECHO_RECUPERAR:-240}"
@@ -73,7 +73,7 @@ aviso(){ printf '    [AVISO] %s\n' "$*" >&2; }
 critico() { printf '    [CRITICO] %s\n' "$*" >&2; }
 acumula() {
   # El código de un paso se ACOTA a 0..3 (0 ok · 1 avisos · 2 críticos ·
-  # 3 uso).  MEDIDO: sin acotar, un paso cortado por el techo de tiempo
+  # 3 uso).  MEASURED: sin acotar, un paso cortado por el techo de tiempo
   # devolvía 143 (128+SIGTERM) y el veredicto final decía "código 143",
   # que no significa nada para quien lee.
   _rc="$1"
@@ -130,7 +130,7 @@ TIENE_CURL=0; command -v curl >/dev/null 2>&1 && TIENE_CURL=1
 TIENE_WGET=0; command -v wget >/dev/null 2>&1 && TIENE_WGET=1
 ARQ="$(uname -m 2>/dev/null || echo '?')"
 
-# El subconjunto de Android no tiene curl ni wget (MEDIDO en el propio repo:
+# El subconjunto de Android no tiene curl ni wget (MEASURED en el propio repo:
 # crates/forense/src/net.rs).  Se buscan en los sitios habituales.
 if [ "$TIENE_CURL" = "0" ]; then
   for c in /data/data/com.termux/files/usr/bin/curl /system/bin/curl \
@@ -151,7 +151,7 @@ nota "prefijo: $PREFIXO   estado: $ESTADO"
 nota "curl: $TIENE_CURL   wget: $TIENE_WGET   red: $( [ "$TIENE_CURL" = 1 ] || [ "$TIENE_WGET" = 1 ] && echo posible || echo 'sin descargador')"
 
 # --- dónde escribir los temporales -------------------------------------------
-# MEDIDO (2026-12-01, móvil del jefe): en Android NO existe /tmp (ni /data/tmp)
+# MEASURED (2026-12-01, móvil del jefe): en Android NO existe /tmp (ni /data/tmp)
 # y, al subir con `su`, el TMPDIR de Termux puede no venir.  Un `> /tmp/...`
 # falla y el paso se cae.  Aquí se busca el PRIMER directorio que exista Y sea
 # escribible, y se comprueba de verdad (se crea un fichero dentro).
@@ -168,7 +168,7 @@ for _d in "${TMPDIR:-}" /data/data/com.termux/files/usr/tmp /data/local/tmp \
 done
 
 # --- subir a root (sin root no se toca /data/adb) ----------------------------
-# MEDIDO: si `su` NO da root (lo deniega el usuario), el script se re-escalaba
+# MEASURED: si `su` NO da root (lo deniega el usuario), el script se re-escalaba
 # en bucle para siempre.  El marcador MD_RESCATE_RAIZ lo impide: una vez
 # intentada la escalada, no se vuelve a intentar.
 if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "0" ] && [ -z "${MD_RESCATE_RAIZ:-}" ]; then
@@ -211,22 +211,22 @@ descargar() {
 sha16() { sha256sum "$1" 2>/dev/null | cut -c1-16; }
 
 # Ejecuta un comando y MUESTRA su salida sin perder el código de salida.
-# MEDIDO: con `cmd | sed` el `$?` es el de `sed` (siempre 0) => el veredicto
+# MEASURED: con `cmd | sed` el `$?` es el de `sed` (siempre 0) => el veredicto
 # mentía.  Aquí se captura la salida primero y el estado después.
 #
-# MEDIDO (2026-12-01, móvil del jefe): con `salida=$(cmd 2>&1)` la salida se
+# MEASURED (2026-12-01, móvil del jefe): con `salida=$(cmd 2>&1)` la salida se
 # BUFFERIZA hasta que el comando TERMINA.  La fase de instalación tarda
 # MINUTOS (14 MB que descomprimir e instalar en un móvil saturado, load1=58)
 # => el terminal se quedaba en silencio y el rescate PARECÍA COLGADO.  Aquí la
 # salida se vuelca EN VIVO, con un latido cada 15 s para que se vea que sigue
 # trabajando.
 #
-# MEDIDO 2: el volcado va por LÍNEAS (no por bytes) para no partir una línea
+# MEASURED 2: el volcado va por LÍNEAS (no por bytes) para no partir una línea
 # por la mitad.  La última línea puede llegar sin `\n` (un instalador que
 # muere a media frase): `wc -l` NO la cuenta, así que el volcado final no
 # puede fiarse del recuento y tiene que volcar el resto entero.
 #
-# MEDIDO 3: `TECHO` es el presupuesto de segundos.  El kit de canales espera
+# MEASURED 3: `TECHO` es el presupuesto de segundos.  El kit de canales espera
 # hasta 150 s a que aparezca la URL del túnel y el instalador tiene su propio
 # health-check (120 s): en un rescate, esperar sin límite NO vale.  Cuando el
 # techo vence se CORTA el paso y se sigue (no se cuelga el rescate entero).
@@ -297,7 +297,7 @@ _correr() {
   _pid=$!
   # El techo se comprueba AQUÍ, en el propio bucle (que gira cada segundo):
   # así no hace falta ningún proceso en segundo plano y no queda ningún
-  # `sleep` huérfano por el camino (MEDIDO: con un guardián aparte, los
+  # `sleep` huérfano por el camino (MEASURED: con un guardián aparte, los
   # `sleep` del techo se quedaban vivos al terminar el paso).
   while kill -0 "$_pid" 2>/dev/null; do
     _vuelca
@@ -373,7 +373,7 @@ preguntar() {
 }
 
 # --- el portón, PERSISTENTE --------------------------------------------------
-# MEDIDO (2026-12-01): el portón se quedaba en $HOME (que en Android es
+# MEASURED (2026-12-01): el portón se quedaba en $HOME (que en Android es
 # TEMPORAL) o en /data/local/tmp (que Android borra al reiniciar).  Con eso,
 # la Web UI (`/api/rescate`) no encontraba nada que lanzar y el rescate sólo
 # se podía repetir pegando el comando a mano.
@@ -429,7 +429,7 @@ else
     fi
 
     # (a) el prefijo: el móvil real usa /data/adb/megadaemon (PERSISTENTE).
-    #     /data/local/tmp se BORRA al reiniciar (MEDIDO, lo dice el propio repo).
+    #     /data/local/tmp se BORRA al reiniciar (MEASURED, lo dice el propio repo).
     set_env "$ENVF" MEGADAEMON_STATE_DIR "$ESTADO"
     set_env "$ENVF" MEGADAEMON_LISTEN "127.0.0.1:$PUERTO"
 
@@ -443,14 +443,14 @@ else
     done
     if [ -n "$CF_REAL" ]; then
       set_env "$ENVF" CF "$CF_REAL"
-      nota "CF -> $CF_REAL (MEDIDO: el watchdog sólo miraba en Termux)"
+      nota "CF -> $CF_REAL (MEASURED: el watchdog sólo miraba en Termux)"
     else
       aviso "no encuentro cloudflared: el watchdog no podrá relanzar el túnel"
       acumula 1
     fi
 
     # (c) MAX_LOAD: con el guard de 8 y load1=58 el watchdog NUNCA recupera
-    #     el túnel (MEDIDO en tunnel-watchdog.log).  Se sube el listón.
+    #     el túnel (MEASURED en tunnel-watchdog.log).  Se sube el listón.
     set_env "$ENVF" MAX_LOAD 64
     nota "MAX_LOAD=64 (antes 8: con load1=58 no relanzaba el túnel)"
 
@@ -485,7 +485,7 @@ fi
 
 # --- 2) las herramientas: de donde salen ------------------------------------
 paso "2. HERRAMIENTAS (forense nativo + scripts del repo)"
-# MEDIDO: `/tmp` no existe en Android; el directorio de trabajo tiene que
+# MEASURED: `/tmp` no existe en Android; el directorio de trabajo tiene que
 # estar en un sitio escribible DE VERDAD (DIR_TMP ya lo ha comprobado).
 TRABAJO="${DIR_TMP:-.}/md-rescate.$$"
 mkdir -p "$TRABAJO" 2>/dev/null || TRABAJO="."
@@ -502,7 +502,7 @@ case "$0" in
   */*) RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)" ;;
 esac
 MDDOCTOR_BIN=""
-# MEDIDO (2026-12-01): el orden importa.  El forense que hay en el movil
+# MEASURED (2026-12-01): el orden importa.  El forense que hay en el movil
 # puede ser VIEJO (el jefe lo ejecuto a mano desde /data/adb/megadaemon), y
 # el binario que acaba de instalar el instalador va a otro sitio.  El
 # primero que se usa es el recien descargado de la release, verificado por
@@ -575,7 +575,7 @@ for f in deploy/mdo.sh deploy/md-doctor.sh deploy/recover_channels.sh \
 done
 
 # --- el shim: el stack presente en CUALQUIER entorno ------------------------
-# MEDIDO (2026-12-01, móvil del jefe): el stack de MegaDaemon vive en
+# MEASURED (2026-12-01, móvil del jefe): el stack de MegaDaemon vive en
 # /data/adb/megadaemon (Magisk, root) y ese directorio NO está en el PATH de
 # los entornos de las apps: ni en el de Antigravity (/data/user/0/com.agy/
 # files/runtime/bin), ni en el de Termux, ni en el de cualquier otra app.
@@ -595,7 +595,7 @@ shim_cuerpo() {
 #!/system/bin/sh
 # megadaemon — SHIM: encuentra el stack real de MegaDaemon y lo usa.
 #
-# MEDIDO (2026-12-01): el stack vive en /data/adb/megadaemon (Magisk, root)
+# MEASURED (2026-12-01): el stack vive en /data/adb/megadaemon (Magisk, root)
 # y ese directorio NO está en el PATH de los entornos de las apps (ni en el
 # de Antigravity, ni en el de Termux, ni en el de ninguna otra).  Este shim
 # se instala en todos esos PATH y lo deja utilizable:
@@ -733,7 +733,7 @@ fase_shim() {
   fi
   # El cuidado automático: se instala en service.d para que, tras cada
   # reinicio, el shim vuelva a estar en todos los entornos y la credencial
-  # de Google se refresque sola (MEDIDO: el token se quedaba obsoleto y
+  # de Google se refresque sola (MEASURED: el token se quedaba obsoleto y
   # nadie se enteraba).
   if [ -s "$TRABAJO/96-megadaemon-cuidado.sh" ] && [ -d "$SERVICED" ] && [ -w "$SERVICED" ]; then
     if cp -f "$TRABAJO/96-megadaemon-cuidado.sh" "$SERVICED/96-megadaemon-cuidado.sh" 2>/dev/null; then
@@ -786,7 +786,7 @@ if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; t
 fi
 
 # --- 4) instalar lo último ---------------------------------------------------
-# MEDIDO (2026-12-01, móvil del jefe): la fase de instalación duraba MINUTOS
+# MEASURED (2026-12-01, móvil del jefe): la fase de instalación duraba MINUTOS
 # y el terminal se quedaba MUDO => parecía colgado.  Ahora la salida sale en
 # vivo (con latido cada 15 s) y hay un techo de 420 s: o acaba, o se corta.
 if [ "$SOLO_AUDITAR" = "0" ] && [ "$ES_MOVIL" = "1" ]; then
@@ -800,19 +800,19 @@ elif [ "$ES_MOVIL" != "1" ]; then
   nota "omitido (no es un móvil)"
 elif [ -s "$TRABAJO/autocontenido.sh" ]; then
   # El AUTOCONTENIDO: UNA descarga con el paquete dentro y CERO red después
-  # (MEDIDO 2026-11-30: con cualquiera de los tres pasos de red caído, el
+  # (MEASURED 2026-11-30: con cualquiera de los tres pasos de red caído, el
   # móvil se quedaba sin daemon).
   paso "4. INSTALAR (autocontenido: una descarga, cero red después)"
   # MD_PREFIX: el autocontenido usa ese nombre (tools/megadaemon-movil-
   # autocontenido.sh.in:33), no MEGADAEMON_PREFIX.
-  # MEDIDO: el autocontenido IGNORA los argumentos posicionales: sólo
+  # MEASURED: el autocontenido IGNORA los argumentos posicionales: sólo
   # reenvía `${MD_ARGS:-}` al instalador de verdad (tools/megadaemon-movil-
   # autocontenido.sh.in:98) => pasarle `--timeout=60` NO hace nada.  Por eso
   # el presupuesto real es el TECHO de aquí (420 s) y no se toca el interno
   # (120 s): bajarlo en un móvil saturado daría un fallo FALSO (y, por el
   # camino, un rollback a una instalación peor).
   # El techo de 420 s NO es un adorno: sin él, un instalador que se queda
-  # esperando deja el rescate colgado para siempre (MEDIDO: el jefe lo viu).
+  # esperando deja el rescate colgado para siempre (MEASURED: el jefe lo viu).
   MD_PREFIX="$PREFIXO" correr_con_limite "$TECHO_INSTALAR" \
     sh "$TRABAJO/autocontenido.sh"
   rc=$?
@@ -876,7 +876,7 @@ if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; t
 fi
 
 # --- 7) GOOGLE DRIVE ---------------------------------------------------------
-# MEDIDO (2026-12-01, móvil del jefe): la credencial de Drive estaba
+# MEASURED (2026-12-01, móvil del jefe): la credencial de Drive estaba
 # REVOCADA (invalid_grant) y, además, el `refresh_token` RENOVADO se
 # TIRABA: la respuesta de Google traía un token nuevo y el script lo
 # descartaba.  Si Google rota el refresh_token, el fichero acaba con un
@@ -965,7 +965,7 @@ else
   if [ -n "$_dt" ] && printf '%s' "$_dt" | grep -q '"access_token"'; then
     DRIVE_VALIDA=1
     nota "la credencial de Drive SIRVE (access token renovado; no se imprime)"
-    # MEDIDO (2026-12-01): si Google rota el refresh_token, hay que
+    # MEASURED (2026-12-01): si Google rota el refresh_token, hay que
     # GUARDARLO.  Antes se tiraba la respuesta => el fichero se quedaba con
     # un token muerto y el siguiente refresco volvia a fallar.
     _nuevo_rt="$(printf '%s' "$_dt" | tr ',' '\n' | sed -n 's/.*"refresh_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
@@ -1096,7 +1096,7 @@ else
 fi
 
 # --- 10) A SACO: todas las formas de arreglarlo + el volcado -------------
-# MEDIDO (2026-12-01, móvil del jefe): "al darle, inténtalo a saco de mil
+# MEASURED (2026-12-01, móvil del jefe): "al darle, inténtalo a saco de mil
 # formas de recuperar el sistema y dame stdout la ostia de logs e información
 # del sistema".  Aquí hay 30 estrategias, cada una DICTA lo que ha hecho y por
 # qué (hecha / ya estaba / no aplicaba / falló), y al final el volcado
@@ -1522,7 +1522,7 @@ if [ "$ES_MOVIL" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; then
 fi
 
 # --- 9) SHIM: el stack en TODOS los entornos --------------------------------
-# MEDIDO (2026-12-01): el stack vive en /data/adb/megadaemon (Magisk) y ese
+# MEASURED (2026-12-01): el stack vive en /data/adb/megadaemon (Magisk) y ese
 # directorio NO está en el PATH de los entornos de las apps (Antigravity,
 # Termux, cualquier otra).  Con el shim, "tener Antigravity" y "tener el
 # móvil" dejan de ser cosas distintas.

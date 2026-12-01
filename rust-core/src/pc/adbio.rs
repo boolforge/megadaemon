@@ -13,7 +13,7 @@
 //! * [`MovilFalso`] — el **doble de pruebas**: responde a un guion y graba
 //!   las llamadas.
 //!
-//! MEDIDO (2026-11-23): el cliente ADB nativo de [`crate::adb_client`] ya
+//! MEASURED (2026-11-23): el cliente ADB nativo de [`crate::adb_client`] ya
 //! habla el protocolo bien (magic = `comando ^ 0xFFFFFFFF`, CRC JAMCRC con
 //! init 0 y **sin** XOR final) ⇒ aquí **no** se llama al binario `adb`
 //! externo: se reutiliza ese cliente tal cual.
@@ -26,7 +26,7 @@
 //! explícito: cada comando se envuelve con un **marcador** que imprime el
 //! `$?` real, y [`Salida::codigo`] lo recoge.
 //!
-//! MEDIDO (2026-11-23): `adb shell` mete un `\r` al final de cada línea ⇒
+//! MEASURED (2026-11-23): `adb shell` mete un `\r` al final de cada línea ⇒
 //! todo se normaliza con [`super::quitar_cr`].
 
 use std::collections::BTreeMap;
@@ -155,7 +155,7 @@ pub trait Movil {
 
     /// Código HTTP de una URL **desde el móvil**.
     ///
-    /// MEDIDO (2026-11-21, S21 con Android 14): el móvil **no tiene `curl`**
+    /// MEASURED (2026-11-21, S21 con Android 14): el móvil **no tiene `curl`**
     /// (`toybox wget` tampoco sirve) ⇒ el sondeo fiable es el propio binario
     /// del daemon (`megadaemon-core probe <url>` imprime el código HTTP en
     /// stdout).  Ése es el primer camino; `curl` y `toybox wget` son el
@@ -245,7 +245,7 @@ pub fn partir_salida(salida: &str) -> (i32, String) {
 
 /// Habla con el móvil a través del **servidor ADB** local.
 ///
-/// MEDIDO: [`crate::adb_client::AdbServer`] sólo implementa `devices()` y
+/// MEASURED: [`crate::adb_client::AdbServer`] sólo implementa `devices()` y
 /// `shell()` ⇒ la **subida** se hace aquí, con el servicio `sync:` del
 /// protocolo ADB (`host:transport:<serie>:sync:`), que es lo que hace
 /// `adb push` por debajo.
@@ -648,7 +648,7 @@ pub struct MovilFalso {
     pub ficheros: BTreeMap<String, String>,
     /// Ficheros **binarios** del móvil falso (bytes exactos).
     ///
-    /// MEDIDO (2026-12-01): el `cscfeature.xml` del CSC es un fichero OMC
+    /// MEASURED (2026-12-01): el `cscfeature.xml` del CSC es un fichero OMC
     /// (gzip con sal y rotaciones) ⇒ NO es texto: si se guardaba en
     /// [`Self::ficheros`] (un `String`), los bytes se estropeaban al pasar
     /// por `String::from_utf8_lossy` y el parche nunca se podía verificar.
@@ -719,7 +719,7 @@ impl MovilFalso {
 
     /// Un fichero **binario** en el móvil falso (bytes exactos).
     ///
-    /// MEDIDO (2026-12-01): el mock guardaba los ficheros como texto, así
+    /// MEASURED (2026-12-01): el mock guardaba los ficheros como texto, así
     /// que un fichero binario (el OMC del CSC) llegaba corrupto al móvil
     /// falso y el parche no se podía verificar.
     pub fn con_fichero_bytes(mut self, ruta: &str, contenido: &[u8]) -> MovilFalso {

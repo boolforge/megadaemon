@@ -37,7 +37,7 @@ import time
 ROOT = "/workspace/agy-re/tools-out"
 MAESTRO = os.path.join(ROOT, "go.funcs.real.tsv")
 TODO = os.path.join(ROOT, "todo")
-# MEDIDO (2026-11-23): Ghidra canonicaliza la ruta del SCRIPT pero no la
+# MEASURED (2026-11-23): Ghidra canonicaliza la ruta del SCRIPT pero no la
 # del directorio de scripts.  Si /workspace es un enlace a otro sitio
 # (p.ej. /run/csi/mount-root/...), el script se busca en la ruta canónica y
 # el directorio en la no canónica => «Failed to find script in any script
@@ -111,7 +111,7 @@ def calc_pendientes():
 def parse_bloques(txt):
     """Trocea un .c del arbol en bloques.
 
-    MEDIDO (2026-11-23) sobre 40 ficheros del arbol existente:
+    MEASURED (2026-11-23) sobre 40 ficheros del arbol existente:
       * la cabecera acaba en ``\\n\\n``;
       * ENTRE bloques hay 4 saltos de linea (3 lineas vacias);
       * al final del fichero hay 3 saltos (2 lineas vacias).

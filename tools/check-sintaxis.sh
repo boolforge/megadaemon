@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gate de SINTAXIS: parsea cada .rs con rustfmt ANTES de compilar.
 #
-# MEDIDO (2026-11-22): main se rompio DOS veces por merges que concatenaron
+# MEASURED (2026-11-22): main se rompio DOS veces por merges que concatenaron
 # texto:
 #   * rust-core/src/backup_catalog.rs  -> "ResumenInventario {" DUPLICADO
 #     => "unclosed delimiter" => tumbaba los 3 jobs de build y el release;
@@ -23,7 +23,7 @@ while IFS= read -r -d '' f; do
     printf '%s\n' "$out" | head -6
     MAL=$((MAL+1))
   fi
-# MEDIDO (2026-11-27): `artifacts/` contiene material de TERCEROS descargado
+# MEASURED (2026-11-27): `artifacts/` contiene material de TERCEROS descargado
 # para analisis (ACPira, acpschema, mcode, goose, Codewhale) mas el codigo
 # descompilado de los productos. Son 6.206 ficheros .rs ajenos al crate y 169
 # de ellos no parsean (son Rust de otras versiones/ediciones): el gate senalaba
@@ -40,7 +40,7 @@ if [ "$MAL" -gt 0 ]; then
 fi
 echo "sintaxis OK en los $N ficheros"
 
-# MEDIDO (2026-11-28): main estaba en ROJO desde el 2026-11-21 por un arnés
+# MEASURED (2026-11-28): main estaba en ROJO desde el 2026-11-21 por un arnés
 # de test que copiaba un modulo de la libreria (`#[path = "../src/x.rs"]`):
 # dentro del arnes `crate::` es la raiz del ARNES, no de la libreria => el
 # target de test no compilaba => el job "calidad" moria con rc=101 SIN
@@ -53,7 +53,7 @@ if ! out="$(python3 tools/check-arnes.py 2>&1)"; then
 fi
 printf '%s\n' "$out" | tail -2
 
-# MEDIDO (2026-11-30): el objetivo es "nativizar al maximo posible, al 100%".
+# MEASURED (2026-11-30): el objetivo es "nativizar al maximo posible, al 100%".
 # Este gate mide cuantas lineas de shell quedan por nativizar y prohibe que
 # el shell CREZCA (ratchet). Vive aqui para que corra en el job `sintaxis`,
 # que dura segundos: el shell no puede volver a colarse sin que el CI lo vea.

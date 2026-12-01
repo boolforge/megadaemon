@@ -330,7 +330,7 @@ fn adv_a18_la_exencion_local_entrega_el_token_root() {
 
     // (1) El intercambio con una api_key BASURA NO entrega el token root.
     //
-    // MEDIDO el 2026-11-21 contra `main`: el canje es FAIL-CLOSED
+    // MEASURED el 2026-11-21 contra `main`: el canje es FAIL-CLOSED
     // (`cockpit_server.rs:1751`): `ok = !provided.is_empty() && cfg.enabled &&
     // cfg.accepts(&provided)` => con una key inventada responde **403** con el
     // diagnostico (`sent_key_fp` = huella de la key PRESENTADA), no 200.

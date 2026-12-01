@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gate LOCAL: ningún arnés de test puede COPIAR un módulo de la librería.
 
-MEDIDO (2026-11-28, CI runs 46080915315 y 46103456920): `main` estaba en
+MEASURED (2026-11-28, CI runs 46080915315 y 46103456920): `main` estaba en
 rojo desde el 2026-11-21 por esto:
 
     error[E0433]: cannot find `apk_inventory` in the crate root

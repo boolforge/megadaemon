@@ -29,7 +29,7 @@
 
 #![warn(missing_docs)]
 
-// MEDIDO (2026-11-30): faltaba el trait `Canal` en el ámbito: sin él,
+// MEASURED (2026-11-30): faltaba el trait `Canal` en el ámbito: sin él,
 // `canal.get(...)` no resuelve (los métodos de trait necesitan el trait
 // importado).
 use crate::pc::{Canal, Salida};
@@ -43,7 +43,7 @@ pub const FEATURE_RECORDING: &str = "CscFeature_VoiceCall_ConfigRecording";
 
 /// Valor con el **aviso legal** (obligatorio en España para grabar llamadas).
 ///
-/// MEDIDO (2026-11-22): el XML de fábrica YA traía este valor ⇒ el parche
+/// MEASURED (2026-11-22): el XML de fábrica YA traía este valor ⇒ el parche
 /// sobre un XML que no contenía la feature era un NO-OP (mismo sha256).
 pub const VALOR_AVISO_LEGAL: &str = "RecordingAllowedByMenu,disclaimer_latin";
 

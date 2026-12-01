@@ -111,7 +111,7 @@ pub fn estado(cfg: &super::Config) -> Veredicto {
     ));
 
     // El binario en disco frente al **en servicio**: si difieren, el proceso
-    // sigue con el código viejo (MEDIDO 2026-11-25: el móvil estuvo 7 horas
+    // sigue con el código viejo (MEASURED 2026-11-25: el móvil estuvo 7 horas
     // con el binario viejo en memoria).
     let desfasado = crate::self_update::desfasado();
     eslabones.push(eslabon(
@@ -248,7 +248,7 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
 
     // 4) las plantillas web obsoletas: si son MÁS ANTIGUAS que el binario
     //    nuevo, se borran ⇒ el daemon sirve la embebida (la del binario
-    //    nuevo).  MEDIDO (2026-11-23): con la plantilla vieja en disco, el
+    //    nuevo).  MEASURED (2026-11-23): con la plantilla vieja en disco, el
     //    móvil seguía sirviendo la UI V1.
     let retiradas = retirar_plantillas_obsoletas(cfg, &bin);
     eslabones.push(eslabon(
@@ -353,7 +353,7 @@ pub fn listar_versiones(cfg: &super::Config) -> Vec<String> {
 /// **Poda** las versiones viejas: conserva las `conservar` más recientes (por
 /// fecha de modificación) y borra el resto.
 ///
-/// MEDIDO: el shell usaba `ls -1dt "$VERSIONS"/* | tail -n +4` (la más nueva
+/// MEASURED: el shell usaba `ls -1dt "$VERSIONS"/* | tail -n +4` (la más nueva
 /// primero, se quedaban las tres primeras).  Aquí lo mismo, pero sin `ls`.
 pub fn podar_versiones(cfg: &super::Config, conservar: usize) -> Vec<String> {
     let dir = directorio_de_versiones(cfg);
@@ -389,7 +389,7 @@ pub fn podar_versiones(cfg: &super::Config, conservar: usize) -> Vec<String> {
 
 /// **Retira las plantillas web obsoletas** (más antiguas que `referencia`).
 ///
-/// MEDIDO (2026-11-23): una plantilla web VIEJA en disco tiene prioridad sobre
+/// MEASURED (2026-11-23): una plantilla web VIEJA en disco tiene prioridad sobre
 /// la embebida ⇒ tras actualizar el binario, el móvil seguía sirviendo la UI
 /// vieja.  Regla: si la plantilla es más antigua que el binario nuevo, se
 /// borra ⇒ el daemon sirve la embebida (la del binario nuevo).
@@ -443,7 +443,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let ruta = dir.join(super::super::NOMBRE_BINARIO);
         std::fs::write(&ruta, short.as_bytes()).unwrap();
-        // MEDIDO (2026-12-01): la fecha va en el DIRECTORIO de la versión
+        // MEASURED (2026-12-01): la fecha va en el DIRECTORIO de la versión
         // (es lo que ordena la poda, igual que el `ls -1dt` del shell), NO
         // en el binario de dentro: con la fecha del fichero las 5 versiones
         // salían con la MISMA y la poda se llevaba una al azar.
@@ -456,7 +456,7 @@ mod tests {
     // LA PODA
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-21): el móvil se quedaba con **41 MB por versión** ⇒
+    /// MEASURED (2026-11-21): el móvil se quedaba con **41 MB por versión** ⇒
     /// sin poda, el prefijo se llenaba.  El shell conservaba las 3 últimas
     /// (`ls -1dt … | tail -n +4`); aquí lo mismo, sin `ls`.
     #[test]
@@ -507,7 +507,7 @@ mod tests {
     // LAS PLANTILLAS OBSOLETAS
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-23): una plantilla web VIEJA en disco tiene prioridad
+    /// MEASURED (2026-11-23): una plantilla web VIEJA en disco tiene prioridad
     /// sobre la embebida ⇒ tras actualizar el binario, el móvil seguía
     /// sirviendo la UI V1.  Regla: si la plantilla es **más antigua** que el
     /// binario nuevo, se borra.

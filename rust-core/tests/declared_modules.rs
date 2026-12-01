@@ -148,7 +148,7 @@ fn cada_pub_mod_de_lib_rs_tiene_su_fichero() {
     );
 }
 
-/// MEDIDO el 2026-11-21: los arneses ya NO copian los módulos de la libreria
+/// MEASURED el 2026-11-21: los arneses ya NO copian los módulos de la libreria
 /// con `#[path] = "../src/x.rs"`.
 ///
 /// Por qué era un bug (no sólo estilo): dentro de un **arnés**,
@@ -179,7 +179,7 @@ fn los_arnes_usan_la_libreria_y_no_copian_modulos() {
             let txt = leer(&p);
             for linea in txt.lines() {
                 let l = linea.trim();
-                // MEDIDO el 2026-11-22: los comentarios que EXPLICAN el
+                // MEASURED el 2026-11-22: los comentarios que EXPLICAN el
                 // patrón antiguo mencionan `#[path = "../src/x.rs"]` => el
                 // guard los contaba como includes reales y fallaba solo
                 // (falso positivo).  Sólo cuentan las líneas de CÓDIGO.
@@ -192,7 +192,7 @@ fn los_arnes_usan_la_libreria_y_no_copian_modulos() {
                     if let Some(fin) = resto.find('"') {
                         let rel = &resto[..fin];
                         incluidos += 1;
-                        // MEDIDO (2026-11-25): el path ya trae la
+                        // MEASURED (2026-11-25): el path ya trae la
                         // extension (".rs"), y aqui se volvia a anadir
                         // => "src/x.rs.rs" => "NO EXISTE" para todos.
                         let rel = rel.strip_suffix(".rs").unwrap_or(rel);

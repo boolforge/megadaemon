@@ -11,7 +11,7 @@ Para cada fichero Rust cuenta, POR SEPARADO:
 Detecta los bloques de test por el atributo `#[cfg(test)]` y hasta el final
 del bloque `mod` que abre (contando llaves).
 
-MEDIDO (2026-11-30, rama rama/sys-boundary-2026-11-30):
+MEASURED (2026-11-30, rama rama/sys-boundary-2026-11-30):
   `unwrap` en PRODUCCION: 213 (los otros 776 son de tests).
 
 NO necesita cargo: es un chequeo estatico sobre el texto.
@@ -23,9 +23,9 @@ import pathlib
 import re
 import sys
 
-# MEDIDO (2026-11-30, 2a vuelta): este medidor contaba tambien lo que hay
+# MEASURED (2026-11-30, 2a vuelta): este medidor contaba tambien lo que hay
 # DENTRO de comentarios y de cadenas (un `// no uses unwrap()` contaba como
-# un `unwrap()`).  MEDIDO: 3 falsos de 2.955 en `rust-core/src` (poco, pero
+# un `unwrap()`).  MEASURED: 3 falsos de 2.955 en `rust-core/src` (poco, pero
 # el numero que se cita en el bus tiene que ser el numero real).  Ahora usa
 # `tools/lex_rust.py`, el mismo limpiado que el gate y que
 # `tools/measure_unsafe.py`: una sola definicion de "que es codigo".
@@ -44,11 +44,11 @@ RISK = [
 ]
 
 
-# MEDIDO (2026-11-30, 2a vuelta): hay DOS formas de marcar un test, y el
+# MEASURED (2026-11-30, 2a vuelta): hay DOS formas de marcar un test, y el
 # detector sólo veía una:
 #   * `#[cfg(test)] mod tests { … }`  (el `mod` entero es test)
 #   * `#[test] fn … { … }`             (un test suelto, SIN `#[cfg(test)]`)
-# MEDIDO: en `rust-core/src/agyshim.rs` hay UN `#[cfg(test)]` (el primero) y
+# MEASURED: en `rust-core/src/agyshim.rs` hay UN `#[cfg(test)]` (el primero) y
 # después varios `#[test]` sueltos ⇒ el detector antiguo contaba los
 # `unwrap()` de esos tests como si fueran de PRODUCCIÓN.
 # `#[tokio::test]` es el mismo caso.
@@ -83,7 +83,7 @@ def test_regions(lines):
 
 
 def main() -> int:
-    # MEDIDO (2026-11-30): la ruta por defecto era `/workspace/megadaemon/...`,
+    # MEASURED (2026-11-30): la ruta por defecto era `/workspace/megadaemon/...`,
     # que no existe en este repo => sin argumento, el medidor no media nada.
     raiz = pathlib.Path(__file__).resolve().parent.parent
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1

@@ -10,34 +10,34 @@ que falta es **cerrarlos en el móvil**, que desde el sandbox no se puede.
 
 ---
 
-## 1. Estado final de los 4 errores (MEDIDO en `main`)
+## 1. Estado final de los 4 errores (MEASURED en `main`)
 
 | Error de la captura | Causa medida | Arreglo | ¿Cerrado? |
 |---|---|---|---|
-| `ERR_LLM_UNREACHABLE:127.0.0.1:8080` | el supervisor **no arrancaba** el `llama-server` (`grep -c llama` en `deploy/99-megadaemon.sh` → 0 hits reales; los 4 eran la palabra "llamada") y 8080 colisionaba con el alias del cockpit | `ensure_llama_server()` con keeper en **8081** (`LLM_LOCAL_PORT`), `export SEERE_LLM` | **código listo · NO MEDIDO en el móvil** |
-| `minimax-m3: cuota en pausa` (eterno) | `quota_guard::en_pausa` **ignoraba** el `reset_at` que el propio módulo guardaba ⇒ un 429 pausaba al proveedor PARA SIEMPRE | `evaluar_pausa` + `limpiar_pausa` (pausa que expira, media abierta) | **código listo · NO MEDIDO en el móvil** |
-| `HTTP 413 ... 16,000 characters max` | el recorte que había era de **120.000** (`llm_gateway::MAX_PROMPT_CHARS`) y el límite de `pollinations-free` es **16.000** ⇒ el 413 estaba garantizado | `providers::PROMPT_MAX_CHARS = 12.000` aplicado al **conjunto** de mensajes (`recortar_mensajes`) | **código listo · NO MEDIDO en el móvil** |
-| `The model cut off early in its thinking` | el dialecto Gemini fijaba `finishReason: "STOP"` a pelo (una respuesta cortada se anunciaba como normal) y el `max_tokens` por defecto de esa ruta eran 2.048 | `gemini_finish_reason` (`length`→`MAX_TOKENS`, `content_filter`→`SAFETY`) y defecto a 4.096 | **código listo · NO MEDIDO en el móvil** |
+| `ERR_LLM_UNREACHABLE:127.0.0.1:8080` | el supervisor **no arrancaba** el `llama-server` (`grep -c llama` en `deploy/99-megadaemon.sh` → 0 hits reales; los 4 eran la palabra "llamada") y 8080 colisionaba con el alias del cockpit | `ensure_llama_server()` con keeper en **8081** (`LLM_LOCAL_PORT`), `export SEERE_LLM` | **código listo · NOT MEASURED en el móvil** |
+| `minimax-m3: cuota en pausa` (eterno) | `quota_guard::en_pausa` **ignoraba** el `reset_at` que el propio módulo guardaba ⇒ un 429 pausaba al proveedor PARA SIEMPRE | `evaluar_pausa` + `limpiar_pausa` (pausa que expira, media abierta) | **código listo · NOT MEASURED en el móvil** |
+| `HTTP 413 ... 16,000 characters max` | el recorte que había era de **120.000** (`llm_gateway::MAX_PROMPT_CHARS`) y el límite de `pollinations-free` es **16.000** ⇒ el 413 estaba garantizado | `providers::PROMPT_MAX_CHARS = 12.000` aplicado al **conjunto** de mensajes (`recortar_mensajes`) | **código listo · NOT MEASURED en el móvil** |
+| `The model cut off early in its thinking` | el dialecto Gemini fijaba `finishReason: "STOP"` a pelo (una respuesta cortada se anunciaba como normal) y el `max_tokens` por defecto de esa ruta eran 2.048 | `gemini_finish_reason` (`length`→`MAX_TOKENS`, `content_filter`→`SAFETY`) y defecto a 4.096 | **código listo · NOT MEASURED en el móvil** |
 
 ### 1.1 Lo que sigue SIN resolver (con honestidad)
 
 1. **El 400 de google-ai-studio** (`"function call turn comes immediately
-   after a user turn"`): **NO RESUELTO / NO MEDIDO**.  Nuestro código sale
+   after a user turn"`): **NO RESUELTO / NOT MEASURED**.  Nuestro código sale
    siempre con `messages: [system, user]` (o la conversación ya montada del
    bucle de tools), así que **nunca mandamos un turno de función mal
    colocado** ⇒ el error tiene que venir del camino que `main` ya tenía
    desde el 2026-11-26 (las `functionCall` de Gemini).  Para cerrarlo:
    §2, comando (4): la traza del gateway dice endpoint + modelo + caracteres.
 2. **Si el corte de frase venía del límite de tokens o del corte del
-   stream**: **NO MEDIDO**.  El texto "cut off early in its thinking" es del
+   stream**: **NOT MEASURED**.  El texto "cut off early in its thinking" es del
    *language server* de Antigravity, no nuestro.  Con `finishReason` real
    ya se distinguirá (ver §2, comando (5)).
-3. **Que la UI nuestra se vea bien en el móvil**: **NO MEDIDO** (aquí no hay
+3. **Que la UI nuestra se vea bien en el móvil**: **NOT MEASURED** (aquí no hay
    navegador ni móvil).  Lo medido es el código: 468 líneas, 3 endpoints,
    `/agy` servida, SSE por trozo, selector que manda el ID real del
    proveedor.
 4. **Nº de clics / pantallas / tiempo hasta la primera respuesta de la UI
-   de ellos**: **NO MEDIDO**.  Lo único medido de su UI es la captura
+   de ellos**: **NOT MEASURED**.  Lo único medido de su UI es la captura
    (1440×16889): **≥5 repeticiones** del mismo bloque `ERR_LLM_UNREACHABLE`
    en los últimos 3.400 px, el desplegable de modelo que no cambia el
    backend (en Android los modelos propios salen `disabled=true`: lo
@@ -107,7 +107,7 @@ Estado real (medido en `docs/RE_CODEX_SIMBOLADO.md` y
 `docs/RE_FUNCIONES_IRRECONSTRUIBLES.md`):
 
 * La symtab tiene **616.013 simbolos / 356.133 funciones** con nombre.
-* **NO MEDIDO**: el pseudocodigo de esas ~356 k funciones; solo de un
+* **NOT MEASURED**: el pseudocodigo de esas ~356 k funciones; solo de un
   subconjunto.
 * El barrido del 5.º motor (`r2dec`, worker RE) quedo **paralizado** en la
   parada ordenada con **9.565 pseudocodigos parciales** en

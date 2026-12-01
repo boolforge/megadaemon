@@ -1,6 +1,6 @@
 //! `provider_retry`: el `retry_after` del proveedor como **dato**, no como texto.
 //!
-//! MEDIDO (2026-11-28): el `retry_after` que da el proveedor **se perdía en
+//! MEASURED (2026-11-28): el `retry_after` que da el proveedor **se perdía en
 //! el camino**.  `quota_guard` lo parseaba del **texto** del error (para la
 //! pausa por cuota, que sí lo usaba), pero el error que viaja por la
 //! cascada (`ProviderError`) **no lo llevaba**: el bucle de reintentos usaba
@@ -24,7 +24,7 @@ use std::time::Duration;
 
 /// Tope de la espera que puede imponer el proveedor (segundos).
 ///
-/// MEDIDO: un `Retry-After: 86400` (un día) dejaría el daemon **colgado**
+/// MEASURED: un `Retry-After: 86400` (un día) dejaría el daemon **colgado**
 /// reintentando.  120 s es suficiente para que el rate limit expire y
 /// suficiente corto para que el agente siga respondiendo.
 pub const CAP_RETRY_AFTER_SEGS: u64 = 120;
@@ -32,7 +32,7 @@ pub const CAP_RETRY_AFTER_SEGS: u64 = 120;
 /// Marcas (en minúsculas) con las que el proveedor escribe el `retry_after`
 /// **dentro del cuerpo** del error.
 ///
-/// MEDIDO: son las mismas que ya usaba `quota_guard::parsear_error_cuota`
+/// MEASURED: son las mismas que ya usaba `quota_guard::parsear_error_cuota`
 /// (que las tenía escritas a mano): el orden es el del que se busca, no el
 /// de la posición en el texto.
 const MARCAS_RETRY_AFTER: [&str; 4] = [
@@ -63,7 +63,7 @@ pub fn parse_retry_after_header(valor: &str) -> Option<u64> {
 
 /// Parsea una cabecera `retry-after-ms` (milisegundos) → **segundos**.
 ///
-/// MEDIDO: Anthropic manda `retry-after-ms: 20000`; redondear a segundos es
+/// MEASURED: Anthropic manda `retry-after-ms: 20000`; redondear a segundos es
 /// lo que hace el resto del mundo y evita esperas de 0 s por truncamiento.
 pub fn parse_retry_after_ms_header(valor: &str) -> Option<u64> {
     let v = valor.trim();
@@ -89,7 +89,7 @@ pub fn retry_after_de_cabecera(nombre: &str, valor: &str) -> Option<u64> {
 
 /// Parsea el `retry_after` **dentro del texto** del error de un proveedor.
 ///
-/// MEDIDO: es lo que ya hacía `quota_guard` (que lo guardaba en
+/// MEASURED: es lo que ya hacía `quota_guard` (que lo guardaba en
 /// `ErrorCuota::retry_after`), pero aquí es la **fuente única**: si la
 /// cabecera no está, el cuerpo es el plan B.
 ///

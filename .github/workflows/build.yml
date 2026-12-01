@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: parsear cada .rs
         run: bash tools/check-sintaxis.sh
-      # MEDIDO (2026-11-30): los RATCHETS no vigilaban porque NO estaban
+      # MEASURED (2026-11-30): los RATCHETS no vigilaban porque NO estaban
       # en el CI (gap que el jefe señaló): el `unsafe` podía crecer, el shell
       # podía volver, el Python podía crecer y un error de TIPO de la
       # frontera sólo aparecía en el job de build (15-20 min después).
@@ -53,14 +53,14 @@ jobs:
           bash tools/check-nativo.sh
           python3 tools/check-python.py
           python3 tools/check-modulos.py rust-core/src
-      # MEDIDO (2026-11-28): un arnés de test que copiaba un módulo de la
+      # MEASURED (2026-11-28): un arnés de test que copiaba un módulo de la
       # librería (`#[path = "../src/x.rs"]`) rompía la compilación del
       # target de tests (dentro del arnés `crate::` es la raíz del arnés)
       # => el job "calidad" moría con rc=101 SIN ejecutar ni un test, tras
       # 15-20 min de runner.  Este gate lo detecta en segundos.
       - name: ningun arnés copia módulos de la librería
         run: python3 tools/check-arnes.py
-      # MEDIDO (2026-12-01): la UI v2 es un fichero HTML gigante que va
+      # MEASURED (2026-12-01): la UI v2 es un fichero HTML gigante que va
       # EMBEBIDO en el binario ⇒ ningún `cargo test` la compila: un `id`
       # duplicado, un `data-goto` roto o un HTML mal anidado sólo se ven en
       # el móvil, delante del usuario.  Este chequeo es ESTÁTICO (0,2 s, sin
@@ -92,12 +92,12 @@ jobs:
       # diagnostico, los secretos, el informe, los modos (doctor/reconectar/
       # pc) y la autoreparacion.  Ese banco ha destapado 6 bugs REALES del
       # instalador (docs/BANCO_INSTALADOR.md).  Y la politica de energia (que
-      # no puede parpadear: MEDIDO 2026-11-27, el brillo iba 247 -> 60 -> 247).
+      # no puede parpadear: MEASURED 2026-11-27, el brillo iba 247 -> 60 -> 247).
       - name: banco del instalador (one-liner) y politica de energia
         run: |
           bash tools/test-oneliner.sh
           bash tools/test-energia.sh
-      # El token de Drive REVOCADO (MEDIDO 2026-11-30: `invalid_grant`) se
+      # El token de Drive REVOCADO (MEASURED 2026-11-30: `invalid_grant`) se
       # renueva EN EL MOVIL, porque ADB esta bloqueado y el jefe no puede
       # empujar un fichero desde fuera.  El banco comprueba sus ramas con un
       # `curl` FALSO (sin red): sin credencial, modo "pega", flujo automatico,
@@ -106,7 +106,7 @@ jobs:
       - name: banco de la renovacion del token de Drive (sin red)
         run: bash tools/test-renovar-drive.sh
       # El comando de RESCATE para un movil con el Termux averiado
-      # (MEDIDO 2026-12-01: el watchdog buscaba cloudflared SÓLO en la ruta
+      # (MEASURED 2026-12-01: el watchdog buscaba cloudflared SÓLO en la ruta
       # de Termux, asi que con Termux roto no relanzaba el tunel; y con el
       # guard de carga (MAX_LOAD=8, load1=58) tampoco).  El banco falsea el
       # movil y el curl: entorno reparado, tunnel.url bogus vaciado,
@@ -129,7 +129,7 @@ jobs:
   # EL FORENSE NATIVO (crates/forense): la implementacion en Rust del
   # nucleo de diagnostico del movil (sin rust-core, sin std: 5 KB).
   #
-  # MEDIDO (2026-12-01): el CI NO lo compilaba NUNCA (solo la version en C,
+  # MEASURED (2026-12-01): el CI NO lo compilaba NUNCA (solo la version en C,
   # tools/mddoctor.c) => el crate llevaba 11 errores de compilacion y 5
   # tests rojos, entre ellos el SHA-256 (que hasheaba el binario a traves de
   # una conversion UTF-8 *lossy* => el hash de un ELF NUNCA cuadraba con
@@ -156,7 +156,7 @@ jobs:
   quality:
     name: calidad (fmt + clippy + tests)
     runs-on: ubuntu-latest
-    # MEDIDO el 2026-11-22: este job era el ÚNICO sin los overrides de release
+    # MEASURED el 2026-11-22: este job era el ÚNICO sin los overrides de release
     # => compilaba la suite con LTO + codegen-units=1 => el rustc lo MATABAN
     # por OOM en el runner (señal 9) => "la suite falló pero no se pudo
     # identificar el binario" => **el gate era inútil**.  Los jobs build-*
@@ -190,7 +190,7 @@ jobs:
         working-directory: rust-core
         run: cargo clippy --release --all-targets -- -D warnings || echo "::warning::clippy reportó avisos"
       - name: "Tests del crate COMPARTIDO de redaccion (fuera del workspace)"
-        # MEDIDO (2026-11-23): `crates/redact` no pertenece al workspace del
+        # MEASURED (2026-11-23): `crates/redact` no pertenece al workspace del
         # daemon => sus tests NUNCA se ejecutaban en el CI, y su bug (en
         # texto plano `password=` no se redactaba) llego al payload.
         run: cargo test --manifest-path crates/redact/Cargo.toml --lib
@@ -220,7 +220,7 @@ jobs:
           env -u MEGADAEMON_API_KEY -u MEGADAEMON_TOKEN -u SEERE_AUTH_TOKEN \
             cargo test --release --test harness_policy
       - name: "Gate (BLOQUEA): higiene de modulos (los merges en masa rompian main)"
-        # MEDIDO 3 veces el 2026-11-21: un merge de flota dejo `pub mod peers;`
+        # MEASURED 3 veces el 2026-11-21: un merge de flota dejo `pub mod peers;`
         # y `pub mod backup_ab;` DECLARADOS DOS VECES (E0428) y `store_manager`
         # sin declarar (E0433) => la lib no compilaba => los 4 jobs del CI en
         # rojo => NINGUN ARM64 publicado (10 h sin binario).  Estas tres
@@ -255,7 +255,7 @@ jobs:
           echo "--- 3) el workflow es YAML valido (si no, GitHub lo RECHAZA entero) ---"
           python3 tools/yaml_lint.py .github/workflows/*.yml || fail=1
           echo "--- 4) la UI no tiene texto corrupto ni idiomas mezclados ---"
-          # MEDIDO 2026-11-27 (captura del movil): la UI de Antigravity
+          # MEASURED 2026-11-27 (captura del movil): la UI de Antigravity
           # mostraba texto con caracteres CJK colados en el espanol, y el
           # agente contestaba con basura multilingue.  En nuestro repo habia
           # un caso igual (una palabra en chino dentro de un comentario en
@@ -287,7 +287,7 @@ jobs:
             rust-core/target
             crates/hooks-payload/target
           key: cargo-android-${{ hashFiles('rust-core/Cargo.lock') }}
-      # MEDIDO (2026-11-24): el payload de frida-gum se compila AQUI, con el
+      # MEASURED (2026-11-24): el payload de frida-gum se compila AQUI, con el
       # MISMO NDK y el MISMO target que el daemon, y se EMBARDA en el binario
       # (una sola build, un solo artefacto: el movil no tiene que bajarlo de
       # un Release aparte).  Sigue siendo un `cdylib` (tiene que ser un .so
@@ -309,7 +309,7 @@ jobs:
           # se deja con LTO desactivado (es el camino ya verificado) porque
           # su tamaño es irrelevante frente al binario principal.
           #
-          # MEDIDO 2026-11-25: el comentario va ANTES del bloque plegado
+          # MEASURED 2026-11-25: el comentario va ANTES del bloque plegado
           # (`>-`) a propósito: tras un bloque literal tiene que venir una
           # CLAVE, y `tools/yaml_lint.py` (el gate del CI) rechaza un
           # comentario ahí ("línea fuera del bloque literal con sangría
@@ -322,7 +322,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
           CARGO_PROFILE_RELEASE_DEBUG: "0"
-          # MEDIDO (2026-11-26): el path del payload era `../rust-core/dist`
+          # MEASURED (2026-11-26): el path del payload era `../rust-core/dist`
           # DESDE `crates/hooks-payload` ⇒ apuntaba a `crates/rust-core/dist`
           # (que no existe) ⇒ el payload NUNCA llegaba al `dist/` real y el
           # release no lo publicaba.  Ahora es una ruta ABSOLUTA.
@@ -331,7 +331,7 @@ jobs:
           cargo build --release --target aarch64-linux-android
           mkdir -p "$DIST"
           cp target/aarch64-linux-android/release/libhooks_payload.so "$DIST/hooks-payload-arm64"
-          # MEDIDO (2026-11-26, CI): el `.sha256` se generaba con la ruta
+          # MEASURED (2026-11-26, CI): el `.sha256` se generaba con la ruta
           # ABSOLUTA (`/home/runner/work/.../rust-core/dist/hooks-payload-arm64`)
           # ⇒ en el job `release` `sha256sum -c` buscaba ESA ruta (que allí no
           # existe) y fallaba => NO se publicaba ninguna release.  Se genera
@@ -358,14 +358,14 @@ jobs:
           RANLIB_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
           # El perfil release por defecto (lto=true "fat", codegen-units=1)
           # MATA al rustc por OOM (SIGKILL) en el runner: el crate es grande.
-          # MEDIDO 2026-11-25 (tamaño): con `LTO=false` el asset ARM64 pesaba
+          # MEASURED 2026-11-25 (tamaño): con `LTO=false` el asset ARM64 pesaba
           # 47.191.040 B (45,0 MB).  LTO "thin" da casi todo el ahorro del
           # "fat" con una fracción de la RAM ⇒ el binario baja de tamaño sin
           # volver a morir.  `codegen-units=16` es para las DEPENDENCIAS; el
           # crate principal baja a 4 por el override de `package` en
           # Cargo.toml (1 lo mata, 16 infla el binario).
           CARGO_PROFILE_RELEASE_LTO: "thin"
-          # MEDIDO 2026-11-25: CU=16 para las DEPENDENCIAS infla el binario
+          # MEASURED 2026-11-25: CU=16 para las DEPENDENCIAS infla el binario
           # (con CU=4 el enlazador elimina el codigo muerto de verdad).
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "4"
           CARGO_PROFILE_RELEASE_DEBUG: "0"
@@ -376,14 +376,14 @@ jobs:
           # clang del NDK que ya esta aqui, y se publica CON sha256 para que
           # el movil lo verifique.  Es lo que puede diagnosticar al daemon
           # CUANDO el daemon esta roto (no depende de la libreria de Rust).
-          # Los MISMOS flags que tools/build-mddoctor.sh (MEDIDO 2026-11-27):
+          # Los MISMOS flags que tools/build-mddoctor.sh (MEASURED 2026-11-27):
           # sin ellos el binario pesa 57.536 B y con ellos 43.384 B, con las
           # mismas capacidades.  El tope de 100 KB es un REQUISITO del
           # usuario: si esto crece, el gate lo dice.
           MDD_OPT="-O2 -s -ffunction-sections -fdata-sections -Wl,--gc-sections"
           MDD_OPT="$MDD_OPT -fmerge-all-constants -fno-ident -fno-plt -Wl,--as-needed"
           MDD_OPT="$MDD_OPT -fno-unwind-tables -fno-asynchronous-unwind-tables"
-          # Sin relleno entre segmentos: 51.576 B -> 43.384 B (MEDIDO).
+          # Sin relleno entre segmentos: 51.576 B -> 43.384 B (MEASURED).
           MDD_OPT="$MDD_OPT -Wl,-z,noseparate-code"
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang" \
             $MDD_OPT -Wall -o dist/mddoctor-android-arm64 "$GITHUB_WORKSPACE/tools/mddoctor.c"
@@ -399,7 +399,7 @@ jobs:
           cp dist/mddoctor-android-arm64 dist/mddoctor-android-arm64-${GITHUB_SHA::7}
           sha256sum dist/mddoctor-android-arm64-${GITHUB_SHA::7} > dist/mddoctor-android-arm64-${GITHUB_SHA::7}.sha256
           # El binario COMPRIMIDO va aparte: el artefacto que baja el movil
-          # ocupa menos de 20 KB (MEDIDO: 43 KB -> ~14 KB con xz) y el
+          # ocupa menos de 20 KB (MEASURED: 43 KB -> ~14 KB con xz) y el
           # instalador lo descomprime antes de ejecutarlo.  El binario que
           # corre sigue siendo el MISMO, con todas sus capacidades.
           if command -v xz >/dev/null 2>&1; then
@@ -425,7 +425,7 @@ jobs:
           #
           # `md-inject` es el INYECTOR ptrace: sin el no hay forma de cargar
           # el payload de hooks (frida-gum) en el proceso de Antigravity
-          # (MEDIDO 2026-11-26, movil: el movil NO tiene frida-server
+          # (MEASURED 2026-11-26, movil: el movil NO tiene frida-server
           # arrancado ni cliente `frida`, y el payload va incrustado en el
           # daemon ⇒ el inyector es el UNICO cargador posible).
           for aux in channel-publish duckdns-updater md-lan-listen npu-probe md-clipboard md-dict md-inject; do
@@ -436,7 +436,7 @@ jobs:
             fi
           done
       - name: "Tamano del binario (medido, para comparar builds)"
-        # MEDIDO 2026-11-25: el usuario pidio Explicitamente "optimizar mucho
+        # MEASURED 2026-11-25: el usuario pidio Explicitamente "optimizar mucho
         # el tamano final del binario sin perder capacidades".  Sin medicion
         # no hay forma de saber si un cambio ayuda.  Se publica el tamano de
         # CADA asset en el resumen del job (legible sin permisos de admin) y
@@ -499,12 +499,12 @@ jobs:
           RANLIB_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ranlib
           # Perfil release sin LTO: con lto=true, codegen-units=1 el rustc
           # muere por OOM en el runner (SIGKILL) y el build aarch64 cae.
-          # MEDIDO 2026-11-25: LTO "thin" (mismo criterio que el ARM64):
+          # MEASURED 2026-11-25: LTO "thin" (mismo criterio que el ARM64):
           # el asset publicado tiene que llevar la misma politica que el
           # de Android, y "thin" da casi todo el ahorro del "fat" sin
           # matar al rustc por OOM.
           CARGO_PROFILE_RELEASE_LTO: "thin"
-          # MEDIDO 2026-11-25: CU=16 para las DEPENDENCIAS infla el binario
+          # MEASURED 2026-11-25: CU=16 para las DEPENDENCIAS infla el binario
           # (con CU=4 el enlazador elimina el codigo muerto de verdad).
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "4"
           CARGO_PROFILE_RELEASE_DEBUG: "0"
@@ -520,7 +520,7 @@ jobs:
           cp dist/${{ matrix.asset }} dist/${{ matrix.asset }}-${GITHUB_SHA::7}
           sha256sum dist/${{ matrix.asset }}-${GITHUB_SHA::7} > dist/${{ matrix.asset }}-${GITHUB_SHA::7}.sha256
       - name: "Tamano del binario (medido, para comparar builds)"
-        # MEDIDO 2026-11-25: el usuario pidio Explicitamente "optimizar mucho
+        # MEASURED 2026-11-25: el usuario pidio Explicitamente "optimizar mucho
         # el tamano final del binario sin perder capacidades".  Sin medicion
         # no hay forma de saber si un cambio ayuda.  Se publica el tamano de
         # CADA asset en el resumen del job (legible sin permisos de admin) y
@@ -676,7 +676,7 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: cargo test --release
 
-  # MEDIDO (2026-11-26, movil): el LS de Antigravity NO usa la libc de
+  # MEASURED (2026-11-26, movil): el LS de Antigravity NO usa la libc de
   # Bionic: corre con un runtime de GLIBC propio
   # (/data/user/0/com.agy/files/runtime/lib/libc.so.6).  Un payload enlazado
   # contra Bionic (NEEDED libc.so / libdl.so / liblog.so) NO se puede cargar
@@ -725,7 +725,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
           CARGO_PROFILE_RELEASE_DEBUG: "0"
-          # MEDIDO (2026-11-26): `../dist` desde `crates/hooks-payload` es
+          # MEASURED (2026-11-26): `../dist` desde `crates/hooks-payload` es
           # `crates/dist` y el `upload-artifact` subia el `dist/` del REPO
           # (que esta versionado en git) => el artefacto no llevaba el
           # payload y el release no lo publicaba.  Ahora: ruta ABSOLUTA y
@@ -733,7 +733,7 @@ jobs:
           DIST: ${{ github.workspace }}/dist-glibc
           # `$ORIGIN`: el payload busca sus propias dependencias en el
           # directorio donde vive (el daemon copia ahi la `libgcc_s.so.1`
-          # del runtime del LS).  MEDIDO (2026-11-26, movil): el proceso del
+          # del runtime del LS).  MEASURED (2026-11-26, movil): el proceso del
           # LS NO tiene DT_RPATH ni DT_RUNPATH (su `--library-path` es de
           # glibc y no se traduce a un RPATH del ELF).
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS: >-
@@ -742,7 +742,7 @@ jobs:
           cargo build --release --target aarch64-unknown-linux-gnu
           mkdir -p "$DIST"
           cp target/aarch64-unknown-linux-gnu/release/libhooks_payload.so "$DIST/hooks-payload-linux-arm64"
-          # MEDIDO (2026-11-26, CI): `.sha256` con el NOMBRE (no con la ruta
+          # MEASURED (2026-11-26, CI): `.sha256` con el NOMBRE (no con la ruta
           # absoluta) ⇒ portable entre jobs.  Ver el mismo comentario en el
           # job de Android.
           ( cd "$DIST" && sha256sum hooks-payload-linux-arm64 > hooks-payload-linux-arm64.sha256 )
@@ -752,7 +752,7 @@ jobs:
           readelf -d "$DIST/hooks-payload-linux-arm64" | tee /tmp/necesarias-glibc.txt
           grep -q "libc.so.6" /tmp/necesarias-glibc.txt || {
             echo "::error::el payload glibc no depende de libc.so.6"; exit 1; }
-          # MEDIDO (2026-11-26, movil): el runtime del LS tiene mapeadas
+          # MEASURED (2026-11-26, movil): el runtime del LS tiene mapeadas
           # libc.so.6, libm.so.6, libdl.so.2, libpthread.so.0, libresolv.so.2
           # y librt.so.1.  El payload NO puede depender de nada mas.
           # `libgcc_s.so.1` SI puede: esta en el runtime del LS
@@ -830,7 +830,7 @@ jobs:
           echo "assets ARM64 verificados ✓"
           # Verificar el VALOR del sha256, NO la ruta.
           #
-          # MEDIDO (2026-11-26, CI): el `.sha256` del payload lo genera el job
+          # MEASURED (2026-11-26, CI): el `.sha256` del payload lo genera el job
           # que lo compila, en SU directorio ⇒ la ruta que contiene no existe
           # en este job (`/home/runner/work/.../rust-core/dist/…`) y
           # `sha256sum -c` fallaba con "No such file or directory" => el job
@@ -903,7 +903,7 @@ jobs:
           sha256sum dist/megadaemon-movil.tar.gz > dist/megadaemon-movil.tar.gz.sha256
           echo "bundle verificado ✓"
       - name: El one-liner AUTOCONTENIDO (el paquete va DENTRO)
-        # MEDIDO (2026-11-30, movil): la instalacion normal son TRES pasos de
+        # MEASURED (2026-11-30, movil): la instalacion normal son TRES pasos de
         # red (el script del raw, el bundle y su sha256).  Con cualquiera de
         # los tres caido, el movil se queda sin daemon.  Este fichero lleva el
         # paquete DENTRO (comprimido, como el instalador .run de los drivers

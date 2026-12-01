@@ -41,7 +41,7 @@
 //! | `magisk_module_layout()` | Layout de un módulo Magisk propio de ocultación |
 
 use serde::{Deserialize, Serialize};
-// MEDIDO (2026-11-30): el modulo de test usaba `json!` sin importarlo (el
+// MEASURED (2026-11-30): el modulo de test usaba `json!` sin importarlo (el
 // hijo no hereda los `use` del padre) => el target de test no compilaba.
 use serde_json::json;
 use std::process::Command;

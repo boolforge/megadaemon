@@ -3,7 +3,7 @@
 //! Qué se prueba (todo **puro**, sin red y sin móvil):
 //!
 //!   1. El **dialecto Gemini** del gateway canónico: es el idioma que habla
-//!      el language server de Antigravity (MEDIDO 2026-11-22 en
+//!      el language server de Antigravity (MEASURED 2026-11-22 en
 //!      `liblanguage_server.so`: `genai.Models.generateContent` y las rutas
 //!      `/v1internal:generateContent` / `:streamGenerateContent`).
 //!   2. El **BYOM**: el `ModelInfo` que registra Antigravity tiene que
@@ -31,7 +31,7 @@ use serde_json::json;
 
 #[test]
 fn las_rutas_del_language_server_se_reconocen() {
-    // MEDIDO 2026-11-22: strings de `liblanguage_server.so`.
+    // MEASURED 2026-11-22: strings de `liblanguage_server.so`.
     let r = gw::gemini_route("/v1internal:generateContent").expect("ruta v1internal");
     assert!(r.model.is_empty());
     assert!(!r.stream);
@@ -171,7 +171,7 @@ fn el_entorno_se_cataloga_sin_petar_sin_movil() {
 
 #[test]
 fn las_herramientas_clave_son_las_que_tenia_antigravity() {
-    // MEDIDO 2026-11-22 en el móvil: git 2.56.0, python3 3.14.10,
+    // MEASURED 2026-11-22 en el móvil: git 2.56.0, python3 3.14.10,
     // openjdk 17.0.21.1, aapt 1.360.584 B, zipalign, llvm-ar, node, curl.
     for t in [
         "git",
@@ -211,7 +211,7 @@ fn el_clon_delega_el_pull_en_el_mecanismo_canonico() {
 
 #[test]
 fn la_unificacion_del_runtime_sigue_viva() {
-    // MEDIDO (2026-11-23): el binario canónico **NO** puede ir al runtime de
+    // MEASURED (2026-11-23): el binario canónico **NO** puede ir al runtime de
     // la app (`files/runtime/bin`): ese directorio lo desempaqueta la app en
     // cada arranque, y un fichero root dentro (o un directorio root-owned)
     // impide que la app arranque:

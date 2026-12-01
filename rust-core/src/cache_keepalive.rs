@@ -1,7 +1,7 @@
 //! **Keepalive del caché de prompt del proveedor** (patrón 2 de
 //! `docs/DISENO_PATRONES_CLI_RUST.md`).
 //!
-//! MEDIDO en el producto de referencia (`affogato/cache_keepalive*.rs`, 5
+//! MEASURED en el producto de referencia (`affogato/cache_keepalive*.rs`, 5
 //! ficheros): mantener vivo el **caché de prompt** del proveedor entre turnos.
 //! Un modelo con *prompt caching* cobra mucho menos si el prefijo no cambia;
 //! un agente que corta el contexto o cambia de modelo pierde el caché.
@@ -16,7 +16,7 @@
 //! tool MCP.  Este módulo NO depende de nada externo (ni de la red, ni de
 //! Drive): es una política local y determinista.
 //!
-//! MEDIDO 2026-11-28: implementación propia; el fichero del producto de
+//! MEASURED 2026-11-28: implementación propia; el fichero del producto de
 //! referencia es material propietario y NO se ha copiado (sólo la
 //! arquitectura).
 
@@ -38,7 +38,7 @@ pub enum Rol {
 impl Rol {
     /// ¿Este rol puede formar parte de un prefijo **cacheable**?
     ///
-    /// MEDIDO: el resultado de una herramienta se inyecta entre turnos ⇒
+    /// MEASURED: el resultado de una herramienta se inyecta entre turnos ⇒
     /// invalida el caché.  Por eso es *volátil*.
     pub fn es_estable(self) -> bool {
         !matches!(self, Rol::Herramienta)
@@ -52,7 +52,7 @@ pub struct Entrada {
     pub contenido: String,
     /// ¿El contenido depende del turno (herramientas, fechas, estado)?
     ///
-    /// MEDIDO: una herramienta "dinámica" invalida el caché aunque el rol
+    /// MEASURED: una herramienta "dinámica" invalida el caché aunque el rol
     /// sea estable.
     pub dinamica: bool,
 }
@@ -85,7 +85,7 @@ impl Entrada {
 /// El **prefijo cacheable** de una petición: la*racha inicial* de entradas
 /// estables.
 ///
-/// MEDIDO: el caché del proveedor cubre un PREFIJO.  En cuanto aparece una
+/// MEASURED: el caché del proveedor cubre un PREFIJO.  En cuanto aparece una
 /// entrada volátil (resultado de herramienta, contenido dinámico), todo lo
 /// que viene después ya no está cacheado ⇒ el prefijo termina ahí.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -115,7 +115,7 @@ impl Prefijo {
 
     /// ¿El prefijo tiene algo que cachear?
     ///
-    /// MEDIDO: un prefijo por debajo del mínimo no compensa (la primera
+    /// MEASURED: un prefijo por debajo del mínimo no compensa (la primera
     /// llamada con caché suele ser más cara).
     pub fn es_util(&self, minimo_chars: usize) -> bool {
         self.chars >= minimo_chars
@@ -134,7 +134,7 @@ pub struct Politica {
 }
 
 impl Default for Politica {
-    /// MEDIDO (2026-11-28): valores por defecto.  El TTL de 5 minutos es el
+    /// MEASURED (2026-11-28): valores por defecto.  El TTL de 5 minutos es el
     /// habitual en los proveedores con caché de prompt; el mínimo de 1.024
     /// caracteres es el umbral por debajo del cual el caché no suele
     /// compensar.
@@ -201,7 +201,7 @@ pub struct Plan {
 
 /// Firma estable del prefijo.
 ///
-/// MEDIDO: lo que decide si el caché sigue vivo es si el PREFIJO es idéntico
+/// MEASURED: lo que decide si el caché sigue vivo es si el PREFIJO es idéntico
 /// byte a byte.  La firma es un hash FNV-1a (sin dependencias externas).
 pub fn firma(entradas: &[Entrada]) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -312,7 +312,7 @@ pub fn evaluar(
 
 /// Estado NUEVO que hay que recordar para el siguiente turno.
 ///
-/// MEDIDO: si la decisión es `Invalidado`, el estado anterior ya no vale
+/// MEASURED: si la decisión es `Invalidado`, el estado anterior ya no vale
 /// (el caché se perdió) ⇒ se empieza de cero con la firma actual.
 pub fn estado_siguiente(plan: &Plan, entradas: &[Entrada], ahora_s: u64) -> Estado {
     let prefijo = Prefijo::calcular(entradas);

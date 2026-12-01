@@ -226,7 +226,7 @@ fn adjunta<I: InvocationListener>(
     match interceptor.attach(ptr, &mut *boxed) {
         Ok(handle) => {
             let _ = Box::leak(boxed);
-            // MEDIDO (2026-11-23, CI): el `Listener` de frida-gum NO es un
+            // MEASURED (2026-11-23, CI): el `Listener` de frida-gum NO es un
             // Box (es un handle plano) => `Box::leak(handle)` no compila
             // (E0308).  Para que el hook siga vivo hay que OLVIDARLO
             // (`mem::forget`), no filtrarlo.
@@ -541,7 +541,7 @@ mod tests {
     // ---------------------------------------------------------------------
     // ¿DISPARA GUM `on_leave`?
     //
-    // MEDIDO (2026-11-26, móvil, LS de Antigravity): el NDJSON de hooks
+    // MEASURED (2026-11-26, móvil, LS de Antigravity): el NDJSON de hooks
     // tenía 473 líneas y **CERO** con el campo `ret` (el que escribe
     // `PlanListener::on_leave`) ⇒ sólo se registraba la ENTRADA de cada
     // llamada y nunca el retorno.  Sin el retorno no se puede leer el
@@ -554,7 +554,7 @@ mod tests {
     use std::ffi::c_void;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    // MEDIDO (2026-11-26, CI): con contadores GLOBALES los tests se
+    // MEASURED (2026-11-26, CI): con contadores GLOBALES los tests se
     // contaminaban (uno reseteaba el contador mientras otro lo leía) ⇒
     // fallo en el CI y no en local.  Cada test tiene los suyos.
     static ENTER_A: AtomicU64 = AtomicU64::new(0);
@@ -564,7 +564,7 @@ mod tests {
 
     /// Función a hookear: `#[inline(never)]` para que gum la pueda enganchar.
     ///
-    /// `black_box`: MEDIDO (2026-11-26, host) — sin él, LLVM **elimina la
+    /// `black_box`: MEASURED (2026-11-26, host) — sin él, LLVM **elimina la
     /// llamada** (la función es interna, sin efectos y su resultado es
     /// constante) ⇒ el hook no se disparaba nunca y el test era falso.
     #[inline(never)]
@@ -634,7 +634,7 @@ mod tests {
 
     /// El escritor NDJSON es un SINGLTON global ⇒ dos tests que lo abran
     /// con rutas distintas se pisan (el último `abrir` cambia el `fd`).
-    /// MEDIDO (2026-11-26, CI): por eso los tests que lo usan se serializan
+    /// MEASURED (2026-11-26, CI): por eso los tests que lo usan se serializan
     /// con este cerrojo.
     static CERROJO_SINK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -669,7 +669,7 @@ mod tests {
     /// El MISMO `PlanListener` del payload, contra un NDJSON temporal: tiene
     /// que escribir una línea de ENTRADA (`args`) y otra de SALIDA (`ret`).
     ///
-    /// MEDIDO (2026-11-26, móvil, LS de Antigravity): en el LS sólo se
+    /// MEASURED (2026-11-26, móvil, LS de Antigravity): en el LS sólo se
     /// escribía la de entrada ⇒ el retorno de la función (p. ej. la URL del
     /// endpoint) nunca se veía.
     #[test]
@@ -731,12 +731,12 @@ mod tests {
     /// La `string` que devuelve la función (ptr+len, como en Go) tiene que
     /// leerse y escribirse en el NDJSON.
     ///
-    /// MEDIDO (2026-11-26, móvil): `GetEndpointURL` devuelve la URL del
+    /// MEASURED (2026-11-26, móvil): `GetEndpointURL` devuelve la URL del
     /// endpoint; sin esto no se ve QUÉ URL usa el LS.
     #[test]
     fn el_plan_listener_lee_la_string_que_devuelve_la_funcion() {
         // El escritor NDJSON es global: este cerrojo serializa los tests que
-        // lo usan (MEDIDO 2026-11-26 en CI: sin él, los dos tests se pisan
+        // lo usan (MEASURED 2026-11-26 en CI: sin él, los dos tests se pisan
         // el `fd` y el que pierde falla).
         let _cerrojo = cerrojo_sink();
         // El interceptor también es global: se toma ANTES de abrir el NDJSON
@@ -823,7 +823,7 @@ impl InvocationListener for PlanListener {
         let tarea = self.tarea.clone();
         let valor = self.valor.clone();
         protegido(|| {
-            // MEDIDO (2026-11-26, móvil, LS de Antigravity): el NDJSON tenía
+            // MEASURED (2026-11-26, móvil, LS de Antigravity): el NDJSON tenía
             // 473 líneas y NINGUNA con `ret` ⇒ no se veía el retorno de
             // ninguna función.  Aquí se escribe PRIMERO una línea mínima
             // (marcador `leave`) para poder distinguir "on_leave no se
@@ -836,7 +836,7 @@ impl InvocationListener for PlanListener {
             evento(tid, "plan_leave", &id, &marca);
 
             let rv = ctx.return_value();
-            // MEDIDO (2026-11-26, host): `ctx.arg(n)` devuelve los registros
+            // MEASURED (2026-11-26, host): `ctx.arg(n)` devuelve los registros
             // de ENTRADA incluso en el punto de SALIDA ⇒ el retorno de una
             // `string` (puntero + longitud) NO se podía leer con él.  Hay que
             // leer el CONTEXTO DE CPU: x0/x1 en AArch64, rax/rdx en x86_64.
@@ -850,7 +850,7 @@ impl InvocationListener for PlanListener {
             // El retorno de una `string` de Go son DOS registros: el puntero
             // (x0) y la longitud (x1).  El payload vive DENTRO del proceso
             // instrumentado ⇒ puede leer esos bytes directamente.
-            // MEDIDO (2026-11-26): es lo que devuelve la URL del endpoint.
+            // MEASURED (2026-11-26): es lo que devuelve la URL del endpoint.
             if let Some(s) = lee_string_go(ptr, len) {
                 extra.push(json::campo("ret_str", &redact::redacta_corto(&s)));
             }
@@ -864,7 +864,7 @@ impl InvocationListener for PlanListener {
                         ctx.set_return_value(p);
                         // El segundo registro (longitud) sólo existe en el
                         // ABI de Go (AArch64).  En x86_64 el C ABI no lo usa.
-                        // MEDIDO (2026-11-26): hay que tocar el REGISTRO (x1),
+                        // MEASURED (2026-11-26): hay que tocar el REGISTRO (x1),
                         // no `arg(1)` (que es el registro de ENTRADA).
                         #[cfg(target_arch = "aarch64")]
                         {
@@ -887,7 +887,7 @@ impl InvocationListener for PlanListener {
 
 /// Los DOS registros del RETORNO: (puntero, longitud) en el ABI de Go.
 ///
-/// MEDIDO (2026-11-26, host): `ctx.arg(n)` lee los registros de ENTRADA
+/// MEASURED (2026-11-26, host): `ctx.arg(n)` lee los registros de ENTRADA
 /// incluso en el punto de SALIDA ⇒ con `arg(0)/arg(1)` se leía el
 /// ARGUMENTO y no el retorno (y por eso no aparecía ningún `ret_str`).
 /// El contexto de CPU sí tiene el valor de retorno: x0/x1 en AArch64 y
@@ -911,7 +911,7 @@ fn registros_retorno(ctx: &InvocationContext) -> (usize, usize) {
 
 /// Lee una `string` de Go (puntero + longitud) de la memoria del proceso.
 ///
-/// MEDIDO (2026-11-26, móvil): `GetEndpointURL` devuelve la URL del endpoint
+/// MEASURED (2026-11-26, móvil): `GetEndpointURL` devuelve la URL del endpoint
 /// como `string` (x0=puntero, x1=longitud).  El payload se ejecuta DENTRO del
 /// proceso instrumentado, así que puede leer los bytes sin ptrace.
 ///

@@ -1,6 +1,6 @@
 //! Instrumentación de las **sesiones de Antigravity** en el móvil.
 //!
-//! MEDIDO (2026-11-22, S21 Ultra): Antigravity guarda el índice de sus
+//! MEASURED (2026-11-22, S21 Ultra): Antigravity guarda el índice de sus
 //! conversaciones en
 //! `/data/user/0/com.agy/files/.gemini/antigravity-app/conversation_summaries.db`
 //! (SQLite, tabla `conversation_summaries`), cada conversación en
@@ -32,7 +32,7 @@ pub const DAEMON_LOG: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app
 
 /// **Store proto** de la app: la fuente de verdad de los resúmenes.
 ///
-/// MEDIDO (2026-11-26, móvil): la app **re-sincroniza** este fichero con la
+/// MEASURED (2026-11-26, móvil): la app **re-sincroniza** este fichero con la
 /// DB al arrancar ("summary store: starting background reconciliation
 /// (trigger=startup)" ⇒ "reconciliation complete, synced 32 records"), así
 /// que **borrar filas en la DB no basta**: al reiniciar la app las
@@ -185,7 +185,7 @@ fn conversation_id_de_registro(reg: &[u8]) -> Option<String> {
 
 /// Borra del **store proto** los registros de las conversaciones huérfanas.
 ///
-/// MEDIDO (2026-11-26, móvil): borrar en la DB no bastaba; la app volvía a
+/// MEASURED (2026-11-26, móvil): borrar en la DB no bastaba; la app volvía a
 /// escribir las huérfanas al arrancar porque el store es la fuente de verdad
 /// ("reconciliation complete, synced 32 records").  Aquí se quitan del store
 /// los registros cuyo `conversation_id` está en `huerfanas`.
@@ -238,7 +238,7 @@ pub fn limpiar_store_en(
 
 /// Aparta las **DB de conversación** de las huérfanas.
 ///
-/// MEDIDO (2026-11-26, móvil): con el store y la DB reparados, la app volvía a
+/// MEASURED (2026-11-26, móvil): con el store y la DB reparados, la app volvía a
 /// crear una huérfana al arrancar.  Motivo: la app **reindexa el directorio
 /// `conversations/`** (86 ficheros `\<id\>.db`): cada DB de conversación que
 /// encuentra vuelve a aparecer en el índice de resumenes, y las 5 huérfanas
@@ -312,7 +312,7 @@ pub struct ResumenSesion {
     pub ultimo_input_paso: i64,
     /// Estado **normalizado** (EN_CURSO / IDLE / COLGADA / MUERTA).
     ///
-    /// MEDIDO (2026-11-23): el estado crudo (`CASCADE_RUN_STATUS_*`) obliga
+    /// MEASURED (2026-11-23): el estado crudo (`CASCADE_RUN_STATUS_*`) obliga
     /// a cada consumidor a reimplementar las reglas; aquí se decide una vez.
     #[serde(default)]
     pub estado_norm: String,
@@ -531,7 +531,7 @@ pub fn sesiones() -> Result<Vec<ResumenSesion>, String> {
 }
 
 // ===========================================================================
-// PROYECTOS: la columna `project_id` (MEDIDO 2026-11-26, móvil)
+// PROYECTOS: la columna `project_id` (MEASURED 2026-11-26, móvil)
 // ===========================================================================
 //
 // El language server de Antigravity construye su lista de proyectos con la
@@ -545,7 +545,7 @@ pub fn sesiones() -> Result<Vec<ResumenSesion>, String> {
 // operación **VACÍA** (`GET /v1internal/`) ⇒ 404 ⇒ "failed to get operation
 // status" ⇒ la app vuelve a pedir el login de Google.
 //
-// MEDIDO (2026-11-26, móvil): 27 de las 32 conversaciones tenían
+// MEASURED (2026-11-26, móvil): 27 de las 32 conversaciones tenían
 // `project_id` y **5 lo tenían VACÍO** (las cinco de nuestra experimentación
 // del 2026-11-22, sin workspace y sin agente).
 //
@@ -673,7 +673,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
                 .collect()
         })
         .unwrap_or_default();
-    // MEDIDO (2026-11-26, móvil): el STORE es la fuente de verdad.  La app
+    // MEASURED (2026-11-26, móvil): el STORE es la fuente de verdad.  La app
     // re-sincroniza el store con la DB al arrancar ("reconciliation complete,
     // synced 32 records"), así que al borrar sólo en la DB las huérfanas
     // VOLVÍAN al reiniciar la app.  Por eso se limpia el store **primero**.
@@ -690,7 +690,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
     }
     // Copia de seguridad (con la fecha) antes de escribir.
     let stamp = now_unix_secs();
-    // MEDIDO (2026-11-26, móvil): con el store y la DB reparados, la app
+    // MEASURED (2026-11-26, móvil): con el store y la DB reparados, la app
     // volvía a crear una huérfana al arrancar.  Motivo: la app **reindexa el
     // directorio `conversations/`** (86 ficheros `<id>.db`): cada DB de
     // conversación que encuentra vuelve al índice de resúmenes, y las 5
@@ -733,7 +733,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
             });
         }
     };
-    // MEDIDO (2026-11-26, móvil): sin esto el borrado **se deshacía**: las
+    // MEASURED (2026-11-26, móvil): sin esto el borrado **se deshacía**: las
     // 5 huérfanas volvían al reiniciar la app.  El motivo es el WAL: las
     // filas borradas siguen en el `-wal` y el store de la app las vuelve a
     // aplicar.  Hay que hacer CHECKPOINT y vaciar el WAL.
@@ -1026,7 +1026,7 @@ pub fn detalle_sesion(conversation_id: &str, tail: usize) -> Result<Value, Strin
 // TOKENS, MODELO EN USO Y CORRELACIÓN CON EL NDJSON DEL SHIM
 // =========================================================================
 //
-// MEDIDO (2026-11-23): el detalle de sesión decía el estado, los pasos y
+// MEASURED (2026-11-23): el detalle de sesión decía el estado, los pasos y
 // el transcript, pero NO decía **cuántos tokens** lleva la conversación ni
 // **qué modelo** está contestando, que es justo lo que hace falta para
 // "leer el estado real de Antigravity sin bloquearla".
@@ -1349,7 +1349,7 @@ mod tests {
 
     #[test]
     fn los_proyectos_huerfanos_se_ven_y_se_reparan_con_backup() {
-        // MEDIDO (2026-11-26, movil): el LS falla con
+        // MEASURED (2026-11-26, movil): el LS falla con
         // "read_projects_empty_id" si alguna conversacion de la DB tiene el
         // `project_id` VACIO.
         let dir = temp_app_dir("proyectos");
@@ -1404,7 +1404,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MEDIDO (2026-11-26, móvil): borrar en la DB **no bastaba**; al
+    /// MEASURED (2026-11-26, móvil): borrar en la DB **no bastaba**; al
     /// reiniciar la app las huérfanas volvían porque el STORE proto es la
     /// fuente de verdad y la app lo re-sincroniza con la DB al arrancar.
     #[test]
@@ -1455,7 +1455,7 @@ mod tests {
             "debe haber copia de seguridad: {backups:?}"
         );
 
-        // MEDIDO (2026-11-26, móvil): la app reindexa `conversations/`, así
+        // MEASURED (2026-11-26, móvil): la app reindexa `conversations/`, así
         // que las DB de conversación huérfanas se apartan (se renombran).
         let cd = dir.join("conversations");
         std::fs::create_dir_all(&cd).unwrap();

@@ -403,7 +403,7 @@ pub struct TarStream<R: std::io::Read> {
     remaining: u64,
     /// Relleno hasta el siguiente bloque de 512 bytes de la entrada actual.
     ///
-    /// MEDIDO 2026-11-22 (bug REAL que rompia el CI): el formato tar/USTAR
+    /// MEASURED 2026-11-22 (bug REAL que rompia el CI): el formato tar/USTAR
     /// rellena el contenido de cada entrada hasta un multiplo de 512 bytes.
     /// Este lector consumia EXACTAMENTE `size` bytes y no saltaba ese
     /// relleno, de modo que la cabecera siguiente se leia desplazada
@@ -457,7 +457,7 @@ impl<R: std::io::Read> TarStream<R> {
             }
             self.remaining = 0;
         }
-        // MEDIDO 2026-11-22: faltaba saltar el RELLENO de la entrada
+        // MEASURED 2026-11-22: faltaba saltar el RELLENO de la entrada
         // anterior (los datos se rellenan a 512 bytes).
         if self.pending_pad > 0 {
             let mut sink = std::io::sink();
@@ -546,7 +546,7 @@ impl<R: std::io::Read> TarStream<R> {
             self.remaining -= n as u64;
             total += n as u64;
         }
-        // MEDIDO 2026-11-22: al terminar el contenido hay que saltar el
+        // MEASURED 2026-11-22: al terminar el contenido hay que saltar el
         // relleno hasta el siguiente bloque de 512 bytes; si no, la
         // cabecera siguiente se lee desplazada.
         if self.pending_pad > 0 {

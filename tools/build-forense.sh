@@ -12,7 +12,7 @@
 #      ESTÁ ROTO**.  Si dependiera del crate de 242 módulos (160 MB) no se
 #      podría ni compilar en el móvil ni arrancar cuando el daemon no
 #      funciona: que es justo cuando hace falta.
-#   2. ES DIMINUTO: MEDIDO (2026-11-30) el binario `no_std` pesa ~13 KB
+#   2. ES DIMINUTO: MEASURED (2026-11-30) el binario `no_std` pesa ~13 KB
 #      (ARM64 estático) frente a los 43.384 B del binario en C ⇒ hay
 #      HOLGURA de sobra para el gate de 100 KB.
 #   3. COMPILA SIN RAM: el crate tiene una única dependencia (`libc`) y
@@ -37,7 +37,7 @@ CRATE="$RAIZ/crates/forense"
 # LOS FLAGS
 # -----------------------------------------------------------------------------
 # El CI (`.github/workflows/build.yml`) compila el forense en C con ESTOS
-# flags (MEDIDO 2026-11-27: sin ellos el binario pesaba 57.536 B y con
+# flags (MEASURED 2026-11-27: sin ellos el binario pesaba 57.536 B y con
 # ellos 43.384 B, con las MISMAS capacidades).  Se replican UNO A UNO, cada
 # uno con su equivalente en Rust:
 #

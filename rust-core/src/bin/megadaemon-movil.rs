@@ -2,7 +2,7 @@
 //!
 //! POR QUÉ ESTE BINARIO EXISTE
 //! ---------------------------
-//! MEDIDO (2026-11-30, Samsung SM-G998B): el stack del móvil era **shell**
+//! MEASURED (2026-11-30, Samsung SM-G998B): el stack del móvil era **shell**
 //! y el shell **for-keaba un `tr` POR CADA PID** al recorrer `/proc`
 //! (849 PIDs ⇒ ~850 forks por barrido, 4 scripts × cada 60 s) ⇒ la cola de
 //! `tr` se acumuló (2 procesos con 3 h de CPU), el `load1` llegó a **26** y

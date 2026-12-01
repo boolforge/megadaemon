@@ -55,7 +55,7 @@ from elfseg import Elf  # noqa: E402
 # Especificacion de `FileDescriptorProto` (google/protobuf/descriptor.proto)
 # numero de campo -> (wire-type, repetido?)
 # El wire-type 0 es varint, el 2 es length-delimited.
-# MEDIDO contra la libreria protobuf instalada (descriptor_pb2), no de memoria.
+# MEASURED contra la libreria protobuf instalada (descriptor_pb2), no de memoria.
 # ---------------------------------------------------------------------------
 ESPECIFICACION = {
     1: (2, False),   # name
@@ -170,7 +170,7 @@ class Resultado:
 
 
 # Un `FileDescriptorProto` real tiene un `name` con forma de ruta de fichero.
-# MEDIDO: los falsos positivos son sub-mensajes de Opciones personalizadas
+# MEASURED: los falsos positivos son sub-mensajes de Opciones personalizadas
 # (p.ej. la extension `proto_file`/`package` de `google/api/service.proto`),
 # cuyo payload empieza igual que un descriptor: tag 0x0A + longitud + texto.
 # Esos tienen ':' o mayusculas en el nombre, asi que se filtran aqui.

@@ -142,7 +142,7 @@ tres superficies (CLI, MCP y agente), con tests propios:
 | **MCP** | `rust-core/src/mcp_ext.rs` (tool `antigravity`) | `action = status\|catalog\|models\|conversations\|search\|conversation\|tasks\|enqueue`. `enqueue` **exige `confirm=true`** (crea una conversación y consume cuota). |
 | **Agente** | `rust-core/src/agent_coding.rs` (tool `antigravity`) | las mismas acciones, para que un agente pueda pilotar Antigravity desde su bucle ReAct. |
 | **API del daemon** | `rust-core/src/webui.rs` | `GET /api/v2/antigravity`, `/antigravity/models`, `/antigravity/conversations`, `/antigravity/search?q=`, `/antigravity/conversation?id=`, `/antigravity/tasks`, `POST /api/v2/antigravity/enqueue` (también `confirm=true`). Configurable con `MD_ANTIGRAVITY_URL` y `MD_ANTIGRAVITY_TIMEOUT`. |
-| **GUI** | `web/cockpit_v2.html` (vista "Antigravity") + `web/cockpit_antigravity.html` (página de chat) | Estado, catálogo real con cuota, conversaciones, búsqueda, encolado, cola de tareas **y el control de la instrumentación** (hook del LS y MITM de la DB). MEDIDO 2026-11-30: el panel suelto `web/panels/antigravity_panel.*` **no lo servía NADA** ⇒ se borró (era una tercera copia que además no funcionaba); la vista ANTIG del cockpit v2 ya lo cubría. |
+| **GUI** | `web/cockpit_v2.html` (vista "Antigravity") + `web/cockpit_antigravity.html` (página de chat) | Estado, catálogo real con cuota, conversaciones, búsqueda, encolado, cola de tareas **y el control de la instrumentación** (hook del LS y MITM de la DB). MEASURED 2026-11-30: el panel suelto `web/panels/antigravity_panel.*` **no lo servía NADA** ⇒ se borró (era una tercera copia que además no funcionaba); la vista ANTIG del cockpit v2 ya lo cubría. |
 
 ### 2.1 El superloop, qué es y qué NO es
 
@@ -332,7 +332,7 @@ propio en `custom_models` del estado de la app (proto, no JSON nuestro).
   (`web/cockpit_v2.html`) tiene el estado, el catálogo real, las conversaciones,
   la búsqueda, el encolado, la cola de tareas **y el control de la
   instrumentación** (hook del language server y MITM de la DB, con activar y
-  desactivar).  MEDIDO 2026-11-30: el panel suelto `web/panels/antigravity_panel.*`
+  desactivar).  MEASURED 2026-11-30: el panel suelto `web/panels/antigravity_panel.*`
   no lo servía NADA y por eso se borró (copia muerta).
 * `enqueue` está implementado pero **no se ha ejecutado contra el móvil**
   (el móvil cayó antes): falta una prueba real de `StartCascade` +

@@ -1074,7 +1074,7 @@ pub fn seal_with_iterations(
                 .map_err(|e| format!("creación de {}: {}", parent.display(), e))?;
         }
     }
-    // MEDIDO (2026-11-23, auditoría de calidad): la bóveda se escribía EN EL
+    // MEASURED (2026-11-23, auditoría de calidad): la bóveda se escribía EN EL
     // SITIO (`fs::write`) ⇒ un corte a mitad dejaba una bóveda CORRUPTA en
     // la ruta final (y la anterior, si la había, ya estaba destruida): una
     // bóveda a medias no se puede abrir ni verificar, y el fichero bueno
@@ -1281,7 +1281,7 @@ pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, St
             fs::create_dir_all(parent)
                 .map_err(|e| format!("creación de {}: {}", parent.display(), e))?;
         }
-        // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad):
+        // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
         // `fs::write` TRUNCA el destino antes de escribir ⇒ al abrir una
         // bóveda encima de una extracción anterior, un fallo a mitad
         // dejaba un fichero PARCIAL y el bueno ya estaba destruido.
@@ -1646,7 +1646,7 @@ pub fn seal_dir_streaming(
     f.flush()
         .map_err(|e| format!("escritura de {}: {}", out, e))?;
     // fsync + publicación atómica: en la ruta final hay siempre una bóveda
-    // COMPLETA (MEDIDO 2026-11-23, auditoría de calidad).
+    // COMPLETA (MEASURED 2026-11-23, auditoría de calidad).
     f.sync_all()
         .map_err(|e| format!("sincronización de {}: {}", out, e))?;
     drop(f);

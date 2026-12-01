@@ -107,7 +107,7 @@ MegaDaemon debería normalizar a `mcp__<server>__<tool>` (con doble underscore) 
 
 ## 5.2 Esquemas de entrada de las tools: DÓNDE ESTÁN
 
-**NO MEDIDO como JSON Schema en el cliente.** El catálogo de tools con sus esquemas se
+**NOT MEASURED como JSON Schema en el cliente.** El catálogo de tools con sus esquemas se
 resuelve en el **backend** (`api2.cursor.sh`). Lo que sí está en el cliente es:
 
 1. El **nombre** de cada tool (73 nombres, tabla anterior).
@@ -188,7 +188,7 @@ case"success": return null;
 | Convención `mcp-<provider>-<tool>` | **ADAPTABLE** | Normalizar a `mcp__<server>__<tool>` para no romper a Claude Code. |
 | Taxonomía de errores (`fileNotFound`/`notFile`/`permissionDenied`/`fileBusy`/`rejected`) | **COPIABLE tal cual** | Excelente para un daemon: errores accionables y distinguibles. |
 | `ToolSchema` MCP (input/output schema + annotations + taskSupport) | **COPIABLE tal cual** | Es el MCP estándar con las extensiones `annotations` y `execution`. |
-| Esquemas de entrada de las tools de Cursor | **NO MEDIDO** | Viven en el backend. Hay que reconstruirlos. |
+| Esquemas de entrada de las tools de Cursor | **NOT MEASURED** | Viven en el backend. Hay que reconstruirlos. |
 | Nombres con `Snake_Case` o `CamelCase` mezclados (`SendMessage`, `UpdatePrCodeTour` vs `todo_write`) | **NO COPIABLE tal cual (fuga)** | Es una inconsistencia real del producto. MegaDaemon debe normalizar a snake_case y mapear, no clonar el desorden. |
 | `start_grind_*` | **NO COPIABLE** | Nomenclatura interna de Cursor, sin semántica pública. |
 

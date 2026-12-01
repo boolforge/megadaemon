@@ -8,7 +8,7 @@
 # limpio SIN reiniciarlo.  Detecta los roles (supervisor, keeper, watchdog,
 # cloudflared, daemon) leyendo el argv de cada proceso, elemento a elemento.
 #
-# MEDIDO (2026-11-28, banco): esa detección estaba ROTA, y EN SILENCIO.
+# MEASURED (2026-11-28, banco): esa detección estaba ROTA, y EN SILENCIO.
 # `grep -q "$2\$"` produce el patrón `99-megadaemon\.sh$$` (DOS anclas de
 # fin); GNU grep lo trata como un `$` LITERAL => no casa con NADA y no dice
 # error.  El restaurador era CIEGO: paraba 0 procesos, no dejaba uno de cada
@@ -48,7 +48,7 @@ cargar_restaurador() {
 
 # --- E1) cada rol se detecta por su argv, y la copia .bak NO --------------
 caso_e_01_el_restaurador_detecta_los_roles_por_el_argv() {
-  # MEDIDO (2026-11-28): con el patrón roto (dos anclas) NO se encontraba
+  # MEASURED (2026-11-28): con el patrón roto (dos anclas) NO se encontraba
   # NINGÚN rol, ni siquiera el supervisor canónico.
   argv_falso 100 sh /data/adb/service.d/99-megadaemon.sh
   argv_falso 101 sh /data/adb/service.d/99-megadaemon.sh.bak-50k
@@ -86,7 +86,7 @@ caso_e_01_el_restaurador_detecta_los_roles_por_el_argv() {
 
 # --- E2) el "pastel" de procesos del móvil se cuenta COMPLETO --------------
 caso_e_02_el_restaurador_cuenta_el_pastel_de_procesos() {
-  # MEDIDO (2026-11-28, móvil): 4 supervisores, 4 watchdogs, 5 cloudflared
+  # MEASURED (2026-11-28, móvil): 4 supervisores, 4 watchdogs, 5 cloudflared
   # y 6 daemons.  El restaurador tiene que verlos TODOS (luego deja uno de
   # cada).  Con la detección rota veía 0 de todo.
   local i
@@ -115,7 +115,7 @@ caso_e_02_el_restaurador_cuenta_el_pastel_de_procesos() {
 }
 
 # --- E3) el verificador NO cuenta los ENVOLTORIOS como el rol --------------
-# MEDIDO (2026-11-28, movil): el restaurador decia "1 supervisor" y el
+# MEASURED (2026-11-28, movil): el restaurador decia "1 supervisor" y el
 # verificador "3" => no era multiplicacion: `setsid nohup sh <canonico>` y
 # `sh -c <canonico>` llevan el rol en su argv pero son el LANZADOR.
 caso_e_03_el_verificador_no_cuenta_los_envoltorios() {
@@ -198,7 +198,7 @@ caso_e_04_el_verificador_lista_los_procesos_del_stack() {
 }
 
 # --- E5) el fichero de PID es "<pid> <starttime>": el PID es el 1er campo ---
-# MEDIDO (2026-11-28, movil): el verificador leia TODOS los digitos del
+# MEASURED (2026-11-28, movil): el verificador leia TODOS los digitos del
 # fichero => pegaba "32365" + "853985" = "32365853985" y decia "pid MUERTO"
 # (mentira: el supervisor vivo era el 32365).
 caso_e_05_el_verificador_lee_el_pid_por_el_primer_campo() {
@@ -229,7 +229,7 @@ caso_e_05_el_verificador_lee_el_pid_por_el_primer_campo() {
 }
 
 # --- E6) la fase 1 NO puede fallar EN SILENCIO -------------------------------
-# MEDIDO (2026-11-28): el one-liner se pasaba por TUBERIA a `sh -s`.  Si la
+# MEASURED (2026-11-28): el one-liner se pasaba por TUBERIA a `sh -s`.  Si la
 # descarga fallaba, `sh -s` recibia la entrada VACIA y salia con rc=0 SIN
 # HACER NADA => el movil se quedaba con el binario viejo y el restaurador
 # contaba la fase 1 como "instalada".  Ahora: descarga a FICHERO, se comprueba
@@ -314,7 +314,7 @@ caso_e_06_el_restaurador_no_instala_en_silencio() {
 # ===========================================================================
 # SERIES G: EL SCRIPT ÚNICO (tools/megadaemon-movil.sh)
 # ===========================================================================
-# MEDIDO (2026-11-29, movil, 3a pasada): el jefe ejecuto los scripts de
+# MEASURED (2026-11-29, movil, 3a pasada): el jefe ejecuto los scripts de
 # `407f494` (los de ANTES de los arreglos) => la instalacion fallo con un
 # "0 MB libres" FALSO y el verificador pegaba los PIDs.  Con todo en un
 # solo script (`--solo=verificar` no toca nada) estas comprobaciones son
@@ -394,7 +394,7 @@ caso_g_02_el_script_unico_lee_el_pid_por_el_primer_campo() {
 }
 
 # --- G3) REGRESION: "0 MB libres" con 78 MB de verdad -----------------------
-# MEDIDO (2026-11-29, movil, 3a pasada): el `df` se leia con `tail -1` => el
+# MEASURED (2026-11-29, movil, 3a pasada): el `df` se leia con `tail -1` => el
 # RUIDO del shell ("shell history functions 0 0 0") era la ultima linea => 0 KB
 # => "quedan 0 MB libres" con 26 GB de verdad => el instalador se negaba a
 # instalar.  Aqui se mete ese ruido DELANTE y se comprueba que el script unico
@@ -492,7 +492,7 @@ caso_g_05_el_script_unico_da_el_veredicto_y_el_codigo_de_salida() {
 }
 
 # --- G6) la carga se ATRIBUYE: carga alta con el stack tranquilo NO es FALLA -
-# MEDIDO (2026-11-29, movil, 3a pasada): load1=23.38 y el verificador decia
+# MEASURED (2026-11-29, movil, 3a pasada): load1=23.38 y el verificador decia
 # "el stack se multiplica" => era FALSO (el mayor consumidor era el
 # explorador de Samsung al 133%; nuestro daemon iba al 13% real).
 caso_g_06_la_carga_alta_no_es_falla_del_stack() {
@@ -552,7 +552,7 @@ caso_g_07_la_carga_alta_con_el_stack_cargando_es_falla() {
 }
 
 # --- G8) el script unico NO puede instalar en silencio ------------------------
-# MEDIDO (2026-11-29): con el one-liner pasado por TUBERIA a `sh -s`, si la
+# MEASURED (2026-11-29): con el one-liner pasado por TUBERIA a `sh -s`, si la
 # descarga fallaba `sh -s` recibia la entrada VACIA y salia con rc=0 SIN
 # HACER NADA => el movil se quedaba con el binario viejo sin avisar.  El
 # script unico descarga a un FICHERO, lo valida y mira su rc.

@@ -14,7 +14,7 @@ pero NO los tipos: un error de tipo (un `transmute` con el tipo cambiado, un
 `libc::WALL` que no existe, una firma que ya no encaja) sólo lo ve el
 compilador del crate entero, que tarda 10-15 min y mata el proceso por OOM.
 
-MEDIDO (2026-11-30): así se cazaron 3 errores que `main` tenía (`libc::ptrace`
+MEASURED (2026-11-30): así se cazaron 3 errores que `main` tenía (`libc::ptrace`
 con `c_int` donde glibc quiere `c_uint`, `libc::WALL` que no existe en libc
 0.2.191, y un `clasificar`/`clasificar` mío) y se verificó la migración de
 `inject.rs` a la frontera (sus 4 bloques `unsafe` a cero).

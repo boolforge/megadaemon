@@ -75,7 +75,7 @@ impl Default for Opciones {
             force: false,
             no_restart: false,
             actualizar_binario: true,
-            // MEDIDO (2026-11-23): 3 fallos SEGUIDOS y 30 s entre sondas
+            // MEASURED (2026-11-23): 3 fallos SEGUIDOS y 30 s entre sondas
             // (nunca 5 s: un arranque lento se leería como "caído" y
             // reiniciaría el daemon sano).
             intervalo_sonda: Duration::from_secs(30),
@@ -155,7 +155,7 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
 
     // --- 0) modo `--check`: SÓLO LECTURA ----------------------------------
     //
-    // MEDIDO: el shell creaba los directorios ANTES de mirar el `--check`
+    // MEASURED: el shell creaba los directorios ANTES de mirar el `--check`
     // (`mkdir -p '$PREFIX' '$STATE'` estaba en el "previo"), así que su
     // "diagnóstico" escribía en el móvil.  Aquí el modo check **no toca
     // nada**: se limita a decir qué hay.
@@ -208,7 +208,7 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
 
     // --- 2) el CI tiene que estar en verde ---------------------------------
     //
-    // MEDIDO (el shell): con `--force` el CI **no se consulta siquiera**
+    // MEASURED (el shell): con `--force` el CI **no se consulta siquiera**
     // (`if [ "$FORCE" = "0" ] && [ "$CHECK_ONLY" = "0" ]`).
     if opts.force {
         eslabones.push(eslabon(
@@ -326,7 +326,7 @@ fn paso_directorios(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 /// Paso 2: el binario (delegado en `self_update`).
 fn paso_binario(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
     let bin = cfg.binario();
-    // MEDIDO (2026-11-23): el shell delegaba en `megadaemon-core update`
+    // MEASURED (2026-11-23): el shell delegaba en `megadaemon-core update`
     // (que verifica el sha256 del manifiesto).  Aquí se llama al motor
     // nativo directamente: `self_update::aplicar` hace exactamente eso (y
     // además ejecuta `self-test` antes de instalar).

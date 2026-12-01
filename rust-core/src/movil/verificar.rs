@@ -2,7 +2,7 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! MEDIDO (2026-11-30, móvil SM-G998B): el daemon subía ficheros al móvil y
+//! MEASURED (2026-11-30, móvil SM-G998B): el daemon subía ficheros al móvil y
 //! luego los **verificaba por separado**, sin saber si lo que había en disco
 //! era lo que se subió.  Un fichero a medio escribir o de una subida
 //! interrumpida se quedaba ahí, **sin que nadie se enterase**.

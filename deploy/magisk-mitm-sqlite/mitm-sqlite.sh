@@ -9,7 +9,7 @@
 #        /data/user/0/com.agy/files/.gemini/antigravity-app/conversation_summaries.db
 #      o, en la variante con subcarpeta:
 #        .../antigravity-app/conversations/conversation_summaries.db
-#      El script AUTO-DETECTA cuál de las dos existe (MEDIDO 2026-11-22: el
+#      El script AUTO-DETECTA cuál de las dos existe (MEASURED 2026-11-22: el
 #      índice de conversaciones está en el nivel superior del dir de la app;
 #      `sqlite_mitm.rs` asumía la subcarpeta `conversations/` ⇒ el MITM
 #      habría montado un fichero inexistente).
@@ -77,7 +77,7 @@ json_esc() {
   printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/\\t/g' | tr -d '\r\n'
 }
 
-# MEDIDO (2026-11-23, movil): `json_esc` escapa el CONTENIDO pero no pone
+# MEASURED (2026-11-23, movil): `json_esc` escapa el CONTENIDO pero no pone
 # las comillas => con un valor VACIO el JSON quedaba roto
 # (`"estado_previo":}`) y el daemon decia "el helper no devolvio JSON".
 # `json_str` mete las comillas: un valor vacio da `""` (JSON valido).

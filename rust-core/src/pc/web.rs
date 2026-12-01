@@ -11,7 +11,7 @@
 //! En el sandbox la red de salida está filtrada ⇒ todo eso tiene que poder
 //! verificarse con un doble.  Por eso la red también está detrás de un trait.
 //!
-//! MEDIDO (2026-11-23): desde el sandbox **no** se puede publicar el A record
+//! MEASURED (2026-11-23): desde el sandbox **no** se puede publicar el A record
 //! de DuckDNS (la API pone la IP de QUIEN LLAMA ⇒ apuntaría al NAT del
 //! datacenter).  El relay se ejecuta **en el PC de casa**, que sí tiene la IP
 //! pública buena.
@@ -83,7 +83,7 @@ pub trait Web {
 
     /// Resuelve un nombre de host a una IP (la primera que exista).
     ///
-    /// MEDIDO: el guion `relay-pc.sh` usaba `getent hosts`; aquí es la
+    /// MEASURED: el guion `relay-pc.sh` usaba `getent hosts`; aquí es la
     /// resolución nativa de la biblioteca estándar (mismo resultado, sin
     /// depender de `getent`, que no está en todos los sistemas).
     fn resolver(&mut self, host: &str) -> Option<String> {

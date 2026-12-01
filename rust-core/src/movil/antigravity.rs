@@ -3,7 +3,7 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! MEDIDO (2026-11-22, móvil, por root):
+//! MEASURED (2026-11-22, móvil, por root):
 //!
 //! * La tarea vive DENTRO del proceso de la app Antigravity (`com.agy`).
 //!   Cuando ese proceso muere, el backlog se queda colgado para siempre:
@@ -33,7 +33,7 @@
 //! * El **catch-up** ya no necesita `antigravity-tasks.py` (un `python3`
 //!   por vuelta): aquí se lee el `tasks.json` **nativamente** con
 //!   `serde_json` ⇒ cero procesos.
-//! * El **lock** sigue siendo un `mkdir` (MEDIDO 2026-11-22: el `flock` de
+//! * El **lock** sigue siendo un `mkdir` (MEASURED 2026-11-22: el `flock` de
 //!   toybox 0.8.9-android sólo admite descriptores ⇒ `flock -n 9` falla con
 //!   "Bad file descriptor" y `flock -n fichero -c cmd` con "Unknown option
 //!   'c'"; `mkdir` es atómico en cualquier POSIX).
@@ -164,7 +164,7 @@ impl Config {
 
     /// El comando del ciclo (el de por defecto si no hay ninguno).
     ///
-    /// MEDIDO (2026-11-22): el comando por defecto es
+    /// MEASURED (2026-11-22): el comando por defecto es
     /// `python3 <snatcher> --once` y **`python3` NO está en el PATH del
     /// sistema** ⇒ aquí se pone el **PATH del runtime de la app** delante
     /// (igual que hacía el shell con `PATH="$RUNTIME_BIN:$PATH"`).
@@ -219,7 +219,7 @@ pub struct Lock {
 
 /// Toma el lock del runner (un `mkdir` atómico).
 ///
-/// MEDIDO (2026-11-22): `flock` de toybox 0.8.9-android NO admite la forma
+/// MEASURED (2026-11-22): `flock` de toybox 0.8.9-android NO admite la forma
 /// `flock -n 9` (descriptor) ni `flock -n fichero -c cmd` ⇒ el shell usaba
 /// `mkdir`, que es atómico en cualquier POSIX.
 ///
@@ -394,7 +394,7 @@ pub fn estado(cfg: &Config) -> Value {
 
 /// ¿Está vivo el daemon de la app?  (si su log se ha tocado hace poco).
 ///
-/// MEDIDO (2026-11-22): el micro-daemon de Antigravity vive DENTRO del
+/// MEASURED (2026-11-22): el micro-daemon de Antigravity vive DENTRO del
 /// proceso `com.agy`; si el log se ha tocado hace poco, el daemon vivo es
 /// el dueño del ciclo y el supervisor se aparta (no se duplica el trabajo).
 pub fn daemon_alive(cfg: &Config) -> bool {
@@ -428,7 +428,7 @@ pub struct Pendiente {
 /// "Pendiente" = disparo `delay` cuyo `run_at` ya pasó y que **nunca**
 /// corrió (`last_run_ts` y `last_run_status` vacíos).
 ///
-/// MEDIDO (2026-11-22): la tarea `task_553653` (`minimax_bootstrap`,
+/// MEASURED (2026-11-22): la tarea `task_553653` (`minimax_bootstrap`,
 /// `run_at` 2026-11-19 12:09:13) nunca corrió y su log
 /// (`agy_standalone/bootstrap.log`) no existe.
 ///
@@ -511,7 +511,7 @@ pub fn ejecutar_catchup(cfg: &Config) -> Vec<String> {
 ///
 /// **No returns**: termina el proceso.
 ///
-/// MEDIDO (2026-11-22): arranca con un **catch-up** (las tareas con
+/// MEASURED (2026-11-22): arranca con un **catch-up** (las tareas con
 /// `run_at` ya pasado que nunca corrieron) y luego, cada `intervalo`,
 /// lanza un ciclo **sólo si el daemon de la app no está vivo** (si lo está,
 /// el daemon es el dueño y el supervisor se aparta).
@@ -645,7 +645,7 @@ pub fn digest(texto: &str) -> String {
 
 /// El `cksum` de POSIX/BSD (CRC-32 con la tabla 0x04C11DB7 reflejada).
 ///
-/// MEDIDO (2026-12-01): faltaba la longitud.  El `cksum` de POSIX es
+/// MEASURED (2026-12-01): faltaba la longitud.  El `cksum` de POSIX es
 /// `~crc + longitud`; sin la suma, el valor **no era** el del shell (el móvil
 /// lo calcula con `cksum | awk` en `deploy/antigravity-task-runner.sh`).
 pub fn cksum(datos: &[u8]) -> (u32, usize) {
@@ -790,7 +790,7 @@ mod tests {
 
     #[test]
     fn el_digest_es_el_del_cksum() {
-        // MEDIDO (2026-12-01): el valor de antes (2077061630) no era el de
+        // MEASURED (2026-12-01): el valor de antes (2077061630) no era el de
         // NINGÚN cksum (ni POSIX, ni BSD, ni GNU): el defecto estaba en el
         // cálculo (faltaba la longitud).  El valor correcto es el de
         // POSIX/BSD = 2971392367 4 (definición de BSD: tabla 0xEDB88320,

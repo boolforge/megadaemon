@@ -387,7 +387,7 @@ pub struct SalidaTool {
 
 /// Desempaqueta el resultado de una tool MCP.
 ///
-/// MEDIDO: hay dos formas según el servidor: `structuredContent.result` (con
+/// MEASURED: hay dos formas según el servidor: `structuredContent.result` (con
 /// `stdout`/`stderr`/`exit_code`/`duration_ms`) y `content[].text` con el
 /// JSON serializado dentro.
 pub fn desempaqueta_tool(v: &Value) -> SalidaTool {
@@ -524,7 +524,7 @@ fn post_mcp(
 // `tools/kernel_backup_drive.sh`
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Tamaño del trozo de la subida resumible (MEDIDO: Drive exige múltiplos
+/// Tamaño del trozo de la subida resumible (MEASURED: Drive exige múltiplos
 /// de 256 KiB; el script usaba 8 MiB).
 pub const TROZO_KERNEL: u64 = 8 * 1024 * 1024;
 
@@ -621,7 +621,7 @@ pub fn verificar_md5(md5_drive: &str, md5_local: &str) -> bool {
 
 /// Nombre del fichero de token que abre el Language Server de Antigravity.
 ///
-/// MEDIDO (2026-11-26): el LS abre exactamente
+/// MEASURED (2026-11-26): el LS abre exactamente
 /// `$HOME/.gemini/jetski-standalone-oauth-token` y lo deserializa como JSON.
 /// Sin ese fichero responde "error getting token source: You are not logged
 /// into Antigravity" y NO emite ninguna petición a la API.
@@ -719,7 +719,7 @@ mod tests {
     use crate::pc::dobles::CanalFalso;
 
     fn temporal(nombre: &str) -> PathBuf {
-        // MEDIDO (2026-12-01): dos tests usaban el MISMO temporal (el pid
+        // MEASURED (2026-12-01): dos tests usaban el MISMO temporal (el pid
         // NO basta: los tests corren EN PARALELO dentro del mismo proceso) ⇒
         // uno borraba el directorio del otro y el CI salía rojo de forma
         // intermitente.  Cada llamada usa su propio directorio.

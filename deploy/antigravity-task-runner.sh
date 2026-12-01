@@ -52,7 +52,7 @@ SNATCHER="$AGY_ROOT/scummvm/tools/re_pipeline/snatcher_megadaemon.py"
 STATE_DIR="${ANTIGRAVITY_STATE_DIR:-/data/local/tmp/megadaemon/antigravity}"
 LOG_DIR="$STATE_DIR/logs"
 STATUS_FILE="$STATE_DIR/last_status.json"
-# Lock atómico con `mkdir` (no `flock`): MEDIDO el 2026-11-22 en este móvil,
+# Lock atómico con `mkdir` (no `flock`): MEASURED el 2026-11-22 en este móvil,
 # `flock` es el de toybox 0.8.9-android y su sintaxis es `flock [-sxun] fd`
 # (sólo descriptor) => no admite ni la forma `flock -n 9` sobre un fd abierto
 # por el shell (`Bad file descriptor`) ni `flock -n fichero -c cmd`

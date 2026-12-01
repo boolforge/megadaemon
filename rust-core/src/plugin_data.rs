@@ -10,7 +10,7 @@
 //! tool MCP.  Este módulo no depende de nada externo (ni de Drive, ni de
 //! la red): es almacenamiento local del nodo.
 //!
-//! MEDIDO 2026-11-27: implementación propia; el fichero de Devin Desktop es
+//! MEASURED 2026-11-27: implementación propia; el fichero de Devin Desktop es
 //! material propietario y NO se ha copiado (sólo la arquitectura).
 
 use std::fs;
@@ -106,7 +106,7 @@ pub fn dir_datos(base: &Path, identidad: &str) -> Result<PathBuf, String> {
 
 /// Raíz de `PLUGIN_DATA` de este nodo.
 ///
-/// MEDIDO (2026-11-28): `cockpit_server::state_dir()` devuelve `String` (no
+/// MEASURED (2026-11-28): `cockpit_server::state_dir()` devuelve `String` (no
 /// `PathBuf`), así que hay que convertirla explícitamente antes de encadenar
 /// el `join`.
 pub fn raiz() -> PathBuf {

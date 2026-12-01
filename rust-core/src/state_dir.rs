@@ -8,7 +8,7 @@
 //! que arrastra medio crate), cualquier binario que quiera usar la bóveda
 //! tiene que compilar el daemon entero.
 //!
-//! MEDIDO 2026-11-22: el binario `md-backup` ARM64 pedía ~2,2 GB al rustc y
+//! MEASURED 2026-11-22: el binario `md-backup` ARM64 pedía ~2,2 GB al rustc y
 //! el OOM killer lo mataba (6 SIGKILL) en un contenedor de 3 GB ⇒ el módulo
 //! se extrae aquí y `cockpit_server::state_dir()` **delega** en él ⇒ una sola
 //! definición, dos usuarios.
@@ -18,7 +18,7 @@ pub const STATE_DIR: &str = "/data/user/0/com.agy/files/megadaemon/state";
 
 /// Directorio de estado por defecto FUERA del móvil (escritorio y CI).
 ///
-/// MEDIDO 2026-11-28 (CI run 46106444833): el default era la ruta de la app
+/// MEASURED 2026-11-28 (CI run 46106444833): el default era la ruta de la app
 /// **ANDROID** para todos los hosts.  En el CI (Linux) esa ruta no existe y no
 /// es escribible, y los **arneses de integración** (`rust-core/tests/`) enlazan
 /// la librería **sin** `cfg(test)` ⇒ `state_dir()` les devolvía
@@ -31,7 +31,7 @@ pub const STATE_DIR_ESCRITORIO: &str = ".local/share/megadaemon/state";
 /// * `MEGADAEMON_STATE_DIR` si está puesto (y no está vacío);
 /// * si no, [`STATE_DIR`].
 pub fn state_dir() -> String {
-    // MEDIDO 2026-11-25 (CI rojo, 3ª vez): en los TESTS el estado es el
+    // MEASURED 2026-11-25 (CI rojo, 3ª vez): en los TESTS el estado es el
     // temporal por hilo (abajo).  Antes, `devlog::ruta()` usaba esta
     // función ⇒ escribía en la ruta del móvil (`/data/user/0/...`), que en
     // el CI no es escribible ⇒ `append()` fallaba en silencio y el test
@@ -45,7 +45,7 @@ pub fn state_dir() -> String {
 
 /// El estado REAL (producción): la env var si está puesta, si no el del host.
 ///
-/// MEDIDO 2026-11-28 (CI run 46106444833): en Android (el móvil) el estado
+/// MEASURED 2026-11-28 (CI run 46106444833): en Android (el móvil) el estado
 /// es el de la app; en cualquier otro host (escritorio, CI) es el del
 /// usuario, porque la ruta de la app **no existe** ahí.
 fn state_dir_real() -> String {
@@ -56,7 +56,7 @@ fn state_dir_real() -> String {
 /// pueda testear sin tocar variables globales (que en los tests son del
 /// proceso entero y los tests corren en paralelo).
 ///
-/// MEDIDO 2026-11-28: la env var manda; si no está (o está en blanco), el
+/// MEASURED 2026-11-28: la env var manda; si no está (o está en blanco), el
 /// default depende del host.
 pub fn resolver(env: Option<&str>) -> String {
     if let Some(d) = env {
@@ -73,7 +73,7 @@ fn default_del_host() -> String {
     if cfg!(target_os = "android") {
         return STATE_DIR.to_string();
     }
-    // MEDIDO 2026-11-28: sin `$HOME` no hay dónde escribir ⇒ se cae a la
+    // MEASURED 2026-11-28: sin `$HOME` no hay dónde escribir ⇒ se cae a la
     // ruta de la app (que al menos es la que espera el resto del código).
     match std::env::var("HOME") {
         Ok(h) if !h.trim().is_empty() => {
@@ -86,7 +86,7 @@ fn default_del_host() -> String {
 
 /// Estado de los TESTS: un directorio **por hilo de test**.
 ///
-/// MEDIDO 2026-11-25 (CI rojo, run 0d74b89): los tests de Rust corren en
+/// MEASURED 2026-11-25 (CI rojo, run 0d74b89): los tests de Rust corren en
 /// paralelo dentro del mismo proceso y TODOS comparten el mismo
 /// `state_dir` ⇒ se pisan.  Rojo medido: `devlog` leía la entrada que
 /// había escrito otro test (`left: String("masa")`, `right: "prueba"`) y
@@ -98,19 +98,19 @@ fn default_del_host() -> String {
 /// (esa variable tiene prioridad).
 #[cfg(test)]
 pub fn state_dir_de_test() -> String {
-    // MEDIDO 2026-11-25 (CI rojo, dos veces): la env var
+    // MEASURED 2026-11-25 (CI rojo, dos veces): la env var
     // `MEGADAEMON_STATE_DIR` es GLOBAL AL PROCESO y los tests corren en
     // PARALELO => el test que la fijaba se la quitaba al otro de al lado
     // (el `devlog` leía 0 entradas, `task_scheduler` veía la tarea
     // reclamada).  Aquí la env var NO se mira: el estado de cada test es
     // su temporal, derivado del hilo.
     //
-    // MEDIDO 2026-11-25 (CI rojo): el state dir por DEFECTO es la ruta del
+    // MEASURED 2026-11-25 (CI rojo): el state dir por DEFECTO es la ruta del
     // móvil (`/data/user/0/com.agy/files/megadaemon/state`), que en el CI no
     // es escribible => "Permission denied (os error 13)".  Los tests viven
     // en un temporal, por hilo.
     let base = std::env::temp_dir().join(format!("megadaemon-test-{}", std::process::id()));
-    // La clave es el **ThreadId**, no el nombre: MEDIDO (CI rojo, 3ª vez) el
+    // La clave es el **ThreadId**, no el nombre: MEASURED (CI rojo, 3ª vez) el
     // devlog seguia fallando de forma intermitente porque dos hilos con el
     // MISMO nombre (o sin nombre) compartían el mismo directorio.  El
     // ThreadId es único; el nombre va sólo para que la ruta se entienda.
@@ -148,10 +148,10 @@ mod tests {
     #[test]
     fn el_default_es_el_de_la_app_en_android_y_el_del_usuario_en_el_resto() {
         // Sin `MEGADAEMON_STATE_DIR`, EN PRODUCCIÓN el valor es el del móvil.
-        // MEDIDO 2026-11-25: en los TESTS no (la ruta del móvil no es
+        // MEASURED 2026-11-25: en los TESTS no (la ruta del móvil no es
         // escribible en el CI y los tests se pisarían entre sí) ⇒ el estado
         // de un test es su temporal por hilo.
-        // MEDIDO 2026-11-28 (CI run 46106444833): el default era la ruta
+        // MEASURED 2026-11-28 (CI run 46106444833): el default era la ruta
         // Android para TODOS los hosts; en Linux (CI) no existe ⇒ los
         // arneses de integración fallaban con "Permission denied".
         if cfg!(target_os = "android") {
@@ -173,7 +173,7 @@ mod tests {
         assert!(s.contains("megadaemon-test-"), "{s}");
     }
 
-    /// MEDIDO (CI run 46106444833): la env var manda sobre cualquier default,
+    /// MEASURED (CI run 46106444833): la env var manda sobre cualquier default,
     /// también fuera del móvil.  Se prueba la FUNCIÓN PURA de resolución
     /// (no se toca el entorno: en los tests es global al proceso).
     #[test]
@@ -185,7 +185,7 @@ mod tests {
         assert_eq!(resolver(None), default_del_host());
     }
 
-    /// MEDIDO (CI rojo, 3ª vez): dos hilos con el MISMO nombre compartían
+    /// MEASURED (CI rojo, 3ª vez): dos hilos con el MISMO nombre compartían
     /// el estado ⇒ el test leía lo que había escrito el otro.  Con el
     /// ThreadId la clave es única.
     #[test]

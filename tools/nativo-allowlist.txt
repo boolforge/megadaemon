@@ -105,7 +105,7 @@ tools/subir_binario_movil.sh|124|pendiente|PRODUCTO: tiene que pasar a nativo (F
 tools/swift_drive_pull.sh|99|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/swift_extract.sh|144|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/test-energia.sh|99|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/test-mddoctor.sh|229|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).  MEDIDO 2026-12-01: +46 lineas = comprueba que el autotest no cuenta los directorios como sondas rotas (6/9 en el movil) y que la URL de la API de Cloudflare no se da por un tunel.
+tools/test-mddoctor.sh|229|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).  MEASURED 2026-12-01: +46 lineas = comprueba que el autotest no cuenta los directorios como sondas rotas (6/9 en el movil) y que la URL de la API de Cloudflare no se da por un tunel.
 tools/test-oneliner-casos-0.sh|651|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/test-oneliner-casos-a.sh|726|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/test-oneliner-casos-b.sh|1232|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
@@ -122,5 +122,5 @@ tools/verificar-movil.sh|69|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2
 tools/verify_canal.sh|228|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/movil-diag.sh|42|queda|DIAGNOSTICO del movil por el bus de Drive (solo lectura, arnes de diagnostico: se queda en shell porque corre en el movil, no en el PC).
 deploy/md-doctor.sh|250|pendiente|PRODUCTO: es el SHIM que instala lo ultimo (release + forense) y ejecuta la herramienta NATIVA `mddoctor` (crates/forense) para auditar, recuperar y reparar.  Su logica migra al binario nativo: aqui no hay mas de 100 lineas de diagnostico.
-deploy/md-rescate.sh|1580|queda|PORTON DE RESCATE: es lo PRIMERO que corre en un movil averiado (cuando aun no hay binario que instalar) y su parte de HTTPS (release/OAuth/GitHub) no puede ser nativa: el crate forense no tiene TLS.  Su parte de auditoria/reparacion YA es nativa (mddoctor todo --apply).  MEDIDO 2026-12-01: +38 lineas = el porton se copia a si mismo a <prefijo>/md-rescate.sh (persistente) para que la web UI (/api/rescate) pueda lanzarlo sin pegar el comando a mano.
-tools/test-md-rescate.sh|502|queda|banco/arnes: falsifica el movil y el curl (tiene que seguir en shell).  MEDIDO 2026-12-01: +13 lineas = comprueba que el porton queda instalado en el prefijo (persistente) y que es identico al del repo.
+deploy/md-rescate.sh|1580|queda|PORTON DE RESCATE: es lo PRIMERO que corre en un movil averiado (cuando aun no hay binario que instalar) y su parte de HTTPS (release/OAuth/GitHub) no puede ser nativa: el crate forense no tiene TLS.  Su parte de auditoria/reparacion YA es nativa (mddoctor todo --apply).  MEASURED 2026-12-01: +38 lineas = el porton se copia a si mismo a <prefijo>/md-rescate.sh (persistente) para que la web UI (/api/rescate) pueda lanzarlo sin pegar el comando a mano.
+tools/test-md-rescate.sh|502|queda|banco/arnes: falsifica el movil y el curl (tiene que seguir en shell).  MEASURED 2026-12-01: +13 lineas = comprueba que el porton queda instalado en el prefijo (persistente) y que es identico al del repo.

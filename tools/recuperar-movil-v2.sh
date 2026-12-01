@@ -3,7 +3,7 @@
 # recuperar-movil-v2.sh — RECUPERACIÓN DEL MÓVIL, ROBUSTA Y SIN DEPENDER
 #                          DE UN SOLO CAMINO
 #
-# POR QUÉ ESTE SCRIPT (MEDIDO 2026-11-24/25)
+# POR QUÉ ESTE SCRIPT (MEASURED 2026-11-24/25)
 # ---------------------------------------------
 # El `tools/recuperar-movil.sh` original (v1) tenía TRES fallos que lo
 # dejaron inservible el día que hizo falta:
@@ -43,7 +43,7 @@
 # =====================================================================
 set -u
 
-# ── rutas PERSISTENTES (MEDIDO: /data/local/tmp se borra al reiniciar) ──
+# ── rutas PERSISTENTES (MEASURED: /data/local/tmp se borra al reiniciar) ──
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
 STATE="$PREFIX/state"
 BIN="$PREFIX/megadaemon-core"
@@ -173,7 +173,7 @@ reparar_entorno() {
   as_root "grep -q MEGADAEMON_STATE_DIR $ENVF || echo 'MEGADAEMON_STATE_DIR=$STATE' >> $ENVF"
   as_root "grep -q MEGADAEMON_PREFIX $ENVF || echo 'MEGADAEMON_PREFIX=$PREFIX' >> $ENVF"
   # Supervisor y keeper de Magisk: sin ellos, al reiniciar el móvil no
-  # vuelve solo (MEDIDO: el bucle de 1644 reinicios venía de aquí).
+  # vuelve solo (MEASURED: el bucle de 1644 reinicios venía de aquí).
   for f in 99-megadaemon.sh 97-megadaemon-keeper.sh; do
     if [ -f "deploy/$f" ]; then
       as_root "cp -f /data/local/tmp/megadaemon/deploy/$f $SERVICE_D/$f 2>/dev/null || true"

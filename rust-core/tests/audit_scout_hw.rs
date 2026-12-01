@@ -31,7 +31,7 @@ const APP_USR_LIB: &str = "/data/user/0/com.agy/files/usr/lib";
 
 /// Directorio de estado de los TESTS (no el del móvil).
 ///
-/// MEDIDO 2026-11-23: la ruta estaba FIJA en el móvil
+/// MEASURED 2026-11-23: la ruta estaba FIJA en el móvil
 /// (`/data/user/0/com.agy/files/megadaemon/state`), que en el runner del CI
 /// no existe y no se puede crear sin root => la bóveda y el fichero de
 /// estado no se podían escribir y estos tests morían por el ENTORNO, no por

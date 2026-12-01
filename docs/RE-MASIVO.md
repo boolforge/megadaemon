@@ -2,7 +2,7 @@
 
 > **Estado**: 2026-11-26 · rama `rama/re-masivo-2026-11-26`
 >
-> Lo **MEDIDO** y lo **NO VERIFICADO** están separados. Este módulo **no se
+> Lo **MEASURED** y lo **NO VERIFICADO** están separados. Este módulo **no se
 > ha compilado en el sandbox** (3 GB de RAM: prohibido por
 > `docs/PROTOCOLO_FLOCKA.md`); lo compila y testea el CI.
 

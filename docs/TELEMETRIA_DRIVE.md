@@ -13,7 +13,7 @@
 
 ## 1. El problema que resuelve
 
-MEDIDO (2026-11-26): el **cuello de botella del enjambre no es el protocolo,
+MEASURED (2026-11-26): el **cuello de botella del enjambre no es el protocolo,
 es el canal**.
 
 | hecho medido | consecuencia |
@@ -53,7 +53,7 @@ quiera el estado, lo tira de Drive, desde donde esté.
 
 ### 2.1 WiFi vs datos móviles (la clave para el gasto de Jazztel)
 
-MEDIDO en el Samsung: la interfaz de **datos móviles** es `rmnet_data0`
+MEASURED en el Samsung: la interfaz de **datos móviles** es `rmnet_data0`
 (o `rmnet_data1`, `ccmni0`… según el módem) y la de **WiFi** es `wlan0`.
 La clasificación (`clasificar_interfaz`) es:
 
@@ -186,7 +186,7 @@ megadaemon-core telemetria artefacto RUTA [NOMBRE]
 
 ---
 
-## 8. Verificación (MEDIDO, no supuesto)
+## 8. Verificación (MEASURED, no supuesto)
 
 Verificado **ejecutando** el binario real (`cargo build --bin megadaemon-core`,
 x86_64 en el sandbox) contra la API de Drive de verdad:
@@ -256,7 +256,7 @@ megadaemon-core bus --simulacion    # qué haría, sin hacerlo
 megadaemon-core bus --maximo 3     # presupuesto
 ```
 
-**MEDIDO**: `megadaemon-core bus` sincroniza el bus real de Drive
+**MEASURED**: `megadaemon-core bus` sincroniza el bus real de Drive
 (`bus_ok: true`); sin credenciales da el motivo exacto
 (*"no se puede leer la credencial …/gdrive_credentials.json"*).
 

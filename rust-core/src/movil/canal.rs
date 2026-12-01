@@ -37,7 +37,7 @@ use super::{eslabon, veredicto};
 /// El puerto del cockpit (el que sirve el MCP y `/health`).
 pub const PUERTO_COCKPIT: u16 = 9090;
 
-/// El puerto del túnel legacy (8765).  MEDIDO (2026-11-23): el MCP ya lo
+/// El puerto del túnel legacy (8765).  MEASURED (2026-11-23): el MCP ya lo
 /// sirve el daemon en el **mismo** puerto que el cockpit ⇒ el 8765 no tiene
 /// NADIE escuchando ⇒ ese túnel no puede funcionar.
 pub const PUERTO_LEGACY: u16 = 8765;
@@ -118,7 +118,7 @@ fn paso_tuneles(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
     let mut url = url_del_log(&log);
 
     if url.is_none() && Path::new(CLOUDFLARED).is_file() {
-        // MEDIDO: `tunnel.url` se VACÍA ANTES de relanzar cloudflared ⇒
+        // MEASURED: `tunnel.url` se VACÍA ANTES de relanzar cloudflared ⇒
         // nadie usa una URL muerta mientras el túnel nuevo no aparece.
         let _ = vaciar_tunnel_url(cfg);
         match lanzar_cloudflared(PUERTO_COCKPIT, &log) {
@@ -161,7 +161,7 @@ fn paso_tuneles(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
         }
     } else {
         // Por defecto: las instancias del legacy se TERMINAN (sólo consumen
-        // RAM y calor; MEDIDO: un túnel `mcp-legacy` relanzado en bucle).
+        // RAM y calor; MEASURED: un túnel `mcp-legacy` relanzado en bucle).
         let muertos = terminar_legacy();
         if !muertos.is_empty() {
             super::fix::log(
@@ -229,7 +229,7 @@ pub fn terminar_legacy() -> Vec<i32> {
 
 /// La URL del túnel **extraída del log** (nunca inventada).
 ///
-/// MEDIDO (2026-11-23): el `tunnel.log` también contiene la URL de la API de
+/// MEASURED (2026-11-23): el `tunnel.log` también contiene la URL de la API de
 /// Cloudflare (`https://api.trycloudflare.com`) ⇒ hay que EXCLUIRLA.
 pub fn url_del_log(ruta: &Path) -> Option<String> {
     let texto = std::fs::read_to_string(ruta).ok()?;
@@ -344,7 +344,7 @@ mod tests {
     // LA URL: SE EXTRAE, NO SE INVENTA
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-23): el `tunnel.log` de cloudflared también contiene
+    /// MEASURED (2026-11-23): el `tunnel.log` de cloudflared también contiene
     /// la URL de la API (`https://api.trycloudflare.com`) ⇒ si se cogía a lo
     /// bruto, el móvil publicaba la URL de la API en vez de la del túnel.
     #[test]
@@ -407,7 +407,7 @@ mod tests {
     // EL TÚNEL LEGACY (8765)
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-23): el MCP ya lo sirve el daemon en el **mismo**
+    /// MEASURED (2026-11-23): el MCP ya lo sirve el daemon en el **mismo**
     /// puerto que el cockpit (9090) ⇒ el 8765 no tiene NADIE escuchando ⇒
     /// ese túnel no puede funcionar y sólo consume RAM (y calor) en el móvil.
     /// Por defecto **no** se relanza.

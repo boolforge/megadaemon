@@ -45,7 +45,7 @@ PUB="$PREFIX/channel-publish"
 # El móvil NO tiene curl (medido).  El sondeo fiable es el propio binario
 # (`channel-publish --probe` imprime el código HTTP en stdout); como
 # respaldo, `toybox wget` (que sí trae Android) y `curl` si estuviera.
-# MEDIDO el 2026-11-21 en el S21 (Android 14):
+# MEASURED el 2026-11-21 en el S21 (Android 14):
 #   * `toybox wget` -> "Unknown command" (rc=127).  El movil NO tiene wget.
 #   * `curl` tampoco esta (salvo en Termux, y no como root).
 #   * `channel-publish` NO se puede descargar (su descarga usaba wget).
@@ -366,7 +366,7 @@ else
     else
         log "daemon muerto o mudo -> relanzando el supervisor"
         [ -f "$SERVICE_D/99-megadaemon.sh" ] && {
-            # MEDIDO el 2026-11-21: el daemon tarda hasta ~90 s en responder
+            # MEASURED el 2026-11-21: el daemon tarda hasta ~90 s en responder
             # cuando el movil va saturado (load 18-21) o hace el arranque
             # completo.  Los 18 s fijos de antes daran un falso "sigue sin
             # responder" con el daemon sano.

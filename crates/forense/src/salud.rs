@@ -2,12 +2,12 @@
 //!
 //! POR QUÉ EN RUST Y NO EN SHELL
 //! -----------------------------
-//! MEDIDO: el shell de Android NO tiene `curl` ni `wget`.  Los scripts de
+//! MEASURED: el shell de Android NO tiene `curl` ni `wget`.  Los scripts de
 //! estado tenían que traer `toybox wget` o resignarse a no mirar `/health`.
 //! Aquí el chequeo HTTP va con sockets POSIX: sin `curl`, sin `wget`, sin
 //! binario externo.
 //!
-//! MEDIDO: el `tunnel.log` puede traer `api.trycloudflare.com`, que NO es
+//! MEASURED: el `tunnel.log` puede traer `api.trycloudflare.com`, que NO es
 //! un túnel (es la API de Cloudflare).  Aquí se filtra en código.
 
 extern crate alloc;
@@ -49,7 +49,7 @@ pub fn leer_tunel(cfg: &Config) -> String {
                     j += 1;
                 }
                 // `api.trycloudflare.com` es la API de Cloudflare, NO el
-                // túnel (MEDIDO: el `grep` del shell lo cogía).
+                // túnel (MEASURED: el `grep` del shell lo cogía).
                 if host.contains(".trycloudflare.com") && !host.starts_with("api.") {
                     mejor = format!("https://{host}");
                 }
@@ -66,7 +66,7 @@ pub fn leer_tunel(cfg: &Config) -> String {
         let u = format!("{pre}/tunnel.url");
         if let Some(b) = util::leer(&u) {
             let b = util::trim(&b).to_string();
-            // MEDIDO (2026-12-01, móvil del jefe): el fichero llegó a valer
+            // MEASURED (2026-12-01, móvil del jefe): el fichero llegó a valer
             // "https://api.trycloudflare.com" (la API de Cloudflare, NO un
             // túnel) y el forense lo daba por bueno.
             if !b.is_empty() && util::url_tunel_valida(&b) {
@@ -80,7 +80,7 @@ pub fn leer_tunel(cfg: &Config) -> String {
 /// Los procesos de MegaDaemon, leídos de `/proc` (sin `pgrep`: `pgrep` no
 /// existe en todos los Android).
 ///
-/// El texto es `"<pid> <argv0>"` por línea (como el C).  MEDIDO: el C
+/// El texto es `"<pid> <argv0>"` por línea (como el C).  MEASURED: el C
 /// leía el `cmdline` CRUDO y lo imprimía con `%.400s`, que corta en el
 /// primer NUL ⇒ sólo sale el `argv[0]`.  Aquí es lo mismo.
 pub fn procesos_megadaemon() -> String {
@@ -113,7 +113,7 @@ pub fn procesos_megadaemon() -> String {
 
 /// Cuántos procesos vivos hay cuyo `argv[0]` contiene `patron`.
 ///
-/// MEDIDO (2026-11-30, móvil): el mddoctor relanzaba el supervisor
+/// MEASURED (2026-11-30, móvil): el mddoctor relanzaba el supervisor
 /// INCONDICIONALMENTE ⇒ con uno ya vivo quedaban DOS, el segundo no podía
 /// coger el puerto del daemon (EADDRINUSE) y el móvil se quedaba SIN
 /// daemon (el verificador: "supervisor: 2 procesos" y "daemon: NINGUN
@@ -463,7 +463,7 @@ pub fn autotest() -> (usize, usize, usize) {
     let mut fallos = 0usize;
     for (_n, r) in sondas.iter() {
         total += 1;
-        // MEDIDO: el C abría los DIRECTORIOS (/sys/class/thermal,
+        // MEASURED: el C abría los DIRECTORIOS (/sys/class/thermal,
         // /sys/class/net, /sys/class/power_supply) con open+read; en un
         // directorio `read` falla con EISDIR => declaraba 3 sondas
         // "rotas" SIEMPRE en un móvil real.  Un directorio EXISTE; lo que

@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 
 /// El prefijo **PERSISTENTE** de la instalación en Android.
 ///
-/// MEDIDO (2026-11-23): `/data/local/tmp` es **VOLÁTIL** (al reiniciar el
+/// MEASURED (2026-11-23): `/data/local/tmp` es **VOLÁTIL** (al reiniciar el
 /// móvil desaparece) ⇒ el supervisor se quedaba relanzando y fallando con
 /// "no existe megadaemon-core".  Todo vive en `/data/adb/megadaemon`.
 pub const PREFIJO_MOVIL: &str = "/data/adb/megadaemon";

@@ -53,7 +53,7 @@ mal() { FALLO=$((FALLO + 1)); printf '  FALLO %s\n' "$*"; }
 res() { CASOS=$((CASOS + 1)); }
 
 # --- el curl FALSO ----------------------------------------------------------
-# MEDIDO (2026-12-01): el "repo" del banco tiene que estar VACÍO al empezar.
+# MEASURED (2026-12-01): el "repo" del banco tiene que estar VACÍO al empezar.
 # El curl falso sirve de ahí, y si quedaran ficheros de una pasada anterior
 # (p.ej. el recover_channels.sh COLGADO del escenario 12), los escenarios 1-10
 # se colgaban: creían que había red y se bajaban el paso que se cuelga.
@@ -142,7 +142,7 @@ montar_movil() {
     "$LAB/phone" > "$LAB/phone/megadaemon.env"
 }
 
-# MEDIDO (2026-12-01): con `set -o pipefail`, `printf '%s' "$OUT" | grep -q X`
+# MEASURED (2026-12-01): con `set -o pipefail`, `printf '%s' "$OUT" | grep -q X`
 # mata a `printf` con SIGPIPE en cuanto `grep -q` encuentra la coincidencia y
 # sale => el `if` ve un fallo y el banco dice FALLO con el texto AHÍ.  Con un
 # here-string no hay tubería y no hay SIGPIPE.
@@ -182,7 +182,7 @@ ENVF="$LAB/phone/megadaemon.env"
 if grep -q "^CF=$LAB/phone/cloudflared" "$ENVF" 2>/dev/null; then
   ok "CF apunta al cloudflared REAL (no a la ruta de Termux)"
 else
-  mal "CF no se fijó (MEDIDO: el watchdog sólo miraba en Termux)"
+  mal "CF no se fijó (MEASURED: el watchdog sólo miraba en Termux)"
   grep '^CF=' "$ENVF" 2>/dev/null || true
 fi
 if grep -q '^MAX_LOAD=64' "$ENVF" 2>/dev/null; then
@@ -200,7 +200,7 @@ if grep -q "^MEGADAEMON_STATE_DIR=$LAB/phone/state" "$ENVF" 2>/dev/null; then
 else
   mal "MEGADAEMON_STATE_DIR no se declaró"
 fi
-# MEDIDO (2026-12-01): el portón se quedaba en $HOME (temporal en Android) y
+# MEASURED (2026-12-01): el portón se quedaba en $HOME (temporal en Android) y
 # en /data/local/tmp (que Android borra al reiniciar): la Web UI no encontraba
 # nada que lanzar.  Ahora se deja en el prefijo, que sí sobrevive.
 if [ -s "$LAB/phone/md-rescate.sh" ]; then
@@ -373,7 +373,7 @@ fi
 
 # ===========================================================================
 say "11. el ORDEN de las fases: recuperar ANTES de instalar"
-# MEDIDO (2026-12-01, móvil del jefe): con el orden viejo (instalar y luego
+# MEASURED (2026-12-01, móvil del jefe): con el orden viejo (instalar y luego
 # recuperar) el instalador preguntaba por /health a un daemon que todavía
 # no estaba vivo.  Por eso el rescate va en dos vueltas.
 montar_movil
@@ -406,7 +406,7 @@ fi
 
 # ===========================================================================
 say "12. la salida sale EN VIVO y el techo corta un paso que se cuelga"
-# MEDIDO (2026-12-01, móvil del jefe): el jefe vio el rescate "colgado" en
+# MEASURED (2026-12-01, móvil del jefe): el jefe vio el rescate "colgado" en
 # la fase de instalación.  La causa era MÍA: la salida se BUFFERIZABA hasta
 # que el paso acababa, así que un paso de minutos dejaba el terminal mudo.
 # Este escenario es el que lo impide volver a pasar: un paso que se cuelga
@@ -447,7 +447,7 @@ fi
 
 # ===========================================================================
 say "13. el shim, el estado de las credenciales y el volcado"
-# MEDIDO (2026-12-01, móvil del jefe): el stack vive en /data/adb/megadaemon
+# MEASURED (2026-12-01, móvil del jefe): el stack vive en /data/adb/megadaemon
 # (Magisk) y ese directorio NO está en el PATH de los entornos de las apps
 # (Antigravity -> /data/user/0/com.agy/files/runtime/bin) ⇒ "tener
 # Antigravity" y "tener el móvil" eran cosas distintas.  El shim lo arregla.

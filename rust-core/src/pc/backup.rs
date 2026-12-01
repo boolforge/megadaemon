@@ -497,7 +497,7 @@ mod tests {
     use super::*;
 
     fn arena() -> PathBuf {
-        // MEDIDO (2026-12-01): seis tests usaban el MISMO temporal (el pid
+        // MEASURED (2026-12-01): seis tests usaban el MISMO temporal (el pid
         // NO basta: los tests corren EN PARALELO dentro del mismo proceso) ⇒
         // uno borraba el directorio del otro (o se colaba un
         // `manifiesto.json` en la lista de ficheros) y el CI salía rojo de

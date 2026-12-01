@@ -1,6 +1,6 @@
 //! La parte de la frontera que **carga librerías del sistema**.
 //!
-//! MEDIDO (2026-11-30, unificacion del root): el modulo `npu_bridge.rs`
+//! MEASURED (2026-11-30, unificacion del root): el modulo `npu_bridge.rs`
 //! hacia `dlopen` + `dlsym` **a mano** y convertia el puntero devuelto en
 //! un puntero a funcion con `std::mem::transmute` (4 bloques `unsafe` y 1
 //! `transmute` fuera de la frontera).  Eso se puede hacer bien: el crate
@@ -10,7 +10,7 @@
 //!
 //! POR QUE ESTE FICHERO Y NO EN `sys.rs`
 //! -------------------------------------
-//! MEDIDO: la rama que lo propuso traia ademas `flock`, `mmap`, `localtime`,
+//! MEASURED: la rama que lo propuso traia ademas `flock`, `mmap`, `localtime`,
 //! `getuid`, `clock_ticks` e `ioctl` DUPLICADOS (con nombres distintos) de
 //! lo que la frontera ya tenia (`bloquear_exclusivo`, `hora_local`,
 //! `uid_actual`, `ticks_por_segundo`, `ioctl`).  Aqui solo queda lo que la
@@ -95,7 +95,7 @@ impl DynLib {
     /// Consume la libreria y la deja **cargada para siempre** (nunca hay
     /// `dlclose`).
     ///
-    /// MEDIDO (2026-11-30): es la semantica que tenian los modulos que
+    /// MEASURED (2026-11-30): es la semantica que tenian los modulos que
     /// hacian `dlopen` a mano (p. ej. `sys/nnapi.rs`): la libreria del
     /// driver NPU se queda mapeada porque los objetos que entrega (modelos,
     /// compilaciones) pueden seguir vivos **despues** de que el backend
@@ -124,7 +124,7 @@ impl DynLib {
 
     /// Resuelve un simbolo y devuelve su **direccion opaca** (sin convertir).
     ///
-    /// MEDIDO (2026-11-30): el backend NNAPI no llama al simbolo con una
+    /// MEASURED (2026-11-30): el backend NNAPI no llama al simbolo con una
     /// firma generica, sino con la **firma exacta** del driver de Android.
     /// Por eso aqui se devuelve el puntero opaco y la conversion la hace el
     /// modulo que tiene la tabla de firmas (con un trait sellado, de modo que

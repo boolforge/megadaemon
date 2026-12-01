@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sincroniza la API key del movil con la del PC (flota).
 #
-# MEDIDO 2026-11-22: la key del PC y la del movil se desincronizaron
+# MEASURED 2026-11-22: la key del PC y la del movil se desincronizaron
 # (el supervisor reinicio el daemon con una key antigua) y la flota se
 # quedo horas sin poder hablar con el movil: /health seguia respondiendo
 # 200 pero /mcp daba 403 "API key invalida".

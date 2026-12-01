@@ -4,7 +4,7 @@
 > **la puerta de entrada del usuario** (una línea pegada en Termux). Un fallo
 > suyo es un fallo público. En el móvil real no se puede probar: cada
 > ejecución real tarda minutos, consume datos y, cuando falla, deja el móvil a
-> medias. Los 4 bugs que se vieron en el SM-G998B (MEDIDO 2026-11-27) sólo
+> medias. Los 4 bugs que se vieron en el SM-G998B (MEASURED 2026-11-27) sólo
 > aparecieron en el móvil.
 
 ## Qué es (v2, 2026-11-27)
@@ -39,7 +39,7 @@ El contrato para escribir escenarios está en
 Los escenarios viven en `tools/test-oneliner-casos-*.sh`, uno por fichero, y
 son funciones `caso_<nombre>` que el runner descubre solo.
 
-## Los 4 bugs REALES que destapó (MEDIDO 2026-11-27)
+## Los 4 bugs REALES que destapó (MEASURED 2026-11-27)
 
 Ninguno de estos se veía leyendo el código: salen al **ejecutar** el
 instalador en el laboratorio.
@@ -62,7 +62,7 @@ instalador en el laboratorio.
    60 s ⇒ la flota se queda ciega. Ahora, igual que con `cloudflared`, si ya
    hay uno vivo **no** se relanza.
 
-## Los 4 bugs del móvil que ya estaban (MEDIDO 2026-11-27, SM-G998B)
+## Los 4 bugs del móvil que ya estaban (MEASURED 2026-11-27, SM-G998B)
 
 Los del apartado anterior se sumaron a estos cuatro, que también están
 cubiertos por el banco (`caso_base_11_los_4_bugs_del_movil`):
@@ -83,7 +83,7 @@ cubiertos por el banco (`caso_base_11_los_4_bugs_del_movil`):
 ## Nota de seguridad del propio banco
 
 Los fakes del banco se escriben en `$TBR` (por escenario). **Nunca** deben
-escribirse por encima de un symlink a un binario del sistema: MEDIDO
+escribirse por encima de un symlink a un binario del sistema: MEASURED
 2026-11-27, el `cat > "$TBR/df"` seguía el symlink y **piso `/usr/bin/df`**
 (el `df` de todo el sandbox empezó a mentir). Por eso el harness borra el
 symlink antes de escribir el fake (`rm -f "$TBR/df"`), y los fakes se

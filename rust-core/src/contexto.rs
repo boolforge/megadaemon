@@ -10,7 +10,7 @@
 //! (`conducir`), que en MegaDaemon todavía no existe como módulo: hoy el
 //! prompt se arma dentro del bucle (`agent_loop.rs`).
 //!
-//! ## De dónde sale la estructura (MEDIDO)
+//! ## De dónde sale la estructura (MEASURED)
 //!
 //! * La **separación** viene medida del producto de referencia:
 //!   `fx/context.rs` (arma el contexto: reglas, skills, memoria, ficheros) y
@@ -954,7 +954,7 @@ Tarea: instalar el launcher"#;
     #[test]
     fn un_estado_vacio_solo_tiene_la_entrada() {
         // Sin sistema, reglas, memoria ni ficheros no hay bloques que enseñar;
-        // y sin historial tampoco hay época que anunciar (MEDIDO 2026-11-28:
+        // y sin historial tampoco hay época que anunciar (MEASURED 2026-11-28:
         // el bloque [EPOCA] con 0 mensajes era ruido en el prompt).
         let ctx = construir_contexto(&EstadoContexto::nuevo(), &entrada_demo());
         assert_eq!(ctx.bloques.len(), 1);

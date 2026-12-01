@@ -33,7 +33,7 @@ pub const DEFAULT_CREDENTIALS: &str = "/data/local/tmp/megadaemon/state/gdrive_c
 
 /// Ruta LEGADA de las credenciales.
 ///
-/// MEDIDO (2026-11-23): `/data/local/tmp` es VOLÁTIL en Android (se borra al
+/// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL en Android (se borra al
 /// reiniciar el móvil) ⇒ las credenciales de Drive desaparecían y el
 /// daemon se quedaba sin acceso a Drive hasta volver a instalarlas.  Ahora
 /// el valor por defecto es el **state dir canónico** (en el móvil,
@@ -64,7 +64,7 @@ static CACHE: Mutex<Option<GoogleToken>> = Mutex::new(None);
 /// El último fallo al renovar, con la **huella de la credencial** que se
 /// intentó.
 ///
-/// MEDIDO (2026-11-30): sin esto, cada llamada a [`token()`] que encontraba el
+/// MEASURED (2026-11-30): sin esto, cada llamada a [`token()`] que encontraba el
 /// token caducado reintentaba el `POST /token` contra Google ⇒ la API
 /// respondía `invalid_grant` una y otra vez (y el daemon, que publica
 /// telemetría cada poco, quemaba CPU en eso).  Y, peor: si el jefe dejaba una
@@ -277,14 +277,14 @@ pub fn token(state_dir: Option<&str>) -> Result<GoogleToken, String> {
         }
     }
     // La credencial puede estar en la ruta canónica o en la legada
-    // (MEDIDO 2026-11-23): se prueban en orden.
+    // (MEASURED 2026-11-23): se prueban en orden.
     let candidatas = credentials_candidates(state_dir);
     let path = candidatas
         .iter()
         .find(|p| p.exists())
         .cloned()
         .unwrap_or_else(|| candidatas[0].clone());
-    // El BACKOFF (MEDIDO 2026-11-30): si ya fallamos con ESTA credencial y
+    // El BACKOFF (MEASURED 2026-11-30): si ya fallamos con ESTA credencial y
     // no toca reintentar, se devuelve el error guardado SIN llamar a la API
     // (antes se reintentaba en cada llamada => `invalid_grant` una y otra
     // vez y el daemon quemando CPU).  Si la credencial ha CAMBIADO (huella
@@ -440,7 +440,7 @@ pub fn status(state_dir: Option<&str>) -> Value {
         "credentials_fingerprint_sha16": fp,
         "token_cached": cached.is_some(),
         "token_expired": cached.map(|t| t.is_expired()).unwrap_or(true),
-        // MEDIDO (2026-11-30): el estado de la RENOVACIÓN (backoff y motivo),
+        // MEASURED (2026-11-30): el estado de la RENOVACIÓN (backoff y motivo),
         // para que el daemon no repita el intento a lo loco y se vea POR QUÉ
         // Drive no publica (y cuándo lo intentará de nuevo).
         "renovacion": estado_renovacion(state_dir),
@@ -452,7 +452,7 @@ pub fn status(state_dir: Option<&str>) -> Value {
 /// Pure-sync `oauth2` v5.0 HTTP adapter backed by MegaDaemon's hardened `ureq` agent (zero `tokio`/`reqwest` bloat).
 /// El cliente HTTP del crate `oauth2` (TLS incluido).
 ///
-/// MEDIDO (2026-12-01): pasa a ser `pub` porque el canje del código de
+/// MEASURED (2026-12-01): pasa a ser `pub` porque el canje del código de
 /// autorización (el flujo de la Web UI, `crate::credenciales`) lo necesita:
 /// el `oauth2` exige su propia función de transporte.
 pub fn ureq_oauth_http(request: oauth2::HttpRequest) -> Result<oauth2::HttpResponse, std::io::Error> {
@@ -662,7 +662,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // --- AUTORREPARACION DE DRIVE (MEDIDO 2026-11-30) ----------------------
+    // --- AUTORREPARACION DE DRIVE (MEASURED 2026-11-30) ----------------------
 
     #[test]
     fn el_backoff_crece_y_tiene_tope_de_una_hora() {
@@ -682,7 +682,7 @@ mod tests {
 
     #[test]
     fn con_la_misma_credencial_no_se_martillea_la_api() {
-        // MEDIDO (2026-11-30): antes, cada llamada reintentaba el POST /token
+        // MEASURED (2026-11-30): antes, cada llamada reintentaba el POST /token
         // y Google respondia `invalid_grant` una y otra vez (el daemon
         // quemaba CPU en eso).
         let f = FalloDeRenovacion {

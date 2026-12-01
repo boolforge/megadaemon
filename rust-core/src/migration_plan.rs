@@ -248,7 +248,7 @@ fn orden_base(reglas: &[Regla]) -> Vec<String> {
     });
     // El orden es de PAQUETES, no de ficheros: una app puede tener varias
     // reglas (datos, APK, .cls...) y el paquete aparece UNA vez.
-    // MEDIDO (2026-11-23): sin esta deduplicacion el orden era
+    // MEASURED (2026-11-23): sin esta deduplicacion el orden era
     // ["com.foo.bar","com.foo.bar","v3.1"] y la reordenacion que proponia la
     // IA se rechazaba con "1 paquetes por delante del orden base" (el mismo
     // paquete duplicado hacia que el orden real != el orden de la IA).

@@ -1,9 +1,9 @@
 # RE — DeepSeek-Reasonix (el "DeepSeek Code" que sí existe)
 
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**, con su
-ruta y su hash. Lo que no se pudo medir va marcado **NO MEDIDO**.
+ruta y su hash. Lo que no se pudo medir va marcado **NOT MEASURED**.
 
-## 0. PRIMERO, EL HALLAZGO MEDIDO: "DEEPSEEK CODE" NO EXISTE COMO AGENTE
+## 0. PRIMERO, EL HALLAZGO MEASURED: "DEEPSEEK CODE" NO EXISTE COMO AGENTE
 
 DeepSeek **no ha publicado un agente de código**. Lo oficial de DeepSeek es:
 
@@ -23,7 +23,7 @@ son agentes **de terceros**, medidos:
 | `QingJ01/DeepSeekCode` | 143 | TypeScript | MIT | 2026-05-10 | reimplementación sobre el código de Claude Code |
 
 ⇒ **Este documento es el RE de `esengine/DeepSeek-Reasonix`**, que es el que
-pide el encargo. Los otros dos quedan **NO MEDIDO** (menorBrain).
+pide el encargo. Los otros dos quedan **NOT MEASURED** (menorBrain).
 
 ## 1. Qué es
 
@@ -155,9 +155,9 @@ hemos hecho a mano con la cobertura del módulo Go).
 * **El binario compilado**: no se compiló en esta sesión (la JVM del import de
   Codex ocupaba la RAM y el root prohibió `cargo`; aquí el build es de Go y
   habría sido posible con `GOCACHE=/tmp/gocache-local`). ⇒ El RE de este
-  producto es **de fuente**, no de binario ⇒ **NO MEDIDO** a nivel de binario.
+  producto es **de fuente**, no de binario ⇒ **NOT MEASURED** a nivel de binario.
 * El **comportamiento en ejecución** de los 8 subsistemas de seguridad.
-* `lessweb/deepcode-cli` y `QingJ01/DeepSeekCode`: **NO MEDIDO**.
+* `lessweb/deepcode-cli` y `QingJ01/DeepSeekCode`: **NOT MEASURED**.
 
 ## 10. Cómo reproducir
 

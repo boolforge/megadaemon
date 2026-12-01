@@ -23,7 +23,7 @@ pub struct ContainerReport{
  pub is_64:bool,pub sections:Vec<SectionInfo>,pub pclntab_candidates:Vec<PclnCandidate>,
  /// Base de texto del modulo Go.
  ///
- /// MEDIDO 2026-11-23 (liblanguage_server.so de Antigravity, Go 1.28 RC02,
+ /// MEASURED 2026-11-23 (liblanguage_server.so de Antigravity, Go 1.28 RC02,
  /// layout 1.20, minLC=4): el `pcHeader.textStart` de una BIBLIOTECA
  /// compartida vale 0 (el linker no puede conocer la VA final), asi que la
  /// base hay que sacarla de `moduledata.text`, que el propio binario lleva
@@ -43,7 +43,7 @@ pub struct ContainerReport{
 
 /// ESTIMA la base de texto de un modulo Go a partir de las secciones.
 ///
-/// MEDIDO 2026-11-23 en el binario real de Antigravity: esta estimacion es
+/// MEASURED 2026-11-23 en el binario real de Antigravity: esta estimacion es
 /// **INCORRECTA** (da 0x4d06cb8 en vez de 0x4d0f0b0) porque `.text.hot` es
 /// una seccion de TAMANO 0 que va antes que `.text`.  Se conserva SOLO como
 /// respaldo cuando el binario no tiene `.go.module`; el valor bueno sale de

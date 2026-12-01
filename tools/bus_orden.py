@@ -12,7 +12,7 @@ Cadena:
                 -> el móvil sube la respuesta a Drive
                 -> este script la lee
 
-MEDIDO 2026-11-27: es la ÚNICA vía de mando viva cuando el quick tunnel de
+MEASURED 2026-11-27: es la ÚNICA vía de mando viva cuando el quick tunnel de
 Cloudflare está caído (el móvil sigue subiendo presencia y telemetría a Drive,
 pero `trycloudflare.com` no resuelve => no hay MCP ni HTTP).
 
@@ -159,7 +159,7 @@ def subir(tok: str, carpeta: str, nombre: str, contenido: bytes) -> str:
 def cartas_remotas(tok: str, carpeta: str, maximo: int = 12):
     """Lee las cartas más RECIENTES de Drive (de todos los nodos).
 
-    MEDIDO 2026-11-27: la carpeta del tablón tiene 200+ ficheros (el móvil
+    MEASURED 2026-11-27: la carpeta del tablón tiene 200+ ficheros (el móvil
     sube un journal nuevo cada ciclo) ⇒ descargarlos todos tardaba minutos.
     Se leen sólo los `maximo` más recientes por `modifiedTime`.
     """

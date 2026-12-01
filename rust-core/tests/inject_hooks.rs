@@ -8,7 +8,7 @@
 //! * la **llamada remota** (`dlopen` en el proceso objetivo) se construye con
 //!   los registros correctos.
 //!
-//! MEDIDO vs NO VERIFICADO: aquí no se puede **inyectar** de verdad (haría
+//! MEASURED vs NO VERIFICADO: aquí no se puede **inyectar** de verdad (haría
 //! falta un proceso ajeno y `ptrace` con permisos); lo que se comprueba aquí
 //! es la **construcción** de la llamada y el **comportamiento del dispatch**.
 //! La inyección real se verifica en el móvil (ver
@@ -113,7 +113,7 @@ fn el_inyector_resuelve_pids_y_nombres_desde_proc() {
 
 #[test]
 fn la_llamada_remota_se_construye_con_los_registros_correctos() {
-    // MEDIDO (2026-11-23): con `default()` el SP vale 0 y la comprobacion
+    // MEASURED (2026-11-23): con `default()` el SP vale 0 y la comprobacion
     // "la ruta va por debajo del SP" no puede cumplirse => test rojo por un
     // motivo artificial.  Aqui hay registros REALISTAS.
     let mut regs = inject::Registros::default();

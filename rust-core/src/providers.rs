@@ -22,7 +22,7 @@ pub const PROVIDERS_PATH: &str = "/data/user/0/com.agy/files/megadaemon/state/pr
 /// Ruta REAL del fichero de providers (donde viven las API keys BYOK).
 ///
 /// Se deriva del `state_dir` del daemon (una sola fuente de verdad).
-/// MEDIDO 2026-11-21: antes el fichero estaba SIEMPRE en el directorio
+/// MEASURED 2026-11-21: antes el fichero estaba SIEMPRE en el directorio
 /// privado de la app (`/data/user/0/com.agy/files/megadaemon/state/`), que
 /// en el móvil NO es la zona que se respalda => las claves BYOK del usuario
 /// quedaban FUERA del backup.  En el móvil ahora es
@@ -111,7 +111,7 @@ pub struct ChatResult {
     pub provider_trace: Vec<String>,
     /// Por qué terminó el proveedor (`stop`, `length`, `content_filter`...).
     ///
-    /// MEDIDO (2026-11-27): el dialecto Gemini **fijaba `finishReason: "STOP"`
+    /// MEASURED (2026-11-27): el dialecto Gemini **fijaba `finishReason: "STOP"`
     /// a pelo**, así que un provider que cortó la respuesta a media frase
     /// (por `max_tokens`, por filtro de contenido o por corte de stream) se
     /// anunciaba como "terminado con normalidad".  El cliente (Antigravity)
@@ -121,7 +121,7 @@ pub struct ChatResult {
     pub finish_reason: String,
     /// Tool calls ESTRUCTURADAS que pidió el proveedor.
     ///
-    /// MEDIDO (2026-11-26, móvil): antes sólo se conservaba
+    /// MEASURED (2026-11-26, móvil): antes sólo se conservaba
     /// `tools_used: Vec<String>` (los NOMBRES) ⇒ la tool call se perdía y el
     /// agente de Antigravity la mostraba como texto en vez de ejecutarla.
     /// Aquí viaja la llamada completa (id + nombre + argumentos) para poder
@@ -167,7 +167,7 @@ pub enum ProviderError {
     ///
     /// `retry_after` son los **segundos** que dice el proveedor que hay que
     /// esperar (cabecera `Retry-After`/`retry-after-ms`, o el texto del
-    /// cuerpo).  MEDIDO (2026-11-28): antes el `retry_after` **no viajaba**
+    /// cuerpo).  MEASURED (2026-11-28): antes el `retry_after` **no viajaba**
     /// en el error ⇒ el bucle de reintentos usaba un backoff fijo y
     /// reintentaba **antes de tiempo** (y el proveedor volvía a dar 429).
     Http {
@@ -214,7 +214,7 @@ impl ProviderError {
 
     /// Segundos que dice el proveedor que hay que esperar (patrón 5).
     ///
-    /// MEDIDO (2026-11-28): el dato **viaja en el tipo de error** (antes
+    /// MEASURED (2026-11-28): el dato **viaja en el tipo de error** (antes
     /// sólo se parseaba del texto en `quota_guard`, y el bucle de reintentos
     /// lo ignoraba).  `None` = el proveedor no dijo nada ⇒ backoff propio.
     pub fn retry_after(&self) -> Option<u64> {
@@ -303,7 +303,7 @@ impl std::fmt::Display for ProviderError {
                 provider,
                 status,
                 detail,
-                // MEDIDO: el `retry_after` NO se mete en el texto: el
+                // MEASURED: el `retry_after` NO se mete en el texto: el
                 // formato de `Display` lo asertan los tests y lo consume
                 // `quota_guard` (que lo parsea del texto).  Viaja en el
                 // campo estructurado y se lee con `retry_after()`.
@@ -338,7 +338,7 @@ pub fn redact_secret(text: &str, secret: &str) -> String {
     if s.is_empty() {
         return text.to_string();
     }
-    // MEDIDO (2026-11-28): primero se tapa el secreto CRUDO y luego el
+    // MEASURED (2026-11-28): primero se tapa el secreto CRUDO y luego el
     // "prefijo + secreto" (el proveedor devuelve la key con el prefijo
     // pegado: "Bearer sk-xxx", "sk-xxx", "ghp_xxx").  La versión anterior
     // sólo cubría "Bearer "/"Basic " ⇒ una key de OpenAI ("sk-...") se
@@ -525,7 +525,7 @@ pub fn parse_provider_reply(provider: &str, body: &str) -> Result<ParsedReply, P
 /// Construye la **cascada ordenada** de proveedores: el pedido primero y,
 /// detrás, los demás habilitados.
 ///
-/// MEDIDO (2026-11-27, CI 46073417966): `agent_coding.rs` delegaba aquí
+/// MEASURED (2026-11-27, CI 46073417966): `agent_coding.rs` delegaba aquí
 /// para que el motor de codificación y el chat del daemon usaran la MISMA
 /// cascada ("una sola fuente de verdad"), pero la función NO existía ⇒ E0425
 /// "cannot find function `build_candidates`".
@@ -600,7 +600,7 @@ fn candidato_valido(p: &ProviderEntry, es_pedido: bool, policy: &ChatPolicy) -> 
 
 /// Tool calls nativas de OpenAI a partir del nodo de un mensaje.
 ///
-/// MEDIDO (2026-11-27, CI 46073417966): `agent_coding.rs` delegaba aquí
+/// MEASURED (2026-11-27, CI 46073417966): `agent_coding.rs` delegaba aquí
 /// para que el motor de codificación y el chat del daemon interpretaran las
 /// `tool_calls` **exactamente igual** (paridad), pero la función NO existía
 /// ⇒ E0425 "cannot find function `parse_native_tool_calls`".
@@ -649,7 +649,7 @@ fn parse_tool_calls(node: Option<&Value>) -> Vec<ParsedToolCall> {
 
 /// Recupera del TEXTO las tool calls que el proveedor dejó ahí.
 ///
-/// MEDIDO (2026-11-26, móvil): MiniMax, cuando la petición **no** lleva
+/// MEASURED (2026-11-26, móvil): MiniMax, cuando la petición **no** lleva
 /// `tools`, no devuelve `tool_calls` estructuradas: deja la llamada dentro
 /// del texto con su propio protocolo.  Se han medido **dos** formas:
 ///
@@ -844,7 +844,7 @@ fn objeto_json_en_texto(s: &str) -> Option<(&str, usize)> {
 
 /// Quita los marcadores de tool call que el proveedor mete en el texto.
 ///
-/// MEDIDO (2026-11-26, móvil): MiniMax envuelve sus llamadas en tokens
+/// MEASURED (2026-11-26, móvil): MiniMax envuelve sus llamadas en tokens
 /// propios que llegan como `<]minimax[>[<tool_call>` con un U+200B
 /// (zero-width space) intercalado.  Se quitan primero todos los U+200B y
 /// después los marcadores planos.  Sólo se limpia cuando se ha detectado
@@ -908,7 +908,7 @@ pub fn parse_provider_error(provider: &str, status: u16, body: &str) -> Provider
 /// Como [`parse_provider_error`], pero **con** el `retry_after` de la
 /// cabecera `Retry-After` (que manda sobre el del cuerpo).
 ///
-/// MEDIDO (2026-11-28): la cabecera es la fuente **fiable** (el cuerpo es
+/// MEASURED (2026-11-28): la cabecera es la fuente **fiable** (el cuerpo es
 /// texto libre del proveedor); si no está, se usa el cuerpo.
 pub fn parse_provider_error_con_retry(
     provider: &str,
@@ -949,7 +949,7 @@ pub struct LlmResponse {
     pub body: String,
     /// Segundos de espera que pide el proveedor (cabecera `Retry-After`).
     ///
-    /// MEDIDO (2026-11-28): antes se tiraban las cabeceras ⇒ el
+    /// MEASURED (2026-11-28): antes se tiraban las cabeceras ⇒ el
     /// `retry_after` sólo se podía buscar en el cuerpo (y a veces no está).
     pub retry_after: Option<u64>,
 }
@@ -1029,7 +1029,7 @@ impl LlmTransport for UreqTransport {
                 }
                 r = r.header("anthropic-version", "2023-06-01");
             }
-            // MEDIDO (2026-11-28): la API NATIVA de Google (Gemini) NO
+            // MEASURED (2026-11-28): la API NATIVA de Google (Gemini) NO
             // acepta `Authorization: Bearer` para una API key: usa
             // `x-goog-api-key` (el endpoint OpenAI-compat sí usa Bearer).
             "goog_key" => {
@@ -1060,7 +1060,7 @@ impl LlmTransport for UreqTransport {
         };
         let status = resp.status().as_u16();
         // Patrón 5: la cabecera `Retry-After` (delta-seconds) o
-        // `retry-after-ms` (Anthropic).  MEDIDO (2026-11-28): antes las
+        // `retry-after-ms` (Anthropic).  MEASURED (2026-11-28): antes las
         // cabeceras se tiraban ⇒ el `retry_after` sólo se podía buscar en
         // el cuerpo del error (y a veces no está).
         let retry_after = resp
@@ -1146,7 +1146,7 @@ pub struct ChatDeps<'a> {
     pub backoff_ms: u64,
     /// La espera **entre reintentos** (patrón 5).
     ///
-    /// MEDIDO (2026-11-28): el bucle de reintentos espera lo que dice el
+    /// MEASURED (2026-11-28): el bucle de reintentos espera lo que dice el
     /// proveedor (`Retry-After`), pero la espera era un `thread::sleep`
     /// **clavado** ⇒ ningún test podía comprobar QUÉ se esperaba: los tests
     /// usan `backoff_ms = 0` y `espera_reintento` devuelve cero, así que el
@@ -1158,7 +1158,7 @@ pub struct ChatDeps<'a> {
     pub dormir: fn(Duration),
     /// El motor local (SEERE) **inyectado**.
     ///
-    /// MEDIDO (2026-11-27, CI 46073417966): el cuerpo de la cascada usaba
+    /// MEASURED (2026-11-27, CI 46073417966): el cuerpo de la cascada usaba
     /// `local.run(...)` pero `ChatDeps` NO tenía ningún campo `local` ⇒
     /// E0425 "cannot find value `local`".  La v16 quería el motor local
     /// inyectable (para que la suite fuese offline y determinista): por
@@ -1169,7 +1169,7 @@ pub struct ChatDeps<'a> {
 
 /// Motor local por defecto (SEERE v12 offline).
 ///
-/// MEDIDO: `SeereLocal` es una estructura unitaria (sin campos) ⇒ se puede
+/// MEASURED: `SeereLocal` es una estructura unitaria (sin campos) ⇒ se puede
 /// compartir como `static` sin coste.
 pub static SEERE_LOCAL: SeereLocal = SeereLocal;
 
@@ -1197,7 +1197,7 @@ impl<'a> ChatDeps<'a> {
 
     /// Sustituye la **espera** entre reintentos (patrón 5).
     ///
-    /// MEDIDO (2026-11-28): sin este hook el "el bucle espera lo que dice el
+    /// MEASURED (2026-11-28): sin este hook el "el bucle espera lo que dice el
     /// proveedor" era indemostrable (la espera era un `thread::sleep`).
     /// El test pasa una función que **apunta** las esperas y no duerme.
     pub fn with_dormir(mut self, dormir: fn(Duration)) -> Self {
@@ -1330,7 +1330,7 @@ pub fn record_daily_spend(
 
 /// **Libro de gasto por proveedor** (persistente).
 ///
-/// MEDIDO (2026-11-23): el gasto se llevaba sólo en memoria (el
+/// MEASURED (2026-11-23): el gasto se llevaba sólo en memoria (el
 /// `DailyBudgetState`), así que al reiniciar se perdía y no había
 /// desglose por proveedor: la UI no podía decir «MiniMax: 0,42 USD, 8
 /// llamadas» ni «Google: ...».  El usuario lo pidió explícitamente.
@@ -1700,7 +1700,7 @@ pub fn load_vault() -> ProviderVault {
                 // fichero, perdiendo TODAS las API keys del usuario.
                 // Ahora se hace una copia .corrupt-<ts> y se avisa.
                 //
-                // MEDIDO (2026-11-23, auditoría de calidad): la copia se
+                // MEASURED (2026-11-23, auditoría de calidad): la copia se
                 // escribía con `fs::write` (modo del umask: 0644) ⇒ una
                 // copia de TODAS las API keys del usuario legible por
                 // cualquiera, y el error se callaba con `let _ =`.
@@ -1734,7 +1734,7 @@ fn ts_now() -> u64 {
 
 /// Escribe la bóveda de proveedores en `path` (CREANDO su directorio).
 ///
-/// MEDIDO 2026-11-23 (CI rojo, `audit_scout_seere::s14`): el DIRECTORIO de la
+/// MEASURED 2026-11-23 (CI rojo, `audit_scout_seere::s14`): el DIRECTORIO de la
 /// bóveda NO se creaba antes de escribir el fichero.  `save_vault` lo hacía
 /// "a lo best-effort" (`let _ = fs::create_dir_all(parent)`) y se TRAGABA el
 /// error: el `fs::write` siguiente fallaba con "No such file or directory",
@@ -1762,7 +1762,7 @@ pub fn save_vault_at(path: &str, vault: &ProviderVault) -> Result<(), String> {
     // Escritura ATÓMICA y con permisos 0600 (la bóveda tiene TODAS las API
     // keys del usuario): tmp + rename, sin instants en 0644.
     //
-    // MEDIDO (2026-11-23): el merge con la rama de Antigravity se llevó esta
+    // MEASURED (2026-11-23): el merge con la rama de Antigravity se llevó esta
     // cola (que el merge de la auditoria habia traido) => `save_vault_at`
     // devolvia () y no escribia NADA.
     crate::util_fs::write_atomic(std::path::Path::new(path), text.as_bytes(), 0o600)
@@ -1776,7 +1776,7 @@ pub fn save_vault(vault: &ProviderVault) -> Result<(), String> {
 
 /// Valida el **id** de un proveedor.
 ///
-/// MEDIDO (2026-11-27, CI 46073417966): la ruta de "crear un proveedor
+/// MEASURED (2026-11-27, CI 46073417966): la ruta de "crear un proveedor
 /// personalizado" (`update_provider` con un id que no existe en el vault)
 /// llamaba a `validate_provider_id()`, que **no existía** ⇒ E0425 "cannot
 /// find function".
@@ -1923,7 +1923,7 @@ pub fn update_provider(
         Some(ep) if !ep.trim().is_empty() => Some(validar_endpoint(ep)?),
         _ => None,
     };
-    // MEDIDO (2026-11-27, CI 46073417966): el cuerpo usaba `nuevo_modelo`
+    // MEASURED (2026-11-27, CI 46073417966): el cuerpo usaba `nuevo_modelo`
     // pero el parámetro se llama `model` ⇒ E0425 "cannot find value
     // `nuevo_modelo`".  Se define aquí, con la MISMA validación de modelo
     // retirado que hay justo debajo (se reutiliza el valor ya validado).
@@ -2168,7 +2168,7 @@ pub fn call_openai_http(
 
 /// System prompt por defecto del daemon (cuando el cliente no manda uno).
 ///
-/// MEDIDO 2026-11-28: es `pub` porque el gateway tiene que **replicarlo**
+/// MEASURED 2026-11-28: es `pub` porque el gateway tiene que **replicarlo**
 /// cuando monta la conversación completa (el proveedor usa el `messages`
 /// que le pasan, y no el `system` por defecto si le llega la conversación
 /// ya montada).
@@ -2177,12 +2177,12 @@ pub fn default_re_system_prompt() -> &'static str {
 }
 
 // ---------------------------------------------------------------------------
-// PRESUPUESTO DE PROMPT (MEDIDO 2026-11-27)
+// PRESUPUESTO DE PROMPT (MEASURED 2026-11-27)
 // ---------------------------------------------------------------------------
 
 /// Presupuesto de caracteres del prompt que sale hacia un proveedor.
 ///
-/// MEDIDO (captura del móvil, 2026-11-27): `pollinations-free` (API clásica,
+/// MEASURED (captura del móvil, 2026-11-27): `pollinations-free` (API clásica,
 /// sin key) acepta **16.000 caracteres** contando mensajes y tools; a partir
 /// de ahí responde HTTP 413 con "Prompt too long for the free Classic API".
 /// El prompt que sale hacia el proveedor es la conversación de Antigravity
@@ -2193,7 +2193,7 @@ pub fn default_re_system_prompt() -> &'static str {
 /// el proveedor cuenta aparte.  Se puede mover con `MD_PROMPT_MAX_CHARS`.
 pub const PROMPT_MAX_CHARS: usize = 12_000;
 
-/// Límite de caracteres del proveedor **MÁS ESTRICTO** (MEDIDO 2026-11-27).
+/// Límite de caracteres del proveedor **MÁS ESTRICTO** (MEASURED 2026-11-27).
 ///
 /// `pollinations-free` (API clásica, sin key) acepta 16.000 caracteres
 /// contando mensajes y tools; a partir de ahí responde HTTP 413 "Prompt too
@@ -2224,7 +2224,7 @@ pub fn prompt_max_chars() -> usize {
 ///
 /// Aplica el presupuesto de prompt al **conjunto** de mensajes.
 ///
-/// MEDIDO (2026-11-27): el proveedor `pollinations-free` cuenta "mensajes y
+/// MEASURED (2026-11-27): el proveedor `pollinations-free` cuenta "mensajes y
 /// tools" ⇒ el presupuesto se aplica a la SUMA de todos los mensajes, no
 /// sólo al último.  Con el bucle de herramientas (varios turnos
 /// `assistant`/`tool`) el último mensaje es una respuesta corta y el peso
@@ -2308,7 +2308,7 @@ pub fn recortar_mensajes(
 /// Recorta las **herramientas** para que el total (mensajes + tools) quepa
 /// en el presupuesto del proveedor.
 ///
-/// MEDIDO (2026-11-28, móvil): `pollinations-free` cuenta "mensajes y tools"
+/// MEASURED (2026-11-28, móvil): `pollinations-free` cuenta "mensajes y tools"
 /// contra 16.000 caracteres.  El recorte de MENSAJES ya existía, pero las
 /// **tools nunca se recortaban**: el language server de Antigravity manda 18
 /// `functionDeclarations` (decenas de KB) ⇒ el total se pasaba del límite
@@ -2348,7 +2348,7 @@ pub fn recortar_tools(tools: &[Value], max_chars: usize) -> (Vec<Value>, usize) 
     if out.is_empty() {
         if let Some(first) = tools.first() {
             let mut t = first.clone();
-            // MEDIDO (2026-11-28, test): la descripción de una tool OpenAI
+            // MEASURED (2026-11-28, test): la descripción de una tool OpenAI
             // NO está en la raíz sino dentro de `function` ⇒ el recorte
             // anterior no recortaba NADA y la tool seguía pesando 50 KB.
             let dentro_de_function = t.get("function").is_some();
@@ -2606,7 +2606,7 @@ pub fn execute_chat_with(
 
 /// Núcleo de la cascada CON **herramientas** y CON **conversación ya montada**.
 ///
-/// MEDIDO (2026-11-26, móvil): el language server de Antigravity manda sus
+/// MEASURED (2026-11-26, móvil): el language server de Antigravity manda sus
 /// `functionDeclarations` (18 herramientas) y espera recibir `functionCall`.
 /// El proveedor, en cambio, sólo devuelve tool calls si la petición lleva
 /// `tools`: sin ese campo el modelo responde con su protocolo de TEXTO
@@ -2618,7 +2618,7 @@ pub fn execute_chat_with(
 ///   se usa tal cual (⇒ el bucle de herramientas conserva el
 ///   `assistant.tool_calls` y el `role:"tool"` con el resultado).
 // ==================================================================
-// GEMINI NATIVO (MEDIDO 2026-11-28, móvil)
+// GEMINI NATIVO (MEASURED 2026-11-28, móvil)
 // ==================================================================
 //
 // `google-ai-studio` con el endpoint **OpenAI-compat**
@@ -2696,7 +2696,7 @@ pub fn tools_openai_a_gemini(tools: &[Value]) -> Value {
 // El dialecto de Anthropic (patrón 5(c): `tool_formatter_type` POR MODELO)
 // ─────────────────────────────────────────────────────────────────────────────
 //
-// MEDIDO (2026-11-28): el catálogo (`model_catalog::ToolFormatter`) declara
+// MEASURED (2026-11-28): el catálogo (`model_catalog::ToolFormatter`) declara
 // `AnthropicTools` para `api.anthropic.com` y el catálogo de proveedores
 // tiene a Anthropic como proveedor de primera clase
 // (`provider_catalog.rs`, endpoint `https://api.anthropic.com/v1/messages`,
@@ -3388,7 +3388,7 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
 
 /// Parsea la respuesta **nativa** de Gemini (`candidates[0].content.parts`).
 ///
-/// MEDIDO (2026-11-28): el endpoint OpenAI-compat devuelve `choices`; el
+/// MEASURED (2026-11-28): el endpoint OpenAI-compat devuelve `choices`; el
 /// nativo devuelve `candidates` ⇒ sin esta rama la respuesta nativa se
 /// leería como vacía.
 pub fn parse_gemini_nativo(provider: &str, body: &str) -> Result<ParsedReply, ProviderError> {
@@ -3502,7 +3502,7 @@ pub fn execute_chat_con_tools_with(
 ) -> ChatResult {
     let t0 = Instant::now();
     let vault = deps.vault;
-    // MEDIDO (2026-11-27, CI 46073417966): el cuerpo usaba `req.prompt` y
+    // MEASURED (2026-11-27, CI 46073417966): el cuerpo usaba `req.prompt` y
     // `req.attachment_path` pero la función recibe los parámetros SUELTOS
     // (la v16 los partió) ⇒ E0425 "cannot find value `req`".  Se reconstruye
     // la petición aquí: es la MISMA información, con los mismos valores.
@@ -3629,7 +3629,7 @@ pub fn execute_chat_con_tools_with(
         max_tokens.min(MAX_TOKENS_CAP)
     };
 
-    // MEDIDO (2026-11-27): la cascada se construye con `build_candidates`,
+    // MEASURED (2026-11-27): la cascada se construye con `build_candidates`,
     // la MISMA función que usa el motor de codificación (`agent_coding`) ⇒
     // una sola fuente de verdad: no pueden divergir.  Antes esta cascada
     // estaba escrita aquí a mano (copia) y el motor de codificación tenía
@@ -3675,7 +3675,7 @@ pub fn execute_chat_con_tools_with(
         // la cascada salta al siguiente.  Antes se gastaba la llamada
         // (y el 429 no se registraba nunca, así que nadie se pausaba).
         if (deps.quota_paused)(&p.id) {
-            // MEDIDO (2026-11-28, móvil): "cuota en pausa" a secas no decía
+            // MEASURED (2026-11-28, móvil): "cuota en pausa" a secas no decía
             // ni POR QUÉ ni HASTA CUÁNDO ⇒ el jefe veía 5 proveedores
             // quemados sin información accionable.  Ahora se dice el motivo
             // (el que devolvió el proveedor) y el tiempo que falta.
@@ -3714,7 +3714,7 @@ pub fn execute_chat_con_tools_with(
             }
         };
 
-        // Patrón 5(c) (MEDIDO 2026-11-28, `model_catalog`): el
+        // Patrón 5(c) (MEASURED 2026-11-28, `model_catalog`): el
         // FORMATEADOR de tools depende del MODELO y de la API que habla,
         // no es global.  Un motor que no entiende tools estructuradas
         // (los offline) las recibe como TEXTO en el prompt: si no, se
@@ -3740,7 +3740,7 @@ pub fn execute_chat_con_tools_with(
                 sys_prompt.to_string()
             };
 
-        // MEDIDO (2026-11-26, móvil): la conversación puede venir YA montada
+        // MEASURED (2026-11-26, móvil): la conversación puede venir YA montada
         // (bucle de herramientas: `assistant.tool_calls` + `role:"tool"` con
         // el resultado).  Si no, se usa la pareja sistema/usuario de siempre.
         let msgs: Vec<Value> = match mensajes {
@@ -3750,7 +3750,7 @@ pub fn execute_chat_con_tools_with(
                 json!({"role": "user", "content": enriched_prompt}),
             ],
         };
-        // MEDIDO 2026-11-27 (captura del móvil): el proveedor `pollinations-free`
+        // MEASURED 2026-11-27 (captura del móvil): el proveedor `pollinations-free`
         // (API clásica, sin key) acepta **16.000 caracteres** contando
         // mensajes y tools; a partir de ahí responde HTTP 413 "Prompt too
         // long".  El prompt que sale hacia el proveedor es la conversación de
@@ -3759,7 +3759,7 @@ pub fn execute_chat_con_tools_with(
         // mensajes (el proveedor los cuenta TODOS) y deja sitio para las
         // tools, que también cuenta.
         let presupuesto = prompt_max_chars();
-        // MEDIDO (2026-11-28, móvil): las TOOLS también las cuenta el
+        // MEASURED (2026-11-28, móvil): las TOOLS también las cuenta el
         // proveedor ("mensajes y tools" contra 16.000) y NO se recortaban =>
         // con las 18 `functionDeclarations` del LS de Antigravity el total se
         // pasaba del límite y `pollinations-free` respondía HTTP 413.  Ahora
@@ -3788,7 +3788,7 @@ pub fn execute_chat_con_tools_with(
                 tools_quitadas, presupuesto
             ));
         }
-        // MEDIDO (2026-11-28): Google AI Studio con el endpoint
+        // MEASURED (2026-11-28): Google AI Studio con el endpoint
         // OpenAI-compat devolvía HTTP 400 por la ESTRUCTURA de la
         // conversación ("function call turn comes immediately after a user
         // turn").  Con el endpoint NATIVO la estructura la pone
@@ -3849,7 +3849,7 @@ pub fn execute_chat_con_tools_with(
             });
             // Las herramientas SÓLO se mandan si las pidió el cliente: sin
             // `tools` el proveedor responde con su protocolo de TEXTO en vez de
-            // con `tool_calls` (MEDIDO 2026-11-26, móvil, contra MiniMax).
+            // con `tool_calls` (MEASURED 2026-11-26, móvil, contra MiniMax).
             if !tools_a_enviar.is_empty() && fmt_tools != crate::model_catalog::ToolFormatter::Texto
             {
                 payload["tools"] = json!(tools_a_enviar);
@@ -3870,7 +3870,7 @@ pub fn execute_chat_con_tools_with(
                 body: payload,
             }
         };
-        // MEDIDO 2026-11-27: la traza decía QUIÉN respondió pero no a qué
+        // MEASURED 2026-11-27: la traza decía QUIÉN respondió pero no a qué
         // endpoint ni con qué forma de payload.  Con el 400 de google-ai-studio
         // ("function call turn comes immediately after a user turn") no había
         // forma de saber qué se había enviado de verdad.  Ahora la traza dice
@@ -3947,7 +3947,7 @@ pub fn execute_chat_con_tools_with(
                             for tc in &parsed.tool_calls {
                                 tools_used.push(format!("provider_tool:{}", tc.name));
                             }
-                            // MEDIDO (2026-11-26, móvil): hay proveedores
+                            // MEASURED (2026-11-26, móvil): hay proveedores
                             // (MiniMax) que, cuando NO reciben `tools`,
                             // dejan la llamada DENTRO del texto con su
                             // propio protocolo (`<invoke name="…">`).
@@ -3990,7 +3990,7 @@ pub fn execute_chat_con_tools_with(
                                 vendor: p.vendor.clone(),
                                 latency_ms: (t0.elapsed().as_secs_f64() * 1000.0).round(),
                                 tokens_used: parsed.tokens_used,
-                                // MEDIDO (2026-11-27, CI 46073417966): faltan
+                                // MEASURED (2026-11-27, CI 46073417966): faltan
                                 // los dos campos que el proveedor parsea
                                 // (E0063).  Aqui SÍ se sabe el
                                 // desglose: son los tokens que ya se usaron
@@ -4173,7 +4173,7 @@ mod recorte_tools_tests {
 
     #[test]
     fn las_tools_que_no_caben_se_recortan() {
-        // MEDIDO (2026-11-28): el LS de Antigravity manda 18
+        // MEASURED (2026-11-28): el LS de Antigravity manda 18
         // `functionDeclarations` (decenas de KB) y el proveedor cuenta
         // "mensajes y tools" contra 16.000 => HTTP 413.
         let tools: Vec<Value> = (0..18).map(|i| tool(&format!("t{}", i), 2_000)).collect();
@@ -4282,7 +4282,7 @@ mod gemini_nativo_tests {
 
     #[test]
     fn el_endpoint_de_google_es_gemini_nativo() {
-        // MEDIDO (2026-11-28): el endpoint OpenAI-compat daba HTTP 400
+        // MEASURED (2026-11-28): el endpoint OpenAI-compat daba HTTP 400
         // ("function call turn comes immediately after a user turn").
         let compat = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
         assert!(es_gemini_nativo(compat));
@@ -4321,7 +4321,7 @@ mod gemini_nativo_tests {
 
     #[test]
     fn las_llamadas_paralelas_van_en_un_solo_turno() {
-        // MEDIDO (2026-11-28): Gemini NO admite dos turnos de usuario
+        // MEASURED (2026-11-28): Gemini NO admite dos turnos de usuario
         // seguidos ⇒ las respuestas paralelas se funden en un turno.
         let msgs = vec![
             json!({"role": "user", "content": "lee dos archivos"}),
@@ -4410,7 +4410,7 @@ mod gemini_nativo_tests {
 
     #[test]
     fn la_respuesta_nativa_se_parsea() {
-        // MEDIDO (2026-11-28): la API nativa devuelve `candidates`, no
+        // MEASURED (2026-11-28): la API nativa devuelve `candidates`, no
         // `choices` ⇒ sin esta rama la respuesta se leía vacía.
         let body = r#"{
             "candidates": [{
@@ -4454,7 +4454,7 @@ mod gemini_nativo_tests {
 mod presupuesto_tests {
     use super::*;
 
-    // MEDIDO 2026-11-27 (captura del movil): el proveedor `pollinations-free`
+    // MEASURED 2026-11-27 (captura del movil): el proveedor `pollinations-free`
     // acepta 16.000 caracteres y a partir de ahi responde HTTP 413 "Prompt too
     // long for the free Classic API".  El prompt que sale hacia el proveedor
     // es la conversacion de Antigravity APLANADA, asi que una sesion larga lo

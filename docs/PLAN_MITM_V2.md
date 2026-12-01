@@ -7,13 +7,13 @@
 > eficiencia en todo ello, incluyendo database**"*.
 >
 > Regla del repo: toda cifra es **MEDIDA** y lleva `fichero:línea`; lo que no
-> se ha medido va marcado como **NO MEDIDO**.
+> se ha medido va marcado como **NOT MEASURED**.
 
 ---
 
-## §0. Qué hay hoy (MEDIDO)
+## §0. Qué hay hoy (MEASURED)
 
-El trabajo de `md-mitm` **ya está integrado**. MEDIDO:
+El trabajo de `md-mitm` **ya está integrado**. MEASURED:
 `git log origin/main..rama/mitm-proxy-2026-11-23` ⇒ **0 commits** ⇒ la rama
 está **íntegramente contenida** en `main` (el worktree `md-mitm` sólo tenía el
 índice desincronizado: ruido, no trabajo perdido).
@@ -35,7 +35,7 @@ Acciones exposed (`mcp_ext.rs`): `activar` · `desactivar` · `capturar` · `est
 
 ## §1. Auditoría: recreado / no recreado / recreado CON DEFECTOS
 
-**Recreado y correcto** (MEDIDO): el diseño del MITM (replicar sin tocar la
+**Recreado y correcto** (MEASURED): el diseño del MITM (replicar sin tocar la
 original · DB servida con `mount --bind` · re-merge al desactivar · publicación
 atómica con temporal + `rename` · `busy_timeout` en la DB de Antigravity ·
 WAL en la servida · estado 0600).
@@ -57,7 +57,7 @@ WAL en la servida · estado 0600).
 
 **Recreado con defectos medidos** (§2).
 
-## §2. Los 9 defectos MEDIDOS (fichero:línea)
+## §2. Los 9 defectos MEASURED (fichero:línea)
 
 | # | Ubicación | Defecto | Tipo |
 |---|---|---|---|
@@ -79,7 +79,7 @@ WAL en la servida · estado 0600).
 `abrir_db_propia` pasa a `busy_timeout(2000)` + `journal_mode=WAL` +
 `synchronous=NORMAL` + `foreign_keys=ON` **por `pragma_update`** (en
 `execute_batch`, `PRAGMA foreign_keys` es *no-op* dentro de transacción ⇒ hoy
-puede no estar activo: **NO MEDIDO en el móvil**, se fija por construcción).
+puede no estar activo: **NOT MEASURED en el móvil**, se fija por construcción).
 
 **F1.2 · Réplica sin N+1 y con métricas certainas.**
 Una sola consulta (`SELECT id FROM conversaciones`) → `HashSet` en memoria ⇒
@@ -119,8 +119,8 @@ tamaño del WAL, nº de huérfanos, divergencia servida↔original).
 
 - **Correctitud**: tests nuevos en `sqlite_mitm.rs` (ya hay 8; el banco es
   `cargo test --lib sqlite_mitm`).
-- **Eficiencia**: nº de consultas SQL por captura (MEDIDO: hoy N+1 → 2) y
-  filas leídas (MEDIDO: hoy N → cambios).
+- **Eficiencia**: nº de consultas SQL por captura (MEASURED: hoy N+1 → 2) y
+  filas leídas (MEASURED: hoy N → cambios).
 - **Robustez**: la DB propia abre con `busy_timeout` y dos escritores no se
   bloquean (test con dos conexiones).
 - **Fidelidad**: la DB servida tiene el **mismo** `PRAGMA table_info` que la

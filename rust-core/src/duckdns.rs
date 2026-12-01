@@ -34,7 +34,7 @@ pub const DUCKDNS_UPDATE_URL: &str = "https://www.duckdns.org/update";
 
 /// Fichero LEGADO del token (0600). NUNCA en el repo.
 ///
-/// MEDIDO (2026-11-23): `/data/local/tmp` es VOLÁTIL en Android ⇒ el token
+/// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL en Android ⇒ el token
 /// de DuckDNS se perdía en cada reinicio.  Ahora el fichero por defecto
 /// está en el state dir canónico (persistente en el móvil) y el legado sólo
 /// se usa como alternativa de lectura.
@@ -119,7 +119,7 @@ pub fn domain_from_instance(instance_json: &str) -> Option<String> {
 
 /// ¿Este dominio es el **CANÓNICO**?
 ///
-/// MEDIDO (2026-11-21): el canónico `mdtmfnc.duckdns.org` apuntaba a
+/// MEASURED (2026-11-21): el canónico `mdtmfnc.duckdns.org` apuntaba a
 /// `47.253.152.120` = la IP pública del **sandbox** (NAT del datacenter), no
 /// la del PC de casa => el relay, que vive en el PC, era inalcanzable.  La
 /// causa: `duckdns.org/update` se había llamado desde el sandbox, y ese

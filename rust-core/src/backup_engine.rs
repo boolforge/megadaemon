@@ -772,7 +772,7 @@ pub fn capture(
     hasher
         .write_all(&crate::backup_crypto::encode_container_header(&provisional))
         .map_err(|e| format!("error escribiendo la cabecera: {e}"))?;
-    // MEDIDO 2026-11-22: el hash del payload se calcula SOLO sobre los
+    // MEASURED 2026-11-22: el hash del payload se calcula SOLO sobre los
     // marcos (como hace `verify`), no sobre la cabecera + payload.
     hasher.reset_hash();
 
@@ -932,7 +932,7 @@ impl<W: Write> HashingWriter<W> {
     }
     /// Reinicia el hash (el hash del payload NO debe incluir la cabecera).
     ///
-    /// MEDIDO 2026-11-22 (bug REAL): `capture` escribia la cabecera y el
+    /// MEASURED 2026-11-22 (bug REAL): `capture` escribia la cabecera y el
     /// payload por el mismo `HashingWriter`, asi que `payload_sha256` era el
     /// hash de **cabecera + payload**, mientras que `verify` hashea **solo el
     /// payload** => `payload_ok=false` siempre.
@@ -1243,7 +1243,7 @@ fn read_payload(
                 }
                 let len = u32::from_le_bytes(len_buf) as usize;
                 let mut frame = vec![0u8; 4 + 32 + len + 32];
-                // MEDIDO 2026-11-22 (CAUSA RAIZ de los 4 tests rojos del
+                // MEASURED 2026-11-22 (CAUSA RAIZ de los 4 tests rojos del
                 // motor de backup): la longitud del trozo se leia en
                 // `len_buf` pero NUNCA se copiaba al frame => los 4 primeros
                 // bytes del marco quedaban a CERO => `open_chunk` calculaba
@@ -1857,7 +1857,7 @@ mod tests {
     use super::*;
 
     /// Monta un árbol de dispositivo falso.
-    /// MEDIDO 2026-11-22 (CAUSA RAIZ de 5 tests rojos): `fake_device()`
+    /// MEASURED 2026-11-22 (CAUSA RAIZ de 5 tests rojos): `fake_device()`
     /// usaba SIEMPRE el mismo directorio (`md-eng-<pid>`), asi que los tests
     /// se pisaban entre si: el que corria en paralelo BORRABA el arbol del
     /// otro (`remove_dir_all`) y el test de corrupcion alteraba el
@@ -1924,7 +1924,7 @@ mod tests {
         let mut pol = BackupPolicy::default();
         pol.include_packages = vec!["com.foo".to_string()];
         let p = plan(root.to_str().unwrap(), &pol);
-        // MEDIDO 2026-11-22: el aserto original exigia que TODAS las entradas
+        // MEASURED 2026-11-22: el aserto original exigia que TODAS las entradas
         // fueran de "com.foo", pero el diseno es listar tambien las de otros
         // paquetes marcadas como NO incluidas (razon NOT_WHITELISTED).
         assert!(p
@@ -2016,7 +2016,7 @@ mod tests {
         data[pos] ^= 0xff;
         std::fs::write(&out, &data).unwrap();
 
-        // MEDIDO 2026-11-22: al corromper un byte del ETIQUETA del ultimo
+        // MEASURED 2026-11-22: al corromper un byte del ETIQUETA del ultimo
         // marco, el AEAD lo rechaza y `verify` devuelve Err (no un informe
         // con ok=false).  Las dos formas son "la corrupcion se detecta".
         match verify(out.to_str().unwrap(), Some("k")) {

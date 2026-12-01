@@ -42,7 +42,7 @@ pub const DEFAULT_TOKEN_PATH: &str = "/data/user/0/com.agy/files/megadaemon/stat
 
 /// Ruta del token en el state dir **canónico** (persistente en el móvil).
 ///
-/// MEDIDO (2026-11-23): el token vivía en el directorio de la app; el
+/// MEASURED (2026-11-23): el token vivía en el directorio de la app; el
 /// state dir canónico (en el móvil `/data/adb/megadaemon/state`) es la ruta
 /// persistente que usa el resto del daemon.  La ruta antigua se conserva
 /// como alternativa de lectura.
@@ -214,7 +214,7 @@ impl UreqClient {
     /// Lee el token del fichero (trim).  Si no hay fichero, se sigue **sin
     /// credencial** (las rutas públicas de la API no la necesitan).
     fn token(&self) -> Option<String> {
-        // MEDIDO (2026-11-23): el token vivía en el directorio de la app
+        // MEASURED (2026-11-23): el token vivía en el directorio de la app
         // (volátil en cuanto el daemon se muda al prefijo persistente).  Se
         // prueban la ruta indicada, la canónica y la heredada.
         for p in token_candidates(&self.token_path) {

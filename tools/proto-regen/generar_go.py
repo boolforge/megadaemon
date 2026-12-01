@@ -94,7 +94,7 @@ IMPORT_DESCRIPTOR_BUILTIN = 'import "google/protobuf/descriptor.proto";'
 def preparar_arbol_go(protos_dir, dest):
     """Copia el arbol de .proto y adapts las extensiones proto3.
 
-    MEDIDO: hay 107 extensiones declaradas en ficheros proto3 cuyo
+    MEASURED: hay 107 extensiones declaradas en ficheros proto3 cuyo
     `extendee` es `proto2.XxxOptions` (el descriptor proto2 interno de
     Google).  `protoc` las acepta, pero `protoc-gen-go` (el publico) exige
     que en proto3 solo se extiendan mensajes de opciones de

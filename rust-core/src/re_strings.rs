@@ -285,7 +285,7 @@ pub fn collect_symbols(data: &[u8]) -> Vec<SymbolHit> {
 
 // ---------------------------------------------------------------- tests
 //
-// MEDIDO (2026-11-28): este módulo tenía 284 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): este módulo tenía 284 líneas y **CERO** tests (uno de
 // los 45 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Los extractores son puros (sobre un slice de bytes) => se testean OFFLINE.
 

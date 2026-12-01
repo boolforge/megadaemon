@@ -92,7 +92,7 @@ fn run_export(a:&[String])->Result<(),String>{
  let analysis=parse_go118_plus(&bytes,opt).map_err(|e|e.to_string())?;
  // COMPROBACION CRUZADA: la base de texto tiene que encajar con el
  // `moduledata` del binario (minpc = base+entryoff[0], maxpc = base+fin de
- // la ultima).  MEDIDO 2026-11-23: con la estimacion por secciones estas dos
+ // la ultima).  MEASURED 2026-11-23: con la estimacion por secciones estas dos
  // comprobaciones FALLAN (desplazamiento de 0x83F8 bytes) => sin esta
  // comprobacion, el export sale con direcciones equivocadas y nadie se
  // entera hasta que el pseudocodigo no cuadra con el nombre.

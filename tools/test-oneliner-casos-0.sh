@@ -8,7 +8,7 @@
 # laboratorio falso y se comprueba el EFECTO real.
 #
 # Estos 10 son el mínimo histórico (no se quitan: son la regresión de los
-# bugs que se vieron en el SM-G998B, MEDIDO 2026-11-27).
+# bugs que se vieron en el SM-G998B, MEASURED 2026-11-27).
 # =============================================================================
 
 # --- 1) instalación limpia --------------------------------------------------
@@ -163,7 +163,7 @@ caso_base_10_prefijo_0700_root() {
 }
 
 # --- 11) LOS 4 BUGS DEL INSTALADOR QUE VIERON EN EL MÓVIL ------------------
-# MEDIDO 2026-11-27 (SM-G998B).  Aquí se comprueban por EFECTO, no por texto.
+# MEASURED 2026-11-27 (SM-G998B).  Aquí se comprueban por EFECTO, no por texto.
 caso_base_11_los_4_bugs_del_movil() {
   # (a) "sh: 1226: autoreparar: not found": la función se llamaba sin paréntesis.
   #     Se provoca el camino que la invoca (túnel caído) y se comprueba que
@@ -223,7 +223,7 @@ caso_base_11_los_4_bugs_del_movil() {
 }
 
 # =============================================================================
-# ESCENARIOS DEL BLOQUE PID-FILES (MEDIDO 2026-11-28, móvil Samsung+Magisk)
+# ESCENARIOS DEL BLOQUE PID-FILES (MEASURED 2026-11-28, móvil Samsung+Magisk)
 #
 # El "pastel" del móvil (vivos: supervisor=4 watchdog=4 cloudflared=5,
 # daemons=6, load1=58) lo causaba el GUARDIÁN: decidía si el supervisor
@@ -297,7 +297,7 @@ caso_pf_01_cmdline_ilegible_no_relanza() {
 }
 
 # --- 2) el supervisor VIVO (por su fichero de PID) no se relanza ----------
-# Éste es el caso MEDIDO en el móvil: el supervisor estaba vivo, pero su
+# Éste es el caso MEASURED en el móvil: el supervisor estaba vivo, pero su
 # cmdline no se podía leer, y el guardian lo relanzaba por detrás.
 caso_pf_02_pid_vivo_no_relanza() {
     preparar_lab
@@ -402,7 +402,7 @@ caso_pf_05_bloques_identicos() {
     fi
 }
 
-# --- 7) el barrido NO forkea un `tr` por PID (MEDIDO 2026-11-30, movil) ----
+# --- 7) el barrido NO forkea un `tr` por PID (MEASURED 2026-11-30, movil) ----
 # En el movil, el barrido leia el cmdline de LOS 849 procesos con un `tr` POR
 # CADA UNO, y lo hacian 4 scripts del stack cada 60 s => el movil se ahogaba
 # (load1=26, dos `tr` con 3 h de CPU cada uno) y el daemon no arrancaba.

@@ -4,8 +4,8 @@
 > Pedido del jefe: *"podrías mejorar todo y hacerlo software nativo ultrapotenciado y ultra
 > optimizado con la mejor reutilización de código posible? integrando dónde sea más conveniente"*.
 
-Todo lo que sigue está **MEDIDO** en el repo en esta fecha (fichero:línea) o marcado como
-NO MEDIDO. Nada de lo que aquí se afirma procede de suposiciones.
+Todo lo que sigue está **MEASURED** en el repo en esta fecha (fichero:línea) o marcado como
+NOT MEASURED. Nada de lo que aquí se afirma procede de suposiciones.
 
 ---
 
@@ -19,9 +19,9 @@ que tumbó el móvil el 2026-11-30 (`tr` por PID, 849 forks por barrido, `load1 
 Y mientras el runtime sea shell, las dos palancas de "ultra optimizado" están bloqueadas:
 no se puede adelgazar el binario (el shell no lo usa) ni eliminar los forks.
 
-## 2. El terreno (MEDIDO)
+## 2. El terreno (MEASURED)
 
-| Capa | MEDIDO | Dónde |
+| Capa | MEASURED | Dónde |
 |---|---|---|
 | Rust del crate principal | **264.626 líneas**, 242 módulos, 30 binarios | `rust-core/src/` |
 | Shell de despliegue | **11.599 líneas**, 34 scripts | `deploy/` |
@@ -69,7 +69,7 @@ cableados en `tools/check-sintaxis.sh` (job `sintaxis` del CI: **segundos**, no 
   que lo nativiza baja su techo ⇒ el shell no vuelve;
 - **medidor**: `nativización: NN% · shell por nativizar: X de Y líneas`.
 
-**MEDIDO (2026-11-30, tras crear el gate):** `nativización: 36%` — **16.279 líneas** de
+**MEASURED (2026-11-30, tras crear el gate):** `nativización: 36%` — **16.279 líneas** de
 shell de producto por convertir (**74 ficheros**) frente a **9.376** irreducibles
 (portón + banco + infra). El objetivo es subir ese 36 % hasta el 100 % de lo desplegable.
 
@@ -115,7 +115,7 @@ unificado). Cada fase es un tramo de trabajo con su propio push.
 
 ### Fase 0 — Base limpia (en curso)
 CI de `ae84c32` (auto-curación: el instalador mata solo los `tr` colgados) + release con el
-stack arreglado. Banco del instalador: **159 escenarios, 0 fallos** (MEDIDO local, exit=0).
+stack arreglado. Banco del instalador: **159 escenarios, 0 fallos** (MEASURED local, exit=0).
 
 ### Fase 1 — `procs.rs`: la unidad nativa de proceso (base común de B y de C)
 **Qué**: módulo Rust nuevo con **la fuente única** de lo que el stack hacía **4 veces** en
@@ -133,7 +133,7 @@ shell y lo que `SistemaReal` hacía por su cuenta:
 - `procs::matar_si(firma, patron)` — matar **sólo** si la firma del argv coincide (el
   patrón de `matar_tr_colgados`): auto-curación sin tocar un proceso ajeno.
 
-**MEDIDO**: barrido con 300 procesos ⇒ **0 forks**; cerrojo y PID file con test propio
+**MEASURED**: barrido con 300 procesos ⇒ **0 forks**; cerrojo y PID file con test propio
 (cada test **falla con el código viejo**).
 
 **Riesgo**: bajo (módulo nuevo + una línea de delegación en `autorreparacion.rs`).
@@ -156,7 +156,7 @@ exec "$PREFIX/bin/megadaemon-movil" supervise || exec "$PREFIX/legacy/99-megadae
 `autorreparacion.rs` (`diagnosticar`/`restaurar`/`rol_de`/`ciclo`), `procs.rs` (Fase 1),
 `state_dir.rs`, `channel.rs`, `telemetria.rs`, `brightness.rs::vigilante`.
 
-**MEDIDO**: 7 procesos → 2 · 0 forks por barrido · RSS objetivo < 8 MB por proceso · el
+**MEASURED**: 7 procesos → 2 · 0 forks por barrido · RSS objetivo < 8 MB por proceso · el
 supervisor arranca el daemon con `cockpit` + `megadaemon.env` (invariante que ya comprueba
 `supervisor.rs`).
 
@@ -171,7 +171,7 @@ característica**. El "adelgazado" es **eliminación de código muerto por binar
 no arrastra el suite RE que no usa ⇒ el precedente medido de `adbonly`: 0,84 MiB frente a
 3,8-6,5 MiB de las demás CLIs), **no** la supresión de funciones.
 
-**MEDIDO**: bytes del asset nuevo del runtime **vs 36.571.384 B** del daemon (que **no
+**MEASURED**: bytes del asset nuevo del runtime **vs 36.571.384 B** del daemon (que **no
 cambia**); tiempo de `self-test`; y el binario forense C se mantiene como red (43.384 B,
 gate de 100 KB en `build.yml:328`).
 
@@ -196,7 +196,7 @@ un runner de CI, **no** en local) ⇒ dead-code real.
 local, sin móvil**, con un `Sistema` falso. El banco del instalador puede crecer en
 escenarios sin depender del Samsung.
 
-**MEDIDO**: líneas de shell de `deploy/` + `tools/`; nº de implementaciones por
+**MEASURED**: líneas de shell de `deploy/` + `tools/`; nº de implementaciones por
 responsabilidad (hoy "contar roles de proceso" está en 5 sitios; debe quedar en 1:
 `autorreparacion::rol_de`).
 
@@ -240,7 +240,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
 
 ## 6. Métricas de aceptación
 
-| Métrica | HOY (MEDIDO) | OBJETIVO |
+| Métrica | HOY (MEASURED) | OBJETIVO |
 |---|---|---|
 | **Nativización** (medidor del CI) | **36 %** | **100 % de lo desplegable** |
 | **Shell de producto por convertir** | **16.279 líneas / 74 ficheros** | **0** |

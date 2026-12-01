@@ -383,7 +383,7 @@ pub fn load_local_instance(caps: Vec<String>) -> InstanceInfo {
 
 /// **Despliega el bus de coordinación** en el estado local.
 ///
-/// MEDIDO (2026-11-23): `Mesh::attach` no lo llamaba NADIE, así que el
+/// MEASURED (2026-11-23): `Mesh::attach` no lo llamaba NADIE, así que el
 /// fichero `mesh_board.json` no se creaba nunca y la UI decía, en todas las
 /// instancias, "Bus de coordinación no desplegado" ⇒ el enjambre no existia
 /// aunque el código del bus estuviera entero.

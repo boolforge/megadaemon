@@ -32,7 +32,7 @@ MOD=/data/adb/modules/megadaemon_csc_recording
 LOG=$PREFIX/phone_finalize.log
 DEF=/data/user/0/com.agy/files/megadaemon/state
 # Release: por defecto el ULTIMO publicado (v15.3).  Se puede fijar con
-# RELEASE=<tag>.  MEDIDO el 2026-11-21: el release estaba FIJO a un binario
+# RELEASE=<tag>.  MEASURED el 2026-11-21: el release estaba FIJO a un binario
 # viejo, asi que el "pegado unico" instalaba un daemon que ya no era el del
 # repo => el usuario creia tener la ultima version y no la tenia.
 RELEASE="${RELEASE:-latest}"

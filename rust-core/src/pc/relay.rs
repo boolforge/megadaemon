@@ -25,7 +25,7 @@
 //! 5. Arranca/recarga el proxy.
 //! 6. Verifica el canal a través del dominio.
 //!
-//! ⚠️ MEDIDO (2026-11-23): el **A record lo tiene que publicar el PC de casa**
+//! ⚠️ MEASURED (2026-11-23): el **A record lo tiene que publicar el PC de casa**
 //! (o el móvil).  La API de DuckDNS pone el A record a la IP de QUIEN LLAMA
 //! ⇒ llamarla desde un nodo del datacenter apunta el dominio al NAT del
 //! datacenter y rompe el relay.  Por eso esto se ejecuta **en el PC**.
@@ -196,7 +196,7 @@ pub fn token_duckdns(opts: &Opciones) -> Option<String> {
 /// Publica el A record de DuckDNS y **verifica** el DNS.
 ///
 /// ⚠️ "OK" **no** prueba que el dominio exista: DuckDNS sólo crea los
-/// subdominios registrados en la cuenta (MEDIDO: `-s21` daba NXDOMAIN
+/// subdominios registrados en la cuenta (MEASURED: `-s21` daba NXDOMAIN
 /// mientras la API decía OK).  Por eso se verifica el DNS de verdad.
 pub fn publicar_a_record(
     web: &mut dyn Web,

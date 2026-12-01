@@ -14,7 +14,7 @@
 # TAREA: observar = se loguea la llamada (args + retorno) y el .so real sigue
 #        ejecutandose igual; sustituir_url = el retorno (la URL) se cambia.
 #
-# MEDIDO el 2026-11-24 (go-retool sobre liblanguage_server.so, 161.682
+# MEASURED el 2026-11-24 (go-retool sobre liblanguage_server.so, 161.682
 # funciones): estas seis direcciones coinciden byte a byte con el TSV del
 # regenerador.
 #
@@ -31,7 +31,7 @@ liblanguage_server.so	0x6d94448	getLastDiscoveredCatalog	observar
 #   RUTA_O_NOMBRE_DEL_MODULO <TAB> VA_ELF_HEX <TAB> ID <TAB> TAREA <TAB> VALOR_HEX
 #
 # Si la TAREA es "sustituir_url", el payload devuelve VALOR_HEX en vez del
-# retorno original.  MEDIDO (2026-11-24, local): el payload escribe los bytes
+# retorno original.  MEASURED (2026-11-24, local): el payload escribe los bytes
 # en memoria del proceso y cambia el puntero de retorno; en AArch64 cambia
 # tambien el segundo registro (longitud), que es como se representa una
 # "string" de Go (puntero + longitud).

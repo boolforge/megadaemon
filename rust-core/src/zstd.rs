@@ -2,7 +2,7 @@
 //!
 //! # Por qué este módulo ya no habla con `libzstd` por `dlopen`
 //!
-//! MEDIDO (2026-11-30, directiva del jefe: reducir el `unsafe` al mínimo):
+//! MEASURED (2026-11-30, directiva del jefe: reducir el `unsafe` al mínimo):
 //! este módulo era FFI puro a `libzstd.so.1` cargado con `dlopen`, con
 //! **14 ocurrencias de `unsafe`, 5 `transmute` y 1 `dlopen`**. Pero:
 //!
@@ -65,7 +65,7 @@ const TOPE_FALLBACK_CLI: usize = 512 * 1024 * 1024;
 
 /// ¿Hay soporte ZSTD disponible?
 ///
-/// MEDIDO: desde 2026-11-30 el C de zstd va **embebido** en el binario
+/// MEASURED: desde 2026-11-30 el C de zstd va **embebido** en el binario
 /// (`zstd-sys`), así que siempre hay zstd. Antes devolvía si el sistema
 /// tenía `libzstd.so.1` (el FFI por `dlopen`).
 pub fn disponible() -> bool {

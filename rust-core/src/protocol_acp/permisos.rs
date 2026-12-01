@@ -85,7 +85,7 @@ pub fn describir_sandbox() -> Value {
         "bwrap": sandbox_linux::bwrap_disponible(),
         "seatbelt": sandbox_linux::seatbelt_disponible(),
         "aislamiento": sandbox_linux::aislamiento_disponible(),
-        // MEDIDO: el sandbox FALLA CERRADO: sin `bwrap` (ni `sandbox-exec`)
+        // MEASURED: el sandbox FALLA CERRADO: sin `bwrap` (ni `sandbox-exec`)
         // no hay aislamiento real ⇒ el permiso lógico solo, y se dice.
         "nota": "sin bwrap ni sandbox-exec no hay aislamiento real: el permiso lógico es lo único que hay",
     })
@@ -141,7 +141,7 @@ mod tests {
     /// El contexto de la prueba: el que **NO** auto-aprueba escrituras ni
     /// ejecuciones.
     ///
-    /// MEDIDO (2026-11-28): `ToolContext::for_agent` auto-aprueba las dos
+    /// MEASURED (2026-11-28): `ToolContext::for_agent` auto-aprueba las dos
     /// cosas (`auto_approve_writes: true`, `auto_approve_exec: true`) ⇒
     /// con el contexto de antes, una escritura daba "allow" y la prueba no
     /// comprobaba NADA (además el nombre de tool "write_file" no existe en
@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn el_denegar_gana_a_todo() {
-        // MEDIDO: la regla es deny > ask > allow: un comando destructivo
+        // MEASURED: la regla es deny > ask > allow: un comando destructivo
         // se deniega aunque la política de la sesión permita escrituras.
         let v = evaluar(
             &ctx(),

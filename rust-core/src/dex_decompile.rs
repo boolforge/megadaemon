@@ -88,7 +88,7 @@ fn read_u16(bytes: &[u8], off: usize) -> Result<u16, String> {
     //   - y las unidades de instruccion: con el opcode en el byte BAJO
     //     (como exige ART), el code unit tiene que estar en little-endian
     //     o el desensamblado es basura.
-    // MEDIDO: en un DEX real, el 92,2 % de los metodos termina en
+    // MEASURED: en un DEX real, el 92,2 % de los metodos termina en
     // `return*` con el opcode en el byte bajo, frente al 0,0 % en el alto.
     let lo = read_u8(bytes, off)? as u16;
     let hi = read_u8(bytes, off + 1)? as u16;

@@ -81,7 +81,7 @@ pub const LABEL_SEGMENT_AAD: &str = "MDAPP1-aegis256-aad-v1";
 pub const DEFAULT_SEGMENT_BYTES: u64 = 16 * 1024 * 1024;
 /// Tope del tamaño de un segmento: 32 MiB.
 ///
-/// MEDIDO (2026-11-22): el móvil tiene la RAM justa y el sello de un
+/// MEASURED (2026-11-22): el móvil tiene la RAM justa y el sello de un
 /// segmento trabaja con **tres** copias en memoria (el `.plain` leído, el
 /// marco AEAD y el fichero final) ⇒ con 32 MiB el pico es ~96 MiB. Con
 /// 1 GiB (el tope anterior) el pico sería de ~3 GiB: el OOM killer se
@@ -91,7 +91,7 @@ pub const MAX_SEGMENT_BYTES: u64 = 32 * 1024 * 1024;
 pub const DRIVE_CHUNK_MIN: u64 = 256 * 1024;
 /// Tamaño del trozo de subida: **1 MiB**.
 ///
-/// MEDIDO 2026-11-22: la subida a Drive va a ~297,6 KiB/s ⇒ el trozo **no**
+/// MEASURED 2026-11-22: la subida a Drive va a ~297,6 KiB/s ⇒ el trozo **no**
 /// es el cuello de botella; el coste real es el número de peticiones. 1 MiB
 /// es el equilibrio: un segmento de 16 MiB son 16 trozos (16 peticiones
 /// resumibles) y Drive acepta 1 MiB sin problema (el mínimo son 256 KiB y
@@ -114,7 +114,7 @@ pub const MIN_INFLIGHT_SEGMENTS: usize = 4;
 
 /// Directorios **regenerables** dentro de los datos de una app.
 ///
-/// MEDIDO 2026-11-22 en el S21 Ultra: `caches 2,61 GiB + oat 7,28 GiB +
+/// MEASURED 2026-11-22 en el S21 Ultra: `caches 2,61 GiB + oat 7,28 GiB +
 /// *.dm 0,41 GiB + dalvik-cache 0,26 GiB + iLovePDF 0,77 GiB = 11,32 GiB` de
 /// basura regenerable. `oat/`, `*.dm` y `dalvik-cache/` **no** están dentro de
 /// `/data/user/0/<pkg>` (viven en `/data/app` y `/data/dalvik-cache`), así que
@@ -127,7 +127,7 @@ pub const REGENERABLE_SUFFIXES: &[&str] = &[".dm"];
 
 /// Rutas que el motor **nunca** copia, aunque se le pida.
 ///
-/// MEDIDO 2026-11-22 en el S21 Ultra (`root_exec`):
+/// MEASURED 2026-11-22 en el S21 Ultra (`root_exec`):
 ///
 /// * `/sdcard/Android/media` — ahí vive WhatsApp (6,71 GiB medidos) y el
 ///   framework lo usa mientras las apps están en marcha: copiarlo a mitad de
@@ -215,7 +215,7 @@ pub struct AppEntry {
     pub external_dir: String,
     /// Ruta de los datos multimedia (`/sdcard/Android/media/<pkg>`).
     ///
-    /// MEDIDO: **WhatsApp NO está en `/sdcard/WhatsApp`** sino en
+    /// MEASURED: **WhatsApp NO está en `/sdcard/WhatsApp`** sino en
     /// `Android/media/com.whatsapp` (6,71 GiB).
     pub media_dir: String,
 }
@@ -255,7 +255,7 @@ fn run_capture(root: &Path, cmd: &[&str]) -> Option<String> {
     // Con una raiz distinta de "/" (el doble de movil de los tests, o un
     // dispositivo con root donde la herramienta no esta en el PATH) el
     // binario se busca DENTRO de la raiz: `<root>/bin/<cmd>`.
-    // MEDIDO (2026-11-23): sin esto el motor no encontraba el 'pm' del doble
+    // MEASURED (2026-11-23): sin esto el motor no encontraba el 'pm' del doble
     // => el inventario salia vacio => el contenedor se creaba SIN ficheros.
     let mut c = {
         let local = root.join("bin").join(cmd[0]);
@@ -749,7 +749,7 @@ pub struct ContainerHeader {
     pub files: usize,
     /// Plan **validado** que se aplicó (`None` si no hubo plan).
     ///
-    /// MEDIDO: el LLM propone y el código valida ⇒ lo que se guarda aquí es
+    /// MEASURED: el LLM propone y el código valida ⇒ lo que se guarda aquí es
     /// la **decisión**, con la propuesta cruda dentro (auditoría).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<Value>,
@@ -1002,7 +1002,7 @@ impl Read for SegmentReader {
 
 /// Cabecera de tar **con nombre largo** (campo `prefix` de ustar).
 ///
-/// MEDIDO: los datos de las apps tienen rutas de más de 100 bytes ⇒ el
+/// MEASURED: los datos de las apps tienen rutas de más de 100 bytes ⇒ el
 /// `tar_header` del repo (que corta a 100) las trunca. Aquí se usa el campo
 /// `prefix` (155 B) del formato USTAR, que es lo que leen los lectores.
 pub fn tar_header_long(name: &str, size: u64, mode: u32, mtime: u64) -> [u8; 512] {
@@ -1472,7 +1472,7 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
     // falla a medias (un corte de red), el fichero de claves tiene que estar
     // ya en disco para que la REANUDACIÓN reutilice la MISMA clave y los
     // segmentos anteriores se puedan abrir.
-    // MEDIDO (2026-11-23): la clave se escribía al final => tras un corte no
+    // MEASURED (2026-11-23): la clave se escribía al final => tras un corte no
     // había fichero => la reanudación generaba otra clave => el contenedor
     // reanudado quedaba corrupto.
     if let Some(p) = opts.key_out.as_ref() {
@@ -1594,16 +1594,16 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
         if skipped.contains_key(&src.inside) {
             continue;
         }
-        // `device_path` es la ruta RELATIVA al root (MEDIDO 2026-11-30: lo
+        // `device_path` es la ruta RELATIVA al root (MEASURED 2026-11-30: lo
         // construye `collect_sources` con `relative_to_root`), asi que hay que
         // recomponerla con `join_root`.
         //
-        // MEDIDO (2026-11-23, el bug que esto arregla): la version anterior
+        // MEASURED (2026-11-23, el bug que esto arregla): la version anterior
         // prefijaba la raiz a una ruta que ya era absoluta => ruta DOBLE
         // ('<root>/<root>/data/...') => el fichero no existia => el
         // contenedor se creaba VACIO ('ficheros respaldados: 0' en todos los
         // tests de backup y en los contenedores reales de Drive, 0 B).
-        // MEDIDO (2026-11-30, el bug LATENTE que esto arregla): con un root
+        // MEASURED (2026-11-30, el bug LATENTE que esto arregla): con un root
         // distinto de '/', `join_root` componia mal => 0 ficheros respaldados.
         let full = join_root(&opts.root, Path::new(&src.device_path));
         let md = match fs::symlink_metadata(&full) {
@@ -1776,7 +1776,7 @@ fn build_master_key(opts: &CreateOptions) -> Result<(Vec<u8>, KdfParams, String,
     // misma clave maestra).  Si se generase una nueva, los segmentos ya
     // sellados con la anterior NO se podrían abrir => el contenedor
     // reanudado quedaría corrupto ("la etiqueta no cuadra").
-    // MEDIDO (2026-11-23): el motor generaba sal y clave nuevas en cada
+    // MEASURED (2026-11-23): el motor generaba sal y clave nuevas en cada
     // pasada, y el verify tras reanudar fallaba.
     if let Some(path) = &opts.key_out {
         if path.exists() {
@@ -2203,7 +2203,7 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
             Err(e) => {
                 // Un contenedor CORRUPTO no es un fallo del programa: se
                 // informa con `ok = false` y el motivo en `mismatches`.
-                // MEDIDO (2026-11-23): antes devolvia Err y el llamante
+                // MEASURED (2026-11-23): antes devolvia Err y el llamante
                 // (MCP, CLI) no podia distinguir "contenedor roto" de
                 // "no se pudo leer".
                 report.mismatches.push(format!("tar ilegible: {e}"));
@@ -2268,12 +2268,12 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
 
 /// Escritor en **tee**: escribe en el fichero Y calcula el SHA-256.
 ///
-/// MEDIDO (2026-11-23): el escritor anterior sólo hasheaba y NUNCA escribía
+/// MEASURED (2026-11-23): el escritor anterior sólo hasheaba y NUNCA escribía
 /// en el fichero => el restore creaba ficheros VACIOS y, aun asi, daba la
 /// verificacion por buena (el hash era del flujo copiado, no el del fichero
 /// en disco) => perdida silenciosa de datos al restaurar.
 ///
-/// MEDIDO (2026-11-30, unificacion del root): ese `TeeWriter` era un SEGUNDO
+/// MEASURED (2026-11-30, unificacion del root): ese `TeeWriter` era un SEGUNDO
 /// escritor para lo mismo.  Ahora hay **UNO** solo: con `inner: Some(f)`
 /// escribe y hashea en la misma pasada, y con `inner: None` solo hashea
 /// (que es lo que usa la verificacion).

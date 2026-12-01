@@ -48,7 +48,7 @@ pub fn dir_antigravity() -> PathBuf {
 
 /// Candidatas a la DB de Antigravity, en orden de preferencia.
 ///
-/// MEDIDO (2026-11-22, S21 Ultra) + **conflicto real del repo**:
+/// MEASURED (2026-11-22, S21 Ultra) + **conflicto real del repo**:
 /// `antigravity_sessions.rs` leía `…/antigravity-app/conversation_summaries.db`
 /// y `sqlite_mitm.rs` leía `…/antigravity-app/conversations/conversation_summaries.db`.
 /// Con el MITM activo, montar el fichero equivocado = **no montar nada**:
@@ -123,10 +123,10 @@ pub fn ruta_estado_mitm() -> PathBuf {
 
 /// Esquema de la DB propia: normalizado, con índices y en WAL.
 ///
-/// MEDIDO: la DB de Antigravity es de sólo lectura para nosotros; la nuestra
+/// MEASURED: la DB de Antigravity es de sólo lectura para nosotros; la nuestra
 /// se puede indexar y vacuumar sin tocar la theirs.
 ///
-/// MEDIDO (2026-11-30): los PRAGMAs (`journal_mode`, `synchronous`,
+/// MEASURED (2026-11-30): los PRAGMAs (`journal_mode`, `synchronous`,
 /// `foreign_keys`) **no** van aqui: se aplican en [`abrir_db_propia`] con
 /// `pragma_update`.  Motivo: `PRAGMA foreign_keys` es un *no-op* dentro de
 /// una transaccion (lo documenta SQLite) y `execute_batch` no garantiza
@@ -163,7 +163,7 @@ pub fn esquema_propio() -> &'static str {
        huerfanos    INTEGER
     );
 
-    -- MEDIDO (2026-11-30): la huella de la fila replicada.  Sin ella, cada
+    -- MEASURED (2026-11-30): la huella de la fila replicada.  Sin ella, cada
     -- captura re-escribia TODAS las filas (el upsert con `meta_json` completo
     -- es lo caro: serializar + upsert + tres indices).  Con la huella, la
     -- escritura pasa a ser O(cambios) y no O(filas).
@@ -176,7 +176,7 @@ pub fn esquema_propio() -> &'static str {
 
 /// Abre (crea) la DB propia.
 ///
-/// MEDIDO (2026-11-30): ahora con `busy_timeout` (2 s, el mismo que la DB
+/// MEASURED (2026-11-30): ahora con `busy_timeout` (2 s, el mismo que la DB
 /// de Antigravity) y los PRAGMAs puestos **de forma explicita** con
 /// `pragma_update`.  Antes no habia `busy_timeout`: dos procesos (el
 /// daemon, el cockpit y la tool MCP) se bloqueaban con "database is
@@ -221,7 +221,7 @@ pub fn abrir_antigravity_ro() -> Result<Connection, String> {
 /// Normaliza un identificador: la cadena vacía (o con espacios) **no** es un
 /// identificador válido ⇒ `None`.
 ///
-/// MEDIDO: en la DB de Antigravity `parent_conversation_id` tiene default
+/// MEASURED: en la DB de Antigravity `parent_conversation_id` tiene default
 /// `''` (cadena vacía) en vez de NULL ⇒ contarlo como "tiene padre" da
 /// recuentos **incorrectos**.
 pub fn normaliza_id(v: Option<&str>) -> Option<String> {
@@ -255,7 +255,7 @@ pub struct Conversacion {
     pub winning_conversation_id: Option<String>,
 }
 
-/// Columnas **reales** de una tabla (MEDIDO: `PRAGMA table_info`).
+/// Columnas **reales** de una tabla (MEASURED: `PRAGMA table_info`).
 ///
 /// Es la lista de verdad: el `meta` de una fila puede traer claves
 /// sintéticas, pero la tabla destino sólo acepta las suyas.
@@ -273,7 +273,7 @@ fn columnas_reales(con: &Connection, tabla: &str) -> Vec<String> {
 }
 
 /// La tabla de Antigravity (la misma variable de entorno en los tres sitios
-/// que la usan: MEDIDO, leerla en tres sitios era una forma de que se
+/// que la usan: MEASURED, leerla en tres sitios era una forma de que se
 /// desincronizaran).
 pub fn tabla_antigravity() -> String {
     std::env::var("MEGADAEMON_AGY_TABLE")
@@ -282,7 +282,7 @@ pub fn tabla_antigravity() -> String {
 
 /// Huella (hash) de una fila: FNV-1a de su JSON.
 ///
-/// MEDIDO (2026-11-30): sin esto, cada captura re-escribia TODAS las filas
+/// MEASURED (2026-11-30): sin esto, cada captura re-escribia TODAS las filas
 /// de nuestra DB (serializar el `meta_json` + upsert + tres índices).  Con
 /// la huella, sólo se escribe lo que **cambió**.
 pub fn huella(s: &str) -> String {
@@ -296,7 +296,7 @@ pub fn huella(s: &str) -> String {
 
 /// El esquema de **todas** las tablas del origen (`sqlite_master`).
 ///
-/// MEDIDO (2026-11-30): antes se copiaba el esquema de **una** tabla.  La
+/// MEASURED (2026-11-30): antes se copiaba el esquema de **una** tabla.  La
 /// DB servida se montaba encima de la original con `mount --bind`: si la
 /// app pedía otra tabla, encontraba "no such table" ⇒ el MITM rompía la
 /// app en vez de mentirle.  Copiar el esquema completo (y los datos sólo
@@ -308,7 +308,7 @@ pub fn esquemas_todas(con: &Connection) -> Vec<(String, String)> {
         Ok(s) => s,
         Err(_) => return Vec::new(),
     };
-    // MEDIDO (2026-11-30): el iterador de `query_map` PRESTA de `st`; si el
+    // MEASURED (2026-11-30): el iterador de `query_map` PRESTA de `st`; si el
     // `match` devuelve el iterador vivo, `st` muere antes => "does not live
     // long enough".  El resultado se liga en su propia sentencia.
     let salida: Vec<(String, String)> = match st
@@ -323,7 +323,7 @@ pub fn esquemas_todas(con: &Connection) -> Vec<(String, String)> {
 
 /// Convierte un valor de SQLite al tipo de `rusqlite` **sin perder el BLOB**.
 ///
-/// MEDIDO (2026-11-30): antes el BLOB salía como TEXT hexadecimal (el
+/// MEASURED (2026-11-30): antes el BLOB salía como TEXT hexadecimal (el
 /// camino viejo: `ValueRef::Blob` -> hex -> `Value::String` -> TEXT) ⇒ la
 /// DB servida no era un clon de la original sino una traducción, y una
 /// columna BLOB acababa siendo TEXT.
@@ -377,7 +377,7 @@ pub fn copiar_filas(
     let mut st = origen
         .prepare(&consulta)
         .map_err(|e| format!("prepare: {e}"))?;
-    // MEDIDO (2026-11-30): las filas se LEEN EN CRUDO (streaming) y se
+    // MEASURED (2026-11-30): las filas se LEEN EN CRUDO (streaming) y se
     // escriben tal cual.  Antes se materializaban todas como
     // `serde_json::Value` (un objeto JSON por fila) y luego se convertían
     // otra vez a SQL => dos conversiones por celda y la tabla entera en
@@ -385,7 +385,7 @@ pub fn copiar_filas(
     let mut filas = st.query([]).map_err(|e| format!("query: {e}"))?;
     let mut n = 0usize;
     loop {
-        // MEDIDO (2026-11-30): en rusqlite 0.32 `Rows::next()` devuelve
+        // MEASURED (2026-11-30): en rusqlite 0.32 `Rows::next()` devuelve
         // `Result<Option<&Row>>` (el Result POR FUERA del Option).
         let fila = match filas.next() {
             Ok(Some(f)) => f,
@@ -517,7 +517,7 @@ pub fn leer_conversaciones(
 
 /// Parsea las reglas de reescritura ("viejo" -> "nuevo").
 ///
-/// MEDIDO (2026-11-30): el MCP las daba como `"viejo=nuevo"` y **cada**
+/// MEASURED (2026-11-30): el MCP las daba como `"viejo=nuevo"` y **cada**
 /// superficie las parseaba por su cuenta => podian divergir (y el
 /// `reescribir` de la web UI no existia todavia).  Ahora hay UNA funcion
 /// y las dos superficies la usan.
@@ -552,7 +552,7 @@ pub fn parsear_reescrituras(v: Option<&Value>) -> Vec<(String, String)> {
 /// * Detecta **huerfanos** (hijos cuyo padre no existe) ⇒ dato que el
 ///   esquema de Antigravity no expresa bien (cadena vacía en vez de NULL).
 ///
-/// MEDIDO (2026-11-30), los tres defectos que tenía:
+/// MEASURED (2026-11-30), los tres defectos que tenía:
 /// * `huerfanos` se devolvía con la fórmula `ids - ins`, que da **0**
 ///   siempre (el contador real se calculaba y no se devolvía).
 /// * `actualizadas` era **siempre 0** (`let upd = 0u64;` y nunca se
@@ -570,7 +570,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
     let mut dst = abrir_db_propia()?;
     let ids: Vec<String> = filas.iter().map(|f| f.id.clone()).collect();
 
-    // MEDIDO (2026-11-30): los ids que YA están en nuestra DB (UNA
+    // MEASURED (2026-11-30): los ids que YA están en nuestra DB (UNA
     // consulta) y las huellas guardadas (OTRA consulta).  Antes: un
     // `SELECT COUNT(*)` POR FILA para los huérfanos.
     let existentes: std::collections::HashSet<String> = {
@@ -602,7 +602,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
     let mut upd = 0u64;
     let mut sin_cambios = 0u64;
     // Los padres que existen: los que ya estaban + los de este lote (que
-    // se insertan arriba, en la misma transaccion).  MEDIDO: el cálculo
+    // se insertan arriba, en la misma transaccion).  MEASURED: el cálculo
     // antigo (un SELECT por fila) miraba la tabla DESPUÉS del upsert, así
     // que un padre de este lote ya estaba => esta es la misma semántica.
     let mut conocidos: std::collections::HashSet<String> = existentes.clone();
@@ -626,7 +626,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
                 );
             }
             let meta = serde_json::to_string(&Value::Object(m)).unwrap_or_default();
-            // MEDIDO (2026-11-30): la huella va sobre el `meta_json` EXACTO
+            // MEASURED (2026-11-30): la huella va sobre el `meta_json` EXACTO
             // que se escribe, así que compara lo que se comparó.
             let h = huella(&meta);
             let previa = guardadas.get(&f.id);
@@ -648,7 +648,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
                 )
                 .map_err(|e| format!("upsert: {e}"))?;
             if n > 0 {
-                // MEDIDO (2026-11-30): `insertadas`/`actualizadas` se
+                // MEASURED (2026-11-30): `insertadas`/`actualizadas` se
                 // cuentan de verdad (antes `actualizadas` era 0 siempre y
                 // `insertadas_o_actualizadas` era el número de filas).
                 if existentes.contains(&f.id) {
@@ -664,7 +664,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
             .map_err(|e| format!("huella: {e}"))?;
         }
         // Huerfanos: los que tienen padre pero el padre no esta en la tabla.
-        // MEDIDO (2026-11-30): con el conjunto `conocidos` (una consulta
+        // MEASURED (2026-11-30): con el conjunto `conocidos` (una consulta
         // en vez de una por fila).
         for f in &filas {
             if let Some(p) = &f.parent_id {
@@ -719,7 +719,7 @@ pub fn generar_db_servida(
 /// Igual que [`generar_db_servida`] pero con la **DB de origen** explicita
 /// (testeable sin el movil).
 ///
-/// MEDIDO (2026-11-30), los cuatro arreglos:
+/// MEASURED (2026-11-30), los cuatro arreglos:
 /// * el origen se abria **DOS** veces (una para leer, otra para el esquema):
 ///   ahora una sola conexion.
 /// * las filas se materializaban TODAS como `serde_json::Value` (un objeto
@@ -740,14 +740,14 @@ pub fn generar_db_servida_desde(
     src.busy_timeout(std::time::Duration::from_millis(2000))
         .map_err(|e| format!("busy_timeout: {e}"))?;
     let tabla = tabla_antigravity();
-    // MEDIDO (2026-11-23): las columnas del INSERT se toman del ESQUEMA
+    // MEASURED (2026-11-23): las columnas del INSERT se toman del ESQUEMA
     // REAL de la tabla, no de las claves del `meta` (que pueden traer
     // claves sinteticas que la tabla no tiene: `battle_id`, ...).
     let nombres: Vec<String> = columnas_reales(&src, &tabla);
     if nombres.is_empty() {
         return Err(format!("no encuentro la tabla {tabla}"));
     }
-    // MEDIDO (2026-11-30): el esquema de TODAS las tablas, no solo el de
+    // MEASURED (2026-11-30): el esquema de TODAS las tablas, no solo el de
     // la principal.  La DB servida se monta encima de la original: si la
     // app abre otra tabla, "no such table" => el MITM rompia la app.
     let esquemas = esquemas_todas(&src);
@@ -755,7 +755,7 @@ pub fn generar_db_servida_desde(
         return Err(format!("no encuentro la tabla {tabla}"));
     }
 
-    // MEDIDO (2026-11-23): se escribe en un TEMPORAL y se renombra al
+    // MEASURED (2026-11-23): se escribe en un TEMPORAL y se renombra al
     // final => la DB servida solo se sustituye cuando la nueva esta
     // COMPLETA (si se corta a mitad, el destino conserva la anterior).
     let temporal = destino.with_extension("tmp");
@@ -770,7 +770,7 @@ pub fn generar_db_servida_desde(
         dst.execute_batch(sql)
             .map_err(|e| format!("esquema destino ({nombre}): {e}"))?;
     }
-    // MEDIDO (2026-11-30): la reescritura va en un MAPA (O(1) por celda);
+    // MEASURED (2026-11-30): la reescritura va en un MAPA (O(1) por celda);
     // antes se recorria la lista de reglas por cada celda
     // (O(filas x columnas x reglas)) con un `clone` de `String` cada vez.
     let mapa: std::collections::HashMap<String, String> = reescribir
@@ -1031,7 +1031,7 @@ fn checkpoint_original(original: &Path) -> (bool, String) {
         return (false, "no se pudo fijar busy_timeout".to_string());
     }
     match con.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
-        // MEDIDO (2026-11-23): el cierre de `query_row` debe devolver un
+        // MEASURED (2026-11-23): el cierre de `query_row` debe devolver un
         // Result => E0308 con `unwrap_or(-1)` a pelo.
         Ok(r.get::<_, i64>(0).unwrap_or(-1))
     }) {
@@ -1115,7 +1115,7 @@ pub fn desactivar() -> Result<Value, String> {
 /// La servida tiene **el mismo esquema** que la original (se copio de
 /// ella), asi que el re-merge es un upsert por clave primaria.
 ///
-/// MEDIDO (2026-11-30): ahora usa la MISMA copia de filas que la DB
+/// MEASURED (2026-11-30): ahora usa la MISMA copia de filas que la DB
 /// servida ([`copiar_filas`]).  Antes cada uno tenia su propio bucle y su
 /// propia conversion de tipos => podian divergir, y divergian (el
 /// re-merge perdia el BLOB).
@@ -1128,7 +1128,7 @@ fn remergear_servida_en_original(servida: &Path, original: &Path) -> Result<Valu
         .map_err(|e| format!("abrir servida RO {}: {e}", servida.display()))?;
     src.busy_timeout(std::time::Duration::from_millis(2000))
         .map_err(|e| format!("busy_timeout servida: {e}"))?;
-    // MEDIDO (2026-11-23): columnas del ESQUEMA REAL de la DB servida (la
+    // MEASURED (2026-11-23): columnas del ESQUEMA REAL de la DB servida (la
     // original tiene el mismo esquema), no de las claves del `meta`
     // (que pueden traer claves sinteticas que la tabla no tiene).
     let nombres: Vec<String> = columnas_reales(&src, &tabla);
@@ -1153,7 +1153,7 @@ fn remergear_servida_en_original(servida: &Path, original: &Path) -> Result<Valu
     // restaurar.  Solo se AÑADEN las conversaciones que la app creo
     // durante el MITM (las que no existian en la original).
     //
-    // MEDIDO (2026-11-23): `INSERT OR IGNORE` devuelve 0 cuando OMITE la
+    // MEASURED (2026-11-23): `INSERT OR IGNORE` devuelve 0 cuando OMITE la
     // fila (ya existe). Antes se contaba igual y la metrica
     // "filas_re_mergadas" decia "insertadas" cuando en realidad eran
     // "leidas".

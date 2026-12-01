@@ -232,7 +232,7 @@ pub fn validate(
         // El CSC va PRIMERO: es la regla MAS ESPECIFICA y la que explica al
         // usuario por qué su patrón se rechaza ("excluir el CSC" no es un
         // patrón inseguro cualquiera: es algo prohibido siempre).
-        // MEDIDO (2026-11-23, test rojo el_csc_no_se_puede_excluir_ni_tocar):
+        // MEASURED (2026-11-23, test rojo el_csc_no_se_puede_excluir_ni_tocar):
         // '/data/misc/keystore' empieza por '/' => se rechazaba antes como
         // 'patrón inseguro' y el motivo no mencionaba el CSC.
         if is_forbidden_path(pat) {
@@ -482,7 +482,7 @@ pub fn write_plan(path: &Path, decision: &PlanDecision) -> Result<(), String> {
         "decision": decision,
         "hash": decision.hash(),
     });
-    // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
     // `fs::write` el fichero del plan se TRUNCABA antes de escribir ⇒ un
     // corte a mitad dejaba un plan corrupto y `read_plan` fallaba con
     // "plan inválido" (el plan decide QUÉ se respalda: perderlo es perder

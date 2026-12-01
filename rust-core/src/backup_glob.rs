@@ -24,7 +24,7 @@ pub fn glob_match(pattern: &str, text: &str) -> bool {
     // comodines ya era 'text.contains' (el caso rapido de arriba); con
     // comodines tiene que ser lo mismo, si no el motor se contradicia:
     // 'abc' encuentra 'abc' dentro de 'xxabcxx' pero 'a*c' no.
-    // MEDIDO (2026-11-23, test rojo el_retroceso_del_asterisco_funciona):
+    // MEASURED (2026-11-23, test rojo el_retroceso_del_asterisco_funciona):
     // '*ab' no encontraba 'ab' dentro de 'xxabyy' porque la version con
     // comodines exigia un match COMPLETO del texto entero.
     for inicio in 0..=t.len() {

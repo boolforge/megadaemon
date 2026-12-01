@@ -2,7 +2,7 @@
 # =============================================================================
 # test-energia.sh — la política de energía NO puede parpadear.
 #
-# Por qué: MEDIDO (2026-11-27, SM-G998B, Android 14) el brillo del móvil iba
+# Por qué: MEASURED (2026-11-27, SM-G998B, Android 14) el brillo del móvil iba
 # 247 -> 60 -> 247 cada ~75 s.  No era el sensor de luz ambiente: era la clase
 # de energía de deploy/99-megadaemon.sh, que entraba y salía de "thermal"/
 # "conserve" según el valor rozase el umbral.  El daemon se ponía el tope de
@@ -53,7 +53,7 @@ printf '\n== 1) escalar es INMEDIATO (sin margen) ==\n'
 [ "$(cls 15 30 1000000 Discharging normal)" = "seal" ] \
   && ok "15 % de batería => seal" || mal "15 % debería ser seal"
 
-printf '\n== 2) el caso MEDIDO: 45 °C -> 44 °C NO puede parpadear ==\n'
+printf '\n== 2) el caso MEASURED: 45 °C -> 44 °C NO puede parpadear ==\n'
 # Así se midió el parpadeo: la temperatura rozaba los 45 °C y la clase
 # entraba y salía de "thermal", y el brillo iba 247 -> 60 -> 247.
 c1=$(cls 90 45 1000000 Discharging normal)

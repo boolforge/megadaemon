@@ -1,7 +1,7 @@
 //! **Contenedor `SBA1` de Swift Backup** (`.dat`): cabecera, secciones y
 //! comprobación de la passphrase.
 //!
-//! # Layout MEDIDO (no supuesto)
+//! # Layout MEASURED (no supuesto)
 //!
 //! El layout se midió sobre un **`.dat` real** de 944 B descargado de la
 //! carpeta pública de Swift Backup en Google Drive
@@ -267,7 +267,7 @@ fn markers(bytes: &[u8], magic: &[u8; 4]) -> Vec<usize> {
 /// +24  nombre (sin NUL) y, detrás, el payload
 /// ```
 ///
-/// MEDIDO 2026-11-23 (test `el_contenedor_real_tiene_sae1_sai1_y_saf1`): el
+/// MEASURED 2026-11-23 (test `el_contenedor_real_tiene_sae1_sai1_y_saf1`): el
 /// `headerSize` de `SAE1` es un **u16 BE en +4**, igual que en `SAI1` y
 /// `SAF1`.  Leerlo como u32 BE daba `0x00180000` (1638400) => la entrada se
 /// descartaba => **TODO contenedor real salía con 0 entradas** (el aviso
@@ -300,7 +300,7 @@ fn leer_entrada(bytes: &[u8], pos: usize) -> Result<Entrada, String> {
     if inicio > bytes.len() {
         return Err("el nombre de la entrada se sale del fichero".to_string());
     }
-    // Longitud del nombre declarada en la cabecera (offset 12, MEDIDO).
+    // Longitud del nombre declarada en la cabecera (offset 12, MEASURED).
     let declarada = if pos + 14 <= bytes.len() {
         Some(u16::from_be_bytes([bytes[pos + 12], bytes[pos + 13]]) as usize)
     } else {

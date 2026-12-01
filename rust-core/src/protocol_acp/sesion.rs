@@ -1,7 +1,7 @@
 //! **Ciclo de vida de sesión ACP** (módulo `session.rs` del plan de
 //! `protocol.rs`, `docs/DECISION_ACP.md` §3).
 //!
-//! MEDIDO (registro ACP oficial, 2026-11-26, 41 agentes que inicializan):
+//! MEASURED (registro ACP oficial, 2026-11-26, 41 agentes que inicializan):
 //! `loadSession` 39/41 · `sessionList` 35/41 · `sessionResume` 25/41 ·
 //! `sessionFork` **18/41** · `setModel` 2/41.
 //!
@@ -11,7 +11,7 @@
 //! un hijo que conserva el historial del padre, como el patrón 3 del doc de
 //! patrones).
 //!
-//! MEDIDO (2026-11-27): `sessionStop` lo usan **0/41** ⇒ NO es mínimo común
+//! MEASURED (2026-11-27): `sessionStop` lo usan **0/41** ⇒ NO es mínimo común
 //! y no se implementa como método del núcleo; el estado "terminada" se
 //! alcanza por `cancel` o por el `stopReason` de `session/prompt`.
 
@@ -24,7 +24,7 @@ use super::super::acp_schema::{ContentBlock, SessionId, StopReason};
 
 /// El almacén de sesiones SQLite **por hilo**.
 ///
-/// MEDIDO (2026-11-28): en los TESTS `state_dir()` es un temporal **por
+/// MEASURED (2026-11-28): en los TESTS `state_dir()` es un temporal **por
 /// hilo** ⇒ el almacén tiene que ser por hilo también: si fuese global, el
 /// primer hilo que lo abriera fijaría el camino y los demás tests
 /// escribirían en el estado de otro (el mismo bug que ya corrigió
@@ -58,13 +58,13 @@ fn con_store<R>(f: impl FnOnce(&crate::acp_sesion_store::AcpSesionStore) -> R) -
 
 /// El registro **global** del proceso.
 ///
-/// MEDIDO (2026-11-27): el daemon es un proceso largo y `session/cancel`,
+/// MEASURED (2026-11-27): el daemon es un proceso largo y `session/cancel`,
 /// `session/resume` y `session/fork` son llamadas SUELTAS ⇒ el registro
 /// tiene que sobrevivir entre llamadas; si no, cada una vería un registro
 /// vacío.
 pub fn global() -> &'static Mutex<Registro> {
     static G: OnceLock<Mutex<Registro>> = OnceLock::new();
-    // MEDIDO (2026-11-28): el registro se RESTAURA del almacen SQLite
+    // MEASURED (2026-11-28): el registro se RESTAURA del almacen SQLite
     // (`acp_sesion_store`): las sesiones y su historial sobreviven a un
     // reinicio del daemon.
     G.get_or_init(|| Mutex::new(Registro::restaurar()))
@@ -148,7 +148,7 @@ impl Sesion {
 
 /// El registro de sesiones (en memoria).
 ///
-/// MEDIDO: ACP no dice dónde se guardan las sesiones (el cliente trae el
+/// MEASURED: ACP no dice dónde se guardan las sesiones (el cliente trae el
 /// historial con `session/load`).  Aquí viven en memoria del proceso; la
 /// persistencia (SQLite, `board.rs`) es otro módulo.
 #[derive(Debug, Default)]
@@ -159,7 +159,7 @@ pub struct Registro {
     siguiente: u64,
     /// El **BOSQUE** de cada sesión (patrón 3): los nodos de mensajes.
     ///
-    /// MEDIDO (2026-11-28): el bosque se **persiste** en la tabla medida
+    /// MEASURED (2026-11-28): el bosque se **persiste** en la tabla medida
     /// `message_nodes` (`acp_sesion_store::guardar_bosque`) y se
     /// **restaura** al arrancar ([`Registro::restaurar`]).  Antes el bosque
     /// sólo existía en memoria del proceso y cada llamada lo reconstruía
@@ -176,7 +176,7 @@ impl Registro {
 
     /// **Restaura** las sesiones del almacén SQLite.
     ///
-    /// MEDIDO (2026-11-28): la persistencia de sesiones (el store
+    /// MEASURED (2026-11-28): la persistencia de sesiones (el store
     /// `acp_sesion_store`) era un módulo sin usar; ahora las sesiones
     /// sobreviven a un reinicio del daemon: al arrancar se recuperan del
     /// almacén con su historial completo.
@@ -257,7 +257,7 @@ impl Registro {
 
     /// La sesión en el formato del STORE (lo que se persiste).
     ///
-    /// MEDIDO (2026-11-28): el modelo en memoria y el modelo persistido son
+    /// MEASURED (2026-11-28): el modelo en memoria y el modelo persistido son
     /// casi el mismo; el store añade la época actual y las marcas de
     /// tiempo.  La conversión vive aquí para que el store no dependa del
     /// ACP y el ACP no dependa del store.
@@ -282,12 +282,12 @@ impl Registro {
     /// **Persiste** la sesión en SQLite (patrón: la persistencia es otro
     /// módulo, `acp_sesion_store`).
     ///
-    /// MEDIDO (2026-11-28): si el almacén no se puede abrir o escribir, la
+    /// MEASURED (2026-11-28): si el almacén no se puede abrir o escribir, la
     /// sesión ACP **sigue funcionando** (está en memoria): la persistencia
     /// es un efecto secundario, nunca un bloqueo.  El fallo se avisa por
     /// stderr para que se pueda ver.
     ///
-    /// MEDIDO (`acp_sesion_store::guardar_sesion`): el guardado es un
+    /// MEASURED (`acp_sesion_store::guardar_sesion`): el guardado es un
     /// **upsert** que anexa **sólo el sufijo** del historial que faltaba
     /// (prefijo común) ⇒ guardar dos veces la misma sesión **no** duplica
     /// mensajes.
@@ -469,7 +469,7 @@ impl Registro {
 
     /// `session/cancel`: cancela una sesión activa.
     ///
-    /// MEDIDO: `sessionStop` no existe en el registro (0/41) ⇒ la
+    /// MEASURED: `sessionStop` no existe en el registro (0/41) ⇒ la
     /// cancelación es el estado terminal que sí existe.
     pub fn cancelar(&mut self, id: &str) -> Result<Estado, String> {
         let estado = match self.obtener_mut(id) {
@@ -504,7 +504,7 @@ impl Registro {
 
     /// `session/fork`: una sesión HIJA que conserva el historial del padre.
     ///
-    /// MEDIDO: el registro oficial lo prueba en 18/41 ⇒ es una extensión
+    /// MEASURED: el registro oficial lo prueba en 18/41 ⇒ es una extensión
     /// real, no una invención.  Y es la convergencia con el patrón 3 del
     /// doc de patrones (la conversación como bosque: el revert es un fork).
     pub fn fork(&mut self, id_padre: &str, cwd: Option<&str>) -> Result<Sesion, String> {
@@ -563,7 +563,7 @@ impl Registro {
 
     /// Registra un **update** de la sesión (notificación `session/update`).
     ///
-    /// MEDIDO (2026-11-28, `docs/DECISION_ACP.md` §3.2): el dispatch de los
+    /// MEASURED (2026-11-28, `docs/DECISION_ACP.md` §3.2): el dispatch de los
     /// updates no estaba cableado.  El update se guarda en el **historial**
     /// de la sesión (que es lo que `session/load` devuelve) ⇒ el cliente que
     /// recarga la sesión ve también lo que pasó en ella.
@@ -600,7 +600,7 @@ impl Registro {
                 .ok_or_else(|| format!("no existe la sesión {}", id))?;
             s.mensajes.push(v.clone());
             s.turnos += 1;
-            // MEDIDO: `sessionStop` no existe en ACP v1 (0/41) ⇒ una sesión
+            // MEASURED: `sessionStop` no existe en ACP v1 (0/41) ⇒ una sesión
             // que termina por el `stopReason` del turno queda TERMINADA.
             if razon == StopReason::EndTurn {
                 s.estado = Estado::Terminada;
@@ -615,7 +615,7 @@ impl Registro {
     /// Los **pasos de revert** de una sesión: los puntos a los que se puede
     /// volver (patrón 3, `message_tree::pasos_revert`).
     ///
-    /// MEDIDO: la referencia expone `cognition.ai/revert/listSteps` ⇒ los
+    /// MEASURED: la referencia expone `cognition.ai/revert/listSteps` ⇒ los
     /// puntos de retorno se **listan** y luego se ejecuta el elegido.
     pub fn pasos_de_revert(&self, id: &str, objetivo: i64) -> Vec<crate::message_tree::PasoRevert> {
         match self.bosques.get(id) {
@@ -628,7 +628,7 @@ impl Registro {
     /// (patrón 3): la rama nueva es la que sigue viva y la rama anterior
     /// sigue consultable.
     ///
-    /// MEDIDO: el revert de la referencia es un **fork** del bosque
+    /// MEASURED: el revert de la referencia es un **fork** del bosque
     /// (`cognition.ai/revert/forkFromStep`) ⇒ el punto elegido se convierte
     /// en un punto de retorno nuevo y **nada se borra**.
     ///
@@ -823,7 +823,7 @@ mod tests {
         let s = r.nueva("/tmp", None);
         r.registrar_prompt(&s.id, &[bloque("hola")]).unwrap();
         r.cerrar_turno(&s.id, StopReason::EndTurn).unwrap();
-        // MEDIDO: el prestamo de `r.obtener(...)` se acaba en cada
+        // MEASURED: el prestamo de `r.obtener(...)` se acaba en cada
         // sentencia; si se guarda la referencia, el `r.reanudar` de abajo
         // no compila (E0502).
         let turnos = r.obtener(&s.id).unwrap().turnos;
@@ -836,7 +836,7 @@ mod tests {
 
     #[test]
     fn la_sesion_se_persiste_y_vuelve_del_almacen() {
-        // MEDIDO (2026-11-28): la persistencia de sesiones (el store
+        // MEASURED (2026-11-28): la persistencia de sesiones (el store
         // `acp_sesion_store`) ya no es un modulo sin usar: lo que se crea
         // queda en el almacen y `restaurar()` lo devuelve.
         let mut r = Registro::nuevo();
@@ -866,7 +866,7 @@ mod tests {
 
     #[test]
     fn guardar_dos_veces_no_duplica_el_historial() {
-        // MEDIDO (2026-11-28): `guardar_sesion` anexa SOLO el sufijo que
+        // MEASURED (2026-11-28): `guardar_sesion` anexa SOLO el sufijo que
         // faltaba (prefijo comun) ⇒ persistir la misma sesion varias
         // veces no duplica mensajes.
         let mut r = Registro::nuevo();
@@ -895,7 +895,7 @@ mod tests {
 
     #[test]
     fn el_bosque_se_persiste_y_vuelve_al_arrancar() {
-        // MEDIDO (2026-11-28): el bosque (patrón 3) se **persiste** en la
+        // MEASURED (2026-11-28): el bosque (patrón 3) se **persiste** en la
         // tabla medida `message_nodes` y se **restaura** al arrancar: al
         // reiniciar el daemon el árbol sigue ahí (antes sólo vivía en
         // memoria y se reconstruía en cada llamada).
@@ -946,7 +946,7 @@ mod tests {
 
     #[test]
     fn el_revert_por_pasos_bifurca_el_bosque_y_la_rama_se_persiste() {
-        // MEDIDO (patrón 3): el revert es un **fork** del bosque: la rama
+        // MEASURED (patrón 3): el revert es un **fork** del bosque: la rama
         // original **no** se toca y la nueva es la que sigue viva.
         let mut r = Registro::nuevo();
         let s = r.nueva("/tmp", None);
@@ -979,7 +979,7 @@ mod tests {
 
     #[test]
     fn el_fork_copia_el_bosque_y_el_padre_no_cambia() {
-        // MEDIDO (patrón 3, criterio 1): tras un fork el padre **no**
+        // MEASURED (patrón 3, criterio 1): tras un fork el padre **no**
         // cambia (ni un mensaje) y el hijo tiene el historial copiado.
         let mut r = Registro::nuevo();
         let p = r.nueva("/tmp", None);
@@ -1049,7 +1049,7 @@ mod tests {
 
     #[test]
     fn si_el_almacen_no_abre_la_sesion_sigue_en_memoria() {
-        // MEDIDO (2026-11-28): la persistencia es un efecto secundario: si
+        // MEASURED (2026-11-28): la persistencia es un efecto secundario: si
         // el almacén no se puede abrir, el ACP sigue **en memoria** y el
         // fallo se avisa por stderr (no se pierde nada).
         // Se rompe el almacén poniendo un DIRECTORIO donde debería estar la

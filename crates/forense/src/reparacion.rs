@@ -18,7 +18,7 @@ use alloc::vec::Vec;
 
 /// ¿Es esta ruta segura para meterla en un `system()`?
 ///
-/// MEDIDO (el C, 2026-11-27): las rutas llegan del ENTORNO y el modo
+/// MEASURED (el C, 2026-11-27): las rutas llegan del ENTORNO y el modo
 /// `repair` las mete en `system()`.  Una ruta con comillas o `;` sería una
 /// inyección de comandos, así que se rechaza: **el binario no ejecuta lo
 /// que le metan**.
@@ -123,7 +123,7 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
 
     // 3) el tunel: si hay URL pero el daemon no esta vivo, hay que relanzar
     let f = format!("{sd}/tunnel.url");
-    // MEDIDO (2026-12-01, móvil del jefe): el fichero puede valer
+    // MEASURED (2026-12-01, móvil del jefe): el fichero puede valer
     // "https://api.trycloudflare.com" (la API de Cloudflare, NO un túnel) =>
     // el plan decía "hay URL de tunel: el root puede entrar al móvil" y no
     // relanzaba nada.  Ahora se mira el CONTENIDO.
@@ -231,7 +231,7 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
 
     // 3) los procesos del daemon: SOLO se tocan si están ROTOS.
     //
-    // MEDIDO (2026-12-01, móvil del jefe): `repair --apply` terminaba el
+    // MEASURED (2026-12-01, móvil del jefe): `repair --apply` terminaba el
     // daemon SIEMPRE, aunque el doctor acabara de decir "daemon: vivo" y
     // "/health: 200".  Eso no es reparar: es reiniciar, y en un móvil
     // saturado (load1=58) tira el stack abajo un momento.  Ahora:

@@ -27,7 +27,7 @@
 # CÓMO ESTÁ ESCRITO
 # -----------------
 #   * Cada escenario lleva un comentario de 3 líneas (qué prueba, por qué
-#     importa, MEDIDO/NO MEDIDO) y usa el laboratorio falso del banco
+#     importa, MEASURED/NOT MEASURED) y usa el laboratorio falso del banco
 #     (`tools/test-oneliner.sh`): NADA de red real, NADA de procesos reales.
 #   * El uid de cada invocación del daemon de mentira y el ORDEN de las
 #     muertes quedan registrados por el banco (`MD_KILLS`), así que aquí se
@@ -39,7 +39,7 @@
 #     --fichero=tools/test-oneliner-casos-d.sh
 #   bash tools/test-oneliner.sh --solo='caso_d_*'
 #
-# BUGS REALES DETECTADOS POR ESTOS ESCENARIOS: 3 (MEDIDO 2026-11-28, móvil).
+# BUGS REALES DETECTADOS POR ESTOS ESCENARIOS: 3 (MEASURED 2026-11-28, móvil).
 #   Los escenarios fallan contra el instalador de antes del arreglo (la URL
 #   de la API, la telemetría sin root y el orden de la muerte) y pasan contra
 #   el de ahora.
@@ -48,7 +48,7 @@
 # --- helpers del bloque ----------------------------------------------------
 
 # ¿TODAS las invocaciones de este patrón se hicieron COMO ROOT?
-# MEDIDO (2026-11-28): el banco anota el uid de cada invocación; si el
+# MEASURED (2026-11-28): el banco anota el uid de cada invocación; si el
 # instalador llama al daemon sin root, el uid NO es 0 (y en el móvil real
 # el daemon ni siquiera arranca: "Permission denied").
 # ⚠️ NO vale "alguna invocación es de root": el diagnóstico también llama
@@ -66,7 +66,7 @@ cuantos_viven() {
 }
 
 # ¿El ORDEN de las muertes es el INVERSO al de arranque?
-# MEDIDO (2026-11-28, móvil): el instalador mataba en este orden:
+# MEASURED (2026-11-28, móvil): el instalador mataba en este orden:
 #   supervisores no canónicos → duplicados por rol → copias de service.d →
 #   todos los daemons → lanza uno.  Como el keeper relanza al supervisor y
 #   el supervisor relanza watchdog/cloudflared/daemon, matarlos en ese orden
@@ -112,11 +112,11 @@ PY
 # Qué prueba: el instalador NO guarda `https://api.trycloudflare.com` en
 #   `tunnel.url` (ni en el estado ni en el prefijo): se guarda el host
 #   REAL del quick tunnel.
-# Por qué importa: MEDIDO (2026-11-28, móvil SM-G998B): la URL de la API
+# Por qué importa: MEASURED (2026-11-28, móvil SM-G998B): la URL de la API
 #   la escribe el propio cloudflared en su log y el regex la cogía => el
 #   veredicto del instalador acababa en "ko" con el túnel VIVO (HTTP 403),
 #   y el `quick` publicado en el canal era una URL muerta para la flota.
-# MEDIDO: 2026-11-28 (laboratorio falso del banco; el log simula el real).
+# MEASURED: 2026-11-28 (laboratorio falso del banco; el log simula el real).
 caso_d_01_la_url_del_tunel_no_es_la_de_la_api() {
   TUNEL=sin-url
   preparar_lab
@@ -145,16 +145,16 @@ caso_d_01_la_url_del_tunel_no_es_la_de_la_api() {
 # --- D02: la URL de la AUTORREPARACIÓN tampoco es la de la API -------------
 # Qué prueba: el segundo sitio del instalador que extrae la URL del log (la
 #   autorreparación, cuando el túnel no responde) usa el MISMO criterio.
-# Por qué importa: son dos sitios distintos con el mismo bug (MEDIDO
+# Por qué importa: son dos sitios distintos con el mismo bug (MEASURED
 #   2026-11-28): arreglar uno y dejar el otro deja el túnel ciego cuando
 #   el instalador tiene que repararlo.
-# MEDIDO: 2026-11-28 (laboratorio falso del banco).
+# MEASURED: 2026-11-28 (laboratorio falso del banco).
 caso_d_02_la_autorreparacion_no_coge_la_url_de_la_api() {
   TUNEL=sin-url     # el túnel no aparece: el log lo escribe la reconexión
   HEALTH=ko         # y el túnel no responde => el instalador repara
   preparar_lab
   # El núcleo forense de mentira "reconecta" el túnel: su log trae la URL
-  # de la API (la última) y la del túnel (MEDIDO 2026-11-28, móvil).
+  # de la API (la última) y la del túnel (MEASURED 2026-11-28, móvil).
   export MD_TUNEL_LOG="$ST/tunnel.log"
   export MD_TUNEL_LOG_CONTENIDO='2024-01-01T00:00:00Z INF |  https://publisher-applying-attitude-wonder.trycloudflare.com  |
 2024-01-01T00:00:00Z INF |  https://api.trycloudflare.com  |'
@@ -175,11 +175,11 @@ caso_d_02_la_autorreparacion_no_coge_la_url_de_la_api() {
 # Qué prueba: con el prefijo 0700 de root y el instalador como usuario
 #   NORMAL (el caso real del móvil), el daemon recibe `telemetria publicar`
 #   y `telemetria conexion` CON uid 0.
-# Por qué importa: MEDIDO (2026-11-28, móvil SM-G998B): esas llamadas iban
+# Por qué importa: MEASURED (2026-11-28, móvil SM-G998B): esas llamadas iban
 #   sin root => "sh: 1167: /data/adb/megadaemon/megadaemon-core: Permission
 #   denied" => la telemetría NO se publicaba desde el script y la flota no
 #   veía el móvil.
-# MEDIDO: 2026-11-28 (laboratorio falso del banco; escalada real con `su`).
+# MEASURED: 2026-11-28 (laboratorio falso del banco; escalada real con `su`).
 caso_d_03_la_telemetria_se_publica_como_root() {
   PREFIX_0700=1
   preparar_lab
@@ -202,7 +202,7 @@ caso_d_03_la_telemetria_se_publica_como_root() {
 # Por qué importa: el diagnóstico publicado es lo que permite al root ver
 #   el móvil SIN abrir ADB (si el túnel está muerto, ADB tampoco sirve).
 #   Con la llamada sin root no se publicaba NUNCA.
-# MEDIDO: 2026-11-28 (laboratorio falso del banco; escalada real con `su`).
+# MEASURED: 2026-11-28 (laboratorio falso del banco; escalada real con `su`).
 caso_d_04_el_diagnostico_se_publica_como_root() {
   PREFIX_0700=1
   preparar_lab
@@ -225,11 +225,11 @@ caso_d_04_el_diagnostico_se_publica_como_root() {
 #   4 keepers, 4 supervisores y 4 daemons), al terminar la limpieza queda
 #   UN cloudflared, UN watchdog, UN keeper, UN supervisor (el canónico) y
 #   UN daemon.
-# Por qué importa: MEDIDO (2026-11-28, móvil SM-G998B): después de la
+# Por qué importa: MEASURED (2026-11-28, móvil SM-G998B): después de la
 #   limpieza seguían vivos 4 supervisores, 4 watchdogs, 5 cloudflared y 6
 #   daemons (load1=58): el túnel no podía arrancar y la URL cambiaba cada
 #   minuto.
-# MEDIDO: 2026-11-28 (laboratorio falso del banco).
+# MEASURED: 2026-11-28 (laboratorio falso del banco).
 caso_d_05_el_cleanup_deja_un_de_cada() {
   CLOUDFLARED=4; WATCHDOGS=4; KEEPERS=4; SUPERVISORS=4; DAEMONS=4
   preparar_lab
@@ -255,8 +255,8 @@ caso_d_05_el_cleanup_deja_un_de_cada() {
 # Por qué importa: el keeper relanza al supervisor y el supervisor
 #   relanza watchdog/cloudflared/daemon: matarlos al revés (supervisor
 #   primero) deja que se re-construyan y el móvil acaba multiplicado
-#   (MEDIDO 2026-11-28, móvil SM-G998B).
-# MEDIDO: 2026-11-28 (laboratorio falso del banco; el `kill` de mentira
+#   (MEASURED 2026-11-28, móvil SM-G998B).
+# MEASURED: 2026-11-28 (laboratorio falso del banco; el `kill` de mentira
 #   registra el orden en `kills.log`).
 caso_d_06_el_orden_de_la_muerte_es_el_inverso_al_de_arranque() {
   CLOUDFLARED=4; WATCHDOGS=4; KEEPERS=4; SUPERVISORS=4; DAEMONS=4

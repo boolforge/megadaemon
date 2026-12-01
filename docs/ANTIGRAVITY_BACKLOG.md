@@ -5,7 +5,7 @@
 > con el estado que tenía **de verdad** y el **diagnóstico del corte** del
 > micro-daemon que lo dejó colgado.
 >
-> **Todo lo de aquí está MEDIDO** en el móvil salvo lo que va marcado como
+> **Todo lo de aquí está MEASURED** en el móvil salvo lo que va marcado como
 > `NO VERIFICADO`. Las horas son del reloj del dispositivo (CET, `date` del
 > propio móvil). Los `epoch` se dan entre paréntesis para poder contrastarlos
 > sin depender del huso.

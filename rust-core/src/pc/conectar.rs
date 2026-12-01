@@ -617,7 +617,7 @@ mod tests {
         );
         assert_eq!(nombre_seguro("https://x/y/.."), "instalador.sh");
         assert_eq!(nombre_seguro("https://x/y/"), "instalador.sh");
-        // MEDIDO (2026-12-01): el test pedía "etcpasswd"; lo que hace el
+        // MEASURED (2026-12-01): el test pedía "etcpasswd"; lo que hace el
         // código (y lo que es SEGURO) es quedarse con el ÚLTIMO segmento
         // ("passwd"), sin ruta y sin "..": el fichero nunca se sale del
         // directorio de destino.

@@ -6,7 +6,7 @@
 # Espera a que termine el barrido de r2dec (decomp-r2dec.py).
 set -u
 export PATH=/workspace/md-resc/go/go/bin:$PATH
-# MEDIDO: en el NFS el build de Go se cuelga; con la cache en local va bien.
+# MEASURED: en el NFS el build de Go se cuelga; con la cache en local va bien.
 export GOCACHE=/tmp/gocache-local
 export TMPDIR=/tmp
 

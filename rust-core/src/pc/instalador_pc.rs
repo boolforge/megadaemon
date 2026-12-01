@@ -350,7 +350,7 @@ impl Informe {
 
 /// Quita los `\r` que mete ADB al final de cada línea.
 ///
-/// MEDIDO (2026-11-23): `adb shell` en Windows/WSL y algunos `adbd` terminan
+/// MEASURED (2026-11-23): `adb shell` en Windows/WSL y algunos `adbd` terminan
 /// cada línea con `\r`; si no se quitan, `"SI\r" != "SI"` y las comparaciones
 /// del guion fallan.
 pub fn quitar_cr(s: &str) -> String {
@@ -433,7 +433,7 @@ pub fn lineas_limpias(s: &str) -> Vec<String> {
         .lines()
         .map(|l| l.trim_end().to_string())
         .collect();
-    // MEDIDO (2026-11-30): la salida de `adb` acaba con una línea VACÍA
+    // MEASURED (2026-11-30): la salida de `adb` acaba con una línea VACÍA
     // (el "\n\n" del final) y esa cola se colaba en el recuento de líneas
     // del informe.  Se quitan las líneas vacías **del final** (las del
     // medio se conservan: son datos).

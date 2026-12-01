@@ -28,7 +28,7 @@
 //!    script ⇒ `die: not found` y el script seguía como si el `adb push`
 //!    hubiera fallado.  Aquí los errores son errores de verdad.
 //! 3. `install-phone.sh` comprobaba `/health` con `adb shell curl`, pero el
-//!    móvil **no tiene `curl`** (MEDIDO 2026-11-21) ⇒ el sondeo daba `000`
+//!    móvil **no tiene `curl`** (MEASURED 2026-11-21) ⇒ el sondeo daba `000`
 //!    siempre y el despliegue se deshacía con un rollback **falso**.  Aquí el
 //!    sondeo usa [`super::adbio::Movil::http_code`], que va **primero**
 //!    por el binario del propio daemon (`megadaemon-core probe`), que es lo
@@ -59,7 +59,7 @@ pub enum Modo {
 
 /// El valor **legal** del CSC para la grabación de llamadas.
 ///
-/// MEDIDO: el valor a secas (`RecordingAllowed`) deja la grabación NATIVA
+/// MEASURED: el valor a secas (`RecordingAllowed`) deja la grabación NATIVA
 /// AUTOMÁTICA Y SILENCIOSA ⇒ en España es delito (art. 197 CP) y vulnera el
 /// GDPR.  Este valor es el que Samsung trae de fábrica y el que **avisa**.
 pub const VALOR_CSC_LEGAL: &str = "RecordingAllowedByMenu,disclaimer_latin";
@@ -356,7 +356,7 @@ pub fn instalar(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
             )),
         }
         // La UI v2 también va al directorio privado de la app (es el que mira
-        // el daemon: MEDIDO 2026-11-23, sin esto el móvil se queda con la V1).
+        // el daemon: MEASURED 2026-11-23, sin esto el móvil se queda con la V1).
         if matches!(nombre, WEB_V2_HTML | WEB_V2_CSS) {
             let _ = movil.shell(&format!("mkdir -p {}/web", opts.state_defecto));
             let _ = subir_con_permisos(
@@ -828,7 +828,7 @@ pub fn instalar_release(
     // Instalación con rollback: el binario actual se conserva como `.prev`.
     let _ = movil.shell(&format!("cp -f {BIN_MOVIL} {BIN_MOVIL}.prev"));
     subir_bytes_a(movil, BIN_MOVIL, &datos)?;
-    // MEDIDO (phone_finalize.sh): el `chmod` va **DESPUÉS** del `mv`: si el
+    // MEASURED (phone_finalize.sh): el `chmod` va **DESPUÉS** del `mv`: si el
     // fichero se moviera ya con permisos, el daemon podría arrancar a medias.
     let _ = movil.shell(&format!("chmod 755 {BIN_MOVIL}"));
     Ok(sha_real)
@@ -1019,7 +1019,7 @@ mod tests {
     fn el_parche_del_csc_es_nativo_y_verificado() {
         // XML de ejemplo con la feature presente.
         let xml = "<root><FeatureSet><CscFeature_VoiceCall_ConfigRecording>RecordingAllowed</CscFeature_VoiceCall_ConfigRecording></FeatureSet></root>";
-        // MEDIDO (2026-12-01): el OMC del CSC es BINARIO (gzip con sal) y el
+        // MEASURED (2026-12-01): el OMC del CSC es BINARIO (gzip con sal) y el
         // móvil falso lo guardaba como texto (`from_utf8_lossy` estropea los
         // bytes) ⇒ el parche no se podía ni leer.  Ahora el móvil falso
         // tiene un mapa BINARIO (`con_fichero_bytes`).

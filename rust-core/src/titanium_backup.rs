@@ -171,7 +171,7 @@ pub fn detectar_formato(bytes: &[u8]) -> FormatoContenedor {
         let magic = &bytes[257..263];
         // POSIX ("ustar\0") y GNU ("ustar  \0"): el tar de GNU es el que
         // genera 'tar' por defecto.
-        // MEDIDO (2026-11-23): con el magic POSIX estricto, un tar GNU real
+        // MEASURED (2026-11-23): con el magic POSIX estricto, un tar GNU real
         // se clasificaba como 'Desconocido' => el contenedor de backup REAL
         // no se reconocia (test rojo el_fixture_real_es_un_tar_ustar).
         if magic == MAGIC_USTAR || magic == MAGIC_USTAR_GNU {
@@ -425,7 +425,7 @@ pub fn extraer_paquete(ruta: &Path, destino: &Path) -> Result<Extraccion, String
             std::fs::create_dir_all(dir)
                 .map_err(|x| format!("no se pudo crear {}: {x}", dir.display()))?;
         }
-        // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad):
+        // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
         // `fs::write` TRUNCA el destino antes de escribir ⇒ al restaurar
         // sobre una extracción anterior, un fallo a mitad dejaba un
         // fichero PARCIAL y el bueno ya estaba destruido (pérdida de datos
@@ -468,7 +468,7 @@ pub fn inventariar_directorio(dir: &Path) -> Result<Vec<PaqueteInventario>, Stri
 }
 
 // ---------------------------------------------------------------------------
-// Índice SQLite de backups (tabla `Backup`, esquema MEDIDO en el móvil)
+// Índice SQLite de backups (tabla `Backup`, esquema MEASURED en el móvil)
 // ---------------------------------------------------------------------------
 
 /// Lee el índice de backups (tabla `Backup` de un `main.db` de Titanium).

@@ -56,7 +56,7 @@ Catálogo real: **36 modelos**; `MODEL_PLACEHOLDER_M526` ⇄
 * **Qué**: la vista ANTIG del cockpit **v2** (`web/cockpit_v2.html`) ya tiene
   todo el panel (estado, catálogo real con cuota, conversaciones, búsqueda,
   encolado, cola de tareas) **más** el control de la instrumentación (hook del
-  LS y MITM de la DB).  MEDIDO: el panel suelto `web/panels/antigravity_panel.*`
+  LS y MITM de la DB).  MEASURED: el panel suelto `web/panels/antigravity_panel.*`
   **no lo servía NADA** ⇒ era una copia muerta; se borró (era la tercera
   copia, y no funcionaba).
 * **Puerta**: en el cockpit nuevo, la vista ANTIG carga con **1 fetch**

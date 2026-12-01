@@ -56,7 +56,7 @@ pub mod updates;
 
 /// Versión del crate del esquema canónico que usamos.
 ///
-/// MEDIDO (2026-11-27): el `pub use` de arriba renombra el modulo a `acp`,
+/// MEASURED (2026-11-27): el `pub use` de arriba renombra el modulo a `acp`,
 /// asi que aqui va `crate::acp_schema::` (con el `crate::` explicito): sin
 /// el, el compilador buscaba un modulo `acp_schema` en el ambito del
 /// fichero => E0433 "cannot find module or crate `acp_schema`".
@@ -64,7 +64,7 @@ pub const ESQUEMA_CANONICO: &str = crate::acp_schema::ESQUEMA_CANONICO;
 
 /// Versión del protocolo que hablamos por defecto.
 ///
-/// MEDIDO: los 41 agentes que inicializan en el registro oficial usan `1`.
+/// MEASURED: los 41 agentes que inicializan en el registro oficial usan `1`.
 /// `2` existe (Devin Desktop) pero hoy no lo usa nadie más ⇒ el dialecto
 /// propio es **ACP v1 + extensiones**.
 pub const VERSION_PROTOCOLO: u16 = 1;
@@ -151,7 +151,7 @@ pub fn extensiones_propias() -> Vec<Extension> {
             metodo: "re/status",
             para_que: "estado del motor de RE y cobertura medida de un binario",
         },
-        // MEDIDO (2026-11-28): las capacidades propias escritas con el
+        // MEASURED (2026-11-28): las capacidades propias escritas con el
         // procedimiento AST -> Rust de `docs/EXTENSIONES_PROPIETARIAS.md` §4
         // y los patrones CLI/Rust que ya estan cerrados.  Cada una esta
         // atada a su modulo del crate.

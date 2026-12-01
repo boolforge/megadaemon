@@ -343,7 +343,7 @@ fn find_java(cfg: &GhidraConfig) -> (Option<PathBuf>, Option<PathBuf>, bool, Vec
 
     for base in candidates {
         let java = base.join("bin").join("java");
-        // MEDIDO 2026-11-22: `searched` solo se rellenaba DESPUES de
+        // MEASURED 2026-11-22: `searched` solo se rellenaba DESPUES de
         // comprobar que el fichero era ejecutable, asi que cuando no habia
         // Java la lista quedaba VACIA y el error decia "no se busco en
         // ninguna parte".  Ahora se registra CADA ruta probada.
@@ -392,7 +392,7 @@ impl GhidraTool {
 
         Ok(GhidraTool {
             analyze_headless: headless,
-            // MEDIDO 2026-11-22: el segundo `or_else` de la version anterior
+            // MEASURED 2026-11-22: el segundo `or_else` de la version anterior
             // era un no-op MAL TIPADO (`.and(Some(cfg.ghidra_dir.clone()))`
             // sobre un `Option<&PathBuf>`) y hacia fallar la compilacion.
             // Ahora solo queda la deduccion desde el propio analyzeHeadless:
@@ -1047,7 +1047,7 @@ public class MdGhidra extends GhidraScript {
         if (safe.length() > 150) {
             safe = safe.substring(0, 150);
         }
-        // MEDIDO 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
+        // MEASURED 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
         // "third_party/go"). Al usarlo tal cual en el nombre de fichero, Ghidra
         // intentaba escribir en <out>/third_party/go__x.c y fallaba con
         // FileNotFoundException en 351 de 400 funciones. El tag va saneado.

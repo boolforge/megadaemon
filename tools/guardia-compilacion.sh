@@ -6,7 +6,7 @@
 #   los tests) se come >1,5 GB.  Con varios actores compilando a la vez, sus
 #   `rustc` (2,8 GB cada uno medido) provocan OOM: matan a los workers de
 #   Ghidra (que estaban decompilando el 100 % del binario Go de Antigravity:
-#   61.896 funciones) y al propio build.  MEDIDO: 3 eventos de OOM en
+#   61.896 funciones) y al propio build.  MEASURED: 3 eventos de OOM en
 #   `dmesg`, todos matando un `rustc`.
 #
 #   Por eso en MegaDaemon **compila un solo actor**: el root (la sesión
@@ -41,7 +41,7 @@ mem_libre_mb() {
 otros_actores() {
     # Cuenta rustc/cargo vivos que NO sean de este arbol de procesos.
     #
-    # MEDIDO (2026-11-23): tres casos reales que hacian que el guardian se
+    # MEASURED (2026-11-23): tres casos reales que hacian que el guardian se
     # contara a si mismo y vetara siempre:
     #   1) el shell que invoca `tools/build.sh cargo test ...` tiene "cargo
     #      test" en su linea de comandos => se contaba como un actor MAS;

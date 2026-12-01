@@ -24,7 +24,7 @@
 #                                        #   si ha PEORADO (ratchet)
 #   tools/medir-unsafe.sh --write-base <fichero>
 #
-# MEDIDO 2026-11-30 (SM-G998B / NAS): base de partida = 131 bloques
+# MEASURED 2026-11-30 (SM-G998B / NAS): base de partida = 131 bloques
 # `unsafe {` en 22 ficheros, 8 `transmute`, 7 `unsafe fn`/`unsafe impl`.
 set -u
 

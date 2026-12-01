@@ -17,7 +17,7 @@ REPORT="${3:-/workspace/agy-re/tools-out/anchors_md/ghidra_pclntab_103/_decompil
 
 export JAVA_HOME=/workspace/agy-re/tools-out/jdk-21.0.13.1+2-jre
 export PATH="$JAVA_HOME/bin:$PATH"
-export MAXMEM=1600M          # MEDIDO: el import anterior murio por OOM
+export MAXMEM=1600M          # MEASURED: el import anterior murio por OOM
 GH=/workspace/agy-re/tools-out/ghidra_11.2.1_PUBLIC
 PROJ=/workspace/agy-re/tools-out/gh2/proj
 SCRIPTS=/workspace/md-re-productos/tools/regenerar-go/ghidra

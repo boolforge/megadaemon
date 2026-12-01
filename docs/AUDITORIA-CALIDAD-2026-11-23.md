@@ -112,7 +112,7 @@ la columna "ahora" es la línea del arreglo en esta rama.
 | E-6 | `util_fs.rs` (temporal de nombre fijo) | dos procesos (daemon y CLI) se pisaban el mismo temporal | P2 | ARREGLADO | `7c057ce` | `util_fs.rs:44` |
 | E-7 | `backup_vault.rs:1072-1137` (`try_into().unwrap()`) | `unwrap` en producción al parsear la bóveda | P3 | **DESCARTADO** (los límites se comprueban ANTES: `raw.len() < VAULT_HEADER_LEN` y `p + rel_len + 4+4+4 + NONCE_LEN > raw.len()`) | — | — |
 
-**Totales MEDIDOS sobre la tabla: 46 filas = 38 hallazgos ARREGLADOS en 32
+**Totales MEASURED sobre la tabla: 46 filas = 38 hallazgos ARREGLADOS en 32
 commits de código** (6 commits cubren 2 hallazgos cada uno: `9839c76`,
 `46bfdf6`, `61bd1d8`, `92c9471`, `894b7bb`, `987bfbc`; los otros 26, uno
 cada uno) **· 6 NO VERIFICADOS (B-5, B-6, D-3, E-3, E-4, A-22) · 2

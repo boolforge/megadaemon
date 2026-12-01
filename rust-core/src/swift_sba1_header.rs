@@ -121,24 +121,24 @@ pub struct Cabecera {
     pub campo11: u16,
     /// Tamaño del TROZO del AEAD (offset 88, u32 BE).
     ///
-    /// MEDIDO el 2026-11-21 en cabeceras reales de Drive: siempre
+    /// MEASURED el 2026-11-21 en cabeceras reales de Drive: siempre
     /// **1048576** (1 MiB).
     pub chunk_size: u32,
     /// Memoria (KiB) de Argon2id del KDF (offset 92, u32 BE) — sólo en la
-    /// variante extendida.  MEDIDO: **16384**.
+    /// variante extendida.  MEASURED: **16384**.
     pub argon2_memory_kib: u32,
     /// `campo14` (offset 96, u16 BE) — sólo extendida.
     pub campo14: u16,
     /// `campo15` (offset 98, u16 BE) — sólo extendida.
     pub campo15: u16,
     /// Longitud de la clave derivada en bytes (offset 100, u16 BE) — sólo
-    /// extendida.  MEDIDO: **32**.
+    /// extendida.  MEASURED: **32**.
     pub key_length: u16,
     /// `campo17` (offset 102, u16 BE) — sólo extendida.
     pub campo17: u16,
     /// HMAC del payload (offset 104, 32 B) — sólo extendida.
     ///
-    /// MEDIDO: 32 bytes NO nulos ⇒ es
+    /// MEASURED: 32 bytes NO nulos ⇒ es
     /// `SHA-256("SBA1-payload-hmac-key-v1" || salt || nonce2 || clave)`.
     pub payload_hmac: Vec<u8>,
     /// `reservado8` (offset 136, 8 B) — sólo extendida.

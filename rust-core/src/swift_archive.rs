@@ -247,7 +247,7 @@ pub struct HeaderLayout {
     pub key_check: Option<KeyCheckSpec>,
 }
 
-/// **Layout MEDIDO** de la cabecera `SBA1`.
+/// **Layout MEASURED** de la cabecera `SBA1`.
 ///
 /// Fuente: el escritor nativo ARM64 de `libsba_archive.so`
 /// (sha16 `798750abd220a8ae`), función `createArchive+0x2cac`
@@ -350,7 +350,7 @@ pub fn sba1_layout(formato: u16) -> HeaderLayout {
             width: 2,
             big_endian: true,
         },
-        // MEDIDO el 2026-11-21 en cabeceras REALES descargadas de Google
+        // MEASURED el 2026-11-21 en cabeceras REALES descargadas de Google
         // Drive (Swift Backup, `com.android.chrome.dat` e
         // `io.github.forkmaintainers.iceraven.dat`): el valor es SIEMPRE
         // 1048576 = 1 MiB => es el TAMAÑO DEL TROZO del AEAD.
@@ -362,7 +362,7 @@ pub fn sba1_layout(formato: u16) -> HeaderLayout {
         },
     ];
     if ext {
-        // MEDIDO: 16384 => es la MEMORIA (KiB) de Argon2id del KDF
+        // MEASURED: 16384 => es la MEMORIA (KiB) de Argon2id del KDF
         // (coincide con el rango medido en el DEX: 16384..65536 KiB).
         fields.push(HeaderField {
             name: "argon2MemoryKib".into(),
@@ -382,7 +382,7 @@ pub fn sba1_layout(formato: u16) -> HeaderLayout {
             width: 2,
             big_endian: true,
         });
-        // MEDIDO: 32 => longitud de la clave derivada (bytes).
+        // MEASURED: 32 => longitud de la clave derivada (bytes).
         fields.push(HeaderField {
             name: "keyLength".into(),
             offset: 100,
@@ -395,7 +395,7 @@ pub fn sba1_layout(formato: u16) -> HeaderLayout {
             width: 2,
             big_endian: true,
         });
-        // MEDIDO: 32 B no nulos => es el HMAC DEL PAYLOAD
+        // MEASURED: 32 B no nulos => es el HMAC DEL PAYLOAD
         // (SHA-256("SBA1-payload-hmac-key-v1" || salt || nonce2 || clave)).
         fields.push(HeaderField {
             name: "payloadHmac".into(),
@@ -1170,7 +1170,7 @@ fn sha256_impl(data: &[u8]) -> Vec<u8> {
 }
 
 // ========================================================================= //
-// AEAD por trozos — MEDIDO en la nativa (`libsba_archive.so`, ARM64)
+// AEAD por trozos — MEASURED en la nativa (`libsba_archive.so`, ARM64)
 // ========================================================================= //
 //
 // ## Qué se midió y cómo

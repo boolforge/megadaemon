@@ -594,7 +594,7 @@ pub fn parsear_iso8601(s: &str) -> Option<i64> {
 
 /// El tablón completo (el `estado.sh` en texto).
 ///
-/// MEDIDO: el script existía para que cada sesión nueva **no** releyera el
+/// MEASURED: el script existía para que cada sesión nueva **no** releyera el
 /// repo entero: menos de 30 líneas y menos de 15 segundos.
 pub fn tablon(
     _repo: &Path,
@@ -871,7 +871,7 @@ mod tests {
 
     #[test]
     fn la_fecha_iso_se_convierte_a_epoch() {
-        // MEDIDO (python, zona UTC): 2026-11-30T00:00:00Z son 1795996800 s.
+        // MEASURED (python, zona UTC): 2026-11-30T00:00:00Z son 1795996800 s.
         assert_eq!(parsear_iso8601("2026-11-30T00:00:00Z"), Some(1_795_996_800));
         assert_eq!(parsear_iso8601("basura"), None);
     }

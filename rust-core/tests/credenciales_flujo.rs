@@ -3,7 +3,7 @@
 //!
 //! POR QUÉ ESTE TEST VIVE EN `tests/` Y NO EN `src/credenciales.rs`:
 //! la compilación del *lib test* de este crate (todas las dependencias + el
-//! harness) pide más de 3 GiB de RAM.  MEDIDO (2026-12-01) en un contenedor
+//! harness) pide más de 3 GiB de RAM.  MEASURED (2026-12-01) en un contenedor
 //! de 3.088.007.744 B: `cargo test --lib` muere con SIGKILL (OOM killer)
 //! antes de generar un solo test.  Un test de integración enlaza la rlib ya
 //! compilada y consume una fracción de eso, así que la misma cobertura se
@@ -60,7 +60,7 @@ fn el_codigo_se_extrae_del_codigo_pelado_y_de_la_url() {
     assert_eq!(redirect, "", "un código pelado no deduce redirect_uri");
 
     // 2) la URL entera a la que redirigió Google.
-    //    MEDIDO (2026-12-01): el navegador CODIFICA la barra del código
+    //    MEASURED (2026-12-01): el navegador CODIFICA la barra del código
     //    (`%2F`) ⇒ sin decodificar, el canje falla con `invalid_grant`
     //    aunque el código sea bueno.
     let (code, redirect) =
@@ -100,7 +100,7 @@ fn el_redirect_uri_preferido_solo_si_esta_en_la_lista() {
 
 #[test]
 fn el_redirect_uri_se_prueba_con_y_sin_barra_final() {
-    // MEDIDO (2026-12-01): Google redirige a `http://localhost:8080/?code=…`
+    // MEASURED (2026-12-01): Google redirige a `http://localhost:8080/?code=…`
     // aunque lo autorizado sea `http://localhost:8080` ⇒ sin las variantes,
     // el canje devuelve `redirect_uri_mismatch`.
     assert_eq!(
@@ -154,7 +154,7 @@ fn la_ui_pide_el_codigo_y_el_redirect_uri() {
         html.contains("drive_codigo"),
         "la UI no canjea el código de Drive"
     );
-    // MEDIDO (2026-12-01): el `redirect_uri` tiene que poder elegirse
+    // MEASURED (2026-12-01): el `redirect_uri` tiene que poder elegirse
     // (Google exige que coincida EXACTAMENTE con uno autorizado).
     assert!(
         html.contains("drive-redirect"),

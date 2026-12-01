@@ -107,7 +107,7 @@ NEW_VER="$VERSIONS/$NEW_SHA"
 mkdir -p "$NEW_VER"
 cp -f "$TMP" "$NEW_VER/megadaemon-core"
 chmod 755 "$NEW_VER/megadaemon-core"
-# MEDIDO (2026-11-23): una plantilla web VIEJA en disco tiene prioridad sobre
+# MEASURED (2026-11-23): una plantilla web VIEJA en disco tiene prioridad sobre
 # la embebida => tras actualizar el binario, el movil podia seguir sirviendo
 # la UI vieja.  Regla: si la plantilla es mas antigua que el binario nuevo,
 # se borra => el daemon sirve la embebida (que es la del binario nuevo).

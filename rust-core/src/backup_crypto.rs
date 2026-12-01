@@ -385,7 +385,7 @@ impl ChunkCipher {
     /// pasaba la validación y el primer `seal_chunk` **panicaba** (el
     /// `.expect()` del error de AEGIS) en vez de devolver un error.
     ///
-    /// MEDIDO (2026-11-23, auditoría de calidad): `backup_apps` reanuda
+    /// MEASURED (2026-11-23, auditoría de calidad): `backup_apps` reanuda
     /// leyendo la clave maestra del fichero de claves **sin validarla**
     /// (`unhex` ⇒ cualquier longitud) ⇒ un fichero de claves corrupto
     /// tumbaba el daemon con un panic en vez de un error claro.
@@ -461,7 +461,7 @@ impl ChunkCipher {
         let aad = self.aad(entry, index, plaintext.len() as u64);
         // El `expect` es INALCANZABLE: `ChunkCipher::new` ya garantiza una
         // clave de exactamente `AEGIS_KEY_LEN` bytes y el nonce siempre
-        // mide `AEGIS_NONCE_LEN` (MEDIDO 2026-11-23: antes bastaba con que
+        // mide `AEGIS_NONCE_LEN` (MEASURED 2026-11-23: antes bastaba con que
         // la clave tuviera "al menos" 32 bytes ⇒ una clave más larga
         // provocaba este PANIC en producción).
         let (ct, tag) = crate::aegis::encrypt(&self.master, &nonce, plaintext, &aad, AEGIS_TAG_LEN)
@@ -1263,7 +1263,7 @@ pub fn write_swift_backup(
     let mut out_bytes = Vec::new();
     out_bytes.extend_from_slice(page);
     out_bytes.extend_from_slice(&compressed);
-    // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
     // `fs::write` el fichero de backup se TRUNCABA antes de escribir ⇒ un
     // corte a mitad dejaba un .dat corrupto en la ruta final (y el bueno
     // anterior, si lo había, ya estaba destruido).

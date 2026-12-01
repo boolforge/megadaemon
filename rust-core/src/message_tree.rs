@@ -20,16 +20,16 @@
 //!   historial **copiado**, `revert` que **no borra**, bosque con **varias
 //!   raíces**): `docs/PATRONES_CLI_RUST_DEFINICION.md:100-117`.
 //!
-//! ## Lo que está NO MEDIDO
+//! ## Lo que está NOT MEASURED
 //!
 //! * **Cómo** guarda la referencia la copia del historial de un fork: NO
-//!   MEDIDO.  Aquí se deduce del DDL medido (ver abajo).
-//! * **El formato** de la etiqueta de un paso de revert: NO MEDIDO.  Aquí es
+//!   MEASURED.  Aquí se deduce del DDL medido (ver abajo).
+//! * **El formato** de la etiqueta de un paso de revert: NOT MEASURED.  Aquí es
 //!   `"{rol}: {contenido}"` recortado, y `"punto de retorno"` para los nodos
 //!   que son un fork.
-//! * **El contenido** de `chat_message`: NO MEDIDO (la referencia sólo mide
+//! * **El contenido** de `chat_message`: NOT MEASURED (la referencia sólo mide
 //!   que es `TEXT NOT NULL`).  Aquí es **nuestro** JSON.
-//! * Si un fork de la referencia abre una época nueva: NO MEDIDO, pero
+//! * Si un fork de la referencia abre una época nueva: NOT MEASURED, pero
 //!   **forzado** por el DDL medido (ver abajo).
 //!
 //! ## Por qué un fork **obliga** a abrir una época (derivado del DDL medido)
@@ -67,7 +67,7 @@
 //! | época viva | `sessions` | `current_epoch` |
 //!
 //! `chat_message` guarda el **mensaje propio** del nodo en JSON (nuestro
-//! formato, NO MEDIDO).  El historial de un nodo **se reconstruye** al cargar
+//! formato, NOT MEASURED).  El historial de un nodo **se reconstruye** al cargar
 //! recorriendo la cadena de padres (invariante: el historial de un nodo = los
 //! mensajes de su camino desde la raíz).
 //!
@@ -197,7 +197,7 @@ pub struct PasoRevert {
     pub indice: usize,
     /// El nodo al que se puede volver.
     pub nodo_id: i64,
-    /// Cómo se le describe al usuario (NO MEDIDO: formato nuestro).
+    /// Cómo se le describe al usuario (NOT MEASURED: formato nuestro).
     pub etiqueta: String,
     /// Cuántos mensajes se deshacen al elegir este paso.
     pub distancia: usize,
@@ -538,7 +538,7 @@ impl Estado {
     /// 3)— y lo único que cambia es la sesión a la que pertenecen los
     /// nodos: las filas van a `message_nodes` con el `session_id` nuevo.
     ///
-    /// NO MEDIDO: la referencia no dice si el fork **del bosque** copia la
+    /// NOT MEASURED: la referencia no dice si el fork **del bosque** copia la
     /// topología o sólo los mensajes.  Aquí se copia la topología entera
     /// porque es lo que hace el fork del patrón 3 (`fork` = hijo con el
     /// historial copiado) y porque el `parent_node_id` medido es **dentro**
@@ -683,7 +683,7 @@ fn camino_entre(estado: &Estado, desde: i64, hasta: i64) -> Option<Vec<i64>> {
     None
 }
 
-/// La etiqueta de un nodo (formato nuestro, NO MEDIDO).
+/// La etiqueta de un nodo (formato nuestro, NOT MEASURED).
 fn etiqueta_de(nodo: &Nodo) -> String {
     match &nodo.mensaje {
         Some(m) if !m.rol.is_empty() => {
@@ -775,7 +775,7 @@ pub fn guardar(conn: &Connection, estado: &Estado) -> Result<(), rusqlite::Error
 /// Guarda **sólo la topología** del bosque: la tabla medida `message_nodes`
 /// y la cabeza viva en `app_state`.
 ///
-/// MEDIDO (patrón 10): el DDL medido no tiene ninguna columna para la
+/// MEASURED (patrón 10): el DDL medido no tiene ninguna columna para la
 /// cabeza ⇒ la cabeza vive en `app_state` (la tabla medida de clave/valor)
 /// con la clave `message_tree.head/<session_id>`.  **No se le inventan
 /// columnas al esquema medido**.
@@ -1019,7 +1019,7 @@ pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::E
     Ok(estado)
 }
 
-/// El JSON de un nodo (nuestro formato; NO MEDIDO).
+/// El JSON de un nodo (nuestro formato; NOT MEASURED).
 fn nodo_a_json(nodo: &Nodo) -> Value {
     json!({
         "seq": nodo.secuencia,

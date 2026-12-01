@@ -81,7 +81,7 @@ def sanea(nombre: str) -> str:
 def ya_hechos(indice: str, base_ghidra: int = 0x100000) -> Set[int]:
     """Direcciones ya decompiladas segun un _index.tsv (ok=1).
 
-    MEDIDO: Ghidra carga este ELF con image base 0x100000, asi que sus
+    MEASURED: Ghidra carga este ELF con image base 0x100000, asi que sus
     direcciones son vaddr + 0x100000 (comprobado en 12/12 muestras).  Los
     shards de r2ghidra/r2dec usan la VADDR REAL: para ellos hay que pasar
     base_ghidra=0, si no se descartan direcciones equivocadas (peligroso:

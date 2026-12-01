@@ -74,7 +74,7 @@ pub mod channel {
     pub fn es_canal_muerto(code: u16) -> bool {
         matches!(code, 0 | 502 | 503 | 504 | 530)
     }
-    // MEDIDO (2026-11-28): el stub debe ser FIEL al crate real: leer del
+    // MEASURED (2026-11-28): el stub debe ser FIEL al crate real: leer del
     // DISCO (no devolver un JSON de mentira).  Con el stub mentiroso el
     // modulo nunca veia el "canal roto" => el falso positivo no se
     // detectaba en el banco.
@@ -86,7 +86,7 @@ pub mod channel {
         let raw = std::fs::read_to_string(std::path::PathBuf::from(base).join("channel.json")).ok()?;
         serde_json::from_str::<Value>(&raw).ok()
     }
-    // MEDIDO (2026-11-28): el modulo `autorreparacion` lee el canal por la
+    // MEASURED (2026-11-28): el modulo `autorreparacion` lee el canal por la
     // abstraccion `sis` (no por el disco real) => el stub necesita la ruta.
     pub const CHANNEL_JSON: &str = "channel.json";
     pub fn channel_path(state_dir: Option<&str>, name: &str) -> std::path::PathBuf {

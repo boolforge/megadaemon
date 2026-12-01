@@ -1478,7 +1478,7 @@ pub fn seed_local_tool(id: &str, path: &str, capabilities: &[&str]) -> ServiceEn
 /// Entrada de las **capacidades propias** del daemon (la fachada de
 /// `capacidades.rs`).
 ///
-/// MEDIDO (2026-11-28): las capacidades propias (la cola de mensajes, los
+/// MEASURED (2026-11-28): las capacidades propias (la cola de mensajes, los
 /// subagentes, las opciones de modelo, la construcción del contexto y el
 /// revert por pasos) son una **herramienta local** del daemon, con su tool
 /// MCP `capacidades`.  Antes no aparecían en el bus ⇒ el bus no sabía que
@@ -1510,7 +1510,7 @@ pub fn seed_capacidades_propias() -> ServiceEntry {
 
 /// Entradas para los servidores MCP **REALES** (los del `mcp_config.json`).
 ///
-/// MEDIDO (2026-11-28): el registro real de MCP es el `mcp_config.json` del
+/// MEASURED (2026-11-28): el registro real de MCP es el `mcp_config.json` del
 /// móvil (el que usa Antigravity).  El bus los cataloga como servidores MCP
 /// de terceros, con su endpoint real (URL o comando).
 pub fn seed_servidores_mcp(estado: &crate::mcp_control::McpState) -> Vec<ServiceEntry> {
@@ -1550,7 +1550,7 @@ pub fn bus_from_runtime(
 ) -> ServiceBus {
     let mut entries = catalog_from_providers_json(providers_redacted, providers_secrets_ref);
     entries.extend(catalog_from_mesh_snapshot(mesh_snapshot, stale_secs));
-    // Las capacidades propias del daemon (MEDIDO 2026-11-28: antes no
+    // Las capacidades propias del daemon (MEASURED 2026-11-28: antes no
     // estaban en el bus).
     entries.push(seed_capacidades_propias());
     if !mcp_endpoint.trim().is_empty() {

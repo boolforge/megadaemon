@@ -48,7 +48,7 @@ fn flag(name: &str) -> bool {
 
 /// El token de GitHub del entorno.
 ///
-/// MEDIDO (2026-11-26): el instalador (`deploy/instalador-megadaemon.sh`)
+/// MEASURED (2026-11-26): el instalador (`deploy/instalador-megadaemon.sh`)
 /// publica el canal con `GITHUB_TOKEN="$TOKGH"` pero el binario sólo leía
 /// `MEGADAEMON_GITHUB_TOKEN` ⇒ la publicación al repo **fallaba siempre**
 /// ("no_github_token") y el `raw` del repo se quedaba con la URL vieja ⇒ el
@@ -83,7 +83,7 @@ fn main() -> ExitCode {
 
     // ── Campos extra del canal: `--campo clave=<json>`.
     //
-    // MEDIDO (2026-12-01, móvil del jefe): el canal es lo que leen los
+    // MEASURED (2026-12-01, móvil del jefe): el canal es lo que leen los
     // nodos, y no decía NADA de las credenciales del nodo: la flota no
     // podía saber que un móvil tenía Drive REVOCADO (o al revés, que lo
     // tenía).  Con esto se publica el ESTADO (nunca el secreto).

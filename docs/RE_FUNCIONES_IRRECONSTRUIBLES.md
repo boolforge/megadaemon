@@ -68,7 +68,7 @@ wrappers del compilador) y que no tiene pseudocódigo en el árbol regenerado.
 
 ---
 
-## 3. Por qué fallan (MEDIDO)
+## 3. Por qué fallan (MEASURED)
 
 ### 3.1 Los errores exactos de los motores
 
@@ -138,7 +138,7 @@ Es decir: **no son mini-thunks** (la mediana son 112 B), **no** son colas
 compartidas con la función anterior, y **no** hay otro sitio donde mirar su
 símbolo.
 
-### 3.5 Cuarto y quinto motor (MEDIDO)
+### 3.5 Cuarto y quinto motor (MEASURED)
 
 Con los motores que ya había, las 103 no salían. Se han buscado y medido dos
 vías más:
@@ -401,11 +401,11 @@ Dos detalles que hay que respetar (los dos dan errores silenciosos):
 
 1. **Un cuarto motor.** Los tres que hay son el mismo decompilador (Ghidra, en
    JVM y en C++). `tools-out/retdec/` tiene retdec compilado, pero **no se ha
-   probado** contra estas 103 → NO MEDIDO.
+   probado** contra estas 103 → NOT MEASURED.
 2. **Dar la firma antes de decompilar.** En r2, `afs` con un prototipo conocido
    **no** cambia el resultado (probado en `net.Flags.String`: mismo error). Es
    el camino natural (las firmas se pueden sacar de `go-retool`), pero medido
-   sobre **una sola** función → NO MEDIDO en el resto.
+   sobre **una sola** función → NOT MEASURED en el resto.
 3. **Partir la función a mano.** Con el desensamblado (r2 `pd`) se puede leer el
    cuerpo y escribir el pseudocódigo a mano. Es trabajo manual por función, no
    automatizable.

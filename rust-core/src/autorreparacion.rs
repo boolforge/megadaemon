@@ -15,7 +15,7 @@
 //!   **VERIFICAR**.  Aquí se hace lo mismo, pero **desde dentro** y con un
 //!   presupuesto para no entrar en bucle.
 //!
-//! MEDIDO (2026-11-28, móvil): el "pastel" de procesos (4 supervisores, 4
+//! MEASURED (2026-11-28, móvil): el "pastel" de procesos (4 supervisores, 4
 //! watchdogs, 5 cloudflared, 6 daemons, load1=58) **no es un residuo: se
 //!   relanza**.  La causa está en el keeper: `[ -r /proc/<pid>/cmdline ] ||
 //!   continue` ⇒ si el cmdline no es legible el proceso se cuenta como MUERTO
@@ -72,7 +72,7 @@ pub const NOMBRE_ADB_TCP: &str = "91-adb-tcp.sh";
 /// Antigüedad máxima (segundos) de la última publicación de telemetría
 /// antes de dar la telemetría por **fallida**.
 ///
-/// MEDIDO (2026-11-28): la telemetría se publica cada 15 min ⇒ 3 ciclos
+/// MEASURED (2026-11-28): la telemetría se publica cada 15 min ⇒ 3 ciclos
 /// de margen (45 min) antes de sospechar.
 pub const TELEMETRIA_MAX_VIEJA_S: i64 = 45 * 60;
 
@@ -549,7 +549,7 @@ impl Diagnostico {
 
 /// ¿Es esta URL un **túnel** válido?
 ///
-/// MEDIDO (2026-11-23, móvil): el `grep` cogía `https://api.trycloudflare.com`
+/// MEASURED (2026-11-23, móvil): el `grep` cogía `https://api.trycloudflare.com`
 /// (la URL de la **API** que el propio cloudflared escribe en su log) ⇒ el
 /// fichero `tunnel.url` guardaba una URL que **no** es el túnel ⇒ el móvil se
 /// quedaba "sin URL pública".
@@ -643,7 +643,7 @@ pub fn rol_de(p: &Proceso, cfg: &Config) -> Option<Rol> {
 
 /// ¿El proceso **está vivo**?
 ///
-/// MEDIDO (2026-11-28): la comprobación es **PID + `/proc/<pid>` + señal 0**.
+/// MEASURED (2026-11-28): la comprobación es **PID + `/proc/<pid>` + señal 0**.
 /// "No se pudo leer el cmdline" **NO** cuenta como "no existe": si contara,
 /// el motor de reparación sería el siguiente que multiplica los procesos.
 pub fn vivo(sis: &dyn Sistema, pid: i32) -> bool {
@@ -954,7 +954,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
     ));
 
     // --- 6) LA TELEMETRÍA NO SE PUBLICA ----------------------------------
-    // MEDIDO (2026-11-28): el diagnóstico NO publica nada (subir a Drive en
+    // MEASURED (2026-11-28): el diagnóstico NO publica nada (subir a Drive en
     // cada diagnóstico es caro yfulminoso).  Se mira:
     //   * las credenciales (¿están? ¿con el modo 0600?);
     //   * el índice local: cuándo se publicó la última vez (si es viejo,
@@ -1015,7 +1015,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
     v.push(diag_telemetria);
 
     // --- 7) EL CANAL NO ESTÁ PUBLICADO -----------------------------------
-    // MEDIDO (2026-11-28, CI): esto leía con `channel::read_channel_json`,
+    // MEASURED (2026-11-28, CI): esto leía con `channel::read_channel_json`,
     // que va al SISTEMA DE FICHEROS REAL.  En el banco (y en cualquier
     // prueba con el `Fake`) el `channel.json` del entorno de mentira no se
     // veía => el síntoma salía SIEMPRE presente (falso positivo) y rompía
@@ -1043,7 +1043,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
                 .and_then(|x| x.as_str())
                 .unwrap_or("")
                 .to_string();
-            // MEDIDO: el *quick tunnel* se REGENERA en cada reinicio => si el
+            // MEASURED: el *quick tunnel* se REGENERA en cada reinicio => si el
             // estado aún no lo tiene fusionado, se rellena con el `tunnel.url`
             // vivo (igual que hacía `channel::read_channel_json`).
             if quick.is_empty() {
@@ -1391,7 +1391,7 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
 /// **PARA** el stack en el **orden inverso al de arranque**
 /// (keeper → watchdog → supervisor → cloudflared → daemon).
 ///
-/// MEDIDO (2026-11-28): ese orden es el de `tools/restaurar-movil.sh` y
+/// MEASURED (2026-11-28): ese orden es el de `tools/restaurar-movil.sh` y
 /// no es casualidad: el keeper va **primero** porque es el que **relanza**
 /// al supervisor (si se para el supervisor antes, el keeper lo revive y
 /// volvemos a tener dos supervisores: el "pastel" de procesos).
@@ -1726,7 +1726,7 @@ pub fn bucle(minutos: u64) -> Result<std::thread::JoinHandle<()>, String> {
             let cfg = Config::del_entorno();
             let sis = SistemaReal;
             loop {
-                // MEDIDO (2026-11-28): con la bateria en "seal" el trabajo
+                // MEASURED (2026-11-28): con la bateria en "seal" el trabajo
                 // discrecional se espacia (mismo criterio que el resto).
                 let espera = if crate::battery_advanced::modo_ahorro_activo() {
                     minutos * 4
@@ -1760,7 +1760,7 @@ impl Sistema for SistemaReal {
     }
 
     fn procesos(&self) -> Vec<Proceso> {
-        // MEDIDO (2026-11-30): la lectura de `/proc` vive en `crate::procs`,
+        // MEASURED (2026-11-30): la lectura de `/proc` vive en `crate::procs`,
         // la **fuente única** (el mismo módulo que usará el runtime nativo
         // `megadaemon-movil`). Aquí sólo se delega: no puede haber dos
         // implementaciones del barrido.
@@ -2423,7 +2423,7 @@ mod tests {
 
     #[test]
     fn la_url_de_la_api_no_es_un_tunel() {
-        // MEDIDO (2026-11-23): el grep cogia https://api.trycloudflare.com
+        // MEASURED (2026-11-23): el grep cogia https://api.trycloudflare.com
         // (la URL de la API, NO un tunel).
         assert!(!url_tunel_valida("https://api.trycloudflare.com"));
         assert!(!url_tunel_valida("https://developers.trycloudflare.com"));
@@ -2496,7 +2496,7 @@ mod tests {
 
     #[test]
     fn el_canonico_se_reconoce_elemento_a_elemento() {
-        // MEDIDO (2026-11-28): la copia .bak-50k tiene la ruta canonica como
+        // MEASURED (2026-11-28): la copia .bak-50k tiene la ruta canonica como
         // PREFIJO => un `contains` la tomaria por la canonica.
         let canonica = "/data/adb/service.d/99-megadaemon.sh";
         let p = Proceso::nuevo(11, &["sh", "/data/adb/service.d/99-megadaemon.sh.bak-50k"]);
@@ -2509,7 +2509,7 @@ mod tests {
 
     #[test]
     fn no_se_puede_leer_el_cmdline_no_cuenta_como_muerto() {
-        // MEDIDO (2026-11-28): `[ -r /proc/<pid>/cmdline ]` falla cuando
+        // MEASURED (2026-11-28): `[ -r /proc/<pid>/cmdline ]` falla cuando
         // SELinux no deja leer => "no se puede leer" se confundia con
         // "esta muerto" => el guardian relanzaba el supervisor en bucle.
         let mut f = Fake::nuevo();
@@ -2763,7 +2763,7 @@ mod tests {
     fn el_build_desfasado_se_detecta() {
         let mut f = entorno_sano();
         // El binario EN SERVICIO es el del arranque; el de DISCO es otro
-        // => el proceso lleva un build viejo (MEDIDO 2026-11-25: 7 h de
+        // => el proceso lleva un build viejo (MEASURED 2026-11-25: 7 h de
         // desfase entre /health y el codigo real).
         f.sha_disco.replace("sha-nuevo-en-disco".to_string());
         let cfg = cfg_de_prueba();

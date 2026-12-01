@@ -4,7 +4,7 @@
 //!
 //! POR QUÉ EXISTE
 //! -------------
-//! MEDIDO (2026-11-22/23, S21 Ultra):
+//! MEASURED (2026-11-22/23, S21 Ultra):
 //!
 //! * El catálogo de Antigravity es de Google/Anthropic/OpenAI y su binario
 //!   **no contiene** la cadena `minimax` ⇒ para usar otros modelos hay que

@@ -60,7 +60,7 @@ pub struct Opciones {
     pub intervalo: Duration,
     /// Nº de ciclos del watchdog.
     ///
-    /// MEDIDO (2026-11-30, directiva del jefe): **sin esperas infinitas**.
+    /// MEASURED (2026-11-30, directiva del jefe): **sin esperas infinitas**.
     /// El bucle sin fin del shell lo hace el proceso de servicio; aquí el
     /// número de ciclos es explícito y el llamante decide.
     pub ciclos: usize,
@@ -76,7 +76,7 @@ impl Default for Opciones {
     fn default() -> Self {
         Opciones {
             vigilar: false,
-            // MEDIDO (2026-11-21): el shell usaba 1800 s (30 min).
+            // MEASURED (2026-11-21): el shell usaba 1800 s (30 min).
             intervalo: Duration::from_secs(1800),
             ciclos: 1,
             instalar_watchdog: false,
@@ -333,7 +333,7 @@ pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
 /// falta.
 ///
 /// El número de ciclos es **explícito** ([`Opciones::ciclos`]): no hay
-/// esperas infinitas dentro de la librería (MEDIDO 2026-11-30, directiva del
+/// esperas infinitas dentro de la librería (MEASURED 2026-11-30, directiva del
 /// jefe); el proceso de servicio es el que hace de bucle.
 pub fn vigilar(cfg: &super::Config, opts: &Opciones) -> Vec<Veredicto> {
     let mut informes = Vec::new();
@@ -378,7 +378,7 @@ pub fn instalar_watchdog(cfg: &super::Config, intervalo: Duration) -> Veredicto 
 
 /// La configuración del motor de autorreparación, a partir de la nuestra.
 ///
-/// MEDIDO: las rutas del supervisor y del keeper se derivan del `service_d`
+/// MEASURED: las rutas del supervisor y del keeper se derivan del `service_d`
 /// de **nuestra** configuración (y no de las constantes absolutas) ⇒ en las
 /// pruebas y en una instalación alternativa el motor toca **sólo** lo suyo.
 pub fn config_de_reparar(cfg: &super::Config) -> crate::reparar_entorno::Config {
@@ -414,7 +414,7 @@ pub fn config_de_reparar(cfg: &super::Config) -> crate::reparar_entorno::Config 
 
 /// El puerto donde el daemon responde (o `None`).
 ///
-/// MEDIDO (2026-11-30): se lee `/proc/net/tcp` (**cero forks**).  El shell
+/// MEASURED (2026-11-30): se lee `/proc/net/tcp` (**cero forks**).  El shell
 /// hacía `curl` a cada puerto (cuatro forks por comprobación).
 pub fn puerto_de_salud() -> Option<u16> {
     for p in PUERTOS_SALUD {
@@ -649,7 +649,7 @@ mod tests {
     // EL ESTADO LEGIBLE
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-30): un estado a medias deja el móvil sin daemon.  El
+    /// MEASURED (2026-11-30): un estado a medias deja el móvil sin daemon.  El
     /// `estado.txt` se escribe **de forma atómica** ⇒ aparece completo o no
     /// aparece nunca, y no queda ningún temporal por el camino.
     #[test]

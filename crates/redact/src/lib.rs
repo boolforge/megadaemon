@@ -26,7 +26,7 @@
 //! * La salida es texto plano: no introduce JSON ni escapes nuevos, para que
 //!   siga siendo legible en un log y en un `tail`.
 //!
-//! MEDIDO (2026-11-23, test rojo del payload `la_contrasena_y_la_cookie_no_salen`):
+//! MEASURED (2026-11-23, test rojo del payload `la_contrasena_y_la_cookie_no_salen`):
 //! el terminador del NOMBRE de la clave no incluía `=`, así que en texto
 //! plano (`password=hunter2 cookie=session-abc`) el nombre nunca terminaba
 //! y el valor **no se redactaba**.  Corregido aquí (y por tanto en los tres
@@ -94,7 +94,7 @@ fn redacta_patron(texto: &str, pat: &str, valor_siempre: bool) -> String {
         // El cursor avanza por delante de cada redacción: si no, el texto ya
         // redactado ("api_key=<REDACTADO>") volvería a casar con el patrón.
         //
-        // MEDIDO (2026-11-23): el terminador del nombre incluye `=`; sin él,
+        // MEASURED (2026-11-23): el terminador del nombre incluye `=`; sin él,
         // "password=hunter2" no tenía fin de nombre y el valor se quedaba
         // **en claro**.
         let fin_nombre = out[i..]
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(t, "api_key=<REDACTADO>");
     }
 
-    // ── Los que vivían en el payload (MEDIDO 2026-11-23: el de la contraseña
+    // ── Los que vivían en el payload (MEASURED 2026-11-23: el de la contraseña
     //    y la cookie era ROJO porque el terminador del nombre no incluía
     //    `=`; con la corrección, los tres consumidores los pasan).
 

@@ -5,7 +5,7 @@
 # wrapper, como `check-unsafe.sh` -> `unsafe_gate.py`: una sola
 # implementacion, y el shell no crece).
 #
-# MEDIDO (2026-11-30): asi se cazaron 3 errores que `main` tenia
+# MEASURED (2026-11-30): asi se cazaron 3 errores que `main` tenia
 # (`libc::ptrace` con `c_int` donde glibc quiere `c_uint`, `libc::WALL` que no
 # existe en libc 0.2.191, y un `clasificar`/`clasificar` mio) y se verifico
 # la migracion de `inject.rs` a la frontera (sus 4 bloques `unsafe` a cero).

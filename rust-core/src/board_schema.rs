@@ -35,9 +35,9 @@
 //!   tiene los dos y una importación entre ellos en curso
 //!   (`docs/RE_DEVIN_CLI_RUST.md:299-312`); aquí sólo vive el SQLite.
 //!
-//! ## Decisiones sobre lo NO MEDIDO (y por qué)
+//! ## Decisiones sobre lo NOT MEASURED (y por qué)
 //!
-//! 1. **`sessions.hidden` — NO MEDIDO (columna), MEDIDO (el índice que la exige).**
+//! 1. **`sessions.hidden` — NOT MEASURED (columna), MEASURED (el índice que la exige).**
 //!    El `CREATE TABLE sessions` medido **no** declara `hidden`, pero el índice
 //!    medido `idx_sessions_hidden ON sessions(hidden)` **sí** lo usa: SQLite
 //!    responde `no such column: hidden` (medido aquí con SQLite 3.40).  Las dos
@@ -53,9 +53,9 @@
 //!    medido para poder repetir la migración.  No cambia el esquema resultante.
 //! 3. **La versión del esquema** se guarda en `app_state` (tabla **medida**,
 //!    `key`/`value`), con la clave `board_schema.version`.  El nombre de la
-//!    clave es **nuestro**, no de la referencia: NO MEDIDO.
+//!    clave es **nuestro**, no de la referencia: NOT MEASURED.
 //! 4. **El formato del contenido de `chat_message`** (lo usa
-//!    `message_tree.rs`, patrón 3) es **nuestro** (JSON): NO MEDIDO.  La
+//!    `message_tree.rs`, patrón 3) es **nuestro** (JSON): NOT MEASURED.  La
 //!    referencia sólo medimos que la columna es `TEXT NOT NULL`.
 //!
 //! Lo que **NO** está medido y por tanto **NO** se inventa: los tipos exactos
@@ -71,7 +71,7 @@ pub const VERSION_ESQUEMA: i64 = 1;
 
 /// El fichero SQLite de la instancia.
 ///
-/// MEDIDO (2026-11-28, patrón 10): la instancia tiene **una** base SQLite:
+/// MEASURED (2026-11-28, patrón 10): la instancia tiene **una** base SQLite:
 /// el tablón (`board.rs`) y las sesiones (`acp_sesion_store.rs`) comparten
 /// fichero, así que el esquema medido es el esquema real y no un módulo
 /// muerto.  El nombre sale de aquí (una sola fuente de verdad).
@@ -416,7 +416,7 @@ pub const ESQUEMA_ESPERADO: &[TablaEsperada] = &[
                 not_null: true,
                 default: Some("0"),
                 pk: 0,
-                // NO MEDIDO: el `CREATE TABLE` medido no la declara, pero el
+                // NOT MEASURED: el `CREATE TABLE` medido no la declara, pero el
                 // índice medido `idx_sessions_hidden` la exige.
                 origen: OrigenColumna::Extension,
             },
@@ -1086,7 +1086,7 @@ impl ResumenMigracion {
 /// conexión ya tiene una transacción abierta, se sigue **sin** ella
 /// (idempotencia por sentencia, no por atomicidad).
 ///
-/// MEDIDO (2026-11-28): IMMEDIATE y no DEFERRED porque la migración
+/// MEASURED (2026-11-28): IMMEDIATE y no DEFERRED porque la migración
 /// **escribe** (`CREATE TABLE`): con DEFERRED, una transacción que empieza
 /// leyendo y luego sube a escritura se encuentra con "database is locked"
 /// **sin esperar** (el busy handler no ayuda en esa subida).  Con IMMEDIATE
@@ -1094,7 +1094,7 @@ impl ResumenMigracion {
 pub fn aplicar(conn: &Connection) -> Result<ResumenMigracion, rusqlite::Error> {
     let mut resumen = ResumenMigracion::nuevo();
 
-    // MEDIDO (2026-11-28): `BEGIN IMMEDIATE` **a mano** (rusqlite 0.32 no
+    // MEASURED (2026-11-28): `BEGIN IMMEDIATE` **a mano** (rusqlite 0.32 no
     // tiene `unchecked_transaction_with_behavior`): la migración escribe, así
     // que el bloqueo se pide AL PRINCIPIO.  Con DEFERRED, una lectura
     // seguida de una escritura choca con "database is locked" **sin

@@ -731,7 +731,7 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
 
     let src = std::fs::read_to_string("src/cockpit_server.rs").expect("leer cockpit_server.rs");
 
-    // MEDIDO (2026-12-01): el guard del COCKPIT miraba UNA SOLA linea (la
+    // MEASURED (2026-12-01): el guard del COCKPIT miraba UNA SOLA linea (la
     // que contiene "run_seere_v11") y exigia que en ESA linea estuviera
     // "pol.max_turns".  Pero la llamada esta PARTIDA en varias lineas (el
     // parametro va en la siguiente) => el guard fallaba SIN que hubiera
@@ -781,7 +781,7 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
     );
 
     let src2 = std::fs::read_to_string("src/providers.rs").expect("leer providers.rs");
-    // MEDIDO (2026-11-28): el guard recorria el fichero LINEA A LINEA y
+    // MEASURED (2026-11-28): el guard recorria el fichero LINEA A LINEA y
     // exigia que cada linea con `run_seere_v11` trajera `pol.max_turns`.
     // En `providers.rs` la llamada esta PARTIDA en varias lineas y el
     // parametro se llama `max_turns` (es el del trait `LocalFallback`), y
@@ -795,7 +795,7 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
         if !l.contains("run_seere_v11") {
             continue;
         }
-        // MEDIDO (2026-11-28): los COMENTARIOS que explican el v6
+        // MEASURED (2026-11-28): los COMENTARIOS que explican el v6
         // ("`execute_chat` llamaba a `seere_v11::run_seere_v11` in situ")
         // mencionan la llamada pero NO son la llamada => el guard fallaba
         // sin que hubiera defecto (falso positivo).  Sólo cuentan las
@@ -1067,7 +1067,7 @@ fn s14_la_tarea_delegada_no_se_pierde() {
 
     // Bóveda VACÍA => no hay a quién delegar => la tarea DEBE encolarse.
     // El que escribe la bóveda es `providers::save_vault`, que CREA el
-    // directorio padre ANTES de escribir.  MEDIDO 2026-11-23: el test
+    // directorio padre ANTES de escribir.  MEASURED 2026-11-23: el test
     // escribía a pelo con `fs::write` y el directorio no existía =>
     // "escribir bóveda vacía: No such file or directory" y el test
     // reventaba ANTES de comprobar nada.

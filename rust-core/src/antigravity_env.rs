@@ -1,11 +1,11 @@
 //! **MegaDaemon absorbe el entorno y las utilidades de Antigravity**.
 //!
-//! QUÉ HAY EN EL MÓVIL (MEDIDO 2026-11-22, S21 Ultra, con root)
+//! QUÉ HAY EN EL MÓVIL (MEASURED 2026-11-22, S21 Ultra, con root)
 //! ---------------------------------------------------------------
 //! Antigravity (`com.agy`) NO es sólo una GUI: trae dentro de su sandbox
 //! privado un **userland completo de Termux**.
 //!
-//! | Cosa | Ruta | MEDIDO |
+//! | Cosa | Ruta | MEASURED |
 //! |---|---|---|
 //! | Lanzadores (stubs ELF de 781–814 B) | `/data/user/0/com.agy/files/runtime/bin/` | **862 entradas**, 849 sha256 distintos, 197 MB |
 //! | Binarios reales | `/data/user/0/com.agy/files/usr/bin/` | **849 entradas**, 45 ficheros > 500 KB |
@@ -30,7 +30,7 @@
 //! CORRECCIÓN IMPORTANTE
 //! ---------------------
 //! `antigravity_clone.rs` afirmaba que *"el móvil **no** tiene `git`"*
-//! (MEDIDO 2026-11-22: es **FALSO**; hay `git 2.56.0` en el runtime de
+//! (MEASURED 2026-11-22: es **FALSO**; hay `git 2.56.0` en el runtime de
 //! Antigravity).  Este módulo deja el dato **medido**, no el supuesto.
 //!
 //! POR QUÉ IMPORTA

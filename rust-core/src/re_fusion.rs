@@ -144,7 +144,7 @@ pub fn offset_a_vaddr(offset: u64, segmentos: &[(u64, u64, u64)]) -> Option<u64>
 
 /// Image base con el que Ghidra carga este ELF.
 ///
-/// MEDIDO: Ghidra lo carga en 0x100000, así que las direcciones que da
+/// MEASURED: Ghidra lo carga en 0x100000, así que las direcciones que da
 /// (`entry address : 0726e828`) son `vaddr + 0x100000`.  Para cruzarlas con
 /// el export de símbolos (que da el offset real) hay que restar esta constante.
 pub const GHIDRA_IMAGE_BASE: u64 = 0x100000;

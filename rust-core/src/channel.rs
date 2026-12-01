@@ -368,7 +368,7 @@ pub fn public_payload(estado: &Value) -> Value {
         "quick": estado.get("quick").cloned().unwrap_or(Value::Null),
         "duckdns": estado.get("duckdns").cloned().unwrap_or(Value::Null),
         "canonical": canonical_efectiva(),
-        // MEDIDO (2026-12-01, móvil del jefe): el estado de las
+        // MEASURED (2026-12-01, móvil del jefe): el estado de las
         // CREDENCIALES del nodo.  Antes la flota no tenía forma de saber
         // que un móvil tenía la credencial de Drive REVOCADA (ni al revés):
         // el canal sólo hablaba de URLs.  Aquí va el ESTADO (ok/expira),
@@ -547,7 +547,7 @@ mod tests {
     /// El fix que motivo el cambio: el `quick` (URL viva del tunel) se
     /// rellena al LEER el canal desde `tunnel.url`, que es la fuente de
     /// verdad (la escribe `98-cloudflared.sh` en cada arranque).
-    /// MEDIDO: sin esto, `/channel.json` servia `"quick": ""` SIEMPRE
+    /// MEASURED: sin esto, `/channel.json` servia `"quick": ""` SIEMPRE
     /// (el script escribia en el log_dir y el daemon leia en otro sitio).
     #[test]
     fn el_quick_se_rellena_desde_tunnel_url() {

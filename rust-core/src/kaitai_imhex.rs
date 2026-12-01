@@ -411,7 +411,7 @@ pub fn simplify_mba_expression(expr: &str) -> MbaSimplifyReport {
 
 // ---------------------------------------------------------------- tests
 //
-// MEDIDO (2026-11-28): este módulo tenía 326 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): este módulo tenía 326 líneas y **CERO** tests (uno de
 // los 48 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Es `SOLO_STD` (sólo serde) ⇒ se testea **offline**.
 //

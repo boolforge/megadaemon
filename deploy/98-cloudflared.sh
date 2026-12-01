@@ -22,7 +22,7 @@
 # Variables:    CFT_TARGET (por defecto http://127.0.0.1:9090)
 #               MAX_LOAD  (por defecto 8: con el móvil saturado NO relanza)
 # ---------------------------------------------------------------------------
-# MEDIDO (2026-11-27, movil SM-G998B): el tunel escribia su `tunnel.log` y su
+# MEASURED (2026-11-27, movil SM-G998B): el tunel escribia su `tunnel.log` y su
 # `tunnel.url` en `/data/local/tmp/megadaemon` (VOLATIL: se borra al
 # reiniciar) mientras el one-liner los busca en `/data/adb/megadaemon/state`
 # (PERSISTENTE) => el movil quedaba "sin URL de tunel" y el watchdog
@@ -39,7 +39,7 @@ PREFIX="$MEGADAEMON_PREFIX"
 LOG_DIR="$PREFIX"
 # El tunel NO puede depender de Termux (es una app: si el usuario la cierra
 # o la reinstala, el tunel se cae y el movil se queda sin canal publico).
-# Ver MEDIDO el 2026-11-21.  Orden: prefijo propio -> copia migrada desde
+# Ver MEASURED el 2026-11-21.  Orden: prefijo propio -> copia migrada desde
 # Termux -> Termux como ultimo recurso.
 CF="${CF:-}"
 if [ -z "$CF" ]; then
@@ -89,7 +89,7 @@ WATCHDOG="$LOG_DIR/tunnel-watchdog.sh"
 MAX_LOAD="${MAX_LOAD:-8}"
 
 # --- ficheros de PID y cerrojos -------------------------------------------
-# MEDIDO (2026-11-28, movil): el 98, el watchdog y el supervisor se relanzaban
+# MEASURED (2026-11-28, movil): el 98, el watchdog y el supervisor se relanzaban
 # el tunel ENTRE ELLOS (cada relanzamiento cambia el hostname publico y deja
 # ciega a la flota) y ademas el guardián multiplicaba el stack entero (load
 # 58).  Ahora el "¿existe ya?" se responde con ficheros de PID + cerrojos,
@@ -251,10 +251,10 @@ proc_pids_scan() {
     _pat=$1; shift
     _PIDS=""
     _LECTURA=ok
-    # MEDIDO (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
+    # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
     # con un `tr` POR CADA UNO => ~850 forks en CADA barrido.  Con los 4
     # scripts del stack barriendo cada 60 s, el movil se ahogaba: la cola de
-    # `tr` se acumulaba (MEDIDO: 2 procesos `tr` con 3 h de CPU cada uno), el
+    # `tr` se acumulaba (MEASURED: 2 procesos `tr` con 3 h de CPU cada uno), el
     # load1 llegaba a 26 y el daemon NO arrancaba (el movil quedaba con
     # "supervisor: 2 procesos" y sin daemon).
     # AHORA: (1) una pasada de SOLO tests (sin forks) para saber si se puede
@@ -407,7 +407,7 @@ reiniciar_cloudflared() {
     return 0
 }
 
-# MEDIDO (2026-12-01): el regex cogia TAMBIEN "https://api.trycloudflare.com" (la API de Cloudflare, NO un tunel) => el daemon anunciaba a la flota una URL que no era el tunel.  El 99 ya lo filtra.
+# MEASURED (2026-12-01): el regex cogia TAMBIEN "https://api.trycloudflare.com" (la API de Cloudflare, NO un tunel) => el daemon anunciaba a la flota una URL que no era el tunel.  El 99 ya lo filtra.
 extraer_url() {
     grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1
 }

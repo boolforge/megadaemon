@@ -3846,7 +3846,7 @@ mod tests {
 
     #[test]
     fn el_token_de_discord_se_guarda_en_un_fichero_0600() {
-        // MEDIDO 2026-11-25 (CI rojo, 2ª vez): este test FIJABA
+        // MEASURED 2026-11-25 (CI rojo, 2ª vez): este test FIJABA
         // `MEGADAEMON_STATE_DIR`, que es GLOBAL al proceso ⇒ en paralelo
         // otro test leía o borraba este mismo directorio.  Ahora no se toca
         // ninguna variable de entorno: el estado del test es su temporal

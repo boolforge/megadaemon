@@ -13,7 +13,7 @@
 //!
 //! POR QUÉ HAY TRAITS (CANAL / MÓVIL / SALIDA)
 //! --------------------------------------------
-//! MEDIDO (2026-11-30): desde el sandbox **el móvil no es accesible**: el
+//! MEASURED (2026-11-30): desde el sandbox **el móvil no es accesible**: el
 //! puerto ADB está bloqueado a nivel de `adbd` (no hay `adbd` escuchando) y
 //! el túnel de Cloudflare ha caducado varias veces. Por eso TODO lo que
 //! habla con el móvil va detrás de un trait con **doble de pruebas**:
@@ -84,14 +84,14 @@ pub trait Canal {
 /// Canal al móvil (ADB).
 ///
 /// `shell` es el shell del usuario; `shell_root` el de root. En Android
-/// MEDIDO (2026-11-25): `sudo` NO es root; para root puntual, `su -mm -c`.
+/// MEASURED (2026-11-25): `sudo` NO es root; para root puntual, `su -mm -c`.
 pub trait Movil {
     /// Ejecuta un comando en el móvil (sin root).
     fn shell(&mut self, cmd: &str) -> Result<String, String>;
 
     /// Ejecuta un comando en el móvil **con root** (`su -mm -c`).
     ///
-    /// MEDIDO (2026-11-25, móvil): `sudo` en Android NO es root; `su -mm -c`
+    /// MEASURED (2026-11-25, móvil): `sudo` en Android NO es root; `su -mm -c`
     /// es la forma que sí da root.
     fn shell_root(&mut self, cmd: &str) -> Result<String, String> {
         self.shell(&format!("su -mm -c {}", sh_quote(cmd)))
@@ -305,7 +305,7 @@ pub fn leer_si_existe(ruta: &Path) -> Option<String> {
 
 /// Rutas del entorno del móvil.
 ///
-/// MEDIDO (2026-11-25): la ruta canónica del daemon en el móvil es
+/// MEASURED (2026-11-25): la ruta canónica del daemon en el móvil es
 /// `/data/adb/megadaemon` (**persistente**); `/data/local/tmp/megadaemon` es
 /// VOLÁTIL (se borra al reiniciar) y fue la causa de que el móvil perdiera el
 /// daemon tras cada reinicio.
@@ -604,7 +604,7 @@ mod tests {
 
     #[test]
     fn sha256_hex_es_el_de_always() {
-        // MEDIDO: SHA-256 del vector vacío.
+        // MEASURED: SHA-256 del vector vacío.
         assert_eq!(
             sha256_hex(b""),
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

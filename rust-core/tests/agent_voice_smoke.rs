@@ -1,7 +1,7 @@
 //! Humo de la VOZ del daemon (`src/agent_voice.rs`).
 //!
 //! El módulo se usa desde la libreria (`use megadaemon_core::...`).
-//! MEDIDO el 2026-11-21: antes se copiaba con `#[path = "../src/x.rs"]`; dentro de
+//! MEASURED el 2026-11-21: antes se copiaba con `#[path = "../src/x.rs"]`; dentro de
 //! un arnés `crate::` es la raíz del ARNÉS, así que un módulo copiado que usa
 //! `crate::otro_modulo` no resolvía (E0433) y **el target de test no compilaba**
 //! => la suite entera moría sin ejecutar ni un test.
@@ -209,7 +209,7 @@ fn la_voz_respeta_el_cooldown_y_el_tope_por_tick() {
     assert!(out.broadcast.is_empty(), "un idle no se difunde");
 }
 
-// MEDIDO (2026-11-25): este arnés ya usa `megadaemon_core::` para el
+// MEASURED (2026-11-25): este arnés ya usa `megadaemon_core::` para el
 // módulo bajo prueba, así que el `#[path = "../src/util_text.rs"]` era un
 // residuo (y `tests/declared_modules.rs` prohíbe copiar módulos de la
 // librería).  `util_text` es `pub mod` de la librería: se usa desde allí.

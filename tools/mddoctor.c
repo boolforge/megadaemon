@@ -90,7 +90,7 @@ static int es_url_tunel(const char *u);
 
 /* ---------------------------------------------------------------------- */
 /* OPTIMIZACIÓN MIXTA: velocidad donde importa, tamaño donde NO.          */
-/* MEDIDO (2026-11-27): el SHA-256 de 64 MB tardaba 1.261 ms con -O2 y   */
+/* MEASURED (2026-11-27): el SHA-256 de 64 MB tardaba 1.261 ms con -O2 y   */
 /* 1.834 ms con -Os (-45% de rapidez).  El binario entero con -Os pesa   */
 /* 43.576 B y con -O2 51.416 B (+18%), pero la RAPIDEZ es una capacidad   */
 /* que no se negocia.  Solución: -O2 global + `MD_HOT` (O3) en el camino  */
@@ -100,7 +100,7 @@ static int es_url_tunel(const char *u);
 /* ---------------------------------------------------------------------- */
 /* `hot`/`cold` los entienden TANTO gcc COMO clang (a diferencia de
  * __attribute__((optimize)), y apartan el codigo frio del camino caliente
- * de la cache de instrucciones.  MEDIDO: añadir `optimize("O3")` al camino
+ * de la cache de instrucciones.  MEASURED: añadir `optimize("O3")` al camino
  * critico NO daba ninguna ganancia de velocidad (1.096 ms vs 1.111 ms con
  * 64 MB de SHA-256, dentro del ruido del sandbox) y soplaba el codigo:
  * asi que solo se queda `hot`/`cold`, que es lo que si se nota. */
@@ -129,7 +129,7 @@ static int existe(const char *p);
 static const char *prefijo(void) {
     const char *p = getenv("MDDOCTOR_PREFIX");
     if (p && *p) return p;
-    /* MEDIDO (2026-12-01, movil del jefe): el default era
+    /* MEASURED (2026-12-01, movil del jefe): el default era
      * `/data/local/tmp/megadaemon`, que en Android se BORRA al reiniciar
      * => el forense miraba en un sitio donde el daemon NO esta, y de ahi
      * los falsos "no hay binario", "sin canal" y "sin tunnel.url" que
@@ -142,7 +142,7 @@ static const char *prefijo(void) {
 
 /* El directorio de estado del daemon.
  *
- * MEDIDO (2026-12-01, movil del jefe): el default era
+ * MEASURED (2026-12-01, movil del jefe): el default era
  * `/data/user/0/com.agy/files/state`, que NO es donde vive el estado (le
  * falta el component `megadaemon/`) => el forense decia "sin instance.json",
  * "sin canal" y "forense-estado: 0 ficheros" en un movil con todo eso
@@ -193,7 +193,7 @@ static int read_file(const char *path, char *buf, size_t n) {
 
 /* ¿La ruta es un DIRECTORIO?
  *
- * MEDIDO (2026-12-01, móvil del jefe): el autotest leía sus rutas con
+ * MEASURED (2026-12-01, móvil del jefe): el autotest leía sus rutas con
  * `open`+`read`.  En un DIRECTORIO (`/sys/class/thermal`, ...) `read`
  * falla con EISDIR ⇒ las tres sondas de /sys salían "rotas" SIEMPRE
  * (6/9) y el código de salida era 1 (fallo) aunque el forense funcionara
@@ -551,7 +551,7 @@ MD_COLD static int autotest(void) {
     for (int i = 0; p[i].n; i++) {
         char buf[64];
         total++;
-        /* MEDIDO (2026-12-01): un DIRECTORIO existe (no se puede leer con
+        /* MEASURED (2026-12-01): un DIRECTORIO existe (no se puede leer con
          * read(): EISDIR) ⇒ no es una sonda rota.  Ver `es_dir`. */
         int bien = es_dir(p[i].r) ? 1 : (read_file(p[i].r, buf, sizeof(buf)) == 0);
         if (bien) {
@@ -780,7 +780,7 @@ MD_COLD static void clasificar(void) {
             char *nl = strpbrk(u, "\r\n");
             if (nl) *nl = 0;
             trim(u);
-            /* MEDIDO (2026-12-01, movil del jefe): "https://api.trycloudflare.com"
+            /* MEASURED (2026-12-01, movil del jefe): "https://api.trycloudflare.com"
              * NO es un tunel (es la API de Cloudflare) y el doctor lo daba por
              * bueno ("OK - URL del tunel publicada").  Ahora sale como CRITICO
              * con el motivo, y el rescate puede relanzar el tunel. */
@@ -871,7 +871,7 @@ static int recuperar(int aplicar) {
     /* 3) el tunel: si hay URL pero el daemon no esta vivo, hay que relanzar */
     snprintf(f, sizeof(f), "%s/tunnel.url", sd);
     struct stat st;
-    /* MEDIDO (2026-12-01, movil del jefe): el fichero puede valer
+    /* MEASURED (2026-12-01, movil del jefe): el fichero puede valer
      * "https://api.trycloudflare.com" (la API de Cloudflare, NO un tunel) =>
      * el plan de recuperacion decia "hay URL de tunel: el root puede entrar
      * al movil" y no relanzaba nada.  Ahora se mira el CONTENIDO. */
@@ -1021,7 +1021,7 @@ static void sha256_hex(const char *path, char *hex) {
 /* ---------------------------------------------------------------------- */
 /* INTROSPECCIÓN DEL ENTORNO: qué permisos tiene REALMENTE este proceso     */
 /* ---------------------------------------------------------------------- */
-/* MEDIDO: el shell de Android NO tiene `su` fiable, ni `getcap`, ni
+/* MEASURED: el shell de Android NO tiene `su` fiable, ni `getcap`, ni
  * `capsh`, ni `ping`, ni `curl`.  Todo esto se lee de /proc y /sys, que
  * siempre existen.  Es la respuesta a "¿qué puede hacer este binario aquí". */
 
@@ -1239,7 +1239,7 @@ static void elf_info(const char *path, char *out, size_t on) {
 /* ---------------------------------------------------------------------- */
 
 /* ¿Cuantos procesos VIVOS tienen `patron` en su cmdline?  (sin matar nada)
- * MEDIDO (2026-11-30, movil): el mddoctor relanzaba el supervisor
+ * MEASURED (2026-11-30, movil): el mddoctor relanzaba el supervisor
  * INCONDICIONALMENTE => con uno ya vivo quedaban DOS, el segundo no podia
  * coger el puerto del daemon (EADDRINUSE) y el movil se quedaba SIN daemon
  * (el verificador: "supervisor: 2 procesos" y "daemon: NINGUN proceso").
@@ -1301,11 +1301,11 @@ static int matar(const char *patron, int espera_ms) {
 /* SALUD DEL MOVIL: estado-movil.sh + verificar-movil.sh en C              */
 /* ---------------------------------------------------------------------- */
 /* POR QUE EN C Y NO EN SHELL
- *   MEDIDO: el shell de Android NO tiene curl ni wget.  Los scripts de
+ *   MEASURED: el shell de Android NO tiene curl ni wget.  Los scripts de
  *   estado tenian que traer `toybox wget` o resignarse a no mirar /health.
  *   Aqui el chequeo HTTP va con sockets POSIX: sin curl, sin wget, sin
  *   binario externo, y con 30 KB de binario.
- *   MEDIDO: el tunnel.log puede traer `api.trycloudflare.com`, que NO es un
+ *   MEASURED: el tunnel.log puede traer `api.trycloudflare.com`, que NO es un
  *   tunel (es la API de Cloudflare).  Aqui se filtra en codigo.
  */
 
@@ -1408,7 +1408,7 @@ static void leer_tunel(char *out, size_t on) {
         snprintf(u, sizeof(u), "%s/tunnel.url", prefs[i]);
         if (read_file(u, b, sizeof(b)) == 0) {
             trim(b);
-            /* MEDIDO (2026-12-01): el fichero puede valer
+            /* MEASURED (2026-12-01): el fichero puede valer
              * "https://api.trycloudflare.com" (la API de Cloudflare, NO un
              * tunel) => no se anuncia como si lo fuera. */
             if (b[0] && es_url_tunel(b)) { snprintf(out, on, "%.400s", b); return; }
@@ -1418,7 +1418,7 @@ static void leer_tunel(char *out, size_t on) {
 
 /* ¿Es esta URL un TÚNEL válido?
  *
- * MEDIDO (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
+ * MEASURED (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
  * "https://api.trycloudflare.com" (la URL de la **API** de Cloudflare, NO
  * un túnel) y el doctor lo daba por BUENO ("OK · URL del tunel publicada").
  * El daemon incluso lo anunciaba a la flota.  El criterio es el mismo que
@@ -1833,7 +1833,7 @@ MD_COLD static int reparar(int aplicar) {
 
     /* 3) los procesos del daemon: SOLO se tocan si están ROTOS.
      *
-     * MEDIDO (2026-12-01, móvil del jefe): `repair --apply` terminaba el
+     * MEASURED (2026-12-01, móvil del jefe): `repair --apply` terminaba el
      * daemon SIEMPRE, aunque el doctor acabara de decir "daemon: vivo" y
      * "/health: 200".  Eso no es reparar: es reiniciar, y en un móvil
      * saturado (load1=58) tira el stack abajo un momento.  Ahora:
@@ -2072,7 +2072,7 @@ int main(int argc, char **argv) {
     /* `todo`: el informe completo en una sola llamada (lo que integra el
      * tool MCP `doctor` y la Web UI).
      *
-     * MEDIDO (2026-12-01): esta rama IGNORABA `--apply` (el flag se leia
+     * MEASURED (2026-12-01): esta rama IGNORABA `--apply` (el flag se leia
      * pero no se usaba) => `mddoctor todo --apply`, el comando del RESCATE
      * del movil averiado, NO reparaba nada: solo volvia a auditar.  Con
      * `--apply` ahora: se repara, se recupera y SE VUELVE A AUDITAR, de

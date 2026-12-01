@@ -1156,7 +1156,7 @@ contraste con los datos reales de la app:
    mayúsculas sólo se rechazan en los segmentos **estáticos**; un parámetro
    (`{subscriptionId}`) es el nombre de una variable Java y se acepta tal cual.
 
-   **MEDIDO sobre el APK real** (pool de strings de los 5 DEX:
+   **MEASURED sobre el APK real** (pool de strings de los 5 DEX:
    `classes.dex` … `classes5.dex`, 169.488 strings únicos):
 
    | Clasificador | Rutas encontradas |

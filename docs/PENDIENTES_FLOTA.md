@@ -1,6 +1,6 @@
 # PENDIENTES DE LA FLOTA — el parte completo, para terminarlo TODO
 
-> MEDIDO (2026-11-30, 22:20 UTC): todas las cifras de este documento son
+> MEASURED (2026-11-30, 22:20 UTC): todas las cifras de este documento son
 > medidas, no estimadas.  El origen de cada una está dicho.
 
 Este documento es el **parte de pendientes** de la flota entera: qué se
@@ -9,11 +9,11 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 
 ---
 
-## 0. ESTADO MEDIDO HOY (2026-11-30, 23:30 UTC) — `main` = `5b46d88`
+## 0. ESTADO MEASURED HOY (2026-11-30, 23:30 UTC) — `main` = `5b46d88`
 
 ### 0.1 Lo que se ha cerrado en este turno
 
-| # | qué | MEDIDO |
+| # | qué | MEASURED |
 |---|---|---|
 | 1 | **`main` NO COMPILABA** (57 errores de type-check) → compila | `cargo check --offline --lib`: **0 errores** (validador LOCAL, 1 m 55 s, en vez de 15-20 min de CI por iteración) |
 | 2 | El FFI del crate pasa a `libloading` | `unsafe`: **170 → 141 bloques**; fuera de la frontera **35 → 5** (96 % confinado, antes 79 %) |
@@ -44,7 +44,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
   Los 2 "ausentes" son **`movil/mod.rs` y `pc/mod.rs`**: la geometría ANTIGUA (`mod.rs`) del trabajo de F3 y F6, que en `main` está con la geometría NUEVA (`movil.rs` + `movil/`, `pc.rs` + `pc/`).  Verificado fichero a fichero ⇒ **NO se ha perdido trabajo de la flota**.
 * **Worktrees** (17 con cambios de contenido real, 1-5 ficheros cada uno):
   el trabajo que queda **sin commitear** es de ajustes finos, no de
-  bloques grandes.  MEDIDO (diffstat por worktree): `megadaemon` 5 ficheros
+  bloques grandes.  MEASURED (diffstat por worktree): `megadaemon` 5 ficheros
   (+209/-81) · `.wt-gen` 1 (+179/-68) · `md-chat` 2 (+492/-10) ·
   `md-resc` 4 (+534/-24) · `md-gum` 3 (+301/-80) · `wt-b` 3 (+93) ·
   `md-inject-frontera` 4 (+89/-37) · `md-principal` 2 (+54/-4) ·
@@ -84,7 +84,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 | **superadas** (la rama es MÁS ANTIGUA fichero a fichero) | 14 | traerlas sería **revertir** trabajo |
 | **integradas hoy** | 8 | 这是 el merge masivo |
 
-MEDIDO: el barrido de "fichero con versión más nueva en alguna rama" (73
+MEASURED: el barrido de "fichero con versión más nueva en alguna rama" (73
 ramas × 1.000+ ficheros) deja **11** ficheros, y **10** son de formato
 (`rustfmt`) o prohibidos (`pc/mod.rs` y `movil/mod.rs` darían E0761 con
 `pc.rs`/`movil.rs`).  El único con contenido es `state/mesh_journal.ndjson`
@@ -189,14 +189,14 @@ resueltas por el merge se marcan; el resto hay que retomarlas.
 
 ## 4. EL SHELL QUE QUEDA POR PASAR A RUST
 
-MEDIDO (`tools/check-nativo.sh`): **40 %** de nativización · **16.237**
+MEASURED (`tools/check-nativo.sh`): **40 %** de nativización · **16.237**
 líneas de shell pendientes en **73** ficheros · **11.067** líneas
 irreducibles (portón + módulos Magisk + banco + infra del CI) en 37
 ficheros.
 
 ### 4.1 La regla de oro del retirement
 
-**No se borra un script que otro script use.**  MEDIDO: el shell tiene un
+**No se borra un script que otro script use.**  MEASURED: el shell tiene un
 grafo de dependencias real (p. ej. `99-megadaemon.sh` → `auto-update.sh`,
 `instalador-megadaemon.sh` → `fix-entorno.sh` + `relay-pc.sh`,
 `generar-movil.py` → `restaurar-movil.sh` + `verificar-movil-dentro.sh` →
@@ -205,7 +205,7 @@ hojas (nadie las usa), luego sus dependientes.
 
 **Excepción (legacy):** los 7 scripts que están **embebidos** en el binario
 (`include_str!` en `stack.rs` y `supervisor.rs`) **NO se borran**: son el
-fallback en el móvil (`exec nativo || exec legacy`).  MEDIDO: son
+fallback en el móvil (`exec nativo || exec legacy`).  MEASURED: son
 `99-megadaemon.sh`, `97-megadaemon-keeper.sh`, `98-cloudflared.sh`,
 `tunnel-watchdog.sh`, `91-adb-tcp.sh`, `antigravity-task-runner.sh` y
 `antigravity-task-supervisor.sh`.
@@ -308,7 +308,7 @@ es Rust, y el módulo se queda sin referencias ⇒ `tools/check-modulos.py`.
 
 ## 5. EL PYTHON QUE QUEDA
 
-MEDIDO: **468** ficheros `.py`, **82.168** líneas (sin `artifacts/`,
+MEASURED: **468** ficheros `.py`, **82.168** líneas (sin `artifacts/`,
 `vendor/` ni `target/`).
 
 ### 5.1 Irreducible (52.762 líneas) — y por qué
@@ -394,11 +394,11 @@ tienen equivalente Rust:
 
 REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 (un plan, una tabla, un doc) pero **no está en el código**.  La columna
-"dónde está escrito" es la referencia; la de "MEDIDO" es el estado real.
+"dónde está escrito" es la referencia; la de "MEASURED" es el estado real.
 
 ### 9.1 DEL SHELL (documentado en §4 de este parte)
 
-| # | lo planificado | dueño | MEDIDO del estado |
+| # | lo planificado | dueño | MEASURED del estado |
 |---|---|---|---|
 | 1 | **Ola 1 de retirada**: 20 ficheros / **4.673 líneas** sin dependencias y con equivalente nativo | root | PENDIENTE: borrar el fichero + quitar su línea de `tools/nativo-allowlist.txt` + `check-nativo.sh` + `check-modulos.py` |
 | 2 | **Cliente nativo del push al móvil** (`deploy/phone_push_arm64.sh`, 101) | F5/F6 | **FALTA**: no hay equivalente Rust (bloquea `tools/levantar_instancia.sh` y `tools/md-repair-entorno.sh`) |
@@ -408,24 +408,24 @@ REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 
 ### 9.2 DEL PYTHON (documentado en §5 de este parte)
 
-| # | lo planificado | dueño | MEDIDO del estado |
+| # | lo planificado | dueño | MEASURED del estado |
 |---|---|---|---|
-| 6 | **6 ficheros de Python de producto** con equivalente Rust (`md_doctor.py` 435, `web_bridge.py` 338, `bootstrap_canal.py` 721, `backup.py` 309, `kde_discover.py` 352, …) | root | PENDIENTE.  MEDIDO: el Python son 469 ficheros / **81.974 líneas**; el ratchet (`tools/check-python.py`) ya las vigila por familia |
+| 6 | **6 ficheros de Python de producto** con equivalente Rust (`md_doctor.py` 435, `web_bridge.py` 338, `bootstrap_canal.py` 721, `backup.py` 309, `kde_discover.py` 352, …) | root | PENDIENTE.  MEASURED: el Python son 469 ficheros / **81.974 líneas**; el ratchet (`tools/check-python.py`) ya las vigila por familia |
 | 7 | Los **29.406 líneas candidatas** de `tools/regenerar-go/` (el pipeline de RE-Go) | root | PENDIENTE, pero es **infraestructura de RE**, no producto del móvil |
 
 ### 9.3 DEL `unsafe` Y DE LA CALIDAD (documentado en `docs/AUDIT_UNSAFE_FRONTERA.md`)
 
-| # | lo planificado | dueño | MEDIDO del estado |
+| # | lo planificado | dueño | MEASURED del estado |
 |---|---|---|---|
 | 8 | **`inject.rs` a la frontera** | root | PENDIENTE: 4 bloques `unsafe` (`dlopen`, `waitpid`, `errno`) |
 | 9 | **Los crates de payload a su frontera** | root | PENDIENTE: **31 puntos** en `crates/forense`, `crates/hooks-payload` y `crates/injector-payload` (cada uno tiene su `sys.rs`) |
-| 10 | **`dlsym(RTLD_DEFAULT)` a la frontera** | root | PENDIENTE: MEDIDO hoy en `inject.rs:989` y `crates/injector-payload/src/lib.rs:88,90`.  NO es "abrir una librería" (es buscar un símbolo en el **propio proceso**) ⇒ necesita otro envoltorio, no `DynLib` |
+| 10 | **`dlsym(RTLD_DEFAULT)` a la frontera** | root | PENDIENTE: MEASURED hoy en `inject.rs:989` y `crates/injector-payload/src/lib.rs:88,90`.  NO es "abrir una librería" (es buscar un símbolo en el **propio proceso**) ⇒ necesita otro envoltorio, no `DynLib` |
 | 11 | **213 `unwrap()` + 19 `expect()` + 1 `panic!()` en PRODUCCIÓN** | root | PENDIENTE (medido por `tools/measure_prod_risk.py`).  La vía es `#![deny(clippy::unwrap_used)]` por módulo (el `contexto.rs` y el `efectos.rs` ya lo hacen) |
 | 12 | **2.546 avisos de `missing_docs`** | todos | PENDIENTE: el lint de raíz es `warn` (no `deny`) ⇒ el CI se llena de ruido.  El plan era subirlo a `deny` cuando el contador llegue a 0 |
 
 ### 9.4 DE LOS PLANES Y LAS AUDITORÍAS (documentos escritos, código sin hacer)
 
-| # | lo planificado | dueño | MEDIDO del estado |
+| # | lo planificado | dueño | MEASURED del estado |
 |---|---|---|---|
 | 13 | **Plan del móvil B+C y robustez R1-R10** | root | PENDIENTE: `docs/PLAN_NATIVO_MOVIL.md` |
 | 14 | **Guía de mejora progresiva del RE** | root | LA GUÍA ESTÁ (`docs/RE_MEJORAR_PROGRESIVO.md`) y el pipeline + los índices (161.682 funciones) están versionados ⇒ **falta ejecutar el pipeline con ellos** |
@@ -434,7 +434,7 @@ REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 
 ### 9.5 LO QUE ESTÁ BLOQUEADO POR FUERA (no es código)
 
-| # | qué | MEDIDO |
+| # | qué | MEASURED |
 |---|---|---|
 | 17 | **La credencial de Drive está REVOCADA** (`invalid_grant`) | Sin ella no hay backup, ni túnel, ni auto-actualización desde Drive.  Hace falta un cliente OAuth **Desktop/TV** o una **service account**; el código de autorrenovación YA está listo (`movil::drive_renovar`) |
 | 18 | **El móvil no es medible desde el sandbox** (ADB bloqueado a nivel de `adbd`) | Último veredicto real: **19 PASA / 1 FALLA / 1 SIN DATOS**, daemon al **73,2 %** de CPU (es el webview, no el shell) |

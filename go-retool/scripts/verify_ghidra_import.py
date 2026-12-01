@@ -6,7 +6,7 @@ Este script es la VERIFICACION de la importacion: no se fia de lo que dice el
 script de Ghidra, sino que vuelve a leer el TSV que Ghidra exporto y lo
 compara fila a fila con el TSV de go-retool.
 
-Criterios (MEDIDOS, 2026-11-22):
+Criterios (MEASURED, 2026-11-22):
   * Cada fila del TSV de go-retool debe tener una FUNCION de Ghidra en la
     MISMA direccion (vaddr del ELF).
   * El nombre debe coincidir.  Excepcion documentada: cuando dos funciones

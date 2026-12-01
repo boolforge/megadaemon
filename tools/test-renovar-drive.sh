@@ -409,7 +409,7 @@ say "caso 11: credencial en formato BONITO (el real) -> la lee igual"
 # =============================================================================
 res
 preparar
-# MEDIDO (2026-11-30): el fichero REAL de credenciales va pretty-printed:
+# MEASURED (2026-11-30): el fichero REAL de credenciales va pretty-printed:
 #   {
 #     "account": "",
 #     "client_id": "5355...apps.googleusercontent.com",

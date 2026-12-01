@@ -3,11 +3,11 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! MEDIDO (2026-11-23, móvil Samsung del usuario): el supervisor es lo único
+//! MEASURED (2026-11-23, móvil Samsung del usuario): el supervisor es lo único
 //! que relanza el daemon si éste muere.  Si el supervisor **también** muere,
 //! el móvil se queda sin daemon Y sin supervisor: el túnel de Cloudflare
 //! sigue vivo (lo sostiene otro script de `service.d`) pero responde 502
-//! para siempre, y no hay quien reinstale nada.  MEDIDO: **1644 reinicios**
+//! para siempre, y no hay quien reinstale nada.  MEASURED: **1644 reinicios**
 //! del daemon por un falso positivo del watchdog, y después el supervisor
 //! murió sin dejar NADIE que lo resucitara ⇒ móvil inalcanzable hasta un
 //! reinicio manual.
@@ -49,7 +49,7 @@ pub type EstadoActor = procs::EstadoPid;
 /// * [`procs::EstadoPid::Inconcluyente`] — **no se puede saber** ⇒ el
 ///   guardián NO relanza nada.
 ///
-/// MEDIDO (2026-11-28): el guardián decidía si el supervisor vivía
+/// MEASURED (2026-11-28): el guardián decidía si el supervisor vivía
 /// **leyendo el `cmdline`**; con SELinux no se puede leer ⇒ falso negativo
 /// ⇒ relanzaba el supervisor DETRÁS del vivo ⇒ 4 supervisores, 5
 /// `cloudflared`, 4 watchdogs, 6 daemons y `load1=58`.
@@ -84,7 +84,7 @@ pub fn estado_supervisor(cfg: &Config) -> EstadoActor {
 
 /// Deja **UN SOLO** supervisor vivo y mata los sobrantes.
 ///
-/// MEDIDO (2026-11-28): con 4 supervisores vivos, cada uno relanzaba el
+/// MEASURED (2026-11-28): con 4 supervisores vivos, cada uno relanzaba el
 /// daemon mientras otro lo mataba ⇒ bucle de reinicios ("el daemon no
 /// responde /health (fallo 3/3)" cada ~5 min).
 ///
@@ -211,11 +211,11 @@ pub fn correr(cfg: &Config) -> ! {
 /// Relanza el supervisor (el binario nativo, o el script de Magisk si el
 /// runtime nativo todavía no está instalado).
 ///
-/// MEDIDO (2026-11-28): Magisk ejecuta TODO lo ejecutable de
+/// MEASURED (2026-11-28): Magisk ejecuta TODO lo ejecutable de
 /// `/data/adb/service.d/`, así que la "copia de seguridad" del supervisor
 /// (`99-megadaemon.sh.bak-50k`) era un **SEGUNDO supervisor**: los dos se
 /// peleaban por el daemon ("el daemon no responde /health (fallo 3/3)" cada
-/// ~5 min) y el viejo relanzaba el túnel `mcp-legacy` en bucle (MEDIDO: 12
+/// ~5 min) y el viejo relanzaba el túnel `mcp-legacy` en bucle (MEASURED: 12
 /// reinicios/15 min) contra un puerto (8765) que nadie escuchaba.
 pub fn relanzar_supervisor(cfg: &Config) -> bool {
     // 1) El runtime nativo (si ya está instalado): `megadaemon-movil

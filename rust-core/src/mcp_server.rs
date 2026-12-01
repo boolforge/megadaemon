@@ -427,7 +427,7 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
             // v16 (asimilación de Antigravity): mismas reglas de contrato
             // (content + structuredContent + isError).
             if let Some(r) = crate::antigravity_fake_so::dispatch(name, args) {
-                // MEDIDO (2026-11-23): esta fn devuelve `Value`, no
+                // MEASURED (2026-11-23): esta fn devuelve `Value`, no
                 // `Option<Value>` => E0308 con `return Some(r)`.
                 return r;
             }

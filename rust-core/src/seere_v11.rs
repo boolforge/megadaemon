@@ -15,7 +15,7 @@ pub const ACTION_MAX_TOK: u32 = 256;
 
 /// Directorio de estado EFECTIVO de la instancia (`MEGADAEMON_STATE_DIR`).
 ///
-/// MEDIDO 2026-11-23 (CI rojo, auditoría S14): la cola de tickets
+/// MEASURED 2026-11-23 (CI rojo, auditoría S14): la cola de tickets
 /// delegadas se escribía en la ruta FIJA de la app en Android
 /// ([`STATE_DIR`]).  En el CI (y en un escritorio) esa ruta NO existe y no se
 /// puede crear sin root => el `fs::write` fallaba y su error se tragaba
@@ -1855,7 +1855,7 @@ impl Arsenal {
         }
 
         // Offline fallback: queue ticket in delegated_tasks.json
-        // MEDIDO 2026-11-23: el ticket va al directorio de estado EFECTIVO
+        // MEASURED 2026-11-23: el ticket va al directorio de estado EFECTIVO
         // (el mismo de la bóveda), NO a la ruta fija de la app en Android:
         // allí no existe (ni se puede crear sin root) y el ticket se perdía.
         let del_file = format!("{}/delegated_tasks.json", state_dir());
@@ -1936,7 +1936,7 @@ fn strip_html_tags(s: &str) -> String {
 pub const LLM_LOCAL_HOST: &str = "127.0.0.1";
 /// Puerto del LLM local (llama-server).
 ///
-/// MEDIDO (2026-11-27, captura del móvil): el LLM local estaba en **8080**,
+/// MEASURED (2026-11-27, captura del móvil): el LLM local estaba en **8080**,
 /// que es el MISMO puerto que el daemon usa como **alias del cockpit**
 /// (`deploy/99-megadaemon.sh`: `BRIDGE_CANDIDATES="80 3000 3030 8090 8080"`
 /// y el binario nuevo sirve 3000/3030/8090/8080).  Dos procesos peleando
@@ -1953,7 +1953,7 @@ pub const LLM_LOCAL_PORT: u16 = 8081;
 /// si el usuario levanta el servidor en otro puerto (o usa un socket), el
 /// agente moría con "LLM_UNREACHABLE" sin explicación.
 ///
-/// MEDIDO (2026-11-27): el defecto era 8080, que **choca con el alias del
+/// MEASURED (2026-11-27): el defecto era 8080, que **choca con el alias del
 /// cockpit**.  Ahora el defecto es [`LLM_LOCAL_PORT`] (8081) y la variable
 /// `SEERE_LLM` lo puede cambiar.
 #[derive(Debug, Clone)]
@@ -2216,10 +2216,10 @@ pub struct SeereConfig {
     pub plan_mode: bool,
     pub allow_exec: bool,
     pub allow_external: bool,
-    /// Publicar los opcodes RE (D/F/X) en la línea OPS.  MEDIDO: mantiene al
+    /// Publicar los opcodes RE (D/F/X) en la línea OPS.  MEASURED: mantiene al
     /// 0.5B en 6/12 de corrección semántica en vez de 8/12.
     pub re_opcodes: bool,
-    /// Mandar la huella del host al modelo.  MEDIDO: destruye al 0.5B
+    /// Mandar la huella del host al modelo.  MEASURED: destruye al 0.5B
     /// (routing 8/12 -> 3/12, corrección semántica 8/12 -> 0/12).  Por
     /// defecto NO se manda: la huella se queda en el harness (fundamento +
     /// ruta de 0 tokens).  El modelo pregunta al shell, no adivina.
@@ -2278,7 +2278,7 @@ pub fn run_seere_v11(
 pub fn seere_messages(prompt: &str, cfg: &SeereConfig, lang: &str) -> Vec<Value> {
     let sp = sys_prompt_with("REACT", lang, cfg.re_opcodes);
     // La huella del host SÓLO viaja al modelo si se pide explícitamente.
-    // MEDIDO: con ella, el Qwen2.5-0.5B pasa de 8/12 a 3/12 enrutado y de
+    // MEASURED: con ella, el Qwen2.5-0.5B pasa de 8/12 a 3/12 enrutado y de
     // 8/12 a 0/12 en corrección semántica: lee los metadatos como "datos que
     // ya tengo" y responde de memoria en vez de preguntar al shell.
     let user_msg = if cfg.env_in_prompt {

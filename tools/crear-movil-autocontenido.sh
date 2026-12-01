@@ -8,7 +8,7 @@
 # drivers de NVIDIA o de las apps proprietarias de Linux: te descargas UN
 # fichero y se descomprime solo.
 #
-# POR QUÉ (MEDIDO 2026-11-30, móvil): la instalación normal son TRES pasos de
+# POR QUÉ (MEASURED 2026-11-30, móvil): la instalación normal son TRES pasos de
 # red (el script del raw, el bundle y su sha256).  Con cualquiera de los tres
 # caído, el móvil se queda sin daemon.  Con este fichero: UNA descarga y
 # CERO red después, y el contenido exacto que se probó (el sha256 va

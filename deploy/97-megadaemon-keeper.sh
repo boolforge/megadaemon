@@ -8,7 +8,7 @@
 #   este muere.  Si el supervisor ALSO muere, el móvil se queda sin daemon
 #   Y sin supervisor: el túnel de Cloudflare sigue vivo (lo sostiene otro
 #   script de service.d) pero responde 502 para siempre, y no hay quien
-#   reinstale nada.  MEDIDO: 1644 reinicios del daemon por un falso positivo
+#   reinstale nada.  MEASURED: 1644 reinicios del daemon por un falso positivo
 #   del watchdog, y después el supervisor murió sin dejar NADIE que lo
 #   resucitara => móvil inalcanzable hasta un reinicio manual.
 #
@@ -17,7 +17,7 @@
 #   service.d (no un hijo del supervisor), así que no hereda su entorno ni
 #   muere con él.
 #
-# MEDIDO (2026-11-28, móvil Samsung+Magisk): ESTE GUARDIÁN ERA EL QUE
+# MEASURED (2026-11-28, móvil Samsung+Magisk): ESTE GUARDIÁN ERA EL QUE
 # MULTIPLICABA EL MÓVIL.  Decidía si el supervisor vivía LEYENDO el cmdline:
 #       [ -r "$_pp/cmdline" ] || continue        <-- FALSO NEGATIVO
 #   Con SELinux el cmdline de un proceso de otro dominio/UID NO se puede
@@ -25,7 +25,7 @@
 #   supervisor estaba MUERTO y lo relanzaba DETRÁS del que ya estaba vivo.
 #   Cascada: N supervisores => N cloudflared + N daemons + N watchdogs =>
 #   load1=58 => "movil SATURADO (load1=58 >= 8): no relanzo" y "tunel MUERTO
-#   (HTTP 0)".  MEDIDO en las DOS ejecuciones del one-liner: supervisor=4
+#   (HTTP 0)".  MEASURED en las DOS ejecuciones del one-liner: supervisor=4
 #   watchdog=4 cloudflared=5, daemons=6 y load1=58 (idéntico en las dos).
 #
 #   AHORA la comprobación NO depende del cmdline: usa el FICHERO DE PID del
@@ -47,7 +47,7 @@
 
 LOG="${MEGADAEMON_LOG:-/sdcard/megadaemon.log}"
 SUPERVISOR="${MEGADAEMON_SUPERVISOR:-/data/adb/service.d/99-megadaemon.sh}"
-# MEDIDO (2026-11-23): ruta PERSISTENTE (la vieja, /data/local/tmp, es
+# MEASURED (2026-11-23): ruta PERSISTENTE (la vieja, /data/local/tmp, es
 # volatil y el reinicio del movil se llevaba el binario).
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
 # Tiempos configurables (para poder PROBAR el script sin esperar minutos).
@@ -216,10 +216,10 @@ proc_pids_scan() {
     _pat=$1; shift
     _PIDS=""
     _LECTURA=ok
-    # MEDIDO (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
+    # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
     # con un `tr` POR CADA UNO => ~850 forks en CADA barrido.  Con los 4
     # scripts del stack barriendo cada 60 s, el movil se ahogaba: la cola de
-    # `tr` se acumulaba (MEDIDO: 2 procesos `tr` con 3 h de CPU cada uno), el
+    # `tr` se acumulaba (MEASURED: 2 procesos `tr` con 3 h de CPU cada uno), el
     # load1 llegaba a 26 y el daemon NO arrancaba (el movil quedaba con
     # "supervisor: 2 procesos" y sin daemon).
     # AHORA: (1) una pasada de SOLO tests (sin forks) para saber si se puede

@@ -1226,7 +1226,7 @@ pub fn run_reference_pipeline(
 
 // ---------------------------------------------------------------- tests
 //
-// MEDIDO (2026-11-28): este módulo tenía 759 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): este módulo tenía 759 líneas y **CERO** tests (uno de
 // los 48 módulos sin cobertura queّمite `docs/VERIFICACION_AGENTES.md`).
 // Es `SOLO_STD` (sin dependencias del crate) ⇒ se testea **offline**.
 //
@@ -1565,7 +1565,7 @@ mod tests {
         let phis: usize = ssa.blocks.iter().map(|b| b.phis.len()).sum();
         assert_eq!(
             phis, 6,
-            "MEDIDO: el lazo genera 6 phis (X0, X9 y las banderas)"
+            "MEASURED: el lazo genera 6 phis (X0, X9 y las banderas)"
         );
     }
 
@@ -1667,7 +1667,7 @@ mod tests {
         assert_eq!(rep.risk_s, 8.0);
         assert_eq!(rep.risk_r, 0);
         assert_eq!(rep.ssa_blocks, 4);
-        assert_eq!(rep.phi_nodes, 6, "MEDIDO: 6 phis en el CFG canonico");
+        assert_eq!(rep.phi_nodes, 6, "MEASURED: 6 phis en el CFG canonico");
         assert!(rep.ssa_verified, "la SSA del lazo tiene que ser valida");
         assert!(rep.flag_polarity_verified);
         assert_eq!(rep.conformal_quantile_k, 96);

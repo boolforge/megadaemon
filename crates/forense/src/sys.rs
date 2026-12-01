@@ -2,7 +2,7 @@
 //!
 //! POR QUÉ ESTE MÓDULO EXISTE
 //! --------------------------
-//! El binario forense se compila con `no_std` (MEDIDO 2026-11-30: 5.464 B
+//! El binario forense se compila con `no_std` (MEASURED 2026-11-30: 5.464 B
 //! con `no_std`+`alloc` frente a 281.928 B con `std`; el gate del CI es de
 //! 100 KB ⇒ con `std` no cabe).  Eso deja fuera `std::fs`, `std::io` y
 //! `std::time`, así que hay que hablar con la libc.
@@ -14,7 +14,7 @@
 //! Cada función pública declara sus invariantes en un bloque `unsafe`
 //! acotado y justificado.
 //!
-//! MEDIDO (2026-11-30): el `unsafe` bajó de **35 bloques repartidos por 8
+//! MEASURED (2026-11-30): el `unsafe` bajó de **35 bloques repartidos por 8
 //! ficheros** a **15 bloques en UN fichero** (`sys.rs`) + 2 en `main.rs`
 //! (el asignador global y el gestor de pánicos, que Rust exige).
 //!
@@ -95,7 +95,7 @@ pub fn stat(ruta: &str) -> Option<Stat> {
 /// `None` si no se puede abrir.  Si el fichero es más largo que `max`, se
 /// devuelve el **principio** (no un error): es lo que hace el `head -c`.
 ///
-/// MEDIDO: abrir con `O_CLOEXEC` para que el descriptor no se herede en
+/// MEASURED: abrir con `O_CLOEXEC` para que el descriptor no se herede en
 /// los hijos (el modo `reparar` lanza un supervisor).
 pub fn leer(ruta: &str, max: usize) -> Option<String> {
     let buf = leer_bytes(ruta, max)?;
@@ -498,7 +498,7 @@ pub const TCP_NO_RESUELVE: i32 = -1;
 /// Es el `tcp_puerto` del C: `getaddrinfo` + `connect` no bloqueante +
 /// `poll` con tiempo límite.
 ///
-/// MEDIDO (2026-11-30): el C usaba `select` con un `fd_set` manipulado A
+/// MEASURED (2026-11-30): el C usaba `select` con un `fd_set` manipulado A
 /// MANO (bits sobre un `bitfield` de la libc): era el punto más frágil
 /// del binario.  `poll` hace lo mismo con un array ⇒ menos código y
 /// CERO `unsafe` de bajo nivel.
@@ -691,7 +691,7 @@ pub fn ipv4_a_octetos(host: &str) -> Option<[u8; 4]> {
         out[n] = p.parse::<u8>().ok()?;
         n += 1;
     }
-    // MEDIDO: "1.2.3" se aceptaba como [1,2,3,0] (el cuarto octeto se
+    // MEASURED: "1.2.3" se aceptaba como [1,2,3,0] (el cuarto octeto se
     // quedaba a 0 sin decir nada) => el forense hablaba con una IP que
     // nadie habia pedido.  Una IPv4 tiene EXACTAMENTE 4 octetos.
     if n != 4 {

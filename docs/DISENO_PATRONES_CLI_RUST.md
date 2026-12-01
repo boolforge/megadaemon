@@ -3,7 +3,7 @@
 > Origen: el paquete de Devin Desktop trae su **propia CLI en Rust** (20 crates
 > internos, ~297 ficheros). Es material **propietario**: **no se copia código**,
 > se copia la **arquitectura**. Todo lo de aquí es análisis con rutas; lo
-> medido está medido, lo demás va marcado **NO MEDIDO**.
+> medido está medido, lo demás va marcado **NOT MEASURED**.
 > Worker: sesión de RE de Devin (commit `1f3c788`), documentos
 > `docs/RE_DEVIN_CLI_RUST.md` y `docs/RE_DEVIN_DESKTOP_CONTRATOS.md`.
 
@@ -71,7 +71,7 @@ se expone por **CLI** y por **tool MCP** (nada de Python):
   (`rust-core/src/main.rs`, subcomando `plugin-data`).
 * Tool MCP: `plugin_data` (`rust-core/src/mcp_ext.rs`), con las mismas acciones.
 
-**MEDIDO 2026-11-28**: el módulo se tipó y sus **10 tests pasaron** en un crate
+**MEASURED 2026-11-28**: el módulo se tipó y sus **10 tests pasaron** en un crate
 aislado (sólo `serde_json`) con un stub de `cockpit_server::state_dir`; el
 crate completo se valida en el CI. `cockpit_server::state_dir()` devuelve
 `String` (no `PathBuf`) ⇒ hay que convertirla antes de encadenar el `join`.
@@ -84,5 +84,5 @@ Devin: *el permiso lógico y el aislamiento son el mismo objeto*.
 ## 4. Reglas que se siguen (del propio repo)
 
 * Nada de `cargo` en local (2 CPU, 3 GB sin swap): el CI compila y testea.
-* Todo en castellano; lo no medido, **NO MEDIDO**.
+* Todo en castellano; lo no medido, **NOT MEASURED**.
 * Copy sólo de MIT/Apache-2.0. Esto es **arquitectura**, no código.

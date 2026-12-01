@@ -110,7 +110,7 @@ fn main() -> std::process::ExitCode {
     // el registro a la IP de QUIEN LLAMA, así que si el móvil lo actualiza
     // desde la red móvil (o si lo hace el sandbox) el dominio se va a la
     // IP equivocada y el relay deja de ser alcanzable.
-    // MEDIDO (2026-11-21): el canónico apuntaba a 47.253.152.120, que es
+    // MEASURED (2026-11-21): el canónico apuntaba a 47.253.152.120, que es
     // la IP pública del sandbox, no la del PC de casa.
     //
     // Por defecto este actualizador SÓLO INFORMA del canónico; para

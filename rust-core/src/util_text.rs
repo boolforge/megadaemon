@@ -128,7 +128,7 @@ mod tests_iso {
 
     #[test]
     fn iso8601_de_una_epoch_conocida() {
-        // MEDIDO el 2026-11-22 (oráculo independiente: `datetime.datetime
+        // MEASURED el 2026-11-22 (oráculo independiente: `datetime.datetime
         // .fromtimestamp(1795138200, timezone.utc)` => 2026-11-20T01:30:00Z):
         // el epoch 1_795_138_200 es el 2026-11-20T01:30:00Z.  El test
         // esperaba "2026-11-19T19:30:00Z" => el MISMO instante con un

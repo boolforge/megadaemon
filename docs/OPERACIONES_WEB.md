@@ -12,7 +12,7 @@
 
 El móvil del jefe quedó **medio arreglado** después del rescate del 2026-12-01:
 
-| Síntoma | MEDIDO | Causa |
+| Síntoma | MEASURED | Causa |
 |---|---|---|
 | El daemon no publica telemetría | `oauth2 devolvió 400: invalid_grant — Token has been expired or revoked` | el `refresh_token` de Drive está **revocado** |
 | El canal no llega al repo | `el canal NO se pudo publicar en el repo` · `.gh_token` de **12 B** | no hay un token de GitHub válido en el móvil |
@@ -64,7 +64,7 @@ Autenticación: `X-API-Key` (obligatoria fuera de loopback) **y**
 ### 3.1 Renovar Google Drive
 
 1. Pestaña **Móvil** → «1 · Obtener URL de autorización».
-2. Elige el `redirect_uri` en el desplegable.  MEDIDO (2026-12-01): Google
+2. Elige el `redirect_uri` en el desplegable.  MEASURED (2026-12-01): Google
    exige que coincida **exactamente** con uno autorizado en la consola de
    Google Cloud (puerto incluido) ⇒ si no coincide, Google responde
    `redirect_uri_mismatch`.  Los candidatos son `http://localhost`,
@@ -75,7 +75,7 @@ Autenticación: `X-API-Key` (obligatoria fuera de loopback) **y**
    direcciones.
 4. Pégala en el campo y pulsa «2 · Canjear código y guardar».
 
-Tres detalles que el canje resuelve (MEDIDO 2026-12-01, con el banco de
+Tres detalles que el canje resuelve (MEASURED 2026-12-01, con el banco de
 integración):
 
 * El código pegado va **codificado** en la URL (`%2F`): se **decodifica**

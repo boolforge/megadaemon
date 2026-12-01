@@ -52,7 +52,7 @@ impl MockTransport {
     /// Programa UNA respuesta con el `retry_after` de la **cabecera**
     /// `Retry-After` (patrón 5).
     ///
-    /// MEDIDO (2026-11-28): el `retry_after` de la cabecera es el caso real:
+    /// MEASURED (2026-11-28): el `retry_after` de la cabecera es el caso real:
     /// el cuerpo del error muchas veces **no** lo repite.
     pub fn responde_con_retry_after(
         &self,

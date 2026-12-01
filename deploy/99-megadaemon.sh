@@ -16,11 +16,11 @@
 # v13.2.5 — https://github.com/boolforge/megadaemon
 # =====================================================================
 
-# MEDIDO (2026-11-23, movil): `/data/local/tmp` es VOLATIL: al reiniciar el
+# MEASURED (2026-11-23, movil): `/data/local/tmp` es VOLATIL: al reiniciar el
 # movil desaparece el binario => el supervisor se quedaba relanzando y
 # fallando con "no existe megadaemon-core" (sin daemon, sin tunel, sin
 # nada).  Ahora todo vive en `/data/adb/megadaemon` (persistente, root).
-# MEDIDO (2026-11-28): el prefijo se puede cambiar por entorno (los otros
+# MEASURED (2026-11-28): el prefijo se puede cambiar por entorno (los otros
 # scripts del stack ya lo hacen: 98-cloudflared.sh, tunnel-watchdog.sh y el
 # guardian leen MEGADAEMON_PREFIX).  El valor por defecto no cambia.
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
@@ -41,7 +41,7 @@ if [ -f "$ENV_FILE" ]; then
     . "$ENV_FILE" 2>/dev/null
 fi
 # Los defaults se exportan SIEMPRE, no sólo cuando existe el env file.
-# BUG MEDIDO (2026-11-21): con el export dentro del `if`, si el móvil no
+# BUG MEASURED (2026-11-21): con el export dentro del `if`, si el móvil no
 # tiene $ENV_FILE el daemon caía al default DEL CRATE RUST
 # (/data/user/0/com.agy/files/megadaemon/state), que en el móvil NO existe
 # => la key, tunnel.url, channel.json, peers.json, audit.ndjson y
@@ -49,7 +49,7 @@ fi
 # Sólo las variables NO secretas se exportan a los hijos: la API key se
 # exporta más abajo, sólo al daemon (igual que antes).
 export MEGADAEMON_STATE_DIR="${MEGADAEMON_STATE_DIR:-$PREFIX/state}"
-# MEDIDO (2026-11-23): el daemon tomaba la ruta del binario de una
+# MEASURED (2026-11-23): el daemon tomaba la ruta del binario de una
 # constante hardcodeada que apuntaba a la ruta VOLATIL /data/local/tmp =>
 # el auto-actualizador no encontraba el binario ("no se pudo calcular el
 # sha256") y el movil NUNCA se actualizaba.  Aqui se exportan el prefijo y
@@ -58,7 +58,7 @@ export MEGADAEMON_STATE_DIR="${MEGADAEMON_STATE_DIR:-$PREFIX/state}"
 export MEGADAEMON_PREFIX="$PREFIX"
 export MEGADAEMON_BIN="$PREFIX/megadaemon-core"
 export MEGADAEMON_LISTEN="${MEGADAEMON_LISTEN:-127.0.0.1:9090}"
-# MEDIDO (2026-11-27, captura del movil): el LLM local (llama-server) vivia
+# MEASURED (2026-11-27, captura del movil): el LLM local (llama-server) vivia
 # en el puerto 8080, que es el MISMO que el daemon usa como ALIAS del cockpit
 # (el binario nuevo sirve 3000/3030/8090/8080 y el puente web toma 80/8080).
 # Dos procesos peleando por el mismo puerto => EADDRINUSE => el daemon se
@@ -169,7 +169,7 @@ rotate() {
 }
 
 # --- PODA DE CACHES (v17) --------------------------------------------------
-# MEDIDO el 2026-11-21 en el movil: /data/local/tmp/megadaemon ocupaba 257 MB,
+# MEASURED el 2026-11-21 en el movil: /data/local/tmp/megadaemon ocupaba 257 MB,
 # de los que 90 MB eran caches REGENERABLES:
 #   * dex/       (29 MB) -> DEX decompilados: se regeneran al vuelo;
 #   * sync_snap/ (60 MB) -> snapshots de conversaciones sincronizadas: se
@@ -211,7 +211,7 @@ prune_caches() {
 # el cockpit servía un <h1> de 45 bytes y la UI "no funcionaba" sin que
 # saliera ningún error.  Aquí se copia al primer sitio donde aparezca.
 ensure_web_template() {
-    # MEDIDO (2026-11-23): se servia cockpit_template.html (la V1: 7 vistas,
+    # MEASURED (2026-11-23): se servia cockpit_template.html (la V1: 7 vistas,
     # SIN nodos, SIN logs, SIN configuracion) => "la web UI es lo peor del
     # proyecto".  Ahora se materializa la **V2** (cockpit_v2.html: 12
     # vistas) y la V1 se queda disponible en `/legacy`.
@@ -290,7 +290,7 @@ alias_ports_free() {
 }
 
 # --- FICHEROS DE PID Y CERROJOS DEL STACK ----------------------------------
-# MEDIDO (2026-11-28, movil Samsung+Magisk): el stack se MULTIPLICABA (4
+# MEASURED (2026-11-28, movil Samsung+Magisk): el stack se MULTIPLICABA (4
 # supervisores, 5 cloudflared, 4 watchdogs, 6 daemons, load1=58) porque la
 # "¿esta vivo?" se contestaba LEYENDO /proc/<pid>/cmdline: con SELinux ese
 # cmdline no se puede leer => el proceso se descartaba => el guardian
@@ -456,10 +456,10 @@ proc_pids_scan() {
     _pat=$1; shift
     _PIDS=""
     _LECTURA=ok
-    # MEDIDO (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
+    # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
     # con un `tr` POR CADA UNO => ~850 forks en CADA barrido.  Con los 4
     # scripts del stack barriendo cada 60 s, el movil se ahogaba: la cola de
-    # `tr` se acumulaba (MEDIDO: 2 procesos `tr` con 3 h de CPU cada uno), el
+    # `tr` se acumulaba (MEASURED: 2 procesos `tr` con 3 h de CPU cada uno), el
     # load1 llegaba a 26 y el daemon NO arrancaba (el movil quedaba con
     # "supervisor: 2 procesos" y sin daemon).
     # AHORA: (1) una pasada de SOLO tests (sin forks) para saber si se puede
@@ -651,7 +651,7 @@ ensure_web_bridge() {
 
 # --- LLM local (llama-server) ----------------------------------------------
 #
-# MEDIDO (2026-11-27, captura del movil): el chat moria con
+# MEASURED (2026-11-27, captura del movil): el chat moria con
 #   ERR_LLM_UNREACHABLE:
 #   LLM_UNREACHABLE:127.0.0.1:8080:Connection refused (os error 111)
 # porque el llama-server **NO ESTABA ARRANCADO**: nadie lo levantaba.  El
@@ -722,14 +722,14 @@ ensure_llama_server() {
 #   * el supervisor mantiene el túnel vivo (watchdog),
 #   * la URL vigente se escribe SIEMPRE en $PREFIX/tunnel.url (y en
 #     /sdcard/megadaemon.url), que es la fuente de verdad,
-#   * el protocolo es el de por defecto (QUIC): MEDIDO en este movil, el
+#   * el protocolo es el de por defecto (QUIC): MEASURED en este movil, el
 #     tunel legacy 8765 lleva 9 h con QUIC y 0 cortes, mientras que con
 #     --protocol http2 el de 9090 perdia la conexion con el edge cada
 #     ~50 s (=> 530 para la flota).  Los fallos de QUIC que se vieron eran
 #     del incidente de OOM (184 MB libres), no de la red.
 # CLOUDFLARED: PRIMERO el prefijo propio (independiente de Termux).
 #
-# MEDIDO el 2026-11-21: `cloudflared` vivia en el directorio PRIVADO de
+# MEASURED el 2026-11-21: `cloudflared` vivia en el directorio PRIVADO de
 # Termux.  Termux es una app: cuando el usuario la cierra, la matan; cuando
 # la reinstala, se pierde.  Con el tunel dentro de Termux, el movil se
 # queda sin canal PUBLICO en cuanto se toca Termux.
@@ -741,7 +741,7 @@ for cand in "$PREFIX/cloudflared" \
             /data/local/tmp/megadaemon/cloudflared; do
     [ -x "$cand" ] && { CLOUDFLARED="$cand"; break; }
 done
-# MEDIDO (2026-11-25, movil): si el cloudflared estaba en la ruta LEGACY
+# MEASURED (2026-11-25, movil): si el cloudflared estaba en la ruta LEGACY
 # (/data/local/tmp/megadaemon, VOLATIL) se usaba desde ahi y NO se migraba
 # => al reiniciar el movil, /data/local/tmp se limpiava y el movil se
 # quedaba SIN TUNEL (medido: el proceso corria desde
@@ -787,7 +787,7 @@ MCP_TUNNEL_LOG=$PREFIX/mcp_tunnel.log
 MCP_TUNNEL_URL_FILE=$PREFIX/mcp_tunnel.url
 
 tunnel_url_from_log() {
-    # MEDIDO (2026-11-23, movil): el grep cogia "https://api.trycloudflare.com"
+    # MEASURED (2026-11-23, movil): el grep cogia "https://api.trycloudflare.com"
     # (la URL de la API que el propio cloudflared escribe en su log) => el
     # fichero tunnel.url guardaba una URL que NO es el tunel => el movil se
     # quedaba "sin URL publica" y la Web UI era inalcanzable desde fuera.
@@ -827,7 +827,7 @@ tunnel_status() {
 # tocar el tunel (el supervisor ya relanza el daemon).  Reiniciar el tunel
 # por eso cambia la URL publica y deja a toda la flota con un 530.
 #
-# MEDIDO (2026-11-25, movil): el tunel estaba MUERTO y nadie lo relanzaba.
+# MEASURED (2026-11-25, movil): el tunel estaba MUERTO y nadie lo relanzaba.
 # El proceso de cloudflared seguia vivo (pid 28610) pero su host ya no
 # resolvia (NXDOMAIN) => `curl` devolvia 000 => la funcion decia "esta
 # vivo" => el tunel NUNCA se reiniciaba => el movil era inalcanzable desde
@@ -864,7 +864,7 @@ tunnel_strikes=0
 # ─────────────────────────────────────────────────────────────────────────────
 # Túnel MCP LEGACY (puerto 8765): DESACTIVADO por defecto.
 #
-# MEDIDO (2026-11-23, S21): el MCP ya lo sirve el daemon en el MISMO puerto
+# MEASURED (2026-11-23, S21): el MCP ya lo sirve el daemon en el MISMO puerto
 # que el cockpit ($PORT).  El puerto 8765 no tiene NADIE escuchando => ese
 # túnel no puede funcionar nunca, y sin embargo el supervisor lo relanzaba
 # cada ~30 s: el log se llenaba de "la URL nueva NO responde" y el móvil
@@ -876,7 +876,7 @@ tunnel_strikes=0
 # ─────────────────────────────────────────────────────────────────────────────
 mcp_legacy_enabled() {
     [ "${MD_MCP_LEGACY_TUNNEL:-0}" = "1" ] || return 1
-    # MEDIDO (2026-11-25, movil): aunque MD_MCP_LEGACY_TUNNEL estuviera a 1,
+    # MEASURED (2026-11-25, movil): aunque MD_MCP_LEGACY_TUNNEL estuviera a 1,
     # el tunel para el 8765 NO puede funcionar (el daemon sirve el MCP en el
     # MISMO puerto que el cockpit, $PORT) y el supervisor lo relanzaba cada
     # ~30 s: cloudflared escribiendo logs, quic, temperatura y bateria.
@@ -999,7 +999,7 @@ ensure_tunnel() {
         t_wait=$((t_wait + 1))
     done
     if [ -n "$t_new" ] && [ "$t_new" != "$t_url" ]; then
-        # MEDIDO (2026-11-23): se publicaba la URL sin comprobar que el
+        # MEASURED (2026-11-23): se publicaba la URL sin comprobar que el
         # tunel responde => un host equivocado (o un tunel recien salido)
         # se guardaba como "URL vigente" y la flota se quedaba fuera.
         # Ahora se sondea: si responde (200/401/403 = el origen esta vivo),
@@ -1194,7 +1194,7 @@ probe_path() {
     # 200 = OK.  401/403 = el servidor RESPONDIO (pide credencial) => esta
     # VIVO: no es un fallo de vida.
     #
-    # BUG MEDIDO (2026-11-23, movil): antes se exigia 200 y la sonda
+    # BUG MEASURED (2026-11-23, movil): antes se exigia 200 y la sonda
     # usaba /api/power, que con la API key obligatoria responde 401 => el
     # watchdog contaba "el daemon no responde" 3 veces => lo reiniciaba, y
     # el proceso nuevo no encontraba los puertos alias => la Web UI
@@ -1287,7 +1287,7 @@ check_daemon_responsive() {
         log "el daemon esta VIVO pero NO responde /health: lo reinicio (puede ser un mutex envenenado por un panic)"
         # Muerte inmediata y ESPERA a que el puerto quede libre.
         #
-        # BUG MEDIDO (2026-11-23): con `pkill` (SIGTERM) + 3 s de espera el
+        # BUG MEASURED (2026-11-23): con `pkill` (SIGTERM) + 3 s de espera el
         # proceso anterior seguia escuchando los puertos alias => el daemon
         # nuevo no los podia enlazar ("Address already in use") => la Web UI
         # (3000/3030/8090) quedaba MUERTA.  Ahora: SIGKILL + espera real a
@@ -1318,7 +1318,7 @@ check_daemon_responsive() {
 # El socket va 0600 (acceso root) y las acciones destructivas exigen
 # 'confirm: true' explicito (politica del veto de la voz).
 #
-# BUG MEDIDO (2026-11-21): esta funcion usaba $P, que NO existe en este
+# BUG MEASURED (2026-11-21): esta funcion usaba $P, que NO existe en este
 # script (la variable es $PREFIX).  Con $P vacio => socket en /state/... y
 # el test `[ -x "$P/md-shell-serve" ]` era SIEMPRE falso => el shell root
 # persistente NUNCA se arranco => el bucle agentico seguia abriendo un 'su'
@@ -1399,17 +1399,17 @@ start_daemon() {
     setsid nohup "$BIN" cockpit "$PORT" >> "$LOG" 2>&1 < /dev/null &
     pid=$!
     log "megadaemon-core arrancado PID $pid (cockpit en 127.0.0.1:$PORT, instancia=$MEGADAEMON_INSTANCE_NAME/$MEGADAEMON_INSTANCE_ROLE)"
-    # MEDIDO (2026-11-25): el log de texto se trunca a 46 lineas en el
+    # MEASURED (2026-11-25): el log de texto se trunca a 46 lineas en el
     # diagnostico y no se veía si el daemon se reiniciaba en bucle.  Este
     # registro es dedicado y lo lee el diagnostico.
-    # MEDIDO (2026-11-25): con el sha16 del binario se sabe de un vistazo
+    # MEASURED (2026-11-25): con el sha16 del binario se sabe de un vistazo
     # que CODIGO esta en servicio (el build puede estar en disco y el
     # proceso con otro: asi se detecto el desfase de 7 horas).
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] arrancado PID $pid puerto=$PORT sha16=$(sha256sum "$BIN" 2>/dev/null | cut -c1-16)" \
         >> "$PREFIX/reinicios.log" 2>/dev/null
 
     # --- lmkd / OOM killer: el daemon NO debe ser la primera victima -----
-    # MEDIDO (2026-11-23): el movil se caia de forma DETERMINISTA porque
+    # MEASURED (2026-11-23): el movil se caia de forma DETERMINISTA porque
     # lmkd mataba al daemon (el que mas RAM usa) y con el caia el tunel
     # (502 = origen caido) => la flota entera se caia.
     # `oom_score_adj` negativo lo deja como la ULTIMA victima: el kernel
@@ -1442,7 +1442,7 @@ start_daemon() {
         if [ "$fast_fails" -ge "$MAX_FAST_FAILS" ] && [ -f "$PREV_BIN" ]; then
             log "AUTO-ROLLBACK: restaurando el binario anterior ($PREV_BIN)"
             cp -a "$BIN" "$BIN.bad-$(date +%s)" 2>/dev/null || true
-            # MEDIDO 2026-11-25 (auto-actualizacion SIN bucles): al restaurar
+            # MEASURED 2026-11-25 (auto-actualizacion SIN bucles): al restaurar
             # el binario anterior, el auto-actualizador volveria a instalar el
             # MISMO asset (que es el que acaba de morir al arrancar) => bucle
             # infinito de installs y reinicios.  Se apunta el SHA-256 del
@@ -1453,7 +1453,7 @@ start_daemon() {
                 echo "$_malo" > "$MEGADAEMON_STATE_DIR/binario_malo.sha256" 2>/dev/null && \
                     log "binario marcado como malo (sha16 ${_malo:0:16}): el auto-actualizador lo saltara"
             fi
-            # MEDIDO el 2026-11-21: estos `.bad-*` se acumulaban SIN
+            # MEASURED el 2026-11-21: estos `.bad-*` se acumulaban SIN
             # limite (12 ficheros, 104 MB en el movil).  El rollback solo
             # necesita el ULTIMO: se podan todos menos el mas reciente.
             _nbad=$(ls -1t "$BIN".bad-* 2>/dev/null | tail -n +3)
@@ -1518,7 +1518,7 @@ ENERGY_DISK_FLOOR_KB=${MEGADAEMON_DISK_FLOOR_KB:-1048576}
 #
 # HISTÉRESIS de la clase de energía.
 #
-# MEDIDO (2026-11-27, SM-G998B, Android 14): el brillo del móvil iba
+# MEASURED (2026-11-27, SM-G998B, Android 14): el brillo del móvil iba
 # 247 -> 60 -> 247 cada ~75 s.  NO era el sensor de luz ambiente (el modo
 # estaba en MANUAL todo el tiempo): era ESTE script.  La clase de energía
 # parpadeaba entre "normal" y una restrictiva (la RAM libre cruzaba el
@@ -1534,7 +1534,7 @@ ENERGY_HYST_RAM_KB=${MEGADAEMON_ENERGY_HYST_RAM_KB:-65536}
 ENERGY_HYST_PCT=${MEGADAEMON_ENERGY_HYST_PCT:-5}
 # Tope de RSS del daemon.
 #
-# MEDIDO (2026-11-23): el tope FIJO de 200 MB era la CAUSA de la muerte del
+# MEASURED (2026-11-23): el tope FIJO de 200 MB era la CAUSA de la muerte del
 # móvil.  Con el IDE de Google vivo (language server ~251 MB + app ~156 MB,
 # load average 19,85 y 3,9 GB libres) el daemon roza ese tope con facilidad,
 # y el propio supervisor lo mata (bloque `check_daemon_responsive`:
@@ -1560,7 +1560,7 @@ else
 fi
 ENERGY_STATE_KEEP=${MEGADAEMON_STATE_KEEP:-2}
 ENERGY_STATE_FILE="$PREFIX/energy_state"
-# MEDIDO (2026-11-27): el recorte de brillo lo lleva el modulo de brillo
+# MEASURED (2026-11-27): el recorte de brillo lo lleva el modulo de brillo
 # (100% manual, sin cambios); aqui solo se informa del techo.
 ENERGY_BRIGHT_CAP="$PREFIX/brightness_cap"
 
@@ -1615,7 +1615,7 @@ energy_classify() {   # $1=pct $2=temp_c $3=ram_kb $4=charging [$5=clase_anterio
     if [ -n "$2" ] && [ "$2" -ge "$ENERGY_THERMAL_HARD" ]; then echo seal; return 0; fi
     if [ -n "$2" ] && [ "$2" -ge "$ENERGY_THERMAL_CRIT" ]; then echo thermal; return 0; fi
     # --- umbrales de RELAJACIÓN (con margen si veníamos de restrictiva) ----
-    # MEDIDO (2026-11-27): sin este margen la clase parpadeaba y el brillo
+    # MEASURED (2026-11-27): sin este margen la clase parpadeaba y el brillo
     # iba 247 -> 60 -> 247 cada ~75 s.  Con margen, sólo se vuelve a
     # "normal" cuando el valor está CLARAMENTE bien.
     if [ "$prev" != "normal" ]; then
@@ -1644,7 +1644,7 @@ apply_energy_policy() {
     disk=$(energy_disk_free_kb)
     prev=""
     [ -f "$ENERGY_STATE_FILE" ] && prev=$(cat "$ENERGY_STATE_FILE" 2>/dev/null)
-    # MEDIDO (2026-11-27): la clase ANTERIOR se le pasa al clasificador para
+    # MEASURED (2026-11-27): la clase ANTERIOR se le pasa al clasificador para
     # que la relajación exija un margen (histéresis).  Sin esto el brillo
     # parpadeaba 247 -> 60 -> 247 cada ~75 s en el SM-G998B.
     cls=$(energy_classify "$pct" "$temp" "$ram" "$status" "$prev")
@@ -1665,7 +1665,7 @@ apply_energy_policy() {
                 ;;
             normal)
                 settings put global low_power 0 >/dev/null 2>&1
-                # MEDIDO (2026-11-27, SM-G998B): antes se restauraba aqui el
+                # MEASURED (2026-11-27, SM-G998B): antes se restauraba aqui el
                 # brillo guardado.  Eso, junto al recorte de mas abajo, producia
                 # el serrucho 247 -> 60 -> 247 cada ~75 s (el "brillo se me
                 # cambia a random").  El brillo ya NO lo toca la politica de
@@ -1677,7 +1677,7 @@ apply_energy_policy() {
     fi
 
     # --- brillo: la politica de energia NO lo escribe ---
-    # MEDIDO (2026-11-27, SM-G998B): el recorte a 60 y su restauracion
+    # MEASURED (2026-11-27, SM-G998B): el recorte a 60 y su restauracion
     # posterior producian el serrucho 247 -> 60 -> 247 cada ~75 s: eso era,
     # exactamente, el "el brillo se me cambia a random" que reporto el
     # usuario.  El brillo es una decision de USABILIDAD, no de energia.
@@ -1750,7 +1750,7 @@ try_update() {
 }
 
 mkdir -p "$PREFIX" "$STATE" 2>/dev/null
-# MEDIDO (2026-11-28, movil): Magisk ejecuta TODO lo ejecutable de
+# MEASURED (2026-11-28, movil): Magisk ejecuta TODO lo ejecutable de
 # `/data/adb/service.d/`, asi que la "copia de seguridad" del supervisor
 # (`99-megadaemon.sh.bak-50k`) era un SEGUNDO supervisor: los dos se
 # peleaban por el daemon ("el daemon no responde /health (fallo 3/3)" cada
@@ -1767,7 +1767,7 @@ for _bak in "$_service_d"/99-megadaemon.sh.bak*; do
     rm -f "$_bak" 2>/dev/null && log "supervisor: copia obsoleta borrada ($_bak)"
 done
 # --- el puesto del supervisor (UNO solo) -----------------------------------
-# MEDIDO (2026-11-28, movil): 4 supervisores vivos => 4 daemons + 4
+# MEASURED (2026-11-28, movil): 4 supervisores vivos => 4 daemons + 4
 # cloudflared + 4 watchdogs => load1=58 => el tunel no arranca (HTTP 0) y
 # el movil se satura.  El puesto se toma con un cerrojo ATOMICO: si otro
 # supervisor lo tiene (y vive), este NO arranca => no puede haber pastel.
@@ -1866,7 +1866,7 @@ while true; do
         # colgado seguia dando 502 desde el tunel mientras el watchdog, que
         # solo miraba pgrep, lo daba por bueno. Ahora se le pregunta de
         # verdad: si /health no responde, se reinicia.
-        # MEDIDO (2026-11-25, movil): el probe usaba PY_BIN (el python3 de
+        # MEASURED (2026-11-25, movil): el probe usaba PY_BIN (el python3 de
         # TERMUX).  Si Termux esta frio, apagado o su python3 falla, el probe
         # daba "sin responder" y el supervisor MATABA un daemon SANO
         # (medido: "daemon VIVO pero NO RESPONDE: se reinicia" y el daemon

@@ -47,7 +47,7 @@ def blob(rama, ruta):
 def en_main(ruta):
     """Blob del fichero en la BASE (`origin/main`), NO en el HEAD actual.
 
-    MEDIDO (2026-11-30): antes comparaba contra `HEAD:<ruta>`, o sea el
+    MEASURED (2026-11-30): antes comparaba contra `HEAD:<ruta>`, o sea el
     worktree desde el que se ejecuta el script.  Ejecutado desde cualquier
     worktree que NO sea `main` (el caso normal: cada agente tiene el suyo),
     todo fichero de la rama daba "IDENTICO (ya integrado)" => el root

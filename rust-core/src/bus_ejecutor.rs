@@ -2,7 +2,7 @@
 //!
 //! POR QUÉ
 //! -------
-//! MEDIDO (2026-11-26): el enjambre se queda ciego cuando el túnel del móvil
+//! MEASURED (2026-11-26): el enjambre se queda ciego cuando el túnel del móvil
 //! cae (el *quick tunnel* cambia de hostname y el relé canónico se cae).  La
 //! respuesta long-term no es "conectar mejor", es **invertir el sentido**:
 //! en vez de que el root empuje órdenes al móvil, el móvil **tira** de un
@@ -163,7 +163,7 @@ pub fn idem_key(carta: &crate::resonance::Carta) -> String {
 /// Las acciones destructivas (`root_exec` con `confirm_destructive`, o las
 /// que el propio daemon marca como irreversibles) exigen `confirm: true`.
 ///
-/// ⚠️ MEDIDO (CI del 2026-11-26): la primera versión exigía la confirmación
+/// ⚠️ MEASURED (CI del 2026-11-26): la primera versión exigía la confirmación
 /// sólo si el propio emisor marcaba `confirm_destructive` en los args ⇒ una
 /// orden `rm -rf /data` **sin** esa marca pasaba sin confirmar.  Ahora se
 /// mira el **contenido**: una orden de shell potencialmente destructiva

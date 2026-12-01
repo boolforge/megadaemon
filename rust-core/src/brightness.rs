@@ -45,7 +45,7 @@
 //!   **los botones del sistema siguen mandando**: hay que dejar de escribir
 //!   sobre ellos, no combatirlos.
 //!
-//! MEDIDO EN EL MÓVIL (SM-G998B, One UI 6, 2026-11-27)
+//! MEASURED EN EL MÓVIL (SM-G998B, One UI 6, 2026-11-27)
 //! ---------------------------------------------------
 //! * `settings get system screen_brightness_mode` → **0** (manual).
 //! * `settings get system screen_brightness_float` → **null**: la clave **no
@@ -183,7 +183,7 @@ pub struct Config {
     /// Escribir `screen_brightness_float` **sólo si ya existe** en el
     /// firmware.
     ///
-    /// MEDIDO (SM-G998B, One UI 6, 2026-11-27): `settings get system
+    /// MEASURED (SM-G998B, One UI 6, 2026-11-27): `settings get system
     /// screen_brightness_float` → **null** (esa clave no existe).  Crearla a
     /// la fuerza podría cambiar el camino que lee el framework de Samsung,
     /// así que por defecto **no se crea**: se escribe el legacy entero, que
@@ -203,7 +203,7 @@ pub struct Config {
     pub verificar_aplicado: bool,
     /// Vigilar **por eventos** (inotify + FIFO) en vez de sondear.
     ///
-    /// MEDIDO (SM-G998B, 2026-11-27): con el sondeo de 15 s el vigilante
+    /// MEASURED (SM-G998B, 2026-11-27): con el sondeo de 15 s el vigilante
     /// gastaba **5 interacciones con el móvil por ciclo**; con los eventos
     /// son **0 sondeos** (y 0..1 escrituras, sólo si hay que corregir algo).
     pub eventos: bool,
@@ -467,7 +467,7 @@ fn sh_plano(cmd: &str, timeout_ms: u64) -> Salida {
 // de estimarlo: lo usan los tests (que acotan el número) y la acción `costo`
 // (que lo mide **en el móvil**).
 //
-// MEDIDO (2026-11-27): el contador era GLOBAL y `cargo test` corre los tests
+// MEASURED (2026-11-27): el contador era GLOBAL y `cargo test` corre los tests
 // EN PARALELO, así que los tests de coste contaban también las llamadas de
 // los OTROS tests de este módulo que estaban corriendo a la vez.  En el CI
 // (suite completa, 1.624 tests) salían 5 y 8 interacciones donde el módulo
@@ -694,7 +694,7 @@ fn attr(etiqueta: &str, clave: &str) -> Option<String> {
 
 /// Parsea los `<setting .../>` del XML del proveedor de ajustes (función pura).
 ///
-/// MEDIDO: en el SM-G998B `settings list system` **no devuelve nada**
+/// MEASURED: en el SM-G998B `settings list system` **no devuelve nada**
 /// (AOSP 14 sí lo soporta: `SettingsProvider.java:585`), así que el XML del
 /// proveedor es la vía de lectura **sin JVM**.
 pub fn parse_settings_xml(crudo: &str) -> Lectura {
@@ -743,7 +743,7 @@ pub fn leer_ajustes_xml() -> Option<Lectura> {
 
 /// Lee los ajustes del brillo eligiendo la **vía más barata que funcione**.
 ///
-/// MEDIDO (SM-G998B, 2026-11-27): `settings list system` **no devuelve nada**
+/// MEASURED (SM-G998B, 2026-11-27): `settings list system` **no devuelve nada**
 /// en este firmware ⇒ la lectura por XML (0 JVM) es la que manda; y
 /// `screen_brightness_float` **no existe** (el brillo vive en el legacy
 /// entero).  Las tres vías, de más barata a más cara:
@@ -895,7 +895,7 @@ pub fn parse_sensor_luz(crudo: &str) -> (Option<f64>, Option<String>) {
 
 /// Extrae el valor del sensor de luz de la salida de `dumpsys sensorservice`.
 ///
-/// MEDIDO en el SM-G998B (2026-11-27): los sensores de luz son
+/// MEASURED en el SM-G998B (2026-11-27): los sensores de luz son
 /// ```
 /// 0x0000000a) TMD4912 Light          | AMS | type: com.samsung.sensor.autobrightness(65601)
 /// 0x00000019) TMD4912 Light IR       | AMS | type: com.samsung.sensor.light_ir(65578)
@@ -912,7 +912,7 @@ pub fn parse_sensor_luz(crudo: &str) -> (Option<f64>, Option<String>) {
 /// `v=N` y `lux: N`, dentro y fuera de un bloque "light", y **no inventa**
 /// (si no encuentra nada, devuelve `None`).
 pub fn parse_als(crudo: &str) -> Option<f64> {
-    // FORMATO REAL MEDIDO (SM-G998B, 2026-11-27):
+    // FORMATO REAL MEASURED (SM-G998B, 2026-11-27):
     //   TMD4912 Uncalibrated Light: last 50 events
     //            8 (ts=112929.010366080, wall=11-27 01:39:41.134) 9.00, 0.00, 0.00,
     // El PRIMER número tras el paréntesis es el lux; el último evento es el
@@ -960,7 +960,7 @@ pub fn parse_als(crudo: &str) -> Option<f64> {
 
 /// ¿El firmware tiene las claves de **brillo adaptativo de Samsung**?
 ///
-/// MEDIDO (SM-G998B): el sensor `com.samsung.sensor.autobrightness` existe
+/// MEASURED (SM-G998B): el sensor `com.samsung.sensor.autobrightness` existe
 /// ⇒ hay una vía de auto-brightness propia de OneUI.  La clave que la
 /// controla es `content_adaptive_brightness` (NO VERIFICADO: falta leer su
 /// valor en este firmware).
@@ -1120,7 +1120,7 @@ impl Escritura {
 
 /// ¿Existe la clave `screen_brightness_float` en este firmware?
 ///
-/// MEDIDO (SM-G998B, One UI 6, 2026-11-27): **no existe** (`settings get
+/// MEASURED (SM-G998B, One UI 6, 2026-11-27): **no existe** (`settings get
 /// system screen_brightness_float` → `null`); el brillo vivo está en el
 /// legacy entero `screen_brightness` (= 247).  Cacheado 5 min (1 JVM).
 pub fn existe_float() -> bool {
@@ -1563,7 +1563,7 @@ pub enum Decision {
     /// Algo devolvió el modo automático ⇒ hay que volver a manual.
     ForzarManual,
     /// El valor nuevo es **exactamente el techo de la política de energía**
-    /// (MEDIDO 2026-11-27: 60 = `MEGADAEMON_BRIGHTNESS_MAX`): el culpable es
+    /// (MEASURED 2026-11-27: 60 = `MEGADAEMON_BRIGHTNESS_MAX`): el culpable es
     /// el propio daemon, no el usuario ⇒ se respeta el techo y **no** se
     /// cambia el objetivo del usuario.
     CambioDePolitica,
@@ -1606,7 +1606,7 @@ pub fn decidir(
     let (Some(objetivo), Some(actual)) = (objetivo, actual) else {
         return Decision::Nada;
     };
-    // La política de energía del propio daemon (MEDIDO 2026-11-27 en el
+    // La política de energía del propio daemon (MEASURED 2026-11-27 en el
     // SM-G998B): el brillo bajó de 247 a 60 = `MEGADAEMON_BRIGHTNESS_MAX` y
     // luego volvió a 247.  Si el valor nuevo ES el techo, no es el usuario:
     // es la política ⇒ se respeta el techo y el objetivo del usuario se
@@ -1615,7 +1615,7 @@ pub fn decidir(
         if t < BRILLO_MAXIMO {
             let techo_f = t as f64 / 255.0;
             if (actual - techo_f).abs() < 0.002 && (objetivo - actual).abs() >= 0.002 {
-                // MEDIDO (2026-11-28): con la COPIA que la politica guardo se
+                // MEASURED (2026-11-28): con la COPIA que la politica guardo se
                 // distinguen las dos cosas que el codigo confundia:
                 //
                 // * el objetivo es el MISMO que la copia (p.ej. 247) => el
@@ -1714,7 +1714,7 @@ pub fn leer_ajustes_xml_fichero_en(rutas: &[&str]) -> Option<Lectura> {
 
 /// Todo lo que necesita `estado()`, leído con **una sola llamada** al móvil.
 ///
-/// MEDIDO (SM-G998B, 2026-11-27): `estado()` costaba **6 interacciones**
+/// MEASURED (SM-G998B, 2026-11-27): `estado()` costaba **6 interacciones**
 /// (ajustes ×3 + brillo aplicado + ALS + techo + copia de la política).  Con
 /// las lecturas agrupadas en un único comando y el XML leído como fichero
 /// (0 procesos), el coste baja a **1**.
@@ -1846,7 +1846,7 @@ pub fn estado_rapido(state_dir: Option<&str>) -> Value {
 pub fn estado(state_dir: Option<&str>) -> Value {
     let ctx = Ctx::cargar(state_dir);
     let cfg = &ctx.cfg;
-    // MEDIDO (SM-G998B, 2026-11-27): antes esto costaba 6 interacciones con
+    // MEASURED (SM-G998B, 2026-11-27): antes esto costaba 6 interacciones con
     // el móvil; ahora TODO se lee en UNA llamada (y el XML, como fichero).
     let todo = leer_todo(cfg.verificar_aplicado, true);
     let lectura = todo.ajustes;
@@ -1885,7 +1885,7 @@ pub fn estado(state_dir: Option<&str>) -> Value {
         }
     }
     if let Some(cap) = todo.cap.or_else(techo_energia) {
-        // MEDIDO 2026-11-27 en el SM-G998B: la política de energía recorta el
+        // MEASURED 2026-11-27 en el SM-G998B: la política de energía recorta el
         // brillo a 60 y luego lo restaura (247 -> 60 -> 247): es EL CULPABLE
         // de "el brillo se cambia todo el rato", no el ALS.
         let iguala = brillo_actual.map(|b| b == cap).unwrap_or(false);
@@ -2110,7 +2110,7 @@ fn reafirmar_con(
         None => leer_ajustes(),
     };
     let cfg = &ctx.cfg;
-    // MEDIDO en el móvil (SM-G998B, One UI 6): `screen_brightness_float` NO
+    // MEASURED en el móvil (SM-G998B, One UI 6): `screen_brightness_float` NO
     // existe (`settings get` → "null"); el brillo vivo está en el ajuste
     // legacy entero `screen_brightness` (247).  Sin este respaldo, `actual`
     // sería None y el shim no detectaría NUNCA un cambio ⇒ no haría nada.
@@ -2298,7 +2298,7 @@ fn reafirmar_con(
 
 /// Observa el brillo durante un rato y dice **quién lo cambia y cada cuánto**.
 ///
-/// Es la medición que faltaba: con el modo ya en manual (MEDIDO: 0), si el
+/// Es la medición que faltaba: con el modo ya en manual (MEASURED: 0), si el
 /// brillo se mueve solo, el culpable **no** es el ALS de AOSP ⇒ es la
 /// política adaptativa de OneUI, otra app con WRITE_SETTINGS o el usuario.
 ///
@@ -2420,7 +2420,7 @@ pub fn diagnostico(state_dir: Option<&str>, aplicar: bool) -> Value {
     .texto();
 
     // 5) Claves propias del firmware.
-    //    MEDIDO (SM-G998B): `settings list system|secure` **no devuelve nada**
+    //    MEASURED (SM-G998B): `settings list system|secure` **no devuelve nada**
     //    ⇒ las claves se leen una a una con `settings get` (1 JVM cada una).
     let adaptativas = claves_adaptativas();
     let extracto_als = sh(
@@ -2505,7 +2505,7 @@ pub fn diagnostico(state_dir: Option<&str>, aplicar: bool) -> Value {
             "brillo_iguala_techo": techo_energia()
                 .and_then(|t| lectura.int.map(|b| b == t))
                 .unwrap_or(false),
-            "nota": "MEDIDO 2026-11-27: 247 -> 60 -> 247. El recorte a 60 es MEGADAEMON_BRIGHTNESS_MAX (politica de energia), NO el ALS",
+            "nota": "MEASURED 2026-11-27: 247 -> 60 -> 247. El recorte a 60 es MEGADAEMON_BRIGHTNESS_MAX (politica de energia), NO el ALS",
         },
         "ficheros": ficheros,
         "claves_firmware": claves,
@@ -2519,7 +2519,7 @@ pub fn diagnostico(state_dir: Option<&str>, aplicar: bool) -> Value {
 /// Prueba A/B de las vías de escritura, midiendo antes y después y
 /// **restaurando** el valor original.
 ///
-/// Vía A: el ajuste legacy `screen_brightness` (MEDIDO: es el que existe en
+/// Vía A: el ajuste legacy `screen_brightness` (MEASURED: es el que existe en
 /// One UI 6).  Vía B: `cmd display set-brightness` (AOSP 14: float 0-1).
 pub fn prueba_de_via(cfg: &Config) -> Value {
     let antes = leer_aplicado();
@@ -2590,7 +2590,7 @@ pub fn prueba_de_via(cfg: &Config) -> Value {
 
 /// Mide el **coste real** de cada vía del vigilante, en el móvil.
 ///
-/// MEDIDO (SM-G998B, 2026-11-27): el sondeo de 15 s costaba **5
+/// MEASURED (SM-G998B, 2026-11-27): el sondeo de 15 s costaba **5
 /// interacciones con el móvil por ciclo**; con los eventos son **0
 /// sondeos** (el XML se lee como fichero) y **0..1 escrituras** por evento
 /// (sólo si hay que corregir algo).
@@ -2643,7 +2643,7 @@ pub fn costo(state_dir: Option<&str>) -> Value {
 /// coste real de cada vía, comprueba que el puente del FIFO funciona, dice
 /// si el vigilante está vivo y **muestra si el brillo se mueve solo**.
 ///
-/// MEDIDO (SM-G998B, 2026-11-27): el brillo se movía solo porque la política
+/// MEASURED (SM-G998B, 2026-11-27): el brillo se movía solo porque la política
 /// de energía recortaba a 60 y lo restauraba (247 -> 60 -> 247).  La
 /// política ya no toca el brillo ⇒ este informe es el que lo demuestra.
 ///
@@ -2729,7 +2729,7 @@ pub fn shim_estado(state_dir: Option<&str>) -> Value {
                 "com.android.server.display.AutomaticBrightnessController#setLightSensorEnabled (false)",
                 "com.android.server.display.DisplayPowerController#updatePowerState (mUseAutoBrightness=false)",
             ],
-            "alternativa_nativa": "hook sobre el servicio de display (DRM/HWC) o sobre 'cmd display' — NO MEDIDO, no implementado",
+            "alternativa_nativa": "hook sobre el servicio de display (DRM/HWC) o sobre 'cmd display' — NOT MEASURED, no implementado",
         },
         "politica": cfg.politica,
         "permitir_automatico": cfg.permitir_automatico,
@@ -2750,7 +2750,7 @@ pub fn shim_estado(state_dir: Option<&str>) -> Value {
         "ultimo_evento": e.ultimo_evento,
         "coste": {
             "evento": "0 sondeos (0 interacciones si el XML es legible: es una lectura de fichero)",
-            "sondeo": "5 interacciones por ciclo (MEDIDO 2026-11-27 antes del vigilante por eventos)",
+            "sondeo": "5 interacciones por ciclo (MEASURED 2026-11-27 antes del vigilante por eventos)",
         },
         "firma_ficheros": e.firma,
         "aplicado": aplicado.as_ref().map(|a| json!({
@@ -2829,7 +2829,7 @@ pub fn arrancar_vigilante(state_dir: Option<&str>) -> Value {
     let usar_eventos = cfg.eventos;
 
     // --- 1) El vigilante POR EVENTOS (inotify + FIFO del shim) -------------
-    // MEDIDO (SM-G998B, 2026-11-27): el sondeo de 15 s costaba 5
+    // MEASURED (SM-G998B, 2026-11-27): el sondeo de 15 s costaba 5
     // interacciones con el móvil POR CICLO; con los eventos son 0 sondeos
     // (y 0..1 escrituras, sólo cuando hay que corregir algo).
     let arranque_eventos = if usar_eventos {
@@ -3189,7 +3189,7 @@ mod tests {
 
     #[test]
     fn el_shim_ve_el_brillo_although_no_exista_el_ajuste_float() {
-        // MEDIDO en el SM-G998B (One UI 6): `screen_brightness_float` → null;
+        // MEASURED en el SM-G998B (One UI 6): `screen_brightness_float` → null;
         // el brillo vivo está en `screen_brightness` (legacy entero).
         let l = parse_ajustes("screen_brightness_mode=0\nscreen_brightness=247\n");
         assert_eq!(l.float, None);
@@ -3239,7 +3239,7 @@ mod tests {
 
     #[test]
     fn el_recorte_a_60_es_de_la_politica_de_energia_no_del_usuario() {
-        // MEDIDO 2026-11-27 en el SM-G998B: el brillo bajó de 247 a 60 y
+        // MEASURED 2026-11-27 en el SM-G998B: el brillo bajó de 247 a 60 y
         // volvió a 247.  60 = `MEGADAEMON_BRIGHTNESS_MAX` (política de
         // energía del propio daemon).  El shim NO debe tomar ese cambio por
         // una preferencia del usuario.
@@ -3550,14 +3550,14 @@ mod tests {
         reset_llamadas_sh();
         let _ = tick(Some(&sd));
         let n = llamadas_sh();
-        println!("MEDIDO vigilante: {} interacciones con el móvil", n);
+        println!("MEASURED vigilante: {} interacciones con el móvil", n);
         assert!(n <= 4, "el vigilante hizo {} interacciones con el móvil", n);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn el_ciclo_completo_del_veto() {
-        // MEDIDO (SM-G998B, 2026-11-27): la politica de energia recortaba a 60
+        // MEASURED (SM-G998B, 2026-11-27): la politica de energia recortaba a 60
         // (MEGADAEMON_BRIGHTNESS_MAX) y luego RESTAURABA su copia => el
         // serrucho 247 -> 60 -> 247.  El modulo (que ya no compite con la
         // politica) tiene que:
@@ -3603,7 +3603,7 @@ mod tests {
         //    el objetivo pasa a ser 128 y la pantalla SIGUE en 60 (la politica
         //    recortando) => el cambio es del usuario => se adopta.
         //
-        //    MEDIDO (2026-11-28): el test mezclaba los DOS momentos y por eso
+        //    MEASURED (2026-11-28): el test mezclaba los DOS momentos y por eso
         //    no podia pasar: con `actual = 128` (el valor ya aplicado) y sin
         //    copia guardada, el modulo responde "Nada" (objetivo == actual),
         //    que es lo correcto segun sus propias reglas.  La invariante que
@@ -3640,7 +3640,7 @@ mod tests {
 
     #[test]
     fn el_usuario_puede_mover_el_deslizador_mientras_la_politica_recorta() {
-        // MEDIDO (2026-11-28): el caso 3 de `el_ciclo_completo_del_veto` no
+        // MEASURED (2026-11-28): el caso 3 de `el_ciclo_completo_del_veto` no
         // pasaba porque el CODIGO confundia dos cosas distintas:
         //
         // * la politica bajo la pantalla a 60 (el objetivo del usuario sigue
@@ -3714,7 +3714,7 @@ mod tests {
 
     #[test]
     fn el_camino_del_evento_cuesta_0_interacciones() {
-        // MEDIDO (SM-G998B, 2026-11-27): el vigilante por SONDEO gastaba 5
+        // MEASURED (SM-G998B, 2026-11-27): el vigilante por SONDEO gastaba 5
         // interacciones con el móvil por ciclo (firma + lectura + ...).  Con
         // el vigilante POR EVENTOS el ciclo es 0: los ajustes se leen del XML
         // del proveedor **como fichero** (0 procesos) y sólo se escribe si hay
@@ -3766,7 +3766,7 @@ mod tests {
         reset_llamadas_sh();
         let _ = fijar(200, Some(&sd));
         let n = llamadas_sh();
-        println!("MEDIDO fijar: {} interacciones con el móvil", n);
+        println!("MEASURED fijar: {} interacciones con el móvil", n);
         // escritura (1) + verificación (1) + vía alternativa (1) + firma (1)
         assert!(n <= 5, "fijar hizo {} interacciones con el móvil", n);
         let _ = std::fs::remove_dir_all(&dir);
@@ -3783,8 +3783,8 @@ mod tests {
         reset_llamadas_sh();
         let _ = estado(Some(&sd));
         let n = llamadas_sh();
-        println!("MEDIDO estado: {} interacciones con el móvil", n);
-        // MEDIDO (2026-11-27): `estado()` costaba 6 interacciones (ajustes ×3
+        println!("MEASURED estado: {} interacciones con el móvil", n);
+        // MEASURED (2026-11-27): `estado()` costaba 6 interacciones (ajustes ×3
         // + brillo aplicado + ALS + techo + copia de la política).  Ahora las
         // lecturas van AGRUPADAS en una sola llamada al shell, y el XML del
         // proveedor se lee como fichero (0 procesos) ⇒ en el móvil real son

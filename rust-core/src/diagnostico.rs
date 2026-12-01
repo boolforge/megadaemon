@@ -4,7 +4,7 @@
 //!
 //! POR QUÉ
 //! --------
-//! MEDIDO (2026-11-25): el móvil estaba en un bucle (arrancaba, moría,
+//! MEASURED (2026-11-25): el móvil estaba en un bucle (arrancaba, moría,
 //! el supervisor lo reiniciaba) y cada diagnóstico exigía que el usuario
 //! pegase un bloque de texto en el chat.  Eso es lento, se pierde y no es
 //! reproducible.
@@ -73,7 +73,7 @@ fn resumen_shim(ruta: &str, max: usize) -> Vec<Value> {
             "ts": v.get("ts").cloned().unwrap_or(Value::Null),
             "m": v.get("metodo").cloned().unwrap_or(Value::Null),
             "ruta": v.get("ruta").cloned().unwrap_or(Value::Null),
-            // MEDIDO (2026-11-26): el LS consulta el estado de una operacion
+            // MEASURED (2026-11-26): el LS consulta el estado de una operacion
             // en `/v1internal/` CON query (`?operationId=…`).  Sin este
             // campo no se puede saber que pide ni por que se atasca.
             "query": v.get("query").cloned().unwrap_or(Value::Null),
@@ -115,7 +115,7 @@ fn ultimas_lineas(ruta: &str, max: usize) -> Vec<String> {
 /// Procesos del daemon (cmdline + RSS).
 ///
 /// Devuelve la lista y **cuántos `cmdline` no se han podido leer**: un
-/// proceso que no se puede leer NO es "no hay" (MEDIDO 2026-11-28, movil:
+/// proceso que no se puede leer NO es "no hay" (MEASURED 2026-11-28, movil:
 /// el conteo de supervisores era 0 porque el error de lectura se tragaba).
 fn procesos() -> (Value, usize) {
     let mut lista = Vec::new();
@@ -141,7 +141,7 @@ fn procesos() -> (Value, usize) {
                 .replace('\0', " ")
                 .trim()
                 .to_string();
-            // MEDIDO (2026-11-25): el filtro solo dejaba pasar lo de
+            // MEASURED (2026-11-25): el filtro solo dejaba pasar lo de
             // MegaDaemon, asi que el diagnostico NO decia si el language
             // server de Antigravity estaba vivo, con que .so habia
             // cargado ni que pidio.  Eso es justo lo necesario para el
@@ -201,7 +201,7 @@ fn puertos() -> Value {
 
 /// `/health` del cockpit (local, sin credenciales).
 ///
-/// MEDIDO (2026-11-25): con `curl` no se puede (el móvil no lo trae) y el
+/// MEASURED (2026-11-25): con `curl` no se puede (el móvil no lo trae) y el
 /// cliente HTTP del daemon descarga a fichero ⇒ se usa un temporal y se
 /// lee.
 fn health(puerto: u16) -> Value {
@@ -233,7 +233,7 @@ fn health(puerto: u16) -> Value {
 
 /// El estado de la CUENTA de Antigravity (el login).
 ///
-/// MEDIDO (2026-11-25): la pantalla "Continue with Google" significa que la
+/// MEASURED (2026-11-25): la pantalla "Continue with Google" significa que la
 /// cuenta no esta cargada.  Aqui se ve si el `antigravity_state.pbtxt`
 /// existe, que modelo pide y si hay algun marcador de error.
 ///
@@ -287,7 +287,7 @@ fn cuenta_agy() -> Value {
 
 /// Logs de la PROPIA app de Antigravity (donde esta el error del login).
 ///
-/// MEDIDO (2026-11-25): el daemon solo tenia el log del supervisor; el
+/// MEASURED (2026-11-25): el daemon solo tenia el log del supervisor; el
 /// error real ("falla el login") estaba en el log de la app, que solo se
 /// puede leer desde el movil (el daemon corre ahi con root).
 pub fn logs_de_la_app() -> Vec<Value> {
@@ -441,7 +441,7 @@ fn red() -> Value {
             }
         }
     }
-    // MEDIDO (2026-11-25): el túnel del COCKPIT es el que importa (es el
+    // MEASURED (2026-11-25): el túnel del COCKPIT es el que importa (es el
     // que sirve la Web UI) y vive en el prefijo persistente.  El del
     // mcp-legacy esta en la ruta legacy (y ahora apagado por defecto).
     let leer = |p: &str| -> Option<String> {
@@ -452,7 +452,7 @@ fn red() -> Value {
     };
     let tunel_cockpit = leer("/data/adb/megadaemon/tunnel.url")
         .or_else(|| leer("/data/local/tmp/megadaemon/tunnel.url"));
-    // MEDIDO (2026-11-28, movil): el diagnostico leia SOLO la ruta legacy
+    // MEASURED (2026-11-28, movil): el diagnostico leia SOLO la ruta legacy
     // (`/data/local/tmp/megadaemon/`), que es la que escribe el supervisor
     // OBSOLETO (`99-megadaemon.sh.bak-50k`) => ensegnaba como "vivo" el
     // tunel mcp-legacy del supervisor viejo, mientras el canónico (que
@@ -471,7 +471,7 @@ fn red() -> Value {
 pub fn recoger() -> Value {
     let puerto = crate::config_efectiva::u64_de("general.puerto_gateway", 9090) as u16;
     let state = crate::cockpit_server::state_dir();
-    // MEDIDO (2026-11-28, movil): el barrido de /proc se hace UNA vez (el
+    // MEASURED (2026-11-28, movil): el barrido de /proc se hace UNA vez (el
     // movil tiene cientos de procesos y cada barrido cuesta segundos).
     let supervisores = crate::stack::estado_supervisores();
     let procesos = procesos();
@@ -480,14 +480,14 @@ pub fn recoger() -> Value {
         "nodo": nodo(),
         "build": crate::self_update::build_info(),
         "procesos": procesos.0,
-        // MEDIDO (2026-11-28, movil): cuantos `cmdline` NO se han podido
+        // MEASURED (2026-11-28, movil): cuantos `cmdline` NO se han podido
         // leer (para que "no aparece en la lista" no se confunda con
         // "no existe").
         "procesos_ilegibles": procesos.1,
-        // MEDIDO (2026-11-25): con DOS supervisores vivos (el canónico y
+        // MEASURED (2026-11-25): con DOS supervisores vivos (el canónico y
         // su copia .bak) el móvil entraba en bucle de reinicios.  El
         // diagnóstico lo dice explícitamente.
-        // MEDIDO (2026-11-28, movil): "supervisores" es el TOTAL real de
+        // MEASURED (2026-11-28, movil): "supervisores" es el TOTAL real de
         // supervisores vivos (canonico + copias).  Antes contaba por
         // SUBSTRING => contaba el propio comando que cuenta
         // (`grep -lsa 99-megadaemon.sh /proc/[0-9]*/cmdline`) => el numero
@@ -501,23 +501,23 @@ pub fn recoger() -> Value {
         "binario": binario(),
         "energia": energia(),
         "red": red(),
-        // MEDIDO (2026-11-25): con 6.000 B solo cupian 46 lineas y no se
+        // MEASURED (2026-11-25): con 6.000 B solo cupian 46 lineas y no se
         // veia el patron de reinicios.  Ampliado a 60.000 B (~600 lineas).
         "log": ultimas_lineas("/sdcard/megadaemon.log", 60_000),
         // Historial explicito de reinicios del daemon (lo escribe el
         // supervisor).  Es lo que permite ver si el bucle de reinicios
         // sigue vivo sin depender del log de texto.
         "reinicios": ultimas_lineas("/data/adb/megadaemon/reinicios.log", 20_000),
-        // MEDIDO (2026-11-25): el login de Antigravity fallaba y NO se
+        // MEASURED (2026-11-25): el login de Antigravity fallaba y NO se
         // podia saber por que sin el estado de la instrumentacion (si el
         // .so parcheado esta puesto, si el modelo esta registrado) ni los
         // logs de la propia app (donde esta el error de verdad).
         "instrumentacion": crate::instrumentacion_agy::estado(),
-        // MEDIDO (2026-11-25): el login fallaba y esto dice si la cuenta
+        // MEASURED (2026-11-25): el login fallaba y esto dice si la cuenta
         // esta registrada y con que modelo (el `antigravity_state.pbtxt`).
         "cuenta": cuenta_agy(),
         "ags_logs": logs_de_la_app(),
-        // MEDIDO (2026-11-25): con 4.000 B solo cabian 6 entradas del NDJSON
+        // MEASURED (2026-11-25): con 4.000 B solo cabian 6 entradas del NDJSON
         // del shim => no se veía ni una sola vez que ruta real se uso ni
         // cuantas variantes se probaron (que es justo lo que hay que
         // verificar del fix del dialecto MIXTO).  Ampliado a 120.000 B
@@ -528,7 +528,7 @@ pub fn recoger() -> Value {
         // ruta pedida, ruta REAL usada, cuantas variantes se probaron, el
         // status y la regla aplicada.
         "shim_resumen": resumen_shim("/data/adb/megadaemon/state/agyshim.ndjson", 300),
-        // MEDIDO (2026-11-26, movil): la lista de PROYECTOS de la app (la
+        // MEASURED (2026-11-26, movil): la lista de PROYECTOS de la app (la
         // columna `project_id` de su DB).  Si alguna conversacion la tiene
         // VACIA, el language server falla con "read_projects_empty_id" y la
         // app pide el login de Google.  Se lee en SOLO LECTURA.
@@ -549,7 +549,7 @@ pub fn a_markdown(v: &Value) -> String {
         v["build"]["short"].as_str().unwrap_or("?")
     ));
     s.push_str(&format!("- ts: `{}`\n\n", v["ts"].as_u64().unwrap_or(0)));
-    // MEDIDO (2026-11-28, movil): "0 supervisores" y "no se pudo leer
+    // MEASURED (2026-11-28, movil): "0 supervisores" y "no se pudo leer
     // /proc" son COSAS DISTINTAS y el informe tiene que distinguirlas.
     let det = &v["supervisores_estado"];
     let canonicos = det["canonicos"].as_u64().unwrap_or(0);
@@ -682,7 +682,7 @@ pub fn publicar() -> Result<Value, String> {
 /// **Publica el marcador de PRESENCIA**: un fichero diminuto en Drive con
 /// la URL viva del túnel, reescrito en cuanto cambia.
 ///
-/// MEDIDO (2026-11-25): el túnel del cockpit es un *quick tunnel* de
+/// MEASURED (2026-11-25): el túnel del cockpit es un *quick tunnel* de
 /// Cloudflare ⇒ URL ALEATORIA nueva en cada reconexión (y se reconecta al
 /// cambiar de WiFi a datos, al perder cobertura o al morir cloudflared).
 /// El diagnóstico completo se publica cada 30 min ⇒ la URL podia estar
@@ -703,7 +703,7 @@ pub fn publicar_presencia(url: &str) -> Result<Value, String> {
     let local = Path::new(&state).join("presencia.json");
     std::fs::write(&local, serde_json::to_vec_pretty(&v).unwrap_or_default())
         .map_err(|e| format!("no se pudo escribir {}: {e}", local.display()))?;
-    // MEDIDO (2026-11-25): subir un fichero con un nombre que YA existe en
+    // MEASURED (2026-11-25): subir un fichero con un nombre que YA existe en
     // Drive da conflicto, y el PATCH con `parents` devuelve 403.  La via que
     // funciona es un nombre NUEVO por publicacion: el visor se queda con el
     // mas reciente (los viejos se limpian a mano, son unos bytes).
@@ -729,7 +729,7 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
         .spawn(move || {
             let periodo = std::time::Duration::from_secs(minutos.max(1) * 60);
             loop {
-                // MEDIDO (2026-11-25, movil): bateria al 14 % descargando.
+                // MEASURED (2026-11-25, movil): bateria al 14 % descargando.
                 // La publicacion del diagnostico usa red (Drive) => con la
                 // bateria en "seal" se multiplica el periodo x3.
                 if crate::battery_advanced::modo_ahorro_activo() {

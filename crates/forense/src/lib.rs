@@ -17,7 +17,7 @@
 //!
 //! POR QUÉ ES `no_std`
 //! -------------------
-//! MEDIDO (2026-11-30, este repo):
+//! MEASURED (2026-11-30, este repo):
 //!   * con `std` (opt-level=z, LTO, panic=abort, strip): **281.928 B**
 //!   * con `no_std` + `alloc` (los mismos flags):          **  5.464 B**
 //!   * el gate del CI es de 100 KB (102.400 B) ⇒ con `std` NO CABE.
@@ -316,7 +316,7 @@ pub fn main(argv: &[String]) -> i32 {
         "todo" => {
             let mut informe = clasificar(&cfg);
             salud::salud(&cfg, &mut informe, o.espera);
-            // MEDIDO (2026-12-01): `todo` era de SÓLO LECTURA.  Con
+            // MEASURED (2026-12-01): `todo` era de SÓLO LECTURA.  Con
             // `--apply` ahora es EL comando único que hace lo que pedia el
             // jefe: "reparar y recuperar y auditar el sistema y todo a la
             // vez, diagnostico maximo" => repara lo reparable, ejecuta el

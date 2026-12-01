@@ -462,7 +462,7 @@ pub fn emite_modulo_rust(
             let _ = writeln!(out, "///");
             let _ = writeln!(
                 out,
-                "/// Comportamiento MEDIDO (el DEX ofuscado, ejecutado):"
+                "/// Comportamiento MEASURED (el DEX ofuscado, ejecutado):"
             );
             let _ = writeln!(out, "/// ```text");
             if let Some(c) = cuerpo {

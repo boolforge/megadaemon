@@ -22,7 +22,7 @@
 # ---------------------------------------------------------------------------
 INTERVAL="${INTERVAL:-60}"
 MAX_LOAD="${MAX_LOAD:-8}"
-# MEDIDO (2026-11-27, movil SM-G998B): el watchdog leia `tunnel.url`/
+# MEASURED (2026-11-27, movil SM-G998B): el watchdog leia `tunnel.url`/
 # `tunnel.log` de `/data/local/tmp/megadaemon` (VOLATIL) mientras el
 # one-liner los escribe en `/data/adb/megadaemon/state` (PERSISTENTE) =>
 # el watchdog creia que el tunel estaba muerto y lo relanzaba cada 60 s.
@@ -38,7 +38,7 @@ LOG_DIR="$LOG_DIR"
 URL_FILE="$LOG_DIR/tunnel.url"
 TUNNEL_LOG="$LOG_DIR/tunnel.log"
 LOG="$LOG_DIR/tunnel-watchdog.log"
-# MEDIDO el 2026-11-21: el movil NO tiene curl ni wget (`toybox wget` ->
+# MEASURED el 2026-11-21: el movil NO tiene curl ni wget (`toybox wget` ->
 # "Unknown command", rc=127) y `channel-publish` NO se puede descargar
 # (su descarga usaba wget).  Resultado: el watchdog se quedaba SIN SONDEAR
 # ("no encuentro ... (sin el no puedo sondear)") => nadie vigilaba el
@@ -66,7 +66,7 @@ CF="${CF:-/data/data/com.termux/files/usr/bin/cloudflared}"
 TARGET="${CFT_TARGET:-http://127.0.0.1:9090}"
 
 # --- ficheros de PID y cerrojos -------------------------------------------
-# MEDIDO (2026-11-28, movil): el watchdog se relanzaba el tunel cada 60 s
+# MEASURED (2026-11-28, movil): el watchdog se relanzaba el tunel cada 60 s
 # (el hostname cambiaba y la flota se quedaba ciega) y se multiplicaban los
 # watchdogs.  Ahora el "¿existe ya?" se responde con ficheros de PID +
 # cerrojos, que NO dependen de leer /proc/<pid>/cmdline.
@@ -227,10 +227,10 @@ proc_pids_scan() {
     _pat=$1; shift
     _PIDS=""
     _LECTURA=ok
-    # MEDIDO (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
+    # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
     # con un `tr` POR CADA UNO => ~850 forks en CADA barrido.  Con los 4
     # scripts del stack barriendo cada 60 s, el movil se ahogaba: la cola de
-    # `tr` se acumulaba (MEDIDO: 2 procesos `tr` con 3 h de CPU cada uno), el
+    # `tr` se acumulaba (MEASURED: 2 procesos `tr` con 3 h de CPU cada uno), el
     # load1 llegaba a 26 y el daemon NO arrancaba (el movil quedaba con
     # "supervisor: 2 procesos" y sin daemon).
     # AHORA: (1) una pasada de SOLO tests (sin forks) para saber si se puede
@@ -342,7 +342,7 @@ extraer_url() {
 }
 
 # --- relanzar el tunel (SOLO si no hay uno vivo) --------------------------
-# MEDIDO (2026-12-01): el regex cogia TAMBIEN "https://api.trycloudflare.com" (la API, NO un tunel) => el watchdog escribia una URL que no era el tunel (el 99 ya lo filtra).
+# MEASURED (2026-12-01): el regex cogia TAMBIEN "https://api.trycloudflare.com" (la API, NO un tunel) => el watchdog escribia una URL que no era el tunel (el 99 ya lo filtra).
 # El cerrojo y el fichero de PID son la fuente de verdad: el 98, el watchdog y
 # el supervisor COMPARTEN el puesto del tunel (no se relanzan entre ellos).
 relanzar_tunel() {
@@ -426,7 +426,7 @@ publicar() {
 
 # Publica la URL VIVA en el REPO (state/channel.json).
 #
-# MEDIDO (2026-11-26): el "quick tunnel" regenera el hostname cada vez que
+# MEASURED (2026-11-26): el "quick tunnel" regenera el hostname cada vez que
 # cloudflared se relanza => si el relay (canónico) está caído, el sandbox se
 # queda CIEGO: la URL nueva sólo existe en el paste (que rota y no se puede
 # descubrir) y en el móvil.  El repo NO cachea (Contents API) => publicando

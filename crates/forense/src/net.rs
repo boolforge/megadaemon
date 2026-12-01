@@ -2,12 +2,12 @@
 //!
 //! POR QUÉ
 //! -------
-//! MEDIDO: el shell de Android NO tiene `curl` ni `wget` (ni `nc` fiable).
+//! MEASURED: el shell de Android NO tiene `curl` ni `wget` (ni `nc` fiable).
 //! Los scripts de estado tenían que traer `toybox wget` o resignarse a no
 //! mirar `/health`.  Aquí el chequeo HTTP va con sockets POSIX: sin
 //! binario externo.
 //!
-//! MEDIDO: el `tunnel.log` puede traer `api.trycloudflare.com`, que NO es
+//! MEASURED: el `tunnel.log` puede traer `api.trycloudflare.com`, que NO es
 //! un túnel (es la API de Cloudflare).  Eso se filtra en código
 //! ([`crate::salud::leer_tunel`]).
 //!

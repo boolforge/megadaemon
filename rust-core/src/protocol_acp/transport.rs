@@ -5,7 +5,7 @@
 //! stdio, y el mismo formato sobre HTTP (el `cockpit_server.rs` ya tiene el
 //! servidor HTTP).
 //!
-//! MEDIDO (registro ACP oficial, 2026-11-26): de 42 agentes probados, 41
+//! MEASURED (registro ACP oficial, 2026-11-26): de 42 agentes probados, 41
 //! inicializan y **los 41 usan la versión 1** del protocolo ⇒ aquí se habla
 //! v1 canónico + extensiones `mdaemon/` (`docs/DECISION_ACP.md` §2).
 //!
@@ -37,7 +37,7 @@ pub mod codigo {
 
 /// Un mensaje JSON-RPC 2.0, sea solicitud, respuesta o notificación.
 ///
-/// MEDIDO: en ACP una respuesta puede ser "respuesta" (`result`) o "error";
+/// MEASURED: en ACP una respuesta puede ser "respuesta" (`result`) o "error";
 /// una NOTIFICACIÓN es una solicitud sin `id` (p. ej. `session/update`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Mensaje {
@@ -134,7 +134,7 @@ impl Entrada {
 
 /// Parsea una línea del cable.
 ///
-/// MEDIDO (y es lo que hacen las implementaciones de referencia): sobre
+/// MEASURED (y es lo que hacen las implementaciones de referencia): sobre
 /// stdio el framing es **una línea por mensaje** (NDJSON).  Se tolera el
 /// `Content-Length:` (framing LSP) porque algunos clientes lo usan, pero no
 /// es lo que usa ACP.
@@ -258,7 +258,7 @@ pub fn enmarcar_valor(v: &Value) -> String {
 
 /// Generador de ids de solicitud.
 ///
-/// MEDIDO: JSON-RPC admite ids numéricos o strings; los numéricos son los
+/// MEASURED: JSON-RPC admite ids numéricos o strings; los numéricos son los
 /// más habituales en ACP.  El contador es **por proceso** y monotono: dos
 /// solicitudes del mismo cliente nunca comparten id.
 pub struct ContadorIds {

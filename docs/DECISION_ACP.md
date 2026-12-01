@@ -55,7 +55,7 @@
   `megadaemon-core acp-permisos <evaluar|describir>`.
 * Tool MCP: `acp_transport`, `acp_sesion`, `acp_permisos`.
 
-**MEDIDO (2026-11-27)**: los tres módulos se **tiparon y sus tests pasaron** en
+**MEASURED (2026-11-27)**: los tres módulos se **tiparon y sus tests pasaron** en
 un crate aislado (sólo `serde`/`serde_json`) que incluye el
 `acp_schema.rs` y el `sandbox_linux.rs` REALES; los brazos de dispatch MCP
 se copiaron **verbatim** al mismo crate y se ejecutaron.  El crate completo

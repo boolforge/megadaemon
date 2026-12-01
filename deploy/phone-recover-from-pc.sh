@@ -4,7 +4,7 @@
 #
 # POR QUÉ ESTE SCRIPT
 # -------------------
-# MEDIDO (2026-11-23): el móvil está CAÍDO y el dominio estable está
+# MEASURED (2026-11-23): el móvil está CAÍDO y el dominio estable está
 # secuestrado:
 #
 #   * `mdtmfnc.duckdns.org` resuelve (DoH) a 47.253.152.120, que es el
@@ -118,7 +118,7 @@ fi
 # ---------------------------------------------------------------------------
 # MODO RÁPIDO: relanzar SOLO el daemon
 # ---------------------------------------------------------------------------
-# MEDIDO (2026-11-23): el túnel rápido contesta **502 Bad Gateway** ⇒
+# MEASURED (2026-11-23): el túnel rápido contesta **502 Bad Gateway** ⇒
 # `cloudflared` está vivo en el móvil y lo que está caído es el ORIGIN
 # (127.0.0.1:9090 = el daemon).  Relanzar el daemon:
 #   * NO toca `cloudflared` (es otro script de service.d) ⇒ el hostname
@@ -150,7 +150,7 @@ EOS
   printf '%s\n' "$DIAG" | sed 's/^/    /'
 
   # --- 2) SUBIR EL TOPE DE RSS (adaptativo) --------------------------------
-  # MEDIDO (2026-11-23): `99-megadaemon.sh:892` usa
+  # MEASURED (2026-11-23): `99-megadaemon.sh:892` usa
   #   ENERGY_DAEMON_RSS_MAX_KB=${MEGADAEMON_DAEMON_RSS_MAX_KB:-204800}
   # (200 MB) y mata al daemon si lo pasa (linea 699-701), y tambien si
   # falla 3 sondas de /health seguidas (linea 686-692).  El supervisor
@@ -180,7 +180,7 @@ grep MEGADAEMON_DAEMON_RSS_MAX_KB "\$F"
 EOS
 
   # --- 2-bis) INSTALAR EL GUARDIÁN DEL SUPERVISOR --------------------------
-  # MEDIDO (2026-11-23, el propio 97-megadaemon-keeper.sh): "1644 reinicios
+  # MEASURED (2026-11-23, el propio 97-megadaemon-keeper.sh): "1644 reinicios
   # del daemon por un falso positivo del watchdog, y después el supervisor
   # murió sin dejar NADIE que lo resucitara => móvil inalcanzable hasta un
   # reinicio manual".  El guardián (service.d, hermano del supervisor)

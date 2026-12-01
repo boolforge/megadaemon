@@ -44,9 +44,9 @@
 //! * El comportamiento en el **móvil** (`su -mm -c`) no está medido: el repo
 //!   sólo verifica tipos, tests y contratos.
 //!
-//! ## El esquema MEDIDO es el esquema de este store (patrón 10)
+//! ## El esquema MEASURED es el esquema de este store (patrón 10)
 //!
-//! MEDIDO (2026-11-28): el esquema medido es el de las **sesiones**
+//! MEASURED (2026-11-28): el esquema medido es el de las **sesiones**
 //! (`sessions`, `messages`, `message_nodes`, `subagent_heads`,
 //! `tool_call_state`, `prompt_history`, `rendered_commits`,
 //! `live_row_times`, `session_window_tools`, `app_state`).  Este store
@@ -102,7 +102,7 @@ use std::path::{Path, PathBuf};
 
 /// Fichero de la base de sesiones ACP dentro del `state_dir`.
 ///
-/// MEDIDO (2026-11-28, patrón 10): es el **mismo** fichero que el tablón
+/// MEASURED (2026-11-28, patrón 10): es el **mismo** fichero que el tablón
 /// (`board.sqlite`): la instancia tiene **una** base SQLite y en ella
 /// conviven las tablas del tablón y el **esquema medido** de las sesiones.
 /// Así el esquema medido no es un módulo muerto: es el esquema real.
@@ -121,7 +121,7 @@ pub const BUSY_TIMEOUT_MS: u32 = 5_000;
 
 /// Errores del store: un **tipo**, no un `String`.
 ///
-/// MEDIDO (patrón 5): el llamante decide si degrada, reintenta o corrige.
+/// MEASURED (patrón 5): el llamante decide si degrada, reintenta o corrige.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorStore {
     /// La sesión no existe (nunca existió en esta base).
@@ -134,7 +134,7 @@ pub enum ErrorStore {
     SesionYaBorrada(String),
     /// La base no tiene el esquema que este código espera.
     ///
-    /// MEDIDO: el DDL medido y el de este store son distintos; si alguien
+    /// MEASURED: el DDL medido y el de este store son distintos; si alguien
     /// abre aquí una base con otra forma, el fallo tiene que ser
     /// explícito y no un error de SQL genérico.
     EsquemaIncompatible(String),
@@ -211,7 +211,7 @@ impl From<rusqlite::Error> for ErrorStore {
 
 /// El estado de una sesión ACP.
 ///
-/// MEDIDO (`protocol_acp/sesion.rs`): los nombres son los mismos que allí
+/// MEASURED (`protocol_acp/sesion.rs`): los nombres son los mismos que allí
 /// (`activa` / `cancelada` / `terminada`) ⇒ el root puede mapear sin
 /// diccionarios.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -435,7 +435,7 @@ pub struct Borrado {
 
 /// El siguiente `seq` global de una sesión.
 ///
-/// MEDIDO (patrón 4): el `seq` es global y **no se reinicia**; el siguiente
+/// MEASURED (patrón 4): el `seq` es global y **no se reinicia**; el siguiente
 /// es siempre el mayor + 1.  Con la lista vacía, el primero es el 1.
 pub fn siguiente_seq(seqs: &[u64]) -> u64 {
     seqs.iter().copied().max().unwrap_or(0).saturating_add(1)
@@ -456,7 +456,7 @@ pub fn es_mensaje_en_epoch(m: &MensajeAcp, epoch: u32) -> bool {
 
 /// Valida una sesión antes de guardarla.
 ///
-/// MEDIDO: se valida lo **estructural** (el id tiene que existir y ser
+/// MEASURED: se valida lo **estructural** (el id tiene que existir y ser
 /// utilizable como clave); el `cwd` **no** se comprueba contra el disco
 /// (una sesión puede apuntar a un directorio que todavía no existe) y los
 /// campos opcionales admiten cualquier cosa.
@@ -591,7 +591,7 @@ pub fn nuevos_para_anexar(existentes: &[String], nuevos: &[String]) -> Vec<Strin
 
 /// Decide si hay que compactar (patrón 4) y cuánto se ahorra.
 ///
-/// MEDIDO (`compaction_epoch.rs`): bajo presupuesto **no** se compacta
+/// MEASURED (`compaction_epoch.rs`): bajo presupuesto **no** se compacta
 /// (crear una época costaría más de lo que ahorra) y el ahorro es **0** si
 /// el resumen es peor que el historial (no se inventa un número).
 ///
@@ -637,7 +637,7 @@ pub fn ahora() -> i64 {
 /// Las **extensiones propias** de este store (aplicadas de forma
 /// idempotente).
 ///
-/// MEDIDO (2026-11-28, patrón 10): el esquema **medido**
+/// MEASURED (2026-11-28, patrón 10): el esquema **medido**
 /// (`docs/RE_DEVIN_CLI_RUST.md` §4.1, transcrito en `board_schema.rs`) es
 /// el de las **sesiones**: `sessions`, `messages`, `message_nodes`,
 /// `subagent_heads`, `tool_call_state`, `prompt_history`,
@@ -708,12 +708,12 @@ pub const TABLAS_ESPERADAS: &[(&str, &[&str])] = &[
 ];
 
 // =============================================================================
-// LOS EXTRAS: LO QUE EL ESQUEMA MEDIDO NO TIENE
+// LOS EXTRAS: LO QUE EL ESQUEMA MEASURED NO TIENE
 // =============================================================================
 
 /// Los campos de la sesión ACP que el **esquema medido** no tiene columna.
 ///
-/// MEDIDO (2026-11-28, patrón 10): la tabla `sessions` medida tiene
+/// MEASURED (2026-11-28, patrón 10): la tabla `sessions` medida tiene
 /// `working_directory`, `backend_type`, `model`, `permission_mode`,
 /// `created_at`, `last_activity_at`, `total_tokens` y `current_epoch`, pero
 /// **no** tiene el estado de la sesión, su padre (el *fork*) ni el número de
@@ -809,10 +809,10 @@ fn leer_todas_extras(conn: &Connection) -> HashMap<String, ExtrasAcp> {
 
 /// Crea el esquema (idempotente: se puede aplicar mil veces).
 ///
-/// MEDIDO: `CREATE TABLE IF NOT EXISTS` + `CREATE INDEX IF NOT EXISTS` ⇒
+/// MEASURED: `CREATE TABLE IF NOT EXISTS` + `CREATE INDEX IF NOT EXISTS` ⇒
 /// aplicar el esquema dos veces no falla y no duplica nada.
 pub fn aplicar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
-    // 1) El esquema MEDIDO (`board_schema`): las 10 tablas, sus índices y
+    // 1) El esquema MEASURED (`board_schema`): las 10 tablas, sus índices y
     //    la extensión `sessions.hidden`.  Es idempotente.
     crate::board_schema::aplicar(conn).map_err(ErrorStore::from)?;
     // 2) Las extensiones propias de este store.
@@ -943,7 +943,7 @@ pub fn guardar_sesion(conn: &Connection, s: &SesionAcp) -> Result<(), ErrorStore
             s.current_epoch as i64,
         ],
     )?;
-    // Los campos que el esquema MEDIDO no tiene en `sessions` (el estado,
+    // Los campos que el esquema MEASURED no tiene en `sessions` (el estado,
     // el padre del fork y los turnos) van en `app_state`.
     escribir_extras(
         conn,
@@ -1391,7 +1391,7 @@ pub fn cargar_extension(
 // EL BOSQUE (patrón 3): la tabla medida `message_nodes`
 // =============================================================================
 //
-// MEDIDO (patrón 3 + 10): la conversación es un **bosque** de nodos de
+// MEASURED (patrón 3 + 10): la conversación es un **bosque** de nodos de
 // mensajes; la tabla medida es `message_nodes(session_id, node_id,
 // parent_node_id, chat_message, created_at)` con `UNIQUE(session_id, node_id)`
 // y `parent_node_id` nulo en la raíz.  La cabeza viva (que el DDL medido no
@@ -1402,7 +1402,7 @@ pub fn cargar_extension(
 
 /// Guarda el **bosque** de una sesión en la tabla **medida** `message_nodes`.
 ///
-/// MEDIDO: un `upsert` por nodo ⇒ el guardado es **idempotente**: guardar el
+/// MEASURED: un `upsert` por nodo ⇒ el guardado es **idempotente**: guardar el
 /// mismo bosque dos veces no duplica ni corrompe nada.
 ///
 /// No toca `sessions` ni `messages`: esas filas son de este store (que es su
@@ -1472,7 +1472,7 @@ fn fila_a_mensaje(r: &rusqlite::Row<'_>) -> rusqlite::Result<MensajeAcp> {
         session_id: r.get("session_id")?,
         compaction_epoch: epoch.max(0) as u32,
         sequence_number: seq.max(0) as u64,
-        // MEDIDO (2026-11-28): el esquema medido no tiene `es_resumen`:
+        // MEASURED (2026-11-28): el esquema medido no tiene `es_resumen`:
         // se deduce del `role` (el resumen de una compactación es el
         // único mensaje con `role = "resumen"`).
         es_resumen: rol == "resumen",
@@ -1619,7 +1619,7 @@ impl AcpSesionStore {
     ///
     /// La ruta es `state_dir()/board.sqlite` (`state_dir::state_dir()` es la
     /// fuente única de verdad de la ruta de estado): el tablón y las
-    /// sesiones comparten la **misma** base (MEDIDO 2026-11-28, patrón 10).
+    /// sesiones comparten la **misma** base (MEASURED 2026-11-28, patrón 10).
     pub fn abrir_en_state_dir() -> Result<AcpSesionStore, ErrorStore> {
         let dir = PathBuf::from(crate::state_dir::state_dir());
         AcpSesionStore::open(&dir.join(ACPS_DB_FILE))
@@ -2289,7 +2289,7 @@ mod tests {
 
     #[test]
     fn el_bosque_se_guarda_y_vuelve_igual() {
-        // MEDIDO (patrón 3 + 10): el bosque vive en la tabla medida
+        // MEASURED (patrón 3 + 10): el bosque vive en la tabla medida
         // `message_nodes` y al reabrir la base vuelve **igual** (la
         // topología, el historial de cada nodo y la cabeza viva).
         let store = store("bosque");
@@ -2329,7 +2329,7 @@ mod tests {
 
     #[test]
     fn guardar_el_bosque_dos_veces_no_duplica_nada() {
-        // MEDIDO: el guardado es un `upsert` ⇒ es **idempotente**.
+        // MEASURED: el guardado es un `upsert` ⇒ es **idempotente**.
         let store = store("bosque-idem");
         let b = bosque_con_rama("ses-idem");
         crate::acp_sesion_store::guardar_bosque(store.conexion(), &b).expect("guarda");

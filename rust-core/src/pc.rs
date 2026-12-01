@@ -22,7 +22,7 @@ pub use instalador_pc::*;
 
 pub mod base;
 
-// MEDIDO (2026-11-30): `pc.rs` NO es un `mod.rs`, así que un `#[path]`
+// MEASURED (2026-11-30): `pc.rs` NO es un `mod.rs`, así que un `#[path]`
 // relativo se resolvería contra `src/` (y buscaría `src/instalador_pc.rs`,
 // que no existe).  Sin `#[path]`, Rust resuelve el hijo por la RUTA DEL
 // MÓDULO (`pc::instalador_pc`) ⇒ `src/pc/instalador_pc.rs`.  Es la misma

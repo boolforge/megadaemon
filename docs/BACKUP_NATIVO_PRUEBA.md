@@ -1,6 +1,6 @@
 # BACKUP NATIVO v2 — la prueba real en el móvil (y qué pasa con las copias de seguridad)
 
-> **Todo lo de este documento es MEDIDO**, con fecha y con la herramienta que lo midió.
+> **Todo lo de este documento es MEASURED**, con fecha y con la herramienta que lo midió.
 > Lo que no se ha podido medir está marcado como **PENDIENTE** o **BLOQUEADO** (y por qué).
 > Rama: `agent/backup-nativo-v2` · Motor: `rust-core/src/backup_apps.rs` · CLI: `rust-core/src/bin/md-backup.rs`
 > · Tool MCP: `phone_backup` (misma API que el CLI).

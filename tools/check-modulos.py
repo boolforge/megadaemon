@@ -12,7 +12,7 @@ REGLA DE RUSTC (medida el 2026-11-30 con un crate espejo, `rustc` E0583):
   * Un bloque `mod N { ... }` inline: sus hijos viven en `<dir_hijos>/N/`.
 
 Por qué existe: `rustfmt` sobre un fichero suelto trata ese fichero como
-raíz y da un VEREDICTO FALSO (MEDIDO: `pc/base.rs` declaraba `pub mod build;`
+raíz y da un VEREDICTO FALSO (MEASURED: `pc/base.rs` declaraba `pub mod build;`
 y el fichero real está en `pc/build.rs`, no en `pc/base/build.rs`; rustfmt
 solo lo vio al arreglar `pc.rs`).
 
@@ -42,7 +42,7 @@ def fuera_de_comentario(linea: str) -> str:
 def hijos_dir_de_fichero(ruta: str) -> str:
     """El directorio donde viven los hijos del módulo que define este fichero.
 
-    MEDIDO (2026-11-30, crate espejo con `rustc`): un fichero "mod-rs"
+    MEASURED (2026-11-30, crate espejo con `rustc`): un fichero "mod-rs"
     (`mod.rs` y las raíces del crate: `lib.rs`, `main.rs`) deja a sus hijos
     en SU MISMO directorio; cualquier otro fichero (`X.rs`) los deja en
     `X/` (subdirectorio hermano del nombre del módulo).

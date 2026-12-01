@@ -3,7 +3,7 @@
 //! POR QUÉ ESTE MÓDULO
 //! --------------------
 //! El shim de brillo (v15) **sondeaba**: el vigilante leía el brillo cada
-//! 15 s ⇒ 5 interacciones con el móvil por ciclo (MEDIDO).  Eso es un
+//! 15 s ⇒ 5 interacciones con el móvil por ciclo (MEASURED).  Eso es un
 //! constante coste y, además, llega tarde.
 //!
 //! La vía buena en Android es que **el propio sistema avise**. Y avisa por
@@ -22,7 +22,7 @@
 //! * `/data/system/display-manager-state.xml` — el gestor de display: aquí
 //!   cae `cmd display set-brightness` (AOSP 14: `PersistentDataStore.java:972`).
 //!
-//! `settings list system` **no funciona** en este firmware (MEDIDO:
+//! `settings list system` **no funciona** en este firmware (MEASURED:
 //! devuelve vacío) ⇒ el XML es además la vía de lectura fiable.
 //!
 //! EL SHIM DE VERDAD (hook) Y SU PUENTE
@@ -332,7 +332,7 @@ where
     }
 
     let manejador_inotify = on_event.clone();
-    // MEDIDO (2026-11-30): el `let...else` anterior (`else { false }`) no
+    // MEASURED (2026-11-30): el `let...else` anterior (`else { false }`) no
     // compilaba: la rama `else` de un `let...else` tiene que **diverger**,
     // y esta función devuelve `Arranque`, no `bool`.  Con el `match` se
     // conserva EXACTAMENTE la misma semántica: si no hay `inotify` viable,
@@ -390,7 +390,7 @@ fn registrar_watches(inotify: &crate::sys::Inotify) -> bool {
         let Some(dir) = p.parent() else {
             continue;
         };
-        // MEDIDO (2026-11-30): `add_watch` devuelve `Result<i32, sys::Error>`
+        // MEASURED (2026-11-30): `add_watch` devuelve `Result<i32, sys::Error>`
         // (no un `i32` pelado): el código comparaba el `Result` con `>= 0`,
         // que no compila.  `matches!` con guarda conserva la condición
         // original (el watch se registró y su descriptor es >= 0).

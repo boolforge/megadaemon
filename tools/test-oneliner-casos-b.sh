@@ -15,7 +15,7 @@
 # CÓMO SE ESCRIBE CADA ESCENARIO
 # ------------------------------
 #   * un `caso_b_NN_<nombre>` con su cabecera de 3 líneas (qué prueba, por qué
-#     importa, MEDIDO/NO MEDIDO);
+#     importa, MEASURED/NOT MEASURED);
 #   * nada de red real: el PATH del instalador es la caja de herramientas y
 #     los fakes (`curl`, `wget`, `cloudflared`, `megadaemon-core`, `pgrep`,
 #     `pkill`, `ps`, `grep`) son de mentira;
@@ -213,7 +213,7 @@ _b_pid_real() {
 #            y con permiso de ejecución.
 # Por qué importa: sin ellos el móvil no arranca NADA al hacer BOOT y el
 #            usuario tiene que pegar el one-liner a mano cada vez.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_01_boot_stack_in_service_d() {
   correr_instalador --instalar --sin-telemetria
   for f in 99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-adb-tcp.sh; do
@@ -227,7 +227,7 @@ caso_b_01_boot_stack_in_service_d() {
 # Por qué importa: Magisk ejecuta `service.d` SIN entorno (LOG_DIR, DAEMON_BIN,
 #            MEGADAEMON_STATE_DIR) ⇒ el watchdog entraría en un ciclo de
 #            relanzamiento de cloudflared y cambiaría el hostname cada 60 s.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_02_watchdog_not_in_service_d() {
   correr_instalador --instalar --sin-telemetria
   comprobar "tunnel-watchdog.sh NO está en service.d" [ ! -f "$SVC/tunnel-watchdog.sh" ]
@@ -239,7 +239,7 @@ caso_b_02_watchdog_not_in_service_d() {
 # Qué prueba: `tunnel-watchdog.sh` queda en el prefijo y es ejecutable.
 # Por qué importa: ése es su sitio (lo lanza 98-cloudflared.sh con su
 #            entorno); si no queda copiado, nadie vigila el túnel.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_03_watchdog_in_prefix_executable() {
   correr_instalador --instalar --sin-telemetria
   comprobar "tunnel-watchdog.sh está en el prefijo" [ -f "$PRE/tunnel-watchdog.sh" ]
@@ -251,7 +251,7 @@ caso_b_03_watchdog_in_prefix_executable() {
 #            MEGADAEMON_BIN correctos.
 # Por qué importa: sin esas variables el daemon escribe el estado en el
 #            directorio de la app Antigravity y el canal queda vacío.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_04_daemon_env_vars() {
   correr_instalador --instalar --sin-telemetria
   log_mensaje "el daemon se lanzó en modo cockpit" 'invocacion: cockpit'
@@ -271,7 +271,7 @@ caso_b_04_daemon_env_vars() {
 #            propia sesión y sigue vivo cuando el instalador termina.
 # Por qué importa: si cuelga de la sesión de Termux, al cerrar Termux (o al
 #            cerrarse la sesión adb) el móvil se queda sin daemon.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_05_daemon_detached_from_termux() {
   _b_write_live_fake_daemon
   _b_rebuild_bundle "$L/fake-megadaemon-core" || mal "no se pudo rehacer el bundle"
@@ -301,7 +301,7 @@ caso_b_05_daemon_detached_from_termux() {
 # Qué prueba: el daemon se lanza con `< /dev/null` (no hereda la stdin).
 # Por qué importa: si hereda la stdin de la sesión, la sesión adb se queda
 #            colgada esperando a que el daemon cierre la entrada.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_06_daemon_stdin_is_dev_null() {
   _b_write_live_fake_daemon
   _b_rebuild_bundle "$L/fake-megadaemon-core" || mal "no se pudo rehacer el bundle"
@@ -321,7 +321,7 @@ caso_b_06_daemon_stdin_is_dev_null() {
 # Por qué importa: ese log es lo que lee el root desde Drive cuando el móvil
 #            no responde; si se queda en el prefijo volátil se pierde al
 #            reiniciar.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_07_daemon_log_in_state() {
   correr_instalador --instalar --sin-telemetria
   espera_linea 'daemon simulado' "$ST/daemon.log" 5 \
@@ -335,7 +335,7 @@ caso_b_07_daemon_log_in_state() {
 #            persistente (no en `/data/local/tmp`).
 # Por qué importa: el watchdog y el instalador leen ese log; si está en la
 #            zona volátil, al reiniciar se pierde la URL del quick tunnel.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_08_tunnel_log_in_state() {
   # El túnel "caído": el log existe pero SIN URL (así la URL que aparezca
   # después sólo puede haberla puesto el cloudflared que lanzó el
@@ -360,7 +360,7 @@ caso_b_08_tunnel_log_in_state() {
 # Qué prueba: si ya hay un cloudflared vivo, el instalador NO lo relanza.
 # Por qué importa: relanzarlo a ciegas genera un hostname nuevo ⇒ la flota
 #            se queda ciega.  Es el bug más caro del script.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_09_live_tunnel_is_not_restarted() {
   CLOUDFLARED=1
   touch "$LAB_PROC/cloudflared.vivo"
@@ -376,7 +376,7 @@ caso_b_09_live_tunnel_is_not_restarted() {
 # Qué prueba: si NO hay cloudflared, el instalador lo lanza.
 # Por qué importa: sin cloudflared no hay túnel ⇒ el móvil es inalcanzable
 #            desde fuera y el canal no se puede publicar.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_10_missing_tunnel_is_started() {
   TUNEL=caido
   rm -f "$ST/tunnel.url"
@@ -391,7 +391,7 @@ caso_b_10_missing_tunnel_is_started() {
 # Qué prueba: si ya hay un watchdog vivo, el instalador NO relanza otro.
 # Por qué importa: dos watchdogs se pelean por el túnel y cada uno relanza
 #            cloudflared ⇒ el hostname cambia cada 60 s y la flota se ciega.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_11_live_watchdog_is_not_restarted() {
   WATCHDOGS=1
   fijar_pids tunnel-watchdog.sh 424442
@@ -407,7 +407,7 @@ caso_b_11_live_watchdog_is_not_restarted() {
 #            MEGADAEMON_ENV).
 # Por qué importa: el watchdog sin entorno no sabe dónde está el estado ni
 #            cuál es el daemon ⇒ relanza cloudflared en bucle.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_12_missing_watchdog_started_with_env() {
   correr_instalador --instalar --sin-telemetria
   espera_linea 'script: tunnel-watchdog\.sh' "$LOG" 5 \
@@ -432,7 +432,7 @@ caso_b_12_missing_watchdog_started_with_env() {
 #            CFT_TARGET (destino del túnel) correctos.
 # Por qué importa: con un CF equivocado el watchdog no puede relanzar el
 #            túnel; con un target equivocado, sondea otra cosa.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_13_watchdog_cf_and_target() {
   correr_instalador --instalar --sin-telemetria
   espera_linea 'script: tunnel-watchdog\.sh' "$LOG" 5 \
@@ -451,7 +451,7 @@ caso_b_13_watchdog_cf_and_target() {
 #            entorno del prefijo.
 # Por qué importa: de ahí saca el daemon la API key; si el watchdog no lo
 #            ve, publica el canal sin credencial y la flota no lo descubre.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_14_watchdog_env_file() {
   correr_instalador --instalar --sin-telemetria
   espera_linea 'script: tunnel-watchdog\.sh' "$LOG" 5 \
@@ -470,7 +470,7 @@ caso_b_14_watchdog_env_file() {
 # Qué prueba: el instalador extrae la URL del quick tunnel del `tunnel.log`.
 # Por qué importa: esa URL es el único dato que hace al móvil alcanzable;
 #            sin ella el canal se publica vacío.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_15_url_extracted_from_tunnel_log() {
   TUNEL=caido
   rm -f "$ST/tunnel.url"
@@ -487,7 +487,7 @@ caso_b_15_url_extracted_from_tunnel_log() {
 # Qué prueba: el instalador escribe `tunnel.url` en el ESTADO.
 # Por qué importa: el daemon lee ese fichero (`channel.rs`): sin él,
 #            `telemetria listo` nunca es true y el canal queda vacío.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_16_tunnel_url_written_in_state() {
   correr_instalador --instalar --sin-telemetria
   comprobar "hay tunnel.url en el estado" [ -s "$ST/tunnel.url" ]
@@ -500,7 +500,7 @@ caso_b_16_tunnel_url_written_in_state() {
 # Por qué importa: ése es el fichero que lee el watchdog (LOG_DIR/tunnel.url)
 #            y el supervisor del boot: sin él, el watchdog cree que el túnel
 #            está muerto y lo relanza cada 60 s.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_17_tunnel_url_written_in_prefix() {
   correr_instalador --instalar --sin-telemetria
   comprobar "hay tunnel.url en el prefijo" [ -s "$PRE/tunnel.url" ]
@@ -512,7 +512,7 @@ caso_b_17_tunnel_url_written_in_prefix() {
 # Qué prueba: `tunnel.url` queda con permisos 644.
 # Por qué importa: lo lee el daemon, que puede no ser root; con 600 el
 #            móvil queda sin canal aunque todo lo demás esté bien.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_18_tunnel_url_mode_644() {
   TUNEL=caido
   rm -f "$ST/tunnel.url"
@@ -527,7 +527,7 @@ caso_b_18_tunnel_url_mode_644() {
 # Qué prueba: el health-check sondea la URL del túnel con el daemon.
 # Por qué importa: el sondeo va por el daemon (no por curl, que no existe en
 #            el móvil) y es el que distingue 401 (vivo) de 530 (muerto).
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_19_health_check_probes_tunnel_with_daemon() {
   correr_instalador --instalar --sin-telemetria
   log_mensaje "el daemon sondó la URL del túnel" \
@@ -541,7 +541,7 @@ caso_b_19_health_check_probes_tunnel_with_daemon() {
 # Por qué importa: es el criterio del watchdog y del instalador: matar el
 #            túnel por una credencial caducada cambia el hostname y ciega a
 #            la flota.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_20_http_401_counts_as_alive() {
   correr_instalador --instalar --sin-telemetria
   # La sonda del daemon falla (HEALTH=ko) y el túnel responde 401: el único
@@ -558,7 +558,7 @@ caso_b_20_http_401_counts_as_alive() {
 #            URL del túnel") en vez de callarse.
 # Por qué importa: un silencio deja al usuario pensando que todo fue bien
 #            mientras el móvil sigue inalcanzable.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_21_missing_url_is_reported() {
   TUNEL=sin-url
   rm -f "$ST/tunnel.url" "$ST/tunnel.log"
@@ -571,7 +571,7 @@ caso_b_21_missing_url_is_reported() {
 # Qué prueba: con `--timeout=30` el instalador termina antes de 60 s.
 # Por qué importa: el usuario pega una línea y se queda mirando la pantalla;
 #            el instalador no puede quedarse esperando minutos al túnel.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_22_installer_finishes_within_timeout() {
   TUNEL=sin-url
   rm -f "$ST/tunnel.url" "$ST/tunnel.log"
@@ -592,7 +592,7 @@ caso_b_22_installer_finishes_within_timeout() {
 # Qué prueba: la 2ª ejecución detecta que ya está sano y dice "no toco nada".
 # Por qué importa: es el atajo que evita el bug más caro (reinstalar y
 #            cambiar el hostname en cada reejecución).
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_23_second_run_detects_healthy() {
   correr_instalador --instalar --sin-telemetria
   correr_instalador --instalar --sin-telemetria
@@ -604,7 +604,7 @@ caso_b_23_second_run_detects_healthy() {
 # Qué prueba: la 2ª ejecución NO cambia la URL del túnel.
 # Por qué importa: si la URL cambia, la flota que tenía la URL vieja queda
 #            ciega aunque el móvil esté perfecto.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_24_second_run_keeps_url() {
   correr_instalador --instalar --sin-telemetria
   URL1=$(cat "$ST/tunnel.url" 2>/dev/null)
@@ -617,7 +617,7 @@ caso_b_24_second_run_keeps_url() {
 # Qué prueba: la 2ª ejecución NO reinstala el binario (no deja un `.prev`).
 # Por qué importa: reinstalar el binario mientras corre es justo lo que puede
 #            dejar al móvil con el daemon a medias.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_25_second_run_does_not_reinstall() {
   correr_instalador --instalar --sin-telemetria
   BIN1=$(wc -c < "$PRE/megadaemon-core" 2>/dev/null)
@@ -631,7 +631,7 @@ caso_b_25_second_run_does_not_reinstall() {
 # Qué prueba: `--force` reinstala aunque el móvil esté sano.
 # Por qué importa: es la escape hatch para cuando el usuario sabe que hay
 #            que actualizar; si no reinstala, `--force` no sirve de nada.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_26_force_reinstalls_healthy_phone() {
   correr_instalador --instalar --sin-telemetria
   correr_instalador --instalar --sin-telemetria --force
@@ -647,7 +647,7 @@ caso_b_26_force_reinstalls_healthy_phone() {
 # Por qué importa: un túnel muerto con la URL perdida deja al móvil
 #            inalcanzable; el instalador tiene que arreglarlo, no sólo
 #            avisar.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_27_force_repairs_dead_tunnel() {
   correr_instalador --instalar --sin-telemetria
   # El túnel se cae: muere el cloudflared y se pierden la URL y su log.
@@ -664,7 +664,7 @@ caso_b_27_force_repairs_dead_tunnel() {
 # Qué prueba: sin `tunnel.url` NO hay atajo de idempotencia (reinstala).
 # Por qué importa: si el atajo se aplicara con la URL perdida, el instalador
 #            dejaría al móvil sin túnel y sin avisar.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_28_no_url_no_idempotency_shortcut() {
   correr_instalador --instalar --sin-telemetria
   rm -f "$ST/tunnel.url"
@@ -679,7 +679,7 @@ caso_b_28_no_url_no_idempotency_shortcut() {
 # Qué prueba: sin binario instalado NO hay atajo (instala de verdad).
 # Por qué importa: el atajo sólo puede existir si hay binario; si se
 #            aplicara sin él, el móvil se quedaría sin daemon.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_29_no_binary_no_idempotency_shortcut() {
   correr_instalador --instalar --sin-telemetria
   rm -f "$PRE/megadaemon-core"
@@ -698,7 +698,7 @@ caso_b_29_no_binary_no_idempotency_shortcut() {
 #            "daemons en el sistema: 1").
 # Por qué importa: es el número que el root mira en Drive para saber si el
 #            móvil tiene uno, varios o ninguno.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_30_diagnostic_counts_daemons() {
   DAEMONS=1
   fijar_pids megadaemon-core 424242
@@ -712,10 +712,10 @@ caso_b_30_diagnostic_counts_daemons() {
 #            avisa de que hay que reiniciarlo.
 # Por qué importa: sin ese aviso, el root ve "todo bien" con un daemon que
 #            lleva días ejecutando el código anterior al instalado.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_31_diagnostic_detects_old_binary() {
   preparar_lab
-  # MEDIDO (2026-11-27): esto NO puede depender de un proceso real.  En el
+  # MEASURED (2026-11-27): esto NO puede depender de un proceso real.  En el
   # runner del CI el `sleep` es el binario MULTICALL de coreutils (que muere
   # si el argv[0] no es un programa suyo) y el resultado no era el mismo que
   # en local => el escenario era NO DETERMINISTA.  Ahora el /proc del
@@ -746,7 +746,7 @@ caso_b_31_diagnostic_detects_old_binary() {
 # Qué prueba: el diagnóstico dice "NO INSTALADO" si no hay binario.
 # Por qué importa: es la respuesta que el root necesita para no perder el
 #            tiempo buscando un problema que no está.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_32_diagnostic_says_not_installed() {
   correr_instalador --diagnostico --sin-telemetria
   salida_mensaje "dijo que el daemon no está instalado" 'NO INSTALADO'
@@ -756,7 +756,7 @@ caso_b_32_diagnostic_says_not_installed() {
 # Qué prueba: el diagnóstico muestra el tamaño del binario en bytes.
 # Por qué importa: un binario de 13 MB y otro de 4 KB son síntomas de un
 #            bundle roto; el tamaño lo delata de un vistazo.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_33_diagnostic_shows_binary_size() {
   correr_instalador --instalar --sin-telemetria
   TAM=$(wc -c < "$PRE/megadaemon-core" 2>/dev/null)
@@ -769,7 +769,7 @@ caso_b_33_diagnostic_shows_binary_size() {
 #            secreto).
 # Por qué importa: es lo que permite al root saber si el móvil tiene la
 #            versión que cree tener, sin pedirle el binario entero.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_34_diagnostic_shows_binary_sha16() {
   correr_instalador --instalar --sin-telemetria
   SHA16=$(sha256sum "$PRE/megadaemon-core" 2>/dev/null | cut -c1-16)
@@ -781,7 +781,7 @@ caso_b_34_diagnostic_shows_binary_sha16() {
 # Qué prueba: el diagnóstico muestra el espacio libre en el prefijo.
 # Por qué importa: sin sitio, el móvil instala y luego no arranca NADA; el
 #            número en el diagnóstico es lo que dice si hay que liberar.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_35_diagnostic_shows_free_space() {
   ESPACIO_MB=1234
   _b_fake_df_mb 1234
@@ -795,7 +795,7 @@ caso_b_35_diagnostic_shows_free_space() {
 #            tunnel.log y tunnel-watchdog.log.
 # Por qué importa: es lo que lee el root cuando el móvil no responde: sin
 #            los logs, sólo queda speculation.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
 caso_b_36_diagnostic_dumps_last_log_lines() {
   correr_instalador --instalar --sin-telemetria
   printf 'linea vieja\nlinea media\nULTIMA daemon.log\n' >> "$ST/daemon.log"
@@ -820,7 +820,7 @@ caso_b_36_diagnostic_dumps_last_log_lines() {
 #            Y "dejar el mas antiguo" es ERROR: la copia `.bak` se creo al
 #            actualizar, asi que es MAS ANTIGUA que el canonico => se
 #            quedaba el malo y se mataba el bueno.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-28 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-28 (laboratorio falso del banco).
 caso_b_37_el_supervisor_canonico_se_queda() {
   SUPERVISORS=2; DAEMONS=1; HEALTH=ok; TUNEL=ok
   preparar_lab
@@ -853,14 +853,14 @@ caso_b_37_el_supervisor_canonico_se_queda() {
 # --- B38 ---------------------------------------------------------------------
 # Qué prueba: el instalador NO se niega a instalar porque el `df` diga 0 MB
 #            cuando el shell mete RUIDO en su salida.
-# Por qué importa: MEDIDO (2026-11-29, movil, 4a vuelta) el shell de Android
+# Por qué importa: MEASURED (2026-11-29, movil, 4a vuelta) el shell de Android
 #            (mksh) escribe "fc: history functions not available" al salir de
 #            cada subshell; ese texto entra en la SALIDA de las substituciones
 #            de comando, y como la medida cogia "la ultima linea" de `df`,
 #            la ultima linea era el RUIDO => "0 MB libres" con 32 GB de
 #            verdad => "ERROR: no hay sitio para instalar (hacen falta 50 MB)"
 #            => el movil se quedaba con el binario VIEJO, sin instalar nada.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-29 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-29 (laboratorio falso del banco).
 caso_b_38_el_instalador_no_dice_cero_mb_con_ruido() {
   local kb=$(( 32681 * 1024 ))
   rm -f "$TBR/df"
@@ -885,12 +885,12 @@ EOF
 # --- B39 ---------------------------------------------------------------------
 # Qué prueba: si NO se puede MEDIR el espacio, el instalador NO se niega a
 #            instalar (que sea el `tar` quien diga la verdad).
-# Por qué importa: MEDIDO (2026-11-29, movil, 4a vuelta) la comprobacion de
+# Por qué importa: MEASURED (2026-11-29, movil, 4a vuelta) la comprobacion de
 #            espacio devolvio "0 MB" con 32 GB de verdad y el instalador
 #            abortaba con "no hay sitio para instalar" => el movil se quedaba
 #            con el binario VIEJO.  Con la medida no fiable, la instalacion
 #            debe INTENTARSE igual.
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-29 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-29 (laboratorio falso del banco).
 caso_b_39_si_no_se_puede_medir_el_espacio_se_instala_igual() {
   rm -f "$TBR/df"
   cat > "$TBR/df" <<EOF
@@ -911,14 +911,14 @@ EOF
 
 # --- B40 ---------------------------------------------------------------------
 # Qué prueba: el instalador funciona AUNQUE `sh -c` esté roto.
-# Por qué importa: MEDIDO (2026-11-29, movil, 5a vuelta) las ordenes que
+# Por qué importa: MEASURED (2026-11-29, movil, 5a vuelta) las ordenes que
 #            pasaban por `sh -c` fallaban: `df` salia VACIO (=> "quedan 0 MB
 #            libres"), el `cp` del respaldo no hacia nada y el `tar` no
 #            extraia el bundle ("no se pudo extraer el bundle").  En cambio
 #            las llamadas DIRECTAS del script (curl, sha256sum, mktemp) SI
 #            funcionaban => el eslabon roto era el hijo `sh -c`.  Con root,
 #            `r()` ahora ejecuta en este shell (sin hijo).
-# MEDIDO/NO MEDIDO: MEDIDO 2026-11-29 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-29 (laboratorio falso del banco).
 caso_b_40_el_instalador_funciona_sin_sh_c() {
   local REALSH
   REALSH=$(command -v sh)

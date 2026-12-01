@@ -2276,7 +2276,7 @@ pub fn save_inventory(accounts: &[ProviderAccount]) -> String {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BLOQUE "delegación parasitaria": breaker POR CUENTA, presupuesto por hora y
-// por modelo, coste MEDIDO y estado listo para el bus SIN credenciales.
+// por modelo, coste MEASURED y estado listo para el bus SIN credenciales.
 //
 // El breaker de 3 estados, el presupuesto por hora y el libro de precios **no
 // se reimplementan aquí**: se REUSAN los de `crate::agent_loop` (carril F3,
@@ -2286,7 +2286,7 @@ pub fn save_inventory(accounts: &[ProviderAccount]) -> String {
 //   * un breaker **por cuenta**: hay varias cuentas gratuitas del mismo
 //     proveedor y una puede estar quemada mientras la otra responde;
 //   * un presupuesto **por modelo** además del global;
-//   * la llamada REAL al proveedor, con tokens y latencia MEDIDOS y el
+//   * la llamada REAL al proveedor, con tokens y latencia MEASURED y el
 //     precio **con su fuente** (`NO VERIFICADO` cuando no hay fuente);
 //   * el estado de cada cuenta, listo para anunciarse al bus **sin
 //     credenciales** (aquí no se publica nada: sólo se describe).
@@ -2650,7 +2650,7 @@ impl DelegateEngine {
         Ok(())
     }
 
-    /// Consume presupuesto con lo MEDIDO (no con la estimación).
+    /// Consume presupuesto con lo MEASURED (no con la estimación).
     fn spend_budgets(&mut self, model: &str, now: u64, tokens: u64, cost: &Cost) {
         self.hour_budget.spend(now, tokens, cost);
         let key = normalize_model(model);

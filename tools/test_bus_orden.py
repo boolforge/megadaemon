@@ -19,7 +19,7 @@ Este banco comprueba el **ciclo completo** contra un Drive falso:
 
 POR QUÉ IMPORTA
 ---------------
-MEDIDO (2026-11-30, móvil SM-G998B): las cartas remotas se fusionaban en el
+MEASURED (2026-11-30, móvil SM-G998B): las cartas remotas se fusionaban en el
 `Tablon` local de `sincronizar()` y se TIRABAN al salir de la función ⇒ el
 ejecutor, que abre el tablón de nuevo desde el disco, NO veía ninguna orden
 ajena.  El móvil sincronizaba cada 10 min (156 cartas de latido subidas) y

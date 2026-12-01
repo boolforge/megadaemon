@@ -70,7 +70,7 @@ pub const DEFAULT_LEASE_SECS: i64 = 900;
 
 /// Fichero del tablón dentro del `state_dir`.
 ///
-/// MEDIDO (2026-11-28, patrón 10): es la **única** base SQLite de la
+/// MEASURED (2026-11-28, patrón 10): es la **única** base SQLite de la
 /// instancia: el tablón y las sesiones ACP comparten fichero (el nombre
 /// sale de `board_schema::DB_FILE`, una sola fuente de verdad).
 pub const BOARD_FILE: &str = crate::board_schema::DB_FILE;
@@ -578,7 +578,7 @@ impl SqliteStore {
 
     /// Aplica la cadena de migraciones (lineal, transaccional, idempotente).
     pub fn migrate(&mut self) -> Result<(), BoardError> {
-        // MEDIDO (2026-11-28, patrón 10): el esquema MEDIDO se aplica si
+        // MEASURED (2026-11-28, patrón 10): el esquema MEASURED se aplica si
         // **falta** (es idempotente).  Se comprueba ANTES con una lectura
         // (que no coge el bloqueo de escritura): si ya está, abrir el tablón
         // no bloquea a nadie —importa: hay dos escritores concurrentes— y
@@ -1818,7 +1818,7 @@ mod tests {
         SqliteStore::open(&tmp_path(name)).expect("abrir tablón")
     }
 
-    /// MEDIDO (2026-11-28, patrón 10): el tablón **usa** el esquema medido.
+    /// MEASURED (2026-11-28, patrón 10): el tablón **usa** el esquema medido.
     ///
     /// La migración del tablón aplica el DDL literal del RE §4.1 (las 10
     /// tablas de `board_schema`), así que el esquema medido no es un módulo
@@ -1849,7 +1849,7 @@ mod tests {
         crate::board_schema::verificar_esquema(&s.conn).expect("el esquema medido verifica");
     }
 
-    /// MEDIDO (2026-11-28, patrón 10): una base **anterior** (creada antes de
+    /// MEASURED (2026-11-28, patrón 10): una base **anterior** (creada antes de
     /// este cambio, con la versión del tablón ya puesta) también recibe el
     /// esquema medido: la migración del tablón no se salta ese paso.
     #[test]
@@ -1883,7 +1883,7 @@ mod tests {
         );
     }
 
-    /// MEDIDO (2026-11-28, patrón 10): el tablón y las sesiones comparten
+    /// MEASURED (2026-11-28, patrón 10): el tablón y las sesiones comparten
     /// la **misma** base (una base SQLite por instancia).
     #[test]
     fn el_tablon_y_las_sesiones_comparten_la_misma_base() {

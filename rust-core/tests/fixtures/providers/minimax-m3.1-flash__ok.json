@@ -4,7 +4,7 @@
     "provider": "minimax-m3.1-flash",
     "status": 200,
     "origen": "SINTETICO",
-    "nota": "Envoltorio OpenAI-compatible estandar. MEDIDO REAL el 2026-11-22 en el movil del usuario: 'megadaemon-core chat minimax-m3.1-flash \"Responde exactamente: MINIMAX_OK\"' => {\"reply\":\"MINIMAX_OK\",\"vendor\":\"MiniMax\",\"latency_ms\":1232.0,\"fallback_used\":false}. El cuerpo HTTP crudo no se guardo, asi que el sobre OpenAI de abajo es sintetico (misma forma que devuelve el daemon)."
+    "nota": "Envoltorio OpenAI-compatible estandar. MEASURED REAL el 2026-11-22 en el movil del usuario: 'megadaemon-core chat minimax-m3.1-flash \"Responde exactamente: MINIMAX_OK\"' => {\"reply\":\"MINIMAX_OK\",\"vendor\":\"MiniMax\",\"latency_ms\":1232.0,\"fallback_used\":false}. El cuerpo HTTP crudo no se guardo, asi que el sobre OpenAI de abajo es sintetico (misma forma que devuelve el daemon)."
   },
   "body": {
     "id": "chatcmpl-example-minimax-001",

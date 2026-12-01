@@ -29,15 +29,15 @@
 
 | # | Capacidad | Dónde está **duplicado** (dentro de Antigravity) | Dónde está el **canónico** | Evidencia (fichero:línea / medición) |
 |---|---|---|---|---|
-| **D1** | **Catálogo de tools** | `…/.gemini/antigravity-app/mcp/megadaemon-minimax/*.json` — **26 ficheros JSON** (197–870 B, escritos 2026-11-22 13:18) + `instructions.md` ("MegaDaemon v13.3") | `rust-core/src/mcp_server.rs:20` (`tool_definitions()`) agrega `android.rs:896` + `mcp_ext.rs:15` + los módulos nuevos ⇒ **62 tools** servidas por `POST /mcp` | MEDIDO: `POST 127.0.0.1:9090/mcp tools/list` ⇒ **62**; `ls mcp/megadaemon-minimax/` ⇒ **26** ficheros. El LS **no** usaba el plugin: `GetMcpServerStates` ⇒ `spec.serverUrl=http://127.0.0.1:9090/mcp`, `tools=26` (**caché vieja** del daemon v13.3) |
-| **D2** | **Cliente LLM / credenciales** | `…/.gemini/config/mcp_config.json` → `providers.minimax.api_key` (**la misma clave** MiniMax) y `…/.gemini/antigravity/custom_models.json` → `apiKey` (**la misma clave**, otra vez) | `rust-core/src/llm_gateway.rs` (gateway OpenAI) + `rust-core/src/providers.rs:621` (`execute_chat`: routing + *fallback* real) | MEDIDO: la clave `sk-cp-2ZP8…` aparece **literalmente igual** en los dos ficheros del móvil |
-| **D3** | **Modelo de la IDE** | `…/.gemini/antigravity/custom_models.json` con un formato **inventado** (`models[]` con `provider`/`modelId`/`displayName`/`apiKey`) | `appState.customModelsConfig.customModels` (BYOM) en `antigravity_state.pbtxt` | MEDIDO: `main.js` lee `b.appState?.customModelsConfig?.customModels` (offset 9783901 del bundle de 9.902.890 B). **`custom_models.json` no lo lee nadie del lado de la GUI** ⇒ por eso el modelo **no aparecía** en pantalla |
-| **D4** | **Motor de *pull* del código** | `rust-core/src/antigravity_clone.rs` → `sincronizar_codigo()` bajaba el tarball de `main` de GitHub y lo aplicaba sobre el clon (con su propio gestor de respaldos) | `rust-core/src/self_update.rs` (auto-update del binario) + `deploy/instalador-megadaemon.sh --instalar` | `antigravity_clone.rs:275-419` (MEDIDO: **la función no tenía ni un llamante** en todo el repo ⇒ motor muerto) |
+| **D1** | **Catálogo de tools** | `…/.gemini/antigravity-app/mcp/megadaemon-minimax/*.json` — **26 ficheros JSON** (197–870 B, escritos 2026-11-22 13:18) + `instructions.md` ("MegaDaemon v13.3") | `rust-core/src/mcp_server.rs:20` (`tool_definitions()`) agrega `android.rs:896` + `mcp_ext.rs:15` + los módulos nuevos ⇒ **62 tools** servidas por `POST /mcp` | MEASURED: `POST 127.0.0.1:9090/mcp tools/list` ⇒ **62**; `ls mcp/megadaemon-minimax/` ⇒ **26** ficheros. El LS **no** usaba el plugin: `GetMcpServerStates` ⇒ `spec.serverUrl=http://127.0.0.1:9090/mcp`, `tools=26` (**caché vieja** del daemon v13.3) |
+| **D2** | **Cliente LLM / credenciales** | `…/.gemini/config/mcp_config.json` → `providers.minimax.api_key` (**la misma clave** MiniMax) y `…/.gemini/antigravity/custom_models.json` → `apiKey` (**la misma clave**, otra vez) | `rust-core/src/llm_gateway.rs` (gateway OpenAI) + `rust-core/src/providers.rs:621` (`execute_chat`: routing + *fallback* real) | MEASURED: la clave `sk-cp-2ZP8…` aparece **literalmente igual** en los dos ficheros del móvil |
+| **D3** | **Modelo de la IDE** | `…/.gemini/antigravity/custom_models.json` con un formato **inventado** (`models[]` con `provider`/`modelId`/`displayName`/`apiKey`) | `appState.customModelsConfig.customModels` (BYOM) en `antigravity_state.pbtxt` | MEASURED: `main.js` lee `b.appState?.customModelsConfig?.customModels` (offset 9783901 del bundle de 9.902.890 B). **`custom_models.json` no lo lee nadie del lado de la GUI** ⇒ por eso el modelo **no aparecía** en pantalla |
+| **D4** | **Motor de *pull* del código** | `rust-core/src/antigravity_clone.rs` → `sincronizar_codigo()` bajaba el tarball de `main` de GitHub y lo aplicaba sobre el clon (con su propio gestor de respaldos) | `rust-core/src/self_update.rs` (auto-update del binario) + `deploy/instalador-megadaemon.sh --instalar` | `antigravity_clone.rs:275-419` (MEASURED: **la función no tenía ni un llamante** en todo el repo ⇒ motor muerto) |
 | **D5** | **Workspace / clon del repo** | `…/com.agy/files/megadaemon/` (copia del repo, con su propio `.git`) y `rust-core/src/unifier.rs:57` (escaneo con **9 rutas fijas** bajo `/data/user/0/com.agy/files/…`) | El repo canónico (`boolforge/megadaemon` @ `main`) + el **binario** canónico `/data/local/tmp/megadaemon/megadaemon-core` | `unifier.rs:58-122` (rutas hardcodeadas) · `antigravity_clone.rs:27` (`CLON`) |
-| **D6** | **Binario del daemon** | `…/runtime/bin/megadaemon-core` **y** `…/runtime/bin/megadaemon-core.prev` (la copia anterior) | `/data/local/tmp/megadaemon/megadaemon-core` | `antigravity_clone.rs:205` (`unificar_runtime()`) — MEDIDO en el móvil: `runtime/bin/megadaemon-core` (11.928.296 B) + `.prev` |
-| **D7** | **Entorno y utilidades** | `…/runtime/bin/` (**862 lanzadores** ELF de 781–814 B) + `…/usr/bin/` (**849 binarios** reales, 45 > 500 KB) | **No existía**: ahora `rust-core/src/antigravity_env.rs` | MEDIDO: 862 entradas / 849 sha256 distintos / 197 MB en `runtime/bin`; `usr/bin` con `curl 8.22.0`, **`git 2.56.0`**, `python3 3.14.10`, `openjdk 17.0.21.1`, `aapt` 1.360.584 B, `zipalign`, `llvm-ar`, `node` 51.010.000 B, `cmake` |
+| **D6** | **Binario del daemon** | `…/runtime/bin/megadaemon-core` **y** `…/runtime/bin/megadaemon-core.prev` (la copia anterior) | `/data/local/tmp/megadaemon/megadaemon-core` | `antigravity_clone.rs:205` (`unificar_runtime()`) — MEASURED en el móvil: `runtime/bin/megadaemon-core` (11.928.296 B) + `.prev` |
+| **D7** | **Entorno y utilidades** | `…/runtime/bin/` (**862 lanzadores** ELF de 781–814 B) + `…/usr/bin/` (**849 binarios** reales, 45 > 500 KB) | **No existía**: ahora `rust-core/src/antigravity_env.rs` | MEASURED: 862 entradas / 849 sha256 distintos / 197 MB en `runtime/bin`; `usr/bin` con `curl 8.22.0`, **`git 2.56.0`**, `python3 3.14.10`, `openjdk 17.0.21.1`, `aapt` 1.360.584 B, `zipalign`, `llvm-ar`, `node` 51.010.000 B, `cmake` |
 | **D8** | **Sesiones de la IDE** | `rust-core/src/antigravity_sessions.rs` (rescatado de la rama `agent/rescate-antigravity-22nov`, commit `a995194`, **sin revisar**) | `rust-core/src/antigravity_bridge.rs` (Connect RPC real: `GetAllCascadeTrajectories`, `SearchConversations`, `GetCascadeTrajectory`) | `antigravity_bridge.rs:616-643` (medidas reales: 200 con trajectories, 200 con search) |
-| **D9** | **Credenciales del proveedor** | `mcp_config.json` (`providers.minimax.api_key`) | El **vault** del daemon (`api_key.rs` + `providers.rs`) | MEDIDO: la clave está **en claro** en el fichero de la app; en el daemon vive en `state/megadaemon_api.key` (0600) |
+| **D9** | **Credenciales del proveedor** | `mcp_config.json` (`providers.minimax.api_key`) | El **vault** del daemon (`api_key.rs` + `providers.rs`) | MEASURED: la clave está **en claro** en el fichero de la app; en el daemon vive en `state/megadaemon_api.key` (0600) |
 
 > **D8 (nota)**: `antigravity_sessions.rs` **no** está en `main` (vive sólo en la
 > rama de rescate).  No se ha integrado: `antigravity_bridge.rs` ya cubre lo
@@ -51,7 +51,7 @@ language server de Antigravity **no** leía el plugin de disco, leía el
 servidor MCP por HTTP… **pero con la lista de tools cacheada de cuando se
 conectó**.
 
-MEDIDO (2026-11-22, en el móvil):
+MEASURED (2026-11-22, en el móvil):
 
 ```
 GetMcpServerStates →
@@ -85,7 +85,7 @@ El usuario escribió `custom_models.json` con este formato:
 Ese formato **no lo lee nadie** de la GUI: el proveedor real de la GUI es
 
 ```js
-// main.js (MEDIDO)
+// main.js (MEASURED)
 this.customModelsProvider = zi(this.rootProvider,
   b => ({customModels: b.appState?.customModelsConfig?.customModels ?? {}}));
 ```
@@ -108,7 +108,7 @@ custom_models_config: {
 }
 ```
 
-**MEDIDO**: ese bloque está **escrito y persistido** en el móvil (ver §3).
+**MEASURED**: ese bloque está **escrito y persistido** en el móvil (ver §3).
 
 ---
 
@@ -128,15 +128,15 @@ custom_models_config: {
 
 ---
 
-## 3. Antigravity usa SIEMPRE `megadaemon` — lo que está HECHO y MEDIDO
+## 3. Antigravity usa SIEMPRE `megadaemon` — lo que está HECHO y MEASURED
 
-### 3.1 El modelo `megadaemon` está registrado en la IDE  ✅ MEDIDO
+### 3.1 El modelo `megadaemon` está registrado en la IDE  ✅ MEASURED
 
 ```
 JetboxWriteState {appState:{customModelsConfig:{customModels:{"megadaemon":{…}}}}}
 → respuesta {} (OK)
 
-antigravity_state.pbtxt (MEDIDO en el móvil, con el diff contra el respaldo):
+antigravity_state.pbtxt (MEASURED en el móvil, con el diff contra el respaldo):
 +custom_models_config: {
 +  custom_models: {
 +    key: "megadaemon"
@@ -159,7 +159,7 @@ Método RPC usado: `POST https://127.0.0.1:45157/exa.language_server_pb.Language
 (el mismo servicio Connect que el resto; el nombre del método está en
 `liblanguage_server.so`: `_LanguageServerService_JetboxWriteState_Handler`).
 
-### 3.2 El catálogo vivo ya es el que ve la GUI  ✅ MEDIDO
+### 3.2 El catálogo vivo ya es el que ve la GUI  ✅ MEASURED
 
 ```
 (después de reiniciar la GUI)
@@ -172,7 +172,7 @@ Captura de la GUI (`docs/media/` o en el informe del agente): el panel "Model"
 de Antigravity **no** muestra "megadaemon"; muestra los modelos de Google
 (Gemini 4 Neon/Argon/Hydrogen, Claude Opus 5.5, GPT-OSS 120B…).
 
-**Por qué** (MEDIDO en `main.js`, no es un error de configuración):
+**Por qué** (MEASURED en `main.js`, no es un error de configuración):
 
 ```js
 // Ycc() — el proveedor de modelos de la GUI
@@ -202,7 +202,7 @@ eligues uno (`plannerConfig.planModel = GOOGLE_GEMINI_INTERNAL_BYOM` +
 ARM64 con el dialecto Gemini desplegado en el móvil (esta rama lo añade;
 el despliegue es el paso siguiente).
 
-### 3.4 Lo que el language server habla (MEDIDO en el binario)
+### 3.4 Lo que el language server habla (MEASURED en el binario)
 
 De `liblanguage_server.so` (181.358.800 B), strings reales:
 
@@ -233,7 +233,7 @@ convierte en una **capacidad del daemon** (no en un misterio):
 
 **Corrección de una afirmación falsa que estaba en el repo**:
 `antigravity_clone.rs` decía *"el móvil **no** tiene `git`"*.  Es **FALSO**
-(MEDIDO: `runtime/bin/git` → `git version 2.56.0`).  Ninguna función del
+(MEASURED: `runtime/bin/git` → `git version 2.56.0`).  Ninguna función del
 daemon debe volver a suponer que no hay `git`.
 
 ### 4.2 `rust-core/src/antigravity_model.rs` (NUEVO) — el modelo

@@ -18,7 +18,7 @@ tres vias mas, y las tres son legibles:
 
 Este script cruza las cuatro y dice, funcion a funcion, de que forma se
 puede leer. Lo que no queda cubierto por ninguna via se reporta como
-IRRECONSTRUIBLE (y NO MEDIDO para el resto).
+IRRECONSTRUIBLE (y NOT MEASURED para el resto).
 
 uso:
   tools/regenerar-go/cobertura-total.py --indice ... --gemelas ... \\

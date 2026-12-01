@@ -4,7 +4,7 @@
 > terceros que entra en el proyecto.  Los catálogos detallados están en los
 > documentos de RE; aquí está la política y el **gate que la hace cumplir**.
 >
-> MEDIDO 2026-11-28.
+> MEASURED 2026-11-28.
 
 ## 1. La regla, en tres líneas
 
@@ -17,7 +17,7 @@
    (AST → Rust): OUR Rust, OUR nombres, OUR estructura, el **mismo
    comportamiento observable**.  El texto es nuevo.
 
-## 2. Qué material es de quién (MEDIDO)
+## 2. Qué material es de quién (MEASURED)
 
 | producto | namespace | Extension(es) | nº | catálogo completo |
 |---|---|---|---:|---|
@@ -28,7 +28,7 @@
 
 ### 2.1 Convergencias: lo que se implementa **una vez**
 
-MEDIDO (`docs/RE_ACP_COMPARADO.md`): las extensiones se parecen entre sí
+MEASURED (`docs/RE_ACP_COMPARADO.md`): las extensiones se parecen entre sí
 aunque los productos sean competidores.
 
 | convergencia | quién | qué hacemos |
@@ -86,7 +86,7 @@ python3 tools/check-propietario.py
 MD_TERCEROS_DIR=/ruta/a/las/fuentes/de/terceros python3 tools/check-propietario.py
 ```
 
-Qué comprueba (MEDIDO 2026-11-28):
+Qué comprueba (MEASURED 2026-11-28):
 
 1. `artifacts/contratos-productos-2026-11-27/` **no** tiene `.md`
    versionados (son extractos de productos propietarios: posible copia
@@ -100,7 +100,7 @@ Qué comprueba (MEDIDO 2026-11-28):
 5. Con `MD_TERCEROS_DIR`: busca **copia literal** (≥ 12 líneas consecutivas
    iguales) entre las fuentes de terceros y nuestro código.
 
-**MEDIDO**: el check 5 se probó con una copia artificial de 91 líneas de
+**MEASURED**: el check 5 se probó con una copia artificial de 91 líneas de
 `cache_keepalive.rs` y la detectó (rachas de 13 y 14 líneas).  Sin
 `MD_TERCEROS_DIR` el check 5 **no** se ejecuta y el gate lo dice (no se
 pasa por alto en silencio).

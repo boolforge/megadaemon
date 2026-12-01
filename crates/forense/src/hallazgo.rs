@@ -165,7 +165,7 @@ impl Informe {
 
     /// El JSON (el `imprimir_json` del C).
     ///
-    /// MEDIDO/DECIDIDO: el C imprimía los valores **sin escapar**, así que
+    /// MEASURED/DECIDIDO: el C imprimía los valores **sin escapar**, así que
     /// un `cmdline` con comillas rompía el JSON.  Aquí se escapan de
     /// verdad: para cualquier valor normal el resultado es idéntico byte a
     /// byte, y para los que estaban rotos ahora es JSON válido.

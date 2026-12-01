@@ -104,7 +104,7 @@ fn now() -> u64 {
 
 /// La cola GLOBAL, aislada por `state_dir`.
 ///
-/// MEDIDO 2026-11-25 (CI rojo, run 0d74b89): la cola era un `static` único
+/// MEASURED 2026-11-25 (CI rojo, run 0d74b89): la cola era un `static` único
 /// del proceso ⇒ TODOS los tests la compartían y, como corren en PARALELO,
 /// se pisaban: `un_lease_caducado_devuelve_la_tarea_a_la_cola` fallaba con
 /// "assertion failed: t.node.is_empty()" (otro test le había reclamado la
@@ -417,7 +417,7 @@ pub fn persist() {
     drop(q);
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
     let ruta = queue_path();
-    // MEDIDO (2026-11-23, auditoría de calidad): la cola se guardaba con
+    // MEASURED (2026-11-23, auditoría de calidad): la cola se guardaba con
     // `fs::write`, que **trunca** el destino.  Si el proceso moría a mitad de
     // la escritura, `task_queue.json` quedaba corrupto y `restore()` devolvía
     // 0 tareas sin explicar por qué => el trabajo en curso se perdía en
@@ -433,7 +433,7 @@ pub fn persist() {
 
 /// Restaura la cola desde disco.
 ///
-/// MEDIDO (2026-11-23, auditoría de calidad): antes `restore()` devolvía 0
+/// MEASURED (2026-11-23, auditoría de calidad): antes `restore()` devolvía 0
 /// tanto si no había cola como si la cola estaba CORRUPTA (JSON inválido) ⇒
 /// el llamante no podía distinguir "no hay nada que restaurar" de "el
 /// trabajo se perdió" (la clase de bug nº4 de los 4 bugs reales del motor
@@ -836,7 +836,7 @@ mod tests {
 // ---------------------------------------------------------------------------
 // MIGRACIÓN Y PAUSA (2026-11-22)
 //
-// MEDIDO: los agentes de la flota se quedaron SIN CUOTA a mitad de un
+// MEASURED: los agentes de la flota se quedaron SIN CUOTA a mitad de un
 // bloque y perdieron el trabajo que no estaba commiteado.  Con estas tres
 // funciones, la cola no se pierde y el trabajo se REPARTE:
 //
@@ -900,7 +900,7 @@ pub fn expirar_leases() -> usize {
     let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
     let mut n = 0;
     for t in q.iter_mut() {
-        // MEDIDO (2026-11-23, auditoría de calidad): `expirar_leases` sólo
+        // MEASURED (2026-11-23, auditoría de calidad): `expirar_leases` sólo
         // miraba las tareas EN CURSO (`Running`).  Una tarea REPARTIDA
         // (`repartir_por_nodo` la deja en `Pending` con `node` y
         // `lease_expira` puestos) cuyo nodo moría ANTES de empezarla se

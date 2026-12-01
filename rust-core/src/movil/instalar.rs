@@ -72,7 +72,7 @@ pub struct Opciones {
     pub destino: Destino,
     /// Valor de la feature CSC de grabación.
     ///
-    /// MEDIDO: el valor por defecto del shell (`RecordingAllowed`) deja la
+    /// MEASURED: el valor por defecto del shell (`RecordingAllowed`) deja la
     /// grabación **automática y silenciosa** ⇒ en España es delito (art. 197
     /// CP) y vulnera el GDPR.  El valor correcto lleva aviso por voz:
     /// `RecordingAllowedByMenu,disclaimer_latin`.
@@ -99,7 +99,7 @@ impl Default for Opciones {
         Opciones {
             modo: Modo::Diagnostico,
             destino: Destino::Auto,
-            // MEDIDO: por defecto el valor **con aviso** (el del shell era el
+            // MEASURED: por defecto el valor **con aviso** (el del shell era el
             // peligroso: grabación automática y silenciosa).
             csc_valor: "RecordingAllowedByMenu,disclaimer_latin".to_string(),
             sin_csc: false,
@@ -449,7 +449,7 @@ pub fn unificar_credencial(cfg: &super::Config) -> Result<(String, String), Stri
         if contenido.trim().is_empty() {
             continue;
         }
-        // MEDIDO: se escribe de forma ATÓMICA y con el modo puesto en el
+        // MEASURED: se escribe de forma ATÓMICA y con el modo puesto en el
         // momento de crearlo (`write_atomic` lo hace así) ⇒ no hay ni un
         // instante con la key legible por otros.
         crate::util_fs::write_atomic(&destino, contenido.as_bytes(), 0o600)
@@ -561,7 +561,7 @@ fn paso_tunel(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
             false,
         );
     };
-    // MEDIDO (2026-11-21): el watchdog publicaba la URL en
+    // MEASURED (2026-11-21): el watchdog publicaba la URL en
     // `/data/local/tmp/megadaemon/tunnel.url`, pero el daemon (y la flota)
     // leen `<state_dir>/tunnel.url` ⇒ el "quick" salía VACÍO.  Se escribe en
     // LOS DOS sitios (y en `/sdcard`, que es lo que lee el PC).
@@ -654,7 +654,7 @@ fn paso_canal(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 
 /// Paso 8: el CSC (la feature de grabación).
 ///
-/// MEDIDO: con `RecordingAllowed` a secas la grabación de llamadas es
+/// MEASURED: con `RecordingAllowed` a secas la grabación de llamadas es
 /// AUTOMÁTICA y SILENCIOSA (delito en España, art. 197 CP, y vulnera el
 /// GDPR).  El motor del parche ya es nativo (`csc-patch`/`csc-verify`): aquí
 /// sólo se invoca al binario con el valor pedido.
@@ -728,7 +728,7 @@ fn paso_verificacion(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 
 /// **Limpia los procesos basura**: sólo lo demostrablemente nuestro.
 ///
-/// REGLA (MEDIDO 2026-11-30): **nunca** se matan los ascendientes de este
+/// REGLA (MEASURED 2026-11-30): **nunca** se matan los ascendientes de este
 /// proceso (matar al padre deja la instalación a medias y puede tumbar la
 /// sesión de Termux).
 ///
@@ -741,7 +741,7 @@ fn paso_verificacion(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 ///   ruta de Termux (`/data/data/com.termux/`);
 /// * cloudflared: su `argv` lleva el prefijo o la ruta de Termux.
 ///
-/// MEDIDO (2026-11-30): sin este filtro, un `instalar` en un host que tenga
+/// MEASURED (2026-11-30): sin este filtro, un `instalar` en un host que tenga
 /// OTROS `megadaemon-core` (otro nodo, otro agente) los mataría: el proceso
 /// ajeno no se puede tocar sólo por llamarse igual.
 ///
@@ -834,7 +834,7 @@ pub fn limpiar_procesos(cfg: &super::Config, purgar_antigravity: bool, simular: 
 /// * su `argv` lleva la ruta de Termux (`/data/data/com.termux/`), que es
 ///   donde viven las herramientas del móvil.
 ///
-/// MEDIDO (2026-11-30): sin este filtro, la limpieza podía matar el daemon
+/// MEASURED (2026-11-30): sin este filtro, la limpieza podía matar el daemon
 /// de OTRO nodo (o de otro agente) que simplementemente se llama igual.
 pub fn proceso_de_esta_instalacion(pid: i32, prefijo: &str) -> bool {
     let Some(argv) = crate::procs::cmdline(pid) else {
@@ -945,7 +945,7 @@ mod tests {
     // LA RUTA CANÓNICA NO SE DUPLICA
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-28, móvil): una copia `.bak-50k` del supervisor se
+    /// MEASURED (2026-11-28, móvil): una copia `.bak-50k` del supervisor se
     /// quedaba en `/data/adb/service.d/` ⇒ **Magisk la ejecutaba igual** que
     /// al canónico ⇒ dos supervisores peleándose por el daemon y un túnel
     /// `mcp-legacy` relanzado en bucle (12 reinicios/15 min medidos).
@@ -993,7 +993,7 @@ mod tests {
     // LA CREDENCIAL: un solo sitio, y el secreto NO se imprime
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-23): al mover el estado a la ruta persistente, la key
+    /// MEASURED (2026-11-23): al mover el estado a la ruta persistente, la key
     /// se quedó en la carpeta vieja ⇒ el daemon arrancaba "sano" pero TODO
     /// quedaba en 403 ("el daemon no tiene ninguna key configurada").
     #[test]
@@ -1055,7 +1055,7 @@ mod tests {
     // LA LIMPIZA: nunca toca nuestros ascendientes
     // ------------------------------------------------------------------
 
-    /// MEDIDO (2026-11-21): matar al padre deja el script a medias y puede
+    /// MEASURED (2026-11-21): matar al padre deja el script a medias y puede
     /// tumbar la sesión de Termux.
     #[test]
     fn la_limpieza_no_mata_a_nuestros_ancestros() {

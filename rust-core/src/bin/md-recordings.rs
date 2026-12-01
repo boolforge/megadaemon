@@ -36,7 +36,7 @@
 // Los módulos YA están registrados en `lib.rs` (v15), así que se usan los de
 // la librería en vez de copiarlos con `#[path]`.
 //
-// MEDIDO el 2026-11-21: la copia con `#[path]` rompía la compilación de los
+// MEASURED el 2026-11-21: la copia con `#[path]` rompía la compilación de los
 // binarios: `call_recorder.rs` hace `use crate::util_fs::walk_files` y, dentro
 // de un binario, `crate::` es la raíz del BINARIO (que no tiene `util_fs`)
 // => `error[E0432]: unresolved import crate::util_fs` y el binario

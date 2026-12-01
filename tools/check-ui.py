@@ -7,7 +7,7 @@ La UI (`web/cockpit_v2.html`) va embebida en el binario y también se sirve
 desde disco.  Ningún `cargo test` la compila: un `id` duplicado o un
 `data-goto` roto sólo se ven en el móvil, delante del usuario.
 
-MEDIDO (2026-12-01): la barra de navegación tenía 19 pestañas y una estaba
+MEASURED (2026-12-01): la barra de navegación tenía 19 pestañas y una estaba
 DUPLICADA (`tab-antigravity` dos veces, con el MISMO `id`) ⇒ HTML inválido y
 dos pestañas que iban a la misma vista.  Este script lo coge.
 
@@ -103,7 +103,7 @@ def anidamiento(html: str) -> list[str]:
     # Se recorre el HTML a mano (regex) para tener el nº de línea.
     # 1) Se vacían <script>, <style> y los COMENTARIOS (su contenido puede
     #    tener "<dl>" dentro de una cadena de JS; y un comentario que menciona
-    #    una etiqueta la contaba como abierta: MEDIDO 2026-12-01, un "<dl>"
+    #    una etiqueta la contaba como abierta: MEASURED 2026-12-01, un "<dl>"
     #    escrito en un comentario rompió el CI).  Los saltos de línea se
     #    conservan para que los números de línea sigan siendo los de verdad.
     vacia = lambda m: re.sub(r"[^\n]", " ", m.group(0))
@@ -168,7 +168,7 @@ def main() -> int:
         fallos.append(f"el JS engancha botones que no existen en el HTML: {faltan}")
 
     # 6) el HTML está bien ANIDADO
-    #    MEDIDO (2026-12-01): la vista de Nodos cerraba su <section> antes de
+    #    MEASURED (2026-12-01): la vista de Nodos cerraba su <section> antes de
     #    tiempo (un `</div>` de menos y un `</section>` de más) ⇒ el navegador
     #    corregía el HTML solo y la tarjeta "Pares registrados" se pintaba
     #    FUERA de la vista.  Aquí se coge antes de que llegue al móvil.
