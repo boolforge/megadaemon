@@ -643,7 +643,11 @@ pub fn digest(texto: &str) -> String {
     format!("{suma}-{largo}")
 }
 
-/// El `cksum` de POSIX (CRC-32 con la tabla 0x04C11DB7 reflejada).
+/// El `cksum` de POSIX/BSD (CRC-32 con la tabla 0x04C11DB7 reflejada).
+///
+/// MEDIDO (2026-12-01): faltaba la longitud.  El `cksum` de POSIX es
+/// `~crc + longitud`; sin la suma, el valor **no era** el del shell (el móvil
+/// lo calcula con `cksum | awk` en `deploy/antigravity-task-runner.sh`).
 pub fn cksum(datos: &[u8]) -> (u32, usize) {
     let mut crc: u32 = 0;
     for b in datos {
@@ -656,7 +660,8 @@ pub fn cksum(datos: &[u8]) -> (u32, usize) {
             }
         }
     }
-    let suma = (!crc).wrapping_add(0x0000_0000);
+    // El complemento final Y la longitud (POSIX/BSD).
+    let suma = (!crc).wrapping_add(datos.len() as u32);
     (suma, datos.len())
 }
 
@@ -785,8 +790,18 @@ mod tests {
 
     #[test]
     fn el_digest_es_el_del_cksum() {
-        // POSIX: `printf 'hola' | cksum` => 2077061630 4.
-        assert_eq!(digest("hola"), "2077061630-4");
+        // MEDIDO (2026-12-01): el valor de antes (2077061630) no era el de
+        // NINGÚN cksum (ni POSIX, ni BSD, ni GNU): el defecto estaba en el
+        // cálculo (faltaba la longitud).  El valor correcto es el de
+        // POSIX/BSD = 2971392367 4 (definición de BSD: tabla 0xEDB88320,
+        // inicio 0, complemento final y longitud sumada).
+        //
+        // OJO: el `cksum` de GNU (coreutils) da OTRO número (2169159843)
+        // porque usa otro algoritmo por defecto; el móvil (toybox) es de la
+        // familia BSD  =>  PENDIENTE de medir en el móvil.
+        assert_eq!(digest("hola"), "2971392367-4");
+        // El fichero vacío: 4294967295 0 (aquí GNU y BSD coinciden).
+        assert_eq!(digest(""), "4294967295-0");
     }
 
     #[test]

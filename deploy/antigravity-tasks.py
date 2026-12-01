@@ -11,16 +11,14 @@ Por qué existe (medido el 2026-11-22 en el móvil, por root):
 Uso (con el `python3` del runtime de la app: `/data/user/0/com.agy/files/runtime/bin/python3`):
 
     antigravity-tasks.py            -> todas las tareas (TSV)
-    antigravity-tasks.py --pending  -> sólo las que NUNCA corrieron y whose
-                                       `run_at` ya pasó (catch-up)
+    antigravity-tasks.py --pending  -> sólo las que nunca corrieron (catch-up)
     antigravity-tasks.py --json     -> las mismas tareas en JSON
 
 Columnas TSV: id, name, enabled, trigger_type, interval_sec, run_at_iso,
 last_run_status, last_run_duration_s, last_run_iso, command_digest, command
 
-`command_digest` es un cksum del comando: identifica el comando sin volcar
-secretos. El `command` completo sí se emite (aquí no hay credenciales, pero
-quien lo use debe revisar el fichero antes de publicarlo).
+`command_digest` es un cksum del comando (lo identifica sin volcar secretos).
+El `command` completo sí se emite: revisa el fichero antes de publicarlo.
 """
 
 import json
@@ -32,12 +30,14 @@ DEFAULT_TASKS = "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks
 
 
 def digest(text: str) -> str:
-    """cksum portable (sin dependencias) -> 'sum-len'."""
-    total = 0
-    length = len(text)
-    for index, char in enumerate(text):
-        total = (total + ord(char) * (index + 1)) % 0xFFFFFFFF
-    return "%d-%d" % (total, length)
+    """cksum POSIX/BSD portable -> 'sum-len' (el mismo que el nativo Rust)."""
+    datos = text.encode("utf-8")
+    crc = 0
+    for byte in datos:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0xEDB88320 if crc & 1 else 0)
+    return "%d-%d" % ((~crc & 0xFFFFFFFF) + len(datos), len(datos))
 
 
 def iso(epoch):
