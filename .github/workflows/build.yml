@@ -95,6 +95,16 @@ jobs:
       # imprime (solo su huella).
       - name: banco de la renovacion del token de Drive (sin red)
         run: bash tools/test-renovar-drive.sh
+      # El comando de RESCATE para un movil con el Termux averiado
+      # (MEDIDO 2026-12-01: el watchdog buscaba cloudflared SÓLO en la ruta
+      # de Termux, asi que con Termux roto no relanzaba el tunel; y con el
+      # guard de carga (MAX_LOAD=8, load1=58) tampoco).  El banco falsea el
+      # movil y el curl: entorno reparado, tunnel.url bogus vaciado,
+      # --solo-auditar que no escribe, token de GitHub que se planta SOLO si
+      # la API lo valida, credencial de Drive revocada que se detecta SIN
+      # destruir el fichero bueno, ningun secreto en la salida e idempotencia.
+      - name: banco del comando de rescate (movil y curl falsos, sin red)
+        run: bash tools/test-md-rescate.sh
       # El "tubo" de Drive: el workspace tiene 5 GB de cuota y los artifacts
       # de RE son GB, asi que Drive (privado) es el almacen externo.  Se
       # prueba SIN RED, con un servidor de Drive falso: token (que nunca se

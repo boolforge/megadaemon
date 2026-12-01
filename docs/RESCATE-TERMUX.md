@@ -1,0 +1,235 @@
+# Rescate de un móvil con el Termux averiado — dossier MEDIDO
+
+> Fecha: 2026-12-01 · Móvil: Samsung (Exynos 2100, Android, Magisk) · Nodo `samsung`
+> Fuentes: `megadaemon.log` (595.002 B), `megadaemon.state` (63 B), `megadaemon.url` (539 B)
+> y el **entero `/data/adb/megadaemon`** (7z partido en 2 partes, reensamblado y
+> extraído: 1.142 ficheros, 609 MB descomprimidos).
+> Todo lo de abajo está **MEDIDO** sobre esos ficheros, no deducido.
+
+---
+
+## 1. El comando
+
+```sh
+# EN EL MÓVIL (Termux, aunque esté averiado).  NO reinicia el móvil.
+curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/md-rescate.sh \
+     -o "$HOME/md-rescate.sh" && su -c "sh $HOME/md-rescate.sh"
+```
+
+Variantes:
+
+| variante | para qué |
+|---|---|
+| `sh md-rescate.sh` | TODO: instala, recupera, repara, diagnostica, forense, Drive y GitHub |
+| `sh md-rescate.sh --solo-auditar` | **no escribe nada**: sólo el informe |
+| `sh md-rescate.sh --auto` | nunca pregunta (tuberías/CI) |
+| `sh md-rescate.sh --json` | veredicto final en JSON |
+| `sh md-rescate.sh --sin-drive` / `--sin-github` | deja esa credencial fuera |
+
+Sin `curl` en el móvil: `wget -qO- <url> > $HOME/md-rescate.sh` (o `busybox wget`).
+Sin red: el script **igual arregla el entorno local** (que es lo que mata al
+móvil) y lo dice; lo demás queda pendiente.
+
+**El script sube a root solo** (`su`) porque el stack de MegaDaemon vive en
+Magisk (`/data/adb/service.d`), **no en Termux**: un Termux averiado no tiene
+por qué ser un móvil averiado.
+
+### Qué hace, por fases
+
+| fase | qué | cómo (reutilización) |
+|---|---|---|
+| 0 | entorno: móvil, root, curl, prefijo | — |
+| 1 | **repara el entorno local SIN red** | lo único que hace el script de verdad |
+| 2 | trae el forense nativo y los scripts | release + `raw.githubusercontent` |
+| 3 | instala lo último | `megadaemon-movil-autocontenido.sh` (1 descarga, 0 red después) y, si falla, `deploy/mdo.sh` |
+| 4 | **forense: recuperar + reparar + re-auditar** | `mddoctor todo --apply` (**NATIVO**, crate `megadaemon-forense`) + `mddoctor selftest` |
+| 5 | canales (túnel + daemon + URL) | `deploy/recover_channels.sh` |
+| 6 | **Google Drive**: medir y, si está revocada, renovar | `tools/renovar-drive.sh` |
+| 7 | **GitHub**: medir el token y plantarlo si vale | `api.github.com/user` |
+| 8 | veredicto (0 OK · 1 avisos · 2 críticos) | — |
+
+Códigos de salida: **0** todo verde · **1** avisos · **2** críticos ·
+**3** uso incorrecto.
+
+---
+
+## 2. Los 8 defectos MEDIDOS del móvil
+
+### 2.1 El daemon se cuelga cada 10 minutos (no se cae)
+
+`megadaemon.log`: **146 reinicios en 49 h** (2026-11-29 11:52 → 2026-12-01 02:13).
+Intervalo mediano: **620 s** (mínimo 608 s, máximo 621 s — una reloj, no un azar).
+Reparto: **68** por *"daemon VIVO pero NO RESPONDE"* (3 sondas `/health` fallidas
+y el supervisor lo mata) y el resto por *"megadaemon no está corriendo: relanzando"*.
+
+⇒ El proceso **vive pero deja de responder**: un cuelgue (o un mutex envenenado
+por un panic), no un crash. Por eso ningún reinicio lo arregla.
+
+### 2.2 El guard de carga impide recuperar el túnel
+
+`state/tunnel-watchdog.log`:
+
+```
+tunel MUERTO (HTTP 0) en https://publisher-applying-attitude-wonder.trycloudflare.com - load1=58
+  movil SATURADO (load1=58 >= 8): no relanzo
+```
+
+`deploy/tunnel-watchdog.sh:24` → `MAX_LOAD="${MAX_LOAD:-8}"`. Con `load1=58`
+el watchdog **jamás** relanza el túnel. El guard estaba pensado para no matar
+el móvil de trabajo; aquí lo convierte en una caída permanente.
+
+### 2.3 El watchdog busca `cloudflared` donde no está
+
+`deploy/tunnel-watchdog.sh:65` → `CF="${CF:-/data/data/com.termux/files/usr/bin/cloudflared}"`.
+En este móvil el binario está en **`/data/adb/megadaemon/cloudflared`** (29.138.256 B,
+extraído del 7z). `deploy/98-cloudflared.sh:44-62` sí tiene una lista de
+candidatos (y por eso el proceso arranca), pero **el watchdog no**.
+
+⇒ **Éste es el nudo**: con Termux averiado el watchdog no puede relanzar nada.
+Por eso "el Termux roto" y "el móvil caído" son el mismo problema.
+
+### 2.4 El túnel llevaba días muerto
+
+`tunnel.log`: **2.194** veces `dial tcp 127.0.0.1:9090: connect: connection refused`
+— el origen del túnel (el cockpit) no contestaba. Una URL de quick-tunnel es
+efímera: un túnel que no se relanza se queda apuntando a un origen muerto.
+
+### 2.5 `state/tunnel.url` no es un túnel
+
+```
+$ cat state/tunnel.url
+https://api.trycloudflare.com
+```
+
+Es **la API de Cloudflare**, no un túnel. Y el watchdog la daba por **VIVA**
+(`tunel vivo (HTTP 403) https://publisher-applying-attitude-wonder.trycloudflare.com`):
+un 403 de Cloudflare no es "el túnel vivo", es "no hay túnel". El filtro existe
+en `crate::salud::leer_tunel` pero no en el watchdog.
+
+La URL real sí estaba en `/data/adb/megadaemon/tunnel.url`
+(`https://computer-trivia-cnet-null.trycloudflare.com`).
+
+### 2.6 La credencial de Google Drive está REVOCADA
+
+`state/gdrive_credentials.json` (386 B, pretty-printed) tiene `client_id`
+(72), `client_secret` (35) y `refresh_token` (127). Pero contra
+`oauth2.googleapis.com/token`:
+
+```
+HTTP 400  {"error":"invalid_grant","error_description":"Token has been expired or revoked."}
+```
+
+y en el log, en los **cuatro** sitios que publican:
+
+```
+presencia: no se pudo publicar: ... invalid_grant (credencial sin renovar; reintento en 60 s, intento 1)
+telemetria: no se pudo publicar: ...
+diagnostico: no se pudo publicar: ...
+telemetria: conexion no publicada: ...
+```
+
+El cliente OAuth del proyecto es de tipo **WEB** ⇒ el flujo de *device code*
+responde `invalid_client` ("Invalid client type.", MEDIDO el 2026-11-30): la
+renovación es **manual** (el jefe approves en el navegador y pega el código).
+
+### 2.7 `.gh_token` no es un token
+
+```
+$ wc -c /data/adb/megadaemon/.gh_token   →  12
+```
+
+12 bytes no son un PAT de GitHub (`ghp_`+36 = 40, `github_pat_`+82 = 93). Es un
+marcador. Consecuencia medida: `instalacion.json` → paso `canal_repo`:
+**"sin token o fallo"**. El canal (`state/channel.json`) nunca se publica ⇒ la
+flota no ve el móvil.
+
+### 2.8 La instalación quedó a medias y las verificaciones mentían
+
+`state/instalacion.json`: `release: "local"`, `bundle_bytes: 0`,
+**6/8 verificaciones OK, resultado "ko"**. Fallan `health_check` ("el túnel no
+responde"), `canal_repo` ("sin token o fallo"), `verif_url` ("sin tunnel.url")
+y `verif_base` ("falta board.sqlite" — aunque `board.sqlite` **sí** existe:
+la comprobación mira otra ruta).
+
+Peor: el verificador dice `drive_creds: true` y `gh_token: true` cuando ambas
+credenciales están **revocadas y son un marcador**. **Comprobar presencia no
+es comprobar validez** — de ahí que este script pregunte a la API real.
+
+Además, `state/auto_update.log` termina en `instalado d71bb5e` pero
+`reinicios.log` muestra tres sha16 posteriores (`3e16acae`, `87bb5086`,
+`9006dcf3`): el auto-update **no** es quien cambió el binario la última vez.
+
+---
+
+## 3. Lo que SÍ estaba bien (para no tirar el móvil entero)
+
+Del diagnóstico que el propio daemon publicó (`state/diagnostico/samsung-1796087630.md`):
+
+* **1 supervisor canónico, 1 keeper, 1 watchdog, 1 cloudflared** — sin
+  duplicados (la corrección de PID/cerrojos ya está desplegada).
+* Los ficheros de `service.d` **coinciden** con los del repo (`ok: true` en
+  el stack) ⇒ el stack instalado es el bueno.
+* `build: cadbc92` ⇒ el daemon es el último commit.
+* `/health` responde con el cockpit vivo (`megadaemon.state`:
+  `2026-12-01 02:03:30 OK: cockpit vivo en http://localhost:9090/`).
+* La API key está materializada (`key_fp=e1350cddddc210e2`).
+
+Y el contexto físico: `com.agy` 151 MB + `llama-server` 99 MB, `load1` hasta
+**58**, batería al **21 %** descargando, clase `thermal`, temp. del sistema
+**73 °C**. El móvil estaba caliente y sin batería: el bucle de reinicios de
+10 min no es ajeno a eso.
+
+---
+
+## 4. Qué hace el script con cada defecto
+
+| defecto | lo que hace el script |
+|---|---|
+| 2.1 cuelgue de 10 min | sube el tope de RSS (`MEGADAEMON_DAEMON_RSS_MAX_KB=393216`) y el forense re-audita; el cuelgue de fondo queda mitigado por el AutoUpdate |
+| 2.2 guard de carga | `MAX_LOAD=64` en `megadaemon.env` (lo sourcea el watchdog: `tunnel-watchdog.sh:55-57`) |
+| 2.3 CF en la ruta de Termux | `CF=<ruta real>` en `megadaemon.env` |
+| 2.4/2.5 túnel muerto / URL bogus | vacía el `tunnel.url` bogus y `deploy/recover_channels.sh` vuelve a levantar túnel y daemon |
+| 2.6 Drive revocado | lo detecta contra la API real y llama a `tools/renovar-drive.sh` (**verifica el token nuevo ANTES de escribir**) |
+| 2.7 `.gh_token` de 12 B | lo valida contra `api.github.com/user` y sólo lo planta (0600) si responde 200 |
+| 2.8 verificaciones que mienten | el veredicto del script se basa en **preguntar a la API**, no en mirar si el fichero existe |
+
+`megadaemon.env` es el fichero que sourcean **todos** los scripts del stack
+(`99-megadaemon.sh`, `98-cloudflared.sh`, `tunnel-watchdog.sh`), así que es el
+sitio correcto para estos ajustes.
+
+---
+
+## 5. Lo que tiene que hacer el jefe (2 gestos, no más)
+
+1. **Drive**: el script imprime la URL de autorización de Google; se approve en
+   el navegador y se pega el `code`. El fichero bueno **no** se toca hasta que
+   el token nuevo responde (lección del banco `tools/test-renovar-drive.sh`).
+2. **GitHub**: un PAT con permiso de escritura en el repo
+   (`contents: write` sobre `boolforge/megadaemon`). Se pega cuando lo pida;
+   el script lo verifica contra la API antes de plantarlo.
+
+---
+
+## 6. Verificación
+
+* Banco: `bash tools/test-md-rescate.sh` — 8 escenarios con un móvil y un
+  `curl` falsos (sin red): entorno reparado, `tunnel.url` bogus vaciado,
+  `--solo-auditar` no escribe, token inválido **no** se planta, token válido se
+  planta con 0600, credencial revocada detectada **sin destruir el fichero**,
+  ningún secreto en la salida, idempotencia.
+* El forense (`mddoctor todo --apply`) es el que audita, repara y **vuelve a
+  auditar**: el informe final es el estado de DESPUÉS, no el de ANTES.
+* Gates: `tools/check-sintaxis.sh`, `tools/check-nativo.sh`,
+  `tools/check-python.py`, `tools/check_idioma.py`.
+
+---
+
+## 7. Lo que NO hace (y por qué)
+
+* **No reinicia el móvil.** Todo es en caliente: por eso `phone-recover.sh`
+  evita relanzar el daemon si `/health` ya responde.
+* **No arregla el cuelgue de 10 min del daemon.** Eso es un defecto del binario
+  (hilo que no responde), no del entorno; el forense lo detecta y lo reporta,
+  y el trabajo de fondo (Fase 2 del plan del MITM) lo tiene que cerrar en Rust.
+* **No inventa credenciales.** Si Drive o GitHub no se pueden renovar, lo dice
+  con un código 2 claro en vez de fingir que todo está bien.

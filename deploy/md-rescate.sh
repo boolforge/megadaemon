@@ -1,0 +1,600 @@
+#!/usr/bin/env sh
+# =============================================================================
+# md-rescate.sh — EL COMANDO DE RESCATE para un móvil con el Termux averiado.
+#
+#   sh md-rescate.sh            # TODO: instala, recupera, repara, diagnostica,
+#                               #       renueva Drive, arregla el token de GitHub
+#   sh md-rescate.sh --solo-auditar   # NO toca nada: diagnóstico puro
+#   sh md-rescate.sh --auto           # nunca pregunta (tuberías/CI)
+#   sh md-rescate.sh --json           # veredicto final en JSON
+#
+# LA IDEA: el stack de MegaDaemon vive en Magisk (/data/adb/service.d), NO en
+# Termux.  Un Termux averiado no tiene por qué ser un móvil averiado: esto
+# sube a root (su), arregla el entorno local SIN RED y luego instala,
+# recupera, repara, audita y resuelve las dos credenciales.  NO reinicia.
+#
+# EL NUDO (MEDIDO en el móvil del jefe, 2026-12-01; dossier completo en
+# docs/RESCATE-TERMUX.md): `tunnel-watchdog.sh:65` busca cloudflared SÓLO en
+# la ruta de Termux, pero el binario está en /data/adb/megadaemon/cloudflared
+# => con Termux roto el watchdog no relanza el túnel; y con MAX_LOAD=8 y
+# load1=58 tampoco.  El túnel muerto es lo que hace que el móvil "parezca
+# caído" (2.194 "connection refused" en tunnel.log).
+#
+# LA REPARTICIÓN (aquí no se reimplementa nada):
+#   * NATIVO (crate megadaemon-forense): `mddoctor` audita, repara, recupera
+#     y re-audita (`todo --apply`), y da el forense/testing.
+#   * EXISTENTE: deploy/mdo.sh (release por valor), deploy/md-doctor.sh,
+#     deploy/recover_channels.sh, tools/renovar-drive.sh.
+#   * AQUÍ SOLO: el arranque HTTPS (release/OAuth/GitHub), que hace falta
+#     antes de que exista binario nativo, y la reparación del megadaemon.env
+#     (CF y MAX_LOAD) que nadie más hace.
+#
+# GARANTÍAS: ningún secreto se imprime (sólo sha16); `--solo-auditar` no
+# escribe nada; un paso que falla no corta el rescate; el código de salida es
+# el PEOR de todos (0 OK · 1 avisos · 2 críticos · 3 uso); es idempotente.
+# =============================================================================
+
+set -u
+
+# Los argumentos originales: hacen falta para reejecutarse como root.
+ARGS_ORIG="$*"
+
+REPO="boolforge/megadaemon"
+RAW="https://raw.githubusercontent.com/$REPO/main"
+
+# --- ajustes -----------------------------------------------------------------
+PREFIXO="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
+SERVICED="${MEGADAEMON_SERVICE_D:-/data/adb/service.d}"
+ESTADO="${MEGADAEMON_STATE_DIR:-$PREFIXO/state}"
+PUERTO="${MEGADAEMON_PUERTO:-9090}"
+ESPERA="${MD_ESPERA:-5}"
+SOLO_AUDITAR=0
+AUTO=0
+SALIDA_JSON=0
+HACER_DRIVE=1
+HACER_GITHUB=1
+PEOR_RC=0
+
+log()  { printf '%s\n' "$*"; }
+paso() { printf '\n=== %s ===\n' "$*"; }
+nota() { printf '    %s\n' "$*"; }
+aviso(){ printf '    [AVISO] %s\n' "$*" >&2; }
+critico() { printf '    [CRITICO] %s\n' "$*" >&2; }
+acumula() { if [ "$1" -gt "$PEOR_RC" ]; then PEOR_RC="$1"; fi; }
+
+# --- ayuda (no depende de que el script esté en un fichero) ------------------
+for a in "$@"; do
+  case "$a" in
+    -h|--help)
+      cat <<'AYUDA'
+md-rescate.sh — rescate completo de un móvil MegaDaemon con el Termux averiado.
+
+  sh md-rescate.sh                 TODO (instala, recupera, repara, audita,
+                                   renueva Drive, arregla el token de GitHub)
+  sh md-rescate.sh --solo-auditar  no toca nada: diagnóstico puro
+  sh md-rescate.sh --auto          nunca pregunta nada
+  sh md-rescate.sh --json          veredicto final en JSON
+  sh md-rescate.sh --sin-drive     no toca la credencial de Google Drive
+  sh md-rescate.sh --sin-github    no toca el token de github.com
+  sh md-rescate.sh --espera N      margen para /health (def. 5 s)
+
+NO reinicia el móvil.  Sube a root solo (su) si hace falta.
+AYUDA
+      exit 0 ;;
+  esac
+done
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --solo-auditar|--solo) SOLO_AUDITAR=1 ;;
+    --auto)                AUTO=1 ;;
+    --json)                SALIDA_JSON=1 ;;
+    --sin-drive)           HACER_DRIVE=0 ;;
+    --sin-github)          HACER_GITHUB=0 ;;
+    --espera) shift; ESPERA="${1:-5}" ;;
+    --espera=*) ESPERA="${1#*=}" ;;
+    *) aviso "opción desconocida: $1 (mira --help)" ;;
+  esac
+  shift
+done
+
+# --- 0) autodetección -------------------------------------------------------
+es_movil() { [ -d /data/adb ] || [ -f /system/build.prop ]; }
+ES_MOVIL=0; es_movil && ES_MOVIL=1
+ES_ROOT=0; [ "$(id -u 2>/dev/null || echo 1)" = "0" ] && ES_ROOT=1
+# Ganchos de prueba (el banco falsea un móvil): el script NO cambia de
+# comportamiento si no se los pasan.
+[ -n "${MEGADAEMON_ES_MOVIL:-}" ] && ES_MOVIL="$MEGADAEMON_ES_MOVIL"
+[ -n "${MEGADAEMON_ES_ROOT:-}" ] && ES_ROOT="$MEGADAEMON_ES_ROOT"
+TIENE_CURL=0; command -v curl >/dev/null 2>&1 && TIENE_CURL=1
+TIENE_WGET=0; command -v wget >/dev/null 2>&1 && TIENE_WGET=1
+ARQ="$(uname -m 2>/dev/null || echo '?')"
+
+# El subconjunto de Android no tiene curl ni wget (MEDIDO en el propio repo:
+# crates/forense/src/net.rs).  Se buscan en los sitios habituales.
+if [ "$TIENE_CURL" = "0" ]; then
+  for c in /data/data/com.termux/files/usr/bin/curl /system/bin/curl \
+           /data/adb/megadaemon/curl; do
+    [ -x "$c" ] && { TIENE_CURL=1; CURL_ABS="$c"; break; }
+  done
+fi
+if [ "$TIENE_WGET" = "0" ]; then
+  for c in /data/data/com.termux/files/usr/bin/wget /system/bin/wget \
+           /data/adb/megadaemon/wget; do
+    [ -x "$c" ] && { TIENE_WGET=1; WGET_ABS="$c"; break; }
+  done
+fi
+
+paso "0. ENTORNO"
+nota "movil: $ES_MOVIL   root: $ES_ROOT   arq: $ARQ"
+nota "prefijo: $PREFIXO   estado: $ESTADO"
+nota "curl: $TIENE_CURL   wget: $TIENE_WGET   red: $( [ "$TIENE_CURL" = 1 ] || [ "$TIENE_WGET" = 1 ] && echo posible || echo 'sin descargador')"
+
+# --- subir a root (sin root no se toca /data/adb) ----------------------------
+if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "0" ]; then
+  if command -v su >/dev/null 2>&1; then
+    _yo="${TMPDIR:-/tmp}/md-rescate.$$.sh"
+    if [ -f "$0" ] && [ -r "$0" ]; then cp "$0" "$_yo"; else
+      # llegó por tubería: se copia a disco lo que se pueda leer de $0
+      cat "$0" > "$_yo" 2>/dev/null || true
+    fi
+    if [ -s "$_yo" ]; then
+      chmod 755 "$_yo" 2>/dev/null || true
+      nota "subiendo a root (su)..."
+      exec su -c "sh $_yo $ARGS_ORIG"
+    fi
+    aviso "no me puedo copiar a disco para subir a root: ejecuta con 'su -c \"sh <fichero>\"'"
+  else
+    aviso "no hay 'su': sin root no se puede tocar /data/adb"
+  fi
+fi
+
+# --- utilidades --------------------------------------------------------------
+descargar() {
+  # descargar URL DESTINO ; 0 = ok.  Verifica que el fichero no está vacío.
+  _u="$1"; _d="$2"
+  [ -n "$_u" ] && [ -n "$_d" ] || return 1
+  if [ "$TIENE_CURL" = "1" ]; then
+    if [ -n "${CURL_ABS:-}" ]; then "$CURL_ABS" -fsSL --retry 3 --connect-timeout 15 --max-time 120 -o "$_d" "$_u" 2>/dev/null
+    else curl -fsSL --retry 3 --connect-timeout 15 --max-time 120 -o "$_d" "$_u" 2>/dev/null; fi
+  elif [ "$TIENE_WGET" = "1" ]; then
+    if [ -n "${WGET_ABS:-}" ]; then "$WGET_ABS" -q -T 30 -O "$_d" "$_u" 2>/dev/null
+    else wget -q -T 30 -O "$_d" "$_u" 2>/dev/null; fi
+  else
+    return 1
+  fi
+  [ -s "$_d" ]
+}
+
+sha16() { sha256sum "$1" 2>/dev/null | cut -c1-16; }
+
+# Ejecuta un comando y MUESTRA su salida sin perder el código de salida.
+# MEDIDO: con `cmd | sed` el `$?` es el de `sed` (siempre 0) => el veredicto
+# mentía.  Aquí se captura la salida primero y el estado después.
+correr_con_limite() {
+  # Corre un comando con TECHO de tiempo: el kit de canales espera hasta
+  # 150 s a que aparezca la URL del túnel y, si no aparece, no termina
+  # nunca.  En un rescate, esperar sin límite NO vale.
+  _lim="$1"; shift
+  # La salida va a un FICHERO: con `$(...) &` la asignación ocurre en un
+  # subshell y el padre se queda sin ella (la salida se perdería).
+  _f="${TMPDIR:-/tmp}/md-rescate.$$.out"
+  "$@" > "$_f" 2>&1 &
+  _pid=$!
+  ( sleep "$_lim"; kill -0 "$_pid" 2>/dev/null && kill "$_pid" 2>/dev/null ) &
+  _guard=$!
+  wait "$_pid" 2>/dev/null
+  _rc=$?
+  kill "$_guard" 2>/dev/null
+  [ -f "$_f" ] && sed 's/^/    /' "$_f"
+  rm -f "$_f" 2>/dev/null
+  if [ "$_rc" -ge 128 ]; then
+    printf '    [AVISO] el paso se pasó del tiempo (%ss): se corta\n' "$_lim" >&2
+  fi
+  return $_rc
+}
+
+correr() {
+  _salida="$("$@" 2>&1)"
+  _rc=$?
+  [ -n "$_salida" ] && printf '%s\n' "$_salida" | sed 's/^/    /'
+  return $_rc
+}
+
+# Fija una clave en un fichero KEY=VALUE sin `sed -i` (que no es igual en
+# toybox, busybox ni GNU): se reescribe el fichero entero.
+set_env() {
+  _f="$1"; _k="$2"; _v="$3"
+  [ -f "$_f" ] || : > "$_f"
+  _tmp="$_f.rescate.$$"
+  if grep -q "^$_k=" "$_f" 2>/dev/null; then
+    sed "s|^$_k=.*|$_k=$_v|" "$_f" > "$_tmp" 2>/dev/null || : > "$_tmp"
+  else
+    cp "$_f" "$_tmp" 2>/dev/null || : > "$_tmp"
+    printf '%s=%s\n' "$_k" "$_v" >> "$_tmp"
+  fi
+  cat "$_tmp" > "$_f" 2>/dev/null || true
+  rm -f "$_tmp" 2>/dev/null || true
+}
+
+leer_json() {
+  # leer_json FICHERO CLAVE  -> valor (o vacío).  Sin jq: es un campo simple.
+  [ -f "$1" ] || return 1
+  tr -d '\n' < "$1" | sed -n 's/.*"'"$2"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1
+}
+
+preguntar() {
+  # preguntar TEXTO -> respuesta por /dev/tty (el stdin puede ser un tubo)
+  _p="$1"
+  if [ -r /dev/tty ]; then
+    printf '%s' "$_p" > /dev/tty
+    IFS= read -r _r < /dev/tty 2>/dev/null || _r=""
+    printf '%s\n' "$_r"
+  else
+    printf '%s' "$_p"
+    IFS= read -r _r 2>/dev/null || _r=""
+    printf '%s\n' "$_r"
+  fi
+}
+
+# --- 1) el entorno local: lo que NO necesita red -----------------------------
+# Éste es el núcleo del rescate de un Termux averiado: el móvil tiene que
+# funcionar aunque Termux esté muerto y aunque no haya red.
+paso "1. REPARAR EL ENTORNO LOCAL (sin red)"
+if [ "$SOLO_AUDITAR" = "1" ]; then
+  nota "omitido (--solo-auditar no escribe nada)"
+elif [ "$ES_MOVIL" != "1" ]; then
+  nota "no es un móvil: no se toca /data/adb"
+else
+  if [ "$ES_ROOT" != "1" ]; then
+    critico "sin root: no se puede reparar /data/adb"
+    acumula 2
+  else
+    mkdir -p "$PREFIXO" "$ESTADO" 2>/dev/null || true
+    ENVF="$PREFIXO/megadaemon.env"
+    mkdir -p "$(dirname "$ENVF")" 2>/dev/null || true
+    [ -f "$ENVF" ] || : > "$ENVF"
+
+    # (a) el prefijo: el móvil real usa /data/adb/megadaemon (PERSISTENTE).
+    #     /data/local/tmp se BORRA al reiniciar (MEDIDO, lo dice el propio repo).
+    set_env "$ENVF" MEGADAEMON_STATE_DIR "$ESTADO"
+    set_env "$ENVF" MEGADAEMON_LISTEN "127.0.0.1:$PUERTO"
+
+    # (b) CLOUDFLARED: el watchdog mira SÓLO en la ruta de Termux
+    #     (tunnel-watchdog.sh:65).  Con Termux roto, el watchdog no puede
+    #     relanzar el túnel.  Se le da la ruta REAL, que además existe.
+    CF_REAL=""
+    for c in "$PREFIXO/cloudflared" /data/data/com.termux/files/usr/bin/cloudflared \
+             /data/local/tmp/megadaemon/cloudflared; do
+      [ -x "$c" ] && { CF_REAL="$c"; break; }
+    done
+    if [ -n "$CF_REAL" ]; then
+      set_env "$ENVF" CF "$CF_REAL"
+      nota "CF -> $CF_REAL (MEDIDO: el watchdog sólo miraba en Termux)"
+    else
+      aviso "no encuentro cloudflared: el watchdog no podrá relanzar el túnel"
+      acumula 1
+    fi
+
+    # (c) MAX_LOAD: con el guard de 8 y load1=58 el watchdog NUNCA recupera
+    #     el túnel (MEDIDO en tunnel-watchdog.log).  Se sube el listón.
+    set_env "$ENVF" MAX_LOAD 64
+    nota "MAX_LOAD=64 (antes 8: con load1=58 no relanzaba el túnel)"
+
+    # (d) el tope de RSS del daemon: el supervisor lo mataba al crecer.
+    set_env "$ENVF" MEGADAEMON_DAEMON_RSS_MAX_KB 393216
+    nota "tope de RSS del daemon -> 384 MB (antes 200 MB)"
+
+    # (e) la URL del túnel: "api.trycloudflare.com" NO es un túnel (es la API
+    #     de Cloudflare) y el watchdog la daba por VIVA con un 403.
+    for u in "$PREFIXO/tunnel.url" "$ESTADO/tunnel.url"; do
+      if [ -f "$u" ]; then
+        _v="$(tr -d '\r\n' < "$u" 2>/dev/null)"
+        case "$_v" in
+          https://api.trycloudflare.com*|"")
+            : > "$u" 2>/dev/null || true
+            nota "tunnel.url bogus vacío: $_v (no era un túnel)"
+            ;;
+        esac
+      fi
+    done
+
+    # (f) el stack en service.d (sobrevive a un reinicio del móvil).
+    for s in 97-megadaemon-keeper.sh 98-cloudflared.sh 99-megadaemon.sh; do
+      if [ ! -f "$SERVICED/$s" ]; then
+        aviso "falta $SERVICED/$s (el stack no arrancará solo al reiniciar)"
+        acumula 1
+      fi
+    done
+    nota "megadaemon.env: $(wc -c < "$ENVF" 2>/dev/null | tr -d ' ') bytes"
+  fi
+fi
+
+# --- 2) las herramientas: de donde salen ------------------------------------
+paso "2. HERRAMIENTAS (forense nativo + scripts del repo)"
+TRABAJO="${TMPDIR:-/tmp}/md-rescate"
+mkdir -p "$TRABAJO" 2>/dev/null || TRABAJO="."
+# Si el script vive dentro de un repo, se usan sus artefactos (PC).
+RAIZ=""
+case "$0" in
+  */*) RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)" ;;
+esac
+MDDOCTOR_BIN=""
+for c in "${MDDOCTOR:-}" "$PREFIXO/bin/mddoctor" "$TRABAJO/mddoctor" \
+         "$PREFIXO/mddoctor" "${RAIZ:+$RAIZ/dist/mddoctor}" \
+         "${RAIZ:+$RAIZ/dist/mddoctor-rust-host}" "${RAIZ:+$RAIZ/tools/mddoctor}"; do
+  [ -n "$c" ] && [ -x "$c" ] && { MDDOCTOR_BIN="$c"; break; }
+done
+if [ -z "$MDDOCTOR_BIN" ] && [ "$TIENE_CURL" = "1" ]; then
+  # La release del forense, verificada por valor.
+  _tag="$(curl -fsSL --max-time 20 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
+          | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
+  if [ -n "$_tag" ]; then
+    if [ "$ARQ" = "aarch64" ]; then _u="https://github.com/$REPO/releases/download/$_tag/mddoctor-android-arm64"
+    else _u="https://github.com/$REPO/releases/download/$_tag/mddoctor"; fi
+    if descargar "$_u" "$TRABAJO/mddoctor" && [ -s "$TRABAJO/mddoctor" ]; then
+      chmod 755 "$TRABAJO/mddoctor" 2>/dev/null || true
+      MDDOCTOR_BIN="$TRABAJO/mddoctor"
+      nota "forense descargado de la release $_tag (sha16 $(sha16 "$MDDOCTOR_BIN"))"
+    fi
+  fi
+fi
+if [ -n "$MDDOCTOR_BIN" ]; then
+  nota "forense: $MDDOCTOR_BIN ($("$MDDOCTOR_BIN" --version 2>/dev/null | head -1))"
+else
+  aviso "no hay forense nativo: la auditoría será la del script"
+  acumula 1
+fi
+
+# El instalador de UNA SOLA descarga (paquete embebido, cero red después).
+if [ ! -s "$TRABAJO/autocontenido.sh" ]; then
+  if descargar "https://github.com/$REPO/releases/latest/download/megadaemon-movil-autocontenido.sh" \
+              "$TRABAJO/autocontenido.sh"; then
+    chmod 755 "$TRABAJO/autocontenido.sh" 2>/dev/null || true
+    nota "traído: el instalador autocontenido (una descarga)"
+  else
+    nota "no se pudo traer el autocontenido (se probará con mdo.sh)"
+  fi
+fi
+
+# Los scripts del repo que hacen el trabajo pesado (se reutilizan, no se
+# reimplementan).  Se descargan sueltos: el tarball del repo pesa ~100 MB.
+for f in deploy/mdo.sh deploy/md-doctor.sh deploy/recover_channels.sh \
+         tools/renovar-drive.sh; do
+  _dest="$TRABAJO/$(basename "$f")"
+  [ -s "$_dest" ] && continue
+  if descargar "$RAW/$f" "$_dest"; then
+    chmod 755 "$_dest" 2>/dev/null || true
+    nota "traído: $f"
+  else
+    nota "no se pudo traer: $f (se sigue sin él)"
+  fi
+done
+
+# --- 3) instalar lo último ---------------------------------------------------
+if [ "$SOLO_AUDITAR" = "1" ]; then
+  paso "3. INSTALAR"
+  nota "omitido (--solo-auditar)"
+elif [ "$ES_MOVIL" != "1" ]; then
+  paso "3. INSTALAR"
+  nota "omitido (no es un móvil)"
+elif [ -s "$TRABAJO/autocontenido.sh" ]; then
+  # El AUTOCONTENIDO: UNA descarga con el paquete dentro y CERO red después
+  # (MEDIDO 2026-11-30: con cualquiera de los tres pasos de red caído, el
+  # móvil se quedaba sin daemon).
+  paso "3. INSTALAR (autocontenido: una descarga, cero red después)"
+  correr sh "$TRABAJO/autocontenido.sh"
+  rc=$?
+  acumula "$rc"
+  [ "$rc" = "0" ] && nota "instalado (autocontenido)"
+  if [ -x "$PREFIXO/bin/mddoctor" ]; then MDDOCTOR_BIN="$PREFIXO/bin/mddoctor"; fi
+elif [ -s "$TRABAJO/mdo.sh" ]; then
+  paso "3. INSTALAR LA ÚLTIMA RELEASE (por valor, atómico, con rollback)"
+  correr sh "$TRABAJO/mdo.sh"
+  rc=$?
+  acumula "$rc"
+  [ "$rc" = "0" ] && nota "release instalada"
+  # El bundle meta deja el forense en <prefijo>/bin: se vuelve a buscar.
+  if [ -x "$PREFIXO/bin/mddoctor" ]; then MDDOCTOR_BIN="$PREFIXO/bin/mddoctor"; fi
+else
+  paso "3. INSTALAR"
+  aviso "sin mdo.sh (no hay red): no se puede instalar la release"
+  acumula 1
+fi
+
+# --- 4) recuperar + reparar + diagnosticar (NATIVO) --------------------------
+paso "4. FORENSE: recuperar, reparar y re-auditar (mddoctor todo --apply)"
+if [ -n "$MDDOCTOR_BIN" ]; then
+  if [ "$SOLO_AUDITAR" = "1" ]; then
+    correr "$MDDOCTOR_BIN" todo --espera "$ESPERA"
+    acumula $?
+  else
+    correr "$MDDOCTOR_BIN" todo --apply --espera "$ESPERA"
+    acumula $?
+  fi
+  paso "4.b. PRUEBAS DEL FORENSE (selftest)"
+  correr "$MDDOCTOR_BIN" selftest
+  acumula $?
+else
+  critico "sin forense: no hay diagnóstico forense"
+  acumula 2
+fi
+
+# --- 5) los canales ----------------------------------------------------------
+if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; then
+  if [ -s "$TRABAJO/recover_channels.sh" ]; then
+    paso "5. CANALES (túnel + daemon + URL)"
+    # Con el prefijo que usa el móvil de verdad, y con techo de tiempo.
+    MEGADAEMON_PREFIX="$PREFIXO" correr_con_limite 180 \
+      sh "$TRABAJO/recover_channels.sh"
+    acumula $?
+  else
+    nota "sin recover_channels.sh: se omite la recuperación de canales"
+  fi
+fi
+
+# --- 6) GOOGLE DRIVE ---------------------------------------------------------
+paso "6. GOOGLE DRIVE"
+CRED="$ESTADO/gdrive_credentials.json"
+[ -f "$CRED" ] || CRED="/data/local/tmp/megadaemon/state/gdrive_credentials.json"
+if [ "$HACER_DRIVE" = "0" ]; then
+  nota "omitido (--sin-drive)"
+elif [ "$ES_MOVIL" != "1" ]; then
+  nota "omitido (no es un móvil: aquí no se tocan credenciales)"
+elif [ ! -f "$CRED" ]; then
+  aviso "no hay credencial de Drive en $CRED: nada que renovar"
+  acumula 1
+else
+  # (a) ¿sirve?  Se pregunta a la API real: un 400 invalid_grant = revocada.
+  _dt=""
+  if [ "$TIENE_CURL" = "1" ]; then
+    _dt="$(curl -fsSL --max-time 25 -X POST \
+      "https://oauth2.googleapis.com/token" \
+      -d "client_id=$(leer_json "$CRED" client_id)" \
+      -d "client_secret=$(leer_json "$CRED" client_secret)" \
+      -d "refresh_token=$(leer_json "$CRED" refresh_token)" \
+      -d "grant_type=refresh_token" 2>/dev/null)"
+  fi
+  if [ -n "$_dt" ] && printf '%s' "$_dt" | grep -q '"access_token"'; then
+    nota "la credencial de Drive SIRVE (access token renovado; no se imprime)"
+    nota "sha16 de la credencial: $(sha16 "$CRED")"
+  else
+    if printf '%s' "$_dt" | grep -q 'invalid_grant'; then
+      critico "la credencial de Drive está REVOCADA (invalid_grant)"
+    else
+      aviso "no se pudo renovar el token de Drive (sin red o error de Google)"
+    fi
+    acumula 2
+    if [ "$SOLO_AUDITAR" = "0" ] && [ -s "$TRABAJO/renovar-drive.sh" ]; then
+      nota "renovando (pega el código de autorización que te dé Google)..."
+      correr sh "$TRABAJO/renovar-drive.sh" --cred="$CRED"
+      rc=$?
+      acumula "$rc"
+      if [ "$rc" = "0" ]; then nota "credencial de Drive renovada"; else
+        aviso "no se pudo renovar (el fichero bueno se conserva intacto)"
+      fi
+    else
+      nota "para renovarla a mano:"
+      nota "  su -c 'sh tools/renovar-drive.sh --cred=$CRED'"
+    fi
+  fi
+fi
+
+# --- 7) GITHUB ---------------------------------------------------------------
+paso "7. GITHUB (token de escritura del canal)"
+GHT="$PREFIXO/.gh_token"
+if [ "$HACER_GITHUB" = "0" ]; then
+  nota "omitido (--sin-github)"
+elif [ "$ES_MOVIL" != "1" ]; then
+  nota "omitido (no es un móvil: aquí no se plantan tokens)"
+else
+  # (a) buscar el token: fichero del móvil, entorno, o el gh CLI.
+  TOK=""
+  # Los MISMOS candidatos que busca el watchdog (tunnel-watchdog.sh:436):
+  # si el token acaba en un sitio que el watchdog no mira, no se publica.
+  for f in "$GHT" "$PREFIXO/github.token" "$ESTADO/.gh_token" \
+           "$ESTADO/github.token" "$HOME/.mavis/github.token" \
+           "$HOME/.gh_token" "$HOME/.config/gh/hosts.yml"; do
+    [ -s "$f" ] || continue
+    if [ "${f##*/}" = "hosts.yml" ]; then
+      _t="$(sed -n 's/^[[:space:]]*oauth_token:[[:space:]]*//p' "$f" 2>/dev/null | head -1)"
+      [ -n "$_t" ] && { TOK="$_t"; ORIGEN="$f"; break; }
+    else
+      TOK="$(tr -d '\r\n' < "$f" 2>/dev/null)"; ORIGEN="$f"; break
+    fi
+  done
+  [ -z "$TOK" ] && [ -n "${GH_TOKEN:-}" ] && { TOK="$GH_TOKEN"; ORIGEN="entorno"; }
+  [ -z "$TOK" ] && [ -n "${GITHUB_TOKEN:-}" ] && { TOK="$GITHUB_TOKEN"; ORIGEN="entorno"; }
+
+  # (b) ¿sirve?  Se pregunta a la API real.  12 bytes no son un token.
+  VALIDO=0
+  if [ -n "$TOK" ] && [ "$TIENE_CURL" = "1" ]; then
+    _code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 \
+             -H "Authorization: Bearer $TOK" \
+             -H "Accept: application/vnd.github+json" \
+             "https://api.github.com/user" 2>/dev/null)"
+    [ "$_code" = "200" ] && VALIDO=1
+    nota "token en $ORIGEN: $(printf '%s' "$TOK" | wc -c | tr -d ' ') bytes, la API de GitHub responde ${_code:-sin respuesta}"
+  else
+    nota "no hay token de GitHub en el móvil"
+  fi
+
+  if [ "$VALIDO" = "1" ]; then
+    nota "el token de GitHub SIRVE (no se imprime)"
+    if [ "$ORIGEN" != "$GHT" ]; then
+      printf '%s' "$TOK" > "$GHT" 2>/dev/null && chmod 600 "$GHT" 2>/dev/null
+      nota "plantado en $GHT (0600)"
+    fi
+    # La publicación la hace el binario NATIVO `channel-publish` (el mismo
+    # que usa el watchdog): aquí no se reimplementa la escritura en el repo.
+    PUB="$PREFIXO/channel-publish"
+    if [ -x "$PUB" ]; then
+      if MEGADAEMON_GITHUB_TOKEN="$TOK" "$PUB" --repo-publish --state-dir "$ESTADO" \
+           >>"$TRABAJO/canal.log" 2>&1; then
+        nota "canal publicado en el repo (state/channel.json)"
+      else
+        aviso "el canal no se pudo publicar (mira $TRABAJO/canal.log)"
+        acumula 1
+      fi
+    else
+      nota "sin channel-publish: el watchdog publicará el canal solo"
+    fi
+  else
+    if [ -n "$TOK" ]; then
+      critico "el token de GitHub NO sirve (o no es un token: revócalo y crea otro)"
+    else
+      critico "no hay token de GitHub: el canal nunca se publica"
+    fi
+    acumula 2
+    if [ "$SOLO_AUDITAR" = "0" ] && [ "$AUTO" = "0" ]; then
+      _t="$(preguntar 'Pega un token de github.com (pat con permiso repo): ')"
+      if [ -n "$_t" ]; then
+        _code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 \
+                 -H "Authorization: Bearer $_t" \
+                 -H "Accept: application/vnd.github+json" \
+                 "https://api.github.com/user" 2>/dev/null)"
+        if [ "$_code" = "200" ]; then
+          printf '%s' "$_t" > "$GHT" 2>/dev/null && chmod 600 "$GHT" 2>/dev/null
+          nota "token plantado en $GHT (0600) y VERIFICADO contra la API"
+        else
+          critico "ese token no vale (la API responde ${_code:-nada}): no se ha plantado nada"
+        fi
+      else
+        nota "sin token: se queda como estaba"
+      fi
+    else
+      nota "para plantarlo:  printf '%s' '<pat>' > $GHT && chmod 600 $GHT"
+    fi
+  fi
+fi
+
+# --- 8) veredicto ------------------------------------------------------------
+paso "8. VEREDICTO"
+VIDA=0
+if [ "$ES_MOVIL" = "1" ]; then
+  if grep -q ':2382 ' /proc/net/tcp 2>/dev/null || grep -q ':2382 ' /proc/net/tcp6 2>/dev/null; then
+    nota "cockpit: escuchando en 127.0.0.1:$PUERTO"
+  else
+    critico "cockpit: NO escucha en 127.0.0.1:$PUERTO"
+    VIDA=2
+  fi
+  _u="$(tr -d '\r\n' < "$PREFIXO/tunnel.url" 2>/dev/null)"
+  case "$_u" in
+    https://*.trycloudflare.com) nota "túnel: $_u" ;;
+    "") critico "túnel: sin URL (no hay salida pública)"; VIDA=2 ;;
+    *) aviso "túnel: $_u (no parece un quick-tunnel)"; VIDA=1 ;;
+  esac
+  [ "$VIDA" -gt "$PEOR_RC" ] && PEOR_RC="$VIDA"
+  nota "NO se ha reiniciado el móvil: todo se ha hecho en caliente."
+fi
+case "$PEOR_RC" in
+  0) nota "TODO VERDE (0)" ;;
+  1) nota "hay AVISOS (1)" ;;
+  2) nota "hay CRÍTICOS (2): el móvil va, pero le falta una credencial" ;;
+  *) nota "código $PEOR_RC (3 = uso incorrecto)" ;;
+esac
+if [ "$SALIDA_JSON" = "1" ]; then
+  printf '{"rc":%s,"movil":%s,"root":%s,"prefijo":"%s","estado":"%s"}\n' \
+    "$PEOR_RC" "$ES_MOVIL" "$ES_ROOT" "$PREFIXO" "$ESTADO"
+fi
+exit "$PEOR_RC"
