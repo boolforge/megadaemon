@@ -53,6 +53,44 @@ jobs:
           bash tools/check-nativo.sh
           python3 tools/check-python.py
           python3 tools/check-modulos.py rust-core/src
+      # MEASURED (2026-12-01): three PURE test banks (no cargo, no network, no
+      # phone) that were NOT in the CI: nobody ran them, so nobody saw their
+      # failures.  The bus bank (test_bus_orden.py) uncovered two REAL bugs in
+      # the control channel (everybody's letters were uploaded to Drive, and
+      # the merged ones were lost when `sincronizar()` returned) - and even
+      # gate 1) `exige_confirmacion` was executed by NOBODY.
+      - name: "test banks (no cargo, no network)"
+        run: |
+          python3 tools/test_lex_rust.py
+          python3 tools/test_yaml_lint.py
+          python3 tools/test_bus_orden.py
+      # MEASURED (2026-12-01): the texts the boss READS must be English.  The
+      # gate BLOCKS, and it is proven to have teeth: a gate that always
+      # passes is a broken gate (the `ui-chromium` job was green without
+      # validating anything - the same mistake, not repeated).
+      - name: "language gate (the UI texts, in English)"
+        run: |
+          python3 tools/check-textos-ui.py
+          printf '<div><p>Guardar las credenciales</p></div>' > "$RUNNER_TEMP/neg.html"
+          if python3 tools/check-textos-ui.py --fichero "$RUNNER_TEMP/neg.html"; then
+            echo "ERROR: the language gate does NOT detect Spanish: it is useless"
+            exit 1
+          fi
+          python3 tools/check-textos-ui.py --informa | tail -3 \
+            | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+      # MEASURED (2026-12-01): the meters are NOT gates (they do not block),
+      # but their numbers say whether the repo is moving.  They are published
+      # in the job summary so nobody has to open the logs.
+      - name: "meters (do not block) - unsafe, unwrap and production risk"
+        continue-on-error: true
+        run: |
+          { echo "### Repo meters (this push)"; echo;
+            echo "| magnitude | value |"; echo "|---|---|";
+            bash tools/medir-unsafe.sh 2>/dev/null | grep -E "transmute|unwrap|unsafe" | head -6;
+            python3 tools/measure_prod_risk.py 2>/dev/null | head -14; } \
+            >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
+          bash tools/medir-unsafe.sh 2>/dev/null | grep -E "transmute|unwrap" | head -4
+          python3 tools/measure_prod_risk.py 2>/dev/null | head -8
       # MEASURED (2026-11-28): un arnés de test que copiaba un módulo de la
       # librería (`#[path = "../src/x.rs"]`) rompía la compilación del
       # target de tests (dentro del arnés `crate::` es la raíz del arnés)
