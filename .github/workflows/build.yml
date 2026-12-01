@@ -544,6 +544,90 @@ jobs:
           retention-days: 30
 
   # ---------------------------------------------------------------------------
+  # UI (Chromium headless contra el daemon REAL)
+  # ---------------------------------------------------------------------------
+  # MEASURED 2026-12-01: the cockpit UI is ONE giant HTML file served EMBEDDED
+  # in the binary (and also from disk).  No `cargo test` compiles HTML: a
+  # duplicated `id`, a `data-goto` pointing at a view that does not exist or a
+  # JS error were only discovered ON THE PHONE, in front of the user.
+  #
+  # `tools/validar-ui.py` opens the UI in headless Chromium against the real
+  # daemon and checks: zero JS errors, zero duplicated ids, every `data-goto`
+  # resolvable, the five sections, every view reachable, and the phone view
+  # painted with the daemon's real data.
+  #
+  # It runs on the x86_64 artifact (the same code the phone runs, compiled for
+  # the host).  `needs: build-linux` waits for that binary instead of
+  # compiling it again here.
+  ui-chromium:
+    name: "UI (Chromium contra el daemon real)"
+    runs-on: ubuntu-latest
+    needs: [build-linux]
+    # MEASURED 2026-12-01: if the build fails there is no binary to validate.
+    # That must not become a SECOND red; the job runs anyway and says so.
+    if: always()
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Descargar el binario (x86_64)"
+        id: descarga
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: megadaemon-core-linux-x86_64
+          path: dist
+      - name: "Instalar Chromium (Playwright)"
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: "Levantar el daemon y validar la UI"
+        run: |
+          set -eu
+          BIN=dist/megadaemon-core-linux-x86_64
+          if [ ! -x "$BIN" ]; then
+            chmod +x "$BIN" 2>/dev/null || true
+          fi
+          if [ ! -x "$BIN" ]; then
+            echo "::warning::no hay binario x86_64 (el build fallo): la UI no se valida"
+            exit 0
+          fi
+          export MEGADAEMON_STATE_DIR=/tmp/mdstate
+          mkdir -p "$MEGADAEMON_STATE_DIR/web"
+          cp web/cockpit_v2.html web/webui_v2.css "$MEGADAEMON_STATE_DIR/web/"
+          "$BIN" cockpit 3999 > /tmp/daemon.log 2>&1 &
+          pid=$!
+          # Wait for the port to answer (the daemon is up when /v2 responds).
+          # MEASURED 2026-12-01: on a machine with the alias ports free the
+          # daemon answers in ~6 s; on a busy one it needs longer (it retries
+          # the alias ports 3000/3030/8080/8090/9090 first).
+          listo=0
+          i=0
+          while [ "$i" -lt 120 ]; do
+            if curl -fs -o /dev/null "http://127.0.0.1:3999/v2" 2>/dev/null; then listo=1; break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            i=$((i + 1))
+            sleep 1
+          done
+          if [ "$listo" -ne 1 ]; then
+            echo "::error::el daemon no respondio en /v2"
+            tail -40 /tmp/daemon.log || true
+            exit 1
+          fi
+          rc=0
+          python3 tools/validar-ui.py --state-dir "$MEGADAEMON_STATE_DIR" --out /tmp/ui-shots || rc=$?
+          kill "$pid" 2>/dev/null || true
+          echo "--- log del daemon (las 40 ultimas lineas) ---"
+          tail -40 /tmp/daemon.log || true
+          exit "$rc"
+      - name: "Subir las capturas de la UI"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots
+          path: /tmp/ui-shots/
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
   # PAYLOAD DE HOOKS (frida-gum) — ARM64 Android
   # ---------------------------------------------------------------------------
   # (El payload de frida-gum ya NO tiene build propio: se compila en el job
