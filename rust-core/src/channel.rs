@@ -368,6 +368,12 @@ pub fn public_payload(estado: &Value) -> Value {
         "quick": estado.get("quick").cloned().unwrap_or(Value::Null),
         "duckdns": estado.get("duckdns").cloned().unwrap_or(Value::Null),
         "canonical": canonical_efectiva(),
+        // MEDIDO (2026-12-01, móvil del jefe): el estado de las
+        // CREDENCIALES del nodo.  Antes la flota no tenía forma de saber
+        // que un móvil tenía la credencial de Drive REVOCADA (ni al revés):
+        // el canal sólo hablaba de URLs.  Aquí va el ESTADO (ok/expira),
+        // NUNCA el secreto.
+        "credenciales": estado.get("credenciales").cloned().unwrap_or(Value::Null),
         "ts": now_iso(),
     })
 }

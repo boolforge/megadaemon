@@ -24,7 +24,7 @@
 //! watchdog sólo lo llama cuando la URL ha cambiado de verdad.
 
 use megadaemon_core::channel;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::process::ExitCode;
 
 fn arg(name: &str) -> Option<String> {
@@ -80,6 +80,23 @@ fn main() -> ExitCode {
     let duckdns = arg("--duckdns").filter(|s| !s.trim().is_empty());
     let ip = arg("--ip").filter(|s| !s.trim().is_empty());
     let pids = arg("--pids").filter(|s| !s.trim().is_empty());
+
+    // ── Campos extra del canal: `--campo clave=<json>`.
+    //
+    // MEDIDO (2026-12-01, móvil del jefe): el canal es lo que leen los
+    // nodos, y no decía NADA de las credenciales del nodo: la flota no
+    // podía saber que un móvil tenía Drive REVOCADO (o al revés, que lo
+    // tenía).  Con esto se publica el ESTADO (nunca el secreto).
+    if let Some(campo) = arg("--campo") {
+        if let Some((k, v)) = campo.split_once('=') {
+            let k = k.trim();
+            if !k.is_empty() {
+                let valor: Value =
+                    serde_json::from_str(v).unwrap_or_else(|_| Value::String(v.to_string()));
+                let _ = channel::merge_channel_field(state_dir.as_deref(), k, valor);
+            }
+        }
+    }
 
     // ── Modo sondeo: stdout = el código HTTP (para el watchdog), stderr = detalle.
     //    El móvil no tiene curl: el sondeo lo hace este binario.

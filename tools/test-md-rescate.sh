@@ -46,7 +46,8 @@ export GH_MALO="GH_MALO_MARCADOR_1111111111"
 export GH_BUENO="GH_BUENO_MARCADOR_2222222222"
 export REFRESH_MALO="REFRESH_MALO_MARCADOR_3333333333"
 
-say() { res; printf '\n== %s ==\n' "$*"; }
+ESCENARIO=0
+say() { res; ESCENARIO=$((ESCENARIO + 1)); printf '\n== %s ==\n' "$*"; }
 ok()  { OK=$((OK + 1)); printf '  OK    %s\n' "$*"; }
 mal() { FALLO=$((FALLO + 1)); printf '  FALLO %s\n' "$*"; }
 res() { CASOS=$((CASOS + 1)); }
@@ -141,12 +142,20 @@ montar_movil() {
     "$LAB/phone" > "$LAB/phone/megadaemon.env"
 }
 
+# MEDIDO (2026-12-01): con `set -o pipefail`, `printf '%s' "$OUT" | grep -q X`
+# mata a `printf` con SIGPIPE en cuanto `grep -q` encuentra la coincidencia y
+# sale => el `if` ve un fallo y el banco dice FALLO con el texto AHÍ.  Con un
+# here-string no hay tubería y no hay SIGPIPE.
+
+# Variables de entorno extra para la siguiente pasada (se vacían después).
+ENV_EXTRA=""
+
 correr() {
   # correr [args...] -> salida en $OUT, código en $RC
   # El TMPDIR es propio del banco: si no, se pilla el /tmp de una ejecución
   # anterior (con sus ficheros ya bajados) y el banco mide otra cosa.
   mkdir -p "$LAB/tmp"
-  OUT="$(PATH="$LAB/bin:$PATH" \
+  OUT="$(env PATH="$LAB/bin:$PATH" \
     TMPDIR="$LAB/tmp" \
     MEGADAEMON_PREFIX="$LAB/phone" \
     MEGADAEMON_STATE_DIR="$LAB/phone/state" \
@@ -154,8 +163,15 @@ correr() {
     MEGADAEMON_ES_MOVIL=1 \
     MEGADAEMON_ES_ROOT=1 \
     MD_ESPERA=1 \
+    MD_ESPERA_ESTRATEGIA=0 \
+    ${ENV_EXTRA:-} \
     sh "$SCRIPT" "$@" 2>&1)"
   RC=$?
+  ENV_EXTRA=""
+  # La salida de la última pasada, para poder depurar un fallo sin
+  # instrumentar el banco entero.
+  printf '%s' "$OUT" > "$LAB/salida.txt"
+  printf '%s' "$OUT" > "$LAB/salida-$ESCENARIO.txt"
 }
 
 # ===========================================================================
@@ -223,7 +239,7 @@ if [ "$(cat "$LAB/phone/.gh_token" 2>/dev/null)" = "$GH_MALO" ]; then
 else
   mal "el token inválido cambió"
 fi
-if printf '%s' "$OUT" | grep -q 'NO sirve'; then
+if grep -q 'NO sirve' <<< "$OUT"; then
   ok "avisa de que el token no sirve"
 else
   mal "no avisó del token inválido"
@@ -259,7 +275,7 @@ cat > "$LAB/phone/state/gdrive_credentials.json" <<'CRED'
 CRED
 cp "$LAB/phone/state/gdrive_credentials.json" "$LAB/cred.antes"
 correr --auto --sin-github
-if printf '%s' "$OUT" | grep -q 'REVOCADA'; then
+if grep -q 'REVOCADA' <<< "$OUT"; then
   ok "detectada la credencial revocada (invalid_grant)"
 else
   mal "no detectó la credencial revocada"
@@ -281,7 +297,7 @@ if printf '%s' "$OUT" | grep -q "$GH_BUENO"; then
 else
   ok "el token de GitHub no aparece en la salida"
 fi
-if printf '%s' "$OUT" | grep -q 'REFRESH_MALO_MARCADOR'; then
+if grep -q 'REFRESH_MALO_MARCADOR' <<< "$OUT"; then
   mal "el refresh_token de Drive apareció en la salida"
 else
   ok "el refresh_token de Drive no aparece en la salida"
@@ -313,22 +329,25 @@ fi
 # ===========================================================================
 say "10. la escalada a root ocurre UNA vez (y no en bucle)"
 montar_movil
-OUT="$(PATH="$LAB/bin:$PATH" \
+OUT="$(env PATH="$LAB/bin:$PATH" \
   TMPDIR="$LAB/tmp" \
+  MD_BANCO_REPO="$MD_BANCO_REPO" \
   MEGADAEMON_PREFIX="$LAB/phone" \
   MEGADAEMON_STATE_DIR="$LAB/phone/state" \
   MEGADAEMON_SERVICE_D="$LAB/service.d" \
   MEGADAEMON_ES_MOVIL=1 \
   MEGADAEMON_ES_ROOT=0 \
   MD_ESPERA=1 \
+  MD_ESPERA_ESTRATEGIA=0 \
   sh "$SCRIPT" --auto --sin-drive --sin-github 2>&1)"
 RC=$?
-if printf '%s' "$OUT" | grep -q 'subiendo a root'; then
+printf '%s' "$OUT" > "$LAB/salida.txt"
+if grep -q 'subiendo a root' <<< "$OUT"; then
   ok "intenta subir a root con 'su'"
 else
   mal "no intentó subir a root"
 fi
-if printf '%s' "$OUT" | grep -q 'subiendo a root.*subiendo a root'; then
+if grep -q 'subiendo a root.*subiendo a root' <<< "$OUT"; then
   mal "se escaló más de una vez (bucle)"
 else
   ok "no hay bucle de escalada"
@@ -359,14 +378,14 @@ exit 0
 AUT
 chmod 755 "$LAB/repo/deploy/recover_channels.sh" "$LAB/repo/megadaemon-movil-autocontenido.sh"
 correr --auto --sin-drive --sin-github
-i3=$(printf '%s' "$OUT" | grep -n '=== 3. RECUPERAR' | head -1 | cut -d: -f1)
-i4=$(printf '%s' "$OUT" | grep -n '=== 4. INSTALAR' | head -1 | cut -d: -f1)
+i3=$(grep -n -m1 '=== 3. RECUPERAR' <<< "$OUT" | cut -d: -f1)
+i4=$(grep -n -m1 '=== 4. INSTALAR' <<< "$OUT" | cut -d: -f1)
 if [ -n "$i3" ] && [ -n "$i4" ] && [ "$i3" -lt "$i4" ]; then
   ok "la fase 3 (recuperar) va ANTES que la 4 (instalar)"
 else
   mal "orden de fases incorrecto (3 en '$i3', 4 en '$i4')"
 fi
-if printf '%s' "$OUT" | grep -q 'canal recuperado'; then
+if grep -q 'canal recuperado' <<< "$OUT"; then
   ok "la recuperación de canales se ejecutó de verdad"
 else
   mal "la recuperación de canales no se ejecutó"
@@ -390,20 +409,9 @@ COLGADO
 chmod 755 "$LAB/repo/deploy/recover_channels.sh"
 # El techo del paso se baja a 8 s (MD_TECHO_RECUPERAR) para que el banco no
 # tarde 4 minutos; en el móvil vale 240 s.
-OUT="$(PATH="$LAB/bin:$PATH" \
-  TMPDIR="$LAB/tmp" \
-  MD_BANCO_REPO="$MD_BANCO_REPO" \
-  MEGADAEMON_PREFIX="$LAB/phone" \
-  MEGADAEMON_STATE_DIR="$LAB/phone/state" \
-  MEGADAEMON_SERVICE_D="$LAB/service.d" \
-  MEGADAEMON_ES_MOVIL=1 \
-  MEGADAEMON_ES_ROOT=1 \
-  MD_ESPERA=1 \
-  MD_TECHO_RECUPERAR=8 \
-  MD_LATIDO=3 \
-  timeout 180 sh "$SCRIPT" --auto --sin-drive --sin-github 2>&1)"
-RC=$?
-if printf '%s' "$OUT" | grep -q 'linea uno del paso colgado'; then
+ENV_EXTRA="MD_TECHO_RECUPERAR=8 MD_LATIDO=3"
+correr --auto --sin-drive --sin-github
+if grep -q 'linea uno del paso colgado' <<< "$OUT"; then
   ok "la salida del paso colgado SALIÓ (en vivo: se ve aunque el paso acabe cortado)"
 else
   mal "la salida del paso colgado se perdió (bufferizada: el terminal queda mudo)"
@@ -413,15 +421,61 @@ if [ "$RC" != "124" ]; then
 else
   mal "el script se pasó de tiempo (lo colgó 'timeout'): el techo no cortó"
 fi
-if printf '%s' "$OUT" | grep -q 'se paso del tiempo'; then
+if grep -q 'se paso del tiempo' <<< "$OUT"; then
   ok "avisa de que el paso se pasó del tiempo"
 else
   mal "no avisa de que el paso se pasó del tiempo"
 fi
-if printf '%s' "$OUT" | grep -q 'sigue ('; then
+if grep -q 'sigue (' <<< "$OUT"; then
   ok "el latido aparece (el jefe ve que el paso sigue trabajando)"
 else
   mal "no hay latido: entre línea y línea el terminal queda mudo"
+fi
+
+# ===========================================================================
+say "13. el shim, el estado de las credenciales y el volcado"
+# MEDIDO (2026-12-01, móvil del jefe): el stack vive en /data/adb/megadaemon
+# (Magisk) y ese directorio NO está en el PATH de los entornos de las apps
+# (Antigravity -> /data/user/0/com.agy/files/runtime/bin) ⇒ "tener
+# Antigravity" y "tener el móvil" eran cosas distintas.  El shim lo arregla.
+montar_movil
+# El repo se limpia: si no, hereda el recover_channels.sh COLGADO del
+# escenario 12 y esta pasada se cuelga 240 s por fase.
+rm -rf "$LAB/repo"
+mkdir -p "$LAB/repo/deploy" "$LAB/agy/runtime/bin" "$LAB/phone/bin"
+printf '#!/bin/sh\necho "canal recuperado"\nexit 0\n' > "$LAB/repo/deploy/recover_channels.sh"
+chmod 755 "$LAB/repo/deploy/recover_channels.sh"
+ENV_EXTRA="MD_SHIM_DIRS=$LAB/agy/runtime/bin"
+correr --auto --sin-drive --sin-github
+if [ -x "$LAB/agy/runtime/bin/megadaemon" ]; then
+  ok "el shim queda en el PATH del entorno de Antigravity"
+else
+  mal "el shim NO se instaló en el entorno de Antigravity"
+fi
+if grep -q 'shim en' <<< "$OUT"; then
+  ok "el rescate dice cuántos entornos tienen el shim"
+else
+  mal "no dice nada del shim"
+fi
+if grep -q 'VOLCADO DEL SISTEMA' <<< "$OUT"; then
+  ok "el volcado del sistema sale"
+else
+  mal "no sale el volcado del sistema"
+fi
+if grep -q 'A SACO: todas las formas' <<< "$OUT"; then
+  ok "la fase 'a saco' se ejecuta"
+else
+  mal "la fase 'a saco' no se ejecuta"
+fi
+if [ -s "$LAB/phone/state/credenciales.json" ]; then
+  ok "el estado de las credenciales se publica (para que lo sepan los nodos)"
+else
+  mal "no se publica el estado de las credenciales"
+fi
+if grep -q 'refresh_token' "$LAB/phone/state/credenciales.json" 2>/dev/null; then
+  mal "el estado de las credenciales NO puede llevar el secreto"
+else
+  ok "el estado de las credenciales NO lleva el secreto"
 fi
 
 # ===========================================================================

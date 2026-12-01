@@ -309,3 +309,73 @@ Y dos bugs del propio comando, cazados por el banco y la prueba end-to-end:
   y el trabajo de fondo (Fase 2 del plan del MITM) lo tiene que cerrar en Rust.
 * **No inventa credenciales.** Si Drive o GitHub no se pueden renovar, lo dice
   con un código 2 claro en vez de fingir que todo está bien.
+
+---
+
+## 9. Lo que se añadió después (petición del jefe, 2026-12-01)
+
+> *"antigravity tiene un entorno y está instalado megadaemon. Hay que hacer
+> que el entorno de Antigravity y cualquier otro tengan presente y puedan
+> usarlo aún estando fuera mediante algún tipo de shimming… busca varias
+> formas muy cabezonas de arreglarlo, que al darle lo intente a saco de mil
+> formas de recuperar el sistema y darme stdout la ostia de logs e
+> información del sistema… y lo del puto token de Google arreglarlo,
+> refrescarnos o lo que sea necesario y que se guarde bien y lo sepan los
+> nodos. Pero que sea fácil, muy fácil, se integre automáticamente en
+> MegaDaemon."*
+
+### 9.1 El shim: el stack presente en CUALQUIER entorno
+
+MEDIDO: el stack vive en `/data/adb/megadaemon` (Magisk, root) y **ese
+directorio no está en el PATH de ningún entorno de app**: ni en el de
+Antigravity (`/data/user/0/com.agy/files/runtime/bin`), ni en el de Termux,
+ni en el de ninguna otra. "Tener Antigravity" y "tener el móvil" eran, de
+hecho, cosas distintas.
+
+El **shim** (`megadaemon`, un script POSIX minúsculo) se instala en el PATH
+de todos los entornos que encuentra y, al ejecutarse:
+
+1. si el prefijo real es legible → ejecuta el binario de verdad;
+2. si no (sandbox de app sin root) → sube con `su` y ejecuta de verdad;
+3. si tampoco → habla con el **túnel** (`curl`) ⇒ sirve **desde fuera**.
+
+Además se enlazan en esos mismos directorios los binarios reales
+(`mddoctor`, `channel-publish`, `megadaemon-core`).
+
+### 9.2 "A saco": 30 estrategias y el volcado del sistema
+
+La fase 10 del comando prueba **30 estrategias** de recuperación (prefijo,
+estado, binario, daemon vivo, `/health`, RSS, puerto, cloudflared, URL del
+túnel, watchdog, keeper, supervisor, carga, memoria, disco, temperatura,
+batería, SELinux, reloj, DNS, locks, credencial de Drive, token de GitHub,
+canal, registro del nodo, shim, forense, auditoría, raíz, procesos en D…) y
+cada una **dicta lo que ha hecho y por qué**: *hecho / ya estaba / no
+aplicaba / falló*.
+
+Y al final, el **volcado**: identidad, carga, memoria, CPU, procesos, discos,
+montajes, red, temperatura, batería, el entorno (sin secretos), el estado
+JSON, **los logs del stack** (daemon, túnel, watchdog, keeper, reinicios,
+auto-update), **`logcat`** (el log del sistema), **`dmesg`**, los SHA-256 de
+los binarios y los servicios de Magisk. Todo a stdout (que es lo que pide el
+jefe) y también a un fichero.
+
+### 9.3 El token de Google: refrescado, guardado y publicado
+
+* **Refrescado**: se pregunta a `oauth2.googleapis.com/token` de verdad.
+* **Guardado bien**: MEDIDO, la respuesta de Google traía un `refresh_token`
+  **nuevo** y el script lo **tiraba**. Si Google rota ese token, el fichero
+  se quedaba con uno muerto y el siguiente refresco volvía a fallar. Ahora
+  se guarda **atómicamente** (fichero nuevo + `mv`, `0600`, copia `.bak`).
+* **Que lo sepan los nodos**: el **estado** de las credenciales (nunca el
+  secreto: `ok` + `sha16`) va al **canal**, que es lo que se publica en
+  `state/channel.json` y lee la flota. Antes el canal sólo hablaba de URLs:
+  la flota no tenía forma de saber que un móvil tenía la credencial de Drive
+  revocada.
+
+### 9.4 Que se integre solo
+
+`deploy/96-megadaemon-cuidado.sh` (Magisk `service.d`, arranca con el móvil)
+deja el shim en todos los entornos, refresca la credencial de Drive (y
+guarda el token si Google lo rota) y publica el estado de las credenciales.
+El comando de rescate lo instala en `service.d` y lo ejecuta de inmediato, sin
+esperar al siguiente reinicio.

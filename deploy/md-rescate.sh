@@ -62,6 +62,9 @@ TECHO_INSTALAR="${MD_TECHO_INSTALAR:-420}"
 # Cada cuántos segundos se recuerda que el paso sigue trabajando (latido).
 # Sin esto, un paso largo deja el terminal mudo y parece colgado.
 LATIDO="${MD_LATIDO:-15}"
+# Cuánto se espera tras relanzar algo en las estrategias del "a saco".
+# El banco lo baja a 0 para que la CI no tarde minutos.
+ESPERA_ESTRATEGIA="${MD_ESPERA_ESTRATEGIA:-3}"
 
 log()  { printf '%s\n' "$*"; }
 paso() { printf '\n=== %s ===\n' "$*"; }
@@ -522,7 +525,7 @@ fi
 # Los scripts del repo que hacen el trabajo pesado (se reutilizan, no se
 # reimplementan).  Se descargan sueltos: el tarball del repo pesa ~100 MB.
 for f in deploy/mdo.sh deploy/md-doctor.sh deploy/recover_channels.sh \
-         tools/renovar-drive.sh; do
+         tools/renovar-drive.sh deploy/96-megadaemon-cuidado.sh; do
   _dest="$TRABAJO/$(basename "$f")"
   [ -s "$_dest" ] && continue
   if descargar "$RAW/$f" "$_dest"; then
@@ -532,6 +535,204 @@ for f in deploy/mdo.sh deploy/md-doctor.sh deploy/recover_channels.sh \
     nota "no se pudo traer: $f (se sigue sin él)"
   fi
 done
+
+# --- el shim: el stack presente en CUALQUIER entorno ------------------------
+# MEDIDO (2026-12-01, móvil del jefe): el stack de MegaDaemon vive en
+# /data/adb/megadaemon (Magisk, root) y ese directorio NO está en el PATH de
+# los entornos de las apps: ni en el de Antigravity (/data/user/0/com.agy/
+# files/runtime/bin), ni en el de Termux, ni en el de cualquier otra app.
+# Por eso "tener Antigravity" y "tener el móvil" son cosas distintas.
+#
+# El shim es un script POSIX minúsculo que se instala en el PATH de TODOS
+# los entornos que encuentra.  Al ejecutarse:
+#   1) si el prefijo real es legible => ejecuta el binario de verdad;
+#   2) si no (sandbox de app sin root) => sube con `su` y ejecuta de verdad;
+#   3) si tampoco => habla con el túnel (curl) => sirve desde FUERA.
+SHIM_NOMBRE="megadaemon"
+SHIM_DIRS=""
+shim_cuerpo() {
+  # El contenido del shim.  Se escribe con un 'cat' a fichero (sin `sed -i`:
+  # no es portable en toybox) y se instala donde haya PATH.
+  cat <<'SHIMEOF'
+#!/system/bin/sh
+# megadaemon — SHIM: encuentra el stack real de MegaDaemon y lo usa.
+#
+# MEDIDO (2026-12-01): el stack vive en /data/adb/megadaemon (Magisk, root)
+# y ese directorio NO está en el PATH de los entornos de las apps (ni en el
+# de Antigravity, ni en el de Termux, ni en el de ninguna otra).  Este shim
+# se instala en todos esos PATH y lo deja utilizable:
+#   1) prefijo legible  -> se ejecuta el binario de verdad;
+#   2) sin root         -> `su` y el binario de verdad;
+#   3) sin nada de eso  -> el túnel (curl): sirve desde FUERA del móvil.
+set -u
+PREFIXOS="/data/adb/megadaemon /data/local/tmp/megadaemon ${MEGADAEMON_PREFIX:-}"
+STADO=""
+for p in $PREFIXOS; do
+  [ -n "$p" ] || continue
+  if [ -d "$p" ]; then STADO="$p"; break; fi
+done
+
+# La URL del túnel: del estado (o del canal).  Con esto el shim sirve
+# desde FUERA del móvil (por HTTPS), que es lo que pedía el jefe.
+TUNEL="${MEGADAEMON_TUNEL:-}"
+if [ -z "$TUNEL" ] && [ -n "$STADO" ]; then
+  for u in "$STADO/state/tunnel.url" "$STADO/tunnel.url"; do
+    [ -f "$u" ] || continue
+    _t="$(tr -d '\r\n' < "$u" 2>/dev/null)"
+    case "$_t" in https://*.trycloudflare.com) TUNEL="$_t"; break ;; esac
+  done
+fi
+
+ver() {
+  printf 'megadaemon (shim)\n'
+  printf '  prefijo:    %s\n' "${STADO:-<no encontrado>}"
+  printf '  root:       %s\n' "$([ "$(id -u 2>/dev/null || echo 1)" = "0" ] && echo si || echo no)"
+  printf '  su:         %s\n' "$(command -v su >/dev/null 2>&1 && echo si || echo no)"
+  printf '  curl:       %s\n' "$(command -v curl >/dev/null 2>&1 && echo si || echo no)"
+  printf '  tunel:      %s\n' "${TUNEL:-<desconocido>}"
+}
+
+estado() {
+  if [ -n "$STADO" ] && [ -r "$STADO/state/channel.json" ]; then
+    printf 'canal (local):\n'; cat "$STADO/state/channel.json" 2>/dev/null; return 0
+  fi
+  if command -v curl >/dev/null 2>&1 && [ -n "${TUNEL:-}" ]; then
+    printf 'salud (por el tunel %s):\n' "$TUNEL"
+    curl -fsSL --max-time 15 "$TUNEL/health" 2>/dev/null || printf 'el tunel no responde\n'
+    return 0
+  fi
+  printf 'no hay ni estado local ni tunel: no se puede consultar\n'
+  return 1
+}
+
+[ $# -gt 0 ] || { ver; exit 0; }
+CMD="$1"; shift
+
+case "$CMD" in
+  ver|version|--version) ver; exit 0 ;;
+  estado|status|health|canal) estado; exit $? ;;
+  instalar|install) shift; exec "${MEGADAEMON_SHIM:-/data/adb/megadaemon/megadaemon-shim.sh}" instalar "$@" ;;
+esac
+
+# 1) el binario real, si este entorno puede leerlo
+for p in $PREFIXOS; do
+  [ -n "$p" ] || continue
+  for b in "$p/$CMD" "$p/bin/$CMD"; do
+    if [ -x "$b" ]; then exec "$b" "$@"; fi
+  done
+done
+
+# 2) sin acceso directo: con `su` se puede
+if command -v su >/dev/null 2>&1; then
+  for p in $PREFIXOS; do
+    [ -n "$p" ] || continue
+    for b in "$p/$CMD" "$p/bin/$CMD"; do
+      if [ -e "$b" ]; then exec su -c "'$b' $*" ; fi
+    done
+  done
+fi
+
+# 3) ni local ni root: el túnel (si hay curl y URL)
+if command -v curl >/dev/null 2>&1 && [ -n "${TUNEL:-}" ]; then
+  case "$CMD" in
+    estado|status|health|canal|channel)
+      curl -fsSL --max-time 20 "$TUNEL/channel.json" 2>/dev/null && exit 0 ;;
+  esac
+fi
+
+printf 'megadaemon: no encuentro "%s" (ni en el prefijo, ni con su, ni por el tunel)\n' "$CMD" >&2
+exit 127
+SHIMEOF
+}
+
+shim_dirs() {
+  # Los PATH de los entornos que existen en ESTE móvil.  Cada uno es un
+  # directorio de verdad: si no existe, no se toca.
+  #
+  # MD_SHIM_DIRS: el banco falsea el móvil y pasa aquí la lista (con
+  # espacios).  Si está puesta, SUSTITUYE a la lista real.
+  SHIM_DIRS=""
+  if [ -n "${MD_SHIM_DIRS:-}" ]; then
+    for d in $MD_SHIM_DIRS; do
+      [ -d "$d" ] && [ -w "$d" ] && SHIM_DIRS="$SHIM_DIRS $d"
+    done
+    return 0
+  fi
+  for d in \
+    "/data/adb/megadaemon/bin" \
+    "/data/local/bin" \
+    "/data/user/0/com.agy/files/runtime/bin" \
+    "/data/user/0/com.agy/files/usr/bin" \
+    "/data/user/0/com.agy/files/home/.local/bin" \
+    "/data/data/com.termux/files/usr/bin" \
+    "/sdcard/megadaemon/bin"; do
+    [ -d "$d" ] && [ -w "$d" ] && SHIM_DIRS="$SHIM_DIRS $d"
+  done
+  # El HOME del que ejecuta esto, si está en el PATH de verdad.
+  [ -n "${HOME:-}" ] && [ -d "${HOME}/.local/bin" ] && [ -w "${HOME}/.local/bin" ] && \
+    SHIM_DIRS="$SHIM_DIRS ${HOME}/.local/bin"
+  [ -n "${HOME:-}" ] && [ -d "${HOME}/bin" ] && [ -w "${HOME}/bin" ] && \
+    SHIM_DIRS="$SHIM_DIRS ${HOME}/bin"
+}
+
+fase_shim() {
+  # Instala el shim en todos los entornos.  Idempotente.
+  paso "SHIM: el stack presente en TODOS los entornos"
+  shim_dirs
+  if [ -z "$SHIM_DIRS" ]; then
+    aviso "no hay ningún directorio de PATH escribible: el shim no se instala"
+    acumula 1
+    return 1
+  fi
+  _shim_src="$TRABAJO/$SHIM_NOMBRE"
+  shim_cuerpo > "$_shim_src" 2>/dev/null
+  chmod 755 "$_shim_src" 2>/dev/null
+  # Se guarda también junto al stack (para poder reinstallarlo).
+  if [ -d "$PREFIXO" ] && [ -w "$PREFIXO" ]; then
+    cp -f "$_shim_src" "$PREFIXO/$SHIM_NOMBRE" 2>/dev/null && \
+      chmod 755 "$PREFIXO/$SHIM_NOMBRE" 2>/dev/null && \
+      nota "shim en $PREFIXO/$SHIM_NOMBRE"
+  fi
+  # El cuidado automático: se instala en service.d para que, tras cada
+  # reinicio, el shim vuelva a estar en todos los entornos y la credencial
+  # de Google se refresque sola (MEDIDO: el token se quedaba obsoleto y
+  # nadie se enteraba).
+  if [ -s "$TRABAJO/96-megadaemon-cuidado.sh" ] && [ -d "$SERVICED" ] && [ -w "$SERVICED" ]; then
+    if cp -f "$TRABAJO/96-megadaemon-cuidado.sh" "$SERVICED/96-megadaemon-cuidado.sh" 2>/dev/null; then
+      chmod 755 "$SERVICED/96-megadaemon-cuidado.sh" 2>/dev/null
+      nota "cuidado automático instalado en $SERVICED/96-megadaemon-cuidado.sh"
+      # Y se ejecuta ahora (no espera al próximo reinicio).
+      correr sh "$SERVICED/96-megadaemon-cuidado.sh"
+    else
+      aviso "no se pudo instalar el cuidado automático en $SERVICED"
+    fi
+  fi
+  _n=0
+  for d in $SHIM_DIRS; do
+    if cp -f "$_shim_src" "$d/$SHIM_NOMBRE" 2>/dev/null; then
+      chmod 755 "$d/$SHIM_NOMBRE" 2>/dev/null
+      nota "shim en $d/$SHIM_NOMBRE"
+      _n=$((_n + 1))
+    else
+      aviso "no se pudo instalar el shim en $d"
+    fi
+  done
+  # Los enlaces a los binarios reales, en el mismo directorio, para que
+  # `mddoctor`, `channel-publish`... también estén disponibles.
+  _n2=0
+  for d in $SHIM_DIRS; do
+    for b in mddoctor channel-publish megadaemon-core; do
+      [ -x "$PREFIXO/$b" ] || [ -x "$PREFIXO/bin/$b" ] || continue
+      _real="$PREFIXO/$b"; [ -x "$_real" ] || _real="$PREFIXO/bin/$b"
+      ln -sf "$_real" "$d/$b" 2>/dev/null && _n2=$((_n2 + 1))
+    done
+  done
+  [ "$_n2" -gt 0 ] && nota "$_n2 enlace(s) a los binarios reales"
+  nota "en total: $_n entorno(s) con el shim"
+  [ "$_n" -gt 0 ] && return 0
+  acumula 1
+  return 1
+}
 
 # --- 3) los canales: PRIMERO recuperar (para que el daemon ya esté vivo) ---
 if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; then
@@ -637,6 +838,71 @@ if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; t
 fi
 
 # --- 7) GOOGLE DRIVE ---------------------------------------------------------
+# MEDIDO (2026-12-01, móvil del jefe): la credencial de Drive estaba
+# REVOCADA (invalid_grant) y, además, el `refresh_token` RENOVADO se
+# TIRABA: la respuesta de Google traía un token nuevo y el script lo
+# descartaba.  Si Google rota el refresh_token, el fichero acaba con un
+# token muerto y el siguiente refresco falla otra vez.
+guardar_credencial_drive() {
+  # guardar_credencial_drive FICHERO REFRESH_TOKEN_NUEVO
+  # Reescribe el fichero de credenciales de forma ATÓMICA, con copia de
+  # seguridad y 0600.  Nunca imprime el secreto.
+  _f="$1"; _new="$2"
+  [ -n "$_f" ] && [ -n "$_new" ] && [ -f "$_f" ] || return 1
+  _cid="$(leer_json "$_f" client_id)"
+  _sec="$(leer_json "$_f" client_secret)"
+  _typ="$(leer_json "$_f" type)"
+  [ -n "$_typ" ] || _typ="authorized_user"
+  _uni="$(leer_json "$_f" universe_domain)"
+  cp -f "$_f" "$_f.bak" 2>/dev/null || true
+  _tmp="$_f.nuevo.$$"
+  {
+    printf '{\n'
+    printf '  "client_id": "%s",\n' "$_cid"
+    printf '  "client_secret": "%s",\n' "$_sec"
+    printf '  "refresh_token": "%s",\n' "$_new"
+    printf '  "type": "%s"' "$_typ"
+    [ -n "$_uni" ] && printf ',\n  "universe_domain": "%s"' "$_uni"
+    printf '\n}\n'
+  } > "$_tmp" 2>/dev/null
+  chmod 600 "$_tmp" 2>/dev/null
+  mv -f "$_tmp" "$_f" 2>/dev/null || { rm -f "$_tmp" 2>/dev/null; return 1; }
+  chmod 600 "$_f" 2>/dev/null
+  return 0
+}
+
+publicar_estado_credenciales() {
+  # El ESTADO de las credenciales del nodo, SIN secretos: es lo que leen
+  # los nodos (va en el canal público).  Con esto la flota sabe que este
+  # móvil tiene Drive y GitHub, y si le falta alguna.
+  _drive_ok="false"; _drive_sha=""; _github_ok="false"; _github_sha=""
+  _c="$ESTADO/gdrive_credentials.json"
+  [ -f "$_c" ] && _drive_sha="$(sha16 "$_c")"
+  _g="$PREFIXO/.gh_token"
+  [ -s "$_g" ] && _github_sha="$(sha16 "$_g")"
+  [ "${DRIVE_VALIDA:-0}" = "1" ] && _drive_ok="true"
+  [ "${GITHUB_VALIDO:-0}" = "1" ] && _github_ok="true"
+  _json="{\"drive\":{\"ok\":$_drive_ok,\"sha16\":\"$_drive_sha\"},\"github\":{\"ok\":$_github_ok,\"sha16\":\"$_github_sha\"}}"
+  printf '%s\n' "$_json" > "$ESTADO/credenciales.json" 2>/dev/null
+  chmod 600 "$ESTADO/credenciales.json" 2>/dev/null
+  # Y al canal, que es lo que se publica en el repo (lo leen los nodos).
+  _pub="$PREFIXO/channel-publish"
+  [ -x "$_pub" ] && "$_pub" --state-dir "$ESTADO" --campo "credenciales=$_json" \
+    >>"$TRABAJO/canal.log" 2>&1
+  # Y se REPUBLICA el canal: la fase 8 lo publicó antes de que el estado de
+  # las credenciales estuviera en el fichero, así que sin esto los nodos se
+  # quedarían con el canal viejo (sin las credenciales).
+  if [ -x "$_pub" ] && [ -n "${TOK_GITHUB:-}" ]; then
+    if MEGADAEMON_GITHUB_TOKEN="$TOK_GITHUB" "$_pub" --repo-publish --state-dir "$ESTADO" \
+         >>"$TRABAJO/canal.log" 2>&1; then
+      nota "canal republicado CON el estado de las credenciales"
+    else
+      aviso "no se pudo republicar el canal (mira $TRABAJO/canal.log)"
+    fi
+  fi
+  nota "estado de las credenciales publicado (drive=$_drive_ok github=$_github_ok)"
+}
+
 paso "7. GOOGLE DRIVE"
 CRED="$ESTADO/gdrive_credentials.json"
 [ -f "$CRED" ] || CRED="/data/local/tmp/megadaemon/state/gdrive_credentials.json"
@@ -659,7 +925,22 @@ else
       -d "grant_type=refresh_token" 2>/dev/null)"
   fi
   if [ -n "$_dt" ] && printf '%s' "$_dt" | grep -q '"access_token"'; then
+    DRIVE_VALIDA=1
     nota "la credencial de Drive SIRVE (access token renovado; no se imprime)"
+    # MEDIDO (2026-12-01): si Google rota el refresh_token, hay que
+    # GUARDARLO.  Antes se tiraba la respuesta => el fichero se quedaba con
+    # un token muerto y el siguiente refresco volvia a fallar.
+    _nuevo_rt="$(printf '%s' "$_dt" | tr ',' '\n' | sed -n 's/.*"refresh_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
+    _viejo_rt="$(leer_json "$CRED" refresh_token)"
+    if [ -n "$_nuevo_rt" ] && [ "$_nuevo_rt" != "$_viejo_rt" ]; then
+      if guardar_credencial_drive "$CRED" "$_nuevo_rt"; then
+        nota "Google ha rotado el refresh_token: guardado (0600, con copia .bak)"
+      else
+        aviso "Google ha rotado el refresh_token pero no se pudo guardar: el fichero bueno se conserva"
+      fi
+    else
+      nota "el refresh_token no ha cambiado (sigue siendo el bueno)"
+    fi
     nota "sha16 de la credencial: $(sha16 "$CRED")"
   else
     if printf '%s' "$_dt" | grep -q 'invalid_grant'; then
@@ -723,6 +1004,8 @@ else
   fi
 
   if [ "$VALIDO" = "1" ]; then
+    GITHUB_VALIDO=1
+    TOK_GITHUB="$TOK"
     nota "el token de GitHub SIRVE (no se imprime)"
     if [ "$SOLO_AUDITAR" = "1" ]; then
       nota "(--solo-auditar: el token NO se planta)"
@@ -774,8 +1057,457 @@ else
   fi
 fi
 
-# --- 9) veredicto ------------------------------------------------------------
-paso "9. VEREDICTO"
+# --- 10) A SACO: todas las formas de arreglarlo + el volcado -------------
+# MEDIDO (2026-12-01, móvil del jefe): "al darle, inténtalo a saco de mil
+# formas de recuperar el sistema y dame stdout la ostia de logs e información
+# del sistema".  Aquí hay 30 estrategias, cada una DICTA lo que ha hecho y por
+# qué (hecha / ya estaba / no aplicaba / falló), y al final el volcado
+# completo del estado del sistema para diagnosing y optimizar.
+ESTRATEGIAS=0
+estrategia() {
+  ESTRATEGIAS=$((ESTRATEGIAS + 1))
+  printf '  [%02d] %-58s ' "$ESTRATEGIAS" "$1"
+}
+res_estrategia() { printf '%s\n' "$1"; }
+
+# Un fichero del log del stack (los hay en varios sitios).
+log_de() {
+  for f in "$PREFIXO/$1" "$ESTADO/$1" "/sdcard/$1" "/sdcard/megadaemon-logs/$1" \
+           "/data/local/tmp/megadaemon/$1"; do
+    [ -f "$f" ] && { printf '%s\n' "$f"; return 0; }
+  done
+  return 1
+}
+
+estrategias_a_saco() {
+  # 1) el prefijo real
+  estrategia "el prefijo del stack"
+  if [ -d "$PREFIXO" ]; then
+    res_estrategia "ya está ($PREFIXO)"
+  elif [ -d "/data/adb/megadaemon" ]; then
+    res_estrategia "ya está (/data/adb/megadaemon)"
+  else
+    res_estrategia "no existe (lo instala la fase 4)"
+  fi
+
+  # 2) el directorio de estado
+  estrategia "el directorio de estado"
+  if [ -d "$ESTADO" ]; then
+    if [ -w "$ESTADO" ]; then res_estrategia "ya está y se puede escribir ($ESTADO)"
+    else chmod 700 "$ESTADO" 2>/dev/null && res_estrategia "arreglado el permiso"
+    fi
+  else
+    mkdir -p "$ESTADO" 2>/dev/null && chmod 700 "$ESTADO" 2>/dev/null && \
+      res_estrategia "creado ($ESTADO)" || res_estrategia "no se pudo crear"
+  fi
+
+  # 3) el binario del daemon
+  estrategia "el binario del daemon en servicio"
+  _bin="$PREFIXO/megadaemon-core"; [ -x "$_bin" ] || _bin="$PREFIXO/bin/megadaemon-core"
+  if [ -x "$_bin" ]; then
+    _elf="$(head -c 20 "$_bin" 2>/dev/null | od -An -c 2>/dev/null | tr -d ' \n' | grep -q ELF && echo ELF || echo '?')"
+    res_estrategia "ok ($_bin, $_elf, sha16 $(sha16 "$_bin"))"
+  else
+    res_estrategia "NO está (sha16 $PREFIXO/megadaemon-core)"
+  fi
+
+  # 4) ¿vivo el daemon?
+  estrategia "el proceso del daemon"
+  _ps="$(ps -A -o ARGS 2>/dev/null | grep '[m]egadaemon-core' | head -1)"
+  if [ -n "$_ps" ]; then
+    res_estrategia "vivo"
+  else
+    _sup="$SERVICED/99-megadaemon.sh"
+    if [ -x "$_sup" ]; then
+      setsid nohup "$_sup" >/dev/null 2>&1 &
+      sleep "$ESPERA_ESTRATEGIA"
+      _ps="$(ps -A -o ARGS 2>/dev/null | grep '[m]egadaemon-core' | head -1)"
+      [ -n "$_ps" ] && res_estrategia "no estaba: relanzado con el supervisor" || \
+        res_estrategia "no estaba: el supervisor no lo levantó"
+    else
+      res_estrategia "no está y no hay supervisor en $_sup"
+    fi
+  fi
+
+  # 5) ¿responde /health?  (el cuelgue medido: 68 veces en 49 h)
+  estrategia "el daemon responde a /health"
+  _h="$(curl -fsSL --max-time 12 "http://127.0.0.1:$PUERTO/health" 2>/dev/null | head -c 120)"
+  if [ -n "$_h" ]; then
+    res_estrategia "sí (${_h})"
+  else
+    _ps="$(ps -A -o ARGS 2>/dev/null | grep '[m]egadaemon-core' | head -1)"
+    if [ -n "$_ps" ]; then
+      _pid="$(printf '%s' "$_ps" | awk '{print $1}')"
+      kill -9 "$_pid" 2>/dev/null
+      _sup="$SERVICED/99-megadaemon.sh"
+      [ -x "$_sup" ] && { setsid nohup "$_sup" >/dev/null 2>&1 & sleep "$((ESPERA_ESTRATEGIA * 2))"; }
+      _h="$(curl -fsSL --max-time 12 "http://127.0.0.1:$PUERTO/health" 2>/dev/null | head -c 120)"
+      [ -n "$_h" ] && res_estrategia "estaba COLGADO: reiniciado y ahora responde" || \
+        res_estrategia "estaba COLGADO: reiniciado, pero sigue sin responder"
+    else
+      res_estrategia "no responde (y no hay daemon: mira la estrategia 4)"
+    fi
+  fi
+
+  # 6) la memoria del daemon (el cuelgue por RSS)
+  estrategia "la memoria del daemon (RSS)"
+  _rss="$(cat /proc/"$_pid"/status 2>/dev/null | awk '/VmRSS/{print $2}')"
+  if [ -n "$_rss" ] && [ "$_rss" -gt 0 ]; then
+    res_estrategia "$((_rss / 1024)) MB (tope configurado: ${MEGADAEMON_DAEMON_RSS_MAX_KB:-200000} KB)"
+  else
+    res_estrategia "no se pudo medir"
+  fi
+
+  # 7) el puerto
+  estrategia "el puerto $PUERTO"
+  if grep -q ":$(printf '%04X' "$PUERTO" 2>/dev/null) " /proc/net/tcp 2>/dev/null; then
+    res_estrategia "escuchando"
+  else
+    res_estrategia "nadie escucha (el daemon no ha levantado el cockpit)"
+  fi
+
+  # 8) cloudflared
+  estrategia "el túnel (cloudflared)"
+  _cf="$(ps -A -o ARGS 2>/dev/null | grep '[c]loudflared' | head -1)"
+  if [ -n "$_cf" ]; then
+    res_estrategia "vivo"
+  else
+    _cfbin="$PREFIXO/cloudflared"
+    if [ -x "$_cfbin" ] || [ -x "/data/adb/megadaemon/cloudflared" ]; then
+      _cfbin="$_cfbin"; [ -x "$_cfbin" ] || _cfbin="/data/adb/megadaemon/cloudflared"
+      setsid nohup "$_cfbin" tunnel --no-autoupdate --url "http://127.0.0.1:$PUERTO" \
+        >> "$PREFIXO/tunnel.log" 2>&1 &
+      sleep "$((ESPERA_ESTRATEGIA * 2))"
+      res_estrategia "no estaba: relanzado a mano"
+    else
+      res_estrategia "no está y no hay cloudflared en el prefijo"
+    fi
+  fi
+
+  # 9) la URL del túnel
+  estrategia "la URL pública del túnel"
+  _u="$(tr -d '\r\n' < "$ESTADO/tunnel.url" 2>/dev/null)"
+  case "$_u" in
+    https://*.trycloudflare.com) res_estrategia "válida ($_u)" ;;
+    "") res_estrategia "vacía (el root no tiene entrada al móvil)" ;;
+    *) res_estrategia "BOGUS ($_u): no es un túnel" ;;
+  esac
+
+  # 10) el watchdog del túnel
+  estrategia "el watchdog del túnel"
+  _wd="$(ps -A -o ARGS 2>/dev/null | grep '[t]unnel-watchdog' | head -1)"
+  [ -n "$_wd" ] && res_estrategia "vivo" || res_estrategia "no está (nadie relanza el túnel)"
+
+  # 11) el keeper
+  estrategia "el keeper"
+  _kp="$(ps -A -o ARGS 2>/dev/null | grep '[k]eeper' | head -1)"
+  [ -n "$_kp" ] && res_estrategia "vivo" || res_estrategia "no está (nadie reinstala el daemon)"
+
+  # 12) el supervisor instalado
+  estrategia "el supervisor en service.d"
+  _sup="$SERVICED/99-megadaemon.sh"
+  if [ -x "$_sup" ]; then
+    res_estrategia "instalado y ejecutable"
+  else
+    res_estrategia "NO está en $SERVICED"
+  fi
+
+  # 13) la carga
+  estrategia "la carga del sistema"
+  _l="$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)"
+  _l0="$(printf '%s' "$_l" | cut -d. -f1)"
+  if [ -n "$_l0" ]; then
+    if [ "$_l0" -ge 64 ]; then res_estrategia "load1=$_l: CRÍTICA (el watchdog con MAX_LOAD=8 no relanzaba)"
+    elif [ "$_l0" -ge 8 ]; then res_estrategia "load1=$_l: alta"
+    else res_estrategia "load1=$_l: normal"; fi
+  else
+    res_estrategia "no se pudo leer"
+  fi
+
+  # 14) la memoria del sistema
+  estrategia "la memoria del sistema"
+  _mt="$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null)"
+  _ma="$(awk '/MemAvailable/{print $2}' /proc/meminfo 2>/dev/null)"
+  [ -n "$_mt" ] && res_estrategia "$(( _mt / 1024 )) MB totales, $(( ${_ma:-0} / 1024 )) MB libres" || \
+    res_estrategia "no se pudo leer"
+
+  # 15) el disco
+  estrategia "el espacio en /data"
+  _df="$(df -k /data 2>/dev/null | awk 'NR==2{print $4}')"
+  [ -n "$_df" ] && res_estrategia "$(( _df / 1024 )) MB libres" || res_estrategia "no se pudo leer"
+
+  # 16) la temperatura
+  estrategia "la temperatura del SoC"
+  _t="$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | head -1)"
+  if [ -n "$_t" ]; then
+    _tc=$(( _t / 1000 ))
+    [ "$_tc" -ge 45 ] && res_estrategia "${_tc}°C: CRÍTICA (>=45°C el SoC se para solo)" || \
+      res_estrategia "${_tc}°C"
+  else
+    res_estrategia "no se pudo leer"
+  fi
+
+  # 17) la batería
+  estrategia "la batería"
+  _b="$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)"
+  [ -n "$_b" ] && res_estrategia "$_b%" || res_estrategia "no se pudo leer"
+
+  # 18) SELinux
+  estrategia "SELinux"
+  _se="$(getenforce 2>/dev/null)"
+  [ -n "$_se" ] && res_estrategia "$_se" || res_estrategia "no se pudo leer"
+
+  # 19) el reloj (un reloj roto rompe el TLS)
+  estrategia "el reloj (si va mal, el TLS falla)"
+  _d="$(date +%s 2>/dev/null)"
+  if [ -n "$_d" ]; then
+    _delta=$(( _d - 1783000000 ))
+    if [ "$_delta" -lt 0 ] || [ "$_delta" -gt 40000000 ]; then
+      res_estrategia "MUY desviado (epoch $_d): el TLS va a fallar"
+    else
+      res_estrategia "en hora ($(date 2>/dev/null))"
+    fi
+  else
+    res_estrategia "no se pudo leer"
+  fi
+
+  # 20) DNS
+  estrategia "DNS"
+  if [ "$TIENE_CURL" = "1" ]; then
+    _code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 12 https://api.github.com/ 2>/dev/null)"
+    [ "$_code" = "200" ] || [ "$_code" = "401" ] && res_estrategia "resuelve y hay red (HTTP $_code)" || \
+      res_estrategia "sin red o DNS roto (HTTP ${_code:-000})"
+  else
+    res_estrategia "sin curl: no se puede comprobar"
+  fi
+
+  # 21) los locks rancios del estado
+  estrategia "los locks rancios del estado"
+  _locks="$(find "$ESTADO" -maxdepth 1 -name '*.lock' -mmin +60 2>/dev/null | head -5)"
+  if [ -n "$_locks" ]; then
+    _n=0
+    for l in $_locks; do rm -f "$l" 2>/dev/null && _n=$((_n + 1)); done
+    res_estrategia "$_n borrado(s)"
+  else
+    res_estrategia "ninguno"
+  fi
+
+  # 22) la credencial de Drive
+  estrategia "la credencial de Drive"
+  _c="$ESTADO/gdrive_credentials.json"
+  if [ -f "$_c" ]; then
+    res_estrategia "existe (sha16 $(sha16 "$_c"))"
+  else
+    res_estrategia "NO está (sin ella no hay telemetría ni backup)"
+  fi
+
+  # 23) el token de GitHub
+  estrategia "el token de GitHub"
+  _g="$PREFIXO/.gh_token"
+  if [ -s "$_g" ]; then
+    res_estrategia "existe (sha16 $(sha16 "$_g"), $(wc -c < "$_g" 2>/dev/null) B)"
+  else
+    res_estrategia "NO está (el canal nunca se publica)"
+  fi
+
+  # 24) el canal
+  estrategia "el canal (channel.json)"
+  if [ -s "$ESTADO/channel.json" ]; then
+    res_estrategia "publicado (sha16 $(sha16 "$ESTADO/channel.json"))"
+  else
+    res_estrategia "sin publicar"
+  fi
+
+  # 25) el registro del nodo
+  estrategia "el registro del nodo (instance.json)"
+  if [ -s "$ESTADO/instance.json" ]; then
+    res_estrategia "registrado (sha16 $(sha16 "$ESTADO/instance.json"))"
+  else
+    res_estrategia "sin registrar: el nodo no se ha dado de alta"
+  fi
+
+  # 26) el shim en los entornos
+  estrategia "el shim en los entornos"
+  shim_dirs
+  _c2=0
+  for d in $SHIM_DIRS; do [ -x "$d/$SHIM_NOMBRE" ] && _c2=$((_c2 + 1)); done
+  [ "$_c2" -gt 0 ] && res_estrategia "instalado en $_c2 entorno(s)" || \
+    res_estrategia "no está en ningún entorno"
+
+  # 27) el forense
+  estrategia "el forense (mddoctor)"
+  if [ -n "$MDDOCTOR_BIN" ]; then
+    res_estrategia "disponible ($MDDOCTOR_BIN)"
+  else
+    res_estrategia "NO disponible"
+  fi
+
+  # 28) la auditoría
+  estrategia "la auditoría del forense"
+  if [ -n "$MDDOCTOR_BIN" ]; then
+    _aud="$($MDDOCTOR_BIN todo 2>/dev/null | tail -3 | tr '\n' ' ')"
+    res_estrategia "${_aud:-sin salida}"
+  else
+    res_estrategia "no se puede auditar"
+  fi
+
+  # 29) el espacio en / (la partición del sistema)
+  estrategia "el espacio en la raíz"
+  _dr="$(df -k / 2>/dev/null | awk 'NR==2{print $4}')"
+  [ -n "$_dr" ] && res_estrategia "$(( _dr / 1024 )) MB libres" || res_estrategia "no se pudo leer"
+
+  # 30) los procesos en D (I/O bloqueado) y los zombies
+  estrategia "los procesos en D (I/O bloqueado) y los zombies"
+  _d2="$(ps -A -o STAT 2>/dev/null | grep -c 'D' 2>/dev/null)"
+  _z2="$(ps -A -o STAT 2>/dev/null | grep -c 'Z' 2>/dev/null)"
+  res_estrategia "${_d2:-0} en D, ${_z2:-0} zombies"
+}
+
+volcado_masivo() {
+  # EL volcado: todo lo que sirve para diagnosticar y optimizar.  A stdout
+  # (lo que el jefe pide) y a un fichero (para poder mandarlo).
+  _out="$TRABAJO/volcado.txt"
+  {
+  echo "############################################################"
+  echo "# VOLCADO DEL SISTEMA (generado por md-rescate.sh)"
+  echo "# fecha: $(date 2>/dev/null)"
+  echo "# host: $(hostname 2>/dev/null)"
+  echo "############################################################"
+  echo
+  echo "=== IDENTIDAD ==="
+  echo "uid=$(id -u 2>/dev/null) euid=$(id 2>/dev/null)"
+  echo "uname: $(uname -a 2>/dev/null)"
+  echo "hora:  $(date 2>/dev/null)"
+  echo "uptime: $(cat /proc/uptime 2>/dev/null)"
+  echo
+  echo "=== CARGA Y MEMORIA ==="
+  cat /proc/loadavg 2>/dev/null
+  head -12 /proc/meminfo 2>/dev/null
+  echo
+  echo "=== CPU ==="
+  grep -c ^processor /proc/cpuinfo 2>/dev/null | sed 's/^/núcleos: /'
+  head -30 /proc/cpuinfo 2>/dev/null
+  echo
+  echo "=== PROCESOS (los 40 primeros) ==="
+  ps -A -o PID,PPID,STAT,RSS,ETIME,ARGS 2>/dev/null | head -40
+  echo
+  echo "=== LOS DE MEGADAEMON ==="
+  ps -A -o PID,PPID,STAT,RSS,ETIME,ARGS 2>/dev/null | grep -E '[m]egadaemon|[c]loudflared|[w]atchdog|[k]eeper' | head -30
+  echo
+  echo "=== DISCOS ==="
+  df -h 2>/dev/null | head -20
+  echo
+  echo "=== MONTAJES (losinteresting) ==="
+  grep -E '/data|/system|/sdcard' /proc/mounts 2>/dev/null | head -20
+  echo
+  echo "=== RED (interfaces) ==="
+  cat /proc/net/dev 2>/dev/null | head -15
+  echo "--- escucha ---"
+  cat /proc/net/tcp 2>/dev/null | head -12
+  echo
+  echo "=== TEMPERATURA Y BATERÍA ==="
+  for z in /sys/class/thermal/thermal_zone*; do
+    [ -f "$z/temp" ] && echo "$z: $(cat "$z/temp" 2>/dev/null)"
+    [ -f "$z/type" ] && echo "  tipo: $(cat "$z/type" 2>/dev/null)"
+  done
+  for b in /sys/class/power_supply/*; do
+    [ -d "$b" ] || continue
+    echo "$b: $(cat "$b/capacity" 2>/dev/null)% $(cat "$b/status" 2>/dev/null)"
+  done
+  echo
+  echo "=== EL ENTORNO (megadaemon.env, SIN secretos) ==="
+  if [ -f "$PREFIXO/megadaemon.env" ]; then
+    sed -E 's/^(.*(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)[^=]*)=.*/\1=<redactado>/I' \
+      "$PREFIXO/megadaemon.env" 2>/dev/null
+  else
+    echo "(no existe)"
+  fi
+  echo
+  echo "=== EL ESTADO (json) ==="
+  for f in channel.json instance.json instalacion.json gdrive_credentials.json; do
+    if [ -f "$ESTADO/$f" ]; then
+      echo "--- $ESTADO/$f ---"
+      if [ "$f" = "gdrive_credentials.json" ]; then
+        echo "(sha16 $(sha16 "$ESTADO/$f"): no se imprime el secreto)"
+      else
+        cat "$ESTADO/$f" 2>/dev/null | head -40
+      fi
+    fi
+  done
+  echo
+  echo "=== LOS LOGS DEL STACK (últimas líneas) ==="
+  for l in megadaemon.log tunnel.log tunnel-watchdog.log mcp_tunnel.log reinicios.log \
+           auto_update.log supervisor.log keeper.log; do
+    _f="$(log_de "$l")"
+    if [ -n "$_f" ]; then
+      echo "--- $_f (últimas 40) ---"
+      tail -40 "$_f" 2>/dev/null
+    fi
+  done
+  echo
+  echo "=== LOGCAT (el log del sistema, últimas 120) ==="
+  logcat -d -t 120 2>/dev/null | tail -120 || echo "(logcat no disponible)"
+  echo
+  echo "=== DMESG (últimas 40) ==="
+  dmesg 2>/dev/null | tail -40 || echo "(dmesg no disponible)"
+  echo
+  echo "=== SHA-256 DE LOS BINARIOS ==="
+  for b in megadaemon-core mddoctor cloudflared; do
+    for p in "$PREFIXO/$b" "$PREFIXO/bin/$b"; do
+      [ -f "$p" ] && echo "$p: $(sha16 "$p") ($(wc -c < "$p" 2>/dev/null) B)"
+    done
+  done
+  echo
+  echo "=== LOS SERVICIOS DE MAGISK ==="
+  ls -la "$SERVICED" 2>/dev/null
+  echo
+  echo "=== FIN DEL VOLCADO ==="
+  } > "$_out" 2>/dev/null
+  cat "$_out"
+  echo
+  echo "(el volcado completo está en $_out)"
+}
+
+fase_a_saco() {
+  paso "A SACO: todas las formas de arreglarlo"
+  estrategias_a_saco
+  echo
+  paso "A SACO: el volcado del sistema"
+  volcado_masivo
+}
+
+# Que lo SEPAN los nodos: el estado de las credenciales va al canal, que es
+# lo que se publica en el repo (state/channel.json) y lo que lee la flota.
+# Nunca va el secreto: sólo ok/sha16.
+if [ "$ES_MOVIL" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; then
+  publicar_estado_credenciales
+fi
+
+# --- 9) SHIM: el stack en TODOS los entornos --------------------------------
+# MEDIDO (2026-12-01): el stack vive en /data/adb/megadaemon (Magisk) y ese
+# directorio NO está en el PATH de los entornos de las apps (Antigravity,
+# Termux, cualquier otra).  Con el shim, "tener Antigravity" y "tener el
+# móvil" dejan de ser cosas distintas.
+if [ "$SOLO_AUDITAR" = "1" ]; then
+  paso "9. SHIM"
+  nota "omitido (--solo-auditar: no se instala nada)"
+elif [ "$ES_MOVIL" != "1" ]; then
+  paso "9. SHIM"
+  nota "omitido (no es un móvil)"
+else
+  fase_shim
+fi
+
+# --- 10) A SACO: todas las formas de arreglarlo + el volcado ---------------
+if [ "$SOLO_AUDITAR" = "1" ]; then
+  paso "10. A SACO"
+  nota "omitido (--solo-auditar)"
+else
+  fase_a_saco
+fi
+
+# --- 11) veredicto ------------------------------------------------------------
+paso "11. VEREDICTO"
 VIDA=0
 if [ "$ES_MOVIL" = "1" ]; then
   if grep -q ':2382 ' /proc/net/tcp 2>/dev/null || grep -q ':2382 ' /proc/net/tcp6 2>/dev/null; then
