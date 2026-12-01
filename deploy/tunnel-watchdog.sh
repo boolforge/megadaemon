@@ -338,13 +338,13 @@ load1() {
 }
 
 extraer_url() {
-    grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" 2>/dev/null | tail -1
+    grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1
 }
 
 # --- relanzar el tunel (SOLO si no hay uno vivo) --------------------------
-# El cerrojo y el fichero de PID son la fuente de verdad: el 98, el watchdog
-# y el supervisor COMPARTEN el mismo puesto del tunel => no se relanzan el
-# tunel entre ellos (cada relanzamiento regenera el hostname publico).
+# MEDIDO (2026-12-01): el regex cogia TAMBIEN "https://api.trycloudflare.com" (la API, NO un tunel) => el watchdog escribia una URL que no era el tunel (el 99 ya lo filtra).
+# El cerrojo y el fichero de PID son la fuente de verdad: el 98, el watchdog y
+# el supervisor COMPARTEN el puesto del tunel (no se relanzan entre ellos).
 relanzar_tunel() {
     lock_toma "$LOCK_CLOUDFLARED"
     case $? in

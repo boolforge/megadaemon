@@ -407,9 +407,9 @@ reiniciar_cloudflared() {
     return 0
 }
 
-# --- la URL nueva (la imprime cloudflared en el log) -----------------------
+# MEDIDO (2026-12-01): el regex cogia TAMBIEN "https://api.trycloudflare.com" (la API de Cloudflare, NO un tunel) => el daemon anunciaba a la flota una URL que no era el tunel.  El 99 ya lo filtra.
 extraer_url() {
-    grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" 2>/dev/null | tail -1
+    grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1
 }
 
 # --- arranca ----------------------------------------------------------------
