@@ -1634,6 +1634,13 @@ MD_COLD static int reparar(int aplicar) {
 
     int problemas = 0;
 
+    /* Cabecera: sin ella no se sabe de qué sección viene cada línea (y el
+     * banco no puede comprobar que `todo --apply` repara de verdad). */
+    printf("== REPARACION ==\n");
+    printf("estado: %s\n", sd);
+    printf("binario: %s\n", bin);
+    printf("modo: %s\n", aplicar ? "APLICAR (cambia cosas)" : "plan (no toca nada)");
+
     if (!ruta_segura(sd)) {
         printf("  [FALLO] la ruta del estado contiene caracteres peligrosos: no se toca\n");
         return 1;
@@ -1917,8 +1924,20 @@ int main(int argc, char **argv) {
     }
 
     /* `todo`: el informe completo en una sola llamada (lo que integra el
-     * tool MCP `doctor` y la Web UI). */
+     * tool MCP `doctor` y la Web UI).
+     *
+     * MEDIDO (2026-12-01): esta rama IGNORABA `--apply` (el flag se leia
+     * pero no se usaba) => `mddoctor todo --apply`, el comando del RESCATE
+     * del movil averiado, NO reparaba nada: solo volvia a auditar.  Con
+     * `--apply` ahora: se repara, se recupera y SE VUELVE A AUDITAR, de
+     * modo que el informe final es el estado de DESPUES. */
     if (!strcmp(modo, "todo")) {
+        if (aplicar) {
+            int r = reparar(1);
+            int c = recuperar(1);
+            if (r > peor) peor = r;
+            if (c > peor) peor = c;
+        }
         clasificar();
         salud(espera);
         if (json) imprimir_json();

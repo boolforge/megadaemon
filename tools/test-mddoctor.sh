@@ -98,3 +98,43 @@ if [ "$TAM" -gt 102400 ]; then
     echo "FALLO: mddoctor pesa $TAM B y el tope es 102400 B" >&2
     exit 1
 fi
+
+# --- `todo --apply`: REPARA, RECUPERA y RE-AUDITA --------------------------
+# MEDIDO (2026-12-01): la rama `todo` del CLI leia `--apply` pero NO lo
+# usaba => `mddoctor todo --apply` (el comando del rescate del movil
+# averiado) no reparaba NADA: solo volvia a auditar.  Este test lo fija.
+#
+# Es HERMETICO: `MDDOCTOR_PREFIX` y `MDDOCTOR_SERVICE_D` apuntan al
+# laboratorio, y el directorio de servicio está VACIO (con un supervisor
+# presente, `--apply` lo relanzaria de verdad).
+mkdir -p "$TMP/servicio_vacio" "$TMP/state_apply"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/prefix/megadaemon-core"
+chmod 755 "$TMP/prefix/megadaemon-core"
+
+MD_TODO="MDDOCTOR_PREFIX=$TMP/prefix MDDOCTOR_SERVICE_D=$TMP/servicio_vacio MEGADAEMON_STATE_DIR=$TMP/state_apply"
+
+# `todo` a secas NO repara.
+SIN_APPLY="$(env $MD_TODO "$TMP/md" todo 2>&1 || true)"
+case "$SIN_APPLY" in
+  *REPARACION*|*RECUPERACION*)
+    echo "FALLO: 'mddoctor todo' (sin --apply) esta reparando" >&2
+    exit 1 ;;
+  *) echo "ok: 'todo' sin --apply no repara" ;;
+esac
+
+# `todo --apply` repara, recupera y vuelve a auditar.
+# (Si hay un megadaemon-core vivo en esta maquina, el plan lo mataria:
+#  no se prueba en ese caso.)
+if ps -A -o ARGS 2>/dev/null | grep -q '[m]egadaemon-core'; then
+  echo "ok: hay un megadaemon-core vivo: se omite 'todo --apply' (el plan lo mataria)"
+else
+  CON_APPLY="$(env $MD_TODO "$TMP/md" todo --apply 2>&1 || true)"
+  case "$CON_APPLY" in
+    *REPARACION*) echo "ok: 'todo --apply' repara" ;;
+    *) echo "FALLO: 'todo --apply' no repara" >&2; exit 1 ;;
+  esac
+  case "$CON_APPLY" in
+    *RECUPERACION*) echo "ok: 'todo --apply' recupera" ;;
+    *) echo "FALLO: 'todo --apply' no recupera" >&2; exit 1 ;;
+  esac
+fi
