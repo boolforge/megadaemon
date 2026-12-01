@@ -443,8 +443,12 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let ruta = dir.join(super::super::NOMBRE_BINARIO);
         std::fs::write(&ruta, short.as_bytes()).unwrap();
+        // MEDIDO (2026-12-01): la fecha va en el DIRECTORIO de la versión
+        // (es lo que ordena la poda, igual que el `ls -1dt` del shell), NO
+        // en el binario de dentro: con la fecha del fichero las 5 versiones
+        // salían con la MISMA y la poda se llevaba una al azar.
         let cuando = SystemTime::now() - edad;
-        let f = std::fs::File::options().write(true).open(&ruta).unwrap();
+        let f = std::fs::File::open(&dir).unwrap();
         f.set_modified(cuando).unwrap();
     }
 

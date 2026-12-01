@@ -1708,22 +1708,41 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// El cuerpo de una función de primer nivel: desde su firma hasta su
+    /// llave de cierre en la columna 0.
+    ///
+    /// MEDIDO (2026-12-01): el guard anterior cogía **todo lo que venía
+    /// después** de la firma (hasta el final del fichero), así que veía
+    /// los `Command` de las funciones de ARRANQUE (`arrancar_cloudflared`,
+    /// `desensillar_publica`), que sí deben arrancar procesos.
+    fn cuerpo_de<'a>(codigo: &'a str, firma: &str) -> &'a str {
+        let resto = codigo.split(firma).nth(1).unwrap_or("");
+        match resto.find("\n}") {
+            Some(i) => &resto[..i],
+            None => resto,
+        }
+    }
+
     #[test]
     fn el_barrido_de_los_modulos_no_lanza_procesos() {
         // GUARD: el bucle de sondeo NUNCA puede forkear (el bug del
         // 2026-11-30).  Sólo se permite `Command` en los `arrancar_*`.
         let src = include_str!("supervisor.rs");
         let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
-        for trozo in codigo.split("pub fn asegurar_tunel").skip(1) {
+        for (firma, que) in [
+            ("pub fn asegurar_tunel", "el bucle del túnel"),
+            ("pub fn estado_daemon", "el sondeo del daemon"),
+        ] {
+            let cuerpo = cuerpo_de(codigo, firma);
             assert!(
-                !trozo.contains("process::Command"),
-                "el bucle del túnel no debe lanzar procesos"
+                !cuerpo.contains("process::Command"),
+                "{que} no debe lanzar procesos"
             );
-        }
-        for trozo in codigo.split("pub fn estado_daemon").skip(1) {
+            // Ni por la puerta de atrás: el helper que lanza comandos de
+            // Android (`settings`, `dumpsys`, ...).
             assert!(
-                !trozo.contains("process::Command"),
-                "el sondeo del daemon no debe lanzar procesos"
+                !cuerpo.contains("comando_android"),
+                "{que} no debe lanzar comandos de Android"
             );
         }
     }

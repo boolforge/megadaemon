@@ -1200,6 +1200,10 @@ pub fn renovar(
                     salida,
                     "\n-> cambio al modo \"pega\" (el cliente OAuth es de tipo WEB)\n"
                 );
+                // MEDIDO (2026-12-01): el motivo se escribía en el log del
+                // daemon, pero NO en la salida que ve el jefe: veía el
+                // cambio sin saber por qué.
+                linea!(salida, "   motivo: {}", e.msg);
                 flujo_pega(opts, &client_id, &client_secret, entrada, salida)?
             }
             Err(e) => return Err(e),
@@ -2903,13 +2907,17 @@ mod tests {
     #[test]
     fn el_modulo_no_llama_a_binarios_externos() {
         let src = include_str!("drive_renovar.rs");
+        // MEDIDO (2026-12-01): el guard miraba el fichero ENTERO (con este
+        // test dentro) y se encontraba a sí mismo => rojo siempre.  Sólo el
+        // código de producción (el mismo corte que usa el guard de al lado).
+        let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
         for prohibido in [
             "std::process::Command",
             "Command::new",
             "std::process::Stdio",
         ] {
             assert!(
-                !src.contains(prohibido),
+                !codigo.contains(prohibido),
                 "el módulo no debe usar {} (nativo, sin shell)",
                 prohibido
             );

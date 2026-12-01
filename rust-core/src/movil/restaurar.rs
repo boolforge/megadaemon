@@ -204,8 +204,17 @@ mod tests {
 
         let lineas = restaurar_arbol(&backup, &destino, &manifiesto, 0o644);
         assert_eq!(lineas.len(), 2);
-        assert!(lineas[0].starts_with("restaurado a.txt"));
-        assert!(lineas[1].contains("ruta insegura"));
+        // MEDIDO (2026-12-01): el manifiesto es un `BTreeMap` => las líneas
+        // salen ORDENADAS por ruta ("../fuera.txt" ANTES que "a.txt"), no en
+        // el orden del manifiesto: el test pedía la posición equivocada.
+        assert!(
+            lineas.iter().any(|l| l.starts_with("restaurado a.txt")),
+            "{lineas:?}"
+        );
+        assert!(
+            lineas.iter().any(|l| l.contains("ruta insegura")),
+            "{lineas:?}"
+        );
         assert!(!destino.parent().expect("p").join("fuera.txt").exists());
         let _ = std::fs::remove_dir_all(&d);
     }
