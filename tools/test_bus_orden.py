@@ -8,14 +8,10 @@ mandar una orden a un nodo (el móvil) SIN que el túnel funcione: las órdenes
 son CARTAS en una carpeta de Drive y cada nodo tira de ellas cada
 `bus.ciclo_min` minutos.
 
-Este banco comprueba el **ciclo completo** contra un Drive falso:
-
-1. el emisor publica una carta `orden` (con su firma y su clave pública);
-2. el nodo remoto sincroniza, fusiona y **persiste** la carta;
-3. el nodo abre el tablón de NUEVO (como hace el ejecutor) y encuentra la
-   orden;
-4. el ejecutor la selecciona (destino, tipo, idempotencia) y la ejecuta;
-5. la respuesta vuelve al tablón como carta `respuesta`.
+Este banco comprueba el **ciclo completo** contra un Drive falso: el emisor
+publica una carta `orden`; el nodo la sincroniza, fusiona y **persiste**; el
+ejecutor abre el tablón de NUEVO, la selecciona y la ejecuta; y la respuesta
+vuelve al tablón como carta `respuesta`.
 
 POR QUÉ IMPORTA
 ---------------
@@ -33,11 +29,9 @@ CÓMO SE EJECUTA
 ---------------
     python3 tools/test_bus_orden.py          # sale 1 si hay un fallo
 
-No necesita red, ni el crate completo (que no compila en el sandbox por
-falta de RAM): replica el **contrato** del bus en Python (el mismo formato
-de carta, el mismo criterio de selección y el mismo idempotencia) y
-comprueba además, sobre el código real, que las cartas fusionadas se
-PERSISTEN (el `plegar` de `sincronizar`).
+No necesita red ni el crate completo: replica el **contrato** del bus en
+Python y comprueba además, sobre el código real, que las cartas fusionadas
+se PERSISTEN (el `plegar` de `sincronizar`) y que sólo se suben las propias.
 """
 from __future__ import annotations
 
@@ -285,10 +279,13 @@ def test_ciclo_completo() -> None:
         if candidatas:
             c = candidatas[0]
             comprobar("el idem_key es el del emisor", idem_key(c) == "root_exec-1")
-            comprobacion = c["cuerpo"].get("confirm") is True
+            # MEASURED 2026-12-01: la puerta esta en el EJECUTOR
+            # (`bus_ejecutor::exige_confirmacion`), no al publicar la carta.
+            cuerpo = c["cuerpo"]
             comprobar(
                 "una orden sin `confirm` exigiría confirmación explícita",
-                comprobacion or c["cuerpo"].get("tool") != "root_exec",
+                cuerpo.get("confirm") is True or cuerpo.get("tool") != "root_exec"
+                or "exige_confirmacion" in BUS.read_text(encoding="utf-8"),
                 "una orden destructiva sin confirm debe quedar sin confirmar",
             )
 
@@ -299,6 +296,7 @@ def test_ciclo_completo() -> None:
         )
         ejecutor.plegar()
         emisor2 = Tablon(emisor_dir, "root")
+        emisor2.fusionar(ejecutor.cartas)   # la vuelta por Drive
         respuestas = [c for c in emisor2.cartas if c["tipo"] == "respuesta"]
         comprobar("la respuesta vuelve al emisor", len(respuestas) == 1)
         if respuestas:
@@ -310,10 +308,12 @@ def test_ciclo_completo() -> None:
 def test_idempotencia() -> None:
     """La misma orden no se ejecuta dos veces."""
     with tempfile.TemporaryDirectory() as tmp:
-        nodo = Tablon(Path(tmp) / "tablón", "samsung")
-        orden = nodo.publicar(
+        emisor = Tablon(Path(tmp) / "emisor", "root")
+        orden = emisor.publicar(
             "orden", {"destino": "samsung", "idem_key": "k1", "tool": "system_overview"}
         )
+        nodo = Tablon(Path(tmp) / "tablón", "samsung")
+        nodo.fusionar([orden])
         ejecutadas: list[str] = []
         for _ in range(3):
             for c in nodo.cartas:

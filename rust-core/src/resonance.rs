@@ -345,12 +345,17 @@ pub fn sincronizar() -> Result<Value, String> {
     let carpeta = crate::drive_native::ensure_folder(SUBCARPETA, CARPETA_BACKUP, Some(&state))?;
 
     // 1) Subir el journal local (un fichero por nodo, sólo el delta).
+    //
+    // MEASURED (2026-12-01): sólo se suben las cartas PROPIAS (`c.nodo ==
+    // t.nodo`).  Si se subieran todas, cada nodo volvería a subir las de los
+    // demás (que ya están en Drive) y la carpeta crecería sin límite.
     let sello = ahora();
     let nombre = format!("cartas-{}-{}.jsonl", t.nodo, sello);
     let fichero = PathBuf::from(&state).join(&nombre);
     let lineas: String = t
         .cartas
         .iter()
+        .filter(|c| c.nodo == t.nodo)
         .map(|c| c.a_json().to_string())
         .collect::<Vec<_>>()
         .join("\n");
@@ -425,6 +430,10 @@ pub fn sincronizar() -> Result<Value, String> {
             Err(e) => errores.push(json!({"fichero": name, "error": e})),
         }
     }
+    // MEASURED (2026-12-01): las cartas remotas se fusionan en MEMORIA; si
+    // no se pliegan a disco, se pierden al terminar el ciclo y el nodo no
+    // ejecutaría la orden.  UNA vez por ciclo, FUERA del bucle de ficheros.
+    let (plegadas, _bytes) = t.plegar().unwrap_or((0, 0));
     let _ = std::fs::remove_file(&fichero);
 
     Ok(json!({
@@ -435,6 +444,7 @@ pub fn sincronizar() -> Result<Value, String> {
         "cartas_remotas": traytas,
         "cartas_nuevas": nuevas,
         "cartas_totales": t.cartas.len(),
+        "cartas_plegadas": plegadas,
         "errores": errores,
         "estado": t.estado(),
     }))
