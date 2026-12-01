@@ -1,51 +1,52 @@
-//! `credenciales` — las credenciales del nodo **desde la web**.
+//! `credenciales` — the node's credentials **from the web**.
 //!
-//! POR QUÉ EXISTE (petición del jefe, 2026-12-01)
+//! WHY THIS EXISTS (the boss asked for it, 2026-12-01)
 //! -------------------------------------------------
 //! *"Que todo esto se pueda hacer por web ui… poder configurar por web el
 //! Google Drive, el GitHub, etc."*
 //!
-//! MEDIDO: el plano de control del móvil (`/api/mantenimiento`) ya existía
-//! desde el 2026-11-30 con sus diez acciones, pero la **Web UI no lo
-//! usaba en absoluto** (cero referencias a `/api/mantenimiento` en
-//! `web/cockpit_v2.html`).  Y las credenciales no se podían tocar por
-//! ningún lado: el `refresh_token` de Drive estaba REVOCADO
-//! (`invalid_grant`) y había que ir al móvil, pegar un `code` en una
-//! ventana de `sh` y escribir un PAT de GitHub a mano.
+//! MEASURED: the phone's control panel (`/api/mantenimiento`) had existed
+//! since 2026-11-30 with its ten actions, but the **Web UI did not use it
+//! at all** (zero references to `/api/mantenimiento` in
+//! `web/cockpit_v2.html`).  And the credentials could not be touched from
+//! anywhere: Drive's `refresh_token` was REVOKED (`invalid_grant`) and the
+//! only way was to go to the phone, paste a `code` into an `sh` window and
+//! type a GitHub PAT by hand.
 //!
-//! REGLAS DE ORO
+//! GOLDEN RULES
 //! -------------
-//! * **El secreto NUNCA se imprime**: sólo su `sha16`.
-//! * **Se verifica ANTES de escribir**: un token que no vale no se planta
-//!   (el fichero bueno se conserva intacto).
-//! * **Escritura atómica**: fichero nuevo + `rename`, `0600`, con copia
-//!   `.bak` (MEDIDO 2026-12-01: la respuesta de Google traía un
-//!   `refresh_token` NUEVO y el script lo tiraba ⇒ el fichero se quedaba
-//!   con un token muerto).
-//! * El flujo de Drive es el de **código de autorización con PKCE**: el
-//!   cliente OAuth de Google es de tipo WEB, así que el *device code*
-//!   (RFC 8628) NO vale para él (MEDIDO 2026-11-30).
-//! * **El estado es BARATO**: `estado()` no toca la red (MEDIDO: el móvil
-//!   va con load1=21 y la red va justa; refrescar el token contra Google
-//!   en cada pintado de la UI sería criminal).  La comprobación contra la
-//!   API real es una **acción explícita** (`verificar`), y su resultado se
-//!   guarda para que la UI siga siendo honesta sin volver a llamar.
+//! * **The secret is NEVER printed**: only its `sha16`.
+//! * **It is verified BEFORE writing**: a token that does not work is not
+//!   planted (the good file is kept intact).
+//! * **Atomic write**: new file + `rename`, `0600`, with a `.bak` copy
+//!   (MEASURED 2026-12-01: Google's answer carried a NEW `refresh_token`
+//!   and the script threw it away => the file was left with a dead token).
+//! * Drive's flow is the **authorization code with PKCE**: Google's OAuth
+//!   client is a WEB one, so the *device code* (RFC 8628) does NOT work
+//!   for it (MEASURED 2026-11-30).
+//! * **The state is CHEAP**: `estado()` does not touch the network
+//!   (MEASURED: the phone runs with load1=21 and the network is tight;
+//!   refreshing the token against Google on every repaint of the UI would
+//!   be criminal).  The check against the real API is an **explicit
+//!   action** (`verificar`), and its result is stored so the UI can stay
+//!   honest without calling again.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// El ámbito de Drive que necesita el daemon (subir telemetría, informes y
-/// copias de seguridad).
+/// The Drive scope the daemon needs (upload telemetry, reports and
+/// backups).
 const SCOPES: &[&str] = &["https://www.googleapis.com/auth/drive"];
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/auth";
 const REDIRECT_URL: &str = "http://localhost";
-/// Los `redirect_uri` que se ofrecen en la UI.
+/// The `redirect_uri`s offered in the UI.
 ///
-/// MEDIDO (2026-12-01): el `redirect_uri` tiene que estar **exactamente**
-/// como está en la consola de Google Cloud (puerto incluido) o Google
-/// responde `redirect_uri_mismatch`.  Con uno fijo, el flujo sólo funciona
-/// si el jefe autorizó justo ése ⇒ se ofrecen varios y, además, se puede
-/// **deducir del código pegado** (la URL a la que redirigió Google).
+/// MEASURED (2026-12-01): the `redirect_uri` has to be **exactly** the one
+/// registered in the Google Cloud console (port included) or Google answers
+/// `redirect_uri_mismatch`.  With a fixed one, the flow only works if the
+/// boss authorized exactly that one => several are offered and, on top of
+/// that, it can be **deduced from the pasted code** (the URL Google
+/// redirected to).
 pub const REDIRECT_URIS: &[&str] = &[
     "http://localhost",
     "http://localhost:8080",
@@ -53,17 +54,18 @@ pub const REDIRECT_URIS: &[&str] = &[
     "http://127.0.0.1:8765",
     "http://127.0.0.1",
 ];
-/// Extrae el `code` (y el `redirect_uri`) de lo que el jefe pegará.
+/// Extracts the `code` (and the `redirect_uri`) from what the boss pastes.
 ///
-/// Acepta las DOS formas que se ven en la práctica:
-///   * el código pelado (`4/0Ab_c-d…`);
-///   * la URL entera a la que redirigió Google
+/// It accepts BOTH forms seen in practice:
+///   * the bare code (`4/0Ab_c-d…`);
+///   * the whole URL Google redirected to
 ///     (`http://localhost:8080/?code=4%2F0Ab_c-d…&scope=…`).
 ///
-/// MEDIDO (2026-12-01): el navegador **codifica** la barra del código
-/// (`%2F`), así que el código pegado hay que **decodificarlo**; sin eso el
-/// canje falla con `invalid_grant` aunque el código sea bueno.  Y la base de
-/// la URL es el `redirect_uri` REAL que usó Google ⇒ no hay que adivinarlo.
+/// MEASURED (2026-12-01): the browser **encodes** the code's slash
+/// (`%2F`), so the pasted code has to be **decoded**; without that the
+/// exchange fails with `invalid_grant` even when the code is good.  And
+/// the base of the URL is the REAL `redirect_uri` Google used => there is
+/// nothing to guess.
 pub fn extraer_codigo(pegado: &str) -> (String, String) {
     let p = pegado.trim();
     if p.is_empty() {
@@ -76,7 +78,7 @@ pub fn extraer_codigo(pegado: &str) -> (String, String) {
         Some((b, q)) => (b.to_string(), q.to_string()),
         None => (p.to_string(), String::new()),
     };
-    // El fragmento (#…) también puede traer el código.
+    // The fragment (#…) can carry the code too.
     let query = match query.split_once('#') {
         Some((q, frag)) => format!("{q}&{frag}"),
         None => query,
@@ -92,7 +94,7 @@ pub fn extraer_codigo(pegado: &str) -> (String, String) {
     (code, base)
 }
 
-/// Percent-decoding mínimo (`+` = espacio).
+/// Minimal percent-decoding (`+` = space).
 pub fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(b.len());
@@ -125,8 +127,8 @@ pub fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
-/// El `redirect_uri` elegido: el preferido si está en la lista; si no, el
-/// primero (que es el que usa el script de rescate).
+/// The chosen `redirect_uri`: the preferred one if it is in the list;
+/// otherwise the first one (the one the rescue script uses).
 pub fn elegir_redirect_uri(preferido: &str) -> String {
     let p = preferido.trim();
     if !p.is_empty() && REDIRECT_URIS.contains(&p) {
@@ -135,12 +137,12 @@ pub fn elegir_redirect_uri(preferido: &str) -> String {
     REDIRECT_URIS[0].to_string()
 }
 
-/// Variantes de un `redirect_uri` (con y sin barra final).
+/// Variants of a `redirect_uri` (with and without the trailing slash).
 ///
-/// MEDIDO (2026-12-01, con el banco de integración): Google redirige a
-/// `http://localhost:8080/?code=…` **aunque lo autorizado sea
-/// `http://localhost:8080`** (la barra final la pone el navegador) ⇒
-/// canjear con la URL tal cual devuelve `redirect_uri_mismatch`.
+/// MEASURED (2026-12-01, with the integration bench): Google redirects to
+/// `http://localhost:8080/?code=…` **even when what was authorized is
+/// `http://localhost:8080`** (the browser adds the trailing slash) =>
+/// exchanging with the URL as it comes returns `redirect_uri_mismatch`.
 pub fn variantes_redirect_uri(uri: &str) -> Vec<String> {
     let u = uri.trim();
     if u.is_empty() {
@@ -156,9 +158,10 @@ pub fn variantes_redirect_uri(uri: &str) -> Vec<String> {
     v
 }
 
-/// Candidatos de `redirect_uri` para el canje, en orden de preferencia:
-/// el **deducido de la URL pegada** (es el que Google usó de verdad), con y
-/// sin barra final; y después el que se usó al pedir la autorización.
+/// `redirect_uri` candidates for the exchange, in order of preference:
+/// the **one deduced from the pasted URL** (the one Google really used),
+/// with and without the trailing slash; and then the one used when the
+/// authorization was requested.
 pub fn candidatas_redirect_uri(url_base: &str, elegido: &str) -> Vec<String> {
     let mut v: Vec<String> = vec![];
     for u in variantes_redirect_uri(url_base)
@@ -175,10 +178,10 @@ pub fn candidatas_redirect_uri(url_base: &str, elegido: &str) -> Vec<String> {
     v
 }
 
-/// Dónde se guarda la autorización a medias (el verifier PKCE y el CSRF).
+/// Where the half finished authorization is stored (the PKCE verifier and the CSRF).
 const PENDIENTE: &str = "drive_auth_pendiente.json";
-/// Dónde se guarda el estado PUBLICADO de las credenciales (nunca el
-/// secreto: sólo ok/sha16/motivo).
+/// Where the PUBLISHED state of the credentials is stored (never the
+/// secret: only ok/sha16/motivo).
 const ESTADO_FICHERO: &str = "credenciales.json";
 
 fn state_dir() -> String {
@@ -201,7 +204,7 @@ fn estado_path() -> PathBuf {
     PathBuf::from(state_dir()).join(ESTADO_FICHERO)
 }
 
-/// Escribe un fichero de forma ATÓMICA (fichero nuevo + rename) y con 0600.
+/// Writes a file ATOMICALLY (new file + rename) with 0600.
 fn escribir_atomico(path: &Path, datos: &[u8]) -> Result<(), String> {
     let tmp = path.with_extension("tmp-nuevo");
     std::fs::write(&tmp, datos).map_err(|e| format!("no se pudo escribir {:?}: {}", tmp, e))?;
@@ -213,7 +216,7 @@ fn escribir_atomico(path: &Path, datos: &[u8]) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| format!("no se pudo renombrar a {:?}: {}", path, e))
 }
 
-/// El sha16 de un fichero (para no imprimir el secreto).
+/// The sha16 of a file (so the secret is never printed).
 fn sha16_fichero(path: &Path) -> String {
     match std::fs::read(path) {
         Ok(b) => crate::webui::sha256_hex(&b)[..16].to_string(),
@@ -221,7 +224,7 @@ fn sha16_fichero(path: &Path) -> String {
     }
 }
 
-/// El estado que se guardó en la última verificación.
+/// The state stored by the last verification.
 fn estado_guardado() -> Value {
     std::fs::read_to_string(estado_path())
         .ok()
@@ -229,8 +232,8 @@ fn estado_guardado() -> Value {
         .unwrap_or(Value::Null)
 }
 
-/// Guarda el estado de las credenciales (nunca el secreto) y lo publica en
-/// el canal para que los demás nodos lo vean.
+/// Stores the state of the credentials (never the secret) and publishes it
+/// on the channel so the other nodes can see it.
 fn guardar_estado(drive: &Value, github: &Value) -> Value {
     let v = json!({
         "ok": drive.get("estado").and_then(|x| x.as_str()) == Some("ok")
@@ -240,7 +243,7 @@ fn guardar_estado(drive: &Value, github: &Value) -> Value {
         "ts": crate::webui::now_epoch(),
     });
     let _ = escribir_atomico(&estado_path(), v.to_string().as_bytes());
-    // El canal público lleva el estado (ok/sha16), nunca el secreto.
+    // The public channel carries the state (ok/sha16), never the secret.
     let _ = crate::channel::merge_channel_field(
         Some(&state_dir()),
         "credenciales",
@@ -254,10 +257,10 @@ fn guardar_estado(drive: &Value, github: &Value) -> Value {
     v
 }
 
-/// El estado de las DOS credenciales.  NUNCA el secreto.
+/// The state of BOTH credentials.  NEVER the secret.
 ///
-/// **No toca la red**: dice lo que se sabe de verdad (¿está el fichero? ¿la
-/// última renovación falló? ¿cuándo se verificó por última vez?).
+/// **It does not touch the network**: it says what is really known (is the
+/// file there? did the last renewal fail? when was it last verified?).
 pub fn estado() -> Value {
     let drive = google_drive_estado();
     let github = github_estado();
@@ -270,7 +273,7 @@ pub fn estado() -> Value {
     })
 }
 
-/// El estado de la credencial de Google Drive (BARATO: no pregunta a Google).
+/// The state of the Google Drive credential (CHEAP: it does not ask Google).
 fn google_drive_estado() -> Value {
     let path = cred_path();
     let presente = path.exists();
@@ -286,7 +289,7 @@ fn google_drive_estado() -> Value {
         v["motivo"] = json!("no hay credencial de Drive (el fichero no existe)");
         return v;
     }
-    // El estado de renovación que ya sabe el daemon (backoff, último error).
+    // The renewal state the daemon already knows (backoff, last error).
     let st = crate::google_auth::estado_renovacion(Some(&state_dir()));
     let fallo = st.get("fallo").cloned().unwrap_or(Value::Null);
     let ultimo_intento = fallo
@@ -300,8 +303,8 @@ fn google_drive_estado() -> Value {
             .unwrap_or("la renovación falló")
             .to_string();
         v["motivo"] = json!(motivo.clone());
-        // MEDIDO 2026-12-01: `invalid_grant` = Google revocó la credencial.
-        // Hay que autorizarla OTRA vez (no basta con reintentar).
+        // MEASURED 2026-12-01: `invalid_grant` = Google revoked the
+        // credential.  It has to be authorized AGAIN (retrying is not enough).
         v["estado"] = json!(
             if motivo.contains("invalid_grant") || motivo.contains("revoked") {
                 "revocada"
@@ -314,7 +317,7 @@ fn google_drive_estado() -> Value {
         v["motivo"] =
             json!("la credencial está presente; pulsa «Comprobar» para ver si Google la acepta");
     }
-    // Lo que se sabía de la última verificación (puede ser viejo: se dice).
+    // What was known at the last verification (it may be old: it says so).
     if let Some(e) = drive_guardado.get("estado").and_then(|x| x.as_str()) {
         let ts = drive_guardado
             .get("ts")
@@ -323,12 +326,12 @@ fn google_drive_estado() -> Value {
         if ts > 0 {
             v["verificado"] = json!(e == "ok");
             v["verificado_ts"] = json!(ts);
-            // MEDIDO (2026-12-01): el error de renovación guardado es el ÚLTIMO
-            // intento del daemon, y puede ser VIEJO: si la credencial se
-            // cambió después (o se verificó contra la API más tarde que el
-            // fallo), el error ya no describe el fichero de ahora.  Sin esto,
-            // después de autorizar Drive desde la web la UI seguía diciendo
-            // "REVOCADA" (el error viejo ganaba).
+            // MEASURED (2026-12-01): the stored renewal error is the daemon's
+            // LAST attempt, and it may be OLD: if the credential changed
+            // afterwards (or was verified against the API later than the
+            // failure), the error no longer describes the current file.
+            // Without this, after authorizing Drive from the web the UI
+            // kept saying "REVOCADA" (the old error won).
             let guardado_sha = drive_guardado
                 .get("sha16")
                 .and_then(|x| x.as_str())
@@ -341,8 +344,8 @@ fn google_drive_estado() -> Value {
                     "verificada contra la API de Drive y la credencial no ha cambiado desde entonces"
                 );
             } else if !fallo_mas_nuevo && guardado_sha != sha_actual {
-                // La credencial es OTRA (el jefe acaba de autorizar): el error
-                // guardado describe la anterior.
+                // The credential is a DIFFERENT one (the boss has just
+                // authorized): the stored error describes the previous one.
                 v["estado"] = json!("sin_verificar");
                 v["motivo"] = json!(
                     "la credencial ha cambiado desde el último intento: pulsa «Comprobar» para ver si Google la acepta"
@@ -350,7 +353,7 @@ fn google_drive_estado() -> Value {
             }
         }
     }
-    // La cuenta (sólo si se verificó alguna vez): el jefe ve de QUIÉN es.
+    // The account (only if it was ever verified): the boss sees WHOSE it is.
     if let Some(c) = drive_guardado.get("cuenta").and_then(|x| x.as_str()) {
         if !c.is_empty() {
             v["cuenta"] = json!(c);
@@ -359,7 +362,7 @@ fn google_drive_estado() -> Value {
     v
 }
 
-/// El estado del token de GitHub (BARATO: no pregunta a la API).
+/// The state of the GitHub token (CHEAP: it does not ask the API).
 fn github_estado() -> Value {
     let path = github_path();
     let presente = path.exists();
@@ -377,8 +380,8 @@ fn github_estado() -> Value {
     }
     let bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     v["bytes"] = json!(bytes);
-    // MEDIDO 2026-12-01: el token del móvil eran 12 bytes (un marcador, no
-    // un PAT).  Un PAT de GitHub son 40 (ghp_) o 93 (github_pat_) bytes.
+    // MEASURED 2026-12-01: the phone's token was 12 bytes (a marker, not a
+    // PAT).  A GitHub PAT is 40 (ghp_) or 93 (github_pat_) bytes.
     v["formato"] = json!(if bytes >= 40 {
         "parece un PAT"
     } else {
@@ -392,7 +395,7 @@ fn github_estado() -> Value {
             v["verificado_ts"] = json!(ts);
         }
     }
-    // De QUIÉN es el token (el login que devolvió la API).
+    // WHOSE the token is (the login the API returned).
     if let Some(c) = gh_guardado.get("cuenta").and_then(|x| x.as_str()) {
         if !c.is_empty() {
             v["cuenta"] = json!(c);
@@ -401,11 +404,11 @@ fn github_estado() -> Value {
     v
 }
 
-/// **Comprueba de verdad** las dos credenciales contra las APIs reales.
+/// **Really checks** the two credentials against the real APIs.
 ///
-/// Es una ACCIÓN, no el estado: porque cada comprobación es una llamada a
-/// Google (o a GitHub) y el móvil va justo de red.  El resultado se guarda
-/// (para que la UI siga siendo honesta) y se publica en el canal.
+/// It is an ACTION, not the state: because every check is a call to Google
+/// (or to GitHub) and the phone is tight on network.  The result is stored
+/// (so the UI can stay honest) and published on the channel.
 pub fn verificar() -> Value {
     let drive = verificar_drive();
     let github = verificar_github();
@@ -418,7 +421,7 @@ pub fn verificar() -> Value {
     })
 }
 
-/// Comprueba la credencial de Drive: renueva el token y lo usa contra la API.
+/// Checks the Drive credential: renews the token and uses it against the API.
 fn verificar_drive() -> Value {
     let path = cred_path();
     if !path.exists() {
@@ -464,7 +467,7 @@ fn verificar_drive() -> Value {
     }
 }
 
-/// Comprueba el PAT de GitHub contra la API.
+/// Checks the GitHub PAT against the API.
 fn verificar_github() -> Value {
     let path = github_path();
     if !path.exists() {
@@ -503,14 +506,15 @@ fn verificar_github() -> Value {
     }
 }
 
-/// La URL de autorización de Drive (+ deja el verifier PKCE a medias).
+/// The Drive authorization URL (+ it leaves the PKCE verifier pending).
 ///
-/// La devuelve el daemon; el jefe la abre en el navegador, aprueba y pega
-/// el `code` (o la URL entera) en la UI.
+/// The daemon returns it; the boss opens it in the browser, approves and
+/// pastes the `code` (or the whole URL) into the UI.
 ///
-/// `redirect_uri` es opcional: si no se pasa, se usa el primero de
-/// `REDIRECT_URIS`.  El que se usa **se guarda** con el verifier PKCE: el
-/// canje tiene que mandar **exactamente** el mismo (RFC 6749 §4.1.3).
+/// `redirect_uri` is optional: if it is not given, the first of
+/// `REDIRECT_URIS` is used.  The one used is **stored** with the PKCE
+/// verifier: the exchange has to send **exactly** the same one
+/// (RFC 6749 §4.1.3).
 pub fn drive_autorizar(redirect_uri: &str) -> Value {
     let path = cred_path();
     let client_id = match leer_campo(&path, "client_id") {
@@ -538,8 +542,8 @@ pub fn drive_autorizar(redirect_uri: &str) -> Value {
         SCOPES,
     ) {
         Ok((u, verifier, csrf)) => {
-            // El verifier y el CSRF se guardan: el canje del código los
-            // necesita (PKCE).  También el `redirect_uri` usado.
+            // The verifier and the CSRF are stored: the code exchange
+            // needs them (PKCE).  So is the `redirect_uri` used.
             let pend = json!({
                 "verifier": verifier,
                 "csrf": csrf,
@@ -566,11 +570,11 @@ pub fn drive_autorizar(redirect_uri: &str) -> Value {
     })
 }
 
-/// Intercambia el código pegado por un token, lo VERIFICA y lo guarda.
+/// Exchanges the pasted code for a token, VERIFIES it and stores it.
 pub fn drive_codigo(pegado: &str) -> Value {
-    // El jefe pega el `code` o la URL entera.  MEDIDO (2026-12-01): la URL
-    // de la barra de direcciones trae el código CODIFICADO (`%2F`) ⇒ hay que
-    // decodificarlo, y su base es el `redirect_uri` REAL que usó Google.
+    // The boss pastes the `code` or the whole URL.  MEASURED (2026-12-01):
+    // the address bar URL carries the ENCODED code (`%2F`) => it has to be
+    // decoded, and its base is the REAL `redirect_uri` Google used.
     let (codigo, redirect_de_url) = extraer_codigo(pegado);
     if codigo.is_empty() {
         return json!({"ok": false, "error": "codigo_vacio", "motivo": "no se pegó ningún código"});
@@ -596,15 +600,15 @@ pub fn drive_codigo(pegado: &str) -> Value {
         .and_then(|v| v.as_str())
         .unwrap_or(REDIRECT_URL)
         .to_string();
-    // Candidatos: el deducido de la URL pegada (con y sin barra final) y el
-    // que se usó al pedir la autorización.  Google exige que coincidan
-    // EXACTAMENTE (RFC 6749 §4.1.3).
+    // Candidates: the one deduced from the pasted URL (with and without
+    // the trailing slash) and the one used when the authorization was
+    // requested.  Google demands they match EXACTLY (RFC 6749 §4.1.3).
     let candidatas = candidatas_redirect_uri(&redirect_de_url, &elegido);
     let path = cred_path();
     let client_id = leer_campo(&path, "client_id").unwrap_or_default();
     let client_secret = leer_campo(&path, "client_secret").unwrap_or_default();
 
-    // ── El canje (oauth2 5.0, con PKCE) ─────────────────────────────────────
+    // ── The exchange (oauth2 5.0, with PKCE) ────────────────────────────────
     let mut ultima = String::new();
     let mut token: Option<Value> = None;
     for cand in &candidatas {
@@ -614,8 +618,8 @@ pub fn drive_codigo(pegado: &str) -> Value {
                 break;
             }
             Err(e) => {
-                // Sólo se reintenta con otra variante si el problema es el
-                // `redirect_uri` (Google lo dice explícitamente).
+                // It is only retried with another variant when the problem
+                // is the `redirect_uri` (Google says so explicitly).
                 let desajuste = e.contains("redirect_uri")
                     || e.contains("redirect")
                     || e.contains("redirect_uri_mismatch");
@@ -649,7 +653,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
             "motivo": "Google no devolvió refresh_token: revisa que elscope sea el de Drive y que se haya aprobado con acceso offline",
         });
     }
-    // ── VERIFICAR antes de escribir (el fichero bueno no se toca) ─────────
+    // ── VERIFY before writing (the good file is not touched) ──────────────
     let access = token
         .get("access_token")
         .and_then(|v| v.as_str())
@@ -662,7 +666,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
             "motivo": format!("el token nuevo no sirve contra la API de Drive ({}): no se ha escrito nada", e),
         });
     }
-    // ── Guardar (atómico, 0600, con .bak) ──────────────────────────────────
+    // ── Store (atomic, 0600, with .bak) ────────────────────────────────────
     let nuevo = json!({
         "client_id": client_id,
         "client_secret": client_secret,
@@ -677,8 +681,8 @@ pub fn drive_codigo(pegado: &str) -> Value {
     }
     let _ = std::fs::remove_file(pendiente_path());
     let sha = sha16_fichero(&path);
-    // El estado guardado dice la verdad: la credencial nueva SÍ vale (se
-    // comprobó contra la API antes de escribirla).
+    // The stored state tells the truth: the new credential DOES work (it
+    // was checked against the API before being written).
     let drive = json!({
         "estado": "ok",
         "sha16": sha,
@@ -697,7 +701,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
     })
 }
 
-/// Canjea el código con el crate `oauth2` (con PKCE).
+/// Exchanges the code with the `oauth2` crate (with PKCE).
 fn canjear_codigo(
     client_id: &str,
     client_secret: &str,
@@ -721,12 +725,12 @@ fn canjear_codigo(
     if !verifier.is_empty() {
         req = req.set_pkce_verifier(PkceCodeVerifier::new(verifier.to_string()));
     }
-    // MEDIDO (2026-12-01): el `redirect_uri` es **obligatorio** en la
-    // petición de canje cuando se incluyó en la de autorización (RFC 6749
-    // §4.1.3) y para un cliente WEB de Google tiene que coincidir
-    // EXACTAMENTE (puerto incluido).  Sin él, Google responde 400
-    // (`redirect_uri_mismatch` / `invalid_request`) ⇒ el canje falla
-    // siempre.
+    // MEASURED (2026-12-01): the `redirect_uri` is **mandatory** in the
+    // exchange request when it was included in the authorization one
+    // (RFC 6749 §4.1.3) and for a WEB client of Google it has to match
+    // EXACTLY (port included).  Without it, Google answers 400
+    // (`redirect_uri_mismatch` / `invalid_request`) => the exchange always
+    // fails.
     if !redirect_uri.trim().is_empty() {
         let ru = RedirectUrl::new(redirect_uri.to_string()).map_err(|e| e.to_string())?;
         req = req.set_redirect_uri(std::borrow::Cow::Owned(ru));
@@ -744,7 +748,7 @@ fn canjear_codigo(
     Ok(out)
 }
 
-/// Comprueba el access token contra la API REAL de Drive.
+/// Checks the access token against the REAL Drive API.
 fn verificar_drive_api(access: &str) -> Result<(), String> {
     if access.is_empty() {
         return Err("no hay access token".to_string());
@@ -758,15 +762,15 @@ fn verificar_drive_api(access: &str) -> Result<(), String> {
     }
 }
 
-/// Valida un PAT de GitHub contra la API y lo planta (0600).
+/// Validates a GitHub PAT against the API and plants it (0600).
 pub fn github_token(token: &str) -> Value {
     let token = token.trim();
     if token.is_empty() {
         return json!({"ok": false, "error": "token_vacio", "motivo": "no se pegó ningún token"});
     }
-    // MEDIDO: el token del móvil eran 12 bytes (no un PAT).  Se avisa PERO
-    // se comprueba contra la API de verdad: el tamaño es una pista, la API
-    // es la verdad.
+    // MEASURED: the phone's token was 12 bytes (not a PAT).  It warns BUT
+    // it is checked against the real API: the size is a hint, the API is
+    // the truth.
     match pedir_github(token) {
         Ok(user) => {
             let path = github_path();
@@ -800,7 +804,7 @@ pub fn github_token(token: &str) -> Value {
     }
 }
 
-/// Pregunta a la API de GitHub quién es el dueño del token.
+/// Asks the GitHub API who owns the token.
 fn pedir_github(token: &str) -> Result<String, String> {
     let req = ureq::get("https://api.github.com/user")
         .header("Authorization", &format!("Bearer {}", token))
@@ -821,7 +825,7 @@ fn pedir_github(token: &str) -> Result<String, String> {
     }
 }
 
-/// Lee un campo de un JSON plano (el fichero de credenciales).
+/// Reads a field of a flat JSON (the credentials file).
 fn leer_campo(path: &Path, campo: &str) -> Option<String> {
     let texto = std::fs::read_to_string(path).ok()?;
     let v: Value = serde_json::from_str(&texto).ok()?;
@@ -832,33 +836,35 @@ fn leer_campo(path: &Path, campo: &str) -> Option<String> {
 // IMPORTAR (2026-12-01)
 // ===========================================================================
 //
-// Petición del jefe: *"estaría bien poder importar las credenciales de Drive
-// y demás, en formato similar a este"* (el `application_default_credentials.json`
-// de una cuenta de Google: `type: authorized_user` con client_id,
-// client_secret y refresh_token).
+// The boss asked for: *"it would be good to be able to import the Drive
+// credentials and the like, in a format similar to this"* (the
+// `application_default_credentials.json` of a Google account:
+// `type: authorized_user` with client_id, client_secret and refresh_token).
 //
-// El daemon ya sabía guardar EXACTAMENTE ese formato, pero sólo se podía
-// llegar a él renewing el flujo de autorización (abrir el navegador y pegar
-// un `code`).  Aquí se acepta el fichero (y los formatos parecidos) y se
-// VERIFICA contra la API real ANTES de plantarlo: si el `refresh_token` está
-// revocado (`invalid_grant`), no se escribe nada y se dice por qué.
+// The daemon already knew how to store EXACTLY that format, but the only
+// way to get there was renewing the authorization flow (opening the browser
+// and pasting a `code`).  Here the file (and the similar formats) is
+// accepted and it is VERIFIED against the real API BEFORE being planted:
+// if the `refresh_token` is revoked (`invalid_grant`), nothing is written
+// and the reason is given.
 
-/// Lo que se ha pegado, ya normalizado (sin red y sin escribir nada).
+/// What was pasted, already normalized (no network, nothing written).
 pub struct Importado {
-    /// "google" o "github".
+    /// "google" or "github".
     pub tipo: &'static str,
     pub client_id: String,
     pub client_secret: String,
     pub refresh_token: String,
-    /// El token de GitHub (sólo para ese tipo).
+    /// The GitHub token (only for that type).
     pub token: String,
 }
 
-/// `Debug` a mano y CON REDACCIÓN.
+/// Hand-written `Debug`, WITH REDACTION.
 ///
-/// MEDIDO (2026-12-01): `#[derive(Debug)]` aquí filtraría el `client_secret`
-/// y el `refresh_token` a cualquier log (un `{:?}` en un error o en un test
-/// basta).  El struct lleva secretos ⇒ su `Debug` los tapa.
+/// MEASURED (2026-12-01): `#[derive(Debug)]` here would leak the
+/// `client_secret` and the `refresh_token` into any log (a `{:?}` in an
+/// error or in a test is enough).  The struct carries secrets => its
+/// `Debug` covers them up.
 impl std::fmt::Debug for Importado {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Importado")
@@ -871,7 +877,7 @@ impl std::fmt::Debug for Importado {
     }
 }
 
-/// "presente" o "(vacío)": nunca el secreto.
+/// "present" or "(empty)": never the secret.
 fn tapa(s: &str) -> String {
     if s.is_empty() {
         "(vacío)".to_string()
@@ -880,13 +886,13 @@ fn tapa(s: &str) -> String {
     }
 }
 
-/// Normaliza lo pegado: JSON de Google, JSON de un cliente OAuth, o un token.
+/// Normalizes what was pasted: Google JSON, an OAuth client JSON, or a token.
 ///
-/// MEDIDO (2026-12-01): el fichero que trajo el jefe es
+/// MEASURED (2026-12-01): the file the boss brought is
 /// `{"type":"authorized_user","client_id":…,"client_secret":…,"refresh_token":…}`.
-/// Se aceptan también el `{"installed":{…}}` / `{"web":{…}}` de la consola de
-/// Google (que traen client_id y client_secret, pero NO el refresh_token) y
-/// el token de GitHub solo o dentro de un JSON.
+/// The `{"installed":{…}}` / `{"web":{…}}` of the Google Cloud console are
+/// accepted too (they carry client_id and client_secret, but NO
+/// refresh_token), and so is the GitHub token alone or inside a JSON.
 pub fn normalizar(contenido: &str) -> Result<Importado, String> {
     let texto = contenido.trim();
     if texto.is_empty() {
@@ -899,9 +905,9 @@ pub fn normalizar(contenido: &str) -> Result<Importado, String> {
         refresh_token: String::new(),
         token: String::new(),
     };
-    // --- 1) ¿Es JSON? ---------------------------------------------------
+    // --- 1) Is it JSON? --------------------------------------------------
     if let Ok(v) = serde_json::from_str::<Value>(texto) {
-        // El cliente OAuth de Google viene envuelto en "installed"/"web".
+        // Google's OAuth client comes wrapped in "installed"/"web".
         let raiz = v
             .get("installed")
             .or_else(|| v.get("web"))
@@ -923,7 +929,7 @@ pub fn normalizar(contenido: &str) -> Result<Importado, String> {
             i.refresh_token = refresh;
             return Ok(i);
         }
-        // Un token de GitHub puede venir en un JSON.
+        // A GitHub token can come inside a JSON.
         for k in ["token", "pat", "access_token", "github_token"] {
             let t = campo(k);
             if !t.is_empty() {
@@ -933,8 +939,8 @@ pub fn normalizar(contenido: &str) -> Result<Importado, String> {
                 return Ok(i);
             }
         }
-        // JSON pero sin nada reconocible: si trae client_id es un cliente
-        // OAuth (no una credencial autorizada) ⇒ se explica.
+        // JSON but nothing recognizable: if it carries a client_id it is an
+        // OAuth client (not an authorized credential) => it is explained.
         if !campo("client_id").is_empty() {
             return Err(
                 "este JSON es el CLIENTE de Google (client_id y client_secret), no una credencial \
@@ -944,7 +950,7 @@ pub fn normalizar(contenido: &str) -> Result<Importado, String> {
         }
         return Err("el JSON no tiene «refresh_token» (Google) ni «token» (GitHub)".to_string());
     }
-    // --- 2) ¿Es un token suelto? ----------------------------------------
+    // --- 2) Is it a bare token? -------------------------------------------
     if texto.starts_with("ghp_")
         || texto.starts_with("gho_")
         || texto.starts_with("ghu_")
@@ -969,23 +975,23 @@ pub fn normalizar(contenido: &str) -> Result<Importado, String> {
     )
 }
 
-/// Importa una credencial pegada (Google o GitHub).
+/// Imports a pasted credential (Google or GitHub).
 ///
-/// Se verifica contra la API REAL antes de escribir: el fichero bueno no se
-/// toca si lo nuevo no vale.
+/// It is verified against the REAL API before writing: the good file is not
+/// touched if the new one does not work.
 pub fn importar(contenido: &str) -> Value {
     let imp = match normalizar(contenido) {
         Ok(i) => i,
         Err(e) => return json!({"ok": false, "error": "formato_no_reconocido", "motivo": e}),
     };
     if imp.tipo == "github" {
-        // El mismo camino que el campo de la web: verifica y planta (0600).
+        // The same path as the web field: verify and plant (0600).
         return github_token(&imp.token);
     }
     // ── Google ────────────────────────────────────────────────────────────
     let path = cred_path();
-    // El client_id/secret pueden venir en el JSON o estar ya en el fichero
-    // guardado (si se importan sólo el refresh_token).
+    // The client_id/secret can come from the JSON or already be in the saved
+    // file (when only the refresh_token is imported).
     let client_id = if !imp.client_id.is_empty() {
         imp.client_id.clone()
     } else {
@@ -1003,7 +1009,7 @@ pub fn importar(contenido: &str) -> Value {
             "motivo": "el JSON no trae «client_id» y no hay ninguna credencial guardada de la que tomarlo",
         });
     }
-    // 1) ¿El refresh_token vale?  (si Google lo revocó, `invalid_grant`).
+    // 1) Is the refresh_token good?  (if Google revoked it: `invalid_grant`).
     let access = match canjear_refresh(&client_id, &client_secret, &imp.refresh_token) {
         Ok(a) => a,
         Err(e) => {
@@ -1014,7 +1020,7 @@ pub fn importar(contenido: &str) -> Value {
             })
         }
     };
-    // 2) ¿Sirve contra la API de Drive?  (y ¿de quién es?)
+    // 2) Does it work against the Drive API?  (and whose account is it?)
     let cuenta = match verificar_drive_api_cuenta(&access) {
         Ok(c) => c,
         Err(e) => {
@@ -1025,7 +1031,7 @@ pub fn importar(contenido: &str) -> Value {
             })
         }
     };
-    // 3) Guardar (atómico, 0600, con .bak).
+    // 3) Save (atomic, 0600, with .bak).
     let nuevo = json!({
         "client_id": client_id,
         "client_secret": client_secret,
@@ -1051,7 +1057,7 @@ pub fn importar(contenido: &str) -> Value {
         .cloned()
         .unwrap_or_else(|| json!({"estado": "sin_verificar"}));
     guardar_estado(&drive, &github);
-    // MEDIDO (2026-12-01): the UI is told at once (SSE) instead of waiting
+    // MEASURED (2026-12-01): the UI is told at once (SSE) instead of waiting
     // for the next poll to see the new credential.
     crate::eventos::publicar("credenciales", &estado());
     json!({
@@ -1062,7 +1068,7 @@ pub fn importar(contenido: &str) -> Value {
     })
 }
 
-/// Canjea un `refresh_token` por un `access_token` (oauth2 5.0).
+/// Exchanges a `refresh_token` for an `access_token` (oauth2 5.0).
 fn canjear_refresh(client_id: &str, client_secret: &str, refresh: &str) -> Result<String, String> {
     use oauth2::basic::BasicClient;
     use oauth2::{ClientId, ClientSecret, RefreshToken, TokenResponse, TokenUrl};
@@ -1080,7 +1086,7 @@ fn canjear_refresh(client_id: &str, client_secret: &str, refresh: &str) -> Resul
     Ok(tok.access_token().secret().to_string())
 }
 
-/// Comprueba el access token contra la API REAL de Drive y devuelve la cuenta.
+/// Checks the access token against the REAL Drive API and returns the account.
 fn verificar_drive_api_cuenta(access: &str) -> Result<String, String> {
     if access.is_empty() {
         return Err("no hay access token".to_string());
@@ -1121,22 +1127,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn el_estado_no_filtra_el_secreto() {
+    fn the_state_does_not_leak_the_secret() {
         let v = estado();
         let texto = v.to_string();
-        // Ni el refresh_token ni el PAT pueden aparecer en el estado.
+        // Neither the refresh_token nor the PAT can show up in the state.
         assert!(
             !texto.contains("refresh_token"),
-            "el estado lleva el secreto"
+            "the state carries the secret"
         );
         assert!(
             !texto.contains("client_secret"),
-            "el estado lleva el secreto"
+            "the state carries the secret"
         );
     }
 
     #[test]
-    fn escribir_atomico_deja_el_0600() {
+    fn atomic_write_leaves_0600() {
         let dir = std::env::temp_dir().join(format!("md-cred-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let p = dir.join("x.json");
@@ -1146,17 +1152,18 @@ mod tests {
         {
             use std::os::unix::fs::PermissionsExt;
             let m = std::fs::metadata(&p).unwrap().permissions().mode() & 0o777;
-            assert_eq!(m, 0o600, "los permisos son {m:o}");
+            assert_eq!(m, 0o600, "the permissions are {m:o}");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MEDIDO (2026-12-01): el jefe trajo un
-    /// `application_default_credentials.json` (el de una cuenta de Google) y
-    /// pidió poder importarlo desde la web.  Aquí se normaliza ESE formato
-    /// (con valores FICTICIOS: el fichero real nunca entra en el repo).
+    /// MEASURED (2026-12-01): the boss brought an
+    /// `application_default_credentials.json` (the one of a Google account)
+    /// and asked to be able to import it from the web.  THAT format is
+    /// normalized here (with FAKE values: the real file never enters the
+    /// repo).
     #[test]
-    fn el_json_de_google_se_normaliza() {
+    fn the_google_json_is_normalized() {
         let j = r#"{"account":"","client_id":"CID.apps.googleusercontent.com","client_secret":"SECRET","refresh_token":"1//REFRESH","type":"authorized_user","universe_domain":"googleapis.com"}"#;
         let i = normalizar(j).expect("normaliza");
         assert_eq!(i.tipo, "google");
@@ -1165,36 +1172,37 @@ mod tests {
         assert_eq!(i.refresh_token, "1//REFRESH");
     }
 
-    /// El `{"installed":{…}}` de la consola de Google es el CLIENTE, no una
-    /// credencial autorizada: sin `refresh_token` no hay nada que importar.
+    /// The `{"installed":{…}}` of the Google Cloud console is the CLIENT, not
+    /// an authorized credential: without a `refresh_token` there is nothing
+    /// to import.
     #[test]
-    fn el_cliente_oauth_sin_refresh_no_se_importa() {
+    fn the_oauth_client_without_refresh_is_not_imported() {
         let j = r#"{"installed":{"client_id":"CID","client_secret":"SECRET","auth_uri":"https://accounts.google.com/o/oauth2/auth"}}"#;
         let e = normalizar(j).expect_err("debe fallar");
         assert!(e.contains("refresh_token"), "{}", e);
     }
 
     #[test]
-    fn un_token_de_github_se_normaliza() {
+    fn a_github_token_is_normalized() {
         let i = normalizar("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").expect("normaliza");
         assert_eq!(i.tipo, "github");
         assert!(i.token.starts_with("ghp_"));
-        // Y dentro de un JSON también.
+        // And inside a JSON too.
         let i = normalizar(r#"{"token":"github_pat_11ABCDEFG0"}"#).expect("normaliza");
         assert_eq!(i.tipo, "github");
         assert_eq!(i.token, "github_pat_11ABCDEFG0");
     }
 
     #[test]
-    fn lo_que_no_se_reconoce_se_dice() {
+    fn what_is_not_recognized_is_reported() {
         assert!(normalizar("").is_err());
         assert!(normalizar("hola qué tal").is_err());
         assert!(normalizar("{\"sin\":\"nada\"}").is_err());
     }
 
-    /// El `Debug` de un struct con secretos NO puede filtrarlos.
+    /// The `Debug` of a struct with secrets must NOT leak them.
     #[test]
-    fn el_debug_no_filtra_los_secretos() {
+    fn the_debug_does_not_leak_the_secrets() {
         let i = normalizar(
             r#"{"client_id":"CID","client_secret":"SEGRETO","refresh_token":"1//REFRESCO"}"#,
         )
@@ -1202,13 +1210,14 @@ mod tests {
         let d = format!("{:?}", i);
         assert!(
             !d.contains("SEGRETO"),
-            "el Debug filtra el client_secret: {d}"
+            "the Debug leaks the client_secret: {d}"
         );
         assert!(
             !d.contains("REFRESCO"),
-            "el Debug filtra el refresh_token: {d}"
+            "the Debug leaks the refresh_token: {d}"
         );
-        // Pero sí dice lo útil (qué tipo es y el client_id, que no es secreto).
+        // But it does say the useful thing (what type it is and the
+        // client_id, which is not a secret).
         assert!(d.contains("google"), "{d}");
     }
 }
