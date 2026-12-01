@@ -153,6 +153,10 @@ fn google_drive_estado() -> Value {
     // El estado de renovación que ya sabe el daemon (backoff, último error).
     let st = crate::google_auth::estado_renovacion(Some(&state_dir()));
     let fallo = st.get("fallo").cloned().unwrap_or(Value::Null);
+    let ultimo_intento = fallo
+        .get("ultimo_intento")
+        .and_then(|x| x.as_u64())
+        .unwrap_or(0);
     if !fallo.is_null() {
         let motivo = fallo
             .get("motivo")
@@ -177,6 +181,28 @@ fn google_drive_estado() -> Value {
         if ts > 0 {
             v["verificado"] = json!(e == "ok");
             v["verificado_ts"] = json!(ts);
+            // MEDIDO (2026-12-01): el error de renovación guardado es el ÚLTIMO
+            // intento del daemon, y puede ser VIEJO: si la credencial se
+            // cambió después (o se verificó contra la API más tarde que el
+            // fallo), el error ya no describe el fichero de ahora.  Sin esto,
+            // después de autorizar Drive desde la web la UI seguía diciendo
+            // "REVOCADA" (el error viejo ganaba).
+            let guardado_sha = drive_guardado.get("sha16").and_then(|x| x.as_str()).unwrap_or("");
+            let sha_actual = v["sha16"].as_str().unwrap_or("");
+            let fallo_mas_nuevo = ultimo_intento > ts;
+            if e == "ok" && !fallo_mas_nuevo && guardado_sha == sha_actual {
+                v["estado"] = json!("ok");
+                v["motivo"] = json!(
+                    "verificada contra la API de Drive y la credencial no ha cambiado desde entonces"
+                );
+            } else if !fallo_mas_nuevo && guardado_sha != sha_actual {
+                // La credencial es OTRA (el jefe acaba de autorizar): el error
+                // guardado describe la anterior.
+                v["estado"] = json!("sin_verificar");
+                v["motivo"] = json!(
+                    "la credencial ha cambiado desde el último intento: pulsa «Comprobar» para ver si Google la acepta"
+                );
+            }
         }
     }
     v
