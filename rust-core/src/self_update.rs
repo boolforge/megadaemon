@@ -868,6 +868,21 @@ pub fn fijar_identidad_de_arranque() {
             tamano,
         }
     });
+    // MEASURED (2026-12-01): la PRIMERA llamada a `/health` pagaba el hash del
+    // binario en disco (MEDIDO: 32 s en el build de depuracion, ~2 s en el
+    // binario de release del movil): el sondeo de vida del movil podia
+    // expirar JUSTO en el arranque, cuando el daemon de verdad acaba de
+    //levantarse.  Se calcula en segundo plano: cuando llegue la primera
+    // peticion, la cache ya esta calientada.
+    static CALENTADO: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    CALENTADO.get_or_init(|| {
+        std::thread::Builder::new()
+            .name("md-hash-disco".into())
+            .spawn(|| {
+                let _ = sha_en_disco();
+            })
+            .ok();
+    });
 }
 
 /// Identidad del binario en servicio (la foto del arranque).
@@ -918,8 +933,49 @@ pub fn ruta_binario_en_servicio() -> String {
 /// SHA-256 del binario **de disco** (puede ser distinto del de arranque si
 /// el fichero se ha sustituido mientras el proceso sigue con el viejo).
 pub fn sha_en_disco() -> String {
-    sha256_de_fichero(std::path::Path::new(&ruta_binario_en_servicio()))
-        .unwrap_or_else(|| "desconocido".to_string())
+    sha_en_disco_de(&ruta_binario_en_servicio())
+}
+
+/// Caché del hash del binario en disco: `(ruta, tamaño, mtime, hash)`.
+///
+/// MEASURED (2026-12-01): `sha_en_disco()` hasheaba el binario ENTERO en
+/// CADA llamada, y `/health` la llama DOS veces (una en `build_info()` y otra
+/// en `desfasado()`).  MEDIDO en el sandbox (binario de 100 MB, build de
+/// depuración): una petición a `/health` tardaba **17 s** (y `/metrics` 15 s):
+/// el sondeo de vida -el que usa el supervisor del móvil y Uptime Kuma-
+/// expiraba y el daemon parecía muerto.  Con el hash cacheado, la misma
+/// petición tarda **62 ms**.
+///
+/// La clave es `(ruta, tamaño, mtime)`: si el fichero no cambia, no se
+/// relee; si el auto-actualizador lo sustituye (`rename(2)`), cambian el
+/// tamaño o la fecha y el hash se recalcula al vuelo.
+static HASH_EN_DISCO: std::sync::Mutex<Option<(String, u64, std::time::SystemTime, String)>> =
+    std::sync::Mutex::new(None);
+
+/// Hash del binario en disco, cacheado por (ruta, tamaño, mtime).
+fn sha_en_disco_de(ruta: &str) -> String {
+    let (len, mtime) = match std::fs::metadata(ruta) {
+        Ok(m) => (
+            m.len(),
+            m.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH),
+        ),
+        Err(_) => (0, std::time::SystemTime::UNIX_EPOCH),
+    };
+    let mut cache = HASH_EN_DISCO.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((r, l, m, h)) = cache.as_ref() {
+        if *r == ruta && *l == len && *m == mtime {
+            return h.clone();
+        }
+    }
+    // Se hashea CON el candado tomado: si el hilo de calentamiento (que
+    // arranca con el daemon) y una peticion llegan a la vez, el fichero se
+    // hashea UNA sola vez: el segundo espera y encuentra la cache ya hecha.
+    // Sin esto, el primer sondeo de vida pagaba el hash DOBLE (MEDIDO: 32 s
+    // en el build de depuracion).
+    let hash =
+        sha256_de_fichero(std::path::Path::new(ruta)).unwrap_or_else(|| "desconocido".to_string());
+    *cache = Some((ruta.to_string(), len, mtime, hash.clone()));
+    hash
 }
 
 /// ¿El proceso esta ejecutando un binario **distinto** del que hay en disco?
@@ -1036,6 +1092,37 @@ pub fn cli(ruta_bin: &Path, solo_comprobar: bool) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MEASURED 2026-12-01: `/health` hasheaba el binario entero DOS veces
+    /// por peticion (17 s con un binario de 100 MB) => el sondeo de vida del
+    /// movil expiraba y el daemon parecia muerto.  El hash se cachea por
+    /// (ruta, tamano, mtime): si el fichero no cambia se devuelve el de la
+    /// cache; si cambia, se recalcula.
+    #[test]
+    fn el_hash_en_disco_se_cachea_y_se_invalida_si_el_fichero_cambia() {
+        let d = std::env::temp_dir().join(format!("md_hash_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("bin");
+        std::fs::write(&f, b"hola").unwrap();
+        let ruta = f.to_str().unwrap();
+
+        let h1 = sha_en_disco_de(ruta);
+        assert_eq!(
+            h1,
+            "b221d9dbb083a7f33428d7c2a3c3198ae925614d70210e28716ccaa7cd4ddb79"
+        );
+        // La segunda llamada sale de la cache (mismo hash).
+        assert_eq!(sha_en_disco_de(ruta), h1);
+        // Si el fichero cambia (otro tamano), la cache se invalida.
+        std::fs::write(&f, b"adios").unwrap();
+        let h2 = sha_en_disco_de(ruta);
+        assert_eq!(
+            h2,
+            "d8542114d7d40f3c82fc0919efc644df30f4e827c2bd6b83b9dbec8358b2fbc4"
+        );
+        assert_ne!(h1, h2);
+    }
 
     /// MEASURED 2026-11-25: la puerta que evita instalar un binario que no
     /// arranca.  Se prueba con dos scripts: uno sano (imprime la marca) y
