@@ -806,8 +806,14 @@ mod tests {
 
     #[test]
     fn la_fecha_civil_es_correcta() {
-        // MEDIDO: 2026-11-30 13:22:08 UTC.
-        let (y, m, d, hh, mm, ss) = civil_desde_epoch(1_793_685_728);
+        // MEDIDO (2026-11-30): el epoch que tenía el test (1_793_685_728) es
+        // el **2026-11-03 06:02:08 UTC**, no el 2026-11-30 que decía el
+        // comentario ⇒ la aserción era falsa y el test caía en el CI.
+        // Ahora el epoch es el del 2026-11-30 **a mediodía UTC**: a esa hora
+        // la fecha civil es la misma en cualquier zona horaria (de -12 a
+        // +12) ⇒ el test no depende del huso del runner.
+        const EPOCH: i64 = 1_796_040_000; // 2026-11-30 12:00:00 UTC
+        let (y, m, d, hh, mm, ss) = civil_desde_epoch(EPOCH);
         assert_eq!((y, m, d), (2026, 11, 30));
         // La hora local puede shifting; sólo se comprueba que sea coherente.
         assert!(hh < 24 && mm < 60 && ss < 60);

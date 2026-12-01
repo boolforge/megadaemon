@@ -493,11 +493,20 @@ mod pruebas {
 
     #[test]
     fn los_registros_ocupan_el_tamano_del_abi() {
-        // ARM64: 31 registros + sp + pc + pstate.  x86_64: 17 campos de 64 bits.
+        // ARM64: 31 registros + sp + pc + pstate = 34 u64 (el
+        // `user_pt_regs` del kernel, EXACTO).  x86_64: 16 GPR (los 15 + el
+        // `orig_rax`) + rip + cs + eflags + rsp + ss = 21 u64 (los 168 bytes
+        // del `user_regs_struct` del kernel, EXACTO).
+        //
+        // MEDIDO (2026-11-30): el test decía 17 porque el struct tenía 17
+        // campos ⇒ `leer_registros` pasaba a ptrace 136 bytes de los 168 que
+        // el kernel escribe ⇒ los últimos registros (rip, cs, eflags, rsp,
+        // ss) salían SIN LEER.  El struct ya tiene los 21; el que estaba
+        // caducado era el test.
         let esperado = if cfg!(target_arch = "aarch64") {
             34
         } else {
-            17
+            21
         };
         assert_eq!(std::mem::size_of::<Registros>() / 8, esperado);
     }

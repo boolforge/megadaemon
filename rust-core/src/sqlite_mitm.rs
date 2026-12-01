@@ -125,12 +125,14 @@ pub fn ruta_estado_mitm() -> PathBuf {
 ///
 /// MEDIDO: la DB de Antigravity es de sólo lectura para nosotros; la nuestra
 /// se puede indexar y vacuumar sin tocar la theirs.
+///
+/// MEDIDO (2026-11-30): los PRAGMAs (`journal_mode`, `synchronous`,
+/// `foreign_keys`) **no** van aqui: se aplican en [`abrir_db_propia`] con
+/// `pragma_update`.  Motivo: `PRAGMA foreign_keys` es un *no-op* dentro de
+/// una transaccion (lo documenta SQLite) y `execute_batch` no garantiza
+/// estar fuera de una => la integridad referencial podia no estar activa.
 pub fn esquema_propio() -> &'static str {
     r#"
-    PRAGMA journal_mode = WAL;
-    PRAGMA synchronous = NORMAL;
-    PRAGMA foreign_keys = ON;
-
     CREATE TABLE IF NOT EXISTS conversaciones (
         id            TEXT PRIMARY KEY,
         parent_id     TEXT,               -- NULL si no tiene padre (cadena vacia => NULL)
@@ -160,16 +162,40 @@ pub fn esquema_propio() -> &'static str {
         filas       INTEGER,
        huerfanos    INTEGER
     );
+
+    -- MEDIDO (2026-11-30): la huella de la fila replicada.  Sin ella, cada
+    -- captura re-escribia TODAS las filas (el upsert con `meta_json` completo
+    -- es lo caro: serializar + upsert + tres indices).  Con la huella, la
+    -- escritura pasa a ser O(cambios) y no O(filas).
+    CREATE TABLE IF NOT EXISTS huella (
+        id    TEXT PRIMARY KEY,
+        hash  TEXT NOT NULL
+    );
     "#
 }
 
 /// Abre (crea) la DB propia.
+///
+/// MEDIDO (2026-11-30): ahora con `busy_timeout` (2 s, el mismo que la DB
+/// de Antigravity) y los PRAGMAs puestos **de forma explicita** con
+/// `pragma_update`.  Antes no habia `busy_timeout`: dos procesos (el
+/// daemon, el cockpit y la tool MCP) se bloqueaban con "database is
+/// locked"; y los PRAGMAs iban dentro del `execute_batch` del esquema,
+/// donde `PRAGMA foreign_keys` es un *no-op* si hay una transaccion
+/// abierta => la integridad referencial no estaba garantizada.
 pub fn abrir_db_propia() -> Result<Connection, String> {
     let ruta = ruta_db_propia();
     if let Some(p) = ruta.parent() {
         let _ = std::fs::create_dir_all(p);
     }
     let con = Connection::open(&ruta).map_err(|e| format!("abrir {}: {e}", ruta.display()))?;
+    con.busy_timeout(std::time::Duration::from_millis(2000))
+        .map_err(|e| format!("busy_timeout: {e}"))?;
+    // `journal_mode` devuelve una fila ("wal"); con `pragma_update` el
+    // valor se aplica y se ignora la fila (rusqlite lo permite).
+    let _ = con.pragma_update(None, "journal_mode", "WAL");
+    let _ = con.pragma_update(None, "synchronous", "NORMAL");
+    let _ = con.pragma_update(None, "foreign_keys", "ON");
     con.execute_batch(esquema_propio())
         .map_err(|e| format!("esquema: {e}"))?;
     Ok(con)
@@ -244,6 +270,164 @@ fn columnas_reales(con: &Connection, tabla: &str) -> Vec<String> {
         .map(|it| it.flatten().collect::<Vec<String>>())
         .unwrap_or_default();
     cols
+}
+
+/// La tabla de Antigravity (la misma variable de entorno en los tres sitios
+/// que la usan: MEDIDO, leerla en tres sitios era una forma de que se
+/// desincronizaran).
+pub fn tabla_antigravity() -> String {
+    std::env::var("MEGADAEMON_AGY_TABLE")
+        .unwrap_or_else(|_| "conversation_summaries".to_string())
+}
+
+/// Huella (hash) de una fila: FNV-1a de su JSON.
+///
+/// MEDIDO (2026-11-30): sin esto, cada captura re-escribia TODAS las filas
+/// de nuestra DB (serializar el `meta_json` + upsert + tres índices).  Con
+/// la huella, sólo se escribe lo que **cambió**.
+pub fn huella(s: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in s.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// El esquema de **todas** las tablas del origen (`sqlite_master`).
+///
+/// MEDIDO (2026-11-30): antes se copiaba el esquema de **una** tabla.  La
+/// DB servida se montaba encima de la original con `mount --bind`: si la
+/// app pedía otra tabla, encontraba "no such table" ⇒ el MITM rompía la
+/// app en vez de mentirle.  Copiar el esquema completo (y los datos sólo
+/// de la tabla principal) es la diferencia entre "mentir" y "romper".
+pub fn esquemas_todas(con: &Connection) -> Vec<(String, String)> {
+    let mut st = match con.prepare(
+        "SELECT name, sql FROM sqlite_master WHERE type='table' AND sql IS NOT NULL ORDER BY name",
+    ) {
+        Ok(s) => s,
+        Err(_) => return Vec::new(),
+    };
+    // MEDIDO (2026-11-30): el iterador de `query_map` PRESTA de `st`; si el
+    // `match` devuelve el iterador vivo, `st` muere antes => "does not live
+    // long enough".  El resultado se liga en su propia sentencia.
+    let salida: Vec<(String, String)> = match st
+        .query_map([], |r| -> rusqlite::Result<(String, String)> {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        }) {
+        Ok(it) => it.flatten().collect(),
+        Err(_) => Vec::new(),
+    };
+    salida
+}
+
+/// Convierte un valor de SQLite al tipo de `rusqlite` **sin perder el BLOB**.
+///
+/// MEDIDO (2026-11-30): antes el BLOB salía como TEXT hexadecimal (el
+/// camino viejo: `ValueRef::Blob` -> hex -> `Value::String` -> TEXT) ⇒ la
+/// DB servida no era un clon de la original sino una traducción, y una
+/// columna BLOB acababa siendo TEXT.
+pub fn valor_ref_a_sql(v: rusqlite::types::ValueRef<'_>) -> rusqlite::types::Value {
+    use rusqlite::types::ValueRef;
+    match v {
+        ValueRef::Null => rusqlite::types::Value::Null,
+        ValueRef::Integer(x) => rusqlite::types::Value::Integer(x),
+        ValueRef::Real(x) => rusqlite::types::Value::Real(x),
+        ValueRef::Text(t) => {
+            rusqlite::types::Value::Text(String::from_utf8_lossy(t).into_owned().into())
+        }
+        ValueRef::Blob(b) => rusqlite::types::Value::Blob(b.to_vec()),
+    }
+}
+
+/// Copia las filas de una tabla a otra, aplicando `ocultar` y `reescribir`.
+///
+/// Una **sola** implementación para la DB servida y para el re-merge: antes
+/// cada uno tenía su propio bucle y su propia conversión ⇒ podían
+/// divergir (y divergían: el re-merge perdía el BLOB).
+///
+/// * `origen` y `destino` son conexiones distintas (el destino se escribe).
+/// * `columnas` = las columnas reales de la tabla de origen.
+/// * `reescribir` = mapa `valor viejo -> valor nuevo` (sustituye el
+///   contenido de una celda de texto).
+/// * `modo` = `REPLACE` (DB servida: la fila mandada) o `IGNORE` (re-merge:
+///   la fila que ya estaba en la original gana).
+pub fn copiar_filas(
+    origen: &Connection,
+    destino: &mut Connection,
+    tabla: &str,
+    columnas: &[String],
+    ocultar: &[String],
+    reescribir: &std::collections::HashMap<String, String>,
+    modo: &str,
+) -> Result<usize, String> {
+    let cols_sql = columnas
+        .iter()
+        .map(|c| format!("\"{}\"", c.replace('"', "")))
+        .collect::<Vec<_>>()
+        .join(",");
+    let placeholders = (1..=columnas.len())
+        .map(|i| format!("?{i}"))
+        .collect::<Vec<_>>()
+        .join(",");
+    let sql = format!("INSERT OR {modo} INTO {tabla} ({cols_sql}) VALUES ({placeholders})");
+
+    let tx = destino.transaction().map_err(|e| format!("tx: {e}"))?;
+    let consulta = format!("SELECT * FROM {}", tabla.replace('"', ""));
+    let mut st = origen
+        .prepare(&consulta)
+        .map_err(|e| format!("prepare: {e}"))?;
+    // MEDIDO (2026-11-30): las filas se LEEN EN CRUDO (streaming) y se
+    // escriben tal cual.  Antes se materializaban todas como
+    // `serde_json::Value` (un objeto JSON por fila) y luego se convertían
+    // otra vez a SQL => dos conversiones por celda y la tabla entera en
+    // memoria.
+    let mut filas = st.query([]).map_err(|e| format!("query: {e}"))?;
+    let mut n = 0usize;
+    loop {
+        // MEDIDO (2026-11-30): en rusqlite 0.32 `Rows::next()` devuelve
+        // `Result<Option<&Row>>` (el Result POR FUERA del Option).
+        let fila = match filas.next() {
+            Ok(Some(f)) => f,
+            Ok(None) => break,
+            Err(e) => return Err(format!("fila: {e}")),
+        };
+        let mut vals: Vec<rusqlite::types::Value> = Vec::with_capacity(columnas.len());
+        for i in 0..columnas.len() {
+            let mut v = valor_ref_a_sql(fila.get_ref(i).map_err(|e| format!("get: {e}"))?);
+            // Reescritura: sólo sobre texto, y sólo si coincide **entero**.
+            if let rusqlite::types::Value::Text(t) = &v {
+                if let Some(nuevo) = reescribir.get(&**t) {
+                    v = rusqlite::types::Value::Text(nuevo.clone().into());
+                }
+            }
+            vals.push(v);
+        }
+        // El `id` de la fila (para `ocultar`): la primera columna que se
+        // llame `conversation_id` o `id`, si la hay.
+        let id = columnas
+            .iter()
+            .position(|c| c == "conversation_id" || c == "id")
+            .and_then(|i| vals.get(i))
+            .and_then(|v| match v {
+                rusqlite::types::Value::Text(t) => Some((&**t).to_string()),
+                _ => None,
+            })
+            .unwrap_or_default();
+        if !id.is_empty() && ocultar.iter().any(|h| h == &id) {
+            continue;
+        }
+        let ps: Vec<&dyn rusqlite::ToSql> =
+            vals.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
+        let k = tx
+            .execute(&sql, ps.as_slice())
+            .map_err(|e| format!("insert: {e}"))?;
+        if k > 0 {
+            n += 1;
+        }
+    }
+    tx.commit().map_err(|e| format!("commit: {e}"))?;
+    Ok(n)
 }
 
 /// Lee las conversaciones de la DB de Antigravity (sólo lectura).
@@ -331,23 +515,100 @@ pub fn leer_conversaciones(
     Ok(out)
 }
 
+/// Parsea las reglas de reescritura ("viejo" -> "nuevo").
+///
+/// MEDIDO (2026-11-30): el MCP las daba como `"viejo=nuevo"` y **cada**
+/// superficie las parseaba por su cuenta => podian divergir (y el
+/// `reescribir` de la web UI no existia todavia).  Ahora hay UNA funcion
+/// y las dos superficies la usan.
+///
+/// Acepta las dos formas: `["viejo=nuevo"]` (la del MCP) y
+/// `[["viejo","nuevo"]]` (la natural del JSON de la web UI).
+pub fn parsear_reescrituras(v: Option<&Value>) -> Vec<(String, String)> {
+    let Some(a) = v.and_then(|x| x.as_array()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for x in a {
+        if let Some(s) = x.as_str() {
+            if let Some((de, nuevo)) = s.split_once('=') {
+                out.push((de.to_string(), nuevo.to_string()));
+            }
+        } else if let Some(p) = x.as_array() {
+            if p.len() >= 2 {
+                if let (Some(de), Some(nuevo)) = (p[0].as_str(), p[1].as_str()) {
+                    out.push((de.to_string(), nuevo.to_string()));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Replica de la DB de Antigravity a la DB propia de MegaDaemon.
 ///
 /// * No toca la de Antigravity (sólo lectura).
 /// * Inserta/actualiza en la nuestra (upsert).
 /// * Detecta **huerfanos** (hijos cuyo padre no existe) ⇒ dato que el
 ///   esquema de Antigravity no expresa bien (cadena vacía en vez de NULL).
+///
+/// MEDIDO (2026-11-30), los tres defectos que tenía:
+/// * `huerfanos` se devolvía con la fórmula `ids - ins`, que da **0**
+///   siempre (el contador real se calculaba y no se devolvía).
+/// * `actualizadas` era **siempre 0** (`let upd = 0u64;` y nunca se
+///   tocaba).
+/// * los huérfanos se buscaban con **un `SELECT` por fila** (N+1).
+///
+/// Ahora: una consulta para los ids existentes y otra para las huellas ⇒
+/// **2 consultas**, no N+1; y las métricas son ciertas.
 pub fn replicar(limite: usize) -> Result<Value, String> {
     let src = abrir_antigravity_ro()?;
-    let tabla = std::env::var("MEGADAEMON_AGY_TABLE")
-        .unwrap_or_else(|_| "conversation_summaries".to_string());
+    let tabla = tabla_antigravity();
     let filas = leer_conversaciones(&src, &tabla, limite)?;
     drop(src);
 
     let mut dst = abrir_db_propia()?;
     let ids: Vec<String> = filas.iter().map(|f| f.id.clone()).collect();
+
+    // MEDIDO (2026-11-30): los ids que YA están en nuestra DB (UNA
+    // consulta) y las huellas guardadas (OTRA consulta).  Antes: un
+    // `SELECT COUNT(*)` POR FILA para los huérfanos.
+    let existentes: std::collections::HashSet<String> = {
+        let mut st = dst
+            .prepare("SELECT id FROM conversaciones")
+            .map_err(|e| format!("prepare ids: {e}"))?;
+        let ids: Vec<String> = st
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(|e| format!("query ids: {e}"))?
+            .flatten()
+            .collect();
+        ids.into_iter().collect()
+    };
+    let guardadas: std::collections::HashMap<String, String> = {
+        let mut st = dst
+            .prepare("SELECT id, hash FROM huella")
+            .map_err(|e| format!("prepare huella: {e}"))?;
+        let hashes: Vec<(String, String)> = match st
+            .query_map([], |r| -> rusqlite::Result<(String, String)> {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            }) {
+            Ok(it) => it.flatten().collect(),
+            Err(e) => return Err(format!("query huella: {e}")),
+        };
+        hashes.into_iter().collect()
+    };
+
     let mut ins = 0u64;
-    let upd = 0u64;
+    let mut upd = 0u64;
+    let mut sin_cambios = 0u64;
+    // Los padres que existen: los que ya estaban + los de este lote (que
+    // se insertan arriba, en la misma transaccion).  MEDIDO: el cálculo
+    // antigo (un SELECT por fila) miraba la tabla DESPUÉS del upsert, así
+    // que un padre de este lote ya estaba => esta es la misma semántica.
+    let mut conocidos: std::collections::HashSet<String> = existentes.clone();
+    conocidos.extend(ids.iter().cloned());
+
+    let mut huerfanos = 0u64;
     {
         let tx = dst.transaction().map_err(|e| format!("tx: {e}"))?;
         for f in &filas {
@@ -365,6 +626,16 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
                 );
             }
             let meta = serde_json::to_string(&Value::Object(m)).unwrap_or_default();
+            // MEDIDO (2026-11-30): la huella va sobre el `meta_json` EXACTO
+            // que se escribe, así que compara lo que se comparó.
+            let h = huella(&meta);
+            let previa = guardadas.get(&f.id);
+            if previa == Some(&h) {
+                // La fila no ha cambiado: no se re-escribe (era el coste
+                // dominante: serializar + upsert + tres índices).
+                sin_cambios += 1;
+                continue;
+            }
             let n = tx
                 .execute(
                     "INSERT INTO conversaciones (id,parent_id,estado,creada,actualizada,pasos,meta_json)
@@ -377,21 +648,27 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
                 )
                 .map_err(|e| format!("upsert: {e}"))?;
             if n > 0 {
-                ins += 1;
+                // MEDIDO (2026-11-30): `insertadas`/`actualizadas` se
+                // cuentan de verdad (antes `actualizadas` era 0 siempre y
+                // `insertadas_o_actualizadas` era el número de filas).
+                if existentes.contains(&f.id) {
+                    upd += 1;
+                } else {
+                    ins += 1;
+                }
             }
+            tx.execute(
+                "INSERT OR REPLACE INTO huella (id,hash) VALUES (?1,?2)",
+                rusqlite::params![f.id, h],
+            )
+            .map_err(|e| format!("huella: {e}"))?;
         }
         // Huerfanos: los que tienen padre pero el padre no esta en la tabla.
-        let mut huerfanos = 0u64;
+        // MEDIDO (2026-11-30): con el conjunto `conocidos` (una consulta
+        // en vez de una por fila).
         for f in &filas {
             if let Some(p) = &f.parent_id {
-                let existe: i64 = tx
-                    .query_row(
-                        "SELECT COUNT(*) FROM conversaciones WHERE id=?1",
-                        rusqlite::params![p],
-                        |r| r.get(0),
-                    )
-                    .unwrap_or(0);
-                if existe == 0 {
+                if !conocidos.contains(p) {
                     tx.execute(
                         "INSERT OR REPLACE INTO huerfanos (id,motivo,visto) VALUES (?1,?2,?3)",
                         rusqlite::params![f.id, format!("padre {p} no existe"), ahora()],
@@ -416,9 +693,10 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
     Ok(json!({
         "ok": true,
         "leidas": filas.len(),
-        "insertadas_o_actualizadas": ins,
+        "insertadas": ins,
         "actualizadas": upd,
-        "huerfanos": ids.len().saturating_sub(ins as usize),
+        "sin_cambios": sin_cambios,
+        "huerfanos": huerfanos,
         "db_propia": ruta_db_propia().display().to_string(),
     }))
 }
@@ -438,8 +716,18 @@ pub fn generar_db_servida(
     generar_db_servida_desde(&src_path, ocultar, reescribir, destino)
 }
 
-/// Igual que [`generar_db_servida`] pero con la **DB de origen** explícita
-/// (testeable sin el móvil).
+/// Igual que [`generar_db_servida`] pero con la **DB de origen** explicita
+/// (testeable sin el movil).
+///
+/// MEDIDO (2026-11-30), los cuatro arreglos:
+/// * el origen se abria **DOS** veces (una para leer, otra para el esquema):
+///   ahora una sola conexion.
+/// * las filas se materializaban TODAS como `serde_json::Value` (un objeto
+///   JSON por fila) y luego se convertian otra vez a SQL: ahora se leen
+///   **en crudo** y en **crudo** (streaming) se escriben.
+/// * un BLOB salia como TEXT hexadecimal: ahora sale como BLOB.
+/// * se copiaba el esquema de **una** tabla: ahora se copia el de **todas**
+///   (si no, la app pedia una tabla que no existia y el MITM la rompia).
 pub fn generar_db_servida_desde(
     origen: &Path,
     ocultar: &[String],
@@ -451,97 +739,49 @@ pub fn generar_db_servida_desde(
         .map_err(|e| format!("abrir RO {}: {e}", origen.display()))?;
     src.busy_timeout(std::time::Duration::from_millis(2000))
         .map_err(|e| format!("busy_timeout: {e}"))?;
-    let tabla = std::env::var("MEGADAEMON_AGY_TABLE")
-        .unwrap_or_else(|_| "conversation_summaries".to_string());
-    let filas = leer_conversaciones(&src, &tabla, 1_000_000)?;
-    drop(src);
+    let tabla = tabla_antigravity();
+    // MEDIDO (2026-11-23): las columnas del INSERT se toman del ESQUEMA
+    // REAL de la tabla, no de las claves del `meta` (que pueden traer
+    // claves sinteticas que la tabla no tiene: `battle_id`, ...).
+    let nombres: Vec<String> = columnas_reales(&src, &tabla);
+    if nombres.is_empty() {
+        return Err(format!("no encuentro la tabla {tabla}"));
+    }
+    // MEDIDO (2026-11-30): el esquema de TODAS las tablas, no solo el de
+    // la principal.  La DB servida se monta encima de la original: si la
+    // app abre otra tabla, "no such table" => el MITM rompia la app.
+    let esquemas = esquemas_todas(&src);
+    if !esquemas.iter().any(|(n, _)| n == &tabla) {
+        return Err(format!("no encuentro la tabla {tabla}"));
+    }
+
     // MEDIDO (2026-11-23): se escribe en un TEMPORAL y se renombra al
     // final => la DB servida solo se sustituye cuando la nueva esta
     // COMPLETA (si se corta a mitad, el destino conserva la anterior).
     let temporal = destino.with_extension("tmp");
     let _ = std::fs::remove_file(&temporal);
     let mut dst = Connection::open(&temporal).map_err(|e| format!("abrir destino: {e}"))?;
-    // Copiamos el esquema real (y sus columnas) de la tabla de origen.
-    let flags2 = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let src2 = Connection::open_with_flags(origen, flags2)
-        .map_err(|e| format!("abrir RO {}: {e}", origen.display()))?;
-    let sql_esquema: String = src2
-        .query_row(
-            "SELECT sql FROM sqlite_master WHERE type='table' AND name=?1",
-            rusqlite::params![tabla.clone()],
-            |r| r.get(0),
-        )
-        .unwrap_or_default();
-    // MEDIDO (2026-11-23): las columnas del INSERT se toman del ESQUEMA
-    // REAL de la tabla, no de las claves del `meta` (que pueden traer
-    // claves sinteticas que la tabla no tiene: `battle_id`, ...).
-    let nombres: Vec<String> = columnas_reales(&src2, &tabla);
-    drop(src2);
-    if sql_esquema.is_empty() {
-        return Err(format!("no encuentro la tabla {tabla}"));
-    }
-    dst.execute_batch(&sql_esquema)
-        .map_err(|e| format!("esquema destino: {e}"))?;
-    if nombres.is_empty() {
-        return Err("no hay filas que servir".to_string());
-    }
-    let cols_sql = nombres
-        .iter()
-        .map(|c| format!("\"{}\"", c.replace('"', "")))
-        .collect::<Vec<_>>()
-        .join(",");
-    let placeholders = (1..=nombres.len())
-        .map(|i| format!("?{i}"))
-        .collect::<Vec<_>>()
-        .join(",");
-    let tx = dst.transaction().map_err(|e| format!("tx: {e}"))?;
-    let mut insertadas = 0usize;
-    for f in &filas {
-        if ocultar.iter().any(|h| h == &f.id) {
+    for (nombre, sql) in &esquemas {
+        // Las tablas internas de SQLite (`sqlite_sequence`) no se crean a
+        // mano: las crea SQLite cuando hace falta.
+        if nombre.starts_with("sqlite_") {
             continue;
         }
-        let mut vals: Vec<rusqlite::types::Value> = Vec::with_capacity(nombres.len());
-        for c in &nombres {
-            let mut v = f.meta.get(c).cloned().unwrap_or(Value::Null);
-            let mut reescrito: Option<String> = None;
-            if let Value::String(s) = &v {
-                for (de, a) in reescribir {
-                    if s == de {
-                        reescrito = Some(a.clone());
-                    }
-                }
-            }
-            if let Some(t) = reescrito {
-                v = Value::String(t);
-            }
-            vals.push(match v {
-                Value::Null => rusqlite::types::Value::Null,
-                Value::Bool(b) => rusqlite::types::Value::Integer(b as i64),
-                Value::Number(n) => {
-                    if let Some(i) = n.as_i64() {
-                        rusqlite::types::Value::Integer(i)
-                    } else {
-                        rusqlite::types::Value::Real(n.as_f64().unwrap_or(0.0))
-                    }
-                }
-                Value::String(s) => rusqlite::types::Value::Text(s.into()),
-                other => rusqlite::types::Value::Text(other.to_string().into()),
-            });
-        }
-        let ps: Vec<&dyn rusqlite::ToSql> =
-            vals.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
-        tx.execute(
-            &format!("INSERT OR REPLACE INTO {tabla} ({cols_sql}) VALUES ({placeholders})"),
-            ps.as_slice(),
-        )
-        .map_err(|e| format!("insert: {e}"))?;
-        insertadas += 1;
+        dst.execute_batch(sql)
+            .map_err(|e| format!("esquema destino ({nombre}): {e}"))?;
     }
-    tx.commit().map_err(|e| format!("commit: {e}"))?;
+    // MEDIDO (2026-11-30): la reescritura va en un MAPA (O(1) por celda);
+    // antes se recorria la lista de reglas por cada celda
+    // (O(filas x columnas x reglas)) con un `clone` de `String` cada vez.
+    let mapa: std::collections::HashMap<String, String> = reescribir
+        .iter()
+        .map(|(de, a)| (de.clone(), a.clone()))
+        .collect();
+    let insertadas = copiar_filas(&src, &mut dst, &tabla, &nombres, ocultar, &mapa, "REPLACE")?;
     // La DB servida va en **WAL**: el lector del daemon (que la replica)
-    // y el escritor (la app, a través del bind-mount) NO se bloquean
-    // mutuamente.  En rollback-journal un lector SÍ bloquea al escritor
-    // => la app se quedaría colgada, que es justo lo que hay que evitar.
+    // y el escritor (la app, a traves del bind-mount) NO se bloquean
+    // mutuamente.  En rollback-journal un lector SI bloquea al escritor
+    // => la app se quedaria colgada, que es justo lo que hay que evitar.
     let _ = dst.pragma_update(None, "journal_mode", "WAL");
     let _ = dst.pragma_update(None, "synchronous", "NORMAL");
     // Publicacion ATOMICA: soltar el WAL y renombrar el temporal.
@@ -554,6 +794,7 @@ pub fn generar_db_servida_desde(
         "servidas": insertadas,
         "ocultas": ocultar.len(),
         "reescrituras": reescribir.len(),
+        "tablas_esquema": esquemas.len(),
         "journal_mode": "WAL",
     }))
 }
@@ -871,26 +1112,28 @@ pub fn desactivar() -> Result<Value, String> {
 
 /// Re-mergea las filas de la DB servida en la original.
 ///
-/// La servida tiene **el mismo esquema** que la original (se copió de
-/// ella), así que el re-merge es un upsert por clave primaria.
+/// La servida tiene **el mismo esquema** que la original (se copio de
+/// ella), asi que el re-merge es un upsert por clave primaria.
+///
+/// MEDIDO (2026-11-30): ahora usa la MISMA copia de filas que la DB
+/// servida ([`copiar_filas`]).  Antes cada uno tenia su propio bucle y su
+/// propia conversion de tipos => podian divergir, y divergian (el
+/// re-merge perdia el BLOB).
 fn remergear_servida_en_original(servida: &Path, original: &Path) -> Result<Value, String> {
-    let tabla = std::env::var("MEGADAEMON_AGY_TABLE")
-        .unwrap_or_else(|_| "conversation_summaries".to_string());
+    let tabla = tabla_antigravity();
 
-    // 1) Leer la servida (sólo lectura + busy_timeout: no bloquea a nadie).
+    // 1) Leer la servida (solo lectura + busy_timeout: no bloquea a nadie).
     let flags_s = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let src = Connection::open_with_flags(servida, flags_s)
         .map_err(|e| format!("abrir servida RO {}: {e}", servida.display()))?;
     src.busy_timeout(std::time::Duration::from_millis(2000))
         .map_err(|e| format!("busy_timeout servida: {e}"))?;
-    let filas = leer_conversaciones(&src, &tabla, 1_000_000)?;
     // MEDIDO (2026-11-23): columnas del ESQUEMA REAL de la DB servida (la
     // original tiene el mismo esquema), no de las claves del `meta`
     // (que pueden traer claves sinteticas que la tabla no tiene).
     let nombres: Vec<String> = columnas_reales(&src, &tabla);
-    drop(src);
 
-    // 2) Escribir en la original (ya desmontada ⇒ es el fichero real).
+    // 2) Escribir en la original (ya desmontada => es el fichero real).
     let flags_o = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let mut dst = Connection::open_with_flags(original, flags_o)
         .map_err(|e| format!("abrir original RW {}: {e}", original.display()))?;
@@ -904,62 +1147,18 @@ fn remergear_servida_en_original(servida: &Path, original: &Path) -> Result<Valu
             "motivo": "la DB servida no tiene filas que re-mergear",
         }));
     }
-    let cols_sql = nombres
-        .iter()
-        .map(|c| format!("\"{}\"", c.replace('"', "")))
-        .collect::<Vec<_>>()
-        .join(",");
-    // `INSERT OR IGNORE` (NO `OR REPLACE`): las filas que ya están en la
-    // original se **conservan tal cual** ⇒ las conversaciones ocultas o
-    // con el estado reescrito por el MITM siguen "mintiendo" después de
-    // restaurar.  Sólo se AÑADEN las conversaciones que la app creó
-    // durante el MITM (las que no existían en la original).
-    let upsert = format!(
-        "INSERT OR IGNORE INTO {tabla} ({cols_sql}) VALUES ({})",
-        (1..=nombres.len())
-            .map(|i| format!("?{i}"))
-            .collect::<Vec<_>>()
-            .join(",")
-    );
-
-    let mut n = 0usize;
-    {
-        let tx = dst.transaction().map_err(|e| format!("tx: {e}"))?;
-        for f in &filas {
-            let mut vals: Vec<rusqlite::types::Value> = Vec::with_capacity(nombres.len());
-            for c in &nombres {
-                let v = f.meta.get(c).cloned().unwrap_or(Value::Null);
-                vals.push(match v {
-                    Value::Null => rusqlite::types::Value::Null,
-                    Value::Bool(b) => rusqlite::types::Value::Integer(b as i64),
-                    Value::Number(n) => {
-                        if let Some(i) = n.as_i64() {
-                            rusqlite::types::Value::Integer(i)
-                        } else {
-                            rusqlite::types::Value::Real(n.as_f64().unwrap_or(0.0))
-                        }
-                    }
-                    Value::String(s) => rusqlite::types::Value::Text(s.into()),
-                    other => rusqlite::types::Value::Text(other.to_string().into()),
-                });
-            }
-            let ps: Vec<&dyn rusqlite::ToSql> =
-                vals.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
-            match tx.execute(&upsert, ps.as_slice()) {
-                // MEDIDO (2026-11-23): `INSERT OR IGNORE` devuelve 0 cuando
-                // OMITE la fila (ya existe). Antes se contaba igual y la
-                // metrica "filas_re_mergadas" decia "insertadas" cuando
-                // en realidad eran "leidas".
-                Ok(k) => {
-                    if k > 0 {
-                        n += 1;
-                    }
-                }
-                Err(e) => return Err(format!("re-merge {}: {e}", f.id)),
-            }
-        }
-        tx.commit().map_err(|e| format!("commit re-merge: {e}"))?;
-    }
+    // `INSERT OR IGNORE` (NO `OR REPLACE`): las filas que ya estan en la
+    // original se **conservan tal cual** => las conversaciones ocultas o
+    // con el estado reescrito por el MITM siguen "mintiendo" despues de
+    // restaurar.  Solo se AÑADEN las conversaciones que la app creo
+    // durante el MITM (las que no existian en la original).
+    //
+    // MEDIDO (2026-11-23): `INSERT OR IGNORE` devuelve 0 cuando OMITE la
+    // fila (ya existe). Antes se contaba igual y la metrica
+    // "filas_re_mergadas" decia "insertadas" cuando en realidad eran
+    // "leidas".
+    let mapa = std::collections::HashMap::new();
+    let n = copiar_filas(&src, &mut dst, &tabla, &nombres, &[], &mapa, "IGNORE")?;
     Ok(json!({
         "ok": true,
         "filas_re_mergadas": n,

@@ -429,10 +429,19 @@ pub fn limpiar_temporal(dir: &std::path::Path) {
 
 /// Divide una salida en líneas ya sin `\r` y sin líneas vacías al final.
 pub fn lineas_limpias(s: &str) -> Vec<String> {
-    quitar_cr(s)
+    let v: Vec<String> = quitar_cr(s)
         .lines()
         .map(|l| l.trim_end().to_string())
-        .collect()
+        .collect();
+    // MEDIDO (2026-11-30): la salida de `adb` acaba con una línea VACÍA
+    // (el "\n\n" del final) y esa cola se colaba en el recuento de líneas
+    // del informe.  Se quitan las líneas vacías **del final** (las del
+    // medio se conservan: son datos).
+    let mut fin = v.len();
+    while fin > 0 && v[fin - 1].is_empty() {
+        fin -= 1;
+    }
+    v.into_iter().take(fin).collect()
 }
 
 #[cfg(test)]

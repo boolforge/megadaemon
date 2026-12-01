@@ -207,13 +207,20 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
     let flash_locked = getprop(movil, "ro.boot.flash.locked") == "1";
 
     // Batería: `dumpsys battery` (nivel y temperatura).
+    //
+    // MEDIDO (2026-11-30): el `dumpsys battery` REAL indenta sus líneas
+    // ("  level: 62", "  temperature: 340") y el código hacía
+    // `strip_prefix("level:")` SIN quitar la sangría => **el porcentaje de
+    // batería era SIEMPRE 0** y la temperatura caía al valor de defecto
+    // (99.0).  Ahora se recorta la línea antes de buscar el prefijo.
     let (battery_pct, battery_temp_c) = match movil.shell("dumpsys battery") {
         Ok(s) => {
             let pct = s
                 .lineas()
                 .into_iter()
                 .find_map(|l| {
-                    l.strip_prefix("level:")
+                    l.trim()
+                        .strip_prefix("level:")
                         .map(|v| v.trim().parse::<u8>().unwrap_or(0))
                 })
                 .unwrap_or(0);
@@ -221,7 +228,8 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
                 .lineas()
                 .into_iter()
                 .find_map(|l| {
-                    l.strip_prefix("temperature:")
+                    l.trim()
+                        .strip_prefix("temperature:")
                         .map(|v| v.trim().parse::<f32>().unwrap_or(99.0))
                 })
                 .unwrap_or(99.0);

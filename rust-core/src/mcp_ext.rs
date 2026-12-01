@@ -2382,19 +2382,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                 .collect()
                         })
                         .unwrap_or_default();
-                    let reescribir: Vec<(String, String)> = args
-                        .get("reescribir")
-                        .and_then(|v| v.as_array())
-                        .map(|a| {
-                            a.iter()
-                                .filter_map(|x| x.as_str())
-                                .filter_map(|t| {
-                                    t.split_once('=')
-                                        .map(|(a, b)| (a.to_string(), b.to_string()))
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default();
+                    // MEDIDO (2026-11-30): el parseo de las reglas de
+                    // reescritura es el MISMO que usa la web UI
+                    // (`sqlite_mitm::parsear_reescrituras`): una sola
+                    // implementacion => las dos superficies no divergen.
+                    let reescribir = crate::sqlite_mitm::parsear_reescrituras(args.get("reescribir"));
                     match crate::sqlite_mitm::activar(&ocultar, &reescribir) {
                         Ok(v) => v,
                         Err(e) => json!({"ok": false, "error": e}),
