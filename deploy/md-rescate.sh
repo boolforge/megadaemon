@@ -461,7 +461,13 @@ case "$0" in
   */*) RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)" ;;
 esac
 MDDOCTOR_BIN=""
-for c in "${MDDOCTOR:-}" "$PREFIXO/bin/mddoctor" "$TRABAJO/mddoctor" \
+# MEDIDO (2026-12-01): el orden importa.  El forense que hay en el movil
+# puede ser VIEJO (el jefe lo ejecuto a mano desde /data/adb/megadaemon), y
+# el binario que acaba de instalar el instalador va a otro sitio.  El
+# primero que se usa es el recien descargado de la release, verificado por
+# valor: si el rescate dice una cosa del movil, tiene que ser con el
+# codigo nuevo.
+for c in "${MDDOCTOR:-}" "$TRABAJO/mddoctor" "$PREFIXO/bin/mddoctor" \
          "$PREFIXO/mddoctor" "${RAIZ:+$RAIZ/dist/mddoctor}" \
          "${RAIZ:+$RAIZ/dist/mddoctor-rust-host}" "${RAIZ:+$RAIZ/tools/mddoctor}"; do
   [ -n "$c" ] && [ -x "$c" ] && { MDDOCTOR_BIN="$c"; break; }
@@ -573,7 +579,11 @@ elif [ -s "$TRABAJO/autocontenido.sh" ]; then
   rc=$?
   acumula "$rc"
   [ "$rc" = "0" ] && nota "instalado (autocontenido)"
-  if [ -x "$PREFIXO/bin/mddoctor" ]; then MDDOCTOR_BIN="$PREFIXO/bin/mddoctor"; fi
+  # Se vuelve a buscar: ahora puede haber uno nuevo en <prefijo>/bin, pero
+  # el recien descargado de la release sigue siendo el mas nuevo.
+  for c in "$TRABAJO/mddoctor" "$PREFIXO/bin/mddoctor" "$PREFIXO/mddoctor"; do
+    [ -n "$c" ] && [ -x "$c" ] && { MDDOCTOR_BIN="$c"; break; }
+  done
 elif [ -s "$TRABAJO/mdo.sh" ]; then
   paso "4. INSTALAR LA ÚLTIMA RELEASE (por valor, atómico, con rollback)"
   # Sin bajar el presupuesto interno del health-check (120 s): en un móvil
@@ -584,7 +594,11 @@ elif [ -s "$TRABAJO/mdo.sh" ]; then
   acumula "$rc"
   [ "$rc" = "0" ] && nota "release instalada"
   # El bundle meta deja el forense en <prefijo>/bin: se vuelve a buscar.
-  if [ -x "$PREFIXO/bin/mddoctor" ]; then MDDOCTOR_BIN="$PREFIXO/bin/mddoctor"; fi
+  # Se vuelve a buscar: ahora puede haber uno nuevo en <prefijo>/bin, pero
+  # el recien descargado de la release sigue siendo el mas nuevo.
+  for c in "$TRABAJO/mddoctor" "$PREFIXO/bin/mddoctor" "$PREFIXO/mddoctor"; do
+    [ -n "$c" ] && [ -x "$c" ] && { MDDOCTOR_BIN="$c"; break; }
+  done
 else
   paso "4. INSTALAR"
   aviso "sin mdo.sh (no hay red): no se puede instalar la release"

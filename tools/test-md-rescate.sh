@@ -52,6 +52,11 @@ mal() { FALLO=$((FALLO + 1)); printf '  FALLO %s\n' "$*"; }
 res() { CASOS=$((CASOS + 1)); }
 
 # --- el curl FALSO ----------------------------------------------------------
+# MEDIDO (2026-12-01): el "repo" del banco tiene que estar VACÍO al empezar.
+# El curl falso sirve de ahí, y si quedaran ficheros de una pasada anterior
+# (p.ej. el recover_channels.sh COLGADO del escenario 12), los escenarios 1-10
+# se colgaban: creían que había red y se bajaban el paso que se cuelga.
+rm -rf "$LAB/repo"
 mkdir -p "$LAB/bin"
 cat > "$LAB/bin/curl" <<'FAKE'
 #!/bin/sh
