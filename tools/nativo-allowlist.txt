@@ -121,5 +121,5 @@ tools/verificar-movil.sh|69|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2
 tools/verify_canal.sh|228|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/movil-diag.sh|42|queda|DIAGNOSTICO del movil por el bus de Drive (solo lectura, arnes de diagnostico: se queda en shell porque corre en el movil, no en el PC).
 deploy/md-doctor.sh|250|pendiente|PRODUCTO: es el SHIM que instala lo ultimo (release + forense) y ejecuta la herramienta NATIVA `mddoctor` (crates/forense) para auditar, recuperar y reparar.  Su logica migra al binario nativo: aqui no hay mas de 100 lineas de diagnostico.
-deploy/md-rescate.sh|600|queda|PORTON DE RESCATE: es lo PRIMERO que corre en un movil averiado (cuando aun no hay binario que instalar) y su parte de HTTPS (release/OAuth/GitHub) no puede ser nativa: el crate forense no tiene TLS.  Su parte de auditoria/reparacion YA es nativa (mddoctor todo --apply).
-tools/test-md-rescate.sh|270|queda|banco/arnes: falsifica el movil y el curl (tiene que seguir en shell).
+deploy/md-rescate.sh|605|queda|PORTON DE RESCATE: es lo PRIMERO que corre en un movil averiado (cuando aun no hay binario que instalar) y su parte de HTTPS (release/OAuth/GitHub) no puede ser nativa: el crate forense no tiene TLS.  Su parte de auditoria/reparacion YA es nativa (mddoctor todo --apply).
+tools/test-md-rescate.sh|313|queda|banco/arnes: falsifica el movil y el curl (tiene que seguir en shell).

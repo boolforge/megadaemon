@@ -131,7 +131,10 @@ nota "prefijo: $PREFIXO   estado: $ESTADO"
 nota "curl: $TIENE_CURL   wget: $TIENE_WGET   red: $( [ "$TIENE_CURL" = 1 ] || [ "$TIENE_WGET" = 1 ] && echo posible || echo 'sin descargador')"
 
 # --- subir a root (sin root no se toca /data/adb) ----------------------------
-if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "0" ]; then
+# MEDIDO: si `su` NO da root (lo deniega el usuario), el script se re-escalaba
+# en bucle para siempre.  El marcador MD_RESCATE_RAIZ lo impide: una vez
+# intentada la escalada, no se vuelve a intentar.
+if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "0" ] && [ -z "${MD_RESCATE_RAIZ:-}" ]; then
   if command -v su >/dev/null 2>&1; then
     _yo="${TMPDIR:-/tmp}/md-rescate.$$.sh"
     if [ -f "$0" ] && [ -r "$0" ]; then cp "$0" "$_yo"; else
@@ -141,9 +144,11 @@ if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "0" ]; then
     if [ -s "$_yo" ]; then
       chmod 755 "$_yo" 2>/dev/null || true
       nota "subiendo a root (su)..."
-      exec su -c "sh $_yo $ARGS_ORIG"
+      MD_RESCATE_RAIZ=1 exec su -c "MD_RESCATE_RAIZ=1 sh $_yo $ARGS_ORIG"
     fi
-    aviso "no me puedo copiar a disco para subir a root: ejecuta con 'su -c \"sh <fichero>\"'"
+    aviso "no me puedo copiar a disco para subir a root"
+    aviso "bájalo a un fichero y ejecútalo así:"
+    aviso "  curl -fsSL <url> -o \"\$HOME/md-rescate.sh\" && su -c \"sh \$HOME/md-rescate.sh\""
   else
     aviso "no hay 'su': sin root no se puede tocar /data/adb"
   fi

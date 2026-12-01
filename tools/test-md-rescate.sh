@@ -87,6 +87,20 @@ exit 1
 FAKE
 chmod 755 "$LAB/bin/curl"
 
+# El `su` FALSO: como el de Magisk, ejecuta el comando que le pasan.
+cat > "$LAB/bin/su" <<'FAKESU'
+#!/bin/sh
+# Falso de su: se queda con lo que va después de -c y lo ejecuta.
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-c" ]; then shift; break; fi
+  shift
+done
+[ $# -eq 0 ] && exit 1
+# Como el `su` de Magisk: el comando sale con uid 0 de verdad.
+MEGADAEMON_ES_ROOT=1 exec /bin/sh -c "$*"
+FAKESU
+chmod 755 "$LAB/bin/su"
+
 # --- el móvil falso ---------------------------------------------------------
 montar_movil() {
   rm -rf "$LAB/phone" "$LAB/service.d"
@@ -257,6 +271,35 @@ if cmp -s "$LAB/env.1" "$LAB/phone/megadaemon.env"; then
   ok "el entorno es el mismo tras dos ejecuciones"
 else
   mal "el entorno cambió entre ejecuciones"
+fi
+
+# ===========================================================================
+say "9. la escalada a root ocurre UNA vez (y no en bucle)"
+montar_movil
+OUT="$(PATH="$LAB/bin:$PATH" \
+  TMPDIR="$LAB/tmp" \
+  MEGADAEMON_PREFIX="$LAB/phone" \
+  MEGADAEMON_STATE_DIR="$LAB/phone/state" \
+  MEGADAEMON_SERVICE_D="$LAB/service.d" \
+  MEGADAEMON_ES_MOVIL=1 \
+  MEGADAEMON_ES_ROOT=0 \
+  MD_ESPERA=1 \
+  sh "$SCRIPT" --auto --sin-drive --sin-github 2>&1)"
+RC=$?
+if printf '%s' "$OUT" | grep -q 'subiendo a root'; then
+  ok "intenta subir a root con 'su'"
+else
+  mal "no intentó subir a root"
+fi
+if printf '%s' "$OUT" | grep -q 'subiendo a root.*subiendo a root'; then
+  mal "se escaló más de una vez (bucle)"
+else
+  ok "no hay bucle de escalada"
+fi
+if grep -q '^CF=' "$LAB/phone/megadaemon.env" 2>/dev/null; then
+  ok "el entorno se reparó DENTRO de la escalada (root)"
+else
+  mal "la escalada no llegó a reparar el entorno"
 fi
 
 # ===========================================================================
