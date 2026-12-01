@@ -54,13 +54,30 @@ SALIDA_JSON=0
 HACER_DRIVE=1
 HACER_GITHUB=1
 PEOR_RC=0
+# Techos de tiempo de los pasos que pueden tardar (MEDIDO: sin techo, un
+# instalador que se queda esperando cuelga el rescate entero).  El banco los
+# baja con MD_TECHO_*; en el móvil valen estos.
+TECHO_RECUPERAR="${MD_TECHO_RECUPERAR:-240}"
+TECHO_INSTALAR="${MD_TECHO_INSTALAR:-420}"
+# Cada cuántos segundos se recuerda que el paso sigue trabajando (latido).
+# Sin esto, un paso largo deja el terminal mudo y parece colgado.
+LATIDO="${MD_LATIDO:-15}"
 
 log()  { printf '%s\n' "$*"; }
 paso() { printf '\n=== %s ===\n' "$*"; }
 nota() { printf '    %s\n' "$*"; }
 aviso(){ printf '    [AVISO] %s\n' "$*" >&2; }
 critico() { printf '    [CRITICO] %s\n' "$*" >&2; }
-acumula() { if [ "$1" -gt "$PEOR_RC" ]; then PEOR_RC="$1"; fi; }
+acumula() {
+  # El código de un paso se ACOTA a 0..3 (0 ok · 1 avisos · 2 críticos ·
+  # 3 uso).  MEDIDO: sin acotar, un paso cortado por el techo de tiempo
+  # devolvía 143 (128+SIGTERM) y el veredicto final decía "código 143",
+  # que no significa nada para quien lee.
+  _rc="$1"
+  case "$_rc" in ''|*[!0-9]*) _rc=1 ;; esac
+  [ "$_rc" -gt 3 ] && _rc=1
+  if [ "$_rc" -gt "$PEOR_RC" ]; then PEOR_RC="$_rc"; fi
+}
 
 # --- ayuda (no depende de que el script esté en un fichero) ------------------
 for a in "$@"; do
@@ -130,13 +147,30 @@ nota "movil: $ES_MOVIL   root: $ES_ROOT   arq: $ARQ"
 nota "prefijo: $PREFIXO   estado: $ESTADO"
 nota "curl: $TIENE_CURL   wget: $TIENE_WGET   red: $( [ "$TIENE_CURL" = 1 ] || [ "$TIENE_WGET" = 1 ] && echo posible || echo 'sin descargador')"
 
+# --- dónde escribir los temporales -------------------------------------------
+# MEDIDO (2026-12-01, móvil del jefe): en Android NO existe /tmp (ni /data/tmp)
+# y, al subir con `su`, el TMPDIR de Termux puede no venir.  Un `> /tmp/...`
+# falla y el paso se cae.  Aquí se busca el PRIMER directorio que exista Y sea
+# escribible, y se comprueba de verdad (se crea un fichero dentro).
+DIR_TMP=""
+for _d in "${TMPDIR:-}" /data/data/com.termux/files/usr/tmp /data/local/tmp \
+          /tmp "${HOME:-}" .; do
+  [ -n "$_d" ] || continue
+  [ -d "$_d" ] && [ -w "$_d" ] || continue
+  if : > "$_d/.md-rescate.$$.probe" 2>/dev/null; then
+    rm -f "$_d/.md-rescate.$$.probe" 2>/dev/null
+    DIR_TMP="$_d"
+    break
+  fi
+done
+
 # --- subir a root (sin root no se toca /data/adb) ----------------------------
 # MEDIDO: si `su` NO da root (lo deniega el usuario), el script se re-escalaba
 # en bucle para siempre.  El marcador MD_RESCATE_RAIZ lo impide: una vez
 # intentada la escalada, no se vuelve a intentar.
 if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "0" ] && [ -z "${MD_RESCATE_RAIZ:-}" ]; then
   if command -v su >/dev/null 2>&1; then
-    _yo="${TMPDIR:-/tmp}/md-rescate.$$.sh"
+    _yo="${DIR_TMP:-.}/md-rescate.$$.sh"
     if [ -f "$0" ] && [ -r "$0" ]; then cp "$0" "$_yo"; else
       # llegó por tubería: se copia a disco lo que se pueda leer de $0
       cat "$0" > "$_yo" 2>/dev/null || true
@@ -176,33 +210,126 @@ sha16() { sha256sum "$1" 2>/dev/null | cut -c1-16; }
 # Ejecuta un comando y MUESTRA su salida sin perder el código de salida.
 # MEDIDO: con `cmd | sed` el `$?` es el de `sed` (siempre 0) => el veredicto
 # mentía.  Aquí se captura la salida primero y el estado después.
-correr_con_limite() {
-  # Corre un comando con TECHO de tiempo: el kit de canales espera hasta
-  # 150 s a que aparezca la URL del túnel y, si no aparece, no termina
-  # nunca.  En un rescate, esperar sin límite NO vale.
-  _lim="$1"; shift
-  # La salida va a un FICHERO: con `$(...) &` la asignación ocurre en un
-  # subshell y el padre se queda sin ella (la salida se perdería).
-  _f="${TMPDIR:-/tmp}/md-rescate.$$.out"
-  "$@" > "$_f" 2>&1 &
-  _pid=$!
-  ( sleep "$_lim"; kill -0 "$_pid" 2>/dev/null && kill "$_pid" 2>/dev/null ) &
-  _guard=$!
-  wait "$_pid" 2>/dev/null
-  _rc=$?
-  kill "$_guard" 2>/dev/null
-  [ -f "$_f" ] && sed 's/^/    /' "$_f"
-  rm -f "$_f" 2>/dev/null
-  if [ "$_rc" -ge 128 ]; then
-    printf '    [AVISO] el paso se pasó del tiempo (%ss): se corta\n' "$_lim" >&2
+#
+# MEDIDO (2026-12-01, móvil del jefe): con `salida=$(cmd 2>&1)` la salida se
+# BUFFERIZA hasta que el comando TERMINA.  La fase de instalación tarda
+# MINUTOS (14 MB que descomprimir e instalar en un móvil saturado, load1=58)
+# => el terminal se quedaba en silencio y el rescate PARECÍA COLGADO.  Aquí la
+# salida se vuelca EN VIVO, con un latido cada 15 s para que se vea que sigue
+# trabajando.
+#
+# MEDIDO 2: el volcado va por LÍNEAS (no por bytes) para no partir una línea
+# por la mitad.  La última línea puede llegar sin `\n` (un instalador que
+# muere a media frase): `wc -l` NO la cuenta, así que el volcado final no
+# puede fiarse del recuento y tiene que volcar el resto entero.
+#
+# MEDIDO 3: `TECHO` es el presupuesto de segundos.  El kit de canales espera
+# hasta 150 s a que aparezca la URL del túnel y el instalador tiene su propio
+# health-check (120 s): en un rescate, esperar sin límite NO vale.  Cuando el
+# techo vence se CORTA el paso y se sigue (no se cuelga el rescate entero).
+TECHO=""
+VISTOS=0
+IMPRESO=0
+FICH_TMP=""
+
+_vuelca() {
+  # Vuelca lo NUEVO del fichero de salida (por líneas) e indenta.
+  IMPRESO=0
+  [ -n "$FICH_TMP" ] || return 0
+  [ -f "$FICH_TMP" ] || return 0
+  _vc=$(wc -l < "$FICH_TMP" 2>/dev/null)
+  case "$_vc" in ''|*[!0-9]*) _vc=0 ;; esac
+  if [ "$_vc" -gt "$VISTOS" ]; then
+    sed -n "$((VISTOS + 1)),${_vc}p" "$FICH_TMP" 2>/dev/null | sed 's/^/    /'
+    VISTOS=$_vc
+    IMPRESO=1
   fi
-  return $_rc
+  return 0
+}
+
+_vuelca_final() {
+  # El resto ENTERO: aquí cabe la última línea sin `\n`, que `wc -l` no cuenta.
+  IMPRESO=0
+  [ -n "$FICH_TMP" ] || return 0
+  [ -f "$FICH_TMP" ] || return 0
+  sed -n "$((VISTOS + 1)),\$p" "$FICH_TMP" 2>/dev/null | sed 's/^/    /'
+  # Si lo último no era un salto de línea, se añade: si no, el siguiente
+  # mensaje (o el latido) sale pegado a la línea anterior.
+  if [ -s "$FICH_TMP" ]; then
+    _nl=$(tail -c 1 "$FICH_TMP" 2>/dev/null | wc -l 2>/dev/null)
+    case "$_nl" in ''|*[!0-9]*) _nl=1 ;; esac
+    [ "$_nl" = "0" ] && printf '\n'
+  fi
+  return 0
 }
 
 correr() {
-  _salida="$("$@" 2>&1)"
+  # $@ = comando.  Muestra su salida EN VIVO y devuelve su código de salida.
+  # SIN techo de tiempo.
+  TECHO=""
+  _correr "$@"
+}
+
+correr_con_limite() {
+  # $1 = techo en segundos; el resto = comando.
+  TECHO="$1"; shift
+  _correr "$@"
+}
+
+_correr() {
+  # El cuerpo de verdad.  `TECHO` (vacío = sin techo) lo pone el llamante.
+  if [ -z "$FICH_TMP" ]; then
+    # Sin sitio donde escribir (no debería pasar): modo ANTIGUO, bufferizado.
+    # Es peor (parece un cuelgue), pero no se cae el paso.
+    _buf="$("$@" 2>&1)"
+    _rc=$?
+    [ -n "$_buf" ] && printf '%s\n' "$_buf" | sed 's/^/    /'
+    return $_rc
+  fi
+  VISTOS=0
+  _t0=$(date +%s 2>/dev/null || echo 0)
+  _tini=$_t0
+  _cortado=0
+  "$@" > "$FICH_TMP" 2>&1 &
+  _pid=$!
+  # El techo se comprueba AQUÍ, en el propio bucle (que gira cada segundo):
+  # así no hace falta ningún proceso en segundo plano y no queda ningún
+  # `sleep` huérfano por el camino (MEDIDO: con un guardián aparte, los
+  # `sleep` del techo se quedaban vivos al terminar el paso).
+  while kill -0 "$_pid" 2>/dev/null; do
+    _vuelca
+    _ahora=$(date +%s 2>/dev/null || echo 0)
+    if [ -n "$TECHO" ] && [ $((_ahora - _tini)) -ge "$TECHO" ]; then
+      _cortado=1
+      kill "$_pid" 2>/dev/null
+      # Si el paso ignora el SIGTERM, se le acaba la paciencia (3 s) y se
+      # le mata.  Un paso bien portado muere enseguida: sin penalización.
+      _n=0
+      while [ "$_n" -lt 3 ] && kill -0 "$_pid" 2>/dev/null; do
+        sleep 1
+        _n=$((_n + 1))
+      done
+      kill -9 "$_pid" 2>/dev/null
+      break
+    fi
+    if [ "$IMPRESO" = "0" ] && [ $((_ahora - _t0)) -ge "$LATIDO" ]; then
+      if [ -n "$TECHO" ]; then
+        printf '    ...sigue (%ss, techo %ss)\n' "$((_ahora - _t0))" "$TECHO"
+      else
+        printf '    ...sigue (%ss)\n' "$((_ahora - _t0))"
+      fi
+      _t0=$_ahora
+    fi
+    sleep 1
+  done
+  wait "$_pid" 2>/dev/null
   _rc=$?
-  [ -n "$_salida" ] && printf '%s\n' "$_salida" | sed 's/^/    /'
+  _vuelca_final
+  if [ "$_cortado" = "1" ]; then
+    printf '    [AVISO] el paso se paso del tiempo (techo %ss): se corta\n' "$TECHO" >&2
+  elif [ "$_rc" -ge 128 ] && [ -n "$TECHO" ]; then
+    printf '    [AVISO] el paso se paso del tiempo (techo %ss): se corta\n' "$TECHO" >&2
+  fi
   return $_rc
 }
 
@@ -317,8 +444,17 @@ fi
 
 # --- 2) las herramientas: de donde salen ------------------------------------
 paso "2. HERRAMIENTAS (forense nativo + scripts del repo)"
-TRABAJO="${TMPDIR:-/tmp}/md-rescate"
+# MEDIDO: `/tmp` no existe en Android; el directorio de trabajo tiene que
+# estar en un sitio escribible DE VERDAD (DIR_TMP ya lo ha comprobado).
+TRABAJO="${DIR_TMP:-.}/md-rescate.$$"
 mkdir -p "$TRABAJO" 2>/dev/null || TRABAJO="."
+# El fichero de la salida EN VIVO: en el directorio de trabajo (ya probado).
+if : > "$TRABAJO/salida.out" 2>/dev/null; then
+  FICH_TMP="$TRABAJO/salida.out"
+else
+  FICH_TMP=""
+  aviso "sin sitio para la salida en vivo: los pasos saldrán a la vez (bufferizados) y parecerán colgados"
+fi
 # Si el script vive dentro de un repo, se usan sus artefactos (PC).
 RAIZ=""
 case "$0" in
@@ -391,41 +527,72 @@ for f in deploy/mdo.sh deploy/md-doctor.sh deploy/recover_channels.sh \
   fi
 done
 
-# --- 3) instalar lo último ---------------------------------------------------
+# --- 3) los canales: PRIMERO recuperar (para que el daemon ya esté vivo) ---
+if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; then
+  if [ -s "$TRABAJO/recover_channels.sh" ]; then
+    paso "3. RECUPERAR: túnel + daemon + URL (antes de instalar: así el instalador encuentra /health respondiendo)"
+    # Con el prefijo que usa el móvil de verdad, y con techo de tiempo.
+    MEGADAEMON_PREFIX="$PREFIXO" correr_con_limite "$TECHO_RECUPERAR" \
+      sh "$TRABAJO/recover_channels.sh"
+    acumula $?
+  else
+    nota "sin recover_channels.sh: se omite la recuperación de canales"
+  fi
+fi
+
+# --- 4) instalar lo último ---------------------------------------------------
+# MEDIDO (2026-12-01, móvil del jefe): la fase de instalación duraba MINUTOS
+# y el terminal se quedaba MUDO => parecía colgado.  Ahora la salida sale en
+# vivo (con latido cada 15 s) y hay un techo de 420 s: o acaba, o se corta.
+if [ "$SOLO_AUDITAR" = "0" ] && [ "$ES_MOVIL" = "1" ]; then
+  nota "esto puede tardar varios minutos (14 MB que descomprimir e instalar); la salida sale EN VIVO: no lo mates"
+fi
 if [ "$SOLO_AUDITAR" = "1" ]; then
-  paso "3. INSTALAR"
+  paso "4. INSTALAR"
   nota "omitido (--solo-auditar)"
 elif [ "$ES_MOVIL" != "1" ]; then
-  paso "3. INSTALAR"
+  paso "4. INSTALAR"
   nota "omitido (no es un móvil)"
 elif [ -s "$TRABAJO/autocontenido.sh" ]; then
   # El AUTOCONTENIDO: UNA descarga con el paquete dentro y CERO red después
   # (MEDIDO 2026-11-30: con cualquiera de los tres pasos de red caído, el
   # móvil se quedaba sin daemon).
-  paso "3. INSTALAR (autocontenido: una descarga, cero red después)"
+  paso "4. INSTALAR (autocontenido: una descarga, cero red después)"
   # MD_PREFIX: el autocontenido usa ese nombre (tools/megadaemon-movil-
   # autocontenido.sh.in:33), no MEGADAEMON_PREFIX.
-  MD_PREFIX="$PREFIXO" correr sh "$TRABAJO/autocontenido.sh"
+  # MEDIDO: el autocontenido IGNORA los argumentos posicionales: sólo
+  # reenvía `${MD_ARGS:-}` al instalador de verdad (tools/megadaemon-movil-
+  # autocontenido.sh.in:98) => pasarle `--timeout=60` NO hace nada.  Por eso
+  # el presupuesto real es el TECHO de aquí (420 s) y no se toca el interno
+  # (120 s): bajarlo en un móvil saturado daría un fallo FALSO (y, por el
+  # camino, un rollback a una instalación peor).
+  # El techo de 420 s NO es un adorno: sin él, un instalador que se queda
+  # esperando deja el rescate colgado para siempre (MEDIDO: el jefe lo viu).
+  MD_PREFIX="$PREFIXO" correr_con_limite "$TECHO_INSTALAR" \
+    sh "$TRABAJO/autocontenido.sh"
   rc=$?
   acumula "$rc"
   [ "$rc" = "0" ] && nota "instalado (autocontenido)"
   if [ -x "$PREFIXO/bin/mddoctor" ]; then MDDOCTOR_BIN="$PREFIXO/bin/mddoctor"; fi
 elif [ -s "$TRABAJO/mdo.sh" ]; then
-  paso "3. INSTALAR LA ÚLTIMA RELEASE (por valor, atómico, con rollback)"
-  correr sh "$TRABAJO/mdo.sh"
+  paso "4. INSTALAR LA ÚLTIMA RELEASE (por valor, atómico, con rollback)"
+  # Sin bajar el presupuesto interno del health-check (120 s): en un móvil
+  # saturado un corte antes de tiempo daría un fallo FALSO y el instalador
+  # haría ROLLBACK a una instalación peor.  El corte lo pone el techo de 420 s.
+  correr_con_limite "$TECHO_INSTALAR" sh "$TRABAJO/mdo.sh"
   rc=$?
   acumula "$rc"
   [ "$rc" = "0" ] && nota "release instalada"
   # El bundle meta deja el forense en <prefijo>/bin: se vuelve a buscar.
   if [ -x "$PREFIXO/bin/mddoctor" ]; then MDDOCTOR_BIN="$PREFIXO/bin/mddoctor"; fi
 else
-  paso "3. INSTALAR"
+  paso "4. INSTALAR"
   aviso "sin mdo.sh (no hay red): no se puede instalar la release"
   acumula 1
 fi
 
-# --- 4) recuperar + reparar + diagnosticar (NATIVO) --------------------------
-paso "4. FORENSE: recuperar, reparar y re-auditar (mddoctor todo --apply)"
+# --- 5) recuperar + reparar + diagnosticar (NATIVO) --------------------------
+paso "5. FORENSE: recuperar, reparar y re-auditar (mddoctor todo --apply)"
 if [ -n "$MDDOCTOR_BIN" ]; then
   if [ "$SOLO_AUDITAR" = "1" ]; then
     correr "$MDDOCTOR_BIN" todo --espera "$ESPERA"
@@ -434,7 +601,7 @@ if [ -n "$MDDOCTOR_BIN" ]; then
     correr "$MDDOCTOR_BIN" todo --apply --espera "$ESPERA"
     acumula $?
   fi
-  paso "4.b. PRUEBAS DEL FORENSE (selftest)"
+  paso "5.b. PRUEBAS DEL FORENSE (selftest)"
   correr "$MDDOCTOR_BIN" selftest
   acumula $?
 else
@@ -442,12 +609,12 @@ else
   acumula 2
 fi
 
-# --- 5) los canales ----------------------------------------------------------
+# --- 6) los canales (otra vez, ya con lo nuevo instalado) -------------------
 if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; then
   if [ -s "$TRABAJO/recover_channels.sh" ]; then
-    paso "5. CANALES (túnel + daemon + URL)"
+    paso "6. CANALES otra vez (túnel + daemon + URL, ya con lo nuevo instalado)"
     # Con el prefijo que usa el móvil de verdad, y con techo de tiempo.
-    MEGADAEMON_PREFIX="$PREFIXO" correr_con_limite 180 \
+    MEGADAEMON_PREFIX="$PREFIXO" correr_con_limite "$TECHO_RECUPERAR" \
       sh "$TRABAJO/recover_channels.sh"
     acumula $?
   else
@@ -455,8 +622,8 @@ if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; t
   fi
 fi
 
-# --- 6) GOOGLE DRIVE ---------------------------------------------------------
-paso "6. GOOGLE DRIVE"
+# --- 7) GOOGLE DRIVE ---------------------------------------------------------
+paso "7. GOOGLE DRIVE"
 CRED="$ESTADO/gdrive_credentials.json"
 [ -f "$CRED" ] || CRED="/data/local/tmp/megadaemon/state/gdrive_credentials.json"
 if [ "$HACER_DRIVE" = "0" ]; then
@@ -502,8 +669,8 @@ else
   fi
 fi
 
-# --- 7) GITHUB ---------------------------------------------------------------
-paso "7. GITHUB (token de escritura del canal)"
+# --- 8) GITHUB ---------------------------------------------------------------
+paso "8. GITHUB (token de escritura del canal)"
 GHT="$PREFIXO/.gh_token"
 if [ "$HACER_GITHUB" = "0" ]; then
   nota "omitido (--sin-github)"
@@ -593,8 +760,8 @@ else
   fi
 fi
 
-# --- 8) veredicto ------------------------------------------------------------
-paso "8. VEREDICTO"
+# --- 9) veredicto ------------------------------------------------------------
+paso "9. VEREDICTO"
 VIDA=0
 if [ "$ES_MOVIL" = "1" ]; then
   if grep -q ':2382 ' /proc/net/tcp 2>/dev/null || grep -q ':2382 ' /proc/net/tcp6 2>/dev/null; then
@@ -622,4 +789,8 @@ if [ "$SALIDA_JSON" = "1" ]; then
   printf '{"rc":%s,"movil":%s,"root":%s,"prefijo":"%s","estado":"%s"}\n' \
     "$PEOR_RC" "$ES_MOVIL" "$ES_ROOT" "$PREFIXO" "$ESTADO"
 fi
+# --- limpieza ---------------------------------------------------------------
+# El fichero de la salida en vivo no se deja detrás (puede contener texto del
+# instalador; no secretos, pero tampoco hace falta).
+[ -n "${FICH_TMP:-}" ] && rm -f "$FICH_TMP" 2>/dev/null
 exit "$PEOR_RC"

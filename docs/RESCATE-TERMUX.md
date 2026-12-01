@@ -41,15 +41,32 @@ por qué ser un móvil averiado.
 | 0 | entorno: móvil, root, curl, prefijo | — |
 | 1 | **repara el entorno local SIN red** | lo único que hace el script de verdad |
 | 2 | trae el forense nativo y los scripts | release + `raw.githubusercontent` |
-| 3 | instala lo último | `megadaemon-movil-autocontenido.sh` (1 descarga, 0 red después) y, si falla, `deploy/mdo.sh` |
-| 4 | **forense: recuperar + reparar + re-auditar** | `mddoctor todo --apply` (**NATIVO**, crate `megadaemon-forense`) + `mddoctor selftest` |
-| 5 | canales (túnel + daemon + URL) | `deploy/recover_channels.sh` |
-| 6 | **Google Drive**: medir y, si está revocada, renovar | `tools/renovar-drive.sh` |
-| 7 | **GitHub**: medir el token y plantarlo si vale | `api.github.com/user` |
-| 8 | veredicto (0 OK · 1 avisos · 2 críticos) | — |
+| 3 | **recupera los canales ANTES de instalar** | `deploy/recover_channels.sh` (techo 240 s) |
+| 4 | instala lo último | `megadaemon-movil-autocontenido.sh` (1 descarga, 0 red después) y, si falla, `deploy/mdo.sh` (techo 420 s) |
+| 5 | **forense: recuperar + reparar + re-auditar** | `mddoctor todo --apply` (**NATIVO**, crate `megadaemon-forense`) + `mddoctor selftest` |
+| 6 | canales otra vez (túnel + daemon + URL) | `deploy/recover_channels.sh` (techo 240 s) |
+| 7 | **Google Drive**: medir y, si está revocada, renovar | `tools/renovar-drive.sh` |
+| 8 | **GitHub**: medir el token y plantarlo si vale | `api.github.com/user` |
+| 9 | veredicto (0 OK · 1 avisos · 2 críticos) | — |
 
 Códigos de salida: **0** todo verde · **1** avisos · **2** críticos ·
 **3** uso incorrecto.
+
+**Por qué recuperar (3) ANTES de instalar (4).** MEDIDO (2026-12-01): con el
+orden viejo el instalador preguntaba por `/health` a un daemon que todavía
+no estaba vivo, así que el health-check fallaba por el motivo equivocado y el
+rescate no arreglaba el nudo real (el túnel muerto). Recuperando primero, el
+daemon ya responde cuando el instalador pregunta. Los canales se repiten en
+la fase 6, ya con lo nuevo instalado.
+
+**Por qué la salida sale EN VIVO.** MEDIDO (2026-12-01, móvil del jefe): el
+rescate "se quedaba pillado" en la fase de instalación. La causa era del
+propio script: la salida se **bufferizaba** hasta que el paso acababa, así
+que un paso de minutos (14 MB que descomprimir e instalar en un móvil
+saturado, `load1=58`) dejaba el terminal mudo. Ahora cada paso vuelca su
+salida en vivo, con un **latido** (`...sigue (15s)`) cada 15 s y un **techo**
+que corta lo que se cuelga en vez de dejar el rescate colgado para siempre.
+
 
 ---
 
@@ -212,11 +229,13 @@ sitio correcto para estos ajustes.
 
 ## 6. Verificación
 
-* Banco: `bash tools/test-md-rescate.sh` — 8 escenarios con un móvil y un
+* Banco: `bash tools/test-md-rescate.sh` — 12 escenarios con un móvil y un
   `curl` falsos (sin red): entorno reparado, `tunnel.url` bogus vaciado,
   `--solo-auditar` no escribe, token inválido **no** se planta, token válido se
   planta con 0600, credencial revocada detectada **sin destruir el fichero**,
-  ningún secreto en la salida, idempotencia.
+  ningún secreto en la salida, idempotencia, escalada a root sin bucle,
+  **orden de fases (recuperar antes de instalar)** y **salida en vivo + techo
+  contra un paso colgado**.
 * El forense (`mddoctor todo --apply`) es el que audita, repara y **vuelve a
   auditar**: el informe final es el estado de DESPUÉS, no el de ANTES.
 * Gates: `tools/check-sintaxis.sh`, `tools/check-nativo.sh`,

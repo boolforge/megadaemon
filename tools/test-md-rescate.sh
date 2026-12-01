@@ -11,7 +11,7 @@
 #   * un móvil entero en $LAB/phone (prefijo, estado, cloudflared, service.d);
 #   * un `curl` FALSO en el PATH que imita a Google y a GitHub.
 #
-# Los escenarios (8):
+# Los escenarios (12):
 #   1. el entorno local se repara: CF apunta al binario REAL, MAX_LOAD sube
 #      y el tope de RSS del daemon se levanta;
 #   2. un `tunnel.url` BOGUS ("api.trycloudflare.com", la API de Cloudflare)
@@ -22,7 +22,12 @@
 #   6. una credencial de Drive REVOCADA se detecta (invalid_grant) y el
 #      fichero bueno NO se destruye;
 #   7. ningún secreto sale por la salida (ni el token ni el refresh_token);
-#   8. el script es idempotente: dos veces = el mismo estado.
+#   8. el script es idempotente: dos veces = el mismo estado;
+#   9. `--solo-auditar` NO planta el token de GitHub;
+#  10. la escalada a root ocurre UNA vez (y no en bucle);
+#  11. el ORDEN de las fases: recuperar (3) ANTES de instalar (4);
+#  12. la salida sale EN VIVO y el techo CORTA un paso que se cuelga (el
+#      defecto que hizo parecer colgado al jefe el 2026-12-01).
 #
 # Uso: bash tools/test-md-rescate.sh
 # ===========================================================================
@@ -51,14 +56,19 @@ mkdir -p "$LAB/bin"
 cat > "$LAB/bin/curl" <<'FAKE'
 #!/bin/sh
 # Falso de curl: imita a GitHub y a Google.  Los knobs del entorno deciden.
+# OJO: `raw.githubusercontent.com/.../main/<ruta>` y `.../releases/latest/
+# download/<fichero>` se sirven desde $MD_BANCO_REPO si ahí están (para poder
+# simular un instalador real o un paso que se cuelga).  Si no están, NO hay
+# red: el banco mide el caso "sin red".
 url=""
 form=""
 code=""
+dest=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -d) shift; form="$form&$1" ;;
     -w) shift; code="$1" ;;
-    -o) shift ;;
+    -o) shift; dest="$1" ;;
     -H|--header) shift; form="$form&$1" ;;
     http*://*) url="$1" ;;
   esac
@@ -81,11 +91,22 @@ case "$url" in
       *) printf '{"access_token":"ACCESO_MARCADOR_4444","expires_in":3599}'; exit 0 ;;
     esac ;;
 esac
+# El "repo" del banco (si existe): ficheros servidos tal cual.
+_src=""
+case "$url" in
+  *raw.githubusercontent.com/*/main/*) _src="$MD_BANCO_REPO/${url#*main/}" ;;
+  *releases/latest/download/*)         _src="$MD_BANCO_REPO/${url##*/}" ;;
+esac
+if [ -n "$_src" ] && [ -f "$_src" ]; then
+  if [ -n "$dest" ]; then cat "$_src" > "$dest"; else cat "$_src"; fi
+  exit 0
+fi
 # Todo lo demás (raw.githubusercontent, releases) NO existe en el banco: sin red.
 [ -n "$code" ] && printf '000'
 exit 1
 FAKE
 chmod 755 "$LAB/bin/curl"
+export MD_BANCO_REPO="$LAB/repo"
 
 # El `su` FALSO: como el de Magisk, ejecuta el comando que le pasan.
 cat > "$LAB/bin/su" <<'FAKESU'
@@ -311,6 +332,91 @@ if grep -q '^CF=' "$LAB/phone/megadaemon.env" 2>/dev/null; then
   ok "el entorno se reparó DENTRO de la escalada (root)"
 else
   mal "la escalada no llegó a reparar el entorno"
+fi
+
+# ===========================================================================
+say "11. el ORDEN de las fases: recuperar ANTES de instalar"
+# MEDIDO (2026-12-01, móvil del jefe): con el orden viejo (instalar y luego
+# recuperar) el instalador preguntaba por /health a un daemon que todavía
+# no estaba vivo.  Por eso el rescate va en dos vueltas.
+montar_movil
+rm -rf "$LAB/repo"
+mkdir -p "$LAB/repo/deploy"
+cat > "$LAB/repo/deploy/recover_channels.sh" <<'REC'
+#!/bin/sh
+echo "canal recuperado"
+exit 0
+REC
+cat > "$LAB/repo/megadaemon-movil-autocontenido.sh" <<'AUT'
+#!/bin/sh
+echo "instalado ok"
+exit 0
+AUT
+chmod 755 "$LAB/repo/deploy/recover_channels.sh" "$LAB/repo/megadaemon-movil-autocontenido.sh"
+correr --auto --sin-drive --sin-github
+i3=$(printf '%s' "$OUT" | grep -n '=== 3. RECUPERAR' | head -1 | cut -d: -f1)
+i4=$(printf '%s' "$OUT" | grep -n '=== 4. INSTALAR' | head -1 | cut -d: -f1)
+if [ -n "$i3" ] && [ -n "$i4" ] && [ "$i3" -lt "$i4" ]; then
+  ok "la fase 3 (recuperar) va ANTES que la 4 (instalar)"
+else
+  mal "orden de fases incorrecto (3 en '$i3', 4 en '$i4')"
+fi
+if printf '%s' "$OUT" | grep -q 'canal recuperado'; then
+  ok "la recuperación de canales se ejecutó de verdad"
+else
+  mal "la recuperación de canales no se ejecutó"
+fi
+
+# ===========================================================================
+say "12. la salida sale EN VIVO y el techo corta un paso que se cuelga"
+# MEDIDO (2026-12-01, móvil del jefe): el jefe vio el rescate "colgado" en
+# la fase de instalación.  La causa era MÍA: la salida se BUFFERIZABA hasta
+# que el paso acababa, así que un paso de minutos dejaba el terminal mudo.
+# Este escenario es el que lo impide volver a pasar: un paso que se cuelga
+# tiene que VERSE (salida en vivo) y tiene que CORTARSE (techo), no dejar
+# el rescate colgado para siempre.
+montar_movil
+cat > "$LAB/repo/deploy/recover_channels.sh" <<'COLGADO'
+#!/bin/sh
+echo "linea uno del paso colgado"
+echo "linea dos del paso colgado"
+sleep 120
+COLGADO
+chmod 755 "$LAB/repo/deploy/recover_channels.sh"
+# El techo del paso se baja a 8 s (MD_TECHO_RECUPERAR) para que el banco no
+# tarde 4 minutos; en el móvil vale 240 s.
+OUT="$(PATH="$LAB/bin:$PATH" \
+  TMPDIR="$LAB/tmp" \
+  MD_BANCO_REPO="$MD_BANCO_REPO" \
+  MEGADAEMON_PREFIX="$LAB/phone" \
+  MEGADAEMON_STATE_DIR="$LAB/phone/state" \
+  MEGADAEMON_SERVICE_D="$LAB/service.d" \
+  MEGADAEMON_ES_MOVIL=1 \
+  MEGADAEMON_ES_ROOT=1 \
+  MD_ESPERA=1 \
+  MD_TECHO_RECUPERAR=8 \
+  MD_LATIDO=3 \
+  timeout 180 sh "$SCRIPT" --auto --sin-drive --sin-github 2>&1)"
+RC=$?
+if printf '%s' "$OUT" | grep -q 'linea uno del paso colgado'; then
+  ok "la salida del paso colgado SALIÓ (en vivo: se ve aunque el paso acabe cortado)"
+else
+  mal "la salida del paso colgado se perdió (bufferizada: el terminal queda mudo)"
+fi
+if [ "$RC" != "124" ]; then
+  ok "el script terminó solo (rc=$RC): el techo cortó el paso colgado"
+else
+  mal "el script se pasó de tiempo (lo colgó 'timeout'): el techo no cortó"
+fi
+if printf '%s' "$OUT" | grep -q 'se paso del tiempo'; then
+  ok "avisa de que el paso se pasó del tiempo"
+else
+  mal "no avisa de que el paso se pasó del tiempo"
+fi
+if printf '%s' "$OUT" | grep -q 'sigue ('; then
+  ok "el latido aparece (el jefe ve que el paso sigue trabajando)"
+else
+  mal "no hay latido: entre línea y línea el terminal queda mudo"
 fi
 
 # ===========================================================================
