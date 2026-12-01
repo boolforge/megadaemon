@@ -1,70 +1,70 @@
-//! MegaDaemon — **instrumentación de Antigravity, automática y total**.
+//! MegaDaemon — **Antigravity instrumentation, automatic and total**.
 //!
-//! EL PROBLEMA (medido el 2026-11-23, queja del usuario)
-//! -------------------------------------------------------
-//! "Cuando arranco Antigravity no noto nada": las piezas EXISTEN pero nadie
-//! las aplica de forma automática:
+//! THE PROBLEM (measured on 2026-11-23, complaint from the user)
+//! -------------------------------------------------------------
+//! "When I start Antigravity I notice nothing": the pieces EXIST but nobody
+//! applies them automatically:
 //!
-//! | pieza | módulo | qué hace |
+//! | piece | module | what it does |
 //! |---|---|---|
-//! | endpoint local en el `.so` | `antigravity_endpoint` | parchea la URL del proveedor para que el tráfico pase por MegaDaemon |
-//! | `.so` **falso** (el daemon posee el original) | `antigravity_fake_so` | el original queda en el dir del daemon, fuera del alcance de la app |
-//! | MegaDaemon como modelo | `antigravity_model` | lo registra por RPC (`JetboxWriteState`) y lo pone por defecto |
-//! | MITM de la DB de conversaciones | `sqlite_mitm` | bind-mount: la app escribe en la copia, la original queda intacta |
-//! | puente MCP | aquí | mete el token de sesión en la config de Antigravity (en **Rust**: el supervisor lo hacía con Python) |
+//! | local endpoint in the `.so` | `antigravity_endpoint` | patches the provider URL so the traffic goes through MegaDaemon |
+//! | **fake** `.so` (the daemon owns the original) | `antigravity_fake_so` | the original stays in the daemon's dir, out of the app's reach |
+//! | MegaDaemon as a model | `antigravity_model` | registers it over RPC (`JetboxWriteState`) and makes it the default |
+//! | MITM of the conversation DB | `sqlite_mitm` | bind-mount: the app writes into the copy, the original stays intact |
+//! | MCP bridge | here | puts the session token into Antigravity's config (in **Rust**: the supervisor used to do it with Python) |
 //!
-//! QUÉ HACE ESTE MÓDULO
+//! WHAT THIS MODULE DOES
 //! ---------------------
-//! Un único sitio que decide **qué se aplica**, lo aplica **en Rust** (sin
-//! procesos extra: el supervisor lanzaba un Python por cada cambio de token ⇒
-//! un proceso de más en un móvil que va justo), y lo **reporta** con
-//! precisión (qué estaba aplicado, qué se ha aplicado ahora, qué ha fallado
-//! y por qué).
+//! A single place that decides **what gets applied**, applies it **in Rust**
+//! (no extra processes: the supervisor used to launch a Python on every
+//! token change ⇒ one more process on a phone that is already tight), and
+//! **reports** it precisely (what was applied, what has just been applied,
+//! what failed and why).
 //!
-//! ES IDEMPOTENTE Y BARATO
-//! -----------------------
-//! Cada paso comprueba PRIMERO si ya está aplicado (hash/flag/fichero) ⇒ si
-//! no hay nada que hacer no se toca nada.  Esto importa: el móvil va con
-//! ~4 GB de RAM y la app de Antigravity puede estar en primer plano.
+//! IT IS IDEMPOTENT AND CHEAP
+//! --------------------------
+//! Each step checks FIRST whether it is already applied (hash/flag/file) ⇒
+//! if there is nothing to do, nothing is touched.  This matters: the phone
+//! runs with ~4 GB of RAM and the Antigravity app may be in the foreground.
 //!
-//! LA POLÍTICA ESTÁ EN LA CONFIG
+//! THE POLICY LIVES IN THE CONFIG
 //! ------------------------------
-//! `instrumentacion_agy` en `<state>/config.json` decide qué partes se
-//! aplican (ver [`crate::config_efectiva`]).  Así el usuario decide, desde
-//! la Web UI, quéDegree de instrumentación quiere.
+//! `instrumentacion_agy` in `<state>/config.json` decides which parts
+//! are applied (see [`crate::config_efectiva`]).  That way the user decides,
+//! from the Web UI, what DEGREE of instrumentation they want.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Puerto local donde vive el gateway de MegaDaemon.
+/// Local port where the MegaDaemon gateway lives.
 pub const PUERTO_GATEWAY: u16 = 9090;
 
-/// Configuración de la instrumentación (leída de `config.json`).
+/// Instrumentation configuration (read from `config.json`).
 fn cfg() -> Value {
     crate::config_efectiva::valor("instrumentacion_agy").unwrap_or_else(|| json!({}))
 }
 
-/// ¿Está activado un apartado? (por defecto, sí: el objetivo es que arranque solo).
+/// Is a section enabled? (by default, yes: the goal is that it starts on its own).
 fn on(clave: &str, defecto: bool) -> bool {
     crate::config_efectiva::bool_de(&format!("instrumentacion_agy.{clave}"), defecto)
 }
 
-/// ¿Está activo el modo del `.so`?  `falso` (el daemon posee el original),
-/// `in situ` (parche en el sitio) o `ninguno`.
+/// Is the `.so` mode active?  `falso` (the daemon owns the original),
+/// `in situ` (patched in place) or `ninguno`.
 fn modo_so() -> String {
     crate::config_efectiva::string_de("instrumentacion_agy.modo_so", "falso")
 }
 
-/// Reinicia la app de Antigravity para que cargue el binario recién parcheado.
+/// Restarts the Antigravity app so it loads the freshly patched binary.
 ///
-/// MEDIDO (2026-11-23): el language server se carga EN MEMORIA al arrancar
-/// la app ⇒ aunque el daemon re-parche el `.so`, el LS que está corriendo
-/// sigue con la URL vieja (y sus peticiones al gateway siguen con 403).
-/// Sin este reinicio, la instrumentación «se aplica» pero no se usa.
+/// MEASURED (2026-11-23): the language server is loaded INTO MEMORY when the
+/// app starts ⇒ even if the daemon re-patches the `.so`, the running LS
+/// still has the old URL (and its requests to the gateway still get 403).
+/// Without this restart, the instrumentation "is applied" but is never used.
 ///
-/// Se hace con **cooldown** (5 min) para que un fallo del parche no se
-/// convierta en un bucle de reinicios (el bucle de 1644 reinicios que
-/// sufferse el movil en julio), y sólo si la app está en marcha.
+/// It is done with a **cooldown** (5 min) so that a patch failure does not
+/// become a restart loop (the loop of 1644 restarts the phone suffered in
+/// July), and only if the app is running.
 pub fn reiniciar_app_para_el_binario_nuevo() -> Option<Value> {
     if !on("reiniciar_app", true) {
         return None;
@@ -94,19 +94,19 @@ pub fn reiniciar_app_para_el_binario_nuevo() -> Option<Value> {
     }))
 }
 
-/// Relanza el **language server** para que cargue el `.so` recién parcheado.
+/// Relaunches the **language server** so it loads the freshly patched `.so`.
 ///
-/// MEDIDO (2026-11-24, móvil): la app de Antigravity **re-extrae su
-/// runtime en cada arranque** (`files/runtime/`), así que reiniciar la app
-/// se come el parche del `.so` (medido: el sha volvió al original).  Pero el
-/// LS **se relanza solo cuando muere**: medido — matando `libloader.so`, la
-/// app lo vuelve a lanzar en ~1 s y el LS nuevo carga el `.so` YA PARCHEADO
-/// (sus peticiones pasaron de 403 a 200 al gateway).
+/// MEASURED (2026-11-24, phone): the Antigravity app **re-extracts its
+/// runtime on every start** (`files/runtime/`), so restarting the app eats
+/// the `.so` patch (measured: the sha went back to the original).  But the
+/// LS **relaunches itself when it dies**: measured — killing `libloader.so`,
+/// the app launches it again in ~1 s and the new LS loads the ALREADY
+/// PATCHED `.so` (its requests went from 403 to 200 against the gateway).
 ///
-/// Por eso, tras re-parchear, se mata el LS (NO la app): la UI no se cae y
-/// el modelo de MegaDaemon entra en vigor sin tocar al usuario.
+/// That is why, after re-patching, the LS is killed (NOT the app): the UI
+/// stays up and the MegaDaemon model takes effect without touching the user.
 ///
-/// Con **cooldown** de 2 min para que un bucle no mate el LS cada 60 s.
+/// With a **cooldown** of 2 min so that a loop does not kill the LS every 60 s.
 pub fn relanzar_ls_para_el_binario_nuevo() -> Option<Value> {
     if !on("relanzar_ls", true) {
         return None;
@@ -136,10 +136,10 @@ pub fn relanzar_ls_para_el_binario_nuevo() -> Option<Value> {
     }))
 }
 
-/// **Bias de carga** del `.so` en el proceso vivo del LS.
+/// **Load bias** of the `.so` in the live LS process.
 ///
-/// El módulo carga con `p_vaddr 0` ⇒ la dirección en runtime = bias + VA del
-/// ELF (el bias sale de `/proc/<pid>/maps`).
+/// The module loads with `p_vaddr 0` ⇒ the runtime address = bias + the ELF
+/// VA (the bias comes from `/proc/<pid>/maps`).
 pub fn bias_del_ls() -> u64 {
     let Some(pid) = pid_del_language_server() else {
         return 0;
@@ -150,9 +150,9 @@ pub fn bias_del_ls() -> u64 {
     crate::antigravity_intercept::bias_del_proceso(pid as i32, &ruta).unwrap_or(0)
 }
 
-/// PID del proceso del language server (el que tiene el `.so` en memoria).
+/// PID of the language server process (the one that has the `.so` in memory).
 ///
-/// MEDIDO (2026-11-24): la cmdline es
+/// MEASURED (2026-11-24): the cmdline is
 /// `runtime/bin/libloader.so --library-path runtime/lib --preload
 ///  runtime/lib/liblse_compat.so runtime/bin/liblanguage_server.so
 ///  --standalone --override_ide_name antigravity --subclient_type hub -`
@@ -174,30 +174,30 @@ pub fn pid_del_language_server() -> Option<u32> {
     None
 }
 
-/// Epoch (segundos) en que arrancó el proceso `pid`.
+/// Epoch (seconds) at which the process `pid` started.
 ///
-/// Se lee `starttime` de `/proc/<pid>/stat` (campo 22) y se convierte a
-/// epoch con `btime` de `/proc/stat` y la frecuencia de reloj (100 Hz en
-/// Android).  Sirve para saber si un proceso es más ANTIGUO que un
-/// fichero: si el binario del LS se parcheó después de que el LS
-/// arrancara, el LS tiene la versión VIEJA en memoria.
+/// It reads `starttime` from `/proc/<pid>/stat` (field 22) and converts it
+/// to epoch with `btime` from `/proc/stat` and the clock frequency (100 Hz
+/// on Android).  It serves to know whether a process is OLDER than a file:
+/// if the LS binary was patched after the LS started, the LS has the OLD
+/// version in memory.
 ///
-/// MEDIDO (2026-11-25, móvil): esto era el bug que bloqueaba el login de
-/// Antigravity.  El `.so` estaba parcheado en disco, pero el LS llevaba
-/// horas en marcha con el binario viejo ⇒ sus peticiones NO pasaban por el
-/// shim ⇒ el NDJSON no tenía ni una línea desde las 12:53 y el login no
-/// avanzaba.  Tras `kill -9` del LS, el shim empezó a registrar
-/// `GET /v1internal/` → 200 (medido).
+/// MEASURED (2026-11-25, phone): this was the bug that blocked the
+/// Antigravity login.  The `.so` was patched on disk, but the LS had been
+/// running for hours with the old binary ⇒ its requests did NOT go through
+/// the shim ⇒ the NDJSON did not have a single line since 12:53 and the
+/// login did not advance.  After `kill -9` of the LS, the shim started
+/// recording `GET /v1internal/` → 200 (measured).
 pub fn arranque_de_proceso(pid: &str) -> Option<u64> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    // El nombre del proceso va entre paréntesis y puede contener espacios
-    // y paréntesis: se parte por el ÚLTIMO ") ".
+    // The process name is in parentheses and may contain spaces and
+    // parentheses: it is split on the LAST ") ".
     let resto = stat.rsplit_once(") ")?.1;
     let campos: Vec<&str> = resto.split_whitespace().collect();
-    // campos[0] es `state` (campo 3 del stat) ⇒ starttime (campo 22) es el
-    // índice 22 - 3 = 19.
+    // campos[0] is `state` (field 3 of stat) ⇒ starttime (field 22) is at
+    // index 22 - 3 = 19.
     let starttime: u64 = campos.get(19)?.parse().ok()?;
-    const HZ: u64 = 100; // SC_CLK_TCK en Android
+    const HZ: u64 = 100; // SC_CLK_TCK on Android
     let btime = std::fs::read_to_string("/proc/stat")
         .ok()?
         .lines()
@@ -209,18 +209,18 @@ pub fn arranque_de_proceso(pid: &str) -> Option<u64> {
     Some(btime + starttime / HZ)
 }
 
-/// Relanza el language server si tiene el binario VIEJO en memoria.
+/// Relaunches the language server if it has the OLD binary in memory.
 ///
-/// MEDIDO (2026-11-25, móvil): el daemon sólo relanzaba el LS cuando el
-/// `.so` se parcheaba EN ESE MOMENTO.  Como el parche ya estaba aplicado
-/// (y la app re-extrae su runtime en cada arranque), el LS se quedaba con
-/// la URL vieja en memoria para siempre ⇒ el shim no veía ni una petición
-/// ⇒ **el login de Antigravity nunca avanzaba**.
+/// MEASURED (2026-11-25, phone): the daemon only relaunched the LS when the
+/// `.so` was patched AT THAT MOMENT.  Since the patch was already applied
+/// (and the app re-extracts its runtime on every start), the LS kept the
+/// old URL in memory forever ⇒ the shim did not see a single request
+/// ⇒ **the Antigravity login never advanced**.
 ///
-/// Aquí el criterio es determinista y no depende de "acabar de parchar":
-/// si el proceso del LS arrancó ANTES que el mtime del `.so` parcheado,
-/// el LS tiene el binario viejo ⇒ se relanza (la app lo vuelve a
-/// levantar).
+/// Here the criterion is deterministic and does not depend on "having just
+/// patched": if the LS process started BEFORE the mtime of the patched
+/// `.so`, the LS has the old binary ⇒ it is relaunched (the app launches
+/// it again).
 pub fn relanzar_ls_si_tiene_el_binario_viejo() -> Option<Value> {
     if !on("relanzar_ls", true) {
         return None;
@@ -238,11 +238,11 @@ pub fn relanzar_ls_si_tiene_el_binario_viejo() -> Option<Value> {
         .ok()?
         .as_secs();
     let arranque = arranque_de_proceso(&pid.to_string())?;
-    // El LS ya tiene el binario actual: no se toca nada.
+    // The LS already has the current binary: nothing is touched.
     if mtime <= arranque {
         return None;
     }
-    // Anti-bucle: como mucho una vez cada 2 minutos.
+    // Anti-loop: at most once every 2 minutes.
     let marca =
         std::path::PathBuf::from(crate::cockpit_server::state_dir()).join("agy/relanzar_ls.ts");
     let ahora = crate::webui::now_epoch();
@@ -266,7 +266,7 @@ pub fn relanzar_ls_si_tiene_el_binario_viejo() -> Option<Value> {
     }))
 }
 
-/// Ruta del fichero de estado de la instrumentación.
+/// Path of the instrumentation state file.
 pub fn ruta_estado() -> PathBuf {
     PathBuf::from(format!(
         "{}/instrumentacion_agy.json",
@@ -289,10 +289,10 @@ fn guardar_estado(v: &Value) {
     let _ = crate::util_fs::write_atomic(&ruta, v.to_string().as_bytes(), 0o600);
 }
 
-/// **Estado real** de cada pieza de la instrumentación.
+/// **Real state** of each instrumentation piece.
 ///
-/// Se calcula preguntando a los módulos (no a un caché): lo que se ve es lo
-/// que hay, no lo que el daemon cree que dejó.
+/// It is computed by asking the modules (not a cache): what you see is
+/// what is there, not what the daemon believes it left behind.
 pub fn estado() -> Value {
     let endpoint = crate::antigravity_endpoint::estado();
     let falso = crate::antigravity_fake_so::estado();
@@ -300,8 +300,8 @@ pub fn estado() -> Value {
     let mitm =
         crate::sqlite_mitm::estado_mitm().unwrap_or_else(|e| json!({"ok": false, "error": e}));
 
-    // ¿Está la app de Antigravity corriendo?  (si no, no tiene sentido
-    // instrumentarla todavía, pero tampoco es un error).
+    // Is the Antigravity app running?  (if not, there is no point
+    // instrumenting it yet, but it is not an error either).
     let agy_vivo = proceso_vivo("com.agy");
 
     let modelo_registrado = modelo
@@ -321,12 +321,12 @@ pub fn estado() -> Value {
         "agy_vivo": agy_vivo,
         "modo_so": modo_so(),
         "endpoint_local": {
-            // MEDIDO (2026-11-23): se leía "aplicado" del estado del
-            // endpoint, pero `antigravity_endpoint::estado()` NO devuelve
-            // ese campo (devuelve "endpoint.parcheado") ⇒ la UI pintaba
-            // «sin aplicar» aunque el binario estuviera parcheado (medido:
-            // parcheado=true y sha256_coincide_manifesto=true).
-            // Ahora se leen los dos: el campo explícito y el anidado.
+            // MEASURED (2026-11-23): "aplicado" was read from the endpoint
+            // state, but `antigravity_endpoint::estado()` does NOT return
+            // that field (it returns "endpoint.parcheado") ⇒ the UI painted
+            // "not applied" even though the binary was patched (measured:
+            // parcheado=true and sha256_coincide_manifesto=true).
+            // Now both are read: the explicit field and the nested one.
             "aplicado": endpoint
                 .get("aplicado")
                 .and_then(|v| v.as_bool())
@@ -341,11 +341,11 @@ pub fn estado() -> Value {
             "estado": endpoint,
         },
         "so_falso": {
-            // MEDIDO (2026-11-23): aquí se leía "activo", pero
-            // `antigravity_fake_so::estado()` devuelve el campo
-            // "falso_instalado" ⇒ la UI pintaba «.so sin aplicar» SIEMPRE,
-            // aunque el binario de la app fuera el falso (sha256 medido:
-            // a25b406f… en ambos).  Se leen los dos nombres.
+            // MEASURED (2026-11-23): "activo" was read here, but
+            // `antigravity_fake_so::estado()` returns the
+            // "falso_instalado" field ⇒ the UI painted ".so not applied" ALWAYS,
+            // even though the app's binary was the fake one (measured sha256:
+            // a25b406f… in both).  Both names are read.
             "activo": falso
                 .get("falso_instalado")
                 .or_else(|| falso.get("activo"))
@@ -377,7 +377,7 @@ pub fn estado() -> Value {
     })
 }
 
-/// Estado del puente MCP dentro de la configuración de Antigravity.
+/// State of the MCP bridge inside Antigravity's configuration.
 fn puente_mcp_estado() -> Value {
     let ruta = crate::antigravity_model::AGY_MCP_CONFIG;
     let existe = Path::new(ruta).exists();
@@ -422,19 +422,19 @@ fn puente_mcp_estado() -> Value {
     })
 }
 
-/// ¿Está el proceso de Antigravity vivo?
+/// Is the Antigravity process alive?
 fn proceso_vivo(paquete: &str) -> bool {
-    // MEDIDO (2026-11-23): esto usaba `ps -A -o args`, y el `ps` de
-    // toybox (Android) NO tiene la columna `args` ⇒ salía sin ella ⇒ la
-    // comprobación siempre daba false ⇒ el registro del modelo se quedaba
-    // «aplazado» para siempre («Antigravity no esta en marcha» con la app
-    // delante).
+    // MEASURED (2026-11-23): this used `ps -A -o args`, and toybox's `ps`
+    // (Android) does NOT have the `args` column ⇒ it came back without it ⇒
+    // the check always returned false ⇒ the model registration stayed
+    // "aplazado" forever ("Antigravity no esta en marcha" with the app
+    // in the foreground).
     //
-    // Ahora, en orden de fiabilidad:
-    //   1) `pidof` (lo trae toybox);
-    //   2) `/proc/<pid>/cmdline` (root lo lee; y el nombre del proceso de
-    //      una app de Android es el paquete);
-    //   3) `ps` como último recurso (cualquier columna).
+    // Now, in order of reliability:
+    //   1) `pidof` (toybox ships it);
+    //   2) `/proc/<pid>/cmdline` (root can read it; and the process name of
+    //      an Android app is the package);
+    //   3) `ps` as the last resort (any column).
     if let Ok(o) = std::process::Command::new("pidof").arg(paquete).output() {
         if o.status.success() && !String::from_utf8_lossy(&o.stdout).trim().is_empty() {
             return true;
@@ -463,12 +463,12 @@ fn proceso_vivo(paquete: &str) -> bool {
     }
 }
 
-/// **Sincroniza el puente MCP** dentro de la configuración de Antigravity.
+/// **Synchronizes the MCP bridge** inside Antigravity's configuration.
 ///
-/// En **Rust** (el supervisor lo hacía con un Python por cada cambio de
-/// token: un proceso de más en un móvil que va justo, y además tardaba).
+/// In **Rust** (the supervisor used to do it with a Python on every token
+/// change: one more process on a phone that is already tight, and it was slow too).
 ///
-/// * No bloquea la app: escribe el fichero y conserva sus permisos.
+/// * It does not block the app: it writes the file and keeps its permissions.
 pub fn sincronizar_puente_mcp() -> Result<Value, String> {
     let ruta = crate::antigravity_model::AGY_MCP_CONFIG;
     let token = crate::cockpit_server::auth_token();
@@ -506,8 +506,8 @@ pub fn sincronizar_puente_mcp() -> Result<Value, String> {
             cambios += 1;
         }
     }
-    // Si no hay ningun servidor apuntando al gateway, se registra uno: asi el
-    // MCP de MegaDaemon queda disponible para Antigravity sin tocar la GUI.
+    // If no server points at the gateway, one is registered: that way the
+    // MegaDaemon MCP is available to Antigravity without touching the GUI.
     if !servers.values().any(|spec| {
         spec.get("url")
             .and_then(|u| u.as_str())
@@ -528,9 +528,9 @@ pub fn sincronizar_puente_mcp() -> Result<Value, String> {
         let txt = serde_json::to_string_pretty(&v).unwrap_or_default();
         crate::util_fs::write_atomic(Path::new(ruta), txt.as_bytes(), 0o644)
             .map_err(|e| format!("escribir {ruta}: {e}"))?;
-        // MEDIDO (2026-11-23): el daemon escribe como root ⇒ el fichero
-        // queda root-owned ⇒ la app no lo puede reescribir.  Se devuelve al
-        // dueño de la app (y a su contexto SELinux).
+        // MEASURED (2026-11-23): the daemon writes as root ⇒ the file ends
+        // up root-owned ⇒ the app cannot rewrite it.  It is given back to
+        // the app's owner (and to its SELinux context).
         crate::antigravity_clone::devolver_al_dueno_de_la_app(Path::new(ruta));
     }
     Ok(json!({
@@ -541,15 +541,15 @@ pub fn sincronizar_puente_mcp() -> Result<Value, String> {
     }))
 }
 
-/// ¿Está MegaDaemon registrado como modelo en Antigravity?
+/// Is MegaDaemon registered as a model in Antigravity?
 ///
-/// MEDIDO (2026-11-23): se leía `registrado`, pero la clave real del estado
-/// es `modelo_registrado.ok` ⇒ el modelo se daba SIEMPRE por pendiente y el
-/// ciclo automático lo reintentaba cada minuto (y fallaba, porque la app no
-/// está en marcha).
+/// MEASURED (2026-11-23): `registrado` was read, but the real key of the state
+/// is `modelo_registrado.ok` ⇒ the model was ALWAYS considered pending and
+/// the automatic cycle retried it every minute (and failed, because the app
+/// was not running).
 ///
-/// Devuelve `(registrado, puente_caido)`: si el puente está caído, no se
-/// puede ni comprobar ni registrar ⇒ no es un fallo, es un APLAZAMIENTO.
+/// Returns `(registrado, puente_caido)`: if the bridge is down, it can
+/// neither be checked nor registered ⇒ that is not a failure, it is a DELAY.
 fn estado_modelo() -> (bool, bool) {
     let m = crate::antigravity_model::integracion_estado();
     let registrado = m
@@ -566,10 +566,10 @@ fn estado_modelo() -> (bool, bool) {
     (registrado, caido)
 }
 
-/// **Revisión BARATA**: qué piezas NO están en su sitio.
+/// **CHEAP review**: which pieces are NOT in place.
 ///
-/// Sólo mira metadatos y ficheros pequeños: nunca hashea el `.so` de 181 MB.
-/// Es lo que hace el ciclo automático (cada minuto) sin coste.
+/// It only looks at metadata and small files: it never hashes the 181 MB
+/// `.so`.  That is what the automatic cycle (every minute) does at no cost.
 pub fn revision_cheap() -> Vec<String> {
     let mut faltan: Vec<String> = Vec::new();
     let modo = modo_so();
@@ -596,8 +596,8 @@ pub fn revision_cheap() -> Vec<String> {
     }
     if on("modelo", true) {
         let (registrado, puente_caido) = estado_modelo();
-        // Si el puente está caído (la app no está en marcha) no se puede
-        // comprobar el registro: NO es una pieza que falte.
+        // If the bridge is down (the app is not running) the registration
+        // cannot be checked: it is NOT a missing piece.
         if !registrado && !puente_caido {
             faltan.push("modelo".to_string());
         }
@@ -605,20 +605,20 @@ pub fn revision_cheap() -> Vec<String> {
     faltan
 }
 
-/// **Ciclo automático**: comprueba cada `intervalo_s` y re-instrumenta lo que
-/// falte.
+/// **Automatic cycle**: checks every `intervalo_s` and re-instruments
+/// whatever is missing.
 ///
-/// Éste es el motivo de que la instrumentación sea "automática y total": si
-/// Antigravity restaura su `.so` (al reinstalarse, al actualizarse o al
-/// detectar la manipulación), el daemon vuelve a poner el suyo sin que nadie
-/// toque nada.  Es idempotente y barato: en el caso normal no hace nada.
+/// This is why the instrumentation is "automatic and total": if
+/// Antigravity restores its `.so` (when reinstalled, when updated, or when
+/// it detects the tampering), the daemon puts its own back without anyone
+/// touching anything.  It is idempotent and cheap: normally it does nothing.
 pub fn bucle_automatico(puerto: u16) {
     let intervalo =
         crate::config_efectiva::u64_de("instrumentacion_agy.intervalo_s", 60).clamp(15, 3600);
-    // MEDIDO (2026-11-24): el plan de hooks sólo se escribía cuando
-    // `aplicar()` encontraba algo que hacer ⇒ si todo estaba en su sitio, el
-    // payload se quedaba SIN plan.  Se escribe al arrancar (una vez): el
-    // plan depende del `.so` (el pclntab), no del estado del resto.
+    // MEASURED (2026-11-24): the hooks plan was only written when
+    // `aplicar()` found something to do ⇒ if everything was already in
+    // place, the payload was left WITHOUT a plan.  It is written at startup
+    // (once): the plan depends on the `.so` (the pclntab), not on the rest.
     if on("plan_hooks", true) {
         match crate::antigravity_intercept::escribir_plan_para_el_payload(bias_del_ls()) {
             Ok(v) => {
@@ -634,11 +634,11 @@ pub fn bucle_automatico(puerto: u16) {
         }
     }
     loop {
-        // MEDIDO (2026-11-25, movil): la bateria bajo al 14 % con el movil
-        // descargando y el ciclo de instrumentacion cada 60 s.  Ese ciclo
-        // comprueba metadatos y reaplica hooks: con la bateria en "seal" hay
-        // que ALARGARLO, porque el trabajo discrecional es lo primero que
-        // debe caer (la politica de energia ya define "seal" por debajo del
+        // MEASURED (2026-11-25, phone): the battery dropped to 14 % with the
+        // phone charging and the instrumentation cycle every 60 s.  That cycle
+        // checks metadata and re-applies hooks: with the battery in "seal"
+        // it has to be LENGTHENED, because discretionary work is the first
+        // thing that must go (the power policy already defines "seal" below
         // 20 %).
         let espera = if crate::battery_advanced::modo_ahorro_activo() {
             (intervalo * 5).clamp(60, 3600)
@@ -649,11 +649,11 @@ pub fn bucle_automatico(puerto: u16) {
         if !on("automatica", true) {
             continue;
         }
-        // MEDIDO (2026-11-25): el LS puede llevar horas en marcha con el
-        // binario VIEJO en memoria (el `.so` parcheado en disco, pero el
-        // proceso arrancó antes del parche).  Entonces sus peticiones NO
-        // pasan por el shim y el login de Antigravity no avanza.  Se
-        // comprueba en cada ciclo, con el criterio determinista del mtime.
+        // MEASURED (2026-11-25): the LS can run for hours with the OLD
+        // binary in memory (the `.so` patched on disk, but the process
+        // started before the patch).  Then its requests do NOT go through
+        // the shim and the Antigravity login does not advance.  It is
+        // checked on every cycle, with the deterministic mtime criterion.
         if let Some(r) = relanzar_ls_si_tiene_el_binario_viejo() {
             eprintln!(
                 "instrumentación AGY: el LS tenía el binario viejo; relanzado (pid {})",
@@ -677,17 +677,17 @@ pub fn bucle_automatico(puerto: u16) {
         for p in &piezas {
             let estado = p.get("estado").and_then(|v| v.as_str()).unwrap_or("?");
             let pieza = p.get("pieza").and_then(|v| v.as_str()).unwrap_or("?");
-            // El detalle del fallo va al log: si no, el móvil dice «fallo» y
-            // no se sabe por qué (medido el 2026-11-23).
+            // The failure detail goes to the log: otherwise the phone says
+            // "fallo" and there is no way to know why (measured on 2026-11-23).
             let detalle = match p.get("detalle") {
                 Some(Value::String(s)) => s.clone(),
                 Some(v) => v.to_string(),
                 None => String::new(),
             };
             let detalle = detalle.chars().take(220).collect::<String>();
-            // OJO: el sufijo va como argumento POSICIONAL: `{detalle}` en el
-            // formato sin pasarlo es un error de compilacion (el CI lo
-            // detectó: «argument never used»).
+            // CAREFUL: the suffix goes as a POSITIONAL argument: `{detalle}`
+            // in the format without passing it is a compilation error (CI
+            // caught it: "argument never used").
             let sufijo = if detalle.is_empty() {
                 String::new()
             } else {
@@ -695,8 +695,8 @@ pub fn bucle_automatico(puerto: u16) {
             };
             eprintln!("instrumentación AGY: {pieza} → {estado}{sufijo}");
         }
-        // Evento en la bitácora: el bucle automático acaba de tocar algo
-        // (sólo entra aquí si `revision_cheap()` encontró piezas faltantes).
+        // Event in the log: the automatic cycle has just touched something
+        // (it only gets here if `revision_cheap()` found missing pieces).
         crate::devlog::append(
             "instrumentacion",
             serde_json::json!({
@@ -707,16 +707,16 @@ pub fn bucle_automatico(puerto: u16) {
     }
 }
 
-/// **Aplica** la instrumentación según la configuración.
+/// **Applies** the instrumentation according to the configuration.
 ///
-/// Devuelve un informe por pieza: `aplicado` (lo estaba), `aplicado_ahora`
-/// (lo se acaba de hacer), `omitido` (la config lo apaga) o `fallo` (con el
-/// motivo).  Nunca se lanza: si una parte falla, las demás siguen.
+/// Returns a report per piece: `aplicado` (it was already applied),
+/// `aplicado_ahora` (just done), `omitido` (the config turns it off) or
+/// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
 pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     let mut informe = json!({ "ok": true, "piezas": [] });
     let mut piezas: Vec<Value> = Vec::new();
 
-    // --- 1) el `.so` (falso o in situ) -------------------------------
+    // --- 1) the `.so` (fake or in situ) ------------------------------
     let modo = modo_so();
     if modo == "ninguno" {
         piezas.push(json!({
@@ -759,16 +759,16 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
         }
     }
 
-    // --- 1b) El LS corre con el binario EN MEMORIA: si el `.so` se acaba
-    // de parchar, la app tiene que reiniciarse para que lo cargue.
+    // --- 1b) The LS runs with the binary IN MEMORY: if the `.so` has just
+    // been patched, the app has to restart so that it loads it.
     if let Some(_p) = piezas.iter().find(|p| {
         p.get("pieza").and_then(|v| v.as_str()) == Some("so")
             && p.get("estado").and_then(|v| v.as_str()) == Some("aplicado_ahora")
     }) {
-        // MEDIDO (2026-11-24): primero el LS (la app NO se reinicia: reextrae
-        // su runtime y se comería el parche).  Si el LS no está en marcha
-        // (la app está arrancando), no se hace nada: el siguiente ciclo del
-        // bucle (60 s) lo finds y lo relanza.
+        // MEASURED (2026-11-24): the LS first (the app is NOT restarted: it
+        // re-extracts its runtime and would eat the patch).  If the LS is not
+        // running (the app is starting), nothing is done: the next cycle of
+        // the loop (60 s) finds it and relaunches it.
         if let Some(r) = relanzar_ls_para_el_binario_nuevo() {
             piezas.push(json!({ "pieza": "ls", "estado": "relanzado", "detalle": r }));
         } else if let Some(r) = reiniciar_app_para_el_binario_nuevo() {
@@ -776,13 +776,13 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
         }
     }
 
-    // --- 2) MegaDaemon como modelo -----------------------------------
+    // --- 2) MegaDaemon as a model ------------------------------------
     if on("modelo", true) {
         let (_, puente_caido) = estado_modelo();
         if puente_caido || !proceso_vivo("com.agy") {
-            // La app no esta en marcha: el registro se hace por RPC contra
-            // su language server, asi que se APLAZA (no es un fallo: el
-            // ciclo automatico lo hara cuando arranque).
+            // The app is not running: the registration is done by RPC against
+            // its language server, so it is DELAYED (it is not a failure:
+            // the automatic cycle will do it when it starts).
             piezas.push(json!({
                 "pieza": "modelo", "estado": "aplazado",
                 "detalle": "Antigravity no esta en marcha; se registrara cuando arranque",
@@ -804,7 +804,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
         }));
     }
 
-    // --- 3) puente MCP ------------------------------------------------
+    // --- 3) MCP bridge ------------------------------------------------
     if on("puente_mcp", true) {
         match sincronizar_puente_mcp() {
             Ok(v) => {
@@ -826,7 +826,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
         }));
     }
 
-    // --- 4) MITM de la DB de conversaciones ---------------------------
+    // --- 4) MITM of the conversation DB -------------------------------
     if on("mitm_db", false) {
         let ocultar: Vec<String> =
             crate::config_efectiva::vector_de("instrumentacion_agy.ocultar").unwrap_or_default();
@@ -837,11 +837,11 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
                 .collect();
         match crate::sqlite_mitm::activar(&ocultar, &reescribir) {
             Ok(v) => {
-                // MEDIDO (2026-11-30): el helper devuelve `montaje` como
-                // CADENA (el comando `mount -o bind ...`) y el booleano en
-                // `ya_montado`.  El código pedía `montaje.montaje` => nunca
-                // encontraba nada => la pieza salía SIEMPRE como
-                // "aplicado_ahora", y la UI perdía el dato de idempotencia.
+                // MEASURED (2026-11-30): the helper returns `montaje` as a
+                // STRING (the `mount -o bind ...` command) and the boolean in
+                // `ya_montado`.  The code asked for `montaje.montaje` => it
+                // never found anything => the piece always came out as
+                // "aplicado_ahora", and the UI lost the idempotency data.
                 let ya = v
                     .get("montaje")
                     .and_then(|m| m.get("ya_montado"))
@@ -863,10 +863,10 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
         }));
     }
 
-    // --- 4b) El payload de frida-gum va EMBEBIDO en el daemon: se instala
-    // solo (sin red, sin Release).  MEDIDO (2026-11-24): antes era un
-    // crate aislado con su propio build y el movil lo bajaba de un Release
-    // aparte ⇒ si ese job fallaba, el movil se quedaba sin instrumentación.
+    // --- 4b) The frida-gum payload is EMBEDDED in the daemon: it installs
+    // itself (no network, no Release).  MEASURED (2026-11-24): it used to be
+    // an isolated crate with its own build and the phone downloaded it from a
+    // separate Release ⇒ if that job failed, the phone had no instrumentation.
     if on("payload_frida", true) {
         match crate::hooks_payload::instalar_embebido() {
             None => {}
@@ -880,9 +880,9 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
         }
     }
 
-    // --- 5) Los grants de permisos: el LS sólo acepta `command(...)` y
-    // `n(...)`.  Cualquier otra forma la rechaza y **la app la pinta en la
-    // UI** (el "muro de texto").  Se sanean en cuanto aparecen.
+    // --- 5) The permission grants: the LS only accepts `command(...)` and
+    // `n(...)`.  Any other form is rejected and **the app paints it in the
+    // UI** (the "text wall").  They are sanitized as soon as they appear.
     if on("sanear_grants", true) {
         match crate::antigravity_clone::sanear_grants_permisos() {
             Ok(0) => {}
@@ -894,10 +894,10 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
         }
     }
 
-    // --- 6) El plan de hooks (lo que lee el payload de frida-gum) ------
-    // El `.so` acaba de cambiar ⇒ sus direcciones pueden haber cambiado:
-    // el plan se re-resuelve con el pclntab y se reescribe (el payload lo
-    // lee de `/data/local/tmp/megadaemon/hooks-plan.txt`).
+    // --- 6) The hooks plan (what the frida-gum payload reads) ----------
+    // The `.so` just changed ⇒ its addresses may have changed:
+    // the plan is re-resolved with the pclntab and rewritten (the payload
+    // reads it from `/data/local/tmp/megadaemon/hooks-plan.txt`).
     if on("plan_hooks", true) {
         match crate::antigravity_intercept::escribir_plan_para_el_payload(bias_del_ls()) {
             Ok(v) => {
@@ -909,7 +909,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
         }
     }
 
-    // MEDIDO (2026-12-01): the pieces are normalized to the CANONICAL shape
+    // MEASURED (2026-12-01): the pieces are normalized to the CANONICAL shape
     // (same fields as the GET) and the side effects (the "ls" relaunch, the
     // "app" restart) go to their own key: a client can no longer mistake a
     // side effect for a piece.
@@ -929,47 +929,47 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     if let Some(o) = informe.as_object_mut() {
         o.insert("estado".to_string(), est);
     }
-    // MEDIDO (2026-12-01): the UI is told at once (SSE) instead of waiting
+    // MEASURED (2026-12-01): the UI is told at once (SSE) instead of waiting
     // for the next poll to find out what happened.
     crate::eventos::publicar("estado", &crate::webui::instrumentacion_view());
     informe
 }
 
 // ===========================================================================
-// GRANULARIDAD, MODOS Y CONFIGURACIÓN (2026-12-01)
+// GRANULARITY, MODES AND CONFIGURATION (2026-12-01)
 // ===========================================================================
 //
-// QUEJA DEL JEFE: *"la gui web de Antigravity es inestable, las funciones no
+// THE BOSS'S COMPLAINT: *"la gui web de Antigravity es inestable, las funciones no
 // se desactivan ni activan bien. mala granularidad, modos predeterminados,
 // eficacia al activar y desactivar, mayor configurabilidad y datos por
 // defecto"*.
 //
-// EL PROBLEMA MEDIDO: la UI tenía dos botones ("Aplicar" y "Restaurar") que
-// actuaban sobre TODO.  Con eso:
-//   * no se podía apagar UNA pieza sin tocar las demás,
-//   * "Restaurar" deshacía el `.so` y el MITM pero NO la política (la
-//     config), así que el siguiente ciclo automático volvía a aplicarlo
-//     ⇒ "desactivar" no desactivaba,
-//   * lo que se veía era el estado de la última aplicación, no el de ahora.
+// THE MEASURED PROBLEM: the UI had two buttons ("Aplicar" and "Restaurar")
+// that acted on EVERYTHING.  With that:
+//   * you could not turn OFF ONE piece without touching the others,
+//   * "Restaurar" undid the `.so` and the MITM but NOT the policy (the
+//     config), so the next automatic cycle applied it again
+//     ⇒ "desactivar" did not deactivate,
+//   * what was displayed was the state of the last application, not the current one.
 //
-// AQUÍ CADA PIEZA LLEVA DOS DATOS QUE ANTES IBAN JUNTOS:
-//   * la POLÍTICA: lo que dice la config (¿se quiere esta pieza?),
-//   * el ESTADO REAL: ¿está aplicada ahora en el móvil?
-// Y [`conmutar`] cambia UNA pieza y persiste la política, de modo que el
-// ciclo automático la respeta (eso es lo que faltaba).
+// HERE EVERY PIECE CARRIES TWO PIECES OF DATA THAT USED TO GO TOGETHER:
+//   * the POLICY: what the config says (do we want this piece?),
+//   * the REAL STATE: is it applied right now on the phone?
+// And [`conmutar`] toggles ONE piece and persists the policy, so that the
+// automatic cycle respects it (that is what was missing).
 
-/// Una pieza de la instrumentación (un interruptor en la UI).
+/// One piece of the instrumentation (a switch in the UI).
 struct Pieza {
     id: &'static str,
     titulo: &'static str,
     que: &'static str,
-    /// La clave de la config que la gobierna.
+    /// The config key that governs it.
     clave: &'static str,
-    /// El valor por defecto (sólo para las de tipo bool).
+    /// The default value (only for the bool ones).
     defecto: bool,
-    /// Si la política de esta pieza es el MODO del `.so` (string) y no un bool.
+    /// Whether this piece's policy is the `.so` MODE (string) and not a bool.
     es_modo: bool,
-    /// ¿Se puede DESHACER?
+    /// Can it be UNDONE?
     restaurable: bool,
 }
 
@@ -1039,7 +1039,7 @@ const PIEZAS: &[Pieza] = &[
     },
 ];
 
-/// El estado REAL de una pieza (no la política): qué hay ahora en el móvil.
+/// The REAL state of a piece (not the policy): what is on the phone now.
 fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
     match id {
         "so" => {
@@ -1151,7 +1151,7 @@ fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
     }
 }
 
-/// La lista de piezas con su política y su estado real (la tabla de la UI).
+/// The list of pieces with their policy and their real state (the UI table).
 pub fn piezas() -> Value {
     let est = estado();
     json!({
@@ -1164,7 +1164,7 @@ pub fn piezas() -> Value {
     })
 }
 
-/// Sólo la lista de piezas (para pegarla al estado sin repetirlo).
+/// Only the list of pieces (to attach it to the state without repeating it).
 pub fn piezas_lista(est: &Value) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for p in PIEZAS {
@@ -1185,7 +1185,7 @@ pub fn politica_de(p: &Pieza) -> bool {
 
 /// The CANONICAL shape of a piece.
 ///
-/// MEDIDO (2026-12-01): the same key `piezas` had THREE different shapes
+/// MEASURED (2026-12-01): the same key `piezas` had THREE different shapes
 /// depending on the action (the GET returned `politica`, `aplicar` returned
 /// `modo` and `plan` returned `activo`).  A client that read `politica`
 /// broke with the "aplicar" action, and the UI had to know three vocabularies
@@ -1206,7 +1206,7 @@ pub fn pieza_canonica(p: &Pieza, estado: &str, detalle: Value) -> Value {
 
 /// Normalizes the pieces of an action to the canonical shape and vocabulary.
 ///
-/// MEDIDO (2026-12-01): `aplicar()` reported states the UI did not know
+/// MEASURED (2026-12-01): `aplicar()` reported states the UI did not know
 /// (`aplicado_ahora`, `aplazado`) and pushed SIDE EFFECTS ("ls" relaunched,
 /// "app" restarted) among the pieces, so a client could not tell a piece
 /// from a side effect.  Now: the states are the five the UI knows, and the
@@ -1259,7 +1259,7 @@ fn normaliza_piezas(brutas: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
     (out, efectos)
 }
 
-/// Los MODOS: los "datos por defecto" que pide el jefe (paquetes de valores).
+/// The MODES: the "defaults" the boss asks for (packs of values).
 pub fn modos() -> Value {
     json!([
         {
@@ -1295,7 +1295,7 @@ pub fn modos() -> Value {
     ])
 }
 
-/// Los knobs (lo que se puede afinar) con sus valores por defecto.
+/// The knobs (what can be fine-tuned) with their default values.
 pub fn knobs() -> Value {
     let ocultar =
         crate::config_efectiva::vector_de("instrumentacion_agy.ocultar").unwrap_or_default();
@@ -1315,7 +1315,7 @@ pub fn knobs() -> Value {
     })
 }
 
-/// Guarda los knobs (validando contra el esquema).
+/// Saves the knobs (validating against the schema).
 pub fn guardar_knobs(cambios: &Value) -> Value {
     let Some(obj) = cambios.as_object() else {
         return json!({"ok": false, "error": "config_invalida", "motivo": "se esperaba un objeto"});
@@ -1383,13 +1383,13 @@ pub fn guardar_knobs(cambios: &Value) -> Value {
     }
 }
 
-/// Aplica (o restaura) UNA pieza, y persiste la política.
+/// Applies (or restores) ONE piece, and persists the policy.
 pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Value {
     let Some(p) = PIEZAS.iter().find(|p| p.id == pieza) else {
         return json!({"ok": false, "error": "pieza_desconocida",
                      "motivo": format!("no hay ninguna pieza «{pieza}»")});
     };
-    // 1) La POLÍTICA (persiste ⇒ el ciclo automático la respeta).
+    // 1) The POLICY (persisted ⇒ the automatic cycle respects it).
     let clave = p.clave.rsplit('.').next().unwrap_or(p.clave);
     let cambios = if p.es_modo {
         json!({"instrumentacion_agy": {"modo_so": if activar { "falso" } else { "ninguno" }}})
@@ -1399,11 +1399,11 @@ pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Val
     if let Err(e) = crate::config_efectiva::escribir(&cambios) {
         return json!({"ok": false, "error": "no_se_pudo_guardar_la_config", "motivo": e});
     }
-    // 2) El efecto: SÓLO esa pieza.
+    // 2) The effect: ONLY that piece.
     let r = aplicar_pieza(p.id, activar, puerto, confirmar);
     let est = estado();
     guardar_estado(&est);
-    // MEDIDO (2026-12-01): the UI is told at once (SSE), so the switch does
+    // MEASURED (2026-12-01): the UI is told at once (SSE), so the switch does
     // not look "pending" until the next poll.
     crate::eventos::publicar("estado", &crate::webui::instrumentacion_view());
     json!({
@@ -1415,7 +1415,7 @@ pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Val
     })
 }
 
-/// El efecto de UNA pieza (sin tocar las demás).
+/// The effect of ONE piece (without touching the others).
 fn aplicar_pieza(id: &str, activar: bool, puerto: u16, confirmar: bool) -> Value {
     let ok = |v: Result<Value, String>, que: &str| -> Value {
         match v {
@@ -1507,7 +1507,7 @@ fn aplicar_pieza(id: &str, activar: bool, puerto: u16, confirmar: bool) -> Value
     }
 }
 
-/// Aplica un MODO (un paquete de valores por defecto) y ejecuta lo que cambia.
+/// Applies a MODE (a pack of default values) and runs what changes.
 pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
     let modos = modos();
     let modo = modos
@@ -1522,14 +1522,14 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
                      "motivo": format!("no hay ningún modo «{nombre}»")});
     };
     let valores = modo.get("valores").cloned().unwrap_or(json!({}));
-    // La política del modo (todo de golpe).
+    // The mode's policy (all at once).
     let cambios = json!({"instrumentacion_agy": valores});
     if let Err(e) = crate::config_efectiva::escribir(&cambios) {
         return json!({"ok": false, "error": "no_se_pudo_guardar_la_config", "motivo": e});
     }
-    // Y sólo lo que ha CAMBIADO (eficacia: no se toca lo que ya está bien).
-    //
-    // MEDIDO (2026-12-01): the report used a FOURTH shape for `piezas`
+    // And only what has CHANGED (efficiency: what is already fine is left
+    // alone).
+    // MEASURED (2026-12-01): the report used a FOURTH shape for `piezas`
     // ({pieza, accion}); now every piece carries the canonical fields and the
     // action it had ("aplicada" / "restaurada" / "sin_cambios").
     let mut ejecutadas: Vec<Value> = Vec::new();
@@ -1552,7 +1552,7 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
     }
     let est = estado();
     guardar_estado(&est);
-    // MEDIDO (2026-12-01): the UI is told at once (SSE).
+    // MEASURED (2026-12-01): the UI is told at once (SSE).
     crate::eventos::publicar("estado", &crate::webui::instrumentacion_view());
     json!({
         "ok": true,
@@ -1563,9 +1563,9 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
     })
 }
 
-/// **Plan**: qué se haría, sin hacerlo (para la UI: "qué va a pasar").
+/// **Plan**: what would be done, without doing it (for the UI: "what is going to happen").
 pub fn plan() -> Value {
-    // MEDIDO (2026-12-01): the plan used to list only 4 pieces (there are 7)
+    // MEASURED (2026-12-01): the plan used to list only 4 pieces (there are 7)
     // and with a THIRD shape ("activo").  Now it is the canonical shape of
     // every piece, so the UI can read the plan and the state the same way.
     let est = estado();
@@ -1578,7 +1578,7 @@ pub fn plan() -> Value {
     })
 }
 
-/// Definición de las tools MCP de la instrumentación.
+/// Definition of the instrumentation's MCP tools.
 pub fn tool_definitions() -> Value {
     json!([{
         "name": "instrumentacion_agy",
@@ -1605,7 +1605,7 @@ pub fn tool_definitions() -> Value {
     }])
 }
 
-/// Despacho de la tool MCP.
+/// Dispatch of the MCP tool.
 pub fn dispatch(args: &Value) -> Value {
     let accion = args
         .get("accion")
@@ -1645,9 +1645,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn el_arranque_de_un_proceso_se_calcula_en_epoch() {
-        // El proceso actual existe en Linux: su arranque debe ser un epoch
-        // plausible (mismo orden de magnitud que ahora).
+    fn the_start_of_a_process_is_computed_in_epoch() {
+        // The current process exists on Linux: its start must be a plausible
+        // epoch (same order of magnitude as now).
         let pid = std::process::id().to_string();
         let a = arranque_de_proceso(&pid).expect("arranque del proceso actual");
         let ahora = crate::webui::now_epoch() as u64;
@@ -1658,25 +1658,25 @@ mod tests {
     }
 
     #[test]
-    fn el_arranque_de_un_pid_inexistente_es_none() {
+    fn the_start_of_a_missing_pid_is_none() {
         assert!(arranque_de_proceso("999999999").is_none());
     }
 
     #[test]
-    fn el_estado_no_rompe_sin_antigravity() {
-        // En el PC no hay Antigravity: el estado debe seguir siendo JSON
-        // valido (es lo que la UI pinta).
+    fn the_state_does_not_break_without_antigravity() {
+        // On the PC there is no Antigravity: the state must still be valid
+        // JSON (that is what the UI paints).
         let e = estado();
         assert_eq!(e.get("ok").and_then(|v| v.as_bool()), Some(true));
-        assert!(e.get("piezas").is_none()); // el estado no tiene piezas
+        assert!(e.get("piezas").is_none()); // the state has no pieces
         assert!(e.get("config").is_some());
     }
 
     #[test]
-    fn el_plan_lista_las_cuatro_piezas() {
+    fn the_plan_lists_the_four_pieces() {
         let p = plan();
         let piezas = p.get("piezas").and_then(|v| v.as_array()).unwrap();
-        // MEDIDO (2026-12-01): el plan listaba 4 piezas de las 7 que existen.
+        // MEASURED (2026-12-01): the plan listed 4 pieces out of the 7 that exist.
         assert_eq!(
             piezas.len(),
             PIEZAS.len(),
@@ -1695,12 +1695,12 @@ mod tests {
         assert!(nombres.contains(&"sanear_grants"));
     }
 
-    /// MEDIDO (2026-12-01): la MISMA clave `piezas` tenía cuatro formas
-    /// distintas según la acción (`politica` en el GET, `modo` en `aplicar`,
-    /// `activo` en `plan`, `accion` en el modo).  Un cliente que leyera
-    /// `politica` se rompía con las demás.  Ahora es UNA sola forma.
+    /// MEASURED (2026-12-01): the SAME key `piezas` had four different
+    /// shapes depending on the action (`politica` in the GET, `modo` in
+    /// `aplicar`, `activo` in `plan`, `accion` in the mode).  A client that
+    /// read `politica` broke with the others.  Now it is ONE single shape.
     #[test]
-    fn las_piezas_tienen_siempre_la_misma_forma() {
+    fn the_pieces_always_have_the_same_shape() {
         let est = estado();
         let lista = piezas_lista(&est);
         let plan_piezas = plan()
@@ -1731,9 +1731,9 @@ mod tests {
         }
     }
 
-    /// El vocabulario de estados es el que la UI conoce (cinco).
+    /// The state vocabulary is the one the UI knows (five).
     #[test]
-    fn los_estados_de_las_piezas_son_del_vocabulario_conocido() {
+    fn the_states_of_the_pieces_are_from_the_known_vocabulary() {
         let vocabulary = [
             "aplicado",
             "sin_aplicar",
@@ -1752,15 +1752,15 @@ mod tests {
     }
 
     #[test]
-    fn una_accion_desconocida_no_panica() {
+    fn an_unknown_action_does_not_panic() {
         let v = dispatch(&json!({"accion": "inventada"}));
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(false));
     }
 
-    /// MEDIDO (2026-12-01): los MODOS son los "datos por defecto" que pide el
-    /// jefe (mala granularidad ⇒ un paquete de valores por pieza).
+    /// MEASURED (2026-12-01): the MODES are the "defaults" the boss asks for
+    /// (poor granularity ⇒ a pack of values per piece).
     #[test]
-    fn los_modos_traen_los_valores_por_defecto() {
+    fn the_modes_carry_the_default_values() {
         let arr = modos().as_array().expect("modos").clone();
         assert_eq!(arr.len(), 3, "mínimo, equilibrado y completo");
         let de = |id: &str| {
@@ -1783,10 +1783,10 @@ mod tests {
         assert_eq!(v.get("mitm_db").and_then(|x| x.as_bool()), Some(false));
     }
 
-    /// Cada pieza lleva las DOS cosas que antes iban juntas: la política (el
-    /// interruptor de la UI) y el estado real (lo que hay en el móvil).
+    /// Every piece carries the TWO things that used to go together: the
+    /// policy (the UI switch) and the real state (what is on the phone).
     #[test]
-    fn cada_pieza_tiene_politica_y_estado() {
+    fn each_piece_has_policy_and_state() {
         let arr = piezas()
             .get("piezas")
             .and_then(|v| v.as_array())
@@ -1807,7 +1807,7 @@ mod tests {
             assert!(x.get("titulo").and_then(|v| v.as_str()).is_some(), "{}", x);
             assert!(x.get("que").and_then(|v| v.as_str()).is_some(), "{}", x);
         }
-        // La pieza del .so se gobierna con un MODO (no con un bool).
+        // The `.so` piece is governed by a MODE (not by a bool).
         let so = arr
             .iter()
             .find(|x| x.get("pieza").and_then(|v| v.as_str()) == Some("so"))
