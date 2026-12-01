@@ -2528,7 +2528,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "min_battery_pct" => {
                     if let Some(n) = v.as_u64() {
                         if n > 100 {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "min_battery_pct debe estar entre 0 y 100" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "min_battery_pct must be between 0 and 100" });
                         }
                         rules.min_battery_pct = n as u8;
                     }
@@ -2536,7 +2536,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "max_cpu_temp_c" => {
                     if let Some(n) = v.as_f64() {
                         if !(15.0..=95.0).contains(&n) {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "max_cpu_temp_c debe estar entre 15 y 95" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "max_cpu_temp_c must be between 15 and 95" });
                         }
                         rules.max_cpu_temp_c = n as f32;
                     }
@@ -2544,7 +2544,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "max_concurrent" => {
                     if let Some(n) = v.as_u64() {
                         if n > 64 {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "max_concurrent debe estar entre 0 y 64" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "max_concurrent must be between 0 and 64" });
                         }
                         rules.max_concurrent = n as usize;
                     }
@@ -2552,7 +2552,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "reserved_ratio" => {
                     if let Some(n) = v.as_f64() {
                         if !(0.0..=0.95).contains(&n) {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "reserved_ratio debe estar entre 0.0 y 0.95" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "reserved_ratio must be between 0.0 and 0.95" });
                         }
                         rules.reserved_ratio = n as f32;
                     }
@@ -2560,7 +2560,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "priority_bias" => {
                     if let Some(n) = v.as_i64() {
                         if !(-100..=100).contains(&n) {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "priority_bias debe estar entre -100 y 100" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "priority_bias must be between -100 and 100" });
                         }
                         rules.priority_bias = n as i32;
                     }
