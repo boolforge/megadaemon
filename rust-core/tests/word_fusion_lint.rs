@@ -339,6 +339,17 @@ fn corpus(root: &Path) -> Vec<(String, usize, String)> {
         for e in entries.flatten() {
             let p = e.path();
             if p.is_dir() {
+                // MEASURED (2026-12-01): `docs/corpus/` is a GENERATED corpus
+                // (the literal transcripts of the agents' sessions).  It is a
+                // HISTORICAL RECORD: by definition it contains the CJK and the
+                // word fusions this lint looks for (they are the verbatim
+                // traces of the very incidents the lint was born from).
+                // Judging it is judging history: rewriting it would falsify
+                // the record and the next regeneration would bring it back.
+                // It stays out on purpose (like the MEDIDO->MEASURED sweep).
+                if p.file_name().map(|n| n == "corpus").unwrap_or(false) {
+                    continue;
+                }
                 stack.push(p);
                 continue;
             }
