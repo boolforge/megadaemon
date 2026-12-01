@@ -563,17 +563,23 @@ jobs:
     name: "UI (Chromium contra el daemon real)"
     runs-on: ubuntu-latest
     needs: [build-linux]
-    # MEASURED 2026-12-01: if the build fails there is no binary to validate.
-    # That must not become a SECOND red; the job runs anyway and says so.
-    if: always()
+    # MEASURED 2026-12-01: the job only runs when the build was fully green.
+    # If the build failed there is no binary to validate, and that must not
+    # become a SECOND red.  But when the build IS green, the artifact has to
+    # be there: if it is not, the job goes red (a green that validated
+    # nothing is worse than a red).
+    if: always() && needs.build-linux.result == 'success'
     steps:
       - uses: actions/checkout@v4
       - name: "Descargar el binario (x86_64)"
-        id: descarga
-        continue-on-error: true
+        # MEASURED 2026-12-01: the artifact name is the ASSET name with the
+        # "megadaemon-" prefix of the upload step, and the asset name already
+        # starts with "megadaemon-": the real name is
+        # "megadaemon-megadaemon-core-linux-x86_64".  With the wrong name the
+        # job was GREEN but had validated NOTHING.
         uses: actions/download-artifact@v4
         with:
-          name: megadaemon-core-linux-x86_64
+          name: megadaemon-megadaemon-core-linux-x86_64
           path: dist
       - name: "Instalar Chromium (Playwright)"
         run: |
@@ -588,8 +594,9 @@ jobs:
             chmod +x "$BIN" 2>/dev/null || true
           fi
           if [ ! -x "$BIN" ]; then
-            echo "::warning::no hay binario x86_64 (el build fallo): la UI no se valida"
-            exit 0
+            echo "::error::no hay binario x86_64 en el artefacto: la UI NO se ha validado"
+            ls -la dist || true
+            exit 1
           fi
           export MEGADAEMON_STATE_DIR=/tmp/mdstate
           mkdir -p "$MEGADAEMON_STATE_DIR/web"
