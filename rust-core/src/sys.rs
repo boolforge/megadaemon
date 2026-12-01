@@ -878,16 +878,6 @@ pub fn errno_actual() -> i32 {
     unsafe { *errno_del_hilo() }
 }
 
-/// Pone `errno` a 0.
-///
-/// Sirve para distinguir "la llamada devolvió -1" de "la llamada falló": con
-/// `errno` a 0 antes de la llamada, un `-1` con `errno == 0` es un valor
-/// legítimo.
-pub fn limpiar_errno() {
-    // Safety: `errno_del_hilo` devuelve un puntero válido y alineado.
-    unsafe { *errno_del_hilo() = 0 };
-}
-
 /// Dirección de un símbolo ya cargado en el proceso (`dlsym` con
 /// `RTLD_DEFAULT`).
 ///
