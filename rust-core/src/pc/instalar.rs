@@ -1019,17 +1019,14 @@ mod tests {
     fn el_parche_del_csc_es_nativo_y_verificado() {
         // XML de ejemplo con la feature presente.
         let xml = "<root><FeatureSet><CscFeature_VoiceCall_ConfigRecording>RecordingAllowed</CscFeature_VoiceCall_ConfigRecording></FeatureSet></root>";
+        // MEDIDO (2026-12-01): el OMC del CSC es BINARIO (gzip con sal) y el
+        // móvil falso lo guardaba como texto (`from_utf8_lossy` estropea los
+        // bytes) ⇒ el parche no se podía ni leer.  Ahora el móvil falso
+        // tiene un mapa BINARIO (`con_fichero_bytes`).
         let datos = crate::rom_migration::omc_encode_gzip(xml.as_bytes()).expect("encode");
-        let mut m = MovilFalso::nuevo().con_fichero(
+        let mut m = MovilFalso::nuevo().con_fichero_bytes(
             "/data/adb/modules/megadaemon_csc_recording/cscfeature.xml",
-            &String::from_utf8_lossy(&datos),
-        );
-        // El móvil falso guarda el fichero como texto: se re-codifica el byte a byte.
-        let bytes = crate::rom_migration::omc_encode_gzip(xml.as_bytes()).expect("encode");
-        let mut m = MovilFalso::nuevo();
-        m.ficheros.insert(
-            "/data/adb/modules/megadaemon_csc_recording/cscfeature.xml".to_string(),
-            String::from_utf8_lossy(&bytes).to_string(),
+            &datos,
         );
         let linea = reparar_csc(&mut m, VALOR_CSC_LEGAL).expect("parche");
         assert!(linea.detalle.contains("disclaimer_latin"));

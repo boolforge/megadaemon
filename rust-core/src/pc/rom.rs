@@ -241,13 +241,31 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
     // Espacio libre en /data (MiB).
     let free_space_mb = match movil.shell("df -k /data") {
         Ok(s) => {
-            let segunda = s.lineas().into_iter().nth(1).unwrap_or_default();
-            let usable: Vec<u64> = segunda
-                .split_whitespace()
-                .filter_map(|c| c.parse::<u64>().ok())
-                .collect();
             // `df -k` => Filesystem 1K-blocks Used Available Capacity Mounted
-            usable.get(3).map(|kb| kb / 1024).unwrap_or(0)
+            //
+            // MEDIDO (2026-12-01): la columna se busca por NOMBRE en la
+            // cabecera.  En Android la "Capacity" es un porcentaje ("20%"),
+            // no un número: contar números dejaba el espacio libre SIEMPRE
+            // en 0 (y el móvil "lleno" con 4 GB libres).
+            let lineas = s.lineas();
+            let cabecera = lineas.first().cloned().unwrap_or_default();
+            let datos = lineas.get(1).cloned().unwrap_or_default();
+            let columnas: Vec<&str> = cabecera.split_whitespace().collect();
+            let disponible = columnas
+                .iter()
+                .position(|c| c.eq_ignore_ascii_case("available"))
+                .unwrap_or(3);
+            let campos: Vec<&str> = datos.split_whitespace().collect();
+            match campos.get(disponible).and_then(|c| c.parse::<u64>().ok()) {
+                Some(kb) => kb / 1024,
+                // Sin cabecera reconocible: el 4º número (como antes).
+                None => datos
+                    .split_whitespace()
+                    .filter_map(|c| c.parse::<u64>().ok())
+                    .nth(3)
+                    .map(|kb| kb / 1024)
+                    .unwrap_or(0),
+            }
         }
         Err(_) => 0,
     };
@@ -945,12 +963,17 @@ mod tests {
     fn el_mundo_se_copia_y_se_verifica() {
         // Base64 de "datos-particion" (con que el móvil devuelva algo).
         let b64 = "ZGF0b3MtcGFydGljaW9u";
+        // MEDIDO (2026-12-01): el móvil falso casa por PREFIJO y gana la
+        // PRIMERA regla: la del `dd` se comía también el comando del
+        // `sha256sum` ⇒ la copia se bloqueaba ("la partición cambió") sin
+        // motivo.  Ahora la regla del hash va ANTES que la del `dd`.
+        let hash = crate::rom_migration::sha256_hex(b"datos-particion");
         let mut m = MovilFalso::nuevo()
-            .responde("dd if=/dev/block/by-name/sec_efs", b64)
             .responde(
                 "dd if=/dev/block/by-name/sec_efs bs=1M",
-                "aabbcc  datos-particion",
-            );
+                &format!("{hash}  -"),
+            )
+            .responde("dd if=/dev/block/by-name/sec_efs", b64);
         m.ficheros
             .insert("/dev/block/by-name/sec_efs".to_string(), "x".to_string());
         let dir = std::env::temp_dir().join("md-f5-efs");
@@ -964,12 +987,16 @@ mod tests {
     #[test]
     fn una_copia_que_no_cuadra_bloquea() {
         // El móvil devuelve un hash que NO es el de la copia local.
+        //
+        // MEDIDO (2026-12-01): la regla del `sha256sum` tiene que ir ANTES
+        // que la del `dd` (el móvil falso casa por prefijo y gana la
+        // primera): si no, el `dd` respondía al comando del hash.
         let mut m = MovilFalso::nuevo()
-            .responde("dd if=/dev/block/by-name/sec_efs", "ZGF0b3MtcGFydGljaW9u")
             .responde(
-                "sha256sum",
-                "0000000000000000000000000000000000000000000000000000000000000000",
-            );
+                "dd if=/dev/block/by-name/sec_efs bs=1M",
+                "0000000000000000000000000000000000000000000000000000000000000000  -",
+            )
+            .responde("dd if=/dev/block/by-name/sec_efs", "ZGF0b3MtcGFydGljaW9u");
         m.ficheros
             .insert("/dev/block/by-name/sec_efs".to_string(), "x".to_string());
         let dir = std::env::temp_dir().join("md-f5-efs2");

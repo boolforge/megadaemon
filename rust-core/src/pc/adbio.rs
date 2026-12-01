@@ -646,6 +646,13 @@ pub struct MovilFalso {
     pub subidos: Vec<(String, Vec<u8>)>,
     /// Ficheros que "existen" en el móvil falso.
     pub ficheros: BTreeMap<String, String>,
+    /// Ficheros **binarios** del móvil falso (bytes exactos).
+    ///
+    /// MEDIDO (2026-12-01): el `cscfeature.xml` del CSC es un fichero OMC
+    /// (gzip con sal y rotaciones) ⇒ NO es texto: si se guardaba en
+    /// [`Self::ficheros`] (un `String`), los bytes se estropeaban al pasar
+    /// por `String::from_utf8_lossy` y el parche nunca se podía verificar.
+    pub ficheros_bin: BTreeMap<String, Vec<u8>>,
     /// Módulos instalados (para el CSC y el inventario).
     pub modulos: Vec<String>,
     /// Código HTTP que devuelve [`Movil::http_code`] (por URL).
@@ -671,6 +678,7 @@ impl MovilFalso {
             llamadas: Vec::new(),
             subidos: Vec::new(),
             ficheros: BTreeMap::new(),
+            ficheros_bin: BTreeMap::new(),
             modulos: Vec::new(),
             http: BTreeMap::new(),
         }
@@ -706,6 +714,17 @@ impl MovilFalso {
     pub fn con_fichero(mut self, ruta: &str, contenido: &str) -> MovilFalso {
         self.ficheros
             .insert(ruta.to_string(), contenido.to_string());
+        self
+    }
+
+    /// Un fichero **binario** en el móvil falso (bytes exactos).
+    ///
+    /// MEDIDO (2026-12-01): el mock guardaba los ficheros como texto, así
+    /// que un fichero binario (el OMC del CSC) llegaba corrupto al móvil
+    /// falso y el parche no se podía verificar.
+    pub fn con_fichero_bytes(mut self, ruta: &str, contenido: &[u8]) -> MovilFalso {
+        self.ficheros_bin
+            .insert(ruta.to_string(), contenido.to_vec());
         self
     }
 
@@ -800,6 +819,9 @@ impl Movil for MovilFalso {
 
     fn leer_binario(&mut self, ruta: &str) -> Option<Vec<u8>> {
         self.llamadas.push(format!("LEER-BIN {ruta}"));
+        if let Some(b) = self.ficheros_bin.get(ruta) {
+            return Some(b.clone());
+        }
         self.ficheros.get(ruta).map(|s| s.as_bytes().to_vec())
     }
 

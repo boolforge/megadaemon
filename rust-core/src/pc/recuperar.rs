@@ -335,7 +335,11 @@ pub fn subir_bytes(movil: &mut dyn Movil, remoto: &str, datos: &[u8]) -> Resulta
 /// credencial sigue siendo un daemon vivo).
 pub fn daemon_sano(movil: &mut dyn Movil, puertos: &[u16]) -> Option<u16> {
     for p in puertos {
-        let code = movil.http_code(&format!("http://127.0.0.1:{p}"));
+        // MEDIDO (2026-12-01): se sondeaba la RAÍZ del puerto; el daemon
+        // sirve el estado en `/health` (como hace el shell: `probe_path
+        // "$port" /health`) ⇒ la raíz puede contestar 404 y el daemon se
+        // daba por MUERTO.
+        let code = movil.http_code(&format!("http://127.0.0.1:{p}/health"));
         if matches!(code, 200 | 401 | 403) {
             return Some(code);
         }
@@ -918,8 +922,8 @@ mod tests {
         assert_eq!(tope_rss(8_000_000), RSS_MAX_KB);
         // 1 GB libre => 128000 kB, pero el mínimo es 204800.
         assert_eq!(tope_rss(1_000_000), RSS_MIN_KB);
-        // 4 GB libres => 512000 kB (justo el máximo).
-        assert_eq!(tope_rss(4_000_000), RSS_MAX_KB);
+        // 4 GB libres (4 GiB = 4.194.304 kB) => 512000 kB (justo el máximo).
+        assert_eq!(tope_rss(4_194_304), RSS_MAX_KB);
         // Sin medir => el valor por defecto.
         assert_eq!(tope_rss(0), RSS_POR_DEFECTO_KB);
     }
