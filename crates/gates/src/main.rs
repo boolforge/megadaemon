@@ -24,10 +24,11 @@
 //! 4. **The i18n catalogs**: the same keys and the same `{...}` placeholders.
 //! 5. **The keys the code uses** exist in `i18n/en.json`.
 
+mod estado;
 mod json_lite;
 mod lang;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -48,6 +49,7 @@ fn main() -> ExitCode {
     }
     match args[0].as_str() {
         "lang" => cmd_lang(&args[1..]),
+        "estado" => cmd_estado(&args[1..]),
         "-h" | "--help" | "help" => {
             usage();
             ExitCode::SUCCESS
@@ -62,6 +64,7 @@ fn main() -> ExitCode {
 
 fn usage() {
     println!("md-gates lang [--catalogo] [--informa] [--lang en] [--fichero X] [--idioma-bloquea]");
+    println!("md-gates estado [state|reference]   (el inventario y las reglas del arbol)");
 }
 
 /// The root of the repository: it walks up until it finds `.git`.
@@ -172,6 +175,78 @@ fn cargar_excepciones_cjk(raiz: &Path) -> BTreeSet<String> {
         }
     }
     out
+}
+
+// ===========================================================================
+// THE INVENTORY OF THE state/ AND reference/ TREES
+// ===========================================================================
+
+/// The inventory of a tree (`state` by default) and its rules.
+///
+/// MEASURED (2026-12-01): the `state/` of the repo is the RUNTIME OUTPUT of
+/// the daemon committed to git (the board, the journals, the grammars, the
+/// registries).  That grows the repo on every run, produces merge conflicts
+/// that nobody can resolve (a SQLite file) and puts the place where the
+/// credentials live in the history.  The inventory says what is there and the
+/// rules say what has to be true.
+fn cmd_estado(args: &[String]) -> ExitCode {
+    let raiz = raiz_repo();
+    let arbol = args.first().map(|s| s.as_str()).unwrap_or("state");
+    let entradas = estado::inventariar(&raiz, arbol);
+    if entradas.is_empty() {
+        println!("::notice::no hay arbol {:?} en el repo", arbol);
+        return ExitCode::SUCCESS;
+    }
+    let tracked = estado::ficheros_tracked(&raiz);
+    let ignorado = estado::leer_gitignore(&raiz);
+
+    // The inventory: the tree, what each file is and how big it is.
+    let mut por_clase: BTreeMap<&str, (usize, u64)> = BTreeMap::new();
+    for e in &entradas {
+        let c = por_clase.entry(e.clase.etiqueta()).or_insert((0, 0));
+        c.0 += 1;
+        c.1 += e.bytes;
+    }
+    println!("INVENTARIO de {}/ ({} ficheros)", arbol, entradas.len());
+    for e in &entradas {
+        println!(
+            "  {:<46} {:>9} B {:>6} lineas  {:<10} version {}",
+            e.ruta,
+            e.bytes,
+            e.lineas,
+            e.clase.etiqueta(),
+            e.version.clone().unwrap_or_else(|| "-".to_string())
+        );
+    }
+    println!("  --- por clase ---");
+    for (clase, (n, bytes)) in &por_clase {
+        println!("  {:<12} {:>4} fichero(s) {:>10} B", clase, n, bytes);
+    }
+
+    // The rules.
+    let hallazgos = estado::comprobar(&raiz, &entradas, &tracked, &ignorado);
+    let graves = hallazgos.iter().filter(|h| h.grave).count();
+    for h in &hallazgos {
+        println!(
+            "::{} file={}::{}: {}",
+            if h.grave { "error" } else { "warning" },
+            h.ruta,
+            h.clase,
+            h.detalle
+        );
+    }
+    println!(
+        "::notice::{}/: {} fichero(s) · {} aviso(s) · {} grave(s)",
+        arbol,
+        entradas.len(),
+        hallazgos.len() - graves,
+        graves
+    );
+    if graves > 0 {
+        println!("ARBOL {} ROTO: {} grave(s)", arbol, graves);
+        return ExitCode::from(1);
+    }
+    ExitCode::SUCCESS
 }
 
 // ===========================================================================
