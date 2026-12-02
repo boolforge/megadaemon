@@ -1668,7 +1668,10 @@ async function logsDescargar() {
 const cfgState = { editados: {}, base: null, editadosFichero: [] };
 
 function cfgForm(v, prefijo, out) {
-  if (v && typeof v === "object" && !Array.isArray(v)) {
+  // MEASURED (2026-12-02, con el navegador delante): un mapa VACÍO (p.ej.
+  // "reescribir": {}) se recursaba y no pintaba NINGÚN control: esa clave
+  // era inaccesible.  Un mapa sin claves se pinta como un JSON (una caja).
+  if (v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length > 0) {
     Object.keys(v).forEach(function (k) {
       cfgForm(v[k], prefijo ? prefijo + "." + k : k, out);
     });
