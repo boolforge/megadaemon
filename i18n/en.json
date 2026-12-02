@@ -21,6 +21,7 @@
   "routes.get.api.v2.inventario": "LIVE inventory of the API: which routes exist (v1 and v2) and which ones the UI consumes, measured against the HTML MegaDaemon is serving.",
   "routes.get.api.v2.llm": "Real catalog of providers/models, the active one, AI routes and consumption per provider.",
   "routes.get.api.v2.logs": "Log sources of the node (14) and a live tail of one of them: ?fuente=daemon&lineas=200&filtro=error&nivel=warn. Without 'fuente' it returns the catalog with the error summary.",
+  "routes.get.api.v2.logs.descargar": "The WHOLE log file of one source as plain text (max 8 MiB, the last 8 MiB if the file is bigger). Parameter ?fuente=daemon. This is what the browser downloads.",
   "routes.get.api.v2.market": "Capability market: offer of each node (with its local rules), pending demand, distribution plan and contribution ledger.",
   "routes.get.api.v2.market.rules": "Local sharing rules of a node (minimum battery, temperature, dedicated, offered capabilities).",
   "routes.get.api.v2.mesh.findings": "RE findings published by the swarm (sync/re_*.ndjson + bus journal), paginated and without credentials. Alias: /api/mesh_findings.",

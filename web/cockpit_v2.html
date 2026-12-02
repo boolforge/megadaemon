@@ -59,6 +59,7 @@
     <button class="subnav__btn" id="tab-sistema" role="tab" data-view="sistema" aria-selected="false">System</button>
     <button class="subnav__btn" id="tab-logs" role="tab" data-view="logs" aria-selected="false">Logs</button>
     <button class="subnav__btn" id="tab-config" role="tab" data-view="config" aria-selected="false">Config</button>
+    <button class="subnav__btn" id="tab-api" role="tab" data-view="api" aria-selected="false">API</button>
     <button class="subnav__btn" id="tab-nodos" role="tab" data-view="nodos" aria-selected="false">Nodes</button>
     <button class="subnav__btn" id="tab-tablero" role="tab" data-view="tablero" aria-selected="false">Tasks</button>
     <button class="subnav__btn" id="tab-reparto" role="tab" data-view="reparto" aria-selected="false">Distribution</button>
@@ -956,6 +957,7 @@
             </select>
             <input class="input input--sm" id="logs-lineas" type="number" min="20" max="2000" value="200" aria-label="Number of lines" style="width:80px">
             <button class="btn btn--sm btn--ghost" id="logs-auto" aria-pressed="false">Auto</button>
+            <button class="btn btn--sm btn--ghost" id="logs-descargar">Download</button>
             <button class="btn btn--sm btn--primary" id="logs-refresh">Reload</button>
           </div>
         </div>
@@ -980,6 +982,9 @@
           <h2 class="card__title">Settings</h2>
           <div class="row gap-2">
             <button class="btn btn--sm btn--ghost" id="config-reload">Reload</button>
+            <button class="btn btn--sm btn--ghost" id="config-export">Export</button>
+            <button class="btn btn--sm btn--ghost" id="config-import">Import…</button>
+            <input type="file" id="config-file" accept="application/json,.json" hidden>
             <button class="btn btn--sm btn--primary" id="config-save">Save changes</button>
           </div>
         </div>
@@ -1004,8 +1009,61 @@
       </div>
 
       <div class="card">
-        <div class="card__head"><h2 class="card__title">Current value</h2></div>
+        <div class="card__head">
+          <h2 class="card__title">Every key, editable</h2>
+          <span class="small muted" id="config-ediciones"></span>
+        </div>
+        <p class="muted small">Every effective key is here: booleans are switches, numbers are boxes, the lists and the maps are JSON. Only the keys you touch are sent, and the daemon validates them before writing.</p>
         <div id="config-form"></div>
+      </div>
+    </section>
+
+    <!-- ══════════════════ API (el explorador de las dos APIs) ══════════════════ -->
+    <section class="view" id="view-api" role="tabpanel" aria-labelledby="tab-api" tabindex="-1">
+      <div class="view__head">
+        <h1 class="view__title">API</h1>
+        <span class="view__subtitle" id="api-sub">every route of the daemon, v1 and v2</span>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Why two APIs</h2>
+          <button class="btn btn--sm btn--ghost" id="api-refresh">Reload</button>
+        </div>
+        <div id="api-explicacion"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Routes</h2>
+          <div class="row gap-2">
+            <input class="input input--sm" id="api-buscar" type="search" placeholder="filter by path or description" aria-label="Filter routes">
+            <select class="input input--sm" id="api-filtro" aria-label="Route filter">
+              <option value="">all</option>
+              <option value="v2">v2 (current)</option>
+              <option value="v1">v1 (legacy)</option>
+              <option value="huerfanas">not used by the UI</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap" id="api-tabla"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h2 class="card__title">Call a route</h2></div>
+        <div class="row gap-2">
+          <select class="input input--sm" id="api-metodo" aria-label="Method">
+            <option value="GET">GET</option>
+            <option value="POST">POST</option>
+          </select>
+          <input class="input input--sm" id="api-ruta" type="text" placeholder="/api/v2/dashboard" aria-label="Route" style="min-width:240px">
+          <button class="btn btn--sm btn--primary" id="api-call">Call</button>
+        </div>
+        <div class="field mt-3">
+          <label class="field__label" for="api-cuerpo">Body (JSON, for POST)</label>
+          <textarea class="textarea mono" id="api-cuerpo" rows="4" spellcheck="false" placeholder="{}"></textarea>
+        </div>
+        <pre class="logbox mono mt-3" id="api-salida">(no call yet)</pre>
       </div>
     </section>
 
@@ -1460,7 +1518,7 @@ const state = {
    igual (los enlaces profundos #vista y la paleta no cambian).
    ═══════════════════════════════════════════════════════════════════════════ */
 const SECCIONES = [
-  { id: "estado",   label: "Status",   vistas: ["resumen", "sistema", "logs", "config"] },
+  { id: "estado",   label: "Status",   vistas: ["resumen", "sistema", "logs", "config", "api"] },
   { id: "enjambre", label: "Swarm", vistas: ["nodos", "tablero", "reparto", "enjambre", "archivos", "alertas"] },
   { id: "agente",   label: "Agent",   vistas: ["agente", "delegacion", "chat"] },
   { id: "movil",    label: "Phone",    vistas: ["movil", "antigravity", "inspect", "npu", "vram"] },
@@ -1475,7 +1533,7 @@ SECCIONES.forEach(function (s) {
 
 /* El título de cada vista (lo usan la paleta y los enlaces profundos). */
 const TITULOS = {
-  resumen: "Overview", sistema: "System", logs: "Logs", config: "Configuration",
+  resumen: "Overview", sistema: "System", logs: "Logs", config: "Configuration", api: "API",
   nodos: "Nodes", tablero: "Task board", reparto: "Work distribution",
   enjambre: "Swarm", archivos: "Shared files", alertas: "Alerts",
   agente: "Agent", delegacion: "Delegation", chat: "Chat",
@@ -1505,6 +1563,7 @@ const VIEW_LOADERS = {
   sistema: loadSistema,
   logs: loadLogs,
   config: loadConfig,
+  api: loadApi,
 
   movil: loadMovil,
   tools: loadTools,
@@ -1562,27 +1621,146 @@ async function loadLogs() {
     : '<span class="logbox__info">(no lines for this filter)</span>';
   const salida = $('#logs-salida');
   if (salida) salida.scrollTop = salida.scrollHeight;
-  $('#logs-sub').textContent = fuente + " · " + lineas.length + " lines · " + (data.existe ? "live" : "no file");
+  $('#logs-sub').textContent = fuente + " · " + lineas.length + " lines · " +
+    (data.existe ? "live" : "no file") + (data.ruta ? " · " + data.ruta : "");
+}
+
+/**
+ * Descarga el FICHERO de log entero (no las últimas líneas).
+ *
+ * MEASURED (2026-12-02, queja del jefe): "THE LOG VIEWER SUCKS, ITS MOSTLY
+ * USELESS": 200 líneas de un stdout de 1,2 MB no son un log.  El botón
+ * «Download» se baja el fichero (con un tope de 8 MiB en el daemon).
+ */
+async function logsDescargar() {
+  const fuente = $("#logs-fuente").value || "daemon";
+  const q = "/api/v2/logs/descargar?fuente=" + encodeURIComponent(fuente);
+  try {
+    const res = await fetch(q, { cache: "no-store", headers: authHeaders() });
+    if (!res.ok) {
+      let cuerpo = "";
+      try { cuerpo = JSON.stringify(await res.json()); } catch (e) { cuerpo = ""; }
+      throw new Error("HTTP " + res.status + " " + cuerpo);
+    }
+    const texto = await res.text();
+    const blob = new Blob([texto], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "megadaemon-" + fuente + "-" + cfgStamp() + ".log";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    toast("ok", "Log downloaded", a.download + " · " + texto.length + " bytes");
+  } catch (e) {
+    toast("error", "Could not download the log", String(e && e.message || e));
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    CONFIGURACIÓN — la configuración viva del daemon
    ═══════════════════════════════════════════════════════════════════════════ */
-function cfgRender(v, prefijo, editados, out) {
+/* MEASURED (2026-12-02, queja del jefe): el editor pintaba las claves como
+   TEXTO (no se podía tocar nada) y sólo unas pocas eran alcanzables.  Ahora
+   CADA clave efectiva es un control (interruptor, número, texto o JSON) y el
+   guardado manda SÓLO lo que se ha tocado: el daemon lo valida antes de
+   escribir. */
+const cfgState = { editados: {}, base: null, editadosFichero: [] };
+
+function cfgForm(v, prefijo, out) {
   if (v && typeof v === "object" && !Array.isArray(v)) {
     Object.keys(v).forEach(function (k) {
-      cfgRender(v[k], prefijo ? prefijo + "." + k : k, editados, out);
+      cfgForm(v[k], prefijo ? prefijo + "." + k : k, out);
     });
     return;
   }
   const ruta = prefijo;
-  const editado = editados.indexOf(ruta) >= 0;
-  const tipo = Array.isArray(v) ? "list" : typeof v;
+  const id = "cfg-" + ruta.replace(/[^A-Za-z0-9_-]/g, "_");
+  const editado = cfgState.editadosFichero.indexOf(ruta) >= 0 ||
+    Object.prototype.hasOwnProperty.call(cfgState.editados, ruta);
+  let control;
+  if (typeof v === "boolean") {
+    control = '<input type="checkbox" id="' + id + '" data-cfg="' + esc(ruta) + '"' + (v ? " checked" : "") + ">";
+  } else if (typeof v === "number") {
+    control = '<input type="number" class="input input--sm" id="' + id + '" data-cfg="' + esc(ruta) + '" value="' + esc(String(v)) + '">';
+  } else if (v !== null && typeof v === "object") {
+    control = '<textarea class="textarea mono" rows="2" id="' + id + '" data-cfg="' + esc(ruta) + '">' + esc(JSON.stringify(v)) + "</textarea>";
+  } else {
+    control = '<input type="text" class="input input--sm" id="' + id + '" data-cfg="' + esc(ruta) + '" value="' + esc(v === null ? "" : String(v)) + '" placeholder="null">';
+  }
   out.push(
-    '<div class="cfg__key' + (editado ? " cfg__key--editado" : "") + '" title="' + esc(tipo) + '">' + esc(ruta) + "</div>" +
-    '<div class="cfg__val">' + (v === null ? '<span class="muted">null</span>' : esc(Array.isArray(v) ? JSON.stringify(v) : String(v))) +
+    '<div class="cfg__key' + (editado ? " cfg__key--editado" : "") + '" title="' + esc(ruta) + '">' + esc(ruta) + "</div>" +
+    '<div class="cfg__val">' + control +
     (editado ? ' <span class="chip chip--warn">edited</span>' : "") + "</div>"
   );
+}
+
+/** Mezcla en profundidad (el segundo manda): el parche del editor y el JSON
+ *  a mano se combinan sin pisarse. */
+function cfgMerge(dest, src) {
+  Object.keys(src || {}).forEach(function (k) {
+    const v = src[k];
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      if (!dest[k] || typeof dest[k] !== "object" || Array.isArray(dest[k])) dest[k] = {};
+      cfgMerge(dest[k], v);
+    } else {
+      dest[k] = v;
+    }
+  });
+  return dest;
+}
+
+/** El parche con SÓLO las claves tocadas, en forma anidada. */
+function cfgPatch() {
+  const out = {};
+  Object.keys(cfgState.editados).forEach(function (ruta) {
+    const partes = ruta.split(".");
+    let nodo = out;
+    for (let i = 0; i < partes.length - 1; i++) {
+      if (!nodo[partes[i]] || typeof nodo[partes[i]] !== "object" || Array.isArray(nodo[partes[i]])) {
+        nodo[partes[i]] = {};
+      }
+      nodo = nodo[partes[i]];
+    }
+    nodo[partes[partes.length - 1]] = cfgState.editados[ruta];
+  });
+  return out;
+}
+
+/** Una captura de la configuración (para el nombre del fichero). */
+function cfgStamp() {
+  const d = new Date();
+  const p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+/** Un control tocado: se apunta y la clave se marca. */
+function cfgAlCambiar(ev) {
+  const el = ev.target;
+  if (!el || !el.getAttribute) return;
+  const ruta = el.getAttribute("data-cfg");
+  if (!ruta) return;
+  let v;
+  if (el.type === "checkbox") {
+    v = el.checked;
+  } else if (el.type === "number") {
+    v = el.value === "" ? null : Number(el.value);
+  } else if (el.tagName === "TEXTAREA") {
+    try {
+      v = JSON.parse(el.value || "null");
+      el.style.borderColor = "";
+    } catch (err) {
+      el.style.borderColor = "var(--danger)";
+      return;
+    }
+  } else {
+    v = el.value;
+  }
+  cfgState.editados[ruta] = v;
+  const etiqueta = el.closest ? el.closest(".cfg__key") : null;
+  if (etiqueta) etiqueta.classList.add("cfg__key--editado");
+  const info = $("#config-ediciones");
+  if (info) info.textContent = Object.keys(cfgState.editados).length + " pending changes";
 }
 
 async function loadStack() {
@@ -1647,12 +1825,17 @@ async function loadConfig() {
   // El stack y el diagnostico van en paralelo: no bloquean la vista.
   loadStack();
   const data = await apiGet("/api/v2/config", 3000, () => fetch("/api/v2/config", { cache: "no-store", headers: authHeaders() }));
+  cfgState.base = data.efectiva || {};
+  cfgState.editadosFichero = data.editado || [];
+  cfgState.editados = {};
   const out = [];
   (data.secciones || []).forEach(function (sec) {
     out.push('<div class="cfg__sec">' + esc(sec) + "</div>");
-    cfgRender((data.efectiva || {})[sec], sec, data.editado || [], out);
+    cfgForm((data.efectiva || {})[sec], sec, out);
   });
   $('#config-form').innerHTML = '<div class="cfg">' + out.join("") + "</div>";
+  const info = $("#config-ediciones");
+  if (info) info.textContent = "";
   $('#config-sub').textContent = (data.editado || []).length + " edited keys · " + data.ruta;
   $('#config-estado').innerHTML = '<div class="notice"><div><div class="notice__title">' +
     esc(data.existe ? "Configuration file" : "No file yet (factory defaults are used)") +
@@ -1660,11 +1843,27 @@ async function loadConfig() {
 }
 
 async function configGuardar() {
-  let cambios;
-  try {
-    cambios = JSON.parse($('#config-json').value || "{}");
-  } catch (e) {
-    toast("error", "Invalid JSON", String(e && e.message || e));
+  const cambios = {};
+  // 1) El JSON a mano (si hay) y 2) el parche del editor gráfico: el editor
+  //    manda sobre el JSON, y sólo se manda lo que se ha tocado.
+  const crudo = ($('#config-json').value || "").trim();
+  if (crudo) {
+    let obj;
+    try {
+      obj = JSON.parse(crudo);
+    } catch (e) {
+      toast("error", "Invalid JSON", String(e && e.message || e));
+      return;
+    }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+      toast("error", "Invalid JSON", "the changes must be an object");
+      return;
+    }
+    cfgMerge(cambios, obj);
+  }
+  cfgMerge(cambios, cfgPatch());
+  if (!Object.keys(cambios).length) {
+    toast("warn", "Nothing to save", "touch a control (or write the JSON) first");
     return;
   }
   const res = await apiCall("/api/v2/config", () => fetch("/api/v2/config", {
@@ -1678,6 +1877,181 @@ async function configGuardar() {
   } else {
     toast("error", "Could not save", res.error || "unknown error");
     $('#config-estado').innerHTML = '<div class="notice notice--danger"><div>' + esc(res.error || "") + "</div></div>";
+  }
+}
+
+/** Descarga la configuración vigente (y los cambios pendientes) como JSON. */
+function configExportar() {
+  const datos = {
+    generado: new Date().toISOString(),
+    origen: "MegaDaemon Web UI",
+    configuracion: cfgState.base || {},
+    cambios_pendientes: cfgPatch()
+  };
+  const blob = new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "megadaemon-config-" + cfgStamp() + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  toast("ok", "Configuration exported", a.download);
+}
+
+/** Importa un JSON de configuración (el exportado por este botón o uno
+ *  escrito a mano): se valida en el daemon y se aplica en caliente. */
+function configImportarArchivo(ev) {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const lector = new FileReader();
+  lector.onload = function () {
+    let obj;
+    try {
+      obj = JSON.parse(String(lector.result));
+    } catch (e) {
+      toast("error", "Invalid JSON", String(e && e.message || e));
+      ev.target.value = "";
+      return;
+    }
+    const cambios = {};
+    if (obj && typeof obj === "object") {
+      if (obj.configuracion && typeof obj.configuracion === "object") cfgMerge(cambios, obj.configuracion);
+      if (obj.cambios_pendientes && typeof obj.cambios_pendientes === "object") cfgMerge(cambios, obj.cambios_pendientes);
+      if (obj.cambios && typeof obj.cambios === "object") cfgMerge(cambios, obj.cambios);
+      if (!obj.configuracion && !obj.cambios_pendientes && !obj.cambios) cfgMerge(cambios, obj);
+    }
+    if (!Object.keys(cambios).length) {
+      toast("error", "Nothing to import", "the file has no configuration");
+      ev.target.value = "";
+      return;
+    }
+    apiCall("/api/v2/config", () => fetch("/api/v2/config", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ cambios: cambios })
+    })).then(function (res) {
+      if (res && res.ok) {
+        toast("ok", "Configuration imported", "applied hot");
+        loadConfig();
+      } else {
+        toast("error", "Could not import", (res && res.error) || "unknown error");
+      }
+    }).catch(function (e) {
+      toast("error", "Could not import", String(e && e.message || e));
+    }).then(function () { ev.target.value = ""; });
+  };
+  lector.readAsText(f);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   API — el explorador de las dos APIs (v1 y v2)
+   ---------------------------------------------------------------------------
+   MEASURED (2026-12-02, queja del jefe): "88 de 103 rutas v1 son huérfanas" y
+   "¿por qué hay dos APIs?".  Aquí está la respuesta MEDIDA: el inventario
+   vivo (el mismo que pinta el panel "System") como tabla, con el filtro, la
+   explicación de por qué coexisten y la posibilidad de LLAMAR a cada ruta
+   desde el navegador.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const apiState = { inv: null };
+
+async function loadApi() {
+  const inv = await apiCall("/api/v2/inventario", () => fetch("/api/v2/inventario", { cache: "no-store", headers: authHeaders() }));
+  apiState.inv = inv;
+  const v2 = inv.v2 || {}, v1 = inv.v1 || {}, ui = inv.ui || {};
+  $("#api-explicacion").innerHTML =
+    '<div class="notice"><div><div class="notice__title">v1 is the legacy API, v2 is the current one</div><div>' +
+    esc("v1 is the FIRST API (flat routes under the root): " + (v1.total || 0) +
+        " routes. It is kept so the old scripts, the MCP and the other nodes keep working. It is FROZEN: nothing new is added there.") +
+    "<br>" +
+    esc("v2 is the CURRENT one: " + (v2.total || 0) +
+        " routes, documented one by one, and it is what this UI talks to. The v1 routes this UI still uses are marked «used» below.") +
+    "<br>" +
+    esc("The UI being served right now comes from " + (ui.origen || "?") + " (" +
+        (ui.bytes || 0) + " bytes) and asks for " + (ui.rutas_pedidas || 0) + " different routes.") +
+    "</div></div></div>";
+  apiPintar();
+}
+
+function apiPintar() {
+  const inv = apiState.inv || {};
+  const q = ($("#api-buscar").value || "").trim().toLowerCase();
+  const modo = $("#api-filtro").value || "";
+  const v2 = (inv.v2 && inv.v2.rutas) || [];
+  const v1 = (inv.v1 && inv.v1.rutas) || [];
+  const filas = [];
+  v2.forEach(function (r) {
+    filas.push({ api: "v2", metodo: r.method || "GET", ruta: r.path, desc: r.descripcion || "", usada: !!r.usada_por_ui });
+  });
+  v1.forEach(function (r) {
+    filas.push({ api: "v1", metodo: r.method || "?", ruta: r.path, desc: "legacy route (the method is inferred from the server source)", usada: !!r.usada_por_ui });
+  });
+  let lista = filas;
+  if (modo === "v2") lista = lista.filter(function (f) { return f.api === "v2"; });
+  else if (modo === "v1") lista = lista.filter(function (f) { return f.api === "v1"; });
+  else if (modo === "huerfanas") lista = lista.filter(function (f) { return !f.usada; });
+  if (q) {
+    lista = lista.filter(function (f) {
+      return (f.ruta + " " + f.desc + " " + f.metodo + " " + f.api).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  const cuerpo = lista.map(function (f) {
+    const met = '<span class="chip chip--ghost">' + esc(f.metodo) + "</span>";
+    const uso = f.usada ? '<span class="chip chip--info">used</span>' : '<span class="chip chip--ghost">not used</span>';
+    const api = f.api === "v2" ? '<span class="chip chip--accent">v2</span>' : '<span class="chip chip--warn">v1</span>';
+    return "<tr><td>" + api + " " + met + '</td><td class="mono">' + esc(f.ruta) + "</td><td>" + esc(f.desc) +
+      '</td><td>' + uso + '</td><td><div class="table__actions">' +
+      '<button class="btn btn--sm btn--ghost" data-api-call="' + esc(f.ruta) + '" data-api-metodo="' + esc(f.metodo) + '">Call</button>' +
+      '<button class="btn btn--sm btn--ghost" data-api-curl="' + esc(f.ruta) + '" data-api-metodo="' + esc(f.metodo) + '">curl</button>' +
+      "</div></td></tr>";
+  }).join("");
+  $("#api-tabla").innerHTML =
+    '<table class="table"><thead><tr><th>API</th><th>Route</th><th>Description</th><th>UI</th><th></th></tr></thead><tbody>' +
+    (cuerpo || '<tr><td colspan="5"><div class="empty"><div class="empty__title">Nothing matches</div><div class="empty__reason">No route fits this filter.</div></div></td></tr>') +
+    "</tbody></table>";
+  $("#api-sub").textContent = lista.length + " routes shown · " + v2.length + " in v2 · " + v1.length + " in v1";
+}
+
+function apiElegir(ruta, metodo) {
+  $("#api-ruta").value = ruta;
+  $("#api-metodo").value = metodo === "POST" ? "POST" : "GET";
+  apiProbar();
+}
+
+function apiCurl(ruta, metodo) {
+  const cmd = "curl -s -H 'X-Seere-Auth-Token: <token>' " +
+    (metodo === "POST" ? "-X POST -H 'Content-Type: application/json' -d '{}' " : "") + ruta;
+  $("#api-salida").textContent = cmd;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(cmd).then(function () { toast("ok", "Copied", cmd); }, function () {});
+  } else {
+    toast("ok", "curl command", cmd);
+  }
+}
+
+async function apiProbar() {
+  const ruta = ($("#api-ruta").value || "").trim();
+  if (!ruta) { toast("warn", "No route", "type one or pick it in the table"); return; }
+  const metodo = $("#api-metodo").value === "POST" ? "POST" : "GET";
+  let cuerpo = null;
+  if (metodo === "POST") {
+    const txt = ($("#api-cuerpo").value || "").trim();
+    if (txt) {
+      try { JSON.parse(txt); cuerpo = txt; }
+      catch (e) { toast("error", "Invalid JSON", String(e && e.message || e)); return; }
+    }
+  }
+  const salida = $("#api-salida");
+  salida.textContent = "calling…";
+  try {
+    const res = await apiCall(ruta, () => fetch(ruta, {
+      method: metodo,
+      headers: authHeaders(cuerpo ? { "Content-Type": "application/json" } : undefined),
+      body: cuerpo || undefined
+    }));
+    salida.textContent = JSON.stringify(res, null, 2);
+  } catch (e) {
+    salida.textContent = "ERROR: " + String(e && e.message || e);
   }
 }
 
@@ -5928,6 +6302,8 @@ function bindEvents() {
   $("#btn-mitm-restore").addEventListener("click", function () { mitmAccion("desactivar"); });
 
   $("#logs-refresh").addEventListener("click", loadLogs);
+  // MEASURED (2026-12-02): el log se podía ver pero NO bajar.
+  $("#logs-descargar").addEventListener("click", logsDescargar);
   $("#logs-fuente").addEventListener("change", loadLogs);
   $("#logs-filtro").addEventListener("input", function () { clearTimeout(logsState.t); logsState.t = setTimeout(loadLogs, 350); });
   $("#logs-nivel").addEventListener("change", loadLogs);
@@ -5947,6 +6323,28 @@ function bindEvents() {
   // ── Configuración ───────────────────────────────────────────────────────
   $("#config-reload").addEventListener("click", loadConfig);
   $("#config-save").addEventListener("click", configGuardar);
+  // MEASURED (2026-12-02): exportar e importar la configuración (no había
+  // ninguna forma de llevársela ni de traérsela).
+  $("#config-export").addEventListener("click", configExportar);
+  $("#config-import").addEventListener("click", function () { $("#config-file").click(); });
+  $("#config-file").addEventListener("change", configImportarArchivo);
+  // El editor gráfico: un control tocado se apunta solo (delegación: los
+  // controles se crean y se borran en cada recarga).
+  $("#config-form").addEventListener("change", cfgAlCambiar);
+
+  // ── API (el explorador de las dos APIs) ─────────────────────────────────
+  $("#api-refresh").addEventListener("click", loadApi);
+  $("#api-buscar").addEventListener("input", apiPintar);
+  $("#api-filtro").addEventListener("change", apiPintar);
+  $("#api-call").addEventListener("click", apiProbar);
+  $("#api-tabla").addEventListener("click", function (ev) {
+    const b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!b) return;
+    const ruta = b.getAttribute("data-api-call");
+    if (ruta) { apiElegir(ruta, b.getAttribute("data-api-metodo")); return; }
+    const curl = b.getAttribute("data-api-curl");
+    if (curl) apiCurl(curl, b.getAttribute("data-api-metodo"));
+  });
   // Stack autocontenido + diagnóstico (MEASURED 2026-11-25: sin esto el
   // móvil se rompía al actualizar y no había forma de verlo).
   $("#stack-reconciliar").addEventListener("click", stackReconciliar);

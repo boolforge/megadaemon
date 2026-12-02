@@ -131,6 +131,8 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("POST", "/api/v2/antigravity/mitm"),
         // ── New surface (2026-11-23): the UI really mirrors the daemon
         ("GET", "/api/v2/logs"),
+        // MEASURED (2026-12-02): el log se podía VER pero no BAJAR.
+        ("GET", "/api/v2/logs/descargar"),
         ("GET", "/api/v2/config"),
         ("POST", "/api/v2/config"),
         ("GET", "/api/v2/tools"),
@@ -219,6 +221,7 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/antigravity/mitm", t("routes.get.api.v2.antigravity.mitm")),
         ("POST", "/api/v2/antigravity/mitm", t("routes.post.api.v2.antigravity.mitm")),
         ("GET", "/api/v2/logs", t("routes.get.api.v2.logs")),
+        ("GET", "/api/v2/logs/descargar", t("routes.get.api.v2.logs.descargar")),
         ("GET", "/api/v2/config", t("routes.get.api.v2.config")),
         ("POST", "/api/v2/config", t("routes.post.api.v2.config")),
         ("GET", "/api/v2/tools", t("routes.get.api.v2.tools")),
