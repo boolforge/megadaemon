@@ -450,7 +450,7 @@ pub enum ClaseEnergia {
     Normal,
     /// Se recorta (batería baja o RAM justa).
     Conserve,
-    /// Calor: se baja el列表 de CPUs.
+    /// Calor: se baja la lista de CPUs.
     Thermal,
     /// Crítico: se sella.
     Seal,

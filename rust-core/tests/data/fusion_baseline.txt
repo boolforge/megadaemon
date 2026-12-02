@@ -68,3 +68,29 @@ docs/FORENSE_ONLINE.md:noseparate
 #   herramienta que deofusca), no dos palabras pegadas.
 docs/RE_GASTO_DATOS_JAZZTEL.md:sepolicy
 docs/RE_GASTO_DATOS_JAZZTEL.md:deofuscador
+
+# MEASURED el 2026-12-02 (el corpus generado deja de ser JUZADO, pero sigue
+# contando para las frecuencias: al recalibrar el heuristico aparecieron
+# hallazgos REALES fuera del corpus y falsos positivos legitimos dentro):
+# - R2 falsos positivos de palabras inglesas/espanolas correctas:
+#   "unwinds", "deserializado", "alarse" (dentro de "senalarse": la enye
+#   parte el token) son palabras, no fusiones.
+# - R1 CJK LEGITIMO: descripciones en chino de proyectos externos (el
+#   catalogo de agentes, el dossier del NPU, el informe de DeepSeek) y citas
+#   textuales de la propia auditoria: el CJK es el dato, no un fallo.
+rust-core/src/procs.rs:alarse
+rust-core/src/webui.rs:unwinds
+rust-core/src/protocol_acp/transport.rs:deserializado
+docs/ANTIGRAVITY_TEST_SUITE.md:porrefresh
+docs/ECOSYSTEM_PROJECTS.md:paraobservar
+docs/RE_ACP_COMPARADO.md:deindustry
+docs/RE_DEVIN_CLI_RUST.md:losearch
+docs/VERIFICACION_MOVIL_ONE_LINER.md:enredo
+docs/medidas/cursor/04_mcp.md:deplacement
+docs/medidas/cursor/04_mcp.md:notables
+docs/medidas/cursor/10_protocolo_mcp_stateless.md:unsubscribe
+docs/BENCHMARK_AGENTICO_59_PROYECTOS.md:n) con评测 |
+docs/CATALOGO_AGENTES_CODIGO.md:| AI 时代的伯克希尔
+docs/CATALOGO_AGENTES_CODIGO.md:ADO | 零远程行为的
+docs/RE_DEEPSEEK_CONTRATOS.md:ue más兴趣 tien
+docs/medidas/cursor/08_licencia_precios.md:o** es微量 redi

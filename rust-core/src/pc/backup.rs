@@ -18,7 +18,7 @@
 //! * La subida reutiliza el motor **nativo** de Drive del crate
 //!   ([`crate::backup_apps::upload_file_chunked_hashed`]), que calcula el
 //!   SHA-256 **sobre los mismos bytes que envía** (el guion los hasheaba en
-//!   una pasada y los enviaba en otra ⇒ dos矿山os por el móvil).
+//!   una pasada y los enviaba en otra ⇒ dos viajes por el móvil).
 //! * La verificación relee cada trozo **desde Drive** y compara el hash
 //!   (igual que el guion), y además puede re-verificar el origen con
 //!   [`crate::backup_apps::verify_chunks`].

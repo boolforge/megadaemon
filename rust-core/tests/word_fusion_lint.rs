@@ -304,7 +304,7 @@ fn project_vocab(root: &Path) -> HashSet<String> {
 }
 
 /// (fichero, línea, texto) de los comentarios del código y del markdown.
-fn corpus(root: &Path) -> Vec<(String, usize, String)> {
+fn corpus(root: &Path, incluir_corpus: bool) -> Vec<(String, usize, String)> {
     let mut out = Vec::new();
     let mut stack = vec![root.join("rust-core/src")];
     while let Some(dir) = stack.pop() {
@@ -347,7 +347,7 @@ fn corpus(root: &Path) -> Vec<(String, usize, String)> {
                 // Judging it is judging history: rewriting it would falsify
                 // the record and the next regeneration would bring it back.
                 // It stays out on purpose (like the MEDIDO->MEASURED sweep).
-                if p.file_name().map(|n| n == "corpus").unwrap_or(false) {
+                if !incluir_corpus && p.file_name().map(|n| n == "corpus").unwrap_or(false) {
                     continue;
                 }
                 stack.push(p);
@@ -463,7 +463,10 @@ fn cjk_fragment(line: &str) -> String {
         if is_cjk(chars[i]) {
             let a = i.saturating_sub(6);
             let b = (i + 7).min(chars.len());
-            return chars[a..b].iter().collect();
+            // MEASURED (2026-12-02): the key is trimmed too: the baseline file
+            // is read with `.trim()`, so a fragment that ENDS in a space could
+            // never be baselined (the finding was impossible to silence).
+            return chars[a..b].iter().collect::<String>().trim().to_string();
         }
     }
     String::new()
@@ -517,17 +520,26 @@ fn no_word_fusions_in_comments_and_docs() {
     let lint = Lint::load(&root);
     let dirty = dirty_files(&root);
     let base = baseline(&root);
-    let corpus = corpus(&root);
+    // MEASURED (2026-12-01): `docs/corpus/` is a GENERATED corpus (the
+    // literal transcripts of the agents' sessions): a HISTORICAL RECORD that,
+    // by definition, contains the CJK and the fusions this lint looks for (they
+    // are the verbatim traces of the very incidents the lint was born from).
+    // Judging it is judging history: rewriting it would falsify the record and
+    // the next regeneration would bring it back.  It stays OUT of the
+    // judgement, but it still COUNTS for the frequencies (a real word appears
+    // many times; an artifact appears once - and the corpus is a lot of text).
+    let para_contar = corpus(&root, true);
+    let para_juzgar = corpus(&root, false);
 
     let mut freq: HashMap<String, usize> = HashMap::new();
-    for (_, _, text) in &corpus {
+    for (_, _, text) in &para_contar {
         for (_, tok) in tokens(text) {
             *freq.entry(norm(&tok)).or_insert(0) += 1;
         }
     }
 
     let mut findings: Vec<(String, String)> = Vec::new();
-    for (path, line, text) in &corpus {
+    for (path, line, text) in &para_juzgar {
         if dirty.contains(path) {
             continue; // trabajo en vuelo de otro agente: no lo juzgamos
         }
