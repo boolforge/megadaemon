@@ -662,6 +662,13 @@ jobs:
             exit 1
           fi
           export MEGADAEMON_STATE_DIR=/tmp/mdstate
+          # MEASURED (2026-12-02): sin esta variable el daemon arranca SIN
+          # key (log: "key=NO ... enabled=false") y el test adversarial no
+          # puede canjear el token de sesion => el job "UI (Chromium)" estaba
+          # ROJO desde que se anadio el test.  Con ella el daemon acuña una
+          # key (0600) en el state dir y el job prueba ademas el camino
+          # AUTENTICADO, que es el real (el movil va con key).
+          export MEGADAEMON_REQUIRE_API_KEY=1
           mkdir -p "$MEGADAEMON_STATE_DIR/web"
           cp web/cockpit_v2.html web/webui_v2.css "$MEGADAEMON_STATE_DIR/web/"
           "$BIN" cockpit 3999 > /tmp/daemon.log 2>&1 &
