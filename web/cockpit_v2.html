@@ -350,6 +350,15 @@
         <div class="card__head"><h2 class="card__title">Usage per provider</h2></div>
         <div id="agente-consumo"></div>
       </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Agentic loop and learning notes</h2>
+          <button class="btn btn--sm btn--ghost" id="agente-loop-refresh">Refresh</button>
+        </div>
+        <p class="muted small">The five phases of the self-improvement loop and what it LEARNS from the failures of the bus. MEASURED (2026-12-02): this panel did not exist and the API already published everything it shows.</p>
+        <div id="agente-loop"></div>
+      </div>
     </section>
 
     <!-- ─────────── 5. DELEGACIÓN ─────────── -->
@@ -2118,18 +2127,33 @@ async function chatCargarModelos() {
   const d = await apiGet("/api/v2/llm", 3000, () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
   const sel = $("#chat-model");
   const modelos = [];
+  // MEASURED (2026-12-02, queja del jefe: "no deja de elegir otro agente
+  // SaaS"): el selector NUNCA tuvo modelos.  La API devuelve "model"
+  // (singular) y la UI pedía "modelos"/"models" (plural) ⇒ la lista
+  // quedaba vacía ⇒ caía al alias "megadaemon" ⇒ la petición iba a la
+  // CASCADA, que elige un SaaS.  Ahora se leen las tres formas.
   const prov = (d.proveedores || d.providers || []);
   (Array.isArray(prov) ? prov : []).forEach(function (p) {
     (p.modelos || p.models || []).forEach(function (m) {
       modelos.push(typeof m === "string" ? m : (m.id || m.nombre || m.name));
     });
+    if (p.model) modelos.push(p.model);
+    if (p.id) modelos.push(p.id);
   });
-  if (!modelos.length && d.modelo_por_defecto) modelos.push(d.modelo_por_defecto);
-  if (!modelos.length) modelos.push("megadaemon");
+  (Array.isArray(d.catalog) ? d.catalog : []).forEach(function (p) { if (p.model) modelos.push(p.model); });
+  if (d.default_model) modelos.push(d.default_model);
+  // El motor LOCAL primero: es el que funciona sin cuota ni red, y es el
+  // que el jefe quiere ("local o remoto o mixto", pero sin los SaaS).
+  modelos.unshift("local-seere");
   const unicos = modelos.filter(function (m, i) { return m && modelos.indexOf(m) === i; });
   const previo = sel.value;
-  sel.innerHTML = unicos.map(function (m) { return '<option value="' + esc(m) + '">' + esc(m) + "</option>"; }).join("");
+  sel.innerHTML = unicos.map(function (m) {
+    const etiqueta = m === "local-seere" ? "SEERE local (offline, on the phone)" : m;
+    return '<option value="' + esc(m) + '">' + esc(etiqueta) + "</option>";
+  }).join("");
+  // Por defecto el local (si estaba elegido antes, se respeta).
   if (previo && unicos.indexOf(previo) >= 0) sel.value = previo;
+  else if (unicos.indexOf("local-seere") >= 0) sel.value = "local-seere";
   $("#chat-chips").innerHTML = CHAT_CHIPS.map(function (c) {
     return '<button class="chip" data-chip="' + esc(c) + '">' + esc(c.slice(0, 46)) + (c.length > 46 ? "…" : "") + "</button>";
   }).join("");
@@ -3594,9 +3618,51 @@ async function adminSyncStatus() {
 /* ═══════════════════════════════════════════════════════════════════════════
    VISTA 4 · AGENTE
    ═══════════════════════════════════════════════════════════════════════════ */
+async function loadAgenteLoop() {
+  const el = $("#agente-loop");
+  if (!el) return;
+  let d;
+  try {
+    d = await apiCall("/api/v2/agentic", () => fetch("/api/v2/agentic", { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    el.innerHTML = '<div class="empty"><div class="empty__title">The loop did not answer</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    return;
+  }
+  const ciclo = d.cycle || [];
+  const ejec = d.execute || {};
+  const med = d.measure || {};
+  const aj = d.adjust || {};
+  const notas = med.notes || [];
+  const fase = '<div class="grid grid--stats">' + ciclo.map(function (c) {
+    return '<div class="stat"><div class="stat__label">' + esc(c.phase) + '</div>' +
+      '<div class="stat__value stat__value--sm">' + esc(c.label || "") + "</div>" +
+      '<div class="stat__meta">' + esc(c.source || "") + "</div></div>";
+  }).join("") + "</div>";
+  const chips = '<div class="row mt-3">' +
+    '<span class="chip">journal: ' + esc(ejec.journal_entries || 0) + "</span>" +
+    '<span class="chip chip--accent">done: ' + esc(ejec.done || 0) + "</span>" +
+    '<span class="chip chip--warn">failed: ' + esc(ejec.failed || 0) + "</span>" +
+    '<span class="chip">adjustments proposed: ' + esc(aj.count || 0) + "</span>" +
+    "</div>";
+  const learning = notas.length
+    ? '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Learning note</th></tr></thead><tbody>' +
+      notas.map(function (n) {
+        const texto = typeof n === "string" ? n : JSON.stringify(n);
+        return "<tr><td class='small'>" + esc(texto) + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+    : '<div class="empty mt-3"><div class="empty__title">No learning notes yet</div><div class="empty__reason">The loop has not recorded a failure in the bus yet: the notes appear here when it does.</div></div>';
+  const props = (aj.proposed || []).length
+    ? '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Proposed adjustment</th></tr></thead><tbody>' +
+      aj.proposed.map(function (a) { return "<tr><td class='small mono'>" + esc(JSON.stringify(a)) + "</td></tr>"; }).join("") +
+      "</tbody></table></div>"
+    : "";
+  el.innerHTML = fase + chips + learning + props;
+}
+
 async function loadAgente() {
   const d = await apiGet("/api/v2/llm", 3000, () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
   state.data.llm = d;
+  loadAgenteLoop();
 
   const routing = d.routing || {};
   $('#agente-source-chip').textContent = "source: " + (routing.primary || "—");
@@ -6264,6 +6330,7 @@ function bindEvents() {
   // ── Chat / Inspect / NPU / VRAM (ported de la V1) ──────────────────────
   $("#chat-enviar").addEventListener("click", function () { chatEnviar(); });
   $("#chat-modelos").addEventListener("click", chatCargarModelos);
+  $("#agente-loop-refresh").addEventListener("click", loadAgenteLoop);
   $("#chat-chips").addEventListener("click", function (e) {
     const b = e.target.closest("[data-chip]");
     if (b) chatEnviar(b.getAttribute("data-chip"));
