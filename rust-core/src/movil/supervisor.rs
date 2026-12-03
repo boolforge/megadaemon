@@ -1191,8 +1191,8 @@ pub fn backoff(intentos: u32) -> u64 {
 /// repetir el aviso en cada vuelta del bucle).
 #[derive(Debug, Clone, Default)]
 pub struct EstadoMotor {
-    /// La ultima decision tomada (motor_local::Decision).
-    pub decision: Option<motor_local::Decision>,
+    /// La ultima decision tomada (super::motor_local::Decision).
+    pub decision: Option<super::motor_local::Decision>,
     /// Si ya se aviso de que no hay motor (el aviso se dice UNA vez).
     pub avisado: bool,
 }
@@ -1215,14 +1215,14 @@ pub struct EstadoMotor {
 /// Devuelve la decision: "YaVivo" no hace nada; "SinBinario"/"SinModelo"
 /// NO son fallos (se avisa una vez y se sigue); "Arrancado" significa que
 /// se ha lanzado el motor.
-pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> motor_local::Decision {
-    let ocupado = motor_local::puerto_ocupado(motor_local::PUERTO_LLM_LOCAL);
-    let binario = motor_local::resolver_binario();
-    let modelo = motor_local::resolver_modelo();
-    let decision = motor_local::decidir(ocupado, binario.clone(), modelo.clone());
+pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::motor_local::Decision {
+    let ocupado = super::motor_local::puerto_ocupado(super::motor_local::PUERTO_LLM_LOCAL);
+    let binario = super::motor_local::resolver_binario();
+    let modelo = super::motor_local::resolver_modelo();
+    let decision = super::motor_local::decidir(ocupado, binario.clone(), modelo.clone());
 
     match &decision {
-        motor_local::Decision::Arrancado(_) => {
+        super::motor_local::Decision::Arrancado(_) => {
             if let (Some(bin), Some(mdl)) = (binario, modelo) {
                 match arrancar_motor_local(cfg, &bin, &mdl) {
                     Ok(pid) => {
@@ -1232,20 +1232,20 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> motor_loc
                                 "motor local arrancado (PID {}): {} (puerto {})",
                                 pid,
                                 mdl.to_string_lossy(),
-                                motor_local::PUERTO_LLM_LOCAL
+                                super::motor_local::PUERTO_LLM_LOCAL
                             ),
                         );
                         write_state(cfg, "MOTOR LOCAL: arrancado (el agente tiene voz)");
                     }
                     Err(e) => {
                         super::log_linea(cfg, &format!("ERROR: el motor local no arranco: {e}"));
-                        return motor_local::Decision::Fallo(e);
+                        return super::motor_local::Decision::Fallo(e);
                     }
                 }
             }
         }
-        motor_local::Decision::YaVivo => {}
-        motor_local::Decision::SinBinario(m) | motor_local::Decision::SinModelo(m) => {
+        super::motor_local::Decision::YaVivo => {}
+        super::motor_local::Decision::SinBinario(m) | super::motor_local::Decision::SinModelo(m) => {
             // El aviso se dice UNA vez (el bucle gira cada 5 s).
             if !estado.avisado {
                 estado.avisado = true;
@@ -1253,7 +1253,7 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> motor_loc
                 write_state(cfg, "MOTOR LOCAL: no disponible (el agente usa la heuristica)");
             }
         }
-        motor_local::Decision::Fallo(m) => {
+        super::motor_local::Decision::Fallo(m) => {
             super::log_linea(cfg, &format!("ERROR: el motor local fallo: {m}"));
         }
     }
@@ -1266,7 +1266,7 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> motor_loc
 pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i32, String> {
     let log = cfg.prefix.join("llama.log");
     let mut cmd = std::process::Command::new(bin);
-    for a in motor_local::argumentos(motor_local::PUERTO_LLM_LOCAL, 4096, 4) {
+    for a in super::motor_local::argumentos(super::motor_local::PUERTO_LLM_LOCAL, 4096, 4) {
         if a == "MODELO" {
             cmd.arg(modelo);
         } else {
