@@ -347,11 +347,20 @@ pub fn registrar_error_cuota_con_retry_after(
     // quota window ("cupo") is not touched => the account is not burned and
     // the provider comes back in minutes, not in a month.
     let (nombre_ventana, pct, reset_at) = if e.es_tasa {
-        (
-            "tasa".to_string(),
-            100.0,
-            Some(ahora() + cooldown_tasa()),
-        )
+        // A RATE LIMIT waits for what the provider asked for (the header
+        // §retry_after§), but NEVER for the monthly date: that was the
+        // 693 h bug (the only free provider paused until 2027-01-01).
+        let ahora = ahora();
+        let espera = retry_after
+            .map(|s| s.min(cooldown_tasa()))
+            .unwrap_or(cooldown_tasa());
+        let tope = ahora + espera;
+        // An explicit reset that is SOON is respected; a far one is not.
+        let reset = match e.reset_at {
+            Some(r) if r <= tope => Some(r),
+            _ => Some(tope),
+        };
+        ("tasa".to_string(), 100.0, reset)
     } else {
         let r = e.reset_at.or_else(|| retry_after.map(|s| ahora() + s));
         (
@@ -967,8 +976,13 @@ mod tests {
     fn el_retry_after_estructurado_llega_a_la_pausa() {
         // El cuerpo NO trae el `retry_after` (sólo la cabecera): sin el dato
         // estructurado la pausa se caía a un cooldown a ciegas.
-        registrar_error_cuota_con_retry_after("qg-cabecera", 429, "rate limit reached", Some(42))
-            .expect("se registra");
+        registrar_error_cuota_con_retry_after(
+            "qg-cabecera",
+            429,
+            "You have exceeded your quota",
+            Some(42),
+        )
+        .expect("se registra");
         let estado = estado(Some("qg-cabecera"));
         let ventana = estado
             .first()
@@ -985,7 +999,8 @@ mod tests {
 
     #[test]
     fn sin_retry_after_no_se_inventa_un_reset() {
-        registrar_error_cuota("qg-sin-cabecera", 429, "rate limit reached").expect("se registra");
+        registrar_error_cuota("qg-sin-cabecera", 429, "You have exceeded your quota")
+            .expect("se registra");
         let estado = estado(Some("qg-sin-cabecera"));
         let ventana = estado
             .first()
@@ -1004,7 +1019,7 @@ mod tests {
         registrar_error_cuota_con_retry_after(
             "qg-reset",
             429,
-            "rate limit reached; resets at 1795130605",
+            "You have exceeded your quota; resets at 1795130605",
             Some(42),
         )
         .expect("se registra");
@@ -1014,6 +1029,59 @@ mod tests {
             .and_then(|e| e.ventanas.iter().find(|v| v.nombre == "cupo"))
             .expect("hay ventana de cuota");
         assert_eq!(ventana.reset_at, Some(1795130605));
+    }
+
+    // MEASURED (2026-12-03, movil): el 429 de OVHcloud ("API rate limit
+    // exceeded") traia la fecha de reset MENSUAL ("resets at 2027-01-01")
+    // => la ventana "cupo" al 100 % dejo al unico proveedor gratis en pausa
+    // 693 h (28 dias).  Un limite POR MINUTO es un cooldown, no una cuota.
+
+    #[test]
+    fn un_429_de_rate_limit_no_quema_la_cuota() {
+        registrar_error_cuota_con_retry_after("qg-tasa", 429, "API rate limit exceeded", Some(42))
+            .expect("se registra");
+        let estado = estado(Some("qg-tasa"));
+        let e = estado.first().expect("hay estado");
+        let tasa = e
+            .ventanas
+            .iter()
+            .find(|v| v.nombre == "tasa")
+            .expect("hay ventana de tasa");
+        assert!(
+            e.ventanas.iter().all(|v| v.nombre != "cupo"),
+            "la ventana de cuota no se toca: {:?}",
+            e.ventanas
+        );
+        let delta = tasa.reset_at.unwrap_or(0).saturating_sub(ahora());
+        assert!(
+            (40..=45).contains(&delta),
+            "el cooldown del proveedor manda: {} s",
+            delta
+        );
+    }
+
+    #[test]
+    fn el_rate_limit_no_espera_al_reset_mensual() {
+        // El bug medido: 693 h de pausa hasta 2027-01-01.
+        registrar_error_cuota("qg-tasa-mensual", 429, "API rate limit exceeded; resets at 1798761600");
+        let estado = estado(Some("qg-tasa-mensual"));
+        let e = estado.first().expect("hay estado");
+        let tasa = e
+            .ventanas
+            .iter()
+            .find(|v| v.nombre == "tasa")
+            .expect("hay ventana de tasa");
+        let delta = tasa.reset_at.unwrap_or(0).saturating_sub(ahora());
+        assert!(
+            delta <= cooldown_tasa(),
+            "un limite de tasa no espera 28 dias: {} s",
+            delta
+        );
+        assert!(
+            e.ventanas.iter().all(|v| v.nombre != "cupo"),
+            "la cuenta no se quema: {:?}",
+            e.ventanas
+        );
     }
 
     #[test]
@@ -1100,7 +1168,7 @@ mod tests {
     fn la_pausa_caducada_se_limpia_del_estado() {
         let p = "test-proveedor-pausa-caduca";
         // reset_at en el pasado (2023) => la ventana caduca de verdad.
-        registrar_error_cuota(p, 429, "rate limit reached; resets at 1700000000");
+        registrar_error_cuota(p, 429, "You have exceeded your quota; resets at 1700000000");
         assert!(!en_pausa(p), "no debe seguir en pausa");
         let e = estado(Some(p)).pop().unwrap();
         assert_ne!(

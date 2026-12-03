@@ -1223,7 +1223,7 @@ fn el_retry_after_de_la_cabecera_llega_a_la_pausa_de_cuota() {
     // llegar al quota_guard (sólo se pasaba el TEXTO del error) ⇒ la pausa
     // se caía a un cooldown a ciegas en vez de esperar lo que pidió el
     // proveedor.
-    let cuerpo = "rate limit reached";
+    let cuerpo = "You have exceeded your quota";
     megadaemon_core::quota_guard::registrar_error_cuota_con_retry_after(
         "p5-cabecera",
         429,
@@ -1273,7 +1273,7 @@ fn la_cascada_pasa_el_retry_after_de_la_cabecera_a_la_pausa() {
     t.responde_con_retry_after(
         "https://p1.test/v1",
         429,
-        r#"{"error":{"message":"rate limit reached"}}"#,
+        r#"{"error":{"message":"You have exceeded your quota"}}"#,
         42,
     );
     t.responde("https://p2.test/v1", 200, OK);
