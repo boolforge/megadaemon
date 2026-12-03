@@ -1165,7 +1165,7 @@ impl DelegateEngine {
                     estimated_input_tokens: in_tok,
                     estimated_output_tokens: out_tok,
                     estimated_cost_usd: 0.0,
-                    reason: format!("SIN CUENTA: {}", e),
+                    reason: format!("NO ACCOUNT: {}", e),
                 }),
             }
         }
@@ -1176,8 +1176,8 @@ impl DelegateEngine {
     fn routing_reason(&self, acc: &ProviderAccount, task: &DelegationTask, cost: f64) -> String {
         let free = tier_is_free(&acc.tier);
         let quota = match acc.remaining_quota {
-            Some(q) => format!("cuota {}", q),
-            None => "cuota sin medir".to_string(),
+            Some(q) => format!("quota {}", q),
+            None => "quota not measured".to_string(),
         };
         let list = estimate_cost_usd(
             &acc.model,
@@ -1185,7 +1185,7 @@ impl DelegateEngine {
             estimate_task_tokens(task).1,
         );
         format!(
-            "cuenta {} ({} · {}) con {}; coste efectivo ${:.4} (lista ${:.4}); calidad {:.2}; prioridad {}",
+            "account {} ({} · {}) with {}; effective cost ${:.4} (list ${:.4}); quality {:.2}; priority {}",
             acc.id,
             acc.provider,
             acc.tier,
@@ -1195,9 +1195,9 @@ impl DelegateEngine {
             self.score(&acc.id),
             acc.priority
         ) + if free {
-            "; gratuita: se reserva la de pago"
+            "; free: the paid one is reserved"
         } else {
-            "; de pago: sólo porque no hay alternativa gratuita"
+            "; paid: only because there is no free alternative"
         }
     }
 
@@ -1312,7 +1312,7 @@ impl DelegateEngine {
                 account: a.account.clone(),
                 action: AdjustmentAction::Disable,
                 reason: format!(
-                    "la cuota del proveedor está agotada (créditos): desactivar hasta el reset ({} intento(s) registrados)",
+                    "the provider quota is exhausted (credits): disable it until the reset ({} attempt(s) recorded)",
                     a.attempts
                 ),
             });
@@ -1327,7 +1327,7 @@ impl DelegateEngine {
                 account: a.account.clone(),
                 action: AdjustmentAction::Enable,
                 reason:
-                    "cuenta gratuita sin uso: activarla para repartir la carga y ahorrar tokens"
+                    "unused free account: enable it to spread the load and save tokens"
                         .into(),
             });
         }
@@ -1342,7 +1342,7 @@ impl DelegateEngine {
                 account: a.account.clone(),
                 action: AdjustmentAction::SetPriority(p),
                 reason: format!(
-                    "tasa de éxito {:.0}% tras {} intentos: bajar prioridad a {}",
+                    "success rate {:.0}% after {} attempts: lower the priority to {}",
                     a.success_rate * 100.0,
                     a.attempts,
                     p
@@ -1360,7 +1360,7 @@ impl DelegateEngine {
                 account: a.account.clone(),
                 action: AdjustmentAction::SetPriority(p),
                 reason: format!(
-                    "tasa de éxito {:.0}% tras {} intentos con cuota sana: subir prioridad a {}",
+                    "success rate {:.0}% after {} attempts with a healthy quota: raise the priority to {}",
                     a.success_rate * 100.0,
                     a.attempts,
                     p
@@ -1378,7 +1378,7 @@ impl DelegateEngine {
                 account: a.account.clone(),
                 action: AdjustmentAction::SetBudgetUsd(b),
                 reason: format!(
-                    "gasto ${:.4} superior al presupuesto diario ${:.4}: bajar el presupuesto a ${:.4}",
+                    "spend ${:.4} over the daily budget ${:.4}: lower the budget to ${:.4}",
                     a.cost_usd, a.daily_budget_usd, b
                 ),
             });
@@ -1405,7 +1405,7 @@ impl DelegateEngine {
                     account: a.account.clone(),
                     action: AdjustmentAction::SetPriority(p),
                     reason: format!(
-                        "hay una cuenta gratuita con las mismas capacidades: relegar la de pago (prioridad {})",
+                        "there is a free account with the same capabilities: demote the paid one (priority {})",
                         p
                     ),
                 });

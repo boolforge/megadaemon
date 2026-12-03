@@ -1273,8 +1273,7 @@ pub fn write_swift_backup(
     Ok(serde_json::json!({
         "ok": true,
         "support": "experimental",
-        "detail": "escrito con el layout SUPUESTO de Swift Backup: la app no lo leerá con \
-                   seguridad hasta contrastar con un .dat real",
+        "detail": "written with the ASSUMED Swift Backup layout: the app will not read it safely until it is contrasted with a real .dat",
         "out": out,
         "bytes": out_bytes.len(),
         "kdf": opts.kdf,

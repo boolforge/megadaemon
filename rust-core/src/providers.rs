@@ -2446,7 +2446,7 @@ pub fn recortar_prompt(texto: &str, max_chars: usize) -> (String, usize) {
     let quitados = n - cabeza - cola;
     (
         format!(
-            "{}\n\n[... {} caracteres omitidos: el prompt supera el presupuesto de {} ({} > {}) ...]\n\n{}",
+            "{}\n\n[... {} characters omitted: the prompt is over the {} budget ({} > {}) ...]\n\n{}",
             head_chars(texto, cabeza),
             quitados,
             max_chars,
@@ -4706,7 +4706,7 @@ mod presupuesto_tests {
     }
 
     #[test]
-    fn un_prompt_largo_se_recorta_al_presupuesto() {
+    fn a_long_prompt_is_trimmed_to_the_budget() {
         let largo = "palabra ".repeat(5_000); // 35.000 caracteres
         let (txt, quitados) = recortar_prompt(&largo, 12_000);
         assert!(quitados > 0, "debe quitar caracteres");
@@ -4715,11 +4715,11 @@ mod presupuesto_tests {
             "el recorte debe caber en el presupuesto: {}",
             txt.chars().count()
         );
-        assert!(txt.contains("caracteres omitidos"), "el recorte se declara");
+        assert!(txt.contains("characters omitted"), "the trim is declared");
     }
 
     #[test]
-    fn el_recorte_conserva_la_cabeza_y_la_cola() {
+    fn the_trim_keeps_the_head_and_the_tail() {
         let largo = format!("{}FINAL{}", "A".repeat(20_000), "FINAL");
         let (txt, _) = recortar_prompt(&largo, 4_000);
         assert!(txt.starts_with("AAAA"), "conserva la cabeza");

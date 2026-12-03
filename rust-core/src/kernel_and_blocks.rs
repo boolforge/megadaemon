@@ -1298,9 +1298,7 @@ pub fn tool_dispatch(args: &Value) -> Value {
 pub fn tool_definition() -> Value {
     json!({
         "name": "kernel_backup",
-        "description": "Estado del kernel y RESPALDO SEGURO de particiones de arranque: vuelca a fichero, \
-    verifica SHA-256 (origen y fichero), sube el respaldo a Google Drive y genera el plan de rollback. \
-    Nunca escribe en /dev/block: el volcado es de sólo lectura y la restauración se genera como texto.",
+        "description": "Kernel state and SAFE BACKUP of the boot partitions: it dumps to a file, verifies SHA-256 (source and file), uploads the backup to Google Drive and generates the rollback plan. It never writes to /dev/block: the dump is read only and the restore is generated as text.",
         "inputSchema": {
             "type": "object",
             "properties": {

@@ -1128,7 +1128,7 @@ impl Mesh {
         let mut notes: Vec<String> = Vec::new();
         if agents.is_empty() {
             notes.push(
-                "Sin datos de agentes todavía: registra actividad con record_agent()".to_string(),
+                "No agent data yet: record activity with record_agent()".to_string(),
             );
             return notes;
         }

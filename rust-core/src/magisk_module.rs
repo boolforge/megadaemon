@@ -647,10 +647,7 @@ pub fn kernel_integration_report() -> Value {
             "plan": "(a) + (b)",
             "viables": ["magisk_post_fs_data", "init_rc_rom"],
             "no_recomendado": ["lkm_kernel"],
-            "motivo": "El 90 % del valor (props antes de zygote, arranque fiable del daemon, \
-    politica de energia) se consigue en userspace con un modulo Magisk bien hecho. El LKM solo \
-    compensa si el objetivo es la ocultacion profunda de root, y eso ya lo dan Shamiko/DenyListMagisk \
-    sin tocar el kernel."
+            "motivo": "90 % of the value (props before zygote, reliable daemon start, energy policy) is achieved in userspace with a well made Magisk module. The LKM only pays off when the goal is deep root hiding, and Shamiko/DenyListMagisk already do that without touching the kernel."
         },
         "que_genera_este_modulo": {
             "post-fs-data.sh": "props de ocultacion + mount --bind del tmpfs de Magisk (via a)",
@@ -659,8 +656,7 @@ pub fn kernel_integration_report() -> Value {
             "init_rc": "NO se genera: requiere modificar /system, se deja como recomendacion."
         },
         "dispositivo": "Galaxy S21 Ultra SM-G998B (Exynos 2100, Android 14, Magisk Kitsune)",
-        "nota": "Todo lo que este modulo hace es userspace. No hay, ni puede haber, \
-    'parte del daemon dentro del kernel' sin recompilar el kernel del dispositivo."
+        "nota": "Everything this module does is userspace. There is no, and there cannot be, 'part of the daemon inside the kernel' without recompiling the device kernel."
     })
 }
 
@@ -1724,9 +1720,7 @@ pub fn shamiko_prepare(zip_path: &str, enable: bool, dry_run: bool) -> Value {
             "warning": if valid_id { Value::Null } else {
                 json!("el module.prop no dice id=shamiko/zygisk_shamiko: no se puede confirmar que sea Shamiko")
             },
-            "nota": "Shamiko queda PREPARADO pero DESHABILITADO: activarlo exige \
-                    reiniciar el movil (decision del usuario). Nada se ha escrito \
-                    en una particion ni se ha reiniciado nada.",
+            "nota": "Shamiko is left READY but DISABLED: enabling it requires rebooting the phone (the user decision). Nothing was written to a partition and nothing was rebooted.",
             "siguiente_paso": "revisar el module.prop y, si el usuario lo aprueba, \
                                habilitar el modulo y reiniciar el movil.",
         });
