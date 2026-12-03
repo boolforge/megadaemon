@@ -3672,7 +3672,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "capabilities" => match s("action").as_str() {
             "manifest" => crate::capability::manifest(),
             "summary" => crate::capability::summary_by_kind(),
-            _ => crate::capability::verify(),
+            _ => crate::capability::verify_cached(),
         },
         "task_queue" => match s("action").as_str() {
             "submit" => {

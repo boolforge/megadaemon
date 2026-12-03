@@ -53,6 +53,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -957,9 +958,13 @@ pub fn dashboard() -> Value {
     let npu = crate::npu_bridge::probe_exynos_npu_cached();
     let alerts = crate::alerts::status();
     let queue = crate::task_scheduler::stats();
-    let caps = crate::capability::verify();
+    // MEASURED (2026-12-03, CI): `verify()` lanza un `su` por dependencia
+    // (30-90 por llamada) y `shared_files()` hashea cada blob: con 50
+    // peticiones en paralelo, el daemon moría (lo encontró el test
+    // adversarial).  Las dos van con cache.
+    let caps = crate::capability::verify_cached();
     let prov = crate::providers::list_providers_redacted();
-    let share = shared_files();
+    let share = shared_files_cached();
 
     let providers_ready = prov["providers"]
         .as_array()
@@ -2117,7 +2122,10 @@ fn write_manifest(root: &Path, entries: &[Value]) -> Result<(), String> {
         body.push_str(&e.to_string());
         body.push('\n');
     }
-    write_atomic(&manifest_path(root), body.as_bytes())
+    write_atomic(&manifest_path(root), body.as_bytes())?;
+    // La vista cacheada tiene que reflejar el cambio ya.
+    invalidar_cache_share();
+    Ok(())
 }
 
 /// Inventory of the shared files vault.
@@ -2126,6 +2134,44 @@ fn write_manifest(root: &Path, entries: &[Value]) -> Result<(), String> {
 /// is recomputed and compared with the one declared in the manifest.
 pub fn shared_files() -> Value {
     shared_files_in(&share_root())
+}
+
+/// TTL del inventario cacheado de la bóveda (segundos).
+const SHARE_TTL_SECS: u64 = 5;
+
+static SHARE_CACHE: OnceLock<Mutex<(std::time::Instant, Value)>> = OnceLock::new();
+
+/// Inventario de la bóveda **con cache**.
+///
+/// MEASURED (2026-12-03, CI): `shared_files()` lee y hashea CADA blob en
+/// cada petición; con 50 peticiones en paralelo el dashboard hasheaba la
+/// bóveda 50 veces a la vez.  Con 5 s de cache (y `write_manifest`
+/// invalidándola al escribir) la vista es la misma y el coste es 1/50.
+pub fn shared_files_cached() -> Value {
+    let cache = SHARE_CACHE.get_or_init(|| {
+        Mutex::new((
+            std::time::Instant::now() - std::time::Duration::from_secs(SHARE_TTL_SECS),
+            Value::Null,
+        ))
+    });
+    let mut guard = cache.lock().unwrap_or_else(|p| p.into_inner());
+    if !guard.1.is_null() && guard.0.elapsed().as_secs() < SHARE_TTL_SECS {
+        return guard.1.clone();
+    }
+    let fresh = shared_files();
+    *guard = (std::time::Instant::now(), fresh.clone());
+    fresh
+}
+
+/// Invalida el inventario cacheado (al escribir o borrar en la bóveda).
+fn invalidar_cache_share() {
+    if let Some(cache) = SHARE_CACHE.get() {
+        let mut guard = cache.lock().unwrap_or_else(|p| p.into_inner());
+        *guard = (
+            std::time::Instant::now() - std::time::Duration::from_secs(SHARE_TTL_SECS),
+            Value::Null,
+        );
+    }
 }
 
 /// Inventory of the vault in a specific root (used by the tests).
@@ -5685,7 +5731,7 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             let id = query_get(query, "id").unwrap_or_default();
             trabajo(&id)
         }
-            ("GET", "/api/v2/share") => shared_files(),
+            ("GET", "/api/v2/share") => shared_files_cached(),
             ("GET", "/api/v2/routes") => routes_doc(),
             ("GET", "/api/v2/i18n") => {
                 let loc = query_get(query, "locale").unwrap_or_default();

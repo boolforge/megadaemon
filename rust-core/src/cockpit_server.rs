@@ -3553,7 +3553,9 @@ fn handle_client(mut stream: TcpStream) {
             send_json(&mut stream, &r);
         }
         "/api/capabilities" => {
-            send_json(&mut stream, &crate::capability::verify());
+            // Con cache: verificar lanza un `su` por dependencia y la UI lo
+            // pregunta cada 20 s.
+            send_json(&mut stream, &crate::capability::verify_cached());
         }
         "/api/tasks" => {
             send_json(&mut stream, &crate::task_scheduler::list_json());

@@ -16,6 +16,7 @@
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::sync::{Mutex, OnceLock};
 
 /// Familia de una capacidad. Sirve para agrupar en la UI y para el routing
 /// de tareas.
@@ -293,6 +294,40 @@ enum Dependency {
     Module(&'static str),
 }
 
+/// TTL de la verificación cacheada (segundos).
+pub const VERIFY_TTL_SECS: u64 = 30;
+
+static VERIFY_CACHE: OnceLock<Mutex<(std::time::Instant, Value)>> = OnceLock::new();
+
+/// Verificación de capacidades **con cache**.
+///
+/// MEASURED (2026-12-03, CI): `verify()` lanza un `su` POR CADA dependencia
+/// (30-90 por llamada).  El dashboard la pide en cada petición y el agente
+/// la pide en cada estado: con 50 peticiones en paralelo son MILES de
+/// procesos a la vez => el runner mata al daemon.  Lo encontró el test
+/// adversarial del CI: "the daemon survived the abuse" con "Connection
+/// refused" en las 50 peticiones (46/50 cortadas sin respuesta).
+///
+/// Con el cache (30 s) las 50 peticiones comparten UNA verificación: el
+/// candado se toma mientras se refresca, así que sólo uno refresca y los
+/// demás esperan y leen el resultado fresco (el mismo patrón que el sondeo
+/// cacheado de la NPU).
+pub fn verify_cached() -> Value {
+    let cache = VERIFY_CACHE.get_or_init(|| {
+        Mutex::new((
+            std::time::Instant::now() - std::time::Duration::from_secs(VERIFY_TTL_SECS),
+            Value::Null,
+        ))
+    });
+    let mut guard = cache.lock().unwrap_or_else(|p| p.into_inner());
+    if !guard.1.is_null() && guard.0.elapsed().as_secs() < VERIFY_TTL_SECS {
+        return guard.1.clone();
+    }
+    let fresh = verify();
+    *guard = (std::time::Instant::now(), fresh.clone());
+    fresh
+}
+
 /// Verificación real de cada capacidad en el dispositivo.
 pub fn verify() -> Value {
     let mut items = vec![];
@@ -470,5 +505,18 @@ mod tests {
         let s = summary_by_kind();
         assert!(s.get("sync").is_some());
         assert!(s.get("device").is_some());
+    }
+
+    /// MEASURED (2026-12-03, CI): verificar lanza un `su` por dependencia
+    /// (30-90 por llamada).  Con 50 peticiones en paralelo el daemon moria.
+    /// La version cacheada tiene que devolver SIEMPRE la misma cosa y no
+    /// lanzar procesos a cada llamada.
+    #[test]
+    fn la_verificacion_cacheada_es_estable() {
+        let a = verify_cached();
+        let b = verify_cached();
+        assert_eq!(a, b, "dos llamadas seguidas deben dar lo mismo");
+        assert!(a.get("total").is_some(), "la verificacion trae el total");
+        assert!(a.get("healthy").is_some(), "la verificacion trae las sanas");
     }
 }

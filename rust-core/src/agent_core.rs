@@ -901,7 +901,9 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
 
 /// Estado del agente y de sus decisiones de enrutamiento.
 pub fn status() -> Value {
-    let caps = crate::capability::verify();
+    // Con cache: `verify()` lanza un `su` por dependencia (30-90 por llamada)
+    // y el estado del agente se pide en cada tick.
+    let caps = crate::capability::verify_cached();
     let queue = crate::task_scheduler::stats();
     let mut kinds: HashMap<String, usize> = HashMap::new();
     for k in is_known_kind_list() {
