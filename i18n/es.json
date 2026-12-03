@@ -78,5 +78,7 @@
   "ui.status": "Estado",
   "routes.post.api.v2.trabajos": "Le pasa un trabajo al agente: {kind, payload, priority, run_now}. El kind tiene que estar en la lista blanca; el resultado vuelve en la misma respuesta.",
   "routes.get.api.v2.trabajos": "La cola de trabajos: pendientes y terminados, el journal, los digests que el agente ha conservado y sus notas de aprendizaje.",
-  "routes.get.api.v2.trabajo": "Un trabajo con su resultado. Parametro ?id=."
+  "routes.get.api.v2.trabajo": "Un trabajo con su resultado. Parametro ?id=.",
+  "routes.get.api.v2.models": "El catalogo de modelos en vivo: los precios REALES traidos de la API, los modelos gratis, la busqueda y los planes de suscripcion.",
+  "routes.post.api.v2.models": "Refresca el catalogo de modelos en vivo: trae los precios reales y registra los modelos gratis."
 }

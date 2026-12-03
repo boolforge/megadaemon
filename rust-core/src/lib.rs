@@ -198,6 +198,7 @@ pub mod pkgmgr;
 pub mod plugin_data;
 pub mod pointers;
 pub mod power_policy;
+pub mod catalogo_vivo;
 pub mod price_table;
 pub mod procs;
 pub mod profile_analysis;

@@ -28,6 +28,7 @@
 //! Source of the table: [`docs/F3_PRECIOS.md`](../../docs/F3_PRECIOS.md).
 
 use crate::agent_loop::{Cost, PriceBook};
+use serde_json::{json, Value};
 
 /// Date of the newest capture of this table.
 pub const CAPTURED_AT: &str = "2026-11-20";
@@ -634,6 +635,127 @@ pub const UNPRICED_WITH_REASON: &[(&str, &str)] = &[
         "client alias, not a billable model",
     ),
 ];
+
+/// A SUBSCRIPTION plan: what the user pays per month for a flat price.
+///
+/// MEASURED (2026-12-03): el jefe pidio "precios de tokens y tambien de
+/// suscripciones".  Con una suscripcion el coste MARGINAL de cada token es
+/// 0 (ya esta pagado): el router tiene que tratar esas cuentas como
+/// gratuitas, que es justo lo que decide que un plan de pago no se gasta.
+///
+/// The prices are the US list prices published by each vendor; the source
+/// and the date they were read are in every row (nothing is invented).
+pub struct Subscription {
+    pub id: &'static str,
+    pub provider: &'static str,
+    pub name: &'static str,
+    pub usd_per_month: f64,
+    pub source: &'static str,
+    pub verified_on: &'static str,
+    pub note: &'static str,
+}
+
+/// The subscription plans (the flat prices).
+pub const SUBSCRIPTIONS: &[Subscription] = &[
+    Subscription {
+        id: "chatgpt-plus",
+        provider: "openai",
+        name: "ChatGPT Plus",
+        usd_per_month: 20.0,
+        source: "https://openai.com/chatgpt/pricing/",
+        verified_on: "2026-11-01",
+        note: "US list price; with a subscription the marginal cost per token is 0",
+    },
+    Subscription {
+        id: "chatgpt-pro",
+        provider: "openai",
+        name: "ChatGPT Pro",
+        usd_per_month: 200.0,
+        source: "https://openai.com/chatgpt/pricing/",
+        verified_on: "2026-11-01",
+        note: "three tiers (100, 200 and 500 USD/month); this is the middle one",
+    },
+    Subscription {
+        id: "claude-pro",
+        provider: "anthropic",
+        name: "Claude Pro",
+        usd_per_month: 20.0,
+        source: "https://www.anthropic.com/pricing",
+        verified_on: "2026-11-01",
+        note: "17 USD/month on the annual plan",
+    },
+    Subscription {
+        id: "claude-max",
+        provider: "anthropic",
+        name: "Claude Max",
+        usd_per_month: 100.0,
+        source: "https://www.anthropic.com/pricing",
+        verified_on: "2026-11-01",
+        note: "the top tier starts at about 100 USD/month (there is also a 20x tier)",
+    },
+    Subscription {
+        id: "google-ai-pro",
+        provider: "google",
+        name: "Google AI Pro",
+        usd_per_month: 19.99,
+        source: "https://one.google.com/about/google-ai-plans/",
+        verified_on: "2026-11-01",
+        note: "the Gemini Advanced plan",
+    },
+    Subscription {
+        id: "google-ai-plus",
+        provider: "google",
+        name: "Google AI Plus",
+        usd_per_month: 4.99,
+        source: "https://one.google.com/about/google-ai-plans/",
+        verified_on: "2026-11-01",
+        note: "the entry plan",
+    },
+    Subscription {
+        id: "microsoft-365-copilot",
+        provider: "microsoft",
+        name: "Microsoft 365 Copilot",
+        usd_per_month: 9.99,
+        source: "https://www.microsoft.com/microsoft-365",
+        verified_on: "2026-11-01",
+        note: "bundled with Microsoft 365",
+    },
+];
+
+/// The subscription book: what the UI and the router read.
+///
+/// A subscription has a marginal cost of 0 (it is already paid), so the
+/// accounts that use one must not be charged per token.
+pub fn subscription_book() -> Value {
+    let planes: Vec<Value> = SUBSCRIPTIONS
+        .iter()
+        .map(|s| {
+            json!({
+                "id": s.id,
+                "provider": s.provider,
+                "name": s.name,
+                "usd_per_month": s.usd_per_month,
+                "usd_per_token_marginal": 0.0,
+                "source": s.source,
+                "verified_on": s.verified_on,
+                "note": s.note,
+            })
+        })
+        .collect();
+    let proveedores: Vec<&str> = {
+        let mut v: Vec<&str> = SUBSCRIPTIONS.iter().map(|s| s.provider).collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    };
+    json!({
+        "ok": true,
+        "total": SUBSCRIPTIONS.len(),
+        "providers": proveedores,
+        "plans": planes,
+        "note": "with a subscription the marginal cost of each token is 0: the plan is already paid",
+    })
+}
 
 /// Canonical key of a model name: lower case, and a dash **between digits**
 /// is a version separator (`claude-sonnet-5-5` and `claude-sonnet-5.5` are the

@@ -734,6 +734,39 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             let r = crate::service_identity::scrape(url, ident, respect, 512 * 1024);
             json!({ "ok": r["ok"].clone(), "summary": format!("Scrape {} → {} bytes", url, r["bytes"].clone()), "detail": r })
         }
+        "models.update" => {
+            // MEASURED (2026-12-03): el jefe pidio que la lista de modelos
+            // se actualizara sola y que se buscaran los modelos GRATIS.
+            // La fuente real es la API del catalogo (468 modelos, 15 gratis,
+            // medidos el 2026-12-03).
+            match crate::catalogo_vivo::refrescar() {
+                Ok(v) => {
+                    let libres = crate::catalogo_vivo::libres(&v);
+                    let ids: Vec<String> = libres
+                        .iter()
+                        .filter_map(|m| m.get("id").and_then(|x| x.as_str()).map(|s| s.to_string()))
+                        .take(12)
+                        .collect();
+                    json!({
+                        "ok": true,
+                        "summary": format!(
+                            "{} models in the live catalog, {} of them free",
+                            v["total"].clone(),
+                            v["free"].clone()
+                        ),
+                        "detail": {
+                            "free_models": ids,
+                            "catalog": crate::catalogo_vivo::vista(""),
+                        },
+                    })
+                }
+                Err(e) => json!({
+                    "ok": false,
+                    "error": e,
+                    "hint": "the live catalog is served from the saved snapshot until the next refresh works",
+                }),
+            }
+        }
         "capabilities.verify" => {
             // MEASURED (2026-12-03): esto decia "18" (los subsistemas) y
             // el jefe: "las mostradas son menos de las reales".  Ahora sale

@@ -146,6 +146,10 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/nodes/detalle"),
         ("GET", "/api/v2/system"),
         ("GET", "/api/v2/quota"),
+        // MEASURED (2026-12-03): el catalogo de modelos en vivo (los
+        // precios REALES y los modelos gratis) y los planes de suscripcion.
+        ("GET", "/api/v2/models"),
+        ("POST", "/api/v2/models"),
         ("GET", "/api/v2/instrumentacion"),
         ("POST", "/api/v2/instrumentacion"),
         // MEASURED (2026-12-01): the LIVE event stream (SSE).  The daemon pushes
@@ -239,6 +243,8 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/nodes/detalle", t("routes.get.api.v2.nodes.detalle")),
         ("GET", "/api/v2/system", t("routes.get.api.v2.system")),
         ("GET", "/api/v2/quota", t("routes.get.api.v2.quota")),
+        ("GET", "/api/v2/models", t("routes.get.api.v2.models")),
+        ("POST", "/api/v2/models", t("routes.post.api.v2.models")),
         ("GET", "/api/v2/instrumentacion", t("routes.get.api.v2.instrumentacion")),
         ("POST", "/api/v2/instrumentacion", t("routes.post.api.v2.instrumentacion")),
         // MEASURED (2026-12-01): the live event stream (SSE).  The daemon
@@ -6247,6 +6253,26 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("GET", "/api/v2/nodes/detalle") => nodes_detalle(),
             ("GET", "/api/v2/system") => sistema_view(),
             ("GET", "/api/v2/quota") => quota_view(),
+            ("GET", "/api/v2/models") => {
+                let q = query_get(query, "q").unwrap_or_default();
+                crate::catalogo_vivo::vista(&q)
+            }
+            ("POST", "/api/v2/models") => match crate::catalogo_vivo::refrescar() {
+                Ok(v) => json!({
+                    "ok": true,
+                    "summary": format!(
+                        "{} models in the live catalog, {} of them free",
+                        v["total"].clone(),
+                        v["free"].clone()
+                    ),
+                    "detail": crate::catalogo_vivo::vista(""),
+                }),
+                Err(e) => json!({
+                    "ok": false,
+                    "error": e,
+                    "hint": "the live catalog is served from the saved snapshot until the next refresh works",
+                }),
+            },
             ("GET", "/api/v2/instrumentacion") => instrumentacion_view(),
             ("POST", "/api/v2/instrumentacion") => instrumentacion_apply(&b),
             ("GET", "/api/v2/stack") => stack_view(),

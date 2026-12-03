@@ -452,6 +452,21 @@
 
       <div class="card">
         <div class="card__head">
+          <h2 class="card__title">Live model catalog</h2>
+          <button class="btn btn--sm btn--primary" id="btn-models-refresh">Refresh from the API</button>
+        </div>
+        <div class="grid grid--stats" id="models-stats"></div>
+        <div class="field mt-3">
+          <label class="field__label" for="models-q">Search the catalog</label>
+          <input class="input" id="models-q" type="search" placeholder="gpt, claude, deepseek, free…" autocomplete="off">
+        </div>
+        <div class="table-wrap mt-3" id="models-lista"></div>
+        <div class="card__head mt-3"><h2 class="card__title">Subscription plans</h2></div>
+        <div class="table-wrap" id="models-sus"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
           <h2 class="card__title">Adjustments proposed by the engine</h2>
           <button class="btn btn--sm btn--primary" id="btn-apply-adjustments">Apply all</button>
         </div>
@@ -4109,9 +4124,71 @@ async function planGoal(execute) {
 /* ═══════════════════════════════════════════════════════════════════════════
    VISTA 5 · DELEGACIÓN
    ═══════════════════════════════════════════════════════════════════════════ */
+/** The LIVE model catalog: the real prices, the free models, the search. */
+async function loadModelos() {
+  const q = ($("#models-q") && $("#models-q").value.trim()) || "";
+  const d = await apiCall("/api/v2/models?q=" + encodeURIComponent(q),
+    () => fetch("/api/v2/models?q=" + encodeURIComponent(q), { cache: "no-store", headers: authHeaders() }));
+  if (!d) return;
+  const c = d.catalog || {};
+  $("#models-stats").innerHTML =
+    '<div class="stat"><div class="stat__label">Models</div><div class="stat__value stat__value--sm">' + (c.total || 0) + '</div><div class="stat__meta">' + (c.providers || 0) + " providers</div></div>" +
+    '<div class="stat"><div class="stat__label">Free</div><div class="stat__value stat__value--sm">' + (c.free || 0) + '</div><div class="stat__meta">zero cost per token</div></div>' +
+    '<div class="stat"><div class="stat__label">Source</div><div class="stat__value stat__value--sm">' + esc(c.source || "—") + '</div><div class="stat__meta">' + esc(c.captured_at_iso || "never fetched") + "</div></div>";
+
+  const ms = d.models || [];
+  $("#models-lista").innerHTML = ms.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr>' +
+      "<th>Model</th><th>Context</th><th>$/1M in</th><th>$/1M out</th><th>Price</th>" +
+      "</tr></thead><tbody>" +
+      ms.map(function (m) {
+        const libre = m.free
+          ? "<span class='chip chip--accent'>free</span>"
+          : "<span class='chip'>paid</span>";
+        return "<tr><td class='mono small'>" + esc(m.id || "—") + "</td>" +
+          "<td class='table__num'>" + esc(m.context_length || "—") + "</td>" +
+          "<td class='table__num'>" + (m.free ? "0" : esc(m.usd_per_1m_input)) + "</td>" +
+          "<td class='table__num'>" + (m.free ? "0" : esc(m.usd_per_1m_output)) + "</td>" +
+          "<td>" + libre + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+    : '<div class="empty"><div class="empty__title">No catalog</div><div class="empty__reason">' +
+      esc(c.error || "Press Refresh to fetch the real prices.") + "</div></div>";
+
+  const planes = (d.subscriptions && d.subscriptions.plans) || [];
+  $("#models-sus").innerHTML = planes.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr>' +
+      "<th>Plan</th><th>Provider</th><th>$/month</th><th>Marginal cost per token</th><th>Verified</th>" +
+      "</tr></thead><tbody>" +
+      planes.map(function (p) {
+        return "<tr><td class='small'>" + esc(p.name || "—") + "</td>" +
+          "<td class='small'>" + esc(p.provider || "—") + "</td>" +
+          "<td class='table__num'>" + esc(p.usd_per_month) + "</td>" +
+          "<td class='table__num'>" + esc(p.usd_per_token_marginal) + "</td>" +
+          "<td class='small muted'>" + esc(p.verified_on || "—") + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+    : '<div class="empty"><div class="empty__title">No plans</div></div>';
+}
+
+/** Refreshes the live catalog (the real prices) from the API. */
+async function refreshModelos() {
+  toast("info", "Fetching the live catalog", "…");
+  const d = await apiCall("/api/v2/models", () => fetch("/api/v2/models", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({})
+  }));
+  if (d && d.ok) {
+    toast("ok", "Catalog refreshed", d.summary || "");
+  } else {
+    toast("warn", "The catalog could not be refreshed", ((d && d.error) || "") + "");
+  }
+  loadModelos();
+}
+
 async function loadDelegacion() {
   const d = await apiCall("/api/v2/delegation", () => fetch("/api/v2/delegation", { cache: "no-store", headers: authHeaders() }));
   state.data.delegacion = d;
+  loadModelos();
 
   const alertBox = $('#delegacion-alert');
   if (!d.deployed) {
@@ -6818,6 +6895,12 @@ function bindEvents() {
   });
   $("#btn-llm-refresh").addEventListener("click", loadAgente);
   $("#btn-deleg-refresh").addEventListener("click", loadDelegacion);
+  $("#btn-models-refresh").addEventListener("click", refreshModelos);
+  const modelsQ = $("#models-q");
+  if (modelsQ) {
+    modelsQ.addEventListener("change", loadModelos);
+    modelsQ.addEventListener("keyup", function (e) { if (e.key === "Enter") loadModelos(); });
+  }
   $("#btn-apply-adjustments").addEventListener("click", applyAdjustments);
   $("#btn-alerts-check").addEventListener("click", function () { alertAction("check"); });
   $("#btn-re-refresh").addEventListener("click", loadRe);
