@@ -1643,9 +1643,13 @@ async function loadLogs() {
  */
 async function logsDescargar() {
   const fuente = $("#logs-fuente").value || "daemon";
-  const q = "/api/v2/logs/descargar?fuente=" + encodeURIComponent(fuente);
   try {
-    const res = await fetch(q, { cache: "no-store", headers: authHeaders() });
+    // MEASURED (2026-12-02): the path is a LITERAL here on purpose: the
+    // inventory of the API and the test that every v2 route is consumed by
+    // the UI read the literal fetch("/api/v2/...").  With a variable the
+    // route looked like nobody used it (and the inventory said so).
+    const res = await fetch("/api/v2/logs/descargar?fuente=" + encodeURIComponent(fuente),
+      { cache: "no-store", headers: authHeaders() });
     if (!res.ok) {
       let cuerpo = "";
       try { cuerpo = JSON.stringify(await res.json()); } catch (e) { cuerpo = ""; }

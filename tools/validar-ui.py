@@ -204,6 +204,12 @@ def main() -> int:
         # sólo expone 5 claves y no hay export", "THE LOG VIEWER SUCKS").
         # Aquí se comprueba que PINTA y que FUNCIONA (no sólo que el botón
         # existe): con el navegador delante, no con la vista cerrada.
+        # MEASURED (2026-12-02): the sub-navigation only shows the views
+        # of the ACTIVE section (that is the design: the bar is not a list
+        # of twenty destinations).  The API view lives in the "Status"
+        # section, so the test has to come back to it like a user does.
+        pagina.click("#tab-seccion-estado")
+        pagina.wait_for_timeout(1500)
         pagina.click("#tab-api")
         pagina.wait_for_timeout(2000)
         filas = pagina.eval_on_selector_all("#api-tabla tbody tr", "els => els.length")

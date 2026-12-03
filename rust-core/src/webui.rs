@@ -5713,6 +5713,29 @@ mod tests {
         fs::read_to_string(ui_path()).unwrap_or_else(|_| UI_FALLBACK.to_string())
     }
 
+    /// The markup WITHOUT the `<script>` blocks.
+    ///
+    /// MEASURED (2026-12-02): the ids that the JavaScript creates at
+    /// runtime are not ids of the document, so a scan of the whole file
+    /// reports false duplicates (the template `id="' + id + '"`).
+    fn sin_scripts(html: &str) -> String {
+        let mut fuera = String::with_capacity(html.len());
+        let mut resto = html;
+        while let Some(i) = resto.find("<script") {
+            fuera.push_str(&resto[..i]);
+            let after = &resto[i..];
+            match after.find("</script>") {
+                Some(j) => resto = &after[j + "</script>".len()..],
+                None => {
+                    fuera.push_str(after);
+                    return fuera;
+                }
+            }
+        }
+        fuera.push_str(resto);
+        fuera
+    }
+
     /// Extracts the literal paths that the UI asks for with `fetch("...")`.
     ///
     /// The query string is ignored: `fetch("/api/v2/share/get?path=...")`
@@ -5945,7 +5968,15 @@ mod tests {
     /// break the `aria-labelledby` and any script that looks for them by id.
     #[test]
     fn la_ui_no_tiene_ids_duplicados() {
+        // MEASURED (2026-12-02): the scan used to read the WHOLE file,
+        // including the JavaScript, and it found four "id=' + id + '"
+        // (the template of the config editor).  Those are NOT ids of the
+        // document: they are code that CREATES ids at runtime.  The scan
+        // now looks at the MARKUP (what the browser parses) — the ids
+        // that the script creates at runtime are checked in the real
+        // browser (`tools/validar-ui.py`, step 3).
         let html = ui_source();
+        let html = sin_scripts(&html);
         let mut ids: Vec<&str> = Vec::new();
         let mut resto = html.as_str();
         while let Some(i) = resto.find(" id=\"") {
@@ -6154,10 +6185,21 @@ mod tests {
         assert!(r["catalog"].as_object().unwrap().len() > 10);
         assert!(r["available"].as_array().unwrap().len() >= 2);
         // The locale can be asked for explicitly (?locale=xx).
+        // MEASURED (2026-12-02): each locale answers with ITS OWN text:
+        // the English catalog is the source of truth and the Spanish one
+        // is the translation (before, the test asked the Spanish catalog
+        // for the English sentence, which stopped being true when es.json
+        // was translated).
         let es = dispatch("GET", "/api/v2/i18n?locale=es", &json!({})).unwrap();
         assert_eq!(es["locale"], json!("es"));
         assert_eq!(
             es["catalog"]["routes.get.api.v2.dashboard"],
+            json!("Resumen del daemon: salud, uptime, CPU/RAM, batería, NPU, alertas, cola y bus. 1 fetch por vista.")
+        );
+        let en = dispatch("GET", "/api/v2/i18n?locale=en", &json!({})).unwrap();
+        assert_eq!(en["locale"], json!("en"));
+        assert_eq!(
+            en["catalog"]["routes.get.api.v2.dashboard"],
             json!("MegaDaemon overview: health, uptime, CPU/RAM, battery, NPU, alerts, queue and bus. 1 fetch per view.")
         );
         // And the route is in the table (the UI validates against it).
@@ -6233,8 +6275,10 @@ mod tests {
                 "without a deployed bus there cannot be counted nodes"
             );
             let reason = d["bus"]["reason"].as_str().unwrap_or("");
+            // MEASURED (2026-12-02): the reason moved to English with the
+            // migration (it was "desplegado"/"presente").
             assert!(
-                reason.contains("desplegado") || reason.contains("presente"),
+                reason.contains("deployed") || reason.contains("present"),
                 "the bus reason must explain the real state: {}",
                 reason
             );
@@ -6506,7 +6550,9 @@ mod tests {
         dedicated.dedicated = true;
         let offer = effective_offer(&dedicated, &node, &device);
         assert_eq!(offer["available"], json!(false));
-        assert!(offer["reason"].as_str().unwrap_or("").contains("dedicada"));
+        // MEASURED (2026-12-02): the reason moved to English with the
+        // migration (it was "dedicada").
+        assert!(offer["reason"].as_str().unwrap_or("").contains("dedicated"));
     }
 
     #[test]
