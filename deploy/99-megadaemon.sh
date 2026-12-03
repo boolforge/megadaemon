@@ -1732,21 +1732,21 @@ last_update=0
 # crítico: si falla, el daemon sigue sirviendo la versión anterior.
 UPDATE_EVERY=${MEGADAEMON_UPDATE_EVERY:-21600}
 
+# MEASURED (2026-12-03, móvil): el actualizador NATIVO es el único que puede
+# funcionar aquí: el móvil NO tiene `curl` ni `wget` (MEDIDO 2026-11-21) =>
+# el script `auto-update.sh` no podía descargar NADA y el móvil se quedaba en
+# su versión para siempre (medido: siguió en 77303fc con releases nuevas).
+# Ahora el supervisor llama al BINARIO: manifiesto + SHA-256 + self-test.
 try_update() {
     now=$(date +%s)
     [ $((now - last_update)) -lt "$UPDATE_EVERY" ] && return 0
     last_update=$now
-    upd="$PREFIX/auto-update.sh"
-    if [ ! -f "$upd" ]; then
-        # Se intenta traer el script desde el propio repo (el móvil tiene git).
-        if [ -d "$PREFIX/repo/.git" ]; then
-            (cd "$PREFIX/repo" && git pull --ff-only origin main >>"$LOG" 2>&1)
-            cp -f "$PREFIX/repo/deploy/auto-update.sh" "$upd" 2>/dev/null && chmod 755 "$upd"
-        fi
+    if [ -x "$BIN" ] && "$BIN" movil auto-update >>"$LOG" 2>&1; then
+        log "auto-update: el actualizador nativo terminó bien"
+        return 0
     fi
-    [ -f "$upd" ] || { log "auto-update: script no disponible"; return 0; }
-    log "auto-update: comprobando releases..."
-    "$upd" >>"$LOG" 2>&1 || log "auto-update: fallo (se mantiene la version actual)"
+    log "auto-update: no se pudo actualizar (se mantiene la version actual)"
+    return 0
 }
 
 mkdir -p "$PREFIX" "$STATE" 2>/dev/null

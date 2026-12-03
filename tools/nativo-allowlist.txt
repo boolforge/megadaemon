@@ -14,7 +14,6 @@ deploy/98-cloudflared.sh|460|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 
 deploy/99-megadaemon.sh|1927|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/antigravity-task-runner.sh|255|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/antigravity-task-supervisor.sh|229|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/auto-update.sh|169|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/backup_phone.sh|192|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/bootstrap-movil.sh|145|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/bootstrap_megadaemon.sh|239|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
