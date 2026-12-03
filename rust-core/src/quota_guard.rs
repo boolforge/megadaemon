@@ -101,6 +101,10 @@ pub struct ErrorCuota {
     pub reset_at: Option<u64>,
     /// Segundos que dice esperar el proveedor.
     pub retry_after: Option<u64>,
+    /// MEASURED (2026-12-03, mobile): this is a RATE LIMIT, not an
+    /// exhausted quota.  A 429 of "API rate limit exceeded" does not mean
+    /// the credit ran out: it means the per-minute limit was crossed.
+    pub es_tasa: bool,
 }
 
 fn ahora() -> u64 {
@@ -128,6 +132,15 @@ pub fn umbral_ahorro() -> f64 {
 /// Umbral de pausa (%).
 pub fn umbral_pausa() -> f64 {
     umbral("MD_QUOTA_PAUSA", 98.0)
+}
+
+/// Default wait for a RATE LIMIT (429 per minute or per hour).
+///
+/// MEASURED (2026-12-03, mobile): a 429 of "rate limit" carrying the
+/// monthly reset date left the provider out for 28 days.  A per-minute
+/// limit clears in minutes: 15 by default (MD_QUOTA_COOLDOWN_TASA).
+pub fn cooldown_tasa() -> u64 {
+    umbral("MD_QUOTA_COOLDOWN_TASA", 900.0) as u64
 }
 
 /// Nivel correspondiente a un porcentaje consumido.
@@ -282,10 +295,28 @@ pub fn parsear_error_cuota(cuerpo: &str) -> Option<ErrorCuota> {
         .chars()
         .take(160)
         .collect::<String>();
+    // MEASURED (2026-12-03, mobile): the 429 of OVHcloud ("API rate limit
+    // exceeded") carried the MONTHLY reset date ("resets at 2027-01-01")
+    // => the only free provider that worked stayed paused for 693 h
+    // (28 days) and the engine was left with no cloud.  A PER-MINUTE
+    // limit is not an exhausted quota: it is a cooldown.
+    let es_tasa = (t.contains("rate limit")
+        || t.contains("rate_limit")
+        || t.contains("too many requests"))
+        && !(t.contains("quota")
+            || t.contains("insufficient credit")
+            || t.contains("insufficient balance")
+            || t.contains("exceeded your")
+            || t.contains("billing")
+            || t.contains("resource_exhausted")
+            || t.contains("usage limit")
+            || t.contains("daily limit")
+            || t.contains("monthly limit"));
     Some(ErrorCuota {
         motivo,
         reset_at,
         retry_after,
+        es_tasa,
     })
 }
 
@@ -312,10 +343,25 @@ pub fn registrar_error_cuota_con_retry_after(
     let e = parsear_error_cuota(cuerpo)?;
     // La cabecera manda sobre el texto del cuerpo.
     let retry_after = retry_after.or(e.retry_after);
-    let reset_at = e.reset_at.or_else(|| retry_after.map(|s| ahora() + s));
-    let pct = if status == 429 { 100.0 } else { umbral_pausa() };
+    // A RATE LIMIT is a short cooldown with its OWN window ("tasa"): the
+    // quota window ("cupo") is not touched => the account is not burned and
+    // the provider comes back in minutes, not in a month.
+    let (nombre_ventana, pct, reset_at) = if e.es_tasa {
+        (
+            "tasa".to_string(),
+            100.0,
+            Some(ahora() + cooldown_tasa()),
+        )
+    } else {
+        let r = e.reset_at.or_else(|| retry_after.map(|s| ahora() + s));
+        (
+            "cupo".to_string(),
+            if status == 429 { 100.0 } else { umbral_pausa() },
+            r,
+        )
+    };
     let ventana = Ventana {
-        nombre: "cupo".to_string(),
+        nombre: nombre_ventana.clone(),
         pct_usado: pct,
         reset_at,
         fuente: format!("error{status}"),
@@ -328,7 +374,7 @@ pub fn registrar_error_cuota_con_retry_after(
         detalle: None,
         actualizado_at: 0,
     });
-    e2.ventanas.retain(|v| v.nombre != "cupo");
+    e2.ventanas.retain(|v| v.nombre != nombre_ventana);
     e2.ventanas.push(ventana);
     e2.nivel = peor_nivel(&e2.ventanas);
     // MEASURED (2026-11-28, móvil): el detalle decía "vuelve 1795820506" (un
@@ -621,7 +667,7 @@ pub fn marcar_operativo(provider: &str) {
     // agotada: la del error 429 ("cupo") y las que ya están al 100 %.
     // El consumo medido ("uso" y "tokens") se CONSERVA: es un dato, no
     // una señal de parada.
-    e.ventanas.retain(|v| v.nombre != "cupo" && v.pct_usado < 100.0);
+    e.ventanas.retain(|v| v.nombre != "cupo" && v.nombre != "tasa" && v.pct_usado < 100.0);
     e.nivel = Nivel::Normal;
     e.detalle = None;
     e.actualizado_at = ahora();
