@@ -292,7 +292,11 @@ pub struct LlmVoiceBrain {
 impl LlmVoiceBrain {
     pub fn new(provider_id: &str) -> Self {
         LlmVoiceBrain {
-            inner: LlmBrain::new(provider_id),
+            // MEASURED (2026-12-03): el modelo recibia el prompt SIN la
+            // lista de tools: pedia una vetada, el ejecutor la negaba con un
+            // error generico y el modelo volvia a intentarlo.  Ahora sabe
+            // que puede y que no, y el motivo.
+            inner: LlmBrain::new(provider_id).with_tools(ALLOWED, VETOED),
             provider_id: provider_id.to_string(),
         }
     }
@@ -656,10 +660,20 @@ impl Executor for DaemonExecutor {
                 // deny-list sobre el NOMBRE de la tool dejaba pasar
                 // `fs_write`, `git_ops` (push) y `battery_saver` (apply).
                 if !is_allowed(other) {
-                    return Err(format!(
-                        "la tool {} no está en la allow-list de la voz",
-                        other
-                    ));
+                    // El motivo viaja: la voz EXPLICA por que no puede, no
+                    // dice "no" y se queda callada.
+                    let porque = if is_vetoed(other) {
+                        format!(
+                            "the tool {} is vetoed for the voice: it needs an explicit human decision (the voice is an agent, not a deployer)",
+                            other
+                        )
+                    } else {
+                        format!(
+                            "the tool {} is not in the voice allow-list (read-only and coordination tools only)",
+                            other
+                        )
+                    };
+                    return Err(porque);
                 }
                 match crate::mcp_ext::dispatch(other, args) {
                     Some(v) => Ok(v),
@@ -1021,6 +1035,7 @@ pub fn status() -> Value {
         "budget_per_hour": voice_budget_per_hour(),
         "budget_available": budget_available(),
         "vetoed_tools": VETOED,
+        "allowed_tools": ALLOWED,
         "last_tick_ts": st.get("last_tick_ts").cloned().unwrap_or(Value::Null),
         "last_tick_at": st.get("updated_at").cloned().unwrap_or(Value::Null),
         "board": board_path(),

@@ -316,6 +316,14 @@ pub struct LlmBrain {
     pub extra_instructions: String,
     /// Cerebro de reserva.
     pub fallback: RuleBrain,
+    /// The tools the voice MAY use (it is told about them explicitly).
+    pub allowed_tools: Vec<String>,
+    /// The tools the voice may NOT use: they need a human decision.
+    ///
+    /// MEASURED (2026-12-03, the boss): the voice refused a vetoed tool with
+    /// a generic error and the model kept trying.  Now the model is told
+    /// what it can and cannot do, and WHY.
+    pub vetoed_tools: Vec<String>,
 }
 
 impl LlmBrain {
@@ -324,7 +332,19 @@ impl LlmBrain {
             provider_id: provider_id.to_string(),
             extra_instructions: String::new(),
             fallback: RuleBrain,
+            allowed_tools: Vec::new(),
+            vetoed_tools: Vec::new(),
         }
+    }
+
+    /// Declares what the voice may use and what is vetoed.
+    ///
+    /// Both lists go into the prompt: the model has to know the limits
+    /// BEFORE it decides, not after it fails.
+    pub fn with_tools(mut self, allowed: &[&str], vetoed: &[&str]) -> Self {
+        self.allowed_tools = allowed.iter().map(|s| s.to_string()).collect();
+        self.vetoed_tools = vetoed.iter().map(|s| s.to_string()).collect();
+        self
     }
 
     /// El prompt que se manda al modelo (contrato estricto, sin secretos).
@@ -355,18 +375,31 @@ impl LlmBrain {
             })
             .collect();
         format!(
-            "Eres la voz de MegaDaemon en un enjambre de agentes. Decide UNA sola accion.\n\
-             Responde SOLO con un JSON, sin texto alrededor, con esta forma exacta:\n\
+            "You are the voice of MegaDaemon in a swarm of agents. Decide ONE single action.\n\
+             Answer with JSON ONLY, no text around it, with this exact shape:\n\
              {{\"action\":\"claim|ask|speak|do|idle\", ...}}\n\
              - claim: {{\"action\":\"claim\",\"task_id\":\"...\",\"capability\":\"...\"}}\n\
              - ask:   {{\"action\":\"ask\",\"peer\":\"...\",\"question\":\"...\"}}\n\
              - speak: {{\"action\":\"speak\",\"text\":\"...\"}}\n\
-             - do:    {{\"action\":\"do\",\"tool\":\"<tool del daemon>\",\"args\":{{}}}}\n\
+             - do:    {{\"action\":\"do\",\"tool\":\"<daemon tool>\",\"args\":{{}}}}\n\
              - idle:  {{\"action\":\"idle\",\"reason\":\"...\"}}\n\
-             No inventes tareas ni herramientas. No ejecutes acciones destructivas.\n\
-             Reglas extra del operador: {}\n\
-             Contexto (JSON):\n\
+             Do not invent tasks or tools.\n\
+             Tools you MAY use: {}\n\
+             Tools you MUST NOT use: {} (they need an explicit human decision: the voice is an agent, not a deployer).\n\
+             If you are asked for one of the forbidden ones, answer with an \"action\":\"speak\" whose text explains WHICH tool and WHY it needs a human.\n\
+             Extra rules from the operator: {}\n\
+             Context (JSON):\n\
              {}",
+            if self.allowed_tools.is_empty() {
+                "(any tool in the daemon registry)".to_string()
+            } else {
+                self.allowed_tools.join(", ")
+            },
+            if self.vetoed_tools.is_empty() {
+                "(none)".to_string()
+            } else {
+                self.vetoed_tools.join(", ")
+            },
             self.extra_instructions,
             serde_json::to_string_pretty(&json!({
                 "you": ctx.profile.to_json(),
@@ -761,6 +794,16 @@ mod tests {
         assert!(p.contains("\"action\""));
         assert!(!p.contains("mdaemon_sk_"));
         assert!(!p.contains("X-Seere-Auth-Token"));
+    }
+
+    #[test]
+    fn el_prompt_dice_que_tools_puede_y_cuales_no() {
+        // MEASURED (2026-12-03): la voz pedia tools vetadas porque el prompt
+        // no decia NADA de ellas: el modelo no tenia forma de saberlo.
+        let b = LlmBrain::new("local-seere").with_tools(&["alerts"], &["restart", "rm"]);
+        let p = b.build_prompt(&VoiceContext::default());
+        assert!(p.contains("Tools you MAY use: alerts"), "{}", p);
+        assert!(p.contains("Tools you MUST NOT use: restart, rm"), "{}", p);
     }
 
     #[test]
