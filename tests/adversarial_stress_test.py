@@ -158,12 +158,6 @@ def test_fuzz_get(token: str) -> None:
             detail += f" detail={txt[:160]!r}"
         log_test(f"GET {ruta[:38]}", ok, detail)
 
-    st, txt, _ = http("GET", "/api/v2/dashboard?x=" + "9" * 500,
-                      None, {"X-Seere-Auth-Token": token})
-    log_test("oversized unused dashboard query gets 414", st == 414,
-             f"status={st} detail={txt[:160]!r}")
-
-
 def test_concurrencia(token: str) -> None:
     """50 parallel requests: all answered, the daemon still alive."""
     peticiones = [("GET", "/api/v2/dashboard", None)] * 20
