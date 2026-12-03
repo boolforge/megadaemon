@@ -1381,6 +1381,12 @@ pub fn probe() -> ExecInfo {
     match NnapiApi::open() {
         Some(api) => {
             let devices = api.devices();
+            let requested_device = devices
+                .iter()
+                .find(|d| d.device_type == DEVICE_ACCELERATOR)
+                .map(|d| d.name.clone())
+                .unwrap_or_default();
+            let npu_verified = devices.iter().any(|d| d.is_exynos_npu);
             ExecInfo {
                 backend: if devices.iter().any(|d| d.device_type == DEVICE_ACCELERATOR) {
                     "nnapi:accelerator".into()
@@ -1405,14 +1411,10 @@ pub fn probe() -> ExecInfo {
                 nnapi_present: true,
                 nnapi_device_count: devices.len() as u32,
                 nnapi_devices: devices,
-                requested_device: devices
-                    .iter()
-                    .find(|d| d.device_type == DEVICE_ACCELERATOR)
-                    .map(|d| d.name.clone())
-                    .unwrap_or_default(),
+                requested_device,
                 compiled_device: "none".to_string(),
                 execution_status: "probe-only".to_string(),
-                npu_verified: devices.iter().any(|d| d.is_exynos_npu),
+                npu_verified,
             }
         }
         None => ExecInfo {
