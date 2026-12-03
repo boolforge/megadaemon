@@ -152,7 +152,6 @@ pub fn procesar(
             c.messages.iter().filter(|m| m.verified).collect();
         estado.mensajes += verificados.len();
         if !verificados.is_empty() {
-            estado.conversaciones = estado.conversaciones;
             estado.con_mensajes += 1;
         }
         let ultimo = verificados.last().copied();

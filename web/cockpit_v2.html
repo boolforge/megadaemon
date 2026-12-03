@@ -3752,9 +3752,13 @@ async function verTrabajo(id) {
   const box = $("#agente-trabajo-detalle");
   if (!box || !id) return;
   box.innerHTML = '<div class="small muted">Reading the job ' + esc(id) + "…</div>";
+  // MEDIDO (2026-12-03): la ruta tiene que aparecer como LITERAL detras de
+  // "fetch(": el test del CI (webui::tests::cada_ruta_de_la_api_v2_se_pide_
+  // desde_la_ui) solo ve las rutas que se piden con una literal, y el
+  // inventario cuenta lo mismo.  Con una variable no la veia => el CI rojo.
   const url = "/api/v2/trabajo?id=" + encodeURIComponent(id);
   try {
-    const d = await apiCall(url, () => fetch(url, { cache: "no-store", headers: authHeaders() }));
+    const d = await apiCall(url, () => fetch("/api/v2/trabajo?id=" + encodeURIComponent(id), { cache: "no-store", headers: authHeaders() }));
     const t = d.task || {};
     const cuerpo = t.result !== undefined && t.result !== null ? t.result : (t.error || {});
     box.innerHTML = '<div class="small muted">Job ' + esc(t.id || id) + " · " + esc(t.kind || "") +
