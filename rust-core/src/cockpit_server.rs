@@ -954,6 +954,29 @@ fn parse_query_params(query: &str) -> HashMap<String, String> {
     map
 }
 
+/// Reject percent-encoded control bytes before decoding query parameters.
+/// Control bytes have no valid use in an HTTP request target and can confuse
+/// downstream parsers even when the route itself ignores the query.
+fn has_encoded_control_byte(uri: &str) -> bool {
+    let bytes = uri.as_bytes();
+    let mut i = 0;
+    while i + 2 < bytes.len() {
+        if bytes[i] == b'%' {
+            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                if let Ok(value) = u8::from_str_radix(hex, 16) {
+                    if value < 0x20 || value == 0x7f {
+                        return true;
+                    }
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
 /// ¿Está vivo el LLM local (llama-server)?
 ///
 /// MEASURED (2026-11-27): miraba **8080**, que es el puerto del ALIAS del
@@ -1504,6 +1527,19 @@ fn handle_client(mut stream: TcpStream) {
     let mut parts = first_line.split_whitespace();
     let method = parts.next().unwrap_or("GET");
     let raw_uri = parts.next().unwrap_or("/");
+
+    // Keep malformed control bytes out of both the route and query parsers.
+    // The dashboard ignores query parameters, but parsing `%00` here used to
+    // close the socket without an HTTP response in the adversarial UI check.
+    if has_encoded_control_byte(raw_uri) {
+        send_http_response(
+            &mut stream,
+            400,
+            "application/json",
+            b"{\"error\":\"invalid_uri_control\"}",
+        );
+        return;
+    }
 
     if method == "OPTIONS" {
         send_http_response(&mut stream, 200, "text/plain", b"OK");
@@ -4676,6 +4712,14 @@ Content-Type: application/json\r\n\r\n";
 #[cfg(test)]
 mod panic_response_tests {
     use super::*;
+
+    #[test]
+    fn los_bytes_de_control_codificados_se_rechazan_antes_de_parsear_la_ruta() {
+        assert!(has_encoded_control_byte("/api/v2/dashboard?x=%00%ff"));
+        assert!(has_encoded_control_byte("/api/v2/%7f"));
+        assert!(!has_encoded_control_byte("/api/v2/dashboard?x=%ff"));
+        assert!(!has_encoded_control_byte("/api/v2/dashboard?x=%zz"));
+    }
 
     /// Un panic debe producir un 500 en la MISMA conexión (no un corte):
     /// el túnel traducía el corte en 502.
