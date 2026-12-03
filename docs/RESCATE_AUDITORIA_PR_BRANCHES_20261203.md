@@ -94,11 +94,11 @@ Varios PR históricos (#1–#14) aparecen cerrados; se debe usar el estado de Gi
 - Se agregó `measure_agent_journal` en `rust-core/src/webui.rs`: cuenta éxito/fallo por tipo, calcula tasa de éxito, marca `health=degraded` si hubo fallos y evita exponer `summary` o payloads. Incluye una prueba unitaria de agregación/redacción.
 - Smoke test de binario descargado: release GitHub `vcff1af18560778d3580dd7f6d426f8b5bba77998` (basada en `cff1af1`, por tanto anterior al PR #17), asset `megadaemon-core-linux-arm64`, 36,660,432 bytes. SHA-256 comprobado contra el digest de la API de Releases: `4249279203fcbb4cea583724d7162ff60f1970445bee6738c3fae3a760f5793e`.
 - El binario ARM64 ejecutó `seere-selftest`: `SELFTEST_V11_RUST_OK (ALL 9 ASSERTION SUITES PASSED + SSOT GBNF EXPORTED)`. `--help` imprimió la tabla de uso pero devuelve “Unknown command”; no se ejecutó el servidor cockpit. El binario descargado está en `/tmp/megadaemon-core-linux-arm64`, fuera del repositorio.
-- No está disponible Cargo en este entorno Debian 13; la validación del código Rust del PR depende del CI remoto. `gh` tampoco tiene sesión autenticada. El PR #17 sí está publicado; la documentación de continuidad que originó este archivo aún estaba sin seguimiento y debe guardarse en una rama/PR documental independiente.
+- No está disponible Cargo en este entorno Debian 13; la validación del código Rust del PR depende del CI remoto. `gh` tampoco tiene sesión autenticada. El PR #17 sí está publicado. La documentación de continuidad quedó preservada en la rama local `docs/continuidad-auditoria-20261203`, commit `1a263053`; la integración GitHub devolvió 403 al crear la rama remota, por lo que la copia local no está subida.
 
 ## Trabajo que queda
 
-1. Guardar este parte actualizado en una rama documental independiente y abrir un PR separado, para preservar fuera del PR #17 tanto el historial como el estado de la revisión.
+1. Cuando la integración tenga permiso de escritura, subir `docs/continuidad-auditoria-20261203` y abrir un PR documental separado. El commit local `1a263053` ya preserva el parte y no se debe descartar.
 2. Esperar resultado del run #47122576250 de #17 y revisar los jobs/logs concretos. Si falla el fuzz, corregir según evidencia y esperar un nuevo run verde.
 3. Reconciliar el estado del run #729 contra la API y Actions antes de usarlo como evidencia de merge.
 4. Cuando los checks de #17 estén verdes, integrar mediante PR y verificar el nuevo `main`/CI posterior al merge.
