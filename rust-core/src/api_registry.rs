@@ -269,6 +269,20 @@ mod tests {
     }
 
     #[test]
+    fn las_superadas_dicen_cual_es_la_canonica() {
+        // MEDIDO (2026-12-03): la cabecera X-MegaDaemon-Canonical sale de
+        // aqui.  Si esto se rompe, la respuesta de una ruta v1 superada
+        // deja de decir donde migrar.
+        assert_eq!(canonica_de("/api/status"), Some("/api/v2/dashboard"));
+        assert_eq!(canonica_de("/api/tasks"), Some("/api/v2/tasks"));
+        assert_eq!(canonica_de("/api/quota"), Some("/api/v2/quota"));
+        assert_eq!(canonica_de("/api/voice"), Some("/api/v2/voice"));
+        // Una ruta que NO esta superada no dice nada.
+        assert_eq!(canonica_de("/api/live"), None);
+        assert_eq!(canonica_de("/api/uploads"), None);
+    }
+
+    #[test]
     fn las_superadas_apuntan_a_una_ruta_v2_real() {
         let v2: Vec<&str> = crate::webui::api_v2_routes()
             .iter()

@@ -1157,6 +1157,27 @@ fn cors_allowed(origin: &str, host: &str) -> bool {
     false
 }
 
+/// La ruta v2 CANONICA de la peticion en curso (si la v1 esta superada).
+///
+/// MEDIDO (2026-12-03): el registro unico de rutas (api_registry) ya
+/// sabia que rutas v1 estan superadas, pero eso no se decia en la
+/// RESPUESTA.  Ahora la respuesta lleva X-MegaDaemon-Canonical: el
+/// cliente sabe a donde migrar sin tener que mirar la documentacion.
+thread_local! {
+    static CANONICA_ACTUAL: std::cell::RefCell<String> = std::cell::RefCell::new(String::new());
+}
+
+/// Fija (o limpia) la cabecera de deprecacion de la peticion en curso.
+///
+/// Se llama en CADA peticion (no solo en las v1): si no, una peticion
+/// superada podria dejar la cabecera puesta en la siguiente.
+fn fijar_canonica(path: &str) {
+    let c = crate::api_registry::canonica_de(path)
+        .unwrap_or("")
+        .to_string();
+    CANONICA_ACTUAL.with(|x| *x.borrow_mut() = c);
+}
+
 fn send_http_response(stream: &mut TcpStream, status: u16, content_type: &str, body: &[u8]) {
     send_http_response_with(stream, status, content_type, body, "")
 }
@@ -1224,10 +1245,28 @@ fn send_http_response_with(
 ) {
     let status_text = motivo_http(status);
     let cors = CORS_ORIGIN.with(|c| c.borrow().clone());
+    // MEDIDO (2026-12-03): el registro unico de rutas (api_registry) ya
+    // sabia que rutas v1 estan SUPERADAS, pero eso no se decia en la
+    // RESPUESTA: un cliente que llamaba a /api/status no tenia ni una
+    // pista de que la canonica es /api/v2/dashboard.  Ahora la respuesta
+    // lo dice (cabecera X-MegaDaemon-Canonical).
+    let deprecacion = CANONICA_ACTUAL.with(|c| {
+        let canonica = c.borrow().clone();
+        if canonica.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "X-MegaDaemon-Canonical: {}\r\n\
+                 X-MegaDaemon-Deprecated: v1 (use the canonical route)\r\n",
+                canonica
+            )
+        }
+    });
     let header = format!(
         "HTTP/1.1 {} {}\r\n\
          Content-Type: {}\r\n\
          Content-Length: {}\r\n\
+         {deprecacion}\
          {extra_header}\
          Access-Control-Allow-Origin: {cors}\r\n\
          Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
@@ -1663,6 +1702,9 @@ fn handle_client(mut stream: TcpStream) {
     // quita el prefijo para que el shim la enrute (Gemini normal).  Sin
     // esto el gate la rechazaba con 403 («falta X-Seere-Auth-Token») y la
     // app no podía usar el modelo de MegaDaemon.
+    // MEDIDO (2026-12-03): la cabecera de deprecacion se fija en
+    // CADA peticion (una ruta v1 superada dice cual es la canonica).
+    fijar_canonica(path);
     let ruta_agente = crate::antigravity_endpoint::quitar_prefijo_agente(path);
     let es_agente = ruta_agente.is_some();
     let path: &str = ruta_agente.as_deref().unwrap_or(path);
