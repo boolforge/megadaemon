@@ -1718,6 +1718,38 @@ fn default_vault() -> ProviderVault {
     }
 }
 
+/// El proveedor por DEFECTO (el que se usa si el jefe no pide otro).
+pub fn proveedor_por_defecto() -> String {
+    load_vault().default_model
+}
+
+/// Los proveedores que hay que **VIGILAR**: todos los que están
+/// habilitados y tienen key (más el modelo por defecto, siempre).
+///
+/// MEDIDO (2026-12-03, móvil): el aviso de cuota tomaba el PEOR de TODOS los
+/// proveedores del mapa, así que un `minimax-m3` viejo en pausa le decía al
+/// agente "cuota AGOTADA: ... guarda checkpoint y espera" cuando su modelo
+/// (openrouter) iba perfecto.  Y al revés también: `minimax-m3` SÍ funciona
+/// (medido: reply "OK", 367 tokens, sin fallback) aunque su estado de cuota
+/// siguiera marcando pausa.
+///
+/// El jefe (2026-12-03): "no solo de openrouter, también de minimax" ⇒ se
+/// vigilan TODOS los que se pueden pedir, también los de pago (el jefe los
+/// puede pedir en cualquier momento), no sólo el de la cascada gratuita.
+pub fn proveedores_vigentes() -> Vec<String> {
+    let vault = load_vault();
+    let mut ids: Vec<String> = vault
+        .providers
+        .iter()
+        .filter(|p| p.enabled && !p.api_key.trim().is_empty())
+        .map(|p| p.id.clone())
+        .collect();
+    if !ids.contains(&vault.default_model) {
+        ids.push(vault.default_model.clone());
+    }
+    ids
+}
+
 pub fn load_vault() -> ProviderVault {
     for path in providers_read_candidates() {
         let raw = match fs::read_to_string(&path) {
@@ -4090,6 +4122,11 @@ fn execute_chat_core(
                             let total_tokens =
                                 parsed.tokens_used.max(tokens_in.saturating_add(tokens_out));
                             crate::quota_guard::registrar_uso(&p.id, total_tokens, None);
+                            // MEDIDO (2026-12-03, móvil): el proveedor ha
+                            // contestado bien ⇒ su cuota ya no está agotada
+                            // (minimax SÍ funcionaba y su estado seguía en
+                            // "pausa": el agente recibía "cuota AGOTADA").
+                            crate::quota_guard::marcar_operativo(&p.id);
                             let _cost_usd = record_daily_spend(
                                 &p.id,
                                 &p.model,

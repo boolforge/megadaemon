@@ -599,24 +599,86 @@ pub fn segundos_hasta_reset(provider: &str) -> Option<i64> {
     mejor.map(|r| r as i64 - ahora() as i64)
 }
 
+/// El proveedor ha contestado BIEN: su cuota ya no está agotada.
+///
+/// MEDIDO (2026-12-03, móvil): `minimax-m3` SÍ funciona (reply "OK", 367
+/// tokens, sin fallback) y su estado de cuota seguía en "pausa" ("Token Plan
+/// usage limit reached") ⇒ el agente recibía "cuota AGOTADA: ... guarda
+/// checkpoint y espera" para siempre.  Una respuesta buena deja al
+/// proveedor en Normal (la cuota volvió).
+pub fn marcar_operativo(provider: &str) {
+    let mut m = mapa().lock().unwrap_or_else(|p| p.into_inner());
+    let Some(e) = m.get_mut(provider) else { return };
+    if e.nivel == Nivel::Normal && e.ventanas.is_empty() {
+        return;
+    }
+    e.nivel = Nivel::Normal;
+    e.ventanas.clear();
+    e.detalle = None;
+    e.actualizado_at = ahora();
+    drop(m);
+    persistir();
+}
+
+/// Los estados de cuota que **importan**: los de los proveedores que se
+/// pueden pedir (con key y habilitados), no los de un proveedor retirado.
+///
+/// MEDIDO (2026-12-03, móvil): el aviso y el snapshot tomaban el PEOR de
+/// TODOS los proveedores del mapa.  Con un `minimax-m3` viejo en pausa
+/// ("Token Plan usage limit reached") eso le decía al agente "cuota
+/// AGOTADA: termina el paso actual, guarda checkpoint y espera" y le
+/// paraba, cuando su modelo (openrouter) iba perfecto: el chat funcionó
+/// (202 tokens, 1,7 s, sin fallback) mientras el aviso mandaba parar.
+///
+/// El jefe (2026-12-03): "no solo de openrouter, también de minimax" ⇒ se
+/// vigilan TODOS los proveedores que se pueden pedir.
+pub fn estados_utiles() -> Vec<Estado> {
+    let ids = crate::providers::proveedores_vigentes();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    estado(None)
+        .into_iter()
+        .filter(|e| ids.contains(&e.provider))
+        .collect()
+}
+
 /// Texto corto para el agente (≤ 240 caracteres ⇒ ~60 tokens).
 ///
 /// Se inyecta en la respuesta del chat para que el agente sepa lo que
 /// queda **sin pedirlo**.
 pub fn aviso_para_agente() -> Option<String> {
-    let todos = estado(None);
-    let mut peor: Option<Estado> = None;
-    for e in todos {
+    let todos = estados_utiles();
+    let default_id = crate::providers::proveedor_por_defecto();
+    let mut peor_defecto: Option<&Estado> = None;
+    let mut peor_otro: Option<&Estado> = None;
+    for e in &todos {
         if e.nivel == Nivel::Normal {
             continue;
         }
-        match &peor {
-            None => peor = Some(e),
-            Some(p) if e.nivel > p.nivel => peor = Some(e),
-            _ => {}
+        if e.provider == default_id {
+            if peor_defecto.map_or(true, |p| e.nivel > p.nivel) {
+                peor_defecto = Some(e);
+            }
+        } else if peor_otro.map_or(true, |p| e.nivel > p.nivel) {
+            peor_otro = Some(e);
         }
     }
-    let e = peor?;
+    // El modelo por DEFECTO manda: si está agotado, el agente para.
+    if let Some(e) = peor_defecto {
+        return Some(texto_cuota(e, true));
+    }
+    // Si no, los demás son INFORMACIÓN: se vigilan (el jefe: "no solo de
+    // openrouter, también de minimax") pero no mandan parar al agente.
+    peor_otro.map(|e| texto_cuota(e, false))
+}
+
+/// El texto de cuota de un proveedor.
+///
+/// `es_defecto` = es el modelo por defecto (el que el agente va a usar):
+/// entonces el aviso lleva la directiva.  Si no, es sólo información: el
+/// agente sigue con su modelo.
+fn texto_cuota(e: &Estado, es_defecto: bool) -> String {
     let pct = e
         .ventanas
         .iter()
@@ -635,6 +697,13 @@ pub fn aviso_para_agente() -> Option<String> {
             msg.push_str(&format!("; reset en {h:.1} h"));
         }
     }
+    if !es_defecto {
+        msg.push_str(&format!(
+            " - otro proveedor: NO afecta al modelo elegido ({})",
+            crate::providers::proveedor_por_defecto()
+        ));
+        return msg;
+    }
     match e.nivel {
         Nivel::Aviso => msg.push_str(" - guarda tu trabajo ya y no arranques tareas nuevas"),
         Nivel::Ahorro => {
@@ -645,7 +714,7 @@ pub fn aviso_para_agente() -> Option<String> {
         }
         Nivel::Normal => {}
     }
-    Some(msg)
+    msg
 }
 
 /// Snapshot **muy compacto** (mínimo gasto de tokens) para consultas.
@@ -660,7 +729,10 @@ pub fn snapshot_compacto() -> Value {
 pub fn snapshot_compacto_de(provider: Option<&str>) -> Value {
     let todos = match provider {
         Some(p) => estado(Some(p)),
-        None => estado(None),
+        // Sin proveedor concreto: sólo los que el router puede usar
+        // (MEDIDO 2026-12-03: el "peor de todos" envenenaba /health con
+        // un proveedor viejo en pausa).
+        None => estados_utiles(),
     };
     let mut out = serde_json::Map::new();
     let mut peor: Option<&Estado> = None;
@@ -703,6 +775,76 @@ pub fn snapshot_compacto_de(provider: Option<&str>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MEASURED (2026-12-03, móvil): la pausa de un proveedor que NO es el
+    /// modelo por defecto no puede mandar a parar al agente (era lo que
+    /// pasaba con `minimax-m3` mientras el modelo elegido, openrouter, iba
+    /// perfecto) y una respuesta buena deja al proveedor en Normal.
+    #[test]
+    fn la_pausa_de_otro_proveedor_no_manda_parar_al_agente() {
+        let e = Estado {
+            provider: "otro".to_string(),
+            nivel: Nivel::Pausa,
+            ventanas: vec![Ventana {
+                nombre: "5h".to_string(),
+                pct_usado: 100.0,
+                reset_at: None,
+                fuente: "error429".to_string(),
+            }],
+            detalle: Some("agotada".to_string()),
+            actualizado_at: 0,
+        };
+        let con_directiva = texto_cuota(&e, true);
+        assert!(
+            con_directiva.contains("cuota AGOTADA"),
+            "el modelo por DEFECTO agotado tiene que llevar la directiva: {con_directiva}"
+        );
+        let sin_directiva = texto_cuota(&e, false);
+        assert!(
+            !sin_directiva.contains("cuota AGOTADA"),
+            "otro proveedor no puede mandar a parar: {sin_directiva}"
+        );
+        assert!(
+            sin_directiva.contains("NO afecta"),
+            "el aviso tiene que decir que no afecta al modelo elegido: {sin_directiva}"
+        );
+    }
+
+    /// Una respuesta buena deja al proveedor en Normal (su cuota volvió).
+    #[test]
+    fn una_respuesta_buena_deja_al_proveedor_en_normal() {
+        let id = "proveedor-de-prueba".to_string();
+        {
+            let mut m = mapa().lock().unwrap_or_else(|p| p.into_inner());
+            m.insert(
+                id.clone(),
+                Estado {
+                    provider: id.clone(),
+                    nivel: Nivel::Pausa,
+                    ventanas: vec![Ventana {
+                        nombre: "5h".to_string(),
+                        pct_usado: 100.0,
+                        reset_at: None,
+                        fuente: "error429".to_string(),
+                    }],
+                    detalle: Some("agotada".to_string()),
+                    actualizado_at: 0,
+                },
+            );
+        }
+        marcar_operativo(&id);
+        let e = estado(Some(&id));
+        assert!(!e.is_empty(), "el proveedor sigue en el mapa");
+        assert_eq!(
+            e[0].nivel,
+            Nivel::Normal,
+            "tras contestar bien ya no está en pausa"
+        );
+        {
+            let mut m = mapa().lock().unwrap_or_else(|p| p.into_inner());
+            m.remove(&id);
+        }
+    }
 
     #[test]
     fn detecta_429_de_quota() {
