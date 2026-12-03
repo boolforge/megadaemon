@@ -12,8 +12,12 @@
 audit_adversarial_v15
 # Auditorias adversariales AUDIT_SCOUT_UI: fallan mientras el defecto exista.
 audit_scout_ui
-# Auditorias adversariales AUDIT_SCOUT_VOICE: fallan mientras el defecto exista.
-audit_scout_voice
+# MEDIDO 2026-12-03: la suite audit_scout_voice VOLVIO A VERDE.  Los dos
+# rojos (voice03 y voice05) eran consecuencia de la decision del jefe
+# (todo menos reiniciar): voice03 auditaba la allow-list antigua y voice05
+# llevaba una COPIA a mano de la lista (que se quedo vieja: 11 tools
+# inexistentes).  Ahora la lista real se lee del codigo (vr::allowed_tools)
+# y la politica es la del jefe => la suite vuelve a ser la puerta de la voz.
 # Auditoria adversarial AUDIT_SCOUT_HW (incluye hw02_memory_freeze):
 # falla a proposito mientras el defecto exista.
 audit_scout_hw

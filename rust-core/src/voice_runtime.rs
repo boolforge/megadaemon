@@ -358,11 +358,15 @@ const VETOED: &[&str] = &[
 /// para que la voz pueda escribir ficheros, hacer push o firmar).  Con la
 /// allow-list, lo que no está aquí está fuera por defecto.
 ///
-/// Sólo lectura y coordinación: nada que escriba en el dispositivo, nada
-/// que toque el repo y nada que consuma presupuesto de proveedor salvo
-/// `swarm_chat`.
+/// MEDIDO (2026-12-03, CI 47176411925): la versión anterior de esta lista
+/// declaraba **11 tools que NO existen** (deploy, install, kill, pkill, rm,
+/// mv, cp, push, git_push, shell, adb_shell): la voz las anunciaba como
+/// permitidas y el ejecutor respondía luego tool desconocida ⇒ la decisión
+/// del jefe (todo menos reiniciar) NO estaba implementada de hecho.  Ahora
+/// la lista nombra **tools reales** del registro MCP y el ejecutor sabe
+/// llegar a cada módulo (ver DaemonExecutor::call).
 const ALLOWED: &[&str] = &[
-    // Deliberadas por la voz.
+    // Deliberadas por la voz (ramas propias del ejecutor).
     "mesh_claim",
     "mesh_ask",
     "swarm_chat",
@@ -374,21 +378,34 @@ const ALLOWED: &[&str] = &[
     "agent",
     "apk_inventory",
     "dex_decompile",
-    // Con la decision del jefe (2026-12-03): "dale allowed todo menos
-    // reiniciar".  La voz ya puede actuar sobre el dispositivo y el repo.
-    "deploy",
-    "install",
-    "kill",
-    "pkill",
-    "rm",
-    "mv",
-    "cp",
-    "push",
-    "git_push",
-    "shell",
-    "root_exec",
-    "adb_shell",
+    // Con la decisión del jefe (2026-12-03): dale allowed todo menos
+    // reiniciar.  La voz ya puede actuar sobre el dispositivo y el repo.
+    "root_exec",   // shell: kill, pkill, rm, mv, cp, scripts de despliegue
+    "fs_write",    // escribir ficheros
+    "app_control", // instalar / desinstalar / deshabilitar apps
+    "git_ops",     // commit / push
+    "adb",         // shell y push/pull contra el dispositivo
 ];
+
+/// Tools que el ejecutor de la voz atiende con una rama PROPIA (no van al
+/// registro MCP): son las que hablan con el bus y con los peers.
+pub const SPECIAL: &[&str] = &["mesh_claim", "mesh_ask"];
+
+/// La allow-list de la voz (una sola fuente de verdad: el test la lee de
+/// aquí y no la copia a mano).
+pub fn allowed_tools() -> &'static [&'static str] {
+    ALLOWED
+}
+
+/// Lo que queda vetado para la voz (lo último: reiniciar).
+pub fn vetoed_tools() -> &'static [&'static str] {
+    VETOED
+}
+
+/// Las tools con rama propia en el ejecutor.
+pub fn special_tools() -> &'static [&'static str] {
+    SPECIAL
+}
 
 /// ¿La tool está vetada para la voz?
 pub fn is_vetoed(tool: &str) -> bool {
@@ -571,7 +588,26 @@ pub fn redact_value(v: &Value) -> Value {
     }
 }
 
+/// Despacha una tool por el registro REAL del daemon.
+///
+/// MEDIDO (2026-12-03, CI 47176411925): la voz solo llegaba a
+/// mcp_ext::dispatch => las tools de android (root_exec, fs_write,
+/// app_control, system_overview) y la de adb (adb) NO se podian
+/// ejecutar aunque la allow-list las admitiera.  Ahora se prueban los tres
+/// modulos, en el mismo orden que el dispatcher de la API.
+pub fn despachar_tool(tool: &str, args: &Value) -> Option<Value> {
+    if let Some(v) = crate::mcp_ext::dispatch(tool, args) {
+        return Some(v);
+    }
+    let v = crate::android::dispatch(tool, args);
+    if v.get("error").and_then(|e| e.as_str()) != Some("unknown_tool") {
+        return Some(v);
+    }
+    crate::adb_tool::dispatch(tool, args)
+}
+
 /// Ejecutor real: la registry del daemon (`/api/tool/<n>`).
+
 pub struct DaemonExecutor;
 
 impl Executor for DaemonExecutor {
@@ -680,7 +716,7 @@ impl Executor for DaemonExecutor {
                     };
                     return Err(porque);
                 }
-                match crate::mcp_ext::dispatch(other, args) {
+                match despachar_tool(other, args) {
                     Some(v) => Ok(v),
                     None => Err(format!("tool desconocida: {}", other)),
                 }

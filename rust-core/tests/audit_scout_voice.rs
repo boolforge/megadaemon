@@ -123,16 +123,29 @@ fn voice02_el_mensaje_al_buzon_del_peer_no_lleva_secretos() {
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice03_la_allow_list_rechaza_lo_destructivo_y_normaliza_el_nombre() {
+    // DECISION DEL JEFE (2026-12-03): la voz puede actuar sobre el
+    // dispositivo y el repo; lo UNICO vetado es reiniciar.
+    for tool in vr::vetoed_tools() {
+        assert!(
+            !vr::is_allowed(tool),
+            "[VOICE-03] la tool {} NO debería estar en la allow-list de la voz",
+            tool
+        );
+        assert!(
+            vr::is_vetoed(tool),
+            "[VOICE-03] la tool {} debería estar vetada",
+            tool
+        );
+    }
+    // La allow-list sigue siendo una PUERTA: lo que no está en ella está
+    // fuera (aunque no sea una tool de reinicio).
     for tool in [
-        "fs_write",
-        "root_exec",
-        "restart",
-        "reboot",
-        "git_ops",
-        "battery_saver",
-        "adb_shell",
-        "signing_vault",
-        "megadaemon_rizin",
+        "fs_read",
+        "selinux_control",
+        "magisk_module",
+        "kernel_and_blocks",
+        "screen_and_ui",
+        "inject_hooks",
     ] {
         assert!(
             !vr::is_allowed(tool),
@@ -140,10 +153,16 @@ fn voice03_la_allow_list_rechaza_lo_destructivo_y_normaliza_el_nombre() {
             tool
         );
     }
+    // Y lo que el jefe sí autorizó tiene que estar PERMITIDO.
     for tool in [
         "mesh_claim",
         "swarm_chat",
         "system_overview",
+        "root_exec",
+        "fs_write",
+        "app_control",
+        "git_ops",
+        "adb",
         "MESH_CLAIM",
         " mesh_claim ",
     ] {
@@ -156,7 +175,6 @@ fn voice03_la_allow_list_rechaza_lo_destructivo_y_normaliza_el_nombre() {
     println!("[VOICE-03] allow-list verificada (normalización trim+lowercase confirmada)");
 }
 
-// ------------------------------------------------------------------------ //
 // VOICE-04 (control, verde) — AUDIT-VOICE-05: `do` exige `confirm: true`.
 // ------------------------------------------------------------------------ //
 #[test]
@@ -185,22 +203,12 @@ fn voice04_la_accion_do_exige_confirmacion() {
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice05_la_allow_list_no_contiene_tools_inexistentes() {
-    // Contrato copiado de voice_runtime.rs:370-384 (constante privada).
-    let allowed = [
-        "mesh_claim",
-        "mesh_ask",
-        "swarm_chat",
-        "system_overview",
-        "capabilities",
-        "task_queue",
-        "alerts",
-        "agent",
-        "apk_inventory",
-        "dex_decompile",
-        "mesh_snapshot",
-    ];
-    // Las dos primeras las ejecuta el propio ejecutor (ramas especiales).
-    let especiales = ["mesh_claim", "mesh_ask"];
+    // La lista REAL de la voz (una sola fuente de verdad): antes el test
+    // llevaba una COPIA a mano => se quedó vieja (anunciaba 11 tools
+    // inexistentes y la real no se comprobaba).
+    let allowed = vr::allowed_tools();
+    // Las que ejecuta el propio ejecutor (ramas especiales).
+    let especiales = vr::special_tools();
     // OJO: `tool_definitions()` devuelve un ARRAY JSON de tools (no un
     // objeto con la clave "tools"): leerlo como objeto daria un registro
     // vacio y el test seria un falso positivo.
@@ -223,7 +231,7 @@ fn voice05_la_allow_list_no_contiene_tools_inexistentes() {
     );
     let mut muertas = vec![];
     for a in allowed {
-        let existe = registro.iter().any(|r| r == a) || especiales.contains(&a);
+        let existe = registro.iter().any(|r| r.as_str() == *a) || especiales.contains(a);
         if !existe {
             muertas.push(a);
         }
