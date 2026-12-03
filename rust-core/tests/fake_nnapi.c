@@ -59,12 +59,18 @@ typedef struct {
     uint32_t opOutputs[MAX_OPS][MAX_OP_OUT];
     int      nOps;
     int      finished;
+    int      identified;            /* identifyInputsAndOutputs llamado */
+    uint32_t idInputs[MAX_OPERANDS];
+    int      nIdInputs;
+    uint32_t idOutputs[MAX_OPERANDS];
+    int      nIdOutputs;
     int      refcount;   /* la compilación mantiene viva la referencia */
 } Model;
 
 typedef struct {
     Model *model;
     int    preference;
+    void  *pinnedDevice;   /* createForDevices: NULL si fue generica */
 } Compilation;
 
 typedef struct {
@@ -146,9 +152,58 @@ int ANeuralNetworksModel_addOperation(void *model, int32_t type,
     return 0;
 }
 
+int ANeuralNetworksModel_identifyInputsAndOutputs(void *model, uint32_t inputCount,
+                                               const uint32_t *inputs,
+                                               uint32_t outputCount,
+                                               const uint32_t *outputs) {
+    if (!model) return 3;                 /* UNEXPECTED_NULL */
+    Model *m = (Model *)model;
+    if (inputCount == 0 || outputCount == 0) return 4;  /* BAD_DATA */
+    if (!inputs || !outputs) return 3;
+    if (inputCount > MAX_OPERANDS || outputCount > MAX_OPERANDS) return 4;
+    for (uint32_t i = 0; i < inputCount; i++)
+        if (inputs[i] >= (uint32_t)m->nOperands) return 4;
+    for (uint32_t i = 0; i < outputCount; i++)
+        if (outputs[i] >= (uint32_t)m->nOperands) return 4;
+    for (uint32_t i = 0; i < inputCount; i++)
+        for (uint32_t j = i + 1; j < inputCount; j++)
+            if (inputs[i] == inputs[j]) return 4;
+    for (uint32_t i = 0; i < outputCount; i++)
+        for (uint32_t j = i + 1; j < outputCount; j++)
+            if (outputs[i] == outputs[j]) return 4;
+    for (uint32_t i = 0; i < inputCount; i++)
+        for (uint32_t j = 0; j < outputCount; j++)
+            if (inputs[i] == outputs[j]) return 4;
+    /* Cada operando debe quedar clasificado como entrada o salida. */
+    for (int i = 0; i < m->nOperands; i++) {
+        /* NNAPI model operands may be graph inputs, constants, or operation
+         * outputs. Intermediate tensors are not model IO, but are valid. */
+        int classified = m->operands[i].hasConst;
+        for (uint32_t j = 0; j < inputCount; j++)
+            if (inputs[j] == (uint32_t)i) { classified = 1; break; }
+        if (!classified)
+            for (uint32_t j = 0; j < outputCount; j++)
+                if (outputs[j] == (uint32_t)i) { classified = 1; break; }
+        if (!classified)
+            for (int op = 0; op < m->nOps && !classified; op++)
+                for (int j = 0; j < m->opOutCount[op]; j++)
+                    if (m->opOutputs[op][j] == (uint32_t)i) { classified = 1; break; }
+        if (!classified) return 4;   /* operando huerfano */
+    }
+    m->nIdInputs = (int)inputCount;
+    m->nIdOutputs = (int)outputCount;
+    for (uint32_t i = 0; i < inputCount; i++) m->idInputs[i] = inputs[i];
+    for (uint32_t i = 0; i < outputCount; i++) m->idOutputs[i] = outputs[i];
+    m->identified = 1;
+    return 0;
+}
+
 int ANeuralNetworksModel_finish(void *model) {
     if (!model) return 3;
-    ((Model *)model)->finished = 1;
+    Model *m = (Model *)model;
+    /* El NDK exige identificar entradas y salidas ANTES de finish. */
+    if (!m->identified) return 4;   /* BAD_DATA */
+    m->finished = 1;
     return 0;
 }
 
@@ -178,9 +233,13 @@ int ANeuralNetworksCompilation_create(void *model, void **compilation) {
 }
 
 int ANeuralNetworksCompilation_createForDevices(void *model, const void **devices,
-                                                size_t numDevices, void **compilation) {
-    (void)devices; (void)numDevices;
-    return ANeuralNetworksCompilation_create(model, compilation);
+                                                uint32_t numDevices, void **compilation) {
+    if (!model || !compilation) return 3;
+    if (numDevices == 0 || !devices) return 4;   /* BAD_DATA */
+    int rc = ANeuralNetworksCompilation_create(model, compilation);
+    if (rc != 0) return rc;
+    ((Compilation *)*compilation)->pinnedDevice = (void *)devices[0];
+    return 0;
 }
 
 int ANeuralNetworksCompilation_setPreference(void *compilation, int32_t preference) {
@@ -268,8 +327,10 @@ static int evaluate(Execution *e) {
     if (!m || !m->finished) return 6; /* BAD_STATE */
     if (!e->input || !e->output) return 4;
 
-    /* Buffers intermedios indexados por operando. */
-    int8_t *bufs[MAX_OPERANDS];
+    /* Buffers intermedios: dominio CODIFICADO (u8) de QUANT8_ASYMM.
+     * El valor real es (byte - zeroPoint) del tensor; por eso los zero
+     * points se leen de cada operando. */
+    uint8_t *bufs[MAX_OPERANDS];
     for (int i = 0; i < m->nOperands; i++) bufs[i] = NULL;
 
     for (int k = 0; k < m->nOps; k++) {
@@ -303,8 +364,12 @@ static int evaluate(Execution *e) {
             float filtScale = m->operands[fIdx].type.scale;
             float outScale = m->operands[outIdx].type.scale;
             float eff = inScale * filtScale;
+            /* Zero points: real = (codificado - zeroPoint) * scale */
+            int32_t inZp   = m->operands[inIdx].type.zeroPoint;
+            int32_t filtZp = m->operands[fIdx].type.zeroPoint;
+            int32_t outZp  = m->operands[outIdx].type.zeroPoint;
 
-            int8_t *out = (int8_t *)calloc((size_t)oh * ow * oc, 1);
+            uint8_t *out = (uint8_t *)calloc((size_t)oh * ow * oc, 1);
             if (!out) return 1;
             for (uint32_t y = 0; y < oh; y++) {
                 for (uint32_t x = 0; x < ow; x++) {
@@ -316,17 +381,18 @@ static int evaluate(Execution *e) {
                                 long ix = (long)(x * sw + dx) - padL;
                                 int32_t qx = 0;
                                 if (iy >= 0 && ix >= 0 && iy < (long)ih && ix < (long)iw)
-                                    qx = (int32_t)img[(size_t)iy * iw + ix];
-                                int32_t fw = (int32_t)(int8_t)flt[(size_t)c * 9 + dy * 3 + dx];
+                                    qx = (int32_t)img[(size_t)iy * iw + ix] - inZp;
+                                /* El filtro se decodifica con SU zero point:
+                                 * con zp=128 el byte 96 es -32 (no +96). */
+                                int32_t fw = (int32_t)flt[(size_t)c * 9 + dy * 3 + dx] - filtZp;
                                 acc += qx * fw;
                             }
                         }
                         float real = (float)acc * eff;
-                        int32_t q = (int32_t)roundf(real / outScale);
-                        (void)0;
-                        if (q > 127) q = 127;
-                        if (q < -128) q = -128;
-                        out[((size_t)y * ow + x) * oc + c] = (int8_t)q;
+                        int32_t q = (int32_t)roundf(real / outScale) + outZp;
+                        if (q > 255) q = 255;
+                        if (q < 0) q = 0;
+                        out[((size_t)y * ow + x) * oc + c] = (uint8_t)q;
                     }
                 }
             }
@@ -346,11 +412,13 @@ static int evaluate(Execution *e) {
             uint32_t iw = m->operands[inIdx].type.dimensions[2];
             uint32_t ch = m->operands[inIdx].type.dimensions[3];
             size_t n = (size_t)ih * iw * ch;
-            int8_t *out = (int8_t *)malloc(n ? n : 1);
+            uint8_t *out = (uint8_t *)malloc(n ? n : 1);
             if (!out) return 1;
+            /* real >= 0  <=>  codificado >= zeroPoint */
+            int32_t outZp = m->operands[outIdx].type.zeroPoint;
             for (size_t i = 0; i < n; i++) {
-                int8_t v = bufs[inIdx][i];
-                out[i] = v > 0 ? v : 0;
+                int32_t v = (int32_t)bufs[inIdx][i];
+                out[i] = (uint8_t)(v > outZp ? v : outZp);
             }
             if (getenv("FAKE_NNAPI_DEBUG")) {
                 int32_t mx = 0; int nz = 0;
@@ -371,23 +439,27 @@ static int evaluate(Execution *e) {
             uint32_t ch  = m->operands[inIdx].type.dimensions[3];
             uint32_t oh = m->operands[outIdx].type.dimensions[1];
             uint32_t ow = m->operands[outIdx].type.dimensions[2];
-            int8_t *out = (int8_t *)calloc((size_t)oh * ow * ch, 1);
+            uint8_t *out = (uint8_t *)calloc((size_t)oh * ow * ch, 1);
             if (!out) return 1;
+            /* El codificado es monotonico respecto al valor real: el maximo
+             * en el dominio codificado es el maximo real. El suelo es el
+             * zeroPoint (real 0), igual que el clamp del dominio signed. */
+            int32_t outZp = m->operands[outIdx].type.zeroPoint;
             for (uint32_t y = 0; y < oh; y++) {
                 for (uint32_t x = 0; x < ow; x++) {
                     for (uint32_t c = 0; c < ch; c++) {
-                        int8_t best = -128;
+                        int32_t best = 0;
                         for (int dy = 0; dy < fh; dy++) {
                             for (int dx = 0; dx < fw; dx++) {
                                 long iy = (long)(y * sh + dy) - padT;
                                 long ix = (long)(x * sw + dx) - padL;
                                 if (iy < 0 || ix < 0 || iy >= (long)sh_ || ix >= (long)sw_) continue;
-                                int8_t v = bufs[inIdx][((size_t)iy * sw_ + ix) * ch + c];
+                                int32_t v = (int32_t)bufs[inIdx][((size_t)iy * sw_ + ix) * ch + c];
                                 if (v > best) best = v;
                             }
                         }
-                        if (best < 0) best = 0;
-                        out[((size_t)y * ow + x) * ch + c] = best;
+                        if (best < outZp) best = outZp;
+                        out[((size_t)y * ow + x) * ch + c] = (uint8_t)best;
                     }
                 }
             }
@@ -442,6 +514,12 @@ int ANeuralNetworksDevice_getVersion(void *device, const char **version) {
     if (!device || !version) return 3;
     uintptr_t idx = (uintptr_t)device - 1;
     *version = (idx == 0) ? kAccelVersion : kCpuVersion;
+    return 0;
+}
+
+int ANeuralNetworksDevice_getFeatureLevel(void *device, int32_t *level) {
+    if (!device || !level) return 3;
+    *level = 29;   /* el fake representa un driver de API 29+ */
     return 0;
 }
 
