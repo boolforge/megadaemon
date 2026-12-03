@@ -612,8 +612,17 @@ pub fn marcar_operativo(provider: &str) {
     if e.nivel == Nivel::Normal && e.ventanas.is_empty() {
         return;
     }
+    // MEDIDO (2026-12-03, CI 47176411925): esta función hacía
+    // `ventanas.clear()` ⇒ borraba TAMBIÉN la ventana "tokens" que
+    // `registrar_uso` acababa de registrar (el consumo real se perdía y el
+    // test de routing veía `ventanas: []`).
+    //
+    // Ahora se van SÓLO las ventanas que AFIRMAN que la cuota está
+    // agotada: la del error 429 ("cupo") y las que ya están al 100 %.
+    // El consumo medido ("uso" y "tokens") se CONSERVA: es un dato, no
+    // una señal de parada.
+    e.ventanas.retain(|v| v.nombre != "cupo" && v.pct_usado < 100.0);
     e.nivel = Nivel::Normal;
-    e.ventanas.clear();
     e.detalle = None;
     e.actualizado_at = ahora();
     drop(m);
@@ -839,6 +848,39 @@ mod tests {
             e[0].nivel,
             Nivel::Normal,
             "tras contestar bien ya no está en pausa"
+        );
+        {
+            let mut m = mapa().lock().unwrap_or_else(|p| p.into_inner());
+            m.remove(&id);
+        }
+    }
+
+    /// MEASURED (2026-12-03, CI 47176411925): `marcar_operativo` hacia
+    /// `ventanas.clear()` ⇒ se llevaba por delante la ventana "tokens" que
+    /// `registrar_uso` acababa de registrar (el consumo real se perdía).
+    /// Ahora limpia la SEÑAL de agotamiento y conserva el dato de uso.
+    #[test]
+    fn una_respuesta_buena_no_borra_el_consumo_medido() {
+        let id = "proveedor-consumo".to_string();
+        registrar_uso(&id, 2000, None);
+        registrar_error_cuota_con_retry_after(&id, 429, "rate limit reached", Some(60));
+        marcar_operativo(&id);
+        let e = estado(Some(&id));
+        assert!(!e.is_empty(), "el proveedor sigue en el mapa");
+        assert_eq!(
+            e[0].nivel,
+            Nivel::Normal,
+            "una respuesta buena deja al proveedor en normal"
+        );
+        assert!(
+            e[0].ventanas.iter().any(|v| v.nombre == "tokens"),
+            "el consumo medido se conserva: {:?}",
+            e[0].ventanas
+        );
+        assert!(
+            !e[0].ventanas.iter().any(|v| v.nombre == "cupo"),
+            "la señal de agotamiento sí se va: {:?}",
+            e[0].ventanas
         );
         {
             let mut m = mapa().lock().unwrap_or_else(|p| p.into_inner());
