@@ -236,6 +236,7 @@ pub mod root_stealth;
 pub mod sandbox_linux;
 pub mod script_sandbox;
 pub mod scummvm_save;
+pub mod secretos;
 pub mod seere_v11;
 pub mod self_update;
 pub mod selfsigned_cert;

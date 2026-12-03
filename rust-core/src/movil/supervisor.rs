@@ -1294,6 +1294,75 @@ pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i
     Ok(pid)
 }
 
+// ---------------------------------------------------------------------------
+// LOS SECRETOS DEL AGENTE (PROVEEDORES) DESDE DRIVE
+// ---------------------------------------------------------------------------
+
+/// Cada cuantas vueltas del supervisor se buscan los secretos en Drive.
+///
+/// MEDIDO (2026-12-03): el jefe autorizo que los secretos vivan en Drive.
+/// El supervisor los instala en el vault 0600 del dispositivo: sin ADB y
+/// sin que nadie escriba una key en la pantalla del movil.
+pub const CADA_CUANTOS_SECRETOS: u64 = 12;
+
+/// El estado del aprovisionamiento de secretos (para no machacar Drive).
+#[derive(Debug, Clone, Default)]
+pub struct EstadoSecretos {
+    /// Vuelta del ultimo intento.
+    pub ultimo_intento: u64,
+    /// Si ya se aviso de que no se pudieron aplicar (el aviso, UNA vez).
+    pub avisado: bool,
+    /// Los ids instalados en el ultimo intento con exito.
+    pub instalados: Vec<String>,
+}
+
+/// Instala (si toca) los proveedores que viven en Drive.
+///
+/// Devuelve `true` cuando se instalo algo.  El log NUNCA lleva una key:
+/// solo el id del proveedor.
+pub fn asegurar_secretos(cfg: &Config, estado: &mut EstadoSecretos, turno: u64) -> bool {
+    if turno.saturating_sub(estado.ultimo_intento) < CADA_CUANTOS_SECRETOS {
+        return false;
+    }
+    estado.ultimo_intento = turno;
+    let sd = crate::cockpit_server::state_dir();
+    match crate::secretos::aplicar_desde_drive(&sd) {
+        Ok(informe) => {
+            let ids: Vec<String> = informe["applied"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x["id"].as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            if !ids.is_empty() {
+                super::log_linea(
+                    cfg,
+                    &format!("secrets installed from Drive: {}", ids.join(", ")),
+                );
+                write_state(
+                    cfg,
+                    &format!("SECRETS: {} provider(s) installed from Drive", ids.len()),
+                );
+            }
+            estado.instalados = ids;
+            estado.avisado = false;
+            true
+        }
+        Err(e) => {
+            if !estado.avisado {
+                estado.avisado = true;
+                super::log_linea(
+                    cfg,
+                    &format!("secrets: they could not be applied from Drive: {e}"),
+                );
+            }
+            false
+        }
+    }
+}
+
 // EL BUCLE
 // ---------------------------------------------------------------------------
 
@@ -1310,6 +1379,10 @@ pub struct Estado {
     pub unresponsive_streak: u32,
     /// El estado del motor local del agente (SEERE / llama-server).
     pub motor: EstadoMotor,
+    /// El estado del aprovisionamiento de secretos desde Drive.
+    pub secretos: EstadoSecretos,
+    /// Vuelta del bucle (para no repetir trabajo cada vuelta).
+    pub turno: u64,
 }
 
 /// Toma el **puesto** del supervisor (un solo supervisor en el móvil).
@@ -1461,6 +1534,10 @@ pub fn correr(cfg: &Config) -> ! {
                 // se quedaba sin motor propio (y sin voz con la nube en
                 // pausa).  Ahora el supervisor de Rust tambien lo levanta.
                 let _ = asegurar_motor_local(&cfg, &mut estado.motor);
+                // Los secretos (proveedores) llegan desde Drive: el vault
+                // 0600 del dispositivo se actualiza solo.
+                estado.turno = estado.turno.wrapping_add(1);
+                let _ = asegurar_secretos(&cfg, &mut estado.secretos, estado.turno);
                 write_url(&cfg);
             }
         }

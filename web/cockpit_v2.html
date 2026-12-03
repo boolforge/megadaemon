@@ -333,6 +333,7 @@
             <select class="input" id="agente-modelo" aria-label="Model for the planner"></select>
             <button class="btn btn--sm btn--ghost" id="agente-modelos">Refresh models</button>
             <button class="btn btn--sm btn--ghost" id="agente-configurar">Configure this one</button>
+            <button class="btn btn--sm btn--ghost" id="agente-secretos">Install the secrets from Drive</button>
           </div>
           <span class="field__hint">Every provider is selectable, SaaS or not. The planner uses exactly this model; if it cannot be used the plan says why instead of answering with another provider.</span>
         </div>
@@ -6480,6 +6481,29 @@ function bindEvents() {
   $("#agente-configurar").addEventListener("click", function () {
     const sel = $("#agente-modelo");
     provAbrir(sel ? sel.value : "");
+  });
+  // Los secretos (keys) viven en Google Drive: el daemon los instala en su
+  // vault 0600.  El informe NUNCA lleva la key: solo su sha16.
+  $("#agente-secretos").addEventListener("click", async function () {
+    toast("info", "Looking in Drive", "the daemon installs what it finds there");
+    let r = null;
+    try {
+      r = await apiCall("/api/v2/secretos", () => fetch("/api/v2/secretos", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: "{}"
+      }));
+    } catch (e) {
+      toast("error", "The secrets were not installed", String(e && e.message || e));
+      return;
+    }
+    const ap = r.applied || [];
+    const ids = ap.map(function (x) { return x.id; }).join(", ");
+    $("#prov-resultado").innerHTML = '<div class="notice notice--accent"><div><div class="notice__title">Secrets from Drive</div><div>' +
+      esc(ids ? ("installed: " + ids) : "nothing to install (the document is empty or has no new provider)") +
+      "</div></div></div>";
+    toast("ok", "Secrets from Drive", ids || "nothing to install");
+    await loadAgente();
   });
   // Configuracion de proveedores (id, endpoint, modelo, key).
   $("#prov-nuevo").addEventListener("click", function () { provAbrir(""); });

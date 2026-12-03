@@ -1,5 +1,6 @@
 {
   "routes.get.api.v2.agentic": "Bucle de auto-mejora local: fases, notas de aprendizaje, fallos y ajustes propuestos.",
+  "routes.post.api.v2.secretos": "Instala los proveedores que viven en Google Drive (los secretos del agente). El informe nunca lleva una key: solo su sha16.",
   "routes.get.api.v2.alerts": "Alertas activas con severidad, dedup, acuse y estado del canal webhook.",
   "routes.get.api.v2.antigravity": "Antigravity (motor agéntico del móvil): estado del language server, sesión de Google, catálogo real de modelos y cola de tareas. 1 fetch por vista.",
   "routes.get.api.v2.antigravity.conversation": "Lee una conversación completa de Antigravity. Parámetro ?id= (cascadeId).",

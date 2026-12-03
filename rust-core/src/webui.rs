@@ -83,6 +83,7 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/alerts"),
         ("GET", "/api/v2/re"),
         ("GET", "/api/v2/agentic"),
+        ("POST", "/api/v2/secretos"),
         ("GET", "/api/v2/share"),
         ("GET", "/api/v2/share/get"),
         ("POST", "/api/v2/share/put"),
@@ -186,6 +187,7 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/alerts", t("routes.get.api.v2.alerts")),
         ("GET", "/api/v2/re", t("routes.get.api.v2.re")),
         ("GET", "/api/v2/agentic", t("routes.get.api.v2.agentic")),
+        ("POST", "/api/v2/secretos", t("routes.post.api.v2.secretos")),
         ("GET", "/api/v2/share", t("routes.get.api.v2.share")),
         ("GET", "/api/v2/share/get", t("routes.get.api.v2.share.get")),
         ("POST", "/api/v2/share/put", t("routes.post.api.v2.share.put")),
@@ -242,6 +244,16 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/inventario", t("routes.get.api.v2.inventario")),
         ("GET", "/api/v2/devlog", t("routes.get.api.v2.devlog")),
     ]
+}
+
+/// Installs the providers that live in Google Drive (the secrets of the
+/// agent).  The report NEVER carries a key: only its sha16.
+pub fn secretos_desde_drive() -> Value {
+    let sd = crate::cockpit_server::state_dir();
+    match crate::secretos::aplicar_desde_drive(&sd) {
+        Ok(v) => v,
+        Err(e) => json!({ "ok": false, "error": e, "source": "drive" }),
+    }
 }
 
 /// JSON documentation of the v2 API (the UI's "System" panel consumes it).
@@ -5523,6 +5535,9 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("GET", "/api/v2/alerts") => alerts_view(),
             ("GET", "/api/v2/re") => re_apps(),
             ("GET", "/api/v2/agentic") => agentic_loop_status(),
+        // Los secretos del agente (providers) viven en Google Drive y el
+        // daemon los instala en su vault 0600.
+        ("POST", "/api/v2/secretos") => secretos_desde_drive(),
             ("GET", "/api/v2/share") => shared_files(),
             ("GET", "/api/v2/routes") => routes_doc(),
             ("GET", "/api/v2/i18n") => {

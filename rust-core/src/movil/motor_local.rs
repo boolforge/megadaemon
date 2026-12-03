@@ -245,10 +245,12 @@ mod tests {
 
     #[test]
     fn sin_binario_no_es_un_fallo_sino_una_decision() {
-        let d = Decision::SinBinario("x".into());
+        // La decision REAL (la que toma el supervisor), no una de mentira:
+        // sin binario no es un fallo, la cascada de nube es el camino normal.
+        let d = decidir(false, None, None);
         assert_eq!(d.as_str(), "sin_binario");
         assert!(!d.disponible());
-        assert!(d.motivo().contains("cloud cascade"));
+        assert!(d.motivo().contains("cloud cascade"), "{}", d.motivo());
     }
 
     #[test]
@@ -331,14 +333,18 @@ mod tests {
 
     #[test]
     fn el_binario_se_resuelve_de_la_lista() {
+        // Los candidatos son RUTAS COMPLETAS del binario (como en el shell:
+        // /data/data/com.agy/files/runtime/bin/llama-server, ...).
         let d = tmpdir("bin");
         let f = d.join("llama-server");
         fs::write(&f, b"x").unwrap();
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&f, fs::Permissions::from_mode(0o755)).unwrap();
-        let dir = d.to_string_lossy().to_string();
-        let p = resolver_binario_en(&[dir.as_str()]).unwrap();
+        let ruta = f.to_string_lossy().to_string();
+        let p = resolver_binario_en(&[ruta.as_str()]).unwrap();
         assert!(p.to_string_lossy().ends_with("llama-server"));
+        // Un candidato que no existe NO se inventa.
+        assert!(resolver_binario_en(&["/no/existe/llama-server"]).is_none());
         let _ = fs::remove_dir_all(&d);
     }
 
