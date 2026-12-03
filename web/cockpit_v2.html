@@ -5459,7 +5459,21 @@ function paintCuota(q) {
       "(the query happens when a real call is requested).</div>" +
       '<div class="mono small muted" style="margin-top:.3rem">' + esc(JSON.stringify(comp).slice(0, 300)) + "</div></div></div>";
   }
-  html += '<dl class="kv mt-3"><dt>Daily budget</dt><dd>' + esc(String(pres.usd !== undefined ? pres.usd + " USD" : (pres.spent_usd !== undefined ? pres.spent_usd + " USD spent" : "—"))) + "</dd>" +
+  // MEDIDO (2026-12-03): el panel pintaba lo GASTADO pero no el TOPE ni
+  // lo que QUEDA: el jefe no podia ver si el presupuesto era el problema
+  // (de hecho el veto por presupuesto ya salta en la traza del proveedor:
+  // "SALTADO (presupuesto)").
+  const dinero = function (v) {
+    if (v === undefined || v === null) return "—";
+    const n = Number(v);
+    return isNaN(n) ? String(v) : n.toFixed(4) + " USD";
+  };
+  const gastado = pres.spend_usd !== undefined ? pres.spend_usd : pres.usd;
+  html += '<dl class="kv mt-3"><dt>Daily budget</dt><dd>' + esc(dinero(gastado)) +
+    " spent of " + esc(dinero(pres.limit_usd)) + "</dd>" +
+    "<dt>Remaining</dt><dd>" + esc(dinero(pres.remaining_usd)) + "</dd>" +
+    "<dt>Calls today</dt><dd>" + esc(String(pres.calls_total !== undefined ? pres.calls_total : "—")) +
+    " · tokens " + esc(String(pres.tokens_total !== undefined ? pres.tokens_total : "—")) + "</dd>" +
     "<dt>Notice to the agent</dt><dd>" + esc(q.aviso ? (String(q.aviso).slice ? String(q.aviso).slice(0, 200) : String(q.aviso)) : "—") + "</dd></dl>";
   el.innerHTML = html;
 }
