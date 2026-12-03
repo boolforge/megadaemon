@@ -16,7 +16,6 @@
 //!   `open` (protegido por el guardian) y `write` (que no hookeamos).
 
 use std::cell::Cell;
-use std::ffi::CString;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -179,45 +178,16 @@ pub fn ahora_ms() -> u64 {
 
 /// Abre un fichero en modo `O_APPEND|O_CREAT|O_WRONLY|O_CLOEXEC`.
 fn abrir_append(ruta: &str) -> Result<i32, String> {
-    let c = CString::new(ruta).map_err(|_| "ruta con NUL".to_string())?;
-    let fd = unsafe {
-        libc::open(
-            c.as_ptr(),
-            libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND | libc::O_CLOEXEC,
-            0o600,
-        )
-    };
-    if fd < 0 {
-        let e = std::io::Error::last_os_error();
-        return Err(e.to_string());
-    }
-    Ok(fd)
+    // MEDIDO (2026-12-01): el `open` vive en la FRONTERA
+    // ([`crate::sys::abrir_append`]).
+    crate::sys::abrir_append(ruta)
 }
 
 /// Escribe todo el buffer (reintentando ante `EINTR`).
 fn write_all(fd: i32, buf: &[u8]) -> bool {
-    let mut off = 0usize;
-    while off < buf.len() {
-        let n = unsafe {
-            libc::write(
-                fd,
-                buf[off..].as_ptr() as *const libc::c_void,
-                buf.len() - off,
-            )
-        };
-        if n < 0 {
-            let e = std::io::Error::last_os_error();
-            if e.kind() == std::io::ErrorKind::Interrupted {
-                continue;
-            }
-            return false;
-        }
-        if n == 0 {
-            return false;
-        }
-        off += n as usize;
-    }
-    true
+    // MEDIDO (2026-12-01): el `write` vive en la FRONTERA
+    // ([`crate::sys::write_all`]).
+    crate::sys::write_all(fd, buf)
 }
 
 /// Crea el directorio (y sus ancestros) con modo 0700.  Los fallos NO son
@@ -233,18 +203,10 @@ fn mkdir_p(dir: &str) -> bool {
             ruta.push('/');
         }
         ruta.push_str(parte);
-        let c = match CString::new(ruta.as_str()) {
-            Ok(c) => c,
-            Err(_) => {
-                ok = false;
-                continue;
-            }
-        };
-        if unsafe { libc::mkdir(c.as_ptr(), 0o700) } != 0 {
-            let e = std::io::Error::last_os_error();
-            if e.raw_os_error() != Some(libc::EEXIST) {
-                ok = false;
-            }
+        // MEDIDO (2026-12-01): el `mkdir` (y el `CString` con su NUL) viven
+        // en la FRONTERA ([`crate::sys::mkdir_p`]).
+        if !crate::sys::mkdir_p(&ruta) {
+            ok = false;
         }
     }
     ok
@@ -284,7 +246,9 @@ mod tests {
 /// Construye la linea NDJSON de un evento (con `ts`, `pid` y `tid`).
 fn linea_evento(tid: u32, cuerpo: &str) -> String {
     let ts = ahora_ms();
-    let pid = unsafe { libc::getpid() };
+    // MEDIDO (2026-12-01): el `getpid` vive en la FRONTERA
+    // ([`crate::sys::pid`]).
+    let pid = crate::sys::pid();
     let mut linea = String::with_capacity(cuerpo.len() + 64);
     linea.push_str("{\"ts\":");
     linea.push_str(&ts.to_string());

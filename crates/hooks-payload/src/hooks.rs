@@ -494,12 +494,9 @@ impl InvocationListener for SqliteFinalizeListener {
 
 /// Lee un puntero (un `sqlite3_stmt**` en `prepare`).
 fn leer_puntero(ptr: usize) -> usize {
-    if ptr < 0x1000 {
-        return 0;
-    }
-    // SAFETY: lectura de un puntero de 8 bytes; `ptr` es el `ppStmt` que
-    // la propia SQLite escribió.
-    unsafe { std::ptr::read_unaligned(ptr as *const usize) }
+    // MEDIDO (2026-12-01): la lectura del puntero vive en la FRONTERA
+    // ([`crate::sys::lee_usize`]): aquí no queda ningún `unsafe`.
+    crate::sys::lee_usize(ptr).unwrap_or(0)
 }
 
 /// Tabla que toca una consulta (`from`/`into`/`update`/`join`).
@@ -926,14 +923,9 @@ fn lee_string_go(ptr: usize, len: usize) -> Option<String> {
     }
     let fd = fd_memoria()?;
     let mut buf = vec![0u8; len];
-    let n = unsafe {
-        libc::pread(
-            fd,
-            buf.as_mut_ptr() as *mut libc::c_void,
-            len,
-            ptr as libc::off_t,
-        )
-    };
+    // MEDIDO (2026-12-01): el `pread` vive en la FRONTERA
+    // ([`crate::sys::pread`]).
+    let n = crate::sys::pread(fd, &mut buf, ptr as i64);
     if n != len as isize {
         return None;
     }
@@ -943,12 +935,9 @@ fn lee_string_go(ptr: usize, len: usize) -> Option<String> {
 /// El descriptor de `/proc/self/mem` (se abre una vez y se reutiliza).
 fn fd_memoria() -> Option<i32> {
     static FD: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
-    let fd = *FD.get_or_init(|| unsafe {
-        libc::open(
-            b"/proc/self/mem\0".as_ptr() as *const libc::c_char,
-            libc::O_RDONLY | libc::O_CLOEXEC,
-        )
-    });
+    // MEDIDO (2026-12-01): el `open` vive en la FRONTERA
+    // ([`crate::sys::abrir_lectura`]).
+    let fd = *FD.get_or_init(|| crate::sys::abrir_lectura("/proc/self/mem"));
     if fd < 0 {
         None
     } else {
@@ -966,21 +955,16 @@ fn escribir_en_el_proceso(bytes: &[u8]) -> Option<usize> {
         return None;
     }
     let largo = bytes.len().max(16);
-    unsafe {
-        let p = libc::mmap(
-            std::ptr::null_mut(),
-            largo,
-            libc::PROT_READ | libc::PROT_WRITE,
-            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
-            -1,
-            0,
-        );
-        if p == libc::MAP_FAILED || p.is_null() {
-            return None;
-        }
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), p as *mut u8, bytes.len());
-        Some(p as usize)
-    }
+    // MEDIDO (2026-12-01): el `mmap` vive en la FRONTERA
+    // ([`crate::sys::mmap_anon`]).
+    let p = match crate::sys::mmap_anon(largo) {
+        Some(p) => p,
+        None => return None,
+    };
+    // MEDIDO (2026-12-01): la copia en memoria del proceso vive en la
+    // FRONTERA ([`crate::sys::copiar_en_proceso`]).
+    crate::sys::copiar_en_proceso(p, bytes);
+    Some(p)
 }
 
 /// Instala los hooks del plan: cada línea dice en qué módulo está la

@@ -38,26 +38,21 @@
 
 mod elf;
 mod log;
+mod sys;
 
 use libc::{c_char, c_int, c_void, size_t, sockaddr, socklen_t};
 use std::sync::OnceLock;
 
+// Los alias de firma viven en la FRONTERA (es donde se resuelve el puntero a
+// función): aquí sólo se usan.
+use sys::{
+    FnConnect, FnGetaddrinfo, FnOpen, FnOpenat, FnSendto, FnSqliteOpenV2, FnSqlitePrepareV2,
+    FnSqliteStep, FnUnlink,
+};
+
 // ========================================================================= //
 // Originales (dlsym)
 // ========================================================================= //
-
-type FnSqliteOpenV2 = unsafe extern "C" fn(*const c_char, *mut *mut c_void, c_int, *const c_char) -> c_int;
-type FnSqlitePrepareV2 =
-    unsafe extern "C" fn(*mut c_void, *const c_char, c_int, *mut *mut c_void, *mut *const c_char) -> c_int;
-type FnSqliteStep = unsafe extern "C" fn(*mut c_void) -> c_int;
-type FnConnect = unsafe extern "C" fn(c_int, *const sockaddr, socklen_t) -> c_int;
-type FnSendto =
-    unsafe extern "C" fn(c_int, *const c_void, size_t, c_int, *const sockaddr, socklen_t) -> isize;
-type FnGetaddrinfo =
-    unsafe extern "C" fn(*const c_char, *const c_char, *const libc::addrinfo, *mut *mut libc::addrinfo) -> c_int;
-type FnOpen = unsafe extern "C" fn(*const c_char, c_int, libc::c_uint) -> c_int;
-type FnOpenat = unsafe extern "C" fn(c_int, *const c_char, c_int, libc::c_uint) -> c_int;
-type FnUnlink = unsafe extern "C" fn(*const c_char) -> c_int;
 
 /// Las implementaciones originales (resueltas con `dlsym`).
 #[derive(Default)]
@@ -75,81 +70,33 @@ struct Originales {
 
 static ORIGINALES: OnceLock<Originales> = OnceLock::new();
 
-/// Resuelve un símbolo **original**.
-///
-/// Se prueba `RTLD_NEXT` (el "siguiente" en el orden de búsqueda, que es lo
-/// que corresponde cuando nuestra librería está en el espacio global) y, si
-/// no aparece, `RTLD_DEFAULT`.  Si el puntero devuelto es **el nuestro**
-/// (nuestra definición ganaría el enlace), se descarta: llamarse a sí mismo
-/// es un bucle infinito.
-fn resolver<T: Copy>(nombre: &str, evitar: *const c_void) -> Option<T> {
-    let c = std::ffi::CString::new(nombre).ok()?;
-    unsafe {
-        let mut p = libc::dlsym(libc::RTLD_NEXT, c.as_ptr());
-        if p.is_null() {
-            p = libc::dlsym(libc::RTLD_DEFAULT, c.as_ptr());
-        }
-        if p.is_null() {
-            return None;
-        }
-        if p as *const c_void == evitar {
-            return None;
-        }
-        Some(std::mem::transmute(p))
-    }
-}
-
 fn originales() -> &'static Originales {
     ORIGINALES.get_or_init(|| {
         // Las direcciones de nuestros ganchos: sirven para no resolverlos a
         // nosotros mismos.
-        let p_prepare: unsafe extern "C" fn(
-            *mut c_void,
-            *const c_char,
-            c_int,
-            *mut *mut c_void,
-            *mut *const c_char,
-        ) -> c_int = sqlite3_prepare_v2;
-        let p_step: unsafe extern "C" fn(*mut c_void) -> c_int = sqlite3_step;
-        let p_open_v2: unsafe extern "C" fn(
-            *const c_char,
-            *mut *mut c_void,
-            c_int,
-            *const c_char,
-        ) -> c_int = sqlite3_open_v2;
-        let p_connect: unsafe extern "C" fn(c_int, *const sockaddr, socklen_t) -> c_int = connect;
-        let p_sendto: unsafe extern "C" fn(
-            c_int,
-            *const c_void,
-            size_t,
-            c_int,
-            *const sockaddr,
-            socklen_t,
-        ) -> isize = sendto;
-        let p_getaddrinfo: unsafe extern "C" fn(
-            *const c_char,
-            *const c_char,
-            *const libc::addrinfo,
-            *mut *mut libc::addrinfo,
-        ) -> c_int = getaddrinfo;
-        let p_open: unsafe extern "C" fn(*const c_char, c_int, libc::c_uint) -> c_int = open;
-        let p_openat: unsafe extern "C" fn(c_int, *const c_char, c_int, libc::c_uint) -> c_int =
-            openat;
-        let p_unlink: unsafe extern "C" fn(*const c_char) -> c_int = unlink;
+        let p_prepare: FnSqlitePrepareV2 = sqlite3_prepare_v2;
+        let p_step: FnSqliteStep = sqlite3_step;
+        let p_open_v2: FnSqliteOpenV2 = sqlite3_open_v2;
+        let p_connect: FnConnect = connect;
+        let p_sendto: FnSendto = sendto;
+        let p_getaddrinfo: FnGetaddrinfo = getaddrinfo;
+        let p_open: FnOpen = hook_open;
+        let p_openat: FnOpenat = openat;
+        let p_unlink: FnUnlink = unlink;
 
         Originales {
-            sqlite3_open_v2: resolver("sqlite3_open_v2", p_open_v2 as *const () as *const c_void),
-            sqlite3_prepare_v2: resolver(
+            sqlite3_open_v2: sys::resolver("sqlite3_open_v2", p_open_v2 as *const () as *const c_void),
+            sqlite3_prepare_v2: sys::resolver(
                 "sqlite3_prepare_v2",
                 p_prepare as *const () as *const c_void,
             ),
-            sqlite3_step: resolver("sqlite3_step", p_step as *const () as *const c_void),
-            connect: resolver("connect", p_connect as *const () as *const c_void),
-            sendto: resolver("sendto", p_sendto as *const () as *const c_void),
-            getaddrinfo: resolver("getaddrinfo", p_getaddrinfo as *const () as *const c_void),
-            open: resolver("open", p_open as *const () as *const c_void),
-            openat: resolver("openat", p_openat as *const () as *const c_void),
-            unlink: resolver("unlink", p_unlink as *const () as *const c_void),
+            sqlite3_step: sys::resolver("sqlite3_step", p_step as *const () as *const c_void),
+            connect: sys::resolver("connect", p_connect as *const () as *const c_void),
+            sendto: sys::resolver("sendto", p_sendto as *const () as *const c_void),
+            getaddrinfo: sys::resolver("getaddrinfo", p_getaddrinfo as *const () as *const c_void),
+            open: sys::resolver("open", p_open as *const () as *const c_void),
+            openat: sys::resolver("openat", p_openat as *const () as *const c_void),
+            unlink: sys::resolver("unlink", p_unlink as *const () as *const c_void),
         }
     })
 }
@@ -157,28 +104,6 @@ fn originales() -> &'static Originales {
 // ========================================================================= //
 // Utilidades
 // ========================================================================= //
-
-/// Lee una cadena C (acotada): devuelve `None` si el puntero es nulo o
-/// la cadena está vacía.
-fn leer_cstr(p: *const c_char, max: usize) -> Option<String> {
-    if p.is_null() {
-        return None;
-    }
-    let mut out = Vec::new();
-    let mut i = 0usize;
-    while i < max {
-        let b = unsafe { *p.add(i) } as u8;
-        if b == 0 {
-            break;
-        }
-        out.push(b);
-        i += 1;
-    }
-    if out.is_empty() {
-        return None;
-    }
-    Some(String::from_utf8_lossy(&out).to_string())
-}
 
 /// Recorta un detalle para que el NDJSON no crezca sin límite.
 fn recortar(s: &str, max: usize) -> String {
@@ -205,38 +130,12 @@ fn ruta_interna(ruta: &str) -> bool {
     INTERNAS.iter().any(|p| ruta.starts_with(p) || ruta.contains(p))
 }
 
-/// Lee un puerto en big-endian sin desalinear la memoria.
-fn puerto_be(addr: *const sockaddr, off: usize) -> u16 {
-    unsafe {
-        let b = addr as *const u8;
-        let hi = *b.add(off) as u16;
-        let lo = *b.add(off + 1) as u16;
-        (hi << 8) | lo
-    }
-}
-
 /// Describe un `sockaddr` como `host:puerto` (o `unix:...`).
+///
+/// MEDIDO (2026-12-01): la lectura de la memoria del `sockaddr` vive en la
+/// FRONTERA ([`sys::describir_sockaddr`]): aquí no queda ningún `unsafe`.
 fn describir_sockaddr(addr: *const sockaddr, len: socklen_t) -> String {
-    if addr.is_null() || (len as usize) < 8 {
-        return "?".to_string();
-    }
-    unsafe {
-        let sa = &*addr;
-        match sa.sa_family as i32 {
-            libc::AF_INET => {
-                let p = puerto_be(addr, 2);
-                let ip = *((addr as *const u8).add(4).cast::<[u8; 4]>());
-                format!("{}:{}", std::net::Ipv4Addr::from(ip), p)
-            }
-            libc::AF_INET6 => {
-                let p = puerto_be(addr, 2);
-                let ip = *((addr as *const u8).add(8).cast::<[u8; 16]>());
-                format!("[{}]:{}", std::net::Ipv6Addr::from(ip), p)
-            }
-            libc::AF_UNIX => "unix".to_string(),
-            _ => format!("familia-{}", sa.sa_family),
-        }
-    }
+    sys::describir_sockaddr(addr, len)
 }
 
 // ========================================================================= //
@@ -245,13 +144,13 @@ fn describir_sockaddr(addr: *const sockaddr, len: socklen_t) -> String {
 
 /// `sqlite3_open_v2`: ruta de la base de datos.
 #[no_mangle]
-pub unsafe extern "C" fn sqlite3_open_v2(
+pub extern "C" fn sqlite3_open_v2(
     filename: *const c_char,
     pp_db: *mut *mut c_void,
     flags: c_int,
     vfs: *const c_char,
 ) -> c_int {
-    let ruta = leer_cstr(filename, 1024);
+    let ruta = sys::leer_cstr(filename, 1024);
     log::evento("sqlite", "open", ruta.as_deref());
     match originales().sqlite3_open_v2 {
         Some(f) => f(filename, pp_db, flags, vfs),
@@ -261,14 +160,14 @@ pub unsafe extern "C" fn sqlite3_open_v2(
 
 /// `sqlite3_prepare_v2`: la consulta.
 #[no_mangle]
-pub unsafe extern "C" fn sqlite3_prepare_v2(
+pub extern "C" fn sqlite3_prepare_v2(
     db: *mut c_void,
     sql: *const c_char,
     n_byte: c_int,
     stmt: *mut *mut c_void,
     tail: *mut *const c_char,
 ) -> c_int {
-    let texto = leer_cstr(sql, 4096).map(|s| recortar(&s, 400));
+    let texto = sys::leer_cstr(sql, 4096).map(|s| recortar(&s, 400));
     log::evento("sqlite", "prepare", texto.as_deref());
     match originales().sqlite3_prepare_v2 {
         Some(f) => f(db, sql, n_byte, stmt, tail),
@@ -278,7 +177,7 @@ pub unsafe extern "C" fn sqlite3_prepare_v2(
 
 /// `sqlite3_step`: la ejecución de la consulta.
 #[no_mangle]
-pub unsafe extern "C" fn sqlite3_step(stmt: *mut c_void) -> c_int {
+pub extern "C" fn sqlite3_step(stmt: *mut c_void) -> c_int {
     log::evento("sqlite", "step", Some("stmt"));
     match originales().sqlite3_step {
         Some(f) => f(stmt),
@@ -288,7 +187,7 @@ pub unsafe extern "C" fn sqlite3_step(stmt: *mut c_void) -> c_int {
 
 /// `connect`: el host y el puerto de cada socket.
 #[no_mangle]
-pub unsafe extern "C" fn connect(sockfd: c_int, addr: *const sockaddr, len: socklen_t) -> c_int {
+pub extern "C" fn connect(sockfd: c_int, addr: *const sockaddr, len: socklen_t) -> c_int {
     let destino = describir_sockaddr(addr, len);
     log::evento("red", "connect", Some(&destino));
     match originales().connect {
@@ -300,7 +199,7 @@ pub unsafe extern "C" fn connect(sockfd: c_int, addr: *const sockaddr, len: sock
 /// `sendto`: el destino y el tamaño ( **nunca** el contenido: puede llevar la
 /// credencial).
 #[no_mangle]
-pub unsafe extern "C" fn sendto(
+pub extern "C" fn sendto(
     sockfd: c_int,
     buf: *const c_void,
     len: size_t,
@@ -319,14 +218,14 @@ pub unsafe extern "C" fn sendto(
 /// `getaddrinfo`: el **nombre** que la app resuelve.  Es el gancho que
 /// verifica el parche del endpoint.
 #[no_mangle]
-pub unsafe extern "C" fn getaddrinfo(
+pub extern "C" fn getaddrinfo(
     node: *const c_char,
     service: *const c_char,
     hints: *const libc::addrinfo,
     res: *mut *mut libc::addrinfo,
 ) -> c_int {
-    let n = leer_cstr(node, 512);
-    let s = leer_cstr(service, 64);
+    let n = sys::leer_cstr(node, 512);
+    let s = sys::leer_cstr(service, 64);
     let mut detalle = String::new();
     if let Some(n) = &n {
         detalle.push_str(n);
@@ -345,9 +244,26 @@ pub unsafe extern "C" fn getaddrinfo(
 }
 
 /// `open`: fichero abierto.
-#[no_mangle]
-pub unsafe extern "C" fn open(path: *const c_char, flags: c_int, mode: libc::c_uint) -> c_int {
-    if let Some(p) = leer_cstr(path, 1024) {
+///
+/// MEDIDO (2026-12-01): esta función **no** se exporta con el nombre `open`
+/// (y por eso se llama `hook_open` en Rust).  Motivo: la std declara el
+/// símbolo `open` del runtime con firma **variádica**
+/// (`unsafe extern "C" fn(*const i8, i32, ...) -> i32`) ⇒ definirlo con
+/// `#[no_mangle]` (o con `#[export_name]`) y otra firma da el error del
+/// compilador *"invalid definition of the runtime `open` symbol used by the
+/// standard library"*, y con la firma variádica exacta Rust **no deja leer**
+/// el argumento `mode` (el modo con el que se crea el fichero) ⇒ el gancho
+/// no podría reenviar la llamada.
+///
+/// **Qué se pierde**: los módulos que se carguen **después** del payload no
+/// enlazan su `open` con el gancho (los que ya estaban cargados **sí**: el
+/// parche del GOT les reescribe la ranura, que es el mecanismo principal y
+/// el único que funciona en Android, como explica el módulo).
+/// El resto de los ganchos (`sqlite3_*`, `connect`, `sendto`, `getaddrinfo`,
+/// `openat`, `unlink`) **sí** se exportan, porque sus firmas coinciden con
+/// las de la std y no hay conflicto.
+pub extern "C" fn hook_open(path: *const c_char, flags: c_int, mode: libc::c_uint) -> c_int {
+    if let Some(p) = sys::leer_cstr(path, 1024) {
         if !ruta_interna(&p) {
             log::evento("ficheros", "open", Some(&recortar(&p, 512)));
         }
@@ -360,13 +276,13 @@ pub unsafe extern "C" fn open(path: *const c_char, flags: c_int, mode: libc::c_u
 
 /// `openat`: fichero abierto (con directorio de referencia).
 #[no_mangle]
-pub unsafe extern "C" fn openat(
+pub extern "C" fn openat(
     dirfd: c_int,
     path: *const c_char,
     flags: c_int,
     mode: libc::c_uint,
 ) -> c_int {
-    if let Some(p) = leer_cstr(path, 1024) {
+    if let Some(p) = sys::leer_cstr(path, 1024) {
         if !ruta_interna(&p) {
             log::evento("ficheros", "openat", Some(&recortar(&p, 512)));
         }
@@ -379,8 +295,8 @@ pub unsafe extern "C" fn openat(
 
 /// `unlink`: fichero borrado.
 #[no_mangle]
-pub unsafe extern "C" fn unlink(path: *const c_char) -> c_int {
-    if let Some(p) = leer_cstr(path, 1024) {
+pub extern "C" fn unlink(path: *const c_char) -> c_int {
+    if let Some(p) = sys::leer_cstr(path, 1024) {
         if !ruta_interna(&p) {
             log::evento("ficheros", "unlink", Some(&recortar(&p, 512)));
         }
@@ -461,60 +377,44 @@ fn bias_de(zonas: &[Zona], ruta: &str) -> u64 {
 
 /// Dirección de nuestro gancho para un nombre de símbolo (si lo tenemos).
 fn destino_de(nombre: &str) -> Option<u64> {
+    // MEDIDO (2026-12-01): los alias de firma son los de la FRONTERA y son
+    // SEGUROS (`extern "C" fn`, no `unsafe extern "C" fn`): la ABI en C es
+    // idéntica, pero así el gancho no necesita bloques `unsafe`.
     let p: Option<*const ()> = match nombre {
         "sqlite3_open_v2" => {
-            let f: unsafe extern "C" fn(*const c_char, *mut *mut c_void, c_int, *const c_char) -> c_int =
-                sqlite3_open_v2;
+            let f: FnSqliteOpenV2 = sqlite3_open_v2;
             Some(f as *const ())
         }
         "sqlite3_prepare_v2" => {
-            let f: unsafe extern "C" fn(
-                *mut c_void,
-                *const c_char,
-                c_int,
-                *mut *mut c_void,
-                *mut *const c_char,
-            ) -> c_int = sqlite3_prepare_v2;
+            let f: FnSqlitePrepareV2 = sqlite3_prepare_v2;
             Some(f as *const ())
         }
         "sqlite3_step" => {
-            let f: unsafe extern "C" fn(*mut c_void) -> c_int = sqlite3_step;
+            let f: FnSqliteStep = sqlite3_step;
             Some(f as *const ())
         }
         "connect" => {
-            let f: unsafe extern "C" fn(c_int, *const sockaddr, socklen_t) -> c_int = connect;
+            let f: FnConnect = connect;
             Some(f as *const ())
         }
         "sendto" => {
-            let f: unsafe extern "C" fn(
-                c_int,
-                *const c_void,
-                size_t,
-                c_int,
-                *const sockaddr,
-                socklen_t,
-            ) -> isize = sendto;
+            let f: FnSendto = sendto;
             Some(f as *const ())
         }
         "getaddrinfo" => {
-            let f: unsafe extern "C" fn(
-                *const c_char,
-                *const c_char,
-                *const libc::addrinfo,
-                *mut *mut libc::addrinfo,
-            ) -> c_int = getaddrinfo;
+            let f: FnGetaddrinfo = getaddrinfo;
             Some(f as *const ())
         }
         "open" => {
-            let f: unsafe extern "C" fn(*const c_char, c_int, libc::c_uint) -> c_int = open;
+            let f: FnOpen = hook_open;
             Some(f as *const ())
         }
         "openat" => {
-            let f: unsafe extern "C" fn(c_int, *const c_char, c_int, libc::c_uint) -> c_int = openat;
+            let f: FnOpenat = openat;
             Some(f as *const ())
         }
         "unlink" => {
-            let f: unsafe extern "C" fn(*const c_char) -> c_int = unlink;
+            let f: FnUnlink = unlink;
             Some(f as *const ())
         }
         _ => None,
@@ -535,28 +435,15 @@ fn escribir_ranura(zonas: &[Zona], addr: u64, valor: u64) -> bool {
     } else {
         (libc::PROT_READ) as i32
     };
-    if !writable {
-        let r = unsafe {
-            libc::mprotect(
-                pagina as *mut c_void,
-                4096,
-                libc::PROT_READ | libc::PROT_WRITE,
-            )
-        };
-        if r != 0 {
-            return false;
-        }
-    }
-    unsafe {
-        let p = addr as *mut u64;
-        std::ptr::write_volatile(p, valor);
-    }
-    if !writable {
-        unsafe {
-            libc::mprotect(pagina as *mut c_void, 4096, prot_final);
-        }
-    }
-    true
+    // MEDIDO (2026-12-01): el `mprotect` y la escritura en la ranura del GOT
+    // viven en la FRONTERA ([`sys::escribir_ranura`]); aquí sólo se decide
+    // si hay que cambiar la protección de la página.
+    sys::escribir_ranura(
+        pagina,
+        addr,
+        valor,
+        if writable { None } else { Some(prot_final) },
+    )
 }
 
 /// Instala los ganchos parcheando el GOT de los módulos cargados.
