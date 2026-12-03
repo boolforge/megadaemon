@@ -320,7 +320,7 @@ impl TaskBoard {
         self.conn
             .execute(
                 "INSERT INTO instances (id, role, device, platform, version, protocol, capabilities, state_dir, last_seen, registered_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
                  ON CONFLICT(id) DO UPDATE SET
                      role=excluded.role, device=excluded.device, platform=excluded.platform,
                      version=excluded.version, protocol=excluded.protocol,
@@ -335,6 +335,12 @@ impl TaskBoard {
                     inst.protocol as i64,
                     serde_json::to_string(&inst.capabilities).unwrap_or_else(|_| "[]".into()),
                     inst.state_dir,
+                    // MEDIDO (2026-12-03): la columna last_seen se ponia
+                    // SIEMPRE a now_secs() => la vista Instances decia
+                    // visto ahora para un peer que llevaba horas sin dar
+                    // señales.  Ahora se respeta el latido que trae la
+                    // instancia (si lo tiene).
+                    if inst.last_seen > 0 { inst.last_seen } else { now_secs() },
                     now_secs(),
                 ],
             )

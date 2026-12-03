@@ -49,6 +49,14 @@ use std::path::{Path, PathBuf};
 
 /// Tipo de carta que es una orden.
 pub const TIPO_ORDEN: &str = "orden";
+/// Tipo de carta que es una TAREA (lo que publica la UI: "Assign task" y
+/// "Send message").
+///
+/// MEDIDO (2026-12-03): la UI publicaba las tareas en el tablón LOCAL de
+/// la malla (un fichero por maquina) => ningun otro nodo las veia nunca.
+/// Ahora se publican en el tablón COMPARTIDO (Drive) como cartas de este
+/// tipo y el worker de cada nodo las ejecuta de verdad.
+pub const TIPO_PETICION: &str = "peticion";
 /// Tipo de carta que es la respuesta a una orden.
 pub const TIPO_RESPUESTA: &str = "respuesta";
 
@@ -145,6 +153,21 @@ pub fn es_para(carta: &crate::resonance::Carta, nodo: &str) -> bool {
     destino.is_empty() || destino == "*" || destino == "todos" || destino == nodo
 }
 
+/// Es esta carta una TAREA para este nodo?
+///
+/// Mismas reglas que [`es_para`] pero para las cartas de tarea
+/// (`peticion`): no se ejecutan las propias.
+pub fn es_para_tarea(carta: &crate::resonance::Carta, nodo: &str) -> bool {
+    if carta.tipo != TIPO_PETICION {
+        return false;
+    }
+    if carta.nodo == nodo {
+        return false;
+    }
+    let destino = carta.cuerpo["destino"].as_str().unwrap_or("*").trim();
+    destino.is_empty() || destino == "*" || destino == "todos" || destino == nodo
+}
+
 /// Extrae el `idem_key` de una orden.
 ///
 /// Si no lo trae, se deriva del `id` de la carta (que es el hash del
@@ -208,6 +231,59 @@ pub fn ejecutar_orden(cuerpo: &Value) -> Value {
     }
     let args = cuerpo["args"].clone();
     crate::android::dispatch(&tool, &args)
+}
+
+/// Ejecuta una TAREA (carta tipo `peticion`) de verdad.
+///
+/// MEDIDO (2026-12-03): las tareas de la UI se publicaban donde nadie las
+/// leia (tablón local) y el unico ejecutor (este) solo sabia ejecutar
+/// tools de android.  Ahora hay una ejecucion por tipo de tarea y, cuando
+/// el tipo no se sabe, se RESPONDE que no se sabe (no se procesa basura).
+pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
+    let kind = cuerpo["kind"].as_str().unwrap_or("").trim().to_string();
+    match kind.as_str() {
+        "message" => {
+            let registro = cuerpo["payload"].clone();
+            let texto = registro["message"].as_str().unwrap_or("");
+            let datos = registro["data_b64"].as_str().unwrap_or("");
+            if texto.trim().is_empty() && datos.trim().is_empty() {
+                return json!({"ok": false, "error": "mensaje_vacio"});
+            }
+            let dir = PathBuf::from(state).join("inbox");
+            if let Err(e) = std::fs::create_dir_all(&dir) {
+                return json!({"ok": false, "error": "inbox_no_disponible", "detail": e.to_string()});
+            }
+            let archivo = dir.join(format!("{}.ndjson", nodo_actual()));
+            let mut linea = registro.to_string();
+            linea.push('\n');
+            let mut previo = std::fs::read_to_string(&archivo).unwrap_or_default();
+            previo.push_str(&linea);
+            match crate::util_fs::write_atomic(&archivo, previo.as_bytes(), 0o600) {
+                Ok(_) => json!({
+                    "ok": true,
+                    "entregado": archivo.to_string_lossy(),
+                    "bytes": linea.len(),
+                }),
+                Err(e) => json!({"ok": false, "error": "inbox_write_failed", "detail": e.to_string()}),
+            }
+        }
+        "sync.local" => crate::sync::run_sync(None, false),
+        "" => {
+            // Compatibilidad: una carta sin `kind` pero con `tool` es una
+            // orden de tool (el camino antiguo).
+            let tool = cuerpo["tool"].as_str().unwrap_or("").trim();
+            if tool.is_empty() {
+                return json!({"ok": false, "error": "falta_kind", "hint": "la tarea necesita 'kind'"});
+            }
+            ejecutar_orden(cuerpo)
+        }
+        otra => json!({
+            "ok": false,
+            "error": "unsupported_kind",
+            "kind": otra,
+            "hint": "este nodo no sabe ejecutar ese tipo de tarea; no se procesa nada",
+        }),
+    }
 }
 
 /// Resultado de un ciclo del worker.
@@ -286,10 +362,15 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     };
 
     for carta in tablon.cartas.clone() {
-        if carta.tipo != TIPO_ORDEN {
+        if carta.tipo != TIPO_ORDEN && carta.tipo != TIPO_PETICION {
             continue;
         }
-        if !es_para(&carta, &nodo) {
+        let para = if carta.tipo == TIPO_ORDEN {
+            es_para(&carta, &nodo)
+        } else {
+            es_para_tarea(&carta, &nodo)
+        };
+        if !para {
             if carta.cuerpo["destino"].as_str().unwrap_or("*") != "*" {
                 inf.ajenas += 1;
             }
@@ -348,7 +429,9 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
         }
 
         let resultado = if opts.simulacion {
-            json!({"ok": true, "simulado": true, "tool": carta.cuerpo["tool"]})
+            json!({"ok": true, "simulado": true, "tipo": carta.tipo, "tool": carta.cuerpo["tool"], "kind": carta.cuerpo["kind"]})
+        } else if carta.tipo == TIPO_PETICION {
+            ejecutar_tarea(&carta.cuerpo, &state)
         } else {
             ejecutar_orden(&carta.cuerpo)
         };
@@ -360,7 +443,9 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
             "id": carta.id,
             "idem_key": clave,
             "nodo_emisor": carta.nodo,
+            "tipo": carta.tipo,
             "tool": carta.cuerpo["tool"],
+            "kind": carta.cuerpo["kind"],
             "resultado": resultado,
         }));
 

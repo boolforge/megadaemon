@@ -1080,9 +1080,258 @@ fn human_duration(secs: Option<u64>) -> String {
 ///
 /// If the bus is not deployed it returns `nodes: []` and a `reason` that
 /// explains what is missing: it **never** invents nodes.
+/// Instancias ANUNCIADAS en el tablón compartido (cartas "latido").
+///
+/// MEDIDO (2026-12-03): el board SQLite sólo tenía la instancia local
+/// (`register_instance` sólo lo llamaba el binario `md-coord`, que el
+/// daemon no lanza) => la vista "Instances" de la UI decía "1 instance(s)"
+/// con TRES nodos vivos en el enjambre (el jefe: "no puedo ver registered
+/// peers").  Los peers se anuncian en el tablón de Drive (cartas "latido"
+/// con su URL): de ahí se saca la verdad.
+fn instancias_anunciadas() -> Vec<Value> {
+    let state = cockpit_state_dir();
+    let Ok(mut t) = crate::resonance::Tablon::abrir(&state) else {
+        return Vec::new();
+    };
+    let _ = t.cargar_local();
+    let mut out: Vec<Value> = Vec::new();
+    let mut visto: std::collections::HashSet<String> = Default::default();
+    // De cada nodo, el latido MÁS NUEVO (los viejos no valen).
+    let mut mejor: std::collections::HashMap<String, (u64, &crate::resonance::Carta)> =
+        Default::default();
+    for c in &t.cartas {
+        if c.tipo != "latido" {
+            continue;
+        }
+        let cur = mejor.get(&c.nodo).map(|(ts, _)| *ts).unwrap_or(0);
+        if c.ts >= cur {
+            mejor.insert(c.nodo.clone(), (c.ts, c));
+        }
+    }
+    let mut lista: Vec<(u64, &crate::resonance::Carta)> = mejor.into_values().collect();
+    lista.sort_by(|a, b| b.0.cmp(&a.0));
+    for (ts, c) in lista {
+        if !visto.insert(c.nodo.clone()) {
+            continue;
+        }
+        out.push(json!({
+            "id": c.nodo,
+            "url": c.cuerpo["url"].clone(),
+            "build": c.cuerpo["build"].clone(),
+            "device": c.cuerpo["device"].clone(),
+            "platform": c.cuerpo["platform"].clone(),
+            "last_seen_epoch": ts,
+            "last_seen": crate::delegate::iso_from_epoch(ts),
+        }));
+    }
+    out
+}
+
+/// Registra en el board SQLite la instancia local y los peers anunciados.
+///
+/// MEDIDO (2026-12-03): sin esto, la vista "Instances" del tablero sólo
+/// listaba la instancia local (1 instance(s)) con 3 nodos vivos en el
+/// enjambre.  El registro es idempotente (upsert) y barato.
+fn registrar_instancias(me: Option<&Value>) -> usize {
+    let sqlite = Path::new(&coord_board_dir()).join("board.sqlite");
+    let Ok(board) = crate::coordination::TaskBoard::open(&sqlite.to_string_lossy()) else {
+        return 0;
+    };
+    let mut n = 0usize;
+
+    // 1) La instancia local (la identidad de la malla).
+    if let Some(me) = me {
+        let id = me.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if !id.is_empty() {
+            let inst = crate::coordination::Instance {
+                id: id.clone(),
+                role: if me.get("master").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    crate::coordination::InstanceRole::Primary
+                } else {
+                    crate::coordination::InstanceRole::Worker
+                },
+                device: me
+                    .get("hostname")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(&id)
+                    .to_string(),
+                platform: me
+                    .get("platform")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                version: me
+                    .get("version")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                protocol: crate::coordination::PROTOCOL_VERSION,
+                capabilities: me
+                    .get("capabilities")
+                    .and_then(|v| v.as_array())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                state_dir: bus_state_dir(),
+                last_seen: me
+                    .get("last_seen")
+                    .and_then(|v| v.as_str())
+                    .and_then(crate::mesh::iso_to_epoch)
+                    .unwrap_or(now_epoch()),
+            };
+            if board.register_instance(&inst).is_ok() {
+                n += 1;
+            }
+        }
+    }
+
+    // 2) Los peers anunciados (el tablón compartido es la verdad).
+    for a in instancias_anunciadas() {
+        let id = a.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if id.is_empty() {
+            continue;
+        }
+        let inst = crate::coordination::Instance {
+            id: id.clone(),
+            role: crate::coordination::InstanceRole::Worker,
+            device: a
+                .get("device")
+                .and_then(|v| v.as_str())
+                .unwrap_or(&id)
+                .to_string(),
+            platform: a
+                .get("platform")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            version: a
+                .get("build")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            protocol: crate::coordination::PROTOCOL_VERSION,
+            capabilities: Vec::new(),
+            state_dir: String::new(),
+            last_seen: a.get("last_seen_epoch").and_then(|v| v.as_i64()).unwrap_or(0),
+        };
+        if board.register_instance(&inst).is_ok() {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// Publica una TAREA en el tablón COMPARTIDO (Drive) para que otro nodo la
+/// ejecute.
+///
+/// MEDIDO (2026-12-03): la UI publicaba las tareas en el tablón LOCAL de la
+/// malla (un fichero por máquina) => el peer no las veía NUNCA ("estas
+/// cosas se ignoran").  El tablón de Drive (`resonance`) es el único canal
+/// compartido de verdad: ahí se publica la tarea y de ahí la saca el worker
+/// del otro nodo.
+fn publicar_tarea_compartida(
+    destino: &str,
+    kind: &str,
+    capability: &str,
+    task_id: &str,
+    payload: &Value,
+) -> Value {
+    let state = cockpit_state_dir();
+    let cuerpo = json!({
+        "destino": destino,
+        "kind": kind,
+        "capability": capability,
+        "task_id": task_id,
+        "idem_key": task_id,
+        "payload": payload.clone(),
+    });
+    let carta = match crate::resonance::Tablon::abrir(&state) {
+        Ok(mut t) => {
+            let c = t.publicar(crate::bus_ejecutor::TIPO_PETICION, cuerpo);
+            json!({"ok": true, "carta": c.id, "nodo": c.nodo})
+        }
+        Err(e) => json!({"ok": false, "error": e.to_string()}),
+    };
+    // Y subirlo a Drive AHORA (si no, el peer no lo ve hasta el próximo
+    // ciclo del bus).
+    let subida = match crate::resonance::sincronizar() {
+        Ok(v) => json!({"ok": v.get("ok").cloned().unwrap_or(Value::Bool(false))}),
+        Err(e) => json!({"ok": false, "error": e}),
+    };
+    json!({"carta": carta, "subida": subida})
+}
+
+/// Tareas del tablón COMPARTIDO con su estado real (published / done /
+/// failed): la respuesta ("respuesta") de cada nodo cierra su tarea.
+fn tareas_del_tablon() -> Vec<Value> {
+    let state = cockpit_state_dir();
+    let Ok(mut t) = crate::resonance::Tablon::abrir(&state) else {
+        return Vec::new();
+    };
+    let _ = t.cargar_local();
+    let mut estados: std::collections::HashMap<String, (bool, String)> = Default::default();
+    for c in &t.cartas {
+        if c.tipo != crate::bus_ejecutor::TIPO_RESPUESTA {
+            continue;
+        }
+        let key = c.cuerpo["idem_key"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if key.is_empty() {
+            continue;
+        }
+        let ok = c.cuerpo["resultado"]["ok"].as_bool().unwrap_or(false);
+        let resumen = c.cuerpo["resultado"]["error"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        estados.insert(key, (ok, resumen));
+    }
+    let mut out: Vec<Value> = Vec::new();
+    for c in &t.cartas {
+        if c.tipo != crate::bus_ejecutor::TIPO_PETICION {
+            continue;
+        }
+        let id = c.cuerpo["task_id"]
+            .as_str()
+            .unwrap_or(c.id.as_str())
+            .to_string();
+        let key = c.cuerpo["idem_key"].as_str().unwrap_or(&id).trim().to_string();
+        let (estado, owner) = match estados.get(&key) {
+            Some((true, _)) => ("done", c.nodo.clone()),
+            Some((false, err)) => (
+                "failed",
+                format!("{}: {}", c.nodo, if err.is_empty() { "error" } else { err }),
+            ),
+            None => ("published", String::new()),
+        };
+        out.push(json!({
+            "task_id": id,
+            "title": c.cuerpo["kind"],
+            "capability": c.cuerpo["capability"],
+            "state": estado,
+            "owner": owner,
+            "destino": c.cuerpo["destino"],
+            "priority": 5,
+            "created_at": crate::delegate::iso_from_epoch(c.ts),
+            "source": "shared board (Drive)",
+        }));
+    }
+    out
+}
+
 pub fn nodes() -> Value {
     let bus = bus_status();
     let board = mesh_snapshot();
+    // Registrar la instancia local y los peers ANUNCIADOS antes de leer
+    // el board: sin esto la vista Instances sale con 1 (o 0) mientras
+    // el enjambre tiene mas nodos vivos.
+    registrar_instancias(board.as_ref().and_then(|b| b.get("me")));
     let coord = coordination_snapshot();
 
     let mut list: Vec<Value> = vec![];
@@ -1122,6 +1371,17 @@ pub fn nodes() -> Value {
         }
         if let Some(t) = b.get("tasks").and_then(|v| v.as_array()) {
             tasks = t.clone();
+            // MEDIDO (2026-12-03): estas tareas viven en el tablon LOCAL
+            // (un fichero por maquina) => nadie mas las ve.  Se marcan
+            // para que no se confundan con las del tablon COMPARTIDO.
+            for t in tasks.iter_mut() {
+                if let Some(o) = t.as_object_mut() {
+                    o.insert(
+                        "source".to_string(),
+                        json!("local board (not shared)"),
+                    );
+                }
+            }
         }
         if let Some(c) = b.get("claims").and_then(|v| v.as_array()) {
             claims = c.clone();
@@ -1160,6 +1420,12 @@ pub fn nodes() -> Value {
                 }));
             }
         }
+    }
+
+    // Las tareas del tablon COMPARTIDO (las que publica la UI de verdad):
+    // con su estado real (published -> done/failed segun la respuesta).
+    for t in tareas_del_tablon() {
+        tasks.push(t);
     }
 
     let deployed = bus["deployed"] == json!(true) || coord.is_some();
@@ -1311,6 +1577,11 @@ pub fn node_assign(node_id: &str, kind: &str, payload: &Value, capability: &str)
         }
     }
 
+    // Y al tablon COMPARTIDO (Drive): sin esto el peer no la ve NUNCA
+    // (MEDIDO 2026-12-03: se publicaba en el tablon local de la malla,
+    // que es un fichero por maquina => las tareas se ignoraban).
+    let compartida = publicar_tarea_compartida(node_id, &kind, capability, &task_id, payload);
+
     json!({
         "ok": true,
         "task_id": task_id,
@@ -1319,7 +1590,8 @@ pub fn node_assign(node_id: &str, kind: &str, payload: &Value, capability: &str)
         "kind": kind,
         "capability": capability,
         "state": "published",
-        "note": "published on the board; the other instance must claim it (lease)",
+        "shared": compartida,
+        "note": "published on the shared board (Drive); the other instance picks it up and answers with a response card",
     })
 }
 
@@ -1380,13 +1652,18 @@ pub fn node_message(node_id: &str, message: &str, data_b64: &str) -> Value {
         return json!({ "ok": false, "error": "publish_failed", "detail": e });
     }
 
+    // Al tablon COMPARTIDO: el mensaje tiene que LLEGAR al peer (antes
+    // se quedaba en el buzon local de esta maquina).
+    let compartida = publicar_tarea_compartida(node_id, "message", "message", &task_id, &record);
+
     json!({
         "ok": true,
         "task_id": task_id,
         "node": node_id,
         "inbox": file.to_string_lossy(),
         "bytes": line.len(),
-        "note": "message dropped in the bus mailbox and published on the board",
+        "shared": compartida,
+        "note": "message published on the shared board (Drive) and dropped in the local mailbox",
     })
 }
 
