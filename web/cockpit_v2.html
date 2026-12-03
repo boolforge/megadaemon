@@ -415,6 +415,7 @@
           <button class="btn btn--sm btn--ghost" id="agente-mejora">Learn from my own failures</button>
         </div>
         <div id="agente-trabajos" class="mt-3"></div>
+        <div id="agente-trabajo-detalle" class="mt-3"></div>
       </div>
     </section>
 
@@ -3722,10 +3723,11 @@ async function loadTrabajos() {
     const cls = t.state === "failed" ? "chip--danger" : (t.state === "done" ? "chip--accent" : "chip--warn");
     return "<tr><td class='mono small'>" + esc(t.kind) + "</td>" +
       "<td><span class='" + cls + "'>" + esc(t.state) + "</span></td>" +
-      "<td class='small muted'>" + esc(t.error || "") + "</td></tr>";
+      "<td class='small muted'>" + esc(t.error || "") + "</td>" +
+      "<td><button class='btn btn--sm btn--ghost' data-job-id='" + esc(t.id || "") + "'>Result</button></td></tr>";
   }).join("");
   const tabla = filas
-    ? '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Kind</th><th>State</th><th>Error</th></tr></thead><tbody>' + filas + "</tbody></table></div>"
+    ? '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Kind</th><th>State</th><th>Error</th><th></th></tr></thead><tbody>' + filas + "</tbody></table></div>"
     : "";
   const dig = digests.length
     ? '<div class="mt-3"><div class="small muted">Last digests (conserved on the device)</div>' +
@@ -3737,6 +3739,32 @@ async function loadTrabajos() {
       }).join("") + "</div>"
     : "";
   el.innerHTML = cab + tabla + dig;
+}
+
+/**
+ * Lee UN trabajo con su resultado (`/api/v2/trabajo?id=`).
+ *
+ * MEDIDO (2026-12-03): el jefe quiere leer COMO HA IDO el trabajo que le
+ * paso.  La cola enseña el estado; el resultado (que es lo que de verdad
+ * importa) se lee aqui.
+ */
+async function verTrabajo(id) {
+  const box = $("#agente-trabajo-detalle");
+  if (!box || !id) return;
+  box.innerHTML = '<div class="small muted">Reading the job ' + esc(id) + "…</div>";
+  const url = "/api/v2/trabajo?id=" + encodeURIComponent(id);
+  try {
+    const d = await apiCall(url, () => fetch(url, { cache: "no-store", headers: authHeaders() }));
+    const t = d.task || {};
+    const cuerpo = t.result !== undefined && t.result !== null ? t.result : (t.error || {});
+    box.innerHTML = '<div class="small muted">Job ' + esc(t.id || id) + " · " + esc(t.kind || "") +
+      " · " + esc(t.state || "") + "</div>" +
+      '<pre class="mono small" style="white-space:pre-wrap">' +
+      esc(JSON.stringify(cuerpo, null, 2).slice(0, 4000)) + "</pre>";
+  } catch (e) {
+    box.innerHTML = '<div class="notice notice--warn"><div><div class="notice__title">The job could not be read</div>' +
+      "<div>" + esc(String(e && e.message || e)) + "</div></div></div>";
+  }
 }
 
 /** Le pasa un trabajo al agente (la misma API que usaria el jefe). */
@@ -6724,6 +6752,11 @@ function bindEvents() {
   $("#chat-modelos").addEventListener("click", chatCargarModelos);
   $("#agente-loop-refresh").addEventListener("click", loadAgenteLoop);
   $("#agente-trabajos-refresh").addEventListener("click", loadTrabajos);
+  // El detalle de un trabajo (delegado: el boton lo crea la tabla).
+  $("#agente-trabajos").addEventListener("click", function (e) {
+    const b = e.target.closest("[data-job-id]");
+    if (b) verTrabajo(b.getAttribute("data-job-id"));
+  });
   $("#agente-digest").addEventListener("click", function () { pideTrabajo("conversations.digest", "Digest"); });
   $("#agente-mejora").addEventListener("click", function () { pideTrabajo("self.improve", "Learning note"); });
   $("#chat-chips").addEventListener("click", function (e) {
