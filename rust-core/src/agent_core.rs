@@ -48,16 +48,43 @@ fn heuristic_plan(goal: &str) -> Plan {
 
     let has = |k: &[&str]| k.iter().any(|w| g.contains(w));
 
-    if has(&[
-        "sincroniz",
-        "sync",
-        "conversacion",
-        "chatgpt",
-        "claude",
-        "deepseek",
-        "kimi",
-        "historial",
-    ]) {
+    // MEDIDO (2026-12-03, el jefe): "el agente lee y conserva las
+    // conversaciones y los envios de mensajes, los procesa ya".  Un
+    // "resumen" NO es una sincronizacion: la sincronizacion TRAE los
+    // mensajes, el digest los PROCESA y los CONSERVA.  Si el objetivo pide
+    // un resumen, el digest manda (y no se sincroniza dos veces).
+    let pide_digest = has(&[
+        "digest",
+        "resumen",
+        "resume",
+        "resumir",
+        "pendiente",
+        "sin responder",
+        "quien espera",
+        "quien me escribe",
+        "no he contestado",
+        "sin contestar",
+    ]);
+    if pide_digest {
+        tasks.push(PlannedTask {
+            kind: "conversations.digest".into(),
+            payload: json!({}),
+            priority: 8,
+            deps: vec![],
+        });
+    }
+    if !pide_digest
+        && has(&[
+            "sincroniz",
+            "sync",
+            "conversacion",
+            "chatgpt",
+            "claude",
+            "deepseek",
+            "kimi",
+            "historial",
+        ])
+    {
         tasks.push(PlannedTask {
             kind: "sync.local".into(),
             payload: json!({}),
@@ -287,6 +314,7 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
                   'kind|payload_json' de tareas ejecutables. Kinds válidos: \
                   sync.local, sync.web, search.conversations, apk.inventory, \
                   updates.plan, profile.analyze, messaging.ingest, alerts.check, \
+                  conversations.digest, messaging.digest, \
                   device.overview, web.scrape, capabilities.verify. Máximo 4 líneas.";
     // MEASURED (2026-12-03): con un modelo REMOTO se usa la puerta
     // ESTRICTA (sin cascada): si el proveedor elegido falla, la respuesta
@@ -362,6 +390,8 @@ pub fn is_known_kind(kind: &str) -> bool {
         "profile.briefing",
         "messaging.ingest",
         "messaging.inventory",
+        "conversations.digest",
+        "messaging.digest",
         "alerts.check",
         "alerts.list",
         "device.overview",
@@ -530,6 +560,55 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
         "messaging.ingest" => {
             let r = crate::messaging::ingest_all();
             json!({ "ok": true, "summary": "Mensajería ingestada", "detail": r })
+        }
+        "conversations.digest" => {
+            // MEDIDO (2026-12-03, el jefe): "el agente lee y conserva las
+            // conversaciones y los envios de mensajes, los procesa ya".
+            // El digest se CALCULA y se GUARDA (markdown + indice + ultimo),
+            // con el texto redactado: un digest acaba en Drive.
+            let modelo = payload
+                .get("model")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let max = payload
+                .get("max_conversations")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(25) as usize;
+            let r = crate::agent_digest::digest(&modelo, max);
+            json!({
+                "ok": true,
+                "summary": format!(
+                    "{} conversations read, {} waiting for a reply (saved: {})",
+                    r["summary"]["conversations"], r["summary"]["waiting"],
+                    r["saved"]["path"].as_str().unwrap_or("no")
+                ),
+                "detail": r
+            })
+        }
+        "messaging.digest" => {
+            // La mensajeria ingestada vive en el MISMO almacen que las
+            // conversaciones, asi que el digest de mensajeria es el mismo
+            // motor con el foco en los mensajes que esperan respuesta.
+            let modelo = payload
+                .get("model")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let max = payload
+                .get("max_conversations")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(25) as usize;
+            let r = crate::agent_digest::digest(&modelo, max);
+            json!({
+                "ok": true,
+                "summary": format!(
+                    "{} messages read, {} waiting for a reply (saved: {})",
+                    r["summary"]["messages"], r["summary"]["waiting"],
+                    r["saved"]["path"].as_str().unwrap_or("no")
+                ),
+                "detail": r
+            })
         }
         "messaging.inventory" => {
             let r = crate::messaging::inventory();
@@ -777,6 +856,8 @@ pub fn is_known_kind_list() -> Vec<&'static str> {
         "profile.briefing",
         "messaging.ingest",
         "messaging.inventory",
+        "conversations.digest",
+        "messaging.digest",
         "alerts.check",
         "alerts.list",
         "device.overview",
