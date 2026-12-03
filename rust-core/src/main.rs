@@ -237,6 +237,8 @@ fn main() {
                             let cuerpo = serde_json::json!({
                                 "url": url,
                                 "puerto": 9090,
+                                "inst": megadaemon_core::mesh::instance_id_de(&dir),
+                                "node": megadaemon_core::resonance::nodo_actual(),
                             });
                             if let Ok(mut t) = megadaemon_core::resonance::Tablon::abrir(&dir) {
                                 t.publicar("latido", cuerpo);
@@ -267,6 +269,7 @@ fn main() {
                         .name("anuncio-tunel".to_string())
                         .spawn(move || {
                             let mut ultima: String = String::new();
+                            let mut ultimo_publicado = std::time::Instant::now();
                             loop {
                                 // La URL vigente: la del daemon, o la del
                                 // watchdog si el daemon no la ha escrito.
@@ -302,12 +305,27 @@ fn main() {
                                         }
                                     }
                                 }
-                                if !url.is_empty() && url != ultima {
-                                    ultima = url.clone();
+                                // MEASURED (2026-12-03): el latido solo se
+                                // publicaba cuando la URL CAMBIABA => el
+                                // "ultimo visto" del nodo se quedaba viejo
+                                // (el PC aparecia con 5 dias) aunque el
+                                // nodo siguiese vivo.  Ahora se refresca
+                                // cada 5 minutos aunque la URL no cambie.
+                                let cambia = !url.is_empty() && url != ultima;
+                                let caduca = std::time::Instant::now()
+                                    .duration_since(ultimo_publicado)
+                                    >= std::time::Duration::from_secs(300);
+                                if !url.is_empty() && (cambia || caduca) {
+                                    if cambia {
+                                        ultima = url.clone();
+                                    }
+                                    ultimo_publicado = std::time::Instant::now();
                                     let cuerpo = serde_json::json!({
                                         "url": url,
                                         "puerto": 9090,
                                         "build": megadaemon_core::self_update::build_commit(),
+                                        "inst": megadaemon_core::mesh::instance_id_de(&dir2),
+                                        "node": megadaemon_core::resonance::nodo_actual(),
                                     });
                                     if let Ok(mut t) =
                                         megadaemon_core::resonance::Tablon::abrir(&dir2)

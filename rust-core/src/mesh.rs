@@ -181,13 +181,19 @@ pub struct InstanceInfo {
     pub load: f32,
 }
 
-/// Identificador de esta instancia: hash de **host + MAC + boot id**.
+/// Identificador de esta instancia: hash de **host + MAC**.
 ///
-/// Es estable entre reinicios de la misma máquina (el boot id cambia) y
-/// distinto entre máquinas (MAC distinta), que es justo lo que hace falta
-/// para que el móvil y el PC no colisionen.
+/// MEDIDO (2026-12-03): antes el hash llevaba tambien el **boot id**, que
+/// CAMBIA en cada reinicio => cada arranque era una instancia NUEVA en el
+/// tablero (el movil aparecia hasta tres veces: "ecd2927...", "samsung" y
+/// otra).  El doc decia "estable entre reinicios" y el codigo no lo era.
+///
+/// Ahora el id se deriva del host y de la MAC (que NO cambian al
+/// reiniciar) y, encima, el id PERSISTIDO en `instance.json` manda sobre
+/// este (ver `instance_id_de`): la identidad de una instalacion no
+/// depende de como se llame el host ni de cuando arrancar.
 pub fn instance_id() -> String {
-    let material = format!("{}|{}|{}", hostname(), mac_addr(), boot_id());
+    let material = format!("{}|{}", hostname(), mac_addr());
     let digest = Sha256::digest(material.as_bytes());
     let mut out = String::with_capacity(32);
     for byte in digest.iter().take(16) {
@@ -329,6 +335,26 @@ pub fn default_state_dir() -> String {
 /// Ruta del `instance.json` de un directorio de estado.
 pub fn instance_path(state_dir: &str) -> PathBuf {
     Path::new(state_dir).join(INSTANCE_FILE)
+}
+
+/// La identidad PERSISTIDA de la instancia de un directorio de estado.
+///
+/// MEDIDO (2026-12-03): el daemon escribe `instance.json` en formato MESH
+/// (id, rol, host, plataforma...), no en formato de coordinacion => lo que
+/// leia el otro formato fallaba y por eso el rol salia "unknown".
+pub fn instance_info(state_dir: &str) -> Option<InstanceInfo> {
+    load_instance(&instance_path(state_dir))
+}
+
+/// El id de ESTA instancia: el persistido si existe, el calculado si no.
+///
+/// Es la una fuente de verdad de la identidad: el latido, las respuestas,
+/// el tablero y el registro de instancias usan todos este valor, asi que
+/// el movil sale UNA vez (y no una por cada nombre de nodo).
+pub fn instance_id_de(state_dir: &str) -> String {
+    instance_info(state_dir)
+        .map(|i| i.id)
+        .unwrap_or_else(instance_id)
 }
 
 /// Ruta del tablón compartido de un directorio de estado.

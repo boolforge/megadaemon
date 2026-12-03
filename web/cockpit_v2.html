@@ -3268,6 +3268,11 @@ async function loadTablero() {
 /** Pinta las instancias (con su rol) y las tareas del tablero SQLite. */
 function renderBoard(d) {
   const inst = d.board_instances || [];
+  // MEASURED (2026-12-03): el movil salia DOS veces (con dos nombres) y el
+  // "pc" muerto tambien.  Ahora cada instancia real tiene una fila, con
+  // sus alias y con su estado (vivo o muerto).
+  const ann = {};
+  (d.announced_instances || []).forEach(function (a) { ann[a.id] = a; });
   const box = $("#board-instances");
   if (!inst.length) {
     box.innerHTML = '<div class="empty"><div class="empty__title">No registered instances</div><div class="empty__reason">The SQLite board has no rows in <code>instances</code>: the bus has not registered anyone yet (not deployed yet).</div></div>';
@@ -3277,12 +3282,28 @@ function renderBoard(d) {
       "</tr></thead><tbody>" +
       inst.map(function (i) {
         const mine = d.my_instance && i.id === d.my_instance.id;
+        const a = ann[i.id];
+        const alias = (a && a.aliases ? a.aliases : []).filter(function (x) {
+          return x && (!a.node || x !== a.node);
+        });
+        const stale = a ? !a.alive : true;
+        let cuando = a ? a.last_seen : "";
+        if (!cuando && i.last_seen) {
+          const s = Number(i.last_seen);
+          cuando = (isFinite(s) && s > 1000000)
+            ? new Date(s * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC"
+            : String(i.last_seen);
+        }
+        if (!cuando) cuando = "—";
         return "<tr" + (mine ? ' class="row--mine"' : "") + ">" +
-          "<td class='mono small'>" + esc(i.id) + (mine ? " <span class='chip chip--accent'>me</span>" : "") + "</td>" +
+          "<td class='mono small'>" + esc(i.id) +
+          (mine ? " <span class='chip chip--accent'>me</span>" : "") +
+          (stale ? " <span class='chip chip--warn'>offline</span>" : "") + "</td>" +
           "<td><span class='chip'>" + esc(i.role || "—") + "</span></td>" +
-          "<td class='small'>" + esc(i.device || "—") + "</td>" +
+          "<td class='small'>" + esc(i.device || "—") +
+          (alias.length ? "<div class='muted small'>also known as " + esc(alias.join(", ")) + "</div>" : "") + "</td>" +
           "<td class='small muted'>" + esc(i.version || "—") + "</td>" +
-          "<td class='small muted'>" + esc(i.last_seen || "—") + "</td></tr>";
+          "<td class='small muted'>" + esc(cuando) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }
 

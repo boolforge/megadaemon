@@ -465,6 +465,10 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
                 json!({
                     "destino": carta.nodo,
                     "idem_key": clave,
+                    // La identidad ESTABLE de quien ejecuta: sin esto la
+                    // contribucion del peer se media por su nombre de
+                    // nodo (que cambia) y no por su instancia.
+                    "inst": crate::mesh::instance_id_de(&state),
                     "resultado": resultado,
                 }),
             );

@@ -1098,33 +1098,74 @@ fn instancias_anunciadas() -> Vec<Value> {
     };
     let _ = t.cargar_local();
     let mut out: Vec<Value> = Vec::new();
-    let mut visto: std::collections::HashSet<String> = Default::default();
-    // De cada nodo, el latido MÁS NUEVO (los viejos no valen).
-    let mut mejor: std::collections::HashMap<String, (u64, &crate::resonance::Carta)> =
-        Default::default();
+    // MEASURED (2026-12-03): el movil se anunciaba con DOS nombres (el
+    // MEGADAEMON_NODE y el host) => el tablero lo contaba dos veces, y el
+    // id de instancia llevaba el boot_id (que cambia al reiniciar) => una
+    // fila mas por cada arranque.  Ahora se agrupa por el id de INSTANCIA
+    // (estable), se guardan los alias (los nombres con los que se le
+    // conoce) y se marca si el nodo esta VIVO (el resto se ve, pero como
+    // muerto: el "pc" con 5 dias no cuenta como vivo).
+    struct Anuncio {
+        ts: u64,
+        cuerpo: Value,
+        nodo: String,
+        aliases: Vec<String>,
+    }
+    let mut mejor: std::collections::HashMap<String, Anuncio> = Default::default();
     for c in &t.cartas {
         if c.tipo != "latido" {
             continue;
         }
-        let cur = mejor.get(&c.nodo).map(|(ts, _)| *ts).unwrap_or(0);
-        if c.ts >= cur {
-            mejor.insert(c.nodo.clone(), (c.ts, c));
+        let inst = c.cuerpo["inst"].as_str().unwrap_or("").trim().to_string();
+        let clave = if inst.is_empty() { c.nodo.clone() } else { inst };
+        let alias = c.nodo.clone();
+        match mejor.get_mut(&clave) {
+            Some(a) => {
+                if c.ts >= a.ts {
+                    a.ts = c.ts;
+                    a.cuerpo = c.cuerpo.clone();
+                    a.nodo = alias.clone();
+                }
+                if !alias.is_empty() && !a.aliases.contains(&alias) {
+                    a.aliases.push(alias);
+                }
+            }
+            None => {
+                let mut aliases: Vec<String> = Vec::new();
+                if !alias.is_empty() {
+                    aliases.push(alias.clone());
+                }
+                mejor.insert(
+                    clave.clone(),
+                    Anuncio {
+                        ts: c.ts,
+                        cuerpo: c.cuerpo.clone(),
+                        nodo: alias,
+                        aliases,
+                    },
+                );
+            }
         }
     }
-    let mut lista: Vec<(u64, &crate::resonance::Carta)> = mejor.into_values().collect();
+    let mut lista: Vec<(u64, Anuncio)> = mejor.into_iter().map(|(_, v)| (v.ts, v)).collect();
     lista.sort_by(|a, b| b.0.cmp(&a.0));
-    for (ts, c) in lista {
-        if !visto.insert(c.nodo.clone()) {
-            continue;
+    let ahora = now_epoch();
+    for (ts, a) in lista {
+        let mut id = a.cuerpo["inst"].as_str().unwrap_or("").trim().to_string();
+        if id.is_empty() {
+            id = a.nodo.clone();
         }
         out.push(json!({
-            "id": c.nodo,
-            "url": c.cuerpo["url"].clone(),
-            "build": c.cuerpo["build"].clone(),
-            "device": c.cuerpo["device"].clone(),
-            "platform": c.cuerpo["platform"].clone(),
+            "id": id,
+            "node": a.nodo,
+            "aliases": a.aliases,
+            "url": a.cuerpo["url"].clone(),
+            "build": a.cuerpo["build"].clone(),
+            "device": a.cuerpo["device"].clone(),
+            "platform": a.cuerpo["platform"].clone(),
             "last_seen_epoch": ts,
             "last_seen": crate::delegate::iso_from_epoch(ts),
+            "alive": ahora.saturating_sub(ts as i64) < 300,
         }));
     }
     out
@@ -1295,7 +1336,15 @@ fn tareas_del_tablon() -> Vec<Value> {
             .as_str()
             .unwrap_or("")
             .to_string();
-        estados.insert(key, (ok, resumen, c.nodo.clone()));
+        // Quien RESPONDE es quien ejecuto: su id de INSTANCIA (estable), no
+        // su nombre de nodo (que cambia: el movil es "samsung" y
+        // "ecd2927..." segun donde se mire).
+        let quien = c.cuerpo["inst"]
+            .as_str()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| c.nodo.clone());
+        estados.insert(key, (ok, resumen, quien));
     }
     let mut out: Vec<Value> = Vec::new();
     for c in &t.cartas {
@@ -1763,6 +1812,7 @@ pub fn task_board() -> Value {
         "board": board_status,
         "board_tasks": board_tasks,
         "board_instances": board_instances,
+        "announced_instances": instancias_anunciadas(),
         "my_instance": local_instance().unwrap_or(Value::Null),
         "my_role": local_role(),
         "journal": crate::task_scheduler::journal_json(50),
@@ -3489,9 +3539,27 @@ fn contribution_ledger(nodes: &[Value]) -> Vec<Value> {
             }
         }
     }
+    // The work of the SHARED board (Drive): the owner is the node that
+    // ANSWERED, ie the one that really executed it.  This is the only
+    // place where the work of a PEER is visible: the local board only
+    // knows about this instance, so the peers showed "no work".
+    for t in tareas_del_tablon() {
+        let owner = t.get("owner").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if owner.is_empty() {
+            continue;
+        }
+        let node = owner.split(':').next().unwrap_or(&owner).to_string();
+        let e = ledger.entry(node).or_insert((0, 0, 0));
+        e.0 += 1;
+        match t.get("state").and_then(|v| v.as_str()) {
+            Some("done") => e.1 += 1,
+            Some("failed") => e.2 += 1,
+            _ => {}
+        }
+    }
     // Local journal: the work executed in this instance counts as a
     // contribution of this instance.
-    let local_id = crate::mesh::instance_id();
+    let local_id = crate::mesh::instance_id_de(&bus_state_dir());
     let journal = crate::task_scheduler::journal_json(200);
     let mut local = (0u64, 0u64, 0u64);
     if let Some(entries) = journal.get("entries").and_then(|v| v.as_array()) {
@@ -4524,9 +4592,23 @@ fn coord_board_path() -> String {
 
 /// Local instance (id + role) registered in the board.
 fn local_instance() -> Option<Value> {
-    let state = crate::coordination::Instance::load(&bus_state_dir())
-        .or_else(|| crate::coordination::Instance::load(&cockpit_state_dir()));
-    state.map(|i| json!({ "id": i.id, "role": i.role.as_str(), "device": i.device }))
+    // MEDIDO (2026-12-03): el daemon escribe `instance.json` en formato
+    // MESH (id, rol, host, plataforma...), no en formato de coordinacion
+    // => lo que leia el otro formato fallaba y el rol salia SIEMPRE
+    // "unknown" ("Your role on this board: unknown").
+    let dir = bus_state_dir();
+    if let Some(i) = crate::mesh::instance_info(&dir) {
+        return Some(json!({
+            "id": i.id,
+            "role": i.role,
+            "device": i.hostname,
+            "platform": i.platform,
+            "version": i.version,
+        }));
+    }
+    crate::coordination::Instance::load(&dir)
+        .or_else(|| crate::coordination::Instance::load(&cockpit_state_dir()))
+        .map(|i| json!({ "id": i.id, "role": i.role.as_str(), "device": i.device }))
 }
 
 /// Role of the local instance ("primary" | "worker" | "observer" | "unknown").
