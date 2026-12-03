@@ -2221,29 +2221,10 @@ pub fn delegation_apply(adjustments: &Value) -> Value {
 pub fn alerts_view() -> Value {
     let list = crate::alerts::list(None, false, 100);
     let status = crate::alerts::status();
-    let webhook = std::env::var("MEGADAEMON_ALERT_WEBHOOK").ok();
-    let channel = match webhook {
-        Some(url) if !url.trim().is_empty() => {
-            // The full URL is not filtered out: it may carry credentials.
-            let host = url
-                .split("//")
-                .nth(1)
-                .and_then(|r| r.split('/').next())
-                .unwrap_or("configurado")
-                .to_string();
-            json!({
-                "configured": true,
-                "kind": "webhook",
-                "host": host,
-                "note": "MEGADAEMON_ALERT_WEBHOOK is set: the alerts are also delivered outside MegaDaemon",
-            })
-        }
-        _ => json!({
-            "configured": false,
-            "kind": "none",
-            "note": "without a configured webhook: the alerts only live in MegaDaemon (define MEGADAEMON_ALERT_WEBHOOK to deliver them outside)",
-        }),
-    };
+    // MEASURED (2026-12-03): el canal se leia de una env que solo puede
+    // poner el servicio => "Channel none / Configured no" para siempre.
+    // Ahora hay una configuracion PERSISTIDA que se pone desde la UI.
+    let channel = crate::alerts::channel_config();
     json!({
         "ok": true,
         "generated_at": now_iso(),
@@ -2256,6 +2237,9 @@ pub fn alerts_view() -> Value {
             {"id": "check", "label": "Evaluate rules", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "check"}},
             {"id": "ack", "label": "Acknowledge", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "ack"}},
             {"id": "prune", "label": "Prune acknowledged", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "prune"}},
+            {"id": "channel", "label": "Set the delivery channel", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "channel"}},
+            {"id": "channel_test", "label": "Test the delivery channel", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "channel_test"}},
+            {"id": "channel_clear", "label": "Remove the delivery channel", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "channel_clear"}},
         ],
         "note": "list/ack/check use the generic /api/tool/alerts dispatcher",
     })

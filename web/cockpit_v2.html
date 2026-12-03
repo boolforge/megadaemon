@@ -4757,8 +4757,18 @@ async function loadAlertas() {  const d = await apiCall("/api/v2/alerts", () => 
     "<dt>Channel</dt><dd>" + esc(ch.kind || "—") + "</dd>" +
     "<dt>Configured</dt><dd>" + (ch.configured ? "yes" : "no") + "</dd>" +
     (ch.host ? "<dt>Target</dt><dd class='mono'>" + esc(ch.host) + "</dd>" : "") +
+    "<dt>Source</dt><dd>" + esc(ch.source || "—") + "</dd>" +
     "<dt>Note</dt><dd>" + esc(ch.note || "") + "</dd>" +
-    "</dl>";
+    "</dl>" +
+    '<div class="field mt-3">' +
+    '<label class="field__label" for="alerts-webhook">Webhook URL</label>' +
+    '<input class="input" id="alerts-webhook" type="url" placeholder="https://example.com/hook" autocomplete="off">' +
+    "</div>" +
+    '<div class="btn-row mt-3">' +
+    '<button class="btn btn--sm btn--primary" data-alert-channel="save">Save channel</button>' +
+    '<button class="btn btn--sm" data-alert-channel="test">Send a test</button>' +
+    (ch.configured ? '<button class="btn btn--sm btn--ghost" data-alert-channel="clear">Remove</button>' : "") +
+    "</div>";
 
   const alerts = d.alerts || [];
   $('#alertas-sub').textContent = (d.total || 0) + " alert(s) · " + (d.returned || 0) + " shown";
@@ -5743,6 +5753,50 @@ async function alertAction(action, id) {
   loadAlertas();
 }
 
+/** Configura, prueba o quita el CANAL DE ENTREGA de las alertas. */
+async function alertChannel(accion) {
+  const url = ($("#alerts-webhook") && $("#alerts-webhook").value.trim()) || "";
+  if (accion === "save") {
+    if (!url) { toast("warn", "Indicate the webhook URL", ""); return; }
+    const data = await apiCall("/api/tool/alerts", () => fetch("/api/tool/alerts", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ action: "channel", url: url })
+    }));
+    if (data && data.ok === false) {
+      toast("warn", "The channel was not saved", (data.error || "") + "");
+      loadAlertas();
+      return;
+    }
+    toast("ok", "Delivery channel saved", "");
+  } else if (accion === "clear") {
+    const data = await apiCall("/api/tool/alerts", () => fetch("/api/tool/alerts", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ action: "channel_clear" })
+    }));
+    if (data && data.ok === false) {
+      toast("warn", "The channel was not removed", (data.error || "") + "");
+      loadAlertas();
+      return;
+    }
+    toast("ok", "Delivery channel removed", "");
+  } else {
+    toast("info", "Sending a test alert", "…");
+    const data = await apiCall("/api/tool/alerts", () => fetch("/api/tool/alerts", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ action: "channel_test" })
+    }));
+    if (data && data.ok) {
+      toast("ok", "The channel works", "HTTP " + (data.status || "?"));
+    } else {
+      toast("warn", "The channel did not work", ((data && data.error) || "no channel configured") + "");
+    }
+  }
+  loadAlertas();
+}
+
 async function pingProvider(id) {
   toast("info", "Testing " + id, "request in progress…");
   const data = await apiCall("/api/providers/test", () => fetch("/api/providers/test", {
@@ -6624,6 +6678,9 @@ function bindEvents() {
     if (dl) { downloadShare(dl.getAttribute("data-share-get")); return; }
     const route = e.target.closest("[data-route]");
     if (route) { routeDemand(route.getAttribute("data-route")); return; }
+
+    const canal = e.target.closest("[data-alert-channel]");
+    if (canal) { alertChannel(canal.getAttribute("data-alert-channel")); return; }
 
     const claim = e.target.closest("[data-board-claim]");
     if (claim) { boardClaim(claim.getAttribute("data-board-claim")); return; }

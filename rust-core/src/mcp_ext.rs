@@ -3714,6 +3714,18 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             "ack" => json!({ "ok": crate::alerts::acknowledge(&s("id")) }),
             "status" => crate::alerts::status(),
             "prune" => json!({ "ok": true, "removed": crate::alerts::prune() }),
+            // MEASURED (2026-12-03): el canal de entrega solo se podia
+            // configurar con una env del servicio => la UI decia
+            // "Configured no" y no habia forma de arreglarlo desde ahi.
+            "channel" => match crate::alerts::set_channel(&s("url")) {
+                Ok(v) => json!({ "ok": true, "channel": v }),
+                Err(e) => json!({ "ok": false, "error": e }),
+            },
+            "channel_clear" => match crate::alerts::clear_channel() {
+                Ok(v) => json!({ "ok": true, "channel": v }),
+                Err(e) => json!({ "ok": false, "error": e }),
+            },
+            "channel_test" => crate::alerts::test_channel(),
             _ => {
                 let sev = s("severity");
                 let min = if sev.is_empty() {

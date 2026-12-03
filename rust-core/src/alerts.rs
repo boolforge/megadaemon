@@ -232,34 +232,195 @@ fn append_disk(entry: &Value) {
 }
 
 /// Entrega externa opcional (webhook). No bloquea la emisión.
+///
+/// MEASURED (2026-12-03): la entrega usaba el binario `curl` de Termux
+/// (`/data/data/com.termux/files/usr/bin/curl`) y el movil NO TIENE curl
+/// ni wget (medido el 2026-11-21) => la entrega NUNCA funciono en el movil,
+/// aunque el canal pareciera configurado.  Ahora la entrega la hace el
+/// propio daemon con su cliente HTTP (ureq + rustls): sin procesos
+/// externos y con TLS.
 fn deliver(entry: &Value) {
-    let Ok(url) = std::env::var("MEGADAEMON_ALERT_WEBHOOK") else {
+    let Some(url) = webhook_efectivo() else {
         return;
     };
-    if url.trim().is_empty() {
-        return;
-    }
-    let url = url.trim().to_string();
-    let body = entry.to_string();
+    let body = entry.clone();
     std::thread::spawn(move || {
-        let mut cmd = std::process::Command::new("/data/data/com.termux/files/usr/bin/curl");
-        cmd.args([
-            "-s",
-            "-m",
-            "10",
-            "-X",
-            "POST",
-            "-H",
-            "Content-Type: application/json",
-            "-d",
-            &body,
-            &url,
-        ]);
-        cmd.stdin(std::process::Stdio::null());
-        cmd.stdout(std::process::Stdio::null());
-        cmd.stderr(std::process::Stdio::null());
-        let _ = cmd.status();
+        let _ = enviar_webhook(&url, &body);
     });
+}
+
+/// El fichero con la configuracion del canal de entrega.
+const CHANNEL_FILE: &str = "alerts-channel.json";
+
+/// La ruta del fichero de configuracion del canal.
+fn channel_path() -> String {
+    format!("{}/{}", crate::cockpit_server::state_dir(), CHANNEL_FILE)
+}
+
+/// El canal de entrega: DONDE van las alertas fuera de MegaDaemon.
+///
+/// MEASURED (2026-12-03): el canal solo se podia configurar con la env
+/// `MEGADAEMON_ALERT_WEBHOOK` (que solo pone el servicio) => en la UI
+/// ponia "Channel none / Configured no" y el jefe: "hay que arreglarlo si o
+/// si".  Ahora hay una configuracion PERSISTIDA que se pone desde la UI; la
+/// env sigue mandando si esta puesta (es la del sistema).
+pub fn channel_config() -> Value {
+    if let Ok(url) = std::env::var("MEGADAEMON_ALERT_WEBHOOK") {
+        let url = url.trim().to_string();
+        if !url.is_empty() {
+            return json!({
+                "configured": true,
+                "kind": "webhook",
+                "host": host_de(&url),
+                "source": "environment",
+                "note": "MEGADAEMON_ALERT_WEBHOOK is set: the alerts are also delivered outside MegaDaemon",
+            });
+        }
+    }
+    if let Ok(raw) = std::fs::read_to_string(channel_path()) {
+        if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+            let url = v
+                .get("url")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if !url.is_empty() {
+                return json!({
+                    "configured": true,
+                    "kind": "webhook",
+                    "host": host_de(&url),
+                    "source": "saved",
+                    "note": "the alerts are delivered to the webhook saved in the daemon (it can be changed from here)",
+                });
+            }
+        }
+    }
+    json!({
+        "configured": false,
+        "kind": "none",
+        "source": "none",
+        "note": "no delivery channel: the alerts only live in MegaDaemon (set a webhook URL here to deliver them outside)",
+    })
+}
+
+/// El host de una URL (sin las credenciales).
+fn host_de(url: &str) -> String {
+    url.split("//")
+        .nth(1)
+        .and_then(|r| r.split('/').next())
+        .unwrap_or("configured")
+        .to_string()
+}
+
+/// Guarda el canal de entrega (la URL del webhook).  Devuelve el estado.
+pub fn set_channel(url: &str) -> Result<Value, String> {
+    let url = url.trim();
+    if url.is_empty() {
+        return Err("the webhook URL is empty".to_string());
+    }
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err("the webhook URL must be http:// or https://".to_string());
+    }
+    let dir = crate::cockpit_server::state_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {}", dir, e))?;
+    let path = channel_path();
+    let body = serde_json::to_string_pretty(&json!({ "url": url, "saved_at": now() }))
+        .map_err(|e| e.to_string())?;
+    // 0600: la URL puede llevar un token.
+    write_0600(&path, body.as_bytes())?;
+    Ok(channel_config())
+}
+
+/// Borra el canal de entrega guardado.
+pub fn clear_channel() -> Result<Value, String> {
+    let p = channel_path();
+    if std::path::Path::new(&p).exists() {
+        std::fs::remove_file(&p).map_err(|e| format!("remove {}: {}", p, e))?;
+    }
+    Ok(channel_config())
+}
+
+/// Escribe un fichero con permisos 0600.
+fn write_0600(path: &str, data: &[u8]) -> Result<(), String> {
+    use std::io::Write as _;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(|e| format!("open {}: {}", path, e))?;
+    f.write_all(data)
+        .map_err(|e| format!("write {}: {}", path, e))?;
+    Ok(())
+}
+
+/// La URL efectiva del webhook (la env primero, luego la guardada).
+fn webhook_efectivo() -> Option<String> {
+    if let Ok(url) = std::env::var("MEGADAEMON_ALERT_WEBHOOK") {
+        let u = url.trim().to_string();
+        if !u.is_empty() {
+            return Some(u);
+        }
+    }
+    let raw = std::fs::read_to_string(channel_path()).ok()?;
+    let v: Value = serde_json::from_str(&raw).ok()?;
+    let url = v
+        .get("url")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if url.is_empty() {
+        None
+    } else {
+        Some(url)
+    }
+}
+
+/// Envia un JSON a una URL con el cliente HTTP del propio daemon.
+fn enviar_webhook(url: &str, entry: &Value) -> Result<u16, String> {
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(15)))
+        .timeout_connect(Some(std::time::Duration::from_secs(5)))
+        .http_status_as_error(false)
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    let resp = agent
+        .post(url)
+        .header("Content-Type", "application/json")
+        .send_json(entry.clone())
+        .map_err(|e| e.to_string())?;
+    Ok(resp.status().as_u16())
+}
+
+/// Envia una alerta de prueba por el canal (y dice si ha funcionado).
+pub fn test_channel() -> Value {
+    let cfg = channel_config();
+    if cfg["configured"] != json!(true) {
+        return json!({
+            "ok": false,
+            "error": "no delivery channel is configured",
+            "hint": "set a webhook URL first",
+        });
+    }
+    let url = webhook_efectivo().unwrap_or_default();
+    match enviar_webhook(
+        &url,
+        &json!({
+            "id": "test",
+            "rule": "channel.test",
+            "severity": "info",
+            "title": "MegaDaemon test alert",
+            "body": "the delivery channel works",
+            "source": "test",
+        }),
+    ) {
+        Ok(code) => json!({ "ok": true, "status": code, "host": host_de(&url) }),
+        Err(e) => json!({ "ok": false, "error": e, "host": host_de(&url) }),
+    }
 }
 
 /// Porcentaje de batería (0 si no se pudo leer).
@@ -277,9 +438,9 @@ pub fn check_rules() -> Value {
         raised.push(raise(
             "power.battery_low",
             Severity::Crit,
-            "Batería muy baja",
+            "Battery very low",
             &format!(
-                "Batería al {} % sin cargador: se.stop las tareas pesadas.",
+                "Battery at {} % without the charger: the heavy tasks are stopped.",
                 batt(&pstate)
             ),
             "power.battery_low",
@@ -288,8 +449,8 @@ pub fn check_rules() -> Value {
         raised.push(raise(
             "power.battery_low",
             Severity::Warn,
-            "Batería baja",
-            &format!("Batería al {} % sin cargador.", batt(&pstate)),
+            "Low battery",
+            &format!("Battery at {} % without the charger.", batt(&pstate)),
             "power.battery_low",
         ));
     }
@@ -298,7 +459,7 @@ pub fn check_rules() -> Value {
             "power.thermal",
             Severity::Warn,
             "Temperatura alta",
-            &format!("El sistema marca térmico alto: se reduce la carga."),
+            &format!("The system reports a high thermal state: the load is reduced."),
             "power.thermal",
         ));
     }
