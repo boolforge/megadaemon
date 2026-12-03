@@ -1309,8 +1309,7 @@ fn terminate_command_group(child: &mut std::process::Child) {
     // Signal the group first, then fall back to Child::kill in case the
     // process group is already gone or the signal could not be delivered.
     let pid = child.id() as libc::pid_t;
-    let result = unsafe { libc::kill(-pid, libc::SIGKILL) };
-    if result != 0 {
+    if !crate::sys::matar_grupo(pid) {
         let _ = child.kill();
     }
 }
