@@ -1530,7 +1530,7 @@ impl DelegateEngine {
                 account: a.account.clone(),
                 action: AdjustmentAction::Disable,
                 reason: format!(
-                    "cuota agotada tras {} intentos: desactivar hasta el reset de la cuota",
+                    "la cuota del proveedor está agotada (créditos): desactivar hasta el reset ({} intento(s) registrados)",
                     a.attempts
                 ),
             });
@@ -1981,13 +1981,28 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
         .count()
         .max(1) as f64;
     for cuenta in cuentas.iter_mut() {
-        // 1) La cuota medida: en PAUSA la cuenta está quemada.
+        // 1) La cuota medida.
+        //
+        // MEDIDO (2026-12-03, móvil): una PAUSA de una cuenta keyless (o
+        // local) es un LÍMITE DE TASA temporal, no unos créditos quemados:
+        // si se marcara como quemada, el motor la desactivaría para
+        // siempre.  Sólo las cuentas de PAGO se queman (ahí los créditos
+        // sí se acaban); las keyless se reprimen y esperan al reset.
         let en_pausa = estados
             .iter()
             .find(|e| e.provider == cuenta.id)
             .map(|e| e.nivel != crate::quota_guard::Nivel::Normal)
             .unwrap_or(false);
-        cuenta.remaining_quota = if en_pausa { Some(0) } else { None };
+        let de_pago = !tier_is_free(&cuenta.tier);
+        cuenta.remaining_quota = if en_pausa && de_pago { Some(0) } else { None };
+        if en_pausa && !de_pago {
+            cuenta.priority = (cuenta.priority - 20).max(-crate::delegate::MAX_PRIORITY);
+            cuenta.notes = if cuenta.notes.is_empty() {
+                "cuota en pausa (limite de tasa): se espera al reset".to_string()
+            } else {
+                format!("{} · cuota en pausa (limite de tasa)", cuenta.notes)
+            };
+        }
         // 2) El presupuesto diario: el tope global se reparte entre las
         //    cuentas de pago (las gratuitas no gastan).
         if !tier_is_free(&cuenta.tier) && limite > 0.0 {
