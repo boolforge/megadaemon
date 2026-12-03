@@ -103,3 +103,13 @@ Varios PR históricos (#1–#14) aparecen cerrados; se debe usar el estado de Gi
 3. Reconciliar el estado del run #729 contra la API y Actions antes de usarlo como evidencia de merge.
 4. Cuando los checks de #17 estén verdes, integrar mediante PR y verificar el nuevo `main`/CI posterior al merge.
 5. Si “probar MegaDaemon” requiere probar el servidor completo además del selftest, preparar un entorno aislado y probar `cockpit` con una configuración temporal; no se hizo en esta reanudación.
+
+## Última actualización: publicación, selección de proveedor y eficiencia CI
+
+- Se identificó que el checkout no tiene `state/providers.json`. No se escribió ninguna credencial ni se hizo una llamada de OpenRouter. El archivo está ignorado por Git y el vault lo guarda con modo `0600`; el usuario pidió que SEERE local no sea impuesto.
+- La interfaz existente ya permite selección explícita de modelo, actualizar credenciales/proveedor, marcar un proveedor como predeterminado (`set_default`) y probarlo (`POST /api/providers/test`). La preferencia debe quedar seleccionable/configurable; no fijar a `local-seere`. Una prueba autenticada con OpenRouter queda pendiente hasta configurar la clave de forma segura.
+- La publicación remota no se completó: `gh` no tiene sesión; la integración GitHub devolvió 403 al crear la rama; Git push falló porque el proceso sin PTY no aceptó entrada y la creación de PTY está denegada en este runtime. No se modificó ningún ref remoto. Se preservó localmente el informe en `docs/continuidad-auditoria-20261203`, HEAD `d7b43471`; no descartar esta rama.
+- Optimización de Actions preparada en rama local `ci/cancel-stale-pr-builds`, commit `32a7f619`: concurrencia por número de PR y cancelación únicamente de runs PR obsoletos. Los pushes y dispatches de `main` se mantienen serializados sin cancelación, para conservar el artefacto de release. `git diff --check` pasó; queda enviar la rama y validar la sintaxis/semántica mediante Actions.
+- Snapshot de checks de PR #17 (`179e009d`): sintaxis, calidad, Linux x86_64, payload y forense pasan; Linux aarch64 y ARM64 Android seguían `in_progress`. No integrar mientras falten esos dos.
+- No se disparó una ejecución manual adicional: el run #734 está ejecutando la validación del PR; evitar duplicar runners y dejar la ejecución final de `main` para después de integrar los cambios que superen gates.
+- No hay herramienta accesible para leer el porcentaje de cuota de Codex (`get_goal` devuelve `null`). Se redujo la actividad a consultas puntuales y un selftest del binario descargado.
