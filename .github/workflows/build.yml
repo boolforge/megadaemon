@@ -76,16 +76,23 @@ jobs:
       # gate BLOCKS, and it is proven to have teeth: a gate that always
       # passes is a broken gate (the `ui-chromium` job was green without
       # validating anything - the same mistake, not repeated).
-      - name: "language gate (the UI texts, in English)"
+      # MEASURED (2026-12-03): the language gate is now RUST (crates/gates,
+      # no dependencies, it builds in ~15 s).  It replaced the Python script
+      # (tools/check-textos-ui.py, 180 lines) that the Python ratchet was
+      # already refusing to let grow, and it also sees the MULTILINE strings
+      # that the Python regex could not see (no DOTALL).
+      - name: "language gate (the UI texts, in English) - RUST"
         run: |
-          python3 tools/check-textos-ui.py --self-test
-          python3 tools/check-textos-ui.py
+          cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+          BIN=crates/gates/target/release/md-gates
+          "$BIN" ui-textos --self-test
+          "$BIN" ui-textos
           printf '<div><p>Guardar las credenciales</p></div>' > "$RUNNER_TEMP/neg.html"
-          if python3 tools/check-textos-ui.py --fichero "$RUNNER_TEMP/neg.html"; then
+          if "$BIN" ui-textos --fichero "$RUNNER_TEMP/neg.html"; then
             echo "ERROR: the language gate does NOT detect Spanish: it is useless"
             exit 1
           fi
-          python3 tools/check-textos-ui.py --informa | tail -3 \
+          "$BIN" ui-textos --informa | tail -3 \
             | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
       # MEASURED (2026-12-01): the meters are NOT gates (they do not block),
       # but their numbers say whether the repo is moving.  They are published

@@ -27,6 +27,7 @@
 mod estado;
 mod json_lite;
 mod lang;
+mod ui_textos;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -50,6 +51,7 @@ fn main() -> ExitCode {
     match args[0].as_str() {
         "lang" => cmd_lang(&args[1..]),
         "estado" => cmd_estado(&args[1..]),
+        "ui-textos" => ui_textos::main(&args[1..], &raiz_repo()),
         "-h" | "--help" | "help" => {
             usage();
             ExitCode::SUCCESS
@@ -65,6 +67,7 @@ fn main() -> ExitCode {
 fn usage() {
     println!("md-gates lang [--catalogo] [--informa] [--lang en] [--fichero X] [--idioma-bloquea]");
     println!("md-gates estado [state|reference]   (el inventario y las reglas del arbol)");
+    println!("md-gates ui-textos [--informa] [--self-test] [--fichero X]");
 }
 
 /// The root of the repository: it walks up until it finds `.git`.
