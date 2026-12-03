@@ -709,8 +709,12 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                                             img.as_ref().unwrap()[(iy as usize) * w + ix as usize]
                                                 as i32
                                         };
-                                    let fw =
-                                        filt_bytes[(c * 9 + dy * 3 + dx) as usize] as i8 as i32;
+                                    // NNAPI almacena los pesos en QUANT8_ASYMM
+                                    // offset-binary: byte = peso_i8 + 128.
+                                    // La referencia debe decodificar el mismo
+                                    // zero point que el fake y el driver real.
+                                    let fw = filt_bytes[(c * 9 + dy * 3 + dx) as usize] as i32
+                                        - QUANT8_OFFSET_BINARY_ZP;
                                     acc += qx * fw;
                                 }
                             }
