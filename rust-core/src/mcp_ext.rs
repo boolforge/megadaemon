@@ -424,6 +424,7 @@ pub fn tool_definitions() -> Value {
                         "action": { "type": "string", "enum": ["plan", "run", "status"] },
                         "goal": { "type": "string" },
                         "prefer_llm": { "type": "boolean", "default": true },
+                        "model": { "type": "string", "description": "the provider id or model the planner must use (no silent fallback to another provider)" },
                         "max_tasks": { "type": "integer", "default": 5 }
                     },
                     "required": ["goal"]
@@ -3732,23 +3733,36 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         },
         "agent" => match s("action").as_str() {
             "plan" => {
-                let p = crate::agent_core::plan(&s("goal"), b("prefer_llm"));
+                // MEASURED (2026-12-03): el modelo elegido por el jefe
+                // llegaba a la UI pero NO al planificador (el goal iba sin
+                // modelo y el planificador usaba siempre el motor local).
+                let modelo = s("model");
+                let p = crate::agent_core::plan_with_model(
+                    &s("goal"),
+                    b("prefer_llm"),
+                    Some(modelo.as_str()),
+                );
                 json!({
                     "ok": true, "source": p.source, "notes": p.notes,
+                    "model": crate::agent_core::modelo_elegido(Some(modelo.as_str())),
                     "tasks": p.tasks.iter().map(|t| json!({
                         "kind": t.kind, "payload": t.payload, "priority": t.priority
                     })).collect::<Vec<Value>>()
                 })
             }
-            "run" => crate::agent_core::run(
-                &s("goal"),
-                b("prefer_llm"),
-                if n("max_tasks") == 0 {
-                    5
-                } else {
-                    n("max_tasks") as usize
-                },
-            ),
+            "run" => {
+                let modelo = s("model");
+                crate::agent_core::run_with_model(
+                    &s("goal"),
+                    b("prefer_llm"),
+                    if n("max_tasks") == 0 {
+                        5
+                    } else {
+                        n("max_tasks") as usize
+                    },
+                    Some(modelo.as_str()),
+                )
+            }
             _ => crate::agent_core::status(),
         },
         "apk_inventory" => match s("action").as_str() {

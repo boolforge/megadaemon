@@ -547,6 +547,30 @@ pub fn build_candidates(
     target_id: &str,
     policy: &ChatPolicy,
 ) -> (Vec<ProviderEntry>, Vec<String>) {
+    candidatos(vault, target_id, policy, false)
+}
+
+/// Cascada **estricta**: entra SÓLO el proveedor pedido.
+///
+/// MEASURED (2026-12-03, queja del jefe: "no se puede seleccionar modelo
+/// cuando se escribe con el agente"): el modelo pedido caia en la CASCADA
+/// y, si fallaba, lo respondia otro proveedor (un SaaS) sin que nadie lo
+/// dijera.  Con esta variante el pedido se RESPETA: si el proveedor pedido
+/// no esta o no tiene key, la lista queda vacia y la traza lo dice.
+pub fn build_candidates_strict(
+    vault: &ProviderVault,
+    target_id: &str,
+    policy: &ChatPolicy,
+) -> (Vec<ProviderEntry>, Vec<String>) {
+    candidatos(vault, target_id, policy, true)
+}
+
+fn candidatos(
+    vault: &ProviderVault,
+    target_id: &str,
+    policy: &ChatPolicy,
+    estricto: bool,
+) -> (Vec<ProviderEntry>, Vec<String>) {
     let mut out: Vec<ProviderEntry> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
 
@@ -560,9 +584,17 @@ pub fn build_candidates(
             Ok(()) => out.push(p.clone()),
             Err(n) => notes.push(n),
         }
+    } else if estricto {
+        notes.push(format!(
+            "{} => NO ESTA EN EL VAULT (configuralo en el panel Providers)",
+            target_id
+        ));
     }
 
-    // El resto de la cascada.
+    // El resto de la cascada (nada, si es estricta).
+    if estricto {
+        return (out, notes);
+    }
     for p in &vault.providers {
         if out.iter().any(|c| c.id == p.id) {
             continue;
@@ -3500,6 +3532,60 @@ pub fn execute_chat_con_tools_with(
     mensajes: Option<&[Value]>,
     deps: &ChatDeps<'_>,
 ) -> ChatResult {
+    execute_chat_core(
+        prompt,
+        requested_model,
+        attachment_path,
+        system_override,
+        max_tokens,
+        tools,
+        mensajes,
+        deps,
+        false,
+    )
+}
+
+/// Igual que `execute_chat` pero **sin cascada**: el modelo pedido es el
+/// único que puede atender la peticion.
+///
+/// MEASURED (2026-12-03): el agente escribia con el modelo que elegia el
+/// jefe y, si ese proveedor fallaba, la respuesta la daba otro (un SaaS)
+/// sin avisar.  Con esta puerta el pedido se respeta o se dice que no se
+/// pudo atender.
+pub fn execute_chat_strict(
+    prompt: &str,
+    requested_model: Option<&str>,
+    attachment_path: Option<&str>,
+    system_override: Option<&str>,
+    max_tokens: u32,
+) -> ChatResult {
+    let vault = load_vault();
+    let transport = UreqTransport::default();
+    let deps = ChatDeps::new(&vault, &transport);
+    execute_chat_core(
+        prompt,
+        requested_model,
+        attachment_path,
+        system_override,
+        max_tokens,
+        &[],
+        None,
+        &deps,
+        true,
+    )
+}
+
+fn execute_chat_core(
+    prompt: &str,
+    requested_model: Option<&str>,
+    attachment_path: Option<&str>,
+    system_override: Option<&str>,
+    max_tokens: u32,
+    tools: &[Value],
+    mensajes: Option<&[Value]>,
+    deps: &ChatDeps<'_>,
+    estricto: bool,
+) -> ChatResult {
     let t0 = Instant::now();
     let vault = deps.vault;
     // MEASURED (2026-11-27, CI 46073417966): el cuerpo usaba `req.prompt` y
@@ -3667,7 +3753,11 @@ pub fn execute_chat_con_tools_with(
     // El pedido explícito se usa siempre; el FALLBACK no cae a un proveedor
     // de pago sin permiso (v16, AUDIT-LLM-16-C) y las notas lo dicen.
     let policy_cascada = ChatPolicy::default();
-    let (candidates, notas_cascada) = build_candidates(vault, actual_cloud_id, &policy_cascada);
+    let (candidates, notas_cascada) = if estricto {
+        build_candidates_strict(vault, actual_cloud_id, &policy_cascada)
+    } else {
+        build_candidates(vault, actual_cloud_id, &policy_cascada)
+    };
 
     let mut errors: Vec<String> = Vec::new();
     let mut trace: Vec<String> = Vec::new();
@@ -4476,6 +4566,66 @@ mod gemini_nativo_tests {
         )
         .unwrap_err();
         assert!(format!("{:?}", e).contains("quota exceeded"));
+    }
+}
+
+/// La cascada ESTRICTA (lo que el jefe elige se respeta).
+#[cfg(test)]
+mod cascada_estricta_tests {
+    use super::*;
+
+    fn p(id: &str, tier: &str) -> ProviderEntry {
+        ProviderEntry {
+            id: id.to_string(),
+            name: id.to_string(),
+            vendor: "Test".to_string(),
+            endpoint: "https://example.test/v1/chat/completions".to_string(),
+            model: format!("{}/model", id),
+            api_key: "k".to_string(),
+            auth_type: "bearer".to_string(),
+            tier: tier.to_string(),
+            free_signup_url: String::new(),
+            enabled: true,
+            supports_reasoning: true,
+        }
+    }
+
+    fn vault(ids: &[(&str, &str)]) -> ProviderVault {
+        ProviderVault {
+            default_model: ids.first().map(|x| x.0.to_string()).unwrap_or_default(),
+            providers: ids.iter().map(|(i, t)| p(i, t)).collect(),
+        }
+    }
+
+    #[test]
+    fn la_cascada_normal_deja_entrar_al_fallback() {
+        let v = vault(&[("a", "free"), ("b", "free")]);
+        let (c, _) = build_candidates(&v, "a", &ChatPolicy::default());
+        assert!(
+            c.len() >= 2,
+            "the cascade keeps the fallback: {:?}",
+            c.len()
+        );
+    }
+
+    #[test]
+    fn la_cascada_estricta_solo_deja_entrar_al_pedido() {
+        let v = vault(&[("a", "free"), ("b", "free")]);
+        let (c, _) = build_candidates_strict(&v, "a", &ChatPolicy::default());
+        assert_eq!(c.len(), 1, "only the requested one: {:?}", c.len());
+        assert_eq!(c[0].id, "a");
+    }
+
+    #[test]
+    fn la_cascada_estricta_avisa_si_el_pedido_no_existe() {
+        let v = vault(&[("a", "free")]);
+        let (c, notas) = build_candidates_strict(&v, "zzz", &ChatPolicy::default());
+        assert!(c.is_empty());
+        assert!(
+            notas.iter().any(|n| n.contains("NO ESTA EN EL VAULT")),
+            "the reason travels to the client: {:?}",
+            notas
+        );
     }
 }
 

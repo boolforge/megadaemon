@@ -188,7 +188,7 @@ fn heuristic_plan(goal: &str) -> Plan {
     }
 
     if tasks.is_empty() {
-        notes.push_str("Sin coincidencia heurística: se ejecuta el resumen del dispositivo y el estado del sistema.");
+        notes.push_str("No heuristic match: the device summary and the system state are executed.");
         tasks.push(PlannedTask {
             kind: "device.overview".into(),
             payload: json!({}),
@@ -220,24 +220,84 @@ fn extract_url(text: &str) -> Option<String> {
     Some(rest[..end].trim_end_matches(['.', ',', ';']).to_string())
 }
 
-/// Intenta planificar con el LLM local (SEERE). Si no puede, `None`.
-fn llm_plan(goal: &str) -> Option<Plan> {
+/// El modelo pedido por el usuario; si no pide ninguno, el local.
+///
+/// MEASURED (2026-12-03, queja del jefe: "no se puede seleccionar modelo
+/// cuando se escribe con el agente"): el planificador usaba SIEMPRE el
+/// motor local y el modelo elegido se ignoraba.  Ahora el modelo viaja
+/// desde la UI hasta aquí.
+pub fn modelo_elegido(model: Option<&str>) -> String {
+    model
+        .map(|m| m.trim())
+        .filter(|m| !m.is_empty())
+        .unwrap_or("local-seere")
+        .to_string()
+}
+
+/// ¿Se puede atender con este modelo?  Si no, el motivo (que viaja al plan).
+///
+/// El motivo es lo que hace que el agente sea HONESTO: no dice "planificado
+/// por el modelo" cuando en realidad.planifico la heuristica.
+pub fn modelo_disponible(model: &str) -> Result<(), String> {
+    if model == "local-seere" || model == "local" {
+        return if crate::agent_motor::vivo() {
+            Ok(())
+        } else {
+            Err(format!(
+                "the local engine is not running ({}): start it or pick a cloud provider",
+                crate::agent_motor::estado().1
+            ))
+        };
+    }
+    let vault = crate::providers::list_providers_redacted();
+    let lista = vault["providers"].as_array().cloned().unwrap_or_default();
+    match lista
+        .iter()
+        .find(|p| p["id"] == model || p["model"] == model)
+    {
+        None => Err(format!(
+            "the model '{}' is not in the vault: configure it in the Providers panel",
+            model
+        )),
+        Some(p) => {
+            if p["enabled"] == json!(false) {
+                Err(format!("the provider '{}' is disabled", model))
+            } else if p["ready"] != json!(true) {
+                Err(format!(
+                    "the provider '{}' has no key: add it in the Providers panel",
+                    model
+                ))
+            } else {
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Planifica con el modelo pedido. `Err` = el motivo por el que no pudo.
+fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     // MEASURED (2026-12-03): with the local engine DOWN this function spent a
     // whole call for the engine to return the error text and the plan to be
     // dropped BY ACCIDENT (that text has no "kind|payload" line).  Now the
     // engine is checked FIRST: if it is not there, the plan is the
     // deterministic heuristic and the reason travels with it.
-    if !crate::agent_motor::vivo() {
-        return None;
-    }
+    let elegido = modelo_elegido(model);
+    modelo_disponible(&elegido)?;
     let system = "Eres el planificador de MegaDaemon. Responde SOLO con líneas \
                   'kind|payload_json' de tareas ejecutables. Kinds válidos: \
                   sync.local, sync.web, search.conversations, apk.inventory, \
                   updates.plan, profile.analyze, messaging.ingest, alerts.check, \
                   device.overview, web.scrape, capabilities.verify. Máximo 4 líneas.";
-    let res = crate::providers::execute_chat(goal, Some("local-seere"), None, Some(system), 512);
+    // MEASURED (2026-12-03): con un modelo REMOTO se usa la puerta
+    // ESTRICTA (sin cascada): si el proveedor elegido falla, la respuesta
+    // NO la da otro en silencio (eso era lo que hacia "todo aguas").
+    let res = if elegido == "local-seere" || elegido == "local" {
+        crate::providers::execute_chat(goal, Some("local-seere"), None, Some(system), 512)
+    } else {
+        crate::providers::execute_chat_strict(goal, Some(&elegido), None, Some(system), 512)
+    };
     if res.reply.trim().is_empty() {
-        return None;
+        return Err(format!("the model '{}' answered nothing", elegido));
     }
     let mut tasks = vec![];
     for line in res.reply.lines() {
@@ -265,13 +325,24 @@ fn llm_plan(goal: &str) -> Option<Plan> {
         }
     }
     if tasks.is_empty() {
-        None
+        Err(format!(
+            "the model '{}' did not return any known task",
+            elegido
+        ))
     } else {
-        Some(Plan {
+        Ok(Plan {
             goal: goal.to_string(),
             tasks,
-            source: "local-seere".into(),
-            notes: "Plan generado por el LLM local (0 tokens).".into(),
+            source: elegido.clone(),
+            notes: format!(
+                "Plan generated by {} ({}).",
+                elegido,
+                if elegido == "local-seere" {
+                    "local LLM, 0 tokens"
+                } else {
+                    "the provider you chose"
+                }
+            ),
         })
     }
 }
@@ -321,9 +392,23 @@ pub fn is_known_kind(kind: &str) -> bool {
 
 /// Planifica un objetivo. `prefer_llm` intenta el LLM local primero.
 pub fn plan(goal: &str, prefer_llm: bool) -> Plan {
+    plan_with_model(goal, prefer_llm, None)
+}
+
+/// Planifica un objetivo CON el modelo que elige el usuario.
+///
+/// MEASURED (2026-12-03): si el modelo pedido no se puede usar, el plan
+/// devuelto es la heurística y el motivo viaja en las notas: el agente
+/// NUNCA dice "planificado por el modelo" cuando no fue así.
+pub fn plan_with_model(goal: &str, prefer_llm: bool, model: Option<&str>) -> Plan {
     if prefer_llm {
-        if let Some(p) = llm_plan(goal) {
-            return p;
+        match llm_plan(goal, model) {
+            Ok(p) => return p,
+            Err(motivo) => {
+                let mut h = heuristic_plan(goal);
+                h.notes = format!("{} | The LLM planner was not used: {}", h.notes, motivo);
+                return h;
+            }
         }
     }
     heuristic_plan(goal)
@@ -331,7 +416,17 @@ pub fn plan(goal: &str, prefer_llm: bool) -> Plan {
 
 /// Ejecuta un objetivo completo: plan → encolar → ejecutar → resumen.
 pub fn run(goal: &str, prefer_llm: bool, max_tasks: usize) -> Value {
-    let p = plan(goal, prefer_llm);
+    run_with_model(goal, prefer_llm, max_tasks, None)
+}
+
+/// Ejecuta un objetivo completo con el modelo que elige el usuario.
+pub fn run_with_model(
+    goal: &str,
+    prefer_llm: bool,
+    max_tasks: usize,
+    model: Option<&str>,
+) -> Value {
+    let p = plan_with_model(goal, prefer_llm, model);
     let mut ids = vec![];
     for t in &p.tasks {
         let res = crate::task_scheduler::Resources {
@@ -735,6 +830,38 @@ mod tests {
         let r = execute("rm -rf /", &json!({}));
         assert_eq!(r["ok"], json!(false));
         assert_eq!(r["error"], json!("unknown_kind"));
+    }
+
+    #[test]
+    fn el_modelo_elegido_llega_al_planificador() {
+        // MEASURED (2026-12-03): el modelo elegido se perdia entre la UI y
+        // el planificador (que usaba siempre el motor local).
+        assert_eq!(modelo_elegido(None), "local-seere");
+        assert_eq!(modelo_elegido(Some("   ")), "local-seere");
+        assert_eq!(modelo_elegido(Some("openrouter")), "openrouter");
+    }
+
+    #[test]
+    fn un_modelo_que_no_esta_en_el_vault_no_se_inventa() {
+        let e = modelo_disponible("no-existe-este-modelo").unwrap_err();
+        assert!(
+            e.contains("not in the vault"),
+            "the reason must travel: {}",
+            e
+        );
+    }
+
+    #[test]
+    fn el_plan_dice_por_que_no_uso_el_modelo_elegido() {
+        // El agente NUNCA dice "planificado por el modelo" cuando en realidad
+        // planifico la heuristica: el motivo va en las notas.
+        let p = plan_with_model("sync my conversations", true, Some("no-existe-este-modelo"));
+        assert_eq!(p.source, "heuristic");
+        assert!(
+            p.notes.contains("not in the vault"),
+            "the plan must say why: {}",
+            p.notes
+        );
     }
 
     #[test]
