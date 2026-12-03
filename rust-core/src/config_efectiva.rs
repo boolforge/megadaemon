@@ -406,21 +406,19 @@ pub fn escribir(cambios: &Value) -> Result<Value, String> {
     Ok(leer())
 }
 
-/// Lee un valor por ruta CON puntos (por ejemplo `cuota.presupuesto_diario_usd`).
+/// Lee un valor por ruta punteada (dividiendo los puntos).
 ///
-/// MEDIDO (2026-12-03): `valor()` solo lee el primer nivel, asi que una ruta
-/// con puntos nunca se leia: este la parte.
-pub fn valor_dotted(ruta: &str) -> Option<Value> {
-    let mut cur = leer();
-    for p in ruta.split('.') {
-        cur = cur.get(p)?.clone();
-    }
-    Some(cur)
-}
-
-/// Lee un valor por ruta punteada.
+/// MEASURED (2026-12-03): this only read the TOP level, so a dotted path
+/// (`agente.voz_cooldown_s`) was NEVER read: every knob that is read through
+/// these getters was stuck at its default, in other words, the whole dotted
+/// access of the configuration engine did not work.  Now the path is split.
 pub fn valor(ruta: &str) -> Option<Value> {
-    leer().get(ruta).cloned()
+    let cfg = leer();
+    let mut cur = &cfg;
+    for p in ruta.split('.') {
+        cur = cur.get(p)?;
+    }
+    Some(cur.clone())
 }
 
 /// Lee un `bool` por ruta punteada (con defecto).

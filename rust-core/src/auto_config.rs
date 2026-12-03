@@ -434,7 +434,7 @@ pub fn aplicar() -> Value {
             errores.push(json!({ "key": p.key, "error": e }));
             continue;
         }
-        let antes = crate::config_efectiva::valor_dotted(&p.key).unwrap_or(Value::Null);
+        let antes = crate::config_efectiva::valor(&p.key).unwrap_or(Value::Null);
         match crate::config_efectiva::escribir(&cambios) {
             Ok(_) => {
                 crate::webui::anotar_cambio(
