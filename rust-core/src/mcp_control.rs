@@ -1079,7 +1079,7 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "mcp_control",
-            "description": "Control de los servidores MCP y de sus tools: listar los servidores conocidos con el estado de cada tool, encender o apagar un servidor, y encender o apagar una tool concreta. Es idempotente: apagar un servidor ya apagado no es error; cambiar una tool de un servidor apagado sí lo es.",
+            "description": "Control of the MCP servers and their tools: list the known servers with the state of each tool, switch a server on or off, and switch a specific tool on or off. It is idempotent: switching off an already off server is not an error; changing a tool of an off server is.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1087,10 +1087,10 @@ pub fn tool_definitions() -> Value {
                         "type": "string",
                         "enum": ["listar", "toggle_servidor", "toggle_tool"],
                         "default": "listar",
-                        "description": "Qué operación se quiere hacer"
+                        "description": "Which operation is wanted"
                     },
-                    "servidor": { "type": "string", "description": "Nombre del servidor MCP" },
-                    "tool": { "type": "string", "description": "Nombre de la tool dentro del servidor" },
+                    "servidor": { "type": "string", "description": "Name of the MCP server" },
+                    "tool": { "type": "string", "description": "Name of the tool inside the server" },
                     "habilitado": { "type": "boolean", "description": "Estado deseado (true = encender)" }
                 },
                 "required": ["accion"]

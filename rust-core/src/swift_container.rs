@@ -743,13 +743,13 @@ pub fn tool_definitions_mcp() -> Value {
     json!([
         {
             "name": "swift_backup",
-            "description": "Contenedor Swift Backup (.dat, layout SBA1 medido): lee la cabecera y los metadatos en claro, y comprueba la passphrase con el key-check (derivacion Argon2id + key-check SHA-256). El payload cifrado NO se descifra todavia.",
+            "description": "Swift Backup container (.dat, measured SBA1 layout): it reads the header and the clear text metadata, and checks the passphrase with the key-check (Argon2id derivation + SHA-256 key-check). The encrypted payload is NOT decrypted yet.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["info", "metadata", "roundtrip"] },
-                    "file": { "type": "string", "description": "ruta del .dat" },
-                    "passphrase_file": { "type": "string", "description": "fichero 0600 con la passphrase (fuera del repo)" }
+                    "file": { "type": "string", "description": "path of the .dat" },
+                    "passphrase_file": { "type": "string", "description": "0600 file with the passphrase (outside the repo)" }
                 },
                 "required": ["action", "file"]
             }
@@ -803,7 +803,7 @@ pub fn dispatch_mcp(name: &str, args: &Value) -> Option<Value> {
                 Err(e) => json!({"ok": false, "error": e}),
             }
         }
-        "" => json!({"ok": false, "error": "falta 'action'"}),
+        "" => json!({"ok": false, "error": "'action' is missing"}),
         otra => json!({"ok": false, "error": format!("acción desconocida: {otra}")}),
     };
     Some(salida)

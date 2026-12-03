@@ -98,7 +98,7 @@ pub fn instalar() -> Value {
     if !puede_instalar() {
         return json!({
             "ok": false,
-            "motivo": "sin permisos para /data/adb (hace falta root)",
+            "motivo": "no permissions for /data/adb (root is required)",
             "ruta": RUTA_SERVICE_D,
         });
     }
@@ -147,7 +147,7 @@ pub fn instalar() -> Value {
         "ruta": ruta.display().to_string(),
         "copia": copia,
         "keeper": keeper,
-        "nota": "Magisk lo ejecutara en cada boot; el daemon sale con codigo 10 tras autoactualizarse y el watchdog lo relanza",
+        "nota": "Magisk will run it on every boot; the daemon exits with code 10 after self-updating and the watchdog relaunches it",
     })
 }
 

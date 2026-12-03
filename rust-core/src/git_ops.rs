@@ -103,7 +103,7 @@ pub fn commit_push(message: &str, paths: Option<Vec<String>>, confirm: bool, pus
         return json!({
             "ok": false,
             "error": "needs_confirm",
-            "hint": "commit/push publica cambios: repítelo con confirm=true",
+            "hint": "commit/push publishes changes: repeat with confirm=true",
         });
     }
     if message.trim().is_empty() {

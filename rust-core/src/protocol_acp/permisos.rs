@@ -87,7 +87,7 @@ pub fn describir_sandbox() -> Value {
         "aislamiento": sandbox_linux::aislamiento_disponible(),
         // MEASURED: el sandbox FALLA CERRADO: sin `bwrap` (ni `sandbox-exec`)
         // no hay aislamiento real ⇒ el permiso lógico solo, y se dice.
-        "nota": "sin bwrap ni sandbox-exec no hay aislamiento real: el permiso lógico es lo único que hay",
+        "nota": "without bwrap or sandbox-exec there is no real isolation: the logical permission is all there is",
     })
 }
 

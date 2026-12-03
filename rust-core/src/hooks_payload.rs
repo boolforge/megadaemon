@@ -254,7 +254,7 @@ pub fn estado(args: &Value) -> Value {
                 "sha256": payload_descomprimido()
                     .map(|v| crate::self_update::sha256_hex(&v))
                     .unwrap_or_default(),
-                "nota": "el payload va incrustado COMPRIMIDO (zstd); se descomprime al instalar",
+                "nota": "the payload is embedded COMPRESSED (zstd); it is decompressed at install time",
             }),
         );
     }
@@ -397,7 +397,7 @@ pub fn instalar_embebido() -> Option<Value> {
         "sha256": calculado,
         "modo": "0700",
         "origen": "embebido",
-        "nota": "instalado desde el propio binario: sin red, sin Release",
+        "nota": "installed from the binary itself: no network, no Release",
     }))
 }
 
@@ -420,7 +420,7 @@ pub fn instalar(args: &Value) -> Value {
             return json!({
                 "ok": false,
                 "error": format!("descargar {url_sha}: {e}"),
-                "nota": "el asset del payload lo publica el job 'build-hooks-payload' del CI",
+                "nota": "the payload asset is published by the 'build-hooks-payload' job of the CI",
             })
         }
     };
@@ -456,7 +456,7 @@ pub fn instalar(args: &Value) -> Value {
     if calculado != esperado {
         return json!({
             "ok": false,
-            "error": "el SHA-256 del payload no coincide: NO se instala nada",
+            "error": "the payload SHA-256 does not match: NOTHING is installed",
             "esperado": esperado,
             "calculado": calculado,
         });
@@ -471,7 +471,7 @@ pub fn instalar(args: &Value) -> Value {
         return json!({
             "ok": false,
             "error": format!("escribir {}: {e}", tmp.display()),
-            "nota": "si el daemon no corre como root, escribe en /data/local/tmp con `su`",
+            "nota": "if the daemon does not run as root, it writes to /data/local/tmp with `su`",
         });
     }
     if let Err(e) = std::fs::rename(&tmp, &destino) {
@@ -592,7 +592,7 @@ pub fn activar(args: &Value) -> Value {
         }),
         "" => json!({
             "ok": false,
-            "error": "no hay ningún cargador disponible en el móvil (ni cliente frida ni módulo Zygisk)",
+            "error": "there is no loader available on the phone (neither the frida client nor a Zygisk module)",
             "cargadores": cargadores,
             "comandos": comandos_manuales(&paquete),
         }),
@@ -608,7 +608,7 @@ fn activar_con_frida(paquete: &str, cargadores: &Cargadores) -> Value {
     if !cargadores.frida_cli {
         return json!({
             "ok": false,
-            "error": "no hay cliente `frida` en el móvil (frida-server corre, pero falta el CLI para cargar la .so)",
+            "error": "there is no `frida` client on the phone (frida-server runs, but the CLI to load the .so is missing)",
             "cargadores": cargadores,
             "comandos": comandos_manuales(paquete),
         });
@@ -633,7 +633,7 @@ fn activar_con_frida(paquete: &str, cargadores: &Cargadores) -> Value {
         "comando": cmd,
         "codigo": r.code,
         "salida": r.combined(),
-        "nota": "el .so se queda cargado en el proceso aunque el cliente salga: los hooks siguen vivos",
+        "nota": "the .so stays loaded in the process even if the client quits: the hooks stay alive",
     })
 }
 
@@ -647,7 +647,7 @@ fn activar_con_zygisk(paquete: &str, cargadores: &Cargadores) -> Value {
         "comando": cmd,
         "codigo": r.code,
         "modulo": cargadores.zygisk,
-        "nota": "la app se ha parado: al abrirla de nuevo, el módulo Magisk/Zygisk inyecta el payload",
+        "nota": "the app has stopped: when it is opened again, the Magisk/Zygisk module injects the payload",
     })
 }
 
@@ -701,9 +701,9 @@ pub fn leer(args: &Value) -> Value {
     }
     json!({
         "ok": false,
-        "error": "no hay ningún NDJSON de hooks en el móvil",
+        "error": "there is no hooks NDJSON on the phone",
         "rutas_probadas": candidatas,
-        "nota": "el payload escribe en la primera ruta en la que puede abrir; el evento 'payload/iniciado' dice cuál",
+        "nota": "the payload writes to the first path where it can open; the 'payload/iniciado' event says which one",
     })
 }
 
@@ -715,7 +715,7 @@ pub fn dispatch(accion: &str, args: &Value) -> Value {
         "instalar_embebido" => instalar_embebido().unwrap_or_else(|| {
             json!({
                 "ok": false,
-                "error": "este build no trae el payload embebido",
+                "error": "this build does not carry the embedded payload",
             })
         }),
         "activar" => activar(args),

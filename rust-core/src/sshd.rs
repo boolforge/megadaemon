@@ -448,7 +448,7 @@ pub fn install_host_key() -> Value {
                     "path": path.to_string_lossy(),
                     "public_key": public,
                     "fingerprint": fingerprint,
-                    "hint": "verifica la huella con: ssh-keygen -lf <(ssh-keygen -y -f <host_key>)",
+                    "hint": "verify the fingerprint with: ssh-keygen -lf <(ssh-keygen -y -f <host_key>)",
                 })
             }
             Err(e) => json!({
@@ -467,7 +467,7 @@ pub fn install_host_key() -> Value {
             "created": false,
             "path": path.to_string_lossy(),
             "host_key_present": existed,
-            "error": "ssh feature no compilada: recompila con --features ssh para generar la clave de host",
+            "error": "ssh feature not compiled: rebuild with --features ssh to generate the host key",
         })
     }
 }
@@ -633,7 +633,7 @@ fn cmd_sync(args: &[String]) -> String {
         return pretty(&json!({
             "ok": false,
             "error": "servicio_desconocido",
-            "hint": "usa 'sync all' o un servicio soportado",
+            "hint": "use 'sync all' or a supported service",
             "supported": crate::sync::SERVICES,
         }));
     }
@@ -661,7 +661,7 @@ fn cmd_list(args: &[String]) -> String {
             return pretty(&json!({
                 "ok": false,
                 "error": "servicio_desconocido",
-                "hint": "usa 'list' o un servicio soportado",
+                "hint": "use 'list' or a supported service",
                 "supported": crate::sync::SERVICES,
             }));
         }

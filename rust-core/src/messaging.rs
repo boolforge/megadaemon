@@ -1939,7 +1939,7 @@ fn device_error(r: &crate::android::ExecResult) -> Option<Value> {
             "ok": false,
             "error": "device_unavailable",
             "detail": err,
-            "hint": "hace falta un dispositivo con root accesible por 'su -mm -c'",
+            "hint": "a device with root reachable through 'su -mm -c' is required",
         }));
     }
     None
@@ -2103,7 +2103,7 @@ pub fn inventory() -> Value {
             "ok": false,
             "error": "device_unavailable",
             "detail": r.stderr.trim(),
-            "hint": "hace falta un dispositivo con root accesible por 'su -mm -c'",
+            "hint": "a device with root reachable through 'su -mm -c' is required",
         });
     }
 
@@ -2261,7 +2261,7 @@ pub fn telegram(limit: usize) -> Value {
             "service": "telegram",
             "error": "db_not_found",
             "candidates": candidates,
-            "hint": "instala Telegram o abre su chat una vez para que cree la base de datos",
+            "hint": "install Telegram or open its chat once so it creates the database",
         });
     };
     let Some((snap, dir)) = snapshot_remote(&remote, "telegram") else {
@@ -2270,7 +2270,7 @@ pub fn telegram(limit: usize) -> Value {
             "service": "telegram",
             "error": "snapshot_failed",
             "source": remote,
-            "hint": "no se pudo copiar la base de datos al snapshot",
+            "hint": "the database could not be copied into the snapshot",
         });
     };
     let mut out = extract_telegram_db(&snap, limit);
@@ -2384,7 +2384,7 @@ pub fn sms(limit: usize) -> Value {
             "service": "sms",
             "error": "device_unavailable",
             "detail": stderr,
-            "hint": "hace falta un dispositivo con root accesible por 'su -mm -c'",
+            "hint": "a device with root reachable through 'su -mm -c' is required",
         });
     }
     let names = contact_names();
@@ -3224,12 +3224,12 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "messaging_inventory",
-            "description": "Inventario de apps de mensajeria instaladas (Telegram, WhatsApp, SMS, Salud Responde): APK, tamaño y almacenes de datos disponibles en el dispositivo.",
+            "description": "Inventory of the installed messaging apps (Telegram, WhatsApp, SMS, Salud Responde): APK, size and data stores available on the device.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "messaging_telegram",
-            "description": "Extrae los mensajes de Telegram de msgstore.db (copia previa a un snapshot) y los normaliza al esquema de conversaciones de MegaDaemon.",
+            "description": "Extracts the Telegram messages from msgstore.db (copy taken before a snapshot) and normalises them to the MegaDaemon conversation schema.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "limit": { "type": "integer", "default": 200, "maximum": 5000 } }
@@ -3237,7 +3237,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "messaging_sms",
-            "description": "Extrae SMS y MMS por el content provider de Android y los normaliza al esquema de conversaciones, marcando los que hablan de citas medicas.",
+            "description": "Extracts SMS and MMS through the Android content provider and normalises them to the conversation schema, flagging the ones that talk about medical appointments.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "limit": { "type": "integer", "default": 200, "maximum": 5000 } }
@@ -3245,7 +3245,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "messaging_whatsapp",
-            "description": "Extrae lo legible de WhatsApp: contactos y chats de wa.db, y el texto visible de las notificaciones push. El historico de mensajes esta cifrado y se informa de por que.",
+            "description": "Extracts what is readable from WhatsApp: contacts and chats from wa.db, plus the visible text of the push notifications. The message history is encrypted and the reason is reported.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "limit": { "type": "integer", "default": 100, "maximum": 5000 } }
@@ -3253,7 +3253,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "messaging_medical",
-            "description": "Extrae las citas medicas: las que se deducen de los SMS y las que estan en la app de Salud Responde (con su esquema detectado).",
+            "description": "Extracts the medical appointments: the ones inferred from the SMS and the ones in the Salud Responde app (with its detected schema).",
             "inputSchema": {
                 "type": "object",
                 "properties": { "limit": { "type": "integer", "default": 200, "maximum": 5000 } }
@@ -3261,12 +3261,12 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "messaging_ingest_all",
-            "description": "Ejecuta todos los extractores e inyecta el resultado en el almacen de conversaciones de MegaDaemon. Idempotente (mismo id actualiza, no duplica).",
+            "description": "Runs every extractor and injects the result into the MegaDaemon conversation store. Idempotent (the same id updates, it does not duplicate).",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "messaging_attachments",
-            "description": "Lista los adjuntos binarios de las apps (media de Telegram, media cifrada de WhatsApp, imagenes de Claude) con su tamano, tipo y si estan cifrados.",
+            "description": "Lists the binary attachments of the apps (Telegram media, encrypted WhatsApp media, Claude images) with their size, type and whether they are encrypted.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "limit": { "type": "integer", "default": 50, "maximum": 5000 } }
@@ -3274,7 +3274,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "messaging_copy_attachments",
-            "description": "Copia los adjuntos al vault local de MegaDaemon y genera el manifiesto con el SHA-256 de cada fichero (calculado en el dispositivo).",
+            "description": "Copies the attachments to the local MegaDaemon vault and generates the manifest with the SHA-256 of each file (computed on the device).",
             "inputSchema": {
                 "type": "object",
                 "properties": { "limit": { "type": "integer", "default": 20, "maximum": 200 } }
@@ -3282,7 +3282,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "messaging_alert_candidates",
-            "description": "Mensajes pendientes relacionados con citas medicas o recordatorios con fecha proxima, con la fecha ya parseada.",
+            "description": "Pending messages about medical appointments or reminders with a near date, with the date already parsed.",
             "inputSchema": { "type": "object", "properties": {} }
         }
     ])

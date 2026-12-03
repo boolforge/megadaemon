@@ -135,7 +135,7 @@ const PERM_INYECTOR: &str = "755";
 pub fn tool_definition() -> Value {
     json!({
         "name": "inject_hooks",
-        "description": "Instrumentación real de un proceso Android por ptrace: instala el payload de hooks (SQLite, red y ficheros) en el móvil, lo inyecta en el proceso indicado y lee el NDJSON que genera. El inyector se ejecuta como root (su -mm -c): ptrace a una app de terceros lo exige.",
+        "description": "Real instrumentation of an Android process through ptrace: it installs the hooks payload (SQLite, network and files) on the phone, injects it into the target process and reads the NDJSON it generates. The injector runs as root (su -mm -c): ptrace into a third party app requires it.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -145,29 +145,29 @@ pub fn tool_definition() -> Value {
                 },
                 "package": {
                     "type": "string",
-                    "description": "Paquete de la app objetivo (por defecto com.google.antigravity)."
+                    "description": "Package of the target app (com.google.antigravity by default)."
                 },
                 "pid": {
                     "type": "integer",
-                    "description": "PID del proceso a instrumentar (si no, se busca por el nombre del paquete)."
+                    "description": "PID of the process to instrument (if not given, it is looked up by the package name)."
                 },
                 "lib_path": {
                     "type": "string",
-                    "description": "Ruta LOCAL del payload (.so) para la acción instalar. Si falta, se busca en el directorio de estado del daemon."
+                    "description": "LOCAL path of the payload (.so) for the install action. If missing, it is looked up in the daemon state directory."
                 },
                 "bin_path": {
                     "type": "string",
-                    "description": "Ruta LOCAL del inyector (md-inject) para la acción instalar."
+                    "description": "LOCAL path of the injector (md-inject) for the install action."
                 },
                 "via": {
                     "type": "string",
                     "enum": ["ptrace", "mem"],
-                    "description": "Vía de escritura en la memoria del objetivo. ptrace = principal; mem = /proc/<pid>/mem."
+                    "description": "Way of writing into the memory of the target. ptrace = main; mem = /proc/<pid>/mem."
                 },
                 "lines": {
                     "type": "integer",
                     "default": 100,
-                    "description": "Cuántas líneas del NDJSON leer (acción leer)."
+                    "description": "How many NDJSON lines to read (read action)."
                 }
             },
             "required": ["action"]
@@ -192,7 +192,7 @@ pub fn dispatch(args: &Value) -> Value {
         "leer" | "read" => leer(&s("package"), i("lines").max(1) as usize),
         "" => error(
             "falta_action",
-            "hace falta la acción (estado|instalar|inyectar|leer)",
+            "the action is required (estado|instalar|inyectar|leer)",
         ),
         otra => error(
             "accion_desconocida",
@@ -674,7 +674,7 @@ fn leer(paquete: &str, lineas: usize) -> Value {
         None => json!({
             "ok": false,
             "error": "sin_ndjson",
-            "hint": "no hay NDJSON de hooks: el payload no se ha inyectado o el proceso no ha escrito nada",
+            "hint": "there is no hooks NDJSON: the payload was not injected or the process wrote nothing",
             "candidatos": candidatos,
         }),
     }
@@ -956,7 +956,7 @@ mod pruebas {
             .expect("la acción tiene que ser un enum");
         let lista: Vec<&str> = acciones.iter().filter_map(|v| v.as_str()).collect();
         for a in ["estado", "instalar", "inyectar", "leer"] {
-            assert!(lista.contains(&a), "falta la acción {}", a);
+            assert!(lista.contains(&a), "the action {} is missing", a);
         }
         assert_eq!(d["inputSchema"]["required"][0], "action");
     }

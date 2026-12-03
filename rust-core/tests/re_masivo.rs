@@ -34,7 +34,7 @@ fn la_tool_re_masivo_esta_en_el_catalogo_mcp() {
         "digest",
         "bitacora",
     ] {
-        assert!(lista.contains(&a), "falta la acción {}", a);
+        assert!(lista.contains(&a), "the action {} is missing", a);
     }
 }
 

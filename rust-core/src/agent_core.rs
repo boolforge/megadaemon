@@ -920,7 +920,7 @@ pub fn status() -> Value {
             // engine that was not there (nobody started it).  Now the state
             // of the engine is the REAL one and it travels with its reason.
             "primary": if crate::agent_motor::vivo() { "local-seere" } else { "heuristica" },
-            "policy": "oportunista: local primero (0 tokens), swarm remoto si el local falla, heurística determinista si no hay LLM",
+            "policy": "opportunistic: local first (0 tokens), remote swarm if the local one fails, deterministic heuristic if there is no LLM",
             "motor": crate::agent_motor::estado_publico(),
         },
         "kind_count": kinds.len(),

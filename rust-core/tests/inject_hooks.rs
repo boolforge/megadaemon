@@ -34,7 +34,7 @@ fn la_tool_inject_hooks_esta_declarada() {
         .expect("la acción tiene que ser un enum");
     let lista: Vec<&str> = acciones.iter().filter_map(|v| v.as_str()).collect();
     for a in ["estado", "instalar", "inyectar", "leer"] {
-        assert!(lista.contains(&a), "falta la acción {}", a);
+        assert!(lista.contains(&a), "the action {} is missing", a);
     }
     assert_eq!(d["inputSchema"]["required"][0], "action");
 }

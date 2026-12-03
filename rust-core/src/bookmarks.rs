@@ -452,7 +452,7 @@ pub fn password_manager_export(package: &str, dest_path: &str) -> Value {
     if files.is_empty() {
         return json!({
             "ok": false, "error": "no_export_found",
-            "hint": "no se ha encontrado un almacén exportable; revisa el gestor concreto",
+            "hint": "no exportable store found; check the specific browser",
             "package": package,
         });
     }
@@ -460,7 +460,7 @@ pub fn password_manager_export(package: &str, dest_path: &str) -> Value {
         "ok": true,
         "package": package,
         "candidates": files,
-        "hint": "copia el fichero a un destino seguro; el contenido va cifrado con la contraseña del gestor",
+        "hint": "copy the file to a safe destination; the content is encrypted with the browser password",
     })
 }
 

@@ -395,7 +395,7 @@ impl SigningVault {
     /// el disco.  Sólo se escribe en la zona pública.
     pub fn import_public(&self, bundle_b64: &str) -> Result<ImportReport, String> {
         let raw = base64ct::Base64::decode_vec(bundle_b64.trim())
-            .map_err(|e| format!("base64 invalido: {}", e))?;
+            .map_err(|e| format!("invalid base64: {}", e))?;
         let text = String::from_utf8(raw).map_err(|e| format!("no es utf-8: {}", e))?;
         let mut report = ImportReport::default();
         let mut entries = self.read_manifest()?;
@@ -441,7 +441,7 @@ impl SigningVault {
                     report.rejected += 1;
                     report
                         .errors
-                        .push(format!("{}: base64 invalido: {}", safe, e));
+                        .push(format!("{}: invalid base64: {}", safe, e));
                     continue;
                 }
             };
@@ -511,7 +511,7 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
                 None => {
                     return json!({
                         "ok": false,
-                        "error": "falta 'zone' (public = replicable, private = local, nunca sale)",
+                        "error": "'zone' is missing (public = replicable, private = local, never leaves)",
                     })
                 }
             };
@@ -519,7 +519,7 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
                 Some(b64) => match base64ct::Base64::decode_vec(b64) {
                     Ok(d) => d,
                     Err(e) => {
-                        return json!({"ok": false, "error": format!("base64 invalido: {}", e)})
+                        return json!({"ok": false, "error": format!("invalid base64: {}", e)})
                     }
                 },
                 None => Vec::new(),

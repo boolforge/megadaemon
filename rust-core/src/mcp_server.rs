@@ -76,35 +76,35 @@ fn tool_definitions_core() -> Value {
                     "prompt": { "type": "string", "description": "User prompt or reverse-engineering task." },
                     "model": {
                         "type": "string",
-                        "description": "Provider ID: local-seere (default, offline), minimax-m3.1-flash, pollinations-free, ovhcloud-free, groq-free, google-ai-studio (modelos retirados como M2.5/M2.7 y GitHub Models NO se ofrecen)",
+                        "description": "Provider ID: local-seere (default, offline), minimax-m3.1-flash, pollinations-free, ovhcloud-free, groq-free, google-ai-studio (retired models such as M2.5/M2.7 and GitHub Models are NOT offered)",
                         "default": "local-seere"
                     },
                     "system": { "type": "string", "description": "Optional system instruction." },
                     "attachment_path": { "type": "string", "description": "Optional path to ANY file (.7z, .exe, .elf, .md, .py, .bin) for grounded Rust DiE/Binwalk pre-analysis." },
                     "max_tokens": { "type": "integer", "default": 1024 },
-                    "include_reasoning": { "type": "boolean", "default": false, "description": "v16: incluir el razonamiento interno (CoT) del modelo. Por defecto NO se devuelve (contamina el contexto del agente y puede filtrar claves)." }
+                    "include_reasoning": { "type": "boolean", "default": false, "description": "v16: include the internal reasoning (CoT) of the model. By default it is NOT returned (it pollutes the agent context and can leak keys)." }
                 },
                 "required": ["prompt"]
             }
         },
         {
             "name": "megadaemon_chat",
-            "description": "Gateway OpenAI-compatible de MegaDaemon: el 'modelo' es SIEMPRE 'megadaemon' y MegaDaemon enruta (proveedor pedido -> fallback -> SEERE local) con trazabilidad. Misma ruta que POST /v1/chat/completions.",
+            "description": "MegaDaemon OpenAI-compatible gateway: the 'model' is ALWAYS 'megadaemon' and MegaDaemon routes it (requested provider -> fallback -> local SEERE) with traceability. Same path as POST /v1/chat/completions.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "model": { "type": "string", "default": "megadaemon", "description": "'megadaemon' (routing completo) o el id de un proveedor concreto." },
-                    "messages": { "type": "array", "description": "Mensajes OpenAI (role + content). El content puede ser texto o un array de partes." },
+                    "model": { "type": "string", "default": "megadaemon", "description": "'megadaemon' (full routing) or the id of a specific provider." },
+                    "messages": { "type": "array", "description": "OpenAI messages (role + content). The content can be text or an array of parts." },
                     "max_tokens": { "type": "integer", "default": 2048 },
-                    "include_trace": { "type": "boolean", "default": false, "description": "Anade el bloque 'megadaemon' con la trazabilidad (proveedor, latencia, fallback)." },
-                    "include_reasoning": { "type": "boolean", "default": false, "description": "Anade 'reasoning_content' con el razonamiento del modelo." }
+                    "include_trace": { "type": "boolean", "default": false, "description": "Adds the 'megadaemon' block with the traceability (provider, latency, fallback)." },
+                    "include_reasoning": { "type": "boolean", "default": false, "description": "Adds 'reasoning_content' with the reasoning of the model." }
                 },
                 "required": ["messages"]
             }
         },
         {
             "name": "megadaemon_voice",
-            "description": "La VOZ de MegaDaemon: el daemon como agente del enjambre (identidad, plan, accion y difusion). Acciones: plan | act | speak | whoami | status. Plan decide con criterio fijo o con LLM (degrada al criterio fijo si el modelo no responde). Act ejecuta por la misma registry que /api/tool/<n> (tools de lectura/accion; las destructivas estan vetadas).",
+            "description": "The VOICE of MegaDaemon: the daemon as an agent of the swarm (identity, plan, action and diffusion). Actions: plan | act | speak | whoami | status. Plan decides with a fixed criterion or with an LLM (it falls back to the fixed criterion if the model does not answer). Act runs through the same registry as /api/tool/<n> (read/action tools; the destructive ones are vetoed).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -113,13 +113,13 @@ fn tool_definitions_core() -> Value {
                         "enum": ["plan", "act", "speak", "whoami", "status"],
                         "default": "status"
                     },
-                    "llm": { "type": "boolean", "default": false, "description": "plan: decidir con LLM en vez de con el criterio fijo." },
-                    "broadcast": { "type": "boolean", "default": true, "description": "act: difundir el resultado por los 4 canales." },
+                    "llm": { "type": "boolean", "default": false, "description": "plan: decide with an LLM instead of the fixed criterion." },
+                    "broadcast": { "type": "boolean", "default": true, "description": "act: broadcast the result over the 4 channels." },
                     "peer": { "type": "string", "description": "speak: nodo destino." },
                     "text": { "type": "string", "description": "speak: mensaje." },
-                    "tool": { "type": "string", "description": "act/do: tool del daemon." },
-                    "args": { "type": "object", "description": "act/do: argumentos de la tool." },
-                    "task_id": { "type": "string", "description": "act/claim: id de la tarea." },
+                    "tool": { "type": "string", "description": "act/do: the daemon tool." },
+                    "args": { "type": "object", "description": "act/do: the tool arguments." },
+                    "task_id": { "type": "string", "description": "act/claim: the task id." },
                     "capability": { "type": "string" }
                 },
                 "required": ["action"]
@@ -127,12 +127,12 @@ fn tool_definitions_core() -> Value {
         },
         {
             "name": "megadaemon_catalog",
-            "description": "Catalogo unificado del bus de servicios: MODELOS + AGENTES/SERVICIOS con id, kind, endpoint, auth_kind, health, latency, cost_estimate, capabilities y enabled. Lo que no se puede medir va null con el motivo (nada inventado).",
+            "description": "Unified catalog of the service bus: MODELS + AGENTS/SERVICES with id, kind, endpoint, auth_kind, health, latency, cost_estimate, capabilities and enabled. What cannot be measured is null with the reason (nothing is invented).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "kind": { "type": "string", "description": "model | agent | service (vacio = todos)" },
-                    "task": { "type": "string", "description": "pista de tarea para elegir proveedor (offline, razonamiento, ...)." }
+                    "kind": { "type": "string", "description": "model | agent | service (empty = all)" },
+                    "task": { "type": "string", "description": "task hint to choose the provider (offline, reasoning, ...)." }
                 }
             }
         },
@@ -206,7 +206,7 @@ fn tool_definitions_core() -> Value {
         },
         {
             "name": "signing_vault",
-            "description": "Vault de firma electronica de MegaDaemon (Rust puro, sin JVM): almacena y replica material criptografico (certificados X.509, CMS/CAdES SignedData, PDF PAdES-B-B) con dos zonas. Zona PUBLIC = replicable a todas las instancias; zona PRIVATE = material personal que NO sale del dispositivo. Manifiesto NDJSON indexado con SHA-256 verificado en destino (fail-closed por entrada), nombres validados sin path traversal, put idempotente y get que re-verifica el hash.",
+            "description": "MegaDaemon electronic signature vault (pure Rust, no JVM): stores and replicates cryptographic material (X.509 certificates, CMS/CAdES SignedData, PDF PAdES-B-B) in two zones. PUBLIC zone = replicable to every instance; PRIVATE zone = personal material that NEVER leaves the device. Indexed NDJSON manifest with the SHA-256 verified at the destination (fail-closed per entry), names validated without path traversal, idempotent put and a get that re-verifies the hash.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -215,12 +215,12 @@ fn tool_definitions_core() -> Value {
                         "enum": ["list", "put", "get", "verify", "export_public", "import_public"],
                         "default": "list"
                     },
-                    "name": { "type": "string", "description": "Nombre del artefacto dentro del vault (sin rutas ni '..')." },
-                    "zone": { "type": "string", "enum": ["public", "private"], "description": "public = replicable a todas las instancias; private = local, nunca sale del dispositivo." },
-                    "content_b64": { "type": "string", "description": "Contenido del artefacto en base64 (para put)." },
-                    "mime": { "type": "string", "description": "Tipo MIME del artefacto (opcional)." },
-                    "origin": { "type": "string", "description": "Origen del artefacto (opcional)." },
-                    "bundle_b64": { "type": "string", "description": "Paquete de replicacion en base64 (para import_public)." }
+                    "name": { "type": "string", "description": "Name of the artifact inside the vault (no paths and no '..')." },
+                    "zone": { "type": "string", "enum": ["public", "private"], "description": "public = replicable to every instance; private = local, never leaves the device." },
+                    "content_b64": { "type": "string", "description": "Content of the artifact in base64 (for put)." },
+                    "mime": { "type": "string", "description": "MIME type of the artifact (optional)." },
+                    "origin": { "type": "string", "description": "Origin of the artifact (optional)." },
+                    "bundle_b64": { "type": "string", "description": "Replication package in base64 (for import_public)." }
                 }
             }
         }
@@ -263,7 +263,7 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
     }
     if name == "adb" {
         let r = crate::adb_tool::dispatch(name, args)
-            .unwrap_or(json!({ "ok": false, "error": "sin resultado" }));
+            .unwrap_or(json!({ "ok": false, "error": "no result" }));
         let text = serde_json::to_string_pretty(&r).unwrap_or_default();
         return json!({
             "content": [{ "type": "text", "text": text }],

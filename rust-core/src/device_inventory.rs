@@ -449,7 +449,7 @@ pub fn parse_accounts(text: &str) -> Value {
         "tipos": Value::Object(by_type),
         "total_cuentas": names.len(),
         "tokens_included": false,
-        "nota": "sólo presencia y estado (tipo + hash del nombre). No se leen accounts_*.db ni auth_tokens.",
+        "nota": "presence and status only (type + name hash). The accounts_*.db and auth_tokens are not read.",
     })
 }
 
@@ -480,7 +480,7 @@ pub fn parse_wifi_saved(text: &str) -> Value {
     json!({
         "redes_guardadas": nets,
         "total": nets.len(),
-        "nota": "SSID/BSSID en claro sólo en la copia privada de Drive; aquí van hasheados (sha16).",
+        "nota": "SSID/BSSID in clear text only in the private Drive copy; here they are hashed (sha16).",
     })
 }
 
@@ -504,7 +504,7 @@ pub fn parse_adb_keys(text: &str) -> Value {
     json!({
         "claves_autorizadas": entries,
         "total": entries.len(),
-        "nota": "sólo claves públicas (hash + nombre). La clave privada nunca sale del móvil.",
+        "nota": "public keys only (hash + name). The private key never leaves the phone.",
     })
 }
 
@@ -955,7 +955,7 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
         "deshabilitadas": n_disabled,
         "con_permisos_de_riesgo": n_risk,
         "paquetes": apps,
-        "nota": "hash de firma: Android 14 lo expone TRUNCADO a 4 bytes en dumpsys (PackageSignatures{... signatures:[6052b3ed]}); se documenta tal cual, sin inventar el hash completo.",
+        "nota": "signature hash: Android 14 exposes it TRUNCATED to 4 bytes in dumpsys (PackageSignatures{... signatures:[6052b3ed]}); it is documented as it is, without inventing the full hash.",
         "firma_sha256_completo_disponible": false,
         "firma_sha256_truncado_por_plataforma": true,
     });

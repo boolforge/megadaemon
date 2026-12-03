@@ -112,7 +112,7 @@ fn main() -> std::process::ExitCode {
                 "ok": false,
                 "error": "no_device",
                 "detail": format!("no se pudo abrir {ruta}"),
-                "hint": "hace falta root y que el nodo exista (/dev/vertex10, modo 0644)",
+                "hint": "root is required and the node must exist (/dev/vertex10, mode 0644)",
             }),
         },
         None => {

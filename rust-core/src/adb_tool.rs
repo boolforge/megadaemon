@@ -31,7 +31,7 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "adb",
-            "description": "ADB nativo en Rust contra el dispositivo (sin binario `adb`): estado de adbd, shell, push/pull de ficheros y clave de host. La ruta va por el tunel: inmune al bloqueo por IP.",
+            "description": "Native ADB in Rust against the device (no `adb` binary): adbd status, shell, file push/pull and the host key. The route goes through the tunnel: immune to the IP block.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -40,11 +40,11 @@ pub fn tool_definitions() -> Value {
                         "enum": ["status", "shell", "devices", "keyinfo", "push", "pull"],
                         "default": "status"
                     },
-                    "command": { "type": "string", "description": "Orden a ejecutar en el dispositivo (action=shell)." },
-                    "host": { "type": "string", "default": "127.0.0.1", "description": "Host de adbd. 127.0.0.1 desde el propio movil; 192.168.1.124:5555 desde la LAN." },
+                    "command": { "type": "string", "description": "Command to run on the device (action=shell)." },
+                    "host": { "type": "string", "default": "127.0.0.1", "description": "adbd host. 127.0.0.1 from the phone itself; 192.168.1.124:5555 from the LAN." },
                     "port": { "type": "integer", "default": 5555, "description": "Puerto TCP de adbd." },
-                    "src": { "type": "string", "description": "Fichero local (action=push) o ruta remota (action=pull)." },
-                    "dst": { "type": "string", "description": "Ruta remota (action=push) o fichero local (action=pull)." },
+                    "src": { "type": "string", "description": "Local file (action=push) or remote path (action=pull)." },
+                    "dst": { "type": "string", "description": "Remote path (action=push) or local file (action=pull)." },
                     "max_bytes": { "type": "integer", "default": 262144, "description": "Tope de salida en bytes." },
                     "timeout_secs": { "type": "integer", "default": 10 }
                 },

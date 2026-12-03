@@ -441,7 +441,7 @@ pub fn analizar(path: &Path, o: &OpcionesAnalisis) -> Result<Value, String> {
         out["go"] = json!({
             "funciones": id.funciones_go,
             "toolchain": id.go_toolchain,
-            "nota": "export TSV/JSON con go-retool (crates/go-retool) o md-re",
+            "nota": "export TSV/JSON with go-retool (crates/go-retool) or md-re",
         });
     }
 
@@ -729,7 +729,7 @@ pub fn deobfuscar(path: &Path, o: &OpcionesDeofuscacion) -> Result<Value, String
                 None => {
                     out["control_flow_flattening"] = json!({
                         "detectado": false,
-                        "nota": "no hay dispatcher (bloque con grado de entrada >= 3) en la ventana analizada",
+                        "nota": "there is no dispatcher (block with entry grade >= 3) in the analysed window",
                     });
                 }
             }

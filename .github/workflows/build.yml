@@ -78,6 +78,7 @@ jobs:
       # validating anything - the same mistake, not repeated).
       - name: "language gate (the UI texts, in English)"
         run: |
+          python3 tools/check-textos-ui.py --self-test
           python3 tools/check-textos-ui.py
           printf '<div><p>Guardar las credenciales</p></div>' > "$RUNNER_TEMP/neg.html"
           if python3 tools/check-textos-ui.py --fichero "$RUNNER_TEMP/neg.html"; then

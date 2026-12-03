@@ -207,11 +207,11 @@ pub fn plan(request: &str, bus: &ServiceBus) -> Value {
             "kind": "unhealthy",
             "service": id,
             "tool": suggested_tool(id, task),
-            "hint": "el servicio elegido no está sano: el motivo está en `reason`; no inventes la respuesta",
+            "hint": "the chosen service is not healthy: the reason is in `reason`; do not invent the answer",
         }),
         (None, _) => json!({
             "kind": "unroutable",
-            "hint": "ningún servicio del bus cubre esta petición: repórtalo al tablón como tarea sin dueño",
+            "hint": "no service of the bus covers this request: report it to the board as a task without an owner",
         }),
     };
 
@@ -240,12 +240,12 @@ pub fn plan(request: &str, bus: &ServiceBus) -> Value {
 pub fn tool_definitions() -> Value {
     json!([{
         "name": "meta_route",
-        "description": "Meta-agente: convierte una petición en lenguaje natural en un plan ejecutable (tipo de tarea, servicio del bus con su salud real, tool MCP a la que llamar y tarea del tablón). NO ejecuta: devuelve el plan. Sin secretos.",
+        "description": "Meta-agent: turns a natural language request into an executable plan (task type, bus service with its real health, MCP tool to call and board task). It does NOT execute: it returns the plan. No secrets.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "request": { "type": "string", "description": "la petición del usuario en texto libre" },
-                "execute": { "type": "boolean", "default": false, "description": "si es true, ejecuta el primer paso del plan (tool local) y devuelve la respuesta real" }
+                "request": { "type": "string", "description": "the user request in free text" },
+                "execute": { "type": "boolean", "default": false, "description": "if true, it runs the first step of the plan (local tool) and returns the real answer" }
             },
             "required": ["request"]
         }

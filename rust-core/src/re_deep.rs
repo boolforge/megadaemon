@@ -1703,7 +1703,7 @@ pub fn dispatch(args: &Value) -> Value {
     };
     let ruta = s("ruta");
     if ruta.is_empty() {
-        return json!({"ok": false, "error": "falta la ruta del APK"});
+        return json!({"ok": false, "error": "the APK path is missing"});
     }
     let (raw, assets, dexes, fallos) = match cargar_apk(&ruta) {
         Ok(t) => t,

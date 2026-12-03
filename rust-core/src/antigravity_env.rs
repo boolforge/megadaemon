@@ -214,7 +214,7 @@ pub fn version_of(name: &str, timeout_ms: u64) -> Option<String> {
 pub fn tool_report(name: &str, timeout_ms: u64) -> Value {
     match resolve(name) {
         None => {
-            json!({ "ok": false, "name": name, "error": "no está en el runtime de Antigravity" })
+            json!({ "ok": false, "name": name, "error": "not in the Antigravity runtime" })
         }
         Some(t) => {
             let version = version_of(name, timeout_ms);
@@ -300,14 +300,14 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "antigravity_env",
-            "description": "Entorno y utilidades que Antigravity trae dentro de su sandbox (userland Termux: git 2.56.0, python3 3.14.10, openjdk 17, aapt, zipalign, llvm-ar, node, curl...). MegaDaemon los puede usar en vez de reimplementarlos. Acciones: report (informe del entorno), tool (ficha de una herramienta con su versión real) y catalog (listado plano del runtime).",
+            "description": "Environment and tools that Antigravity brings inside its sandbox (userland Termux: git 2.56.0, python3 3.14.10, openjdk 17, aapt, zipalign, llvm-ar, node, curl...). MegaDaemon can use them instead of reimplementing them. Actions: report (environment report), tool (sheet of a tool with its real version) and catalog (flat listing of the runtime).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["report", "tool", "catalog"], "default": "report" },
-                    "name": { "type": "string", "description": "Nombre de la herramienta (para action=tool)." },
-                    "limit": { "type": "integer", "default": 120, "description": "Máximo de entradas (action=catalog)." },
-                    "timeout_ms": { "type": "integer", "default": 15000, "description": "Timeout al preguntar la versión." }
+                    "name": { "type": "string", "description": "Name of the tool (for action=tool)." },
+                    "limit": { "type": "integer", "default": 120, "description": "Maximum number of entries (action=catalog)." },
+                    "timeout_ms": { "type": "integer", "default": 15000, "description": "Timeout when asking for the version." }
                 }
             }
         }
@@ -348,7 +348,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "tool" => {
             let n = s("name");
             if n.trim().is_empty() {
-                return Some(wrap(json!({ "ok": false, "error": "falta name" })));
+                return Some(wrap(json!({ "ok": false, "error": "name is missing" })));
             }
             Some(wrap(tool_report(&n, timeout)))
         }

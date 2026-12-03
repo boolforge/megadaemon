@@ -98,7 +98,7 @@ pub fn leer() -> Value {
         "existe": p.exists(),
         "total": entradas.len(),
         "entradas": entradas,
-        "nota": "bitacora de eventos del daemon (no telemetria). Se rota a las {} entradas.".replace("{}", &MAX_ENTRADAS.to_string()),
+        "nota": "event log of the daemon (not telemetry). It rotates at {} entries.".replace("{}", &MAX_ENTRADAS.to_string()),
     })
 }
 

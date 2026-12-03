@@ -1375,7 +1375,7 @@ mod tests {
     /// MEASURED 2026-11-24 (movil): el language server pide las rutas Gemini
     /// **con barra** (`/v1internal/generateContent`) y el catalogo como
     /// `/v1internal/listModels`.  El shim solo reconocia la forma con dos
-    /// puntos => devolvia 404 {"error":"el shim no sirve la ruta
+    /// puntos => devolvia 404 {"error":"the shim does not serve the path
     /// /v1internal/"} => el LS se rendia => el core salia con **exit 135**.
     ///
     /// Este test es la puerta de esa regresion: el shim NO puede volver a

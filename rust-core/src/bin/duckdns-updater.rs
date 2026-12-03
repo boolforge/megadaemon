@@ -93,7 +93,7 @@ fn main() -> std::process::ExitCode {
             let msg = json!({
                 "ok": false,
                 "error": "token_missing_or_not_0600",
-                "hint": "crea el fichero con el token de DuckDNS y chmod 600 (nunca en el repo)",
+                "hint": "create the file with the DuckDNS token and chmod 600 (never in the repo)",
                 "domain": domain,
             });
             println!("{msg}");
@@ -128,7 +128,7 @@ fn main() -> std::process::ExitCode {
                 "skipped": true,
                 "reason": "canonical_domain_owned_by_relay",
                 "domain": domain,
-                "hint": "el A record del canónico lo escribe el relay del PC (deploy/relay-pc.sh). Para tocarlo desde aquí hace falta --allow-canonical (o MEGADAEMON_ALLOW_CANONICAL_DNS=1).",
+                "hint": "the A record of the canonical domain is written by the PC relay (deploy/relay-pc.sh). To touch it from here you need --allow-canonical (or MEGADAEMON_ALLOW_CANONICAL_DNS=1).",
             })
         );
         return std::process::ExitCode::from(1);
@@ -176,7 +176,7 @@ fn main() -> std::process::ExitCode {
                 "ok": false,
                 "error": "no_public_ip",
                 "domain": domain,
-                "detail": "no se pudo descubrir la IP pública",
+                "detail": "the public IP could not be discovered",
             }),
         };
         println!("{res}");

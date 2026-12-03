@@ -600,9 +600,9 @@ pub fn forbidden_body(state_dir: &str, presented: Option<&str>) -> String {
     if meta.is_none() && !env_ok {
         return serde_json::json!({
             "error": "forbidden",
-            "reason": "el daemon no tiene ninguna key configurada",
+            "reason": "the daemon has no key configured",
             "hint": format!(
-                "el daemon no tiene ninguna key configurada: ponla en {} o exporta MEGADAEMON_API_KEY",
+                "the daemon has no key configured: ponla en {} o exporta MEGADAEMON_API_KEY",
                 key_path
             ),
             "state_dir": state_dir,
@@ -614,7 +614,7 @@ pub fn forbidden_body(state_dir: &str, presented: Option<&str>) -> String {
     }
     serde_json::json!({
         "error": "forbidden",
-        "reason": "la credencial no coincide con la vigente",
+        "reason": "the credential does not match the current one",
         "hint": format!(
             "API key invalida o caducada: esta credencial no coincide con la vigente (key vigente en {})",
             key_path
@@ -641,14 +641,14 @@ pub fn token_required_body(state_dir: &str) -> String {
             >= 16;
     let mut v = serde_json::json!({
         "error": "unauthorized",
-        "hint": "falta la cabecera X-Seere-Auth-Token (el token de sesión va en la página /v2 o se canjea con la API key)",
+        "hint": "the X-Seere-Auth-Token header is missing (the session token goes in the /v2 page or is exchanged with the API key)",
         "state_dir": state_dir,
         "key_path": key_path,
     });
     if !has_key {
-        v["reason"] = serde_json::json!("el daemon no tiene ninguna key configurada");
+        v["reason"] = serde_json::json!("the daemon has no key configured");
         v["hint"] = serde_json::json!(format!(
-            "el daemon no tiene ninguna key configurada: ponla en {} o exporta MEGADAEMON_API_KEY; ademas falta el token de sesion",
+            "the daemon has no key configured: ponla en {} o exporta MEGADAEMON_API_KEY; ademas falta el token de sesion",
             key_path
         ));
     }

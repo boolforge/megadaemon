@@ -518,29 +518,29 @@ pub fn tool_definitions_mcp() -> Value {
     json!([
         {
             "name": "titanium_backup",
-            "description": "Backups 'tar por paquete' (Titanium/Machiav3lli/Swift .dat): inventaria un directorio de backups, verifica el checksum de un TAR, extrae un paquete a un destino seguro y lee el indice SQLite de backups.",
+            "description": "'tar per package' backups (Titanium/Machiav3lli/Swift .dat): it inventories a backup directory, verifies the checksum of a TAR, extracts a package to a safe destination and reads the SQLite index of backups.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["list", "verify", "extract", "index"] },
-                    "dir": { "type": "string", "description": "directorio con los backups (action=list)" },
-                    "file": { "type": "string", "description": "fichero de backup (action=verify|extract)" },
+                    "dir": { "type": "string", "description": "directory with the backups (action=list)" },
+                    "file": { "type": "string", "description": "backup file (action=verify|extract)" },
                     "dest": { "type": "string", "description": "directorio de salida (action=extract)" },
-                    "db": { "type": "string", "description": "main.db del indice (action=index)" }
+                    "db": { "type": "string", "description": "main.db of the index (action=index)" }
                 },
                 "required": ["action"]
             }
         },
         {
             "name": "backup_catalog",
-            "description": "Catalogo de backups de una carpeta de Google Drive: clasifica cada fichero por formato (Swift .dat/.app/.extra/.splits/.extdat/.med, Titanium .tar/.tib, SBA1) y resume bytes por clase SIN descargar nada.",
+            "description": "Backup catalog of a Google Drive folder: it classifies every file by format (Swift .dat/.app/.extra/.splits/.extdat/.med, Titanium .tar/.tib, SBA1) and sums the bytes per class WITHOUT downloading anything.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["drive"] },
-                    "folder": { "type": "string", "description": "id de la carpeta de Drive" },
-                    "state_dir": { "type": "string", "description": "directorio de estado del daemon (credenciales)" },
-                    "recursivo": { "type": "boolean", "description": "bajar tambien las subcarpetas" }
+                    "folder": { "type": "string", "description": "id of the Drive folder" },
+                    "state_dir": { "type": "string", "description": "daemon state directory (credentials)" },
+                    "recursivo": { "type": "boolean", "description": "download the subfolders as well" }
                 },
                 "required": ["action", "folder"]
             }
@@ -592,7 +592,7 @@ pub fn dispatch_mcp(name: &str, args: &Value) -> Option<Value> {
                         Err(e) => json!({"ok": false, "error": e}),
                     }
                 }
-                "" => json!({"ok": false, "error": "falta 'action'"}),
+                "" => json!({"ok": false, "error": "'action' is missing"}),
                 otra => json!({"ok": false, "error": format!("acción desconocida: {otra}")}),
             };
             Some(salida)

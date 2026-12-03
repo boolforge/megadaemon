@@ -173,7 +173,7 @@ fn main() -> ExitCode {
             let msg = json!({
                 "ok": false,
                 "error": "no_github_token",
-                "hint": "ponlo en un fichero 0600 (--token-file) o en MEGADAEMON_GITHUB_TOKEN",
+                "hint": "put it in a 0600 file (--token-file) or in MEGADAEMON_GITHUB_TOKEN",
             });
             println!("{}", serde_json::to_string_pretty(&msg).unwrap_or_default());
             return ExitCode::from(1);

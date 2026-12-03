@@ -159,7 +159,7 @@ pub fn status() -> Value {
         "xbs_installed": xbs["installed"].clone(),
         "xbs": xbs,
         "never_kill": NEVER_KILL,
-        "policy": "no matar primer plano, notificaciones activas ni tareas pesadas sin cargador",
+        "policy": "do not kill foreground apps, active notifications or heavy tasks without the charger",
     })
 }
 
@@ -171,7 +171,7 @@ pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) ->
         return json!({
             "ok": false,
             "error": "needs_confirm",
-            "hint": "matar procesos afecta a apps en uso: repítelo con confirm=true",
+            "hint": "killing processes affects apps in use: repeat with confirm=true",
         });
     }
     let mut protect: Vec<String> = NEVER_KILL.iter().map(|s| s.to_string()).collect();

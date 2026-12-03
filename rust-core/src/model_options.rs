@@ -642,7 +642,7 @@ mod tests {
     #[test]
     fn un_catalogo_del_cliente_mal_formado_es_un_error_tipado() {
         // Sin nombre de modelo.
-        match parse_client_catalog(&json!([{ "label": "sin nombre" }])) {
+        match parse_client_catalog(&json!([{ "label": "no name" }])) {
             Err(ModelOptionError::MalformedClientCatalog { reason }) => {
                 assert!(reason.contains("nombre"), "el error lo dice: {reason}")
             }

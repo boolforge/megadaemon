@@ -13,11 +13,15 @@ WHAT IT CHECKS
 1. HTML (BLOCKS): in the three cockpit files, the visible text (text
    nodes, outside `<script>`, `<style>` and comments) may not contain
    Spanish prose.
-2. Rust (REPORTS): in `rust-core/src`, the values of the keys the UI
+2. Rust (BLOCKS): in `rust-core/src`, the values of the keys the UI
    renders (`motivo`, `hint`, `detail`, `reason`, `nota`, `description`,
-   `policy`, `exchange`, `texto`, `mensaje` and prose `error`s) are
-   counted.  It does not block: the migration goes in batches, but the
-   count is published in the job summary so the progress is visible.
+   `policy`, `exchange`, `texto`, `mensaje`, `error`, `label`, `etiqueta`)
+   may not be Spanish prose either.  It blocks since 2026-12-03 (the
+   migration finished: 264 -> 0).  `--informa` still only reports the
+   count, so the job summary can show the progress.
+
+A gate that always passes is a broken gate: `--self-test` proves the
+detector still finds Spanish and still leaves English alone.
 
 WHAT DELIBERATELY DOES NOT COUNT
 --------------------------------
@@ -28,8 +32,9 @@ WHAT DELIBERATELY DOES NOT COUNT
 
 USAGE
 -----
-  python3 tools/check-textos-ui.py            # blocks if the HTML has Spanish
-  python3 tools/check-textos-ui.py --informa  # only the Rust count
+  python3 tools/check-textos-ui.py            # blocks if the HTML or Rust has Spanish
+  python3 tools/check-textos-ui.py --informa  # only the Rust count (never blocks)
+  python3 tools/check-textos-ui.py --self-test # the detector must have teeth
   python3 tools/check-textos-ui.py --fichero web/cockpit_v2.html
 
 EXIT CODE
@@ -124,11 +129,39 @@ def texto_visible(html: str) -> list[str]:
     return [t.strip() for t in NODO.findall(limpio) if t.strip()]
 
 
+def self_test() -> int:
+    """The detector must have teeth: a gate that never fails is useless."""
+    casos = [
+        ("el brillo por defecto NO se aplica solo", True),
+        ("Guardar las credenciales", True),
+        ("NO VERIFICADO en este firmware", True),
+        ("the default brightness is not applied on its own", False),
+        ("Save the credentials", False),
+        ("NOT VERIFIED on this firmware", False),
+    ]
+    fallos = []
+    for texto, debe in casos:
+        got = prosa(texto)
+        if got != debe:
+            fallos.append((texto, debe, got))
+    if fallos:
+        print("EL GATE DE IDIOMA NO DETECTA (o DETECTA DE MAS):")
+        for texto, debe, got in fallos:
+            print(f"  - {texto!r}: esperado {debe}, obtenido {got}")
+        return 1
+    print("[ui] self-test OK: the detector finds Spanish and leaves English alone")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="UI texts must be English")
     ap.add_argument("--informa", action="store_true", help="only the Rust count")
     ap.add_argument("--fichero", action="append", default=[], help="HTML to check")
+    ap.add_argument("--self-test", action="store_true", help="the detector must have teeth")
     args = ap.parse_args(argv[1:])
+
+    if args.self_test:
+        return self_test()
 
     htmls = args.fichero or HTML
     errores: list[str] = []
@@ -151,17 +184,26 @@ def main(argv: list[str]) -> int:
 
     total = 0
     ficheros = 0
+    detalle: list[tuple[str, str, str]] = []
     for p in sorted((RAIZ / "rust-core" / "src").rglob("*.rs")):
         try:
             txt = p.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        malos = [v for _, v in CLAVE_RUST.findall(txt) if prosa(v)]
+        malos = [(k, v) for k, v in CLAVE_RUST.findall(txt) if prosa(v)]
         if malos:
             ficheros += 1
             total += len(malos)
-            print(f"  {len(malos):4d}  {p.relative_to(RAIZ)}")
+            rel = p.relative_to(RAIZ).as_posix()
+            for k, v in malos:
+                detalle.append((rel, k, v))
+            print(f"  {len(malos):4d}  {rel}")
     print(f"[ui] Rust: {total} visible texts still in Spanish, in {ficheros} files")
+    if total and not args.informa:
+        print("LA UI TIENE TEXTOS VISIBLES EN ESPANOL:")
+        for rel, k, v in detalle:
+            print(f"  - {rel} [{k}] {v[:120]!r}")
+        return 1
     return 0
 
 

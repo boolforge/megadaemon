@@ -2253,7 +2253,7 @@ fn device_read_bytes(path: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
             return Err(format!("timeout leyendo {}", path));
         }
         let Some(bytes) = decode_base64_bytes(r.stdout.trim()) else {
-            return Err(format!("base64 inválido leyendo {}", path));
+            return Err(format!("invalid base64 while reading {}", path));
         };
         if bytes.is_empty() {
             break;
@@ -2955,7 +2955,7 @@ pub fn pull(service: &str) -> Value {
         return json!({
             "ok": false,
             "error": "servicio_desconocido",
-            "hint": "usa `list` para ver los servicios",
+            "hint": "use `list` to see the services",
             "services": service_names(),
         });
     };
@@ -3078,7 +3078,7 @@ pub fn ingest_export(path: &str) -> Value {
         return json!({
             "ok": false,
             "error": "formato_desconocido",
-            "hint": "no parece una exportación de Discord, Grok, ChatGPT ni Takeout",
+            "hint": "it does not look like a Discord, Grok, ChatGPT or Takeout export",
         });
     };
 
@@ -3220,7 +3220,7 @@ pub fn get_conversation(service: &str, conversation_id: &str) -> Value {
         None => json!({
             "ok": false,
             "error": "no_encontrada",
-            "hint": "no existe esa conversación en el almacén de chats",
+            "hint": "that conversation does not exist in the chat store",
         }),
     }
 }
@@ -3275,7 +3275,7 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "sync_chats_pull",
-            "description": "Sincroniza las conversaciones de un servicio (WhatsApp, Telegram, Signal, Discord, Grok, ...) con su origen real (local_db/web_api/export/notificaciones) y su nivel de acceso (completo/metadatos/cifrado_no_descifrado). Incremental: sólo descarga lo nuevo desde el cursor del servicio. Los almacenes cifrados se reportan como `cifrado_no_descifrado` SIN inventar mensajes.",
+            "description": "Synchronises the conversations of one service (WhatsApp, Telegram, Signal, Discord, Grok, ...) with its real origin (local_db/web_api/export/notificaciones) and its access level (completo/metadatos/cifrado_no_descifrado). Incremental: it only downloads what is new since the service cursor. Encrypted stores are reported as `cifrado_no_descifrado` WITHOUT inventing messages.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -3287,12 +3287,12 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "sync_chats_status",
-            "description": "Estado del almacén de chats: conversaciones y mensajes por servicio, cursor incremental de cada servicio y si el token de Discord está presente.",
+            "description": "Status of the chat store: conversations and messages per service, incremental cursor of each service and whether the Discord token is present.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "sync_chats_list",
-            "description": "Lista las conversaciones sincronizadas con su origen (local_db/web_api/export/notificaciones), su nivel de acceso y el número de mensajes verificados.",
+            "description": "Lists the synchronised conversations with their origin (local_db/web_api/export/notificaciones), their access level and the number of verified messages.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -3303,12 +3303,12 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "sync_chats_catalog",
-            "description": "Catálogo de servicios: de dónde están los datos, el esquema real medido, la vía de acceso, el nivel máximo y qué falta para llegar al nivel completo.",
+            "description": "Catalog of services: where the data is, the real measured schema, the access path, the maximum level and what is missing to reach the full level.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "sync_chats_conversation",
-            "description": "Devuelve una conversación completa (servicio + conversation_id) con sus mensajes, su origen y su nivel de acceso.",
+            "description": "Returns a full conversation (service + conversation_id) with its messages, its origin and its access level.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -3320,7 +3320,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "sync_chats_ingest_export",
-            "description": "Ingesta una exportación oficial (Discord messages.json, Grok, ChatGPT conversations.json, Google Takeout) en el almacén de chats.",
+            "description": "Ingests an official export (Discord messages.json, Grok, ChatGPT conversations.json, Google Takeout) into the chat store.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "path": { "type": "string" } },

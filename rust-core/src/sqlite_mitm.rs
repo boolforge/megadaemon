@@ -1081,7 +1081,7 @@ pub fn desactivar() -> Result<Value, String> {
         Ok(json!({
             "ok": true,
             "omitido": true,
-            "motivo": "no estaba montada (o no hay DB servida): no hay nada que re-mergear",
+            "motivo": "it was not mounted (or there is no served DB): there is nothing to re-merge",
         }))
     };
 
@@ -1144,7 +1144,7 @@ fn remergear_servida_en_original(servida: &Path, original: &Path) -> Result<Valu
         return Ok(json!({
             "ok": true,
             "filas": 0,
-            "motivo": "la DB servida no tiene filas que re-mergear",
+            "motivo": "the served DB has no rows to re-merge",
         }));
     }
     // `INSERT OR IGNORE` (NO `OR REPLACE`): las filas que ya estan en la
@@ -1240,7 +1240,7 @@ pub fn capturar(limite: usize) -> Result<Value, String> {
         "ok": true,
         "accion": "capturar",
         "resultado": r,
-        "nota": "lectura SOLO LECTURA con busy_timeout 2000 ms de la DB montada (que es la servida si el MITM esta activo): lo que la app escribe se replica en la DB canonica.",
+        "nota": "READ ONLY read with a 2000 ms busy_timeout from the mounted DB (which is the served one when the MITM is active): what the app writes is replicated into the canonical DB.",
     }))
 }
 

@@ -649,7 +649,7 @@ pub fn ask(question: &str, args: &Value) -> Value {
             "módulo env_introspect",
             json!({
                 "actions": ["partitions", "dev", "binaries", "app", "ram", "path", "prop", "processes", "help"],
-                "nota": "todas las respuestas llevan source (de dónde sale) y ts (momento); si algo no existe: available=false + reason",
+                "nota": "every answer carries source (where it comes from) and ts (moment); if something does not exist: available=false + reason",
                 "ejemplos": [
                     {"action":"binaries","filter":"NPU.bin"},
                     {"action":"binaries","filter":"keymaster","sha":true},

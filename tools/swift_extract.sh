@@ -79,7 +79,7 @@ except Exception:
 try:
     data = base64.b64decode(''.join(b64.split()))
 except Exception as e:
-    print('base64 inválido:', e); sys.exit(1)
+    print('invalid base64:', e); sys.exit(1)
 open(sys.argv[2], 'wb').write(data)
 os.chmod(sys.argv[2], 0o600)
 print(f"{sys.argv[2]}: {len(data)} bytes")

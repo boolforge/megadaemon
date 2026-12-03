@@ -3285,7 +3285,7 @@ pub fn analyze(
 pub fn report_json(report: &DeobfReport) -> Json {
     json!({
         "capa_4_folding": {
-            "nota": "el folding se expone por instrucción (fold_constants)",
+            "nota": "the folding is exposed per instruction (fold_constants)",
         },
         "capa_5_strings": {
             "stubs": report.stubs.len(),

@@ -288,7 +288,7 @@ pub fn b64_encode(datos: &[u8]) -> String {
 /// Base64 estándar inverso. Devuelve `Err` si no es base64 válido.
 pub fn b64_decode(texto: &str) -> Result<Vec<u8>, String> {
     use base64ct::{Base64, Encoding};
-    Base64::decode_vec(texto).map_err(|e| format!("base64 inválido: {e}"))
+    Base64::decode_vec(texto).map_err(|e| format!("invalid base64: {e}"))
 }
 
 /// Escribe un fichero de forma ATÓMICA y con el modo pedido.

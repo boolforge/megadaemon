@@ -147,7 +147,7 @@ pub fn dispatch(args: &Value) -> Value {
             return json!({
                 "ok": false,
                 "accion": accion,
-                "error": "esta accion con aplicar=true toca el sistema: hace falta confirmar=true",
+                "error": "this action with apply=true touches the system: confirm=true is required",
                 "pista": "primero pide el plan con accion=recover y sin aplicar"
             });
         }

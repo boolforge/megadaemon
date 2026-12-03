@@ -43,7 +43,7 @@ fn la_tool_declara_todas_las_acciones_del_contrato() {
     ] {
         assert!(
             acciones.contains(&json!(esperada)),
-            "falta la acción {} en el contrato",
+            "the action {} is missing in the contract",
             esperada
         );
     }

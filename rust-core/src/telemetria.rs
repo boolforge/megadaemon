@@ -726,7 +726,7 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "telemetria",
-            "description": "Telemetría del nodo: estado, red desglosada por transporte (wifi vs movil), batería, instrumentación viva y auto-detección de 'listo'. Acciones: estado | publicar | conexion | listo | sonda | artefacto.",
+            "description": "Node telemetry: status, network split by transport (wifi vs mobile), battery, live instrumentation and auto-detection of 'ready'. Actions: estado | publicar | conexion | listo | sonda | artefacto.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -735,10 +735,10 @@ pub fn tool_definitions() -> Value {
                         "enum": ["estado", "publicar", "conexion", "listo", "sonda", "artefacto"],
                         "default": "estado"
                     },
-                    "url": { "type": "string", "description": "URL a sondear (acción sonda)." },
-                    "ruta": { "type": "string", "description": "Ruta local del artefacto a subir (acción artefacto)." },
-                    "nombre": { "type": "string", "description": "Nombre en Drive del artefacto (acción artefacto)." },
-                    "carpeta": { "type": "string", "description": "Carpeta VFS de destino (acción artefacto)." }
+                    "url": { "type": "string", "description": "URL to probe (probe action)." },
+                    "ruta": { "type": "string", "description": "Local path of the artifact to upload (artifact action)." },
+                    "nombre": { "type": "string", "description": "Name in Drive of the artifact (artifact action)." },
+                    "carpeta": { "type": "string", "description": "Destination VFS folder (artifact action)." }
                 },
                 "required": ["action"]
             }
@@ -784,7 +784,7 @@ pub fn dispatch(args: &Value) -> Value {
             let nombre = s("nombre");
             let carpeta = s("carpeta");
             if r.is_empty() {
-                json!({"ok": false, "error": "falta la ruta del artefacto"})
+                json!({"ok": false, "error": "the artifact path is missing"})
             } else {
                 let opt_n = if nombre.is_empty() {
                     None

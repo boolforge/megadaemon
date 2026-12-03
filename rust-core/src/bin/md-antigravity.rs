@@ -487,7 +487,7 @@ fn cmd_model(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
                 "ok": true,
                 "registrado": am::summary(&am::model_info(&spec)),
                 "modelos": modelos.iter().map(|(k, i)| json!({"label": k, "info": am::summary(i)})).collect::<Vec<_>>(),
-                "nota": "el modelo SELECCIONADO en la GUI lo elige el usuario; el registro lo hace aparecer en el selector",
+                "nota": "the model SELECTED in the GUI is chosen by the user; the registry makes it appear in the selector",
             });
             emit(json_out, &v, |v| {
                 println!(

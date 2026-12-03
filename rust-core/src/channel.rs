@@ -140,7 +140,7 @@ pub fn publish_to_repo(
         return Some(json!({
             "ok": false,
             "http_status": status,
-            "detail": "la Contents API no acepto la publicacion",
+            "detail": "the Contents API did not accept the publication",
         }));
     }
     let v: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);
@@ -458,7 +458,7 @@ pub fn publish(
             json!({
                 "ok": true,
                 "published": false,
-                "detail": "el paste no respondio; el estado local si queda escrito",
+                "detail": "the paste did not answer; the local state is written anyway",
                 "channel": estado,
             })
         }

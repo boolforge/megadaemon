@@ -1144,7 +1144,7 @@ pub fn handle(action: &str, args: &Value) -> Value {
                 return json!({
                     "ok": false,
                     "error": "confirmation_required",
-                    "hint": "la voz ejecuta tools con confirm=true (mismo contrato que el resto del daemon)",
+                    "hint": "the voice runs tools with confirm=true (same contract as the rest of the daemon)",
                     "tool": args.get("tool").and_then(|v| v.as_str()).unwrap_or(""),
                 });
             }
@@ -1215,7 +1215,7 @@ pub fn handle(action: &str, args: &Value) -> Value {
                     return json!({
                         "ok": false,
                         "error": "confirmation_required",
-                        "hint": "la voz ejecuta tools con confirm=true (mismo contrato que el resto del daemon)",
+                        "hint": "the voice runs tools with confirm=true (same contract as the rest of the daemon)",
                         "tool": tool,
                     });
                 }

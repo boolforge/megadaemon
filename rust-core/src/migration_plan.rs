@@ -757,7 +757,7 @@ mod tests {
             .unwrap();
         assert_eq!(base_excluye, Decision::Excluir);
 
-        let resp = r#"{"rules":[{"package":"v3.1","decision":"copiar","reason":"porque sí"}]}"#;
+        let resp = r#"{"rules":[{"package":"v3.1","decision":"copiar","reason":"because yes"}]}"#;
         let (plan, v) = validar_plan_ia(&base, resp);
         let sigue = plan
             .reglas

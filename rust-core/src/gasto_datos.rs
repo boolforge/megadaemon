@@ -250,7 +250,7 @@ pub fn avisos(state_dir: Option<&str>, umbral_mb: Option<u64>) -> Value {
         if restante == 0 && incluido > 0 {
             avisos.push(json!({
                 "tipo": "agotado",
-                "mensaje": "no queda datos en el plan del operador",
+                "mensaje": "no data left in the operator plan",
                 "severidad": "critico",
             }));
         } else if incluido > 0 {
@@ -322,7 +322,7 @@ pub fn avisos(state_dir: Option<&str>, umbral_mb: Option<u64>) -> Value {
     } else {
         avisos.push(json!({
             "tipo": "sin_datos",
-            "mensaje": "no hay estado del operador: sólo se puede medir lo que ve el sistema",
+            "mensaje": "there is no operator state: only what the system sees can be measured",
             "severidad": "info",
         }));
     }
@@ -344,7 +344,7 @@ pub fn estado(state_dir: Option<&str>) -> Value {
         "mcc_mnc": SIM_MCC_MNC,
         "medicion": medir_transportes(),
         "estado_operador": leer_operador(state_dir),
-        "nota": "lo que ve el sistema y lo que factura el operador son dos cosas; ver docs/RE_GASTO_DATOS_JAZZTEL.md",
+        "nota": "what the system sees and what the operator bills are two different things; see docs/RE_GASTO_DATOS_JAZZTEL.md",
     })
 }
 
@@ -369,7 +369,7 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "gasto_datos",
-            "description": "GASTO DE DATOS de Jazztel (MNO 21403): mide el tráfico del sistema DESGLOSADO POR TRANSPORTE (WiFi frente a datos moviles, por interfaz), compara con el estado del operador (la cifra que factura) y avisa de umbrales, renovacion y discrepancias. Acciones: estado | movil | wifi | avisos | guardar (escribe el estado del operador) | desglose. Lo que ve el sistema NO es lo que factura el operador: la diferencia se explica en el aviso 'discrepancia'.",
+            "description": "DATA SPEND of Jazztel (MNO 21403): it measures the system traffic SPLIT BY TRANSPORT (WiFi against mobile data, per interface), compares it with the operator state (the figure that is billed) and warns about thresholds, renewal and discrepancies. Actions: estado | movil | wifi | avisos | guardar (writes the operator state) | desglose. What the system sees is NOT what the operator bills: the difference is explained in the 'discrepancia' warning.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -380,7 +380,7 @@ pub fn tool_definitions() -> Value {
                     },
                     "estado_operador": {
                         "type": "object",
-                        "description": "Estado del operador (accion guardar): consumed_bytes, included_bytes, remaining_bytes, expiration_date, consumption_type, source."
+                        "description": "Operator state (accion guardar): consumed_bytes, included_bytes, remaining_bytes, expiration_date, consumption_type, source."
                     },
                     "umbral_mb": {
                         "type": "integer",
@@ -434,7 +434,7 @@ pub fn dispatch(args: &Value) -> Value {
         "guardar" => {
             let v = args.get("estado_operador").cloned().unwrap_or(Value::Null);
             if v.is_null() {
-                json!({"ok": false, "error": "falta estado_operador"})
+                json!({"ok": false, "error": "estado_operador is missing"})
             } else {
                 match guardar_operador(&v, None) {
                     Ok(ruta) => {

@@ -625,7 +625,7 @@ pub fn proyectos_en(app_dir: &Path) -> Value {
         "proyectos": proyectos,
         "sin_project_id": sin_project_id,
         "huerfanas": huerfanas,
-        "nota": "la DB de la app se lee en SOLO LECTURA; 'sin_project_id' > 0 hace que el LS falle con 'read_projects_empty_id'",
+        "nota": "the app DB is read READ ONLY; 'sin_project_id' > 0 makes the LS fail with 'read_projects_empty_id'",
     })
 }
 
@@ -660,7 +660,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
         return json!({
             "ok": false,
             "error": "confirmation_required",
-            "hint": "borra filas de la DB de la app y sus registros del store proto: repite con confirm=true",
+            "hint": "it deletes rows of the app DB and its records from the proto store: repeat with confirm=true",
             "borrarias": huerfanas,
         });
     }
@@ -685,7 +685,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
         return json!({
             "ok": false,
             "error": store["error"].clone(),
-            "hint": "no se ha tocado la DB: el store no se pudo reparer",
+            "hint": "the DB was not touched: the store could not be repaired",
         });
     }
     // Copia de seguridad (con la fecha) antes de escribir.
@@ -1174,7 +1174,7 @@ pub fn correlacion_shim_de(app_dir: &Path, ndjson: &Path, tail: usize) -> Result
         return Ok(json!({
             "ok": true,
             "entradas": 0,
-            "nota": "todavia no hay NDJSON del shim (o no se puede leer)",
+            "nota": "there is no shim NDJSON yet (or it cannot be read)",
             "ruta_ndjson": ndjson.display().to_string(),
         }));
     };

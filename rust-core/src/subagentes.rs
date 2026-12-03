@@ -1263,7 +1263,7 @@ mod tests {
             &mut s,
             &cliente,
             "cancelar",
-            &json!({"id": id, "reason": "ya no hace falta"}),
+            &json!({"id": id, "reason": "it is no longer needed"}),
             194,
         )
         .unwrap();

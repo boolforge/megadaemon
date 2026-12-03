@@ -1096,7 +1096,7 @@ pub fn read_swift_backup(path: &str, passphrase: &str) -> Result<serde_json::Val
         return Ok(serde_json::json!({
             "ok": false,
             "support": "experimental",
-            "detail": "la info page no expone bloques de los que sacar el salt y el key-check",
+            "detail": "the info page exposes no blocks to take the salt and the key-check from",
             "header": page,
             "entries": [],
         }));

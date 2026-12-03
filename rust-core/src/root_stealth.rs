@@ -83,7 +83,7 @@ pub fn apply(scope: &str, confirm: bool) -> Value {
         return json!({
             "ok": false,
             "error": "needs_confirm",
-            "hint": "el perfil de ocultación modifica el dispositivo: repítelo con confirm=true",
+            "hint": "the hiding profile modifies the device: repeat with confirm=true",
         });
     }
     let _acts = actions(scope);

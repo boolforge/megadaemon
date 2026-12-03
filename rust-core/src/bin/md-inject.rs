@@ -94,7 +94,7 @@ fn estado(args: &[String]) -> i32 {
     let pid = match args.first().and_then(|s| s.parse::<i32>().ok()) {
         Some(p) => p,
         None => {
-            println!("{}", json!({"ok": false, "error": "hace falta el PID"}));
+            println!("{}", json!({"ok": false, "error": "the PID is required"}));
             return 2;
         }
     };
@@ -122,7 +122,7 @@ fn estado(args: &[String]) -> i32 {
             "payload_cargado": libs,
             "cargado": !libs.is_empty(),
             "ndjson_hooks": inject::NDJSON_HOOKS,
-            "nota": "los hooks se escriben en el NDJSON del payload; el daemon lo lee con la tool inject_hooks",
+            "nota": "the hooks are written in the payload NDJSON; the daemon reads it with the inject_hooks tool",
         })
     );
     0
@@ -133,7 +133,7 @@ fn buscar_dlopen(args: &[String]) -> i32 {
     let pid = match args.first().and_then(|s| s.parse::<i32>().ok()) {
         Some(p) => p,
         None => {
-            println!("{}", json!({"ok": false, "error": "hace falta el PID"}));
+            println!("{}", json!({"ok": false, "error": "the PID is required"}));
             return 2;
         }
     };

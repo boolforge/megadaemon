@@ -916,7 +916,7 @@ pub fn handle_action(action: &str, body: &Value, state_dir: &str) -> Value {
                         Err(e) => json!({
                             "ok": false, "error": e,
                             "proveedor": p.nombre(),
-                            "nota": "el proveedor root no esta disponible; usa la via PROCESS_TEXT (push)"
+                            "nota": "the root provider is not available; use the PROCESS_TEXT way (push)"
                         }),
                     }
                 }
@@ -939,7 +939,7 @@ pub fn handle_action(action: &str, body: &Value, state_dir: &str) -> Value {
                 "items": h.len(),
                 "bytes": h.bytes(),
                 "ruta": ruta_historial(state_dir).to_string_lossy(),
-                "nota": "cmd clipboard es NO VERIFICADO en este dispositivo; la via PROCESS_TEXT siempre funciona"
+                "nota": "cmd clipboard is NOT VERIFIED on this device; the PROCESS_TEXT way always works"
             })
         }
         _ => json!({ "ok": false, "error": "accion_desconocida", "accion": action }),

@@ -697,7 +697,7 @@ pub fn kernel_and_blocks(action: &str, lines: u32, partition: &str, dst: &str) -
                 return err("bad_partition", "nombre de partición no permitido");
             }
             if !dst.starts_with('/') || dst.contains("..") {
-                return err("bad_dst", "dst debe ser una ruta absoluta sin '..'");
+                return err("bad_dst", "dst must be an absolute path without '..'");
             }
             let src = format!("/dev/block/by-name/{}", partition);
             let cmd = format!(
@@ -1207,12 +1207,12 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "system_overview",
-            "description": "Resumen del dispositivo: almacenamiento, RAM, número de apps, versión de Android, SELinux, Magisk, NPU y carpetas más pesadas.",
+            "description": "Device summary: storage, RAM, number of apps, Android version, SELinux, Magisk, NPU and the heaviest folders.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "root_exec",
-            "description": "Ejecuta una orden como root real (su -mm -c). Timeout y tope de salida aplicados. Los comandos potencialmente destructivos exigen confirm_destructive=true.",
+            "description": "Runs a command as real root (su -mm -c). Timeout and output cap applied. Potentially destructive commands require confirm_destructive=true.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1226,7 +1226,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "fs_read",
-            "description": "Lee un fichero del dispositivo (texto o base64) con tope de bytes.",
+            "description": "Reads a file from the device (text or base64) with a byte cap.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1239,7 +1239,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "fs_write",
-            "description": "Escribe un fichero en el dispositivo (texto o base64), con chmod opcional. Escribir en /dev/block o /system exige confirm_destructive=true.",
+            "description": "Writes a file on the device (text or base64), with an optional chmod. Writing to /dev/block or /system requires confirm_destructive=true.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1247,14 +1247,14 @@ pub fn tool_definitions() -> Value {
                     "content": { "type": "string" },
                     "base64": { "type": "boolean", "default": false },
                     "chmod": { "type": "string", "description": "p.ej. 600, 755" },
-                    "confirm_destructive": { "type": "boolean", "default": false, "description": "Obligatorio para escribir en /dev/block o /system." }
+                    "confirm_destructive": { "type": "boolean", "default": false, "description": "Required to write to /dev/block or /system." }
                 },
                 "required": ["path", "content"]
             }
         },
         {
             "name": "find_duplicates",
-            "description": "Detecta duplicados EXACTOS por SHA-256 (streaming, nativo, sin jdupes).",
+            "description": "Detects EXACT duplicates by SHA-256 (streaming, native, no jdupes).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1266,7 +1266,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "props_and_settings",
-            "description": "Lee/escribe propiedades del sistema (getprop/resetprop, incluidas ro.*) y ajustes (global/secure/system).",
+            "description": "Reads/writes system properties (getprop/resetprop, including ro.*) and settings (global/secure/system).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1281,7 +1281,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "selinux_control",
-            "description": "Estado de SELinux, conmutar Enforcing/Permissive e inyectar reglas vivas con magiskpolicy --live.",
+            "description": "SELinux status, switch Enforcing/Permissive and inject live rules with magiskpolicy --live.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1293,7 +1293,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "magisk_module",
-            "description": "Gestiona módulos de Magisk: listar, habilitar, deshabilitar, instalar desde un ZIP local, crear/actualizar y apartar (nunca borra: se mueve para poder revertir).",
+            "description": "Manages Magisk modules: list, enable, disable, install from a local ZIP, create/update and set aside (it never deletes: it moves them so they can be reverted).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1310,7 +1310,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "root_occlusion_audit",
-            "description": "Auditoria de ocultacion de root: por app, que senales mira (estatico: tabla de cadenas del DEX + .so nativas) y si ahora mismo quedan a la vista desde el namespace de la app (runtime) y en su logcat (ejecucion). Devuelve la tabla app -> senal -> veredicto.",
+            "description": "Root hiding audit: per app, which signals it looks at (static: DEX string table + native .so) and whether they are visible right now from the app namespace (runtime) and in its logcat (execution). Returns the app -> signal -> verdict table.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1322,7 +1322,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "kernel_and_blocks",
-            "description": "Información del kernel, dmesg, procesos, particiones y volcado de una partición a fichero.",
+            "description": "Kernel information, dmesg, processes, partitions and a partition dump to a file.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1345,7 +1345,7 @@ pub fn tool_definitions() -> Value {
         crate::hooks_bridge::tool_definition(),
         {
             "name": "app_control",
-            "description": "Gestión de apps: listar, info, habilitar/deshabilitar, desinstalar (con -k opcional), limpiar datos/caché, permisos, appops, instalar APK y abrir.",
+            "description": "App management: list, info, enable/disable, uninstall (with optional -k), clear data/cache, permissions, appops, install APK and open.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1363,7 +1363,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "screen_and_ui",
-            "description": "Captura de pantalla, volcado de la jerarquía de UI, toques, deslizamientos, teclas y escritura de texto.",
+            "description": "Screenshot, UI hierarchy dump, taps, swipes, key presses and text typing.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

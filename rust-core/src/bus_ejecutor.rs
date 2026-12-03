@@ -232,7 +232,7 @@ pub fn exige_confirmacion(cuerpo: &Value) -> bool {
 pub fn ejecutar_orden(cuerpo: &Value) -> Value {
     let tool = cuerpo["tool"].as_str().unwrap_or("").trim().to_string();
     if tool.is_empty() {
-        return json!({"ok": false, "error": "falta_tool", "hint": "la orden necesita 'tool'"});
+        return json!({"ok": false, "error": "falta_tool", "hint": "the order needs 'tool'"});
     }
     let args = cuerpo["args"].clone();
     crate::android::dispatch(&tool, &args)
@@ -278,7 +278,7 @@ pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
             // orden de tool (el camino antiguo).
             let tool = cuerpo["tool"].as_str().unwrap_or("").trim();
             if tool.is_empty() {
-                return json!({"ok": false, "error": "falta_kind", "hint": "la tarea necesita 'kind'"});
+                return json!({"ok": false, "error": "falta_kind", "hint": "the task needs 'kind'"});
             }
             ejecutar_orden(cuerpo)
         }
@@ -286,7 +286,7 @@ pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
             "ok": false,
             "error": "unsupported_kind",
             "kind": otra,
-            "hint": "este nodo no sabe ejecutar ese tipo de tarea; no se procesa nada",
+            "hint": "this node does not know how to run that kind of task; nothing is processed",
         }),
     }
 }

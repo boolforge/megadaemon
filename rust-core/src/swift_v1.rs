@@ -181,7 +181,7 @@ impl Contenedor {
 pub enum Error {
     /// No empieza por `v1:::`.
     PrefijoInvalido,
-    /// base64 inválido.
+    /// invalid base64.
     Base64Invalido(String),
     /// Menos de dos bloques.
     BloquesInsuficientes,
@@ -191,7 +191,7 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::PrefijoInvalido => write!(f, "el fichero no empieza por 'v1:::'"),
-            Error::Base64Invalido(e) => write!(f, "base64 invalido: {e}"),
+            Error::Base64Invalido(e) => write!(f, "invalid base64: {e}"),
             Error::BloquesInsuficientes => write!(f, "hacen falta al menos dos bloques"),
         }
     }

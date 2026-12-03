@@ -485,7 +485,7 @@ pub fn comparar(metodos: &[Metodo]) -> Value {
             "simbolos_go": mejor("simbolos"),
             "pseudocodigo": mejor("pseudocodigo"),
         },
-        "nota": "ningun metodo gana solo: la reconstruccion completa es la FUSION (pseudocodigo de Ghidra + nombres Go del pclntab + strings de Rizin)",
+        "nota": "no method wins alone: the full reconstruction is the FUSION (Ghidra pseudocode + Go names from the pclntab + Rizin strings)",
     })
 }
 

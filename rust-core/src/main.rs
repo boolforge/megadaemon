@@ -988,7 +988,7 @@ fn main() {
                     "{}",
                     serde_json::to_string_pretty(&serde_json::json!({
                         "ok": false,
-                        "error": "falta la ruta del APK (megadaemon-core redeep <apk> [accion])"
+                        "error": "the APK path is missing (megadaemon-core redeep <apk> [action])"
                     }))
                     .unwrap_or_default()
                 );

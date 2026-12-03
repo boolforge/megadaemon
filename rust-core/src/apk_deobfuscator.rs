@@ -3221,7 +3221,7 @@ pub fn scan(apk_path: &str) -> Value {
         return json!({
             "ok": false,
             "error": "empty_path",
-            "hint": "la ruta del APK no puede estar vacia",
+            "hint": "the APK path cannot be empty",
         });
     }
     let bundle = match open_bundle(apk_path) {

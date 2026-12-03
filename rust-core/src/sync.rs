@@ -638,7 +638,7 @@ pub fn get_conversation(service: &str, id: &str) -> Value {
     let store = load_store();
     match store.get(&key(service, id)) {
         Some(v) => json!({ "ok": true, "conversation": v }),
-        None => json!({ "ok": false, "error": "not_found", "hint": "no existe esa conversación" }),
+        None => json!({ "ok": false, "error": "not_found", "hint": "that conversation does not exist" }),
     }
 }
 
@@ -649,22 +649,22 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "sync_conversations",
-            "description": "Sincroniza automáticamente las conversaciones de las apps de IA del dispositivo (ChatGPT, Claude, Gemini, DeepSeek, Kimi, Perplexity, Mistral, Copilot, Poe) leyendo sus almacenes privados, normalizándolos y guardándolos en el almacén de MegaDaemon. Idempotente: re-sincronizar no duplica.",
+            "description": "Synchronises automatically the conversations of the AI apps on the device (ChatGPT, Claude, Gemini, DeepSeek, Kimi, Perplexity, Mistral, Copilot, Poe) by reading their private stores, normalising them and saving them in the MegaDaemon store. Idempotent: synchronising again does not duplicate.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "services": {
                         "type": "array",
                         "items": { "type": "string", "enum": ["chatgpt","claude","gemini","deepseek","kimi","perplexity","mistral","copilot","poe"] },
-                        "description": "Servicios a sincronizar; si se omite, todos."
+                        "description": "Services to synchronise; if omitted, all of them."
                     },
-                    "include_cookies": { "type": "boolean", "default": false, "description": "Extrae también cookies de sesión (texto plano) para el pull web-side." }
+                    "include_cookies": { "type": "boolean", "default": false, "description": "Also extracts session cookies (plain text) for the web-side pull." }
                 }
             }
         },
         {
             "name": "search_conversations",
-            "description": "Busca en TODAS las conversaciones sincronizadas (ChatGPT, Claude, DeepSeek, Kimi, ...) y devuelve fragmentos con servicio, conversación, rol y puntuación.",
+            "description": "Searches in ALL the synchronised conversations (ChatGPT, Claude, DeepSeek, Kimi, ...) and returns fragments with service, conversation, role and score.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -677,12 +677,12 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "conversation_stats",
-            "description": "Estado del almacén de conversaciones: número de conversaciones y mensajes por servicio, última sincronización y servicios soportados.",
+            "description": "Status of the conversation store: number of conversations and messages per service, last synchronisation and supported services.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "list_conversations",
-            "description": "Lista las conversaciones sincronizadas (título, servicio, mensajes, fecha).",
+            "description": "Lists the synchronised conversations (title, service, messages, date).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -693,7 +693,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "sync_web_conversations",
-            "description": "Cosecha la sesión disponible de cada app y descarga el historial QUE VIVE EN LA NUBE vía la API real de cada servicio (chatgpt.com/backend-api, chat.deepseek.com, kimi.com, claude.ai, gemini.google.com). Los errores se reportan tal cual (401/403) sin inventar datos.",
+            "description": "Harvests the session available in each app and downloads the history THAT LIVES IN THE CLOUD through the real API of each service (chatgpt.com/backend-api, chat.deepseek.com, kimi.com, claude.ai, gemini.google.com). The errors are reported as they are (401/403) without inventing data.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -704,12 +704,12 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "harvest_sessions",
-            "description": "Cosecha las sesiones/tokens disponibles en las apps (cookies en claro de las WebView, token de DeepSeek, app key de Kimi) y los deja en la bóveda de sesiones de MegaDaemon (permisos 600).",
+            "description": "Harvests the sessions/tokens available in the apps (clear-text WebView cookies, DeepSeek token, Kimi app key) and leaves them in the MegaDaemon session vault (600 permissions).",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "ingest_export",
-            "description": "Ingesta una exportación oficial (ChatGPT conversations.json, Anthropic conversations.json, Google Takeout) al almacén de MegaDaemon, con el mismo esquema que el resto.",
+            "description": "Ingests an official export (ChatGPT conversations.json, Anthropic conversations.json, Google Takeout) into the MegaDaemon store, with the same schema as the rest.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "path": { "type": "string" } },
@@ -718,7 +718,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "get_conversation",
-            "description": "Devuelve una conversación completa (todos los mensajes) por servicio e identificador.",
+            "description": "Returns a full conversation (all the messages) by service and identifier.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

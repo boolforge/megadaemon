@@ -117,7 +117,7 @@ fn main() {
             let desde = arg(&resto, "--desde").unwrap_or_default();
             let hacia = arg(&resto, "--hacia").unwrap_or_default();
             if desde.is_empty() || hacia.is_empty() {
-                json!({ "ok": false, "error": "hacen falta --desde y --hacia" })
+                json!({ "ok": false, "error": "--desde and --hacia are required" })
             } else {
                 json!({ "ok": true, "migradas": ts::migrar_tareas(&desde, &hacia) })
             }

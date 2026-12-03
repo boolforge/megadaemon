@@ -362,7 +362,7 @@ pub fn config_actualizar(args: &Value, state_dir: Option<&str>) -> Value {
         "ok": true,
         "ruta": ruta,
         "config": cfg.a_json(),
-        "nota": "el brillo por defecto NO se aplica solo: llame a maximo()/fijar() o arranque el vigilante",
+        "nota": "the default brightness is NOT applied on its own: call maximo()/set() or start the watchdog",
     })
 }
 
@@ -980,7 +980,7 @@ pub fn claves_adaptativas() -> Value {
     json!({
         "claves": Value::Object(claves),
         "crudo": texto.trim(),
-        "nota": "si 'content_adaptive_brightness' vale 1, el brillo adaptativo de OneUI está activo y es el candidato nº1 para 'el brillo se cambia solo'",
+        "nota": "if 'content_adaptive_brightness' is 1, the OneUI adaptive brightness is on and it is candidate #1 for 'the brightness changes by itself'",
     })
 }
 
@@ -1014,7 +1014,7 @@ pub fn neutralizar_adaptativo() -> Value {
         "despues": despues.trim(),
         "rc": extract_rc(&r.stdout, "rc="),
         "salida": format!("{}{}", r.stdout, r.stderr).trim(),
-        "nota": "NO VERIFICADO en este firmware: el valor anterior/después es la medición",
+        "nota": "NOT VERIFIED on this firmware: the before/after value is the measurement",
     })
 }
 
@@ -1835,7 +1835,7 @@ pub fn estado_rapido(state_dir: Option<&str>) -> Value {
         "objetivo": ctx.objetivo(),
         "politica": ctx.cfg.politica,
         "interacciones": 0,
-        "nota": "lectura del XML del proveedor como fichero: 0 procesos del móvil",
+        "nota": "the provider XML is read as a file: 0 phone processes",
     })
 }
 
@@ -2065,7 +2065,7 @@ pub fn reafirmar_por_evento(ev: &crate::brillo_events::Evento, state_dir: Option
 pub fn costo_por_evento(state_dir: Option<&str>) -> Value {
     let ctx = Ctx::cargar(state_dir);
     let Some(lectura) = leer_ajustes_xml_fichero() else {
-        return json!({"ok": false, "motivo": "el XML del proveedor no es legible (sin root?)"});
+        return json!({"ok": false, "motivo": "the provider XML is not readable (no root?)"});
     };
     let actual = lectura
         .float
@@ -2089,7 +2089,7 @@ pub fn costo_por_evento(state_dir: Option<&str>) -> Value {
         "ok": true,
         "decision": format!("{:?}", d),
         "costo_interacciones": n,
-        "nota": "la lectura es del XML (fichero): 0 procesos; el techo sale de una caché (30 s); sólo escribe si la decisión lo exige",
+        "nota": "the read comes from the XML (file): 0 processes; the ceiling comes from a cache (30 s); it only writes when the decision requires it",
         "brillo_ajuste": lectura.int,
         "modo": lectura.modo,
     })
@@ -2169,7 +2169,7 @@ fn reafirmar_con(
                         return json!({
                             "ok": true,
                             "accion": "adoptar_cambio_usuario",
-                            "motivo": "el fichero de estado del brillo cambió y el brillo aplicado ya no es el objetivo: el usuario movió los botones del sistema y se respeta",
+                            "motivo": "the brightness state file changed and the applied brightness is no longer the target: the user moved the system buttons and it is respected",
                             "nuevo_objetivo": (f.clamp(0.0, 1.0) * 255.0).round() as u8,
                             "brillo_aplicado": (f.clamp(0.0, 1.0) * 255.0).round() as u8,
                             "modo": lectura.modo,
@@ -2183,7 +2183,7 @@ fn reafirmar_con(
             json!({
                 "ok": true,
                 "accion": "nada",
-                "motivo": "el brillo y el modo ya son los que queremos",
+                "motivo": "the brightness and the mode are already the ones we want",
                 "costo": "1 lectura de ajustes (settings list system)",
                 "brillo_actual": lectura.brillo_255(),
                 "modo": lectura.modo,
@@ -2203,7 +2203,7 @@ fn reafirmar_con(
             json!({
                 "ok": true,
                 "accion": "adoptar_cambio_usuario",
-                "motivo": "el valor cambió estando en modo manual: se respeta al usuario (política 'respetar_usuario')",
+                "motivo": "the value changed while in manual mode: the user is respected (policy 'respect_user')",
                 "nuevo_objetivo": actual.map(|f| (f.clamp(0.0,1.0) * 255.0).round() as u8),
                 "brillo_actual": lectura.brillo_255(),
                 "modo": lectura.modo,
@@ -2223,7 +2223,7 @@ fn reafirmar_con(
             json!({
                 "ok": true,
                 "accion": "cambio_de_politica_energia",
-                "motivo": "el brillo nuevo es exactamente el techo de la política de energía (MEGADAEMON_BRIGHTNESS_MAX): no es el usuario; se respeta el techo y el objetivo del usuario se guarda para restaurarlo",
+                "motivo": "the new brightness is exactly the ceiling of the energy policy (MEGADAEMON_BRIGHTNESS_MAX): it is not the user; the ceiling is respected and the user target is stored so it can be restored",
                 "techo_energia": techo,
                 "brillo_actual": lectura.brillo_255(),
                 "objetivo_del_usuario": objetivo.map(|f| (f.clamp(0.0, 1.0) * 255.0).round() as u8),
@@ -2248,7 +2248,7 @@ fn reafirmar_con(
             json!({
                 "ok": !res.escritura.fallo,
                 "accion": "forzar_manual",
-                "motivo": "screen_brightness_mode=1 (automático): el ALS manda; se vuelve a manual y se repone el valor",
+                "motivo": "screen_brightness_mode=1 (automatic): the ALS wins; it goes back to manual and the value is restored",
                 "ancla": "DisplayPowerController.java:2626-2636 (mUseAutoBrightness) + AutomaticBrightnessController.java:429 (sensor apagado)",
                 "brillo_pedido": objetivo255,
                 "techo_energia": cap,
@@ -2282,7 +2282,7 @@ fn reafirmar_con(
             json!({
                 "ok": !res.escritura.fallo,
                 "accion": "reafirmar",
-                "motivo": "el brillo se apartó del objetivo y la política es 'firme'",
+                "motivo": "the brightness drifted from the target and the policy is 'firm'",
                 "brillo_pedido": objetivo255,
                 "techo_energia": cap,
                 "verificado": res.verificado,
@@ -2379,7 +2379,7 @@ pub fn observar(muestras: u32, intervalo_s: u64) -> Value {
         } else {
             "el brillo se movió solo: revisa 'cambios' (quién, cuándo y cada cuánto)"
         },
-        "nota": "el ALS se lee sólo en la primera y la última muestra (es lo caro); el valor es el ajuste legacy 'screen_brightness'",
+        "nota": "the ALS is read only on the first and the last sample (that is the expensive part); the value is the legacy 'screen_brightness' setting",
     })
 }
 
@@ -2505,14 +2505,14 @@ pub fn diagnostico(state_dir: Option<&str>, aplicar: bool) -> Value {
             "brillo_iguala_techo": techo_energia()
                 .and_then(|t| lectura.int.map(|b| b == t))
                 .unwrap_or(false),
-            "nota": "MEASURED 2026-11-27: 247 -> 60 -> 247. El recorte a 60 es MEGADAEMON_BRIGHTNESS_MAX (politica de energia), NO el ALS",
+            "nota": "MEASURED 2026-11-27: 247 -> 60 -> 247. The cut to 60 is MEGADAEMON_BRIGHTNESS_MAX (energy policy), NOT the ALS",
         },
         "ficheros": ficheros,
         "claves_firmware": claves,
         "prueba_de_via": prueba,
         "objetivo": ctx.objetivo(),
         "politica": cfg.politica,
-        "nota": "las lecturas se han hecho SIN root para los ajustes; las escrituras requieren root",
+        "nota": "the reads were done WITHOUT root for the settings; the writes require root",
     })
 }
 
@@ -2584,7 +2584,7 @@ pub fn prueba_de_via(cfg: &Config) -> Value {
         },
         "restaurado": restaurado,
         "restaurado_ok": restaurado == original,
-        "nota": "si 'restaurado_ok' es false, el valor original no se ha podido recuperar: ponlo a mano",
+        "nota": "if 'restaurado_ok' is false, the original value could not be recovered: set it by hand",
     })
 }
 
@@ -2618,15 +2618,15 @@ pub fn costo(state_dir: Option<&str>) -> Value {
             "interacciones": inter_evento,
             "sondeos": 0,
             "lectura": if lectura_evento.is_some() { "XML del proveedor (fichero, 0 procesos)" } else { "sin XML legible: cae a la vía multi-copia" },
-            "nota": "0 interacciones = el ciclo del evento no llama a ningún proceso del móvil",
+            "nota": "0 interactions = the event cycle calls no phone process",
         },
         "sondeo": {
             "interacciones": inter_sondeo,
-            "nota": "un ciclo de sondeo (tick): firma + lectura + escritura si hace falta",
+            "nota": "one polling cycle (tick): signature + read + write if needed",
         },
         "estado": {
             "interacciones": inter_estado,
-            "nota": "estado(): una sola llamada agrupada (dumpsys power + dumpsys sensorservice = 2 JVM dentro de 1 llamada)",
+            "nota": "status(): one grouped call (dumpsys power + dumpsys sensorservice = 2 JVMs inside 1 call)",
         },
         "suelo": {
             "estado": 1,
@@ -2683,7 +2683,7 @@ pub fn informe(state_dir: Option<&str>, muestras: u32, intervalo_s: u64) -> Valu
             "eventos_antes": antes,
             "eventos_despues": despues,
             "consumido": despues > antes,
-            "nota": "si 'consumido' es false, el daemon no está leyendo el FIFO: el vigilante no está vivo",
+            "nota": "if 'consumido' is false, the daemon is not reading the FIFO: the watchdog is not alive",
         },
         "serie": serie,
         "veredicto": if moved == 0 {
@@ -2691,7 +2691,7 @@ pub fn informe(state_dir: Option<&str>, muestras: u32, intervalo_s: u64) -> Valu
         } else {
             format!("el brillo se movió {moved} veces: hay que ver 'serie.cambios' (quien lo movió)")
         },
-        "nota": "este comando es el que cierra el encargo: mide en el móvil lo que en el CI no se puede medir",
+        "nota": "this command closes the task: it measures on the phone what cannot be measured in the CI",
     })
 }
 
@@ -2952,7 +2952,7 @@ pub fn arrancar_si_movil(state_dir: Option<&str>) -> Value {
             return json!({
                 "ok": true,
                 "accion": "vigilante_no_arrancado",
-                "motivo": "no es un móvil Android (no se toca el brillo de otra máquina)",
+                "motivo": "not an Android phone (the brightness of another machine is not touched)",
             });
         }
     }
@@ -2968,7 +2968,7 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "brillo",
-            "description": "BRILLO del móvil (Samsung SM-G998B, Android 14). Controla el brillo, lo deja en manual (el sensor de luz ambiente deja de mandar) y vigila que nadie lo cambie; por defecto lo deja al MÁXIMO y respeta los cambios que haga el usuario con los botones del sistema. Acciones: estado | fijar (valor 0-255) | maximo | config | config_actualizar | reafirmar | shim | vigilante (arrancar|parar|tick) | sensor.",
+            "description": "PHONE BRIGHTNESS (Samsung SM-G998B, Android 14). Controls the brightness, leaves it in manual (the ambient light sensor stops driving it) and watches that nobody changes it; by default it leaves it at MAX and respects the changes the user makes with the system buttons. Actions: estado | fijar (value 0-255) | maximo | config | config_actualizar | reafirmar | shim | vigilante (start|stop|tick) | sensor.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -2984,7 +2984,7 @@ pub fn tool_definitions() -> Value {
                     },
                     "aplicar": {
                         "type": "boolean",
-                        "description": "En accion=diagnostico: hacer la prueba A/B de las vias de escritura (cambia el brillo un momento y lo restaura). En accion=adaptativo: poner a 0 el brillo adaptativo de OneUI.",
+                        "description": "In accion=diagnostico: run the A/B test of the write paths (changes the brightness for a moment and restores it). In accion=adaptativo: set the OneUI adaptive brightness to 0.",
                         "default": false
                     },
                     "muestras": {
@@ -3007,44 +3007,44 @@ pub fn tool_definitions() -> Value {
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 255,
-                        "description": "Brillo por defecto (accion config_actualizar). Por defecto 255 (máximo)."
+                        "description": "Default brightness (accion config_actualizar). Default 255 (max)."
                     },
                     "politica": {
                         "type": "string",
                         "enum": ["respetar_usuario", "firme", "pasivo"],
-                        "description": "respetar_usuario: el usuario puede mover el brillo y se respeta. firme: se reimpone siempre. pasivo: no se toca nada.",
+                        "description": "respect_user: the user can move the brightness and it is respected. firme: it is always re-applied. pasivo: nothing is touched.",
                         "default": "respetar_usuario"
                     },
                     "intervalo_vigilancia_s": {
                         "type": "integer",
-                        "description": "Periodo del vigilante en segundos (2-3600).",
+                        "description": "Watchdog period in seconds (2-3600).",
                         "default": 15
                     },
                     "permitir_automatico": {
                         "type": "boolean",
-                        "description": "Si es true, el módulo NO toca el modo y el brillo automático puede vivir.",
+                        "description": "If true, the module does NOT touch the mode and the automatic brightness can live.",
                         "default": false
                     },
                     "escribir_ajuste_legacy": {
                         "type": "boolean",
-                        "description": "Escribir también el ajuste entero 'screen_brightness' (0-255).",
+                        "description": "Also write the integer 'screen_brightness' setting (0-255).",
                         "default": true
                     },
                     "usar_cmd_display": {
                         "type": "boolean",
-                        "description": "Usar además 'cmd display set-brightness' (float 0-1).",
+                        "description": "Also use 'cmd display set-brightness' (float 0-1).",
                         "default": true
                     },
                     "verificar_aplicado": {
                         "type": "boolean",
-                        "description": "Verificar el brillo aplicado con 'dumpsys power' (1 JVM más).",
+                        "description": "Verify the applied brightness with 'dumpsys power' (1 more JVM).",
                         "default": true
                     },
                     "vigilante_accion": {
                         "type": "string",
                         "enum": ["arrancar", "parar", "tick"],
                         "default": "tick",
-                        "description": "Qué hacer con el vigilante (accion vigilante)."
+                        "description": "What to do with the watchdog (accion vigilante)."
                     }
                 },
                 "required": ["accion"]
@@ -3119,7 +3119,7 @@ pub fn dispatch(args: &Value) -> Value {
                 "escrito": format!("{{\"clave\":\"{clave}\",\"valor\":\"{valor}\"}}"),
                 "salida": salida.trim(),
                 "contadores": crate::brillo_events::CONTADORES.a_json(),
-                "nota": "el daemon deberia consumir la linea y contar 1 evento; comprueba con 'brillo shim'",
+                "nota": "the daemon should consume the line and count 1 event; check with 'brillo shim'",
             })
         }
         "vigilante" => match s("vigilante_accion").as_str() {

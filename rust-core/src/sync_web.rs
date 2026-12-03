@@ -911,7 +911,7 @@ pub fn parse_export(text: &str, format: &str) -> Vec<Value> {
 /// Ingesta un fichero de exportación desde el dispositivo.
 pub fn ingest_export(path: &str) -> Value {
     if !path.starts_with('/') || path.contains("..") {
-        return json!({ "ok": false, "error": "bad_path", "hint": "ruta absoluta sin '..'" });
+        return json!({ "ok": false, "error": "bad_path", "hint": "absolute path without '..'" });
     }
     if !Path::new(path).exists() {
         return json!({ "ok": false, "error": "not_found", "hint": path });
@@ -927,7 +927,7 @@ pub fn ingest_export(path: &str) -> Value {
     let decoded = match decode_base64(&r.stdout) {
         Some(d) => d,
         None => {
-            return json!({ "ok": false, "error": "decode", "hint": "base64 inválido" });
+            return json!({ "ok": false, "error": "decode", "hint": "invalid base64" });
         }
     };
     let head: String = decoded.chars().take(4000).collect();
@@ -938,7 +938,7 @@ pub fn ingest_export(path: &str) -> Value {
     let Some(format) = detect_export_format(name, &head) else {
         return json!({
             "ok": false, "error": "unknown_format",
-            "hint": "no parece una exportación de ChatGPT, Anthropic o Takeout",
+            "hint": "it does not look like a ChatGPT, Anthropic or Takeout export",
             "head": head.chars().take(200).collect::<String>(),
         });
     };

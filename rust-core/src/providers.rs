@@ -4572,7 +4572,7 @@ mod gemini_nativo_tests {
             "type": "function",
             "function": {
                 "name": "leer",
-                "description": "lee un fichero",
+                "description": "reads a file",
                 "parameters": {"type": "object", "properties": {"p": {"type": "string"}}}
             }
         })];
@@ -4582,7 +4582,7 @@ mod gemini_nativo_tests {
             .expect("declaraciones");
         assert_eq!(decls.len(), 1);
         assert_eq!(decls[0]["name"], "leer");
-        assert_eq!(decls[0]["description"], "lee un fichero");
+        assert_eq!(decls[0]["description"], "reads a file");
         assert!(decls[0]["parameters"].is_object());
     }
 

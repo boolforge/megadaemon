@@ -428,7 +428,7 @@ pub fn fingerprint(partition: &str) -> Value {
             "ok": false,
             "partition": partition,
             "device": dev,
-            "error": "no se pudo leer la partición (¿existe en /dev/block/by-name?)",
+            "error": "the partition could not be read (does it exist in /dev/block/by-name?)",
         }),
         Some(sha256) => json!({
             "ok": true,
@@ -467,7 +467,7 @@ pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
             "partition": partition,
             "device": dev,
             "ausente": true,
-            "error": "la partición no existe en /dev/block/by-name (normal en Samsung: no hay init_boot)",
+            "error": "the partition does not exist in /dev/block/by-name (normal on Samsung: there is no init_boot)",
         });
     }
 
@@ -482,7 +482,7 @@ pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
     if exists && !overwrite {
         return json!({
             "ok": false,
-            "error": "el destino ya existe (usa overwrite para rehacerlo)",
+            "error": "the destination already exists (use overwrite to redo it)",
             "partition": partition,
             "dst": dst,
         });
@@ -524,7 +524,7 @@ pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
     if !r.ok() {
         return json!({
             "ok": false,
-            "error": "el volcado falló",
+            "error": "the dump failed",
             "partition": partition,
             "dst": dst,
             "output": r.combined(),
@@ -628,7 +628,7 @@ pub fn device_identity() -> Value {
 /// han cuadrado.
 pub fn backup_set(parts: &[String], dir: &str, overwrite: bool) -> Value {
     if parts.is_empty() {
-        return json!({ "ok": false, "error": "no hay particiones que respaldar" });
+        return json!({ "ok": false, "error": "there are no partitions to back up" });
     }
     if let Err(e) = validate_dst(dir) {
         return json!({ "ok": false, "error": e });
@@ -1289,7 +1289,7 @@ pub fn tool_dispatch(args: &Value) -> Value {
             upload_manifest_to_drive(&manifest, &folder, &creds, &prefix)
         }
         "rollback_plan" => rollback_plan(&s("manifest")),
-        "" => json!({ "ok": false, "error": "falta la acción" }),
+        "" => json!({ "ok": false, "error": "the action is missing" }),
         other => json!({ "ok": false, "error": format!("acción no soportada: {}", other) }),
     }
 }
@@ -1308,13 +1308,13 @@ pub fn tool_definition() -> Value {
                     "type": "string",
                     "enum": ["info", "dmesg", "partitions", "processes", "fingerprint", "backup", "verify", "upload_drive", "rollback_plan"]
                 },
-                "partition": { "type": "string", "description": "Nombre de la partición (boot, vendor_boot, recovery…)" },
-                "partitions": { "type": "string", "description": "Lista separada por comas para action=backup" },
-                "dir": { "type": "string", "description": "Directorio destino del volcado (action=backup)" },
-                "manifest": { "type": "string", "description": "Ruta del manifiesto (action=verify / upload_drive / rollback_plan)" },
+                "partition": { "type": "string", "description": "Name of the partition (boot, vendor_boot, recovery...)" },
+                "partitions": { "type": "string", "description": "Comma separated list for action=backup" },
+                "dir": { "type": "string", "description": "Destination directory of the dump (action=backup)" },
+                "manifest": { "type": "string", "description": "Path of the manifest (action=verify / upload_drive / rollback_plan)" },
                 "folder_id": { "type": "string", "description": "Carpeta de Drive (action=upload_drive)" },
-                "credentials": { "type": "string", "description": "Fichero de credenciales OAuth de Google (action=upload_drive)" },
-                "name_prefix": { "type": "string", "description": "Prefijo de los nombres en Drive (action=upload_drive)" },
+                "credentials": { "type": "string", "description": "Google OAuth credentials file (action=upload_drive)" },
+                "name_prefix": { "type": "string", "description": "Prefix of the names in Drive (action=upload_drive)" },
                 "overwrite": { "type": "boolean", "default": false },
                 "check_live": { "type": "boolean", "default": false },
                 "lines": { "type": "integer", "default": 200 }

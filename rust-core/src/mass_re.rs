@@ -372,7 +372,7 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
                 "ok": false,
                 "paquete": pkg,
                 "error": "apk_no_encontrado",
-                "hint": "el paquete no esta instalado o no se pudo listar (pm list packages -3 -f)",
+                "hint": "the package is not installed or could not be listed (pm list packages -3 -f)",
             });
         }
     };
@@ -535,7 +535,7 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
         "ok": true,
         "resumen": resumen,
         "bitacora": bitacora_app(pkg).to_string_lossy().to_string(),
-        "nota": "el volcado completo del análisis NO se devuelve: está en el disco (bitacora y artefactos)",
+        "nota": "the full dump of the analysis is NOT returned: it is on the disk (log and artifacts)",
     })
 }
 
@@ -610,7 +610,7 @@ pub fn worklist(limite: usize, solo_terceros: bool) -> Value {
         "por_nivel": por_nivel.iter().map(|(k, v)| json!({"nivel": k, "apps": v})).collect::<Vec<Value>>(),
         "worklist": filas.into_iter().map(|(_, _, f)| f).collect::<Vec<Value>>(),
         "duracion_ms": started.elapsed().as_millis() as u64,
-        "nota": "prioriza por puntos; los motivos explican el porque (no hace falta abrir la app para decidir)",
+        "nota": "it prioritises by points; the reasons explain why (there is no need to open the app to decide)",
     })
 }
 
@@ -692,7 +692,7 @@ pub fn digest() -> Value {
         "tabla": md,
         "fichero": dest.to_string_lossy().to_string(),
         "bytes_tabla": md.len(),
-        "nota": "este es el artefacto compacto; los volcados completos se quedan en el disco",
+        "nota": "this is the compact artifact; the full dumps stay on the disk",
     })
 }
 
@@ -719,7 +719,7 @@ pub fn leer_bitacora(pkg: &str, lineas: usize) -> Value {
 pub fn tool_definition() -> Value {
     json!({
         "name": "re_masivo",
-        "description": "RE masivo por app: prioriza las apps con deteccion de root (con el POR QUE), analiza cada una como unidad de trabajo con presupuesto y bitacora propia, y devuelve un DIGEST compacto (una tabla) en vez de los volcados completos. No modifica nada: solo observa.",
+        "description": "Massive RE per app: it prioritises the apps with root detection (with the WHY), analyses each one as a unit of work with its own budget and log, and returns a compact DIGEST (a table) instead of the full dumps. It changes nothing: it only observes.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -758,7 +758,7 @@ pub fn dispatch(args: &Value) -> Value {
         "analizar" => {
             let pkg = s("paquete");
             if pkg.is_empty() {
-                return json!({"ok": false, "error": "falta_paquete", "hint": "indica el paquete a analizar"});
+                return json!({"ok": false, "error": "falta_paquete", "hint": "indicate the package to analyse"});
             }
             analizar_app(&pkg, &p)
         }
@@ -789,7 +789,7 @@ pub fn dispatch(args: &Value) -> Value {
         "bitacora" => {
             let pkg = s("paquete");
             if pkg.is_empty() {
-                return json!({"ok": false, "error": "falta_paquete", "hint": "indica el paquete"});
+                return json!({"ok": false, "error": "falta_paquete", "hint": "indicate the package"});
             }
             leer_bitacora(&pkg, i("lineas").max(1) as usize)
         }
@@ -923,7 +923,7 @@ mod pruebas {
             "digest",
             "bitacora",
         ] {
-            assert!(lista.contains(&a), "falta la acción {}", a);
+            assert!(lista.contains(&a), "the action {} is missing", a);
         }
     }
 

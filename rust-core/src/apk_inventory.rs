@@ -1234,7 +1234,7 @@ pub fn analyze_apk(path: &str) -> Value {
             "ok": false,
             "error": "bad_path",
             "path": path,
-            "hint": "la ruta del APK debe ser absoluta",
+            "hint": "the APK path must be absolute",
         });
     }
     let Some(analysis) = analyze_apk_internal(path) else {
@@ -1242,7 +1242,7 @@ pub fn analyze_apk(path: &str) -> Value {
             "ok": false,
             "error": "cannot_read_apk",
             "path": path,
-            "hint": "no se pudo abrir el ZIP del APK (¿ruta o permisos?)",
+            "hint": "the APK ZIP could not be opened (path or permissions?)",
         });
     };
     // Barrido profundo (DEX, assets, nativas, firma, endpoints).
@@ -1405,7 +1405,7 @@ pub fn dump_all(out_dir: &str) -> Value {
         return json!({
             "ok": false,
             "error": "bad_path",
-            "hint": "out_dir debe ser una ruta absoluta sin '..'",
+            "hint": "out_dir must be an absolute path without '..'",
         });
     }
     let mk = crate::android::root_exec(
@@ -2713,21 +2713,21 @@ fn security_findings(manifest: &Value) -> Vec<Value> {
         out.push(json!({
             "id": "debuggable",
             "severity": "media",
-            "detail": "android:debuggable=true: se puede depurar y leer la memoria de la app",
+            "detail": "android:debuggable=true: it can be debugged and its memory read",
         }));
     }
     if app["allow_backup"].as_bool() == Some(true) {
         out.push(json!({
             "id": "allow_backup",
             "severity": "media",
-            "detail": "android:allowBackup=true: adb backup puede copiar sus datos",
+            "detail": "android:allowBackup=true: adb backup can copy its data",
         }));
     }
     if app["uses_cleartext_traffic"].as_bool() == Some(true) {
         out.push(json!({
             "id": "cleartext_traffic",
             "severity": "media",
-            "detail": "android:usesCleartextTraffic=true: se permite HTTP sin cifrar",
+            "detail": "android:usesCleartextTraffic=true: cleartext HTTP is allowed",
         }));
     }
     if app["test_only"].as_bool() == Some(true) {

@@ -568,7 +568,7 @@ pub struct GeminiRoute {
 /// MEASURED (2026-11-24, S21 Ultra): el language server de Antigravity pide
 /// las rutas Gemini **con barra** (`/v1internal/generateContent`) y nuestro
 /// shim sólo reconocía la forma con dos puntos ⇒ devolvía
-/// `404 {"error":"el shim no sirve la ruta /v1internal/"}` ⇒ el LS se
+/// `404 {"error":"the shim does not serve the path /v1internal/"}` ⇒ el LS se
 /// rendía y el core salía con **exit 135**.
 ///
 /// Normaliza:

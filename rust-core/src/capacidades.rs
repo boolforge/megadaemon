@@ -340,7 +340,7 @@ pub fn despachar(args: &Value) -> Value {
     if accion.is_empty() {
         return json!({
             "ok": false,
-            "error": "falta 'accion'",
+            "error": "'accion' is missing",
             "acciones": acciones(),
         });
     }
@@ -473,12 +473,12 @@ mod tests {
     fn el_contexto_se_construye_sin_red() {
         let r = despachar(&json!({
             "accion": "contexto.construir",
-            "texto": "lee el fichero",
+            "texto": "reads the file",
             "sistema": "eres un agente",
         }));
         assert_eq!(r["ok"], true, "{}", r);
         let prompt = r["prompt"].as_str().unwrap();
-        assert!(prompt.contains("lee el fichero"), "{prompt}");
+        assert!(prompt.contains("reads the file"), "{prompt}");
         assert!(prompt.contains("eres un agente"), "{prompt}");
     }
 
