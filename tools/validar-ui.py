@@ -256,6 +256,21 @@ def main() -> int:
             errores.append("el visor de logs no tiene el botón de descarga")
         pagina.screenshot(path=str(out / "07-logs.png"), full_page=True)
 
+        # -- 8b) La vista Agent: la cola de trabajos y el digest --------------
+        # MEASURED (2026-12-03): el agente lee y conserva las conversaciones
+        # y acepta trabajos por API.  Aqui se comprueba que la UI los pinta
+        # contra el DAEMON REAL (no contra un mock).
+        pagina.click("#tab-seccion-agente")
+        pagina.wait_for_timeout(1200)
+        pagina.click("#tab-agente")
+        pagina.wait_for_timeout(2500)
+        panel = pagina.eval_on_selector("#agente-trabajos", "e => (e.innerText || '').trim()")
+        if "pending" not in panel:
+            errores.append(f"el panel de trabajos no pinto la cola: {panel[:120]!r}")
+        if not pagina.locator("#agente-digest").count():
+            errores.append("falta el boton de digest en la vista Agent")
+        pagina.screenshot(path=str(out / "08-agente-trabajos.png"), full_page=True)
+
         # ── 9) escritorio ────────────────────────────────────────────────────
         pagina2 = ctx.new_page()
         pagina2.set_viewport_size({"width": 1280, "height": 900})
