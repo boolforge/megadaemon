@@ -1505,6 +1505,20 @@ fn handle_client(mut stream: TcpStream) {
     let method = parts.next().unwrap_or("GET");
     let raw_uri = parts.next().unwrap_or("/");
 
+    // The dashboard does not consume query parameters. Reject oversized
+    // unused values before decoding or dispatching them. This bounds parser
+    // work for crafted numeric query strings while preserving normal routes.
+    if method == "GET"
+        && raw_uri
+            .split_once('?')
+            .is_some_and(|(path, query)| {
+                path == "/api/v2/dashboard" && query.len() > 256
+            })
+    {
+        send_http_response(&mut stream, 414, "application/json", b"{\"error\":\"query_too_long\"}");
+        return;
+    }
+
     if method == "OPTIONS" {
         send_http_response(&mut stream, 200, "text/plain", b"OK");
         return;

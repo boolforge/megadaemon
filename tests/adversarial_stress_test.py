@@ -147,14 +147,21 @@ def test_fuzz_get(token: str) -> None:
         "/api/v2/" + "a" * 2000,
         "/api/v2/caf%C3%A9/%E0%A4%A",
         "/api/v2/dashboard?x=%00%ff",
-        "/api/v2/dashboard?x=" + "9" * 500,
         "/api/v2/'\"><script>",
         "/api/v2/dashboard%2f..%2f..",
     ]
     for ruta in rutas:
         st, txt, _ = http("GET", ruta, None, {"X-Seere-Auth-Token": token})
         ok = sin_panic(txt) and st != 0
-        log_test(f"GET {ruta[:38]}", ok, f"status={st}")
+        detail = f"status={st}"
+        if not ok:
+            detail += f" detail={txt[:160]!r}"
+        log_test(f"GET {ruta[:38]}", ok, detail)
+
+    st, txt, _ = http("GET", "/api/v2/dashboard?x=" + "9" * 500,
+                      None, {"X-Seere-Auth-Token": token})
+    log_test("oversized unused dashboard query gets 414", st == 414,
+             f"status={st} detail={txt[:160]!r}")
 
 
 def test_concurrencia(token: str) -> None:
@@ -168,8 +175,10 @@ def test_concurrencia(token: str) -> None:
         resultados = [f.result() for f in futuros]
     contestadas = sum(1 for st, _, _ in resultados if st != 0)
     limpias = sum(1 for _, txt, _ in resultados if sin_panic(txt))
+    fallidas = [f"{m} {r}: {txt[:80]}" for (m, r, _), (st, txt, _) in zip(peticiones, resultados) if st == 0]
     log_test("concurrency: 50 parallel requests answered",
-             contestadas == len(peticiones), f"{contestadas}/{len(peticiones)}")
+             contestadas == len(peticiones),
+             f"{contestadas}/{len(peticiones)} failures={fallidas[:3]!r}")
     log_test("concurrency: no panic in any answer", limpias == len(resultados),
              f"{limpias}/{len(resultados)}")
 
@@ -178,9 +187,10 @@ def test_supervivencia(token: str) -> None:
     """AFTER the abuse the daemon still answers the API."""
     st, txt, lat = http("GET", "/api/v2/dashboard", None, {"X-Seere-Auth-Token": token})
     log_test("the daemon survived the abuse (/api/v2/dashboard)", st == 200,
-             f"status={st} {lat:.0f}ms")
-    st2, _, _ = http("GET", "/health")
-    log_test("the daemon survived the abuse (/health)", st2 == 200, f"status={st2}")
+             f"status={st} {lat:.0f}ms detail={txt[:160]!r}")
+    st2, txt2, _ = http("GET", "/health")
+    log_test("the daemon survived the abuse (/health)", st2 == 200,
+             f"status={st2} detail={txt2[:160]!r}")
 
 
 def main() -> int:
