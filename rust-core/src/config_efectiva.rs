@@ -110,6 +110,13 @@ pub fn por_defecto() -> Value {
             "suelo_ram_kb": 262144,
             "suelo_disco_kb": 1048576
         },
+        "proveedores": {
+            // MEASURED (2026-12-03): this knob was documented but NOBODY
+            // read it: the timeout of the provider was a constant.  Now it
+            // is live and the engine can adjust it.
+            "timeout_s": 45,
+            "reintentos": 3
+        },
         "cuota": {
             "umbral_aviso_pct": 15,
             "umbral_ahorro_pct": 5,
@@ -123,6 +130,17 @@ pub fn por_defecto() -> Value {
             "voz_cooldown_s": 60,
             "voz_max_acciones_hora": 10,
             "voz_lease_s": 120
+        },
+        "delegacion": {
+            "ciclo_min": 30,
+            "presupuesto_diario_usd": 1.0,
+            "auto_aplicar": true
+        },
+        "auto_mejora": {
+            "activo": true,
+            "intervalo_min": 60,
+            "crear_config": true,
+            "max_cambios": 5
         },
         "cola": {
             "lease_s": 300,
@@ -384,6 +402,18 @@ pub fn escribir(cambios: &Value) -> Result<Value, String> {
     Ok(leer())
 }
 
+/// Lee un valor por ruta CON puntos (por ejemplo `cuota.presupuesto_diario_usd`).
+///
+/// MEDIDO (2026-12-03): `valor()` solo lee el primer nivel, asi que una ruta
+/// con puntos nunca se leia: este la parte.
+pub fn valor_dotted(ruta: &str) -> Option<Value> {
+    let mut cur = leer();
+    for p in ruta.split('.') {
+        cur = cur.get(p)?.clone();
+    }
+    Some(cur)
+}
+
 /// Lee un valor por ruta punteada.
 pub fn valor(ruta: &str) -> Option<Value> {
     leer().get(ruta).cloned()
@@ -548,6 +578,19 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
             "quota: the saving threshold({ah}) is greater than the warning one({aw})"
         ));
     }
+    // The knobs that the engine writes on its own must have a safe range.
+    for (ruta_p, min, max) in [
+        ("proveedores.timeout_s", 5u64, 600u64),
+        ("auto_mejora.intervalo_min", 5u64, 1440u64),
+        ("delegacion.ciclo_min", 1u64, 1440u64),
+        ("auto_mejora.max_cambios", 1u64, 50u64),
+    ] {
+        if let Some(v) = get(&cfg, ruta_p).and_then(|v| v.as_u64()) {
+            if v < min || v > max {
+                return Err(format!("{ruta_p} out of range ({min}..{max}): {v}"));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -566,6 +609,9 @@ mod tests {
             "energia",
             "cuota",
             "agente",
+            "delegacion",
+            "auto_mejora",
+            "proveedores",
             "cola",
             "drive",
             "re",

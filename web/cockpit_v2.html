@@ -463,6 +463,18 @@
 
       <div class="card">
         <div class="card__head">
+          <h2 class="card__title">What the system learned</h2>
+          <button class="btn btn--sm btn--ghost" id="btn-auto-config-refresh">Reload</button>
+          <button class="btn btn--sm btn--primary" id="btn-auto-config-run">Learn and apply</button>
+        </div>
+        <span class="small muted">the four sources: usage, experience, errors and research</span>
+        <div class="grid grid--stats mt-3" id="auto-config-fuentes"></div>
+        <div class="table-wrap mt-3" id="auto-config-propuestas"></div>
+        <div class="table-wrap mt-3" id="auto-config-cambios"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
           <h2 class="card__title">Spend per provider</h2>
           <span class="small muted">persistent ledger: calls, tokens and real cost</span>
         </div>
@@ -4370,6 +4382,64 @@ async function loadDelegacion() {
           "<td class='small muted'>" + esc(e.reason || "") + "</td></tr>";
       }).join("") + "</tbody></table></div>"
     : '<div class="empty"><div class="empty__title">No automatic changes yet</div><div class="empty__reason">The engine improves itself every 30 minutes; the changes it applies appear here.</div></div>';
+
+  // Lo que el sistema ha APRENDIDO y lo que PROPONE cambiar.
+  await loadAutoConfig();
+}
+
+
+/* MEASURED (2026-12-03): el motor aprende de CUATRO fuentes (uso, experiencia,
+   errores, investigacion) y CREA configuracion.  El jefe tiene que ver la
+   evidencia, lo que el sistema propone y lo que ya cambio. */
+async function loadAutoConfig() {
+  const d = await apiCall("/api/v2/auto-config", () => fetch("/api/v2/auto-config", { cache: "no-store", headers: authHeaders() }));
+  const ev = d.evidence || {};
+  const uso = ev.usage || {}, exp = ev.experience || {}, err = ev.error || {}, inv = ev.research || {};
+  const top = err.top_error || null;
+  $("#auto-config-fuentes").innerHTML = [
+    { l: "Usage", v: (uso.executions || 0) + " run(s), " + (uso.failed || 0) + " failed, $" + Number(uso.spend_today_usd || 0).toFixed(4) + " spent today" },
+    { l: "Experience", v: (exp.manual_changes || 0) + " manual change(s), " + (exp.edited_keys || 0) + " key(s) edited by hand (the engine never touches them)" },
+    { l: "Errors", v: top ? (top.error + " (" + top.times + "x)") : "no repeated error, " + (err.alerts || 0) + " alert(s)" },
+    { l: "Research", v: (inv.models || 0) + " models in the catalogue, " + (inv.free_models || 0) + " free, model in use: " + (inv.model_in_use || "none") }
+  ].map(function (s) {
+    return '<div class="stat"><div class="stat__label">' + esc(s.l) + '</div><div class="stat__value stat__value--sm">' + esc(s.v) + "</div></div>";
+  }).join("");
+
+  const props = d.proposals || [];
+  $("#auto-config-propuestas").innerHTML = props.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr><th>Key</th><th>New value</th><th>Why</th><th>Source</th></tr></thead><tbody>' +
+      props.map(function (p) {
+        return "<tr><td class='mono small'>" + esc(p.key) + "</td>" +
+          "<td class='mono small'>" + esc(String(p.value)) + "</td>" +
+          "<td class='small muted'>" + esc(p.reason || "") + "</td>" +
+          "<td><span class='chip'>" + esc(p.source || "") + "</span></td></tr>";
+      }).join("") + "</tbody></table></div>"
+    : '<div class="empty"><div class="empty__title">Nothing to propose</div><div class="empty__reason">Without evidence there is no proposal: the engine does not invent changes.</div></div>';
+
+  const cambios = d.changes || [];
+  $("#auto-config-cambios").innerHTML = cambios.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Key</th><th>Change</th><th>Why</th></tr></thead><tbody>' +
+      cambios.map(function (c) {
+        return "<tr><td class='small'>" + esc(c.when || "") + "</td>" +
+          "<td class='mono small'>" + esc(c.account || "") + "</td>" +
+          "<td class='small'>" + esc(c.action || "") + "</td>" +
+          "<td class='small muted'>" + esc(c.reason || "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+    : '<div class="empty"><div class="empty__title">The engine has not changed the configuration yet</div><div class="empty__reason">Press Learn and apply and the changes appear here with their reason.</div></div>';
+}
+
+async function autoConfigRun() {
+  const res = await apiCall("/api/v2/auto-config/run", () => fetch("/api/v2/auto-config/run", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: "{}"
+  }));
+  if (res && res.ok !== false) {
+    toast("ok", "The system learned", (res.applied || 0) + " configuration change(s) applied");
+  } else {
+    toast("warn", "The cycle did not run", (res && res.error) || "");
+  }
+  await loadAutoConfig();
 }
 
 /* MEASURED (2026-12-03): "quiero ver las keys y poder cambiar la
@@ -7108,6 +7178,8 @@ function bindEvents() {
   $("#btn-apply-adjustments").addEventListener("click", applyAdjustments);
   $("#btn-deleg-keys").addEventListener("click", delegacionComprobarKeys);
   $("#btn-deleg-auto").addEventListener("click", delegacionMejorarAhora);
+  $("#btn-auto-config-refresh").addEventListener("click", loadAutoConfig);
+  $("#btn-auto-config-run").addEventListener("click", autoConfigRun);
   $("#btn-alerts-check").addEventListener("click", function () { alertAction("check"); });
   $("#btn-re-refresh").addEventListener("click", loadRe);
   // Antigravity (motor agéntico del móvil)

@@ -148,6 +148,20 @@ pub const DEFAULT_MAX_TOKENS: u32 = 4_096;
 /// Timeout por defecto de UNA llamada a proveedor (segundos).
 pub const DEFAULT_PROVIDER_TIMEOUT_SECS: u64 = 45;
 
+/// The EFFECTIVE timeout of the providers (seconds).
+///
+/// MEASURED (2026-12-03): the timeout was a constant, so the knob
+/// `proveedores.timeout_s` (documented by the configuration engine) was
+/// decoration: the UI showed it and changing it did NOTHING.  Now it is read
+/// on every call: the engine can adjust it and the adjustment takes effect
+/// without restarting the daemon.
+pub fn timeout_efectivo() -> Duration {
+    Duration::from_secs(crate::config_efectiva::u64_de(
+        "proveedores.timeout_s",
+        DEFAULT_PROVIDER_TIMEOUT_SECS,
+    ))
+}
+
 /// Nº máximo de reintentos por proveedor (sólo 429/5xx/transporte/timeout).
 pub const MAX_RETRIES: u32 = 2;
 
@@ -1213,7 +1227,7 @@ impl<'a> ChatDeps<'a> {
             transport,
             quota_paused: crate::quota_guard::en_pausa,
             budget_permite: None,
-            timeout: Duration::from_secs(DEFAULT_PROVIDER_TIMEOUT_SECS),
+            timeout: timeout_efectivo(),
             retries: MAX_RETRIES,
             backoff_ms: 250,
             dormir: dormir_espera,
@@ -1284,6 +1298,35 @@ fn daily_budget_cell() -> &'static std::sync::Mutex<DailyBudgetState> {
     })
 }
 
+/// The EFFECTIVE cap of the daily budget (USD), with the guard in hand.
+///
+/// MEASURED (2026-12-03): the cap only came from the environment, so the knob
+/// `cuota.presupuesto_diario_usd` was decoration too: the UI showed it and
+/// changing it did nothing.  Now the configuration (which the environment
+/// can still override) is the cap and it is read on every call.
+fn limite_de(g: &mut DailyBudgetState) -> Option<f64> {
+    let cfg = crate::config_efectiva::f64_de("cuota.presupuesto_diario_usd", -1.0);
+    if cfg > 0.0 {
+        return Some(cfg);
+    }
+    if cfg == 0.0 {
+        // MEASURED (2026-12-03): a 0 in the configuration means NO cap (the
+        // user said so explicitly); the old value of the environment (0
+        // meant "no paid call at all") is only used if there is no knob.
+        return None;
+    }
+    g.limit_usd
+}
+
+/// The EFFECTIVE cap of the daily budget (USD) (`None` = no cap).
+pub fn limite_presupuesto() -> Option<f64> {
+    let mut g = daily_budget_cell()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    g.rollover_if_needed();
+    limite_de(&mut g)
+}
+
 /// Configura el límite de gasto diario en USD (`None` = sin límite).
 pub fn set_daily_budget_usd(limit: Option<f64>) {
     let mut g = daily_budget_cell()
@@ -1320,7 +1363,7 @@ pub fn daily_budget_permite(p: &ProviderEntry, _max_tokens: u32) -> bool {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     g.rollover_if_needed();
-    match g.limit_usd {
+    match limite_de(&mut g) {
         Some(cap) if cap <= 0.0 => false,
         Some(cap) => g.spend_usd < cap,
         None => true,
@@ -1500,10 +1543,11 @@ pub fn daily_budget_snapshot() -> Value {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     g.rollover_if_needed();
-    let remaining = g.limit_usd.map(|cap| (cap - g.spend_usd).max(0.0));
+    let cap = limite_de(&mut g);
+    let remaining = cap.map(|c| (c - g.spend_usd).max(0.0));
     json!({
         "day_epoch": g.day_epoch,
-        "limit_usd": g.limit_usd,
+        "limit_usd": limite_de(&mut g),
         "spend_usd": g.spend_usd,
         "remaining_usd": remaining,
         "tokens_total": g.tokens_total,
@@ -2313,7 +2357,7 @@ pub fn call_openai_http(
         body: payload,
     };
     let resp = transport
-        .post(&req, Duration::from_secs(DEFAULT_PROVIDER_TIMEOUT_SECS))
+        .post(&req, timeout_efectivo())
         .map_err(|e| e.redacted(api_key).to_string())?;
 
     if resp.status >= 400 {

@@ -60,6 +60,7 @@ pub mod argon2;
 pub mod automation;
 pub mod automation_bridge;
 pub mod automation_runtime;
+pub mod auto_config;
 pub mod autorreparacion;
 pub mod axml_parser;
 pub mod backup_ab;

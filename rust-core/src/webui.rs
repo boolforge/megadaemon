@@ -84,6 +84,8 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("POST", "/api/v2/delegation/config"),
         ("POST", "/api/v2/delegation/auto"),
         ("POST", "/api/v2/delegation/keys"),
+        ("GET", "/api/v2/auto-config"),
+        ("POST", "/api/v2/auto-config/run"),
         ("GET", "/api/v2/alerts"),
         ("GET", "/api/v2/re"),
         ("GET", "/api/v2/agentic"),
@@ -200,6 +202,8 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("POST", "/api/v2/delegation/config", t("routes.post.api.v2.delegation.config")),
         ("POST", "/api/v2/delegation/auto", t("routes.post.api.v2.delegation.auto")),
         ("POST", "/api/v2/delegation/keys", t("routes.post.api.v2.delegation.keys")),
+        ("GET", "/api/v2/auto-config", t("routes.get.api.v2.auto-config")),
+        ("POST", "/api/v2/auto-config/run", t("routes.post.api.v2.auto-config.run")),
         ("GET", "/api/v2/alerts", t("routes.get.api.v2.alerts")),
         ("GET", "/api/v2/re", t("routes.get.api.v2.re")),
         ("GET", "/api/v2/agentic", t("routes.get.api.v2.agentic")),
@@ -2244,7 +2248,7 @@ pub fn diario_de_automejora() -> Value {
 }
 
 /// Appends an entry to the journal (the last 50 are kept).
-fn anotar_cambio(cuenta: &str, accion: &str, motivo: &str, origen: &str) {
+pub(crate) fn anotar_cambio(cuenta: &str, accion: &str, motivo: &str, origen: &str) {
     let ruta = ruta_diario();
     let mut entradas = diario_de_automejora()
         .get("entries")
@@ -2456,6 +2460,20 @@ pub fn ciclo_automejora() -> Value {
         "state_path": delegate_state_path().to_string_lossy(),
     })
 }
+/// What the system has learned (the four sources) and what it proposes.
+///
+/// MEASURED (2026-12-03): the boss asked to see EVERYTHING: the evidence
+/// (usage, experience, errors, research), the changes that the engine
+/// proposes and the ones it already applied.
+pub fn auto_config() -> Value {
+    crate::auto_config::informe()
+}
+
+/// Runs the learning cycle that creates configuration now.
+pub fn auto_config_run() -> Value {
+    crate::auto_config::aplicar()
+}
+
 /// Applies the adjustments proposed by the delegation engine.
 ///
 /// All or nothing: if one adjustment is not valid, none is applied (`DelegateEngine::apply_adjustments`
@@ -5788,12 +5806,40 @@ pub fn config_apply(body: &Value) -> Value {
         return json!({"ok": false, "error": e});
     }
     match crate::config_efectiva::escribir(&cambios) {
-        Ok(cfg) => json!({
-            "ok": true,
-            "aplicado": cambios,
-            "efectiva": cfg,
-            "aviso": "the changes are applied on the fly; MegaDaemon must be restarted for the startup settings",
-        }),
+        Ok(cfg) => {
+            // MEASURED (2026-12-03): a key that the USER changes is a
+            // DECISION: the engine that creates configurations must not
+            // touch it.  It is written down in the journal as a manual
+            // change, so the difference between the user and the engine is
+            // explicit and not guessed.
+            let mut tocadas: Vec<(String, Value)> = Vec::new();
+            if let Some(o) = cambios.as_object() {
+                for (k, v) in o {
+                    match v {
+                        Value::Object(m) => {
+                            for (k2, v2) in m {
+                                tocadas.push((format!("{k}.{k2}"), v2.clone()));
+                            }
+                        }
+                        _ => tocadas.push((k.clone(), v.clone())),
+                    }
+                }
+            }
+            for (clave, valor) in tocadas {
+                anotar_cambio(
+                    &clave,
+                    &format!("manual: {}", valor),
+                    "changed by hand by the user: the engine does not touch this key",
+                    "manual",
+                );
+            }
+            json!({
+                "ok": true,
+                "aplicado": cambios,
+                "efectiva": cfg,
+                "aviso": "the changes are applied on the fly; MegaDaemon must be restarted for the startup settings",
+            })
+        }
         Err(e) => json!({"ok": false, "error": e}),
     }
 }
@@ -6399,6 +6445,7 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("GET", "/api/v2/tasks") => task_board(),
             ("GET", "/api/v2/llm") => llm_catalog(),
             ("GET", "/api/v2/delegation") => delegation(),
+            ("GET", "/api/v2/auto-config") => auto_config(),
             ("GET", "/api/v2/alerts") => alerts_view(),
             ("GET", "/api/v2/re") => re_apps(),
             ("GET", "/api/v2/agentic") => agentic_loop_status(),
@@ -6549,6 +6596,7 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("POST", "/api/v2/delegation/config") => config_delegacion(&b),
             ("POST", "/api/v2/delegation/auto") => ciclo_automejora(),
             ("POST", "/api/v2/delegation/keys") => crate::providers::info_de_claves(),
+            ("POST", "/api/v2/auto-config/run") => auto_config_run(),
             ("POST", "/api/v2/share/put") => share_put(&s("path"), &s("data_b64"), &s("sha256")),
             ("POST", "/api/v2/share/chunk") => share_put_chunk(
                 &s("path"),

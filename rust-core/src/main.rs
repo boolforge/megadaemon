@@ -486,6 +486,7 @@ fn main() {
                             // El primer ciclo espera un poco: deja que el
                             // daemon levante y se despliegue el motor.
                             std::thread::sleep(std::time::Duration::from_secs(60));
+                            let mut ultima_config: u64 = 0;
                             loop {
                                 let r = megadaemon_core::webui::ciclo_automejora();
                                 let n = r
@@ -495,7 +496,39 @@ fn main() {
                                 if n > 0 {
                                     eprintln!("delegacion: {n} ajuste(s) aplicado(s) por el ciclo automatico");
                                 }
-                                std::thread::sleep(std::time::Duration::from_secs(min * 60));
+                                // MEASURED (2026-12-03): el motor tambien CREA
+                                // configuracion: aprende del uso, de la
+                                // experiencia del jefe, de los errores y de
+                                // la investigacion (el catalogo vivo).  Su
+                                // ritmo es SUYO (auto_mejora.intervalo_min),
+                                // no el del ciclo de delegacion.
+                                let ahora = std::time::SystemTime::now()
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .map(|d| d.as_secs())
+                                    .unwrap_or(0);
+                                let cada = megadaemon_core::config_efectiva::u64_de(
+                                    "auto_mejora.intervalo_min",
+                                    60,
+                                )
+                                .max(5);
+                                if ahora.saturating_sub(ultima_config) >= cada * 60 {
+                                    ultima_config = ahora;
+                                    let c = megadaemon_core::auto_config::aplicar();
+                                    let k = c.get("applied").and_then(|v| v.as_u64()).unwrap_or(0);
+                                    if k > 0 {
+                                        eprintln!(
+                                            "auto-mejora: {k} configuracion(es) creada(s) por el ciclo automatico"
+                                        );
+                                    }
+                                }
+                                // El intervalo del ciclo de delegacion se
+                                // relee en cada vuelta: el knob es vivo.
+                                let paso = megadaemon_core::config_efectiva::u64_de(
+                                    "delegacion.ciclo_min",
+                                    30,
+                                )
+                                .max(1);
+                                std::thread::sleep(std::time::Duration::from_secs(paso * 60));
                             }
                         })
                         .map_err(|e| eprintln!("delegacion: no se pudo arrancar el ciclo: {e}"));

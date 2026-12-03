@@ -50,6 +50,8 @@
   "routes.post.api.v2.delegation.apply": "Applies the adjustments proposed by the delegation engine (all or nothing) and persists them.",
   "routes.post.api.v2.delegation.config": "Changes one knob of the delegation configuration (enabled, priority, daily budget, capabilities, notes) and persists it.",
   "routes.post.api.v2.delegation.auto": "Runs the improvement cycle of the delegation engine now and returns the journal of what it changed.",
+  "routes.get.api.v2.auto-config": "What the system has learned: the evidence of the four sources (usage, experience, errors, research) and the configuration changes it proposes.",
+  "routes.post.api.v2.auto-config.run": "Runs the learning cycle now: the system applies the configuration it proposes (the keys that the user edited by hand are never touched).",
   "routes.post.api.v2.delegation.keys": "The report of the keys of the providers vault: the mode, the mask and the fingerprint (never the key).",
   "routes.post.api.v2.diagnostico": "Publishes the node diagnostic to Drive (accion=publicar, confirmar=bool): the root reads it from the sandbox without ADB.",
   "routes.post.api.v2.instrumentacion": "Applies, plans or restores the Antigravity instrumentation (accion=aplicar|plan|restore, confirmar=bool).",
