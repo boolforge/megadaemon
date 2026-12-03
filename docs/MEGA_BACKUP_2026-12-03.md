@@ -10,7 +10,7 @@
 - Snapshot de origen: `e5d39bb8` en `ci/cancel-stale-pr-builds`, tras integrar localmente la rama de continuidad y `fix/http-dashboard-query-crash`.
 - El cliente de subida usó carga reanudable en streaming; no usó OpenRouter.
 
-El código y esta documentación posteriores al snapshot se acompañan de un bundle Git incremental que se subirá a la misma carpeta antes de cerrar esta tarea.
+El código y esta documentación posteriores al snapshot se acompañan de `MEGADAEMON_POST_BACKUP_UPDATE.bundle` en la misma carpeta. ID de Drive `1bSh4YmxX_RDF2rSMTVsfKQ6m0akWKI6p`, tamaño `2948` bytes, SHA-256 `e4eeae3597afd454ff43bff45711665a0b192de2fd3693c0720e6e61b03e3f99`; la subida reanudable verificó MD5 y tamaño remoto.
 
 ## Consolidación y CI
 
@@ -22,4 +22,4 @@ El código y esta documentación posteriores al snapshot se acompañan de un bun
 
 ## Cierre remoto
 
-Al cerrar este parte, registrar aquí el SHA resultante de `main`, el enlace del run CI disparado por el push y la verificación final de la carpeta de Drive. Si el push o el CI falla, conservar el error exacto y el commit local para reintentar sin rehacer el backup.
+`main` se publicó en GitHub como `77303fc927acd3a2a77ca88335d6704f32c6ea64`. Push CI #47133111952 está en curso: [ver GitHub Actions](https://github.com/boolforge/megadaemon/actions/runs/47133111952). El código actualizado rechaza `%00` antes del parser y el test adversarial sigue siendo el gate de aceptación; hasta que el run termine verde, el arreglo queda publicado pero sin verificación CI final.
