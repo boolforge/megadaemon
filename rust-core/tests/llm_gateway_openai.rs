@@ -51,6 +51,7 @@ fn la_respuesta_tiene_exactamente_la_forma_openai() {
     let d = deps(&v, &t);
     let body = json!({
         "model": "megadaemon",
+        "include_trace": true,
         "messages": [{"role": "user", "content": "ping"}]
     });
     let r = chat_completions_with(&body, &d).expect("el gateway debe responder");
@@ -99,13 +100,11 @@ fn la_forma_openai_se_conserva_aunque_el_proveedor_falle() {
     // seguir siendo OpenAI-compatible (no un 500 opaco).
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 500, r#"{"error":{"message":"boom"}}"#);
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let d = deps(&v, &t);
     let body = json!({
         "model": "megadaemon",
+        "include_trace": true,
         "messages": [{"role": "user", "content": "ping"}]
     });
     let r = chat_completions_with(&body, &d).expect("el gateway debe responder");
@@ -125,6 +124,7 @@ fn acepta_system_user_assistant() {
     let d = deps(&v, &t);
     let body = json!({
         "model": "megadaemon",
+        "include_trace": true,
         "messages": [
             {"role": "system", "content": "eres un agente"},
             {"role": "user", "content": "hola"},
@@ -140,13 +140,56 @@ fn acepta_system_user_assistant() {
         .cuerpo_enviado("https://p1.test/v1")
         .expect("no se envió la petición");
     let mensajes = enviado["messages"].as_array().unwrap();
+    // MEASURED 2026-11-28 (CI run 46106444833): este test llevaba **meses** sin
+    // ejecutarse (la suite no compilaba) y afirmaba un comportamiento que v16
+    // cambió a propósito: el assistant se pegaba al prompt del usuario ("el
+    // modelo recibía su propia respuesta anterior como si la hubiera dicho el
+    // usuario").  El defecto real era otro: el historial del assistant se
+    // **perdía** (el proveedor recibía sólo `[system, user_text]`).
+    // Ahora la conversación va entera y con su rol (como en la ruta Gemini).
+    assert_eq!(mensajes.len(), 4, "los cuatro turnos van al proveedor");
     assert_eq!(mensajes[0]["role"], "system");
     assert_eq!(mensajes[0]["content"], "eres un agente");
     assert_eq!(mensajes[1]["role"], "user");
-    let prompt = mensajes[1]["content"].as_str().unwrap();
-    assert!(prompt.contains("hola"), "prompt: {}", prompt);
-    assert!(prompt.contains("buenas"), "prompt: {}", prompt);
-    assert!(prompt.contains("continua"), "prompt: {}", prompt);
+    assert_eq!(mensajes[1]["content"], "hola");
+    assert_eq!(mensajes[2]["role"], "assistant");
+    assert_eq!(mensajes[2]["content"], "buenas");
+    assert_eq!(mensajes[3]["role"], "user");
+    assert_eq!(mensajes[3]["content"], "continua");
+}
+
+#[test]
+fn continua_historial_y_tools_openai_tras_una_llamada() {
+    let (v, t) = vault_2();
+    let d = deps(&v, &t);
+    let body = json!({
+        "model": "megadaemon",
+        "messages": [
+            {"role": "user", "content": "lee README"},
+            {"role": "assistant", "content": null, "tool_calls": [{
+                "id": "call_readme", "type": "function", "function": {
+                    "name": "view_file", "arguments": "{\"path\":\"README.md\"}"
+                }
+            }]},
+            {"role": "tool", "tool_call_id": "call_readme", "content": "# MegaDaemon"},
+            {"role": "user", "content": "resume"}
+        ],
+        "tools": [{"type": "function", "function": {
+            "name": "view_file", "description": "Read a workspace file",
+            "parameters": {"type": "object", "properties": {"path": {"type": "string"}}}
+        }}]
+    });
+    chat_completions_with(&body, &d).expect("el historial de herramientas debe aceptarse");
+
+    let sent = t.cuerpo_enviado("https://p1.test/v1").expect("no se envió petición");
+    let messages = sent["messages"].as_array().unwrap();
+    assert_eq!(messages[2]["role"], "assistant");
+    assert!(messages[2]["content"].is_null());
+    assert_eq!(messages[2]["tool_calls"][0]["id"], "call_readme");
+    assert_eq!(messages[3]["role"], "tool");
+    assert_eq!(messages[3]["tool_call_id"], "call_readme");
+    assert_eq!(messages[3]["content"], "# MegaDaemon");
+    assert_eq!(sent["tools"][0]["function"]["name"], "view_file");
 }
 
 #[test]
@@ -221,7 +264,8 @@ fn model_megadaemon_no_ata_la_peticion_a_un_proveedor() {
         let d = deps(&v, &t);
         let body = json!({
             "model": alias,
-            "messages": [{"role": "user", "content": "ping"}]
+            "include_trace": true,
+        "messages": [{"role": "user", "content": "ping"}]
         });
         let r = chat_completions_with(&body, &d).expect("no debe fallar");
         // La respuesta dice el modelo REAL que contestó (el del router), y
@@ -245,6 +289,7 @@ fn un_modelo_concreto_si_se_pide_ese_proveedor() {
     let d = deps(&v, &t);
     let body = json!({
         "model": "p2",
+        "include_trace": true,
         "messages": [{"role": "user", "content": "ping"}]
     });
     let r = chat_completions_with(&body, &d).expect("no debe fallar");
@@ -285,10 +330,7 @@ fn ninguna_credencial_sale_por_la_respuesta() {
         401,
         r#"{"error":{"message":"Invalid API key: sk-EXAMPLE-NO-ES-UNA-KEY-0000 (rejected)"}}"#,
     );
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let d = deps(&v, &t);
     let body = json!({
         "model": "megadaemon",
@@ -339,7 +381,11 @@ fn las_rutas_gemini_son_las_del_language_server() {
         gemini_route("/v1internal:generateContent").unwrap().model,
         ""
     );
-    assert!(gemini_route("/v1internal:streamGenerateContent").unwrap().stream);
+    assert!(
+        gemini_route("/v1internal:streamGenerateContent")
+            .unwrap()
+            .stream
+    );
     assert_eq!(
         gemini_route("/v1beta/models/megadaemon:generateContent")
             .unwrap()
@@ -359,13 +405,12 @@ fn el_gateway_no_devuelve_el_razonamiento_si_no_hay_que_ello() {
         200,
         r#"{"choices":[{"index":0,"message":{"role":"assistant","content":"final","reasoning_content":"pensamiento interno"},"finish_reason":"stop"}],"usage":{"total_tokens":3}}"#,
     );
-    let v = vault(
-        vec![prov("p1", "https://p1.test/v1", "m1", "free")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "free")], "p1");
     let d = deps(&v, &t);
     let body = json!({
         "model": "megadaemon",
+        "include_trace": true,
+        "include_reasoning": true,
         "messages": [{"role": "user", "content": "ping"}]
     });
     let r = chat_completions_with(&body, &d).expect("no debe fallar");
@@ -373,5 +418,21 @@ fn el_gateway_no_devuelve_el_razonamiento_si_no_hay_que_ello() {
     assert_eq!(
         r["choices"][0]["message"]["reasoning_content"],
         "pensamiento interno"
+    );
+
+    // Y si el cliente NO lo pide, el razonamiento no sale (MEASURED
+    // 2026-11-28: antes se filtraba el CoT del proveedor al cliente).
+    let body_sin = json!({
+        "model": "megadaemon",
+        "messages": [{"role": "user", "content": "ping"}]
+    });
+    let r2 = chat_completions_with(&body_sin, &d).expect("no debe fallar");
+    assert_eq!(r2["choices"][0]["message"]["content"], "final");
+    assert!(
+        r2["choices"][0]["message"]
+            .get("reasoning_content")
+            .is_none(),
+        "sin pedirlo, el razonamiento no se filtra: {:?}",
+        r2["choices"][0]["message"]
     );
 }

@@ -23,7 +23,7 @@
 //!     * [`crate::api_key::ApiKeyConfig::generate_and_store`] — acuñar la API key;
 //!     * [`crate::cockpit_server::EMBEDDED_TEMPLATE`] — plantilla web.
 //!
-//! MEDIDO (2026-11-23, S21 Ultra): las 4 causas por las que el móvil se
+//! MEASURED (2026-11-23, S21 Ultra): las 4 causas por las que el móvil se
 //! quedaba sin daemon eran, en orden de frecuencia:
 //!   1. el binario vivía en `/data/local/tmp` (volátil) y el reinicio lo
 //!      borraba ⇒ el supervisor entraba en bucle;
@@ -40,7 +40,7 @@ use std::path::Path;
 
 /// Prefijo **persistente** de la instalación en Android.
 ///
-/// MEDIDO (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
+/// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
 /// el binario y el estado NO pueden vivir ahí.  `/data/adb` sobrevive a los
 /// reinicios y es el directorio que usa Magisk.
 pub const PREFIJO_PERSISTENTE: &str = "/data/adb/megadaemon";
@@ -280,6 +280,20 @@ pub struct Config {
     pub ruta_supervisor: String,
     /// Ruta del keeper.
     pub ruta_keeper: String,
+    /// Directorio de los scripts de Magisk (`service.d`).
+    ///
+    /// MEASURED (2026-11-28): Magisk ejecuta **TODO** lo ejecutable de
+    /// `service.d` ⇒ una copia `.bak*` de un script es un SEGUNDO
+    /// servicio (y de ahí el "pastel" de procesos).
+    pub service_d: String,
+    /// Ruta del script del túnel (`98-cloudflared.sh`).
+    pub ruta_cloudflared: String,
+    /// Ruta del watchdog del túnel (`tunnel-watchdog.sh`).
+    pub ruta_watchdog: String,
+    /// Ruta del puente ADB (`91-adb-tcp.sh`).
+    pub ruta_adb_tcp: String,
+    /// Puerto del cockpit (el que sirve `/health`).
+    pub puerto: u16,
     /// ¿Estamos en Android?  (en un PC no se tocan `/data/adb`).
     pub android: bool,
 }
@@ -294,12 +308,30 @@ impl Config {
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| PREFIJO_PERSISTENTE.to_string());
         let state_dir = crate::cockpit_server::state_dir();
+        // Las rutas del stack: **una sola fuente de verdad** (las usa el
+        // motor de autorreparacion, que no repite ninguna).
+        let service_d = std::path::Path::new(RUTA_SUPERVISOR)
+            .parent()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "/data/adb/service.d".to_string());
+        let ruta_cloudflared = format!("{service_d}/98-cloudflared.sh");
+        let ruta_adb_tcp = format!("{service_d}/91-adb-tcp.sh");
+        let ruta_watchdog = format!("{prefijo}/tunnel-watchdog.sh");
+        let puerto = std::env::var("MEGADAEMON_COCKPIT_PORT")
+            .ok()
+            .and_then(|s| s.trim().parse::<u16>().ok())
+            .unwrap_or(9090);
         Config {
             prefijo,
             prefijo_legacy: PREFIJO_LEGACY.to_string(),
             state_dir,
             ruta_supervisor: RUTA_SUPERVISOR.to_string(),
             ruta_keeper: RUTA_KEEPER.to_string(),
+            service_d,
+            ruta_cloudflared,
+            ruta_watchdog,
+            ruta_adb_tcp,
+            puerto,
             android,
         }
     }
@@ -570,7 +602,7 @@ pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
 ///
 /// Es IDEMPOTENTE: se puede repetir mil veces; sólo toca lo que está roto.
 pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
-    let antes = verificar(env, cfg);
+    let _antes = verificar(env, cfg);
     let mut v: Vec<Eslabon> = Vec::new();
     let mut reparado = false;
 
@@ -674,7 +706,10 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
         };
         match origen {
             Some(o) => {
-                match env.leer(&o).and_then(|c| env.escribir(&bin, &c, 0o755).ok()) {
+                match env
+                    .leer(&o)
+                    .and_then(|c| env.escribir(&bin, &c, 0o755).ok())
+                {
                     Some(_) => {
                         reparado = true;
                         v.push(Eslabon::nuevo(
@@ -715,7 +750,10 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
                 false,
             ));
         } else {
-            match env.leer(&legacy).and_then(|c| env.escribir(&bin, &c, 0o755).ok()) {
+            match env
+                .leer(&legacy)
+                .and_then(|c| env.escribir(&bin, &c, 0o755).ok())
+            {
                 Some(_) => {
                     reparado = true;
                     v.push(Eslabon::nuevo(
@@ -747,7 +785,11 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
 
     // --- 4) supervisor y keeper ----------------------------------------
     for (nombre, ruta, cuerpo) in [
-        ("supervisor", &cfg.ruta_supervisor, crate::supervisor::WATCHDOG_SH),
+        (
+            "supervisor",
+            &cfg.ruta_supervisor,
+            crate::supervisor::WATCHDOG_SH,
+        ),
         ("keeper", &cfg.ruta_keeper, crate::supervisor::KEEPER_SH),
     ] {
         match env.leer(ruta) {
@@ -878,11 +920,7 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
             false,
         ));
     } else {
-        match env.escribir(
-            &ruta_tpl,
-            crate::cockpit_server::EMBEDDED_TEMPLATE,
-            0o644,
-        ) {
+        match env.escribir(&ruta_tpl, crate::cockpit_server::EMBEDDED_TEMPLATE, 0o644) {
             Ok(_) => {
                 reparado = true;
                 v.push(Eslabon::nuevo(
@@ -903,7 +941,10 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
         }
     }
 
-    Veredicto { eslabones: v, reparado }
+    Veredicto {
+        eslabones: v,
+        reparado,
+    }
 }
 
 /// Diagnostica (sin tocar nada).
@@ -923,7 +964,9 @@ pub fn reparar_ahora() -> Veredicto {
 
 /// CLI: `megadaemon-core reparar [--diagnostico] [--json]`.
 pub fn run_cli(args: &[String]) -> i32 {
-    let solo = args.iter().any(|a| a == "--diagnostico" || a == "diagnostico");
+    let solo = args
+        .iter()
+        .any(|a| a == "--diagnostico" || a == "diagnostico");
     let json = args.iter().any(|a| a == "--json");
     let v = if solo {
         diagnosticar()
@@ -970,7 +1013,9 @@ mod tests {
             self
         }
         fn con_fichero(self, r: &str, c: &str, m: u32) -> Fake {
-            self.ficheros.borrow_mut().insert(r.to_string(), c.to_string());
+            self.ficheros
+                .borrow_mut()
+                .insert(r.to_string(), c.to_string());
             self.modos.borrow_mut().insert(r.to_string(), m);
             self
         }
@@ -1029,6 +1074,11 @@ mod tests {
             state_dir: "/data/adb/megadaemon/state".to_string(),
             ruta_supervisor: "/data/adb/service.d/99-megadaemon.sh".to_string(),
             ruta_keeper: "/data/adb/service.d/97-megadaemon-keeper.sh".to_string(),
+            service_d: "/data/adb/service.d".to_string(),
+            ruta_cloudflared: "/data/adb/service.d/98-cloudflared.sh".to_string(),
+            ruta_watchdog: "/data/adb/megadaemon/tunnel-watchdog.sh".to_string(),
+            ruta_adb_tcp: "/data/adb/service.d/91-adb-tcp.sh".to_string(),
+            puerto: 9090,
             android: true,
         }
     }
@@ -1037,11 +1087,7 @@ mod tests {
         Fake::nuevo()
             .con_dir("/data/adb/megadaemon")
             .con_dir("/data/adb/megadaemon/state")
-            .con_fichero(
-                "/data/adb/megadaemon/megadaemon-core",
-                "ELF",
-                0o755,
-            )
+            .con_fichero("/data/adb/megadaemon/megadaemon-core", "ELF", 0o755)
             .con_fichero(
                 "/data/adb/service.d/99-megadaemon.sh",
                 crate::supervisor::WATCHDOG_SH,
@@ -1073,7 +1119,10 @@ mod tests {
     fn un_entorno_sano_no_necesita_reparacion() {
         let e = entorno_sano();
         let v = verificar(&e, &cfg_de_prueba());
-        assert!(!v.iter().any(|x| x.bloquea), "no debe haber eslabones bloqueantes");
+        assert!(
+            !v.iter().any(|x| x.bloquea),
+            "no debe haber eslabones bloqueantes"
+        );
         assert!(v.iter().all(|x| x.estado == Estado::Ok));
     }
 
@@ -1095,7 +1144,7 @@ mod tests {
 
     #[test]
     fn el_binario_se_migra_desde_la_ruta_volatil() {
-        // MEDIDO (2026-11-23): el bug que tumbaba el movil era el binario en
+        // MEASURED (2026-11-23): el bug que tumbaba el movil era el binario en
         // /data/local/tmp (volatil) => el reinicio lo borraba.
         let e = Fake::nuevo()
             .con_dir("/data/local/tmp/megadaemon")
@@ -1105,7 +1154,10 @@ mod tests {
         let cfg = cfg_de_prueba();
         let v = verificar(&e, &cfg);
         let bin = v.iter().find(|x| x.nombre == "binario").unwrap();
-        assert!(bin.bloquea, "sin binario en el prefijo persistente no arranca");
+        assert!(
+            bin.bloquea,
+            "sin binario en el prefijo persistente no arranca"
+        );
         let r = reparar(&e, &cfg);
         let bin = r.eslabones.iter().find(|x| x.nombre == "binario").unwrap();
         assert_eq!(bin.estado, Estado::Reparado);
@@ -1126,12 +1178,17 @@ mod tests {
     #[test]
     fn el_supervisor_roto_se_reinstala() {
         let mut e = entorno_sano();
-        e.ficheros
-            .borrow_mut()
-            .insert("/data/adb/service.d/99-megadaemon.sh".to_string(), "viejo".to_string());
+        e.ficheros.borrow_mut().insert(
+            "/data/adb/service.d/99-megadaemon.sh".to_string(),
+            "viejo".to_string(),
+        );
         let cfg = cfg_de_prueba();
         let r = reparar(&e, &cfg);
-        let s = r.eslabones.iter().find(|x| x.nombre == "supervisor").unwrap();
+        let s = r
+            .eslabones
+            .iter()
+            .find(|x| x.nombre == "supervisor")
+            .unwrap();
         assert_eq!(s.estado, Estado::Reparado);
         assert_eq!(
             e.leer("/data/adb/service.d/99-megadaemon.sh").unwrap(),

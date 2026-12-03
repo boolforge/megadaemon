@@ -86,7 +86,7 @@ use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Constantes del protocolo
@@ -1110,9 +1110,7 @@ impl LocalDaemon {
         let mut d = LocalDaemon::default();
         // La API key se queda en el nodo: sólo se usa para llamar al
         // daemon local (que además exime al loopback).
-        if let Ok(text) =
-            std::fs::read_to_string(Path::new(state_dir).join("megadaemon_api.key"))
-        {
+        if let Ok(text) = std::fs::read_to_string(Path::new(state_dir).join("megadaemon_api.key")) {
             let k = text.trim().to_string();
             if !k.is_empty() {
                 d.api_key = Some(k);
@@ -1125,7 +1123,12 @@ impl LocalDaemon {
     ///
     /// `path` debe ser una ruta **relativa** (empieza por `/`): el host es
     /// siempre el del daemon local, así que un peer no puede hacer SSRF.
-    pub fn forward(&self, method: &str, path: &str, body: Option<&str>) -> Result<HttpReply, String> {
+    pub fn forward(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&str>,
+    ) -> Result<HttpReply, String> {
         if !path.starts_with('/') || path.contains("://") || path.contains('\n') {
             return Err("ruta inválida en md.request".into());
         }
@@ -1372,7 +1375,10 @@ impl TlsMaterial {
         }
         std::fs::write(&cert_path, crate::selfsigned_cert::to_pem(&cert.der))?;
         set_file_private(&cert_path)?;
-        std::fs::write(&key_path, crate::selfsigned_cert::key_to_pem(&cert.key_pkcs8))?;
+        std::fs::write(
+            &key_path,
+            crate::selfsigned_cert::key_to_pem(&cert.key_pkcs8),
+        )?;
         set_file_private(&key_path)?;
         Ok(TlsMaterial {
             cert_der: cert.der,
@@ -1484,7 +1490,9 @@ impl TlsMaterial {
         });
         // TLS mutuo: también mandamos nuestro certificado, para que el par
         // (que en este rol es el servidor TLS) pueda pinnearlo.
-        let certs = vec![rustls::pki_types::CertificateDer::from(self.cert_der.clone())];
+        let certs = vec![rustls::pki_types::CertificateDer::from(
+            self.cert_der.clone(),
+        )];
         let key = rustls::pki_types::PrivateKeyDer::Pkcs8(
             rustls::pki_types::PrivatePkcs8KeyDer::from(self.key_pkcs8.clone()),
         );
@@ -1581,7 +1589,10 @@ enum Secure {
 ///
 /// El socket tiene timeout de lectura: si el peer no contesta, el error es
 /// de tiempo, no un cuelgue.
-fn complete_tls_io(conn: &mut rustls::ClientConnection, stream: &mut TcpStream) -> Result<(), String> {
+fn complete_tls_io(
+    conn: &mut rustls::ClientConnection,
+    stream: &mut TcpStream,
+) -> Result<(), String> {
     tls_io_result(conn.complete_io(stream))
 }
 
@@ -1724,10 +1735,10 @@ impl Session {
             .write_all(&framing.encode(&local.to_identity_packet().to_bytes()))
             .map_err(|e| format!("no se pudo enviar la identidad cifrada: {e}"))?;
         let peer_raw = read_packet(&mut secure, &mut decoder)?;
-        let peer_pkt =
-            Packet::from_slice(&peer_raw).ok_or("la identidad cifrada del peer no es un paquete")?;
-        let peer = Identity::from_packet(&peer_pkt)
-            .ok_or("la identidad cifrada del peer no es válida")?;
+        let peer_pkt = Packet::from_slice(&peer_raw)
+            .ok_or("la identidad cifrada del peer no es un paquete")?;
+        let peer =
+            Identity::from_packet(&peer_pkt).ok_or("la identidad cifrada del peer no es válida")?;
         let trusted = peers.is_trusted(&peer.device_id);
         check_pin(peers, &peer.device_id, peer_cert_fingerprint.as_deref())?;
 
@@ -1808,10 +1819,10 @@ impl Session {
             .write_all(&framing.encode(&local.to_identity_packet().to_bytes()))
             .map_err(|e| format!("no se pudo enviar la identidad cifrada: {e}"))?;
         let peer_raw = read_packet(&mut secure, &mut decoder)?;
-        let peer_pkt =
-            Packet::from_slice(&peer_raw).ok_or("la identidad cifrada del peer no es un paquete")?;
-        let peer = Identity::from_packet(&peer_pkt)
-            .ok_or("la identidad cifrada del peer no es válida")?;
+        let peer_pkt = Packet::from_slice(&peer_raw)
+            .ok_or("la identidad cifrada del peer no es un paquete")?;
+        let peer =
+            Identity::from_packet(&peer_pkt).ok_or("la identidad cifrada del peer no es válida")?;
         let trusted = peers.is_trusted(&peer.device_id);
         check_pin(peers, &peer.device_id, peer_cert_fingerprint.as_deref())?;
 
@@ -1966,11 +1977,7 @@ impl Session {
 /// Es la comprobación **simétrica** del emparejado: en el rol de cliente
 /// TLS el verificador de rustls ya la hizo, pero en el rol de servidor TLS
 /// (el que inició la conexión) no había verificación: aquí se cierra.
-fn check_pin(
-    peers: &PeerStore,
-    peer_id: &str,
-    presented: Option<&str>,
-) -> Result<(), String> {
+fn check_pin(peers: &PeerStore, peer_id: &str, presented: Option<&str>) -> Result<(), String> {
     let Some(expected) = peers.fingerprint(peer_id) else {
         return Ok(());
     };
@@ -1988,7 +1995,7 @@ fn read_packet(secure: &mut Secure, decoder: &mut FrameDecoder) -> Result<Vec<u8
     loop {
         let n = match secure.read(&mut buf) {
             Ok(n) => n,
-            // MEDIDO el 2026-11-21 (test `dos_nodos_hacen_ping_por_el_canal_
+            // MEASURED el 2026-11-21 (test `dos_nodos_hacen_ping_por_el_canal_
             // cifrado`): con un timeout de lectura configurado, Rust devuelve
             // `WouldBlock` (os error 11) cuando todavia no han llegado bytes.
             // Antes eso se traducía a un error y el test fallaba segun el
@@ -2092,7 +2099,9 @@ pub fn broadcast_discovery(
     for port in ports {
         let mut id = identity.clone();
         id.tcp_port = tcp_port;
-        let payload = id.to_discovery_packet(discovery_type_for_port(*port)).to_bytes();
+        let payload = id
+            .to_discovery_packet(discovery_type_for_port(*port))
+            .to_bytes();
         let targets = [
             // Difusión global.
             SocketAddr::from((Ipv4Addr::BROADCAST, *port)),
@@ -2136,7 +2145,10 @@ pub fn listen_discovery(timeout: Duration, ports: &[u16]) -> Vec<DiscoveredPeer>
                     let Some(identity) = Identity::from_packet(&pkt) else {
                         continue;
                     };
-                    if out.iter().any(|d| d.identity.device_id == identity.device_id) {
+                    if out
+                        .iter()
+                        .any(|d| d.identity.device_id == identity.device_id)
+                    {
                         continue;
                     }
                     out.push(DiscoveredPeer {
@@ -2260,7 +2272,10 @@ mod tests {
                     let frames = dec.push(bloque).expect("no debe fallar");
                     recibido.extend(frames);
                 }
-                assert_eq!(recibido, esperado, "framing {framing:?} troceado en {trozo}");
+                assert_eq!(
+                    recibido, esperado,
+                    "framing {framing:?} troceado en {trozo}"
+                );
                 assert_eq!(dec.pending(), 0);
             }
         }
@@ -2314,7 +2329,10 @@ mod tests {
             "tcpPort",
             "appName",
         ] {
-            assert!(b.get(campo).is_some(), "falta el campo {campo} en el descubrimiento");
+            assert!(
+                b.get(campo).is_some(),
+                "falta el campo {campo} en el descubrimiento"
+            );
         }
         assert_eq!(p.ptype, ptype::IDENTITY);
         assert_eq!(b["deviceId"], json!(id.device_id));
@@ -2354,7 +2372,10 @@ mod tests {
 
     #[test]
     fn el_nombre_se_sanea_como_el_oficial() {
-        assert_eq!(Identity::sanitize_device_name("a\"b'c;d:e.f!g?h(i)j[k]l<m>n"), "abcdefghijklmn");
+        assert_eq!(
+            Identity::sanitize_device_name("a\"b'c;d:e.f!g?h(i)j[k]l<m>n"),
+            "abcdefghijklmn"
+        );
         assert_eq!(Identity::sanitize_device_name(&"x".repeat(50)).len(), 32);
     }
 
@@ -2471,7 +2492,10 @@ mod tests {
         for _ in 0..20 {
             let pin = generate_pin();
             assert_eq!(pin.len(), PIN_DIGITS);
-            assert!(pin.chars().all(|c| c.is_ascii_digit()), "pin no numérico: {pin}");
+            assert!(
+                pin.chars().all(|c| c.is_ascii_digit()),
+                "pin no numérico: {pin}"
+            );
         }
     }
 
@@ -2508,11 +2532,8 @@ mod tests {
             peer_id: "otro".into(),
             peer_trusted: true,
         };
-        let resp = handle_control(
-            &Packet::new(ptype::ECHO, json!({ "message": "abc" })),
-            &ctx,
-        )
-        .expect("debe responder");
+        let resp = handle_control(&Packet::new(ptype::ECHO, json!({ "message": "abc" })), &ctx)
+            .expect("debe responder");
         assert_eq!(resp.ptype, ptype::ECHO);
         assert_eq!(resp.body["message"], json!("abc"));
     }
@@ -2532,7 +2553,10 @@ mod tests {
             peer_trusted: false,
         };
         let resp = handle_control(
-            &Packet::new(ptype::MD_REQUEST, json!({ "method": "GET", "path": "/api/status" })),
+            &Packet::new(
+                ptype::MD_REQUEST,
+                json!({ "method": "GET", "path": "/api/status" }),
+            ),
             &ctx,
         );
         assert!(resp.is_none(), "un peer sin emparejar no obtiene respuesta");
@@ -2605,7 +2629,7 @@ mod tests {
         // identidad cifrada → pin/pong) y el `md.request`.
         use std::net::TcpListener;
 
-        // MEDIDO (2026-11-26, CI): este test era **flaky** (fallaba a
+        // MEASURED (2026-11-26, CI): este test era **flaky** (fallaba a
         // veces en el CI y pasaba en local).  Dos causas:
         //   a) el directorio temporal dépendía SÓLO del PID ⇒ dos ejecuciones
         //      (o dos binarios de test a la vez) se pisaban el estado;
@@ -2657,7 +2681,7 @@ mod tests {
         let identity_b = id_b.to_identity("desktop", 0);
         let cfg = SessionConfig {
             framing: Some(Framing::LengthPrefixed),
-            // MEDIDO (2026-11-26, CI): 5 s era demasiado justo con la CI
+            // MEASURED (2026-11-26, CI): 5 s era demasiado justo con la CI
             // cargada (el test fallaba a veces).  El RTT medido sigue
             // teniendo que ser < 5 s (eso lo comprueba el assert de abajo).
             timeout: Duration::from_secs(20),
@@ -2715,15 +2739,8 @@ mod tests {
             }
         });
 
-        let mut sess = Session::connect(
-            addr,
-            &id_a.device_id,
-            &identity_b,
-            &mat_b,
-            &store_b,
-            &cfg,
-        )
-        .expect("sesion B");
+        let mut sess = Session::connect(addr, &id_a.device_id, &identity_b, &mat_b, &store_b, &cfg)
+            .expect("sesion B");
         assert!(sess.trusted, "B debe ver a A como emparejado");
         assert_eq!(sess.peer.device_id, id_a.device_id);
 
@@ -2732,7 +2749,9 @@ mod tests {
 
         // El md.request llega al otro nodo y vuelve la respuesta (el daemon
         // local no está en el test, así que el estado es 0 con el error).
-        let resp = sess.request("GET", "/api/status", None).expect("md.response");
+        let resp = sess
+            .request("GET", "/api/status", None)
+            .expect("md.response");
         assert_eq!(resp["status"], json!(0));
 
         // Cerrar la sesión para que el hilo A no se quede esperando.

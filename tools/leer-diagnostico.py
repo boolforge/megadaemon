@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lee el ÚLTIMO diagnóstico publicado por un nodo en Drive.
 
-MEDIDO 2026-11-25: pedirle al usuario que pegase la salida del terminal en
+MEASURED 2026-11-25: pedirle al usuario que pegase la salida del terminal en
 el chat era lento, se perdía y no era reproducible.  Ahora el móvil publica
 su estado completo en `MegaDaemon/diagnostico/<nodo>/` y este script lo lee
 desde el sandbox (sin ADB, sin túnel, sin que nadie pegue nada).

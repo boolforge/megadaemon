@@ -64,7 +64,9 @@ pub fn sha256_file(path: &str) -> Result<String, String> {
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1024 * 1024];
     loop {
-        let n = f.read(&mut buf).map_err(|e| format!("error leyendo {path}: {e}"))?;
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| format!("error leyendo {path}: {e}"))?;
         if n == 0 {
             break;
         }
@@ -91,7 +93,12 @@ pub fn scan_recordings(dir: &str) -> Result<Vec<RecordingMeta>, String> {
     Ok(out)
 }
 
-fn scan_dir(root: &str, dir: &str, out: &mut Vec<RecordingMeta>, depth: usize) -> Result<(), String> {
+fn scan_dir(
+    root: &str,
+    dir: &str,
+    out: &mut Vec<RecordingMeta>,
+    depth: usize,
+) -> Result<(), String> {
     if depth > 8 {
         return Err("árbol demasiado profundo".to_string());
     }
@@ -103,7 +110,11 @@ fn scan_dir(root: &str, dir: &str, out: &mut Vec<RecordingMeta>, depth: usize) -
             scan_dir(root, &path.to_string_lossy(), out, depth + 1)?;
             continue;
         }
-        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         if !is_recording_file(&name) {
             continue;
         }
@@ -237,10 +248,7 @@ pub enum TranscriptionBackend {
 /// El módulo **no** trae motor de ASR: prepara la petición y devuelve lo que
 /// hay que enviar (fichero + endpoint + modelo). La llamada de red la hace el
 /// ejecutor (el daemon), con la credencial en el almacén de secretos.
-pub fn transcription_plan(
-    rec: &RecordingMeta,
-    backend: &TranscriptionBackend,
-) -> Vec<String> {
+pub fn transcription_plan(rec: &RecordingMeta, backend: &TranscriptionBackend) -> Vec<String> {
     match backend {
         TranscriptionBackend::None => vec![format!(
             "Sin transcripción: se guarda sólo el audio cifrado ({})",

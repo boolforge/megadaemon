@@ -155,10 +155,16 @@ impl AppFacts {
             );
         }
         if self.repacked_toolkit {
-            out.push("APK reempaquetado: embebe artefactos de un toolkit de parcheo (medido)".to_string());
+            out.push(
+                "APK reempaquetado: embebe artefactos de un toolkit de parcheo (medido)"
+                    .to_string(),
+            );
         }
         if self.signed_with_aosp_test_key {
-            out.push("firmado con una clave de test de AOSP, no con la del fabricante (medido)".to_string());
+            out.push(
+                "firmado con una clave de test de AOSP, no con la del fabricante (medido)"
+                    .to_string(),
+            );
         }
         let over: Vec<&String> = self
             .risky_permissions
@@ -183,7 +189,11 @@ impl AppFacts {
         if self.reimplementable {
             out.push(format!(
                 "su función ({}) la asume el mega-binario Rust",
-                if self.role.is_empty() { "la misma" } else { &self.role }
+                if self.role.is_empty() {
+                    "la misma"
+                } else {
+                    &self.role
+                }
             ));
         }
         if out.is_empty() {
@@ -219,7 +229,10 @@ pub fn facts_from_inventory(entry: &Value, apk: Option<&LabReport>) -> AppFacts 
             .get("habilitada")
             .and_then(|v| v.as_bool())
             .unwrap_or(true),
-        target_sdk: entry.get("target_sdk").and_then(|v| v.as_u64()).map(|v| v as u32),
+        target_sdk: entry
+            .get("target_sdk")
+            .and_then(|v| v.as_u64())
+            .map(|v| v as u32),
         risky_permissions: perms,
         ..Default::default()
     };
@@ -322,8 +335,9 @@ pub fn analyze_apk(path: &str) -> Result<LabReport, String> {
     let entries = crate::apk_inventory::apk_entries(path);
     for e in &entries {
         if e.name == "AndroidManifest.xml" {
-            rep.notes
-                .push("AndroidManifest.xml presente (AXML, se lee con el parser del fleet)".to_string());
+            rep.notes.push(
+                "AndroidManifest.xml presente (AXML, se lee con el parser del fleet)".to_string(),
+            );
             break;
         }
     }
@@ -350,7 +364,8 @@ pub fn analyze_apk(path: &str) -> Result<LabReport, String> {
     let dexes: Vec<Vec<u8>> = match crate::dex_decompile::apk_dex_entries(path) {
         Ok(v) => v.into_iter().map(|(_, b)| b).collect(),
         Err(_) => {
-            let bytes = std::fs::read(path).map_err(|e| format!("no se pudo leer {}: {}", path, e))?;
+            let bytes =
+                std::fs::read(path).map_err(|e| format!("no se pudo leer {}: {}", path, e))?;
             if bytes.len() > 8 && &bytes[0..4] == b"dex\n" {
                 vec![bytes]
             } else {
@@ -375,10 +390,7 @@ pub fn analyze_apk(path: &str) -> Result<LabReport, String> {
         renamed_types.extend(obf.renamed_types.iter().cloned());
         renamed_methods.extend(obf.renamed_methods.iter().cloned());
         for e in &obf.encrypted_strings {
-            encrypted.push(format!(
-                "{}::{} [{}]",
-                e.class_name, e.method_name, e.kind
-            ));
+            encrypted.push(format!("{}::{} [{}]", e.class_name, e.method_name, e.kind));
         }
         for f in crate::dex_decompile::lp_module_findings(&dex) {
             modules.push(serde_json::to_value(&f).unwrap_or(Value::Null));
@@ -602,7 +614,8 @@ pub fn plan_patch(apk: &str, hooks: &[HookSpec], keystore: &str) -> PatchPlan {
         requires_root: true,
         signed_with: None,
         not_implemented: vec![
-            "reescritura binaria del DEX (se inyecta el hook, no se parchea el bytecode)".to_string(),
+            "reescritura binaria del DEX (se inyecta el hook, no se parchea el bytecode)"
+                .to_string(),
             "firma JAR v2/v3 de Android (signing.rs firma CMS/PAdES, no APKs)".to_string(),
         ],
     }
@@ -797,7 +810,11 @@ pub fn catalog_backup(path: &str) -> Result<BackupCatalog, String> {
         cat.format = format!(
             "android-backup v{} ({})",
             header.version,
-            if header.encryption != 0 { "cifrado" } else { "sin cifrar" }
+            if header.encryption != 0 {
+                "cifrado"
+            } else {
+                "sin cifrar"
+            }
         );
         return Ok(cat);
     }
@@ -860,10 +877,7 @@ pub fn inventory_with_verdicts(inventory: &Value) -> Value {
         for e in apps.iter_mut() {
             let facts = facts_from_inventory(e, None);
             if let Some(obj) = e.as_object_mut() {
-                obj.insert(
-                    "veredicto".to_string(),
-                    json!(facts.verdict().as_str()),
-                );
+                obj.insert("veredicto".to_string(), json!(facts.verdict().as_str()));
             }
         }
     }
@@ -897,7 +911,10 @@ mod tests {
         let mut f = facts();
         f.uploads_to_third_party = true;
         assert_eq!(f.verdict(), Verdict::Remove);
-        assert!(f.reasons().iter().any(|r| r.contains("servidor de terceros")));
+        assert!(f
+            .reasons()
+            .iter()
+            .any(|r| r.contains("servidor de terceros")));
     }
 
     #[test]

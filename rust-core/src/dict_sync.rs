@@ -89,10 +89,7 @@ fn extract_fields(row: &str, keys: &[&str]) -> BTreeMap<String, String> {
     posiciones.sort_by_key(|p| p.0);
     let mut out = BTreeMap::new();
     for (i, (abs, key)) in posiciones.iter().enumerate() {
-        let fin = posiciones
-            .get(i + 1)
-            .map(|(p, _)| *p)
-            .unwrap_or(row.len());
+        let fin = posiciones.get(i + 1).map(|(p, _)| *p).unwrap_or(row.len());
         // `content query` separa con ", " => el valor arrastra la coma.
         let mut valor = row[abs + key.len() + 1..fin].trim().to_string();
         while valor.ends_with(',') {
@@ -135,10 +132,7 @@ pub fn parse_user_dictionary(stdout: &str) -> Vec<Entrada> {
                                     .collect::<Vec<String>>()
                             })
                             .unwrap_or_default();
-                        let ts = e
-                            .get("timestamp")
-                            .and_then(|x| x.as_u64())
-                            .unwrap_or(0);
+                        let ts = e.get("timestamp").and_then(|x| x.as_u64()).unwrap_or(0);
                         Some(Entrada {
                             palabra,
                             atajos,
@@ -202,7 +196,8 @@ pub fn merge(existentes: &[Entrada], entrantes: &[Entrada]) -> Vec<Entrada> {
         }
         match mapa.get_mut(&clave) {
             Some(prev) => {
-                let atajos: BTreeSet<String> = prev.atajos.iter().chain(e.atajos.iter()).cloned().collect();
+                let atajos: BTreeSet<String> =
+                    prev.atajos.iter().chain(e.atajos.iter()).cloned().collect();
                 prev.atajos = atajos.into_iter().collect();
                 if e.ts >= prev.ts {
                     let origen = e.origen.clone();
@@ -430,7 +425,9 @@ pub fn damerau(a: &str, b: &str) -> usize {
     for i in 1..=n {
         for j in 1..=m {
             let coste = if av[i - 1] == bv[j - 1] { 0 } else { 1 };
-            let mut v = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + coste);
+            let mut v = (d[i - 1][j] + 1)
+                .min(d[i][j - 1] + 1)
+                .min(d[i - 1][j - 1] + coste);
             if i > 1 && j > 1 && av[i - 1] == bv[j - 2] && av[i - 2] == bv[j - 1] {
                 v = v.min(d[i - 2][j - 2] + 1);
             }
@@ -504,7 +501,10 @@ fn confianza_para(original: &str, candidata: &str) -> Option<(f32, String)> {
         return Some((0.88, "caracteres_confusables".to_string()));
     }
     // 3) Caracteres repetidos: "aaa" -> "a".
-    if o.chars().collect::<Vec<char>>().windows(3).any(|w| w[0] == w[1] && w[1] == w[2])
+    if o.chars()
+        .collect::<Vec<char>>()
+        .windows(3)
+        .any(|w| w[0] == w[1] && w[1] == w[2])
         && lo > 3
         && levenshtein(&o, &c) == 1
     {
@@ -581,7 +581,11 @@ pub fn sugerir(texto: &str, diccionario: &[String]) -> Vec<Sugerencia> {
             }
         }
     }
-    out.sort_by(|a, b| b.confianza.partial_cmp(&a.confianza).unwrap_or(std::cmp::Ordering::Equal));
+    out.sort_by(|a, b| {
+        b.confianza
+            .partial_cmp(&a.confianza)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     out
 }
 
@@ -636,11 +640,11 @@ pub fn reemplazar_palabra(texto: &str, original: &str, corregida: &str) -> Strin
     let mut out = String::with_capacity(texto.len());
     let mut i = 0usize;
     while i < fuente.len() {
-        let cabe = i + objetivo.len() <= fuente.len()
-            && fuente[i..i + objetivo.len()] == objetivo[..];
+        let cabe =
+            i + objetivo.len() <= fuente.len() && fuente[i..i + objetivo.len()] == objetivo[..];
         let antes_ok = i == 0 || !es_palabra(fuente[i - 1]);
-        let despues_ok = i + objetivo.len() >= fuente.len()
-            || !es_palabra(fuente[i + objetivo.len()]);
+        let despues_ok =
+            i + objetivo.len() >= fuente.len() || !es_palabra(fuente[i + objetivo.len()]);
         if cabe && antes_ok && despues_ok {
             out.push_str(corregida);
             i += objetivo.len();
@@ -752,7 +756,10 @@ mod tests {
     fn la_transposicion_es_un_intercambio_real() {
         assert!(es_transposicion("qeu", "que"));
         assert!(es_transposicion("hte", "the"));
-        assert!(!es_transposicion("casa", "caso"), "una sustitución no es transposición");
+        assert!(
+            !es_transposicion("casa", "caso"),
+            "una sustitución no es transposición"
+        );
         assert!(!es_transposicion("abc", "abc"));
         // "ab"/"ba" SÍ es un intercambio, pero con 2 letras el modelo de
         // confianza no propone nada (exige 3+): "ab" y "ba" son palabras.
@@ -795,7 +802,11 @@ mod tests {
         // "casa"/"caso": distancia 1 pero palabra de 4 letras => confianza
         // media: se SUGIERE pero NO se autocorrige (umbral 0,9).
         assert!(s[0].confianza < 0.8, "no debería ser alta: {:?}", s[0]);
-        assert!(s[0].confianza > 0.4, "pero debe ser una sugerencia: {:?}", s[0]);
+        assert!(
+            s[0].confianza > 0.4,
+            "pero debe ser una sugerencia: {:?}",
+            s[0]
+        );
     }
 
     #[test]

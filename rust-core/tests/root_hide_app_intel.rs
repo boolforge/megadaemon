@@ -1,6 +1,6 @@
 //! Comprobación de humo de los módulos `root_hide` y `app_intel`.
 //!
-//! MEDIDO (2026-11-27, CI): este fichero inclusionaba los módulos con
+//! MEASURED (2026-11-27, CI): este fichero inclusionaba los módulos con
 //! `#[path = "../src/root_hide.rs"]`, pero `src/lib.rs` **ya los declara**
 //! (`pub mod app_intel;` y `pub mod root_hide;`).  Al re-incluirlos aquí, el
 //! módulo se compilaba **dentro del binario de test**, donde `crate::` es el

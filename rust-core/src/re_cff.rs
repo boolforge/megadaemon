@@ -355,10 +355,8 @@ pub fn deflatten(p: &FlatProgram, det: &CffDetection) -> FlatProgram {
                         // Sin estado asignado: no se puede desenredar; se deja
                         // el salto al dispatcher (que ya no existe) y se avisa
                         // con el `default` del switch si lo había.
-                        if let Some(Terminator::Switch { default, .. }) = p
-                            .block(det.dispatcher)
-                            .map(|b| b.term.clone())
-                            .as_ref()
+                        if let Some(Terminator::Switch { default, .. }) =
+                            p.block(det.dispatcher).map(|b| b.term.clone()).as_ref()
                         {
                             if let Some(d) = default {
                                 nb.term = Terminator::Goto(*d);
@@ -636,7 +634,7 @@ pub fn analyze_cff(p: &FlatProgram, n: usize) -> CffReport {
             Terminator::Goto(t) => *t,
             Terminator::Cond {
                 then_block,
-                else_block,
+                else_block: _,
                 ..
             } => *then_block,
             Terminator::Switch { cases, default, .. } => {

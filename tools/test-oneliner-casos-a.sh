@@ -30,7 +30,7 @@
 #   fichero trae la suya, acabamos con tres "verdades" del mismo banco.
 #   Lo que el laboratorio NO puede dar se OMITE con `omitir "motivo"`.
 #
-#   MEDIDO: 2026-11-27, banco v2 (harness aislado, /proc y red falsos).
+#   MEASURED: 2026-11-27, banco v2 (harness aislado, /proc y red falsos).
 # =============================================================================
 
 # --- A1) el instalador anuncia el entorno detectado --------------------------
@@ -69,7 +69,7 @@ caso_a_03_arquitectura_desconocida() {
   preparar_lab
   # un `uname` de mentira que devuelve una arquitectura rara.
   # (falso_en_caja borra el symlink antes: escribir encima del symlink
-  #  pisaría el /usr/bin/uname del sistema - MEDIDO 2026-11-27.)
+  #  pisaría el /usr/bin/uname del sistema - MEASURED 2026-11-27.)
   falso_en_caja uname <<'EOF'
 #!/bin/sh
 case "$1" in
@@ -422,7 +422,7 @@ caso_a_27_sha256_ausente_ava_y_sigue() {
 # --- A28) un .sha256 VACÍO aborta (no se puede verificar nada) -------------
 # Qué prueba: que un `.sha256` descargado pero vacío hace abortar, en vez de
 #   tratarse como "no disponible" (y verificar de más).
-# Por qué importa: MEDIDO (2026-11-27) por este banco: el `&& [ -s "$SHA" ]`
+# Por qué importa: MEASURED (2026-11-27) por este banco: el `&& [ -s "$SHA" ]`
 #   convertía un hash vacío en "sigo sin verificar", que es justo lo que
 #   quiere un atacante.
 caso_a_28_sha256_vacio_aborta() {

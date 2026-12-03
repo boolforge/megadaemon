@@ -238,7 +238,10 @@ fn s01_normalize_action_no_panea_con_prefijo_unicode() {
     let (tool, arg) = r.unwrap();
     println!("[S01] normalize_action -> ({}, {:?})", tool, arg);
     assert_eq!(tool, "ISS");
-    assert_eq!(arg, "hola", "[S01] el prefijo debe quitarse sin partir caracteres");
+    assert_eq!(
+        arg, "hola",
+        "[S01] el prefijo debe quitarse sin partir caracteres"
+    );
 }
 
 #[test]
@@ -455,8 +458,7 @@ fn s05_grounding_no_acepta_enteros_inventados() {
         miss1
     );
 
-    let (ok2, miss2) =
-        S::verify_grounding("La memoria es 4 GB", &obs, "uid=0", "ram", Some(&ids));
+    let (ok2, miss2) = S::verify_grounding("La memoria es 4 GB", &obs, "uid=0", "ram", Some(&ids));
     println!("[S05] '4 GB'        -> ok={} miss={:?}", ok2, miss2);
     assert!(
         !ok2,
@@ -471,7 +473,11 @@ fn s05b_control_un_entero_que_si_esta_en_el_observado_pasa() {
     let ids = vec!["1".to_string()];
     let (ok, miss) = S::verify_grounding("La memoria es 4 GB", &obs, "uid=0", "ram", Some(&ids));
     println!("[S05b] '4 GB' respaldado -> ok={} miss={:?}", ok, miss);
-    assert!(ok, "[S05b] un 4 GB respaldado por el OBS debe pasar: {:?}", miss);
+    assert!(
+        ok,
+        "[S05b] un 4 GB respaldado por el OBS debe pasar: {:?}",
+        miss
+    );
 }
 
 // ========================================================================= //
@@ -484,8 +490,16 @@ fn s06_exec_root_hace_fallback_si_el_runner_existe_y_falla() {
     let _g = serial();
 
     let dir = fake_bin_dir("s06_bin");
-    write_exec(&dir, "su", "#!/bin/sh\necho 'su: permission denied' >&2\nexit 1\n");
-    write_exec(&dir, "rish", "#!/bin/sh\necho 'Server is not running' >&2\nexit 1\n");
+    write_exec(
+        &dir,
+        "su",
+        "#!/bin/sh\necho 'su: permission denied' >&2\nexit 1\n",
+    );
+    write_exec(
+        &dir,
+        "rish",
+        "#!/bin/sh\necho 'Server is not running' >&2\nexit 1\n",
+    );
     write_exec(&dir, "sh", "#!/bin/sh\necho FALLBACK_VIA_SH_OK\n");
 
     let old_path = std::env::var("PATH").unwrap_or_default();
@@ -523,10 +537,7 @@ fn s06b_un_comando_que_falla_no_se_reintenta_con_otro_runner() {
     std::env::set_var("PATH", format!("{}:{}", dir.to_string_lossy(), old_path));
 
     let a = S::Arsenal::new(false, true, false);
-    let out = a.exec_root(&format!(
-        "echo run >> {}; echo 'denied' >&2; exit 3",
-        cpath
-    ));
+    let out = a.exec_root(&format!("echo run >> {}; echo 'denied' >&2; exit 3", cpath));
     println!("[S06b] exec_root() -> {}", out);
     let runs = std::fs::read_to_string(&counter).unwrap_or_default();
     let n = runs.lines().filter(|l| l.trim() == "run").count();
@@ -635,9 +646,13 @@ fn s08_el_cockpit_exige_autenticacion_para_ejecutar() {
     thread::sleep(Duration::from_millis(500));
 
     let marker = "S08_COCKPIT_UNAUTH_RCE_MARKER";
-    let body = json!({ "message": format!("$ echo {}", marker), "model": "local-seere" }).to_string();
+    let body =
+        json!({ "message": format!("$ echo {}", marker), "model": "local-seere" }).to_string();
     let resp = http_post(port, "/api/chat", &body, "Origin: https://evil.example\r\n");
-    println!("[S08] ---- respuesta cruda ----\n{}\n----------------------------", resp);
+    println!(
+        "[S08] ---- respuesta cruda ----\n{}\n----------------------------",
+        resp
+    );
 
     assert!(
         !resp.contains(marker),
@@ -715,26 +730,116 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
     assert_eq!(pol.max_turns, 1);
 
     let src = std::fs::read_to_string("src/cockpit_server.rs").expect("leer cockpit_server.rs");
-    let agent_line = src
-        .lines()
-        .find(|l| l.contains("run_seere_v11"))
-        .expect("llamada a run_seere_v11");
-    println!("[S09] cockpit: {}", agent_line.trim());
+
+    // MEASURED (2026-12-01): el guard del COCKPIT miraba UNA SOLA linea (la
+    // que contiene "run_seere_v11") y exigia que en ESA linea estuviera
+    // "pol.max_turns".  Pero la llamada esta PARTIDA en varias lineas (el
+    // parametro va en la siguiente) => el guard fallaba SIN que hubiera
+    // defecto (el mismo falso positivo que ya se habia arreglado para
+    // `providers.rs`).  Ahora se mira la LLAMA COMPLETA.
+    let bloque_de_la_llamada = |lineas: &[&str], desde: usize| -> String {
+        let mut out = String::new();
+        let mut paren: i32 = 0;
+        for l in lineas.iter().skip(desde) {
+            if !out.is_empty() {
+                out.push(' ');
+            }
+            out.push_str(l.trim());
+            paren += l.matches('(').count() as i32;
+            paren -= l.matches(')').count() as i32;
+            if out.contains('(') && paren <= 0 {
+                break;
+            }
+            if out.len() > 800 {
+                break;
+            }
+        }
+        out
+    };
+    let lineas_cockpit: Vec<&str> = src.lines().collect();
+    let mut llamadas_cockpit = 0usize;
+    for (i, l) in lineas_cockpit.iter().enumerate() {
+        if !l.contains("run_seere_v11") {
+            continue;
+        }
+        // Los COMENTARIOS que mencionan la llamada NO son la llamada.
+        if l.trim_start().starts_with("//") {
+            continue;
+        }
+        llamadas_cockpit += 1;
+        let bloque = bloque_de_la_llamada(&lineas_cockpit, i);
+        println!("[S09] cockpit: {}", bloque);
+        assert!(
+            bloque.contains("pol.max_turns"),
+            "[S09] DEFECTO: /api/llm_agent ignora pol.max_turns (turnos fijos): {}",
+            bloque
+        );
+    }
     assert!(
-        agent_line.contains("pol.max_turns"),
-        "[S09] DEFECTO: /api/llm_agent ignora pol.max_turns (turnos fijos): {}",
-        agent_line.trim()
+        llamadas_cockpit > 0,
+        "[S09] no se encontro ninguna llamada a run_seere_v11 en cockpit_server.rs"
     );
 
     let src2 = std::fs::read_to_string("src/providers.rs").expect("leer providers.rs");
-    for line2 in src2.lines().filter(|l| l.contains("run_seere_v11")) {
-        println!("[S09] providers: {}", line2.trim());
+    // MEASURED (2026-11-28): el guard recorria el fichero LINEA A LINEA y
+    // exigia que cada linea con `run_seere_v11` trajera `pol.max_turns`.
+    // En `providers.rs` la llamada esta PARTIDA en varias lineas y el
+    // parametro se llama `max_turns` (es el del trait `LocalFallback`), y
+    // la politica llega un nivel mas arriba (`deps.local.run(...)`) =>
+    // el guard fallaba SIN que hubiera defecto (falso positivo).  Ahora se
+    // mira la LLAMA COMPLETA: el bloque desde la linea hasta que se cierra
+    // el parentesis (el helper de arriba).
+    let lineas: Vec<&str> = src2.lines().collect();
+    let mut llamadas = 0usize;
+    for (i, l) in lineas.iter().enumerate() {
+        if !l.contains("run_seere_v11") {
+            continue;
+        }
+        // MEASURED (2026-11-28): los COMENTARIOS que explican el v6
+        // ("`execute_chat` llamaba a `seere_v11::run_seere_v11` in situ")
+        // mencionan la llamada pero NO son la llamada => el guard fallaba
+        // sin que hubiera defecto (falso positivo).  Sólo cuentan las
+        // lineas de CODIGO: mismo criterio que `declared_modules.rs`.
+        if l.trim_start().starts_with("//") {
+            continue;
+        }
+        llamadas += 1;
+        let bloque = bloque_de_la_llamada(&lineas, i);
+        println!("[S09] providers: {}", bloque);
+        // El motor recibe el numero de turnos que le pasa el trait.
         assert!(
-            line2.contains("pol.max_turns"),
-            "[S09] DEFECTO: el fallback local ignora pol.max_turns: {}",
-            line2.trim()
+            bloque.contains("max_turns"),
+            "[S09] DEFECTO: el fallback local ignora el numero de turnos: {}",
+            bloque
         );
     }
+    assert!(
+        llamadas > 0,
+        "[S09] no se encontro ninguna llamada a run_seere_v11 en providers.rs"
+    );
+
+    // Y el que llama al fallback local le pasa la POLITICA de energia.
+    let mut llamadas_local = 0usize;
+    for (i, l) in lineas.iter().enumerate() {
+        if !l.contains(".local.run(") {
+            continue;
+        }
+        if l.trim_start().starts_with("//") {
+            continue;
+        }
+        llamadas_local += 1;
+        let bloque = bloque_de_la_llamada(&lineas, i);
+        println!("[S09] fallback local: {}", bloque);
+        assert!(
+            bloque.contains("pol.max_turns"),
+            "[S09] DEFECTO: el fallback local ignora pol.max_turns: {}",
+            bloque
+        );
+    }
+    assert!(
+        llamadas_local > 0,
+        "[S09] no se encontro la llamada al fallback local en providers.rs"
+    );
 
     // El presupuesto por turno del agente no puede superar el de la política
     // más restrictiva (critical = 256).
@@ -887,7 +992,10 @@ fn s12_el_fallback_no_filtra_la_observacion_como_answer() {
     let ans = r["answer"].as_str().unwrap_or("").to_string();
     println!("[S12] hits   = {}", hits.load(Ordering::SeqCst));
     println!("[S12] answer = {:?}", ans);
-    println!("[S12] answer_is_observation = {}", r["answer_is_observation"]);
+    println!(
+        "[S12] answer_is_observation = {}",
+        r["answer_is_observation"]
+    );
     std::env::remove_var("SEERE_LLM");
     assert!(
         !ans.contains("OBS_LEAK_MARKER"),
@@ -915,7 +1023,10 @@ fn s13_el_truncado_de_texto_no_panea() {
         s.is_char_boundary(t.len())
     );
     assert!(t.len() <= 65536);
-    assert!(s.is_char_boundary(t.len()), "[S13] el corte parte un carácter");
+    assert!(
+        s.is_char_boundary(t.len()),
+        "[S13] el corte parte un carácter"
+    );
     let c = megadaemon_core::util_text::truncate_chars(&s, 65536);
     assert!(c.chars().count() <= 65536);
 }
@@ -923,7 +1034,8 @@ fn s13_el_truncado_de_texto_no_panea() {
 #[test]
 fn s13b_no_queda_truncado_por_bytes_sobre_str() {
     let main_src = std::fs::read_to_string("src/main.rs").expect("leer main.rs");
-    let cock_src = std::fs::read_to_string("src/cockpit_server.rs").expect("leer cockpit_server.rs");
+    let cock_src =
+        std::fs::read_to_string("src/cockpit_server.rs").expect("leer cockpit_server.rs");
     let p1 = main_src.contains("s[..s.len().min(65536)]");
     let p2 = cock_src.contains("s[..s.len().min(65536)]");
     println!("[S13b] main.rs contiene el patrón: {}", p1);
@@ -955,7 +1067,7 @@ fn s14_la_tarea_delegada_no_se_pierde() {
 
     // Bóveda VACÍA => no hay a quién delegar => la tarea DEBE encolarse.
     // El que escribe la bóveda es `providers::save_vault`, que CREA el
-    // directorio padre ANTES de escribir.  MEDIDO 2026-11-23: el test
+    // directorio padre ANTES de escribir.  MEASURED 2026-11-23: el test
     // escribía a pelo con `fs::write` y el directorio no existía =>
     // "escribir bóveda vacía: No such file or directory" y el test
     // reventaba ANTES de comprobar nada.
@@ -966,7 +1078,10 @@ fn s14_la_tarea_delegada_no_se_pierde() {
     };
     megadaemon_core::providers::save_vault(&vault).expect("escribir bóveda vacía");
     assert!(
-        Path::new(&vault_path).parent().map(|p| p.is_dir()).unwrap_or(false),
+        Path::new(&vault_path)
+            .parent()
+            .map(|p| p.is_dir())
+            .unwrap_or(false),
         "[S14] DEFECTO: el escritor de la bóveda NO creó el directorio padre de {}",
         vault_path
     );

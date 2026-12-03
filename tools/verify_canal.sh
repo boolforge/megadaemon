@@ -86,7 +86,7 @@ elif [ "$NIVEL" != "doh" ] && command -v getent >/dev/null 2>&1; then
     [ -n "$A_IP" ] && DNS_COMO="getent"
 fi
 # Sin `dig` (el sandbox NO lo tiene) ni `getent` => DoH por JSON.
-# MEDIDO 2026-11-21: ambos resolvers (Google y Cloudflare) responden.
+# MEASURED 2026-11-21: ambos resolvers (Google y Cloudflare) responden.
 if [ -z "$A_IP" ] && command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
     D1="$(doh_status "https://dns.google/resolve?name=${DOMAIN}&type=A")"
     ST1="${D1#|*}"; ST1="${ST1%%|*}"; IP1="${D1##*|}"

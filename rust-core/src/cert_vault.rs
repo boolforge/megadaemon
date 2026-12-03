@@ -1921,7 +1921,7 @@ pub fn sanitize_label(label: &str) -> Result<String, String> {
 
 /// Escribe un fichero de forma atómica con permisos `mode`.
 ///
-/// MEDIDO (2026-11-23, auditoría de calidad): esta función era la ÚNICA
+/// MEASURED (2026-11-23, auditoría de calidad): esta función era la ÚNICA
 /// implementación correcta del patrón "escribir sin truncar el destino",
 /// pero estaba **privada** en este módulo ⇒ los otros módulos que guardan
 /// estado (cola de tareas, cuota, plan de backup) seguían usando `fs::write`

@@ -86,7 +86,11 @@ fn el_plan_de_transcripcion_dice_que_enviar() {
             model: "whisper-1".into(),
         },
     );
-    assert!(p.iter().any(|l| l.contains("/v1/audio/transcriptions")), "{:?}", p);
+    assert!(
+        p.iter().any(|l| l.contains("/v1/audio/transcriptions")),
+        "{:?}",
+        p
+    );
     assert!(p.iter().any(|l| l.contains("whisper-1")));
     assert!(p.iter().any(|l| l.contains("/data/media/0/grab.m4a")));
     let n = transcription_plan(&r, &TranscriptionBackend::None);
@@ -128,7 +132,11 @@ fn el_informe_del_vault_cuenta_y_fija_el_manifiesto() {
     assert_eq!(r.with_transcript, 1);
     assert_eq!(r.manifest_sha256.len(), 64);
     // el manifiesto depende del orden (hash de los hashes)
-    let rotado: Vec<RecordingMeta> = items[1..].iter().chain(items[..1].iter()).cloned().collect();
+    let rotado: Vec<RecordingMeta> = items[1..]
+        .iter()
+        .chain(items[..1].iter())
+        .cloned()
+        .collect();
     let r2 = vault_report(&rotado);
     assert_ne!(r.manifest_sha256, r2.manifest_sha256);
 }

@@ -24,7 +24,7 @@
 //! watchdog sólo lo llama cuando la URL ha cambiado de verdad.
 
 use megadaemon_core::channel;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::process::ExitCode;
 
 fn arg(name: &str) -> Option<String> {
@@ -48,7 +48,7 @@ fn flag(name: &str) -> bool {
 
 /// El token de GitHub del entorno.
 ///
-/// MEDIDO (2026-11-26): el instalador (`deploy/instalador-megadaemon.sh`)
+/// MEASURED (2026-11-26): el instalador (`deploy/instalador-megadaemon.sh`)
 /// publica el canal con `GITHUB_TOKEN="$TOKGH"` pero el binario sólo leía
 /// `MEGADAEMON_GITHUB_TOKEN` ⇒ la publicación al repo **fallaba siempre**
 /// ("no_github_token") y el `raw` del repo se quedaba con la URL vieja ⇒ el
@@ -80,6 +80,23 @@ fn main() -> ExitCode {
     let duckdns = arg("--duckdns").filter(|s| !s.trim().is_empty());
     let ip = arg("--ip").filter(|s| !s.trim().is_empty());
     let pids = arg("--pids").filter(|s| !s.trim().is_empty());
+
+    // ── Campos extra del canal: `--campo clave=<json>`.
+    //
+    // MEASURED (2026-12-01, móvil del jefe): el canal es lo que leen los
+    // nodos, y no decía NADA de las credenciales del nodo: la flota no
+    // podía saber que un móvil tenía Drive REVOCADO (o al revés, que lo
+    // tenía).  Con esto se publica el ESTADO (nunca el secreto).
+    if let Some(campo) = arg("--campo") {
+        if let Some((k, v)) = campo.split_once('=') {
+            let k = k.trim();
+            if !k.is_empty() {
+                let valor: Value =
+                    serde_json::from_str(v).unwrap_or_else(|_| Value::String(v.to_string()));
+                let _ = channel::merge_channel_field(state_dir.as_deref(), k, valor);
+            }
+        }
+    }
 
     // ── Modo sondeo: stdout = el código HTTP (para el watchdog), stderr = detalle.
     //    El móvil no tiene curl: el sondeo lo hace este binario.
@@ -129,7 +146,10 @@ fn main() -> ExitCode {
 
     if flag("--print-only") {
         let estado = actual.unwrap_or_else(|| json!({}));
-        println!("{}", serde_json::to_string_pretty(&estado).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&estado).unwrap_or_default()
+        );
         return ExitCode::from(0);
     }
 
@@ -143,7 +163,9 @@ fn main() -> ExitCode {
         let (owner, name) = repo.split_once('/').unwrap_or(("boolforge", "megadaemon"));
         let path = arg("--path").unwrap_or_else(|| "state/channel.json".to_string());
         let token = match arg("--token-file") {
-            Some(p) => std::fs::read_to_string(p).ok().map(|s| s.trim().to_string()),
+            Some(p) => std::fs::read_to_string(p)
+                .ok()
+                .map(|s| s.trim().to_string()),
             None => token_github(),
         }
         .filter(|t| !t.is_empty());
@@ -201,10 +223,7 @@ mod pruebas {
 
     #[test]
     fn el_token_propio_tiene_preferencia() {
-        let t = token_entre(&[
-            Some("propio".to_string()),
-            Some("generico".to_string()),
-        ]);
+        let t = token_entre(&[Some("propio".to_string()), Some("generico".to_string())]);
         assert_eq!(t.as_deref(), Some("propio"));
     }
 

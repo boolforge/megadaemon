@@ -44,59 +44,302 @@ pub struct FleetPrice {
 /// La tabla completa de la flota, con fuente y fecha.
 pub const FLEET_PRICES: &[FleetPrice] = &[
     // ---------------- OpenAI (por 1M tokens) ----------------
-    FleetPrice { model: "gpt-6.2-astra", usd_per_1m_input: 8.00, usd_per_1m_output: 40.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-6.2-sol", usd_per_1m_input: 2.00, usd_per_1m_output: 10.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-6-astra", usd_per_1m_input: 10.00, usd_per_1m_output: 50.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-6.1-sol", usd_per_1m_input: 2.00, usd_per_1m_output: 10.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5.6-sol", usd_per_1m_input: 4.00, usd_per_1m_output: 20.00, source: SRC_OPENAI, note: "precio estandar" },
-    FleetPrice { model: "gpt-5.6-terra", usd_per_1m_input: 2.00, usd_per_1m_output: 12.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5.6-luna", usd_per_1m_input: 0.20, usd_per_1m_output: 1.20, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5.5", usd_per_1m_input: 12.50, usd_per_1m_output: 75.00, source: SRC_OPENAI, note: "prompt < 272k tokens" },
-    FleetPrice { model: "gpt-5.4", usd_per_1m_input: 5.00, usd_per_1m_output: 30.00, source: SRC_OPENAI, note: "prompt < 272k tokens" },
-    FleetPrice { model: "gpt-5.4-mini", usd_per_1m_input: 0.75, usd_per_1m_output: 4.50, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5.4-nano", usd_per_1m_input: 0.20, usd_per_1m_output: 1.25, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5.3", usd_per_1m_input: 1.75, usd_per_1m_output: 14.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5.2", usd_per_1m_input: 1.75, usd_per_1m_output: 14.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5.1", usd_per_1m_input: 1.25, usd_per_1m_output: 10.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5", usd_per_1m_input: 1.25, usd_per_1m_output: 10.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5-mini", usd_per_1m_input: 0.25, usd_per_1m_output: 2.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-5-nano", usd_per_1m_input: 0.05, usd_per_1m_output: 0.40, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-4.1", usd_per_1m_input: 2.00, usd_per_1m_output: 8.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-4.1-mini", usd_per_1m_input: 0.40, usd_per_1m_output: 1.60, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-4.1-nano", usd_per_1m_input: 0.05, usd_per_1m_output: 0.20, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-4o", usd_per_1m_input: 2.50, usd_per_1m_output: 10.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "gpt-4o-mini", usd_per_1m_input: 0.15, usd_per_1m_output: 0.60, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "o3", usd_per_1m_input: 2.00, usd_per_1m_output: 8.00, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "o3-mini", usd_per_1m_input: 1.10, usd_per_1m_output: 4.40, source: SRC_OPENAI, note: "" },
-    FleetPrice { model: "o4-mini", usd_per_1m_input: 1.10, usd_per_1m_output: 4.40, source: SRC_OPENAI, note: "" },
+    FleetPrice {
+        model: "gpt-6.2-astra",
+        usd_per_1m_input: 8.00,
+        usd_per_1m_output: 40.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-6.2-sol",
+        usd_per_1m_input: 2.00,
+        usd_per_1m_output: 10.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-6-astra",
+        usd_per_1m_input: 10.00,
+        usd_per_1m_output: 50.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-6.1-sol",
+        usd_per_1m_input: 2.00,
+        usd_per_1m_output: 10.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5.6-sol",
+        usd_per_1m_input: 4.00,
+        usd_per_1m_output: 20.00,
+        source: SRC_OPENAI,
+        note: "precio estandar",
+    },
+    FleetPrice {
+        model: "gpt-5.6-terra",
+        usd_per_1m_input: 2.00,
+        usd_per_1m_output: 12.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5.6-luna",
+        usd_per_1m_input: 0.20,
+        usd_per_1m_output: 1.20,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5.5",
+        usd_per_1m_input: 12.50,
+        usd_per_1m_output: 75.00,
+        source: SRC_OPENAI,
+        note: "prompt < 272k tokens",
+    },
+    FleetPrice {
+        model: "gpt-5.4",
+        usd_per_1m_input: 5.00,
+        usd_per_1m_output: 30.00,
+        source: SRC_OPENAI,
+        note: "prompt < 272k tokens",
+    },
+    FleetPrice {
+        model: "gpt-5.4-mini",
+        usd_per_1m_input: 0.75,
+        usd_per_1m_output: 4.50,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5.4-nano",
+        usd_per_1m_input: 0.20,
+        usd_per_1m_output: 1.25,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5.3",
+        usd_per_1m_input: 1.75,
+        usd_per_1m_output: 14.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5.2",
+        usd_per_1m_input: 1.75,
+        usd_per_1m_output: 14.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5.1",
+        usd_per_1m_input: 1.25,
+        usd_per_1m_output: 10.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5",
+        usd_per_1m_input: 1.25,
+        usd_per_1m_output: 10.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5-mini",
+        usd_per_1m_input: 0.25,
+        usd_per_1m_output: 2.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-5-nano",
+        usd_per_1m_input: 0.05,
+        usd_per_1m_output: 0.40,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-4.1",
+        usd_per_1m_input: 2.00,
+        usd_per_1m_output: 8.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-4.1-mini",
+        usd_per_1m_input: 0.40,
+        usd_per_1m_output: 1.60,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-4.1-nano",
+        usd_per_1m_input: 0.05,
+        usd_per_1m_output: 0.20,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-4o",
+        usd_per_1m_input: 2.50,
+        usd_per_1m_output: 10.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "gpt-4o-mini",
+        usd_per_1m_input: 0.15,
+        usd_per_1m_output: 0.60,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "o3",
+        usd_per_1m_input: 2.00,
+        usd_per_1m_output: 8.00,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "o3-mini",
+        usd_per_1m_input: 1.10,
+        usd_per_1m_output: 4.40,
+        source: SRC_OPENAI,
+        note: "",
+    },
+    FleetPrice {
+        model: "o4-mini",
+        usd_per_1m_input: 1.10,
+        usd_per_1m_output: 4.40,
+        source: SRC_OPENAI,
+        note: "",
+    },
     // ---------------- Anthropic (por MTok) ----------------
-    FleetPrice { model: "claude-sonnet-5-5", usd_per_1m_input: 2.00, usd_per_1m_output: 10.00, source: SRC_ANTHROPIC, note: "" },
-    FleetPrice { model: "claude-opus-5-5", usd_per_1m_input: 4.00, usd_per_1m_output: 20.00, source: SRC_ANTHROPIC, note: "" },
-    FleetPrice { model: "claude-haiku-5-5", usd_per_1m_input: 0.10, usd_per_1m_output: 0.50, source: SRC_ANTHROPIC, note: "prompt <= 100k tokens" },
-    FleetPrice { model: "claude-sonnet-5", usd_per_1m_input: 2.00, usd_per_1m_output: 10.00, source: SRC_ANTHROPIC, note: "" },
-    FleetPrice { model: "claude-opus-5", usd_per_1m_input: 5.00, usd_per_1m_output: 25.00, source: SRC_ANTHROPIC, note: "" },
-    FleetPrice { model: "claude-opus-4-8", usd_per_1m_input: 5.00, usd_per_1m_output: 25.00, source: SRC_ANTHROPIC, note: "" },
-    FleetPrice { model: "claude-haiku-4-5", usd_per_1m_input: 1.00, usd_per_1m_output: 5.00, source: SRC_ANTHROPIC, note: "" },
+    FleetPrice {
+        model: "claude-sonnet-5-5",
+        usd_per_1m_input: 2.00,
+        usd_per_1m_output: 10.00,
+        source: SRC_ANTHROPIC,
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-opus-5-5",
+        usd_per_1m_input: 4.00,
+        usd_per_1m_output: 20.00,
+        source: SRC_ANTHROPIC,
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-haiku-5-5",
+        usd_per_1m_input: 0.10,
+        usd_per_1m_output: 0.50,
+        source: SRC_ANTHROPIC,
+        note: "prompt <= 100k tokens",
+    },
+    FleetPrice {
+        model: "claude-sonnet-5",
+        usd_per_1m_input: 2.00,
+        usd_per_1m_output: 10.00,
+        source: SRC_ANTHROPIC,
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-opus-5",
+        usd_per_1m_input: 5.00,
+        usd_per_1m_output: 25.00,
+        source: SRC_ANTHROPIC,
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-opus-4-8",
+        usd_per_1m_input: 5.00,
+        usd_per_1m_output: 25.00,
+        source: SRC_ANTHROPIC,
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-haiku-4-5",
+        usd_per_1m_input: 1.00,
+        usd_per_1m_output: 5.00,
+        source: SRC_ANTHROPIC,
+        note: "",
+    },
     // ---------------- Google (por 1M tokens) ----------------
-    FleetPrice { model: "gemini-3.8-flash", usd_per_1m_input: 1.50, usd_per_1m_output: 7.50, source: SRC_GOOGLE, note: "precio estandar; introductorio 0.75/3.75 hasta 2026-12-31" },
+    FleetPrice {
+        model: "gemini-3.8-flash",
+        usd_per_1m_input: 1.50,
+        usd_per_1m_output: 7.50,
+        source: SRC_GOOGLE,
+        note: "precio estandar; introductorio 0.75/3.75 hasta 2026-12-31",
+    },
     // ---------------- MiniMax (por M tokens) ----------------
-    FleetPrice { model: "minimax-m3.1-flash", usd_per_1m_input: 0.15, usd_per_1m_output: 0.60, source: SRC_MINIMAX, note: "tarifa estandar" },
-    FleetPrice { model: "minimax-m3", usd_per_1m_input: 0.30, usd_per_1m_output: 1.20, source: SRC_MINIMAX, note: "prompt <= 512k; descuento permanente del 50%" },
+    FleetPrice {
+        model: "minimax-m3.1-flash",
+        usd_per_1m_input: 0.15,
+        usd_per_1m_output: 0.60,
+        source: SRC_MINIMAX,
+        note: "tarifa estandar",
+    },
+    FleetPrice {
+        model: "minimax-m3",
+        usd_per_1m_input: 0.30,
+        usd_per_1m_output: 1.20,
+        source: SRC_MINIMAX,
+        note: "prompt <= 512k; descuento permanente del 50%",
+    },
     // ---------------- DeepSeek (por 1M tokens) ----------------
-    FleetPrice { model: "deepseek-flash", usd_per_1m_input: 0.15, usd_per_1m_output: 0.60, source: SRC_DEEPSEEK, note: "cache miss, franja valle (off-peak); pico x2" },
-    FleetPrice { model: "deepseek-v4-pro", usd_per_1m_input: 0.66, usd_per_1m_output: 1.98, source: SRC_DEEPSEEK, note: "cache miss, franja valle (off-peak); pico x2" },
+    FleetPrice {
+        model: "deepseek-flash",
+        usd_per_1m_input: 0.15,
+        usd_per_1m_output: 0.60,
+        source: SRC_DEEPSEEK,
+        note: "cache miss, franja valle (off-peak); pico x2",
+    },
+    FleetPrice {
+        model: "deepseek-v4-pro",
+        usd_per_1m_input: 0.66,
+        usd_per_1m_output: 1.98,
+        source: SRC_DEEPSEEK,
+        note: "cache miss, franja valle (off-peak); pico x2",
+    },
 ];
 
 /// Modelos que la flota usa y **no** se pueden cotizar con una fuente
 /// citable ⇒ quedan como *desconocidos* (el router los penaliza).
 pub const UNPRICED_WITH_REASON: &[(&str, &str)] = &[
-    ("kimi-k3", "el proveedor publica en CNY y no hay fuente de tipo de cambio"),
-    ("kimi-k3.1-pro", "el proveedor publica en CNY y no hay fuente de tipo de cambio"),
-    ("mistral-small-latest", "sin pagina de precios oficial consultada en esta captura"),
-    ("mistral-free", "sin pagina de precios oficial consultada en esta captura"),
-    ("grok", "sin pagina de precios oficial consultada en esta captura"),
-    ("gpt-oss-120b", "pesos abiertos: se sirve en local, no hay precio por API"),
-    ("claude-code", "alias de cliente, no es un modelo facturable"),
+    (
+        "kimi-k3",
+        "el proveedor publica en CNY y no hay fuente de tipo de cambio",
+    ),
+    (
+        "kimi-k3.1-pro",
+        "el proveedor publica en CNY y no hay fuente de tipo de cambio",
+    ),
+    (
+        "mistral-small-latest",
+        "sin pagina de precios oficial consultada en esta captura",
+    ),
+    (
+        "mistral-free",
+        "sin pagina de precios oficial consultada en esta captura",
+    ),
+    (
+        "grok",
+        "sin pagina de precios oficial consultada en esta captura",
+    ),
+    (
+        "gpt-oss-120b",
+        "pesos abiertos: se sirve en local, no hay precio por API",
+    ),
+    (
+        "claude-code",
+        "alias de cliente, no es un modelo facturable",
+    ),
 ];
 
 /// Construye el `PriceBook` de la flota con las fuentes citadas.
@@ -107,7 +350,16 @@ pub fn fleet_price_book() -> PriceBook {
             p.model,
             p.usd_per_1m_input / 1000.0,
             p.usd_per_1m_output / 1000.0,
-            &format!("{} (capturado {}){}", p.source, CAPTURED_AT, if p.note.is_empty() { String::new() } else { format!(" - {}", p.note) }),
+            &format!(
+                "{} (capturado {}){}",
+                p.source,
+                CAPTURED_AT,
+                if p.note.is_empty() {
+                    String::new()
+                } else {
+                    format!(" - {}", p.note)
+                }
+            ),
         );
     }
     // Los que no se pueden citar se registran SIN precio => el `PriceBook` los
@@ -144,10 +396,18 @@ mod tests {
         let pb = fleet_price_book();
         let c = pb.cost_of("gpt-4o-mini", 1_000, 1_000);
         assert!(c.is_verified(), "debe tener precio verificable");
-        assert!((c.usd.unwrap() - 0.00075).abs() < 1e-12, "coste: {:?}", c.usd);
+        assert!(
+            (c.usd.unwrap() - 0.00075).abs() < 1e-12,
+            "coste: {:?}",
+            c.usd
+        );
         // El source lleva la URL oficial y la fecha.
         let src = c.source.unwrap();
-        assert!(src.contains("platform.openai.com/docs/pricing"), "src: {}", src);
+        assert!(
+            src.contains("platform.openai.com/docs/pricing"),
+            "src: {}",
+            src
+        );
         assert!(src.contains(CAPTURED_AT), "src: {}", src);
     }
 

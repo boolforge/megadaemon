@@ -475,11 +475,7 @@ impl DexFile {
             let proto_idx = rd_u16(bytes, base + 2).unwrap_or(0) as usize;
             let name_idx = rd_u32(bytes, base + 4).unwrap_or(0) as usize;
             let proto = dex.protos.get(proto_idx).cloned().unwrap_or_default();
-            let proto_str = format!(
-                "({}){}",
-                proto.parameters.join(""),
-                proto.return_type
-            );
+            let proto_str = format!("({}){}", proto.parameters.join(""), proto.return_type);
             dex.methods.push(DexMethodDef {
                 class_name: dex.types.get(class_idx).cloned().unwrap_or_default(),
                 name: dex.strings.get(name_idx).cloned().unwrap_or_default(),
@@ -523,7 +519,11 @@ impl DexFile {
                     .unwrap_or_else(|| "Ljava/lang/Object;".to_string()),
                 interfaces,
                 access_flags,
-                source_file: dex.strings.get(source_file_idx as usize).cloned().unwrap_or_default(),
+                source_file: dex
+                    .strings
+                    .get(source_file_idx as usize)
+                    .cloned()
+                    .unwrap_or_default(),
                 ..Default::default()
             };
 
@@ -631,10 +631,7 @@ fn read_class_data(
 }
 
 /// Lee un `code_item` → (registros, ins, outs, insns, tries).
-fn read_code_item(
-    bytes: &[u8],
-    off: usize,
-) -> Option<(u16, u16, u16, Vec<u16>, Vec<DexTry>)> {
+fn read_code_item(bytes: &[u8], off: usize) -> Option<(u16, u16, u16, Vec<u16>, Vec<DexTry>)> {
     let registers_size = rd_u16(bytes, off)?;
     let ins_size = rd_u16(bytes, off + 2)?;
     let outs_size = rd_u16(bytes, off + 4)?;
@@ -953,8 +950,8 @@ pub fn instruction_width(opcode: u8) -> usize {
     match opcode_info(opcode).1 {
         "10x" | "12x" | "11n" | "11x" => 1,
         "10t" => 2,
-        "20t" | "20bc" | "22x" | "21t" | "21s" | "21h" | "21c" | "23x" | "22b" | "22t"
-        | "22s" | "22c" | "22cs" => 2,
+        "20t" | "20bc" | "22x" | "21t" | "21s" | "21h" | "21c" | "23x" | "22b" | "22t" | "22s"
+        | "22c" | "22cs" => 2,
         "30t" | "32x" | "31i" | "31t" | "31c" | "35c" | "3rc" => 3,
         "45cc" | "4rcc" => 4,
         "51l" => 5,
@@ -1134,13 +1131,12 @@ fn payload_width(insns: &[u16], i: usize) -> Option<usize> {
     let ident = u0 & 0xff00;
     let size = *insns.get(i + 1)? as usize;
     Some(match ident {
-        0x0100 => 4 + 2 * size,           // packed-switch-payload
-        0x0200 => 2 + 4 * size,           // sparse-switch-payload
+        0x0100 => 4 + 2 * size, // packed-switch-payload
+        0x0200 => 2 + 4 * size, // sparse-switch-payload
         0x0300 => {
             // fill-array-data-payload: element_width en unit+2, size en unit+3
             let width = *insns.get(i + 2)? as usize;
-            let count = (*insns.get(i + 3)? as usize)
-                | ((*insns.get(i + 4)? as usize) << 16);
+            let count = (*insns.get(i + 3)? as usize) | ((*insns.get(i + 4)? as usize) << 16);
             4 + (count.saturating_mul(width) + 1) / 2
         }
         _ => return None,
@@ -1260,7 +1256,8 @@ pub fn open_bundle(path: &str) -> Result<ApkBundle, String> {
     };
 
     let cursor = Cursor::new(raw);
-    let mut archive = zip::ZipArchive::new(cursor).map_err(|e| format!("no es un ZIP válido: {}", e))?;
+    let mut archive =
+        zip::ZipArchive::new(cursor).map_err(|e| format!("no es un ZIP válido: {}", e))?;
 
     for i in 0..archive.len() {
         let mut entry = match archive.by_index(i) {
@@ -1393,8 +1390,8 @@ pub struct ClassProfile {
 /// Nombres cortos que **no** son ofuscación (los genera el tooling o el
 /// idioma) pero que encajan en el patrón "1-3 caracteres alfanuméricos".
 const NOT_OBFUSCATED_SHORT: [&str; 24] = [
-    "R", "OK", "ID", "T", "K", "V", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "L", "M", "N",
-    "O", "P", "Q", "S", "U",
+    "R", "OK", "ID", "T", "K", "V", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "L", "M",
+    "N", "O", "P", "Q", "S", "U",
 ];
 
 /// ¿El nombre parece ofuscado (1-3 caracteres alfanuméricos con letras)?
@@ -1463,15 +1460,20 @@ fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
         ..Default::default()
     };
 
-    for &(fidx, _) in class.static_fields.iter().chain(class.instance_fields.iter()) {
+    for &(fidx, _) in class
+        .static_fields
+        .iter()
+        .chain(class.instance_fields.iter())
+    {
         if let Some(f) = dex.fields.get(fidx as usize) {
             prof.static_field_types.push(f.field_type.clone());
         }
     }
 
-    let has_static_array = prof.static_field_types.iter().any(|t| {
-        t == "[I" || t == "[B" || t == "[C" || t == "[Ljava/lang/String;"
-    });
+    let has_static_array = prof
+        .static_field_types
+        .iter()
+        .any(|t| t == "[I" || t == "[B" || t == "[C" || t == "[Ljava/lang/String;");
 
     for body in &class.methods {
         let mdef = dex.methods.get(body.method_idx as usize);
@@ -1579,11 +1581,8 @@ fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
     }
 
     // Descifrador de strings: array estático + XOR + construcción de String.
-    prof.is_string_decryptor = has_static_array
-        && prof
-            .methods
-            .iter()
-            .any(|m| m.uses_xor && m.creates_string);
+    prof.is_string_decryptor =
+        has_static_array && prof.methods.iter().any(|m| m.uses_xor && m.creates_string);
 
     prof
 }
@@ -1625,78 +1624,438 @@ pub struct RoleRule {
 /// El nombre de la clase ofuscada no dice nada; lo que dice es **a qué APIs
 /// llama**.  Ésa es la evidencia que se usa aquí.
 pub const ROLE_RULES: &[RoleRule] = &[
-    RoleRule { class: "Ljavax/crypto/Cipher;", method: "doFinal", role: "cipher", confidence: 70 },
-    RoleRule { class: "Ljavax/crypto/Cipher;", method: "init", role: "cipher", confidence: 65 },
-    RoleRule { class: "Ljavax/crypto/Mac;", method: "doFinal", role: "hmac", confidence: 76 },
-    RoleRule { class: "Ljavax/crypto/spec/SecretKeySpec;", method: "<init>", role: "keyMaterial", confidence: 62 },
-    RoleRule { class: "Ljava/security/MessageDigest;", method: "digest", role: "digest", confidence: 76 },
-    RoleRule { class: "Ljava/security/KeyStore;", method: "load", role: "keyStore", confidence: 72 },
-    RoleRule { class: "Landroid/content/pm/PackageManager;", method: "getPackageInfo", role: "pmQuery", confidence: 76 },
-    RoleRule { class: "Landroid/content/pm/PackageManager;", method: "getApplicationInfo", role: "pmQuery", confidence: 72 },
-    RoleRule { class: "Landroid/content/pm/PackageManager;", method: "queryIntentActivities", role: "pmQuery", confidence: 72 },
-    RoleRule { class: "Landroid/content/pm/PackageManager;", method: "getInstalledPackages", role: "pmInventory", confidence: 78 },
-    RoleRule { class: "Landroid/content/pm/PackageManager;", method: "installPackage", role: "pmInstall", confidence: 86 },
-    RoleRule { class: "Landroid/content/pm/PackageInstaller;", method: "", role: "pmInstall", confidence: 80 },
-    RoleRule { class: "Landroid/telephony/TelephonyManager;", method: "getDeviceId", role: "telephonyInfo", confidence: 82 },
-    RoleRule { class: "Landroid/telephony/TelephonyManager;", method: "getLine1Number", role: "telephonyInfo", confidence: 82 },
-    RoleRule { class: "Landroid/telephony/TelephonyManager;", method: "getSubscriberId", role: "telephonyInfo", confidence: 82 },
-    RoleRule { class: "Landroid/telephony/TelephonyManager;", method: "getSimSerialNumber", role: "simInfo", confidence: 78 },
-    RoleRule { class: "Landroid/telephony/TelephonyManager;", method: "getNetworkOperator", role: "simInfo", confidence: 72 },
-    RoleRule { class: "Landroid/net/ConnectivityManager;", method: "getActiveNetworkInfo", role: "netState", confidence: 72 },
-    RoleRule { class: "Landroid/net/ConnectivityManager;", method: "getNetworkCapabilities", role: "netState", confidence: 70 },
-    RoleRule { class: "Landroid/location/LocationManager;", method: "getLastKnownLocation", role: "locationProvider", confidence: 78 },
-    RoleRule { class: "Landroid/location/LocationManager;", method: "requestLocationUpdates", role: "locationProvider", confidence: 78 },
-    RoleRule { class: "Landroid/location/LocationManager;", method: "", role: "locationProvider", confidence: 60 },
-    RoleRule { class: "Landroid/hardware/Camera;", method: "open", role: "camera", confidence: 78 },
-    RoleRule { class: "Landroid/media/MediaRecorder;", method: "setAudioSource", role: "audioRecorder", confidence: 78 },
-    RoleRule { class: "Landroid/media/AudioRecord;", method: "startRecording", role: "audioCapture", confidence: 84 },
-    RoleRule { class: "Landroid/webkit/WebView;", method: "addJavascriptInterface", role: "webViewBridge", confidence: 88 },
-    RoleRule { class: "Landroid/webkit/WebView;", method: "setJavaScriptEnabled", role: "webView", confidence: 70 },
-    RoleRule { class: "Landroid/webkit/WebView;", method: "loadUrl", role: "webView", confidence: 66 },
-    RoleRule { class: "Ljava/net/HttpURLConnection;", method: "", role: "httpClient", confidence: 72 },
-    RoleRule { class: "Ljava/net/URL;", method: "openConnection", role: "httpClient", confidence: 68 },
-    RoleRule { class: "Lokhttp3/OkHttpClient;", method: "", role: "httpClient", confidence: 78 },
-    RoleRule { class: "Lcom/google/gson/Gson;", method: "fromJson", role: "jsonParser", confidence: 80 },
-    RoleRule { class: "Lcom/google/gson/Gson;", method: "toJson", role: "jsonParser", confidence: 78 },
-    RoleRule { class: "Lorg/json/JSONObject;", method: "", role: "jsonHelper", confidence: 72 },
-    RoleRule { class: "Lorg/json/JSONArray;", method: "", role: "jsonHelper", confidence: 66 },
-    RoleRule { class: "Lcom/android/internal/org/json/JSONObject;", method: "", role: "jsonHelper", confidence: 72 },
-    RoleRule { class: "Landroid/database/sqlite/SQLiteDatabase;", method: "", role: "dbHelper", confidence: 78 },
-    RoleRule { class: "Landroid/content/SharedPreferences;", method: "getSharedPreferences", role: "prefsStore", confidence: 72 },
-    RoleRule { class: "Landroid/util/Base64;", method: "", role: "base64Helper", confidence: 76 },
-    RoleRule { class: "Ljava/util/zip/ZipInputStream;", method: "", role: "zipHelper", confidence: 72 },
-    RoleRule { class: "Ljava/util/zip/ZipEntry;", method: "", role: "zipHelper", confidence: 62 },
-    RoleRule { class: "Ljava/io/FileOutputStream;", method: "", role: "fileWriter", confidence: 66 },
-    RoleRule { class: "Ljava/io/FileInputStream;", method: "", role: "fileReader", confidence: 66 },
-    RoleRule { class: "Landroid/accounts/AccountManager;", method: "", role: "accountManager", confidence: 78 },
-    RoleRule { class: "Landroid/os/Build;", method: "", role: "deviceInfo", confidence: 64 },
-    RoleRule { class: "Landroid/os/Environment;", method: "", role: "envInfo", confidence: 58 },
-    RoleRule { class: "Landroid/provider/Settings$Secure;", method: "getString", role: "settingsReader", confidence: 72 },
-    RoleRule { class: "Landroid/provider/Settings$Global;", method: "getString", role: "settingsReader", confidence: 68 },
-    RoleRule { class: "Lcom/android/vending/billing/IInAppBillingService;", method: "", role: "billingClient", confidence: 90 },
-    RoleRule { class: "Lcom/android/billingclient/api/BillingClient;", method: "", role: "billingClient", confidence: 90 },
-    RoleRule { class: "Lcom/google/android/gms/ads/", method: "", role: "adsSdk", confidence: 88 },
-    RoleRule { class: "Lcom/facebook/", method: "", role: "socialSdk", confidence: 84 },
-    RoleRule { class: "Lcom/google/firebase/", method: "", role: "firebaseSdk", confidence: 86 },
-    RoleRule { class: "Lcom/android/notification/GcmListenerService;", method: "", role: "pushReceiver", confidence: 82 },
-    RoleRule { class: "Lcom/google/android/gms/gcm/", method: "", role: "pushReceiver", confidence: 82 },
-    RoleRule { class: "Landroid/app/NotificationManager;", method: "notify", role: "notifier", confidence: 64 },
-    RoleRule { class: "Ljava/lang/reflect/Method;", method: "invoke", role: "reflection", confidence: 72 },
-    RoleRule { class: "Ldalvik/system/DexClassLoader;", method: "", role: "dynamicLoader", confidence: 92 },
-    RoleRule { class: "Ldalvik/system/PathClassLoader;", method: "", role: "dynamicLoader", confidence: 88 },
-    RoleRule { class: "Ldalvik/system/InMemoryDexClassLoader;", method: "", role: "dynamicLoader", confidence: 92 },
-    RoleRule { class: "Ldalvik/system/ClassLoader;", method: "loadClass", role: "classLoader", confidence: 74 },
-    RoleRule { class: "Ljava/lang/Class;", method: "forName", role: "classLoader", confidence: 72 },
-    RoleRule { class: "Landroid/net/Uri;", method: "parse", role: "uriHelper", confidence: 60 },
-    RoleRule { class: "Ljavax/net/ssl/SSLContext;", method: "getInstance", role: "tlsHelper", confidence: 72 },
-    RoleRule { class: "Lorg/apache/http/", method: "", role: "httpClient", confidence: 72 },
-    RoleRule { class: "Landroid/app/admin/DevicePolicyManager;", method: "", role: "deviceAdmin", confidence: 84 },
-    RoleRule { class: "Landroid/app/backup/BackupManager;", method: "", role: "backupHelper", confidence: 82 },
-    RoleRule { class: "Landroid/telephony/SmsManager;", method: "", role: "smsSender", confidence: 86 },
-    RoleRule { class: "Landroid/provider/Telephony;", method: "", role: "smsReader", confidence: 84 },
-    RoleRule { class: "Landroid/content/ClipData;", method: "", role: "clipboard", confidence: 70 },
-    RoleRule { class: "Landroid/util/DisplayMetrics;", method: "", role: "screenMetrics", confidence: 60 },
-    RoleRule { class: "Ljava/util/UUID;", method: "", role: "uuidHelper", confidence: 55 },
+    RoleRule {
+        class: "Ljavax/crypto/Cipher;",
+        method: "doFinal",
+        role: "cipher",
+        confidence: 70,
+    },
+    RoleRule {
+        class: "Ljavax/crypto/Cipher;",
+        method: "init",
+        role: "cipher",
+        confidence: 65,
+    },
+    RoleRule {
+        class: "Ljavax/crypto/Mac;",
+        method: "doFinal",
+        role: "hmac",
+        confidence: 76,
+    },
+    RoleRule {
+        class: "Ljavax/crypto/spec/SecretKeySpec;",
+        method: "<init>",
+        role: "keyMaterial",
+        confidence: 62,
+    },
+    RoleRule {
+        class: "Ljava/security/MessageDigest;",
+        method: "digest",
+        role: "digest",
+        confidence: 76,
+    },
+    RoleRule {
+        class: "Ljava/security/KeyStore;",
+        method: "load",
+        role: "keyStore",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/content/pm/PackageManager;",
+        method: "getPackageInfo",
+        role: "pmQuery",
+        confidence: 76,
+    },
+    RoleRule {
+        class: "Landroid/content/pm/PackageManager;",
+        method: "getApplicationInfo",
+        role: "pmQuery",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/content/pm/PackageManager;",
+        method: "queryIntentActivities",
+        role: "pmQuery",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/content/pm/PackageManager;",
+        method: "getInstalledPackages",
+        role: "pmInventory",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Landroid/content/pm/PackageManager;",
+        method: "installPackage",
+        role: "pmInstall",
+        confidence: 86,
+    },
+    RoleRule {
+        class: "Landroid/content/pm/PackageInstaller;",
+        method: "",
+        role: "pmInstall",
+        confidence: 80,
+    },
+    RoleRule {
+        class: "Landroid/telephony/TelephonyManager;",
+        method: "getDeviceId",
+        role: "telephonyInfo",
+        confidence: 82,
+    },
+    RoleRule {
+        class: "Landroid/telephony/TelephonyManager;",
+        method: "getLine1Number",
+        role: "telephonyInfo",
+        confidence: 82,
+    },
+    RoleRule {
+        class: "Landroid/telephony/TelephonyManager;",
+        method: "getSubscriberId",
+        role: "telephonyInfo",
+        confidence: 82,
+    },
+    RoleRule {
+        class: "Landroid/telephony/TelephonyManager;",
+        method: "getSimSerialNumber",
+        role: "simInfo",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Landroid/telephony/TelephonyManager;",
+        method: "getNetworkOperator",
+        role: "simInfo",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/net/ConnectivityManager;",
+        method: "getActiveNetworkInfo",
+        role: "netState",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/net/ConnectivityManager;",
+        method: "getNetworkCapabilities",
+        role: "netState",
+        confidence: 70,
+    },
+    RoleRule {
+        class: "Landroid/location/LocationManager;",
+        method: "getLastKnownLocation",
+        role: "locationProvider",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Landroid/location/LocationManager;",
+        method: "requestLocationUpdates",
+        role: "locationProvider",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Landroid/location/LocationManager;",
+        method: "",
+        role: "locationProvider",
+        confidence: 60,
+    },
+    RoleRule {
+        class: "Landroid/hardware/Camera;",
+        method: "open",
+        role: "camera",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Landroid/media/MediaRecorder;",
+        method: "setAudioSource",
+        role: "audioRecorder",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Landroid/media/AudioRecord;",
+        method: "startRecording",
+        role: "audioCapture",
+        confidence: 84,
+    },
+    RoleRule {
+        class: "Landroid/webkit/WebView;",
+        method: "addJavascriptInterface",
+        role: "webViewBridge",
+        confidence: 88,
+    },
+    RoleRule {
+        class: "Landroid/webkit/WebView;",
+        method: "setJavaScriptEnabled",
+        role: "webView",
+        confidence: 70,
+    },
+    RoleRule {
+        class: "Landroid/webkit/WebView;",
+        method: "loadUrl",
+        role: "webView",
+        confidence: 66,
+    },
+    RoleRule {
+        class: "Ljava/net/HttpURLConnection;",
+        method: "",
+        role: "httpClient",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Ljava/net/URL;",
+        method: "openConnection",
+        role: "httpClient",
+        confidence: 68,
+    },
+    RoleRule {
+        class: "Lokhttp3/OkHttpClient;",
+        method: "",
+        role: "httpClient",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Lcom/google/gson/Gson;",
+        method: "fromJson",
+        role: "jsonParser",
+        confidence: 80,
+    },
+    RoleRule {
+        class: "Lcom/google/gson/Gson;",
+        method: "toJson",
+        role: "jsonParser",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Lorg/json/JSONObject;",
+        method: "",
+        role: "jsonHelper",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Lorg/json/JSONArray;",
+        method: "",
+        role: "jsonHelper",
+        confidence: 66,
+    },
+    RoleRule {
+        class: "Lcom/android/internal/org/json/JSONObject;",
+        method: "",
+        role: "jsonHelper",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/database/sqlite/SQLiteDatabase;",
+        method: "",
+        role: "dbHelper",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Landroid/content/SharedPreferences;",
+        method: "getSharedPreferences",
+        role: "prefsStore",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/util/Base64;",
+        method: "",
+        role: "base64Helper",
+        confidence: 76,
+    },
+    RoleRule {
+        class: "Ljava/util/zip/ZipInputStream;",
+        method: "",
+        role: "zipHelper",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Ljava/util/zip/ZipEntry;",
+        method: "",
+        role: "zipHelper",
+        confidence: 62,
+    },
+    RoleRule {
+        class: "Ljava/io/FileOutputStream;",
+        method: "",
+        role: "fileWriter",
+        confidence: 66,
+    },
+    RoleRule {
+        class: "Ljava/io/FileInputStream;",
+        method: "",
+        role: "fileReader",
+        confidence: 66,
+    },
+    RoleRule {
+        class: "Landroid/accounts/AccountManager;",
+        method: "",
+        role: "accountManager",
+        confidence: 78,
+    },
+    RoleRule {
+        class: "Landroid/os/Build;",
+        method: "",
+        role: "deviceInfo",
+        confidence: 64,
+    },
+    RoleRule {
+        class: "Landroid/os/Environment;",
+        method: "",
+        role: "envInfo",
+        confidence: 58,
+    },
+    RoleRule {
+        class: "Landroid/provider/Settings$Secure;",
+        method: "getString",
+        role: "settingsReader",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/provider/Settings$Global;",
+        method: "getString",
+        role: "settingsReader",
+        confidence: 68,
+    },
+    RoleRule {
+        class: "Lcom/android/vending/billing/IInAppBillingService;",
+        method: "",
+        role: "billingClient",
+        confidence: 90,
+    },
+    RoleRule {
+        class: "Lcom/android/billingclient/api/BillingClient;",
+        method: "",
+        role: "billingClient",
+        confidence: 90,
+    },
+    RoleRule {
+        class: "Lcom/google/android/gms/ads/",
+        method: "",
+        role: "adsSdk",
+        confidence: 88,
+    },
+    RoleRule {
+        class: "Lcom/facebook/",
+        method: "",
+        role: "socialSdk",
+        confidence: 84,
+    },
+    RoleRule {
+        class: "Lcom/google/firebase/",
+        method: "",
+        role: "firebaseSdk",
+        confidence: 86,
+    },
+    RoleRule {
+        class: "Lcom/android/notification/GcmListenerService;",
+        method: "",
+        role: "pushReceiver",
+        confidence: 82,
+    },
+    RoleRule {
+        class: "Lcom/google/android/gms/gcm/",
+        method: "",
+        role: "pushReceiver",
+        confidence: 82,
+    },
+    RoleRule {
+        class: "Landroid/app/NotificationManager;",
+        method: "notify",
+        role: "notifier",
+        confidence: 64,
+    },
+    RoleRule {
+        class: "Ljava/lang/reflect/Method;",
+        method: "invoke",
+        role: "reflection",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Ldalvik/system/DexClassLoader;",
+        method: "",
+        role: "dynamicLoader",
+        confidence: 92,
+    },
+    RoleRule {
+        class: "Ldalvik/system/PathClassLoader;",
+        method: "",
+        role: "dynamicLoader",
+        confidence: 88,
+    },
+    RoleRule {
+        class: "Ldalvik/system/InMemoryDexClassLoader;",
+        method: "",
+        role: "dynamicLoader",
+        confidence: 92,
+    },
+    RoleRule {
+        class: "Ldalvik/system/ClassLoader;",
+        method: "loadClass",
+        role: "classLoader",
+        confidence: 74,
+    },
+    RoleRule {
+        class: "Ljava/lang/Class;",
+        method: "forName",
+        role: "classLoader",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/net/Uri;",
+        method: "parse",
+        role: "uriHelper",
+        confidence: 60,
+    },
+    RoleRule {
+        class: "Ljavax/net/ssl/SSLContext;",
+        method: "getInstance",
+        role: "tlsHelper",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Lorg/apache/http/",
+        method: "",
+        role: "httpClient",
+        confidence: 72,
+    },
+    RoleRule {
+        class: "Landroid/app/admin/DevicePolicyManager;",
+        method: "",
+        role: "deviceAdmin",
+        confidence: 84,
+    },
+    RoleRule {
+        class: "Landroid/app/backup/BackupManager;",
+        method: "",
+        role: "backupHelper",
+        confidence: 82,
+    },
+    RoleRule {
+        class: "Landroid/telephony/SmsManager;",
+        method: "",
+        role: "smsSender",
+        confidence: 86,
+    },
+    RoleRule {
+        class: "Landroid/provider/Telephony;",
+        method: "",
+        role: "smsReader",
+        confidence: 84,
+    },
+    RoleRule {
+        class: "Landroid/content/ClipData;",
+        method: "",
+        role: "clipboard",
+        confidence: 70,
+    },
+    RoleRule {
+        class: "Landroid/util/DisplayMetrics;",
+        method: "",
+        role: "screenMetrics",
+        confidence: 60,
+    },
+    RoleRule {
+        class: "Ljava/util/UUID;",
+        method: "",
+        role: "uuidHelper",
+        confidence: 55,
+    },
 ];
 
 /// Una regla que sugiere un **nombre de método** por su contexto.
@@ -1713,28 +2072,138 @@ pub struct MethodRule {
 
 /// Tabla de reglas de renombrado de **métodos**.
 pub const METHOD_RULES: &[MethodRule] = &[
-    MethodRule { callee_class: "Ljavax/crypto/Cipher;", callee_method: "doFinal", suggested: "encryptOrDecrypt", confidence: 78 },
-    MethodRule { callee_class: "Ljavax/crypto/Cipher;", callee_method: "init", suggested: "initCipher", confidence: 68 },
-    MethodRule { callee_class: "Ljavax/crypto/Mac;", callee_method: "doFinal", suggested: "computeHmac", confidence: 80 },
-    MethodRule { callee_class: "Ljava/security/MessageDigest;", callee_method: "digest", suggested: "computeDigest", confidence: 76 },
-    MethodRule { callee_class: "Ldalvik/system/DexClassLoader;", callee_method: "<init>", suggested: "loadDynamicDex", confidence: 86 },
-    MethodRule { callee_class: "Ldalvik/system/PathClassLoader;", callee_method: "<init>", suggested: "loadDynamicDex", confidence: 84 },
-    MethodRule { callee_class: "Ljava/lang/Class;", callee_method: "forName", suggested: "resolveClass", confidence: 76 },
-    MethodRule { callee_class: "Landroid/content/pm/PackageManager;", callee_method: "getPackageInfo", suggested: "queryPackageInfo", confidence: 78 },
-    MethodRule { callee_class: "Landroid/telephony/TelephonyManager;", callee_method: "getDeviceId", suggested: "readDeviceId", confidence: 82 },
-    MethodRule { callee_class: "Landroid/telephony/TelephonyManager;", callee_method: "getLine1Number", suggested: "readPhoneNumber", confidence: 82 },
-    MethodRule { callee_class: "Landroid/location/LocationManager;", callee_method: "getLastKnownLocation", suggested: "readLastLocation", confidence: 78 },
-    MethodRule { callee_class: "Landroid/util/Base64;", callee_method: "encodeToString", suggested: "encodeBase64", confidence: 78 },
-    MethodRule { callee_class: "Landroid/util/Base64;", callee_method: "decode", suggested: "decodeBase64", confidence: 78 },
-    MethodRule { callee_class: "Landroid/content/SharedPreferences;", callee_method: "getSharedPreferences", suggested: "openPreferences", confidence: 74 },
-    MethodRule { callee_class: "Landroid/webkit/WebView;", callee_method: "addJavascriptInterface", suggested: "exposeJsBridge", confidence: 88 },
-    MethodRule { callee_class: "Landroid/webkit/WebView;", callee_method: "setJavaScriptEnabled", suggested: "enableJavaScript", confidence: 76 },
-    MethodRule { callee_class: "Lcom/google/gson/Gson;", callee_method: "fromJson", suggested: "parseJson", confidence: 80 },
-    MethodRule { callee_class: "Lcom/google/gson/Gson;", callee_method: "toJson", suggested: "serializeJson", confidence: 80 },
-    MethodRule { callee_class: "Landroid/telephony/SmsManager;", callee_method: "sendTextMessage", suggested: "sendSms", confidence: 88 },
-    MethodRule { callee_class: "Ljava/util/zip/ZipInputStream;", callee_method: "getNextEntry", suggested: "nextZipEntry", confidence: 70 },
-    MethodRule { callee_class: "Landroid/app/Activity;", callee_method: "startActivity", suggested: "launchActivity", confidence: 66 },
-    MethodRule { callee_class: "Ljava/lang/String;", callee_method: "<init>", suggested: "buildString", confidence: 55 },
+    MethodRule {
+        callee_class: "Ljavax/crypto/Cipher;",
+        callee_method: "doFinal",
+        suggested: "encryptOrDecrypt",
+        confidence: 78,
+    },
+    MethodRule {
+        callee_class: "Ljavax/crypto/Cipher;",
+        callee_method: "init",
+        suggested: "initCipher",
+        confidence: 68,
+    },
+    MethodRule {
+        callee_class: "Ljavax/crypto/Mac;",
+        callee_method: "doFinal",
+        suggested: "computeHmac",
+        confidence: 80,
+    },
+    MethodRule {
+        callee_class: "Ljava/security/MessageDigest;",
+        callee_method: "digest",
+        suggested: "computeDigest",
+        confidence: 76,
+    },
+    MethodRule {
+        callee_class: "Ldalvik/system/DexClassLoader;",
+        callee_method: "<init>",
+        suggested: "loadDynamicDex",
+        confidence: 86,
+    },
+    MethodRule {
+        callee_class: "Ldalvik/system/PathClassLoader;",
+        callee_method: "<init>",
+        suggested: "loadDynamicDex",
+        confidence: 84,
+    },
+    MethodRule {
+        callee_class: "Ljava/lang/Class;",
+        callee_method: "forName",
+        suggested: "resolveClass",
+        confidence: 76,
+    },
+    MethodRule {
+        callee_class: "Landroid/content/pm/PackageManager;",
+        callee_method: "getPackageInfo",
+        suggested: "queryPackageInfo",
+        confidence: 78,
+    },
+    MethodRule {
+        callee_class: "Landroid/telephony/TelephonyManager;",
+        callee_method: "getDeviceId",
+        suggested: "readDeviceId",
+        confidence: 82,
+    },
+    MethodRule {
+        callee_class: "Landroid/telephony/TelephonyManager;",
+        callee_method: "getLine1Number",
+        suggested: "readPhoneNumber",
+        confidence: 82,
+    },
+    MethodRule {
+        callee_class: "Landroid/location/LocationManager;",
+        callee_method: "getLastKnownLocation",
+        suggested: "readLastLocation",
+        confidence: 78,
+    },
+    MethodRule {
+        callee_class: "Landroid/util/Base64;",
+        callee_method: "encodeToString",
+        suggested: "encodeBase64",
+        confidence: 78,
+    },
+    MethodRule {
+        callee_class: "Landroid/util/Base64;",
+        callee_method: "decode",
+        suggested: "decodeBase64",
+        confidence: 78,
+    },
+    MethodRule {
+        callee_class: "Landroid/content/SharedPreferences;",
+        callee_method: "getSharedPreferences",
+        suggested: "openPreferences",
+        confidence: 74,
+    },
+    MethodRule {
+        callee_class: "Landroid/webkit/WebView;",
+        callee_method: "addJavascriptInterface",
+        suggested: "exposeJsBridge",
+        confidence: 88,
+    },
+    MethodRule {
+        callee_class: "Landroid/webkit/WebView;",
+        callee_method: "setJavaScriptEnabled",
+        suggested: "enableJavaScript",
+        confidence: 76,
+    },
+    MethodRule {
+        callee_class: "Lcom/google/gson/Gson;",
+        callee_method: "fromJson",
+        suggested: "parseJson",
+        confidence: 80,
+    },
+    MethodRule {
+        callee_class: "Lcom/google/gson/Gson;",
+        callee_method: "toJson",
+        suggested: "serializeJson",
+        confidence: 80,
+    },
+    MethodRule {
+        callee_class: "Landroid/telephony/SmsManager;",
+        callee_method: "sendTextMessage",
+        suggested: "sendSms",
+        confidence: 88,
+    },
+    MethodRule {
+        callee_class: "Ljava/util/zip/ZipInputStream;",
+        callee_method: "getNextEntry",
+        suggested: "nextZipEntry",
+        confidence: 70,
+    },
+    MethodRule {
+        callee_class: "Landroid/app/Activity;",
+        callee_method: "startActivity",
+        suggested: "launchActivity",
+        confidence: 66,
+    },
+    MethodRule {
+        callee_class: "Ljava/lang/String;",
+        callee_method: "<init>",
+        suggested: "buildString",
+        confidence: 55,
+    },
 ];
 
 /// Confianza mínima para **aplicar** un renombrado.
@@ -2225,7 +2694,14 @@ pub fn detect_proguard_like_stats_full(
 /// imports del ELF (preciso) y **no** en cadenas sueltas (falsos positivos
 /// con "java.lang.System", "System.currentTimeMillis"…).
 pub const DANGEROUS_IMPORTS: &[&str] = &[
-    "system", "execve", "execl", "execlp", "execle", "execvp", "popen", "posix_spawn",
+    "system",
+    "execve",
+    "execl",
+    "execlp",
+    "execle",
+    "execvp",
+    "popen",
+    "posix_spawn",
 ];
 
 /// Cadenas **exactas** que delatan ejecucion de comandos o rootkits.
@@ -2243,17 +2719,52 @@ pub const DANGEROUS_STRINGS: &[&str] = &[
 
 /// Funciones de libc que un framework de hooking intercepta con frecuencia.
 pub const HOOK_SURFACE: &[&str] = &[
-    "open", "openat", "fopen", "readlink", "stat", "access", "getenv",
-    "ptrace", "dlopen", "dlsym", "mprotect", "mmap", "mprotect", "fork",
-    "system", "execve", "popen", "kill", "signal", "sigaction", "connect",
-    "send", "recv", "strcmp", "strncmp", "memcmp", "__system_property_get",
-    "prctl", "syscall",
+    "open",
+    "openat",
+    "fopen",
+    "readlink",
+    "stat",
+    "access",
+    "getenv",
+    "ptrace",
+    "dlopen",
+    "dlsym",
+    "mprotect",
+    "mmap",
+    "mprotect",
+    "fork",
+    "system",
+    "execve",
+    "popen",
+    "kill",
+    "signal",
+    "sigaction",
+    "connect",
+    "send",
+    "recv",
+    "strcmp",
+    "strncmp",
+    "memcmp",
+    "__system_property_get",
+    "prctl",
+    "syscall",
 ];
 
 /// Indicadores de frameworks de instrumentación en el interior de una `.so`.
 pub const FRAMEWORK_MARKERS: &[&str] = &[
-    "frida", "xposed", "substrate", "sandhook", "whale", "epic", "yahfa",
-    "riru", "zygisk", "lsposed", "liberty", "dobby", "shadowhook",
+    "frida",
+    "xposed",
+    "substrate",
+    "sandhook",
+    "whale",
+    "epic",
+    "yahfa",
+    "riru",
+    "zygisk",
+    "lsposed",
+    "liberty",
+    "dobby",
+    "shadowhook",
 ];
 
 /// Lo que se sabe de una biblioteca nativa embebida.
@@ -2297,11 +2808,7 @@ pub struct NativeLibInfo {
 pub fn analyze_native(path: &str, bytes: &[u8]) -> NativeLibInfo {
     let mut info = NativeLibInfo {
         path: path.to_string(),
-        abi: path
-            .split('/')
-            .nth(1)
-            .unwrap_or("")
-            .to_string(),
+        abi: path.split('/').nth(1).unwrap_or("").to_string(),
         name: path.rsplit('/').next().unwrap_or(path).to_string(),
         size: bytes.len() as u64,
         sha256: sha256_hex(bytes),
@@ -2314,8 +2821,18 @@ pub fn analyze_native(path: &str, bytes: &[u8]) -> NativeLibInfo {
             info.stripped = elf.stripped;
             info.machine = elf.machine_name.clone();
             info.elf_type = elf.type_name.clone();
-            info.exports = elf.exported.iter().take(MAX_NATIVE_SYMBOLS).cloned().collect();
-            info.imports = elf.imported.iter().take(MAX_NATIVE_SYMBOLS).cloned().collect();
+            info.exports = elf
+                .exported
+                .iter()
+                .take(MAX_NATIVE_SYMBOLS)
+                .cloned()
+                .collect();
+            info.imports = elf
+                .imported
+                .iter()
+                .take(MAX_NATIVE_SYMBOLS)
+                .cloned()
+                .collect();
             info.needed = elf.needed.clone();
             info.jni_onload = elf.exported.iter().any(|s| s == "JNI_OnLoad");
         }
@@ -2328,7 +2845,10 @@ pub fn analyze_native(path: &str, bytes: &[u8]) -> NativeLibInfo {
     let strings = format_oracle::extract_strings(bytes, 5);
     for s in &strings {
         let low = s.to_lowercase();
-        if HOOK_SURFACE.iter().any(|h| low.contains(&format!("_{}", h)) || low == *h) {
+        if HOOK_SURFACE
+            .iter()
+            .any(|h| low.contains(&format!("_{}", h)) || low == *h)
+        {
             let name = s.trim_start_matches('_').to_string();
             if !info.hook_surface.contains(&name) && info.hook_surface.len() < 24 {
                 info.hook_surface.push(name);
@@ -2438,7 +2958,13 @@ pub fn extract_endpoints(text: &str) -> Vec<String> {
             let mut j = i;
             while j < bytes.len() {
                 let c = bytes[j];
-                if c.is_ascii_whitespace() || c == b'"' || c == b'\'' || c == b'<' || c == b'>' || c == b'\\' {
+                if c.is_ascii_whitespace()
+                    || c == b'"'
+                    || c == b'\''
+                    || c == b'<'
+                    || c == b'>'
+                    || c == b'\\'
+                {
                     break;
                 }
                 j += 1;
@@ -2454,7 +2980,6 @@ pub fn extract_endpoints(text: &str) -> Vec<String> {
     }
     out
 }
-
 
 // ========================================================================= //
 // Puntos de descifrado y strings cifrados
@@ -2940,7 +3465,6 @@ pub fn scan(apk_path: &str) -> Value {
             }
         }
 
-
         dex_report.push(json!({
             "name": name,
             "sha256": dex.sha256,
@@ -2950,7 +3474,6 @@ pub fn scan(apk_path: &str) -> Value {
             "strings": dex.strings.len(),
             "warnings": dex.warnings,
         }));
-
     }
 
     // ------------------------------------------------------------------ //
@@ -2982,18 +3505,15 @@ pub fn scan(apk_path: &str) -> Value {
     }
 
     let pick = |cat: &str| -> Option<Value> {
-        signatures
-            .iter()
-            .find(|s| s.category == cat)
-            .map(|s| {
-                json!({
-                    "name": s.name,
-                    "vendor": s.vendor,
-                    "confidence": s.confidence,
-                    "evidence": s.evidence,
-                    "note": s.note,
-                })
+        signatures.iter().find(|s| s.category == cat).map(|s| {
+            json!({
+                "name": s.name,
+                "vendor": s.vendor,
+                "confidence": s.confidence,
+                "evidence": s.evidence,
+                "note": s.note,
             })
+        })
     };
     let obfuscator = pick("obfuscator");
     let packer = pick("packer").or_else(|| pick("protector"));
@@ -3081,8 +3601,10 @@ pub fn scan(apk_path: &str) -> Value {
             id: "DEBUGGABLE".to_string(),
             severity: "high".to_string(),
             title: "android:debuggable=true".to_string(),
-            detail: "La app se depura: cualquier usuario puede adjuntar un depurador al proceso.".to_string(),
-            evidence: "AndroidManifest.xml -> <application android:debuggable=\"true\">".to_string(),
+            detail: "La app se depura: cualquier usuario puede adjuntar un depurador al proceso."
+                .to_string(),
+            evidence: "AndroidManifest.xml -> <application android:debuggable=\"true\">"
+                .to_string(),
             cwe: Some("CWE-489".to_string()),
         });
     }
@@ -3092,7 +3614,8 @@ pub fn scan(apk_path: &str) -> Value {
             severity: "medium".to_string(),
             title: "android:allowBackup=true".to_string(),
             detail: "El `adb backup` puede extraer los datos privados de la app.".to_string(),
-            evidence: "AndroidManifest.xml -> <application android:allowBackup=\"true\">".to_string(),
+            evidence: "AndroidManifest.xml -> <application android:allowBackup=\"true\">"
+                .to_string(),
             cwe: Some("CWE-530".to_string()),
         });
     }
@@ -3102,7 +3625,8 @@ pub fn scan(apk_path: &str) -> Value {
             severity: "medium".to_string(),
             title: "android:usesCleartextTraffic=true".to_string(),
             detail: "Se permite trafico HTTP en claro.".to_string(),
-            evidence: "AndroidManifest.xml -> <application android:usesCleartextTraffic=\"true\">".to_string(),
+            evidence: "AndroidManifest.xml -> <application android:usesCleartextTraffic=\"true\">"
+                .to_string(),
             cwe: Some("CWE-319".to_string()),
         });
     }
@@ -3122,12 +3646,18 @@ pub fn scan(apk_path: &str) -> Value {
             cwe: Some("CWE-319".to_string()),
         });
     }
-    if manifest.permissions.iter().any(|p| p.contains("QUERY_ALL_PACKAGES")) {
+    if manifest
+        .permissions
+        .iter()
+        .any(|p| p.contains("QUERY_ALL_PACKAGES"))
+    {
         findings.push(Finding {
             id: "QUERY_ALL_PACKAGES".to_string(),
             severity: "medium".to_string(),
             title: "QUERY_ALL_PACKAGES".to_string(),
-            detail: "La app puede enumerar todas las apps instaladas (reconocimiento del dispositivo).".to_string(),
+            detail:
+                "La app puede enumerar todas las apps instaladas (reconocimiento del dispositivo)."
+                    .to_string(),
             evidence: format!(
                 "AndroidManifest.xml -> <uses-permission android:name=\"{}\">",
                 manifest
@@ -3148,7 +3678,10 @@ pub fn scan(apk_path: &str) -> Value {
         if natives_reported.contains(&n.name) {
             continue;
         }
-        if n.suspicious.iter().any(|s| s == "system" || s == "execve" || s == "popen") {
+        if n.suspicious
+            .iter()
+            .any(|s| s == "system" || s == "execve" || s == "popen")
+        {
             natives_reported.insert(n.name.clone());
             findings.push(Finding {
                 id: "NATIVE_COMMAND_EXEC".to_string(),
@@ -3444,11 +3977,11 @@ mod tests {
         d.extend_from_slice(&1u32.to_le_bytes()); // shorty_idx
         d.extend_from_slice(&1u32.to_le_bytes()); // return_type_idx (V)
         d.extend_from_slice(&0u32.to_le_bytes()); // parameters_off
-        // method_ids
+                                                  // method_ids
         d.extend_from_slice(&0u16.to_le_bytes()); // class_idx
         d.extend_from_slice(&0u16.to_le_bytes()); // proto_idx
         d.extend_from_slice(&2u32.to_le_bytes()); // name_idx ("bar")
-        // class_def
+                                                  // class_def
         d.extend_from_slice(&0u32.to_le_bytes()); // class_idx
         d.extend_from_slice(&1u32.to_le_bytes()); // access_flags
         d.extend_from_slice(&0u32.to_le_bytes()); // superclass_idx
@@ -3471,10 +4004,22 @@ mod tests {
         let manifest = crate::format_oracle::testutil::build_axml(&[
             (
                 "manifest",
-                vec![("package", false, "com.demo.app"), ("versionCode", false, "7")],
+                vec![
+                    ("package", false, "com.demo.app"),
+                    ("versionCode", false, "7"),
+                ],
             ),
-            ("uses-sdk", vec![("minSdkVersion", false, "24"), ("targetSdkVersion", false, "33")]),
-            ("uses-permission", vec![("name", false, "android.permission.INTERNET")]),
+            (
+                "uses-sdk",
+                vec![
+                    ("minSdkVersion", false, "24"),
+                    ("targetSdkVersion", false, "33"),
+                ],
+            ),
+            (
+                "uses-permission",
+                vec![("name", false, "android.permission.INTERNET")],
+            ),
             (
                 "activity",
                 vec![
@@ -3502,7 +4047,11 @@ mod tests {
 
     fn tmp_path(name: &str) -> String {
         let mut p = std::env::temp_dir();
-        p.push(format!("megadaemon-re-test-{}-{}", std::process::id(), name));
+        p.push(format!(
+            "megadaemon-re-test-{}-{}",
+            std::process::id(),
+            name
+        ));
         p.to_string_lossy().to_string()
     }
 
@@ -3645,8 +4194,10 @@ mod tests {
             simple_name: "a05".to_string(),
             ..Default::default()
         };
-        prof.apis
-            .insert("Landroid/database/sqlite/SQLiteDatabase;->execSQL".to_string(), 2);
+        prof.apis.insert(
+            "Landroid/database/sqlite/SQLiteDatabase;->execSQL".to_string(),
+            2,
+        );
         let (role, conf, ev) = classify_class(&prof).expect("debería clasificar");
         assert_eq!(role, "dbHelper");
         assert!(conf >= RENAME_CONFIDENCE_THRESHOLD);
@@ -3661,8 +4212,10 @@ mod tests {
             simple_name: "MyDatabaseHelper".to_string(),
             ..Default::default()
         };
-        prof.apis
-            .insert("Landroid/database/sqlite/SQLiteDatabase;->execSQL".to_string(), 9);
+        prof.apis.insert(
+            "Landroid/database/sqlite/SQLiteDatabase;->execSQL".to_string(),
+            9,
+        );
         let (_role, conf, _) = classify_class(&prof).expect("debería clasificar");
         assert!(
             conf < RENAME_CONFIDENCE_THRESHOLD,

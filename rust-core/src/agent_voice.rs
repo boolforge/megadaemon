@@ -192,7 +192,9 @@ impl Action {
         match self {
             Action::Claim { task_id, .. } => format!("claim:{}", task_id),
             Action::Ask { peer, .. } => format!("ask:{}", peer),
-            Action::Speak { text } => format!("speak:{}", &text.chars().take(40).collect::<String>()),
+            Action::Speak { text } => {
+                format!("speak:{}", &text.chars().take(40).collect::<String>())
+            }
             Action::Do { tool, .. } => format!("do:{}", tool),
             Action::Idle { reason } => format!("idle:{}", reason),
         }
@@ -201,7 +203,10 @@ impl Action {
     /// Texto legible para el journal y para `swarm_chat`.
     pub fn describe(&self) -> String {
         match self {
-            Action::Claim { task_id, capability } => {
+            Action::Claim {
+                task_id,
+                capability,
+            } => {
                 format!("reclamo la tarea {} (capacidad {})", task_id, capability)
             }
             Action::Ask { peer, question } => format!("pregunto a {}: {}", peer, question),
@@ -270,8 +275,7 @@ impl Brain for RuleBrain {
             if p.node_id == ctx.profile.node_id {
                 continue;
             }
-            if p
-                .capabilities
+            if p.capabilities
                 .iter()
                 .any(|c| !ctx.profile.capabilities.contains(c))
             {
@@ -436,14 +440,14 @@ pub struct VoiceOutcome {
 /// * `Idle`  → no se ejecuta nada y no se difunde.
 pub fn act(ctx: &VoiceContext, action: &Action, exec: &dyn Executor) -> VoiceOutcome {
     let (tool, args) = match action {
-        Action::Claim { task_id, capability } => (
+        Action::Claim {
+            task_id,
+            capability,
+        } => (
             "mesh_claim",
             json!({"task_id": task_id, "capability": capability}),
         ),
-        Action::Ask { peer, question } => (
-            "mesh_ask",
-            json!({"peer": peer, "question": question}),
-        ),
+        Action::Ask { peer, question } => ("mesh_ask", json!({"peer": peer, "question": question})),
         Action::Speak { text } => ("swarm_chat", json!({"text": text})),
         Action::Do { tool, args } => (tool.as_str(), args.clone()),
         Action::Idle { reason } => {
@@ -507,10 +511,7 @@ pub fn plan_next(ctx: &VoiceContext, brain: &dyn Brain) -> Action {
 
 /// Mensaje normalizado para `swarm_chat` (queda en la memoria del enjambre).
 pub fn speak_to_peer(ctx: &VoiceContext, peer: &str, question: &str) -> String {
-    format!(
-        "[{} -> {}] {}",
-        ctx.profile.node_id, peer, question
-    )
+    format!("[{} -> {}] {}", ctx.profile.node_id, peer, question)
 }
 
 /// Estado de la voz para la UI / para `voice_status`.
@@ -574,7 +575,9 @@ mod tests {
     }
     impl Executor for FakeExec {
         fn call(&self, tool: &str, args: &Value) -> Result<Value, String> {
-            self.calls.borrow_mut().push((tool.to_string(), args.clone()));
+            self.calls
+                .borrow_mut()
+                .push((tool.to_string(), args.clone()));
             if self.fail {
                 Err("boom".into())
             } else {
@@ -712,31 +715,33 @@ mod tests {
                 r#"{"action":"claim","task_id":"t1","capability":"reverse"}"#,
                 Action::Claim {
                     task_id: "t1".into(),
-                    capability: "reverse".into()
+                    capability: "reverse".into(),
                 },
             ),
             (
                 r#"texto {"action":"ask","peer":"p","question":"q"} fin"#,
                 Action::Ask {
                     peer: "p".into(),
-                    question: "q".into()
+                    question: "q".into(),
                 },
             ),
             (
                 r#"{"action":"speak","text":"hola"}"#,
-                Action::Speak { text: "hola".into() },
+                Action::Speak {
+                    text: "hola".into(),
+                },
             ),
             (
                 r#"{"action":"do","tool":"system_overview","args":{}}"#,
                 Action::Do {
                     tool: "system_overview".into(),
-                    args: json!({})
+                    args: json!({}),
                 },
             ),
             (
                 r#"{"action":"idle","reason":"nada"}"#,
                 Action::Idle {
-                    reason: "nada".into()
+                    reason: "nada".into(),
                 },
             ),
         ];
@@ -769,7 +774,10 @@ mod tests {
     #[test]
     fn voice_status_refleja_el_mundo() {
         let mut ctx = VoiceContext::default();
-        ctx.tasks = vec![ctx_with_task("a", "reverse", 1, ""), ctx_with_task("b", "x", 1, "y")];
+        ctx.tasks = vec![
+            ctx_with_task("a", "reverse", 1, ""),
+            ctx_with_task("b", "x", 1, "y"),
+        ];
         let s = voice_status(&ctx);
         assert_eq!(s["tasks_total"], json!(2));
         assert_eq!(s["tasks_free"], json!(1));

@@ -29,7 +29,7 @@ pub fn decode_stackmap(data:&[u8], max_maps:u32, max_bits:u32)->Result<StackMap>
 
 #[cfg(test)]mod tests{
  use super::*;
- /// MEDIDO 2026-11-22: el test original usaba el byte 0b0000_0010 para
+ /// MEASURED 2026-11-22: el test original usaba el byte 0b0000_0010 para
  /// esperar que el bit 8 (el noveno) fuera 1, pero con el orden LSB-first
  /// de `runtime.bitvector.ptrbit` ese byte pone a 1 el bit 9, no el 8: el
  /// TEST estaba mal, el decoder era correcto.  Aqui se usa 0b0000_0001.

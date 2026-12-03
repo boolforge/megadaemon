@@ -398,9 +398,7 @@ pub fn verify_index(
 ) -> Result<TrustOutcome, String> {
     let n_entries = index.entries.len();
     if trust == TrustLevel::Sha256 {
-        return Ok(TrustOutcome::Unsigned {
-            entries: n_entries,
-        });
+        return Ok(TrustOutcome::Unsigned { entries: n_entries });
     }
     let sig_b64 = index
         .signature
@@ -409,13 +407,10 @@ pub fn verify_index(
     let pk_b64 = public_key_b64
         .ok_or_else(|| "tienda declara firma pero no tiene clave publica".to_string())?;
     let (n, e) = parse_public_key(pk_b64)?;
-    let sig = Base64::decode_vec(sig_b64)
-        .map_err(|err| format!("firma no es base64: {err}"))?;
+    let sig = Base64::decode_vec(sig_b64).map_err(|err| format!("firma no es base64: {err}"))?;
     let digest = Sha256::digest(body);
     match rsa_pkcs1v15_sha256_verify(&n, &e, digest.as_slice(), &sig) {
-        Ok(true) => Ok(TrustOutcome::SignatureValid {
-            entries: n_entries,
-        }),
+        Ok(true) => Ok(TrustOutcome::SignatureValid { entries: n_entries }),
         Ok(false) => Ok(TrustOutcome::SignatureInvalid {
             reason: "firma no valida con la clave declarada".to_string(),
         }),
@@ -683,7 +678,9 @@ pub fn download_verified(
     let got = hex_digest(hasher.finalize());
     if got != expected {
         let _ = fs::remove_file(&tmp);
-        return Err(format!("sha256 incorrecto: esperaba {expected}, obtuve {got}"));
+        return Err(format!(
+            "sha256 incorrecto: esperaba {expected}, obtuve {got}"
+        ));
     }
     drop(file);
     fs::rename(&tmp, dest).map_err(|e| format!("renombrar a {dest:?}: {e}"))?;
@@ -769,9 +766,11 @@ pub fn refresh_store(
         .map_err(|e| format!("leer indice {url}: {e}"))?;
     let mut index = parse_index(&desc.id, &body)?;
     // La firma puede venir en una cabecera o dentro del propio JSON.
-    let sig_from_json = serde_json::from_str::<Value>(&body)
-        .ok()
-        .and_then(|v| v.get("signature").and_then(|s| s.as_str()).map(String::from));
+    let sig_from_json = serde_json::from_str::<Value>(&body).ok().and_then(|v| {
+        v.get("signature")
+            .and_then(|s| s.as_str())
+            .map(String::from)
+    });
     index.signature = sig_from_json;
     let outcome = verify_index(
         &index,
@@ -865,7 +864,9 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
             } else {
                 match reg.get(id) {
                     Some(d) => vec![d.clone()],
-                    None => return json!({ "ok": false, "error": format!("tienda desconocida: {id}") }),
+                    None => {
+                        return json!({ "ok": false, "error": format!("tienda desconocida: {id}") })
+                    }
                 }
             };
             let mut results = Vec::new();
@@ -919,7 +920,9 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
                         Ok(p) => json!({ "ok": true, "plan": p }),
                         Err(err) => json!({ "ok": false, "error": err }),
                     },
-                    None => json!({ "ok": false, "error": format!("entrada no encontrada: {entry_id}") }),
+                    None => {
+                        json!({ "ok": false, "error": format!("entrada no encontrada: {entry_id}") })
+                    }
                 },
                 (None, _) => json!({ "ok": false, "error": format!("tienda desconocida: {id}") }),
                 (_, Err(e)) => json!({ "ok": false, "error": e }),
@@ -938,7 +941,9 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
             let root = content_root(state_dir);
             let (d, idx) = match (reg.get(id), load_cached_index(state_dir, id)) {
                 (Some(d), Ok(i)) => (d.clone(), i),
-                (None, _) => return json!({ "ok": false, "error": format!("tienda desconocida: {id}") }),
+                (None, _) => {
+                    return json!({ "ok": false, "error": format!("tienda desconocida: {id}") })
+                }
                 (_, Err(e)) => return json!({ "ok": false, "error": e }),
             };
             let entry = match idx.entries.iter().find(|e| e.id == entry_id) {
@@ -982,7 +987,7 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
                 "registry": reg_path.to_string_lossy(),
             })
         }
-        other => json!({ "ok": false, "error": format!("accion desconocida: {other}") }),
+        other => json!({ "ok": false, "error": format!("accion_desconocida: {other}") }),
     }
 }
 
@@ -1074,7 +1079,10 @@ mod tests {
         reg.save(&d).unwrap();
         let mut reg2 = StoreRegistry::load(&d).unwrap();
         assert_eq!(reg2.list().len(), 1);
-        assert_eq!(reg2.get("demo").unwrap().index_url(), "https://example.invalid/index.json");
+        assert_eq!(
+            reg2.get("demo").unwrap().index_url(),
+            "https://example.invalid/index.json"
+        );
         assert!(reg2.remove("demo"));
         assert!(!reg2.remove("demo"));
         let _ = fs::remove_dir_all(&d);
@@ -1092,7 +1100,8 @@ mod tests {
     #[test]
     fn plan_de_instalacion_calcula_destino_y_evita_recorridos() {
         let d = tmpdir("plan");
-        let desc = StoreDescriptor::new("demo", "Demo", "https://example.invalid", StoreKind::Magisk);
+        let desc =
+            StoreDescriptor::new("demo", "Demo", "https://example.invalid", StoreKind::Magisk);
         let idx = parse_index("demo", INDEX_JSON).unwrap();
         let p = install_plan(&desc, &idx.entries[0], &d).unwrap();
         assert!(p.dest.ends_with("modules/magisk-play-integrity-fix.zip"));
@@ -1111,7 +1120,10 @@ mod tests {
             let s = sanitize_filename(raw);
             assert!(!s.contains(".."), "recorrido sobrevivido en {raw}: {s}");
             assert!(!s.contains('/'), "separador sobrevivido en {raw}: {s}");
-                        assert!(!s.contains("\\"), "barra invertida sobrevivida en {raw}: {s}");
+            assert!(
+                !s.contains("\\"),
+                "barra invertida sobrevivida en {raw}: {s}"
+            );
             assert!(!s.contains(' '), "espacio sobrevivido en {raw}: {s}");
         }
         assert_eq!(sanitize_filename(""), "entrada");
@@ -1122,7 +1134,7 @@ mod tests {
     /// `openssl dgst -sha256 -sign` (PKCS#1 v1.5) y clave publica en el
     /// formato `n:e` que exige `parse_public_key` (base64 del ASCII "n:e").
     ///
-    /// MEDIDO el 2026-11-22: el fixture ANTERIOR traia la clave publica en
+    /// MEASURED el 2026-11-22: el fixture ANTERIOR traia la clave publica en
     /// binario (260 bytes sin separador ':') => `parse_public_key` devolvia
     /// "clave publica sin separador ':'" => `verify_index` caia en
     /// `SignatureInvalid` => **este test no podia pasar jams** (y por tanto
@@ -1190,8 +1202,13 @@ mod tests {
     #[test]
     fn tienda_signed_sin_firma_es_error() {
         let idx = parse_index("fixture", FIXTURE_BODY).unwrap();
-        let err = verify_index(&idx, FIXTURE_BODY.as_bytes(), Some(FIXTURE_PUBKEY), TrustLevel::Signed)
-            .unwrap_err();
+        let err = verify_index(
+            &idx,
+            FIXTURE_BODY.as_bytes(),
+            Some(FIXTURE_PUBKEY),
+            TrustLevel::Signed,
+        )
+        .unwrap_err();
         assert!(err.contains("firma"));
     }
 
@@ -1199,12 +1216,7 @@ mod tests {
     fn descarga_verificada_rechaza_hash_incorrecto_y_limpia() {
         let d = tmpdir("dl");
         let dest = d.join("sub").join("f.bin");
-        let err = download_verified(
-            "http://127.0.0.1:1/nada",
-            &"a".repeat(64),
-            &dest,
-            1500,
-        );
+        let err = download_verified("http://127.0.0.1:1/nada", &"a".repeat(64), &dest, 1500);
         assert!(err.is_err());
         assert!(!dest.exists());
         let _ = fs::remove_dir_all(&d);
@@ -1213,7 +1225,11 @@ mod tests {
     #[test]
     fn api_list_add_search_stats() {
         let d = tmpdir("api");
-        let out = handle_action("add", &json!({"id":"demo","name":"Demo","base_url":"https://example.invalid","kind":"magisk"}), &d);
+        let out = handle_action(
+            "add",
+            &json!({"id":"demo","name":"Demo","base_url":"https://example.invalid","kind":"magisk"}),
+            &d,
+        );
         assert_eq!(out["ok"], json!(true));
         let list = handle_action("list", &json!({}), &d);
         assert_eq!(list["count"], json!(1));

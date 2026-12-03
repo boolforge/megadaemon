@@ -20,28 +20,28 @@ pub fn tool_definitions() -> Value {
     let base = json!([
             {
                 "name": "instrumentacion_agy",
-                "description": "Instrumentación de Antigravity (com.agy) en el móvil: el .so del language server apuntando al gateway local de MegaDaemon (modo 'falso': el daemon posee el original; o 'in situ': parcheado), MegaDaemon registrado como modelo, el puente MCP dentro de Antigravity y el MITM (bind-mount) de la DB de conversaciones. Es idempotente y se aplica SOLO cada 60 s si falta algo. Acciones: estado (qué hay aplicado ahora), plan (qué se haría), aplicar (aplica lo que diga la configuración), restore (deja el .so original y desmonta el MITM).",
+                "description": "Antigravity (com.agy) instrumentation on the phone: the language server .so pointing to MegaDaemon's local gateway ('falso' mode: the daemon owns the original; or 'in situ': patched), MegaDaemon registered as a model, the MCP bridge inside Antigravity and the MITM (bind-mount) of the conversation DB. It is idempotent and it is applied ONLY every 60 s if something is missing. Actions: estado (what is applied right now), plan (what would be done), aplicar (applies what the configuration says), restore (puts the original .so back and unmounts the MITM).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "accion": { "type": "string", "enum": ["estado", "plan", "aplicar", "restore"], "default": "estado" },
-                        "confirmar": { "type": "boolean", "default": false, "description": "Confirmación explícita para tocar el .so de la app (destructivo, pero reversible)" },
-                        "puerto": { "type": "integer", "description": "Puerto local del gateway de MegaDaemon (defecto 9090)" }
+                        "confirmar": { "type": "boolean", "default": false, "description": "Explicit confirmation to touch the app .so (destructive, but reversible)" },
+                        "puerto": { "type": "integer", "description": "Local port of the MegaDaemon gateway (default 9090)" }
                     }
                 }
             },
             {
                 "name": "antigravity",
-                "description": "Puente contra la IDE agéntica Antigravity (com.agy) que corre en el móvil: su language server local (127.0.0.1:45157, HTTPS autofirmado) habla Connect RPC y se abre con el token CSRF que el SPA publica en window.__APP_CONFIG__.csrfToken (cabecera x-codeium-csrf-token). Acciones: status | catalog | models | conversations | search | conversation | tasks | enqueue. catalog/models devuelven el catalogo REAL de modelos con su id real y su id ofuscado (MODEL_PLACEHOLDER_*). enqueue mete trabajo en el agente de Antigravity: consume cuota y crea una conversacion, por eso exige confirm=true.",
+                "description": "Bridge to the agentic Antigravity IDE (com.agy) running on the phone: its local language server (127.0.0.1:45157, self-signed HTTPS) speaks Connect RPC and is opened with the CSRF token the SPA publishes in window.__APP_CONFIG__.csrfToken (header x-codeium-csrf-token). Actions: status | catalog | models | conversations | search | conversation | tasks | enqueue. catalog/models return the REAL model catalog with their real id and their obfuscated id (MODEL_PLACEHOLDER_*). enqueue puts work in the Antigravity agent: it burns quota and creates a conversation, so it requires confirm=true.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["status", "catalog", "models", "conversations", "search", "conversation", "tasks", "enqueue"], "default": "status" },
-                        "query": { "type": "string", "description": "Texto a buscar en las conversaciones (action=search)" },
-                        "cascade_id": { "type": "string", "description": "Id de la conversacion (action=conversation)" },
-                        "prompt": { "type": "string", "description": "Texto a encolar en el agente (action=enqueue)" },
-                        "workspaces": { "type": "array", "items": { "type": "string" }, "description": "URIs de workspace para el agente (opcional)" },
-                        "limit": { "type": "integer", "description": "Maximo de resultados (search, por defecto 20)" },
+                        "query": { "type": "string", "description": "Text to search for in the conversations (action=search)" },
+                        "cascade_id": { "type": "string", "description": "Id of the conversation (action=conversation)" },
+                        "prompt": { "type": "string", "description": "Text to enqueue in the agent (action=enqueue)" },
+                        "workspaces": { "type": "array", "items": { "type": "string" }, "description": "Workspace URIs for the agent (optional)" },
+                        "limit": { "type": "integer", "description": "Maximum number of results (search, default 20)" },
                         "confirm": { "type": "boolean", "default": false }
                     },
                     "required": ["action"]
@@ -49,18 +49,18 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "drive_backup",
-                "description": "Google Drive desde el propio MegaDaemon: sube un fichero o un directorio ENTERO (se comprime en ZIP) con subida resumible en trozos de 256 KiB, SHA-256 verificado en local y credenciales OAuth leidas del fichero 0600. Sin curl, sin dd, sin scripts: todo en Rust. Acciones: upload | download | status. Subir publica el contenido en un remoto: exige confirm=true.",
+                "description": "Google Drive from MegaDaemon itself: it uploads a file or a WHOLE directory (compressed into a ZIP) with resumable upload in 256 KiB chunks, SHA-256 verified locally and OAuth credentials read from the 0600 file. No curl, no dd, no scripts: all in Rust. Actions: upload | download | status. Uploading publishes the content to a remote: it requires confirm=true.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["upload", "sync", "download", "status"], "default": "upload" },
-                        "path": { "type": "string", "description": "Ruta local a subir (fichero o directorio)" },
-                        "name": { "type": "string", "description": "Nombre en Drive (opcional; por defecto, el del fichero)" },
-                        "folder_id": { "type": "string", "description": "Carpeta destino en Drive (vacio = Mi Drive)" },
-                        "workers": { "type": "integer", "default": 8, "description": "Hilos paralelos para sync (por defecto 8)" },
-                        "verify_delete": { "type": "boolean", "default": false, "description": "Borrar local tras verificar tamano remoto (sync)" },
-                        "file_id": { "type": "string", "description": "Id de Drive a descargar (action=download)" },
-                        "dest": { "type": "string", "description": "Ruta destino de la descarga (action=download)" },
+                        "path": { "type": "string", "description": "Local path to upload (file or directory)" },
+                        "name": { "type": "string", "description": "Name in Drive (optional; by default, the one of the file)" },
+                        "folder_id": { "type": "string", "description": "Target folder in Drive (empty = My Drive)" },
+                        "workers": { "type": "integer", "default": 8, "description": "Parallel threads for sync (default 8)" },
+                        "verify_delete": { "type": "boolean", "default": false, "description": "Delete the local copy after verifying the remote size (sync)" },
+                        "file_id": { "type": "string", "description": "Drive id to download (action=download)" },
+                        "dest": { "type": "string", "description": "Destination path of the download (action=download)" },
                         "confirm": { "type": "boolean", "default": false }
                     },
                     "required": ["confirm"]
@@ -68,14 +68,14 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "channel_publish",
-                "description": "Publica el estado del canal del movil (URL del quick tunnel y la del canal estable DuckDNS) FUERA del movil: escribe state/channel.json y lo publica en un paste publico, para que el sandbox redescubra la URL aunque el tunel este caido. Publicar expone una URL del dispositivo en un sitio publico: por eso exige confirm=true.",
+                "description": "It publishes the phone channel state (the quick tunnel URL and the stable DuckDNS channel URL) OUTSIDE the phone: it writes state/channel.json and publishes it to a public paste, so that the sandbox rediscovers the URL even if the tunnel is down. Publishing exposes a device URL on a public site: that is why it requires confirm=true.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "quick": { "type": "string", "description": "URL del quick tunnel vigente (opcional)" },
-                        "duckdns": { "type": "string", "description": "URL estable de DuckDNS (opcional)" },
-                        "ip_publica": { "type": "string", "description": "IP publica que ve el host (opcional)" },
-                        "cloudflared_pids": { "type": "string", "description": "pids de cloudflared (opcional)" },
+                        "quick": { "type": "string", "description": "Current quick tunnel URL (optional)" },
+                        "duckdns": { "type": "string", "description": "Stable DuckDNS URL (optional)" },
+                        "ip_publica": { "type": "string", "description": "Public IP seen by the host (optional)" },
+                        "cloudflared_pids": { "type": "string", "description": "cloudflared pids (optional)" },
                         "confirm": { "type": "boolean", "default": false }
                     },
                     "required": ["confirm"]
@@ -87,10 +87,10 @@ pub fn tool_definitions() -> Value {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "path": { "type": "string", "description": "Ruta al fichero, imagen de disco, o base de datos state.db" },
+                        "path": { "type": "string", "description": "Path to the file, disk image, or state.db database" },
                         "action": { "type": "string", "enum": ["scan", "embedded", "media", "disasm", "catalog", "ir", "fingerprint", "load_model", "unpack"], "default": "scan" },
-                        "platform": { "type": "string", "description": "Filtro de plataforma para catalog, dialecto (v1/v2) para disasm, o target para load_model (amiga_hunk, atari_st_prg, c64_prg, c64_entry_state, cpc_amsdos, dos_mz, plus4_prg, zx_plus3dos, msx_z80, pcw_z80)" },
-                        "query": { "type": "string", "description": "Filtro de busqueda para catalog (titulo o id)" }
+                        "platform": { "type": "string", "description": "Platform filter for catalog, dialect (v1/v2) for disasm, or target for load_model (amiga_hunk, atari_st_prg, c64_prg, c64_entry_state, cpc_amsdos, dos_mz, plus4_prg, zx_plus3dos, msx_z80, pcw_z80)" },
+                        "query": { "type": "string", "description": "Search filter for catalog (title or id)" }
                     }
                 }
             },
@@ -100,12 +100,12 @@ pub fn tool_definitions() -> Value {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "goal": { "type": "string", "description": "Objetivo de ingenieria de software a resolver en la sesion" },
-                        "workspace_root": { "type": "string", "description": "Directorio raiz del workspace (opcional; por defecto '.')" },
-                        "model": { "type": "string", "description": "Modelo LLM preferido (opcional)" },
-                        "session_id": { "type": "string", "description": "ID de sesion JSONL para reanudar o etiquetar (opcional)" },
-                        "max_turns": { "type": "integer", "default": 15, "description": "Numero maximo de turnos ReAct (por defecto 15)" },
-                        "allow_outside_workspace": { "type": "boolean", "default": false, "description": "Permitir acceso fuera de workspace_root (por defecto false)" }
+                        "goal": { "type": "string", "description": "Software engineering goal to solve in the session" },
+                        "workspace_root": { "type": "string", "description": "Root directory of the workspace (optional; default '.')" },
+                        "model": { "type": "string", "description": "Preferred LLM model (optional)" },
+                        "session_id": { "type": "string", "description": "JSONL session id to resume or tag (optional)" },
+                        "max_turns": { "type": "integer", "default": 15, "description": "Maximum number of ReAct turns (default 15)" },
+                        "allow_outside_workspace": { "type": "boolean", "default": false, "description": "Allow access outside workspace_root (default false)" }
                     },
                     "required": ["goal"]
                 }
@@ -116,17 +116,17 @@ pub fn tool_definitions() -> Value {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "path": { "type": "string", "description": "Ruta al binario Go (ELF, PE o Mach-O)" },
+                        "path": { "type": "string", "description": "Path to the Go binary (ELF, PE or Mach-O)" },
                         "action": { "type": "string", "enum": ["analyze", "container", "functions", "ghidra_json"], "default": "analyze" },
-                        "query": { "type": "string", "description": "Filtro opcional de nombre de funcion (accion functions)" },
-                        "limit": { "type": "integer", "default": 200, "description": "Maximo de funciones a devolver" }
+                        "query": { "type": "string", "description": "Optional function name filter (accion functions)" },
+                        "limit": { "type": "integer", "default": 200, "description": "Maximum number of functions to return" }
                     },
                     "required": ["path"]
                 }
             },
             {
                 "name": "es_eid",
-                "description": "Spanish eID engine (FNMT Certificado Electrónico .p12/.pfx via p12-keystore + x509-cert + rustls mTLS, and DNI Electrónico 3.0/4.0 via rdnie ATR/APDU).",
+                "description": "Spanish eID engine (FNMT Electronic Certificate .p12/.pfx via p12-keystore + x509-cert + rustls mTLS, and DNIe Electronic ID 3.0/4.0 via rdnie ATR/APDU).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -220,12 +220,12 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "drive_vfs",
-                "description": "Google Drive Virtual Filesystem (ls, stat, read, find, mkdir, write, move) with SQLite metadata cache for browsing MakeMKV-RE-v6-backup, playground-sdk-research/output, etc. 'move' es el motor REAL para organizar el Drive (mover un elemento a otra carpeta).",
+                "description": "Google Drive Virtual Filesystem (ls, stat, read, find, mkdir, write, move) with SQLite metadata cache for browsing MakeMKV-RE-v6-backup, playground-sdk-research/output, etc. 'move' is the REAL engine to organize the Drive (move an item into another folder).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["ls", "stat", "read", "find", "mkdir", "write", "move"], "default": "ls" },
-                        "to": { "type": "string", "description": "Carpeta destino (para move), p.ej. drive:/MegaDaemon/Projects" },
+                        "to": { "type": "string", "description": "Target folder (for move), e.g. drive:/MegaDaemon/Projects" },
                         "path": { "type": "string", "description": "VFS path e.g. drive:/MakeMKV-RE-v6-backup" },
                         "query": { "type": "string", "description": "Search substring (find)" },
                         "local_path": { "type": "string", "description": "Local source path (write)" },
@@ -237,96 +237,99 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "plugin_data",
-                "description": "PLUGIN_DATA por IDENTIDAD (patrón 9 de docs/DISENO_PATRONES_CLI_RUST.md): los datos de un plugin viven en <estado>/plugins/<identidad>, SIN la versión, así que sobreviven a las actualizaciones del plugin (y se borran al desinstalarlo). Los globs se validan sin '..', '#' ni '@' (anti path-traversal). Acciones: 'validar_glob', 'validar_identidad', 'listar', 'plugins', 'escribir', 'leer', 'purgar'.",
+                "description": "PLUGIN_DATA per IDENTITY (pattern 9 of docs/DISENO_PATRONES_CLI_RUST.md): a plugin's data lives in <estado>/plugins/<identidad>, WITHOUT the version, so it survives plugin updates (and it is removed when the plugin is uninstalled). Globs are validated without '..', '#' nor '@' (anti path-traversal). Actions: 'validar_glob', 'validar_identidad', 'listar', 'plugins', 'escribir', 'leer', 'purgar'.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["validar_glob", "validar_identidad", "listar", "plugins", "escribir", "leer", "purgar"], "default": "listar" },
-                        "identidad": { "type": "string", "description": "Identidad del plugin (ASCII minúsculas, dígitos, '.', '_', '-')" },
-                        "nombre": { "type": "string", "description": "Nombre del fichero de datos (sin separadores)" },
-                        "contenido": { "type": "string", "description": "Contenido a escribir (UTF-8)" },
-                        "glob": { "type": "string", "description": "Glob a validar (sin '..', '#' ni '@')" }
+                        "identidad": { "type": "string", "description": "Plugin identity (lowercase ASCII, digits, '.', '_', '-')" },
+                        "nombre": { "type": "string", "description": "Name of the data file (without separators)" },
+                        "contenido": { "type": "string", "description": "Content to write (UTF-8)" },
+                        "glob": { "type": "string", "description": "Glob to validate (without '..', '#' nor '@')" }
                     }
                 }
             },
             {
                 "name": "cache_keepalive",
-                "description": "KEEPALIVE del caché de prompt del proveedor (patrón 2 de docs/DISENO_PATRONES_CLI_RUST.md): decide qué entradas forman el PREFIJO CACHEABLE (la racha inicial de entradas estables; una herramienta o un contenido dinámico lo cortan), calcula su firma y dice si el caché sigue vivo (reutilizar), ha caducado (refrescar) o se ha perdido (invalidado). Ahorra dinero: un prefijo estable se cobra a precio de caché. Acciones: 'prefijo', 'evaluar', 'politica'.",
+                "description": "KEEPALIVE of the provider prompt cache (pattern 2 of docs/DISENO_PATRONES_CLI_RUST.md): it decides which entries form the CACHEABLE PREFIX (the initial run of stable entries; a tool or dynamic content cuts it), computes its signature and says whether the cache is still alive (reuse), has expired (refresh) or is gone (invalidated). It saves money: a stable prefix is billed at cache price. Actions: 'prefijo', 'evaluar', 'politica'.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["prefijo", "evaluar", "politica"], "default": "prefijo" },
-                        "entradas": { "type": "string", "description": "Entradas del prompt: 'sistema:texto|usuario:texto|herramienta:texto'" },
-                        "ahora_s": { "type": "integer", "description": "Reloj del turno en segundos (determinista)" }
+                        "entradas": { "type": "string", "description": "Prompt entries: 'sistema:texto|usuario:texto|herramienta:texto'" },
+                        "ahora_s": { "type": "integer", "description": "Turn clock in seconds (deterministic)" }
                     }
                 }
             },
             {
                 "name": "compaction_epoch",
-                "description": "COMPACTACIÓN POR ÉPOCA, sin borrar (patrón 4 de docs/DISENO_PATRONES_CLI_RUST.md): la compactación marca una época en vez de truncar; el historial anterior SIGUE consultable. Modela el historial de una sesión (lista de mensajes), devuelve las epochs, la VISTA VIVA (sólo la época actual) y el historial completo, y permite revertir a una epoch anterior sin tocar el historial. Acciones: 'epochs', 'vista', 'revertir'.",
+                "description": "COMPACTION BY EPOCH, without deleting (pattern 4 of docs/DISENO_PATRONES_CLI_RUST.md): compaction marks an epoch instead of truncating; the previous history REMAINS queryable. It models the history of a session (list of messages), returns the epochs, the LIVE VIEW (only the current epoch) and the full history, and allows reverting to an earlier epoch without touching the history. Actions: 'epochs', 'vista', 'revertir'.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["epochs", "vista", "revertir"], "default": "epochs" },
-                        "session_id": { "type": "string", "description": "Id de la sesión" },
-                        "mensajes": { "type": "array", "description": "Historial: [{'rol':'user','contenido':'...'}]", "items": { "type": "object" } },
-                        "resumen": { "type": "string", "description": "Resumen con el que se abre la epoch nueva" },
-                        "presupuesto_chars": { "type": "integer", "description": "Presupuesto de la vista viva: si no se pasa, se compacta siempre" },
-                        "epoch": { "type": "integer", "description": "Epoch a la que revertir" }
+                        "session_id": { "type": "string", "description": "Id of the session" },
+                        "mensajes": { "type": "array", "description": "History: [{'rol':'user','contenido':'...'}]", "items": { "type": "object" } },
+                        "resumen": { "type": "string", "description": "Summary that opens the new epoch" },
+                        "presupuesto_chars": { "type": "integer", "description": "Live view budget: if it is not given, the MODEL threshold (catalog) is used and, if there is no model either, it always compacts" },
+                        "modelo": { "type": "string", "description": "Session model: its compaction threshold comes from the catalog (pattern 5b)" },
+                        "epoch": { "type": "integer", "description": "Epoch to revert to" }
                     }
                 }
             },
             {
                 "name": "acp_transport",
-                "description": "TRANSPORTE JSON-RPC 2.0 de ACP v1 (docs/DECISION_ACP.md §3): parsea una linea del cable (una linea por mensaje, NDJSON), la devuelve clasificada (solicitud/notificacion/respuesta) y encuadra mensajes. En stdio el framing es NDJSON; el framing LSP se rechaza con un mensaje claro.",
+                "description": "JSON-RPC 2.0 TRANSPORT of ACP v1 (docs/DECISION_ACP.md §3): it parses a line from the wire (one line per message, NDJSON), returns it classified (request/notification/response) and frames messages. Over stdio the framing is NDJSON; LSP framing is rejected with a clear message.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["parsear", "enmarcar"], "default": "parsear" },
-                        "linea": { "type": "string", "description": "La linea del cable (JSON-RPC)" },
-                        "metodo": { "type": "string", "description": "Metodo para encuadrar" }
+                        "linea": { "type": "string", "description": "The line from the wire (JSON-RPC)" },
+                        "metodo": { "type": "string", "description": "Method to frame" }
                     }
                 }
             },
             {
                 "name": "acp_sesion",
-                "description": "CICLO DE VIDA DE SESION ACP v1 (docs/DECISION_ACP.md §3): new/list/cancel/resume/fork. MEDIDO (registro ACP, 2026-11-26): loadSession 39/41, sessionList 35/41, sessionResume 25/41, sessionFork 18/41, y sessionStop 0/41 (NO es minimo comun). El fork crea un HIJO que conserva el historial del padre (el 'bosque'), sin tocar el padre.",
+                "description": "ACP v1 SESSION LIFECYCLE (docs/DECISION_ACP.md §3): new/list/cancel/resume/fork. MEASURED (ACP log, 2026-11-26): loadSession 39/41, sessionList 35/41, sessionResume 25/41, sessionFork 18/41, and sessionStop 0/41 (NOT the common minimum). The fork creates a CHILD that keeps the parent's history (the 'forest'), without touching the parent.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "action": { "type": "string", "enum": ["nueva", "listar", "cancelar", "reanudar", "fork", "bosque"], "default": "listar" },
-                        "session_id": { "type": "string", "description": "Id de la sesion" },
-                        "cwd": { "type": "string", "description": "Directorio de trabajo" }
+                        "action": { "type": "string", "enum": ["nueva", "listar", "cancelar", "reanudar", "fork", "bosque", "update", "historial"], "default": "listar" },
+                        "session_id": { "type": "string", "description": "Id of the session" },
+                        "cwd": { "type": "string", "description": "Working directory" },
+                        "tipo": { "type": "string", "enum": ["agente", "usuario", "pensamiento"], "default": "agente", "description": "Which kind of update is emitted (action=update)" },
+                        "texto": { "type": "string", "description": "Content of the update (action=update)" }
                     }
                 }
             },
             {
                 "name": "acp_permisos",
-                "description": "PERMISOS ACP (mdaemon/policy/evaluate y mdaemon/sandbox/describe): el veredicto de la politica del repo con el orden DENY > ASK > ALLOW, y el aislamiento REAL de esta maquina (bwrap / seatbelt). El permiso logico y el aislamiento son el mismo objeto: 'tool_policy.rs' decide y 'sandbox_linux.rs' compila esa decision a una regla de aislamiento.",
+                "description": "ACP PERMISSIONS (mdaemon/policy/evaluate and mdaemon/sandbox/describe): the verdict of the repo policy with the order DENY > ASK > ALLOW, and the REAL isolation of this machine (bwrap / seatbelt). The logical permission and the isolation are the same object: 'tool_policy.rs' decides and 'sandbox_linux.rs' compiles that decision into an isolation rule.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["evaluar", "describir"], "default": "describir" },
-                        "tool": { "type": "string", "description": "Nombre de la herramienta" },
-                        "args": { "type": "object", "description": "Argumentos de la herramienta" },
-                        "caller": { "type": "string", "description": "Quien pide (para el contexto de politica)" },
-                        "workspace_root": { "type": "string", "description": "Raiz del espacio de trabajo" }
+                        "tool": { "type": "string", "description": "Tool name" },
+                        "args": { "type": "object", "description": "Tool arguments" },
+                        "caller": { "type": "string", "description": "Who is asking (for the policy context)" },
+                        "workspace_root": { "type": "string", "description": "Root of the workspace" }
                     }
                 }
             },
             {
                 "name": "drive_tubo",
-                "description": "EL TUBO: Google Drive como almacen EXTERNO (nativo en Rust, sin scripts). 'listar'/'inventario' que hay en la carpeta; 'subir' sube un fichero o una CARPETA (empaquetada en .tar.gz); 'bajar' descarga y verifica el sha256; 'tubo' = subir + VERIFICAR + borrar la copia local (solo borra si el sha256 cuadra). Pensado para cuando la cuota de disco es el cuello de botella.",
+                "description": "THE PIPE: Google Drive as an EXTERNAL store (native in Rust, no scripts). 'listar'/'inventario' lists what is in the folder; 'subir' uploads a file or a FOLDER (packaged as .tar.gz); 'bajar' downloads and verifies the sha256; 'tubo' = upload + VERIFY + delete the local copy (it only deletes if the sha256 matches). Meant for when the disk quota is the bottleneck.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["listar", "inventario", "subir", "bajar", "tubo"], "default": "listar" },
-                        "path": { "type": "string", "description": "Ruta local a subir (subir/tubo) o destino local (bajar)" },
-                        "file_id": { "type": "string", "description": "Id del fichero en Drive (bajar)" },
-                        "folder_id": { "type": "string", "description": "Carpeta de Drive destino (si no, se busca por nombre)" },
-                        "carpeta": { "type": "string", "description": "Nombre de la carpeta de Drive (por defecto 'megadaemon-backup')" },
-                        "nombre": { "type": "string", "description": "Nombre remoto (si no, el del fichero; las carpetas se llaman <nombre>.tar.gz)" },
-                        "borrar_local": { "type": "boolean", "default": false, "description": "En 'tubo': borrar la copia local tras verificar (solo si el sha256 cuadra)" },
+                        "path": { "type": "string", "description": "Local path to upload (subir/tubo) or local destination (bajar)" },
+                        "file_id": { "type": "string", "description": "Id of the file in Drive (bajar)" },
+                        "folder_id": { "type": "string", "description": "Target Drive folder (if it is not given, it is looked up by name)" },
+                        "carpeta": { "type": "string", "description": "Name of the Drive folder (default 'megadaemon-backup')" },
+                        "nombre": { "type": "string", "description": "Remote name (if it is not given, the one of the file; folders are called <nombre>.tar.gz)" },
+                        "borrar_local": { "type": "boolean", "default": false, "description": "In 'tubo': delete the local copy after verifying (only if the sha256 matches)" },
                         "limit": { "type": "integer", "default": 200 }
                     }
                 }
@@ -348,36 +351,36 @@ pub fn tool_definitions() -> Value {
 
             {
                 "name": "clipboard",
-                "description": "Portapapeles distribuido: historial con deduplicacion y caducidad, busqueda, clasificacion (url/telefono/codigo) y sincronizacion entre nodos. Lo que parece un secreto (clave, token, OTP) se marca como SENSIBLE y NO se persiste en el historial ni se propaga por la malla. Acciones: list, put, get, copy, clear, search, status.",
+                "description": "Distributed clipboard: history with deduplication and expiry, search, classification (url/phone/code) and synchronization between nodes. Anything that looks like a secret (key, token, OTP) is marked SENSITIVE and is NOT persisted in the history nor propagated over the mesh. Actions: list, put, get, copy, clear, search, status.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["list", "put", "get", "copy", "clear", "search", "status"], "default": "list" },
-                        "text": { "type": "string", "description": "texto a guardar (accion put)" },
-                        "query": { "type": "string", "description": "texto a buscar (accion search)" },
-                        "id": { "type": "string", "description": "id de un item concreto (acciones get/copy)" },
-                        "origin": { "type": "string", "description": "origen del item (paquete de la app)" },
-                        "limit": { "type": "number", "description": "maximo de resultados" }
+                        "text": { "type": "string", "description": "text to store (accion put)" },
+                        "query": { "type": "string", "description": "text to search (accion search)" },
+                        "id": { "type": "string", "description": "id of a specific item (actions get/copy)" },
+                        "origin": { "type": "string", "description": "origin of the item (app package)" },
+                        "limit": { "type": "number", "description": "maximum number of results" }
                     }
                 }
             },
 
             {
                 "name": "doctor",
-                "description": "Diagnóstico y recuperación del móvil en UN comando, con el binario forense en C (mddoctor, 43 KB, <1 MB de RAM): funciona CUANDO el daemon está roto. Acciones: doctor (hechos + veredicto), salud (URL real del túnel, DNS y TCP del túnel, /health por sockets sin curl ni wget, procesos, SHA-256 y ELF del binario en servicio), entorno (los permisos REALES del proceso: capacidades, seccomp, montajes, límites, SELinux), repair (repara lo que se puede sin el daemon; aplicar=true lo ejecuta y exige confirmar=true), scan (hechos crudos), recover (plan de recuperación; aplicar=true lo ejecuta y exige confirmar=true), reconectar (relanza el tunel y/o el daemon, espera a /health y DICE la URL nueva: la via para recuperar el control de un movil que se ha ido; aplicar=true lo hace y exige confirmar=true), todo (doctor+salud en un informe), selftest (prueba sus propias sondas). Si el binario no está, devuelve el diagnóstico nativo.",
+                "description": "Diagnosis and recovery of the phone in ONE command, with the forensic binary written in C (mddoctor, 43 KB, <1 MB of RAM): it works WHEN the daemon is broken. Actions: doctor (facts + verdict), salud (real tunnel URL, tunnel DNS and TCP, /health over sockets without curl or wget, processes, SHA-256 and ELF of the binary in service), entorno (the REAL process permissions: capabilities, seccomp, mounts, limits, SELinux), repair (fixes what can be fixed without the daemon; aplicar=true runs it and requires confirmar=true), scan (raw facts), recover (recovery plan; aplicar=true runs it and requires confirmar=true), reconectar (restarts the tunnel and/or the daemon, waits for /health and SAYS the new URL: the way to regain control of a phone that went away; aplicar=true does it and requires confirmar=true), todo (doctor+salud in one report), selftest (it tests its own probes). If the binary is missing, it returns the native diagnosis.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "accion": { "type": "string", "enum": ["doctor", "salud", "entorno", "repair", "reconectar", "scan", "recover", "todo", "selftest"], "default": "doctor" },
-                        "aplicar": { "type": "boolean", "description": "En accion=recover o repair: ejecutar en vez de solo mostrar el plan." },
-                        "confirmar": { "type": "boolean", "description": "Obligatorio si aplicar=true (acciones destructivas)." },
-                        "espera": { "type": "integer", "description": "En accion=salud o todo: segundos de espera por /health antes de rendirse." }
+                        "aplicar": { "type": "boolean", "description": "In accion=recover or repair: execute instead of only showing the plan." },
+                        "confirmar": { "type": "boolean", "description": "Required if aplicar=true (destructive actions)." },
+                        "espera": { "type": "integer", "description": "In accion=salud or todo: seconds of waiting for /health before giving up." }
                     }
                 }
             },
             {
                 "name": "capabilities",
-                "description": "Catálogo de capacidades de MegaDaemon con verificación REAL de dependencias en el dispositivo (binarios, rutas, módulos). Devuelve también la huella del catálogo para detectar deriva entre versiones.",
+                "description": "Catalog of MegaDaemon capabilities with REAL verification of the dependencies on the device (binaries, paths, modules). It also returns the catalog fingerprint to detect drift between versions.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -387,21 +390,21 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "env_introspect",
-                "description": "Pregunta al ENTORNO REAL del dispositivo (particiones, /dev, binarios, apps, RAM, rutas, props, procesos) y responde con la verdad: source + ts + device. Si algo no existe devuelve available:false + reason. Nunca inventa.",
+                "description": "It asks the REAL ENVIRONMENT of the device (partitions, /dev, binaries, apps, RAM, paths, props, processes) and answers with the truth: source + ts + device. If something does not exist it returns available:false + reason. It never invents.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "question": { "type": "string", "description": "pregunta en lenguaje natural (\"¿existe NPU.bin?\")" },
+                        "question": { "type": "string", "description": "question in natural language (\"does NPU.bin exist?\")" },
                         "action": { "type": "string", "enum": ["partitions", "dev", "binaries", "app", "ram", "path", "prop", "processes", "help"] },
-                        "filter": { "type": "string", "description": "filtro para action=binaries (nombre del binario)" },
-                        "package": { "type": "string", "description": "paquete para action=app" }
+                        "filter": { "type": "string", "description": "filter for action=binaries (name of the binary)" },
+                        "package": { "type": "string", "description": "package for action=app" }
                     },
                     "required": ["question"]
                 }
             },
             {
                 "name": "alerts",
-                "description": "Sistema de alertas: evalúa las reglas reales (batería, thermal, disco, cola, citas) o lista/acuza las alertas emitidas.",
+                "description": "Alert system: it evaluates the real rules (battery, thermal, disk, queue, appointments) or lists/acknowledges the raised alerts.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -414,7 +417,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "agent",
-                "description": "Núcleo agéntico: convierte un objetivo en un plan de tareas y lo ejecuta. Usa el LLM local si está disponible (0 tokens) y un planificador heurístico determinista si no.",
+                "description": "Agentic core: it turns a goal into a plan of tasks and runs it. It uses the local LLM when it is available (0 tokens) and a deterministic heuristic planner otherwise.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -428,7 +431,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "apk_inventory",
-                "description": "Inventario y análisis de APKs instaladas: manifiesto binario (AXML) con permisos y componentes, DEX, librerías nativas, SHA-256, huella de manifiesto y detección de cambios entre versiones.",
+                "description": "Inventory and analysis of the installed APKs: binary manifest (AXML) with permissions and components, DEX, native libraries, SHA-256, manifest fingerprint and change detection between versions.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -436,13 +439,13 @@ pub fn tool_definitions() -> Value {
                         "path": { "type": "string" },
                         "limit": { "type": "integer", "default": 50 },
                         "dest_dir": { "type": "string" },
-                        "known": { "type": "object", "description": "manifiesto previo para comparar" }
+                        "known": { "type": "object", "description": "previous manifest to compare against" }
                     }
                 }
             },
             {
                 "name": "re_masivo",
-                "description": "RE masivo por app: (1) WORKLIST: que apps vigilan el root, priorizadas y CON EL POR QUE (puntaje + motivos); (2) ANALIZAR: una app como unidad de trabajo con presupuesto (tiempo/bytes/señales) y bitacora NDJSON propia; (3) DIGEST: una tabla compacta (una linea por app) en vez de los volcados completos, para no gastar tokens. Solo observa: no modifica nada.",
+                "description": "Massive per-app RE: (1) WORKLIST: which apps watch for root, prioritized and WITH THE WHY (score + reasons); (2) ANALIZAR: one app as a unit of work with a budget (time/bytes/signals) and its own NDJSON log; (3) DIGEST: a compact table (one line per app) instead of the full dumps, to save tokens. Observation only: it modifies nothing.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -460,31 +463,31 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "dex_decompile",
-                "description": "Decompilador DEX en Rust puro (sin Java, dex2jar ni Ghidra): pseudo-Java por clase, desensamblado Dalvik, mapa de desofuscación (nombres ofuscados, strings cifrados, flujo de control) y strings del DEX. Acepta un .dex suelto o un APK (extrae classes*.dex).",
+                "description": "DEX decompiler in pure Rust (no Java, dex2jar or Ghidra): pseudo-Java per class, Dalvik disassembly, deobfuscation map (obfuscated names, encrypted strings, control flow) and the DEX strings. It accepts a loose .dex or an APK (it extracts classes*.dex).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["decompile", "strings", "obfuscation"], "default": "decompile" },
-                        "path": { "type": "string", "description": "ruta ABSOLUTA de un .dex o de un APK" }
+                        "path": { "type": "string", "description": "ABSOLUTE path of a .dex or of an APK" }
                     },
                     "required": ["path"]
                 }
             },
             {
                 "name": "app_intel",
-                "description": "Inteligencia de apps de IA (Claude, ChatGPT/Codex, Gemini, DeepSeek, Kimi, MiniMax, Grok, Manus, Cursor, Windsurf, Antigravity): rutas de datos locales, formatos de sesión, endpoints, plan de exportación/importación idempotente y notas de interoperabilidad sin API key. Los secretos se redactan siempre.",
+                "description": "Intelligence of AI apps (Claude, ChatGPT/Codex, Gemini, DeepSeek, Kimi, MiniMax, Grok, Manus, Cursor, Windsurf, Antigravity): local data paths, session formats, endpoints, idempotent export/import plan and interoperability notes without API key. Secrets are always redacted.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["profiles", "profile", "scan", "exchange", "notes"], "default": "profiles" },
                         "id": { "type": "string" },
-                        "root": { "type": "string", "description": "directorio raíz de datos de la app" }
+                        "root": { "type": "string", "description": "root directory of the app data" }
                     }
                 }
             },
             {
                 "name": "root_hide",
-                "description": "Auditoría de ocultación de root: matriz de señales de fuga por app (su, Magisk, Zygisk, Xposed, props, Play Integrity), plan de remediación con acciones reversibles y layout del módulo Magisk propio.",
+                "description": "Root hiding audit: leak signals matrix per app (su, Magisk, Zygisk, Xposed, props, Play Integrity), remediation plan with reversible actions and the layout of the own Magisk module.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -495,27 +498,27 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "store_manager",
-                "description": "Gestor de tiendas/repos universal: registra tiendas (repo, modulo Magisk, APK, payload, herramienta), descarga y cachea su indice, lo verifica (sha256 por entrada y firma RSA opcional del indice), busca entradas y las instala con verificacion de hash. Sin SDK de terceros ni binarios externos. Acciones: list, add, remove, refresh, search, plan, install, stats.",
+                "description": "Universal store/repo manager: it registers stores (repo, Magisk module, APK, payload, tool), downloads and caches their index, verifies it (sha256 per entry and optional RSA signature of the index), searches entries and installs them with hash verification. No third-party SDKs nor external binaries. Actions: list, add, remove, refresh, search, plan, install, stats.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["list", "add", "remove", "refresh", "search", "plan", "install", "stats"], "default": "list" },
-                        "id": { "type": "string", "description": "Identificador de la tienda" },
+                        "id": { "type": "string", "description": "Store identifier" },
                         "name": { "type": "string" },
                         "kind": { "type": "string", "enum": ["repo", "magisk", "apk", "payload", "tool"], "default": "repo" },
                         "base_url": { "type": "string" },
                         "index_path": { "type": "string" },
-                        "public_key": { "type": "string", "description": "Clave publica RSA en base64 con el formato n:e" },
+                        "public_key": { "type": "string", "description": "Public RSA key in base64 with the n:e format" },
                         "trust": { "type": "string", "enum": ["sha256", "signed"], "default": "sha256" },
                         "query": { "type": "string" },
-                        "entry": { "type": "string", "description": "id de la entrada a instalar" },
+                        "entry": { "type": "string", "description": "id of the entry to install" },
                         "confirm": { "type": "boolean", "default": false }
                     }
                 }
             },
             {
                 "name": "root_detectors",
-                "description": "Apps que DETECTAN root, medido en el dispositivo: extrae la tabla de cadenas real del DEX de cada APK, busca firmas de deteccion (rutas de su, Magisk, props, Xposed/Frida, Play Integrity, emulador, Knox) y anade la evidencia dinamica vista en logcat. Cada hallazgo lleva la cadena exacta y el fichero de la que salio.",
+                "description": "Apps that DETECT root, measured on the device: it extracts the real string table of the DEX of each APK, looks for detection signatures (su paths, Magisk, props, Xposed/Frida, Play Integrity, emulator, Knox) and adds the dynamic evidence seen in logcat. Every finding carries the exact string and the file it came from.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -527,7 +530,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "root_consumers",
-                "description": "Apps que USAN root, medido en el dispositivo: politicas reales de Magisk (deny list y allow list leidas de la base de datos de la app Magisk o de `magisk --sqlite`), gestores de root instalados y eventos de `su` observados en logcat con la app que los pidio.",
+                "description": "Apps that USE root, measured on the device: real Magisk policies (deny list and allow list read from the Magisk app database or from `magisk --sqlite`), installed root managers and `su` events observed in logcat together with the app that requested them.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -537,7 +540,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "repo_updates",
-                "description": "Actualización automática de apps desde repositorios (F-Droid, Obtainium). Calcula el plan de actualización comparando versiones; descargar e instalar exige confirmación explícita.",
+                "description": "Automatic app updates from repositories (F-Droid, Obtainium). It computes the update plan by comparing versions; downloading and installing requires explicit confirmation.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -552,7 +555,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "profile",
-                "description": "Perfil del usuario a partir de TODO el historial sincronizado: intereses, fortalezas, debilidades, pendientes, temas en evolución, digest diario y un informe para profesionales.",
+                "description": "User profile built from ALL the synchronized history: interests, strengths, weaknesses, pending items, evolving topics, daily digest and a report for professionals.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -565,7 +568,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "messaging",
-                "description": "Mensajería y citas: Telegram (base SQLite del propio dispositivo), SMS/MMS (content provider) y metadatos de WhatsApp. Los mensajes de WhatsApp están cifrados por el keystore y se reportan como no legibles, nunca inventados.",
+                "description": "Messaging and appointments: Telegram (the device's own SQLite database), SMS/MMS (content provider) and WhatsApp metadata. WhatsApp messages are encrypted by the keystore and are reported as unreadable, never invented.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -576,7 +579,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "bookmarks",
-                "description": "Marcadores, sesiones guardadas y passkeys de todos los navegadores del dispositivo, con exportación a HTML de Netscape (importable por cualquier navegador o sistema).",
+                "description": "Bookmarks, saved sessions and passkeys of all the device browsers, with Netscape HTML export (importable by any browser or system).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -588,7 +591,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "battery_saver",
-                "description": "Ahorro de energía avanzado: integra la configuración real de Xtreme Battery Saver si está instalada y mata sólo procesos en segundo plano cacheables, respetando primer plano, notificaciones y la política de energía.",
+                "description": "Advanced power saving: it integrates the real Xtreme Battery Saver configuration if it is installed and kills only cacheable background processes, respecting foreground apps, notifications and the energy policy.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -601,12 +604,12 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "automation",
-                "description": "Motor de disparadores y reglas de MegaDaemon (si X entonces Y): eventos del sistema (SMS, llamada, batería, temperatura, red, WiFi, app abierta, fichero, planificador) -> acciones (notificación, script, HTTP, fichero, ajuste, comando root, broadcast). Reglas persistentes + journal + cooldown.",
+                "description": "MegaDaemon trigger and rule engine (if X then Y): system events (SMS, call, battery, temperature, network, WiFi, app opened, file, scheduler) -> actions (notification, script, HTTP, file, setting, root command, broadcast). Persistent rules + journal + cooldown.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["list", "add", "remove", "enable", "disable", "poll", "events", "fire", "journal"] },
-                        "rule": { "type": "object", "description": "regla completa en JSON (trigger, conditions, actions)" },
+                        "rule": { "type": "object", "description": "complete rule in JSON (trigger, conditions, actions)" },
                         "rule_id": { "type": "string" },
                         "event": { "type": "string", "enum": ["sms_received", "call_missed", "call_ended", "call_incoming", "battery_changed", "charger_changed", "app_opened", "app_closed", "file_created", "temperature_changed", "network_changed", "wifi_changed", "schedule", "screen_on", "screen_off", "boot_completed"] },
                         "key": { "type": "string" },
@@ -620,12 +623,12 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "cron",
-                "description": "Planificador cron persistente en Rust: tareas de 5 campos con estado en disco, reintentos, catch-up de ejecuciones perdidas, reanudación de tareas interrumpidas y límites de recursos. Sin crond en el móvil: esto lo sustituye.",
+                "description": "Persistent cron scheduler in Rust: 5-field tasks with on-disk state, retries, catch-up of missed runs, resumption of interrupted tasks and resource limits. No crond on the phone: this replaces it.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["list", "add", "remove", "tick", "plan", "resume"] },
-                        "job": { "type": "object", "description": "tarea cron en JSON (cron, action, catch_up, heavy...)" },
+                        "job": { "type": "object", "description": "cron job in JSON (cron, action, catch_up, heavy...)" },
                         "job_id": { "type": "string" },
                         "limit": { "type": "integer", "default": 50 },
                         "dry_run": { "type": "boolean", "default": false },
@@ -635,7 +638,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "energy",
-                "description": "Automatización de energía y térmica: perfiles (límite de carga, umbrales térmicos, veto de trabajo pesado), integración con el módulo Magisk XtremeBS y con la protección de batería de Samsung. Decide y aplica sobre el estado real medido.",
+                "description": "Energy and thermal automation: profiles (charge limit, thermal thresholds, heavy-work veto), integration with the Magisk XtremeBS module and with the Samsung battery protection. It decides and applies over the real measured state.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -647,31 +650,31 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "brillo",
-                "description": "BRILLO del móvil (Samsung SM-G998B, Android 14). Deja el brillo en MANUAL (el sensor de luz ambiente deja de mandar: es la clave screen_brightness_mode=0, la que el propio sistema observa) y lo vigila sin estorbar: por defecto al MÁXIMO, y si el usuario mueve el deslizador se respeta su valor. Cada escritura se VERIFICA contra el brillo aplicado (dumpsys power), nunca a ciegas. Acciones: estado | fijar (0-255) | maximo | config | config_actualizar | reafirmar | shim (qué shim hay activo y qué se ha podido verificar) | vigilante (arrancar|parar|tick) | costo (MIDE en el móvil las interacciones por ciclo: evento vs sondeo) | shim_probar (escribe en el FIFO del shim y comprueba que el daemon lo consume) | sensor | diagnostico (para el test en el móvil: ajustes, brillo aplicado, ALS, ficheros y prueba A/B de las vías de escritura con aplicar=true) | observar (serie temporal: quién cambia el brillo y cada cuánto) | adaptativo (las claves del brillo adaptativo de OneUI; aplicar=true lo neutraliza).",
+                "description": "PHONE BRIGHTNESS (Samsung SM-G998B, Android 14). It leaves the brightness in MANUAL (the ambient light sensor stops driving it: that is the screen_brightness_mode=0 key, the one the system itself watches) and monitors it without getting in the way: by default at MAXIMUM, and if the user moves the slider its value is respected. Every write is VERIFIED against the applied brightness (dumpsys power), never blindly. Actions: estado | fijar (0-255) | maximo | config | config_actualizar | reafirmar | shim (which shim is active and what could be verified) | vigilante (arrancar|parar|tick) | costo (it MEASURES on the phone the interactions per cycle: event vs polling) | rapido (the state WITHOUT touching the phone: 0 interactions) | informe (the WHOLE assignment in one command: cost, FIFO bridge, watchdog alive and whether the brightness moves by itself) | shim_probar (it writes to the shim FIFO and checks that the daemon consumes it) | sensor | diagnostico (for the on-phone test: settings, applied brightness, ALS, files and an A/B test of the write paths with aplicar=true) | observar (time series: who changes the brightness and how often) | adaptativo (the OneUI adaptive brightness keys; aplicar=true neutralizes it).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "accion": { "type": "string", "enum": ["estado", "fijar", "maximo", "config", "config_actualizar", "reafirmar", "shim", "vigilante", "sensor", "diagnostico", "observar", "adaptativo"], "default": "estado" },
-                        "aplicar": { "type": "boolean", "description": "En accion=diagnostico: prueba A/B de las vias de escritura (cambia el brillo un momento y lo restaura). En accion=adaptativo: poner a 0 el brillo adaptativo de OneUI.", "default": false },
-                        "muestras": { "type": "integer", "description": "En accion=observar: numero de muestras (2-120).", "default": 12 },
-                        "intervalo_s": { "type": "integer", "description": "En accion=observar: segundos entre muestras (1-60).", "default": 5 },
-                        "neutralizar_adaptativo": { "type": "boolean", "description": "Poner a 0 'content_adaptive_brightness' (brillo adaptativo de OneUI) cuando la clave exista. NO VERIFICADO en este firmware: opt-in.", "default": false },
-                        "valor": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Brillo 0-255 (accion fijar)." },
-                        "brillo_por_defecto": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Brillo por defecto (accion config_actualizar). Defecto 255 (máximo)." },
-                        "politica": { "type": "string", "enum": ["respetar_usuario", "firme", "pasivo"], "description": "respetar_usuario: si el usuario mueve el deslizador, se respeta. firme: se reimpone siempre. pasivo: no se toca nada.", "default": "respetar_usuario" },
-                        "intervalo_vigilancia_s": { "type": "integer", "description": "Periodo del vigilante en segundos (2-3600).", "default": 15 },
-                        "permitir_automatico": { "type": "boolean", "description": "Si es true, el módulo NO toca el modo y el brillo automático puede vivir.", "default": false },
-                        "escribir_ajuste_legacy": { "type": "boolean", "description": "Escribir también el ajuste entero 'screen_brightness' (0-255). MEDIDO en el SM-G998B: ése es el que existe (247); el float no.", "default": true },
-                        "solo_float_si_existe": { "type": "boolean", "description": "Escribir 'screen_brightness_float' sólo si la clave YA existe en el firmware (MEDIDO: en One UI 6 no existe ⇒ no se crea).", "default": true },
-                        "usar_cmd_display": { "type": "boolean", "description": "Usar además 'cmd display set-brightness' (float 0-1) si la vía del proveedor no surte efecto.", "default": true },
-                        "verificar_aplicado": { "type": "boolean", "description": "Verificar el brillo aplicado con 'dumpsys power' (1 JVM más).", "default": true },
-                        "vigilante_accion": { "type": "string", "enum": ["arrancar", "parar", "tick"], "default": "tick", "description": "Qué hacer con el vigilante (accion vigilante)." }
+                        "accion": { "type": "string", "enum": ["estado", "fijar", "maximo", "config", "config_actualizar", "reafirmar", "shim", "vigilante", "sensor", "diagnostico", "observar", "adaptativo", "costo", "shim_probar", "rapido", "informe"], "default": "estado" },
+                        "aplicar": { "type": "boolean", "description": "In accion=diagnostico: A/B test of the write paths (it changes the brightness for a moment and restores it). In accion=adaptativo: set the OneUI adaptive brightness to 0.", "default": false },
+                        "muestras": { "type": "integer", "description": "In accion=observar: number of samples (2-120).", "default": 12 },
+                        "intervalo_s": { "type": "integer", "description": "In accion=observar: seconds between samples (1-60).", "default": 5 },
+                        "neutralizar_adaptativo": { "type": "boolean", "description": "Set 'content_adaptive_brightness' (OneUI adaptive brightness) to 0 when the key exists. NOT VERIFIED on this firmware: opt-in.", "default": false },
+                        "valor": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Brightness 0-255 (accion fijar)." },
+                        "brillo_por_defecto": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Default brightness (accion config_actualizar). Default 255 (maximum)." },
+                        "politica": { "type": "string", "enum": ["respetar_usuario", "firme", "pasivo"], "description": "respetar_usuario: if the user moves the slider, its value is respected. firme: it is always re-imposed. pasivo: nothing is touched.", "default": "respetar_usuario" },
+                        "intervalo_vigilancia_s": { "type": "integer", "description": "Watchdog period in seconds (2-3600).", "default": 15 },
+                        "permitir_automatico": { "type": "boolean", "description": "If true, the module does NOT touch the mode and automatic brightness may live.", "default": false },
+                        "escribir_ajuste_legacy": { "type": "boolean", "description": "Also write the integer setting 'screen_brightness' (0-255). MEASURED on the SM-G998B: that is the one that exists (247); the float does not.", "default": true },
+                        "solo_float_si_existe": { "type": "boolean", "description": "Write 'screen_brightness_float' only if the key ALREADY exists in the firmware (MEASURED: on One UI 6 it does not exist ⇒ it is not created).", "default": true },
+                        "usar_cmd_display": { "type": "boolean", "description": "Also use 'cmd display set-brightness' (float 0-1) if the provider path has no effect.", "default": true },
+                        "verificar_aplicado": { "type": "boolean", "description": "Verify the applied brightness with 'dumpsys power' (1 more JVM).", "default": true },
+                        "vigilante_accion": { "type": "string", "enum": ["arrancar", "parar", "tick"], "default": "tick", "description": "What to do with the watchdog (accion vigilante)." }
                     }
                 }
             },
             {
                 "name": "comms",
-                "description": "Automatización de comunicaciones: auto-respuestas, reenvío, grabación de llamadas y bitácora, regidas por el consentimiento del usuario (comms_consent.json). Todo lo decidido queda registrado.",
+                "description": "Communications automation: auto-replies, forwarding, call recording and log, governed by the user consent (comms_consent.json). Everything that is decided is recorded.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -686,7 +689,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "bridge",
-                "description": "Puente con los automatizadores instalados (AutoTasker, Termux:Boot, Tasker, MacroDroid): detecta cuál está, qué superficie de disparo expone de verdad y construye el comando am para lanzarlo. También expone la bandeja de entrada de eventos.",
+                "description": "Bridge with the installed automators (AutoTasker, Termux:Boot, Tasker, MacroDroid): it detects which one is there, what trigger surface it really exposes and builds the am command to launch it. It also exposes the event inbox.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -700,7 +703,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "git_ops",
-                "description": "Operaciones git autónomas de megadaemon: estado del repo del dispositivo, diff, commit y push con la identidad del demonio. Push exige confirmación explícita y nunca usa --force.",
+                "description": "Git operations for the device repository. Workflow: status → diff → commit_push with a non-empty explicit list of repository-relative paths. It refuses to stage the whole repository or include pre-staged changes. confirm=true is required; push is optional, never forced, and only runs after a successful commit.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -714,7 +717,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "identity_and_web",
-                "description": "Perfiles de identidad por servicio (UA y cabeceras de la app real) y cliente HTTP discreto con scraping avanzado, extracción de enlaces, texto plano y respeto de robots.txt.",
+                "description": "Identity profiles per service (UA and the real app headers) and a discreet HTTP client with advanced scraping, link extraction, plain text and robots.txt compliance.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -728,7 +731,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "root_stealth",
-                "description": "Perfil de ocultación de root para que las apps que rechazan entornos rooteados (banca, AEAT) vuelvan a funcionar. No falsifica attestation de hardware; todo es reversible y auditable.",
+                "description": "Root hiding profile so that the apps that reject rooted environments (banking, AEAT) work again. It does not fake hardware attestation; everything is reversible and auditable.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -740,7 +743,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "ssh_remote",
-                "description": "Servidor SSH nativo: estado, preparación de host key y ejecución de la gramática de comandos de megadaemon por SSH.",
+                "description": "Native SSH server: state, host key preparation and execution of the megadaemon command grammar over SSH.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -751,34 +754,34 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "meta_route",
-                "description": "Meta-agente: convierte una petición en lenguaje natural en un plan ejecutable (tipo de tarea, servicio del bus con su salud REAL, tool MCP a la que llamar y tarea del tablón). No ejecuta salvo que se pida execute=true. Sin secretos.",
+                "description": "Meta-agent: it turns a natural language request into an executable plan (task type, bus service with its REAL health, the MCP tool to call and the board task). It does not run unless execute=true is requested. No secrets.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "request": { "type": "string", "description": "la petición del usuario en texto libre" },
-                        "execute": { "type": "boolean", "default": false, "description": "si es true, ejecuta el primer paso del plan y devuelve la respuesta real" }
+                        "request": { "type": "string", "description": "the user request in free text" },
+                        "execute": { "type": "boolean", "default": false, "description": "if true, it runs the first step of the plan and returns the real answer" }
                     },
                     "required": ["request"]
                 }
             },
             {
                 "name": "service_bus",
-                "description": "Bus de servicios: catálogo unificado de MODELOS (los proveedores de providers.rs) y AGENTES/SERVICIOS (otros nodos MegaDaemon, clientes MCP como Antigravity, servidores MCP de terceros, herramientas locales). Selección automática por tipo de tarea (inference/build/analysis/writing) con fallback real y presupuesto por tick/día. La salud NUNCA se inventa: si no se puede comprobar, available=false con el motivo. Sin secretos: sólo auth_kind y la ruta del fichero de credenciales.",
+                "description": "Service bus: unified catalog of MODELS (the providers of providers.rs) and AGENTS/SERVICES (other MegaDaemon nodes, MCP clients such as Antigravity, third-party MCP servers, local tools). Automatic selection by task type (inference/build/analysis/writing) with a real fallback and a budget per tick/day. Health is NEVER invented: if it cannot be checked, available=false with the reason. No secrets: only auth_kind and the path of the credentials file.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["catalog", "select", "probe", "bridge"], "default": "catalog" },
                         "task": { "type": "string", "enum": ["inference", "build", "analysis", "writing"] },
-                        "id": { "type": "string", "description": "servicio concreto (para probe)" },
-                        "path": { "type": "string", "description": "fichero de config MCP de Antigravity (para bridge)" },
-                        "enabled_tools": { "type": "array", "items": { "type": "string" }, "description": "subconjunto de tools a exponer (bridge); vacío = todas" },
+                        "id": { "type": "string", "description": "concrete service (for probe)" },
+                        "path": { "type": "string", "description": "Antigravity MCP config file (for bridge)" },
+                        "enabled_tools": { "type": "array", "items": { "type": "string" }, "description": "subset of tools to expose (bridge); empty = all" },
                         "confirm": { "type": "boolean", "default": false }
                     }
                 }
             },
             {
                 "name": "github",
-                "description": "Conector de GitHub: lista los repos del usuario, lee issues y PRs, y publica el estado del enjambre como issue o PR. Publicar exige confirm=true. El token se lee de un fichero local en el momento de enviar: nunca viaja en las peticiones, en el catálogo ni en el estado compartido.",
+                "description": "GitHub connector: it lists the user repos, reads issues and PRs, and publishes the swarm state as an issue or PR. Publishing requires confirm=true. The token is read from a local file at send time: it never travels in the requests, in the catalog nor in the shared state.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -786,7 +789,7 @@ pub fn tool_definitions() -> Value {
                         "repo": { "type": "string", "description": "owner/name" },
                         "state": { "type": "string", "default": "open", "enum": ["open", "closed", "all"] },
                         "title": { "type": "string" },
-                        "head": { "type": "string", "description": "rama con el commit (para publicar como PR)" },
+                        "head": { "type": "string", "description": "branch with the commit (to publish as PR)" },
                         "base": { "type": "string", "default": "main" },
                         "confirm": { "type": "boolean", "default": false }
                     }
@@ -794,39 +797,39 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "delegate",
-                "description": "Delegación parasitaria a cuentas gratuitas cloud: breaker de 3 estados POR CUENTA, presupuesto por hora (global y por modelo), coste MEDIDO (tokens y latencia reales de providers::execute_chat) con la fuente del precio (NO VERIFICADO si no hay fuente) y anuncio al bus SIN credenciales (sólo modo de auth y ruta del fichero). Con el circuito abierto, la voz local (SEERE) sigue disponible: el enjambre nunca se queda mudo.",
+                "description": "Parasitic delegation to free cloud accounts: 3-state breaker PER ACCOUNT, hourly budget (global and per model), MEASURED cost (real tokens and latency from providers::execute_chat) with the price source (NOT VERIFIED if there is no source) and announcement to the bus WITHOUT credentials (only the auth mode and the file path). With the circuit open, the local voice (SEERE) stays available: the swarm never goes mute.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["accounts", "status", "announce", "execute"], "default": "status" },
-                        "prompt": { "type": "string", "description": "encargo a delegar (para execute)" },
-                        "account": { "type": "string", "description": "cuenta concreta (para execute); vacío = la que elija el enrutado" },
-                        "kind": { "type": "string", "default": "research", "description": "tipo de tarea (plantilla de prompt)" }
+                        "prompt": { "type": "string", "description": "task to delegate (for execute)" },
+                        "account": { "type": "string", "description": "concrete account (for execute); empty = the one the routing picks" },
+                        "kind": { "type": "string", "default": "research", "description": "task type (prompt template)" }
                     }
                 }
             },
             {
                 "name": "api_keys",
-                "description": "Gestiona el registro de API keys por agente: acuña una clave nueva y revocable sin tocar la clave principal, revoca una existente o lista el registro. La revocacion es destructiva y exige confirm=true.",
+                "description": "It manages the API key registry per agent: it mints a new revocable key without touching the main key, revokes an existing one or lists the registry. Revocation is destructive and requires confirm=true.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["mint", "revoke", "list"] },
-                        "label": { "type": "string", "description": "etiqueta del agente (cloud-sandbox, agente-externo, ...)" },
-                        "target": { "type": "string", "description": "clave completa, prefijo de 8+ caracteres o etiqueta a revocar" },
-                        "reveal": { "type": "boolean", "default": false, "description": "listar las claves en claro (queda auditado)" },
+                        "label": { "type": "string", "description": "agent label (cloud-sandbox, agente-externo, ...)" },
+                        "target": { "type": "string", "description": "full key, prefix of 8+ characters or label to revoke" },
+                        "reveal": { "type": "boolean", "default": false, "description": "list the keys in clear (it is audited)" },
                         "confirm": { "type": "boolean", "default": false }
                     }
                 }
             },
             {
                 "name": "npu_vs4l_probe",
-                "description": "Sondea el driver VS4L/NPU del Exynos 2100 (/dev/vertex10) con el metodo correcto: ioctl SIN argumento => el driver devuelve el TAMANO de datos que espera. Distingue EINVAL (reconocido, argumento invalido) de ENOTTY (no existe). No escribe nada y no necesita root (nodo 0644).",
+                "description": "It probes the VS4L/NPU driver of the Exynos 2100 (/dev/vertex10) with the right method: ioctl WITHOUT argument => the driver returns the SIZE of the data it expects. It tells EINVAL (recognized, invalid argument) apart from ENOTTY (does not exist). It writes nothing and does not need root (node 0644).",
                 "inputSchema": { "type": "object", "properties": {} }
             },
             {
                 "name": "resonance",
-                "description": "TABLON p2p del enjambre respaldado por Drive (el bus de resiliencia): boletin de anuncios firmado, convergente y con historia. Acciones: estado (que hay en el tablon), publicar (dejar una carta: latido|peticion|aviso|cambio|cierre), sincronizar (traer las cartas de los demas nodos y fusionarlas), plegar (convertir el journal en la instantanea comun). Util cuando el movil o un agente estan caidos: el tablon conserva la informacion y la historia aunque el nodo muera.",
+                "description": "Swarm p2p BOARD backed by Drive (the resilience bus): signed announcement bulletin, convergent and with history. Actions: estado (what is on the board), publicar (leave a letter: latido|peticion|aviso|cambio|cierre), sincronizar (fetch the letters of the other nodes and merge them), plegar (turn the journal into the common snapshot). Useful when the phone or an agent is down: the board keeps the information and the history even if the node dies.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -836,32 +839,95 @@ pub fn tool_definitions() -> Value {
                         },
                         "tipo": {
                             "type": "string",
-                            "description": "latido | peticion | aviso | cambio | cierre (para publicar)."
+                            "description": "latido | peticion | aviso | cambio | cierre (to publish)."
                         },
                         "cuerpo": {
                             "type": "string",
-                            "description": "JSON del cuerpo de la carta (para publicar)."
+                            "description": "JSON of the letter body (to publish)."
                         }
                     }
                 }
             },
             {
                 "name": "reparar_entorno",
-                "description": "MegaDaemon se REPARA SOLO: diagnostica y arregla su propio entorno (prefijo persistente /data/adb/megadaemon, binario en servicio, watchdog de Magisk, guardian, API key, credenciales de Drive y plantilla web). Acciones: diagnostico (solo mira, no toca nada) | reparar (mira y arregla; es idempotente). Cada eslabon devuelve que/toque/bloquea. Util cuando el movil queda sin daemon, sin key (todo 403) o sin tunel: no hace falta PC ni ADB.",
+                "description": "MegaDaemon REPAIRS ITSELF: it diagnoses and fixes its own environment (persistent prefix /data/adb/megadaemon, binary in service, Magisk watchdog, guardian, API key, Drive credentials and web template). Actions: diagnostico (only looks, touches nothing) | reparar (looks and fixes; it is idempotent) | restaurar (the COMPLETE tools/restaurar-movil.sh process, done from inside and with a budget) | estado (budget + restoration log). Each link returns what/to touch/what blocks. Useful when the phone is left without daemon, without key (everything 403) or without tunnel: no PC nor ADB needed.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "accion": {
                             "type": "string",
-                            "description": "diagnostico | reparar",
+                            "description": "diagnostico | reparar | restaurar | estado",
                             "default": "diagnostico"
+                        },
+                        "fuerza": {
+                            "type": "boolean",
+                            "description": "ignore the hourly budget (manual restoration only)",
+                            "default": false
+                        }
+                    }
+                }
+            },
+            {
+                "name": "autorreparar",
+                "description": "AUTOMATIC SELF-REPAIR: the daemon detects the 9 MEASURED symptoms of the phone (process mush, invalid tunnel URL, tunnel down, 8765 legacy with a listener, daemon without /health, outdated build, telemetry not published, channel not published, missing instance base, outdated stack, missing stack files) and FIXES ITSELF, without anyone running a script by hand. It is the tools/restaurar-movil.sh process done from inside. Actions: diagnostico (only looks) | restaurar (repairs and leaves a trace in the log and in the record) | estado (budget + record). The budget (max per hour), the 'already restored' mark and the growing backoff avoid the loop.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "accion": {
+                            "type": "string",
+                            "description": "diagnostico | restaurar | estado",
+                            "default": "diagnostico"
+                        },
+                        "fuerza": {
+                            "type": "boolean",
+                            "description": "ignore the hourly budget (manual restoration only)",
+                            "default": false
+                        }
+                    }
+                }
+            },
+            {
+                "name": "mantenimiento",
+                "description": "PHONE CONTROL PLANE (boss directive 2026-11-30): update, verify, repair, restore and recover the system, all from the web or from here. Actions: estado (the consolidated report, it does not touch the disk) | comprobar (is there a new version?) | actualizar (it installs the new version and restarts the daemon) | verificar (the environment and the stack files) | reparar (it fixes what can be fixed) | restaurar (a file or a tree from a backup, verified by SHA-256) | recuperar (it brings the tunnel up if the watchdog killed it) | instalar (it reinstalls the stack) | selftest (the installer smoke test). Everything is NATIVE (no shell) and every action is idempotent.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "accion": {
+                            "type": "string",
+                            "description": "estado | comprobar | actualizar | verificar | reparar | restaurar | restaurar_arbol | recuperar | instalar | selftest",
+                            "default": "estado"
+                        },
+                        "origen": {
+                            "type": "string",
+                            "description": "(restaurar) the source file inside the backup"
+                        },
+                        "destino": {
+                            "type": "string",
+                            "description": "(restaurar/restaurar_arbol) where the file or the tree must end up"
+                        },
+                        "backup": {
+                            "type": "string",
+                            "description": "(restaurar_arbol) the backup folder"
+                        },
+                        "sha": {
+                            "type": "string",
+                            "description": "(restaurar) the expected SHA-256 of the source: if it does not match, it is NOT restored"
+                        },
+                        "manifiesto": {
+                            "type": "string",
+                            "description": "(restaurar_arbol) file with the path->SHA-256 manifest; if omitted, it is computed over the backup"
+                        },
+                        "simular": {
+                            "type": "boolean",
+                            "description": "(instalar) touch nothing: just say what would be done",
+                            "default": false
                         }
                     }
                 }
             },
             {
                 "name": "diagnostico",
-                "description": "DIAGNOSTICO AUTOMATICO: el nodo recoge su estado completo (procesos, puertos, /health, stack autocontenido, binario y su SHA-256, energia, red, log del supervisor y NDJSON del shim) y lo publica en Drive (MegaDaemon/diagnostico/<nodo>/). El root lo lee desde el sandbox, sin ADB y sin que nadie tenga que pegar texto. Acciones: recoger (solo lee) | publicar (sube el informe a Drive).",
+                "description": "AUTOMATIC DIAGNOSIS: the node collects its full state (processes, ports, /health, self-contained stack, binary and its SHA-256, energy, network, supervisor log and shim NDJSON) and publishes it to Drive (MegaDaemon/diagnostico/<nodo>/). The root reads it from the sandbox, without ADB and without anyone having to paste text. Actions: recoger (reads only) | publicar (it uploads the report to Drive).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -875,7 +941,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "gasto_datos",
-                "description": "GASTO DE DATOS de Jazztel (MNO 21403): mide el tráfico del sistema DESGLOSADO POR TRANSPORTE (WiFi frente a datos moviles, clasificando la interfaz) y lo compara con el estado del operador (la cifra que factura), avisando de umbrales, renovacion y DISCREPANCIA entre ambas (que es lo que explica por qué no coincide con Android). Acciones: estado | movil | wifi | avisos | desglose | guardar (escribe el estado del operador, 0600, fuera del repo).",
+                "description": "Jazztel DATA USAGE (MNO 21403): it measures the system traffic SPLIT BY TRANSPORT (WiFi versus mobile data, classifying the interface) and compares it with the operator state (the figure that is billed), warning about thresholds, renewal and DISCREPANCY between the two (that is what explains why it does not match Android). Actions: estado | movil | wifi | avisos | desglose | guardar (it writes the operator state, 0600, outside the repo).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -886,11 +952,11 @@ pub fn tool_definitions() -> Value {
                         },
                         "estado_operador": {
                             "type": "object",
-                            "description": "Estado del operador (accion guardar): consumed_bytes, included_bytes, remaining_bytes, expiration_date, consumption_type, source."
+                            "description": "Operator state (accion guardar): consumed_bytes, included_bytes, remaining_bytes, expiration_date, consumption_type, source."
                         },
                         "umbral_mb": {
                             "type": "integer",
-                            "description": "Umbral de aviso en MiB (accion avisos; defecto 500).",
+                            "description": "Warning threshold in MiB (accion avisos; default 500).",
                             "default": 500
                         }
                     }
@@ -898,21 +964,21 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "bus_ordenes",
-                "description": "BUS DE ORDENES PULL: el nodo SACA las ordenes del bus (Drive, via el tablon de resonance) y las ejecuta con su propio registro de tools — sin que nadie tenga que estar conectado. Acciones: ciclo (sincroniza, selecciona y ejecuta) | estado (solo informa). Las ordenes destructivas exigen 'confirm: true' en el cuerpo; la idempotencia la garantiza el 'idem_key' (una orden repetida NO se re-ejecuta).",
+                "description": "PULL ORDER BUS: the node PULLS the orders from the bus (Drive, through the resonance board) and runs them with its own tool registry — without anyone having to be connected. Actions: ciclo (syncs, selects and runs) | estado (reports only). Destructive orders require 'confirm: true' in the body; idempotency is guaranteed by the 'idem_key' (a repeated order is NOT run again).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "nodo": { "type": "string", "description": "Nodo destinatario (vacio = el actual)." },
-                        "maximo": { "type": "integer", "description": "Presupuesto de ordenes en este ciclo.", "default": 8 },
-                        "forzar": { "type": "boolean", "description": "Ejecutar aunque la bateria este baja.", "default": false },
-                        "simulacion": { "type": "boolean", "description": "No ejecutar: solo decir que se haria.", "default": false },
-                        "sin_verificar_firmas": { "type": "boolean", "description": "No comprobar la firma Ed25519 del emisor (inseguro).", "default": false }
+                        "nodo": { "type": "string", "description": "Target node (empty = the current one)." },
+                        "maximo": { "type": "integer", "description": "Order budget in this cycle.", "default": 8 },
+                        "forzar": { "type": "boolean", "description": "Run even if the battery is low.", "default": false },
+                        "simulacion": { "type": "boolean", "description": "Do not run: just say what would be done.", "default": false },
+                        "sin_verificar_firmas": { "type": "boolean", "description": "Do not check the Ed25519 signature of the sender (unsafe).", "default": false }
                     }
                 }
             },
             {
                 "name": "telemetria",
-                "description": "TELEMETRIA A DRIVE: el nodo empuja su estado (bateria, carga, red DESGLOSADA POR TRANSPORTE — wifi frente a datos moviles —, instrumentacion viva del NDJSON de hooks) y los DATOS DE CONEXION (URL del tunel, puerto, build, sha16 de las claves). Con eso el root sabe donde conectarse sin depender de que el tunel este vivo, y el nodo se autodetecta 'listo'. Acciones: estado | publicar | conexion | listo | sonda | artefacto (sube un binario/NDJSON a Drive, no a GitHub).",
+                "description": "TELEMETRY TO DRIVE: the node pushes its state (battery, charge, network SPLIT BY TRANSPORT — wifi versus mobile data —, live instrumentation of the hooks NDJSON) and the CONNECTION DATA (tunnel URL, port, build, sha16 of the keys). With that the root knows where to connect without depending on the tunnel being alive, and the node detects itself as 'ready'. Actions: estado | publicar | conexion | listo | sonda | artefacto (it uploads a binary/NDJSON to Drive, not to GitHub).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -921,16 +987,16 @@ pub fn tool_definitions() -> Value {
                             "description": "estado | publicar | conexion | listo | sonda | artefacto",
                             "default": "estado"
                         },
-                        "url": { "type": "string", "description": "URL a sondear (accion sonda)." },
-                        "ruta": { "type": "string", "description": "Ruta local del artefacto (accion artefacto)." },
-                        "nombre": { "type": "string", "description": "Nombre en Drive del artefacto." },
-                        "carpeta": { "type": "string", "description": "Carpeta VFS de destino del artefacto." }
+                        "url": { "type": "string", "description": "URL to probe (accion sonda)." },
+                        "ruta": { "type": "string", "description": "Local path of the artifact (accion artefacto)." },
+                        "nombre": { "type": "string", "description": "Name of the artifact in Drive." },
+                        "carpeta": { "type": "string", "description": "Target VFS folder of the artifact." }
                     }
                 }
             },
             {
                 "name": "re_profunda",
-                "description": "RE PROFUNDA DE APK: lo que 'dex_decompile' y 'apk_inventory' NO cubren. (1) XREFS: que clase y que metodo usan cada string. (2) RUTAS REST relativas con su familia de API (consumption-api, balances-api...). (3) ENTROPIA de los assets: un payload de alta entropia sin magic es un modulo protegido. (4) PINS de certificado: si el pin declarado NO es un certificado de firma, es del SERVIDOR (una CA de usuario no valeria). (5) DESCIFRADORES de strings, con la distincion entre un ofuscador y un SDK de pago 3DS2. Acciones: analizar (informe completo) | rutas | pins | descifradores | xrefs (filtro con buscar).",
+                "description": "DEEP APK RE: what 'dex_decompile' and 'apk_inventory' do NOT cover. (1) XREFS: which class and which method use each string. (2) Relative REST PATHS with their API family (consumption-api, balances-api...). (3) ENTROPY of the assets: a high-entropy payload without magic is a protected module. (4) Certificate PINS: if the declared pin is NOT a signing certificate, it is the SERVER's one (a user CA would not be valid). (5) String DECRYPTORS, with the distinction between an obfuscator and a 3DS2 payment SDK. Actions: analizar (full report) | rutas | pins | descifradores | xrefs (filter with buscar).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -939,15 +1005,15 @@ pub fn tool_definitions() -> Value {
                             "enum": ["analizar", "rutas", "pins", "descifradores", "xrefs"],
                             "default": "analizar"
                         },
-                        "ruta": { "type": "string", "description": "Ruta local del APK a analizar." },
-                        "buscar": { "type": "string", "description": "Texto a filtrar (accion xrefs; vacio = todos)." }
+                        "ruta": { "type": "string", "description": "Local path of the APK to analyze." },
+                        "buscar": { "type": "string", "description": "Text to filter by (accion xrefs; empty = all)." }
                     },
                     "required": ["ruta"]
                 }
             },
             {
                 "name": "stack",
-                "description": "STACK AUTOCONTENIDO: el daemon lleva DENTRO el supervisor, el keeper, cloudflared, los scripts de Antigravity y la Web UI, y los reconcilia solo (SHA-256 embebido vs el de disco). Es lo que evita que el movil se rompa al actualizar (medido el 2026-11-25: el supervisor viejo no encontraba el binario nuevo y no podia relanzar el daemon). Acciones: estado (solo mira) | reconciliar (reescribe lo que difiere y reinicia el supervisor si cambio; es idempotente).",
+                "description": "SELF-CONTAINED STACK: the daemon carries INSIDE the supervisor, the keeper, cloudflared, the Antigravity scripts and the Web UI, and reconciles them on its own (embedded SHA-256 vs the one on disk). This is what stops the phone from breaking on update (measured on 2026-11-25: the old supervisor could not find the new binary and could not relaunch the daemon). Actions: estado (only looks) | reconciliar (it rewrites what differs and restarts the supervisor if it changed; it is idempotent).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -960,8 +1026,39 @@ pub fn tool_definitions() -> Value {
                 }
             },
             {
+                "name": "capacidades",
+                "description": "MegaDaemon's OWN CAPABILITIES (the ones written with the AST -> Rust procedure): the session message queue, the lead's subagents, the model options, the context building and the revert by steps of the conversation forest. Actions: cola.listar | cola.encolar | cola.actualizar | cola.borrar | cola.redirigir | subagente.listar | subagente.obtener | subagente.foreground | subagente.background | subagente.cancelar | modelos.listar | modelos.enriquecer | modelos.filtrar | modelos.default | contexto.construir | revert.pasos | revert.ejecutar. The queue and the subagents are PERSISTED (they survive a daemon restart).",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "accion": {
+                            "type": "string",
+                            "description": "familia.opcion (see the tool description)"
+                        },
+                        "session_id": { "type": "string", "description": "Session (message queue and revert)." },
+                        "texto": { "type": "string", "description": "Body of the message (cola.encolar) or the request (contexto.construir)." },
+                        "id": { "type": "string", "description": "Id of the message or of the subagent." },
+                        "prioridad": { "type": "integer", "description": "Priority of the message (higher = sooner)." },
+                        "lead": { "type": "string", "description": "Id of the lead (subagents)." },
+                        "tarea": { "type": "string", "description": "Task of the subagent." },
+                        "presupuesto_tokens": { "type": "integer", "description": "Budget of the subagent." },
+                        "proveedor": { "type": "string", "description": "Filter by provider (modelos.filtrar)." },
+                        "catalogo": { "type": "object", "description": "Native catalog proposed by the client (modelos.enriquecer)." },
+                        "sistema": { "type": "string", "description": "Base instruction of the agent (contexto.construir)." },
+                        "reglas": { "type": "array", "items": { "type": "string" }, "description": "Rules, one per line." },
+                        "memoria": { "type": "array", "items": { "type": "string" }, "description": "Memory: what already failed." },
+                        "presupuesto_chars": { "type": "integer", "description": "Prompt budget (no limit if it is not set)." },
+                        "mensajes": { "type": "array", "description": "Forest messages (revert): [{rol, texto}]." },
+                        "objetivo": { "type": "integer", "description": "Target node of the revert." },
+                        "indice": { "type": "integer", "description": "Revert step to run (revert.ejecutar)." },
+                        "capacidades": { "type": "array", "items": { "type": "string" }, "description": "Capabilities that the client declares (mutual opt-in of the subagents)." }
+                    },
+                    "required": ["accion"]
+                }
+            },
+            {
                 "name": "task_queue",
-                "description": "Cola de tareas COMPARTIDA de MegaDaemon (movil + PC + agentes). Acciones: list (ver cola), submit (encolar), claim (TOMAR tareas con lease para este nodo), lease (renovar), migrate (pasar el trabajo de un nodo a otro cuando uno falla o se queda sin cuota), pause (pausar por cuota/red), merge (fusionar con lo que hay en Drive). IMPORTANTE: si la cuota esta en 'pausa', claim NO devuelve tareas: termina tu paso actual, guarda tu checkpoint y espera al reset.",
+                "description": "MegaDaemon's SHARED task queue (phone + PC + agents). Actions: list (see the queue), submit (enqueue), claim (TAKE tasks with a lease for this node), lease (renew), migrate (move the work from one node to another when one fails or runs out of quota), pause (pause due to quota/network), merge (merge with what is in Drive). IMPORTANT: if the quota is on 'pausa', claim does NOT return tasks: finish your current step, save your checkpoint and wait for the reset.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -969,119 +1066,119 @@ pub fn tool_definitions() -> Value {
                             "type": "string",
                             "description": "list | submit | claim | lease | migrate | pause | merge | sync"
                         },
-                        "nodo": { "type": "string", "description": "Nombre de este nodo (pc, movil, agente-...)." },
-                        "kind": { "type": "string", "description": "Tipo de tarea (para submit)." },
-                        "payload": { "type": "string", "description": "JSON del payload (para submit)." },
+                        "nodo": { "type": "string", "description": "Name of this node (pc, movil, agente-...)." },
+                        "kind": { "type": "string", "description": "Task type (for submit)." },
+                        "payload": { "type": "string", "description": "JSON of the payload (for submit)." },
                         "prioridad": { "type": "integer", "description": "Prioridad (0-9, 9 = maxima)." },
-                        "max": { "type": "integer", "description": "Máximo de tareas a tomar (claim)." },
-                        "lease_s": { "type": "integer", "description": "Duración del lease en segundos (defecto 900)." },
+                        "max": { "type": "integer", "description": "Maximum number of tasks to take (claim)." },
+                        "lease_s": { "type": "integer", "description": "Lease duration in seconds (default 900)." },
                         "desde": { "type": "string", "description": "Nodo origen (migrate)." },
                         "hacia": { "type": "string", "description": "Nodo destino (migrate)." },
-                        "until": { "type": "integer", "description": "Epoch hasta el que se pausa (pause)." },
-                        "motivo": { "type": "string", "description": "Motivo de la pausa (cuota, red...)." }
+                        "until": { "type": "integer", "description": "Epoch until which it is paused (pause)." },
+                        "motivo": { "type": "string", "description": "Reason for the pause (quota, network...)." }
                     }
                 }
             },
             {
                 "name": "http_fetch",
-                "description": "Transferencias HTTP nativas (el 'curl' de MegaDaemon, en Rust puro: el movil NO tiene curl/wget). Descarga una URL a fichero (con resume por Range, reintentos y verificacion SHA-256), consulta cabeceras (HEAD), hace GET de texto o POST de un fichero. Tambien acepta una lista de URLs para descargarlas EN PARALELO. Devuelve bytes, sha256, segundos y MB/s reales.",
+                "description": "Native HTTP transfers (MegaDaemon's 'curl', in pure Rust: the phone has NO curl/wget). It downloads a URL to a file (with Range resume, retries and SHA-256 verification), queries headers (HEAD), does a text GET or a file POST. It also accepts a list of URLs to download them IN PARALLEL. It returns bytes, sha256, seconds and real MB/s.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "url": { "type": "string", "description": "URL a descargar/consultar (para paralelo, la lista va en 'urls')." },
-                        "urls": { "type": "array", "items": { "type": "string" }, "description": "Varias URLs para descargar en paralelo." },
-                        "destino": { "type": "string", "description": "Ruta del fichero de destino (si se omite, se devuelve el cuerpo en memoria)." },
+                        "url": { "type": "string", "description": "URL to download/query (for parallel, the list goes in 'urls')." },
+                        "urls": { "type": "array", "items": { "type": "string" }, "description": "Several URLs to download in parallel." },
+                        "destino": { "type": "string", "description": "Path of the destination file (if omitted, the body is returned in memory)." },
                         "method": { "type": "string", "description": "GET (defecto), HEAD o POST/PUT." },
-                        "sha256": { "type": "string", "description": "SHA-256 esperado: si no coincide, NO se da por buena la descarga." },
-                        "workers": { "type": "integer", "description": "Hilos en paralelo (defecto 4)." },
-                        "timeout_s": { "type": "integer", "description": "Timeout global en segundos (defecto 120)." },
-                        "retries": { "type": "integer", "description": "Reintentos (defecto 3)." }
+                        "sha256": { "type": "string", "description": "Expected SHA-256: if it does not match, the download is NOT accepted." },
+                        "workers": { "type": "integer", "description": "Parallel threads (default 4)." },
+                        "timeout_s": { "type": "integer", "description": "Global timeout in seconds (default 120)." },
+                        "retries": { "type": "integer", "description": "Retries (default 3)." }
                     }
                 }
             },
             {
                 "name": "sqlite_mitm",
-                "description": "MITM REAL de la base de datos de Antigravity. 'estado' dice que esta montado y que se ha capturado; 'activar' genera la DB servida (WAL) y MONTA el bind-mount (la app escribe en la copia, la original queda intacta); 'desactivar' desmonta y RE-MERGEA (no se pierde ninguna conversacion); 'capturar' replica ahora mismo lo que la app ha escrito en la DB canonica; 'servida' genera la copia sin montarla; 'montaje' devuelve el comando exacto. La replica es de SOLO LECTURA con busy_timeout 2000 ms: nunca bloquea a la app.",
+                "description": "REAL MITM of the Antigravity database. 'estado' says whether it is mounted and whether it has captured; 'activar' generates the served DB (WAL) and MOUNTS the bind-mount (the app writes to the copy, the original stays intact); 'desactivar' unmounts and RE-MERGES (no conversation is lost); 'capturar' replicates right now what the app has written to the canonical DB; 'servida' generates the copy without mounting it; 'montaje' returns the exact command. The replica is READ ONLY with busy_timeout 2000 ms: it never blocks the app.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "accion": { "type": "string", "description": "estado (defecto) | activar | desactivar | capturar | replicar | servida | montaje" },
-                        "ocultar": { "type": "array", "items": { "type": "string" }, "description": "IDs de conversaciones que NO deben verse en la DB servida (se ocultan del todo)." },
-                        "reescribir": { "type": "array", "items": { "type": "string" }, "description": "Sustituciones 'DE=A' en la columna state (para mentir sobre el estado de una sesion)." },
-                        "destino": { "type": "string", "description": "Ruta de la DB servida (por defecto <state_dir>/mitm/antigravity_servida.db)." },
-                        "limite": { "type": "integer", "description": "Maximo de filas a replicar (defecto 5000)." }
+                        "ocultar": { "type": "array", "items": { "type": "string" }, "description": "IDs of the conversations that must NOT be visible in the served DB (they are hidden entirely)." },
+                        "reescribir": { "type": "array", "items": { "type": "string" }, "description": "'FROM=TO' substitutions in the state column (to lie about the state of a session)." },
+                        "destino": { "type": "string", "description": "Path of the served DB (default <state_dir>/mitm/antigravity_servida.db)." },
+                        "limite": { "type": "integer", "description": "Maximum number of rows to replicate (default 5000)." }
                     }
                 }
             },
             {
                 "name": "agyshim",
-                "description": "SHIM/PROXY de Antigravity. 'estado' dice que rutas sirve y que ha visto (modelos pedidos y reales, sustituciones); 'reglas' lista las reglas de intercepcion/mentira (add/remove/activate); 'log' devuelve las ultimas entradas del NDJSON (CREDENCIALES REDACTADAS); 'proxy' hace una llamada de prueba por el shim y devuelve la respuesta del gateway con la traza del modelo (megadaemon.requested_model / real_model / substituted).",
+                "description": "Antigravity SHIM/PROXY. 'estado' says which routes it serves and what it has seen (requested and real models, substitutions); 'reglas' lists the interception/lie rules (add/remove/activate); 'log' returns the last NDJSON entries (CREDENTIALS REDACTED); 'proxy' makes a test call through the shim and returns the gateway answer with the model trace (megadaemon.requested_model / real_model / substituted).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "accion": { "type": "string", "description": "estado (defecto) | reglas | log | proxy" },
-                        "id": { "type": "string", "description": "ID de la regla (para add/remove/activate)." },
-                        "regla": { "type": "object", "description": "Regla a anadir: {id, cuando:{tipo,texto|nombre}, hacer:{accion,...}, activa}." },
-                        "tail": { "type": "integer", "description": "Numero de entradas del NDJSON a devolver (defecto 20)." },
-                        "ruta": { "type": "string", "description": "Ruta de prueba (defecto /v1internal:generateContent)." },
-                        "cuerpo": { "type": "string", "description": "Cuerpo JSON de la peticion de prueba." }
+                        "id": { "type": "string", "description": "ID of the rule (for add/remove/activate)." },
+                        "regla": { "type": "object", "description": "Rule to add: {id, cuando:{tipo,texto|nombre}, hacer:{accion,...}, activa}." },
+                        "tail": { "type": "integer", "description": "Number of NDJSON entries to return (default 20)." },
+                        "ruta": { "type": "string", "description": "Test path (default /v1internal:generateContent)." },
+                        "cuerpo": { "type": "string", "description": "JSON body of the test request." }
                     }
                 }
             },
             {
                 "name": "antigravity_sessions",
-                "description": "Instrumentacion completa (SOLO LECTURA, busy_timeout 2000 ms: nunca bloquea a Antigravity) de las sesiones: estado agregado, lista, sub-agentes muertos/colgados, arbol padre->hijos, detalle con transcript y tasks/log del daemon, TOKENS y MODELO en uso (lectura defensiva: el esquema de conversations/<id>.db no esta medido y se reporta el que se encuentra) y CORRELACION con el NDJSON del shim (que modelo pidio la GUI y que modelo contesto de verdad).",
+                "description": "Full instrumentation (READ ONLY, busy_timeout 2000 ms: it never blocks Antigravity) of the sessions: aggregate state, list, dead/hung sub-agents, parent->children tree, detail with the transcript and the daemon tasks/log, TOKENS and MODEL in use (defensive read: the conversations/<id>.db schema is not measured and the one found is reported) and CORRELATION with the shim NDJSON (which model the GUI asked for and which model really answered).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "accion": { "type": "string", "description": "estado (defecto) | list | dead | stalled | tree | detail | log | tasks | tokens | correlacion" },
-                        "conversation_id": { "type": "string", "description": "ID de conversacion para detail o raiz opcional para tree." },
-                        "tail": { "type": "integer", "description": "Numero de lineas/pasos finales para detail o log (defecto 20)." },
-                        "app_dir": { "type": "string", "description": "Directorio alternativo de datos de Antigravity (opcional)." }
+                        "conversation_id": { "type": "string", "description": "Conversation id for detail, or optional root for tree." },
+                        "tail": { "type": "integer", "description": "Number of trailing lines/steps for detail or log (default 20)." },
+                        "app_dir": { "type": "string", "description": "Alternative Antigravity data directory (optional)." }
                     }
                 }
             },
     {
                 "name": "re_analyze",
-                "description": "MOTOR DE RE/DEOFUSCACION de MegaDaemon (punto de entrada UNICO): identifica el binario (ELF/PE/MachO/DEX/APK/Go/UPX) CON evidencia, extrae cadenas interesting, y deofusca de verdad: MBA con PRUEBA de equivalencia (BDD), control-flow flattening con prueba diferencial, strings cifrados, constantes ofuscadas y predicados opacos (accion 'motor'); la accion 'mba' simplifica una expresion y devuelve su demostracion. Accion catalogo lista TODAS las capacidades con el modulo que las implementa. NUNCA ejecuta el binario analizado: es analisis estatico.",
+                "description": "MegaDaemon RE/DEOBFUSCATION ENGINE (SINGLE entry point): it identifies the binary (ELF/PE/MachO/DEX/APK/Go/UPX) WITH evidence, extracts interesting strings, and really deobfuscates: MBA with an EQUIVALENCE PROOF (BDD), control-flow flattening with differential testing, encrypted strings, obfuscated constants and opaque predicates (accion 'motor'); the 'mba' action simplifies an expression and returns its proof. The catalogo action lists ALL the capabilities with the module that implements them. It NEVER runs the analyzed binary: it is static analysis.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "accion": { "type": "string", "description": "catalogo | identify | analyze | strings | deobfuscate | motor | mba" },
-                        "ruta": { "type": "string", "description": "Ruta del binario (obligatoria salvo en catalogo y mba)." },
-                        "max_cadenas": { "type": "integer", "description": "Maximo de cadenas interesting (defecto 60)." },
-                        "plat_key": { "type": "string", "description": "Clave de plataforma para descifrar strings." },
-                        "expr": { "type": "string", "description": "Expresion MBA a simplificar (accion mba), p.ej. '(x ^ y) + 2*(x & y)'." },
-                        "ventana_disasm": { "type": "integer", "description": "Bytes de codigo a desensamblar para el motor (defecto 262144)." }
+                        "ruta": { "type": "string", "description": "Path of the binary (mandatory except in catalogo and mba)." },
+                        "max_cadenas": { "type": "integer", "description": "Maximum number of interesting strings (default 60)." },
+                        "plat_key": { "type": "string", "description": "Platform key to decrypt strings." },
+                        "expr": { "type": "string", "description": "MBA expression to simplify (accion mba), e.g. '(x ^ y) + 2*(x & y)'." },
+                        "ventana_disasm": { "type": "integer", "description": "Bytes of code to disassemble for the engine (default 262144)." }
                     }
                 }
     },
     {
                 "name": "re_fusion",
-                "description": "RECONSTRUCCION MULTI-MOTOR: ejecuta los motores que ya tiene MegaDaemon (Ghidra headless para el pseudocodigo, Rizin para funciones/imports/strings, DiE+Binwalk para el formato, el motor propio para MBA/CFF/crypto y el pclntab para los simbolos Go con fichero:linea), COMPARA lo que da cada uno y FUSIONA lo mejor: pseudocodigo + nombre Go original + fichero:linea + strings. Acciones: compare (rapido, sin Ghidra) | fusion (todo) | informe (solo la tabla comparativa). El parametro binario es obligatorio; simbolos/anclas son los TSV; ghidra_dir y java_home se autodetectan (Ghidra 11.2+ exige JDK 21).",
+                "description": "MULTI-ENGINE RECONSTRUCTION: it runs the engines MegaDaemon already has (headless Ghidra for the pseudocode, Rizin for functions/imports/strings, DiE+Binwalk for the format, the own engine for MBA/CFF/crypto and pclntab for the Go symbols with file:line), COMPARES what each one gives and FUSES the best: pseudocode + original Go name + file:line + strings. Actions: compare (fast, no Ghidra) | fusion (everything) | informe (only the comparison table). The binario parameter is mandatory; simbolos/anclas are the TSVs; ghidra_dir and java_home are auto-detected (Ghidra 11.2+ requires JDK 21).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "accion": { "type": "string", "description": "compare | fusion | informe" },
-                        "binario": { "type": "string", "description": "Ruta del binario a reconstruir (obligatoria)." },
-                        "simbolos": { "type": "string", "description": "TSV de simbolos (0xADDR <TAB> nombre <TAB> comentario)." },
-                        "anclas": { "type": "string", "description": "TSV de anclas a decompilar (0xADDR <TAB> nombre <TAB> simbolo <TAB> loc <TAB> tag)." },
-                        "out": { "type": "string", "description": "Directorio de salida (por defecto /workspace/agy-re/tools-out/fusion)." },
+                        "binario": { "type": "string", "description": "Path of the binary to reconstruct (mandatory)." },
+                        "simbolos": { "type": "string", "description": "TSV of symbols (0xADDR <TAB> name <TAB> comment)." },
+                        "anclas": { "type": "string", "description": "TSV of anchors to decompile (0xADDR <TAB> name <TAB> symbol <TAB> loc <TAB> tag)." },
+                        "out": { "type": "string", "description": "Output directory (default /workspace/agy-re/tools-out/fusion)." },
                         "project_dir": { "type": "string", "description": "Proyecto Ghidra." },
-                        "project": { "type": "string", "description": "Nombre del proyecto Ghidra (Go)." },
-                        "ghidra_dir": { "type": "string", "description": "Instalacion de Ghidra (autodetectada si se omite)." },
-                        "java_home": { "type": "string", "description": "JAVA_HOME (autodetectado si se omite)." },
-                        "max_memoria": { "type": "string", "description": "Heap de la JVM (defecto 1400M; con menos de 3 GB de RAM usar 1200M)." },
-                        "timeout_s": { "type": "integer", "description": "Timeout por fase de Ghidra en segundos (defecto 1800)." },
-                        "sin_ghidra": { "type": "string", "description": "Poner cualquier valor para NO usar Ghidra (evita la JVM)." },
-                        "sin_rizin": { "type": "string", "description": "Poner cualquier valor para NO usar Rizin." },
-                        "sin_die": { "type": "string", "description": "Poner cualquier valor para NO usar DiE/Binwalk." }
+                        "project": { "type": "string", "description": "Name of the Ghidra project (Go)." },
+                        "ghidra_dir": { "type": "string", "description": "Ghidra installation (auto-detected if omitted)." },
+                        "java_home": { "type": "string", "description": "JAVA_HOME (auto-detected if omitted)." },
+                        "max_memoria": { "type": "string", "description": "JVM heap (default 1400M; with less than 3 GB of RAM use 1200M)." },
+                        "timeout_s": { "type": "integer", "description": "Timeout per Ghidra phase in seconds (default 1800)." },
+                        "sin_ghidra": { "type": "string", "description": "Set any value to NOT use Ghidra (it avoids the JVM)." },
+                        "sin_rizin": { "type": "string", "description": "Set any value to NOT use Rizin." },
+                        "sin_die": { "type": "string", "description": "Set any value to NOT use DiE/Binwalk." }
                     }
                 }
             },
     {
                 "name": "supervisor",
-                "description": "WATCHDOG de Android: instala (o consulta) el supervisor en /data/adb/service.d/99-megadaemon.sh, que Magisk ejecuta en cada boot. Garantiza que el daemon siga vivo, que la auto-actualizacion entre en servicio (el daemon sale con codigo 10 y el watchdog lo relanza) y que el parche del endpoint y los montajes se mantengan. Acciones: estado | instalar | desinstalar | watchdog (el texto del script).",
+                "description": "Android WATCHDOG: it installs (or queries) the supervisor in /data/adb/service.d/99-megadaemon.sh, which Magisk runs on every boot. It guarantees that the daemon stays alive, that the auto-update comes into service (the daemon exits with code 10 and the watchdog relaunches it) and that the endpoint patch and the mounts are kept. Actions: estado | instalar | desinstalar | watchdog (the script text).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -1091,7 +1188,7 @@ pub fn tool_definitions() -> Value {
             },
     {
                 "name": "frida_hooks",
-                "description": "Hooks de Frida para OBSERVAR Antigravity sin tocar sus datos: sqlite (que tablas/consultas toca la app, con credenciales redactadas), red (a que hosts conecta: sirve para verificar el parche del endpoint) y ficheros (que ficheros abre o borra). Acciones: listar | obtener.",
+                "description": "Frida hooks to OBSERVE Antigravity without touching its data: sqlite (which tables/queries the app touches, with credentials redacted), network (which hosts it connects to: it serves to verify the endpoint patch) and files (which files it opens or deletes). Actions: listar | obtener.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -1102,27 +1199,27 @@ pub fn tool_definitions() -> Value {
             },
     {
                 "name": "hooks_payload",
-                "description": "PAYLOAD DE INSTRUMENTACION en Rust con frida-gum (los bindings OFICIALES de Frida, no un inyector artesanal): una .so que se carga en el proceso objetivo (Antigravity) y registra SQLITE (fichero/tabla/consulta), RED (host:puerto, para verificar el parche del endpoint) y FICHEROS (ruta y accion) en un NDJSON, con las credenciales redactadas. Acciones: estado (existe el payload? sha256? proceso objetivo vivo? cargadores disponibles?) | instalar (descarga el asset del release, verifica el sha256 y lo deja en /data/local/tmp/megadaemon/hooks-payload.so con modo 0700) | activar (carga el payload en el proceso objetivo por root_exec: cliente frida con Module.load, o modulo Magisk/Zygisk) | leer (las ultimas lineas del NDJSON).",
+                "description": "INSTRUMENTATION PAYLOAD in Rust with frida-gum (the OFFICIAL Frida bindings, not a handmade injector): a .so that is loaded in the target process (Antigravity) and records SQLITE (file/table/query), NETWORK (host:port, to verify the endpoint patch) and FILES (path and action) into an NDJSON, with the credentials redacted. Actions: estado (does the payload exist? sha256? target process alive? available loaders?) | instalar (it downloads the release asset, verifies the sha256 and leaves it in /data/local/tmp/megadaemon/hooks-payload.so with mode 0700) | activar (it loads the payload in the target process via root_exec: frida client with Module.load, or Magisk/Zygisk module) | leer (the last lines of the NDJSON).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "accion": { "type": "string", "enum": ["estado", "instalar", "activar", "leer"], "default": "estado", "description": "estado | instalar | activar | leer" },
-                        "paquete": { "type": "string", "description": "Paquete del proceso objetivo (por defecto com.agy)." },
-                        "cargador": { "type": "string", "enum": ["auto", "frida", "zygisk", "manual"], "default": "auto", "description": "auto | frida | zygisk | manual (manual solo devuelve los comandos)." },
-                        "n": { "type": "integer", "description": "Numero de lineas del NDJSON a leer (por defecto 50)." },
-                        "ruta": { "type": "string", "description": "Ruta concreta del NDJSON (opcional; por defecto se prueban las candidatas)." }
+                        "paquete": { "type": "string", "description": "Package of the target process (default com.agy)." },
+                        "cargador": { "type": "string", "enum": ["auto", "frida", "zygisk", "manual"], "default": "auto", "description": "auto | frida | zygisk | manual (manual only returns the commands)." },
+                        "n": { "type": "integer", "description": "Number of NDJSON lines to read (default 50)." },
+                        "ruta": { "type": "string", "description": "Concrete path of the NDJSON (optional; by default the candidates are tried)." }
                     }
                 }
             },
     {
                 "name": "phone_backup",
-                "description": "Motor de backup nativo de apps (Rust puro, sin curl ni shell): inventario de apps del movil, contenedor cifrado AEGIS-256 por segmentos con manifiesto sha256 por fichero, verificacion del AEAD, restauracion (simulacro por defecto, exige confirm=true) y SUBIDA PIPELINING a Drive (sube cada segmento ya cerrado mientras se recoge el siguiente; mide MiB/s y ETA). Anti-congelacion: nice/ionice de la clase mas baja, sleep entre lotes y descanso si la carga del sistema se dispara. Acciones: inventory | create | list | verify | restore | upload. create/restore/upload escriben o publican en Drive: exigen confirm=true.",
+                "description": "Native app backup engine (pure Rust, no curl nor shell): inventory of the phone apps, AEGIS-256 encrypted container per segment with a sha256 manifest per file, AEAD verification, restoration (dry run by default, requires confirm=true) and PIPELINED UPLOAD to Drive (it uploads every closed segment while the next one is gathered; it measures MiB/s and ETA). Anti-freeze: lowest class nice/ionice, sleep between batches and a rest if the system load spikes. Actions: inventory | create | list | verify | restore | upload. create/restore/upload write or publish to Drive: they require confirm=true.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["inventory", "create", "list", "verify", "restore", "upload"], "default": "inventory", "description": "inventory | create | list | verify | restore | upload" },
-                        "out": { "type": "string", "description": "Directorio/ruta del contenedor." },
-                        "folder_id": { "type": "string", "description": "ID de carpeta en Drive (para upload)." },
+                        "out": { "type": "string", "description": "Directory/path of the container." },
+                        "folder_id": { "type": "string", "description": "Drive folder id (for upload)." },
                         "packages": { "type": "array", "items": { "type": "string" } },
                         "confirm": { "type": "boolean" }
                     }
@@ -1130,34 +1227,34 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "quota_status",
-                "description": "Estado de la CUOTA de los proveedores/modelos y presupuesto diario USD: cuanto queda (%), cuando resetea y en que modo esta (normal/aviso/ahorro/pausa). Respuesta MUY compacta (~70 tokens) para no gastar. En 'pausa' significa que la cuota se agota: termina el paso actual, guarda tu checkpoint y espera al reset; no sigas abriendo tareas nuevas.",
+                "description": "State of the providers/models QUOTA and the daily USD budget: how much is left (%), when it resets and which mode it is in (normal/aviso/ahorro/pausa). VERY compact answer (~70 tokens) to save. In 'pausa' it means the quota is running out: finish the current step, save your checkpoint and wait for the reset; do not keep opening new tasks.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "provider": {
                             "type": "string",
-                            "description": "Id del proveedor (opcional; sin el, el peor de todos)."
+                            "description": "Provider id (optional; without it, the worst of all)."
                         },
                         "full": {
                             "type": "boolean",
-                            "description": "true = detalle completo + daily_budget (gasta mas tokens); por defecto, snapshot compacto."
+                            "description": "true = full detail + daily_budget (it spends more tokens); by default, a compact snapshot."
                         },
                         "set_daily_budget_usd": {
                             "type": ["number", "null"],
-                            "description": "Opcional: fija el limite diario de gasto en USD (null = sin limite)."
+                            "description": "Optional: it sets the daily spending limit in USD (null = no limit)."
                         }
                     }
                 }
             },
             {
                 "name": "csc_verify",
-                "description": "Verificador post-parche del CSC: lee el CSC activo (mps_code.dat), descifra el cscfeature.xml OMC del movil, comprueba el valor de CscFeature_VoiceCall_ConfigRecording, lo contrasta con el fileSize de contents.db, busca copias en claro del framework y devuelve el mapa vivo de los CSC con la feature. Con expect_value exige un valor EXACTO (p.ej. 'RecordingAllowed' o 'RecordingAllowedByMenu,disclaimer_latin'): si el valor presente difiere devuelve verdict MISMATCH, y siempre indica la variante (sin-disclaimer / con-disclaimer / apagado).",
+                "description": "Post-patch CSC verifier: it reads the active CSC (mps_code.dat), decrypts the OMC cscfeature.xml of the phone, checks the value of CscFeature_VoiceCall_ConfigRecording, contrasts it with the fileSize of contents.db, looks for clear copies of the framework and returns the live map of the CSCs with the feature. With expect_value it requires an EXACT value (e.g. 'RecordingAllowed' or 'RecordingAllowedByMenu,disclaimer_latin'): if the present value differs it returns verdict MISMATCH, and it always states the variant (without-disclaimer / with-disclaimer / off).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "expect_value": {
                             "type": "string",
-                            "description": "Valor exacto que se espera para CscFeature_VoiceCall_ConfigRecording (opcional)."
+                            "description": "Exact value expected for CscFeature_VoiceCall_ConfigRecording (optional)."
                         }
                     }
                 }
@@ -1168,6 +1265,10 @@ pub fn tool_definitions() -> Value {
         out.extend(extra.clone());
     }
     if let Some(extra) = crate::swift_container::tool_definitions_mcp().as_array() {
+        out.extend(extra.clone());
+    }
+    // El control MCP (los servidores del `mcp_config.json` REAL del móvil).
+    if let Some(extra) = crate::mcp_control::tool_definitions().as_array() {
         out.extend(extra.clone());
     }
     Value::Array(out)
@@ -1204,8 +1305,34 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if let Some(r) = crate::swift_container::dispatch_mcp(name, args) {
         return Some(r);
     }
+    // El control MCP: el registro REAL (el `mcp_config.json` del móvil).
+    //
+    // MEASURED (2026-11-28): el opt-in mutuo se cumple aquí de otra manera:
+    // en la superficie MCP **la llamada a la tool ES la declaración** (el
+    // cliente elige llamar a `mcp_control`), así que se le pasan las tres
+    // capacidades declaradas.  En la vía ACP el opt-in sigue siendo estricto
+    // (el cliente declara en `initialize._meta`).
+    if let Some(r) = crate::mcp_control::dispatch_mcp(
+        name,
+        args,
+        &mut crate::mcp_control::FileRegistry::real(),
+        &crate::mcp_control::Declaration::of(&crate::mcp_control::McpCapability::all()),
+    ) {
+        return Some(r);
+    }
 
     let r = match name {
+        // Las capacidades propias (cola de mensajes, subagentes, opciones de
+        // modelo, contexto y revert por pasos): una sola fachada.
+        "capacidades" => {
+            let r = crate::capacidades::despachar(args);
+            let texto = serde_json::to_string_pretty(&r).unwrap_or_default();
+            let ok = r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+            return Some(json!({
+                "content": [{ "type": "text", "text": texto }],
+                "isError": !ok,
+            }));
+        }
         // Puente contra Antigravity (el motor agéntico del móvil).
         // Mismas acciones que el CLI `md-antigravity`: paridad total.
         "instrumentacion_agy" => {
@@ -1225,7 +1352,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 Ok(b) => b,
                 Err(e) => {
                     return Some(
-                        json!({ "content": [{ "type": "text", "text": format!("antigravity: no se pudo abrir el puente: {e}") }], "isError": true }),
+                        json!({ "content": [{ "type": "text", "text": format!("antigravity: the bridge could not be opened: {e}") }], "isError": true }),
                     )
                 }
             };
@@ -1291,7 +1418,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "search" => {
                     let q = s("query");
                     if q.trim().is_empty() {
-                        return Ok(json!({ "ok": false, "error": "falta query" }));
+                        return Ok(json!({ "ok": false, "error": "missing query" }));
                     }
                     let limit = if n("limit") > 0 { n("limit") } else { 20 };
                     br.search(&q, limit as u32).map_err(|e| e.to_string())
@@ -1299,7 +1426,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "conversation" => {
                     let id = s("cascade_id");
                     if id.trim().is_empty() {
-                        return Ok(json!({ "ok": false, "error": "falta cascade_id" }));
+                        return Ok(json!({ "ok": false, "error": "missing cascade_id" }));
                     }
                     let t = br.conversation(&id).map_err(|e| e.to_string())?;
                     let steps = crate::antigravity_bridge::step_summaries_from(&t);
@@ -1331,13 +1458,13 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "enqueue" => {
                     let prompt = s("prompt");
                     if prompt.trim().is_empty() {
-                        return Ok(json!({ "ok": false, "error": "falta prompt" }));
+                        return Ok(json!({ "ok": false, "error": "missing prompt" }));
                     }
                     if !b("confirm") {
                         return Ok(json!({
                             "ok": false,
-                            "error": "antigravity enqueue exige confirm=true",
-                            "hint": "encola trabajo real en el agente de Antigravity del móvil (consume cuota y crea una conversacion)",
+                            "error": "antigravity enqueue requires confirm=true",
+                            "hint": "it queues real work in the Antigravity agent of the phone (it burns quota and creates a conversation)",
                         }));
                     }
                     let ws = sa("workspaces");
@@ -1345,7 +1472,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     Ok(json!({ "ok": true, "cascade_id": cid, "model": br.model() }))
                 }
                 other => {
-                    Ok(json!({ "ok": false, "error": format!("accion desconocida: {other}") }))
+                    Ok(json!({ "ok": false, "error": format!("accion_desconocida: {other}") }))
                 }
             })();
             match out {
@@ -1377,7 +1504,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "download" => {
                     let file_id = s("file_id");
                     if file_id.is_empty() {
-                        json!({ "content": [{ "type": "text", "text": "drive_backup download: falta file_id" }], "isError": true })
+                        json!({ "content": [{ "type": "text", "text": "drive_backup download: missing file_id" }], "isError": true })
                     } else {
                         let dest = {
                             let d = s("dest");
@@ -1405,7 +1532,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
                 "sync" => {
                     if !b("confirm") {
-                        json!({ "content": [{ "type": "text", "text": "drive_backup sync exige confirm=true" }] })
+                        json!({ "content": [{ "type": "text", "text": "drive_backup sync requires confirm=true" }] })
                     } else {
                         let path = s("path");
                         let name = {
@@ -1441,11 +1568,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
                 _ => {
                     if !b("confirm") {
-                        json!({ "content": [{ "type": "text", "text": "drive_backup exige confirm=true (sube el contenido a Google Drive)" }] })
+                        json!({ "content": [{ "type": "text", "text": "drive_backup requires confirm=true (it uploads the content to Google Drive)" }] })
                     } else {
                         let path = s("path");
                         if path.trim().is_empty() {
-                            json!({ "content": [{ "type": "text", "text": "drive_backup upload: falta path" }], "isError": true })
+                            json!({ "content": [{ "type": "text", "text": "drive_backup upload: missing path" }], "isError": true })
                         } else {
                             let name = {
                                 let n = s("name");
@@ -1469,7 +1596,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                     json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&json!({
                                     "ok": true, "file_id": u.file_id, "name": u.name,
                                     "bytes": u.bytes, "sha256": u.sha256,
-                                    "transport": "nativo (ureq, Rust puro)"
+                                    "transport": "native (ureq, pure Rust)"
                                 })).unwrap_or_default() }] })
                                 }
                                 Err(e) => {
@@ -1486,7 +1613,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             // destructivo, pero SI expone una URL publica: por eso exige
             // `confirm: true` (misma politica que el resto de tools).
             if !b("confirm") {
-                json!({ "content": [{ "type": "text", "text": "channel_publish exige confirm=true (publica la URL del dispositivo en un paste publico)" }] })
+                json!({ "content": [{ "type": "text", "text": "channel_publish requires confirm=true (it publishes the device URL to a public paste)" }] })
             } else {
                 let out = crate::channel::publish(
                     None,
@@ -1545,7 +1672,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     if crate::quota_guard::nivel_global() == crate::quota_guard::Nivel::Pausa {
                         json!({
                             "ok": false,
-                            "motivo": "cuota en pausa: termina tu paso actual, guarda el checkpoint y espera al reset",
+                            "motivo": "quota on pause: finish your current step, save the checkpoint and wait for the reset",
                             "aviso": crate::quota_guard::aviso_para_agente(),
                         })
                     } else {
@@ -1580,7 +1707,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     let export = crate::task_scheduler::export_all_tasks(nodo);
                     json!({ "ok": true, "export": export })
                 }
-                _ => json!({ "ok": false, "error": format!("accion desconocida: {accion}") }),
+                _ => json!({ "ok": false, "error": format!("accion_desconocida: {accion}") }),
             };
             let txt = serde_json::to_string(&v).unwrap_or_default();
             json!({ "content": [{ "type": "text", "text": txt }] })
@@ -1629,30 +1756,56 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     Err(e) => json!({"ok": false, "error": e.to_string()}),
                 },
                 _ => {
-                    json!({"ok": false, "error": "accion desconocida (estado|publicar|sincronizar|plegar)"})
+                    json!({"ok": false, "error": "accion_desconocida (estado|publicar|sincronizar|plegar)"})
                 }
             };
             json!({ "content": [{ "type": "text", "text": r.to_string() }] })
         }
         "reparar_entorno" => {
+            // El motor base (ficheros, binario, key) MAS el motor de
+            // autorreparacion (procesos, tunel, sintomas).  La accion
+            // "restaurar" es el proceso COMPLETO de
+            // tools/restaurar-movil.sh, hecho desde dentro y con
+            // presupuesto para no entrar en bucle.
             let accion = args
                 .get("accion")
                 .and_then(|v| v.as_str())
                 .unwrap_or("diagnostico");
-            let v = match accion {
-                "reparar" | "repair" => crate::reparar_entorno::reparar_ahora(),
-                _ => crate::reparar_entorno::diagnosticar(),
+            let v: Value = match accion {
+                "reparar" | "repair" => crate::reparar_entorno::reparar_ahora().a_json(),
+                "restaurar" | "restore" | "estado" | "state" => {
+                    crate::autorreparacion::tool_dispatch(args)
+                }
+                _ => {
+                    // El diagnostico COMPLETO: eslabones del motor base +
+                    // los 11 sintomas + el presupuesto + el registro.
+                    crate::autorreparacion::tool_dispatch(&json!({"accion": "diagnostico"}))
+                }
             };
-            json!({ "content": [{ "type": "text", "text": v.a_json().to_string() }] })
+            json!({ "content": [{ "type": "text", "text": v.to_string() }] })
+        }
+        "autorreparar" => {
+            let v = crate::autorreparacion::tool_dispatch(args);
+            json!({ "content": [{ "type": "text", "text": v.to_string() }] })
+        }
+        // PLANO DE CONTROL DEL MOVIL (actualizar/verificar/reparar/restaurar/
+        // recuperar) — el mismo dispatcher que sirve el cockpit en
+        // `/api/mantenimiento` ⇒ una sola implementación, dos puertas.
+        "mantenimiento" => {
+            let v = crate::mantenimiento::dispatch(args);
+            json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         // Stack autocontenido: el daemon lleva dentro el supervisor, el
         // keeper, los scripts de Antigravity y la Web UI, y los reconcilia.
-        // MEDIDO (2026-11-25): sin esto, el movil se rompia al actualizar
+        // MEASURED (2026-11-25): sin esto, el movil se rompia al actualizar
         // (el supervisor viejo no encontraba el binario nuevo).
         // Diagnostico automatico: el nodo publica su estado en Drive y el
         // root lo lee desde el sandbox (sin ADB, sin pegar texto).
         "diagnostico" => {
-            let accion = args.get("accion").and_then(|v| v.as_str()).unwrap_or("recoger");
+            let accion = args
+                .get("accion")
+                .and_then(|v| v.as_str())
+                .unwrap_or("recoger");
             let v = match accion {
                 "publicar" | "publish" => match crate::diagnostico::publicar() {
                     Ok(v) => v,
@@ -1785,7 +1938,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             } else {
                 let url = args.get("url").and_then(|v| v.as_str()).unwrap_or("");
                 if url.is_empty() {
-                    json!({ "content": [{ "type": "text", "text": "http_fetch necesita 'url' o 'urls'" }] })
+                    json!({ "content": [{ "type": "text", "text": "http_fetch needs 'url' or 'urls'" }] })
                 } else if method.eq_ignore_ascii_case("HEAD") {
                     match crate::http_transfer::head(url, &o) {
                         Ok(h) => serde_json::to_value(h).unwrap_or(Value::Null),
@@ -1840,7 +1993,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             // `confirm: true` (misma politica que el resto de tools).
             let needs_confirm = matches!(action.as_str(), "create" | "restore" | "upload");
             if needs_confirm && !b("confirm") {
-                json!({ "content": [{ "type": "text", "text": format!("phone_backup {action} exige confirm=true") }], "isError": true })
+                json!({ "content": [{ "type": "text", "text": format!("phone_backup {action} requires confirm=true") }], "isError": true })
             } else {
                 let res: Result<Value, String> = match action.as_str() {
                     "inventory" => {
@@ -1861,7 +2014,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "list" => {
                         let out = s("out");
                         if out.is_empty() {
-                            Err("phone_backup list necesita 'out'".to_string())
+                            Err("phone_backup list needs 'out'".to_string())
                         } else {
                             crate::backup_apps::list(std::path::Path::new(&out))
                                 .map(|v| json!({ "ok": true, "containers": v }))
@@ -1870,7 +2023,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "verify" => {
                         let out = s("out");
                         if out.is_empty() {
-                            Err("phone_backup verify necesita 'out'".to_string())
+                            Err("phone_backup verify needs 'out'".to_string())
                         } else {
                             let key = match s("key") {
                                 p if p.trim().is_empty() => Ok(None),
@@ -1890,7 +2043,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "create" => {
                         let out = s("out");
                         if out.is_empty() {
-                            Err("phone_backup create necesita 'out'".to_string())
+                            Err("phone_backup create needs 'out'".to_string())
                         } else {
                             let opts = crate::backup_apps::CreateOptions {
                                 root: root.clone(),
@@ -1920,7 +2073,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "restore" => {
                         let out = s("out");
                         if out.is_empty() {
-                            Err("phone_backup restore necesita 'out'".to_string())
+                            Err("phone_backup restore needs 'out'".to_string())
                         } else {
                             let key = match s("key") {
                                 p if p.trim().is_empty() => Ok(None),
@@ -1959,9 +2112,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         let out = s("out");
                         let folder = s("folder_id");
                         if out.is_empty() {
-                            Err("phone_backup upload necesita 'out'".to_string())
+                            Err("phone_backup upload needs 'out'".to_string())
                         } else if folder.is_empty() {
-                            Err("phone_backup upload necesita 'folder_id'".to_string())
+                            Err("phone_backup upload needs 'folder_id'".to_string())
                         } else {
                             let workers = if n("workers") == 0 {
                                 3usize
@@ -2130,17 +2283,17 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         .to_string();
                     match sub {
                         "add" => match args.get("regla") {
-                            None => json!({ "ok": false, "error": "falta 'regla'" }),
+                            None => json!({ "ok": false, "error": "missing 'regla'" }),
                             Some(r) => {
                                 match serde_json::from_value::<crate::agyshim::Regla>(r.clone()) {
                                     Ok(regla) => match crate::agyshim::poner_regla(regla) {
                                         Ok(()) => {
-                                            json!({ "ok": true, "accion": "regla anadida", "reglas": crate::agyshim::reglas().len() })
+                                            json!({ "ok": true, "accion": "rule added", "reglas": crate::agyshim::reglas().len() })
                                         }
                                         Err(e) => json!({ "ok": false, "error": e }),
                                     },
                                     Err(e) => {
-                                        json!({ "ok": false, "error": format!("regla invalida: {e}") })
+                                        json!({ "ok": false, "error": format!("invalid rule: {e}") })
                                     }
                                 }
                             }
@@ -2151,7 +2304,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             match crate::agyshim::activar_regla(&id, activa) {
                                 Ok(true) => json!({ "ok": true, "id": id, "activa": activa }),
                                 Ok(false) => {
-                                    json!({ "ok": false, "error": "no existe esa regla", "id": id })
+                                    json!({ "ok": false, "error": "no such rule", "id": id })
                                 }
                                 Err(e) => json!({ "ok": false, "error": e }),
                             }
@@ -2165,7 +2318,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "log" => json!({
                     "ok": true,
                     "entradas": crate::agyshim::ultimas(tail),
-                    "nota": "los cuerpos van REDACTADOS: ninguna credencial sale del NDJSON.",
+                    "nota": "the bodies are REDACTED: no credential leaves the NDJSON.",
                 }),
                 "proxy" => {
                     let ruta = args
@@ -2229,19 +2382,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                 .collect()
                         })
                         .unwrap_or_default();
-                    let reescribir: Vec<(String, String)> = args
-                        .get("reescribir")
-                        .and_then(|v| v.as_array())
-                        .map(|a| {
-                            a.iter()
-                                .filter_map(|x| x.as_str())
-                                .filter_map(|t| {
-                                    t.split_once('=')
-                                        .map(|(a, b)| (a.to_string(), b.to_string()))
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default();
+                    // MEASURED (2026-11-30): el parseo de las reglas de
+                    // reescritura es el MISMO que usa la web UI
+                    // (`sqlite_mitm::parsear_reescrituras`): una sola
+                    // implementacion => las dos superficies no divergen.
+                    let reescribir =
+                        crate::sqlite_mitm::parsear_reescrituras(args.get("reescribir"));
                     match crate::sqlite_mitm::activar(&ocultar, &reescribir) {
                         Ok(v) => v,
                         Err(e) => json!({"ok": false, "error": e}),
@@ -2317,7 +2463,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     }
                 }
                 _ => {
-                    json!({"ok": false, "error": "accion desconocida: usa estado|activar|desactivar|capturar|replicar|servida|montaje"})
+                    json!({"ok": false, "error": "accion_desconocida: use estado|activar|desactivar|capturar|replicar|servida|montaje"})
                 }
             }
         }
@@ -2341,7 +2487,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             args.get("max_cadenas").and_then(|v| v.as_u64()).unwrap_or(60) as usize,
                         ),
                     }),
-                    Err(e) => json!({ "ok": false, "error": format!("leer: {e}") }),
+                    Err(e) => json!({ "ok": false, "error": format!("read: {e}") }),
                 },
                 "deobfuscate" => {
                     let key = args.get("plat_key").and_then(|v| v.as_str()).unwrap_or("");
@@ -2846,7 +2992,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let base = crate::plugin_data::raiz();
             let action = {
                 let a = s("action");
-                if a.is_empty() { "listar".to_string() } else { a }
+                if a.is_empty() {
+                    "listar".to_string()
+                } else {
+                    a
+                }
             };
             let identidad = s("identidad");
             let nombre = s("nombre");
@@ -2877,36 +3027,45 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 })(),
                 "escribir" | "write" => (|| -> Result<Value, String> {
                     if identidad.is_empty() {
-                        return Err("falta 'identidad'".to_string());
+                        return Err("missing 'identidad'".to_string());
                     }
                     if nombre.is_empty() {
-                        return Err("falta 'nombre'".to_string());
+                        return Err("missing 'nombre'".to_string());
                     }
-                    let ruta = crate::plugin_data::escribir(&base, &identidad, &nombre, contenido.as_bytes())?;
+                    let ruta = crate::plugin_data::escribir(
+                        &base,
+                        &identidad,
+                        &nombre,
+                        contenido.as_bytes(),
+                    )?;
                     Ok(json!({ "ok": true, "ruta": ruta.display().to_string() }))
                 })(),
                 "leer" | "read" => (|| -> Result<Value, String> {
                     if identidad.is_empty() {
-                        return Err("falta 'identidad'".to_string());
+                        return Err("missing 'identidad'".to_string());
                     }
                     if nombre.is_empty() {
-                        return Err("falta 'nombre'".to_string());
+                        return Err("missing 'nombre'".to_string());
                     }
                     let txt = crate::plugin_data::leer(&base, &identidad, &nombre)?;
                     Ok(json!({ "ok": true, "contenido": txt }))
                 })(),
                 "purgar" | "purge" => (|| -> Result<Value, String> {
                     if identidad.is_empty() {
-                        return Err("falta 'identidad'".to_string());
+                        return Err("missing 'identidad'".to_string());
                     }
                     let bytes = crate::plugin_data::purgar(&base, &identidad)?;
                     Ok(json!({ "ok": true, "bytes_borrados": bytes }))
                 })(),
-                otro => Err(format!("acción desconocida: {}", otro)),
+                otro => Err(format!("accion_desconocida: {}", otro)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "cache_keepalive" => {
@@ -2914,7 +3073,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             // prefijo cacheable y si el caché sigue vivo.
             let action = {
                 let a = s("action");
-                if a.is_empty() { "prefijo".to_string() } else { a }
+                if a.is_empty() {
+                    "prefijo".to_string()
+                } else {
+                    a
+                }
             };
             let spec = s("entradas");
             let ahora_s = args.get("ahora_s").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -2949,24 +3112,36 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         "presupuesto_chars": p.presupuesto_chars,
                     }))
                 })(),
-                otro => Err(format!("acción desconocida: {}", otro)),
+                otro => Err(format!("accion_desconocida: {}", otro)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "compaction_epoch" => {
             // Compactación por época, sin borrar (patrón 4).
             let action = {
                 let a = s("action");
-                if a.is_empty() { "epochs".to_string() } else { a }
+                if a.is_empty() {
+                    "epochs".to_string()
+                } else {
+                    a
+                }
             };
             let session_id = s("session_id");
             let resumen = s("resumen");
             let epoch = args.get("epoch").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
             let res: Result<Value, String> = (|| -> Result<Value, String> {
-                let sid = if session_id.is_empty() { "sesion".to_string() } else { session_id.clone() };
+                let sid = if session_id.is_empty() {
+                    "sesion".to_string()
+                } else {
+                    session_id.clone()
+                };
                 let mut h = crate::compaction_epoch::Historial::nuevo(sid);
                 if let Some(ms) = args.get("mensajes").and_then(|v| v.as_array()) {
                     for m in ms {
@@ -2977,10 +3152,19 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
                 // Si hay resumen y presupuesto, se compacta (o se compacta
                 // siempre si no hay presupuesto: 0 = sin limite).
-                let presupuesto = args
-                    .get("presupuesto_chars")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(0) as usize;
+                // Patrón 5(b) (MEASURED 2026-11-28): el umbral de
+                // compactación es POR MODELO y sale del CATÁLOGO, no de
+                // una constante hardcodeada en el llamador.  Si el
+                // llamador no pasa presupuesto y dice el modelo, se usa
+                // el suyo; si no, 0 = sin límite (se compacta siempre).
+                let modelo = args.get("modelo").and_then(|v| v.as_str()).unwrap_or("");
+                let presupuesto = match args.get("presupuesto_chars").and_then(|v| v.as_u64()) {
+                    Some(v) => v as usize,
+                    None if !modelo.trim().is_empty() => {
+                        crate::model_catalog::umbral_compactacion(modelo)
+                    }
+                    None => 0,
+                };
                 let compactado = if resumen.is_empty() {
                     None
                 } else {
@@ -2990,6 +3174,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "epochs" => Ok(json!({
                         "session_id": h.session_id,
                         "current_epoch": h.current_epoch,
+                        "presupuesto_chars": presupuesto,
+                        "umbral_del_modelo": if modelo.trim().is_empty() {
+                            Value::Null
+                        } else {
+                            json!(crate::model_catalog::umbral_compactacion(modelo))
+                        },
                         "epochs": h.epochs(),
                         "compactado": compactado.map(|c| json!({
                             "epoch_nueva": c.epoch_nueva,
@@ -3014,19 +3204,27 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             "historial_completo": h.mensajes.len(),
                         }))
                     })(),
-                    otro => Err(format!("acción desconocida: {}", otro)),
+                    otro => Err(format!("accion_desconocida: {}", otro)),
                 }
             })();
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "acp_transport" => {
             // Transporte JSON-RPC 2.0 de ACP (patrón de protocol.rs).
             let action = {
                 let a = s("action");
-                if a.is_empty() { "parsear".to_string() } else { a }
+                if a.is_empty() {
+                    "parsear".to_string()
+                } else {
+                    a
+                }
             };
             let linea = s("linea");
             let metodo = s("metodo");
@@ -3035,9 +3233,15 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     match crate::protocol_acp::transport::parsear(&linea) {
                         Ok(e) => {
                             let tipo = match e {
-                                crate::protocol_acp::transport::Entrada::Solicitud(_) => "solicitud",
-                                crate::protocol_acp::transport::Entrada::Notificacion(_) => "notificacion",
-                                crate::protocol_acp::transport::Entrada::Respuesta(_) => "respuesta",
+                                crate::protocol_acp::transport::Entrada::Solicitud(_) => {
+                                    "solicitud"
+                                }
+                                crate::protocol_acp::transport::Entrada::Notificacion(_) => {
+                                    "notificacion"
+                                }
+                                crate::protocol_acp::transport::Entrada::Respuesta(_) => {
+                                    "respuesta"
+                                }
                             };
                             Ok(json!({
                                 "ok": true,
@@ -3055,7 +3259,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 })(),
                 "enmarcar" => (|| -> Result<Value, String> {
                     if metodo.is_empty() {
-                        return Err("falta el método".to_string());
+                        return Err("missing method".to_string());
                     }
                     let m = crate::protocol_acp::transport::solicitud(json!(1), &metodo, None);
                     Ok(json!({
@@ -3063,29 +3267,43 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         "linea": crate::protocol_acp::transport::enmarcar(&m).trim_end().to_string(),
                     }))
                 })(),
-                otro => Err(format!("acción desconocida: {}", otro)),
+                otro => Err(format!("accion_desconocida: {}", otro)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "acp_sesion" => {
             // Ciclo de vida de sesión ACP.
             let action = {
                 let a = s("action");
-                if a.is_empty() { "listar".to_string() } else { a }
+                if a.is_empty() {
+                    "listar".to_string()
+                } else {
+                    a
+                }
             };
             let session_id = s("session_id");
             let cwd = s("cwd");
             let res: Result<Value, String> = (|| -> Result<Value, String> {
-                // MEDIDO: el registro es GLOBAL del proceso: `cancelar`,
+                // MEASURED: el registro es GLOBAL del proceso: `cancelar`,
                 // `reanudar` y `fork` son llamadas sueltas y tienen que ver
                 // la sesión que se creó antes.
                 crate::protocol_acp::sesion::con_global(|r| {
-                    let base = r.nueva(if cwd.is_empty() { "/tmp" } else { &cwd }, None);
+                    // MEASURED (2026-11-28): la sesion se creaba ANTES de
+                    // mirar la accion => CADA llamada (incluso "listar")
+                    // dejaba una sesion basura en el registro.  Ahora solo
+                    // se crea en la accion "nueva".
                     match action.as_str() {
-                        "nueva" => Ok(json!({ "ok": true, "sesion": base.resumen() })),
+                        "nueva" => {
+                            let base = r.nueva(if cwd.is_empty() { "/tmp" } else { &cwd }, None);
+                            Ok(json!({ "ok": true, "sesion": base.resumen() }))
+                        }
                         "listar" => Ok(json!({ "ok": true, "sesiones": r.listar() })),
                         "cancelar" => {
                             let e = r.cancelar(&session_id)?;
@@ -3100,20 +3318,55 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             Ok(json!({ "ok": true, "sesion": h.resumen() }))
                         }
                         "bosque" => Ok(json!({ "ok": true, "bosque": r.bosque() })),
-                        otro => Err(format!("acción desconocida: {}", otro)),
+                        // MEASURED (2026-11-28, docs/DECISION_ACP.md §3.2): el
+                        // dispatch de `session/update` no estaba cableado.
+                        // Aquí sí: se construye la notificación canónica,
+                        // se mete en el HISTORIAL de la sesión (lo que
+                        // devuelve `session/load`) y se devuelve la línea
+                        // NDJSON lista para el cable.
+                        "update" => {
+                            let texto = s("texto");
+                            let tipo = s("tipo");
+                            let u = match tipo.as_str() {
+                                "usuario" => crate::protocol_acp::updates::texto_usuario(&texto),
+                                "pensamiento" => crate::protocol_acp::updates::pensamiento(&texto),
+                                _ => crate::protocol_acp::updates::texto_agente(&texto),
+                            };
+                            let v = crate::protocol_acp::updates::params(&session_id, &u);
+                            r.registrar_update(&session_id, &v)?;
+                            Ok(json!({
+                                "ok": true,
+                                "notificacion": crate::protocol_acp::updates::enmarcar(&session_id, &u),
+                                "update": v,
+                            }))
+                        }
+                        "historial" => Ok(json!({
+                            "ok": true,
+                            "session_id": session_id,
+                            "historial": r.historial(&session_id),
+                        })),
+                        otro => Err(format!("accion_desconocida: {}", otro)),
                     }
                 })
             })();
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "acp_permisos" => {
             // mdaemon/policy/evaluate y mdaemon/sandbox/describe.
             let action = {
                 let a = s("action");
-                if a.is_empty() { "describir".to_string() } else { a }
+                if a.is_empty() {
+                    "describir".to_string()
+                } else {
+                    a
+                }
             };
             let tool = s("tool");
             let caller = s("caller");
@@ -3121,7 +3374,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let res: Result<Value, String> = match action.as_str() {
                 "evaluar" => (|| -> Result<Value, String> {
                     if tool.is_empty() {
-                        return Err("falta 'tool'".to_string());
+                        return Err("missing 'tool'".to_string());
                     }
                     let args = args.get("args").cloned().unwrap_or_else(|| json!({}));
                     let root = if workspace_root.is_empty() {
@@ -3131,7 +3384,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     };
                     let ctx = crate::tool_policy::ToolContext::for_agent(
                         root,
-                        if caller.is_empty() { "acp-mcp".to_string() } else { caller.clone() },
+                        if caller.is_empty() {
+                            "acp-mcp".to_string()
+                        } else {
+                            caller.clone()
+                        },
                         false,
                     );
                     let v = crate::protocol_acp::permisos::evaluar(&ctx, &tool, &args, None);
@@ -3141,11 +3398,15 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "ok": true,
                     "sandbox": crate::protocol_acp::permisos::describir_sandbox(),
                 })),
-                otro => Err(format!("acción desconocida: {}", otro)),
+                otro => Err(format!("accion_desconocida: {}", otro)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "drive_tubo" => {
@@ -3153,7 +3414,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let st = crate::cockpit_server::state_dir();
             let action = {
                 let a = s("action");
-                if a.is_empty() { "listar".to_string() } else { a }
+                if a.is_empty() {
+                    "listar".to_string()
+                } else {
+                    a
+                }
             };
             let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(200) as usize;
             let carpeta = s("carpeta");
@@ -3165,13 +3430,21 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .get("borrar_local")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            // MEDIDO 2026-11-27: los brazos del `match` devolvian `Value`
+            // MEASURED 2026-11-27: los brazos del `match` devolvian `Value`
             // (no `Result`), asi que el `?` no aplicaba => E0277.  Ahora cada
             // brazo es una closure que SI devuelve `Result<Value, String>`.
             let cid_de = || -> Result<String, String> {
                 crate::drive_tube::resolver_carpeta(
-                    if carpeta.is_empty() { crate::drive_tube::CARPETA_POR_DEFECTO } else { &carpeta },
-                    if folder_id.is_empty() { None } else { Some(&folder_id) },
+                    if carpeta.is_empty() {
+                        crate::drive_tube::CARPETA_POR_DEFECTO
+                    } else {
+                        &carpeta
+                    },
+                    if folder_id.is_empty() {
+                        None
+                    } else {
+                        Some(&folder_id)
+                    },
                     Some(&st),
                 )
             };
@@ -3186,44 +3459,64 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 })(),
                 "subir" | "upload" => (|| -> Result<Value, String> {
                     if ruta.is_empty() {
-                        return Err("falta 'path' (la ruta local a subir)".to_string());
+                        return Err("missing 'path' (the local path to upload)".to_string());
                     }
                     let cid = cid_de()?;
                     crate::drive_tube::subir(
                         &ruta,
-                        if nombre.is_empty() { None } else { Some(&nombre) },
+                        if nombre.is_empty() {
+                            None
+                        } else {
+                            Some(&nombre)
+                        },
                         &cid,
                         Some(&st),
                     )
                 })(),
                 "bajar" | "download" => {
                     if file_id.is_empty() {
-                        Err("falta 'file_id'".to_string())
+                        Err("missing 'file_id'".to_string())
                     } else if ruta.is_empty() {
-                        Err("falta 'path' (el destino local)".to_string())
+                        Err("missing 'path' (the local destination)".to_string())
                     } else {
                         crate::drive_tube::bajar(&file_id, &ruta, Some(&st))
                     }
                 }
                 "tubo" => {
                     if ruta.is_empty() {
-                        Err("falta 'path' (la ruta local)".to_string())
+                        Err("missing 'path' (the local path)".to_string())
                     } else {
                         crate::drive_tube::tubo(
                             &ruta,
-                            if nombre.is_empty() { None } else { Some(&nombre) },
-                            if carpeta.is_empty() { None } else { Some(&carpeta) },
-                            if folder_id.is_empty() { None } else { Some(&folder_id) },
+                            if nombre.is_empty() {
+                                None
+                            } else {
+                                Some(&nombre)
+                            },
+                            if carpeta.is_empty() {
+                                None
+                            } else {
+                                Some(&carpeta)
+                            },
+                            if folder_id.is_empty() {
+                                None
+                            } else {
+                                Some(&folder_id)
+                            },
                             borrar,
                             Some(&st),
                         )
                     }
                 }
-                _ => Err(format!("accion '{}' desconocida", action)),
+                _ => Err(format!("unknown action '{}'", action)),
             };
             match res {
-                Ok(v) => json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] }),
-                Err(e) => json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true }),
+                Ok(v) => {
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }] })
+                }
+                Err(e) => {
+                    json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
             }
         }
         "drive_vfs" => {
@@ -3280,9 +3573,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     //   path = elemento (ruta VFS o id);  to = carpeta destino.
                     let destino = s("to");
                     if destino.is_empty() {
-                        Err("falta 'to' (la carpeta destino)".to_string())
+                        Err("missing 'to' (the target folder)".to_string())
                     } else {
-                        // MEDIDO (2026-11-23): `?` sobre un Result NO vale
+                        // MEASURED (2026-11-23): `?` sobre un Result NO vale
                         // aqui (el dispatch devuelve Option) => E0277.  Se
                         // encapsula en una closure que SI devuelve Result.
                         (|| -> Result<Value, String> {
@@ -3470,7 +3763,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         },
         // v16: RE masivo por app (worklist + analisis por unidad + digest).
         // Modulo propio: `mass_re.rs`.
-        // MEDIDO (2026-11-27, CI 46073417966): este brazo devolvía
+        // MEASURED (2026-11-27, CI 46073417966): este brazo devolvía
         // `Option<Value>` mientras que TODOS los demás devuelven `Value`
         // ⇒ E0308 "match arms have incompatible types".  El `Some` sobra:
         // el `match` entero se envuelve en `Some(r)` al final.
@@ -3513,8 +3806,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             _ => json!({
                 "ok": false,
                 "error": "unknown_action",
-                "hint": "acciones: decompile | strings | obfuscation",
-                "path": "ruta ABSOLUTA de un .dex o de un APK (se extrae classes*.dex)",
+                "hint": "actions: decompile | strings | obfuscation",
+                "path": "ABSOLUTE path of a .dex or of an APK (classes*.dex are extracted)",
             }),
         },
         // v14: intel de apps (rutas de datos, endpoints, plan de export/import)
@@ -3555,7 +3848,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             _ => json!({
                 "ok": false,
                 "error": "unknown_action",
-                "hint": "acciones: profiles | profile | scan | exchange | notes",
+                "hint": "actions: profiles | profile | scan | exchange | notes",
             }),
         },
         "root_detectors" => {
@@ -3568,7 +3861,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "root_hide" => match s("action").as_str() {
             "audit" => {
                 let pkgs = sa("packages");
-                // MEDIDO: el entorno se sondea en el dispositivo real, no se
+                // MEASURED: el entorno se sondea en el dispositivo real, no se
                 // simula. Antes usaba DeviceEnv::clean() y devolvia
                 // "clean (simulado)" con un 100 de score falso.
                 let env = crate::root_intel::probe_env(&pkgs);
@@ -3576,7 +3869,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 json!({
                     "ok": true,
                     "audits": audits,
-                    "env": "medido en el dispositivo",
+                    "env": "measured on the device",
                     "ficheros_presentes": env.files_present,
                     "props": env.props,
                     "magisk_version": env.magisk_version,
@@ -3607,7 +3900,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             _ => json!({
                 "ok": false,
                 "error": "unknown_action",
-                "hint": "acciones: audit | plan | magisk_layout",
+                "hint": "actions: audit | plan | magisk_layout",
             }),
         },
         "repo_updates" => match s("action").as_str() {
@@ -3620,7 +3913,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
             "install" => {
                 if !b("confirm") {
-                    json!({ "ok": false, "error": "needs_confirm", "hint": "instalar una app exige confirm=true" })
+                    json!({ "ok": false, "error": "needs_confirm", "hint": "installing an app requires confirm=true" })
                 } else {
                     crate::repo_updates::apply(&s("package"), &s("apk_path"), true)
                 }
@@ -3892,7 +4185,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             "action": "mint",
                             "label": label,
                             "api_key": key,
-                            "note": "esta clave es unica para el agente y se revoca sin tocar la principal; no la persistas en ningun estado compartido",
+                            "note": "this key is unique to the agent and is revoked without touching the main one; do not persist it in any shared state",
                         }),
                         Err(e) => json!({ "ok": false, "error": e }),
                     }
@@ -3905,7 +4198,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         json!({
                             "ok": false,
                             "error": "confirmation_required",
-                            "hint": "revocar deja al agente sin acceso: repite con confirm=true",
+                            "hint": "revoking leaves the agent without access: repeat with confirm=true",
                         })
                     } else {
                         match crate::api_key::revoke_extra_key(&dir, &target) {
@@ -3913,7 +4206,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             Ok(false) => json!({
                                 "ok": false,
                                 "error": "not_found",
-                                "hint": "ninguna clave del registro coincide con ese target",
+                                "hint": "no key of the registry matches that target",
                             }),
                             Err(e) => json!({ "ok": false, "error": e }),
                         }
@@ -4008,7 +4301,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             "path": path,
                             "server": crate::service_bus::ANTIGRAVITY_SERVER_NAME,
                             "config": bridge,
-                            "hint": "repite con confirm=true para fusionarlo en el fichero (merge + backup + rename)",
+                            "hint": "repeat with confirm=true to merge it into the file (merge + backup + rename)",
                         }));
                     }
                     match crate::service_bus::apply_bridge_file(&path, &bridge) {
@@ -4059,7 +4352,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "execute" => {
                     let prompt = s("prompt");
                     if prompt.trim().is_empty() {
-                        json!({ "ok": false, "error": "falta el prompt" })
+                        json!({ "ok": false, "error": "missing prompt" })
                     } else {
                         let mut runner = |model: &str, p: &str, max: u32| {
                             let r = crate::providers::execute_chat(p, Some(model), None, None, max);
@@ -4095,7 +4388,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                 .unwrap_or_default()
                         };
                         if cuenta.is_empty() {
-                            json!({ "ok": false, "error": "no hay cuenta que pueda atender la tarea" })
+                            json!({ "ok": false, "error": "no account can serve the task" })
                         } else {
                             match engine.execute_measured_with(
                                 &task_id,
@@ -4123,7 +4416,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         }
                     }
                 }
-                _ => json!({ "ok": false, "error": "acción desconocida" }),
+                _ => json!({ "ok": false, "error": "accion_desconocida" }),
             }
         }
         "github" => {
@@ -4165,7 +4458,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         Err(e) => json!({ "peers": [], "error": e.to_string() }),
                     };
                     let title = if s("title").is_empty() {
-                        format!("Estado del enjambre · {}", crate::mesh::now_iso())
+                        format!("Swarm state · {}", crate::mesh::now_iso())
                     } else {
                         s("title")
                     };
@@ -4201,7 +4494,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         "md-secrets/instance.env",
                         &["minimax_chat", "swarm_chat"],
                     ),
-                    "note": "la clave se inyecta al escribir la config; no se publica en el estado compartido",
+                    "note": "the key is injected when writing the config; it is not published in the shared state",
                 }),
                 _ => {
                     json!({ "ok": false, "error": "unknown_action", "hint": "repos|issues|prs|publish|bridge" })
@@ -4249,7 +4542,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "ruta_destino": crate::supervisor::RUTA_SERVICE_D,
                 }),
                 _ => {
-                    json!({"ok": false, "error": "accion desconocida: usa estado|instalar|desinstalar|watchdog"})
+                    json!({"ok": false, "error": "accion_desconocida: use estado|instalar|desinstalar|watchdog"})
                 }
             }
         }
@@ -4271,10 +4564,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     let n = args.get("nombre").and_then(|v| v.as_str()).unwrap_or("");
                     match crate::frida_hooks::hook_por_nombre(n) {
                         Some(s) => json!({"ok": true, "nombre": n, "script": s}),
-                        None => json!({"ok": false, "error": format!("hook desconocido: {n}")}),
+                        None => json!({"ok": false, "error": format!("unknown hook: {n}")}),
                     }
                 }
-                _ => json!({"ok": false, "error": "accion desconocida: usa listar|obtener"}),
+                _ => json!({"ok": false, "error": "accion_desconocida: use listar|obtener"}),
             }
         }
         // Payload de instrumentacion en Rust con frida-gum (bindings
@@ -4301,7 +4594,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             };
             let ruta = s("binario");
             if ruta.is_empty() {
-                return Some(json!({"ok": false, "error": "falta 'binario'"}));
+                return Some(json!({"ok": false, "error": "missing 'binario'"}));
             }
             let opt = |k: &str| -> Option<std::path::PathBuf> {
                 let v = s(k);
@@ -4375,7 +4668,7 @@ mod tests {
                 if let Some(a) = props.get("action") {
                     assert!(
                         a.get("enum").is_some(),
-                        "{}: action debe ser enum (texto libre = inyección de comandos)",
+                        "{}: action must be an enum (free text = command injection)",
                         d["name"]
                     );
                 }

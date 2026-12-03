@@ -16,7 +16,7 @@
 //! ------------------------------------------------------
 //! `tools/estado-movil.sh` y `tools/verificar-movil.sh` hacen lo mismo a
 //! pelo, con una diferencia: el shell de Android **no tiene curl ni wget**
-//! (MEDIDO), así que el chequeo de `/health` o no se hacía o dependía de
+//! (MEASURED), así que el chequeo de `/health` o no se hacía o dependía de
 //! `toybox`.  Aquí el chequeo va dentro del binario en C, con sockets POSIX.
 //!
 //! Y hay una diferencia de SEGURIDAD: el binario calcula el SHA-256 del
@@ -195,7 +195,10 @@ mod tests {
         let v = dispatch(&json!({ "accion": "doctor" }));
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(true));
         let fuente = v.get("fuente").and_then(|x| x.as_str()).unwrap_or("");
-        assert!(fuente == "mddoctor" || fuente == "nativo", "fuente inesperada: {fuente}");
+        assert!(
+            fuente == "mddoctor" || fuente == "nativo",
+            "fuente inesperada: {fuente}"
+        );
     }
 
     #[test]

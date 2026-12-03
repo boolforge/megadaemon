@@ -280,9 +280,9 @@ Si el NDJSON no está en la ruta canónica, el evento `payload/iniciado` dice
 
 ---
 
-## 8. Estado real: MEDIDO vs `NO VERIFICADO`
+## 8. Estado real: MEASURED vs `NO VERIFICADO`
 
-### MEDIDO (en este sandbox, 2026-11-23)
+### MEASURED (en este sandbox, 2026-11-23)
 
 * crates.io: `frida-gum 0.17.2` (2026-05-03) existe y publica las features
   `std`, `invocation-listener`, `auto-download`, `event-sink`,

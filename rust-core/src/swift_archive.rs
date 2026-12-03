@@ -24,8 +24,7 @@
 use serde::{Deserialize, Serialize};
 
 /// KDF inyectado (Argon2id). La implementación es del módulo `argon2` del repo.
-pub type KdfFn =
-    fn(&str, &[u8], u32, u32, u32, usize) -> Result<Vec<u8>, String>;
+pub type KdfFn = fn(&str, &[u8], u32, u32, u32, usize) -> Result<Vec<u8>, String>;
 
 /// **El KDF por defecto**: la implementación **única** del repo.
 ///
@@ -158,7 +157,6 @@ pub fn key_check_tag(encryption_method: &str) -> Option<&'static str> {
     }
 }
 
-
 /// Un campo de la cabecera: dónde está, cuánto ocupa y cómo se lee.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct HeaderField {
@@ -249,7 +247,7 @@ pub struct HeaderLayout {
     pub key_check: Option<KeyCheckSpec>,
 }
 
-/// **Layout MEDIDO** de la cabecera `SBA1`.
+/// **Layout MEASURED** de la cabecera `SBA1`.
 ///
 /// Fuente: el escritor nativo ARM64 de `libsba_archive.so`
 /// (sha16 `798750abd220a8ae`), función `createArchive+0x2cac`
@@ -268,42 +266,157 @@ pub fn sba1_layout(formato: u16) -> HeaderLayout {
     let ext = formato == 2;
     let header_size = if ext { 144u64 } else { 96u64 };
     let mut fields = vec![
-        HeaderField { name: "formato".into(), offset: 4, width: 2, big_endian: true },
-        HeaderField { name: "headerSize".into(), offset: 6, width: 2, big_endian: true },
-        HeaderField { name: "compression".into(), offset: 8, width: 4, big_endian: true },
-        HeaderField { name: "createdAtEpochMs".into(), offset: 12, width: 8, big_endian: true },
-        HeaderField { name: "flags".into(), offset: 20, width: 2, big_endian: true },
-        HeaderField { name: "flags2".into(), offset: 22, width: 2, big_endian: true },
-        HeaderField { name: "campo3".into(), offset: 24, width: 2, big_endian: true },
-        HeaderField { name: "campo4".into(), offset: 26, width: 2, big_endian: true },
-        HeaderField { name: "campo5".into(), offset: 28, width: 2, big_endian: true },
-        HeaderField { name: "lenBloque1".into(), offset: 30, width: 2, big_endian: true },
-        HeaderField { name: "lenBloque2".into(), offset: 32, width: 2, big_endian: true },
-        HeaderField { name: "lenBloque3".into(), offset: 34, width: 2, big_endian: true },
-        HeaderField { name: "campo10".into(), offset: 84, width: 2, big_endian: true },
-        HeaderField { name: "campo11".into(), offset: 86, width: 2, big_endian: true },
-        // MEDIDO el 2026-11-21 en cabeceras REALES descargadas de Google
+        HeaderField {
+            name: "formato".into(),
+            offset: 4,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "headerSize".into(),
+            offset: 6,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "compression".into(),
+            offset: 8,
+            width: 4,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "createdAtEpochMs".into(),
+            offset: 12,
+            width: 8,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "flags".into(),
+            offset: 20,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "flags2".into(),
+            offset: 22,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "campo3".into(),
+            offset: 24,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "campo4".into(),
+            offset: 26,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "campo5".into(),
+            offset: 28,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "lenBloque1".into(),
+            offset: 30,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "lenBloque2".into(),
+            offset: 32,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "lenBloque3".into(),
+            offset: 34,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "campo10".into(),
+            offset: 84,
+            width: 2,
+            big_endian: true,
+        },
+        HeaderField {
+            name: "campo11".into(),
+            offset: 86,
+            width: 2,
+            big_endian: true,
+        },
+        // MEASURED el 2026-11-21 en cabeceras REALES descargadas de Google
         // Drive (Swift Backup, `com.android.chrome.dat` e
         // `io.github.forkmaintainers.iceraven.dat`): el valor es SIEMPRE
         // 1048576 = 1 MiB => es el TAMAÑO DEL TROZO del AEAD.
-        HeaderField { name: "chunkSize".into(), offset: 88, width: 4, big_endian: true },
+        HeaderField {
+            name: "chunkSize".into(),
+            offset: 88,
+            width: 4,
+            big_endian: true,
+        },
     ];
     if ext {
-        // MEDIDO: 16384 => es la MEMORIA (KiB) de Argon2id del KDF
+        // MEASURED: 16384 => es la MEMORIA (KiB) de Argon2id del KDF
         // (coincide con el rango medido en el DEX: 16384..65536 KiB).
-        fields.push(HeaderField { name: "argon2MemoryKib".into(), offset: 92, width: 4, big_endian: true });
-        fields.push(HeaderField { name: "campo14".into(), offset: 96, width: 2, big_endian: true });
-        fields.push(HeaderField { name: "campo15".into(), offset: 98, width: 2, big_endian: true });
-        // MEDIDO: 32 => longitud de la clave derivada (bytes).
-        fields.push(HeaderField { name: "keyLength".into(), offset: 100, width: 2, big_endian: true });
-        fields.push(HeaderField { name: "campo17".into(), offset: 102, width: 2, big_endian: true });
-        // MEDIDO: 32 B no nulos => es el HMAC DEL PAYLOAD
+        fields.push(HeaderField {
+            name: "argon2MemoryKib".into(),
+            offset: 92,
+            width: 4,
+            big_endian: true,
+        });
+        fields.push(HeaderField {
+            name: "campo14".into(),
+            offset: 96,
+            width: 2,
+            big_endian: true,
+        });
+        fields.push(HeaderField {
+            name: "campo15".into(),
+            offset: 98,
+            width: 2,
+            big_endian: true,
+        });
+        // MEASURED: 32 => longitud de la clave derivada (bytes).
+        fields.push(HeaderField {
+            name: "keyLength".into(),
+            offset: 100,
+            width: 2,
+            big_endian: true,
+        });
+        fields.push(HeaderField {
+            name: "campo17".into(),
+            offset: 102,
+            width: 2,
+            big_endian: true,
+        });
+        // MEASURED: 32 B no nulos => es el HMAC DEL PAYLOAD
         // (SHA-256("SBA1-payload-hmac-key-v1" || salt || nonce2 || clave)).
-        fields.push(HeaderField { name: "payloadHmac".into(), offset: 104, width: 32, big_endian: true });
+        fields.push(HeaderField {
+            name: "payloadHmac".into(),
+            offset: 104,
+            width: 32,
+            big_endian: true,
+        });
         // Los ultimos 8 B son CERO en todas las cabeceras medidas.
-        fields.push(HeaderField { name: "reservado8".into(), offset: 136, width: 8, big_endian: true });
+        fields.push(HeaderField {
+            name: "reservado8".into(),
+            offset: 136,
+            width: 8,
+            big_endian: true,
+        });
     } else {
-        fields.push(HeaderField { name: "reservado4".into(), offset: 92, width: 4, big_endian: true });
+        fields.push(HeaderField {
+            name: "reservado4".into(),
+            offset: 92,
+            width: 4,
+            big_endian: true,
+        });
     }
     HeaderLayout {
         magic: Some("SBA1".into()),
@@ -312,9 +425,24 @@ pub fn sba1_layout(formato: u16) -> HeaderLayout {
         byte_blocks: vec![
             // Los 3 bloques van followed de su longitud (u16 BE) y ocupan 16 B
             // fijos (rellenados con ceros por la derecha).
-            ByteBlock { name: "bloque1".into(), len_offset: 30, len_width: 2, data_offset: 36 },
-            ByteBlock { name: "bloque2".into(), len_offset: 32, len_width: 2, data_offset: 52 },
-            ByteBlock { name: "bloque3".into(), len_offset: 34, len_width: 2, data_offset: 68 },
+            ByteBlock {
+                name: "bloque1".into(),
+                len_offset: 30,
+                len_width: 2,
+                data_offset: 36,
+            },
+            ByteBlock {
+                name: "bloque2".into(),
+                len_offset: 32,
+                len_width: 2,
+                data_offset: 52,
+            },
+            ByteBlock {
+                name: "bloque3".into(),
+                len_offset: 34,
+                len_width: 2,
+                data_offset: 68,
+            },
         ],
         key_check: Some(KeyCheckSpec {
             offset: 0,
@@ -461,7 +589,10 @@ pub fn hex_bytes(b: &[u8]) -> String {
 /// Bytes **crudos** de un campo de la cabecera por su nombre (para campos
 /// que no son enteros, como el HMAC del payload de 32 B).
 pub fn campo_named_bytes(header: &HeaderReport, bytes: &[u8], name: &str) -> Option<Vec<u8>> {
-    let f = header.fields.iter().find(|f| f.name.eq_ignore_ascii_case(name))?;
+    let f = header
+        .fields
+        .iter()
+        .find(|f| f.name.eq_ignore_ascii_case(name))?;
     let off = f.offset as usize;
     let end = off.checked_add(f.width as usize)?;
     if end > bytes.len() {
@@ -486,7 +617,8 @@ pub fn bloque_named(header: &HeaderReport, bytes: &[u8], name: &str) -> Option<V
 }
 
 /// Lee un entero big-endian (o little-endian) de un slice.
-pub fn read_uint(bytes: &[u8], big_endian: bool) -> u64 {    let mut v = 0u64;
+pub fn read_uint(bytes: &[u8], big_endian: bool) -> u64 {
+    let mut v = 0u64;
     if big_endian {
         for b in bytes {
             v = (v << 8) | *b as u64;
@@ -648,7 +780,11 @@ pub fn verify_key_check(
             candidatos.len()
         ));
     } else {
-        candidatos.push((String::new(), spec.salt_block.clone(), spec.nonce_block.clone()));
+        candidatos.push((
+            String::new(),
+            spec.salt_block.clone(),
+            spec.nonce_block.clone(),
+        ));
     }
 
     let mut ultimo_error: Option<String> = None;
@@ -661,11 +797,18 @@ pub fn verify_key_check(
         }
         // Los rangos del KDF los impone la propia app (medidos en el DEX).
         if let Err(e) = params.validate(salt.len()) {
-            ultimo_error = Some(format!("parametros del KDF fuera de lo que acepta la app: {}", e));
+            ultimo_error = Some(format!(
+                "parametros del KDF fuera de lo que acepta la app: {}",
+                e
+            ));
             continue;
         }
         let kdf_info = KdfInfo {
-            algoritmo: if kdf_verificada { "argon2id".into() } else { "inyectado".into() },
+            algoritmo: if kdf_verificada {
+                "argon2id".into()
+            } else {
+                "inyectado".into()
+            },
             verificada: kdf_verificada,
             source: kdf_source.clone(),
             iterations: params.iterations,
@@ -785,7 +928,8 @@ pub fn verify_key_check(
 
         if matched {
             notes.push(if kdf_verificada {
-                "KDF: Argon2id VERIFICADA del repo (una sola implementacion; crates.io fuera)".into()
+                "KDF: Argon2id VERIFICADA del repo (una sola implementacion; crates.io fuera)"
+                    .into()
             } else {
                 "KDF inyectado: NO es la implementacion verificada del repo".into()
             });
@@ -896,11 +1040,7 @@ pub fn verificar_y_desempaquetar(
     metodo: &str,
 ) -> SwiftArchiveReport {
     let mut rep = verificar(bytes, layout, passphrase, params);
-    let matched = rep
-        .key_check
-        .as_ref()
-        .map(|k| k.matched)
-        .unwrap_or(false);
+    let matched = rep.key_check.as_ref().map(|k| k.matched).unwrap_or(false);
     if !matched {
         rep.notes
             .push("el key-check no coincide: no se descifra nada".into());
@@ -1029,9 +1169,8 @@ fn sha256_impl(data: &[u8]) -> Vec<u8> {
     out
 }
 
-
 // ========================================================================= //
-// AEAD por trozos — MEDIDO en la nativa (`libsba_archive.so`, ARM64)
+// AEAD por trozos — MEASURED en la nativa (`libsba_archive.so`, ARM64)
 // ========================================================================= //
 //
 // ## Qué se midió y cómo
@@ -1251,7 +1390,6 @@ pub fn index_mac(indice: &[u8], clave_mac: &[u8; 32]) -> Vec<u8> {
     hmac_sha256(clave_mac, indice)
 }
 
-
 // ========================================================================= //
 // Lector del contenedor: descubrir el encuadre y descifrar el contenido
 // ========================================================================= //
@@ -1359,8 +1497,10 @@ pub fn desempaquetar(
     };
     if key.len() != 32 {
         out.status = "kdf_error".into();
-        out.intentos
-            .push(format!("el KDF devolvio {} bytes (se esperan 32)", key.len()));
+        out.intentos.push(format!(
+            "el KDF devolvio {} bytes (se esperan 32)",
+            key.len()
+        ));
         return out;
     }
     let mut clave = [0u8; 32];
@@ -1383,7 +1523,12 @@ pub fn desempaquetar(
 
     // 3. Descubrir el encuadre con el MAC del indice.
     let mac_key = index_mac_key(INDEX_MAC_TAG, &bloques.salt, &bloques.nonce2, &clave);
-    let mac_meta_key = index_mac_key(INDEX_METADATA_MAC_TAG, &bloques.salt, &bloques.nonce2, &clave);
+    let mac_meta_key = index_mac_key(
+        INDEX_METADATA_MAC_TAG,
+        &bloques.salt,
+        &bloques.nonce2,
+        &clave,
+    );
     // Longitudes candidatas del indice: las que **declara la cabecera**
     // (la longitud del indice va en uno de sus 12 campos) mas una lista de
     // valores plausibles.
@@ -1393,7 +1538,9 @@ pub fn desempaquetar(
         .map(|f| f.value as usize)
         .filter(|v| *v > 0 && *v < bytes.len())
         .collect();
-    largos.extend([16usize, 32, 64, 128, 256, 512, 1024, 4096, 8192, 16384, 32768]);
+    largos.extend([
+        16usize, 32, 64, 128, 256, 512, 1024, 4096, 8192, 16384, 32768,
+    ]);
     largos.sort_unstable();
     largos.dedup();
     // Estructura del contenedor (medida en la nativa):
@@ -1521,9 +1668,24 @@ mod tests {
             magic: Some("SBA1".into()),
             header_size: Some(96),
             fields: vec![
-                HeaderField { name: "flags".into(), offset: 4, width: 2, big_endian: true },
-                HeaderField { name: "headerSize".into(), offset: 6, width: 2, big_endian: true },
-                HeaderField { name: "kdfIterations".into(), offset: 30, width: 2, big_endian: true },
+                HeaderField {
+                    name: "flags".into(),
+                    offset: 4,
+                    width: 2,
+                    big_endian: true,
+                },
+                HeaderField {
+                    name: "headerSize".into(),
+                    offset: 6,
+                    width: 2,
+                    big_endian: true,
+                },
+                HeaderField {
+                    name: "kdfIterations".into(),
+                    offset: 30,
+                    width: 2,
+                    big_endian: true,
+                },
             ],
             byte_blocks: vec![ByteBlock {
                 name: "salt".into(),
@@ -1611,12 +1773,20 @@ mod tests {
             &layout_demo(),
             None,
             "secreto",
-            KdfParams { iterations: 1, memory_kib: 16384, parallelism: 1, out_len: 32 },
+            KdfParams {
+                iterations: 1,
+                memory_kib: 16384,
+                parallelism: 1,
+                out_len: 32,
+            },
         );
         // El estado "kdf_no_verificado" ya no existe: el KDF del repo se usa.
         assert_ne!(r.status, "kdf_no_verificado");
         let k = r.kdf.expect("el informe debe decir que KDF se uso");
-        assert!(k.verificada, "sin KDF inyectado debe usarse el verificado del repo");
+        assert!(
+            k.verificada,
+            "sin KDF inyectado debe usarse el verificado del repo"
+        );
         assert_eq!(k.algoritmo, "argon2id");
         assert!(k.source.contains("argon2::derive_key"), "{}", k.source);
         assert_eq!(k.salt_len, 16);
@@ -1639,7 +1809,12 @@ mod tests {
     #[test]
     fn key_check_ok_con_el_argon2id_real() {
         // Cabecera con key-check = sha256(clave real derivada con Argon2id).
-        let params = KdfParams { iterations: 3, memory_kib: 16384, parallelism: 4, out_len: 32 };
+        let params = KdfParams {
+            iterations: 3,
+            memory_kib: 16384,
+            parallelism: 4,
+            out_len: 32,
+        };
         let salt = [0x02u8; 16];
         let clave = kdf_argon2id(
             "secreto",
@@ -1667,14 +1842,21 @@ mod tests {
             &cabecera_demo(),
             &layout_demo(),
             "secreto",
-            KdfParams { iterations: 0, memory_kib: 16384, parallelism: 1, out_len: 32 },
+            KdfParams {
+                iterations: 0,
+                memory_kib: 16384,
+                parallelism: 1,
+                out_len: 32,
+            },
         );
         assert_eq!(r.status, "kdf_error");
         // el rechazo puede venir de la validacion de rangos (la app los
         // impone antes de derivar) o del propio KDF
         assert!(
             r.notes.iter().any(|n| n.contains("el KDF fallo"))
-                || r.notes.iter().any(|n| n.contains("fuera de lo que acepta la app")),
+                || r.notes
+                    .iter()
+                    .any(|n| n.contains("fuera de lo que acepta la app")),
             "notas: {:?}",
             r.notes
         );
@@ -1693,8 +1875,18 @@ mod tests {
                 big_endian: true,
             }],
             byte_blocks: vec![
-                ByteBlock { name: "salt".into(), len_offset: 8, len_width: 2, data_offset: 10 },
-                ByteBlock { name: "nonce2".into(), len_offset: 26, len_width: 2, data_offset: 28 },
+                ByteBlock {
+                    name: "salt".into(),
+                    len_offset: 8,
+                    len_width: 2,
+                    data_offset: 10,
+                },
+                ByteBlock {
+                    name: "nonce2".into(),
+                    len_offset: 26,
+                    len_width: 2,
+                    data_offset: 28,
+                },
             ],
             key_check: Some(KeyCheckSpec {
                 offset: 44,
@@ -1728,7 +1920,12 @@ mod tests {
         //                      || claveArgon2id)[0..16]
         let salt = [0x02u8; 16];
         let nonce2 = [0x03u8; 16];
-        let params = KdfParams { iterations: 3, memory_kib: 16384, parallelism: 4, out_len: 32 };
+        let params = KdfParams {
+            iterations: 3,
+            memory_kib: 16384,
+            parallelism: 4,
+            out_len: 32,
+        };
         let clave = kdf_argon2id(
             "secreto",
             &salt,
@@ -1762,23 +1959,43 @@ mod tests {
         let nonce2 = [0x03u8; 16];
         let cab = cabecera_swift(&salt, &nonce2);
         // 100 iteraciones es el máximo de la app: vale
-        assert!(KdfParams { iterations: 100, memory_kib: 16384, parallelism: 1, out_len: 32 }
-            .validate(16)
-            .is_ok());
+        assert!(KdfParams {
+            iterations: 100,
+            memory_kib: 16384,
+            parallelism: 1,
+            out_len: 32
+        }
+        .validate(16)
+        .is_ok());
         // 101 no
-        assert!(KdfParams { iterations: 101, memory_kib: 16384, parallelism: 1, out_len: 32 }
-            .validate(16)
-            .is_err());
+        assert!(KdfParams {
+            iterations: 101,
+            memory_kib: 16384,
+            parallelism: 1,
+            out_len: 32
+        }
+        .validate(16)
+        .is_err());
         // la sal tiene que medir 16 B
-        assert!(KdfParams { iterations: 1, memory_kib: 16384, parallelism: 1, out_len: 32 }
-            .validate(8)
-            .is_err());
+        assert!(KdfParams {
+            iterations: 1,
+            memory_kib: 16384,
+            parallelism: 1,
+            out_len: 32
+        }
+        .validate(8)
+        .is_err());
         // el lector devuelve kdf_error y no deriva
         let r = verificar(
             &cab,
             &layout_swift(),
             "secreto",
-            KdfParams { iterations: 0, memory_kib: 16384, parallelism: 1, out_len: 32 },
+            KdfParams {
+                iterations: 0,
+                memory_kib: 16384,
+                parallelism: 1,
+                out_len: 32,
+            },
         );
         assert_eq!(r.status, "kdf_error");
     }
@@ -1788,11 +2005,23 @@ mod tests {
     /// bloques** probando permutaciones.
     #[test]
     fn layout_medido_se_parsea_y_el_orden_se_descubre() {
-        let params = KdfParams { iterations: 3, memory_kib: 16384, parallelism: 4, out_len: 32 };
+        let params = KdfParams {
+            iterations: 3,
+            memory_kib: 16384,
+            parallelism: 4,
+            out_len: 32,
+        };
         let salt = [0x11u8; 16];
         let nonce2 = [0x22u8; 16];
-        let clave = kdf_argon2id("secreto", &salt, params.iterations, params.memory_kib, params.parallelism, params.out_len)
-            .unwrap();
+        let clave = kdf_argon2id(
+            "secreto",
+            &salt,
+            params.iterations,
+            params.memory_kib,
+            params.parallelism,
+            params.out_len,
+        )
+        .unwrap();
         let mut buf = Vec::new();
         buf.extend_from_slice(b"SBA1-AEGIS256-key-check-v1");
         buf.extend_from_slice(&salt);
@@ -1812,8 +2041,8 @@ mod tests {
         cab[30..32].copy_from_slice(&16u16.to_be_bytes()); // len bloque1
         cab[32..34].copy_from_slice(&16u16.to_be_bytes()); // len bloque2
         cab[34..36].copy_from_slice(&16u16.to_be_bytes()); // len bloque3
-        // Orden **deliberadamente invertido** respecto al orden JNI:
-        // bloque1 = key-check, bloque2 = salt, bloque3 = nonce2.
+                                                           // Orden **deliberadamente invertido** respecto al orden JNI:
+                                                           // bloque1 = key-check, bloque2 = salt, bloque3 = nonce2.
         cab[36..52].copy_from_slice(&keycheck[..16]);
         cab[52..68].copy_from_slice(&salt);
         cab[68..84].copy_from_slice(&nonce2);
@@ -1890,7 +2119,14 @@ mod tests {
 
     #[test]
     fn key_check_correcto_da_ok_y_uno_malo_da_mismatch() {
-        fn kdf(pass: &str, salt: &[u8], _i: u32, _m: u32, _p: u32, len: usize) -> Result<Vec<u8>, String> {
+        fn kdf(
+            pass: &str,
+            salt: &[u8],
+            _i: u32,
+            _m: u32,
+            _p: u32,
+            len: usize,
+        ) -> Result<Vec<u8>, String> {
             let mut v = Vec::new();
             v.extend_from_slice(pass.as_bytes());
             v.extend_from_slice(salt);
@@ -1910,7 +2146,12 @@ mod tests {
             &layout_demo(),
             Some(kdf),
             "secreto",
-            KdfParams { iterations: 1, memory_kib: 16384, parallelism: 1, out_len: 32 },
+            KdfParams {
+                iterations: 1,
+                memory_kib: 16384,
+                parallelism: 1,
+                out_len: 32,
+            },
         );
         assert_eq!(r.status, "ok");
         assert!(r.key_check.unwrap().matched);
@@ -1919,7 +2160,12 @@ mod tests {
             &layout_demo(),
             Some(kdf),
             "mal",
-            KdfParams { iterations: 1, memory_kib: 16384, parallelism: 1, out_len: 32 },
+            KdfParams {
+                iterations: 1,
+                memory_kib: 16384,
+                parallelism: 1,
+                out_len: 32,
+            },
         );
         assert_eq!(r2.status, "key_check_mismatch");
         assert!(r2
@@ -2058,9 +2304,17 @@ mod tests {
             &header,
             Some(kdf_fijo_9),
             "clave-de-prueba",
-            KdfParams { iterations: 1, memory_kib: 16384, parallelism: 1, out_len: 32 },
+            KdfParams {
+                iterations: 1,
+                memory_kib: 16384,
+                parallelism: 1,
+                out_len: 32,
+            },
             metodo,
-            &BloquesGanadores { salt: salt.to_vec(), nonce2: nonce2.to_vec() },
+            &BloquesGanadores {
+                salt: salt.to_vec(),
+                nonce2: nonce2.to_vec(),
+            },
         );
         // Con el KDF inyectado (que devuelve la clave correcta) el lector
         // debe encontrar la geometria y descifrar el contenido.
@@ -2077,9 +2331,17 @@ mod tests {
             &header,
             Some(kdf_cero),
             "clave-de-prueba",
-            KdfParams { iterations: 1, memory_kib: 16384, parallelism: 1, out_len: 32 },
+            KdfParams {
+                iterations: 1,
+                memory_kib: 16384,
+                parallelism: 1,
+                out_len: 32,
+            },
             metodo,
-            &BloquesGanadores { salt: salt.to_vec(), nonce2: nonce2.to_vec() },
+            &BloquesGanadores {
+                salt: salt.to_vec(),
+                nonce2: nonce2.to_vec(),
+            },
         );
         assert_ne!(d2.status, "ok", "con una clave mala no debe descifrar");
     }

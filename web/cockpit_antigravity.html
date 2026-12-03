@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Antigravity × MegaDaemon</title>
 <!--
-  COCKPIT DE ANTIGRAVITY (MEDIDO 2026-11-27).
+  COCKPIT DE ANTIGRAVITY (MEASURED 2026-11-27).
 
   POR QUÉ EXISTE
   -------------
@@ -19,7 +19,7 @@
     (a) STREAMING de verdad: el texto llega por trozos (evento SSE `token`)
         y se ve progresivo en el móvil.  Antes: una espera sin fin.
     (b) SELECTOR DE MODELO que REALMENTE cambia el backend: el `value` del
-        `<select>` es el ID del proveedor y se manda en el POST; el daemon
+        el desplegable es el ID del proveedor y se manda en el POST; el daemon
         responde con el proveedor REAL y la UI lo enseña ("respondió X").
         Antes: un desplegable decorativo.
     (c) RECONEXIÓN AUTOMÁTICA sin perder el hilo: si el stream se corta a
@@ -111,6 +111,37 @@
     background:var(--card2); padding:8px; border-radius:8px; max-height:220px;
     overflow:auto; }
   .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  /* ── (f) GRANULARIDAD (2026-12-01) ─────────────────────────────────────
+     El interruptor por pieza (un toggle de verdad, 44x26) y las fichas.
+     MEASURED: el CSS generico de arriba (`input,textarea,button`) pondria un
+     borde y un relleno de boton al checkbox => aqui se anula.           */
+  .toggle{ appearance:none; -webkit-appearance:none; -moz-appearance:none;
+    width:44px; height:26px; min-width:44px; padding:0; margin:0; flex:0 0 auto;
+    border-radius:999px; border:1px solid var(--edge); background:var(--card2);
+    position:relative; cursor:pointer; transition:background .15s ease, border-color .15s ease; }
+  .toggle::after{ content:""; position:absolute; top:2px; left:2px; width:20px; height:20px;
+    border-radius:50%; background:var(--txt2); transition:transform .15s ease, background .15s ease; }
+  .toggle:checked{ background:var(--accent); border-color:var(--accent); }
+  .toggle:checked::after{ transform:translateX(18px); background:#fff; }
+  .toggle:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .toggle:disabled{ opacity:.5; cursor:not-allowed; }
+
+  .piezas{ display:flex; flex-direction:column; gap:6px; width:100%; }
+  .pieza{ display:flex; align-items:center; gap:10px; padding:7px 9px;
+    border:1px solid var(--edge); border-radius:10px; background:var(--card2); }
+  .pieza .grow{ flex:1; min-width:0; }
+  .pieza .t{ font-size:12.5px; font-weight:600; color:var(--txt); }
+  .pieza .d{ font-size:10.5px; color:var(--txt2); }
+  .pieza .st{ font-size:10px; padding:1px 8px; border-radius:999px;
+    border:1px solid var(--edge); white-space:nowrap; color:var(--txt2); }
+  .pieza .st.aplicado{ color:var(--ok); border-color:var(--ok); }
+  .pieza .st.sin_aplicar{ color:var(--warn); border-color:var(--warn); }
+  .pieza .st.omitido{ color:var(--txt2); }
+  .pieza .st.se_aplica_en_el_ciclo{ color:var(--accent); border-color:var(--accent); }
+  .pieza .st.fallo{ color:var(--bad); border-color:var(--bad); }
+  .modos{ display:flex; gap:6px; flex-wrap:wrap; }
+  .chk{ display:inline-flex; align-items:center; gap:6px; font-size:11px; color:var(--txt2); }
 </style>
 </head>
 <body>
@@ -123,31 +154,109 @@
 
 <!-- (d) Los 3 niveles de error del jefe, en UNA línea legible. -->
 <div class="linea" id="linea-estado">
-  <span class="nivel" id="niv-unreachable"><span class="pt"></span><span>comprobando…</span></span>
-  <span class="nivel" id="niv-cuota"><span class="pt"></span><span>comprobando…</span></span>
-  <span class="nivel" id="niv-prompt"><span class="pt"></span><span>comprobando…</span></span>
+  <span class="nivel" id="niv-unreachable"><span class="pt"></span><span>checking…</span></span>
+  <span class="nivel" id="niv-cuota"><span class="pt"></span><span>checking…</span></span>
+  <span class="nivel" id="niv-prompt"><span class="pt"></span><span>checking…</span></span>
 </div>
+
+<!-- (f) GRANULARIDAD (MEASURED 2026-12-01).
+     La queja del jefe: "la gui web de Antigravity es inestable, las funciones
+     no se desactivan ni activan bien. mala granularidad, modos predeterminados,
+     eficacia al activar y desactivar, mayor configurabilidad y datos por
+     defecto".
+
+     MEASURED (2026-11-30): aquí había 8 botones "todo o nada" (HOOK: estado /
+     aplicar / aplicar_gate / restaurar; MITM: estado / activar / capturar /
+     desactivar).  Y "restaurar" NO tocaba la política (la config) => el ciclo
+     automático volvía a aplicar lo que el jefe acababa de apagar => "no se
+     desactiva bien".
+
+     Ahora el control es POR PIEZA (interruptor = la política, que se guarda;
+     etiqueta = el estado real), hay MODOS con valores por defecto y ajustes
+     finos.  Todo contra `POST /api/v2/instrumentacion` (accion=pieza|modo|config).
+     Las piezas que no son un interruptor (capturar el MITM, el gate) se quedan
+     como acciones puntuales, abajo.                                        -->
+<details class="detalle" id="detalle-instrumentacion">
+  <summary>Instrumentation (per piece · modes · settings)</summary>
+
+  <div class="barra" style="margin-top:8px;">
+    <b>MODES</b>
+    <span id="instModos" class="modos"></span>
+  </div>
+
+  <div class="barra" style="flex-direction:column;align-items:stretch;gap:8px;">
+    <b>PIECES</b>
+    <div id="instPiezas" class="piezas"></div>
+  </div>
+
+  <details class="detalle" style="margin-top:8px;">
+    <summary>Fine settings</summary>
+    <div class="barra" style="flex-wrap:wrap;gap:8px;">
+      <label class="sr" for="instModoSo">.so mode</label>
+      <select id="instModoSo" title="What is given to the app">
+        <option value="falso">fake — the daemon owns the original</option>
+        <option value="in situ">in situ — patched in place</option>
+        <option value="ninguno">none — not touched</option>
+      </select>
+      <label class="sr" for="instIntervalo">How often it is applied (s)</label>
+      <input id="instIntervalo" type="number" min="15" max="3600" value="60"
+             style="width:92px;font-size:12px;padding:6px 8px;">
+    </div>
+    <div class="barra" style="flex-wrap:wrap;gap:8px;">
+      <label class="sr" for="instOcultar">Conversations to hide</label>
+      <input id="instOcultar" placeholder="ids to hide (comma-separated)"
+             style="flex:1;max-width:none;font-size:12px;padding:6px 8px;">
+      <label class="sr" for="instReescribir">Rewrite</label>
+      <input id="instReescribir" placeholder="id=value (one per line)"
+             style="flex:1;max-width:none;font-size:12px;padding:6px 8px;">
+    </div>
+    <div class="barra" style="flex-wrap:wrap;gap:14px;">
+      <label class="chk"><input type="checkbox" class="toggle" id="instReiniciarApp"> restart the app</label>
+      <label class="chk"><input type="checkbox" class="toggle" id="instRelanzarLs"> relaunch the LS</label>
+      <label class="chk"><input type="checkbox" class="toggle" id="instAutomatica"> automatic cycle</label>
+    </div>
+    <div class="barra">
+      <button type="button" class="primary" id="instGuardarKnobs">Save settings</button>
+    </div>
+  </details>
+
+  <div class="barra" style="margin-top:8px;">
+    <b>HOOK</b>
+    <select id="instHookPuerto" title="The port the daemon really listens on">
+      <option value="9090">port 9090 (primary)</option>
+      <option value="8080">port 8080 (the app's port)</option>
+    </select>
+    <button type="button" id="instHookEstado">Status</button>
+    <button type="button" id="instHookGate">Apply gate</button>
+  </div>
+  <div class="barra">
+    <b>MITM</b>
+    <button type="button" id="instMitmEstado">Status</button>
+    <button type="button" id="instMitmCapturar">Capture</button>
+  </div>
+  <pre id="inst-salida">—</pre>
+</details>
 
 <main id="hilo">
   <div class="vacio" id="vacio">
-    Escribe abajo y el texto llega por trozos.<br />
-    El selector de modelo <b>sí</b> cambia el backend: abajo se ve con quién respondió.
+    Write below and the text arrives in pieces.<br />
+    The model selector <b>does</b> change the backend: below you see who answered.
   </div>
 </main>
 
 <footer>
   <div class="fila">
-    <textarea id="prompt" rows="1" placeholder="¿Qué quieres que haga? (Enter envía, Shift+Enter salta de línea)"></textarea>
-    <button class="primary" id="enviar" type="button">Enviar</button>
+    <textarea id="prompt" rows="1" placeholder="What do you want it to do? (Enter sends, Shift+Enter adds a line)"></textarea>
+    <button class="primary" id="enviar" type="button">Send</button>
   </div>
   <div class="barra">
-    <label class="sr" for="modelo">Modelo del backend</label>
-    <select id="modelo" title="Modelo (backend real)"><option value="local-seere">cargando modelos…</option></select>
-    <button class="ghost" id="reintentar" type="button" hidden>Reintentar</button>
-    <button class="ghost" id="cancelar" type="button" hidden>Cancelar</button>
+    <label class="sr" for="modelo">Backend model</label>
+    <select id="modelo" title="Model (real backend)"><option value="local-seere">loading models…</option></select>
+    <button class="ghost" id="reintentar" type="button" hidden>Retry</button>
+    <button class="ghost" id="cancelar" type="button" hidden>Cancel</button>
   </div>
   <details class="detalle" id="detalle-estado">
-    <summary>Estado del daemon (detalle)</summary>
+    <summary>Daemon status (detail)</summary>
     <pre id="estado-json">—</pre>
   </details>
 </footer>
@@ -210,11 +319,11 @@ async function cargarModelos(){
     const d = await r.json();
     items = (d && Array.isArray(d.modelos)) ? d.modelos : [];
   }catch(e){
-    sel.innerHTML = '<option value="local-seere">SEERE local (sin lista de modelos)</option>';
+    sel.innerHTML = '<option value="local-seere">SEERE local (no model list)</option>';
     return;
   }
   if (!items.length){
-    sel.innerHTML = '<option value="local-seere">SEERE local (sin proveedores listos)</option>';
+    sel.innerHTML = '<option value="local-seere">SEERE local (no providers ready)</option>';
     return;
   }
   // El `value` es el ID del proveedor: es lo que el daemon entiende.
@@ -249,16 +358,16 @@ async function refrescarEstado(){
     const nv = d.niveles || {};
     const u = nv.unreachable || {}, c = nv.cuota || {}, p = nv.prompt || {};
     nivel($("#niv-unreachable"), u.ok === true,
-      u.ok === true ? "LLM local OK" : "LLM local CAÍDO (" + (u.direccion || "?") + ")");
+      u.ok === true ? "LLM local OK" : "LLM local DOWN (" + (u.direccion || "?") + ")");
     nivel($("#niv-cuota"), c.ok === true,
-      c.ok === true ? "cuota OK" : "cuota: " + (c.en_pausa || []).length + " en pausa");
+      c.ok === true ? "quota OK" : "quota: " + (c.en_pausa || []).length + " paused");
     nivel($("#niv-prompt"), p.ok !== false,
       "prompt " + (p.presupuesto || "?") + "/" + (p.limite || "?") + " chars");
     $("#estado-json").textContent = JSON.stringify(d, null, 2);
   }catch(e){
-    nivel($("#niv-unreachable"), false, "daemon sin respuesta");
-    nivel($("#niv-cuota"), false, "estado desconocido");
-    nivel($("#niv-prompt"), false, "estado desconocido");
+    nivel($("#niv-unreachable"), false, "daemon not responding");
+    nivel($("#niv-cuota"), false, "unknown status");
+    nivel($("#niv-prompt"), false, "unknown status");
   }
 }
 
@@ -268,7 +377,7 @@ function pintarHilo(){
   $("#vacio") && h.removeChild($("#vacio"));
   h.innerHTML = state.hilo.map(m =>
     '<div class="msg ' + (m.rol === "user" ? "user" : "") + (m.error ? " error" : "") + '">' +
-      '<div class="quien">' + esc(m.quien || (m.rol === "user" ? "Tú" : "Agente")) + '</div>' +
+      '<div class="quien">' + esc(m.quien || (m.rol === "user" ? "You" : "Agent")) + '</div>' +
       '<div class="cuerpo" id="' + esc(m.id || "") + '">' + esc(m.texto || "") + '</div>' +
       (m.meta ? '<div class="meta">' + m.meta + '</div>' : '') +
     '</div>'
@@ -354,7 +463,7 @@ async function enviarConReintento(prompt, modelo){
       actualiza(idBurbuja, "");
       const fin = await stream(prompt, modelo, idBurbuja);
       if (fin && fin.ok === false){
-        actualiza(idBurbuja, "ERROR: " + (fin.error || "sin detalle"));
+        actualiza(idBurbuja, "ERROR: " + (fin.error || "no details"));
         const m = state.hilo.find(x => x.id === idBurbuja);
         if (m) m.error = true;
         pintarHilo();
@@ -362,21 +471,21 @@ async function enviarConReintento(prompt, modelo){
       }
       if (!fin){
         // El stream se cortó SIN evento de cierre ⇒ reconexión.
-        throw new Error("el stream se cortó a mitad");
+        throw new Error("the stream was cut short");
       }
       // Metadatos: quién respondió DE VERDAD (prueba de que el selector
       // de modelo cambia el backend) y por qué terminó.
       const real = fin.provider_name || fin.provider_id || "?";
-      let meta = "Respondió <code>" + esc(real) + "</code>";
+      let meta = "Answered by <code>" + esc(real) + "</code>";
       if (fin.provider_id && fin.provider_name && fin.provider_id !== fin.provider_name)
         meta += " (<code>" + esc(fin.provider_id) + "</code>)";
       if (fin.finish_reason && fin.finish_reason !== "stop" && fin.finish_reason !== "STOP")
-        meta += " · <b>fin: " + esc(fin.finish_reason) + "</b> (respuesta cortada)";
-      if (fin.fallback_used) meta += " · <b>sustituido</b> (se pidió " +
-        esc($("#modelo").value) + " y contestó otro)";
+        meta += " · <b>finish: " + esc(fin.finish_reason) + "</b> (response truncated)";
+      if (fin.fallback_used) meta += " · <b>substituted</b> (asked for " +
+        esc($("#modelo").value) + ", another one answered)";
       if (fin.tokens) meta += " · " + fin.tokens + " tokens";
       if (fin.latency_ms) meta += " · " + Math.round(fin.latency_ms) + " ms";
-      meta += '<details><summary>traza de proveedores</summary><pre>' +
+      meta += '<details><summary>provider trace</summary><pre>' +
         esc((fin.provider_trace || []).join("\n")) + '</pre></details>';
       const m = state.hilo.find(x => x.id === idBurbuja);
       if (m) m.meta = meta;
@@ -385,7 +494,7 @@ async function enviarConReintento(prompt, modelo){
       return;
     }catch(e){
       if (e && e.name === "AbortError"){
-        actualiza(idBurbuja, "cancelado");
+        actualiza(idBurbuja, "canceled");
         const m = state.hilo.find(x => x.id === idBurbuja);
         if (m) m.error = true;
         pintarHilo();
@@ -393,7 +502,7 @@ async function enviarConReintento(prompt, modelo){
       }
       intento++;
       if (intento >= MAX){
-        actualiza(idBurbuja, "ERROR: sin respuesta (" + (e.message || e) + ")");
+        actualiza(idBurbuja, "ERROR: no response (" + (e.message || e) + ")");
         const m = state.hilo.find(x => x.id === idBurbuja);
         if (m) m.error = true;
         pintarHilo();
@@ -401,8 +510,8 @@ async function enviarConReintento(prompt, modelo){
       }
       const espera = Math.min(8000, 1000 * Math.pow(2, intento - 1));
       const aviso = anade("sistema",
-        "Se cortó la conexión (" + (e.message || e) + "). Reintento " +
-        intento + "/" + MAX + " en " + Math.round(espera / 1000) + " s.");
+        "The connection was cut (" + (e.message || e) + "). Retry " +
+        intento + "/" + MAX + " in " + Math.round(espera / 1000) + " s.");
       void aviso;
       await sleep(espera);
       const m = state.hilo.find(x => x.id === idBurbuja);
@@ -461,7 +570,371 @@ $("#prompt").addEventListener("input", (ev) => {
   if (state.token && state.token.length >= 16){ /* vale */ }
   else if (state.apiKey){ await recuperarToken(); }
   await Promise.all([ cargarModelos(), refrescarEstado() ]);
+  // (f) La instrumentación también se refresca sola (pero sólo si no hay una
+  // acción en curso, y sólo repintando si el estado ha cambiado).
+  await instCargar();
+  conectarEventos();
   setInterval(refrescarEstado, 15000);
+  setInterval(function(){ if (!instOcupado) instCargar(); }, 15000);
+})();
+
+/* ── (f) INSTRUMENTACIÓN: piezas, modos y ajustes ──────────────────────────
+   MEASURED (2026-12-01): esta página tenía 8 botones "todo o nada" (HOOK:
+   estado/aplicar/aplicar_gate/restaurar; MITM: estado/activar/capturar/
+   desactivar) y el "restaurar" NO tocaba la política (la config) ⇒ el ciclo
+   automático volvía a aplicar lo que el jefe acababa de apagar ⇒ "no se
+   desactiva bien".
+
+   Ahora el control es POR PIEZA contra `POST /api/v2/instrumentacion`:
+     accion=pieza  {pieza, activar, puerto, confirmar} → persiste la POLÍTICA
+     accion=modo   {modo, puerto, confirmar}           → paquete de valores
+     accion=config {config:{…}}                        → ajustes finos
+   y el estado (POLÍTICA + ESTADO REAL) con `GET /api/v2/instrumentacion`.
+
+   Las acciones que NO son un interruptor (estado del hook, gate, capturar el
+   MITM) se quedan contra sus endpoints de siempre: `/api/v2/antigravity/hook`
+   y `/api/v2/antigravity/mitm`.  El 401 se recupera con `recuperarToken()`
+   (el token pudo caducar con un reinicio del daemon) y, si tampoco, se dice
+   en vez de callar.
+   ────────────────────────────────────────────────────────────────────────── */
+let instEstado = null;     // el último GET /api/v2/instrumentacion
+let instFirma = "";        // para no repintar si nada ha cambiado
+let instOcupado = false;   // hay una acción en curso
+async function instrumentacionFetch(ruta, cuerpo){
+  const r = await fetch(ruta, {
+    method: cuerpo ? "POST" : "GET",
+    headers: cabeceras(),
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined
+  });
+  if (r.status === 401 && await recuperarToken()){
+    return instrumentacionFetch(ruta, cuerpo);
+  }
+  const d = await r.json().catch(() => ({ ok:false, error:"response is not JSON" }));
+  if (r.status === 401 || (d && d.ok === false)){
+    throw new Error((d && d.error) ? d.error : ("HTTP " + r.status));
+  }
+  return d;
+}
+
+function instrumentacionPinta(d){
+  const pre = $("#inst-salida");
+  if (!pre) return;
+  const lineas = [];
+  // Forma del HOOK: {endpoint:{parcheado,url_en_disco,...}, gate:{...}}
+  if (d && d.endpoint){
+    lineas.push("LS patched: " + (d.endpoint.parcheado ? "YES" : "no"));
+    if (d.endpoint.url_en_disco) lineas.push("URL in the binary: " + d.endpoint.url_en_disco);
+    if (d.endpoint.puertos_con_listener)
+      lineas.push("ports with a listener: " + JSON.stringify(d.endpoint.puertos_con_listener));
+    if (d.gate) lineas.push("GUI gate: " + (d.gate.parcheado ? "patched" : "not patched"));
+  }
+  // Forma del MITM: {original, servida, montaje:{montado}, ultima_captura}
+  if (d && d.original) lineas.push("DB original: " + d.original.ruta + " (" + d.original.bytes + " B)");
+  if (d && d.servida) lineas.push("DB served:  " + d.servida.ruta + " (" + d.servida.bytes + " B)");
+  if (d && d.montaje && d.montaje.montado !== undefined)
+    lineas.push("MITM mounted: " + (d.montaje.montado ? "YES" : "no"));
+  const cap = (d && d.ultima_captura) ? d.ultima_captura : null;
+  if (cap) lineas.push("last capture: " + cap.filas + " rows, " + cap.huerfanos + " orphans");
+  if (d && d.efecto) lineas.push(d.efecto);
+  if (d && d.error) lineas.push("ERROR: " + d.error);
+  pre.textContent = lineas.length ? lineas.join("\n") : JSON.stringify(d, null, 2).slice(0, 1200);
+}
+
+/* ── El panel granular ─────────────────────────────────────────────────── */
+
+/** La firma del estado: si no cambia, NO se repinta (optimización). */
+function instFirmaDe(d){
+  const ps = (d && Array.isArray(d.piezas)) ? d.piezas : [];
+  return ps.map(function(p){
+    return [p.pieza, p.politica ? 1 : 0, p.estado].join(":");
+  }).join("|");
+}
+
+/** El estado real, en palabras. */
+function instEtiqueta(est){
+  if (est === "aplicado") return "applied";
+  if (est === "sin_aplicar") return "not applied";
+  if (est === "omitido") return "off";
+  if (est === "se_aplica_en_el_ciclo") return "in the cycle";
+  if (est === "fallo") return "failed";
+  return est || "—";
+}
+
+/** Los interruptores: uno por pieza. El interruptor = la POLÍTICA. */
+function instPintarPiezas(d){
+  const c = $("#instPiezas");
+  if (!c) return;
+  const ps = (d && Array.isArray(d.piezas)) ? d.piezas : [];
+  if (!ps.length){
+    c.innerHTML = '<span class="d">This daemon does not yet say what can be activated ' +
+      "(old build? reinstall the binary).</span>";
+    return;
+  }
+  c.innerHTML = ps.map(function(p){
+    const est = p.estado || "";
+    return '<div class="pieza">' +
+      '<input type="checkbox" class="toggle" data-pieza="' + esc(p.pieza) + '"' +
+        (p.politica ? " checked" : "") + ' title="' +
+        (p.politica ? "disable" : "enable") + ' this piece">' +
+      '<div class="grow"><div class="t">' + esc(p.titulo || p.pieza) + "</div>" +
+      '<div class="d">' + esc(p.que || "") + "</div></div>" +
+      '<span class="st ' + esc(est) + '">' + esc(instEtiqueta(est)) + "</span>" +
+    "</div>";
+  }).join("");
+  c.querySelectorAll("input.toggle").forEach(function(el){
+    el.addEventListener("change", function(){
+      instConmutar(el.getAttribute("data-pieza"), el.checked);
+    });
+  });
+}
+
+/** Los MODOS (los "datos por defecto"). */
+function instPintarModos(d){
+  const c = $("#instModos");
+  if (!c) return;
+  const ms = (d && Array.isArray(d.modos)) ? d.modos : [];
+  if (!ms.length){ c.innerHTML = ""; return; }
+  c.innerHTML = ms.map(function(m){
+    return '<button type="button" class="ghost" data-modo="' + esc(m.id) + '" title="' +
+      esc(m.que || "") + '">' + esc(m.titulo || m.id) + "</button>";
+  }).join("");
+  c.querySelectorAll("[data-modo]").forEach(function(el){
+    el.addEventListener("click", function(){
+      instModo(el.getAttribute("data-modo"));
+    });
+  });
+}
+
+/** Los ajustes finos. */
+function instPintarKnobs(d){
+  const k = (d && d.knobs) ? d.knobs : {};
+  const set = function(id, valor){
+    const el = document.getElementById(id);
+    if (el) el.value = valor;
+  };
+  const chk = function(id, valor){
+    const el = document.getElementById(id);
+    if (el) el.checked = !!valor;
+  };
+  set("instModoSo", k.modo_so || "falso");
+  set("instIntervalo", String(k.intervalo_s || 60));
+  set("instOcultar", (k.ocultar || []).join(", "));
+  set("instReescribir", (k.reescribir || []).map(function(r){
+    return (r.clave || "") + "=" + (r.valor || "");
+  }).join("\n"));
+  chk("instReiniciarApp", k.reiniciar_app);
+  chk("instRelanzarLs", k.relanzar_ls);
+  chk("instAutomatica", k.automatica);
+}
+
+/** El puerto que el daemon escucha de verdad. */
+function instPuerto(){
+  const el = document.getElementById("instHookPuerto");
+  return parseInt((el && el.value) || "9090", 10) || 9090;
+}
+
+/* ── (f) EVENTOS EN VIVO (SSE) ────────────────────────────────────────────
+   MEASURED (2026-12-01): el panel se enteraba de los cambios por sondeo, así
+   que cuando el ciclo automático volvía a aplicar una pieza apagada, la
+   pantalla seguía diciendo lo viejo.  Con SSE el daemon lo empuja y el panel
+   se repinta al instante.
+   ────────────────────────────────────────────────────────────────────────── */
+let esEventos = null;
+
+/**
+ * Suscripción al stream de eventos (SSE) CON `fetch()`.
+ *
+ * MEASURED (2026-12-01): `EventSource` no puede mandar cabeceras y esta API
+ * exige el token de sesión ⇒ con `EventSource` el stream moría con 403.
+ * Con `fetch()` + lector de flujo se mandan las cabeceras de verdad.
+ */
+function conectarEventos(){
+  if (esEventos || typeof fetch === "undefined") return;
+  const ctrl = new AbortController();
+  esEventos = ctrl;
+  (async function(){
+    for(;;){
+      try{
+        const r = await fetch("/api/v2/eventos", {
+          headers: cabeceras(), signal: ctrl.signal, cache: "no-store"
+        });
+        if (r.status === 401 && await recuperarToken()) continue;
+        if (!r.ok || !r.body) return;
+        const lector = r.body.getReader();
+        const dec = new TextDecoder("utf-8");
+        let buf = "";
+        for(;;){
+          const paso = await lector.read();
+          if (paso.done) break;
+          buf += dec.decode(paso.value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n\n")) >= 0){
+            const crudo = buf.slice(0, i);
+            buf = buf.slice(i + 2);
+            eventoSse(crudo);
+          }
+        }
+      }catch(e){
+        if (e && e.name === "AbortError") return;
+      }
+      await new Promise(function(r){ setTimeout(r, 3000); });
+    }
+  })();
+}
+
+/** Traduce un marco SSE y lo aplica. */
+function eventoSse(crudo){
+  let evento = "message", datos = "";
+  for (const l of crudo.split("\n")){
+    if (l.startsWith("event:")) evento = l.slice(6).trim();
+    else if (l.startsWith("data:")) datos += l.slice(5).trim();
+  }
+  if (!datos) return;
+  let d = null;
+  try { d = JSON.parse(datos); } catch(e){ return; }
+  if (evento !== "estado" || !d.piezas) return;
+  const f = instFirmaDe(d);
+  // Sólo si ha cambiado de verdad (no se repinta por el sake de repintar).
+  if (f !== instFirma){
+    instFirma = f;
+    instPintarPiezas(d);
+    instPintarModos(d);
+    instPintarKnobs(d);
+  }
+}
+
+/** Lee el estado (POLÍTICA + ESTADO REAL) y lo pinta. */
+async function instCargar(){
+  try{
+    const d = await instrumentacionFetch("/api/v2/instrumentacion", null);
+    instEstado = d;
+    const f = instFirmaDe(d);
+    // MEASURED (2026-12-01): repintar cada 15 s movía los interruptores
+    // mientras el jefe iba a pulsarlos ⇒ ahora sólo se repinta si ha cambiado.
+    if (f !== instFirma){
+      instFirma = f;
+      instPintarPiezas(d);
+    }
+    instPintarModos(d);
+    instPintarKnobs(d);
+  }catch(e){
+    instEstado = null;
+    const c = $("#instPiezas");
+    if (c && !c.textContent.trim())
+      c.innerHTML = '<span class="d">Could not read the instrumentation: ' +
+        esc(String(e)) + "</span>";
+  }
+}
+
+/** Activa o desactiva UNA pieza (y guarda la política). */
+async function instConmutar(pieza, activar){
+  instOcupado = true;
+  const pre = $("#inst-salida");
+  if (pre) pre.textContent = "Applying «" + pieza + "»…";
+  try{
+    const d = await instrumentacionFetch("/api/v2/instrumentacion", {
+      accion: "pieza", pieza: pieza, activar: activar,
+      puerto: instPuerto(), confirmar: true
+    });
+    if (pre) pre.textContent = JSON.stringify(d.detalle || d, null, 2).slice(0, 1200);
+  }catch(e){
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }finally{
+    instOcupado = false;
+    await instCargar();
+  }
+}
+
+/** Aplica un MODO (paquete de valores por defecto). */
+async function instModo(modo){
+  instOcupado = true;
+  const pre = $("#inst-salida");
+  if (pre) pre.textContent = "Applying the mode «" + modo + "»…";
+  try{
+    const d = await instrumentacionFetch("/api/v2/instrumentacion", {
+      accion: "modo", modo: modo, puerto: instPuerto(), confirmar: true
+    });
+    if (pre) pre.textContent = JSON.stringify(d.detalle || d, null, 2).slice(0, 1200);
+  }catch(e){
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }finally{
+    instOcupado = false;
+    await instCargar();
+  }
+}
+
+/** Guarda los ajustes finos. */
+async function instGuardarKnobs(){
+  const g = function(id){ const e = document.getElementById(id); return e ? e.value : ""; };
+  const c = function(id){ const e = document.getElementById(id); return e ? e.checked : false; };
+  const ocultar = g("instOcultar").split(",").map(function(s){ return s.trim(); })
+    .filter(function(s){ return s.length > 0; });
+  const reescribir = g("instReescribir").split("\n").map(function(l){
+    const i = l.indexOf("=");
+    if (i < 0) return null;
+    return { clave: l.slice(0, i).trim(), valor: l.slice(i + 1).trim() };
+  }).filter(Boolean);
+  const pre = $("#inst-salida");
+  try{
+    const d = await instrumentacionFetch("/api/v2/instrumentacion", {
+      accion: "config",
+      config: {
+        modo_so: g("instModoSo"),
+        intervalo_s: parseInt(g("instIntervalo"), 10) || 60,
+        ocultar: ocultar,
+        reescribir: reescribir,
+        reiniciar_app: c("instReiniciarApp"),
+        relanzar_ls: c("instRelanzarLs"),
+        automatica: c("instAutomatica")
+      }
+    });
+    if (pre) pre.textContent = (d && d.motivo) ? d.motivo
+      : JSON.stringify(d, null, 2).slice(0, 1200);
+  }catch(e){
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }
+  await instCargar();
+}
+
+async function instHook(accion){
+  try{
+    const d = await instrumentacionFetch("/api/v2/antigravity/hook", {
+      accion: accion,
+      puerto: instPuerto(),
+      confirmar: true
+    });
+    instrumentacionPinta(d);
+  }catch(e){
+    const pre = $("#inst-salida");
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }
+}
+
+async function instMitm(accion){
+  try{
+    const d = await instrumentacionFetch("/api/v2/antigravity/mitm", { accion: accion });
+    instrumentacionPinta(d);
+  }catch(e){
+    const pre = $("#inst-salida");
+    if (pre) pre.textContent = "ERROR: " + String(e);
+  }
+}
+
+(function(){
+  const enlace = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", fn);
+  };
+  // MEASURED (2026-12-01): "Activar hook", "Desactivar (restaurar)",
+  // "Activar MITM" y "Desactivar MITM" YA NO están: los sustituyen los
+  // interruptores POR PIEZA (que además guardan la política ⇒ el ciclo
+  // automático respeta lo que el jefe apagó).  Aquí sólo quedan las acciones
+  // que no son un interruptor.
+  enlace("instHookEstado",   () => instHook("estado"));
+  enlace("instHookGate",     () => instHook("aplicar_gate"));
+  enlace("instMitmEstado",   () => instMitm("estado"));
+  enlace("instMitmCapturar", () => instMitm("capturar"));
+  enlace("instGuardarKnobs", () => instGuardarKnobs());
 })();
 </script>
 </body>

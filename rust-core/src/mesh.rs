@@ -46,8 +46,6 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-#[cfg(unix)]
-use std::os::unix::io::AsRawFd;
 
 // ---------------------------------------------------------------------------
 // Constantes
@@ -189,12 +187,7 @@ pub struct InstanceInfo {
 /// distinto entre máquinas (MAC distinta), que es justo lo que hace falta
 /// para que el móvil y el PC no colisionen.
 pub fn instance_id() -> String {
-    let material = format!(
-        "{}|{}|{}",
-        hostname(),
-        mac_addr(),
-        boot_id()
-    );
+    let material = format!("{}|{}|{}", hostname(), mac_addr(), boot_id());
     let digest = Sha256::digest(material.as_bytes());
     let mut out = String::with_capacity(32);
     for byte in digest.iter().take(16) {
@@ -371,7 +364,11 @@ pub fn load_local_instance(caps: Vec<String>) -> InstanceInfo {
     let master = is_master();
     InstanceInfo {
         id: instance_id(),
-        role: if master { "master".into() } else { "worker".into() },
+        role: if master {
+            "master".into()
+        } else {
+            "worker".into()
+        },
         hostname: hostname(),
         platform: platform_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
@@ -386,7 +383,7 @@ pub fn load_local_instance(caps: Vec<String>) -> InstanceInfo {
 
 /// **Despliega el bus de coordinación** en el estado local.
 ///
-/// MEDIDO (2026-11-23): `Mesh::attach` no lo llamaba NADIE, así que el
+/// MEASURED (2026-11-23): `Mesh::attach` no lo llamaba NADIE, así que el
 /// fichero `mesh_board.json` no se creaba nunca y la UI decía, en todas las
 /// instancias, "Bus de coordinación no desplegado" ⇒ el enjambre no existia
 /// aunque el código del bus estuviera entero.
@@ -406,7 +403,7 @@ pub fn desplegar_bus(state_dir: &str) -> Result<Value, String> {
     me.last_seen = now_iso();
     me.load = current_load();
     let _ = save_instance(&inst_path, &me);
-    let mut mesh = Mesh::attach(&board.to_string_lossy(), me.clone())?;
+    let mesh = Mesh::attach(&board.to_string_lossy(), me.clone())?;
     let snap = mesh.snapshot();
     Ok(json!({
         "ok": true,
@@ -441,7 +438,11 @@ pub fn set_master(state_dir: &str, master: bool) -> Result<(), String> {
     let path = instance_path(state_dir);
     let mut inst = load_instance(&path).unwrap_or_else(|| load_local_instance(Vec::new()));
     inst.master = master;
-    inst.role = if master { "master".into() } else { "worker".into() };
+    inst.role = if master {
+        "master".into()
+    } else {
+        "worker".into()
+    };
     inst.priority = if master { 100 } else { 50 };
     save_instance(&path, &inst)
 }
@@ -454,7 +455,8 @@ fn load_instance(path: &Path) -> Option<InstanceInfo> {
 
 /// Guarda el `instance.json`.
 fn save_instance(path: &Path, inst: &InstanceInfo) -> Result<(), String> {
-    let data = serde_json::to_string_pretty(inst).map_err(|e| format!("serialize instance: {}", e))?;
+    let data =
+        serde_json::to_string_pretty(inst).map_err(|e| format!("serialize instance: {}", e))?;
     write_atomic(path, data.as_bytes())
 }
 
@@ -602,14 +604,19 @@ impl Mesh {
             me.id = instance_id();
         }
         me.master = me.master || master_for_dir(state_dir);
-        me.role = if me.master { "master".into() } else { "worker".into() };
+        me.role = if me.master {
+            "master".into()
+        } else {
+            "worker".into()
+        };
         me.last_seen = now_iso();
         me.load = current_load();
         save_instance(&inst_path, &me)?;
 
         let board = board_path(state_dir);
         if let Some(parent) = board.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("create {}: {}", parent.display(), e))?;
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("create {}: {}", parent.display(), e))?;
         }
         let board_str = board.to_string_lossy().to_string();
         Self::attach_with_identity(&board_str, me)
@@ -866,7 +873,9 @@ impl Mesh {
         // Poda de peers rancios (más de N segundos sin señal).
         let cutoff = iso_from_epoch(unix_now() - stale_peer_secs());
         let before = board.peers.len();
-        board.peers.retain(|p| p.id == me.id || p.last_seen >= cutoff);
+        board
+            .peers
+            .retain(|p| p.id == me.id || p.last_seen >= cutoff);
         let pruned = before - board.peers.len();
 
         let res = self.commit(&mut board);
@@ -1024,7 +1033,10 @@ impl Mesh {
         for a in &agents {
             total += 1;
             *by_status.entry(a.status.clone()).or_insert(0) += 1;
-            let secs = match (iso_to_epoch(&a.started_at), a.finished_at.as_deref().and_then(iso_to_epoch)) {
+            let secs = match (
+                iso_to_epoch(&a.started_at),
+                a.finished_at.as_deref().and_then(iso_to_epoch),
+            ) {
                 (Some(s), Some(e)) if e >= s => (e - s) as u64,
                 _ => 0,
             };
@@ -1115,7 +1127,9 @@ impl Mesh {
         let agents = self.agents();
         let mut notes: Vec<String> = Vec::new();
         if agents.is_empty() {
-            notes.push("Sin datos de agentes todavía: registra actividad con record_agent()".to_string());
+            notes.push(
+                "Sin datos de agentes todavía: registra actividad con record_agent()".to_string(),
+            );
             return notes;
         }
 
@@ -1192,14 +1206,15 @@ impl Mesh {
         }
 
         // Tipo de tarea más lento.
-        if let Some((kind, (secs, n))) = kind_secs
-            .iter()
-            .filter(|(_, (_, n))| *n > 0)
-            .max_by(|a, b| {
-                let ma = a.1 .0 as f64 / a.1 .1 as f64;
-                let mb = b.1 .0 as f64 / b.1 .1 as f64;
-                ma.partial_cmp(&mb).unwrap_or(std::cmp::Ordering::Equal)
-            })
+        if let Some((kind, (secs, n))) =
+            kind_secs
+                .iter()
+                .filter(|(_, (_, n))| *n > 0)
+                .max_by(|a, b| {
+                    let ma = a.1 .0 as f64 / a.1 .1 as f64;
+                    let mb = b.1 .0 as f64 / b.1 .1 as f64;
+                    ma.partial_cmp(&mb).unwrap_or(std::cmp::Ordering::Equal)
+                })
         {
             let avg = (*secs as f64 / *n as f64 * 10.0).round() / 10.0;
             notes.push(format!(
@@ -1402,10 +1417,7 @@ pub fn check_migration(me: &mut Mesh, remote: &ReleaseInfo) -> Result<MigrationP
 pub fn migrate_board(raw: &str) -> Result<String, String> {
     let parsed: Value =
         serde_json::from_str(raw).map_err(|e| format!("invalid board json: {}", e))?;
-    let schema = parsed
-        .get("schema")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(1) as u32;
+    let schema = parsed.get("schema").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
     if schema > BOARD_SCHEMA {
         return Err(format!(
             "board schema {} is newer than supported schema {}",
@@ -1526,7 +1538,11 @@ pub fn git_safe_paths() -> Vec<String> {
 
 /// Rutas seguras de una instancia concreta.
 pub fn git_safe_paths_for(id: &str) -> Vec<String> {
-    let id = if id.trim().is_empty() { "unknown" } else { id.trim() };
+    let id = if id.trim().is_empty() {
+        "unknown"
+    } else {
+        id.trim()
+    };
     vec![
         format!("instances/{}/", id),
         format!("state/{}/", id),
@@ -1568,7 +1584,11 @@ fn stale_peer_secs() -> i64 {
 
 /// Calcula el `lease_until` a partir de la duración de la tarea.
 fn lease_deadline(lease_secs: i64) -> String {
-    let secs = if lease_secs > 0 { lease_secs } else { DEFAULT_LEASE_SECS };
+    let secs = if lease_secs > 0 {
+        lease_secs
+    } else {
+        DEFAULT_LEASE_SECS
+    };
     iso_from_epoch(unix_now() + secs)
 }
 
@@ -1750,11 +1770,12 @@ impl BoardLock {
             {
                 Ok(file) => {
                     #[cfg(unix)]
-                    unsafe {
+                    {
                         // `flock` sobre el fichero recién creado: refuerza el
                         // `O_EXCL` (evita el robo del lock si el fichero se
-                        // borra por error y otro lo recrea).
-                        libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB);
+                        // borra por error y otro lo recrea).  La llamada la
+                        // hace la frontera común del crate (`crate::sys`).
+                        let _ = crate::sys::bloquear_exclusivo_no_bloqueante(&file);
                     }
                     return Ok(BoardLock {
                         path: lock_path,
@@ -1790,9 +1811,7 @@ impl Drop for BoardLock {
     fn drop(&mut self) {
         #[cfg(unix)]
         if let Some(f) = &self.file {
-            unsafe {
-                libc::flock(f.as_raw_fd(), libc::LOCK_UN);
-            }
+            crate::sys::desbloquear(f);
         }
         self.file = None;
         let _ = fs::remove_file(&self.path);
@@ -1811,7 +1830,8 @@ fn clock_skew_tolerance(now: &str) -> String {
 }
 
 /// Antigüedad de un fichero en segundos.
-fn file_age_secs(path: &Path) -> Option<i64> {    let meta = fs::metadata(path).ok()?;
+fn file_age_secs(path: &Path) -> Option<i64> {
+    let meta = fs::metadata(path).ok()?;
     let modified = meta.modified().ok()?;
     let dur = SystemTime::now().duration_since(modified).ok()?;
     Some(dur.as_secs() as i64)
@@ -1823,12 +1843,14 @@ fn break_stale_lock(path: &Path) -> bool {
     {
         match OpenOptions::new().read(true).write(true).open(path) {
             Ok(f) => {
-                let rc = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
-                if rc == 0 {
-                    unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_UN) };
-                    true
-                } else {
-                    false
+                // La frontera común decide si el lock está libre; si lo
+                // está, se toma y se suelta enseguida (probando el candado).
+                match crate::sys::bloquear_exclusivo_no_bloqueante(&f) {
+                    Ok(true) => {
+                        crate::sys::desbloquear(&f);
+                        true
+                    }
+                    _ => false,
                 }
             }
             Err(_) => false,
@@ -1855,12 +1877,8 @@ mod tests {
     /// Directorio temporal único por test.
     fn tmp_dir(tag: &str) -> PathBuf {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!(
-            "md-mesh-{}-{}-{}",
-            tag,
-            std::process::id(),
-            n
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("md-mesh-{}-{}-{}", tag, std::process::id(), n));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("tmp dir");
         dir
@@ -1870,7 +1888,11 @@ mod tests {
     fn inst(id: &str, master: bool, priority: i32, caps: &[&str]) -> InstanceInfo {
         InstanceInfo {
             id: id.to_string(),
-            role: if master { "master".into() } else { "worker".into() },
+            role: if master {
+                "master".into()
+            } else {
+                "worker".into()
+            },
             hostname: format!("host-{}", id),
             platform: "linux-x86_64".into(),
             version: env!("CARGO_PKG_VERSION").into(),
@@ -1923,9 +1945,15 @@ mod tests {
 
         // El de menor prioridad se aplaza...
         let err = low.claim("t-2", "x").unwrap_err();
-        assert!(err.contains("deferred"), "se esperaba aplazamiento: {}", err);
+        assert!(
+            err.contains("deferred"),
+            "se esperaba aplazamiento: {}",
+            err
+        );
         // ...y el de mayor prioridad entra.
-        let claim = high.claim("t-2", "x").expect("el de mayor prioridad reclama");
+        let claim = high
+            .claim("t-2", "x")
+            .expect("el de mayor prioridad reclama");
         assert_eq!(claim.owner, "high");
     }
 
@@ -1975,7 +2003,8 @@ mod tests {
         let mut b = Mesh::attach(&board, inst("inst-b", true, 90, &["reverse", "npu"])).unwrap();
 
         // B publica y reclama: A no debe perder ese claim al mergear.
-        b.publish(&MeshTask::new("t-4", "tarea", "reverse")).unwrap();
+        b.publish(&MeshTask::new("t-4", "tarea", "reverse"))
+            .unwrap();
         b.claim("t-4", "reverse").unwrap();
         let claim_before = b.claims.clone();
 
@@ -2111,10 +2140,28 @@ mod tests {
         });
 
         let notes = m.learning_notes();
-        assert!(notes.iter().any(|n| n.contains("firma") && n.contains("dominante")), "{:?}", notes);
-        assert!(notes.iter().any(|n| n.contains("agente-roto")), "{:?}", notes);
-        assert!(notes.iter().any(|n| n.contains("agente-bueno")), "{:?}", notes);
-        assert!(notes.iter().any(|n| n.contains("Recomendación")), "{:?}", notes);
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.contains("firma") && n.contains("dominante")),
+            "{:?}",
+            notes
+        );
+        assert!(
+            notes.iter().any(|n| n.contains("agente-roto")),
+            "{:?}",
+            notes
+        );
+        assert!(
+            notes.iter().any(|n| n.contains("agente-bueno")),
+            "{:?}",
+            notes
+        );
+        assert!(
+            notes.iter().any(|n| n.contains("Recomendación")),
+            "{:?}",
+            notes
+        );
 
         let stats = m.agent_stats();
         assert_eq!(stats["total"], 4);
@@ -2143,7 +2190,10 @@ mod tests {
             "el peer rancio debe podarse: {:?}",
             a.peers
         );
-        assert!(a.peers.iter().all(|p| p.id != "inst-a"), "uno no es su propio peer");
+        assert!(
+            a.peers.iter().all(|p| p.id != "inst-a"),
+            "uno no es su propio peer"
+        );
     }
 
     // (h) El snapshot es JSON válido y serializable.
@@ -2217,7 +2267,8 @@ mod tests {
         let dir = tmp_dir("cap");
         let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["firma"])).unwrap();
-        a.publish(&MeshTask::new("t-10", "firmar", "firma")).unwrap();
+        a.publish(&MeshTask::new("t-10", "firmar", "firma"))
+            .unwrap();
         let err = a.claim("t-10", "reverse").unwrap_err();
         assert!(err.contains("capability"), "{}", err);
     }
@@ -2240,7 +2291,11 @@ mod tests {
                 m.claim("t-11", "x").is_ok()
             }));
         }
-        let winners = handles.into_iter().map(|h| h.join().unwrap()).filter(|ok| *ok).count();
+        let winners = handles
+            .into_iter()
+            .map(|h| h.join().unwrap())
+            .filter(|ok| *ok)
+            .count();
         assert_eq!(winners, 1, "sólo una instancia puede ganar el claim");
         let data = read_board(Path::new(board.as_str())).unwrap();
         assert_eq!(data.claims.len(), 1);
@@ -2352,6 +2407,9 @@ mod tests {
         a.me.last_seen = "2000-01-01T00:00:00Z".into();
         a.heartbeat().unwrap();
         assert!(a.me.last_seen.as_str() > "2020-01-01T00:00:00Z");
-        assert!(a.me.master, "la maestra sigue siendo maestra tras el latido");
+        assert!(
+            a.me.master,
+            "la maestra sigue siendo maestra tras el latido"
+        );
     }
 }

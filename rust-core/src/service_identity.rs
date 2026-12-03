@@ -34,7 +34,8 @@ pub struct Identity {
 
 const UA_CHROME_ANDROID: &str = "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 const UA_CHROME_DESKTOP: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-const UA_CHATGPT_APP: &str = "ChatGPT/1.2025.168 (Android 14; SM-G998B; Build_UP1A.231005.007;) okhttp/4.12.0";
+const UA_CHATGPT_APP: &str =
+    "ChatGPT/1.2025.168 (Android 14; SM-G998B; Build_UP1A.231005.007;) okhttp/4.12.0";
 const UA_CLAUDE_APP: &str = "Claude/1.2509.1 (Android 14; SM-G998B)";
 const UA_DEEPSEEK_APP: &str = "DeepSeek/1.0 (Android 14; SM-G998B)";
 const UA_KIMI_APP: &str = "Kimi/1.0 (Android 14; SM-G998B)";
@@ -238,7 +239,13 @@ pub fn list() -> Value {
 /// Se usa `curl` del dispositivo en lugar de un cliente HTTP de Rust porque la
 /// huella TLS de Cloudflare distingue navegadores reales del resto: con el
 /// cliente de Rust la API responde 401 aunque la cookie sea correcta.
-pub fn curl_command(url: &str, ident: &Identity, cookie: &str, bearer: &str, extra: &[(String, String)]) -> String {
+pub fn curl_command(
+    url: &str,
+    ident: &Identity,
+    cookie: &str,
+    bearer: &str,
+    extra: &[(String, String)],
+) -> String {
     let mut cmd = String::from("/data/data/com.termux/files/usr/bin/curl -s --compressed -m 45");
     cmd.push_str(&format!(
         " -A {}",
@@ -284,12 +291,21 @@ pub fn curl_command(url: &str, ident: &Identity, cookie: &str, bearer: &str, ext
             crate::android::sh_quote(&format!("Authorization: Bearer {}", bearer))
         ));
     }
-    cmd.push_str(&format!(" -w '\\n__MD_HTTP__%{{http_code}}' {}", crate::android::sh_quote(url)));
+    cmd.push_str(&format!(
+        " -w '\\n__MD_HTTP__%{{http_code}}' {}",
+        crate::android::sh_quote(url)
+    ));
     cmd
 }
 
 /// Petición HTTP con perfil. Devuelve (status, cuerpo).
-pub fn request(url: &str, ident: &Identity, cookie: &str, bearer: &str, extra: &[(String, String)]) -> (u16, String) {
+pub fn request(
+    url: &str,
+    ident: &Identity,
+    cookie: &str,
+    bearer: &str,
+    extra: &[(String, String)],
+) -> (u16, String) {
     let cmd = curl_command(url, ident, cookie, bearer, extra);
     let r = crate::android::root_exec(&cmd, 60_000, 8 * 1024 * 1024);
     if r.timed_out {
@@ -376,7 +392,10 @@ pub fn extract_links(html: &str) -> Vec<String> {
                 let rest2 = &after[1..];
                 if let Some(ce) = rest2.find(quote) {
                     let href = rest2[..ce].trim().to_string();
-                    if !href.is_empty() && !href.starts_with('#') && !href.starts_with("javascript:") {
+                    if !href.is_empty()
+                        && !href.starts_with('#')
+                        && !href.starts_with("javascript:")
+                    {
                         if !out.contains(&href) {
                             out.push(href);
                         }
@@ -428,7 +447,10 @@ pub fn strip_html(html: &str) -> String {
                 in_tag = false;
             } else {
                 // fin de script/style
-                let prev: String = bytes[i.saturating_sub(8)..i].iter().collect::<String>().to_lowercase();
+                let prev: String = bytes[i.saturating_sub(8)..i]
+                    .iter()
+                    .collect::<String>()
+                    .to_lowercase();
                 if prev.ends_with("</script") || prev.ends_with("</style") {
                     skip_depth = skip_depth.saturating_sub(1);
                 }
@@ -475,7 +497,12 @@ pub fn host_of(url: &str) -> Option<String> {
 
 /// ¿`robots.txt` prohíbe esta ruta? (implementación mínima y conservadora)
 pub fn robots_forbids(robots: &str, url: &str) -> bool {
-    let path = url.split("://").nth(1).and_then(|r| r.split_once('/')).map(|(_, p)| format!("/{}", p)).unwrap_or_else(|| "/".into());
+    let path = url
+        .split("://")
+        .nth(1)
+        .and_then(|r| r.split_once('/'))
+        .map(|(_, p)| format!("/{}", p))
+        .unwrap_or_else(|| "/".into());
     let mut applies = false;
     let mut disallow: Vec<String> = vec![];
     let mut allow: Vec<String> = vec![];
@@ -581,8 +608,14 @@ mod tests {
 
     #[test]
     fn extrae_el_host() {
-        assert_eq!(host_of("https://chatgpt.com/backend-api/x").as_deref(), Some("chatgpt.com"));
-        assert_eq!(host_of("https://user:pw@x.test/p").as_deref(), Some("x.test"));
+        assert_eq!(
+            host_of("https://chatgpt.com/backend-api/x").as_deref(),
+            Some("chatgpt.com")
+        );
+        assert_eq!(
+            host_of("https://user:pw@x.test/p").as_deref(),
+            Some("x.test")
+        );
         assert_eq!(host_of("no-es-url"), None);
     }
 

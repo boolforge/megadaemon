@@ -91,7 +91,9 @@ pub fn read_power_state() -> PowerState {
             Some("Not charging") => {}
             _ => {}
         }
-        if let Some(c) = read_trim(&format!("{}/capacity", base)).and_then(|s| s.parse::<i64>().ok()) {
+        if let Some(c) =
+            read_trim(&format!("{}/capacity", base)).and_then(|s| s.parse::<i64>().ok())
+        {
             st.capacity_pct = Some(c.clamp(0, 100) as u8);
         }
         // temp va en deci-grados C en la mayoría de kernels Android
@@ -303,7 +305,12 @@ mod tests {
         let raw = t1.elapsed();
         assert!(cached <= raw, "cache={:?} raw={:?}", cached, raw);
         if raw > std::time::Duration::from_millis(1) {
-            assert!(cached * 10 < raw, "esperado >=10x: cache={:?} raw={:?}", cached, raw);
+            assert!(
+                cached * 10 < raw,
+                "esperado >=10x: cache={:?} raw={:?}",
+                cached,
+                raw
+            );
         }
     }
 

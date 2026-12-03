@@ -43,18 +43,16 @@ fn main() -> ExitCode {
     };
 
     match cmd {
-        "lab" => {
-            match megadaemon_core::lab_kit::analyze_apk(&input) {
-                Ok(rep) => {
-                    print!("{}", megadaemon_core::lab_kit::lab_report_markdown(&rep));
-                    ExitCode::SUCCESS
-                }
-                Err(e) => {
-                    eprintln!("error: {}", e);
-                    ExitCode::FAILURE
-                }
+        "lab" => match megadaemon_core::lab_kit::analyze_apk(&input) {
+            Ok(rep) => {
+                print!("{}", megadaemon_core::lab_kit::lab_report_markdown(&rep));
+                ExitCode::SUCCESS
             }
-        }
+            Err(e) => {
+                eprintln!("error: {}", e);
+                ExitCode::FAILURE
+            }
+        },
         "verdict" => {
             let text = match std::fs::read_to_string(&input) {
                 Ok(t) => t,
@@ -87,11 +85,18 @@ fn main() -> ExitCode {
         "recordings" => {
             let cat = megadaemon_core::lab_kit::scan_recordings(&input);
             println!("raiz: {}", cat.root);
-            println!("grabaciones: {} · total {} bytes", cat.items.len(), cat.total_bytes);
+            println!(
+                "grabaciones: {} · total {} bytes",
+                cat.items.len(),
+                cat.total_bytes
+            );
             for i in &cat.items {
                 println!(
                     "  [{}] {} bytes sha256={} {}",
-                    i.kind, i.bytes, &i.sha256[..i.sha256.len().min(16)], i.path
+                    i.kind,
+                    i.bytes,
+                    &i.sha256[..i.sha256.len().min(16)],
+                    i.path
                 );
             }
             let engine = opt("--engine").unwrap_or_else(|| "whisper".to_string());
@@ -101,9 +106,17 @@ fn main() -> ExitCode {
             let t = megadaemon_core::lab_kit::plan_transcription(&cat, &engine);
             let e = megadaemon_core::lab_kit::plan_encryption(&cat, &vault);
             let u = megadaemon_core::lab_kit::plan_upload(&cat, &target);
-            println!("\nplan: {} transcripciones, {} cifrados, {} subidas", t.len(), e.len(), u.len());
+            println!(
+                "\nplan: {} transcripciones, {} cifrados, {} subidas",
+                t.len(),
+                e.len(),
+                u.len()
+            );
             for j in &t {
-                println!("  transcribir {} -> {} (motor {})", j.input, j.output, j.engine);
+                println!(
+                    "  transcribir {} -> {} (motor {})",
+                    j.input, j.output, j.engine
+                );
             }
             for j in &e {
                 println!("  cifrar {} -> {} (vault {})", j.input, j.output, j.vault);

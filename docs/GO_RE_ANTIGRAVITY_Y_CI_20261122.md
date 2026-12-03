@@ -135,7 +135,7 @@ models.list[%d] has an empty modelId
 * El binario **NO contiene la cadena "minimax"** ⇒ MiniMax sólo puede entrar
   por el BYOK del sandbox.
 
-### 3.4 El BYOK ya está en el móvil (MEDIDO)
+### 3.4 El BYOK ya está en el móvil (MEASURED)
 
 `/data/user/0/com.agy/files/.gemini/antigravity/custom_models.json` (0600,
 289 B, 2026-11-19 10:27):

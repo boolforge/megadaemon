@@ -139,7 +139,10 @@ fn el_sellado_no_destroza_el_texto() {
 
 #[test]
 fn un_error_de_github_no_se_traga() {
-    let client = MockClient::new(vec![HttpResponse::text(403, r#"{"message":"Bad credentials"}"#)]);
+    let client = MockClient::new(vec![HttpResponse::text(
+        403,
+        r#"{"message":"Bad credentials"}"#,
+    )]);
     let err = publish_swarm_state(
         &cfg(),
         "o/r",

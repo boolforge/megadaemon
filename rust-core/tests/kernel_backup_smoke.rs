@@ -88,9 +88,17 @@ fn el_plan_de_rollback_no_se_ejecuta_y_filtra_lo_ausente() {
 
     let plan = kb::rollback_plan(manifest.to_str().unwrap());
     assert_eq!(plan["ok"], json!(true));
-    assert_eq!(plan["executed"], json!(false), "el plan NUNCA se ejecuta solo");
+    assert_eq!(
+        plan["executed"],
+        json!(false),
+        "el plan NUNCA se ejecuta solo"
+    );
     let pasos = plan["steps"].as_array().unwrap();
-    assert_eq!(pasos.len(), 1, "init_boot ausente no genera paso de escritura");
+    assert_eq!(
+        pasos.len(),
+        1,
+        "init_boot ausente no genera paso de escritura"
+    );
     assert_eq!(pasos[0]["partition"], json!("boot"));
     let script = plan["script"].as_str().unwrap();
     assert!(script.contains("ESCRIBE en la partición"));
@@ -128,8 +136,14 @@ fn la_subida_a_drive_lleva_sha256_y_trozos_validos() {
     assert_eq!(v["parents"][0], json!("folder"));
     assert_eq!(v["appProperties"]["sha256"], json!("abc123"));
 
-    assert_eq!(kb::drive_content_range(0, 8 * 1024 * 1024, 16 * 1024 * 1024), "bytes 0-8388607/16777216");
-    assert_eq!(kb::drive_chunk_len(20 * 1024 * 1024, 16 * 1024 * 1024), 4 * 1024 * 1024);
+    assert_eq!(
+        kb::drive_content_range(0, 8 * 1024 * 1024, 16 * 1024 * 1024),
+        "bytes 0-8388607/16777216"
+    );
+    assert_eq!(
+        kb::drive_chunk_len(20 * 1024 * 1024, 16 * 1024 * 1024),
+        4 * 1024 * 1024
+    );
     assert_eq!(kb::drive_chunk_len(20 * 1024 * 1024, 20 * 1024 * 1024), 0);
 }
 
@@ -165,6 +179,9 @@ fn el_manifiesto_se_lee_y_se_verifica() {
     std::fs::write(&img, b"otro contenido").unwrap();
     let v2 = kb::verify_manifest(manifest.to_str().unwrap(), false);
     assert_eq!(v2["ok"], json!(false));
-    assert!(v2["note"].as_str().unwrap().contains("NO es un punto de retorno"));
+    assert!(v2["note"]
+        .as_str()
+        .unwrap()
+        .contains("NO es un punto de retorno"));
     let _ = std::fs::remove_dir_all(&dir);
 }

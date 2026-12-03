@@ -158,7 +158,10 @@ pub fn detectar_formato(bytes: &[u8]) -> FormatoContenedor {
     if bytes.len() >= 4 && &bytes[..4] == b"PK\x03\x04" {
         // Un ZIP: sólo es «zip con tar» si dentro hay un `.tar`.
         if let Ok(entradas) = crate::backup_formats::read_zip(bytes) {
-            if entradas.iter().any(|e| e.name.to_ascii_lowercase().ends_with(".tar")) {
+            if entradas
+                .iter()
+                .any(|e| e.name.to_ascii_lowercase().ends_with(".tar"))
+            {
                 return FormatoContenedor::ZipConTar;
             }
         }
@@ -168,7 +171,7 @@ pub fn detectar_formato(bytes: &[u8]) -> FormatoContenedor {
         let magic = &bytes[257..263];
         // POSIX ("ustar\0") y GNU ("ustar  \0"): el tar de GNU es el que
         // genera 'tar' por defecto.
-        // MEDIDO (2026-11-23): con el magic POSIX estricto, un tar GNU real
+        // MEASURED (2026-11-23): con el magic POSIX estricto, un tar GNU real
         // se clasificaba como 'Desconocido' => el contenedor de backup REAL
         // no se reconocia (test rojo el_fixture_real_es_un_tar_ustar).
         if magic == MAGIC_USTAR || magic == MAGIC_USTAR_GNU {
@@ -308,7 +311,10 @@ pub fn tar_del_contenedor(bytes: &[u8]) -> Result<Vec<u8>, String> {
                 .ok_or_else(|| "el zip no contiene ningún .tar".to_string())?;
             crate::backup_formats::zip_read_data(bytes, e)
         }
-        other => Err(format!("el contenedor no contiene un tar (formato: {})", other.as_str())),
+        other => Err(format!(
+            "el contenedor no contiene un tar (formato: {})",
+            other.as_str()
+        )),
     }
 }
 
@@ -340,7 +346,8 @@ pub fn sanear_ruta(nombre: &str) -> Result<String, String> {
 
 /// Inventaria un fichero de backup.
 pub fn inventariar_fichero(ruta: &Path) -> Result<PaqueteInventario, String> {
-    let bytes = std::fs::read(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
+    let bytes =
+        std::fs::read(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
     let formato = detectar_formato(&bytes);
     let tar = tar_del_contenedor(&bytes)?;
     let entradas = leer_tar(&tar)?;
@@ -365,7 +372,8 @@ pub fn inventariar_fichero(ruta: &Path) -> Result<PaqueteInventario, String> {
 /// **Nunca** falla por un backup corrupto: devuelve el informe con `ok:false`
 /// y el motivo en `errores`.
 pub fn verificar_fichero(ruta: &Path) -> Result<Verificacion, String> {
-    let bytes = std::fs::read(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
+    let bytes =
+        std::fs::read(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
     let formato = detectar_formato(&bytes);
     let mut errores: Vec<String> = Vec::new();
     let mut entradas = 0usize;
@@ -390,7 +398,8 @@ pub fn verificar_fichero(ruta: &Path) -> Result<Verificacion, String> {
 /// Las rutas que no son seguras se **rechazan** (no se escriben) y se
 /// apuntan en `errores`: un tar con `../escapado.txt` no extrae nada.
 pub fn extraer_paquete(ruta: &Path, destino: &Path) -> Result<Extraccion, String> {
-    let bytes = std::fs::read(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
+    let bytes =
+        std::fs::read(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
     let tar = tar_del_contenedor(&bytes)?;
     let entradas = leer_tar(&tar)?;
     let mut ficheros: Vec<String> = Vec::new();
@@ -416,7 +425,7 @@ pub fn extraer_paquete(ruta: &Path, destino: &Path) -> Result<Extraccion, String
             std::fs::create_dir_all(dir)
                 .map_err(|x| format!("no se pudo crear {}: {x}", dir.display()))?;
         }
-        // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad):
+        // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
         // `fs::write` TRUNCA el destino antes de escribir ⇒ al restaurar
         // sobre una extracción anterior, un fallo a mitad dejaba un
         // fichero PARCIAL y el bueno ya estaba destruido (pérdida de datos
@@ -436,8 +445,8 @@ pub fn extraer_paquete(ruta: &Path, destino: &Path) -> Result<Extraccion, String
 
 /// Inventaria **todos** los ficheros de backup de un directorio.
 pub fn inventariar_directorio(dir: &Path) -> Result<Vec<PaqueteInventario>, String> {
-    let lectura = std::fs::read_dir(dir)
-        .map_err(|e| format!("no se pudo leer {}: {e}", dir.display()))?;
+    let lectura =
+        std::fs::read_dir(dir).map_err(|e| format!("no se pudo leer {}: {e}", dir.display()))?;
     let mut out = Vec::new();
     for entrada in lectura {
         let entrada = match entrada {
@@ -459,7 +468,7 @@ pub fn inventariar_directorio(dir: &Path) -> Result<Vec<PaqueteInventario>, Stri
 }
 
 // ---------------------------------------------------------------------------
-// Índice SQLite de backups (tabla `Backup`, esquema MEDIDO en el móvil)
+// Índice SQLite de backups (tabla `Backup`, esquema MEASURED en el móvil)
 // ---------------------------------------------------------------------------
 
 /// Lee el índice de backups (tabla `Backup` de un `main.db` de Titanium).
@@ -472,9 +481,9 @@ pub fn leer_indice_sqlite(ruta: &Path) -> Result<Vec<FilaIndice>, String> {
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_URI,
     )
     .map_err(|e| format!("no se pudo abrir {}: {e}", ruta.display()))?;
-    let mut st = match conn.prepare(
-        "SELECT packageName, versionName, hasApk, hasAppData, size FROM \"Backup\"",
-    ) {
+    let mut st = match conn
+        .prepare("SELECT packageName, versionName, hasApk, hasAppData, size FROM \"Backup\"")
+    {
         Ok(s) => s,
         // Sin tabla `Backup` no hay índice: **vacío**, no error (hay bases de
         // datos de backup que no lo llevan).
@@ -484,7 +493,9 @@ pub fn leer_indice_sqlite(ruta: &Path) -> Result<Vec<FilaIndice>, String> {
         .query_map([], |f| {
             Ok(FilaIndice {
                 package_name: f.get(0)?,
-                version_name: f.get::<_, Option<String>>(1)?.unwrap_or_else(|| "-".to_string()),
+                version_name: f
+                    .get::<_, Option<String>>(1)?
+                    .unwrap_or_else(|| "-".to_string()),
                 has_apk: f.get::<_, i64>(2)? != 0,
                 has_app_data: f.get::<_, i64>(3)? != 0,
                 size: f.get::<_, Option<i64>>(4)?.unwrap_or(0),
@@ -543,7 +554,10 @@ pub fn tool_definitions_mcp() -> Value {
 /// siga con su catálogo normal).
 pub fn dispatch_mcp(name: &str, args: &Value) -> Option<Value> {
     let s = |k: &str| -> String {
-        args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string()
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
     };
     let r = match name {
         "titanium_backup" => {
@@ -629,13 +643,19 @@ mod tests {
         let mut tar = vec![0u8; 512];
         tar[257..263].copy_from_slice(MAGIC_USTAR);
         assert_eq!(detectar_formato(&tar), FormatoContenedor::Tar);
-        assert_eq!(detectar_formato(b"PK\x03\x04no"), FormatoContenedor::Desconocido);
+        assert_eq!(
+            detectar_formato(b"PK\x03\x04no"),
+            FormatoContenedor::Desconocido
+        );
         assert_eq!(detectar_formato(b"nada"), FormatoContenedor::Desconocido);
     }
 
     #[test]
     fn sanea_rutas_y_rechaza_saltos() {
-        assert_eq!(sanear_ruta("./databases/fixture.db").unwrap(), "databases/fixture.db");
+        assert_eq!(
+            sanear_ruta("./databases/fixture.db").unwrap(),
+            "databases/fixture.db"
+        );
         assert_eq!(sanear_ruta("files/leeme.txt").unwrap(), "files/leeme.txt");
         assert!(sanear_ruta("../escapado.txt").is_err());
         assert!(sanear_ruta("/absoluto").is_err());

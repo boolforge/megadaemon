@@ -4,7 +4,7 @@
 > consulta a la API de GitHub del 2026-11-27 (GraphQL para el bloque
 > principal, REST para el resto) o de la matriz del registro oficial de ACP
 > (`artifacts/acp-comparado/protocol_matrix.json`, 2026-11-26). Lo que no se
-> pudo medir aparece como **NO MEDIDO** y lo que no se ha revisado como
+> pudo medir aparece como **NOT MEASURED** y lo que no se ha revisado como
 > **NO REVISADO**.
 
 ## 0. Metodo (reproducible)
@@ -65,15 +65,15 @@ oficial (todos v1 salvo el que se indica).
 | `f/awesome-chatgpt-prompts` | 178.636 | MDX | `NOASSERTION` | 2026-11-27 | LISTA |  |
 | `anthropics/claude-code` | 157.265 | TypeScript | `NOASSERTION` | 2026-11-27 | CLI |  |
 | `comfyanonymous/ComfyUI` | 148.828 | Python | `GPL-3.0` | 2026-11-27 | OTRO |  |
-| `x1xhlol/system-prompts-and-models-of-ai-tools` | 144.898 | NO MEDIDO | `GPL-3.0` | 2026-10-12 | LISTA |  |
+| `x1xhlol/system-prompts-and-models-of-ai-tools` | 144.898 | NOT MEASURED | `GPL-3.0` | 2026-10-12 | LISTA |  |
 | `openai/codex` | 136.622 | Rust | `Apache-2.0` | 2026-11-27 | CLI |  |
 | `browser-use/browser-use` | 122.184 | Python | `MIT` | 2026-11-27 | AUTONOMIA |  |
 | `godotengine/godot` | 120.910 | C++ | `MIT` | 2026-11-26 | OTRO |  |
 | `google-gemini/gemini-cli` | 109.217 | TypeScript | `Apache-2.0` | 2026-11-27 | CLI | v1 |
-| `punkpeye/awesome-mcp-servers` | 98.560 | NO MEDIDO | `MIT` | 2026-11-26 | LISTA |  |
+| `punkpeye/awesome-mcp-servers` | 98.560 | NOT MEASURED | `MIT` | 2026-11-26 | LISTA |  |
 | `zed-industries/zed` | 95.817 | Rust | `NOASSERTION` | 2026-11-27 | IDE |  |
 | `All-Hands-AI/OpenHands` | 94.439 | TypeScript | `MIT` | 2026-11-27 | AUTONOMIA |  |
-| `mlabonne/llm-course` | 85.277 | NO MEDIDO | `Apache-2.0` | 2026-02-05 | CURSO |  |
+| `mlabonne/llm-course` | 85.277 | NOT MEASURED | `Apache-2.0` | 2026-02-05 | CURSO |  |
 | `cline/cline` | 71.937 | TypeScript | `Apache-2.0` | 2026-11-26 | IDE | v1 |
 | `geekan/MetaGPT` | 71.494 | Python | `MIT` | 2026-01-21 | AUTONOMIA |  |
 | `BerriAI/litellm` | 64.000 | Python | `NOASSERTION` | 2026-11-27 | SDK |  |
@@ -89,7 +89,7 @@ oficial (todos v1 salvo el que se indica).
 | `continuedev/continue` | 36.579 | TypeScript | `Apache-2.0` | 2026-11-27 | IDE |  |
 | `reworkd/AgentGPT` | 36.271 | TypeScript | `GPL-3.0` | 2025-04-29 | AUTONOMIA |  |
 | `OpenBMB/ChatDev` | 34.891 | Python | `Apache-2.0` | 2026-11-06 | DEMO |  |
-| `e2b-dev/awesome-ai-agents` | 31.087 | NO MEDIDO | `NOASSERTION` | 2026-08-21 | LISTA |  |
+| `e2b-dev/awesome-ai-agents` | 31.087 | NOT MEASURED | `NOASSERTION` | 2026-08-21 | LISTA |  |
 | `QwenLM/qwen-code` | 30.972 | TypeScript | `Apache-2.0` | 2026-11-27 | CLI | v1 |
 | `openai/openai-agents-python` | 30.892 | Python | `MIT` | 2026-11-27 | SDK |  |
 | `huggingface/smolagents` | 30.563 | Python | `Apache-2.0` | 2026-11-26 | FRAMEWORK |  |
@@ -100,7 +100,7 @@ oficial (todos v1 salvo el que se indica).
 | `voideditor/void` | 28.700 | TypeScript | `Apache-2.0` | 2026-06-02 | NO CLASIFICADO |  |
 | `eyaltoledano/claude-task-master` | 28.560 | JavaScript | `NOASSERTION` | 2026-04-28 | UTIL |  |
 | `Kilo-Org/kilocode` | 28.139 | TypeScript | `MIT` | 2026-11-27 | IDE | v1 |
-| `letta-ai/letta` | 25.564 | NO MEDIDO | `Apache-2.0` | 2026-10-18 | FRAMEWORK |  |
+| `letta-ai/letta` | 25.564 | NOT MEASURED | `Apache-2.0` | 2026-10-18 | FRAMEWORK |  |
 | `RooCodeInc/Roo-Code` | 24.236 | TypeScript | `Apache-2.0` | 2026-05-15 | IDE |  |
 | `Skyvern-AI/skyvern` | 23.555 | Python | `AGPL-3.0` | 2026-11-27 | AUTONOMIA |  |
 | `getAsterisk/claudia` | 22.464 | TypeScript | `AGPL-3.0` | 2026-11-06 | NO CLASIFICADO |  |
@@ -157,18 +157,18 @@ barrido de 84 candidatos**. {len(acp_esc)} se han medido con la API:
 | `dirac-run/dirac` | 1.559 | TypeScript | `Apache-2.0` | 2026-11-26 | `dirac` |
 | `svkozak/pi-acp` | 797 | TypeScript | `MIT` | 2026-11-21 | `pi-acp` |
 | `agentclientprotocol/codex-acp` | 599 | TypeScript | `NOASSERTION` | 2026-11-26 | `codex-acp` |
-| `poolsideai/pool` | 451 | NO MEDIDO | `NOASSERTION` | 2026-08-18 | `poolside` |
-| `github/copilot-language-server-release` | 296 | NO MEDIDO | `MIT` | 2026-11-27 | `github-copilot` |
+| `poolsideai/pool` | 451 | NOT MEASURED | `NOASSERTION` | 2026-08-18 | `poolside` |
+| `github/copilot-language-server-release` | 296 | NOT MEASURED | `MIT` | 2026-11-27 | `github-copilot` |
 | `augmentcode/auggie` | 295 | Shell | `NOASSERTION` | 2026-11-26 | `auggie` |
 | `tao12345666333/amp-acp` | 108 | TypeScript | `Apache-2.0` | 2026-11-26 | `amp-acp` |
 | `stefandevo/glm-acp-agent` | 83 | TypeScript | `Apache-2.0` | 2026-11-27 | `glm-acp-agent` |
 | `crow-cli/crow-cli` | 70 | Python | `MIT` | 2026-11-27 | `crow-cli` |
 | `getsigit/sigit` | 65 | Rust | `NOASSERTION` | 2026-11-27 | `sigit` |
 | `burin-labs/harn` | 34 | Rust | `Apache-2.0` | 2026-11-18 | `harn` |
-| `Corust-ai/corust-agent-release` | 32 | NO MEDIDO | `NOASSERTION` | 2026-05-13 | `corust-agent` |
+| `Corust-ai/corust-agent-release` | 32 | NOT MEASURED | `NOASSERTION` | 2026-05-13 | `corust-agent` |
 | `CognitionAI/devin-cli` | 18 | Python | `NOASSERTION` | 2026-11-25 | `devin` |
-| `Compass-Agentic-Platform/nova` | 15 | NO MEDIDO | `MIT` | 2026-09-21 | `nova` |
-| `JetBrains/junie-acp-release` | 3 | NO MEDIDO | `NOASSERTION` | 2026-11-27 | `junie` |
+| `Compass-Agentic-Platform/nova` | 15 | NOT MEASURED | `MIT` | 2026-09-21 | `nova` |
+| `JetBrains/junie-acp-release` | 3 | NOT MEASURED | `NOASSERTION` | 2026-11-27 | `junie` |
 
 Otros 1 no se
 pudieron medir por REST (`cortex-code` publica docs, no repo).
@@ -227,10 +227,10 @@ inventa un veredicto).
 | `PurpleDoubleD/locally-uncensored` | 4.740 | TypeScript | `AGPL-3.0` | PLATAFORMA | The all-in-one local AI studio for your desktop: chat, image and video generatio |
 | `HarnessRouter/harnessrouter` | 4.576 | Python | `Apache-2.0` | INFRA | HarnessRouter Community Edition: the self-hosted, Apache-2.0 edition of the unif |
 | `gptme/gptme` | 4.497 | Python | `MIT` | AGENTE | Your agent in your terminal, equipped with local tools: writes code, uses the te |
-| `CommandCodeAI/command-code` | 4.272 | NO MEDIDO | `NOASSERTION` | AGENTE | Command Code AI — the best coding agent for open models. |
+| `CommandCodeAI/command-code` | 4.272 | NOT MEASURED | `NOASSERTION` | AGENTE | Command Code AI — the best coding agent for open models. |
 | `JetBrains/go-modern-guidelines` | 4.014 | Go | `Apache-2.0` | REGLA | Help AI coding agents write modern Go |
 | `graykode/abtop` | 3.887 | Rust | `MIT` | INFRA | Like htop, but for AI coding agents. Monitor Claude    Code & Codex CLI sessions |
-| `Windy3f3f3f3f/how-claude-code-works` | 3.850 | NO MEDIDO | `MIT` | REGLA | Deep dive into Claude Code internals — architecture, agent loop, context enginee |
+| `Windy3f3f3f3f/how-claude-code-works` | 3.850 | NOT MEASURED | `MIT` | REGLA | Deep dive into Claude Code internals — architecture, agent loop, context enginee |
 | `zeronsh/zeron` | 3.770 | Rust | `MIT` | PLATAFORMA | A native control plane for Claude Code, Codex, Cursor, Devin and other coding ag |
 | `twinnydotdev/twinny` | 3.709 | TypeScript | `MIT` | ASISTENTE | Open-source AI coding assistant for VS Code. Coding agent, code completion, chat |
 | `SeemSeam/claude_codex_bridge` | 3.635 | Python | `NOASSERTION` | PLATAFORMA | Visible multi-agent CLI workspace for mixing Codex, Claude, Gemini, Kimi, Qwen,  |
@@ -252,9 +252,9 @@ inventa un veredicto).
 | `leepokai/Codync` | 2.486 | Rust | `Apache-2.0` | PLATAFORMA | Open source Grok Bot alternative, Bring your own agent and subscription: message |
 | `jhlee0409/omnilogue` | 2.341 | TypeScript | `MIT` | INFRA | Desktop app and web server to browse, search and analyze your AI coding assistan |
 | `coleam00/mcp-crawl4ai-rag` | 2.268 | Python | `MIT` | INFRA | Web Crawling and RAG Capabilities for AI Agents and AI Coding Assistants |
-| `skalesapp/skales` | 2.241 | NO MEDIDO | `NOASSERTION` | AGENTE | Personal AI agent harness for macOS, Windows, Linux, Android & iOS. New: Skales  |
+| `skalesapp/skales` | 2.241 | NOT MEASURED | `NOASSERTION` | AGENTE | Personal AI agent harness for macOS, Windows, Linux, Android & iOS. New: Skales  |
 | `greggh/claude-code.nvim` | 2.102 | Lua | `MIT` | EXTENSION | Seamless integration between Claude Code AI assistant and Neovim |
-| `simonlin1212/global-stock-data` | 1.935 | NO MEDIDO | `Apache-2.0` | REGLA | 美股与全球市场数据工具包（给 AI 编程助手用）：官方源优先、零鉴权、标注合规级别 / US & global market data for AI codin |
+| `simonlin1212/global-stock-data` | 1.935 | NOT MEASURED | `Apache-2.0` | REGLA | 美股与全球市场数据工具包（给 AI 编程助手用）：官方源优先、零鉴权、标注合规级别 / US & global market data for AI codin |
 | `StartupHakk/OpenMonoAgent.ai` | 1.928 | C# | `NOASSERTION` | AGENTE | (BETA) AI shouldn't have a meter. Unlimited tokens. Forever. Your machine. Your  |
 | `awslabs/cli-agent-orchestrator` | 1.703 | Python | `Apache-2.0` | PLATAFORMA | Multi-agent orchestration for AI coding CLIs — Claude Code, Kiro, Codex, and mor |
 | `siddsachar/row-bot` | 1.697 | Python | `Apache-2.0` | AGENTE | Row-Bot: a local-first AI assistant that gets real work done. It remembers what  |
@@ -289,7 +289,7 @@ inventa un veredicto).
 | `wecode-ai/RunVSAgent` | 711 | Kotlin | `Apache-2.0` | NO REVISADO | Run VSCode-based coding agents and extensions seamlessly within other IDE platfo |
 | `Muvon/octomind` | 659 | Rust | `Apache-2.0` | NO REVISADO | Open-source AI coding agent and agent runtime: one binary, any model, MCP-native |
 | `didi/helixharness` | 466 | Python | `Apache-2.0` | NO REVISADO | HelixHarness 提供完整的 AI Coding 工程化基础能力，还支持不同企业和团队结合自身的业务知识、工程规范和研发流程，持续构建和演进属于自己的专 |
-| `JohnCrickett/ai-assisted-engineering` | 443 | NO MEDIDO | `NOASSERTION` | NO REVISADO | A Guide To AI-Assisted Software Engineering |
+| `JohnCrickett/ai-assisted-engineering` | 443 | NOT MEASURED | `NOASSERTION` | NO REVISADO | A Guide To AI-Assisted Software Engineering |
 | `syahiidkamil/Software-Engineer-AI-Agent-Atlas` | 406 | JavaScript | `NOASSERTION` | NO REVISADO | SWE-ATLAS turns Claude Code into a senior AI software engineer agent: multi-proj |
 | `timwuhaotian/the-pair` | 391 | Rust | `Apache-2.0` | NO REVISADO | Open-source AI pair programming desktop app: a read-only Mentor and an Executor  |
 | `localixai/localix-cli` | 369 | Rust | `MIT` | NO REVISADO | Localix CLI: an ultrafast agent runtime for coding and CI, in Rust. One binary u |
@@ -348,7 +348,7 @@ renombrado real por nombre y propietario:
 | `wonderwhy-er/DesktopCommanderGPT` | no encontrado | — | — | — |
 
 Los **no encontrados** no se han movido: o se borraron, o el nombre nunca
-existio tal cual. **NO MEDIDO** que clase de producto era.
+existio tal cual. **NOT MEASURED** que clase de producto era.
 
 ## 6. El registro ACP: la foto del ecosistema
 

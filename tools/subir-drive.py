@@ -118,7 +118,7 @@ def create_folder(name: str, parent: str, token: str) -> str:
 def find_file(name: str, parent: str, token: str) -> str | None:
     """Id del fichero con ese nombre dentro de la carpeta (si existe).
 
-    MEDIDO (2026-11-23): la subida creaba SIEMPRE una copia nueva, así que
+    MEASURED (2026-11-23): la subida creaba SIEMPRE una copia nueva, así que
     la carpeta privada acabó con 28 ficheros (11 reales duplicados 2-3
     veces).  Una sola fuente de verdad: si el fichero existe, se ACTUALIZA.
     """

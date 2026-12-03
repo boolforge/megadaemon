@@ -232,7 +232,7 @@ pub fn validate(
         // El CSC va PRIMERO: es la regla MAS ESPECIFICA y la que explica al
         // usuario por qué su patrón se rechaza ("excluir el CSC" no es un
         // patrón inseguro cualquiera: es algo prohibido siempre).
-        // MEDIDO (2026-11-23, test rojo el_csc_no_se_puede_excluir_ni_tocar):
+        // MEASURED (2026-11-23, test rojo el_csc_no_se_puede_excluir_ni_tocar):
         // '/data/misc/keystore' empieza por '/' => se rechazaba antes como
         // 'patrón inseguro' y el motivo no mencionaba el CSC.
         if is_forbidden_path(pat) {
@@ -335,8 +335,8 @@ pub fn parse_proposal(text: &str) -> Result<PlanProposal, String> {
     let raw = text.to_string();
     let json_text = extract_json_object(text)
         .ok_or_else(|| "el modelo no devolvió un objeto JSON".to_string())?;
-    let v: Value = serde_json::from_str(&json_text)
-        .map_err(|e| format!("JSON del modelo inválido: {e}"))?;
+    let v: Value =
+        serde_json::from_str(&json_text).map_err(|e| format!("JSON del modelo inválido: {e}"))?;
 
     let strings = |key: &str| -> Vec<String> {
         v.get(key)
@@ -418,7 +418,10 @@ pub fn build_prompt(inventory: &[AppEntry], max_apps: usize) -> String {
             .apk_bytes
             .map(|b| format!("{:.1}", b as f64 / (1024.0 * 1024.0)))
             .unwrap_or_else(|| "?".to_string());
-        s.push_str(&format!("{} | datos {} MiB | apk {} MiB\n", a.package, data, apk));
+        s.push_str(&format!(
+            "{} | datos {} MiB | apk {} MiB\n",
+            a.package, data, apk
+        ));
     }
     if inventory.len() > max_apps {
         s.push_str(&format!(
@@ -479,7 +482,7 @@ pub fn write_plan(path: &Path, decision: &PlanDecision) -> Result<(), String> {
         "decision": decision,
         "hash": decision.hash(),
     });
-    // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
     // `fs::write` el fichero del plan se TRUNCABA antes de escribir ⇒ un
     // corte a mitad dejaba un plan corrupto y `read_plan` fallaba con
     // "plan inválido" (el plan decide QUÉ se respalda: perderlo es perder
@@ -495,8 +498,8 @@ pub fn write_plan(path: &Path, decision: &PlanDecision) -> Result<(), String> {
 
 /// Lee un plan validado de `path`.
 pub fn read_plan(path: &Path) -> Result<PlanDecision, String> {
-    let data =
-        std::fs::read_to_string(path).map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
+    let data = std::fs::read_to_string(path)
+        .map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
     let v: Value = serde_json::from_str(&data)
         .map_err(|e| format!("plan inválido en {}: {e}", path.display()))?;
     let d = v

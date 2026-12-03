@@ -29,7 +29,7 @@
 # `deploy/99-megadaemon.sh`, y el daemon lo reinstala si difiere).
 # =====================================================================
 # `set -u` (variables sin definir = error) PERO `pipefail` no es POSIX: con
-# `sh` (dash en Linux, bash en modo sh en macOS) aborta.  MEDIDO (2026-11-23):
+# `sh` (dash en Linux, bash en modo sh en macOS) aborta.  MEASURED (2026-11-23):
 # el script se lanzaba con `sh` y con `set -o pipefail` falla en el primer
 # comando; ademas `ANDROID_HOME` sin definir tumbaba el script entero.
 set -u

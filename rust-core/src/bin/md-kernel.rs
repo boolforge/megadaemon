@@ -82,9 +82,8 @@ fn main() -> ExitCode {
     let as_json = has("--json");
 
     let default_dir = arg("--dir").unwrap_or_else(|| "/data/local/tmp/kernel-backup".to_string());
-    let default_manifest = arg("--manifest").unwrap_or_else(|| {
-        format!("{}/manifest.json", default_dir.trim_end_matches('/'))
-    });
+    let default_manifest = arg("--manifest")
+        .unwrap_or_else(|| format!("{}/manifest.json", default_dir.trim_end_matches('/')));
 
     let out: Value = match cmd.as_str() {
         "info" => kb::info(),
@@ -112,9 +111,8 @@ fn main() -> ExitCode {
             let creds = arg("--credentials").unwrap_or_else(|| {
                 "/data/user/0/com.agy/files/megadaemon/state/gdrive_credentials.json".to_string()
             });
-            let prefix = arg("--prefix").unwrap_or_else(|| {
-                format!("kernel-backup-{}", kb::now_iso().replace(':', "-"))
-            });
+            let prefix = arg("--prefix")
+                .unwrap_or_else(|| format!("kernel-backup-{}", kb::now_iso().replace(':', "-")));
             kb::upload_manifest_to_drive(&default_manifest, &folder, &creds, &prefix)
         }
         other => {
@@ -162,15 +160,9 @@ fn print_human(cmd: &str, v: &Value) {
                 for e in entries {
                     let p = e.get("partition").and_then(|x| x.as_str()).unwrap_or("");
                     let sha = e.get("sha256").and_then(|x| x.as_str()).unwrap_or("");
-                    let ms = e
-                        .get("duration_ms")
-                        .and_then(|x| x.as_u64())
-                        .unwrap_or(0);
+                    let ms = e.get("duration_ms").and_then(|x| x.as_u64()).unwrap_or(0);
                     let ok = e.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
-                    let ausente = e
-                        .get("ausente")
-                        .and_then(|x| x.as_bool())
-                        .unwrap_or(false);
+                    let ausente = e.get("ausente").and_then(|x| x.as_bool()).unwrap_or(false);
                     if ausente {
                         println!("  {:<12} AUSENTE", p);
                     } else {

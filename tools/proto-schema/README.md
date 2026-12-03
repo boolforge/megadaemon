@@ -4,7 +4,7 @@ Estas herramientas hacen lo que faltaba para que el shim no **invente** respuest
 recuperar el **esquema real** de la API interna de Google desde el propio
 `liblanguage_server.so` del language server de Antigravity.
 
-## El problema que resolvió (MEDIDO 2026-11-26, móvil)
+## El problema que resolvió (MEASURED 2026-11-26, móvil)
 
 El LS parsea la respuesta de `POST /v1internal:fetchAvailableModels` con
 **protojson**, no con JSON a pelo.  El shim le servía ahí el catálogo de

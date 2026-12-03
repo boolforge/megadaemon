@@ -116,7 +116,7 @@ def main():
     # --- r2ghidra: una sola sesion para toda la muestra ---
     t0 = time.time()
     tmp = "/workspace/agy-re/tools-out/todo/_cmp"
-    # MEDIDO: Ghidra carga este ELF con image base 0x100000 => sus direcciones
+    # MEASURED: Ghidra carga este ELF con image base 0x100000 => sus direcciones
     # son vaddr + 0x100000. Para r2 hay que quitarlo.
     BASE_GHIDRA = 0x100000
     os.makedirs(tmp, exist_ok=True)

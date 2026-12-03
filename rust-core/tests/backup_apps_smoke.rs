@@ -36,7 +36,7 @@ fn phone() -> &'static FakePhone {
         // El `pm` real imprime la RUTA DE DISPOSITIVO (medido en el S21:
         // 'package:/data/app/~~abc==/com.x-y==/base.apk=com.x uid:10342') y
         // es el motor quien le antepone la raiz.  Este doble hacia lo mismo.
-        // MEDIDO (2026-11-23): imprimia la ruta ya prefijada con la raiz del
+        // MEASURED (2026-11-23): imprimia la ruta ya prefijada con la raiz del
         // doble => el motor la prefijaba otra vez y no encontraba nada
         // (contenedor vacio).
         let pm = r#"#!/bin/sh
@@ -76,16 +76,34 @@ exit 1
             fs::create_dir_all(p.parent().unwrap()).unwrap();
             fs::write(p, body).unwrap();
         };
-        write("/data/user/0/com.test.app/databases/app.db", b"contenido-db-1");
-        write("/data/user/0/com.test.app/shared_prefs/prefs.xml", b"<prefs/>");
+        write(
+            "/data/user/0/com.test.app/databases/app.db",
+            b"contenido-db-1",
+        );
+        write(
+            "/data/user/0/com.test.app/shared_prefs/prefs.xml",
+            b"<prefs/>",
+        );
         write("/data/user/0/com.test.app/cache/tmp.bin", b"basura-cache");
-        write("/data/user/0/com.test.app/code_cache/x.bin", b"basura-code-cache");
-        write("/data/user/0/com.test.app/no_backup/y.bin", b"basura-no-backup");
-        write("/data/user/0/com.test.other/files/other.txt", b"contenido-other");
+        write(
+            "/data/user/0/com.test.app/code_cache/x.bin",
+            b"basura-code-cache",
+        );
+        write(
+            "/data/user/0/com.test.app/no_backup/y.bin",
+            b"basura-no-backup",
+        );
+        write(
+            "/data/user/0/com.test.other/files/other.txt",
+            b"contenido-other",
+        );
         // Un fichero grande (> 256 KiB = el minimo de segmento de Drive)
         // para que el doble produzca VARIOS segmentos: sin el, el
         // pipelining y el "corte" no se pueden observar (medido 2026-11-23).
-        write("/data/user/0/com.test.app/files/big.bin", &vec![7u8; 700 * 1024]);
+        write(
+            "/data/user/0/com.test.app/files/big.bin",
+            &vec![7u8; 700 * 1024],
+        );
         write("/data/app/com.test.app/base.apk", b"APK-FALSO-1");
         write("/data/app/com.test.other/base.apk", b"APK-FALSO-2");
 
@@ -157,7 +175,6 @@ fn base_options(out: &Path) -> CreateOptions {
     }
 }
 
-
 #[test]
 fn el_ultimo_segmento_que_rota_no_panea() {
     // BUG REAL (medido el 2026-11-22 en el móvil): si el ÚLTIMO fichero hace
@@ -222,17 +239,26 @@ fn el_inventario_no_escribe_nada_en_disco() {
     // El doble incluye un fichero grande (700 KiB) para que el motor
     // produzca varios segmentos (pipelining y reanudar) => también cuenta.
     let solo_datos = "contenido-db-1".len() + "<prefs/>".len() + 700 * 1024;
-    assert_eq!(measured, solo_datos as u64, "se midió la basura regenerable");
+    assert_eq!(
+        measured, solo_datos as u64,
+        "se midió la basura regenerable"
+    );
     assert_eq!(app.file_count.unwrap(), 3);
 }
 
 #[test]
 fn lo_regenerable_se_reconoce() {
     assert!(backup_apps::is_regenerable("/data/user/0/x/cache/f.bin"));
-    assert!(backup_apps::is_regenerable("/data/user/0/x/code_cache/f.bin"));
-    assert!(backup_apps::is_regenerable("/data/user/0/x/no_backup/f.bin"));
+    assert!(backup_apps::is_regenerable(
+        "/data/user/0/x/code_cache/f.bin"
+    ));
+    assert!(backup_apps::is_regenerable(
+        "/data/user/0/x/no_backup/f.bin"
+    ));
     assert!(backup_apps::is_regenerable("/data/dalvik-cache/f.dm"));
-    assert!(!backup_apps::is_regenerable("/data/user/0/x/databases/app.db"));
+    assert!(!backup_apps::is_regenerable(
+        "/data/user/0/x/databases/app.db"
+    ));
 }
 
 #[test]
@@ -284,7 +310,7 @@ fn el_manifiesto_lleva_el_sha256_de_cada_fichero() {
         .find(|e| e.path.ends_with("databases/app.db"))
         .expect("no está el fichero de datos");
     assert_eq!(e.sha256, sha256_hex(b"contenido-db-1"));
-    // MEDIDO (2026-11-23): el test afirmaba 13 y el contenido son 14 B.
+    // MEASURED (2026-11-23): el test afirmaba 13 y el contenido son 14 B.
     assert_eq!(e.size, 14);
     // La cabecera guarda el hash del manifiesto.
     let h = backup_apps::read_header(&out).unwrap();
@@ -300,8 +326,14 @@ fn lo_regenerable_no_se_copia() {
     backup_apps::create(&opts, &mut sink).unwrap();
     let manifest = backup_apps::read_manifest(&out).unwrap();
     assert!(!manifest.entries.iter().any(|e| e.path.contains("/cache/")));
-    assert!(!manifest.entries.iter().any(|e| e.path.contains("/code_cache/")));
-    assert!(!manifest.entries.iter().any(|e| e.path.contains("/no_backup/")));
+    assert!(!manifest
+        .entries
+        .iter()
+        .any(|e| e.path.contains("/code_cache/")));
+    assert!(!manifest
+        .entries
+        .iter()
+        .any(|e| e.path.contains("/no_backup/")));
     let _ = fs::remove_dir_all(&out);
 }
 
@@ -417,6 +449,100 @@ fn el_restore_con_confirm_escribe_y_el_sha256_cuadra() {
     let _ = fs::remove_dir_all(&dest);
 }
 
+/// REGRESIÓN del bug REAL del 22/11 (medido en el móvil): el `restore`
+/// informaba "968 escritos, 0 desajustes" pero los ficheros quedaban
+/// **VACÍOS** (580 kB en disco) porque los bytes se hasheaban y **no** se
+/// escribían. Este test falla con ese bug.
+#[test]
+fn el_restore_no_deja_ficheros_vacios_ni_contenido_distinto() {
+    let out = work_dir("restaura-vacios");
+    let opts = base_options(&out);
+    let mut sink = backup_apps::NullSink;
+    backup_apps::create(&opts, &mut sink).unwrap();
+    let key = backup_apps::read_key_file(&out.with_extension("keys.json")).unwrap();
+    let dest = work_dir("dest-vacios");
+    let r = backup_apps::restore(&RestoreOptions {
+        dir: out.clone(),
+        dest: dest.clone(),
+        packages: vec![],
+        confirm: true,
+        overwrite: true,
+        key: Some(key),
+    })
+    .unwrap();
+    assert!(r.written >= 3, "escritos: {}", r.written);
+    assert!(r.mismatches.is_empty(), "desajustes: {:?}", r.mismatches);
+
+    // Todos los ficheros restaurados tienen contenido real.
+    let mut n = 0usize;
+    let mut stack = vec![dest.clone()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                stack.push(e.path());
+            } else {
+                let md = e.metadata().unwrap();
+                assert!(
+                    md.len() > 0,
+                    "fichero restaurado VACÍO: {} (0 bytes)",
+                    e.path().display()
+                );
+                n += 1;
+            }
+        }
+    }
+    assert!(n >= 3, "ficheros restaurados: {n}");
+    // Y el contenido es el **original**, byte a byte.
+    let db = dest.join("data/user/0/com.test.app/databases/app.db");
+    assert_eq!(fs::read(&db).unwrap(), b"contenido-db-1");
+    let _ = fs::remove_dir_all(&out);
+    let _ = fs::remove_dir_all(&dest);
+}
+
+/// REGRESIÓN del bug REAL del 22/11: el APK **no** se respaldaba cuando el
+/// `root` no era `/` (la ruta se componía dos veces) ⇒ el motor respaldaba
+/// los datos pero no el APK. Este test falla con ese bug.
+#[test]
+fn el_apk_tambien_se_respalda_y_se_restaura() {
+    let out = work_dir("apk");
+    let opts = base_options(&out);
+    let mut sink = backup_apps::NullSink;
+    let rep = backup_apps::create(&opts, &mut sink).unwrap();
+    assert!(rep.files >= 3, "ficheros respaldados: {}", rep.files);
+
+    // El APK está en el manifiesto, con su ruta relativa estilo dispositivo.
+    let man = backup_apps::read_manifest(&out).unwrap();
+    let apk = man
+        .entries
+        .iter()
+        .find(|e| e.path.contains("base.apk"))
+        .expect("el APK no está en el manifiesto");
+    assert!(!apk.path.starts_with('/'), "ruta absoluta: {}", apk.path);
+    assert!(
+        apk.path.starts_with("data/app/"),
+        "ruta del APK inesperada: {}",
+        apk.path
+    );
+
+    let key = backup_apps::read_key_file(&out.with_extension("keys.json")).unwrap();
+    let dest = work_dir("dest-apk");
+    backup_apps::restore(&RestoreOptions {
+        dir: out.clone(),
+        dest: dest.clone(),
+        packages: vec![],
+        confirm: true,
+        overwrite: true,
+        key: Some(key),
+    })
+    .unwrap();
+    let apk_dest = dest.join(&apk.path);
+    assert!(apk_dest.exists(), "no se restauró el APK");
+    assert_eq!(fs::read(&apk_dest).unwrap(), b"APK-FALSO-1");
+    let _ = fs::remove_dir_all(&out);
+    let _ = fs::remove_dir_all(&dest);
+}
+
 #[test]
 fn el_restore_no_sobrescribe_sin_overwrite() {
     let out = work_dir("no-sobrescribe");
@@ -509,7 +635,10 @@ fn el_manifiesto_se_escribe_al_final() {
     }
     impl SegmentSink for Probe {
         fn submit(&mut self, _seg: &backup_apps::SealedSegment) -> Result<(), String> {
-            self.seen.lock().unwrap().push(self.out.join("manifest.json").exists());
+            self.seen
+                .lock()
+                .unwrap()
+                .push(self.out.join("manifest.json").exists());
             Ok(())
         }
         fn finish(
@@ -600,7 +729,9 @@ fn el_gobierno_descansa_cuando_la_carga_se_dispara() {
     };
     // Fuente de carga falsa: siempre alta ⇒ el gobierno tiene que esperar.
     let t0 = std::time::Instant::now();
-    let info = gov.tick_with("20.00 19.00 19.00 1/100 1", || "20.00 19.00 19.00 1/100 1".to_string());
+    let info = gov.tick_with("20.00 19.00 19.00 1/100 1", || {
+        "20.00 19.00 19.00 1/100 1".to_string()
+    });
     assert!(info.paused, "no descansó con carga 20");
     assert!(info.pause_ms >= 1000, "esperó {} ms", info.pause_ms);
     assert!(t0.elapsed().as_millis() >= 900);
@@ -615,7 +746,9 @@ fn el_gobierno_no_descansa_si_la_carga_es_normal() {
         sleep_ms: 0,
         ..Governor::default()
     };
-    let info = gov.tick_with("0.50 0.60 0.70 1/100 1", || "0.50 0.60 0.70 1/100 1".to_string());
+    let info = gov.tick_with("0.50 0.60 0.70 1/100 1", || {
+        "0.50 0.60 0.70 1/100 1".to_string()
+    });
     assert!(!info.paused);
 }
 
@@ -657,8 +790,18 @@ fn list_los_contenedores() {
 
 // ---------------------------------------------------------------------------
 // Paridad: MCP y agent_coding
+//
+// Estos 3 tests necesitan `mcp_ext` y `agent_coding`, que **sólo existen en
+// el crate principal** (`megadaemon-core`). El crate delgado
+// (`md-backup-crate`, el que compila para ARM64 con 400 MB de pico) NO los
+// incluye ⇒ ahí se saltan (`paridad_mcp` no está en su `default`).
+//
+// MEASURED 2026-11-22: el crate delgado compilaba el test pero **fallaba** con
+// `E0432: unresolved import megadaemon_core::mcp_ext` ⇒ el error era
+// real, no del código del backup.
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "paridad_mcp")]
 #[test]
 fn la_tool_mcp_phone_backup_exige_confirm() {
     use megadaemon_core::mcp_ext;
@@ -672,6 +815,7 @@ fn la_tool_mcp_phone_backup_exige_confirm() {
     assert!(txt.contains("confirm=true"), "texto: {txt}");
 }
 
+#[cfg(feature = "paridad_mcp")]
 #[test]
 fn la_tool_mcp_phone_backup_inventaria() {
     use megadaemon_core::mcp_ext;
@@ -692,6 +836,7 @@ fn la_tool_mcp_phone_backup_inventaria() {
     assert!(j["packages"].as_u64().unwrap_or(0) >= 2);
 }
 
+#[cfg(feature = "paridad_mcp")]
 #[test]
 fn megadaemon_tool_bridges_a_phone_backup() {
     use megadaemon_core::agent_coding;
@@ -709,5 +854,9 @@ fn megadaemon_tool_bridges_a_phone_backup() {
         true,
     );
     assert!(res.ok, "megadaemon_tool falló: {}", res.output);
-    assert!(res.output.contains("com.test.app"), "salida: {}", res.output);
+    assert!(
+        res.output.contains("com.test.app"),
+        "salida: {}",
+        res.output
+    );
 }

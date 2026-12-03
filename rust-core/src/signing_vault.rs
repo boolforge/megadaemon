@@ -155,7 +155,11 @@ pub fn sanitize_name(name: &str) -> Result<String, String> {
         return Err("nombre vacio".to_string());
     }
     if n.len() > MAX_NAME_LEN {
-        return Err(format!("nombre demasiado largo ({} > {})", n.len(), MAX_NAME_LEN));
+        return Err(format!(
+            "nombre demasiado largo ({} > {})",
+            n.len(),
+            MAX_NAME_LEN
+        ));
     }
     if !n
         .chars()
@@ -224,7 +228,9 @@ impl SigningVault {
     /// (zona, nombre) para que dos ejecuciones den el mismo fichero.
     pub fn write_manifest(&self, entries: &[VaultEntry]) -> Result<(), String> {
         let mut sorted: Vec<&VaultEntry> = entries.iter().collect();
-        sorted.sort_by(|a, b| (a.zone.as_str(), a.name.as_str()).cmp(&(b.zone.as_str(), b.name.as_str())));
+        sorted.sort_by(|a, b| {
+            (a.zone.as_str(), a.name.as_str()).cmp(&(b.zone.as_str(), b.name.as_str()))
+        });
         let mut text = String::new();
         for e in sorted {
             let line = serde_json::to_string(e).map_err(|e| e.to_string())?;
@@ -292,7 +298,8 @@ impl SigningVault {
             .find(|e| e.name == safe)
             .ok_or_else(|| format!("no existe en la boveda: {}", safe))?
             .clone();
-        let zone = Zone::parse(&entry.zone).ok_or_else(|| format!("zona invalida: {}", entry.zone))?;
+        let zone =
+            Zone::parse(&entry.zone).ok_or_else(|| format!("zona invalida: {}", entry.zone))?;
         let data = fs::read(self.entry_path(zone, &safe)).map_err(|e| e.to_string())?;
         let actual = sha256_hex(&data);
         if actual != entry.sha256 {
@@ -310,7 +317,9 @@ impl SigningVault {
         if let Some(z) = zone {
             entries.retain(|e| e.zone == z.as_str());
         }
-        entries.sort_by(|a, b| (a.zone.as_str(), a.name.as_str()).cmp(&(b.zone.as_str(), b.name.as_str())));
+        entries.sort_by(|a, b| {
+            (a.zone.as_str(), a.name.as_str()).cmp(&(b.zone.as_str(), b.name.as_str()))
+        });
         Ok(entries)
     }
 
@@ -324,7 +333,8 @@ impl SigningVault {
             .find(|e| e.name == safe)
             .ok_or_else(|| format!("no existe en la boveda: {}", safe))?
             .clone();
-        let zone = Zone::parse(&entry.zone).ok_or_else(|| format!("zona invalida: {}", entry.zone))?;
+        let zone =
+            Zone::parse(&entry.zone).ok_or_else(|| format!("zona invalida: {}", entry.zone))?;
         let path = self.entry_path(zone, &safe);
         if !path.exists() {
             return Ok(VerifyReport {
@@ -343,7 +353,11 @@ impl SigningVault {
             name: safe,
             zone: entry.zone.clone(),
             ok,
-            reason: if ok { String::new() } else { "sha256 no coincide".to_string() },
+            reason: if ok {
+                String::new()
+            } else {
+                "sha256 no coincide".to_string()
+            },
             expected_sha256: entry.sha256.clone(),
             actual_sha256: actual,
         })
@@ -398,9 +412,21 @@ impl SigningVault {
                     continue;
                 }
             };
-            let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
-            let declared = v.get("sha256").and_then(|x| x.as_str()).unwrap_or("").to_string();
-            let content_b64 = v.get("content_b64").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let name = v
+                .get("name")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            let declared = v
+                .get("sha256")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            let content_b64 = v
+                .get("content_b64")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             let safe = match sanitize_name(&name) {
                 Ok(s) => s,
                 Err(e) => {
@@ -413,7 +439,9 @@ impl SigningVault {
                 Ok(d) => d,
                 Err(e) => {
                     report.rejected += 1;
-                    report.errors.push(format!("{}: base64 invalido: {}", safe, e));
+                    report
+                        .errors
+                        .push(format!("{}: base64 invalido: {}", safe, e));
                     continue;
                 }
             };
@@ -427,8 +455,16 @@ impl SigningVault {
                 continue;
             }
             // Aceptada: se escribe en la zona PÚBLICA y se indexa.
-            let mime = v.get("mime").and_then(|x| x.as_str()).unwrap_or("").to_string();
-            let origin = v.get("origin").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let mime = v
+                .get("mime")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            let origin = v
+                .get("origin")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             let entry = self.put(&safe, Zone::Public, &data, &mime, &origin)?;
             entries.retain(|e| !(e.name == entry.name && e.zone == entry.zone));
             entries.push(entry);
@@ -470,9 +506,7 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
             let zone = match args.get("zone").and_then(|v| v.as_str()) {
                 Some(z) => match Zone::parse(z) {
                     Some(zone) => zone,
-                    None => {
-                        return json!({"ok": false, "error": format!("zona invalida: {}", z)})
-                    }
+                    None => return json!({"ok": false, "error": format!("zona invalida: {}", z)}),
                 },
                 None => {
                     return json!({
@@ -484,7 +518,9 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
             let content = match args.get("content_b64").and_then(|v| v.as_str()) {
                 Some(b64) => match base64ct::Base64::decode_vec(b64) {
                     Ok(d) => d,
-                    Err(e) => return json!({"ok": false, "error": format!("base64 invalido: {}", e)}),
+                    Err(e) => {
+                        return json!({"ok": false, "error": format!("base64 invalido: {}", e)})
+                    }
                 },
                 None => Vec::new(),
             };
@@ -512,13 +548,16 @@ pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
             Err(e) => json!({"ok": false, "error": e}),
         },
         "import_public" => {
-            let bundle = args.get("bundle_b64").and_then(|v| v.as_str()).unwrap_or("");
+            let bundle = args
+                .get("bundle_b64")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             match vault.import_public(bundle) {
                 Ok(report) => json!({"ok": true, "report": report}),
                 Err(e) => json!({"ok": false, "error": e}),
             }
         }
-        other => json!({"ok": false, "error": format!("accion desconocida: {}", other)}),
+        other => json!({"ok": false, "error": format!("accion_desconocida: {}", other)}),
     }
 }
 
@@ -548,7 +587,13 @@ mod tests {
         let vault = SigningVault::new(&dir).unwrap();
         let data = b"-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
         let entry = vault
-            .put("cert.pem", Zone::Public, data, "application/x-pem-file", "test")
+            .put(
+                "cert.pem",
+                Zone::Public,
+                data,
+                "application/x-pem-file",
+                "test",
+            )
             .unwrap();
         assert_eq!(entry.zone, "public");
         assert_eq!(entry.size_bytes, data.len() as u64);
@@ -563,7 +608,9 @@ mod tests {
     fn verify_detects_tampering() {
         let dir = temp_dir("tamper");
         let vault = SigningVault::new(&dir).unwrap();
-        vault.put("a.bin", Zone::Public, b"contenido original", "", "").unwrap();
+        vault
+            .put("a.bin", Zone::Public, b"contenido original", "", "")
+            .unwrap();
         let ok = vault.verify("a.bin").unwrap();
         assert!(ok.ok, "deberia estar ok: {:?}", ok);
         // Se manipula el fichero por fuera de la boveda.
@@ -581,7 +628,9 @@ mod tests {
     fn private_zone_is_never_exported() {
         let dir = temp_dir("private");
         let vault = SigningVault::new(&dir).unwrap();
-        vault.put("pub.pem", Zone::Public, b"publico", "", "").unwrap();
+        vault
+            .put("pub.pem", Zone::Public, b"publico", "", "")
+            .unwrap();
         vault
             .put("priv.key", Zone::Private, b"CLAVE PRIVADA", "", "")
             .unwrap();
@@ -589,8 +638,14 @@ mod tests {
         let decoded = base64ct::Base64::decode_vec(&bundle).unwrap();
         let text = String::from_utf8(decoded).unwrap();
         assert!(text.contains("pub.pem"), "debe exportar la zona publica");
-        assert!(!text.contains("priv.key"), "NO debe exportar la zona privada");
-        assert!(!text.contains("CLAVE PRIVADA"), "NO debe exportar contenido privado");
+        assert!(
+            !text.contains("priv.key"),
+            "NO debe exportar la zona privada"
+        );
+        assert!(
+            !text.contains("CLAVE PRIVADA"),
+            "NO debe exportar contenido privado"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -598,7 +653,8 @@ mod tests {
     fn import_verifies_sha256_at_destination() {
         let dir = temp_dir("import");
         let src = SigningVault::new(&dir).unwrap();
-        src.put("x.p7s", Zone::Public, b"contenido", "", "").unwrap();
+        src.put("x.p7s", Zone::Public, b"contenido", "", "")
+            .unwrap();
         let bundle = src.export_public().unwrap();
 
         // Destino: el mismo bundle (sha-256 correcto) -> se acepta.
@@ -638,7 +694,9 @@ mod tests {
         assert!(vault.put("a/b", Zone::Public, b"x", "", "").is_err());
         assert!(vault.put(".hidden", Zone::Public, b"x", "", "").is_err());
         assert!(vault.put("", Zone::Public, b"x", "", "").is_err());
-        assert!(vault.put("ok_name-1.pem", Zone::Public, b"x", "", "").is_ok());
+        assert!(vault
+            .put("ok_name-1.pem", Zone::Public, b"x", "", "")
+            .is_ok());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -712,7 +770,11 @@ mod tests {
         assert_eq!(out2.get("ok").and_then(|v| v.as_bool()), Some(true));
         // put + get + verify por la via del tool.
         let b64 = base64ct::Base64::encode_string(b"hola");
-        let put = handle_action("put", &json!({"name":"t.txt","zone":"public","content_b64":b64}), &dir);
+        let put = handle_action(
+            "put",
+            &json!({"name":"t.txt","zone":"public","content_b64":b64}),
+            &dir,
+        );
         assert_eq!(put.get("ok").and_then(|v| v.as_bool()), Some(true));
         let verify = handle_action("verify", &json!({"name":"t.txt"}), &dir);
         assert_eq!(verify.get("ok").and_then(|v| v.as_bool()), Some(true));

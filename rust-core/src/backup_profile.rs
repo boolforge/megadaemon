@@ -242,7 +242,7 @@ pub fn browser_specs() -> Vec<BrowserSpec> {
         "app_chrome/Default/History".to_string(),
         "app_chrome/Default/Preferences".to_string(),
         "app_chrome/Default/Web Data".to_string(),
-        // MEDIDO en este móvil (2026-11-22): Chrome **no** tiene "Login Data"
+        // MEASURED en este móvil (2026-11-22): Chrome **no** tiene "Login Data"
         // (sí "Web Data" y "Account Web Data"): las contraseñas van en otro
         // sitio según la versión, así que se copian las dos variantes.
         "app_chrome/Default/Account Web Data".to_string(),
@@ -509,10 +509,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
     let mut warnings: Vec<String> = Vec::new();
     let mut packages: Vec<String> = Vec::new();
 
-    let data_user = first_existing(&[
-        &format!("{root}/data/user/0"),
-        &format!("{root}/data/data"),
-    ]);
+    let data_user = first_existing(&[&format!("{root}/data/user/0"), &format!("{root}/data/data")]);
     if data_user.is_none() {
         warnings.push(
             "no se encuentra /data/user/0: sin root el sandbox de las apps es \
@@ -539,7 +536,12 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
                 continue;
             }
             let mut files = Vec::new();
-            collect_files(&base, &format!("profile/apps/{pkg}/shared_prefs"), &mut files, 0);
+            collect_files(
+                &base,
+                &format!("profile/apps/{pkg}/shared_prefs"),
+                &mut files,
+                0,
+            );
             for (rel, path) in files {
                 push_entry(
                     &mut entries,
@@ -575,7 +577,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
         }
     }
 
-    // MEDIDO (2026-11-25): la CACHÉ de la app NO aparecía en el plan.  El
+    // MEASURED (2026-11-25): la CACHÉ de la app NO aparecía en el plan.  El
     // plan es el INFORME de lo que se entra y lo que no (con su motivo);
     // dejar la caché invisible hacía que el usuario no viera por qué
     // faltaba.  Se recorre SIEMPRE que se listen las apps (aunque el bucket
@@ -642,8 +644,14 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
     // 3) Certificados.
     if buckets.contains(&Bucket::Certificates) {
         for (dir, rel) in [
-            (format!("{root}/data/misc/keychain"), "profile/certs/keychain"),
-            (format!("{root}/data/misc/keystore"), "profile/certs/keystore"),
+            (
+                format!("{root}/data/misc/keychain"),
+                "profile/certs/keychain",
+            ),
+            (
+                format!("{root}/data/misc/keystore"),
+                "profile/certs/keystore",
+            ),
         ] {
             let mut files = Vec::new();
             collect_files(Path::new(&dir), rel, &mut files, 0);
@@ -660,7 +668,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
             }
         }
         // Los `.p12`/`.cer` del usuario (bancos, FNMT, etc.).
-        if let Some(dr) = &data_user {
+        if let Some(_dr) = &data_user {
             for (pkg, dir) in &package_dirs {
                 let mut hits = Vec::new();
                 collect_by_extension(dir, &["p12", "pfx", "cer", "crt", "pem"], 5, &mut hits);
@@ -708,15 +716,15 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
                                     && p.file_name()
                                         .map(|n| {
                                             let n = n.to_string_lossy().to_string();
-                                            n.ends_with(".default") || n.ends_with(".default-release")
+                                            n.ends_with(".default")
+                                                || n.ends_with(".default-release")
                                         })
                                         .unwrap_or(false)
                             })
                             .collect();
                         profiles.sort();
                         for prof in profiles {
-                            let fname =
-                                prof.file_name().unwrap().to_string_lossy().to_string();
+                            let fname = prof.file_name().unwrap().to_string_lossy().to_string();
                             let full = prof.join(rel);
                             let r = format!("profile/browser/{}/{}/{}", spec.package, fname, rel);
                             if full.is_file() {
@@ -896,7 +904,7 @@ fn push_entry(
     policy: &ProfilePolicy,
     packages: &[String],
 ) {
-    let (size, mtime) = stat_of(path);
+    let (size, _mtime) = stat_of(path);
     let abs = path.to_string_lossy().to_string();
     let (included, why) = decide(policy, pkg, &abs, size, packages);
     push_entry_with(
@@ -1187,7 +1195,7 @@ impl StreamManifest {
 /// **antes** de empezar a subir ⇒ hay que saber el tamaño del TAR de
 /// antemano: 512 por cabecera de entrada + contenido alineado + 1024 de fin.
 pub fn tar_total_bytes(manifest_len: u64, files: &[u64]) -> u64 {
-    // MEDIDO (2026-11-25): el cálculo SUMABA SÓLO EL RELLENO de cada
+    // MEASURED (2026-11-25): el cálculo SUMABA SÓLO EL RELLENO de cada
     // fichero, no sus bytes ⇒ el total del TAR salía 402 por debajo de un
     // múltiplo de 512 (un TAR SIEMPRE es múltiplo de 512: cabecera +
     // contenido + relleno + los 1024 bytes de fin).  Como ese total se usa
@@ -1297,7 +1305,7 @@ pub fn stream_to_drive(
 
 /// Escribe el TAR byte a byte en la tubería, anotando cada trozo.
 ///
-/// MEDIDO (2026-11-25): aquí había un **contrato roto**.  La tubería
+/// MEASURED (2026-11-25): aquí había un **contrato roto**.  La tubería
 /// (`Pipeline`) reparte los trozos por `chunk_bytes` (Drive exige múltiplos
 /// de 256 KiB) y calcula el desplazamiento dentro del tramo con
 /// `índice * chunk_bytes`, pero el pusher empujaba **piezas variables**
@@ -1475,7 +1483,7 @@ fn chunk_stream(manifest: &StreamManifest, index: u64) -> usize {
 /// Offset (bytes) del primer trozo del tramo.
 /// Ruta del fichero de un tramo.
 ///
-/// MEDIDO (2026-11-25): aquí se leía SIEMPRE `part{NN}`, pero los sinks
+/// MEASURED (2026-11-25): aquí se leía SIEMPRE `part{NN}`, pero los sinks
 /// (los dos: `FileSink` y `DriveSink`) escriben `{prefijo}.part{NN}`.  El
 /// manifiesto ya guarda el nombre real en `parts[].name` ⇒ se usa ese, y
 /// sólo si no hay nombre se cae al `part{NN}` de siempre.
@@ -1572,7 +1580,7 @@ mod tests {
     fn el_tamano_del_tar_es_exacto() {
         // 1 fichero de 100 bytes + manifiesto de 10 bytes.
         //
-        // MEDIDO (2026-11-25): el test esperaba 3072 (3 bloques de 1024),
+        // MEASURED (2026-11-25): el test esperaba 3072 (3 bloques de 1024),
         // pero la fórmula REAL es:
         //   cabecera 512 + manifiesto (512 + relleno de 10) + fichero
         //   (512 + relleno de 100) + fin (1024)

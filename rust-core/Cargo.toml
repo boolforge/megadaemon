@@ -6,7 +6,7 @@ authors = ["MegaDaemon Engineering Team <megadaemon@agy.internal>"]
 description = "MegaDaemon v13.0 Zenith — Pure Rust Multi-OS RE Workbench (DiE, Binwalk, Tile Molester, ImHex/Kaitai, CIRX v3.4 SSA, MBA, Rizin/Frida, Exynos NPU/CV, Parasitic LLM Swarm & Antigravity MCP Server)"
 
 # El build script COMPRIME el payload de frida-gum antes de incrustarlo.
-# MEDIDO (2026-11-25): el payload son 3.269.720 B (3,12 MiB = 7,6 % del
+# MEASURED (2026-11-25): el payload son 3.269.720 B (3,12 MiB = 7,6 % del
 # binario del daemon) y comprime a 1.054.700 B con xz -9 (zstd -19 da algo
 # mas, ~1,2 MiB, y descomprime en microsegundos).  Al incrustar el
 # COMPRIMIDO y descomprimir al instalar, el binario del movil pierde ~2 MiB
@@ -15,8 +15,14 @@ description = "MegaDaemon v13.0 Zenith — Pure Rust Multi-OS RE Workbench (DiE,
 zstd = { version = "0.13", default-features = false, features = ["arrays"] }
 
 [dependencies]
+# `dlopen`/`dlsym`/`dlclose` con API segura: encapsula el `unsafe` de la
+# resolucion de simbolos y elimina el `transmute` de puntero a funcion que
+# tenia el crate escrito a mano (ver `src/sys/ffi.rs`).
+# MEASURED (2026-11-30): 0.8.9 esta en la cache local => el build `--offline`
+# del CI no necesita red.
+libloading = "0.8"
 # **ACP (Agent Client Protocol)**: esquema canónico de la industria para
-# que un editor hable con un agente. MEDIDO (2026-11-27):
+# que un editor hable con un agente. MEASURED (2026-11-27):
 #   * el crate oficial `agent-client-protocol-schema` v1.22.0 es **Apache-2.0**
 #     pero trae **54.732 lineas** y **8 dependencias** (anyhow, derive_more,
 #     indexmap, serde_with, strum, uuid, schemars) y exige **edition 2024**;
@@ -39,7 +45,6 @@ argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
 base64ct = { version = "1", features = ["alloc"] }   # base64 de la clave publica (SPKI)
 flate2 = "1"           # inflate (entradas deflate de los ZIP/APK)
 libc = "0.2"
-memmap2 = "0.9"
 ring = "0.17"          # Ed25519 (certificado propio) + CSPRNG del canal KDE Connect
 rsa = { version = "0.9", features = ["pem"] }
 rusqlite = { version = "0.32", features = ["bundled"] }  # SQLite nativo: navegadores, gestores, Telegram, SMS
@@ -110,7 +115,7 @@ default = []
 # Servidor SSH nativo (russh). Sólo Linux/Android-ARM64: el PC Linux es su
 # destino natural; en el móvil queda opcional por peso de compilación.
 #
-# MEDIDO (2026-11-28): `dep:rustls` estaba aquí y ROMPIÑA el manifiesto
+# MEASURED (2026-11-28): `dep:rustls` estaba aquí y ROMPIÑA el manifiesto
 # entero (`feature 'ssh' includes 'dep:rustls', but 'rustls' is not an
 # optional dependency`).  El prefijo `dep:` sólo vale para dependencias
 # OPCIONALES; `rustls` es obligatoria (línea 49), así que ya está activa
@@ -163,7 +168,7 @@ strip = true
 # contenedor de 3 GB. Los overrides de `package` **no** tocan el perfil de las
 # dependencias (siguen compilándose con el perfil base ⇒ no se recalcula nada).
 #
-# MEDIDO 2026-11-25 (tamaño del binario): `opt-level = 1` era la mayor parte
+# MEASURED 2026-11-25 (tamaño del binario): `opt-level = 1` era la mayor parte
 # del problema.  El asset ARM64 medido pesaba 47.191.040 B (45,0 MB) porque
 # el job de Android además DESACTIVABA el LTO (`LTO=false`, CU=16) "por
 # OOM".  Con `opt-level = 3` el código se optimiza de verdad y el binario
@@ -173,7 +178,7 @@ strip = true
 [profile.release.package.megadaemon-core]
 opt-level = 3
 codegen-units = 4
-# MEDIDO (2026-11-25, binario publicado): el override de PAQUETE **anula**
+# MEASURED (2026-11-25, binario publicado): el override de PAQUETE **anula**
 # el `strip = true` del perfil base (Cargo no lo hereda aqui).  Sin esta
 # linea el binarioPublished llevaba `.symtab` (2.661.408 B) + `.strtab`
 # (4.166.193 B) = 6.827.601 B = 6,52 MiB (15,9 % del binario) de tabla de

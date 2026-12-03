@@ -35,7 +35,7 @@ fn tmp_dir(tag: &str) -> PathBuf {
     p
 }
 
-/// HTML real del SPA del móvil (MEDIDO 2026-11-22).
+/// HTML real del SPA del móvil (MEASURED 2026-11-22).
 const SPA: &str = r#"<!doctype html>
 <html lang="en"><head><title>Jetski Web</title></head><body>
 <script>window.__APP_CONFIG__ = {"productName":"antigravity-app","csrfToken":"f29b6cc2-d1c5-4627-bcb1-18c7537f2f5e","appVersion":"2.11.0","releaseChannel":"stable","devMode":false};</script>

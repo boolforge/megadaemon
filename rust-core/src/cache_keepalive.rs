@@ -1,7 +1,7 @@
 //! **Keepalive del caché de prompt del proveedor** (patrón 2 de
 //! `docs/DISENO_PATRONES_CLI_RUST.md`).
 //!
-//! MEDIDO en el producto de referencia (`affogato/cache_keepalive*.rs`, 5
+//! MEASURED en el producto de referencia (`affogato/cache_keepalive*.rs`, 5
 //! ficheros): mantener vivo el **caché de prompt** del proveedor entre turnos.
 //! Un modelo con *prompt caching* cobra mucho menos si el prefijo no cambia;
 //! un agente que corta el contexto o cambia de modelo pierde el caché.
@@ -16,7 +16,7 @@
 //! tool MCP.  Este módulo NO depende de nada externo (ni de la red, ni de
 //! Drive): es una política local y determinista.
 //!
-//! MEDIDO 2026-11-28: implementación propia; el fichero del producto de
+//! MEASURED 2026-11-28: implementación propia; el fichero del producto de
 //! referencia es material propietario y NO se ha copiado (sólo la
 //! arquitectura).
 
@@ -38,7 +38,7 @@ pub enum Rol {
 impl Rol {
     /// ¿Este rol puede formar parte de un prefijo **cacheable**?
     ///
-    /// MEDIDO: el resultado de una herramienta se inyecta entre turnos ⇒
+    /// MEASURED: el resultado de una herramienta se inyecta entre turnos ⇒
     /// invalida el caché.  Por eso es *volátil*.
     pub fn es_estable(self) -> bool {
         !matches!(self, Rol::Herramienta)
@@ -52,7 +52,7 @@ pub struct Entrada {
     pub contenido: String,
     /// ¿El contenido depende del turno (herramientas, fechas, estado)?
     ///
-    /// MEDIDO: una herramienta "dinámica" invalida el caché aunque el rol
+    /// MEASURED: una herramienta "dinámica" invalida el caché aunque el rol
     /// sea estable.
     pub dinamica: bool,
 }
@@ -85,7 +85,7 @@ impl Entrada {
 /// El **prefijo cacheable** de una petición: la*racha inicial* de entradas
 /// estables.
 ///
-/// MEDIDO: el caché del proveedor cubre un PREFIJO.  En cuanto aparece una
+/// MEASURED: el caché del proveedor cubre un PREFIJO.  En cuanto aparece una
 /// entrada volátil (resultado de herramienta, contenido dinámico), todo lo
 /// que viene después ya no está cacheado ⇒ el prefijo termina ahí.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -115,7 +115,7 @@ impl Prefijo {
 
     /// ¿El prefijo tiene algo que cachear?
     ///
-    /// MEDIDO: un prefijo por debajo del mínimo no compensa (la primera
+    /// MEASURED: un prefijo por debajo del mínimo no compensa (la primera
     /// llamada con caché suele ser más cara).
     pub fn es_util(&self, minimo_chars: usize) -> bool {
         self.chars >= minimo_chars
@@ -134,7 +134,7 @@ pub struct Politica {
 }
 
 impl Default for Politica {
-    /// MEDIDO (2026-11-28): valores por defecto.  El TTL de 5 minutos es el
+    /// MEASURED (2026-11-28): valores por defecto.  El TTL de 5 minutos es el
     /// habitual en los proveedores con caché de prompt; el mínimo de 1.024
     /// caracteres es el umbral por debajo del cual el caché no suele
     /// compensar.
@@ -155,7 +155,7 @@ pub struct Estado {
     pub firma: String,
     /// Caracteres del prefijo cacheado.
     pub chars: usize,
-    /// Cuándo se起用 por última vez (segundos desde la época).
+    /// Cuándo se usó por última vez (segundos desde la época).
     pub ultimo_uso_s: u64,
 }
 
@@ -201,7 +201,7 @@ pub struct Plan {
 
 /// Firma estable del prefijo.
 ///
-/// MEDIDO: lo que decide si el caché sigue vivo es si el PREFIJO es idéntico
+/// MEASURED: lo que decide si el caché sigue vivo es si el PREFIJO es idéntico
 /// byte a byte.  La firma es un hash FNV-1a (sin dependencias externas).
 pub fn firma(entradas: &[Entrada]) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -312,7 +312,7 @@ pub fn evaluar(
 
 /// Estado NUEVO que hay que recordar para el siguiente turno.
 ///
-/// MEDIDO: si la decisión es `Invalidado`, el estado anterior ya no vale
+/// MEASURED: si la decisión es `Invalidado`, el estado anterior ya no vale
 /// (el caché se perdió) ⇒ se empieza de cero con la firma actual.
 pub fn estado_siguiente(plan: &Plan, entradas: &[Entrada], ahora_s: u64) -> Estado {
     let prefijo = Prefijo::calcular(entradas);
@@ -362,10 +362,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
         }
         "evaluar" => {
             let entradas = leer_entradas(args.get(1).map(|s| s.as_str()).unwrap_or(""))?;
-            let ahora: u64 = args
-                .get(2)
-                .and_then(|s| s.parse::<u64>().ok())
-                .unwrap_or(0);
+            let ahora: u64 = args.get(2).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
             let politica = Politica::default();
             let plan = evaluar(None, &entradas, ahora, &politica);
             Ok(json!({
@@ -384,7 +381,9 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
                 "presupuesto_chars": p.presupuesto_chars,
             }))
         }
-        "" => Err("uso: cache-keepalive <prefijo|evaluar|politica> [entradas] [ahora_s]".to_string()),
+        "" => {
+            Err("uso: cache-keepalive <prefijo|evaluar|politica> [entradas] [ahora_s]".to_string())
+        }
         otro => Err(format!("subcomando desconocido: {}", otro)),
     }
 }
@@ -462,7 +461,10 @@ mod tests {
     fn la_firma_no_cambia_si_el_prefijo_es_identico() {
         let a = prompt_largo();
         let b = prompt_largo();
-        assert_eq!(firma(&Prefijo::calcular(&a).entradas), firma(&Prefijo::calcular(&b).entradas));
+        assert_eq!(
+            firma(&Prefijo::calcular(&a).entradas),
+            firma(&Prefijo::calcular(&b).entradas)
+        );
     }
 
     #[test]
@@ -470,7 +472,10 @@ mod tests {
         let a = prompt_largo();
         let mut b = prompt_largo();
         b[0].contenido.push('X');
-        assert_ne!(firma(&Prefijo::calcular(&a).entradas), firma(&Prefijo::calcular(&b).entradas));
+        assert_ne!(
+            firma(&Prefijo::calcular(&a).entradas),
+            firma(&Prefijo::calcular(&b).entradas)
+        );
     }
 
     #[test]
@@ -483,7 +488,10 @@ mod tests {
             Entrada::estable(Rol::Usuario, "dos"),
             Entrada::estable(Rol::Sistema, "uno"),
         ];
-        assert_ne!(firma(&Prefijo::calcular(&a).entradas), firma(&Prefijo::calcular(&b).entradas));
+        assert_ne!(
+            firma(&Prefijo::calcular(&a).entradas),
+            firma(&Prefijo::calcular(&b).entradas)
+        );
     }
 
     #[test]

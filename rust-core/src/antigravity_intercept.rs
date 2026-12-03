@@ -13,7 +13,7 @@
 //! y para eso está el `pclntab`: el motor RE del repo (`go-retool`, ya
 //! dependencia del daemon) recupera **161.682 nombres** con su dirección.
 //!
-//! MEDIDO (2026-11-23, `/workspace/agy-re/liblanguage_server.so`):
+//! MEASURED (2026-11-23, `/workspace/agy-re/liblanguage_server.so`):
 //!
 //! * `pclntab` en `0x1449ff0`, 161.682 funciones, **161.682 nombres
 //!   resueltos**; el módulo carga con `p_vaddr 0` ⇒ **dirección en runtime
@@ -128,7 +128,7 @@ pub fn va_de_hex(s: &str) -> Option<u64> {
 /// `base` es el **bias de carga** del módulo en el proceso vivo (0 si
 /// todavía no se ha calculado: las direcciones salen en VA del ELF).
 pub fn resolver(datos: &[u8], base: u64) -> Result<Vec<Objetivo>, String> {
-    // MEDIDO (2026-11-25, movil): aqui se usaba el NUMERO de funciones como
+    // MEASURED (2026-11-25, movil): aqui se usaba el NUMERO de funciones como
     // offset (la funcion devolvia nfunc) => go-retool leia bytes arbitrarios
     // y fallaba con "unsupported pclntab magic 0x00000424" => el plan de
     // hooks nunca se escribia => el LS no se redirigia al gateway.
@@ -222,7 +222,7 @@ pub fn plan_txt(objetivos: &[Objetivo], modulo: &str) -> String {
 /// El plan en el formato del payload **con la 5ª columna**: el valor a
 /// devolver (en HEX) cuando la tarea sustituye el retorno.
 ///
-/// MEDIDO (2026-11-24, el payload lo soporta desde `f0c4fb9`):
+/// MEASURED (2026-11-24, el payload lo soporta desde `f0c4fb9`):
 /// `RUTA_O_NOMBRE TAB VA_ELF_HEX TAB ID TAB TAREA [TAB VALOR_HEX]`
 ///
 /// Para `sustituir_url` el valor es la URL parcheada **en hexadecimal**
@@ -261,14 +261,14 @@ pub fn plan_txt_con_valores(
 
 /// Ruta donde el **payload de frida-gum** lee el plan.
 ///
-/// MEDIDO (2026-11-23) en `crates/hooks-payload/src/plan.rs`:
+/// MEASURED (2026-11-23) en `crates/hooks-payload/src/plan.rs`:
 /// `RUTA_PLAN_POR_DEFECTO = "/data/local/tmp/megadaemon/hooks-plan.txt"`
 /// (o la variable de entorno `MEGADAEMON_HOOK_PLAN`).
 pub const RUTA_PLAN_PAYLOAD: &str = "/data/local/tmp/megadaemon/hooks-plan.txt";
 
 /// Plan EXTERNO de hooks (opcional).
 ///
-/// MEDIDO (2026-11-26): el daemon escribe SIEMPRE su plan propio (6 hooks)
+/// MEASURED (2026-11-26): el daemon escribe SIEMPRE su plan propio (6 hooks)
 /// en [`RUTA_PLAN_PAYLOAD`] ⇒ machaca el plan **masivo** que genera
 /// `tools/agy-probes/generar_plan_hooks.py` (396 sondas desde el pclntab).
 ///
@@ -302,8 +302,7 @@ pub fn ruta_plan_externo() -> Option<std::path::PathBuf> {
 ///
 /// Devuelve el número de hooks copiados.
 fn instalar_plan_externo(externo: &std::path::Path) -> Result<usize, String> {
-    let txt = std::fs::read(externo)
-        .map_err(|e| format!("{}: {e}", externo.display()))?;
+    let txt = std::fs::read(externo).map_err(|e| format!("{}: {e}", externo.display()))?;
     let ruta_txt = PathBuf::from(RUTA_PLAN_PAYLOAD);
     if let Some(dir) = ruta_txt.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -312,17 +311,14 @@ fn instalar_plan_externo(externo: &std::path::Path) -> Result<usize, String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        // MEDIDO (2026-11-26, movil): el payload lee el plan DENTRO del
+        // MEASURED (2026-11-26, movil): el payload lee el plan DENTRO del
         // proceso de la app (que corre como el usuario de la app, no como
         // root) => con 0600 root NO lo puede leer y no se engancha ni un
         // hook.  El plan sólo lleva direcciones y nombres de función (no
         // hay ningun secreto) => 0644.
         let _ = std::fs::set_permissions(&ruta_txt, std::fs::Permissions::from_mode(0o644));
     }
-    let hooks = txt
-        .iter()
-        .filter(|b| **b == b'\n')
-        .count();
+    let hooks = txt.iter().filter(|b| **b == b'\n').count();
     // El JSON del state dir: mismo sitio, pero se marca de dónde sale.
     let ruta_json =
         std::path::PathBuf::from(crate::cockpit_server::state_dir()).join("agy/hooks-plan.json");
@@ -359,7 +355,7 @@ fn instalar_plan_externo(externo: &std::path::Path) -> Result<usize, String> {
 /// `base` = el bias de carga del `.so` en el proceso vivo (0 si aún no se ha
 /// medido: el payload puede calcularlo con los maps).
 pub fn escribir_plan_para_el_payload(base: u64) -> Result<Value, String> {
-    // MEDIDO (2026-11-26): si hay un plan EXTERNO (el masivo de 396 sondas
+    // MEASURED (2026-11-26): si hay un plan EXTERNO (el masivo de 396 sondas
     // que genera `tools/agy-probes/generar_plan_hooks.py`), se copia tal
     // cual y NO se pisa con el plan propio del daemon (6 hooks).
     if let Some(externo) = ruta_plan_externo() {
@@ -406,7 +402,7 @@ pub fn escribir_plan_para_el_payload(base: u64) -> Result<Value, String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        // MEDIDO (2026-11-26, movil): el payload lee el plan DENTRO del
+        // MEASURED (2026-11-26, movil): el payload lee el plan DENTRO del
         // proceso de la app (que corre como el usuario de la app, no como
         // root) => con 0600 root NO lo puede leer y no se engancha ni un
         // hook.  El plan sólo lleva direcciones y nombres de función (no
@@ -522,7 +518,7 @@ mod tests {
 
     #[test]
     fn el_plan_txt_con_valores_añade_la_quinta_columna() {
-        // MEDIDO (2026-11-24): el payload lee la 5ª columna como el valor
+        // MEASURED (2026-11-24): el payload lee la 5ª columna como el valor
         // a devolver, en HEX.
         let objs = vec![
             Objetivo {
@@ -582,7 +578,7 @@ mod tests {
         }
     }
 
-    /// MEDIDO (2026-11-26): el daemon escribía SIEMPRE su plan de 6 hooks
+    /// MEASURED (2026-11-26): el daemon escribía SIEMPRE su plan de 6 hooks
     /// sobre `/data/local/tmp/megadaemon/hooks-plan.txt` ⇒ machacaba el
     /// plan masivo de 396 sondas.  Con un plan EXTERNO en el state dir, el
     /// daemon copia ese plan tal cual.
@@ -607,7 +603,8 @@ mod tests {
 
     #[test]
     fn la_ruta_del_plan_externo_vive_en_el_state_dir() {
-        let p = std::path::PathBuf::from(crate::cockpit_server::state_dir()).join(RUTA_PLAN_EXTERNO);
+        let p =
+            std::path::PathBuf::from(crate::cockpit_server::state_dir()).join(RUTA_PLAN_EXTERNO);
         assert!(p.to_string_lossy().ends_with("agy/hooks-plan-externo.txt"));
     }
 }

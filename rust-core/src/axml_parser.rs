@@ -38,7 +38,10 @@ pub fn parse_axml(data: &[u8]) -> Result<AxmlReport, String> {
     let mut pos = 8usize;
     let sp_type = u16_le(data, pos)?;
     if sp_type != 0x0001 {
-        return Err(format!("expected RES_STRING_POOL_TYPE (0x0001), got 0x{:04x}", sp_type));
+        return Err(format!(
+            "expected RES_STRING_POOL_TYPE (0x0001), got 0x{:04x}",
+            sp_type
+        ));
     }
     let sp_size = u32_le(data, pos + 4)? as usize;
     let str_count = u32_le(data, pos + 8)? as usize;

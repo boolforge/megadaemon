@@ -167,7 +167,7 @@ Las reglas de `docs/COORDINATION.md` siguen vigentes. En resumen:
   en una salida: se muestran como `sha16`.
 * Los respaldos van a la carpeta **privada** de Drive
   (`15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0`), no a una carpeta compartida.
-* **PII tampoco**: MEDIDO (2026-11-26) los 9 PDF de `Facturas jazztel`
+* **PII tampoco**: MEASURED (2026-11-26) los 9 PDF de `Facturas jazztel`
   llevan **el NIF del titular en el nombre del fichero**. En cualquier
   informe del repo, documento o mensaje, ese nombre va **enmascarado**
   (`<NIF>_J….pdf`), igual que el resto de datos personales de la factura
@@ -199,7 +199,7 @@ con su entrada en `docs/IDEAS_BACKLOG.md`.
 
 ## 7. El canal manda: nada de conexiones dependientes de un humano
 
-MEDIDO (2026-11-26): el *quick tunnel* de Cloudflare **cambia de hostname en
+MEASURED (2026-11-26): el *quick tunnel* de Cloudflare **cambia de hostname en
 cada relanzamiento** y el relé canónico se cae ⇒ el sandbox se queda ciego y
 la única salida es que alguien se conecte a mano. Eso **no puede** ser el
 mecanismo normal.
@@ -220,7 +220,7 @@ terminado**: le falta el push o el pull.
 
 ## 8. Batería: el móvil es un recurso compartido y limitado
 
-MEDIDO: el móvil estaba al 14 % de batería con la carga al 98 % de RAM.
+MEASURED: el móvil estaba al 14 % de batería con la carga al 98 % de RAM.
 
 * Todo lo que use red o CPU en el móvil **respeta el modo ahorro**
   (`battery_advanced::modo_ahorro_activo()`): el periodo se duplica.

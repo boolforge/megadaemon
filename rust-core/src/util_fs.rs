@@ -28,27 +28,21 @@ use std::path::{Path, PathBuf};
 pub fn write_atomic(path: &Path, data: &[u8], mode: u32) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)
-                .map_err(|e| format!("mkdir {}: {}", parent.display(), e))?;
+            fs::create_dir_all(parent).map_err(|e| format!("mkdir {}: {}", parent.display(), e))?;
         }
     }
     let tmp = path.with_extension(format!(
         "{}.tmp-{}",
-        path.extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("tmp"),
+        path.extension().and_then(|e| e.to_str()).unwrap_or("tmp"),
         std::process::id()
     ));
     {
-        let mut f = crear_con_modo(&tmp, mode)
-            .map_err(|e| format!("crear {}: {}", tmp.display(), e))?;
+        let mut f =
+            crear_con_modo(&tmp, mode).map_err(|e| format!("crear {}: {}", tmp.display(), e))?;
         // Por si el temporal ya existía de una ejecución anterior: `mode` en
         // `OpenOptions` sólo se aplica al CREAR el fichero.
         set_mode(&tmp, mode);
-        if let Err(e) = f
-            .write_all(data)
-            .and_then(|_| f.sync_all())
-        {
+        if let Err(e) = f.write_all(data).and_then(|_| f.sync_all()) {
             let _ = fs::remove_file(&tmp);
             return Err(format!("escribir {}: {}", tmp.display(), e));
         }

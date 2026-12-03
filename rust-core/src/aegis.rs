@@ -42,10 +42,16 @@ impl Aegis256 {
     /// Inicializa el estado con clave y nonce (RFC 10032, sec. 4.4).
     pub fn new(key: &[u8], nonce: &[u8]) -> Result<Aegis256, String> {
         if key.len() != KEY_LEN {
-            return Err(format!("la clave de AEGIS-256 son {KEY_LEN} bytes, no {}", key.len()));
+            return Err(format!(
+                "la clave de AEGIS-256 son {KEY_LEN} bytes, no {}",
+                key.len()
+            ));
         }
         if nonce.len() != NONCE_LEN {
-            return Err(format!("el nonce de AEGIS-256 son {NONCE_LEN} bytes, no {}", nonce.len()));
+            return Err(format!(
+                "el nonce de AEGIS-256 son {NONCE_LEN} bytes, no {}",
+                nonce.len()
+            ));
         }
         let mut k0 = [0u8; 16];
         let mut k1 = [0u8; 16];
@@ -56,9 +62,7 @@ impl Aegis256 {
         n0.copy_from_slice(&nonce[..16]);
         n1.copy_from_slice(&nonce[16..]);
 
-        let mut st = Aegis256 {
-            s: [[0u8; 16]; 6],
-        };
+        let mut st = Aegis256 { s: [[0u8; 16]; 6] };
         st.s[0] = xor16(&k0, &n0);
         st.s[1] = xor16(&k1, &n1);
         st.s[2] = C1;
@@ -138,7 +142,12 @@ impl Aegis256 {
         if tag_len <= 16 {
             let mut x = [0u8; 16];
             for i in 0..16 {
-                x[i] = self.s[0][i] ^ self.s[1][i] ^ self.s[2][i] ^ self.s[3][i] ^ self.s[4][i] ^ self.s[5][i];
+                x[i] = self.s[0][i]
+                    ^ self.s[1][i]
+                    ^ self.s[2][i]
+                    ^ self.s[3][i]
+                    ^ self.s[4][i]
+                    ^ self.s[5][i];
             }
             tag.extend_from_slice(&x[..tag_len]);
         } else {

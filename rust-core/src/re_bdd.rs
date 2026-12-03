@@ -244,9 +244,7 @@ impl Bdd {
             let var = self.var_of(n) as u64;
             let lo = self.hash(self.low(n));
             let hi = self.hash(self.high(n));
-            let mut x = var
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-                .rotate_left(23)
+            let mut x = var.wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(23)
                 ^ lo.wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
                 ^ hi.wrapping_mul(0x1656_67B1_9E37_79F9);
             x ^= x >> 29;
@@ -267,7 +265,7 @@ impl Bdd {
 pub use self::canonical::Canonical;
 
 mod canonical {
-    use super::*;
+    
 
     /// Forma canónica de una expresión: un hash estructural por bit.
     ///
@@ -291,10 +289,7 @@ mod canonical {
         /// ¿La expresión vale 0 para **toda** entrada?
         pub fn is_zero(&self) -> bool {
             !self.bit_hashes.is_empty()
-                && self
-                    .bit_hashes
-                    .iter()
-                    .all(|h| *h == 0x243f_6a88_85a3_08d3)
+                && self.bit_hashes.iter().all(|h| *h == 0x243f_6a88_85a3_08d3)
         }
 
         /// ¿La expresión vale una constante? Devuelve el valor si lo es.
@@ -502,10 +497,7 @@ pub fn canonicalize_pair(
 }
 
 /// Canonicaliza una expresión con una ordenación dada.
-pub fn canonicalize_with(
-    e: &crate::re_mba::MbaExpr,
-    order: &VarOrder,
-) -> Option<Canonical> {
+pub fn canonicalize_with(e: &crate::re_mba::MbaExpr, order: &VarOrder) -> Option<Canonical> {
     let mut bdd = Bdd::new();
     let bits = bits_of(&mut bdd, e, order)?;
     let mut hashes = Vec::with_capacity(bits.len());

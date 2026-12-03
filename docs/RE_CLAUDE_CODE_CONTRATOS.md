@@ -1,7 +1,7 @@
 # RE — Claude Code 2.1.332 (build nativo linux-x64)
 
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**, con su
-ruta y su hash. Lo que no se pudo medir va marcado **NO MEDIDO**.
+ruta y su hash. Lo que no se pudo medir va marcado **NOT MEASURED**.
 
 ## 1. Qué se descargó (con hashes)
 
@@ -188,8 +188,8 @@ Lista completa en el JSON de medidas.
 * **El comportamiento** (qué hace realmente cada hook): requiere ejecución, no
   sólo estática.
 * **MiniMax Code y DeepSeek Code**: no se han descargado en esta sesión ⇒
-  **NO MEDIDO**.
-* **Codex 0.172.0**: no descargado en esta sesión ⇒ **NO MEDIDO** (el paquete
+  **NOT MEASURED**.
+* **Codex 0.172.0**: no descargado en esta sesión ⇒ **NOT MEASURED** (el paquete
   `openai/codex` es Rust: ahí sí aplicaría el motor sancionado).
 * El desglose **campo a campo** de los tipos en línea de `AskUserQuestion` y
   `ProposeSkills`: el JSON lleva el tipo completo, pero no se ha aplanado.

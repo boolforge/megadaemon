@@ -189,7 +189,10 @@ pub fn leer_cabecera(bytes: &[u8]) -> Result<CabeceraSba1, String> {
     } else if bytes.starts_with(SBA_SWIFTTAR_MAGIC) {
         "SBA_SWIFTTAR".to_string()
     } else if bytes.len() < 4 {
-        return Err(format!("el fichero es demasiado corto ({} bytes)", bytes.len()));
+        return Err(format!(
+            "el fichero es demasiado corto ({} bytes)",
+            bytes.len()
+        ));
     } else {
         return Err(format!(
             "magic desconocido: {:02x?} (se esperaba SBA1 o SBA_SWIFTTAR)",
@@ -229,12 +232,7 @@ pub fn leer_cabecera(bytes: &[u8]) -> Result<CabeceraSba1, String> {
 /// Busca un u32/u64 big-endian que valga 96 o 144 cerca del principio.
 fn off_declara96_o_144(bytes: &[u8]) -> Option<usize> {
     for off in 0..bytes.len().min(16).saturating_sub(3) {
-        let v = u32::from_be_bytes([
-            bytes[off],
-            bytes[off + 1],
-            bytes[off + 2],
-            bytes[off + 3],
-        ]);
+        let v = u32::from_be_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]);
         if v == 96 || v == 144 {
             return Some(v as usize);
         }
@@ -281,7 +279,11 @@ pub fn leer_tar_zstd(bytes: &[u8], max_salida: usize) -> Result<Vec<EntradaTar>,
 }
 
 /// Extrae el contenido de un backup de Swift a disco (ZSTD → TAR → ficheros).
-pub fn extraer_tar_zstd(bytes: &[u8], dest: &Path, max_salida: usize) -> Result<Vec<String>, String> {
+pub fn extraer_tar_zstd(
+    bytes: &[u8],
+    dest: &Path,
+    max_salida: usize,
+) -> Result<Vec<String>, String> {
     let tar = descomprimir_payload(bytes, max_salida)?;
     let mut escritos = Vec::new();
     for e in leer_tar(&tar)? {

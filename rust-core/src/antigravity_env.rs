@@ -1,11 +1,11 @@
 //! **MegaDaemon absorbe el entorno y las utilidades de Antigravity**.
 //!
-//! QUÉ HAY EN EL MÓVIL (MEDIDO 2026-11-22, S21 Ultra, con root)
+//! QUÉ HAY EN EL MÓVIL (MEASURED 2026-11-22, S21 Ultra, con root)
 //! ---------------------------------------------------------------
 //! Antigravity (`com.agy`) NO es sólo una GUI: trae dentro de su sandbox
 //! privado un **userland completo de Termux**.
 //!
-//! | Cosa | Ruta | MEDIDO |
+//! | Cosa | Ruta | MEASURED |
 //! |---|---|---|
 //! | Lanzadores (stubs ELF de 781–814 B) | `/data/user/0/com.agy/files/runtime/bin/` | **862 entradas**, 849 sha256 distintos, 197 MB |
 //! | Binarios reales | `/data/user/0/com.agy/files/usr/bin/` | **849 entradas**, 45 ficheros > 500 KB |
@@ -30,7 +30,7 @@
 //! CORRECCIÓN IMPORTANTE
 //! ---------------------
 //! `antigravity_clone.rs` afirmaba que *"el móvil **no** tiene `git`"*
-//! (MEDIDO 2026-11-22: es **FALSO**; hay `git 2.56.0` en el runtime de
+//! (MEASURED 2026-11-22: es **FALSO**; hay `git 2.56.0` en el runtime de
 //! Antigravity).  Este módulo deja el dato **medido**, no el supuesto.
 //!
 //! POR QUÉ IMPORTA
@@ -69,20 +69,20 @@ pub const CATALOG_LIMIT: usize = 400;
 ///
 /// El orden es el de utilidad, no el alfabético.
 pub const KEY_TOOLS: &[&str] = &[
-    "git",         // control de versiones (el clon de Antigravity)
-    "python3",    // los scripts de RE del usuario
-    "java",       // runtime de apksigner
-    "apksigner",  // firma de APK
-    "aapt",       // inspection de APK
-    "zipalign",   // alineación de APK
-    "llvm-ar",    // toolchain NDK
-    "clang",      // toolchain NDK
-    "cmake",      // build
-    "make",       // build
-    "node",       // runtime JS
-    "curl",       // cliente HTTP (habla con la IDE)
-    "bash",       // shell
-    "rish",       // shell "real" de Android
+    "git",       // control de versiones (el clon de Antigravity)
+    "python3",   // los scripts de RE del usuario
+    "java",      // runtime de apksigner
+    "apksigner", // firma de APK
+    "aapt",      // inspection de APK
+    "zipalign",  // alineación de APK
+    "llvm-ar",   // toolchain NDK
+    "clang",     // toolchain NDK
+    "cmake",     // build
+    "make",      // build
+    "node",      // runtime JS
+    "curl",      // cliente HTTP (habla con la IDE)
+    "bash",      // shell
+    "rish",      // shell "real" de Android
 ];
 
 /// Una herramienta del entorno de Antigravity, con su lanzador y su real.
@@ -213,7 +213,9 @@ pub fn version_of(name: &str, timeout_ms: u64) -> Option<String> {
 /// Ficha completa de una herramienta: datos estáticos + versión real.
 pub fn tool_report(name: &str, timeout_ms: u64) -> Value {
     match resolve(name) {
-        None => json!({ "ok": false, "name": name, "error": "no está en el runtime de Antigravity" }),
+        None => {
+            json!({ "ok": false, "name": name, "error": "no está en el runtime de Antigravity" })
+        }
         Some(t) => {
             let version = version_of(name, timeout_ms);
             json!({
@@ -324,7 +326,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if name != "antigravity_env" {
         return None;
     }
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let accion = {
         let a = s("action");
         if a.trim().is_empty() {

@@ -4,7 +4,7 @@
 El tablón es donde el móvil se anuncia con su URL efímera: cuando el túnel
 caduca, el daemon publica uno nuevo y este script lo encuentra.
 
-MEDIDO 2026-11-25: el sandbox SÍ tiene salida a la API de Drive (la carpeta
+MEASURED 2026-11-25: el sandbox SÍ tiene salida a la API de Drive (la carpeta
 pública de Swift Backup se listó con 64.139 ficheros), pero la carpeta
 `MegaDaemon/` es PRIVADA ⇒ hace falta OAuth (refresh token).
 

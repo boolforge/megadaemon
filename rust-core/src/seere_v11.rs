@@ -15,7 +15,7 @@ pub const ACTION_MAX_TOK: u32 = 256;
 
 /// Directorio de estado EFECTIVO de la instancia (`MEGADAEMON_STATE_DIR`).
 ///
-/// MEDIDO 2026-11-23 (CI rojo, auditoría S14): la cola de tickets
+/// MEASURED 2026-11-23 (CI rojo, auditoría S14): la cola de tickets
 /// delegadas se escribía en la ruta FIJA de la app en Android
 /// ([`STATE_DIR`]).  En el CI (y en un escritorio) esa ruta NO existe y no se
 /// puede crear sin root => el `fs::write` fallaba y su error se tragaba
@@ -46,21 +46,96 @@ pub struct OpSpec {
 }
 
 pub const OP_SPEC: &[OpSpec] = &[
-    OpSpec { tok: "$",    name: "ROOT_EXEC",     help: "shell",         untrusted_ok: false },
-    OpSpec { tok: "?",    name: "WEB_SEARCH",    help: "web search",    untrusted_ok: true  },
-    OpSpec { tok: "W",    name: "WIKI_SEARCH",   help: "wiki search",   untrusted_ok: true  },
-    OpSpec { tok: "C",    name: "CHUNK_READ",    help: "read file",     untrusted_ok: true  },
-    OpSpec { tok: "G",    name: "GREP_FIND",     help: "search files",  untrusted_ok: true  },
-    OpSpec { tok: "M",    name: "MATH_EVAL",     help: "math",          untrusted_ok: false },
-    OpSpec { tok: "D",    name: "DISASM_CFG",    help: "cfg+disasm",    untrusted_ok: false },
-    OpSpec { tok: "F",    name: "GHIDRA_FUNC",   help: "ghidra decomp", untrusted_ok: false },
-    OpSpec { tok: "X",    name: "XPLAT_BINDIFF", help: "bindiff+mmio",  untrusted_ok: false },
-    OpSpec { tok: "@",    name: "DELEGATE_LLM",  help: "bigger model",  untrusted_ok: false },
-    OpSpec { tok: "S",    name: "SHM_OP",        help: "shm",           untrusted_ok: false },
-    OpSpec { tok: "K",    name: "MEM_OP",        help: "mem",           untrusted_ok: false },
-    OpSpec { tok: "!",    name: "NOTE_ADD",      help: "note",          untrusted_ok: false },
-    OpSpec { tok: "ASK",  name: "ASK",           help: "user",          untrusted_ok: false },
-    OpSpec { tok: "NONE", name: "NONE",          help: "stop",          untrusted_ok: false },
+    OpSpec {
+        tok: "$",
+        name: "ROOT_EXEC",
+        help: "shell",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "?",
+        name: "WEB_SEARCH",
+        help: "web search",
+        untrusted_ok: true,
+    },
+    OpSpec {
+        tok: "W",
+        name: "WIKI_SEARCH",
+        help: "wiki search",
+        untrusted_ok: true,
+    },
+    OpSpec {
+        tok: "C",
+        name: "CHUNK_READ",
+        help: "read file",
+        untrusted_ok: true,
+    },
+    OpSpec {
+        tok: "G",
+        name: "GREP_FIND",
+        help: "search files",
+        untrusted_ok: true,
+    },
+    OpSpec {
+        tok: "M",
+        name: "MATH_EVAL",
+        help: "math",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "D",
+        name: "DISASM_CFG",
+        help: "cfg+disasm",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "F",
+        name: "GHIDRA_FUNC",
+        help: "ghidra decomp",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "X",
+        name: "XPLAT_BINDIFF",
+        help: "bindiff+mmio",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "@",
+        name: "DELEGATE_LLM",
+        help: "bigger model",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "S",
+        name: "SHM_OP",
+        help: "shm",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "K",
+        name: "MEM_OP",
+        help: "mem",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "!",
+        name: "NOTE_ADD",
+        help: "note",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "ASK",
+        name: "ASK",
+        help: "user",
+        untrusted_ok: false,
+    },
+    OpSpec {
+        tok: "NONE",
+        name: "NONE",
+        help: "stop",
+        untrusted_ok: false,
+    },
 ];
 
 pub const ARG_RULES: &str = r#"
@@ -163,7 +238,8 @@ pub fn sys_prompt(mode: &str, lang: &str) -> String {
 pub fn sys_prompt_with(mode: &str, lang: &str, re_opcodes: bool) -> String {
     if mode == "BIN" {
         if lang == "es" {
-            return "Responde SOLO con una palabra: SI | NO | 0 | 1 | DEPENDE DEL CONTEXTO".to_string();
+            return "Responde SOLO con una palabra: SI | NO | 0 | 1 | DEPENDE DEL CONTEXTO"
+                .to_string();
         }
         return "Reply with ONE word only: SI | NO | 0 | 1 | DEPENDE DEL CONTEXTO".to_string();
     }
@@ -208,14 +284,23 @@ pub fn export_shared_ssot_files() -> Result<(), String> {
     let _ = fs::create_dir_all(STATE_DIR);
     fs::write(format!("{}/seere.gbnf", STATE_DIR), build_act_grammar())
         .map_err(|e| e.to_string())?;
-    fs::write(format!("{}/seere_final.gbnf", STATE_DIR), build_final_grammar())
-        .map_err(|e| e.to_string())?;
+    fs::write(
+        format!("{}/seere_final.gbnf", STATE_DIR),
+        build_final_grammar(),
+    )
+    .map_err(|e| e.to_string())?;
     fs::write(format!("{}/seere_bin.gbnf", STATE_DIR), build_bin_grammar())
         .map_err(|e| e.to_string())?;
-    fs::write(format!("{}/seere_prompt_es.txt", STATE_DIR), sys_prompt("REACT", "es"))
-        .map_err(|e| e.to_string())?;
-    fs::write(format!("{}/seere_prompt_en.txt", STATE_DIR), sys_prompt("REACT", "en"))
-        .map_err(|e| e.to_string())?;
+    fs::write(
+        format!("{}/seere_prompt_es.txt", STATE_DIR),
+        sys_prompt("REACT", "es"),
+    )
+    .map_err(|e| e.to_string())?;
+    fs::write(
+        format!("{}/seere_prompt_en.txt", STATE_DIR),
+        sys_prompt("REACT", "en"),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -225,14 +310,14 @@ pub fn detect_lang(text: &str) -> &'static str {
         return "es";
     }
     let es_markers = [
-        "que", "como", "donde", "cual", "cuanto", "dime", "lee", "busca", "hay",
-        "esta", "dentro", "fichero", "archivo", "haz", "el", "la", "los", "las",
-        "una", "uno", "para", "con", "sobre", "es", "son", "en", "y", "de",
+        "que", "como", "donde", "cual", "cuanto", "dime", "lee", "busca", "hay", "esta", "dentro",
+        "fichero", "archivo", "haz", "el", "la", "los", "las", "una", "uno", "para", "con",
+        "sobre", "es", "son", "en", "y", "de",
     ];
     let en_markers = [
-        "what", "how", "where", "which", "tell", "read", "search", "give",
-        "show", "list", "find", "the", "is", "are", "of", "to", "in", "and",
-        "please", "file", "files", "memory", "disk", "time",
+        "what", "how", "where", "which", "tell", "read", "search", "give", "show", "list", "find",
+        "the", "is", "are", "of", "to", "in", "and", "please", "file", "files", "memory", "disk",
+        "time",
     ];
 
     let mut es = 0;
@@ -248,11 +333,15 @@ pub fn detect_lang(text: &str) -> &'static str {
             en += 1;
         }
     }
-    if en > es { "en" } else { "es" }
+    if en > es {
+        "en"
+    } else {
+        "es"
+    }
 }
 
 pub fn host_fingerprint() -> String {
-    let uid = unsafe { libc::getuid() };
+    let uid = crate::sys::uid_actual();
     let shm_sz = fs::metadata(SHM_PATH).map(|m| m.len()).unwrap_or(0);
     let npu = if Path::new("/dev/vertex10").exists() {
         "vertex10"
@@ -277,7 +366,11 @@ pub fn compact(s: &str, max_c: usize) -> String {
     if clean.len() <= max_c {
         return clean;
     }
-    let lines: Vec<&str> = clean.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = clean
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .collect();
     if lines.is_empty() {
         return clean.chars().take(max_c).collect();
     }
@@ -287,7 +380,19 @@ pub fn compact(s: &str, max_c: usize) -> String {
             merged.push(l);
         }
     }
-    let prio_kw = ["error", "fail", "denied", "not found", "uid=", "pid=", "0x", "/data", "/storage", "/vendor", "/dev"];
+    let prio_kw = [
+        "error",
+        "fail",
+        "denied",
+        "not found",
+        "uid=",
+        "pid=",
+        "0x",
+        "/data",
+        "/storage",
+        "/vendor",
+        "/dev",
+    ];
     for &l in &lines {
         let low = l.to_lowercase();
         if prio_kw.iter().any(|k| low.contains(k)) && !merged.contains(&l) {
@@ -363,7 +468,9 @@ fn tokenize_math(expr: &str) -> Result<Vec<String>, String> {
         }
         if c.is_ascii_hexdigit() || c == 'x' || c == 'X' {
             let start = i;
-            while i < chars.len() && (chars[i].is_ascii_hexdigit() || chars[i] == 'x' || chars[i] == 'X') {
+            while i < chars.len()
+                && (chars[i].is_ascii_hexdigit() || chars[i] == 'x' || chars[i] == 'X')
+            {
                 i += 1;
             }
             tokens.push(chars[start..i].iter().collect());
@@ -439,7 +546,8 @@ fn parse_expr_add(t: &[String], pos: &mut usize) -> Result<i128, String> {
 
 fn parse_expr_mul(t: &[String], pos: &mut usize) -> Result<i128, String> {
     let mut left = parse_expr_pow(t, pos)?;
-    while *pos < t.len() && (t[*pos] == "*" || t[*pos] == "/" || t[*pos] == "//" || t[*pos] == "%") {
+    while *pos < t.len() && (t[*pos] == "*" || t[*pos] == "/" || t[*pos] == "//" || t[*pos] == "%")
+    {
         let op = t[*pos].clone();
         *pos += 1;
         let right = parse_expr_pow(t, pos)?;
@@ -472,7 +580,9 @@ fn parse_expr_pow(t: &[String], pos: &mut usize) -> Result<i128, String> {
         if !(0..=64).contains(&exp) {
             return Err("pow_exponent_out_of_range".into());
         }
-        return base.checked_pow(exp as u32).ok_or_else(|| "pow_overflow".into());
+        return base
+            .checked_pow(exp as u32)
+            .ok_or_else(|| "pow_overflow".into());
     }
     Ok(base)
 }
@@ -606,7 +716,9 @@ pub fn final_tool_accepts_empty(tool: &str) -> bool {
 /// Pistas de ayuda de la línea OPS (derivadas de OP_SPEC: fuente única).
 pub fn hint_set() -> HashSet<String> {
     let mut s: HashSet<String> = OP_SPEC.iter().map(|x| x.help.to_string()).collect();
-    for extra in ["wiki", "file", "grep", "stop", "user", "note", "mem", "shm", "math"] {
+    for extra in [
+        "wiki", "file", "grep", "stop", "user", "note", "mem", "shm", "math",
+    ] {
         s.insert(extra.to_string());
     }
     s
@@ -639,8 +751,21 @@ pub fn is_echo_arg(tool: &str, arg: &str) -> bool {
     // es un pipeline NORMAL de shell, no un eco: sólo cuenta si detrás del
     // separador va un OPCODE seguido de su pista.
     let hints = [
-        "shell", "web search", "wiki", "wiki search", "read file", "file", "search files",
-        "grep", "math", "bigger model", "shm", "mem", "note", "user", "stop",
+        "shell",
+        "web search",
+        "wiki",
+        "wiki search",
+        "read file",
+        "file",
+        "search files",
+        "grep",
+        "math",
+        "bigger model",
+        "shm",
+        "mem",
+        "note",
+        "user",
+        "stop",
     ];
     let opcodes = ["?", "W", "C", "G", "M", "D", "F", "X", "@", "S", "K", "!"];
     for op in opcodes {
@@ -742,7 +867,11 @@ fn find_action_split(s: &str) -> Option<(String, String)> {
                 let is_action = matches!(
                     first,
                     '?' | 'W' | 'C' | 'G' | 'M' | 'D' | 'F' | 'X' | '@' | 'S' | 'K' | '!'
-                ) && tail.chars().nth(1).map(|c| c.is_whitespace()).unwrap_or(false);
+                ) && tail
+                    .chars()
+                    .nth(1)
+                    .map(|c| c.is_whitespace())
+                    .unwrap_or(false);
                 if is_resp || is_ask || is_action {
                     return Some((s[..i].to_string(), tail.to_string()));
                 }
@@ -897,7 +1026,11 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
     if !actions.is_empty() {
         ParsedOutput {
             out_type: "action".into(),
-            thought: if thought.is_empty() { "AUTO".into() } else { thought },
+            thought: if thought.is_empty() {
+                "AUTO".into()
+            } else {
+                thought
+            },
             actions,
             response, // respuesta prematura conservada (la acción manda)
             echo,
@@ -905,7 +1038,11 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
     } else if let Some(r) = response {
         ParsedOutput {
             out_type: "final".into(),
-            thought: if thought.is_empty() { "AUTO".into() } else { thought },
+            thought: if thought.is_empty() {
+                "AUTO".into()
+            } else {
+                thought
+            },
             actions: vec![],
             response: Some(r),
             echo,
@@ -913,7 +1050,11 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
     } else if echo {
         ParsedOutput {
             out_type: "echo".into(),
-            thought: if thought.is_empty() { "AUTO".into() } else { thought },
+            thought: if thought.is_empty() {
+                "AUTO".into()
+            } else {
+                thought
+            },
             actions: vec![],
             response: None,
             echo: true,
@@ -974,13 +1115,19 @@ pub fn verify_grounding(
         if token.is_empty() {
             continue;
         }
-        if token.starts_with("0x") && token.len() > 2 && token[2..].chars().all(|c| c.is_ascii_hexdigit()) {
+        if token.starts_with("0x")
+            && token.len() > 2
+            && token[2..].chars().all(|c| c.is_ascii_hexdigit())
+        {
             literals.insert(token.to_string());
         } else if !token.is_empty() && token.chars().all(|c| c.is_ascii_digit()) {
             // v13.2 (S05): antes exigía 2+ dígitos, así que "5 nucleos"
             // (inventado) pasaba el verificador sin comprobar nada.
             literals.insert(token.to_string());
-        } else if token.starts_with('/') && token.len() > 3 && token.chars().skip(1).any(|c| c.is_ascii_alphanumeric()) {
+        } else if token.starts_with('/')
+            && token.len() > 3
+            && token.chars().skip(1).any(|c| c.is_ascii_alphanumeric())
+        {
             literals.insert(token.to_string());
         }
     }
@@ -1169,7 +1316,13 @@ impl Arsenal {
         let valid = OP_SPEC.iter().any(|s| s.name == tool)
             || matches!(
                 tool.as_str(),
-                "READ_SHM" | "WRITE_SHM" | "SHM_INFO" | "MEM_STORE" | "MEM_GET" | "MEM_LIST" | "MEM_DEL"
+                "READ_SHM"
+                    | "WRITE_SHM"
+                    | "SHM_INFO"
+                    | "MEM_STORE"
+                    | "MEM_GET"
+                    | "MEM_LIST"
+                    | "MEM_DEL"
             );
         if !valid {
             return format!("ERR_UNKNOWN_TOOL:{}", tool);
@@ -1188,10 +1341,7 @@ impl Arsenal {
         // fichero) podía ejecutar root.  La referencia Python v11 lo bloquea
         // siempre; aquí también, salvo que el operador abra el escape hatch
         // (allow_tainted) de forma explícita.
-        if tainted
-            && (tool == "ROOT_EXEC" || tool == "DELEGATE_LLM")
-            && !self.allow_tainted
-        {
+        if tainted && (tool == "ROOT_EXEC" || tool == "DELEGATE_LLM") && !self.allow_tainted {
             return "ERR_POLICY:tainted_context (tool follows untrusted content)".into();
         }
 
@@ -1234,7 +1384,9 @@ impl Arsenal {
             off_str.parse::<u64>().unwrap_or(0)
         };
         if let Some(rom) = crate::rom_locator::resolve_binary(plat) {
-            if let Ok(cfg) = crate::cfg_lifter::lift_cfg(plat, &rom.platform_name, &rom.arch, &rom.path, off, 24) {
+            if let Ok(cfg) =
+                crate::cfg_lifter::lift_cfg(plat, &rom.platform_name, &rom.arch, &rom.path, off, 24)
+            {
                 return compact(
                     &format!(
                         "CFG[{} @ 0x{:06X}]: BBs={} Edges={} McCabe={} Calls={:?}\n{}",
@@ -1277,7 +1429,11 @@ impl Arsenal {
     }
 
     pub fn xplat_bindiff(&self, arg: &str) -> String {
-        let plat = if arg.trim().is_empty() { "segacd" } else { arg.trim() };
+        let plat = if arg.trim().is_empty() {
+            "segacd"
+        } else {
+            arg.trim()
+        };
         let rep = crate::bindiff::run_cross_platform_bindiff(plat);
         let summary: Vec<String> = rep
             .matches
@@ -1385,7 +1541,10 @@ impl Arsenal {
                 .replace("Entering shell...", "")
                 .trim()
                 .to_string();
-            if *prog == "rish" && (stdout.contains("Server is not running") || stderr.contains("Server is not running")) {
+            if *prog == "rish"
+                && (stdout.contains("Server is not running")
+                    || stderr.contains("Server is not running"))
+            {
                 last_fail = Some("ERR_RUNNER_UNAVAILABLE:rish:Server is not running".into());
                 continue;
             }
@@ -1397,11 +1556,22 @@ impl Arsenal {
                 format!("{}\n[ERR]:{}", stdout, stderr)
             };
             if out.status.success() {
-                return compact(if combined.is_empty() { "EXIT_0" } else { &combined }, 480);
+                return compact(
+                    if combined.is_empty() {
+                        "EXIT_0"
+                    } else {
+                        &combined
+                    },
+                    480,
+                );
             }
             // El COMANDO falló (no el runner): no se reintenta con otro runner
             // (evita efectos laterales duplicados).
-            return format!("ERR_RC{}:{}", out.status.code().unwrap_or(1), compact(&combined, 300));
+            return format!(
+                "ERR_RC{}:{}",
+                out.status.code().unwrap_or(1),
+                compact(&combined, 300)
+            );
         }
         last_fail.unwrap_or_else(|| "ERR_NO_SHELL".into())
     }
@@ -1430,7 +1600,13 @@ impl Arsenal {
             return format!("ERR_EOF:{}/{}", idx, total);
         }
         let slice: String = chars.into_iter().skip(idx * cs).take(cs).collect();
-        format!("[{}/{}]{}\n{}", idx + 1, total.max(1), path, strip_control(&slice))
+        format!(
+            "[{}/{}]{}\n{}",
+            idx + 1,
+            total.max(1),
+            path,
+            strip_control(&slice)
+        )
     }
 
     pub fn grep_find(&self, arg: &str) -> String {
@@ -1485,11 +1661,22 @@ impl Arsenal {
             let mut buf = vec![0u8; n.min(size - off)];
             let read_n = f.read(&mut buf).unwrap_or(0);
             buf.truncate(read_n);
-            let hx = buf.iter().take(128).map(|b| format!("{:02x}", b)).collect::<Vec<_>>().join(" ");
+            let hx = buf
+                .iter()
+                .take(128)
+                .map(|b| format!("{:02x}", b))
+                .collect::<Vec<_>>()
+                .join(" ");
             let asc: String = buf
                 .iter()
                 .take(128)
-                .map(|&b| if (32..127).contains(&b) { b as char } else { '.' })
+                .map(|&b| {
+                    if (32..127).contains(&b) {
+                        b as char
+                    } else {
+                        '.'
+                    }
+                })
                 .collect();
             return format!("SHM[{:#x}+{}] HEX={} ASCII={}", off, buf.len(), hx, asc);
         }
@@ -1528,7 +1715,11 @@ impl Arsenal {
                 format!(
                     "MEM[{}]:{}",
                     map.len(),
-                    if keys.is_empty() { "EMPTY".into() } else { keys.join(",") }
+                    if keys.is_empty() {
+                        "EMPTY".into()
+                    } else {
+                        keys.join(",")
+                    }
                 )
             }
             "g" => {
@@ -1654,9 +1845,7 @@ impl Arsenal {
         // modelo: si llega, se ignora y se pasa al ticket offline.
         let reply_is_retired_notice = res.reply.to_uppercase().contains("RETIRAD")
             || res.reply.to_uppercase().contains("RETIRADO");
-        if res.model_id != "local-seere"
-            && !reply_is_retired_notice
-            && !res.reply.trim().is_empty()
+        if res.model_id != "local-seere" && !reply_is_retired_notice && !res.reply.trim().is_empty()
         {
             return format!(
                 "EXT_LLM[{}]: {}",
@@ -1666,7 +1855,7 @@ impl Arsenal {
         }
 
         // Offline fallback: queue ticket in delegated_tasks.json
-        // MEDIDO 2026-11-23: el ticket va al directorio de estado EFECTIVO
+        // MEASURED 2026-11-23: el ticket va al directorio de estado EFECTIVO
         // (el mismo de la bóveda), NO a la ruta fija de la app en Android:
         // allí no existe (ni se puede crear sin root) y el ticket se perdía.
         let del_file = format!("{}/delegated_tasks.json", state_dir());
@@ -1694,7 +1883,10 @@ impl Arsenal {
                 return format!("ERR_QUEUE_DIR:{}: {}", parent.display(), e);
             }
         }
-        if let Err(e) = fs::write(&del_file, serde_json::to_string_pretty(&tasks).unwrap_or_default()) {
+        if let Err(e) = fs::write(
+            &del_file,
+            serde_json::to_string_pretty(&tasks).unwrap_or_default(),
+        ) {
             return format!("ERR_QUEUE_WRITE:{}: {}", del_file, e);
         }
         format!("EXT_QUEUED:{} -> {}", task_id, del_file)
@@ -1703,7 +1895,11 @@ impl Arsenal {
     pub fn note_add(&self, text: &str) -> String {
         let clean = strip_control(text);
         let notes_file = format!("{}/lessons.ndjson", STATE_DIR);
-        if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&notes_file) {
+        if let Ok(mut f) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&notes_file)
+        {
             let ts = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map(|d| d.as_secs())
@@ -1740,7 +1936,7 @@ fn strip_html_tags(s: &str) -> String {
 pub const LLM_LOCAL_HOST: &str = "127.0.0.1";
 /// Puerto del LLM local (llama-server).
 ///
-/// MEDIDO (2026-11-27, captura del móvil): el LLM local estaba en **8080**,
+/// MEASURED (2026-11-27, captura del móvil): el LLM local estaba en **8080**,
 /// que es el MISMO puerto que el daemon usa como **alias del cockpit**
 /// (`deploy/99-megadaemon.sh`: `BRIDGE_CANDIDATES="80 3000 3030 8090 8080"`
 /// y el binario nuevo sirve 3000/3030/8090/8080).  Dos procesos peleando
@@ -1757,7 +1953,7 @@ pub const LLM_LOCAL_PORT: u16 = 8081;
 /// si el usuario levanta el servidor en otro puerto (o usa un socket), el
 /// agente moría con "LLM_UNREACHABLE" sin explicación.
 ///
-/// MEDIDO (2026-11-27): el defecto era 8080, que **choca con el alias del
+/// MEASURED (2026-11-27): el defecto era 8080, que **choca con el alias del
 /// cockpit**.  Ahora el defecto es [`LLM_LOCAL_PORT`] (8081) y la variable
 /// `SEERE_LLM` lo puede cambiar.
 #[derive(Debug, Clone)]
@@ -1769,9 +1965,8 @@ pub struct LlmEndpoint {
 }
 
 pub fn llm_endpoint() -> LlmEndpoint {
-    let base = std::env::var("SEERE_LLM").unwrap_or_else(|_| {
-        format!("http://{}:{}", LLM_LOCAL_HOST, LLM_LOCAL_PORT)
-    });
+    let base = std::env::var("SEERE_LLM")
+        .unwrap_or_else(|_| format!("http://{}:{}", LLM_LOCAL_HOST, LLM_LOCAL_PORT));
     parse_endpoint(&base)
 }
 
@@ -1790,13 +1985,23 @@ pub fn parse_endpoint(base: &str) -> LlmEndpoint {
         None => (rest, "/v1/chat/completions".to_string()),
     };
     let (host, port) = match hostport.rfind(':') {
-        Some(i) if hostport[i + 1..].chars().all(|c| c.is_ascii_digit()) && !hostport[i + 1..].is_empty() => (
-            hostport[..i].to_string(),
-            hostport[i + 1..].parse().unwrap_or(LLM_LOCAL_PORT),
-        ),
+        Some(i)
+            if hostport[i + 1..].chars().all(|c| c.is_ascii_digit())
+                && !hostport[i + 1..].is_empty() =>
+        {
+            (
+                hostport[..i].to_string(),
+                hostport[i + 1..].parse().unwrap_or(LLM_LOCAL_PORT),
+            )
+        }
         _ => (hostport.to_string(), if tls { 443 } else { LLM_LOCAL_PORT }),
     };
-    LlmEndpoint { host, port, path, tls }
+    LlmEndpoint {
+        host,
+        port,
+        path,
+        tls,
+    }
 }
 
 /// Cliente HTTP mínimo, sin dependencias externas.
@@ -1847,7 +2052,10 @@ pub fn call_llama_oai(
     let body = serde_json::to_string(&payload).map_err(|e| e.to_string())?;
     let ep = llm_endpoint();
     if ep.tls {
-        return Err("SEERE_LLM con TLS no soportado por el cliente nativo (usa http:// o un proxy local)".into());
+        return Err(
+            "SEERE_LLM con TLS no soportado por el cliente nativo (usa http:// o un proxy local)"
+                .into(),
+        );
     }
 
     let mut last_err = String::from("sin intentos");
@@ -1866,7 +2074,8 @@ pub fn call_llama_oai(
 /// POST JSON al endpoint del LLM y devuelve (content, finish_reason, tokens).
 fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32), String> {
     let addr = format!("{}:{}", ep.host, ep.port);
-    let mut stream = TcpStream::connect(&addr).map_err(|e| format!("LLM_UNREACHABLE:{}:{}", addr, e))?;
+    let mut stream =
+        TcpStream::connect(&addr).map_err(|e| format!("LLM_UNREACHABLE:{}:{}", addr, e))?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
 
@@ -1877,14 +2086,18 @@ fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32),
         body.len(),
         body
     );
-    stream.write_all(req.as_bytes()).map_err(|e| format!("LLM_WRITE:{}", e))?;
+    stream
+        .write_all(req.as_bytes())
+        .map_err(|e| format!("LLM_WRITE:{}", e))?;
 
     let mut raw: Vec<u8> = Vec::new();
     let mut buf = [0u8; 8192];
     let mut header_end: Option<usize> = None;
     // Fase 1: cabeceras
     loop {
-        let n = stream.read(&mut buf).map_err(|e| format!("LLM_READ:{}", e))?;
+        let n = stream
+            .read(&mut buf)
+            .map_err(|e| format!("LLM_READ:{}", e))?;
         if n == 0 {
             break;
         }
@@ -1896,7 +2109,8 @@ fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32),
         }
         if let Some(hend) = header_end {
             let head = String::from_utf8_lossy(&raw[..hend]).to_lowercase();
-            let clen = header_value(&head, "content-length").and_then(|v| v.trim().parse::<usize>().ok());
+            let clen =
+                header_value(&head, "content-length").and_then(|v| v.trim().parse::<usize>().ok());
             let chunked = head.contains("transfer-encoding: chunked");
             let need = match (clen, chunked) {
                 (Some(l), _) => hend + l,
@@ -1943,8 +2157,14 @@ fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32),
         return Err(format!("LLM_ERROR:{}", msg));
     }
     let choice = &parsed["choices"][0];
-    let content = choice["message"]["content"].as_str().unwrap_or("").to_string();
-    let finish_reason = choice["finish_reason"].as_str().unwrap_or("stop").to_string();
+    let content = choice["message"]["content"]
+        .as_str()
+        .unwrap_or("")
+        .to_string();
+    let finish_reason = choice["finish_reason"]
+        .as_str()
+        .unwrap_or("stop")
+        .to_string();
     let total_tokens = parsed["usage"]["total_tokens"].as_u64().unwrap_or(0) as u32;
     Ok((content, finish_reason, total_tokens))
 }
@@ -1972,7 +2192,8 @@ fn decode_chunked(raw: &[u8]) -> Vec<u8> {
             j += 1;
         }
         let size_str = String::from_utf8_lossy(&raw[i..j]).trim().to_string();
-        let size = usize::from_str_radix(size_str.split(';').next().unwrap_or("0").trim(), 16).unwrap_or(0);
+        let size = usize::from_str_radix(size_str.split(';').next().unwrap_or("0").trim(), 16)
+            .unwrap_or(0);
         i = j + 2;
         if size == 0 {
             break;
@@ -1995,10 +2216,10 @@ pub struct SeereConfig {
     pub plan_mode: bool,
     pub allow_exec: bool,
     pub allow_external: bool,
-    /// Publicar los opcodes RE (D/F/X) en la línea OPS.  MEDIDO: mantiene al
+    /// Publicar los opcodes RE (D/F/X) en la línea OPS.  MEASURED: mantiene al
     /// 0.5B en 6/12 de corrección semántica en vez de 8/12.
     pub re_opcodes: bool,
-    /// Mandar la huella del host al modelo.  MEDIDO: destruye al 0.5B
+    /// Mandar la huella del host al modelo.  MEASURED: destruye al 0.5B
     /// (routing 8/12 -> 3/12, corrección semántica 8/12 -> 0/12).  Por
     /// defecto NO se manda: la huella se queda en el harness (fundamento +
     /// ruta de 0 tokens).  El modelo pregunta al shell, no adivina.
@@ -2051,14 +2272,13 @@ pub fn run_seere_v11(
     )
 }
 
-
 /// Construye los mensajes del turno inicial.  Extraído del bucle para que
 /// sea TESTEABLE: el bug de la huella del host era invisible porque el
 /// prompt se construía dentro de la función principal.
 pub fn seere_messages(prompt: &str, cfg: &SeereConfig, lang: &str) -> Vec<Value> {
     let sp = sys_prompt_with("REACT", lang, cfg.re_opcodes);
     // La huella del host SÓLO viaja al modelo si se pide explícitamente.
-    // MEDIDO: con ella, el Qwen2.5-0.5B pasa de 8/12 a 3/12 enrutado y de
+    // MEASURED: con ella, el Qwen2.5-0.5B pasa de 8/12 a 3/12 enrutado y de
     // 8/12 a 0/12 en corrección semántica: lee los metadatos como "datos que
     // ya tengo" y responde de memoria en vez de preguntar al shell.
     let user_msg = if cfg.env_in_prompt {
@@ -2075,8 +2295,8 @@ pub fn seere_messages(prompt: &str, cfg: &SeereConfig, lang: &str) -> Vec<Value>
 pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
     let t0 = Instant::now();
     let _ = export_shared_ssot_files();
-    let arsenal = Arsenal::new(false, cfg.allow_exec, cfg.allow_external)
-        .allow_tainted(cfg.allow_tainted);
+    let arsenal =
+        Arsenal::new(false, cfg.allow_exec, cfg.allow_external).allow_tainted(cfg.allow_tainted);
     let max_turns = cfg.max_turns.max(1);
 
     // 1. 0-Token Deterministic Short-Circuit: Math & Direct Shell
@@ -2103,7 +2323,9 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
             .trim_end_matches('?');
         if !math_cand.is_empty()
             && math_cand.chars().any(|c| "+-*/%<>".contains(c))
-            && math_cand.chars().all(|c| c.is_ascii_hexdigit() || "xX+-*/%()&|^~<> ".contains(c))
+            && math_cand
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() || "xX+-*/%()&|^~<> ".contains(c))
         {
             if let Ok(m_res) = safe_math(math_cand) {
                 return json!({
@@ -2157,13 +2379,21 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
     let mut echo_repairs = 0usize;
     let mut trunc_repairs = 0usize;
 
-    let g_react = if cfg.plan_mode { build_plan_grammar() } else { build_act_grammar() };
+    let g_react = if cfg.plan_mode {
+        build_plan_grammar()
+    } else {
+        build_act_grammar()
+    };
     let g_final = build_final_grammar();
 
     for turn in 1..=max_turns {
         let is_last = (turn == max_turns) || !cfg.allow_tools;
         let use_final = is_last || want_answer;
-        let budget = if use_final { FINAL_MAX_TOK } else { ACTION_MAX_TOK };
+        let budget = if use_final {
+            FINAL_MAX_TOK
+        } else {
+            ACTION_MAX_TOK
+        };
         let active_g = if use_final { &g_final } else { &g_react };
 
         let (raw, finish_r, tk) = match call_llama_oai(&msgs, budget, 0.0, Some(active_g)) {
@@ -2197,7 +2427,9 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
         // ECO: el modelo copió la lista de herramientas.  No se ejecuta nada.
         if parsed.out_type == "echo" && cfg.allow_tools && turn < max_turns && echo_repairs < 2 {
             echo_repairs += 1;
-            msgs.push(json!({"role": "assistant", "content": raw.chars().take(240).collect::<String>()}));
+            msgs.push(
+                json!({"role": "assistant", "content": raw.chars().take(240).collect::<String>()}),
+            );
             msgs.push(json!({"role": "user", "content":
                 "<OBS id=\"ECO\">That repeated the tool list instead of using it. Output ONE concrete action with real values, e.g. \"A: $ ls /data/local/tmp\" or \"A: C /etc/hosts#0\" or \"A: W finite automaton\".</OBS>"}));
             continue;
@@ -2213,7 +2445,10 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
                     seen.insert(sig);
                     arsenal.dispatch(&tool, &arg, tainted)
                 };
-                if matches!(tool.as_str(), "WEB_SEARCH" | "WIKI_SEARCH" | "CHUNK_READ" | "GREP_FIND") {
+                if matches!(
+                    tool.as_str(),
+                    "WEB_SEARCH" | "WIKI_SEARCH" | "CHUNK_READ" | "GREP_FIND"
+                ) {
                     tainted = true;
                 }
                 if !o.starts_with("ERR") {
@@ -2265,31 +2500,40 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
                             obs.push(o.clone());
                             obs_ids.push(turn.to_string());
                         } else {
-                        let sig = format!("{}:{}", tool, arg);
-                        let o = if seen.contains(&sig) {
-                            "ERR_LOOP:repeated action".to_string()
-                        } else {
-                            seen.insert(sig);
-                            arsenal.dispatch(&tool, &arg, tainted)
-                        };
-                        audit.push(json!({
-                            "turn": turn, "tool": tool,
-                            "arg": arg.chars().take(80).collect::<String>(),
-                            "ok": !o.starts_with("ERR"), "tainted": tainted,
-                            "note": "last-chance action (la respuesta era una orden)"
-                        }));
-                        obs.push(o.clone());
-                        obs_ids.push(turn.to_string());
-                        effective = o;
+                            let sig = format!("{}:{}", tool, arg);
+                            let o = if seen.contains(&sig) {
+                                "ERR_LOOP:repeated action".to_string()
+                            } else {
+                                seen.insert(sig);
+                                arsenal.dispatch(&tool, &arg, tainted)
+                            };
+                            audit.push(json!({
+                                "turn": turn, "tool": tool,
+                                "arg": arg.chars().take(80).collect::<String>(),
+                                "ok": !o.starts_with("ERR"), "tainted": tainted,
+                                "note": "last-chance action (la respuesta era una orden)"
+                            }));
+                            obs.push(o.clone());
+                            obs_ids.push(turn.to_string());
+                            effective = o;
                         }
                     }
                 }
                 // Si el modelo devuelve el TEXTO de la reparación, no es una
                 // respuesta: es un eco del OBS de reparación.  (medido: la
                 // respuesta final era literalmente "Unsupported literals [...]")
-                if effective.trim_start().to_lowercase().starts_with("unsupported literals")
-                    || effective.trim_start().to_lowercase().starts_with("that repeated the tool list")
-                    || effective.trim_start().to_lowercase().starts_with("that line was too long")
+                if effective
+                    .trim_start()
+                    .to_lowercase()
+                    .starts_with("unsupported literals")
+                    || effective
+                        .trim_start()
+                        .to_lowercase()
+                        .starts_with("that repeated the tool list")
+                    || effective
+                        .trim_start()
+                        .to_lowercase()
+                        .starts_with("that line was too long")
                 {
                     if cfg.allow_tools && turn < max_turns {
                         msgs.push(json!({"role": "assistant", "content": raw}));
@@ -2298,7 +2542,8 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
                         continue;
                     }
                 }
-                let (g_ok, miss) = verify_grounding(&effective, &obs, &fp_str, prompt, Some(&obs_ids));
+                let (g_ok, miss) =
+                    verify_grounding(&effective, &obs, &fp_str, prompt, Some(&obs_ids));
                 if !g_ok && grounded_retry < 1 && turn < max_turns && cfg.allow_tools {
                     grounded_retry += 1;
                     // Vuelve a permitirse la acción: el modelo puede traer
@@ -2363,11 +2608,20 @@ pub fn selftest() -> Result<String, String> {
     let p1 = parse_model_output("A: $ id");
     assert_eq!(p1.actions[0], ("ROOT_EXEC".to_string(), "id".to_string()));
     let p2 = parse_model_output("A: @ write a poc");
-    assert_eq!(p2.actions[0], ("DELEGATE_LLM".to_string(), "write a poc".to_string()));
+    assert_eq!(
+        p2.actions[0],
+        ("DELEGATE_LLM".to_string(), "write a poc".to_string())
+    );
     let p3 = parse_model_output("A: K s foo=bar");
-    assert_eq!(p3.actions[0], ("MEM_STORE".to_string(), "foo=bar".to_string()));
+    assert_eq!(
+        p3.actions[0],
+        ("MEM_STORE".to_string(), "foo=bar".to_string())
+    );
     let p4 = parse_model_output("A: S r 0x10 64");
-    assert_eq!(p4.actions[0], ("READ_SHM".to_string(), "0x10 64".to_string()));
+    assert_eq!(
+        p4.actions[0],
+        ("READ_SHM".to_string(), "0x10 64".to_string())
+    );
     let p5 = parse_model_output("A: S i");
     assert_eq!(p5.actions[0], ("SHM_INFO".to_string(), "".to_string()));
     let p6 = parse_model_output("R: hello");
@@ -2384,7 +2638,9 @@ pub fn selftest() -> Result<String, String> {
     // 3. Bounded math & pow-bomb immunity
     assert!(safe_math("2+2").unwrap().contains("4 (hex=0x4"));
     assert!(safe_math("(3+4)*2").unwrap().contains("14 (hex=0xe"));
-    assert!(safe_math("0x800 << 1").unwrap().contains("4096 (hex=0x1000"));
+    assert!(safe_math("0x800 << 1")
+        .unwrap()
+        .contains("4096 (hex=0x1000"));
     let t0 = Instant::now();
     let bomb = safe_math("9**9**9");
     assert!(bomb.is_err());
@@ -2392,16 +2648,36 @@ pub fn selftest() -> Result<String, String> {
     assert!(safe_math("2**10").unwrap().starts_with("1024"));
 
     // 4. Grounding verifier
-    assert!(verify_grounding("The release was in 2024", &["<OBS>release</OBS>".into()], "", "2024 release", None).0);
+    assert!(
+        verify_grounding(
+            "The release was in 2024",
+            &["<OBS>release</OBS>".into()],
+            "",
+            "2024 release",
+            None
+        )
+        .0
+    );
     assert!(!verify_grounding("PID 1042", &[], "", "", None).0);
-    assert!(verify_grounding("PID 1042 [SRC:1]", &["<OBS>1042</OBS>".into()], "", "", Some(&["1".to_string()])).0);
+    assert!(
+        verify_grounding(
+            "PID 1042 [SRC:1]",
+            &["<OBS>1042</OBS>".into()],
+            "",
+            "",
+            Some(&["1".to_string()])
+        )
+        .0
+    );
 
     // 5. Non-destructive compaction
     let c = compact("A: 200 OK\nR: final answer\nP: plan\n", 480);
     assert!(c.contains("200 OK"));
 
     // 6. Strict execution policy gate when allow_exec=false
-    assert!(a_strict.dispatch("ROOT_EXEC", "id", false).starts_with("ERR_POLICY"));
+    assert!(a_strict
+        .dispatch("ROOT_EXEC", "id", false)
+        .starts_with("ERR_POLICY"));
 
     // 7. Static system prompt invariance
     let sp1 = sys_prompt("REACT", "es");

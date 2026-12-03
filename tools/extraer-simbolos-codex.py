@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Construye la tabla de simbolos de Codex a partir del `.debug` (DWARF/symtab).
 
-MEDIDO 2026-11-27:
+MEASURED 2026-11-27:
 - El binario `codex-app-server-x86_64-unknown-linux-musl` (249.083.328 B) va
   **stripped**: 0 nombres de funcion.
 - Su debug file es `codex-app-server.debug` (1.085.115.680 B, CRC32 `ad295a15`),
@@ -57,7 +57,7 @@ def main() -> int:
     out_fh = open(out, "w", encoding="utf-8")
     out_fh.write("addr\tbytes\ttipo\tcrate\tnombre_legible\tnombre_mangled\n")
 
-    # El demangler debe ser STREAMING (linea a linea, con flush). MEDIDO:
+    # El demangler debe ser STREAMING (linea a linea, con flush). MEASURED:
     # con un binario que lee todo el stdin (read_to_string) esto se bloquea en
     # deadlock; con el binario streaming (tools/compilar-demangle-rust.sh) el
     # ida y vuelta linea a linea funciona.

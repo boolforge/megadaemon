@@ -8,7 +8,7 @@
 
 ---
 
-## 1. El contrato del protocolo, MEDIDO (no supuesto)
+## 1. El contrato del protocolo, MEASURED (no supuesto)
 
 Capturado el **2026-11-26** conduciendo el Language Server real contra el
 servidor local. Esto no es de la documentación del vendor: es lo que el
@@ -55,7 +55,8 @@ así la suite enumera la superficie real en vez de suponerla.
 
 ## 2. Estado de la suite
 
-**12/12 en verde** (modo local, cero tráfico a Google).
+**16/16 en verde** (modo local, cero tráfico a Google) — *con una credencial
+viva*: ver §2.1, porque el token no es opcional ni para las pruebas locales.
 
 | test | qué comprueba |
 |---|---|
@@ -71,8 +72,89 @@ así la suite enumera la superficie real en vez de suponerla.
 | T09 | el esquema SQLite es el medido: **21 columnas** con `battle_id` y `winning_conversation_id` |
 | T10 | **sin token el LS no emite ninguna petición** (la puerta de auth es real) |
 | T11 | la captura es JSONL íntegro y reutilizable |
+| T13 | el forwarder **bloquea** las rutas fuera de `/v1internal:*` (404 local, no sale) |
+| T14 | el forwarder **respeta el tope** de peticiones (3 reales, luego 429 local) |
+| T15 | el registro del forwarder es JSONL íntegro y trazable |
+| T16 | el forwarder **nunca** registra el valor del `Authorization` |
+
+T13-T16 son el ensayo del mecanismo online **sin tocar la red**: corren el
+forwarder contra el servidor fake local y comprueban las tres reglas que
+protegen al usuario (allowlist, tope, no filtrar el secreto).
 
 Informe: `recon/testruns/resultado.json` (JSON, una entrada por test).
+
+### 2.1 La suite "local" necesita una credencial VIVA (medido)
+
+Parece contraintuitivo, pero es lo que dice el binario: **el LS no emite ni una
+petición si el token no es real**. Con un token falso responde
+`error getting token source: You are not logged into Antigravity` y no llama
+a nadie (T10 lo comprueba).
+
+Consecuencia práctica: T02-T06 (que verifican el *shape* del tráfico) sólo
+pueden correr con un `access_token` real de Google. **El token no sale de la
+máquina**: las peticiones van al servidor fake local. Pero si la credencial
+caduca o se revoca, la suite "local" se apaga.
+
+MEASURED el 2026-11-30: el `refresh_token` del usuario devolvió
+`invalid_grant: Token has been expired or revoked` ⇒ con la credencial actual
+la suite local da **9 PASS + 7 SKIP, 0 FAIL, salida 0**.
+
+**PASS / SKIP / FAIL no se solapan** (decisión de diseño de este turno):
+* **PASS** = la prueba se ejecutó y salió bien.
+* **SKIP** = *no se pudo ejecutar* por el entorno (aquí: sin credencial). No es
+  un defecto del código y **no cuenta como fallo**: sin credencial, el LS no
+  emite ni una petición, así que T02-T06 y T11 se marcan SKIP con el motivo
+  medido (`invalid_grant`), en vez de aparecer como 7 fallos que se leen como
+  "el código está roto".
+* **FAIL** = se ejecutó y salió mal. **Esto sí es un defecto**, y el código
+  de salida es 1.
+
+Con la credencial vigente (lo estuvo hasta el 2026-11-26) la suite daba
+**16/16 sin ningún skip**.
+
+> Entorno: el 2026-11-30 el rebuild del sandbox se llevó `qemu-user-static`
+> (y `apt` quedó sin `gpgv`, así que no se puede instalar). Se restauró
+> extrayendo el `.deb` del pool de Debian a mano:
+> `http://deb.debian.org/debian/pool/main/q/qemu/qemu-user-static_7.2+dfsg-7+deb12u18+b3_amd64.deb`
+> ⇒ `dpkg-deb -x` y el binario a `/usr/local/bin`. Sin ese binario **toda** la
+> suite (local y online) es inviable: el LS es ARM64 y necesita qemu-user.
+
+Por eso el ADC está **persistido** en
+`/workspace/md-secrets/agy-auth/application_default_credentials.json` (0600,
+fuera del repo y fuera de `attachments/`, que es efímero) y la suite lo toma
+por `--adc` / `$AGY_ADC`.
+
+### 2.2 El primer contacto real con Google (MEASURED, 2026-11-26)
+
+```
+POST /v1internal:loadCodeAssist  ->  cloudcode-pa.googleapis.com
+UA: antigravity/hub/2.4.1 (aidev_client; os_type=linux; arch=arm64; cl=998057262)
+Authorization: Bearer <token real>
+=> HTTP 403 (319 ms, 553 B)
+```
+
+Y entonces, exactamente como estaba diseñado, **la parada automática cortó
+en seco**: las siguientes 24 peticiones del LS se respondieron **en local**
+(`503`) y **no salieron**. Total a Google: **1**.
+
+```
+#1 POST /v1internal:loadCodeAssist -> 403 (319 ms, 553 B, auth=True)
+[BLOQUEADA local] x24  (parada automatica: upstream_403)
+[PARADA AUTOMATICA] upstream 403
+```
+
+**NO VERIFICADO**: por qué devolvió 403 (permiso de la API, elegibilidad de
+la cuenta, o un token de otra app). La primera captura no guardaba el cuerpo
+de la respuesta ⇒ el motivo quedó a ciegas. Desde entonces el forwarder
+guarda `body_preview` (600 B) en las respuestas ≥300, que es donde vive el
+`error.status` de Google. Queda por repetir la corrida **con una credencial
+viva**.
+
+Lo que sí queda probado por esa corrida: el transporte real funciona, el
+`Authorization` viaja, el UA es el del producto, el endpoint es el bueno, y la
+protección ante un error de permisos **no deja pasar ni una segunda
+petición**.
+
 
 ---
 
@@ -114,25 +196,59 @@ en vez del código, la suite debe fallar.
 python3 tools/agy_tests/run.py --online --min-interval 25 --max-requests 10
 ```
 
-Por qué es prudente y no agresivo:
+### 4.1 La topología: un forwarder entre el LS y Google
+
+```
+LS real ──HTTP/1.1──▶  forwarder 127.0.0.1:PORT ──HTTPS──▶ cloudcode-pa.googleapis.com
+(UA, OAuth, TLS y cabeceras del producto)      (mide · limita · corta)
+```
+
+`tools/agy_harness/online_forwarder.mjs` se interpone. **No reescribe el
+tráfico**: lo reenvía literal. Sólo cambia el `Host`. Reglas, todas aplicadas
+y todas medibles:
+
+1. **Allowlist de rutas**: sólo `/v1internal:*`. Cualquier otra ruta se
+   bloquea **en local** con 404 y no sale. Google sólo ve RPCs del producto.
+2. **Serie**: una petición cada vez, nunca dos en paralelo.
+3. **Intervalo mínimo con jitter uniforme de ±30%** entre peticiones reales
+   (`--min-interval`, 25 s por defecto). El ritmo no es un patrón repetible y
+   exacto, que es lo que delata a un script.
+4. **Tope duro** de peticiones reales por ejecución (`--max-requests`). Al
+   superarlo se responde 429 **en local**: esa petición no sale.
+5. **Parada en seco** si Google responde 401/403/429/5xx. Si es un 429, lo
+   que recibe el LS es el 429 real, no un error inventado.
+6. **Cabeceras literales**: se reenvía byte a byte lo que puso el LS
+   (`Authorization`, `User-Agent`, `Content-Type`). No se añade, no se quita,
+   no se falsifica nada.
+7. **El secreto no se registra**: el JSONL dice si había `Authorization` y
+   cuánto mide; nunca qué valor tiene.
+
+**Única vía de salida**: en el modo online los demás destinos del LS
+(`analytics_server_url`, `inference_api_server_url`, `generative_service_addr`)
+se apuntan a puertos **cerrados de loopback**, así que el proceso no puede
+salir por otro sitio que no sea el forwarder.
+
+### 4.2 Por qué es prudente y no agresivo
 
 1. **No se sondea nada.** No hay crawler, no hay barrido de endpoints, no hay
-   reintentos masivos. Una llamada por prueba.
+   reintentos masivos, no hay enumeración de métodos. Se abre **una sesión**
+   del LS y se mide lo que el LS hace solo al arrancar.
 2. **El cliente es el LS real.** Mismo User-Agent, mismo OAuth, mismo TLS,
    misma librería HTTP. El tráfico es indistinguible del de un usuario normal
    porque **lo produce el producto**, no un script nuestro.
-3. **Cadencia**: 1 petición cada vez, nunca en paralelo; intervalo mínimo
-   con jitter uniforme; tope duro por ejecución.
-4. **Ante 429/5xx**: backoff exponencial y abandono al tercer intento.
-5. **Sin identidad falsa**: no se falsifica User-Agent, ni se reenvían
-   peticiones ajenas, ni se imitan endpoints que no sean los del producto.
-6. **Auditoría**: cada petición queda en JSONL con método, path, código y
-   latencia.
-7. **Opt-in explícito**: por defecto no se toca la red de Google.
+3. **Cadencia**: serie, con intervalo mínimo y jitter, con tope duro.
+4. **Ante 429/5xx**: parada en seco. No hay reintentos que multipliquen la
+   carga ni que parezca insistencia.
+5. **Sin identidad falsa**: no se falsifica el User-Agent, no se reenvían
+   peticiones ajenas, no se imitan endpoints que no sean los del producto.
+6. **Auditoría**: cada petición real queda en JSONL con método, ruta, código,
+   latencia y tamaño.
+7. **Opt-in explícito**: por defecto no se toca la red de Google. El ensayo
+   del mecanismo (T13-T16) es local.
 
 Lo que **no** se hace, y no se hará sin que lo pidas: carga sostenida,
 concurrencia, reintentos agresivos, ni nada que un clasificador de abuso
-pudiera leer como anomalous.
+pudiera leer como anómalo.
 
 ---
 

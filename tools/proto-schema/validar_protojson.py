@@ -5,7 +5,7 @@ El language server de Antigravity parsea la respuesta de `:fetchAvailableModels`
 con **protojson**, no con JSON a pelo.  Eso significa que un campo `map` tiene
 que ser un **objeto** (no una lista) y que un campo desconocido es un ERROR.
 
-MEDIDO (2026-11-26, móvil): nuestro shim servía ahí el catálogo de MegaDaemon,
+MEASURED (2026-11-26, móvil): nuestro shim servía ahí el catálogo de MegaDaemon,
 que es `{"models":[...]}`, y el LS petaba exactamente en la llave:
 
     Cache(availableModels): Singleflight refresh failed:

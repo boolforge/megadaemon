@@ -15,7 +15,9 @@ use serde_json::json;
 #[test]
 fn la_tool_re_masivo_esta_en_el_catalogo_mcp() {
     let defs = megadaemon_core::mcp_ext::tool_definitions();
-    let arr = defs.as_array().expect("tool_definitions devuelve una lista");
+    let arr = defs
+        .as_array()
+        .expect("tool_definitions devuelve una lista");
     let d = arr
         .iter()
         .find(|d| d["name"] == "re_masivo")
@@ -25,7 +27,13 @@ fn la_tool_re_masivo_esta_en_el_catalogo_mcp() {
         .as_array()
         .expect("la acción tiene que ser un enum");
     let lista: Vec<&str> = acciones.iter().filter_map(|v| v.as_str()).collect();
-    for a in ["worklist", "analizar", "analizar_lote", "digest", "bitacora"] {
+    for a in [
+        "worklist",
+        "analizar",
+        "analizar_lote",
+        "digest",
+        "bitacora",
+    ] {
         assert!(lista.contains(&a), "falta la acción {}", a);
     }
 }
@@ -91,7 +99,10 @@ fn el_digest_se_construye_sin_apps() {
     assert!(d["tabla"].as_str().unwrap_or("").contains("| app |"));
     // El recuento de apps existe siempre (0 si no se ha analizado ninguna).
     assert!(d["apps"].as_u64().is_some());
-    assert!(d["por_nivel"].as_array().map(|a| a.len() == 4).unwrap_or(false));
+    assert!(d["por_nivel"]
+        .as_array()
+        .map(|a| a.len() == 4)
+        .unwrap_or(false));
 }
 
 #[test]

@@ -113,7 +113,13 @@ pub fn diff_snapshots(
         i += 1;
     }
 
-    let total = flag_sets + flag_clears + counter_increments + counter_decrements + (deltas.len() - (flag_sets + flag_clears + counter_increments + counter_decrements).min(deltas.len()));
+    let total = flag_sets
+        + flag_clears
+        + counter_increments
+        + counter_decrements
+        + (deltas.len()
+            - (flag_sets + flag_clears + counter_increments + counter_decrements)
+                .min(deltas.len()));
 
     SnapshotDiffResult {
         buffer_a_size: buf_a.len(),

@@ -66,9 +66,9 @@ fn el_planificador_genera_y_recupera_ejecuciones() {
     let now = 20_779 * 86_400 + 3600 * 5;
     let plan = cron::plan(&st, now);
     assert_eq!(plan.len(), 3); // con tope de catch-up
-    // Las 6 perdidas (T, T+1h ... T+5h) y el tope de 3 se queda con las
-    // MAS RECIENTES: T+3h, T+4h y T+5h (esta ultima es la de AHORA MISMO,
-    // que no es una perdida =&gt; no lleva catch_up).
+                               // Las 6 perdidas (T, T+1h ... T+5h) y el tope de 3 se queda con las
+                               // MAS RECIENTES: T+3h, T+4h y T+5h (esta ultima es la de AHORA MISMO,
+                               // que no es una perdida =&gt; no lleva catch_up).
     assert!(plan[..2].iter().all(|p| p.catch_up));
     assert!(
         !plan[2].catch_up,
@@ -94,7 +94,10 @@ fn una_tarea_interrumpida_se_detecta_y_se_relanza() {
         max_runtime_secs: 600,
         ..ResourceLimits::default()
     };
-    assert_eq!(cron::interrupted(&st, 2_000, &limits), vec!["lenta".to_string()]);
+    assert_eq!(
+        cron::interrupted(&st, 2_000, &limits),
+        vec!["lenta".to_string()]
+    );
     cron::resume(&mut st, "lenta", 2_000).unwrap();
     assert!(st.jobs[0].running_since.is_none());
 }

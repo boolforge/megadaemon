@@ -11,7 +11,7 @@
 > **Método (repetible)**: una llamada a la API GraphQL de GitHub con 60 alias
 > (datos de los 60 repos) + una segunda con el árbol de 31 de ellos + lectura
 > de 6 fuentes primarias (`raw.githubusercontent`). Todo lo que sigue está
-> medido; lo que no, está marcado como **NO MEDIDO**.
+> medido; lo que no, está marcado como **NOT MEASURED**.
 
 ---
 
@@ -166,10 +166,10 @@ protocolo como dialecto de ACP.
 | **OpenAI Codex** | ✅ **fuente abierta** (132 crates, Rust) ⇒ no hay que decompilar: se **lee** | `codex-rs/` medido ✓; `docs/AGENTIC_ARCHITECTURE.md` |
 | **Claude Code** | ✅ **decompilado** (2.1.331): 3.839 ficheros con `bun-unpacker`, bundle deofuscado, 28 herramientas, prompt y slash-comandos | `docs/RE_CLAUDE_CODE_231_DECOMPILADO.md` ✓ |
 | **Antigravity (Google)** | ✅ en curso por la flota: `re_engine.rs`, `re_obf.rs`, `re_strenc.rs`, `re_crypto.rs`, `go_retool.rs`, `antigravity_*` | regenerador Go en `regeneracion-go-antigravity` ✓ |
-| **MiniMax Code (PC)** | ⚠️ **MEDIDO HOY**: el **CLI es CÓDIGO ABIERTO MIT** (`MiniMax-AI/minimax-code` ✓, npm `@minimax-ai/code` ✓, abierto el 2026-09-18) ⇒ **no hay que decompilarlo: se lee**. Lo que NO se publica es la **app de escritorio** ⇒ ése es el objetivo de RE (`bun-unpacker`/`asar` sobre el instalador). El CLI trae además el **servidor ACP** (`mcode acp`) y el **modo headless** (`mcode exec`) | fuente: `MiniMax-AI/minimax-code` (npm + repo) ✓; el framework sobre el que está es **Pi** (`endil-works/pi`: LLM unificado + bucle de agente + TUI) ✓ |
-| **DeepSeek Code** | ⚠️ **MEDIDO**: en npm hay `deepseek-code` 1.0.3 ✓ ("CLI tool for code analysis and generation using DeepSeek API") ⇒ es una CLI fina, **no** el agente de escritorio; el repo `echoVic/orca-agent` es *DeepSeek-native* ✓ ⇒ referencia de **integración**, no de RE | — |
-| **Cursor** | ❌ **NO MEDIDO** (app Electron/VS Code fork) | mismo método, `--asar`/asar unpack + búsqueda de las claves de API |
-| **Windsurf** | ❌ **NO MEDIDO** (id. Codeium) | id. |
+| **MiniMax Code (PC)** | ⚠️ **MEASURED HOY**: el **CLI es CÓDIGO ABIERTO MIT** (`MiniMax-AI/minimax-code` ✓, npm `@minimax-ai/code` ✓, abierto el 2026-09-18) ⇒ **no hay que decompilarlo: se lee**. Lo que NO se publica es la **app de escritorio** ⇒ ése es el objetivo de RE (`bun-unpacker`/`asar` sobre el instalador). El CLI trae además el **servidor ACP** (`mcode acp`) y el **modo headless** (`mcode exec`) | fuente: `MiniMax-AI/minimax-code` (npm + repo) ✓; el framework sobre el que está es **Pi** (`endil-works/pi`: LLM unificado + bucle de agente + TUI) ✓ |
+| **DeepSeek Code** | ⚠️ **MEASURED**: en npm hay `deepseek-code` 1.0.3 ✓ ("CLI tool for code analysis and generation using DeepSeek API") ⇒ es una CLI fina, **no** el agente de escritorio; el repo `echoVic/orca-agent` es *DeepSeek-native* ✓ ⇒ referencia de **integración**, no de RE | — |
+| **Cursor** | ❌ **NOT MEASURED** (app Electron/VS Code fork) | mismo método, `--asar`/asar unpack + búsqueda de las claves de API |
+| **Windsurf** | ❌ **NOT MEASURED** (id. Codeium) | id. |
 
 **Regla que sale de lo ya hecho (Codex + Claude Code)**: el valor de la RE no
 está en el código (está minificado), está en **los contratos**: el manifiesto

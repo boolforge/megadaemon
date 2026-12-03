@@ -55,7 +55,11 @@ pub enum GhidraError {
     /// Se agotó el timeout de una fase.
     Timeout { stage: String, limit_secs: u64 },
     /// `analyzeHeadless` terminó con código distinto de 0.
-    Failed { stage: String, code: Option<i32>, stderr: String },
+    Failed {
+        stage: String,
+        code: Option<i32>,
+        stderr: String,
+    },
     /// Configuración inválida (rutas vacías, argumentos mal formados...).
     Config(String),
     /// Error de E/S.
@@ -98,17 +102,26 @@ impl fmt::Display for GhidraError {
                 "La fase '{}' de Ghidra superó el timeout de {} s y se abortó (grupo de \
                  procesos terminado). El binario puede ser demasiado grande para el \
                  presupuesto de memoria/tiempo disponible.",
-                stage,
-                limit_secs
+                stage, limit_secs
             ),
-            GhidraError::Failed { stage, code, stderr } => {
+            GhidraError::Failed {
+                stage,
+                code,
+                stderr,
+            } => {
                 let c = match code {
                     Some(n) => n.to_string(),
                     None => "desconocido".to_string(),
                 };
                 let tail: String = stderr.chars().rev().take(1200).collect::<String>();
                 let tail: String = tail.chars().rev().collect();
-                write!(f, "Ghidra falló en la fase '{}' (código {}): {}", stage, c, tail.trim())
+                write!(
+                    f,
+                    "Ghidra falló en la fase '{}' (código {}): {}",
+                    stage,
+                    c,
+                    tail.trim()
+                )
             }
             GhidraError::Config(m) => write!(f, "Configuración inválida de Ghidra: {}", m),
             GhidraError::Io(m) => write!(f, "Error de E/S en el soporte de Ghidra: {}", m),
@@ -330,7 +343,7 @@ fn find_java(cfg: &GhidraConfig) -> (Option<PathBuf>, Option<PathBuf>, bool, Vec
 
     for base in candidates {
         let java = base.join("bin").join("java");
-        // MEDIDO 2026-11-22: `searched` solo se rellenaba DESPUES de
+        // MEASURED 2026-11-22: `searched` solo se rellenaba DESPUES de
         // comprobar que el fichero era ejecutable, asi que cuando no habia
         // Java la lista quedaba VACIA y el error decia "no se busco en
         // ninguna parte".  Ahora se registra CADA ruta probada.
@@ -379,7 +392,7 @@ impl GhidraTool {
 
         Ok(GhidraTool {
             analyze_headless: headless,
-            // MEDIDO 2026-11-22: el segundo `or_else` de la version anterior
+            // MEASURED 2026-11-22: el segundo `or_else` de la version anterior
             // era un no-op MAL TIPADO (`.and(Some(cfg.ghidra_dir.clone()))`
             // sobre un `Option<&PathBuf>`) y hacia fallar la compilacion.
             // Ahora solo queda la deduccion desde el propio analyzeHeadless:
@@ -389,9 +402,17 @@ impl GhidraTool {
                 .clone()
                 .or_else(|| std::env::var("MD_GHIDRA_DIR").ok().map(PathBuf::from))
                 .or_else(|| {
-                    let mut it = searched.get("analyzeHeadless").cloned().unwrap_or_default().into_iter();
-                    it.next()
-                        .and_then(|s| PathBuf::from(s).parent().and_then(|p| p.parent()).map(|x| x.to_path_buf()))
+                    let mut it = searched
+                        .get("analyzeHeadless")
+                        .cloned()
+                        .unwrap_or_default()
+                        .into_iter();
+                    it.next().and_then(|s| {
+                        PathBuf::from(s)
+                            .parent()
+                            .and_then(|p| p.parent())
+                            .map(|x| x.to_path_buf())
+                    })
                 }),
             java_home,
             java_bin: Some(java_bin),
@@ -537,7 +558,10 @@ pub fn run_with_timeout(
                 thread::sleep(Duration::from_millis(120));
             }
             Err(e) => {
-                return Err(GhidraError::Io(format!("espera fallida en '{}': {}", stage, e)));
+                return Err(GhidraError::Io(format!(
+                    "espera fallida en '{}': {}",
+                    stage, e
+                )));
             }
         }
     };
@@ -556,10 +580,7 @@ pub fn run_with_timeout(
 #[cfg(unix)]
 fn kill_group(pid: i32) {
     // killing al grupo entero evita javas huérfanas.
-    unsafe {
-        libc::kill(-pid, libc::SIGKILL);
-        libc::kill(pid, libc::SIGKILL);
-    }
+    crate::sys::matar_grupo(pid);
 }
 
 #[cfg(not(unix))]
@@ -591,7 +612,10 @@ pub struct Anchor {
 
 fn parse_hex(s: &str) -> Option<u64> {
     let t = s.trim();
-    let t = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")).unwrap_or(t);
+    let t = t
+        .strip_prefix("0x")
+        .or_else(|| t.strip_prefix("0X"))
+        .unwrap_or(t);
     u64::from_str_radix(t, 16).ok()
 }
 
@@ -1023,7 +1047,7 @@ public class MdGhidra extends GhidraScript {
         if (safe.length() > 150) {
             safe = safe.substring(0, 150);
         }
-        // MEDIDO 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
+        // MEASURED 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
         // "third_party/go"). Al usarlo tal cual en el nombre de fichero, Ghidra
         // intentaba escribir en <out>/third_party/go__x.c y fallaba con
         // FileNotFoundException en 351 de 400 funciones. El tag va saneado.
@@ -1101,8 +1125,13 @@ fn headless_base(tool: &GhidraTool, cfg: &GhidraConfig) -> Command {
 
 /// Escribe el GhidraScript embebido en el disco y devuelve su directorio.
 fn stage_script(cfg: &GhidraConfig) -> GhidraResult<PathBuf> {
-    fs::create_dir_all(&cfg.script_dir)
-        .map_err(|e| GhidraError::Io(format!("no se pudo crear {}: {}", cfg.script_dir.display(), e)))?;
+    fs::create_dir_all(&cfg.script_dir).map_err(|e| {
+        GhidraError::Io(format!(
+            "no se pudo crear {}: {}",
+            cfg.script_dir.display(),
+            e
+        ))
+    })?;
     let p = cfg.script_dir.join("MdGhidra.java");
     fs::write(&p, MD_GHIDRA_SCRIPT)
         .map_err(|e| GhidraError::Io(format!("no se pudo escribir {}: {}", p.display(), e)))?;
@@ -1141,7 +1170,11 @@ pub fn import_binary(
         exit_code: run.code,
         elapsed_secs: run.elapsed_secs,
         message: if ok {
-            format!("importado en {}/{}", cfg.project_dir.display(), cfg.project_name)
+            format!(
+                "importado en {}/{}",
+                cfg.project_dir.display(),
+                cfg.project_name
+            )
         } else {
             run.stderr
         },

@@ -1,7 +1,7 @@
 //! W2 · Tests del inventario del dispositivo (`device_inventory`).
 //!
 //! El módulo se usa desde la libreria (`use megadaemon_core::...`).
-//! MEDIDO el 2026-11-21: antes se copiaba con `#[path = "../src/x.rs"]`; dentro de
+//! MEASURED el 2026-11-21: antes se copiaba con `#[path = "../src/x.rs"]`; dentro de
 //! un arnés `crate::` es la raíz del ARNÉS, así que un módulo copiado que usa
 //! `crate::otro_modulo` no resolvía (E0433) y **el target de test no compilaba**
 //! => la suite entera moría sin ejecutar ni un test.
@@ -24,7 +24,10 @@ struct FakeSource {
 impl FakeSource {
     fn new(files: &[(&str, &str)]) -> Self {
         FakeSource {
-            files: files.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            files: files
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
         }
     }
 }
@@ -40,7 +43,10 @@ impl Source for FakeSource {
         }
     }
     fn file(&self, name: &str) -> Option<String> {
-        self.files.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())
+        self.files
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.clone())
     }
     fn digest(&self, name: &str) -> Option<FileDigest> {
         self.file(name).map(|content| FileDigest {
@@ -218,7 +224,10 @@ fn el_hardware_recoge_soc_cpu_gpu_npu_memoria_y_pantalla() {
     assert_eq!(hw["cpu"]["nucleos_logicos"], 4);
     assert_eq!(hw["cpu"]["hardware"], "Samsung Exynos 2100");
     assert_eq!(hw["gpu"]["egl"], "mali");
-    assert_eq!(hw["npu"]["dispositivos"]["/dev/vertex10"]["modo"], "crw-r--r--");
+    assert_eq!(
+        hw["npu"]["dispositivos"]["/dev/vertex10"]["modo"],
+        "crw-r--r--"
+    );
     assert_eq!(hw["memoria"]["ram_total_kb"], 10575472u64);
     assert_eq!(hw["memoria"]["swap_total_kb"], 3400000u64);
     assert_eq!(hw["pantalla"]["tamano"][0], "Physical size: 1440x3088");
@@ -233,7 +242,10 @@ fn el_software_recoge_parche_csc_kernel_selinux_y_magisk() {
     assert_eq!(sw["rom"]["sdk"], "34");
     assert_eq!(sw["selinux"]["modo"], "Enforcing");
     assert_eq!(sw["magisk"]["version"], "27.2-kitsune-4");
-    assert_eq!(sw["kernel"]["uname"], "Linux localhost 5.4.147 #1 SMP PREEMPT");
+    assert_eq!(
+        sw["kernel"]["uname"],
+        "Linux localhost 5.4.147 #1 SMP PREEMPT"
+    );
     assert_eq!(sw["perfiles_usuario"]["work_profile"], true);
 }
 
@@ -257,7 +269,10 @@ fn las_apps_llevan_riesgo_estado_y_sistema() {
     assert_eq!(apps["de_sistema"], 1);
     assert_eq!(apps["deshabilitadas"], 1);
     let lista = apps["paquetes"].as_array().unwrap();
-    let ejemplo = lista.iter().find(|a| a["paquete"] == "com.ejemplo").unwrap();
+    let ejemplo = lista
+        .iter()
+        .find(|a| a["paquete"] == "com.ejemplo")
+        .unwrap();
     assert_eq!(ejemplo["version_code"], 42);
     assert_eq!(ejemplo["version_name"], "2.1");
     assert_eq!(ejemplo["firma_sha256_corto"], "6052b3ed");
@@ -266,9 +281,15 @@ fn las_apps_llevan_riesgo_estado_y_sistema() {
     assert_eq!(ejemplo["habilitada"], true);
     let riesgos = ejemplo["permisos_riesgo"].as_array().unwrap();
     assert!(riesgos.contains(&Value::from("android.permission.CAMERA")));
-    let privado = lista.iter().find(|a| a["paquete"] == "com.privado").unwrap();
+    let privado = lista
+        .iter()
+        .find(|a| a["paquete"] == "com.privado")
+        .unwrap();
     assert_eq!(privado["habilitada"], false);
-    let sistema = lista.iter().find(|a| a["paquete"] == "com.android.systemui").unwrap();
+    let sistema = lista
+        .iter()
+        .find(|a| a["paquete"] == "com.android.systemui")
+        .unwrap();
     assert_eq!(sistema["es_sistema"], true);
 }
 
@@ -280,8 +301,14 @@ fn las_cuentas_solo_presencia_y_estado_nunca_tokens() {
     assert_eq!(c["total_cuentas"], 3);
     // El nombre en claro NO puede aparecer en el JSON.
     let texto = serde_json::to_string(&inv).unwrap();
-    assert!(!texto.contains("usuario@ejemplo.com"), "¡cuenta en claro en el inventario!");
-    assert!(!texto.contains("sesionSamsung"), "¡cuenta en claro en el inventario!");
+    assert!(
+        !texto.contains("usuario@ejemplo.com"),
+        "¡cuenta en claro en el inventario!"
+    );
+    assert!(
+        !texto.contains("sesionSamsung"),
+        "¡cuenta en claro en el inventario!"
+    );
     assert!(texto.contains("nombres_sha16"));
 }
 
@@ -291,11 +318,17 @@ fn la_red_oculta_ssid_bssid_y_claves_adb() {
     let texto = serde_json::to_string(&inv).unwrap();
     assert!(!texto.contains("CasaDePrueba"), "¡SSID en claro!");
     assert!(!texto.contains("aa:bb:cc:dd:ee:ff"), "¡BSSID en claro!");
-    assert!(!texto.contains("AAAAB3NzaC1yc2EAADBAAClaveDePruebanueva"), "¡clave ADB en claro!");
+    assert!(
+        !texto.contains("AAAAB3NzaC1yc2EAADBAAClaveDePruebanueva"),
+        "¡clave ADB en claro!"
+    );
     let red = &inv["red"];
     assert_eq!(red["redes_guardadas"]["total"], 2);
     assert_eq!(red["claves_adb_autorizadas"]["total"], 1);
-    assert_eq!(red["claves_adb_autorizadas"]["claves_autorizadas"][0]["nombre"], "mavis@samsung");
+    assert_eq!(
+        red["claves_adb_autorizadas"]["claves_autorizadas"][0]["nombre"],
+        "mavis@samsung"
+    );
 }
 
 #[test]
@@ -393,4 +426,3 @@ fn los_permisos_de_riesgo_se_detectan() {
     assert_eq!(r.len(), 2);
     assert!(r.contains(&"android.permission.CAMERA".to_string()));
 }
-

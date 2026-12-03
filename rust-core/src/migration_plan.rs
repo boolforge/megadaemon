@@ -152,15 +152,18 @@ pub fn plan_base(entradas: &[EntradaInventario], tope_bytes_extra: u64) -> PlanM
     for e in entradas {
         let paquete = paquete_de_nombre(&e.nombre);
         let (decision, motivo) = match e.clase {
-            ClaseBackup::SwiftData | ClaseBackup::TitaniumTar | ClaseBackup::Sba1 => {
-                (Decision::Copiar, "datos de la app: es lo que se restaura".to_string())
-            }
-            ClaseBackup::SwiftApk => {
-                (Decision::Copiar, "APK: hace falta para reinstalar la app".to_string())
-            }
-            ClaseBackup::SwiftExternal | ClaseBackup::SwiftMedia => {
-                (Decision::Copiar, "datos externos/multimedia de la app".to_string())
-            }
+            ClaseBackup::SwiftData | ClaseBackup::TitaniumTar | ClaseBackup::Sba1 => (
+                Decision::Copiar,
+                "datos de la app: es lo que se restaura".to_string(),
+            ),
+            ClaseBackup::SwiftApk => (
+                Decision::Copiar,
+                "APK: hace falta para reinstalar la app".to_string(),
+            ),
+            ClaseBackup::SwiftExternal | ClaseBackup::SwiftMedia => (
+                Decision::Copiar,
+                "datos externos/multimedia de la app".to_string(),
+            ),
             ClaseBackup::SwiftExtra | ClaseBackup::SwiftSplits => {
                 if e.bytes > tope_bytes_extra {
                     (
@@ -171,7 +174,10 @@ pub fn plan_base(entradas: &[EntradaInventario], tope_bytes_extra: u64) -> PlanM
                         ),
                     )
                 } else {
-                    (Decision::Copiar, "metadatos pequeños: se copian".to_string())
+                    (
+                        Decision::Copiar,
+                        "metadatos pequeños: se copian".to_string(),
+                    )
                 }
             }
             // La politica DOCUMENTADA (linea 144) dice: '.extra / .splits /
@@ -231,11 +237,18 @@ pub fn plan_base(entradas: &[EntradaInventario], tope_bytes_extra: u64) -> PlanM
 
 /// Orden base: los que se copian, del **más grande** al más pequeño.
 fn orden_base(reglas: &[Regla]) -> Vec<String> {
-    let mut copia: Vec<&Regla> = reglas.iter().filter(|r| r.decision == Decision::Copiar).collect();
-    copia.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.paquete.cmp(&b.paquete)));
+    let mut copia: Vec<&Regla> = reglas
+        .iter()
+        .filter(|r| r.decision == Decision::Copiar)
+        .collect();
+    copia.sort_by(|a, b| {
+        b.bytes
+            .cmp(&a.bytes)
+            .then_with(|| a.paquete.cmp(&b.paquete))
+    });
     // El orden es de PAQUETES, no de ficheros: una app puede tener varias
     // reglas (datos, APK, .cls...) y el paquete aparece UNA vez.
-    // MEDIDO (2026-11-23): sin esta deduplicacion el orden era
+    // MEASURED (2026-11-23): sin esta deduplicacion el orden era
     // ["com.foo.bar","com.foo.bar","v3.1"] y la reordenacion que proponia la
     // IA se rechazaba con "1 paquetes por delante del orden base" (el mismo
     // paquete duplicado hacia que el orden real != el orden de la IA).
@@ -416,7 +429,10 @@ pub fn consultar_ia(
         .iter()
         .filter(|p| p.enabled && p.auth_type != "local" && p.auth_type != "hybrid")
         .map(|p| {
-            let mut e = crate::service_bus::ServiceEntry::new(&p.id, crate::service_bus::ServiceKind::Model);
+            let mut e = crate::service_bus::ServiceEntry::new(
+                &p.id,
+                crate::service_bus::ServiceKind::Model,
+            );
             e.model = p.model.clone();
             e.endpoint = p.endpoint.clone();
             e.capabilities = vec!["inference".to_string()];
@@ -457,10 +473,7 @@ pub fn consultar_ia(
 /// * la IA **no puede ampliar**: si la base era `excluir`, la IA tampoco
 ///   puede pasar a `copiar`;
 /// * el **orden** sólo puede contener paquetes que quedan en `copiar`.
-pub fn validar_plan_ia(
-    base: &PlanMigracion,
-    respuesta: &str,
-) -> (PlanMigracion, ValidacionIa) {
+pub fn validar_plan_ia(base: &PlanMigracion, respuesta: &str) -> (PlanMigracion, ValidacionIa) {
     let mut correcciones: Vec<String> = Vec::new();
     let mut descartadas: Vec<String> = Vec::new();
 
@@ -497,7 +510,11 @@ pub fn validar_plan_ia(
     let mut por_paquete: std::collections::HashMap<String, (Decision, String)> =
         std::collections::HashMap::new();
     for r in &reglas {
-        let paquete = r.get("package").and_then(|p| p.as_str()).unwrap_or("").trim();
+        let paquete = r
+            .get("package")
+            .and_then(|p| p.as_str())
+            .unwrap_or("")
+            .trim();
         if paquete.is_empty() {
             descartadas.push("regla sin paquete".to_string());
             continue;
@@ -560,7 +577,11 @@ pub fn validar_plan_ia(
                     r.paquete,
                     antes.as_str(),
                     decision.as_str(),
-                    if motivo.is_empty() { "sin motivo" } else { &motivo }
+                    if motivo.is_empty() {
+                        "sin motivo"
+                    } else {
+                        &motivo
+                    }
                 ));
                 r.decision = *decision;
                 if !motivo.is_empty() {

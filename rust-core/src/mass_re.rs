@@ -136,9 +136,31 @@ pub fn nivel_para(total: u32) -> &'static str {
 /// Heurística **por nombre de paquete**: no pretende ser exacta, sólo
 /// priorizar (la evidencia real la dan las señales).
 const SENSIBLES: &[&str] = &[
-    "bank", "bbva", "santander", "caixa", "bankinter", "unicaja", "revolut", "n26", "pay",
-    "wallet", "security", "safe", "knox", "antivirus", "mcafee", "eset", "avast", "lookout",
-    "playprotect", "samsungpass", "authenticator", "password", "vault", "crypto", "bizum",
+    "bank",
+    "bbva",
+    "santander",
+    "caixa",
+    "bankinter",
+    "unicaja",
+    "revolut",
+    "n26",
+    "pay",
+    "wallet",
+    "security",
+    "safe",
+    "knox",
+    "antivirus",
+    "mcafee",
+    "eset",
+    "avast",
+    "lookout",
+    "playprotect",
+    "samsungpass",
+    "authenticator",
+    "password",
+    "vault",
+    "crypto",
+    "bizum",
 ];
 
 /// ¿El paquete parece de una app sensible?
@@ -150,10 +172,10 @@ pub fn paquete_sensible(pkg: &str) -> bool {
 /// Puntos por familia de señal de detección de root.
 fn puntos_familia(familia: &str) -> u32 {
     match familia {
-        "attestation" => 18,       // Play Integrity / SafetyNet
-        "hook_framework" => 16,    // Xposed / LSPosed / Frida
-        "root_api" => 12,          // la app trae su propio detector
-        "root_library" => 10,      // librerías de detección
+        "attestation" => 18,    // Play Integrity / SafetyNet
+        "hook_framework" => 16, // Xposed / LSPosed / Frida
+        "root_api" => 12,       // la app trae su propio detector
+        "root_library" => 10,   // librerías de detección
         "su_binary" => 8,
         "magisk_binary" => 8,
         "build_props" => 6,
@@ -171,7 +193,7 @@ fn puntos_familia(familia: &str) -> u32 {
 /// donde se ajustan las heurísticas sin tocar el resto del pipeline.
 pub fn puntuar(ev: &Evidencia) -> Puntaje {
     let mut motivos: Vec<(String, u32)> = Vec::new();
-    let mut suma = |m: &str, p: u32, motivos: &mut Vec<(String, u32)>| {
+    let suma = |m: &str, p: u32, motivos: &mut Vec<(String, u32)>| {
         if p > 0 {
             motivos.push((m.to_string(), p));
         }
@@ -306,11 +328,7 @@ fn registrar(pkg: &str, paso: &str, ok: bool, ms: u64, bytes: u64, detalle: &str
 
 /// Ruta del APK de un paquete instalado (third-party).
 pub fn ruta_apk(pkg: &str) -> Option<String> {
-    let r = root_exec(
-        "pm list packages -3 -f 2>/dev/null",
-        30_000,
-        512 * 1024,
-    );
+    let r = root_exec("pm list packages -3 -f 2>/dev/null", 30_000, 512 * 1024);
     let pares = apk_inventory::parse_package_paths(&r.stdout);
     pares
         .iter()
@@ -342,7 +360,14 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
     let ruta = match ruta_apk(pkg) {
         Some(r) => r,
         None => {
-            registrar(pkg, "ruta_apk", false, 0, 0, "no se encuentra el APK del paquete");
+            registrar(
+                pkg,
+                "ruta_apk",
+                false,
+                0,
+                0,
+                "no se encuentra el APK del paquete",
+            );
             return json!({
                 "ok": false,
                 "paquete": pkg,
@@ -406,7 +431,10 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
         ev.dex = analisis["dex_count"].as_u64().unwrap_or(0) as usize;
     }
     if ev.nativas == 0 {
-        ev.nativas = analisis["native_libs"].as_array().map(|a| a.len()).unwrap_or(0);
+        ev.nativas = analisis["native_libs"]
+            .as_array()
+            .map(|a| a.len())
+            .unwrap_or(0);
     }
     registrar(
         pkg,
@@ -424,8 +452,7 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
     //    presupuesto lo permite.
     let t = Instant::now();
     let mut ms: u64 = 0;
-    if ev.tamano_apk <= p.max_por_app_bytes
-        && inicio.elapsed().as_millis() as u64 + 2000 < deadline
+    if ev.tamano_apk <= p.max_por_app_bytes && inicio.elapsed().as_millis() as u64 + 2000 < deadline
     {
         match dex_decompile::load_dex(&ruta) {
             Ok(dex) => {
@@ -610,13 +637,12 @@ pub fn digest() -> Value {
     filas.sort_by(|a, b| {
         let pa = a["puntos"].as_u64().unwrap_or(0);
         let pb = b["puntos"].as_u64().unwrap_or(0);
-        pb.cmp(&pa)
-            .then(
-                a["paquete"]
-                    .as_str()
-                    .unwrap_or("")
-                    .cmp(b["paquete"].as_str().unwrap_or("")),
-            )
+        pb.cmp(&pa).then(
+            a["paquete"]
+                .as_str()
+                .unwrap_or("")
+                .cmp(b["paquete"].as_str().unwrap_or("")),
+        )
     });
 
     // Markdown: una tabla (lo que lee el modelo).
@@ -717,7 +743,13 @@ pub fn tool_definition() -> Value {
 
 /// Despacha la tool.
 pub fn dispatch(args: &Value) -> Value {
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
     let i = |k: &str| args.get(k).and_then(|v| v.as_i64()).unwrap_or(0);
     let b = |k: &str| args.get(k).and_then(|v| v.as_bool()).unwrap_or(true);
     let p = Presupuesto::desde_json(args);
@@ -761,8 +793,12 @@ pub fn dispatch(args: &Value) -> Value {
             }
             leer_bitacora(&pkg, i("lineas").max(1) as usize)
         }
-        "" => json!({"ok": false, "error": "falta_action", "hint": "worklist|analizar|analizar_lote|digest|bitacora"}),
-        otra => json!({"ok": false, "error": "accion_desconocida", "hint": format!("accion no conocida: {}", otra)}),
+        "" => {
+            json!({"ok": false, "error": "falta_action", "hint": "worklist|analizar|analizar_lote|digest|bitacora"})
+        }
+        otra => {
+            json!({"ok": false, "error": "accion_desconocida", "hint": format!("accion no conocida: {}", otra)})
+        }
     }
 }
 
@@ -825,10 +861,7 @@ mod pruebas {
             .motivos
             .iter()
             .any(|(m, _)| m.contains("detector de root")));
-        assert!(p
-            .motivos
-            .iter()
-            .any(|(m, _)| m.contains("app sensible")));
+        assert!(p.motivos.iter().any(|(m, _)| m.contains("app sensible")));
     }
 
     #[test]
@@ -883,7 +916,13 @@ mod pruebas {
             .as_array()
             .expect("la acción tiene que ser un enum");
         let lista: Vec<&str> = acciones.iter().filter_map(|v| v.as_str()).collect();
-        for a in ["worklist", "analizar", "analizar_lote", "digest", "bitacora"] {
+        for a in [
+            "worklist",
+            "analizar",
+            "analizar_lote",
+            "digest",
+            "bitacora",
+        ] {
             assert!(lista.contains(&a), "falta la acción {}", a);
         }
     }

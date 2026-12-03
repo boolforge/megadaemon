@@ -65,8 +65,7 @@ pub const AGY_CUSTOM_MODELS: &str =
 /// Plugins + permisos del cliente.
 pub const AGY_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/config.json";
 /// Tareas del daemon de Antigravity.
-pub const AGY_TASKS: &str =
-    "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json";
+pub const AGY_TASKS: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json";
 
 /// Transporte stdio (`command` + `args` + `env`).
 pub const TRANSPORT_STDIO: &str = "stdio";
@@ -468,7 +467,10 @@ fn credential_paths(root: &Path) -> Vec<String> {
 /// Escanea una instalación de Antigravity (raíz `.gemini`).
 pub fn scan_gemini_root(root: &Path) -> Result<Inventory, String> {
     if !root.is_dir() {
-        return Err(format!("no existe la raíz de Antigravity: {}", root.display()));
+        return Err(format!(
+            "no existe la raíz de Antigravity: {}",
+            root.display()
+        ));
     }
     let mcp_path = root.join("config").join("mcp_config.json");
     let cfg_path = root.join("config").join("config.json");
@@ -629,10 +631,7 @@ pub fn bridge_recommendation(inv: &Inventory, endpoint: &str) -> String {
     s.push_str("== Puente Antigravity -> MegaDaemon ==\n");
     s.push_str(&format!("endpoint MCP del movil: {}\n", endpoint));
     s.push_str("\n-- Config que se escribe en ~/.gemini/config/mcp_config.json --\n");
-    s.push_str(&format!(
-        "  mcpServers.megadaemon.url = {}\n",
-        endpoint
-    ));
+    s.push_str(&format!("  mcpServers.megadaemon.url = {}\n", endpoint));
     s.push_str(&format!(
         "  mcpServers.megadaemon.headers.{} = <token de sesion, fichero 0600>\n",
         AUTH_HEADER
@@ -748,8 +747,16 @@ pub fn provider_map_table() -> Vec<(&'static str, &'static str, &'static str)> {
         ("cerebras", "llama-3.3-70b", "cerebras"),
         ("mistral", "mistral-small-latest", "mistral-free"),
         ("cohere", "command-a-03-2025", "cohere-trial"),
-        ("nvidia", "nvidia/llama-3.3-nemotron-super-49b-v1", "nvidia-nim"),
-        ("sambanova", "Llama-4-Scout-17B-16E-Instruct", "sambanova-free"),
+        (
+            "nvidia",
+            "nvidia/llama-3.3-nemotron-super-49b-v1",
+            "nvidia-nim",
+        ),
+        (
+            "sambanova",
+            "Llama-4-Scout-17B-16E-Instruct",
+            "sambanova-free",
+        ),
         ("deepseek", "deepseek-chat", "deepseek"),
         ("anthropic", "claude-sonnet-5", "anthropic"),
         ("openai", "gpt-oss-120b", "groq-free"),
@@ -897,7 +904,9 @@ mod tests {
         assert_eq!(s[0].env_names, vec!["MEGADAEMON_MCP".to_string()]);
         assert_eq!(s[1].transport, TRANSPORT_HTTP);
         assert_eq!(s[1].url.as_deref(), Some("http://127.0.0.1:9090/mcp"));
-        assert!(s[1].header_names.contains(&"X-Seere-Auth-Token".to_string()));
+        assert!(s[1]
+            .header_names
+            .contains(&"X-Seere-Auth-Token".to_string()));
     }
 
     #[test]
@@ -948,12 +957,16 @@ mod tests {
         let s = serde_json::to_string(&e).unwrap();
         assert!(s.contains("127.0.0.1:9090/mcp"));
         assert!(s.contains(AUTH_HEADER));
-        assert_eq!(e["mcpServers"]["megadaemon"]["headers"][AUTH_HEADER], "TOKEN");
+        assert_eq!(
+            e["mcpServers"]["megadaemon"]["headers"][AUTH_HEADER],
+            "TOKEN"
+        );
     }
 
     #[test]
     fn merge_conserva_providers_y_otros_servidores() {
-        let raw = r#"{"mcpServers":{"viejo":{"command":"x"}},"providers":{"minimax":{"api_key":"k"}}}"#;
+        let raw =
+            r#"{"mcpServers":{"viejo":{"command":"x"}},"providers":{"minimax":{"api_key":"k"}}}"#;
         let entry = build_http_mcp_entry("megadaemon", "http://127.0.0.1:9090/mcp", "T");
         let out = merge_server_entry(raw, &entry).unwrap();
         let v: Value = serde_json::from_str(&out).unwrap();

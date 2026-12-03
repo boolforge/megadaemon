@@ -7,7 +7,7 @@
 //! backup) sólo necesita de él **tres** cosas: bajar la prioridad de I/O,
 //! leer el loadavg y sacar bytes del CSPRNG.
 //!
-//! MEDIDO 2026-11-22: con esas tres funciones dentro de `backup_inventory`,
+//! MEASURED 2026-11-22: con esas tres funciones dentro de `backup_inventory`,
 //! el binario `md-backup` para ARM64 **no se podía compilar** en un contenedor
 //! de 3 GB: rustc pide ~2,2 GB para el crate entero y el OOM killer lo mata
 //! (6 SIGKILL medidos). Sacándolas a este módulo, el mismo binario se compila
@@ -25,35 +25,24 @@
 /// Se aplica al **propio proceso**: el escaneo nunca compite con el usuario.
 pub fn apply_io_limits(nice: i32, ionice_class: u8) -> String {
     let mut notes = Vec::new();
-    // nice: `setpriority(PRIO_PROCESS, 0, nice)`.
-    let rc = unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, nice) };
+    // Las dos prioridades las aplica la frontera común del crate (`crate::sys`):
+    // allí vive el único `unsafe` y el detalle de la syscall de I/O.
+    let p = crate::sys::bajar_prioridad(nice, ionice_class).unwrap_or(crate::sys::Prioridad {
+        nice_ok: false,
+        ionice_ok: false,
+        ionice_soportado: false,
+    });
     notes.push(format!(
         "nice={} ({})",
         nice,
-        if rc == 0 { "ok" } else { "no aplicado" }
+        if p.nice_ok { "ok" } else { "no aplicado" }
     ));
-    // ionice: `ioprio_set(IOPRIO_WHO_PROCESS, 0, prio)` vía syscall.
-    //
-    // BUG REAL (medido el 2026-11-22 en el móvil): el número de syscall era
-    // **252**, que en AArch64 NO es `ioprio_set` (252 es `process_vm_readv`)
-    // ⇒ la syscall fallaba y la prioridad de I/O **nunca** se bajaba en el
-    // móvil (justo lo que protects al móvil de congelarse). En la tabla
-    // asm-generic (AArch64): `ioprio_set` = **28** (`ioprio_get` = 29). En
-    // x86_64 sí es 251.
-    #[cfg(target_arch = "aarch64")]
-    const SYS_IOPRIO_SET: libc::c_long = 28;
-    #[cfg(target_arch = "x86_64")]
-    const SYS_IOPRIO_SET: libc::c_long = 251;
-    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
-    const SYS_IOPRIO_SET: libc::c_long = -1;
-    if SYS_IOPRIO_SET > 0 {
+    if p.ionice_soportado {
         let class = (ionice_class as i32).clamp(0, 3);
-        let prio = (class << 13) | 4; // data=4 (prioridad baja dentro de la clase)
-        let rc = unsafe { libc::syscall(SYS_IOPRIO_SET, 1i32, 0i32, prio) };
         notes.push(format!(
             "ionice_class={} ({})",
             class,
-            if rc == 0 { "ok" } else { "no aplicado" }
+            if p.ionice_ok { "ok" } else { "no aplicado" }
         ));
     }
     notes.join(" ")

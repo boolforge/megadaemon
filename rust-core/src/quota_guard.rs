@@ -177,7 +177,7 @@ pub fn persistir() {
     let v = serde_json::to_value(&*m).unwrap_or_else(|_| json!({}));
     drop(m);
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
-    // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
     // `fs::write` el fichero de cuota se TRUNCABA antes de escribir ⇒ un
     // corte a mitad dejaba un JSON corrupto y `restaurar_en` lo descartaba
     // en silencio (el daemon se olvidaba de la cuota del proveedor y
@@ -203,7 +203,9 @@ pub fn status_de_error(msg: &str) -> Option<u16> {
     while let Some(i) = msg[desde..].find("HTTP ") {
         let ini = desde + i + 5;
         let resto = &msg[ini..];
-        let fin = resto.find(|c: char| !c.is_ascii_digit()).unwrap_or(resto.len());
+        let fin = resto
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(resto.len());
         if let Ok(n) = resto[..fin].trim().parse::<u16>() {
             return Some(n);
         }
@@ -265,7 +267,7 @@ pub fn parsear_error_cuota(cuerpo: &str) -> Option<ErrorCuota> {
             break;
         }
     }
-    // MEDIDO (2026-11-28): el parseo del `retry_after` **no** es una copia:
+    // MEASURED (2026-11-28): el parseo del `retry_after` **no** es una copia:
     // vive en `provider_retry` (fuente única) y lo usan tanto la pausa por
     // cuota como el error que viaja por la cascada (patrón 5).
     let retry_after = crate::provider_retry::parse_retry_after_text(cuerpo);
@@ -291,10 +293,26 @@ pub fn parsear_error_cuota(cuerpo: &str) -> Option<ErrorCuota> {
 ///
 /// `status` es el código HTTP (429, 402, 403...).
 pub fn registrar_error_cuota(provider: &str, status: u16, cuerpo: &str) -> Option<ErrorCuota> {
+    registrar_error_cuota_con_retry_after(provider, status, cuerpo, None)
+}
+
+/// Como [`registrar_error_cuota`], pero con el `retry_after` **estructurado**
+/// (el que dice el proveedor en la cabecera `Retry-After`).
+///
+/// MEASURED (2026-11-28): el `retry_after` de la **cabecera** es más fiable
+/// que el del texto del cuerpo (el cuerpo es texto libre y muchas veces no
+/// lo trae) ⇒ si viene estructurado, MANDA.  Antes se perdía: la pausa se
+/// caía al cooldown a ciegas en vez de esperar lo que pidió el proveedor.
+pub fn registrar_error_cuota_con_retry_after(
+    provider: &str,
+    status: u16,
+    cuerpo: &str,
+    retry_after: Option<u64>,
+) -> Option<ErrorCuota> {
     let e = parsear_error_cuota(cuerpo)?;
-    let reset_at = e.reset_at.or_else(|| {
-        e.retry_after.map(|s| ahora() + s)
-    });
+    // La cabecera manda sobre el texto del cuerpo.
+    let retry_after = retry_after.or(e.retry_after);
+    let reset_at = e.reset_at.or_else(|| retry_after.map(|s| ahora() + s));
     let pct = if status == 429 { 100.0 } else { umbral_pausa() };
     let ventana = Ventana {
         nombre: "cupo".to_string(),
@@ -313,11 +331,14 @@ pub fn registrar_error_cuota(provider: &str, status: u16, cuerpo: &str) -> Optio
     e2.ventanas.retain(|v| v.nombre != "cupo");
     e2.ventanas.push(ventana);
     e2.nivel = peor_nivel(&e2.ventanas);
+    // MEASURED (2026-11-28, móvil): el detalle decía "vuelve 1795820506" (un
+    // epoch crudo, ilegible).  Ahora dice "vuelve en 15 min" y el estado
+    // guardado conserva el `reset_at` exacto (en `ventanas`).
     e2.detalle = Some(format!(
         "{} (HTTP {status}){}",
         e.motivo,
         match reset_at {
-            Some(r) => format!("; vuelve {}", r),
+            Some(r) => format!("; vuelve en {}", texto_restante(r.saturating_sub(ahora()))),
             None => String::new(),
         }
     ));
@@ -375,7 +396,7 @@ pub fn registrar_uso(provider: &str, tokens: u64, limite: Option<u64>) {
     }
     e.nivel = peor_nivel(&e.ventanas);
     e.actualizado_at = ahora();
-    // MEDIDO (2026-11-23, auditoría de calidad): esta función NO persistía
+    // MEASURED (2026-11-23, auditoría de calidad): esta función NO persistía
     // ⇒ el uso real que se observa (tokens gastados) se quedaba en
     // memoria y se perdía en cada reinicio del daemon.  Como el resto de
     // las funciones del módulo (`registrar_error_cuota`,
@@ -411,11 +432,7 @@ pub fn establecer_ventanas(provider: &str, ventanas: Vec<Ventana>) {
 pub fn estado(provider: Option<&str>) -> Vec<Estado> {
     let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
     match provider {
-        Some(p) => m
-            .get(p)
-            .cloned()
-            .map(|e| vec![e])
-            .unwrap_or_default(),
+        Some(p) => m.get(p).cloned().map(|e| vec![e]).unwrap_or_default(),
         None => m.values().cloned().collect(),
     }
 }
@@ -423,10 +440,7 @@ pub fn estado(provider: Option<&str>) -> Vec<Estado> {
 /// El peor nivel entre todos los proveedores.
 pub fn nivel_global() -> Nivel {
     let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
-    m.values()
-        .map(|e| e.nivel)
-        .max()
-        .unwrap_or(Nivel::Normal)
+    m.values().map(|e| e.nivel).max().unwrap_or(Nivel::Normal)
 }
 
 /// Espera por defecto cuando el proveedor dice 429 pero **no** dice cuándo
@@ -436,7 +450,7 @@ pub const COOLDOWN_POR_DEFECTO_S: u64 = 900; // 15 minutos
 
 /// ¿Este proveedor está en pausa (cuota agotada)?
 ///
-/// MEDIDO (2026-11-27, captura del móvil): la pausa era **ETERNA**.
+/// MEASURED (2026-11-27, captura del móvil): la pausa era **ETERNA**.
 ///
 /// * [`registrar_error_cuota`] guarda el `reset_at` que dice el proveedor.
 /// * [`en_pausa`] **nunca lo miraba**: un solo 429 (perfectamente normal en
@@ -488,13 +502,58 @@ pub fn evaluar_pausa(e: &Estado, now: u64, cooldown_s: u64) -> (bool, bool) {
         .ventanas
         .iter()
         .any(|v| v.nombre == "cupo" && v.reset_at.is_some());
-    let expirada_por_cooldown =
-        !con_reset && now >= e.actualizado_at.saturating_add(cooldown_s);
+    let expirada_por_cooldown = !con_reset && now >= e.actualizado_at.saturating_add(cooldown_s);
     let caducada = expirada_por_reset || expirada_por_cooldown;
     // Si caducó, el proveedor **vuelve a la cascada** (media abierta): la
     // pausa ya no aplica, aunque el nivel guardado siga siendo "Pausa"
     // (por eso hay que limpiar el estado).
     (!caducada, caducada)
+}
+
+/// Formatea un resto de segundos de forma legible ("45 s", "15 min",
+/// "2 h 5 min").
+pub fn texto_restante(seg: u64) -> String {
+    if seg < 60 {
+        format!("{} s", seg)
+    } else if seg < 3_600 {
+        format!("{} min", seg / 60)
+    } else {
+        format!("{} h {} min", seg / 3_600, (seg % 3_600) / 60)
+    }
+}
+
+/// Detalle legible de por qué un proveedor está en pausa **y cuánto falta**.
+///
+/// MEASURED (2026-11-28, móvil): el jefe veía 5 proveedores "en pausa" sin
+/// saber por qué ni hasta cuándo.  El motivo ya se guardaba en
+/// [`Estado::detalle`], pero no se exponía: aquí se devuelve junto con el
+/// tiempo que queda (recalculado al leer, no el que quedó escrito).
+pub fn detalle_pausa(provider: &str) -> Option<String> {
+    let (detalle, restante) = {
+        let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
+        let e = m.get(provider)?;
+        let restante = e
+            .ventanas
+            .iter()
+            .filter_map(|v| v.reset_at)
+            .min()
+            .map(|r| r.saturating_sub(ahora()));
+        (e.detalle.clone(), restante)
+    };
+    let motivo = detalle.unwrap_or_else(|| "cuota agotada".to_string());
+    // Se quita el "vuelve ..." que traía el detalle guardado (el tiempo se
+    // recalcula aquí: el que se guardó puede ser viejo).
+    let motivo = match motivo.find("; vuelve") {
+        Some(i) => motivo[..i].trim().to_string(),
+        None => motivo.trim().to_string(),
+    };
+    if motivo.is_empty() {
+        return None;
+    }
+    Some(match restante {
+        Some(seg) => format!("{}; vuelve en {}", motivo, texto_restante(seg)),
+        None => motivo,
+    })
 }
 
 /// Quita la ventana de cuota caducada y baja el nivel a `Normal`.
@@ -563,11 +622,7 @@ pub fn aviso_para_agente() -> Option<String> {
         .iter()
         .map(|v| v.pct_usado)
         .fold(0.0f64, f64::max);
-    let reset = e
-        .ventanas
-        .iter()
-        .filter_map(|v| v.reset_at)
-        .min();
+    let reset = e.ventanas.iter().filter_map(|v| v.reset_at).min();
     let mut msg = format!(
         "QUOTA {} {}% ({})",
         e.provider,
@@ -632,7 +687,10 @@ pub fn snapshot_compacto_de(provider: Option<&str>) -> Value {
             }
             out.insert("w".into(), Value::Object(w));
             if let Some(s) = segundos_hasta_reset(&e.provider) {
-                out.insert("r_h".into(), json!((s as f64 / 3600.0 * 10.0).round() / 10.0));
+                out.insert(
+                    "r_h".into(),
+                    json!((s as f64 / 3600.0 * 10.0).round() / 10.0),
+                );
             }
             if let Some(d) = &e.detalle {
                 out.insert("m".into(), json!(d.chars().take(120).collect::<String>()));
@@ -648,7 +706,9 @@ mod tests {
 
     #[test]
     fn detecta_429_de_quota() {
-        let e = parsear_error_cuota("{\"error\":{\"message\":\"You have exceeded your quota for this organization\"}}");
+        let e = parsear_error_cuota(
+            "{\"error\":{\"message\":\"You have exceeded your quota for this organization\"}}",
+        );
         assert!(e.is_some());
     }
 
@@ -668,6 +728,62 @@ mod tests {
     fn no_confunde_un_error_normal() {
         assert!(parsear_error_cuota("connection reset by peer").is_none());
         assert!(parsear_error_cuota("model not found").is_none());
+    }
+
+    // Patrón 5: el `retry_after` ESTRUCTURADO (cabecera `Retry-After`) tiene
+    // que llegar a la pausa: antes sólo se pasaba el TEXTO del error.
+
+    #[test]
+    fn el_retry_after_estructurado_llega_a_la_pausa() {
+        // El cuerpo NO trae el `retry_after` (sólo la cabecera): sin el dato
+        // estructurado la pausa se caía a un cooldown a ciegas.
+        registrar_error_cuota_con_retry_after("qg-cabecera", 429, "rate limit reached", Some(42))
+            .expect("se registra");
+        let estado = estado(Some("qg-cabecera"));
+        let ventana = estado
+            .first()
+            .and_then(|e| e.ventanas.iter().find(|v| v.nombre == "cupo"))
+            .expect("hay ventana de cuota");
+        let reset_at = ventana.reset_at.expect("el reset_at de la cabecera llega");
+        let delta = reset_at.saturating_sub(ahora());
+        assert!(
+            (40..=45).contains(&delta),
+            "la pausa dura lo que dijo el proveedor (42 s), no el cooldown: {} s",
+            delta
+        );
+    }
+
+    #[test]
+    fn sin_retry_after_no_se_inventa_un_reset() {
+        registrar_error_cuota("qg-sin-cabecera", 429, "rate limit reached").expect("se registra");
+        let estado = estado(Some("qg-sin-cabecera"));
+        let ventana = estado
+            .first()
+            .and_then(|e| e.ventanas.iter().find(|v| v.nombre == "cupo"))
+            .expect("hay ventana de cuota");
+        assert!(
+            ventana.reset_at.is_none(),
+            "sin `retry_after` no se inventa un reset_at: {:?}",
+            ventana.reset_at
+        );
+    }
+
+    #[test]
+    fn el_reset_explicito_manda_sobre_el_retry_after() {
+        // "resets at <epoch>" es más preciso que un `retry_after`: manda.
+        registrar_error_cuota_con_retry_after(
+            "qg-reset",
+            429,
+            "rate limit reached; resets at 1795130605",
+            Some(42),
+        )
+        .expect("se registra");
+        let estado = estado(Some("qg-reset"));
+        let ventana = estado
+            .first()
+            .and_then(|e| e.ventanas.iter().find(|v| v.nombre == "cupo"))
+            .expect("hay ventana de cuota");
+        assert_eq!(ventana.reset_at, Some(1795130605));
     }
 
     #[test]
@@ -695,7 +811,7 @@ mod tests {
         assert!(e.detalle.is_some());
     }
 
-    // --- MEDIDO 2026-11-27: la pausa era ETERNA -------------------------
+    // --- MEASURED 2026-11-27: la pausa era ETERNA -------------------------
     // Un solo 429 dejaba al proveedor quemado para siempre y la cascada se
     // quedaba sin nube.  Ahora la pausa EXPIRA.
 
@@ -735,7 +851,10 @@ mod tests {
     fn la_pausa_sin_reset_expira_con_el_cooldown() {
         // Sin `reset_at` (el proveedor no lo dice) ⇒ cooldown acotado.
         let e = estado_de_prueba(Nivel::Pausa, None, 1_000);
-        assert!(evaluar_pausa(&e, 1_000 + 899, 900).0, "aún dentro del cooldown");
+        assert!(
+            evaluar_pausa(&e, 1_000 + 899, 900).0,
+            "aún dentro del cooldown"
+        );
         let (en_pausa, caducada) = evaluar_pausa(&e, 1_000 + 900, 900);
         assert!(caducada, "el cooldown se agota");
         assert!(!en_pausa);
@@ -754,6 +873,11 @@ mod tests {
         registrar_error_cuota(p, 429, "rate limit reached; resets at 1700000000");
         assert!(!en_pausa(p), "no debe seguir en pausa");
         let e = estado(Some(p)).pop().unwrap();
-        assert_ne!(e.nivel, Nivel::Pausa, "el estado guardado dice: {:?}", e.nivel);
+        assert_ne!(
+            e.nivel,
+            Nivel::Pausa,
+            "el estado guardado dice: {:?}",
+            e.nivel
+        );
     }
 }

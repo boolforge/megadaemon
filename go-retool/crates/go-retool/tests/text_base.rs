@@ -1,12 +1,12 @@
 //! Tests de la resolucion de la base de texto (text_base).
 //!
-//! CONTEXTO MEDIDO (2026-11-23, S21 Ultra -> sandbox):
+//! CONTEXTO MEASURED (2026-11-23, S21 Ultra -> sandbox):
 //! Binario real: `liblanguage_server.so` de la IDE Antigravity (Google),
 //! 181.358.800 B, ELF64 AArch64 PIE **stripped**, Go **1.28-20260921-RC02**
 //! (layout de pclntab 1.20, minLC=4), con la pclntab **dentro de
 //! `.lrodata`** (offset 0x1449ff0) y **sin** seccion `.gopclntab`.
 //!
-//! HECHOS MEDIDOS QUE ESTE TEST FIJA:
+//! HECHOS MEASURED QUE ESTE TEST FIJA:
 //! 1. `pcHeader.textStart` vale **0** en una biblioteca compartida: el
 //!    linker no puede conocer la VA final del texto.
 //! 2. La base de texto REAL es **0x4d0f0b0** = `moduledata.text`, que se
@@ -20,7 +20,7 @@
 //!    desensamblado apuntaba 0x83F8 bytes antes de la funcion correcta.
 //!    Con la base real, esa funcion referencia "/etc/antigravity/
 //!    admin_settings.json" y `defaultUserSettingsPath` referencia
-//!    ".antigravity" + "settings.json" (MEDIDO).
+//!    ".antigravity" + "settings.json" (MEASURED).
 //! 5. TRAMPA: comparar "go-retool" con "unstrip" NO valida nada, porque las
 //!    dos implementaciones compartian la misma heuristica erronea y por eso
 //!    coincidian en las 161.682 direcciones.  La validacion real son los
@@ -50,7 +50,7 @@ fn sec(name: &str, addr: &str, size: u64) -> SectionInfo {
 
 #[test]
 fn la_heuristica_por_secciones_sigue_existiendo_pero_se_sabe_equivocada() {
-    // Reproduce el caso MEDIDO del binario real de Antigravity:
+    // Reproduce el caso MEASURED del binario real de Antigravity:
     // .text.hot (tamano 0) va ANTES que .text, y la estimacion se queda con
     // .text.hot -> 0x4d06cb8, que es 0x83F8 bytes MENOS que la real
     // (0x4d0f0b0).  Esta heuristica es SOLO el respaldo cuando el binario no
@@ -88,7 +88,7 @@ fn el_binario_real_de_antigravity_da_la_base_medida() {
     }
     let bytes = std::fs::read(ruta).expect("leer el binario");
     let rep = scan_container(&bytes).expect("escanear el contenedor");
-    // MEDIDO: moduledata.text = 0x4d0f0b0 (no la estimacion 0x4d06cb8).
+    // MEASURED: moduledata.text = 0x4d0f0b0 (no la estimacion 0x4d06cb8).
     assert_eq!(
         rep.text_base_hint.as_deref(),
         Some("0x4d0f0b0"),
@@ -105,7 +105,7 @@ fn el_binario_real_de_antigravity_da_la_base_medida() {
     // Y el pclntab se encuentra dentro de .lrodata, no en .gopclntab.
     let cand = rep.pclntab_candidates.first().expect("candidato pclntab");
     assert_eq!(cand.section.as_deref(), Some(".lrodata"));
-    assert_eq!(cand.nfunc, 161_682, "numero de funciones MEDIDO");
+    assert_eq!(cand.nfunc, 161_682, "numero de funciones MEASURED");
     assert_eq!(cand.names_resolved, 161_682, "los 161.682 nombres se resuelven");
 }
 

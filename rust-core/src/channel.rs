@@ -42,7 +42,7 @@
 
 use serde_json::{json, Value};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Servicio de paste público (el móvil no tiene curl: publica este código).
@@ -254,11 +254,7 @@ pub fn write_url_file(state_dir: Option<&str>, name: &str, url: &str) -> std::io
 
 /// Actualiza **un** campo del `channel.json` sin perder los demás.
 /// Devuelve el JSON resultante.
-pub fn merge_channel_field(
-    state_dir: Option<&str>,
-    key: &str,
-    value: Value,
-) -> Value {
+pub fn merge_channel_field(state_dir: Option<&str>, key: &str, value: Value) -> Value {
     let mut actual = read_channel_json(state_dir).unwrap_or_else(|| json!({}));
     if !actual.is_object() {
         actual = json!({});
@@ -372,6 +368,12 @@ pub fn public_payload(estado: &Value) -> Value {
         "quick": estado.get("quick").cloned().unwrap_or(Value::Null),
         "duckdns": estado.get("duckdns").cloned().unwrap_or(Value::Null),
         "canonical": canonical_efectiva(),
+        // MEASURED (2026-12-01, móvil del jefe): el estado de las
+        // CREDENCIALES del nodo.  Antes la flota no tenía forma de saber
+        // que un móvil tenía la credencial de Drive REVOCADA (ni al revés):
+        // el canal sólo hablaba de URLs.  Aquí va el ESTADO (ok/expira),
+        // NUNCA el secreto.
+        "credenciales": estado.get("credenciales").cloned().unwrap_or(Value::Null),
         "ts": now_iso(),
     })
 }
@@ -511,7 +513,10 @@ mod tests {
             v.get("quick").and_then(|x| x.as_str()),
             Some("https://a.trycloudflare.com")
         );
-        assert_eq!(v.get("ip_publica").and_then(|x| x.as_str()), Some("1.2.3.4"));
+        assert_eq!(
+            v.get("ip_publica").and_then(|x| x.as_str()),
+            Some("1.2.3.4")
+        );
         assert!(v.get("ts").is_some());
         let _ = fs::remove_dir_all(&d);
     }
@@ -542,7 +547,7 @@ mod tests {
     /// El fix que motivo el cambio: el `quick` (URL viva del tunel) se
     /// rellena al LEER el canal desde `tunnel.url`, que es la fuente de
     /// verdad (la escribe `98-cloudflared.sh` en cada arranque).
-    /// MEDIDO: sin esto, `/channel.json` servia `"quick": ""` SIEMPRE
+    /// MEASURED: sin esto, `/channel.json` servia `"quick": ""` SIEMPRE
     /// (el script escribia en el log_dir y el daemon leia en otro sitio).
     #[test]
     fn el_quick_se_rellena_desde_tunnel_url() {
@@ -594,11 +599,17 @@ mod tests {
     fn sin_tunnel_url_el_quick_sigue_vacio() {
         let d = dir_tmp("md_channel_test_quick3");
         let s = d.to_string_lossy().to_string();
-        fs::write(channel_path(Some(&s), CHANNEL_JSON), r#"{"ts":"2026-11-21T00:00:00Z"}"#)
-            .unwrap();
+        fs::write(
+            channel_path(Some(&s), CHANNEL_JSON),
+            r#"{"ts":"2026-11-21T00:00:00Z"}"#,
+        )
+        .unwrap();
         let v = read_channel_json(Some(&s)).unwrap();
         assert!(
-            v.get("quick").and_then(|x| x.as_str()).unwrap_or("").is_empty(),
+            v.get("quick")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .is_empty(),
             "no debe inventarse un quick: {v}"
         );
         let _ = fs::remove_dir_all(&d);

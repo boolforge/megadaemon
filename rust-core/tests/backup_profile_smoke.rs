@@ -9,11 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 fn tmp(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!(
-        "md_profile_test_{}_{}",
-        tag,
-        std::process::id()
-    ));
+    let d = std::env::temp_dir().join(format!("md_profile_test_{}_{}", tag, std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -49,7 +45,10 @@ fn fake_device(root: &Path) {
     write(&root.join("data/system/blobstore/blob1"), &[0u8; 2048]);
     // Keychain y keystore.
     write(&root.join("data/misc/keychain/pins"), b"pins");
-    write(&root.join("data/misc/keystore/persistent.sqlite"), b"sqlite");
+    write(
+        &root.join("data/misc/keystore/persistent.sqlite"),
+        b"sqlite",
+    );
     // Chrome.
     write(
         &root.join("data/user/0/com.android.chrome/app_chrome/Default/Bookmarks"),
@@ -123,8 +122,12 @@ fn el_plan_entra_lo_que_debe_y_explica_el_por_que() {
         .included()
         .any(|e| e.rel_path == "profile/certs/user/com.banco.app/cliente.p12"));
     // El keychain y el keystore también.
-    assert!(plan.included().any(|e| e.rel_path.contains("certs/keychain")));
-    assert!(plan.included().any(|e| e.rel_path.contains("certs/keystore")));
+    assert!(plan
+        .included()
+        .any(|e| e.rel_path.contains("certs/keychain")));
+    assert!(plan
+        .included()
+        .any(|e| e.rel_path.contains("certs/keystore")));
     // Chrome: marcadores, contraseñas, cookies, historial, preferencias y extensiones.
     for f in [
         "Bookmarks",
@@ -134,18 +137,19 @@ fn el_plan_entra_lo_que_debe_y_explica_el_por_que() {
         "Preferences",
     ] {
         assert!(
-            plan.included()
-                .any(|e| e.rel_path.contains(&format!("browser/com.android.chrome/app_chrome/Default/{f}"))),
+            plan.included().any(|e| e.rel_path.contains(&format!(
+                "browser/com.android.chrome/app_chrome/Default/{f}"
+            ))),
             "falta {f}"
         );
     }
-    assert!(plan
-        .included()
-        .any(|e| e.rel_path.contains("browser/com.android.chrome/app_chrome/Default/Extensions/abc/ext.js")));
+    assert!(plan.included().any(|e| e
+        .rel_path
+        .contains("browser/com.android.chrome/app_chrome/Default/Extensions/abc/ext.js")));
     // Firefox (perfil de nombre aleatorio).
-    assert!(plan
-        .included()
-        .any(|e| e.rel_path.contains("browser/org.mozilla.fenix/abc.default/places.sqlite")));
+    assert!(plan.included().any(|e| e
+        .rel_path
+        .contains("browser/org.mozilla.fenix/abc.default/places.sqlite")));
     // KDE Connect.
     assert!(plan.included().any(|e| e.rel_path.contains("kdeconnect")));
 
@@ -163,9 +167,7 @@ fn la_lista_blanca_de_paquetes_filtra() {
     let mut policy = bp::ProfilePolicy::for_profile(bp::BackupProfile::P1Profile);
     policy.include_packages = vec!["com.ejemplo.app".to_string()];
     let plan = bp::plan(d.to_str().unwrap(), &policy);
-    assert!(plan
-        .included()
-        .any(|e| e.package == "com.ejemplo.app"));
+    assert!(plan.included().any(|e| e.package == "com.ejemplo.app"));
     // Los navegadores no están en la lista blanca ⇒ fuera, con motivo.
     let chrome = plan
         .entries
@@ -270,7 +272,7 @@ fn la_verificacion_del_stream_detecta_una_corrupcion() {
     let v = bp::verify_stream(&out, &manifest).unwrap();
     assert!(v.ok, "debería cuadrar: {:?}", v.chunks_bad);
     // Corrupto: se toca un byte del tramo.
-    // MEDIDO (2026-11-25): el tramo se llama como lo escribe el sink,
+    // MEASURED (2026-11-25): el tramo se llama como lo escribe el sink,
     // `{prefijo}.part{NN}` (= "perfil.part00"), NO "part00".
     let part = out.join(&manifest.parts[0].name);
     let mut data = std::fs::read(&part).unwrap();

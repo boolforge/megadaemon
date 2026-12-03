@@ -90,7 +90,10 @@ impl FsKind {
 
     /// ¿Es un FS de datos (los de sistema son de sólo lectura)?
     pub fn is_data_fs(self) -> bool {
-        matches!(self, FsKind::F2fs | FsKind::ExFat | FsKind::Vfat | FsKind::Ext4)
+        matches!(
+            self,
+            FsKind::F2fs | FsKind::ExFat | FsKind::Vfat | FsKind::Ext4
+        )
     }
 
     /// ¿El nombre corresponde a un FS de datos?
@@ -394,7 +397,10 @@ pub fn list_partitions(root: &str) -> Vec<PartitionInfo> {
             None
         };
         out.push(PartitionInfo {
-            name: logical.get(&p.name).cloned().unwrap_or_else(|| p.name.clone()),
+            name: logical
+                .get(&p.name)
+                .cloned()
+                .unwrap_or_else(|| p.name.clone()),
             device: real,
             major: p.major,
             minor: p.minor,
@@ -449,19 +455,15 @@ pub fn plan_raw(root: &str, selection: &[String], free_bytes: u64) -> RawPlan {
     let mut warnings = Vec::new();
     for p in all {
         let wanted = selection.is_empty()
-            || selection.iter().any(|s| {
-                *s == p.name || *s == p.device || p.device.ends_with(&format!("/{s}"))
-            });
+            || selection
+                .iter()
+                .any(|s| *s == p.name || *s == p.device || p.device.ends_with(&format!("/{s}")));
         if !wanted {
             continue;
         }
         // Si no se ha pedido ninguna en concreto, sólo las de datos.
         if selection.is_empty() {
-            let is_data = p
-                .fs
-                .as_deref()
-                .map(FsKind::is_data_fs_str)
-                .unwrap_or(false);
+            let is_data = p.fs.as_deref().map(FsKind::is_data_fs_str).unwrap_or(false);
             if !is_data {
                 continue;
             }
@@ -702,16 +704,8 @@ pub fn write_report(path: &Path, report: &RawReport) -> Result<(), String> {
 /// En el móvil `/` es la partición de sistema (sólo lectura): para el
 /// volcado raw lo que importa es el sitio donde vive `/data`.
 pub fn free_space(path: &str) -> u64 {
-    let c = match std::ffi::CString::new(path) {
-        Ok(c) => c,
-        Err(_) => return 0,
-    };
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    let rc = unsafe { libc::statvfs(c.as_ptr(), &mut st) };
-    if rc != 0 {
-        return 0;
-    }
-    (st.f_bavail as u64).saturating_mul(st.f_frsize as u64)
+    // La llamada al sistema (statvfs) vive en la frontera común del crate.
+    crate::sys::espacio_libre(std::path::Path::new(path)).unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -722,7 +716,7 @@ mod tests {
     fn se_parsean_las_particiones_reales() {
         let txt = "major minor  #blocks  name\n\n   8        0 249892864 sda\n   8        1     20480 sda1\n   8       34 235732992 sda34\n 253        0   8192000 dm-0\n   7        0     111972 loop0\n";
         let p = parse_proc_partitions(txt);
-        // MEDIDO (2026-11-25): el test esperaba 2 particiones, pero el
+        // MEASURED (2026-11-25): el test esperaba 2 particiones, pero el
         // parser EXCLUYE a proposito los `dm-` (son volúmenes de RAM/VM, no
         // discos que se volquen) y `loop`.  Con el texto real quedan 3:
         // sda, sda1 y sda34.  El test estaba caducado, el parser no.

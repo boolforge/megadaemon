@@ -196,11 +196,11 @@ Los `#N` son índices de tipos anidados (1-rules, 2-env, …). Los `8?`/`9?` son
 `RequestContext` incluye `system_prompt_override` (campo 53). Eso significa que **el cliente
 puede sustituir el system prompt del backend**. Interesante: el prompt del sistema **no** es
 un contrato fijo; hay un punto de extensión. **El contenido concreto del prompt del servidor
-NO MEDIDO** (no está en el paquete).
+NOT MEASURED** (no está en el paquete).
 
 ---
 
-## 9.6 Lo que el daemon NO tiene (NO MEDIDO)
+## 9.6 Lo que el daemon NO tiene (NOT MEASURED)
 
 - No hay binario `cursor-agent` en el `.deb`: `usr/share/cursor/bin/` solo contiene
   `cursor`, `cursor-tunnel`, `code-tunnel`. El CLI `cursor-agent` se distribuye aparte
@@ -228,7 +228,7 @@ NO MEDIDO** (no está en el paquete).
 | `UrlElicitationRequired = -32042` | **COPIABLE tal cual** | Código JSON-RPC de la serie de implementación; estándar de facto para "el usuario debe autorizar". |
 | El proto `agent.v1.RequestContext` | **ADAPTABLE (muy valioso)** | Es la lista de lo que entra al prompt. Copiar los **campos**; el wire format protobuf no. |
 | `system_prompt_override` | **ADAPTABLE** | El punto de extensión es valuable; el contenido no. |
-| `cursor-agent` CLI y su salida JSON | **NO MEDIDO** | El binario no está en el paquete. |
+| `cursor-agent` CLI y su salida JSON | **NOT MEASURED** | El binario no está en el paquete. |
 
 **Destino en MegaDaemon**: `rust-core/src/protocol.rs` (JSON-RPC + envelopes de task),
 `rust-core/src/mcp_server.rs` (servidor MCP stateless), `rust-core/src/agent_core.rs`

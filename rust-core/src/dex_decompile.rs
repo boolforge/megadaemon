@@ -88,7 +88,7 @@ fn read_u16(bytes: &[u8], off: usize) -> Result<u16, String> {
     //   - y las unidades de instruccion: con el opcode en el byte BAJO
     //     (como exige ART), el code unit tiene que estar en little-endian
     //     o el desensamblado es basura.
-    // MEDIDO: en un DEX real, el 92,2 % de los metodos termina en
+    // MEASURED: en un DEX real, el 92,2 % de los metodos termina en
     // `return*` con el opcode en el byte bajo, frente al 0,0 % en el alto.
     let lo = read_u8(bytes, off)? as u16;
     let hi = read_u8(bytes, off + 1)? as u16;
@@ -178,7 +178,13 @@ fn adler32(bytes: &[u8]) -> u32 {
 /// SHA-1 puro (la firma del header DEX). Implementado a mano porque el crate
 /// `sha2` sólo trae SHA-256 y no se pueden añadir dependencias nuevas.
 fn sha1(bytes: &[u8]) -> [u8; 20] {
-    let mut h: [u32; 5] = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476, 0xC3D2_E1F0];
+    let mut h: [u32; 5] = [
+        0x6745_2301,
+        0xEFCD_AB89,
+        0x98BA_DCFE,
+        0x1032_5476,
+        0xC3D2_E1F0,
+    ];
     let bit_len = (bytes.len() as u64).wrapping_mul(8);
 
     let mut msg = bytes.to_vec();
@@ -960,7 +966,7 @@ fn parse_class_data(
     let direct_methods_size = read_uleb128(bytes, &mut pos)? as usize;
     let virtual_methods_size = read_uleb128(bytes, &mut pos)? as usize;
 
-    let mut read_fields = |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedField>, String> {
+    let read_fields = |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedField>, String> {
         let mut out = Vec::with_capacity(count);
         let mut last_idx: u32 = 0;
         for _ in 0..count {
@@ -978,31 +984,32 @@ fn parse_class_data(
     class_def.static_fields = read_fields(&mut pos, static_fields_size)?;
     class_def.instance_fields = read_fields(&mut pos, instance_fields_size)?;
 
-    let mut read_methods = |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedMethod>, String> {
-        let mut out = Vec::with_capacity(count);
-        let mut last_idx: u32 = 0;
-        for _ in 0..count {
-            let diff = read_uleb128(bytes, pos)?;
-            let access_flags = read_uleb128(bytes, pos)?;
-            let code_off = read_uleb128(bytes, pos)?;
-            last_idx = last_idx.wrapping_add(diff);
-            let code = if code_off != 0 {
-                match parse_code_item(bytes, code_off as usize, strings, types) {
-                    Ok(c) => Some(c),
-                    Err(_) => None,
-                }
-            } else {
-                None
-            };
-            out.push(DexEncodedMethod {
-                method_idx: last_idx,
-                access_flags,
-                code_off,
-                code,
-            });
-        }
-        Ok(out)
-    };
+    let read_methods =
+        |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedMethod>, String> {
+            let mut out = Vec::with_capacity(count);
+            let mut last_idx: u32 = 0;
+            for _ in 0..count {
+                let diff = read_uleb128(bytes, pos)?;
+                let access_flags = read_uleb128(bytes, pos)?;
+                let code_off = read_uleb128(bytes, pos)?;
+                last_idx = last_idx.wrapping_add(diff);
+                let code = if code_off != 0 {
+                    match parse_code_item(bytes, code_off as usize, strings, types) {
+                        Ok(c) => Some(c),
+                        Err(_) => None,
+                    }
+                } else {
+                    None
+                };
+                out.push(DexEncodedMethod {
+                    method_idx: last_idx,
+                    access_flags,
+                    code_off,
+                    code,
+                });
+            }
+            Ok(out)
+        };
 
     class_def.direct_methods = read_methods(&mut pos, direct_methods_size)?;
     class_def.virtual_methods = read_methods(&mut pos, virtual_methods_size)?;
@@ -1347,8 +1354,17 @@ fn read_encoded_value(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
             format!("{}", value_arg != 0)
         }
         other => {
-            let ctx: Vec<String> = bytes[start.saturating_sub(8).min(bytes.len())..(start+8).min(bytes.len())].iter().map(|b| format!("{:02x}", b)).collect();
-            return Err(format!("encoded_value con tipo desconocido 0x{:02x} en pos {} (ctx {})", other, start, ctx.join(" ")));
+            let ctx: Vec<String> = bytes
+                [start.saturating_sub(8).min(bytes.len())..(start + 8).min(bytes.len())]
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect();
+            return Err(format!(
+                "encoded_value con tipo desconocido 0x{:02x} en pos {} (ctx {})",
+                other,
+                start,
+                ctx.join(" ")
+            ));
         }
     };
     Ok(value)
@@ -1786,8 +1802,8 @@ pub fn instruction_width(opcode: u8) -> usize {
         // OJO: `goto` 10t ocupa DOS code units (opcode + offset). Con 1 el
         // desensamblado se desalineaba tras cada salto.
         "10t" => 2,
-        "20t" | "20bc" | "22x" | "21t" | "21s" | "21h" | "21c" | "23x" | "22b" | "22t"
-        | "22s" | "22c" | "22cs" => 2,
+        "20t" | "20bc" | "22x" | "21t" | "21s" | "21h" | "21c" | "23x" | "22b" | "22t" | "22s"
+        | "22c" | "22cs" => 2,
         "30t" | "32x" | "31i" | "31t" | "31c" | "35c" | "3rc" => 3,
         "45cc" | "4rcc" => 4,
         "51l" => 5,
@@ -1912,12 +1928,7 @@ fn decode_insn(dex: &DexFile, insns: &[u16], offset: usize) -> (DalvikInsn, usiz
     let opcode = (unit0 & 0xff) as u8;
     let (mnemonic, format) = opcode_info(opcode);
     let width = instruction_width(opcode).max(1);
-    let raw: Vec<u16> = insns
-        .iter()
-        .skip(offset)
-        .take(width)
-        .copied()
-        .collect();
+    let raw: Vec<u16> = insns.iter().skip(offset).take(width).copied().collect();
 
     let operands = render_operands(dex, opcode, format, offset, &raw);
     (
@@ -1939,13 +1950,7 @@ fn decode_insn(dex: &DexFile, insns: &[u16], offset: usize) -> (DalvikInsn, usiz
 /// `A` = bits 8-11, `B` = bits 12-15, `AA` = bits 8-15 del primer código
 /// unit, y los formatos de dos unidades usan el segundo unit como
 /// `BBBB`/`CCCC`.
-fn render_operands(
-    dex: &DexFile,
-    opcode: u8,
-    format: &str,
-    offset: usize,
-    raw: &[u16],
-) -> String {
+fn render_operands(dex: &DexFile, opcode: u8, format: &str, offset: usize, raw: &[u16]) -> String {
     let unit0 = raw.first().copied().unwrap_or(0);
     let unit1 = raw.get(1).copied().unwrap_or(0);
     let unit2 = raw.get(2).copied().unwrap_or(0);
@@ -1995,7 +2000,11 @@ fn render_operands(
         "22s" => format!("v{}, v{}, #{}", a, b, unit1 as i16),
         "22b" => {
             let lit = ((unit1 >> 8) & 0xff) as u8;
-            let lit = if lit > 127 { lit as i32 - 256 } else { lit as i32 };
+            let lit = if lit > 127 {
+                lit as i32 - 256
+            } else {
+                lit as i32
+            };
             format!("v{}, v{}, #{}", aa, unit1 & 0xff, lit)
         }
         "21h" => {
@@ -2315,7 +2324,10 @@ pub fn decompile_class(dex: &DexFile, idx: u32) -> String {
     out.push_str(&format!("// class {}\n", class_def.class_name));
     out.push_str(&format!("// extends {}\n", class_def.superclass_name));
     if !class_def.interfaces.is_empty() {
-        out.push_str(&format!("// implements {}\n", class_def.interfaces.join(", ")));
+        out.push_str(&format!(
+            "// implements {}\n",
+            class_def.interfaces.join(", ")
+        ));
     }
     if !class_def.source_file.is_empty() {
         out.push_str(&format!("// source {}\n", class_def.source_file));
@@ -2343,7 +2355,10 @@ pub fn decompile_class(dex: &DexFile, idx: u32) -> String {
         out.push_str(&format!("public class {} ", java_name));
     }
     if !class_def.superclass_name.is_empty() && class_def.superclass_name != "Ljava/lang/Object;" {
-        out.push_str(&format!("extends {} ", java_class_name(&class_def.superclass_name)));
+        out.push_str(&format!(
+            "extends {} ",
+            java_class_name(&class_def.superclass_name)
+        ));
     }
     if !class_def.interfaces.is_empty() {
         let ifaces: Vec<String> = class_def
@@ -2455,9 +2470,7 @@ fn render_method(dex: &DexFile, class_def: &DexClassDef, method: &DexEncodedMeth
 
     out.push_str(&format!(
         "  //   method {}{}  (method_idx 0x{:04x})\n",
-        name,
-        proto,
-        method.method_idx
+        name, proto, method.method_idx
     ));
 
     match &method.code {
@@ -2569,8 +2582,16 @@ pub fn decompile_all(dex: &DexFile) -> String {
     out.push_str(&format!(
         "// checksum 0x{:08x} ({}) — firma {}\n",
         dex.checksum,
-        if dex.checksum_valid { "válido" } else { "NO válido" },
-        if dex.signature_valid { "válida" } else { "NO válida" }
+        if dex.checksum_valid {
+            "válido"
+        } else {
+            "NO válido"
+        },
+        if dex.signature_valid {
+            "válida"
+        } else {
+            "NO válida"
+        }
     ));
     out.push('\n');
 
@@ -2676,7 +2697,14 @@ pub struct ObfuscationReport {
 
 /// Nombres que pese a ser cortos NO son ofuscación (los genera el tooling).
 const NOT_OBFUSCATED_NAMES: [&str; 8] = [
-    "R", "BuildConfig", "Manifest", "Application", "Activity", "Fragment", "View", "Adapter",
+    "R",
+    "BuildConfig",
+    "Manifest",
+    "Application",
+    "Activity",
+    "Fragment",
+    "View",
+    "Adapter",
 ];
 
 /// Nombres de método cortos que son common y no cuentan como ofuscación.
@@ -2730,8 +2758,7 @@ fn english_score(text: &str) -> f64 {
 
 /// Decodifica base64 estándar (sin dependencias externas).
 pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    const TABLE: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut rev = [255u8; 256];
     for (i, c) in TABLE.iter().enumerate() {
         rev[*c as usize] = i as u8;
@@ -2811,9 +2838,7 @@ pub fn analyze_obfuscation(dex: &DexFile) -> ObfuscationReport {
             if name.starts_with('<') {
                 continue;
             }
-            if is_obfuscated_identifier(&name)
-                && !NOT_OBFUSCATED_METHODS.contains(&name.as_str())
-            {
+            if is_obfuscated_identifier(&name) && !NOT_OBFUSCATED_METHODS.contains(&name.as_str()) {
                 report
                     .renamed_methods
                     .push(format!("{}.{}()", class_def.class_name, name));
@@ -2906,7 +2931,10 @@ fn find_encrypted_strings(dex: &DexFile) -> Vec<EncryptedString> {
                 if candidate.eq_ignore_ascii_case(text) {
                     continue;
                 }
-                let letters = candidate.chars().filter(|c| c.is_ascii_alphabetic()).count();
+                let letters = candidate
+                    .chars()
+                    .filter(|c| c.is_ascii_alphabetic())
+                    .count();
                 if letters < 3 {
                     continue;
                 }
@@ -2995,7 +3023,8 @@ fn find_encrypted_strings(dex: &DexFile) -> Vec<EncryptedString> {
                 let opcode = (code.insns[offset] & 0xff) as u8;
                 let width = instruction_width(opcode).max(1);
                 if opcode == 0x26 && offset + 2 < code.insns.len() {
-                    let delta = ((code.insns[offset + 2] as i32) << 16) | code.insns[offset + 1] as i32;
+                    let delta =
+                        ((code.insns[offset + 2] as i32) << 16) | code.insns[offset + 1] as i32;
                     let target = offset as i32 + delta;
                     if target >= 0 && (target as usize) + 3 < code.insns.len() {
                         let payload = code.insns[target as usize];
@@ -3171,10 +3200,7 @@ fn find_control_flow_obfuscation(dex: &DexFile) -> Vec<String> {
 fn parse_branch_target(operands: &str) -> Option<u32> {
     let idx = operands.rfind(':')?;
     let tail = &operands[idx + 1..];
-    let hex: String = tail
-        .chars()
-        .take_while(|c| c.is_ascii_hexdigit())
-        .collect();
+    let hex: String = tail.chars().take_while(|c| c.is_ascii_hexdigit()).collect();
     if hex.is_empty() {
         None
     } else {
@@ -3191,9 +3217,9 @@ fn count_switch_cases(code: &DexCode, target: u32) -> usize {
     let ident = code.insns[target] & 0xffff;
     let size = code.insns.get(target + 1).copied().unwrap_or(0) as usize;
     match ident {
-        0x0100 => size,                    // packed-switch
-        0x0200 => size,                    // sparse-switch
-        0x0300 => 0,                       // fill-array-data
+        0x0100 => size, // packed-switch
+        0x0200 => size, // sparse-switch
+        0x0300 => 0,    // fill-array-data
         _ => 0,
     }
 }
@@ -3348,12 +3374,9 @@ fn read_dex_entries_raw(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
         }
         let flags = u16::from_le_bytes([raw[pos + 6], raw[pos + 7]]);
         let method = u16::from_le_bytes([raw[pos + 8], raw[pos + 9]]);
-        let compressed_size = u32::from_le_bytes([
-            raw[pos + 18],
-            raw[pos + 19],
-            raw[pos + 20],
-            raw[pos + 21],
-        ]) as usize;
+        let compressed_size =
+            u32::from_le_bytes([raw[pos + 18], raw[pos + 19], raw[pos + 20], raw[pos + 21]])
+                as usize;
         let name_len = u16::from_le_bytes([raw[pos + 26], raw[pos + 27]]) as usize;
         let extra_len = u16::from_le_bytes([raw[pos + 28], raw[pos + 29]]) as usize;
         let name_start = pos + 30;
@@ -3449,9 +3472,8 @@ pub fn load_dex(path: &str) -> Result<DexFile, String> {
                 best = Some((name, bytes));
             }
         }
-        let (name, bytes) = best.ok_or_else(|| {
-            format!("el APK {} no contiene classes*.dex", path)
-        })?;
+        let (name, bytes) =
+            best.ok_or_else(|| format!("el APK {} no contiene classes*.dex", path))?;
         return DexFile::parse(&bytes)
             .map_err(|e| format!("no se pudo parsear {} de {}: {}", name, path, e));
     }
@@ -3501,8 +3523,7 @@ pub fn decompile_apk(path: &str) -> Result<String, String> {
     if errors == entries.len() {
         return Err(format!(
             "ningún DEX de {} se pudo parsear ({})",
-            path,
-            errors
+            path, errors
         ));
     }
     Ok(out)
@@ -3732,15 +3753,13 @@ fn string_origins(dex: &DexFile) -> HashMap<u32, (String, String)> {
                 if opcode == 0x1a && offset + 1 < code.insns.len() {
                     origin
                         .entry(code.insns[offset + 1] as u32)
-                        .or_insert_with(|| {
-                            (class_def.class_name.clone(), method_name.clone())
-                        });
+                        .or_insert_with(|| (class_def.class_name.clone(), method_name.clone()));
                 } else if opcode == 0x1b && offset + 2 < code.insns.len() {
-                    let index = ((code.insns[offset + 2] as u32) << 16)
-                        | code.insns[offset + 1] as u32;
-                    origin.entry(index).or_insert_with(|| {
-                        (class_def.class_name.clone(), method_name.clone())
-                    });
+                    let index =
+                        ((code.insns[offset + 2] as u32) << 16) | code.insns[offset + 1] as u32;
+                    origin
+                        .entry(index)
+                        .or_insert_with(|| (class_def.class_name.clone(), method_name.clone()));
                 }
                 offset += width;
             }
@@ -3785,28 +3804,229 @@ fn is_prose_candidate(text: &str) -> bool {
 /// más alto que "hello" con 5 letras porque 'a' es más común que 'h'), pero
 /// una PALABRA de verdad es un candidato mucho más probable.
 const COMMON_WORDS: &[&str] = &[
-    "about", "above", "after", "again", "against", "along", "already", "also", "always",
-    "among", "another", "answer", "any", "app", "apply", "area", "around", "ask", "back",
-    "because", "been", "before", "begin", "being", "below", "best", "better", "between",
-    "both", "bring", "build", "business", "call", "came", "can", "case", "change", "check",
-    "child", "come", "could", "country", "create", "data", "day", "default", "delete",
-    "did", "different", "do", "does", "done", "down", "each", "early", "email", "end",
-    "error", "even", "every", "example", "family", "file", "find", "first", "follow",
-    "for", "form", "from", "get", "give", "good", "great", "group", "grow", "had", "has",
-    "have", "he", "hello", "help", "here", "high", "home", "how", "if", "image", "import",
-    "in", "info", "input", "into", "is", "it", "item", "its", "just", "key", "know", "large",
-    "last", "let", "like", "line", "list", "little", "long", "look", "made", "make", "man",
-    "many", "may", "me", "message", "more", "most", "name", "need", "new", "next", "not",
-    "now", "number", "object", "of", "off", "old", "on", "one", "only", "open", "or",
-    "other", "our", "out", "over", "page", "part", "people", "phone", "place", "point",
-    "public", "put", "read", "result", "run", "said", "same", "save", "say", "see", "send",
-    "server", "set", "should", "show", "sign", "simple", "since", "size", "so", "some",
-    "start", "state", "still", "stop", "such", "support", "system", "take", "test",
-    "text", "than", "that", "the", "their", "them", "then", "there", "these", "they",
-    "this", "those", "time", "title", "to", "today", "together", "too", "true", "under",
-    "until", "up", "use", "user", "value", "very", "want", "was", "water", "way", "we",
-    "well", "were", "what", "when", "where", "which", "while", "white", "who", "will",
-    "with", "word", "work", "world", "would", "write", "year", "you", "your",
+    "about",
+    "above",
+    "after",
+    "again",
+    "against",
+    "along",
+    "already",
+    "also",
+    "always",
+    "among",
+    "another",
+    "answer",
+    "any",
+    "app",
+    "apply",
+    "area",
+    "around",
+    "ask",
+    "back",
+    "because",
+    "been",
+    "before",
+    "begin",
+    "being",
+    "below",
+    "best",
+    "better",
+    "between",
+    "both",
+    "bring",
+    "build",
+    "business",
+    "call",
+    "came",
+    "can",
+    "case",
+    "change",
+    "check",
+    "child",
+    "come",
+    "could",
+    "country",
+    "create",
+    "data",
+    "day",
+    "default",
+    "delete",
+    "did",
+    "different",
+    "do",
+    "does",
+    "done",
+    "down",
+    "each",
+    "early",
+    "email",
+    "end",
+    "error",
+    "even",
+    "every",
+    "example",
+    "family",
+    "file",
+    "find",
+    "first",
+    "follow",
+    "for",
+    "form",
+    "from",
+    "get",
+    "give",
+    "good",
+    "great",
+    "group",
+    "grow",
+    "had",
+    "has",
+    "have",
+    "he",
+    "hello",
+    "help",
+    "here",
+    "high",
+    "home",
+    "how",
+    "if",
+    "image",
+    "import",
+    "in",
+    "info",
+    "input",
+    "into",
+    "is",
+    "it",
+    "item",
+    "its",
+    "just",
+    "key",
+    "know",
+    "large",
+    "last",
+    "let",
+    "like",
+    "line",
+    "list",
+    "little",
+    "long",
+    "look",
+    "made",
+    "make",
+    "man",
+    "many",
+    "may",
+    "me",
+    "message",
+    "more",
+    "most",
+    "name",
+    "need",
+    "new",
+    "next",
+    "not",
+    "now",
+    "number",
+    "object",
+    "of",
+    "off",
+    "old",
+    "on",
+    "one",
+    "only",
+    "open",
+    "or",
+    "other",
+    "our",
+    "out",
+    "over",
+    "page",
+    "part",
+    "people",
+    "phone",
+    "place",
+    "point",
+    "public",
+    "put",
+    "read",
+    "result",
+    "run",
+    "said",
+    "same",
+    "save",
+    "say",
+    "see",
+    "send",
+    "server",
+    "set",
+    "should",
+    "show",
+    "sign",
+    "simple",
+    "since",
+    "size",
+    "so",
+    "some",
+    "start",
+    "state",
+    "still",
+    "stop",
+    "such",
+    "support",
+    "system",
+    "take",
+    "test",
+    "text",
+    "than",
+    "that",
+    "the",
+    "their",
+    "them",
+    "then",
+    "there",
+    "these",
+    "they",
+    "this",
+    "those",
+    "time",
+    "title",
+    "to",
+    "today",
+    "together",
+    "too",
+    "true",
+    "under",
+    "until",
+    "up",
+    "use",
+    "user",
+    "value",
+    "very",
+    "want",
+    "was",
+    "water",
+    "way",
+    "we",
+    "well",
+    "were",
+    "what",
+    "when",
+    "where",
+    "which",
+    "while",
+    "white",
+    "who",
+    "will",
+    "with",
+    "word",
+    "work",
+    "world",
+    "would",
+    "write",
+    "year",
+    "you",
+    "your",
 ];
 
 /// Bonus de puntuación si el candidato es una palabra englisha real.
@@ -4159,8 +4379,8 @@ pub fn parse_findings_ndjson(text: &str) -> Vec<Finding> {
 
 /// Lee `findings.ndjson` del disco.
 pub fn load_findings_ndjson(path: &str) -> Result<Vec<Finding>, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|e| format!("no se pudo leer {}: {}", path, e))?;
+    let text =
+        std::fs::read_to_string(path).map_err(|e| format!("no se pudo leer {}: {}", path, e))?;
     Ok(parse_findings_ndjson(&text))
 }
 
@@ -4204,7 +4424,6 @@ pub fn findings_ndjson_file(path: &str) -> Result<String, String> {
     }
 }
 
-
 // ========================================================================= //
 // VS4L (driver NPU del movil): tabla de ioctls medida en vivo
 // ========================================================================= //
@@ -4241,15 +4460,69 @@ pub fn findings_ndjson_file(path: &str) -> Result<String, String> {
 /// * El driver **despacha por `nr`**: el mismo nr con `size` distinto
 ///   responde igual.
 pub const VS4L_IOCTLS: &[(&str, u32, u8, u16, &str)] = &[
-    ("VSL_QUERY_CAP", 0x4020_5600, 0, 32, "existe: sin argumento devuelve 32"),
-    ("VSL_CONFIG_1", 0x4010_5601, 1, 16, "existe: sin argumento devuelve 16"),
-    ("VSL_CONFIG_2", 0x4010_5602, 2, 16, "existe: sin argumento devuelve 16"),
-    ("VSL_NO_4", 0x0000_5604, 4, 0, "NO existe: EINVAL en las dos formas"),
-    ("VSL_NO_5", 0x0000_5605, 5, 0, "NO existe: EINVAL en las dos formas"),
-    ("VSL_SET_6", 0x4080_5606, 6, 128, "existe: sin argumento devuelve 128"),
-    ("VSL_SET_7", 0x4080_5607, 7, 128, "existe: sin argumento devuelve 128"),
-    ("VSL_SET_8", 0x4080_5608, 8, 128, "existe: sin argumento devuelve 128"),
-    ("VSL_CONTROL_10", 0x4008_560a, 10, 8, "existe: sin argumento devuelve 8"),
+    (
+        "VSL_QUERY_CAP",
+        0x4020_5600,
+        0,
+        32,
+        "existe: sin argumento devuelve 32",
+    ),
+    (
+        "VSL_CONFIG_1",
+        0x4010_5601,
+        1,
+        16,
+        "existe: sin argumento devuelve 16",
+    ),
+    (
+        "VSL_CONFIG_2",
+        0x4010_5602,
+        2,
+        16,
+        "existe: sin argumento devuelve 16",
+    ),
+    (
+        "VSL_NO_4",
+        0x0000_5604,
+        4,
+        0,
+        "NO existe: EINVAL en las dos formas",
+    ),
+    (
+        "VSL_NO_5",
+        0x0000_5605,
+        5,
+        0,
+        "NO existe: EINVAL en las dos formas",
+    ),
+    (
+        "VSL_SET_6",
+        0x4080_5606,
+        6,
+        128,
+        "existe: sin argumento devuelve 128",
+    ),
+    (
+        "VSL_SET_7",
+        0x4080_5607,
+        7,
+        128,
+        "existe: sin argumento devuelve 128",
+    ),
+    (
+        "VSL_SET_8",
+        0x4080_5608,
+        8,
+        128,
+        "existe: sin argumento devuelve 128",
+    ),
+    (
+        "VSL_CONTROL_10",
+        0x4008_560a,
+        10,
+        8,
+        "existe: sin argumento devuelve 8",
+    ),
 ];
 
 /// Codigos de ioctl VS4L que el driver vivo despacha: **7 de 9**
@@ -4304,7 +4577,11 @@ pub fn vs4l_findings(dex: &DexFile) -> Vec<Finding> {
                 "ioctl VS4L no catalogado",
             ),
         };
-        let verdict = if desc.starts_with("existe") { "existe" } else { "no_existe" };
+        let verdict = if desc.starts_with("existe") {
+            "existe"
+        } else {
+            "no_existe"
+        };
         out.push(Finding {
             ts,
             detector: String::from("vs4l_ioctl"),
@@ -4463,7 +4740,6 @@ mod tests {
     // Lucky Patcher: detector de firma AOSP y de módulo embebido
     // ------------------------------------------------------------------ //
 
-
     #[test]
     fn test_vs4l_resuelve_el_nombre_del_ioctl() {
         // La tabla es la medicion en vivo contra /dev/vertex10.
@@ -4492,28 +4768,20 @@ mod tests {
             Some("aosp_testkey")
         );
         assert_eq!(
-            aosp_signing_key(
-                "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8"
-            ),
+            aosp_signing_key("c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8"),
             Some("aosp_platform")
         );
         assert_eq!(
-            aosp_signing_key(
-                "465983F7791F2ABEB43EA2CBDC7F21A8260B72BC08A55C839FC1A43BC741A81E"
-            ),
+            aosp_signing_key("465983F7791F2ABEB43EA2CBDC7F21A8260B72BC08A55C839FC1A43BC741A81E"),
             Some("aosp_media")
         );
         assert_eq!(
-            aosp_signing_key(
-                "28BBFE4A7B97E74681DC55C2FBB6CCB8D6C74963733F6AF6AE74D8C3A6E879FD"
-            ),
+            aosp_signing_key("28BBFE4A7B97E74681DC55C2FBB6CCB8D6C74963733F6AF6AE74D8C3A6E879FD"),
             Some("aosp_shared")
         );
         // Una firma cualquiera NO es una clave AOSP.
         assert_eq!(
-            aosp_signing_key(
-                "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
-            ),
+            aosp_signing_key("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"),
             None
         );
         // Ni una cadena corrupta.
@@ -4534,7 +4802,9 @@ mod tests {
         let findings = lp_module_findings(&dex);
         assert!(findings.iter().any(|f| f.signal.contains("XSupport")));
         assert!(findings.iter().any(|f| f.signal.contains("luckypatcher")));
-        assert!(findings.iter().any(|f| f.signal.contains("binmt/signature")));
+        assert!(findings
+            .iter()
+            .any(|f| f.signal.contains("binmt/signature")));
         assert!(findings.iter().any(|f| f.signal.contains("pmpatch")));
         assert!(findings.iter().all(|f| f.kind == "packer_module"));
     }
@@ -4618,7 +4888,8 @@ mod tests {
 
         /// Añade un prototipo: (shorty, tipo de retorno, parámetros).
         fn add_proto(&mut self, shorty: u32, return_type: u16, params: &[u16]) -> u16 {
-            self.protos.push((shorty, return_type as u32, params.to_vec()));
+            self.protos
+                .push((shorty, return_type as u32, params.to_vec()));
             (self.protos.len() - 1) as u16
         }
 
@@ -4695,7 +4966,11 @@ mod tests {
             let mut code_offs: Vec<Vec<u32>> = Vec::with_capacity(self.classes.len());
             for class in &self.classes {
                 let mut per_class = Vec::new();
-                for method in class.direct_methods.iter().chain(class.virtual_methods.iter()) {
+                for method in class
+                    .direct_methods
+                    .iter()
+                    .chain(class.virtual_methods.iter())
+                {
                     while buf.len() % 4 != 0 {
                         buf.push(0);
                     }
@@ -4744,7 +5019,11 @@ mod tests {
             let mut map_items: Vec<(u16, u32, u32)> = Vec::new();
             map_items.push((MAP_TYPE_HEADER, 1, 0));
             if !self.strings.is_empty() {
-                map_items.push((MAP_TYPE_STRING_ID, self.strings.len() as u32, string_ids_off as u32));
+                map_items.push((
+                    MAP_TYPE_STRING_ID,
+                    self.strings.len() as u32,
+                    string_ids_off as u32,
+                ));
                 map_items.push((
                     MAP_TYPE_STRING_DATA,
                     self.strings.len() as u32,
@@ -4752,13 +5031,25 @@ mod tests {
                 ));
             }
             if !self.types.is_empty() {
-                map_items.push((MAP_TYPE_TYPE_ID, self.types.len() as u32, type_ids_off as u32));
+                map_items.push((
+                    MAP_TYPE_TYPE_ID,
+                    self.types.len() as u32,
+                    type_ids_off as u32,
+                ));
             }
             if !self.protos.is_empty() {
-                map_items.push((MAP_TYPE_PROTO_ID, self.protos.len() as u32, proto_ids_off as u32));
+                map_items.push((
+                    MAP_TYPE_PROTO_ID,
+                    self.protos.len() as u32,
+                    proto_ids_off as u32,
+                ));
             }
             if !self.fields.is_empty() {
-                map_items.push((MAP_TYPE_FIELD_ID, self.fields.len() as u32, field_ids_off as u32));
+                map_items.push((
+                    MAP_TYPE_FIELD_ID,
+                    self.fields.len() as u32,
+                    field_ids_off as u32,
+                ));
             }
             if !self.methods.is_empty() {
                 map_items.push((
@@ -4971,9 +5262,7 @@ mod tests {
                     insns: vec![
                         0x0026, 0x0008, 0x0000, // fill-array-data v0, +8
                         0x0028, 0x0002, // goto +2 (x3, codigo basura): salta a la siguiente
-                        0x0028, 0x0002,
-                        0x0028, 0x0002,
-                        0x000e, // return-void
+                        0x0028, 0x0002, 0x0028, 0x0002, 0x000e, // return-void
                         0x0000, 0x0000, // nops de relleno (alineacion)
                         0x0300, 0x0001, 0x0004, 0x0000, // payload: ident, width=1, size=4
                         0xadde, 0xefbe, // datos: de ad be ef
@@ -5009,8 +5298,16 @@ mod tests {
         // El comentario anterior ("opcode en el byte ALTO") estaba
         // EQUIVOCADO: hacia que el desensamblado fuera casi todo "nop" y que
         // los vectores de test (construidos con el mismo error) pasaran.
-        assert_eq!(0x001au16 & 0xff, 0x1a, "const-string: opcode en el byte bajo");
-        assert_eq!(0x001au16 >> 8, 0x00, "AA (registro destino) en el byte alto");
+        assert_eq!(
+            0x001au16 & 0xff,
+            0x1a,
+            "const-string: opcode en el byte bajo"
+        );
+        assert_eq!(
+            0x001au16 >> 8,
+            0x00,
+            "AA (registro destino) en el byte alto"
+        );
         assert_eq!(0x000eu16 & 0xff, 0x0e, "return-void");
         assert_eq!(0x000fu16 & 0xff, 0x0f, "return v0");
         assert_eq!(0x1012u16 & 0xff, 0x12, "const/4 v0, #1");
@@ -5082,14 +5379,13 @@ mod tests {
             report.renamed_types
         );
         assert!(
-            !report.renamed_types.contains(&"Lcom/example/Obf;".to_string()),
+            !report
+                .renamed_types
+                .contains(&"Lcom/example/Obf;".to_string()),
             "una clase con nombre normal no debe marcarse"
         );
         assert!(
-            report
-                .renamed_methods
-                .iter()
-                .any(|m| m.contains(".a()")),
+            report.renamed_methods.iter().any(|m| m.contains(".a()")),
             "debería detectar el método ofuscado 'a': {:?}",
             report.renamed_methods
         );
@@ -5230,10 +5526,7 @@ mod tests {
             hex(&sha1(b"abc")),
             "a9993e364706816aba3e25717850c26c9cd0d89d"
         );
-        assert_eq!(
-            hex(&sha1(b"")),
-            "da39a3ee5e6b4b0d3255bfef95601890afd80709"
-        );
+        assert_eq!(hex(&sha1(b"")), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
         // Adler-32 de "abc".
         assert_eq!(adler32(b"abc"), 0x024d_0127);
     }
@@ -5294,14 +5587,32 @@ mod tests {
             let v: Value = serde_json::from_str(line).expect("cada línea debe ser JSON");
             // Los 19 campos del esquema v1.2 deben existir.
             for campo in [
-                "ts", "package", "version", "detector", "class", "method", "signal",
-                "java_class", "java_method", "original", "decoded", "kind", "severity",
-                "confidence", "bypassable", "offset", "evidence_file", "evidence_offset",
+                "ts",
+                "package",
+                "version",
+                "detector",
+                "class",
+                "method",
+                "signal",
+                "java_class",
+                "java_method",
+                "original",
+                "decoded",
+                "kind",
+                "severity",
+                "confidence",
+                "bypassable",
+                "offset",
+                "evidence_file",
+                "evidence_offset",
                 "notes",
             ] {
                 assert!(v.get(campo).is_some(), "falta el campo {}", campo);
             }
-            assert_eq!(v["evidence_file"].as_str().unwrap(), "/data/app/com.example/base.apk");
+            assert_eq!(
+                v["evidence_file"].as_str().unwrap(),
+                "/data/app/com.example/base.apk"
+            );
             count += 1;
         }
         assert!(count > 0);

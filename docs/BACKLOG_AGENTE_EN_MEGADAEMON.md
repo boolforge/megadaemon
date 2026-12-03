@@ -18,7 +18,7 @@
 
 Todo lo de aquí está **medido** sobre el repo en `main` (SHA `78501f4`), con
 `fichero:línea` para que se pueda verificar. Nada de lo que sigue está
-inventado: lo que no se ha medido, está marcado como **NO MEDIDO**.
+inventado: lo que no se ha medido, está marcado como **NOT MEASURED**.
 
 ---
 
@@ -57,7 +57,7 @@ permita **hablar con el agente** por el gateway. El usuario tiene que usar
 `core/` (16 ficheros: `megadaemon.py`, `minidaemon.py`, `brain.py`, `router.py`,
 `process_supervisor.py`, `rust_bridge.py`, …) es **Python 2/3**.
 
-MEDIDO en `docs/SOFTWARE_INSTALLED.md` (2026-11-23, S21 Ultra por root):
+MEASURED en `docs/SOFTWARE_INSTALLED.md` (2026-11-23, S21 Ultra por root):
 `python3` **NO existe** en el móvil (`which python3` → rc=127), tampoco
 `node`, `sqlite3`, `jq`, `crond`, `at`, `curl` ni `wget`.
 

@@ -88,11 +88,9 @@ pub fn analyze_vla_frame_and_accel() -> NpuCvReport {
     let torn = snap.as_ref().map(|s| s.torn).unwrap_or(false);
     let frame_counter = snap.as_ref().map(|s| s.header.frame_counter).unwrap_or(0);
     let (w, h, rgb) = match snap {
-        Some(s) if s.header.width > 0 && s.header.height > 0 => (
-            s.header.width as usize,
-            s.header.height as usize,
-            s.rgb,
-        ),
+        Some(s) if s.header.width > 0 && s.header.height > 0 => {
+            (s.header.width as usize, s.header.height as usize, s.rgb)
+        }
         _ => (320, 224, vec![16u8; 320 * 224 * 3]),
     };
 
@@ -171,7 +169,11 @@ pub fn analyze_vla_frame_and_accel() -> NpuCvReport {
         },
     ];
 
-    let mut ranked_bins: Vec<(usize, u32)> = color_bins.iter().enumerate().map(|(i, &c)| (i, c)).collect();
+    let mut ranked_bins: Vec<(usize, u32)> = color_bins
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| (i, c))
+        .collect();
     ranked_bins.sort_by(|a, b| b.1.cmp(&a.1));
     let dominant: Vec<String> = ranked_bins
         .iter()
@@ -365,7 +367,11 @@ fn vision_loop() {
             let mut st = vision_state().lock().unwrap_or_else(|p| p.into_inner());
             let dt = (now - last_measure_us) as f64 / 1_000_000.0;
             let df = (st.frames - last_frames) as f64;
-            st.computed_hz = if dt > 0.0 { (df / dt * 100.0).round() / 100.0 } else { 0.0 };
+            st.computed_hz = if dt > 0.0 {
+                (df / dt * 100.0).round() / 100.0
+            } else {
+                0.0
+            };
             last_frames = st.frames;
             last_measure_us = now;
         }

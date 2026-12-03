@@ -32,7 +32,7 @@ MOD=/data/adb/modules/megadaemon_csc_recording
 LOG=$PREFIX/phone_finalize.log
 DEF=/data/user/0/com.agy/files/megadaemon/state
 # Release: por defecto el ULTIMO publicado (v15.3).  Se puede fijar con
-# RELEASE=<tag>.  MEDIDO el 2026-11-21: el release estaba FIJO a un binario
+# RELEASE=<tag>.  MEASURED el 2026-11-21: el release estaba FIJO a un binario
 # viejo, asi que el "pegado unico" instalaba un daemon que ya no era el del
 # repo => el usuario creia tener la ultima version y no la tenia.
 RELEASE="${RELEASE:-latest}"
@@ -248,7 +248,7 @@ if [ -z "$UV" ] || [ "$CODE" = "530" ] || [ "$CODE" = "000" ]; then
   pkill -f cloudflared 2>/dev/null; sleep 3
   setsid nohup cloudflared tunnel --url http://127.0.0.1:9090 --no-autoupdate > "$PREFIX/state/cloudflared.log" 2>&1 &
   sleep 25
-  NEWURL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$PREFIX/state/cloudflared.log" 2>/dev/null | head -1)
+  NEWURL=$(grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' "$PREFIX/state/cloudflared.log" 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | head -1)
   [ -n "$NEWURL" ] && { printf '%s\n' "$NEWURL" > "$PREFIX/state/tunnel.url"; say "   nuevo tunel: $NEWURL"; }
 fi
 

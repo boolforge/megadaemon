@@ -25,8 +25,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// Error del registro de motores.
 #[derive(Debug)]
@@ -150,13 +149,21 @@ impl RizinGhidraConfig {
             cfg.r2_bin = PathBuf::from(v);
         }
         if let Ok(v) = std::env::var("MD_R2_LOADER") {
-            cfg.loader = if v.is_empty() { None } else { Some(PathBuf::from(v)) };
+            cfg.loader = if v.is_empty() {
+                None
+            } else {
+                Some(PathBuf::from(v))
+            };
         }
         if let Ok(v) = std::env::var("MD_R2_LIBRARY_PATH") {
             cfg.library_path = Some(v);
         }
         if let Ok(v) = std::env::var("MD_R2_SLEIGH_HOME") {
-            cfg.sleigh_home = if v.is_empty() { None } else { Some(PathBuf::from(v)) };
+            cfg.sleigh_home = if v.is_empty() {
+                None
+            } else {
+                Some(PathBuf::from(v))
+            };
         }
         if let Ok(v) = std::env::var("MD_R2_CHUNK") {
             if let Ok(n) = v.parse::<usize>() {
@@ -223,7 +230,10 @@ pub fn sanitize_symbol(name: &str) -> String {
 /// (`go.funcs.tsv`), donde las funciones van en orden de dirección. El tope
 /// `max_func_bytes` evita que un hueco enorme (datos entre funciones) se
 /// interprete como cuerpo.
-pub fn sizes_por_frontera(anchors: &[Anchor], max_func_bytes: u64) -> std::collections::BTreeMap<u64, u64> {
+pub fn sizes_por_frontera(
+    anchors: &[Anchor],
+    max_func_bytes: u64,
+) -> std::collections::BTreeMap<u64, u64> {
     let mut orden: Vec<&Anchor> = anchors.iter().collect();
     orden.sort_by_key(|a| a.addr);
     let mut mapa = std::collections::BTreeMap::new();
@@ -251,7 +261,11 @@ pub fn sizes_por_frontera(anchors: &[Anchor], max_func_bytes: u64) -> std::colle
 /// * El nombre debe ser **único**: si se repite, radare2 dice "dupped function".
 /// * `afb+` toma `<fcn_at> <bbat> <bbsz>`: con el orden equivocado, radare2
 ///   avisa "Unaligned function" y el resultado es basura.
-pub fn build_r2_script(anchors: &[Anchor], sizes: &std::collections::BTreeMap<u64, u64>, out_dir: &Path) -> String {
+pub fn build_r2_script(
+    anchors: &[Anchor],
+    sizes: &std::collections::BTreeMap<u64, u64>,
+    out_dir: &Path,
+) -> String {
     let mut usados: BTreeSet<String> = BTreeSet::new();
     let mut script = String::new();
     for a in anchors {
@@ -260,7 +274,7 @@ pub fn build_r2_script(anchors: &[Anchor], sizes: &std::collections::BTreeMap<u6
         if !usados.insert(nombre.clone()) {
             nombre = format!("{}_{:x}", nombre, a.addr);
         }
-        // MEDIDO 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
+        // MEASURED 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
         // "third_party/go"); el script de Ghidra lo usaba tal cual en el nombre
         // de fichero y fallaba con FileNotFoundException en 351 de 400
         // funciones. Aqui se sanea igual que en el motor propio.
@@ -356,7 +370,17 @@ pub fn decompile_anchors_rizin(
         writeln!(
             w,
             "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
-            r.addr, r.name, r.orig, r.location, r.tag, r.ghidra_name, r.signature, r.body_size, r.dec_ok, r.dec_err, r.out_file
+            r.addr,
+            r.name,
+            r.orig,
+            r.location,
+            r.tag,
+            r.ghidra_name,
+            r.signature,
+            r.body_size,
+            r.dec_ok,
+            r.dec_err,
+            r.out_file
         )
         .map_err(|e| DeError::Io(e.to_string()))?;
     }
@@ -394,14 +418,19 @@ fn decompile_lote(
     sizes: &std::collections::BTreeMap<u64, u64>,
     out_dir: &Path,
 ) -> DeResult<(Vec<DecompileRow>, Vec<String>)> {
-    // MEDIDO (2026-11-27): `lote` es `&[&Anchor]` (el lote se arma con
+    // MEASURED (2026-11-27): `lote` es `&[&Anchor]` (el lote se arma con
     // referencias para no copiar los anchors) pero `build_r2_script` toma
     // `&[Anchor]` => E0308.  Se desreferencia el lote aqui.
     let lote_plano: Vec<Anchor> = lote.iter().map(|a| (*a).clone()).collect();
     let script = build_r2_script(&lote_plano, sizes, out_dir);
     let ruta_script = out_dir.join("_lote.r2");
-    fs::write(&ruta_script, &script)
-        .map_err(|e| DeError::Io(format!("no se pudo escribir {}: {}", ruta_script.display(), e)))?;
+    fs::write(&ruta_script, &script).map_err(|e| {
+        DeError::Io(format!(
+            "no se pudo escribir {}: {}",
+            ruta_script.display(),
+            e
+        ))
+    })?;
 
     let mut cmd = if let Some(loader) = &cfg.loader {
         let mut c = Command::new(loader);
@@ -432,7 +461,9 @@ fn decompile_lote(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let salida = cmd.output().map_err(|e| DeError::Exec(format!("no se pudo lanzar radare2: {}", e)))?;
+    let salida = cmd
+        .output()
+        .map_err(|e| DeError::Exec(format!("no se pudo lanzar radare2: {}", e)))?;
 
     let mut filas = Vec::new();
     let mut ficheros = Vec::new();
@@ -502,10 +533,46 @@ pub struct ComparacionResumen {
 /// Identificadores significativos de un texto (los que no son palabras clave).
 pub fn identificadores(texto: &str) -> BTreeSet<String> {
     const COMUN: [&str; 40] = [
-        "if", "for", "while", "switch", "return", "int", "long", "char", "void", "uint", "ulong",
-        "undefined", "undefined8", "code", "byte", "short", "float", "double", "bool", "size_t",
-        "const", "static", "struct", "union", "enum", "typedef", "break", "continue", "else", "do",
-        "goto", "default", "case", "sizeof", "true", "false", "null", "NULL", "var", "param",
+        "if",
+        "for",
+        "while",
+        "switch",
+        "return",
+        "int",
+        "long",
+        "char",
+        "void",
+        "uint",
+        "ulong",
+        "undefined",
+        "undefined8",
+        "code",
+        "byte",
+        "short",
+        "float",
+        "double",
+        "bool",
+        "size_t",
+        "const",
+        "static",
+        "struct",
+        "union",
+        "enum",
+        "typedef",
+        "break",
+        "continue",
+        "else",
+        "do",
+        "goto",
+        "default",
+        "case",
+        "sizeof",
+        "true",
+        "false",
+        "null",
+        "NULL",
+        "var",
+        "param",
     ];
     let mut out = BTreeSet::new();
     let mut palabra = String::new();
@@ -539,7 +606,7 @@ pub fn llamadas(texto: &str) -> BTreeSet<String> {
                 j += 1;
             }
             if j < bytes.len() && bytes[j] == '(' && j > inicio {
-                // MEDIDO (2026-11-27): `nombre()` seguido de `{` es la
+                // MEASURED (2026-11-27): `nombre()` seguido de `{` es la
                 // DEFINICION de una funcion, no una llamada: si se contaba,
                 // cada funcion figuraba como si se llamara a si misma (y el
                 // nombre de la funcion no es informacion de similitud entre
@@ -548,15 +615,13 @@ pub fn llamadas(texto: &str) -> BTreeSet<String> {
                 while k < bytes.len() && bytes[k].is_whitespace() {
                     k += 1;
                 }
-                let definicion = k < bytes.len()
-                    && bytes[k] == ')'
-                    && {
-                        let mut m = k + 1;
-                        while m < bytes.len() && bytes[m].is_whitespace() {
-                            m += 1;
-                        }
-                        m < bytes.len() && bytes[m] == '{'
-                    };
+                let definicion = k < bytes.len() && bytes[k] == ')' && {
+                    let mut m = k + 1;
+                    while m < bytes.len() && bytes[m].is_whitespace() {
+                        m += 1;
+                    }
+                    m < bytes.len() && bytes[m] == '{'
+                };
                 if !definicion {
                     out.insert(bytes[inicio..i].iter().collect());
                 }
@@ -665,7 +730,7 @@ pub fn leer_informe(path: &Path) -> DeResult<Vec<DecompileRow>> {
         if p.len() < 11 {
             continue;
         }
-        // MEDIDO (2026-11-27): la primera linea del informe de Ghidra es la
+        // MEASURED (2026-11-27): la primera linea del informe de Ghidra es la
         // CABECERA ("addr\tname\torig\tloc\t..."), no una fila: se leia
         // como si fuera una función mas (y con 11 columnas, el filtro de
         // "p.len() < 11" no la descartaba).
@@ -721,7 +786,7 @@ pub fn comparar_con_pseudocodigo(
     // separamos los dos textos
     let mut a_txt: Vec<(String, String)> = Vec::with_capacity(pares.len());
     let mut b_txt: Vec<(String, String)> = Vec::with_capacity(pares.len());
-    for (i, (n, t)) in pares.into_iter().enumerate() {
+    for (i, (_n, t)) in pares.into_iter().enumerate() {
         let mut partes = t.splitn(2, '\u{1}');
         let ta = partes.next().unwrap_or("").to_string();
         let tb = partes.next().unwrap_or("").to_string();
@@ -831,7 +896,6 @@ mod tests {
         assert_eq!(resumen.con_pseudocodigo_a, 1);
         assert!((resumen.jaccard_identificadores_mediana - 1.0).abs() < 0.0001);
     }
-
 
     #[test]
     fn informe_se_lee_con_las_mismas_columnas_que_ghidra() {

@@ -145,23 +145,25 @@ pub fn parse_health_code(out: &str) -> Option<u16> {
 /// miren en los mismos sitios.
 pub fn candidate_binaries(repo: &str) -> Vec<String> {
     let mut v = vec![
-        format!("{}/rust-core/target/aarch64-linux-android/release/megadaemon-core", repo),
+        format!(
+            "{}/rust-core/target/aarch64-linux-android/release/megadaemon-core",
+            repo
+        ),
         format!("{}/rust-core/target/release/megadaemon-core", repo),
     ];
     // Perfiles de build por agente (CARGO_TARGET_DIR exclusivo).
     if let Ok(entries) = std::fs::read_dir("/workspace") {
         let mut dirs: Vec<String> = entries
             .filter_map(|e| e.ok())
-            .filter(|e| {
-                e.file_name()
-                    .to_string_lossy()
-                    .starts_with("md-t")
-            })
+            .filter(|e| e.file_name().to_string_lossy().starts_with("md-t"))
             .map(|e| e.path().to_string_lossy().into_owned())
             .collect();
         dirs.sort();
         for d in dirs {
-            v.push(format!("{}/aarch64-linux-android/release/megadaemon-core", d));
+            v.push(format!(
+                "{}/aarch64-linux-android/release/megadaemon-core",
+                d
+            ));
             v.push(format!("{}/release/megadaemon-core", d));
         }
     }
@@ -275,9 +277,15 @@ pub fn diagnose(adb_path: Option<String>, repo: &str, port: u16) -> Diagnosis {
             }
             health_code = health(&adb_path, Some(&d.serial), port);
         } else if devices.is_empty() {
-            notes.push("adb no ve ningún móvil (¿conectado por USB y con depuración USB autorizada?)".into());
+            notes.push(
+                "adb no ve ningún móvil (¿conectado por USB y con depuración USB autorizada?)"
+                    .into(),
+            );
         } else {
-            notes.push("los móviles que ve adb no están en estado 'device' (revisa la autorización USB)".into());
+            notes.push(
+                "los móviles que ve adb no están en estado 'device' (revisa la autorización USB)"
+                    .into(),
+            );
         }
     }
 
@@ -289,7 +297,8 @@ pub fn diagnose(adb_path: Option<String>, repo: &str, port: u16) -> Diagnosis {
         notes.push(
             "no hay binario ARM64 local: compila con \
              `cargo build --release --target aarch64-linux-android` (CARGO_TARGET_DIR exclusivo) \
-             antes de desplegar".into(),
+             antes de desplegar"
+                .into(),
         );
     }
     let template_local = {
@@ -342,30 +351,57 @@ pub fn deploy(
     wait_secs: u64,
 ) -> DeployResult {
     let mut steps: Vec<(String, bool, String)> = Vec::new();
-    let mut push = |steps: &mut Vec<(String, bool, String)>, label: &str, local: &str, remote: &str| {
-        let (ok, out) = run_adb(adb, &["-s", serial, "push", local, remote]);
-        steps.push((format!("push {} -> {}", local, remote), ok, out.trim().to_string()));
-    };
+    let mut push =
+        |steps: &mut Vec<(String, bool, String)>, label: &str, local: &str, remote: &str| {
+            let (ok, out) = run_adb(adb, &["-s", serial, "push", local, remote]);
+            steps.push((
+                format!("push {} -> {}", local, remote),
+                ok,
+                out.trim().to_string(),
+            ));
+        };
 
     // 1. Directorios en el móvil.
     let (ok, out) = shell(
         adb,
         Some(serial),
-        &format!("mkdir -p {p} {p}/web {p}/state {a} 2>/dev/null", p = prefix, a = APP_WEB_DIR),
+        &format!(
+            "mkdir -p {p} {p}/web {p}/state {a} 2>/dev/null",
+            p = prefix,
+            a = APP_WEB_DIR
+        ),
     );
     steps.push(("mkdir de directorios".into(), ok, out.trim().into()));
 
     // 2. Binario (con copia de seguridad: no dejamos el móvil sin daemon).
     let remote_bin = format!("{}/megadaemon-core", prefix);
-    let (ok, out) = shell(adb, Some(serial), &format!("cp -f {r} {r}.bak 2>/dev/null", r = remote_bin));
-    steps.push(("copia de seguridad del binario".into(), ok, out.trim().into()));
+    let (ok, out) = shell(
+        adb,
+        Some(serial),
+        &format!("cp -f {r} {r}.bak 2>/dev/null", r = remote_bin),
+    );
+    steps.push((
+        "copia de seguridad del binario".into(),
+        ok,
+        out.trim().into(),
+    ));
     push(&mut steps, "binario", binary, &remote_bin);
     let (ok, out) = shell(adb, Some(serial), &format!("chmod 755 {}", remote_bin));
     steps.push(("chmod 755 del binario".into(), ok, out.trim().into()));
 
     // 3. Plantilla web en las dos rutas donde la busca el cockpit.
-    push(&mut steps, "plantilla", template, &format!("{}/cockpit_template.html", APP_WEB_DIR));
-    push(&mut steps, "plantilla", template, &format!("{}/web/cockpit_template.html", prefix));
+    push(
+        &mut steps,
+        "plantilla",
+        template,
+        &format!("{}/cockpit_template.html", APP_WEB_DIR),
+    );
+    push(
+        &mut steps,
+        "plantilla",
+        template,
+        &format!("{}/web/cockpit_template.html", prefix),
+    );
 
     // 4. Supervisor.
     push(&mut steps, "supervisor", supervisor, SERVICE_PATH);
@@ -406,7 +442,11 @@ pub fn deploy(
         },
     ));
 
-    DeployResult { steps, health_code, ok }
+    DeployResult {
+        steps,
+        health_code,
+        ok,
+    }
 }
 
 // ========================================================================= //
@@ -429,12 +469,20 @@ fn arg_value(args: &[String], key: &str) -> Option<String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let cmd = args.first().cloned().unwrap_or_else(|| "doctor".to_string());
+    let cmd = args
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "doctor".to_string());
     let repo = arg_value(&args, "--repo").unwrap_or_else(|| {
         // El repo es el directorio del propio crate (.. desde rust-core/).
         std::env::current_exe()
             .ok()
-            .and_then(|p| p.parent().and_then(|d| d.parent()).and_then(|d| d.parent()).map(|d| d.to_path_buf()))
+            .and_then(|p| {
+                p.parent()
+                    .and_then(|d| d.parent())
+                    .and_then(|d| d.parent())
+                    .map(|d| d.to_path_buf())
+            })
             .map(|d| d.to_string_lossy().into_owned())
             .unwrap_or_else(|| ".".to_string())
     });
@@ -447,7 +495,9 @@ fn main() {
     match cmd.as_str() {
         "devices" => {
             let Some(adb) = adb else {
-                eprintln!("ERROR: adb no encontrado (instala platform-tools o exporta MEGADAEMON_ADB)");
+                eprintln!(
+                    "ERROR: adb no encontrado (instala platform-tools o exporta MEGADAEMON_ADB)"
+                );
                 std::process::exit(2);
             };
             let devs = devices(&adb);
@@ -463,22 +513,41 @@ fn main() {
         "doctor" => {
             let d = diagnose(adb, &repo, port);
             println!("=== MegaDaemon doctor (móvil) ===");
-            println!("adb:            {}", if d.adb_found { d.adb_path.clone() } else { "NO ENCONTRADO".into() });
+            println!(
+                "adb:            {}",
+                if d.adb_found {
+                    d.adb_path.clone()
+                } else {
+                    "NO ENCONTRADO".into()
+                }
+            );
             println!("móviles:        {}", d.devices.len());
             for dev in &d.devices {
                 println!("  - {} [{}] {}", dev.serial, dev.state, dev.model);
             }
-            println!("binario local:  {}", d.binary_local.clone().unwrap_or_else(|| "NO".into()));
-            println!("plantilla:      {}", d.template_local.clone().unwrap_or_else(|| "NO".into()));
-            println!("daemon vivo:    {}", match d.daemon_running {
-                Some(true) => "sí".to_string(),
-                Some(false) => "no".to_string(),
-                None => "desconocido".to_string(),
-            });
-            println!("/health:        {}", match d.health_code {
-                Some(c) => format!("{}", c),
-                None => "SIN RESPUESTA".to_string(),
-            });
+            println!(
+                "binario local:  {}",
+                d.binary_local.clone().unwrap_or_else(|| "NO".into())
+            );
+            println!(
+                "plantilla:      {}",
+                d.template_local.clone().unwrap_or_else(|| "NO".into())
+            );
+            println!(
+                "daemon vivo:    {}",
+                match d.daemon_running {
+                    Some(true) => "sí".to_string(),
+                    Some(false) => "no".to_string(),
+                    None => "desconocido".to_string(),
+                }
+            );
+            println!(
+                "/health:        {}",
+                match d.health_code {
+                    Some(c) => format!("{}", c),
+                    None => "SIN RESPUESTA".to_string(),
+                }
+            );
             for n in &d.notes {
                 println!("NOTA: {}", n);
             }
@@ -494,7 +563,11 @@ fn main() {
                 std::process::exit(2);
             };
             let code = health(&adb, serial.as_deref(), port);
-            println!("{}", code.map(|c| c.to_string()).unwrap_or_else(|| "sin respuesta".into()));
+            println!(
+                "{}",
+                code.map(|c| c.to_string())
+                    .unwrap_or_else(|| "sin respuesta".into())
+            );
             if code != Some(200) {
                 std::process::exit(1);
             }
@@ -505,7 +578,9 @@ fn main() {
                 eprintln!("ERROR: adb no encontrado");
                 std::process::exit(2);
             };
-            let n: usize = arg_value(&args, "-n").and_then(|v| v.parse().ok()).unwrap_or(50);
+            let n: usize = arg_value(&args, "-n")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(50);
             let (ok, out) = shell(
                 &adb,
                 serial.as_deref(),
@@ -513,13 +588,18 @@ fn main() {
             );
             print!("{}", out);
             if !ok {
-                eprintln!("(no se pudo leer {}: puede que el supervisor no haya escrito aún)", DEVICE_LOG);
+                eprintln!(
+                    "(no se pudo leer {}: puede que el supervisor no haya escrito aún)",
+                    DEVICE_LOG
+                );
             }
         }
 
         "deploy" => {
             let Some(adb) = adb else {
-                eprintln!("ERROR: adb no encontrado (instala platform-tools o exporta MEGADAEMON_ADB)");
+                eprintln!(
+                    "ERROR: adb no encontrado (instala platform-tools o exporta MEGADAEMON_ADB)"
+                );
                 std::process::exit(2);
             };
             let devs = devices(&adb);
@@ -533,7 +613,9 @@ fn main() {
                 std::process::exit(2);
             };
             let binary = arg_value(&args, "--bin").or_else(|| {
-                candidate_binaries(&repo).into_iter().find(|p| std::path::Path::new(p).exists())
+                candidate_binaries(&repo)
+                    .into_iter()
+                    .find(|p| std::path::Path::new(p).exists())
             });
             let Some(binary) = binary else {
                 eprintln!("ERROR: no hay binario ARM64 local. Compila: cargo build --release --target aarch64-linux-android");
@@ -559,10 +641,17 @@ fn main() {
                 &supervisor,
                 DEFAULT_PREFIX,
                 port,
-                arg_value(&args, "--wait").and_then(|v| v.parse().ok()).unwrap_or(30),
+                arg_value(&args, "--wait")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(30),
             );
             for (label, ok, detail) in &res.steps {
-                println!("{} {}  {}", if *ok { "[ok]" } else { "[!!]" }, label, detail);
+                println!(
+                    "{} {}  {}",
+                    if *ok { "[ok]" } else { "[!!]" },
+                    label,
+                    detail
+                );
             }
             if res.ok {
                 println!("\nOK: el móvil sirve /health=200 en 127.0.0.1:{}", port);

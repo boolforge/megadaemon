@@ -33,17 +33,60 @@ use std::process::Command;
 /// inglesa, producen un artefacto de fusión.  Lista corta a propósito: "sand" +
 /// "boxes" = "sandboxes" no es una fusión, por eso "sand" no está aquí.
 const CONNECTORS: &[&str] = &[
-    "un", "una", "uno", "el", "la", "lo", "los", "las", "al", "del", "de", "en", "y", "o", "no", "se",
-    "sin", "con", "por", "para", "que", "debe", "deben", "puede", "pueden", "hay", "esta", "está", "ser",
+    "un", "una", "uno", "el", "la", "lo", "los", "las", "al", "del", "de", "en", "y", "o", "no",
+    "se", "sin", "con", "por", "para", "que", "debe", "deben", "puede", "pueden", "hay", "esta",
+    "está", "ser",
 ];
 
 /// Términos del dominio que no aparecen en los léxicos pero que NO son fusiones.
 const PROJECT_TERMS: &[&str] = &[
-    "megadaemon", "megadaemon-core", "md-coord", "md-verify", "termux", "shizuku", "exynos", "android",
-    "samsung", "bootloader", "selinux", "magisk", "keystore", "keymaster", "keymint", "vbmeta", "dtbo",
-    "ndjson", "jsonrpc", "mcp", "sha", "sha256", "blake3", "uuid", "base64", "adb", "fastboot", "regex",
-    "openssl", "sqlite", "wal", "shm", "apk", "aab", "dex", "smali", "elf", "xml", "yaml", "toml",
-    "deployer", "bootstrapper", "watchdog", "launcher", "payload", "handler", "supervisor",
+    "megadaemon",
+    "megadaemon-core",
+    "md-coord",
+    "md-verify",
+    "termux",
+    "shizuku",
+    "exynos",
+    "android",
+    "samsung",
+    "bootloader",
+    "selinux",
+    "magisk",
+    "keystore",
+    "keymaster",
+    "keymint",
+    "vbmeta",
+    "dtbo",
+    "ndjson",
+    "jsonrpc",
+    "mcp",
+    "sha",
+    "sha256",
+    "blake3",
+    "uuid",
+    "base64",
+    "adb",
+    "fastboot",
+    "regex",
+    "openssl",
+    "sqlite",
+    "wal",
+    "shm",
+    "apk",
+    "aab",
+    "dex",
+    "smali",
+    "elf",
+    "xml",
+    "yaml",
+    "toml",
+    "deployer",
+    "bootstrapper",
+    "watchdog",
+    "launcher",
+    "payload",
+    "handler",
+    "supervisor",
 ];
 
 fn repo_root() -> PathBuf {
@@ -115,7 +158,12 @@ impl Lint {
                 }
             }
         }
-        Lint { es, en, vocab, del1 }
+        Lint {
+            es,
+            en,
+            vocab,
+            del1,
+        }
     }
 
     fn known(&self, w: &str) -> bool {
@@ -145,7 +193,12 @@ impl Lint {
                 }
                 // la letra extra sólo puede ser vocal: "uny"+"deployer" sí es una
                 // fusión, pero "des"+"crib" es un prefijo español normal.
-                if extra == 1 && !matches!(w.as_bytes()[c.len()], b'a' | b'e' | b'i' | b'o' | b'u' | b'y') {
+                if extra == 1
+                    && !matches!(
+                        w.as_bytes()[c.len()],
+                        b'a' | b'e' | b'i' | b'o' | b'u' | b'y'
+                    )
+                {
                     continue;
                 }
                 let suffix = &w[cut..];
@@ -157,11 +210,12 @@ impl Lint {
                 // "deployer" sin la 'e').  Sólo con conector+vocal y palabras
                 // largas: si no, cualquier palabra española terminada cerca de
                 // una inglesa ("dependa", "deducen") salta.
-                if extra == 1 && suffix.len() >= 6 && self.del1.contains(suffix) && !self.es.contains(suffix) {
-                    return Some((
-                        format!("{}{}", c, &w[c.len()..cut]),
-                        format!("{}~", suffix),
-                    ));
+                if extra == 1
+                    && suffix.len() >= 6
+                    && self.del1.contains(suffix)
+                    && !self.es.contains(suffix)
+                {
+                    return Some((format!("{}{}", c, &w[c.len()..cut]), format!("{}~", suffix)));
                 }
             }
         }
@@ -216,9 +270,7 @@ fn project_vocab(root: &Path) -> HashSet<String> {
                 // de un comentario entraría en el vocabulario y el detector se
                 // anularía a sí mismo (el artefacto "unydployer" se declararía
                 // "palabra conocida" por estar escrito en el comentario).
-                for id in code_part(&line)
-                    .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-                {
+                for id in code_part(&line).split(|c: char| !(c.is_alphanumeric() || c == '_')) {
                     let id = id.trim_end_matches('_');
                     if id.len() < 3 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
                         continue;
@@ -252,7 +304,7 @@ fn project_vocab(root: &Path) -> HashSet<String> {
 }
 
 /// (fichero, línea, texto) de los comentarios del código y del markdown.
-fn corpus(root: &Path) -> Vec<(String, usize, String)> {
+fn corpus(root: &Path, incluir_corpus: bool) -> Vec<(String, usize, String)> {
     let mut out = Vec::new();
     let mut stack = vec![root.join("rust-core/src")];
     while let Some(dir) = stack.pop() {
@@ -287,6 +339,17 @@ fn corpus(root: &Path) -> Vec<(String, usize, String)> {
         for e in entries.flatten() {
             let p = e.path();
             if p.is_dir() {
+                // MEASURED (2026-12-01): `docs/corpus/` is a GENERATED corpus
+                // (the literal transcripts of the agents' sessions).  It is a
+                // HISTORICAL RECORD: by definition it contains the CJK and the
+                // word fusions this lint looks for (they are the verbatim
+                // traces of the very incidents the lint was born from).
+                // Judging it is judging history: rewriting it would falsify
+                // the record and the next regeneration would bring it back.
+                // It stays out on purpose (like the MEDIDO->MEASURED sweep).
+                if !incluir_corpus && p.file_name().map(|n| n == "corpus").unwrap_or(false) {
+                    continue;
+                }
                 stack.push(p);
                 continue;
             }
@@ -400,7 +463,10 @@ fn cjk_fragment(line: &str) -> String {
         if is_cjk(chars[i]) {
             let a = i.saturating_sub(6);
             let b = (i + 7).min(chars.len());
-            return chars[a..b].iter().collect();
+            // MEASURED (2026-12-02): the key is trimmed too: the baseline file
+            // is read with `.trim()`, so a fragment that ENDS in a space could
+            // never be baselined (the finding was impossible to silence).
+            return chars[a..b].iter().collect::<String>().trim().to_string();
         }
     }
     String::new()
@@ -422,7 +488,14 @@ fn el_lint_detecta_el_artefacto_conocido() {
 fn el_lint_no_dispara_con_palabras_normales() {
     let root = repo_root();
     let lint = Lint::load(&root);
-    for w in ["determina", "aportas", "aplicables", "arreglada", "unified", "sandbox"] {
+    for w in [
+        "determina",
+        "aportas",
+        "aplicables",
+        "arreglada",
+        "unified",
+        "sandbox",
+    ] {
         assert!(
             lint.is_fusion(w, 1).is_none(),
             "falso positivo del lint: {:?} no es una fusión",
@@ -447,17 +520,26 @@ fn no_word_fusions_in_comments_and_docs() {
     let lint = Lint::load(&root);
     let dirty = dirty_files(&root);
     let base = baseline(&root);
-    let corpus = corpus(&root);
+    // MEASURED (2026-12-01): `docs/corpus/` is a GENERATED corpus (the
+    // literal transcripts of the agents' sessions): a HISTORICAL RECORD that,
+    // by definition, contains the CJK and the fusions this lint looks for (they
+    // are the verbatim traces of the very incidents the lint was born from).
+    // Judging it is judging history: rewriting it would falsify the record and
+    // the next regeneration would bring it back.  It stays OUT of the
+    // judgement, but it still COUNTS for the frequencies (a real word appears
+    // many times; an artifact appears once - and the corpus is a lot of text).
+    let para_contar = corpus(&root, true);
+    let para_juzgar = corpus(&root, false);
 
     let mut freq: HashMap<String, usize> = HashMap::new();
-    for (_, _, text) in &corpus {
+    for (_, _, text) in &para_contar {
         for (_, tok) in tokens(text) {
             *freq.entry(norm(&tok)).or_insert(0) += 1;
         }
     }
 
     let mut findings: Vec<(String, String)> = Vec::new();
-    for (path, line, text) in &corpus {
+    for (path, line, text) in &para_juzgar {
         if dirty.contains(path) {
             continue; // trabajo en vuelo de otro agente: no lo juzgamos
         }
@@ -465,12 +547,18 @@ fn no_word_fusions_in_comments_and_docs() {
             let frag = cjk_fragment(text);
             findings.push((
                 format!("{}:{}", path, frag),
-                format!("{}:{}: [R1] CJK pegado a ASCII: {}", path, line, text.trim()),
+                format!(
+                    "{}:{}: [R1] CJK pegado a ASCII: {}",
+                    path,
+                    line,
+                    text.trim()
+                ),
             ));
             continue;
         }
         for (col, tok) in tokens(text) {
-            if let Some((c, suffix)) = lint.is_fusion(&tok, freq.get(&norm(&tok)).copied().unwrap_or(0))
+            if let Some((c, suffix)) =
+                lint.is_fusion(&tok, freq.get(&norm(&tok)).copied().unwrap_or(0))
             {
                 findings.push((
                     format!("{}:{}", path, tok),

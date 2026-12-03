@@ -56,7 +56,7 @@ TASKS = [
      "+ reescribir el historial (commit 235c399)",
      "general", 1, None, "queued",
      "qué: docs/ROTACION-CREDENCIALES.md con el inventario y el procedimiento exacto. "
-     "MEDIDO: boolforge/megadaemon es público (private=false); las 4 keys entraron en "
+     "MEASURED: boolforge/megadaemon es público (private=false); las 4 keys entraron en "
      "235c399 (2026-11-21T12:40:23Z). Las credenciales VIVAS (mdaemon_sk_live_…) NO están "
      "en el repo (0 coincidencias por sha256 del valor completo) ⇒ esa rotación YA está hecha. "
      "Pendiente de hacer (lo hace el root, tiene /workspace/md-secrets): revocar+emitir las 4 keys "

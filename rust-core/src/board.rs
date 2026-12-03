@@ -69,7 +69,11 @@ pub const DEFAULT_RETRIES: u32 = 6;
 pub const DEFAULT_LEASE_SECS: i64 = 900;
 
 /// Fichero del tablón dentro del `state_dir`.
-pub const BOARD_FILE: &str = "board.sqlite";
+///
+/// MEASURED (2026-11-28, patrón 10): es la **única** base SQLite de la
+/// instancia: el tablón y las sesiones ACP comparten fichero (el nombre
+/// sale de `board_schema::DB_FILE`, una sola fuente de verdad).
+pub const BOARD_FILE: &str = crate::board_schema::DB_FILE;
 
 /// Copia de seguridad periódica del tablón.
 pub const SNAPSHOT_FILE: &str = "board.snapshot.sqlite";
@@ -121,7 +125,10 @@ impl TaskState {
 
     /// ¿Es un estado final?  (no se vuelve atrás)
     pub fn is_terminal(&self) -> bool {
-        matches!(self, TaskState::Done | TaskState::Failed | TaskState::Cancelled)
+        matches!(
+            self,
+            TaskState::Done | TaskState::Failed | TaskState::Cancelled
+        )
     }
 }
 
@@ -550,9 +557,11 @@ impl SqliteStore {
     fn tick(&mut self, now: i64) -> Result<i64, BoardError> {
         let stored: i64 = self
             .conn
-            .query_row("SELECT value FROM board_meta WHERE key='board_clock'", [], |r| {
-                r.get::<_, String>(0)
-            })
+            .query_row(
+                "SELECT value FROM board_meta WHERE key='board_clock'",
+                [],
+                |r| r.get::<_, String>(0),
+            )
             .ok()
             .and_then(|s| s.parse::<i64>().ok())
             .unwrap_or(0);
@@ -569,11 +578,30 @@ impl SqliteStore {
 
     /// Aplica la cadena de migraciones (lineal, transaccional, idempotente).
     pub fn migrate(&mut self) -> Result<(), BoardError> {
+        // MEASURED (2026-11-28, patrón 10): el esquema MEASURED se aplica si
+        // **falta** (es idempotente).  Se comprueba ANTES con una lectura
+        // (que no coge el bloqueo de escritura): si ya está, abrir el tablón
+        // no bloquea a nadie —importa: hay dos escritores concurrentes— y
+        // una base creada antes de este cambio también lo recibe.
+        let medido_ya_esta = crate::board_schema::tabla_existe(&self.conn, "sessions")
+            .unwrap_or(false)
+            && crate::board_schema::tabla_existe(&self.conn, "app_state").unwrap_or(false);
+        if !medido_ya_esta {
+            let tx = self
+                .conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)?;
+            crate::board_schema::aplicar(&tx).map_err(|e| {
+                BoardError::Io(format!("el esquema medido no se pudo aplicar: {}", e))
+            })?;
+            tx.commit()?;
+        }
         let current: i64 = self
             .conn
-            .query_row("SELECT value FROM board_meta WHERE key='schema_version'", [], |r| {
-                r.get::<_, String>(0)
-            })
+            .query_row(
+                "SELECT value FROM board_meta WHERE key='schema_version'",
+                [],
+                |r| r.get::<_, String>(0),
+            )
             .ok()
             .and_then(|s| s.parse::<i64>().ok())
             .unwrap_or(0);
@@ -722,7 +750,10 @@ impl BoardStore for SqliteStore {
 
     fn get_task(&self, id: &str) -> Result<Option<Task>, BoardError> {
         let sql = format!("SELECT {} FROM tasks WHERE id=?1", TASK_COLS);
-        let t = self.conn.query_row(&sql, params![id], row_to_task).optional()?;
+        let t = self
+            .conn
+            .query_row(&sql, params![id], row_to_task)
+            .optional()?;
         Ok(t)
     }
 
@@ -852,7 +883,12 @@ impl BoardStore for SqliteStore {
             tx.execute(
                 "INSERT INTO task_events (ts, task_id, kind, actor, payload) \
                  VALUES (?1,?2,'claim',?3,?4)",
-                params![now, id, owner, json!({"lease_secs": lease_secs}).to_string()],
+                params![
+                    now,
+                    id,
+                    owner,
+                    json!({"lease_secs": lease_secs}).to_string()
+                ],
             )?;
             tx.commit()?;
             Ok(())
@@ -1105,7 +1141,9 @@ impl BoardStore for SqliteStore {
     fn stats(&self, now: i64) -> Result<BoardStats, BoardError> {
         let mut by_state: BTreeMap<String, i64> = BTreeMap::new();
         {
-            let mut st = self.conn.prepare("SELECT state, COUNT(*) FROM tasks GROUP BY state")?;
+            let mut st = self
+                .conn
+                .prepare("SELECT state, COUNT(*) FROM tasks GROUP BY state")?;
             let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
             for r in rows {
                 let (s, n) = r?;
@@ -1245,7 +1283,11 @@ impl BoardStore for LocalQueue {
             })
             .cloned()
             .collect();
-        v.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.created_at.cmp(&b.created_at)));
+        v.sort_by(|a, b| {
+            b.priority
+                .cmp(&a.priority)
+                .then(a.created_at.cmp(&b.created_at))
+        });
         if filter.limit > 0 {
             v.truncate(filter.limit);
         }
@@ -1270,12 +1312,18 @@ impl BoardStore for LocalQueue {
     ) -> Result<Task, BoardError> {
         let t = self.tasks.get(id).cloned().ok_or(BoardError::NotFound)?;
         if t.state.is_terminal() {
-            return Err(BoardError::Conflict(format!("la tarea {} está terminal", id)));
+            return Err(BoardError::Conflict(format!(
+                "la tarea {} está terminal",
+                id
+            )));
         }
         let expired = t.lease_expires_at <= now;
         let mine = t.owner.as_deref() == Some(owner);
         if !mine && !(t.state == TaskState::Queued || expired) {
-            return Err(BoardError::Conflict(format!("la tarea {} ya la tiene {:?}", id, t.owner)));
+            return Err(BoardError::Conflict(format!(
+                "la tarea {} ya la tiene {:?}",
+                id, t.owner
+            )));
         }
         let mut t = t;
         if !can_transition(t.state, TaskState::Claimed) {
@@ -1294,7 +1342,10 @@ impl BoardStore for LocalQueue {
     fn start(&mut self, id: &str, owner: &str, now: i64) -> Result<Task, BoardError> {
         let mut t = self.tasks.get(id).cloned().ok_or(BoardError::NotFound)?;
         if t.owner.as_deref() != Some(owner) {
-            return Err(BoardError::Conflict(format!("{} no la tiene {}", id, owner)));
+            return Err(BoardError::Conflict(format!(
+                "{} no la tiene {}",
+                id, owner
+            )));
         }
         if !can_transition(t.state, TaskState::Running) {
             return Err(BoardError::Conflict("transición ilegal".into()));
@@ -1315,7 +1366,10 @@ impl BoardStore for LocalQueue {
     ) -> Result<(), BoardError> {
         let mut t = self.tasks.get(id).cloned().ok_or(BoardError::NotFound)?;
         if t.owner.as_deref() != Some(owner) {
-            return Err(BoardError::Conflict(format!("{} no la tiene {}", id, owner)));
+            return Err(BoardError::Conflict(format!(
+                "{} no la tiene {}",
+                id, owner
+            )));
         }
         t.lease_expires_at = now + lease_secs.max(1);
         t.updated_at = now;
@@ -1407,7 +1461,11 @@ impl BoardStore for LocalQueue {
             .cloned()
             .collect();
         let _ = now;
-        v.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.created_at.cmp(&b.created_at)));
+        v.sort_by(|a, b| {
+            b.priority
+                .cmp(&a.priority)
+                .then(a.created_at.cmp(&b.created_at))
+        });
         v.truncate(limit);
         Ok(v)
     }
@@ -1461,7 +1519,8 @@ pub fn migrate_legacy_sqlite(
     if !legacy_path.exists() {
         return Ok(rep);
     }
-    let legacy = Connection::open_with_flags(legacy_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let legacy =
+        Connection::open_with_flags(legacy_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let has_tasks: bool = legacy
         .query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'",
@@ -1536,7 +1595,8 @@ pub fn migrate_legacy_mesh(
     let tasks = match mesh.get("tasks").and_then(|v| v.as_array()) {
         Some(a) => a,
         None => {
-            rep.warnings.push("mesh_board.json sin array 'tasks'".into());
+            rep.warnings
+                .push("mesh_board.json sin array 'tasks'".into());
             return Ok(rep);
         }
     };
@@ -1550,7 +1610,11 @@ pub fn migrate_legacy_mesh(
             rep.skipped += 1;
             continue;
         }
-        let mut task = Task::new(id, "mesh", t.get("title").and_then(|v| v.as_str()).unwrap_or(""));
+        let mut task = Task::new(
+            id,
+            "mesh",
+            t.get("title").and_then(|v| v.as_str()).unwrap_or(""),
+        );
         task.capability = t
             .get("capability")
             .and_then(|v| v.as_str())
@@ -1558,7 +1622,11 @@ pub fn migrate_legacy_mesh(
             .to_string();
         task.priority = t.get("priority").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
         task.payload = t.get("payload").cloned().unwrap_or(Value::Null);
-        task.state = TaskState::parse(t.get("state").and_then(|v| v.as_str()).unwrap_or("published"));
+        task.state = TaskState::parse(
+            t.get("state")
+                .and_then(|v| v.as_str())
+                .unwrap_or("published"),
+        );
         task.created_at = t
             .get("created_at")
             .and_then(|v| v.as_str())
@@ -1583,7 +1651,8 @@ pub fn migrate_legacy_scheduler(
     let items = match queue.get("tasks").and_then(|v| v.as_array()) {
         Some(a) => a,
         None => {
-            rep.warnings.push("task_queue.json sin array 'tasks'".into());
+            rep.warnings
+                .push("task_queue.json sin array 'tasks'".into());
             return Ok(rep);
         }
     };
@@ -1597,8 +1666,16 @@ pub fn migrate_legacy_scheduler(
             rep.skipped += 1;
             continue;
         }
-        let mut task = Task::new(id, t.get("kind").and_then(|v| v.as_str()).unwrap_or("task"), "");
-        task.title = t.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let mut task = Task::new(
+            id,
+            t.get("kind").and_then(|v| v.as_str()).unwrap_or("task"),
+            "",
+        );
+        task.title = t
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         task.priority = t.get("priority").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
         task.payload = t.get("payload").cloned().unwrap_or(Value::Null);
         task.state = TaskState::parse(t.get("state").and_then(|v| v.as_str()).unwrap_or("pending"));
@@ -1741,6 +1818,101 @@ mod tests {
         SqliteStore::open(&tmp_path(name)).expect("abrir tablón")
     }
 
+    /// MEASURED (2026-11-28, patrón 10): el tablón **usa** el esquema medido.
+    ///
+    /// La migración del tablón aplica el DDL literal del RE §4.1 (las 10
+    /// tablas de `board_schema`), así que el esquema medido no es un módulo
+    /// muerto: es el esquema real de la base de la instancia.
+    #[test]
+    fn el_tablon_aplica_el_esquema_medido() {
+        let s = store("esquema-medido");
+        // Las 10 tablas medidas están.
+        let n: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN
+                 ('sessions','messages','message_nodes','subagent_heads','tool_call_state',
+                  'prompt_history','rendered_commits','live_row_times','session_window_tools',
+                  'app_state')",
+                [],
+                |r| r.get(0),
+            )
+            .expect("cuenta");
+        assert_eq!(n, 10, "las 10 tablas medidas: {}", n);
+        // Y el esquema medido **verifica** (sin desviaciones).
+        let desv = crate::board_schema::desviaciones(&s.conn).expect("desviaciones");
+        assert!(
+            desv.is_empty(),
+            "el esquema medido no debe desviarse: {:?}",
+            desv
+        );
+        crate::board_schema::verificar_esquema(&s.conn).expect("el esquema medido verifica");
+    }
+
+    /// MEASURED (2026-11-28, patrón 10): una base **anterior** (creada antes de
+    /// este cambio, con la versión del tablón ya puesta) también recibe el
+    /// esquema medido: la migración del tablón no se salta ese paso.
+    #[test]
+    fn una_base_antigua_tambien_recibe_el_esquema_medido() {
+        let ruta = tmp_path("base-antigua");
+        {
+            // Una base con el esquema del tablón y la versión YA puesta
+            // (como la de una instalación anterior).
+            let conn = rusqlite::Connection::open(&ruta).expect("abre");
+            conn.execute_batch(
+                "CREATE TABLE board_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                 INSERT INTO board_meta(key,value) VALUES('schema_version','1');",
+            )
+            .expect("crea el esquema antiguo");
+        }
+        // Al abrirla, el tablón aplica el esquema medido.
+        let s = SqliteStore::open(&ruta).expect("abre el tablón");
+        let n: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN
+                 ('sessions','messages','app_state')",
+                [],
+                |r| r.get(0),
+            )
+            .expect("cuenta");
+        assert_eq!(
+            n, 3,
+            "las tablas medidas llegan también a las bases antiguas: {}",
+            n
+        );
+    }
+
+    /// MEASURED (2026-11-28, patrón 10): el tablón y las sesiones comparten
+    /// la **misma** base (una base SQLite por instancia).
+    #[test]
+    fn el_tablon_y_las_sesiones_comparten_la_misma_base() {
+        let ruta = tmp_path("base-compartida");
+        {
+            let mut s = SqliteStore::open(&ruta).expect("abrir tablón");
+            let t = Task::new("t-1", "build", "compilar");
+            s.put_task(&t).unwrap();
+        }
+        // El store de sesiones abre **el mismo** fichero.
+        let store = crate::acp_sesion_store::AcpSesionStore::open(&ruta).expect("abre sesiones");
+        let sesion = crate::acp_sesion_store::SesionAcp::nueva("ses-1", "/tmp/proyecto");
+        store.guardar_sesion(&sesion).expect("guarda la sesion");
+        // Y la fila está en la tabla MEDIDA `sessions` de la MISMA base.
+        let n: i64 = store
+            .conexion()
+            .query_row("SELECT COUNT(*) FROM sessions WHERE id='ses-1'", [], |r| {
+                r.get(0)
+            })
+            .expect("cuenta");
+        assert_eq!(n, 1, "la sesion vive en la tabla medida `sessions`");
+        // Y el tablón sigue ahí (no se han pisado).
+        let tareas: i64 = rusqlite::Connection::open(&ruta)
+            .expect("reabre")
+            .query_row("SELECT COUNT(*) FROM tasks", [], |r| r.get(0))
+            .expect("cuenta");
+        assert_eq!(tareas, 1, "las tareas del tablón siguen en su tabla");
+    }
+
     #[test]
     fn la_transicion_ilegal_se_rechaza() {
         assert!(can_transition(TaskState::Queued, TaskState::Claimed));
@@ -1828,10 +2000,21 @@ mod tests {
         s.set_deps("b", &["a".to_string()]).unwrap();
         assert_eq!(s.unmet_deps("b").unwrap(), vec!["a".to_string()]);
         let ready = s.ready_tasks(clock.now(), 10).unwrap();
-        assert!(ready.iter().all(|t| t.id != "b"), "b no puede estar lista: {:?}", ready);
+        assert!(
+            ready.iter().all(|t| t.id != "b"),
+            "b no puede estar lista: {:?}",
+            ready
+        );
         s.claim("a", "agente-a", 60, clock.now()).unwrap();
-        s.report("a", "agente-a", &Outcome::Done { result: Value::Null }, clock.now())
-            .unwrap();
+        s.report(
+            "a",
+            "agente-a",
+            &Outcome::Done {
+                result: Value::Null,
+            },
+            clock.now(),
+        )
+        .unwrap();
         assert!(s.unmet_deps("b").unwrap().is_empty());
         let ready = s.ready_tasks(clock.now(), 10).unwrap();
         assert!(ready.iter().any(|t| t.id == "b"));
@@ -1908,7 +2091,8 @@ mod tests {
         {
             let mut s = SqliteStore::open(&path).unwrap();
             for i in 0..20 {
-                s.put_task(&Task::new(&format!("t-{}", i), "build", "x")).unwrap();
+                s.put_task(&Task::new(&format!("t-{}", i), "build", "x"))
+                    .unwrap();
             }
         }
         let mut handles = Vec::new();
@@ -1920,7 +2104,9 @@ mod tests {
                 let mut ok = 0;
                 for i in 0..20 {
                     let id = format!("t-{}", i);
-                    if s.claim(&id, &format!("agente-{}", h), 60, clock.now()).is_ok() {
+                    if s.claim(&id, &format!("agente-{}", h), 60, clock.now())
+                        .is_ok()
+                    {
                         ok += 1;
                     }
                 }

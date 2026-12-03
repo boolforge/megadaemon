@@ -5,11 +5,10 @@
 //! Rizin 0.9.1, Frida DBI, Exynos 2100 NPU/CV, Memory Freezer, and 9-Project Unifier.
 
 use crate::{
-    api_key,
-    bindiff, binwalk_die, cfg_lifter, cirx_rtl, crypto_scan, deobfuscate, disasm, entropy,
-    freezer, frida_dbi, hw_mapper, kaitai_imhex, npu_bridge, npu_cv, pattern, pointers, providers,
-    rea_assistant, rom_locator, seere_v11, shm, snapshot, tile_vram, unifier, power_policy,
-    accelerator_policy, npu_nnapi, mcp_server, peers, sync, sync_web,
+    accelerator_policy, api_key, bindiff, binwalk_die, cfg_lifter, cirx_rtl, crypto_scan,
+    deobfuscate, disasm, entropy, freezer, frida_dbi, hw_mapper, kaitai_imhex, mcp_server,
+    npu_bridge, npu_cv, npu_nnapi, pattern, peers, pointers, power_policy, providers,
+    rea_assistant, rom_locator, seere_v11, shm, snapshot, sync, sync_web, tile_vram, unifier,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -39,7 +38,7 @@ const SCUMMVM_TOOLS_DIR: &str = "/data/user/0/com.agy/files/scummvm/tools/re_pip
 /// Aquí **delega**: una sola fuente de verdad.
 pub fn state_dir() -> String {
     // UNA sola fuente de verdad: `state_dir::state_dir()` ya aísla por
-    // hilo en los tests (MEDIDO 2026-11-25: `devlog` escribía en la ruta
+    // hilo en los tests (MEASURED 2026-11-25: `devlog` escribía en la ruta
     // del móvil y en el CI no era escribible).
     crate::state_dir::state_dir()
 }
@@ -186,7 +185,9 @@ fn auth_ok(headers: &str) -> bool {
 fn host_is_loopback(headers: &str) -> bool {
     for line in headers.lines() {
         let low = line.to_ascii_lowercase();
-        let Some(rest) = low.strip_prefix("host:") else { continue };
+        let Some(rest) = low.strip_prefix("host:") else {
+            continue;
+        };
         let mut h = rest.trim();
         if let Some(inner) = h.strip_prefix('[') {
             h = inner.split(']').next().unwrap_or("").trim();
@@ -265,17 +266,25 @@ fn requires_auth(path: &str, _method: &str, local_browser: bool) -> bool {
     // estilos.  Los DATOS de la v2 (`/api/v2/*`) siguen protegidos.
     // v15 (W1): la página, su CSS y `/channel.json` (público, payload
     // mínimo: URLs del canal + ts; ni credenciales ni IP ni pids).
-    if path == "/" || path == "/index.html" || path == "/v2" || path == "/ui"
-        || path == "/legacy" || path == "/v1"
+    if path == "/"
+        || path == "/index.html"
+        || path == "/v2"
+        || path == "/ui"
+        || path == "/legacy"
+        || path == "/v1"
         || path == "/webui_v2.css"
-        || path == "/agy" || path == "/antigravity"
+        || path == "/agy"
+        || path == "/antigravity"
         || path == "/channel.json"
     {
         return false;
     }
     // Los endpoints de monitorización son de SÓLO LECTURA: no exigen el
     // token de sesión local (el control de acceso remoto es la API key).
-    if matches!(path, "/health" | "/api/health" | "/metrics" | "/api/metrics") {
+    if matches!(
+        path,
+        "/health" | "/api/health" | "/metrics" | "/api/metrics"
+    ) {
         return false;
     }
     // v14 (UI-16 · CRÍTICA): el intercambio API key → token de sesión NO puede
@@ -348,7 +357,7 @@ pub fn channel_public_payload(v: &Value) -> Value {
 /// Plantilla del cockpit **V2** (la buena): nodos, tablero, RE, reparto,
 /// enjambre, logs y configuracion.
 ///
-/// MEDIDO (2026-11-23, queja del usuario): el movil servia la V1
+/// MEASURED (2026-11-23, queja del usuario): el movil servia la V1
 /// (`cockpit_template.html`), que tiene 7 vistas y **no tiene ni nodos ni
 /// logs ni configuracion** => "la web UI es lo peor del proyecto".  La V2
 /// tiene 12 vistas y es la que hay que servir.
@@ -362,7 +371,11 @@ pub fn resolve_template_v2() -> Option<String> {
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            cands.push(dir.join("../../web/cockpit_v2.html").to_string_lossy().into());
+            cands.push(
+                dir.join("../../web/cockpit_v2.html")
+                    .to_string_lossy()
+                    .into(),
+            );
             cands.push(dir.join("../web/cockpit_v2.html").to_string_lossy().into());
             cands.push(dir.join("web/cockpit_v2.html").to_string_lossy().into());
         }
@@ -386,7 +399,7 @@ pub const EMBEDDED_V2_HTML: &str = include_str!("../../web/cockpit_v2.html");
 
 /// Plantilla HTML embebida del cockpit **de Antigravity** (`/agy`).
 ///
-/// MEDIDO (2026-11-27): el fichero `web/cockpit_antigravity.html` EXISTÍA en
+/// MEASURED (2026-11-27): el fichero `web/cockpit_antigravity.html` EXISTÍA en
 /// el repo pero **no lo servía nadie** (`cockpit_server.rs` sólo embebía
 /// `cockpit_template.html`, `cockpit_v2.html` y `webui_v2.css`) ⇒ era una
 /// página muerta.  Ahora tiene ruta propia y es la UI de verdad para el
@@ -397,12 +410,14 @@ pub const EMBEDDED_ANTIGRAVITY_HTML: &str = include_str!("../../web/cockpit_anti
 /// Ruta del template de la UI de Antigravity en disco (para poder actualizarla
 /// sin recompilar, como se hace con la V2).
 pub fn antigravity_html_path(base: &str) -> PathBuf {
-    PathBuf::from(base).join("web").join("cockpit_antigravity.html")
+    PathBuf::from(base)
+        .join("web")
+        .join("cockpit_antigravity.html")
 }
 
 /// Ruta del template de la UI LEGACY (v1), que se sirve en `/legacy`.
 ///
-/// MEDIDO (2026-11-23): se conserva porque tiene vistas que la V2 aun no
+/// MEASURED (2026-11-23): se conserva porque tiene vistas que la V2 aun no
 /// tiene (inspect, npu, swarm, vram) y la pagina de chat del agente.
 pub fn resolve_template() -> Option<String> {
     let mut cands: Vec<String> = Vec::new();
@@ -411,9 +426,21 @@ pub fn resolve_template() -> Option<String> {
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            cands.push(dir.join("../../web/cockpit_template.html").to_string_lossy().into());
-            cands.push(dir.join("../web/cockpit_template.html").to_string_lossy().into());
-            cands.push(dir.join("web/cockpit_template.html").to_string_lossy().into());
+            cands.push(
+                dir.join("../../web/cockpit_template.html")
+                    .to_string_lossy()
+                    .into(),
+            );
+            cands.push(
+                dir.join("../web/cockpit_template.html")
+                    .to_string_lossy()
+                    .into(),
+            );
+            cands.push(
+                dir.join("web/cockpit_template.html")
+                    .to_string_lossy()
+                    .into(),
+            );
         }
     }
     cands.push("web/cockpit_template.html".to_string());
@@ -469,11 +496,172 @@ fn with_query(path: &str, query: &str) -> String {
     }
 }
 
+/// EL PLANO DE CONTROL DEL MÓVIL por HTTP (el MISMO manejador para GET y
+/// POST).
+///
+/// MEASURED (2026-12-01): estas cinco rutas estaban **sólo** en el router GET
+/// ⇒ un POST caía en el `404` final del router POST y el plano de control
+/// era inusable desde el navegador (que es justo lo que pidió el jefe:
+/// *"que todo esto se pueda hacer por web ui"*).  El MCP sí funcionaba
+/// (llama a las funciones de Rust), por eso el fallo no se veía desde el
+/// banco: era la **Web UI** la que estaba rota.
+///
+/// * `GET  /api/reparar`        → diagnóstico del entorno.
+/// * `POST /api/reparar`        → `{"reparar": true}` lo arregla.
+/// * `POST /api/autorreparar`   → `{"accion": "diagnostico|restaurar|estado"}`.
+/// * `GET  /api/mantenimiento` → el parte consolidado (no toca el disco).
+/// * `POST /api/mantenimiento` → `{"accion": "<accion>"}` (las 10 de
+///   `crate::mantenimiento::ACCIONES`).
+/// * `GET  /api/credenciales`  → el estado de Drive y GitHub (nunca el
+///   secreto: sólo su sha16).
+/// * `POST /api/credenciales`  → `{"accion": "drive_autorizar" |
+///   "drive_codigo" | "github" | "verificar", ...}`.
+/// * `GET  /api/rescate`        → el estado del rescate y su log.
+/// * `POST /api/rescate`        → lo lanza.
+fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
+    let cuerpo: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
+    match path {
+        // El daemon repara SU PROPIO entorno.  GET = solo diagnostica;
+        // POST {"reparar": true} = diagnostica y arregla.
+        // Es idempotente y cada eslabon dice que/toque/bloquea.
+        // MEASURED (2026-11-28): se anade {"accion": "restaurar"}
+        // (el proceso COMPLETO de tools/restaurar-movil.sh, con
+        // presupuesto) y {"accion": "estado"}.
+        "/api/reparar" => {
+            let accion = cuerpo
+                .get("accion")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            match accion.as_str() {
+                "restaurar" | "restore" | "estado" | "state" => {
+                    crate::autorreparacion::tool_dispatch(&cuerpo)
+                }
+                _ => {
+                    let reparar = method == "POST"
+                        && cuerpo
+                            .get("reparar")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false);
+                    if reparar {
+                        crate::reparar_entorno::reparar_ahora().a_json()
+                    } else {
+                        crate::reparar_entorno::diagnosticar().a_json()
+                    }
+                }
+            }
+        }
+        // AUTORREPARACION: el daemon se arregla SOLO (los sintomas
+        // MEASURED del movil).  POST {"accion": "diagnostico" |
+        // "restaurar" | "estado", "fuerza": bool}.
+        "/api/autorreparar" => crate::autorreparacion::tool_dispatch(&cuerpo),
+        // PLANO DE CONTROL DEL MÓVIL por web (directiva del jefe,
+        // 2026-11-30): actualizar, verificar, reparar, restaurar y
+        // recuperar el sistema **desde el navegador**.
+        // MEASURED: la ruta `/api/reparar` y `/api/autorreparar` siguen
+        // vivas (NO se quita ninguna capacidad); esto es el plano
+        // nuevo, que además cubre actualizar/restaurar/recuperar.
+        "/api/mantenimiento" => {
+            if method == "GET" {
+                // MEASURED (2026-11-30): el dispatcher trabaja con la
+                // configuración de los frontalitos del instalador
+                // (`prefijo`, `puerto`, `state_dir`), no con la del
+                // supervisor (`prefix`, `port`, `log`).
+                crate::mantenimiento::estado(&crate::movil::instalador::Config::del_entorno())
+            } else {
+                crate::mantenimiento::dispatch(&cuerpo)
+            }
+        }
+        // LAS CREDENCIALES DEL NODO, desde el navegador (petición del
+        // jefe, 2026-12-01): "que todo esto se pueda hacer por web ui…
+        // configurar por web el Google Drive, el GitHub".
+        //
+        // MEASURED: antes había que ir al móvil, pegar un `code` en una
+        // ventana de sh y escribir un PAT a mano.
+        "/api/credenciales" => {
+            let accion = cuerpo
+                .get("accion")
+                .and_then(|v| v.as_str())
+                .unwrap_or("estado")
+                .to_string();
+            match accion.as_str() {
+                "drive_autorizar" | "autorizar" => {
+                    // MEASURED (2026-12-01): el `redirect_uri` tiene que
+                    // coincidir EXACTAMENTE con uno autorizado en la consola
+                    // de Google Cloud ⇒ la UI puede elegir el suyo.
+                    let ru = cuerpo
+                        .get("redirect_uri")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    crate::credenciales::drive_autorizar(&ru)
+                }
+                "drive_codigo" | "codigo" => {
+                    let codigo = cuerpo.get("codigo").and_then(|v| v.as_str()).unwrap_or("");
+                    crate::credenciales::drive_codigo(codigo)
+                }
+                "github" | "github_token" => {
+                    let tok = cuerpo.get("token").and_then(|v| v.as_str()).unwrap_or("");
+                    crate::credenciales::github_token(tok)
+                }
+                // MEASURED (2026-12-01): el jefe tiene la credencial de Google en
+                // un `application_default_credentials.json` y quiere pegarla
+                // (o subirla) desde la web: hasta ahora sólo se podía
+                // renewing el flujo del navegador.
+                "importar" | "import" => {
+                    let contenido = cuerpo
+                        .get("contenido")
+                        .or_else(|| cuerpo.get("json"))
+                        .or_else(|| cuerpo.get("token"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    crate::credenciales::importar(contenido)
+                }
+                // MEASURED (2026-12-01): el estado NO pregunta a Google ni a
+                // GitHub (el móvil va con load1=21 y la red justa): la
+                // comprobación real es una ACCIÓN aparte.
+                "verificar" | "check" => crate::credenciales::verificar(),
+                "estado" | "state" => crate::credenciales::estado(),
+                // MEASURED (2026-12-01): una acción DESCONOCIDA se respondía
+                // con el estado, sin decir nada ⇒ la UI no podía distinguir
+                // "no sé qué es esto" de "no hay credenciales" y el jefe veía
+                // un «falló» sin más.  Ahora se dice (y de paso se avisa de
+                // que el daemon es viejo, que es lo que pasa en el móvil
+                // mientras no se reinstale el binario nuevo).
+                _ => json!({
+                    "ok": false,
+                    "error": "accion_desconocida",
+                    "motivo": format!(
+                        "the action «{accion}» does not exist in this MegaDaemon \
+                         (old build? reinstall the binary: md-rescate.sh)"
+                    ),
+                }),
+            }
+        }
+        // El RESCATE desde el navegador: GET -> el estado de la última
+        // pasada (con las últimas líneas del log, para verlo EN VIVO);
+        // POST -> lo lanza.
+        //
+        // MEASURED: el portón es shell por naturaleza (es lo PRIMERO que
+        // corre en un móvil averiado); aquí no se reimplementa, se invoca
+        // y se lee su salida.
+        "/api/rescate" => {
+            if method == "POST" {
+                crate::rescate::lanzar()
+            } else {
+                let n = cuerpo.get("lineas").and_then(|v| v.as_u64()).unwrap_or(200) as usize;
+                crate::rescate::estado(n)
+            }
+        }
+        _ => json!({"ok": false, "error": "unknown route of the control plane"}),
+    }
+}
+
 /// Puertos realmente enlazados (los alias son best-effort).
 static OPEN_PORTS: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
 /// Puertos alias recuperados DESPUÉS del arranque (ver `spawn_alias_recovery`).
 ///
-/// BUG MEDIDO (2026-11-23, movil): tras un reinicio del daemon, el proceso
+/// BUG MEASURED (2026-11-23, movil): tras un reinicio del daemon, el proceso
 /// anterior todavía tenía los puertos alias abiertos => el `bind` fallaba
 /// ("Address already in use") => los alias NUNCA se reintentaban y la Web UI
 /// quedaba muerta hasta el siguiente reinicio.  Con este registro, los alias
@@ -509,13 +697,13 @@ pub fn local_ips() -> Vec<String> {
 /// escucha, qué puertos están vivos, qué plantilla se sirve, si el token
 /// está materializado y qué URLs exactas hay que abrir.
 pub fn web_diagnostics() -> Value {
-    // MEDIDO (2026-11-23): el movil servia la V1 (7 vistas, sin nodos ni
+    // MEASURED (2026-11-23): el movil servia la V1 (7 vistas, sin nodos ni
     // logs ni configuracion).  Ahora se sirve la V2 (12 vistas) y la V1
     // queda en `/legacy`.  El health lo dice explicitamente.
     // El diagnostico debe decir lo que se SIRVE de verdad, no lo que existe
     // en disco.  El orden real de resolucion es:
     //   1) V2 en disco  2) V2 embebida  3) V1 en disco  4) V1 embebida
-    // MEDIDO (2026-11-23): el diagnostico decia "file:v1" en el movil mien-
+    // MEASURED (2026-11-23): el diagnostico decia "file:v1" en el movil mien-
     // tras se estaba sirviendo la V2 embebida => mentia.
     let (template_source, template_path, template_bytes) = if let Some(p) = resolve_template_v2() {
         let b = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
@@ -682,7 +870,10 @@ fn ensure_live_shm(platform: &str) {
     buf[24..26].copy_from_slice(&24u16.to_le_bytes());
     buf[26..28].copy_from_slice(&1u16.to_le_bytes());
 
-    let tag = format!("MEGADAEMON ZENITH 13.0 // {} // LIVE SHM\0", platform.to_uppercase());
+    let tag = format!(
+        "MEGADAEMON ZENITH 13.0 // {} // LIVE SHM\0",
+        platform.to_uppercase()
+    );
     let tag_b = tag.as_bytes();
     buf[32..32 + tag_b.len()].copy_from_slice(tag_b);
 
@@ -765,7 +956,7 @@ fn parse_query_params(query: &str) -> HashMap<String, String> {
 
 /// ¿Está vivo el LLM local (llama-server)?
 ///
-/// MEDIDO (2026-11-27): miraba **8080**, que es el puerto del ALIAS del
+/// MEASURED (2026-11-27): miraba **8080**, que es el puerto del ALIAS del
 /// cockpit (no el del LLM local) ⇒ el indicador decía "caído" aunque el
 /// llama-server estuviese vivo en su puerto.  Ahora usa el endpoint real
 /// (`SEERE_LLM`, por defecto 127.0.0.1:8081).
@@ -797,7 +988,7 @@ fn estado_llm_local() -> Value {
 
 /// Los 3 niveles de error del jefe, resumidos en **una línea legible**.
 ///
-/// MEDIDO (2026-11-27, captura del móvil): el error llegaba como un bloque
+/// MEASURED (2026-11-27, captura del móvil): el error llegaba como un bloque
 /// de texto de 15 líneas con TODO mezclado ("ERR_LLM_UNREACHABLE: ...
 /// [Fallback offline activo — errores cloud: minimax-m3.1-flash: cuota en
 /// pausa | minimax-m3: cuota en pausa | ... | pollinations-free: HTTP 413
@@ -818,9 +1009,9 @@ pub fn antigravity_linea_estado() -> (String, Value) {
         "que": "LLM local (llama-server)",
         "direccion": llm["direccion"],
         "detalle": if llm["vivo"].as_bool().unwrap_or(false) {
-            "responde".to_string()
+            "it answers".to_string()
         } else {
-            "no responde (el supervisor deberia levantarlo)".to_string()
+            "it does not answer (the supervisor should bring it up)".to_string()
         },
     });
 
@@ -828,25 +1019,47 @@ pub fn antigravity_linea_estado() -> (String, Value) {
     let estados = crate::quota_guard::estado(None);
     let mut en_pausa: Vec<String> = Vec::new();
     let mut vuelve_en: Option<i64> = None;
+    // MEASURED (2026-11-28, móvil): el jefe veía "5 proveedor(es) en pausa
+    // por cuota" sin saber POR QUÉ ni HASTA CUÁNDO.  El motivo ya se
+    // guardaba (`Estado.detalle`): aquí se enseña, uno por proveedor.
+    let mut por_proveedor: Vec<Value> = Vec::new();
+    let mut motivos: Vec<String> = Vec::new();
     for e in &estados {
         if e.nivel == crate::quota_guard::Nivel::Pausa {
             en_pausa.push(e.provider.clone());
-            if let Some(s) = crate::quota_guard::segundos_hasta_reset(&e.provider) {
+            let s = crate::quota_guard::segundos_hasta_reset(&e.provider);
+            if let Some(s) = s {
                 vuelve_en = Some(match vuelve_en {
                     Some(v) => v.min(s),
                     None => s,
                 });
             }
+            let det = crate::quota_guard::detalle_pausa(&e.provider);
+            if let Some(d) = &det {
+                motivos.push(format!("{} ({})", e.provider, d));
+            }
+            por_proveedor.push(json!({
+                "proveedor": e.provider.clone(),
+                "detalle": det,
+                "vuelve_en_s": s,
+            }));
         }
     }
     let cuota = json!({
         "ok": en_pausa.is_empty(),
         "en_pausa": en_pausa,
         "vuelve_en_s": vuelve_en,
+        "por_proveedor": por_proveedor,
         "detalle": if en_pausa.is_empty() {
-            "sin proveedores quemados".to_string()
+            "none of the providers is burned out".to_string()
+        } else if motivos.is_empty() {
+            format!("{} provider(s) paused by quota", en_pausa.len())
         } else {
-            format!("{} proveedor(es) en pausa por cuota", en_pausa.len())
+            format!(
+                "{} provider(s) paused by quota: {}",
+                en_pausa.len(),
+                motivos.join("; ")
+            )
         },
     });
 
@@ -858,7 +1071,7 @@ pub fn antigravity_linea_estado() -> (String, Value) {
         "presupuesto": presupuesto,
         "limite": limite,
         "proveedor": crate::providers::PROMPT_LIMITE_ESTRICTO_PROVEEDOR,
-        "detalle": format!("{} de {} caracteres (limite del {})", presupuesto, limite,
+        "detalle": format!("{} of {} characters (limit of {})", presupuesto, limite,
                            crate::providers::PROMPT_LIMITE_ESTRICTO_PROVEEDOR),
     });
 
@@ -866,16 +1079,19 @@ pub fn antigravity_linea_estado() -> (String, Value) {
     let l1 = if llm["vivo"].as_bool().unwrap_or(false) {
         "LLM local OK".to_string()
     } else {
-        format!("LLM local CAIDO ({})", llm["direccion"].as_str().unwrap_or("?"))
+        format!(
+            "LOCAL LLM DOWN ({})",
+            llm["direccion"].as_str().unwrap_or("?")
+        )
     };
     let l2 = if en_pausa.is_empty() {
         "cuota OK".to_string()
     } else {
         format!(
-            "cuota: {} en pausa{}",
+            "quota: {} paused{}",
             en_pausa.len(),
             match vuelve_en {
-                Some(s) if s > 0 => format!(" (vuelve en {} min)", s / 60),
+                Some(s) if s > 0 => format!(" (back in {} min)", s / 60),
                 _ => String::new(),
             }
         )
@@ -924,7 +1140,7 @@ fn send_http_response(stream: &mut TcpStream, status: u16, content_type: &str, b
 
 /// Razón textual de un código de estado.
 ///
-/// MEDIDO (2026-11-26): el shim devuelve **verbatim** las respuestas de
+/// MEASURED (2026-11-26): el shim devuelve **verbatim** las respuestas de
 /// Google (401, 403, 429, 500...), y antes todo lo que no fuera
 /// {200, 400, 403, 404, 413} salía como "Internal Server Error": el código
 /// era correcto pero la razón mentía.  El cliente (Go) lee el código, así que
@@ -1015,7 +1231,7 @@ fn send_json(stream: &mut TcpStream, val: &Value) {
 // SSE (Server-Sent Events) para el chat de Antigravity
 // ─────────────────────────────────────────────────────────────────────────────
 //
-// MEDIDO (2026-11-27): la UI de Antigravity **no tenía streaming**: el
+// MEASURED (2026-11-27): la UI de Antigravity **no tenía streaming**: el
 // cliente esperaba a que acabara la llamada entera y, si el daemon tardaba
 // (o moría), se quedaba colgado sin decir nada.  El dialecto Gemini que ya
 // tenía el gateway (`gemini_a_sse`) emitía **un único chunk con TODO el
@@ -1173,9 +1389,15 @@ fn system_load() -> Value {
         let mut avail = None;
         for l in mi.lines() {
             if l.starts_with("MemTotal:") {
-                total = l.split_whitespace().nth(1).and_then(|v| v.parse::<u64>().ok());
+                total = l
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|v| v.parse::<u64>().ok());
             } else if l.starts_with("MemAvailable:") {
-                avail = l.split_whitespace().nth(1).and_then(|v| v.parse::<u64>().ok());
+                avail = l
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|v| v.parse::<u64>().ok());
             }
         }
         if let (Some(t), Some(a)) = (total, avail) {
@@ -1198,8 +1420,7 @@ fn system_load() -> Value {
 /// Techo de clientes concurrentes del cockpit (protege la RAM del móvil).
 const MAX_CLIENT_THREADS: usize = 64;
 /// Clientes concurrentes en curso.
-static ACTIVE_CLIENTS: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
+static ACTIVE_CLIENTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Respuesta que se envía cuando un handler hace panic.
 ///
@@ -1221,7 +1442,7 @@ fn panic_response_bytes() -> &'static [u8] {
 /// <hex>[;ext]\r\n<bytes>\r\n … 0\r\n[cabeceras de cola]\r\n
 /// ```
 ///
-/// MEDIDO (2026-11-26, móvil): es lo que manda el language server de
+/// MEASURED (2026-11-26, móvil): es lo que manda el language server de
 /// Antigravity para la petición de generación (`streamGenerateContent`).
 fn decodificar_chunked(buf: &[u8]) -> Option<(Vec<u8>, usize)> {
     let mut pos = 0usize;
@@ -1292,7 +1513,7 @@ fn handle_client(mut stream: TcpStream) {
     let mut content_length = 0usize;
     let mut origin = String::new();
     let mut host = String::new();
-    // MEDIDO (2026-11-24): el passthrough del shim necesita TODAS las
+    // MEASURED (2026-11-24): el passthrough del shim necesita TODAS las
     // cabeceras (la de `Authorization` es la que autentica a la app contra
     // el backend real de Google).  Antes se descartaban.
     let mut cabeceras_peticion: Vec<(String, String)> = Vec::new();
@@ -1316,7 +1537,11 @@ fn handle_client(mut stream: TcpStream) {
     // CORS: sólo se refleja el Origin si está permitido (nunca `*`).
     let cors_ok = cors_allowed(&origin, &host);
     CORS_ORIGIN.with(|c| {
-        *c.borrow_mut() = if cors_ok { origin.clone() } else { String::new() };
+        *c.borrow_mut() = if cors_ok {
+            origin.clone()
+        } else {
+            String::new()
+        };
     });
 
     // Cap single HTTP body at 100 MB (allows large .7z, .exe, .apk, .iso uploads cleanly)
@@ -1334,15 +1559,14 @@ fn handle_client(mut stream: TcpStream) {
     }
 
     let body_already = total_read.saturating_sub(header_end);
-    // MEDIDO (2026-11-26, móvil): el language server manda la petición de
+    // MEASURED (2026-11-26, móvil): el language server manda la petición de
     // GENERACIÓN con `Transfer-Encoding: chunked` (escribe el cuerpo por
     // trozos: ~65 KB) y **sin** `Content-Length`.  El cockpit sólo leía
     // `Content-Length` ⇒ el cuerpo llegaba VACÍO al shim ⇒ el gateway
     // respondía 502 con "'contents' debe ser una lista" y el LS reintentaba
     // 9 veces ("Model unavailable, retrying in 13s").
     let chunked = cabeceras_peticion.iter().any(|(k, v)| {
-        k.eq_ignore_ascii_case("transfer-encoding")
-            && v.to_ascii_lowercase().contains("chunked")
+        k.eq_ignore_ascii_case("transfer-encoding") && v.to_ascii_lowercase().contains("chunked")
     });
 
     // El cuerpo decodificado (sólo se usa en la ruta chunked).
@@ -1350,7 +1574,7 @@ fn handle_client(mut stream: TcpStream) {
     if chunked {
         // Leer hasta que llegue el chunk final (tamaño 0).
         //
-        // MEDIDO (2026-11-26, móvil): el decoder se aplica al buffer **a
+        // MEASURED (2026-11-26, móvil): el decoder se aplica al buffer **a
         // partir del final de las cabeceras** (`header_end`).  Si se aplica
         // al buffer entero, la primera línea que encuentra es la de las
         // cabeceras HTTP ("POST … HTTP/1.1") y no el tamaño del chunk ⇒
@@ -1397,7 +1621,7 @@ fn handle_client(mut stream: TcpStream) {
         Some(idx) => (&raw_uri[..idx], &raw_uri[idx + 1..]),
         None => (raw_uri, ""),
     };
-    // MEDIDO (2026-11-23): el language server de Antigravity, ya
+    // MEASURED (2026-11-23): el language server de Antigravity, ya
     // instrumentado, llama al gateway por loopback con el prefijo
     // "/mda/<secreto>" ⇒ la petición se autentica con ese secreto y se
     // quita el prefijo para que el shim la enrute (Gemini normal).  Sin
@@ -1447,7 +1671,8 @@ fn handle_client(mut stream: TcpStream) {
     // (`https://<dominio>/channel.json`) para que el sandbox redescubra el
     // canal **sin que el móvil necesite un PAT de GitHub** (ninguna
     // credencial de escritura en el dispositivo).
-    let is_public_page = path == "/" || path == "/index.html"
+    let is_public_page = path == "/"
+        || path == "/index.html"
         || path == "/v2"
         || path == "/ui"
         || path == "/webui_v2.css"
@@ -1484,7 +1709,8 @@ fn handle_client(mut stream: TcpStream) {
     ) {
         api_key::Decision::Allow => {}
         api_key::Decision::Unauthorized
-            if is_public_page || is_public_probe || local_browser || body_key_ok => {
+            if is_public_page || is_public_probe || local_browser || body_key_ok =>
+        {
             // Se permite la página/sonda; el resto de endpoints siguen protegidos.
             REQ_REJECTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
@@ -1503,7 +1729,7 @@ fn handle_client(mut stream: TcpStream) {
                 &mut stream,
                 401,
                 "application/json",
-                b"{\"error\":\"unauthorized\",\"hint\":\"falta X-API-Key o Authorization: Bearer\"}",
+                b"{\"error\":\"unauthorized\",\"hint\":\"missing X-API-Key or Authorization: Bearer\"}",
             );
             return;
         }
@@ -1519,10 +1745,8 @@ fn handle_client(mut stream: TcpStream) {
                 )
             );
             // I-08: el 403 dice si el problema es TU credencial (no el movil).
-            let body = api_key::forbidden_body(
-                &state_dir(),
-                api_key::extract_key(&header_str).as_deref(),
-            );
+            let body =
+                api_key::forbidden_body(&state_dir(), api_key::extract_key(&header_str).as_deref());
             send_http_response(&mut stream, 403, "application/json", body.as_bytes());
             return;
         }
@@ -1541,7 +1765,7 @@ fn handle_client(mut stream: TcpStream) {
                 &mut stream,
                 429,
                 "application/json",
-                b"{\"error\":\"rate_limited\",\"hint\":\"maximo 60 req/min por IP\"}",
+                b"{\"error\":\"rate_limited\",\"hint\":\"max 60 req/min per IP\"}",
             );
             return;
         }
@@ -1555,12 +1779,7 @@ fn handle_client(mut stream: TcpStream) {
         // v15 (A-18): el 403 nombra el `state_dir` efectivo y, si el daemon no
         // tiene ninguna key configurada, lo dice con la ruta exacta.
         let body_s = api_key::token_required_body(&state_dir());
-        send_http_response(
-            &mut stream,
-            403,
-            "application/json",
-            body_s.as_bytes(),
-        );
+        send_http_response(&mut stream, 403, "application/json", body_s.as_bytes());
         return;
     }
 
@@ -1606,7 +1825,7 @@ fn handle_client(mut stream: TcpStream) {
             }
             // ── COCKPIT DE ANTIGRAVITY (`/agy`) ──
             //
-            // MEDIDO (2026-11-27): la UI de Antigravity (la suya, la del VS
+            // MEASURED (2026-11-27): la UI de Antigravity (la suya, la del VS
             // Code fork) es "infumable": el selector de modelo no hace nada,
             // el chat se cuelga y los errores salen en un bloque de texto
             // ilegible.  Ésta es la NUESTRA: `/agy`.
@@ -1614,11 +1833,11 @@ fn handle_client(mut stream: TcpStream) {
             // El fichero en disco manda sobre el embebido (igual que la V2):
             // actualizar la UI no exige recompilar.
             "/agy" | "/antigravity" => {
-                let (html, from_disk) =
-                    match fs::read_to_string(antigravity_html_path(&base_dir())) {
-                        Ok(h) => (h, true),
-                        Err(_) => (EMBEDDED_ANTIGRAVITY_HTML.to_string(), false),
-                    };
+                let (html, from_disk) = match fs::read_to_string(antigravity_html_path(&base_dir()))
+                {
+                    Ok(h) => (h, true),
+                    Err(_) => (EMBEDDED_ANTIGRAVITY_HTML.to_string(), false),
+                };
                 // Mismo tratamiento que "/v2": al navegador LOCAL del
                 // dispositivo se le incrusta el token de sesión; la página
                 // PÚBLICA (túnel, LAN) no lo lleva (si lo llevara, cualquiera
@@ -1678,7 +1897,7 @@ fn handle_client(mut stream: TcpStream) {
                             &mut stream,
                             404,
                             "application/json",
-                            b"{\"error\":\"channel_state_missing\",\"hint\":\"el movil aun no ha publicado el estado del canal\"}",
+                            b"{\"error\":\"channel_state_missing\",\"hint\":\"the phone has not published the channel state yet\"}",
                         );
                     }
                 }
@@ -1686,7 +1905,7 @@ fn handle_client(mut stream: TcpStream) {
             }
             // El shim tambien sirve el CATALOGO por GET:
             // `GET /v1beta/models` es lo que pide el language server para
-            // saber que modelos hay (MEDIDO 2026-11-22).  Sin este brazo el
+            // saber que modelos hay (MEASURED 2026-11-22).  Sin este brazo el
             // GET se caia en el `_ => {}` y no devolvia NADA.
             p if crate::agyshim::es_ruta_proxy(p) => {
                 let peticion = crate::agyshim::Peticion {
@@ -1714,6 +1933,82 @@ fn handle_client(mut stream: TcpStream) {
             }
             _ => {}
         }
+        // ── LIVE EVENTS (SSE) ─────────────────────────────────────────────
+        //
+        // MEASURED (2026-12-01): the UI used to POLL (every 5-30 s) and the
+        // instrumentación panel only noticed a change when the user
+        // reloaded it, so it LIED: the automatic cycle re-applied a piece the
+        // boss had just switched off and the panel kept showing the old
+        // state.  Here the daemon PUSHES the changes over one long lived
+        // connection.
+        //
+        // The frames are:
+        //   · `estado`      the instrumentación state (policy + real state)
+        //   · `log`         the tail of the daemon log (only when it changes)
+        //   · `credenciales` the credentials state (never the secrets)
+        //
+        // The connection is closed after 30 minutes: the browser reconnects
+        // on its own, and a daemon that never closes connections would leak
+        // threads on a phone.
+        if path == "/api/v2/eventos" {
+            if method != "GET" {
+                send_json(
+                    &mut stream,
+                    &json!({"ok": false, "error": "this route is read only"}),
+                );
+                return;
+            }
+            if send_sse_headers(&mut stream).is_err() {
+                return;
+            }
+            let rx = crate::eventos::suscribir();
+            // 1) The current state, so the panel is never blank.
+            let _ = sse_event(&mut stream, "estado", &crate::webui::instrumentacion_view());
+            // 2) The daemon log, live (only re-read when the file changes).
+            let mut firma = crate::logs::firma("daemon");
+            for _ in 0..900 {
+                match rx.recv_timeout(Duration::from_secs(2)) {
+                    Ok(marco) => {
+                        if stream.write_all(marco.as_bytes()).is_err() || stream.flush().is_err() {
+                            return; // the browser went away
+                        }
+                    }
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                }
+                let ahora = crate::logs::firma("daemon");
+                if ahora != firma {
+                    firma = ahora;
+                    let cola = crate::logs::tail("daemon", 60, "", "", 0);
+                    let _ = sse_event(&mut stream, "log", &cola);
+                }
+            }
+            return;
+        }
+        // MEASURED (2026-12-02, queja del jefe): "THE LOG VIEWER SUCKS, ITS
+        // MOSTLY USELESS": el visor enseña 200 líneas de un stdout de 1,2 MB
+        // y NO había forma de bajarse el log.  Esta ruta devuelve el FICHERO
+        // entero (con un tope de 8 MiB) como texto plano, con su nombre en la
+        // cabecera `Content-Disposition`.
+        if path == "/api/v2/logs/descargar" {
+            let fuente = qs
+                .get("fuente")
+                .cloned()
+                .unwrap_or_else(|| "daemon".to_string());
+            match crate::logs::descargar(&fuente) {
+                Ok((nombre, bytes)) => {
+                    send_http_response_with(
+                        &mut stream,
+                        200,
+                        "text/plain; charset=utf-8",
+                        &bytes,
+                        &format!("Content-Disposition: attachment; filename=\"{}\"\r\n", nombre),
+                    );
+                }
+                Err(e) => send_json(&mut stream, &json!({"ok": false, "error": e})),
+            }
+            return;
+        }
         // v15 (W1): API v2 (`webui.rs`).  Va DESPUÉS de los gates de API key y
         // de token de sesión: estas rutas no son públicas.
         if let Some(v) = crate::webui::dispatch("GET", &with_query(path, query), &json!({})) {
@@ -1737,12 +2032,12 @@ fn handle_client(mut stream: TcpStream) {
                 );
             }
             "/" | "/index.html" => {
-                // MEDIDO (2026-11-23): se sirve el cockpit **V2** (12 vistas:
+                // MEASURED (2026-11-23): se sirve el cockpit **V2** (12 vistas:
                 // nodos, tablero, RE, reparto, enjambre, logs, configuracion).
                 // Antes se servia la V1 (7 vistas, sin nodos ni logs ni
                 // configuracion) => "la web UI es lo peor del proyecto".
                 // La V1 no se pierde: queda en `/legacy`.
-                // ORDEN DE RESPALDO (importante, MEDIDO 2026-11-23):
+                // ORDEN DE RESPALDO (importante, MEASURED 2026-11-23):
                 //   1) la V2 en disco   (lo que materializa el supervisor)
                 //   2) la V2 EMBEBIDA  (siempre presente: viaja en el binario)
                 //   3) la V1 en disco   (respaldo final)
@@ -1753,11 +2048,8 @@ fn handle_client(mut stream: TcpStream) {
                 let html = resolve_template_v2()
                     .and_then(|p| fs::read(&p).ok())
                     .or_else(|| Some(EMBEDDED_V2_HTML.as_bytes().to_vec()))
-                    .or_else(|| {
-                        resolve_template()
-                            .and_then(|p| fs::read(&p).ok())
-                    })
-                    .unwrap_or_else(|| b"<html><body>UI no disponible</body></html>".to_vec());
+                    .or_else(|| resolve_template().and_then(|p| fs::read(&p).ok()))
+                    .unwrap_or_else(|| b"<html><body>UI not available</body></html>".to_vec());
                 // BUG v13.4 (AUDIT-WEB-06 · SEGURIDAD): la página pública
                 // llevaba el token de sesión INCRUSTADO.  Con `GET /` público
                 // (necesario para que el navegador pueda abrir la UI) eso
@@ -1836,20 +2128,14 @@ fn handle_client(mut stream: TcpStream) {
                 };
                 send_json(&mut stream, &v);
             }
-            "/api/reparar" => {
-                // El daemon repara SU PROPIO entorno.  GET = solo diagnostica;
-                // POST {"reparar": true} = diagnostica y arregla.
-                // Es idempotente y cada eslabon dice que/toque/bloquea.
-                let reparar = method == "POST"
-                    && serde_json::from_slice::<Value>(body_slice)
-                        .ok()
-                        .and_then(|b| b.get("reparar").and_then(|v| v.as_bool()))
-                        .unwrap_or(false);
-                let v = if reparar {
-                    crate::reparar_entorno::reparar_ahora().a_json()
-                } else {
-                    crate::reparar_entorno::diagnosticar().a_json()
-                };
+            "/api/reparar" | "/api/autorreparar" | "/api/mantenimiento" | "/api/credenciales"
+            | "/api/rescate" => {
+                // MEASURED (2026-12-01): estas cinco rutas estaban SÓLO en el
+                // router GET ⇒ un POST caía en el 404 final y el plano de
+                // control del móvil era inusable desde el navegador (que es
+                // justo lo que pidió el jefe).  Ahora los dos routers llaman
+                // al MISMO manejador (`control_movil`).
+                let v = control_movil(method, path, body_slice);
                 send_json(&mut stream, &v);
             }
             "/api/resonance" => {
@@ -1908,7 +2194,8 @@ fn handle_client(mut stream: TcpStream) {
                         Some(conv_id.as_str())
                     }),
                     "detail" => crate::antigravity_sessions::detalle_sesion(&conv_id, tail),
-                    "log" => crate::antigravity_sessions::daemon_log(tail).map(|lines| json!({ "lines": lines })),
+                    "log" => crate::antigravity_sessions::daemon_log(tail)
+                        .map(|lines| json!({ "lines": lines })),
                     "tasks" => crate::antigravity_sessions::tareas_daemon(),
                     "tokens" => Ok(crate::antigravity_sessions::tokens_y_modelo(&conv_id)),
                     "correlacion" => crate::antigravity_sessions::correlacion_shim(tail),
@@ -1916,13 +2203,19 @@ fn handle_client(mut stream: TcpStream) {
                         .map(|x| serde_json::to_value(x).unwrap_or(Value::Null)),
                 };
                 match res {
-                    Ok(v) => send_json(&mut stream, &json!({ "ok": true, "accion": accion, "data": v })),
-                    Err(e) => send_json(&mut stream, &json!({ "ok": false, "accion": accion, "error": e })),
+                    Ok(v) => send_json(
+                        &mut stream,
+                        &json!({ "ok": true, "accion": accion, "data": v }),
+                    ),
+                    Err(e) => send_json(
+                        &mut stream,
+                        &json!({ "ok": false, "accion": accion, "error": e }),
+                    ),
                 }
             }
             // ── COCKPIT DE ANTIGRAVITY: la UI NUESTRA (no la de ellos) ──
             //
-            // MEDIDO (2026-11-27, captura del móvil): la UI de Antigravity es
+            // MEASURED (2026-11-27, captura del móvil): la UI de Antigravity es
             // "infumable": el selector de modelo no hace nada, el chat se
             // cuelga y los errores salen como un bloque de texto con tres
             // niveles mezclados.  Ésta es laAlternativa: la NUESTRA.
@@ -1934,7 +2227,7 @@ fn handle_client(mut stream: TcpStream) {
                 let mut items = vec![json!({
                     "id": "local-seere",
                     "model": "local-seere",
-                    "name": "SEERE local (offline, en el movil)",
+                    "name": "SEERE local (offline, on the phone)",
                     "vendor": "Local-Exynos",
                     "endpoint": "",
                     "tier": "local",
@@ -1960,15 +2253,13 @@ fn handle_client(mut stream: TcpStream) {
             }
             // ── DESCUBRIMIENTO DE MODELOS (gateway de Antigravity) ──
             //
-            // MEDIDO (2026-11-23): el language server de Antigravity resuelve
+            // MEASURED (2026-11-23): el language server de Antigravity resuelve
             // su catálogo con 4 tiers; el Tier 3 es "Gateway discovery at %s"
             // y usa las variables `AGY_LLM_GATEWAY_*`.  Si el gateway es
             // ESTE servidor, el selector de la IDE puede pintar los modelos
             // del vault de MegaDaemon (MiniMax incluido) en vez de los de
             // Google.  NO VERIFICADO en el móvil (aún sin daemon).
-            "/v1/models" => {
-                send_json(&mut stream, &crate::antigravity_gateway::models_openai())
-            }
+            "/v1/models" => send_json(&mut stream, &crate::antigravity_gateway::models_openai()),
             "/v1internal:listModels" | "/v1beta/models" => {
                 send_json(&mut stream, &crate::antigravity_gateway::models_gemini())
             }
@@ -2017,7 +2308,7 @@ fn handle_client(mut stream: TcpStream) {
             // PROXY REAL (agyshim) — 2026-11-23
             // =================================================================
             //
-            // MEDIDO (2026-11-22, `liblanguage_server.so`): el language
+            // MEASURED (2026-11-22, `liblanguage_server.so`): el language
             // server de Antigravity habla el protocolo **Gemini** (`genai`)
             // con las rutas `/v1internal:generateContent` y
             // `/v1internal:streamGenerateContent` (proveedor
@@ -2047,14 +2338,12 @@ fn handle_client(mut stream: TcpStream) {
                     cuerpo: String::from_utf8_lossy(body_slice).to_string(),
                 };
                 match crate::agyshim::proxy(&peticion) {
-                    Ok(r) => {
-                        send_http_response(
-                            &mut stream,
-                            r.status,
-                            &r.content_type,
-                            r.cuerpo.as_bytes(),
-                        )
-                    }
+                    Ok(r) => send_http_response(
+                        &mut stream,
+                        r.status,
+                        &r.content_type,
+                        r.cuerpo.as_bytes(),
+                    ),
                     Err(e) => send_json(
                         &mut stream,
                         &json!({
@@ -2069,7 +2358,7 @@ fn handle_client(mut stream: TcpStream) {
             }
             // Catalogo de modelos en dialecto GEMINI.
             //
-            // MEDIDO (2026-11-22): cuando el LS de Antigravity apunta a un
+            // MEASURED (2026-11-22): cuando el LS de Antigravity apunta a un
             // endpoint local, pide el catalogo ahi:
             //   POST /v1internal:fetchAvailableModels        (modo gateway)
             //   GET  /v1beta/models | /v1/models              (catalogo Gemini)
@@ -2081,7 +2370,7 @@ fn handle_client(mut stream: TcpStream) {
                 send_json(&mut stream, &crate::antigravity_endpoint::catalogo_gemini());
             }
             // Dialecto GEMINI: el idioma que habla el language server de
-            // Antigravity (MEDIDO 2026-11-22 en `liblanguage_server.so`:
+            // Antigravity (MEASURED 2026-11-22 en `liblanguage_server.so`:
             // `genai.Models.generateContent` + las rutas `/v1internal:*`).
             // Es la vía por la que **Antigravity usa el MegaDaemon canónico**
             // como su modelo (BYOM): el IDE manda `contents` y recibe
@@ -2090,7 +2379,7 @@ fn handle_client(mut stream: TcpStream) {
                 let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
                 let ruta = crate::llm_gateway::gemini_route(path);
                 let stream_sse = ruta.as_ref().map(|r| r.stream).unwrap_or(false);
-                // MEDIDO (2026-11-26, móvil): si la petición va ENVUELTA
+                // MEASURED (2026-11-26, móvil): si la petición va ENVUELTA
                 // (v1internal), la respuesta también tiene que ir envuelta.
                 let envuelto = crate::llm_gateway::es_envoltorio_v1internal(&body);
                 if stream_sse {
@@ -2161,7 +2450,7 @@ fn handle_client(mut stream: TcpStream) {
                         &json!({
                             "ok": true,
                             "token": auth_token(),
-                            "expires_hint": "el token es de la instancia; rotarlo reinicia la sesión",
+                            "expires_hint": "the token belongs to the instance; rotating it restarts the session",
                         }),
                     );
                 } else {
@@ -2171,7 +2460,7 @@ fn handle_client(mut stream: TcpStream) {
                         &json!({
                             "ok": false,
                             "error": "invalid_api_key",
-                            "hint": "la API key no coincide con la configurada en la instancia",
+                            "hint": "the API key does not match the one configured in the instance",
                         }),
                     );
                 }
@@ -2195,7 +2484,7 @@ fn handle_client(mut stream: TcpStream) {
                         "requests": REQ_TOTAL.load(std::sync::atomic::Ordering::Relaxed),
                         "web": web_diagnostics(),
                         // v18: el fingerprint de la key VIGENTE (fnv1a64).
-                        // MEDIDO 2026-11-22: la flota se quedó horas sin
+                        // MEASURED 2026-11-22: la flota se quedó horas sin
                         // poder hablar con el movil porque su key local no
                         // coincidia con la vigente, y el error decia solo
                         // "no respondio".  Con este dato, un cliente
@@ -2215,8 +2504,10 @@ fn handle_client(mut stream: TcpStream) {
                 let mut m = system_load();
                 m["uptime_sec"] = json!(uptime_secs());
                 m["requests_total"] = json!(REQ_TOTAL.load(std::sync::atomic::Ordering::Relaxed));
-                m["requests_rejected"] = json!(REQ_REJECTED.load(std::sync::atomic::Ordering::Relaxed));
-                m["requests_rate_limited"] = json!(REQ_RATE_LIMITED.load(std::sync::atomic::Ordering::Relaxed));
+                m["requests_rejected"] =
+                    json!(REQ_REJECTED.load(std::sync::atomic::Ordering::Relaxed));
+                m["requests_rate_limited"] =
+                    json!(REQ_RATE_LIMITED.load(std::sync::atomic::Ordering::Relaxed));
                 m["api_key_active"] = json!(cfg.enabled);
                 m["version"] = json!(env!("CARGO_PKG_VERSION"));
                 m["build"] = crate::self_update::build_info();
@@ -2285,8 +2576,10 @@ fn handle_client(mut stream: TcpStream) {
                         // arriba ni duplicar un import si otro carril lo
                         // anade al fichero.
                         use crate::service_bus::Prober as _;
-                        let mut probe_target =
-                            crate::service_bus::ServiceEntry::new("mcp", crate::service_bus::ServiceKind::McpServer);
+                        let mut probe_target = crate::service_bus::ServiceEntry::new(
+                            "mcp",
+                            crate::service_bus::ServiceKind::McpServer,
+                        );
                         probe_target.endpoint = mcp_endpoint.to_string();
                         crate::service_bus::TcpProber::default().probe(&probe_target)
                     };
@@ -2310,30 +2603,62 @@ fn handle_client(mut stream: TcpStream) {
                     let prober = crate::service_bus::TcpProber::default();
                     bus.probe_all(&prober);
                 }
+                // Los servidores MCP **REALES** (los del `mcp_config.json`
+                // del móvil): MEASURED (2026-11-28), antes el bus sólo
+                // conocía los de `providers.rs` y los peers.
+                {
+                    use crate::mcp_control::McpRegistry as _;
+                    let registro = crate::mcp_control::FileRegistry::real();
+                    match registro.read() {
+                        Ok(estado) => {
+                            for e in crate::service_bus::seed_servidores_mcp(&estado) {
+                                bus.upsert(e);
+                            }
+                        }
+                        Err(e) => {
+                            // El registro real puede no existir (escritorio):
+                            // se dice, no se inventa.
+                            bus.upsert({
+                                let mut nota = crate::service_bus::ServiceEntry::new(
+                                    "mcp_registro_real",
+                                    crate::service_bus::ServiceKind::McpServer,
+                                );
+                                nota.health = crate::service_bus::Health::down(
+                                    "mcp_config.json could not be read",
+                                    &e.to_string(),
+                                );
+                                nota
+                            });
+                        }
+                    }
+                }
                 send_json(&mut stream, &bus.catalog_json());
             }
             "/api/power" => {
                 let (st, pol) = power_policy::current_policy();
-                send_json(&mut stream, &json!({
-                    "policy": pol.name,
-                    "max_turns": pol.max_turns,
-                    "prefer_local": pol.prefer_local,
-                    "allow_heavy": pol.allow_heavy,
-                    "max_tokens": pol.max_tokens,
-                    "reason": pol.reason,
-                    "charging": st.charging,
-                    "battery_pct": st.capacity_pct,
-                    "battery_temp_c": st.battery_temp_c,
-                    "cpu_temp_c": st.cpu_temp_c,
-                    "thermal_hot": st.thermal_hot,
-                    "system_power_save": st.system_power_save,
-                    "governor": st.governor,
-                    "usb_plugged": st.usb_plugged
-                }));
+                send_json(
+                    &mut stream,
+                    &json!({
+                        "policy": pol.name,
+                        "max_turns": pol.max_turns,
+                        "prefer_local": pol.prefer_local,
+                        "allow_heavy": pol.allow_heavy,
+                        "max_tokens": pol.max_tokens,
+                        "reason": pol.reason,
+                        "charging": st.charging,
+                        "battery_pct": st.capacity_pct,
+                        "battery_temp_c": st.battery_temp_c,
+                        "cpu_temp_c": st.cpu_temp_c,
+                        "thermal_hot": st.thermal_hot,
+                        "system_power_save": st.system_power_save,
+                        "governor": st.governor,
+                        "usb_plugged": st.usb_plugged
+                    }),
+                );
             }
             // Sonda de VIVENCIA minima y SIN autenticacion.
             //
-            // BUG MEDIDO (2026-11-23, movil): el watchdog sondeaba
+            // BUG MEASURED (2026-11-23, movil): el watchdog sondeaba
             // /api/power SIN credencial; con la API key obligatoria ese
             // endpoint responde 401 => el watchdog contaba "el daemon no
             // responde" => reiniciaba el daemon en bucle (1644 reinicios
@@ -2342,13 +2667,16 @@ fn handle_client(mut stream: TcpStream) {
             // sigue detectando un mutex envenenado sin necesitar la key.
             "/api/live" => {
                 let (st, _pol) = power_policy::current_policy();
-                send_json(&mut stream, &json!({
-                    "ok": true,
-                    "build": crate::self_update::build_info()["short"].as_str().unwrap_or("?").to_string(),
-                    "uptime_sec": uptime_secs(),
-                    "charging": st.charging,
-                    "battery_pct": st.capacity_pct
-                }));
+                send_json(
+                    &mut stream,
+                    &json!({
+                        "ok": true,
+                        "build": crate::self_update::build_info()["short"].as_str().unwrap_or("?").to_string(),
+                        "uptime_sec": uptime_secs(),
+                        "charging": st.charging,
+                        "battery_pct": st.capacity_pct
+                    }),
+                );
             }
             "/api/uploads" => send_json(&mut stream, &list_uploaded_files()),
             "/api/status" => {
@@ -2359,22 +2687,38 @@ fn handle_client(mut stream: TcpStream) {
                 st["cockpit_engine"] = json!("rust-zenith-v13.0");
                 send_json(&mut stream, &st);
             }
-            "/api/vla" => send_json(&mut stream, &read_json_file_fallback("vla_telemetry.json", json!({}))),
-            "/api/multiplatform" => send_json(&mut stream, &read_json_file_fallback("multiplatform_memory_telemetry.json", json!({}))),
-            "/api/symbolic" => send_json(&mut stream, &read_json_file_fallback("symbolic_execution_report.json", json!({}))),
-            "/api/retro_hook" => send_json(&mut stream, &read_json_file_fallback("retro_frida_symbolic_telemetry.json", json!({}))),
-            // MEDIDO (2026-11-23): esto devolvía SIEMPRE [] porque
+            "/api/vla" => send_json(
+                &mut stream,
+                &read_json_file_fallback("vla_telemetry.json", json!({})),
+            ),
+            "/api/multiplatform" => send_json(
+                &mut stream,
+                &read_json_file_fallback("multiplatform_memory_telemetry.json", json!({})),
+            ),
+            "/api/symbolic" => send_json(
+                &mut stream,
+                &read_json_file_fallback("symbolic_execution_report.json", json!({})),
+            ),
+            "/api/retro_hook" => send_json(
+                &mut stream,
+                &read_json_file_fallback("retro_frida_symbolic_telemetry.json", json!({})),
+            ),
+            // MEASURED (2026-11-23): esto devolvía SIEMPRE [] porque
             // `read_json_file_fallback` acepta sólo objetos y devlog.json es
             // (y debe ser) un ARRAY.  Ahora usa el lector de la bitácora,
             // que acepta ambos formatos.
             "/api/devlog" => send_json(&mut stream, &crate::devlog::leer()),
-            "/api/roadmap" => send_json(&mut stream, &read_json_file_fallback("roadmap.json", json!({"items": []}))),
+            "/api/roadmap" => send_json(
+                &mut stream,
+                &read_json_file_fallback("roadmap.json", json!({"items": []})),
+            ),
             "/api/minidaemon" => {
                 let mut md = read_json_file_fallback(
                     "minidaemon_state.json",
                     json!({"status": "active", "iterations": 42, "tests_passed": 42, "tests_failed": 0}),
                 );
-                let (freqs, b_temp, c_temp, th_state, th_delay) = npu_bridge::read_cpu_and_thermal();
+                let (freqs, b_temp, c_temp, th_state, th_delay) =
+                    npu_bridge::read_cpu_and_thermal();
                 md["thermal"] = json!({
                     "battery_temp_c": b_temp,
                     "cpu_temp_c": c_temp,
@@ -2412,18 +2756,30 @@ fn handle_client(mut stream: TcpStream) {
             }
             "/api/npu_status" | "/api/hardware_telemetry" => {
                 let npu_info = npu_bridge::probe_exynos_npu_cached();
-                send_json(&mut stream, &serde_json::to_value(npu_info).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(npu_info).unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/vision_status" => {
-                send_json(&mut stream, &serde_json::to_value(npu_cv::vision_status()).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(npu_cv::vision_status()).unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/vision_start" => {
                 npu_cv::start_continuous();
-                send_json(&mut stream, &json!({"status": "VISION_CONTINUOUS_STARTED", "state": npu_cv::vision_status()}));
+                send_json(
+                    &mut stream,
+                    &json!({"status": "VISION_CONTINUOUS_STARTED", "state": npu_cv::vision_status()}),
+                );
             }
             "/api/vision_stop" => {
                 npu_cv::stop_continuous();
-                send_json(&mut stream, &json!({"status": "VISION_CONTINUOUS_STOPPED", "state": npu_cv::vision_status()}));
+                send_json(
+                    &mut stream,
+                    &json!({"status": "VISION_CONTINUOUS_STOPPED", "state": npu_cv::vision_status()}),
+                );
             }
             "/api/npu_bench" => {
                 // Benchmark A/B en el dispositivo real: ruta NNAPI vs referencia
@@ -2437,7 +2793,10 @@ fn handle_client(mut stream: TcpStream) {
                         for i in 0..w * h {
                             let b = i * 3;
                             if b + 2 < s.rgb.len() {
-                                luma[i] = ((s.rgb[b] as u32 * 77 + s.rgb[b + 1] as u32 * 150 + s.rgb[b + 2] as u32 * 29) >> 8) as u8;
+                                luma[i] = ((s.rgb[b] as u32 * 77
+                                    + s.rgb[b + 1] as u32 * 150
+                                    + s.rgb[b + 2] as u32 * 29)
+                                    >> 8) as u8;
                             }
                         }
                         (w, h, luma)
@@ -2445,12 +2804,19 @@ fn handle_client(mut stream: TcpStream) {
                     _ => (320, 224, vec![16u8; 320 * 224]),
                 };
                 let res = npu_nnapi::bench(&luma, w as u32, h as u32, iters);
-                send_json(&mut stream, &serde_json::to_value(res).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(res).unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/llm_route" => {
                 let prompt = query_u64(query, "prompt").unwrap_or(207) as u32;
                 let output = query_u64(query, "output").unwrap_or(40) as u32;
-                send_json(&mut stream, &serde_json::to_value(accelerator_policy::llm_route_decision(prompt, output)).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(accelerator_policy::llm_route_decision(prompt, output))
+                        .unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/npu_cv" => {
                 let (_, pol) = power_policy::current_policy();
@@ -2466,27 +2832,50 @@ fn handle_client(mut stream: TcpStream) {
             "/api/locate_roms" => {
                 let refresh = qs.get("refresh").map(|v| v == "1").unwrap_or(false);
                 let roms = rom_locator::locate_all(refresh);
-                send_json(&mut stream, &json!({ "discovered_roms": roms, "engine": "rust-arm64-v13.0" }));
+                send_json(
+                    &mut stream,
+                    &json!({ "discovered_roms": roms, "engine": "rust-arm64-v13.0" }),
+                );
             }
             "/api/die_binwalk" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
                 let rep = binwalk_die::analyze_binary_full(&file_path);
-                send_json(&mut stream, &serde_json::to_value(rep).unwrap_or_else(|_| json!({})));
+                send_json(
+                    &mut stream,
+                    &serde_json::to_value(rep).unwrap_or_else(|_| json!({})),
+                );
             }
             "/api/tile_render" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
                 let codec = qs.get("codec").map(|s| s.as_str()).unwrap_or("4bpp_linear");
-                let tx = qs.get("tx").and_then(|s| s.parse::<usize>().ok()).unwrap_or(16);
-                let ty = qs.get("ty").and_then(|s| s.parse::<usize>().ok()).unwrap_or(16);
+                let tx = qs
+                    .get("tx")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(16);
+                let ty = qs
+                    .get("ty")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(16);
                 let pal = qs.get("palette").map(|s| s.as_str()).unwrap_or("cga_cyber");
-                let pal_off = qs.get("pal_offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0) as usize;
-                let scale = qs.get("scale").and_then(|s| s.parse::<usize>().ok()).unwrap_or(2);
-                match tile_vram::render_vram_bmp(&file_path, offset, codec, tx, ty, pal, pal_off, scale) {
+                let pal_off = qs
+                    .get("pal_offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0) as usize;
+                let scale = qs
+                    .get("scale")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(2);
+                match tile_vram::render_vram_bmp(
+                    &file_path, offset, codec, tx, ty, pal, pal_off, scale,
+                ) {
                     Ok(bmp) => send_http_response(&mut stream, 200, "image/bmp", &bmp),
                     Err(e) => send_json(&mut stream, &json!({"error": e})),
                 }
@@ -2495,17 +2884,32 @@ fn handle_client(mut stream: TcpStream) {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
-                let tmpl = qs.get("template").map(|s| s.as_str()).unwrap_or("sega_m68k_vectors");
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
+                let tmpl = qs
+                    .get("template")
+                    .map(|s| s.as_str())
+                    .unwrap_or("sega_m68k_vectors");
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
                 match kaitai_imhex::parse_struct_at_offset(&file_path, tmpl, offset, None) {
                     Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
                     Err(e) => send_json(&mut stream, &json!({"error": e})),
                 }
             }
             "/api/cirx_analyze" => {
-                let mas = qs.get("mas").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.75);
-                let m = qs.get("m").and_then(|s| s.parse::<u64>().ok()).unwrap_or(10);
-                let p = qs.get("p").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.05);
+                let mas = qs
+                    .get("mas")
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(0.75);
+                let m = qs
+                    .get("m")
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .unwrap_or(10);
+                let p = qs
+                    .get("p")
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(0.05);
                 let a = qs.get("a").and_then(|s| s.parse::<u64>().ok()).unwrap_or(3);
                 let l = qs.get("l").and_then(|s| s.parse::<u64>().ok()).unwrap_or(1);
                 let i = qs.get("i").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
@@ -2530,8 +2934,14 @@ fn handle_client(mut stream: TcpStream) {
             "/api/hex_inspect" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
-                let size = qs.get("size").and_then(|s| s.parse::<usize>().ok()).unwrap_or(256);
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
+                let size = qs
+                    .get("size")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(256);
                 let (file_path, _, arch) = resolve_target_or_file(plat, explicit);
                 match disasm::inspect_hex(&file_path, &arch, offset, size) {
                     Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
@@ -2541,8 +2951,14 @@ fn handle_client(mut stream: TcpStream) {
             "/api/disassemble" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
-                let count = qs.get("count").and_then(|s| s.parse::<usize>().ok()).unwrap_or(24);
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
+                let count = qs
+                    .get("count")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(24);
                 let (file_path, plat_name, arch) = resolve_target_or_file(plat, explicit);
                 match disasm::disassemble_file(plat, &plat_name, &arch, &file_path, offset, count) {
                     Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
@@ -2552,7 +2968,10 @@ fn handle_client(mut stream: TcpStream) {
             "/api/entropy_scan" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
-                let block_size = qs.get("block_size").and_then(|s| s.parse::<usize>().ok()).unwrap_or(1024);
+                let block_size = qs
+                    .get("block_size")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(1024);
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
                 match fs::read(&file_path) {
                     Ok(data) => {
@@ -2562,7 +2981,10 @@ fn handle_client(mut stream: TcpStream) {
                         val["engine"] = json!("rust-arm64-v13.0-inprocess");
                         send_json(&mut stream, &val);
                     }
-                    Err(e) => send_json(&mut stream, &json!({"status": "error", "message": e.to_string()})),
+                    Err(e) => send_json(
+                        &mut stream,
+                        &json!({"status": "error", "message": e.to_string()}),
+                    ),
                 }
             }
             "/api/pointer_scan" => {
@@ -2570,7 +2992,11 @@ fn handle_client(mut stream: TcpStream) {
                 let explicit = qs.get("file").map(|s| s.as_str());
                 let (file_path, _, _) = resolve_target_or_file(plat, explicit);
                 let is_be = matches!(plat, "segacd" | "saturn");
-                let base_vaddr = if plat == "ps1" { 0x80010000 } else { 0x00000000 };
+                let base_vaddr = if plat == "ps1" {
+                    0x80010000
+                } else {
+                    0x00000000
+                };
                 match fs::read(&file_path) {
                     Ok(data) => {
                         let slice = &data[..data.len().min(131072)];
@@ -2579,12 +3005,18 @@ fn handle_client(mut stream: TcpStream) {
                         val["engine"] = json!("rust-arm64-v13.0-inprocess");
                         send_json(&mut stream, &val);
                     }
-                    Err(e) => send_json(&mut stream, &json!({"status": "error", "message": e.to_string()})),
+                    Err(e) => send_json(
+                        &mut stream,
+                        &json!({"status": "error", "message": e.to_string()}),
+                    ),
                 }
             }
             "/api/memory_freeze" => {
                 let locks = freezer::list_locks();
-                send_json(&mut stream, &json!({ "locks": locks, "count": locks.len(), "engine": "rust-60hz-v13.0" }));
+                send_json(
+                    &mut stream,
+                    &json!({ "locks": locks, "count": locks.len(), "engine": "rust-60hz-v13.0" }),
+                );
             }
             "/api/unifier_status" => {
                 let rep = unifier::scan_unified_ecosystem();
@@ -2593,15 +3025,24 @@ fn handle_client(mut stream: TcpStream) {
             "/api/rea_analyze" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let q = qs.get("query").map(|s| s.as_str()).unwrap_or("");
-                let max_r = qs.get("max").and_then(|s| s.parse::<usize>().ok()).unwrap_or(5);
+                let max_r = qs
+                    .get("max")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(5);
                 let rep = rea_assistant::analyze_ghidra_corpus(plat, q, max_r);
                 send_json(&mut stream, &serde_json::to_value(rep).unwrap());
             }
             "/api/cfg_lift" => {
                 let plat = qs.get("platform").map(|s| s.as_str()).unwrap_or("segacd");
                 let explicit = qs.get("file").map(|s| s.as_str());
-                let offset = qs.get("offset").and_then(|s| parse_u64_hex_or_dec(s)).unwrap_or(0);
-                let count = qs.get("count").and_then(|s| s.parse::<usize>().ok()).unwrap_or(28);
+                let offset = qs
+                    .get("offset")
+                    .and_then(|s| parse_u64_hex_or_dec(s))
+                    .unwrap_or(0);
+                let count = qs
+                    .get("count")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(28);
                 let (file_path, plat_name, arch) = resolve_target_or_file(plat, explicit);
                 match cfg_lifter::lift_cfg(plat, &plat_name, &arch, &file_path, offset, count) {
                     Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
@@ -2630,8 +3071,15 @@ fn handle_client(mut stream: TcpStream) {
                 send_json(&mut stream, &serde_json::to_value(rep).unwrap());
             }
             "/api/input" => {
-                let mask = qs.get("mask").and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
-                if let Ok(mut f) = OpenOptions::new().read(true).write(true).open(shm::SHM_PATH) {
+                let mask = qs
+                    .get("mask")
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .unwrap_or(0);
+                if let Ok(mut f) = OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(shm::SHM_PATH)
+                {
                     let _ = f.seek(SeekFrom::Start(28));
                     let _ = f.write_all(&mask.to_le_bytes());
                 }
@@ -2643,8 +3091,13 @@ fn handle_client(mut stream: TcpStream) {
                         if let Ok(mut f) = File::open(shm::SHM_PATH) {
                             let mut b = vec![0u8; shm::SHM_SIZE];
                             if f.read_exact(&mut b).is_ok() {
-                                let end = (32824 + (hdr.width as usize * hdr.height as usize * 3)).min(b.len());
-                                shm::encode_bmp_24(hdr.width as u32, hdr.height as u32, &b[32824..end])
+                                let end = (32824 + (hdr.width as usize * hdr.height as usize * 3))
+                                    .min(b.len());
+                                shm::encode_bmp_24(
+                                    hdr.width as u32,
+                                    hdr.height as u32,
+                                    &b[32824..end],
+                                )
                             } else {
                                 shm::generate_tactical_hud_bmp(682, 448)
                             }
@@ -2737,7 +3190,12 @@ fn handle_client(mut stream: TcpStream) {
                 send_json(&mut stream, &json!({ "ok": true, "sessions": sessions }));
             }
             _ => {
-                send_http_response(&mut stream, 404, "application/json", b"{\"error\":\"not_found\"}");
+                send_http_response(
+                    &mut stream,
+                    404,
+                    "application/json",
+                    b"{\"error\":\"not_found\"}",
+                );
             }
         }
         return;
@@ -2753,13 +3211,31 @@ fn handle_client(mut stream: TcpStream) {
         return;
     }
 
+    // MEASURED (2026-12-01): el plano de control del móvil (reparar,
+    // autorreparar, mantenimiento, credenciales y rescate) estaba SÓLO en el
+    // router GET ⇒ desde el navegador un POST devolvía 404 y la Web UI no
+    // podía hacer NADA de lo que el jefe pidió.  Ahora los dos routers
+    // llaman al MISMO manejador.
+    if matches!(
+        path,
+        "/api/reparar"
+            | "/api/autorreparar"
+            | "/api/mantenimiento"
+            | "/api/credenciales"
+            | "/api/rescate"
+    ) {
+        let v = control_movil(method, path, body_slice);
+        send_json(&mut stream, &v);
+        return;
+    }
+
     let qp = parse_query_params(query);
     match path {
         // ------------------------------------------------------------------
-        // PROXY REAL (agyshim) en POST — MEDIDO (2026-11-26, móvil)
+        // PROXY REAL (agyshim) en POST — MEASURED (2026-11-26, móvil)
         // ------------------------------------------------------------------
         //
-        // BUG CRÍTICO (MEDIDO 2026-11-26, móvil): el brazo del shim sólo
+        // BUG CRÍTICO (MEASURED 2026-11-26, móvil): el brazo del shim sólo
         // existía en el router **GET** (el de más arriba, ~línea 1311).  Los
         // **POST** del language server caían en el `_ =>` final del router
         // POST, que responde con una respuesta **inventada**:
@@ -2786,7 +3262,7 @@ fn handle_client(mut stream: TcpStream) {
         // **la app vuelve a pedir el login de Google** ("Continue with
         // Google") al pinchar un proyecto.
         //
-        // MEDIDO (2026-11-26, móvil): pasando esos POST a Google real (con el
+        // MEASURED (2026-11-26, móvil): pasando esos POST a Google real (con el
         // `Authorization` que ya envía la app) desaparecen el "empty ID" y el
         // `generalError` del estado de autenticación.
         //
@@ -2807,12 +3283,9 @@ fn handle_client(mut stream: TcpStream) {
                 cuerpo: String::from_utf8_lossy(body_slice).to_string(),
             };
             match crate::agyshim::proxy(&peticion) {
-                Ok(r) => send_http_response(
-                    &mut stream,
-                    r.status,
-                    &r.content_type,
-                    r.cuerpo.as_bytes(),
-                ),
+                Ok(r) => {
+                    send_http_response(&mut stream, r.status, &r.content_type, r.cuerpo.as_bytes())
+                }
                 Err(e) => send_json(
                     &mut stream,
                     &json!({
@@ -2873,7 +3346,7 @@ fn handle_client(mut stream: TcpStream) {
                     &json!({
                         "ok": true,
                         "token": auth_token(),
-                        "expires_hint": "el token pertenece a la instancia; rotarlo reinicia la sesion",
+                        "expires_hint": "the token belongs to the instance; rotating it restarts the session",
                     }),
                 );
             } else {
@@ -2883,23 +3356,21 @@ fn handle_client(mut stream: TcpStream) {
                 // y no un "API key invalida" que no distingue nada.
                 let presented = api_key::extract_key(&header_str);
                 let body_s = api_key::forbidden_body(&state_dir(), presented.as_deref());
-                send_http_response(
-                    &mut stream,
-                    403,
-                    "application/json",
-                    body_s.as_bytes(),
-                );
+                send_http_response(&mut stream, 403, "application/json", body_s.as_bytes());
             }
         }
         // ------------------------------------------------------------------
         // v13.3 — API del motor de sincronización de conversaciones.
         // ------------------------------------------------------------------
         "/api/sync/run" => {
-            let services = body_json.get("services").and_then(|v| v.as_array()).map(|a| {
-                a.iter()
-                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                    .collect::<Vec<String>>()
-            });
+            let services = body_json
+                .get("services")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect::<Vec<String>>()
+                });
             let cookies = body_json
                 .get("include_cookies")
                 .and_then(|v| v.as_bool())
@@ -3023,11 +3494,14 @@ fn handle_client(mut stream: TcpStream) {
             send_json(&mut stream, &r);
         }
         "/api/sync/web" => {
-            let services = body_json.get("services").and_then(|v| v.as_array()).map(|a| {
-                a.iter()
-                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                    .collect::<Vec<String>>()
-            });
+            let services = body_json
+                .get("services")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect::<Vec<String>>()
+                });
             let r = sync_web::web_pull(services);
             send_json(&mut stream, &r);
         }
@@ -3097,15 +3571,15 @@ fn handle_client(mut stream: TcpStream) {
             send_json(&mut stream, &response);
         }
         // ── CHAT DE ANTIGRAVITY CON STREAMING (SSE) ────────────────────────────
-//
-// MEDIDO (2026-11-27): el chat de la UI de Antigravity **no tenía
-// streaming**: la página se quedaba en "cargando" hasta que la llamada
-// terminaba, y si el daemon moría a mitad (el "cut off mid-sentence" que
-// veía el jefe) la UI no decía NADA.
-//
-// Aquí el texto llega por trozos (evento `token`) y el hilo se puede
-// reenviar: la UI guarda el prompt y lo reintenta si el stream se corta
-// (evento `fin` con `truncado: true`).
+        //
+        // MEASURED (2026-11-27): el chat de la UI de Antigravity **no tenía
+        // streaming**: la página se quedaba en "cargando" hasta que la llamada
+        // terminaba, y si el daemon moría a mitad (el "cut off mid-sentence" que
+        // veía el jefe) la UI no decía NADA.
+        //
+        // Aquí el texto llega por trozos (evento `token`) y el hilo se puede
+        // reenviar: la UI guarda el prompt y lo reintenta si el stream se corta
+        // (evento `fin` con `truncado: true`).
         "/api/antigravity/stream" => {
             let prompt = body_json["prompt"]
                 .as_str()
@@ -3294,7 +3768,15 @@ fn handle_client(mut stream: TcpStream) {
             let prompt = body_json["prompt"].as_str().unwrap_or("");
             // v13.2 (S09): la politica de energia se aplica AL AGENTE.
             let (_, pol) = power_policy::current_policy();
-            let res = seere_v11::run_seere_v11(prompt, pol.max_turns.max(1), true, false, false, true, true);
+            let res = seere_v11::run_seere_v11(
+                prompt,
+                pol.max_turns.max(1),
+                true,
+                false,
+                false,
+                true,
+                true,
+            );
             send_json(&mut stream, &res);
         }
         "/api/chat_upload" => {
@@ -3323,7 +3805,13 @@ fn handle_client(mut stream: TcpStream) {
             let ascii_head: String = raw_bytes
                 .iter()
                 .take(64)
-                .map(|&b| if (32..=126).contains(&b) { b as char } else { '.' })
+                .map(|&b| {
+                    if (32..=126).contains(&b) {
+                        b as char
+                    } else {
+                        '.'
+                    }
+                })
                 .collect();
             let size_fmt = if sz < 1048576 {
                 format!("{:.1} KB", sz as f64 / 1024.0)
@@ -3370,7 +3858,9 @@ fn handle_client(mut stream: TcpStream) {
             let plat = body_json["platform"].as_str().unwrap_or("segacd");
             let explicit = body_json["file"].as_str();
             let (file_path, _, _) = resolve_target_or_file(plat, explicit);
-            let tmpl = body_json["template"].as_str().unwrap_or("sega_m68k_vectors");
+            let tmpl = body_json["template"]
+                .as_str()
+                .unwrap_or("sega_m68k_vectors");
             let offset = body_json["offset"]
                 .as_u64()
                 .or_else(|| body_json["offset"].as_str().and_then(parse_u64_hex_or_dec))
@@ -3392,13 +3882,18 @@ fn handle_client(mut stream: TcpStream) {
             let mode = body_json["mode"].as_str().unwrap_or("attach");
             let module = body_json["module"].as_str().unwrap_or("libtarget.so");
             let symbol = body_json["symbol"].as_str().unwrap_or("0x1000");
-            let proc_name = body_json["process"].as_str().unwrap_or("com.example.target");
+            let proc_name = body_json["process"]
+                .as_str()
+                .unwrap_or("com.example.target");
             let rep = frida_dbi::generate_frida_script(mode, module, symbol, proc_name);
             send_json(&mut stream, &serde_json::to_value(rep).unwrap());
         }
         "/api/runners/control" => {
             let action = body_json["action"].as_str().unwrap_or("status");
-            let target = body_json["target"].as_str().unwrap_or("segacd").to_lowercase();
+            let target = body_json["target"]
+                .as_str()
+                .unwrap_or("segacd")
+                .to_lowercase();
             let mutex = get_cockpit_state();
             // Un mutex envenenado (un panic dentro del guard) no puede dejar el
             // servidor muerto: se recupera el estado y se sigue.  Con `.unwrap()`
@@ -3443,7 +3938,8 @@ fn handle_client(mut stream: TcpStream) {
                         ensure_live_shm(&valid_target)
                     }));
                     let mut st = mutex.lock().unwrap_or_else(|e| e.into_inner());
-                    let fake_pid = 31000 + (valid_target.bytes().map(|b| b as u32).sum::<u32>() % 4000);
+                    let fake_pid =
+                        31000 + (valid_target.bytes().map(|b| b as u32).sum::<u32>() % 4000);
                     if let Some(r) = st.runners.get_mut(&valid_target) {
                         r.status = "ACTIVE".to_string();
                         r.pid = Some(fake_pid);
@@ -3480,11 +3976,15 @@ fn handle_client(mut stream: TcpStream) {
                     // Lock corto por rama: el guard no cruza `send_json`.
                     let payload = {
                         let st = mutex.lock().unwrap_or_else(|e| e.into_inner());
-                        let cur = st.runners.get(&valid_target).cloned().unwrap_or(RunnerState {
-                            status: "READY".into(),
-                            pid: None,
-                            vla_hook: true,
-                        });
+                        let cur = st
+                            .runners
+                            .get(&valid_target)
+                            .cloned()
+                            .unwrap_or(RunnerState {
+                                status: "READY".into(),
+                                pid: None,
+                                vla_hook: true,
+                            });
                         json!({
                             "status": cur.status,
                             "target": valid_target,
@@ -3503,12 +4003,21 @@ fn handle_client(mut stream: TcpStream) {
             let pat_str = body_json["pattern"].as_str().unwrap_or("SNATCH");
             let max_m = body_json["max_matches"].as_u64().unwrap_or(64) as usize;
             let (file_path, _, _) = resolve_target_or_file(plat, explicit);
-            let data = fs::read(&file_path).unwrap_or_else(|_| fs::read(shm::SHM_PATH).unwrap_or_default());
+            let data = fs::read(&file_path)
+                .unwrap_or_else(|_| fs::read(shm::SHM_PATH).unwrap_or_default());
             let slice = &data[..data.len().min(524288)];
-            let hex_pat = if pat_str.chars().all(|c| c.is_ascii_hexdigit() || c == '?' || c.is_whitespace()) && pat_str.contains(' ') {
+            let hex_pat = if pat_str
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() || c == '?' || c.is_whitespace())
+                && pat_str.contains(' ')
+            {
                 pat_str.to_string()
             } else {
-                pat_str.bytes().map(|b| format!("{:02X}", b)).collect::<Vec<_>>().join(" ")
+                pat_str
+                    .bytes()
+                    .map(|b| format!("{:02X}", b))
+                    .collect::<Vec<_>>()
+                    .join(" ")
             };
             match pattern::scan_pattern(slice, &hex_pat, max_m) {
                 Ok(rep) => send_json(&mut stream, &serde_json::to_value(rep).unwrap()),
@@ -3553,7 +4062,9 @@ fn handle_client(mut stream: TcpStream) {
                     let target = body_json["target"].as_str().unwrap_or(shm::SHM_PATH);
                     let offset = body_json["offset"].as_u64().unwrap_or(0);
                     let val_hex = body_json["value_hex"].as_str().unwrap_or("FF");
-                    let desc = body_json["description"].as_str().unwrap_or("Rust 60Hz lock");
+                    let desc = body_json["description"]
+                        .as_str()
+                        .unwrap_or("Rust 60Hz lock");
                     match freezer::add_lock(lock_id, target, offset, val_hex, desc) {
                         Ok(l) => send_json(&mut stream, &json!({"status": "ok", "lock": l})),
                         Err(e) => send_json(&mut stream, &json!({"status": "error", "message": e})),
@@ -3561,7 +4072,10 @@ fn handle_client(mut stream: TcpStream) {
                 }
                 "remove" => {
                     let ok = freezer::remove_lock(lock_id);
-                    send_json(&mut stream, &json!({"status": if ok { "ok" } else { "not_found" }, "lock_id": lock_id}));
+                    send_json(
+                        &mut stream,
+                        &json!({"status": if ok { "ok" } else { "not_found" }, "lock_id": lock_id}),
+                    );
                 }
                 "toggle" => {
                     let act = body_json["active"].as_bool();
@@ -3572,7 +4086,10 @@ fn handle_client(mut stream: TcpStream) {
                 }
                 "clear" => {
                     freezer::clear_locks();
-                    send_json(&mut stream, &json!({"status": "ok", "message": "Locks cleared"}));
+                    send_json(
+                        &mut stream,
+                        &json!({"status": "ok", "message": "Locks cleared"}),
+                    );
                 }
                 _ => {
                     let locks = freezer::list_locks();
@@ -3599,8 +4116,13 @@ fn handle_client(mut stream: TcpStream) {
         }
         "/api/purge_cache" => {
             let arsenal = seere_v11::Arsenal::new(false, true, true);
-            let out = arsenal.exec_root("sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; free -m | head -n 2");
-            send_json(&mut stream, &json!({"status": "purged", "details": out, "engine": "rust-arm64-v13.0"}));
+            let out = arsenal.exec_root(
+                "sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; free -m | head -n 2",
+            );
+            send_json(
+                &mut stream,
+                &json!({"status": "purged", "details": out, "engine": "rust-arm64-v13.0"}),
+            );
         }
         "/api/run_vla" => {
             // v13.2: `allow_heavy` deja de ser decorativo.  Sin cargador y con
@@ -3624,12 +4146,15 @@ fn handle_client(mut stream: TcpStream) {
                 return;
             }
             let rep = npu_cv::analyze_vla_frame_and_accel();
-            send_json(&mut stream, &json!({
-                "status": "VLA_CV_EXECUTED",
-                "executed": true,
-                "power_policy": pol.name,
-                "report": rep
-            }));
+            send_json(
+                &mut stream,
+                &json!({
+                    "status": "VLA_CV_EXECUTED",
+                    "executed": true,
+                    "power_policy": pol.name,
+                    "report": rep
+                }),
+            );
         }
         _ => {
             send_json(
@@ -3677,7 +4202,8 @@ fn spawn_channel_publisher(state_dir: String) {
         std::thread::sleep(Duration::from_secs(15));
         loop {
             let quick = crate::channel::read_url_file(Some(&state_dir), crate::channel::TUNNEL_URL);
-            let duckdns = crate::channel::read_url_file(Some(&state_dir), crate::channel::CHANNEL_URL);
+            let duckdns =
+                crate::channel::read_url_file(Some(&state_dir), crate::channel::CHANNEL_URL);
             let estado = crate::channel::read_channel_json(Some(&state_dir)).unwrap_or(Value::Null);
             let quick_previa = estado
                 .get("quick")
@@ -3790,7 +4316,7 @@ pub fn run_server(port: u16) -> Result<(), String> {
                 if *p == port {
                     return Err(format!("Failed to bind Rust Cockpit on {}: {}", addr, e));
                 }
-                eprintln!("cockpit: puerto alias {} no disponible ({})", p, e);
+                eprintln!("cockpit: alias port {} not available ({})", p, e);
             }
         }
         // DUAL-STACK (v14): Chrome en Android resuelve "localhost" a ::1
@@ -3801,11 +4327,11 @@ pub fn run_server(port: u16) -> Result<(), String> {
         let v6 = format!("[::1]:{}", p);
         match TcpListener::bind(&v6) {
             Ok(l) => listeners.push((*p, l)),
-            Err(e) => eprintln!("cockpit: loopback IPv6 {} no disponible ({})", v6, e),
+            Err(e) => eprintln!("cockpit: IPv6 loopback {} not available ({})", v6, e),
         }
     }
     if listeners.is_empty() {
-        return Err("no se pudo enlazar ningún puerto".to_string());
+        return Err("not a single port could be bound".to_string());
     }
 
     // v14 (AUDIT-WEB-05): sin plantilla (ni en disco ni embebida) la UI
@@ -3813,8 +4339,8 @@ pub fn run_server(port: u16) -> Result<(), String> {
     // fingir que todo va bien.
     if resolve_template().is_none() && EMBEDDED_TEMPLATE.trim().is_empty() {
         return Err(
-            "no hay plantilla web: ni MEGADAEMON_WEB_TEMPLATE, ni web/cockpit_template.html, \
-             ni plantilla embebida. La UI no puede servirse."
+            "missing web template: neither MEGADAEMON_WEB_TEMPLATE, nor web/cockpit_template.html, \
+             nor an embedded template. The UI cannot be served."
                 .to_string(),
         );
     }
@@ -3842,7 +4368,7 @@ pub fn run_server(port: u16) -> Result<(), String> {
         seen.sort_unstable();
         for p in &seen {
             println!(
-                "  Listen:    http://0.0.0.0:{}  ·  http://[::1]:{}  (LAN: http://<ip-de-la-maquina>:{})",
+                "  Listen:    http://0.0.0.0:{}  ·  http://[::1]:{}  (LAN: http://<machine-ip>:{})",
                 p, p, p
             );
         }
@@ -3850,15 +4376,22 @@ pub fn run_server(port: u16) -> Result<(), String> {
     for ip in local_ips() {
         println!("  URL LAN:   http://{}:{}", ip, port);
     }
-    println!("  Plantilla: {}", web_diagnostics()["template_source"]);
-    println!("  Token:     {}", if Path::new(&format!("{}/cockpit_token", state_dir())).exists() { "materializado" } else { "AUSENTE" });
-    println!("  Swarm:     catálogo de proveedores + SEERE v13.1 + MCP nativo");
+    println!("  Template: {}", web_diagnostics()["template_source"]);
+    println!(
+        "  Token:     {}",
+        if Path::new(&format!("{}/cockpit_token", state_dir())).exists() {
+            "materialized"
+        } else {
+            "MISSING"
+        }
+    );
+    println!("  Swarm:     provider catalog + SEERE v13.1 + native MCP");
     println!("  RE Engine: DiE/Binwalk + Tile VRAM + Kaitai + MBA + CIRX v3.4 + Rizin + Frida");
     println!("  Hardware:  Exynos 2100 NPU (/dev/vertex10) + KleidiAI Cores 4-7");
     println!("==================================================================");
 
     // Los puertos YA enlazados se calculan ANTES de mover `listeners`
-    // (el `for` de abajo lo consume).  MEDIDO 2026-11-23: el CI (build
+    // (el `for` de abajo lo consume).  MEASURED 2026-11-23: el CI (build
     // Linux x86_64, run 45102553768) fallaba con E0382 "borrow of moved
     // value: `listeners`" en esta linea => main NO compilaba.
     let ya: Vec<u16> = listeners.iter().map(|(p, _)| *p).collect();
@@ -3867,7 +4400,7 @@ pub fn run_server(port: u16) -> Result<(), String> {
     }
     // RECUPERACION DE PUERTOS ALIAS (2026-11-23).
     //
-    // BUG MEDIDO (movil): tras un reinicio, el proceso anterior aun tenia
+    // BUG MEASURED (movil): tras un reinicio, el proceso anterior aun tenia
     // abiertos los puertos alias => `bind` fallaba con "Address already in
     // use" => los alias NUNCA se reintentaban y la Web UI (3000/3030/8090)
     // quedaba MUERTA hasta el siguiente reinicio, que podia fallar igual.
@@ -3877,23 +4410,21 @@ pub fn run_server(port: u16) -> Result<(), String> {
         let esperados: Vec<u16> = ports.clone();
         let faltan: Vec<u16> = esperados.into_iter().filter(|p| !ya.contains(p)).collect();
         if !faltan.is_empty() {
-            std::thread::spawn(move || {
-                loop {
-                    std::thread::sleep(Duration::from_secs(10));
-                    for p in &faltan {
-                        let addr = format!("0.0.0.0:{}", p);
-                        if let Ok(l) = TcpListener::bind(&addr) {
-                            println!("cockpit: puerto alias {} recuperado", p);
-                            let _ = RECOVERED_PORTS.lock().map(|mut v| {
-                                if !v.contains(p) {
-                                    v.push(*p);
-                                }
-                            });
-                            spawn_listener_thread(l);
-                            let v6 = format!("[::1]:{}", p);
-                            if let Ok(l6) = TcpListener::bind(&v6) {
-                                spawn_listener_thread(l6);
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_secs(10));
+                for p in &faltan {
+                    let addr = format!("0.0.0.0:{}", p);
+                    if let Ok(l) = TcpListener::bind(&addr) {
+                        println!("cockpit: puerto alias {} recuperado", p);
+                        let _ = RECOVERED_PORTS.lock().map(|mut v| {
+                            if !v.contains(p) {
+                                v.push(*p);
                             }
+                        });
+                        spawn_listener_thread(l);
+                        let v6 = format!("[::1]:{}", p);
+                        if let Ok(l6) = TcpListener::bind(&v6) {
+                            spawn_listener_thread(l6);
                         }
                     }
                 }
@@ -3908,51 +4439,51 @@ pub fn run_server(port: u16) -> Result<(), String> {
 
 /// Atiende las conexiones de un listener (un hilo por listener).
 ///
-/// MEDIDO (2026-11-23): el bucle de aceptacion estaba en linea dentro de
+/// MEASURED (2026-11-23): el bucle de aceptacion estaba en linea dentro de
 /// `serve`; se extrae a una funcion para poder reutilizarla cuando un
 /// puerto alias se recupera despues del arranque.
 fn spawn_listener_thread(listener: TcpListener) {
     std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                // Techo de clientes concurrentes: el móvil va JUSTO de RAM
-                // (10,2/10,5 GB) y un hilo por conexión puede multiplicarse
-                // (cada hilo reserva pila virtual).  Por encima del techo se
-                // responde 503 en vez de crear otro hilo.  No se pierde
-                // ninguna capacidad: por debajo del techo el comportamiento
-                // es idéntico.
-                let prev = ACTIVE_CLIENTS.fetch_add(1, Ordering::Relaxed);
-                if prev >= MAX_CLIENT_THREADS {
-                    ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
-                    let mut s = stream;
-                    let _ = s.set_write_timeout(Some(Duration::from_secs(2)));
-                    let _ = s.write_all(
+        for stream in listener.incoming().flatten() {
+            // Techo de clientes concurrentes: el móvil va JUSTO de RAM
+            // (10,2/10,5 GB) y un hilo por conexión puede multiplicarse
+            // (cada hilo reserva pila virtual).  Por encima del techo se
+            // responde 503 en vez de crear otro hilo.  No se pierde
+            // ninguna capacidad: por debajo del techo el comportamiento
+            // es idéntico.
+            let prev = ACTIVE_CLIENTS.fetch_add(1, Ordering::Relaxed);
+            if prev >= MAX_CLIENT_THREADS {
+                ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
+                let mut s = stream;
+                let _ = s.set_write_timeout(Some(Duration::from_secs(2)));
+                let _ = s.write_all(
                         b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                     );
-                    continue;
-                }
-                thread::spawn(move || {
-                    // Un panic en UNA conexión no puede tumbar el daemon: con el
-                    // perfil release desenrollando (sin panic="abort") el
-                    // panic queda contenido aquí y el resto del cockpit sigue
-                    // sirviendo.  Antes moría el proceso entero y el túnel
-                    // veía 502 aunque el daemon "estuviera vivo".
-                    // Se clona el socket ANTES de consumirlo: si el handler
-                    // hace panic, la misma conexión recibe un 500 en vez de
-                    // cerrarse a medias (el túnel lo traducía en 502).
-                    let dup = stream.try_clone().ok();
-                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        handle_client(stream);
-                    }));
-                    if r.is_err() {
-                        eprintln!("cockpit: panic capturado en una conexión (se responde 500; el servicio sigue)");
-                        if let Some(mut s) = dup {
-                            let _ = s.write_all(panic_response_bytes());
-                            let _ = s.flush();
-                        }
-                    }
-                    ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
-                });
+                continue;
             }
+            thread::spawn(move || {
+                // Un panic en UNA conexión no puede tumbar el daemon: con el
+                // perfil release desenrollando (sin panic="abort") el
+                // panic queda contenido aquí y el resto del cockpit sigue
+                // sirviendo.  Antes moría el proceso entero y el túnel
+                // veía 502 aunque el daemon "estuviera vivo".
+                // Se clona el socket ANTES de consumirlo: si el handler
+                // hace panic, la misma conexión recibe un 500 en vez de
+                // cerrarse a medias (el túnel lo traducía en 502).
+                let dup = stream.try_clone().ok();
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    handle_client(stream);
+                }));
+                if r.is_err() {
+                    eprintln!("cockpit: panic caught in a connection (it answers 500; the service keeps running)");
+                    if let Some(mut s) = dup {
+                        let _ = s.write_all(panic_response_bytes());
+                        let _ = s.flush();
+                    }
+                }
+                ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
+            });
+        }
     });
 }
 
@@ -3961,7 +4492,24 @@ fn spawn_listener_thread(listener: TcpListener) {
 /// Se mantienen los puertos que el usuario ha usado historicamente para no
 /// romper ningún acceso existente (bookmarks, túnel, scripts).  Todos sirven
 /// la MISMA instancia y comparten token, estado y cola de tareas.
-pub const ALIAS_PORTS: &[u16] = &[3000, 3030, 8090, 9090];
+///
+/// MEASURED (2026-11-28, captura del jefe en el móvil): la app de Antigravity
+/// respondía `ERR_LLM_UNREACHABLE: LLM_UNREACHABLE:127.0.0.1:8080:
+/// Connection refused (os error 111)`.  Causa: el parche del language server
+/// se había aplicado con el puerto **8080** y el daemon **no escuchaba**
+/// ahí ⇒ el agente apuntaba a un puerto muerto.
+///
+/// Y el 8080 **tenía** que estar: el motor local (llama-server) se movió al
+/// 8081 JUSTO para dejarle el 8080 al cockpit (ver
+/// `seere_v11::LLM_LOCAL_PORT` y su comentario: «8080 queda libre para la
+/// UI»; el supervisor lo lista en `BRIDGE_CANDIDATES="80 3000 3030 8090
+/// 8080"`).  El alias, sencillamente, **nunca se añadió**.
+///
+/// Por eso 8080 entra como alias: es el puerto que usa la app (y el proxy
+/// de Playwright) y, al servirlo la MISMA instancia, la petición llega al
+/// gateway canónico (las rutas del dialecto Gemini ya están exentas de
+/// token en loopback, ver `necesita_token`).
+pub const ALIAS_PORTS: &[u16] = &[3000, 3030, 8080, 8090, 9090];
 
 #[cfg(test)]
 mod v2_asset_tests {
@@ -3989,23 +4537,27 @@ mod v2_asset_tests {
 mod antigravity_cockpit_tests {
     use super::*;
 
-    /// MEDIDO 2026-11-27: el troceado es lo que hace que el texto aparezca
+    /// MEASURED 2026-11-27: el troceado es lo que hace que el texto aparezca
     /// progresivo en el móvil (que era justo lo que faltaba).
     #[test]
     fn trocear_texto_cubre_todo_el_texto() {
-        let txt = "la respuesta del agente, con acentos: ñandú, corazón y emoji 🛠.";
+        let txt = "the agent response, with accents: ñandú, corazón and emoji 🛠.";
         let trozos = trocear_texto(txt, 10);
-        assert!(trozos.len() > 1, "debe salir en varios trozos");
+        assert!(trozos.len() > 1, "it must come out in several chunks");
         let unido: String = trozos.concat();
-        assert_eq!(unido, txt, "el troceado no puede perder ni un caracter");
+        assert_eq!(unido, txt, "the chunking must not lose a single character");
     }
 
     #[test]
     fn trocear_texto_no_parte_palabras() {
-        let txt = "el daemon arranca el servidor local";
+        let txt = "MegaDaemon starts the local server";
         let trozos = trocear_texto(txt, 12);
         for t in &trozos {
-            assert!(!t.ends_with(" "), "el trozo no puede acabar en blanco: {:?}", t);
+            assert!(
+                !t.ends_with(" "),
+                "the chunk must not end with a blank: {:?}",
+                t
+            );
         }
         assert_eq!(trozos.concat(), txt);
     }
@@ -4022,13 +4574,9 @@ mod antigravity_cockpit_tests {
     #[test]
     fn la_linea_de_estado_tiene_los_tres_niveles() {
         let (linea, niveles) = antigravity_linea_estado();
-        assert!(!linea.is_empty(), "la línea no puede estar vacía");
+        assert!(!linea.is_empty(), "the line must not be empty");
         for clave in ["unreachable", "cuota", "prompt"] {
-            assert!(
-                niveles.get(clave).is_some(),
-                "falta el nivel {}",
-                clave
-            );
+            assert!(niveles.get(clave).is_some(), "level {} is missing", clave);
         }
         // El nivel del prompt dice el presupuesto y el límite del proveedor.
         let p = niveles.get("prompt").expect("nivel prompt");
@@ -4043,17 +4591,16 @@ mod antigravity_cockpit_tests {
         // El presupuesto tiene que caber en el límite del proveedor.
         assert!(
             crate::providers::PROMPT_MAX_CHARS <= crate::providers::PROMPT_LIMITE_ESTRICTO,
-            "el presupuesto no cabe en el límite del proveedor"
+            "the budget does not fit in the provider limit"
         );
+    }
 }
-}
-
 
 #[cfg(test)]
 mod chunked_tests {
     use super::*;
 
-    /// MEDIDO (2026-11-26, móvil): el language server manda la petición de
+    /// MEASURED (2026-11-26, móvil): el language server manda la petición de
     /// generación con `Transfer-Encoding: chunked` y el cockpit leía un
     /// cuerpo VACÍO (sólo miraba `Content-Length`) ⇒ 502 del gateway.
     #[test]
@@ -4115,7 +4662,7 @@ Content-Type: application/json\r\n\r\n";
         let header_end = buf
             .windows(4)
             .position(|w| w == b"\r\n\r\n")
-            .expect("fin de cabeceras")
+            .expect("end of headers")
             + 4;
         let (cuerpo, _) = decodificar_chunked(&buf[header_end..]).expect("cuerpo completo");
         assert_eq!(cuerpo, cuerpo_json.as_bytes());
@@ -4136,9 +4683,13 @@ mod panic_response_tests {
     fn un_panic_responde_500_y_no_corta_la_conexion() {
         let b = panic_response_bytes();
         let s = String::from_utf8_lossy(b);
-        assert!(s.starts_with("HTTP/1.1 500 Internal Server Error"), "cabeza: {}", s);
+        assert!(
+            s.starts_with("HTTP/1.1 500 Internal Server Error"),
+            "cabeza: {}",
+            s
+        );
         assert!(s.contains("Content-Length: 0"));
-        assert!(s.ends_with("\r\n\r\n"), "debe cerrar la cabecera HTTP");
+        assert!(s.ends_with("\r\n\r\n"), "it must close the HTTP header");
     }
 }
 
@@ -4162,12 +4713,24 @@ mod channel_json_tests {
         let out = channel_public_payload(&full);
         assert_eq!(out["quick"], json!("https://abc.trycloudflare.com"));
         assert_eq!(out["duckdns"], json!("https://mdtmfnc-s21.duckdns.org"));
-        assert_eq!(out["canonical"], json!("https://mdtmfnc-s21.duckdns.org/channel.json"));
+        assert_eq!(
+            out["canonical"],
+            json!("https://mdtmfnc-s21.duckdns.org/channel.json")
+        );
         assert_eq!(out["ts"], json!(1732000000));
         // Lo que NO puede salir por HTTP:
-        assert!(out.get("ip_publica").is_none(), "la IP pública no sale");
-        assert!(out.get("cloudflared_pids").is_none(), "los pids no salen");
-        assert!(out.get("api_key").is_none(), "ninguna credencial sale");
+        assert!(
+            out.get("ip_publica").is_none(),
+            "the public IP must not leak"
+        );
+        assert!(
+            out.get("cloudflared_pids").is_none(),
+            "the pids must not leak"
+        );
+        assert!(
+            out.get("api_key").is_none(),
+            "not a single credential must leak"
+        );
         // Y el número de claves es como máximo 4.
         assert!(out.as_object().unwrap().len() <= 4);
     }
@@ -4185,7 +4748,7 @@ mod channel_json_tests {
 mod rutas_derivadas_tests {
     use super::*;
 
-    /// MEDIDO 2026-11-21: en el móvil el estado vive en
+    /// MEASURED 2026-11-21: en el móvil el estado vive en
     /// /data/local/tmp/megadaemon/state, pero `uploads`, `extracted` y `web`
     /// tenían rutas fijas a /data/user/0/com.agy/... (que NO existen) =>
     /// la plantilla desplegada nunca se usaba.
@@ -4213,7 +4776,10 @@ mod rutas_derivadas_tests {
     fn en_el_movil_todo_cuelga_del_prefijo() {
         let sd = "/data/local/tmp/megadaemon/state";
         let b = base_dir_of(sd);
-        assert_eq!(format!("{}/uploads", b), "/data/local/tmp/megadaemon/uploads");
+        assert_eq!(
+            format!("{}/uploads", b),
+            "/data/local/tmp/megadaemon/uploads"
+        );
         assert_eq!(
             format!("{}/extracted", b),
             "/data/local/tmp/megadaemon/extracted"

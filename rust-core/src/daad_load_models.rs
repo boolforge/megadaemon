@@ -451,7 +451,8 @@ fn rejected_admission(
 /// Validates the retained one-code-hunk + `HUNK_RELOC32` + `HUNK_END` subset.
 pub fn parse_amiga_hunk_executable(data: &[u8]) -> Result<AmigaHunkFields, String> {
     let mut offset = 0usize;
-    let (marker, next) = read_be_u32(data, offset).map_err(|_| "truncated Hunk word".to_string())?;
+    let (marker, next) =
+        read_be_u32(data, offset).map_err(|_| "truncated Hunk word".to_string())?;
     offset = next;
     if marker != AMIGA_HUNK_HEADER {
         return Err("missing HUNK_HEADER (0x000003F3)".to_string());
@@ -482,7 +483,8 @@ pub fn parse_amiga_hunk_executable(data: &[u8]) -> Result<AmigaHunkFields, Strin
     offset = next;
     let declared_code_longwords = declared_size_word & 0x3FFF_FFFF;
 
-    let (marker, next) = read_be_u32(data, offset).map_err(|_| "truncated Hunk word".to_string())?;
+    let (marker, next) =
+        read_be_u32(data, offset).map_err(|_| "truncated Hunk word".to_string())?;
     offset = next;
     if marker != AMIGA_HUNK_CODE {
         return Err("expected HUNK_CODE after header".to_string());
@@ -506,7 +508,8 @@ pub fn parse_amiga_hunk_executable(data: &[u8]) -> Result<AmigaHunkFields, Strin
     }
     offset += code_size;
 
-    let (marker, next) = read_be_u32(data, offset).map_err(|_| "truncated Hunk word".to_string())?;
+    let (marker, next) =
+        read_be_u32(data, offset).map_err(|_| "truncated Hunk word".to_string())?;
     offset = next;
     if marker != AMIGA_HUNK_RELOC32 {
         return Err("expected HUNK_RELOC32 after code payload".to_string());
@@ -554,7 +557,8 @@ pub fn parse_amiga_hunk_executable(data: &[u8]) -> Result<AmigaHunkFields, Strin
             .ok_or_else(|| "relocation count overflow".to_string())?;
     }
 
-    let (marker, next) = read_be_u32(data, offset).map_err(|_| "truncated Hunk word".to_string())?;
+    let (marker, next) =
+        read_be_u32(data, offset).map_err(|_| "truncated Hunk word".to_string())?;
     offset = next;
     if marker != AMIGA_HUNK_END || offset != data.len() {
         return Err("expected terminal HUNK_END with no trailing bytes".to_string());
@@ -614,9 +618,7 @@ pub fn parse_atari_st_prg(data: &[u8]) -> Result<AtariStPrgFields, String> {
         return Err("PRG declared segments exceed retained file".to_string());
     }
     if absflag != 0 {
-        return Err(
-            "retained PRG absolute flag is not the expected relocatable form".to_string(),
-        );
+        return Err("retained PRG absolute flag is not the expected relocatable form".to_string());
     }
     if relocation_offset
         .checked_add(5)
@@ -798,12 +800,7 @@ pub fn verify_c64_prg(data: &[u8]) -> LoadModelAdmission {
             required_future_capture_fields: owned_fields(C64_ENTRY_STATE_REQUIRED_CAPTURE_FIELDS),
             error: None,
         },
-        Err(e) => rejected_admission(
-            "c64_prg",
-            data,
-            C64_ENTRY_STATE_REQUIRED_CAPTURE_FIELDS,
-            e,
-        ),
+        Err(e) => rejected_admission("c64_prg", data, C64_ENTRY_STATE_REQUIRED_CAPTURE_FIELDS, e),
     }
 }
 
@@ -823,7 +820,11 @@ pub fn validate_c64_entry_state_contract(contract: &Value) -> Result<(), String>
         .iter()
         .map(|s| Value::String((*s).to_string()))
         .collect();
-    if contract.get("required_capture_fields").and_then(Value::as_array) != Some(&expected_fields) {
+    if contract
+        .get("required_capture_fields")
+        .and_then(Value::as_array)
+        != Some(&expected_fields)
+    {
         return Err("contract must preserve the C64 future-capture field schema".to_string());
     }
     let profiles = contract
@@ -849,11 +850,12 @@ pub fn validate_c64_entry_state_contract(contract: &Value) -> Result<(), String>
         if profile.get("basic_sys_entry").and_then(Value::as_u64)
             != Some(C64_EXPECTED_SYS_TARGET as u64)
         {
-            return Err(
-                "contract must retain the measured BASIC SYS 2063 declaration".to_string(),
-            );
+            return Err("contract must retain the measured BASIC SYS 2063 declaration".to_string());
         }
-        if !matches!(profile.get("entry_state_observation"), None | Some(Value::Null)) {
+        if !matches!(
+            profile.get("entry_state_observation"),
+            None | Some(Value::Null)
+        ) {
             let aid = profile
                 .get("artifact_id")
                 .and_then(Value::as_str)
@@ -961,9 +963,7 @@ pub fn parse_amsdos_binary_header(data: &[u8]) -> Result<CpcAmsdosFields, String
     let entry_address = read_le_u16(data, 0x1A)?;
     let real_size = read_le_u24(data, 0x40)?;
     let stored_checksum = read_le_u16(data, 0x43)?;
-    let computed_checksum: u16 = data[..0x43]
-        .iter()
-        .fold(0u32, |acc, &b| acc + (b as u32)) as u16;
+    let computed_checksum: u16 = data[..0x43].iter().fold(0u32, |acc, &b| acc + (b as u32)) as u16;
     let stored_payload_size = data.len() - CPC_AMSDOS_HEADER_SIZE;
 
     if stored_checksum != computed_checksum {
@@ -1181,9 +1181,7 @@ pub fn parse_plus3dos_header(data: &[u8]) -> Result<ZxPlus3DosFields, String> {
         return Err("missing or truncated PLUS3DOS header".to_string());
     }
     let stored_checksum = data[127];
-    let computed_checksum: u8 = data[..127]
-        .iter()
-        .fold(0u32, |acc, &b| acc + (b as u32)) as u8;
+    let computed_checksum: u8 = data[..127].iter().fold(0u32, |acc, &b| acc + (b as u32)) as u8;
     if stored_checksum != computed_checksum {
         return Err(format!(
             "PLUS3DOS header checksum differs (stored 0x{:02X}, computed 0x{:02X})",
@@ -1370,7 +1368,10 @@ pub fn verify_load_model(platform: &str, data: &[u8]) -> LoadModelAdmission {
             input_size: data.len(),
             evidence: json!({}),
             required_future_capture_fields: Vec::new(),
-            error: Some(format!("unsupported DAAD load-model platform '{}'", platform)),
+            error: Some(format!(
+                "unsupported DAAD load-model platform '{}'",
+                platform
+            )),
         },
     }
 }
@@ -1484,7 +1485,7 @@ mod tests {
         buf[22..24].copy_from_slice(&0x0000u16.to_le_bytes()); // initial_cs
         buf[24..26].copy_from_slice(&28u16.to_le_bytes()); // relocation_offset
         buf[26..28].copy_from_slice(&0u16.to_le_bytes()); // overlay_number
-        // 1 relocation entry at offset 28: seg=0, off=0x0010 (within 448 B load module)
+                                                          // 1 relocation entry at offset 28: seg=0, off=0x0010 (within 448 B load module)
         buf[28..30].copy_from_slice(&0x0010u16.to_le_bytes());
         buf[30..32].copy_from_slice(&0x0000u16.to_le_bytes());
         buf[64] = 0x90; // NOP at entry

@@ -43,7 +43,6 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-
 /// El argumento **posicional** n (0 = nombre del binario, 1 = subcomando).
 ///
 /// BUG REAL (medido el 2026-11-22 en el móvil): el uso documentado decía
@@ -303,7 +302,8 @@ fn cmd_plan() -> Result<ExitCode, String> {
     let decision = backup_plan::validate(&proposal, &real_packages, human_gate);
 
     // 4. Se guarda el plan (decisión + propuesta cruda).
-    std::fs::create_dir_all(&out).map_err(|e| format!("no se puede crear {}: {e}", out.display()))?;
+    std::fs::create_dir_all(&out)
+        .map_err(|e| format!("no se puede crear {}: {e}", out.display()))?;
     let plan_path = backup_plan::plan_path(&out);
     backup_plan::write_plan(&plan_path, &decision)?;
 
@@ -325,7 +325,10 @@ fn cmd_plan() -> Result<ExitCode, String> {
         for p in &decision.packages {
             println!("  · {p}");
         }
-        println!("exclusiones aceptadas ({}):", decision.exclude_patterns.len());
+        println!(
+            "exclusiones aceptadas ({}):",
+            decision.exclude_patterns.len()
+        );
         for p in &decision.exclude_patterns {
             println!("  · {p}");
         }
@@ -390,9 +393,15 @@ fn cmd_create() -> Result<ExitCode, String> {
         println!("paquetes   : {}", report.packages.join(", "));
         println!("ficheros   : {} ({} bytes)", report.files, report.bytes);
         println!("segmentos  : {}", report.segments);
-        println!("excluidos  : {} ficheros ({} bytes)", report.excluded_files, report.excluded_bytes);
+        println!(
+            "excluidos  : {} ficheros ({} bytes)",
+            report.excluded_files, report.excluded_bytes
+        );
         println!("manifiesto : sha256 {}", report.manifest_sha256);
-        println!("carga      : {} -> {}", report.loadavg_before, report.loadavg_after);
+        println!(
+            "carga      : {} -> {}",
+            report.loadavg_before, report.loadavg_after
+        );
         println!(
             "lectura    : {:.3} MiB/s ({})",
             report.read_mib_per_s,
@@ -410,7 +419,10 @@ fn cmd_create() -> Result<ExitCode, String> {
             println!("plan (LLM+validación): sha256 {}", report.plan_sha256);
             if let Some(p) = &report.plan {
                 if let Some(s) = p.get("summary") {
-                    println!("  resumen        : {}", serde_json::to_string(s).unwrap_or_default());
+                    println!(
+                        "  resumen        : {}",
+                        serde_json::to_string(s).unwrap_or_default()
+                    );
                 }
             }
         }
@@ -468,13 +480,19 @@ fn cmd_verify() -> Result<ExitCode, String> {
         );
     } else {
         println!("segmentos      : {}", report.segments);
-        println!("entradas       : {} ({} bytes)", report.entries, report.bytes);
+        println!(
+            "entradas       : {} ({} bytes)",
+            report.entries, report.bytes
+        );
         println!("manifiesto ok  : {}", report.manifest_ok);
         println!("desajustes     : {}", report.mismatches.len());
         println!("faltantes      : {}", report.missing.len());
         println!("sobrantes      : {}", report.extra.len());
         println!("tiempo         : {} ms", report.elapsed_ms);
-        println!("resultado      : {}", if report.ok { "OK" } else { "FALLO" });
+        println!(
+            "resultado      : {}",
+            if report.ok { "OK" } else { "FALLO" }
+        );
         for m in report.mismatches.iter().take(20) {
             println!("  · {m}");
         }
@@ -524,7 +542,11 @@ fn cmd_restore() -> Result<ExitCode, String> {
     } else {
         println!(
             "modo          : {}",
-            if report.dry_run { "SIMULACRE (nada escrito)" } else { "REAL" }
+            if report.dry_run {
+                "SIMULACRE (nada escrito)"
+            } else {
+                "REAL"
+            }
         );
         println!("ficheros      : {} ({} bytes)", report.files, report.bytes);
         println!("escritos      : {}", report.written);
@@ -555,7 +577,7 @@ fn cmd_upload() -> Result<ExitCode, String> {
         _ => folder,
     };
     let workers = arg_usize("--workers", 3);
-    // 1 MiB por defecto (MEDIDO: la subida va a ~297,6 KiB/s ⇒ el trozo no
+    // 1 MiB por defecto (MEASURED: la subida va a ~297,6 KiB/s ⇒ el trozo no
     // es el cuello; 1 MiB son 16 peticiones por segmento de 16 MiB).
     let chunk_bytes = arg_u64("--chunk-bytes", backup_apps::UPLOAD_CHUNK_BYTES);
     let name = arg("--name").unwrap_or_else(|| {
@@ -630,7 +652,8 @@ fn cmd_upload() -> Result<ExitCode, String> {
             let Some(seg) = header.segments.iter().find(|s| s.index == idx) else {
                 continue;
             };
-            let dest = std::env::temp_dir().join(format!("md-backup-dl-{idx}-{}", std::process::id()));
+            let dest =
+                std::env::temp_dir().join(format!("md-backup-dl-{idx}-{}", std::process::id()));
             let r = megadaemon_core::drive_native::download_file(&file_id, &dest, Some(&state_dir));
             match r {
                 Ok(_) => {
@@ -655,7 +678,11 @@ fn cmd_upload() -> Result<ExitCode, String> {
     }
     let up_ms = stats.ended_ms.saturating_sub(stats.started_ms);
     let mibs = backup_apps::mib_per_s(stats.bytes, up_ms.max(1));
-    let eta = backup_apps::eta_s(stats.bytes, stats.total_bytes.max(stats.bytes), up_ms.max(1));
+    let eta = backup_apps::eta_s(
+        stats.bytes,
+        stats.total_bytes.max(stats.bytes),
+        up_ms.max(1),
+    );
     let out_json = json!({
         "ok": errors.is_empty(),
         "container": out.to_string_lossy(),
@@ -674,14 +701,18 @@ fn cmd_upload() -> Result<ExitCode, String> {
         "create": create_report,
     });
     if flag("--json") {
-        println!("{}", serde_json::to_string_pretty(&out_json).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&out_json).unwrap_or_default()
+        );
     } else {
         println!("segmentos subidos : {}", stats.segments);
-        println!("bytes subidos     : {} ({})", stats.bytes, human_bytes(stats.bytes));
         println!(
-            "velocidad         : {:.3} MiB/s (subida pura)",
-            mibs
+            "bytes subidos     : {} ({})",
+            stats.bytes,
+            human_bytes(stats.bytes)
         );
+        println!("velocidad         : {:.3} MiB/s (subida pura)", mibs);
         println!("ETA               : {} s", eta.round() as u64);
         println!("tiempo total      : {} ms", wall_ms);
         println!("errores           : {}", errors.len());
@@ -715,9 +746,11 @@ fn cmd_upload() -> Result<ExitCode, String> {
 fn cmd_fetch() -> Result<ExitCode, String> {
     let folder = arg("--folder").ok_or("fetch necesita --folder <ID_DE_DRIVE>")?;
     let name = arg("--name").ok_or("fetch necesita --name <NOMBRE_DEL_BACKUP>")?;
-    let dest = PathBuf::from(arg("--dest").or_else(|| arg("--out")).ok_or(
-        "fetch necesita --dest <dir>",
-    )?);
+    let dest = PathBuf::from(
+        arg("--dest")
+            .or_else(|| arg("--out"))
+            .ok_or("fetch necesita --dest <dir>")?,
+    );
     let state_dir = arg("--state-dir").unwrap_or_else(|| DEFAULT_STATE_DIR.to_string());
     let report = backup_apps::fetch_from_drive(&folder, &name, &dest, Some(&state_dir))?;
     if flag("--json") {
@@ -727,7 +760,11 @@ fn cmd_fetch() -> Result<ExitCode, String> {
         );
     } else {
         println!("destino    : {}", report.dest);
-        println!("segmentos  : {} ({} bytes)", report.segments, human_bytes(report.bytes));
+        println!(
+            "segmentos  : {} ({} bytes)",
+            report.segments,
+            human_bytes(report.bytes)
+        );
         println!("trozos verificados: {}", report.chunks_verified);
         println!("manifiesto ok: {}", report.manifest_ok);
         println!("desajustes : {}", report.mismatches.len());
@@ -777,14 +814,8 @@ fn cmd_bench_upload() -> Result<ExitCode, String> {
     let md = std::fs::metadata(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let size = md.len();
     let t0 = Instant::now();
-    let up = backup_apps::upload_file_chunked(
-        &file,
-        &name,
-        &folder,
-        Some(&state_dir),
-        chunk_bytes,
-        4,
-    )?;
+    let up =
+        backup_apps::upload_file_chunked(&file, &name, &folder, Some(&state_dir), chunk_bytes, 4)?;
     let ms = t0.elapsed().as_millis() as u64;
     let mibs = backup_apps::mib_per_s(size, ms.max(1));
     println!(

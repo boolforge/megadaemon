@@ -224,7 +224,7 @@ pub extern "C" fn megadaemon_hooks_version() -> u32 {
 /// Se puede desactivar con `MEGADAEMON_HOOKS_AUTOSTART=0` (útil para
 /// cargar la librería y activarla después a mano).
 ///
-/// MEDIDO (2026-11-23, crate `ctor` 1.0.14 leído del `.crate`): el
+/// MEASURED (2026-11-23, crate `ctor` 1.0.14 leído del `.crate`): el
 /// atributo **exige** `unsafe`:
 /// `src/parse.rs` tiene un `compile_error!("Missing unsafe keyword in
 /// #[ctor] annotation. Use #[ctor(unsafe)]")` que salta cuando la función

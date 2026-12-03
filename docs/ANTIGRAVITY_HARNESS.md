@@ -25,7 +25,7 @@ bash tools/agy_harness/launch_ls.sh --port 8085 --timeout 90
 TOKEN_FILE=/ruta/token.json bash tools/agy_harness/launch_ls.sh --port 8085
 ```
 
-## Tres requisitos MEDIDOS (sin ellos el LS muere con rc=1 y sin mensaje)
+## Tres requisitos MEASURED (sin ellos el LS muere con rc=1 y sin mensaje)
 
 1. **PTY.** El LS hace `ioctl(1, TCGETS)` al arrancar; si stdout no es una
    terminal devuelve `ENOTTY` y sale con código 1. Sin PTY el `--help` no
@@ -112,7 +112,7 @@ group_id text
 confirman en el esquema la existencia de **combates entre agentes** (el
 agente perdedor queda marcado) y de agrupación de conversaciones.
 
-## BLOQUEO MEDIDO: la puerta de autenticación
+## BLOQUEO MEASURED: la puerta de autenticación
 
 Con el token local falso el LS registra:
 

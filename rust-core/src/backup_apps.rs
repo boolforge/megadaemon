@@ -33,12 +33,12 @@
 //! `backup_inventory` (`apply_io_limits`, `loadavg_tuple`),
 //! `drive_client`/`drive_native`/`google_auth` (subida resumible nativa).
 
-use crate::backup_crypto::{self, ChunkCipher, KdfMethod, KdfParams, ManifestEntry, AEGIS_KEY_LEN};
+use crate::backup_crypto::{self, ChunkCipher, KdfParams, ManifestEntry, AEGIS_KEY_LEN};
 // El manifiesto es parte de la API pública del motor (lo usan el CLI, el MCP
 // y los tests) ⇒ se re-exporta.
 pub use crate::backup_crypto::Manifest;
-use crate::backup_glob::glob_match;
 use crate::backup_formats::{safe_relative_path, TarStream};
+use crate::backup_glob::glob_match;
 use crate::backup_io::{apply_io_limits, loadavg_tuple};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -81,7 +81,7 @@ pub const LABEL_SEGMENT_AAD: &str = "MDAPP1-aegis256-aad-v1";
 pub const DEFAULT_SEGMENT_BYTES: u64 = 16 * 1024 * 1024;
 /// Tope del tamaño de un segmento: 32 MiB.
 ///
-/// MEDIDO (2026-11-22): el móvil tiene la RAM justa y el sello de un
+/// MEASURED (2026-11-22): el móvil tiene la RAM justa y el sello de un
 /// segmento trabaja con **tres** copias en memoria (el `.plain` leído, el
 /// marco AEAD y el fichero final) ⇒ con 32 MiB el pico es ~96 MiB. Con
 /// 1 GiB (el tope anterior) el pico sería de ~3 GiB: el OOM killer se
@@ -91,7 +91,7 @@ pub const MAX_SEGMENT_BYTES: u64 = 32 * 1024 * 1024;
 pub const DRIVE_CHUNK_MIN: u64 = 256 * 1024;
 /// Tamaño del trozo de subida: **1 MiB**.
 ///
-/// MEDIDO 2026-11-22: la subida a Drive va a ~297,6 KiB/s ⇒ el trozo **no**
+/// MEASURED 2026-11-22: la subida a Drive va a ~297,6 KiB/s ⇒ el trozo **no**
 /// es el cuello de botella; el coste real es el número de peticiones. 1 MiB
 /// es el equilibrio: un segmento de 16 MiB son 16 trozos (16 peticiones
 /// resumibles) y Drive acepta 1 MiB sin problema (el mínimo son 256 KiB y
@@ -114,7 +114,7 @@ pub const MIN_INFLIGHT_SEGMENTS: usize = 4;
 
 /// Directorios **regenerables** dentro de los datos de una app.
 ///
-/// MEDIDO 2026-11-22 en el S21 Ultra: `caches 2,61 GiB + oat 7,28 GiB +
+/// MEASURED 2026-11-22 en el S21 Ultra: `caches 2,61 GiB + oat 7,28 GiB +
 /// *.dm 0,41 GiB + dalvik-cache 0,26 GiB + iLovePDF 0,77 GiB = 11,32 GiB` de
 /// basura regenerable. `oat/`, `*.dm` y `dalvik-cache/` **no** están dentro de
 /// `/data/user/0/<pkg>` (viven en `/data/app` y `/data/dalvik-cache`), así que
@@ -127,7 +127,7 @@ pub const REGENERABLE_SUFFIXES: &[&str] = &[".dm"];
 
 /// Rutas que el motor **nunca** copia, aunque se le pida.
 ///
-/// MEDIDO 2026-11-22 en el S21 Ultra (`root_exec`):
+/// MEASURED 2026-11-22 en el S21 Ultra (`root_exec`):
 ///
 /// * `/sdcard/Android/media` — ahí vive WhatsApp (6,71 GiB medidos) y el
 ///   framework lo usa mientras las apps están en marcha: copiarlo a mitad de
@@ -215,7 +215,7 @@ pub struct AppEntry {
     pub external_dir: String,
     /// Ruta de los datos multimedia (`/sdcard/Android/media/<pkg>`).
     ///
-    /// MEDIDO: **WhatsApp NO está en `/sdcard/WhatsApp`** sino en
+    /// MEASURED: **WhatsApp NO está en `/sdcard/WhatsApp`** sino en
     /// `Android/media/com.whatsapp` (6,71 GiB).
     pub media_dir: String,
 }
@@ -255,7 +255,7 @@ fn run_capture(root: &Path, cmd: &[&str]) -> Option<String> {
     // Con una raiz distinta de "/" (el doble de movil de los tests, o un
     // dispositivo con root donde la herramienta no esta en el PATH) el
     // binario se busca DENTRO de la raiz: `<root>/bin/<cmd>`.
-    // MEDIDO (2026-11-23): sin esto el motor no encontraba el 'pm' del doble
+    // MEASURED (2026-11-23): sin esto el motor no encontraba el 'pm' del doble
     // => el inventario salia vacio => el contenedor se creaba SIN ficheros.
     let mut c = {
         let local = root.join("bin").join(cmd[0]);
@@ -483,7 +483,7 @@ fn measure_dir(root: &Path, dir: &str, max_depth: usize) -> (u64, u64) {
             continue;
         };
         for e in rd.flatten() {
-            let p = e.path();
+            let _p = e.path();
             let name = e.file_name().to_string_lossy().to_string();
             let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
             let rel = format!("{}/{}", path.to_string_lossy(), name);
@@ -507,11 +507,54 @@ fn measure_dir(root: &Path, dir: &str, max_depth: usize) -> (u64, u64) {
 }
 
 /// Junta la raíz del dispositivo con una ruta absoluta del móvil.
-pub fn join_root(root: &Path, path: &Path) -> PathBuf {
-    if root == Path::new("/") {
-        path.to_path_buf()
+/// Ruta de `p` **relativa al `root`** (con `/` como separador).
+///
+/// El motor trabaja con un `root` que puede no ser `/` (tests, y en el
+/// futuro un subárbol). La ruta que se guarda en el manifiesto tiene que ser
+/// **relativa al root**, porque es la que se vuelve a componer con
+/// `join_root` al escribir el fichero.
+pub fn relative_to_root(root: &Path, p: &Path) -> String {
+    let rel = p.strip_prefix(root).unwrap_or(p);
+    let s = rel.to_string_lossy().trim_start_matches('/').to_string();
+    if s.is_empty() {
+        p.to_string_lossy().to_string()
     } else {
-        root.join(path.to_string_lossy().trim_start_matches('/'))
+        s
+    }
+}
+
+/// Une `path` (relativo al dispositivo) con `root`.
+///
+/// BUG REAL (medido el 2026-11-22 con los tests): `join_root` con una ruta
+/// **absoluta** y un `root` que no es `/` producía `root + ruta_absoluta`
+/// ⇒ el fichero no se encontraba ⇒ el motor respaldaba **0 ficheros** con
+/// cualquier raíz que no sea `/` (los tests lo detectaron; en el móvil, con
+/// `root = /`, funcionaba por casualidad).
+///
+/// Ahora la ruta **debe ser relativa al `root`** y el resultado se comprueba:
+/// si la unión se sale del `root`, se devuelve la propia raíz (y el llamante
+/// lo descarta al no existir el fichero) ⇒ no hay escapatoria del root.
+pub fn join_root(root: &Path, path: &Path) -> PathBuf {
+    let raw = path.to_string_lossy();
+    let rel = raw.trim_start_matches('/');
+    // Se rechaza cualquier `..` (no debe ocurrir: las rutas se construyen
+    // walking el árbol, pero mejor comprobar).
+    if rel.split('/').any(|c| c == "..") {
+        return root.to_path_buf();
+    }
+    let joined = if root == Path::new("/") {
+        Path::new("/").join(rel)
+    } else {
+        root.join(rel)
+    };
+    // Comprobación de contención: `joined` debe empezar por `root`.
+    if root == Path::new("/") {
+        joined
+    } else {
+        match joined.strip_prefix(root) {
+            Ok(_) => joined,
+            Err(_) => root.to_path_buf(),
+        }
     }
 }
 
@@ -706,7 +749,7 @@ pub struct ContainerHeader {
     pub files: usize,
     /// Plan **validado** que se aplicó (`None` si no hubo plan).
     ///
-    /// MEDIDO: el LLM propone y el código valida ⇒ lo que se guarda aquí es
+    /// MEASURED: el LLM propone y el código valida ⇒ lo que se guarda aquí es
     /// la **decisión**, con la propuesta cruda dentro (auditoría).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<Value>,
@@ -746,9 +789,10 @@ pub struct SealedSegment {
 /// Lee la cabecera de un contenedor.
 pub fn read_header(dir: &Path) -> Result<ContainerHeader, String> {
     let p = dir.join(CONTAINER_FILE);
-    let data = fs::read_to_string(&p).map_err(|e| format!("no se puede leer {}: {e}", p.display()))?;
-    let h: ContainerHeader =
-        serde_json::from_str(&data).map_err(|e| format!("cabecera inválida en {}: {e}", p.display()))?;
+    let data =
+        fs::read_to_string(&p).map_err(|e| format!("no se puede leer {}: {e}", p.display()))?;
+    let h: ContainerHeader = serde_json::from_str(&data)
+        .map_err(|e| format!("cabecera inválida en {}: {e}", p.display()))?;
     if h.magic != CONTAINER_MAGIC {
         return Err(format!(
             "no es un contenedor de apps: magic {:?} (se esperaba {:?})",
@@ -761,7 +805,8 @@ pub fn read_header(dir: &Path) -> Result<ContainerHeader, String> {
 /// Lee el manifiesto de un contenedor.
 pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
     let p = dir.join(MANIFEST_FILE);
-    let data = fs::read_to_string(&p).map_err(|e| format!("no se puede leer {}: {e}", p.display()))?;
+    let data =
+        fs::read_to_string(&p).map_err(|e| format!("no se puede leer {}: {e}", p.display()))?;
     serde_json::from_str(&data).map_err(|e| format!("manifiesto inválido en {}: {e}", p.display()))
 }
 
@@ -785,7 +830,11 @@ pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
 /// 32  .. marco AEAD: [u32 len][nonce 32][cifrado][etiqueta 32]
 /// ..  32 SHA-256 del texto plano
 /// ```
-pub fn seal_segment(plain: &[u8], index: u32, cipher: Option<&ChunkCipher>) -> Result<Vec<u8>, String> {
+pub fn seal_segment(
+    plain: &[u8],
+    index: u32,
+    cipher: Option<&ChunkCipher>,
+) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(SEGMENT_HEADER_LEN + plain.len() + 128);
     out.extend_from_slice(SEGMENT_MAGIC);
     out.push(SEGMENT_VERSION);
@@ -823,8 +872,7 @@ pub fn open_segment(bytes: &[u8], key: Option<&[u8]>) -> Result<(Vec<u8>, Segmen
     let plain_len = u64::from_le_bytes([
         bytes[16], bytes[17], bytes[18], bytes[19], bytes[20], bytes[21], bytes[22], bytes[23],
     ]);
-    let frame_len =
-        u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]) as usize;
+    let frame_len = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]) as usize;
     let frame_start = SEGMENT_HEADER_LEN;
     let frame_end = frame_start
         .checked_add(frame_len)
@@ -954,7 +1002,7 @@ impl Read for SegmentReader {
 
 /// Cabecera de tar **con nombre largo** (campo `prefix` de ustar).
 ///
-/// MEDIDO: los datos de las apps tienen rutas de más de 100 bytes ⇒ el
+/// MEASURED: los datos de las apps tienen rutas de más de 100 bytes ⇒ el
 /// `tar_header` del repo (que corta a 100) las trunca. Aquí se usa el campo
 /// `prefix` (155 B) del formato USTAR, que es lo que leen los lectores.
 pub fn tar_header_long(name: &str, size: u64, mode: u32, mtime: u64) -> [u8; 512] {
@@ -1142,8 +1190,7 @@ pub trait SegmentSink: Send {
     /// Recibe un segmento ya cerrado (cifrado y sellado).
     fn submit(&mut self, seg: &SealedSegment) -> Result<(), String>;
     /// Se llama al terminar (para subir manifiesto y cabecera).
-    fn finish(&mut self, header: &ContainerHeader, manifest: &Manifest)
-        -> Result<(), String>;
+    fn finish(&mut self, header: &ContainerHeader, manifest: &Manifest) -> Result<(), String>;
 }
 
 /// Consumidor nulo (sólo para `create` sin subida).
@@ -1153,11 +1200,7 @@ impl SegmentSink for NullSink {
     fn submit(&mut self, _seg: &SealedSegment) -> Result<(), String> {
         Ok(())
     }
-    fn finish(
-        &mut self,
-        _header: &ContainerHeader,
-        _manifest: &Manifest,
-    ) -> Result<(), String> {
+    fn finish(&mut self, _header: &ContainerHeader, _manifest: &Manifest) -> Result<(), String> {
         Ok(())
     }
 }
@@ -1264,7 +1307,11 @@ pub fn collect_sources(
                             continue;
                         }
                         out.push(SourceFile {
-                            device_path: p.to_string_lossy().to_string(),
+                            // Ruta **relativa al root** (no absoluta): es lo
+                            // que `join_root` espera (ver la nota de
+                            // `join_root`: con una ruta absoluta y un root
+                            // distinto de `/` el motor no encontraba nada).
+                            device_path: relative_to_root(root, &p),
                             // La ruta DENTRO del contenedor es **relativa**
                             // (como la del APK): sin la `/` inicial.
                             //
@@ -1311,7 +1358,10 @@ pub fn collect_sources(
                     continue;
                 }
                 out.push(SourceFile {
-                    device_path: full.to_string_lossy().to_string(),
+                    // Relativa al root (igual que los datos): si fuese
+                    // absoluta, `join_root` la compondría mal con un root
+                    // distinto de `/` ⇒ el APK no se respaldaba.
+                    device_path: relative_to_root(root, &full),
                     inside,
                     package: app.package.clone(),
                     source: "apk".to_string(),
@@ -1422,7 +1472,7 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
     // falla a medias (un corte de red), el fichero de claves tiene que estar
     // ya en disco para que la REANUDACIÓN reutilice la MISMA clave y los
     // segmentos anteriores se puedan abrir.
-    // MEDIDO (2026-11-23): la clave se escribía al final => tras un corte no
+    // MEASURED (2026-11-23): la clave se escribía al final => tras un corte no
     // había fichero => la reanudación generaba otra clave => el contenedor
     // reanudado quedaba corrupto.
     if let Some(p) = opts.key_out.as_ref() {
@@ -1507,7 +1557,10 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
     let mut resumed_from = seg_infos.len();
     let mut resumed_partial: Option<(u32, u64, Vec<ManifestEntry>)> = None;
     if let Some(p) = &journal.partial {
-        let pp = opts.out.join(SEGMENTS_DIR).join(format!("seg-{:05}.plain", p.index));
+        let pp = opts
+            .out
+            .join(SEGMENTS_DIR)
+            .join(format!("seg-{:05}.plain", p.index));
         if pp.exists() {
             for e in &p.entries {
                 skipped.insert(e.path.clone(), ());
@@ -1541,13 +1594,18 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
         if skipped.contains_key(&src.inside) {
             continue;
         }
-        // `device_path` ya es la ruta ABSOLUTA en disco (incluye la raiz):
-        // `collect_sources` la construye con `join_root`.  Prefijarle la
-        // raiz otra vez producia una ruta DOBLE ('<root>/<root>/data/...')
-        // => el fichero no existia => el contenedor se creaba VACIO.
-        // MEDIDO (2026-11-23): 'ficheros respaldados: 0' en todos los tests
-        // de backup y en los contenedores reales de Drive (0 B).
-        let full = PathBuf::from(&src.device_path);
+        // `device_path` es la ruta RELATIVA al root (MEASURED 2026-11-30: lo
+        // construye `collect_sources` con `relative_to_root`), asi que hay que
+        // recomponerla con `join_root`.
+        //
+        // MEASURED (2026-11-23, el bug que esto arregla): la version anterior
+        // prefijaba la raiz a una ruta que ya era absoluta => ruta DOBLE
+        // ('<root>/<root>/data/...') => el fichero no existia => el
+        // contenedor se creaba VACIO ('ficheros respaldados: 0' en todos los
+        // tests de backup y en los contenedores reales de Drive, 0 B).
+        // MEASURED (2026-11-30, el bug LATENTE que esto arregla): con un root
+        // distinto de '/', `join_root` componia mal => 0 ficheros respaldados.
+        let full = join_root(&opts.root, Path::new(&src.device_path));
         let md = match fs::symlink_metadata(&full) {
             Ok(m) => m,
             Err(_) => continue,
@@ -1564,8 +1622,15 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
                 .unwrap_or(0),
             backup_crypto::unix_mode(&md),
         );
-        let sha = match writer.add_file(&src.inside, &src.package, &src.source, &full, size, mtime, mode)
-        {
+        let sha = match writer.add_file(
+            &src.inside,
+            &src.package,
+            &src.source,
+            &full,
+            size,
+            mtime,
+            mode,
+        ) {
             Ok(sha) => sha,
             Err(e) => {
                 // Un fichero que desaparece o cambia mientras se copia se salta
@@ -1711,7 +1776,7 @@ fn build_master_key(opts: &CreateOptions) -> Result<(Vec<u8>, KdfParams, String,
     // misma clave maestra).  Si se generase una nueva, los segmentos ya
     // sellados con la anterior NO se podrían abrir => el contenedor
     // reanudado quedaría corrupto ("la etiqueta no cuadra").
-    // MEDIDO (2026-11-23): el motor generaba sal y clave nuevas en cada
+    // MEASURED (2026-11-23): el motor generaba sal y clave nuevas en cada
     // pasada, y el verify tras reanudar fallaba.
     if let Some(path) = &opts.key_out {
         if path.exists() {
@@ -1777,7 +1842,8 @@ fn write_key_file(
         "master_key_hex": backup_crypto::hex(master),
     });
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("no se puede crear {}: {e}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("no se puede crear {}: {e}", parent.display()))?;
     }
     fs::write(path, serde_json::to_vec_pretty(&obj).unwrap_or_default())
         .map_err(|e| format!("no se puede escribir {}: {e}", path.display()))?;
@@ -1801,8 +1867,10 @@ pub fn read_key_file(path: &Path) -> Result<Vec<u8>, String> {
             path.display()
         ));
     }
-    let data = fs::read_to_string(path).map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
-    let v: Value = serde_json::from_str(&data).map_err(|e| format!("fichero de claves inválido: {e}"))?;
+    let data = fs::read_to_string(path)
+        .map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
+    let v: Value =
+        serde_json::from_str(&data).map_err(|e| format!("fichero de claves inválido: {e}"))?;
     let hexkey = v
         .get("master_key_hex")
         .and_then(|k| k.as_str())
@@ -1894,7 +1962,8 @@ impl<'a> SegmentWriter<'a> {
         // Cabecera tar (con nombre largo).
         let header = tar_header_long(inside, size, mode | 0o400, mtime);
         let mut h = Sha256::new();
-        let mut f = File::open(full).map_err(|e| format!("no se puede abrir {}: {e}", full.display()))?;
+        let mut f =
+            File::open(full).map_err(|e| format!("no se puede abrir {}: {e}", full.display()))?;
         let mut buf = vec![0u8; 256 * 1024];
         let mut total = 0u64;
         if !self.dry_run {
@@ -1937,7 +2006,11 @@ impl<'a> SegmentWriter<'a> {
                 .map_err(|e| format!("no se puede escribir el relleno: {e}"))?;
         }
         self.plain_len += 512 + size + pad as u64;
-        let sha = h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let sha = h
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
         self.pending_entries.push(ManifestEntry {
             path: inside.to_string(),
             package: package.to_string(),
@@ -2036,12 +2109,16 @@ impl<'a> SegmentWriter<'a> {
             // había rotado justo el segmento (caso normal: el panic tumbaba
             // el backup entero y se perdían los segmentos ya subida).
             let p = self.plain_path();
-            let f = File::create(&p).map_err(|e| format!("no se puede crear {}: {e}", p.display()))?;
+            let f =
+                File::create(&p).map_err(|e| format!("no se puede crear {}: {e}", p.display()))?;
             self.plain = Some(f);
             self.plain_len = 0;
         }
         {
-            let w = self.plain.as_mut().ok_or("el segmento en curso se perdió")?;
+            let w = self
+                .plain
+                .as_mut()
+                .ok_or("el segmento en curso se perdió")?;
             w.write_all(&[0u8; 1024])
                 .map_err(|e| format!("no se puede escribir el fin del tar: {e}"))?;
             w.flush().ok();
@@ -2126,7 +2203,7 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
             Err(e) => {
                 // Un contenedor CORRUPTO no es un fallo del programa: se
                 // informa con `ok = false` y el motivo en `mismatches`.
-                // MEDIDO (2026-11-23): antes devolvia Err y el llamante
+                // MEASURED (2026-11-23): antes devolvia Err y el llamante
                 // (MCP, CLI) no podia distinguir "contenedor roto" de
                 // "no se pudo leer".
                 report.mismatches.push(format!("tar ilegible: {e}"));
@@ -2138,13 +2215,15 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
         current_size = entry.size;
         {
             let mut sink = HashingWriter {
+                inner: None,
                 hasher: &mut hasher,
                 written: 0,
             };
             if let Err(e) = tar.copy_data(&mut sink) {
-                report
-                    .mismatches
-                    .push(format!("no se puede leer el contenido de {}: {e}", entry.name));
+                report.mismatches.push(format!(
+                    "no se puede leer el contenido de {}: {e}",
+                    entry.name
+                ));
                 break;
             }
         }
@@ -2159,9 +2238,10 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
         match by_path.get(entry.name.as_str()) {
             Some(m) => {
                 if m.sha256 != sha {
-                    report
-                        .mismatches
-                        .push(format!("{}: manifiesto {} ≠ calculado {sha}", entry.name, m.sha256));
+                    report.mismatches.push(format!(
+                        "{}: manifiesto {} ≠ calculado {sha}",
+                        entry.name, m.sha256
+                    ));
                 }
                 if m.size != current_size {
                     report.mismatches.push(format!(
@@ -2186,44 +2266,45 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
     Ok(report)
 }
 
-/// Escritor que sólo hashea (para **verificar**: ahí no hay fichero).
+/// Escritor en **tee**: escribe en el fichero Y calcula el SHA-256.
+///
+/// MEASURED (2026-11-23): el escritor anterior sólo hasheaba y NUNCA escribía
+/// en el fichero => el restore creaba ficheros VACIOS y, aun asi, daba la
+/// verificacion por buena (el hash era del flujo copiado, no el del fichero
+/// en disco) => perdida silenciosa de datos al restaurar.
+///
+/// MEASURED (2026-11-30, unificacion del root): ese `TeeWriter` era un SEGUNDO
+/// escritor para lo mismo.  Ahora hay **UNO** solo: con `inner: Some(f)`
+/// escribe y hashea en la misma pasada, y con `inner: None` solo hashea
+/// (que es lo que usa la verificacion).
 struct HashingWriter<'a> {
+    /// Destino de los bytes; `None` = sólo hashear (verificación).
+    inner: Option<&'a mut File>,
+    /// Se hashean **los mismos bytes** que se escriben (una sola pasada).
     hasher: &'a mut Sha256,
     written: u64,
 }
 
 impl Write for HashingWriter<'_> {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.hasher.update(buf);
-        self.written += buf.len() as u64;
-        Ok(buf.len())
+        // BUG REAL (medido el 2026-11-22 en el móvil): antes los bytes sólo se
+        // hasheaban y **nunca** se escribían en el fichero ⇒ el `restore`
+        // creaba 968 ficheros **VACÍOS** (580 kB en total) mientras
+        // informaba "968 escritos, 0 desajustes" (el SHA-256 sí cuadraba,
+        // porque se calculaba sobre el flujo, no sobre el fichero).
+        let n = match self.inner.as_mut() {
+            Some(f) => f.write(buf)?,
+            None => buf.len(),
+        };
+        self.hasher.update(&buf[..n]);
+        self.written += n as u64;
+        Ok(n)
     }
     fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-/// Escritor en **tee**: escribe en el fichero Y calcula el SHA-256.
-///
-/// MEDIDO (2026-11-23): el escritor anterior sólo hasheaba (`HashingWriter`)
-/// y NUNCA escribía en el fichero ⇒ el restore creaba ficheros VACÍOS y, aun
-/// así, daba la verificación por buena (el hash era el del flujo copiado, no
-/// el del fichero en disco) ⇒ **pérdida silenciosa de datos al restaurar**.
-struct TeeWriter<'a> {
-    file: &'a mut File,
-    hasher: &'a mut Sha256,
-    written: u64,
-}
-
-impl Write for TeeWriter<'_> {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.file.write_all(buf)?;
-        self.hasher.update(buf);
-        self.written += buf.len() as u64;
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.file.flush()
+        match self.inner.as_mut() {
+            Some(f) => f.flush(),
+            None => Ok(()),
+        }
     }
 }
 
@@ -2336,23 +2417,21 @@ pub fn restore(opts: &RestoreOptions) -> Result<RestoreReport, String> {
         // Se escribe en un temporal y se **verifica el SHA-256 antes** de
         // ponerlo en su sitio: un fichero corrupto no llega al destino.
         if let Some(parent) = dest.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("no se puede crear {}: {e}", parent.display()))?;
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("no se puede crear {}: {e}", parent.display()))?;
         }
         let tmp = dest.with_extension("mdbtmp");
         {
-            let mut f = File::create(&tmp).map_err(|e| format!("no se puede crear {}: {e}", tmp.display()))?;
+            let mut f = File::create(&tmp)
+                .map_err(|e| format!("no se puede crear {}: {e}", tmp.display()))?;
             let mut hasher = Sha256::new();
-            {
-                // Escribe en el temporal y hashea a la vez: el SHA que se
-                // comprueba después es el del CONTENIDO REAL en disco.
-                let mut hw = TeeWriter {
-                    file: &mut f,
-                    hasher: &mut hasher,
-                    written: 0,
-                };
-                tar.copy_data(&mut hw)
-                    .map_err(|e| format!("no se puede escribir {}: {e}", tmp.display()))?;
-            }
+            let mut hw = HashingWriter {
+                inner: Some(&mut f),
+                hasher: &mut hasher,
+                written: 0,
+            };
+            tar.copy_data(&mut hw)
+                .map_err(|e| format!("no se puede escribir {}: {e}", tmp.display()))?;
             let sha = hasher
                 .finalize()
                 .iter()
@@ -2660,7 +2739,10 @@ pub fn upload_file_chunked_hashed(
             let r = crate::drive_native::upload_agent()
                 .put(&session)
                 .header(ak2, av2)
-                .header("Content-Range", format!("bytes {}-{}/{}", offset, end, size))
+                .header(
+                    "Content-Range",
+                    format!("bytes {}-{}/{}", offset, end, size),
+                )
                 .header("Content-Length", got.to_string())
                 .send(&buf[..got]);
             match r {
@@ -2669,7 +2751,11 @@ pub fn upload_file_chunked_hashed(
                     let body = resp.into_body().read_to_vec().unwrap_or_default();
                     // 308 = "Resume Incomplete": el trozo se ha guardado
                     // pero el fichero aún no está completo ⇒ NO es un error.
-                    let chunk_ok = if last { st == 200 || st == 201 } else { st == 308 || st == 200 || st == 201 };
+                    let chunk_ok = if last {
+                        st == 200 || st == 201
+                    } else {
+                        st == 308 || st == 200 || st == 201
+                    };
                     if chunk_ok {
                         if last {
                             if let Ok(j) = serde_json::from_slice::<Value>(&body) {
@@ -2737,7 +2823,11 @@ pub fn upload_file_chunked_hashed(
 }
 
 /// Busca el id de un fichero de Drive por nombre (respaldo).
-fn find_drive_file_by_name(name: &str, folder_id: &str, state_dir: Option<&str>) -> Result<String, String> {
+fn find_drive_file_by_name(
+    name: &str,
+    folder_id: &str,
+    state_dir: Option<&str>,
+) -> Result<String, String> {
     let q = format!(
         "name = '{}' and trashed = false{}",
         name.replace('\'', "\\'"),
@@ -2804,9 +2894,21 @@ pub fn list_drive_files(
     let mut out = Vec::new();
     if let Some(files) = j.get("files").and_then(|f| f.as_array()) {
         for f in files {
-            let id = f.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let nm = f.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let sz = f.get("size").and_then(|v| v.as_str()).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+            let id = f
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let nm = f
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let sz = f
+                .get("size")
+                .and_then(|v| v.as_str())
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
             if !id.is_empty() && !nm.is_empty() {
                 out.push((id, nm, sz));
             }
@@ -2855,10 +2957,13 @@ pub fn fetch_from_drive(
     let t0 = Instant::now();
     let files = list_drive_files(folder_id, name, state_dir)?;
     if files.is_empty() {
-        return Err(format!("no hay ningún fichero '{name}' en la carpeta {folder_id}"));
+        return Err(format!(
+            "no hay ningún fichero '{name}' en la carpeta {folder_id}"
+        ));
     }
     let segs_dir = dest.join(SEGMENTS_DIR);
-    fs::create_dir_all(&segs_dir).map_err(|e| format!("no se puede crear {}: {e}", segs_dir.display()))?;
+    fs::create_dir_all(&segs_dir)
+        .map_err(|e| format!("no se puede crear {}: {e}", segs_dir.display()))?;
 
     let mut report = FetchReport {
         folder_id: folder_id.to_string(),
@@ -2891,7 +2996,8 @@ pub fn fetch_from_drive(
         // Ficha de trozos (si está).
         let side_name = format!("{fname}.chunks.json");
         if let Some((sid, _, _)) = files.iter().find(|(_, n, _)| *n == side_name) {
-            let tmp = std::env::temp_dir().join(format!("md-fetch-{}-{digits}", std::process::id()));
+            let tmp =
+                std::env::temp_dir().join(format!("md-fetch-{}-{digits}", std::process::id()));
             if crate::drive_native::download_file(sid, &tmp, state_dir).is_ok() {
                 if let Ok(text) = fs::read_to_string(&tmp) {
                     if let Ok(cm) = serde_json::from_str::<ChunkManifest>(&text) {
@@ -2911,7 +3017,9 @@ pub fn fetch_from_drive(
                             }
                         } else {
                             ok = false;
-                            report.mismatches.push(format!("{fname}: no se pudo trocear el fichero descargado"));
+                            report
+                                .mismatches
+                                .push(format!("{fname}: no se pudo trocear el fichero descargado"));
                         }
                     }
                 }
@@ -2943,7 +3051,9 @@ pub fn fetch_from_drive(
                 "ok": true,
             }));
         } else {
-            return Err(format!("falta '{want}' en Drive: el backup no es restaurable"));
+            return Err(format!(
+                "falta '{want}' en Drive: el backup no es restaurable"
+            ));
         }
     }
 
@@ -2951,10 +3061,14 @@ pub fn fetch_from_drive(
     if let (Ok(h), Ok(m)) = (read_header(dest), read_manifest(dest)) {
         report.manifest_ok = m.hash() == h.manifest_sha256;
         if !report.manifest_ok {
-            report.mismatches.push("el manifiesto no cuadra con la cabecera".to_string());
+            report
+                .mismatches
+                .push("el manifiesto no cuadra con la cabecera".to_string());
         }
     } else {
-        report.mismatches.push("cabecera o manifiesto ilegibles".to_string());
+        report
+            .mismatches
+            .push("cabecera o manifiesto ilegibles".to_string());
     }
     report.elapsed_ms = t0.elapsed().as_millis() as u64;
     Ok(report)
@@ -2974,7 +3088,10 @@ pub fn verify_chunks(path: &Path, chunks: &[ChunkHash]) -> Option<Vec<String>> {
             let want = left.min(buf.len() as u64) as usize;
             let n = f.read(&mut buf[..want]).ok()?;
             if n == 0 {
-                bad.push(format!("trozo {}: el fichero se acaba antes de tiempo", c.index));
+                bad.push(format!(
+                    "trozo {}: el fichero se acaba antes de tiempo",
+                    c.index
+                ));
                 break;
             }
             h.update(&buf[..n]);
@@ -3058,7 +3175,8 @@ impl DriveUploader {
             name: name.to_string(),
             container_dir: None,
             workers: workers.clamp(1, 16),
-            queue_capacity: (workers.clamp(1, 16) * 2).clamp(MIN_INFLIGHT_SEGMENTS, MAX_INFLIGHT_SEGMENTS),
+            queue_capacity: (workers.clamp(1, 16) * 2)
+                .clamp(MIN_INFLIGHT_SEGMENTS, MAX_INFLIGHT_SEGMENTS),
             chunk_bytes: DRIVE_CHUNK_MIN,
             state_dir: None,
             delete_after_upload: false,
@@ -3230,7 +3348,9 @@ impl SegmentSink for DriveUploader {
             .total_bytes
             .fetch_add(seg.info.bytes, Ordering::Relaxed);
         if self.dry_run {
-            self.stats.bytes.fetch_add(seg.info.bytes, Ordering::Relaxed);
+            self.stats
+                .bytes
+                .fetch_add(seg.info.bytes, Ordering::Relaxed);
             self.stats.segments.fetch_add(1, Ordering::Relaxed);
             let _ = self.stats.started_ms.compare_exchange(
                 0,
@@ -3249,15 +3369,12 @@ impl SegmentSink for DriveUploader {
             .map_err(|e| format!("no se puede encolar el segmento {}: {e}", seg.index))
     }
 
-    fn finish(
-        &mut self,
-        header: &ContainerHeader,
-        manifest: &Manifest,
-    ) -> Result<(), String> {
+    fn finish(&mut self, header: &ContainerHeader, manifest: &Manifest) -> Result<(), String> {
         // Cierra el canal y espera a los hilos.
         self.tx = None;
         for h in self.workers_handles.drain(..) {
-            h.join().map_err(|_| "un hilo de subida ha muerto".to_string())?;
+            h.join()
+                .map_err(|_| "un hilo de subida ha muerto".to_string())?;
         }
         if self.dry_run {
             return Ok(());

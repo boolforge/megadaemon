@@ -61,7 +61,7 @@ go-retool export tsv liblanguage_server.so --offset 0x1449ff0 --out symbols.tsv 
   --anchors anchors.tsv --anchors-out anchors.full.tsv
 ```
 
-MEDIDO con el binario real de Antigravity (`liblanguage_server.so`,
+MEASURED con el binario real de Antigravity (`liblanguage_server.so`,
 181.358.800 B, sha256 `f25135e4…70ff27`, Go 1.28 RC02, pclntab en `.lrodata`
 @ 0x1449ff0, base de texto 0x4d06cb8):
 

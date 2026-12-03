@@ -3,7 +3,7 @@
 //! Qué se prueba (todo **puro**, sin red y sin móvil):
 //!
 //!   1. El **dialecto Gemini** del gateway canónico: es el idioma que habla
-//!      el language server de Antigravity (MEDIDO 2026-11-22 en
+//!      el language server de Antigravity (MEASURED 2026-11-22 en
 //!      `liblanguage_server.so`: `genai.Models.generateContent` y las rutas
 //!      `/v1internal:generateContent` / `:streamGenerateContent`).
 //!   2. El **BYOM**: el `ModelInfo` que registra Antigravity tiene que
@@ -31,7 +31,7 @@ use serde_json::json;
 
 #[test]
 fn las_rutas_del_language_server_se_reconocen() {
-    // MEDIDO 2026-11-22: strings de `liblanguage_server.so`.
+    // MEASURED 2026-11-22: strings de `liblanguage_server.so`.
     let r = gw::gemini_route("/v1internal:generateContent").expect("ruta v1internal");
     assert!(r.model.is_empty());
     assert!(!r.stream);
@@ -67,7 +67,11 @@ fn una_peticion_gemini_vacia_da_error_claro() {
     let e = gw::gemini_prompt(&json!({"contents": []})).expect_err("debe fallar");
     // El error dice QUE falta: no un 500 opaco.
     assert!(!e.message.is_empty());
-    assert!(e.message.contains("texto") || e.message.contains("contents"), "mensaje: {}", e.message);
+    assert!(
+        e.message.contains("texto") || e.message.contains("contents"),
+        "mensaje: {}",
+        e.message
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -141,8 +145,14 @@ fn la_credencial_se_escribe_sin_romper_el_resto() {
     .to_string();
 
     let nuevo = am::patch_provider_key(&original, "megadaemon", "NUEVA").expect("parche ok");
-    assert_eq!(am::provider_key(&nuevo, "megadaemon").as_deref(), Some("NUEVA"));
-    assert_eq!(am::provider_key(&nuevo, "minimax").as_deref(), Some("VIEJA"));
+    assert_eq!(
+        am::provider_key(&nuevo, "megadaemon").as_deref(),
+        Some("NUEVA")
+    );
+    assert_eq!(
+        am::provider_key(&nuevo, "minimax").as_deref(),
+        Some("VIEJA")
+    );
     // El servidor MCP sigue intacto.
     assert!(nuevo.contains("127.0.0.1:9090/mcp"));
 }
@@ -161,13 +171,19 @@ fn el_entorno_se_cataloga_sin_petar_sin_movil() {
 
 #[test]
 fn las_herramientas_clave_son_las_que_tenia_antigravity() {
-    // MEDIDO 2026-11-22 en el móvil: git 2.56.0, python3 3.14.10,
+    // MEASURED 2026-11-22 en el móvil: git 2.56.0, python3 3.14.10,
     // openjdk 17.0.21.1, aapt 1.360.584 B, zipalign, llvm-ar, node, curl.
-    for t in ["git", "python3", "java", "apksigner", "aapt", "zipalign", "llvm-ar", "curl"] {
-        assert!(
-            ae::KEY_TOOLS.contains(&t),
-            "falta la herramienta clave {t}"
-        );
+    for t in [
+        "git",
+        "python3",
+        "java",
+        "apksigner",
+        "aapt",
+        "zipalign",
+        "llvm-ar",
+        "curl",
+    ] {
+        assert!(ae::KEY_TOOLS.contains(&t), "falta la herramienta clave {t}");
     }
 }
 
@@ -195,7 +211,7 @@ fn el_clon_delega_el_pull_en_el_mecanismo_canonico() {
 
 #[test]
 fn la_unificacion_del_runtime_sigue_viva() {
-    // MEDIDO (2026-11-23): el binario canónico **NO** puede ir al runtime de
+    // MEASURED (2026-11-23): el binario canónico **NO** puede ir al runtime de
     // la app (`files/runtime/bin`): ese directorio lo desempaqueta la app en
     // cada arranque, y un fichero root dentro (o un directorio root-owned)
     // impide que la app arranque:
@@ -237,8 +253,14 @@ fn el_catalogo_mcp_anuncia_las_tools_nuevas() {
         .iter()
         .filter_map(|d| d.get("name").and_then(|n| n.as_str()))
         .collect();
-    assert!(nombres.contains(&"antigravity_model"), "catálogo: {nombres:?}");
-    assert!(nombres.contains(&"antigravity_env"), "catálogo: {nombres:?}");
+    assert!(
+        nombres.contains(&"antigravity_model"),
+        "catálogo: {nombres:?}"
+    );
+    assert!(
+        nombres.contains(&"antigravity_env"),
+        "catálogo: {nombres:?}"
+    );
 }
 
 #[test]

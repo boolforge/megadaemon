@@ -33,7 +33,12 @@ pub struct ReaCorpusReport {
     pub engine: String,
 }
 
-fn infer_semantics(plat: &str, name: &str, addr: &str, body: &str) -> (String, String, f32, String, String) {
+fn infer_semantics(
+    plat: &str,
+    name: &str,
+    addr: &str,
+    body: &str,
+) -> (String, String, f32, String, String) {
     let has_loop = body.contains("do {") || body.contains("while (") || body.contains("for (");
     let has_ff80 = body.contains("ff80") || body.contains("FF80");
     let has_b6000 = body.contains("000b6000");
@@ -100,12 +105,16 @@ fn infer_semantics(plat: &str, name: &str, addr: &str, body: &str) -> (String, S
              \x20       loadInitialActScript(0x01);\n\
              \x20   }\n\
              }"
-            .to_string();
+        .to_string();
         return ("DISK_BOOT_VALIDATOR".into(), sym, 0.95, exp, cpp);
     }
 
     if has_vdp {
-        let sym = format!("Snatcher{}::transferVramSpriteBatch_{}", plat.to_uppercase(), addr);
+        let sym = format!(
+            "Snatcher{}::transferVramSpriteBatch_{}",
+            plat.to_uppercase(),
+            addr
+        );
         let exp = format!(
             "Rutina de transferencia gráfica a VRAM/VDP ({} @ 0x{}). Configura registros de comando de vídeo y transfiere bloques de texturas o paletas al procesador gráfico.",
             name, addr
@@ -120,7 +129,11 @@ fn infer_semantics(plat: &str, name: &str, addr: &str, body: &str) -> (String, S
     }
 
     if has_loop && call_count >= 2 {
-        let sym = format!("Snatcher{}::processScriptVmLoop_{}", plat.to_uppercase(), addr);
+        let sym = format!(
+            "Snatcher{}::processScriptVmLoop_{}",
+            plat.to_uppercase(),
+            addr
+        );
         let exp = format!(
             "Bucle de control e interpretación de máquina virtual Snatcher ({} @ 0x{}). Contiene estructura iterativa con {} sub-llamadas a manejadores de opcodes de escena y eventos.",
             name, addr, call_count
@@ -173,7 +186,11 @@ pub fn analyze_ghidra_corpus(plat_key: &str, query: &str, max_results: usize) ->
             let body: String = lines.collect::<Vec<_>>().join("\n").trim().to_string();
 
             // Skip trivial 1-line empty stubs unless specifically queried
-            if body.lines().count() <= 4 && body.contains("return;") && q_low.is_empty() && total_indexed < 15 {
+            if body.lines().count() <= 4
+                && body.contains("return;")
+                && q_low.is_empty()
+                && total_indexed < 15
+            {
                 continue;
             }
 
@@ -193,7 +210,10 @@ pub fn analyze_ghidra_corpus(plat_key: &str, query: &str, max_results: usize) ->
                         if !called.contains(&tok.to_string()) {
                             called.push(tok.to_string());
                         }
-                    } else if tok.starts_with("DAT_") || tok.starts_with("_DAT_") || tok.starts_with("s_") {
+                    } else if tok.starts_with("DAT_")
+                        || tok.starts_with("_DAT_")
+                        || tok.starts_with("s_")
+                    {
                         if !globals.contains(&tok.to_string()) {
                             globals.push(tok.to_string());
                         }
@@ -201,7 +221,8 @@ pub fn analyze_ghidra_corpus(plat_key: &str, query: &str, max_results: usize) ->
                 }
 
                 let hw = hw_mapper::analyze_text_for_mmio_and_structs(&key, &body);
-                let (cat, sug_name, conf, exp_es, cpp) = infer_semantics(&key, fn_name, fn_addr, &body);
+                let (cat, sug_name, conf, exp_es, cpp) =
+                    infer_semantics(&key, fn_name, fn_addr, &body);
                 let preview_c: String = body.lines().take(28).collect::<Vec<_>>().join("\n");
 
                 analyzed.push(ReaFunctionAnalysis {
@@ -250,7 +271,8 @@ pub fn analyze_ghidra_corpus(plat_key: &str, query: &str, max_results: usize) ->
         }
     }
 
-    let hw_global = hw_mapper::analyze_text_for_mmio_and_structs(&key, &raw_c[..raw_c.len().min(65536)]);
+    let hw_global =
+        hw_mapper::analyze_text_for_mmio_and_structs(&key, &raw_c[..raw_c.len().min(65536)]);
 
     ReaCorpusReport {
         status: "OK".to_string(),

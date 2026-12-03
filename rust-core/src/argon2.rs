@@ -316,7 +316,17 @@ pub fn argon2_hash_inner(
     if salt.len() < 8 {
         return Err("la sal necesita al menos 8 bytes".to_string());
     }
-    let h0 = h0(ty, pwd, salt, secret, ad, t, params.m_cost, p, params.output_len);
+    let h0 = h0(
+        ty,
+        pwd,
+        salt,
+        secret,
+        ad,
+        t,
+        params.m_cost,
+        p,
+        params.output_len,
+    );
 
     // m' = 4p * floor(m / 4p)   (m en KiB = bloques de 1 KiB)
     let m_prime = 4 * p * (params.m_cost / (4 * p));
@@ -345,8 +355,8 @@ pub fn argon2_hash_inner(
             for lane in 0..p {
                 // Direcciones independientes de datos: Argon2i siempre; en
                 // Argon2id sólo el pase 0 y las rebanadas 0 y 1.
-                let data_ind = ty == Argon2Type::I
-                    || (ty == Argon2Type::Id && pass == 0 && slice < 2);
+                let data_ind =
+                    ty == Argon2Type::I || (ty == Argon2Type::Id && pass == 0 && slice < 2);
 
                 // Cadena de direcciones (RFC 9106 3.4.1.2).
                 let mut input_block = [0u64; WORDS];
@@ -408,14 +418,16 @@ pub fn argon2_hash_inner(
                             slice * segment_length + i - 1
                         } else {
                             // El -1 se hace con aritmética de u32 (envuelve).
-                            (slice * segment_length)
-                                .wrapping_add(if i == 0 { u32::MAX } else { 0 })
+                            (slice * segment_length).wrapping_add(if i == 0 { u32::MAX } else { 0 })
                         }
                     } else if same_lane {
                         lane_length - segment_length + i - 1
                     } else {
-                        (lane_length - segment_length)
-                            .wrapping_add(if i == 0 { u32::MAX } else { 0 })
+                        (lane_length - segment_length).wrapping_add(if i == 0 {
+                            u32::MAX
+                        } else {
+                            0
+                        })
                     };
                     let mut rel = (pseudo_rand & 0xFFFF_FFFF) as u64;
                     rel = rel * rel >> 32;
@@ -540,13 +552,25 @@ fn gb(v: &mut [u64; 16], ia: usize, ib: usize, ic: usize, id: usize) {
     let mut b = v[ib];
     let mut c = v[ic];
     let mut d = v[id];
-    a = a.wrapping_add(b).wrapping_add(2u64.wrapping_mul(a as u32 as u64).wrapping_mul(b as u32 as u64));
+    a = a.wrapping_add(b).wrapping_add(
+        2u64.wrapping_mul(a as u32 as u64)
+            .wrapping_mul(b as u32 as u64),
+    );
     d = (d ^ a).rotate_right(32);
-    c = c.wrapping_add(d).wrapping_add(2u64.wrapping_mul(c as u32 as u64).wrapping_mul(d as u32 as u64));
+    c = c.wrapping_add(d).wrapping_add(
+        2u64.wrapping_mul(c as u32 as u64)
+            .wrapping_mul(d as u32 as u64),
+    );
     b = (b ^ c).rotate_right(24);
-    a = a.wrapping_add(b).wrapping_add(2u64.wrapping_mul(a as u32 as u64).wrapping_mul(b as u32 as u64));
+    a = a.wrapping_add(b).wrapping_add(
+        2u64.wrapping_mul(a as u32 as u64)
+            .wrapping_mul(b as u32 as u64),
+    );
     d = (d ^ a).rotate_right(16);
-    c = c.wrapping_add(d).wrapping_add(2u64.wrapping_mul(c as u32 as u64).wrapping_mul(d as u32 as u64));
+    c = c.wrapping_add(d).wrapping_add(
+        2u64.wrapping_mul(c as u32 as u64)
+            .wrapping_mul(d as u32 as u64),
+    );
     b = (b ^ c).rotate_right(63);
     v[ia] = a;
     v[ib] = b;

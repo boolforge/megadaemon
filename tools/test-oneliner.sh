@@ -8,7 +8,7 @@
 # el móvil real: cada ejecución real tarda minutos, consume datos y, cuando
 # falla, deja el móvil a medias.  Pero el instalador es LA PUERTA DE ENTRADA
 # del usuario (una línea pegada en Termux) ⇒ un fallo suyo es un fallo
-# público.  Los 4 bugs que se vieron en el SM-G998B (MEDIDO 2026-11-27) sólo
+# público.  Los 4 bugs que se vieron en el SM-G998B (MEASURED 2026-11-27) sólo
 # aparecieron en el móvil.
 #
 # CÓMO ESTE BANCO ES DIFERENTE (v2, 2026-11-27)
@@ -78,7 +78,7 @@ case "$PAR" in ''|*[!0-9]*) PAR=4 ;; esac
 [ "$PAR" -gt 16 ] && PAR=16
 
 # --- el banco necesita root para los escenarios de escalada -----------------
-# MEDIDO (2026-11-27): sin esto el job `sintaxis` del CI salía rojo entero
+# MEASURED (2026-11-27): sin esto el job `sintaxis` del CI salía rojo entero
 # (23 fallos) porque el instalador moría con "necesito root".
 if [ "$(id -u)" != "0" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
   exec sudo -n -E bash "$0" "$@"
@@ -105,11 +105,24 @@ omitir(){ printf '  OMIT  %s\n' "$*"; printf '%s\n' "$*" >> "$L/omites.txt"; }
 # ESPACIO_MB número = MB libres que ve `df` (0 = disco lleno)
 # SIN_CURL   1 = no hay curl en la caja (ni en el PATH)
 # DAEMONS    número = cuántos daemons "viven"
-# SUPERVISORS/WATCHDOGS/CLOUDFLARED = cuántos viven de cada clase
+# SUPERVISORS/WATCHDOGS/CLOUDFLARED/KEEPERS = cuántos viven de cada clase
 # SIN_MDOCTOR 1 = el bundle NO trae el núcleo forense
+# R_ROTO      1 = el mecanismo de ejecucion por CADENA esta ROTO (como en el
+#            movil): `r` falla siempre => el instalador tiene que instalar
+#            igual por la via DIRECTA.
+# ROMPER_SH   1 = el `sh -c` esta ROTO (como en el movil el 2026-11-29).
+# ROMPER_SH_FORMA 1 = el `sh -c` solo soporta la forma "orden && cat" (la de
+#            la sonda VIEJA): la de una sola orden (la que usa `r`) falla.
+# ROMPER_SU_FORMA 1 = la escalada (`su`) solo soporta esa misma forma.
 knobs_reset() {
   NET=ok; BUNDLE=ok; SHA=ok; DL=curl; SIN_SHA256SUM=0; PREFIX_0700=0
   TUNEL=ok; HEALTH=ok; ESPACIO_MB=999999; SIN_CURL=0; SIN_MDOCTOR=0
+  # R_ROTO / ROMPER_SH: rompen el mecanismo de ejecucion por CADENA (MEASURED
+  # 2026-11-29/30 en el movil: ni `sh -c` ni `eval` funcionaban ahi, pero la
+  # orden DIRECTA si => el instalador tiene que funcionar por la directa).
+  #   R_ROTO=1     => `r` falla siempre (MD_R_ROTO=1 en el instalador)
+  #   ROMPER_SH=1  => el `sh -c` del PATH esta roto (un `sh` de mentira)
+  R_ROTO=0; ROMPER_SH=0; ROMPER_SH_FORMA=0; ROMPER_SU_FORMA=0
   # TERMUX=1 simula el movil (Termux): /data/data/com.termux y uname -o.
   TERMUX=0
   # RELOJ_VIRTUAL=1: el `sleep` es instantaneo y el `date +%s` avanza 6 s por
@@ -118,7 +131,7 @@ knobs_reset() {
   RELOJ_VIRTUAL=0
   # /proc SINTETICO: el arranque del proceso (starttime) y el exe.  Sin esto
   # la comprobacion "el binario en servicio es el nuevo" depende de un
-  # proceso REAL => no es igual entre runners (MEDIDO 2026-11-27: en el CI
+  # proceso REAL => no es igual entre runners (MEASURED 2026-11-27: en el CI
   # el `sleep` del runner es el binario MULTICALL de coreutils y el
   # escenario fallaba; en local pasaba).  Con esto, DETERMINISTA.
   MD_STARTTIME=100
@@ -126,7 +139,7 @@ knobs_reset() {
   # Por defecto el móvil está VACÍO (instalación en limpio): nada corriendo.
   # Los escenarios que necesitan "ya hay un daemon/supervisor/watchdog vivo"
   # lo piden con DAEMONS=1 / SUPERVISORS=1 / WATCHDOGS=1.
-  DAEMONS=0; SUPERVISORS=0; WATCHDOGS=0; CLOUDFLARED=0
+  DAEMONS=0; SUPERVISORS=0; WATCHDOGS=0; CLOUDFLARED=0; KEEPERS=0
   USUARIO_DISPONIBLE=0
 }
 
@@ -140,13 +153,15 @@ knobs_reset() {
 #   $SVC service.d de Magisk        $HOME home falso    $TMPDIR temporal falso
 #   $LOG registro de invocaciones de los fakes        $OUT salida del instalador
 preparar_lab() {
-  local real_grep real_sha
+  local real_grep real_sha real_cat
   real_grep="$(command -v grep || true)"
   real_sha="$(command -v sha256sum || true)"
+  real_cat="$(command -v cat || true)"
 
   rm -rf "$PRE" "$SB" "$TBR" "$SVC" "$L/termux" "$L/proc" "$L/tmp" "$L/bundle" 2>/dev/null
   mkdir -p "$PRE" "$ST" "$SB" "$TBR" "$SVC" "$L/termux" "$L/proc" "$L/tmp" "$HOME" "$TMPDIR"
   : > "$LOG"
+  : > "${MD_KILLS:-$L/kills.log}"
 
   # --- el daemon de mentira -------------------------------------------------
   cat > "$SB/megadaemon-core" <<EOF
@@ -162,6 +177,11 @@ preparar_lab() {
     echo "    MEGADAEMON_PREFIX=\${MEGADAEMON_PREFIX:-<vacio>}"
     echo "    MEGADAEMON_BIN=\${MEGADAEMON_BIN:-<vacio>}"
   fi
+  # MEASURED (2026-11-28, movil): el daemon vive en /data/adb (0700 de root)
+  # => si el instalador lo llama SIN root sale "Permission denied" y no se
+  # publica nada.  El banco anota el uid de cada invocacion para poder
+  # comprobar que la telemetria se publica COMO ROOT.
+  echo "    uid=\$(id -u 2>/dev/null || echo '?')"
 } >> "\${MD_LOG:-/dev/null}"
 case "\$1" in
   telemetria)
@@ -183,7 +203,36 @@ case "\$1" in
       *) echo '{"ok":true}'; exit 0 ;;
     esac ;;
   channel)    echo '{"ok":true,"quick":"https://falso.trycloudflare.com"}'; exit 0 ;;
-  diagnostico) echo '{"ok":true}'; exit 0 ;;
+  diagnostico)
+    # MEASURED (2026-11-28): el fake devolvia solo "ok":true => las
+    # comprobaciones del instalador que leen el JSON real (supervisores,
+    # puertos, stack) salian SIEMPRE "sin datos" y el banco no las
+    # ejercitaba.  Ahora devuelve la FORMA REAL (diagnostico.rs: recoger()).
+    # ⚠️ Sin backticks y sin $( ): este heredoc NO va entre comillas => aqui
+    # un backtick seria una sustitucion de comandos y el banco lo ejecutaria.
+    _nsup=0
+    if [ -f "\$LAB_PROC/99-megadaemon.sh.pids" ]; then
+      while read -r _line; do
+        [ -n "\$_line" ] && _nsup=\$((_nsup + 1))
+      done < "\$LAB_PROC/99-megadaemon.sh.pids"
+    fi
+    # MEASURED (2026-11-30, movil): el diagnostico real pesa ~61 KB y el ARG_MAX
+    # de ese movil es ~64 KB => pasarlo por argv a `printf` daba E2BIG.
+    # Con MD_DIAG_GRANDE=1 el laboratorio devuelve uno de ~192 KB (por encima
+    # del tope de un argumento, 128 KB) para comprobar que el instalador lo
+    # maneja SIN pasarlo por argv.
+    if [ -n "\${MD_DIAG_GRANDE:-}" ]; then
+      _relleno=""
+      i=0
+      while [ \$i -lt 3000 ]; do
+        _relleno="\${_relleno}0123456789012345678901234567890123456789012345678901234567890123"
+        i=\$((i+1))
+      done
+      echo "{\"ok\":true,\"supervisores\":\$_nsup,\"puertos\":{\"8080\":true,\"9090\":true,\"2235\":false},\"stack\":{\"total\":4,\"correctos\":4,\"desfasados\":0},\"relleno\":\"\$_relleno\"}"
+      exit 0
+    fi
+    echo "{\"ok\":true,\"supervisores\":\$_nsup,\"puertos\":{\"8080\":true,\"9090\":true,\"2235\":false},\"stack\":{\"total\":4,\"correctos\":4,\"desfasados\":0}}"
+    exit 0 ;;
   update)     echo '{"ok":true,"estado":"actual"}'; exit 0 ;;
   probe)      exit 0 ;;
   hash)
@@ -206,7 +255,15 @@ EOF
 # Falso de mddoctor (el nucleo forense en C).
 echo "--- mddoctor $*"
 case "$1" in
-  reconectar) echo "reconectado"; exit 0 ;;
+  reconectar)
+    # MEASURED (2026-11-28, movil): si MD_TUNEL_LOG apunta al log del tunel,
+    # el nucleo forense "reconecta" el tunel y su log trae la URL (la de la
+    # API y la del tunel).  Asi se puede ejercitar el SEGUNDO sitio del
+    # instalador que extrae la URL del log (la autorreparacion).
+    if [ -n "${MD_TUNEL_LOG:-}" ]; then
+      printf '%s\n' "${MD_TUNEL_LOG_CONTENIDO:-}" >> "$MD_TUNEL_LOG"
+    fi
+    echo "reconectado"; exit 0 ;;
   todo)       echo "veredicto: todo bien"; exit 0 ;;
   *)          echo "entorno: ok"; exit 0 ;;
 esac
@@ -392,7 +449,7 @@ EOF
   # --- la caja de herramientas: PATH restringido (como el shell de Android) --
   mkdir -p "$TBR"
   local t
-  # ⚠️ MEDIDO (2026-11-27): `df` y `kill` NO se enlazan aquí a propósito: los
+  # ⚠️ MEASURED (2026-11-27): `df` y `kill` NO se enlazan aquí a propósito: los
   # fakes de abajo se escriben en $TBR y, si ahí hubiera un symlink al
   # binario del SISTEMA, el `cat >` lo pisaría (pasó: el `df` del sandbox
   # quedó sustituido por el falso y todo el sistema mentía).
@@ -487,9 +544,20 @@ for a in "\$@"; do
   case "\$a" in -*) ;; *) pids="\$pids \$a" ;; esac
 done
 for p in \$pids; do
+  # MEASURED (2026-11-28): el ORDEN de las muertes es lo que arregla el
+  # instalador (el inverso al de arranque) => el banco lo registra.
+  [ -n "\${MD_KILLS:-}" ] && echo "kill \$p" >> "\$MD_KILLS"
   for f in "\$LAB_PROC"/*.pids; do
     [ -f "\$f" ] || continue
-    grep -v "^\$p\$" "\$f" > "\$f.tmp" 2>/dev/null && mv "\$f.tmp" "\$f"
+    # MEASURED (2026-11-28): con "grep -v ... && mv", si el PID matado era la
+    # ULTIMA linea, "grep -v" no imprime nada y sale con codigo 1 => el "&&"
+    # cortocircuitaba y el fichero NO se movia => el PID "sobrevivia" y el
+    # diagnostico contaba 2 daemons con 1 vivo.  Un "kill" de verdad quita el
+    # proceso SIEMPRE => aqui se mueve el fichero siempre.
+    # ⚠️ Sin backticks: este heredoc NO va entre comillas => un backtick
+    # seria una sustitucion de comandos (y el banco lo ejecutaria).
+    grep -v "^\$p\$" "\$f" > "\$f.tmp" 2>/dev/null
+    mv -f "\$f.tmp" "\$f" 2>/dev/null
   done
 done
 exit 0
@@ -548,6 +616,17 @@ for a in "\$@"; do
       # "pid (comm) " es la posicion 20 => van 19 palabras delante.
       printf '9999 (megadaemon-core) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n' "\${MD_STARTTIME:-100}"
       exit 0 ;;
+    /proc/[0-9]*/cmdline)
+      # MEASURED (2026-11-28): el instalador lee el cmdline de cada PID para
+      # saber CUAL es el canonico.  El argv lo fija el escenario (helper
+      # "fijar_argv"); si el PID no lo tiene, no se puede leer => vacio.
+      _p=\${a#/proc/}
+      _p=\${_p%/cmdline}
+      if [ -f "\$LAB_PROC/\$_p.cmdline" ]; then
+        "$real_cat" "\$LAB_PROC/\$_p.cmdline"
+        exit 0
+      fi
+      exit 1 ;;
   esac
 done
 exec "$real_cat" "\$@"
@@ -630,6 +709,36 @@ EOF
       "$RAIZ/deploy/megadaemon-oneliner.sh" > "$L/oneliner.sh"
   fi
   chmod 755 "$L/oneliner.sh"
+  # MEASURED (2026-11-29/30, movil): ni `sh -c` ni `eval` funcionaban en el
+  # telefono (la orden DIRECTA si).  Aqui se rompen a proposito para
+  # comprobar que el instalador NO depende de ellos.
+  if [ "$ROMPER_SH" = "1" ] || [ "$ROMPER_SH_FORMA" = "1" ]; then
+    if [ "$ROMPER_SH_FORMA" = "1" ]; then
+      cat > "$SB/sh" <<EOF
+#!/bin/sh
+# sh de mentira: SOLO soporta la forma "orden && cat" (la que usaba la sonda
+# VIEJA).  La forma de UNA sola orden (la que usa r) NO: con la sonda vieja
+# este sh pasaba la prueba y r se rompia.
+case "\$1" in
+  -c) case "\$2" in
+        *"&& cat"*) exec /bin/sh -c "\$2" ;;
+        *) echo "sh: no suporta la forma de una sola orden" >&2; exit 127 ;;
+      esac ;;
+esac
+exec /bin/sh "\$@"
+EOF
+    else
+      cat > "$SB/sh" <<EOF
+#!/bin/sh
+# sh de mentira: el modo -c (orden en una cadena) esta ROTO.
+case "\$1" in
+  -c) echo "sh: -c roto (laboratorio)" >&2; exit 127 ;;
+esac
+exec /bin/sh "\$@"
+EOF
+    fi
+    chmod 755 "$SB/sh"
+  fi
   # TERMUX=1: el instalador debe detectar el MOVIL (para probar sus avisos:
   # "no hay curl ni wget en Termux", "necesito root para instalar en ...").
   if [ "$TERMUX" = "1" ]; then
@@ -653,6 +762,16 @@ EOF
   [ "$SUPERVISORS" -gt 0 ] || rm -f "$LAB_PROC/99-megadaemon.sh.pids"
   fijar_pids tunnel-watchdog.sh $(seq 424442 $((424442 + WATCHDOGS - 1)) 2>/dev/null)
   [ "$WATCHDOGS" -gt 0 ] || rm -f "$LAB_PROC/tunnel-watchdog.sh.pids"
+  # MEASURED (2026-11-28, movil): el keeper tambien multiplica (cada keeper
+  # relanza un supervisor => 4 keepers = 4 supervisores) => el banco lo
+  # simula tambien.
+  fijar_pids 97-megadaemon-keeper.sh $(seq 424642 $((424642 + KEEPERS - 1)) 2>/dev/null)
+  [ "$KEEPERS" -gt 0 ] || rm -f "$LAB_PROC/97-megadaemon-keeper.sh.pids"
+  # Y el cloudflared: hasta ahora solo habia el marcador (`ps`), no una lista
+  # de PIDs => la limpieza de duplicados del cloudflared no se podia
+  # examinar en el banco.
+  fijar_pids cloudflared $(seq 424542 $((424542 + CLOUDFLARED - 1)) 2>/dev/null)
+  [ "$CLOUDFLARED" -gt 0 ] || rm -f "$LAB_PROC/cloudflared.pids"
   [ "$CLOUDFLARED" -gt 0 ] && { touch "$LAB_PROC/cloudflared.vivo"; } || rm -f "$LAB_PROC/cloudflared.vivo"
 
   # --- el túnel: el log con la URL (salvo que el escenario diga que no) -----
@@ -673,7 +792,7 @@ EOF
   fi
 
   # --- el `su` de mentira: escalada REAL (setuid) y BAJADA de privilegios ---
-  # MEDIDO (2026-11-27): la v1 del banco usaba un `su` que SIEMPRE hacía
+  # MEASURED (2026-11-27): la v1 del banco usaba un `su` que SIEMPRE hacía
   # setuid(0) => el instalador acababa corriendo como root y el escenario
   # "usuario normal con prefijo 0700" no probaba nada.  Este hace las DOS
   # cosas: `su -c CMD` sube a root (como el Magisk) y `su <user> -c CMD`
@@ -686,6 +805,7 @@ EOF
 #include <stdio.h>
 #include <pwd.h>
 #include <string.h>
+#include <stdlib.h>
 int main(int argc, char **argv) {
     int i = 1;
     uid_t target = 0;                 /* por defecto: root (escalada) */
@@ -700,6 +820,15 @@ int main(int argc, char **argv) {
     char *cmd = NULL;
     for (; i < argc; i++) {
         if (strcmp(argv[i], "-c") == 0 && i + 1 < argc) { cmd = argv[i + 1]; break; }
+    }
+    /* MEASURED (2026-11-30, movil): un mecanismo puede servir para una forma de
+       orden y no para otra (la sonda nueva mide la forma EXACTA de `r`).
+       Con MD_SU_SOLO_AND=1 este `su` solo admite la forma "orden && cat". */
+    const char *solo = getenv("MD_SU_SOLO_AND");
+    if (cmd && solo && strcmp(solo, "1") == 0 && !strstr(cmd, "&& cat")
+        && strstr(cmd, "printf ok")) {
+        fprintf(stderr, "su: no soporta la forma de una sola orden\n");
+        return 127;
     }
     if (cmd) { execl("/bin/sh", "sh", "-c", cmd, (char *)NULL); return 127; }
     execvp(argv[i], argv + i);
@@ -728,6 +857,14 @@ fijar_pids() {
   done
 }
 sin_pids() { rm -f "$LAB_PROC/$1.pids"; }
+# El argv de un proceso ficticio (NUL-separado, como /proc/<pid>/cmdline).
+# El "cat" de mentira lo sirve cuando el instalador lo lee.
+fijar_argv() {
+  local pid="$1"; shift
+  : > "$LAB_PROC/$pid.cmdline"
+  local a
+  for a in "$@"; do printf '%s\000' "$a" >> "$LAB_PROC/$pid.cmdline"; done
+}
 
 # =============================================================================
 # EJECUTAR EL INSTALADOR
@@ -745,6 +882,7 @@ correr_instalador() {
   done
   case " $* " in *" --timeout="*) ;; *) extra="--timeout=30" ;; esac
   MD_NET="$NET" MD_BUNDLE="$BUNDLE" MD_SHA="$SHA" MD_HEALTH="$HEALTH" MD_TUNEL="$TUNEL" \
+  MD_R_ROTO="$R_ROTO" \
   PATH="$SB:$TBR" HOME="$HOME" TMPDIR="$TMPDIR" MD_LOG="$LOG" \
     sh "$L/oneliner.sh" "$@" $extra > "$OUT" 2>&1
   CODIGO=$?
@@ -767,7 +905,7 @@ correr_instalador_como_usuario() {
   chown root:root "$L/su" 2>/dev/null || true
   chmod 4755 "$L/su" 2>/dev/null || true
   chmod 755 "$L" "$HOME" "$TMPDIR" 2>/dev/null || true
-  "$TBR/su" mdlab -s /bin/sh -c "cd '$L' && HOME='$HOME' TMPDIR='$TMPDIR' MD_LOG='$LOG' PATH='$SB:$TBR' MD_NET='$NET' MD_BUNDLE='$BUNDLE' MD_SHA='$SHA' MD_HEALTH='$HEALTH' sh '$L/oneliner.sh' $*" \
+  "$TBR/su" mdlab -s /bin/sh -c "cd '$L' && HOME='$HOME' TMPDIR='$TMPDIR' MD_LOG='$LOG' PATH='$SB:$TBR' MD_NET='$NET' MD_BUNDLE='$BUNDLE' MD_SHA='$SHA' MD_HEALTH='$HEALTH' MD_SU_SOLO_AND='$ROMPER_SU_FORMA' sh '$L/oneliner.sh' $*" \
     > "$OUT" 2>&1
   CODIGO=$?
   return $CODIGO
@@ -840,7 +978,7 @@ json_valido() {
 }
 
 # --- escribir un falso en la caja de herramientas ----------------------------
-# MEDIDO (2026-11-27): escribir con `cat > "$TBR/uname"` seguía el SYMLINK al
+# MEASURED (2026-11-27): escribir con `cat > "$TBR/uname"` seguía el SYMLINK al
 # binario real del sistema y lo pisaba (el `uname` del sistema pasó a decir
 # "Android" y el instalador dejó de detectar PCs).  Este helper borra el
 # symlink ANTES de escribir: una sola forma de hacerlo, para todo el banco.
@@ -911,10 +1049,11 @@ ejecutar_uno() {
     HOME="$dir/home"
     TMPDIR="$dir/tmp"
     MD_LOG="$dir/invocaciones.log"
+    MD_KILLS="$dir/kills.log"
     MD_STARTTIME=100
     MD_EXE=""
     export L PRE ST SB TBR SVC LOG OUT LAB_PROC HOME TMPDIR MD_LOG LAB_RELOJ
-    export MD_STARTTIME MD_EXE
+    export MD_STARTTIME MD_EXE MD_KILLS
     mkdir -p "$HOME" "$TMPDIR" "$LAB_PROC"
     : > "$LOG"
     : > "$dir/fallos.txt"

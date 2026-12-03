@@ -46,19 +46,59 @@ fn vault_path() -> std::path::PathBuf {
 
 /// WebView de cada app: las cookies de sesión suelen estar en claro.
 const COOKIE_SOURCES: &[(&str, &str)] = &[
-    ("chatgpt", "/data/data/com.openai.chatgpt/app_webview/Default/Cookies"),
-    ("claude", "/data/data/com.anthropic.claude/app_webview/Default/Cookies"),
-    ("deepseek", "/data/data/com.deepseek.chat/app_webview/Default/Cookies"),
-    ("kimi", "/data/data/com.moonshot.kimichat/app_webview/Default/Cookies"),
-    ("gemini", "/data/data/com.google.android.apps.bard/app_webview/Default/Cookies"),
+    (
+        "chatgpt",
+        "/data/data/com.openai.chatgpt/app_webview/Default/Cookies",
+    ),
+    (
+        "claude",
+        "/data/data/com.anthropic.claude/app_webview/Default/Cookies",
+    ),
+    (
+        "deepseek",
+        "/data/data/com.deepseek.chat/app_webview/Default/Cookies",
+    ),
+    (
+        "kimi",
+        "/data/data/com.moonshot.kimichat/app_webview/Default/Cookies",
+    ),
+    (
+        "gemini",
+        "/data/data/com.google.android.apps.bard/app_webview/Default/Cookies",
+    ),
 ];
 
 /// Cookies de analítica/ads que no aportan nada y sólo ruido.
 const ANALYTICS_COOKIES: &[&str] = &[
-    "_ga", "_gid", "_gcl_au", "gcl_aw_p", "_gac_", "_gad_", "__gads", "__gpi",
-    "_clck", "_clsk", "ide", "muid", "test_cookie", "amzn_", "frc_", "ajs_anonymous_id",
-    "amplitude", "mixpanel", "sensorsdata", "baidu", "_is_gd", "_is_c", "Hm_lvt_",
-    "Hm_lpvt_", "loginexpiry", "yandex", "_ym_", "vk_", "tns_",
+    "_ga",
+    "_gid",
+    "_gcl_au",
+    "gcl_aw_p",
+    "_gac_",
+    "_gad_",
+    "__gads",
+    "__gpi",
+    "_clck",
+    "_clsk",
+    "ide",
+    "muid",
+    "test_cookie",
+    "amzn_",
+    "frc_",
+    "ajs_anonymous_id",
+    "amplitude",
+    "mixpanel",
+    "sensorsdata",
+    "baidu",
+    "_is_gd",
+    "_is_c",
+    "Hm_lvt_",
+    "Hm_lpvt_",
+    "loginexpiry",
+    "yandex",
+    "_ym_",
+    "vk_",
+    "tns_",
 ];
 
 /// ¿Esta cookie sirve para autenticar?
@@ -263,7 +303,10 @@ pub fn harvest_sessions() -> Value {
             })
         })
         .collect();
-    let _ = fs::write(vault_path(), serde_json::to_string_pretty(&vault).unwrap_or_default());
+    let _ = fs::write(
+        vault_path(),
+        serde_json::to_string_pretty(&vault).unwrap_or_default(),
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -327,7 +370,10 @@ fn http_get(url: &str, cookie: &str, bearer: &str, ua: &str) -> (u16, String) {
         cmd.push_str(&format!(" -H 'Cookie: {}'", cookie.replace('\'', "'\''")));
     }
     if !bearer.is_empty() {
-        cmd.push_str(&format!(" -H 'Authorization: Bearer {}'", bearer.replace('\'', "'\''")));
+        cmd.push_str(&format!(
+            " -H 'Authorization: Bearer {}'",
+            bearer.replace('\'', "'\''")
+        ));
     }
     cmd.push_str(&format!(" '{}'", url.replace('\'', "'\''")));
     let r = crate::android::root_exec(&cmd, 60_000, 8 * 1024 * 1024);
@@ -395,10 +441,10 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                             if let Some(mapping) = cv["mapping"].as_object() {
                                 let mut nodes: Vec<(&String, &Value)> = mapping.iter().collect();
                                 nodes.sort_by(|a, b| {
-                        let ta = a.1["message"]["create_time"].as_f64().unwrap_or(0.0);
-                        let tb = b.1["message"]["create_time"].as_f64().unwrap_or(0.0);
-                        ta.partial_cmp(&tb).unwrap_or(std::cmp::Ordering::Equal)
-                    });
+                                    let ta = a.1["message"]["create_time"].as_f64().unwrap_or(0.0);
+                                    let tb = b.1["message"]["create_time"].as_f64().unwrap_or(0.0);
+                                    ta.partial_cmp(&tb).unwrap_or(std::cmp::Ordering::Equal)
+                                });
                                 for (_nid, node) in nodes {
                                     let msg = &node["message"];
                                     if msg.is_null() {
@@ -408,7 +454,10 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                                     if role.is_empty() || role == "system" || role == "tool" {
                                         continue;
                                     }
-                                    let parts = msg["content"]["parts"].as_array().cloned().unwrap_or_default();
+                                    let parts = msg["content"]["parts"]
+                                        .as_array()
+                                        .cloned()
+                                        .unwrap_or_default();
                                     let text = parts
                                         .iter()
                                         .filter_map(|p| p.as_str())
@@ -471,8 +520,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                     &session.cookie,
                     &session.bearer,
                     UA,
-                )
-;
+                );
                 let mut msgs = vec![];
                 if st2 == 200 {
                     if let Ok(cv) = serde_json::from_str::<Value>(&body2) {
@@ -519,7 +567,10 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
             let mut out = vec![];
             for it in items {
                 let id = it["id"].as_str().unwrap_or("").to_string();
-                let title = it["title"].as_str().unwrap_or(it["name"].as_str().unwrap_or("")).to_string();
+                let title = it["title"]
+                    .as_str()
+                    .unwrap_or(it["name"].as_str().unwrap_or(""))
+                    .to_string();
                 if id.is_empty() {
                     continue;
                 }
@@ -528,8 +579,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                     &session.cookie,
                     &session.bearer,
                     UA,
-                )
-;
+                );
                 let mut msgs = vec![];
                 if st2 == 200 {
                     if let Ok(cv) = serde_json::from_str::<Value>(&body2) {
@@ -564,7 +614,10 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                 UA,
             );
             if st != 200 {
-                return (vec![], Some(format!("HTTP {} en claude.ai/api/organizations", st)));
+                return (
+                    vec![],
+                    Some(format!("HTTP {} en claude.ai/api/organizations", st)),
+                );
             }
             let Ok(v) = serde_json::from_str::<Value>(&body) else {
                 return (vec![], Some("respuesta no JSON".into()));
@@ -576,7 +629,10 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                     continue;
                 }
                 let (st2, body2) = http_get(
-                    &format!("https://claude.ai/api/organizations/{}/chat_conversations?limit=100", oid),
+                    &format!(
+                        "https://claude.ai/api/organizations/{}/chat_conversations?limit=100",
+                        oid
+                    ),
                     &session.cookie,
                     "",
                     UA,
@@ -648,7 +704,10 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
             let _ = body;
             (vec![], None)
         }
-        other => (vec![], Some(format!("sin conector de servidor para {}", other))),
+        other => (
+            vec![],
+            Some(format!("sin conector de servidor para {}", other)),
+        ),
     }
 }
 
@@ -656,7 +715,13 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
 pub fn web_pull(services: Option<Vec<String>>) -> Value {
     let vault = load_vault();
     let wanted = services.unwrap_or_else(|| {
-        vec!["chatgpt".into(), "claude".into(), "deepseek".into(), "kimi".into(), "gemini".into()]
+        vec![
+            "chatgpt".into(),
+            "claude".into(),
+            "deepseek".into(),
+            "kimi".into(),
+            "gemini".into(),
+        ]
     });
     let mut all = vec![];
     let mut per_service = serde_json::Map::new();
@@ -749,7 +814,10 @@ pub fn parse_export(text: &str, format: &str) -> Vec<Value> {
                         if role != "user" && role != "assistant" && role != "system" {
                             continue;
                         }
-                        let parts = msg["content"]["parts"].as_array().cloned().unwrap_or_default();
+                        let parts = msg["content"]["parts"]
+                            .as_array()
+                            .cloned()
+                            .unwrap_or_default();
                         let body = parts
                             .iter()
                             .filter_map(|p| p.as_str())
@@ -936,8 +1004,14 @@ mod tests {
     fn detecta_el_formato_de_exportacion() {
         let openai = r#"{"title":"x","mapping":{"1":{"message":{"author":{"role":"user"}}}}}"#;
         let anthropic = r#"[{"name":"x","chat_messages":[]}]"#;
-        assert_eq!(detect_export_format("conversations.json", openai), Some("openai"));
-        assert_eq!(detect_export_format("conversations.json", anthropic), Some("anthropic"));
+        assert_eq!(
+            detect_export_format("conversations.json", openai),
+            Some("openai")
+        );
+        assert_eq!(
+            detect_export_format("conversations.json", anthropic),
+            Some("anthropic")
+        );
         assert_eq!(detect_export_format("otro.json", "{}"), None);
     }
 
@@ -980,7 +1054,9 @@ mod tests {
         assert!(!is_interesting_cookie("_ga"));
         assert!(!is_interesting_cookie("_gcl_au"));
         assert!(!is_interesting_cookie("GCL_AW_P"));
-        assert!(!is_interesting_cookie("Hm_lvt_1fff341d7a963a4043e858ef0e19a17c"));
+        assert!(!is_interesting_cookie(
+            "Hm_lvt_1fff341d7a963a4043e858ef0e19a17c"
+        ));
         assert!(!is_interesting_cookie(""));
     }
 }

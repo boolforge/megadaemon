@@ -22,35 +22,107 @@ const HINTS: &[(&str, &[&str])] = &[
     (
         "build",
         &[
-            "compil", "build", "implement", "implementa", "arregla", "fix", "refactor",
-            "refactoriza", "escribe codigo", "write code", "codigo", "código", "prueba unita",
-            "unit test", "patch", "parchea", "commit", "merge", "deploy", "despliega",
-            "api", "endpoint", "servidor", "server",
+            "compil",
+            "build",
+            "implement",
+            "implementa",
+            "arregla",
+            "fix",
+            "refactor",
+            "refactoriza",
+            "escribe codigo",
+            "write code",
+            "codigo",
+            "código",
+            "prueba unita",
+            "unit test",
+            "patch",
+            "parchea",
+            "commit",
+            "merge",
+            "deploy",
+            "despliega",
+            "api",
+            "endpoint",
+            "servidor",
+            "server",
         ],
     ),
     (
         "analysis",
         &[
-            "analiza", "analyze", "analisis", "análisis", "decompila", "decompile",
-            "revierte", "reverse", "binario", "binary", "dex", "apk", "log", "logs",
-            "dependencia", "dependency", "traza", "trace", "busca", "search", "find",
-            "reconoce", "fingerprint", "inventario", "inventory", "escanea", "scan",
-            "debug", "depurar", "investiga", "investigate", "rootea", "root",
+            "analiza",
+            "analyze",
+            "analisis",
+            "análisis",
+            "decompila",
+            "decompile",
+            "revierte",
+            "reverse",
+            "binario",
+            "binary",
+            "dex",
+            "apk",
+            "log",
+            "logs",
+            "dependencia",
+            "dependency",
+            "traza",
+            "trace",
+            "busca",
+            "search",
+            "find",
+            "reconoce",
+            "fingerprint",
+            "inventario",
+            "inventory",
+            "escanea",
+            "scan",
+            "debug",
+            "depurar",
+            "investiga",
+            "investigate",
+            "rootea",
+            "root",
         ],
     ),
     (
         "writing",
         &[
-            "redacta", "write", "documenta", "document", "resume", "resumen", "informe",
-            "report", "correo", "email", "post", "articulo", "artículo", "presentacion",
-            "presentación", "explica", "explain",
+            "redacta",
+            "write",
+            "documenta",
+            "document",
+            "resume",
+            "resumen",
+            "informe",
+            "report",
+            "correo",
+            "email",
+            "post",
+            "articulo",
+            "artículo",
+            "presentacion",
+            "presentación",
+            "explica",
+            "explain",
         ],
     ),
     (
         "inference",
         &[
-            "responde", "answer", "pregunta", "ask", "decide", "decide", "dime", "tell me",
-            "opina", "chat", "conversacion", "conversación",
+            "responde",
+            "answer",
+            "pregunta",
+            "ask",
+            "decide",
+            "decide",
+            "dime",
+            "tell me",
+            "opina",
+            "chat",
+            "conversacion",
+            "conversación",
         ],
     ),
 ];
@@ -262,9 +334,18 @@ mod tests {
 
     #[test]
     fn test_clasifica_peticiones() {
-        assert_eq!(classify("compila el crate y arregla el test").0, TaskType::Build);
-        assert_eq!(classify("decompila este APK y busca el flag").0, TaskType::Analysis);
-        assert_eq!(classify("redacta un informe para el usuario").0, TaskType::Writing);
+        assert_eq!(
+            classify("compila el crate y arregla el test").0,
+            TaskType::Build
+        );
+        assert_eq!(
+            classify("decompila este APK y busca el flag").0,
+            TaskType::Analysis
+        );
+        assert_eq!(
+            classify("redacta un informe para el usuario").0,
+            TaskType::Writing
+        );
         assert_eq!(classify("dime hola").0, TaskType::Inference);
         // Sin pistas => inference (el tipo por defecto del bus).
         assert_eq!(classify("").0, TaskType::Inference);

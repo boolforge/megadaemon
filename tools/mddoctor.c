@@ -86,10 +86,11 @@ static int matar(const char *patron, int espera_ms);
 static void url_host(const char *url, char *out, size_t on);
 static const char *prefijo(void);
 static const char *serviced(void);
+static int es_url_tunel(const char *u);
 
 /* ---------------------------------------------------------------------- */
 /* OPTIMIZACIÓN MIXTA: velocidad donde importa, tamaño donde NO.          */
-/* MEDIDO (2026-11-27): el SHA-256 de 64 MB tardaba 1.261 ms con -O2 y   */
+/* MEASURED (2026-11-27): el SHA-256 de 64 MB tardaba 1.261 ms con -O2 y   */
 /* 1.834 ms con -Os (-45% de rapidez).  El binario entero con -Os pesa   */
 /* 43.576 B y con -O2 51.416 B (+18%), pero la RAPIDEZ es una capacidad   */
 /* que no se negocia.  Solución: -O2 global + `MD_HOT` (O3) en el camino  */
@@ -99,7 +100,7 @@ static const char *serviced(void);
 /* ---------------------------------------------------------------------- */
 /* `hot`/`cold` los entienden TANTO gcc COMO clang (a diferencia de
  * __attribute__((optimize)), y apartan el codigo frio del camino caliente
- * de la cache de instrucciones.  MEDIDO: añadir `optimize("O3")` al camino
+ * de la cache de instrucciones.  MEASURED: añadir `optimize("O3")` al camino
  * critico NO daba ninguna ganancia de velocidad (1.096 ms vs 1.111 ms con
  * 64 MB de SHA-256, dentro del ruido del sandbox) y soplaba el codigo:
  * asi que solo se queda `hot`/`cold`, que es lo que si se nota. */
@@ -123,9 +124,56 @@ static void hostname(void) {
  * telefono, pero se pueden mover con el entorno: asi el banco de pruebas
  * (tools/test-mddoctor.c) puede trabajar en un directorio temporal, y un
  * movil con otro layout no necesita recompilar el binario. */
+static int existe(const char *p);
+
 static const char *prefijo(void) {
     const char *p = getenv("MDDOCTOR_PREFIX");
-    return (p && *p) ? p : "/data/local/tmp/megadaemon";
+    if (p && *p) return p;
+    /* MEASURED (2026-12-01, movil del jefe): el default era
+     * `/data/local/tmp/megadaemon`, que en Android se BORRA al reiniciar
+     * => el forense miraba en un sitio donde el daemon NO esta, y de ahi
+     * los falsos "no hay binario", "sin canal" y "sin tunnel.url" que
+     * salian en el movil de verdad.  El prefijo real (el persistente) es
+     * `/data/adb/megadaemon`; el legacy se mira por si acaso. */
+    if (existe("/data/adb/megadaemon")) return "/data/adb/megadaemon";
+    if (existe("/data/local/tmp/megadaemon")) return "/data/local/tmp/megadaemon";
+    return "/data/adb/megadaemon";
+}
+
+/* El directorio de estado del daemon.
+ *
+ * MEASURED (2026-12-01, movil del jefe): el default era
+ * `/data/user/0/com.agy/files/state`, que NO es donde vive el estado (le
+ * falta el component `megadaemon/`) => el forense decia "sin instance.json",
+ * "sin canal" y "forense-estado: 0 ficheros" en un movil con todo eso
+ * puesto.  El orden de resolucion:
+ *   1. `MEGADAEMON_STATE_DIR` (la env var manda siempre);
+ *   2. `<prefijo>/state` (el prefijo ya resuelto);
+ *   3. los sitios conocidos, el PRIMERO que exista;
+ *   4. si ninguno existe, `<prefijo>/state` (para poder crearlo). */
+static void estado_dir(char *out, size_t on) {
+    const char *e = getenv("MEGADAEMON_STATE_DIR");
+    if (e && *e) {
+        snprintf(out, on, "%s", e);
+        return;
+    }
+    char b1[512], b2[512], b3[512], b4[512];
+    snprintf(b1, sizeof(b1), "%s/state", prefijo());
+    snprintf(b2, sizeof(b2), "/data/adb/megadaemon/state");
+    snprintf(b3, sizeof(b3), "/data/local/tmp/megadaemon/state");
+    snprintf(b4, sizeof(b4), "/data/user/0/com.agy/files/megadaemon/state");
+    const char *cand[4];
+    cand[0] = b1;
+    cand[1] = b2;
+    cand[2] = b3;
+    cand[3] = b4;
+    for (unsigned i = 0; i < 4; i++) {
+        if (existe(cand[i])) {
+            snprintf(out, on, "%s", cand[i]);
+            return;
+        }
+    }
+    snprintf(out, on, "%s", b1);
 }
 
 static const char *serviced(void) {
@@ -143,10 +191,27 @@ static int read_file(const char *path, char *buf, size_t n) {
     return 0;
 }
 
+/* ¿La ruta es un DIRECTORIO?
+ *
+ * MEASURED (2026-12-01, móvil del jefe): el autotest leía sus rutas con
+ * `open`+`read`.  En un DIRECTORIO (`/sys/class/thermal`, ...) `read`
+ * falla con EISDIR ⇒ las tres sondas de /sys salían "rotas" SIEMPRE
+ * (6/9) y el código de salida era 1 (fallo) aunque el forense funcionara
+ * (el doctor sí leía la térmica y la batería: leía los FICHEROS de dentro).
+ *
+ * Un directorio EXISTE: lo que tiene que poder leerse es un FICHERO.  El
+ * forense de Rust ya lo hacía así (crates/forense/src/salud.rs); el C, que
+ * es el que va al móvil, no.
+ */
+static int es_dir(const char *path) {
+    struct stat st;
+    if (stat(path, &st) != 0) return 0;
+    return S_ISDIR(st.st_mode) ? 1 : 0;
+}
+
 /* Quita el salto de linea y los espacios del final: `read_file` deja el
  * "\n" y comparar "up\n" con "up" NO casa (fallo real: ninguna interfaz
- * de red contaba como arriba). */
-static void trim(char *s) {
+ * de red contaba como arriba). */static void trim(char *s) {
     if (!s) return;
     size_t n = strlen(s);
     while (n && (s[n - 1] == '\n' || s[n - 1] == '\r' || s[n - 1] == ' ' ||
@@ -370,8 +435,8 @@ static void permisos(void) {
     else
         add("herramientas", hay[0] ? hay : "ninguna", VER_OK, "el entorno tiene lo basico");
 
-    const char *sd = getenv("MEGADAEMON_STATE_DIR");
-    if (!sd || !*sd) sd = "/data/user/0/com.agy/files/state";
+    char sd[512];
+    estado_dir(sd, sizeof(sd));
     if (existe(sd)) {
         int w = escribible(sd);
         add("estado-escribible", w ? "si" : "no", w ? VER_OK : VER_CRITICO,
@@ -478,6 +543,7 @@ MD_COLD static int autotest(void) {
         {"power_supply", "/sys/class/power_supply"},
         {"thermal", "/sys/class/thermal"},
         {"class-net", "/sys/class/net"},
+        {"self-limits", "/proc/self/limits"},
         {NULL, NULL}
     };
     int ok = 0, total = 0, fallos = 0;
@@ -485,7 +551,10 @@ MD_COLD static int autotest(void) {
     for (int i = 0; p[i].n; i++) {
         char buf[64];
         total++;
-        if (read_file(p[i].r, buf, sizeof(buf)) == 0) {
+        /* MEASURED (2026-12-01): un DIRECTORIO existe (no se puede leer con
+         * read(): EISDIR) ⇒ no es una sonda rota.  Ver `es_dir`. */
+        int bien = es_dir(p[i].r) ? 1 : (read_file(p[i].r, buf, sizeof(buf)) == 0);
+        if (bien) {
             ok++;
             printf("  [ OK  ] %-14s %s\n", p[i].n, p[i].r);
         } else {
@@ -681,9 +750,11 @@ MD_COLD static void clasificar(void) {
         add("daemon-procesos", v, VER_OK, "el daemon esta vivo");
 
     /* --- estado de MegaDaemon ------------------------------------------- */
-    const char *sd = getenv("MEGADAEMON_STATE_DIR");
-    if (!sd || !*sd) sd = "/data/user/0/com.agy/files/state";
-    char f[512];
+    char sd[512];
+    estado_dir(sd, sizeof(sd));
+    /* `f` tiene que caber el estado + el nombre del fichero: con 512 no
+     * cabía (gcc -Werror=format-truncation lo dice). */
+    char f[600];
     snprintf(f, sizeof(f), "%s", sd);
     struct stat st;
     if (stat(f, &st) != 0) {
@@ -708,7 +779,19 @@ MD_COLD static void clasificar(void) {
             read_file(f, u, sizeof(u));
             char *nl = strpbrk(u, "\r\n");
             if (nl) *nl = 0;
-            add("tunel", u, VER_OK, "URL del tunel publicada");
+            trim(u);
+            /* MEASURED (2026-12-01, movil del jefe): "https://api.trycloudflare.com"
+             * NO es un tunel (es la API de Cloudflare) y el doctor lo daba por
+             * bueno ("OK - URL del tunel publicada").  Ahora sale como CRITICO
+             * con el motivo, y el rescate puede relanzar el tunel. */
+            if (es_url_tunel(u))
+                add("tunel", u, VER_OK, "URL del tunel publicada");
+            else if (u[0])
+                add("tunel", u, VER_CRITICO,
+                    "NO es una URL de tunel (la API de Cloudflare no lo es): hay que relanzar el tunel");
+            else
+                add("tunel", "sin tunnel.url", VER_AVISO,
+                    "sin URL de tunel: el root no tiene entrada al movil");
         } else {
             add("tunel", "sin tunnel.url", VER_AVISO,
                 "sin URL de tunel: el root no tiene entrada al movil");
@@ -743,8 +826,8 @@ static int rm_older(const char *dir, int dias, int *borrados) {
 }
 
 static int recuperar(int aplicar) {
-    const char *sd = getenv("MEGADAEMON_STATE_DIR");
-    if (!sd || !*sd) sd = "/data/user/0/com.agy/files/state";
+    char sd[512];
+    estado_dir(sd, sizeof(sd));
     char tmp[1024], f[1200];
     int borrados = 0, acciones = 0;
 
@@ -788,8 +871,23 @@ static int recuperar(int aplicar) {
     /* 3) el tunel: si hay URL pero el daemon no esta vivo, hay que relanzar */
     snprintf(f, sizeof(f), "%s/tunnel.url", sd);
     struct stat st;
+    /* MEASURED (2026-12-01, movil del jefe): el fichero puede valer
+     * "https://api.trycloudflare.com" (la API de Cloudflare, NO un tunel) =>
+     * el plan de recuperacion decia "hay URL de tunel: el root puede entrar
+     * al movil" y no relanzaba nada.  Ahora se mira el CONTENIDO. */
+    char _url[256];
+    _url[0] = 0;
     if (stat(f, &st) == 0) {
+        read_file(f, _url, sizeof(_url));
+        char *_nl = strpbrk(_url, "\r\n");
+        if (_nl) *_nl = 0;
+        trim(_url);
+    }
+    if (es_url_tunel(_url)) {
         printf("  [info]  hay URL de tunel: el root puede entrar al movil\n");
+    } else if (_url[0]) {
+        printf("  [plan]  la URL del tunel NO vale (la API de Cloudflare no es un tunel): relanzar el stack\n");
+        acciones++;
     } else {
         printf("  [plan]  sin tunnel.url: relanzar el stack (cloudflared + daemon)\n");
         acciones++;
@@ -923,7 +1021,7 @@ static void sha256_hex(const char *path, char *hex) {
 /* ---------------------------------------------------------------------- */
 /* INTROSPECCIÓN DEL ENTORNO: qué permisos tiene REALMENTE este proceso     */
 /* ---------------------------------------------------------------------- */
-/* MEDIDO: el shell de Android NO tiene `su` fiable, ni `getcap`, ni
+/* MEASURED: el shell de Android NO tiene `su` fiable, ni `getcap`, ni
  * `capsh`, ni `ping`, ni `curl`.  Todo esto se lee de /proc y /sys, que
  * siempre existen.  Es la respuesta a "¿qué puede hacer este binario aquí". */
 
@@ -1140,6 +1238,32 @@ static void elf_info(const char *path, char *out, size_t on) {
 /* pkill en C: termina procesos por nombre (no hay pgrep/pkill en Android)  */
 /* ---------------------------------------------------------------------- */
 
+/* ¿Cuantos procesos VIVOS tienen `patron` en su cmdline?  (sin matar nada)
+ * MEASURED (2026-11-30, movil): el mddoctor relanzaba el supervisor
+ * INCONDICIONALMENTE => con uno ya vivo quedaban DOS, el segundo no podia
+ * coger el puerto del daemon (EADDRINUSE) y el movil se quedaba SIN daemon
+ * (el verificador: "supervisor: 2 procesos" y "daemon: NINGUN proceso").
+ * Antes de relanzar hay que preguntar si ya hay uno. */
+static int vivos_con(const char *patron) {
+    DIR *d = opendir("/proc");
+    if (!d) return 0;
+    struct dirent *e;
+    int self = (int)getpid();
+    int n = 0;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+        int pid = atoi(e->d_name);
+        if (pid == self) continue;
+        char p[256], cmd[600];
+        snprintf(p, sizeof(p), "/proc/%.200s/cmdline", e->d_name);
+        if (read_file(p, cmd, sizeof(cmd)) != 0) continue;
+        if (!strstr(cmd, patron)) continue;
+        n++;
+    }
+    closedir(d);
+    return n;
+}
+
 /* Termina los procesos cuyo cmdline contiene `patron`.  SIGTERM primero y
  * SIGKILL si hace falta.  Devuelve cuantos ha terminado. */
 static int matar(const char *patron, int espera_ms) {
@@ -1177,11 +1301,11 @@ static int matar(const char *patron, int espera_ms) {
 /* SALUD DEL MOVIL: estado-movil.sh + verificar-movil.sh en C              */
 /* ---------------------------------------------------------------------- */
 /* POR QUE EN C Y NO EN SHELL
- *   MEDIDO: el shell de Android NO tiene curl ni wget.  Los scripts de
+ *   MEASURED: el shell de Android NO tiene curl ni wget.  Los scripts de
  *   estado tenian que traer `toybox wget` o resignarse a no mirar /health.
  *   Aqui el chequeo HTTP va con sockets POSIX: sin curl, sin wget, sin
  *   binario externo, y con 30 KB de binario.
- *   MEDIDO: el tunnel.log puede traer `api.trycloudflare.com`, que NO es un
+ *   MEASURED: el tunnel.log puede traer `api.trycloudflare.com`, que NO es un
  *   tunel (es la API de Cloudflare).  Aqui se filtra en codigo.
  */
 
@@ -1284,9 +1408,38 @@ static void leer_tunel(char *out, size_t on) {
         snprintf(u, sizeof(u), "%s/tunnel.url", prefs[i]);
         if (read_file(u, b, sizeof(b)) == 0) {
             trim(b);
-            if (b[0]) { snprintf(out, on, "%.400s", b); return; }
+            /* MEASURED (2026-12-01): el fichero puede valer
+             * "https://api.trycloudflare.com" (la API de Cloudflare, NO un
+             * tunel) => no se anuncia como si lo fuera. */
+            if (b[0] && es_url_tunel(b)) { snprintf(out, on, "%.400s", b); return; }
         }
     }
+}
+
+/* ¿Es esta URL un TÚNEL válido?
+ *
+ * MEASURED (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
+ * "https://api.trycloudflare.com" (la URL de la **API** de Cloudflare, NO
+ * un túnel) y el doctor lo daba por BUENO ("OK · URL del tunel publicada").
+ * El daemon incluso lo anunciaba a la flota.  El criterio es el mismo que
+ * usa el resto del daemon (autorreparacion::url_tunel_valida): host
+ * `*.trycloudflare.com` que no sea `api.` ni `developers.`.
+ */
+static int es_url_tunel(const char *u) {
+    if (!u) return 0;
+    const char *h = strstr(u, "https://");
+    if (!h) return 0;
+    h += 8;
+    size_t k = 0;
+    char host[256];
+    while (*h && *h != '/' && *h != ':' && *h != '?' && *h != '\n' && *h != '\r' &&
+           k < sizeof(host) - 1)
+        host[k++] = *h++;
+    host[k] = 0;
+    if (!strstr(host, ".trycloudflare.com")) return 0;
+    if (strncmp(host, "api.", 4) == 0) return 0;
+    if (strncmp(host, "developers.", 12) == 0) return 0;
+    return 1;
 }
 
 /* Procesos de MegaDaemon leyendo /proc (sin pgrep: pgrep no existe en
@@ -1602,11 +1755,17 @@ static int ruta_segura(const char *p) {
 
 MD_COLD static int reparar(int aplicar) {
     char sd[512], bin[512];
-    const char *est = getenv("MEGADAEMON_STATE_DIR");
-    snprintf(sd, sizeof(sd), "%s", (est && *est) ? est : "/data/user/0/com.agy/files/state");
+    estado_dir(sd, sizeof(sd));
     snprintf(bin, sizeof(bin), "%s/megadaemon-core", prefijo());
 
     int problemas = 0;
+
+    /* Cabecera: sin ella no se sabe de qué sección viene cada línea (y el
+     * banco no puede comprobar que `todo --apply` repara de verdad). */
+    printf("== REPARACION ==\n");
+    printf("estado: %s\n", sd);
+    printf("binario: %s\n", bin);
+    printf("modo: %s\n", aplicar ? "APLICAR (cambia cosas)" : "plan (no toca nada)");
 
     if (!ruta_segura(sd)) {
         printf("  [FALLO] la ruta del estado contiene caracteres peligrosos: no se toca\n");
@@ -1672,13 +1831,33 @@ MD_COLD static int reparar(int aplicar) {
         problemas++;
     }
 
-    /* 3) procesos zombis del daemon (pkill en C: no hay pkill en Android) */
+    /* 3) los procesos del daemon: SOLO se tocan si están ROTOS.
+     *
+     * MEASURED (2026-12-01, móvil del jefe): `repair --apply` terminaba el
+     * daemon SIEMPRE, aunque el doctor acabara de decir "daemon: vivo" y
+     * "/health: 200".  Eso no es reparar: es reiniciar, y en un móvil
+     * saturado (load1=58) tira el stack abajo un momento.  Ahora:
+     *   * binario roto (no existe o no es ejecutable) -> se mata: está
+     *     corriendo algo roto;
+     *   * el daemon no responde a /health -> se mata: está COLGADO (el
+     *     defecto medido del móvil: 68 veces en 49 h);
+     *   * el daemon responde -> NO se toca. */
     char procs[1024];
     procesos_megadaemon(procs, sizeof(procs));
     int hay = strcmp(procs, "ninguno") != 0;
-    if (hay && aplicar) {
+    int bin_roto = !existe(bin) || access(bin, X_OK) != 0;
+    int responde = 0;
+    if (hay && !bin_roto) {
+        char hb[256];
+        responde = (http_get("127.0.0.1", 9090, "/health", hb, sizeof(hb)) == 200);
+    }
+    if (hay && aplicar && !bin_roto && responde) {
+        printf("  [ok]     el daemon esta vivo y responde: NO lo toco\n");
+    } else if (hay && aplicar) {
         int n = matar("megadaemon-core", 500);
-        printf("  [hecho] %d proceso(s) de megadaemon-core terminado(s)\n", n);
+        printf("  [hecho] %d proceso(s) de megadaemon-core terminado(s)%s\n", n,
+               bin_roto ? " (el binario en servicio estaba roto)"
+                        : " (no respondia a /health: estaba colgado)");
     } else if (hay) {
         printf("  [plan]   terminar los procesos de megadaemon-core (%s)\n", procs);
     }
@@ -1686,7 +1865,10 @@ MD_COLD static int reparar(int aplicar) {
     /* 4) relanzar el supervisor (si esta instalado) */
     char sup[512];
     snprintf(sup, sizeof(sup), "%s/99-megadaemon.sh", serviced());
-    if (existe(sup)) {
+    if (existe(sup) && vivos_con("99-megadaemon.sh") > 0) {
+        printf("  [ok]     el supervisor ya esta vivo: NO lo relanzo"
+               " (2 supervisores = sin daemon)\n");
+    } else if (existe(sup)) {
         if (aplicar) {
             char cmd[600];
             snprintf(cmd, sizeof(cmd), "'%.240s' >/dev/null 2>&1 &", sup);
@@ -1888,8 +2070,20 @@ int main(int argc, char **argv) {
     }
 
     /* `todo`: el informe completo en una sola llamada (lo que integra el
-     * tool MCP `doctor` y la Web UI). */
+     * tool MCP `doctor` y la Web UI).
+     *
+     * MEASURED (2026-12-01): esta rama IGNORABA `--apply` (el flag se leia
+     * pero no se usaba) => `mddoctor todo --apply`, el comando del RESCATE
+     * del movil averiado, NO reparaba nada: solo volvia a auditar.  Con
+     * `--apply` ahora: se repara, se recupera y SE VUELVE A AUDITAR, de
+     * modo que el informe final es el estado de DESPUES. */
     if (!strcmp(modo, "todo")) {
+        if (aplicar) {
+            int r = reparar(1);
+            int c = recuperar(1);
+            if (r > peor) peor = r;
+            if (c > peor) peor = c;
+        }
         clasificar();
         salud(espera);
         if (json) imprimir_json();

@@ -8,7 +8,7 @@
 > **Estado de este documento**: 2026-11-23 · rama
 > `rama/inyeccion-frida-2026-11-23`
 >
-> Lo que aquí está **MEDIDO** (se ha ejecutado o se ha medido en el móvil) y
+> Lo que aquí está **MEASURED** (se ha ejecutado o se ha medido en el móvil) y
 > lo que está **NO VERIFICADO** (falta ejecutarlo en el móvil) están
 > **separados y etiquetados**. No se afirma nada que no se haya medido.
 
@@ -23,12 +23,12 @@ procesos. **Ninguno de los dos inyecta**: entregan el *qué* observar, no el
 
 Las dos vías que había se han medido como **cerradas**:
 
-| vía | por qué no vale | MEDIDO |
+| vía | por qué no vale | MEASURED |
 |-----|-----------------|--------|
 | `frida` (crate Rust) | compila `frida-gum` (C enorme) | inviable en este sandbox |
-| `frida-server` en el móvil | **no está instalado** | MEDIDO 2026-11-23 |
+| `frida-server` en el móvil | **no está instalado** | MEASURED 2026-11-23 |
 
-Lo que **sí** hay en el móvil (MEDIDO 2026-11-23):
+Lo que **sí** hay en el móvil (MEASURED 2026-11-23):
 
 * Samsung SM-G998B, Android con **Magisk**;
 * `root_exec` del daemon da `uid=0(root)` y `context=u:r:magisk:s0`;
@@ -287,9 +287,9 @@ su -mm -c 'tail -n 100 /data/local/tmp/megadaemon/state/hooks.ndjson'   # ruta d
 
 ---
 
-## 7. Estado real: MEDIDO y NO VERIFICADO
+## 7. Estado real: MEASURED y NO VERIFICADO
 
-### MEDIDO (2026-11-23)
+### MEASURED (2026-11-23)
 
 | hecho | cómo se midió |
 |-------|---------------|

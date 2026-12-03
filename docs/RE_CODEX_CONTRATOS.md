@@ -1,7 +1,7 @@
 # RE — Codex 0.172.0 (OpenAI, build nativo linux-x64)
 
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**.
-Lo que no se pudo medir va marcado **NO MEDIDO**.
+Lo que no se pudo medir va marcado **NOT MEASURED**.
 
 ## 1. Qué se descargó (con hashes)
 
@@ -16,7 +16,7 @@ Release `rust-v0.172.0` de `openai/codex` (GitHub):
 
 **Los dos binarios vienen `stripped`** (`readelf -s` ⇒ 0 símbolos `FUNC`).
 Para un RE simbolado haría falta el asset `codex-symbols-x86_64-unknown-linux-musl.tar.gz`
-(395.260.220 B) ⇒ **NO MEDIDO** (no descargado en esta sesión).
+(395.260.220 B) ⇒ **NOT MEASURED** (no descargado en esta sesión).
 
 ## 2. Subcomandos (medidos en las strings)
 
@@ -112,7 +112,7 @@ variables de entorno sino trozos de cadenas mayores. Por eso la lista de arriba
 es **la que se ha podido aislar con nombre propio**, y no un volcado completo.
 El recuento bruto de coincidencias con prefijo (`CODEX_`/`OPENAI_` seguidos de
 mayúsculas) es 33, pero **no todas son variables reales** ⇒ el listado
-completo de variables queda **NO MEDIDO**.
+completo de variables queda **NOT MEASURED**.
 
 ## 9. Lo que NO se midió
 
@@ -123,7 +123,7 @@ completo de variables queda **NO MEDIDO**.
 * **El protocolo del `app-server`**: es el `codex-acp` del registro ACP; su
   matriz está en `artifacts/acp-comparado/protocol_matrix.json`
   (v1, `initialize` OK), pero **el RE fino de sus métodos no está medido**.
-* **MiniMax Code y DeepSeek Code**: **NO MEDIDO** (no descargados).
+* **MiniMax Code y DeepSeek Code**: **NOT MEASURED** (no descargados).
 
 ## 10. Cómo reproducir
 

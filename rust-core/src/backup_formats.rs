@@ -90,7 +90,9 @@ pub fn read_tar(bytes: &[u8]) -> Result<Vec<TarEntry>, String> {
         match typeflag {
             b'L' => {
                 // GNU long name: el contenido es el nombre largo
-                long_name = Some(cstr(&bytes[data_off..(data_off + data_len).min(bytes.len())]));
+                long_name = Some(cstr(
+                    &bytes[data_off..(data_off + data_len).min(bytes.len())],
+                ));
                 off = next;
                 continue;
             }
@@ -151,16 +153,19 @@ pub fn tar_extract(bytes: &[u8], dest: &Path) -> Result<Vec<String>, String> {
         let rel = safe_relative_path(&e.name)?;
         let target = dest.join(&rel);
         if e.is_dir() {
-            std::fs::create_dir_all(&target).map_err(|err| format!("mkdir {}: {err}", target.display()))?;
+            std::fs::create_dir_all(&target)
+                .map_err(|err| format!("mkdir {}: {err}", target.display()))?;
             continue;
         }
         if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).map_err(|err| format!("mkdir {}: {err}", parent.display()))?;
+            std::fs::create_dir_all(parent)
+                .map_err(|err| format!("mkdir {}: {err}", parent.display()))?;
         }
         let data = bytes
             .get(e.data_offset..e.data_offset + e.size as usize)
             .ok_or_else(|| format!("datos truncados en {}", e.name))?;
-        std::fs::write(&target, data).map_err(|err| format!("write {}: {err}", target.display()))?;
+        std::fs::write(&target, data)
+            .map_err(|err| format!("write {}: {err}", target.display()))?;
         written.push(rel.to_string_lossy().to_string());
     }
     Ok(written)
@@ -283,16 +288,19 @@ pub fn zip_extract(bytes: &[u8], dest: &Path) -> Result<Vec<String>, String> {
         if e.is_dir() {
             let rel = safe_relative_path(&e.name)?;
             let target = dest.join(&rel);
-            std::fs::create_dir_all(&target).map_err(|err| format!("mkdir {}: {err}", target.display()))?;
+            std::fs::create_dir_all(&target)
+                .map_err(|err| format!("mkdir {}: {err}", target.display()))?;
             continue;
         }
         let rel = safe_relative_path(&e.name)?;
         let target = dest.join(&rel);
         if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).map_err(|err| format!("mkdir {}: {err}", parent.display()))?;
+            std::fs::create_dir_all(parent)
+                .map_err(|err| format!("mkdir {}: {err}", parent.display()))?;
         }
         let data = zip_read_data(bytes, &e)?;
-        std::fs::write(&target, &data).map_err(|err| format!("write {}: {err}", target.display()))?;
+        std::fs::write(&target, &data)
+            .map_err(|err| format!("write {}: {err}", target.display()))?;
         written.push(rel.to_string_lossy().to_string());
     }
     Ok(written)
@@ -325,7 +333,8 @@ pub struct SwiftMetadata {
 /// Lee el `metadata.json` de Swift Backup.
 pub fn read_swift_metadata(path: &str) -> Result<SwiftMetadata, String> {
     let raw = std::fs::read_to_string(path).map_err(|e| format!("no se puede leer {path}: {e}"))?;
-    let meta: SwiftMetadata = serde_json::from_str(&raw).map_err(|e| format!("metadata.json inválido: {e}"))?;
+    let meta: SwiftMetadata =
+        serde_json::from_str(&raw).map_err(|e| format!("metadata.json inválido: {e}"))?;
     Ok(meta)
 }
 
@@ -356,15 +365,15 @@ pub fn zstd_decompress(data: &[u8], capacity: usize) -> Result<Vec<u8>, String> 
 /// Es el interior de los contenedores de Swift Backup: `tar` + zstd
 /// (`SbaSwiftTarNative::extractTarZstdFromFdRaw`).
 pub fn read_tar_zstd(bytes: &[u8]) -> Result<Vec<TarEntry>, String> {
-    let plain = zstd::bulk::decompress(bytes, bytes.len() * 8 + 4096)
-        .map_err(|e| format!("zstd: {e}"))?;
+    let plain =
+        zstd::bulk::decompress(bytes, bytes.len() * 8 + 4096).map_err(|e| format!("zstd: {e}"))?;
     read_tar(&plain)
 }
 
 /// Extrae un **TAR comprimido con zstd** a un directorio, de forma segura.
 pub fn tar_extract_zstd(bytes: &[u8], dest: &Path) -> Result<Vec<String>, String> {
-    let plain = zstd::bulk::decompress(bytes, bytes.len() * 8 + 4096)
-        .map_err(|e| format!("zstd: {e}"))?;
+    let plain =
+        zstd::bulk::decompress(bytes, bytes.len() * 8 + 4096).map_err(|e| format!("zstd: {e}"))?;
     tar_extract(&plain, dest)
 }
 
@@ -394,7 +403,7 @@ pub struct TarStream<R: std::io::Read> {
     remaining: u64,
     /// Relleno hasta el siguiente bloque de 512 bytes de la entrada actual.
     ///
-    /// MEDIDO 2026-11-22 (bug REAL que rompia el CI): el formato tar/USTAR
+    /// MEASURED 2026-11-22 (bug REAL que rompia el CI): el formato tar/USTAR
     /// rellena el contenido de cada entrada hasta un multiplo de 512 bytes.
     /// Este lector consumia EXACTAMENTE `size` bytes y no saltaba ese
     /// relleno, de modo que la cabecera siguiente se leia desplazada
@@ -448,7 +457,7 @@ impl<R: std::io::Read> TarStream<R> {
             }
             self.remaining = 0;
         }
-        // MEDIDO 2026-11-22: faltaba saltar el RELLENO de la entrada
+        // MEASURED 2026-11-22: faltaba saltar el RELLENO de la entrada
         // anterior (los datos se rellenan a 512 bytes).
         if self.pending_pad > 0 {
             let mut sink = std::io::sink();
@@ -532,11 +541,12 @@ impl<R: std::io::Read> TarStream<R> {
             if n == 0 {
                 return Err("el tar termina antes de lo que dice la cabecera".to_string());
             }
-            std::io::Write::write_all(out, &chunk[..n]).map_err(|e| format!("error escribiendo: {e}"))?;
+            std::io::Write::write_all(out, &chunk[..n])
+                .map_err(|e| format!("error escribiendo: {e}"))?;
             self.remaining -= n as u64;
             total += n as u64;
         }
-        // MEDIDO 2026-11-22: al terminar el contenido hay que saltar el
+        // MEASURED 2026-11-22: al terminar el contenido hay que saltar el
         // relleno hasta el siguiente bloque de 512 bytes; si no, la
         // cabecera siguiente se lee desplazada.
         if self.pending_pad > 0 {
@@ -633,7 +643,12 @@ pub fn scan_swift_backup(root: &str) -> Result<Vec<SwiftBackupItem>, String> {
     Ok(out)
 }
 
-fn walk_swift(root: &str, dir: &str, out: &mut Vec<SwiftBackupItem>, depth: usize) -> Result<(), String> {
+fn walk_swift(
+    root: &str,
+    dir: &str,
+    out: &mut Vec<SwiftBackupItem>,
+    depth: usize,
+) -> Result<(), String> {
     if depth > 12 {
         return Err("árbol demasiado profundo".to_string());
     }

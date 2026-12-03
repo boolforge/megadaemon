@@ -34,7 +34,7 @@ pub const DUCKDNS_UPDATE_URL: &str = "https://www.duckdns.org/update";
 
 /// Fichero LEGADO del token (0600). NUNCA en el repo.
 ///
-/// MEDIDO (2026-11-23): `/data/local/tmp` es VOLÁTIL en Android ⇒ el token
+/// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL en Android ⇒ el token
 /// de DuckDNS se perdía en cada reinicio.  Ahora el fichero por defecto
 /// está en el state dir canónico (persistente en el móvil) y el legado sólo
 /// se usa como alternativa de lectura.
@@ -119,7 +119,7 @@ pub fn domain_from_instance(instance_json: &str) -> Option<String> {
 
 /// ¿Este dominio es el **CANÓNICO**?
 ///
-/// MEDIDO (2026-11-21): el canónico `mdtmfnc.duckdns.org` apuntaba a
+/// MEASURED (2026-11-21): el canónico `mdtmfnc.duckdns.org` apuntaba a
 /// `47.253.152.120` = la IP pública del **sandbox** (NAT del datacenter), no
 /// la del PC de casa => el relay, que vive en el PC, era inalcanzable.  La
 /// causa: `duckdns.org/update` se había llamado desde el sandbox, y ese
@@ -148,9 +148,7 @@ pub fn puede_actualizar(domain: &str, permitir_canonico: bool) -> bool {
 /// Construye la URL de actualización. Es una función **pura** (testeable sin
 /// red): el token va en la query porque así lo define la API de DuckDNS.
 pub fn update_url(domain: &str, token: &str, ip: &str) -> String {
-    format!(
-        "{DUCKDNS_UPDATE_URL}?domains={domain}&token={token}&ip={ip}"
-    )
+    format!("{DUCKDNS_UPDATE_URL}?domains={domain}&token={token}&ip={ip}")
 }
 
 /// Descubre la IP pública. Usa un servicio de eco; si falla, devuelve `None`.
@@ -184,12 +182,7 @@ pub fn public_ip() -> Option<String> {
 /// **Si la IP no ha cambiado NO se llama a la API**: DuckDNS tolera las
 /// actualizaciones repetidas, pero son ruido. Así el estado refleja el
 /// último update *real*.
-pub fn update_once(
-    domain: &str,
-    token: &str,
-    ip: &str,
-    state_file: Option<&str>,
-) -> Value {
+pub fn update_once(domain: &str, token: &str, ip: &str, state_file: Option<&str>) -> Value {
     // ¿La IP ya es la misma que la del último update correcto?
     if let Some(prev) = read_state(state_file) {
         let misma_ip = prev.get("ip").and_then(|v| v.as_str()) == Some(ip);

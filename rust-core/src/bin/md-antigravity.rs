@@ -118,46 +118,44 @@ fn main() -> ExitCode {
     let json_out = flag("--json");
     let cfg = config();
 
-    let res: Result<(), String> = (|| {
-        match sub.as_str() {
-            "status" => cmd_status(&cfg, json_out),
-            "catalog" => cmd_catalog(&cfg, json_out),
-            "conversations" => cmd_conversations(&cfg, json_out),
-            "search" => {
-                let q = argv.get(2).cloned().unwrap_or_default();
-                if q.is_empty() {
-                    return Err("uso: md-antigravity search <texto>".into());
-                }
-                cmd_search(&cfg, &q, json_out)
+    let res: Result<(), String> = (|| match sub.as_str() {
+        "status" => cmd_status(&cfg, json_out),
+        "catalog" => cmd_catalog(&cfg, json_out),
+        "conversations" => cmd_conversations(&cfg, json_out),
+        "search" => {
+            let q = argv.get(2).cloned().unwrap_or_default();
+            if q.is_empty() {
+                return Err("uso: md-antigravity search <texto>".into());
             }
-            "conversation" => {
-                let id = argv.get(2).cloned().unwrap_or_default();
-                if id.is_empty() {
-                    return Err("uso: md-antigravity conversation <cascade_id>".into());
-                }
-                cmd_conversation(&cfg, &id, json_out)
-            }
-            "tasks" => cmd_tasks(json_out),
-            "model" => cmd_model(&cfg, json_out),
-            "env" => cmd_env(json_out),
-            "endpoint" => cmd_endpoint(json_out),
-            "integrar" | "integracion" => cmd_integrar(json_out),
-            "fake" | "falso" => cmd_fake(json_out),
-            "enqueue" => {
-                let text = argv[2..].join(" ");
-                if text.trim().is_empty() {
-                    return Err("uso: md-antigravity enqueue <texto>".into());
-                }
-                cmd_enqueue(&cfg, &text, json_out)
-            }
-            "help" | "--help" | "-h" | "" => {
-                usage();
-                Ok(())
-            }
-            other => Err(format!(
-                "comando desconocido: {other} (usa `md-antigravity help`)"
-            )),
+            cmd_search(&cfg, &q, json_out)
         }
+        "conversation" => {
+            let id = argv.get(2).cloned().unwrap_or_default();
+            if id.is_empty() {
+                return Err("uso: md-antigravity conversation <cascade_id>".into());
+            }
+            cmd_conversation(&cfg, &id, json_out)
+        }
+        "tasks" => cmd_tasks(json_out),
+        "model" => cmd_model(&cfg, json_out),
+        "env" => cmd_env(json_out),
+        "endpoint" => cmd_endpoint(json_out),
+        "integrar" | "integracion" => cmd_integrar(json_out),
+        "fake" | "falso" => cmd_fake(json_out),
+        "enqueue" => {
+            let text = argv[2..].join(" ");
+            if text.trim().is_empty() {
+                return Err("uso: md-antigravity enqueue <texto>".into());
+            }
+            cmd_enqueue(&cfg, &text, json_out)
+        }
+        "help" | "--help" | "-h" | "" => {
+            usage();
+            Ok(())
+        }
+        other => Err(format!(
+            "comando desconocido: {other} (usa `md-antigravity help`)"
+        )),
     })();
 
     match res {
@@ -241,7 +239,9 @@ fn cmd_catalog(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
         println!(
             "modelos: {}   por defecto: {}",
             v.get("model_count").and_then(|x| x.as_u64()).unwrap_or(0),
-            v.get("default_model").and_then(|x| x.as_str()).unwrap_or("?")
+            v.get("default_model")
+                .and_then(|x| x.as_str())
+                .unwrap_or("?")
         );
         if let Some(arr) = v.get("models").and_then(|m| m.as_array()) {
             for m in arr {
@@ -250,7 +250,14 @@ fn cmd_catalog(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
                     m.get("id").and_then(|x| x.as_str()).unwrap_or("?"),
                     m.get("display_name").and_then(|x| x.as_str()).unwrap_or(""),
                     m.get("placeholder").and_then(|x| x.as_str()).unwrap_or(""),
-                    if m.get("recommended").and_then(|x| x.as_bool()).unwrap_or(false) { " *" } else { "" }
+                    if m.get("recommended")
+                        .and_then(|x| x.as_bool())
+                        .unwrap_or(false)
+                    {
+                        " *"
+                    } else {
+                        ""
+                    }
                 );
             }
         }
@@ -312,7 +319,6 @@ fn emit_mcp(v: &Value) {
     }
 }
 
-
 fn cmd_conversations(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
     let b = connect(cfg).map_err(|e| e.to_string())?;
     let convs = b.conversations().map_err(|e| e.to_string())?;
@@ -361,7 +367,10 @@ fn cmd_search(cfg: &BridgeConfig, q: &str, json_out: bool) -> Result<(), String>
                 );
                 println!(
                     "    {}",
-                    r.get("snippet").and_then(|x| x.as_str()).unwrap_or("").replace('\n', " ")
+                    r.get("snippet")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .replace('\n', " ")
                 );
             }
         }
@@ -387,7 +396,9 @@ fn cmd_conversation(cfg: &BridgeConfig, id: &str, json_out: bool) -> Result<(), 
             "{}  status={}  pasos={}",
             v.get("cascade_id").and_then(|x| x.as_str()).unwrap_or("?"),
             v.get("status").and_then(|x| x.as_str()).unwrap_or("?"),
-            v.get("num_total_steps").and_then(|x| x.as_u64()).unwrap_or(0)
+            v.get("num_total_steps")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0)
         );
         if let Some(arr) = v.get("steps").and_then(|s| s.as_array()) {
             for s in arr {
@@ -479,9 +490,25 @@ fn cmd_model(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
                 "nota": "el modelo SELECCIONADO en la GUI lo elige el usuario; el registro lo hace aparecer en el selector",
             });
             emit(json_out, &v, |v| {
-                println!("registrado: {}", v.pointer("/registrado/label").and_then(|x| x.as_str()).unwrap_or("?"));
-                println!("url base : {}", v.pointer("/registrado/base_url").and_then(|x| x.as_str()).unwrap_or("?"));
-                println!("modelos  : {}", v.get("modelos").and_then(|x| x.as_array()).map(|a| a.len()).unwrap_or(0));
+                println!(
+                    "registrado: {}",
+                    v.pointer("/registrado/label")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("?")
+                );
+                println!(
+                    "url base : {}",
+                    v.pointer("/registrado/base_url")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("?")
+                );
+                println!(
+                    "modelos  : {}",
+                    v.get("modelos")
+                        .and_then(|x| x.as_array())
+                        .map(|a| a.len())
+                        .unwrap_or(0)
+                );
             });
             Ok(())
         }
@@ -492,7 +519,10 @@ fn cmd_model(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
             let modelos = am::current_models(&b).map_err(|e| e.to_string())?;
             let v = json!({ "ok": true, "quitado": label, "modelos": modelos.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>() });
             emit(json_out, &v, |v| {
-                println!("quitado: {}", v.get("quitado").and_then(|x| x.as_str()).unwrap_or("?"));
+                println!(
+                    "quitado: {}",
+                    v.get("quitado").and_then(|x| x.as_str()).unwrap_or("?")
+                );
             });
             Ok(())
         }
@@ -504,14 +534,21 @@ fn cmd_model(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
                 "modelos": modelos.iter().map(|(k, i)| json!({"label": k, "info": am::summary(i)})).collect::<Vec<_>>(),
             });
             emit(json_out, &v, |v| {
-                println!("modelos personalizados: {}", v.get("n").and_then(|x| x.as_u64()).unwrap_or(0));
+                println!(
+                    "modelos personalizados: {}",
+                    v.get("n").and_then(|x| x.as_u64()).unwrap_or(0)
+                );
                 if let Some(arr) = v.get("modelos").and_then(|x| x.as_array()) {
                     for m in arr {
                         println!(
                             "  - {}  ->  {}  (max_tokens={})",
                             m.pointer("/label").and_then(|x| x.as_str()).unwrap_or("?"),
-                            m.pointer("/info/base_url").and_then(|x| x.as_str()).unwrap_or("?"),
-                            m.pointer("/info/max_tokens").and_then(|x| x.as_u64()).unwrap_or(0)
+                            m.pointer("/info/base_url")
+                                .and_then(|x| x.as_str())
+                                .unwrap_or("?"),
+                            m.pointer("/info/max_tokens")
+                                .and_then(|x| x.as_u64())
+                                .unwrap_or(0)
                         );
                     }
                 }
@@ -533,7 +570,9 @@ fn cmd_env(json_out: bool) -> Result<(), String> {
             println!(
                 "{}  {}",
                 v.get("name").and_then(|x| x.as_str()).unwrap_or("?"),
-                v.get("version").and_then(|x| x.as_str()).unwrap_or("(sin version)")
+                v.get("version")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("(sin version)")
             );
             if let Some(r) = v.pointer("/tool/real").and_then(|x| x.as_str()) {
                 println!("  real: {r}");
@@ -546,7 +585,9 @@ fn cmd_env(json_out: bool) -> Result<(), String> {
         println!(
             "runtime: {}  ({} entradas, {} B)",
             v.get("runtime_bin").and_then(|x| x.as_str()).unwrap_or("?"),
-            v.get("runtime_entradas").and_then(|x| x.as_u64()).unwrap_or(0),
+            v.get("runtime_entradas")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0),
             v.get("runtime_bytes").and_then(|x| x.as_u64()).unwrap_or(0)
         );
         if let Some(arr) = v.get("herramientas_clave").and_then(|x| x.as_array()) {
@@ -554,7 +595,9 @@ fn cmd_env(json_out: bool) -> Result<(), String> {
                 println!(
                     "  - {:<10} {}",
                     t.get("name").and_then(|x| x.as_str()).unwrap_or("?"),
-                    t.get("version").and_then(|x| x.as_str()).unwrap_or("(sin version)")
+                    t.get("version")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("(sin version)")
                 );
             }
         }
@@ -563,7 +606,8 @@ fn cmd_env(json_out: bool) -> Result<(), String> {
 }
 
 fn cmd_enqueue(cfg: &BridgeConfig, text: &str, json_out: bool) -> Result<(), String> {
-    let b = connect(cfg).map_err(|e| e.to_string())?;    let cid = b
+    let b = connect(cfg).map_err(|e| e.to_string())?;
+    let cid = b
         .enqueue(text, &cfg.workspace_uris)
         .map_err(|e| e.to_string())?;
     let wait = arg("--wait").and_then(|v| v.parse::<u64>().ok());
@@ -630,7 +674,6 @@ fn cmd_enqueue(cfg: &BridgeConfig, text: &str, json_out: bool) -> Result<(), Str
     Ok(())
 }
 
-
 /// **Endpoint del language server**: hace que Antigravity hable SIEMPRE con
 /// el gateway canónico del MegaDaemon (dialecto Gemini) y que el selector de
 /// la GUI ofrezca el modelo `megadaemon`.
@@ -675,7 +718,12 @@ fn cmd_integrar(json_out: bool) -> Result<(), String> {
 fn cmd_fake(json_out: bool) -> Result<(), String> {
     use megadaemon_core::antigravity_fake_so as fs;
     let args: Vec<String> = std::env::args().collect();
-    let sub = args.get(2).cloned().unwrap_or_default().trim_start_matches('-').to_string();
+    let sub = args
+        .get(2)
+        .cloned()
+        .unwrap_or_default()
+        .trim_start_matches('-')
+        .to_string();
     let confirm = args.iter().any(|a| a == "--confirm");
     let puerto: u16 = args
         .iter()
@@ -703,7 +751,12 @@ fn cmd_fake(json_out: bool) -> Result<(), String> {
 fn cmd_endpoint(json_out: bool) -> Result<(), String> {
     use megadaemon_core::antigravity_endpoint as ae;
     let args: Vec<String> = std::env::args().collect();
-    let sub = args.get(2).cloned().unwrap_or_default().trim_start_matches('-').to_string();
+    let sub = args
+        .get(2)
+        .cloned()
+        .unwrap_or_default()
+        .trim_start_matches('-')
+        .to_string();
     let confirm = args.iter().any(|a| a == "--confirm");
     let puerto: u16 = args
         .iter()

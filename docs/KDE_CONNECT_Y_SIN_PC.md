@@ -1,7 +1,7 @@
 # KDE Connect y el problema de "no hay PC"
 
 > Estado: **diseño + implementación parcial** en este commit.
-> Lo que va marcado como **MEDIDO** está comprobado en este repo o en el
+> Lo que va marcado como **MEASURED** está comprobado en este repo o en el
 > dispositivo; lo marcado como **ESTIMACIÓN** es una cota razonable **sin
 > medir** (y por tanto, no es una promesa). Lo que no se ha podido
 > comprobar se dice explícitamente (`NO VERIFICADO`).
@@ -294,7 +294,7 @@ segundo camino de transporte hacia el mismo servidor.
 | 3 | Relay en VPS (VPS en la misma región que el móvil) | **40–120 ms** | ESTIMACIÓN | Suma el RTT móvil↔VPS + el RTT VPS↔cliente, más el TLS del canónico |
 | 3b | Relay en VPS (VPS en otro continente) | **150–400 ms** | ESTIMACIÓN | Idem + RTT intercontinental |
 | 4 | Quick tunnel de Cloudflare | **60–200 ms** | ESTIMACIÓN | El edge de Cloudflare añade un salto TLS |
-| 5 | Paste + repo | **minutos** (horas si hay que esperar a un humano) | MEDIDO por diseño | Depende de una persona |
+| 5 | Paste + repo | **minutos** (horas si hay que esperar a un humano) | MEASURED por diseño | Depende de una persona |
 
 > **NO VERIFICADO**: ninguna de estas cifras está medida en este repo con
 > el móvil real. Lo que **sí** está medido en este repo es el *coste de

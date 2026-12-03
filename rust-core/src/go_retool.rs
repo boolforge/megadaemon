@@ -170,7 +170,11 @@ pub fn analyze_go_file(path: &Path) -> Result<GoBinaryReport, String> {
 }
 
 /// Extracts filtered Go functions (by substring) for targeted RE inspection.
-pub fn query_functions(path: &Path, filter: Option<&str>, limit: usize) -> Result<Vec<Function>, String> {
+pub fn query_functions(
+    path: &Path,
+    filter: Option<&str>,
+    limit: usize,
+) -> Result<Vec<Function>, String> {
     let data = fs::read(path).map_err(|e| format!("read {}: {}", path.display(), e))?;
     let (_, maybe_analysis) = scan_and_parse(&data)?;
     let Some(analysis) = maybe_analysis else {
@@ -212,7 +216,11 @@ pub fn export_ghidra_json(path: &Path) -> Result<Value, String> {
 pub fn inspect_stackmap_at(path: &Path, offset: usize) -> Result<StackMap, String> {
     let data = fs::read(path).map_err(|e| format!("read {}: {}", path.display(), e))?;
     if offset >= data.len() {
-        return Err(format!("offset 0x{:x} out of bounds (size={})", offset, data.len()));
+        return Err(format!(
+            "offset 0x{:x} out of bounds (size={})",
+            offset,
+            data.len()
+        ));
     }
     decode_stackmap(&data[offset..], 4096, 4096).map_err(|e| e.to_string())
 }
@@ -221,7 +229,8 @@ pub fn inspect_stackmap_at(path: &Path, offset: usize) -> Result<StackMap, Strin
 pub fn handle_action(action: &str, path: &Path, query: Option<&str>, limit: usize) -> Value {
     match action {
         "container" => match fs::read(path).and_then(|d| {
-            scan_container(&d).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+            scan_container(&d)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
         }) {
             Ok(rep) => json!({ "ok": true, "container": rep }),
             Err(e) => json!({ "ok": false, "error": e.to_string() }),
@@ -235,7 +244,8 @@ pub fn handle_action(action: &str, path: &Path, query: Option<&str>, limit: usiz
             Err(e) => json!({ "ok": false, "error": e }),
         },
         _ => match analyze_go_file(path) {
-            Ok(rep) => serde_json::to_value(&rep).unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() })),
+            Ok(rep) => serde_json::to_value(&rep)
+                .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() })),
             Err(e) => json!({ "ok": false, "error": e }),
         },
     }

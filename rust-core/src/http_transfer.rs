@@ -139,7 +139,10 @@ pub struct Cabeza {
 /// Consulta las cabeceras de una URL (equivale a `curl -I`).
 pub fn head(url: &str, opts: &Opciones) -> Result<Cabeza, String> {
     let ag = agente(opts);
-    let resp = ag.head(url).call().map_err(|e| format!("HEAD {url}: {e}"))?;
+    let resp = ag
+        .head(url)
+        .call()
+        .map_err(|e| format!("HEAD {url}: {e}"))?;
     let status = resp.status().as_u16();
     let cabeceras: Vec<(String, String)> = resp
         .headers()
@@ -216,7 +219,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     //    destino final sólo aparece cuando el contenido está completo y
     //    verificado.
     //
-    //    MEDIDO (2026-11-23, auditoría de calidad): antes el "resume" medía
+    //    MEASURED (2026-11-23, auditoría de calidad): antes el "resume" medía
     //    el tamaño del DESTINO FINAL (`d`), pero la descarga se escribía en
     //    el `.part` ⇒ dos bugs:
     //      a) una descarga cortada dejaba el `.part` a medias y el destino
@@ -260,7 +263,11 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     // `Accept-Encoding: identity` por defecto: `ureq` NO descomprime gzip
     // solo (a diferencia de reqwest) y no queremos un ZIP con el nombre
     // del binario.  Si el caller pone su propia cabecera, manda la suya.
-    if !opts.cabeceras.iter().any(|(k, _)| k.eq_ignore_ascii_case("accept-encoding")) {
+    if !opts
+        .cabeceras
+        .iter()
+        .any(|(k, _)| k.eq_ignore_ascii_case("accept-encoding"))
+    {
         req = req.header("Accept-Encoding", "identity");
     }
     for (k, v) in &opts.cabeceras {
@@ -279,7 +286,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             )
         })
         .collect();
-    let content_length = cabeceras
+    let _content_length = cabeceras
         .iter()
         .find(|(k, _)| k == "content-length")
         .and_then(|(_, v)| v.trim().parse::<u64>().ok());
@@ -331,7 +338,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             let destino_parcial = parte.clone().unwrap_or_else(|| d.clone());
             // Si el servidor aceptó el Range, el prefijo que ya está en el
             // `.part` FORMA PARTE del fichero: se hashea para que el sha-256
-            // sea el del FICHERO COMPLETO.  (MEDIDO 2026-11-23: antes el sha
+            // sea el del FICHERO COMPLETO.  (MEASURED 2026-11-23: antes el sha
             // sólo cubría la cola descargada => con `sha256_esperado` una
             // descarga reanudada NUNCA podía dar bien, aunque el fichero
             // estuviera bien.)
@@ -351,7 +358,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             // contesta con `Content-Encoding: br`, el fichero guardado tiene
             // que ser el CONTENIDO, no los bytes comprimidos.
             //
-            // MEDIDO (2026-11-23, auditoría de calidad): la rama de fichero
+            // MEASURED (2026-11-23, auditoría de calidad): la rama de fichero
             // NO descomprimía (la de memoria sí) => el mismo URL guardado en
             // disco y pedido en memoria daba dos contenidos distintos, y el
             // sha-256 se calculaba sobre los bytes comprimidos (o sea, del
@@ -369,10 +376,12 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
                 }
                 sha.update(&buf[..n]);
                 hasher3.update(&buf[..n]);
-                f.write_all(&buf[..n]).map_err(|e| format!("escribir: {e}"))?;
+                f.write_all(&buf[..n])
+                    .map_err(|e| format!("escribir: {e}"))?;
                 total += n as u64;
             }
-            f.flush().map_err(|e| format!("volcar {}: {e}", destino_parcial.display()))?;
+            f.flush()
+                .map_err(|e| format!("volcar {}: {e}", destino_parcial.display()))?;
             // fsync: el contenido tiene que estar EN DISCO antes de que el
             // nombre final lo apunte (si no, un corte de luz puede dejar el
             // destino publicado y vacío).
@@ -384,7 +393,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
         }
         None => {
             let mut buf = vec![0u8; 64 * 1024];
-            let mut r = resp.into_body().into_reader();
+            let r = resp.into_body().into_reader();
             let mut r: Box<dyn Read> = if encoding_br {
                 Box::new(brotli::Decompressor::new(r, 8192))
             } else {
@@ -407,14 +416,12 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     let mut error = None;
     if let Some(esp) = &opts.sha256_esperado {
         if !esp.eq_ignore_ascii_case(&hex) {
-            error = Some(format!(
-                "SHA-256 NO coincide: esperaba {esp}, obtuve {hex}"
-            ));
+            error = Some(format!("SHA-256 NO coincide: esperaba {esp}, obtuve {hex}"));
         }
     }
     // PUBLICACIÓN atómica y SÓLO si el contenido es el esperado.
     //
-    // MEDIDO (2026-11-23, auditoría de calidad): antes el renombrado
+    // MEASURED (2026-11-23, auditoría de calidad): antes el renombrado
     // `.part` -> destino se hacia ANTES de comparar el sha-256 ⇒ un fichero
     // que NO cuadra quedaba **publicado** en el destino: el resultado decía
     // ok=false, pero el fichero roto ya estaba ahí (el agente que sólo mira
@@ -426,9 +433,8 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     if let (Some(d), Some(p)) = (&opts.destino, &parte) {
         if p != d {
             if error.is_none() {
-                std::fs::rename(p, d).map_err(|e| {
-                    format!("renombrar {} -> {}: {e}", p.display(), d.display())
-                })?;
+                std::fs::rename(p, d)
+                    .map_err(|e| format!("renombrar {} -> {}: {e}", p.display(), d.display()))?;
             } else {
                 let _ = std::fs::remove_file(p);
             }
@@ -552,36 +558,34 @@ pub fn descargar_paralelo(
             let resultados = std::sync::Arc::clone(&resultados);
             let dir = destino_dir.to_path_buf();
             let opts = opts.clone();
-            sc.spawn(move || {
-                loop {
-                    let url = {
-                        let mut g = cola.lock().unwrap_or_else(|p| p.into_inner());
-                        match g.pop() {
-                            Some(u) => u,
-                            None => break,
-                        }
-                    };
-                    let nombre = url
-                        .rsplit('/')
-                        .find(|s| !s.is_empty())
-                        .unwrap_or("descarga.bin")
-                        .split('?')
-                        .next()
-                        .unwrap_or("descarga.bin")
-                        .to_string();
-                    let mut o = opts.clone();
-                    o.destino = Some(dir.join(nombre));
-                    let r = descargar_con_reintentos(&url, &o);
-                    let mut g = resultados.lock().unwrap_or_else(|p| p.into_inner());
-                    g.push(match r {
-                        Ok(res) => json!({
-                            "url": res.url, "ok": res.ok, "status": res.status,
-                            "bytes": res.bytes, "sha256": res.sha256,
-                            "error": res.error, "segundos": res.segundos,
-                        }),
-                        Err(e) => json!({"url": url, "ok": false, "error": e}),
-                    });
-                }
+            sc.spawn(move || loop {
+                let url = {
+                    let mut g = cola.lock().unwrap_or_else(|p| p.into_inner());
+                    match g.pop() {
+                        Some(u) => u,
+                        None => break,
+                    }
+                };
+                let nombre = url
+                    .rsplit('/')
+                    .find(|s| !s.is_empty())
+                    .unwrap_or("descarga.bin")
+                    .split('?')
+                    .next()
+                    .unwrap_or("descarga.bin")
+                    .to_string();
+                let mut o = opts.clone();
+                o.destino = Some(dir.join(nombre));
+                let r = descargar_con_reintentos(&url, &o);
+                let mut g = resultados.lock().unwrap_or_else(|p| p.into_inner());
+                g.push(match r {
+                    Ok(res) => json!({
+                        "url": res.url, "ok": res.ok, "status": res.status,
+                        "bytes": res.bytes, "sha256": res.sha256,
+                        "error": res.error, "segundos": res.segundos,
+                    }),
+                    Err(e) => json!({"url": url, "ok": false, "error": e}),
+                });
             });
         }
     });
@@ -591,7 +595,10 @@ pub fn descargar_paralelo(
         .iter()
         .filter_map(|r| r.get("bytes").and_then(|v| v.as_u64()))
         .sum();
-    let fallos = res.iter().filter(|r| !r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false)).count();
+    let fallos = res
+        .iter()
+        .filter(|r| !r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false))
+        .count();
     json!({
         "ok": fallos == 0,
         "ficheros": res.len(),
@@ -606,7 +613,7 @@ pub fn descargar_paralelo(
 /// **POST** de texto ⇒ lo usa el proxy del shim para reenviar al upstream
 /// las peticiones del language server (que son POST).
 ///
-/// MEDIDO (2026-11-23): el shim reenviaba TODO con `get_texto` ⇒ un proxy
+/// MEASURED (2026-11-23): el shim reenviaba TODO con `get_texto` ⇒ un proxy
 /// que manda un POST con un GET no funciona; y el `ureq` por defecto
 /// convierte 4xx/5xx en error, así que un 429 del proveedor se perdía
 /// como "fallo de transporte" (el status era imprescindible).

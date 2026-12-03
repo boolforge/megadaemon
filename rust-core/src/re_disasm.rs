@@ -35,7 +35,12 @@ fn hex_bytes(b: &[u8]) -> String {
 }
 
 /// Disassembles x86/x86_64 machine code using pure-Rust `iced-x86`.
-pub fn disasm_x86_iced(code: &[u8], bitness: u32, base_addr: u64, max_insns: usize) -> DisasmReport {
+pub fn disasm_x86_iced(
+    code: &[u8],
+    bitness: u32,
+    base_addr: u64,
+    max_insns: usize,
+) -> DisasmReport {
     let mut decoder = Decoder::with_ip(bitness, code, base_addr, DecoderOptions::NONE);
     let mut formatter = IntelFormatter::new();
     let mut output = String::new();
@@ -50,7 +55,11 @@ pub fn disasm_x86_iced(code: &[u8], bitness: u32, base_addr: u64, max_insns: usi
         let end = (start + insn.len()).min(code.len());
         instructions.push(DisasmInsn {
             address: format!("0x{:x}", insn.ip()),
-            bytes_hex: if start < end { hex_bytes(&code[start..end]) } else { String::new() },
+            bytes_hex: if start < end {
+                hex_bytes(&code[start..end])
+            } else {
+                String::new()
+            },
             text: output.clone(),
         });
     }
@@ -67,7 +76,12 @@ pub fn disasm_x86_iced(code: &[u8], bitness: u32, base_addr: u64, max_insns: usi
 /// Disassembles machine code across modern & retro ISAs via `capstone`
 /// (`arm64`, `arm`, `x86_64`, `m68k`/`68000`/`68020`, `6800`, `6809`, `6811`, `6309`,
 /// `ppc`/`ppc32`, `ppc64`, `mips`/`mips32`, `mips64`, `riscv32`, `riscv64`, `sparc`).
-pub fn disasm_capstone(code: &[u8], arch: &str, base_addr: u64, max_insns: usize) -> Result<DisasmReport, String> {
+pub fn disasm_capstone(
+    code: &[u8],
+    arch: &str,
+    base_addr: u64,
+    max_insns: usize,
+) -> Result<DisasmReport, String> {
     let cs = match arch {
         "arm64" | "aarch64" => Capstone::new()
             .arm64()
@@ -270,7 +284,13 @@ mod tests {
         assert_eq!(m6809.instructions[1].text, "rts");
 
         // PowerPC big-endian: nop (60 00 00 00) blr (4e 80 00 20)
-        let ppc = disasm_capstone(&[0x60, 0x00, 0x00, 0x00, 0x4e, 0x80, 0x00, 0x20], "ppc", 0x10000, 10).unwrap();
+        let ppc = disasm_capstone(
+            &[0x60, 0x00, 0x00, 0x00, 0x4e, 0x80, 0x00, 0x20],
+            "ppc",
+            0x10000,
+            10,
+        )
+        .unwrap();
         assert_eq!(ppc.count, 2);
         assert_eq!(ppc.instructions[0].text, "nop");
         assert_eq!(ppc.instructions[1].text, "blr");

@@ -37,7 +37,7 @@ pub const RUTA_SERVICE_D: &str = "/data/adb/service.d/99-megadaemon.sh";
 /// El watchdog, en shell. **Fuente unica**: el fichero real del repo
 /// `deploy/99-megadaemon.sh` se incrusta tal cual con `include_str!`.
 ///
-/// MEDIDO (2026-11-23): antes el modulo llevaba una copia ENLINEA de 1,6 KB
+/// MEASURED (2026-11-23): antes el modulo llevaba una copia ENLINEA de 1,6 KB
 /// que **no era** el supervisor que ya corria en el movil (50 KB, con
 /// auto-rollback, politica de energia, sondeo de `/health` y gestion del
 /// tunel). Al arrancar, el daemon instalaba su copia ENLINEA y **sobrescribia
@@ -51,7 +51,7 @@ pub const WATCHDOG_SH: &str = include_str!("../../deploy/99-megadaemon.sh");
 
 /// Guardián del supervisor (`service.d/97-megadaemon-keeper.sh`).
 ///
-/// MEDIDO (2026-11-23, móvil): el supervisor es lo único que relanza el
+/// MEASURED (2026-11-23, móvil): el supervisor es lo único que relanza el
 /// daemon, y si el supervisor ALSO muere el móvil se queda sin daemon Y sin
 /// supervisor (el túnel sigue vivo pero responde 502 para siempre, sin que
 /// nadie reinstale nada).  Este script, hermano de `service.d`, comprueba
@@ -84,7 +84,7 @@ fn puede_instalar() -> bool {
     use std::os::unix::fs::PermissionsExt;
     let modo = meta.permissions().mode();
     // root (uid 0) escribe en cualquier sitio
-    unsafe { libc::geteuid() == 0 || (modo & 0o200 != 0 && modo & 0o002 != 0) }
+    crate::sys::es_root() || (modo & 0o200 != 0 && modo & 0o002 != 0)
 }
 
 /// Instala el watchdog en `/data/adb/service.d/`.
@@ -168,7 +168,7 @@ pub fn instalar_keeper() -> Value {
     let cuerpo = KEEPER_SH.as_bytes();
     if let Ok(actual) = std::fs::read(&ruta) {
         if actual == cuerpo {
-            // MEDIDO (2026-11-23): instalado PERO NO CORRIENDO (Magisk
+            // MEASURED (2026-11-23): instalado PERO NO CORRIENDO (Magisk
             // `service.d` solo lo arranca al boot) => se arranca ahora.
             let arrancado = arrancar_keeper();
             return json!({
@@ -188,7 +188,7 @@ pub fn instalar_keeper() -> Value {
         let _ = std::fs::remove_file(&tmp);
         return json!({"ok": false, "motivo": format!("renombrar {}: {e}", ruta.display())});
     }
-    // MEDIDO (2026-11-23, movil): el guardian se INSTALABA pero no se
+    // MEASURED (2026-11-23, movil): el guardian se INSTALABA pero no se
     // ARRANCABA hasta el siguiente boot (Magisk `service.d` solo corre al
     // arrancar) => entre medias, si el supervisor se caia, NADIE lo
     // relanzaba: el movil se quedaba sin daemon y sin supervisor.
@@ -206,7 +206,7 @@ pub fn instalar_keeper() -> Value {
 ///
 /// Se hace con `setsid nohup` para que sobreviva a la salida del daemon.
 fn arrancar_keeper() -> bool {
-    // MEDIDO (2026-11-23): el patrón del keeper en la línea de comandos.
+    // MEASURED (2026-11-23): el patrón del keeper en la línea de comandos.
     if ya_corre_keeper() {
         return true;
     }
@@ -247,8 +247,6 @@ fn ya_corre_keeper() -> bool {
     }
 }
 
-
-
 /// Marca el fichero como ejecutable.
 fn set_exec(p: &Path) {
     use std::os::unix::fs::PermissionsExt;
@@ -264,7 +262,7 @@ pub fn estado() -> Value {
     let ruta = PathBuf::from(RUTA_SERVICE_D);
     let existe = ruta.exists();
     let contenido = std::fs::read(&ruta).ok();
-    // MEDIDO (2026-11-23): 'vigente' era "el fichero contiene 99-megadaemon.sh"
+    // MEASURED (2026-11-23): 'vigente' era "el fichero contiene 99-megadaemon.sh"
     // => un watchdog de una version ANTERIOR contaba como vigente y el daemon
     // NUNCA lo actualizaba: el movil se quedaba con un supervisor viejo para
     // siempre (por eso seguia el de 44 KB con el repo ya en 50 KB).
@@ -370,10 +368,16 @@ mod tests {
         assert!(v.get("vigente").is_some());
         assert!(v.get("desfasado").is_some());
         // 'vigente' = IDENTICO al embebido; 'desfasado' = instalado pero otro.
-        let instalado = v.get("instalado").and_then(|x| x.as_bool()).unwrap_or(false);
+        let instalado = v
+            .get("instalado")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false);
         if instalado {
             let vigente = v.get("vigente").and_then(|x| x.as_bool()).unwrap_or(false);
-            let desfasado = v.get("desfasado").and_then(|x| x.as_bool()).unwrap_or(false);
+            let desfasado = v
+                .get("desfasado")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false);
             assert_ne!(vigente, desfasado, "vigente y desfasado son excluyentes");
         }
     }

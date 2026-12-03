@@ -200,7 +200,7 @@ class TestDriveApi(unittest.TestCase):
         shutil.rmtree(carpeta, ignore_errors=True)
 
     def test_huella_fp1a_conocida(self):
-        # MEDIDO: vector SINTETICO (no es ninguna clave real).  La huella
+        # MEASURED: vector SINTETICO (no es ninguna clave real).  La huella
         # esperada se calculó con una implementacion FNV-1a 64 independiente
         # en C (offset basis 0xCBF29CE484222325, prime 0x100000001B3) y
         # coincide byte a byte con la de esta funcion de Python:

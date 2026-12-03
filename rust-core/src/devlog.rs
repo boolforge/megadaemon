@@ -1,6 +1,6 @@
 //! Bitácora de desarrollo del daemon (`devlog.json`).
 //!
-//! MEDIDO (2026-11-23): la ruta `/api/devlog` existía desde hacía tiempo pero
+//! MEASURED (2026-11-23): la ruta `/api/devlog` existía desde hacía tiempo pero
 //! **siempre devolvía `[]`**:
 //!
 //! 1. `read_json_file_fallback()` acepta **sólo objetos** (por un pánico
@@ -113,14 +113,14 @@ mod tests {
 
     /// El test usa un state dir propio para no tocar el del daemon.
     ///
-    /// MEDIDO 2026-11-25 (CI rojo): el directorio era
+    /// MEASURED 2026-11-25 (CI rojo): el directorio era
     /// `md-devlog-test-{pid}` ⇒ **todos los tests de este binario lo
     /// comparten** (el PID es el del proceso) y, como los tests corren en
     /// PARALELO, se pisaban: uno leía la entrada que había escrito el
     /// otro (`left: String("masa")`, `right: "prueba"`).  Ahora cada
     /// llamada tiene su propio directorio (contador atómico).
     ///
-    /// MEDIDO 2026-11-25 (CI rojo, 2ª vez): este helper FIJABA
+    /// MEASURED 2026-11-25 (CI rojo, 2ª vez): este helper FIJABA
     /// `MEGADAEMON_STATE_DIR`, que es una variable de ENTORNO GLOBAL del
     /// proceso ⇒ en paralelo, otro test leía (o borraba) el directorio de
     /// este.  Ya no se toca ninguna variable de entorno: el estado de cada

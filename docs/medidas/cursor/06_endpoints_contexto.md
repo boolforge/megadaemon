@@ -1,7 +1,7 @@
 # CONTRATO 7 — PUENTE CON EL EXTERIOR: ENDPOINTS, AUTH, TELEMETRÍA, MODELOS, RED
 
 Todos los hosts y rutas de este documento están **medidos** en el paquete (ruta:línea exactas).
-Lo que **no** está en el paquete se marca explícitamente como NO MEDIDO.
+Lo que **no** está en el paquete se marca explícitamente como NOT MEASURED.
 
 ---
 
@@ -44,7 +44,7 @@ const response = await authFetch(`${baseUrl}/auth/exchange_user_api_key`,
 > [recortado: 6 lineas; la copia integra esta en la Drive privada, `cursor-3.32.4-contratos/`]
 ```
 → El flujo es: `login_intent` → (poll) → `exchange_user_api_key` con `Bearer <apiKey>`.
-**NO MEDIDO**: el contenido del body de `login_intent`, el nombre exacto del campo de la api key
+**NOT MEASURED**: el contenido del body de `login_intent`, el nombre exacto del campo de la api key
 en la respuesta, y el refresh de tokens.
 
 ### Mecanismo general
@@ -89,7 +89,7 @@ producto ("qué se usa") no está en el cliente.
 
 ## 7.4 Modelos: cómo se elige el modelo
 
-**NO MEDIDO el catálogo**: los ids de modelo **no son constantes del cliente**.
+**NOT MEASURED el catálogo**: los ids de modelo **no son constantes del cliente**.
 
 Evidencia:
 - `molten/dist/renderer/assets/glass-model-picker-DIQ_38mA.js:2` — el model picker consume una
@@ -186,7 +186,7 @@ Campos que respondan al punto 6 del encargo:
 
 `workbench.desktop.main.js` tiene 11 hits de `.cursorignore` (líneas 746, 747, 914, 928, 17567,
 17584, 17585, 19514, 20225, 20248, 20263) → existe y se respeta.
-Detalle fino **NO MEDIDO**: la lista exacta de patrones que excluye y su precedencia frente a
+Detalle fino **NOT MEASURED**: la lista exacta de patrones que excluye y su precedencia frente a
 `.gitignore`. **Pendiente** si el root lo necesita.
 
 ### Other scopes (contexto por superficie)
@@ -215,8 +215,8 @@ excluido para ellos (`return t!=="team"`). Dato útil y **copiable tal cual**.
 | Endpoints `/auth/login_intent` → `/auth/poll` → `/auth/exchange_user_api_key` | **ADAPTABLE** | El flujo (intención → poll → intercambio por api key con `Bearer`) es un patrón copy-paste-able. |
 | Nombres de span `ai.*` | **COPIABLE tal cual** | Ya son estándar. |
 | Lista de 70 dominios MCP | **NO COPIABLE tal cual** (producto) | Puede usarse como semilla de una allowlist de MegaDaemon, pero no publicarla como "de Cursor". |
-| Catálogo de modelos y precios | **NO MEDIDO** | Server-side. |
-| Detalle de `.cursorignore` vs `.gitignore` | **NO MEDIDO** | Pendiente de un barrido específico. |
+| Catálogo de modelos y precios | **NOT MEASURED** | Server-side. |
+| Detalle de `.cursorignore` vs `.gitignore` | **NOT MEASURED** | Pendiente de un barrido específico. |
 
 **Destino en MegaDaemon**: `rust-core/src/protocol.rs` (RequestContext),
 `rust-core/src/mcp_ext.rs` (política de red), `rust-core/src/telemetry.rs` (nombres OTel),

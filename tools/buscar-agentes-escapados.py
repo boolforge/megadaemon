@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Busca agentes de codigo que se hayan escapado del catalogo (MEDIDO).
+"""Busca agentes de codigo que se hayan escapado del catalogo (MEASURED).
 
 Consultas REST de busqueda de GitHub por topicos y por descripcion, se
 descarta lo ya medido y se miden los nuevos con /repos.

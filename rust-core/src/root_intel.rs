@@ -281,7 +281,8 @@ fn apk_payloads(path: &str, max_dex: usize) -> (Vec<Vec<String>>, Vec<String>, V
                 if f.read_to_end(&mut buf).is_ok() && !buf.is_empty() {
                     // Solo las .so que pueden contener la senal que buscamos.
                     for (_cat, _lbl, needle) in SIGNATURES {
-                        if needle.len() > 6 && buf.windows(needle.len()).any(|w| w == needle.as_bytes())
+                        if needle.len() > 6
+                            && buf.windows(needle.len()).any(|w| w == needle.as_bytes())
                         {
                             native_hits.push(format!("{}:{}", name, needle));
                             break;
@@ -351,7 +352,11 @@ pub fn probe_env(packages: &[String]) -> crate::root_hide::DeviceEnv {
         "for p in {}; do [ -e \"$p\" ] && echo \"$p\"; done",
         list
     ));
-    env.files_present = out.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+    env.files_present = out
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect();
 
     // Props reales.
     // Cada prop en su propia linea: getprop no imprime salto de linea final,
@@ -377,7 +382,10 @@ pub fn probe_env(packages: &[String]) -> crate::root_hide::DeviceEnv {
     for line in ps.lines() {
         let mut parts = line.split_whitespace();
         let last = parts.next_back().unwrap_or("");
-        if last.len() > 2 && !last.starts_with("PID") && !last.chars().next().unwrap().is_ascii_digit() {
+        if last.len() > 2
+            && !last.starts_with("PID")
+            && !last.chars().next().unwrap().is_ascii_digit()
+        {
             env.processes.push(last.to_string());
         }
     }
@@ -443,9 +451,9 @@ pub fn probe_env(packages: &[String]) -> crate::root_hide::DeviceEnv {
 fn magisk_denylist() -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     // 1) Magisk normal.
-    for line in sh_lines(
-        "magisk --sqlite \"SELECT package FROM policies WHERE policy != 0\" 2>/dev/null",
-    ) {
+    for line in
+        sh_lines("magisk --sqlite \"SELECT package FROM policies WHERE policy != 0\" 2>/dev/null")
+    {
         if !line.is_empty() {
             out.push(line);
         }
@@ -453,11 +461,11 @@ fn magisk_denylist() -> Vec<String> {
     // 2) Kitsune: base de datos de la app Magisk.
     if out.is_empty() {
         let db = "/data/data/com.topjohnwu.magisk/databases/db.db";
-        let sql = format!(
-            "SELECT package FROM policies WHERE policy IN (1,2) 2>/dev/null"
-        );
+        let sql = format!("SELECT package FROM policies WHERE policy IN (1,2) 2>/dev/null");
         let _ = sql;
-        if let Ok(pairs) = crate::sqlite_probe::query_column(db, "SELECT package FROM policies WHERE policy != 0") {
+        if let Ok(pairs) =
+            crate::sqlite_probe::query_column(db, "SELECT package FROM policies WHERE policy != 0")
+        {
             out.extend(pairs);
         }
     }
@@ -483,9 +491,30 @@ pub fn detectors(limit: usize, third_party_only: bool) -> Value {
         let p = p.to_lowercase();
         let mut score = 0u32;
         for kw in [
-            "bank", "bbva", "santander", "caixa", "bankinter", "unicaja", "revolut", "n26", "pay",
-            "wallet", "security", "safe", "knox", "antivirus", "mcafee", "eset", "avast", "lookout",
-            "playprotect", "samsungpass", "authenticator", "password", "vault", "crypto",
+            "bank",
+            "bbva",
+            "santander",
+            "caixa",
+            "bankinter",
+            "unicaja",
+            "revolut",
+            "n26",
+            "pay",
+            "wallet",
+            "security",
+            "safe",
+            "knox",
+            "antivirus",
+            "mcafee",
+            "eset",
+            "avast",
+            "lookout",
+            "playprotect",
+            "samsungpass",
+            "authenticator",
+            "password",
+            "vault",
+            "crypto",
         ] {
             if p.contains(kw) {
                 score += 5;
@@ -607,7 +636,10 @@ fn runtime_evidence() -> Value {
     let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for line in log.lines() {
         let low = line.to_lowercase();
-        if !RUNTIME_PATTERNS.iter().any(|p| low.contains(&p.to_lowercase())) {
+        if !RUNTIME_PATTERNS
+            .iter()
+            .any(|p| low.contains(&p.to_lowercase()))
+        {
             continue;
         }
         // extraer pid del formato "I/Tag ( 1234): msg"
@@ -683,9 +715,9 @@ pub fn consumers() -> Value {
 fn magisk_policies() -> Vec<Value> {
     let mut out = Vec::new();
     // Magisk normal (CLI).
-    for line in sh_lines(
-        "magisk --sqlite \"SELECT package || '|' || policy FROM policies\" 2>/dev/null",
-    ) {
+    for line in
+        sh_lines("magisk --sqlite \"SELECT package || '|' || policy FROM policies\" 2>/dev/null")
+    {
         if let Some((pkg, pol)) = line.split_once('|') {
             out.push(json!({
                 "paquete": pkg.trim(),
@@ -697,10 +729,9 @@ fn magisk_policies() -> Vec<Value> {
     // Kitsune: base de datos de la app Magisk.
     if out.is_empty() {
         let db = "/data/data/com.topjohnwu.magisk/databases/db.db";
-        if let Ok(rows) = crate::sqlite_probe::query_pairs(
-            db,
-            "SELECT package, policy FROM policies",
-        ) {
+        if let Ok(rows) =
+            crate::sqlite_probe::query_pairs(db, "SELECT package, policy FROM policies")
+        {
             for (pkg, pol) in rows {
                 out.push(json!({
                     "paquete": pkg,

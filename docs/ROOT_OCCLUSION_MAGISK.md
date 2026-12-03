@@ -1,6 +1,6 @@
 # Ocultación de root + módulos Magisk (Shamiko) + banco de pruebas
 
-> **Todo lo de este documento está MEDIDO en el móvil** (Galaxy S21 Ultra
+> **Todo lo de este documento está MEASURED en el móvil** (Galaxy S21 Ultra
 > SM-G998B, Exynos 2100, Android 14, **Kitsune Mask 27.2**, Zygisk activo).
 > Fecha de las mediciones: **2026-11-22**. Donde algo no se pudo medir, está
 > marcado como `PENDIENTE` con el motivo; no se rellena de suposición.

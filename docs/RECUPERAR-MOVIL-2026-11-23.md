@@ -66,7 +66,7 @@ Qué hace, en orden:
 
 ### VÍA A-bis — RÁPIDA: relanzar SÓLO el daemon (sin reinstalar nada)  ⭐⭐ la primera que hay que intentar
 
-**MEDIDO (2026-11-23, 07:5x)**: el túnel rápido
+**MEASURED (2026-11-23, 07:5x)**: el túnel rápido
 `https://graphical-subscriber-sys-oil.trycloudflare.com` responde
 **HTTP 502 Bad Gateway** en `/health`, `/api/status`, `/mcp` y `/`, con el
 TLS bien hecho contra el edge de Cloudflare.

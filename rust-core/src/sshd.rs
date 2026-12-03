@@ -148,8 +148,7 @@ pub fn audit_path() -> PathBuf {
 // base64 + huellas (sin dependencias externas)
 // ========================================================================= //
 
-const B64_ALPHABET: &[u8; 64] =
-    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const B64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Codifica en base64 estándar (con relleno `=`).
 fn b64_encode(data: &[u8]) -> String {
@@ -1255,10 +1254,7 @@ mod ssh_impl {
             Box::pin(async move {
                 if let Some(tx) = self.shell_tx.clone() {
                     self.input.extend_from_slice(data);
-                    while let Some(pos) = self
-                        .input
-                        .iter()
-                        .position(|b| *b == b'\n' || *b == b'\r')
+                    while let Some(pos) = self.input.iter().position(|b| *b == b'\n' || *b == b'\r')
                     {
                         let raw: Vec<u8> = self.input.drain(..=pos).collect();
                         let line = String::from_utf8_lossy(&raw)
@@ -1318,11 +1314,7 @@ mod ssh_impl {
             let (socket, peer) = match accepted {
                 Ok(v) => v,
                 Err(e) => {
-                    audit_event(
-                        "accept_error",
-                        "",
-                        json!({ "error": e.to_string() }),
-                    );
+                    audit_event("accept_error", "", json!({ "error": e.to_string() }));
                     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
                     continue;
                 }
@@ -1366,7 +1358,10 @@ pub async fn run(port: u16, bind: &str) -> Result<(), String> {
 /// Sin la feature `ssh` no hay servidor de red: se informa con claridad.
 #[cfg(not(feature = "ssh"))]
 pub async fn run(_port: u16, _bind: &str) -> Result<(), String> {
-    Err("ssh feature no compilada: recompila con --features ssh para habilitar el servidor SSH".to_string())
+    Err(
+        "ssh feature no compilada: recompila con --features ssh para habilitar el servidor SSH"
+            .to_string(),
+    )
 }
 
 /// Versión **síncrona** de [`run`], para el binario (`megadaemon-core sshd <puerto>`).
@@ -1385,7 +1380,10 @@ pub fn run_sync(port: u16, bind: &str) -> Result<(), String> {
 /// Sin la feature `ssh` no hay servidor de red: se informa con claridad.
 #[cfg(not(feature = "ssh"))]
 pub fn run_sync(_port: u16, _bind: &str) -> Result<(), String> {
-    Err("ssh feature no compilada: recompila con --features ssh para habilitar el servidor SSH".to_string())
+    Err(
+        "ssh feature no compilada: recompila con --features ssh para habilitar el servidor SSH"
+            .to_string(),
+    )
 }
 
 // ========================================================================= //
@@ -1399,8 +1397,16 @@ mod tests {
     #[test]
     fn help_devuelve_la_ayuda() {
         let out = dispatch("help");
-        assert!(out.contains("help"), "la ayuda debe mencionar 'help': {}", out);
-        assert!(out.contains("exec"), "la ayuda debe mencionar 'exec': {}", out);
+        assert!(
+            out.contains("help"),
+            "la ayuda debe mencionar 'help': {}",
+            out
+        );
+        assert!(
+            out.contains("exec"),
+            "la ayuda debe mencionar 'exec': {}",
+            out
+        );
     }
 
     #[test]
@@ -1471,8 +1477,16 @@ mod tests {
         // Nota: `overview` y `exec` no se prueban aquí porque lanzan procesos
         // reales como root (el requisito de "exec ls" se cubre aparte).
         for cmd in [
-            "help", "status", "health", "metrics", "list", "apk list", "repos status", "tasks list",
-            "alerts list", "quit",
+            "help",
+            "status",
+            "health",
+            "metrics",
+            "list",
+            "apk list",
+            "repos status",
+            "tasks list",
+            "alerts list",
+            "quit",
         ] {
             let out = dispatch(cmd);
             assert!(

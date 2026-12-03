@@ -3,7 +3,7 @@
 //! POR QUÉ ESTE MÓDULO
 //! --------------------
 //! El shim de brillo (v15) **sondeaba**: el vigilante leía el brillo cada
-//! 15 s ⇒ 5 interacciones con el móvil por ciclo (MEDIDO).  Eso es un
+//! 15 s ⇒ 5 interacciones con el móvil por ciclo (MEASURED).  Eso es un
 //! constante coste y, además, llega tarde.
 //!
 //! La vía buena en Android es que **el propio sistema avise**. Y avisa por
@@ -22,7 +22,7 @@
 //! * `/data/system/display-manager-state.xml` — el gestor de display: aquí
 //!   cae `cmd display set-brightness` (AOSP 14: `PersistentDataStore.java:972`).
 //!
-//! `settings list system` **no funciona** en este firmware (MEDIDO:
+//! `settings list system` **no funciona** en este firmware (MEASURED:
 //! devuelve vacío) ⇒ el XML es además la vía de lectura fiable.
 //!
 //! EL SHIM DE VERDAD (hook) Y SU PUENTE
@@ -95,7 +95,6 @@
 //! `brillo shim_probar` lo prueba end-to-end sin hook.
 
 use std::io::Read;
-use std::os::unix::io::FromRawFd;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// FIFO donde un shim escribe los eventos (si existe).
@@ -148,6 +147,11 @@ pub struct Contadores {
     pub ultimo_ts: AtomicU64,
     /// Epoch del arranque del vigilante.
     pub arranque_ts: AtomicU64,
+    /// ¿Está el hilo de eventos VIVO ahora mismo?
+    ///
+    /// El supervisor del daemon lo mira: si el hilo se muere (el inotify se
+    /// cae), se vuelve a arrancar ⇒ el brillo no se queda sin vigilar.
+    pub vivo: AtomicBool,
 }
 
 impl Contadores {
@@ -160,7 +164,7 @@ impl Contadores {
             "errores": self.errores.load(Ordering::Relaxed),
             "ultimo_evento_ts": self.ultimo_ts.load(Ordering::Relaxed),
             "arranque_ts": self.arranque_ts.load(Ordering::Relaxed),
-            "vivo": self.arranque_ts.load(Ordering::Relaxed) > 0,
+            "vivo": self.vivo.load(Ordering::Relaxed),
         })
     }
 }
@@ -173,6 +177,7 @@ pub static CONTADORES: Contadores = Contadores {
     errores: AtomicU64::new(0),
     ultimo_ts: AtomicU64::new(0),
     arranque_ts: AtomicU64::new(0),
+    vivo: AtomicBool::new(false),
 };
 
 /// Bandera para parar el vigilante.
@@ -235,12 +240,10 @@ pub fn asegurar_fifo() -> bool {
     if let Some(dir) = p.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let c = match std::ffi::CString::new(RUTA_FIFO) {
-        Ok(c) => c,
-        Err(_) => return false,
-    };
-    // 0o666: el shim puede ser otro usuario; el contenido no lleva secretos.
-    unsafe { libc::mkfifo(c.as_ptr(), 0o666) == 0 }
+    // El FIFO lo crea la frontera común del crate (`crate::sys`): allí vive
+    // el único `unsafe`.  0o666: el shim puede ser otro usuario; el
+    // contenido no lleva secretos.
+    crate::sys::crear_fifo(p).is_ok()
 }
 
 /// Escribe el latido (para el diagnóstico del arranque en frío).
@@ -317,20 +320,29 @@ where
 
     // El fd se abre AQUI (no en el hilo) para poder decir si inotify sirve:
     // si no, el llamador cae al sondeo y el brillo no se queda sin vigilar.
-    let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
-    let inotify_ok = fd >= 0 && registrar_watches(fd);
+    // La apertura la hace la frontera común del crate (`crate::sys`): allí
+    // vive el único `unsafe` del crate.
+    let inotify = crate::sys::Inotify::new().ok();
+    let inotify_ok = match &inotify {
+        Some(i) => registrar_watches(i),
+        None => false,
+    };
     if !inotify_ok {
         CONTADORES.errores.fetch_add(1, Ordering::Relaxed);
     }
 
     let manejador_inotify = on_event.clone();
-    let hilo_inotify = if inotify_ok {
-        std::thread::Builder::new()
+    // MEASURED (2026-11-30): el `let...else` anterior (`else { false }`) no
+    // compilaba: la rama `else` de un `let...else` tiene que **diverger**,
+    // y esta función devuelve `Arranque`, no `bool`.  Con el `match` se
+    // conserva EXACTAMENTE la misma semántica: si no hay `inotify` viable,
+    // no se arranca el hilo.
+    let hilo_inotify = match (inotify_ok, inotify) {
+        (true, Some(inotify)) => std::thread::Builder::new()
             .name("brillo-inotify".into())
-            .spawn(move || bucle_inotify(fd, manejador_inotify))
-            .is_ok()
-    } else {
-        false
+            .spawn(move || bucle_inotify(inotify, manejador_inotify))
+            .is_ok(),
+        _ => false,
     };
 
     let manejador_fifo = on_event.clone();
@@ -371,22 +383,21 @@ impl Arranque {
 }
 
 /// Registra los watches de inotify (los directorios de los ficheros vigilados).
-fn registrar_watches(fd: i32) -> bool {
+fn registrar_watches(inotify: &crate::sys::Inotify) -> bool {
     let mut alguno = false;
     for f in FICHEROS_VIGILADOS {
         let p = std::path::Path::new(f);
         let Some(dir) = p.parent() else {
             continue;
         };
-        let c = std::ffi::CString::new(dir.to_string_lossy().to_string()).unwrap_or_default();
-        let wd = unsafe {
-            libc::inotify_add_watch(
-                fd,
-                c.as_ptr(),
-                libc::IN_MOVED_TO | libc::IN_CREATE | libc::IN_CLOSE_WRITE | libc::IN_MODIFY,
-            )
-        };
-        if wd >= 0 {
+        // MEASURED (2026-11-30): `add_watch` devuelve `Result<i32, sys::Error>`
+        // (no un `i32` pelado): el código comparaba el `Result` con `>= 0`,
+        // que no compila.  `matches!` con guarda conserva la condición
+        // original (el watch se registró y su descriptor es >= 0).
+        if matches!(
+            inotify.add_watch(dir, crate::sys::mascara_inotify()),
+            Ok(wd) if wd >= 0
+        ) {
             alguno = true;
         }
     }
@@ -396,11 +407,12 @@ fn registrar_watches(fd: i32) -> bool {
 /// Pide al vigilante que pare.
 pub fn parar() {
     PARAR.store(true, Ordering::Relaxed);
+    CONTADORES.vivo.store(false, Ordering::Relaxed);
     escribir_latido("parado");
 }
 
 /// Bucle de inotify: bloquea en `read()` hasta que hay un evento.
-fn bucle_inotify<F>(fd: i32, on_event: F)
+fn bucle_inotify<F>(inotify: crate::sys::Inotify, on_event: F)
 where
     F: Fn(Evento) + Send + 'static,
 {
@@ -423,54 +435,43 @@ where
             e.1.push(nombre_s);
         }
     }
-    let mut buf = vec![0u8; 8192];
-    let tam_evento = std::mem::size_of::<libc::inotify_event>();
+    CONTADORES.vivo.store(true, Ordering::Relaxed);
     loop {
         if PARAR.load(Ordering::Relaxed) {
             break;
         }
-        let n = unsafe { libc::read(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len()) };
-        if n <= 0 {
-            if n < 0 {
+        // La espera tiene TIEMPO LÍMITE (500 ms): el hilo puede parar rápido
+        // y nunca se queda bloqueado para siempre.  Antes era un `read`
+        // bloqueante sin límite.
+        let eventos = match inotify.read_events(500) {
+            Ok(evs) => evs,
+            Err(_) => {
                 CONTADORES.errores.fetch_add(1, Ordering::Relaxed);
+                break;
             }
-            break;
-        }
-        let total = n as usize;
-        let mut off = 0usize;
-        while off + tam_evento <= total {
-            let (len, nombre_off) = unsafe {
-                let ev = &*(buf.as_ptr().add(off) as *const libc::inotify_event);
-                (ev.len as usize, off + tam_evento)
-            };
-            if len > 0 && nombre_off + len <= total {
-                let bruto = &buf[nombre_off..nombre_off + len];
-                let nombre = String::from_utf8_lossy(bruto)
-                    .trim_end_matches('\0')
-                    .trim()
-                    .to_string();
-                if !nombre.is_empty() && dirs.iter().any(|(_, n)| n.contains(&nombre)) {
-                    let clave = FICHEROS_VIGILADOS
-                        .iter()
-                        .find(|f| f.ends_with(&nombre))
-                        .map(|f| f.to_string())
-                        .unwrap_or(nombre);
-                    CONTADORES.inotify.fetch_add(1, Ordering::Relaxed);
-                    CONTADORES.ultimo_ts.store(ahora(), Ordering::Relaxed);
-                    on_event(Evento {
-                        ts: ahora(),
-                        fuente: "inotify",
-                        clave,
-                        valor: None,
-                    });
-                }
+        };
+        for ev in eventos {
+            let nombre = ev.nombre.trim_end_matches('\0').trim().to_string();
+            if !nombre.is_empty() && dirs.iter().any(|(_, n)| n.contains(&nombre)) {
+                let clave = FICHEROS_VIGILADOS
+                    .iter()
+                    .find(|f| f.ends_with(&nombre))
+                    .map(|f| f.to_string())
+                    .unwrap_or(nombre);
+                CONTADORES.inotify.fetch_add(1, Ordering::Relaxed);
+                CONTADORES.ultimo_ts.store(ahora(), Ordering::Relaxed);
+                on_event(Evento {
+                    ts: ahora(),
+                    fuente: "inotify",
+                    clave,
+                    valor: None,
+                });
             }
-            off = nombre_off + len;
         }
     }
-    unsafe {
-        libc::close(fd);
-    }
+    // Si el hilo muere, `vivo` queda a false y el supervisor lo rearranca.
+    // (El fd lo cierra el `Drop` de la frontera.)
+    CONTADORES.vivo.store(false, Ordering::Relaxed);
 }
 
 /// Bucle del FIFO del shim: lee líneas en bloque.
@@ -479,18 +480,16 @@ where
     F: Fn(Evento) + Send + 'static,
 {
     let _ = asegurar_fifo();
-    let c = std::ffi::CString::new(RUTA_FIFO).unwrap_or_default();
     // O_RDWR: al mantener nosotros el extremo de escritura, el FIFO no da
-    // EOF cuando el shim cierra ⇒ `read` bloquea sin perder eventos.
-    let fd = unsafe { libc::open(c.as_ptr(), libc::O_RDWR | libc::O_NONBLOCK) };
-    if fd < 0 {
-        CONTADORES.errores.fetch_add(1, Ordering::Relaxed);
-        return;
-    }
-    unsafe {
-        libc::fcntl(fd, libc::F_SETFL, 0);
-    }
-    let mut fichero = unsafe { std::fs::File::from_raw_fd(fd) };
+    // EOF cuando el shim cierra ⇒ `read` bloquea sin perder eventos.  La
+    // apertura la hace la frontera común del crate (`crate::sys`).
+    let mut fichero = match crate::sys::abrir_fifo_bloqueante(std::path::Path::new(RUTA_FIFO)) {
+        Ok(f) => f,
+        Err(_) => {
+            CONTADORES.errores.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+    };
     let mut resto = String::new();
     loop {
         if PARAR.load(Ordering::Relaxed) {

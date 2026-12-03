@@ -5,7 +5,7 @@
 > `rust-core/src/frida_dbi.rs` y `go-retool/`. Lo externo se usa **para
 > verificar**, nunca para sustituir.
 > Todo lo de aquí está **medido** en la sesión del 2026-11-27; lo que no se ha
-> ejecutado dice **NO MEDIDO**.
+> ejecutado dice **NOT MEASURED**.
 
 ---
 
@@ -72,7 +72,7 @@ y tres modos:
 
 ### 2.3 El binario `megadaemon-core` (artefacto del CI) tiene RE dentro
 
-MEDIDO (ejecutando el artefacto con la glibc 2.39 de `/workspace/ubuntu-glibc`):
+MEASURED (ejecutando el artefacto con la glibc 2.39 de `/workspace/ubuntu-glibc`):
 
 ```
 rizin <file> [mode] [arch]     Rizin 0.9.1 nativo
@@ -108,7 +108,7 @@ DiE/Binwalk, Kaitai, CFG, diff y MBA.
 | GoReSym parcheado | `/workspace/agy-re/tools-out/gore-patched/` | recuperación de símbolos Go |
 | goreprobe | `/workspace/agy-re/tools-out/goreprobe/goreprobe{,_patched}` | sonda de RE |
 | GoStringUngarbler | `/workspace/agy-re/tools-out/gostringungarbler/` | (Google) resuelve strings de binarios Go con `garble -literals`; necesita `unicorn`+`capstone`+`pefile` |
-| RetDec | `/workspace/agy-re/tools-out/retdec.tar.xz` | descargado, **NO MEDIDO** en este binario |
+| RetDec | `/workspace/agy-re/tools-out/retdec.tar.xz` | descargado, **NOT MEASURED** en este binario |
 | proyectos Ghidra de los workers | `tools-out/proj-w0`, `proj-w1`, `proj-w2` | los 3 workers |
 
 ### 3.1 El import de Ghidra que antes moría por OOM
@@ -165,7 +165,7 @@ Herramienta: `tools/regenerar-go/comparar-decompiladores.py` → datos en
 | Ghidra, funciones/s (1 worker, sin arranque de JVM) | **~1,2** |
 
 ⇒ r2ghidra es **~4,7× más rápido** que la JVM de Ghidra con el mismo
-decompilador. **NO MEDIDO** todavía: el porcentaje de coincidencia literal
+decompilador. **NOT MEASURED** todavía: el porcentaje de coincidencia literal
 entre ambos pseudocódigos (el comparador está escrito, la primera corrida
 completa quedó pendiente de corregir el emparejamiento por el desfase
 0x100000 ya documentado).
@@ -204,7 +204,7 @@ Búsqueda con la API de GitHub (sin `web_search`): 107 repos únicos medidos en
 | `idaifish/gostrip` / `ForgeLLC/Peel-Go` | 5 / 0 | Go / JS | borran el pclntab / pelan `garble` | banco de pruebas |
 | `dipusone/golang_pclntab_parser`, `vanstee/pclntab` | 16 / 1 | Python / Go | parsers de pclntab | contraste con `go-retool` |
 | `TheAutomatic/antigravity-context-autofix` | 44 | Python | localizador/parcheador de pclntab **multi-versión** | relevante: el binario es Go 1.28-RC |
-| RetDec | — | C++ | ya en `tools-out/retdec.tar.xz` | **NO MEDIDO** en este binario; soporte de Go flojo |
+| RetDec | — | C++ | ya en `tools-out/retdec.tar.xz` | **NOT MEASURED** en este binario; soporte de Go flojo |
 
 ### 6.2 Agentes de RE (patrones que se pueden copiar a MegaDaemon)
 
@@ -231,4 +231,4 @@ Búsqueda con la API de GitHub (sin `web_search`): 107 repos únicos medidos en
    enlazado muere. Se valida con el CI.
 4. **Go**: `/workspace/md-resc/go/go/bin/go` (go1.27.4) ⇒ `go build`/`go vet` sí
    se pueden hacer localmente.
-5. **Todo en castellano y con medidas**: lo no medido, **NO MEDIDO**.
+5. **Todo en castellano y con medidas**: lo no medido, **NOT MEASURED**.

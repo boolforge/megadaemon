@@ -1,8 +1,7 @@
 //! MegaDaemon v13.0 Zenith — Detect It Easy (DiE) + Binwalk + Unblob + Scalpel + Bulk Extractor + Comtype Scanner
 //! Multi-OS binary identification (Windows PE/PE32+, Linux/Android ELF/DEX/APK, macOS Mach-O/Fat,
-//! DOS MZ/COM, Retro ROMs, Archives) using zero-copy `memmap2` file mapping.
+//! DOS MZ/COM, Retro ROMs, Archives) using zero-copy file mapping (via the crate frontier).
 
-use memmap2::Mmap;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -117,7 +116,14 @@ fn read_u32_be(d: &[u8], o: usize) -> u32 {
 fn read_u64_le(d: &[u8], o: usize) -> u64 {
     if o + 8 <= d.len() {
         u64::from_le_bytes([
-            d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5], d[o + 6], d[o + 7],
+            d[o],
+            d[o + 1],
+            d[o + 2],
+            d[o + 3],
+            d[o + 4],
+            d[o + 5],
+            d[o + 6],
+            d[o + 7],
         ])
     } else {
         0
@@ -167,7 +173,8 @@ fn parse_pe_or_dos(data: &[u8], rep: &mut DieBinwalkReport) {
                 rep.security_mitigations.push("NX/DEP".into());
             }
             if dc & 0x4000 != 0 {
-                rep.security_mitigations.push("CFG (Control Flow Guard)".into());
+                rep.security_mitigations
+                    .push("CFG (Control Flow Guard)".into());
             }
         }
 
@@ -238,7 +245,9 @@ fn parse_pe_or_dos(data: &[u8], rep: &mut DieBinwalkReport) {
         rep.target_os = "DOS / Win16".into();
         rep.architecture = "x86-16 (286)".into();
         rep.bitness = 16;
-    } else if e_lfanew + 2 <= data.len() && (&data[e_lfanew..e_lfanew + 2] == b"LE" || &data[e_lfanew..e_lfanew + 2] == b"LX") {
+    } else if e_lfanew + 2 <= data.len()
+        && (&data[e_lfanew..e_lfanew + 2] == b"LE" || &data[e_lfanew..e_lfanew + 2] == b"LX")
+    {
         rep.format_family = "32-bit DOS/4GW Linear Executable (LE/LX)".into();
         rep.target_os = "MS-DOS Extender".into();
         rep.architecture = "x86-32 (386+)".into();
@@ -259,11 +268,23 @@ fn parse_elf(data: &[u8], rep: &mut DieBinwalkReport) {
     let class = data[4]; // 1=32, 2=64
     let endian = data[5]; // 1=LE, 2=BE
     let is_le = endian != 2;
-    let etype = if is_le { read_u16_le(data, 16) } else { read_u16_be(data, 16) };
-    let emach = if is_le { read_u16_le(data, 18) } else { read_u16_be(data, 18) };
+    let etype = if is_le {
+        read_u16_le(data, 16)
+    } else {
+        read_u16_be(data, 16)
+    };
+    let emach = if is_le {
+        read_u16_le(data, 18)
+    } else {
+        read_u16_be(data, 18)
+    };
 
     rep.bitness = if class == 2 { 64 } else { 32 };
-    rep.endianness = if is_le { "Little-Endian".into() } else { "Big-Endian".into() };
+    rep.endianness = if is_le {
+        "Little-Endian".into()
+    } else {
+        "Big-Endian".into()
+    };
     let kind_str = match etype {
         1 => "Relocatable (.o)",
         2 => "Executable (ET_EXEC)",
@@ -313,11 +334,12 @@ fn parse_elf(data: &[u8], rep: &mut DieBinwalkReport) {
         let e_shnum = read_u16_le(data, 60) as usize;
         let e_shstrndx = read_u16_le(data, 62) as usize;
 
-        let strtab_off = if e_shstrndx < e_shnum && e_shoff + (e_shstrndx + 1) * e_shentsize <= data.len() {
-            read_u64_le(data, e_shoff + e_shstrndx * e_shentsize + 24) as usize
-        } else {
-            0
-        };
+        let strtab_off =
+            if e_shstrndx < e_shnum && e_shoff + (e_shstrndx + 1) * e_shentsize <= data.len() {
+                read_u64_le(data, e_shoff + e_shstrndx * e_shentsize + 24) as usize
+            } else {
+                0
+            };
 
         for i in 0..e_shnum.min(32) {
             let off = e_shoff + i * e_shentsize;
@@ -382,10 +404,18 @@ fn parse_macho(data: &[u8], rep: &mut DieBinwalkReport) {
         }
         0xCFFAEDFE | 0xFEEDFACF => {
             let is_le = magic == 0xCFFAEDFE;
-            let cputype = if is_le { read_u32_le(data, 4) } else { read_u32_be(data, 4) };
+            let cputype = if is_le {
+                read_u32_le(data, 4)
+            } else {
+                read_u32_be(data, 4)
+            };
             rep.format_family = "Mach-O 64-bit".into();
             rep.bitness = 64;
-            rep.endianness = if is_le { "Little-Endian".into() } else { "Big-Endian".into() };
+            rep.endianness = if is_le {
+                "Little-Endian".into()
+            } else {
+                "Big-Endian".into()
+            };
             rep.architecture = match cputype {
                 0x0100000C => "ARM64 (Apple Silicon / AArch64)".into(),
                 0x01000007 => "x86-64 (Intel Mac)".into(),
@@ -408,7 +438,10 @@ fn detect_compiler_strings(data: &[u8]) -> String {
     if contains_bytes(s, b"UPX!") || contains_bytes(s, b"UPX0") {
         tags.push("UPX Packed");
     }
-    if contains_bytes(s, b"rustc") || contains_bytes(s, b"rust_panic") || contains_bytes(s, b"core::panicking") {
+    if contains_bytes(s, b"rustc")
+        || contains_bytes(s, b"rust_panic")
+        || contains_bytes(s, b"core::panicking")
+    {
         tags.push("Rust (rustc/LLVM)");
     }
     if contains_bytes(s, b"Go build ID") || contains_bytes(s, b"runtime.goexit") {
@@ -445,27 +478,127 @@ fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
 
 fn scan_embedded_binwalk_and_comtype(data: &[u8]) -> (Vec<EmbeddedSignature>, Vec<ComtypeHit>) {
     let sigs_def: &[(&[u8], &str, &str, &str)] = &[
-        (b"\x7fELF", "ELF Executable/Library", "Binary", "Linux/Android ELF header"),
-        (b"PK\x03\x04", "ZIP / APK / JAR Archive", "Archive", "PKZIP local file header"),
-        (b"7z\xBC\xAF\x27\x1C", "7-Zip Archive", "Archive", "7z LZMA2 container"),
-        (b"\x1F\x8B\x08", "GZIP Stream", "Compression", "DEFLATE compressed stream"),
-        (b"\xFD7zXZ\x00", "XZ / LZMA2 Stream", "Compression", "XZ compressed container"),
-        (b"\x28\xB5\x2F\xFD", "Zstandard (ZSTD) Frame", "Compression", "Zstd compressed data"),
-        (b"BZh9", "BZIP2 Stream", "Compression", "Bzip2 block-sorted stream"),
-        (b"\x04\x22\x4D\x18", "LZ4 Frame", "Compression", "LZ4 fast frame"),
-        (b"hsqs", "SquashFS (LE)", "Filesystem", "Embedded Linux SquashFS"),
-        (b"sqsh", "SquashFS (BE)", "Filesystem", "Embedded SquashFS Big-Endian"),
-        (b"dex\n03", "Android DEX Bytecode", "Android", "Dalvik Executable"),
-        (b"\x89PNG\r\n\x1a\n", "PNG Image", "Graphics", "Portable Network Graphics"),
-        (b"\xFF\xD8\xFF\xE0", "JPEG Image (JFIF)", "Graphics", "JPEG media stream"),
-        (b"PS-X EXE", "PlayStation 1 Executable", "Retro", "MIPS R3000A PS-X EXE"),
-        (b"SEGA SEGASATURN", "Sega Saturn Header", "Retro", "SH-2 IP.BIN header"),
-        (b"SEGADISCSYSTEM", "Sega Mega-CD Header", "Retro", "M68K Boot Sector"),
-        (b"SEGA MEGA DRIVE", "Sega Mega Drive ROM", "Retro", "M68K Cartridge Header"),
-        (b"MComprHD", "MAME CHD Container", "Retro", "Compressed Hunks of Data"),
+        (
+            b"\x7fELF",
+            "ELF Executable/Library",
+            "Binary",
+            "Linux/Android ELF header",
+        ),
+        (
+            b"PK\x03\x04",
+            "ZIP / APK / JAR Archive",
+            "Archive",
+            "PKZIP local file header",
+        ),
+        (
+            b"7z\xBC\xAF\x27\x1C",
+            "7-Zip Archive",
+            "Archive",
+            "7z LZMA2 container",
+        ),
+        (
+            b"\x1F\x8B\x08",
+            "GZIP Stream",
+            "Compression",
+            "DEFLATE compressed stream",
+        ),
+        (
+            b"\xFD7zXZ\x00",
+            "XZ / LZMA2 Stream",
+            "Compression",
+            "XZ compressed container",
+        ),
+        (
+            b"\x28\xB5\x2F\xFD",
+            "Zstandard (ZSTD) Frame",
+            "Compression",
+            "Zstd compressed data",
+        ),
+        (
+            b"BZh9",
+            "BZIP2 Stream",
+            "Compression",
+            "Bzip2 block-sorted stream",
+        ),
+        (
+            b"\x04\x22\x4D\x18",
+            "LZ4 Frame",
+            "Compression",
+            "LZ4 fast frame",
+        ),
+        (
+            b"hsqs",
+            "SquashFS (LE)",
+            "Filesystem",
+            "Embedded Linux SquashFS",
+        ),
+        (
+            b"sqsh",
+            "SquashFS (BE)",
+            "Filesystem",
+            "Embedded SquashFS Big-Endian",
+        ),
+        (
+            b"dex\n03",
+            "Android DEX Bytecode",
+            "Android",
+            "Dalvik Executable",
+        ),
+        (
+            b"\x89PNG\r\n\x1a\n",
+            "PNG Image",
+            "Graphics",
+            "Portable Network Graphics",
+        ),
+        (
+            b"\xFF\xD8\xFF\xE0",
+            "JPEG Image (JFIF)",
+            "Graphics",
+            "JPEG media stream",
+        ),
+        (
+            b"PS-X EXE",
+            "PlayStation 1 Executable",
+            "Retro",
+            "MIPS R3000A PS-X EXE",
+        ),
+        (
+            b"SEGA SEGASATURN",
+            "Sega Saturn Header",
+            "Retro",
+            "SH-2 IP.BIN header",
+        ),
+        (
+            b"SEGADISCSYSTEM",
+            "Sega Mega-CD Header",
+            "Retro",
+            "M68K Boot Sector",
+        ),
+        (
+            b"SEGA MEGA DRIVE",
+            "Sega Mega Drive ROM",
+            "Retro",
+            "M68K Cartridge Header",
+        ),
+        (
+            b"MComprHD",
+            "MAME CHD Container",
+            "Retro",
+            "Compressed Hunks of Data",
+        ),
         (b"OggS", "Ogg Audio Stream", "Audio", "Vorbis/Opus audio"),
-        (b"RIFF", "RIFF / WAV / AVI Container", "Media", "RIFF multimedia header"),
-        (b"SQLite format 3\0", "SQLite 3 Database", "Database", "SQLite storage engine"),
+        (
+            b"RIFF",
+            "RIFF / WAV / AVI Container",
+            "Media",
+            "RIFF multimedia header",
+        ),
+        (
+            b"SQLite format 3\0",
+            "SQLite 3 Database",
+            "Database",
+            "SQLite storage engine",
+        ),
     ];
 
     let scan_limit = data.len().min(2 * 1024 * 1024); // Fast 2MB scan cap on mobile
@@ -491,7 +624,11 @@ fn scan_embedded_binwalk_and_comtype(data: &[u8]) -> (Vec<EmbeddedSignature>, Ve
                         offset_hex: format!("0x{:08X}", off),
                         algorithm: name.to_string(),
                         confidence: 0.96,
-                        magic_hex: magic.iter().map(|b| format!("{:02X}", b)).collect::<Vec<_>>().join(" "),
+                        magic_hex: magic
+                            .iter()
+                            .map(|b| format!("{:02X}", b))
+                            .collect::<Vec<_>>()
+                            .join(" "),
                     });
                 }
                 pos = off + magic.len().max(16);
@@ -508,7 +645,10 @@ fn scan_embedded_binwalk_and_comtype(data: &[u8]) -> (Vec<EmbeddedSignature>, Ve
     while i + 2 < slice.len() && zlib_hits < 6 {
         let cmf = slice[i];
         let flg = slice[i + 1];
-        if cmf == 0x78 && matches!(flg, 0x01 | 0x5E | 0x9C | 0xDA) && (((cmf as u16) * 256 + flg as u16) % 31 == 0) {
+        if cmf == 0x78
+            && matches!(flg, 0x01 | 0x5E | 0x9C | 0xDA)
+            && (((cmf as u16) * 256 + flg as u16) % 31 == 0)
+        {
             comtype.push(ComtypeHit {
                 offset_hex: format!("0x{:08X}", i),
                 algorithm: "ZLIB / DEFLATE (RFC-1950)".to_string(),
@@ -546,11 +686,18 @@ fn scan_bulk_extractor(data: &[u8]) -> Vec<BulkArtifact> {
                 let s = String::from_utf8_lossy(&data[start..end]).to_string();
                 let kind = if s.starts_with("http://") || s.starts_with("https://") {
                     Some("URL")
-                } else if s.starts_with("/system/") || s.starts_with("/vendor/") || s.starts_with("/data/") || s.starts_with("/dev/") {
+                } else if s.starts_with("/system/")
+                    || s.starts_with("/vendor/")
+                    || s.starts_with("/data/")
+                    || s.starts_with("/dev/")
+                {
                     Some("UNIX_PATH")
                 } else if s.contains("HKEY_") || s.ends_with(".dll") || s.ends_with(".DLL") {
                     Some("WIN_ARTIFACT")
-                } else if s.starts_with("Java_") || s.contains("Landroid/") || s.contains("com.android") {
+                } else if s.starts_with("Java_")
+                    || s.contains("Landroid/")
+                    || s.contains("com.android")
+                {
                     Some("ANDROID_JNI")
                 } else if s.contains('@') && s.contains('.') && !s.contains(' ') {
                     Some("EMAIL_OR_SYM")
@@ -611,9 +758,12 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
         return rep;
     }
 
-    // Zero-copy mmap via memmap2 (with fallback to Vec read if special proc/fs file)
+    // Zero-copy mmap (via the crate frontier; with fallback to Vec read if special proc/fs file)
     let owned_fallback: Vec<u8>;
-    let mmap_holder: Option<Mmap> = unsafe { Mmap::map(&file).ok() };
+    // MEASURED (2026-11-30): el `mmap` lo hace la FRONTERA
+    // (`crate::sys::ficheros::Mapa`): el `unsafe` del `mmap` vive en la
+    // frontera, no en este módulo de LÓGICA (que antes lo llevaba dentro).
+    let mmap_holder: Option<crate::sys::ficheros::Mapa> = crate::sys::ficheros::Mapa::mapear(&file);
     let data: &[u8] = if let Some(ref m) = mmap_holder {
         &m[..]
     } else {
@@ -651,7 +801,11 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
         } else {
             "ZIP Archive Container".into()
         };
-        rep.target_os = if is_apk { "Android".into() } else { "Cross-Platform".into() };
+        rep.target_os = if is_apk {
+            "Android".into()
+        } else {
+            "Cross-Platform".into()
+        };
         rep.architecture = "Archive / Bytecode".into();
     } else if data.starts_with(b"7z\xBC\xAF\x27\x1C") {
         rep.format_family = "7-Zip Archive (.7z)".into();
@@ -702,7 +856,10 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
 }
 
 /// Unblob/Binwalk-style archive extraction using native ARM64 `7zz` / `unzip` / `zstd` / `xz`
-pub fn extract_archive_or_carve(file_path: &str, out_dir: &str) -> Result<serde_json::Value, String> {
+pub fn extract_archive_or_carve(
+    file_path: &str,
+    out_dir: &str,
+) -> Result<serde_json::Value, String> {
     fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
     let low = file_path.to_lowercase();
     let (tool, out) = if low.ends_with(".7z")
@@ -725,7 +882,11 @@ pub fn extract_archive_or_carve(file_path: &str, out_dir: &str) -> Result<serde_
         let (sigs, _) = scan_embedded_binwalk_and_comtype(&data);
         let mut carved = Vec::new();
         for (idx, s) in sigs.iter().take(12).enumerate() {
-            let end = sigs.get(idx + 1).map(|n| n.offset).unwrap_or(data.len()).min(s.offset + 262144);
+            let end = sigs
+                .get(idx + 1)
+                .map(|n| n.offset)
+                .unwrap_or(data.len())
+                .min(s.offset + 262144);
             if end > s.offset {
                 let p = format!("{}/carved_{:02}_{}.bin", out_dir, idx, s.offset_hex);
                 let _ = fs::write(&p, &data[s.offset..end]);
@@ -759,7 +920,7 @@ pub fn extract_archive_or_carve(file_path: &str, out_dir: &str) -> Result<serde_
 
 // ---------------------------------------------------------------- tests
 //
-// MEDIDO (2026-11-28): este módulo tenía 759 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): este módulo tenía 759 líneas y **CERO** tests (uno de
 // los 46 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Los valores esperados salen del propio detector: son los literales que el
 // módulo escribe en el informe.

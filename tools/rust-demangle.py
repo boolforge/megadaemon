@@ -27,7 +27,7 @@ MODERNO = re.compile(r"^_R(?P<cuerpo>[A-Za-z_][A-Za-z0-9_]*)(?P<rest>.*)E$", re.
 def _partes(ruta: str) -> list[str]:
     """Parte la ruta de un mangled v0 legacy.
 
-    MEDIDO en `codex-app-server.debug`: los elementos del path NO van separados
+    MEASURED en `codex-app-server.debug`: los elementos del path NO van separados
     por `::`; cada uno lleva su longitud en decimal delante (`4core3ptr13drop
     _in_place17h0123456789abcdef` = core / ptr / drop_in_place / h<hash>).
     """
@@ -63,7 +63,7 @@ def demangle_v0_legacy(cuerpo: str) -> str:
 def _moderno(rest: str) -> str:
     """Parser pragmatico del v0 moderno (RFC 2603).
 
-    MEDIDO en `codex-app-server.debug`: los nombres son v0 moderno (`_RNv...`).
+    MEASURED en `codex-app-server.debug`: los nombres son v0 moderno (`_RNv...`).
     La gramatica completa es una maquina de estados; aqui se aplica la regla
     que SI reparte los nombres reales: todo identificador Rust es
     `<longitud-decimal><nombre>` con la longitud en decimal (puede llevar ceros

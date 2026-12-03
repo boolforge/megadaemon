@@ -43,7 +43,6 @@
 
 use crate::backup_crypto::{
     hex, key_check, sha256_hex, tar_header, unhex, ChunkCipher, KdfParams, AEGIS_KEY_LEN,
-    LABEL_KEY_CHECK,
 };
 use crate::backup_formats::{safe_relative_path, TarStream};
 use serde::{Deserialize, Serialize};
@@ -199,7 +198,7 @@ pub struct PackageRule {
 
 /// Rutas REALES del daemon en este dispositivo (persistentes).
 ///
-/// MEDIDO (2026-11-23): la matriz tenía fijas rutas de `/data/local/tmp/…`,
+/// MEASURED (2026-11-23): la matriz tenía fijas rutas de `/data/local/tmp/…`,
 /// que en Android son VOLÁTILES y además ya no son donde vive el daemon
 /// (ahora `/data/adb/megadaemon`).  Sin esto, el inventario de respaldo
 /// P0 se llevaba una API key y una URL de túnel que ya no existen.
@@ -655,7 +654,7 @@ pub const EXCLUSION_PATTERNS: &[&str] = &[
     "/code_cache/",
     "/no_backup/",
     "/thumbnails/",
-    // MEDIDO 2026-11-22: Android nombra la carpeta de miniaturas del usuario
+    // MEASURED 2026-11-22: Android nombra la carpeta de miniaturas del usuario
     // con punto delante (".thumbnails"), y el patron "/thumbnails/" NO la
     // cubria (test exclusiones_p5).
     ".thumbnails",
@@ -1015,10 +1014,7 @@ impl InventoryReport {
         let mut s = String::new();
         s.push_str(&format!(
             "INVENTARIO EXHAUSTIVO  v{}  ({} ms, {} lotes, {} ms de pausa)\n",
-            self.version,
-            self.duration_ms,
-            self.batches,
-            self.pause_total_ms
+            self.version, self.duration_ms, self.batches, self.pause_total_ms
         ));
         s.push_str(&format!(
             "  loadavg antes={}  después={}\n",
@@ -1101,7 +1097,11 @@ impl ScanObserver for ProgressObserver {
     fn on_batch(&mut self, batch: usize, total: usize, done: usize, level: &str) {
         eprintln!(
             "  [lote {}/{}] {}/{} entradas  ({})",
-            batch, total, done, total * 0, level
+            batch,
+            total,
+            done,
+            total * 0,
+            level
         );
     }
     fn on_done(&mut self) {}
@@ -1130,10 +1130,7 @@ pub fn scan(dev: &dyn Device, opts: &ScanOptions, obs: &mut dyn ScanObserver) ->
 
     for level in &levels {
         // 1) Reglas fijas de la matriz.
-        let rules: Vec<Rule> = matrix()
-            .into_iter()
-            .filter(|r| r.level == *level)
-            .collect();
+        let rules: Vec<Rule> = matrix().into_iter().filter(|r| r.level == *level).collect();
         for rule in rules {
             for path in rule.paths {
                 collect_path(dev, &rule, path, opts, &mut entries);
@@ -1492,7 +1489,7 @@ impl KeyMaterial {
 
     /// Escribe el fichero de claves con permisos `0600`.
     ///
-    /// MEDIDO (2026-11-23, auditoría de calidad): antes usaba
+    /// MEASURED (2026-11-23, auditoría de calidad): antes usaba
     /// `fs::write` + `set_permissions(0o600)` ⇒ el fichero (que contiene la
     /// clave MAESTRA y la SENSIBLE en hexadecimal) se creaba con el modo del
     /// umask (0644) y sólo después seaba restrictivo: hay una ventana en la
@@ -1683,11 +1680,7 @@ pub fn export(
                 .map_err(|e| format!("no se puede derivar la clave: {e}"))?;
             (k, "argon2id".to_string(), true)
         }
-        None => (
-            random_bytes(AEGIS_KEY_LEN)?,
-            "raw".to_string(),
-            false,
-        ),
+        None => (random_bytes(AEGIS_KEY_LEN)?, "raw".to_string(), false),
     };
     let sensitive_key = random_bytes(AEGIS_KEY_LEN)?;
 
@@ -1736,7 +1729,7 @@ pub fn export(
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     let manifest_sha16 = export_manifest_sha16(&files);
-    // MEDIDO 2026-11-22: `ExportManifest { files, }` MUEVE el vector, asi que
+    // MEASURED 2026-11-22: `ExportManifest { files, }` MUEVE el vector, asi que
     // los recuentos se hacen ANTES de construirlo.
     let sensitive_files = files.iter().filter(|f| f.sensitive).count();
     let sensitive_bytes: u64 = files.iter().filter(|f| f.sensitive).map(|f| f.size).sum();
@@ -1765,7 +1758,7 @@ pub fn export(
     let sens_cipher = ChunkCipher::own(&sensitive_key)
         .map_err(|e| format!("no se puede crear el cifrador sensible: {e}"))?;
 
-    // MEDIDO (2026-11-23, auditoría de calidad): el contenedor se escribía
+    // MEASURED (2026-11-23, auditoría de calidad): el contenedor se escribía
     // EN EL SITIO (`File::create(container_path)`) ⇒ si la exportación
     // fallaba a mitad (disco lleno, proceso muerto), quedaba un contenedor
     // CORRUPTO en la ruta final y el anterior (si lo había) ya estaba
@@ -1788,7 +1781,7 @@ pub fn export(
             &normal_tar,
             &main_cipher,
             &main_key,
-            // MEDIDO 2026-11-22: el array de flujos mezclaba `&String` (main_kdf)
+            // MEASURED 2026-11-22: el array de flujos mezclaba `&String` (main_kdf)
             // y `&str` ("raw") en la misma posicion => E0308.  Ahora los dos
             // son &str.
             main_kdf.as_str(),
@@ -1821,7 +1814,7 @@ pub fn export(
         version: INVENTORY_VERSION,
         profile: opts.level.profile().to_string(),
         created_at: now_epoch(),
-        // MEDIDO 2026-11-22: se clonaba porque el valor se usa DESPUES en el
+        // MEASURED 2026-11-22: se clonaba porque el valor se usa DESPUES en el
         // struct de salida (use of moved value).
         manifest_sha16: manifest_sha16.clone(),
         streams: descs,
@@ -1851,19 +1844,15 @@ pub fn export(
         .map_err(|e| format!("no se puede ver el contenedor: {e}"))?;
     drop(file);
     // Publicación ATÓMICA del contenedor.
-    std::fs::rename(&contenedor_tmp, &container_path).map_err(|e| {
-        format!(
-            "no se puede publicar {}: {e}",
-            container_path.display()
-        )
-    })?;
+    std::fs::rename(&contenedor_tmp, &container_path)
+        .map_err(|e| format!("no se puede publicar {}: {e}", container_path.display()))?;
 
     // 5) Manifiesto suelto (JSON, sin valores): es lo que se sube a Drive
     //    junto al contenedor y lo que `verify` usa como referencia.
     let manifest_path = opts
         .out_dir
         .join(format!("{}.manifest.json", opts.level.profile()));
-    // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
     // `fs::write` el manifiesto se TRUNCABA antes de escribir ⇒ un corte a
     // mitad dejaba un JSON corrupto, y el manifiesto es la REFERENCIA que
     // usa `verify` y el restore ("el manifiesto manda"): un manifiesto a
@@ -1875,8 +1864,6 @@ pub fn export(
         0o600,
     )
     .map_err(|e| format!("no se puede escribir {}: {e}", manifest_path.display()))?;
-
-
 
     let mut drive_file_id = None;
     if opts.upload {
@@ -2003,7 +1990,8 @@ pub struct VerifyReport {
 
 /// Verifica un contenedor: descifra, re-hashea y compara con el manifiesto.
 pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport, String> {
-    let data = std::fs::read(path).map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
+    let data =
+        std::fs::read(path).map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
     if data.len() < INVENTORY_MAGIC.len() + INVENTORY_HEADER_SIZE {
         return Err("el contenedor está truncado".to_string());
     }
@@ -2015,8 +2003,8 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
     let header_json = String::from_utf8_lossy(&data[hstart..hend])
         .trim_end()
         .to_string();
-    let header: InventoryHeader = serde_json::from_str(&header_json)
-        .map_err(|e| format!("cabecera inválida: {e}"))?;
+    let header: InventoryHeader =
+        serde_json::from_str(&header_json).map_err(|e| format!("cabecera inválida: {e}"))?;
 
     let mut offset = hend;
     let mut files_checked = 0usize;
@@ -2065,7 +2053,9 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
         while let Some(entry) = stream.next_entry().map_err(|e| format!("tar: {e}"))? {
             if entry.name == INVENTORY_MANIFEST_ENTRY || entry.name == INVENTORY_KEY_ENTRY {
                 let mut sink = std::io::sink();
-                stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+                stream
+                    .copy_data(&mut sink)
+                    .map_err(|e| format!("tar: {e}"))?;
                 continue;
             }
             let mut h = Sha256::new();
@@ -2074,7 +2064,9 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
                 hash: &mut h,
                 written: &mut written,
             };
-            stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+            stream
+                .copy_data(&mut sink)
+                .map_err(|e| format!("tar: {e}"))?;
             files_checked += 1;
             if written != entry.size {
                 files_bad.push(format!("{}: tamaño del marco no cuadra", entry.name));
@@ -2096,19 +2088,15 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
             None => files_bad.push(format!("{}: no está en el contenedor", f.path)),
         }
     }
-    if !manifest.sha16.is_empty()
-        && !manifest
-            .sha16
-            .eq_ignore_ascii_case(&header.manifest_sha16)
-    {
+    if !manifest.sha16.is_empty() && !manifest.sha16.eq_ignore_ascii_case(&header.manifest_sha16) {
         files_bad.push("manifiesto: sha16 no cuadra con la cabecera".to_string());
     }
 
     let ok = files_bad.is_empty();
-    // MEDIDO 2026-11-22: `files_bad` se mueve al struct de salida y DESPUES se
+    // MEASURED 2026-11-22: `files_bad` se mueve al struct de salida y DESPUES se
     // usaba `.len()` => borrow of moved value.  Se cuenta antes.
     let files_bad_count = files_bad.len();
-    // MEDIDO 2026-11-22: el detalle del informe necesita los NOMBRES de los
+    // MEASURED 2026-11-22: el detalle del informe necesita los NOMBRES de los
     // fallos, pero `files_bad` se mueve al struct => se copia el resumen
     // ANTES del move.
     let files_bad_preview = files_bad
@@ -2194,15 +2182,19 @@ fn open_stream(cipher: &ChunkCipher, name: &str, frames: &[u8]) -> Result<Vec<u8
 }
 
 /// Extrae el manifiesto del contenedor (del flujo `payload`).
-pub fn read_manifest_from_container(path: &Path, keys: &KeyMaterial) -> Result<ExportManifest, String> {
-    let data = std::fs::read(path).map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
+pub fn read_manifest_from_container(
+    path: &Path,
+    keys: &KeyMaterial,
+) -> Result<ExportManifest, String> {
+    let data =
+        std::fs::read(path).map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
     let hstart = INVENTORY_MAGIC.len();
     let hend = hstart + INVENTORY_HEADER_SIZE;
     let header_json = String::from_utf8_lossy(&data[hstart..hend])
         .trim_end()
         .to_string();
-    let header: InventoryHeader = serde_json::from_str(&header_json)
-        .map_err(|e| format!("cabecera inválida: {e}"))?;
+    let header: InventoryHeader =
+        serde_json::from_str(&header_json).map_err(|e| format!("cabecera inválida: {e}"))?;
     let mut offset = hend;
     for desc in &header.streams {
         let end = offset + desc.bytes as usize;
@@ -2228,7 +2220,9 @@ pub fn read_manifest_from_container(path: &Path, keys: &KeyMaterial) -> Result<E
                 return Ok(m);
             }
             let mut sink = std::io::sink();
-            stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+            stream
+                .copy_data(&mut sink)
+                .map_err(|e| format!("tar: {e}"))?;
         }
     }
     Err("el contenedor no trae manifiesto".to_string())
@@ -2300,7 +2294,7 @@ pub struct RestoreReport {
     pub ok: bool,
     /// Ficheros escritos.
     pub written: Vec<String>,
-    /// Número de ficheros escritos (MEDIDO 2026-11-22: se cuenta antes de
+    /// Número de ficheros escritos (MEASURED 2026-11-22: se cuenta antes de
     /// mover el vector, porque se usaba despues del move).
     pub written_count: usize,
     /// Ficheros saltados.
@@ -2331,8 +2325,8 @@ pub fn restore(
     let header_json = String::from_utf8_lossy(&data[hstart..hend])
         .trim_end()
         .to_string();
-    let header: InventoryHeader = serde_json::from_str(&header_json)
-        .map_err(|e| format!("cabecera inválida: {e}"))?;
+    let header: InventoryHeader =
+        serde_json::from_str(&header_json).map_err(|e| format!("cabecera inválida: {e}"))?;
     let manifest = read_manifest_from_container(container, keys)?;
 
     let dry_run = !opts.confirm;
@@ -2367,14 +2361,18 @@ pub fn restore(
         while let Some(entry) = stream.next_entry().map_err(|e| format!("tar: {e}"))? {
             if entry.name == INVENTORY_MANIFEST_ENTRY || entry.name == INVENTORY_KEY_ENTRY {
                 let mut sink = std::io::sink();
-                stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+                stream
+                    .copy_data(&mut sink)
+                    .map_err(|e| format!("tar: {e}"))?;
                 continue;
             }
             let mf = manifest.files.iter().find(|f| f.path == entry.name);
             let selected = mf.map(|m| opts.selection.matches(m)).unwrap_or(false);
             if !selected {
                 let mut sink = std::io::sink();
-                stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+                stream
+                    .copy_data(&mut sink)
+                    .map_err(|e| format!("tar: {e}"))?;
                 skipped.push(entry.name.clone());
                 continue;
             }
@@ -2383,14 +2381,18 @@ pub fn restore(
                 Err(e) => {
                     failed.push(format!("{}: {e}", entry.name));
                     let mut sink = std::io::sink();
-                    stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+                    stream
+                        .copy_data(&mut sink)
+                        .map_err(|e| format!("tar: {e}"))?;
                     continue;
                 }
             };
             let target = opts.dest.join(&rel);
             if dry_run {
                 let mut sink = std::io::sink();
-                let n = stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+                let n = stream
+                    .copy_data(&mut sink)
+                    .map_err(|e| format!("tar: {e}"))?;
                 bytes += n;
                 written.push(rel.to_string_lossy().to_string());
                 continue;
@@ -2398,7 +2400,9 @@ pub fn restore(
             if target.exists() && !opts.overwrite {
                 failed.push(format!("{}: ya existe (usa --overwrite)", entry.name));
                 let mut sink = std::io::sink();
-                stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+                stream
+                    .copy_data(&mut sink)
+                    .map_err(|e| format!("tar: {e}"))?;
                 continue;
             }
             if let Some(parent) = target.parent() {
@@ -2415,7 +2419,7 @@ pub fn restore(
                     continue;
                 }
             }
-            // Escritura ATÓMICA (MEDIDO 2026-11-23, auditoría de calidad):
+            // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
             // `fs::write` TRUNCA el destino antes de escribir ⇒ con
             // `--overwrite`, un fallo a mitad dejaba un fichero PARCIAL y
             // el bueno ya estaba destruido.  Con tmp + rename, el destino
@@ -2428,7 +2432,7 @@ pub fn restore(
         }
     }
 
-    // MEDIDO 2026-11-22: `written` se mueve al struct; el numero se cuenta
+    // MEASURED 2026-11-22: `written` se mueve al struct; el numero se cuenta
     // ANTES (el campo `written_count` solo vive dentro del literal).
     let written_count = written.len();
     Ok(RestoreReport {
@@ -2442,8 +2446,7 @@ pub fn restore(
         detail: if dry_run {
             format!(
                 "SIMULACRO: se escribirían {} ficheros ({} bytes); usa --confirm para escribir",
-                written_count,
-                bytes
+                written_count, bytes
             )
         } else {
             format!("{written_count} ficheros escritos ({bytes} bytes)")
@@ -2623,19 +2626,43 @@ pub fn families() -> Vec<Family> {
 /// Palabras clave que identifican cada familia.
 fn family_keywords(key: &str) -> &'static [&'static str] {
     match key {
-        "inventario-apk" => &["apkextractor", "apkinfo", "apktool", "apkeditor", "apkparser"],
+        "inventario-apk" => &[
+            "apkextractor",
+            "apkinfo",
+            "apktool",
+            "apkeditor",
+            "apkparser",
+        ],
         "dex-inspector" => &["dex", "decompiler", "jadx", "baksmali", "smali"],
         "binwalk-diE" => &["binwalk", "carver", "comtype", "foremost", "scalpel"],
-        "hex-editor" => &["hexeditor", "hexeditor", "bined", "tilevram", "imhex", "kaitai"],
+        "hex-editor" => &[
+            "hexeditor",
+            "hexeditor",
+            "bined",
+            "tilevram",
+            "imhex",
+            "kaitai",
+        ],
         "backup-phone" => &["backup", "shabefbackup", "swiftbackup"],
         "device-inventory" => &["deviceinfo", "cpumonitor", "devinfo", "sysinfo"],
-        "pkg-manager" => &["appmanager", "appbrain", "apptips", "packageinstaller", "debloat"],
+        "pkg-manager" => &[
+            "appmanager",
+            "appbrain",
+            "apptips",
+            "packageinstaller",
+            "debloat",
+        ],
         "cert-vault" => &["keymaster", "cert", "signer", "keystore"],
         "messaging-sync" => &["smsbackup", "smsbackup", "smsbackupplus"],
         "screen-recorder" => &["recorder", "screenrecorder", "soundrecorder"],
         "clipboard-dict" => &["clipboard", "dictionary", "aegis"],
         "bookmarks" => &["bookmark", "markor", "notes", "notepad"],
-        "adb-remote" => &["chromeremotedesktop", "scrcpy", "splitscreen", "wifikeyboard"],
+        "adb-remote" => &[
+            "chromeremotedesktop",
+            "scrcpy",
+            "splitscreen",
+            "wifikeyboard",
+        ],
         "licence-drm" => &["luckypatcher", "lucky", "crack", "patcher", "drm"],
         _ => &[],
     }
@@ -2643,12 +2670,49 @@ fn family_keywords(key: &str) -> &'static [&'static str] {
 
 /// Palabras clave que identifican una app **comercial con licencia**.
 const COMMERCIAL_HINTS: &[&str] = &[
-    "netflix", "spotify", "youtube.premium", "primevideo", "disney", "hbo", "twitch",
-    "prime", "microsoft.office", "word", "excel", "powerpoint", "acrobat", "adobe",
-    "duolingo", "strava", "fitbit", "garmin", "waze", "linkedin", "uber", "bolt",
-    "canva", "picsart", "adobe", "mcafee", "kaspersky", "avast", "avg", "bitdefender",
-    "malwarebytes", "nordvpn", "expressvpn", "surfshark", "protonvpn", "1password",
-    "lastpass", "dashlane", "squarespace", "wix", "godaddy", "hootsuite", "buffer",
+    "netflix",
+    "spotify",
+    "youtube.premium",
+    "primevideo",
+    "disney",
+    "hbo",
+    "twitch",
+    "prime",
+    "microsoft.office",
+    "word",
+    "excel",
+    "powerpoint",
+    "acrobat",
+    "adobe",
+    "duolingo",
+    "strava",
+    "fitbit",
+    "garmin",
+    "waze",
+    "linkedin",
+    "uber",
+    "bolt",
+    "canva",
+    "picsart",
+    "adobe",
+    "mcafee",
+    "kaspersky",
+    "avast",
+    "avg",
+    "bitdefender",
+    "malwarebytes",
+    "nordvpn",
+    "expressvpn",
+    "surfshark",
+    "protonvpn",
+    "1password",
+    "lastpass",
+    "dashlane",
+    "squarespace",
+    "wix",
+    "godaddy",
+    "hootsuite",
+    "buffer",
 ];
 
 /// ¿La app es comercial con licencia?
@@ -2658,7 +2722,7 @@ pub fn is_commercial(package: &str) -> bool {
 }
 
 /// Detecta la familia de un paquete.
-/// MEDIDO 2026-11-22: la version anterior devolvia `Option<&'static Family>`
+/// MEASURED 2026-11-22: la version anterior devolvia `Option<&'static Family>`
 /// PERO `families()` construye el Vec en el HEAP en cada llamada => era
 /// imposible devolver una referencia a ese temporal (E0515).  Ahora se
 /// devuelve una COPIA (`Option<Family>`).
@@ -2722,10 +2786,7 @@ pub struct FirstCutItem {
 }
 
 /// Construye el informe de consolidación.
-pub fn consolidate(
-    packages: &[PackageInfo],
-    entries: &[InventoryEntry],
-) -> ConsolidationReport {
+pub fn consolidate(packages: &[PackageInfo], entries: &[InventoryEntry]) -> ConsolidationReport {
     // Bytes por paquete (a partir del inventario).
     let mut bytes_by_pkg: BTreeMap<String, u64> = BTreeMap::new();
     for e in entries {
@@ -2920,7 +2981,7 @@ mod tests {
             sha16: Some("0123456789abcdef".into()),
             package: None,
         };
-        // MEDIDO 2026-11-22: `e` se movia al array temporal y luego se
+        // MEASURED 2026-11-22: `e` se movia al array temporal y luego se
         // usaba otra vez (use of moved value).  Se clona.
         let m = canonical_manifest(std::slice::from_ref(&e));
         assert!(!m.contains("clave"));

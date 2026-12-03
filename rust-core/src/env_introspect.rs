@@ -97,7 +97,11 @@ fn device_id() -> String {
         256,
     )
     .stdout;
-    let parts: Vec<&str> = out.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    let parts: Vec<&str> = out
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .collect();
     if parts.is_empty() {
         return "desconocido".to_string();
     }
@@ -150,7 +154,10 @@ fn wants_sha(args: &Value) -> bool {
 
 /// `ls -la` de una ruta → (existe, modo, owner, tamaño, target).
 fn stat_path(path: &str) -> Option<(String, String, u64, String)> {
-    let out = ro(&format!("ls -ld {} 2>/dev/null", crate::android::sh_quote(path)), 4_096);
+    let out = ro(
+        &format!("ls -ld {} 2>/dev/null", crate::android::sh_quote(path)),
+        4_096,
+    );
     let line = out.lines().next()?.trim().to_string();
     if line.is_empty() {
         return None;
@@ -173,7 +180,10 @@ fn stat_path(path: &str) -> Option<(String, String, u64, String)> {
 /// sha256 de un fichero (streaming, en el propio dispositivo).
 fn sha_of(path: &str) -> Option<String> {
     let out = ro(
-        &format!("sha256sum {} 2>/dev/null | cut -d' ' -f1", crate::android::sh_quote(path)),
+        &format!(
+            "sha256sum {} 2>/dev/null | cut -d' ' -f1",
+            crate::android::sh_quote(path)
+        ),
         256,
     );
     let h = out.trim().to_string();
@@ -294,7 +304,12 @@ pub fn ask(question: &str, args: &Value) -> Value {
             let src = "/dev/block/by-name";
             let list = ro("ls /dev/block/by-name 2>/dev/null", 8_192);
             if list.trim().is_empty() {
-                return unavailable("partitions", question, src, "no se pudo leer /dev/block/by-name");
+                return unavailable(
+                    "partitions",
+                    question,
+                    src,
+                    "no se pudo leer /dev/block/by-name",
+                );
             }
             let names: Vec<String> = list
                 .lines()
@@ -304,7 +319,10 @@ pub fn ask(question: &str, args: &Value) -> Value {
             let mut rl = String::new();
             for n in &names {
                 let r = ro(
-                    &format!("readlink -f /dev/block/by-name/{} 2>/dev/null", crate::android::sh_quote(n)),
+                    &format!(
+                        "readlink -f /dev/block/by-name/{} 2>/dev/null",
+                        crate::android::sh_quote(n)
+                    ),
                     256,
                 );
                 rl.push_str(n);
@@ -315,7 +333,10 @@ pub fn ask(question: &str, args: &Value) -> Value {
             let mut sizes = String::new();
             for n in &names {
                 let s = ro(
-                    &format!("cat /sys/class/block/{}/size 2>/dev/null", crate::android::sh_quote(n)),
+                    &format!(
+                        "cat /sys/class/block/{}/size 2>/dev/null",
+                        crate::android::sh_quote(n)
+                    ),
                     64,
                 );
                 sizes.push_str(n);
@@ -326,7 +347,11 @@ pub fn ask(question: &str, args: &Value) -> Value {
             let mut ans = parse_partitions(&list, &rl, &sizes);
             if let Some(arr) = ans.get_mut("partitions").and_then(|p| p.as_array_mut()) {
                 for p in arr.iter_mut() {
-                    let nm = p.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let nm = p
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     if !matches(&nm, &filter) {
                         continue;
                     }
@@ -377,7 +402,12 @@ pub fn ask(question: &str, args: &Value) -> Value {
                     "kind": if mode.starts_with('b') { "block" } else if mode.starts_with('c') { "char" } else if mode.starts_with('l') { "symlink" } else if mode.starts_with('d') { "dir" } else { "file" },
                 }));
             }
-            envelope("dev", question, src, json!({ "count": items.len(), "nodes": items }))
+            envelope(
+                "dev",
+                question,
+                src,
+                json!({ "count": items.len(), "nodes": items }),
+            )
         }
         "binaries" => {
             let src = BIN_DIRS.join(",");
@@ -402,7 +432,11 @@ pub fn ask(question: &str, args: &Value) -> Value {
             if wants_sha(args) {
                 if let Some(arr) = ans.get_mut("matches").and_then(|m| m.as_array_mut()) {
                     for m in arr.iter_mut() {
-                        let p = m.get("path").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                        let p = m
+                            .get("path")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string();
                         if let Some(h) = sha_of(&p) {
                             if let Some(o) = m.as_object_mut() {
                                 o.insert("sha256".to_string(), json!(h));
@@ -485,19 +519,17 @@ pub fn ask(question: &str, args: &Value) -> Value {
         }
         "ram" => {
             let src = "/proc/meminfo + /proc/uptime";
-            let out = ro("cat /proc/meminfo 2>/dev/null | head -8; cat /proc/uptime 2>/dev/null", 4_096);
+            let out = ro(
+                "cat /proc/meminfo 2>/dev/null | head -8; cat /proc/uptime 2>/dev/null",
+                4_096,
+            );
             if out.trim().is_empty() {
                 return unavailable("ram", question, src, "no se pudo leer /proc/meminfo");
             }
             let mut mem = serde_json::Map::new();
             for line in out.lines() {
                 if let Some((k, v)) = line.split_once(':') {
-                    let kb: u64 = v
-                        .trim()
-                        .trim_end_matches(" kB")
-                        .trim()
-                        .parse()
-                        .unwrap_or(0);
+                    let kb: u64 = v.trim().trim_end_matches(" kB").trim().parse().unwrap_or(0);
                     mem.insert(k.trim().to_string(), json!(kb * 1024));
                 }
             }
@@ -514,7 +546,12 @@ pub fn ask(question: &str, args: &Value) -> Value {
                 return unavailable("path", question, "ruta", "falta 'path'");
             }
             match stat_path(&path) {
-                None => unavailable("path", question, &src, "la ruta no existe (o no es legible)"),
+                None => unavailable(
+                    "path",
+                    question,
+                    &src,
+                    "la ruta no existe (o no es legible)",
+                ),
                 Some((mode, owner, size, target)) => {
                     let mut ans = json!({
                         "path": path,
@@ -547,7 +584,10 @@ pub fn ask(question: &str, args: &Value) -> Value {
         "prop" => {
             let src = "getprop";
             let out = ro(
-                &format!("getprop 2>/dev/null | grep -i -- '{}'", filter.replace('\'', "")),
+                &format!(
+                    "getprop 2>/dev/null | grep -i -- '{}'",
+                    filter.replace('\'', "")
+                ),
                 16_384,
             );
             let mut props = vec![];
@@ -564,12 +604,20 @@ pub fn ask(question: &str, args: &Value) -> Value {
                     &format!("ninguna propiedad casa con '{}'", filter),
                 );
             }
-            envelope("prop", question, src, json!({ "count": props.len(), "props": props }))
+            envelope(
+                "prop",
+                question,
+                src,
+                json!({ "count": props.len(), "props": props }),
+            )
         }
         "processes" => {
             let src = "ps";
             let out = ro(
-                &format!("ps -A -o PID,USER,RSS,NAME 2>/dev/null | grep -i -- '{}'", filter.replace('\'', "")),
+                &format!(
+                    "ps -A -o PID,USER,RSS,NAME 2>/dev/null | grep -i -- '{}'",
+                    filter.replace('\'', "")
+                ),
                 24_576,
             );
             let mut procs = vec![];
@@ -588,7 +636,12 @@ pub fn ask(question: &str, args: &Value) -> Value {
                     "name": name.join(" "),
                 }));
             }
-            envelope("processes", question, src, json!({ "count": procs.len(), "processes": procs }))
+            envelope(
+                "processes",
+                question,
+                src,
+                json!({ "count": procs.len(), "processes": procs }),
+            )
         }
         _ => envelope(
             "help",
@@ -630,7 +683,8 @@ mod tests {
 
     #[test]
     fn parse_binaries_solo_coge_ficheros_y_conserva_el_directorio() {
-        let out = "-rwxr-xr-x 1 root root 436920 2026-01-01 00:00 /vendor/lib64/libeden_ud_npu.so\n\
+        let out =
+            "-rwxr-xr-x 1 root root 436920 2026-01-01 00:00 /vendor/lib64/libeden_ud_npu.so\n\
 drwxr-xr-x 2 root root 4096 2026-01-01 00:00 /vendor/lib64\n\
 -rw-r--r-- 1 root root 317 2026-01-01 00:00 /vendor/etc/init/x.rc\n";
         let v = parse_binaries(out, BIN_DIRS);

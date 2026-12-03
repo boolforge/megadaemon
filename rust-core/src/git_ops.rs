@@ -15,6 +15,7 @@
 //!   resultado, de modo que la decisión final es visible.
 
 use serde_json::{json, Value};
+use std::path::{Component, Path};
 
 /// Identidad con la que megadaemon firma sus commits.
 pub const AGENT_NAME: &str = "MegaDaemon";
@@ -36,9 +37,9 @@ fn git(args: &str, timeout_ms: u64) -> (i32, String, String) {
 /// Estado del repo: rama, cambios pendientes, remoto, identidad.
 pub fn status() -> Value {
     let (code, out, err) = git("status --porcelain=v1 -b 2>&1", 30_000);
-    let (c2, branch_out, _) = git("rev-parse --abbrev-ref HEAD 2>&1", 15_000);
-    let (c3, remote_out, _) = git("remote -v 2>&1", 15_000);
-    let (c4, log_out, _) = git("log --oneline -3 2>&1", 20_000);
+    let (_c2, _branch_out, _) = git("rev-parse --abbrev-ref HEAD 2>&1", 15_000);
+    let (_c3, remote_out, _) = git("remote -v 2>&1", 15_000);
+    let (_c4, log_out, _) = git("log --oneline -3 2>&1", 20_000);
     let mut changed = vec![];
     let mut branch = String::new();
     for line in out.lines() {
@@ -108,20 +109,65 @@ pub fn commit_push(message: &str, paths: Option<Vec<String>>, confirm: bool, pus
     if message.trim().is_empty() {
         return json!({ "ok": false, "error": "empty_message" });
     }
-    let add_args = match paths {
-        Some(p) if !p.is_empty() => format!("add -- {}", p.iter().map(|x| crate::android::sh_quote(x)).collect::<Vec<String>>().join(" ")),
-        _ => "add -A".to_string(),
+    let paths = match validate_paths(paths.as_deref()) {
+        Ok(paths) => paths,
+        Err(reason) => return json!({ "ok": false, "error": "invalid_paths", "detail": reason }),
     };
+
+    // Never absorb an index prepared by another actor. The caller must first
+    // inspect or clear staged changes, then explicitly select its own paths.
+    let (staged_code, _, staged_err) = git("diff --cached --quiet", 30_000);
+    if staged_code == 1 {
+        return json!({ "ok": false, "error": "index_not_clean", "hint": "inspect `git diff --cached` before committing" });
+    }
+    if staged_code != 0 {
+        return json!({ "ok": false, "error": "git_index_check_failed", "detail": staged_err.trim() });
+    }
+
+    let add_args = format!(
+        "add -- {}",
+        paths
+            .iter()
+            .map(|x| crate::android::sh_quote(x))
+            .collect::<Vec<String>>()
+            .join(" ")
+    );
     let (c1, _, e1) = git(&format!("{} 2>&1", add_args), 60_000);
     if c1 != 0 {
         return json!({ "ok": false, "error": "git_add_failed", "detail": e1.trim() });
     }
-    let (_, stat, _) = git("diff --cached --stat 2>&1", 30_000);
-    let msg = format!("{}\\n\\nCo-Authored-By: {} <{}>\\nAgent-Version: {}", message, AGENT_NAME, AGENT_EMAIL, env!("CARGO_PKG_VERSION"));
+    let (staged_code, stat, staged_err) = git("diff --cached --stat 2>&1", 30_000);
+    if staged_code != 0 {
+        return json!({ "ok": false, "error": "git_staged_diff_failed", "detail": staged_err.trim() });
+    }
+    let (has_changes, _, _) = git("diff --cached --quiet", 30_000);
+    if has_changes == 0 {
+        return json!({ "ok": false, "error": "nothing_to_commit", "staged_stat": stat.trim() });
+    }
+    if has_changes != 1 {
+        return json!({ "ok": false, "error": "git_staged_diff_failed" });
+    }
+    let msg = format!(
+        "{}\n\nCo-Authored-By: {} <{}>\nAgent-Version: {}",
+        message,
+        AGENT_NAME,
+        AGENT_EMAIL,
+        env!("CARGO_PKG_VERSION")
+    );
     let (c2, out2, e2) = git(
         &format!("commit -m {} 2>&1", crate::android::sh_quote(&msg)),
         60_000,
     );
+    if c2 != 0 {
+        crate::android::audit("git.commit_push", &json!({ "ok": false, "pushed": false }));
+        return json!({
+            "ok": false,
+            "error": "git_commit_failed",
+            "staged_stat": stat.trim(),
+            "commit_output": out2.trim().chars().take(600).collect::<String>(),
+            "commit_error": e2.trim().chars().take(300).collect::<String>(),
+        });
+    }
     let mut push_res = Value::Null;
     if push {
         let (c3, out3, e3) = git("push origin HEAD 2>&1", 180_000);
@@ -141,6 +187,29 @@ pub fn commit_push(message: &str, paths: Option<Vec<String>>, confirm: bool, pus
         "head": head.trim(),
         "push": push_res,
     })
+}
+
+fn validate_paths(paths: Option<&[String]>) -> Result<Vec<String>, String> {
+    let paths = paths.ok_or_else(|| "explicit paths are required; staging the whole repository is disabled".to_string())?;
+    if paths.is_empty() {
+        return Err("at least one explicit path is required".to_string());
+    }
+    for path in paths {
+        if path.trim().is_empty() || path != path.trim() {
+            return Err("paths must be non-empty and have no surrounding whitespace".to_string());
+        }
+        if path.chars().any(char::is_control) || path.contains('\\') {
+            return Err("paths must be repository-relative Git paths without control characters".to_string());
+        }
+        let parsed = Path::new(path);
+        if parsed.is_absolute()
+            || parsed.components().any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
+            || parsed.components().all(|c| c == Component::CurDir)
+        {
+            return Err(format!("path must stay inside the repository: {}", path));
+        }
+    }
+    Ok(paths.to_vec())
 }
 
 /// Historial de commits (resumen).
@@ -180,5 +249,16 @@ mod tests {
     #[test]
     fn la_ruta_del_repo_es_absoluta() {
         assert!(DEVICE_REPO.starts_with('/'));
+    }
+
+    #[test]
+    fn paths_de_commit_son_explicitos_y_confinados_al_repo() {
+        for paths in [None, Some(vec![]), Some(vec!["../outside".to_string()]), Some(vec!["/tmp/file".to_string()]), Some(vec![".".to_string()])] {
+            assert!(validate_paths(paths.as_deref()).is_err(), "accepted: {:?}", paths);
+        }
+        assert_eq!(
+            validate_paths(Some(&["rust-core/src/lib.rs".to_string()])).unwrap(),
+            vec!["rust-core/src/lib.rs".to_string()]
+        );
     }
 }

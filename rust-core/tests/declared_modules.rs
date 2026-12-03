@@ -44,7 +44,15 @@ const GUARDADOS: &[(&str, &[&str])] = &[
             "RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER",
         ],
     ),
-    ("aegis", &["pub fn encrypt", "pub fn decrypt", "pub const C0", "pub const C1"]),
+    (
+        "aegis",
+        &[
+            "pub fn encrypt",
+            "pub fn decrypt",
+            "pub const C0",
+            "pub const C1",
+        ],
+    ),
     (
         "drive_client",
         &[
@@ -55,10 +63,20 @@ const GUARDADOS: &[(&str, &[&str])] = &[
     ),
     (
         "backup_formats",
-        &["pub fn read_tar", "pub fn read_zip", "pub fn scan_swift_backup"],
+        &[
+            "pub fn read_tar",
+            "pub fn read_zip",
+            "pub fn scan_swift_backup",
+        ],
     ),
-    ("recording_vault", &["pub fn scan_recordings", "pub fn vault_pack"]),
-    ("backup_vault", &["pub fn aes_round", "pub fn seal_dir_streaming"]),
+    (
+        "recording_vault",
+        &["pub fn scan_recordings", "pub fn vault_pack"],
+    ),
+    (
+        "backup_vault",
+        &["pub fn aes_round", "pub fn seal_dir_streaming"],
+    ),
     (
         "argon2",
         &[
@@ -69,10 +87,21 @@ const GUARDADOS: &[(&str, &[&str])] = &[
             "pub fn h0",
         ],
     ),
-    ("zstd", &["pub fn descomprimir", "pub fn comprimir", "pub fn disponible"]),
+    (
+        "zstd",
+        &[
+            "pub fn descomprimir",
+            "pub fn comprimir",
+            "pub fn disponible",
+        ],
+    ),
     (
         "swift_sba1",
-        &["pub fn leer_cabecera", "pub fn leer_tar_zstd", "pub fn es_sba1"],
+        &[
+            "pub fn leer_cabecera",
+            "pub fn leer_tar_zstd",
+            "pub fn es_sba1",
+        ],
     ),
 ];
 
@@ -119,7 +148,7 @@ fn cada_pub_mod_de_lib_rs_tiene_su_fichero() {
     );
 }
 
-/// MEDIDO el 2026-11-21: los arneses ya NO copian los módulos de la libreria
+/// MEASURED el 2026-11-21: los arneses ya NO copian los módulos de la libreria
 /// con `#[path] = "../src/x.rs"`.
 ///
 /// Por qué era un bug (no sólo estilo): dentro de un **arnés**,
@@ -150,7 +179,7 @@ fn los_arnes_usan_la_libreria_y_no_copian_modulos() {
             let txt = leer(&p);
             for linea in txt.lines() {
                 let l = linea.trim();
-                // MEDIDO el 2026-11-22: los comentarios que EXPLICAN el
+                // MEASURED el 2026-11-22: los comentarios que EXPLICAN el
                 // patrón antiguo mencionan `#[path = "../src/x.rs"]` => el
                 // guard los contaba como includes reales y fallaba solo
                 // (falso positivo).  Sólo cuentan las líneas de CÓDIGO.
@@ -163,7 +192,7 @@ fn los_arnes_usan_la_libreria_y_no_copian_modulos() {
                     if let Some(fin) = resto.find('"') {
                         let rel = &resto[..fin];
                         incluidos += 1;
-                        // MEDIDO (2026-11-25): el path ya trae la
+                        // MEASURED (2026-11-25): el path ya trae la
                         // extension (".rs"), y aqui se volvia a anadir
                         // => "src/x.rs.rs" => "NO EXISTE" para todos.
                         let rel = rel.strip_suffix(".rs").unwrap_or(rel);

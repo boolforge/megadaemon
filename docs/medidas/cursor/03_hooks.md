@@ -160,7 +160,7 @@ function Gmu(e,t=cYe){
 | Semántica de respuesta (allow/deny/ask + deny-first) | **COPIABLE tal cual** | Es la política más valuable: deny > ask > allow. |
 | Compat Claude Code (`VTt`/`FCa`) | **ADAPTABLE** | Requiere mantener un mapa de equivalencias; útil si MegaDaemon quiere Releer `~/.claude/settings.json`. |
 | Warnings al usuario | **ADAPTABLE** | El formato de warning es de UI; en un daemon hay que convertirlo a log estructurado. |
-| `type:"prompt"` (hook resuelto por LLM) | **NO MEDIDO (comportamiento server-side)** | El *prompt* se manda al backend; la semántica no está en el cliente. |
+| `type:"prompt"` (hook resuelto por LLM) | **NOT MEASURED (comportamiento server-side)** | El *prompt* se manda al backend; la semántica no está en el cliente. |
 
 **Destino en MegaDaemon**: `rust-core/src/protocol.rs` (tipos de evento + `HookSpec` + `HookResponse`) y
 `rust-core/src/tool_policy.rs` (orden de resolución deny>ask>allow).

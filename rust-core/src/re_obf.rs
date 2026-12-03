@@ -30,7 +30,7 @@
 //!   registros de `35c` en `unit2` con el primer argumento en el nibble bajo.
 //! * La tabla de opcodes del repo (`dex_decompile::opcode_info`) se ha
 //!   contrastado contra un APK real: `int-to-char` = `0x8e`, `aget-char` =
-//!   `0x49`, `aput-char` = `0x50` (MEDIDO, ver `re_obf` tests).
+//!   `0x49`, `aput-char` = `0x50` (MEASURED, ver `re_obf` tests).
 //! * El AES/ECB de la capa 5e se validó antes en Python contra los **tres**
 //!   vectores FIPS-197 (AES-128/192/256) y se porta aquí sin cambios de
 //!   algoritmo.
@@ -46,8 +46,8 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as Json};
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
 use crate::dex_decompile::{DexCode, DexFile};
@@ -342,9 +342,7 @@ impl<'a> Folder<'a> {
 fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16>, bool) {
     let m = ins.mnemonic.as_str();
     let dst = Some(as_reg(ins.a));
-    let geti = |r: i64| -> Option<i64> {
-        f.regs.get(&as_reg(r)).and_then(|v| v.as_int())
-    };
+    let geti = |r: i64| -> Option<i64> { f.regs.get(&as_reg(r)).and_then(|v| v.as_int()) };
     let getv = |r: i64| -> Option<Value> { f.regs.get(&as_reg(r)).cloned() };
 
     // --- constantes ---------------------------------------------------- //
@@ -397,31 +395,23 @@ fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16
     // --- unarios ------------------------------------------------------- //
     match m {
         "neg-int" => {
-            return (geti(ins.b).map(|b| Value::Int(wrap32(b.wrapping_neg()))), dst, false);
+            return (
+                geti(ins.b).map(|b| Value::Int(wrap32(b.wrapping_neg()))),
+                dst,
+                false,
+            );
         }
         "not-int" => {
             return (geti(ins.b).map(|b| Value::Int(wrap32(!b))), dst, false);
         }
         "int-to-byte" => {
-            return (
-                geti(ins.b).map(|b| Value::Int(b as i8 as i64)),
-                dst,
-                false,
-            );
+            return (geti(ins.b).map(|b| Value::Int(b as i8 as i64)), dst, false);
         }
         "int-to-char" => {
-            return (
-                geti(ins.b).map(|b| Value::Int(b as u16 as i64)),
-                dst,
-                false,
-            );
+            return (geti(ins.b).map(|b| Value::Int(b as u16 as i64)), dst, false);
         }
         "int-to-short" => {
-            return (
-                geti(ins.b).map(|b| Value::Int(b as i16 as i64)),
-                dst,
-                false,
-            );
+            return (geti(ins.b).map(|b| Value::Int(b as i16 as i64)), dst, false);
         }
         "array-length" => {
             let len = match getv(ins.b) {
@@ -524,7 +514,7 @@ fn array_get(arr: &Value, idx: i64, mnemonic: &str) -> Option<Value> {
 }
 
 /// Escribe un elemento en un arreglo Dalvik (in place sobre el valor).
-fn array_set(arr: &mut Value, idx: i64, value: Value, mnemonic: &str) -> bool {
+fn array_set(arr: &mut Value, idx: i64, value: Value, _mnemonic: &str) -> bool {
     if idx < 0 {
         return false;
     }
@@ -800,7 +790,8 @@ fn aes_inv_shift_rows(s: &mut [u8; 16]) {
 fn aes_inv_mix_columns(s: &mut [u8; 16]) {
     for c in 0..4usize {
         let a = [s[4 * c], s[4 * c + 1], s[4 * c + 2], s[4 * c + 3]];
-        s[4 * c] = gf_mul(0x0e, a[0]) ^ gf_mul(0x0b, a[1]) ^ gf_mul(0x0d, a[2]) ^ gf_mul(0x09, a[3]);
+        s[4 * c] =
+            gf_mul(0x0e, a[0]) ^ gf_mul(0x0b, a[1]) ^ gf_mul(0x0d, a[2]) ^ gf_mul(0x09, a[3]);
         s[4 * c + 1] =
             gf_mul(0x09, a[0]) ^ gf_mul(0x0e, a[1]) ^ gf_mul(0x0b, a[2]) ^ gf_mul(0x0d, a[3]);
         s[4 * c + 2] =
@@ -988,7 +979,10 @@ pub fn aes_fallback(blob: &[u8]) -> Option<(String, String)> {
             let Ok(texto) = String::from_utf8(sin_relleno.to_vec()) else {
                 continue;
             };
-            if texto.chars().any(|c| c.is_control() && c != '\n' && c != '\t' && c != '\r') {
+            if texto
+                .chars()
+                .any(|c| c.is_control() && c != '\n' && c != '\t' && c != '\r')
+            {
                 continue;
             }
             return Some((
@@ -1041,7 +1035,11 @@ pub struct Stub {
 pub fn find_decrypt_stubs(dex: &DexFile) -> Vec<Stub> {
     let mut out: Vec<Stub> = Vec::new();
     for class in &dex.classes {
-        for em in class.direct_methods.iter().chain(class.virtual_methods.iter()) {
+        for em in class
+            .direct_methods
+            .iter()
+            .chain(class.virtual_methods.iter())
+        {
             let Some(code) = em.code.as_ref() else {
                 continue;
             };
@@ -1086,8 +1084,10 @@ pub fn find_decrypt_stubs(dex: &DexFile) -> Vec<Stub> {
                 if ins.mnemonic.starts_with("invoke-") {
                     if let Some(callee) = dex.methods.get(ins.ref_index as usize) {
                         match callee.class_name.as_str() {
-                            "Ljavax/crypto/Cipher;" | "Ljavax/crypto/spec/SecretKeySpec;"
-                            | "Ljavax/crypto/KeyGenerator;" | "Ljava/security/MessageDigest;"
+                            "Ljavax/crypto/Cipher;"
+                            | "Ljavax/crypto/spec/SecretKeySpec;"
+                            | "Ljavax/crypto/KeyGenerator;"
+                            | "Ljava/security/MessageDigest;"
                             | "Ljavax/crypto/Mac;" => uses_crypto = true,
                             "Landroid/util/Base64;" | "Ljava/util/Base64;" => uses_base64 = true,
                             "Ljava/lang/String;" if callee.name == "<init>" => {
@@ -1184,11 +1184,7 @@ pub struct CallSite {
 /// **Coste**: construye el índice de invocaciones completo (una pasada por
 /// todos los métodos). Para muchos stubs, usa [`build_call_index`] una sola
 /// vez y [`call_sites_for`].
-pub fn find_call_sites(
-    dexes: &[(&str, &DexFile)],
-    class: &str,
-    method: &str,
-) -> Vec<CallSite> {
+pub fn find_call_sites(dexes: &[(&str, &DexFile)], class: &str, method: &str) -> Vec<CallSite> {
     let index = build_call_index(dexes);
     call_sites_for(&index, dexes, class, method)
 }
@@ -1249,17 +1245,20 @@ pub fn build_call_index(dexes: &[(&str, &DexFile)]) -> CallIndex {
                             }
                         }
                     }
-                    index.entry((dex_idx, ins.ref_index)).or_default().push(CallSite {
-                        dex: dex_name.to_string(),
-                        caller_class: cls.class_name.clone(),
-                        caller_method: caller.name.clone(),
-                        offset: ins.offset,
-                        callee_class: callee.class_name.clone(),
-                        callee_method: callee.name.clone(),
-                        argument,
-                        argument_register: arg_reg,
-                        argument_offset,
-                    });
+                    index
+                        .entry((dex_idx, ins.ref_index))
+                        .or_default()
+                        .push(CallSite {
+                            dex: dex_name.to_string(),
+                            caller_class: cls.class_name.clone(),
+                            caller_method: caller.name.clone(),
+                            offset: ins.offset,
+                            callee_class: callee.class_name.clone(),
+                            callee_method: callee.name.clone(),
+                            argument,
+                            argument_register: arg_reg,
+                            argument_offset,
+                        });
                 }
             }
         }
@@ -1492,7 +1491,7 @@ impl<'a> Interpreter<'a> {
     ///
     /// **Multi-DEX**: el índice de método es local a cada DEX, pero una
     /// referencia *sí* puede apuntar a un método implementado en otro DEX
-    /// (así seMEDIDO en el APK de Jazztel: `Lpx;->D` se referencia en
+    /// (así se ve MEASURED en el APK de Jazztel: `Lpx;->D` se referencia en
     /// `classes.dex` y se implementa en `classes4.dex`). Por eso, si el
     /// índice no resuelve, se busca por `(clase, nombre)` en todos los DEX.
     fn locate(&self, dex_idx: usize, method_idx: u32) -> Option<MethodInfo> {
@@ -1549,7 +1548,9 @@ impl<'a> Interpreter<'a> {
                 return Some(MethodInfo {
                     dex_idx,
                     class_name: cls.class_name.clone(),
-                    name: m.map(|m| m.name.clone()).unwrap_or_else(|| name.to_string()),
+                    name: m
+                        .map(|m| m.name.clone())
+                        .unwrap_or_else(|| name.to_string()),
                     proto: m.map(|m| m.proto.clone()).unwrap_or_default(),
                     is_static: em.access_flags & 0x8 != 0,
                     params: proto.map(|p| p.parameters.clone()).unwrap_or_default(),
@@ -1604,12 +1605,7 @@ impl<'a> Interpreter<'a> {
     }
 
     /// Ejecuta un método con argumentos.
-    pub fn call(
-        &mut self,
-        class: &str,
-        method: &str,
-        args: &[Value],
-    ) -> Result<Value, ExecError> {
+    pub fn call(&mut self, class: &str, method: &str, args: &[Value]) -> Result<Value, ExecError> {
         let info = self
             .find_method(class, method)
             .ok_or_else(|| ExecError::new(class, method, 0, "método no encontrado"))?;
@@ -1697,7 +1693,10 @@ impl<'a> Interpreter<'a> {
                         &info.class_name,
                         &info.name,
                         ins.offset,
-                        format!("código muerto: 0x{:x} no puede alcanzar un return", ins.offset),
+                        format!(
+                            "código muerto: 0x{:x} no puede alcanzar un return",
+                            ins.offset
+                        ),
                     ));
                     break;
                 }
@@ -1718,7 +1717,9 @@ impl<'a> Interpreter<'a> {
                         .collect();
                     self.trace_log.push(format!(
                         "0x{:04x} {:<16} regs=[{}]",
-                        ins.offset, ins.mnemonic, regs.join(", ")
+                        ins.offset,
+                        ins.mnemonic,
+                        regs.join(", ")
                     ));
                 }
                 match self.step(info, &decoded, &con_return, ins, &mut fr) {
@@ -1729,7 +1730,8 @@ impl<'a> Interpreter<'a> {
                             if self.trace_log.len() >= 200 {
                                 self.trace_log.remove(0);
                             }
-                            self.trace_log.push(format!("RETURN en 0x{:04x} = {:?}", ins.offset, v));
+                            self.trace_log
+                                .push(format!("RETURN en 0x{:04x} = {:?}", ins.offset, v));
                         }
                         results.push(v);
                         if self.stop_on_first_result {
@@ -2086,7 +2088,7 @@ impl<'a> Interpreter<'a> {
                     let v = result?;
                     fr.pending = v.clone();
                     // Un **constructor** deja su resultado en el receptor:
-                    // en Dalvik no hace falta `move-result` (MEDIDO en
+                    // en Dalvik no hace falta `move-result` (MEASURED en
                     // Jazztel: `new-instance v8, String;` +
                     // `invoke-direct {v8, v0}, String;-><init>([C)` +
                     // `return-object v8`).
@@ -2108,7 +2110,9 @@ impl<'a> Interpreter<'a> {
             }
             0x7b..=0x8f => {
                 let v = match op {
-                    0x7b => rd(fr, as_reg(ins.b)).as_int().map(|x| wrap32(x.wrapping_neg())),
+                    0x7b => rd(fr, as_reg(ins.b))
+                        .as_int()
+                        .map(|x| wrap32(x.wrapping_neg())),
                     0x7c => rd(fr, as_reg(ins.b)).as_int().map(|x| wrap32(!x)),
                     0x8d => rd(fr, as_reg(ins.b)).as_int().map(|x| x as i8 as i64),
                     0x8e => rd(fr, as_reg(ins.b)).as_int().map(|x| x as u16 as i64),
@@ -2166,7 +2170,7 @@ impl<'a> Interpreter<'a> {
         decoded: &[DecodedInsn],
         con_return: &BTreeSet<u32>,
         ins: &DecodedInsn,
-        fr: &mut Frame,
+        _fr: &mut Frame,
         a: Option<i64>,
         b: Option<i64>,
         next: usize,
@@ -2212,7 +2216,7 @@ impl<'a> Interpreter<'a> {
                 // gusto.  Un camino que **no puede alcanzar ningún return**
                 // es código muerto del ofuscador (bloque opaco) y se
                 // descarta; si sólo uno de los dos es viable, ése es el
-                // bueno.  MEDIDO en Jazztel: en `0x26` la caída es el
+                // bueno.  MEASURED en Jazztel: en `0x26` la caída es el
                 // bloque muerto `0x28..0xa1` y el salto hacia atrás (`0x0f`)
                 // es el bucle real.
                 let caida_viva = con_return.contains(&(next as u32));
@@ -2333,10 +2337,11 @@ impl<'a> Interpreter<'a> {
                     _ => 0,
                 })),
                 "charAt" => Ok(match (&recv, p(0).as_int()) {
-                    (Value::Str(t), Some(i)) => {
-                        t.chars().nth(i as usize).map(|c| Value::Int(c as u32 as i64))
-                            .unwrap_or(Value::Unknown)
-                    }
+                    (Value::Str(t), Some(i)) => t
+                        .chars()
+                        .nth(i as usize)
+                        .map(|c| Value::Int(c as u32 as i64))
+                        .unwrap_or(Value::Unknown),
                     _ => Value::Unknown,
                 }),
                 "substring" => Ok(match (&recv, p(0).as_int()) {
@@ -2346,12 +2351,19 @@ impl<'a> Interpreter<'a> {
                             Some(e) => e.max(0) as usize,
                             None => t.chars().count(),
                         };
-                        Value::Str(t.chars().skip(start).take(end.saturating_sub(start)).collect())
+                        Value::Str(
+                            t.chars()
+                                .skip(start)
+                                .take(end.saturating_sub(start))
+                                .collect(),
+                        )
                     }
                     _ => Value::Unknown,
                 }),
                 "toCharArray" => Ok(match &recv {
-                    Value::Str(t) => Value::Chars(Rc::new(RefCell::new(t.chars().map(|c| c as u32 as u16).collect()))),
+                    Value::Str(t) => Value::Chars(Rc::new(RefCell::new(
+                        t.chars().map(|c| c as u32 as u16).collect(),
+                    ))),
                     _ => Value::Unknown,
                 }),
                 "getBytes" => Ok(match &recv {
@@ -2478,7 +2490,13 @@ impl<'a> Interpreter<'a> {
 fn value_to_string(v: &Value) -> Value {
     match v {
         Value::Str(s) => Value::Str(s.clone()),
-        Value::Chars(c) => Value::Str(c.borrow().iter().map(|x| *x as u32).filter_map(char::from_u32).collect()),
+        Value::Chars(c) => Value::Str(
+            c.borrow()
+                .iter()
+                .map(|x| *x as u32)
+                .filter_map(char::from_u32)
+                .collect(),
+        ),
         Value::Bytes(b) => Value::Str(String::from_utf8_lossy(&b.borrow()).to_string()),
         other => Value::Str(other.to_text()),
     }
@@ -2569,14 +2587,12 @@ fn returns_alcanzables(decoded: &[DecodedInsn]) -> BTreeSet<u32> {
         if !m.starts_with("goto") && !m.starts_with("throw") {
             // El fall-through salta los payloads (datos de switch): la
             // siguiente instrucción *real* es la que sigue.
-            let siguiente = decoded
-                .get(i + 1..)
-                .and_then(|rest| {
-                    rest.iter()
-                        .enumerate()
-                        .find(|(_, d)| !d.is_payload)
-                        .map(|(k, d)| d.offset)
-                });
+            let siguiente = decoded.get(i + 1..).and_then(|rest| {
+                rest.iter()
+                    .enumerate()
+                    .find(|(_, d)| !d.is_payload)
+                    .map(|(_k, d)| d.offset)
+            });
             if let Some(off) = siguiente {
                 pred.entry(off).or_default().push(ins.offset);
             }
@@ -3415,10 +3431,7 @@ mod unit {
 
     /// `new-array vA, vB, [T]` (formato 22c).
     fn new_array(a: u16, b: u16, type_idx: u16) -> [u16; 2] {
-        [
-            0x23 | ((a & 0xf) << 8) | ((b & 0xf) << 12),
-            type_idx,
-        ]
+        [0x23 | ((a & 0xf) << 8) | ((b & 0xf) << 12), type_idx]
     }
 
     /// `aput-char vA, vB, vC` (formato 23x).
@@ -3559,10 +3572,7 @@ mod unit {
 
     #[test]
     fn base64_decodifica() {
-        assert_eq!(
-            base64_decode("aGVsbG8=").unwrap(),
-            b"hello".to_vec()
-        );
+        assert_eq!(base64_decode("aGVsbG8=").unwrap(), b"hello".to_vec());
         assert!(base64_decode("no-es-base64!").is_none());
     }
 
@@ -3609,7 +3619,7 @@ mod unit {
         // v0 = 3; v1 = 1; v0 -= v1; if-nez v0 -> -1 (vuelve al cuerpo);
         // return v0.
         //
-        // MEDIDO: el destino de un salto es el offset de la rama más el
+        // MEASURED: el destino de un salto es el offset de la rama más el
         // delta (como en Dalvik), y en este banco cada instrucción ocupa una
         // palabra.  El cuerpo del bucle es la palabra 2 (el `v0 -= v1`),
         // así que el delta es -1; con -3 se volvería al inicio (al `v0 = 3`)

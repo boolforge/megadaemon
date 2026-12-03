@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Selecciona el subconjunto de funciones de Codex que se decompila con Ghidra.
 
-MEDIDO 2026-11-27: el binario `codex-app-server` stripped tiene 356.133
+MEASURED 2026-11-27: el binario `codex-app-server` stripped tiene 356.133
 funciones; con los simbolos del `.debug` se recuperan todas con su nombre real.
 Decompilar 356 k funciones no cabe en el limite de RAM del cgroup
 (`memory.limit_in_bytes=3087007744`), asi que aqui se elige un subconjunto
@@ -38,7 +38,7 @@ REGLAS = [
 
 MIN_BYTES = 16
 MAX_FUNCS = int(sys.argv[3]) if len(sys.argv) > 3 else 400
-# Tope de tamano: MEDIDO 2026-11-27, el decompilador de Ghidra tarda ~1 min en
+# Tope de tamano: MEASURED 2026-11-27, el decompilador de Ghidra tarda ~1 min en
 # una funcion de 30 KB (Rust genera funciones enormes) => para una tanda util
 # se acota el cuerpo. Las funciones grandes se pueden pedir aparte.
 MAX_BYTES = int(sys.argv[4]) if len(sys.argv) > 4 else 4096

@@ -28,8 +28,8 @@
 //! * `keyLength` = **32**
 //! * `encryptionMethodId` = **4** (AEGIS-256)
 
-use megadaemon_core::swift_container as sc;
 use megadaemon_core::swift_archive;
+use megadaemon_core::swift_container as sc;
 use std::path::PathBuf;
 
 fn fixture() -> PathBuf {
@@ -99,12 +99,12 @@ fn el_contenedor_real_tiene_sae1_sai1_y_saf1() {
     // del contenedor real, cuyo payload declarado son 11.264 B: la seccion
     // SAI1 (los metadatos) queda fuera de la muestra.  Sin ella el
     // contenedor no se puede abrir y el test no puede afirmar nada.
-    // MEDIDO (2026-11-23): el test fallaba en el CI con "una entrada: []".
+    // MEASURED (2026-11-23): el test fallaba en el CI con "una entrada: []".
     // El contenedor completo vive en la carpeta PRIVADA de Drive del
     // usuario (no en el repo publico) => aqui el test se salta.
     let cont = sc::abrir(&b).expect("debe abrir");
     if cont.entradas.is_empty() {
-        // MEDIDO (2026-11-23, CI): el fixture commiteado es una MUESTRA de
+        // MEASURED (2026-11-23, CI): el fixture commiteado es una MUESTRA de
         // 944 B (cabecera + SAE1 + SAI1 + SAF1).  El PAYLOAD cifrado (11.264
         // B) NO esta: sin el, el contenedor no puede listar entradas y el
         // test fallaba con "una entrada: []".  El contenedor COMPLETO vive en
@@ -150,14 +150,19 @@ fn el_contenedor_sba1_no_se_descifra_a_ciegas() {
     assert!(!r.ok);
     assert!(!r.pasos.is_empty());
     let kc = r.pasos.iter().find(|p| p.paso == "key_check").unwrap();
-    assert!(!kc.ok, "el key-check NO puede pasar con una passphrase falsa");
+    assert!(
+        !kc.ok,
+        "el key-check NO puede pasar con una passphrase falsa"
+    );
     assert!(
         kc.detalle.contains("passphrase") || kc.detalle.contains("candidatos"),
         "el motivo debe ser explícito: {}",
         kc.detalle
     );
     // Los metadatos en claro se leen **igual** (no dependen de la clave).
-    let m = r.metadatos.expect("los metadatos en claro no dependen de la clave");
+    let m = r
+        .metadatos
+        .expect("los metadatos en claro no dependen de la clave");
     assert_eq!(m["encrypted"], true);
 }
 

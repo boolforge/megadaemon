@@ -80,7 +80,7 @@ fn opt(args: &[String], name: &str) -> Option<String> {
 
 /// Lee un flag (presente = true).
 fn flag(args: &[String], name: &str) -> bool {
-    // MEDIDO 2026-11-22: comparaba `&String` con `String` (E0277).
+    // MEASURED 2026-11-22: comparaba `&String` con `String` (E0277).
     let flag = format!("--{name}");
     args.iter().any(|a| a == &flag)
 }
@@ -134,19 +134,29 @@ fn cmd_scan(args: &[String]) -> Result<(), String> {
         ..ScanOptions::default()
     };
     if let Some(b) = opt(args, "batch") {
-        opts.batch_size = b.parse().map_err(|_| "--batch no es un número".to_string())?;
+        opts.batch_size = b
+            .parse()
+            .map_err(|_| "--batch no es un número".to_string())?;
     }
     if let Some(p) = opt(args, "pause") {
-        opts.pause_ms = p.parse().map_err(|_| "--pause no es un número".to_string())?;
+        opts.pause_ms = p
+            .parse()
+            .map_err(|_| "--pause no es un número".to_string())?;
     }
     if let Some(n) = opt(args, "nice") {
-        opts.nice = n.parse().map_err(|_| "--nice no es un número".to_string())?;
+        opts.nice = n
+            .parse()
+            .map_err(|_| "--nice no es un número".to_string())?;
     }
     if let Some(d) = opt(args, "max-depth") {
-        opts.max_depth = d.parse().map_err(|_| "--max-depth no es un número".to_string())?;
+        opts.max_depth = d
+            .parse()
+            .map_err(|_| "--max-depth no es un número".to_string())?;
     }
     if let Some(h) = opt(args, "hash-max") {
-        opts.hash_max_bytes = h.parse().map_err(|_| "--hash-max no es un número".to_string())?;
+        opts.hash_max_bytes = h
+            .parse()
+            .map_err(|_| "--hash-max no es un número".to_string())?;
     }
     opts.progress = !flag(args, "no-progress");
 
@@ -188,8 +198,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         .first()
         .cloned()
         .ok_or("hace falta el perfil (P0..P5)")?;
-    let level = Level::parse(&profile)
-        .ok_or_else(|| format!("perfil desconocido: '{profile}'"))?;
+    let level = Level::parse(&profile).ok_or_else(|| format!("perfil desconocido: '{profile}'"))?;
     let out_dir = PathBuf::from(
         opt(args, "out").unwrap_or_else(|| "/data/local/tmp/megadaemon/inventory".to_string()),
     );
@@ -207,10 +216,14 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         ..ScanOptions::default()
     };
     if let Some(b) = opt(args, "batch") {
-        sopts.batch_size = b.parse().map_err(|_| "--batch no es un número".to_string())?;
+        sopts.batch_size = b
+            .parse()
+            .map_err(|_| "--batch no es un número".to_string())?;
     }
     if let Some(p) = opt(args, "pause") {
-        sopts.pause_ms = p.parse().map_err(|_| "--pause no es un número".to_string())?;
+        sopts.pause_ms = p
+            .parse()
+            .map_err(|_| "--pause no es un número".to_string())?;
     }
     sopts.progress = !flag(args, "no-progress");
     let dev = RealDevice::new();
@@ -255,14 +268,19 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
 
 /// Comando `verify`.
 fn cmd_verify(args: &[String]) -> Result<(), String> {
-    let target = args.first().cloned().ok_or("hace falta el manifiesto o contenedor")?;
+    let target = args
+        .first()
+        .cloned()
+        .ok_or("hace falta el manifiesto o contenedor")?;
     let key_path = opt(args, "key").ok_or("hace falta --key (fichero 0600 con las claves)")?;
     let keys = KeyMaterial::read_secure(&PathBuf::from(&key_path))?;
 
     let p = PathBuf::from(&target);
     // Si es un manifiesto suelto, se busca el contenedor al lado.
     let container = if p.exists() && p.is_file() && target.ends_with(".json") {
-        let stem = target.trim_end_matches(".manifest.json").trim_end_matches(".json");
+        let stem = target
+            .trim_end_matches(".manifest.json")
+            .trim_end_matches(".json");
         let cand = PathBuf::from(format!("{stem}.mdbinv"));
         if cand.exists() {
             cand
@@ -300,8 +318,7 @@ fn cmd_restore(args: &[String]) -> Result<(), String> {
         .first()
         .cloned()
         .ok_or("hace falta el perfil (P0..P5)")?;
-    let level = Level::parse(&profile)
-        .ok_or_else(|| format!("perfil desconocido: '{profile}'"))?;
+    let level = Level::parse(&profile).ok_or_else(|| format!("perfil desconocido: '{profile}'"))?;
     let key_path = opt(args, "key").ok_or("hace falta --key (fichero 0600 con las claves)")?;
     let keys = KeyMaterial::read_secure(&PathBuf::from(&key_path))?;
     let container = PathBuf::from(opt(args, "container").unwrap_or_else(|| {
@@ -311,8 +328,7 @@ fn cmd_restore(args: &[String]) -> Result<(), String> {
         )
     }));
     let dest = PathBuf::from(
-        opt(args, "dest")
-            .unwrap_or_else(|| "/data/local/tmp/megadaemon/restore".to_string()),
+        opt(args, "dest").unwrap_or_else(|| "/data/local/tmp/megadaemon/restore".to_string()),
     );
 
     let mut selection = RestoreSelection {
@@ -385,7 +401,10 @@ fn cmd_consolidate(args: &[String]) -> Result<(), String> {
             serde_json::to_string_pretty(&rep).map_err(|e| e.to_string())?
         );
     } else {
-        println!("CONSOLIDACIÓN  ({} paquetes, {} clasificados)", rep.packages_analyzed, rep.packages_classified);
+        println!(
+            "CONSOLIDACIÓN  ({} paquetes, {} clasificados)",
+            rep.packages_analyzed, rep.packages_classified
+        );
         println!("------------------------------------------------------------------");
         for f in &rep.families {
             println!(
@@ -405,12 +424,18 @@ fn cmd_consolidate(args: &[String]) -> Result<(), String> {
         println!("------------------------------------------------------------------");
         println!("  primer corte (propuesta, NO se ejecuta):");
         for it in rep.first_cut.iter().take(40) {
-            println!("    - {}  ({} bytes)  {}", it.package, it.data_bytes, it.action);
+            println!(
+                "    - {}  ({} bytes)  {}",
+                it.package, it.data_bytes, it.action
+            );
         }
         if rep.first_cut.len() > 40 {
             println!("    ... y {} más", rep.first_cut.len() - 40);
         }
-        println!("  apps del sistema sin datos privados: {}", rep.system_without_data.len());
+        println!(
+            "  apps del sistema sin datos privados: {}",
+            rep.system_without_data.len()
+        );
         println!();
         println!("  LÍMITE: las apps comerciales con licencia y las de cracking/DRM se AUDITAN,");
         println!("  no se sustituyen ni se parchean. Aquí la línea es análisis y auditoría.");

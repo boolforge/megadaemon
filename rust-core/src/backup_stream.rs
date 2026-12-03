@@ -263,7 +263,10 @@ impl Progress {
     pub fn line(&self) -> String {
         let s = self.snapshot();
         let pct = if s.total_bytes > 0 {
-            format!("{:.1}%", (s.bytes_uploaded as f64 * 100.0) / s.total_bytes as f64)
+            format!(
+                "{:.1}%",
+                (s.bytes_uploaded as f64 * 100.0) / s.total_bytes as f64
+            )
         } else {
             "-".to_string()
         };
@@ -401,7 +404,7 @@ impl Pipeline {
     /// Igual que [`Pipeline::new`], pero con la **granularidad** exigida
     /// parametrizable.
     ///
-    /// MEDIDO (2026-11-25): la granularidad de 256 KiB es una EXIGENCIA DE
+    /// MEASURED (2026-11-25): la granularidad de 256 KiB es una EXIGENCIA DE
     /// DRIVE, no del pipeline: un `FileSink` (local, para pruebas) no la
     /// necesita.  Antes estaba fija ⇒ el test del hash del trozo no podía
     /// usar trozos de 4 bytes y quedaba rojo.
@@ -592,7 +595,7 @@ impl Pipeline {
         let mut ids = Vec::new();
         let mut names = Vec::new();
         let mut chunks = 0u64;
-        for (i, (_c, _ini, n)) in self.plan.iter().enumerate() {
+        for (i, (_c, _ini, _n)) in self.plan.iter().enumerate() {
             let s = self.sink.close_stream(i)?;
             chunks += s.chunks;
             ids.push(s.file_id);
@@ -616,7 +619,12 @@ impl Pipeline {
 /// El último trozo del flujo puede ser más corto que los demás, así que el
 /// tramo se calcula con los **extremos reales** (del primer trozo al final
 /// del último), nunca con una multiplicación ciega.
-pub fn stream_bytes(total: u64, chunk_bytes: u64, first_chunk: u64, n_chunks_in_stream: u64) -> u64 {
+pub fn stream_bytes(
+    total: u64,
+    chunk_bytes: u64,
+    first_chunk: u64,
+    n_chunks_in_stream: u64,
+) -> u64 {
     if n_chunks_in_stream == 0 {
         return 0;
     }
@@ -702,7 +710,7 @@ pub struct FileSink {
     prefix: String,
     streams: Mutex<BTreeMap<usize, FileStreamState>>,
     hasher: Mutex<Sha256>,
-    /// Totales REALES de lo subido (MEDIDO 2026-11-25): `close_stream`
+    /// Totales REALES de lo subido (MEASURED 2026-11-25): `close_stream`
     /// borra el tramo del mapa, así que hay que acumularlo ahí.
     totales: Mutex<Totales>,
 }
@@ -740,7 +748,8 @@ impl FileSink {
 impl ChunkSink for FileSink {
     fn open_stream(&self, stream: usize, _total: u64) -> SinkResult {
         let path = self.dir.join(format!("{}.part{:02}", self.prefix, stream));
-        let file = std::fs::File::create(&path).map_err(|e| format!("crear {}: {e}", path.display()))?;
+        let file =
+            std::fs::File::create(&path).map_err(|e| format!("crear {}: {e}", path.display()))?;
         let mut st = self.streams.lock().map_err(|_| "estado envenenado")?;
         st.insert(
             stream,
@@ -774,7 +783,7 @@ impl ChunkSink for FileSink {
         let s = st
             .remove(&stream)
             .ok_or_else(|| format!("el tramo {stream} no está abierto"))?;
-        // MEDIDO (2026-11-25): al cerrar el tramo seBORRA del mapa ⇒
+        // MEASURED (2026-11-25): al cerrar el tramo seBORRA del mapa ⇒
         // `finish()` ya no lo encuentra y reportaba 0 bytes.  Ahora el
         // total se acumula aquí, que es donde se conoce lo escrito.
         {
@@ -798,7 +807,7 @@ impl ChunkSink for FileSink {
 
     fn finish(&self) -> Result<UploadSummary, String> {
         let h = self.hasher.lock().map_err(|_| "hash envenenado")?;
-        // MEDIDO (2026-11-25): aquí devolvía `bytes: 0` y `chunks: 0`
+        // MEASURED (2026-11-25): aquí devolvía `bytes: 0` y `chunks: 0`
         // FIJOS ⇒ cualquier subida local (el `FileSink` de pruebas y de los
         // respaldos a disco) reportaba 0 bytes y 0 trozos, aunque hubiera
         // escrito los datos.  Ahora se cuenta lo REAL de cada tramo.
@@ -979,7 +988,7 @@ impl DriveSink {
         if let Some(sess) = saved {
             if let Some(off) = resume_offset(&sess, total, self.state_dir.as_deref()) {
                 if off > 0 {
-                    let mut st = self.state.lock().map_err(|_| "estado envenenado")?;
+                    let st = self.state.lock().map_err(|_| "estado envenenado")?;
                     let done = st.uploaded.get(&stream).cloned().unwrap_or_default();
                     return Ok((sess, off, done));
                 }
@@ -1049,7 +1058,10 @@ impl DriveSink {
         let body = resp.into_body().read_to_vec().unwrap_or_default();
         if status == 401 {
             google_auth::invalidate();
-            return Err(format!("token de Google caducado en el trozo {}", chunk.index));
+            return Err(format!(
+                "token de Google caducado en el trozo {}",
+                chunk.index
+            ));
         }
         if status != 200 && status != 201 && status != 308 {
             let txt: String = String::from_utf8_lossy(&body).chars().take(200).collect();
@@ -1208,14 +1220,21 @@ pub fn parse_range_end(range: &str) -> Option<u64> {
 }
 
 /// Busca el id de un fichero por nombre (respaldo si la API no lo devolvió).
-fn find_by_name(name: &str, target: &DriveTarget, state_dir: Option<&str>) -> Result<String, String> {
+fn find_by_name(
+    name: &str,
+    target: &DriveTarget,
+    state_dir: Option<&str>,
+) -> Result<String, String> {
     let mut url = format!(
         "{}?supportsAllDrives=true&fields=files(id,name,size)&q=name%20%3D%20%27{}%27%20and%20trashed%20%3D%20false",
         crate::drive_client::DRIVE_API,
         name.replace(' ', "%20").replace('\'', "%27")
     );
     if !target.folder_id.is_empty() {
-        url.push_str(&format!("&q%20%3D%20%27%27%20in%20parents%20%3D%20%27{}%27", target.folder_id));
+        url.push_str(&format!(
+            "&q%20%3D%20%27%27%20in%20parents%20%3D%20%27{}%27",
+            target.folder_id
+        ));
     }
     let (ak, av) = google_auth::auth_header(state_dir)?;
     let resp = DriveSink::agent()
@@ -1312,10 +1331,10 @@ mod tests {
         let d = std::env::temp_dir().join(format!("md-stream-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let sink = Arc::new(FileSink::new(&d, "z").unwrap());
-        // MEDIDO (2026-11-25): el test usaba un tamaño de trozo de 4 bytes
+        // MEASURED (2026-11-25): el test usaba un tamaño de trozo de 4 bytes
         // y el pipeline lo RECHAZA con error: Drive exige múltiplos de
         // 256 KiB (DRIVE_GRANULARITY).  El test estaba mal, el código bien.
-        // MEDIDO (2026-11-25): este test estaba mal en TRES cosas (el
+        // MEASURED (2026-11-25): este test estaba mal en TRES cosas (el
         // codigo estaba bien):
         //   * el tamano de trozo era 4 bytes y el pipeline lo RECHAZA
         //     (Drive exige multiplos de 256 KiB),
@@ -1326,16 +1345,8 @@ mod tests {
         // Ahora: 3 trozos de 4 bytes con un total de 12 y un tamano de
         // trozo de 256 KiB (que es lo que exige Drive).
         // Un `FileSink` es LOCAL: no le aplica la granularidad de Drive.
-        let mut p = Pipeline::new_con_granularidad(
-            sink,
-            "z",
-            10,
-            4,
-            1,
-            BTreeMap::new(),
-            1,
-        )
-        .unwrap();
+        let mut p =
+            Pipeline::new_con_granularidad(sink, "z", 10, 4, 1, BTreeMap::new(), 1).unwrap();
         p.push(b"abcd".to_vec()).unwrap();
         p.push(b"efgh".to_vec()).unwrap();
         p.push(b"ij".to_vec()).unwrap();

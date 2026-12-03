@@ -71,36 +71,276 @@ struct Magic {
 }
 
 const MAGIC_TABLE: &[Magic] = &[
-    Magic { name: "ZIP/APK/JAR", kind: "archive", mime: "application/zip", bytes: b"PK\x03\x04", at: 0, tail: b"", confidence: 95 },
-    Magic { name: "ZIP/APK/JAR (empty)", kind: "archive", mime: "application/zip", bytes: b"PK\x05\x06", at: 0, tail: b"", confidence: 95 },
-    Magic { name: "DEX", kind: "executable", mime: "application/octet-stream", bytes: b"dex\n", at: 0, tail: b"", confidence: 90 },
-    Magic { name: "ODEX/VDEX", kind: "executable", mime: "application/octet-stream", bytes: b"dey\n", at: 0, tail: b"", confidence: 80 },
-    Magic { name: "ELF", kind: "executable", mime: "application/x-executable", bytes: b"\x7fELF", at: 0, tail: b"", confidence: 99 },
-    Magic { name: "PE/MZ (Windows)", kind: "executable", mime: "application/x-dosexec", bytes: b"MZ", at: 0, tail: b"", confidence: 70 },
-    Magic { name: "Mach-O 64", kind: "executable", mime: "application/x-mach-binary", bytes: b"\xcf\xfa\xed\xfe", at: 0, tail: b"", confidence: 99 },
-    Magic { name: "Mach-O 32", kind: "executable", mime: "application/x-mach-binary", bytes: b"\xce\xfa\xed\xfe", at: 0, tail: b"", confidence: 99 },
-    Magic { name: "Java class", kind: "executable", mime: "application/java-vm", bytes: b"\xca\xfe\xba\xbe", at: 0, tail: b"", confidence: 90 },
-    Magic { name: "SQLite 3", kind: "data", mime: "application/vnd.sqlite3", bytes: b"SQLite format 3\x00", at: 0, tail: b"", confidence: 99 },
-    Magic { name: "GZIP", kind: "archive", mime: "application/gzip", bytes: b"\x1f\x8b\x08", at: 0, tail: b"", confidence: 95 },
-    Magic { name: "XZ", kind: "archive", mime: "application/x-xz", bytes: b"\xfd7zXZ\x00", at: 0, tail: b"", confidence: 99 },
-    Magic { name: "BZIP2", kind: "archive", mime: "application/x-bzip2", bytes: b"BZh", at: 0, tail: b"", confidence: 90 },
-    Magic { name: "ZSTD", kind: "archive", mime: "application/zstd", bytes: b"\x28\xb5\x2f\xfd", at: 0, tail: b"", confidence: 99 },
-    Magic { name: "LZ4", kind: "archive", mime: "application/x-lz4", bytes: b"\x04\x22\x4d\x18", at: 0, tail: b"", confidence: 90 },
-    Magic { name: "PNG", kind: "image", mime: "image/png", bytes: b"\x89PNG\r\n\x1a\n", at: 0, tail: b"", confidence: 99 },
-    Magic { name: "JPEG", kind: "image", mime: "image/jpeg", bytes: b"\xff\xd8\xff", at: 0, tail: b"", confidence: 95 },
-    Magic { name: "GIF", kind: "image", mime: "image/gif", bytes: b"GIF8", at: 0, tail: b"", confidence: 95 },
-    Magic { name: "WEBP", kind: "image", mime: "image/webp", bytes: b"RIFF", at: 0, tail: b"WEBP", confidence: 95 },
-    Magic { name: "PDF", kind: "data", mime: "application/pdf", bytes: b"%PDF-", at: 0, tail: b"", confidence: 95 },
-    Magic { name: "Android ARSC", kind: "data", mime: "application/octet-stream", bytes: b"\x02\x00\x0c\x00", at: 0, tail: b"", confidence: 40 },
-    Magic { name: "AXML (AndroidManifest)", kind: "data", mime: "application/octet-stream", bytes: b"\x03\x00\x08\x00", at: 0, tail: b"", confidence: 60 },
-    Magic { name: "Swift Backup info page", kind: "container", mime: "application/octet-stream", bytes: b"SBA1", at: 0, tail: b"", confidence: 90 },
-    Magic { name: "Swift Backup tar", kind: "container", mime: "application/octet-stream", bytes: b"SBA_SWIFTTAR", at: 0, tail: b"", confidence: 90 },
-    Magic { name: "protobuf (wire)", kind: "data", mime: "application/octet-stream", bytes: b"\x0a\x00", at: 0, tail: b"", confidence: 20 },
-    Magic { name: "CERT.RSA/PKCS#7", kind: "data", mime: "application/pkcs7-mime", bytes: b"\x30\x82", at: 0, tail: b"", confidence: 30 },
-    Magic { name: "TAR (ustar)", kind: "archive", mime: "application/x-tar", bytes: b"ustar", at: 257, tail: b"", confidence: 90 },
-    Magic { name: "OGG", kind: "data", mime: "audio/ogg", bytes: b"OggS", at: 0, tail: b"", confidence: 90 },
-    Magic { name: "FLAC", kind: "data", mime: "audio/flac", bytes: b"fLaC", at: 0, tail: b"", confidence: 95 },
-    Magic { name: "WAV/RIFF", kind: "data", mime: "audio/wav", bytes: b"RIFF", at: 0, tail: b"WAVE", confidence: 90 },
+    Magic {
+        name: "ZIP/APK/JAR",
+        kind: "archive",
+        mime: "application/zip",
+        bytes: b"PK\x03\x04",
+        at: 0,
+        tail: b"",
+        confidence: 95,
+    },
+    Magic {
+        name: "ZIP/APK/JAR (empty)",
+        kind: "archive",
+        mime: "application/zip",
+        bytes: b"PK\x05\x06",
+        at: 0,
+        tail: b"",
+        confidence: 95,
+    },
+    Magic {
+        name: "DEX",
+        kind: "executable",
+        mime: "application/octet-stream",
+        bytes: b"dex\n",
+        at: 0,
+        tail: b"",
+        confidence: 90,
+    },
+    Magic {
+        name: "ODEX/VDEX",
+        kind: "executable",
+        mime: "application/octet-stream",
+        bytes: b"dey\n",
+        at: 0,
+        tail: b"",
+        confidence: 80,
+    },
+    Magic {
+        name: "ELF",
+        kind: "executable",
+        mime: "application/x-executable",
+        bytes: b"\x7fELF",
+        at: 0,
+        tail: b"",
+        confidence: 99,
+    },
+    Magic {
+        name: "PE/MZ (Windows)",
+        kind: "executable",
+        mime: "application/x-dosexec",
+        bytes: b"MZ",
+        at: 0,
+        tail: b"",
+        confidence: 70,
+    },
+    Magic {
+        name: "Mach-O 64",
+        kind: "executable",
+        mime: "application/x-mach-binary",
+        bytes: b"\xcf\xfa\xed\xfe",
+        at: 0,
+        tail: b"",
+        confidence: 99,
+    },
+    Magic {
+        name: "Mach-O 32",
+        kind: "executable",
+        mime: "application/x-mach-binary",
+        bytes: b"\xce\xfa\xed\xfe",
+        at: 0,
+        tail: b"",
+        confidence: 99,
+    },
+    Magic {
+        name: "Java class",
+        kind: "executable",
+        mime: "application/java-vm",
+        bytes: b"\xca\xfe\xba\xbe",
+        at: 0,
+        tail: b"",
+        confidence: 90,
+    },
+    Magic {
+        name: "SQLite 3",
+        kind: "data",
+        mime: "application/vnd.sqlite3",
+        bytes: b"SQLite format 3\x00",
+        at: 0,
+        tail: b"",
+        confidence: 99,
+    },
+    Magic {
+        name: "GZIP",
+        kind: "archive",
+        mime: "application/gzip",
+        bytes: b"\x1f\x8b\x08",
+        at: 0,
+        tail: b"",
+        confidence: 95,
+    },
+    Magic {
+        name: "XZ",
+        kind: "archive",
+        mime: "application/x-xz",
+        bytes: b"\xfd7zXZ\x00",
+        at: 0,
+        tail: b"",
+        confidence: 99,
+    },
+    Magic {
+        name: "BZIP2",
+        kind: "archive",
+        mime: "application/x-bzip2",
+        bytes: b"BZh",
+        at: 0,
+        tail: b"",
+        confidence: 90,
+    },
+    Magic {
+        name: "ZSTD",
+        kind: "archive",
+        mime: "application/zstd",
+        bytes: b"\x28\xb5\x2f\xfd",
+        at: 0,
+        tail: b"",
+        confidence: 99,
+    },
+    Magic {
+        name: "LZ4",
+        kind: "archive",
+        mime: "application/x-lz4",
+        bytes: b"\x04\x22\x4d\x18",
+        at: 0,
+        tail: b"",
+        confidence: 90,
+    },
+    Magic {
+        name: "PNG",
+        kind: "image",
+        mime: "image/png",
+        bytes: b"\x89PNG\r\n\x1a\n",
+        at: 0,
+        tail: b"",
+        confidence: 99,
+    },
+    Magic {
+        name: "JPEG",
+        kind: "image",
+        mime: "image/jpeg",
+        bytes: b"\xff\xd8\xff",
+        at: 0,
+        tail: b"",
+        confidence: 95,
+    },
+    Magic {
+        name: "GIF",
+        kind: "image",
+        mime: "image/gif",
+        bytes: b"GIF8",
+        at: 0,
+        tail: b"",
+        confidence: 95,
+    },
+    Magic {
+        name: "WEBP",
+        kind: "image",
+        mime: "image/webp",
+        bytes: b"RIFF",
+        at: 0,
+        tail: b"WEBP",
+        confidence: 95,
+    },
+    Magic {
+        name: "PDF",
+        kind: "data",
+        mime: "application/pdf",
+        bytes: b"%PDF-",
+        at: 0,
+        tail: b"",
+        confidence: 95,
+    },
+    Magic {
+        name: "Android ARSC",
+        kind: "data",
+        mime: "application/octet-stream",
+        bytes: b"\x02\x00\x0c\x00",
+        at: 0,
+        tail: b"",
+        confidence: 40,
+    },
+    Magic {
+        name: "AXML (AndroidManifest)",
+        kind: "data",
+        mime: "application/octet-stream",
+        bytes: b"\x03\x00\x08\x00",
+        at: 0,
+        tail: b"",
+        confidence: 60,
+    },
+    Magic {
+        name: "Swift Backup info page",
+        kind: "container",
+        mime: "application/octet-stream",
+        bytes: b"SBA1",
+        at: 0,
+        tail: b"",
+        confidence: 90,
+    },
+    Magic {
+        name: "Swift Backup tar",
+        kind: "container",
+        mime: "application/octet-stream",
+        bytes: b"SBA_SWIFTTAR",
+        at: 0,
+        tail: b"",
+        confidence: 90,
+    },
+    Magic {
+        name: "protobuf (wire)",
+        kind: "data",
+        mime: "application/octet-stream",
+        bytes: b"\x0a\x00",
+        at: 0,
+        tail: b"",
+        confidence: 20,
+    },
+    Magic {
+        name: "CERT.RSA/PKCS#7",
+        kind: "data",
+        mime: "application/pkcs7-mime",
+        bytes: b"\x30\x82",
+        at: 0,
+        tail: b"",
+        confidence: 30,
+    },
+    Magic {
+        name: "TAR (ustar)",
+        kind: "archive",
+        mime: "application/x-tar",
+        bytes: b"ustar",
+        at: 257,
+        tail: b"",
+        confidence: 90,
+    },
+    Magic {
+        name: "OGG",
+        kind: "data",
+        mime: "audio/ogg",
+        bytes: b"OggS",
+        at: 0,
+        tail: b"",
+        confidence: 90,
+    },
+    Magic {
+        name: "FLAC",
+        kind: "data",
+        mime: "audio/flac",
+        bytes: b"fLaC",
+        at: 0,
+        tail: b"",
+        confidence: 95,
+    },
+    Magic {
+        name: "WAV/RIFF",
+        kind: "data",
+        mime: "audio/wav",
+        bytes: b"RIFF",
+        at: 0,
+        tail: b"WAVE",
+        confidence: 90,
+    },
 ];
 
 /// Tamaño máximo que se inspecciona al hacer *carving* de magics embebidos.
@@ -145,7 +385,12 @@ pub fn identify(data: &[u8]) -> Vec<FormatMatch> {
             mime: "application/x-daad-ddb",
             offset: daad_res.payload_offset,
             confidence: 100,
-            evidence: format!("{}: platform={}, lang={}", daad_res.ddb_format.unwrap_or_default(), daad_res.platform, daad_res.language),
+            evidence: format!(
+                "{}: platform={}, lang={}",
+                daad_res.ddb_format.unwrap_or_default(),
+                daad_res.platform,
+                daad_res.language
+            ),
         });
     }
     out.sort_by(|a, b| b.confidence.cmp(&a.confidence));
@@ -381,7 +626,11 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
 
     let mut info = ElfInfo {
         class: class.to_string(),
-        endian: if little { "little".into() } else { "big".into() },
+        endian: if little {
+            "little".into()
+        } else {
+            "big".into()
+        },
         type_name: elf_type_name(e_type).to_string(),
         machine_name: elf_machine_name(e_machine).to_string(),
         ..Default::default()
@@ -440,7 +689,10 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
         });
     }
 
-    info.stripped = !info.sections.iter().any(|s| s.sh_type == 2 && s.name == ".symtab");
+    info.stripped = !info
+        .sections
+        .iter()
+        .any(|s| s.sh_type == 2 && s.name == ".symtab");
 
     // ------------------------------------------------------------------ //
     // Símbolos (.dynsym y .symtab)
@@ -470,7 +722,9 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
                     .get(sec.index as usize)
                     .map(|&(_, _, off, size, link, _)| (off, size, link))
             });
-        let Some((_, _, link_idx)) = strtab else { continue };
+        let Some((_, _, link_idx)) = strtab else {
+            continue;
+        };
         let strdata = raw_sections
             .get(link_idx as usize)
             .map(|&(_, _, off, size, _, _)| slice_at(data, off, size))
@@ -567,10 +821,10 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
                 )
             };
             match tag {
-                1 => needed_offsets.push(val),          // DT_NEEDED
-                5 => dt_strtab = val,                   // DT_STRTAB
-                10 => dt_strsz = val,                   // DT_STRSZ
-                14 => soname_off = Some(val),           // DT_SONAME
+                1 => needed_offsets.push(val), // DT_NEEDED
+                5 => dt_strtab = val,          // DT_STRTAB
+                10 => dt_strsz = val,          // DT_STRSZ
+                14 => soname_off = Some(val),  // DT_SONAME
                 _ => {}
             }
         }
@@ -963,7 +1217,10 @@ fn axml_pool_string(buf: &[u8], p: usize, utf8: bool) -> String {
             if p + 1 >= buf.len() {
                 return String::new();
             }
-            ((((first & 0x7f) as usize) << 8) | buf[p + 1] as usize, p + 2)
+            (
+                (((first & 0x7f) as usize) << 8) | buf[p + 1] as usize,
+                p + 2,
+            )
         } else {
             (first as usize, p + 1)
         };
@@ -1023,17 +1280,21 @@ fn axml_start_element(buf: &[u8], pos: usize, pool: &[String]) -> (String, Vec<A
             break;
         }
         attrs.push(AxAttr {
-            ns: pool.get(rd_u32(buf, a) as usize).cloned().unwrap_or_default(),
-            name: pool.get(rd_u32(buf, a + 4) as usize).cloned().unwrap_or_default(),
-            value: axml_attr_value(
-                pool,
-                buf[a + 15],
-                rd_u32(buf, a + 16),
-                rd_u32(buf, a + 8),
-            ),
+            ns: pool
+                .get(rd_u32(buf, a) as usize)
+                .cloned()
+                .unwrap_or_default(),
+            name: pool
+                .get(rd_u32(buf, a + 4) as usize)
+                .cloned()
+                .unwrap_or_default(),
+            value: axml_attr_value(pool, buf[a + 15], rd_u32(buf, a + 16), rd_u32(buf, a + 8)),
         });
     }
-    (pool.get(name_idx as usize).cloned().unwrap_or_default(), attrs)
+    (
+        pool.get(name_idx as usize).cloned().unwrap_or_default(),
+        attrs,
+    )
 }
 
 /// Busca un atributo por nombre (prefirando el namespace de Android).
@@ -1132,7 +1393,8 @@ pub fn parse_axml(buf: &[u8]) -> AxmlManifest {
                         m.application.large_heap = axml_bool(&attrs, "largeHeap");
                     }
                     "meta-data" => {
-                        if let (Some(n), Some(v)) = (axml_str(&attrs, "name"), axml_str(&attrs, "value"))
+                        if let (Some(n), Some(v)) =
+                            (axml_str(&attrs, "name"), axml_str(&attrs, "value"))
                         {
                             m.meta_data.push((n, v));
                         }
@@ -1214,123 +1476,124 @@ pub fn parse_axml(buf: &[u8]) -> AxmlManifest {
 
 /// Utilidades compartidas entre los modulos de test.
 pub mod testutil {
-// ------------------------------------------------------------------ //
-// Constructor de AXML para los tests
-// ------------------------------------------------------------------ //
+    // ------------------------------------------------------------------ //
+    // Constructor de AXML para los tests
+    // ------------------------------------------------------------------ //
 
-/// Construye un AXML con un pool UTF-8 y los elementos indicados.
-pub fn build_axml(elements: &[(&str, Vec<(&str, bool, &str)>)]) -> Vec<u8> {
-    // 1. Pool de cadenas: nombres de elementos + nombres y valores de attr.
-    let mut pool: Vec<String> = Vec::new();
-    let push = |s: &str, pool: &mut Vec<String>| -> u32 {
-        if let Some(i) = pool.iter().position(|x| x == s) {
-            return i as u32;
-        }
-        pool.push(s.to_string());
-        (pool.len() - 1) as u32
-    };
-    for (tag, attrs) in elements {
-        push(tag, &mut pool);
-        for (an, _, av) in attrs.iter() {
-            push(an, &mut pool);
-            push(av, &mut pool);
-        }
-    }
-
-    // 2. Pool chunk.
-    let mut data = Vec::new();
-    let mut offsets = Vec::new();
-    for s in &pool {
-        // OJO: el offset es RELATIVO al inicio del bloque de datos de
-        // cadenas (`stringsStart`), no absoluto en el fichero.
-        offsets.push(data.len() as u32);
-        let b = s.as_bytes();
-        if b.len() < 0x80 {
-            data.push(b.len() as u8);
-        } else {
-            data.push(0x80 | (b.len() >> 8) as u8);
-            data.push((b.len() & 0xff) as u8);
-        }
-        data.extend_from_slice(b);
-        data.push(0);
-    }
-    let strings_start = 28 + pool.len() * 4;
-    let mut sp = Vec::new();
-    sp.extend_from_slice(&1u16.to_le_bytes()); // tipo
-    sp.extend_from_slice(&28u16.to_le_bytes()); // headerSize
-    sp.extend_from_slice(&((28 + pool.len() * 4 + data.len()) as u32).to_le_bytes());
-    sp.extend_from_slice(&(pool.len() as u32).to_le_bytes());
-    sp.extend_from_slice(&0u32.to_le_bytes()); // styleCount
-    sp.extend_from_slice(&0x100u32.to_le_bytes()); // flags: UTF-8
-    sp.extend_from_slice(&(strings_start as u32).to_le_bytes());
-    sp.extend_from_slice(&0u32.to_le_bytes()); // stylesStart
-    for o in &offsets {
-        sp.extend_from_slice(&o.to_le_bytes());
-    }
-    sp.extend_from_slice(&data);
-
-    // 3. Cabecera + elementos.
-    let mut out = Vec::new();
-    out.extend_from_slice(&0x0008_0003u32.to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes()); // tamaño total (parcheado al final)
-    out.extend_from_slice(&sp);
-
-    for (tag, attrs) in elements {
-        // Índice real del nombre del tag en el pool.
-        let tag_idx = pool.iter().position(|x| x == tag).unwrap_or(0) as u32;
-        // Nodo (ResXMLTree_attrExt + ResXMLTree_node):
-        //   line(4) comment(4) ns(4) name(4) attributeStart(2)
-        //   attributeSize(2) attributeCount(2) idIndex(2) classIndex(2)
-        //   styleIndex(2)  +  atributos (20 B cada uno)
-        let mut body = Vec::new();
-        body.extend_from_slice(&0u32.to_le_bytes()); // line
-        body.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // comment
-        body.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // ns
-        body.extend_from_slice(&tag_idx.to_le_bytes()); // name
-        body.extend_from_slice(&20u16.to_le_bytes()); // attributeStart
-        body.extend_from_slice(&20u16.to_le_bytes()); // attributeSize
-        body.extend_from_slice(&(attrs.len() as u16).to_le_bytes());
-        body.extend_from_slice(&0u16.to_le_bytes()); // idIndex
-        body.extend_from_slice(&0u16.to_le_bytes()); // classIndex
-        body.extend_from_slice(&0u16.to_le_bytes()); // styleIndex
-        for (an, is_bool, av) in attrs.iter() {
-            let an_idx = pool.iter().position(|x| x == an).unwrap_or(0) as u32;
-            let av_idx = pool.iter().position(|x| x == av).unwrap_or(0) as u32;
-            body.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // ns
-            body.extend_from_slice(&an_idx.to_le_bytes());
-            body.extend_from_slice(&av_idx.to_le_bytes()); // rawValue
-            body.extend_from_slice(&8u16.to_le_bytes()); // typedValue size
-            body.push(0); // res0
-            body.push(if *is_bool { 0x12 } else { 0x03 }); // dataType
-            if *is_bool {
-                body.extend_from_slice(&(if *av == "true" { 1u32 } else { 0u32 }).to_le_bytes());
-            } else {
-                body.extend_from_slice(&av_idx.to_le_bytes());
+    /// Construye un AXML con un pool UTF-8 y los elementos indicados.
+    pub fn build_axml(elements: &[(&str, Vec<(&str, bool, &str)>)]) -> Vec<u8> {
+        // 1. Pool de cadenas: nombres de elementos + nombres y valores de attr.
+        let mut pool: Vec<String> = Vec::new();
+        let push = |s: &str, pool: &mut Vec<String>| -> u32 {
+            if let Some(i) = pool.iter().position(|x| x == s) {
+                return i as u32;
+            }
+            pool.push(s.to_string());
+            (pool.len() - 1) as u32
+        };
+        for (tag, attrs) in elements {
+            push(tag, &mut pool);
+            for (an, _, av) in attrs.iter() {
+                push(an, &mut pool);
+                push(av, &mut pool);
             }
         }
-        // Chunk: type(2) + headerSize(2) + size(4) + cuerpo.
-        let total = 8 + body.len();
-        out.extend_from_slice(&0x0102u16.to_le_bytes());
-        out.extend_from_slice(&16u16.to_le_bytes()); // headerSize
-        out.extend_from_slice(&(total as u32).to_le_bytes());
-        out.extend_from_slice(&body);
 
-        // End element: type(2) + headerSize(2) + size(4) + line(4) +
-        //              comment(4) + ns(4) + name(4)  =  24 bytes
-        out.extend_from_slice(&0x0103u16.to_le_bytes());
-        out.extend_from_slice(&16u16.to_le_bytes()); // headerSize
-        out.extend_from_slice(&24u32.to_le_bytes());
-        out.extend_from_slice(&0u32.to_le_bytes()); // line
-        out.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // comment
-        out.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // ns
-        out.extend_from_slice(&tag_idx.to_le_bytes());
+        // 2. Pool chunk.
+        let mut data = Vec::new();
+        let mut offsets = Vec::new();
+        for s in &pool {
+            // OJO: el offset es RELATIVO al inicio del bloque de datos de
+            // cadenas (`stringsStart`), no absoluto en el fichero.
+            offsets.push(data.len() as u32);
+            let b = s.as_bytes();
+            if b.len() < 0x80 {
+                data.push(b.len() as u8);
+            } else {
+                data.push(0x80 | (b.len() >> 8) as u8);
+                data.push((b.len() & 0xff) as u8);
+            }
+            data.extend_from_slice(b);
+            data.push(0);
+        }
+        let strings_start = 28 + pool.len() * 4;
+        let mut sp = Vec::new();
+        sp.extend_from_slice(&1u16.to_le_bytes()); // tipo
+        sp.extend_from_slice(&28u16.to_le_bytes()); // headerSize
+        sp.extend_from_slice(&((28 + pool.len() * 4 + data.len()) as u32).to_le_bytes());
+        sp.extend_from_slice(&(pool.len() as u32).to_le_bytes());
+        sp.extend_from_slice(&0u32.to_le_bytes()); // styleCount
+        sp.extend_from_slice(&0x100u32.to_le_bytes()); // flags: UTF-8
+        sp.extend_from_slice(&(strings_start as u32).to_le_bytes());
+        sp.extend_from_slice(&0u32.to_le_bytes()); // stylesStart
+        for o in &offsets {
+            sp.extend_from_slice(&o.to_le_bytes());
+        }
+        sp.extend_from_slice(&data);
+
+        // 3. Cabecera + elementos.
+        let mut out = Vec::new();
+        out.extend_from_slice(&0x0008_0003u32.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes()); // tamaño total (parcheado al final)
+        out.extend_from_slice(&sp);
+
+        for (tag, attrs) in elements {
+            // Índice real del nombre del tag en el pool.
+            let tag_idx = pool.iter().position(|x| x == tag).unwrap_or(0) as u32;
+            // Nodo (ResXMLTree_attrExt + ResXMLTree_node):
+            //   line(4) comment(4) ns(4) name(4) attributeStart(2)
+            //   attributeSize(2) attributeCount(2) idIndex(2) classIndex(2)
+            //   styleIndex(2)  +  atributos (20 B cada uno)
+            let mut body = Vec::new();
+            body.extend_from_slice(&0u32.to_le_bytes()); // line
+            body.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // comment
+            body.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // ns
+            body.extend_from_slice(&tag_idx.to_le_bytes()); // name
+            body.extend_from_slice(&20u16.to_le_bytes()); // attributeStart
+            body.extend_from_slice(&20u16.to_le_bytes()); // attributeSize
+            body.extend_from_slice(&(attrs.len() as u16).to_le_bytes());
+            body.extend_from_slice(&0u16.to_le_bytes()); // idIndex
+            body.extend_from_slice(&0u16.to_le_bytes()); // classIndex
+            body.extend_from_slice(&0u16.to_le_bytes()); // styleIndex
+            for (an, is_bool, av) in attrs.iter() {
+                let an_idx = pool.iter().position(|x| x == an).unwrap_or(0) as u32;
+                let av_idx = pool.iter().position(|x| x == av).unwrap_or(0) as u32;
+                body.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // ns
+                body.extend_from_slice(&an_idx.to_le_bytes());
+                body.extend_from_slice(&av_idx.to_le_bytes()); // rawValue
+                body.extend_from_slice(&8u16.to_le_bytes()); // typedValue size
+                body.push(0); // res0
+                body.push(if *is_bool { 0x12 } else { 0x03 }); // dataType
+                if *is_bool {
+                    body.extend_from_slice(
+                        &(if *av == "true" { 1u32 } else { 0u32 }).to_le_bytes(),
+                    );
+                } else {
+                    body.extend_from_slice(&av_idx.to_le_bytes());
+                }
+            }
+            // Chunk: type(2) + headerSize(2) + size(4) + cuerpo.
+            let total = 8 + body.len();
+            out.extend_from_slice(&0x0102u16.to_le_bytes());
+            out.extend_from_slice(&16u16.to_le_bytes()); // headerSize
+            out.extend_from_slice(&(total as u32).to_le_bytes());
+            out.extend_from_slice(&body);
+
+            // End element: type(2) + headerSize(2) + size(4) + line(4) +
+            //              comment(4) + ns(4) + name(4)  =  24 bytes
+            out.extend_from_slice(&0x0103u16.to_le_bytes());
+            out.extend_from_slice(&16u16.to_le_bytes()); // headerSize
+            out.extend_from_slice(&24u32.to_le_bytes());
+            out.extend_from_slice(&0u32.to_le_bytes()); // line
+            out.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // comment
+            out.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // ns
+            out.extend_from_slice(&tag_idx.to_le_bytes());
+        }
+
+        let total = out.len() as u32;
+        out[4..8].copy_from_slice(&total.to_le_bytes());
+        out
     }
-
-    let total = out.len() as u32;
-    out[4..8].copy_from_slice(&total.to_le_bytes());
-    out
-}
-
 }
 
 // Tests
@@ -1338,8 +1601,8 @@ pub fn build_axml(elements: &[(&str, Vec<(&str, bool, &str)>)]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::testutil::build_axml;
+    use super::*;
 
     #[test]
     fn identifica_zip_y_dex_por_magic() {
@@ -1442,10 +1705,22 @@ mod tests {
         let buf = build_axml(&[
             (
                 "manifest",
-                vec![("package", false, "com.demo.app"), ("versionCode", false, "42")],
+                vec![
+                    ("package", false, "com.demo.app"),
+                    ("versionCode", false, "42"),
+                ],
             ),
-            ("uses-sdk", vec![("minSdkVersion", false, "24"), ("targetSdkVersion", false, "33")]),
-            ("uses-permission", vec![("name", false, "android.permission.INTERNET")]),
+            (
+                "uses-sdk",
+                vec![
+                    ("minSdkVersion", false, "24"),
+                    ("targetSdkVersion", false, "33"),
+                ],
+            ),
+            (
+                "uses-permission",
+                vec![("name", false, "android.permission.INTERNET")],
+            ),
             (
                 "activity",
                 vec![
@@ -1466,7 +1741,10 @@ mod tests {
         assert_eq!(m.version_code, Some(42));
         assert_eq!(m.min_sdk, Some(24));
         assert_eq!(m.target_sdk, Some(33));
-        assert_eq!(m.permissions, vec!["android.permission.INTERNET".to_string()]);
+        assert_eq!(
+            m.permissions,
+            vec!["android.permission.INTERNET".to_string()]
+        );
         assert_eq!(m.components.len(), 2);
         let act = &m.components[0];
         assert_eq!(act.kind, "activity");

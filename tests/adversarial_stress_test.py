@@ -1,171 +1,216 @@
 #!/usr/bin/env python3
-"""
-MegaDaemon v6.0 Apex: Adversarial Stress Test & Fuzzing Suite
-Runs extreme concurrency, fuzzing, invalid payloads, and benchmarks against port 3000.
+"""Adversarial test of the REAL daemon: garbage must not kill it.
+
+WHY THIS EXISTS
+---------------
+This file was "MegaDaemon v6.0 Apex": it probed endpoints of another
+product (`/api/ping`, `/api/entropy_scan`, `/api/pattern_scan`,
+`/api/locate_roms`, `/api/plugins`...) that THIS daemon has never had.
+It was never run by anybody, so it rotted: against the current daemon it
+reported 9 false failures and then crashed with a `TypeError`.
+
+WHAT MATTERS HERE
+-----------------
+The daemon runs on the phone, in front of the user.  The property worth
+testing is NOT "does the ROM scanner find patterns" but: **the daemon
+survives garbage**.  A malformed body, a wrong type, a huge payload, a
+path traversal or 50 parallel requests must produce a clean HTTP error
+(never a Rust panic) and the daemon must keep answering afterwards.
+
+HOW IT AUTHENTICATES
+--------------------
+Every route needs the session token (`X-Seere-Auth-Token`).  The token is
+obtained the same way the Web UI gets it: exchange the API key of the
+state dir (`<state>/megadaemon_api.key`) at `POST /api/session/exchange`.
+The API key is never printed.
+
+USAGE
+-----
+    python3 tests/adversarial_stress_test.py
+    python3 tests/adversarial_stress_test.py --url http://127.0.0.1:3999 \
+        --state-dir /tmp/mdstate
+
+EXIT CODE: 0 when the daemon survives everything; 1 when it does not.
 """
 
-import time
+import argparse
 import json
-import urllib.request
+import os
+import sys
+import time
 import urllib.error
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
-BASE_URL = "http://127.0.0.1:3000"
+BASE_URL = os.environ.get("MEGADAEMON_URL", "http://127.0.0.1:3000")
+FALLO = 0
+# Endpoints that only VALIDATE a body: garbage must be rejected, and none
+# of them touches the phone, Drive or the credentials.
+POST_FUZZ = [
+    "/api/v2/nodes/message",
+    "/api/v2/tasks/claim",
+    "/api/v2/share/put",
+    "/api/v2/prompt_external",
+]
+PANICO = ("panicked at", "stack backtrace", "RUST_BACKTRACE", "attempt to")
 
-def log_test(name, passed, details=""):
-    symbol = "✅ [PASS]" if passed else "❌ [FAIL]"
-    print(f"{symbol} {name:<45} {details}")
 
-def http_get(path):
+def log_test(nombre, ok, detalles=""):
+    global FALLO
+    if not ok:
+        FALLO += 1
+    print(f"{'PASS' if ok else 'FAIL'}  {nombre:<46} {detalles}")
+
+
+def http(metodo, ruta, cuerpo=None, cabeceras=None):
+    """Returns (status, text, latency_ms).  Never raises."""
     t0 = time.time()
-    req = urllib.request.Request(f"{BASE_URL}{path}")
+    datos = cuerpo.encode("utf-8") if isinstance(cuerpo, str) else cuerpo
+    cab = {"Content-Type": "application/json"}
+    cab.update(cabeceras or {})
+    peticion = urllib.request.Request(f"{BASE_URL}{ruta}", data=datos,
+                                      headers=cab, method=metodo)
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = resp.read()
-            lat = (time.time() - t0) * 1000
-            return resp.status, data, lat
+        with urllib.request.urlopen(peticion, timeout=15) as resp:
+            txt = resp.read().decode("utf-8", "replace")
+            return resp.status, txt, (time.time() - t0) * 1000
     except urllib.error.HTTPError as e:
-        return e.code, e.read(), (time.time() - t0) * 1000
-    except Exception as e:
-        return 0, str(e).encode(), (time.time() - t0) * 1000
+        return e.code, e.read().decode("utf-8", "replace"), (time.time() - t0) * 1000
+    except Exception as e:  # connection refused, timeout, reset...
+        return 0, str(e), (time.time() - t0) * 1000
 
-def http_post(path, json_obj):
-    t0 = time.time()
-    raw = json.dumps(json_obj).encode("utf-8")
-    req = urllib.request.Request(f"{BASE_URL}{path}", data=raw, headers={"Content-Type": "application/json"})
+
+def leer_api_key(state_dir: str) -> str:
+    """The API key the daemon booted with (0600; it is never printed)."""
+    for nombre in ("megadaemon_api.key", "megadaemon_api.keys"):
+        p = Path(state_dir) / nombre
+        if not p.exists():
+            continue
+        for linea in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            linea = linea.strip()
+            if linea and not linea.startswith("#"):
+                return linea
+    return ""
+
+
+def sin_panic(texto: str) -> bool:
+    """Does the response leak a Rust panic?"""
+    return not any(m in texto for m in PANICO)
+
+
+def test_liveness() -> bool:
+    """The daemon answers BEFORE the abuse."""
+    st, txt, lat = http("GET", "/health")
+    log_test("the daemon is up (/health)", st == 200, f"status={st} {lat:.0f}ms")
+    return st == 200
+
+
+def test_canje(state_dir: str) -> str:
+    """Exchange the API key for a session token (the Web UI's own way)."""
+    key = leer_api_key(state_dir)
+    if not key:
+        log_test("session token exchange", False, f"no API key in {state_dir}")
+        return ""
+    st, txt, _ = http("POST", "/api/session/exchange", json.dumps({"api_key": key}),
+                      {"X-API-Key": key})
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = resp.read()
-            lat = (time.time() - t0) * 1000
-            return resp.status, data, lat
-    except urllib.error.HTTPError as e:
-        return e.code, e.read(), (time.time() - t0) * 1000
-    except Exception as e:
-        return 0, str(e).encode(), (time.time() - t0) * 1000
+        token = json.loads(txt).get("token", "") if st == 200 else ""
+    except ValueError:
+        token = ""
+    log_test("session token exchange", bool(token), f"status={st} token={len(token)} chars")
+    return token
 
-def run_adversarial_tests():
-    print("\n" + "=" * 80)
-    print("⚡ MEGADAEMON v6.0 APEX // BATERÍA DE PRUEBAS ADVERSARIAS & STRESS TEST")
-    print("=" * 80 + "\n")
 
-    # 1. TEST PING & VERSION
-    code, body, lat = http_get("/api/ping")
-    log_test("Endpoint /api/ping", code == 200, f"Latencia: {lat:.2f}ms")
+def test_fuzz_post(token: str) -> None:
+    """Garbage bodies: clean error, never a panic."""
+    cuerpos = [
+        ("not json at all", "not-json{{{"),
+        ("wrong types", json.dumps({"nodo": 12345, "cuerpo": [], "flags": "sí"})),
+        ("empty body", ""),
+        ("huge body (256 KiB)", "A" * 262144),
+        ("deep nesting", "[" * 200 + "]" * 200),
+        ("null bytes", '{"nodo": "a\\u0000b"}'),
+        ("wrong content type", "plain text"),
+    ]
+    for ruta in POST_FUZZ:
+        for nombre, cuerpo in cuerpos:
+            st, txt, _ = http("POST", ruta, cuerpo, {"X-Seere-Auth-Token": token})
+            ok = sin_panic(txt) and st != 0
+            log_test(f"POST {ruta} ({nombre})", ok, f"status={st}")
 
-    # 2. TEST REMOTE AUTH V6
-    code, body, lat = http_get("/api/remote_auth")
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    log_test("Endpoint /api/remote_auth v6.0", j.get("version") == "6.0.0", f"Server: {j.get('server')}")
 
-    # 3. TEST RUST ENTROPY SCAN
-    code, body, lat = http_get("/api/entropy_scan?platform=pce")
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    is_rust = "rust" in j.get("engine", "")
-    log_test("Rust Vectorized Entropy Engine", is_rust and j.get("total_blocks", 0) > 0, f"Engine: {j.get('engine')} ({lat:.2f}ms)")
+def test_fuzz_get(token: str) -> None:
+    """Weird URLs: clean error, never a panic."""
+    rutas = [
+        "/api/v2/dashboard/../../../../etc/passwd",
+        "/api/v2/" + "a" * 2000,
+        "/api/v2/caf%C3%A9/%E0%A4%A",
+        "/api/v2/dashboard?x=%00%ff",
+        "/api/v2/dashboard?x=" + "9" * 500,
+        "/api/v2/'\"><script>",
+        "/api/v2/dashboard%2f..%2f..",
+    ]
+    for ruta in rutas:
+        st, txt, _ = http("GET", ruta, None, {"X-Seere-Auth-Token": token})
+        ok = sin_panic(txt) and st != 0
+        log_test(f"GET {ruta[:38]}", ok, f"status={st}")
 
-    # 4. TEST RUST AOB PATTERN SCAN
-    code, body, lat = http_post("/api/pattern_scan", {
-        "platform": "pce",
-        "pattern": "00 ?? 00 00",
-        "max_matches": 10
-    })
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    is_rust_pat = "rust" in j.get("engine", "")
-    log_test("Rust AOB Wildcard Pattern Scanner", is_rust_pat and j.get("total_matches", 0) > 0, f"Matches: {j.get('total_matches')} ({lat:.2f}ms)")
 
-    # 5. TEST RUST 64-BIT CHUNK SNAPSHOT DIFF
-    code, body, lat = http_post("/api/snapshot_diff", {
-        "snapshot_a_hex": "00000000000000000102030405060708",
-        "snapshot_b_hex": "01000000000000000202030405060709",
-        "base_addr": 0x80010000
-    })
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    log_test("Rust 64-bit Memory Snapshot Diff", j.get("total_mutations", 0) == 3, f"Mutations: {j.get('total_mutations')} ({lat:.2f}ms)")
-
-    # 6. TEST DYNAMIC ROM AUTO-DISCOVERY
-    code, body, lat = http_get("/api/locate_roms")
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    roms = j.get("discovered_roms", {})
-    found_any = any(v is not None for v in roms.values())
-    log_test("Dynamic ROM Auto-Discovery", found_any, f"Plataformas descubiertas: {[k for k, v in roms.items() if v]}")
-
-    # 7. TEST DYNAMIC PLUGIN REGISTRY & EXECUTION
-    code, body, lat = http_get("/api/plugins")
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    has_parser = "scummvm_savegame_parser" in j.get("plugins", {})
-    log_test("Plugin Registry Discovery", has_parser, f"Plugins: {list(j.get('plugins', {}).keys())}")
-
-    # Execute Hook on Plugin
-    code, body, lat = http_post("/api/plugin_exec", {
-        "plugin": "scummvm_savegame_parser",
-        "hook": "parse_savegame_header",
-        "raw_hex": "5343564D000000010000001000000000" # 'SCVM' header
-    })
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    log_test("Plugin Dynamic Hook Execution", j.get("valid_scummvm") is True, f"Format ver: {j.get('format_version')}")
-
-    # 8. TEST PROCESS SUPERVISOR LIFECYCLE
-    code, body, lat = http_get("/api/process_status")
-    log_test("Process Supervisor Monitor", code == 200, f"Code: {code}")
-
-    # 9. FUZZING & ERROR BOUNDARY TESTS
-    # 9.1 Invalid Pattern Scan
-    code, body, lat = http_post("/api/pattern_scan", {"platform": "pce", "pattern": "ZZ ?? 99"})
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    log_test("Fuzzing: Invalid Hex Pattern", "error" in j, f"Error capturado: {j.get('error')[:40]}...")
-
-    # 9.2 Non-existent platform
-    code, body, lat = http_get("/api/entropy_scan?platform=atari2600")
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    log_test("Fuzzing: Plataforma Inexistente", j.get("status") == "error", f"Mensaje: {j.get('message')}")
-
-    # 9.3 Corrupted Snapshot Diff Hex
-    code, body, lat = http_post("/api/snapshot_diff", {"snapshot_a_hex": "XYZ", "snapshot_b_hex": "123"})
-    j = json.loads(body.decode("utf-8")) if code == 200 else {}
-    log_test("Fuzzing: Diff Hex Malformado", "error" in j.get("status", "") or "error" in j, f"Handled gracefully")
-
-    # 10. CONCURRENCY CRASH TEST (50 simultaneous requests)
-    print("\n--- TEST DE CONCURRENCIA EXTREMA (50 HILOS PARALELOS) ---")
-    urls = [
-        ("GET", "/api/ping", None),
-        ("GET", "/api/entropy_scan?platform=pce", None),
-        ("GET", "/api/live_frame.jpg", None),
-        ("GET", "/api/locate_roms", None),
-        ("POST", "/api/pattern_scan", {"platform": "pce", "pattern": "00 ?? 00", "max_matches": 5}),
-        ("POST", "/api/snapshot_diff", {"snapshot_a_hex": "00" * 32, "snapshot_b_hex": "01" * 32}),
-    ] * 8 # 48 + 2 = 50
-
-    futures = []
-    t_start = time.time()
+def test_concurrencia(token: str) -> None:
+    """50 parallel requests: all answered, the daemon still alive."""
+    peticiones = [("GET", "/api/v2/dashboard", None)] * 20
+    peticiones += [("POST", "/api/v2/nodes/message", '{"nodo":"x","cuerpo":"y"}')] * 20
+    peticiones += [("GET", "/health", None)] * 10
+    cab = {"X-Seere-Auth-Token": token}
     with ThreadPoolExecutor(max_workers=16) as pool:
-        for method, path, payload in urls:
-            if method == "GET":
-                futures.append(pool.submit(http_get, path))
-            else:
-                futures.append(pool.submit(http_post, path, payload))
+        futuros = [pool.submit(http, m, r, c, cab) for m, r, c in peticiones]
+        resultados = [f.result() for f in futuros]
+    contestadas = sum(1 for st, _, _ in resultados if st != 0)
+    limpias = sum(1 for _, txt, _ in resultados if sin_panic(txt))
+    log_test("concurrency: 50 parallel requests answered",
+             contestadas == len(peticiones), f"{contestadas}/{len(peticiones)}")
+    log_test("concurrency: no panic in any answer", limpias == len(resultados),
+             f"{limpias}/{len(resultados)}")
 
-    successes = 0
-    latencies = []
-    for f in as_completed(futures):
-        c, b, l = f.result()
-        latencies.append(l)
-        if c == 200:
-            successes += 1
 
-    total_time = (time.time() - t_start) * 1000
-    avg_lat = sum(latencies) / len(latencies)
-    max_lat = max(latencies)
-    min_lat = min(latencies)
+def test_supervivencia(token: str) -> None:
+    """AFTER the abuse the daemon still answers the API."""
+    st, txt, lat = http("GET", "/api/v2/dashboard", None, {"X-Seere-Auth-Token": token})
+    log_test("the daemon survived the abuse (/api/v2/dashboard)", st == 200,
+             f"status={st} {lat:.0f}ms")
+    st2, _, _ = http("GET", "/health")
+    log_test("the daemon survived the abuse (/health)", st2 == 200, f"status={st2}")
 
-    log_test(
-        f"Concurrencia: {successes}/{len(urls)} OK (100%)",
-        successes == len(urls),
-        f"Avg: {avg_lat:.1f}ms | Min: {min_lat:.1f}ms | Max: {max_lat:.1f}ms | Total: {total_time:.1f}ms"
-    )
 
-    print("\n" + "=" * 80)
-    print("🏁 RESUMEN: TODOS LOS COMPONENTES HAN SUPERADO LAS PRUEBAS DE ESTRÉS")
-    print("=" * 80 + "\n")
+def main() -> int:
+    global BASE_URL
+    ap = argparse.ArgumentParser(description="Adversarial test of the real daemon")
+    ap.add_argument("--url", default=BASE_URL)
+    ap.add_argument("--state-dir", default=os.environ.get("MEGADAEMON_STATE_DIR", "/tmp/mdstate"))
+    args = ap.parse_args()
+    BASE_URL = args.url.rstrip("/")
+
+    print("=" * 78)
+    print("ADVERSARIAL TEST OF THE REAL DAEMON (garbage must not kill it)")
+    print("=" * 78)
+    if not test_liveness():
+        print(f"FAIL: the daemon is not answering at {BASE_URL}")
+        return 1
+    token = test_canje(args.state_dir)
+    if not token:
+        print("FAIL: no session token: the API could not be attacked")
+        return 1
+    test_fuzz_post(token)
+    test_fuzz_get(token)
+    test_concurrencia(token)
+    test_supervivencia(token)
+    print("=" * 78)
+    print("RESULT: the daemon survived everything" if FALLO == 0
+          else f"RESULT: {FALLO} check(s) FAILED")
+    print("=" * 78)
+    return 1 if FALLO else 0
+
 
 if __name__ == "__main__":
-    run_adversarial_tests()
+    sys.exit(main())

@@ -9,7 +9,7 @@
 #       megadaemon-core update            # última build de Android + sha256
 #       megadaemon-core probe <url>       # sonda HTTP (sin curl ni wget)
 #       megadaemon-core channel publish   # publica el canal canónico
-#   El script NO usa Python, NO usa wget/curl en el móvil (no existen: MEDIDO
+#   El script NO usa Python, NO usa wget/curl en el móvil (no existen: MEASURED
 #   2026-11-21) y NO depende de ningún script externo para el servicio.
 #
 #   1. PREVIO:       root, directorios, binario, DuckDNS, supervisor.

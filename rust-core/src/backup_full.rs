@@ -135,7 +135,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
                  texto cifrado, no el contenido. Lo único utilizable sin hook es la \
                  metadata (interlocutor, timestamps, tamaño) y los adjuntos de \
                  /sdcard/WhatsApp/Media. El texto de los mensajes requiere hooking \
-                 en proceso (Frida/Xposed) sobre com.whatsapp.".to_string(),
+                 en proceso (Frida/Xposed) sobre com.whatsapp."
+                    .to_string(),
             );
         }
         if p.contains("media") || p.contains(".jpg") || p.contains(".mp4") || p.contains(".opus") {
@@ -144,7 +145,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
                 false,
                 STATUS_EXPORTABLE,
                 "Multimedia de WhatsApp en almacenamiento compartido: NO está cifrada, se \
-                 copia tal cual. Ojo: contiene material sensible de terceros.".to_string(),
+                 copia tal cual. Ojo: contiene material sensible de terceros."
+                    .to_string(),
             );
         }
         return (
@@ -152,13 +154,18 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
             true,
             STATUS_ENCRYPTED_KEYSTORE,
             "PertenECE al dominio de WhatsApp: el contenido de la base está cifrado con \
-             clave del keystore.".to_string(),
+             clave del keystore."
+                .to_string(),
         );
     }
 
     // --- Telegram / Ngram ----------------------------------------------------
     if p.contains("telegram") || p.contains("tdata") || p.contains("ngram") {
-        let src = if p.contains("ngram") { "telegram_ngram" } else { "telegram" };
+        let src = if p.contains("ngram") {
+            "telegram_ngram"
+        } else {
+            "telegram"
+        };
         if p.contains("tdata") {
             return (
                 src,
@@ -166,7 +173,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
                 STATUS_ENCRYPTED_KEYSTORE,
                 "tdata de Telegram: AES-IGE con clave derivada del keystore (keystore-1). \
                  Copiar el fichero no sirve sin la clave; hace falta hookear el proceso \
-                 para capturarla.".to_string(),
+                 para capturarla."
+                    .to_string(),
             );
         }
         if p.contains(".db") || p.contains("sqlite") || p.contains("map") {
@@ -176,7 +184,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
                 STATUS_EXPORTABLE,
                 "SQLite de sesión local de Telegram: texto plano, copiable con root y \
                  legible con sqlite3. Ojo: está atado al auth_key de la cuenta, así que \
-                 no se puede reimportar en otro cliente sin esa clave.".to_string(),
+                 no se puede reimportar en otro cliente sin esa clave."
+                    .to_string(),
             );
         }
         return (
@@ -184,7 +193,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
             false,
             STATUS_EXPORTABLE,
             "Recurso de Telegram copiable con root (telegram_photo, tdata_aux, etc.). \
-             Si forma parte de tdata, el contenido real sigue cifrado.".to_string(),
+             Si forma parte de tdata, el contenido real sigue cifrado."
+                .to_string(),
         );
     }
 
@@ -197,7 +207,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
                 STATUS_EXPORTABLE,
                 "Backup oficial de Signal: cifrado con la contraseña de backup del usuario \
                  (40 caracteres), NO con el keystore. Copiable con root y restaurable si \
-                 se conoce esa contraseña.".to_string(),
+                 se conoce esa contraseña."
+                    .to_string(),
             );
         }
         return (
@@ -206,7 +217,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
             STATUS_ENCRYPTED_KEYSTORE,
             "Base local de Signal cifrada con clave del Android Keystore: sin esa clave el \
              fichero no se puede abrir. Hook en proceso para capturar la clave o el \
-             contenido en claro.".to_string(),
+             contenido en claro."
+                .to_string(),
         );
     }
 
@@ -218,7 +230,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
                 false,
                 STATUS_EXPORTABLE,
                 "LevelDB de Discord: se copia con root y se parsea (sin hook) con un lector \
-                 de LevelDB. Los tokens de sesión están en ~/.dat y NO se incluyen.".to_string(),
+                 de LevelDB. Los tokens de sesión están en ~/.dat y NO se incluyen."
+                    .to_string(),
             );
         }
         return (
@@ -226,7 +239,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
             false,
             STATUS_EXPORTABLE,
             "Recurso de Discord copiable con root. Las sesiones activas siguen siendo \
-             sólo metadata: el texto cifrado del canal no está en estos ficheros.".to_string(),
+             sólo metadata: el texto cifrado del canal no está en estos ficheros."
+                .to_string(),
         );
     }
 
@@ -259,7 +273,8 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
             false,
             STATUS_EXPORTABLE,
             "Export del historial SMS/MMS (content://sms). Requiere el permiso READ_SMS o \
-             root; el proveedor de Android lo expone en texto plano, sin hook.".to_string(),
+             root; el proveedor de Android lo expone en texto plano, sin hook."
+                .to_string(),
         );
     }
 
@@ -366,11 +381,7 @@ pub fn inventory(state_dir: &str) -> Vec<BackupItem> {
         });
     }
 
-    items.sort_by(|a, b| {
-        a.source
-            .cmp(&b.source)
-            .then_with(|| a.path.cmp(&b.path))
-    });
+    items.sort_by(|a, b| a.source.cmp(&b.source).then_with(|| a.path.cmp(&b.path)));
     items
 }
 
@@ -588,24 +599,21 @@ pub fn not_recoverable() -> Vec<NotRecoverable> {
             reason: "AES-IGE con clave derivada del keystore; sin `auth_key` los `.db` de \
                     sesión no se pueden reimportar."
                 .into(),
-            salvage: "los `.db` de sesión local en texto plano y los adjuntos de /sdcard."
-                .into(),
+            salvage: "los `.db` de sesión local en texto plano y los adjuntos de /sdcard.".into(),
         },
         NotRecoverable {
             what: "Signal · base local cifrada".into(),
             reason: "Clave en el Android Keystore; el `.backup` oficial sí es recuperable \
                     porque usa la contraseña de backup del usuario."
                 .into(),
-            salvage: "el fichero `.backup` oficial (con su contraseña) y los adjuntos."
-                .into(),
+            salvage: "el fichero `.backup` oficial (con su contraseña) y los adjuntos.".into(),
         },
         NotRecoverable {
             what: "keystore2 / AndroidKeyStore · material de clave del sistema".into(),
             reason: "Hardware-backed: no se puede extraer ni copiar. Es el límite duro del \
                     backup de credenciales."
                 .into(),
-            salvage: "el texto cifrado y su inventario (qué alias existen), nunca la clave."
-                .into(),
+            salvage: "el texto cifrado y su inventario (qué alias existen), nunca la clave.".into(),
         },
         NotRecoverable {
             what: "Tokens PKCS#11 y claves privadas de firma".into(),
@@ -661,9 +669,7 @@ pub fn level_specs() -> Vec<LevelSpec> {
                  las particiones: sin él la copia de EFS está incompleta)"
                     .into(),
             ],
-            excludes: vec![
-                "init_boot, vbmeta_vendor y sec: NO existen en este firmware".into(),
-            ],
+            excludes: vec!["init_boot, vbmeta_vendor y sec: NO existen en este firmware".into()],
         },
         LevelSpec {
             level: Level::L2UserData,
@@ -679,9 +685,7 @@ pub fn level_specs() -> Vec<LevelSpec> {
         LevelSpec {
             level: Level::L3Credentials,
             zone: Zone::Private,
-            includes: vec![
-                "tokens de sesión, material PKCS#11, claves de firma".into(),
-            ],
+            includes: vec!["tokens de sesión, material PKCS#11, claves de firma".into()],
             excludes: vec![
                 "viaje en claro: a Drive o al repo, nunca".into(),
                 "la réplica a otras instancias: la zona privada no se replica".into(),
@@ -712,16 +716,7 @@ const PRIVATE_HINTS: [&str; 16] = [
 
 /// Palabras que delatan material público (certificados, CMS, PDF firmados).
 const PUBLIC_HINTS: [&str; 10] = [
-    "cert",
-    ".cer",
-    ".crt",
-    ".pem",
-    "cms",
-    "signed",
-    "firma",
-    "public",
-    "chain",
-    ".pdf",
+    "cert", ".cer", ".crt", ".pem", "cms", "signed", "firma", "public", "chain", ".pdf",
 ];
 
 /// Decide la zona de una ruta.
@@ -1111,8 +1106,11 @@ pub fn browser_profiles() -> Vec<BrowserProfile> {
             package: "org.mozilla.fenix".into(),
             label: "Firefox".into(),
             engine: BrowserEngine::Gecko,
-            native_sync: Some("Firefox Sync (cuenta Firefox, cifrado de extremo a \
-                               extremo)".into()),
+            native_sync: Some(
+                "Firefox Sync (cuenta Firefox, cifrado de extremo a \
+                               extremo)"
+                    .into(),
+            ),
             export: Some("HTML / JSON".into()),
             portability: Portability::ProfileWithBoundSecrets,
             keystore_bound: gecko_bound.clone(),
@@ -1275,9 +1273,7 @@ pub fn browser_sync_strategy(profile: &BrowserProfile) -> Vec<String> {
             export
         ));
     } else {
-        steps.push(
-            "3º Sin exportación: el perfil WebView no expone marcadores.".to_string()
-        );
+        steps.push("3º Sin exportación: el perfil WebView no expone marcadores.".to_string());
     }
     steps.push(
         "4º En destino: se comprueba el SHA-256 de cada fichero antes de dar \
@@ -1344,7 +1340,10 @@ mod tests {
         fs::write(format!("{}/msgstore.db", dbdir), b"SQLite format 3\0fake").unwrap();
 
         let items = inventory(&dir);
-        let wa = items.iter().find(|i| i.source == "whatsapp").expect("whatsapp");
+        let wa = items
+            .iter()
+            .find(|i| i.source == "whatsapp")
+            .expect("whatsapp");
         assert_eq!(wa.status, STATUS_ENCRYPTED_KEYSTORE);
         assert!(wa.encrypted);
         assert!(wa.notes.contains("Keystore"));
@@ -1502,7 +1501,9 @@ mod tests {
     fn lo_no_recuperable_se_declara_con_motivo_y_rescate() {
         let nr = not_recoverable();
         assert!(nr.len() >= 4);
-        assert!(nr.iter().all(|n| !n.what.is_empty() && !n.reason.is_empty()));
+        assert!(nr
+            .iter()
+            .all(|n| !n.what.is_empty() && !n.reason.is_empty()));
         assert!(nr
             .iter()
             .any(|n| n.what.contains("keystore2") || n.what.contains("Keystore")));
@@ -1583,11 +1584,7 @@ mod tests {
             "org.torproject.torbrowser",
             "com.sec.android.app.sbrowser",
         ] {
-            assert!(
-                b.iter().any(|x| x.package == p),
-                "falta el navegador {}",
-                p
-            );
+            assert!(b.iter().any(|x| x.package == p), "falta el navegador {}", p);
         }
     }
 
@@ -1620,12 +1617,8 @@ mod tests {
         assert!(exc.iter().any(|p| p.contains("CacheStorage")));
 
         let exclusiones = browser_backup_exclusions();
-        assert!(exclusiones
-            .iter()
-            .any(|(q, _)| q.contains("app_webview")));
-        assert!(exclusiones
-            .iter()
-            .any(|(_, r)| r.contains("keystore")));
+        assert!(exclusiones.iter().any(|(q, _)| q.contains("app_webview")));
+        assert!(exclusiones.iter().any(|(_, r)| r.contains("keystore")));
     }
 
     #[test]
@@ -1642,7 +1635,6 @@ mod tests {
             .unwrap();
         assert!(l1.includes.join(" ").contains("keystore2"));
     }
-
 
     #[test]
     fn el_perfil_de_cada_motor_apunta_a_sus_rutas_reales() {

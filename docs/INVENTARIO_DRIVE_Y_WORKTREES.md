@@ -110,7 +110,7 @@ en 83 sesiones** (medido en `FACTS.md`).
 | `bin/rizin` + `rz-gg` | Rizin 0.9.1 estático con el plugin de Ghidra |
 | `gore-patched/`, `goreprobe/` | GoReSym parcheado y sonda de RE |
 | `gostringungarbler/` | (Google) resuelve strings de Go ofuscado con `garble` |
-| `retdec.tar.xz` | RetDec (descargado; **NO MEDIDO** en este binario) |
+| `retdec.tar.xz` | RetDec (descargado; **NOT MEASURED** en este binario) |
 | `go/`, `gopath/` | el árbol de fuentes de Go |
 | `proj-w0`, `proj-w1`, `proj-w2` | los proyectos Ghidra de los 3 workers |
 | `go.funcs.tsv` (161.682), `go.funcs.real.tsv` (61.896) | el `pclntab` completo y su parte "real" |

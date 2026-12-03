@@ -34,20 +34,52 @@ pub const MAX_TIMEOUT_MS: u64 = 300_000;
 /// Comando que exige confirmación explícita (`confirm_destructive`).
 const DESTRUCTIVE_MARKERS: &[&str] = &[
     // borrado masivo
-    "rm -rf", "rm -fr", "rm -r -f", "rm -f -r", "rm --recursive", "rm --force",
-    "--no-preserve-root", "shred", "wipe", "wipe_data",
+    "rm -rf",
+    "rm -fr",
+    "rm -r -f",
+    "rm -f -r",
+    "rm --recursive",
+    "rm --force",
+    "--no-preserve-root",
+    "shred",
+    "wipe",
+    "wipe_data",
     // particiones / flash
-    "mkfs", "mke2fs", "mkswap", "fdisk", "sfdisk", "parted", "blkdiscard",
-    "dd if=", "dd of=", "flash_erase", "fastboot", "recovery --wipe",
-    "> /dev/block", "> /dev/mmcblk", "/dev/block/sd",
+    "mkfs",
+    "mke2fs",
+    "mkswap",
+    "fdisk",
+    "sfdisk",
+    "parted",
+    "blkdiscard",
+    "dd if=",
+    "dd of=",
+    "flash_erase",
+    "fastboot",
+    "recovery --wipe",
+    "> /dev/block",
+    "> /dev/mmcblk",
+    "/dev/block/sd",
     // arranque
-    "reboot bootloader", "reboot fastboot", "enter bootloader",
+    "reboot bootloader",
+    "reboot fastboot",
+    "enter bootloader",
     // denegación de servicio
-    ":(){", ":|:&",
+    ":(){",
+    ":|:&",
     // ejecución de código descargado (un agente no debe correr lo que baja)
-    "curl | sh", "curl | bash", "wget | sh", "wget | bash", "| sh", "| bash",
+    "curl | sh",
+    "curl | bash",
+    "wget | sh",
+    "wget | bash",
+    "| sh",
+    "| bash",
     // destruye datos de forma silenciosa
-    "cat /dev/zero", "cat /dev/urandom >", "mv /data", "mv /system", "mv /sdcard",
+    "cat /dev/zero",
+    "cat /dev/urandom >",
+    "mv /data",
+    "mv /system",
+    "mv /sdcard",
 ];
 /// Escapa un valor para interpolarlo **de forma segura** en un `sh -c`.
 /// Todo lo que venga del modelo pasa por aquí: sin esto, un parámetro con
@@ -291,18 +323,20 @@ du -k -d 1 /data/media/0 2>/dev/null | sort -rn | head -12
 // ========================================================================= //
 // props_and_settings
 // ========================================================================= //
-pub fn props_and_settings(action: &str, namespace: &str, key: &str, value: &str, delete: bool) -> Value {
+pub fn props_and_settings(
+    action: &str,
+    namespace: &str,
+    key: &str,
+    value: &str,
+    delete: bool,
+) -> Value {
     match action {
         "get" => {
             if key.is_empty() {
                 let r = root_exec("getprop", 15_000, DEFAULT_MAX_CHARS);
                 json!({ "ok": true, "props": r.stdout })
             } else {
-                let r = root_exec(
-                    &format!("getprop {}", sh_quote(key)),
-                    15_000,
-                    4096,
-                );
+                let r = root_exec(&format!("getprop {}", sh_quote(key)), 15_000, 4096);
                 json!({ "ok": true, "key": key, "value": r.stdout.trim() })
             }
         }
@@ -345,7 +379,10 @@ pub fn props_and_settings(action: &str, namespace: &str, key: &str, value: &str,
                 format!("settings put {} {} {}", ns, sh_quote(key), sh_quote(value))
             };
             let r = root_exec(&cmd, 20_000, 8192);
-            audit("settings.put", &json!({"ns": ns, "key": key, "delete": delete}));
+            audit(
+                "settings.put",
+                &json!({"ns": ns, "key": key, "delete": delete}),
+            );
             json!({ "ok": r.code == Some(0), "output": r.combined() })
         }
         other => err("bad_action", &format!("acción no soportada: {}", other)),
@@ -432,7 +469,9 @@ magisk --sqlite "SELECT key,value FROM settings;" 2>/dev/null
                 return err("missing_module", "hace falta module_id");
             }
             let path = format!("/data/adb/modules/{}", id);
-            if !path.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
+            if !path
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
             {
                 return err("bad_module_id", "module_id con caracteres no permitidos");
             }
@@ -449,7 +488,9 @@ magisk --sqlite "SELECT key,value FROM settings;" 2>/dev/null
             if id.is_empty() {
                 return err("missing_module", "hace falta module_id");
             }
-            if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
+            if !id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
             {
                 return err("bad_module_id", "module_id con caracteres no permitidos");
             }
@@ -467,8 +508,14 @@ magisk --sqlite "SELECT key,value FROM settings;" 2>/dev/null
                     "note": "movido, no borrado: reversible hasta el próximo reinicio" })
         }
         "create_or_update" => {
-            let id = if id.is_empty() { "megadaemon_extra" } else { id };
-            if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            let id = if id.is_empty() {
+                "megadaemon_extra"
+            } else {
+                id
+            };
+            if !id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
             {
                 return err("bad_module_id", "module_id con caracteres no permitidos");
             }
@@ -481,7 +528,10 @@ magisk --sqlite "SELECT key,value FROM settings;" 2>/dev/null
                 desc = sh_quote(if description.is_empty() { "Modulo auxiliar de MegaDaemon" } else { description }),
             );
             let r = root_exec(&script, 20_000, 8192);
-            audit("magisk.module", &json!({"action": "create_or_update", "id": id}));
+            audit(
+                "magisk.module",
+                &json!({"action": "create_or_update", "id": id}),
+            );
             json!({ "ok": r.code == Some(0), "module": id, "output": r.combined() })
         }
         other => err("bad_action", &format!("acción no soportada: {}", other)),
@@ -658,7 +708,10 @@ pub fn kernel_and_blocks(action: &str, lines: u32, partition: &str, dst: &str) -
                 sh_quote(dst)
             );
             let r = root_exec(&cmd, 300_000, 32 * 1024);
-            audit("kernel.dump_partition", &json!({"partition": partition, "dst": dst}));
+            audit(
+                "kernel.dump_partition",
+                &json!({"partition": partition, "dst": dst}),
+            );
             json!({ "ok": r.code == Some(0), "output": r.combined() })
         }
         other => err("bad_action", &format!("acción no soportada: {}", other)),
@@ -668,10 +721,20 @@ pub fn kernel_and_blocks(action: &str, lines: u32, partition: &str, dst: &str) -
 // ========================================================================= //
 // app_control
 // ========================================================================= //
-pub fn app_control(action: &str, scope: &str, package: &str, permission: &str, op: &str, mode: &str, apk_path: &str, keep_data: bool) -> Value {
+pub fn app_control(
+    action: &str,
+    scope: &str,
+    package: &str,
+    permission: &str,
+    op: &str,
+    mode: &str,
+    apk_path: &str,
+    keep_data: bool,
+) -> Value {
     let pkg_ok = |p: &str| {
         !p.is_empty()
-            && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
+            && p.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
     };
     match action {
         "list" => {
@@ -716,7 +779,10 @@ pub fn app_control(action: &str, scope: &str, package: &str, permission: &str, o
                 format!("pm enable {}", sh_quote(package))
             };
             let r = root_exec(&cmd, 30_000, 8192);
-            audit("app.control", &json!({"action": action, "package": package}));
+            audit(
+                "app.control",
+                &json!({"action": action, "package": package}),
+            );
             json!({ "ok": r.code == Some(0), "package": package, "output": r.combined() })
         }
         "uninstall" => {
@@ -729,7 +795,10 @@ pub fn app_control(action: &str, scope: &str, package: &str, permission: &str, o
                 format!("pm uninstall {}", sh_quote(package))
             };
             let r = root_exec(&cmd, 120_000, 16_384);
-            audit("app.uninstall", &json!({"package": package, "keep_data": keep_data}));
+            audit(
+                "app.uninstall",
+                &json!({"package": package, "keep_data": keep_data}),
+            );
             json!({ "ok": r.code == Some(0), "package": package, "output": r.combined() })
         }
         "clear_data" | "clear_cache" => {
@@ -742,16 +811,20 @@ pub fn app_control(action: &str, scope: &str, package: &str, permission: &str, o
                 format!("pm trim-caches 1G {}", sh_quote(package))
             };
             let r = root_exec(&cmd, 180_000, 16_384);
-            audit("app.control", &json!({"action": action, "package": package}));
+            audit(
+                "app.control",
+                &json!({"action": action, "package": package}),
+            );
             json!({ "ok": r.code == Some(0), "package": package, "output": r.combined() })
         }
         "grant_perm" | "revoke_perm" => {
             if !pkg_ok(package) || permission.is_empty() {
                 return err("missing_args", "hace falta package y permission");
             }
-            if !permission.chars().all(|c| {
-                c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' || c == '/'
-            }) {
+            if !permission
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' || c == '/')
+            {
                 return err("bad_permission", "permission no válida");
             }
             let cmd = if action == "grant_perm" {
@@ -799,7 +872,10 @@ pub fn app_control(action: &str, scope: &str, package: &str, permission: &str, o
                 return err("bad_package", "package no válido");
             }
             let r = root_exec(
-                &format!("monkey -p {} -c android.intent.category.LAUNCHER 1", sh_quote(package)),
+                &format!(
+                    "monkey -p {} -c android.intent.category.LAUNCHER 1",
+                    sh_quote(package)
+                ),
                 30_000,
                 8192,
             );
@@ -812,7 +888,19 @@ pub fn app_control(action: &str, scope: &str, package: &str, permission: &str, o
 // ========================================================================= //
 // screen_and_ui
 // ========================================================================= //
-pub fn screen_and_ui(action: &str, x: i32, y: i32, x1: i32, y1: i32, x2: i32, y2: i32, duration_ms: i32, key: &str, text: &str, save_path: &str) -> Value {
+pub fn screen_and_ui(
+    action: &str,
+    x: i32,
+    y: i32,
+    x1: i32,
+    y1: i32,
+    x2: i32,
+    y2: i32,
+    duration_ms: i32,
+    key: &str,
+    text: &str,
+    save_path: &str,
+) -> Value {
     match action {
         "screenshot" => {
             let path = if save_path.is_empty() {
@@ -838,11 +926,7 @@ pub fn screen_and_ui(action: &str, x: i32, y: i32, x1: i32, y1: i32, x2: i32, y2
             json!({ "ok": true, "ui": r.stdout })
         }
         "tap" => {
-            let r = root_exec(
-                &format!("input tap {} {}", x, y),
-                15_000,
-                4096,
-            );
+            let r = root_exec(&format!("input tap {} {}", x, y), 15_000, 4096);
             json!({ "ok": r.code == Some(0), "output": r.combined() })
         }
         "swipe" => {
@@ -861,11 +945,7 @@ pub fn screen_and_ui(action: &str, x: i32, y: i32, x1: i32, y1: i32, x2: i32, y2
             if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
                 return err("bad_key", "key no permitida (sólo A-Z0-9_)");
             }
-            let r = root_exec(
-                &format!("input keyevent {}", sh_quote(key)),
-                15_000,
-                4096,
-            );
+            let r = root_exec(&format!("input keyevent {}", sh_quote(key)), 15_000, 4096);
             json!({ "ok": r.code == Some(0), "output": r.combined() })
         }
         "text" => {
@@ -874,11 +954,7 @@ pub fn screen_and_ui(action: &str, x: i32, y: i32, x1: i32, y1: i32, x2: i32, y2
             }
             // `input text` no puede llevar comillas: se codifica con %s.
             let encoded = text.replace(' ', "%s");
-            let r = root_exec(
-                &format!("input text {}", sh_quote(&encoded)),
-                20_000,
-                4096,
-            );
+            let r = root_exec(&format!("input text {}", sh_quote(&encoded)), 20_000, 4096);
             json!({ "ok": r.code == Some(0), "output": r.combined() })
         }
         other => err("bad_action", &format!("acción no soportada: {}", other)),
@@ -921,7 +997,7 @@ pub fn fs_read(path: &str, base64: bool, max_bytes: usize) -> Value {
 
 /// Trocea el base64 para que **ningún argv** pase del límite del kernel.
 ///
-/// MEDIDO (2026-11-26, móvil): un argumento de Linux no puede pasar de
+/// MEASURED (2026-11-26, móvil): un argumento de Linux no puede pasar de
 /// 128 KiB (`MAX_ARG_STRLEN`) y el comando entero viaja como un único
 /// argumento de `su -c` ⇒ escribir un binario de 133 KB (180 KB de base64)
 /// moría con `Argument list too long (os error 7)`.
@@ -962,7 +1038,11 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
             "escribir en /dev/block o /system exige confirm_destructive=true",
         );
     }
-    let tmp = format!("{}/.md_write_{}", crate::cockpit_server::state_dir(), std::process::id());
+    let tmp = format!(
+        "{}/.md_write_{}",
+        crate::cockpit_server::state_dir(),
+        std::process::id()
+    );
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
     // El contenido se escribe vía heredoc para no meterlo en el argv
     // (ni que aparezca en `ps`).  En modo base64 se decodifica primero,
@@ -989,7 +1069,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
         use base64ct::Encoding;
         base64ct::Base64::encode_string(content.as_bytes())
     };
-    // MEDIDO (2026-11-26, móvil): con TODO el base64 en el argv, escribir
+    // MEASURED (2026-11-26, móvil): con TODO el base64 en el argv, escribir
     // el inyector (133 KB → 180 KB de base64) moría con
     //     "no se pudo ejecutar 'su': Argument list too long (os error 7)"
     // porque el límite de UN argumento en Linux son 128 KiB (`MAX_ARG_STRLEN`)
@@ -1113,7 +1193,10 @@ pub fn root_exec_tool(command: &str, timeout_ms: u64, max_chars: usize, confirm:
         );
     }
     let r = root_exec(command, timeout_ms, max_chars);
-    audit("root_exec", &json!({"cmd": command, "rc": r.code, "ms": r.duration_ms}));
+    audit(
+        "root_exec",
+        &json!({"cmd": command, "rc": r.code, "ms": r.duration_ms}),
+    );
     json!({ "ok": r.code == Some(0), "command": command, "result": r.to_json() })
 }
 
@@ -1301,7 +1384,12 @@ pub fn tool_definitions() -> Value {
 
 /// Despacha una herramienta de dispositivo.
 pub fn dispatch(name: &str, args: &Value) -> Value {
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let i = |k: &str| args.get(k).and_then(|v| v.as_i64()).unwrap_or(0) as i32;
     let u = |k: &str| args.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
     let b = |k: &str| args.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
@@ -1315,7 +1403,13 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
             b("confirm_destructive"),
         ),
         "fs_read" => fs_read(&s("path"), b("base64"), u("max_bytes") as usize),
-        "fs_write" => fs_write(&s("path"), &s("content"), b("base64"), &s("chmod"), b("confirm_destructive")),
+        "fs_write" => fs_write(
+            &s("path"),
+            &s("content"),
+            b("base64"),
+            &s("chmod"),
+            b("confirm_destructive"),
+        ),
         "find_duplicates" => find_duplicates(&s("path"), u("min_size_kb")),
         "props_and_settings" => props_and_settings(
             &s("action"),
@@ -1332,19 +1426,18 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
             &s("description"),
             &s("zip_path"),
             b("enable"),
-            args.get("dry_run").and_then(|v| v.as_bool()).unwrap_or(true),
+            args.get("dry_run")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true),
         ),
         "root_occlusion_audit" => root_occlusion_audit(
             args.get("packages").unwrap_or(&Value::Null),
             &s("package"),
             &s("mode"),
         ),
-        "kernel_and_blocks" => kernel_and_blocks(
-            &s("action"),
-            u("lines") as u32,
-            &s("partition"),
-            &s("dst"),
-        ),
+        "kernel_and_blocks" => {
+            kernel_and_blocks(&s("action"), u("lines") as u32, &s("partition"), &s("dst"))
+        }
         // v13.4 — respaldo seguro del kernel (volcado + SHA-256 + Drive +
         // plan de rollback). Módulo propio: `kernel_and_blocks.rs`.
         "kernel_backup" => crate::kernel_and_blocks::tool_dispatch(&args),
@@ -1374,7 +1467,15 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
             &s("text"),
             &s("save_path"),
         ),
-        other => err("unknown_tool", &format!("herramienta desconocida: {}", other)),
+        // AUTORREPARACION: la orden del bus de ordenes (Drive) que dice
+        // "arreglate" al movil.  Es el MISMO camino que la API y el MCP
+        // (una sola implementacion) y el motor se guarda el presupuesto
+        // ⇒ no puede entrar en bucle.
+        "autorreparar" | "reparar_entorno" => crate::autorreparacion::tool_dispatch(args),
+        other => err(
+            "unknown_tool",
+            &format!("herramienta desconocida: {}", other),
+        ),
     }
 }
 
@@ -1401,7 +1502,7 @@ mod tests {
 
     #[test]
     fn el_troceado_no_pierde_un_solo_byte() {
-        // MEDIDO (2026-11-26, movil): con el base64 entero en el argv la
+        // MEASURED (2026-11-26, movil): con el base64 entero en el argv la
         // escritura del inyector (180 KB) moria con E2BIG.
         let payload = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo="; // 36 B
         let trozos = trocear_para_escritura(payload, 10);
@@ -1426,11 +1527,25 @@ mod tests {
         let arr = defs.as_array().unwrap();
         let nombres: Vec<&str> = arr.iter().filter_map(|d| d["name"].as_str()).collect();
         for esperado in [
-            "system_overview", "root_exec", "fs_read", "fs_write", "find_duplicates",
-            "props_and_settings", "selinux_control", "magisk_module", "kernel_and_blocks",
-            "kernel_backup", "inject_hooks", "app_control", "screen_and_ui",
+            "system_overview",
+            "root_exec",
+            "fs_read",
+            "fs_write",
+            "find_duplicates",
+            "props_and_settings",
+            "selinux_control",
+            "magisk_module",
+            "kernel_and_blocks",
+            "kernel_backup",
+            "inject_hooks",
+            "app_control",
+            "screen_and_ui",
         ] {
-            assert!(nombres.contains(&esperado), "falta la herramienta {}", esperado);
+            assert!(
+                nombres.contains(&esperado),
+                "falta la herramienta {}",
+                esperado
+            );
         }
     }
 
@@ -1445,7 +1560,8 @@ mod tests {
                         assert!(
                             v.get("enum").is_some(),
                             "{}: el parámetro {} debería ser un enum (no texto libre)",
-                            name, k
+                            name,
+                            k
                         );
                     }
                 }

@@ -125,16 +125,20 @@ fn main() {
             .and_then(|d| d.contenido.as_ref())
         {
             Some(contenido) => match fs::write(&destino, contenido) {
-                Ok(()) => volcado = Some(format!(
-                    "{} bytes descifrados -> {}",
-                    contenido.len(),
-                    destino
-                )),
+                Ok(()) => {
+                    volcado = Some(format!(
+                        "{} bytes descifrados -> {}",
+                        contenido.len(),
+                        destino
+                    ))
+                }
                 Err(e) => volcado = Some(format!("no se pudo escribir {}: {}", destino, e)),
             },
-            None => volcado = Some(
-                "no se pudo descifrar el contenido (mira \"notas\" y \"descifrado\")".into(),
-            ),
+            None => {
+                volcado = Some(
+                    "no se pudo descifrar el contenido (mira \"notas\" y \"descifrado\")".into(),
+                )
+            }
         }
     }
     let descifrado = report.descifrado.as_ref().map(|d| {

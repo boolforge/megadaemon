@@ -4,7 +4,7 @@
 //!
 //! El canal "estable" (`mdtmfnc.duckdns.org`) depende de internet y de un
 //! tercero (DuckDNS) y de otro tercero (Cloudflare) para el quick tunnel.
-//! MEDIDO (2026-11-21): el canónico daba `000` porque el A record apuntaba a
+//! MEASURED (2026-11-21): el canónico daba `000` porque el A record apuntaba a
 //! la IP del sandbox en vez de a la del PC de casa, y el quick tunnel es
 //! efímero por diseño.
 //!
@@ -53,37 +53,10 @@ pub fn now_epoch() -> u64 {
 /// (hotspot) al mismo tiempo, y cada uno es una ruta de entrada distinta.
 #[cfg(unix)]
 pub fn local_ipv4_all() -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
-    unsafe {
-        if libc::getifaddrs(&mut ifap) != 0 {
-            return Vec::new();
-        }
-        let mut cur = ifap;
-        while !cur.is_null() {
-            let ifa = &*cur;
-            if !ifa.ifa_addr.is_null() {
-                let sa = unsafe { &*ifa.ifa_addr };
-                if sa.sa_family as i32 == libc::AF_INET {
-                    let flags = ifa.ifa_flags as i32;
-                    let up = flags & libc::IFF_UP != 0;
-                    let loopback = flags & libc::IFF_LOOPBACK != 0;
-                    if up && !loopback {
-                        let sin = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in) };
-                        // `s_addr` está en orden de red en memoria.
-                        let ip = Ipv4Addr::from(sin.sin_addr.s_addr.to_ne_bytes());
-                        let s = ip.to_string();
-                        if !out.contains(&s) {
-                            out.push(s);
-                        }
-                    }
-                }
-            }
-            cur = ifa.ifa_next;
-        }
-        libc::freeifaddrs(ifap);
-    }
-    out
+    // La enumeración de interfaces vive en la frontera común del crate
+    // (`crate::sys`): allí está el único `unsafe` y la regla es que ningún
+    // otro módulo hable con el sistema por su cuenta.
+    crate::sys::ipv4_locales().unwrap_or_default()
 }
 
 /// Igual que [`local_ipv4_all`] pero sin `getifaddrs` (respaldo).
@@ -163,7 +136,11 @@ impl Beacon {
         if v.get("kind").and_then(|k| k.as_str()) != Some(BEACON_KIND) {
             return None;
         }
-        let id = v.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let id = v
+            .get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let ips = v
             .get("ips")
             .and_then(|x| x.as_array())
@@ -174,10 +151,7 @@ impl Beacon {
             })
             .unwrap_or_default();
         let port = v.get("port").and_then(|p| p.as_u64()).unwrap_or(9090) as u16;
-        let url = v
-            .get("url")
-            .and_then(|u| u.as_str())
-            .map(|s| s.to_string());
+        let url = v.get("url").and_then(|u| u.as_str()).map(|s| s.to_string());
         Some(Beacon {
             id,
             ips,
@@ -193,7 +167,8 @@ impl Beacon {
 /// Pensado para el lado PC/sandbox: `md-lan-listen` o el script de Python.
 pub fn listen_beacons(timeout: Duration) -> Option<Beacon> {
     let sock = UdpSocket::bind(("0.0.0.0", BEACON_PORT)).ok()?;
-    sock.set_read_timeout(Some(Duration::from_millis(500))).ok()?;
+    sock.set_read_timeout(Some(Duration::from_millis(500)))
+        .ok()?;
     let deadline = std::time::Instant::now() + timeout;
     let mut buf = [0u8; 4096];
     while std::time::Instant::now() < deadline {

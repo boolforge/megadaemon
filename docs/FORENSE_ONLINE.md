@@ -59,7 +59,7 @@ Y por la tool MCP `doctor` (acciones: `doctor`, `salud`, `entorno`, `repair`,
 `reconectar`, `scan`, `recover`, `todo`, `selftest`). Las acciones que tocan
 el sistema exigen `aplicar: true` **y** `confirmar: true`.
 
-## 4. Por qué es fiable (todo MEDIDO)
+## 4. Por qué es fiable (todo MEASURED)
 
 - **SHA-256 propio**, contrastado contra `sha256sum` y contra el vector
   conocido de la RFC: permite comprobar que el binario *en servicio* es la

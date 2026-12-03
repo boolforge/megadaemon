@@ -49,7 +49,10 @@ fn main() {
 /// Ejecuta la orden y devuelve el código de salida (0 = todo bien).
 fn ejecutar(args: &[String]) -> i32 {
     if args.is_empty() {
-        println!("{}", json!({"ok": false, "error": "faltan argumentos", "uso": USO}));
+        println!(
+            "{}",
+            json!({"ok": false, "error": "faltan argumentos", "uso": USO})
+        );
         return 2;
     }
     match args[0].as_str() {
@@ -136,7 +139,10 @@ fn buscar_dlopen(args: &[String]) -> i32 {
     };
     match inject::resolver_dlopen(pid) {
         Ok(d) => {
-            println!("{}", json!({"ok": true, "pid": pid, "dlopen": format!("0x{:x}", d)}));
+            println!(
+                "{}",
+                json!({"ok": true, "pid": pid, "dlopen": format!("0x{:x}", d)})
+            );
             0
         }
         Err(e) => {

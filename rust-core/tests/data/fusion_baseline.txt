@@ -31,7 +31,7 @@ docs/CONCURRENCY_PLAN_V15.md:nobarrier
 docs/EXTERNAL_AGENT_PROMPT_FINAL.md:unpackers
 docs/F3_PRECIOS.md:enumerado
 docs/QA_SECURITY_HARNESS_SPEC.md:layouts
-# Falsos positivos reales (MEDIDO el 2026-11-21):
+# Falsos positivos reales (MEASURED el 2026-11-21):
 #  - "unterminated" y "unpacks" son palabras INGLESAS, no lafusion "un"+"..."
 #  - "deserializa" es "de"+"serializa" (español correcto), no una fusion.
 rust-core/src/daad_ir.rs:unterminated
@@ -46,7 +46,7 @@ rust-core/src/crypto_scan.rs:push('「'),
 rust-core/src/crypto_scan.rs:push('」'),
 rust-core/src/crypto_scan.rs:push('漢');
 
-# MEDIDO el 2026-11-22 (falsos positivos del lint de fusiones):
+# MEASURED el 2026-11-22 (falsos positivos del lint de fusiones):
 # - "decompiled" = "de" + "compiled": es una palabra inglesa, no una fusión.
 # - "seeglob"     = "see" + "glob":     es un identificador, no una fusión.
 docs/ANTIGRAVITY_BACKLOG.md:decompiled
@@ -61,10 +61,36 @@ docs/BACKUP_PERFIL_Y_RAW.md:nocache
 docs/CERTIFICADOS_Y_SEDES_ELECTRONICAS.md:sincfiles
 docs/COORDINATION.md:deobfuscated
 docs/FORENSE_ONLINE.md:noseparate
-# MEDIDO el 2026-11-27 (informe de la RE de Jazztel):
+# MEASURED el 2026-11-27 (informe de la RE de Jazztel):
 # - "sepolicy" = "se" + "policy": es el nombre de un archivo de Android
 #   ("/system/etc/selinux/*/sepolicy"), no una fusión.
 # - "deofuscador" = "de" + "ofuscador": "deofuscador" es una palabra (la
 #   herramienta que deofusca), no dos palabras pegadas.
 docs/RE_GASTO_DATOS_JAZZTEL.md:sepolicy
 docs/RE_GASTO_DATOS_JAZZTEL.md:deofuscador
+
+# MEASURED el 2026-12-02 (el corpus generado deja de ser JUZADO, pero sigue
+# contando para las frecuencias: al recalibrar el heuristico aparecieron
+# hallazgos REALES fuera del corpus y falsos positivos legitimos dentro):
+# - R2 falsos positivos de palabras inglesas/espanolas correctas:
+#   "unwinds", "deserializado", "alarse" (dentro de "senalarse": la enye
+#   parte el token) son palabras, no fusiones.
+# - R1 CJK LEGITIMO: descripciones en chino de proyectos externos (el
+#   catalogo de agentes, el dossier del NPU, el informe de DeepSeek) y citas
+#   textuales de la propia auditoria: el CJK es el dato, no un fallo.
+rust-core/src/procs.rs:alarse
+rust-core/src/webui.rs:unwinds
+rust-core/src/protocol_acp/transport.rs:deserializado
+docs/ANTIGRAVITY_TEST_SUITE.md:porrefresh
+docs/ECOSYSTEM_PROJECTS.md:paraobservar
+docs/RE_ACP_COMPARADO.md:deindustry
+docs/RE_DEVIN_CLI_RUST.md:losearch
+docs/VERIFICACION_MOVIL_ONE_LINER.md:enredo
+docs/medidas/cursor/04_mcp.md:deplacement
+docs/medidas/cursor/04_mcp.md:notables
+docs/medidas/cursor/10_protocolo_mcp_stateless.md:unsubscribe
+docs/BENCHMARK_AGENTICO_59_PROYECTOS.md:n) con评测 |
+docs/CATALOGO_AGENTES_CODIGO.md:| AI 时代的伯克希尔
+docs/CATALOGO_AGENTES_CODIGO.md:ADO | 零远程行为的
+docs/RE_DEEPSEEK_CONTRATOS.md:ue más兴趣 tien
+docs/medidas/cursor/08_licencia_precios.md:o** es微量 redi

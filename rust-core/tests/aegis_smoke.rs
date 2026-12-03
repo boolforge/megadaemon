@@ -1,7 +1,7 @@
 //! Arnés de pruebas de AEGIS-256 contra los vectores de la RFC 10032.
 
-use megadaemon_core::backup_vault;
 use megadaemon_core::aegis;
+use megadaemon_core::backup_vault;
 
 use megadaemon_core::aegis::*;
 
@@ -58,7 +58,10 @@ fn vector_1_de_la_rfc() {
     assert_eq!(hex(&tag), "3fe91994768b332ed7f570a19ec5896e");
     let (ct256, tag256) = encrypt(&key, &nonce, &msg, &[], 32).unwrap();
     assert_eq!(hex(&ct256), "754fc3d8c973246dcc6d741412a4b236");
-    assert_eq!(hex(&tag256), "1181a1d18091082bf0266f66297d167d2e68b845f61a3b0527d31fc7b7b89f13");
+    assert_eq!(
+        hex(&tag256),
+        "1181a1d18091082bf0266f66297d167d2e68b845f61a3b0527d31fc7b7b89f13"
+    );
 }
 
 #[test]

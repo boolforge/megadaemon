@@ -8,7 +8,7 @@
 //! * la **llamada remota** (`dlopen` en el proceso objetivo) se construye con
 //!   los registros correctos.
 //!
-//! MEDIDO vs NO VERIFICADO: aquí no se puede **inyectar** de verdad (haría
+//! MEASURED vs NO VERIFICADO: aquí no se puede **inyectar** de verdad (haría
 //! falta un proceso ajeno y `ptrace` con permisos); lo que se comprueba aquí
 //! es la **construcción** de la llamada y el **comportamiento del dispatch**.
 //! La inyección real se verifica en el móvil (ver
@@ -22,7 +22,9 @@ use serde_json::json;
 #[test]
 fn la_tool_inject_hooks_esta_declarada() {
     let defs = android::tool_definitions();
-    let arr = defs.as_array().expect("tool_definitions devuelve una lista");
+    let arr = defs
+        .as_array()
+        .expect("tool_definitions devuelve una lista");
     let d = arr
         .iter()
         .find(|d| d["name"] == "inject_hooks")
@@ -111,7 +113,7 @@ fn el_inyector_resuelve_pids_y_nombres_desde_proc() {
 
 #[test]
 fn la_llamada_remota_se_construye_con_los_registros_correctos() {
-    // MEDIDO (2026-11-23): con `default()` el SP vale 0 y la comprobacion
+    // MEASURED (2026-11-23): con `default()` el SP vale 0 y la comprobacion
     // "la ruta va por debajo del SP" no puede cumplirse => test rojo por un
     // motivo artificial.  Aqui hay registros REALISTAS.
     let mut regs = inject::Registros::default();
@@ -127,7 +129,10 @@ fn la_llamada_remota_se_construye_con_los_registros_correctos() {
     assert_eq!(llamada.pc, 0x7fff_1234_5678, "el PC debe ser dlopen");
     assert_eq!(llamada.arg0, 0x1000, "el primer argumento es la ruta");
     assert_eq!(llamada.arg1, 0x2 | 0x100, "RTLD_NOW|RTLD_GLOBAL");
-    assert_eq!(llamada.magico, 0, "la dirección de retorno es la mágica (0)");
+    assert_eq!(
+        llamada.magico, 0,
+        "la dirección de retorno es la mágica (0)"
+    );
 
     // La ruta se escribe POR DEBAJO del SP original (memoria libre).
     #[cfg(target_arch = "aarch64")]

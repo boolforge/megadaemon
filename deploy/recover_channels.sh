@@ -5,25 +5,22 @@
 # Ejecutar como root en el móvil:
 #     su -mm -c 'sh /data/local/tmp/megadaemon/recover_channels.sh'
 #
-# REGLAS (pedidas por el bus de coordinación, para no pisar a otro agente):
-#   * NO reinicia el daemon si /health ya responde 200 → en ese caso sólo
-#     relanza cloudflared. Si el daemon está muerto, THEN sí relanza el
-#     supervisor completo.
+# REGLAS (del bus de coordinación, para no pisar a otro agente):
+#   * NO reinicia el daemon si /health ya responde 200 → sólo relanza
+#     cloudflared; si el daemon está muerto, sí relanza el supervisor.
 #   * NO toca ni borra board.sqlite (5 tasks + 1 instancia + 7 eventos).
-#   * La URL del túnel se EXTRAE DE tunnel.log (cloudflared la imprime ahí),
-#     nunca se inventa ni se reescribe a mano: se escribe en bucle cada 15 s
-#     hasta que aparece, y tunnel.url se vacía al principio para que nadie
-#     use una URL muerta.
-#
-# Qué hace:
-#   1. ¿daemon vivo? (9090 escuchando) → decide si relanzar supervisor o no;
-#   2. relanza cloudflared (9090) y el legacy (8765) si faltan;
-#   3. escribe tunnel.url / tunnel8765.url desde los logs, en bucle;
-#   4. imprime estado (RAM, procesos, puertos) y la URL nueva.
+#   * La URL del túnel se EXTRAE de tunnel.log (cloudflared la imprime ahí),
+#     nunca se inventa: se escribe en bucle cada 15 s hasta que aparece.
+# Qué hace: ¿daemon vivo? → relanza cloudflared (9090) y el legacy (8765)
+#   si faltan → escribe tunnel.url / tunnel8765.url → imprime el estado.
 # ---------------------------------------------------------------------------
-LOG=/data/local/tmp/megadaemon
-CF=/data/data/com.termux/files/usr/bin/cloudflared
-SUP=/data/adb/service.d/99-megadaemon.sh
+# MEASURED (2026-12-01): el prefijo era el LEGADO (/data/local/tmp), que Android
+# BORRA al reiniciar => el tunnel.url se escribía donde el daemon NO lo lee.
+LOG="${MEGADAEMON_PREFIX:-/data/local/tmp/megadaemon}"
+CF="${CF:-$LOG/cloudflared}"
+[ -x "$CF" ] || CF=/data/adb/megadaemon/cloudflared
+[ -x "$CF" ] || CF=/data/data/com.termux/files/usr/bin/cloudflared
+SUP="${MEGADAEMON_SERVICE_D:-/data/adb/service.d}/99-megadaemon.sh"
 URL_RE='https://[a-z0-9-]*\.trycloudflare\.com'
 
 mkdir -p "$LOG" 2>/dev/null
@@ -64,7 +61,7 @@ if [ -z "$U" ] && [ -x "$CF" ]; then
   : > "$LOG/tunnel.url"
   setsid "$CF" tunnel --no-autoupdate --url http://127.0.0.1:9090 >"$LOG/tunnel.log" 2>&1 &
 fi
-# MEDIDO (2026-11-23): el MCP ya lo sirve el daemon en el MISMO puerto que el
+# MEASURED (2026-11-23): el MCP ya lo sirve el daemon en el MISMO puerto que el
 # cockpit (9090).  El 8765 no tiene NADIE escuchando => ese túnel no puede
 # funcionar y solo consume RAM (y calor) en el móvil.  Por defecto NO se
 # relanza; se puede forzar con MD_MCP_LEGACY_TUNNEL=1.

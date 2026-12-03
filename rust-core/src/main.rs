@@ -36,7 +36,7 @@ fn print_usage() {
     eprintln!("  seere-prompt [es|en]                         Dump the static SEERE system prompt (for token accounting)");
     eprintln!("  seere-grammar                                Dump the active GBNF grammar");
     eprintln!("  power                                        Show battery/charging/thermal state and the active policy");
-    eprintln!("  brillo <sub> [n] [aplicar]                    Brillo del movil: estado | fijar N | maximo | config | reafirmar | shim | sensor | diagnostico [aplicar] | observar [muestras] [s] | adaptativo [aplicar] | vigilante (arrancar|parar|tick)");
+    eprintln!("  brillo <sub> [n] [aplicar]                    Brillo del movil: estado | rapido | informe [muestras] [s] | fijar N | maximo | config | reafirmar | shim | sensor | diagnostico [aplicar] | observar [muestras] [s] | adaptativo [aplicar] | costo | vigilante (arrancar|parar|tick)");
     eprintln!("  seere-selftest                              Run SEERE v12 Assertion Suites & Export Shared GBNF/Prompts");
     eprintln!("  npu-probe                                   Probe Exynos 2100 NPU (/dev/vertex10, EDEN, KleidiAI) & Pin Cores 4-7");
     eprintln!("  npu-probe --vs4l                            Sondea el driver VS4L/NPU (ioctl SIN argumento => devuelve el tamano que espera)");
@@ -91,7 +91,7 @@ fn install_panic_hook() {
 
 fn main() {
     install_panic_hook();
-    // MEDIDO (2026-11-25, movil): el daemon anunciaba el SHA del binario de
+    // MEASURED (2026-11-25, movil): el daemon anunciaba el SHA del binario de
     // DISCO mientras ejecutaba otro en memoria (7 horas de desfase, login
     // roto).  La foto del binario en servicio se toma lo primero, antes de
     // que nada pueda sustituir el fichero.
@@ -121,7 +121,7 @@ fn main() {
             {
                 let ruta = std::env::var("MEGADAEMON_BIN").ok().unwrap_or_else(|| {
                     if cfg!(target_os = "android") {
-                        // MEDIDO (2026-11-23, movil): la ruta estaba en
+                        // MEASURED (2026-11-23, movil): la ruta estaba en
                         // `/data/local/tmp/megadaemon/megadaemon-core`, que es
                         // VOLATIL: el binario ya vive en
                         // `/data/adb/megadaemon/megadaemon-core` => el
@@ -156,7 +156,7 @@ fn main() {
                 // codigo 10.  Sin esto, la actualizacion se instala pero no
                 // entra en servicio hasta el siguiente reinicio.
                 megadaemon_core::supervisor::asegurar_supervisor();
-                // MEDIDO (2026-11-23): la bitácora de desarrollo estaba
+                // MEASURED (2026-11-23): la bitácora de desarrollo estaba
                 // vacía al arrancar (sólo se escribía al auto-actualizar y
                 // al instrumentar) => la UI pintaba «Sin eventos» aunque el
                 // daemon llevaba horas vivo.  Se registra el arranque.
@@ -169,7 +169,7 @@ fn main() {
                         "version": env!("CARGO_PKG_VERSION"),
                     }),
                 );
-                // MEDIDO (2026-11-23, auditoría de calidad): la cola de tareas
+                // MEASURED (2026-11-23, auditoría de calidad): la cola de tareas
                 // se guardaba en disco (`task_scheduler::persist`) pero
                 // `task_scheduler::restore` NO se llamaba NUNCA en todo el
                 // crate => cada reinicio del daemon (o cada auto-actualización
@@ -180,14 +180,14 @@ fn main() {
                 if tareas > 0 {
                     eprintln!("task_scheduler: {tareas} tarea(s) restauradas de la cola en disco");
                 }
-                // MEDIDO (2026-11-23): la URL del tunel publico es EFIMERA
+                // MEASURED (2026-11-23): la URL del tunel publico es EFIMERA
                 // (trycloudflare cambia en cada arranque) y quien coordina
                 // desde fuera no tiene forma de encontrarla.  El movil se
                 // ANUNCIA aqui: publica un "latido" con su URL en el tablon
                 // (Drive) => la flota lo encuentra siempre, aunque el
                 // internet se caiga y la URL cambie al volver.
                 if let Ok(dir) = std::env::var("MEGADAEMON_STATE_DIR") {
-                    // MEDIDO (2026-11-23): el supervisor escribe la URL en
+                    // MEASURED (2026-11-23): el supervisor escribe la URL en
                     // `$PREFIX/tunnel.url` y el daemon la buscaba en
                     // `$STATE_DIR/tunnel.url` => NUNCA se anunciaba el móvil
                     // en el tablón => la flota no lo encontraba.
@@ -217,7 +217,7 @@ fn main() {
                 }
                 // v21: ANUNCIO CONTINUO DEL TÚNEL.
                 //
-                // MEDIDO (2026-11-25): el quick tunnel de Cloudflare genera
+                // MEASURED (2026-11-25): el quick tunnel de Cloudflare genera
                 // una URL ALEATORIA nueva cada vez que se reconecta (y se
                 // reconecta al cambiar de WiFi a datos, al perder cobertura
                 // o al morir cloudflared).  Antes la URL solo se publicaba
@@ -248,9 +248,27 @@ fn main() {
                                 ] {
                                     if let Ok(t) = std::fs::read_to_string(&cand) {
                                         let t = t.trim().to_string();
-                                        if t.starts_with("https://") {
+                                        // MEASURED (2026-12-01, móvil del jefe):
+                                        // `tunnel.url` llegó a valer
+                                        // "https://api.trycloudflare.com" (la
+                                        // URL de la API de Cloudflare, NO un
+                                        // túnel) ⇒ el daemon lo anunciaba a
+                                        // la flota y lo publicaba como
+                                        // marcador de presencia: el root
+                                        // conectaba a una URL que no era del
+                                        // móvil.  Aquí se filtra con el
+                                        // MISMO criterio que usa el resto del
+                                        // daemon (`autorreparacion`).
+                                        if t.starts_with("https://")
+                                            && megadaemon_core::autorreparacion::url_tunel_valida(&t)
+                                        {
                                             url = t;
                                             break;
+                                        }
+                                        if t.starts_with("https://") {
+                                            eprintln!(
+                                                "tunel anunciado: NO, {t} no es un túnel (API de Cloudflare)"
+                                            );
                                         }
                                     }
                                 }
@@ -288,7 +306,7 @@ fn main() {
                     eprintln!("antigravity: runtime no unificado: {e}");
                 }
                 // v20: el BUS DE COORDINACION se despliega al arrancar.
-                // MEDIDO (2026-11-23): `Mesh::attach` no lo llamaba nadie =>
+                // MEASURED (2026-11-23): `Mesh::attach` no lo llamaba nadie =>
                 // el fichero `mesh_board.json` no se creaba nunca y TODAS las
                 // instancias decian "Bus de coordinacion no desplegado": el
                 // enjambre no existia aunque el codigo del bus estuviera
@@ -343,7 +361,7 @@ fn main() {
             }
             // v21: el daemon PUBLICA SU DIAGNOSTICO en Drive cada N min.
             //
-            // MEDIDO (2026-11-25): el diagnóstico dependía de que el
+            // MEASURED (2026-11-25): el diagnóstico dependía de que el
             // usuario pegase texto en el chat.  Con esto el móvil publica
             // su estado (procesos, puertos, /health, stack, binario, log y
             // NDJSON del shim) en `MegaDaemon/diagnostico/<nodo>/` y el
@@ -358,7 +376,7 @@ fn main() {
             }
             // v17: TELEMETRIA A DRIVE + DATOS DE CONEXION.
             //
-            // MEDIDO (2026-11-26): cuando el túnel del móvil cae (el quick
+            // MEASURED (2026-11-26): cuando el túnel del móvil cae (el quick
             // tunnel cambia de hostname y el relé canónico se cae), el
             // sandbox se queda CIEGO y hay queiagnosticar "a mano".  Con esto
             // el móvil EMPUJA su estado y sus datos de conexión a Drive ⇒ el
@@ -385,7 +403,7 @@ fn main() {
             // v21: el daemon RECONCILIA SU PROPIO STACK al arrancar y cada
             // 10 min.
             //
-            // MEDIDO (2026-11-25, movil): el binario se actualizaba pero el
+            // MEASURED (2026-11-25, movil): el binario se actualizaba pero el
             // supervisor se quedaba viejo (con el prefijo VOLATIL) => no
             // encontraba el binario => no podia relanzar el daemon => movil
             // sin daemon y en bucle de reinicios.  Ademas la Web UI servida
@@ -425,7 +443,7 @@ fn main() {
                                     );
                                 }
                             }
-                            // MEDIDO (2026-11-25, movil): con la bateria en
+                            // MEASURED (2026-11-25, movil): con la bateria en
                             // "seal" (<20 % sin cargador) la reconciliacion
                             // se espacia: es trabajo discrecional y solo
                             // importa que el stack este en su sitio.
@@ -438,6 +456,27 @@ fn main() {
                         }
                     })
                     .map_err(|e| eprintln!("stack: no se pudo arrancar la reconciliacion: {e}"));
+            }
+            // v22: el daemon se REPARA SOLO.
+            //
+            // MEASURED (2026-11-28, movil): el "pastel" de procesos (4
+            // supervisores, 4 watchdogs, 5 cloudflared, 6 daemons,
+            // load1=58) lo hacia el keeper, que cuenta como "muerto" al
+            // supervisor cuando no puede leer su cmdline (SELinux) y lo
+            // relanza DETRAS del que ya esta vivo.  Y la URL del tunel se
+            // quedaba con la de la API (api.trycloudflare.com) => el movil
+            // sin URL publica.  Todo eso lo detecta y lo arregla el propio
+            // daemon, cada N minutos, con presupuesto (max por hora),
+            // marca de "ya restaurado" y backoff creciente => NO entra en
+            // bucle.
+            {
+                let min = megadaemon_core::config_efectiva::u64_de("autorreparacion.ciclo_min", 10);
+                if min > 0 {
+                    match megadaemon_core::autorreparacion::bucle(min) {
+                        Ok(_) => eprintln!("autorreparacion: ciclo automatico cada {min} min"),
+                        Err(e) => eprintln!("autorreparacion: no se pudo arrancar el ciclo: {e}"),
+                    }
+                }
             }
             // v19 — Brillo: el vigilante (shim de política) mantiene el
             // brillo en MANUAL y al máximo, y respeta lo que haga el usuario
@@ -473,7 +512,7 @@ fn main() {
         // supervisor reinicia el daemon con el binario nuevo.
         // `megadaemon-core self-test` — AUTOCOMPROBACIÓN de arranque.
         //
-        // MEDIDO 2026-11-25 (el usuario: "que no se rompa en cada
+        // MEASURED 2026-11-25 (el usuario: "que no se rompa en cada
         // auto-update"): el auto-actualizador verificaba el SHA-256 del
         // binario descargado, pero NO que el binario ARRANQUE.  Un asset
         // corrupto en la release (o un binario que no arranca en ese móvil)
@@ -506,7 +545,7 @@ fn main() {
 
         // v17 — `probe` y `channel` en el binario PRINCIPAL.
         //
-        // MEDIDO el 2026-11-21: el móvil NO tiene curl, NO tiene wget
+        // MEASURED el 2026-11-21: el móvil NO tiene curl, NO tiene wget
         // (`toybox wget` -> "Unknown command", rc=127) y `channel-publish`
         // no se podía instalar (su descarga también usaba wget).  Resultado:
         // el sondeo de salud del script de recuperación daba SIEMPRE 0 y el
@@ -575,6 +614,113 @@ fn main() {
                 }
             }
             std::process::exit(rc);
+        }
+
+        // v17 — EL TOOLING DEL PC, en NATIVO (frentes 5 y 6).
+        //   megadaemon-core pc <recuperar|instalar|finalizar|conectar|relay|rom|backup> [args]
+        //
+        // Esto sustituye a los guiones `deploy/phone-recover.sh`,
+        // `deploy/phone-recover-from-pc.sh`, `deploy/phone_finalize.sh`,
+        // `deploy/install-phone.sh`, `deploy/mdo.sh`, `deploy/megadaemon-connect.sh`,
+        // `deploy/relay-pc.sh`, `deploy/rom_migrate.sh` y `deploy/backup_phone.sh`.
+        //
+        // MEASURED: el transporte real es el cliente ADB NATIVO (`crate::pc::MovilAdb`
+        // sobre `crate::adb_client`): no se invoca el binario `adb` de
+        // platform-tools, que era lo que uninstallaba el `adb` de al lado.
+        "pc" => {
+            let sub = args.get(2).cloned().unwrap_or_else(|| "ayuda".to_string());
+            // `--timeout <seg>` (por defecto 20).
+            let timeout = std::time::Duration::from_secs(
+                args.get(3)
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .unwrap_or(20),
+            );
+            // El servidor ADB local (127.0.0.1:5037) con el serie que
+            // diga `ANDROID_SERIAL`; si no hay ninguno, el propio decide.
+            //
+            // MEASURED (2026-11-30, aviso de F5): el tipo es el de F5
+            // (`pc::adbio::AdbServidor`), NO el `pc::MovilAdb` de F6: los dos
+            // implementan traits DISTINTOS con formas distintas (el de F6
+            // devuelve `Result<String,String>` y empuja bytes sueltos; el de
+            // F5 devuelve `Resultado<Salida>` y trabaja con ficheros), y las
+            // funciones de este frente piden el de F5 => con el otro no
+            // coerciona (E0277).
+            let serie = std::env::var("ANDROID_SERIAL").unwrap_or_default();
+            let mut movil =
+                megadaemon_core::pc::adbio::AdbServidor::nuevo("127.0.0.1:5037", &serie, timeout);
+            let mut web = megadaemon_core::pc::web::WebUreq::nuevo();
+
+            let informe = match sub.as_str() {
+                "recuperar" => {
+                    let o = megadaemon_core::pc::recuperar::Opciones::default();
+                    megadaemon_core::pc::recuperar::recuperar(&mut movil, &mut web, &o)
+                }
+                "instalar" => {
+                    let mut o = megadaemon_core::pc::instalar::Opciones::default();
+                    o.modo = megadaemon_core::pc::instalar::Modo::Instalar;
+                    megadaemon_core::pc::instalar::instalar(&mut movil, &o)
+                }
+                "finalizar" => {
+                    let mut o = megadaemon_core::pc::instalar::Opciones::default();
+                    o.modo = megadaemon_core::pc::instalar::Modo::Finalizar;
+                    megadaemon_core::pc::instalar::finalizar(&mut movil, &mut web, &o)
+                }
+                "conectar" => {
+                    let o = megadaemon_core::pc::conectar::Opciones::default();
+                    match args.get(4).map(|s| s.as_str()).unwrap_or("listar") {
+                        "listar" => megadaemon_core::pc::conectar::listar_herramientas(&mut web, &o),
+                        "doctor" => megadaemon_core::pc::conectar::doctor(&mut web, &o),
+                        "llamar" => {
+                            let nombre = args.get(5).map(|s| s.as_str()).unwrap_or("");
+                            let argumentos: serde_json::Value = args
+                                .get(6)
+                                .and_then(|s| serde_json::from_str(s).ok())
+                                .unwrap_or_else(|| serde_json::json!({}));
+                            megadaemon_core::pc::conectar::llamar_herramienta(
+                                &mut web, &o, nombre, argumentos,
+                            )
+                        }
+                        otro => {
+                            let mut inf = megadaemon_core::pc::Informe::nuevo(format!(
+                                "MEGADAEMON · conectar {otro}: uso=listar|doctor|llamar <tool> [json]"
+                            ));
+                            inf.ok = false;
+                            inf
+                        }
+                    }
+                }
+                "relay" => {
+                    let o = megadaemon_core::pc::relay::Opciones::default();
+                    let mut beacon = megadaemon_core::pc::relay::BeaconLan::default();
+                    megadaemon_core::pc::relay::relay(&mut web, &mut beacon, &o)
+                }
+                "rom" => {
+                    let o = megadaemon_core::pc::rom::Opciones::default();
+                    megadaemon_core::pc::rom::migrar_rom(&mut movil, &o)
+                }
+                "backup" => {
+                    let o = megadaemon_core::pc::backup::Opciones::default();
+                    megadaemon_core::pc::backup::respaldar(&mut web, &o)
+                }
+                otro => {
+                    let mut inf = megadaemon_core::pc::Informe::nuevo(format!(
+                        "MEGADAEMON · pc {otro}: uso=recuperar|instalar|finalizar|conectar|relay|rom|backup"
+                    ));
+                    inf.ok = false;
+                    inf
+                }
+            };
+            // El informe en texto para el humano; con `--json`, tambien el
+            // JSON para el agente.
+            print!("{}", informe.texto());
+            if args.iter().any(|a| a.as_str() == "--json") {
+                if let Ok(txt) = serde_json::to_string_pretty(&informe) {
+                    println!("{txt}");
+                }
+            }
+            if !informe.ok {
+                std::process::exit(1);
+            }
         }
 
         // v17 — Telemetría a Drive (nativa, sin curl: el móvil no lo tiene).
@@ -665,6 +811,12 @@ fn main() {
                     "aplicar": args.get(3).map(|s| s.as_str()) == Some("aplicar"),
                 })),
                 "costo" => megadaemon_core::brightness::costo(sd.as_deref()),
+                "rapido" => megadaemon_core::brightness::estado_rapido(sd.as_deref()),
+                "informe" => megadaemon_core::brightness::informe(
+                    sd.as_deref(),
+                    args.get(3).and_then(|v| v.parse::<u32>().ok()).unwrap_or(12),
+                    args.get(4).and_then(|v| v.parse::<u64>().ok()).unwrap_or(5),
+                ),
                 "shim_probar" => megadaemon_core::brightness::dispatch(&serde_json::json!({
                     "accion": "shim_probar",
                     "clave": args.get(3).cloned().unwrap_or_else(|| "screen_brightness".to_string()),
@@ -1539,6 +1691,21 @@ fn main() {
             std::process::exit(rc);
         }
 
+        //   megadaemon-core autorreparar [--accion=restaurar|estado] [--json]
+        //                    [--fuerza] [--restaurar]
+        //
+        //   El daemon se ARREGLA SOLO: diagnostica los sintomas MEASURED del
+        //   movil (pastel de procesos, URL de tunel invalida, tunel caido,
+        //   8765 legacy, daemon sin /health, build desfasado, telemetria,
+        //   canal, base de la instancia, stack desfasado, ficheros del
+        //   stack) y ejecuta el proceso de tools/restaurar-movil.sh.
+        //   Con presupuesto por hora, marca de "ya restaurado" y backoff
+        //   creciente: no entra en bucle.
+        "autorreparar" | "autorreparacion" => {
+            let rc = megadaemon_core::autorreparacion::run_cli(&args[2..]);
+            std::process::exit(rc);
+        }
+
         //   megadaemon-core stack [--reconciliar] [--json]
         //
         //   El daemon lleva DENTRO el supervisor, el keeper, cloudflared,
@@ -1547,7 +1714,7 @@ fn main() {
         //   "--reconciliar" reescribe lo que difiere (idempotente) y
         //   reinicia el supervisor si este cambio.
         //
-        //   MEDIDO (2026-11-25, movil): el supervisor instalado era una
+        //   MEASURED (2026-11-25, movil): el supervisor instalado era una
         //   version vieja con el prefijo VOLATIL => no encontraba el
         //   binario => no podia relanzar el daemon => movil sin daemon.
         "stack" => {
@@ -1859,7 +2026,7 @@ fn main() {
 
         // v21: `megadaemon-core config-set <ruta.punteada> <json>`
         //
-        // MEDIDO (2026-11-25, movil): la instrumentacion de Antigravity
+        // MEASURED (2026-11-25, movil): la instrumentacion de Antigravity
         // hubo que DESACTIVAR a mano (por HTTP) para que el language server
         // arrancara, y reactivarla exigia el token de sesion.  Con este
         // CLI el script de recuperacion la reactiva sin HTTP ni token.

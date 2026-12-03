@@ -2,7 +2,7 @@ name: canal
 
 # ¿DÓNDE ESTÁ EL MÓVIL?
 #
-# MEDIDO (2026-11-26): el "quick tunnel" del móvil regenera el hostname cada
+# MEASURED (2026-11-26): el "quick tunnel" del móvil regenera el hostname cada
 # vez que cloudflared se relanza y el sandbox se queda CIEGO: el hostname
 # viejo ya no resuelve y el relay canónico (mdtmfnc.duckdns.org) puede estar
 # caído o filtrado desde la red del sandbox.

@@ -20,7 +20,7 @@ main:docs/AUDIT_ADVERSARIAL_V15.md:285:<<<<<<< HEAD        (:287 ====, :289 >>>>
 main:docs/AUDIT_ADVERSARIAL_V15.md:309:<<<<<<< HEAD        (:311 ====, :313 >>>>>>> origin/main)
 ```
 
-**MEDIDO además sobre `origin/main` (lo que está PUBLICADO en GitHub):** los mismos
+**MEASURED además sobre `origin/main` (lo que está PUBLICADO en GitHub):** los mismos
 marcadores siguen ahí y `state/mesh_board.json` **no parsea**:
 
 ```
@@ -769,11 +769,11 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 - 🔵 **Rama ocupada**: hay un worktree con un agente vivo ⇒ coordinar antes de tocar nada.
 - **Comando:** `(nada: cerrar)   git branch -D rama/audit-calidad-2026-11-23`
 
-## 4. Puntos que siguen abiertos del histórico — estado MEDIDO
+## 4. Puntos que siguen abiertos del histórico — estado MEASURED
 
 Los 5 puntos que el jefe tenía abiertos. **No se repite ninguno**: lo que ya está hecho se dice con la prueba, y lo que no, con el comando para comprobarlo.
 
-| punto | estado MEDIDO | prueba |
+| punto | estado MEASURED | prueba |
 |---|---|---|
 | **Frida operativo (inyección real)** | ✅ **YA INTEGRADO en `main`** | `crates/hooks-payload/` (payload con frida-gum: `hooks.rs`, `json.rs`, `sink.rs`, `sys.rs`) + `crates/injector-payload/` (inyector ptrace: `elf.rs`, `log.rs`, `lib.rs`) + `rust-core/src/frida_dbi.rs` + `rust-core/src/frida_hooks.rs` — los 4 declarados en `lib.rs` y usados. `rama/inyeccion-frida-2026-11-23`: `git log main..rama` **vacío** y `git cherry main rama` **vacío** ⇒ integrada. `rama/frida-gum-2026-11-23`: queda **1** commit (`bc5f853`), que sólo añade 40 líneas a `docs/COORDINATION.md` ⇒ **cero código pendiente** |
 | **MITM SQLite con bind-mount real** | ✅ **YA INTEGRADO en `main`** | `deploy/magisk-mitm-sqlite/` (`module.prop`, `service.sh` con el re-montaje tras reinicio leyendo `$STATE_DIR/mitm/estado.json`, `post-fs-data.sh`, `uninstall.sh`, `mitm-sqlite.sh`, `customize.sh`) + `rust-core/src/sqlite_mitm.rs` (declarado en `lib.rs`) + `tools/mitm-sqlite.sh` + `docs/MITM-SQLITE-Y-PROXY.md`. `rama/mitm-proxy-2026-11-23`: `git log main..rama` **vacío** ⇒ integrada |

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reverifica los ficheros de Drive contra el md5 local y devuelve el nombre.
 
-MEDIDO 2026-11-27: la subida simple (multipart) **corrompe** los ficheros de
+MEASURED 2026-11-27: la subida simple (multipart) **corrompe** los ficheros de
 mas de ~5 MB, y ademas mi verificador por descarga daba un sha256 falso (el
 stream se cortaba). La forma correcta es `uploadType=resumable` + verificar
 con el `md5Checksum` que publica Drive.

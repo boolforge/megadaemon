@@ -1,7 +1,7 @@
 # RE — MiniMax Code 0.8.0 (`@minimax-ai/code`)
 
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**, con su
-ruta y su hash. Lo que no se pudo medir va marcado **NO MEDIDO**.
+ruta y su hash. Lo que no se pudo medir va marcado **NOT MEASURED**.
 
 ## 1. Qué se descargó (con hashes)
 
@@ -30,7 +30,7 @@ A diferencia de Claude Code (Bun) y Codex (Rust), MiniMax Code es un paquete JS:
 
 ⇒ Para el RE de MiniMax Code **no** aplica el motor sancionado de binarios: la
 lógica está en los chunks JS. El motor sancionado (Ghidra) se aplica al
-`embedded/computer-use` **nativo**, que es de darwin/win32 ⇒ **NO MEDIDO** en
+`embedded/computer-use` **nativo**, que es de darwin/win32 ⇒ **NOT MEASURED** en
 linux.
 
 ## 3. El launcher ACP (`@minimax-ai/code-acp`): el dialecto propio
@@ -192,7 +192,7 @@ usa el sistema de skills de este entorno. Es el mismo concepto que
 `MCODE_ACP_NODE_ABI` · `MCODE_ACP_CACHE_DIR`
 
 (`MCODE_PRIVATE_SID`/`PATH`/`KIND` aparecen junto a los endpoints OAuth ⇒
-probablemente identificadores de sesión privada; **NO MEDIDO** su semántica.)
+probablemente identificadores de sesión privada; **NOT MEASURED** su semántica.)
 
 ## 8. Computer Use embebido (relevante para el P4)
 
@@ -202,7 +202,7 @@ cursor. Es decir: **MiniMax Code ya tiene un agente de computer-use embebido**
 (0.34.1) con driver nativo por plataforma. Para el P4 de MegaDaemon (GUI /
 computer use) esto es la referencia industrial más cercana que hay medida.
 Plataformas disponibles: **darwin-arm64, darwin-x64, win32-arm64, win32-x64**
-(sin linux) ⇒ el binario native **NO MEDIDO** en este sandbox.
+(sin linux) ⇒ el binario native **NOT MEASURED** en este sandbox.
 
 ## 9. Lo que NO se midió
 
@@ -211,10 +211,10 @@ Plataformas disponibles: **darwin-arm64, darwin-x64, win32-arm64, win32-x64**
 * La **implementación** de `delegation/message` y `delegation/transcript`: el
   registro del TUI (`extensions.ts`) declara 17 métodos pero **sólo implementa
   14**; esos dos están declarados en el launcher (`acp.js`) y no en el TUI ⇒ su
-  implementación está en el runtime. **NO MEDIDO**.
+  implementación está en el runtime. **NOT MEASURED**.
 * Los **módulos WASM** (`emscripten-module.wasm`, `photon_rs_bg.wasm`).
 * El **computer-use nativo** (darwin/win32): no hay binario de linux ⇒ no
-  aplica el motor sancionado aquí. **NO MEDIDO**.
+  aplica el motor sancionado aquí. **NOT MEASURED**.
 
 > **Nota (2026-11-27, posterior a la medición):** el repo
 > `MiniMax-AI/minimax-code` es **público y MIT** (2.297★, push 2026-11-27), así

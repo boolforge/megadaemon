@@ -33,7 +33,7 @@ def esc(s) -> str:
 
 
 def num(n):
-    return f"{n:,}".replace(",", ".") if isinstance(n, int) else "NO MEDIDO"
+    return f"{n:,}".replace(",", ".") if isinstance(n, int) else "NOT MEASURED"
 
 
 CAT = {
@@ -144,7 +144,7 @@ def main() -> int:
     ap("> consulta a la API de GitHub del 2026-11-27 (GraphQL para el bloque")
     ap("> principal, REST para el resto) o de la matriz del registro oficial de ACP")
     ap("> (`artifacts/acp-comparado/protocol_matrix.json`, 2026-11-26). Lo que no se")
-    ap("> pudo medir aparece como **NO MEDIDO** y lo que no se ha revisado como")
+    ap("> pudo medir aparece como **NOT MEASURED** y lo que no se ha revisado como")
     ap("> **NO REVISADO**.")
     ap("")
     ap("## 0. Metodo (reproducible)")
@@ -207,8 +207,8 @@ def main() -> int:
         rol = CAT.get(repo, ("NO CLASIFICADO", ""))[0]
         a = acp_repo.get(repo.lower())
         ap(
-            f"| `{repo}` | {num(v.get('stars'))} | {esc(v.get('lang')) or 'NO MEDIDO'} | "
-            f"`{v.get('license') or 'NOASSERTION'}` | {v.get('pushed') or 'NO MEDIDO'} | "
+            f"| `{repo}` | {num(v.get('stars'))} | {esc(v.get('lang')) or 'NOT MEASURED'} | "
+            f"`{v.get('license') or 'NOASSERTION'}` | {v.get('pushed') or 'NOT MEASURED'} | "
             f"{rol} | {('v' + str(a.get('protocolVersion'))) if a else ''} |"
         )
     ap("")
@@ -234,8 +234,8 @@ def main() -> int:
     ids = {x["repo"].lower(): x["id"] for x in acp_esc_ids.get("escapados_del_registro_acp", [])}
     for repo, v in sorted(acp_esc.items(), key=lambda kv: -(kv[1].get("stars") or 0)):
         ap(
-            f"| `{repo}` | {num(v.get('stars'))} | {esc(v.get('lang')) or 'NO MEDIDO'} | "
-            f"`{v.get('license') or 'NOASSERTION'}` | {v.get('pushed') or 'NO MEDIDO'} | "
+            f"| `{repo}` | {num(v.get('stars'))} | {esc(v.get('lang')) or 'NOT MEASURED'} | "
+            f"`{v.get('license') or 'NOASSERTION'}` | {v.get('pushed') or 'NOT MEASURED'} | "
             f"`{ids.get(repo.lower(), '')}` |"
         )
     ap("")
@@ -254,7 +254,7 @@ def main() -> int:
     ap("|---|---:|---|---|---|---|")
     for repo, v in sorted(escf.items(), key=lambda kv: -(kv[1].get("stars") or 0)):
         ap(
-            f"| `{repo}` | {num(v.get('stars'))} | {esc(v.get('lang')) or 'NO MEDIDO'} | "
+            f"| `{repo}` | {num(v.get('stars'))} | {esc(v.get('lang')) or 'NOT MEASURED'} | "
             f"`{v.get('license') or 'NOASSERTION'}` | {v.get('veredicto', 'NO REVISADO')} | "
             f"{esc(v.get('desc'))[:80]} |"
         )
@@ -279,14 +279,14 @@ def main() -> int:
             ap(f"| `{repo}` | no encontrado | — | — | — |")
     ap("")
     ap("Los **no encontrados** no se han movido: o se borraron, o el nombre nunca")
-    ap("existio tal cual. **NO MEDIDO** que clase de producto era.")
+    ap("existio tal cual. **NOT MEASURED** que clase de producto era.")
     ap("")
 
     # ---- 6. registro ACP ----
     ap("## 6. El registro ACP: la foto del ecosistema")
     ap("")
     s = mat.get("summary", {})
-    ap(f"Matriz del **{mat.get('date','NO MEDIDO')}**: {s.get('agentsProbed','?')} agentes")
+    ap(f"Matriz del **{mat.get('date','NOT MEASURED')}**: {s.get('agentsProbed','?')} agentes")
     ap(f"probados, `initialize` con exito en **{s.get('initializeSuccess','?')}**.")
     ap("")
     feats = s.get("features", {})

@@ -3,8 +3,8 @@
 //! El frame ZSTD del test lo generó `libzstd` del sistema (nivel 3) ⇒ el
 //! productor del fixture es **independiente** del código que lo descomprime.
 
-use megadaemon_core::zstd;
 use megadaemon_core::swift_sba1;
+use megadaemon_core::zstd;
 
 use std::path::Path;
 
@@ -144,7 +144,10 @@ fn se_reconoce_el_magic_sba1() {
 #[test]
 fn un_fichero_que_no_es_sba1_da_error() {
     let err = swift_sba1::leer_cabecera(b"PK\x03\x04 lo que sea").unwrap_err();
-    assert!(err.contains("magic"), "el error debe nombrar el problema: {err}");
+    assert!(
+        err.contains("magic"),
+        "el error debe nombrar el problema: {err}"
+    );
     let err = swift_sba1::leer_cabecera(b"SBA").unwrap_err();
     assert!(!err.is_empty());
 }
@@ -183,10 +186,7 @@ fn el_informe_muestra_el_magic_y_las_candidatas() {
 
 #[test]
 fn las_etiquetas_de_dominio_son_las_medidas() {
-    assert_eq!(
-        swift_sba1::ETIQUETA_AAD,
-        "SBA1-AEGIS256-entry-chunk-aad-v1"
-    );
+    assert_eq!(swift_sba1::ETIQUETA_AAD, "SBA1-AEGIS256-entry-chunk-aad-v1");
     assert_eq!(
         swift_sba1::ETIQUETA_NONCE,
         "SBA1-AEGIS256-entry-chunk-nonce-v1"

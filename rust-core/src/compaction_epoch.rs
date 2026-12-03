@@ -1,11 +1,11 @@
 //! **Compactación por época, sin borrar** (patrón 4 de
 //! `docs/DISENO_PATRONES_CLI_RUST.md`).
 //!
-//! MEDIDO en el producto de referencia: `messages.compaction_epoch` +
+//! MEASURED en el producto de referencia: `messages.compaction_epoch` +
 //! `sessions.current_epoch`.  La compactación **no borra**: **marca una
 //! época**.  El historial anterior sigue consultable.
 //!
-//! MEDIDO también el esquema (SQL literal de la referencia):
+//! MEASURED también el esquema (SQL literal de la referencia):
 //!
 //! ```sql
 //! CREATE TABLE messages (
@@ -26,7 +26,7 @@
 //! capacidad nueva vive en Rust dentro del daemon y se expone por CLI y por
 //! tool MCP.
 //!
-//! MEDIDO 2026-11-28: implementación propia; el esquema del producto de
+//! MEASURED 2026-11-28: implementación propia; el esquema del producto de
 //! referencia es material propietario y NO se ha copiado (sólo la idea y la
 //! forma del DDL, que es la parte medida del análisis).
 
@@ -55,7 +55,7 @@ pub struct Mensaje {
     pub contenido: String,
     /// Si este mensaje es el RESUMEN que abrió su época.
     ///
-    /// MEDIDO: el resumen es lo que el agente ve al empezar la época nueva.
+    /// MEASURED: el resumen es lo que el agente ve al empezar la época nueva.
     pub es_resumen: bool,
 }
 
@@ -124,7 +124,11 @@ impl Historial {
     /// * `seq` es global y no se reinicia.
     /// * Si la vista viva NO pasa del presupuesto, NO se compacta (crear una
     ///   epoch para eso gastaria mas de lo que ahorra).
-    pub fn compactar(&mut self, resumen: impl Into<String>, presupuesto_chars: usize) -> Compactacion {
+    pub fn compactar(
+        &mut self,
+        resumen: impl Into<String>,
+        presupuesto_chars: usize,
+    ) -> Compactacion {
         let resumen = resumen.into();
         let epoch_sellada = self.current_epoch;
         let chars_vivos = self.chars_vivos();
@@ -139,7 +143,7 @@ impl Historial {
                 mensajes_totales: self.mensajes.len(),
             };
         }
-        // MEDIDO (2026-11-28): el recuento se hace ANTES del `push` (si no,
+        // MEASURED (2026-11-28): el recuento se hace ANTES del `push` (si no,
         // el prestamo de `sellados` sigue vivo y el `push` no compila:
         // E0502 "cannot borrow self.mensajes as mutable").
         let (mensajes_sellados, chars_sellados) = {
@@ -212,7 +216,7 @@ impl Historial {
     /// **Revierte** a una epoch anterior: el historial sigue intacto, sólo
     /// cambia la época en la que se está trabajando.
     ///
-    /// MEDIDO: es la operación que el patrón 3 (la conversación como bosque)
+    /// MEASURED: es la operación que el patrón 3 (la conversación como bosque)
     /// necesita; aquí se hace al nivel de época.
     pub fn revertir_a(&mut self, epoch: u32) -> Result<(), String> {
         if !self.epochs().contains(&epoch) {
@@ -374,7 +378,7 @@ mod tests {
     fn las_epochs_listadas_no_se_repiten() {
         let mut h = historial_con_turnos();
         h.compactar("r1", 10);
-        // MEDIDO: para que la segunda compactacion ocurra, la vista viva
+        // MEASURED: para que la segunda compactacion ocurra, la vista viva
         // tiene que pasar el presupuesto (si no, no se crea epoch nueva).
         h.anadir("user", "una mensaje larga de verdad");
         h.compactar("r2", 10);
@@ -398,7 +402,9 @@ mod tests {
     fn el_ddl_medido_esta_documentado() {
         let h = Historial::nuevo("s3");
         assert!(h.ddl().contains("compaction_epoch"));
-        assert!(h.ddl().contains("UNIQUE(session_id, compaction_epoch, sequence_number)"));
+        assert!(h
+            .ddl()
+            .contains("UNIQUE(session_id, compaction_epoch, sequence_number)"));
         assert!(h.ddl().contains("idx_messages_session_epoch"));
     }
 }

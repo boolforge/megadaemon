@@ -10,7 +10,9 @@ use rusqlite::OpenFlags;
 fn open_ro(db: &str) -> Result<rusqlite::Connection, String> {
     rusqlite::Connection::open_with_flags(
         db,
-        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_URI
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .map_err(|e| format!("no se pudo abrir {}: {}", db, e))
 }

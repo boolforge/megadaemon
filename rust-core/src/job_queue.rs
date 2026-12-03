@@ -127,8 +127,7 @@ impl JobQueue {
         )
         .map_err(|e| format!("insert job: {}", e))?;
         let id = conn.last_insert_rowid();
-        Self::get_by_id(&conn, id)?
-            .ok_or_else(|| "inserted job disappeared".to_string())
+        Self::get_by_id(&conn, id)?.ok_or_else(|| "inserted job disappeared".to_string())
     }
 
     /// Reclaims any `running` jobs whose lease expired (e.g. process crash) back to `pending`
@@ -161,7 +160,8 @@ impl JobQueue {
             .map_err(|e| format!("select pending job: {}", e))?;
 
         let Some(id) = next_id else {
-            tx.commit().map_err(|e| format!("commit empty claim: {}", e))?;
+            tx.commit()
+                .map_err(|e| format!("commit empty claim: {}", e))?;
             return Ok(None);
         };
 
@@ -192,8 +192,7 @@ impl JobQueue {
     pub fn fail_or_retry(&self, id: i64, err: &str) -> Result<JobStatus, String> {
         let conn = self.conn()?;
         let now = now_epoch();
-        let rec = Self::get_by_id(&conn, id)?
-            .ok_or_else(|| format!("job {} not found", id))?;
+        let rec = Self::get_by_id(&conn, id)?.ok_or_else(|| format!("job {} not found", id))?;
         let next_status = if rec.attempts < rec.max_attempts {
             JobStatus::Pending
         } else {

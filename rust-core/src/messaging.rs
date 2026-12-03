@@ -206,8 +206,7 @@ fn contains_subsequence(tokens: &[String], needle: &[String]) -> bool {
     if needle.is_empty() || needle.len() > tokens.len() {
         return false;
     }
-    (0..=tokens.len() - needle.len())
-        .any(|i| tokens[i..i + needle.len()].iter().eq(needle.iter()))
+    (0..=tokens.len() - needle.len()).any(|i| tokens[i..i + needle.len()].iter().eq(needle.iter()))
 }
 
 /// Devuelve las palabras clave médicas que aparecen en el texto.
@@ -404,7 +403,9 @@ fn digit_runs(text: &str) -> Vec<(usize, usize, i64, usize)> {
             let mut val: i64 = 0;
             let mut n = 0usize;
             while i < bytes.len() && bytes[i].is_ascii_digit() {
-                val = val.saturating_mul(10).saturating_add(bytes[i] as i64 - '0' as i64);
+                val = val
+                    .saturating_mul(10)
+                    .saturating_add(bytes[i] as i64 - '0' as i64);
                 n += 1;
                 i += 1;
             }
@@ -508,7 +509,11 @@ fn parse_numeric_date(text: &str, _now: i64) -> Option<ParsedDate> {
             epoch,
             iso: format_epoch(epoch),
             raw: raw.trim().to_string(),
-            precision: if found_time { "minute".into() } else { "day".into() },
+            precision: if found_time {
+                "minute".into()
+            } else {
+                "day".into()
+            },
         });
     }
     None
@@ -541,7 +546,11 @@ fn parse_long_date(text: &str, now: i64) -> Option<ParsedDate> {
                         epoch,
                         iso: format_epoch(epoch),
                         raw: format!("{} de {}", day, mw),
-                        precision: if year.is_some() { "day".into() } else { "month".into() },
+                        precision: if year.is_some() {
+                            "day".into()
+                        } else {
+                            "month".into()
+                        },
                     });
                 }
             }
@@ -590,7 +599,11 @@ fn parse_relative_date(text: &str, now: i64) -> Option<ParsedDate> {
         return Some(ParsedDate {
             epoch,
             iso: format_epoch(epoch),
-            raw: if pasado { "pasado mañana".into() } else { "mañana".into() },
+            raw: if pasado {
+                "pasado mañana".into()
+            } else {
+                "mañana".into()
+            },
             precision: "day".into(),
         });
     }
@@ -671,8 +684,15 @@ pub fn extract_service(text: &str) -> Option<String> {
 /// poder cortar por "(" y descartar el municipio entre paréntesis.
 pub fn extract_place(text: &str) -> Option<String> {
     let norm = normalize_for_match(text);
-    for marker in ["centro de salud ", "hospital ", "clinica ", "consulta externa "] {
-        let Some(pos) = norm.find(marker) else { continue };
+    for marker in [
+        "centro de salud ",
+        "hospital ",
+        "clinica ",
+        "consulta externa ",
+    ] {
+        let Some(pos) = norm.find(marker) else {
+            continue;
+        };
         let rest = &norm[pos + marker.len()..];
         let mut end = rest.len();
         for stop in ['(', ',', ';', '.'] {
@@ -705,7 +725,10 @@ pub fn appointment_from_text(text: &str, now: i64) -> Option<Value> {
     let date = parse_appointment_date(text, now);
     let service = extract_service(text);
     let place = extract_place(text);
-    let upcoming = date.as_ref().map(|d| d.epoch >= start_of_day(now)).unwrap_or(false);
+    let upcoming = date
+        .as_ref()
+        .map(|d| d.epoch >= start_of_day(now))
+        .unwrap_or(false);
     Some(json!({
         "date": date.as_ref().map(|d| d.iso.clone()),
         "date_raw": date.as_ref().map(|d| d.raw.clone()).unwrap_or_default(),
@@ -881,16 +904,29 @@ pub fn parse_sms_rows(raw: &str) -> Vec<SmsRecord> {
             date_ms *= 1000;
         }
         out.push(SmsRecord {
-            id: f.get("_id").and_then(|v| v.trim().parse::<i64>().ok()).unwrap_or(0),
-            address: f.get("address").cloned().unwrap_or_default().trim().to_string(),
+            id: f
+                .get("_id")
+                .and_then(|v| v.trim().parse::<i64>().ok())
+                .unwrap_or(0),
+            address: f
+                .get("address")
+                .cloned()
+                .unwrap_or_default()
+                .trim()
+                .to_string(),
             body,
             date_ms,
-            sms_type: f.get("type").and_then(|v| v.trim().parse::<i64>().ok()).unwrap_or(1),
+            sms_type: f
+                .get("type")
+                .and_then(|v| v.trim().parse::<i64>().ok())
+                .unwrap_or(1),
             read: f
                 .get("read")
                 .map(|v| v.trim() == "1" || v.trim().eq_ignore_ascii_case("true"))
                 .unwrap_or(false),
-            thread_id: f.get("thread_id").and_then(|v| v.trim().parse::<i64>().ok()),
+            thread_id: f
+                .get("thread_id")
+                .and_then(|v| v.trim().parse::<i64>().ok()),
         });
     }
     out
@@ -899,7 +935,11 @@ pub fn parse_sms_rows(raw: &str) -> Vec<SmsRecord> {
 /// Agrupa los SMS por hilo (`address` + `thread_id`) y normaliza.
 ///
 /// Devuelve una conversación por hilo con el esquema de `sync.rs`.
-pub fn sms_conversations(records: Vec<SmsRecord>, limit: usize, names: &HashMap<String, String>) -> Vec<Value> {
+pub fn sms_conversations(
+    records: Vec<SmsRecord>,
+    limit: usize,
+    names: &HashMap<String, String>,
+) -> Vec<Value> {
     let limit = limit.clamp(1, 5000);
     let mut order: Vec<String> = Vec::new();
     let mut groups: HashMap<String, Vec<SmsRecord>> = HashMap::new();
@@ -925,8 +965,7 @@ pub fn sms_conversations(records: Vec<SmsRecord>, limit: usize, names: &HashMap<
             .rev()
             .find_map(|r| names.get(&r.address).cloned())
             .unwrap_or_else(|| {
-                recs
-                    .iter()
+                recs.iter()
                     .rev()
                     .map(|r| r.address.clone())
                     .find(|a| !a.is_empty())
@@ -934,7 +973,14 @@ pub fn sms_conversations(records: Vec<SmsRecord>, limit: usize, names: &HashMap<
             });
         let mut msgs: Vec<Value> = Vec::new();
         let mut medical = false;
-        for r in recs.iter().rev().take(limit).collect::<Vec<_>>().into_iter().rev() {
+        for r in recs
+            .iter()
+            .rev()
+            .take(limit)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+        {
             let kws = detect_medical_keywords(&r.body);
             if !kws.is_empty() {
                 medical = true;
@@ -1088,7 +1134,10 @@ fn pick_col(cols: &[String], candidates: &[&str]) -> Option<String> {
 /// fecha, título): para identificadores sería demasiado ambiguo.
 fn pick_col_loose(cols: &[String], candidates: &[&str]) -> Option<String> {
     for c in candidates {
-        if let Some(found) = cols.iter().find(|x| x.to_lowercase().contains(&c.to_lowercase())) {
+        if let Some(found) = cols
+            .iter()
+            .find(|x| x.to_lowercase().contains(&c.to_lowercase()))
+        {
             return Some(found.clone());
         }
     }
@@ -1242,34 +1291,73 @@ pub fn detect_telegram_schema(conn: &Connection) -> TelegramSchema {
     );
     let chat_id_col = pick_col(
         &message_columns,
-        &["chat_id", "dialog_id", "peer_id", "conversation_id", "chatid", "chat"],
+        &[
+            "chat_id",
+            "dialog_id",
+            "peer_id",
+            "conversation_id",
+            "chatid",
+            "chat",
+        ],
     )
     .or_else(|| {
         message_columns
             .iter()
             .find(|c| {
                 let l = c.to_lowercase();
-                l.ends_with("_id") && (l.contains("chat") || l.contains("dialog") || l.contains("peer"))
+                l.ends_with("_id")
+                    && (l.contains("chat") || l.contains("dialog") || l.contains("peer"))
             })
             .cloned()
     });
     let from_id_col = pick_col(
         &message_columns,
-        &["from_id", "sender_id", "from_uid", "user_id", "from", "sender", "out"],
+        &[
+            "from_id",
+            "sender_id",
+            "from_uid",
+            "user_id",
+            "from",
+            "sender",
+            "out",
+        ],
     );
     let date_col = pick_col(
         &message_columns,
-        &["date", "msg_date", "timestamp", "time", "date_created", "created_at", "message_date"],
+        &[
+            "date",
+            "msg_date",
+            "timestamp",
+            "time",
+            "date_created",
+            "created_at",
+            "message_date",
+        ],
     )
     .or_else(|| pick_col_loose(&message_columns, &["date", "time"]));
     let text_col = pick_col(
         &message_columns,
-        &["message", "text", "body", "message_text", "message_body", "data", "content"],
+        &[
+            "message",
+            "text",
+            "body",
+            "message_text",
+            "message_body",
+            "data",
+            "content",
+        ],
     )
     .or_else(|| pick_col_loose(&message_columns, &["text", "message", "body"]));
     let title_col = pick_col(
         &chat_columns,
-        &["title", "name", "display_name", "chat_name", "subject", "description"],
+        &[
+            "title",
+            "name",
+            "display_name",
+            "chat_name",
+            "subject",
+            "description",
+        ],
     )
     .or_else(|| pick_col_loose(&chat_columns, &["title", "name"]));
 
@@ -1325,8 +1413,7 @@ pub fn self_id_from_info(conn: &Connection, schema: &TelegramSchema) -> Option<i
     if let Some(c) = pick_col_loose(&cols, &["user_id", "self_id", "uid"]) {
         let sql = format!("SELECT {} FROM {} LIMIT 1", ident(&c), ident(table));
         if let Ok(mut st) = conn.prepare(&sql) {
-            if let Ok(mut rows) =
-                st.query_map([], |row| Ok(row.get_ref(0).ok().and_then(ref_i64)))
+            if let Ok(mut rows) = st.query_map([], |row| Ok(row.get_ref(0).ok().and_then(ref_i64)))
             {
                 if let Some(Ok(n)) = rows.next() {
                     return n;
@@ -1413,7 +1500,9 @@ pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
             .unwrap_or_else(|| "NULL".to_string());
         let sql = format!(
             "SELECT {}, {} FROM {}",
-            key_expr, title_expr, ident(chats_table)
+            key_expr,
+            title_expr,
+            ident(chats_table)
         );
         if let Ok(mut st) = conn.prepare(&sql) {
             if let Ok(mut rows) = st.query_map([], |row| {
@@ -1628,11 +1717,18 @@ pub fn extract_whatsapp_db(path: &Path, limit: usize) -> Value {
         schema.push(json!({ "name": t, "columns": cols }));
         let has_jid = cols.iter().any(|c| {
             let l = c.to_lowercase();
-            l == "jid" || l.contains("jid") || l.contains("number") || l == "msisdn" || l.contains("recipient")
+            l == "jid"
+                || l.contains("jid")
+                || l.contains("number")
+                || l == "msisdn"
+                || l.contains("recipient")
         });
         let has_name = cols.iter().any(|c| {
             let l = c.to_lowercase();
-            l == "name" || l.contains("display_name") || l.contains("push_name") || l.contains("first_name")
+            l == "name"
+                || l.contains("display_name")
+                || l.contains("push_name")
+                || l.contains("first_name")
         });
         let has_chat = cols.iter().any(|c| {
             let l = c.to_lowercase();
@@ -1673,11 +1769,7 @@ fn extract_rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Val
     let Ok(mut st) = conn.prepare(&sql) else {
         return Vec::new();
     };
-    let cols: Vec<String> = st
-        .column_names()
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+    let cols: Vec<String> = st.column_names().iter().map(|s| s.to_string()).collect();
     let Ok(mut rows) = st.query_map([], |row| {
         let mut obj = serde_json::Map::new();
         for (i, c) in cols.iter().enumerate() {
@@ -1687,10 +1779,16 @@ fn extract_rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Val
                 rusqlite::types::ValueRef::Integer(i) => json!(i),
                 rusqlite::types::ValueRef::Real(f) => json!(f),
                 rusqlite::types::ValueRef::Text(t) => {
-                    json!(String::from_utf8_lossy(t).chars().take(2000).collect::<String>())
+                    json!(String::from_utf8_lossy(t)
+                        .chars()
+                        .take(2000)
+                        .collect::<String>())
                 }
                 rusqlite::types::ValueRef::Blob(b) => {
-                    json!(String::from_utf8_lossy(b).chars().take(2000).collect::<String>())
+                    json!(String::from_utf8_lossy(b)
+                        .chars()
+                        .take(2000)
+                        .collect::<String>())
                 }
             };
             obj.insert(c.clone(), val);
@@ -1740,11 +1838,16 @@ pub fn parse_notification_dump(text: &str, packages: &[&str]) -> Vec<Notificatio
         }
         if trimmed.starts_with("android.") {
             let (key, value) = match trimmed.find('=') {
-                Some(p) => (trimmed[..p].to_string(), trimmed[p + 1..].trim().to_string()),
+                Some(p) => (
+                    trimmed[..p].to_string(),
+                    trimmed[p + 1..].trim().to_string(),
+                ),
                 None => continue,
             };
             let value = clean_dumpsys_value(&value);
-            let Some(rec) = current.as_mut() else { continue };
+            let Some(rec) = current.as_mut() else {
+                continue;
+            };
             match key.as_str() {
                 "android.title" => rec.title = value,
                 "android.text" | "android.bigText" => {
@@ -1870,7 +1973,13 @@ fn snapshot_remote(remote: &str, tag: &str) -> Option<(PathBuf, String)> {
     let base = remote.rsplit('/').next().unwrap_or("db");
     let safe_base: String = base
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     for dir in snapshot_dirs() {
         let dest = format!("{}/{}_{}", dir, tag, safe_base);
@@ -1968,7 +2077,10 @@ fn find_health_packages(installed: &[String]) -> Vec<String> {
         .iter()
         .filter(|p| {
             let l = p.to_lowercase();
-            l.contains("salud") || l.contains("responde") || l.contains("sanidad") || l.contains("andsalud")
+            l.contains("salud")
+                || l.contains("responde")
+                || l.contains("sanidad")
+                || l.contains("andsalud")
         })
         .cloned()
         .collect()
@@ -2042,10 +2154,7 @@ pub fn inventory() -> Value {
                 );
             }
             Some("CAND") if parts.len() >= 3 => {
-                cand_sizes.insert(
-                    parts[1].to_string(),
-                    parts[2].trim().parse().unwrap_or(0),
-                );
+                cand_sizes.insert(parts[1].to_string(), parts[2].trim().parse().unwrap_or(0));
             }
             _ => {}
         }
@@ -2137,7 +2246,13 @@ pub fn telegram(limit: usize) -> Value {
     // Prioridad: msgstore/messages antes que el resto.
     candidates.sort_by_key(|p| {
         let l = p.to_lowercase();
-        if l.contains("msgstore") { 0 } else if l.contains("message") { 1 } else { 2 }
+        if l.contains("msgstore") {
+            0
+        } else if l.contains("message") {
+            1
+        } else {
+            2
+        }
     });
     let refs: Vec<&str> = candidates.iter().map(|s| s.as_str()).collect();
     let Some(remote) = device_find_first(&refs) else {
@@ -2195,7 +2310,9 @@ fn collect_sms_records() -> (Vec<SmsRecord>, Value) {
             let f = extract_fields(line, &["_id", "thread_id", "date", "read"]);
             let id = f.get("_id").and_then(|v| v.trim().parse::<i64>().ok());
             let Some(id) = id else { continue };
-            let Some(text) = part_text.get(&id) else { continue };
+            let Some(text) = part_text.get(&id) else {
+                continue;
+            };
             let mut date_ms = f
                 .get("date")
                 .and_then(|d| d.trim().parse::<i64>().ok())
@@ -2209,11 +2326,10 @@ fn collect_sms_records() -> (Vec<SmsRecord>, Value) {
                 body: text.clone(),
                 date_ms,
                 sms_type: 1,
-                read: f
-                    .get("read")
-                    .map(|v| v.trim() == "1")
-                    .unwrap_or(false),
-                thread_id: f.get("thread_id").and_then(|v| v.trim().parse::<i64>().ok()),
+                read: f.get("read").map(|v| v.trim() == "1").unwrap_or(false),
+                thread_id: f
+                    .get("thread_id")
+                    .and_then(|v| v.trim().parse::<i64>().ok()),
             });
         }
         meta["mms_rows"] = json!(mms_records.len());
@@ -2273,10 +2389,7 @@ pub fn sms(limit: usize) -> Value {
     }
     let names = contact_names();
     let conversations = sms_conversations(records.clone(), limit, &names);
-    let medical_messages = records
-        .iter()
-        .filter(|r| is_medical_text(&r.body))
-        .count();
+    let medical_messages = records.iter().filter(|r| is_medical_text(&r.body)).count();
     json!({
         "ok": true,
         "service": "sms",
@@ -2442,9 +2555,16 @@ pub fn extract_appointments_db(path: &Path, limit: usize) -> Value {
         let cols = table_columns(&conn, t);
         schema.push(json!({ "name": t, "columns": cols.clone() }));
         let lname = t.to_lowercase();
-        let looks_like_appointments = ["cita", "appointment", "evento", "event", "agenda", "consulta"]
-            .iter()
-            .any(|k| lname.contains(k));
+        let looks_like_appointments = [
+            "cita",
+            "appointment",
+            "evento",
+            "event",
+            "agenda",
+            "consulta",
+        ]
+        .iter()
+        .any(|k| lname.contains(k));
         let date_col = pick_col(
             &cols,
             &[
@@ -2504,8 +2624,16 @@ pub fn extract_appointments_db(path: &Path, limit: usize) -> Value {
         let body_col = pick_col(
             &cols,
             &[
-                "description", "descripcion", "body", "text", "content", "mensaje",
-                "message", "detail", "detalle", "summary",
+                "description",
+                "descripcion",
+                "body",
+                "text",
+                "content",
+                "mensaje",
+                "message",
+                "detail",
+                "detalle",
+                "summary",
             ],
         );
         if !looks_like_appointments {
@@ -2513,7 +2641,10 @@ pub fn extract_appointments_db(path: &Path, limit: usize) -> Value {
                 let sql = format!(
                     "SELECT {}, {}, {} FROM {} LIMIT {}",
                     ident(dc),
-                    title_col.as_ref().map(|c| ident(c)).unwrap_or_else(|| "NULL".into()),
+                    title_col
+                        .as_ref()
+                        .map(|c| ident(c))
+                        .unwrap_or_else(|| "NULL".into()),
                     ident(bc),
                     ident(t),
                     limit
@@ -2575,7 +2706,9 @@ pub fn extract_appointments_db(path: &Path, limit: usize) -> Value {
             ident(t),
             limit
         );
-        let Ok(mut st) = conn.prepare(&sql) else { continue };
+        let Ok(mut st) = conn.prepare(&sql) else {
+            continue;
+        };
         let Ok(mut rows) = st.query_map([], |row| {
             let raw_date = row.get_ref(0).ok().and_then(ref_text);
             let numeric = row.get_ref(0).ok().and_then(ref_i64);
@@ -2669,8 +2802,7 @@ pub fn medical(limit: usize) -> Value {
         .collect();
     let mut health_packages: Vec<String> = find_health_packages(&installed_list);
     for known in [SALUD_RESPONDE_PACKAGE, SALUD_ANDALUCIA_PACKAGE] {
-        if !health_packages.iter().any(|p| p == known)
-            && installed_list.iter().any(|p| p == known)
+        if !health_packages.iter().any(|p| p == known) && installed_list.iter().any(|p| p == known)
         {
             health_packages.push(known.to_string());
         }
@@ -2776,7 +2908,11 @@ pub fn ingest_all() -> Value {
         if !arr.is_empty() {
             let mut msgs: Vec<Value> = Vec::new();
             for n in arr {
-                let text = format!("{} {}", n["title"].as_str().unwrap_or(""), n["text"].as_str().unwrap_or(""));
+                let text = format!(
+                    "{} {}",
+                    n["title"].as_str().unwrap_or(""),
+                    n["text"].as_str().unwrap_or("")
+                );
                 if text.trim().is_empty() {
                     continue;
                 }
@@ -2911,11 +3047,7 @@ pub struct MediaCandidate {
 
 /// Clasifica un fichero por extensión: qué tipo de adjunto es.
 pub fn classify_media(path: &str) -> &'static str {
-    let ext = path
-        .rsplit('.')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     match ext.as_str() {
         "jpg" | "jpeg" | "png" | "gif" | "webp" | "heic" | "bmp" | "svg" => "image",
         "mp4" | "mkv" | "mov" | "avi" | "webm" | "3gp" | "m4v" => "video",
@@ -2947,11 +3079,7 @@ pub fn rank_media(items: Vec<MediaCandidate>, limit: usize) -> Vec<MediaCandidat
         .into_iter()
         .filter(|m| m.size > 1024 && m.kind != "other")
         .collect();
-    out.sort_by(|a, b| {
-        b.size
-            .cmp(&a.size)
-            .then_with(|| a.path.cmp(&b.path))
-    });
+    out.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.path.cmp(&b.path)));
     out.truncate(limit);
     out
 }
@@ -2973,7 +3101,10 @@ fn media_dirs() -> Vec<(&'static str, &'static str)> {
         ("whatsapp_business", "/data/data/com.whatsapp.w4b/media"),
         ("claude", "/data/data/com.anthropic.claude/files"),
         ("claude", "/data/data/com.anthropic.claude/cache"),
-        ("claude", "/data/data/com.anthropic.claude/app_webview/Default/Cache"),
+        (
+            "claude",
+            "/data/data/com.anthropic.claude/app_webview/Default/Cache",
+        ),
     ]
 }
 
@@ -3029,7 +3160,10 @@ pub fn attachments_vault_dir() -> String {
 pub fn copy_attachments(limit: usize) -> Value {
     let limit = limit.clamp(1, 200);
     let listing = attachments(limit);
-    let items: Vec<Value> = listing["attachments"].as_array().cloned().unwrap_or_default();
+    let items: Vec<Value> = listing["attachments"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     if items.is_empty() {
         return json!({
             "ok": true,
@@ -3039,7 +3173,10 @@ pub fn copy_attachments(limit: usize) -> Value {
         });
     }
     let vault = attachments_vault_dir();
-    let mut script = format!("mkdir -p {} 2>/dev/null; ", crate::android::sh_quote(&vault));
+    let mut script = format!(
+        "mkdir -p {} 2>/dev/null; ",
+        crate::android::sh_quote(&vault)
+    );
     for it in &items {
         let src = it["path"].as_str().unwrap_or("");
         if src.is_empty() {
@@ -3153,10 +3290,7 @@ pub fn tool_definitions() -> Value {
 
 /// Despacha las herramientas de mensajería.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
-    let limit = args
-        .get("limit")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(200) as usize;
+    let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(200) as usize;
     Some(match name {
         "messaging_inventory" => inventory(),
         "messaging_telegram" => telegram(limit),
@@ -3181,7 +3315,21 @@ mod tests {
 
     /// Crea una BD SQLite temporal con el esquema simplificado de Telegram.
     fn temp_telegram_db(with_info: bool, self_id: i64) -> (PathBuf, Connection) {
-        let dir = std::env::temp_dir().join(format!("megadaemon-msg-test-{}", std::process::id()));
+        // MEASURED (2026-11-30, CI): la ruta estaba indexada SÓLO por el PID (y
+        // por el par with_info/self_id) => TRES tests usaban a la vez la MISMA
+        // base (`temp_telegram_db(true, 42)` en las líneas 3439, 3490 y 3650)
+        // y los tests corren EN PARALELO: uno borraba el fichero con
+        // `remove_file` mientras otro lo tenía abierto => "attempt to write a
+        // readonly database" y "disk I/O error" => el job `calidad` de `main`
+        // caía en rojo (MEASURED en el run 46424406020).
+        //
+        // Ahora cada llamada tiene su PROPIA ruta (contador atómico): es el
+        // mismo criterio que ya aplica `state_dir.rs` (aislar por hilo, no
+        // por proceso).
+        static CONTADOR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("megadaemon-msg-test-{}-{}", std::process::id(), n));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join(format!(
             "telegram_{}_{}.db",
@@ -3437,11 +3585,8 @@ mod tests {
     #[test]
     fn extrae_los_mensajes_de_telegram_con_el_rol_correcto() {
         let (path, conn) = temp_telegram_db(true, 42);
-        conn.execute(
-            "INSERT INTO chats (chat_id, title) VALUES (100, 'Ana')",
-            [],
-        )
-        .unwrap();
+        conn.execute("INSERT INTO chats (chat_id, title) VALUES (100, 'Ana')", [])
+            .unwrap();
         insert_tg(&conn, 1, 100, 42, 1_712_345_678, "Hola Ana");
         insert_tg(&conn, 2, 100, 7, 1_712_345_688, "Hola a ti");
         insert_tg(&conn, 3, 100, 42, 1_712_345_698, "Nos vemos manana");
@@ -3458,9 +3603,17 @@ mod tests {
         assert_eq!(convs[0]["id"], json!("telegram:chat_100"));
         let msgs = convs[0]["messages"].as_array().unwrap();
         assert_eq!(msgs.len(), 3);
-        assert_eq!(msgs[0]["role"], json!("user"), "el primero lo escribio el usuario");
+        assert_eq!(
+            msgs[0]["role"],
+            json!("user"),
+            "el primero lo escribio el usuario"
+        );
         assert_eq!(msgs[0]["content"], json!("Hola Ana"));
-        assert_eq!(msgs[1]["role"], json!("peer"), "el segundo lo escribio el otro");
+        assert_eq!(
+            msgs[1]["role"],
+            json!("peer"),
+            "el segundo lo escribio el otro"
+        );
         assert_eq!(msgs[2]["content"], json!("Nos vemos manana"));
         assert_eq!(msgs[2]["ts"], json!(1_712_345_698.0));
         let _ = std::fs::remove_file(&path);
@@ -3501,7 +3654,8 @@ mod tests {
 
     #[test]
     fn informa_cuando_no_hay_tabla_de_mensajes() {
-        let dir = std::env::temp_dir().join(format!("megadaemon-msg-test-vacio-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("megadaemon-msg-test-vacio-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("vacio.db");
         let _ = std::fs::remove_file(&path);
@@ -3622,13 +3776,22 @@ mod tests {
         assert_eq!(ap.len(), 1);
         assert_eq!(ap[0]["place"], json!("Hospital Virgen del Carmen"));
         assert_eq!(ap[0]["notes"], json!("Revision"));
-        assert_eq!(ap[0]["date"].as_str().unwrap().chars().take(10).collect::<String>(), "2025-04-25");
+        assert_eq!(
+            ap[0]["date"]
+                .as_str()
+                .unwrap()
+                .chars()
+                .take(10)
+                .collect::<String>(),
+            "2025-04-25"
+        );
         let _ = std::fs::remove_file(&path);
     }
 
     #[test]
     fn informa_del_esquema_cuando_la_bd_de_salud_no_encaja() {
-        let dir = std::env::temp_dir().join(format!("megadaemon-msg-salud2-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("megadaemon-msg-salud2-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("salud2.db");
         let _ = std::fs::remove_file(&path);
@@ -3716,7 +3879,11 @@ mod tests {
         let msgs = conv["messages"].as_array().unwrap();
         assert_eq!(msgs.len(), 2);
         assert_eq!(msgs[0]["content"], json!("primer mensaje"));
-        assert_eq!(msgs[0]["role"], json!("user"), "el mas frecuente es el propio usuario");
+        assert_eq!(
+            msgs[0]["role"],
+            json!("user"),
+            "el mas frecuente es el propio usuario"
+        );
         assert_eq!(msgs[1]["role"], json!("peer"));
         let _ = std::fs::remove_file(&path);
     }
@@ -3751,9 +3918,15 @@ mod tests {
 
     #[test]
     fn detecta_los_adjuntos_cifrados_de_whatsapp() {
-        assert!(is_encrypted_media("/data/data/com.whatsapp/media/enc/IMG.enc"));
-        assert!(is_encrypted_media("/data/data/com.whatsapp/media/VID.crypt15"));
-        assert!(!is_encrypted_media("/data/data/org.telegram.messenger/cache/x.jpg"));
+        assert!(is_encrypted_media(
+            "/data/data/com.whatsapp/media/enc/IMG.enc"
+        ));
+        assert!(is_encrypted_media(
+            "/data/data/com.whatsapp/media/VID.crypt15"
+        ));
+        assert!(!is_encrypted_media(
+            "/data/data/org.telegram.messenger/cache/x.jpg"
+        ));
     }
 
     #[test]
@@ -3789,7 +3962,11 @@ mod tests {
             },
         ];
         let ranked = rank_media(items, 10);
-        assert_eq!(ranked.len(), 2, "se descartan los diminutos y los que no son media");
+        assert_eq!(
+            ranked.len(),
+            2,
+            "se descartan los diminutos y los que no son media"
+        );
         assert_eq!(ranked[0].path, "/b.jpg", "el mas grande primero");
         assert!(ranked[0].encrypted);
     }
@@ -3826,14 +4003,22 @@ mod tests {
     fn extrae_el_lugar_de_un_recordatorio_de_cita() {
         let p = extract_place(EJEMPLO_RECORDATORIO_CITA).unwrap();
         assert_eq!(p, "ciudad jardin");
-        assert!(!p.contains('('), "no debe quedarse el municipio entre parentesis");
+        assert!(
+            !p.contains('('),
+            "no debe quedarse el municipio entre parentesis"
+        );
     }
 
     #[test]
     fn construye_una_cita_desde_el_texto_real_del_movil() {
         let ap = appointment_from_text(EJEMPLO_RECORDATORIO_CITA, 1_741_770_000).unwrap();
         assert_eq!(
-            ap["date"].as_str().unwrap().chars().take(10).collect::<String>(),
+            ap["date"]
+                .as_str()
+                .unwrap()
+                .chars()
+                .take(10)
+                .collect::<String>(),
             "2025-01-15"
         );
         assert!(ap["date"].as_str().unwrap().contains("09:04"));

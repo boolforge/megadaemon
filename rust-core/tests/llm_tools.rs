@@ -1,6 +1,6 @@
 //! MegaDaemon — AUDITORÍA DEL **BUCLE DE HERRAMIENTAS** (2026-11-26).
 //!
-//! MEDIDO (2026-11-26, móvil): el language server de Antigravity manda sus
+//! MEASURED (2026-11-26, móvil): el language server de Antigravity manda sus
 //! `functionDeclarations` y espera una `functionCall` de vuelta.  Antes de
 //! este cambio:
 //!
@@ -59,10 +59,7 @@ fn cuerpo_con_tool_calls() -> String {
 fn las_tools_se_mandan_al_proveedor_solo_cuando_hay_tools() {
     let t = MockTransport::new();
     t.responde(ENDPOINT, 200, &cuerpo_con_tool_calls());
-    let v = vault(
-        vec![prov("p1", ENDPOINT, "m1", "paid")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", ENDPOINT, "m1", "paid")], "p1");
     let d = deps(&v, &t);
     let tools = vec![json!({
         "type": "function",
@@ -72,16 +69,7 @@ fn las_tools_se_mandan_al_proveedor_solo_cuando_hay_tools() {
             "parameters": {"type": "object", "properties": {}}
         }
     })];
-    let _ = execute_chat_con_tools_with(
-        "hola",
-        Some("p1"),
-        None,
-        None,
-        128,
-        &tools,
-        None,
-        &d,
-    );
+    let _ = execute_chat_con_tools_with("hola", Some("p1"), None, None, 128, &tools, None, &d);
     let cuerpo = t.cuerpo_enviado(ENDPOINT).expect("no se envió nada");
     assert_eq!(cuerpo["tools"][0]["function"]["name"], "view_file");
     assert_eq!(cuerpo["tool_choice"], "auto");
@@ -91,10 +79,7 @@ fn las_tools_se_mandan_al_proveedor_solo_cuando_hay_tools() {
 fn sin_tools_no_se_manda_el_campo_tools() {
     let t = MockTransport::new();
     t.responde(ENDPOINT, 200, &cuerpo_con_tool_calls());
-    let v = vault(
-        vec![prov("p1", ENDPOINT, "m1", "paid")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", ENDPOINT, "m1", "paid")], "p1");
     let d = deps(&v, &t);
     let _ = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
     let cuerpo = t.cuerpo_enviado(ENDPOINT).expect("no se envió nada");
@@ -110,10 +95,7 @@ fn sin_tools_no_se_manda_el_campo_tools() {
 fn la_tool_call_nativa_llega_estructurada_en_el_resultado() {
     let t = MockTransport::new();
     t.responde(ENDPOINT, 200, &cuerpo_con_tool_calls());
-    let v = vault(
-        vec![prov("p1", ENDPOINT, "m1", "paid")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", ENDPOINT, "m1", "paid")], "p1");
     let d = deps(&v, &t);
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
     assert_eq!(res.tool_calls.len(), 1);
@@ -121,17 +103,17 @@ fn la_tool_call_nativa_llega_estructurada_en_el_resultado() {
     assert_eq!(res.tool_calls[0].id, "call_e156d371");
     assert_eq!(res.tool_calls[0].arguments["AbsolutePath"], "/tmp/x");
     // Y queda constancia en `tools_used` (v16, DEFECTO-08).
-    assert!(res.tools_used.iter().any(|s| s == "provider_tool:view_file"));
+    assert!(res
+        .tools_used
+        .iter()
+        .any(|s| s == "provider_tool:view_file"));
 }
 
 #[test]
 fn la_conversacion_lista_se_manda_como_mensajes() {
     let t = MockTransport::new();
     t.responde(ENDPOINT, 200, &cuerpo_con_tool_calls());
-    let v = vault(
-        vec![prov("p1", ENDPOINT, "m1", "paid")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", ENDPOINT, "m1", "paid")], "p1");
     let d = deps(&v, &t);
     let msgs = vec![
         json!({"role": "system", "content": "eres un agente"}),
@@ -140,16 +122,7 @@ fn la_conversacion_lista_se_manda_como_mensajes() {
                                "function": {"name": "view_file", "arguments": "{}"}}]}),
         json!({"role": "tool", "tool_call_id": "call_1", "content": "{\"contenido\":\"hola\"}"}),
     ];
-    let _ = execute_chat_con_tools_with(
-        "hola",
-        Some("p1"),
-        None,
-        None,
-        128,
-        &[],
-        Some(&msgs),
-        &d,
-    );
+    let _ = execute_chat_con_tools_with("hola", Some("p1"), None, None, 128, &[], Some(&msgs), &d);
     let cuerpo = t.cuerpo_enviado(ENDPOINT).expect("no se envió nada");
     let enviados = cuerpo["messages"].as_array().unwrap();
     assert_eq!(enviados.len(), 3);
@@ -233,10 +206,7 @@ fn la_tool_call_en_texto_llega_al_resultado() {
         })
         .to_string(),
     );
-    let v = vault(
-        vec![prov("p1", ENDPOINT, "m1", "paid")],
-        "p1",
-    );
+    let v = vault(vec![prov("p1", ENDPOINT, "m1", "paid")], "p1");
     let d = deps(&v, &t);
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
     assert_eq!(res.tool_calls.len(), 1);

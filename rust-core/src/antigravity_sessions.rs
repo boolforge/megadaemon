@@ -1,6 +1,6 @@
 //! Instrumentación de las **sesiones de Antigravity** en el móvil.
 //!
-//! MEDIDO (2026-11-22, S21 Ultra): Antigravity guarda el índice de sus
+//! MEASURED (2026-11-22, S21 Ultra): Antigravity guarda el índice de sus
 //! conversaciones en
 //! `/data/user/0/com.agy/files/.gemini/antigravity-app/conversation_summaries.db`
 //! (SQLite, tabla `conversation_summaries`), cada conversación en
@@ -28,12 +28,11 @@ pub const DB_SUMMARIES: &str =
 pub const DAEMON_TASKS: &str =
     "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json";
 /// Log del daemon interno.
-pub const DAEMON_LOG: &str =
-    "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/daemon.log";
+pub const DAEMON_LOG: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/daemon.log";
 
 /// **Store proto** de la app: la fuente de verdad de los resúmenes.
 ///
-/// MEDIDO (2026-11-26, móvil): la app **re-sincroniza** este fichero con la
+/// MEASURED (2026-11-26, móvil): la app **re-sincroniza** este fichero con la
 /// DB al arrancar ("summary store: starting background reconciliation
 /// (trigger=startup)" ⇒ "reconciliation complete, synced 32 records"), así
 /// que **borrar filas en la DB no basta**: al reiniciar la app las
@@ -186,7 +185,7 @@ fn conversation_id_de_registro(reg: &[u8]) -> Option<String> {
 
 /// Borra del **store proto** los registros de las conversaciones huérfanas.
 ///
-/// MEDIDO (2026-11-26, móvil): borrar en la DB no bastaba; la app volvía a
+/// MEASURED (2026-11-26, móvil): borrar en la DB no bastaba; la app volvía a
 /// escribir las huérfanas al arrancar porque el store es la fuente de verdad
 /// ("reconciliation complete, synced 32 records").  Aquí se quitan del store
 /// los registros cuyo `conversation_id` está en `huerfanas`.
@@ -208,10 +207,7 @@ pub fn limpiar_store_en(
     }
     let datos = std::fs::read(&ruta).map_err(|e| format!("leer {}: {e}", ruta.display()))?;
     let campos = campos_proto(&datos);
-    let total = campos
-        .iter()
-        .filter(|(n, _)| *n == 1)
-        .count();
+    let total = campos.iter().filter(|(n, _)| *n == 1).count();
     let mut fuera: Vec<u8> = Vec::with_capacity(datos.len());
     let mut borrados = 0usize;
     for (num, c) in &campos {
@@ -236,14 +232,13 @@ pub fn limpiar_store_en(
         .map_err(|e| format!("copia de seguridad ({}): {e}", backup.display()))?;
     let tmp = app_dir.join("agyhub_summaries_proto.pb.new");
     std::fs::write(&tmp, &fuera).map_err(|e| format!("escribir {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &ruta)
-        .map_err(|e| format!("sustituir {}: {e}", ruta.display()))?;
+    std::fs::rename(&tmp, &ruta).map_err(|e| format!("sustituir {}: {e}", ruta.display()))?;
     Ok((borrados, total))
 }
 
 /// Aparta las **DB de conversación** de las huérfanas.
 ///
-/// MEDIDO (2026-11-26, móvil): con el store y la DB reparados, la app volvía a
+/// MEASURED (2026-11-26, móvil): con el store y la DB reparados, la app volvía a
 /// crear una huérfana al arrancar.  Motivo: la app **reindexa el directorio
 /// `conversations/`** (86 ficheros `\<id\>.db`): cada DB de conversación que
 /// encuentra vuelve a aparecer en el índice de resumenes, y las 5 huérfanas
@@ -317,7 +312,7 @@ pub struct ResumenSesion {
     pub ultimo_input_paso: i64,
     /// Estado **normalizado** (EN_CURSO / IDLE / COLGADA / MUERTA).
     ///
-    /// MEDIDO (2026-11-23): el estado crudo (`CASCADE_RUN_STATUS_*`) obliga
+    /// MEASURED (2026-11-23): el estado crudo (`CASCADE_RUN_STATUS_*`) obliga
     /// a cada consumidor a reimplementar las reglas; aquí se decide una vez.
     #[serde(default)]
     pub estado_norm: String,
@@ -372,7 +367,12 @@ pub fn parse_iso_utc_secs(ts: &str) -> Option<u64> {
         return None;
     }
     let b = s.as_bytes();
-    if b[4] != b'-' || b[7] != b'-' || (b[10] != b'T' && b[10] != b' ') || b[13] != b':' || b[16] != b':' {
+    if b[4] != b'-'
+        || b[7] != b'-'
+        || (b[10] != b'T' && b[10] != b' ')
+        || b[13] != b':'
+        || b[16] != b':'
+    {
         return None;
     }
     let year: i64 = s[0..4].parse().ok()?;
@@ -412,7 +412,12 @@ fn es_inactiva_24h(s: &ResumenSesion, now_secs: u64) -> bool {
 /// * `IDLE`                      ⇒ **IDLE** (de verdad parado).
 /// * activa y sin tocar en 24 h   ⇒ **COLGADA** (zombie).
 /// * resto                       ⇒ **EN_CURSO**.
-pub fn estado_normalizado(estado: &str, killed: i64, no_idle: i64, inactiva_24h: bool) -> &'static str {
+pub fn estado_normalizado(
+    estado: &str,
+    killed: i64,
+    no_idle: i64,
+    inactiva_24h: bool,
+) -> &'static str {
     if killed == 1 {
         return "MUERTA";
     }
@@ -435,8 +440,8 @@ fn es_colgada(s: &ResumenSesion, now_secs: u64) -> bool {
 }
 
 fn open_readonly(db_path: &Path) -> Result<rusqlite::Connection, String> {
-    let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
-        | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let flags =
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let con = rusqlite::Connection::open_with_flags(db_path, flags)
         .map_err(|e| format!("sqlite({}): {e}", db_path.display()))?;
     let _ = con.busy_timeout(Duration::from_millis(2000));
@@ -463,8 +468,14 @@ pub fn sesiones_en(app_dir: &Path) -> Result<Vec<ResumenSesion>, String> {
         .query_map([], |r| {
             Ok(ResumenSesion {
                 conversation_id: r.get::<_, String>(0).unwrap_or_default(),
-                titulo: r.get::<_, Option<String>>(1).unwrap_or_default().unwrap_or_default(),
-                preview: r.get::<_, Option<String>>(2).unwrap_or_default().unwrap_or_default(),
+                titulo: r
+                    .get::<_, Option<String>>(1)
+                    .unwrap_or_default()
+                    .unwrap_or_default(),
+                preview: r
+                    .get::<_, Option<String>>(2)
+                    .unwrap_or_default()
+                    .unwrap_or_default(),
                 pasos: r.get::<_, Option<i64>>(3).unwrap_or_default().unwrap_or(0),
                 ultima_modificacion: r
                     .get::<_, Option<String>>(4)
@@ -474,8 +485,14 @@ pub fn sesiones_en(app_dir: &Path) -> Result<Vec<ResumenSesion>, String> {
                     .get::<_, Option<String>>(5)
                     .unwrap_or_default()
                     .unwrap_or_default(),
-                estado: r.get::<_, Option<String>>(6).unwrap_or_default().unwrap_or_default(),
-                agente: r.get::<_, Option<String>>(7).unwrap_or_default().unwrap_or_default(),
+                estado: r
+                    .get::<_, Option<String>>(6)
+                    .unwrap_or_default()
+                    .unwrap_or_default(),
+                agente: r
+                    .get::<_, Option<String>>(7)
+                    .unwrap_or_default()
+                    .unwrap_or_default(),
                 padre: non_empty_opt(r.get::<_, Option<String>>(8).unwrap_or_default()),
                 profundidad: r.get::<_, Option<i64>>(9).unwrap_or_default().unwrap_or(0),
                 killed: r.get::<_, Option<i64>>(10).unwrap_or_default().unwrap_or(0),
@@ -486,7 +503,10 @@ pub fn sesiones_en(app_dir: &Path) -> Result<Vec<ResumenSesion>, String> {
                     .get::<_, Option<String>>(14)
                     .unwrap_or_default()
                     .unwrap_or_default(),
-                ultimo_input_paso: r.get::<_, Option<i64>>(15).unwrap_or_default().unwrap_or(-1),
+                ultimo_input_paso: r
+                    .get::<_, Option<i64>>(15)
+                    .unwrap_or_default()
+                    .unwrap_or(-1),
                 estado_norm: String::new(),
                 tokens: 0,
                 modelo: String::new(),
@@ -497,13 +517,9 @@ pub fn sesiones_en(app_dir: &Path) -> Result<Vec<ResumenSesion>, String> {
     let ahora = now_unix_secs();
     for f in filas.flatten() {
         let mut f = f;
-        f.estado_norm = estado_normalizado(
-            &f.estado,
-            f.killed,
-            f.no_idle,
-            es_inactiva_24h(&f, ahora),
-        )
-        .to_string();
+        f.estado_norm =
+            estado_normalizado(&f.estado, f.killed, f.no_idle, es_inactiva_24h(&f, ahora))
+                .to_string();
         out.push(f);
     }
     Ok(out)
@@ -515,7 +531,7 @@ pub fn sesiones() -> Result<Vec<ResumenSesion>, String> {
 }
 
 // ===========================================================================
-// PROYECTOS: la columna `project_id` (MEDIDO 2026-11-26, móvil)
+// PROYECTOS: la columna `project_id` (MEASURED 2026-11-26, móvil)
 // ===========================================================================
 //
 // El language server de Antigravity construye su lista de proyectos con la
@@ -529,7 +545,7 @@ pub fn sesiones() -> Result<Vec<ResumenSesion>, String> {
 // operación **VACÍA** (`GET /v1internal/`) ⇒ 404 ⇒ "failed to get operation
 // status" ⇒ la app vuelve a pedir el login de Google.
 //
-// MEDIDO (2026-11-26, móvil): 27 de las 32 conversaciones tenían
+// MEASURED (2026-11-26, móvil): 27 de las 32 conversaciones tenían
 // `project_id` y **5 lo tenían VACÍO** (las cinco de nuestra experimentación
 // del 2026-11-22, sin workspace y sin agente).
 //
@@ -560,9 +576,7 @@ pub fn proyectos_en(app_dir: &Path) -> Value {
         "SELECT COALESCE(NULLIF(TRIM(project_id),''),''), COUNT(*) \
          FROM conversation_summaries GROUP BY 1",
     ) {
-        if let Ok(filas) = st.query_map([], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
-        }) {
+        if let Ok(filas) = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))) {
             for f in filas.flatten() {
                 total += f.1;
                 if f.0.is_empty() {
@@ -659,7 +673,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
                 .collect()
         })
         .unwrap_or_default();
-    // MEDIDO (2026-11-26, móvil): el STORE es la fuente de verdad.  La app
+    // MEASURED (2026-11-26, móvil): el STORE es la fuente de verdad.  La app
     // re-sincroniza el store con la DB al arrancar ("reconciliation complete,
     // synced 32 records"), así que al borrar sólo en la DB las huérfanas
     // VOLVÍAN al reiniciar la app.  Por eso se limpia el store **primero**.
@@ -676,7 +690,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
     }
     // Copia de seguridad (con la fecha) antes de escribir.
     let stamp = now_unix_secs();
-    // MEDIDO (2026-11-26, móvil): con el store y la DB reparados, la app
+    // MEASURED (2026-11-26, móvil): con el store y la DB reparados, la app
     // volvía a crear una huérfana al arrancar.  Motivo: la app **reindexa el
     // directorio `conversations/`** (86 ficheros `<id>.db`): cada DB de
     // conversación que encuentra vuelve al índice de resúmenes, y las 5
@@ -691,9 +705,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
         return json!({ "ok": false, "error": e });
     }
     for ext in ["-wal", "-shm"] {
-        let extra = db_path.with_file_name(format!(
-            "conversation_summaries.db{ext}"
-        ));
+        let extra = db_path.with_file_name(format!("conversation_summaries.db{ext}"));
         if extra.exists() {
             let _ = std::fs::copy(
                 &extra,
@@ -721,17 +733,19 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
             });
         }
     };
-    // MEDIDO (2026-11-26, móvil): sin esto el borrado **se deshacía**: las
+    // MEASURED (2026-11-26, móvil): sin esto el borrado **se deshacía**: las
     // 5 huérfanas volvían al reiniciar la app.  El motivo es el WAL: las
     // filas borradas siguen en el `-wal` y el store de la app las vuelve a
     // aplicar.  Hay que hacer CHECKPOINT y vaciar el WAL.
     let checkpoint = con
         .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
         })
-        .map(|(busy, log, cp)| {
-            json!({ "busy": busy, "log": log, "checkpointed": cp })
-        })
+        .map(|(busy, log, cp)| json!({ "busy": busy, "log": log, "checkpointed": cp }))
         .unwrap_or_else(|e| json!({ "error": e.to_string() }));
     // El WAL y el índice se vacían del disco: si no, el proceso que los
     // tenga abiertos puede reescribirlos.
@@ -914,7 +928,8 @@ fn read_transcript_tail(path: &Path, tail: usize) -> (usize, Vec<Value>) {
     };
     let reader = BufReader::new(f);
     let mut total = 0usize;
-    let mut ring: std::collections::VecDeque<Value> = std::collections::VecDeque::with_capacity(tail.max(1));
+    let mut ring: std::collections::VecDeque<Value> =
+        std::collections::VecDeque::with_capacity(tail.max(1));
     for line in reader.lines().map_while(Result::ok) {
         let trimmed = line.trim();
         if trimmed.is_empty() {
@@ -951,7 +966,11 @@ fn read_transcript_tail(path: &Path, tail: usize) -> (usize, Vec<Value>) {
 }
 
 /// Detalle completo de una sesión: resumen, sub-agentes hijos, `conversations/<id>.db` y cola del transcript.
-pub fn detalle_sesion_en(app_dir: &Path, conversation_id: &str, tail: usize) -> Result<Value, String> {
+pub fn detalle_sesion_en(
+    app_dir: &Path,
+    conversation_id: &str,
+    tail: usize,
+) -> Result<Value, String> {
     let id = conversation_id.trim();
     if id.is_empty() {
         return Err("conversation_id vacío".to_string());
@@ -1007,7 +1026,7 @@ pub fn detalle_sesion(conversation_id: &str, tail: usize) -> Result<Value, Strin
 // TOKENS, MODELO EN USO Y CORRELACIÓN CON EL NDJSON DEL SHIM
 // =========================================================================
 //
-// MEDIDO (2026-11-23): el detalle de sesión decía el estado, los pasos y
+// MEASURED (2026-11-23): el detalle de sesión decía el estado, los pasos y
 // el transcript, pero NO decía **cuántos tokens** lleva la conversación ni
 // **qué modelo** está contestando, que es justo lo que hace falta para
 // "leer el estado real de Antigravity sin bloquearla".
@@ -1150,11 +1169,7 @@ pub fn correlacion_shim_en(app_dir: &Path, tail: usize) -> Result<Value, String>
 }
 
 /// Correlación con un NDJSON **concreto** (testeable sin el móvil).
-pub fn correlacion_shim_de(
-    app_dir: &Path,
-    ndjson: &Path,
-    tail: usize,
-) -> Result<Value, String> {
+pub fn correlacion_shim_de(app_dir: &Path, ndjson: &Path, tail: usize) -> Result<Value, String> {
     let Ok(txt) = std::fs::read_to_string(ndjson) else {
         return Ok(json!({
             "ok": true,
@@ -1198,7 +1213,10 @@ pub fn correlacion_shim_de(
                     reales.push(m.to_string());
                 }
             }
-            if e.get("substituted").and_then(|v| v.as_bool()).unwrap_or(false) {
+            if e.get("substituted")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+            {
                 sustituciones += 1;
             }
         }
@@ -1247,7 +1265,8 @@ pub fn daemon_log_en(app_dir: &Path, tail: usize) -> Result<Vec<String>, String>
     let p = app_dir.join("daemon/daemon.log");
     let f = File::open(&p).map_err(|e| format!("leer daemon.log: {e}"))?;
     let limit = tail.max(1);
-    let mut ring: std::collections::VecDeque<String> = std::collections::VecDeque::with_capacity(limit);
+    let mut ring: std::collections::VecDeque<String> =
+        std::collections::VecDeque::with_capacity(limit);
     for line in BufReader::new(f).lines().map_while(Result::ok) {
         if ring.len() == limit {
             ring.pop_front();
@@ -1330,7 +1349,7 @@ mod tests {
 
     #[test]
     fn los_proyectos_huerfanos_se_ven_y_se_reparan_con_backup() {
-        // MEDIDO (2026-11-26, movil): el LS falla con
+        // MEASURED (2026-11-26, movil): el LS falla con
         // "read_projects_empty_id" si alguna conversacion de la DB tiene el
         // `project_id` VACIO.
         let dir = temp_app_dir("proyectos");
@@ -1361,8 +1380,8 @@ mod tests {
         let v = proyectos_en(&dir);
         assert_eq!(v["ok"], json!(true));
         assert_eq!(v["conversaciones"], json!(6)); // 3 del seed + 3 de aqui
-        // Las 3 del seed NO llevan project_id (lo meten vacio por defecto) +
-        // la huerfana de este test => 4 sin project_id.
+                                                   // Las 3 del seed NO llevan project_id (lo meten vacio por defecto) +
+                                                   // la huerfana de este test => 4 sin project_id.
         assert_eq!(v["sin_project_id"], json!(4));
         assert_eq!(v["huerfanas"].as_array().unwrap().len(), 4);
         assert_eq!(v["proyectos"][0]["id"], json!("proj-1"));
@@ -1385,7 +1404,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MEDIDO (2026-11-26, móvil): borrar en la DB **no bastaba**; al
+    /// MEASURED (2026-11-26, móvil): borrar en la DB **no bastaba**; al
     /// reiniciar la app las huérfanas volvían porque el STORE proto es la
     /// fuente de verdad y la app lo re-sincroniza con la DB al arrancar.
     #[test]
@@ -1396,11 +1415,7 @@ mod tests {
         let mut store: Vec<u8> = Vec::new();
         for id in ["c1", "c2", "huerfana"] {
             let mut registro: Vec<u8> = Vec::new();
-            escribir_campo(
-                1,
-                &Campo::Bytes(id.as_bytes().to_vec()),
-                &mut registro,
-            );
+            escribir_campo(1, &Campo::Bytes(id.as_bytes().to_vec()), &mut registro);
             escribir_campo(2, &Campo::Bytes(vec![0x08, 0x01]), &mut registro);
             escribir_campo(1, &Campo::Bytes(registro), &mut store);
         }
@@ -1424,10 +1439,7 @@ mod tests {
         );
         // Quedan 2 registros.
         assert_eq!(
-            campos_proto(&nuevo)
-                .iter()
-                .filter(|(n, _)| *n == 1)
-                .count(),
+            campos_proto(&nuevo).iter().filter(|(n, _)| *n == 1).count(),
             2
         );
         // Y hay copia de seguridad del original.
@@ -1443,7 +1455,7 @@ mod tests {
             "debe haber copia de seguridad: {backups:?}"
         );
 
-        // MEDIDO (2026-11-26, móvil): la app reindexa `conversations/`, así
+        // MEASURED (2026-11-26, móvil): la app reindexa `conversations/`, así
         // que las DB de conversación huérfanas se apartan (se renombran).
         let cd = dir.join("conversations");
         std::fs::create_dir_all(&cd).unwrap();
@@ -1499,7 +1511,10 @@ mod tests {
         let lista = sesiones_en(&dir).unwrap();
         assert_eq!(lista.len(), 3);
         // Empty parent_conversation_id in SQLite must normalize to None, not Some("").
-        let root1 = lista.iter().find(|s| s.conversation_id == "root-1").unwrap();
+        let root1 = lista
+            .iter()
+            .find(|s| s.conversation_id == "root-1")
+            .unwrap();
         assert!(root1.padre.is_none());
 
         let est = estado_en(&dir).unwrap();
@@ -1542,11 +1557,26 @@ mod tests {
 
     #[test]
     fn el_estado_normalizado_cubre_los_casos() {
-        assert_eq!(estado_normalizado("CASCADE_RUN_STATUS_IDLE", 1, 0, false), "MUERTA");
-        assert_eq!(estado_normalizado("CASCADE_RUN_STATUS_IDLE", 0, 1, false), "COLGADA");
-        assert_eq!(estado_normalizado("CASCADE_RUN_STATUS_IDLE", 0, 0, false), "IDLE");
-        assert_eq!(estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 0, 0, true), "COLGADA");
-        assert_eq!(estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 0, 0, false), "EN_CURSO");
+        assert_eq!(
+            estado_normalizado("CASCADE_RUN_STATUS_IDLE", 1, 0, false),
+            "MUERTA"
+        );
+        assert_eq!(
+            estado_normalizado("CASCADE_RUN_STATUS_IDLE", 0, 1, false),
+            "COLGADA"
+        );
+        assert_eq!(
+            estado_normalizado("CASCADE_RUN_STATUS_IDLE", 0, 0, false),
+            "IDLE"
+        );
+        assert_eq!(
+            estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 0, 0, true),
+            "COLGADA"
+        );
+        assert_eq!(
+            estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 0, 0, false),
+            "EN_CURSO"
+        );
     }
 
     #[test]

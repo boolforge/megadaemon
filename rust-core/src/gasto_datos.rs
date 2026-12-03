@@ -115,7 +115,7 @@ pub fn medir_transportes() -> Value {
 
 /// Tipo de una interfaz de red.
 ///
-/// MEDIDO (Samsung S22, Android 14): la interfaz de **datos móviles** es
+/// MEASURED (Samsung S22, Android 14): la interfaz de **datos móviles** es
 /// `rmnet_data0` (o `rmnet_data1`, `ccmni0`… según el módem) y la de
 /// **WiFi** es `wlan0`.
 pub fn tipo_transporte(iface: &str) -> &'static str {
@@ -349,7 +349,7 @@ pub fn estado(state_dir: Option<&str>) -> Value {
 }
 
 /// Desglose explícito: WiFi frente a datos móviles.
-pub fn desglose(state_dir: Option<&str>) -> Value {
+pub fn desglose(_state_dir: Option<&str>) -> Value {
     let med = medir_transportes();
     let t = &med["por_transporte"];
     json!({
@@ -404,7 +404,11 @@ pub fn dispatch(args: &Value) -> Value {
             .to_string()
     };
     let accion = s("accion");
-    let accion = if accion.is_empty() { "estado".to_string() } else { accion };
+    let accion = if accion.is_empty() {
+        "estado".to_string()
+    } else {
+        accion
+    };
     match accion.as_str() {
         "movil" => {
             let d = desglose(None);
@@ -426,17 +430,16 @@ pub fn dispatch(args: &Value) -> Value {
             })
         }
         "desglose" => desglose(None),
-        "avisos" => avisos(
-            None,
-            args.get("umbral_mb").and_then(|v| v.as_u64()),
-        ),
+        "avisos" => avisos(None, args.get("umbral_mb").and_then(|v| v.as_u64())),
         "guardar" => {
             let v = args.get("estado_operador").cloned().unwrap_or(Value::Null);
             if v.is_null() {
                 json!({"ok": false, "error": "falta estado_operador"})
             } else {
                 match guardar_operador(&v, None) {
-                    Ok(ruta) => json!({"ok": true, "ruta": ruta, "aviso": "credenciales fuera del repo: este fichero es 0600"}),
+                    Ok(ruta) => {
+                        json!({"ok": true, "ruta": ruta, "aviso": "credenciales fuera del repo: este fichero es 0600"})
+                    }
                     Err(e) => json!({"ok": false, "error": e}),
                 }
             }
@@ -492,7 +495,8 @@ mod tests {
 
     #[test]
     fn con_estado_del_operador_avisa_del_umbral_y_de_la_discrepancia() {
-        let dir = std::env::temp_dir().join(format!("md_gasto2_{}", crate::google_auth::now_secs()));
+        let dir =
+            std::env::temp_dir().join(format!("md_gasto2_{}", crate::google_auth::now_secs()));
         std::fs::create_dir_all(&dir).unwrap();
         let sd = dir.to_string_lossy().to_string();
         let estado = json!({
@@ -519,7 +523,8 @@ mod tests {
 
     #[test]
     fn el_estado_del_operador_se_guarda_en_0600() {
-        let dir = std::env::temp_dir().join(format!("md_gasto3_{}", crate::google_auth::now_secs()));
+        let dir =
+            std::env::temp_dir().join(format!("md_gasto3_{}", crate::google_auth::now_secs()));
         std::fs::create_dir_all(&dir).unwrap();
         let sd = dir.to_string_lossy().to_string();
         guardar_operador(&json!({"consumed_bytes": 1}), Some(&sd)).unwrap();

@@ -1,0 +1,22 @@
+[package]
+name = "megadaemon-gates"
+version = "1.0.0"
+edition = "2021"
+description = "Gates of MegaDaemon: language, encoding and i18n catalogs. Zero dependencies (it has to compile in seconds)."
+license = "MIT"
+
+[[bin]]
+name = "md-gates"
+path = "src/main.rs"
+
+# NO dependencies on purpose: this crate runs BEFORE the big one compiles (it
+# is the gate that catches the mistakes the big build would only show 20
+# minutes later), so it has to build in seconds and with no network.
+[dependencies]
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

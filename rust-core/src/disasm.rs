@@ -37,8 +37,14 @@ pub struct HexDumpReport {
     pub engine: String,
 }
 
-pub fn inspect_hex(file_path: &str, arch: &str, offset: u64, length: usize) -> Result<HexDumpReport, String> {
-    let mut f = File::open(file_path).map_err(|e| format!("Failed to open {}: {}", file_path, e))?;
+pub fn inspect_hex(
+    file_path: &str,
+    arch: &str,
+    offset: u64,
+    length: usize,
+) -> Result<HexDumpReport, String> {
+    let mut f =
+        File::open(file_path).map_err(|e| format!("Failed to open {}: {}", file_path, e))?;
     let total_size = f.metadata().map(|m| m.len()).unwrap_or(0);
     let safe_off = if total_size > 16 {
         offset.min(total_size - 16)
@@ -63,7 +69,13 @@ pub fn inspect_hex(file_path: &str, arch: &str, offset: u64, length: usize) -> R
             .join(" ");
         let ascii: String = chunk
             .iter()
-            .map(|&b| if (32..=126).contains(&b) { b as char } else { '.' })
+            .map(|&b| {
+                if (32..=126).contains(&b) {
+                    b as char
+                } else {
+                    '.'
+                }
+            })
             .collect();
         lines.push(HexLine { addr, hex, ascii });
     }
@@ -85,10 +97,9 @@ pub fn inspect_hex(file_path: &str, arch: &str, offset: u64, length: usize) -> R
 }
 
 const MIPS_REGS: [&str; 32] = [
-    "$zero", "$at", "$v0", "$v1", "$a0", "$a1", "$a2", "$a3",
-    "$t0", "$t1", "$t2", "$t3", "$t4", "$t5", "$t6", "$t7",
-    "$s0", "$s1", "$s2", "$s3", "$s4", "$s5", "$s6", "$s7",
-    "$t8", "$t9", "$k0", "$k1", "$gp", "$sp", "$fp", "$ra",
+    "$zero", "$at", "$v0", "$v1", "$a0", "$a1", "$a2", "$a3", "$t0", "$t1", "$t2", "$t3", "$t4",
+    "$t5", "$t6", "$t7", "$s0", "$s1", "$s2", "$s3", "$s4", "$s5", "$s6", "$s7", "$t8", "$t9",
+    "$k0", "$k1", "$gp", "$sp", "$fp", "$ra",
 ];
 
 fn decode_mips(word: u32, pc: u64) -> (String, String) {
@@ -107,36 +118,121 @@ fn decode_mips(word: u32, pc: u64) -> (String, String) {
 
     match op {
         0x00 => match funct {
-            0x00 => ("sll".into(), format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rt], shamt)),
-            0x02 => ("srl".into(), format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rt], shamt)),
+            0x00 => (
+                "sll".into(),
+                format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rt], shamt),
+            ),
+            0x02 => (
+                "srl".into(),
+                format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rt], shamt),
+            ),
             0x08 => ("jr".into(), MIPS_REGS[rs].to_string()),
-            0x09 => ("jalr".into(), format!("{}, {}", MIPS_REGS[rd], MIPS_REGS[rs])),
+            0x09 => (
+                "jalr".into(),
+                format!("{}, {}", MIPS_REGS[rd], MIPS_REGS[rs]),
+            ),
             0x0C => ("syscall".into(), "".into()),
-            0x20 | 0x21 => ("addu".into(), format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt])),
-            0x22 | 0x23 => ("subu".into(), format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt])),
-            0x24 => ("and".into(), format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt])),
-            0x25 => ("or".into(), format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt])),
-            0x26 => ("xor".into(), format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt])),
-            0x2A | 0x2B => ("sltu".into(), format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt])),
+            0x20 | 0x21 => (
+                "addu".into(),
+                format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt]),
+            ),
+            0x22 | 0x23 => (
+                "subu".into(),
+                format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt]),
+            ),
+            0x24 => (
+                "and".into(),
+                format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt]),
+            ),
+            0x25 => (
+                "or".into(),
+                format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt]),
+            ),
+            0x26 => (
+                "xor".into(),
+                format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt]),
+            ),
+            0x2A | 0x2B => (
+                "sltu".into(),
+                format!("{}, {}, {}", MIPS_REGS[rd], MIPS_REGS[rs], MIPS_REGS[rt]),
+            ),
             _ => ("special".into(), format!("funct=0x{:02X}", funct)),
         },
-        0x02 => ("j".into(), format!("0x{:08X}", ((pc as u32) & 0xF000_0000) | target)),
-        0x03 => ("jal".into(), format!("0x{:08X}", ((pc as u32) & 0xF000_0000) | target)),
-        0x04 => ("beq".into(), format!("{}, {}, 0x{:08X}", MIPS_REGS[rs], MIPS_REGS[rt], (pc as i64 + 4 + ((simm as i64) << 2)) as u32)),
-        0x05 => ("bne".into(), format!("{}, {}, 0x{:08X}", MIPS_REGS[rs], MIPS_REGS[rt], (pc as i64 + 4 + ((simm as i64) << 2)) as u32)),
-        0x08 | 0x09 => ("addiu".into(), format!("{}, {}, {}", MIPS_REGS[rt], MIPS_REGS[rs], simm)),
-        0x0C => ("andi".into(), format!("{}, {}, 0x{:04X}", MIPS_REGS[rt], MIPS_REGS[rs], imm)),
-        0x0D => ("ori".into(), format!("{}, {}, 0x{:04X}", MIPS_REGS[rt], MIPS_REGS[rs], imm)),
-        0x0E => ("xori".into(), format!("{}, {}, 0x{:04X}", MIPS_REGS[rt], MIPS_REGS[rs], imm)),
+        0x02 => (
+            "j".into(),
+            format!("0x{:08X}", ((pc as u32) & 0xF000_0000) | target),
+        ),
+        0x03 => (
+            "jal".into(),
+            format!("0x{:08X}", ((pc as u32) & 0xF000_0000) | target),
+        ),
+        0x04 => (
+            "beq".into(),
+            format!(
+                "{}, {}, 0x{:08X}",
+                MIPS_REGS[rs],
+                MIPS_REGS[rt],
+                (pc as i64 + 4 + ((simm as i64) << 2)) as u32
+            ),
+        ),
+        0x05 => (
+            "bne".into(),
+            format!(
+                "{}, {}, 0x{:08X}",
+                MIPS_REGS[rs],
+                MIPS_REGS[rt],
+                (pc as i64 + 4 + ((simm as i64) << 2)) as u32
+            ),
+        ),
+        0x08 | 0x09 => (
+            "addiu".into(),
+            format!("{}, {}, {}", MIPS_REGS[rt], MIPS_REGS[rs], simm),
+        ),
+        0x0C => (
+            "andi".into(),
+            format!("{}, {}, 0x{:04X}", MIPS_REGS[rt], MIPS_REGS[rs], imm),
+        ),
+        0x0D => (
+            "ori".into(),
+            format!("{}, {}, 0x{:04X}", MIPS_REGS[rt], MIPS_REGS[rs], imm),
+        ),
+        0x0E => (
+            "xori".into(),
+            format!("{}, {}, 0x{:04X}", MIPS_REGS[rt], MIPS_REGS[rs], imm),
+        ),
         0x0F => ("lui".into(), format!("{}, 0x{:04X}", MIPS_REGS[rt], imm)),
-        0x20 => ("lb".into(), format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs])),
-        0x21 => ("lh".into(), format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs])),
-        0x23 => ("lw".into(), format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs])),
-        0x24 => ("lbu".into(), format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs])),
-        0x25 => ("lhu".into(), format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs])),
-        0x28 => ("sb".into(), format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs])),
-        0x29 => ("sh".into(), format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs])),
-        0x2B => ("sw".into(), format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs])),
+        0x20 => (
+            "lb".into(),
+            format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs]),
+        ),
+        0x21 => (
+            "lh".into(),
+            format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs]),
+        ),
+        0x23 => (
+            "lw".into(),
+            format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs]),
+        ),
+        0x24 => (
+            "lbu".into(),
+            format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs]),
+        ),
+        0x25 => (
+            "lhu".into(),
+            format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs]),
+        ),
+        0x28 => (
+            "sb".into(),
+            format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs]),
+        ),
+        0x29 => (
+            "sh".into(),
+            format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs]),
+        ),
+        0x2B => (
+            "sw".into(),
+            format!("{}, {}({})", MIPS_REGS[rt], simm, MIPS_REGS[rs]),
+        ),
         _ => (".word".into(), format!("0x{:08X}", word)),
     }
 }
@@ -167,27 +263,51 @@ fn decode_m68k(code: &[u8], pc: u64) -> (usize, String, String) {
             let disp = (w & 0xFF) as i8;
             if disp == 0 && code.len() >= 4 {
                 let d16 = i16::from_be_bytes([code[2], code[3]]);
-                (4, "bra.w".into(), format!("0x{:08X}", (pc as i64 + 2 + d16 as i64) as u32))
+                (
+                    4,
+                    "bra.w".into(),
+                    format!("0x{:08X}", (pc as i64 + 2 + d16 as i64) as u32),
+                )
             } else {
-                (2, "bra.s".into(), format!("0x{:08X}", (pc as i64 + 2 + disp as i64) as u32))
+                (
+                    2,
+                    "bra.s".into(),
+                    format!("0x{:08X}", (pc as i64 + 2 + disp as i64) as u32),
+                )
             }
         }
         _ if (w & 0xFF00) == 0x6100 => {
             let disp = (w & 0xFF) as i8;
             if disp == 0 && code.len() >= 4 {
                 let d16 = i16::from_be_bytes([code[2], code[3]]);
-                (4, "bsr.w".into(), format!("0x{:08X}", (pc as i64 + 2 + d16 as i64) as u32))
+                (
+                    4,
+                    "bsr.w".into(),
+                    format!("0x{:08X}", (pc as i64 + 2 + d16 as i64) as u32),
+                )
             } else {
-                (2, "bsr.s".into(), format!("0x{:08X}", (pc as i64 + 2 + disp as i64) as u32))
+                (
+                    2,
+                    "bsr.s".into(),
+                    format!("0x{:08X}", (pc as i64 + 2 + disp as i64) as u32),
+                )
             }
         }
         _ if (w & 0xFF00) == 0x6700 => {
             let disp = (w & 0xFF) as i8;
-            (2, "beq.s".into(), format!("0x{:08X}", (pc as i64 + 2 + disp as i64) as u32))
+            (
+                2,
+                "beq.s".into(),
+                format!("0x{:08X}", (pc as i64 + 2 + disp as i64) as u32),
+            )
         }
         _ if (w & 0xFF00) == 0x6600 => {
             let disp = (w & 0xFF) as i8;
-            (2, "bne.s".into(), format!("0x{:08X}", (pc as i64 + 2 + disp as i64) as u32))
+            (
+                2,
+                "bne.s".into(),
+                format!("0x{:08X}", (pc as i64 + 2 + disp as i64) as u32),
+            )
         }
         _ if (w & 0xF1C0) == 0x41C0 && code.len() >= 6 => {
             let reg = (w >> 9) & 7;
@@ -217,11 +337,17 @@ fn decode_sh2(w: u16, pc: u64) -> (String, String) {
             0x3 if (w & 0xF) == 0xC => ("add".into(), format!("r{}, r{}", rm, rn)),
             0xA => {
                 let d12 = ((w & 0xFFF) as i16) << 4 >> 4;
-                ("bra".into(), format!("0x{:08X}", (pc as i64 + 4 + (d12 as i64) * 2) as u32))
+                (
+                    "bra".into(),
+                    format!("0x{:08X}", (pc as i64 + 4 + (d12 as i64) * 2) as u32),
+                )
             }
             0xB => {
                 let d12 = ((w & 0xFFF) as i16) << 4 >> 4;
-                ("bsr".into(), format!("0x{:08X}", (pc as i64 + 4 + (d12 as i64) * 2) as u32))
+                (
+                    "bsr".into(),
+                    format!("0x{:08X}", (pc as i64 + 4 + (d12 as i64) * 2) as u32),
+                )
             }
             _ => (".word".into(), format!("0x{:04X}", w)),
         },
@@ -252,9 +378,21 @@ fn decode_8bit(code: &[u8], pc: u64, is_huc6280: bool) -> (usize, String, String
             0x4C if code.len() >= 3 => (3, "jmp".into(), format!("${:04X}", w16)),
             0x53 if code.len() >= 2 => (2, "tam".into(), format!("#${:02X}", b1)),
             0x43 if code.len() >= 2 => (2, "tma".into(), format!("#${:02X}", b1)),
-            0xD0 if code.len() >= 2 => (2, "bne".into(), format!("${:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16)),
-            0xF0 if code.len() >= 2 => (2, "beq".into(), format!("${:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16)),
-            0x80 if code.len() >= 2 => (2, "bra".into(), format!("${:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16)),
+            0xD0 if code.len() >= 2 => (
+                2,
+                "bne".into(),
+                format!("${:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16),
+            ),
+            0xF0 if code.len() >= 2 => (
+                2,
+                "beq".into(),
+                format!("${:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16),
+            ),
+            0x80 if code.len() >= 2 => (
+                2,
+                "bra".into(),
+                format!("${:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16),
+            ),
             _ => (1, ".db".into(), format!("${:02X}", b0)),
         }
     } else {
@@ -276,9 +414,21 @@ fn decode_8bit(code: &[u8], pc: u64, is_huc6280: bool) -> (usize, String, String
             0xCD if code.len() >= 3 => (3, "call".into(), format!("0x{:04X}", w16)),
             0xD3 if code.len() >= 2 => (2, "out".into(), format!("(0x{:02X}), a", b1)),
             0xDB if code.len() >= 2 => (2, "in".into(), format!("a, (0x{:02X})", b1)),
-            0x18 if code.len() >= 2 => (2, "jr".into(), format!("0x{:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16)),
-            0x20 if code.len() >= 2 => (2, "jr".into(), format!("nz, 0x{:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16)),
-            0x28 if code.len() >= 2 => (2, "jr".into(), format!("z, 0x{:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16)),
+            0x18 if code.len() >= 2 => (
+                2,
+                "jr".into(),
+                format!("0x{:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16),
+            ),
+            0x20 if code.len() >= 2 => (
+                2,
+                "jr".into(),
+                format!("nz, 0x{:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16),
+            ),
+            0x28 if code.len() >= 2 => (
+                2,
+                "jr".into(),
+                format!("z, 0x{:04X}", (pc as i64 + 2 + (b1 as i8) as i64) as u16),
+            ),
             _ => (1, "db".into(), format!("0x{:02X}", b0)),
         }
     }
@@ -292,7 +442,8 @@ pub fn disassemble_file(
     offset: u64,
     count: usize,
 ) -> Result<DisasmReport, String> {
-    let mut f = File::open(file_path).map_err(|e| format!("Failed to open {}: {}", file_path, e))?;
+    let mut f =
+        File::open(file_path).map_err(|e| format!("Failed to open {}: {}", file_path, e))?;
     let total_size = f.metadata().map(|m| m.len()).unwrap_or(0);
     let safe_off = if total_size > 64 {
         offset.min(total_size - 64)
@@ -318,7 +469,13 @@ pub fn disassemble_file(
             }
             let w = u32::from_le_bytes([buf[pos], buf[pos + 1], buf[pos + 2], buf[pos + 3]]);
             let (m, op) = decode_mips(w, cur_pc);
-            let bytes = format!("{:02X} {:02X} {:02X} {:02X}", buf[pos], buf[pos + 1], buf[pos + 2], buf[pos + 3]);
+            let bytes = format!(
+                "{:02X} {:02X} {:02X} {:02X}",
+                buf[pos],
+                buf[pos + 1],
+                buf[pos + 2],
+                buf[pos + 3]
+            );
             instructions.push(DisasmInsn {
                 addr: format!("0x{:08X}", cur_pc),
                 bytes,
@@ -329,7 +486,11 @@ pub fn disassemble_file(
         } else if key == "segacd" {
             let (step, m, op) = decode_m68k(&buf[pos..], cur_pc);
             let slice = &buf[pos..(pos + step).min(buf.len())];
-            let bytes = slice.iter().map(|b| format!("{:02X}", b)).collect::<Vec<_>>().join(" ");
+            let bytes = slice
+                .iter()
+                .map(|b| format!("{:02X}", b))
+                .collect::<Vec<_>>()
+                .join(" ");
             instructions.push(DisasmInsn {
                 addr: format!("0x{:08X}", cur_pc),
                 bytes,
@@ -355,7 +516,11 @@ pub fn disassemble_file(
             let is_huc = key == "pce";
             let (step, m, op) = decode_8bit(&buf[pos..], cur_pc, is_huc);
             let slice = &buf[pos..(pos + step).min(buf.len())];
-            let bytes = slice.iter().map(|b| format!("{:02X}", b)).collect::<Vec<_>>().join(" ");
+            let bytes = slice
+                .iter()
+                .map(|b| format!("{:02X}", b))
+                .collect::<Vec<_>>()
+                .join(" ");
             instructions.push(DisasmInsn {
                 addr: format!("0x{:08X}", cur_pc),
                 bytes,

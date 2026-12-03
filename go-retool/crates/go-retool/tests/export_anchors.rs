@@ -13,7 +13,7 @@
 //! 4. El JSON lleva la seccion `anchors` con el numero de anclajes.
 //! 5. Las familias de anclajes son las esperadas: `entry`, `mcp`, `provider`.
 //!
-//! CONTEXTO MEDIDO (2026-11-22): binario real
+//! CONTEXTO MEASURED (2026-11-22): binario real
 //! `/workspace/agy-re/liblanguage_server.so` (181.358.800 B, Go 1.28 RC02,
 //! pclntab en `.lrodata` @ 0x1449ff0, base de texto 0x4d06cb8).
 //! Si el binario no esta, los tests que lo necesitan se omiten.
@@ -25,13 +25,13 @@ use go_retool::symbols::{
 };
 use go_retool::parse_go118_plus;
 
-/// Offset de la pclntab del binario real (MEDIDO).
+/// Offset de la pclntab del binario real (MEASURED).
 const PCLNTAB_OFFSET: u64 = 0x1449ff0;
-/// Base de texto real (MEDIDO: `.text.hot`, seccion de tamano 0).
+/// Base de texto real (MEASURED: `.text.hot`, seccion de tamano 0).
 const TEXT_BASE: u64 = 0x4d06cb8;
-/// Numero de funciones del binario real (MEDIDO).
+/// Numero de funciones del binario real (MEASURED).
 const NFUNC: u64 = 161_682;
-/// Numero de anclajes del binario real (MEDIDO).
+/// Numero de anclajes del binario real (MEASURED).
 const NANCHORS: u64 = 32;
 
 /// Anclajes de referencia quesfn van en el repo.
@@ -115,7 +115,7 @@ fn los_anclajes_caen_sobre_funciones_reales() {
     let mut lista = anchors::parse_tsv(&texto)
         .expect("parsear los anclajes")
         .anchors;
-    assert_eq!(lista.len() as u64, NANCHORS, "numero de anclajes MEDIDO");
+    assert_eq!(lista.len() as u64, NANCHORS, "numero de anclajes MEASURED");
 
     anchors::enrich(&mut lista, &exp);
 

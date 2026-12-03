@@ -86,7 +86,9 @@ fn permissions_exec() -> std::fs::Permissions {
 
 /// Ruta del extractor embebido, listo para ejecutar (lo escribe si hace falta).
 pub fn extractor_argv() -> Option<String> {
-    ensure_extractor().ok().map(|p| p.to_string_lossy().into_owned())
+    ensure_extractor()
+        .ok()
+        .map(|p| p.to_string_lossy().into_owned())
 }
 
 /// Comando completo para ejecutar el extractor embebido con el intérprete
@@ -163,7 +165,11 @@ fn run_extractor(args: &[String]) -> Result<(String, String), String> {
         let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
         let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
         if stdout.is_empty() && !stderr.is_empty() {
-            last_err = format!("{}: {}", py, stderr.trim().chars().take(400).collect::<String>());
+            last_err = format!(
+                "{}: {}",
+                py,
+                stderr.trim().chars().take(400).collect::<String>()
+            );
             continue;
         }
         return Ok((stdout, stderr));
@@ -255,8 +261,8 @@ fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
 ///
 /// `services` = `None` → todos los servicios soportados.
 pub fn run_sync(services: Option<Vec<String>>, include_cookies: bool) -> Value {
-    let mut wanted: Vec<String> = services
-        .unwrap_or_else(|| SERVICES.iter().map(|s| s.to_string()).collect());
+    let mut wanted: Vec<String> =
+        services.unwrap_or_else(|| SERVICES.iter().map(|s| s.to_string()).collect());
     wanted.retain(|s| SERVICES.contains(&s.as_str()));
     if wanted.is_empty() {
         return json!({ "ok": false, "error": "no_services", "hint": "servicios desconocidos" });
@@ -297,8 +303,16 @@ pub fn run_sync(services: Option<Vec<String>>, include_cookies: bool) -> Value {
         if v.get("__stats__").is_some() {
             continue;
         }
-        let svc = v.get("service").and_then(|x| x.as_str()).unwrap_or("").to_string();
-        let id = v.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let svc = v
+            .get("service")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
+        let id = v
+            .get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         if svc.is_empty() || id.is_empty() {
             continue;
         }
@@ -386,8 +400,11 @@ pub fn run_sync(services: Option<Vec<String>>, include_cookies: bool) -> Value {
 fn write_sync_meta(meta: &Value) -> Result<(), String> {
     let dir = sync_dir();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    fs::write(dir.join("meta.json"), serde_json::to_string_pretty(meta).unwrap_or_default())
-        .map_err(|e| e.to_string())
+    fs::write(
+        dir.join("meta.json"),
+        serde_json::to_string_pretty(meta).unwrap_or_default(),
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn read_sync_meta() -> Value {
@@ -406,8 +423,16 @@ pub fn ingest_conversations(convs: Vec<Value>) -> usize {
     }
     let mut store = load_store();
     for c in convs {
-        let svc = c.get("service").and_then(|x| x.as_str()).unwrap_or("").to_string();
-        let id = c.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let svc = c
+            .get("service")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
+        let id = c
+            .get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         if svc.is_empty() || id.is_empty() {
             continue;
         }
@@ -428,10 +453,19 @@ pub fn status() -> Value {
             .and_then(|x| x.as_str())
             .unwrap_or("unknown")
             .to_string();
-        let msgs = v.get("messages").and_then(|m| m.as_array()).cloned().unwrap_or_default();
+        let msgs = v
+            .get("messages")
+            .and_then(|m| m.as_array())
+            .cloned()
+            .unwrap_or_default();
         let chars: usize = msgs
             .iter()
-            .map(|m| m.get("content").and_then(|c| c.as_str()).unwrap_or("").len())
+            .map(|m| {
+                m.get("content")
+                    .and_then(|c| c.as_str())
+                    .unwrap_or("")
+                    .len()
+            })
             .sum();
         let e = per_service.entry(svc).or_insert((0, 0, 0));
         e.0 += 1;
@@ -490,7 +524,11 @@ pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
             }
         }
         let title = v.get("title").and_then(|x| x.as_str()).unwrap_or("");
-        let msgs = v.get("messages").and_then(|m| m.as_array()).cloned().unwrap_or_default();
+        let msgs = v
+            .get("messages")
+            .and_then(|m| m.as_array())
+            .cloned()
+            .unwrap_or_default();
         let mut best = 0f64;
         let mut best_msg: Option<Value> = None;
         for m in &msgs {
@@ -534,11 +572,7 @@ pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
                 .min()
                 .unwrap_or(0);
             let start = pos.saturating_sub(140);
-            let snippet: String = content
-                .chars()
-                .skip(start)
-                .take(420)
-                .collect();
+            let snippet: String = content.chars().skip(start).take(420).collect();
             hits.push((
                 best,
                 json!({
@@ -699,7 +733,12 @@ pub fn tool_definitions() -> Value {
 
 /// Despacha las herramientas de sync.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let n = |k: &str| args.get(k).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
     let b = |k: &str| args.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
     match name {
@@ -715,7 +754,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let svc = s("service");
             Some(search(
                 &s("query"),
-                if svc.is_empty() { None } else { Some(svc.as_str()) },
+                if svc.is_empty() {
+                    None
+                } else {
+                    Some(svc.as_str())
+                },
                 if n("limit") == 0 { 20 } else { n("limit") },
             ))
         }
@@ -723,7 +766,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "list_conversations" => {
             let svc = s("service");
             Some(list_conversations(
-                if svc.is_empty() { None } else { Some(svc.as_str()) },
+                if svc.is_empty() {
+                    None
+                } else {
+                    Some(svc.as_str())
+                },
                 if n("limit") == 0 { 50 } else { n("limit") },
             ))
         }
@@ -732,7 +779,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 let _ = crate::sync_web::harvest_sessions();
             }
             let services = args.get("services").and_then(|v| v.as_array()).map(|a| {
-                a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect::<Vec<String>>()
+                a.iter()
+                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                    .collect::<Vec<String>>()
             });
             Some(crate::sync_web::web_pull(services))
         }

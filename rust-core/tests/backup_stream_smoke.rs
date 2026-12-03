@@ -40,10 +40,7 @@ fn el_flujo_se_reparte_en_n_conexiones_y_sale_entero() {
     assert_eq!(summary.chunks, 10);
     assert_eq!(summary.streams, 3);
     // El hash global es el del flujo entero, en orden.
-    assert_eq!(
-        summary.sha256,
-        bs::hex(&sha2::Sha256::digest(&esperado))
-    );
+    assert_eq!(summary.sha256, bs::hex(&sha2::Sha256::digest(&esperado)));
 
     // Cada tramo está en su fichero y cada uno lleva su parte.
     let mut recomponido: Vec<u8> = Vec::new();
@@ -85,7 +82,8 @@ fn el_estado_de_reanudacion_se_guarda_y_se_recupera() {
     let d = tmp("resume");
     let state_path = d.join("estado.json");
     let mut st = bs::UploadState::new("flujo", 1024, 256 * 1024, 2);
-    st.sessions.insert(0, "https://example/session0".to_string());
+    st.sessions
+        .insert(0, "https://example/session0".to_string());
     st.uploaded
         .entry(0)
         .or_default()
@@ -101,8 +99,7 @@ fn el_estado_de_reanudacion_se_guarda_y_se_recupera() {
 
     // Con el estado cargado, la tubería se salta los trozos ya subidos.
     let sink = Arc::new(bs::FileSink::new(&d, "r").unwrap());
-    let pipeline =
-        bs::Pipeline::new(sink, "r", 1024, 256 * 1024, 1, leido.done()).unwrap();
+    let pipeline = bs::Pipeline::new(sink, "r", 1024, 256 * 1024, 1, leido.done()).unwrap();
     assert_eq!(pipeline.skipped(), 1);
     let _ = std::fs::remove_dir_all(&d);
 }

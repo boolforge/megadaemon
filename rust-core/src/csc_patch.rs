@@ -67,7 +67,7 @@ pub struct PatchReport {
 
 /// Extrae **todas** las features `CscFeature_*` del XML con su valor.
 ///
-/// MEDIDO el 2026-11-21 en el S21 Ultra (CSC AMO): el XML trae una decena de
+/// MEASURED el 2026-11-21 en el S21 Ultra (CSC AMO): el XML trae una decena de
 /// `CscFeature_*`; sólo una (`..._ConfigRecording`) es la de grabación, pero
 /// las demás son tan parcheables como ésta (el CSC es XML plano).
 pub fn list_features(xml: &str) -> Vec<CscFeature> {
@@ -99,7 +99,7 @@ pub fn list_features(xml: &str) -> Vec<CscFeature> {
 /// Devuelve el XML con `feature` puesta a `valor` (o la añade si no existe).
 ///
 /// No es un parser de XML: el fichero del CSC es un XML plano y plano se
-/// queda (MEDIDO: el framework lo lee tal cual; re-serializarlo cambiaría
+/// queda (MEASURED: el framework lo lee tal cual; re-serializarlo cambiaría
 /// el `fileSize` y el formato).
 pub fn set_feature(xml: &str, feature: &str, valor: &str) -> String {
     let tag_open = format!("<{feature}>");
@@ -142,7 +142,13 @@ pub fn active_csc() -> Option<String> {
     if let Ok(raw) = std::fs::read(MPS_CODE_PATH) {
         let s: String = raw
             .iter()
-            .map(|b| if b.is_ascii_graphic() { *b as char } else { ' ' })
+            .map(|b| {
+                if b.is_ascii_graphic() {
+                    *b as char
+                } else {
+                    ' '
+                }
+            })
             .collect();
         let csc = s.trim().to_string();
         if !csc.is_empty() {
@@ -160,7 +166,9 @@ pub fn carriers() -> Vec<String> {
         if let Ok(rd) = std::fs::read_dir(p) {
             for e in rd.flatten() {
                 let name = e.file_name().to_string_lossy().to_string();
-                if name.len() == 3 && name.chars().all(|c| c.is_ascii_uppercase()) && !out.contains(&name)
+                if name.len() == 3
+                    && name.chars().all(|c| c.is_ascii_uppercase())
+                    && !out.contains(&name)
                 {
                     out.push(name);
                 }
@@ -205,7 +213,7 @@ pub fn read_csc_xml(csc: &str) -> Result<(String, PathBuf), String> {
 /// Actualiza el `fileSize` de `cscfeature.xml` en `contents.db`.
 ///
 /// El framework compara el tamaño declarado con el fichero servido: si no
-/// cuadra, el CSC parcheado se descarta (MEDIDO: así se pierde el parche).
+/// cuadra, el CSC parcheado se descarta (MEASURED: así se pierde el parche).
 pub fn update_contents_db(csc: &str, nuevo_tamano: u64) -> Result<usize, String> {
     let db = format!("{CSC_ROOT}/{csc}/contents.db");
     if !Path::new(&db).exists() {
@@ -225,12 +233,7 @@ pub fn update_contents_db(csc: &str, nuevo_tamano: u64) -> Result<usize, String>
 /// módulo y cuadra el `contents.db`.
 ///
 /// `modulo` permite probar en un directorio aparte (tests).
-pub fn patch(
-    csc: &str,
-    feature: &str,
-    valor: &str,
-    modulo: &Path,
-) -> Result<PatchReport, String> {
+pub fn patch(csc: &str, feature: &str, valor: &str, modulo: &Path) -> Result<PatchReport, String> {
     let (xml, fuente) = read_csc_xml(csc)?;
     patch_con_xml(&xml, &fuente, csc, feature, valor, modulo)
 }
@@ -249,7 +252,7 @@ pub fn patch_con_xml(
 ) -> Result<PatchReport, String> {
     let fuente = fuente.to_path_buf();
     let valor_anterior = csc_feature_get(xml, feature);
-    // MEDIDO (2026-11-22): el modulo instalado en el movil era un NO-OP.
+    // MEASURED (2026-11-22): el modulo instalado en el movil era un NO-OP.
     // El XML de fabrica ya traia `RecordingAllowedByMenu,disclaimer_latin`
     // (el disclaimed es el aviso legal que Samsung pone al grabar desde
     // el menu) y el parche se aplico sobre un XML que NO contenia la
@@ -347,7 +350,7 @@ pub struct CscMatrixRow {
 /// COMPARA TODOS los CSC presentes en el firmware: para cada uno, decodifica
 /// su `cscfeature.xml` y lista sus features y valores.
 ///
-/// MEDIDO el 2026-11-21: en el firmware del S21 Ultra hay 126 CSC y sólo
+/// MEASURED el 2026-11-21: en el firmware del S21 Ultra hay 126 CSC y sólo
 /// una decena traen la feature de grabación; el resto sirve para saber qué
 /// más se puede tocar (y para elegir un CSC con más features).
 pub fn matrix() -> Vec<CscMatrixRow> {

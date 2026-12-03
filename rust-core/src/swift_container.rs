@@ -1,7 +1,7 @@
 //! **Contenedor `SBA1` de Swift Backup** (`.dat`): cabecera, secciones y
 //! comprobación de la passphrase.
 //!
-//! # Layout MEDIDO (no supuesto)
+//! # Layout MEASURED (no supuesto)
 //!
 //! El layout se midió sobre un **`.dat` real** de 944 B descargado de la
 //! carpeta pública de Swift Backup en Google Drive
@@ -92,13 +92,8 @@ pub fn leer_cabecera(bytes: &[u8]) -> Result<Cabecera, String> {
     let layout = swift_archive::sba1_detectar(bytes)
         .ok_or_else(|| "no es un contenedor Swift Backup (sin magic SBA1)".to_string())?;
     let informe = swift_archive::parse_header(bytes, &layout)?;
-    let get = |n: &str| -> Option<u64> {
-        informe
-            .fields
-            .iter()
-            .find(|f| f.name == n)
-            .map(|f| f.value)
-    };
+    let get =
+        |n: &str| -> Option<u64> { informe.fields.iter().find(|f| f.name == n).map(|f| f.value) };
     let need = |n: &str| -> Result<u64, String> {
         get(n).ok_or_else(|| format!("la cabecera no tiene el campo {n}"))
     };
@@ -272,7 +267,7 @@ fn markers(bytes: &[u8], magic: &[u8; 4]) -> Vec<usize> {
 /// +24  nombre (sin NUL) y, detrás, el payload
 /// ```
 ///
-/// MEDIDO 2026-11-23 (test `el_contenedor_real_tiene_sae1_sai1_y_saf1`): el
+/// MEASURED 2026-11-23 (test `el_contenedor_real_tiene_sae1_sai1_y_saf1`): el
 /// `headerSize` de `SAE1` es un **u16 BE en +4**, igual que en `SAI1` y
 /// `SAF1`.  Leerlo como u32 BE daba `0x00180000` (1638400) => la entrada se
 /// descartaba => **TODO contenedor real salía con 0 entradas** (el aviso
@@ -305,7 +300,7 @@ fn leer_entrada(bytes: &[u8], pos: usize) -> Result<Entrada, String> {
     if inicio > bytes.len() {
         return Err("el nombre de la entrada se sale del fichero".to_string());
     }
-    // Longitud del nombre declarada en la cabecera (offset 12, MEDIDO).
+    // Longitud del nombre declarada en la cabecera (offset 12, MEASURED).
     let declarada = if pos + 14 <= bytes.len() {
         Some(u16::from_be_bytes([bytes[pos + 12], bytes[pos + 13]]) as usize)
     } else {
@@ -357,7 +352,9 @@ fn leer_metadatos(bytes: &[u8], pos: usize) -> Result<Metadatos, String> {
         bytes[pos + 15],
     ]) as usize;
     if header_size < 16 {
-        return Err(format!("headerSize de metadatos inverosímil: {header_size}"));
+        return Err(format!(
+            "headerSize de metadatos inverosímil: {header_size}"
+        ));
     }
     let ini = pos + header_size;
     if ini + len_json > bytes.len() {
@@ -459,11 +456,18 @@ pub fn buscar_clave(bytes: &[u8], passphrase: &str) -> Result<Clave, String> {
             ))
         }
     };
-    if let (Some(spec), Some(tag)) = (layout.key_check.as_mut(), swift_archive::key_check_tag(metodo)) {
+    if let (Some(spec), Some(tag)) = (
+        layout.key_check.as_mut(),
+        swift_archive::key_check_tag(metodo),
+    ) {
         spec.tag = tag.to_string();
     }
     // Disposiciones de los bloques: las 6 permutaciones (las prueba el repo).
-    let n_permutaciones = if layout.key_check.as_ref().map(|s| s.probar_permutaciones).unwrap_or(false)
+    let n_permutaciones = if layout
+        .key_check
+        .as_ref()
+        .map(|s| s.probar_permutaciones)
+        .unwrap_or(false)
     {
         6
     } else {
@@ -564,7 +568,7 @@ pub fn round_trip(bytes: &[u8], passphrase: &str) -> Result<RoundTrip, String> {
     let mut pasos: Vec<Paso> = Vec::new();
 
     // 1) Cabecera.
-    let cab = match leer_cabecera(bytes) {
+    let _cab = match leer_cabecera(bytes) {
         Ok(c) => {
             pasos.push(Paso {
                 paso: "cabecera".into(),
@@ -660,9 +664,10 @@ pub fn round_trip(bytes: &[u8], passphrase: &str) -> Result<RoundTrip, String> {
         pasos.push(Paso {
             paso: "descifrado".into(),
             ok: false,
-            detalle: "el AEAD por trozos de Swift Backup (AEGIS-256) no está replicado en el repo: \
+            detalle:
+                "el AEAD por trozos de Swift Backup (AEGIS-256) no está replicado en el repo: \
                       la derivación de nonce/AAD es nativa => el payload no se puede abrir todavía"
-                .into(),
+                    .into(),
         });
     } else {
         pasos.push(Paso {
@@ -707,8 +712,8 @@ pub fn leer_passphrase() -> Result<String, String> {
 
 /// Lee la passphrase de un fichero (0600, fuera del repo).
 pub fn leer_passphrase_de(ruta: &Path) -> Result<String, String> {
-    let meta = std::fs::metadata(ruta)
-        .map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
+    let meta =
+        std::fs::metadata(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -758,7 +763,10 @@ pub fn dispatch_mcp(name: &str, args: &Value) -> Option<Value> {
         return None;
     }
     let s = |k: &str| -> String {
-        args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string()
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
     };
     let accion = s("action");
     let fichero = s("file");

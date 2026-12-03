@@ -6,10 +6,10 @@
 
 use megadaemon_core::backup_raw as br;
 use megadaemon_core::backup_stream as bs;
+use sha2::Digest;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sha2::Digest;
 
 fn tmp(tag: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("md_raw_test_{}_{}", tag, std::process::id()));
@@ -25,7 +25,7 @@ fn fake_partition(path: &Path, size: usize) {
         // Relleno determinista (depende del offset ⇒ los bloques se notan).
         data[i] = ((i / 4096) % 251) as u8;
     }
-    // MEDIDO (2026-11-25): el magic se escribía ANTES del relleno, que
+    // MEASURED (2026-11-25): el magic se escribía ANTES del relleno, que
     // lo pisaba ⇒ `probe_fs` devolvía `Unknown` en vez de `F2fs`.
     data[1024..1028].copy_from_slice(&[0xF2, 0xF5, 0x20, 0x10]);
     std::fs::write(path, data).unwrap();
@@ -63,7 +63,7 @@ fn el_volcado_por_bloques_sale_exacto_y_se_verifica() {
     let out = d.join("out");
 
     let sink = Arc::new(bs::FileSink::new(&out, "raw").unwrap());
-    // MEDIDO (2026-11-25): 64 KiB NO es múltiplo de 256 KiB, que es lo que
+    // MEASURED (2026-11-25): 64 KiB NO es múltiplo de 256 KiB, que es lo que
     // exige Drive => la tubería lo rechaza.  El volcado usa trozos
     // válidos: 300 KiB son 2 trozos (256 KiB + 44 KiB).
     let chunk = 256 * 1024u64;
@@ -151,9 +151,5 @@ fn fake_device(root: &Path) {
         "major minor  #blocks  name\n\n   8       34 235732992 sda34\n",
     )
     .unwrap();
-    std::fs::write(
-        root.join("proc/mounts"),
-        "/dev/block/dm-0 / ext4 ro 0 0\n",
-    )
-    .unwrap();
+    std::fs::write(root.join("proc/mounts"), "/dev/block/dm-0 / ext4 ro 0 0\n").unwrap();
 }

@@ -91,7 +91,7 @@ def listar(carpeta: str) -> list[dict]:
 def hashes_locales(interes: set[str]) -> dict[str, dict]:
     """sha256+md5 de los ficheros locales, indexados por nombre.
 
-    MEDIDO 2026-11-27: hashear TODO lo local (2,5 GB de material de terceros en
+    MEASURED 2026-11-27: hashear TODO lo local (2,5 GB de material de terceros en
     el NFS) tarda 40+ min y llena el page cache, que cuenta contra el limite
     de RAM del cgroup. Se hashea SOLO lo que coincide con un nombre que esta
     en Drive: el resto no aporta nada al inventario.

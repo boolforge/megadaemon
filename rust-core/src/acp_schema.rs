@@ -49,7 +49,7 @@ use std::collections::BTreeMap;
 
 /// Versión del protocolo que este módulo implementa.
 ///
-/// MEDIDO (registro ACP oficial, 2026-11-26): de los 42 agentes probados,
+/// MEASURED (registro ACP oficial, 2026-11-26): de los 42 agentes probados,
 /// 41 inicializan y **los 41 usan la versión 1**.
 pub const VERSION_PROTOCOLO: u16 = 1;
 
@@ -78,7 +78,7 @@ where
     D: Deserializer<'de>,
     T: Deserialize<'de> + Default,
 {
-    // MEDIDO (2026-11-27): la funcion se llama "default_on_error" pero NO
+    // MEASURED (2026-11-27): la funcion se llama "default_on_error" pero NO
     // se tragaba el error (`?` lo propagaba): un campo ROTO del cliente
     // (`"annotations": 42`) tumbaba la sesion entera en vez de caer al
     // valor por defecto.
@@ -206,7 +206,7 @@ impl From<&str> for ContentBlock {
 pub struct TextContent {
     /// Anotaciones de presentación.
     ///
-    /// MEDIDO (2026-11-27): sin `skip_serializing_if` salía
+    /// MEASURED (2026-11-27): sin `skip_serializing_if` salía
     /// `"annotations":null` en el JSON ⇒ el texto no era
     /// `{"text":"x"}` (lo que exige el protocolo).
     #[serde(
@@ -306,7 +306,7 @@ pub struct ResourceContents {
 
 /// Anotaciones de presentación de un bloque de texto.
 ///
-/// MEDIDO (2026-11-27): `priority` es un `Option<f64>` (0..1, como en el
+/// MEASURED (2026-11-27): `priority` es un `Option<f64>` (0..1, como en el
 /// upstream) y `f64` NO implementa `Eq` => el derive `Eq` rompia la
 /// compilacion.  Se queda `PartialEq`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -467,7 +467,7 @@ pub struct ToolCallUpdate {
 /// Se vendorizan las variantes **estables** del upstream; las `unstable_*` y las
 /// de capacidades nuevas no se incluyen a propósito.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-// MEDIDO (2026-11-27): las VARIANTES van en snake_case
+// MEASURED (2026-11-27): las VARIANTES van en snake_case
 // ("agent_message_chunk") y los CAMPOS en camelCase.  El `rename_all` del
 // enum afecta a las VARIANTES, asi que aqui va "snake_case"; el camelCase
 // de los campos lo pone cada struct.  Ver docs/ACP_VENDOR.md:100 y
@@ -797,7 +797,7 @@ pub struct Error {
 /// Códigos de error de ACP.
 ///
 /// Se replican los del JSON-RPC más los específicos del protocolo.
-// MEDIDO (2026-11-27): el derive de `Serialize`/`Deserialize` emitia el
+// MEASURED (2026-11-27): el derive de `Serialize`/`Deserialize` emitia el
 // NOMBRE del variant (`"methodNotFound"`); pero el JSON-RPC lleva el
 // **NUMERO** del codigo (`-32601`).  Se implementan a mano.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -899,7 +899,10 @@ mod tests {
             meta: None,
         });
         let j = serde_json::to_string(&u).unwrap();
-        assert!(j.contains("\"sessionUpdate\":\"agent_message_chunk\""), "{j}");
+        assert!(
+            j.contains("\"sessionUpdate\":\"agent_message_chunk\""),
+            "{j}"
+        );
     }
 
     #[test]
@@ -914,10 +917,7 @@ mod tests {
     fn los_codigos_de_error_coinciden_con_json_rpc() {
         assert_eq!(ErrorCode::MethodNotFound.as_i64(), -32601);
         assert_eq!(ErrorCode::RequestCancelled.as_i64(), -32800);
-        assert_eq!(
-            ErrorCode::from_i64(-32601),
-            Some(ErrorCode::MethodNotFound)
-        );
+        assert_eq!(ErrorCode::from_i64(-32601), Some(ErrorCode::MethodNotFound));
         assert_eq!(ErrorCode::from_i64(1), None);
     }
 

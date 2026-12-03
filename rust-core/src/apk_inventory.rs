@@ -3510,7 +3510,7 @@ mod tests {
             .unwrap_or_else(|_| std::path::PathBuf::from("target"));
         let dir = base.join("apk_inventory_tests");
         let _ = std::fs::create_dir_all(&dir);
-        // MEDIDO 2026-11-23 (CI): `analyze_apk` exige una ruta **ABSOLUTA**
+        // MEASURED 2026-11-23 (CI): `analyze_apk` exige una ruta **ABSOLUTA**
         // (por seguridad: `una_ruta_relativa_se_rechaza` lo afirma) y, sin
         // `CARGO_TARGET_DIR` en el entorno, `target/apk_inventory_tests/...`
         // es RELATIVA => los tres tests de la APK sintética recibian

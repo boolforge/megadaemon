@@ -16,11 +16,14 @@
 # v13.2.5 — https://github.com/boolforge/megadaemon
 # =====================================================================
 
-# MEDIDO (2026-11-23, movil): `/data/local/tmp` es VOLATIL: al reiniciar el
+# MEASURED (2026-11-23, movil): `/data/local/tmp` es VOLATIL: al reiniciar el
 # movil desaparece el binario => el supervisor se quedaba relanzando y
 # fallando con "no existe megadaemon-core" (sin daemon, sin tunel, sin
 # nada).  Ahora todo vive en `/data/adb/megadaemon` (persistente, root).
-PREFIX=/data/adb/megadaemon
+# MEASURED (2026-11-28): el prefijo se puede cambiar por entorno (los otros
+# scripts del stack ya lo hacen: 98-cloudflared.sh, tunnel-watchdog.sh y el
+# guardian leen MEGADAEMON_PREFIX).  El valor por defecto no cambia.
+PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
 # Si el movil tiene el binario en la ruta antigua (instalado a mano), se
 # migra en el primer arranque.
 LEGACY_PREFIX=/data/local/tmp/megadaemon
@@ -38,7 +41,7 @@ if [ -f "$ENV_FILE" ]; then
     . "$ENV_FILE" 2>/dev/null
 fi
 # Los defaults se exportan SIEMPRE, no sólo cuando existe el env file.
-# BUG MEDIDO (2026-11-21): con el export dentro del `if`, si el móvil no
+# BUG MEASURED (2026-11-21): con el export dentro del `if`, si el móvil no
 # tiene $ENV_FILE el daemon caía al default DEL CRATE RUST
 # (/data/user/0/com.agy/files/megadaemon/state), que en el móvil NO existe
 # => la key, tunnel.url, channel.json, peers.json, audit.ndjson y
@@ -46,7 +49,7 @@ fi
 # Sólo las variables NO secretas se exportan a los hijos: la API key se
 # exporta más abajo, sólo al daemon (igual que antes).
 export MEGADAEMON_STATE_DIR="${MEGADAEMON_STATE_DIR:-$PREFIX/state}"
-# MEDIDO (2026-11-23): el daemon tomaba la ruta del binario de una
+# MEASURED (2026-11-23): el daemon tomaba la ruta del binario de una
 # constante hardcodeada que apuntaba a la ruta VOLATIL /data/local/tmp =>
 # el auto-actualizador no encontraba el binario ("no se pudo calcular el
 # sha256") y el movil NUNCA se actualizaba.  Aqui se exportan el prefijo y
@@ -55,7 +58,7 @@ export MEGADAEMON_STATE_DIR="${MEGADAEMON_STATE_DIR:-$PREFIX/state}"
 export MEGADAEMON_PREFIX="$PREFIX"
 export MEGADAEMON_BIN="$PREFIX/megadaemon-core"
 export MEGADAEMON_LISTEN="${MEGADAEMON_LISTEN:-127.0.0.1:9090}"
-# MEDIDO (2026-11-27, captura del movil): el LLM local (llama-server) vivia
+# MEASURED (2026-11-27, captura del movil): el LLM local (llama-server) vivia
 # en el puerto 8080, que es el MISMO que el daemon usa como ALIAS del cockpit
 # (el binario nuevo sirve 3000/3030/8090/8080 y el puente web toma 80/8080).
 # Dos procesos peleando por el mismo puerto => EADDRINUSE => el daemon se
@@ -64,15 +67,16 @@ export MEGADAEMON_LISTEN="${MEGADAEMON_LISTEN:-127.0.0.1:9090}"
 # El LLM local tiene ahora SU PROPIO puerto (8081) y este export dice cual
 # es.  Sin el, el daemon usa su defecto, que es el mismo 8081.
 export SEERE_LLM="${SEERE_LLM:-http://127.0.0.1:8081}"
-LOG=/sdcard/megadaemon.log
+# El log es configurable (para poder PROBAR el supervisor sin /sdcard).
+LOG="${MEGADAEMON_LOG:-/sdcard/megadaemon.log}"
 LOG_DIR=/sdcard/megadaemon-logs
 MAX_BYTES=$((10 * 1024 * 1024))
 KEEP=5
 # Puerto del cockpit.  Configurable por MEGADAEMON_COCKPIT_PORT (se lee del
 # fichero de entorno); el valor por defecto es el que usa el despliegue actual.
 PORT=9090
-URL_FILE=/sdcard/megadaemon.url
-STATE_FILE=/sdcard/megadaemon.state
+URL_FILE="${MEGADAEMON_URL_FILE:-/sdcard/megadaemon.url}"
+STATE_FILE="${MEGADAEMON_STATE_FILE:-/sdcard/megadaemon.state}"
 # Fallos de arranque seguidos => se considera fallo de código y el supervisor
 # para (antes reintentaba en bucle infinito y se comía la batería).
 MAX_FAST_FAILS=3
@@ -101,8 +105,8 @@ for cand in /data/data/com.termux/files/usr/bin/python3 \
             /system/bin/python3; do
     [ -x "$cand" ] && { PY_BIN="$cand"; break; }
 done
-URL_FILE=/sdcard/megadaemon.url
-STATE_FILE=/sdcard/megadaemon.state
+URL_FILE="${MEGADAEMON_URL_FILE:-/sdcard/megadaemon.url}"
+STATE_FILE="${MEGADAEMON_STATE_FILE:-/sdcard/megadaemon.state}"
 # Fallos de arranque seguidos => se considera fallo de código y el supervisor
 # para (antes reintentaba en bucle infinito y se comía la batería).
 MAX_FAST_FAILS=3
@@ -165,7 +169,7 @@ rotate() {
 }
 
 # --- PODA DE CACHES (v17) --------------------------------------------------
-# MEDIDO el 2026-11-21 en el movil: /data/local/tmp/megadaemon ocupaba 257 MB,
+# MEASURED el 2026-11-21 en el movil: /data/local/tmp/megadaemon ocupaba 257 MB,
 # de los que 90 MB eran caches REGENERABLES:
 #   * dex/       (29 MB) -> DEX decompilados: se regeneran al vuelo;
 #   * sync_snap/ (60 MB) -> snapshots de conversaciones sincronizadas: se
@@ -207,7 +211,7 @@ prune_caches() {
 # el cockpit servía un <h1> de 45 bytes y la UI "no funcionaba" sin que
 # saliera ningún error.  Aquí se copia al primer sitio donde aparezca.
 ensure_web_template() {
-    # MEDIDO (2026-11-23): se servia cockpit_template.html (la V1: 7 vistas,
+    # MEASURED (2026-11-23): se servia cockpit_template.html (la V1: 7 vistas,
     # SIN nodos, SIN logs, SIN configuracion) => "la web UI es lo peor del
     # proyecto".  Ahora se materializa la **V2** (cockpit_v2.html: 12
     # vistas) y la V1 se queda disponible en `/legacy`.
@@ -285,34 +289,319 @@ alias_ports_free() {
     echo "$out"
 }
 
-# --- ¿hay proceso vivo? (portable, sin `pgrep -f`) -------------------------
-# MEDIDO (2026-11-27, movil): `pgrep -f` NO es de fiar en toybox (el shell de
-# Android) y ademas cuenta como "vivo" a los ENVOLTORIOS `sh -c ...` (que no
-# son el proceso real) => el guardian creia que el supervisor estaba muerto y
-# lo relanzaba DETRAS de otro (6 supervisores, 6 daemons, 6 cloudflared y 5
-# watchdogs en el movil: load 58 => el tunel no podia arrancar).
-# Ahora: se listan los PIDs leyendo /proc, se descartan los envoltorios
-# `sh -c` y se pueden pedir VARIAS subcadenas (todas tienen que estar).
-# PROC_DIR se puede cambiar para poder PROBAR la funcion sin /proc real.
+# --- FICHEROS DE PID Y CERROJOS DEL STACK ----------------------------------
+# MEASURED (2026-11-28, movil Samsung+Magisk): el stack se MULTIPLICABA (4
+# supervisores, 5 cloudflared, 4 watchdogs, 6 daemons, load1=58) porque la
+# "¿esta vivo?" se contestaba LEYENDO /proc/<pid>/cmdline: con SELinux ese
+# cmdline no se puede leer => el proceso se descartaba => el guardian
+# creia que el supervisor estaba muerto y lo relanzaba DETRAS del vivo.
+# Ahora: ficheros de PID (pid + starttime) + cerrojos atomicos + `kill -0`
+# (que NO leen el cmdline).  Ver el BLOQUE PID-FILES mas abajo.
+PID_SUPERVISOR="$PREFIX/supervisor.pid"
+PID_DAEMON="$PREFIX/daemon.pid"
+PID_CLOUDFLARED="$PREFIX/cloudflared.pid"
+PID_CLOUDFLARED_LEGACY="$PREFIX/cloudflared-legacy.pid"
+LOCK_SUPERVISOR="$PREFIX/.lock-supervisor"
+LOCK_CLOUDFLARED="$PREFIX/.lock-cloudflared"
+
+# >>> BLOQUE PID-FILES (copia idéntica en los 4 scripts del stack) >>>
+# --- PID: identidad del proceso (SIN cmdline) -----------------------------
+# Imprime "<starttime> <estado>" de /proc/<pid>/stat.  rc=1 si no se puede
+# leer (entonces NO se puede confirmar la identidad del proceso).
+pid_proc_info() {
+    _pi_s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+    [ -n "$_pi_s" ] || return 1
+    # "pid (comm) ..." => se quita hasta el ÚLTIMO ") " (el comm puede llevar
+    # paréntesis dentro).  Lo que queda empieza por el estado.
+    _pi_s=${_pi_s##*) }
+    set -- $_pi_s
+    [ $# -ge 20 ] || return 1
+    printf '%s %s\n' "${20}" "${1}"
+}
+
+# --- FICHEROS DE PID ------------------------------------------------------
+# "<pid> <starttime>", escritos de forma ATÓMICA (a .tmp y mv) para que
+# nadie lea un PID a medias.
+pid_escribe() {
+    _pe_f=$1
+    _pe_p=$2
+    case "$_pe_p" in ''|*[!0-9]*) return 1 ;; esac
+    _pe_i=$(pid_proc_info "$_pe_p") || _pe_i="0 ?"
+    _pe_s=${_pe_i%% *}
+    [ -n "$_pe_s" ] || _pe_s=0
+    printf '%s %s\n' "$_pe_p" "$_pe_s" > "$_pe_f.tmp" 2>/dev/null || return 1
+    mv -f "$_pe_f.tmp" "$_pe_f" 2>/dev/null || {
+        rm -f "$_pe_f.tmp" 2>/dev/null
+        return 1
+    }
+    return 0
+}
+
+# --- Estado del actor con fichero de PID ----------------------------------
+#   0 = VIVO           (demostrado: el PID existe y es el nuestro)
+#   1 = MUERTO         (demostrado: el PID ya no existe)
+#   2 = INCONCLUYENTE  (el fichero existe pero no se puede interpretar)
+#   3 = SIN REGISTRO   (no hay fichero)
+pid_estado() {
+    _pe_f=$1
+    if [ ! -e "$_pe_f" ]; then return 3; fi
+    if [ ! -r "$_pe_f" ]; then return 2; fi
+    _pe_l=$(cat "$_pe_f" 2>/dev/null) || return 2
+    _pe_p=${_pe_l%% *}
+    case "$_pe_p" in ''|*[!0-9]*) return 2 ;; esac
+    case "$_pe_l" in
+        *" "*) _pe_s=${_pe_l#* } ;;
+        *) _pe_s=0 ;;
+    esac
+    if ! kill -0 "$_pe_p" 2>/dev/null; then
+        # Si /proc/<pid> sigue ahí, el proceso existe pero no se puede
+        # señalar (permisos): NO se puede afirmar que esté muerto.
+        [ -d "/proc/$_pe_p" ] && return 2
+        return 1
+    fi
+    _pe_i=$(pid_proc_info "$_pe_p") || return 2
+    _pe_now=${_pe_i%% *}
+    _pe_st=${_pe_i#* }
+    case "$_pe_st" in Z|z) return 1 ;; esac    # zombie: ya no hace nada
+    [ "$_pe_s" = "0" ] && return 2             # sin starttime: no se confirma
+    [ "$_pe_now" = "$_pe_s" ] && return 0      # es NUESTRO proceso
+    return 1                                    # el PID se ha reciclado
+}
+
+# --- CERROJOS (creación ATÓMICA con noclobber) ----------------------------
+# Un cerrojo es un fichero con "<pid> <starttime>" de quien lo tiene.
+#   0 = lo tiene un proceso VIVO
+#   1 = libre (o el titular está muerto)
+#   2 = INCONCLUYENTE (no se puede saber)
+lock_estado() {
+    _le_f=$1
+    if [ ! -e "$_le_f" ]; then return 1; fi
+    if [ ! -r "$_le_f" ]; then return 2; fi
+    _le_l=$(cat "$_le_f" 2>/dev/null) || return 2
+    _le_p=${_le_l%% *}
+    case "$_le_p" in ''|*[!0-9]*) return 2 ;; esac
+    case "$_le_l" in
+        *" "*) _le_s=${_le_l#* } ;;
+        *) _le_s=0 ;;
+    esac
+    if ! kill -0 "$_le_p" 2>/dev/null; then
+        [ -d "/proc/$_le_p" ] && return 2
+        return 1
+    fi
+    [ "$_le_s" = "0" ] && return 2
+    _le_i=$(pid_proc_info "$_le_p") || return 2
+    _le_now=${_le_i%% *}
+    if [ "$_le_now" = "$_le_s" ]; then return 0; fi
+    return 1
+}
+
+# Toma el cerrojo.  rc: 0 = tomado, 1 = otro lo tiene (vivo), 2 = no se pudo
+# saber (NO se toca).  La creación es ATÓMICA: con `set -C` el `>` falla si
+# el fichero ya existe => dos actores no pueden tomar el mismo puesto.
+lock_toma() {
+    _lt_f=$1
+    lock_estado "$_lt_f"
+    _lt_r=$?
+    # 0 = lo tiene uno vivo: NO se toca.
+    if [ "$_lt_r" = "0" ]; then return 1; fi
+    if [ "$_lt_r" = "2" ]; then
+        # No se puede saber si lo tiene alguien vivo.  Sólo se roba si el
+        # fichero es BASURA (no tiene un PID válido): si tiene un PID pero no
+        # se puede comprobar, NO se toca (regla de oro).
+        if [ -r "$_lt_f" ]; then
+            _lt_e=$(cat "$_lt_f" 2>/dev/null)
+            _lt_p=${_lt_e%% *}
+            case "$_lt_p" in
+                ''|*[!0-9]*) : ;;
+                *) return 2 ;;
+            esac
+        else
+            return 2
+        fi
+    fi
+    # Libre (o basura): se roba.  El fichero viejo se borra ANTES (el `>`
+    # con noclobber no pisa) y la creación nueva es ATÓMICA: si otro lo
+    # toma entre medias, el `>` falla y su estado decide.
+    [ -e "$_lt_f" ] && rm -rf "$_lt_f" 2>/dev/null
+    _lt_s=$(pid_proc_info "$$") || _lt_s="0 ?"
+    _lt_st=${_lt_s%% *}
+    [ -n "$_lt_st" ] || _lt_st=0
+    if ( set -C; printf '%s %s\n' "$$" "$_lt_st" > "$_lt_f" ) 2>/dev/null; then
+        return 0
+    fi
+    lock_estado "$_lt_f"
+    _lt_r=$?
+    [ "$_lt_r" = "0" ] && return 1
+    return 2
+}
+
+# Suelta el cerrojo (sólo si lo tenemos nosotros).
+lock_suelta() {
+    _ls_f=$1
+    _ls_l=$(cat "$_ls_f" 2>/dev/null)
+    _ls_p=${_ls_l%% *}
+    [ "$_ls_p" = "$$" ] && rm -f "$_ls_f" 2>/dev/null
+    return 0
+}
+
+# --- BARRIDO DE /proc (TRIVIAL) -------------------------------------------
+# Rellena _PIDS (PIDs separados por espacios) y _LECTURA:
+#   ok      = se pudo leer TODOS los cmdlines (barrido CONCLUYENTE)
+#   parcial = algún cmdline NO se pudo leer (barrido INCONCLUYENTE)
+# PROC_DIR se puede cambiar para poder PROBAR la función sin /proc real.
 PROC_DIR="${PROC_DIR:-/proc}"
-proc_pids() {
+_PIDS=""
+_LECTURA=ok
+proc_pids_scan() {
     _pat=$1; shift
+    _PIDS=""
+    _LECTURA=ok
+    # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
+    # con un `tr` POR CADA UNO => ~850 forks en CADA barrido.  Con los 4
+    # scripts del stack barriendo cada 60 s, el movil se ahogaba: la cola de
+    # `tr` se acumulaba (MEASURED: 2 procesos `tr` con 3 h de CPU cada uno), el
+    # load1 llegaba a 26 y el daemon NO arrancaba (el movil quedaba con
+    # "supervisor: 2 procesos" y sin daemon).
+    # AHORA: (1) una pasada de SOLO tests (sin forks) para saber si se puede
+    # leer TODO; (2) UN `grep` da los CANDIDATOS y solo se lee el cmdline de
+    # esos (unos pocos).  La lectura va ACOTADA (`head -c`): si la fuente no
+    # terminara, el `tr` se quedaria al 100% de CPU para siempre.
     for _pp in "$PROC_DIR"/[0-9]*; do
-        [ -r "$_pp/cmdline" ] || continue
-        _pc=$(tr '\0' ' ' < "$_pp/cmdline" 2>/dev/null) || continue
+        [ -d "$_pp" ] || continue
+        if [ ! -f "$_pp/cmdline" ] || [ ! -r "$_pp/cmdline" ]; then
+            # El cmdline no se puede leer (SELinux) o no es un fichero normal:
+            # el barrido es PARCIAL: no se puede concluir que ese proceso no
+            # existe (y antes se descartaba en silencio => el guardian
+            # relanzaba el supervisor DETRAS del vivo).
+            [ -d "$_pp" ] || continue
+            _LECTURA=parcial
+        fi
+    done
+    # El primer token del patron basta para el grep: el patron COMPLETO se
+    # comprueba despues sobre la cadena convertida ("cloudflared tunnel"
+    # ocupa DOS elementos del argv, separados por NUL).
+    _pat1=${_pat%% *}
+    for _f in $(grep -lsaF "$_pat1" "$PROC_DIR"/[0-9]*/cmdline 2>/dev/null); do
+        _pp=${_f%/cmdline}
+        [ -d "$_pp" ] || continue
+        if [ ! -f "$_pp/cmdline" ] || [ ! -r "$_pp/cmdline" ]; then
+            [ -d "$_pp" ] || continue
+            _LECTURA=parcial
+            continue
+        fi
+        _pc=$(head -c 4096 "$_pp/cmdline" 2>/dev/null | tr '\0' ' ')
+        if [ -z "$_pc" ]; then
+            # El proceso se ha ido entre el glob y ahora: no es un problema.
+            [ -d "$_pp" ] || continue
+            _LECTURA=parcial
+            continue
+        fi
         case "$_pc" in
             "sh -c "*|*/sh\ -c\ *) continue ;;
         esac
         _ok=1
-        case "$_pc" in *$_pat*) ;; *) _ok=0 ;; esac
+        case "$_pc" in *"$_pat"*) ;; *) _ok=0 ;; esac
         for _x in "$@"; do
             case "$_pc" in *"$_x"*) ;; *) _ok=0 ;; esac
         done
-        [ "$_ok" = "1" ] && printf '%s\n' "${_pp##*/}"
+        [ "$_ok" = "1" ] && _PIDS="$_PIDS ${_pp##*/}"
     done
     return 0
 }
+
+# La versión que imprime (la de siempre).
+proc_pids() {
+    proc_pids_scan "$@"
+    for _p in $_PIDS; do printf '%s\n' "$_p"; done
+}
+
+# --- matar SOLO lo que es NUESTRO ------------------------------------------
+# Por fichero de PID: el starttime registrado tiene que coincidir con el de
+# /proc/<pid>/stat (si el PID se ha reciclado, NO se mata).
+matar_pid_fichero() {
+    _mf_f=$1
+    _mf_l=$(cat "$_mf_f" 2>/dev/null) || return 1
+    _mf_p=${_mf_l%% *}
+    case "$_mf_p" in ''|*[!0-9]*) return 1 ;; esac
+    case "$_mf_l" in
+        *" "*) _mf_s=${_mf_l#* } ;;
+        *) _mf_s=0 ;;
+    esac
+    [ "$_mf_s" = "0" ] && return 1
+    _mf_i=$(pid_proc_info "$_mf_p") || return 1
+    _mf_now=${_mf_i%% *}
+    [ "$_mf_now" = "$_mf_s" ] || return 1
+    kill -9 "$_mf_p" 2>/dev/null
+}
+
+# Por barrido: el cmdline se relee JUSTO antes del kill; si ya no se puede
+# leer, NO se mata (podría ser otro proceso con el PID reciclado).
+matar_pid_barrido() {
+    _mb_p=$1
+    _mb_pat=$2
+    _mb_c=$(tr '\0' ' ' 2>/dev/null < "$PROC_DIR/$_mb_p/cmdline") || return 1
+    case "$_mb_c" in *"$_mb_pat"*) ;; *) return 1 ;; esac
+    kill -9 "$_mb_p" 2>/dev/null
+}
+# <<< BLOQUE PID-FILES (fin de la copia) <<<
+
+
 proc_vivo() { [ -n "$(proc_pids "$@")" ]; }
+
+# --- ¿hay OTRO supervisor vivo (distinto de yo)? ---------------------------
+# Se usa cuando el cerrojo no se puede leer: si el barrido encuentra otro
+# supervisor, este NO arranca (no se relanza nada a ciegas).
+otro_supervisor_vivo() {
+    proc_pids_scan "service.d/99-megadaemon.sh"
+    for _os_p in $_PIDS; do
+        [ "$_os_p" = "$$" ] && continue
+        return 0
+    done
+    return 1
+}
+
+# --- ¿esta vivo el daemon? (TRES estados) ----------------------------------
+#   0 = VIVO   1 = MUERTO   2 = INCONCLUYENTE
+daemon_estado() {
+    pid_estado "$PID_DAEMON"; _de_p=$?
+    # Nuestro daemon sigue vivo (PID + starttime): no hay duda.
+    [ "$_de_p" = "0" ] && return 0
+    if [ "$_de_p" = "1" ]; then
+        # NUESTRO daemon ya no existe (prueba SIN cmdline).  Pero puede
+        # haber otro (el que arranco el instalador): se busca y se adopta.
+        proc_pids_scan "megadaemon-core" "cockpit"
+        if [ -n "$_PIDS" ]; then
+            set -- $_PIDS
+            pid_escribe "$PID_DAEMON" "$1" 2>/dev/null
+            return 0
+        fi
+        return 1
+    fi
+    # Sin registro (3) o fichero ilegible (2): decide el barrido, y SÓLO si
+    # es CONCLUYENTE ("no se pudo leer" NO es "no existe").
+    proc_pids_scan "megadaemon-core" "cockpit"
+    if [ -n "$_PIDS" ]; then
+        set -- $_PIDS
+        pid_escribe "$PID_DAEMON" "$1" 2>/dev/null
+        return 0
+    fi
+    [ "$_LECTURA" = "ok" ] && return 1
+    return 2
+}
+
+# Registra el PID del cloudflared recien arrancado.  `setsid` puede hacer
+# fork (entonces $! no es el cloudflared): se comprueba /proc/<pid> y, si no
+# existe, se busca el cloudflared de ese puerto y se adopta.
+registrar_cloudflared() {
+    _rc_f=$1; _rc_p=$2; _rc_pat=$3
+    if [ -d "/proc/$_rc_p" ]; then
+        pid_escribe "$_rc_f" "$_rc_p" 2>/dev/null && return 0
+    fi
+    proc_pids_scan "cloudflared tunnel" "$_rc_pat"
+    set -- $_PIDS
+    [ $# -gt 0 ] || return 1
+    pid_escribe "$_rc_f" "$1" 2>/dev/null
+}
 
 ensure_web_bridge() {
     [ -f "$BRIDGE" ] || return 0
@@ -362,7 +651,7 @@ ensure_web_bridge() {
 
 # --- LLM local (llama-server) ----------------------------------------------
 #
-# MEDIDO (2026-11-27, captura del movil): el chat moria con
+# MEASURED (2026-11-27, captura del movil): el chat moria con
 #   ERR_LLM_UNREACHABLE:
 #   LLM_UNREACHABLE:127.0.0.1:8080:Connection refused (os error 111)
 # porque el llama-server **NO ESTABA ARRANCADO**: nadie lo levantaba.  El
@@ -433,14 +722,14 @@ ensure_llama_server() {
 #   * el supervisor mantiene el túnel vivo (watchdog),
 #   * la URL vigente se escribe SIEMPRE en $PREFIX/tunnel.url (y en
 #     /sdcard/megadaemon.url), que es la fuente de verdad,
-#   * el protocolo es el de por defecto (QUIC): MEDIDO en este movil, el
+#   * el protocolo es el de por defecto (QUIC): MEASURED en este movil, el
 #     tunel legacy 8765 lleva 9 h con QUIC y 0 cortes, mientras que con
 #     --protocol http2 el de 9090 perdia la conexion con el edge cada
 #     ~50 s (=> 530 para la flota).  Los fallos de QUIC que se vieron eran
 #     del incidente de OOM (184 MB libres), no de la red.
 # CLOUDFLARED: PRIMERO el prefijo propio (independiente de Termux).
 #
-# MEDIDO el 2026-11-21: `cloudflared` vivia en el directorio PRIVADO de
+# MEASURED el 2026-11-21: `cloudflared` vivia en el directorio PRIVADO de
 # Termux.  Termux es una app: cuando el usuario la cierra, la matan; cuando
 # la reinstala, se pierde.  Con el tunel dentro de Termux, el movil se
 # queda sin canal PUBLICO en cuanto se toca Termux.
@@ -452,7 +741,7 @@ for cand in "$PREFIX/cloudflared" \
             /data/local/tmp/megadaemon/cloudflared; do
     [ -x "$cand" ] && { CLOUDFLARED="$cand"; break; }
 done
-# MEDIDO (2026-11-25, movil): si el cloudflared estaba en la ruta LEGACY
+# MEASURED (2026-11-25, movil): si el cloudflared estaba en la ruta LEGACY
 # (/data/local/tmp/megadaemon, VOLATIL) se usaba desde ahi y NO se migraba
 # => al reiniciar el movil, /data/local/tmp se limpiava y el movil se
 # quedaba SIN TUNEL (medido: el proceso corria desde
@@ -498,7 +787,7 @@ MCP_TUNNEL_LOG=$PREFIX/mcp_tunnel.log
 MCP_TUNNEL_URL_FILE=$PREFIX/mcp_tunnel.url
 
 tunnel_url_from_log() {
-    # MEDIDO (2026-11-23, movil): el grep cogia "https://api.trycloudflare.com"
+    # MEASURED (2026-11-23, movil): el grep cogia "https://api.trycloudflare.com"
     # (la URL de la API que el propio cloudflared escribe en su log) => el
     # fichero tunnel.url guardaba una URL que NO es el tunel => el movil se
     # quedaba "sin URL publica" y la Web UI era inalcanzable desde fuera.
@@ -538,7 +827,7 @@ tunnel_status() {
 # tocar el tunel (el supervisor ya relanza el daemon).  Reiniciar el tunel
 # por eso cambia la URL publica y deja a toda la flota con un 530.
 #
-# MEDIDO (2026-11-25, movil): el tunel estaba MUERTO y nadie lo relanzaba.
+# MEASURED (2026-11-25, movil): el tunel estaba MUERTO y nadie lo relanzaba.
 # El proceso de cloudflared seguia vivo (pid 28610) pero su host ya no
 # resolvia (NXDOMAIN) => `curl` devolvia 000 => la funcion decia "esta
 # vivo" => el tunel NUNCA se reiniciaba => el movil era inalcanzable desde
@@ -575,7 +864,7 @@ tunnel_strikes=0
 # ─────────────────────────────────────────────────────────────────────────────
 # Túnel MCP LEGACY (puerto 8765): DESACTIVADO por defecto.
 #
-# MEDIDO (2026-11-23, S21): el MCP ya lo sirve el daemon en el MISMO puerto
+# MEASURED (2026-11-23, S21): el MCP ya lo sirve el daemon en el MISMO puerto
 # que el cockpit ($PORT).  El puerto 8765 no tiene NADIE escuchando => ese
 # túnel no puede funcionar nunca, y sin embargo el supervisor lo relanzaba
 # cada ~30 s: el log se llenaba de "la URL nueva NO responde" y el móvil
@@ -587,7 +876,7 @@ tunnel_strikes=0
 # ─────────────────────────────────────────────────────────────────────────────
 mcp_legacy_enabled() {
     [ "${MD_MCP_LEGACY_TUNNEL:-0}" = "1" ] || return 1
-    # MEDIDO (2026-11-25, movil): aunque MD_MCP_LEGACY_TUNNEL estuviera a 1,
+    # MEASURED (2026-11-25, movil): aunque MD_MCP_LEGACY_TUNNEL estuviera a 1,
     # el tunel para el 8765 NO puede funcionar (el daemon sirve el MCP en el
     # MISMO puerto que el cockpit, $PORT) y el supervisor lo relanzaba cada
     # ~30 s: cloudflared escribiendo logs, quic, temperatura y bateria.
@@ -634,22 +923,69 @@ ensure_tunnel() {
     t_port=$1; t_log=$2; t_urlfile=$3; t_tag=$4; t_dedup=${5:-1}; t_fallback=${6:-}
     [ -x "$CLOUDFLARED" ] || return 0
     t_url=$(cat "$t_urlfile" 2>/dev/null)
+    # El fichero de PID del tunel de este puerto: la "¿vive?" NO depende de
+    # leer el cmdline (con SELinux no se puede).
+    if [ "$t_port" = "$PORT" ]; then
+        t_pidfile="$PID_CLOUDFLARED"
+    else
+        t_pidfile="$PID_CLOUDFLARED_LEGACY"
+    fi
     t_pids=$(proc_pids "cloudflared tunnel" "127.0.0.1:$t_port")
     t_n=0
     for p in $t_pids; do t_n=$((t_n + 1)); done
 
     if [ "$t_n" -eq 0 ]; then
-        log "tunel $t_tag caido: arrancando cloudflared (quic) -> 127.0.0.1:$t_port"
-        setsid nohup "$CLOUDFLARED" tunnel --no-autoupdate \
-            --url "http://127.0.0.1:$t_port" >>"$t_log" 2>&1 </dev/null &
-        sleep 6
+        # ¿Hay un cloudflared VIVO de este puerto?  (fichero de PID, sin
+        # cmdline).  Si lo hay NO se relanza: relanzarlo cambia el hostname
+        # publico y deja ciega a la flota.
+        pid_estado "$t_pidfile"; t_pe=$?
+        if [ "$t_pe" = "0" ]; then
+            log "tunel $t_tag: el cloudflared registrado sigue vivo: no lo relanzo"
+        else
+            # El puesto del tunel es COMPARTIDO con el 98 y el watchdog: si
+            # otro actor lo esta relanzando, no se hace nada (si no, los tres
+            # se matan el tunel entre ellos y el hostname publico cambia).
+            lock_toma "$LOCK_CLOUDFLARED"
+            _tl=$?
+            if [ "$_tl" = "1" ]; then
+                log "tunel $t_tag: otro actor esta relanzando el tunel: no lo hago"
+            elif [ "$_tl" = "2" ]; then
+                log "tunel $t_tag: no se puede saber si otro actor esta relanzando el tunel: no lo hago"
+            else
+                # Dentro del cerrojo: se vuelve a comprobar (otro puede
+                # haber relanzado mientras lo tomabamos).
+                pid_estado "$t_pidfile"; _tl2=$?
+                if [ "$_tl2" = "0" ]; then
+                    log "tunel $t_tag: otro actor relanzo el tunel: no lo hago"
+                else
+                    log "tunel $t_tag caido: arrancando cloudflared (quic) -> 127.0.0.1:$t_port"
+                    setsid nohup "$CLOUDFLARED" tunnel --no-autoupdate \
+                        --url "http://127.0.0.1:$t_port" >>"$t_log" 2>&1 </dev/null &
+                    t_newpid=$!
+                    sleep 6
+                    registrar_cloudflared "$t_pidfile" "$t_newpid" "127.0.0.1:$t_port" \
+                        || log "AVISO: no se pudo registrar el PID del tunel $t_tag"
+                fi
+                lock_suelta "$LOCK_CLOUDFLARED"
+            fi
+        fi
     elif [ "$t_dedup" -eq 1 ] && [ "$t_n" -gt 1 ]; then
         # Varias instancias para el MISMO origen: sobra una y cada una
-        # consume RAM en un movil que va justo.  Se queda la mas antigua.
-        keep=$(echo "$t_pids" | head -1)
+        # consume RAM en un movil que va justo.  Se queda la CANONICA (la del
+        # fichero de PID; si no, la mas antigua) y se matan las demas
+        # (verificando el cmdline justo antes del kill).
+        t_kl=$(cat "$t_pidfile" 2>/dev/null)
+        t_keep=${t_kl%% *}
+        t_found=0
         for p in $t_pids; do
-            [ "$p" = "$keep" ] && continue
-            kill "$p" 2>/dev/null && log "tunel $t_tag: instance duplicada PID $p eliminada"
+            [ "$p" = "$t_keep" ] && t_found=1
+        done
+        [ "$t_found" = "1" ] || t_keep=$(echo "$t_pids" | head -1)
+        for p in $t_pids; do
+            [ "$p" = "$t_keep" ] && continue
+            if matar_pid_barrido "$p" "cloudflared tunnel"; then
+                log "tunel $t_tag: instance duplicada PID $p eliminada"
+            fi
         done
     fi
 
@@ -663,7 +999,7 @@ ensure_tunnel() {
         t_wait=$((t_wait + 1))
     done
     if [ -n "$t_new" ] && [ "$t_new" != "$t_url" ]; then
-        # MEDIDO (2026-11-23): se publicaba la URL sin comprobar que el
+        # MEASURED (2026-11-23): se publicaba la URL sin comprobar que el
         # tunel responde => un host equivocado (o un tunel recien salido)
         # se guardaba como "URL vigente" y la flota se quedaba fuera.
         # Ahora se sondea: si responde (200/401/403 = el origen esta vivo),
@@ -858,7 +1194,7 @@ probe_path() {
     # 200 = OK.  401/403 = el servidor RESPONDIO (pide credencial) => esta
     # VIVO: no es un fallo de vida.
     #
-    # BUG MEDIDO (2026-11-23, movil): antes se exigia 200 y la sonda
+    # BUG MEASURED (2026-11-23, movil): antes se exigia 200 y la sonda
     # usaba /api/power, que con la API key obligatoria responde 401 => el
     # watchdog contaba "el daemon no responde" 3 veces => lo reiniciaba, y
     # el proceso nuevo no encontraba los puertos alias => la Web UI
@@ -951,7 +1287,7 @@ check_daemon_responsive() {
         log "el daemon esta VIVO pero NO responde /health: lo reinicio (puede ser un mutex envenenado por un panic)"
         # Muerte inmediata y ESPERA a que el puerto quede libre.
         #
-        # BUG MEDIDO (2026-11-23): con `pkill` (SIGTERM) + 3 s de espera el
+        # BUG MEASURED (2026-11-23): con `pkill` (SIGTERM) + 3 s de espera el
         # proceso anterior seguia escuchando los puertos alias => el daemon
         # nuevo no los podia enlazar ("Address already in use") => la Web UI
         # (3000/3030/8090) quedaba MUERTA.  Ahora: SIGKILL + espera real a
@@ -982,7 +1318,7 @@ check_daemon_responsive() {
 # El socket va 0600 (acceso root) y las acciones destructivas exigen
 # 'confirm: true' explicito (politica del veto de la voz).
 #
-# BUG MEDIDO (2026-11-21): esta funcion usaba $P, que NO existe en este
+# BUG MEASURED (2026-11-21): esta funcion usaba $P, que NO existe en este
 # script (la variable es $PREFIX).  Con $P vacio => socket en /state/... y
 # el test `[ -x "$P/md-shell-serve" ]` era SIEMPRE falso => el shell root
 # persistente NUNCA se arranco => el bucle agentico seguia abriendo un 'su'
@@ -1063,17 +1399,17 @@ start_daemon() {
     setsid nohup "$BIN" cockpit "$PORT" >> "$LOG" 2>&1 < /dev/null &
     pid=$!
     log "megadaemon-core arrancado PID $pid (cockpit en 127.0.0.1:$PORT, instancia=$MEGADAEMON_INSTANCE_NAME/$MEGADAEMON_INSTANCE_ROLE)"
-    # MEDIDO (2026-11-25): el log de texto se trunca a 46 lineas en el
+    # MEASURED (2026-11-25): el log de texto se trunca a 46 lineas en el
     # diagnostico y no se veía si el daemon se reiniciaba en bucle.  Este
     # registro es dedicado y lo lee el diagnostico.
-    # MEDIDO (2026-11-25): con el sha16 del binario se sabe de un vistazo
+    # MEASURED (2026-11-25): con el sha16 del binario se sabe de un vistazo
     # que CODIGO esta en servicio (el build puede estar en disco y el
     # proceso con otro: asi se detecto el desfase de 7 horas).
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] arrancado PID $pid puerto=$PORT sha16=$(sha256sum "$BIN" 2>/dev/null | cut -c1-16)" \
         >> "$PREFIX/reinicios.log" 2>/dev/null
 
     # --- lmkd / OOM killer: el daemon NO debe ser la primera victima -----
-    # MEDIDO (2026-11-23): el movil se caia de forma DETERMINISTA porque
+    # MEASURED (2026-11-23): el movil se caia de forma DETERMINISTA porque
     # lmkd mataba al daemon (el que mas RAM usa) y con el caia el tunel
     # (502 = origen caido) => la flota entera se caia.
     # `oom_score_adj` negativo lo deja como la ULTIMA victima: el kernel
@@ -1106,7 +1442,7 @@ start_daemon() {
         if [ "$fast_fails" -ge "$MAX_FAST_FAILS" ] && [ -f "$PREV_BIN" ]; then
             log "AUTO-ROLLBACK: restaurando el binario anterior ($PREV_BIN)"
             cp -a "$BIN" "$BIN.bad-$(date +%s)" 2>/dev/null || true
-            # MEDIDO 2026-11-25 (auto-actualizacion SIN bucles): al restaurar
+            # MEASURED 2026-11-25 (auto-actualizacion SIN bucles): al restaurar
             # el binario anterior, el auto-actualizador volveria a instalar el
             # MISMO asset (que es el que acaba de morir al arrancar) => bucle
             # infinito de installs y reinicios.  Se apunta el SHA-256 del
@@ -1117,7 +1453,7 @@ start_daemon() {
                 echo "$_malo" > "$MEGADAEMON_STATE_DIR/binario_malo.sha256" 2>/dev/null && \
                     log "binario marcado como malo (sha16 ${_malo:0:16}): el auto-actualizador lo saltara"
             fi
-            # MEDIDO el 2026-11-21: estos `.bad-*` se acumulaban SIN
+            # MEASURED el 2026-11-21: estos `.bad-*` se acumulaban SIN
             # limite (12 ficheros, 104 MB en el movil).  El rollback solo
             # necesita el ULTIMO: se podan todos menos el mas reciente.
             _nbad=$(ls -1t "$BIN".bad-* 2>/dev/null | tail -n +3)
@@ -1142,6 +1478,14 @@ start_daemon() {
         return 1
     fi
     fast_fails=0
+    # El daemon vivo queda registrado (PID + starttime): a partir de aqui,
+    # "¿vive el daemon?" NO depende de leer su cmdline.
+    if [ -d "/proc/$pid" ]; then
+        pid_escribe "$PID_DAEMON" "$pid" 2>/dev/null \
+            && log "daemon registrado en $PID_DAEMON (PID $pid)"
+    else
+        log "AVISO: no se pudo registrar el PID del daemon (setsid habra hecho fork?)"
+    fi
     ensure_web_bridge
     ensure_llama_server
     sync_antigravity_bridge
@@ -1174,13 +1518,13 @@ ENERGY_DISK_FLOOR_KB=${MEGADAEMON_DISK_FLOOR_KB:-1048576}
 #
 # HISTÉRESIS de la clase de energía.
 #
-# MEDIDO (2026-11-27, SM-G998B, Android 14): el brillo del móvil iba
+# MEASURED (2026-11-27, SM-G998B, Android 14): el brillo del móvil iba
 # 247 -> 60 -> 247 cada ~75 s.  NO era el sensor de luz ambiente (el modo
 # estaba en MANUAL todo el tiempo): era ESTE script.  La clase de energía
 # parpadeaba entre "normal" y una restrictiva (la RAM libre cruzaba el
 # suelo de 512 MB un momento, o la temperatura cruzaba los 45 °C) => el
 # daemon se ponía el tope de 60, guardaba 247, y un minuto después lo
-# restauraba.  Ese锯齿 ES el "se me cambia el brillo a random".
+# restauraba.  Ese zigzag ES el "se me cambia el brillo a random".
 #
 # Con histéresis, para RELAJAR la clase hace falta un margen: 3 °C, 64 MB
 # de RAM y 5 % de batería.  ESCALAR sigue siendo inmediato (una temperatura
@@ -1190,7 +1534,7 @@ ENERGY_HYST_RAM_KB=${MEGADAEMON_ENERGY_HYST_RAM_KB:-65536}
 ENERGY_HYST_PCT=${MEGADAEMON_ENERGY_HYST_PCT:-5}
 # Tope de RSS del daemon.
 #
-# MEDIDO (2026-11-23): el tope FIJO de 200 MB era la CAUSA de la muerte del
+# MEASURED (2026-11-23): el tope FIJO de 200 MB era la CAUSA de la muerte del
 # móvil.  Con el IDE de Google vivo (language server ~251 MB + app ~156 MB,
 # load average 19,85 y 3,9 GB libres) el daemon roza ese tope con facilidad,
 # y el propio supervisor lo mata (bloque `check_daemon_responsive`:
@@ -1216,7 +1560,7 @@ else
 fi
 ENERGY_STATE_KEEP=${MEGADAEMON_STATE_KEEP:-2}
 ENERGY_STATE_FILE="$PREFIX/energy_state"
-# MEDIDO (2026-11-27): el recorte de brillo lo lleva el modulo de brillo
+# MEASURED (2026-11-27): el recorte de brillo lo lleva el modulo de brillo
 # (100% manual, sin cambios); aqui solo se informa del techo.
 ENERGY_BRIGHT_CAP="$PREFIX/brightness_cap"
 
@@ -1271,7 +1615,7 @@ energy_classify() {   # $1=pct $2=temp_c $3=ram_kb $4=charging [$5=clase_anterio
     if [ -n "$2" ] && [ "$2" -ge "$ENERGY_THERMAL_HARD" ]; then echo seal; return 0; fi
     if [ -n "$2" ] && [ "$2" -ge "$ENERGY_THERMAL_CRIT" ]; then echo thermal; return 0; fi
     # --- umbrales de RELAJACIÓN (con margen si veníamos de restrictiva) ----
-    # MEDIDO (2026-11-27): sin este margen la clase parpadeaba y el brillo
+    # MEASURED (2026-11-27): sin este margen la clase parpadeaba y el brillo
     # iba 247 -> 60 -> 247 cada ~75 s.  Con margen, sólo se vuelve a
     # "normal" cuando el valor está CLARAMENTE bien.
     if [ "$prev" != "normal" ]; then
@@ -1300,7 +1644,7 @@ apply_energy_policy() {
     disk=$(energy_disk_free_kb)
     prev=""
     [ -f "$ENERGY_STATE_FILE" ] && prev=$(cat "$ENERGY_STATE_FILE" 2>/dev/null)
-    # MEDIDO (2026-11-27): la clase ANTERIOR se le pasa al clasificador para
+    # MEASURED (2026-11-27): la clase ANTERIOR se le pasa al clasificador para
     # que la relajación exija un margen (histéresis).  Sin esto el brillo
     # parpadeaba 247 -> 60 -> 247 cada ~75 s en el SM-G998B.
     cls=$(energy_classify "$pct" "$temp" "$ram" "$status" "$prev")
@@ -1321,7 +1665,7 @@ apply_energy_policy() {
                 ;;
             normal)
                 settings put global low_power 0 >/dev/null 2>&1
-                # MEDIDO (2026-11-27, SM-G998B): antes se restauraba aqui el
+                # MEASURED (2026-11-27, SM-G998B): antes se restauraba aqui el
                 # brillo guardado.  Eso, junto al recorte de mas abajo, producia
                 # el serrucho 247 -> 60 -> 247 cada ~75 s (el "brillo se me
                 # cambia a random").  El brillo ya NO lo toca la politica de
@@ -1333,7 +1677,7 @@ apply_energy_policy() {
     fi
 
     # --- brillo: la politica de energia NO lo escribe ---
-    # MEDIDO (2026-11-27, SM-G998B): el recorte a 60 y su restauracion
+    # MEASURED (2026-11-27, SM-G998B): el recorte a 60 y su restauracion
     # posterior producian el serrucho 247 -> 60 -> 247 cada ~75 s: eso era,
     # exactamente, el "el brillo se me cambia a random" que reporto el
     # usuario.  El brillo es una decision de USABILIDAD, no de energia.
@@ -1405,9 +1749,54 @@ try_update() {
     "$upd" >>"$LOG" 2>&1 || log "auto-update: fallo (se mantiene la version actual)"
 }
 
+mkdir -p "$PREFIX" "$STATE" 2>/dev/null
+# MEASURED (2026-11-28, movil): Magisk ejecuta TODO lo ejecutable de
+# `/data/adb/service.d/`, asi que la "copia de seguridad" del supervisor
+# (`99-megadaemon.sh.bak-50k`) era un SEGUNDO supervisor: los dos se
+# peleaban por el daemon ("el daemon no responde /health (fallo 3/3)" cada
+# ~5 min) y el viejo relanzaba el tunel `mcp-legacy` en bucle (medido: 12
+# reinicios/15 min) contra un puerto (8765) que nadie escuchaba.
+# Al arrancar, el canonico mata al duplicado y borra su fichero: al
+# siguiente arranque Magisk solo lanzara el canonico.
+_service_d="$(dirname "$PREFIX")/service.d"
+for _pid in $(proc_pids "99-megadaemon.sh.bak"); do
+    kill -9 "$_pid" 2>/dev/null && log "supervisor: duplicado obsoleto PID $_pid eliminado"
+done
+for _bak in "$_service_d"/99-megadaemon.sh.bak*; do
+    [ -f "$_bak" ] || continue
+    rm -f "$_bak" 2>/dev/null && log "supervisor: copia obsoleta borrada ($_bak)"
+done
+# --- el puesto del supervisor (UNO solo) -----------------------------------
+# MEASURED (2026-11-28, movil): 4 supervisores vivos => 4 daemons + 4
+# cloudflared + 4 watchdogs => load1=58 => el tunel no arranca (HTTP 0) y
+# el movil se satura.  El puesto se toma con un cerrojo ATOMICO: si otro
+# supervisor lo tiene (y vive), este NO arranca => no puede haber pastel.
+lock_toma "$LOCK_SUPERVISOR"
+case $? in
+    0) : ;;
+    1) log "ya hay un supervisor vivo: no arranco (el canonico manda; para forzar uno nuevo: rm -f $LOCK_SUPERVISOR $PID_SUPERVISOR)"; exit 0 ;;
+    2)
+        # No se puede saber si hay otro supervisor: solo se arranca si el
+        # barrido NO encuentra ninguno (y el barrido es concluyente).
+        if otro_supervisor_vivo; then
+            log "hay otro supervisor vivo: no arranco (el canonico manda)"
+            exit 0
+        fi
+        if [ "$_LECTURA" != "ok" ]; then
+            log "no se puede saber si hay otro supervisor (cmdline ilegible): no arranco"
+            exit 0
+        fi
+        lock_toma "$LOCK_SUPERVISOR"
+        case $? in
+            0) : ;;
+            *) log "no se pudo tomar el puesto de supervisor: no arranco"; exit 0 ;;
+        esac
+        ;;
+esac
+pid_escribe "$PID_SUPERVISOR" "$$"
+log "supervisor arrancado (PID $$), puesto tomado"
 i=0
 last_update=0
-mkdir -p "$PREFIX" "$STATE" 2>/dev/null
 write_state "ARRANCANDO: supervisor activo, puerto $PORT (prefijo $PREFIX)"
 # Los túneles se levantan ANTES de arrancar el daemon: la URL pública (y la
 # del MCP legacy) no dependen de que el cockpit esté listo, y así el túnel
@@ -1417,7 +1806,14 @@ ensure_mcp_legacy_tunnel
 while true; do
     rotate
     prune_caches
-    if ! proc_vivo "megadaemon-core cockpit"; then
+    daemon_estado
+    _da=$?
+    if [ "$_da" = "2" ]; then
+        # INCONCLUYENTE: no se puede saber si el daemon vive (cmdline
+        # ilegible).  NO se relanza (regla de oro) y NO se toca nada.
+        log "no se puede comprobar si el daemon vive (cmdline ilegible): no relanzo"
+    fi
+    if [ "$_da" = "1" ]; then
         log "megadaemon no está corriendo: relanzando (intento $i)"
         start_daemon
         rc=$?
@@ -1459,16 +1855,18 @@ while true; do
             k=$((k + 1))
             ensure_web_bridge
             ensure_llama_server
-            if ! proc_vivo "megadaemon-core cockpit"; then
-                break
-            fi
+            daemon_estado
+            _dk=$?
+            # Solo se sale del bucle si el daemon esta MUERTO de verdad; si
+            # la comprobacion es inconcluyente, se sigue esperando.
+            [ "$_dk" = "1" ] && break
         done
         # ROBUSTEZ: vigilar RESPONSIVIDAD, no solo la EXISTENCIA del proceso.
         # Un daemon vivo pero envenenado (mutex envenenado por un panic) o
         # colgado seguia dando 502 desde el tunel mientras el watchdog, que
         # solo miraba pgrep, lo daba por bueno. Ahora se le pregunta de
         # verdad: si /health no responde, se reinicia.
-        # MEDIDO (2026-11-25, movil): el probe usaba PY_BIN (el python3 de
+        # MEASURED (2026-11-25, movil): el probe usaba PY_BIN (el python3 de
         # TERMUX).  Si Termux esta frio, apagado o su python3 falla, el probe
         # daba "sin responder" y el supervisor MATABA un daemon SANO
         # (medido: "daemon VIVO pero NO RESPONDE: se reinicia" y el daemon
@@ -1516,8 +1914,12 @@ while true; do
         done
         if [ "$miss" -ge 3 ]; then
             log "daemon VIVO pero NO RESPONDE: se reinicia (antes se quedaba en 502 para siempre)"
+            # Primero el daemon registrado (verificado por su starttime) y
+            # luego los que aparezcan en el barrido (verificados por su
+            # cmdline): nunca se mata un PID sin comprobar que es el suyo.
+            matar_pid_fichero "$PID_DAEMON" 2>/dev/null
             for p in $(proc_pids "megadaemon-core cockpit"); do
-                kill "$p" 2>/dev/null
+                matar_pid_barrido "$p" "megadaemon-core" 2>/dev/null
             done
             sleep 3
         fi

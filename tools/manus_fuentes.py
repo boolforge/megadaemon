@@ -4,7 +4,7 @@
 Lo que el jefe pidio: "agrega tambien Manus, lo plvide.  tanto manus de
 Android como los de pc".
 
-MEDIDO (2026-11-27, sin web_search: curl directo a la web y a la API):
+MEASURED (2026-11-27, sin web_search: curl directo a la web y a la API):
   * **PC / macOS**: instalador `Manus-Setup-2.0.4.dmg` (315.061.735 B,
     `content-type: application/x-apple-diskimage`) en
     `https://download.manus.im/Manus-Setup-2.0.4.dmg`.
@@ -49,7 +49,7 @@ DEST = os.environ.get("MANUS_DEST", "/workspace/md-re-productos/artifacts/manus"
 RAIZ_DRIVE = "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0"
 CARPETA_DRIVE = "manus-producto"
 
-# --- lo MEDIDO el 2026-11-27 -----------------------------------------------
+# --- lo MEASURED el 2026-11-27 -----------------------------------------------
 DESCARGAS = [
     {
         "id": "manus-desktop-macos",
@@ -103,7 +103,7 @@ def sha256_de(path):
 
 
 def curl(destino, url, timeout=1800):
-    """Descarga con curl (MEDIDO: urllib se corta a los 4 MB en este proxy)."""
+    """Descarga con curl (MEASURED: urllib se corta a los 4 MB en este proxy)."""
     r = subprocess.run(
         ["curl", "-sSL", "--retry", "5", "--retry-delay", "2",
          "--retry-all-errors", "-A", UA_DESK, "-o", destino, url],
@@ -116,7 +116,7 @@ def curl(destino, url, timeout=1800):
 def clasificar_play(pkg):
     """Ficha publica de Play: titulo, version y developer.
 
-    MEDIDO: la ficha viene embebida en el HTML (el titulo esta en un
+    MEASURED: la ficha viene embebida en el HTML (el titulo esta en un
     `<title>` que Play renderiza con JS, asi que se busca el nombre del
     paquete en el JSON embebido).
     """

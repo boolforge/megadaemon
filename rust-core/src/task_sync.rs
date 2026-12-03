@@ -96,16 +96,13 @@ pub fn sincronizar_drive() -> Result<Value, String> {
         urlencode(&q)
     );
     let (ak, av) = crate::google_auth::auth_header(Some(&state))?;
-    let (st, cuerpo) = crate::http_transfer::get_texto(
-        &url,
-        &{
-            let mut o = crate::http_transfer::Opciones::default();
-            o.cabeceras.push((ak, av));
-            o
-        },
-    )
+    let (st, cuerpo) = crate::http_transfer::get_texto(&url, &{
+        let mut o = crate::http_transfer::Opciones::default();
+        o.cabeceras.push((ak, av));
+        o
+    })
     .map_err(|e| format!("listar cola en Drive: {e}"))?;
-    // MEDIDO (2026-11-23, auditoría de calidad): el status HTTP se
+    // MEASURED (2026-11-23, auditoría de calidad): el status HTTP se
     // IGNORABA (`resp.1` y nada más).  Un 401/403/500 de Drive devolvía un
     // JSON de error ⇒ `lista["files"]` era `None` ⇒ el bucle no importaba
     // NADA y la función devolvía `{"ok": true, "importadas": 0}`: el
@@ -132,7 +129,7 @@ pub fn sincronizar_drive() -> Result<Value, String> {
         let dest = PathBuf::from(&state).join(format!("sync-{name}"));
         match crate::drive_native::download_file(&id, &dest, Some(&state)) {
             Ok(b) => {
-                // MEDIDO (2026-11-23, auditoría de calidad): el `if let Ok`
+                // MEASURED (2026-11-23, auditoría de calidad): el `if let Ok`
                 // se tragaba el error ⇒ una cola remota corrupta (o ilegible)
                 // se saltaba en silencio y el informe decía "descargada".
                 match std::fs::read_to_string(&dest) {

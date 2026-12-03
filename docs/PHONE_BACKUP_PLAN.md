@@ -1,4 +1,4 @@
-# PLAN DE RESPALDO DEL S21 ULTRA — POR FASES (TODO MEDIDO)
+# PLAN DE RESPALDO DEL S21 ULTRA — POR FASES (TODO MEASURED)
 
 > Todos los pesos y tiempos de este plan salen de la medición del móvil del 2026-11-22
 > (ver `docs/PHONE_INVENTORY.md`). Las duraciones son **proyecciones calculadas con la tasa

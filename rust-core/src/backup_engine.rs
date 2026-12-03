@@ -33,9 +33,8 @@
 //! (el layout byte a byte de su info page no está confirmado).
 
 use crate::backup_crypto::{
-    build_tar_from_dir, hex, key_check, sha256_file, unhex, ChunkCipher, ContainerHeader,
-    KdfMethod, KdfParams, Manifest, ManifestEntry, FLAG_ENCRYPTED, LABEL_KEY_CHECK,
-    AEGIS_KEY_LEN, CONTAINER_HEADER_SIZE, CONTAINER_VERSION, DEFAULT_CHUNK_SIZE,
+    hex, key_check, sha256_file, unhex, ChunkCipher, ContainerHeader, KdfParams, Manifest, ManifestEntry, CONTAINER_HEADER_SIZE,
+    CONTAINER_VERSION, DEFAULT_CHUNK_SIZE, FLAG_ENCRYPTED, LABEL_KEY_CHECK,
 };
 use crate::backup_formats::{safe_relative_path, TarStream};
 use crate::drive_client::{
@@ -300,10 +299,7 @@ pub fn plan(root: &str, policy: &BackupPolicy) -> BackupPlan {
     let mut truncated = false;
 
     // 1) Datos privados + APK.
-    let data_root = first_existing(&[
-        &format!("{root}/data/user/0"),
-        &format!("{root}/data/data"),
-    ]);
+    let data_root = first_existing(&[&format!("{root}/data/user/0"), &format!("{root}/data/data")]);
     let mut package_dirs: Vec<(String, std::path::PathBuf)> = Vec::new();
     if let Some(dr) = &data_root {
         if let Ok(rd) = std::fs::read_dir(dr) {
@@ -379,7 +375,10 @@ pub fn plan(root: &str, policy: &BackupPolicy) -> BackupPlan {
                 }
                 apks.sort();
                 for apk in apks {
-                    let rel = format!("{PAYLOAD_PREFIX}{pkg}/apk/{}", apk.file_name().unwrap().to_string_lossy());
+                    let rel = format!(
+                        "{PAYLOAD_PREFIX}{pkg}/apk/{}",
+                        apk.file_name().unwrap().to_string_lossy()
+                    );
                     let (size, mtime) = stat_of(&apk);
                     let (included, why) = decide(
                         policy,
@@ -591,7 +590,11 @@ pub fn classify(rel: &str) -> EntryKind {
     let r = rel.to_ascii_lowercase();
     if r.contains("/shared_prefs/") {
         EntryKind::SharedPrefs
-    } else if r.contains("/databases/") || r.ends_with(".db") || r.ends_with(".db-wal") || r.ends_with(".db-shm") {
+    } else if r.contains("/databases/")
+        || r.ends_with(".db")
+        || r.ends_with(".db-wal")
+        || r.ends_with(".db-shm")
+    {
         EntryKind::Database
     } else if r.contains("/cache/") || r.contains("/code_cache/") {
         EntryKind::Cache
@@ -727,9 +730,8 @@ pub fn capture(
             sha256: sha,
             mtime: e.mtime,
             mode: crate::backup_crypto::unix_mode(
-                &std::fs::metadata(&e.path).map_err(|err| {
-                    format!("no se puede ver {}: {err}", e.path)
-                })?,
+                &std::fs::metadata(&e.path)
+                    .map_err(|err| format!("no se puede ver {}: {err}", e.path))?,
             ),
         });
     }
@@ -770,7 +772,7 @@ pub fn capture(
     hasher
         .write_all(&crate::backup_crypto::encode_container_header(&provisional))
         .map_err(|e| format!("error escribiendo la cabecera: {e}"))?;
-    // MEDIDO 2026-11-22: el hash del payload se calcula SOLO sobre los
+    // MEASURED 2026-11-22: el hash del payload se calcula SOLO sobre los
     // marcos (como hace `verify`), no sobre la cabecera + payload.
     hasher.reset_hash();
 
@@ -806,14 +808,19 @@ pub fn capture(
             }
             enc.finish().map_err(|e| format!("zstd: {e}"))?;
         }
-        sink.flush_all().map_err(|e| format!("error volcando el payload: {e}"))?;
+        sink.flush_all()
+            .map_err(|e| format!("error volcando el payload: {e}"))?;
         // `sink` se deja caer aquí ⇒ el préstamo de `hasher` termina.
         drop(sink);
         let sha = hasher.finish();
-        let len = hasher.bytes_written().saturating_sub(CONTAINER_HEADER_SIZE as u64);
+        let len = hasher
+            .bytes_written()
+            .saturating_sub(CONTAINER_HEADER_SIZE as u64);
         (sha, len)
     };
-    hasher.flush().map_err(|e| format!("error volcando el fichero: {e}"))?;
+    hasher
+        .flush()
+        .map_err(|e| format!("error volcando el fichero: {e}"))?;
 
     // 4) Parchear la cabecera con el hash real del payload.
     let final_header = ContainerHeader {
@@ -828,9 +835,12 @@ pub fn capture(
     use std::io::Seek;
     f.seek(std::io::SeekFrom::Start(0))
         .map_err(|e| format!("no se puede rebobinar {out}: {e}"))?;
-    f.write_all(&crate::backup_crypto::encode_container_header(&final_header))
-        .map_err(|e| format!("no se puede parchear la cabecera: {e}"))?;
-    f.flush().map_err(|e| format!("no se puede volcar {out}: {e}"))?;
+    f.write_all(&crate::backup_crypto::encode_container_header(
+        &final_header,
+    ))
+    .map_err(|e| format!("no se puede parchear la cabecera: {e}"))?;
+    f.flush()
+        .map_err(|e| format!("no se puede volcar {out}: {e}"))?;
 
     Ok(CaptureResult {
         container: out.to_string(),
@@ -843,12 +853,7 @@ pub fn capture(
 }
 
 /// Escribe una entrada de tar (cabecera + contenido + relleno).
-fn write_tar_entry<W: Write>(
-    w: &mut W,
-    name: &str,
-    size: u64,
-    data: &[u8],
-) -> Result<(), String> {
+fn write_tar_entry<W: Write>(w: &mut W, name: &str, size: u64, data: &[u8]) -> Result<(), String> {
     let mtime = 0u64;
     let mode = 0o644u32;
     w.write_all(&crate::backup_crypto::tar_header(name, size, mode, mtime))
@@ -856,7 +861,8 @@ fn write_tar_entry<W: Write>(
     w.write_all(data).map_err(|e| format!("tar: {e}"))?;
     let pad = (512 - (data.len() % 512)) % 512;
     if pad > 0 {
-        w.write_all(&vec![0u8; pad]).map_err(|e| format!("tar: {e}"))?;
+        w.write_all(&vec![0u8; pad])
+            .map_err(|e| format!("tar: {e}"))?;
     }
     Ok(())
 }
@@ -878,7 +884,9 @@ fn copy_file_into_tar<W: Write>(
     let mut buf = vec![0u8; 1024 * 1024];
     let mut written = 0u64;
     loop {
-        let n = f.read(&mut buf).map_err(|e| format!("error leyendo {path}: {e}"))?;
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| format!("error leyendo {path}: {e}"))?;
         if n == 0 {
             break;
         }
@@ -887,7 +895,8 @@ fn copy_file_into_tar<W: Write>(
     }
     let pad = (512 - (written % 512)) % 512;
     if pad > 0 {
-        w.write_all(&vec![0u8; pad as usize]).map_err(|e| format!("tar: {e}"))?;
+        w.write_all(&vec![0u8; pad as usize])
+            .map_err(|e| format!("tar: {e}"))?;
     }
     Ok(())
 }
@@ -923,7 +932,7 @@ impl<W: Write> HashingWriter<W> {
     }
     /// Reinicia el hash (el hash del payload NO debe incluir la cabecera).
     ///
-    /// MEDIDO 2026-11-22 (bug REAL): `capture` escribia la cabecera y el
+    /// MEASURED 2026-11-22 (bug REAL): `capture` escribia la cabecera y el
     /// payload por el mismo `HashingWriter`, asi que `payload_sha256` era el
     /// hash de **cabecera + payload**, mientras que `verify` hashea **solo el
     /// payload** => `payload_ok=false` siempre.
@@ -955,7 +964,12 @@ struct ChunkSink<W: Write> {
 }
 
 impl<W: Write> ChunkSink<W> {
-    fn new(inner: W, cipher: Option<ChunkCipher>, stream: String, chunk_size: usize) -> ChunkSink<W> {
+    fn new(
+        inner: W,
+        cipher: Option<ChunkCipher>,
+        stream: String,
+        chunk_size: usize,
+    ) -> ChunkSink<W> {
         ChunkSink {
             inner,
             cipher,
@@ -969,7 +983,9 @@ impl<W: Write> ChunkSink<W> {
         if !self.buf.is_empty() {
             self.emit()?;
         }
-        self.inner.flush().map_err(|e| format!("error volcando: {e}"))
+        self.inner
+            .flush()
+            .map_err(|e| format!("error volcando: {e}"))
     }
     fn emit(&mut self) -> Result<(), String> {
         if self.buf.is_empty() {
@@ -1041,7 +1057,8 @@ pub struct VerifyReport {
 /// **Verifica** un contenedor: recalcula los hashes y los compara con el
 /// MANIFEST. Detecta corrupción (de transporte o de disco).
 pub fn verify(container: &str, passphrase: Option<&str>) -> Result<VerifyReport, String> {
-    let mut file = std::fs::File::open(container).map_err(|e| format!("no se puede abrir {container}: {e}"))?;
+    let mut file = std::fs::File::open(container)
+        .map_err(|e| format!("no se puede abrir {container}: {e}"))?;
     let mut header_bytes = vec![0u8; CONTAINER_HEADER_SIZE];
     file.read_exact(&mut header_bytes)
         .map_err(|e| format!("cabecera incompleta en {container}: {e}"))?;
@@ -1054,7 +1071,10 @@ pub fn verify(container: &str, passphrase: Option<&str>) -> Result<VerifyReport,
         let pass = passphrase.ok_or("el contenedor está cifrado y no se ha dado contraseña")?;
         let key = header.kdf.derive_key(pass)?;
         let check = key_check(&key, LABEL_KEY_CHECK, 4);
-        if !crate::backup_crypto::key_check_eq(&check, &unhex(&header.key_check).unwrap_or_default()) {
+        if !crate::backup_crypto::key_check_eq(
+            &check,
+            &unhex(&header.key_check).unwrap_or_default(),
+        ) {
             return Err("la contraseña no cuadra con el key-check del contenedor".to_string());
         }
         cipher = Some(ChunkCipher::own(&key)?);
@@ -1085,10 +1105,7 @@ pub fn verify(container: &str, passphrase: Option<&str>) -> Result<VerifyReport,
     let mut tar_stream = TarStream::new(&mut dec);
     let mut manifest: Option<Manifest> = None;
     let mut entries: Vec<ManifestEntry> = Vec::new();
-    while let Some(entry) = tar_stream
-        .next_entry()
-        .map_err(|e| format!("tar: {e}"))?
-    {
+    while let Some(entry) = tar_stream.next_entry().map_err(|e| format!("tar: {e}"))? {
         if entry.name == MANIFEST_ENTRY {
             let mut buf = Vec::with_capacity(entry.size as usize);
             tar_stream
@@ -1101,7 +1118,10 @@ pub fn verify(container: &str, passphrase: Option<&str>) -> Result<VerifyReport,
         }
         // Para el resto: se recalcula el hash sobre el propio contenido.
         let mut h = Sha256::new();
-        let mut sink = HashSink { hash: &mut h, written: 0 };
+        let mut sink = HashSink {
+            hash: &mut h,
+            written: 0,
+        };
         tar_stream
             .copy_data(&mut sink)
             .map_err(|e| format!("tar: {e}"))?;
@@ -1117,7 +1137,9 @@ pub fn verify(container: &str, passphrase: Option<&str>) -> Result<VerifyReport,
     }
 
     let manifest = manifest.ok_or("el contenedor no trae manifiesto")?;
-    let manifest_ok = manifest.hash().eq_ignore_ascii_case(&header.manifest_sha256);
+    let manifest_ok = manifest
+        .hash()
+        .eq_ignore_ascii_case(&header.manifest_sha256);
 
     // 5) Comparar entrada a entrada.
     let mut entries_checked = 0usize;
@@ -1152,9 +1174,7 @@ pub fn verify(container: &str, passphrase: Option<&str>) -> Result<VerifyReport,
         detail: if ok {
             format!("{entries_checked} entradas verificadas: payload, manifiesto y hashes cuadran")
         } else {
-            format!(
-                "payload_ok={payload_ok} manifest_ok={manifest_ok} entradas_cojas={bad_len}",
-            )
+            format!("payload_ok={payload_ok} manifest_ok={manifest_ok} entradas_cojas={bad_len}",)
         },
     })
 }
@@ -1223,7 +1243,7 @@ fn read_payload(
                 }
                 let len = u32::from_le_bytes(len_buf) as usize;
                 let mut frame = vec![0u8; 4 + 32 + len + 32];
-                // MEDIDO 2026-11-22 (CAUSA RAIZ de los 4 tests rojos del
+                // MEASURED 2026-11-22 (CAUSA RAIZ de los 4 tests rojos del
                 // motor de backup): la longitud del trozo se leia en
                 // `len_buf` pero NUNCA se copiaba al frame => los 4 primeros
                 // bytes del marco quedaban a CERO => `open_chunk` calculaba
@@ -1373,7 +1393,8 @@ pub fn restore(
     }
 
     // 1) Abrir y descifrar (mismo camino que `verify`).
-    let mut file = std::fs::File::open(container).map_err(|e| format!("no se puede abrir {container}: {e}"))?;
+    let mut file = std::fs::File::open(container)
+        .map_err(|e| format!("no se puede abrir {container}: {e}"))?;
     let mut header_bytes = vec![0u8; CONTAINER_HEADER_SIZE];
     file.read_exact(&mut header_bytes)
         .map_err(|e| format!("cabecera incompleta: {e}"))?;
@@ -1383,7 +1404,10 @@ pub fn restore(
         let pass = passphrase.ok_or("el contenedor está cifrado y no se ha dado contraseña")?;
         let key = header.kdf.derive_key(pass)?;
         let check = key_check(&key, LABEL_KEY_CHECK, 4);
-        if !crate::backup_crypto::key_check_eq(&check, &unhex(&header.key_check).unwrap_or_default()) {
+        if !crate::backup_crypto::key_check_eq(
+            &check,
+            &unhex(&header.key_check).unwrap_or_default(),
+        ) {
             return Err("la contraseña no cuadra con el key-check del contenedor".to_string());
         }
         cipher = Some(ChunkCipher::own(&key)?);
@@ -1417,14 +1441,15 @@ pub fn restore(
         std::fs::create_dir_all(dest_root).map_err(|e| format!("no se puede crear {dest}: {e}"))?;
     }
 
-    while let Some(entry) = tar_stream
-        .next_entry()
-        .map_err(|e| format!("tar: {e}"))?
-    {
+    while let Some(entry) = tar_stream.next_entry().map_err(|e| format!("tar: {e}"))? {
         if entry.name == MANIFEST_ENTRY {
             let mut buf = Vec::with_capacity(entry.size as usize);
-            tar_stream.copy_data(&mut buf).map_err(|e| format!("tar: {e}"))?;
-            manifest = Some(serde_json::from_slice(&buf).map_err(|e| format!("manifiesto inválido: {e}"))?);
+            tar_stream
+                .copy_data(&mut buf)
+                .map_err(|e| format!("tar: {e}"))?;
+            manifest = Some(
+                serde_json::from_slice(&buf).map_err(|e| format!("manifiesto inválido: {e}"))?,
+            );
             continue;
         }
         // Leer el contenido a memoria **sólo** si es lo que se va a escribir.
@@ -1461,7 +1486,9 @@ pub fn restore(
                 hash: &mut Sha256::new(),
                 written: 0,
             };
-            let n = tar_stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+            let n = tar_stream
+                .copy_data(&mut sink)
+                .map_err(|e| format!("tar: {e}"))?;
             bytes += n;
             written.push(rel.to_string_lossy().to_string());
             continue;
@@ -1500,13 +1527,16 @@ pub fn restore(
         // al final ⇒ un fallo a mitad no deja un fichero corrupto en su sitio.
         let tmp = tmp_path(&target);
         let write_result = (|| -> Result<(u64, String), String> {
-            let f = std::fs::File::create(&tmp).map_err(|e| format!("no se puede crear {tmp:?}: {e}"))?;
+            let f = std::fs::File::create(&tmp)
+                .map_err(|e| format!("no se puede crear {tmp:?}: {e}"))?;
             let mut sink = HashingFileSink {
                 inner: f,
                 hash: Sha256::new(),
                 written: 0,
             };
-            let n = tar_stream.copy_data(&mut sink).map_err(|e| format!("tar: {e}"))?;
+            let n = tar_stream
+                .copy_data(&mut sink)
+                .map_err(|e| format!("tar: {e}"))?;
             sink.inner
                 .flush()
                 .map_err(|e| format!("error volcando {tmp:?}: {e}"))?;
@@ -1574,7 +1604,10 @@ pub fn restore(
         rolled_back,
         bytes,
         detail: if options.dry_run {
-            format!("simulacion: {} ficheros seleccionados, {} bytes", written_len, bytes)
+            format!(
+                "simulacion: {} ficheros seleccionados, {} bytes",
+                written_len, bytes
+            )
         } else if ok {
             format!("{} ficheros restaurados, {} bytes", written_len, bytes)
         } else {
@@ -1657,9 +1690,11 @@ pub fn upload_plan(
     target: &DriveTarget,
     chunk_size: u64,
 ) -> Result<UploadPlan, String> {
-    let meta = std::fs::metadata(container).map_err(|e| format!("no se puede ver {container}: {e}"))?;
+    let meta =
+        std::fs::metadata(container).map_err(|e| format!("no se puede ver {container}: {e}"))?;
     let total = meta.len();
-    let mut f = std::fs::File::open(container).map_err(|e| format!("no se puede abrir {container}: {e}"))?;
+    let mut f = std::fs::File::open(container)
+        .map_err(|e| format!("no se puede abrir {container}: {e}"))?;
     let mut header_bytes = vec![0u8; CONTAINER_HEADER_SIZE];
     f.read_exact(&mut header_bytes)
         .map_err(|e| format!("cabecera incompleta: {e}"))?;
@@ -1707,7 +1742,10 @@ pub fn is_good_time_to_backup() -> (bool, String) {
     let allow_heavy = power["allow_heavy"].as_bool().unwrap_or(true);
 
     if hot {
-        return (false, format!("el dispositivo está caliente (batería {pct}%)"));
+        return (
+            false,
+            format!("el dispositivo está caliente (batería {pct}%)"),
+        );
     }
     if !allow_heavy {
         return (
@@ -1727,7 +1765,13 @@ pub fn is_good_time_to_backup() -> (bool, String) {
             format!("no es de noche (hora {hour}): se reserva a la ventana 01:00-06:00"),
         );
     }
-    (true, format!("ventana nocturna, batería {pct}%, política {policy}", policy = policy_name()))
+    (
+        true,
+        format!(
+            "ventana nocturna, batería {pct}%, política {policy}",
+            policy = policy_name()
+        ),
+    )
 }
 
 /// Nombre de la política de energía vigente.
@@ -1747,11 +1791,10 @@ fn chrono_hour() -> u32 {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs() as libc::time_t)
             .unwrap_or(0);
-        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-        unsafe {
-            libc::localtime_r(&now, &mut tm);
-        }
-        tm.tm_hour as u32
+        // La hora local la calcula la frontera común del crate (`crate::sys`).
+        crate::sys::hora_local(now as i64)
+            .map(|h| h.hora)
+            .unwrap_or(0)
     }
     #[cfg(not(unix))]
     {
@@ -1814,7 +1857,7 @@ mod tests {
     use super::*;
 
     /// Monta un árbol de dispositivo falso.
-    /// MEDIDO 2026-11-22 (CAUSA RAIZ de 5 tests rojos): `fake_device()`
+    /// MEASURED 2026-11-22 (CAUSA RAIZ de 5 tests rojos): `fake_device()`
     /// usaba SIEMPRE el mismo directorio (`md-eng-<pid>`), asi que los tests
     /// se pisaban entre si: el que corria en paralelo BORRABA el arbol del
     /// otro (`remove_dir_all`) y el test de corrupcion alteraba el
@@ -1829,8 +1872,16 @@ mod tests {
         std::fs::create_dir_all(root.join("data/user/0/com.foo/shared_prefs")).unwrap();
         std::fs::create_dir_all(root.join("data/user/0/com.foo/databases")).unwrap();
         std::fs::create_dir_all(root.join("data/user/0/com.foo/cache")).unwrap();
-        std::fs::write(root.join("data/user/0/com.foo/shared_prefs/a.xml"), b"<prefs/>").unwrap();
-        std::fs::write(root.join("data/user/0/com.foo/databases/b.db"), b"SQLite format 3").unwrap();
+        std::fs::write(
+            root.join("data/user/0/com.foo/shared_prefs/a.xml"),
+            b"<prefs/>",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("data/user/0/com.foo/databases/b.db"),
+            b"SQLite format 3",
+        )
+        .unwrap();
         std::fs::write(root.join("data/user/0/com.foo/cache/c.tmp"), b"basura").unwrap();
         std::fs::create_dir_all(root.join("data/user/0/com.bar/files")).unwrap();
         std::fs::write(root.join("data/user/0/com.bar/files/f.txt"), b"hola").unwrap();
@@ -1873,7 +1924,7 @@ mod tests {
         let mut pol = BackupPolicy::default();
         pol.include_packages = vec!["com.foo".to_string()];
         let p = plan(root.to_str().unwrap(), &pol);
-        // MEDIDO 2026-11-22: el aserto original exigia que TODAS las entradas
+        // MEASURED 2026-11-22: el aserto original exigia que TODAS las entradas
         // fueran de "com.foo", pero el diseno es listar tambien las de otros
         // paquetes marcadas como NO incluidas (razon NOT_WHITELISTED).
         assert!(p
@@ -1965,7 +2016,7 @@ mod tests {
         data[pos] ^= 0xff;
         std::fs::write(&out, &data).unwrap();
 
-        // MEDIDO 2026-11-22: al corromper un byte del ETIQUETA del ultimo
+        // MEASURED 2026-11-22: al corromper un byte del ETIQUETA del ultimo
         // marco, el AEAD lo rechaza y `verify` devuelve Err (no un informe
         // con ok=false).  Las dos formas son "la corrupcion se detecta".
         match verify(out.to_str().unwrap(), Some("k")) {
@@ -2035,7 +2086,9 @@ mod tests {
         .unwrap();
         assert!(r.ok, "{}", r.detail);
         assert!(!r.written.is_empty());
-        assert!(dest.join("payload/com.foo/data/shared_prefs/a.xml").exists());
+        assert!(dest
+            .join("payload/com.foo/data/shared_prefs/a.xml")
+            .exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2064,7 +2117,11 @@ mod tests {
         )
         .unwrap();
         assert!(r.ok);
-        assert!(r.written.iter().all(|w| w.contains("com.bar")), "{:?}", r.written);
+        assert!(
+            r.written.iter().all(|w| w.contains("com.bar")),
+            "{:?}",
+            r.written
+        );
         assert!(dest.join("payload/com.bar/data/files/f.txt").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2091,7 +2148,13 @@ mod tests {
         let creds = DriveCredentials {
             access_token: "token-de-prueba".to_string(),
         };
-        let up = upload_plan(out.to_str().unwrap(), &creds, &DriveTarget::root(), 8 * 1024 * 1024).unwrap();
+        let up = upload_plan(
+            out.to_str().unwrap(),
+            &creds,
+            &DriveTarget::root(),
+            8 * 1024 * 1024,
+        )
+        .unwrap();
         assert_eq!(up.total, std::fs::metadata(&out).unwrap().len());
         assert!(!up.chunks.is_empty());
         // los trozos son contiguos y cubren el fichero
@@ -2103,7 +2166,10 @@ mod tests {
         assert_eq!(expect, up.total);
         let reqs = upload_chunk_requests(&creds, "https://session.example/1", &up);
         assert_eq!(reqs.len(), up.chunks.len());
-        assert!(reqs[0].headers.iter().any(|(k, v)| k == "Content-Range" && v.contains("bytes 0-")));
+        assert!(reqs[0]
+            .headers
+            .iter()
+            .any(|(k, v)| k == "Content-Range" && v.contains("bytes 0-")));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

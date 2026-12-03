@@ -41,11 +41,7 @@ fn el_contenido_sensible_no_se_persiste_en_claro() {
     std::fs::create_dir_all(&dir).unwrap();
     let sd = dir.to_string_lossy().to_string();
 
-    let r = clipboard::handle_action(
-        "put",
-        &json!({ "text": "mi contraseña es 1234" }),
-        &sd,
-    );
+    let r = clipboard::handle_action("put", &json!({ "text": "mi contraseña es 1234" }), &sd);
     assert_eq!(r["ok"], json!(true));
     assert_eq!(r["sensible"], json!(true));
     assert_eq!(r["guardado"], json!(false));
@@ -102,7 +98,10 @@ fn el_item_sensible_no_se_propaga_por_la_malla() {
 fn el_hash_del_item_es_estable() {
     let a = Item::nuevo("hola", 1000, "x");
     let b = Item::nuevo("hola", 1000, "y");
-    assert_eq!(a.id, b.id, "el id depende del texto y del instante, no del origen");
+    assert_eq!(
+        a.id, b.id,
+        "el id depende del texto y del instante, no del origen"
+    );
     let c = Item::nuevo("hola", 2000, "x");
     assert_ne!(a.id, c.id, "cambiar el instante cambia el id");
 }

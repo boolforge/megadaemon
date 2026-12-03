@@ -251,7 +251,7 @@ def assign_pages(artifacts, sessions):
     spans = {sid: [] for sid in sessions}          # sesión -> [(lo,hi)]
 
     # ------------------------------------------------------------------
-    # MEDIDO: `session_messages` ignora `before` (prueba: la misma llamada
+    # MEASURED: `session_messages` ignora `before` (prueba: la misma llamada
     # con `before` distinto devuelve la MISMA ventana, mismo hash) y
     # devuelve como máximo los 100 últimos mensajes de la sesión.
     # Por tanto cada sesión aporta COMO MUCHO UNA página, y el reparto

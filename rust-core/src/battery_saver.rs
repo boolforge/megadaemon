@@ -43,7 +43,10 @@ pub fn xbs_config() -> Value {
     for pkg in XBS_PACKAGES {
         let base = format!("/data/data/{}", pkg);
         let r = crate::android::root_exec(
-            &format!("test -d {} && echo yes || echo no", crate::android::sh_quote(&base)),
+            &format!(
+                "test -d {} && echo yes || echo no",
+                crate::android::sh_quote(&base)
+            ),
             10_000,
             512,
         );
@@ -63,11 +66,20 @@ pub fn xbs_config() -> Value {
                 continue;
             }
             let cat = crate::android::root_exec(
-                &format!("cat {}/{} 2>/dev/null", crate::android::sh_quote(&prefs), crate::android::sh_quote(f)),
+                &format!(
+                    "cat {}/{} 2>/dev/null",
+                    crate::android::sh_quote(&prefs),
+                    crate::android::sh_quote(f)
+                ),
                 15_000,
                 32 * 1024,
             );
-            for kv in cat.stdout.split("<?xml").take(1).flat_map(|_| cat.stdout.split("?>")) {
+            for kv in cat
+                .stdout
+                .split("<?xml")
+                .take(1)
+                .flat_map(|_| cat.stdout.split("?>"))
+            {
                 let _ = kv;
             }
             // Extrae pares <string name="x">valor</string> y <boolean name="x">true</boolean>
@@ -176,7 +188,10 @@ pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) ->
             if pkg.is_empty() {
                 continue;
             }
-            if protect.iter().any(|x| pkg == *x || pkg.starts_with(&format!("{}.", x))) {
+            if protect
+                .iter()
+                .any(|x| pkg == *x || pkg.starts_with(&format!("{}.", x)))
+            {
                 skipped.push(pkg);
                 continue;
             }
@@ -218,7 +233,10 @@ pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) ->
 
 /// Sustituye la lista protegida de apps (persistente en el estado).
 pub fn set_protected(packages: Vec<String>) -> Value {
-    let path = format!("{}/battery_protected.json", crate::cockpit_server::state_dir());
+    let path = format!(
+        "{}/battery_protected.json",
+        crate::cockpit_server::state_dir()
+    );
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
     let mut list: Vec<String> = NEVER_KILL.iter().map(|s| s.to_string()).collect();
     for p in packages {
@@ -226,7 +244,10 @@ pub fn set_protected(packages: Vec<String>) -> Value {
             list.push(p);
         }
     }
-    let _ = std::fs::write(&path, serde_json::to_string_pretty(&json!({ "protected": list })).unwrap_or_default());
+    let _ = std::fs::write(
+        &path,
+        serde_json::to_string_pretty(&json!({ "protected": list })).unwrap_or_default(),
+    );
     json!({ "ok": true, "protected": list.len(), "path": path })
 }
 
@@ -243,7 +264,11 @@ mod tests {
 
     #[test]
     fn la_lista_protegida_incluye_mensajeria_y_sistema() {
-        for p in ["org.telegram.messenger", "com.whatsapp", "com.android.systemui"] {
+        for p in [
+            "org.telegram.messenger",
+            "com.whatsapp",
+            "com.android.systemui",
+        ] {
             assert!(NEVER_KILL.contains(&p), "{} debe estar protegido", p);
         }
     }

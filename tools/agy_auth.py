@@ -25,7 +25,11 @@ SEGURIDAD
 ---------
 - No imprime ningún valor de token, credencial ni refresh_token: sólo longitudes,
   caducidad y scopes.
-- El ADC se lee en memoria y no se copia a disco.
+- El ADC se lee en memoria: esta herramienta no lo copia a ninguna parte.
+- El ADC que se usa por defecto está persistido en
+  `/workspace/md-secrets/agy-auth/application_default_credentials.json` (0600),
+  fuera del repo y fuera de `/workspace/attachments/` (que es efímero).
+  Se puede sobreescribir con `--adc` o con la variable de entorno `AGY_ADC`.
 - `--install` escribe el token con modo 0600.
 """
 from __future__ import annotations
@@ -126,7 +130,9 @@ def describe(tok: dict) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["mint", "show"])
-    ap.add_argument("--adc", default="/workspace/md-secrets/agy-intel/application_default_credentials.json")
+    ap.add_argument("--adc", default=os.environ.get(
+        "AGY_ADC", "/workspace/md-secrets/agy-auth/application_default_credentials.json"),
+        help="ADC de tipo authorized_user (persistido, 0600)")
     ap.add_argument("--scope", default=None,
                     help="scope extra para pedir id_token (p.ej. openid email profile)")
     ap.add_argument("--install", action="store_true")

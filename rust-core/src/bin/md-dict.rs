@@ -27,11 +27,7 @@ fn flag(name: &str) -> bool {
 }
 
 fn main() -> ExitCode {
-    let sub = arg("--").or_else(|| {
-        std::env::args()
-            .nth(1)
-            .filter(|a| !a.starts_with('-'))
-    });
+    let sub = arg("--").or_else(|| std::env::args().nth(1).filter(|a| !a.starts_with('-')));
     let json = flag("--json");
 
     match sub.as_deref() {

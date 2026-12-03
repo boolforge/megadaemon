@@ -202,26 +202,54 @@ pub fn parse_struct_at_offset(
             let v = u16::from_be_bytes([buf[cursor], buf[cursor + 1]]);
             (2, format!("0x{:04X} ({})", v, v))
         } else if ftype == "u32le" && cursor + 4 <= buf.len() {
-            let v = u32::from_le_bytes([buf[cursor], buf[cursor + 1], buf[cursor + 2], buf[cursor + 3]]);
+            let v = u32::from_le_bytes([
+                buf[cursor],
+                buf[cursor + 1],
+                buf[cursor + 2],
+                buf[cursor + 3],
+            ]);
             (4, format!("0x{:08X} ({})", v, v))
         } else if ftype == "u32be" && cursor + 4 <= buf.len() {
-            let v = u32::from_be_bytes([buf[cursor], buf[cursor + 1], buf[cursor + 2], buf[cursor + 3]]);
+            let v = u32::from_be_bytes([
+                buf[cursor],
+                buf[cursor + 1],
+                buf[cursor + 2],
+                buf[cursor + 3],
+            ]);
             (4, format!("0x{:08X} ({})", v, v))
         } else if ftype == "u64le" && cursor + 8 <= buf.len() {
             let v = u64::from_le_bytes([
-                buf[cursor], buf[cursor + 1], buf[cursor + 2], buf[cursor + 3],
-                buf[cursor + 4], buf[cursor + 5], buf[cursor + 6], buf[cursor + 7],
+                buf[cursor],
+                buf[cursor + 1],
+                buf[cursor + 2],
+                buf[cursor + 3],
+                buf[cursor + 4],
+                buf[cursor + 5],
+                buf[cursor + 6],
+                buf[cursor + 7],
             ]);
             (8, format!("0x{:016X} ({})", v, v))
         } else if let Some(rest) = ftype.strip_prefix("ascii:") {
-            let len = rest.parse::<usize>().unwrap_or(8).min(buf.len().saturating_sub(cursor));
+            let len = rest
+                .parse::<usize>()
+                .unwrap_or(8)
+                .min(buf.len().saturating_sub(cursor));
             let s: String = buf[cursor..cursor + len]
                 .iter()
-                .map(|&b| if (32..=126).contains(&b) { b as char } else { '.' })
+                .map(|&b| {
+                    if (32..=126).contains(&b) {
+                        b as char
+                    } else {
+                        '.'
+                    }
+                })
                 .collect();
             (len, format!("\"{}\"", s))
         } else if let Some(rest) = ftype.strip_prefix("hex:") {
-            let len = rest.parse::<usize>().unwrap_or(4).min(buf.len().saturating_sub(cursor));
+            let len = rest
+                .parse::<usize>()
+                .unwrap_or(4)
+                .min(buf.len().saturating_sub(cursor));
             let s = buf[cursor..cursor + len]
                 .iter()
                 .map(|b| format!("{:02X}", b))
@@ -275,22 +303,78 @@ pub fn simplify_mba_expression(expr: &str) -> MbaSimplifyReport {
 
     // Canonical rewrite rules (OLLVM / VMProtect / Tigress linear MBA identities)
     let rules: &[(&str, &str, &str)] = &[
-        ("(x^y)+2*(x&y)", "x+y", "MBA-ADD-1: (x ^ y) + 2*(x & y) == x + y"),
-        ("(x&y)*2+(x^y)", "x+y", "MBA-ADD-2: 2*(x & y) + (x ^ y) == x + y"),
-        ("(x|y)+(x&y)", "x+y", "MBA-ADD-3: (x | y) + (x & y) == x + y"),
-        ("(x&y)+(x|y)", "x+y", "MBA-ADD-4: (x & y) + (x | y) == x + y"),
-        ("2*(x|y)-(x^y)", "x+y", "MBA-ADD-5: 2*(x | y) - (x ^ y) == x + y"),
-        ("(x^~y)+2*(x|y)", "x-y-1", "MBA-SUB-1: (x ^ ~y) + 2*(x | y) == x - y - 1"),
-        ("(x^y)-2*(~x&y)", "x-y", "MBA-SUB-2: (x ^ y) - 2*(~x & y) == x - y"),
-        ("(x|~y)-(~x&y)", "x-y", "MBA-SUB-3: (x | ~y) - (~x & y) == x - y"),
-        ("(x|y)-(x^y)", "x&y", "MBA-AND-1: (x | y) - (x ^ y) == x & y"),
+        (
+            "(x^y)+2*(x&y)",
+            "x+y",
+            "MBA-ADD-1: (x ^ y) + 2*(x & y) == x + y",
+        ),
+        (
+            "(x&y)*2+(x^y)",
+            "x+y",
+            "MBA-ADD-2: 2*(x & y) + (x ^ y) == x + y",
+        ),
+        (
+            "(x|y)+(x&y)",
+            "x+y",
+            "MBA-ADD-3: (x | y) + (x & y) == x + y",
+        ),
+        (
+            "(x&y)+(x|y)",
+            "x+y",
+            "MBA-ADD-4: (x & y) + (x | y) == x + y",
+        ),
+        (
+            "2*(x|y)-(x^y)",
+            "x+y",
+            "MBA-ADD-5: 2*(x | y) - (x ^ y) == x + y",
+        ),
+        (
+            "(x^~y)+2*(x|y)",
+            "x-y-1",
+            "MBA-SUB-1: (x ^ ~y) + 2*(x | y) == x - y - 1",
+        ),
+        (
+            "(x^y)-2*(~x&y)",
+            "x-y",
+            "MBA-SUB-2: (x ^ y) - 2*(~x & y) == x - y",
+        ),
+        (
+            "(x|~y)-(~x&y)",
+            "x-y",
+            "MBA-SUB-3: (x | ~y) - (~x & y) == x - y",
+        ),
+        (
+            "(x|y)-(x^y)",
+            "x&y",
+            "MBA-AND-1: (x | y) - (x ^ y) == x & y",
+        ),
         ("~(~x|~y)", "x&y", "DeMorgan-AND: ~(~x | ~y) == x & y"),
         ("~(~x&~y)", "x|y", "DeMorgan-OR: ~(~x & ~y) == x | y"),
-        ("(x|y)-(x&y)", "x^y", "MBA-XOR-1: (x | y) - (x & y) == x ^ y"),
-        ("(x+y)-2*(x&y)", "x^y", "MBA-XOR-2: (x + y) - 2*(x & y) == x ^ y"),
-        ("(~x&y)|(x&~y)", "x^y", "Bool-XOR: (~x & y) | (x & ~y) == x ^ y"),
-        ("(x*(x+1))&1", "0", "Opaque-Even-Product: (x*(x+1)) & 1 === 0 (always false)"),
-        ("(x*(x-1))%2", "0", "Opaque-Even-Mod: (x*(x-1)) % 2 === 0 (always false)"),
+        (
+            "(x|y)-(x&y)",
+            "x^y",
+            "MBA-XOR-1: (x | y) - (x & y) == x ^ y",
+        ),
+        (
+            "(x+y)-2*(x&y)",
+            "x^y",
+            "MBA-XOR-2: (x + y) - 2*(x & y) == x ^ y",
+        ),
+        (
+            "(~x&y)|(x&~y)",
+            "x^y",
+            "Bool-XOR: (~x & y) | (x & ~y) == x ^ y",
+        ),
+        (
+            "(x*(x+1))&1",
+            "0",
+            "Opaque-Even-Product: (x*(x+1)) & 1 === 0 (always false)",
+        ),
+        (
+            "(x*(x-1))%2",
+            "0",
+            "Opaque-Even-Mod: (x*(x-1)) % 2 === 0 (always false)",
+        ),
         ("x^x", "0", "Self-XOR: x ^ x == 0"),
         ("x-x", "0", "Self-SUB: x - x == 0"),
         ("x&~x", "0", "Complement-AND: x & ~x == 0"),
@@ -327,7 +411,7 @@ pub fn simplify_mba_expression(expr: &str) -> MbaSimplifyReport {
 
 // ---------------------------------------------------------------- tests
 //
-// MEDIDO (2026-11-28): este módulo tenía 326 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): este módulo tenía 326 líneas y **CERO** tests (uno de
 // los 48 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Es `SOLO_STD` (sólo serde) ⇒ se testea **offline**.
 //
@@ -369,7 +453,10 @@ mod tests {
     fn mba_ignora_los_espacios_pero_conserva_el_original() {
         let r = simplify_mba_expression("  (x ^ y) + 2 * (x & y)  ");
         assert_eq!(r.simplified, "x+y");
-        assert_eq!(r.original, "(x ^ y) + 2 * (x & y)", "el original se guarda recortado");
+        assert_eq!(
+            r.original, "(x ^ y) + 2 * (x & y)",
+            "el original se guarda recortado"
+        );
     }
 
     #[test]
@@ -405,16 +492,15 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("datos.bin");
         // "AB" | 0x03 | u16le(0x0702) | u32le(0x09040506)
-        std::fs::write(&path, [0x41u8, 0x42, 0x03, 0x02, 0x07, 0x06, 0x05, 0x04, 0x09]).unwrap();
-
-        let esquema = "magic:hex:2\ntipo:u8\nnum:u16le\ngrande:u32le";
-        let r = parse_struct_at_offset(
-            path.to_str().unwrap(),
-            "personalizado",
-            0,
-            Some(esquema),
+        std::fs::write(
+            &path,
+            [0x41u8, 0x42, 0x03, 0x02, 0x07, 0x06, 0x05, 0x04, 0x09],
         )
         .unwrap();
+
+        let esquema = "magic:hex:2\ntipo:u8\nnum:u16le\ngrande:u32le";
+        let r = parse_struct_at_offset(path.to_str().unwrap(), "personalizado", 0, Some(esquema))
+            .unwrap();
 
         assert_eq!(r.template, "personalizado");
         assert_eq!(r.fields.len(), 4, "los 4 campos del esquema");
@@ -434,8 +520,8 @@ mod tests {
 
     #[test]
     fn un_fichero_inexistente_es_un_error() {
-        let e = parse_struct_at_offset("/no/existe/este/fichero", "elf64_header", 0, None)
-            .unwrap_err();
+        let e =
+            parse_struct_at_offset("/no/existe/este/fichero", "elf64_header", 0, None).unwrap_err();
         assert!(e.contains("Cannot open"), "el error debe decirlo: {}", e);
     }
 }

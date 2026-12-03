@@ -227,8 +227,8 @@ doctor (es el que se ejecuta).
   positivos). Hace falta un nodo con LAN (el PC del usuario o el nodo externo).
 * **[NO VERIFICADO]** el estado del CI tras `eec5ecb` (fix del binario) en el
   momento de escribir esto: se estaba ejecutando.
-* **[MEDIDO]** que el sandbox es sólo egress ⇒ el relay **no** puede vivir aquí.
-* **[MEDIDO]** que el `quick tunnel` de `instance.env` está en NXDOMAIN ⇒ a la
+* **[MEASURED]** que el sandbox es sólo egress ⇒ el relay **no** puede vivir aquí.
+* **[MEASURED]** que el `quick tunnel` de `instance.env` está en NXDOMAIN ⇒ a la
   espera del paso A.3.
 
 ---

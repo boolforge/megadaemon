@@ -250,7 +250,11 @@ mod unit {
         let d = llm_route_decision(100, 100);
         assert!(!d.gpu_preferred);
         // El umbral es un RATIO prompt/salida (5,26x), no un número absoluto.
-        assert!((d.gpu_threshold_ratio - 5.26).abs() < 0.2, "ratio={}", d.gpu_threshold_ratio);
+        assert!(
+            (d.gpu_threshold_ratio - 5.26).abs() < 0.2,
+            "ratio={}",
+            d.gpu_threshold_ratio
+        );
         assert_eq!(d.gpu_threshold_prompt_tokens, 526);
         // Con la salida larga, la GPU sí gana.
         let g = llm_route_decision(2000, 100);

@@ -9,7 +9,7 @@
 //! **BYOM** ("Bring Your Own Model"), que la GUI ofrecee en el selector de
 //! modelo ("Add Custom Model").
 //!
-//! MEDIDO 2026-11-22 (S21 Ultra del usuario, `liblanguage_server.so` de
+//! MEASURED 2026-11-22 (S21 Ultra del usuario, `liblanguage_server.so` de
 //! 181.358.800 B y `web/generated/main.js` de 9.902.890 B):
 //!
 //! | Qué | Evidencia |
@@ -35,7 +35,7 @@
 //!   (`JetboxReadAppState`) para poder verificarlo sin JSON de la GUI.
 //! * Escribe la **clave** del modelo en `mcp_config.json`
 //!   (`providers.<etiqueta>.api_key`), que es donde Antigravity guarda las
-//!   credenciales de proveedor (MEDIDO: ese bloque existe en el móvil).
+//!   credenciales de proveedor (MEASURED: ese bloque existe en el móvil).
 //!
 //! REGLAS
 //! ------
@@ -153,7 +153,7 @@ pub fn app_state_payload(models: &[(String, Value)]) -> Value {
 
 /// Extrae el mapa de modelos personalizados de un `appState`.
 pub fn custom_models_from_app_state(state: &Value) -> Vec<(String, Value)> {
-    // MEDIDO (2026-11-23): el LS devuelve el estado en JSON con los nombres
+    // MEASURED (2026-11-23): el LS devuelve el estado en JSON con los nombres
     // EN SNAKE_CASE (`custom_models_config.custom_models`), pero el lector
     // miraba `customModelsConfig.customModels` ⇒ salía SIEMPRE vacío y la
     // UI decía «0 modelos» con el modelo registrado de verdad.  Se aceptan
@@ -226,8 +226,7 @@ pub fn is_registered(bridge: &AntigravityBridge, label: &str, base_url: &str) ->
     current_models(bridge)
         .map(|ms| {
             ms.iter().any(|(k, v)| {
-                k == label
-                    && v.get("modelName").and_then(|x| x.as_str()).unwrap_or("") == base_url
+                k == label && v.get("modelName").and_then(|x| x.as_str()).unwrap_or("") == base_url
             })
         })
         .unwrap_or(false)
@@ -253,15 +252,11 @@ pub fn provider_key(config_raw: &str, label: &str) -> Option<String> {
 ///
 /// Devuelve el JSON nuevo (el original se conserva íntegro: el resto de
 /// servidores MCP y de proveedores no se tocan).
-pub fn patch_provider_key(
-    config_raw: &str,
-    label: &str,
-    api_key: &str,
-) -> Result<String, String> {
+pub fn patch_provider_key(config_raw: &str, label: &str, api_key: &str) -> Result<String, String> {
     let mut v: Value = serde_json::from_str(config_raw)
-        .map_err(|e| format!("mcp_config.json no es JSON válido: {e}"))?;
+        .map_err(|e| format!("mcp_config.json is not valid JSON: {e}"))?;
     if !v.is_object() {
-        return Err("mcp_config.json no es un objeto".to_string());
+        return Err("mcp_config.json is not an object".to_string());
     }
     let root = v.as_object_mut().expect("comprobado arriba");
     let providers = root
@@ -273,11 +268,8 @@ pub fn patch_provider_key(
     providers
         .as_object_mut()
         .expect("objecto")
-        .insert(
-            label.to_string(),
-            json!({ "api_key": api_key }),
-        );
-    serde_json::to_string_pretty(&v).map_err(|e| format!("no se puede serializar: {e}"))
+        .insert(label.to_string(), json!({ "api_key": api_key }));
+    serde_json::to_string_pretty(&v).map_err(|e| format!("it cannot be serialized: {e}"))
 }
 
 /// Pide a la GUI el "modelo actual" y lo deja como `megadaemon`.
@@ -295,12 +287,12 @@ pub fn select_as_default(bridge: &AntigravityBridge, model: &str) -> BridgeResul
 // FUSIÓN: que la GUI de Antigravity use DE VERDAD el MegaDaemon
 // ---------------------------------------------------------------------------
 //
-// MEDIDO (2026-11-22) + lo que faltaba:
+// MEASURED (2026-11-22) + lo que faltaba:
 //
 // * El modelo `megadaemon` **ya estaba registrado** en el estado de la IDE
-//   (`JetboxWriteState` ⇒ `customModelsConfig.customModels`), MEDIDO.
+//   (`JetboxWriteState` ⇒ `customModelsConfig.customModels`), MEASURED.
 // * PERO la GUI no lo mostraba: el bundle web tiene el gate
-//   `osName==="linux"&&k.isGoogleInternal` (MEDIDO en `main.js`) ⇒ en
+//   `osName==="linux"&&k.isGoogleInternal` (MEASURED en `main.js`) ⇒ en
 //   Android **todos** los modelos personalizados salen `disabled`.
 //   El parche de ese gate ya existe (`antigravity_endpoint::aplicar_gate`).
 // * Y el language server tenía que apuntar al gateway
@@ -321,29 +313,29 @@ pub fn integracion_estado() -> Value {
     let (registrado, error_bridge) = match crate::antigravity_bridge::AntigravityBridge::new(&cfg) {
         Err(e) => (
             json!({ "ok": false, "modelos": [] }),
-            json!({ "error": format!("no se pudo abrir el puente: {e}") }),
+            json!({ "error": format!("the bridge could not be opened: {e}") }),
         ),
         Ok(bridge) => match current_models(&bridge) {
-        Ok(ms) => {
-            let m = ms.iter().find(|(k, _)| k == DEFAULT_LABEL);
-            (
-                json!({
-                    "ok": true,
-                    "etiqueta": DEFAULT_LABEL,
-                    "base_url": m
-                        .and_then(|(_, v)| v.get("modelName").and_then(|x| x.as_str()).map(|s| s.to_string()))
-                        .unwrap_or_default(),
-                    "api_provider": m
-                        .and_then(|(_, v)| v.get("apiProvider").and_then(|x| x.as_str()).map(|s| s.to_string()))
-                        .unwrap_or_default(),
-                }),
-                Value::Null,
-            )
-        }
-        Err(e) => (
-            json!({ "ok": false, "modelos": [] }),
-            json!({ "error": e.to_string() }),
-        ),
+            Ok(ms) => {
+                let m = ms.iter().find(|(k, _)| k == DEFAULT_LABEL);
+                (
+                    json!({
+                        "ok": true,
+                        "etiqueta": DEFAULT_LABEL,
+                        "base_url": m
+                            .and_then(|(_, v)| v.get("modelName").and_then(|x| x.as_str()).map(|s| s.to_string()))
+                            .unwrap_or_default(),
+                        "api_provider": m
+                            .and_then(|(_, v)| v.get("apiProvider").and_then(|x| x.as_str()).map(|s| s.to_string()))
+                            .unwrap_or_default(),
+                    }),
+                    Value::Null,
+                )
+            }
+            Err(e) => (
+                json!({ "ok": false, "modelos": [] }),
+                json!({ "error": e.to_string() }),
+            ),
         },
     };
     json!({
@@ -353,7 +345,7 @@ pub fn integracion_estado() -> Value {
         "modelo_registrado": registrado,
         "bridge_error": error_bridge,
         "resumen": {
-            // MEDIDO (2026-11-23): `gate.get(..)` devuelve Option<Option<&Value>>
+            // MEASURED (2026-11-23): `gate.get(..)` devuelve Option<Option<&Value>>
             // en este modulo => E0599 con `.is_string()`.  Se comprueba el
             // valor a traves de `as_str()`.
             "gate_parcheado": gate
@@ -366,7 +358,7 @@ pub fn integracion_estado() -> Value {
                     .map(|d| d == crate::antigravity_endpoint::GATE_CONDICION)
                     .unwrap_or(false)
                 && gate.get("ocurrencias").and_then(|v| v.as_u64()).unwrap_or(0) == 0,
-            "nota": "el gate se da por parcheado si la condicion original ya NO aparece en el bundle",
+            "nota": "the gate is considered patched if the original condition does NOT appear in the bundle any more",
         },
     })
 }
@@ -399,7 +391,7 @@ pub fn integrar(confirmar: bool) -> Result<Value, String> {
                 "paso": "gate_gui",
                 "ok": ya,
                 "detalle": e,
-                "nota": if ya { "ya estaba parcheado (la condicion original ya no aparece)" } else { "" },
+                "nota": if ya { "it was already patched (the original condition does not appear any more)" } else { "" },
             }));
         }
     }
@@ -419,7 +411,7 @@ pub fn integrar(confirmar: bool) -> Result<Value, String> {
         Ok(b) => b,
         Err(e) => {
             return Err(format!(
-                "no se pudo abrir el puente con el language server: {e} (arranca Antigravity: am start -n com.agy)"
+                "the bridge with the language server could not be opened: {e} (start Antigravity: am start -n com.agy)"
             ))
         }
     };
@@ -430,7 +422,7 @@ pub fn integrar(confirmar: bool) -> Result<Value, String> {
             "paso": "registro_modelo",
             "ok": false,
             "detalle": e.to_string(),
-            "nota": "el language server tiene que estar vivo (am force-stop com.agy lo reinicia)",
+            "nota": "the language server has to be alive (am force-stop com.agy restarts it)",
         })),
     }
 
@@ -454,8 +446,8 @@ pub fn integrar(confirmar: bool) -> Result<Value, String> {
         "pasos_total": pasos.len(),
         "pasos": pasos,
         "estado": integracion_estado(),
-        "efecto": "Antigravity GUI usa el gateway del MegaDaemon como modelo (megadaemon) y sus tools (el catalogo vivo del daemon).",
-        "aviso": "el gate vive en el bundle web: si la app lo regenera, hay que re-aplicar (accion 'integrar' de nuevo).",
+        "efecto": "the Antigravity GUI uses the MegaDaemon gateway as the model (megadaemon) and its tools (the live catalog of MegaDaemon).",
+        "aviso": "the gate lives in the web bundle: if the app regenerates it, it has to be applied again (the 'integrar' action again).",
     }))
 }
 
@@ -468,15 +460,15 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "antigravity_model",
-            "description": "Modelos personalizados (BYOM) de Antigravity: el 'modelo' de la IDE es SIEMPRE el gateway del MegaDaemon canonico. Acciones: list (los que hay ahora), register (registra 'megadaemon' -> http://127.0.0.1:9090), remove (quita uno), provider_key (escribe la credencial del proveedor en mcp_config.json), INTEGRAR (fusion: parchea el gate de la GUI para que los modelos personalizados se habiliten en Android + parchea el endpoint del language server + registra el modelo + lo deja seleccionado) e integracion_estado (audita los 4 puntos). Registrar, quitar o integrar MODIFICA el estado de la IDE: exige confirm=true.",
+            "description": "Custom models (BYOM) of Antigravity: the 'model' of the IDE is ALWAYS the canonical MegaDaemon gateway. Actions: list (the ones there are now), register (registers 'megadaemon' -> http://127.0.0.1:9090), remove (removes one), provider_key (writes the provider credential in mcp_config.json), INTEGRAR (merge: patches the GUI gate so that the custom models are enabled in Android + patches the endpoint of the language server + registers the model + leaves it selected) and integracion_estado (audits the 4 points). Registering, removing or integrating MODIFIES the state of the IDE: it requires confirm=true.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["list", "register", "remove", "provider_key", "integrar", "integracion_estado"], "default": "list" },
-                    "label": { "type": "string", "default": "megadaemon", "description": "Etiqueta del modelo (chatModelName)." },
-                    "base_url": { "type": "string", "default": "http://127.0.0.1:9090", "description": "URL base del modelo (modelName): el gateway de MegaDaemon." },
-                    "api_key": { "type": "string", "description": "Credencial del proveedor (sólo para provider_key)." },
-                    "config_path": { "type": "string", "description": "Ruta de mcp_config.json (por defecto la de Antigravity en el móvil)." },
+                    "label": { "type": "string", "default": "megadaemon", "description": "Label of the model (chatModelName)." },
+                    "base_url": { "type": "string", "default": "http://127.0.0.1:9090", "description": "Base URL of the model (modelName): the MegaDaemon gateway." },
+                    "api_key": { "type": "string", "description": "Provider credential (only for provider_key)." },
+                    "config_path": { "type": "string", "description": "Path of mcp_config.json (by default the Antigravity one on the phone)." },
                     "confirm": { "type": "boolean", "default": false }
                 }
             }
@@ -496,7 +488,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if name != "antigravity_model" {
         return None;
     }
-    let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let s = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let accion = {
         let a = s("action");
         if a.trim().is_empty() {
@@ -527,11 +524,15 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     };
 
     // Las escrituras modifican el estado de la IDE: exigen confirmación.
-    if matches!(accion.as_str(), "register" | "remove" | "provider_key" | "integrar") && !confirm {
+    if matches!(
+        accion.as_str(),
+        "register" | "remove" | "provider_key" | "integrar"
+    ) && !confirm
+    {
         return Some(wrap(json!({
             "ok": false,
             "error": "confirm_required",
-            "hint": "esta acción modifica el estado de Antigravity: repítela con confirm=true",
+            "hint": "this action modifies the Antigravity state: repeat it with confirm=true",
         })));
     }
 
@@ -589,14 +590,16 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             if key.trim().is_empty() {
                 return Some(wrap(json!({
                     "ok": false,
-                    "error": "falta api_key",
-                    "hint": "la credencial se inyecta aquí: nunca se guarda en el repo",
+                    "error": "api_key is missing",
+                    "hint": "the credential is injected here: it is never saved in the repo",
                 })));
             }
             let crudo = match std::fs::read_to_string(&ruta) {
                 Ok(c) => c,
                 Err(e) => {
-                    return Some(wrap(json!({ "ok": false, "error": format!("no se pudo leer {ruta}: {e}") })))
+                    return Some(wrap(
+                        json!({ "ok": false, "error": format!("{ruta} could not be read: {e}") }),
+                    ))
                 }
             };
             let nuevo = match patch_provider_key(&crudo, &label, &key) {
@@ -614,7 +617,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     "proveedor": label,
                     "clave_escrita": true,
                 }))),
-                Err(e) => Some(wrap(json!({ "ok": false, "error": format!("escribir {ruta}: {e}") }))),
+                Err(e) => Some(wrap(
+                    json!({ "ok": false, "error": format!("escribir {ruta}: {e}") }),
+                )),
             }
         }
         _ => {
@@ -655,10 +660,7 @@ mod tests {
 
     #[test]
     fn el_payload_lleva_el_mapa_bajo_custom_models_config() {
-        let modelos = vec![(
-            "megadaemon".to_string(),
-            model_info(&ModelSpec::default()),
-        )];
+        let modelos = vec![("megadaemon".to_string(), model_info(&ModelSpec::default()))];
         let p = app_state_payload(&modelos);
         assert!(p["appState"]["customModelsConfig"]["customModels"]["megadaemon"].is_object());
     }

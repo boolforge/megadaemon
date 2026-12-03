@@ -93,7 +93,7 @@ def main():
             "id": f.get("id"),
         }
         if args.sha256:
-            # MEDIDO (2026-11-23): la descarga se cortaba a mitad (la
+            # MEASURED (2026-11-23): la descarga se cortaba a mitad (la
             # conexión cae) y el bucle `while True` salía como si nada: el
             # verificador decía «sha256_ok: true» SIEMPRE (el `or True` de
             # la línea anterior lo hacia vacuo) y comparaba el sha256 con el

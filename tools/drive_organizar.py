@@ -92,7 +92,7 @@ def api(tok: str, path: str, method: str = "GET", body: dict | None = None) -> d
     data = json.dumps(body).encode() if body is not None else None
     cabeceras = {"Authorization": f"Bearer {tok}"}
     if body is not None:
-        # MEDIDO (2026-11-23): sin `Content-Type: application/json` urllib
+        # MEASURED (2026-11-23): sin `Content-Type: application/json` urllib
         # manda el cuerpo como `application/x-www-form-urlencoded` y Drive
         # IGNORA el JSON => el PATCH devolvia 200 sin mover nada.
         cabeceras["Content-Type"] = "application/json"
@@ -138,7 +138,7 @@ def buscar_carpeta(tok: str, nombre: str, padre: str | None) -> str | None:
 
 
 def mover(tok: str, file_id: str, destino: str, origenes: list[str]) -> None:
-    # MEDIDO (2026-11-23): sin `supportsAllDrives` el PATCH devolvia 200
+    # MEASURED (2026-11-23): sin `supportsAllDrives` el PATCH devolvia 200
     # pero NO movia nada (la carpeta esta en una unidad compartida) => el
     # `parents` seguia igual.  Con los parametros de unidad compartida, si.
     body = {"addParents": [destino], "removeParents": origenes}
@@ -238,7 +238,7 @@ def main() -> int:
         # no tiene "update" de contenido, asi que se sube el nuevo y se
         # mueve el viejo a la papelera (NO se borra de raiz).
         try:
-            # MEDIDO: con `uploadType=media` el cuerpo ES el contenido: si se
+            # MEASURED: con `uploadType=media` el cuerpo ES el contenido: si se
             # mandan los metadatos, el fichero queda con 0 bytes.  Por eso
             # aqui se usa `multipart` (metadatos + contenido en un cuerpo).
             bnd = "md-drive-index-7f3a"

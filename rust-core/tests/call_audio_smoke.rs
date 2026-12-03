@@ -14,7 +14,11 @@ use megadaemon_core::rom_migration::{preconfig_install_plan, preconfig_state};
 fn las_fuentes_de_captura_declaran_bien_el_permiso() {
     assert!(!CaptureSource::Mic.requires_capture_audio_output());
     assert!(!CaptureSource::RemoteSubmix.requires_capture_audio_output());
-    for s in [CaptureSource::VoiceCall, CaptureSource::VoiceUplink, CaptureSource::VoiceDownlink] {
+    for s in [
+        CaptureSource::VoiceCall,
+        CaptureSource::VoiceUplink,
+        CaptureSource::VoiceDownlink,
+    ] {
         assert!(s.requires_capture_audio_output(), "{}", s.as_str());
         assert!(s.captures_call_audio());
     }
@@ -55,7 +59,10 @@ fn la_politica_de_audio_sin_mixport_de_voz_no_necesita_parche() {
     let f = audio_policy_facts("/vendor/etc/audio_policy_configuration.xml", xml);
     assert_eq!(f.mix_ports, vec!["primary-out", "primary-in"]);
     assert!(f.has_voice_call_device_port);
-    assert!(!f.has_voice_call_source, "esta politica no declara fuentes VOICE_*");
+    assert!(
+        !f.has_voice_call_source,
+        "esta politica no declara fuentes VOICE_*"
+    );
     assert!(!f.has_call_capture_mix_port);
     assert!(!f.needs_policy_patch());
 }
@@ -98,8 +105,12 @@ fn los_flags_de_csc_se_parsean_en_los_dos_formatos() {
 #[test]
 fn las_rutas_de_csc_apuntan_a_donde_estan_en_el_samsung() {
     let c = csc_feature_candidates("AMO");
-    assert!(c.iter().any(|p| p.contains("/prism/etc/carriers/single/AMO/contents.db")));
-    assert!(c.iter().any(|p| p.contains("/optics/configs/carriers/single/AMO/conf")));
+    assert!(c
+        .iter()
+        .any(|p| p.contains("/prism/etc/carriers/single/AMO/contents.db")));
+    assert!(c
+        .iter()
+        .any(|p| p.contains("/optics/configs/carriers/single/AMO/conf")));
     assert!(c.iter().all(|p| !p.contains("{csc}")));
 }
 
@@ -115,7 +126,6 @@ fn el_plan_de_preconfig_es_jerarquico_y_termina_en_la_alternativa_real() {
     assert!(plan2[0].contains("install-existing"));
 }
 
-
 #[test]
 fn el_envoltorio_omc_se_distingue_del_texto_y_del_gzip() {
     // Medido: el cscfeature.xml de AMO empieza por 2f2729b7... y no es gzip
@@ -124,7 +134,10 @@ fn el_envoltorio_omc_se_distingue_del_texto_y_del_gzip() {
         OmcState::Obfuscated { magic, .. } => assert!(magic.starts_with("2f2729b7")),
         otro => panic!("esperaba ofuscado, {:?}", otro),
     }
-    assert_eq!(omc_state(b"<CscFeature name=\"CscFeature_VoiceCall_ConfigRecording\" value=\"1\"/>"), OmcState::Plaintext);
+    assert_eq!(
+        omc_state(b"<CscFeature name=\"CscFeature_VoiceCall_ConfigRecording\" value=\"1\"/>"),
+        OmcState::Plaintext
+    );
     assert_eq!(omc_state(&[0x1f, 0x8b, 0x08, 0x00]), OmcState::Gzip);
 }
 
@@ -169,7 +182,9 @@ fn el_riesgo_del_cambio_de_csc_es_explicito() {
     assert!(r.contains("reversible"));
     let v = csc_switch_verify_plan("ILO");
     assert!(v[0].contains("ro.csc.sales_code"));
-    assert!(v.iter().any(|x| x.contains("CscFeature_VoiceCall_ConfigRecording")));
+    assert!(v
+        .iter()
+        .any(|x| x.contains("CscFeature_VoiceCall_ConfigRecording")));
 }
 
 #[test]
@@ -177,5 +192,8 @@ fn los_csc_de_grabacion_disponibles_estan_medidos() {
     assert!(RECORDING_CSC_AVAILABLE.contains(&"THL"));
     assert!(RECORDING_CSC_AVAILABLE.contains(&"ILO"));
     assert!(RECORDING_CSC_AVAILABLE.contains(&"XXV"));
-    assert!(!RECORDING_CSC_AVAILABLE.contains(&"INS"), "INS no esta en este firmware");
+    assert!(
+        !RECORDING_CSC_AVAILABLE.contains(&"INS"),
+        "INS no esta en este firmware"
+    );
 }

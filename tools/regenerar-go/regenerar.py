@@ -861,7 +861,7 @@ def leer_tsv(ruta: Path) -> Iterator[Funcion]:
 def rutas_indice(pseudo: Path) -> List[Path]:
     """Todos los ``_index.tsv`` del árbol de pseudocodigo.
 
-    MEDIDO (2026-11-23): el árbol de Ghidra está REPARTIDO en subdirectorios
+    MEASURED (2026-11-23): el árbol de Ghidra está REPARTIDO en subdirectorios
     (``todo/s0``, ``todo/s1``, ``todo/s2``), cada uno con su ``_index.tsv``.
     La herramienta sólo miraba en la raíz ⇒ «indice Ghidra: 0 filas» ⇒
     ninguna función heredaba su origen Go.

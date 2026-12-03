@@ -1,6 +1,6 @@
 # INVENTARIO MASIVO DEL S21 ULTRA (root) — CIFRAS MEDIDAS
 
-> **Todo lo que sigue está MEDIDO en el móvil**, vía `tools/md_mcp.sh root_exec`
+> **Todo lo que sigue está MEASURED en el móvil**, vía `tools/md_mcp.sh root_exec`
 > (root real, `su -mm -c`, uid=0) contra el Samsung de la flota, el **2026-11-22 00:00–01:15 UTC**.
 > Ninguna cifra es estimada ni inventada. Lo que no se pudo medir aparece como
 > **NO VERIFICADO** con el motivo exacto.

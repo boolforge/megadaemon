@@ -372,7 +372,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             veredicto = "RECONSTRUIBLE-CON-PISTA"
             porque = "wrapper de Go (%s): el pclntab da la linea real del call site" % wrapper
         elif r2dec_ok:
-            # MEDIDO: el motor PROPIO de radare2 (r2dec) SI produce salida para
+            # MEASURED: el motor PROPIO de radare2 (r2dec) SI produce salida para
             # esta funcion => el cuerpo NO esta perdido; lo que no se obtiene
             # es C estilo Ghidra, sino el pseudo-C de r2.
             veredicto = "RECONSTRUIBLE-CON-R2DEC"

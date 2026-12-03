@@ -27,12 +27,12 @@ use serde_json::{json, Value};
 
 /// Apps objetivo habituales (se pueden ampliar).
 pub const TARGETS: &[&str] = &[
-    "com.mobilepay.app",      // BBVA
+    "com.mobilepay.app", // BBVA
     "com.bbva.bbvacontigo",
-    "com.aeat.sede",          // AEAT (sede electrónica)
+    "com.aeat.sede", // AEAT (sede electrónica)
     "es.aeat.mobile",
     "com.abc.bbva.contigo",
-    "com.termux",             // algunos construidos
+    "com.termux", // algunos construidos
     "com.notifica.app",
 ];
 
@@ -86,7 +86,7 @@ pub fn apply(scope: &str, confirm: bool) -> Value {
             "hint": "el perfil de ocultación modifica el dispositivo: repítelo con confirm=true",
         });
     }
-    let acts = actions(scope);
+    let _acts = actions(scope);
     let mut applied = vec![];
     let mut errors = vec![];
 
@@ -109,7 +109,11 @@ pub fn apply(scope: &str, confirm: bool) -> Value {
     }
 
     // 2) Ocultar el gestor de root.
-    for pkg in ["com.topjohnwu.magisk", "com.dergoogler.magisk", "io.github.huskydg.magisk"] {
+    for pkg in [
+        "com.topjohnwu.magisk",
+        "com.dergoogler.magisk",
+        "io.github.huskydg.magisk",
+    ] {
         let r = crate::android::root_exec(
             &format!("pm hide {} 2>&1", crate::android::sh_quote(pkg)),
             20_000,
@@ -154,7 +158,10 @@ pub fn apply(scope: &str, confirm: bool) -> Value {
         applied.push(json!({ "action": "path_clean" }));
     }
 
-    crate::android::audit("root_stealth.apply", &json!({ "scope": scope, "applied": applied.len() }));
+    crate::android::audit(
+        "root_stealth.apply",
+        &json!({ "scope": scope, "applied": applied.len() }),
+    );
     json!({
         "ok": errors.is_empty(),
         "scope": scope,
@@ -180,22 +187,16 @@ pub fn status() -> Value {
         .stdout
         .trim()
         .to_string();
-    let magisk_visible = crate::android::root_exec(
-        "pm list packages | grep -i magisk | head -3",
-        15_000,
-        1024,
-    )
-    .stdout
-    .trim()
-    .to_string();
-    let denylist = crate::android::root_exec(
-        "magisk --denylist ls 2>/dev/null | head -20",
-        20_000,
-        4096,
-    )
-    .stdout
-    .trim()
-    .to_string();
+    let magisk_visible =
+        crate::android::root_exec("pm list packages | grep -i magisk | head -3", 15_000, 1024)
+            .stdout
+            .trim()
+            .to_string();
+    let denylist =
+        crate::android::root_exec("magisk --denylist ls 2>/dev/null | head -20", 20_000, 4096)
+            .stdout
+            .trim()
+            .to_string();
     json!({
         "ok": true,
         "properties": props,
@@ -240,11 +241,19 @@ mod tests {
     #[test]
     fn las_propiedades_son_validas_para_un_dispositivo_de_usuario() {
         for (k, v) in PROP_OVERRIDES {
-            assert!(k.starts_with("ro."), "{} no es una propiedad de solo lectura", k);
+            assert!(
+                k.starts_with("ro."),
+                "{} no es una propiedad de solo lectura",
+                k
+            );
             assert!(!v.is_empty());
         }
         assert_eq!(
-            PROP_OVERRIDES.iter().find(|(k, _)| *k == "ro.build.type").unwrap().1,
+            PROP_OVERRIDES
+                .iter()
+                .find(|(k, _)| *k == "ro.build.type")
+                .unwrap()
+                .1,
             "user"
         );
     }

@@ -186,7 +186,9 @@ fn toda_herramienta_que_pide_confirmacion_la_declara_en_su_esquema() {
             if descr.contains("confirm_destructive") {
                 let props = d["inputSchema"]["properties"].as_object();
                 assert!(
-                    props.map(|p| p.contains_key("confirm_destructive")).unwrap_or(false),
+                    props
+                        .map(|p| p.contains_key("confirm_destructive"))
+                        .unwrap_or(false),
                     "{}: la descripción menciona confirm_destructive pero el esquema no lo declara",
                     name
                 );
@@ -228,6 +230,11 @@ fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
     // bloqueaba el gate del CI con un fallo que no era de ningún defecto.
     let nucleo = [
         "minimax_chat",
+        // MEASURED (2026-11-28): `megadaemon_chat` esta en el catalogo core
+        // (`mcp_server.rs`) desde hace tiempo, pero la lista del test se
+        // quedo obsoleta => el gate del CI fallaba sin que hubiera ningun
+        // defecto (el mismo caso que el comentario de arriba).
+        "megadaemon_chat",
         "megadaemon_voice",
         "megadaemon_catalog",
         "swarm_chat",

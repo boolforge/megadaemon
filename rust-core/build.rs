@@ -1,6 +1,6 @@
 //! Build script del daemon: incrusta el payload de frida-gum.
 //
-//! MEDIDO (2026-11-24): el payload era un crate AISLADO ⇒ dos builds y el
+//! MEASURED (2026-11-24): el payload era un crate AISLADO ⇒ dos builds y el
 //! movil tenia que bajarlo de un Release aparte.  Ahora el job de Android
 //! compila el payload PRIMERO y lo pasa aqui por la variable de entorno
 //! `MEGADAEMON_PAYLOAD_PATH`; este build script lo copia a `OUT_DIR` y
@@ -20,7 +20,7 @@ fn main() {
     let fuente = std::env::var("MEGADAEMON_PAYLOAD_PATH").ok().map(PathBuf::from);
     match fuente {
         Some(p) if p.is_file() => {
-            // MEDIDO (2026-11-25): el payload crudo son 3,12 MiB (7,6 % del
+            // MEASURED (2026-11-25): el payload crudo son 3,12 MiB (7,6 % del
             // binario del daemon).  Se COMPRIME antes de incrustarlo: el
             // daemon lo descomprime al instalar (el .so que acaba en el
             // movil es EXACTAMENTE el mismo, byte a byte).

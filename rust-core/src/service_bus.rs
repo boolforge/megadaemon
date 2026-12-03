@@ -964,11 +964,7 @@ impl ServiceBus {
                 let la = if a.is_local() { 1 } else { 0 };
                 let lb = if b.is_local() { 1 } else { 0 };
                 la.cmp(&lb)
-                    .then(
-                        b.capabilities
-                            .len()
-                            .cmp(&a.capabilities.len()),
-                    )
+                    .then(b.capabilities.len().cmp(&a.capabilities.len()))
                     .then(a.latency_ms.cmp(&b.latency_ms))
                     .then(a.id.cmp(&b.id))
             }),
@@ -1250,7 +1246,10 @@ pub fn catalog_from_providers_json(redacted: &Value, secrets_ref: &str) -> Vec<S
         let tier = p.get("tier").and_then(|v| v.as_str()).unwrap_or("");
         let model = p.get("model").and_then(|v| v.as_str()).unwrap_or("");
         let endpoint = p.get("endpoint").and_then(|v| v.as_str()).unwrap_or("");
-        let auth_type = p.get("auth_type").and_then(|v| v.as_str()).unwrap_or("bearer");
+        let auth_type = p
+            .get("auth_type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("bearer");
         let ready = p.get("ready").and_then(|v| v.as_bool()).unwrap_or(false);
 
         let mut e = ServiceEntry::new(id, ServiceKind::Model);
@@ -1476,6 +1475,64 @@ pub fn seed_local_tool(id: &str, path: &str, capabilities: &[&str]) -> ServiceEn
     e
 }
 
+/// Entrada de las **capacidades propias** del daemon (la fachada de
+/// `capacidades.rs`).
+///
+/// MEASURED (2026-11-28): las capacidades propias (la cola de mensajes, los
+/// subagentes, las opciones de modelo, la construcción del contexto y el
+/// revert por pasos) son una **herramienta local** del daemon, con su tool
+/// MCP `capacidades`.  Antes no aparecían en el bus ⇒ el bus no sabía que
+/// el daemon tenía esas capacidades.
+pub fn seed_capacidades_propias() -> ServiceEntry {
+    let acciones = crate::capacidades::acciones();
+    let familias: Vec<String> = {
+        let mut v: Vec<String> = acciones
+            .iter()
+            .filter_map(|a| a.split('.').next().map(|f| f.to_string()))
+            .collect();
+        v.sort();
+        v.dedup();
+        v
+    };
+    let mut e = ServiceEntry::new("capacidades", ServiceKind::LocalTool);
+    e.label =
+        "Capacidades propias del daemon (cola, subagentes, modelos, contexto, revert)".to_string();
+    e.endpoint = "tool:mcp/capacidades".to_string();
+    e.auth_kind = "none".to_string();
+    e.capabilities = familias;
+    e.cost_estimate = CostEstimate::free();
+    e.notes = format!(
+        "fachada de capacidades propias ({} acciones); la cola y los subagentes se PERSISTEN",
+        acciones.len()
+    );
+    e
+}
+
+/// Entradas para los servidores MCP **REALES** (los del `mcp_config.json`).
+///
+/// MEASURED (2026-11-28): el registro real de MCP es el `mcp_config.json` del
+/// móvil (el que usa Antigravity).  El bus los cataloga como servidores MCP
+/// de terceros, con su endpoint real (URL o comando).
+pub fn seed_servidores_mcp(estado: &crate::mcp_control::McpState) -> Vec<ServiceEntry> {
+    crate::mcp_control::list_servers(estado)
+        .into_iter()
+        .map(|s| {
+            let mut e = ServiceEntry::new(&s.name, ServiceKind::McpServer);
+            e.label = s.name.clone();
+            e.endpoint = s.target.describe();
+            e.auth_kind = "none".to_string();
+            e.capabilities = s.tools.iter().map(|t| format!("tool:{}", t.name)).collect();
+            e.cost_estimate = CostEstimate::free();
+            e.notes = if s.enabled {
+                "servidor MCP declarado en el mcp_config.json real".to_string()
+            } else {
+                "servidor MCP declarado en el mcp_config.json real (APAGADO)".to_string()
+            };
+            e
+        })
+        .collect()
+}
+
 /// Construye el bus con el catálogo **real** del daemon:
 ///
 /// * **modelos**: del listado redactado de `providers.rs` (13 proveedores);
@@ -1493,6 +1550,9 @@ pub fn bus_from_runtime(
 ) -> ServiceBus {
     let mut entries = catalog_from_providers_json(providers_redacted, providers_secrets_ref);
     entries.extend(catalog_from_mesh_snapshot(mesh_snapshot, stale_secs));
+    // Las capacidades propias del daemon (MEASURED 2026-11-28: antes no
+    // estaban en el bus).
+    entries.push(seed_capacidades_propias());
     if !mcp_endpoint.trim().is_empty() {
         entries.push(seed_antigravity_client(mcp_endpoint));
     }
@@ -1632,7 +1692,10 @@ pub fn merge_bridge_config(existing_raw: &str, bridge: &Value) -> Result<String,
         .get(ANTIGRAVITY_SERVER_NAME)
         .cloned()
         .unwrap_or(Value::Null);
-    servers.insert(ANTIGRAVITY_SERVER_NAME.to_string(), merge_server(prev, incoming));
+    servers.insert(
+        ANTIGRAVITY_SERVER_NAME.to_string(),
+        merge_server(prev, incoming),
+    );
     serde_json::to_string_pretty(&root).map_err(|e| e.to_string())
 }
 
@@ -1764,7 +1827,11 @@ pub fn entry_from_json(v: &Value) -> Option<ServiceEntry> {
         .and_then(|x| x.as_str())
         .unwrap_or("")
         .to_string();
-    e.tier = v.get("tier").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    e.tier = v
+        .get("tier")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
     e.notes = v
         .get("notes")
         .and_then(|x| x.as_str())
@@ -1911,7 +1978,12 @@ mod tests {
         let ahora = now_iso();
         let e = parse_iso_epoch(&ahora).expect("la fecha de ahora se parsea");
         let ahora_epoch = now_epoch() as i64;
-        assert!((e - ahora_epoch).abs() <= 2, "epoch: {} vs {}", e, ahora_epoch);
+        assert!(
+            (e - ahora_epoch).abs() <= 2,
+            "epoch: {} vs {}",
+            e,
+            ahora_epoch
+        );
         assert_eq!(parse_iso_epoch("no es una fecha"), None);
     }
 
@@ -1943,7 +2015,8 @@ mod tests {
         assert_eq!(sel.chain.len(), 3);
         // Con el gratis caído (comprobado) entra el barato.
         let mut bus2 = ServiceBus::new(vec![dear, cheap, free]);
-        bus2.set_health("gratis", Health::down("caído", "prueba")).unwrap();
+        bus2.set_health("gratis", Health::down("caído", "prueba"))
+            .unwrap();
         let sel2 = bus2.select(TaskType::Inference);
         assert_eq!(sel2.chosen.as_deref(), Some("barato"));
     }
@@ -2012,7 +2085,8 @@ mod tests {
         assert_eq!(plan.chosen.as_deref(), Some("minimax"));
         // Sin cloud vivo: el local.
         let mut bus2 = ServiceBus::new(vec![local, cloud]);
-        bus2.set_health("minimax", Health::down("caído", "prueba")).unwrap();
+        bus2.set_health("minimax", Health::down("caído", "prueba"))
+            .unwrap();
         assert_eq!(bus2.voice_model().as_deref(), Some("local-seere"));
     }
 
@@ -2057,7 +2131,10 @@ mod tests {
         verified(&mut wri, true);
         let bus = ServiceBus::new(vec![code, wri]);
         assert_eq!(bus.select(TaskType::Build).chosen.as_deref(), Some("code"));
-        assert_eq!(bus.select(TaskType::Writing).chosen.as_deref(), Some("writer"));
+        assert_eq!(
+            bus.select(TaskType::Writing).chosen.as_deref(),
+            Some("writer")
+        );
         assert!(bus.select(TaskType::Analysis).chosen.is_none());
     }
 
@@ -2164,8 +2241,10 @@ mod tests {
         assert_eq!(e.health.reason, "sin comprobar");
         assert!(e.health.checked_at.is_none());
         // Con healthy=false: caído, con su motivo.
-        let e2 = entry_from_json(&json!({"id":"x","kind":"agent","healthy":false,"health":"sin contacto"}))
-            .unwrap();
+        let e2 = entry_from_json(
+            &json!({"id":"x","kind":"agent","healthy":false,"health":"sin contacto"}),
+        )
+        .unwrap();
         assert!(!e2.health.available);
         assert_eq!(e2.health.reason, "sin contacto");
     }
@@ -2207,11 +2286,8 @@ mod tests {
             },
             "providers": {"minimax": {"api_key": "sk-cp-secreto"}}
         }"#;
-        let bridge = antigravity_bridge_config(
-            "http://127.0.0.1:9090/mcp",
-            "md-secrets/instance.env",
-            &[],
-        );
+        let bridge =
+            antigravity_bridge_config("http://127.0.0.1:9090/mcp", "md-secrets/instance.env", &[]);
         let merged = merge_bridge_config(existing, &bridge).unwrap();
         let v: Value = serde_json::from_str(&merged).unwrap();
         // `providers` intacto.
@@ -2224,11 +2300,8 @@ mod tests {
 
     #[test]
     fn el_merge_es_idempotente() {
-        let bridge = antigravity_bridge_config(
-            "http://127.0.0.1:9090/mcp",
-            "md-secrets/instance.env",
-            &[],
-        );
+        let bridge =
+            antigravity_bridge_config("http://127.0.0.1:9090/mcp", "md-secrets/instance.env", &[]);
         let once = merge_bridge_config("{}", &bridge).unwrap();
         let twice = merge_bridge_config(&once, &bridge).unwrap();
         let a: Value = serde_json::from_str(&once).unwrap();
@@ -2249,11 +2322,8 @@ mod tests {
             },
             "providers": {"minimax": {"api_key": "sk-cp-secreto"}}
         }"#;
-        let bridge = antigravity_bridge_config(
-            "http://127.0.0.1:9090/mcp",
-            "md-secrets/instance.env",
-            &[],
-        );
+        let bridge =
+            antigravity_bridge_config("http://127.0.0.1:9090/mcp", "md-secrets/instance.env", &[]);
         let merged = merge_bridge_config(existing, &bridge).unwrap();
         let v: Value = serde_json::from_str(&merged).unwrap();
         let h = &v["mcpServers"]["megadaemon-minimax"]["headers"];
@@ -2274,6 +2344,9 @@ mod tests {
         let bus = ServiceBus::new(vec![e]);
         let j = bus.catalog_json();
         assert_eq!(j["entries"][0]["kind"], json!("agent_client"));
-        assert_eq!(j["entries"][0]["tool_allowlist"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            j["entries"][0]["tool_allowlist"].as_array().unwrap().len(),
+            2
+        );
     }
 }

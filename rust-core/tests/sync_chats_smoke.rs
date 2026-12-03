@@ -28,7 +28,11 @@ use std::path::PathBuf;
 
 fn temp_path(tag: &str) -> PathBuf {
     let mut p = std::env::temp_dir();
-    p.push(format!("md_sync_chats_smoke_{}_{}.db", tag, std::process::id()));
+    p.push(format!(
+        "md_sync_chats_smoke_{}_{}.db",
+        tag,
+        std::process::id()
+    ));
     p
 }
 
@@ -119,7 +123,8 @@ fn una_bd_cifrada_no_devuelve_mensajes_inventados() {
 
 #[test]
 fn las_notificaciones_son_texto_real_de_origen_notificaciones() {
-    let convs = notifications_conversations("whatsapp", "com.whatsapp", DUMPSYS, &Cursor::default());
+    let convs =
+        notifications_conversations("whatsapp", "com.whatsapp", DUMPSYS, &Cursor::default());
     assert_eq!(convs.len(), 1);
     assert_eq!(convs[0].origin, Origin::Notifications);
     assert_eq!(convs[0].access, AccessLevel::Metadatos);
@@ -173,7 +178,12 @@ fn el_merge_es_idempotente_por_mensaje() {
     assert_eq!(s2.added, 0);
     assert_eq!(s2.new_messages, 0);
     assert_eq!(store.len(), 1);
-    assert_eq!(store[&conversation_key("telegram", "chat_42")].messages.len(), 1);
+    assert_eq!(
+        store[&conversation_key("telegram", "chat_42")]
+            .messages
+            .len(),
+        1
+    );
     assert_eq!(
         message_key("telegram", "chat_42", "1"),
         "telegram::chat_42::1"
@@ -204,8 +214,10 @@ fn sin_movil_el_pull_responde_el_estado_real_y_no_inventa() {
     );
     if status == "sin_acceso" {
         assert_eq!(value["messages"], json!(0));
-        assert!(!value["errors"].as_array().unwrap().is_empty()
-            || !value["notes"].as_array().unwrap().is_empty());
+        assert!(
+            !value["errors"].as_array().unwrap().is_empty()
+                || !value["notes"].as_array().unwrap().is_empty()
+        );
     }
 }
 

@@ -28,10 +28,17 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use megadaemon_core::ghidra::{
-    // MEDIDO 2026-11-22: faltaba `apply_symbols` en la lista de importacion
+    // MEASURED 2026-11-22: faltaba `apply_symbols` en la lista de importacion
     // => el subcomando `symbols` no compilaba (E0425).
-    apply_symbols, decompile_anchors, find_symbol, import_binary, parse_anchors_tsv,
-    parse_symbols_tsv, program_info, GhidraConfig, GhidraTool,
+    apply_symbols,
+    decompile_anchors,
+    find_symbol,
+    import_binary,
+    parse_anchors_tsv,
+    parse_symbols_tsv,
+    program_info,
+    GhidraConfig,
+    GhidraTool,
 };
 
 fn uso() {
@@ -191,7 +198,11 @@ fn main() -> ExitCode {
                     .unwrap_or_else(|| "(ninguno)".to_string()),
                 if d.has_jdk { "sí" } else { "NO (falta javac)" }
             );
-            println!("proyecto        : {}/{}", o.cfg.project_dir.display(), o.cfg.project_name);
+            println!(
+                "proyecto        : {}/{}",
+                o.cfg.project_dir.display(),
+                o.cfg.project_name
+            );
         }
         return ExitCode::SUCCESS;
     }
@@ -231,21 +242,25 @@ fn main() -> ExitCode {
                     return die("falta el binario a importar (md-ghidra import <binario>)");
                 }
             };
-            import_binary(&tool, &o.cfg, &bin).map(|r| serde_json::json!({
-                "ok": r.ok, "stage": r.stage, "exit_code": r.exit_code,
-                "elapsed_secs": r.elapsed_secs, "message": r.message,
-            }))
+            import_binary(&tool, &o.cfg, &bin).map(|r| {
+                serde_json::json!({
+                    "ok": r.ok, "stage": r.stage, "exit_code": r.exit_code,
+                    "elapsed_secs": r.elapsed_secs, "message": r.message,
+                })
+            })
         }
         "symbols" => {
             let tsv = match o.positional.first() {
                 Some(t) => PathBuf::from(t),
                 None => return die("falta el TSV de símbolos (md-ghidra symbols <symbols.tsv>)"),
             };
-            apply_symbols(&tool, &o.cfg, &tsv).map(|r| serde_json::json!({
-                "ok": r.ok, "stage": r.stage, "exit_code": r.exit_code,
-                "elapsed_secs": r.elapsed_secs, "message": r.message,
-                "symbols_applied": r.symbols_applied,
-            }))
+            apply_symbols(&tool, &o.cfg, &tsv).map(|r| {
+                serde_json::json!({
+                    "ok": r.ok, "stage": r.stage, "exit_code": r.exit_code,
+                    "elapsed_secs": r.elapsed_secs, "message": r.message,
+                    "symbols_applied": r.symbols_applied,
+                })
+            })
         }
         "decompile" => {
             let tsv = match o.positional.first() {
@@ -273,11 +288,13 @@ fn main() -> ExitCode {
                 .out
                 .clone()
                 .unwrap_or_else(|| PathBuf::from("/workspace/agy-re/tools-out/decomp"));
-            program_info(&tool, &o.cfg, &out).map(|r| serde_json::json!({
-                "ok": r.ok, "stage": r.stage, "exit_code": r.exit_code,
-                "elapsed_secs": r.elapsed_secs, "message": r.message,
-                "outputs": r.outputs,
-            }))
+            program_info(&tool, &o.cfg, &out).map(|r| {
+                serde_json::json!({
+                    "ok": r.ok, "stage": r.stage, "exit_code": r.exit_code,
+                    "elapsed_secs": r.elapsed_secs, "message": r.message,
+                    "outputs": r.outputs,
+                })
+            })
         }
         "find" => {
             let tsv = match o.positional.first() {
@@ -306,9 +323,8 @@ fn main() -> ExitCode {
                 Some(t) => PathBuf::from(t),
                 None => return die("falta el TSV de anclas"),
             };
-            parse_anchors_tsv(&tsv).map(|a| {
-                serde_json::json!({ "ok": true, "count": a.len(), "anchors": a })
-            })
+            parse_anchors_tsv(&tsv)
+                .map(|a| serde_json::json!({ "ok": true, "count": a.len(), "anchors": a }))
         }
         other => {
             uso();
@@ -326,11 +342,7 @@ fn main() -> ExitCode {
                     .get("message")
                     .and_then(|x| x.as_str())
                     .unwrap_or("(sin mensaje)");
-                println!(
-                    "{} — {}",
-                    if ok { "OK" } else { "FALLO" },
-                    msg
-                );
+                println!("{} — {}", if ok { "OK" } else { "FALLO" }, msg);
                 if let Some(files) = v.get("outputs").and_then(|x| x.as_array()) {
                     for f in files {
                         if let Some(s) = f.as_str() {
@@ -348,7 +360,10 @@ fn main() -> ExitCode {
         }
         Err(e) => {
             if o.json {
-                println!("{}", serde_json::json!({ "ok": false, "error": e.to_string() }));
+                println!(
+                    "{}",
+                    serde_json::json!({ "ok": false, "error": e.to_string() })
+                );
             }
             die(&e.to_string())
         }

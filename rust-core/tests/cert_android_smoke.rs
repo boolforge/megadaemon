@@ -6,16 +6,16 @@
 
 use base64ct::Encoding;
 
-// MEDIDO (2026-11-25): este arnés copiaba SEIS modulos de la libreria con
+// MEASURED (2026-11-25): este arnés copiaba SEIS modulos de la libreria con
 // `#[path]`.  Eso prohibe `tests/declared_modules.rs` y obliga a que cada
 // copia compile por separado (con su propio `crate::`).  Ahora todos son
 // `pub mod` de `megadaemon_core` y se usan desde la libreria.
+use megadaemon_core::cert_android::*;
+use megadaemon_core::cert_vault::*;
 #[allow(unused_imports)]
 use megadaemon_core::util_fs;
 #[allow(unused_imports)]
 use megadaemon_core::{aegis, argon2, backup_vault};
-use megadaemon_core::cert_android::*;
-use megadaemon_core::cert_vault::*;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -162,7 +162,11 @@ fn el_escaneo_encuentra_los_certificados_publicos() {
     let c = &scan.certs[0];
     assert_eq!(c.der, cert_der());
     assert_eq!(c.sha256, sha256_hex(&cert_der()));
-    assert!(c.subject.contains("CN=MD Test Persona Fisica"), "{}", c.subject);
+    assert!(
+        c.subject.contains("CN=MD Test Persona Fisica"),
+        "{}",
+        c.subject
+    );
     assert!(c.self_signed, "el cert de prueba es autofirmado");
     assert_eq!(c.not_after, 2_208_988_800);
     assert!(c.id.starts_with("android-"), "{}", c.id);
@@ -210,11 +214,17 @@ fn la_importacion_deja_solo_referencias_y_sincroniza_el_parte_publico() {
     let rep = import_into_vault(&vault, &scan, KdfParams::fast()).unwrap();
     assert_eq!(rep.imported, 1, "errores: {:?}", rep.errors);
     assert_eq!(rep.rejected, 0);
-    assert_eq!(rep.private_refs, 2, "las dos referencias de material privado");
+    assert_eq!(
+        rep.private_refs, 2,
+        "las dos referencias de material privado"
+    );
 
     // La bóveda tiene el certificado y **ningún** fichero de clave.
     let entry = vault.get(&scan.certs[0].id).unwrap();
-    assert!(!entry.key.is_exportable(), "la clave del móvil no es exportable");
+    assert!(
+        !entry.key.is_exportable(),
+        "la clave del móvil no es exportable"
+    );
     match &entry.key {
         PrivateKeyRef::NonExportable { backend, handle } => {
             assert!(backend == BACKEND_KEYSTORE || backend == BACKEND_KEYCHAIN);
@@ -224,7 +234,11 @@ fn la_importacion_deja_solo_referencias_y_sincroniza_el_parte_publico() {
     }
     let keys = vault.root().join("keys");
     let n_keys = fs::read_dir(&keys).unwrap().count();
-    assert_eq!(n_keys, 0, "no puede haber ningún blob de clave: {:?}", n_keys);
+    assert_eq!(
+        n_keys, 0,
+        "no puede haber ningún blob de clave: {:?}",
+        n_keys
+    );
 
     // El manifiesto lo dice: la clave es **no exportable**.
     let m = vault.build_manifest().unwrap();

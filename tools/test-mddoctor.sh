@@ -85,7 +85,7 @@ MDDOCTOR_TEST_FIX="$TMP" MDDOCTOR_TEST_PORT="$PUERTO" "$TMP/test"
 # --- GATE DE TAMAÑO -------------------------------------------------------
 # El usuario fijó un tope ESTRICTO de 100 KB para el binario forense (va al
 # movil con un `cat`, y el movil es el que tiene la RAM justa).
-# MEDIDO 2026-11-27: 43.576 B con los flags optimizados.
+# MEASURED 2026-11-27: 43.576 B con los flags optimizados.
 # Los MISMOS flags que tools/build-mddoctor.sh: si el gate midiera con otros,
 # mediria un binario que no existe.
 "$CC" -O2 -s -flto -ffunction-sections -fdata-sections -Wl,--gc-sections \
@@ -98,3 +98,132 @@ if [ "$TAM" -gt 102400 ]; then
     echo "FALLO: mddoctor pesa $TAM B y el tope es 102400 B" >&2
     exit 1
 fi
+
+# --- `todo --apply`: REPARA, RECUPERA y RE-AUDITA --------------------------
+# MEASURED (2026-12-01): la rama `todo` del CLI leia `--apply` pero NO lo
+# usaba => `mddoctor todo --apply` (el comando del rescate del movil
+# averiado) no reparaba NADA: solo volvia a auditar.  Este test lo fija.
+#
+# Es HERMETICO: `MDDOCTOR_PREFIX` y `MDDOCTOR_SERVICE_D` apuntan al
+# laboratorio, y el directorio de servicio está VACIO (con un supervisor
+# presente, `--apply` lo relanzaria de verdad).
+mkdir -p "$TMP/servicio_vacio" "$TMP/state_apply"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/prefix/megadaemon-core"
+chmod 755 "$TMP/prefix/megadaemon-core"
+
+MD_TODO="MDDOCTOR_PREFIX=$TMP/prefix MDDOCTOR_SERVICE_D=$TMP/servicio_vacio MEGADAEMON_STATE_DIR=$TMP/state_apply"
+
+# `todo` a secas NO repara.
+SIN_APPLY="$(env $MD_TODO "$TMP/md" todo 2>&1 || true)"
+case "$SIN_APPLY" in
+  *REPARACION*|*RECUPERACION*)
+    echo "FALLO: 'mddoctor todo' (sin --apply) esta reparando" >&2
+    exit 1 ;;
+  *) echo "ok: 'todo' sin --apply no repara" ;;
+esac
+
+# `todo --apply` repara, recupera y vuelve a auditar.
+# (Si hay un megadaemon-core vivo en esta maquina, el plan lo mataria:
+#  no se prueba en ese caso.)
+if ps -A -o ARGS 2>/dev/null | grep -q '[m]egadaemon-core'; then
+  echo "ok: hay un megadaemon-core vivo: se omite 'todo --apply' (el plan lo mataria)"
+else
+  CON_APPLY="$(env $MD_TODO "$TMP/md" todo --apply 2>&1 || true)"
+  case "$CON_APPLY" in
+    *REPARACION*) echo "ok: 'todo --apply' repara" ;;
+    *) echo "FALLO: 'todo --apply' no repara" >&2; exit 1 ;;
+  esac
+  case "$CON_APPLY" in
+    *RECUPERACION*) echo "ok: 'todo --apply' recupera" ;;
+    *) echo "FALLO: 'todo --apply' no recupera" >&2; exit 1 ;;
+  esac
+fi
+
+# --- la resolución de las rutas (MEASURED 2026-12-01, móvil del jefe) ---------
+# FALLA CON EL CÓDIGO VIEJO: el estado por defecto era
+# `/data/user/0/com.agy/files/state` (le faltaba el componente `megadaemon/`)
+# y el prefijo por defecto era `/data/local/tmp/megadaemon` (que Android
+# borra al reiniciar).  En el móvil real eso daba "sin canal", "sin
+# tunnel.url" y "no hay binario" con el móvil SANO: falsos negativos que
+# mandaban al rescate a "reparar" lo que no estaba roto.
+#
+# Aquí: con `MDDOCTOR_PREFIX` puesto y SIN `MEGADAEMON_STATE_DIR`, el estado
+# que se mira tiene que ser `<prefijo>/state`.
+RUTAS="$(
+  MDDOCTOR_PREFIX="$TMP/prefix" \
+  MDDOCTOR_SERVICE_D="$TMP/service" \
+  env -u MEGADAEMON_STATE_DIR \
+  "$TMP/md" doctor 2>&1 || true
+)"
+case "$RUTAS" in
+  *"$TMP/prefix/state"*) echo "ok: el estado se resuelve en <prefijo>/state" ;;
+  *) echo "FALLO: el estado no se resuelve en <prefijo>/state" >&2
+     printf '%s\n' "$RUTAS" | grep -i "estado" >&2 || true
+     exit 1 ;;
+esac
+case "$RUTAS" in
+  *com.agy*) echo "FALLO: el estado apunta a la ruta de la app (le falta megadaemon/)" >&2; exit 1 ;;
+  *) echo "ok: el estado NO es la ruta de la app" ;;
+esac
+
+# Y el binario en servicio se busca en el prefijo (no en el legacy).
+BINARIO="$(
+  MDDOCTOR_PREFIX="$TMP/prefix" \
+  MDDOCTOR_SERVICE_D="$TMP/service" \
+  env -u MEGADAEMON_STATE_DIR \
+  "$TMP/md" repair 2>&1 || true
+)"
+case "$BINARIO" in
+  *"binario: $TMP/prefix/megadaemon-core"*)
+    echo "ok: el binario se busca en el prefijo" ;;
+  *)
+    echo "FALLO: el binario no se busca en el prefijo" >&2
+    printf '%s\n' "$BINARIO" | grep -i "binario" >&2 || true
+    exit 1 ;;
+esac
+
+# --- el AUTOTEST: un DIRECTORIO no es una sonda rota (MEASURED 2026-12-01) ---
+# FALLA CON EL CÓDIGO VIEJO: el autotest leía sus rutas con `open`+`read`; en
+# un DIRECTORIO (`/sys/class/thermal`, ...) `read` falla con EISDIR => las
+# tres sondas de /sys salían "rotas" SIEMPRE.  En el móvil del jefe eso fue
+# "autotest: 6/9 sondas responden" y el código de salida 1 (fallo) aunque el
+# forense funcionara (el doctor sí leía la térmica y la batería: leía los
+# FICHEROS de dentro).  Un directorio EXISTE: lo que tiene que poder leerse
+# es un FICHERO.
+AUTOTEST="$("$TMP/md" selftest 2>&1 || true)"
+case "$AUTOTEST" in
+  *"[FALLO] power_supply"*)
+    echo "FALLO: el autotest cuenta un DIRECTORIO como sonda rota" >&2
+    printf '%s\n' "$AUTOTEST" >&2
+    exit 1 ;;
+  *) echo "ok: el autotest no cuenta los directorios como sondas rotas" ;;
+esac
+case "$AUTOTEST" in
+  *"[ OK  ] thermal"*)
+    echo "ok: la sonda thermal (/sys/class/thermal) responde" ;;
+  *)
+    echo "FALLO: la sonda thermal no responde (es un directorio: debe EXISTIR, no leerse)" >&2
+    printf '%s\n' "$AUTOTEST" >&2
+    exit 1 ;;
+esac
+
+# --- la URL BOGUS del túnel no se da por buena (MEASURED 2026-12-01) --------
+# `state/tunnel.url` llegó a valer "https://api.trycloudflare.com" (la URL
+# de la API de Cloudflare, NO un túnel) y el doctor lo daba por BUENO
+# ("OK · URL del tunel publicada").  Ahora tiene que salir como CRÍTICO.
+mkdir -p "$TMP/state_bogus"
+printf 'https://api.trycloudflare.com\n' > "$TMP/state_bogus/tunnel.url"
+BOGUS="$(
+  MDDOCTOR_PREFIX="$TMP/prefix" \
+  MDDOCTOR_SERVICE_D="$TMP/service" \
+  MEGADAEMON_STATE_DIR="$TMP/state_bogus" \
+  "$TMP/md" doctor 2>&1 || true
+)"
+case "$BOGUS" in
+  *"NO es una URL de tunel"*)
+    echo "ok: la URL de la API de Cloudflare NO se da por un túnel" ;;
+  *)
+    echo "FALLO: la URL de la API de Cloudflare se da por un túnel válido" >&2
+    printf '%s\n' "$BOGUS" | grep -i "tunel" >&2 || true
+    exit 1 ;;
+esac

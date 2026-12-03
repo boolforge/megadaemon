@@ -146,7 +146,7 @@ fn los_placeholders_del_enum_real_valen_mas_mil() {
     let mapa: std::collections::BTreeMap<&str, i64> =
         pares.iter().map(|(n, v)| (n.as_str(), *v)).collect();
 
-    // MEDIDO en el binario real: los nombres del enum `Model` son
+    // MEASURED en el binario real: los nombres del enum `Model` son
     // MODEL_PLACEHOLDER_M0..M1650 con los valores 1000..2650.
     for (nombre, valor) in [
         ("MODEL_PLACEHOLDER_M0", 1000i64),
@@ -159,7 +159,6 @@ fn los_placeholders_del_enum_real_valen_mas_mil() {
             "{nombre} deberia valer {valor} (medido en el binario real)"
         );
     }
-
 }
 
 #[test]
@@ -170,7 +169,7 @@ fn los_nombres_reales_del_enum_valen_lo_que_dice() {
     let pares = pares_enum(&d);
     let mapa: std::collections::BTreeMap<&str, i64> =
         pares.iter().map(|(n, v)| (n.as_str(), *v)).collect();
-    // MEDIDO en el binario real: los 40 nombres reales del enum `Model` y sus
+    // MEASURED en el binario real: los 40 nombres reales del enum `Model` y sus
     // valores (el resto, 1651, son los placeholders M0..M1650 = 1000..2650).
     assert_eq!(mapa.get("MODEL_UNSPECIFIED"), Some(&0));
     assert_eq!(mapa.get("MODEL_CHAT_20706"), Some(&235));
@@ -234,7 +233,7 @@ fn los_ids_reales_del_catalogo_estan_en_la_rodata() {
     };
     let texto = String::from_utf8_lossy(&d);
     // Los 18 ids del catalogo, con el desplazamiento real de cada uno en el
-    // binario (MEDIDO 2026-11-22).
+    // binario (MEASURED 2026-11-22).
     for (id, off) in [
         ("gemini-4-argon-high", 0x4357ca9u64),
         ("gemini-4-argon-medium", 0x43755ad),
@@ -269,7 +268,11 @@ fn el_codigo_arm64_real_se_desensambla_y_da_un_cfg() {
     // Capstone se detiene en la primera instruccion no valida (en un binario
     // real el .text tiene datos intercalados): basta con que decodifique el
     // prologo de la funcion.
-    assert!(rep.count >= 10, "instrucciones desensambladas: {}", rep.count);
+    assert!(
+        rep.count >= 10,
+        "instrucciones desensambladas: {}",
+        rep.count
+    );
     let instrs: Vec<(u64, String)> = rep
         .instructions
         .iter()
@@ -294,7 +297,7 @@ fn los_fixtures_son_pequenos_y_tienen_su_desplazamiento() {
         // se commitean (.gitignore: *.bin).  Este test sólo puede ejecutarse
         // en una copia que los tenga; sin ellos se salta, igual que el resto
         // de tests de este fichero (que usan `leer()`).
-        // MEDIDO (2026-11-23): el test fallaba siempre en el CI con "falta el
+        // MEASURED (2026-11-23): el test fallaba siempre en el CI con "falta el
         // fixture" y bloqueaba el job `calidad`.
         let meta = match std::fs::metadata(&ruta) {
             Ok(m) => m,

@@ -34,7 +34,7 @@ def extraer(decodedline: str, out: str) -> int:
     with open(decodedline, "r", encoding="utf-8", errors="replace") as fh, \
          open(out, "w", encoding="utf-8") as w:
         for linea in fh:
-            # MEDIDO: las lineas de datos de `--debug-dump=decodedline` NO
+            # MEASURED: las lineas de datos de `--debug-dump=decodedline` NO
             # llevan ":" (solo la cabecera de cada unidad); filtrar por ":"
             # las elimina todas (0 entradas).
             if " 0x" not in linea:

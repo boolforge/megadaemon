@@ -200,7 +200,7 @@ d=nonce2, e=clave HMAC del payload).
 
 | Pieza | Estado | Por qué |
 |---|---|---|
-| **Offset y ancho** de cada campo de la cabecera | ✅ **MEDIDO** | el escritor nativo se desensambló instrucción a instrucción (`0x655b8..0x65920`) y los helpers de append están identificados: `0x6aa00`=u16 BE, `0x6ab6c`=u32 BE, `0x6b524`=relleno de ceros. Tabla completa en `docs/SWIFT_SBA1_HEADER_ARM64.md` |
+| **Offset y ancho** de cada campo de la cabecera | ✅ **MEASURED** | el escritor nativo se desensambló instrucción a instrucción (`0x655b8..0x65920`) y los helpers de append están identificados: `0x6aa00`=u16 BE, `0x6ab6c`=u32 BE, `0x6b524`=relleno de ceros. Tabla completa en `docs/SWIFT_SBA1_HEADER_ARM64.md` |
 | **Orden** de los 3 bloques de bytes dentro de la cabecera | 🟡 | los `byte[]` llegan por orden JNI y el escritor los vuelca en el orden del struct, pero el struct no dice cuál es cuál ⇒ el lector **prueba las 6 permutaciones** y la que cuadra **descubre el orden** |
 | Los 10 `int` del marshalling ↔ campos del modelo | 🟡 | hay constantes y ramas; el lector no los necesita para verificar el key-check |
 | **Nonce/AAD por trozo** | ❌ **no replicado** | es **nativo** (`SBA1-AEGIS256-entry-chunk-nonce-v1` es una *etiqueta*, no el algoritmo) |

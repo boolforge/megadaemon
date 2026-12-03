@@ -11,7 +11,7 @@
 //! * el simplificador recupera la forma simple y **adjunta su demostración**.
 
 use megadaemon_core::re_mba::{
-    analyze_opaque_predicate, eval, identity_catalog, identidades_falsas_detectadas, parse,
+    analyze_opaque_predicate, eval, identidades_falsas_detectadas, identity_catalog, parse,
     prove_equivalent, render, simplify, OpaqueVerdict, ProofKind,
 };
 use std::collections::HashMap;
@@ -108,13 +108,17 @@ fn la_prueba_canonica_detecta_desigualdades_reales() {
 
 #[test]
 fn el_motor_encuentra_las_identidades_falsas_de_la_tabla_del_repo() {
-    // MEDIDO el 2026-11-22: la tabla de reglas del simplificador antigo
+    // MEASURED el 2026-11-22: la tabla de reglas del simplificador antigo
     // (`kaitai_imhex::simplify_mba_expression`) tenía DOS identidades falsas, y su
     // flag `equivalence_verified` no verificaba nada.  Este test fija el hallazgo:
     // si alguien "arregla" el catálogo sin arreglar la tabla vieja, el motor lo
     // seguiría detectando.
     let falsas = identidades_falsas_detectadas();
-    assert_eq!(falsas.len(), 2, "se esperaban 2 identidades falsas: {falsas:?}");
+    assert_eq!(
+        falsas.len(),
+        2,
+        "se esperaban 2 identidades falsas: {falsas:?}"
+    );
     let nombres: Vec<&str> = falsas.iter().map(|f| f.name).collect();
     assert!(nombres.contains(&"MBA-SUB-1"), "{nombres:?}");
     assert!(nombres.contains(&"MBA-SUB-3"), "{nombres:?}");

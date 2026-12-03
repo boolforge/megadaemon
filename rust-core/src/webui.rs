@@ -1,53 +1,53 @@
-//! MegaDaemon v14 — API v2 del cockpit: agregadores JSON para la UI "cockpit v2".
+//! MegaDaemon v14 — cockpit v2 API: JSON aggregators for the "cockpit v2" UI.
 //!
-//! POR QUÉ EXISTE ESTE MÓDULO
-//! --------------------------
-//! La UI v1 (`web/cockpit_template.html`) tiene un problema estructural: cada
-//! vista hace sus propias peticiones (`/api/health`, `/api/metrics`,
-//! `/api/providers`, `/api/power`, ...) y luego **pinta lo que sabe pintar**.
-//! De ahí las quejas reales del usuario: "no muestra nodos conectados" (no
-//! existe endpoint de nodos), "falla muchisimo" (20 peticiones, 20 puntos de
-//! fallo), "no busca los LLM de forma agéntica" (no hay vista de agente) y
-//! "es muy feo" (no hay sistema de diseño, ni modo claro, ni vistas de
-//! coordinación).
+//! WHY THIS MODULE EXISTS
+//! ----------------------
+//! The v1 UI (`web/cockpit_template.html`) has a structural problem: every
+//! view makes its own requests (`/api/health`, `/api/metrics`,
+//! `/api/providers`, `/api/power`, ...) and then **paints whatever it knows
+//! how to paint**.  Hence the user's real complaints: "it doesn't show the
+//! connected nodes" (there is no nodes endpoint), "it fails all the time"
+//! (20 requests, 20 points of failure), "it doesn't look for the LLMs in an
+//! agentic way" (there is no agent view) and "it is very ugly" (there is no
+//! design system, no light mode, no coordination views).
 //!
-//! Este módulo resuelve el lado del daemon de ese rediseño:
+//! This module solves the daemon side of that redesign:
 //!
-//!   * **Agrega**: cada vista de la UI v2 se sirve con **una** llamada
-//!     (`/api/v2/dashboard`, `/api/v2/nodes`, ...) que devuelve todo lo que la
-//!     vista necesita.  De 20 peticiones a 1.
-//!   * **Expone lo que faltaba**: nodos del bus de coordinación, catálogo de
-//!     LLM con consumo, delegación a cuentas gratuitas, bucle de auto-mejora
-//!     del propio daemon y ficheros compartidos con verificación de hash.
-//!   * **No inventa nada**: si el bus de coordinación no está desplegado, la
-//!     respuesta dice exactamente qué fichero falta y cómo desplegarlo.  Si un
-//!     dato no existe, el campo aparece como `null`/`available: false` con una
-//!     razón legible, nunca como mock.
-//!   * **Es verificable**: `api_v2_routes()` es la tabla de rutas; un test
-//!     comprueba que la UI (`web/cockpit_v2.html`) llama exactamente a esas
-//!     rutas y que ninguna ruta de la UI apunta a un endpoint inexistente.
+//!   * **Aggregates**: each view of the v2 UI is served with **one** call
+//!     (`/api/v2/dashboard`, `/api/v2/nodes`, ...) that returns everything the
+//!     view needs.  From 20 requests to 1.
+//!   * **Exposes what was missing**: nodes of the coordination bus, catalog of
+//!     LLMs with consumption, delegation to free accounts, the daemon's own
+//!     self-improvement loop and shared files with hash verification.
+//!   * **Invents nothing**: if the coordination bus is not deployed, the
+//!     response says exactly which file is missing and how to deploy it.  If a
+//!     datum does not exist, the field appears as `null`/`available: false` with
+//!     a readable reason, never as a mock.
+//!   * **Is verifiable**: `api_v2_routes()` is the route table; a test
+//!     checks that the UI (`web/cockpit_v2.html`) calls exactly those routes
+//!     and that no route of the UI points to a nonexistent endpoint.
 //!
-//! CABLEADO (lo hace el dueño del cockpit, 3 líneas en `cockpit_server.rs`):
+//! WIRING (done by the cockpit owner, 3 lines in `cockpit_server.rs`):
 //! ```ignore
 //! if let Some(v) = crate::webui::dispatch(method, path, &body_json) {
 //!     send_json(&mut stream, &v);
 //!     return;
 //! }
 //! ```
-//! y, para servir la página nueva:
+//! and, to serve the new page:
 //! ```ignore
-//! "/v2" | "/cockpit_v2.html" => { /* servir web/cockpit_v2.html */ }
+//! "/v2" | "/cockpit_v2.html" => { /* serve web/cockpit_v2.html */ }
 //! ```
 //!
-//! POLÍTICA DE AUTH: hereda la del cockpit (doble clave):
-//! `X-API-Key` para todo `/api/*` y `X-Seere-Auth-Token` para las
-//! operaciones que modifican estado.  Este módulo **no** autentica: sólo
-//! serializa datos.  La UI pide la API key al usuario cuando recibe 401 (como
-//! ya hace la v1) y la cambia por un token de sesión con
+//! AUTH POLICY: inherits the cockpit's one (double key):
+//! `X-API-Key` for all of `/api/*` and `X-Seere-Auth-Token` for the
+//! operations that modify state.  This module does **not** authenticate: it
+//! only serializes data.  The UI asks the user for the API key when it gets a
+//! 401 (as v1 already does) and trades it for a session token with
 //! `POST /api/session/exchange`.
 //!
-//! SIN DEPENDENCIAS NUEVAS: sólo `serde_json`, `sha2`, `libc` y `std`, que ya
-//! estaban en `Cargo.toml`.
+//! NO NEW DEPENDENCIES: only `serde_json`, `sha2`, `libc` and `std`, which were
+//! already in `Cargo.toml`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -56,17 +56,17 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Rutas
+// Routes
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Prefijo de la API v2.
+/// Prefix of the v2 API.
 pub const API_V2_PREFIX: &str = "/api/v2";
 
-/// Tabla de rutas de la API v2: `(método, path)`.
+/// Route table of the v2 API: `(method, path)`.
 ///
-/// Es la **fuente de verdad**: la UI se valida contra esta tabla (test
-/// `las_rutas_de_la_api_v2_existen_en_la_ui`) y la documentación se genera a
-/// partir de ella (`routes_doc`).
+/// It is the **source of truth**: the UI is validated against this table
+/// (test `las_rutas_de_la_api_v2_existen_en_la_ui`) and the documentation is
+/// generated from it (`routes_doc`).
 pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
     vec![
         ("GET", "/api/v2/dashboard"),
@@ -104,6 +104,10 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("POST", "/api/v2/admin/install_apk"),
         ("POST", "/api/v2/admin/shell"),
         ("GET", "/api/v2/routes"),
+        // MEASURED (2026-12-01): the UI paints its labels in the
+        // reader's language: the catalog is served here (?locale=xx)
+        // and every text of the API comes from the same catalog.
+        ("GET", "/api/v2/i18n"),
         ("GET", "/api/v2/antigravity"),
         ("GET", "/api/v2/antigravity/models"),
         ("GET", "/api/v2/antigravity/conversations"),
@@ -112,8 +116,23 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/antigravity/tasks"),
         ("POST", "/api/v2/antigravity/enqueue"),
         ("POST", "/api/v2/antigravity/reparar-proyectos"),
-        // ── Superficie nueva (2026-11-23): la UI refleja de verdad el daemon
+        // MEASURED (2026-11-28): the UI had NO way at all to ENABLE nor DISABLE
+        // the patch (the "hooking"): the panel was read-only and the user had
+        // to go to the MCP.  These routes do it from the Web UI, reusing the
+        // SAME dispatch of the tool (single source).
+        ("GET", "/api/v2/antigravity/hook"),
+        ("POST", "/api/v2/antigravity/hook"),
+        // MEASURED (2026-11-30): the SQLite MITM (the instrumentation of the
+        // Antigravity DB) could ONLY be enabled from the MCP: the web UI had
+        // no control at all => "enable and disable" was not "even in the web
+        // UI".  These routes do it from the UI, reusing the SAME code as the
+        // tool (single source).
+        ("GET", "/api/v2/antigravity/mitm"),
+        ("POST", "/api/v2/antigravity/mitm"),
+        // ── New surface (2026-11-23): the UI really mirrors the daemon
         ("GET", "/api/v2/logs"),
+        // MEASURED (2026-12-02): el log se podía VER pero no BAJAR.
+        ("GET", "/api/v2/logs/descargar"),
         ("GET", "/api/v2/config"),
         ("POST", "/api/v2/config"),
         ("GET", "/api/v2/tools"),
@@ -122,99 +141,121 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/quota"),
         ("GET", "/api/v2/instrumentacion"),
         ("POST", "/api/v2/instrumentacion"),
+        // MEASURED (2026-12-01): the LIVE event stream (SSE).  The daemon pushes
+        // the instrumentation state and the log; the UI stops polling (and
+        // stops lying about what is applied on the phone).
+        ("GET", "/api/v2/eventos"),
         ("GET", "/api/v2/stack"),
         ("POST", "/api/v2/stack"),
         ("GET", "/api/v2/diagnostico"),
         ("POST", "/api/v2/diagnostico"),
         ("GET", "/api/v2/backups"),
-        // MEDIDO (2026-11-23): estas dos se añadieron al dispatcher y a la
-        // tabla de descripciones, pero NO a la tabla autoritativa
-        // (`api_v2_routes`) ⇒ el test `la_ui_no_llama_a_rutas_inexistentes`
-        // falló en el CI: la UI las pedía y la tabla no las conocía.
+        // MEASURED (2026-11-23): these two were added to the dispatcher and to
+        // the descriptions table, but NOT to the authoritative table
+        // (`api_v2_routes`) ⇒ the test `la_ui_no_llama_a_rutas_inexistentes`
+        // failed in the CI: the UI asked for them and the table did not know
+        // them.
         ("GET", "/api/v2/inventario"),
         ("GET", "/api/v2/devlog"),
     ]
 }
 
-/// Descripción de cada ruta (para la doc autogenerada y el panel "Sistema").
+/// Description of each route (for the autogenerated doc and the "System"
+/// panel).
+///
+/// MEASURED (2026-12-01): the table is a literal catalog (one line per
+/// route), so `rustfmt` is not allowed to break every tuple in four lines:
+/// the diff of a translation has to stay one line per route.
+#[rustfmt::skip]
 fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
+    // MEASURED (2026-12-01): the texts live in the catalog (i18n/en.json),
+    // not in the code: a new language is a JSON file and nothing else.
+    use crate::i18n::t;
     vec![
-        ("GET", "/api/v2/dashboard", "Resumen del daemon: salud, uptime, CPU/RAM, batería, NPU, alertas, cola y bus. 1 fetch por vista."),
-        ("GET", "/api/v2/nodes", "Instancias del bus (maestra/worker/observer), carga, capacidades, latido, tareas y claims."),
-        ("POST", "/api/v2/nodes/assign", "Asigna una tarea del tablero a un nodo (publica en el bus y encola en el tablero SQLite)."),
-        ("POST", "/api/v2/nodes/message", "Envía un mensaje (y datos en base64) a un nodo por el buzón del bus."),
-        ("POST", "/api/v2/nodes/migrate", "Plan de migración de versión de todas las instancias (el primary migra el último)."),
-        ("GET", "/api/v2/tasks", "Tablero de tareas: cola local + cola del tablero, stats, tipos de tarea conocidos y journal."),
-        ("POST", "/api/v2/tasks/export", "Exporta la cola de tareas para repartirla entre instancias (formato del sistema distribuido)."),
-        ("POST", "/api/v2/tasks/import", "Importa una cola exportada por otra instancia (idempotente por id de tarea)."),
-        ("GET", "/api/v2/llm", "Catálogo real de proveedores/modelos, el que está activo, rutas de IA y consumo por proveedor."),
-        ("GET", "/api/v2/delegation", "Cuentas gratuitas, cuota, presupuesto, score, plan de reparto y ajustes propuestos por el motor."),
-        ("POST", "/api/v2/delegation/apply", "Aplica los ajustes propuestos por el motor de delegación (todo o nada) y persiste."),
-        ("GET", "/api/v2/alerts", "Alertas activas con severidad, dedup, acuse y estado del canal webhook."),
-        ("GET", "/api/v2/re", "Inventario de APKs, estado de DEX/anti-root, exportación y vault de firma."),
-        ("GET", "/api/v2/agentic", "Bucle de auto-mejora local: fases, notas de aprendizaje, fallos y ajustes propuestos."),
-        ("GET", "/api/v2/share", "Inventario del vault de ficheros compartidos con sha256 y verificación real de cada blob."),
-        ("GET", "/api/v2/share/get", "Descarga un fichero compartido (base64) con verificación de hash; admite rango por ?offset/&len."),
-        ("POST", "/api/v2/share/put", "Sube un fichero compartido completo; verifica el sha256 declarado antes de escribir."),
-        ("POST", "/api/v2/share/chunk", "Sube un trozo (chunk) de un fichero compartido; el hash es el del trozo."),
-        ("POST", "/api/v2/share/commit", "Ensambla los trozos subidos, verifica el sha256 del fichero completo y lo publica en el manifiesto."),
-        ("GET", "/api/v2/market", "Mercado de capacidades: oferta de cada nodo (con sus reglas locales), demanda pendiente, plan de reparto y ledger de contribución."),
-        ("GET", "/api/v2/market/rules", "Reglas locales de compartición de un nodo (batería mínima, temperatura, dedicated, capacidades ofrecidas)."),
-        ("POST", "/api/v2/market/rules", "Guarda las reglas locales de compartición de un nodo (validadas)."),
-        ("POST", "/api/v2/market/route", "Elige el nodo que debe tomar una demanda según las reglas locales y (opcionalmente) la publica en el bus."),
-        ("GET", "/api/v2/mesh_findings", "Hallazgos de RE que el enjambre ha publicado (sync/re_*.ndjson + journal del bus), paginados y sin credenciales. Alias: /api/mesh_findings."),
-        ("GET", "/api/v2/prompt_external", "Prompt Markdown para un agente externo, generado en el servidor con el estado real (URLs, tools MCP, dispositivo, enjambre, hallazgos). Sin credenciales."),
-        ("POST", "/api/v2/prompt_external", "Igual que el GET, pero puede incluir la API key y el token de sesión ({\"include_secrets\":true,\"api_key\":\"…\"}) — con aviso en el propio Markdown."),
-        ("POST", "/api/v2/tasks/claim", "Reclama una tarea del tablero del bus bajo lock (BEGIN IMMEDIATE) con lease y rol; won=false si otro se adelantó."),
-        ("POST", "/api/v2/tasks/release", "Devuelve una tarea a `queued`; sólo quien la tiene puede soltarla."),
-        ("POST", "/api/v2/tasks/report", "Reporta el resultado de una tarea (hecha/fallida) con su informe."),
-        ("GET", "/api/v2/voice", "Estado real de la voz del daemon (identidad, cooldown, presupuesto, bucle autónomo) + rol e id de la instancia."),
-        ("POST", "/api/v2/voice", "Acción de la voz: status | whoami | plan | act | speak."),
-        ("POST", "/api/v2/admin/restart", "Reinicia la instancia (confirm:true): el daemon sale y el supervisor lo relanza."),
-        ("POST", "/api/v2/admin/install_apk", "Instala un APK en el dispositivo con root (pm install -r). Exige confirm:true."),
-        ("POST", "/api/v2/admin/shell", "Ejecuta una orden con root en el dispositivo. Exige confirm:true; queda auditada."),
-        ("GET", "/api/v2/routes", "Tabla de rutas v2 autogenerada + política de auth (la UI se valida contra esto)."),
-        ("GET", "/api/v2/antigravity", "Antigravity (motor agéntico del móvil): estado del language server, sesión de Google, catálogo real de modelos y cola de tareas. 1 fetch por vista."),
-        ("GET", "/api/v2/antigravity/models", "Catálogo REAL de modelos de Antigravity: id real, id ofuscado (MODEL_PLACEHOLDER_*), proveedor, cuota y tokens."),
-        ("GET", "/api/v2/antigravity/conversations", "Conversaciones (cascadas) del agente de Antigravity: id, título, estado, pasos y workspaces."),
-        ("GET", "/api/v2/antigravity/search", "Busca en las conversaciones de Antigravity. Parámetro ?q= (obligatorio) y &limit=."),
-        ("GET", "/api/v2/antigravity/conversation", "Lee una conversación completa de Antigravity. Parámetro ?id= (cascadeId)."),
-        ("GET", "/api/v2/antigravity/tasks", "Cola de tareas del daemon de Antigravity (daemon/tasks.json): hooks, trigger e intervalo."),
-        ("POST", "/api/v2/antigravity/enqueue", "Encola trabajo en el agente de Antigravity (consume cuota y crea una conversación): exige confirm=true."),
-        ("POST", "/api/v2/antigravity/reparar-proyectos", "Repara la lista de PROYECTOS de Antigravity: borra las conversaciones con project_id vacio (huerfanas), que hacen que el language server falle con read_projects_empty_id y la app pida el login. Copia de seguridad antes; exige confirm=true."),
-        ("POST", "/api/v2/tasks/claim", "Reclama una tarea del tablero del bus bajo lock (BEGIN IMMEDIATE) con lease y rol; won=false si otro se adelantó."),
-        ("POST", "/api/v2/tasks/release", "Devuelve una tarea a `queued`; sólo quien la tiene puede soltarla."),
-        ("POST", "/api/v2/tasks/report", "Reporta el resultado de una tarea (hecha/fallida) con su informe."),
-        ("GET", "/api/v2/voice", "Estado real de la voz del daemon (identidad, cooldown, presupuesto, bucle autónomo) + rol e id de la instancia."),
-        ("POST", "/api/v2/voice", "Acción de la voz: status | whoami | plan | act | speak."),
-        ("POST", "/api/v2/admin/restart", "Reinicia la instancia (confirm:true): el daemon sale y el supervisor lo relanza."),
-        ("GET", "/api/v2/logs", "Fuentes de log del nodo (14) y tail en vivo de una: ?fuente=daemon&lineas=200&filtro=error&nivel=warn. Sin 'fuente' devuelve el catalogo con el resumen de errores."),
-        ("GET", "/api/v2/config", "Configuracion efectiva del daemon (12 secciones), valores de fabrica y que claves se han editado."),
-        ("POST", "/api/v2/config", "Aplica cambios de configuracion en caliente. Valida antes de escribir (puertos, umbrales termicos, coherencia de cuotas)."),
-        ("GET", "/api/v2/tools", "Catalogo de las tools MCP con su descripcion, su esquema y su agrupacion funcional: la UI las ejecuta sin salir de la pagina."),
-        ("GET", "/api/v2/nodes/detalle", "Ficha completa de cada nodo del enjambre: identidad, rol, capacidades, latido, si esta vivo, su URL publica (el movil se anuncia con la suya) y su estado vivo local."),
-        ("GET", "/api/v2/system", "Telemetria real del nodo: CPU, memoria, bateria, energia, NPU, alertas, uptime, build y state dir."),
-        ("GET", "/api/v2/quota", "Cuota de cada modelo/proveedor, aviso al agente, presupuesto diario en USD y la configuracion de cuotas."),
-        ("GET", "/api/v2/instrumentacion", "Estado vivo de la instrumentacion de Antigravity: .so (falso o in situ), modelo tras MegaDaemon, puente MCP y MITM de la DB."),
-        ("POST", "/api/v2/instrumentacion", "Aplica, planifica o restaura la instrumentacion de Antigravity (accion=aplicar|plan|restore, confirmar=bool)."),
-        ("GET", "/api/v2/stack", "Estado del stack autocontenido: supervisor, keeper, cloudflared, scripts de Antigravity y Web UI (SHA-256 embebido vs el de disco)."),
-        ("POST", "/api/v2/stack", "Reconcilia el stack (accion=reconciliar, confirmar=bool): reescribe lo que difiere y reinicia el supervisor si cambio."),
-        ("GET", "/api/v2/diagnostico", "Estado completo del nodo: procesos, puertos, /health, stack, binario, energia, red, log y NDJSON del shim."),
-        ("POST", "/api/v2/diagnostico", "Publica el diagnostico del nodo en Drive (accion=publicar, confirmar=bool): el root lo lee desde el sandbox sin ADB."),
-        ("GET", "/api/v2/backups", "Estado de Drive y de los respaldos: si hay credenciales, inventario real en disco y ultimos jobs de la cola durable."),
-        ("GET", "/api/v2/inventario", "Inventario VIVO de la API: que rutas existen (v1 y v2) y cuales las consume la UI, medido contra el HTML que el daemon esta sirviendo."),
-        ("GET", "/api/v2/devlog", "Bitacora de desarrollo del daemon (eventos, no telemetria): lo que ha escrito el propio daemon en devlog.json."),
+        ("GET", "/api/v2/dashboard", t("routes.get.api.v2.dashboard")),
+        ("GET", "/api/v2/nodes", t("routes.get.api.v2.nodes")),
+        ("POST", "/api/v2/nodes/assign", t("routes.post.api.v2.nodes.assign")),
+        ("POST", "/api/v2/nodes/message", t("routes.post.api.v2.nodes.message")),
+        ("POST", "/api/v2/nodes/migrate", t("routes.post.api.v2.nodes.migrate")),
+        ("GET", "/api/v2/tasks", t("routes.get.api.v2.tasks")),
+        ("POST", "/api/v2/tasks/export", t("routes.post.api.v2.tasks.export")),
+        ("POST", "/api/v2/tasks/import", t("routes.post.api.v2.tasks.import")),
+        ("GET", "/api/v2/llm", t("routes.get.api.v2.llm")),
+        ("GET", "/api/v2/delegation", t("routes.get.api.v2.delegation")),
+        ("POST", "/api/v2/delegation/apply", t("routes.post.api.v2.delegation.apply")),
+        ("GET", "/api/v2/alerts", t("routes.get.api.v2.alerts")),
+        ("GET", "/api/v2/re", t("routes.get.api.v2.re")),
+        ("GET", "/api/v2/agentic", t("routes.get.api.v2.agentic")),
+        ("GET", "/api/v2/share", t("routes.get.api.v2.share")),
+        ("GET", "/api/v2/share/get", t("routes.get.api.v2.share.get")),
+        ("POST", "/api/v2/share/put", t("routes.post.api.v2.share.put")),
+        ("POST", "/api/v2/share/chunk", t("routes.post.api.v2.share.chunk")),
+        ("POST", "/api/v2/share/commit", t("routes.post.api.v2.share.commit")),
+        ("GET", "/api/v2/market", t("routes.get.api.v2.market")),
+        ("GET", "/api/v2/market/rules", t("routes.get.api.v2.market.rules")),
+        ("POST", "/api/v2/market/rules", t("routes.post.api.v2.market.rules")),
+        ("POST", "/api/v2/market/route", t("routes.post.api.v2.market.route")),
+        ("GET", "/api/v2/mesh_findings", t("routes.get.api.v2.mesh.findings")),
+        ("GET", "/api/v2/prompt_external", t("routes.get.api.v2.prompt.external")),
+        ("POST", "/api/v2/prompt_external", t("routes.post.api.v2.prompt.external")),
+        ("POST", "/api/v2/tasks/claim", t("routes.post.api.v2.tasks.claim")),
+        ("POST", "/api/v2/tasks/release", t("routes.post.api.v2.tasks.release")),
+        ("POST", "/api/v2/tasks/report", t("routes.post.api.v2.tasks.report")),
+        ("GET", "/api/v2/voice", t("routes.get.api.v2.voice")),
+        ("POST", "/api/v2/voice", t("routes.post.api.v2.voice")),
+        ("POST", "/api/v2/admin/restart", t("routes.post.api.v2.admin.restart")),
+        ("POST", "/api/v2/admin/install_apk", t("routes.post.api.v2.admin.install.apk")),
+        ("POST", "/api/v2/admin/shell", t("routes.post.api.v2.admin.shell")),
+        ("GET", "/api/v2/routes", t("routes.get.api.v2.routes")),
+        ("GET", "/api/v2/i18n", t("routes.get.api.v2.i18n")),
+        ("GET", "/api/v2/antigravity", t("routes.get.api.v2.antigravity")),
+        ("GET", "/api/v2/antigravity/models", t("routes.get.api.v2.antigravity.models")),
+        ("GET", "/api/v2/antigravity/conversations", t("routes.get.api.v2.antigravity.conversations")),
+        ("GET", "/api/v2/antigravity/search", t("routes.get.api.v2.antigravity.search")),
+        ("GET", "/api/v2/antigravity/conversation", t("routes.get.api.v2.antigravity.conversation")),
+        ("GET", "/api/v2/antigravity/tasks", t("routes.get.api.v2.antigravity.tasks")),
+        ("POST", "/api/v2/antigravity/enqueue", t("routes.post.api.v2.antigravity.enqueue")),
+        ("POST", "/api/v2/antigravity/reparar-proyectos", t("routes.post.api.v2.antigravity.reparar.proyectos")),
+        ("GET", "/api/v2/antigravity/hook", t("routes.get.api.v2.antigravity.hook")),
+        ("POST", "/api/v2/antigravity/hook", t("routes.post.api.v2.antigravity.hook")),
+        ("GET", "/api/v2/antigravity/mitm", t("routes.get.api.v2.antigravity.mitm")),
+        ("POST", "/api/v2/antigravity/mitm", t("routes.post.api.v2.antigravity.mitm")),
+        ("GET", "/api/v2/logs", t("routes.get.api.v2.logs")),
+        ("GET", "/api/v2/logs/descargar", t("routes.get.api.v2.logs.descargar")),
+        ("GET", "/api/v2/config", t("routes.get.api.v2.config")),
+        ("POST", "/api/v2/config", t("routes.post.api.v2.config")),
+        ("GET", "/api/v2/tools", t("routes.get.api.v2.tools")),
+        ("GET", "/api/v2/nodes/detalle", t("routes.get.api.v2.nodes.detalle")),
+        ("GET", "/api/v2/system", t("routes.get.api.v2.system")),
+        ("GET", "/api/v2/quota", t("routes.get.api.v2.quota")),
+        ("GET", "/api/v2/instrumentacion", t("routes.get.api.v2.instrumentacion")),
+        ("POST", "/api/v2/instrumentacion", t("routes.post.api.v2.instrumentacion")),
+        // MEASURED (2026-12-01): the live event stream (SSE).  The daemon
+        // pushes the instrumentation state and the log; the UI stops asking
+        // every 5-30 s (and stops lying about what is applied).
+        ("GET", "/api/v2/eventos", t("routes.get.api.v2.eventos")),
+        ("GET", "/api/v2/stack", t("routes.get.api.v2.stack")),
+        ("POST", "/api/v2/stack", t("routes.post.api.v2.stack")),
+        ("GET", "/api/v2/diagnostico", t("routes.get.api.v2.diagnostico")),
+        ("POST", "/api/v2/diagnostico", t("routes.post.api.v2.diagnostico")),
+        ("GET", "/api/v2/backups", t("routes.get.api.v2.backups")),
+        ("GET", "/api/v2/inventario", t("routes.get.api.v2.inventario")),
+        ("GET", "/api/v2/devlog", t("routes.get.api.v2.devlog")),
     ]
 }
 
-/// Documentación de la API v2 en JSON (la consume el panel "Sistema" de la UI).
+/// JSON documentation of the v2 API (the UI's "System" panel consumes it).
 pub fn routes_doc() -> Value {
     let mut items = vec![];
+    let descripciones = route_descriptions();
     for (method, path) in api_v2_routes() {
-        let desc = route_descriptions()
-            .into_iter()
-            .find(|(_, p, _)| *p == path)
-            .map(|(_, _, d)| d)
+        // MEASURED (2026-12-01): the lookup used to match ONLY by path, so the
+        // 9 routes that have a GET and a POST documented the POST with the
+        // GET's text.  Now it matches by (method, path).
+        let desc = descripciones
+            .iter()
+            .find(|(m, p, _)| *m == method && *p == path)
+            .map(|(_, _, d)| *d)
             .unwrap_or("");
         items.push(json!({ "method": method, "path": path, "description": desc }));
     }
@@ -227,27 +268,27 @@ pub fn routes_doc() -> Value {
         "auth": {
             "api_key_header": "X-API-Key",
             "session_token_header": "X-Seere-Auth-Token",
-            "policy": "todo /api/* exige API key fuera de loopback; las operaciones que modifican estado exigen además token de sesión",
-            "exchange": "POST /api/session/exchange con {\"api_key\":\"...\"} devuelve el token de sesión",
-            "bootstrap": "la UI pide la API key al usuario si la primera llamada devuelve 401 y la guarda en localStorage",
+            "policy": "every /api/* requires an API key outside loopback; state-changing operations also require a session token",
+            "exchange": "POST /api/session/exchange with {\"api_key\":\"...\"} returns the session token",
+            "bootstrap": "the UI asks the user for the API key if the first call returns 401 and stores it in localStorage",
         },
         "compatibility": {
             "v1_kept": true,
-            "note": "las rutas v1 siguen vivas: la v2 es aditiva y la v1 no se rompe",
+            "note": "the v1 routes stay alive: v2 is additive and v1 does not break",
         },
     })
 }
 
-/// Fuente del servidor del cockpit: de ahi salen las rutas v1.
+/// Source of the cockpit server: the v1 routes come out of it.
 ///
-/// Se embebe para poder listar las rutas **en vivo** sin mantener una
-/// segunda tabla a mano (que es como se desincroniza todo).
+/// It is embedded so that the routes can be listed **live** without keeping a
+/// second table by hand (which is how everything gets out of sync).
 const SOURCE_COCKPIT: &str = include_str!("cockpit_server.rs");
 
-/// Rutas `/api/...` que la UI pide con `fetch("…")`.
+/// `/api/...` routes that the UI asks for with `fetch("…")`.
 ///
-/// Se ignora el query string: `fetch("/api/v2/share/get?path=…")` llama a
-/// la ruta `/api/v2/share/get` con parámetros.
+/// The query string is ignored: `fetch("/api/v2/share/get?path=…")` calls the
+/// `/api/v2/share/get` route with parameters.
 pub fn fetch_paths(html: &str) -> Vec<String> {
     let mut out = vec![];
     let needle = "fetch(";
@@ -270,8 +311,8 @@ pub fn fetch_paths(html: &str) -> Vec<String> {
     out
 }
 
-/// HTML de la UI v2 **tal y como se sirve ahora** (disco si existe, si no el
-/// embebido) y de dónde sale.
+/// HTML of the v2 UI **as it is served right now** (from disk if it exists,
+/// the embedded one otherwise) and where it comes from.
 pub fn ui_html_servido() -> (String, &'static str) {
     if let Some(p) = crate::cockpit_server::resolve_template_v2() {
         if let Ok(s) = std::fs::read_to_string(&p) {
@@ -284,11 +325,11 @@ pub fn ui_html_servido() -> (String, &'static str) {
     )
 }
 
-/// Rutas v1 extraídas del propio fuente del servidor.
+/// v1 routes extracted from the server's own source.
 ///
-/// El método se infiere del brazo del `match` (la ventana de texto que va
-/// desde la ruta hasta la siguiente ruta).  Es una heurística declarada,
-/// no una verdad: por eso el endpoint la llama `metodo_inferido`.
+/// The method is inferred from the `match` arm (the text window that goes
+/// from the route to the next route).  It is a declared heuristic, not a
+/// truth: that is why the endpoint calls it `metodo_inferido`.
 pub fn v1_routes_desde_fuente(src: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = vec![];
     let mut resto = src;
@@ -320,12 +361,12 @@ pub fn v1_routes_desde_fuente(src: &str) -> Vec<(String, String)> {
     out
 }
 
-/// Inventario VIVO de la API y de su consumo por la UI.
+/// LIVE inventory of the API and of its consumption by the UI.
 ///
-/// MEDIDO (2026-11-23, queja del usuario): el inventario documentaba las
-/// rutas, pero no decía **quién las usa**.  Aquí se mide contra el HTML
-/// que el daemon está sirviendo de verdad: las rutas de la v2 salen de la
-/// tabla autoritativa y las de la v1 del propio fuente del servidor.
+/// MEASURED (2026-11-23, complaint from the user): the inventory documented
+/// the routes, but it did not say **who uses them**.  Here it is measured
+/// against the HTML the daemon is really serving: the v2 routes come from the
+/// authoritative table and the v1 ones from the server's own source.
 pub fn inventario_api() -> Value {
     let (html, origen) = ui_html_servido();
     let pedidas = fetch_paths(&html);
@@ -377,24 +418,24 @@ pub fn inventario_api() -> Value {
             "origen": origen,
             "bytes": html.len(),
             "rutas_pedidas": pedidas.len(),
-            "nota": "origen = disk (plantilla desplegada) | embedded (dentro del binario)",
+            "nota": "origin = disk (deployed template) | embedded (inside the binary)",
         },
         "v2": { "total": v2.len(), "usadas_por_ui": v2_usadas, "rutas": v2 },
         "v1": {
             "total": v1.len(),
             "usadas_por_ui": v1_usadas,
             "huerfanas": huerfanas.len(),
-            "nota": "rutas v1 que la UI NO pide con fetch(): su contenido puede estar visible bajo otra URL (/api/v2/…); el metodo se infiere del brazo del match (heuristica declarada)",
+            "nota": "v1 routes the UI does NOT call with fetch(): their content may be visible under another URL (/api/v2/…); the method is inferred from the match arm (declared heuristic)",
             "rutas": v1,
         },
     })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Utilidades
+// Utilities
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Epoch actual en segundos.
+/// Current epoch in seconds.
 pub fn now_epoch() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -402,7 +443,7 @@ pub fn now_epoch() -> i64 {
         .unwrap_or(0)
 }
 
-/// Fecha/hora actual en ISO-8601 UTC (`2026-11-19T22:00:00Z`).
+/// Current date/time in ISO-8601 UTC (`2026-11-19T22:00:00Z`).
 pub fn now_iso() -> String {
     let secs = now_epoch();
     let days = secs.div_euclid(86_400);
@@ -419,7 +460,7 @@ pub fn now_iso() -> String {
     )
 }
 
-/// Días desde epoch → fecha civil (algoritmo de Hinnant).
+/// Days since epoch → civil date (Hinnant's algorithm).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -434,17 +475,17 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (y, m, d)
 }
 
-/// Directorio de estado del cockpit (respeta `MEGADAEMON_STATE_DIR`).
+/// State directory of the cockpit (honors `MEGADAEMON_STATE_DIR`).
 pub fn cockpit_state_dir() -> String {
     crate::cockpit_server::state_dir()
 }
 
-/// Directorio de estado del bus de coordinación (el que usa `mesh`).
+/// State directory of the coordination bus (the one `mesh` uses).
 pub fn bus_state_dir() -> String {
     crate::mesh::default_state_dir()
 }
 
-/// Raíz del vault de ficheros compartidos.
+/// Root of the shared files vault.
 pub fn share_root() -> PathBuf {
     if let Ok(d) = std::env::var("MEGADAEMON_SHARE_DIR") {
         let d = d.trim();
@@ -455,7 +496,7 @@ pub fn share_root() -> PathBuf {
     Path::new(&cockpit_state_dir()).join("share")
 }
 
-/// Fichero de estado del motor de delegación.
+/// State file of the delegation engine.
 fn delegate_state_path() -> PathBuf {
     if let Ok(d) = std::env::var("MEGADAEMON_DELEGATE_STATE") {
         let d = d.trim();
@@ -466,22 +507,22 @@ fn delegate_state_path() -> PathBuf {
     Path::new(&cockpit_state_dir()).join("delegate_state.json")
 }
 
-/// SHA-256 en hexadecimal (reutiliza el módulo de la bóveda).
+/// SHA-256 in hexadecimal (reuses the vault module).
 pub fn sha256_hex(data: &[u8]) -> String {
     crate::backup_vault::sha256_hex(data)
 }
 
-/// Base64 estándar (reutiliza el módulo de firma).
+/// Standard base64 (reuses the signing module).
 pub fn base64_encode(data: &[u8]) -> String {
     crate::signing::base64_encode(data)
 }
 
-/// Base64 estándar o URL-safe → bytes (reutiliza el módulo de firma).
+/// Standard or URL-safe base64 → bytes (reuses the signing module).
 pub fn base64_decode(text: &str) -> Result<Vec<u8>, String> {
     crate::signing::base64_decode(text)
 }
 
-/// Divide un path con query string.
+/// Splits a path that carries a query string.
 fn split_query(path: &str) -> (&str, &str) {
     match path.split_once('?') {
         Some((p, q)) => (p, q),
@@ -489,7 +530,7 @@ fn split_query(path: &str) -> (&str, &str) {
     }
 }
 
-/// Valor de un parámetro de query string.
+/// Value of a query string parameter.
 fn query_get(query: &str, key: &str) -> Option<String> {
     for pair in query.split('&') {
         if pair.is_empty() {
@@ -506,7 +547,7 @@ fn query_get(query: &str, key: &str) -> Option<String> {
     None
 }
 
-/// Decodifica `%XX` y `+` de un valor de query string.
+/// Decodes `%XX` and `+` of a query string value.
 fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -539,43 +580,43 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Normaliza una ruta relativa de fichero compartido.
+/// Normalizes a relative path of a shared file.
 ///
-/// Rechaza rutas absolutas y `..`: el vault es una caja fuerte, no un
-/// explorador de disco.
+/// It rejects absolute paths and `..`: the vault is a safe, not a disk
+/// browser.
 fn normalize_rel(rel: &str) -> Result<String, String> {
     let rel = rel.trim().trim_start_matches("./");
     if rel.is_empty() {
-        return Err("ruta vacía".into());
+        return Err("empty path".into());
     }
     if rel.starts_with('/') {
-        return Err("la ruta debe ser relativa".into());
+        return Err("the path must be relative".into());
     }
     if rel.contains('\0') {
-        return Err("la ruta contiene un NUL".into());
+        return Err("the path contains a NUL".into());
     }
     let mut parts: Vec<&str> = Vec::new();
     for part in rel.split('/') {
         match part {
             "" | "." => continue,
             ".." => {
-                return Err("la ruta no puede salir del vault (..)".into());
+                return Err("the path cannot escape the vault (..)".into());
             }
             p => {
                 if p.len() > 128 {
-                    return Err("segmento de ruta demasiado largo".into());
+                    return Err("path segment too long".into());
                 }
                 parts.push(p)
             }
         }
     }
     if parts.is_empty() {
-        return Err("ruta vacía".into());
+        return Err("empty path".into());
     }
     Ok(parts.join("/"))
 }
 
-/// Escribe un fichero de forma atómica (tmp + rename).
+/// Writes a file atomically (tmp + rename).
 fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("mkdir {:?}: {}", parent, e))?;
@@ -586,18 +627,15 @@ fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// Uptime del proceso en segundos (leído de `/proc/self/stat`).
+/// Uptime of the process in seconds (read from `/proc/self/stat`).
 fn process_uptime_secs() -> Option<u64> {
     let stat = fs::read_to_string("/proc/self/stat").ok()?;
-    // El nombre del proceso puede contener espacios: se corta por ") ".
+    // The process name may contain spaces: it is cut at ") ".
     let rest = stat.rsplit_once(") ")?.1;
     let fields: Vec<&str> = rest.split_whitespace().collect();
-    // Tras ")" el primer campo es `state` (campo 3); starttime es el 22 → 19.
+    // After ")" the first field is `state` (field 3); starttime is the 22nd => 19th.
     let starttime: f64 = fields.get(19)?.parse().ok()?;
-    let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
-    if hz <= 0.0 {
-        return None;
-    }
+    let hz = crate::sys::ticks_por_segundo().ok()?;
     let system_up: f64 = fs::read_to_string("/proc/uptime")
         .ok()?
         .split_whitespace()
@@ -611,7 +649,7 @@ fn process_uptime_secs() -> Option<u64> {
     Some(uptime as u64)
 }
 
-/// Muestreo de CPU desde `/proc/stat`: (total, idle).
+/// CPU sample from `/proc/stat`: (total, idle).
 fn cpu_sample() -> Option<(u64, u64)> {
     let stat = fs::read_to_string("/proc/stat").ok()?;
     let line = stat.lines().next()?;
@@ -628,7 +666,7 @@ fn cpu_sample() -> Option<(u64, u64)> {
     Some((total, idle))
 }
 
-/// Porcentaje de CPU en uso (muestra de 120 ms).
+/// Percentage of CPU in use (120 ms sample).
 fn cpu_usage_pct() -> Option<f64> {
     let first = cpu_sample()?;
     std::thread::sleep(Duration::from_millis(120));
@@ -641,7 +679,7 @@ fn cpu_usage_pct() -> Option<f64> {
     Some(((dt - di) as f64 * 100.0 / dt as f64 * 10.0).round() / 10.0)
 }
 
-/// Memoria del sistema desde `/proc/meminfo`.
+/// System memory from `/proc/meminfo`.
 fn mem_info() -> Value {
     let mut total_kb: Option<u64> = None;
     let mut avail_kb: Option<u64> = None;
@@ -663,12 +701,12 @@ fn mem_info() -> Value {
         }),
         _ => json!({
             "total_kb": null, "available_kb": null, "used_kb": null, "used_pct": null,
-            "reason": "no se pudo leer /proc/meminfo",
+            "reason": "could not read /proc/meminfo",
         }),
     }
 }
 
-/// Promedios de carga del sistema.
+/// System load averages.
 fn loadavg() -> Option<Value> {
     let la = fs::read_to_string("/proc/loadavg").ok()?;
     let mut it = la.split_whitespace();
@@ -679,10 +717,11 @@ fn loadavg() -> Option<Value> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Bus de coordinación: estado real (nada de nodos inventados)
+// Coordination bus: real state (no invented nodes)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Estado del bus: ¿está desplegado?  ¿hay tablón?  ¿es maestra esta instancia?
+/// State of the bus: is it deployed?  Is there a board?  Is this instance the
+/// master?
 fn bus_status() -> Value {
     let dir = bus_state_dir();
     let board = crate::mesh::board_path(&dir);
@@ -698,19 +737,20 @@ fn bus_status() -> Value {
         "instance_registered": instance_exists,
         "master": master,
         "reason": if board_exists {
-            "tablón de coordinación presente".to_string()
+            "coordination board present".to_string()
         } else if instance_exists {
-            "hay identidad de instancia pero falta el tablón: el bus aún no se ha desplegado en esta máquina".to_string()
+            "there is an instance identity but the board is missing: the bus has not been deployed on this machine yet".to_string()
         } else {
             format!(
-                "tablero no desplegado: no existe {} (arranca el daemon con el mismo MEGADAEMON_STATE_DIR en las instancias que quieras conectar)",
+                "board not deployed: {} does not exist (start MegaDaemon with the same MEGADAEMON_STATE_DIR on the instances you want to connect)",
                 board.to_string_lossy()
             )
         },
     })
 }
 
-/// Lee el tablón del bus sin crearlo (para no "desplegar" el bus al mirarlo).
+/// Reads the board of the bus without creating it (so that looking at it does
+/// not "deploy" the bus).
 fn mesh_snapshot() -> Option<Value> {
     let dir = bus_state_dir();
     let board = crate::mesh::board_path(&dir);
@@ -723,7 +763,7 @@ fn mesh_snapshot() -> Option<Value> {
     }
 }
 
-/// Lee el tablero SQLite de coordinación (si existe).
+/// Reads the SQLite coordination board (if it exists).
 fn coordination_snapshot() -> Option<Value> {
     let path = Path::new(&coord_board_dir()).join("board.sqlite");
     if !path.exists() {
@@ -739,14 +779,14 @@ fn coordination_snapshot() -> Option<Value> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1) Resumen (dashboard)
+// 1) Summary (dashboard)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Estado completo del daemon en un único objeto (una llamada, una vista).
+/// Full state of the daemon in a single object (one call, one view).
 ///
-/// Campos: `daemon`, `system`, `power`, `npu`, `alerts`, `queue`, `bus`,
-/// `capabilities`, `llm` y `share`.  Ningún campo es inventado: si algo no
-/// está disponible, viene `null` con una `reason` legible.
+/// Fields: `daemon`, `system`, `power`, `npu`, `alerts`, `queue`, `bus`,
+/// `capabilities`, `llm` and `share`.  No field is invented: if something is
+/// not available, it comes as `null` with a readable `reason`.
 pub fn dashboard() -> Value {
     let bus = bus_status();
     let board = mesh_snapshot();
@@ -857,7 +897,7 @@ pub fn dashboard() -> Value {
     })
 }
 
-/// Duración legible (`3d 04h 12m`).
+/// Human readable duration (`3d 04h 12m`).
 fn human_duration(secs: Option<u64>) -> String {
     let Some(s) = secs else {
         return "desconocido".to_string();
@@ -876,13 +916,13 @@ fn human_duration(secs: Option<u64>) -> String {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2) Nodos (bus de coordinación)
+// 2) Nodes (coordination bus)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Instancias del bus + estado del bus + tareas + claims + eventos.
+/// Instances of the bus + state of the bus + tasks + claims + events.
 ///
-/// Si el bus no está desplegado devuelve `nodes: []` y una `reason` que
-/// explica qué falta: **nunca** inventa nodos.
+/// If the bus is not deployed it returns `nodes: []` and a `reason` that
+/// explains what is missing: it **never** invents nodes.
 pub fn nodes() -> Value {
     let bus = bus_status();
     let board = mesh_snapshot();
@@ -902,7 +942,7 @@ pub fn nodes() -> Value {
                 "bus": bus,
                 "nodes": [],
                 "error": b.get("error").cloned().unwrap_or(Value::Null),
-                "hint": "el tablón existe pero no se pudo leer; revisa permisos y formato",
+                "hint": "the board exists but could not be read; check the permissions and the format",
             });
         }
         if let Some(me) = b.get("me") {
@@ -937,7 +977,8 @@ pub fn nodes() -> Value {
         }
     }
 
-    // Instancias del tablero SQLite (rol, capacidades, latido) — si existe.
+    // Instances of the SQLite board (role, capabilities, heartbeat) — if it
+    // exists.
     let mut board_instances: Vec<Value> = vec![];
     if let Some(c) = &coord {
         if let Some(i) = c.get("instances").and_then(|v| v.as_array()) {
@@ -987,19 +1028,18 @@ pub fn nodes() -> Value {
         "stats": stats,
         "notes": notes,
         "actions": [
-            {"id": "assign", "label": "Asignar tarea", "method": "POST", "path": "/api/v2/nodes/assign"},
-            {"id": "message", "label": "Enviar mensaje/datos", "method": "POST", "path": "/api/v2/nodes/message"},
-            {"id": "migrate", "label": "Pedir migración", "method": "POST", "path": "/api/v2/nodes/migrate"},
+            {"id": "assign", "label": "Assign task", "method": "POST", "path": "/api/v2/nodes/assign"},
+            {"id": "message", "label": "Send message/data", "method": "POST", "path": "/api/v2/nodes/message"},
+            {"id": "migrate", "label": "Request migration", "method": "POST", "path": "/api/v2/nodes/migrate"},
         ],
     })
 }
 
-/// Registro de pares interconectados (`<state>/peers.json` o `MEGADAEMON_PEERS`).
+/// Registry of interconnected peers (`<state>/peers.json` or `MEGADAEMON_PEERS`).
 ///
-/// Mismo formato que el módulo `peers` del daemon:
-/// `{id, url, api_key_alias, capabilities, last_seen}`.  Las claves **no**
-/// están aquí (sólo el alias) ⇒ la respuesta de la v2 no puede filtrar
-/// credenciales.
+/// Same format as the daemon's `peers` module:
+/// `{id, url, api_key_alias, capabilities, last_seen}`.  The keys are **not**
+/// here (only the alias) ⇒ the v2 response cannot leak credentials.
 fn peer_registry() -> Vec<Value> {
     let mut out: Vec<Value> = vec![];
     let mut raw = String::new();
@@ -1037,7 +1077,7 @@ fn peer_registry() -> Vec<Value> {
     };
     for pr in arr {
         if let Some(o) = pr.as_object() {
-            // Sólo campos conocidos: si el fichero trajera una clave, no se copia.
+            // Only known fields: if the file carried a key, it is not copied.
             out.push(json!({
                 "id": o.get("id").cloned().unwrap_or(Value::Null),
                 "url": o.get("url").cloned().unwrap_or(Value::Null),
@@ -1050,15 +1090,15 @@ fn peer_registry() -> Vec<Value> {
     out
 }
 
-/// Asigna una tarea a un nodo.
+/// Assigns a task to a node.
 ///
-/// Publica la tarea en el tablón del bus (para que la otra instancia la
-/// reclame) y, si el tablero SQLite está desplegado, la encola allí con el
-/// propietario como pista.  Si el bus no está desplegado lo dice.
+/// It publishes the task on the board of the bus (so that the other instance
+/// claims it) and, if the SQLite board is deployed, it queues it there with
+/// the owner as a hint.  If the bus is not deployed, it says so.
 pub fn node_assign(node_id: &str, kind: &str, payload: &Value, capability: &str) -> Value {
     let node_id = node_id.trim();
     if node_id.is_empty() {
-        return json!({ "ok": false, "error": "missing_node", "hint": "indica el nodo destino" });
+        return json!({ "ok": false, "error": "missing_node", "hint": "indicate the target node" });
     }
     let kind = if kind.trim().is_empty() {
         "generic".to_string()
@@ -1072,7 +1112,7 @@ pub fn node_assign(node_id: &str, kind: &str, payload: &Value, capability: &str)
             "ok": false,
             "error": "bus_not_deployed",
             "reason": bus_status()["reason"].clone(),
-            "hint": "despliega el bus (tablón compartido) antes de repartir trabajo",
+            "hint": "deploy the bus (shared board) before distributing work",
         });
     }
     let mut mesh = match crate::mesh::Mesh::open(&dir) {
@@ -1098,8 +1138,8 @@ pub fn node_assign(node_id: &str, kind: &str, payload: &Value, capability: &str)
         return json!({ "ok": false, "error": "publish_failed", "detail": e });
     }
 
-    // Tablero SQLite (opcional): puede estar en otro `state_dir` que el del
-    // bus (el del daemon) ⇒ se resuelve por candidatas.
+    // SQLite board (optional): it may live in another `state_dir` than the
+    // one of the bus (the daemon's) ⇒ it is resolved through candidates.
     let mut board_task_id = Value::Null;
     let sqlite = Path::new(&coord_board_dir()).join("board.sqlite");
     if sqlite.exists() {
@@ -1122,15 +1162,15 @@ pub fn node_assign(node_id: &str, kind: &str, payload: &Value, capability: &str)
         "kind": kind,
         "capability": capability,
         "state": "published",
-        "note": "publicada en el tablón; la otra instancia debe reclamarla (lease)",
+        "note": "published on the board; the other instance must claim it (lease)",
     })
 }
 
-/// Envía un mensaje (y opcionalmente datos) a un nodo.
+/// Sends a message (and optionally data) to a node.
 ///
-/// El mensaje se escribe en el buzón del bus (`<bus>/inbox/<node>.ndjson`) y
-/// se publica una tarea con capacidad `message` para que el peer lo vea en su
-/// próxima lectura del tablón.
+/// The message is written in the inbox of the bus (`<bus>/inbox/<node>.ndjson`)
+/// and a task with the `message` capability is published so that the peer sees
+/// it on its next read of the board.
 pub fn node_message(node_id: &str, message: &str, data_b64: &str) -> Value {
     let node_id = node_id.trim();
     if node_id.is_empty() {
@@ -1159,7 +1199,7 @@ pub fn node_message(node_id: &str, message: &str, data_b64: &str) -> Value {
         "ts": now_iso(),
         "from": crate::mesh::instance_id(),
         "to": node_id,
-        // AUDIT-VOICE-03b (P0): el buzon del peer se escribia EN CLARO.
+        // AUDIT-VOICE-03b (P0): the peer's inbox was written IN PLAIN TEXT.
         "message": crate::voice_runtime::redact(message),
         "data_b64": data_b64,
     });
@@ -1177,7 +1217,7 @@ pub fn node_message(node_id: &str, message: &str, data_b64: &str) -> Value {
         crate::backup_vault::sha256_hex(line.as_bytes())[..8].to_string()
     );
     let mut task =
-        crate::mesh::MeshTask::new(&task_id, &format!("mensaje para {}", node_id), "message");
+        crate::mesh::MeshTask::new(&task_id, &format!("message for {}", node_id), "message");
     task.payload = record.clone();
     if let Err(e) = mesh.publish(&task) {
         return json!({ "ok": false, "error": "publish_failed", "detail": e });
@@ -1189,13 +1229,13 @@ pub fn node_message(node_id: &str, message: &str, data_b64: &str) -> Value {
         "node": node_id,
         "inbox": file.to_string_lossy(),
         "bytes": line.len(),
-        "note": "mensaje depositado en el buzón del bus y publicado en el tablón",
+        "note": "message dropped in the bus mailbox and published on the board",
     })
 }
 
-/// Plan de migración de versión de las instancias del bus.
+/// Version migration plan of the instances of the bus.
 ///
-/// El primary migra el último: el coordinador no puede quedarse caído.
+/// The primary migrates last: the coordinator cannot be left down.
 pub fn node_migrate(target_version: &str) -> Value {
     let target = if target_version.trim().is_empty() {
         env!("CARGO_PKG_VERSION").to_string()
@@ -1230,13 +1270,12 @@ pub fn node_migrate(target_version: &str) -> Value {
     }
     if out["sqlite_plan"] == Value::Null && out["mesh_plan"] == Value::Null {
         out["reason"] = bus_status()["reason"].clone();
-        out["note"] =
-            json!("no hay instancias registradas: despliega el bus para calcular el plan");
+        out["note"] = json!("instances are not registered yet: deploy the bus to compute the plan");
     }
     out
 }
 
-/// Nombre de fichero seguro a partir de un id de nodo.
+/// Safe file name built from a node id.
 fn sanitize_name(id: &str) -> String {
     id.chars()
         .map(|c| {
@@ -1250,17 +1289,17 @@ fn sanitize_name(id: &str) -> String {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 3) Tablero de tareas
+// 3) Task board
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Tablero de tareas: cola local (`task_scheduler`) + cola del tablero de
-/// coordinación + estadísticas + tipos de tarea conocidos.
+/// Task board: local queue (`task_scheduler`) + coordination board queue +
+/// statistics + known task kinds.
 pub fn task_board() -> Value {
     let queue = crate::task_scheduler::list_json();
     let stats = crate::task_scheduler::stats();
     let coord = coordination_snapshot();
     let mut board_tasks: Vec<Value> = vec![];
-    let mut board_status = json!({ "deployed": false, "reason": "tablero SQLite no desplegado" });
+    let mut board_status = json!({ "deployed": false, "reason": "SQLite board not deployed" });
     let mut board_instances: Vec<Value> = vec![];
     if let Some(c) = &coord {
         board_status = json!({
@@ -1289,56 +1328,56 @@ pub fn task_board() -> Value {
         "my_role": local_role(),
         "journal": crate::task_scheduler::journal_json(50),
         "actions": [
-            {"id": "submit", "label": "Encolar", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "submit"}},
-            {"id": "run", "label": "Ejecutar lote", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "run"}},
-            {"id": "cancel", "label": "Cancelar", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "cancel"}},
-            {"id": "retry", "label": "Reintentar", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "retry"}},
-            {"id": "export", "label": "Exportar", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "export"}},
-            {"id": "import", "label": "Importar", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "import"}},
+            {"id": "submit", "label": "Enqueue", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "submit"}},
+            {"id": "run", "label": "Run batch", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "run"}},
+            {"id": "cancel", "label": "Cancel", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "cancel"}},
+            {"id": "retry", "label": "Retry", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "retry"}},
+            {"id": "export", "label": "Export", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "export"}},
+            {"id": "import", "label": "Import", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "import"}},
         ],
-        "note": "submit/run/cancel/retry/export usan el dispatcher genérico /api/tool/task_queue",
+        "note": "submit/run/cancel/retry/export use the generic /api/tool/task_queue dispatcher",
     })
 }
 
-/// Exporta la cola de tareas para repartirla entre instancias.
+/// Exports the task queue to share it among instances.
 ///
-/// El formato es el que produce `task_scheduler::export_tasks`: las tareas
-/// viajan con su id, de modo que importar en otra instancia es idempotente.
+/// The format is the one `task_scheduler::export_tasks` produces: the tasks
+/// travel with their id, so importing into another instance is idempotent.
 pub fn task_export(node: &str) -> Value {
     let v = crate::task_scheduler::export_tasks(node);
     json!({
         "ok": v.get("ok").cloned().unwrap_or(json!(true)),
         "node": node,
         "export": v,
-        "note": "importa este JSON con POST /api/v2/tasks/import (las tareas ya conocidas no se duplican)",
+        "note": "import this JSON with POST /api/v2/tasks/import (already known tasks are not duplicated)",
     })
 }
 
-/// Importa una cola exportada por otra instancia.
+/// Imports a queue exported by another instance.
 pub fn task_import(payload: &Value) -> Value {
     let src = payload
         .get("export")
         .cloned()
         .unwrap_or_else(|| payload.clone());
-    // `import_tasks` devuelve el número de tareas importadas (usize), no un
-    // Result: el tablero es idempotente y lo que ya existía se ignora.
+    // `import_tasks` returns the number of imported tasks (usize), not a
+    // Result: the board is idempotent and what already existed is ignored.
     let n = crate::task_scheduler::import_tasks(&src);
     json!({
         "ok": true,
         "imported": n,
-        "note": "tareas importadas (las que ya existían se ignoran)",
+        "note": "tasks imported (the ones that already existed are ignored)",
     })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4) Catálogo de LLM
+// 4) LLM catalog
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Catálogo real de proveedores y modelos + el que está activo + consumo.
+/// Real catalog of providers and models + the active one + consumption.
 ///
-/// `providers` viene del vault real (`providers.json`), `catalog` del catálogo
-/// del daemon (`provider_catalog`) y `pricing` de la tabla de precios con su
-/// procedencia (`delegate::pricing_ledger`).
+/// `providers` comes from the real vault (`providers.json`), `catalog` from the
+/// daemon's catalog (`provider_catalog`) and `pricing` from the price table
+/// with its provenance (`delegate::pricing_ledger`).
 pub fn llm_catalog() -> Value {
     let vault = crate::providers::list_providers_redacted();
     let catalog: Vec<Value> = crate::provider_catalog::catalog_v13_1()
@@ -1381,33 +1420,33 @@ pub fn llm_catalog() -> Value {
         "routing": agent["llm_route"].clone(),
         "pricing": ledger,
         "consumption": consumption,
-        "note": "ping de proveedor: POST /api/providers/test con {\"id\":\"...\"} (verificado contra el vault real)",
+        "note": "provider ping: POST /api/providers/test with {\"id\":\"...\"} (verified against the real vault)",
     })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 5) Delegación a cuentas gratuitas
+// 5) Delegation to free accounts
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Estado persistido del motor de delegación (cuentas + cola + intentos).
+/// Persisted state of the delegation engine (accounts + queue + attempts).
 fn load_delegate_state() -> Option<Value> {
     let path = delegate_state_path();
     let raw = fs::read_to_string(&path).ok()?;
     serde_json::from_str::<Value>(&raw).ok()
 }
 
-/// Guarda el estado del motor de delegación.
+/// Saves the state of the delegation engine.
 fn save_delegate_state(state: &Value) -> Result<(), String> {
     let path = delegate_state_path();
     let body = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
     write_atomic(&path, body.as_bytes())
 }
 
-/// Reconstruye el motor de delegación desde el estado persistido.
+/// Rebuilds the delegation engine from the persisted state.
 ///
-/// Los intentos se reproducen con `record_attempt` para que el aprendizaje
-/// (EWMA de calidad, tokens, coste, cuota) sea el mismo que en vivo.  La
-/// cuota se compensa para no descontarla dos veces.
+/// The attempts are replayed with `record_attempt` so that the learning
+/// (EWMA of quality, tokens, cost, quota) is the same as live.  The quota is
+/// compensated so it is not discounted twice.
 fn build_delegate_engine(state: &Value) -> crate::delegate::DelegateEngine {
     let mut accounts: Vec<crate::delegate::ProviderAccount> = state
         .get("accounts")
@@ -1421,7 +1460,7 @@ fn build_delegate_engine(state: &Value) -> crate::delegate::DelegateEngine {
         })
         .unwrap_or_default();
 
-    // Intentos por cuenta (para compensar la cuota consumida).
+    // Attempts per account (to compensate the consumed quota).
     let mut consumed: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
     if let Some(tasks) = state.get("tasks").and_then(|v| v.as_array()) {
         for t in tasks {
@@ -1459,7 +1498,7 @@ fn build_delegate_engine(state: &Value) -> crate::delegate::DelegateEngine {
     engine
 }
 
-/// Serializa el motor de delegación a JSON persistible.
+/// Serializes the delegation engine into persistable JSON.
 fn delegate_state_from_engine(engine: &crate::delegate::DelegateEngine) -> Value {
     json!({
         "version": 1,
@@ -1469,16 +1508,16 @@ fn delegate_state_from_engine(engine: &crate::delegate::DelegateEngine) -> Value
     })
 }
 
-/// Vista de delegación: cuentas, cuota, presupuesto, score, plan y ajustes.
+/// Delegation view: accounts, quota, budget, score, plan and adjustments.
 pub fn delegation() -> Value {
-    // Las CUENTAS reales son las del vault de proveedores (el catálogo de
-    // fábrica: MiniMax, Google, SEERE local, ...), no las del motor de
-    // delegación: aquel es un planificador opcional y su fichero de estado
-    // no lo crea nadie.
+    // The real ACCOUNTS are the ones of the providers vault (the factory
+    // catalog: MiniMax, Google, SEERE local, ...), not the ones of the
+    // delegation engine: that one is an optional planner and nobody creates
+    // its state file.
     //
-    // MEDIDO (2026-11-23): la vista decía "Sin cuentas / No hay cuentas de
-    // proveedor cargadas en esta instancia" mientras el vault tenía el
-    // catálogo entero ⇒ la UI mentía por un fichero que no se creaba.
+    // MEASURED (2026-11-23): the view said "Sin cuentas / No hay cuentas de
+    // proveedor cargadas en esta instancia" while the vault held the whole
+    // catalog ⇒ the UI was lying because of a file that was never created.
     let vault = crate::providers::list_providers_redacted();
     let gasto = crate::providers::spend_report();
     let gasto_por_id: serde_json::Map<String, Value> = gasto
@@ -1533,7 +1572,7 @@ pub fn delegation() -> Value {
             "ok": true,
             "deployed": false,
             "reason": format!(
-                "no hay plan de delegación en {}: se muestran las cuentas reales del vault",
+                "a delegation plan is missing in {}: the real vault accounts are shown",
                 delegate_state_path().to_string_lossy()
             ),
             "accounts": cuentas_reales,
@@ -1543,7 +1582,7 @@ pub fn delegation() -> Value {
             "consumption": { "available": false },
             "gasto": gasto,
             "catalogo": vault.get("retired").cloned().unwrap_or(Value::Array(vec![])),
-            "hint": "las cuentas son las del vault de proveedores; el planificador de delegación es opcional (delegate_state.json)",
+            "hint": "the accounts are the ones from the provider vault; the delegation planner is optional (delegate_state.json)",
         });
     };
     let engine = build_delegate_engine(&state);
@@ -1594,15 +1633,15 @@ pub fn delegation() -> Value {
         },
         "pricing": crate::delegate::pricing_report(30),
         "actions": [
-            {"id": "apply", "label": "Aplicar ajustes", "method": "POST", "path": "/api/v2/delegation/apply"},
+            {"id": "apply", "label": "Apply adjustments", "method": "POST", "path": "/api/v2/delegation/apply"},
         ],
     })
 }
 
-/// Aplica los ajustes propuestos por el motor de delegación.
+/// Applies the adjustments proposed by the delegation engine.
 ///
-/// Todo o nada: si un ajuste no es válido no se aplica ninguno (lo decide
-/// `DelegateEngine::apply_adjustments`).  Luego persiste el estado.
+/// All or nothing: if one adjustment is not valid, none is applied (`DelegateEngine::apply_adjustments`
+/// decides it).  Then it persists the state.
 pub fn delegation_apply(adjustments: &Value) -> Value {
     let Some(state) = load_delegate_state() else {
         return json!({ "ok": false, "error": "not_deployed", "reason": delegation()["reason"].clone() });
@@ -1616,7 +1655,7 @@ pub fn delegation_apply(adjustments: &Value) -> Value {
             return json!({
                 "ok": false,
                 "error": "bad_payload",
-                "hint": "envía {\"adjustments\":[...]} con la lista de ajustes del motor",
+                "hint": "send {\"adjustments\":[...]} with the list of adjustments from the engine",
             })
         }
     };
@@ -1636,22 +1675,22 @@ pub fn delegation_apply(adjustments: &Value) -> Value {
         "applied": list.len(),
         "accounts": engine.accounts().len(),
         "state_path": delegate_state_path().to_string_lossy(),
-        "note": "los ajustes se aplicaron y se guardaron; el motor vuelve a calcular score y plan en la siguiente carga",
+        "note": "the adjustments were applied and saved; the engine recomputes score and plan on the next load",
     })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 6) Alertas
+// 6) Alerts
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Alertas activas + estado del canal de entrega (webhook).
+/// Active alerts + state of the delivery channel (webhook).
 pub fn alerts_view() -> Value {
     let list = crate::alerts::list(None, false, 100);
     let status = crate::alerts::status();
     let webhook = std::env::var("MEGADAEMON_ALERT_WEBHOOK").ok();
     let channel = match webhook {
         Some(url) if !url.trim().is_empty() => {
-            // No se filtra la URL completa: puede llevar credenciales.
+            // The full URL is not filtered out: it may carry credentials.
             let host = url
                 .split("//")
                 .nth(1)
@@ -1662,13 +1701,13 @@ pub fn alerts_view() -> Value {
                 "configured": true,
                 "kind": "webhook",
                 "host": host,
-                "note": "MEGADAEMON_ALERT_WEBHOOK está definido: las alertas se entregan también fuera del daemon",
+                "note": "MEGADAEMON_ALERT_WEBHOOK is set: the alerts are also delivered outside MegaDaemon",
             })
         }
         _ => json!({
             "configured": false,
             "kind": "none",
-            "note": "sin webhook configurado: las alertas sólo viven en el daemon (define MEGADAEMON_ALERT_WEBHOOK para entregarlas fuera)",
+            "note": "without a configured webhook: the alerts only live in MegaDaemon (define MEGADAEMON_ALERT_WEBHOOK to deliver them outside)",
         }),
     };
     json!({
@@ -1680,11 +1719,11 @@ pub fn alerts_view() -> Value {
         "status": status,
         "channel": channel,
         "actions": [
-            {"id": "check", "label": "Evaluar reglas", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "check"}},
-            {"id": "ack", "label": "Acusar", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "ack"}},
-            {"id": "prune", "label": "Limpiar acusadas", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "prune"}},
+            {"id": "check", "label": "Evaluate rules", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "check"}},
+            {"id": "ack", "label": "Acknowledge", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "ack"}},
+            {"id": "prune", "label": "Prune acknowledged", "method": "POST", "path": "/api/tool/alerts", "body": {"action": "prune"}},
         ],
-        "note": "listar/ack/check usan el dispatcher genérico /api/tool/alerts",
+        "note": "list/ack/check use the generic /api/tool/alerts dispatcher",
     })
 }
 
@@ -1692,12 +1731,11 @@ pub fn alerts_view() -> Value {
 // 7) RE / Apps
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Vista RE: inventario de APKs, estado de DEX, señales anti-root,
-/// exportación y vault de firma.
+/// RE view: APK inventory, DEX state, anti-root signals, export and signing
+/// vault.
 ///
-/// El inventario de APKs requiere `pm` (root): si no está disponible, el
-/// campo viene con `available: false` y la razón real, no una lista vacía
-/// fingida.
+/// The APK inventory requires `pm` (root): if it is not available, the field
+/// comes with `available: false` and the real reason, not a fake empty list.
 pub fn re_apps() -> Value {
     let inventory = crate::apk_inventory::inventory(60);
     let pkgs = inventory["packages"]
@@ -1706,7 +1744,7 @@ pub fn re_apps() -> Value {
         .unwrap_or_default();
     let apps_available = inventory["ok"] == json!(true) && !pkgs.is_empty();
 
-    // Material de firma presente en la instancia (lo que hay de verdad).
+    // Signing material present in the instance (what is really there).
     let mut signature_files: Vec<Value> = vec![];
     for dir in [
         Path::new(&cockpit_state_dir()).join("keys"),
@@ -1738,18 +1776,18 @@ pub fn re_apps() -> Value {
             "reason": if apps_available {
                 Value::Null
             } else {
-                json!("no se pudo leer el inventario de paquetes (hace falta pm con root en el dispositivo)")
+                json!("could not read the package inventory (pm with root on the device is required)")
             },
             "duration_ms": inventory["duration_ms"].clone(),
         },
         "dex": {
             "available": true,
-            "entry_point": "POST /api/tool/apk_inventory con {\"action\":\"analyze\",\"path\":\"...\"}",
-            "note": "la decompilación DEX y las señales anti-root se lanzan por APK, no de forma masiva",
+            "entry_point": "POST /api/tool/apk_inventory with {\"action\":\"analyze\",\"path\":\"...\"}",
+            "note": "the DEX decompilation and the anti-root signals are launched per APK, not in bulk",
         },
         "root_hide": {
             "profile_targets": crate::root_stealth::TARGETS,
-            "note": "el estado real del perfil de ocultación se lee con POST /api/tool/root_stealth {\"action\":\"status\"}",
+            "note": "the real state of the stealth profile is read with POST /api/tool/root_stealth {\"action\":\"status\"}",
         },
         "export": {
             "task_export": "POST /api/tool/task_queue {\"action\":\"export\"}",
@@ -1760,21 +1798,21 @@ pub fn re_apps() -> Value {
             "files": signature_files,
             "count": signature_files.len(),
             "empty": signature_files.is_empty(),
-            "note": "material de firma presente en la instancia (claves/keystores); vacío si no hay ninguno",
+            "note": "signing material present in the instance (keys/keystores); empty if there is none",
         },
     })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 8) Bucle agéntico local de auto-mejora
+// 8) Local agentic self-improvement loop
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Estado del bucle de auto-mejora local del propio megadaemon.
+/// State of the local self-improvement loop of MegaDaemon itself.
 ///
-/// El bucle tiene cinco fases y cada una se rellena con datos reales:
-/// `observe` (salud y cola), `plan` (qué sabe hacer), `execute` (agentes que
-/// han corrido), `measure` (éxito/fallo por tipo de tarea) y `adjust`
-/// (ajustes propuestos por el motor de delegación).
+/// The loop has five phases and each one is filled with real data:
+/// `observe` (health and queue), `plan` (what it knows how to do), `execute`
+/// (agents that have run), `measure` (success/failure per task kind) and
+/// `adjust` (adjustments proposed by the delegation engine).
 pub fn agentic_loop_status() -> Value {
     let agent = crate::agent_core::status();
     let queue = crate::task_scheduler::stats();
@@ -1819,11 +1857,11 @@ pub fn agentic_loop_status() -> Value {
         "ok": true,
         "generated_at": now_iso(),
         "cycle": [
-            {"phase": "observe", "label": "Observar", "source": "dashboard + cola + alertas", "ok": true},
-            {"phase": "plan", "label": "Planificar", "source": "agent_core::plan (LLM local o heurística)", "ok": true},
-            {"phase": "execute", "label": "Ejecutar", "source": "task_scheduler + bus de coordinación", "ok": true},
-            {"phase": "measure", "label": "Medir", "source": "journal + agent_stats del bus", "ok": true},
-            {"phase": "adjust", "label": "Ajustar", "source": "delegate::adjustments + notas de aprendizaje", "ok": true},
+            {"phase": "observe", "label": "Observe", "source": "dashboard + queue + alerts", "ok": true},
+            {"phase": "plan", "label": "Plan", "source": "agent_core::plan (local LLM or heuristic)", "ok": true},
+            {"phase": "execute", "label": "Execute", "source": "task_scheduler + coordination bus", "ok": true},
+            {"phase": "measure", "label": "Measure", "source": "journal + agent_stats of the bus", "ok": true},
+            {"phase": "adjust", "label": "Adjust", "source": "delegate::adjustments + learning notes", "ok": true},
         ],
         "observe": {
             "queue": queue.get("tasks").cloned().unwrap_or(json!(0)),
@@ -1834,7 +1872,7 @@ pub fn agentic_loop_status() -> Value {
         "plan": {
             "route": agent.get("llm_route").cloned().unwrap_or(Value::Null),
             "heuristic_fallback": true,
-            "note": "si no hay LLM disponible el planificador heurístico determinista sigue funcionando (0 tokens)",
+            "note": "without an available LLM the deterministic heuristic planner keeps working (0 tokens)",
         },
         "execute": {
             "journal_entries": entries.len(),
@@ -1852,35 +1890,35 @@ pub fn agentic_loop_status() -> Value {
             "apply_path": "/api/v2/delegation/apply",
         },
         "notes": [
-            "el bucle es local: no necesita red y no consume tokens salvo que se pida un LLM explícitamente",
-            "las notas de aprendizaje salen de los fallos registrados en el bus y del motor de delegación",
+            "the loop is local: it does not need the network and does not consume tokens unless an LLM is explicitly requested",
+            "the learning notes come from the failures recorded in the bus and from the delegation engine",
         ],
     })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 9) Ficheros compartidos (vault cifrado + MANIFEST.ndjson)
+// 9) Shared files (encrypted vault + MANIFEST.ndjson)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Nombre del manifiesto de ficheros compartidos.
+/// Name of the shared files manifest.
 pub const SHARE_MANIFEST_NAME: &str = "MANIFEST.ndjson";
 
-/// Ruta del manifiesto dentro de una raíz de vault.
+/// Path of the manifest inside a vault root.
 fn manifest_path(root: &Path) -> PathBuf {
     root.join(SHARE_MANIFEST_NAME)
 }
 
-/// Ruta del blob (contenido direccionado por hash) de un fichero.
+/// Path of the blob (content addressed by hash) of a file.
 fn blob_path(root: &Path, sha256: &str) -> PathBuf {
     root.join("blobs").join(sha256)
 }
 
-/// Ruta de los trozos en curso de un fichero.
+/// Path of the chunks in progress of a file.
 fn parts_dir(root: &Path, rel: &str) -> PathBuf {
     root.join("parts").join(sanitize_name(rel))
 }
 
-/// Lee el manifiesto NDJSON (una línea por fichero).
+/// Reads the NDJSON manifest (one line per file).
 fn read_manifest(root: &Path) -> Vec<Value> {
     let path = manifest_path(root);
     let Ok(raw) = fs::read_to_string(&path) else {
@@ -1892,7 +1930,7 @@ fn read_manifest(root: &Path) -> Vec<Value> {
         .collect()
 }
 
-/// Escribe el manifiesto NDJSON completo (reescritura atómica).
+/// Writes the whole NDJSON manifest (atomic rewrite).
 fn write_manifest(root: &Path, entries: &[Value]) -> Result<(), String> {
     let mut body = String::new();
     for e in entries {
@@ -1902,15 +1940,15 @@ fn write_manifest(root: &Path, entries: &[Value]) -> Result<(), String> {
     write_atomic(&manifest_path(root), body.as_bytes())
 }
 
-/// Inventario del vault de ficheros compartidos.
+/// Inventory of the shared files vault.
 ///
-/// Cada entrada incluye **verificación real**: se recalcula el sha256 del blob
-/// en disco y se compara con el declarado en el manifiesto.
+/// Every entry includes **real verification**: the sha256 of the blob on disk
+/// is recomputed and compared with the one declared in the manifest.
 pub fn shared_files() -> Value {
     shared_files_in(&share_root())
 }
 
-/// Inventario del vault en una raíz concreta (usado por los tests).
+/// Inventory of the vault in a specific root (used by the tests).
 fn shared_files_in(root: &Path) -> Value {
     let entries = read_manifest(root);
     let mut files: Vec<Value> = vec![];
@@ -1978,11 +2016,11 @@ fn shared_files_in(root: &Path) -> Value {
         "missing": missing,
         "pending_parts": pending_parts,
         "node": crate::mesh::instance_id(),
-        "note": "MANIFEST.ndjson: una línea por fichero con sha256; los blobs se direccionan por hash para que dos nodos no se pisen",
+        "note": "MANIFEST.ndjson: one line per file with its sha256; the blobs are addressed by hash so that two nodes do not step on each other",
     })
 }
 
-/// Cuenta las subidas por trozos a medio camino.
+/// Counts the chunk uploads that are half way through.
 fn count_pending_parts(root: &Path) -> usize {
     let parts = root.join("parts");
     let Ok(entries) = fs::read_dir(&parts) else {
@@ -1997,12 +2035,12 @@ fn count_pending_parts(root: &Path) -> usize {
     n
 }
 
-/// Sube un fichero compartido completo (verificando el hash).
+/// Uploads a whole shared file (verifying the hash).
 pub fn share_put(rel_path: &str, data_b64: &str, expected_sha256: &str) -> Value {
     share_put_in(&share_root(), rel_path, data_b64, expected_sha256)
 }
 
-/// Sube un fichero en la raíz indicada (usado por los tests).
+/// Uploads a file into the given root (used by the tests).
 fn share_put_in(root: &Path, rel_path: &str, data_b64: &str, expected_sha256: &str) -> Value {
     let rel = match normalize_rel(rel_path) {
         Ok(r) => r,
@@ -2020,7 +2058,7 @@ fn share_put_in(root: &Path, rel_path: &str, data_b64: &str, expected_sha256: &s
             "error": "hash_mismatch",
             "expected": expected,
             "actual": real,
-            "detail": "el contenido no coincide con el sha256 declarado: no se escribe nada",
+            "detail": "the content does not match the declared sha256: nothing is written",
         });
     }
     if let Err(e) = write_atomic(&blob_path(root, &real), &data) {
@@ -2052,10 +2090,10 @@ fn share_put_in(root: &Path, rel_path: &str, data_b64: &str, expected_sha256: &s
     })
 }
 
-/// Sube un trozo (chunk) de un fichero compartido.
+/// Uploads a chunk of a shared file.
 ///
-/// El hash verificado es el del **trozo**; el hash del fichero completo se
-/// comprueba en `share_commit`.
+/// The verified hash is the one of the **chunk**; the hash of the whole file
+/// is checked in `share_commit`.
 pub fn share_put_chunk(
     rel_path: &str,
     index: usize,
@@ -2065,7 +2103,7 @@ pub fn share_put_chunk(
     share_put_chunk_in(&share_root(), rel_path, index, data_b64, expected_sha256)
 }
 
-/// Sube un trozo en la raíz indicada (usado por los tests).
+/// Uploads a chunk into the given root (used by the tests).
 fn share_put_chunk_in(
     root: &Path,
     rel_path: &str,
@@ -2089,7 +2127,7 @@ fn share_put_chunk_in(
             "error": "hash_mismatch",
             "expected": expected,
             "actual": real,
-            "detail": "el trozo no coincide con su sha256: no se escribe nada",
+            "detail": "the chunk does not match its sha256: nothing is written",
         });
     }
     let dir = parts_dir(root, &rel);
@@ -2100,8 +2138,8 @@ fn share_put_chunk_in(
     if let Err(e) = write_atomic(&file, &data) {
         return json!({ "ok": false, "error": "write_failed", "detail": e });
     }
-    // Se guarda el sha256 del fichero completo declarado por el cliente (si lo
-    // manda) para poder verificarlo en el commit.
+    // The sha256 of the whole file declared by the client (if it sends one)
+    // is stored so it can be verified on the commit.
     let meta_path = dir.join("meta.json");
     let mut meta: Value = fs::read_to_string(&meta_path)
         .ok()
@@ -2124,12 +2162,12 @@ fn share_put_chunk_in(
     })
 }
 
-/// Ensambla los trozos de un fichero y lo publica en el manifiesto.
+/// Assembles the chunks of a file and publishes it in the manifest.
 pub fn share_commit(rel_path: &str, expected_sha256: &str) -> Value {
     share_commit_in(&share_root(), rel_path, expected_sha256)
 }
 
-/// Ensambla en la raíz indicada (usado por los tests).
+/// Assembles in the given root (used by the tests).
 fn share_commit_in(root: &Path, rel_path: &str, expected_sha256: &str) -> Value {
     let rel = match normalize_rel(rel_path) {
         Ok(r) => r,
@@ -2147,7 +2185,7 @@ fn share_commit_in(root: &Path, rel_path: &str, expected_sha256: &str) -> Value 
                 "ok": false,
                 "error": "no_parts",
                 "detail": e.to_string(),
-                "hint": "sube antes los trozos con POST /api/v2/share/chunk",
+                "hint": "upload the chunks first with POST /api/v2/share/chunk",
             })
         }
     };
@@ -2168,7 +2206,7 @@ fn share_commit_in(root: &Path, rel_path: &str, expected_sha256: &str) -> Value 
     let real = sha256_hex(&data);
     let expected = expected_sha256.trim().to_lowercase();
     if expected.is_empty() {
-        // Se usa el declarado en el meta.json de la subida por trozos.
+        // The one declared in the meta.json of the chunked upload is used.
         if let Some(meta) = fs::read_to_string(dir.join("meta.json"))
             .ok()
             .and_then(|s| serde_json::from_str::<Value>(&s).ok())
@@ -2180,7 +2218,7 @@ fn share_commit_in(root: &Path, rel_path: &str, expected_sha256: &str) -> Value 
                         "error": "hash_mismatch",
                         "expected": h,
                         "actual": real,
-                        "detail": "el ensamblado no coincide con el sha256 del fichero completo",
+                        "detail": "the assembled file does not match the sha256 of the whole file",
                     });
                 }
             }
@@ -2191,7 +2229,7 @@ fn share_commit_in(root: &Path, rel_path: &str, expected_sha256: &str) -> Value 
             "error": "hash_mismatch",
             "expected": expected,
             "actual": real,
-            "detail": "el ensamblado no coincide con el sha256 del fichero completo: no se publica",
+            "detail": "the assembled file does not match the sha256 of the whole file: it is not published",
         });
     }
 
@@ -2214,7 +2252,7 @@ fn share_commit_in(root: &Path, rel_path: &str, expected_sha256: &str) -> Value 
     if let Err(e) = write_manifest(root, &entries) {
         return json!({ "ok": false, "error": "manifest_failed", "detail": e });
     }
-    // Los trozos ya no hacen falta.
+    // The chunks are not needed anymore.
     let _ = fs::remove_dir_all(&dir);
 
     json!({
@@ -2227,12 +2265,12 @@ fn share_commit_in(root: &Path, rel_path: &str, expected_sha256: &str) -> Value 
     })
 }
 
-/// Descarga un fichero compartido (con verificación de hash).
+/// Downloads a shared file (with hash verification).
 pub fn share_get(rel_path: &str) -> Value {
     share_get_range(rel_path, 0, 0)
 }
 
-/// Descarga un fichero compartido; con `len > 0` devuelve sólo ese rango.
+/// Downloads a shared file; with `len > 0` it returns only that range.
 fn share_get_range(rel_path: &str, offset: usize, len: usize) -> Value {
     let root = share_root();
     let rel = match normalize_rel(rel_path) {
@@ -2244,7 +2282,7 @@ fn share_get_range(rel_path: &str, offset: usize, len: usize) -> Value {
         return json!({
             "ok": false,
             "error": "not_found",
-            "hint": "el fichero no está en el MANIFEST.ndjson de este nodo",
+            "hint": "the file is not in this node's MANIFEST.ndjson",
         });
     };
     let declared = entry.get("sha256").and_then(|v| v.as_str()).unwrap_or("");
@@ -2255,7 +2293,7 @@ fn share_get_range(rel_path: &str, offset: usize, len: usize) -> Value {
                 "ok": false,
                 "error": "blob_missing",
                 "detail": e.to_string(),
-                "hint": "el manifiesto declara el fichero pero el blob no está en este nodo (pídelo al nodo que lo tiene)",
+                "hint": "the manifest declares the file but the blob is not on this node (ask the node that has it)",
             })
         }
     };
@@ -2279,60 +2317,61 @@ fn share_get_range(rel_path: &str, offset: usize, len: usize) -> Value {
         "offset": offset,
         "returned": slice.len(),
         "data_b64": base64_encode(&slice),
-        "note": if verified { "hash verificado" } else { "AVISO: el blob no coincide con el manifiesto" },
+        "note": if verified { "hash verificado" } else { "WARNING: the blob does not match the manifest" },
     })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 10) Mercado de capacidades: reparto de trabajo entre nodos
+// 10) Capability market: sharing work among nodes
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Tipos de trabajo que el mercado sabe repartir entre instancias.
+/// Kinds of work the market knows how to share among instances.
 ///
-/// `inference` = LLM/embeddings · `build` = compilación/RE/firma ·
-/// `compute` = CPU genérica · `network` = scrape/sync · `storage` = vault.
+/// `inference` = LLM/embeddings · `build` = compilation/RE/signing ·
+/// `compute` = generic CPU · `network` = scrape/sync · `storage` = vault.
 pub const WORK_KINDS: &[&str] = &["inference", "build", "compute", "network", "storage"];
 
-/// Reglas locales de compartición de un nodo.
+/// Local sharing rules of a node.
 ///
-/// Son las reglas que el usuario ajusta por instancia y que el motor respeta
-/// **antes** de repartir nada: si el móvil está al 12 % de batería no se
-/// ofrece CPU aunque haya cola, y una instancia "dedicada" no comparte nada.
+/// These are the rules the user adjusts per instance and that the engine
+/// respects **before** sharing anything: if the phone is at 12 % of battery it
+/// does not offer CPU even when there is a queue, and a "dedicated" instance
+/// does not share anything.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ShareRules {
-    /// Nodo al que pertenecen estas reglas.
+    /// Node these rules belong to.
     pub node: String,
-    /// Instancia dedicada: no comparte nada (sólo trabajo local).
+    /// Dedicated instance: it shares nothing (local work only).
     #[serde(default)]
     pub dedicated: bool,
-    /// Compartir sólo mientras hay cargador.
+    /// Share only while it is charging.
     #[serde(default)]
     pub only_when_charging: bool,
-    /// Batería mínima (%) para compartir.
+    /// Minimum battery (%) to share.
     #[serde(default = "default_min_battery")]
     pub min_battery_pct: u8,
-    /// Temperatura máxima de CPU (°C) para compartir trabajo pesado.
+    /// Maximum CPU temperature (°C) to share heavy work.
     #[serde(default = "default_max_temp")]
     pub max_cpu_temp_c: f32,
-    /// Concurrencia máxima de tareas compartidas admitidas.
+    /// Maximum concurrency of accepted shared tasks.
     #[serde(default = "default_max_concurrent")]
     pub max_concurrent: usize,
-    /// Fracción de la capacidad que se reserva para uso local (0.0 – 0.95).
+    /// Fraction of the capacity reserved for local use (0.0 – 0.95).
     #[serde(default = "default_reserved")]
     pub reserved_ratio: f32,
-    /// Tipos de trabajo que la instancia ofrece.
+    /// Kinds of work the instance offers.
     #[serde(default)]
     pub offers: Vec<String>,
-    /// Tipos de trabajo que la instancia nunca ofrece.
+    /// Kinds of work the instance never offers.
     #[serde(default)]
     pub denies: Vec<String>,
-    /// Desempate: >0 prefiere esta instancia, <0 la relega.
+    /// Tiebreak: >0 prefers this instance, <0 demotes it.
     #[serde(default)]
     pub priority_bias: i32,
-    /// ¿Comparte el LLM local (inferencia)?
+    /// Does it share the local LLM (inference)?
     #[serde(default = "default_true_flag")]
     pub share_inference: bool,
-    /// Última actualización (ISO-8601 UTC).
+    /// Last update (ISO-8601 UTC).
     #[serde(default)]
     pub updated_at: String,
 }
@@ -2372,11 +2411,11 @@ impl Default for ShareRules {
     }
 }
 
-/// Reglas por defecto de un nodo, derivadas del estado real del dispositivo.
+/// Default rules of a node, derived from the real state of the device.
 ///
-/// Un móvil (Android) es conservador: guarda el 70 % de su CPU para sí y no
-/// comparte sin cargador por debajo del 30 % de batería.  Un PC es más
-/// generoso.
+/// A phone (Android) is conservative: it keeps 70 % of its CPU for itself and
+/// does not share without a charger below 30 % of battery.  A PC is more
+/// generous.
 pub fn default_rules(node: &str) -> ShareRules {
     let mut r = ShareRules {
         node: node.to_string(),
@@ -2389,7 +2428,7 @@ pub fn default_rules(node: &str) -> ShareRules {
         r.max_concurrent = 1;
         r.only_when_charging = false;
     }
-    // La inferencia local sólo se ofrece si hay un LLM listo.
+    // The local inference is only offered if there is a ready LLM.
     let prov = crate::providers::list_providers_redacted();
     let has_llm = prov["providers"]
         .as_array()
@@ -2406,7 +2445,7 @@ pub fn default_rules(node: &str) -> ShareRules {
     r
 }
 
-/// Ruta del fichero de reglas de compartición.
+/// Path of the sharing rules file.
 fn rules_path() -> PathBuf {
     if let Ok(d) = std::env::var("MEGADAEMON_SHARE_RULES") {
         let d = d.trim();
@@ -2417,7 +2456,7 @@ fn rules_path() -> PathBuf {
     Path::new(&cockpit_state_dir()).join("mesh_rules.json")
 }
 
-/// Lee el fichero de reglas (`{"version":1,"nodes":{"<id>":{...}}}`).
+/// Reads the rules file (`{"version":1,"nodes":{"<id>":{...}}}`).
 fn load_rules_file() -> Value {
     fs::read_to_string(rules_path())
         .ok()
@@ -2425,8 +2464,8 @@ fn load_rules_file() -> Value {
         .unwrap_or_else(|| json!({ "version": 1, "nodes": {} }))
 }
 
-/// Reglas de un nodo: las suyas si existen; si no, la política común (`"*"`);
-/// si no, las derivadas del dispositivo.
+/// Rules of a node: its own if they exist; if not, the common policy (`"*"`);
+/// if not, the ones derived from the device.
 pub fn rules_for(node: &str) -> ShareRules {
     let file = load_rules_file();
     let nodes = file.get("nodes").cloned().unwrap_or(json!({}));
@@ -2447,7 +2486,7 @@ pub fn rules_for(node: &str) -> ShareRules {
     default_rules(node)
 }
 
-/// Reglas de un nodo (JSON para la UI).
+/// Rules of a node (JSON for the UI).
 pub fn work_rules(node: &str) -> Value {
     let rules = rules_for(node);
     let explicit = load_rules_file()
@@ -2473,11 +2512,11 @@ pub fn work_rules(node: &str) -> Value {
             "denies": rules.denies,
         },
         "device": device_state(),
-        "note": "las reglas se aplican ANTES de repartir: sin batería, con calor o en modo dedicado la instancia no ofrece nada",
+        "note": "the rules are applied BEFORE distributing: without battery, hot or in dedicated mode the instance offers nothing",
     })
 }
 
-/// Guarda (o actualiza) las reglas de un nodo tras validarlas.
+/// Saves (or updates) the rules of a node after validating them.
 pub fn work_rules_set(node: &str, payload: &Value) -> Value {
     let node = node.trim();
     if node.is_empty() {
@@ -2505,7 +2544,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "min_battery_pct" => {
                     if let Some(n) = v.as_u64() {
                         if n > 100 {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "min_battery_pct debe estar entre 0 y 100" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "min_battery_pct must be between 0 and 100" });
                         }
                         rules.min_battery_pct = n as u8;
                     }
@@ -2513,7 +2552,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "max_cpu_temp_c" => {
                     if let Some(n) = v.as_f64() {
                         if !(15.0..=95.0).contains(&n) {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "max_cpu_temp_c debe estar entre 15 y 95" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "max_cpu_temp_c must be between 15 and 95" });
                         }
                         rules.max_cpu_temp_c = n as f32;
                     }
@@ -2521,7 +2560,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "max_concurrent" => {
                     if let Some(n) = v.as_u64() {
                         if n > 64 {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "max_concurrent debe estar entre 0 y 64" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "max_concurrent must be between 0 and 64" });
                         }
                         rules.max_concurrent = n as usize;
                     }
@@ -2529,7 +2568,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "reserved_ratio" => {
                     if let Some(n) = v.as_f64() {
                         if !(0.0..=0.95).contains(&n) {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "reserved_ratio debe estar entre 0.0 y 0.95" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "reserved_ratio must be between 0.0 and 0.95" });
                         }
                         rules.reserved_ratio = n as f32;
                     }
@@ -2537,7 +2576,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                 "priority_bias" => {
                     if let Some(n) = v.as_i64() {
                         if !(-100..=100).contains(&n) {
-                            return json!({ "ok": false, "error": "bad_value", "detail": "priority_bias debe estar entre -100 y 100" });
+                            return json!({ "ok": false, "error": "bad_value", "detail": "priority_bias must be between -100 and 100" });
                         }
                         rules.priority_bias = n as i32;
                     }
@@ -2548,7 +2587,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                         for x in a {
                             let Some(s) = x.as_str() else { continue };
                             if !WORK_KINDS.contains(&s) {
-                                return json!({ "ok": false, "error": "bad_kind", "detail": format!("tipo de trabajo desconocido: {}", s),
+                                return json!({ "ok": false, "error": "bad_kind", "detail": format!("unknown work kind: {}", s),
                                                "valid": WORK_KINDS });
                             }
                             out.push(s.to_string());
@@ -2562,7 +2601,7 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
                         for x in a {
                             let Some(s) = x.as_str() else { continue };
                             if !WORK_KINDS.contains(&s) {
-                                return json!({ "ok": false, "error": "bad_kind", "detail": format!("tipo de trabajo desconocido: {}", s),
+                                return json!({ "ok": false, "error": "bad_kind", "detail": format!("unknown work kind: {}", s),
                                                "valid": WORK_KINDS });
                             }
                             out.push(s.to_string());
@@ -2602,11 +2641,11 @@ pub fn work_rules_set(node: &str, payload: &Value) -> Value {
         "node": node,
         "rules": rules,
         "source": rules_path().to_string_lossy(),
-        "note": "reglas guardadas: el reparto las respeta en la siguiente petición",
+        "note": "rules saved: the distribution respects them on the next request",
     })
 }
 
-/// Estado real del dispositivo (base de las reglas locales).
+/// Real state of the device (basis of the local rules).
 fn device_state() -> Value {
     let (pstate, pol) = crate::power_policy::current_policy();
     json!({
@@ -2623,7 +2662,7 @@ fn device_state() -> Value {
     })
 }
 
-/// Tipo de trabajo al que pertenece un `kind` de tarea.
+/// Work kind a task `kind` belongs to.
 pub fn work_kind_for(kind: &str) -> &'static str {
     let k = kind.to_ascii_lowercase();
     if k.starts_with("sync.web")
@@ -2664,7 +2703,7 @@ pub fn work_kind_for(kind: &str) -> &'static str {
     }
 }
 
-/// Tipos de trabajo que ofrece un nodo según sus capacidades declaradas.
+/// Work kinds a node offers according to its declared capabilities.
 fn kinds_from_capabilities(caps: &[String]) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     let push = |k: &str, out: &mut Vec<String>| {
@@ -2708,7 +2747,7 @@ fn kinds_from_capabilities(caps: &[String]) -> Vec<String> {
     out
 }
 
-/// Oferta efectiva de un nodo: ¿comparte? ¿cuánto? ¿por qué no?
+/// Effective offer of a node: does it share?  How much?  Why not?
 fn effective_offer(rules: &ShareRules, node: &Value, device: &Value) -> Value {
     let mut blocked: Vec<String> = vec![];
     let load = node.get("load").and_then(|v| v.as_f64()).unwrap_or(0.0);
@@ -2724,43 +2763,43 @@ fn effective_offer(rules: &ShareRules, node: &Value, device: &Value) -> Value {
         .unwrap_or(false);
 
     if rules.dedicated {
-        blocked.push("instancia dedicada: no comparte nada".to_string());
+        blocked.push("dedicated instance: it shares nothing".to_string());
     }
     if rules.only_when_charging && !charging {
-        blocked.push("sin cargador y la regla exige cargador".to_string());
+        blocked.push("not charging and the rule requires the charger".to_string());
     }
     if let Some(b) = battery {
         if (b as u8) < rules.min_battery_pct {
             blocked.push(format!(
-                "batería {} % por debajo del mínimo {} %",
+                "battery {} % below the minimum {} %",
                 b, rules.min_battery_pct
             ));
         }
     }
     if thermal {
-        blocked.push("tensión térmica activa".to_string());
+        blocked.push("thermal throttling active".to_string());
     }
     if let Some(t) = cpu_temp {
         if t > rules.max_cpu_temp_c as f64 {
             blocked.push(format!(
-                "CPU a {:.0} °C por encima del máximo {:.0} °C",
+                "CPU at {:.0} °C above the maximum {:.0} °C",
                 t, rules.max_cpu_temp_c
             ));
         }
     }
 
-    // Capacidad libre = lo que no se reserva para uso local, menos la carga.
-    // `rules.reserved_ratio` es f32 y `load` es f64: se Homogeneiza a f64
-    // (E0277/E0308 rompia el build entero del crate).
+    // Free capacity = what is not reserved for local use, minus the load.
+    // `rules.reserved_ratio` is f32 and `load` is f64: it is homogenized to
+    // f64 (E0277/E0308 broke the whole crate build).
     let mut capacity =
         (1.0f64 - rules.reserved_ratio as f64).max(0.0) * (1.0 - load.clamp(0.0, 1.0));
     if let Some(b) = battery {
         if b < 40 {
-            capacity *= 0.5; // por debajo del 40 % se ofrece la mitad
+            capacity *= 0.5; // below 40 % it offers half
         }
     }
     if rules.max_concurrent == 0 {
-        blocked.push("concurrencia máxima 0".to_string());
+        blocked.push("maximum concurrency 0".to_string());
         capacity = 0.0;
     }
 
@@ -2795,7 +2834,7 @@ fn effective_offer(rules: &ShareRules, node: &Value, device: &Value) -> Value {
         "blocked_by": blocked,
         "reason": if available {
             format!(
-                "ofrece {} con {:.0} % de capacidad libre",
+                "offers {} with {:.0} % free capacity",
                 offers.join("/"),
                 capacity * 100.0
             )
@@ -2805,7 +2844,7 @@ fn effective_offer(rules: &ShareRules, node: &Value, device: &Value) -> Value {
     })
 }
 
-/// Instancias conocidas por el mercado (bus + tablero SQLite).
+/// Instances known to the market (bus + SQLite board).
 fn market_nodes() -> Vec<Value> {
     let mut out: Vec<Value> = vec![];
     if let Some(board) = mesh_snapshot() {
@@ -2863,15 +2902,15 @@ fn market_nodes() -> Vec<Value> {
     out
 }
 
-/// Ledger de contribución: cuánto ha hecho cada nodo.
+/// Contribution ledger: how much each node has done.
 ///
-/// "Todos los nodos deben contribuir": un nodo vivo con capacidad libre y
-/// cero contribución aparece marcado como `debe_contribuir`.
+/// "All the nodes must contribute": a live node with free capacity and zero
+/// contribution is flagged as `debe_contribuir`.
 fn contribution_ledger(nodes: &[Value]) -> Vec<Value> {
     let mut ledger: std::collections::BTreeMap<String, (u64, u64, u64)> =
         std::collections::BTreeMap::new();
 
-    // Agentes registrados en el bus.
+    // Agents registered in the bus.
     if let Some(board) = mesh_snapshot() {
         if let Some(agents) = board.get("agents").and_then(|v| v.as_array()) {
             for a in agents {
@@ -2893,7 +2932,7 @@ fn contribution_ledger(nodes: &[Value]) -> Vec<Value> {
             }
         }
     }
-    // Tareas del tablero con propietario.
+    // Tasks of the board with an owner.
     if let Some(coord) = coordination_snapshot() {
         if let Some(tasks) = coord.get("tasks").and_then(|v| v.as_array()) {
             for t in tasks {
@@ -2913,8 +2952,8 @@ fn contribution_ledger(nodes: &[Value]) -> Vec<Value> {
             }
         }
     }
-    // Journal local: el trabajo ejecutado en esta instancia cuenta como
-    // contribución de esta instancia.
+    // Local journal: the work executed in this instance counts as a
+    // contribution of this instance.
     let local_id = crate::mesh::instance_id();
     let journal = crate::task_scheduler::journal_json(200);
     let mut local = (0u64, 0u64, 0u64);
@@ -2971,7 +3010,7 @@ fn contribution_ledger(nodes: &[Value]) -> Vec<Value> {
     out
 }
 
-/// Demanda pendiente: tareas de la cola que se pueden repartir.
+/// Pending demand: tasks of the queue that can be shared.
 fn market_demands() -> Vec<Value> {
     let mut out: Vec<Value> = vec![];
     let queue = crate::task_scheduler::list_json();
@@ -2995,10 +3034,10 @@ fn market_demands() -> Vec<Value> {
     out
 }
 
-/// Puntúa un nodo para una demanda concreta.
+/// Scores a node for a specific demand.
 ///
-/// Devuelve `None` si el nodo no puede cogerla (reglas, capacidad o tipo de
-/// trabajo no admitido).
+/// It returns `None` if the node cannot take it (rules, capacity or a work
+/// kind that is not offered).
 fn score_node(
     node: &Value,
     offer: &Value,
@@ -3026,8 +3065,9 @@ fn score_node(
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0);
     let bias = 1.0 + (rules.priority_bias as f64 / 100.0);
-    // Equidad: quien menos ha contributed recibe un empujón (todos deben
-    // aportar).  El nodo con 0 % recibe ×1.5, el que ya hizo el 100 % ×1.0.
+    // Fairness: whoever has contributed the least gets a boost (all must
+    // contribute).  The node with 0 % gets ×1.5, the one that already did the
+    // 100 % gets ×1.0.
     let share = contribution
         .get("share_pct")
         .and_then(|v| v.as_f64())
@@ -3036,7 +3076,7 @@ fn score_node(
     let score = capacity * bias * fairness;
     let id = node.get("id").and_then(|v| v.as_str()).unwrap_or("");
     let reason = format!(
-        "{} ofrece {} · capacidad {:.0} % · prioridad {:+} · contribución {:.1} % (equidad ×{:.2})",
+        "{} offers {} · capacity {:.0} % · priority {:+} · contribution {:.1} % (fairness ×{:.2})",
         id,
         work_kind,
         capacity * 100.0,
@@ -3047,7 +3087,7 @@ fn score_node(
     Some((score, reason))
 }
 
-/// Mercado de capacidades: oferta, demanda, plan y contribución.
+/// Capability market: supply, demand, plan and contribution.
 pub fn work_market() -> Value {
     let device = device_state();
     let nodes = market_nodes();
@@ -3062,7 +3102,7 @@ pub fn work_market() -> Value {
             )
     };
 
-    // Oferta por nodo (con sus reglas locales).
+    // Supply per node (with its local rules).
     let mut supply: Vec<Value> = vec![];
     for n in &nodes {
         let id = n.get("id").and_then(|v| v.as_str()).unwrap_or("");
@@ -3083,7 +3123,7 @@ pub fn work_market() -> Value {
         supply.push(entry);
     }
 
-    // Demanda y plan de reparto.
+    // Demand and sharing plan.
     let demand = market_demands();
     let mut plan: Vec<Value> = vec![];
     for d in &demand {
@@ -3116,7 +3156,7 @@ pub fn work_market() -> Value {
                         "reason": offer
                             .get("reason")
                             .and_then(|v| v.as_str())
-                            .unwrap_or("no disponible")
+                            .unwrap_or("not available")
                             .to_string(),
                     }));
                 }
@@ -3140,7 +3180,7 @@ pub fn work_market() -> Value {
                 "priority": d.get("priority").cloned().unwrap_or(json!(5)),
                 "node": Value::Null,
                 "score": 0.0,
-                "reason": "ningún nodo ofrece este tipo de trabajo con sus reglas actuales",
+                "reason": "not a single node offers this work kind with its current rules",
                 "assigned": false,
             }),
         };
@@ -3151,19 +3191,22 @@ pub fn work_market() -> Value {
         }));
     }
 
-    // Nodos que deben contribuir (vivos, con capacidad y sin trabajo).
+    // Nodes that must contribute (alive, with capacity and without work).
     let idle: Vec<Value> = supply
         .iter()
         .filter(|n| {
             let id = n.get("id").and_then(|v| v.as_str()).unwrap_or("");
             let contrib = contribution_of(id);
             contrib.get("tasks").and_then(|v| v.as_u64()).unwrap_or(0) == 0
-                && n.get("offer").and_then(|o| o.get("available")).and_then(|v| v.as_bool()) == Some(true)
+                && n.get("offer")
+                    .and_then(|o| o.get("available"))
+                    .and_then(|v| v.as_bool())
+                    == Some(true)
         })
         .map(|n| {
             json!({
                 "node": n.get("id").cloned().unwrap_or(json!("")),
-                "reason": "tiene capacidad libre y reglas compatibles pero no ha tomado ninguna tarea",
+                "reason": "it has free capacity and compatible rules but has not taken any task",
             })
         })
         .collect();
@@ -3180,14 +3223,14 @@ pub fn work_market() -> Value {
         "must_contribute": idle,
         "rules_source": rules_path().to_string_lossy(),
         "notes": [
-            "las reglas locales mandan: sin batería, con calor, sin cargador o en modo «dedicada» la instancia no ofrece nada",
-            "el reparto penaliza a quien ya ha hecho mucho trabajo: quien menos ha contribuido recibe un empujón (todos deben aportar)",
-            "la capacidad ofrecida es la que queda tras reservar una fracción para el uso local de la propia instancia",
+            "the local rules rule: without battery, hot, without the charger or in «dedicated» mode the instance offers nothing",
+            "the distribution penalizes whoever has already done a lot of work: whoever has contributed the least gets a boost (everyone must contribute)",
+            "the offered capacity is what is left after reserving a fraction for the local use of the instance itself",
         ],
     })
 }
 
-/// Elige el nodo que debe tomar una demanda y (opcionalmente) la publica.
+/// Picks the node that must take a demand and (optionally) publishes it.
 pub fn work_route(demand: &Value) -> Value {
     let market = work_market();
     let kind = demand
@@ -3231,7 +3274,7 @@ pub fn work_route(demand: &Value) -> Value {
         return json!({
             "ok": false,
             "error": "no_demand",
-            "hint": "indica demand_id o kind de una tarea pendiente",
+            "hint": "indicate the demand_id or the kind of a pending task",
             "market_demands": market["demand"].clone(),
         });
     };
@@ -3261,22 +3304,22 @@ pub fn work_route(demand: &Value) -> Value {
         "ok": true,
         "assignment": assignment,
         "published": published,
-        "note": "el plan es una recomendación de las reglas locales; publicarla en el bus es opcional",
+        "note": "the plan is a recommendation of the local rules; publishing it on the bus is optional",
     })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 11) Hallazgos del enjambre (material de RE compartido por los nodos)
+// 11) Swarm findings (RE material shared by the nodes)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Prefijos de credenciales que **no** deben salir por la API.
+/// Credential prefixes that **must not** leave through the API.
 const SECRET_PREFIXES: &[&str] = &["sk-", "mdaemon_sk_", "ghp_", "ya29.", "gho_"];
 
-/// Raíces de estado donde puede estar el material del enjambre.
+/// State roots where the swarm material may be.
 ///
-/// Se prueban varias porque el daemon usa dos convenciones (`<state>` y
-/// `<state>/state`) según el despliegue.  **Nunca** se lee fuera de estas
-/// raíces: cada ruta se valida contra su raíz antes de abrirse.
+/// Several are tried because the daemon uses two conventions (`<state>` and
+/// `<state>/state`) depending on the deployment.  It **never** reads outside
+/// these roots: every path is validated against its root before opening it.
 fn swarm_state_roots() -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = vec![];
     let push = |p: PathBuf, roots: &mut Vec<PathBuf>| {
@@ -3292,29 +3335,29 @@ fn swarm_state_roots() -> Vec<PathBuf> {
             push(p.join("state"), &mut roots);
         }
     }
-    // El bus (mesh) usa /data/local/tmp/megadaemon en Android.
+    // The bus (mesh) uses /data/local/tmp/megadaemon in Android.
     let mesh_dir = PathBuf::from(bus_state_dir());
     push(mesh_dir.join("state"), &mut roots);
     push(mesh_dir.clone(), &mut roots);
-    // Y el cockpit usa /data/user/0/com.agy/files/megadaemon/state.
+    // And the cockpit uses /data/user/0/com.agy/files/megadaemon/state.
     let cockpit = PathBuf::from(cockpit_state_dir());
     push(cockpit.join("state"), &mut roots);
     push(cockpit, &mut roots);
     roots
 }
 
-/// ¿La ruta está dentro de la raíz? (evita escapes con `..` o symlinks)
+/// Is the path inside the root? (it avoids escapes with `..` or symlinks)
 fn path_inside(root: &Path, path: &Path) -> bool {
     let r = root.to_string_lossy().trim_end_matches('/').to_string();
     let p = path.to_string_lossy().to_string();
     p == r || p.starts_with(&format!("{}/", r))
 }
 
-/// Borra credenciales de un texto.
+/// Scrubs credentials from a text.
 ///
-/// No basta con mirar el principio: un hallazgo puede llevar la key en medio
-/// de una frase ("la clave es mdaemon_sk_…").  Se busca el prefijo y se
-/// enmascara todo el token.
+/// Looking at the beginning is not enough: a finding may carry the key in the
+/// middle of a sentence ("the key is mdaemon_sk_…").  The prefix is searched
+/// and the whole token is masked.
 fn scrub_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let bytes: Vec<char> = text.chars().collect();
@@ -3344,7 +3387,7 @@ fn scrub_text(text: &str) -> String {
     out
 }
 
-/// Elimina credenciales de cualquier JSON (recursivo).
+/// Removes credentials from any JSON (recursive).
 fn scrub_value(v: &mut Value) -> bool {
     let mut redacted = false;
     match v {
@@ -3370,7 +3413,7 @@ fn scrub_value(v: &mut Value) -> bool {
     redacted
 }
 
-/// Ordena una lista de hallazgos por `ts` descendente.
+/// Sorts a list of findings by `ts` descending.
 fn sort_findings(findings: &mut Vec<Value>) {
     findings.sort_by(|a, b| {
         let ta = a.get("ts").map(ts_key).unwrap_or(0);
@@ -3384,7 +3427,7 @@ fn sort_findings(findings: &mut Vec<Value>) {
     });
 }
 
-/// Convierte un `ts` (epoch o ISO-8601) a epoch para ordenar.
+/// Converts a `ts` (epoch or ISO-8601) to epoch for sorting.
 fn ts_key(v: &Value) -> i64 {
     if let Some(n) = v.as_i64() {
         return n;
@@ -3403,7 +3446,7 @@ fn ts_key(v: &Value) -> i64 {
     0
 }
 
-/// Campos que se conservan de cada hallazgo (el resto se descarta).
+/// Fields kept from each finding (the rest is discarded).
 const FINDING_FIELDS: &[&str] = &[
     "agent",
     "kind",
@@ -3416,7 +3459,7 @@ const FINDING_FIELDS: &[&str] = &[
     "ts",
 ];
 
-/// Normaliza una línea de hallazgo al contrato de la API.
+/// Normalizes a finding line to the API contract.
 fn normalize_finding(line: &Value) -> Option<Value> {
     let obj = line.as_object()?;
     let mut out = serde_json::Map::new();
@@ -3428,14 +3471,15 @@ fn normalize_finding(line: &Value) -> Option<Value> {
     if out.is_empty() {
         return None;
     }
-    // Sin agente no se sabe de qué nodo es: no vale como hallazgo.
+    // Without an agent it is unknown which node it is from: it is not a
+    // finding.
     if !out.contains_key("agent") {
         return None;
     }
     Some(Value::Object(out))
 }
 
-/// Lee los hallazgos del enjambre en las raíces dadas (interno, testeable).
+/// Reads the swarm findings in the given roots (internal, testable).
 fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
     let mut findings: Vec<Value> = vec![];
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -3455,7 +3499,7 @@ fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
         let mut root_journal = 0usize;
         let mut root_findings = 0usize;
 
-        // 1) sync/re_*.ndjson  → hallazgos
+        // 1) sync/re_*.ndjson  → findings
         let sync_dir = root.join("sync");
         if let Ok(entries) = fs::read_dir(&sync_dir) {
             let mut paths: Vec<PathBuf> = entries
@@ -3485,7 +3529,7 @@ fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
                     if l.is_empty() {
                         continue;
                     }
-                    // Una línea rota NO revienta la vista: se salta.
+                    // A broken line does NOT break the view: it is skipped.
                     let Ok(v) = serde_json::from_str::<Value>(l) else {
                         continue;
                     };
@@ -3505,7 +3549,7 @@ fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
             }
         }
 
-        // 2) mesh_journal.ndjson → nº de líneas (auditoría del enjambre)
+        // 2) mesh_journal.ndjson → number of lines (swarm audit)
         let journal = root.join("mesh_journal.ndjson");
         if journal.is_file() && path_inside(root, &journal) {
             if let Ok(raw) = fs::read_to_string(&journal) {
@@ -3514,7 +3558,7 @@ fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
         }
         journal_lines += root_journal;
 
-        // 3) mesh_board.json → agentes, tareas y peers
+        // 3) mesh_board.json → agents, tasks and peers
         let board = root.join("mesh_board.json");
         let mut has_board = false;
         if board.is_file() && path_inside(root, &board) {
@@ -3552,7 +3596,7 @@ fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
             }
         }
 
-        // 4) agents/*.json → identidad de cada nodo
+        // 4) agents/*.json → identity of each node
         let agents_dir = root.join("agents");
         if let Ok(entries) = fs::read_dir(&agents_dir) {
             let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
@@ -3595,7 +3639,7 @@ fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
     sort_findings(&mut findings);
     let total = findings.len();
 
-    // Filtros opcionales por agente y tipo.
+    // Optional filters by agent and kind.
     let mut kinds: Vec<String> = vec![];
     let mut agent_names: Vec<String> = vec![];
     for f in &findings {
@@ -3640,14 +3684,14 @@ fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
         "journal": journal_lines,
         "roots": root_report,
         "redactions": redactions,
-        "note": "material de RE del enjambre: sólo lectura, con credenciales enmascaradas; requiere API key y token de sesión",
+        "note": "RE material from the swarm: read only, with masked credentials; requires an API key and a session token",
     })
 }
 
-/// `GET /api/mesh_findings` (alias) y `GET /api/v2/mesh_findings`.
+/// `GET /api/mesh_findings` (alias) and `GET /api/v2/mesh_findings`.
 ///
-/// Lee `<state>/sync/re_*.ndjson` + `<state>/mesh_journal.ndjson` + el tablón
-/// del bus.  Máx. 200 hallazgos por página, ordenados por `ts` descendente.
+/// It reads `<state>/sync/re_*.ndjson` + `<state>/mesh_journal.ndjson` + the
+/// board of the bus.  Max. 200 findings per page, sorted by `ts` descending.
 pub fn mesh_findings(query: &str) -> Value {
     let limit = query_get(query, "limit")
         .and_then(|v| v.parse::<usize>().ok())
@@ -3659,14 +3703,15 @@ pub fn mesh_findings(query: &str) -> Value {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 12) Prompt para agentes externos (generado en el SERVIDOR)
+// 12) Prompt for external agents (generated on the SERVER)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Lee la URL pública vigente del túnel (es efímera: vive en un fichero).
+/// Reads the current public URL of the tunnel (it is ephemeral: it lives in a
+/// file).
 ///
-/// Fuentes, por orden: `<state>/tunnel.url`, `/sdcard/megadaemon.url` y el
-/// log del túnel (`<state>/tunnel.log`), del que se extrae la URL con un
-/// `grep` ligero.  Si no hay ninguna, se dice: **nunca** se inventa una URL.
+/// Sources, in order: `<state>/tunnel.url`, `/sdcard/megadaemon.url` and the
+/// tunnel log (`<state>/tunnel.log`), from which the URL is extracted with a
+/// light `grep`.  If there is none, it says so: a URL is **never** invented.
 fn tunnel_url(kind: &str) -> String {
     let dir = PathBuf::from(bus_state_dir());
     let candidates: Vec<PathBuf> = if kind == "mcp" {
@@ -3688,7 +3733,7 @@ fn tunnel_url(kind: &str) -> String {
             }
         }
     }
-    // Último recurso: el log del túnel.
+    // Last resort: the tunnel log.
     let log = dir.join(if kind == "mcp" {
         "mcp_tunnel.log"
     } else {
@@ -3715,11 +3760,11 @@ fn tunnel_url(kind: &str) -> String {
     String::new()
 }
 
-/// Genera el prompt Markdown para un agente externo, **desde el estado real**.
+/// Generates the Markdown prompt for an external agent, **from the real state**.
 ///
-/// `include_secrets` es explícito: por defecto el prompt NO lleva la API key
-/// ni el token de sesión.  Si se piden, el Markdown lleva un aviso en la
-/// primera línea y la respuesta incluye `contains_secrets: true`.
+/// `include_secrets` is explicit: by default the prompt does NOT carry the API
+/// key nor the session token.  If they are asked for, the Markdown carries a
+/// warning in the first line and the response includes `contains_secrets: true`.
 pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
     let dev = device_state();
     let web_url = tunnel_url("web");
@@ -3734,11 +3779,11 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
 
     let mut md = String::new();
     if include_secrets {
-        md.push_str("> ⚠️ **Este documento contiene credenciales** (API key y token de sesión). No lo compartas ni lo subas a ningún repositorio.\n\n");
+        md.push_str("> ⚠️ **This document contains credentials** (API key and session token). Do not share it nor upload it to any repository.\n\n");
     }
-    md.push_str("# MegaDaemon v14 — contexto para un agente externo\n\n");
+    md.push_str("# MegaDaemon v14 — context for an external agent\n\n");
     md.push_str(&format!(
-        "- Generado: {}\n- Instancia: `{}` · {} · {} · v{}\n- Uptime: {}\n\n",
+        "- Generated: {}\n- Instance: `{}` · {} · {} · v{}\n- Uptime: {}\n\n",
         now_iso(),
         crate::mesh::instance_id(),
         crate::mesh::hostname(),
@@ -3747,11 +3792,11 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
         human_duration(process_uptime_secs())
     ));
 
-    md.push_str("## Cómo hablar con el daemon\n\n");
+    md.push_str("## How to talk to MegaDaemon\n\n");
     md.push_str(&format!(
         "- Cockpit (web): {}\n",
         if web_url.is_empty() {
-            format!("{} (sin túnel público vigente)", local_web)
+            format!("{} (without a public tunnel in force)", local_web)
         } else {
             web_url.clone()
         }
@@ -3759,19 +3804,19 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
     md.push_str(&format!(
         "- MCP (JSON-RPC 2.0): {}\n",
         if mcp_url.is_empty() {
-            format!("{} (sin túnel MCP vigente)", local_mcp)
+            format!("{} (without an MCP tunnel in force)", local_mcp)
         } else {
             mcp_url.clone()
         }
     ));
     md.push_str(&format!(
-        "- Health (público, sin credenciales): {}/health\n",
+        "- Health (public, without credentials): {}/health\n",
         local_web
     ));
-    md.push_str("- Cabeceras:\n");
+    md.push_str("- Headers:\n");
     if include_secrets {
         let key = if api_key.trim().is_empty() {
-            "<API key no facilitada>"
+            "<API key not provided>"
         } else {
             api_key.trim()
         };
@@ -3781,15 +3826,12 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
             crate::cockpit_server::auth_token()
         ));
     } else {
-        md.push_str("  - `X-API-Key: <ponla aquí>`\n");
-        md.push_str("  - `X-Seere-Auth-Token: <cánjela con POST /api/session/exchange>`\n");
+        md.push_str("  - `X-API-Key: <paste it here>`\n");
+        md.push_str("  - `X-Seere-Auth-Token: <exchange it with POST /api/session/exchange>`\n");
     }
-    md.push_str("- El canje de la API key por token de sesión: `POST /api/session/exchange` con `{\"api_key\":\"…\"}` → `{\"ok\":true,\"token\":\"…\"}`.\n\n");
+    md.push_str("- Exchanging the API key for a session token: `POST /api/session/exchange` with `{\"api_key\":\"…\"}` → `{\"ok\":true,\"token\":\"…\"}`.\n\n");
 
-    md.push_str(&format!(
-        "## Herramientas MCP ({} disponibles)\n\n",
-        tool_list.len()
-    ));
+    md.push_str(&format!("## MCP tools ({} available)\n\n", tool_list.len()));
     for t in &tool_list {
         let name = t.get("name").and_then(|v| v.as_str()).unwrap_or("");
         let desc = t.get("description").and_then(|v| v.as_str()).unwrap_or("");
@@ -3797,22 +3839,22 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
         md.push_str(&format!("- `{}` — {}\n", name, short));
     }
 
-    md.push_str("\n## Estado del dispositivo\n\n");
+    md.push_str("\n## Device state\n\n");
     md.push_str(&format!(
-        "- Batería: {}{}\n- Temperatura CPU: {} °C{}\n- Carga: {}\n- Política de energía: {}\n- NPU: {} (offload implementado: {})\n",
+        "- Battery: {}{}\n- CPU temperature: {} °C{}\n- Load: {}\n- Power policy: {}\n- NPU: {} (offload implemented: {})\n",
         dev["capacity_pct"].as_u64().map(|v| format!("{} %", v)).unwrap_or_else(|| "—".into()),
-        if dev["charging"] == json!(true) { " (cargando)" } else { "" },
+        if dev["charging"] == json!(true) { " (charging)" } else { "" },
         dev["cpu_temp_c"].as_f64().map(|v| format!("{:.1}", v)).unwrap_or_else(|| "—".into()),
-        if dev["thermal_hot"] == json!(true) { " ⚠️ térmico" } else { "" },
+        if dev["thermal_hot"] == json!(true) { " ⚠️ thermal" } else { "" },
         dev["load"].as_f64().map(|v| format!("{:.2}", v)).unwrap_or_else(|| "—".into()),
         dev["policy"].as_str().unwrap_or("—"),
         dev["is_mobile"].as_bool().unwrap_or(false),
-        "ver /api/v2/dashboard"
+        "see /api/v2/dashboard"
     ));
 
-    // Nodos del enjambre.
+    // Nodes of the swarm.
     let nodes = market_nodes();
-    md.push_str(&format!("\n## Nodos del enjambre ({})\n\n", nodes.len()));
+    md.push_str(&format!("\n## Swarm nodes ({})\n\n", nodes.len()));
     for n in &nodes {
         let id = n.get("id").and_then(|v| v.as_str()).unwrap_or("");
         let role = n.get("role").and_then(|v| v.as_str()).unwrap_or("");
@@ -3826,7 +3868,7 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
             })
             .unwrap_or_default();
         md.push_str(&format!(
-            "- `{}` ({}) — capacidades: {}\n",
+            "- `{}` ({}) — capabilities: {}\n",
             id,
             role,
             if caps.is_empty() {
@@ -3837,15 +3879,15 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
         ));
     }
 
-    // Hallazgos del enjambre.
+    // Findings of the swarm.
     md.push_str(&format!(
-        "\n## Hallazgos del enjambre ({} de {}; journal: {} líneas)\n\n",
+        "\n## Swarm findings ({} of {}; journal: {} lines)\n\n",
         findings.len(),
         swarm["total"].as_u64().unwrap_or(0),
         swarm["journal"].as_u64().unwrap_or(0)
     ));
     if findings.is_empty() {
-        md.push_str("_No hay hallazgos publicados todavía._\n");
+        md.push_str("_Nothing has been published yet._\n");
     }
     for f in &findings {
         let kind = f.get("kind").and_then(|v| v.as_str()).unwrap_or("");
@@ -3864,16 +3906,16 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
             if conf.is_empty() {
                 String::new()
             } else {
-                format!("confianza {}", conf)
+                format!("confidence {}", conf)
             }
         ));
         md.push_str(&format!(
-            "- agente: {} · target: {} · sha256: {} · {} B\n- {}\n\n",
+            "- agent: {} · target: {} · sha256: {} · {} B\n- {}\n\n",
             agent, target, sha, size, short
         ));
     }
 
-    md.push_str("\n---\nGenerado por el cockpit v2 de MegaDaemon (`/api/v2/prompt_external`). Los datos son reales: si algo no aparece, es que el daemon no lo tiene.\n");
+    md.push_str("\n---\nGenerated by the MegaDaemon v2 cockpit (`/api/v2/prompt_external`). The data is real: if something does not show up, MegaDaemon does not have it.\n");
 
     json!({
         "ok": true,
@@ -3888,7 +3930,7 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
         "web_url": web_url,
         "mcp_url": mcp_url,
         "warnings": if include_secrets {
-            vec!["el Markdown contiene la API key y el token de sesión: no lo compartas ni lo subas al repo".to_string()]
+            vec!["the Markdown contains the API key and the session token: do not share it nor upload it to the repo".to_string()]
         } else {
             vec![]
         },
@@ -3896,20 +3938,21 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 12) Tablero del bus: claim/release con rol y bajo lock
+// 12) Bus board: claim/release with role and under lock
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Candidatas, en orden, de dónde puede estar el tablero SQLite.
+/// Candidates, in order, of where the SQLite board may be.
 ///
-/// El bus (mesh) usa `/data/local/tmp/megadaemon` en Android, pero el daemon
-/// vive en **su** `state_dir` (`MEGADAEMON_STATE_DIR` ⇒ en el móvil
-/// `/data/local/tmp/megadaemon/state`) ⇒ se prueban **todas** y se usa la
-/// primera que **exista** ⇒ así el tablero se ve esté donde esté.
+/// The bus (mesh) uses `/data/local/tmp/megadaemon` on Android, but the daemon
+/// lives in **its** `state_dir` (`MEGADAEMON_STATE_DIR` ⇒ on the phone
+/// `/data/local/tmp/megadaemon/state`) ⇒ **all** of them are tried and the
+/// first one that **exists** is used ⇒ that way the board is seen wherever it
+/// is.
 ///
-/// Antes se miraba sólo `bus_state_dir()` ⇒ sin la variable de entorno, en
-/// Android, se buscaba `/data/local/tmp/megadaemon/board.sqlite` mientras que
-/// el fichero real está un nivel más abajo (`.../state/board.sqlite`) ⇒ el
-/// tablero salía **vacío** sin decir por qué.
+/// Before, only `bus_state_dir()` was looked at ⇒ without the environment
+/// variable, on Android, it looked for `/data/local/tmp/megadaemon/board.sqlite`
+/// while the real file is one level deeper (`.../state/board.sqlite`) ⇒ the
+/// board came out **empty** without saying why.
 pub fn coord_board_dirs() -> Vec<String> {
     let cockpit = cockpit_state_dir();
     let bus = bus_state_dir();
@@ -3921,8 +3964,8 @@ pub fn coord_board_dirs() -> Vec<String> {
     out
 }
 
-/// Primera candidata que contiene `board.sqlite`; si ninguna, la primera
-/// (la del daemon: es donde se debe escribir).
+/// First candidate that contains `board.sqlite`; if none, the first one
+/// (the daemon's: that is where it should be written).
 fn coord_board_dir_in(cands: &[String]) -> String {
     for c in cands {
         if Path::new(c).join("board.sqlite").exists() {
@@ -3932,24 +3975,24 @@ fn coord_board_dir_in(cands: &[String]) -> String {
     cands.first().cloned().unwrap_or_default()
 }
 
-/// Directorio efectivo del tablero SQLite.
+/// Effective directory of the SQLite board.
 pub fn coord_board_dir() -> String {
     coord_board_dir_in(&coord_board_dirs())
 }
 
-/// Ruta del tablero SQLite de coordinación (la que usa `coordination::TaskBoard`).
+/// Path of the coordination SQLite board (the one `coordination::TaskBoard` uses).
 fn coord_board_path() -> String {
     format!("{}/board.sqlite", coord_board_dir())
 }
 
-/// Instancia local (id + rol) registrada en el tablero.
+/// Local instance (id + role) registered in the board.
 fn local_instance() -> Option<Value> {
     let state = crate::coordination::Instance::load(&bus_state_dir())
         .or_else(|| crate::coordination::Instance::load(&cockpit_state_dir()));
     state.map(|i| json!({ "id": i.id, "role": i.role.as_str(), "device": i.device }))
 }
 
-/// Rol de la instancia local ("primary" | "worker" | "observer" | "unknown").
+/// Role of the local instance ("primary" | "worker" | "observer" | "unknown").
 fn local_role() -> String {
     local_instance()
         .and_then(|i| {
@@ -3960,10 +4003,10 @@ fn local_role() -> String {
         .unwrap_or_else(|| "unknown".to_string())
 }
 
-/// Rol pedido por el cliente, validado contra los tres roles reales.
+/// Role requested by the client, validated against the three real roles.
 ///
-/// Si el cliente no manda rol, se usa el de la instancia local.  Un rol
-/// inválido **no** se inventa: se rechaza con el motivo.
+/// If the client sends no role, the one of the local instance is used.  An
+/// invalid role is **not** invented: it is rejected with the reason.
 fn requested_role(body: &Value) -> Result<String, String> {
     let raw = body
         .get("role")
@@ -3985,7 +4028,7 @@ fn requested_role(body: &Value) -> Result<String, String> {
     }
 }
 
-/// Dueño de la tarea: el que manda el cliente o, si no, la instancia local.
+/// Owner of the task: the one the client sends or, if not, the local instance.
 fn requested_owner(body: &Value) -> String {
     let raw = body
         .get("owner")
@@ -4001,8 +4044,8 @@ fn requested_owner(body: &Value) -> String {
         .unwrap_or_else(|| "web-ui".to_string())
 }
 
-/// Registra un evento en la tabla `events` del tablero (mismo formato que
-/// `coordination::TaskBoard::log_event`, que es privado).
+/// Records an event in the `events` table of the board (same format as
+/// `coordination::TaskBoard::log_event`, which is private).
 fn coord_log_event(conn: &rusqlite::Connection, kind: &str, actor: &str, payload: &Value) {
     let _ = conn.execute(
         "INSERT INTO events (ts, kind, actor, payload) VALUES (?1, ?2, ?3, ?4)",
@@ -4015,17 +4058,18 @@ fn coord_log_event(conn: &rusqlite::Connection, kind: &str, actor: &str, payload
     );
 }
 
-/// Reclama una tarea del tablero del bus **bajo lock** (transacción
-/// `BEGIN IMMEDIATE` de SQLite: dos agentes que pulsan a la vez no se quedan
-/// los dos con la misma tarea).
+/// Claims a task from the board of the bus **under lock** (SQLite `BEGIN
+/// IMMEDIATE` transaction: two agents that press at the same time do not end
+/// up with the same task).
 ///
-/// El lease caduca solo: si el agente muere, `lease_expires_at` pasa y otra
-/// instancia puede reclamarla. `won=false` significa "otro se te adelantó".
+/// The lease expires on its own: if the agent dies, `lease_expires_at` goes by
+/// and another instance can claim it. `won=false` means "somebody beat you to
+/// it".
 pub fn board_claim(body: &Value) -> Value {
     board_claim_at(&coord_board_path(), body)
 }
 
-/// Igual que [`board_claim`] pero sobre un tablero concreto (para las pruebas).
+/// Same as [`board_claim`] but on a specific board (for the tests).
 fn board_claim_at(path: &str, body: &Value) -> Value {
     let task_id = body
         .get("task_id")
@@ -4050,7 +4094,7 @@ fn board_claim_at(path: &str, body: &Value) -> Value {
         return json!({
             "ok": false,
             "error": "board_not_deployed",
-            "reason": format!("no existe el tablero SQLite en {}", path),
+            "reason": format!("the SQLite board does not exist in {}", path),
         });
     }
     let conn = match rusqlite::Connection::open(path) {
@@ -4059,23 +4103,22 @@ fn board_claim_at(path: &str, body: &Value) -> Value {
             return json!({ "ok": false, "error": "board_open_failed", "reason": e.to_string() })
         }
     };
-    let now = now_epoch();
+    let _now = now_epoch();
     let mut won = false;
     let now = now_epoch();
-    // `BEGIN IMMEDIATE` toma el lock de escritura YA: por eso dos agentes que
-    // pulsan "reclamar" a la vez no pueden quedarse los dos con la tarea.
+    // `BEGIN IMMEDIATE` takes the write lock RIGHT AWAY: that is why two
+    // agents that press "claim" at the same time cannot end up with the task.
     if let Err(e) = conn.execute_batch("BEGIN IMMEDIATE") {
         return json!({ "ok": false, "error": "board_lock_failed", "reason": e.to_string() });
     }
     let changed = conn.execute(
-        // MEDIDO (2026-11-23, auditoría de calidad): la condición sólo
-        // aceptaba 'queued' o 'claimed' con lease caducada.  Una tarea que
-        // se quedó en **'running'** cuando su agente murió (lease caducada)
-        // NO se podía reclamar NUNCA y `reclaim_expired` tampoco la
-        // liberaba (sólo miraba 'claimed') ⇒ la tarea se quedaba colgada
-        // para siempre y el trabajo se perdía.  `board.rs` (el tablero v1)
-        // ya lo hacía bien: `state IN ('claimed','running')`.  Ahora aquí
-        // se replica ese criterio.
+        // MEASURED (2026-11-23, quality audit): the condition only accepted
+        // 'queued' or 'claimed' with an expired lease.  A task that was left
+        // in **'running'** when its agent died (expired lease) could NEVER be
+        // claimed and `reclaim_expired` did not release it either (it only
+        // looked at 'claimed') ⇒ the task stayed hung forever and the work was
+        // lost.  `board.rs` (the v1 board) already did it right: `state IN
+        // ('claimed','running')`.  Now that criterion is replicated here.
         "UPDATE tasks
             SET owner=?1, status='claimed', lease_expires_at=?2, updated_at=?3
           WHERE id=?4
@@ -4127,22 +4170,22 @@ fn board_claim_at(path: &str, body: &Value) -> Value {
         "status": state.as_ref().map(|s| s.0.clone()).unwrap_or_default(),
         "current_owner": state.as_ref().map(|s| s.1.clone()).unwrap_or_default(),
         "note": if won {
-            "tarea reclamada con lease; renuévala con el heartbeat"
+            "task claimed with a lease; renew it with the heartbeat"
         } else {
-            "no se pudo reclamar: ya está tomada o el lease sigue vivo"
+            "could not claim it: it is already taken or the lease is still alive"
         },
     })
 }
 
-/// Devuelve una tarea al estado `queued`.
+/// Returns a task to the `queued` state.
 ///
-/// **Sólo** la suelta quien la tiene (`owner=?`), así que una UI no puede
-/// robarle la tarea a otro agente.
+/// **Only** the owner releases it (`owner=?`), so a UI cannot steal the task
+/// from another agent.
 pub fn board_release(body: &Value) -> Value {
     board_release_at(&coord_board_path(), body)
 }
 
-/// Igual que [`board_release`] pero sobre un tablero concreto (para las pruebas).
+/// Same as [`board_release`] but on a specific board (for the tests).
 fn board_release_at(path: &str, body: &Value) -> Value {
     let task_id = body
         .get("task_id")
@@ -4190,19 +4233,19 @@ fn board_release_at(path: &str, body: &Value) -> Value {
         "owner": owner,
         "released": n == 1,
         "note": if n == 1 {
-            "tarea liberada"
+            "task released"
         } else {
-            "no estaba reclamada por ti: no se toca"
+            "it was not claimed by you: it is left alone"
         },
     })
 }
 
-/// Reporta el resultado de una tarea (protocolo de 3 líneas del bus).
+/// Reports the result of a task (3-line protocol of the bus).
 pub fn board_report(body: &Value) -> Value {
     board_report_at(&coord_board_path(), body)
 }
 
-/// Igual que [`board_report`] pero sobre un tablero concreto (para las pruebas).
+/// Same as [`board_report`] but on a specific board (for the tests).
 fn board_report_at(path: &str, body: &Value) -> Value {
     let task_id = body
         .get("task_id")
@@ -4263,16 +4306,16 @@ fn board_report_at(path: &str, body: &Value) -> Value {
         "note": if n == 1 {
             "resultado reportado"
         } else {
-            "no estaba reclamada por ti: no se toca"
+            "it was not claimed by you: it is left alone"
         },
     })
 }
 
-/// Instala un APK en el dispositivo (`pm install -r`), con root.
+/// Installs an APK on the device (`pm install -r`), with root.
 ///
-/// Es una acción **destructiva**: exige `confirm: true`.  La ruta se valida
-/// (sin comillas ni metacarácteres de shell) y el resultado que se devuelve es
-/// el de `pm` de verdad, no un "hecho" inventado.
+/// It is a **destructive** action: it requires `confirm: true`.  The path is
+/// validated (no quotes nor shell metacharacters) and the returned result is
+/// the real one from `pm`, not an invented "done".
 pub fn admin_install_apk(body: &Value) -> Value {
     if !body
         .get("confirm")
@@ -4282,7 +4325,7 @@ pub fn admin_install_apk(body: &Value) -> Value {
         return json!({
             "ok": false,
             "error": "confirmation_required",
-            "hint": "instalar un APK cambia el dispositivo: repite con confirm=true",
+            "hint": "installing an APK changes the device: repeat with confirm=true",
         });
     }
     let path = body
@@ -4294,7 +4337,7 @@ pub fn admin_install_apk(body: &Value) -> Value {
     if path.is_empty() {
         return json!({ "ok": false, "error": "missing_path" });
     }
-    // Ruta segura: sin espacios, comillas, `;|&$()<>` ni saltos de línea.
+    // Safe path: no spaces, quotes, `;|&$()<>` nor line breaks.
     let safe = path
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "/._-+@=%".contains(c));
@@ -4302,7 +4345,7 @@ pub fn admin_install_apk(body: &Value) -> Value {
         return json!({
             "ok": false,
             "error": "invalid_path",
-            "reason": "la ruta sólo puede llevar letras, dígitos y / . _ - + @ = %",
+            "reason": "the path may only contain letters, digits and / . _ - + @ = %",
         });
     }
     let cmd = format!("pm install -r {}", path);
@@ -4322,19 +4365,19 @@ pub fn admin_install_apk(body: &Value) -> Value {
         "stdout": r.stdout,
         "stderr": r.stderr,
         "note": if ok {
-            "pm install devolvió Success"
+            "pm install returned Success"
         } else {
-            "pm install no devolvió Success: mira stderr"
+            "pm install did not return Success: check stderr"
         },
     })
 }
 
-/// Ejecuta una orden con **root** en el dispositivo.
+/// Runs a command with **root** on the device.
 ///
-/// Acción destructiva ⇒ `confirm: true` obligatorio.  La orden se limita en
-/// longitud, la salida se recorta y queda auditada (`crate::android::audit`).
-/// Esto es exactamente lo que pidió el usuario ("abrir una shell y hacer
-/// root"), pero con una doble barrera: API key + token de sesión + confirm.
+/// Destructive action ⇒ `confirm: true` is mandatory.  The command is limited
+/// in length, the output is truncated and it is audited (`crate::android::audit`).
+/// This is exactly what the user asked for ("open a shell and get root"), but
+/// with a double barrier: API key + session token + confirm.
 pub fn admin_shell(body: &Value) -> Value {
     if !body
         .get("confirm")
@@ -4344,7 +4387,7 @@ pub fn admin_shell(body: &Value) -> Value {
         return json!({
             "ok": false,
             "error": "confirmation_required",
-            "hint": "una shell root ejecuta lo que le pidas: repite con confirm=true",
+            "hint": "a root shell runs whatever you ask for: repeat with confirm=true",
         });
     }
     let cmd = body
@@ -4378,18 +4421,18 @@ pub fn admin_shell(body: &Value) -> Value {
         "timed_out": r.timed_out,
         "stdout": r.stdout,
         "stderr": r.stderr,
-        "note": "orden ejecutada con root; la salida está recortada",
+        "note": "command executed with root; the output is truncated",
     })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 13) Voz del daemon (W0) por la API v2
+// 13) Voice of the daemon (W0) through the v2 API
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Estado real de la voz (identidad, cooldown, presupuesto, bucle autónomo).
+/// Real state of the voice (identity, cooldown, budget, autonomous loop).
 ///
-/// Si el módulo de voz no está compilado en esta build, se responde con
-/// `available:false` y el motivo: nunca un estado inventado.
+/// If the voice module is not compiled in this build, it answers with
+/// `available:false` and the reason: never an invented state.
 pub fn voice_status() -> Value {
     match crate::voice_runtime::status() {
         v => json!({
@@ -4402,7 +4445,7 @@ pub fn voice_status() -> Value {
     }
 }
 
-/// Acción de la voz: `status` | `whoami` | `plan` | `act` | `speak`.
+/// Voice action: `status` | `whoami` | `plan` | `act` | `speak`.
 pub fn voice_action(action: &str, body: &Value) -> Value {
     let a = if action.is_empty() { "status" } else { action };
     let r = crate::voice_runtime::handle(a, body);
@@ -4415,18 +4458,18 @@ pub fn voice_action(action: &str, body: &Value) -> Value {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 14) Acciones administrativas (con confirmación explícita)
+// 14) Administrative actions (with explicit confirmation)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Reinicio de la instancia.
+/// Restart of the instance.
 ///
-/// El daemon corre bajo un supervisor que lo relanza: la forma limpia de
-/// "reiniciar" es **salir con éxito** (`exit(0)`) y que el supervisor levante
-/// el binario de nuevo.  Por eso la respuesta se envía **antes** de salir y la
-/// UI avisa de que la conexión se va a cortar.
+/// The daemon runs under a supervisor that relaunches it: the clean way to
+/// "restart" is to **exit successfully** (`exit(0)`) and let the supervisor
+/// bring the binary up again.  That is why the response is sent **before**
+/// exiting and the UI warns that the connection is about to drop.
 ///
-/// Exige `confirm: true` y tiene un enfriamiento de 30 s (evita bucles de
-/// reinicio si alguien pulsa el botón en racha).
+/// It requires `confirm: true` and has a 30 s cooldown (it avoids restart
+/// loops if somebody presses the button in a row).
 pub fn admin_restart(body: &Value) -> Value {
     if !body
         .get("confirm")
@@ -4436,7 +4479,7 @@ pub fn admin_restart(body: &Value) -> Value {
         return json!({
             "ok": false,
             "error": "confirmation_required",
-            "hint": "esta acción reinicia el daemon: repite con confirm=true",
+            "hint": "this action restarts MegaDaemon: repeat with confirm=true",
         });
     }
     let marker = format!("{}/restart_requested", cockpit_state_dir());
@@ -4449,14 +4492,15 @@ pub fn admin_restart(body: &Value) -> Value {
                     return json!({
                         "ok": false,
                         "error": "cooldown",
-                        "reason": "ya se pidió un reinicio hace menos de 30 s",
+                        "reason": "a restart was already requested less than 30 s ago",
                     });
                 }
             }
         }
     }
     let _ = std::fs::write(&marker, format!("{}\n", now));
-    // Salimos en un hilo aparte para que la respuesta HTTP llegue al cliente.
+    // It exits in a separate thread so that the HTTP response reaches the
+    // client.
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_millis(600));
         std::process::exit(0);
@@ -4465,7 +4509,7 @@ pub fn admin_restart(body: &Value) -> Value {
         "ok": true,
         "scheduled": true,
         "eta_ms": 600,
-        "note": "el daemon sale ahora y el supervisor lo vuelve a levantar; esta sesión se cortará",
+        "note": "MegaDaemon exits now and the supervisor brings it back up; this session will be cut",
     })
 }
 
@@ -4473,20 +4517,20 @@ pub fn admin_restart(body: &Value) -> Value {
 // Router
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Router de la API v2: `(método, path, body)` → respuesta JSON.
+/// Router of the v2 API: `(method, path, body)` → JSON response.
 ///
-/// Devuelve `None` si la ruta no es de la v2 (para que `cockpit_server` siga
-/// con su propio flujo).
+/// It returns `None` if the route is not a v2 one (so that `cockpit_server`
+/// goes on with its own flow).
 ///
-/// Los errores se devuelven con `"ok": false` y un `error` legible; el
-/// servidor HTTP decide el status (401/403 los pone la capa de auth).
+/// The errors are returned with `"ok": false` and a readable `error`; the HTTP
+/// server decides the status (401/403 are set by the auth layer).
 // ---------------------------------------------------------------------------
-// Antigravity: el motor agéntico del móvil, desde la API de MegaDaemon
+// Antigravity: the agentic engine of the phone, from the MegaDaemon API
 // ---------------------------------------------------------------------------
 
-/// Configuración del puente: `127.0.0.1:45157` por defecto; se puede
-/// redirigir con `MD_ANTIGRAVITY_URL` (host:puerto) para cuando el daemon
-/// corre en otro nodo.
+/// Configuration of the bridge: `127.0.0.1:45157` by default; it can be
+/// redirected with `MD_ANTIGRAVITY_URL` (host:port) for when the daemon
+/// runs on another node.
 fn antigravity_cfg() -> crate::antigravity_bridge::BridgeConfig {
     let mut cfg = crate::antigravity_bridge::BridgeConfig::default();
     if let Ok(url) = std::env::var("MD_ANTIGRAVITY_URL") {
@@ -4506,13 +4550,112 @@ fn antigravity_cfg() -> crate::antigravity_bridge::BridgeConfig {
     cfg
 }
 
-/// Abre el puente; si falla, devuelve el error como JSON (nunca panic).
+/// Opens the bridge; if it fails, it returns the error as JSON (never panics).
 fn antigravity_bridge() -> Result<crate::antigravity_bridge::AntigravityBridge, Value> {
     crate::antigravity_bridge::AntigravityBridge::new(&antigravity_cfg())
         .map_err(|e| json!({ "ok": false, "error": e.to_string() }))
 }
 
-/// Panel Antigravity en un fetch: estado + catálogo + tareas.
+/// Antigravity panel in one fetch: state + catalog + tasks.
+/// State and control of the **HOOKING** of Antigravity.
+///
+/// MEASURED (2026-11-28): the Antigravity panel in the Web UI was **read
+/// only**: there was no way at all to ENABLE nor to DISABLE the language
+/// server patch (the "hooking") nor the GUI gate.  The user had to go to the
+/// MCP (`antigravity_endpoint`) by hand.
+///
+/// Here the **same** dispatch of the tool is reused (single source): the Web
+/// UI does exactly what the MCP does, with the same rules (`confirmar`
+/// mandatory, a port the daemon really listens on).
+pub fn antigravity_hook(body: &Value) -> Value {
+    let mut args = body.clone();
+    if let Some(o) = args.as_object_mut() {
+        // The UI body uses "accion"/"confirmar"; the tool uses
+        // "action"/"confirm".  Both forms are accepted.
+        let accion = o
+            .get("accion")
+            .cloned()
+            .or_else(|| o.get("action").cloned())
+            .unwrap_or_else(|| Value::String("estado".into()));
+        o.insert("action".into(), accion);
+        if let Some(c) = o.get("confirmar").cloned() {
+            o.insert("confirm".into(), c);
+        }
+    }
+    match crate::antigravity_endpoint::dispatch("antigravity_endpoint", &args) {
+        Some(v) => {
+            let resultado = v.get("resultado").cloned().unwrap_or(Value::Null);
+            let accion = v.get("accion").cloned().unwrap_or(Value::Null);
+            // The state is returned flat (the UI consumes it); the actions
+            // return their report + the executed action.
+            if let Some(obj) = resultado.as_object() {
+                let mut out = obj.clone();
+                out.insert("accion".into(), accion);
+                json!(out)
+            } else {
+                json!({ "accion": accion, "resultado": resultado })
+            }
+        }
+        None => json!({"ok": false, "error": "tool not found"}),
+    }
+}
+
+/// MEASURED (2026-11-30): the SQLite MITM of Antigravity from the web UI.
+///
+/// The MITM (the "lying DB" that is mounted over the app's one) could **only**
+/// be enabled from the MCP: the web UI had no control at all, so "enable and
+/// disable" was not "even in the web UI".
+///
+/// Here the SAME code as the tool is called (`sqlite_mitm::activar` /
+/// `desactivar` / `capturar` / `estado_mitm`) and the rewrite rules are parsed
+/// with the SAME function (`sqlite_mitm::parsear_reescrituras`) => the two
+/// surfaces do exactly the same thing.
+///
+/// Body: `{accion: activar|desactivar|capturar|estado, ocultar?: [ids],
+/// reescribir?: ["viejo=nuevo"] | [["viejo","nuevo"]], limite?: n}`.
+pub fn antigravity_mitm(body: &Value) -> Value {
+    let accion = body
+        .get("accion")
+        .or_else(|| body.get("action"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("estado")
+        .to_string();
+    let limite = body.get("limite").and_then(|v| v.as_u64()).unwrap_or(5000) as usize;
+    let ocultar: Vec<String> = body
+        .get("ocultar")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let reescribir = crate::sqlite_mitm::parsear_reescrituras(body.get("reescribir"));
+    match accion.as_str() {
+        "activar" => match crate::sqlite_mitm::activar(&ocultar, &reescribir) {
+            Ok(v) => v,
+            Err(e) => json!({"ok": false, "error": e}),
+        },
+        "desactivar" => match crate::sqlite_mitm::desactivar() {
+            Ok(v) => v,
+            Err(e) => json!({"ok": false, "error": e}),
+        },
+        "capturar" => match crate::sqlite_mitm::capturar(limite) {
+            Ok(v) => v,
+            Err(e) => json!({"ok": false, "error": e}),
+        },
+        "estado" => match crate::sqlite_mitm::estado_mitm() {
+            Ok(v) => v,
+            Err(e) => json!({"ok": false, "error": e}),
+        },
+        otro => json!({
+            "ok": false,
+            "error": format!("accion_desconocida: {otro}"),
+            "acciones": ["estado", "activar", "desactivar", "capturar"],
+        }),
+    }
+}
+
 fn antigravity_overview() -> Value {
     let br = match antigravity_bridge() {
         Ok(b) => b,
@@ -4539,7 +4682,7 @@ fn antigravity_overview() -> Value {
     })
 }
 
-/// Un modelo en JSON (mismo formato en la API, el MCP y la CLI).
+/// A model in JSON (same format in the API, the MCP and the CLI).
 fn antigravity_model_json(m: &crate::antigravity_bridge::ModelEntry) -> Value {
     json!({
         "id": m.id,
@@ -4558,7 +4701,7 @@ fn antigravity_model_json(m: &crate::antigravity_bridge::ModelEntry) -> Value {
     })
 }
 
-/// Catálogo real de modelos.
+/// Real catalog of models.
 fn antigravity_models() -> Value {
     let br = match antigravity_bridge() {
         Ok(b) => b,
@@ -4577,7 +4720,7 @@ fn antigravity_models() -> Value {
     })
 }
 
-/// Conversaciones del agente de Antigravity.
+/// Conversations of the Antigravity agent.
 fn antigravity_conversations() -> Value {
     let br = match antigravity_bridge() {
         Ok(b) => b,
@@ -4602,10 +4745,10 @@ fn antigravity_conversations() -> Value {
     })
 }
 
-/// Búsqueda en las conversaciones.
+/// Search in the conversations.
 fn antigravity_search(q: &str, limit: u32) -> Value {
     if q.trim().is_empty() {
-        return json!({ "ok": false, "error": "falta el parámetro q" });
+        return json!({ "ok": false, "error": "the q parameter is missing" });
     }
     let br = match antigravity_bridge() {
         Ok(b) => b,
@@ -4617,10 +4760,10 @@ fn antigravity_search(q: &str, limit: u32) -> Value {
     }
 }
 
-/// Una conversación completa (pasos resumidos).
+/// A whole conversation (summarized steps).
 fn antigravity_conversation(id: &str) -> Value {
     if id.trim().is_empty() {
-        return json!({ "ok": false, "error": "falta el parámetro id" });
+        return json!({ "ok": false, "error": "the id parameter is missing" });
     }
     let br = match antigravity_bridge() {
         Ok(b) => b,
@@ -4643,7 +4786,7 @@ fn antigravity_conversation(id: &str) -> Value {
     }
 }
 
-/// Cola de tareas del daemon de Antigravity.
+/// Task queue of the Antigravity daemon.
 fn antigravity_tasks() -> Value {
     let br = match antigravity_bridge() {
         Ok(b) => b,
@@ -4668,20 +4811,20 @@ fn antigravity_tasks() -> Value {
     }
 }
 
-/// Encola trabajo en el agente de Antigravity.
+/// Queues work in the Antigravity agent.
 ///
-/// Modifica el estado de la cuenta del usuario (crea una conversación y
-/// consume cuota) ⇒ exige `confirm=true`, como el resto de acciones que
-/// escriben en el dispositivo.
+/// It modifies the state of the user's account (creates a conversation and
+/// consumes quota) ⇒ it requires `confirm=true`, like the rest of the actions
+/// that write on the device.
 fn antigravity_enqueue(prompt: &str, workspaces: &[String], confirm: bool) -> Value {
     if prompt.trim().is_empty() {
-        return json!({ "ok": false, "error": "falta prompt" });
+        return json!({ "ok": false, "error": "the prompt is missing" });
     }
     if !confirm {
         return json!({
             "ok": false,
             "error": "antigravity enqueue exige confirm=true",
-            "hint": "encola trabajo real en el agente de Antigravity (consume cuota y crea una conversación)",
+            "hint": "enqueues real work in the Antigravity agent (consumes quota and creates a conversation)",
         });
     }
     let br = match antigravity_bridge() {
@@ -4695,10 +4838,10 @@ fn antigravity_enqueue(prompt: &str, workspaces: &[String], confirm: bool) -> Va
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// VISTAS NUEVAS (2026-11-23): la UI refleja de verdad el daemon.
+// NEW VIEWS (2026-11-23): the UI really mirrors the daemon.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// **Logs**: catálogo de las fuentes (`sin` `fuente`) o el tail de una.
+/// **Logs**: catalog of the sources (`sin` `fuente`) or the tail of one.
 ///
 /// `?fuente=daemon&lineas=200&filtro=error&nivel=warn`
 pub fn logs_view(query: &str) -> Value {
@@ -4721,17 +4864,17 @@ pub fn logs_view(query: &str) -> Value {
     crate::logs::tail(&fuente, lineas, &filtro, &nivel, desde)
 }
 
-/// **Configuración**: informe completo (valores, fábrica, qué se editó).
+/// **Config**: full report (values, factory, what was edited).
 pub fn config_view() -> Value {
     crate::config_efectiva::informe()
 }
 
-/// **Configuración**: aplica cambios (valida antes de escribir).
+/// **Config**: applies changes (validates before writing).
 pub fn config_apply(body: &Value) -> Value {
-    // Formato admitido: {"cambios": {...}} o el objeto plano.
+    // Accepted format: {"cambios": {...}} or the plain object.
     let cambios = body.get("cambios").cloned().unwrap_or_else(|| body.clone());
     if !cambios.is_object() || cambios.as_object().map(|o| o.is_empty()).unwrap_or(true) {
-        return json!({"ok": false, "error": "no hay cambios que aplicar"});
+        return json!({"ok": false, "error": "there is nothing to apply"});
     }
     if let Err(e) = crate::config_efectiva::validar(&cambios) {
         return json!({"ok": false, "error": e});
@@ -4741,16 +4884,16 @@ pub fn config_apply(body: &Value) -> Value {
             "ok": true,
             "aplicado": cambios,
             "efectiva": cfg,
-            "aviso": "los cambios se aplican en caliente; hay que reiniciar el daemon para los ajustes de arranque",
+            "aviso": "the changes are applied on the fly; MegaDaemon must be restarted for the startup settings",
         }),
         Err(e) => json!({"ok": false, "error": e}),
     }
 }
 
-/// **Catálogo de tools**: las 62 tools con su descripción y su esquema.
+/// **Tools catalog**: the 62 tools with their description and their schema.
 ///
-/// Es lo que convierte la UI en un explorador real del daemon: cada tool
-/// tiene su formulario y se puede ejecutar sin salir de la página.
+/// This is what turns the UI into a real explorer of the daemon: every tool
+/// has its form and can be run without leaving the page.
 pub fn tools_catalogo() -> Value {
     let defs = crate::mcp_ext::tool_definitions();
     let mcp = crate::mcp_server::tool_definitions();
@@ -4762,7 +4905,7 @@ pub fn tools_catalogo() -> Value {
             }
         }
     }
-    // Agrupadas por prefijo funcional: así la UI puede hacer secciones.
+    // Grouped by functional prefix: that way the UI can do sections.
     let mut grupos: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     for t in &todas {
         let n = t.get("name").and_then(|v| v.as_str()).unwrap_or("?");
@@ -4825,7 +4968,7 @@ pub fn tools_catalogo() -> Value {
     })
 }
 
-/// Sondea el `/health` de un nodo remoto (2,5 s como máximo).
+/// Probes the `/health` of a remote node (2.5 s at most).
 fn sondear_vivo(url: &str) -> Value {
     let destino = format!("{}/health", url.trim_end_matches('/'));
     let mut opts = crate::http_transfer::Opciones::default();
@@ -4851,20 +4994,20 @@ fn sondear_vivo(url: &str) -> Value {
     }
 }
 
-/// **Detalle de los nodos**: la ficha completa de cada nodo conectado.
+/// **Node detail**: the full record of each connected node.
 ///
-/// Cada nodo lleva: su identidad (rol, host, plataforma, versión,
-/// capacidades, dirección), su latido, si está vivo, su URL (del tablón, con
-/// el túnel del móvil incluido) y — si se puede — su **estado vivo**
-/// (build, uptime, RAM, batería, cola) leído por HTTP.
+/// Every node carries: its identity (role, host, platform, version,
+/// capabilities, address), its heartbeat, whether it is alive, its URL (from
+/// the board, the phone's tunnel included) and — if possible — its **live
+/// state** (build, uptime, RAM, battery, queue) read over HTTP.
 pub fn nodes_detalle() -> Value {
     let board = mesh_snapshot();
     let mut lista: Vec<Value> = Vec::new();
     let mut urls: std::collections::BTreeMap<String, String> = Default::default();
 
-    // Las URLs las publica el tablón de resonancia (el móvil se anuncia con
-    // la suya: es lo que permite localizarlo sin ADB).  Las cartas de tipo
-    // "latido" llevan {url, puerto}.
+    // The URLs are published by the resonance board (the phone announces
+    // itself with its own: that is what makes it possible to locate it
+    // without ADB).  The "latido" cards carry {url, puerto}.
     if let Ok(mut t) = crate::resonance::Tablon::abrir(&cockpit_state_dir()) {
         let _ = t.cargar_local();
         for c in &t.cartas {
@@ -4904,14 +5047,14 @@ pub fn nodes_detalle() -> Value {
         }
     }
 
-    // Nodos ANUNCIADOS en el tablón de Drive (resonance): el movil se
-    // anuncia con su URL y los demas se anuncian igual.  Esta es la via
-    // real de connexion entre el movil y el PC: el tablero del bus es un
-    // fichero LOCAL (compartido solo si comparten state dir), el tablón de
-    // Drive es compartido de verdad.
+    // Nodes ANNOUNCED in the Drive board (resonance): the phone announces
+    // itself with its URL and the others do the same.  This is the real way
+    // of connecting the phone and the PC: the board of the bus is a LOCAL
+    // file (shared only if they share the state dir), the Drive board is
+    // really shared.
     //
-    // MEDIDO (2026-11-23): sin esto, el movil decia "Sin nodos" aunque el
-    // PC estuviese vivo y anunciado.
+    // MEASURED (2026-11-23): without this, the phone said "Sin nodos" even
+    // if the PC was alive and announced.
     let ya_conocidos: Vec<String> = lista
         .iter()
         .filter_map(|n| n.get("id").and_then(|v| v.as_str()).map(|s| s.to_string()))
@@ -4933,7 +5076,7 @@ pub fn nodes_detalle() -> Value {
             "es_yo": false,
             "url": url,
             "vivo": true,
-            "origen": "tablón de Drive (latido)",
+            "origen": "Drive board (heartbeat)",
             "edad_s": -1,
         }));
     }
@@ -4977,13 +5120,13 @@ pub fn nodes_detalle() -> Value {
         }
     }
 
-    // **Sondeo vivo** de los nodos conectados: se les pregunta por su
-    // /health y se guarda lo que responden (build, uptime, version).  Es lo
-    // que hace que la vista de nodos sea informacion y no una lista de
-    // nombres: si un nodo esta caido, se ve CAIDO.
+    // **Live probing** of the connected nodes: they are asked for their
+    // /health and what they answer is stored (build, uptime, version).  That
+    // is what makes the node view information and not a list of names: if a
+    // node is down, it is seen as DOWN.
     //
-    // Presupuesto: 2,5 s por nodo y como mucho 6 sondeos => la vista nunca
-    // se queda colgada aunque la flota este perdida.
+    // Budget: 2.5 s per node and at most 6 probes => the view never hangs even
+    // if the fleet is lost.
     let max_sondeos = 6usize;
     let mut sondeados = 0usize;
     for n in lista.iter_mut() {
@@ -5004,7 +5147,7 @@ pub fn nodes_detalle() -> Value {
         o.insert("sondeo".to_string(), salud);
     }
 
-    // Estado vivo del nodo local (barato: todo es local).
+    // Live state of the local node (cheap: it is all local).
     if let Some(o) = lista
         .iter_mut()
         .find(|n| n.get("es_yo").and_then(|v| v.as_bool()).unwrap_or(false))
@@ -5032,11 +5175,11 @@ pub fn nodes_detalle() -> Value {
     })
 }
 
-/// **Sistema**: telemetría real del nodo (no lo que el daemon cree).
+/// **System**: real telemetry of the node (not what the daemon believes).
 pub fn sistema_view() -> Value {
     let (pstate, pol) = crate::power_policy::current_policy();
-    // La bateria y la politica se serializan a mano: sus structs no
-    // implementan Serialize (son del dominio, no de la API).
+    // The battery and the policy are serialized by hand: their structs do not
+    // implement Serialize (they belong to the domain, not to the API).
     let bat = crate::battery_advanced::read_battery("/sys/class/power_supply")
         .map(|b| {
             json!({
@@ -5098,7 +5241,7 @@ pub fn sistema_view() -> Value {
     })
 }
 
-/// **Cuotas**: cuánto queda de cada modelo y del presupuesto diario.
+/// **Quotas**: how much is left of each model and of the daily budget.
 pub fn quota_view() -> Value {
     json!({
         "ok": true,
@@ -5110,12 +5253,25 @@ pub fn quota_view() -> Value {
     })
 }
 
-/// **Instrumentación AGY**: estado vivo de cada pieza.
+/// **AGY instrumentation**: live state of each piece.
 pub fn instrumentacion_view() -> Value {
-    crate::instrumentacion_agy::estado()
+    let est = crate::instrumentacion_agy::estado();
+    let piezas = crate::instrumentacion_agy::piezas_lista(&est);
+    let modos = crate::instrumentacion_agy::modos();
+    let knobs = crate::instrumentacion_agy::knobs();
+    let mut v = est;
+    if let Some(o) = v.as_object_mut() {
+        // MEASURED (2026-12-01): the plain state did not say which pieces can
+        // be enabled ONE BY ONE (nor the modes nor the settings) ⇒ the UI had
+        // to guess it.
+        o.insert("piezas".to_string(), json!(piezas));
+        o.insert("modos".to_string(), modos);
+        o.insert("knobs".to_string(), knobs);
+    }
+    v
 }
 
-/// **Instrumentación AGY**: aplica (o restaura) lo que diga la configuración.
+/// **AGY instrumentation**: applies (or restores) what the configuration says.
 pub fn instrumentacion_apply(body: &Value) -> Value {
     let confirmar = body
         .get("confirmar")
@@ -5136,24 +5292,47 @@ pub fn instrumentacion_apply(body: &Value) -> Value {
         "restore" => crate::instrumentacion_agy::dispatch(
             &json!({"accion": "restore", "confirmar": confirmar}),
         ),
-        other => json!({"ok": false, "error": format!("accion desconocida: {other}")}),
+        // MEASURED (2026-12-01): the UI had no way to act on ONE piece (all or
+        // nothing).  This is what was missing for "enable and disable" to be
+        // really granular.
+        "piezas" => crate::instrumentacion_agy::piezas(),
+        "pieza" => {
+            let pieza = body.get("pieza").and_then(|v| v.as_str()).unwrap_or("");
+            let activar = body
+                .get("activar")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            crate::instrumentacion_agy::conmutar(pieza, activar, puerto, confirmar)
+        }
+        "modos" => json!({"ok": true, "modos": crate::instrumentacion_agy::modos()}),
+        "modo" => {
+            let modo = body.get("modo").and_then(|v| v.as_str()).unwrap_or("");
+            crate::instrumentacion_agy::aplicar_modo(modo, puerto, confirmar)
+        }
+        "knobs" => json!({"ok": true, "knobs": crate::instrumentacion_agy::knobs()}),
+        "config" => {
+            let cambios = body.get("config").cloned().unwrap_or(json!({}));
+            crate::instrumentacion_agy::guardar_knobs(&cambios)
+        }
+        other => json!({"ok": false, "error": format!("accion_desconocida: {other}"),
+                       "motivo": "actions: aplicar|plan|restore|piezas|pieza|modos|modo|knobs|config"}),
     }
 }
 
-/// **Stack autocontenido**: estado de cada fichero (embebido vs disco).
+/// **Self-contained stack**: state of each file (embedded vs disk).
 ///
-/// MEDIDO (2026-11-25): el móvil se rompía porque el binario se actualizaba
-/// pero el supervisor se quedaba viejo ⇒ no encontraba el binario ⇒ no
-/// podía relanzar el daemon.  Este endpoint dice, fichero a fichero, si lo
-/// que hay en disco es EXACTAMENTE lo que lleva el binario.
+/// MEASURED (2026-11-25): the phone used to break because the binary was
+/// updated but the supervisor stayed old ⇒ it did not find the binary ⇒ it
+/// could not relaunch the daemon.  This endpoint says, file by file, whether
+/// what is on disk is EXACTLY what the binary carries.
 pub fn stack_view() -> Value {
     crate::stack::estado_json(&crate::stack::Config::del_entorno())
 }
 
-/// **Reconcilia el stack**: reescribe lo que difiere del embebido.
+/// **Reconciles the stack**: rewrites what differs from the embedded one.
 ///
-/// Es idempotente.  `confirmar=true` es obligatorio para escribir (igual
-/// que en el resto de endpoints que tocan el sistema).
+/// It is idempotent.  `confirmar=true` is mandatory to write (as in the rest
+/// of the endpoints that touch the system).
 pub fn stack_apply(body: &Value) -> Value {
     let confirmar = body
         .get("confirmar")
@@ -5165,19 +5344,19 @@ pub fn stack_apply(body: &Value) -> Value {
         .unwrap_or("reconciliar")
         .to_string();
     if accion != "reconciliar" && accion != "repair" {
-        return json!({"ok": false, "error": format!("accion desconocida: {accion}")});
+        return json!({"ok": false, "error": format!("accion_desconocida: {accion}")});
     }
     if !confirmar {
         return json!({
             "ok": false,
-            "error": "hace falta confirmar=true para reconciliar el stack",
+            "error": "confirmar=true is required to reconcile the stack",
             "estado": stack_view(),
         });
     }
     let cfg = crate::stack::Config::del_entorno();
     let informe = crate::stack::reconciliar(&cfg);
-    // Si el supervisor cambio, hay que reiniciarlo: el proceso en
-    // ejecucion sigue siendo el viejo.  Lo revive el keeper.
+    // If the supervisor changed, it has to be restarted: the running process
+    // is still the old one.  The keeper brings it back.
     let reiniciado = if informe.supervisor_cambiado {
         crate::stack::reiniciar_supervisor()
     } else {
@@ -5191,11 +5370,11 @@ pub fn stack_apply(body: &Value) -> Value {
     })
 }
 
-/// **Diagnóstico del nodo**: lo recoge y lo publica en Drive.
+/// **Node diagnostics**: it gathers it and publishes it to Drive.
 ///
-/// MEDIDO (2026-11-25): pedirle al usuario que pegase la salida del
-/// terminal en el chat era lento y se perdía.  Con esto el nodo publica su
-/// estado en Drive y el root lo lee solo.
+/// MEASURED (2026-11-25): asking the user to paste the terminal output in the
+/// chat was slow and got lost.  With this the node publishes its state to
+/// Drive and the root reads it on its own.
 pub fn diagnostico_apply(body: &Value) -> Value {
     let confirmar = body
         .get("confirmar")
@@ -5211,7 +5390,7 @@ pub fn diagnostico_apply(body: &Value) -> Value {
             if !confirmar {
                 return json!({
                     "ok": false,
-                    "error": "hace falta confirmar=true para publicar en Drive",
+                    "error": "confirmar=true is required to publish to Drive",
                 });
             }
             match crate::diagnostico::publicar() {
@@ -5223,7 +5402,7 @@ pub fn diagnostico_apply(body: &Value) -> Value {
     }
 }
 
-/// Perfiles de energía: los de fábrica + los guardados por el usuario.
+/// Energy profiles: the factory ones + the ones saved by the user.
 fn perfiles_energia() -> Value {
     let mut p = crate::energy_automation::builtin_profiles();
     let ruta = format!("{}/energy_profiles.json", cockpit_state_dir());
@@ -5237,7 +5416,7 @@ fn perfiles_energia() -> Value {
         .collect::<Vec<_>>())
 }
 
-/// Inventario de backups (lo que hay realmente en el state dir).
+/// Inventory of backups (what is really in the state dir).
 fn inventario_backups() -> Value {
     let items = crate::backup_full::inventory(&cockpit_state_dir());
     json!({
@@ -5254,7 +5433,7 @@ fn inventario_backups() -> Value {
     })
 }
 
-/// Últimos jobs de la cola durable.
+/// Last jobs of the durable queue.
 fn jobs_recientes() -> Value {
     let db = format!("{}/megadaemon_jobs.db", cockpit_state_dir());
     match crate::job_queue::JobQueue::open(std::path::Path::new(&db)) {
@@ -5266,7 +5445,7 @@ fn jobs_recientes() -> Value {
     }
 }
 
-/// **Backups y Drive**: estado real del almacén y de los últimos respaldos.
+/// **Backups and Drive**: real state of the store and of the last backups.
 pub fn backups_view() -> Value {
     json!({
         "ok": true,
@@ -5284,8 +5463,8 @@ pub fn backups_view() -> Value {
 pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
     let (route, query) = split_query(path);
     let m = method.to_ascii_uppercase();
-    // Alias pedido por el enjambre: /api/mesh_findings ≡ /api/v2/mesh_findings.
-    // No es público: lo protegen el gate de API key y `requires_auth()`.
+    // Alias asked for by the swarm: /api/mesh_findings ≡ /api/v2/mesh_findings.
+    // It is not public: the API key gate and `requires_auth()` protect it.
     if route == "/api/mesh_findings" {
         return Some(mesh_findings(query));
     }
@@ -5300,11 +5479,11 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
     let s = |k: &str| b.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     let n = |k: &str| b.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
 
-    // Una ruta v2 que entre en pánico NO debe tumbar el daemon: el `catch`
-    // la convierte en un error legible.  v15 ya desenrolla (el perfil release
-    // NO usa `panic="abort"`), así que el catch es efectivo; además las rutas
-    // de la v2 no usan `expect()`/`unwrap()` sobre datos que vienen del
-    // exterior, para que el caso normal no llegue ni a panic.
+    // A v2 route that panics must NOT bring the daemon down: the `catch`
+    // turns it into a readable error.  v15 already unwinds (the release
+    // profile does NOT use `panic="abort"`), so the catch is effective; on
+    // top of that, the v2 routes do not use `expect()`/`unwrap()` on data
+    // that comes from the outside, so the normal case does not even panic.
     let out =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match (m.as_str(), route) {
             ("GET", "/api/v2/dashboard") => dashboard(),
@@ -5317,6 +5496,10 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("GET", "/api/v2/agentic") => agentic_loop_status(),
             ("GET", "/api/v2/share") => shared_files(),
             ("GET", "/api/v2/routes") => routes_doc(),
+            ("GET", "/api/v2/i18n") => {
+                let loc = query_get(query, "locale").unwrap_or_default();
+                crate::i18n::summary(&loc)
+            }
             ("GET", "/api/v2/antigravity") => antigravity_overview(),
             ("GET", "/api/v2/antigravity/models") => antigravity_models(),
             ("GET", "/api/v2/antigravity/conversations") => antigravity_conversations(),
@@ -5394,9 +5577,18 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("POST", "/api/v2/admin/install_apk") => admin_install_apk(&b),
             ("POST", "/api/v2/admin/shell") => admin_shell(&b),
             ("POST", "/api/v2/antigravity/reparar-proyectos") => {
-                let confirm = body.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+                let confirm = body
+                    .get("confirm")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
                 crate::antigravity_sessions::reparar_proyectos(confirm)
             }
+            // MEASURED (2026-11-28): enable/disable the hooking from the UI.
+            ("GET", "/api/v2/antigravity/hook") => antigravity_hook(&json!({})),
+            ("POST", "/api/v2/antigravity/hook") => antigravity_hook(&b),
+            // MEASURED (2026-11-30): the SQLite MITM from the web UI.
+            ("GET", "/api/v2/antigravity/mitm") => antigravity_mitm(&json!({})),
+            ("POST", "/api/v2/antigravity/mitm") => antigravity_mitm(&b),
             ("POST", "/api/v2/antigravity/enqueue") => {
                 let prompt = s("prompt");
                 let confirm = b.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
@@ -5433,14 +5625,14 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
                 "error": "unknown_route",
                 "method": m,
                 "path": route,
-                "hint": "consulta GET /api/v2/routes para la tabla completa",
+                "hint": "see GET /api/v2/routes for the full table",
             }),
         }))
         .unwrap_or_else(|_| {
             json!({
                 "ok": false,
                 "error": "internal_error",
-                "reason": "la ruta ha entrado en pánico; el daemon sigue en pie",
+                "reason": "the route panicked; MegaDaemon is still up",
                 "method": m,
                 "path": route,
             })
@@ -5456,9 +5648,9 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
 mod tests {
     use super::*;
 
-    /// El tablero se busca en TODAS las candidatas: si está en la tercera
-    /// (layout Android sin variable de entorno), se encuentra; y si aparece
-    /// en la primera, manda la primera.
+    /// The board is looked for in ALL the candidates: if it is in the third
+    /// one (Android layout without environment variable), it is found; and if
+    /// it shows up in the first one, the first one wins.
     #[test]
     fn el_tablon_se_resuelve_por_candidatas() {
         let base = std::env::temp_dir().join(format!("md-webui-boarddir-{}", std::process::id()));
@@ -5467,25 +5659,26 @@ mod tests {
         let b = base.join("bus");
         let c = base.join("bus_state");
         for d in [&a, &b, &c] {
-            std::fs::create_dir_all(d).expect("dir de prueba");
+            std::fs::create_dir_all(d).expect("test dir");
         }
         let cands = vec![
             a.to_string_lossy().to_string(),
             b.to_string_lossy().to_string(),
             c.to_string_lossy().to_string(),
         ];
-        // Sin tablero en ninguna: se escribe en la primera (la del daemon).
+        // No board in any of them: it is written in the first one (the
+        // daemon's).
         assert_eq!(coord_board_dir_in(&cands), cands[0]);
-        // El tablero real está en la tercera ⇒ se encuentra.
+        // The real board is in the third one ⇒ it is found.
         std::fs::write(c.join("board.sqlite"), b"x").expect("tablero");
         assert_eq!(coord_board_dir_in(&cands), cands[2]);
-        // Si aparece en la primera, manda la primera.
+        // If it shows up in the first one, the first one wins.
         std::fs::write(a.join("board.sqlite"), b"x").expect("tablero");
         assert_eq!(coord_board_dir_in(&cands), cands[0]);
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// Ruta del HTML de la UI v2 (relativo al crate).
+    /// Path of the HTML of the v2 UI (relative to the crate).
     fn ui_path() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("..")
@@ -5493,44 +5686,88 @@ mod tests {
             .join("cockpit_v2.html")
     }
 
-    /// Texto de la UI v2 (embebido en el binario como respaldo).
+    /// Path of the HTML of the Antigravity GUI (`/agy`).
+    ///
+    /// MEASURED (2026-12-01): this page had NOT a single test (the validation
+    /// of the v2 UI is about `cockpit_v2.html`).  It is the one the boss calls
+    /// "the Antigravity web GUI", so it is the one that matters most to
+    /// validate.
+    fn ui_agy_path() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("web")
+            .join("cockpit_antigravity.html")
+    }
+
+    /// Text of the Antigravity GUI (embedded in the binary as a fallback).
+    const UI_AGY_FALLBACK: &str = include_str!("../../web/cockpit_antigravity.html");
+
+    fn ui_agy_source() -> String {
+        fs::read_to_string(ui_agy_path()).unwrap_or_else(|_| UI_AGY_FALLBACK.to_string())
+    }
+
+    /// Text of the v2 UI (embedded in the binary as a fallback).
     const UI_FALLBACK: &str = include_str!("../../web/cockpit_v2.html");
 
     fn ui_source() -> String {
         fs::read_to_string(ui_path()).unwrap_or_else(|_| UI_FALLBACK.to_string())
     }
 
-    /// Extrae los paths literales que la UI pide con `fetch("...")`.
+    /// The markup WITHOUT the `<script>` blocks.
     ///
-    /// Se ignora el query string: `fetch("/api/v2/share/get?path=...")` llama
-    /// a la ruta `/api/v2/share/get` con parámetros.
+    /// MEASURED (2026-12-02): the ids that the JavaScript creates at
+    /// runtime are not ids of the document, so a scan of the whole file
+    /// reports false duplicates (the template `id="' + id + '"`).
+    fn sin_scripts(html: &str) -> String {
+        let mut fuera = String::with_capacity(html.len());
+        let mut resto = html;
+        while let Some(i) = resto.find("<script") {
+            fuera.push_str(&resto[..i]);
+            let after = &resto[i..];
+            match after.find("</script>") {
+                Some(j) => resto = &after[j + "</script>".len()..],
+                None => {
+                    fuera.push_str(after);
+                    return fuera;
+                }
+            }
+        }
+        fuera.push_str(resto);
+        fuera
+    }
+
+    /// Extracts the literal paths that the UI asks for with `fetch("...")`.
+    ///
+    /// The query string is ignored: `fetch("/api/v2/share/get?path=...")`
+    /// calls the route `/api/v2/share/get` with parameters.
     fn ui_fetch_paths(html: &str) -> Vec<String> {
         let mut out = vec![];
         let bytes = html.as_bytes();
-        // El needle va como `&str`: ni `&[u8; 6]` ni `&[u8]` implementan
-        // `Pattern` para `str::find` en este toolchain (E0277). Con `&str` la
-        // semántica es idéntica (mismo texto, misma longitud) y `.len()` = 6.
-        let needle = "fetch(";
-        let mut i = 0;
-        while let Some(pos) = html[i..].find(needle) {
-            let start = i + pos + needle.len();
-            let rest = &html[start..];
-            let rest = rest.trim_start();
-            if let Some(stripped) = rest.strip_prefix('"') {
-                if let Some(end) = stripped.find('"') {
-                    let raw = &stripped[..end];
-                    out.push(raw.split('?').next().unwrap_or(raw).to_string());
+        // MEASURED (2026-12-01): the event stream goes with `EventSource`
+        // (not with `fetch`), so both are looked for: otherwise the route
+        // `/api/v2/eventos` would look like "nobody uses it".
+        for needle in ["fetch(", "new EventSource(\""] {
+            let mut i = 0;
+            while let Some(pos) = html[i..].find(needle) {
+                let start = i + pos + needle.len();
+                let rest = &html[start..];
+                let rest = rest.trim_start();
+                if let Some(stripped) = rest.strip_prefix('"') {
+                    if let Some(end) = stripped.find('"') {
+                        let raw = &stripped[..end];
+                        out.push(raw.split('?').next().unwrap_or(raw).to_string());
+                    }
                 }
-            }
-            i = start;
-            if i >= bytes.len() {
-                break;
+                i = start;
+                if i >= bytes.len() {
+                    break;
+                }
             }
         }
         out
     }
 
-    /// Extrae los paths literales de API que usa la UI (`"/api/..."`).
+    /// Extracts the literal API paths that the UI uses (`"/api/..."`).
     fn ui_api_literals(html: &str) -> Vec<String> {
         let mut out = vec![];
         let mut rest = html;
@@ -5538,10 +5775,10 @@ mod tests {
             let after = &rest[pos + 1..];
             if let Some(end) = after.find('"') {
                 let raw = &after[..end];
-                // Los literales que acaban en "/" son prefijos que la UI
-                // concatena en runtime (p.ej. "/api/tool/" + tool): no son
-                // rutas por sí solos.  Las tools que se llaman así se validan
-                // aparte contra el catálogo MCP.
+                // The literals that end in "/" are prefixes that the UI
+                // concatenates at runtime (e.g. "/api/tool/" + tool): they are
+                // not routes by themselves.  The tools called that way are
+                // validated separately against the MCP catalog.
                 if !raw.ends_with('/') {
                     out.push(raw.split('?').next().unwrap_or(raw).to_string());
                 }
@@ -5553,7 +5790,7 @@ mod tests {
         out
     }
 
-    /// Nombres de tool que la UI pide por `callTool("…")`.
+    /// Tool names that the UI asks for with `callTool("…")`.
     fn ui_tool_calls(html: &str) -> Vec<String> {
         let mut out = vec![];
         let mut rest = html;
@@ -5569,7 +5806,7 @@ mod tests {
         out
     }
 
-    /// Paths literales que el servidor v1 expone (se leen de su fuente).
+    /// Literal paths that the v1 server exposes (read from its source).
     fn v1_server_paths() -> Vec<String> {
         let src = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("src")
@@ -5591,20 +5828,23 @@ mod tests {
         out
     }
 
-    // ── Rutas ───────────────────────────────────────────────────────────────
+    // ── Routes ──────────────────────────────────────────────────────────────
 
     #[test]
     fn la_tabla_de_rutas_no_tiene_duplicados_y_usa_el_prefijo_v2() {
         let routes = api_v2_routes();
-        assert!(routes.len() >= 15, "la API v2 debe tener al menos 15 rutas");
+        assert!(
+            routes.len() >= 15,
+            "the v2 API must have at least 15 routes"
+        );
         let mut seen: Vec<String> = vec![];
         for (m, p) in &routes {
             assert!(
                 p.starts_with(API_V2_PREFIX),
-                "ruta fuera del prefijo v2: {}",
+                "route outside the v2 prefix: {}",
                 p
             );
-            assert!(*m == "GET" || *m == "POST", "método no soportado: {}", m);
+            assert!(*m == "GET" || *m == "POST", "unsupported method: {}", m);
             let key = format!("{} {}", m, p);
             assert!(!seen.contains(&key), "ruta duplicada: {}", key);
             seen.push(key);
@@ -5617,12 +5857,12 @@ mod tests {
         let asked = ui_fetch_paths(&html);
         assert!(
             !asked.is_empty(),
-            "la UI v2 no tiene ninguna llamada fetch(\"...\") literal"
+            "the v2 UI has not a single literal fetch(\"...\") call"
         );
         for (m, p) in api_v2_routes() {
             assert!(
                 asked.iter().any(|a| a == p),
-                "la UI v2 no llama a {} {} (la ruta existe en la API pero nadie la usa)",
+                "the v2 UI does not call {} {} (the route exists in the API but nobody uses it)",
                 m,
                 p
             );
@@ -5637,17 +5877,17 @@ mod tests {
         assert_eq!(
             v2["total"].as_u64().unwrap_or(0),
             api_v2_routes().len() as u64,
-            "el inventario debe listar exactamente las rutas de la tabla"
+            "the inventory must list exactly the routes of the table"
         );
         assert_eq!(
             v2["usadas_por_ui"].as_u64().unwrap_or(0),
             v2["total"].as_u64().unwrap_or(0),
-            "toda ruta v2 debe estar consumida por la UI (si no, el inventario lo delata)"
+            "every v2 route must be consumed by the UI (if not, the inventory gives it away)"
         );
         let v1 = inv["v1"].as_object().expect("v1");
         assert!(
             v1["total"].as_u64().unwrap_or(0) > 0,
-            "deben detectarse rutas v1 en el fuente del servidor"
+            "v1 routes must be detected in the server source"
         );
         let origen = inv["ui"]["origen"].as_str().unwrap_or("");
         assert!(
@@ -5685,27 +5925,288 @@ mod tests {
             if v1.contains(&literal) {
                 continue;
             }
-            // El dispatcher genérico acepta /api/tool/<herramienta>.
+            // The generic dispatcher accepts /api/tool/<herramienta>.
             if let Some(tool) = literal.strip_prefix("/api/tool/") {
                 assert!(
                     tools.iter().any(|t| t == tool),
-                    "la UI llama a la herramienta inexistente: {}",
+                    "the UI calls a tool that does not exist: {}",
                     literal
                 );
                 continue;
             }
-            // Endpoints de página/sonda que no viven en la tabla de API.
+            // Page/probe endpoints that do not live in the API table.
             if matches!(
                 literal.as_str(),
                 "/api/health" | "/api/metrics" | "/api/ping" | "/api/session/exchange"
             ) {
                 continue;
             }
-            panic!("la UI v2 llama a una ruta que no existe: {}", literal);
+            panic!("the v2 UI calls a route that does not exist: {}", literal);
         }
     }
 
-    /// Las tools que la UI llama por `callTool("…")` existen en el catálogo MCP.
+    /// MEASURED (2026-12-01): the control panel of the phone (`/api/mantenimiento`)
+    /// existed since 2026-11-30 and the Web UI did **not** use it (zero
+    /// references).  And the credentials (Drive/GitHub) and the rescue could
+    /// not be touched from the browser.  These three routes have to be in the
+    /// UI: if somebody removes them, the boss loses the button.
+    #[test]
+    fn la_ui_consume_el_plano_de_control_del_movil() {
+        let html = ui_source();
+        let pedidas = ui_fetch_paths(&html);
+        for r in ["/api/mantenimiento", "/api/credenciales", "/api/rescate"] {
+            assert!(
+                pedidas.iter().any(|p| p == r),
+                "the UI does not call {} (the phone control plane cannot be used from the browser)",
+                r
+            );
+        }
+    }
+
+    /// MEASURED (2026-12-01): the tab bar had "Antigravity" DUPLICATED (two
+    /// buttons with the same `id` and the same `data-view`).  Repeated ids
+    /// break the `aria-labelledby` and any script that looks for them by id.
+    #[test]
+    fn la_ui_no_tiene_ids_duplicados() {
+        // MEASURED (2026-12-02): the scan used to read the WHOLE file,
+        // including the JavaScript, and it found four "id=' + id + '"
+        // (the template of the config editor).  Those are NOT ids of the
+        // document: they are code that CREATES ids at runtime.  The scan
+        // now looks at the MARKUP (what the browser parses) — the ids
+        // that the script creates at runtime are checked in the real
+        // browser (`tools/validar-ui.py`, step 3).
+        let html = ui_source();
+        let html = sin_scripts(&html);
+        let mut ids: Vec<&str> = Vec::new();
+        let mut resto = html.as_str();
+        while let Some(i) = resto.find(" id=\"") {
+            let after = &resto[i + " id=\"".len()..];
+            let end = after.find('"').unwrap_or(0);
+            ids.push(&after[..end]);
+            resto = &after[end..];
+        }
+        let mut vistos: Vec<&str> = Vec::new();
+        for id in ids {
+            assert!(
+                !vistos.contains(&id),
+                "the id «{}» is repeated in the UI (MEASURED 2026-12-01: «Antigravity» was duplicated)",
+                id
+            );
+            vistos.push(id);
+        }
+    }
+
+    /// MEASURED (2026-12-01): the UI has to be able to IMPORT credentials (the
+    /// boss has an `application_default_credentials.json`) and the Antigravity
+    /// instrumentation has to have a switch per piece (the "granularity" that
+    /// was missing), the MODES and the settings.
+    #[test]
+    fn la_ui_importa_credenciales_y_tiene_un_interruptor_por_pieza() {
+        let html = ui_source();
+        assert!(
+            html.contains("accion: \"importar\""),
+            "the UI does not call the credential import"
+        );
+        assert!(
+            html.contains("id=\"movil-importar\""),
+            "the import box is missing"
+        );
+        assert!(
+            html.contains("id=\"agy-piezas\""),
+            "the per-piece switches are missing in the instrumentation"
+        );
+        assert!(
+            html.contains("accion: \"pieza\""),
+            "the UI does not toggle a single piece"
+        );
+        assert!(
+            html.contains("accion: \"modo\""),
+            "the UI does not apply modes"
+        );
+        assert!(html.contains("id=\"agy-modos\""), "the modes are missing");
+        assert!(
+            html.contains("id=\"agy-knobs\""),
+            "the fine-tuning knobs are missing"
+        );
+    }
+
+    /// The Antigravity GUI (`/agy`) has the same: no repeated ids, no
+    /// nonexistent routes and WITH the granularity the boss asked for.
+    ///
+    /// MEASURED (2026-12-01): this page did NOT have A SINGLE test (the
+    /// validation of the UI was only about `cockpit_v2.html`), so it
+    /// "worked" without anybody checking it.
+    #[test]
+    fn la_gui_de_antigravity_no_tiene_ids_duplicados() {
+        let html = ui_agy_source();
+        let mut ids: Vec<&str> = vec![];
+        let mut resto = html.as_str();
+        while let Some(i) = resto.find(" id=\"") {
+            let after = &resto[i + " id=\"".len()..];
+            let end = after.find('"').unwrap_or(0);
+            ids.push(&after[..end]);
+            resto = &after[end..];
+        }
+        assert!(!ids.is_empty(), "the Antigravity GUI has not a single id");
+        let mut vistos: Vec<&str> = vec![];
+        for id in ids {
+            assert!(
+                !vistos.contains(&id),
+                "the id «{}» is repeated in the Antigravity GUI",
+                id
+            );
+            vistos.push(id);
+        }
+    }
+
+    /// The Antigravity GUI only calls routes that really exist.
+    #[test]
+    fn la_gui_de_antigravity_no_llama_a_rutas_inexistentes() {
+        let html = ui_agy_source();
+        let v2: Vec<String> = api_v2_routes()
+            .into_iter()
+            .map(|(_, p)| p.to_string())
+            .collect();
+        let v1 = v1_server_paths();
+        for literal in ui_api_literals(&html) {
+            if v2.contains(&literal) || v1.contains(&literal) {
+                continue;
+            }
+            if matches!(
+                literal.as_str(),
+                "/api/health" | "/api/metrics" | "/api/ping" | "/api/session/exchange"
+            ) {
+                continue;
+            }
+            panic!(
+                "the Antigravity GUI calls a route that does not exist: {}",
+                literal
+            );
+        }
+    }
+
+    /// The granularity the boss asked for, in the page he uses.
+    #[test]
+    fn la_gui_de_antigravity_tiene_interruptores_modos_y_ajustes() {
+        let html = ui_agy_source();
+        assert!(
+            html.contains("id=\"instPiezas\""),
+            "the per-piece switches are missing in /agy"
+        );
+        assert!(
+            html.contains("id=\"instModos\""),
+            "the modes are missing in /agy"
+        );
+        assert!(
+            html.contains("id=\"instGuardarKnobs\""),
+            "the save-knobs button is missing in /agy"
+        );
+        assert!(
+            html.contains("accion: \"pieza\""),
+            "/agy does not toggle a single piece"
+        );
+        assert!(
+            html.contains("accion: \"modo\""),
+            "/agy does not apply modes"
+        );
+        assert!(
+            html.contains("accion: \"config\""),
+            "/agy does not save the fine-tuning knobs"
+        );
+        // And the "all or nothing" buttons that did NOT save the policy: out.
+        assert!(
+            !html.contains("instHookActivar") && !html.contains("instHookDesactivar"),
+            "the old hook buttons are still in /agy (they do not save the policy)"
+        );
+        assert!(
+            !html.contains("instMitmActivar") && !html.contains("instMitmDesactivar"),
+            "the old MITM buttons are still in /agy (they do not save the policy)"
+        );
+    }
+
+    /// MEASURED (2026-12-01): the route table and its descriptions were
+    /// matched by PATH (not by method+path) ⇒ out of the 9 routes with GET and
+    /// POST, the POST was documented with the text of the GET.  And there were
+    /// 6 duplicated descriptions.  Now: one description per (method, route),
+    /// none repeated and none empty.
+    #[test]
+    fn cada_ruta_de_la_api_v2_tiene_exactamente_una_descripcion() {
+        let desc = route_descriptions();
+        let mut vistas: Vec<(&str, &str)> = desc.iter().map(|(m, p, _)| (*m, *p)).collect();
+        let total = vistas.len();
+        vistas.sort();
+        vistas.dedup();
+        assert_eq!(
+            vistas.len(),
+            total,
+            "there are duplicate descriptions of the same (method, route)"
+        );
+        for (m, p) in api_v2_routes() {
+            let encontradas = desc
+                .iter()
+                .filter(|(dm, dp, _)| *dm == m && *dp == p)
+                .count();
+            assert_eq!(
+                encontradas, 1,
+                "route {m} {p} has {encontradas} descriptions (it must have 1)"
+            );
+            let texto = desc
+                .iter()
+                .find(|(dm, dp, _)| *dm == m && *dp == p)
+                .map(|(_, _, d)| *d)
+                .unwrap_or("");
+            assert!(
+                !texto.trim().is_empty(),
+                "route {m} {p} does not have a description"
+            );
+        }
+        // And the generated doc says what it should.
+        let doc = routes_doc();
+        let items = doc
+            .get("routes")
+            .and_then(|v| v.as_array())
+            .expect("routes");
+        assert_eq!(items.len(), api_v2_routes().len());
+        for it in items {
+            let descr = it.get("description").and_then(|v| v.as_str()).unwrap_or("");
+            assert!(!descr.trim().is_empty(), "route without text: {it}");
+        }
+    }
+
+    /// MEASURED (2026-12-01): the texts the boss reads were hardcoded in the
+    /// HTML and in this file, so the UI could only speak one language.  Now
+    /// they live in the catalog (`i18n/en.json`) and this endpoint serves it:
+    /// the UI paints its labels with it and the API answers in the locale of
+    /// the daemon.
+    #[test]
+    fn el_endpoint_de_idiomas_sirve_el_catalogo() {
+        let r = dispatch("GET", "/api/v2/i18n", &json!({})).unwrap();
+        assert_eq!(r["ok"], json!(true));
+        assert!(r["catalog"].as_object().unwrap().len() > 10);
+        assert!(r["available"].as_array().unwrap().len() >= 2);
+        // The locale can be asked for explicitly (?locale=xx).
+        // MEASURED (2026-12-02): each locale answers with ITS OWN text:
+        // the English catalog is the source of truth and the Spanish one
+        // is the translation (before, the test asked the Spanish catalog
+        // for the English sentence, which stopped being true when es.json
+        // was translated).
+        let es = dispatch("GET", "/api/v2/i18n?locale=es", &json!({})).unwrap();
+        assert_eq!(es["locale"], json!("es"));
+        assert_eq!(
+            es["catalog"]["routes.get.api.v2.dashboard"],
+            json!("Resumen del daemon: salud, uptime, CPU/RAM, batería, NPU, alertas, cola y bus. 1 fetch por vista.")
+        );
+        let en = dispatch("GET", "/api/v2/i18n?locale=en", &json!({})).unwrap();
+        assert_eq!(en["locale"], json!("en"));
+        assert_eq!(
+            en["catalog"]["routes.get.api.v2.dashboard"],
+            json!("MegaDaemon overview: health, uptime, CPU/RAM, battery, NPU, alerts, queue and bus. 1 fetch per view.")
+        );
+        // And the route is in the table (the UI validates against it).
+        assert!(api_v2_routes().iter().any(|(_, p)| *p == "/api/v2/i18n"));
+    }
+
+    /// The tools that the UI calls with `callTool("…")` exist in the MCP catalog.
     #[test]
     fn las_tools_que_llama_la_ui_existen_en_el_catalogo_mcp() {
         let html = ui_source();
@@ -5722,11 +6223,11 @@ mod tests {
             })
             .unwrap_or_default();
         let calls = ui_tool_calls(&html);
-        assert!(!calls.is_empty(), "la UI debería llamar a alguna tool MCP");
+        assert!(!calls.is_empty(), "the UI should call some MCP tool");
         for t in calls {
             assert!(
                 tools.iter().any(|x| x == &t),
-                "la UI llama a la tool MCP inexistente: {}",
+                "the UI calls an MCP tool that does not exist: {}",
                 t
             );
         }
@@ -5752,13 +6253,13 @@ mod tests {
         ] {
             assert!(
                 d.get(key).is_some(),
-                "el dashboard no tiene la clave {}",
+                "the dashboard does not have the key {}",
                 key
             );
         }
         assert!(d["daemon"]["version"].as_str().is_some());
         assert!(d["generated_at"].as_str().unwrap_or("").ends_with('Z'));
-        // El bus puede no estar desplegado, pero el estado debe ser explícito.
+        // The bus may not be deployed, but the state has to be explicit.
         assert!(d["bus"].get("deployed").is_some());
         assert!(d["bus"].get("reason").is_some());
     }
@@ -5771,12 +6272,14 @@ mod tests {
             assert_eq!(
                 d["bus"]["nodes"],
                 json!(0),
-                "sin bus desplegado no puede haber nodos contados"
+                "without a deployed bus there cannot be counted nodes"
             );
             let reason = d["bus"]["reason"].as_str().unwrap_or("");
+            // MEASURED (2026-12-02): the reason moved to English with the
+            // migration (it was "desplegado"/"presente").
             assert!(
-                reason.contains("desplegado") || reason.contains("presente"),
-                "la razón del bus debe explicar el estado real: {}",
+                reason.contains("deployed") || reason.contains("present"),
+                "the bus reason must explain the real state: {}",
                 reason
             );
         }
@@ -5791,25 +6294,30 @@ mod tests {
         if !deployed {
             assert_eq!(
                 count, 0,
-                "sin bus desplegado la lista de nodos debe ir vacía"
+                "without a deployed bus the node list must be empty"
             );
         }
         assert!(n["bus"].get("reason").is_some());
     }
 
-    // ── Ficheros compartidos ────────────────────────────────────────────────
+    // ── Shared files ─────────────────────────────────────────────────────────
 
     #[test]
     fn el_hash_de_un_fichero_compartido_se_verifica() {
         let dir = std::env::temp_dir().join(format!("md-webui-share-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        let data = b"contenido real del fichero compartido";
+        let data = b"real content of the shared file";
         let b64 = base64_encode(data);
         let good = sha256_hex(data);
 
-        // Con el hash correcto: se acepta y el inventario lo verifica.
+        // With the correct hash: it is accepted and the inventory verifies it.
         let put = share_put_in(&dir, "docs/informe.txt", &b64, &good);
-        assert_eq!(put["ok"], json!(true), "la subida debe aceptarse: {}", put);
+        assert_eq!(
+            put["ok"],
+            json!(true),
+            "the upload must be accepted: {}",
+            put
+        );
         assert_eq!(put["sha256"], json!(good));
 
         let inv = shared_files_in(&dir);
@@ -5818,7 +6326,7 @@ mod tests {
         assert_eq!(inv["files"][0]["state"], json!("ok"));
         assert_eq!(inv["broken"], json!(0));
 
-        // Con el hash equivocado: se rechaza y NO se escribe nada.
+        // With the wrong hash: it is rejected and NOTHING is written.
         let bad = share_put_in(&dir, "docs/malo.txt", &b64, &"0".repeat(64));
         assert_eq!(bad["ok"], json!(false));
         assert_eq!(bad["error"], json!("hash_mismatch"));
@@ -5836,7 +6344,7 @@ mod tests {
         let good = sha256_hex(data);
         assert_eq!(share_put_in(&dir, "a.bin", &b64, &good)["ok"], json!(true));
 
-        // Se corrompe el blob por debajo (como un corte de luz o un sync roto).
+        // The blob is corrupted underneath (like a power cut or a broken sync).
         let blob = blob_path(&dir, &good);
         fs::write(&blob, b"otros datos").unwrap();
 
@@ -5864,7 +6372,7 @@ mod tests {
             assert_eq!(r["ok"], json!(true), "trozo {} rechazado: {}", i, r);
         }
         let commit = share_commit_in(&dir, "grande.bin", &whole_hash);
-        assert_eq!(commit["ok"], json!(true), "el commit falló: {}", commit);
+        assert_eq!(commit["ok"], json!(true), "the commit failed: {}", commit);
         assert_eq!(commit["sha256"], json!(whole_hash));
         assert_eq!(commit["chunks"], json!(3));
 
@@ -5875,21 +6383,21 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    // ── Funciones puras / entradas vacías ───────────────────────────────────
+    // ── Pure functions / empty inputs ───────────────────────────────────────
 
     #[test]
     fn las_funciones_puras_no_fallan_con_entradas_vacias() {
-        // Rutas relativas inválidas.
+        // Invalid relative paths.
         assert!(normalize_rel("").is_err());
         assert!(normalize_rel("/absoluta").is_err());
         assert!(normalize_rel("../fuera").is_err());
         assert!(normalize_rel("./ok/fichero.txt").is_ok());
 
-        // Acciones sin destino.
+        // Actions without a target.
         assert_eq!(node_assign("", "x", &json!({}), "")["ok"], json!(false));
         assert_eq!(node_message("", "hola", "")["ok"], json!(false));
 
-        // Compartición con rutas malas.
+        // Sharing with bad paths.
         assert_eq!(
             share_put_in(&std::env::temp_dir(), "../x", "", "")["ok"],
             json!(false)
@@ -5899,7 +6407,7 @@ mod tests {
             json!(false)
         );
 
-        // Base64 inválido.
+        // Invalid base64.
         assert!(base64_decode("###").is_err());
     }
 
@@ -5929,10 +6437,7 @@ mod tests {
         let t = task_board();
         assert_eq!(t["ok"], json!(true));
         let kinds = t["known_kinds"].as_array().cloned().unwrap_or_default();
-        assert!(
-            !kinds.is_empty(),
-            "la lista de tipos de tarea no puede ir vacía"
-        );
+        assert!(!kinds.is_empty(), "the list of task types cannot be empty");
         assert!(kinds.iter().any(|k| k == "sync.local"));
         assert!(t["board"].get("deployed").is_some());
     }
@@ -5944,10 +6449,10 @@ mod tests {
         assert!(l["providers"].is_array());
         assert!(l["catalog"].is_array());
         assert!(l["routing"].get("primary").is_some());
-        // El catálogo del daemon tiene entradas reales (no una lista vacía).
+        // The catalog of the daemon has real entries (not an empty list).
         assert!(
             l["catalog"].as_array().map(|a| a.len()).unwrap_or(0) > 0,
-            "el catálogo de proveedores no puede estar vacío"
+            "the provider catalog cannot be empty"
         );
     }
 
@@ -5971,10 +6476,10 @@ mod tests {
         let a = agentic_loop_status();
         assert_eq!(a["ok"], json!(true));
         let phases = a["cycle"].as_array().cloned().unwrap_or_default();
-        assert_eq!(phases.len(), 5, "el bucle debe declarar sus cinco fases");
+        assert_eq!(phases.len(), 5, "the loop must declare its five phases");
         let names: Vec<&str> = phases.iter().filter_map(|p| p["phase"].as_str()).collect();
         for p in ["observe", "plan", "execute", "measure", "adjust"] {
-            assert!(names.contains(&p), "falta la fase {} en el bucle", p);
+            assert!(names.contains(&p), "phase {} is missing in the loop", p);
         }
     }
 
@@ -5984,13 +6489,13 @@ mod tests {
         assert_eq!(a["ok"], json!(true));
         assert!(a["alerts"].is_array());
         assert!(a["channel"].get("configured").is_some());
-        // El webhook configurado no debe filtrar la URL completa.
+        // The configured webhook must not leak the full URL.
         if a["channel"]["configured"] == json!(true) {
             assert!(a["channel"].get("host").is_some());
         }
     }
 
-    // ── Mercado de capacidades ──────────────────────────────────────────────
+    // ── Capability market ───────────────────────────────────────────────────
 
     #[test]
     fn cada_tipo_de_tarea_cae_en_un_tipo_de_trabajo_conocido() {
@@ -6022,11 +6527,11 @@ mod tests {
         assert_eq!(
             offer["available"],
             json!(true),
-            "con batería y frío debe compartir: {}",
+            "with battery and cold it must share: {}",
             offer
         );
 
-        // Batería baja: deja de compartir y lo explica.
+        // Low battery: it stops sharing and explains why.
         let low = json!({
             "capacity_pct": 10, "charging": false, "cpu_temp_c": 35.0, "thermal_hot": false, "load": 0.1
         });
@@ -6034,45 +6539,48 @@ mod tests {
         assert_eq!(offer["available"], json!(false));
         let reason = offer["reason"].as_str().unwrap_or("");
         assert!(
-            reason.contains("batería"),
-            "debe explicar el bloqueo: {}",
+            reason.contains("battery"),
+            "it must explain the block: {}",
             reason
         );
 
-        // Modo dedicado: no comparte nada, aunque la batería sea perfecta.
+        // Dedicated mode: it does not share anything, even with a perfect
+        // battery.
         let mut dedicated = rules.clone();
         dedicated.dedicated = true;
         let offer = effective_offer(&dedicated, &node, &device);
         assert_eq!(offer["available"], json!(false));
-        assert!(offer["reason"].as_str().unwrap_or("").contains("dedicada"));
+        // MEASURED (2026-12-02): the reason moved to English with the
+        // migration (it was "dedicada").
+        assert!(offer["reason"].as_str().unwrap_or("").contains("dedicated"));
     }
 
     #[test]
     fn las_reglas_se_validan_antes_de_guardarse() {
         let dir = std::env::temp_dir().join(format!("md-webui-rules-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        // Se validan los valores (aunque el fichero no se pueda escribir en
-        // el sandbox, la validación ocurre antes).
+        // The values are validated (even if the file cannot be written in the
+        // sandbox, the validation happens before).
         let bad_kind = json!({ "rules": { "offers": ["teletransporte"] } });
         assert_eq!(
             work_rules_set("", &bad_kind)["error"],
             json!("missing_node"),
-            "sin nodo no se guarda"
+            "without a node nothing is saved"
         );
         assert_eq!(
             work_rules_set("n1", &json!({ "rules": { "min_battery_pct": 900 } }))["error"],
             json!("bad_value"),
-            "una batería de 900 % es imposible"
+            "a battery of 900 % is impossible"
         );
         assert_eq!(
             work_rules_set("n1", &json!({ "rules": { "reserved_ratio": 2.0 } }))["error"],
             json!("bad_value"),
-            "no se puede reservar el 200 % de la capacidad"
+            "you cannot reserve 200 % of the capacity"
         );
         assert_eq!(
             work_rules_set("n1", &json!({ "rules": { "offers": ["teletransporte"] } }))["error"],
             json!("bad_kind"),
-            "tipo de trabajo desconocido"
+            "unknown work kind"
         );
         let _ = fs::remove_dir_all(&dir);
     }
@@ -6086,10 +6594,10 @@ mod tests {
         assert!(m["plan"].is_array());
         assert!(m["contribution"].is_array());
         assert!(m["kinds"].is_array());
-        // El dispositivo se informa con datos reales (aunque pueden ser null).
+        // The device is reported with real data (although it may be null).
         assert!(m["device"].get("capacity_pct").is_some());
         assert!(m["device"].get("charging").is_some());
-        // Sin bus desplegado no puede haber oferta de peers inventada.
+        // Without a deployed bus there cannot be an invented supply of peers.
         let supply = m["supply"].as_array().cloned().unwrap_or_default();
         for s in &supply {
             assert!(s.get("offer").is_some());
@@ -6097,9 +6605,9 @@ mod tests {
         }
     }
 
-    // ── Hallazgos del enjambre ─────────────────────────────────────────────
+    // ── Swarm findings ──────────────────────────────────────────────────────
 
-    /// Prepara un directorio de estado del enjambre de mentira.
+    /// Prepares a fake swarm state directory.
     fn fake_swarm_dir(tag: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("md-webui-swarm-{}-{}", tag, std::process::id()));
@@ -6114,10 +6622,10 @@ mod tests {
         let dir = fake_swarm_dir("orden");
         let findings = [
             json!({ "agent": "cloud-sandbox", "kind": "bootloader", "title": "FMM Lock",
-                    "finding": "el SBL bloquea el unlock", "target": "BL/sboot.bin",
+                    "finding": "the SBL blocks the unlock", "target": "BL/sboot.bin",
                     "sha256": "a2cf9853", "size": 4194304, "confidence": "high", "ts": 1732000100 }),
             json!({ "agent": "cloud-sandbox", "kind": "reverse", "title": "DexClassLoader",
-                    "finding": "carga dex dinámico", "target": "classes.dex",
+                    "finding": "dynamic dex loading", "target": "classes.dex",
                     "sha256": "bb11", "size": 100, "confidence": "medium", "ts": 1732000300 }),
             json!({ "agent": "otro-nodo", "kind": "npu", "title": "NNAPI",
                     "finding": "usa delegate", "target": "libfoo.so",
@@ -6152,27 +6660,27 @@ mod tests {
         assert_eq!(r["ok"], json!(true));
         assert_eq!(r["total"], json!(3));
         assert_eq!(r["returned"], json!(3));
-        // Orden por ts descendente.
+        // Sort by ts descending.
         assert_eq!(r["findings"][0]["kind"], json!("reverse"));
         assert_eq!(r["findings"][2]["kind"], json!("bootloader"));
-        // Journal = nº de líneas.
+        // Journal = number of lines.
         assert_eq!(r["journal"], json!(5));
-        // Tablón: agentes y tareas.
+        // Board: agents and tasks.
         assert_eq!(r["board_agents"].as_array().unwrap().len(), 1);
         assert_eq!(r["tasks"].as_array().unwrap().len(), 1);
         assert_eq!(r["node_identities"].as_array().unwrap().len(), 1);
-        // Filtros derivados de los datos reales.
+        // Filters derived from the real data.
         assert!(r["kinds"].as_array().unwrap().len() >= 3);
         assert!(r["agents"].as_array().unwrap().len() >= 2);
 
-        // Paginación.
+        // Pagination.
         let p1 = mesh_findings_in(&roots, 2, 0);
         assert_eq!(p1["returned"], json!(2));
         assert_eq!(p1["total"], json!(3));
         let p2 = mesh_findings_in(&roots, 2, 2);
         assert_eq!(p2["returned"], json!(1));
         assert_eq!(p2["offset"], json!(2));
-        // El tope de 200 se respeta.
+        // The cap of 200 is respected.
         let huge = mesh_findings_in(&roots, 100000, 0);
         assert_eq!(huge["limit"], json!(200));
 
@@ -6183,14 +6691,14 @@ mod tests {
     fn una_linea_rota_del_enjambre_no_rompe_la_vista() {
         let dir = fake_swarm_dir("roto");
         let mut body = String::new();
-        body.push_str("esto no es json\n");
+        body.push_str("this is not json\n");
         body.push_str(
             &json!({ "agent": "n1", "kind": "reverse", "finding": "ok", "ts": 5 }).to_string(),
         );
         body.push('\n');
-        body.push_str("{\"agent\":\"n2\",\"kind\":\"npu\"}\n"); // sin ts: se acepta
-        body.push_str("\n"); // línea vacía: se salta
-        body.push_str("{\"sin\":\"agente\"}\n"); // sin agente: no es hallazgo
+        body.push_str("{\"agent\":\"n2\",\"kind\":\"npu\"}\n"); // without ts: it is accepted
+        body.push_str("\n"); // empty line: it is skipped
+        body.push_str("{\"sin\":\"agente\"}\n"); // without agent: it is not a finding
         fs::write(dir.join("sync").join("re_x.ndjson"), body).unwrap();
         let r = mesh_findings_in(&vec![dir.clone()], 50, 0);
         assert_eq!(r["total"], json!(2));
@@ -6203,7 +6711,7 @@ mod tests {
         let dir = fake_swarm_dir("secret");
         let body = json!({
             "agent": "n1", "kind": "reverse",
-            "finding": "la clave del repo es mdaemon_sk_live_ABCDEF0123456789 y el token sk-zzzzzzzzzzzz",
+            "finding": "the repo key is mdaemon_sk_live_ABCDEF0123456789 and the credential sk-zzzzzzzzzzzz",
             "sha256": "aa11", "ts": 7
         })
         .to_string();
@@ -6212,12 +6720,12 @@ mod tests {
         let text = r.to_string();
         assert!(
             !text.contains("mdaemon_sk_live_ABCDEF0123456789"),
-            "la key se filtró: {}",
+            "the key leaked: {}",
             text
         );
         assert!(
             !text.contains("sk-zzzzzzzzzzzz"),
-            "el token se filtró: {}",
+            "the credential leaked: {}",
             text
         );
         assert!(text.contains("[REDACTED]"));
@@ -6230,30 +6738,30 @@ mod tests {
         let routes = api_v2_routes();
         assert!(
             routes.iter().any(|(_, p)| *p == "/api/v2/mesh_findings"),
-            "la ruta de hallazgos debe estar en la tabla"
+            "the findings route must be in the table"
         );
-        // Y el alias que pidió el enjambre responde.
+        // And the alias the swarm asked for answers.
         let r = dispatch("GET", "/api/mesh_findings?limit=10", &json!({})).unwrap();
         assert_eq!(r["ok"], json!(true));
         assert!(r["findings"].is_array());
         assert!(r.get("journal").is_some());
     }
 
-    // ── Tablero del bus: claim / release / report ───────────────────────────
+    // ── Bus board: claim / release / report ─────────────────────────────────
 
-    /// Crea un tablero SQLite de prueba con una tarea en `queued`.
+    /// Creates a test SQLite board with a task in `queued`.
     fn tablero_de_prueba(tag: &str) -> (std::path::PathBuf, String, String) {
         let dir =
             std::env::temp_dir().join(format!("md-webui-board-{}-{}", tag, std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).expect("dir de prueba");
+        fs::create_dir_all(&dir).expect("test dir");
         let path = dir.join("board.sqlite").to_string_lossy().to_string();
         let board = crate::coordination::TaskBoard::open(&path).expect("tablero");
         let id = board
-            .add_task("tarea de prueba", 5, Some("worker"))
+            .add_task("test task", 5, Some("worker"))
             .expect("tarea");
-        // El id lo genera el tablero (t-<epoch>-<hash>): lo devolvemos para
-        // poder reclamarlo con el MISMO id en la prueba.
+        // The id is generated by the board (t-<epoch>-<hash>): it is returned
+        // so it can be claimed with the SAME id in the test.
         (dir, path, id)
     }
 
@@ -6265,16 +6773,16 @@ mod tests {
             &json!({ "task_id": id, "owner": "agente-a", "role": "worker", "lease_secs": 300 }),
         );
         assert_eq!(a["ok"], json!(true));
-        assert_eq!(a["won"], json!(true), "el primer claim debe ganar");
+        assert_eq!(a["won"], json!(true), "the first claim must win");
         assert_eq!(a["role"], json!("worker"));
 
-        // Otro agente con el lease vivo NO puede reclamarla.
+        // Another agent with a live lease CANNOT claim it.
         let b = board_claim_at(
             &path,
             &json!({ "task_id": id, "owner": "agente-b", "role": "worker" }),
         );
         assert_eq!(b["ok"], json!(true));
-        assert_eq!(b["won"], json!(false), "el segundo claim debe perder");
+        assert_eq!(b["won"], json!(false), "the second claim must lose");
         assert_eq!(b["current_owner"], json!("agente-a"));
     }
 
@@ -6286,17 +6794,17 @@ mod tests {
             &json!({ "task_id": id, "owner": "agente-a", "role": "worker" }),
         );
 
-        // Un tercero no puede soltar la tarea de otro.
+        // A third party cannot release somebody else's task.
         let r = board_release_at(&path, &json!({ "task_id": id, "owner": "agente-b" }));
-        assert_eq!(r["ok"], json!(false), "nadie roba la tarea de otro");
+        assert_eq!(r["ok"], json!(false), "nobody steals the task of another");
         assert_eq!(r["released"], json!(false));
 
-        // El dueño sí puede.
+        // The owner can.
         let r2 = board_release_at(&path, &json!({ "task_id": id, "owner": "agente-a" }));
         assert_eq!(r2["ok"], json!(true));
         assert_eq!(r2["released"], json!(true));
 
-        // Y ahora se puede volver a reclamar.
+        // And now it can be claimed again.
         let c = board_claim_at(
             &path,
             &json!({ "task_id": id, "owner": "agente-b", "role": "primary" }),
@@ -6328,8 +6836,9 @@ mod tests {
         let r = admin_restart(&json!({}));
         assert_eq!(r["ok"], json!(false));
         assert_eq!(r["error"], json!("confirmation_required"));
-        // Con confirm=true el proceso se acaba: no lo ejecutamos en un test.
-        // resto del test porque mata el proceso (el hilo sale a los 600 ms).
+        // With confirm=true the process ends: it is not run in a test.
+        // rest of the test because it kills the process (the thread exits at
+        // 600 ms).
     }
 
     #[test]
@@ -6344,7 +6853,7 @@ mod tests {
         ] {
             assert!(
                 routes.iter().any(|(_, r)| *r == p),
-                "falta la ruta {} en la tabla",
+                "route {} is missing in the table",
                 p
             );
         }
@@ -6357,21 +6866,21 @@ mod tests {
         assert_eq!(p["contains_secrets"], json!(false));
         let md = p["markdown"].as_str().unwrap_or("");
         assert!(
-            md.contains("Cómo hablar con el daemon"),
-            "falta la sección de acceso"
+            md.contains("How to talk to MegaDaemon"),
+            "the access section is missing"
         );
-        assert!(md.contains("Herramientas MCP"));
-        assert!(md.contains("Estado del dispositivo"));
-        assert!(md.contains("Hallazgos del enjambre"));
-        // El catálogo de tools es real, no un texto de relleno.
+        assert!(md.contains("MCP tools"));
+        assert!(md.contains("Device state"));
+        assert!(md.contains("Swarm findings"));
+        // The catalog of tools is real, not filler text.
         assert!(
             p["tools"].as_u64().unwrap_or(0) > 10,
-            "el catálogo de tools debe ser real"
+            "the tool catalog must be real"
         );
-        // SIN credenciales: el token de sesión no puede aparecer.
+        // WITHOUT credentials: the session token cannot appear.
         assert!(
             !md.contains(crate::cockpit_server::auth_token()),
-            "el prompt sin secretos no puede llevar el token de sesión"
+            "the prompt without secrets cannot carry the session token"
         );
     }
 
@@ -6381,8 +6890,8 @@ mod tests {
         assert_eq!(p["contains_secrets"], json!(true));
         let md = p["markdown"].as_str().unwrap_or("");
         assert!(
-            md.contains("contiene credenciales"),
-            "debe avisar en la primera línea"
+            md.contains("contains credentials"),
+            "it must warn in the first line"
         );
         assert!(md.contains("mdaemon_sk_test_1234567890"));
         assert!(md.contains(crate::cockpit_server::auth_token()));
@@ -6403,11 +6912,11 @@ mod tests {
         let offer = effective_offer(&rules, &node, &device);
         let contrib = json!({ "share_pct": 0.0 });
 
-        // Ofrece compute: puntúa.
+        // It offers compute: it scores.
         assert!(score_node(&node, &offer, &rules, "compute", &contrib).is_some());
-        // No ofrece inference: descartado.
+        // It does not offer inference: discarded.
         assert!(score_node(&node, &offer, &rules, "inference", &contrib).is_none());
-        // Nodo bloqueado: descartado aunque encaje el tipo.
+        // Blocked node: discarded even if the kind fits.
         let blocked =
             json!({ "available": false, "capacity": 0.0, "offers": ["compute"], "reason": "x" });
         assert!(score_node(&node, &blocked, &rules, "compute", &contrib).is_none());

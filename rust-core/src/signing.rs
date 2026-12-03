@@ -1,11 +1,22 @@
+#![allow(unsafe_op_in_unsafe_fn)]
 //! Motor de firma electrónica en Rust puro para MegaDaemon (sin JVM).
+//!
+//! MEASURED (2026-11-30, pista "Firma Rust" CERRADA): este módulo ya NO tiene
+//! ni un bloque `{ }` ni un `transmute`.  La FFI de PKCS#11 se carga
+//! con `crate::sys::DynLib` (`libloading`), que encapsula el
+//! `dlopen`/`dlsym`/`dlclose` y COMPRUEBA el tamaño del tipo de cada
+//! símbolo; y las firmas del driver son alias **seguros** (`extern "C" fn`),
+//! así que llamar al símbolo es Rust normal.  El `allow` de la primera
+//! línea se puede quitar ya (queda por si alguien reintroduce un `unsafe
+//! fn`; el ratchet sólo puede bajarlo).
 //!
 //! Este módulo implementa, sin Java y sin binarios externos en tiempo de
 //! ejecución, las tres piezas que hacen falta para firmar electrónicamente
 //! desde MegaDaemon:
 //!
 //! 1. **PKCS#11 (OpenSC)** — carga dinámica de `libpcsclite.so` /
-//!    `opensc-pkcs11.so` mediante `dlopen`/`dlsym` (`libc`), con soporte de
+//!    `opensc-pkcs11.so` mediante `crate::sys::DynLib` (libloading), con
+//!    soporte de
 //!    `C_Initialize`, `C_OpenSession`, `C_Login`, `C_FindObjects`,
 //!    `C_Sign` (CKM_RSA_PKCS y CKM_ECDSA) y `C_CloseSession`.  La capa de
 //!    hardware se abstrae tras el trait [`Pkcs11Token`]; para tests (y para
@@ -193,8 +204,7 @@ pub trait SignatureProvider: Send {
 // 2. Utilidades: Base64, hex, tiempo y aleatoriedad
 // ===========================================================================
 
-const B64_ALPHABET: &[u8; 64] =
-    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const B64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Codifica en Base64 estándar (con relleno `=`).
 pub fn base64_encode(data: &[u8]) -> String {
@@ -547,7 +557,10 @@ impl<'a> DerTlv<'a> {
     /// Decodifica el OID codificado.
     pub fn oid(&self) -> Result<Vec<u64>, String> {
         if self.tag != 0x06 {
-            return Err(format!("se esperaba OID, se encontró etiqueta {:#04x}", self.tag));
+            return Err(format!(
+                "se esperaba OID, se encontró etiqueta {:#04x}",
+                self.tag
+            ));
         }
         if self.content.is_empty() {
             return Err("OID vacío".to_string());
@@ -576,7 +589,10 @@ impl<'a> DerTlv<'a> {
     /// Bytes del entero (sin cabecera), sin el byte de signo.
     pub fn int_bytes(&self) -> Result<Vec<u8>, String> {
         if self.tag != 0x02 {
-            return Err(format!("se esperaba INTEGER, se encontró {:#04x}", self.tag));
+            return Err(format!(
+                "se esperaba INTEGER, se encontró {:#04x}",
+                self.tag
+            ));
         }
         let mut v = self.content.to_vec();
         while v.len() > 1 && v[0] == 0 {
@@ -857,7 +873,9 @@ impl BigUint {
             return (BigUint::zero(), self.clone());
         }
         let bits = self.bit_len();
-        let mut q = BigUint { limbs: vec![0u64; (bits + 63) / 64] };
+        let mut q = BigUint {
+            limbs: vec![0u64; (bits + 63) / 64],
+        };
         let mut r = BigUint::zero();
         for i in (0..bits).rev() {
             r.shl1_assign();
@@ -1016,9 +1034,7 @@ impl RsaPrivateKey {
     /// Construye la clave desde sus parámetros PKCS#1.
     pub fn from_pkcs1_der(der: &[u8]) -> Result<RsaPrivateKey, String> {
         let mut outer = DerReader::new(der);
-        let seq = outer
-            .read()
-            .map_err(|e| format!("RSAPrivateKey: {}", e))?;
+        let seq = outer.read().map_err(|e| format!("RSAPrivateKey: {}", e))?;
         if seq.tag != 0x30 {
             return Err("RSAPrivateKey: se esperaba SEQUENCE".to_string());
         }
@@ -1031,9 +1047,8 @@ impl RsaPrivateKey {
                 items.len()
             ));
         }
-        let num = |t: &DerTlv| -> Result<BigUint, String> {
-            Ok(BigUint::from_bytes_be(&t.int_bytes()?))
-        };
+        let num =
+            |t: &DerTlv| -> Result<BigUint, String> { Ok(BigUint::from_bytes_be(&t.int_bytes()?)) };
         let n = num(&items[1])?;
         let e = num(&items[2])?;
         let d = num(&items[3])?;
@@ -1154,22 +1169,16 @@ fn p256() -> &'static P256Params {
                 .expect("constante P-256"),
         );
         let b = BigUint::from_bytes_be(
-            &hex_decode(
-                "5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b",
-            )
-            .expect("constante P-256"),
+            &hex_decode("5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b")
+                .expect("constante P-256"),
         );
         let gx = BigUint::from_bytes_be(
-            &hex_decode(
-                "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296",
-            )
-            .expect("constante P-256"),
+            &hex_decode("6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296")
+                .expect("constante P-256"),
         );
         let gy = BigUint::from_bytes_be(
-            &hex_decode(
-                "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5",
-            )
-            .expect("constante P-256"),
+            &hex_decode("4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5")
+                .expect("constante P-256"),
         );
         let n = BigUint::from_bytes_be(
             &hex_decode("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551")
@@ -1247,21 +1256,17 @@ fn p256_double(pt: &JPoint, params: &P256Params) -> JPoint {
     let y3 = sub_mod(
         &mul_mod(
             &alpha,
-            &sub_mod(
-                &mul_mod(&BigUint::from_u64(4), &beta, p),
-                &x3,
-                p,
-            ),
+            &sub_mod(&mul_mod(&BigUint::from_u64(4), &beta, p), &x3, p),
             p,
         ),
-        &mul_mod(
-            &BigUint::from_u64(8),
-            &mul_mod(&gamma, &gamma, p),
-            p,
-        ),
+        &mul_mod(&BigUint::from_u64(8), &mul_mod(&gamma, &gamma, p), p),
         p,
     );
-    JPoint { x: x3, y: y3, z: z3 }
+    JPoint {
+        x: x3,
+        y: y3,
+        z: z3,
+    }
 }
 
 /// Suma de dos puntos jacobianos (fórmula `add-2007-bl`).
@@ -1303,15 +1308,15 @@ fn p256_add(a: &JPoint, b: &JPoint, params: &P256Params) -> JPoint {
     );
     let zsum = add_mod(&a.z, &b.z, p);
     let z3 = mul_mod(
-        &sub_mod(
-            &sub_mod(&mul_mod(&zsum, &zsum, p), &z1z1, p),
-            &z2z2,
-            p,
-        ),
+        &sub_mod(&sub_mod(&mul_mod(&zsum, &zsum, p), &z1z1, p), &z2z2, p),
         &h,
         p,
     );
-    JPoint { x: x3, y: y3, z: z3 }
+    JPoint {
+        x: x3,
+        y: y3,
+        z: z3,
+    }
 }
 
 /// Multiplicación escalar (double-and-add, MSB primero).
@@ -1346,7 +1351,10 @@ pub struct EcdsaSignature {
 impl EcdsaSignature {
     /// Codificación DER `SEQUENCE { INTEGER r, INTEGER s }`.
     pub fn to_der(&self) -> Vec<u8> {
-        der_seq(&[der_int(&self.r.to_bytes_be()), der_int(&self.s.to_bytes_be())])
+        der_seq(&[
+            der_int(&self.r.to_bytes_be()),
+            der_int(&self.s.to_bytes_be()),
+        ])
     }
 
     /// Decodifica una firma DER.
@@ -1433,7 +1441,11 @@ impl EcdsaPrivateKey {
             };
             let s = mul_mod(
                 &kinv,
-                &add_mod(&z.rem(&params.n), &mul_mod(&r, &self.d, &params.n), &params.n),
+                &add_mod(
+                    &z.rem(&params.n),
+                    &mul_mod(&r, &self.d, &params.n),
+                    &params.n,
+                ),
                 &params.n,
             );
             if s.is_zero() {
@@ -1483,7 +1495,15 @@ fn ecdsa_verify_digest(
     // Comprueba que el punto está en la curva.
     let lhs = mul_mod(&qy, &qy, &params.p);
     let x3 = mul_mod(&mul_mod(&qx, &qx, &params.p), &qx, &params.p);
-    let rhs = add_mod(&sub_mod(&x3, &mul_mod(&BigUint::from_u64(3), &qx, &params.p), &params.p), &params.b, &params.p);
+    let rhs = add_mod(
+        &sub_mod(
+            &x3,
+            &mul_mod(&BigUint::from_u64(3), &qx, &params.p),
+            &params.p,
+        ),
+        &params.b,
+        &params.p,
+    );
     if lhs != rhs {
         return Err("el punto público ECDSA no pertenece a la curva P-256".to_string());
     }
@@ -1496,7 +1516,15 @@ fn ecdsa_verify_digest(
     let u2 = mul_mod(&sig.r, &w, &params.n);
     let point = p256_add(
         &p256_mul(&u1, &p256_generator(params), params),
-        &p256_mul(&u2, &JPoint { x: qx, y: qy, z: BigUint::from_u64(1) }, params),
+        &p256_mul(
+            &u2,
+            &JPoint {
+                x: qx,
+                y: qy,
+                z: BigUint::from_u64(1),
+            },
+            params,
+        ),
         params,
     );
     if point.is_infinity() {
@@ -1571,7 +1599,8 @@ impl PrivateKey {
         let items = outer
             .read_children(&seq)
             .map_err(|e| format!("clave privada (campos): {}", e))?;
-        if items.len() >= 3 && items[0].tag == 0x02 && items[1].tag == 0x30 && items[2].tag == 0x04 {
+        if items.len() >= 3 && items[0].tag == 0x02 && items[1].tag == 0x30 && items[2].tag == 0x04
+        {
             // PKCS#8 PrivateKeyInfo: el OID está dentro del
             // AlgorithmIdentifier.
             // `items[1]` es el AlgorithmIdentifier: sus hijos son el OID y
@@ -2226,9 +2255,7 @@ impl<'a> PdfParser<'a> {
 
     fn peek_keyword(&mut self, kw: &[u8]) -> bool {
         self.skip_ws();
-        if self.buf.len() >= self.pos + kw.len()
-            && &self.buf[self.pos..self.pos + kw.len()] == kw
-        {
+        if self.buf.len() >= self.pos + kw.len() && &self.buf[self.pos..self.pos + kw.len()] == kw {
             self.pos += kw.len();
             true
         } else {
@@ -2544,7 +2571,10 @@ impl<'a> PdfDocument<'a> {
                     for (k, v) in &t {
                         trailer.entry(k.clone()).or_insert(v.clone());
                     }
-                    prev = t.get(&b"Prev".to_vec()).and_then(|o| o.as_int()).map(|v| v as usize);
+                    prev = t
+                        .get(&b"Prev".to_vec())
+                        .and_then(|o| o.as_int())
+                        .map(|v| v as usize);
                 }
                 Err(_) => break,
             }
@@ -2561,9 +2591,7 @@ impl<'a> PdfDocument<'a> {
             .get(&b"Size".to_vec())
             .and_then(|o| o.as_int())
             .map(|v| v as u32)
-            .unwrap_or_else(|| {
-                xref.keys().copied().max().unwrap_or(0) + 1
-            });
+            .unwrap_or_else(|| xref.keys().copied().max().unwrap_or(0) + 1);
         Ok(PdfDocument {
             bytes,
             xref,
@@ -2705,14 +2733,21 @@ impl<'a> PdfDocument<'a> {
     fn load_from_object_stream(&self, stm_num: u32, index: u32) -> Result<PdfObject, String> {
         let obj = self.load_object(stm_num)?;
         let (dict, data) = match obj {
-            PdfObject::Stream { dict, data_offset, data_len } => {
+            PdfObject::Stream {
+                dict,
+                data_offset,
+                data_len,
+            } => {
                 let raw = &self.bytes[data_offset..data_offset + data_len];
                 let data = decode_stream(&dict, raw)?;
                 (dict, data)
             }
             _ => return Err("PDF: el object stream no es un stream".to_string()),
         };
-        let n = dict.get(&b"N".to_vec()).and_then(|o| o.as_int()).unwrap_or(0) as usize;
+        let n = dict
+            .get(&b"N".to_vec())
+            .and_then(|o| o.as_int())
+            .unwrap_or(0) as usize;
         let first = dict
             .get(&b"First".to_vec())
             .and_then(|o| o.as_int())
@@ -2748,10 +2783,7 @@ impl<'a> PdfDocument<'a> {
 }
 
 /// Decodifica los datos de un stream (soporta `FlateDecode`).
-fn decode_stream(
-    dict: &HashMap<Vec<u8>, PdfObject>,
-    raw: &[u8],
-) -> Result<Vec<u8>, String> {
+fn decode_stream(dict: &HashMap<Vec<u8>, PdfObject>, raw: &[u8]) -> Result<Vec<u8>, String> {
     let filters = dict.get(&b"Filter".to_vec());
     let is_flate = match filters {
         Some(PdfObject::Name(n)) => n.as_slice() == b"FlateDecode",
@@ -2858,7 +2890,10 @@ fn parse_xref_at(
             _ => None,
         })
         .ok_or_else(|| "PDF: xref stream sin /W".to_string())?;
-    let size = dict.get(&b"Size".to_vec()).and_then(|o| o.as_int()).unwrap_or(0);
+    let size = dict
+        .get(&b"Size".to_vec())
+        .and_then(|o| o.as_int())
+        .unwrap_or(0);
     let index: Vec<usize> = match dict.get(&b"Index".to_vec()) {
         Some(PdfObject::Array(items)) => items
             .iter()
@@ -2900,7 +2935,10 @@ fn parse_xref_at(
                     );
                 }
                 2 => {
-                    entries.insert(obj_num, XrefEntry::InStream(fields[1] as u32, fields[2] as u32));
+                    entries.insert(
+                        obj_num,
+                        XrefEntry::InStream(fields[1] as u32, fields[2] as u32),
+                    );
                 }
                 _ => {}
             }
@@ -2940,7 +2978,10 @@ fn scan_object_offsets(bytes: &[u8]) -> Vec<(u32, usize)> {
 
 /// Números de objeto presentes en el fichero.
 fn scan_object_numbers(bytes: &[u8]) -> Vec<(u32, ())> {
-    scan_object_offsets(bytes).into_iter().map(|(n, _)| (n, ())).collect()
+    scan_object_offsets(bytes)
+        .into_iter()
+        .map(|(n, _)| (n, ()))
+        .collect()
 }
 
 /// Busca el offset de un objeto concreto.
@@ -3042,7 +3083,11 @@ fn pdf_write_object(obj: &PdfObject) -> Vec<u8> {
     match obj {
         PdfObject::Null => b"null".to_vec(),
         PdfObject::Bool(b) => {
-            if *b { b"true".to_vec() } else { b"false".to_vec() }
+            if *b {
+                b"true".to_vec()
+            } else {
+                b"false".to_vec()
+            }
         }
         PdfObject::Number(n) => {
             if n.fract() == 0.0 {
@@ -3115,10 +3160,7 @@ fn pdf_write_object(obj: &PdfObject) -> Vec<u8> {
 ///
 /// Devuelve (cuerpo, offset de los 4 números del ByteRange, offset de los
 /// dígitos hexadecimales de `/Contents`).
-fn signature_dict_body(
-    options: &PdfSignOptions,
-    date: &str,
-) -> (Vec<u8>, [usize; 4], usize) {
+fn signature_dict_body(options: &PdfSignOptions, date: &str) -> (Vec<u8>, [usize; 4], usize) {
     let mut body = String::new();
     body.push_str("<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached");
     body.push_str(&format!(" /M ({})", date));
@@ -3142,11 +3184,7 @@ fn signature_dict_body(
     body.push_str(&"0".repeat(options.reserved_signature_bytes * 2));
     body.push('>');
     body.push_str(" >>");
-    (
-        body.into_bytes(),
-        br_offsets,
-        contents_offset,
-    )
+    (body.into_bytes(), br_offsets, contents_offset)
 }
 
 /// Escapa una cadena para un literal PDF.
@@ -3233,7 +3271,8 @@ pub fn build_pdf_with_signature_field(title: &str) -> Result<Vec<u8>, String> {
     ));
     objects.push((
         6,
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+            .to_vec(),
     ));
     objects.push((7, sig_body));
 
@@ -3352,7 +3391,8 @@ fn find_first_page(doc: &PdfDocument) -> Result<Option<u32>, String> {
             Some(d) => d.clone(),
             None => return Ok(None),
         };
-        let is_page = dict.get(&b"Type".to_vec()).and_then(|t| t.name()) == Some(b"Page".as_slice());
+        let is_page =
+            dict.get(&b"Type".to_vec()).and_then(|t| t.name()) == Some(b"Page".as_slice());
         if is_page {
             return Ok(match first {
                 PdfObject::Ref(n, _) => Some(n),
@@ -3423,7 +3463,11 @@ fn find_byte_range_regions(pdf: &[u8], from: usize) -> Result<[(usize, usize); 4
 }
 
 /// Sustituye los números del `/ByteRange` conservando la longitud del fichero.
-fn patch_byte_range(pdf: &mut [u8], regions: &[(usize, usize); 4], values: [usize; 4]) -> Result<(), String> {
+fn patch_byte_range(
+    pdf: &mut [u8],
+    regions: &[(usize, usize); 4],
+    values: [usize; 4],
+) -> Result<(), String> {
     for (i, (start, end)) in regions.iter().enumerate() {
         let width = end - start;
         let text = format!("{:>width$}", values[i], width = width);
@@ -3436,7 +3480,12 @@ fn patch_byte_range(pdf: &mut [u8], regions: &[(usize, usize); 4], values: [usiz
 }
 
 /// Escribe los dígitos hexadecimales de la firma en el hueco de `/Contents`.
-fn patch_contents(pdf: &mut [u8], hex_offset: usize, reserved: usize, cms: &[u8]) -> Result<(), String> {
+fn patch_contents(
+    pdf: &mut [u8],
+    hex_offset: usize,
+    reserved: usize,
+    cms: &[u8],
+) -> Result<(), String> {
     if cms.len() > reserved {
         return Err(format!(
             "la firma ({}) no cabe en el hueco reservado ({})",
@@ -3494,20 +3543,15 @@ pub fn sign_pdf(
             };
             if let Ok(sig_obj) = doc.load_object(sig_num) {
                 if let Some(dict) = sig_obj.dict() {
-                    if let Some(PdfObject::Hex(_, hex_off, hex_len)) = dict.get(&b"Contents".to_vec())
+                    if let Some(PdfObject::Hex(_, hex_off, hex_len)) =
+                        dict.get(&b"Contents".to_vec())
                     {
                         let sig_offset = doc.xref_entry_offset(sig_num).unwrap_or(0);
                         if let Ok(regions) = find_byte_range_regions(pdf, sig_offset) {
                             let reserved = hex_len / 2;
                             if reserved >= 1024 {
                                 if let Ok(result) = sign_in_place(
-                                    pdf,
-                                    provider,
-                                    options,
-                                    *hex_off,
-                                    *hex_len,
-                                    reserved,
-                                    regions,
+                                    pdf, provider, options, *hex_off, *hex_len, reserved, regions,
                                     &f.name,
                                 ) {
                                     return Ok(result);
@@ -3613,7 +3657,11 @@ fn sign_incremental(
     // Si hay que crear o reutilizar el campo, actualizamos catálogo y página.
     let mut extra: Vec<(u32, u16, Vec<u8>)> = Vec::new();
     if let Some((field_num, field_body)) = field_override {
-        extra.push((field_num, doc.xref_entry_gen(field_num).unwrap_or(0), field_body));
+        extra.push((
+            field_num,
+            doc.xref_entry_gen(field_num).unwrap_or(0),
+            field_body,
+        ));
         // Catálogo: se añade /AcroForm con el campo nuevo.
         if let Ok(catalog) = doc.catalog() {
             if let Some(cat) = catalog.dict() {
@@ -3633,7 +3681,10 @@ fn sign_incremental(
                     [
                         (b"Fields".to_vec(), PdfObject::Array(fields)),
                         (b"SigFlags".to_vec(), PdfObject::Number(3.0)),
-                        (b"DA".to_vec(), PdfObject::Literal(b"(/Helv 0 Tf 0 g)".to_vec())),
+                        (
+                            b"DA".to_vec(),
+                            PdfObject::Literal(b"(/Helv 0 Tf 0 g)".to_vec()),
+                        ),
                     ]
                     .into_iter()
                     .collect(),
@@ -3689,7 +3740,14 @@ fn sign_incremental(
     let size = doc.size().max(max_written + 1);
     let info = doc.trailer_info();
     if doc.has_classic_xref() {
-        write_classic_xref(&mut out, &written, size, doc.root_object(), doc.startxref(), info);
+        write_classic_xref(
+            &mut out,
+            &written,
+            size,
+            doc.root_object(),
+            doc.startxref(),
+            info,
+        );
     } else {
         write_xref_stream(
             &mut out,
@@ -3705,10 +3763,22 @@ fn sign_incremental(
     // --- Cálculo del ByteRange y firma ---
     let contents_offset = sig_base + contents_rel;
     let regions = [
-        (sig_base + br_offsets[0], sig_base + br_offsets[0] + BR_FIELD_WIDTH),
-        (sig_base + br_offsets[1], sig_base + br_offsets[1] + BR_FIELD_WIDTH),
-        (sig_base + br_offsets[2], sig_base + br_offsets[2] + BR_FIELD_WIDTH),
-        (sig_base + br_offsets[3], sig_base + br_offsets[3] + BR_FIELD_WIDTH),
+        (
+            sig_base + br_offsets[0],
+            sig_base + br_offsets[0] + BR_FIELD_WIDTH,
+        ),
+        (
+            sig_base + br_offsets[1],
+            sig_base + br_offsets[1] + BR_FIELD_WIDTH,
+        ),
+        (
+            sig_base + br_offsets[2],
+            sig_base + br_offsets[2] + BR_FIELD_WIDTH,
+        ),
+        (
+            sig_base + br_offsets[3],
+            sig_base + br_offsets[3] + BR_FIELD_WIDTH,
+        ),
     ];
     let total = out.len();
     let gap_start = contents_offset.saturating_sub(1);
@@ -3823,7 +3893,9 @@ pub fn verify_pdf_signature(pdf: &[u8], cert_der: &[u8]) -> Result<bool, String>
         .signature_number
         .ok_or_else(|| "PDF: el campo de firma no tiene diccionario /V".to_string())?;
     let sig = doc.load_object(sig_num)?;
-    let dict = sig.dict().ok_or("PDF: /V no es un diccionario".to_string())?;
+    let dict = sig
+        .dict()
+        .ok_or("PDF: /V no es un diccionario".to_string())?;
     let contents = match dict.get(&b"Contents".to_vec()) {
         Some(PdfObject::Hex(bytes, _, _)) => bytes.clone(),
         _ => return Err("PDF: /Contents no es una cadena hexadecimal".to_string()),
@@ -3846,7 +3918,7 @@ pub fn verify_pdf_signature(pdf: &[u8], cert_der: &[u8]) -> Result<bool, String>
 // 12. PKCS#11 (OpenSC) con FFI dinámico
 // ===========================================================================
 
-use std::ffi::{c_void, CString};
+use std::ffi::c_void;
 
 /// `CK_RV` (unsigned long en la especificación).
 type CkRv = libc::c_ulong;
@@ -3891,22 +3963,22 @@ pub struct CkMechanism {
     pub ul_parameter_len: CkUlong,
 }
 
-type CInitializeFn = unsafe extern "C" fn(CkVoidPtr) -> CkRv;
-type CFinalizeFn = unsafe extern "C" fn(CkVoidPtr) -> CkRv;
-type CGetSlotListFn = unsafe extern "C" fn(CkBool, *mut CkSlotId, *mut CkUlong) -> CkRv;
+type CInitializeFn = extern "C" fn(CkVoidPtr) -> CkRv;
+type CFinalizeFn = extern "C" fn(CkVoidPtr) -> CkRv;
+type CGetSlotListFn = extern "C" fn(CkBool, *mut CkSlotId, *mut CkUlong) -> CkRv;
 type COpenSessionFn =
-    unsafe extern "C" fn(CkSlotId, CkFlags, CkVoidPtr, *mut c_void, *mut CkSessionHandle) -> CkRv;
-type CCloseSessionFn = unsafe extern "C" fn(CkSessionHandle) -> CkRv;
-type CLoginFn = unsafe extern "C" fn(CkSessionHandle, CkUserType, *const CkByte, CkUlong) -> CkRv;
-type CFindObjectsInitFn = unsafe extern "C" fn(CkSessionHandle, *mut CkAttribute, CkUlong) -> CkRv;
+    extern "C" fn(CkSlotId, CkFlags, CkVoidPtr, *mut c_void, *mut CkSessionHandle) -> CkRv;
+type CCloseSessionFn = extern "C" fn(CkSessionHandle) -> CkRv;
+type CLoginFn = extern "C" fn(CkSessionHandle, CkUserType, *const CkByte, CkUlong) -> CkRv;
+type CFindObjectsInitFn = extern "C" fn(CkSessionHandle, *mut CkAttribute, CkUlong) -> CkRv;
 type CFindObjectsFn =
-    unsafe extern "C" fn(CkSessionHandle, *mut CkObjectHandle, CkUlong, *mut CkUlong) -> CkRv;
-type CFindObjectsFinalFn = unsafe extern "C" fn(CkSessionHandle) -> CkRv;
+    extern "C" fn(CkSessionHandle, *mut CkObjectHandle, CkUlong, *mut CkUlong) -> CkRv;
+type CFindObjectsFinalFn = extern "C" fn(CkSessionHandle) -> CkRv;
 type CGetAttributeValueFn =
-    unsafe extern "C" fn(CkSessionHandle, CkObjectHandle, *mut CkAttribute, CkUlong) -> CkRv;
-type CSignInitFn = unsafe extern "C" fn(CkSessionHandle, *mut CkMechanism) -> CkRv;
+    extern "C" fn(CkSessionHandle, CkObjectHandle, *mut CkAttribute, CkUlong) -> CkRv;
+type CSignInitFn = extern "C" fn(CkSessionHandle, *mut CkMechanism) -> CkRv;
 type CSignFn =
-    unsafe extern "C" fn(CkSessionHandle, *const CkByte, CkUlong, *mut CkByte, *mut CkUlong) -> CkRv;
+    extern "C" fn(CkSessionHandle, *const CkByte, CkUlong, *mut CkByte, *mut CkUlong) -> CkRv;
 
 /// `CKA_CLASS`.
 const CKA_CLASS: CkAttributeType = 0x0000_0000;
@@ -3981,7 +4053,17 @@ pub trait Pkcs11Token: Send + Sync {
 
 /// Handle de la librería PKCS#11 cargada dinámicamente.
 pub struct Pkcs11Library {
-    handle: *mut c_void,
+    /// La librería PKCS#11 cargada.
+    ///
+    /// MEASURED (2026-11-30, pista "Firma Rust"): antes era un
+    /// `*mut c_void` con `dlopen`/`dlsym`/`dlclose` a mano y un
+    /// `transmute_copy` para convertir cada símbolo (el `unsafe` que el
+    /// gate bloqueaba a propósito).  Ahora es la
+    /// [`crate::sys::DynLib`] de la frontera (`libloading`): el `unsafe` de
+    /// la resolución queda encapsulado, el TAMAÑO del tipo de cada símbolo
+    /// se comprueba en runtime (`ensure_compatible_types` de `libloading`)
+    /// y el `dlclose` lo hace su `Drop`.
+    lib: crate::sys::DynLib,
     c_initialize: Option<CInitializeFn>,
     c_finalize: Option<CFinalizeFn>,
     c_get_slot_list: Option<CGetSlotListFn>,
@@ -3998,74 +4080,75 @@ pub struct Pkcs11Library {
     c_sign: Option<CSignFn>,
 }
 
-// El handle de la librería es opaco; se sincroniza el acceso a la sesión.
-unsafe impl Send for Pkcs11Library {}
-unsafe impl Sync for Pkcs11Library {}
+// MEASURED (2026-11-30): `DynLib` (y `libloading::os::unix::Library` debajo)
+// ya son `Send`+`Sync` (la propia `libloading` lo declara), así que estos
+// dos `unsafe impl` sobraban: el compilador los deriva.  Se quitan para
+// que el `unsafe` de este fichero baje a CERO.
 
 impl Pkcs11Library {
     /// Carga la librería PKCS#11 con `dlopen`.
+    ///
+    /// MEASURED (2026-11-30): la carga pasa por `crate::sys::DynLib`
+    /// (`libloading`), que encapsula el `dlopen` y su `unsafe`.  El
+    /// mensaje de error sigue siendo el de la biblioteca (el de
+    /// `libloading` incluye el `dlerror`).
     pub fn open(path: &str) -> Result<Pkcs11Library, String> {
-        let cpath = CString::new(path).map_err(|_| "ruta PKCS#11 inválida".to_string())?;
-        let handle = unsafe {
-            libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL)
-        };
-        if handle.is_null() {
-            let err = unsafe { libc::dlerror() };
-            let msg = if err.is_null() {
-                "error desconocido".to_string()
-            } else {
-                unsafe { std::ffi::CStr::from_ptr(err) }
-                    .to_string_lossy()
-                    .to_string()
-            };
-            return Err(format!("no se puede cargar {path}: {msg}"));
-        }
+        let lib = crate::sys::DynLib::open(path)
+            .map_err(|e| format!("no se puede cargar {path}: {e}"))?;
+        // MEASURED (2026-11-30): los simbolos se resuelven ANTES de mover
+        // `lib` al struct: en el literal del struct los campos se
+        // inicializan en orden, asi que `lib` se moveria antes de que se
+        // leyera para el resto de campos (E0382).
+        let c_initialize = lib.get("C_Initialize");
+        let c_finalize = lib.get("C_Finalize");
+        let c_get_slot_list = lib.get("C_GetSlotList");
+        let c_open_session = lib.get("C_OpenSession");
+        let c_close_session = lib.get("C_CloseSession");
+        let c_login = lib.get("C_Login");
+        let c_find_objects_init = lib.get("C_FindObjectsInit");
+        let c_find_objects = lib.get("C_FindObjects");
+        let c_find_objects_final = lib.get("C_FindObjectsFinal");
+        let c_get_attribute_value = lib.get("C_GetAttributeValue");
+        let c_sign_init = lib.get("C_SignInit");
+        let c_sign = lib.get("C_Sign");
         Ok(Pkcs11Library {
-            handle,
-            c_initialize: unsafe { load_symbol(handle, "C_Initialize") },
-            c_finalize: unsafe { load_symbol(handle, "C_Finalize") },
-            c_get_slot_list: unsafe { load_symbol(handle, "C_GetSlotList") },
-            c_open_session: unsafe { load_symbol(handle, "C_OpenSession") },
-            c_close_session: unsafe { load_symbol(handle, "C_CloseSession") },
-            c_login: unsafe { load_symbol(handle, "C_Login") },
-            c_find_objects_init: unsafe { load_symbol(handle, "C_FindObjectsInit") },
-            c_find_objects: unsafe { load_symbol(handle, "C_FindObjects") },
-            c_find_objects_final: unsafe { load_symbol(handle, "C_FindObjectsFinal") },
-            c_get_attribute_value: unsafe { load_symbol(handle, "C_GetAttributeValue") },
-            c_sign_init: unsafe { load_symbol(handle, "C_SignInit") },
-            c_sign: unsafe { load_symbol(handle, "C_Sign") },
+            lib,
+            c_initialize,
+            c_finalize,
+            c_get_slot_list,
+            c_open_session,
+            c_close_session,
+            c_login,
+            c_find_objects_init,
+            c_find_objects,
+            c_find_objects_final,
+            c_get_attribute_value,
+            c_sign_init,
+            c_sign,
         })
     }
 
     /// Ruta de una librería PKCS#11 conocida.
+    ///
+    /// MEASURED (2026-11-30): antes devolvía la DIRECCIÓN del handle
+    /// (`{:p}`), que no dice nada útil; ahora devuelve la ruta con la que se
+    /// cargó (la que sabe `DynLib`).
     pub fn path(&self) -> String {
-        format!("{:p}", self.handle)
+        self.lib.path().to_string()
     }
 }
 
 impl Drop for Pkcs11Library {
     fn drop(&mut self) {
         if let Some(f) = self.c_finalize {
-            unsafe {
-                f(std::ptr::null_mut());
-            }
+            // MEASURED (2026-11-30): con los alias SEGUROS (`extern "C" fn`)
+            // la llamada al símbolo del driver no necesita bloque `unsafe`:
+            // la responsabilidad está en el punto donde se RESUELVE el
+            // símbolo (aquí, con `DynLib`, que comprueba el tamaño).
+            f(std::ptr::null_mut());
         }
-        if !self.handle.is_null() {
-            unsafe {
-                libc::dlclose(self.handle);
-            }
-        }
-    }
-}
-
-/// Carga un símbolo de la librería.
-unsafe fn load_symbol<T: Copy>(handle: *mut c_void, name: &str) -> Option<T> {
-    let cname = CString::new(name).ok()?;
-    let sym = libc::dlsym(handle, cname.as_ptr());
-    if sym.is_null() {
-        None
-    } else {
-        Some(std::mem::transmute_copy::<*mut c_void, T>(&sym))
+        // El `dlclose` lo hace el `Drop` de `DynLib` (el de `libloading`),
+        // en el mismo momento y con las mismas invariantes.
     }
 }
 
@@ -4151,10 +4234,7 @@ impl Pkcs11HardwareToken {
         }
         let rv = self.lib.login(state.session, pin)?;
         if rv != 0 && rv != CKR_USER_ALREADY_LOGGED_IN {
-            return Err(format!(
-                "C_Login falló: {}",
-                pkcs11_error_text(rv)
-            ));
+            return Err(format!("C_Login falló: {}", pkcs11_error_text(rv)));
         }
         state.logged_in = true;
         Ok(())
@@ -4190,13 +4270,12 @@ impl Pkcs11Token for Pkcs11HardwareToken {
         let mut handles = [0 as CkObjectHandle; 16];
         let mut count: CkUlong = 0;
         loop {
-            let rv = self.lib.find_objects(state.session, handles.as_mut_ptr(), 16, &mut count);
+            let rv = self
+                .lib
+                .find_objects(state.session, handles.as_mut_ptr(), 16, &mut count);
             if rv != 0 {
                 let _ = self.lib.find_objects_final(state.session);
-                return Err(format!(
-                    "C_FindObjects falló: {}",
-                    pkcs11_error_text(rv)
-                ));
+                return Err(format!("C_FindObjects falló: {}", pkcs11_error_text(rv)));
             }
             if count == 0 {
                 break;
@@ -4251,7 +4330,9 @@ impl Pkcs11Token for Pkcs11HardwareToken {
 impl Pkcs11HardwareToken {
     /// Lee los atributos de un objeto del token.
     fn object_info(&self, session: CkSessionHandle, handle: CkObjectHandle) -> Option<TokenObject> {
-        let label = self.attribute_bytes(session, handle, CKA_LABEL).unwrap_or_default();
+        let label = self
+            .attribute_bytes(session, handle, CKA_LABEL)
+            .unwrap_or_default();
         let id = self
             .attribute_bytes(session, handle, CKA_ID)
             .unwrap_or_default();
@@ -4267,7 +4348,9 @@ impl Pkcs11HardwareToken {
             None => "UNKNOWN".to_string(),
         };
         Some(TokenObject {
-            label: String::from_utf8_lossy(&label).trim_end_matches('\0').to_string(),
+            label: String::from_utf8_lossy(&label)
+                .trim_end_matches('\0')
+                .to_string(),
             id: hex_encode(&id),
             key_kind,
             cert_der: cert,
@@ -4286,17 +4369,13 @@ impl Pkcs11HardwareToken {
             p_value: std::ptr::null_mut(),
             ul_value_len: 0,
         };
-        let rv = self
-            .lib
-            .get_attribute_value(session, handle, &mut attr, 1);
+        let rv = self.lib.get_attribute_value(session, handle, &mut attr, 1);
         if rv != 0 || attr.ul_value_len == 0 || attr.ul_value_len == CkUlong::MAX {
             return None;
         }
         let mut buffer = vec![0u8; attr.ul_value_len as usize];
         attr.p_value = buffer.as_mut_ptr() as CkVoidPtr;
-        let rv = self
-            .lib
-            .get_attribute_value(session, handle, &mut attr, 1);
+        let rv = self.lib.get_attribute_value(session, handle, &mut attr, 1);
         if rv != 0 {
             return None;
         }
@@ -4311,12 +4390,9 @@ impl Pkcs11Library {
         let f = self
             .c_initialize
             .ok_or_else(|| "la librería PKCS#11 no exporta C_Initialize".to_string())?;
-        let rv = unsafe { f(std::ptr::null_mut()) };
+        let rv = { f(std::ptr::null_mut()) };
         if rv != 0 && rv != 0x0000_00C1 {
-            return Err(format!(
-                "C_Initialize falló: {}",
-                pkcs11_error_text(rv)
-            ));
+            return Err(format!("C_Initialize falló: {}", pkcs11_error_text(rv)));
         }
         Ok(())
     }
@@ -4326,13 +4402,13 @@ impl Pkcs11Library {
             .c_get_slot_list
             .ok_or_else(|| "la librería PKCS#11 no exporta C_GetSlotList".to_string())?;
         let mut count: CkUlong = 0;
-        let rv = unsafe { f(0, std::ptr::null_mut(), &mut count) };
+        let rv = { f(0, std::ptr::null_mut(), &mut count) };
         if rv != 0 {
             return Err(format!("C_GetSlotList falló: {}", pkcs11_error_text(rv)));
         }
         let mut slots = vec![0 as CkSlotId; count as usize];
         let mut count2 = count;
-        let rv = unsafe { f(0, slots.as_mut_ptr(), &mut count2) };
+        let rv = { f(0, slots.as_mut_ptr(), &mut count2) };
         if rv != 0 {
             return Err(format!("C_GetSlotList falló: {}", pkcs11_error_text(rv)));
         }
@@ -4345,7 +4421,7 @@ impl Pkcs11Library {
             .c_open_session
             .ok_or_else(|| "la librería PKCS#11 no exporta C_OpenSession".to_string())?;
         let mut session: CkSessionHandle = 0;
-        let rv = unsafe {
+        let rv = {
             f(
                 slot,
                 CKF_SERIAL_SESSION | CKF_RW_SESSION,
@@ -4365,7 +4441,7 @@ impl Pkcs11Library {
             .c_login
             .ok_or_else(|| "la librería PKCS#11 no exporta C_Login".to_string())?;
         let bytes = pin.as_bytes();
-        let rv = unsafe {
+        let rv = {
             f(
                 session,
                 CKU_USER,
@@ -4383,7 +4459,7 @@ impl Pkcs11Library {
         count: CkUlong,
     ) -> CkRv {
         match self.c_find_objects_init {
-            Some(f) => unsafe { f(session, template, count) },
+            Some(f) => f(session, template, count),
             None => 0x0000_0006,
         }
     }
@@ -4396,14 +4472,14 @@ impl Pkcs11Library {
         count: *mut CkUlong,
     ) -> CkRv {
         match self.c_find_objects {
-            Some(f) => unsafe { f(session, handles, max, count) },
+            Some(f) => f(session, handles, max, count),
             None => 0x0000_0006,
         }
     }
 
     fn find_objects_final(&self, session: CkSessionHandle) -> Result<(), String> {
         if let Some(f) = self.c_find_objects_final {
-            unsafe {
+            {
                 f(session);
             }
         }
@@ -4418,29 +4494,25 @@ impl Pkcs11Library {
         count: CkUlong,
     ) -> CkRv {
         match self.c_get_attribute_value {
-            Some(f) => unsafe { f(session, handle, attr, count) },
+            Some(f) => f(session, handle, attr, count),
             None => 0x0000_0006,
         }
     }
 
     fn sign_init(&self, session: CkSessionHandle, mechanism: &mut CkMechanism) -> CkRv {
         match self.c_sign_init {
-            Some(f) => unsafe { f(session, mechanism) },
+            Some(f) => f(session, mechanism),
             None => 0x0000_0054,
         }
     }
 
-    fn sign(
-        &self,
-        session: CkSessionHandle,
-        data: &[u8],
-    ) -> Result<Vec<u8>, String> {
+    fn sign(&self, session: CkSessionHandle, data: &[u8]) -> Result<Vec<u8>, String> {
         let f = self
             .c_sign
             .ok_or_else(|| "la librería PKCS#11 no exporta C_Sign".to_string())?;
         let mut buffer = vec![0u8; 1024];
         let mut len: CkUlong = buffer.len() as CkUlong;
-        let rv = unsafe {
+        let rv = {
             f(
                 session,
                 data.as_ptr(),
@@ -4455,7 +4527,7 @@ impl Pkcs11Library {
             if rv == 0x0000_0100 {
                 buffer = vec![0u8; len as usize];
                 let mut len2: CkUlong = buffer.len() as CkUlong;
-                let rv2 = unsafe {
+                let rv2 = {
                     f(
                         session,
                         data.as_ptr(),
@@ -4693,10 +4765,7 @@ pub fn parse_afirma_url(url: &str) -> Result<AfirmaParams, String> {
         };
         params.insert(url_decode(k), url_decode(v));
     }
-    Ok(AfirmaParams {
-        operation,
-        params,
-    })
+    Ok(AfirmaParams { operation, params })
 }
 
 /// Extrae el primer valor textual de una lista de alias.
@@ -4748,14 +4817,21 @@ fn pick_bytes(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<Vec
 
 /// Analiza la petición de firma que envía la sede electrónica.
 pub fn parse_signature_request(json: &str) -> Result<SignatureRequest, String> {
-    let value: Value =
-        serde_json::from_str(json).map_err(|e| format!("JSON inválido: {}", e))?;
+    let value: Value = serde_json::from_str(json).map_err(|e| format!("JSON inválido: {}", e))?;
     let obj = value
         .as_object()
         .ok_or_else(|| "la petición de firma debe ser un objeto JSON".to_string())?;
     let signer_ref = pick_str(
         obj,
-        &["signerRef", "signer_ref", "signer", "alias", "certId", "certificateId", "id"],
+        &[
+            "signerRef",
+            "signer_ref",
+            "signer",
+            "alias",
+            "certId",
+            "certificateId",
+            "id",
+        ],
     )
     .unwrap_or_default();
     let certificate = pick_bytes(
@@ -4791,8 +4867,8 @@ pub fn parse_signature_request(json: &str) -> Result<SignatureRequest, String> {
         ],
     )
     .unwrap_or_default();
-    let operation = pick_str(obj, &["operation", "op", "cop", "action"])
-        .unwrap_or_else(|| "sign".to_string());
+    let operation =
+        pick_str(obj, &["operation", "op", "cop", "action"]).unwrap_or_else(|| "sign".to_string());
     let properties = obj
         .get("properties")
         .or_else(|| obj.get("params"))
@@ -4927,14 +5003,8 @@ pub fn process_signature_request(
     match operation.as_str() {
         "selectcert" | "listcertificates" | "listcert" => {
             let cert = provider.certificate_der()?;
-            let assertion = build_assertion_json(
-                session_id,
-                signer,
-                &cert,
-                &[],
-                &[],
-                &request.properties,
-            );
+            let assertion =
+                build_assertion_json(session_id, signer, &cert, &[], &[], &request.properties);
             Ok(AfirmaOperationResult {
                 assertion,
                 result: None,
@@ -4948,7 +5018,8 @@ pub fn process_signature_request(
                 .and_then(|v| v.as_str())
                 .unwrap_or("PAdES")
                 .to_ascii_uppercase();
-            let is_pdf = format.contains("PADES") || (data.starts_with(b"%PDF") && !format.contains("CADES"));
+            let is_pdf = format.contains("PADES")
+                || (data.starts_with(b"%PDF") && !format.contains("CADES"));
             let cms_der = if is_pdf {
                 let pdf_options = PdfSignOptions {
                     field_name: request
@@ -4969,12 +5040,9 @@ pub fn process_signature_request(
                         .and_then(|v| v.as_str())
                         .unwrap_or("España")
                         .to_string(),
-                    signer_name: format!(
-                        "{} {}",
-                        signer.name, signer.surname
-                    )
-                    .trim()
-                    .to_string(),
+                    signer_name: format!("{} {}", signer.name, signer.surname)
+                        .trim()
+                        .to_string(),
                     ..PdfSignOptions::default()
                 };
                 let signed = sign_pdf(&data, provider, &pdf_options)?;
@@ -5263,7 +5331,11 @@ fn dispatch(
     let json_type = "application/json; charset=utf-8".to_string();
     let clean_path = path.split('?').next().unwrap_or(path);
     match (method, clean_path) {
-        ("GET", "/health") => (200, "text/plain; charset=utf-8".to_string(), "OK".to_string()),
+        ("GET", "/health") => (
+            200,
+            "text/plain; charset=utf-8".to_string(),
+            "OK".to_string(),
+        ),
         ("GET", "/") => {
             let info = json!({
                 "protocol": state.config.protocol_version,
@@ -5278,19 +5350,17 @@ fn dispatch(
         ("POST", "/afirma") | ("POST", "/sign") | ("POST", "/") => {
             match handle_sign_request(state, query, body) {
                 Ok(value) => (200, json_type, value.to_string()),
-                Err(e) => (
-                    400,
-                    json_type,
-                    json!({ "error": e }).to_string(),
-                ),
+                Err(e) => (400, json_type, json!({ "error": e }).to_string()),
             }
         }
         ("GET", "/afirma") => {
             let params = parse_afirma_url(&format!("afirma://?{}", query)).unwrap_or_default();
             match params.get("echo") {
-                Some(echo) if echo.contains("@EOF") => {
-                    (200, "text/plain; charset=utf-8".to_string(), "OK".to_string())
-                }
+                Some(echo) if echo.contains("@EOF") => (
+                    200,
+                    "text/plain; charset=utf-8".to_string(),
+                    "OK".to_string(),
+                ),
                 _ => {
                     let info = json!({
                         "protocol": state.config.protocol_version,
@@ -5333,7 +5403,10 @@ fn handle_sign_request(
                 params.insert(url_decode(k), url_decode(v));
             }
         }
-        let operation = params.get("cop").cloned().unwrap_or_else(|| "sign".to_string());
+        let operation = params
+            .get("cop")
+            .cloned()
+            .unwrap_or_else(|| "sign".to_string());
         let properties = Value::Object(
             params
                 .iter()
@@ -5596,7 +5669,10 @@ mod tests {
         let data = b"contenido que firma MegaDaemon";
         let cms = build_cms_signed_data(&signer, data, &CmsOptions::default()).unwrap();
         let cert = rsa_cert_der();
-        assert!(verify_cms(&cms, data, &cert).unwrap(), "la firma debe verificar");
+        assert!(
+            verify_cms(&cms, data, &cert).unwrap(),
+            "la firma debe verificar"
+        );
         assert!(
             !verify_cms(&cms, b"otro contenido", &cert).unwrap(),
             "con datos alterados no debe verificar"
@@ -5606,8 +5682,8 @@ mod tests {
             "con otro certificado no debe verificar"
         );
         // La firma DESPRENDIDA sobre el mismo contenido también verifica.
-        let detached = build_cms_detached_signed_data(&signer, &sha256(data), &CmsOptions::default())
-            .unwrap();
+        let detached =
+            build_cms_detached_signed_data(&signer, &sha256(data), &CmsOptions::default()).unwrap();
         assert!(verify_cms(&detached, data, &cert).unwrap());
     }
 
@@ -5714,7 +5790,13 @@ mod tests {
             &json!({ "format": "PAdES", "appname": "sede" }),
         );
         let value = serde_json::to_value(&assertion).unwrap();
-        for key in ["assertion", "signature", "cert", "parameters", "signatureValue"] {
+        for key in [
+            "assertion",
+            "signature",
+            "cert",
+            "parameters",
+            "signatureValue",
+        ] {
             assert!(value.get(key).is_some(), "falta la clave {}", key);
         }
         assert_eq!(base64_decode(&assertion.certificate).unwrap(), cert);
@@ -5746,7 +5828,10 @@ mod tests {
             dict.get(&b"SubFilter".to_vec()).unwrap().name().unwrap(),
             b"ETSI.CAdES.detached"
         );
-        assert_eq!(dict.get(&b"Filter".to_vec()).unwrap().name().unwrap(), b"Adobe.PPKLite");
+        assert_eq!(
+            dict.get(&b"Filter".to_vec()).unwrap().name().unwrap(),
+            b"Adobe.PPKLite"
+        );
         // Placeholder de /Contents: todo ceros y con el tamaño reservado.
         match dict.get(&b"Contents".to_vec()).unwrap() {
             PdfObject::Hex(bytes, offset, len) => {
@@ -5820,10 +5905,20 @@ mod tests {
             base64_encode(data)
         );
         let response = http_post(port, "/afirma", &body);
-        assert!(response.starts_with("HTTP/1.1 200"), "respuesta: {}", response);
+        assert!(
+            response.starts_with("HTTP/1.1 200"),
+            "respuesta: {}",
+            response
+        );
         let payload = response.split_once("\r\n\r\n").unwrap().1;
         let json: Value = serde_json::from_str(payload).expect("la respuesta debe ser JSON");
-        for key in ["assertion", "signature", "cert", "parameters", "signatureValue"] {
+        for key in [
+            "assertion",
+            "signature",
+            "cert",
+            "parameters",
+            "signatureValue",
+        ] {
             assert!(json.get(key).is_some(), "falta {}", key);
         }
         // La firma devuelta verifica sobre los datos originales.

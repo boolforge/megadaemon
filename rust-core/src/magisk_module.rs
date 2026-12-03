@@ -88,9 +88,18 @@ pub const DEFAULT_STATE_DIR: &str = "/data/local/tmp/megadaemon/state";
 pub fn version_code(version: &str) -> i64 {
     let v = version.trim().trim_start_matches('v');
     let mut parts = v.split('.');
-    let major = parts.next().and_then(|p| p.parse::<i64>().ok()).unwrap_or(0);
-    let minor = parts.next().and_then(|p| p.parse::<i64>().ok()).unwrap_or(0);
-    let patch = parts.next().and_then(|p| p.parse::<i64>().ok()).unwrap_or(0);
+    let major = parts
+        .next()
+        .and_then(|p| p.parse::<i64>().ok())
+        .unwrap_or(0);
+    let minor = parts
+        .next()
+        .and_then(|p| p.parse::<i64>().ok())
+        .unwrap_or(0);
+    let patch = parts
+        .next()
+        .and_then(|p| p.parse::<i64>().ok())
+        .unwrap_or(0);
     major * 1000 + minor * 100 + patch
 }
 
@@ -306,7 +315,16 @@ start_tunnel() {{
     log "tunnel arrancado PID $(cat "$TUNNEL_PIDFILE")"
     n=0
     while [ "$n" -lt 30 ]; do
-        U=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOG_DIR/tunnel.log" 2>/dev/null | tail -1)
+        # MEASURED (2026-11-28, movil SM-G998B): este regex TAMBIEN casa
+        # "https://api.trycloudflare.com" (la URL de la API que el propio
+        # cloudflared escribe en su log) => "tunnel.url" guardaba una URL
+        # que NO es el tunel => la sonda de salud decia "el tunel NO
+        # responde" con el tunel VIVO (el watchdog veia HTTP 403 en el host
+        # real) y el veredicto del instalador acababa en "ko".
+        # CRITERIO UNICO (el mismo que `deploy/99-megadaemon.sh:
+        # tunnel_url_from_log` y que el one-liner): solo hosts de quick
+        # tunnel y fuera "api." y "developers." (no son tuneles).
+        U=$(grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' "$LOG_DIR/tunnel.log" 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1)
         if [ -n "$U" ]; then
             echo "$U" > "$STATE_DIR/tunnel.url"
             log "tunnel URL: $U"
@@ -515,9 +533,9 @@ pub fn kernel_integration_report() -> Value {
         "ok": true,
         "pregunta": "que corra en el nucleo",
         "respuesta_corta": "Un demonio userspace NO puede ejecutarse dentro del kernel. \
-El kernel es un anillo de ejecucion privilegiado; un proceso (por muy root que sea) \
-vive en userspace y llama al kernel por syscalls. Solo existen tres vias reales, \
-y solo una es razonable en un Samsung con bootloader bloqueado.",
+    El kernel es un anillo de ejecucion privilegiado; un proceso (por muy root que sea) \
+    vive en userspace y llama al kernel por syscalls. Solo existen tres vias reales, \
+    y solo una es razonable en un Samsung con bootloader bloqueado.",
         "realidad": [
             "El daemon es un proceso de userspace: se ejecuta en el anillo 3 y usa el kernel mediante syscalls.",
             "Escribir en /sys o en /proc NO es 'correr en el kernel': es usar las interfaces que el kernel expone.",
@@ -532,7 +550,7 @@ y solo una es razonable en un Samsung con bootloader bloqueado.",
                 "cuándo": "arranque, antes de zygote",
                 "coste": "bajo",
                 "beneficio": "Las props de ocultacion quedan fijadas antes de que las apps las lean; \
-es la ventana que exige Shamiko/Play Integrity para el spoofing de props.",
+    es la ventana que exige Shamiko/Play Integrity para el spoofing de props.",
                 "riesgo": "Depende de Magisk: una actualizacion incompatible o desinstalarlo rompe el arranque limpo.",
                 "recomendado": true,
                 "que_permite": [
@@ -554,7 +572,7 @@ es la ventana que exige Shamiko/Play Integrity para el spoofing de props.",
                 "coste": "medio-alto",
                 "beneficio": "Es la via mas limpia y temprana: no depende de Magisk y arranca siempre.",
                 "riesgo": "Exige modificar /system o recompilar el ROM: en un Samsung con bootloader \
-bloqueado significa perder la garantia y dejar de poder flashear el binario original.",
+    bloqueado significa perder la garantia y dejar de poder flashear el binario original.",
                 "recomendado": true,
                 "recomendado_si": "El usuario tiene el /system modificable (ROM parcheado) y acepta el riesgo.",
                 "que_permite": [
@@ -573,15 +591,15 @@ bloqueado significa perder la garantia y dejar de poder flashear el binario orig
                 "cuándo": "carga del kernel, con el firmware",
                 "coste": "muy alto",
                 "beneficio": "Codigo real en el anillo 0: hooks de syscalls (sys_call_table), \
-kprobes/ftrace, o hooks propios de mount/ptrace/openat. Es lo unico que puede \
-ocultar el root a nivel de kernel de verdad.",
+    kprobes/ftrace, o hooks propios de mount/ptrace/openat. Es lo unico que puede \
+    ocultar el root a nivel de kernel de verdad.",
                 "riesgo": "Muy alto: hay que obtener el kernel del SM-G998B/Exynos 2100, \
-recompilarlo, firmarlo y flashearlo; un error puede dejar el movil sin arrancar. \
-Ademas deja de ser practicable cualquier actualizacion del kernel.",
+    recompilarlo, firmarlo y flashearlo; un error puede dejar el movil sin arrancar. \
+    Ademas deja de ser practicable cualquier actualizacion del kernel.",
                 "recomendado": false,
                 "motivo_de_no_recomendar": "El beneficio (ocultacion profunda) ya lo cubren \
-Shamiko y DenyListMagisk, y el coste de mantener un kernel parcheado es \
-desproporcionado para este proyecto.",
+    Shamiko y DenyListMagisk, y el coste de mantener un kernel parcheado es \
+    desproporcionado para este proyecto.",
                 "que_permite": [
                     "hooks de syscalls y de Binder",
                     "control del scheduler y del OOM killer",
@@ -620,19 +638,19 @@ desproporcionado para este proyecto.",
         ],
         "nota_ebpf": {
             "que_es": "eBPF permite enganchar kprobes/tracepoints SIN recompilar el kernel \
-si este lo soporta (CONFIG_BPF_SYSCALL).",
+    si este lo soporta (CONFIG_BPF_SYSCALL).",
             "estado_en_sm_g998b": "no verificado",
             "veredicto": "via intermedia interesante en teoria; no se recomienda como base \
-hasta confirmar que el kernel de Samsung lo expone y lo permite a userspace."
+    hasta confirmar que el kernel de Samsung lo expone y lo permite a userspace."
         },
         "recomendacion": {
             "plan": "(a) + (b)",
             "viables": ["magisk_post_fs_data", "init_rc_rom"],
             "no_recomendado": ["lkm_kernel"],
             "motivo": "El 90 % del valor (props antes de zygote, arranque fiable del daemon, \
-politica de energia) se consigue en userspace con un modulo Magisk bien hecho. El LKM solo \
-compensa si el objetivo es la ocultacion profunda de root, y eso ya lo dan Shamiko/DenyListMagisk \
-sin tocar el kernel."
+    politica de energia) se consigue en userspace con un modulo Magisk bien hecho. El LKM solo \
+    compensa si el objetivo es la ocultacion profunda de root, y eso ya lo dan Shamiko/DenyListMagisk \
+    sin tocar el kernel."
         },
         "que_genera_este_modulo": {
             "post-fs-data.sh": "props de ocultacion + mount --bind del tmpfs de Magisk (via a)",
@@ -642,7 +660,7 @@ sin tocar el kernel."
         },
         "dispositivo": "Galaxy S21 Ultra SM-G998B (Exynos 2100, Android 14, Magisk Kitsune)",
         "nota": "Todo lo que este modulo hace es userspace. No hay, ni puede haber, \
-'parte del daemon dentro del kernel' sin recompilar el kernel del dispositivo."
+    'parte del daemon dentro del kernel' sin recompilar el kernel del dispositivo."
     })
 }
 
@@ -708,7 +726,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let p = std::env::temp_dir().join(format!("md-mod-{}-{}-{}", tag, std::process::id(), nanos));
+        let p =
+            std::env::temp_dir().join(format!("md-mod-{}-{}-{}", tag, std::process::id(), nanos));
         fs::create_dir_all(&p).unwrap();
         p
     }
@@ -1456,7 +1475,10 @@ pub fn validate_module_zip(zip_path: &str) -> ModuleZipInfo {
     for n in &names {
         if n == "zygisk/arm64-v8a.so" || n.starts_with("zygisk/") {
             info.has_zygisk = true;
-            if let Some(abi) = n.strip_prefix("zygisk/").and_then(|s| s.strip_suffix(".so")) {
+            if let Some(abi) = n
+                .strip_prefix("zygisk/")
+                .and_then(|s| s.strip_suffix(".so"))
+            {
                 info.zygisk_abis.push(abi.to_string());
             }
         }
@@ -1510,7 +1532,10 @@ pub fn install_module_zip(zip_path: &str, enable: bool, dry_run: bool) -> Value 
         });
     }
     let id = info.module_id.clone().unwrap_or_default();
-    if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.') {
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
+    {
         return json!({
             "ok": false,
             "dry_run": dry_run,
@@ -1689,7 +1714,7 @@ pub fn shamiko_prepare(zip_path: &str, enable: bool, dry_run: bool) -> Value {
     let mut v = install_module_zip(zip_path, enable, dry_run);
     if let Some(o) = v.get_mut("zip") {
         let id = o.get("module_id").and_then(|x| x.as_str()).unwrap_or("");
-        // MEDIDO 2026-11-22: el module.prop de Shamiko dice id=zygisk_shamiko
+        // MEASURED 2026-11-22: el module.prop de Shamiko dice id=zygisk_shamiko
         // (no 'shamiko'). Se aceptan las dos formas.
         let valid_id = id == "shamiko" || id == "zygisk_shamiko";
         let o2 = o.clone();

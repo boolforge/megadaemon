@@ -84,7 +84,9 @@ fn main() -> std::process::ExitCode {
 
     // El token: fichero 0600. Si no está, se avisa con el motivo (y se sale).
     let token = match duckdns::read_token(&std::path::PathBuf::from(
-        token_file.clone().unwrap_or_else(|| duckdns::DEFAULT_TOKEN_FILE.to_string()),
+        token_file
+            .clone()
+            .unwrap_or_else(|| duckdns::DEFAULT_TOKEN_FILE.to_string()),
     )) {
         Some(t) => t,
         None => {
@@ -108,7 +110,7 @@ fn main() -> std::process::ExitCode {
     // el registro a la IP de QUIEN LLAMA, así que si el móvil lo actualiza
     // desde la red móvil (o si lo hace el sandbox) el dominio se va a la
     // IP equivocada y el relay deja de ser alcanzable.
-    // MEDIDO (2026-11-21): el canónico apuntaba a 47.253.152.120, que es
+    // MEASURED (2026-11-21): el canónico apuntaba a 47.253.152.120, que es
     // la IP pública del sandbox, no la del PC de casa.
     //
     // Por defecto este actualizador SÓLO INFORMA del canónico; para

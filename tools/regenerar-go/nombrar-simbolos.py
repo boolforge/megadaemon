@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pone los nombres Go en el pseudocodigo de r2ghidra.
 
-MEDIDO: r2ghidra (radare2 + plugin) decompila igual que Ghidra, pero sus
+MEASURED: r2ghidra (radare2 + plugin) decompila igual que Ghidra, pero sus
 LLAMADAS salen como `fcn.0778b670` (direccion) mientras el motor propio de
 MegaDaemon (Ghidra + MdGhidra.java) ya trae el simbolo Go porque aplica los
 161.682 nombres del pclntab.
@@ -20,7 +20,7 @@ import os
 import re
 import sys
 
-# MEDIDO: r2ghidra nombra las llamadas como func_0x<hex> (no fcn.<hex>)
+# MEASURED: r2ghidra nombra las llamadas como func_0x<hex> (no fcn.<hex>)
 FCN = re.compile(r"\bfunc_0x([0-9a-fA-F]{4,16})\b")
 
 

@@ -52,11 +52,11 @@ const SUBCARPETA: &str = "tablon-resiliencia";
 
 /// Tipos de carta que el tablón entiende.
 pub const TIPOS: &[&str] = &[
-    "latido",     // el nodo está vivo (con su build y su carga)
-    "peticion",   // quiero que otro nodo haga algo
-    "aviso",      // ojo con esto (el móvil se ha caído, la cuota está al límite)
-    "cambio",     // el estado de una clave ha cambiado (worktree, build, cola)
-    "cierre",     // el nodo se retira
+    "latido",   // el nodo está vivo (con su build y su carga)
+    "peticion", // quiero que otro nodo haga algo
+    "aviso",    // ojo con esto (el móvil se ha caído, la cuota está al límite)
+    "cambio",   // el estado de una clave ha cambiado (worktree, build, cola)
+    "cierre",   // el nodo se retira
 ];
 
 /// Una carta del tablón.
@@ -112,12 +112,9 @@ impl Carta {
         let Ok(sig) = hex_bytes(&self.firma) else {
             return false;
         };
-        ring::signature::UnparsedPublicKey::new(
-            &ring::signature::ED25519,
-            &pk,
-        )
-        .verify(&self.canonico(), &sig)
-        .is_ok()
+        ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, &pk)
+            .verify(&self.canonico(), &sig)
+            .is_ok()
     }
 
     /// A JSON (para el journal en NDJSON y para Drive).
@@ -301,7 +298,7 @@ impl Tablon {
         // Escritura ATÓMICA: primero a `.tmp`, luego rename ⇒ un corte de
         // luz no deja una instantánea corrupta (que rompería el tablón).
         // `util_fs::write_atomic` YA hace el tmp+rename (escritura atomica):
-        // MEDIDO (2026-11-23): al hacerlo aqui tambien, el `rename` manual
+        // MEASURED (2026-11-23): al hacerlo aqui tambien, el `rename` manual
         // fallaba (el tmp ya no existia) y la instantanea NO se creaba.
         crate::util_fs::write_atomic(&foto, txt.as_bytes(), 0o600)
             .map_err(|e| std::io::Error::other(e))?;
@@ -313,13 +310,13 @@ impl Tablon {
 
     /// Estado del tablón (para la tool y el endpoint).
     pub fn estado(&self) -> Value {
-        let por_tipo: std::collections::BTreeMap<String, usize> = self
-            .cartas
-            .iter()
-            .fold(std::collections::BTreeMap::new(), |mut m, c| {
-                *m.entry(c.tipo.clone()).or_insert(0) += 1;
-                m
-            });
+        let por_tipo: std::collections::BTreeMap<String, usize> =
+            self.cartas
+                .iter()
+                .fold(std::collections::BTreeMap::new(), |mut m, c| {
+                    *m.entry(c.tipo.clone()).or_insert(0) += 1;
+                    m
+                });
         let mut nodos: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
         for c in &self.cartas {
             let e = nodos.entry(c.nodo.clone()).or_insert(0);
@@ -348,12 +345,17 @@ pub fn sincronizar() -> Result<Value, String> {
     let carpeta = crate::drive_native::ensure_folder(SUBCARPETA, CARPETA_BACKUP, Some(&state))?;
 
     // 1) Subir el journal local (un fichero por nodo, sólo el delta).
+    //
+    // MEASURED (2026-12-01): sólo se suben las cartas PROPIAS (`c.nodo ==
+    // t.nodo`).  Si se subieran todas, cada nodo volvería a subir las de los
+    // demás (que ya están en Drive) y la carpeta crecería sin límite.
     let sello = ahora();
     let nombre = format!("cartas-{}-{}.jsonl", t.nodo, sello);
     let fichero = PathBuf::from(&state).join(&nombre);
     let lineas: String = t
         .cartas
         .iter()
+        .filter(|c| c.nodo == t.nodo)
         .map(|c| c.a_json().to_string())
         .collect::<Vec<_>>()
         .join("\n");
@@ -376,23 +378,20 @@ pub fn sincronizar() -> Result<Value, String> {
         urlencode(&q)
     );
     let (ak, av) = crate::google_auth::auth_header(Some(&state))?;
-    let (st, cuerpo) = crate::http_transfer::get_texto(
-        &url,
-        &{
-            let mut o = crate::http_transfer::Opciones::default();
-            o.cabeceras.push((ak, av));
-            o
-        },
-    )
+    let (st, cuerpo) = crate::http_transfer::get_texto(&url, &{
+        let mut o = crate::http_transfer::Opciones::default();
+        o.cabeceras.push((ak, av));
+        o
+    })
     .map_err(|e| format!("listar el tablón en Drive: {e}"))?;
-    // MEDIDO (2026-11-23): sin comprobar el status, un 403 de Drive se
+    // MEASURED (2026-11-23): sin comprobar el status, un 403 de Drive se
     // traducía en "0 cartas traytas" con `ok: true` (fallo silencioso).
     if st >= 400 {
         let detalle: String = cuerpo.chars().take(160).collect();
         return Err(format!("listar el tablón en Drive: HTTP {st}: {detalle}"));
     }
-    let lista: Value =
-        serde_json::from_str(&cuerpo).map_err(|e| format!("la lista del tablón no es JSON: {e}"))?;
+    let lista: Value = serde_json::from_str(&cuerpo)
+        .map_err(|e| format!("la lista del tablón no es JSON: {e}"))?;
 
     let mut traytas = 0usize;
     let mut nuevas = 0usize;
@@ -418,7 +417,9 @@ pub fn sincronizar() -> Result<Value, String> {
                                     remotas.push(c);
                                 }
                             }
-                            Err(e) => errores.push(json!({"fichero": name, "error": e.to_string()})),
+                            Err(e) => {
+                                errores.push(json!({"fichero": name, "error": e.to_string()}))
+                            }
                         }
                     }
                     nuevas += t.fusionar(&remotas);
@@ -429,6 +430,10 @@ pub fn sincronizar() -> Result<Value, String> {
             Err(e) => errores.push(json!({"fichero": name, "error": e})),
         }
     }
+    // MEASURED (2026-12-01): las cartas remotas se fusionan en MEMORIA; si
+    // no se pliegan a disco, se pierden al terminar el ciclo y el nodo no
+    // ejecutaría la orden.  UNA vez por ciclo, FUERA del bucle de ficheros.
+    let (plegadas, _bytes) = t.plegar().unwrap_or((0, 0));
     let _ = std::fs::remove_file(&fichero);
 
     Ok(json!({
@@ -439,6 +444,7 @@ pub fn sincronizar() -> Result<Value, String> {
         "cartas_remotas": traytas,
         "cartas_nuevas": nuevas,
         "cartas_totales": t.cartas.len(),
+        "cartas_plegadas": plegadas,
         "errores": errores,
         "estado": t.estado(),
     }))
@@ -532,7 +538,7 @@ fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, Stri
     let bytes = pkcs8.as_ref().to_vec();
     let kp = ring::signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(&bytes)
         .map_err(|e| std::io::Error::other(format!("leer clave: {e}")))?;
-    // MEDIDO (2026-11-23): en ring 0.17 `public_key()` es un metodo del
+    // MEASURED (2026-11-23): en ring 0.17 `public_key()` es un metodo del
     // trait `KeyPair` (no un campo) => hay que importar el trait.
     use ring::signature::KeyPair as _;
     let pub_hex = hex_bytes_of(kp.public_key().as_ref());
@@ -547,8 +553,8 @@ fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, Stri
 fn firmar(priv_hex: &str, datos: &[u8]) -> Option<String> {
     let bytes = hex_bytes(priv_hex).ok()?;
     let kp = ring::signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(&bytes).ok()?;
-    use ring::signature::KeyPair;
-    // MEDIDO (2026-11-23): en ring 0.17 `sign` devuelve `Signature` (no un
+    
+    // MEASURED (2026-11-23): en ring 0.17 `sign` devuelve `Signature` (no un
     // Result) => `.ok()` no existe (E0599).
     let sig = kp.sign(datos);
     Some(hex_bytes_of(sig.as_ref()))
@@ -635,7 +641,7 @@ mod tests {
         let (n, bytes) = t.plegar().expect("plegar");
         assert_eq!(n, 2);
         assert!(bytes > 0);
-        // MEDIDO (2026-11-23): la instantánea vive en `<state>/tablon/`
+        // MEASURED (2026-11-23): la instantánea vive en `<state>/tablon/`
         // (el subdirectorio del tablón), NO en `<state>/` => el test miraba
         // en la ruta equivocada y fallaba aunque la escritura fuese buena.
         assert!(
@@ -654,6 +660,9 @@ mod tests {
         let mut c = carta("enemigo", 9, 9, "peticion");
         c.id = c.calcular_id();
         c.firma = "00".repeat(32);
-        assert!(!c.verificar(&"11".repeat(32)), "una firma falsa no verifica");
+        assert!(
+            !c.verificar(&"11".repeat(32)),
+            "una firma falsa no verifica"
+        );
     }
 }

@@ -120,13 +120,13 @@ que el operador copies ficheros sueltos al móvil.
 
 | Cosa | Estado | Nota |
 |---|---|---|
-| Análisis automático completo del binario | **NO PROBADO / LÍMITE MEDIDO** | El import con `-noanalysis` sí cabe; el auto-análisis sobre 44 MB de `.text` no se ha podido completar en el presupuesto de RAM de 3 GB (ver `RESUMEN_GHIDRA.md`). |
+| Análisis automático completo del binario | **NO PROBADO / LÍMITE MEASURED** | El import con `-noanalysis` sí cabe; el auto-análisis sobre 44 MB de `.text` no se ha podido completar en el presupuesto de RAM de 3 GB (ver `RESUMEN_GHIDRA.md`). |
 | Ghidra 11.2.1 + `go.ghidra.py` de `unstrip` tal cual | **NO FUNCIONA** | `@runtime PyGhidra` y Ghidra 11.2.1 sólo trae Jython. Variantes Jython medidas aparte. |
 | `unstrip --types` (tipos Go) | **FALLA** | Literal: `unstrip: moduledata: no moduledata candidate found in data sections` (RC=1). Sin tipos ⇒ sin `DataType` structs. |
 | `GhidraGo` (plugin de Go de Ghidra 11.2.1) | **NO APLICABLE** | No es un analizador: es un plugin que habla con la herramienta externa `ghidraGo`. No sirve en headless. |
 | Descompilar en el móvil (Android ARM64) | **NO PROBADO** | El código es POSIX/Unix puro (`process_group` + `killpg`) y el layout de rutas (`GhidraConfig::mobile`) está preparado, pero **no se ha ejecutado** en el Samsung. |
 | Firmas con tipos Go reales | **NO** | Sin auto-análisis y sin `unstrip --types`, las firmas son `undefined8 f(undefined8 *param_1, ...)`. Los **nombres** sí son los de Go. |
-| `cargo build` del crate completo en NFS | **LÍMITE MEDIDO** | El target dir del NFS lo bloquean otros agentes; hay que usar `CARGO_TARGET_DIR` local (`/tmp/md-target`). |
+| `cargo build` del crate completo en NFS | **LÍMITE MEASURED** | El target dir del NFS lo bloquean otros agentes; hay que usar `CARGO_TARGET_DIR` local (`/tmp/md-target`). |
 
 ---
 

@@ -51,7 +51,10 @@ fn is_cond_branch(m: &str) -> bool {
 }
 
 fn is_call_mnemonic(m: &str) -> bool {
-    matches!(m, "jal" | "jalr" | "jsr" | "bsr" | "bsr.s" | "bsr.w" | "call")
+    matches!(
+        m,
+        "jal" | "jalr" | "jsr" | "bsr" | "bsr.s" | "bsr.w" | "call"
+    )
 }
 
 fn is_return_mnemonic(m: &str) -> bool {
@@ -84,7 +87,8 @@ pub fn lift_cfg(
             if i + 1 < insns.len() {
                 leader_indices.insert(i + 1);
             }
-            if is_call_mnemonic(m) && !ins.op_str.is_empty() && !call_targets.contains(&ins.op_str) {
+            if is_call_mnemonic(m) && !ins.op_str.is_empty() && !call_targets.contains(&ins.op_str)
+            {
                 call_targets.push(ins.op_str.clone());
             }
         }
@@ -120,7 +124,9 @@ pub fn lift_cfg(
         let last_ins = slice.last().unwrap();
         let last_addr = last_ins.addr.clone();
         let block_id = format!("BB_{:02}", b_idx);
-        let term = format!("{} {}", last_ins.mnemonic, last_ins.op_str).trim().to_string();
+        let term = format!("{} {}", last_ins.mnemonic, last_ins.op_str)
+            .trim()
+            .to_string();
 
         let m = last_ins.mnemonic.as_str();
         let is_jr_ra = m == "jr" && last_ins.op_str.contains("$ra");
@@ -216,11 +222,20 @@ pub fn lift_cfg(
         dis.offset
     );
     for bb in &basic_blocks {
-        cpp.push_str(&format!("{}:\n    // Range: {} .. {}\n", bb.block_id, bb.start_addr, bb.end_addr));
+        cpp.push_str(&format!(
+            "{}:\n    // Range: {} .. {}\n",
+            bb.block_id, bb.start_addr, bb.end_addr
+        ));
         for ins in &bb.instructions {
-            cpp.push_str(&format!("    // {} : {:12} {} {}\n", ins.addr, ins.bytes, ins.mnemonic, ins.op_str));
+            cpp.push_str(&format!(
+                "    // {} : {:12} {} {}\n",
+                ins.addr, ins.bytes, ins.mnemonic, ins.op_str
+            ));
         }
-        cpp.push_str(&format!("    stepVlaBusCycle(\"{}\", {});\n", bb.block_id, bb.insn_count));
+        cpp.push_str(&format!(
+            "    stepVlaBusCycle(\"{}\", {});\n",
+            bb.block_id, bb.insn_count
+        ));
     }
     cpp.push_str("}\n");
 

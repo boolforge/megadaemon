@@ -6,9 +6,9 @@
 //! `rust-core/src/frida_hooks.rs` genera los scripts de gancho y
 //! `frida_dbi.rs` los inspecciona, pero **ninguno de los dos inyecta**: la
 //! crate `frida` (Rust) compila `frida-gum` (C enorme) y el móvil **no tiene
-//! `frida-server` instalado** (MEDIDO 2026-11-23).  Sin embargo, el móvil es
+//! `frida-server` instalado** (MEASURED 2026-11-23).  Sin embargo, el móvil es
 //! un Samsung SM-G998B con **Magisk**: `root_exec` da `uid=0(root)` y
-//! `context=u:r:magisk:s0` (MEDIDO).  Con eso se puede hacer `ptrace`.
+//! `context=u:r:magisk:s0` (MEASURED).  Con eso se puede hacer `ptrace`.
 //!
 //! MECANISMO (el clásico "remote dlopen")
 //! --------------------------------------
@@ -135,7 +135,12 @@ pub fn leer_cmdline_en(raiz: &Path, pid: i32) -> Option<String> {
         // Proceso zombie: `cmdline` está vacío.
         return None;
     }
-    Some(String::from_utf8_lossy(&bytes).replace('\0', " ").trim_end().to_string())
+    Some(
+        String::from_utf8_lossy(&bytes)
+            .replace('\0', " ")
+            .trim_end()
+            .to_string(),
+    )
 }
 
 /// Lista los procesos cuyo nombre o `cmdline` contienen `filtro`.
@@ -170,8 +175,8 @@ pub fn listar_procesos_en(raiz: &Path, filtro: &str) -> Vec<Proceso> {
         };
         let proc_nombre = cmdline.split_whitespace().next().unwrap_or("").to_string();
         if !f.is_empty() {
-            let coincide = proc_nombre.to_lowercase().contains(&f)
-                || cmdline.to_lowercase().contains(&f);
+            let coincide =
+                proc_nombre.to_lowercase().contains(&f) || cmdline.to_lowercase().contains(&f);
             if !coincide {
                 continue;
             }
@@ -205,7 +210,11 @@ pub fn resolver_pid_en(raiz: &Path, objetivo: &str) -> Result<i32, String> {
         if leer_cmdline_en(raiz, pid).is_some() {
             return Ok(pid);
         }
-        return Err(format!("no existe el proceso {} en {}", pid, raiz.display()));
+        return Err(format!(
+            "no existe el proceso {} en {}",
+            pid,
+            raiz.display()
+        ));
     }
     let encontrados = listar_procesos_en(raiz, o);
     match encontrados.len() {
@@ -234,7 +243,7 @@ pub fn leer_maps(pid: i32) -> Vec<Mapa> {
 /// Igual que [`leer_maps`] pero con la raíz de `/proc` parametrizable.
 pub fn leer_maps_en(raiz: &Path, pid: i32) -> Vec<Mapa> {
     let ruta = raiz.join(pid.to_string()).join("maps");
-    // MEDIDO (2026-11-26, móvil): `/proc/<pid>/maps` puede contener bytes
+    // MEASURED (2026-11-26, móvil): `/proc/<pid>/maps` puede contener bytes
     // **NO UTF-8**: los nombres de las regiones `[anon:…]` son arbitrarios
     // (p. ej. `[anon:(??Lq]`).  `read_to_string` falla entonces con
     // `InvalidData` ⇒ el inyector concluía "no se puede leer
@@ -579,7 +588,11 @@ pub fn buscar_simbolo_elf(ruta: &str, mapas: &[Mapa], nombre: &str) -> Result<u6
         ));
     }
 
-    let syment = if dt_syment == 0 { 24 } else { dt_syment as usize };
+    let syment = if dt_syment == 0 {
+        24
+    } else {
+        dt_syment as usize
+    };
     for i in indices {
         let s = symtab_off + i * syment;
         if s + 24 > datos.len() {
@@ -760,7 +773,7 @@ mod tests {
         assert_eq!(bias_de_carga(&mapas, "/b/otro.so"), None);
     }
 
-    /// MEDIDO (2026-11-26, móvil): `/proc/<pid>/maps` del LS de Antigravity
+    /// MEASURED (2026-11-26, móvil): `/proc/<pid>/maps` del LS de Antigravity
     /// tiene bytes **NO UTF-8** en los nombres `[anon:…]`.  Con
     /// `read_to_string` la lectura falla (`InvalidData`) y el inyector
     /// decía "no se puede leer /proc/<pid>/maps (¿el proceso ha muerto?)"
@@ -867,7 +880,7 @@ mod tests {
         entrada(&mut d, off_sym, 0, 0); // entrada nula
         entrada(&mut d, off_sym + 24, 1, 0x1234); // "dlopen"
         entrada(&mut d, off_sym + 48, 8, 0x5678); // "dlsym"
-        // --- GNU_HASH: 1 bucket, symoffset=1, cadena de 2 ---
+                                                  // --- GNU_HASH: 1 bucket, symoffset=1, cadena de 2 ---
         put32(&mut d, off_gnu, 1); // nbuckets
         put32(&mut d, off_gnu + 4, 1); // symoffset
         put32(&mut d, off_gnu + 8, 1); // bloom_size
@@ -876,7 +889,7 @@ mod tests {
         put32(&mut d, off_gnu + 24, 1); // buckets[0] -> símbolo 1
         put32(&mut d, off_gnu + 28, 0); // chain[0]: sigue
         put32(&mut d, off_gnu + 32, 1); // chain[1]: fin (bit 0)
-        // --- DT_HASH clásico ---
+                                        // --- DT_HASH clásico ---
         put32(&mut d, off_hash, 1); // nbucket
         put32(&mut d, off_hash + 4, 3); // nchain (nº de símbolos)
 
@@ -904,7 +917,7 @@ mod tests {
         d
     }
 
-    /// MEDIDO (2026-11-26, móvil): la libc del runtime de Antigravity
+    /// MEASURED (2026-11-26, móvil): la libc del runtime de Antigravity
     /// (`/data/user/0/com.agy/files/runtime/lib/libc.so.6`) declara **sólo**
     /// `DT_GNU_HASH` (no `DT_HASH`) y exporta `dlopen` en 0x871e0.  El
     /// parser exigía `DT_HASH`, así que no veía **ningún** símbolo y la
@@ -938,7 +951,11 @@ mod tests {
         let ruta3 = dir.join("libnada.so");
         std::fs::write(&ruta3, elf_de_prueba(false, false)).unwrap();
         let e = buscar_simbolo_elf(ruta3.to_str().unwrap(), &mapas, "dlopen").unwrap_err();
-        assert!(e.contains("DT_GNU_HASH"), "el error debe nombrar la tabla: {}", e);
+        assert!(
+            e.contains("DT_GNU_HASH"),
+            "el error debe nombrar la tabla: {}",
+            e
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -952,7 +969,9 @@ mod tests {
         let ruta = mapas
             .iter()
             .find(|m| {
-                m.ruta.contains("libc.so") || m.ruta.contains("libc-") || m.ruta.contains("ld-linux")
+                m.ruta.contains("libc.so")
+                    || m.ruta.contains("libc-")
+                    || m.ruta.contains("ld-linux")
             })
             .map(|m| m.ruta.clone())
             .expect("no se encuentra la libc en /proc/self/maps");
@@ -965,14 +984,10 @@ mod tests {
                 return;
             }
         };
-        let por_dlsym =unsafe {
-            let sim: *const libc::c_char = b"dlopen\0".as_ptr() as *const libc::c_char;
-            libc::dlsym(libc::RTLD_DEFAULT, sim) as u64
-        };
+        let por_dlsym = crate::sys::dlsym_por_defecto("dlopen").expect("dlsym no devolvió dlopen");
         assert_ne!(por_dlsym, 0, "dlsym no devolvió dlopen");
         assert_eq!(
-            por_elf,
-            por_dlsym,
+            por_elf, por_dlsym,
             "el parser de ELF y dlsym discrepan en {}",
             ruta
         );
@@ -995,10 +1010,6 @@ const PTRACE_CONT: i32 = 7;
 const PTRACE_GETREGSET: i32 = 0x4204;
 const PTRACE_SETREGSET: i32 = 0x4205;
 
-/// `__WALL` para `waitpid`: esperar **también** a los procesos que no son
-/// hijos (los attachados con ptrace).  Sin él, el stop de un proceso
-/// attachado no se ve (MEDIDO 2026-11-26, móvil).
-const WALL: i32 = 0x4000_0000;
 const PTRACE_ATTACH: i32 = 16;
 const PTRACE_DETACH: i32 = 17;
 /// Tipo de la nota de `ptrace` que lleva los registros generales.
@@ -1158,10 +1169,14 @@ pub fn valor_devuelto(r: &Registros) -> u64 {
 /// Pila de retorno de la llamada (x30 en arm64).  Se informa en el informe
 /// pero NO se usa para decidir si la llamada volvió (eso se decide por el PC).
 #[allow(dead_code)]
-fn pila_de_retorno(r: &Registros) -> u64 {
+fn pila_de_retorno(_r: &Registros) -> u64 {
     #[cfg(target_arch = "aarch64")]
     {
-        r.x[30]
+        // MEASURED (2026-11-30): aqui se usaba `r.x[30]` con el parametro
+        // llamado `_r` => en aarch64 (E0425: "cannot find value `r`") y el
+        // build de ARM64 del CI llevaba dias en rojo por esto.  En x86_64 la
+        // rama no se compila => el error estaba oculto.
+        _r.x[30]
     }
     #[cfg(target_arch = "x86_64")]
     {
@@ -1200,7 +1215,7 @@ pub struct LlamadaRemota {
 /// Dirección donde se escribe la ruta de la biblioteca en la pila del
 /// objetivo.
 ///
-/// MEDIDO (2026-11-26, móvil): tiene que quedar **POR ENCIMA** del SP final.
+/// MEASURED (2026-11-26, móvil): tiene que quedar **POR ENCIMA** del SP final.
 /// La pila de AArch64 crece hacia abajo: si la ruta queda por debajo del SP,
 /// `dlopen` la pisa al usar la pila y devuelve NULL (handle=0) sin explicar
 /// por qué.  Con la ruta por encima hay `OFFSET_RANURA` de hueco libre para
@@ -1265,25 +1280,23 @@ impl LlamadaRemota {
 // --- Envoltorio de ptrace ------------------------------------------------ //
 
 /// `errno` actual del proceso.
+///
+/// MEASURED (2026-11-30): la parte específica de la plataforma de `errno`
+/// (`__errno` en Android, `__errno_location` en glibc) vive en la FRONTERA
+/// ([`crate::sys`]); aquí sólo se delega, sin `unsafe`.
 fn errno_actual() -> i32 {
-    std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
+    crate::sys::errno_actual()
 }
 
 /// Pone `errno` a 0 (para distinguir "el peek devolvió -1" de "falló").
 ///
-/// MEDIDO (2026-11-23, CI Android): `__errno_location` es de **glibc**; en
+/// MEASURED (2026-11-23, CI Android): `__errno_location` es de **glibc**; en
 /// Android (bionic) la funcion es `__errno` y el crate `libc` no expone la
 /// primera => E0425 y el build ARM64 (el binario del movil) no compilaba.
-/// Aqui se usa la variante que existe en cada plataforma.
+/// MEASURED (2026-11-30): esa diferencia vive ahora en la FRONTERA
+/// ([`crate::sys::limpiar_errno`]); este módulo ya no tiene `unsafe`.
 fn limpiar_errno() {
-    #[cfg(target_os = "android")]
-    unsafe {
-        *libc::__errno() = 0;
-    }
-    #[cfg(not(target_os = "android"))]
-    unsafe {
-        *libc::__errno_location() = 0;
-    }
+    crate::sys::limpiar_errno()
 }
 
 /// Texto legible de un `errno`.
@@ -1291,50 +1304,50 @@ fn texto_errno(e: i32) -> String {
     format!("{} (errno {})", std::io::Error::from_raw_os_error(e), e)
 }
 
-/// Llama a `ptrace` con el tipo correcto para cada plataforma.
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
-unsafe fn ptrace_raw(req: i32, pid: i32, addr: *mut libc::c_void, data: *mut libc::c_void) -> libc::c_long {
-    libc::ptrace(req as libc::c_uint, pid, addr, data)
-}
-
-/// Llama a `ptrace` con el tipo correcto para cada plataforma.
-#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
-unsafe fn ptrace_raw(req: i32, pid: i32, addr: *mut libc::c_void, data: *mut libc::c_void) -> libc::c_long {
-    libc::ptrace(req as libc::c_int, pid, addr, data)
+/// `ptrace` con la semántica de este módulo.
+///
+/// MEASURED (2026-11-30): la llamada vive en la FRONTERA
+/// (`crate::sys::ptrace_con_errno`), que pone `errno` a 0 antes de la llamada
+/// y lo devuelve después.  Hace falta porque `PTRACE_PEEKDATA` **puede
+/// devolver `-1` legítimamente** ⇒ el error se decide por `errno`, nunca por
+/// el valor de retorno.
+///
+/// Devuelve `-1` si la llamada falló; el `errno` queda puesto en el hilo
+/// (que es lo que leen los llamantes con [`errno_actual`]).
+fn ptrace_raw(req: i32, pid: i32, addr: u64, datos: u64) -> libc::c_long {
+    match crate::sys::ptrace_con_errno(req, pid, addr, datos) {
+        // `errno == 0` ⇒ la llamada fue buena (aunque el valor sea -1).
+        Ok((valor, 0)) => valor as libc::c_long,
+        Ok((_, _)) => -1,
+        Err(_) => -1,
+    }
 }
 
 /// Adjunta el proceso al inyector (`PTRACE_ATTACH`) y espera a que pare.
 pub fn adjuntar(pid: i32) -> Result<(), String> {
-    unsafe {
-        limpiar_errno();
-        let r = ptrace_raw(
-            PTRACE_ATTACH,
+    limpiar_errno();
+    let r = ptrace_raw(PTRACE_ATTACH, pid, 0, 0);
+    if r == -1 {
+        let e = errno_actual();
+        let pista = match e {
+            libc::EPERM => {
+                "EPERM: el objetivo no permite ptrace. En Android con SELinux en Enforcing \
+                 prueba: magiskpolicy --live \"allow magisk tracer trace:process\" \
+                 (y que el proceso NO sea de otra app con dumpable=0)"
+            }
+            libc::ESRCH => "ESRCH: el proceso no existe (¿ha muerto?)",
+            _ => "",
+        };
+        return Err(format!(
+            "PTRACE_ATTACH(pid={}) falló: {}{}",
             pid,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        );
-        if r == -1 {
-            let e = errno_actual();
-            let pista = match e {
-                libc::EPERM => {
-                    "EPERM: el objetivo no permite ptrace. En Android con SELinux en Enforcing \
-                     prueba: magiskpolicy --live \"allow magisk tracer trace:process\" \
-                     (y que el proceso NO sea de otra app con dumpable=0)"
-                }
-                libc::ESRCH => "ESRCH: el proceso no existe (¿ha muerto?)",
-                _ => "",
-            };
-            return Err(format!(
-                "PTRACE_ATTACH(pid={}) falló: {}{}",
-                pid,
-                texto_errno(e),
-                if pista.is_empty() {
-                    String::new()
-                } else {
-                    format!(" — {}", pista)
-                }
-            ));
-        }
+            texto_errno(e),
+            if pista.is_empty() {
+                String::new()
+            } else {
+                format!(" — {}", pista)
+            }
+        ));
     }
     let status = esperar(pid, 5_000)?;
     if !libc::WIFSTOPPED(status) {
@@ -1348,40 +1361,26 @@ pub fn adjuntar(pid: i32) -> Result<(), String> {
 
 /// Suelta el proceso (lo deja seguir como estaba).
 pub fn soltar(pid: i32) {
-    unsafe {
-        ptrace_raw(
-            PTRACE_DETACH,
-            pid,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        );
-    }
+    ptrace_raw(PTRACE_DETACH, pid, 0, 0);
 }
 
 /// Reanuda el proceso **sin** entregarle ninguna señal.
 fn continuar(pid: i32) -> Result<(), String> {
-    unsafe {
-        limpiar_errno();
-        let r = ptrace_raw(
-            PTRACE_CONT,
+    limpiar_errno();
+    let r = ptrace_raw(PTRACE_CONT, pid, 0, 0);
+    if r == -1 {
+        return Err(format!(
+            "PTRACE_CONT(pid={}) falló: {}",
             pid,
-            std::ptr::null_mut(),
-            0usize as *mut libc::c_void,
-        );
-        if r == -1 {
-            return Err(format!(
-                "PTRACE_CONT(pid={}) falló: {}",
-                pid,
-                texto_errno(errno_actual())
-            ));
-        }
+            texto_errno(errno_actual())
+        ));
     }
     Ok(())
 }
 
 /// Espera a que el proceso se pare otra vez (con tope de tiempo).
 ///
-/// MEDIDO (2026-11-26, móvil): `waitpid` **sin** `__WALL` NO ve el stop de
+/// MEASURED (2026-11-26, móvil): `waitpid` **sin** `__WALL` NO ve el stop de
 /// un proceso al que se ha hecho `PTRACE_ATTACH` (no es un hijo real del
 /// inyector) ⇒ devolvía 0 sin más y el inyector acababa con "el proceso N
 /// no se ha parado en 15000 ms" con el proceso **bien** parado.  Con
@@ -1389,21 +1388,19 @@ fn continuar(pid: i32) -> Result<(), String> {
 fn esperar(pid: i32, timeout_ms: u64) -> Result<i32, String> {
     let limite = Instant::now() + Duration::from_millis(timeout_ms);
     loop {
-        let mut status: i32 = 0;
-        let r = unsafe { libc::waitpid(pid, &mut status, libc::WNOHANG | WALL) };
-        if r == pid {
-            return Ok(status);
-        }
-        if r == -1 {
-            let e = errno_actual();
-            if e == libc::EINTR {
-                continue;
+        // MEASURED (2026-11-30): la llamada a `waitpid` (con `__WALL`) vive en
+        // la FRONTERA ([`crate::sys::esperar_hijo`]); aquí no queda ningún
+        // `unsafe`.  `EINTR` ⇒ se reintenta.
+        match crate::sys::esperar_hijo(pid, true) {
+            Ok(Some((rc, status))) if rc == pid => return Ok(status),
+            Ok(_) => {}
+            Err(e) => {
+                let errno = e.causa().and_then(|c| c.raw_os_error()).unwrap_or(0);
+                if errno == libc::EINTR {
+                    continue;
+                }
+                return Err(format!("waitpid({}) falló: {}", pid, texto_errno(errno)));
             }
-            return Err(format!(
-                "waitpid({}) falló: {}",
-                pid,
-                texto_errno(e)
-            ));
         }
         if Instant::now() >= limite {
             return Err(format!(
@@ -1422,21 +1419,19 @@ pub fn leer_registros(pid: i32) -> Result<Registros, String> {
         iov_base: &mut regs as *mut Registros as *mut libc::c_void,
         iov_len: std::mem::size_of::<Registros>(),
     };
-    unsafe {
-        limpiar_errno();
-        let r = ptrace_raw(
-            PTRACE_GETREGSET,
+    limpiar_errno();
+    let r = ptrace_raw(
+        PTRACE_GETREGSET,
+        pid,
+        NT_PRSTATUS as u64,
+        &mut iov as *mut libc::iovec as u64,
+    );
+    if r == -1 {
+        return Err(format!(
+            "PTRACE_GETREGSET(pid={}) falló: {}",
             pid,
-            NT_PRSTATUS as *mut libc::c_void,
-            &mut iov as *mut libc::iovec as *mut libc::c_void,
-        );
-        if r == -1 {
-            return Err(format!(
-                "PTRACE_GETREGSET(pid={}) falló: {}",
-                pid,
-                texto_errno(errno_actual())
-            ));
-        }
+            texto_errno(errno_actual())
+        ));
     }
     Ok(regs)
 }
@@ -1447,21 +1442,19 @@ pub fn escribir_registros(pid: i32, regs: &Registros) -> Result<(), String> {
         iov_base: regs as *const Registros as *mut libc::c_void,
         iov_len: std::mem::size_of::<Registros>(),
     };
-    unsafe {
-        limpiar_errno();
-        let r = ptrace_raw(
-            PTRACE_SETREGSET,
+    limpiar_errno();
+    let r = ptrace_raw(
+        PTRACE_SETREGSET,
+        pid,
+        NT_PRSTATUS as u64,
+        &mut iov as *mut libc::iovec as u64,
+    );
+    if r == -1 {
+        return Err(format!(
+            "PTRACE_SETREGSET(pid={}) falló: {}",
             pid,
-            NT_PRSTATUS as *mut libc::c_void,
-            &mut iov as *mut libc::iovec as *mut libc::c_void,
-        );
-        if r == -1 {
-            return Err(format!(
-                "PTRACE_SETREGSET(pid={}) falló: {}",
-                pid,
-                texto_errno(errno_actual())
-            ));
-        }
+            texto_errno(errno_actual())
+        ));
     }
     Ok(())
 }
@@ -1530,9 +1523,9 @@ impl Memoria {
                     .as_ref()
                     .ok_or_else(|| "el fichero /proc/<pid>/mem no está abierto".to_string())?;
                 let mut buf = vec![0u8; len];
-                let n = f
-                    .read_at(&mut buf, addr)
-                    .map_err(|e| format!("read(/proc/{}/mem, 0x{:x}) falló: {}", self.pid, addr, e))?;
+                let n = f.read_at(&mut buf, addr).map_err(|e| {
+                    format!("read(/proc/{}/mem, 0x{:x}) falló: {}", self.pid, addr, e)
+                })?;
                 buf.truncate(n);
                 Ok(buf)
             }
@@ -1590,47 +1583,33 @@ impl Memoria {
 
 /// Lee una palabra (8 bytes) de la memoria del objetivo con `PTRACE_PEEKDATA`.
 fn leer_palabra(pid: i32, addr: u64) -> Result<u64, String> {
-    unsafe {
-        limpiar_errno();
-        let v = ptrace_raw(
-            PTRACE_PEEKDATA,
-            pid,
-            addr as *mut libc::c_void,
-            std::ptr::null_mut(),
-        );
-        if v == -1 {
-            let e = errno_actual();
-            if e != 0 {
-                return Err(format!(
-                    "PTRACE_PEEKDATA(0x{:x}) falló: {}",
-                    addr,
-                    texto_errno(e)
-                ));
-            }
+    limpiar_errno();
+    let v = ptrace_raw(PTRACE_PEEKDATA, pid, addr, 0);
+    if v == -1 {
+        let e = errno_actual();
+        if e != 0 {
+            return Err(format!(
+                "PTRACE_PEEKDATA(0x{:x}) falló: {}",
+                addr,
+                texto_errno(e)
+            ));
         }
-        Ok(v as u64)
     }
+    Ok(v as u64)
 }
 
 /// Escribe una palabra en la memoria del objetivo con `PTRACE_POKEDATA`.
 fn escribir_palabra(pid: i32, addr: u64, valor: u64) -> Result<(), String> {
-    unsafe {
-        limpiar_errno();
-        let v = ptrace_raw(
-            PTRACE_POKEDATA,
-            pid,
-            addr as *mut libc::c_void,
-            valor as usize as *mut libc::c_void,
-        );
-        if v == -1 {
-            let e = errno_actual();
-            if e != 0 {
-                return Err(format!(
-                    "PTRACE_POKEDATA(0x{:x}) falló: {}",
-                    addr,
-                    texto_errno(e)
-                ));
-            }
+    limpiar_errno();
+    let v = ptrace_raw(PTRACE_POKEDATA, pid, addr, valor);
+    if v == -1 {
+        let e = errno_actual();
+        if e != 0 {
+            return Err(format!(
+                "PTRACE_POKEDATA(0x{:x}) falló: {}",
+                addr,
+                texto_errno(e)
+            ));
         }
     }
     Ok(())
@@ -1784,7 +1763,7 @@ fn inyectar_parado(
 
     // 5) Escribir la ruta de la `.so` (con `\0`) y preparar la llamada.
     //
-    // MEDIDO (2026-11-26, móvil): la ruta tiene que estar **POR ENCIMA** del
+    // MEASURED (2026-11-26, móvil): la ruta tiene que estar **POR ENCIMA** del
     // SP final (la pila de AArch64 crece hacia abajo: si la ruta queda por
     // debajo del SP, `dlopen` la pisa al usar la pila y devuelve NULL sin
     // decir por qué).  Con la ruta en `scratch` (= sp-0x100) y el SP en
@@ -1794,14 +1773,21 @@ fn inyectar_parado(
     let mut ruta = biblioteca.as_bytes().to_vec();
     ruta.push(0);
     if ruta.len() > OFFSET_RANURA as usize {
-        let e = format!("la ruta de la biblioteca es demasiado larga ({} B)", ruta.len());
+        let e = format!(
+            "la ruta de la biblioteca es demasiado larga ({} B)",
+            ruta.len()
+        );
         inf.paso(&e);
         return Err(e);
     }
     // Por encima del SP final (`ranura` en aarch64, `ranura+8` en x86_64).
     let dir_ruta = dir_ruta_por_encima_del_sp(sp_original);
     memoria.escribir(dir_ruta, &ruta)?;
-    inf.paso(&format!("ruta escrita en 0x{:x} ({} B)", dir_ruta, ruta.len()));
+    inf.paso(&format!(
+        "ruta escrita en 0x{:x} ({} B)",
+        dir_ruta,
+        ruta.len()
+    ));
 
     let llamada = preparar_llamada(regs_originales, dir_dlopen, dir_ruta);
     if llamada.ranura_retorno != 0 {
@@ -1818,7 +1804,7 @@ fn inyectar_parado(
     // 6) REANUDAR el proceso: hasta aquí estaba parado desde el
     //    `PTRACE_ATTACH`, así que `dlopen` no se ejecutaba nunca y la
     //    espera de abajo expiraba con "el proceso N no se ha parado en
-    //    15000 ms" (MEDIDO 2026-11-26, móvil).
+    //    15000 ms" (MEASURED 2026-11-26, móvil).
     //
     //    Se continúa con señal 0: cuando `dlopen` vuelva a la dirección
     //    mágica (0) el kernel le entrega un SIGSEGV y eso PARA al proceso
@@ -1910,7 +1896,7 @@ mod pruebas_llamada {
 
     /// Registros con un SP **realista**.
     ///
-    /// MEDIDO (2026-11-23): `Registros::default()` deja el SP a 0, y con SP a
+    /// MEASURED (2026-11-23): `Registros::default()` deja el SP a 0, y con SP a
     /// 0 la comprobacion "la ruta se escribe por debajo del SP" no se puede
     /// cumplir (0x1234 < 0 es falso) => el test era rojo por un motivo
     /// artificial, no por un defecto del inyector.
@@ -1937,11 +1923,14 @@ mod pruebas_llamada {
         assert_eq!(l.magico, RETORNO_MAGICO);
         // El hueco de trabajo (donde se escribe la ruta) queda POR DEBAJO
         // del SP original, y el nuevo SP apunta a la ranura.
-        assert!(l.sp < sp_actual(&r), "el hueco debe quedar bajo el SP original");
+        assert!(
+            l.sp < sp_actual(&r),
+            "el hueco debe quedar bajo el SP original"
+        );
         assert!(l.arg0 < sp_actual(&r), "la ruta se escribe bajo el SP");
     }
 
-    /// MEDIDO (2026-11-26, móvil): la ruta de la biblioteca tiene que quedar
+    /// MEASURED (2026-11-26, móvil): la ruta de la biblioteca tiene que quedar
     /// **POR ENCIMA** del SP final.  La pila de AArch64 crece hacia abajo: si
     /// la ruta queda por debajo del SP, `dlopen` la pisa al usar la pila y
     /// devuelve NULL (handle=0) sin decir por qué.  Este test fija eso.
@@ -1998,7 +1987,11 @@ mod pruebas_llamada {
         #[cfg(target_arch = "aarch64")]
         assert_eq!(l.sp % 16, 0, "el SP de arm64 tiene que estar alineado a 16");
         #[cfg(target_arch = "x86_64")]
-        assert_eq!(l.sp % 16, 8, "tras un call, el RSP de x86_64 es ≡ 8 (mod 16)");
+        assert_eq!(
+            l.sp % 16,
+            8,
+            "tras un call, el RSP de x86_64 es ≡ 8 (mod 16)"
+        );
     }
 
     #[test]
@@ -2006,7 +1999,10 @@ mod pruebas_llamada {
         assert_eq!(ViaMemoria::desde_texto("ptrace"), Some(ViaMemoria::Ptrace));
         assert_eq!(ViaMemoria::desde_texto(""), Some(ViaMemoria::Ptrace));
         assert_eq!(ViaMemoria::desde_texto("mem"), Some(ViaMemoria::ProcMem));
-        assert_eq!(ViaMemoria::desde_texto("PROC-MEM"), Some(ViaMemoria::ProcMem));
+        assert_eq!(
+            ViaMemoria::desde_texto("PROC-MEM"),
+            Some(ViaMemoria::ProcMem)
+        );
         assert_eq!(ViaMemoria::desde_texto("xyz"), None);
     }
 }

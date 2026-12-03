@@ -341,9 +341,25 @@ fn detection_commands() -> Vec<String> {
 pub fn plan_capture(cfg: &RecorderConfig, source: CallSource) -> CapturePlan {
     let mut commands = detection_commands();
     let out = cfg.output_dir.trim_end_matches('/');
-    let fmt = if cfg.format.is_empty() { "wav" } else { &cfg.format };
-    let file = format!("{}/call-{}-{}{}", out, source.as_str(), TS_PLACEHOLDER, fmt_ext(fmt));
-    let raw = format!("{}/call-{}-{}{}", out, source.as_str(), TS_PLACEHOLDER, ".pcm");
+    let fmt = if cfg.format.is_empty() {
+        "wav"
+    } else {
+        &cfg.format
+    };
+    let file = format!(
+        "{}/call-{}-{}{}",
+        out,
+        source.as_str(),
+        TS_PLACEHOLDER,
+        fmt_ext(fmt)
+    );
+    let raw = format!(
+        "{}/call-{}-{}{}",
+        out,
+        source.as_str(),
+        TS_PLACEHOLDER,
+        ".pcm"
+    );
 
     let (method, notes, extra): (&str, &str, Vec<String>) = match &source {
         CallSource::System => (
@@ -452,7 +468,13 @@ pub fn plan_capture(cfg: &RecorderConfig, source: CallSource) -> CapturePlan {
         commands.push(sh(&format!(
             "whisper-cli -m /data/local/tmp/ggml-base.bin -f {} -otxt -of {}",
             file,
-            format!("{}/call-{}-{}{}", out, source.as_str(), TS_PLACEHOLDER, ".txt")
+            format!(
+                "{}/call-{}-{}{}",
+                out,
+                source.as_str(),
+                TS_PLACEHOLDER,
+                ".txt"
+            )
         )));
     }
 
@@ -547,13 +569,21 @@ fn kv(line: &str) -> Option<(String, String)> {
     let l = line.trim();
     if let Some((k, v)) = l.split_once(':') {
         let key = k.trim().to_ascii_lowercase();
-        if !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ' ') {
+        if !key.is_empty()
+            && key
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ' ')
+        {
             return Some((key, v.trim().to_string()));
         }
     }
     if let Some((k, v)) = l.split_once('=') {
         let key = k.trim().to_ascii_lowercase();
-        if !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ' ') {
+        if !key.is_empty()
+            && key
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ' ')
+        {
             return Some((key, v.trim().to_string()));
         }
     }
@@ -869,10 +899,7 @@ pub fn now_iso8601() -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let (y, m, d, hh, mm, ss) = civil_from_epoch(secs as i64);
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-        y, m, d, hh, mm, ss
-    )
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, m, d, hh, mm, ss)
 }
 
 /// Convierte segundos desde epoch a fecha civil (algoritmo de Hinnant).
@@ -948,7 +975,10 @@ mod tests {
     #[test]
     fn detect_source_usa_el_servicio_como_fallback() {
         assert_eq!(detect_source("", "com.whatsapp"), CallSource::WhatsApp);
-        assert_eq!(detect_source("", "com.android.server.telecom"), CallSource::System);
+        assert_eq!(
+            detect_source("", "com.android.server.telecom"),
+            CallSource::System
+        );
         match detect_source("", "com.ejemplo.rareza") {
             CallSource::Unknown(s) => assert_eq!(s, "com.ejemplo.rareza"),
             other => panic!("esperaba Unknown, {:?}", other),
@@ -984,7 +1014,10 @@ mod tests {
         assert!(plan.commands.iter().any(|c| c.contains("44100")));
         assert!(plan.commands.iter().any(|c| c.contains("-c 2")));
         assert!(plan.commands.iter().any(|c| c.contains("-t 600")));
-        assert!(plan.commands.iter().any(|c| c.contains("/data/local/tmp/rec")));
+        assert!(plan
+            .commands
+            .iter()
+            .any(|c| c.contains("/data/local/tmp/rec")));
         assert!(plan.commands.iter().any(|c| c.contains(".opus")));
         assert!(plan.commands.iter().any(|c| c.contains("whisper-cli")));
     }
@@ -1068,7 +1101,10 @@ MODE:
         assert_eq!(list.len(), 1, "sólo los ficheros de audio");
         let sha = sha256_hex(b"OggS-fake-audio");
         assert_eq!(list[0]["sha256"].as_str().unwrap(), sha);
-        assert_eq!(list[0]["bytes"].as_u64().unwrap(), b"OggS-fake-audio".len() as u64);
+        assert_eq!(
+            list[0]["bytes"].as_u64().unwrap(),
+            b"OggS-fake-audio".len() as u64
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1178,7 +1214,7 @@ pub struct CaptureLaunch {
 /// arregle**: la vía real sería el grabador nativo de Samsung (CSC THL/INS).
 pub fn capture_launch_plan(source: CaptureSource, binary: &str) -> CaptureLaunch {
     let mut notes = Vec::new();
-    let mut command;
+    let command;
     let mut uid = 0u32;
     let mut needs_root = false;
 
@@ -1416,7 +1452,6 @@ pub fn voice_call_config_recording(features: &[CscFeature]) -> Option<bool> {
     csc_feature(features, "CscFeature_VoiceCall_ConfigRecording").and_then(|f| f.enabled())
 }
 
-
 // ===========================================================================
 // Estado del envoltorio OMC y veredicto final de la captura
 // ===========================================================================
@@ -1500,7 +1535,9 @@ impl CallAudioFacts {
     pub fn conclusion(&self) -> String {
         let mut v: Vec<String> = Vec::new();
         if self.csc_allows_native {
-            v.push("el CSC actual ya habilita el grabador nativo de Samsung: se usa ese".to_string());
+            v.push(
+                "el CSC actual ya habilita el grabador nativo de Samsung: se usa ese".to_string(),
+            );
         } else {
             v.push(
                 "el CSC actual NO habilita el grabador nativo: la via fiable es cambiarlo \
@@ -1533,7 +1570,6 @@ impl CallAudioFacts {
     }
 }
 
-
 // ===========================================================================
 // Captura de la voz del modem por ALSA (la vía que SÍ funciona)
 // ===========================================================================
@@ -1546,8 +1582,7 @@ impl CallAudioFacts {
 /// `capture`. Por eso el HAL no tiene cadenas de voz (la voz no pasa por él) y
 /// sin embargo **la voz es capturable, sin `CAPTURE_AUDIO_OUTPUT`**.
 pub const ALSA_WDMA_DEVICES: [&str; 8] = [
-    "hw:0,12", "hw:0,13", "hw:0,14", "hw:0,15", "hw:0,16", "hw:0,17", "hw:0,18",
-    "hw:0,19",
+    "hw:0,12", "hw:0,13", "hw:0,14", "hw:0,15", "hw:0,16", "hw:0,17", "hw:0,18", "hw:0,19",
 ];
 
 /// Dispositivos ALSA donde el audio de la llamada **no** está.
@@ -1640,10 +1675,7 @@ pub fn csc_switch_risk(sim_numeric: &str, target_csc: &str) -> String {
 /// Comprobaciones **después** de cambiar el CSC.
 pub fn csc_switch_verify_plan(target_csc: &str) -> Vec<String> {
     vec![
-        format!(
-            "`getprop ro.csc.sales_code` debe mostrar {}",
-            target_csc
-        ),
+        format!("`getprop ro.csc.sales_code` debe mostrar {}", target_csc),
         "`getprop gsm.version.baseband` debe ser coherente con el CSC destino".to_string(),
         "Comprobar que la app de llamadas de Samsung (`com.samsung.android.incallui`) \
          tiene el flag `CscFeature_VoiceCall_ConfigRecording` a 1: con el CSC de \
@@ -1673,8 +1705,7 @@ pub fn csc_switch_verify_plan(target_csc: &str) -> Vec<String> {
 /// Valor de feature que **sí** admite el supervisor (con aviso).
 pub const RECORDING_VALUE_WITH_DISCLAIMER: &str = "RecordingAllowedByMenu,disclaimer_latin";
 /// Valor de feature India (con aviso en inglés/indio).
-pub const RECORDING_VALUE_WITH_DISCLAIMER_INDIA: &str =
-    "RecordingAllowedByMenu,disclaimer_india";
+pub const RECORDING_VALUE_WITH_DISCLAIMER_INDIA: &str = "RecordingAllowedByMenu,disclaimer_india";
 /// Valor **prohibido**: grabación automática y silenciosa.
 pub const RECORDING_VALUE_SILENT: &str = "RecordingAllowed";
 
@@ -1845,8 +1876,10 @@ impl RecordingSupervisor {
         self.session_id = session_id.trim().to_string();
         self.started_at = started_at.to_string();
         self.state = SupervisorState::Recording;
-        self.notes
-            .push(format!("llamada {} iniciada (con aviso previo)", self.session_id));
+        self.notes.push(format!(
+            "llamada {} iniciada (con aviso previo)",
+            self.session_id
+        ));
         Ok(())
     }
 

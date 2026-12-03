@@ -4,7 +4,7 @@
 //!
 //! POR QUÉ EXISTE
 //! -------------
-//! MEDIDO (2026-11-22/23, S21 Ultra):
+//! MEASURED (2026-11-22/23, S21 Ultra):
 //!
 //! * El catálogo de Antigravity es de Google/Anthropic/OpenAI y su binario
 //!   **no contiene** la cadena `minimax` ⇒ para usar otros modelos hay que
@@ -88,7 +88,10 @@ pub fn models_openai() -> Value {
         .iter()
         .map(|p| {
             let id = p.get("model").and_then(|m| m.as_str()).unwrap_or("");
-            let owned = p.get("vendor").and_then(|v| v.as_str()).unwrap_or("megadaemon");
+            let owned = p
+                .get("vendor")
+                .and_then(|v| v.as_str())
+                .unwrap_or("megadaemon");
             json!({
                 "id": id,
                 "object": "model",
@@ -159,7 +162,11 @@ mod tests {
         let arr = v.get("data").and_then(|d| d.as_array()).expect("data");
         for m in arr {
             assert_eq!(m.get("object").and_then(|o| o.as_str()), Some("model"));
-            assert!(!m.get("id").and_then(|i| i.as_str()).unwrap_or("").is_empty());
+            assert!(!m
+                .get("id")
+                .and_then(|i| i.as_str())
+                .unwrap_or("")
+                .is_empty());
         }
     }
 

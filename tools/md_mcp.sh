@@ -2,7 +2,7 @@
 # md_mcp.sh — Cliente MCP del MÓVIL para la flota (acceso root medido).
 #
 # El móvil publica un túnel Cloudflare; por él el daemon responde al MCP.
-# MEDIDO el 2026-11-21 23:52 (Samsung, instalador-megadaemon.sh):
+# MEASURED el 2026-11-21 23:52 (Samsung, instalador-megadaemon.sh):
 #   URL viva : https://graphical-subscriber-sys-oil.trycloudflare.com
 #   /api/status -> 200 y el canje de token con la key de la flota da ok:true
 #   POST /mcp tools/list -> 26 herramientas (root_exec, fs_read, fs_write…)
@@ -26,7 +26,7 @@ KEY="$(head -1 "$SECRETS/master_api.key" 2>/dev/null | tr -d '\r\n')"
 [ -n "$KEY" ] || { echo "ERROR: no hay key en $SECRETS/master_api.key" >&2; exit 2; }
 
 # --- AUTO-RECUPERACION: si la URL guardada no responde, se busca la viva
-# MEDIDO el 2026-11-21: el hostname del tunel rapido CAMBIA en cada
+# MEASURED el 2026-11-21: el hostname del tunel rapido CAMBIA en cada
 # reinicio del movil => la URL guardada se queda vieja y la flota cree
 # que el movil esta caido.  La fuente de verdad es state/channel.json en
 # el repo (lo publica el propio movil); se prueban sus URLs en orden.

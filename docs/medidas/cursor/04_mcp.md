@@ -186,7 +186,7 @@ El mismo schema trae la política de egreso de red (útil para MegaDaemon):
 | `McpRefreshPolicy` (3 valores) | **COPIABLE tal cual** | Trivial y útil. |
 | `permissions.schema.json` (allowlist + autoRun) | **COPIABLE tal cual** | Formato ya casi estándar (Claude Code usa `permissions.allow`). |
 | `environment.schema.json` (allowlist de MCP + egress) | **ADAPTABLE** | Es un schema grande de *cloud dev environments*; a MegaDaemon le interesa el bloque `mcpServerAllowlist` + `egressMode`. |
-| Servidores MCP por defecto del producto | **NO MEDIDO** | No hay MCP servers de terceros embebidos; solo `cursor-browser-automation` y `cursor-computer-use`, que son **MCP servers de Cursor** (`extensions/cursor-browser-automation/package.json`: *"MCP server for browser automation in {productName}"*). El resto se configura por el usuario. |
+| Servidores MCP por defecto del producto | **NOT MEASURED** | No hay MCP servers de terceros embebidos; solo `cursor-browser-automation` y `cursor-computer-use`, que son **MCP servers de Cursor** (`extensions/cursor-browser-automation/package.json`: *"MCP server for browser automation in {productName}"*). El resto se configura por el usuario. |
 
 **Destino en MegaDaemon**: `rust-core/src/mcp_ext.rs` (esquema + allowlist + placement),
 `rust-core/src/mcp_server.rs` (transporte), `rust-core/src/protocol.rs` (sobre `McpArgs`).

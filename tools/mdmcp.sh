@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cliente del MCP del móvil (JSON-RPC 2.0) con la auth de v13.4.0.
 #
-# MEDIDO 2026-11-22:
+# MEASURED 2026-11-22:
 #  * /api/session/exchange devuelve {"ok":true,"token":...} (antes
 #    "auth_token") con la API key en el cuerpo;
 #  * las rutas protegidas exigen DOS cabeceras: X-Seere-Auth-Token (el

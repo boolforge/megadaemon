@@ -2,9 +2,9 @@
 
 use megadaemon_core::backup_formats;
 
-use megadaemon_core::backup_formats::*;
 use flate2::write::DeflateEncoder;
 use flate2::Compression;
+use megadaemon_core::backup_formats::*;
 use std::hash::Hasher;
 use std::io::Write;
 
@@ -114,7 +114,12 @@ fn zip_build(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
 #[test]
 fn el_tar_se_lee_con_nombre_tamano_y_tipo() {
     let mut t = Vec::new();
-    tar_append(&mut t, "app/com.agy/files/datos.db", b"contenido sqlite", b'0');
+    tar_append(
+        &mut t,
+        "app/com.agy/files/datos.db",
+        b"contenido sqlite",
+        b'0',
+    );
     tar_append(&mut t, "app/com.agy/", b"", b'5');
     let e = read_tar(&t).unwrap();
     assert_eq!(e.len(), 2);
@@ -145,7 +150,10 @@ fn la_extraccion_de_tar_es_segura() {
     let _ = std::fs::remove_dir_all(&dir);
     let w = tar_extract(&t, &dir).unwrap();
     assert_eq!(w, vec!["datos/fichero.txt".to_string()]);
-    assert_eq!(std::fs::read_to_string(dir.join("datos/fichero.txt")).unwrap(), "hola");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("datos/fichero.txt")).unwrap(),
+        "hola"
+    );
 
     let mut evil = Vec::new();
     tar_append(&mut evil, "../escapado.txt", b"x", b'0');
@@ -183,12 +191,19 @@ fn la_extraccion_de_zip_es_segura_y_escribe_los_ficheros() {
     let _ = std::fs::remove_dir_all(&dir);
     let w = zip_extract(&z, &dir).unwrap();
     assert_eq!(w.len(), 2);
-    assert_eq!(std::fs::read(dir.join("respaldo/grande.bin")).unwrap().len(), 4096);
+    assert_eq!(
+        std::fs::read(dir.join("respaldo/grande.bin"))
+            .unwrap()
+            .len(),
+        4096
+    );
 
     let evil = zip_build(&[("/absoluto.txt", b"x".as_slice(), false)]);
     assert!(zip_extract(&evil, &dir).unwrap_err().contains("absoluta"));
     let evil2 = zip_build(&[("../fuera.txt", b"x".as_slice(), false)]);
-    assert!(zip_extract(&evil2, &dir).unwrap_err().contains("salto de directorio"));
+    assert!(zip_extract(&evil2, &dir)
+        .unwrap_err()
+        .contains("salto de directorio"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -236,7 +251,10 @@ fn el_escaner_de_swift_clasifica_por_parte_y_extension() {
     let apk = items.iter().find(|i| i.path.ends_with("base.apk")).unwrap();
     assert_eq!(apk.part.as_deref(), Some("APP"));
     assert_eq!(apk.extension, "apk");
-    let dat = items.iter().find(|i| i.path.ends_with("datos.dat")).unwrap();
+    let dat = items
+        .iter()
+        .find(|i| i.path.ends_with("datos.dat"))
+        .unwrap();
     assert_eq!(dat.part.as_deref(), Some("DATA"));
     let med = items.iter().find(|i| i.path.ends_with("foto.jpg")).unwrap();
     assert_eq!(med.part.as_deref(), Some("MEDIA"));

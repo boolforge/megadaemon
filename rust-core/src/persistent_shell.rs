@@ -56,7 +56,10 @@ impl ShellRequest {
     fn from_json(v: &Value) -> Option<Self> {
         Some(ShellRequest {
             cmd: v.get("cmd")?.as_str()?.to_string(),
-            timeout_ms: v.get("timeout_ms").and_then(|x| x.as_u64()).unwrap_or(15_000),
+            timeout_ms: v
+                .get("timeout_ms")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(15_000),
         })
     }
 }
@@ -83,10 +86,21 @@ impl ShellResponse {
 
     fn from_json(v: &Value) -> Option<Self> {
         Some(ShellResponse {
-            stdout: v.get("stdout").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-            stderr: v.get("stderr").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            stdout: v
+                .get("stdout")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string(),
+            stderr: v
+                .get("stderr")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string(),
             code: v.get("code").and_then(|x| x.as_i64()).unwrap_or(-1) as i32,
-            timed_out: v.get("timed_out").and_then(|x| x.as_bool()).unwrap_or(false),
+            timed_out: v
+                .get("timed_out")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false),
         })
     }
 }
@@ -141,14 +155,12 @@ impl PersistentShell {
             std::fs::create_dir_all(parent).map_err(|e| ShellError::Io(e.to_string()))?;
         }
         let _ = std::fs::remove_file(socket_path);
-        let listener = UnixListener::bind(socket_path).map_err(|e| ShellError::Io(e.to_string()))?;
+        let listener =
+            UnixListener::bind(socket_path).map_err(|e| ShellError::Io(e.to_string()))?;
         // El socket es un acceso root: 0600 (solo el usuario del daemon).
         {
             use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(
-                socket_path,
-                std::fs::Permissions::from_mode(0o600),
-            );
+            let _ = std::fs::set_permissions(socket_path, std::fs::Permissions::from_mode(0o600));
         }
         listener
             .set_nonblocking(true)
@@ -210,7 +222,8 @@ impl PersistentShell {
 
     /// Ejecuta un comando **por el socket** (como haría cualquier cliente).
     pub fn run_via_socket(&self, req: &ShellRequest) -> Result<ShellResponse, ShellError> {
-        let mut stream = UnixStream::connect(&self.path).map_err(|e| ShellError::Io(e.to_string()))?;
+        let stream =
+            UnixStream::connect(&self.path).map_err(|e| ShellError::Io(e.to_string()))?;
         stream
             .set_read_timeout(Some(Duration::from_millis(req.timeout_ms + 2_000)))
             .map_err(|e| ShellError::Io(e.to_string()))?;
@@ -322,7 +335,11 @@ fn handle_conn(
     inner: Arc<Mutex<Option<ShellProc>>>,
     broken: Arc<AtomicBool>,
 ) -> Result<(), ShellError> {
-    let mut reader = BufReader::new(stream.try_clone().map_err(|e| ShellError::Io(e.to_string()))?);
+    let mut reader = BufReader::new(
+        stream
+            .try_clone()
+            .map_err(|e| ShellError::Io(e.to_string()))?,
+    );
     let mut line = String::new();
     reader
         .read_line(&mut line)
@@ -424,7 +441,11 @@ mod tests {
 
     fn sock(name: &str) -> PathBuf {
         let mut p = std::env::temp_dir();
-        p.push(format!("megadaemon-shell-{}-{}.sock", name, std::process::id()));
+        p.push(format!(
+            "megadaemon-shell-{}-{}.sock",
+            name,
+            std::process::id()
+        ));
         let _ = std::fs::remove_file(&p);
         p
     }
@@ -450,12 +471,12 @@ mod tests {
         let path = sock("codigo");
         let sh = PersistentShell::start(&path, "sh -s").expect("arranca");
         // Subshell: captura el codigo de salida SIN matar el shell vivo.
-        let r = sh
-            .run_inline(&ShellRequest::new("(exit 7)"))
-            .expect("cmd");
+        let r = sh.run_inline(&ShellRequest::new("(exit 7)")).expect("cmd");
         assert_eq!(r.code, 7);
         // El shell sigue vivo.
-        let r2 = sh.run_inline(&ShellRequest::new("echo sigue")).expect("cmd 2");
+        let r2 = sh
+            .run_inline(&ShellRequest::new("echo sigue"))
+            .expect("cmd 2");
         assert!(r2.stdout.contains("sigue"));
         sh.stop();
     }
@@ -472,7 +493,11 @@ mod tests {
         reader.read_line(&mut line).expect("lee");
         let v: Value = serde_json::from_str(line.trim()).expect("json");
         let resp = ShellResponse::from_json(&v).expect("respuesta");
-        assert!(resp.stdout.contains("hola-socket"), "stdout: {:?}", resp.stdout);
+        assert!(
+            resp.stdout.contains("hola-socket"),
+            "stdout: {:?}",
+            resp.stdout
+        );
         sh.stop();
     }
 
@@ -525,15 +550,36 @@ impl ShellToolExecutor {
 /// Comandos que exigen `confirm: true` explicito (misma politica que el
 /// veto de la voz: nada destructivo "para ir rapido").
 pub const DESTRUCTIVE: &[&str] = &[
-    "rm ", "rm -", "mv ", "cp ", "dd ", "mkfs", "reboot", "shutdown", "halt",
-    "insmod", "rmmod", "mount ", "umount ", "chown ", "chmod 777", "kill ",
-    "pkill", "reset", "fastboot", "flash_", "sed -i", "truncate",
+    "rm ",
+    "rm -",
+    "mv ",
+    "cp ",
+    "dd ",
+    "mkfs",
+    "reboot",
+    "shutdown",
+    "halt",
+    "insmod",
+    "rmmod",
+    "mount ",
+    "umount ",
+    "chown ",
+    "chmod 777",
+    "kill ",
+    "pkill",
+    "reset",
+    "fastboot",
+    "flash_",
+    "sed -i",
+    "truncate",
 ];
 
 /// ¿El comando toca algo destructivo?
 pub fn is_destructive(cmd: &str) -> bool {
     let c = cmd.trim_start();
-    DESTRUCTIVE.iter().any(|d| c.starts_with(d) || c.contains(d))
+    DESTRUCTIVE
+        .iter()
+        .any(|d| c.starts_with(d) || c.contains(d))
 }
 
 impl ToolExecutor for ShellToolExecutor {

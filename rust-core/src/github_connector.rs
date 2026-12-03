@@ -25,8 +25,8 @@
 
 pub use crate::util_text::now_iso;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 use serde_json::{json, Value};
+use std::path::PathBuf;
 
 /// Base por defecto de la API de GitHub.
 pub const GITHUB_API: &str = "https://api.github.com";
@@ -42,7 +42,7 @@ pub const DEFAULT_TOKEN_PATH: &str = "/data/user/0/com.agy/files/megadaemon/stat
 
 /// Ruta del token en el state dir **canónico** (persistente en el móvil).
 ///
-/// MEDIDO (2026-11-23): el token vivía en el directorio de la app; el
+/// MEASURED (2026-11-23): el token vivía en el directorio de la app; el
 /// state dir canónico (en el móvil `/data/adb/megadaemon/state`) es la ruta
 /// persistente que usa el resto del daemon.  La ruta antigua se conserva
 /// como alternativa de lectura.
@@ -214,7 +214,7 @@ impl UreqClient {
     /// Lee el token del fichero (trim).  Si no hay fichero, se sigue **sin
     /// credencial** (las rutas públicas de la API no la necesitan).
     fn token(&self) -> Option<String> {
-        // MEDIDO (2026-11-23): el token vivía en el directorio de la app
+        // MEASURED (2026-11-23): el token vivía en el directorio de la app
         // (volátil en cuanto el daemon se muda al prefijo persistente).  Se
         // prueban la ruta indicada, la canónica y la heredada.
         for p in token_candidates(&self.token_path) {
@@ -326,7 +326,10 @@ impl HttpClient for MockClient {
 
 fn api_headers(cfg: &GitHubConfig) -> Vec<(String, String)> {
     vec![
-        ("Accept".to_string(), "application/vnd.github+json".to_string()),
+        (
+            "Accept".to_string(),
+            "application/vnd.github+json".to_string(),
+        ),
         ("X-GitHub-Api-Version".to_string(), "2022-11-28".to_string()),
         ("User-Agent".to_string(), cfg.user_agent.clone()),
     ]
@@ -423,7 +426,11 @@ pub fn create_issue_request(
     headers.push(("Content-Type".to_string(), "application/json".to_string()));
     HttpRequest {
         method: "POST".into(),
-        url: format!("{}/repos/{}/issues", cfg.api_base.trim_end_matches('/'), repo),
+        url: format!(
+            "{}/repos/{}/issues",
+            cfg.api_base.trim_end_matches('/'),
+            repo
+        ),
         headers,
         body: Some(
             json!({
@@ -448,7 +455,11 @@ pub fn create_pr_request(
     headers.push(("Content-Type".to_string(), "application/json".to_string()));
     HttpRequest {
         method: "POST".into(),
-        url: format!("{}/repos/{}/pulls", cfg.api_base.trim_end_matches('/'), repo),
+        url: format!(
+            "{}/repos/{}/pulls",
+            cfg.api_base.trim_end_matches('/'),
+            repo
+        ),
         headers,
         body: Some(
             json!({
@@ -482,9 +493,15 @@ pub fn parse_repos(body: &str) -> Result<Vec<Repo>, String> {
             html_url: str_of(r, "html_url"),
             clone_url: str_of(r, "clone_url"),
             language: str_of(r, "language"),
-            stars: r.get("stargazers_count").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+            stars: r
+                .get("stargazers_count")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0) as u32,
             forks: r.get("forks_count").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
-            open_issues: r.get("open_issues_count").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+            open_issues: r
+                .get("open_issues_count")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0) as u32,
             size_kb: r.get("size").and_then(|x| x.as_u64()).unwrap_or(0),
             updated_at: str_of(r, "updated_at"),
             pushed_at: str_of(r, "pushed_at"),
@@ -609,19 +626,9 @@ pub fn swarm_state_markdown(state: &Value, title: &str) -> String {
             .and_then(|x| x.as_str())
             .unwrap_or("?");
         let st = t.get("state").and_then(|x| x.as_str()).unwrap_or("?");
-        let title = t
-            .get("title")
-            .and_then(|x| x.as_str())
-            .unwrap_or("")
-            .trim();
-        let cap = t
-            .get("capability")
-            .and_then(|x| x.as_str())
-            .unwrap_or("");
-        let owner = t
-            .get("claimed_by")
-            .and_then(|x| x.as_str())
-            .unwrap_or("");
+        let title = t.get("title").and_then(|x| x.as_str()).unwrap_or("").trim();
+        let cap = t.get("capability").and_then(|x| x.as_str()).unwrap_or("");
+        let owner = t.get("claimed_by").and_then(|x| x.as_str()).unwrap_or("");
         if st == "done" || st == "completed" {
             done += 1;
         } else {
@@ -658,7 +665,9 @@ pub fn swarm_state_markdown(state: &Value, title: &str) -> String {
         .cloned()
         .unwrap_or_default();
     if !agents.is_empty() {
-        out.push_str("## Agentes\n\n| agente | rol | estado | tarea | detalle |\n|---|---|---|---|---|\n");
+        out.push_str(
+            "## Agentes\n\n| agente | rol | estado | tarea | detalle |\n|---|---|---|---|---|\n",
+        );
         for a in &agents {
             let id = a
                 .get("agent")
@@ -694,7 +703,9 @@ pub fn swarm_state_markdown(state: &Value, title: &str) -> String {
         .cloned()
         .unwrap_or_default();
     if !peers.is_empty() {
-        out.push_str("## Nodos\n\n| nodo | instancia | capacidades | último contacto |\n|---|---|---|---|\n");
+        out.push_str(
+            "## Nodos\n\n| nodo | instancia | capacidades | último contacto |\n|---|---|---|---|\n",
+        );
         for p in &peers {
             let id = p.get("id").and_then(|x| x.as_str()).unwrap_or("?");
             let inst = p.get("hostname").and_then(|x| x.as_str()).unwrap_or("-");
@@ -974,7 +985,11 @@ mod tests {
             create_pr_request(&c, "o/r", "t", "b", "head", "main"),
         ] {
             let j = req.to_json().to_string();
-            assert!(!j.contains("Authorization"), "la request lleva credencial: {}", j);
+            assert!(
+                !j.contains("Authorization"),
+                "la request lleva credencial: {}",
+                j
+            );
             assert!(!j.contains("Bearer"), "la request lleva credencial: {}", j);
             assert!(!j.contains("ghp_"), "la request lleva credencial: {}", j);
             assert!(req.url.starts_with(GITHUB_API));
@@ -984,15 +999,21 @@ mod tests {
     #[test]
     fn las_urls_estan_bien_construidas() {
         let c = cfg();
-        assert!(list_repos_request(&c, 2, 50).url.contains("/user/repos?per_page=50&page=2"));
+        assert!(list_repos_request(&c, 2, 50)
+            .url
+            .contains("/user/repos?per_page=50&page=2"));
         assert!(list_issues_request(&c, "o/r", "open", 1, 30)
             .url
             .contains("/repos/o/r/issues?state=open"));
         assert!(list_prs_request(&c, "o/r", "closed", 1, 30)
             .url
             .contains("/repos/o/r/pulls?state=closed"));
-        assert!(download_repo_request(&c, "o/r", "").url.ends_with("/tarball/HEAD"));
-        assert!(download_repo_request(&c, "o/r", "v1").url.ends_with("/tarball/v1"));
+        assert!(download_repo_request(&c, "o/r", "")
+            .url
+            .ends_with("/tarball/HEAD"));
+        assert!(download_repo_request(&c, "o/r", "v1")
+            .url
+            .ends_with("/tarball/v1"));
     }
 
     #[test]
@@ -1027,7 +1048,11 @@ mod tests {
              "html_url":"https://github.com/o/r/pull/2","pull_request":{"url":"..."}}
         ]"#;
         let issues = parse_issues(body, false).unwrap();
-        assert_eq!(issues.len(), 1, "en /issues el PR se cuela si se pide solo issues");
+        assert_eq!(
+            issues.len(),
+            1,
+            "en /issues el PR se cuela si se pide solo issues"
+        );
         assert_eq!(issues[0].number, 1);
         assert_eq!(issues[0].author, "ana");
         assert_eq!(issues[0].labels, vec!["p1", "p2"]);
@@ -1088,7 +1113,8 @@ mod tests {
             201,
             r#"{"number":42,"html_url":"https://github.com/o/r/issues/42"}"#,
         )]);
-        let state = json!({"tasks": [{"task_id":"t1","title":"x","state":"published","capability":"c"}]});
+        let state =
+            json!({"tasks": [{"task_id":"t1","title":"x","state":"published","capability":"c"}]});
         let out = publish_swarm_state(
             &c,
             "o/r",
@@ -1140,7 +1166,10 @@ mod tests {
     #[test]
     fn un_error_de_github_no_se_traga() {
         let c = cfg();
-        let client = MockClient::new(vec![HttpResponse::text(403, r#"{"message":"Bad credentials"}"#)]);
+        let client = MockClient::new(vec![HttpResponse::text(
+            403,
+            r#"{"message":"Bad credentials"}"#,
+        )]);
         let err = publish_swarm_state(
             &c,
             "o/r",

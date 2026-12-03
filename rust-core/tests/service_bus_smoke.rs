@@ -78,7 +78,8 @@ fn la_seleccion_es_parasita_y_tiene_fallback() {
 
     // Con el gratis caído (comprobado), entra el de pago como último recurso.
     let mut bus2 = ServiceBus::new(vec![caro.clone(), gratis.clone()]);
-    bus2.set_health("gratis", Health::down("caído", "500")).unwrap();
+    bus2.set_health("gratis", Health::down("caído", "500"))
+        .unwrap();
     let sel2 = bus2.select(TaskType::Inference);
     assert_eq!(sel2.chosen.as_deref(), Some("caro"));
 
@@ -100,7 +101,11 @@ fn la_seleccion_es_parasita_y_tiene_fallback() {
     });
     assert!(out.ok);
     assert_eq!(out.used.as_deref(), Some("medio"));
-    assert_eq!(calls, vec!["barato", "medio"], "prueba el barato y cae al medio");
+    assert_eq!(
+        calls,
+        vec!["barato", "medio"],
+        "prueba el barato y cae al medio"
+    );
     assert_eq!(out.attempts.len(), 1);
     assert_eq!(out.attempts[0].0, "barato");
     // El que falló queda marcado como caído (evidencia real).
@@ -180,7 +185,10 @@ fn el_catalogo_real_se_construye_de_providers_y_mesh() {
         .find(|e| e["id"] == json!("muerto"))
         .unwrap();
     assert_eq!(muerto["health"]["available"], json!(false));
-    assert!(muerto["health"]["reason"].as_str().unwrap().contains("contacto"));
+    assert!(muerto["health"]["reason"]
+        .as_str()
+        .unwrap()
+        .contains("contacto"));
     // El cliente MCP de Antigravity está catalogado.
     assert!(ids.contains(&"antigravity"));
 }
@@ -197,7 +205,8 @@ fn la_voz_elige_el_cloud_y_cae_al_local() {
     assert_eq!(bus.voice_model().as_deref(), Some("minimax"));
     // Sin red (cloud caído): el SEERE local.
     let mut bus2 = ServiceBus::new(vec![local, cloud]);
-    bus2.set_health("minimax", Health::down("caído", "sin red")).unwrap();
+    bus2.set_health("minimax", Health::down("caído", "sin red"))
+        .unwrap();
     assert_eq!(bus2.voice_model().as_deref(), Some("local-seere"));
     // Y la política "capaz" pone el local el último.
     let sel = bus2.select_with(SelectionPolicy::Best, TaskType::Inference);
@@ -233,11 +242,8 @@ fn el_merge_del_puente_conserva_providers_y_las_cabeceras_reales() {
         },
         "providers": {"minimax": {"api_key": "sk-cp-secreto"}}
     }"#;
-    let bridge = antigravity_bridge_config(
-        "http://127.0.0.1:9090/mcp",
-        "md-secrets/instance.env",
-        &[],
-    );
+    let bridge =
+        antigravity_bridge_config("http://127.0.0.1:9090/mcp", "md-secrets/instance.env", &[]);
     let merged = merge_bridge_config(existing, &bridge).unwrap();
     let v: Value = serde_json::from_str(&merged).unwrap();
     assert_eq!(v["providers"]["minimax"]["api_key"], json!("sk-cp-secreto"));

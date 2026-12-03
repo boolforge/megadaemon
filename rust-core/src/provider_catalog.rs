@@ -31,7 +31,6 @@
 //! El daemon arranca con TODOS estos proveedores ya poblados: el usuario ve
 //! la lista real en la UI y sólo tiene que pegar las keys.
 
-
 use crate::providers::ProviderEntry;
 /// Nivel de acceso de un proveedor.
 pub fn tier_free(t: &str) -> bool {
@@ -299,18 +298,52 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
 /// fallar en silencio.  M2.5/M2.7 (18-nov-2026) y GitHub Models (30-jul-2026).
 pub fn retired_models() -> &'static [(&'static str, &'static str, &'static str)] {
     &[
-        ("minimax-m2.7", "MiniMax-M2.7", "RETIRADO el 2026-11-18 -> usa MiniMax-M3.1-Flash"),
-        ("minimax-m2.7-fast", "MiniMax-M2.7-highspeed", "RETIRADO el 2026-11-18 -> usa MiniMax-M3.1-Flash"),
-        ("minimax-m2.7-highspeed", "MiniMax-M2.7-highspeed", "RETIRADO el 2026-11-18 -> usa MiniMax-M3.1-Flash"),
-        ("minimax-m2.5", "MiniMax-M2.5", "RETIRADO el 2026-11-18 -> usa MiniMax-M3"),
-        ("minimax-m2.5-fast", "MiniMax-M2.5-highspeed", "RETIRADO el 2026-11-18 -> usa MiniMax-M3"),
-        ("minimax-m2.5-highspeed", "MiniMax-M2.5-highspeed", "RETIRADO el 2026-11-18 -> usa MiniMax-M3"),
-        ("github-models", "GitHub Models", "SERVICIO RETIRADO el 2026-07-30 -> no hay modelo detrás"),
-        ("gh-cli", "GitHub Models (gh CLI)", "SERVICIO RETIRADO el 2026-07-30 -> usa OpenRouter o Groq"),
+        (
+            "minimax-m2.7",
+            "MiniMax-M2.7",
+            "RETIRADO el 2026-11-18 -> usa MiniMax-M3.1-Flash",
+        ),
+        (
+            "minimax-m2.7-fast",
+            "MiniMax-M2.7-highspeed",
+            "RETIRADO el 2026-11-18 -> usa MiniMax-M3.1-Flash",
+        ),
+        (
+            "minimax-m2.7-highspeed",
+            "MiniMax-M2.7-highspeed",
+            "RETIRADO el 2026-11-18 -> usa MiniMax-M3.1-Flash",
+        ),
+        (
+            "minimax-m2.5",
+            "MiniMax-M2.5",
+            "RETIRADO el 2026-11-18 -> usa MiniMax-M3",
+        ),
+        (
+            "minimax-m2.5-fast",
+            "MiniMax-M2.5-highspeed",
+            "RETIRADO el 2026-11-18 -> usa MiniMax-M3",
+        ),
+        (
+            "minimax-m2.5-highspeed",
+            "MiniMax-M2.5-highspeed",
+            "RETIRADO el 2026-11-18 -> usa MiniMax-M3",
+        ),
+        (
+            "github-models",
+            "GitHub Models",
+            "SERVICIO RETIRADO el 2026-07-30 -> no hay modelo detrás",
+        ),
+        (
+            "gh-cli",
+            "GitHub Models (gh CLI)",
+            "SERVICIO RETIRADO el 2026-07-30 -> usa OpenRouter o Groq",
+        ),
     ]
 }
 
 /// ¿Este id/modelo corresponde a algo ya retirado?
 pub fn is_retired(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
-    retired_models().iter().find(|(i, m, _)| *i == id || *m == id)
+    retired_models()
+        .iter()
+        .find(|(i, m, _)| *i == id || *m == id)
 }

@@ -256,7 +256,7 @@ El catálogo de tools incluye `switchModeToolCall → "switch_mode"`
 | `TaskMode` (AGENT/PLAN) | **COPIABLE tal cual** | Idéntico al dichotomy plan/ejecución. |
 | Límites (64 nombre / 1024 desc / 5000 tokens cuerpo) | **COPIABLE tal cual** | Números razonables; ya están en `skills.rs` de forma similar. |
 | `metadata.surfaces` / `metadata.scopedTo` | **ADAPTABLE** | Semántica de UI de Cursor; en un daemon hay que redefinir qué es una "surface". |
-| Reglas por defecto del producto | **NO MEDIDO / NO EXISTEN** | `find . -name "*.mdc"` → **0 resultados** en todo el paquete. Cursor **no** trae reglas por defecto; las crea el usuario o el plugin. (Los `skills-cursor/<id>/SKILL.md` gestionados sí existen en runtime, pero no están en el paquete.) |
+| Reglas por defecto del producto | **NOT MEASURED / NO EXISTEN** | `find . -name "*.mdc"` → **0 resultados** en todo el paquete. Cursor **no** trae reglas por defecto; las crea el usuario o el plugin. (Los `skills-cursor/<id>/SKILL.md` gestionados sí existen en runtime, pero no están en el paquete.) |
 
 **Destino en MegaDaemon**: `rust-core/src/skills.rs` (frontmatter + campos nuevos),
 `rust-core/src/protocol.rs` (mensaje `CustomSubagent`),

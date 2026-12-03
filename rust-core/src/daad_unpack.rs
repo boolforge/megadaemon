@@ -186,7 +186,10 @@ fn unpack_inner(
 }
 
 /// Dispatch a single container layer to the appropriate pure-Rust extractor.
-pub fn extract_single_layer(data: &[u8], filename: &str) -> Option<(&'static str, Vec<(String, Vec<u8>)>)> {
+pub fn extract_single_layer(
+    data: &[u8],
+    filename: &str,
+) -> Option<(&'static str, Vec<(String, Vec<u8>)>)> {
     let ext = Path::new(filename)
         .extension()
         .and_then(|s| s.to_str())
@@ -215,9 +218,12 @@ pub fn extract_single_layer(data: &[u8], filename: &str) -> Option<(&'static str
 
     // 2b. BZIP2 (pure-Rust libbz2-rs-sys via bzip2 crate)
     if data.starts_with(b"BZh") || ext == "bz2" {
-        let mut dec = bzip2::read::BzDecoder::new(Cursor::new(data));
+        let dec = bzip2::read::BzDecoder::new(Cursor::new(data));
         let mut out = Vec::new();
-        if dec.take(MAX_MEMBER_SIZE as u64 + 1).read_to_end(&mut out).is_ok()
+        if dec
+            .take(MAX_MEMBER_SIZE as u64 + 1)
+            .read_to_end(&mut out)
+            .is_ok()
             && !out.is_empty()
             && out.len() <= MAX_MEMBER_SIZE
         {
@@ -279,7 +285,10 @@ pub fn extract_single_layer(data: &[u8], filename: &str) -> Option<(&'static str
                     continue;
                 }
                 let mut buf = Vec::new();
-                if entry.take(MAX_MEMBER_SIZE as u64 + 1).read_to_end(&mut buf).is_ok()
+                if entry
+                    .take(MAX_MEMBER_SIZE as u64 + 1)
+                    .read_to_end(&mut buf)
+                    .is_ok()
                     && buf.len() <= MAX_MEMBER_SIZE
                 {
                     members.push((name, buf));
@@ -440,9 +449,7 @@ pub fn peel_plus3dos(data: &[u8], filename: &str) -> Option<(String, Vec<u8>)> {
     if data.len() <= 128 || !data.starts_with(b"PLUS3DOS\x1a") {
         return None;
     }
-    let checksum: u8 = data[..127]
-        .iter()
-        .fold(0u8, |acc, &b| acc.wrapping_add(b));
+    let checksum: u8 = data[..127].iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
     if checksum != data[127] {
         return None;
     }
@@ -497,7 +504,10 @@ fn extract_spectrum_blocks(blocks: &[&[u8]], prefix: &str) -> Vec<(String, Vec<u
             pending_header = Some((name, ext));
         } else if let Some((name, ext)) = pending_header.take() {
             if block.len() >= 2 && block[0] == 0xFF {
-                extracted.push((format!("{}.{}", name, ext), block[1..block.len() - 1].to_vec()));
+                extracted.push((
+                    format!("{}.{}", name, ext),
+                    block[1..block.len() - 1].to_vec(),
+                ));
             } else if !block.is_empty() {
                 extracted.push((format!("{}_{}.bin", prefix, idx), block.to_vec()));
             }
@@ -609,12 +619,9 @@ pub fn extract_tzx(data: &[u8]) -> Vec<(String, Vec<u8>)> {
                 if pos + 4 > data.len() {
                     return Vec::new();
                 }
-                let size = u32::from_le_bytes([
-                    data[pos],
-                    data[pos + 1],
-                    data[pos + 2],
-                    data[pos + 3],
-                ]) as usize;
+                let size =
+                    u32::from_le_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]])
+                        as usize;
                 if pos + 4 + size > data.len() {
                     return Vec::new();
                 }
@@ -1116,15 +1123,7 @@ fn adf_walk_dir(
                     members.push((path, payload));
                 }
             } else if secondary == 2 && !name.is_empty() {
-                adf_walk_dir(
-                    data,
-                    entry_num,
-                    &path,
-                    2,
-                    is_ffs,
-                    visited_headers,
-                    members,
-                );
+                adf_walk_dir(data, entry_num, &path, 2, is_ffs, visited_headers, members);
             }
             entry_num = adf_be32(entry, 124);
         }
@@ -1591,7 +1590,8 @@ fn sanitize_member_name(name: &str) -> String {
     let leaf = normalized.rsplit('/').next().unwrap_or("unnamed");
     let mut out = String::with_capacity(leaf.len());
     for ch in leaf.chars() {
-        if ch.is_ascii_control() || matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+        if ch.is_ascii_control()
+            || matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
         {
             out.push('_');
         } else {
@@ -1652,9 +1652,7 @@ mod tests {
         buf[11..15].copy_from_slice(&(total as u32).to_le_bytes());
         buf[15] = 3; // code file
         buf[16..18].copy_from_slice(&(payload.len() as u16).to_le_bytes());
-        buf[127] = buf[..127]
-            .iter()
-            .fold(0u8, |acc, &b| acc.wrapping_add(b));
+        buf[127] = buf[..127].iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
         buf[128..].copy_from_slice(payload);
 
         let members = unpack_recursive(&buf, "GAME.DDB", 4);

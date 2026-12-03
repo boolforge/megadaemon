@@ -5,7 +5,9 @@
 **Método:** LECTURA + ESCRITURA. **No se compiló nada** (hay un Ghidra/JVM de
 1,4 GB en este sandbox de 3 GB: compilar lo mata por OOM). La verificación
 hecha fue `tools/check-sintaxis.sh` (rustfmt: **293 ficheros analizados, 0
-errores de sintaxis**), `git log/diff/show` y lectura directa del código.
+errores de sintaxis** tras la 1ª ronda; la 2ª ronda pasó rustfmt fichero a
+fichero: **22/22 ficheros tocados parsean**), `git log/diff/show` y lectura
+directa del código.
 **Los 4 bugs de `backup_apps.rs` que ya arreglaste NO se han tocado.**
 
 ## 0. Base de la rama (desviación consciente del enunciado)
@@ -57,6 +59,14 @@ la columna "ahora" es la línea del arreglo en esta rama.
 | A-12 | `backup_plan.rs:482` (`fs::write` del plan) | escritura que trunca el estado | P2 | ARREGLADO | `46bfdf6` | `backup_plan.rs:488` |
 | A-13 | `quota_guard.rs:180` (`fs::write` + `let _ =`) | estado corrupto + error callado | P2 | ARREGLADO | `46bfdf6` | `quota_guard.rs:188` |
 | A-14 | `cert_vault.rs:1923` (`write_atomic` privado) | lógica duplicada: la versión buena no la usaba nadie | P2 | ARREGLADO | `9839c76` | `util_fs.rs` (canónico) |
+| A-15 | `backup_inventory.rs:1471` (`write_secure`: `fs::write` + chmod) | la clave maestra y la sensible se creaban **0644** | **P0** | ARREGLADO | `43a4ab6` | `backup_inventory.rs:1463` |
+| A-16 | `backup_inventory.rs:1741` (`File::create(container_path)`) | el contenedor MDBINV1 se escribía EN EL SITIO | **P1** | ARREGLADO | `d27cd10` | `backup_inventory.rs:1747` |
+| A-17 | `backup_inventory.rs:1818` (manifiesto) y `:2364` (restore) | truncaban el destino (el manifiesto es la referencia del `verify`) | **P1** | ARREGLADO | `66ef065` | `backup_inventory.rs:1820,2370` |
+| A-18 | `backup_vault.rs:1056` y `:1545` (la bóveda) | la bóveda se escribía EN EL SITIO | **P1** | ARREGLADO | `5a085e7` | `backup_vault.rs:1062,1565` |
+| A-19 | `backup_vault.rs:1236` (apertura de la bóveda) | truncaba el fichero de destino | **P1** | ARREGLADO | `cdf3d82` | `backup_vault.rs:1243` |
+| A-20 | `backup_crypto.rs:1251` (`write_swift_backup`) | el `.dat` de Swift se escribía truncando | **P1** | ARREGLADO | `0160311` | `backup_crypto.rs:1252` |
+| A-21 | `drive_client.rs:324` (`download_to_file`) | la descarga en streaming escribía EN EL DESTINO | **P1** | ARREGLADO | `c38d77f` | `drive_client.rs:328` |
+| A-22 | `antigravity_endpoint.rs:261,346` (parcheo de binarios) | parchea el binario en el sitio (sí hace respaldo) | P2 | **NO VERIFICADO** (ver §3) | — | — |
 
 ### B) Planificación, cola y cuotas
 
@@ -68,6 +78,8 @@ la columna "ahora" es la línea del arreglo en esta rama.
 | B-4 | `task_sync.rs:70,75` (`ahora()` dos veces) | nombre local ≠ nombre subido | P3 | ARREGLADO | `92c9471` | `task_sync.rs:70` |
 | B-5 | `task_scheduler.rs:222` (`pick` ignora `node` y `lease_expira`) | ejecución duplicada entre nodos | **P1** | **NO VERIFICADO** | — | — |
 | B-6 | `task_scheduler.rs:533` (`merge_tasks` no copia `attempts`/`deps`/`priority`) | fusión incompleta por id | P2 | **NO VERIFICADO** | — | — |
+| B-7 | `webui.rs:3672` + `coordination.rs:399,421` | una tarea en **'running'** con lease caducada NUNCA se liberaba ⇒ trabajo perdido | **P1** | ARREGLADO | `b753fcf` | `webui.rs:3668` |
+| B-8 | `quota_guard.rs:387` (`registrar_uso` sin `persistir()`) | el uso real observado se perdía en cada reinicio | P2 | ARREGLADO | `22052a0` | `quota_guard.rs:387` |
 
 ### C) Auto-actualización y supervisión
 
@@ -84,6 +96,9 @@ la columna "ahora" es la línea del arreglo en esta rama.
 | D-1 | `api_key.rs:203,256,310,159` (`fs::write` + `set_mode_600`) | secreto creado **0644**; chmod con el error callado | **P0** | ARREGLADO | `5efd002` | `api_key.rs:380` |
 | D-2 | `agyshim.rs:495` (`ruta` en claro en el NDJSON) | asymmetricidad de redacción (cuerpo sí, ruta no) | **P1** | ARREGLADO | `939733a` | `agyshim.rs:506` |
 | D-3 | `agyshim.rs:219` (el redactor no cubre `?key=`) | formato query-string sin cubrir | P2 | **NO VERIFICADO** | — | — |
+| D-4 | `providers.rs:894` (`save_vault`) | el `providers.json` con **TODAS las API keys** se creaba **0644** | **P0** | ARREGLADO | `987bfbc` | `providers.rs:912` |
+| D-5 | `providers.rs:861` (copia del vault corrupto) | copia de las API keys legible + error callado | **P1** | ARREGLADO | `987bfbc` | `providers.rs:866` |
+| D-6 | `antispam.rs:355` (`SpamLists::save`) | las listas se creaban 0644 (chmod con el error callado) | P2 | ARREGLADO | `894b7bb` | `antispam.rs:348` |
 
 ### E) Calidad y consistencia transversal
 
@@ -93,16 +108,20 @@ la columna "ahora" es la línea del arreglo en esta rama.
 | E-2 | `llm_gateway.rs:428` (`.expect("parts es un array")`) | `expect` en producción | P3 | **DESCARTADO** (inalcanzable: el `json!` de 4 líneas antes siempre pone un array) | — | — |
 | E-3 | 1.648 `unwrap()/expect()` en el crate (119 ficheros) | `expect` en rutas de producción | — | **NO VERIFICADO** (cobertura parcial, ver §4) | — | — |
 | E-4 | `http_transfer.rs:282` (`content_length` se calcula y no se usa) | variable muerta: la longitud declarada por el servidor no se comprueba | P3 | **NO VERIFICADO** (ver §3) | — | — |
+| E-5 | `agyshim.rs:157` (`guardar`) | las reglas se guardaban truncando y con el error callado | P2 | ARREGLADO | `894b7bb` | `agyshim.rs:152` |
+| E-6 | `util_fs.rs` (temporal de nombre fijo) | dos procesos (daemon y CLI) se pisaban el mismo temporal | P2 | ARREGLADO | `7c057ce` | `util_fs.rs:44` |
+| E-7 | `backup_vault.rs:1072-1137` (`try_into().unwrap()`) | `unwrap` en producción al parsear la bóveda | P3 | **DESCARTADO** (los límites se comprueban ANTES: `raw.len() < VAULT_HEADER_LEN` y `p + rel_len + 4+4+4 + NONCE_LEN > raw.len()`) | — | — |
 
-**Totales: 24 hallazgos ARREGLADOS en 20 commits de código** (un commit por
-bug; 4 commits cubren 2 hallazgos del mismo grupo: A-14+E-1, A-12+A-13,
-B-1+B-2, B-3+B-4) **· 5 NO VERIFICADOS (B-5, B-6, D-3, E-3, E-4) · 1
-descartado con motivo (E-2)**. La rama tiene 23 commits en total (20 de
-código + 2 de informe + 1 de bus).
+**Totales MEASURED sobre la tabla: 46 filas = 38 hallazgos ARREGLADOS en 32
+commits de código** (6 commits cubren 2 hallazgos cada uno: `9839c76`,
+`46bfdf6`, `61bd1d8`, `92c9471`, `894b7bb`, `987bfbc`; los otros 26, uno
+cada uno) **· 6 NO VERIFICADOS (B-5, B-6, D-3, E-3, E-4, A-22) · 2
+descartados con motivo (E-2, E-7)**. La rama tiene **39 commits en total**
+(32 de código + 5 de informe + 2 de bus).
 
 ---
 
-## 2. Los 20 commits (uno por bug)
+## 2. Los 32 commits de código (uno por bug)
 
 ```
 9839c76 fix(util_fs): escritura atómica CANÓNICA (antes: fs::write trunca el destino)
@@ -125,6 +144,18 @@ d4ff67e fix(titanium_backup): la extracción TRUNCABA el fichero de destino ante
 92c9471 fix(task_sync): dos incoherencias del sincronizador (nombre del fichero y doc que miente)
 939733a fix(agyshim): la RUTA se guardaba en claro en el NDJSON (el cuerpo no)
 e0e009f fix(self_update): el jitter del auto-actualizador era FIJO (toda la flota golpeaba a la vez)
+43a4ab6 fix(backup_inventory): el fichero de claves se creaba 0644 y sólo después se ponía 0600
+d27cd10 fix(backup_inventory): el contenedor MDBINV1 se escribía EN EL SITIO (corrupto si falla)
+66ef065 fix(backup_inventory): el manifiesto y el restore se escribían TRUNCANDO el destino
+5a085e7 fix(backup_vault): la bóveda se escribía EN EL SITIO (corrupta si el proceso muere)
+cdf3d82 fix(backup_vault): la apertura de la bóveda TRUNCABA el fichero de destino
+c38d77f fix(drive_client): la descarga en streaming escribía EN EL DESTINO (truncando el bueno)
+7c057ce fix(util_fs): el temporal atómico lleva el PID (dos procesos ya no se pisen)
+987bfbc fix(providers): el providers.json con TODAS las API keys se creaba 0644
+894b7bb fix(antispam, agyshim): dos ficheros de estado se guardaban truncando y con el modo por defecto
+b753fcf fix(webui, coordination): una tarea en 'running' con lease caducada NUNCA se liberaba
+0160311 fix(backup_crypto): el backup de Swift se escribía TRUNCANDO el destino
+22052a0 fix(quota_guard): el uso real que se observa NUNCA se guardaba en disco
 ```
 
 Cada mensaje explica **qué se midió**, no qué se quiso hacer (PROTOCOLO_FLOCKA
@@ -132,7 +163,10 @@ Cada mensaje explica **qué se midió**, no qué se quiso hacer (PROTOCOLO_FLOCK
 
 ---
 
-## 3. Los 4 que quedan `NO VERIFICADO` (NO se han arreglado)
+## 3. Los NO VERIFICADOS (NO se han arreglado) y CÓMO VERIFICARLOS
+
+Cada uno lleva el **comando exacto** para confirmarlo o descartarlo (el root
+es el único que puede compilar: aquí un `cargo` mata al sandbox por OOM).
 
 ### B-5 · `task_scheduler.rs:222` — `pick()` ignora la lease ⇒ ejecución duplicada
 `pick()` selecciona cualquier tarea `Pending` sin mirar `t.node` ni
@@ -146,6 +180,12 @@ puede compilar ni probar aquí ⇒ riesgo de romper el trabajo de la flota.
 **Medida para el root:** el nodo ya existe en `task_sync::nodo_actual()`
 (`MEGADAEMON_NODE`/`HOSTNAME`); la solución de una línea es que `pick()`
 acepte el nodo y salte las tareas con lease viva de OTRO nodo.
+**Cómo verificarlo (el root):**
+```bash
+cd rust-core && CARGO_TARGET_DIR=/workspace/md-resc/target-test CARGO_INCREMENTAL=0 \
+  cargo test -j 1 --lib task_scheduler   # con un caso: repartir en el nodo A,
+  # fusionar la cola en el nodo B y comprobar que B NO la ejecuta
+```
 
 ### B-6 · `task_scheduler.rs:533` — `merge_tasks` no copia todos los campos
 Cuando el estado remoto es más avanzado, la fusión copia `state`, `node`,
@@ -156,6 +196,13 @@ reintentarse de más; y las dependencias del remoto no se copian.
 **Por qué no se arregla:** no se ha podido medir en este sandbox qué
 semántica quiere el fleet (y `board.rs` tiene su propia migración de esta
 cola: `board.rs:1576`). Cambiarlo a ciegas puede duplicar o perder tareas.
+**Cómo verificarlo (el root):** un test que funda un `pending` local
+(attempts=0) con un `failed` remoto (attempts=2, max=2) y compruebe qué
+`attempts`/`deps` quedan:
+```bash
+cd rust-core && CARGO_TARGET_DIR=/workspace/md-resc/target-test CARGO_INCREMENTAL=0 \
+  cargo test -j 1 --lib task_scheduler::tests_migracion
+```
 
 ### D-3 · `agyshim.rs:219` — el redactor no cubre el formato query-string
 `redactar()` sólo conoce "nombre: valor" (JSON) y "nombre valor". Una ruta
@@ -165,12 +212,37 @@ cual NO vale: el algoritmo busca el final del valor en `,`/`\n`/`}` y en una
 query no hay ninguno ⇒ borraría el resto de la URL (y en un JSON, campos
 legítimos). **Por qué no se arregla:** requiere reescribir el redactor y
 probarlo (aquí no se puede compilar) ⇒ riesgo de filtrar PEOR.
+**Cómo verificarlo (el root):**
+```bash
+cd rust-core && CARGO_TARGET_DIR=/workspace/md-resc/target-test CARGO_INCREMENTAL=0 \
+  cargo test -j 1 --lib agyshim   # y añadir un caso: redactar("/v1?key=sk-cp-X")
+```
+
+### A-22 · `antigravity_endpoint.rs:261,346` — parcheo de binarios en el sitio
+El parche del endpoint y el del gate de la GUI escriben el fichero de la app
+**en el sitio** (`fs::write`) ⇒ un corte a mitad deja el binario de
+Antigravity corrupto (hay respaldo `.bak`, pero hay que restaurarlo a mano).
+**Por qué no se arregla:** esos ficheros viven en `/data/data/...`: un
+`rename` atómico cambiaría el inodo y con él el **contexto SELinux y el
+propietario** ⇒ la app dejaría de poder leerlos. Habría que hacer la
+escritura+rename preservando modo y contexto, y eso necesita root en el
+móvil: no se puede verificar aquí.
+**Cómo verificarlo (con root, en el móvil):**
+```bash
+ls -lZ /data/data/com.google.android.apps.antigravity/files/*.so
+# parchar y volver a listar: debe conservar modo (755) y contexto SELinux
+```
 
 ### E-3 · cobertura de `unwrap()`/`expect()`
 El crate tiene **1.648** `unwrap()/expect()` en **119** ficheros. Se han
 revisado los de las rutas de datos, cola, auto-update y secretos (los
 listados arriba). **El resto NO está revisado**: no se puede afirmar que
 estén bien.
+**Cómo avanzar la cobertura:**
+```bash
+grep -rn "unwrap()\|expect(" rust-core/src/ | grep -v "mod tests"
+```
+y revisar los ficheros que falten de la lista de §4.
 
 ### E-4 · `http_transfer.rs:282` — la `Content-Length` se calcula y no se usa
 La descarga calcula el `Content-Length` que declara el servidor y **no lo
@@ -184,17 +256,25 @@ leídos (descomprimidos) NO son los del `Content-Length`, y con
 contra servidores reales, una comprobación mal planteada daría **falsos
 negativos** (descargas buenas marcadas como malas) en el móvil. Es un
 cambio que necesita red, no sólo lectura.
+**Cómo verificarlo (el root):** `cargo test -j 1 --lib http_transfer` con un
+servidor local que corte la respuesta a mitad y compruebe que la descarga
+se marca como incompleta.
 
 ---
 
 ## 4. Qué se ha revisado y qué no
 
 **Revisado a fondo (leído entero):** `http_transfer.rs`, `drive_native.rs`
-(download/upload), `backup_crypto.rs` (KDF/AAD/nonce/manifiesto),
-`task_scheduler.rs`, `task_sync.rs`, `self_update.rs`, `supervisor.rs`
-(revisado: ya estaba bien, sin hallazgos), `api_key.rs`, `agyshim.rs`,
-`quota_guard.rs`, `backup_plan.rs`, `titanium_backup.rs`, `sqlite_mitm.rs`,
-`util_fs.rs`, `llm_gateway.rs` (parte de la ruta Gemini).
+(download/upload), `drive_client.rs`, `backup_crypto.rs` (KDF/AAD/nonce/
+manifiesto), `backup_inventory.rs` (export/verify/restore), `backup_vault.rs`
+(sellado/apertura/parseo), `task_scheduler.rs`, `task_sync.rs`,
+`self_update.rs`, `supervisor.rs` (revisado: ya estaba bien, sin hallazgos),
+`api_key.rs`, `agyshim.rs`, `quota_guard.rs`, `backup_plan.rs`,
+`providers.rs` (bóveda de proveedores + redacción de secretos),
+`titanium_backup.rs`, `sqlite_mitm.rs`, `util_fs.rs`, `antispam.rs`,
+`llm_gateway.rs` (parte de la ruta Gemini), `coordination.rs` (claim/lease),
+`board.rs` (el lease del tablero v1, como referencia), `job_queue.rs`
+(reclaim de leases, como referencia).
 
 **Revisado por patrón (grep + lectura del contexto):** `swift_container.rs`
 y `swift_sba1*.rs` (**sin hallazgos**: son lectores puros, no escriben
@@ -212,8 +292,8 @@ que auditar en ellos; el equivalente real es el que se indica):
 | `phone_backup*` | no existe → el tool MCP `phone_backup` (`mcp_ext.rs:1008`) delega en `backup_apps.rs` (**no tocado**) |
 | `harness_policy*` | no existe → `tool_policy.rs`, `power_policy.rs`, `accelerator_policy.rs` |
 
-**No revisado:** los ~165 módulos restantes (messaging, mesh, coordination,
-board, webui, cockpit_server, dex_decompile, telecom, profile_analysis,
+**No revisado:** los ~160 módulos restantes (messaging, mesh, webui ( salvo el
+tablón), cockpit_server, dex_decompile, telecom, profile_analysis,
 antigravity_*, re_*, …). Queda para la siguiente ronda.
 
 ---
@@ -237,7 +317,12 @@ antigravity_*, re_*, …). Queda para la siguiente ronda.
      con **modo 0600** (antes 0644) ⇒ si algún lector externo los leía,
      deja de poder. Dentro del crate, el único lector de `task_queue.json`
      es `board.rs:1576` (el mismo proceso) ✓.
-3. `merge --no-ff` de `rama/audit-calidad-2026-11-23` (20 commits).
+3. `merge --no-ff` de `rama/audit-calidad-2026-11-23` (**32 commits de
+   código** + 5 de informe + 2 de bus = 39; base `0ba46cb`). El informe de la
+   tabla completa está en §1; la 2ª ronda (13 commits) son los ficheros
+   `backup_inventory.rs`, `backup_vault.rs`, `drive_client.rs`,
+   `providers.rs`, `antispam.rs`, `agyshim.rs`, `webui.rs`, `coordination.rs`
+   y `quota_guard.rs`.
 
 ## 6. Patrón que queda para el resto de la flota
 
@@ -257,3 +342,28 @@ antigravity_*, re_*, …). Queda para la siguiente ronda.
 6. **Un `expect` en producción sólo vale si el invariante es local y
    evidente** (`llm_gateway.rs:428` lo tiene; `backup_crypto.rs:448` **no**:
    el invariante estaba en otro módulo).
+
+---
+
+## 7. Entrega (para el root)
+
+* **Rama:** `rama/audit-calidad-2026-11-23` · **base:** `0ba46cb`
+  (`rama/fix-ci-2026-11-23`, el HEAD real del trunk) · **sin push**.
+* **39 commits**: 32 de código (38 bugs, 6 commits cubren 2 cada uno) + 5 de
+  informe + 2 de bus.
+* **Merge:** `git merge --no-ff rama/audit-calidad-2026-11-23` desde el trunk.
+* **Conflicto probable:** `docs/COORDINATION.md` (los dos lados lo han
+  tocado). Si aparece, `git checkout --ours docs/COORDINATION.md` y luego
+  `git add docs/COORDINATION.md`: las entradas de la flota valen más que las
+  mías.
+* **Verificación hecha aquí (sin compilar):** rustfmt (parse) sobre los **22
+  ficheros `rust-core/src/` tocados** ⇒ **22/22 parsean**, 0 errores. El gate
+  completo `tools/check-sintaxis.sh` del repo **se intentó** pero **expiró a
+  los 600 s** (la NFS está saturada: hay 5 `rustfmt` de otros agentes
+  corriendo a la vez y el `loadavg` estaba en 65). El root lo puede relanzar
+  sin prisa; la cifra buena de la 1ª ronda fue *293 ficheros · 0 errores*.
+* **Ojo con `cargo`:** hay al menos un `cargo test --release` corriendo ahora
+  mismo en el sandbox (PID 104696) con otro `cargo test --lib` en paralelo:
+  en 3 GB eso es exactamente el patrón que ha matado los `rustc` antes. Por
+  la política de la casa, **el root compila y testea**:
+  `cd rust-core && CARGO_TARGET_DIR=/workspace/md-resc/target-test CARGO_INCREMENTAL=0 cargo test -j 1 --lib`.
