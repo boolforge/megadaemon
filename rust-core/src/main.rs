@@ -723,6 +723,55 @@ fn main() {
             }
         }
 
+        // v18 — EL PLANO DE CONTROL DEL MÓVIL, en la CLI (nativo).
+        //   megadaemon-core movil <estado|comprobar|auto-update|instalar|reparar|recuperar|selftest>
+        //
+        // MEASURED (2026-12-03, móvil): el contrato estaba DOCUMENTADO en
+        // `movil/instalador.rs` ("megadaemon-core movil auto-update [--check]")
+        // pero NUNCA se implementó: el módulo `movil` (instalar, bootstrap,
+        // fix, auto_update, canal) no tenía ningún punto de entrada por línea
+        // de órdenes.  Consecuencia medida en el móvil: el auto-actualizador
+        // NATIVO (el único que funciona, porque el móvil NO tiene `curl` ni
+        // `wget`) sólo se podía lanzar por la API web, que exige el token de
+        // sesión ⇒ desde el móvil no había ninguna forma de actualizarlo.
+        //   Ahora el supervisor puede llamarlo:
+        //       "$MEGADAEMON_BIN" movil auto-update
+        "movil" => {
+            let sub = args.get(2).cloned().unwrap_or_else(|| "estado".to_string());
+            if matches!(sub.as_str(), "ayuda" | "help" | "--help" | "-h") {
+                println!(
+                    "megadaemon-core movil <estado|comprobar|auto-update [--check]|instalar|reparar|recuperar|selftest>"
+                );
+                println!("acciones: {}", megadaemon_core::mantenimiento::ACCIONES.join(", "));
+                std::process::exit(0);
+            }
+            let cuerpo: serde_json::Value = match sub.as_str() {
+                "auto-update" | "auto_update" | "autoupdate" => {
+                    if args.iter().any(|a| a == "--check") {
+                        serde_json::json!({"accion": "comprobar"})
+                    } else {
+                        serde_json::json!({
+                            "accion": "actualizar",
+                            "aplicar": !args.iter().any(|a| a == "--dry-run"),
+                            "reiniciar": !args.iter().any(|a| a == "--no-restart"),
+                        })
+                    }
+                }
+                "comprobar" | "check" => serde_json::json!({"accion": "comprobar"}),
+                "instalar" | "install" => {
+                    serde_json::json!({"accion": "instalar", "modo": "instalar"})
+                }
+                "reparar" | "repair" => serde_json::json!({"accion": "reparar"}),
+                "recuperar" | "recover" => serde_json::json!({"accion": "recuperar"}),
+                "selftest" => serde_json::json!({"accion": "selftest"}),
+                _ => serde_json::json!({"accion": "estado"}),
+            };
+            let out = megadaemon_core::mantenimiento::dispatch(&cuerpo);
+            println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
+            let ok = out.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+            std::process::exit(if ok { 0 } else { 1 });
+        }
+
         // v17 — Telemetría a Drive (nativa, sin curl: el móvil no lo tiene).
         //   megadaemon-core telemetria [estado|publicar|conexion|listo|sonda <url>|artefacto <ruta>]
         "telemetria" => {
