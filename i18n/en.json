@@ -75,5 +75,8 @@
   "ui.locale_current": "Current language",
   "ui.ok": "OK",
   "ui.reason": "Reason",
-  "ui.status": "Status"
+  "ui.status": "Status",
+  "routes.post.api.v2.trabajos": "Hands a job to the agent: {kind, payload, priority, run_now}. The kind must be in the whitelist; the result comes back in the same answer.",
+  "routes.get.api.v2.trabajos": "The job queue: pending and finished jobs, the journal, the digests the agent conserved and its learning notes.",
+  "routes.get.api.v2.trabajo": "One job with its result. Parameter ?id=."
 }

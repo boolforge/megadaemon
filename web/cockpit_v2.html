@@ -403,6 +403,19 @@
         <p class="muted small">The five phases of the self-improvement loop and what it LEARNS from the failures of the bus. MEASURED (2026-12-02): this panel did not exist and the API already published everything it shows.</p>
         <div id="agente-loop"></div>
       </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Jobs, digests and learning</h2>
+          <button class="btn btn--sm btn--ghost" id="agente-trabajos-refresh">Refresh</button>
+        </div>
+        <p class="muted small">The agent reads your conversations and the messages it received, processes them and CONSERVES the digest on the device. The same queue is open by API: <span class="mono small">POST /api/v2/trabajos</span>.</p>
+        <div class="btn-row mt-3">
+          <button class="btn btn--sm btn--primary" id="agente-digest">Digest my conversations</button>
+          <button class="btn btn--sm btn--ghost" id="agente-mejora">Learn from my own failures</button>
+        </div>
+        <div id="agente-trabajos" class="mt-3"></div>
+      </div>
     </section>
 
     <!-- ─────────── 5. DELEGACIÓN ─────────── -->
@@ -3675,6 +3688,75 @@ async function adminSyncStatus() {
 /* ═══════════════════════════════════════════════════════════════════════════
    VISTA 4 · AGENTE
    ═══════════════════════════════════════════════════════════════════════════ */
+/**
+ * La cola de trabajos del agente: digests, notas de aprendizaje y jobs.
+ *
+ * MEDIDO (2026-12-03): el jefe quiere que el agente lea y conserve las
+ * conversaciones y que se coordine con el.  El panel deja VER lo que ha
+ * hecho (digests guardados, notas de aprendizaje, jobs pendientes) y deja
+ * LANZAR las dos tareas principales con un boton.
+ */
+async function loadTrabajos() {
+  const el = $("#agente-trabajos");
+  if (!el) return;
+  let d;
+  try {
+    d = await apiCall("/api/v2/trabajos", () => fetch("/api/v2/trabajos", { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    el.innerHTML = '<div class="empty"><div class="empty__title">The queue did not answer</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    return;
+  }
+  const cola = (d.queue && d.queue.tasks) || [];
+  const digests = (d.digests && d.digests.items) || [];
+  const learn = (d.learning && d.learning.items) || [];
+  const pend = cola.filter(function (t) { return t.state === "pending" || t.state === "running"; });
+  const hechos = cola.filter(function (t) { return t.state === "done" || t.state === "failed"; });
+  const chip = function (txt, cls) { return '<span class="chip ' + (cls || "") + '">' + esc(txt) + "</span>"; };
+  const cab = '<div class="row">' +
+    chip("pending: " + pend.length, pend.length ? "chip--warn" : "chip--ghost") +
+    chip("done: " + hechos.length) +
+    chip("digests: " + digests.length) +
+    chip("learning notes: " + learn.length) +
+    "</div>";
+  const filas = cola.slice(0, 12).map(function (t) {
+    const cls = t.state === "failed" ? "chip--danger" : (t.state === "done" ? "chip--accent" : "chip--warn");
+    return "<tr><td class='mono small'>" + esc(t.kind) + "</td>" +
+      "<td><span class='" + cls + "'>" + esc(t.state) + "</span></td>" +
+      "<td class='small muted'>" + esc(t.error || "") + "</td></tr>";
+  }).join("");
+  const tabla = filas
+    ? '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Kind</th><th>State</th><th>Error</th></tr></thead><tbody>' + filas + "</tbody></table></div>"
+    : "";
+  const dig = digests.length
+    ? '<div class="mt-3"><div class="small muted">Last digests (conserved on the device)</div>' +
+      digests.slice(-5).reverse().map(function (x) {
+        const s = x.summary || {};
+        return '<div class="small">· ' + esc(new Date((x.ts || 0) * 1000).toISOString().slice(0, 16).replace("T", " ")) +
+          " — " + esc(x.kind || "") + ": " + esc(s.conversations || 0) + " conversations, " +
+          esc(s.waiting || 0) + " waiting</div>";
+      }).join("") + "</div>"
+    : "";
+  el.innerHTML = cab + tabla + dig;
+}
+
+/** Le pasa un trabajo al agente (la misma API que usaria el jefe). */
+async function pideTrabajo(kind, etiqueta) {
+  toast("info", etiqueta, "working…");
+  try {
+    const d = await apiCall("/api/v2/trabajos", () => fetch("/api/v2/trabajos", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ kind: kind, run_now: true })
+    }));
+    const res = (d && d.result) || {};
+    const sum = res.summary || (d && d.error) || "";
+    toast(d && d.ok ? "ok" : "warn", etiqueta, String(sum).slice(0, 180));
+    await loadTrabajos();
+  } catch (e) {
+    toast("error", etiqueta, String(e && e.message || e));
+  }
+}
+
 async function loadAgenteLoop() {
   const el = $("#agente-loop");
   if (!el) return;
@@ -3735,6 +3817,7 @@ async function loadAgente() {
   const d = await apiGet("/api/v2/llm", 3000, () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
   state.data.llm = d;
   loadAgenteLoop();
+  loadTrabajos();
 
   const routing = d.routing || {};
   $('#agente-source-chip').textContent = "source: " + (routing.primary || "—");
@@ -6626,6 +6709,9 @@ function bindEvents() {
   $("#chat-enviar").addEventListener("click", function () { chatEnviar(); });
   $("#chat-modelos").addEventListener("click", chatCargarModelos);
   $("#agente-loop-refresh").addEventListener("click", loadAgenteLoop);
+  $("#agente-trabajos-refresh").addEventListener("click", loadTrabajos);
+  $("#agente-digest").addEventListener("click", function () { pideTrabajo("conversations.digest", "Digest"); });
+  $("#agente-mejora").addEventListener("click", function () { pideTrabajo("self.improve", "Learning note"); });
   $("#chat-chips").addEventListener("click", function (e) {
     const b = e.target.closest("[data-chip]");
     if (b) chatEnviar(b.getAttribute("data-chip"));

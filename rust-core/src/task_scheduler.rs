@@ -323,47 +323,72 @@ pub fn run_due(max: usize) -> Vec<Value> {
         };
         let Some(id) = id else { break };
 
-        // Marca en curso.
-        {
-            let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
-            if let Some(t) = q.iter_mut().find(|t| t.id == id) {
-                t.state = State::Running;
-                t.started_at = Some(now());
-                t.attempts += 1;
-            }
-        }
-        persist();
-
-        let payload = get(&id).map(|t| t.payload.clone()).unwrap_or(Value::Null);
+        let outcome = ejecutar_tarea(&id);
         let kind = get(&id).map(|t| t.kind.clone()).unwrap_or_default();
-        let outcome = crate::agent_core::execute(&kind, &payload);
-
         let ok = outcome.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
-        let err = outcome
-            .get("error")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
-        {
-            let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
-            if let Some(t) = q.iter_mut().find(|t| t.id == id) {
-                t.finished_at = Some(now());
-                t.result = Some(outcome.clone());
-                if ok {
-                    t.state = State::Done;
-                } else if t.attempts < t.max_attempts {
-                    t.state = State::Pending; // reintento con backoff lógico
-                    t.error = err.clone();
-                } else {
-                    t.state = State::Failed;
-                    t.error = err.clone();
-                }
-            }
-        }
-        record(&kind, &outcome);
         out.push(json!({ "id": id, "kind": kind, "ok": ok, "result": outcome }));
-        persist();
     }
     out
+}
+
+/// Ejecuta UNA tarea concreta y guarda su resultado.
+///
+/// MEDIDO (2026-12-03): el jefe quiere PODER PASARLE TRABAJOS al agente y
+/// leer el resultado.  `run_due` elige la de mayor prioridad de la cola,
+/// asi que no sirve para "ejecuta ESTA".  Este es el mismo camino que usa
+/// la cola (misma ejecucion, mismo journal, misma persistencia): no hay dos
+/// formas de ejecutar una tarea.
+fn ejecutar_tarea(id: &str) -> Value {
+    // Marca en curso.
+    {
+        let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(t) = q.iter_mut().find(|t| t.id == id) {
+            t.state = State::Running;
+            t.started_at = Some(now());
+            t.attempts += 1;
+        }
+    }
+    persist();
+
+    let payload = get(id).map(|t| t.payload.clone()).unwrap_or(Value::Null);
+    let kind = get(id).map(|t| t.kind.clone()).unwrap_or_default();
+    let outcome = crate::agent_core::execute(&kind, &payload);
+
+    let ok = outcome.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    let err = outcome
+        .get("error")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    {
+        let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(t) = q.iter_mut().find(|t| t.id == id) {
+            t.finished_at = Some(now());
+            t.result = Some(outcome.clone());
+            if ok {
+                t.state = State::Done;
+            } else if t.attempts < t.max_attempts {
+                t.state = State::Pending; // reintento con backoff lógico
+                t.error = err.clone();
+            } else {
+                t.state = State::Failed;
+                t.error = err.clone();
+            }
+        }
+    }
+    record(&kind, &outcome);
+    persist();
+    outcome
+}
+
+/// Ejecuta YA la tarea que se le pide y devuelve su resultado.
+///
+/// `None` si no existe (o si ya la tiene otro nodo).
+pub fn run_task(id: &str) -> Option<Value> {
+    let t = get(id)?;
+    if t.state == State::Running {
+        return None;
+    }
+    Some(ejecutar_tarea(id))
 }
 
 /// Escribe una entrada en el journal.
@@ -719,6 +744,29 @@ pub fn list_json() -> Value {
             "error": t.error, "node": t.node,
         })).collect::<Vec<Value>>(),
     })
+}
+
+/// UNA tarea con su resultado.
+///
+/// MEDIDO (2026-12-03, el jefe): el jefe pasa TRABAJOS al agente y quiere
+/// leer COMO HAN IDO.  `list_json()` no lleva el resultado (para no
+/// arrastrarlo en cada listado), asi que esta es la vista de UNA tarea.
+pub fn task_json(id: &str) -> Option<Value> {
+    let t = get(id)?;
+    Some(json!({
+        "id": t.id,
+        "kind": t.kind,
+        "priority": t.priority,
+        "state": t.state.as_str(),
+        "attempts": t.attempts,
+        "payload": t.payload,
+        "created_at": t.created_at,
+        "started_at": t.started_at,
+        "finished_at": t.finished_at,
+        "error": t.error,
+        "result": t.result,
+        "node": t.node,
+    }))
 }
 
 /// Journal completo (auditoría de lo ejecutado).

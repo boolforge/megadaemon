@@ -84,6 +84,11 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/re"),
         ("GET", "/api/v2/agentic"),
         ("POST", "/api/v2/secretos"),
+        // La cola de trabajos del jefe (le pasa un trabajo, lee el
+        // resultado).
+        ("POST", "/api/v2/trabajos"),
+        ("GET", "/api/v2/trabajos"),
+        ("GET", "/api/v2/trabajo"),
         ("GET", "/api/v2/share"),
         ("GET", "/api/v2/share/get"),
         ("POST", "/api/v2/share/put"),
@@ -188,6 +193,9 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/re", t("routes.get.api.v2.re")),
         ("GET", "/api/v2/agentic", t("routes.get.api.v2.agentic")),
         ("POST", "/api/v2/secretos", t("routes.post.api.v2.secretos")),
+        ("POST", "/api/v2/trabajos", t("routes.post.api.v2.trabajos")),
+        ("GET", "/api/v2/trabajos", t("routes.get.api.v2.trabajos")),
+        ("GET", "/api/v2/trabajo", t("routes.get.api.v2.trabajo")),
         ("GET", "/api/v2/share", t("routes.get.api.v2.share")),
         ("GET", "/api/v2/share/get", t("routes.get.api.v2.share.get")),
         ("POST", "/api/v2/share/put", t("routes.post.api.v2.share.put")),
@@ -253,6 +261,124 @@ pub fn secretos_desde_drive() -> Value {
     match crate::secretos::aplicar_desde_drive(&sd) {
         Ok(v) => v,
         Err(e) => json!({ "ok": false, "error": e, "source": "drive" }),
+    }
+}
+
+
+/// LA COLA DE TRABAJOS DEL JEFE (MEDIDO 2026-12-03).
+///
+/// "El agente acepta trabajos por API": el jefe (o cualquier cliente con
+/// la API key) le pasa un TRABAJO -un `kind` de la lista blanca y su
+/// payload- y el agente lo ejecuta y devuelve el resultado.
+///
+/// Reglas:
+///   * el `kind` tiene que estar en la lista blanca (`agent_core`): nunca
+///     se ejecuta shell libre;
+///   * `run_now` (por defecto true) lo ejecuta YA y devuelve el
+///     resultado; con `false` lo deja en la cola;
+///   * el resultado se puede leer despues en `GET /api/v2/trabajo?id=`.
+pub fn trabajo_nuevo(body: &Value) -> Value {
+    let kind = body
+        .get("kind")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if kind.is_empty() {
+        return json!({
+            "ok": false,
+            "error": "missing_kind",
+            "hint": "send {\"kind\": \"...\", \"payload\": {...}}",
+            "kinds": crate::agent_core::is_known_kind_list(),
+        });
+    }
+    if !crate::agent_core::is_known_kind(&kind) {
+        return json!({
+            "ok": false,
+            "error": "unknown_kind",
+            "kind": kind,
+            "hint": "that kind is not in the whitelist: the agent never runs free shell",
+            "kinds": crate::agent_core::is_known_kind_list(),
+        });
+    }
+    let payload = body
+        .get("payload")
+        .cloned()
+        .filter(|v| v.is_object())
+        .unwrap_or_else(|| json!({}));
+    let priority = body
+        .get("priority")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(7)
+        .clamp(0, 9) as u8;
+    let run_now = body
+        .get("run_now")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    // Un trabajo de codigo es PESADO (multi-turno con tools); el resto es
+    // ligero.  La politica de energia lo respeta igual (el planificador
+    // no lanza trabajos pesados sin cargador).
+    let res = crate::task_scheduler::Resources {
+        cpu: if kind == "code.task" { 2 } else { 1 },
+        net: matches!(
+            kind.as_str(),
+            "code.task" | "sync.web" | "updates.plan" | "web.scrape" | "messaging.ingest"
+        ),
+        heavy: kind == "code.task" || kind == "messaging.ingest",
+    };
+    let id = crate::task_scheduler::submit(&kind, payload, priority, vec![], res);
+    let mut out = json!({
+        "ok": true,
+        "id": id,
+        "kind": kind,
+        "priority": priority,
+        "run_now": run_now,
+    });
+    if run_now {
+        match crate::task_scheduler::run_task(&id) {
+            Some(resultado) => {
+                let ok = resultado.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                out["ok"] = json!(ok);
+                out["result"] = resultado;
+                out["state"] = json!(crate::task_scheduler::task_json(&id)
+                    .and_then(|t| t["state"].as_str().map(|s| s.to_string()))
+                    .unwrap_or_else(|| "unknown".to_string()));
+            }
+            None => {
+                out["ok"] = json!(false);
+                out["error"] = json!("the job could not be executed (it is already running)");
+                out["state"] = json!("running");
+            }
+        }
+    } else {
+        out["state"] = json!("pending");
+    }
+    out
+}
+
+/// La cola de trabajos: lo pendiente, lo hecho, el journal y lo que el
+/// agente ha aprendido.
+pub fn trabajos_list() -> Value {
+    json!({
+        "ok": true,
+        "queue": crate::task_scheduler::list_json(),
+        "journal": crate::task_scheduler::journal_json(50),
+        "digests": crate::agent_digest::indice(),
+        "learning": crate::agent_mejora::indice(),
+        "kinds": crate::agent_core::is_known_kind_list(),
+    })
+}
+
+/// UNA tarea con su resultado (`?id=`).
+pub fn trabajo(id: &str) -> Value {
+    match crate::task_scheduler::task_json(id) {
+        Some(t) => json!({ "ok": true, "task": t }),
+        None => json!({
+            "ok": false,
+            "error": "unknown_job",
+            "id": id,
+            "hint": "the job does not exist (or the queue was restored without it)",
+        }),
     }
 }
 
@@ -5551,6 +5677,14 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
         // Los secretos del agente (providers) viven en Google Drive y el
         // daemon los instala en su vault 0600.
         ("POST", "/api/v2/secretos") => secretos_desde_drive(),
+        // La cola de trabajos del jefe: le pasa un trabajo y lee como ha
+        // ido.
+        ("POST", "/api/v2/trabajos") => trabajo_nuevo(&b),
+        ("GET", "/api/v2/trabajos") => trabajos_list(),
+        ("GET", "/api/v2/trabajo") => {
+            let id = query_get(query, "id").unwrap_or_default();
+            trabajo(&id)
+        }
             ("GET", "/api/v2/share") => shared_files(),
             ("GET", "/api/v2/routes") => routes_doc(),
             ("GET", "/api/v2/i18n") => {

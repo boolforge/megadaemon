@@ -392,6 +392,8 @@ pub fn is_known_kind(kind: &str) -> bool {
         "messaging.inventory",
         "conversations.digest",
         "messaging.digest",
+        "code.task",
+        "self.improve",
         "alerts.check",
         "alerts.list",
         "device.overview",
@@ -606,6 +608,88 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
                     "{} messages read, {} waiting for a reply (saved: {})",
                     r["summary"]["messages"], r["summary"]["waiting"],
                     r["saved"]["path"].as_str().unwrap_or("no")
+                ),
+                "detail": r
+            })
+        }
+        "code.task" => {
+            // MEDIDO (2026-12-03, el jefe): "hace tareas agenticas de
+            // codigo".  El motor de codigo es el de verdad
+            // (`agent_coding`): multi-turno, con tools de verdad
+            // (view_file, replace_file_content, write_to_file, ...) y su
+            // propio session_id.
+            let goal = payload
+                .get("goal")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if goal.is_empty() {
+                return json!({ "ok": false, "error": "missing_goal" });
+            }
+            let root = payload
+                .get("workspace")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim();
+            let workspace = if root.is_empty() {
+                std::path::PathBuf::from(crate::cockpit_server::state_dir())
+                    .join("workspace")
+            } else {
+                std::path::PathBuf::from(root)
+            };
+            let model = payload
+                .get("model")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let cfg = crate::agent_coding::CodingAgentConfig {
+                workspace_root: workspace.clone(),
+                max_turns: payload
+                    .get("max_turns")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(8)
+                    .clamp(1, 20) as usize,
+                max_context_chars: 96_000,
+                model: if model.is_empty() { None } else { Some(model.clone()) },
+                session_id: None,
+                allow_outside_workspace: false,
+            };
+            let report = crate::agent_coding::run_coding_session_live(&goal, &cfg);
+            json!({
+                "ok": report.completed && report.error.is_none(),
+                "summary": format!(
+                    "coding session {}: {} turn(s), {} file(s) changed",
+                    report.session_id,
+                    report.turns_taken,
+                    report.files_modified.len()
+                ),
+                "detail": {
+                    "session_id": report.session_id,
+                    "session_path": report.session_path,
+                    "completed": report.completed,
+                    "final_answer": crate::voice_runtime::redact(&report.final_answer),
+                    "turns_taken": report.turns_taken,
+                    "tools_used": report.tools_used,
+                    "files_modified": report.files_modified,
+                    "model_id": report.model_id,
+                    "fallback_used": report.fallback_used,
+                    "error": report.error,
+                }
+            })
+        }
+        "self.improve" => {
+            // MEDIDO (2026-12-03, el jefe): "auto-mejora".  El agente lee
+            // su propio rastro (journal + cola), aprende que falla y
+            // CONSERVA la nota con una propuesta por problema.
+            let r = crate::agent_mejora::aprender();
+            json!({
+                "ok": true,
+                "summary": format!(
+                    "{} execution(s) read, {} failed, {} proposal(s)",
+                    r["learned"]["executions"], r["learned"]["failed"],
+                    r["proposals"].as_array().map(|a| a.len()).unwrap_or(0)
                 ),
                 "detail": r
             })
@@ -858,6 +942,8 @@ pub fn is_known_kind_list() -> Vec<&'static str> {
         "messaging.inventory",
         "conversations.digest",
         "messaging.digest",
+        "code.task",
+        "self.improve",
         "alerts.check",
         "alerts.list",
         "device.overview",

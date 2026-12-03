@@ -83,7 +83,7 @@ fn recortar(s: &str, max: usize) -> String {
 }
 
 /// Fecha legible (UTC) para el digest.
-fn fecha(epoch: i64) -> String {
+pub fn fecha(epoch: i64) -> String {
     if epoch <= 0 {
         return "unknown".to_string();
     }

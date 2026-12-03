@@ -33,6 +33,7 @@ pub mod agent_adapters;
 pub mod agent_coding;
 pub mod agent_core;
 pub mod agent_digest;
+pub mod agent_mejora;
 pub mod agent_loop;
 pub mod agent_motor;
 pub mod agent_voice;
