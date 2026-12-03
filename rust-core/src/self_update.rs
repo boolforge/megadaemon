@@ -264,11 +264,41 @@ pub fn parsear_sha256(texto: &str) -> Option<String> {
         .filter(|s| s.len() == 64)
 }
 
+/// Presupuesto global de las peticiones **pequeñas** (manifiesto y
+/// `.sha256`): son unos pocos KB y no deben dejar el móvil esperando.
+pub const TIMEOUT_TEXTO_S: u64 = 60;
+
+/// Presupuesto global de la descarga del **binario** (38 MB).
+///
+/// MEASURED (2026-12-03, móvil): el móvil se quedó en `77303fc` mientras la
+/// release `494976f` ya estaba publicada (y con la key de OpenRouter sin
+/// instalar).  El actualizador nativo NO usa `curl` (el móvil no lo tiene):
+/// usa `ureq`, y su `timeout_global` es "de DNS a fin del cuerpo" ⇒ con 60 s
+/// el binario de 38 MB **nunca cabía** en la red del móvil (la telemetría del
+/// propio móvil enseña timeouts de DNS) ⇒ `aplicar()` fallaba siempre y el
+/// móvil se quedaba en la versión old para siempre, sin error visible.
+/// El texto pequeño sigue con 60 s: son unos pocos KB.
+pub const TIMEOUT_BINARIO_S: u64 = 600;
+
 /// Cliente HTTP con timeouts cortos (un móvil no debe quedarse esperando).
 fn agente() -> ureq::Agent {
     ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(60)))
+        .timeout_global(Some(Duration::from_secs(TIMEOUT_TEXTO_S)))
         .timeout_connect(Some(Duration::from_secs(10)))
+        .build()
+        .new_agent()
+}
+
+/// Cliente HTTP para la descarga **grande** (el binario del daemon).
+///
+/// Presupuesto global largo (el binario son 38 MB) y un presupuesto de
+/// lectura por operación: con la red del móvil, una lectura se corta si el
+/// servidor tarda más de 60 s en enviar el siguiente trozo.
+fn agente_binario() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(TIMEOUT_BINARIO_S)))
+        .timeout_connect(Some(Duration::from_secs(30)))
+        .timeout_per_read(Some(Duration::from_secs(60)))
         .build()
         .new_agent()
 }
@@ -286,7 +316,7 @@ pub fn descargar_texto(url: &str) -> Result<String, String> {
 
 /// Descarga un binario a memoria.
 pub fn descargar_bytes(url: &str) -> Result<Vec<u8>, String> {
-    let r = agente()
+    let r = agente_binario()
         .get(url)
         .call()
         .map_err(|e| format!("GET {url}: {e}"))?;
@@ -1201,6 +1231,22 @@ mod tests {
 
     /// La autocomprobación del propio binario tiene que pasar en este
     /// entorno (state dir, configuración, SHA-256).
+    /// MEASURED (2026-12-03, movil): el binario (38 MB) se descarga con un
+    /// presupuesto MUCHO mayor que el del texto pequeno.  Si alguien vuelve
+    /// a un unico presupuesto de 60 s, el movil deja de actualizarse (y no
+    /// da ningun error visible): este test lo deja a las claras.
+    #[test]
+    fn el_binario_usa_un_presupuesto_mas_largo_que_el_texto() {
+        assert!(
+            TIMEOUT_BINARIO_S >= 300,
+            "el binario (38 MB) necesita un presupuesto >= 300 s"
+        );
+        assert!(
+            TIMEOUT_TEXTO_S < TIMEOUT_BINARIO_S,
+            "el texto pequeno y el binario no pueden compartir presupuesto"
+        );
+    }
+
     #[test]
     fn la_autocomprobacion_pasa() {
         let m = autocomprobacion().expect("la autocomprobacion debe pasar");
