@@ -1779,6 +1779,115 @@ pub fn estado_desde_motor(engine: &DelegateEngine) -> Value {
     })
 }
 
+/// Las capacidades que pide un tipo de trabajo (para el plan).
+pub fn capacidades_del_trabajo(kind: &str) -> Vec<String> {
+    let k = kind.trim().to_lowercase();
+    if k.contains("code") || k.contains("improve") || k.contains("review") || k.contains("fix")
+    {
+        vec!["code".to_string(), "writing".to_string()]
+    } else if k.contains("digest") || k.contains("summary") {
+        vec!["summary".to_string()]
+    } else if k.contains("research") || k.contains("search") || k.contains("scrape") {
+        vec!["research".to_string()]
+    } else {
+        vec!["writing".to_string(), "summary".to_string()]
+    }
+}
+
+/// Encola un trabajo REAL en el motor de delegación.
+///
+/// MEDIDO (2026-12-03): el plan de distribución salía SIEMPRE vacío porque
+/// la cola del motor no recibía los trabajos reales (los que entran por
+/// `POST /api/v2/trabajos`).  Ahora cada trabajo se encola también en el
+/// motor => el plan dice a qué cuenta iría cada uno, según cuota, coste y
+/// tipo de tarea.
+pub fn encolar_trabajo(id: &str, kind: &str, payload: &Value) {
+    let Some(estado) = cargar_estado() else {
+        return;
+    };
+    let mut engine = motor_desde_estado(&estado);
+    let prompt = payload
+        .get("prompt")
+        .and_then(|v| v.as_str())
+        .or_else(|| payload.get("texto").and_then(|v| v.as_str()))
+        .or_else(|| payload.get("descripcion").and_then(|v| v.as_str()))
+        .unwrap_or(kind)
+        .to_string();
+    let tarea = DelegationTask {
+        id: format!("job-{id}"),
+        prompt: prompt.chars().take(4000).collect(),
+        kind: kind.to_string(),
+        required_capabilities: capacidades_del_trabajo(kind),
+        max_tokens: 1024,
+        deadline: None,
+        status: "queued".to_string(),
+        attempts: Vec::new(),
+        assigned_account: None,
+    };
+    engine.submit(tarea);
+    guardar_estado(&engine);
+}
+
+/// Cierra un trabajo en el motor de delegación (ok o fallo).
+///
+/// Es lo que hace que el plan y el aprendizaje reflejen lo que DE VERDAD
+/// se hizo (no sólo lo que se planificó).
+pub fn cerrar_trabajo(id: &str, kind: &str, ok: bool, error: Option<&str>) {
+    let Some(estado) = cargar_estado() else {
+        return;
+    };
+    let mut engine = motor_desde_estado(&estado);
+    let tid = format!("job-{id}");
+    let cuenta = engine
+        .task(&tid)
+        .and_then(|t| t.assigned_account.clone())
+        .or_else(|| {
+            // Sin cuenta asignada: la que el plan eligió ahora mismo.
+            let t = DelegationTask {
+                id: tid.clone(),
+                prompt: String::new(),
+                kind: kind.to_string(),
+                required_capabilities: capacidades_del_trabajo(kind),
+                max_tokens: 1024,
+                deadline: None,
+                status: "queued".to_string(),
+                attempts: Vec::new(),
+                assigned_account: None,
+            };
+            engine.pick_account(&t).ok()
+        })
+        .unwrap_or_default();
+    let modelo = engine
+        .account(&cuenta)
+        .map(|a| a.model.clone())
+        .unwrap_or_default();
+    let intento = Attempt {
+        account: cuenta,
+        model: modelo,
+        started_at: crate::util_text::now_iso(),
+        finished_at: Some(crate::util_text::now_iso()),
+        ok,
+        input_tokens: 0,
+        output_tokens: 0,
+        error: error.map(|e| e.to_string()),
+        quality_score: None,
+    };
+    engine.record_attempt(&tid, intento);
+    guardar_estado(&engine);
+}
+
+/// Carga el estado del motor (si existe).
+pub fn cargar_estado() -> Option<Value> {
+    let txt = std::fs::read_to_string(ruta_estado()).ok()?;
+    serde_json::from_str::<Value>(&txt).ok()
+}
+
+/// Guarda el estado del motor.
+pub fn guardar_estado(engine: &DelegateEngine) {
+    let nuevo = estado_desde_motor(engine);
+    let cuerpo = serde_json::to_string_pretty(&nuevo).unwrap_or_default();
+    let _ = crate::util_fs::write_atomic(&ruta_estado(), cuerpo.as_bytes(), 0o600);
+}
 /// Registra un intento REAL (una llamada a un proveedor) en el motor.
 ///
 /// MEDIDO (2026-12-03): el motor no recibía NINGÚN intento real => no
@@ -4325,6 +4434,66 @@ mod tests {
             paso.account, "viva",
             "una cuenta con la cuota a 0 no recibe tareas: {paso:?}"
         );
+    }
+
+
+    /// El plan de distribución se crea con los trabajos REALES (los que
+    /// entran por la API de trabajos).
+    ///
+    /// MEDIDO (2026-12-03): el plan salía SIEMPRE vacío porque la cola del
+    /// motor no recibía los trabajos reales.
+    #[test]
+    fn el_plan_incluye_los_trabajos_reales() {
+        let ruta = ruta_estado();
+        let _ = std::fs::remove_file(&ruta);
+        let motor = DelegateEngine::new(vec![
+            acc(
+                "kimi-free",
+                "free",
+                "kimi-k3",
+                &["research", "writing", "summary", "code"],
+                Some(50),
+                0,
+            ),
+            acc(
+                "pago",
+                "paid",
+                "gpt-4o-mini",
+                &["research", "writing", "summary", "code"],
+                Some(50),
+                10,
+            ),
+        ]);
+        guardar_estado(&motor);
+
+        // Un trabajo real de codigo.
+        encolar_trabajo(
+            "t-1",
+            "code.task",
+            &json!({"prompt": "arregla el test que falla"}),
+        );
+
+        let estado = cargar_estado().expect("el estado del motor");
+        let motor = motor_desde_estado(&estado);
+        let plan = motor.plan();
+        assert_eq!(plan.len(), 1, "el plan tiene el trabajo: {plan:?}");
+        assert_eq!(plan[0].task_id, "job-t-1");
+        assert_eq!(
+            plan[0].account, "kimi-free",
+            "el plan elige la cuenta gratuita: {plan:?}"
+        );
+        assert!(plan[0].reason.contains("gratuita"), "razon legible: {plan:?}");
+
+        // Y al cerrarlo, el motor aprende.
+        cerrar_trabajo("t-1", "code.task", true, None);
+        let estado = cargar_estado().expect("el estado del motor");
+        let motor = motor_desde_estado(&estado);
+        assert!(
+            motor.score("kimi-free") > QUALITY_PRIOR,
+            "un acierto sube la calidad: {}",
+            motor.score("kimi-free")
+        );
+        let _ = std::fs::remove_file(&ruta);
     }
 
 }

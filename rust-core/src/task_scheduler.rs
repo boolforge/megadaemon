@@ -166,7 +166,7 @@ pub fn submit(
         id: new_id(kind),
         kind: kind.to_string(),
         priority: priority.min(255),
-        payload,
+        payload: payload.clone(),
         state: State::Pending,
         attempts: 0,
         max_attempts: 2,
@@ -185,6 +185,9 @@ pub fn submit(
     let id = t.id.clone();
     queue().lock().unwrap_or_else(|p| p.into_inner()).push(t);
     persist();
+    // El plan de distribución del motor de delegación tiene que ver los
+    // trabajos REALES: sin esto el plan sale siempre vacío.
+    crate::delegate::encolar_trabajo(&id, kind, &payload);
     id
 }
 
@@ -377,6 +380,8 @@ fn ejecutar_tarea(id: &str) -> Value {
     }
     record(&kind, &outcome);
     persist();
+    // El motor de delegación cierra el trabajo (y con él aprende).
+    crate::delegate::cerrar_trabajo(id, &kind, ok, err.as_deref());
     outcome
 }
 
