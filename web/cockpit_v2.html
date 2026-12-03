@@ -1646,7 +1646,7 @@ async function logsDescargar() {
   try {
     // MEASURED (2026-12-02): the path is a LITERAL here on purpose: the
     // inventory of the API and the test that every v2 route is consumed by
-    // the UI read the literal fetch("/api/v2/...").  With a variable the
+    // the UI read the literal fetch path. With a variable the
     // route looked like nobody used it (and the inventory said so).
     const res = await fetch("/api/v2/logs/descargar?fuente=" + encodeURIComponent(fuente),
       { cache: "no-store", headers: authHeaders() });
