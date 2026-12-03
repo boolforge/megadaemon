@@ -17,6 +17,15 @@
 | I-7 | El enrutado es **determinista** (misma entrada ⇒ misma salida) | Desempate final por `id`; test `el_enrutado_es_deterministico_y_puro` |
 | I-8 | El ahorro se mide, no se estima | Doble contador: `cost_usd` (real) y `shadow_cost_usd` (lo que habría costado con la tarifa de lista). Test `el_coste_real_es_cero_en_cuentas_gratuitas_y_el_sombra_no` |
 
+> **2026-12-03 — la tabla de precios se fusionó en UNA sola.**  `PRICING_TABLE`,
+> `PRICING_SOURCES` y `PRICING_OVERRIDES` se eliminaron del módulo: la **única**
+> lista de precios del repo es ahora `price_table::FLEET_PRICES` (60 modelos),
+> que lleva por fila el **proveedor**, la **URL oficial** y la **fecha de
+> captura**.  Los seis modelos en conflicto entre las dos tablas viejas se
+> resuelven con el valor **mayor** (una estimación de presupuesto nunca puede
+> ser optimista) y la nota de la fila lo dice.  Detalle y tabla completa:
+> [`F3_PRECIOS.md`](F3_PRECIOS.md).
+
 ## 2. Qué se ha añadido en esta revisión
 
 ### 2.1 Procedencia de los precios (lo que faltaba del requisito)
@@ -126,7 +135,7 @@ también los 25 internos).
 - **P1.8** (migrar las tareas de las cuentas de IA al demonio): el cargador de
   inventario es la primera pieza; falta el planificador que baje las tareas de
   las apps al tablero.
-- **§8 decisión 5 del plan maestro** ("presupuesto de tokens: el enrutado debe
+- **`8 decisión 5 del plan maestro** ("presupuesto de tokens: el enrutado debe
   medirse, coste real, no estimado a ojo"): resuelto por el doble contador
   `cost_usd` / `shadow_cost_usd` y por `pricing_stale` (lo que no se puede
   medir se declara rancio, no se estima).

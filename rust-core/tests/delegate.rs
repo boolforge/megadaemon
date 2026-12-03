@@ -11,6 +11,7 @@
 //! procedencia de precios).
 
 use megadaemon_core::delegate;
+use megadaemon_core::price_table;
 
 use megadaemon_core::delegate::{
     price_provenance, pricing_ledger, pricing_report, pricing_stale, DelegateEngine,
@@ -118,24 +119,24 @@ fn una_cuenta_quemada_no_recibe_tareas() {
 /// Requisito P1.3 nº2: precios reales por modelo, con fecha y fuente.
 #[test]
 fn cada_precio_documenta_su_fuente_y_su_fecha() {
-    for (modelo, entrada, salida, proveedor) in delegate::PRICING_TABLE {
-        let p = price_provenance(modelo).unwrap_or_else(|| panic!("{} sin procedencia", modelo));
+    for row in price_table::FLEET_PRICES {
+        let p = price_provenance(row.model).unwrap_or_else(|| panic!("{} sin procedencia", row.model));
         assert!(
             p.source.starts_with("https://"),
             "{}: la fuente debe ser la URL oficial: {}",
-            modelo,
+            row.model,
             p.source
         );
-        assert!(!p.verified_on.is_empty(), "{}: falta la fecha", modelo);
-        assert_eq!(p.provider, *proveedor);
-        assert_eq!(p.input_usd_per_mtok, *entrada);
-        assert_eq!(p.output_usd_per_mtok, *salida);
+        assert!(!p.verified_on.is_empty(), "{}: falta la fecha", row.model);
+        assert_eq!(p.provider, row.provider);
+        assert_eq!(p.input_usd_per_mtok, row.usd_per_1m_input);
+        assert_eq!(p.output_usd_per_mtok, row.usd_per_1m_output);
     }
     // El libro tiene una entrada por modelo.
-    assert_eq!(pricing_ledger().len(), delegate::PRICING_TABLE.len());
+    assert_eq!(pricing_ledger().len(), price_table::FLEET_PRICES.len());
     // El informe JSON lleva la fuente, la fecha y los rancios.
     let r = pricing_report(30);
-    assert!(r["ledger"].as_array().unwrap().len() == delegate::PRICING_TABLE.len());
+    assert!(r["ledger"].as_array().unwrap().len() == price_table::FLEET_PRICES.len());
     assert!(r["ledger"][0]["source"]
         .as_str()
         .unwrap()
@@ -195,8 +196,8 @@ fn el_coste_real_es_cero_en_cuentas_gratuitas_y_el_sombra_no() {
 #[test]
 fn los_precios_rancios_son_detectables() {
     let ledger = pricing_ledger();
-    // "Hoy" = 2026-11-19 (día epoch 20_776): lo verificado hoy no está rancio.
-    let hoy = 20_776u64;
+    // "Hoy" = 2026-11-20 (día epoch 20_777): lo verificado hoy no está rancio.
+    let hoy = 20_777u64;
     let hoy_rancios = pricing_stale(0, hoy);
     assert!(
         hoy_rancios

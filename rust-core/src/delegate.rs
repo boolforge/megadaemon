@@ -43,7 +43,7 @@
 //!
 //! Los precios de la tabla están verificados con `web_search` el **2026-11-19**
 //! contra las páginas oficiales de cada proveedor (ver el bloque de fuentes
-//! sobre `PRICING_TABLE`).  Los modelos gratuitos (tier free del proveedor,
+//! sobre la tabla canónica de precios).  Los modelos gratuitos (tier free del proveedor,
 //! modelos locales o marcados `:free`) cuestan 0.
 
 use serde::{Deserialize, Serialize};
@@ -292,197 +292,21 @@ struct AccountLearning {
 /// * MiniMax — https://platform.minimax.io/docs/pricing/overview
 /// * DeepSeek — https://api-docs.deepseek.com/quick_start/pricing
 ///
-/// Formato: `(prefijo de modelo normalizado, $/MTok entrada, $/MTok salida,
-/// fuente)`.  El prefijo más largo que case gana (`gpt-5.5` antes que `gpt-5`).
+
+/// Fecha de la última captura de la tabla canónica de precios.
 ///
-/// NOTAS DE LA TABLA:
-/// * **DeepSeek** se guarda a tarifa **pico** (la Conservative): fuera de
-///   pico son la mitad ($0.15/$0.60 el Flash, $0.66/$1.98 el Pro).  Los
-///   alias `deepseek-chat`/`deepseek-reasoner` se retiraron el 2026-07-24;
-///   se mantienen en la tabla al precio del Flash actual (`deepseek-flash`).
-/// * **MiniMax-M3** es $0.30/$1.20 hasta 512k de entrada y $0.60/$2.40 por
-///   encima (contexto largo); aquí se usa la tarifa corta, la habitual.
-/// * **Gemini** tiene tier free (0 USD) en casi todos los modelos: el
-///   consumo gratis depende de la *cuenta*, no del modelo, así que aquí se
-///   guarda el precio del tier de pago y el motor lo pone a 0 cuando la
-///   cuenta es gratuita.
-/// * `gpt-5.6-sol` tiene precio promocional ($4/$20) hasta 2026-11-30.
-pub const PRICING_TABLE: &[(&str, f64, f64, &str)] = &[
-    // ---- Anthropic (docs.anthropic.com, tarifa 2026-10-22) ----
-    ("claude-opus-5.5", 4.00, 20.00, "anthropic"),
-    ("claude-sonnet-5.5", 2.00, 10.00, "anthropic"),
-    ("claude-haiku-5.5", 0.10, 0.50, "anthropic"),
-    ("claude-fable-5.2", 8.00, 40.00, "anthropic"),
-    ("claude-fable-5.1", 10.00, 50.00, "anthropic"),
-    ("claude-mythos-5.2", 8.00, 40.00, "anthropic"),
-    ("claude-opus-5", 5.00, 25.00, "anthropic"),
-    ("claude-opus-4.8", 5.00, 25.00, "anthropic"),
-    ("claude-opus-4.5", 5.00, 25.00, "anthropic"),
-    ("claude-opus-4.1", 15.00, 75.00, "anthropic"),
-    ("claude-sonnet-5", 2.00, 10.00, "anthropic"),
-    ("claude-sonnet-4.6", 3.00, 15.00, "anthropic"),
-    ("claude-sonnet-4.5", 3.00, 15.00, "anthropic"),
-    ("claude-sonnet-4", 3.00, 15.00, "anthropic"),
-    ("claude-haiku-4.5", 1.00, 5.00, "anthropic"),
-    // ---- OpenAI (developers.openai.com) ----
-    ("gpt-6.2-astra", 8.00, 40.00, "openai"),
-    ("gpt-6.2-sol", 2.00, 10.00, "openai"),
-    ("gpt-6-astra", 10.00, 50.00, "openai"),
-    ("gpt-6.1-sol", 2.00, 10.00, "openai"),
-    ("gpt-6-luna", 0.10, 0.50, "openai"),
-    ("gpt-5.6-sol", 4.00, 20.00, "openai"),
-    ("gpt-5.5", 5.00, 30.00, "openai"),
-    ("gpt-5.4", 1.25, 7.50, "openai"),
-    ("gpt-5.1", 2.50, 20.00, "openai"),
-    ("gpt-5", 1.25, 10.00, "openai"),
-    ("gpt-5-mini", 0.25, 2.00, "openai"),
-    ("gpt-5-nano", 0.05, 0.40, "openai"),
-    ("gpt-4.1", 2.00, 8.00, "openai"),
-    ("gpt-4o", 2.50, 10.00, "openai"),
-    ("gpt-4o-mini", 0.15, 0.60, "openai"),
-    ("codex-mini-latest", 1.50, 6.00, "openai"),
-    // ---- Google Gemini (ai.google.dev) — tier de pago; el free es 0 ----
-    // Re-verificado el 2026-11-19 contra la página oficial de precios: los
-    // valores anteriores (1.50/9.00, 0.30/2.50, 0.10/0.40) estaban
-    // desfasados.  Ahora: 3.1 Pro = $2/$12 (≤200k) y $4/$18 (>200k),
-    // 3 Flash = $0.50/$3, 3.1 Flash-Lite = $0.25/$1.50, 3.8 Flash =
-    // $0.75/$3.75 hasta 2026-12-31 (luego $1.50/$7.50).
-    ("gemini-3-pro", 2.00, 12.00, "google"),
-    ("gemini-3-flash", 0.50, 3.00, "google"),
-    ("gemini-3-flash-lite", 0.25, 1.50, "google"),
-    ("gemini-3.1-pro-preview", 2.00, 12.00, "google"),
-    ("gemini-3.8-flash", 0.75, 3.75, "google"),
-    ("gemini-flash", 0.50, 3.00, "google"),
-    ("gemini-flash-lite", 0.25, 1.50, "google"),
-    // ---- Moonshot Kimi (platform.kimi.ai) ----
-    ("kimi-k3.1-pro", 2.00, 10.00, "moonshot"),
-    ("kimi-k3", 3.00, 15.00, "moonshot"),
-    ("kimi-k2.7-code", 0.95, 4.00, "moonshot"),
-    ("kimi-k2.6", 0.95, 4.00, "moonshot"),
-    ("kimi-k2.5", 0.60, 3.00, "moonshot"),
-    // ---- MiniMax (platform.minimax.io) ----
-    ("minimax-m3.1-flash", 0.15, 0.60, "minimax"),
-    ("minimax-m3", 0.30, 1.20, "minimax"),
-    // ---- DeepSeek (api-docs.deepseek.com) — tarifa pico, conservadora ----
-    ("deepseek-v4-pro", 1.32, 3.96, "deepseek"),
-    ("deepseek-flash", 0.30, 1.20, "deepseek"),
-    ("deepseek-chat", 0.30, 1.20, "deepseek"),
-    ("deepseek-reasoner", 0.30, 1.20, "deepseek"),
-];
+/// La tabla vive en [`crate::price_table::FLEET_PRICES`]: es la **única**
+/// lista de precios del repo.  Este módulo tenía antes su propia copia
+/// (`PRICING_TABLE`) más `PRICING_SOURCES` y `PRICING_OVERRIDES`, y las dos
+/// copias discrepaban en seis modelos: el motor de delegación y el libro de
+/// gasto podían precio el mismo modelo de forma distinta.
+pub const PRICING_VERIFIED_ON: &str = crate::price_table::CAPTURED_AT;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Procedencia de los precios: fuente oficial + fecha de verificación
-// ─────────────────────────────────────────────────────────────────────────────
-//
-// Un precio sin fuente no es un dato: es una suposición.  Por eso cada
-// modelo de la tabla hereda de su proveedor (a) la **URL oficial** donde se
-// leyó el precio y (b) la **fecha** en que se leyó.  Con eso el motor puede
-// avisar de los precios rancios (`pricing_stale`) en vez de seguir estimando
-// el presupuesto "a ojo", que es exactamente lo que el §8 del plan maestro
-// marca como decisión pendiente ("el enrutado debe medirse: coste real, no
-// estimado a ojo").
-
-/// Fecha de la última verificación global de la tabla de precios.
-pub const PRICING_VERIFIED_ON: &str = "2026-11-19";
-
-/// Fuente oficial por proveedor: `(proveedor, url, verificado_el)`.
-///
-/// Las seis fuentes se re-verificaron el **2026-11-19** contra las páginas
-/// oficiales de cada proveedor.  Los precios de MiniMax, DeepSeek y Kimi son
-/// **tarifa directa del proveedor**: OpenRouter (y otros revendedores) cobran
-/// otra cosa, así que comparar contra un agregador da falsos positivos.
-pub const PRICING_SOURCES: &[(&str, &str, &str)] = &[
-    (
-        "anthropic",
-        "https://platform.claude.com/docs/en/about-claude/pricing",
-        "2026-11-19",
-    ),
-    (
-        "openai",
-        "https://developers.openai.com/api/docs/pricing",
-        "2026-11-19",
-    ),
-    (
-        "google",
-        "https://ai.google.dev/gemini-api/docs/pricing",
-        "2026-11-19",
-    ),
-    (
-        "moonshot",
-        "https://platform.kimi.ai/docs/pricing",
-        "2026-11-19",
-    ),
-    (
-        "minimax",
-        "https://platform.minimax.io/docs/pricing/overview",
-        "2026-11-19",
-    ),
-    (
-        "deepseek",
-        "https://api-docs.deepseek.com/quick_start/pricing",
-        "2026-11-19",
-    ),
-];
-
-/// Excepciones por modelo: `(modelo, url, verificado_el, nota)`.
-///
-/// Se usa cuando el precio de un modelo concreto difiere del de su
-/// proveedor (promociones temporales, tarifa de contexto largo, ...).
-pub const PRICING_OVERRIDES: &[(&str, &str, &str, &str)] = &[
-    (
-        "gpt-5.6-sol",
-        "https://developers.openai.com/api/docs/pricing",
-        "2026-11-19",
-        "precio promocional hasta 2026-11-30 (otra fuente dice 2026-11-21); luego 8/40",
-    ),
-    (
-        "gemini-3-pro",
-        "https://ai.google.dev/gemini-api/docs/pricing",
-        "2026-11-19",
-        "equivale a gemini-3.1-pro-preview: $2/$12 hasta 200k de entrada, $4/$18 por encima",
-    ),
-    (
-        "gemini-3.8-flash",
-        "https://ai.google.dev/gemini-api/docs/pricing",
-        "2026-11-19",
-        "precio promo hasta 2026-12-31 ($0.75/$3.75); desde 2027-01-01 sube a $1.50/$7.50",
-    ),
-    (
-        "minimax-m3",
-        "https://platform.minimax.io/docs/pricing/overview",
-        "2026-11-19",
-        "tarifa corta (contexto <=512k) con 50% de descuento permanente; por encima cuesta el doble",
-    ),
-    (
-        "minimax-m3.1-flash",
-        "https://platform.minimax.io/docs/pricing/overview",
-        "2026-11-19",
-        "tarifa corta (contexto <=512k); por encima cuesta el doble",
-    ),
-    (
-        "deepseek-v4-pro",
-        "https://api-docs.deepseek.com/quick_start/pricing",
-        "2026-11-19",
-        "tarifa de pico (conservadora a propósito); en valle es la mitad",
-    ),
-    (
-        "deepseek-flash",
-        "https://api-docs.deepseek.com/quick_start/pricing",
-        "2026-11-19",
-        "tarifa de pico (conservadora a propósito); en valle es la mitad",
-    ),
-    (
-        "kimi-k3.1-pro",
-        "https://platform.kimi.ai/docs/pricing",
-        "2026-11-19",
-        "tarifa directa de Moonshot; OpenRouter lista otra (0.24/8.40 al 2026-11-16) por ser otra ruta",
-    ),
-];
 
 /// Procedencia de un precio: cuánto cuesta, de dónde se copió y cuándo.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PriceProvenance {
-    /// Modelo tal y como aparece en [`PRICING_TABLE`].
+    /// Modelo tal y como aparece en [`crate::price_table::FLEET_PRICES`].
     pub model: String,
     /// Proveedor dueño del modelo.
     pub provider: String,
@@ -500,63 +324,35 @@ pub struct PriceProvenance {
 
 /// Procedencia del precio de un modelo (precio + fuente + fecha).
 ///
-/// `None` si el modelo no está en [`PRICING_TABLE`] **o** si su proveedor no
-/// tiene fuente declarada: en ese caso el precio no es auditable y el motor
-/// lo trata como desconocido (no como gratis).
+/// `None` si el modelo no está en la tabla canónica: en ese caso el precio
+/// no es auditable y el motor lo trata como desconocido (no como gratis).
 pub fn price_provenance(model: &str) -> Option<PriceProvenance> {
-    let m = normalize_model(model);
-    let (name, inp, out, prov) = lookup_price_entry(&m)?;
-
-    for (om, url, date, note) in PRICING_OVERRIDES {
-        // Casa por el nombre canónico de la tabla ("gpt-5.6-sol") y por el
-        // modelo pedido con prefijo de vendedor ("openai/gpt-5.6-sol").
-        if name.starts_with(om) || m.starts_with(om) {
-            return Some(PriceProvenance {
-                model: name.to_string(),
-                provider: prov.to_string(),
-                input_usd_per_mtok: inp,
-                output_usd_per_mtok: out,
-                source: url.to_string(),
-                verified_on: date.to_string(),
-                note: note.to_string(),
-            });
-        }
-    }
-
-    for (p, url, date) in PRICING_SOURCES {
-        if *p == prov {
-            return Some(PriceProvenance {
-                model: name.to_string(),
-                provider: prov.to_string(),
-                input_usd_per_mtok: inp,
-                output_usd_per_mtok: out,
-                source: url.to_string(),
-                verified_on: date.to_string(),
-                note: String::new(),
-            });
-        }
-    }
-
-    None
+    let p = crate::price_table::lookup(model)?;
+    Some(PriceProvenance {
+        model: p.model.to_string(),
+        provider: p.provider.to_string(),
+        input_usd_per_mtok: p.usd_per_1m_input,
+        output_usd_per_mtok: p.usd_per_1m_output,
+        source: p.source.to_string(),
+        verified_on: p.verified_on.to_string(),
+        note: p.note.to_string(),
+    })
 }
-
 /// Libro de precios: una entrada por modelo de la tabla, con su procedencia.
 pub fn pricing_ledger() -> Vec<PriceProvenance> {
-    PRICING_TABLE
+    crate::price_table::FLEET_PRICES
         .iter()
-        .filter_map(|(name, inp, out, prov)| {
-            let mut entry = price_provenance(name)?;
-            // `price_provenance` devuelve el nombre canónico de la tabla;
-            // aquí se conserva el nombre exacto de la entrada.
-            entry.model = name.to_string();
-            entry.provider = prov.to_string();
-            entry.input_usd_per_mtok = *inp;
-            entry.output_usd_per_mtok = *out;
-            Some(entry)
+        .map(|p| PriceProvenance {
+            model: p.model.to_string(),
+            provider: p.provider.to_string(),
+            input_usd_per_mtok: p.usd_per_1m_input,
+            output_usd_per_mtok: p.usd_per_1m_output,
+            source: p.source.to_string(),
+            verified_on: p.verified_on.to_string(),
+            note: p.note.to_string(),
         })
         .collect()
 }
-
 /// Precios cuya verificación es más antigua que `max_age_days`.
 ///
 /// Son los que hay que **re-verificar** antes de fiarse del presupuesto: un
@@ -702,28 +498,14 @@ fn lookup_price(m: &str) -> Option<(f64, f64)> {
 /// `claude-opus-4`) y resuelve el prefijo de vendedor
 /// (`openai/gpt-5` → `gpt-5`).
 fn lookup_price_entry(m: &str) -> Option<(&'static str, f64, f64, &'static str)> {
-    let mut best: Option<(&'static str, f64, f64, &'static str)> = None;
-    for (name, inp, out, prov) in PRICING_TABLE {
-        if m.starts_with(name) {
-            let better = match best {
-                None => true,
-                Some((bn, _, _, _)) => name.len() > bn.len(),
-            };
-            if better {
-                best = Some((name, *inp, *out, prov));
-            }
-        }
-    }
-    if best.is_some() {
-        return best;
-    }
-    // Prefijo de vendedor: "openai/gpt-5" → "gpt-5".
-    if let Some(idx) = m.rfind('/') {
-        return lookup_price_entry(&m[idx + 1..]);
-    }
-    None
+    let p = crate::price_table::lookup(m)?;
+    Some((
+        p.model,
+        p.usd_per_1m_input,
+        p.usd_per_1m_output,
+        p.provider,
+    ))
 }
-
 /// Coste estimado en USD de una llamada con `input_tokens` de entrada y
 /// `output_tokens` de salida.
 ///
@@ -2773,12 +2555,6 @@ pub struct AccountStatus {
 }
 
 /// Fuente citable de un proveedor (`https://...` + fecha de verificación).
-fn pricing_source(provider: &str) -> Option<String> {
-    PRICING_SOURCES
-        .iter()
-        .find(|(p, _, _)| *p == provider)
-        .map(|(_, url, date)| format!("{} (verificado el {})", url, date))
-}
 
 /// Fecha ISO-8601 (UTC) de un epoch en segundos.
 ///
@@ -2914,34 +2690,13 @@ pub fn accounts_from_redacted(redacted: &Value, secrets_ref: &str) -> Vec<Provid
 }
 
 impl DelegateEngine {
-    /// Libro de precios construido desde `PRICING_TABLE` + `PRICING_SOURCES`
-    /// (+ `PRICING_OVERRIDES`).
+    /// Libro de precios: la tabla canónica de la flota.
     ///
     /// Un modelo **sin fuente citable** entra como `without_source` ⇒ su
     /// coste sale como `NO VERIFICADO`: nunca como un número inventado.
     pub fn price_book() -> PriceBook {
-        let mut pb = PriceBook::new();
-        for (model, tin, tout, prov) in PRICING_TABLE {
-            // la tabla de delegate va por MILLÓN de tokens; el libro, por 1k
-            let (i, o) = (*tin / 1000.0, *tout / 1000.0);
-            match pricing_source(prov) {
-                Some(src) => pb = pb.with_source(model, i, o, &src),
-                None => pb = pb.without_source(model),
-            }
-        }
-        for (model, url, date, _nota) in PRICING_OVERRIDES {
-            if let Some((_name, tin, tout, _prov)) = lookup_price_entry(&normalize_model(model)) {
-                pb = pb.with_source(
-                    model,
-                    tin / 1000.0,
-                    tout / 1000.0,
-                    &format!("{} (verificado el {})", url, date),
-                );
-            }
-        }
-        pb
+        crate::price_table::fleet_price_book()
     }
-
     /// Breaker de una cuenta (se crea si no existe).
     pub fn breaker_mut(&mut self, account_id: &str) -> &mut CircuitBreaker {
         self.breakers
@@ -2988,16 +2743,17 @@ impl DelegateEngine {
         if c.is_verified() {
             return c;
         }
-        if let Some((name, i, o, prov)) = lookup_price_entry(&normalize_model(model)) {
-            if let Some(src) = pricing_source(prov) {
-                let usd = (tokens_in as f64 / 1000.0) * (i / 1000.0)
-                    + (tokens_out as f64 / 1000.0) * (o / 1000.0);
-                return Cost {
-                    usd: Some(usd),
-                    source: Some(src),
-                    note: format!("precio de {} por prefijo de {}", name, model),
-                };
-            }
+        // Fallback by prefix (e.g. "kimi-k3-2026" -> "kimi-k3") with the
+        // source of the canonical row.
+        if let Some(p) = crate::price_table::lookup(model) {
+            let i = p.usd_per_1m_input / 1000.0;
+            let o = p.usd_per_1m_output / 1000.0;
+            let usd = (tokens_in as f64 / 1000.0) * i + (tokens_out as f64 / 1000.0) * o;
+            return Cost {
+                usd: Some(usd),
+                source: Some(crate::price_table::source_note(p)),
+                note: format!("price of {} by prefix of {}", p.model, model),
+            };
         }
         c
     }
@@ -3007,7 +2763,7 @@ impl DelegateEngine {
         let est = Cost {
             usd: Some(0.0),
             source: None,
-            note: "estimación previa a la llamada".into(),
+            note: "estimate before the call".into(),
         };
         self.hour_budget
             .allows(now, est_tokens, &est)
@@ -3884,31 +3640,31 @@ mod tests {
 
     #[test]
     fn todo_precio_de_la_tabla_tiene_fuente_y_fecha() {
-        for (model, inp, out, prov) in PRICING_TABLE {
-            let p = price_provenance(model)
-                .unwrap_or_else(|| panic!("modelo {} sin procedencia", model));
+        for row in crate::price_table::FLEET_PRICES {
+            let p = price_provenance(row.model)
+                .unwrap_or_else(|| panic!("modelo {} sin procedencia", row.model));
             assert!(
                 p.source.starts_with("https://"),
                 "{}: fuente no URL: {}",
-                model,
+                row.model,
                 p.source
             );
             assert!(
                 parse_iso_date(&p.verified_on).is_some(),
                 "{}: fecha inválida: {}",
-                model,
+                row.model,
                 p.verified_on
             );
-            assert_eq!(p.provider, *prov);
-            assert_eq!(p.input_usd_per_mtok, *inp);
-            assert_eq!(p.output_usd_per_mtok, *out);
+            assert_eq!(p.provider, row.provider);
+            assert_eq!(p.input_usd_per_mtok, row.usd_per_1m_input);
+            assert_eq!(p.output_usd_per_mtok, row.usd_per_1m_output);
         }
     }
 
     #[test]
     fn el_libro_de_precios_cubre_toda_la_tabla() {
         let ledger = pricing_ledger();
-        assert_eq!(ledger.len(), PRICING_TABLE.len());
+        assert_eq!(ledger.len(), crate::price_table::FLEET_PRICES.len());
         // La procedencia de un modelo resuelve también con prefijo de vendedor.
         let p = price_provenance("openai/gpt-5.6-sol").expect("procedencia con prefijo");
         assert_eq!(p.model, "gpt-5.6-sol");
@@ -3967,8 +3723,8 @@ mod tests {
     #[test]
     fn el_informe_de_precios_es_json_con_fuente_y_fecha() {
         let r = pricing_report(30);
-        assert!(r["models"].as_u64().unwrap() as usize == PRICING_TABLE.len());
-        assert!(r["ledger"].as_array().unwrap().len() == PRICING_TABLE.len());
+        assert!(r["models"].as_u64().unwrap() as usize == crate::price_table::FLEET_PRICES.len());
+        assert!(r["ledger"].as_array().unwrap().len() == crate::price_table::FLEET_PRICES.len());
         let primero = &r["ledger"][0];
         assert!(primero["source"].as_str().unwrap().starts_with("https://"));
         assert!(primero["verified_on"].as_str().is_some());

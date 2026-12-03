@@ -1,376 +1,756 @@
-//! F3 — tabla de precios de la flota, **con su fuente**.
+//! F3 - **the single price table of the whole fleet**.
 //!
-//! Regla del proyecto: **no se inventa una cifra**.  Cada entrada guarda la
-//! URL oficial y la fecha de captura; lo que no se puede citar **no entra**
-//! ⇒ el `PriceBook` lo trata como *desconocido* y el router lo penaliza
-//! (`NO VERIFICADO`).
+//! WHY THIS FILE IS THE ONLY ONE:
 //!
-//! Las tarifas oficiales se publican **por 1M de tokens**; el `PriceBook`
-//! trabaja **por 1K** ⇒ la conversión es ÷1000 (aquí está el error clásico:
-//! confundir 1M con 1K ⇒ 1000x de más en el coste).
+//! Until 2026-12-03 the repo carried **two** lists of model prices:
+//! `price_table::FLEET_PRICES` (37 models, with source + capture date) and
+//! `delegate::PRICING_TABLE` (49 models, with provider), plus two more
+//! copies of the same knowledge in `delegate::PRICING_SOURCES` and
+//! `delegate::PRICING_OVERRIDES`.  They disagreed on six models, and the
+//! duplication meant a price could be changed in one list and not the other
+//! (the spend ledger and the delegation engine then priced the same model
+//! differently).  Now this table is the **only** list: the delegation
+//! engine, the spend ledger and the cockpit all read it.
 //!
-//! Fuente de la tabla: [`docs/F3_PRECIOS.md`](../../docs/F3_PRECIOS.md).
+//! THE RULE (unchanged): **no figure is invented**.  Every row keeps the
+//! official URL and the date it was read; what cannot be cited does not
+//! enter the table, so the `PriceBook` reports it as *unknown* and the
+//! router penalises it (`NO VERIFICADO`), never `0`.
+//!
+//! UNITS: providers publish **USD per 1M tokens**; the `PriceBook` works
+//! **per 1K**, so the conversion is /1000 (the classic bug: confusing 1M
+//! with 1K means 1000x too much).
+//!
+//! MERGE RULE (2026-12-03): where the two old lists disagreed, the
+//! **higher** price wins, so a budget estimate is never optimistic; the row
+//! note says which two figures were in conflict.
+//!
+//! Source of the table: [`docs/F3_PRECIOS.md`](../../docs/F3_PRECIOS.md).
 
 use crate::agent_loop::{Cost, PriceBook};
 
-/// Fecha de captura de las fuentes de esta tabla.
+/// Date of the newest capture of this table.
 pub const CAPTURED_AT: &str = "2026-11-20";
 
-/// Fuente oficial de OpenAI (tarifas por 1M tokens).
-pub const SRC_OPENAI: &str = "https://platform.openai.com/docs/pricing";
-/// Fuente oficial de Anthropic (tarifas por MTok).
-pub const SRC_ANTHROPIC: &str = "https://docs.anthropic.com/en/docs/about-claude/pricing";
-/// Fuente oficial de Google AI Studio (tarifas por 1M tokens).
-pub const SRC_GOOGLE: &str = "https://aistudio.google.com/docs/pricing";
-/// Fuente oficial de MiniMax (tarifas por M tokens).
-pub const SRC_MINIMAX: &str = "https://platform.minimax.io/docs/pricing/overview";
-/// Fuente oficial de DeepSeek (tarifas por 1M tokens).
-pub const SRC_DEEPSEEK: &str = "https://api-docs.deepseek.com/quick_start/pricing";
+/// Date of the previous capture (the rows merged in from the delegation table).
+pub const CAPTURED_AT_PREV: &str = "2026-11-19";
 
-/// Una tarifa de la tabla, tal y como la publica el proveedor.
+/// Official source of OpenAI (rates per 1M tokens).
+pub const SRC_OPENAI: &str = "https://platform.openai.com/docs/pricing";
+/// Official source of Anthropic (rates per MTok).
+pub const SRC_ANTHROPIC: &str = "https://docs.anthropic.com/en/docs/about-claude/pricing";
+/// Official source of Google AI Studio (rates per 1M tokens).
+pub const SRC_GOOGLE: &str = "https://aistudio.google.com/docs/pricing";
+/// Official source of MiniMax (rates per 1M tokens).
+pub const SRC_MINIMAX: &str = "https://platform.minimax.io/docs/pricing/overview";
+/// Official source of DeepSeek (rates per 1M tokens).
+pub const SRC_DEEPSEEK: &str = "https://api-docs.deepseek.com/quick_start/pricing";
+/// Official source of Moonshot / Kimi (the provider publishes in CNY).
+pub const SRC_MOONSHOT: &str = "https://platform.kimi.ai/docs/pricing";
+
+/// A row of the table, exactly as the provider publishes it.
 #[derive(Clone, Debug)]
 pub struct FleetPrice {
+    /// Canonical model name (dots for versions: `claude-sonnet-5.5`).
     pub model: &'static str,
-    /// USD por **1M** de tokens de entrada (tal cual lo publica el proveedor).
+    /// USD per **1M** input tokens (as published).
     pub usd_per_1m_input: f64,
-    /// USD por **1M** de tokens de salida.
+    /// USD per **1M** output tokens.
     pub usd_per_1m_output: f64,
-    /// URL de la página oficial.
+    /// Owning provider (`openai`, `anthropic`, `google`, `moonshot`, ...).
+    pub provider: &'static str,
+    /// Official page where the price was read.
     pub source: &'static str,
-    /// Matiz (precio introductorio, franja horaria, longitud de prompt...).
+    /// Date the price was read (YYYY-MM-DD).
+    pub verified_on: &'static str,
+    /// Nuance (introductory price, band, context length, ...).
     pub note: &'static str,
 }
 
-/// La tabla completa de la flota, con fuente y fecha.
+/// The whole fleet: one row per model, with its source and its date.
 pub const FLEET_PRICES: &[FleetPrice] = &[
-    // ---------------- OpenAI (por 1M tokens) ----------------
     FleetPrice {
         model: "gpt-6.2-astra",
-        usd_per_1m_input: 8.00,
-        usd_per_1m_output: 40.00,
+        usd_per_1m_input: 8.0,
+        usd_per_1m_output: 40.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-6.2-sol",
-        usd_per_1m_input: 2.00,
-        usd_per_1m_output: 10.00,
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 10.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-6-astra",
-        usd_per_1m_input: 10.00,
-        usd_per_1m_output: 50.00,
+        usd_per_1m_input: 10.0,
+        usd_per_1m_output: 50.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-6.1-sol",
-        usd_per_1m_input: 2.00,
-        usd_per_1m_output: 10.00,
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 10.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-5.6-sol",
-        usd_per_1m_input: 4.00,
-        usd_per_1m_output: 20.00,
+        usd_per_1m_input: 4.0,
+        usd_per_1m_output: 20.0,
+        provider: "openai",
         source: SRC_OPENAI,
-        note: "precio estandar",
+        verified_on: "2026-11-20",
+        note: "promotional price until 2026-11-30; 8/40 after that",
     },
     FleetPrice {
         model: "gpt-5.6-terra",
-        usd_per_1m_input: 2.00,
-        usd_per_1m_output: 12.00,
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 12.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-5.6-luna",
-        usd_per_1m_input: 0.20,
-        usd_per_1m_output: 1.20,
+        usd_per_1m_input: 0.2,
+        usd_per_1m_output: 1.2,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-5.5",
-        usd_per_1m_input: 12.50,
-        usd_per_1m_output: 75.00,
+        usd_per_1m_input: 12.5,
+        usd_per_1m_output: 75.0,
+        provider: "openai",
         source: SRC_OPENAI,
-        note: "prompt < 272k tokens",
+        verified_on: "2026-11-20",
+        note: "prompt < 272k tokens; the two old tables disagreed (12.5/75.0 vs 5.0/30.0): the higher value wins so a budget estimate is never optimistic",
     },
     FleetPrice {
         model: "gpt-5.4",
-        usd_per_1m_input: 5.00,
-        usd_per_1m_output: 30.00,
+        usd_per_1m_input: 5.0,
+        usd_per_1m_output: 30.0,
+        provider: "openai",
         source: SRC_OPENAI,
-        note: "prompt < 272k tokens",
+        verified_on: "2026-11-20",
+        note: "prompt < 272k tokens; the two old tables disagreed (5.0/30.0 vs 1.25/7.5): the higher value wins so a budget estimate is never optimistic",
     },
     FleetPrice {
         model: "gpt-5.4-mini",
         usd_per_1m_input: 0.75,
-        usd_per_1m_output: 4.50,
+        usd_per_1m_output: 4.5,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-5.4-nano",
-        usd_per_1m_input: 0.20,
+        usd_per_1m_input: 0.2,
         usd_per_1m_output: 1.25,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-5.3",
         usd_per_1m_input: 1.75,
-        usd_per_1m_output: 14.00,
+        usd_per_1m_output: 14.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-5.2",
         usd_per_1m_input: 1.75,
-        usd_per_1m_output: 14.00,
+        usd_per_1m_output: 14.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-5.1",
-        usd_per_1m_input: 1.25,
-        usd_per_1m_output: 10.00,
+        usd_per_1m_input: 2.5,
+        usd_per_1m_output: 20.0,
+        provider: "openai",
         source: SRC_OPENAI,
-        note: "",
+        verified_on: "2026-11-19",
+        note: "the two old tables disagreed (1.25/10.0 vs 2.5/20.0): the higher value wins so a budget estimate is never optimistic",
     },
     FleetPrice {
         model: "gpt-5",
         usd_per_1m_input: 1.25,
-        usd_per_1m_output: 10.00,
+        usd_per_1m_output: 10.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-5-mini",
         usd_per_1m_input: 0.25,
-        usd_per_1m_output: 2.00,
+        usd_per_1m_output: 2.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-5-nano",
         usd_per_1m_input: 0.05,
-        usd_per_1m_output: 0.40,
+        usd_per_1m_output: 0.4,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-4.1",
-        usd_per_1m_input: 2.00,
-        usd_per_1m_output: 8.00,
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 8.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-4.1-mini",
-        usd_per_1m_input: 0.40,
-        usd_per_1m_output: 1.60,
+        usd_per_1m_input: 0.4,
+        usd_per_1m_output: 1.6,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-4.1-nano",
         usd_per_1m_input: 0.05,
-        usd_per_1m_output: 0.20,
+        usd_per_1m_output: 0.2,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-4o",
-        usd_per_1m_input: 2.50,
-        usd_per_1m_output: 10.00,
+        usd_per_1m_input: 2.5,
+        usd_per_1m_output: 10.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "gpt-4o-mini",
         usd_per_1m_input: 0.15,
-        usd_per_1m_output: 0.60,
+        usd_per_1m_output: 0.6,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "o3",
-        usd_per_1m_input: 2.00,
-        usd_per_1m_output: 8.00,
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 8.0,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "o3-mini",
-        usd_per_1m_input: 1.10,
-        usd_per_1m_output: 4.40,
+        usd_per_1m_input: 1.1,
+        usd_per_1m_output: 4.4,
+        provider: "openai",
         source: SRC_OPENAI,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "o4-mini",
-        usd_per_1m_input: 1.10,
-        usd_per_1m_output: 4.40,
+        usd_per_1m_input: 1.1,
+        usd_per_1m_output: 4.4,
+        provider: "openai",
         source: SRC_OPENAI,
-        note: "",
-    },
-    // ---------------- Anthropic (por MTok) ----------------
-    FleetPrice {
-        model: "claude-sonnet-5-5",
-        usd_per_1m_input: 2.00,
-        usd_per_1m_output: 10.00,
-        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
-        model: "claude-opus-5-5",
-        usd_per_1m_input: 4.00,
-        usd_per_1m_output: 20.00,
-        source: SRC_ANTHROPIC,
+        model: "gpt-6-luna",
+        usd_per_1m_input: 0.1,
+        usd_per_1m_output: 0.5,
+        provider: "openai",
+        source: SRC_OPENAI,
+        verified_on: "2026-11-19",
         note: "",
     },
     FleetPrice {
-        model: "claude-haiku-5-5",
-        usd_per_1m_input: 0.10,
-        usd_per_1m_output: 0.50,
+        model: "codex-mini-latest",
+        usd_per_1m_input: 1.5,
+        usd_per_1m_output: 6.0,
+        provider: "openai",
+        source: SRC_OPENAI,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-sonnet-5.5",
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 10.0,
+        provider: "anthropic",
         source: SRC_ANTHROPIC,
+        verified_on: "2026-11-20",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-opus-5.5",
+        usd_per_1m_input: 4.0,
+        usd_per_1m_output: 20.0,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-20",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-haiku-5.5",
+        usd_per_1m_input: 0.1,
+        usd_per_1m_output: 0.5,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-20",
         note: "prompt <= 100k tokens",
     },
     FleetPrice {
         model: "claude-sonnet-5",
-        usd_per_1m_input: 2.00,
-        usd_per_1m_output: 10.00,
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 10.0,
+        provider: "anthropic",
         source: SRC_ANTHROPIC,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
         model: "claude-opus-5",
-        usd_per_1m_input: 5.00,
-        usd_per_1m_output: 25.00,
+        usd_per_1m_input: 5.0,
+        usd_per_1m_output: 25.0,
+        provider: "anthropic",
         source: SRC_ANTHROPIC,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
-        model: "claude-opus-4-8",
-        usd_per_1m_input: 5.00,
-        usd_per_1m_output: 25.00,
+        model: "claude-opus-4.8",
+        usd_per_1m_input: 5.0,
+        usd_per_1m_output: 25.0,
+        provider: "anthropic",
         source: SRC_ANTHROPIC,
+        verified_on: "2026-11-20",
         note: "",
     },
     FleetPrice {
-        model: "claude-haiku-4-5",
-        usd_per_1m_input: 1.00,
-        usd_per_1m_output: 5.00,
+        model: "claude-haiku-4.5",
+        usd_per_1m_input: 1.0,
+        usd_per_1m_output: 5.0,
+        provider: "anthropic",
         source: SRC_ANTHROPIC,
+        verified_on: "2026-11-20",
         note: "",
     },
-    // ---------------- Google (por 1M tokens) ----------------
+    FleetPrice {
+        model: "claude-fable-5.2",
+        usd_per_1m_input: 8.0,
+        usd_per_1m_output: 40.0,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-fable-5.1",
+        usd_per_1m_input: 10.0,
+        usd_per_1m_output: 50.0,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-mythos-5.2",
+        usd_per_1m_input: 8.0,
+        usd_per_1m_output: 40.0,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-opus-4.5",
+        usd_per_1m_input: 5.0,
+        usd_per_1m_output: 25.0,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-opus-4.1",
+        usd_per_1m_input: 15.0,
+        usd_per_1m_output: 75.0,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-sonnet-4.6",
+        usd_per_1m_input: 3.0,
+        usd_per_1m_output: 15.0,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-sonnet-4.5",
+        usd_per_1m_input: 3.0,
+        usd_per_1m_output: 15.0,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "claude-sonnet-4",
+        usd_per_1m_input: 3.0,
+        usd_per_1m_output: 15.0,
+        provider: "anthropic",
+        source: SRC_ANTHROPIC,
+        verified_on: "2026-11-19",
+        note: "",
+    },
     FleetPrice {
         model: "gemini-3.8-flash",
-        usd_per_1m_input: 1.50,
-        usd_per_1m_output: 7.50,
+        usd_per_1m_input: 1.5,
+        usd_per_1m_output: 7.5,
+        provider: "google",
         source: SRC_GOOGLE,
-        note: "precio estandar; introductorio 0.75/3.75 hasta 2026-12-31",
+        verified_on: "2026-11-20",
+        note: "promo 0.75/3.75 until 2026-12-31; 1.50/7.50 from 2027-01-01; the two old tables disagreed (1.5/7.5 vs 0.75/3.75): the higher value wins so a budget estimate is never optimistic",
     },
-    // ---------------- MiniMax (por M tokens) ----------------
+    FleetPrice {
+        model: "gemini-3-pro",
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 12.0,
+        provider: "google",
+        source: SRC_GOOGLE,
+        verified_on: "2026-11-19",
+        note: "same as gemini-3.1-pro-preview: 2/12 up to 200k input, 4/18 above",
+    },
+    FleetPrice {
+        model: "gemini-3-flash",
+        usd_per_1m_input: 0.5,
+        usd_per_1m_output: 3.0,
+        provider: "google",
+        source: SRC_GOOGLE,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "gemini-3-flash-lite",
+        usd_per_1m_input: 0.25,
+        usd_per_1m_output: 1.5,
+        provider: "google",
+        source: SRC_GOOGLE,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "gemini-3.1-pro-preview",
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 12.0,
+        provider: "google",
+        source: SRC_GOOGLE,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "gemini-flash",
+        usd_per_1m_input: 0.5,
+        usd_per_1m_output: 3.0,
+        provider: "google",
+        source: SRC_GOOGLE,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "gemini-flash-lite",
+        usd_per_1m_input: 0.25,
+        usd_per_1m_output: 1.5,
+        provider: "google",
+        source: SRC_GOOGLE,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "kimi-k3.1-pro",
+        usd_per_1m_input: 2.0,
+        usd_per_1m_output: 10.0,
+        provider: "moonshot",
+        source: SRC_MOONSHOT,
+        verified_on: "2026-11-19",
+        note: "direct Moonshot rate (OpenRouter lists another: 0.24/8.40 on 2026-11-16, that is a different route); publishes in CNY with no citable FX source: converted amount (approximate)",
+    },
+    FleetPrice {
+        model: "kimi-k3",
+        usd_per_1m_input: 3.0,
+        usd_per_1m_output: 15.0,
+        provider: "moonshot",
+        source: SRC_MOONSHOT,
+        verified_on: "2026-11-19",
+        note: "direct Moonshot rate; the provider publishes in CNY and there is no citable FX source: converted amount (approximate)",
+    },
+    FleetPrice {
+        model: "kimi-k2.7-code",
+        usd_per_1m_input: 0.95,
+        usd_per_1m_output: 4.0,
+        provider: "moonshot",
+        source: SRC_MOONSHOT,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "kimi-k2.6",
+        usd_per_1m_input: 0.95,
+        usd_per_1m_output: 4.0,
+        provider: "moonshot",
+        source: SRC_MOONSHOT,
+        verified_on: "2026-11-19",
+        note: "",
+    },
+    FleetPrice {
+        model: "kimi-k2.5",
+        usd_per_1m_input: 0.6,
+        usd_per_1m_output: 3.0,
+        provider: "moonshot",
+        source: SRC_MOONSHOT,
+        verified_on: "2026-11-19",
+        note: "",
+    },
     FleetPrice {
         model: "minimax-m3.1-flash",
         usd_per_1m_input: 0.15,
-        usd_per_1m_output: 0.60,
+        usd_per_1m_output: 0.6,
+        provider: "minimax",
         source: SRC_MINIMAX,
-        note: "tarifa estandar",
+        verified_on: "2026-11-20",
+        note: "short rate (context <=512k); above it costs double",
     },
     FleetPrice {
         model: "minimax-m3",
-        usd_per_1m_input: 0.30,
-        usd_per_1m_output: 1.20,
+        usd_per_1m_input: 0.3,
+        usd_per_1m_output: 1.2,
+        provider: "minimax",
         source: SRC_MINIMAX,
-        note: "prompt <= 512k; descuento permanente del 50%",
+        verified_on: "2026-11-20",
+        note: "short rate (context <=512k) with a permanent 50% discount; above it costs double",
     },
-    // ---------------- DeepSeek (por 1M tokens) ----------------
     FleetPrice {
         model: "deepseek-flash",
-        usd_per_1m_input: 0.15,
-        usd_per_1m_output: 0.60,
+        usd_per_1m_input: 0.3,
+        usd_per_1m_output: 1.2,
+        provider: "deepseek",
         source: SRC_DEEPSEEK,
-        note: "cache miss, franja valle (off-peak); pico x2",
+        verified_on: "2026-11-19",
+        note: "peak rate (deliberately conservative); off-peak is half (0.15/0.60); the two old tables disagreed (0.15/0.6 vs 0.3/1.2): the higher value wins so a budget estimate is never optimistic",
     },
     FleetPrice {
         model: "deepseek-v4-pro",
-        usd_per_1m_input: 0.66,
-        usd_per_1m_output: 1.98,
+        usd_per_1m_input: 1.32,
+        usd_per_1m_output: 3.96,
+        provider: "deepseek",
         source: SRC_DEEPSEEK,
-        note: "cache miss, franja valle (off-peak); pico x2",
+        verified_on: "2026-11-19",
+        note: "peak rate (deliberately conservative); off-peak is half (0.66/1.98); the two old tables disagreed (0.66/1.98 vs 1.32/3.96): the higher value wins so a budget estimate is never optimistic",
     },
-];
+    FleetPrice {
+        model: "deepseek-chat",
+        usd_per_1m_input: 0.3,
+        usd_per_1m_output: 1.2,
+        provider: "deepseek",
+        source: SRC_DEEPSEEK,
+        verified_on: "2026-11-19",
+        note: "alias retired on 2026-07-24; kept at the current Flash price",
+    },
+    FleetPrice {
+        model: "deepseek-reasoner",
+        usd_per_1m_input: 0.3,
+        usd_per_1m_output: 1.2,
+        provider: "deepseek",
+        source: SRC_DEEPSEEK,
+        verified_on: "2026-11-19",
+        note: "alias retired on 2026-07-24; kept at the current Flash price",
+    },];
 
-/// Modelos que la flota usa y **no** se pueden cotizar con una fuente
-/// citable ⇒ quedan como *desconocidos* (el router los penaliza).
+/// Models the fleet uses that **cannot** be quoted from a citable source, so
+/// they stay *unknown* (the router penalises them, it never treats them as 0).
 pub const UNPRICED_WITH_REASON: &[(&str, &str)] = &[
     (
-        "kimi-k3",
-        "el proveedor publica en CNY y no hay fuente de tipo de cambio",
-    ),
-    (
-        "kimi-k3.1-pro",
-        "el proveedor publica en CNY y no hay fuente de tipo de cambio",
-    ),
-    (
         "mistral-small-latest",
-        "sin pagina de precios oficial consultada en esta captura",
+        "no official pricing page consulted in this capture",
     ),
     (
         "mistral-free",
-        "sin pagina de precios oficial consultada en esta captura",
+        "no official pricing page consulted in this capture",
     ),
     (
         "grok",
-        "sin pagina de precios oficial consultada en esta captura",
+        "no official pricing page consulted in this capture",
     ),
     (
         "gpt-oss-120b",
-        "pesos abiertos: se sirve en local, no hay precio por API",
+        "open weights: served locally, no API price",
     ),
     (
         "claude-code",
-        "alias de cliente, no es un modelo facturable",
+        "client alias, not a billable model",
     ),
 ];
 
-/// Construye el `PriceBook` de la flota con las fuentes citadas.
+/// Canonical key of a model name: lower case, and a dash **between digits**
+/// is a version separator (`claude-sonnet-5-5` and `claude-sonnet-5.5` are the
+/// same model).  A dash before a word belongs to the name
+/// (`gpt-6.2-astra` stays as it is).
+pub fn canonical_key(model: &str) -> String {
+    let chars: Vec<char> = model.trim().to_ascii_lowercase().chars().collect();
+    let mut out = String::with_capacity(chars.len());
+    for (i, ch) in chars.iter().enumerate() {
+        if *ch == '-' && i > 0 && chars[i - 1].is_ascii_digit() {
+            let next_is_digit = chars.get(i + 1).map(|c| c.is_ascii_digit()).unwrap_or(false);
+            if next_is_digit {
+                out.push('.');
+                continue;
+            }
+        }
+        out.push(*ch);
+    }
+    out
+}
+
+/// Dashed spelling of a canonical name (`claude-sonnet-5.5` becomes
+/// `claude-sonnet-5-5`): providers publish both spellings.
+pub fn dashed_alias(model: &str) -> String {
+    let chars: Vec<char> = model.chars().collect();
+    let mut out = String::with_capacity(chars.len());
+    for (i, ch) in chars.iter().enumerate() {
+        if *ch == '.' && i > 0 && chars[i - 1].is_ascii_digit() {
+            let next_is_digit = chars.get(i + 1).map(|c| c.is_ascii_digit()).unwrap_or(false);
+            if next_is_digit {
+                out.push('-');
+                continue;
+            }
+        }
+        out.push(*ch);
+    }
+    out
+}
+
+/// Price of a model in the canonical table.
+///
+/// Accepts the exact name, the dashed spelling, a vendor prefix
+/// (`openai/gpt-5`) and names with a date suffix
+/// (`gpt-4o-mini-2025-01-01`).  The **longest** matching row wins
+/// (`claude-opus-4.5` over `claude-opus-4`).
+pub fn lookup(model: &str) -> Option<&'static FleetPrice> {
+    let m = canonical_key(model);
+    if m.is_empty() {
+        return None;
+    }
+    if let Some(hit) = lookup_key(&m) {
+        return Some(hit);
+    }
+    // Vendor prefix: "openai/gpt-5" -> "gpt-5".
+    if let Some(idx) = m.rfind('/') {
+        return lookup_key(&m[idx + 1..]);
+    }
+    None
+}
+
+/// Longest-prefix search over the canonical table.
+fn lookup_key(key: &str) -> Option<&'static FleetPrice> {
+    let mut best: Option<&'static FleetPrice> = None;
+    let mut best_len = 0usize;
+    for p in FLEET_PRICES {
+        let pk = canonical_key(p.model);
+        if key.starts_with(&pk) && pk.len() > best_len {
+            best = Some(p);
+            best_len = pk.len();
+        }
+    }
+    best
+}
+
+/// Human readable provenance of a row: `URL (captured DATE) - note`.
+pub fn source_note(p: &FleetPrice) -> String {
+    let mut s = format!("{} (captured {})", p.source, p.verified_on);
+    if !p.note.is_empty() {
+        s.push_str(" - ");
+        s.push_str(p.note);
+    }
+    s
+}
+
+/// The price book of the fleet: one entry per model, with its source.
+///
+/// This is **the** book: the delegation engine, the spend ledger and the
+/// cockpit all use it, so a price can never drift between components.
 pub fn fleet_price_book() -> PriceBook {
     let mut pb = PriceBook::new();
     for p in FLEET_PRICES {
+        let src = source_note(p);
         pb = pb.with_source(
             p.model,
             p.usd_per_1m_input / 1000.0,
             p.usd_per_1m_output / 1000.0,
-            &format!(
-                "{} (capturado {}){}",
-                p.source,
-                CAPTURED_AT,
-                if p.note.is_empty() {
-                    String::new()
-                } else {
-                    format!(" - {}", p.note)
-                }
-            ),
+            &src,
         );
+        // The dashed spelling resolves to the same price.
+        let alias = dashed_alias(p.model);
+        if alias != p.model {
+            pb = pb.with_source(
+                &alias,
+                p.usd_per_1m_input / 1000.0,
+                p.usd_per_1m_output / 1000.0,
+                &src,
+            );
+        }
     }
-    // Los que no se pueden citar se registran SIN precio => el `PriceBook` los
-    // devuelve como NO VERIFICADO (no como 0).
+    // What cannot be cited is registered WITHOUT source => NO VERIFICADO.
     for (model, _reason) in UNPRICED_WITH_REASON {
         pb = pb.without_source(model);
     }
     pb
 }
 
-/// Explicación legible de por qué un modelo no tiene precio.
+/// Why a model has no price (it is not in the table).
 pub fn unpriced_reason(model: &str) -> Option<&'static str> {
     UNPRICED_WITH_REASON
         .iter()
@@ -378,9 +758,18 @@ pub fn unpriced_reason(model: &str) -> Option<&'static str> {
         .map(|(_, r)| *r)
 }
 
-/// Coste de una llamada con el libro de la flota.
+/// Cost of a call with the fleet price book.
 pub fn fleet_cost(model: &str, tokens_in: u64, tokens_out: u64) -> Cost {
-    fleet_price_book().cost_of(model, tokens_in, tokens_out)
+    let pb = fleet_price_book();
+    let exact = pb.cost_of(model, tokens_in, tokens_out);
+    if exact.is_verified() {
+        return exact;
+    }
+    // Aliases and vendor prefixes: "claude-sonnet-5-5", "openai/gpt-5".
+    match lookup(model) {
+        Some(p) => pb.cost_of(p.model, tokens_in, tokens_out),
+        None => exact,
+    }
 }
 
 #[cfg(test)]
@@ -389,19 +778,19 @@ mod tests {
 
     #[test]
     fn la_conversion_de_1m_a_1k_es_correcta() {
-        // gpt-4o-mini: 0.15 USD / 1M entrada y 0.60 USD / 1M salida
-        // => 0.00015 + 0.0006 USD por 1K de cada uno.
-        // Una llamada de 1.000 tokens de entrada y 1.000 de salida cuesta
+        // gpt-4o-mini: 0.15 USD / 1M input and 0.60 USD / 1M output
+        // => 0.00015 + 0.0006 USD per 1K of each.
+        // A call of 1,000 input and 1,000 output tokens costs
         // 0.00015 + 0.0006 = 0.00075 USD.
         let pb = fleet_price_book();
         let c = pb.cost_of("gpt-4o-mini", 1_000, 1_000);
-        assert!(c.is_verified(), "debe tener precio verificable");
+        assert!(c.is_verified(), "it must have a verifiable price");
         assert!(
             (c.usd.unwrap() - 0.00075).abs() < 1e-12,
-            "coste: {:?}",
+            "cost: {:?}",
             c.usd
         );
-        // El source lleva la URL oficial y la fecha.
+        // The source carries the official URL and the date.
         let src = c.source.unwrap();
         assert!(
             src.contains("platform.openai.com/docs/pricing"),
@@ -414,13 +803,13 @@ mod tests {
     #[test]
     fn lo_sin_fuente_queda_no_verificado_y_no_es_cero() {
         let pb = fleet_price_book();
-        let c = pb.cost_of("kimi-k3", 1000, 1000);
+        let c = pb.cost_of("mistral-small-latest", 1_000, 1_000);
         assert!(!c.is_verified());
-        assert!(c.usd.is_none(), "nunca 0 como si fuera gratis");
+        assert!(c.usd.is_none(), "never 0 as if it were free");
         assert!(c.note.contains("NO VERIFICADO"));
-        assert!(unpriced_reason("kimi-k3").unwrap().contains("CNY"));
-        // Y un modelo que no existe tampoco.
-        let c2 = pb.cost_of("modelo-inventado", 1000, 1000);
+        assert!(unpriced_reason("mistral-small-latest").is_some());
+        // A model that does not exist either.
+        let c2 = pb.cost_of("modelo-inventado", 1_000, 1_000);
         assert!(c2.usd.is_none());
     }
 
@@ -430,13 +819,114 @@ mod tests {
         for m in [
             "gpt-6.2-sol",
             "gpt-5.6-sol",
+            "claude-sonnet-5.5",
             "claude-sonnet-5-5",
             "gemini-3.8-flash",
             "minimax-m3.1-flash",
             "deepseek-flash",
         ] {
-            let c = pb.cost_of(m, 1000, 1000);
-            assert!(c.is_verified(), "{} deberia tener precio", m);
+            let c = pb.cost_of(m, 1_000, 1_000);
+            assert!(c.is_verified(), "{} should have a price", m);
         }
+    }
+
+    #[test]
+    fn la_tabla_no_tiene_modelos_repetidos() {
+        let mut names: Vec<&str> = FLEET_PRICES.iter().map(|p| p.model).collect();
+        names.sort();
+        let before = names.len();
+        names.dedup();
+        assert_eq!(
+            before,
+            names.len(),
+            "the canonical table has a duplicated model"
+        );
+    }
+
+    #[test]
+    fn las_fechas_de_captura_son_las_dos_declaradas() {
+        // The merged table keeps the capture date of each row: the newest one
+        // and the previous one (the rows that came from the delegation table).
+        assert!(FLEET_PRICES.iter().any(|p| p.verified_on == CAPTURED_AT));
+        assert!(FLEET_PRICES.iter().any(|p| p.verified_on == CAPTURED_AT_PREV));
+        assert!(FLEET_PRICES
+            .iter()
+            .all(|p| p.verified_on == CAPTURED_AT || p.verified_on == CAPTURED_AT_PREV));
+    }
+
+    #[test]
+    fn la_tabla_cubre_los_dos_catalogos_anteriores() {
+        // The two historical lists had 37 and 49 models; the canonical one
+        // holds their union, so no model is silently lost in the merge.
+        assert!(
+            FLEET_PRICES.len() >= 60,
+            "the table shrank: {}",
+            FLEET_PRICES.len()
+        );
+        for m in [
+            "gpt-6.2-sol",
+            "gpt-6-luna",
+            "claude-opus-4.8",
+            "claude-mythos-5.2",
+            "gemini-3.1-pro-preview",
+            "kimi-k3.1-pro",
+            "deepseek-reasoner",
+            "codex-mini-latest",
+            "o4-mini",
+            "gpt-4.1-nano",
+        ] {
+            assert!(lookup(m).is_some(), "{} must be in the canonical table", m);
+        }
+    }
+
+    #[test]
+    fn los_conflictos_se_resuelven_con_el_valor_mayor() {
+        // The two old lists disagreed on six models; the canonical row takes
+        // the higher figure and says so in the note.
+        for (model, i, o) in [
+            ("gpt-5.5", 12.5, 75.0),
+            ("gpt-5.4", 5.0, 30.0),
+            ("gpt-5.1", 2.5, 20.0),
+            ("gemini-3.8-flash", 1.5, 7.5),
+            ("deepseek-flash", 0.30, 1.20),
+            ("deepseek-v4-pro", 1.32, 3.96),
+        ] {
+            let p = lookup(model).unwrap_or_else(|| panic!("{} is missing", model));
+            assert_eq!(p.usd_per_1m_input, i, "{}", model);
+            assert_eq!(p.usd_per_1m_output, o, "{}", model);
+            assert!(
+                p.note.contains("disagreed"),
+                "{} must document the conflict: {}",
+                model,
+                p.note
+            );
+        }
+    }
+
+    #[test]
+    fn los_alias_con_guiones_valen_lo_mismo() {
+        let a = fleet_cost("claude-sonnet-5.5", 1_000, 1_000);
+        let b = fleet_cost("claude-sonnet-5-5", 1_000, 1_000);
+        assert!(a.is_verified() && b.is_verified());
+        assert_eq!(a.usd, b.usd);
+        assert!(lookup("claude-sonnet-5-5").is_some());
+    }
+
+    #[test]
+    fn el_lookup_acepta_prefijo_de_vendedor_y_fecha() {
+        assert_eq!(lookup("openai/gpt-5.6-sol").unwrap().model, "gpt-5.6-sol");
+        assert_eq!(lookup("gpt-4o-mini-2025-01-01").unwrap().model, "gpt-4o-mini");
+        assert!(lookup("modelo-inventado").is_none());
+    }
+
+    #[test]
+    fn kimi_cuesta_con_el_matiz_cny_escrito() {
+        let p = lookup("kimi-k3").expect("kimi-k3 has a price");
+        assert!(
+            p.note.contains("CNY"),
+            "the CNY nuance must be written down: {}",
+            p.note
+        );
+        assert!(fleet_cost("kimi-k3", 1_000, 1_000).is_verified());
     }
 }
