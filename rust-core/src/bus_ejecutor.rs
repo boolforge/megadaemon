@@ -79,6 +79,10 @@ pub struct Opciones {
     pub simulacion: bool,
     /// Verificar la firma de las cartas (por defecto, sí).
     pub verificar_firmas: bool,
+    /// Sincronizar el tablón con Drive antes de ejecutar (por defecto, sí).
+    ///
+    /// En los tests se desactiva: el Drive real no es un banco de pruebas.
+    pub sincronizar: bool,
 }
 
 impl Default for Opciones {
@@ -89,6 +93,7 @@ impl Default for Opciones {
             forzar: false,
             simulacion: false,
             verificar_firmas: true,
+            sincronizar: true,
         }
     }
 }
@@ -325,7 +330,11 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     }
 
     // 1) Traer las cartas de los demás.
-    let sincronizado = match crate::resonance::sincronizar() {
+    let sincronizado = match if opts.sincronizar {
+        crate::resonance::sincronizar()
+    } else {
+        Ok(json!({"ok": true, "skipped": true, "reason": "sincronizacion desactivada"}))
+    } {
         Ok(v) => {
             inf.bus_ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
             v
@@ -619,4 +628,71 @@ mod tests {
         assert_eq!(inf.saltadas, 0);
         assert!(!inf.bus_ok);
     }
+
+    /// PRUEBA AGENTICA: el worker EJECUTA la tarea que otro nodo publica
+    /// (y entrega el mensaje en su buzon).
+    ///
+    /// MEDIDO (2026-12-03): las tareas se publicaban donde nadie las leia
+    /// (tablón local) y el ejecutor no tenia rama para ellas => el
+    /// subsistema de tareas no hacia nada.  Esta prueba lo cierra.
+    #[test]
+    fn el_worker_ejecuta_la_tarea_publicada() {
+        let dir = std::env::temp_dir().join(format!("md-bus-tarea-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let estado = dir.to_string_lossy().to_string();
+
+        // 1) El emisor publica la tarea en el tablón.
+        {
+            let mut t = crate::resonance::Tablon::abrir(&estado).unwrap();
+            // La clave pública del emisor (así el worker puede verificar).
+            std::fs::write(
+                dir.join(format!("clave-{}.ed25519.pub", t.nodo)),
+                format!("{}\n", t.pub_hex),
+            )
+            .unwrap();
+            t.publicar(
+                TIPO_PETICION,
+                json!({
+                    "destino": "otro-nodo",
+                    "kind": "message",
+                    "task_id": "tarea-1",
+                    "idem_key": "tarea-1",
+                    "payload": {"message": "hola peer"},
+                }),
+            );
+        }
+
+        // 2) El otro nodo ejecuta su ciclo (sin tocar Drive).
+        let opts = Opciones {
+            nodo: "otro-nodo".into(),
+            maximo: 4,
+            forzar: true,
+            simulacion: false,
+            verificar_firmas: true,
+            sincronizar: false,
+        };
+        let inf = ciclo(&opts, Some(&estado));
+        assert_eq!(
+            inf.ejecutadas, 1,
+            "la tarea publicada se ejecuta: {:?}",
+            inf.detalle
+        );
+
+        // 3) El mensaje llega a SU buzón.
+        let buzon = dir.join("inbox").join("otro-nodo.ndjson");
+        let txt = std::fs::read_to_string(&buzon).expect("el buzón del destinatario");
+        assert!(txt.contains("hola peer"), "el mensaje se entrega: {txt}");
+
+        // 4) Y responde (para que el emisor vea la tarea cerrada).
+        let t = crate::resonance::Tablon::abrir(&estado).unwrap();
+        let respuesta = t
+            .cartas
+            .iter()
+            .find(|c| c.tipo == TIPO_RESPUESTA)
+            .expect("el worker responde");
+        assert_eq!(respuesta.cuerpo["idem_key"], "tarea-1");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
 }

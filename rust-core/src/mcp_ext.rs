@@ -1862,6 +1862,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 forzar: b("forzar"),
                 simulacion: b("simulacion"),
                 verificar_firmas: !b("sin_verificar_firmas"),
+                sincronizar: !b("sin_sincronizar"),
             };
             let inf = crate::bus_ejecutor::ciclo(&o, None);
             let v = json!({

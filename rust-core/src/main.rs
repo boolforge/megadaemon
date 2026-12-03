@@ -961,6 +961,7 @@ fn main() {
                 forzar: args.iter().any(|a| a == "--forzar"),
                 simulacion: args.iter().any(|a| a == "--simulacion"),
                 verificar_firmas: !args.iter().any(|a| a == "--sin-verificar-firmas"),
+                sincronizar: !args.iter().any(|a| a == "--sin-sincronizar"),
             };
             let inf = megadaemon_core::bus_ejecutor::ciclo(&o, None);
             let out = serde_json::json!({
