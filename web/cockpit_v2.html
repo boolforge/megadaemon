@@ -6169,6 +6169,23 @@ async function movilRescate(lineas) {
 }
 
 /** La vista Móvil: credenciales + rescate + mantenimiento. */
+/** Installs the rescue gate (the daemon carries it inside). */
+async function pendienteAccion(accion) {
+  if (accion !== "instalar-rescate") return;
+  toast("info", "Installing the rescue gate", "…");
+  const d = await apiCall("/api/rescate", () => fetch("/api/rescate", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ accion: "instalar" })
+  }));
+  if (d && d.ok) {
+    toast("ok", "The rescue gate is installed", d.path || "");
+  } else {
+    toast("warn", "It could not be installed", ((d && d.error) || "") + "");
+  }
+  loadMovil();
+}
+
 async function loadMovil() {
   const cont = $("#movil-alert");
   let creds = null;
@@ -6359,7 +6376,8 @@ function pintarPendientes(creds, resc) {
   if (resc && resc.instalado === false) {
     pend.push({
       titulo: "The rescue gate is not installed in the prefix",
-      como: "Run the rescue command once on the phone; from then on it can be launched from here."
+      como: "The daemon carries it inside: press Install and it can be launched from here.",
+      accion: "instalar-rescate"
     });
   }
   if (!pend.length) {
@@ -6367,7 +6385,9 @@ function pintarPendientes(creds, resc) {
   } else {
     cont.innerHTML = '<div class="notice notice--warn"><div><div class="notice__title">To be fixed (' +
       pend.length + ")</div>" + pend.map(function (p) {
-        return '<div class="mt-2"><strong>' + esc(p.titulo) + "</strong><br><span class=\"small\">" + esc(p.como) + "</span></div>";
+        return '<div class="mt-2"><strong>' + esc(p.titulo) + "</strong><br><span class=\"small\">" + esc(p.como) + "</span>" +
+          (p.accion ? ' <button class="btn btn--sm btn--primary mt-2" data-pend-accion="' + esc(p.accion) + '">Install it</button>' : "") +
+          "</div>";
       }).join("") + "</div></div>";
   }
   // El número de problemas va en la barra (se ve desde cualquier vista).
@@ -6813,6 +6833,9 @@ function bindEvents() {
     if (dl) { downloadShare(dl.getAttribute("data-share-get")); return; }
     const route = e.target.closest("[data-route]");
     if (route) { routeDemand(route.getAttribute("data-route")); return; }
+
+    const pendAccion = e.target.closest("[data-pend-accion]");
+    if (pendAccion) { pendienteAccion(pendAccion.getAttribute("data-pend-accion")); return; }
 
     const canal = e.target.closest("[data-alert-channel]");
     if (canal) { alertChannel(canal.getAttribute("data-alert-channel")); return; }

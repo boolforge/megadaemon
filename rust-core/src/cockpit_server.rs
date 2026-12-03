@@ -647,7 +647,17 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
         // y se lee su salida.
         "/api/rescate" => {
             if method == "POST" {
-                crate::rescate::lanzar()
+                // MEASURED (2026-12-03): el porton se puede instalar desde
+                // aqui (lo lleva el daemon dentro): antes era manual.
+                let accion = cuerpo
+                    .get("accion")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("lanzar")
+                    .to_string();
+                match accion.as_str() {
+                    "instalar" | "install" => crate::rescate::instalar(),
+                    _ => crate::rescate::lanzar(),
+                }
             } else {
                 let n = cuerpo.get("lineas").and_then(|v| v.as_u64()).unwrap_or(200) as usize;
                 crate::rescate::estado(n)

@@ -44,6 +44,59 @@ fn pid_path() -> PathBuf {
     PathBuf::from(state_dir()).join("rescate.pid")
 }
 
+/// El porton que el daemon lleva DENTRO (para poder instalarlo con un
+/// clic, sin copiar nada a mano al movil).
+///
+/// MEASURED (2026-12-03): el jefe: "el rescue gate no esta instalable".
+/// MEDIDO: el porton solo vivia en el repo (`deploy/md-rescate.sh`): en el
+/// movil habia que instalarlo a mano, y la UI solo podia decir "no
+/// instalado".  Ahora el daemon lo lleva dentro (`include_str!`) y lo
+/// instala donde toca con un clic.
+const SCRIPT: &str = include_str!("../../deploy/md-rescate.sh");
+
+/// Instala el porton del rescate en el prefijo (para poder lanzarlo desde
+/// aqui).  Es idempotente y atomico.
+pub fn instalar() -> Value {
+    let destino = script_path();
+    if let Some(parent) = destino.parent() {
+        if let Err(e) = std::fs::create_dir_all(parent) {
+            return json!({
+                "ok": false,
+                "error": format!("mkdir {}: {}", parent.display(), e),
+            });
+        }
+    }
+    let tmp = destino.with_extension("sh.tmp");
+    if let Err(e) = std::fs::write(&tmp, SCRIPT) {
+        return json!({
+            "ok": false,
+            "error": format!("write {}: {}", tmp.display(), e),
+        });
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(e) = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755)) {
+            let _ = std::fs::remove_file(&tmp);
+            return json!({ "ok": false, "error": format!("chmod: {}", e) });
+        }
+    }
+    if let Err(e) = std::fs::rename(&tmp, &destino) {
+        let _ = std::fs::remove_file(&tmp);
+        return json!({
+            "ok": false,
+            "error": format!("rename {}: {}", destino.display(), e),
+        });
+    }
+    json!({
+        "ok": true,
+        "installed": true,
+        "path": destino.to_string_lossy(),
+        "bytes": SCRIPT.len(),
+        "note": "the rescue gate is installed in the prefix: it can be launched from here",
+    })
+}
+
 /// Lanza el rescate en segundo plano.  Devuelve el pid y el log.
 pub fn lanzar() -> Value {
     // Si ya hay uno en curso, NO se lanza otro (dos rescates se pelean por
