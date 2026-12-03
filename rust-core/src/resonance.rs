@@ -257,13 +257,22 @@ impl Tablon {
     }
 
     /// La foto del estado (lo que se sube a Drive): un fichero por nodo.
+    ///
+    /// SÓLO lleva las cartas PROPIAS: si subiera todas, cada nodo
+    /// re-subiria las de los demás y Drive creceria sin limite
+    /// (MEDIDO 2026-12-01).
     pub fn foto(&self) -> Value {
         json!({
             "epoca": self.epoca,
             "nodo": self.nodo,
             "pub": self.pub_hex,
             "actualizado": ahora(),
-            "cartas": self.cartas.iter().map(|c| c.a_json()).collect::<Vec<_>>(),
+            "cartas": self
+                .cartas
+                .iter()
+                .filter(|c| c.nodo == self.nodo)
+                .map(|c| c.a_json())
+                .collect::<Vec<_>>(),
         })
     }
 
@@ -570,7 +579,23 @@ pub fn sincronizar() -> Result<Value, String> {
     let (plegadas, _bytes) = t.plegar().unwrap_or((0, 0));
     let nombre = format!("estado-{}.json", t.nodo);
     let fichero = PathBuf::from(&state).join(&nombre);
-    let cuerpo = serde_json::to_string_pretty(&t.foto()).unwrap_or_default();
+    // SÓLO las cartas PROPIAS (c.nodo == t.nodo): si se subieran todas, cada
+    // nodo volvería a subir las de los demás (que ya están en Drive) y la
+    // carpeta crecería sin límite (MEDIDO 2026-12-01).
+    let cartas = t
+        .cartas
+        .iter()
+        .filter(|c| c.nodo == t.nodo)
+        .map(|c| c.a_json())
+        .collect::<Vec<_>>();
+    let cuerpo = serde_json::to_string_pretty(&json!({
+        "epoca": t.epoca,
+        "nodo": t.nodo,
+        "pub": t.pub_hex,
+        "actualizado": ahora(),
+        "cartas": cartas,
+    }))
+    .unwrap_or_default();
     std::fs::write(&fichero, cuerpo.as_bytes()).map_err(|e| format!("escribir local: {e}"))?;
     let subido = match crate::drive_native::upload_file(
         &fichero,

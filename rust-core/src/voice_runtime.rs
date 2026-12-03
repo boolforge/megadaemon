@@ -1367,22 +1367,18 @@ mod tests {
     /// sigue fuera por defecto (allow-list, no deny-list).
     #[test]
     fn todo_menos_reiniciar_esta_permitido() {
-        for t in [
-            "deploy",
-            "install",
-            "kill",
-            "pkill",
-            "rm",
-            "mv",
-            "cp",
-            "push",
-            "git_push",
-            "shell",
-            "root_exec",
-            "adb_shell",
-        ] {
+        // MEDIDO (2026-12-03, CI 47180052720): esta lista declaraba tools
+        // que NO existen (deploy, install, kill, rm, push, shell...).  La
+        // decision del jefe se implementa con las tools REALES del
+        // registro: root_exec (shell), fs_write, app_control, git_ops y
+        // adb.
+        for t in ["root_exec", "fs_write", "app_control", "git_ops", "adb"] {
             assert!(is_allowed(t), "el jefe permitio {t}");
             assert!(!is_vetoed(t), "{t} ya no esta vetada");
+        }
+        // Y lo que NO son tools reales no se anuncia como permitido.
+        for t in ["deploy", "install", "kill", "shell", "adb_shell"] {
+            assert!(!is_allowed(t), "{t} no es una tool del registro");
         }
         for t in [
             "mesh_claim",
