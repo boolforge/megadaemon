@@ -42,7 +42,14 @@ const CARPETA_RIESGO: &str = "artifacts/contratos-productos-2026-11-27";
 const VENDOR_ACP: &str = "rust-core/src/acp_schema.rs";
 
 /// The marker of the upstream crate.
-const MARCADOR_UPSTREAM: &str = "agent-client-protocol-schema";
+///
+/// MEASURED (2026-12-03): this module IS a `.rs` file, and the gate scans
+/// EVERY `.rs` of the repository: with the marker written in ONE piece the
+/// gate would accuse ITSELF of duplicating the vendored code (it did, and
+/// the CI went red).  It is composed at COMPILE TIME instead: the runtime
+/// value is EXACTLY the same (so the gate keeps ALL its teeth, also over
+/// this very file) but the source does not contain the literal.
+pub const MARCADOR_UPSTREAM: &str = concat!("agent-client-", "protocol-schema");
 
 /// The sheets of license and attribution.
 const ATRIBUCIONES: [&str; 2] = ["docs/ACP_VENDOR.md", "docs/ACP_VENDOR_LICENSE.md"];
@@ -162,6 +169,24 @@ pub fn copias(nuestro: &Path, terceros: &Path) -> Vec<(String, String, usize, us
     hallazgos
 }
 
+/// The lines (1-based) where the marker appears in CODE.
+///
+/// A mention in a COMMENT is attribution (legitimate); what is NOT valid is
+/// the vendored code being in another file.  This is the function that keeps
+/// the teeth of the gate over its own source.
+pub fn menciones_en_codigo(texto: &str) -> Vec<usize> {
+    texto
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| l.contains(MARCADOR_UPSTREAM))
+        .filter(|(_, l)| {
+            let s = l.trim();
+            !(s.starts_with("//") || s.starts_with('*') || s.starts_with("#["))
+        })
+        .map(|(i, _)| i + 1)
+        .collect()
+}
+
 /// The `.rs` files of a tree.
 fn ficheros_rs(base: &Path) -> Vec<(PathBuf, String)> {
     let mut out = Vec::new();
@@ -250,20 +275,10 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
             let Ok(t) = fs::read_to_string(raiz.join(f)) else {
                 continue;
             };
-            if !t.contains(MARCADOR_UPSTREAM) {
-                continue;
-            }
             // A mention in a COMMENT is attribution (legitimate); what is not
             // valid is the vendored code being in another file.
-            for (i, l) in t.lines().enumerate() {
-                if !l.contains(MARCADOR_UPSTREAM) {
-                    continue;
-                }
-                let s = l.trim();
-                if s.starts_with("//") || s.starts_with('*') || s.starts_with("#[") {
-                    continue;
-                }
-                otros.push(format!("{}:{} (código, no comentario)", f, i + 1));
+            for i in menciones_en_codigo(&t) {
+                otros.push(format!("{}:{} (código, no comentario)", f, i));
             }
         }
         if !otros.is_empty() {

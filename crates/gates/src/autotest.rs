@@ -173,6 +173,20 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
         out.push(("propietario", !h.is_empty()));
     }
 
+    // --- the intellectual property: the marker in CODE is caught ----------
+    // The marker is composed at compile time, so this file does not contain
+    // the literal: the self-test uses the constant of the gate (which is the
+    // same value at runtime) to build the fixture.
+    {
+        let m = propietario::MARCADOR_UPSTREAM;
+        let comentario = format!("// {:?}", m);
+        let codigo = format!("const X: &str = {:?};", m);
+        let texto = format!("{}\n{}\n", comentario, codigo);
+        let lineas = propietario::menciones_en_codigo(&texto);
+        // The comment is attribution (legitimate); the code is a copy.
+        out.push(("propietario-marca", lineas == vec![2]));
+    }
+
     // --- the meters: the counters of the unsafe directive ------------------
     {
         let codigo = lex::sin_comentarios(
