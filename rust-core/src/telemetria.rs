@@ -198,6 +198,38 @@ fn desglose_por_transporte(net: &Value) -> Value {
     })
 }
 
+/// El estado del **auto-actualizador**.
+///
+/// MEASURED (2026-12-03, móvil): el móvil se quedó en `77303fc` con releases
+/// nuevas publicadas y no había NINGUNA forma de saber por qué: su log
+/// (`state/auto_update.log`) vive en el móvil, no hay ADB y la API pide el
+/// token de sesión.  Con esto, la telemetría de Drive lo enseña.
+///
+/// Sin secretos: son medidas, hashes y líneas de log propias.
+fn estado_actualizacion(state_dir: Option<&str>) -> Value {
+    let base = state_dir
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| crate::state_dir::state_dir());
+    let texto = std::fs::read_to_string(Path::new(&base).join("auto_update.log")).ok();
+    let lineas: Vec<String> = texto
+        .map(|t| {
+            let v: Vec<String> = t.lines().rev().take(12).map(|s| s.to_string()).collect();
+            v.into_iter().rev().collect()
+        })
+        .unwrap_or_default();
+    let intervalo = std::env::var("MD_AUTO_UPDATE_INTERVAL_MIN")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(30);
+    json!({
+        "activo": std::env::var("MD_NO_AUTO_UPDATE").ok().as_deref() != Some("1"),
+        "intervalo_min": intervalo,
+        "sha_en_disco": crate::self_update::sha_en_disco(),
+        "sha_en_servicio": crate::self_update::sha_de_arranque(),
+        "log": lineas,
+    })
+}
+
 /// Recolecta el estado completo del nodo.
 ///
 /// Devuelve un JSON **sin secretos**: sólo medidas, nombres y hashes.
@@ -209,6 +241,9 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
         "build": crate::self_update::build_commit(),
         "version": env!("CARGO_PKG_VERSION"),
     });
+    // El auto-actualizador: sin esto no hay forma de saber (desde fuera del
+    // móvil) por qué un nodo no se actualiza.
+    v["actualizacion"] = estado_actualizacion(state_dir);
 
     // --- energía ------------------------------------------------------------
     let cap = leer(sd.as_deref(), "/sys/class/power_supply/battery/capacity");
@@ -493,6 +528,20 @@ pub fn a_markdown(v: &Value) -> String {
     s.push_str(&format!(
         "- build: `{}`\n",
         v["build"].as_str().unwrap_or("?")
+    ));
+    // El auto-actualizador (lo que explica que un nodo no se actualice).
+    let act = &v["actualizacion"];
+    let activo = act["activo"].as_bool().unwrap_or(false);
+    let intervalo = act["intervalo_min"].as_u64().unwrap_or(0);
+    let sha_corto: String = act["sha_en_disco"].as_str().unwrap_or("").chars().take(16).collect();
+    s.push_str(&format!(
+        "- auto-update: {} | sha en disco: `{}`\n",
+        if activo {
+            format!("activo (cada {intervalo} min)")
+        } else {
+            "DESACTIVADO".to_string()
+        },
+        if sha_corto.is_empty() { "?".to_string() } else { sha_corto }
     ));
     if let Some(c) = v["bateria"]["capacidad_pct"].as_u64() {
         s.push_str(&format!(
