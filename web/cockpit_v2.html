@@ -5266,6 +5266,59 @@ function paintVoice() {
     dl.appendChild(mk("dd", "mono small", JSON.stringify(d).slice(0, 600)));
   }
   box.appendChild(dl);
+  paintVoiceTools(box, d);
+}
+
+/**
+ * Pinta las DOS listas de tools de la voz.
+ *
+ * MEASURED (2026-12-03): el panel de voz enseñaba el estado pero NO las
+ * listas, y el jefe pregunto que eran los "vetoed_tools".  El motivo de que
+ * la voz se niegue a desplegar o reiniciar estaba en el daemon (la razon de
+ * cada veto) y no se veia en ninguna parte de la UI: la UI era mas opaca
+ * que el motor.
+ *
+ * Lo que se pinta:
+ *   - las tools que la voz SI puede usar (allow-list),
+ *   - las tools que la voz NO puede usar y POR QUE (veto = decision humana).
+ */
+function paintVoiceTools(box, d) {
+  const chips = function (arr, cls) {
+    const wrap = mk("div", "small");
+    wrap.style.display = "flex";
+    wrap.style.flexWrap = "wrap";
+    wrap.style.gap = "4px";
+    arr.forEach(function (t) {
+      const c = mk("span", "chip " + cls, String(t));
+      wrap.appendChild(c);
+    });
+    return wrap;
+  };
+  const allowed = Array.isArray(d.allowed_tools) ? d.allowed_tools : [];
+  const vetoed = Array.isArray(d.vetoed_tools) ? d.vetoed_tools : [];
+  if (!allowed.length && !vetoed.length) return;
+
+  if (allowed.length) {
+    const sec = mk("div", "mt-3");
+    sec.appendChild(mk("div", "small muted", "Tools the voice MAY use (" + allowed.length + ")"));
+    sec.appendChild(chips(allowed, "chip--accent"));
+    box.appendChild(sec);
+  }
+
+  if (vetoed.length) {
+    const warn = mk("div", "notice notice--warn mt-3");
+    const inner = mk("div");
+    inner.appendChild(mk("div", "notice__title",
+      "Tools the voice MUST NOT use (" + vetoed.length + ")"));
+    inner.appendChild(mk("div", "small",
+      "The voice is an agent, not a deployer: these tools change the device " +
+      "or the repository, so they need an explicit human decision. When the " +
+      "voice is asked for one of them it says which tool and why instead of " +
+      "pretending it did nothing."));
+    inner.appendChild(chips(vetoed, "chip--danger"));
+    warn.appendChild(inner);
+    box.appendChild(warn);
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
