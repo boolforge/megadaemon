@@ -679,8 +679,10 @@ mod tests {
             inf.detalle
         );
 
-        // 3) El mensaje llega a SU buzón.
-        let buzon = dir.join("inbox").join("otro-nodo.ndjson");
+        // 3) El mensaje llega a SU buzón (el del nodo que lo ejecuta).
+        let buzon = dir
+            .join("inbox")
+            .join(format!("{}.ndjson", crate::resonance::nodo_actual()));
         let txt = std::fs::read_to_string(&buzon).expect("el buzón del destinatario");
         assert!(txt.contains("hola peer"), "el mensaje se entrega: {txt}");
 
