@@ -346,7 +346,7 @@ impl NnapiApi {
                     feature_level = Some(fl);
                 }
             }
-            let is_exynos_npu = name_matches_exynos_npu(&name);
+            let device_name_suggests_exynos_npu = name_suggests_exynos_npu(&name);
             out.push((
                 dev,
                 NnapiDevice {
@@ -361,7 +361,7 @@ impl NnapiApi {
                     },
                     type_known,
                     feature_level,
-                    is_exynos_npu,
+                    device_name_suggests_exynos_npu,
                 },
             ));
         }
@@ -382,18 +382,16 @@ pub struct NnapiDevice {
     pub type_known: bool,
     /// ANeuralNetworksDevice_getFeatureLevel (API 29+), si el driver lo da.
     pub feature_level: Option<i32>,
-    /// El nombre identifica explicitamente el NPU de Exynos? Un ACCELERATOR
-    /// generico NO es prueba de NPU Samsung.
-    pub is_exynos_npu: bool,
+    /// Heurística basada solo en el nombre que informa el driver. No confirma
+    /// fabricante, SoC ni identidad del hardware.
+    pub device_name_suggests_exynos_npu: bool,
 }
 
-/// El nombre del dispositivo delata un NPU de Exynos?
+/// El nombre reportado por el driver sugiere un NPU de Exynos?
 ///
-/// El tipo ACCELERATOR solo dice "hay un acelerador": en el Galaxy S21 lo
-/// publica el driver android.hardware.neuralnetworks@1.3-service.eden-drv
-/// (backend EDEN). Exigimos que el nombre mencione Exynos/Samsung Y NPU para
-/// poder afirmar que es el NPU del SoC y no otro acelerador.
-pub fn name_matches_exynos_npu(name: &str) -> bool {
+/// Esta heurística sirve para diagnóstico, nunca para verificar identidad:
+/// el nombre lo entrega el driver y puede ser genérico, incorrecto o falso.
+pub fn name_suggests_exynos_npu(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     let brand = n.contains("exynos") || n.contains("samsung");
     let kind = n.contains("npu") || n.contains("vertex") || n.contains("eden");
@@ -405,7 +403,7 @@ pub fn device_type_label(t: i32) -> &'static str {
         1 => "OTHER",
         DEVICE_CPU => "CPU",
         DEVICE_GPU => "GPU",
-        DEVICE_ACCELERATOR => "ACCELERATOR (NPU)",
+        DEVICE_ACCELERATOR => "ACCELERATOR",
         _ => "UNKNOWN",
     }
 }
@@ -819,7 +817,8 @@ pub struct ExecInfo {
     /// "device-pinned" | "generic-fallback" | "device-pinned-executed" |
     /// "generic-fallback-executed" | "cpu-reference".
     pub execution_status: String,
-    /// El dispositivo identificado es el NPU de Exynos (nombre + tipo)?
+    /// Siempre false con las APIs disponibles: NNAPI no aporta identidad
+    /// autenticada de fabricante/SoC. El nombre sugerido queda en cada device.
     pub npu_verified: bool,
 }
 
@@ -954,7 +953,9 @@ impl NnapiBackend {
             } else {
                 "generic-fallback".to_string()
             },
-            npu_verified: device.is_exynos_npu,
+            // NNAPI expone tipo, nombre y versión, no una identidad autenticada
+            // del SoC. Un nombre coincidente no demuestra que sea Exynos.
+            npu_verified: false,
         };
 
         Ok((
@@ -1386,7 +1387,6 @@ pub fn probe() -> ExecInfo {
                 .find(|d| d.device_type == DEVICE_ACCELERATOR)
                 .map(|d| d.name.clone())
                 .unwrap_or_default();
-            let npu_verified = devices.iter().any(|d| d.is_exynos_npu);
             ExecInfo {
                 backend: if devices.iter().any(|d| d.device_type == DEVICE_ACCELERATOR) {
                     "nnapi:accelerator".into()
@@ -1414,7 +1414,7 @@ pub fn probe() -> ExecInfo {
                 requested_device,
                 compiled_device: "none".to_string(),
                 execution_status: "probe-only".to_string(),
-                npu_verified,
+                npu_verified: false,
             }
         }
         None => ExecInfo {

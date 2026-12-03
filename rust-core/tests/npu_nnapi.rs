@@ -306,7 +306,7 @@ mod contrato_identify {
 
     use super::*;
     use std::ffi::CString;
-    use std::os::raw::{c_char, c_int, c_uint, c_void};
+    use std::os::raw::{c_int, c_uint, c_void};
 
     type FnCreate = unsafe extern "C" fn(*mut *mut c_void) -> c_int;
     type FnAddOperand = unsafe extern "C" fn(*mut c_void, *const npu_nnapi::OperandType) -> c_int;
@@ -314,12 +314,15 @@ mod contrato_identify {
     type FnFinish = unsafe extern "C" fn(*mut c_void) -> c_int;
     type FnFree = unsafe extern "C" fn(*mut c_void);
 
-    fn sym<T: Copy>(h: *mut c_void, name: &str) -> T {
-        unsafe {
-            let p = libc::dlsym(h, CString::new(name).unwrap().as_ptr());
-            assert!(!p.is_null(), "simbolo ausente: {}", name);
-            std::mem::transmute(p)
-        }
+    macro_rules! fake_symbol {
+        ($handle:expr, $name:literal, $ty:ty) => {{
+            let name = CString::new($name).unwrap();
+            let symbol = unsafe { libc::dlsym($handle, name.as_ptr()) };
+            assert!(!symbol.is_null(), "simbolo ausente: {}", $name);
+            // SAFETY: this test resolves named C functions from the fake
+            // NNAPI shared library and declares the matching ABI per symbol.
+            unsafe { std::mem::transmute::<*mut c_void, $ty>(symbol) }
+        }};
     }
 
     fn fake() -> Option<(*mut c_void, PathBuf)> {
@@ -335,11 +338,15 @@ mod contrato_identify {
     /// Crea un modelo con `n` operandos triviales (escalares).
     fn model(n: u32) -> (*mut c_void, FnAddOperand, FnIdentify, FnFinish, FnFree) {
         let (h, _lib) = fake().expect("la NNAPI falsa debe compilar");
-        let create: FnCreate = sym(h, "ANeuralNetworksModel_create");
-        let add_op: FnAddOperand = sym(h, "ANeuralNetworksModel_addOperand");
-        let identify: FnIdentify = sym(h, "ANeuralNetworksModel_identifyInputsAndOutputs");
-        let finish: FnFinish = sym(h, "ANeuralNetworksModel_finish");
-        let free: FnFree = sym(h, "ANeuralNetworksModel_free");
+        let create: FnCreate = fake_symbol!(h, "ANeuralNetworksModel_create", FnCreate);
+        let add_op: FnAddOperand = fake_symbol!(h, "ANeuralNetworksModel_addOperand", FnAddOperand);
+        let identify: FnIdentify = fake_symbol!(
+            h,
+            "ANeuralNetworksModel_identifyInputsAndOutputs",
+            FnIdentify
+        );
+        let finish: FnFinish = fake_symbol!(h, "ANeuralNetworksModel_finish", FnFinish);
+        let free: FnFree = fake_symbol!(h, "ANeuralNetworksModel_free", FnFree);
         let mut m: *mut c_void = std::ptr::null_mut();
         assert_eq!(unsafe { create(&mut m) }, 0);
         for _ in 0..n {
@@ -359,7 +366,7 @@ mod contrato_identify {
 
     #[test]
     fn identify_rechaza_sin_entradas_o_sin_salidas() {
-        let (m, _a, identify, finish, free) = model(2);
+        let (m, _a, identify, _finish, free) = model(2);
         let none: [c_uint; 1] = [0];
         // sin entradas
         let rc = unsafe { identify(m, 0, none.as_ptr(), 1, none.as_ptr()) };
@@ -440,12 +447,23 @@ fn las_salidas_firmadas_usan_zero_point_128() {
 }
 
 #[test]
-fn un_accelerator_generico_no_prueba_de_npu_de_exynos() {
-    assert!(npu_nnapi::name_matches_exynos_npu("Exynos NPU (EDEN)"));
-    assert!(npu_nnapi::name_matches_exynos_npu("Samsung Vertex NPU"));
-    assert!(npu_nnapi::name_matches_exynos_npu("Fake Exynos NPU (EDEN)"));
-    assert!(!npu_nnapi::name_matches_exynos_npu("Mali-G78"));
-    assert!(!npu_nnapi::name_matches_exynos_npu("Generic Accelerator"));
+fn el_nombre_del_accelerator_es_solo_una_sugerencia_no_verificada() {
+    assert!(npu_nnapi::name_suggests_exynos_npu("Exynos NPU (EDEN)"));
+    assert!(npu_nnapi::name_suggests_exynos_npu("Samsung Vertex NPU"));
+    assert!(npu_nnapi::name_suggests_exynos_npu("Fake Exynos NPU (EDEN)"));
+    assert!(!npu_nnapi::name_suggests_exynos_npu("Mali-G78"));
+    assert!(!npu_nnapi::name_suggests_exynos_npu("Generic Accelerator"));
+    let device = npu_nnapi::NnapiDevice {
+        index: 0,
+        name: "Fake Exynos NPU (EDEN)".into(),
+        version: "test".into(),
+        device_type: npu_nnapi::DEVICE_ACCELERATOR,
+        type_label: "ACCELERATOR".into(),
+        type_known: true,
+        feature_level: Some(29),
+        device_name_suggests_exynos_npu: true,
+    };
+    assert!(device.device_name_suggests_exynos_npu);
 }
 
 #[test]

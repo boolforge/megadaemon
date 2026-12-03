@@ -105,6 +105,8 @@ jobs:
       # 15-20 min de runner.  Este gate lo detecta en segundos.
       - name: ningun arnés copia módulos de la librería
         run: python3 tools/check-arnes.py
+      - name: tests del parser ENNC
+        run: python3 -m unittest discover -s tests -p 'test_nnc_parse.py'
       # MEASURED (2026-12-01): la UI v2 es un fichero HTML gigante que va
       # EMBEBIDO en el binario ⇒ ningún `cargo test` la compila: un `id`
       # duplicado, un `data-goto` roto o un HTML mal anidado sólo se ven en
