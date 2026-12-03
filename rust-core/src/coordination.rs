@@ -696,6 +696,71 @@ impl TaskBoard {
     }
 }
 
+/// The worker of the board: it claims the queued tasks and executes them.
+///
+/// MEASURED (2026-12-03): the boss: "the tasks are ignored ('queued',
+/// 'Claim' button)".  MEASURED: `claim_task` was called by NOBODY (only
+/// by the tests) => the tasks stayed in "queued" until somebody pressed
+/// Claim by hand.
+///
+/// Now a thread claims them alone (when this instance can work), runs them
+/// with the agent and reports the result (done/failed).
+pub fn worker(minutos: u64, state_dir: Option<&str>) -> std::thread::JoinHandle<()> {
+    // The `state_dir` becomes a `String` BEFORE moving it to the thread:
+    // a reference could not outlive its owner.
+    let sd = state_dir.map(|s| s.to_string());
+    std::thread::Builder::new()
+        .name("board-worker".to_string())
+        .spawn(move || {
+            let base = std::time::Duration::from_secs(minutos.max(1) * 60);
+            loop {
+                std::thread::sleep(base);
+                if let Err(e) = ciclo(&sd) {
+                    eprintln!("board: {e}");
+                }
+            }
+        })
+        .expect("board worker")
+}
+
+/// One cycle of the board worker: claim a queued task and run it.
+fn ciclo(state_dir: &Option<String>) -> Result<(), String> {
+    let dir = state_dir
+        .clone()
+        .unwrap_or_else(crate::cockpit_server::state_dir);
+    let path = Path::new(&dir).join("board.sqlite");
+    if !path.exists() {
+        return Ok(());
+    }
+    let board = TaskBoard::open(&path.to_string_lossy())?;
+    // The leases that expired go back to the queue.
+    let _ = board.reclaim_expired();
+    let Some(t) = board.list_tasks(Some(TaskStatus::Queued))?.into_iter().next() else {
+        return Ok(());
+    };
+    // Only if this instance can work (the battery is the limit).
+    let (pstate, _pol) = crate::power_policy::current_policy();
+    if pstate.capacity_pct.unwrap_or(100) < 15 && !pstate.charging {
+        return Ok(());
+    }
+    let owner = crate::mesh::instance_id();
+    if !board.claim_task(&t.id, &owner, 300)? {
+        return Ok(());
+    }
+    eprintln!("board: '{}' reclamada y en ejecucion", t.title);
+    let r = crate::agent_core::run(&t.title, true, 5);
+    let ok = r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    let report = r
+        .get("summary")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .chars()
+        .take(400)
+        .collect::<String>();
+    board.report_task(&t.id, &owner, ok, &report)?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Utilidades
 // ---------------------------------------------------------------------------

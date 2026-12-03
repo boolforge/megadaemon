@@ -378,6 +378,20 @@ fn main() {
                         ),
                         Err(e) => eprintln!("bus: no se pudo desplegar: {e}"),
                     }
+                    // MEASURED (2026-12-03): el TRABAJADOR del tablon
+                    // compartido existia pero NO LO ARRANCABA NADIE => las
+                    // tareas que publicaba otro nodo se quedaban en
+                    // "queued" sin ejecutarse nunca ("estas cosas se
+                    // ignoran").  Ahora el daemon lo arranca.
+                    let _bus_worker =
+                        megadaemon_core::bus_ejecutor::bucle(1, Some(dir.as_str()));
+
+                    // Y el trabajador del tablero SQLite: reclama solo las
+                    // tareas en cola y las ejecuta (el boton "Claim" era la
+                    // unica manera de que alguien las tomara).
+                    let sd = std::env::var("MEGADAEMON_STATE_DIR").ok();
+                    let _board_worker = megadaemon_core::coordination::worker(1, sd.as_deref());
+
                     // Latido: cada 45 s se renueva la presencia en el tablero,
                     // para que los demas nodos vean a esta instancia viva.
                     std::thread::Builder::new()
