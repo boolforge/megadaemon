@@ -695,6 +695,16 @@
 
       <div class="card">
         <div class="card__head">
+          <h2 class="card__title">The swarm now</h2>
+          <span class="small muted">the nodes that are alive and the work in flight</span>
+        </div>
+        <div class="table-wrap" id="enjambre-nodos"></div>
+        <div class="card__head mt-3"><h2 class="card__title">Work in flight</h2></div>
+        <div class="table-wrap" id="enjambre-enjambre"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
           <h2 class="card__title">Findings</h2>
           <span class="badge" id="enjambre-contador">—</span>
         </div>
@@ -5263,6 +5273,39 @@ async function loadEnjambre() {
     selKi.appendChild(o);
   });
   selAg.value = curA; selKi.value = curK;
+
+  // El enjambre REAL: los nodos vivos y el trabajo en curso (el local y
+  // el del tablon COMPARTIDO, que es el de los otros nodos).
+  const ident = d.node_identities || [];
+  const peers = d.peers || [];
+  const nodos = ident.concat(peers);
+  $('#enjambre-nodos').innerHTML = nodos.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr>' +
+      "<th>Node</th><th>Role</th><th>Device</th><th>Last seen</th><th>Load</th>" +
+      "</tr></thead><tbody>" +
+      nodos.map(function (n) {
+        return "<tr><td class='mono small'>" + esc(n.id || "—") + "</td>" +
+          "<td><span class='chip'>" + esc(n.role || "worker") + "</span></td>" +
+          "<td class='small'>" + esc(n.device || n.hostname || "—") + " · " + esc(n.platform || "") + "</td>" +
+          "<td class='small muted'>" + esc(n.last_seen || "—") + "</td>" +
+          "<td class='table__num'>" +
+          (n.load !== undefined && n.load !== null ? Number(n.load).toFixed(2) : "—") + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+    : '<div class="empty"><div class="empty__title">No nodes</div><div class="empty__reason">The swarm has no instances registered yet.</div></div>';
+
+  constShared = (d.tasks || []).concat(d.shared_tasks || []);
+  $('#enjambre-enjambre').innerHTML = constShared.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr>' +
+      "<th>Task</th><th>Kind</th><th>Status</th><th>Owner</th>" +
+      "</tr></thead><tbody>" +
+      constShared.map(function (t) {
+        const estado = t.status || t.state || "—";
+        return "<tr><td class='mono small'>" + esc(t.id || t.task_id || "—") + "</td>" +
+          "<td class='small'>" + esc(t.kind || t.title || "—") + "</td>" +
+          "<td><span class='chip'>" + esc(estado) + "</span></td>" +
+          "<td class='small mono'>" + esc(t.owner || "—") + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+    : '<div class="empty"><div class="empty__title">No work in flight</div><div class="empty__reason">Nobody has queued anything on the board.</div></div>';
 
   // Raíces leídas (honestidad: dónde se buscó el material).
   const roots = d.roots || [];

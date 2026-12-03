@@ -4388,6 +4388,10 @@ fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
         "node_identities": identities,
         "tasks": board_tasks,
         "peers": board_peers,
+        // MEASURED (2026-12-03): la vista del Swarm solo teacha los
+        // hallazgos de RE: el enjambre (quien esta vivo y que esta
+        // haciendo) no aparecia.  El tablon COMPARTIDO entra aqui.
+        "shared_tasks": tareas_del_tablon(),
         "journal": journal_lines,
         "roots": root_report,
         "redactions": redactions,
