@@ -1275,7 +1275,9 @@ fn tareas_del_tablon() -> Vec<Value> {
         return Vec::new();
     };
     let _ = t.cargar_local();
-    let mut estados: std::collections::HashMap<String, (bool, String)> = Default::default();
+    // (ok, resumen, nodo que RESPONDE = el que ejecutó la tarea)
+    let mut estados: std::collections::HashMap<String, (bool, String, String)> =
+        Default::default();
     for c in &t.cartas {
         if c.tipo != crate::bus_ejecutor::TIPO_RESPUESTA {
             continue;
@@ -1293,7 +1295,7 @@ fn tareas_del_tablon() -> Vec<Value> {
             .as_str()
             .unwrap_or("")
             .to_string();
-        estados.insert(key, (ok, resumen));
+        estados.insert(key, (ok, resumen, c.nodo.clone()));
     }
     let mut out: Vec<Value> = Vec::new();
     for c in &t.cartas {
@@ -1306,10 +1308,10 @@ fn tareas_del_tablon() -> Vec<Value> {
             .to_string();
         let key = c.cuerpo["idem_key"].as_str().unwrap_or(&id).trim().to_string();
         let (estado, owner) = match estados.get(&key) {
-            Some((true, _)) => ("done", c.nodo.clone()),
-            Some((false, err)) => (
+            Some((true, _, quien)) => ("done", quien.clone()),
+            Some((false, err, quien)) => (
                 "failed",
-                format!("{}: {}", c.nodo, if err.is_empty() { "error" } else { err }),
+                format!("{}: {}", quien, if err.is_empty() { "error" } else { err }),
             ),
             None => ("published", String::new()),
         };
