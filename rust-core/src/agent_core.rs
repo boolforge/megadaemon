@@ -561,7 +561,7 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
         }
         "messaging.ingest" => {
             let r = crate::messaging::ingest_all();
-            json!({ "ok": true, "summary": "Mensajería ingestada", "detail": r })
+            json!({ "ok": true, "summary": "Messaging ingested", "detail": r })
         }
         "conversations.digest" => {
             // MEDIDO (2026-12-03, el jefe): "el agente lee y conserva las
@@ -696,7 +696,7 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
         }
         "messaging.inventory" => {
             let r = crate::messaging::inventory();
-            json!({ "ok": true, "summary": "Inventario de mensajería", "detail": r })
+            json!({ "ok": true, "summary": "Messaging inventory", "detail": r })
         }
         "alerts.check" => {
             let r = crate::alerts::check_rules();
@@ -708,7 +708,7 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
         }
         "device.overview" => {
             let r = crate::android::system_overview();
-            json!({ "ok": true, "summary": "Resumen del dispositivo", "detail": r })
+            json!({ "ok": true, "summary": "Device summary", "detail": r })
         }
         "device.apps" => {
             let scope = payload
@@ -757,7 +757,7 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
         }
         "root.stealth.status" => {
             let r = crate::root_stealth::status();
-            json!({ "ok": true, "summary": "Estado del perfil de ocultación", "detail": r })
+            json!({ "ok": true, "summary": "State of the hiding profile", "detail": r })
         }
         "root.stealth.apply" => {
             let confirm = payload
@@ -769,7 +769,7 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
                 .and_then(|v| v.as_str())
                 .unwrap_or("all");
             let r = crate::root_stealth::apply(scope, confirm);
-            json!({ "ok": r["ok"].clone(), "summary": "Perfil de ocultación aplicado", "detail": r })
+            json!({ "ok": r["ok"].clone(), "summary": "Hiding profile applied", "detail": r })
         }
         "root.occlusion.audit" => {
             // Banco de pruebas de ocultación de root, ejecutable desde el
@@ -840,7 +840,7 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
         // v16 — automatización: el agente puede pilotar los módulos nuevos.
         "automation.list" => {
             let r = crate::automation_runtime::automation_list();
-            json!({ "ok": true, "summary": format!("{} reglas de automatización", r["count"].clone()), "detail": r })
+            json!({ "ok": true, "summary": format!("{} automation rules", r["count"].clone()), "detail": r })
         }
         "automation.poll" => {
             let r = crate::automation_runtime::automation_poll(true);
@@ -880,11 +880,11 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
             let r = crate::automation_runtime::energy_apply(profile);
-            json!({ "ok": true, "summary": format!("política de energía aplicada (perfil '{}')", r["profile"].clone()), "detail": r })
+            json!({ "ok": true, "summary": format!("energy policy applied (perfil '{}')", r["profile"].clone()), "detail": r })
         }
         "comms.status" => {
             let r = crate::automation_runtime::comms_status();
-            json!({ "ok": true, "summary": "estado de la automatización de comunicaciones", "detail": r })
+            json!({ "ok": true, "summary": "state of the messaging automation", "detail": r })
         }
         "comms.decide" => {
             let kind = payload
@@ -902,7 +902,7 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
         }
         "bridge.report" => {
             let r = crate::automation_runtime::bridge_report();
-            json!({ "ok": true, "summary": "informe del puente con los automatizadores instalados", "detail": r })
+            json!({ "ok": true, "summary": "report of the bridge with the installed automators", "detail": r })
         }
         "bridge.detect" => {
             let r = crate::automation_runtime::bridge_detect();

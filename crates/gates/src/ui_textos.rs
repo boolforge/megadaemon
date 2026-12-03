@@ -43,6 +43,10 @@ pub const HTML: &[&str] = &[
 pub const CLAVES_RUST: &[&str] = &[
     "motivo", "hint", "detail", "reason", "nota", "description", "policy",
     "exchange", "texto", "mensaje", "error", "label", "etiqueta",
+    // MEASURED (2026-12-03): la clave "summary" (la salida del agente, la
+    // que ve el jefe en la cola de trabajos) seguia en espanol y el gate
+    // no la vigilaba: un gate que no mira lo que se lee es un gate roto.
+    "summary",
 ];
 
 /// Words that give Spanish prose away.

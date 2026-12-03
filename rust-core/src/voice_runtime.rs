@@ -665,7 +665,7 @@ impl Executor for DaemonExecutor {
                 let r = webui::node_message(&peer, &redact(&msg), "");
                 Ok(json!({
                     "ok": r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
-                    "summary": format!("pregunta depositada en el buzón de {}", peer),
+                    "summary": format!("question deposited in the mailbox of {}", peer),
                     "peer": peer,
                     "task_id": r.get("task_id").cloned().unwrap_or(Value::Null),
                 }))
