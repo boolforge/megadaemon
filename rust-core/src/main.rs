@@ -239,6 +239,10 @@ fn main() {
                                 "puerto": 9090,
                                 "inst": megadaemon_core::mesh::instance_id_de(&dir),
                                 "node": megadaemon_core::resonance::nodo_actual(),
+                                "caps": megadaemon_core::capability::registry()
+                                    .iter()
+                                    .map(|c| c.id)
+                                    .collect::<Vec<&str>>(),
                             });
                             if let Ok(mut t) = megadaemon_core::resonance::Tablon::abrir(&dir) {
                                 t.publicar("latido", cuerpo);
@@ -326,6 +330,10 @@ fn main() {
                                         "build": megadaemon_core::self_update::build_commit(),
                                         "inst": megadaemon_core::mesh::instance_id_de(&dir2),
                                         "node": megadaemon_core::resonance::nodo_actual(),
+                                        "caps": megadaemon_core::capability::registry()
+                                            .iter()
+                                            .map(|c| c.id)
+                                            .collect::<Vec<&str>>(),
                                     });
                                     if let Ok(mut t) =
                                         megadaemon_core::resonance::Tablon::abrir(&dir2)

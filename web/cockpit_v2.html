@@ -3047,6 +3047,10 @@ async function loadResumen() {
   }
   $('#resumen-alertas').innerHTML = alerts.join("");
 
+  // El inventario REAL de capacidades (subsistemas + tools + tipos de
+  // trabajo + rutas de la API): el jefe veia solo los 18 subsistemas.
+  const capInv = (d.capabilities || {}).inventory || {};
+
   // Cola (resumen)
   const byState = (d.queue && d.queue.by_state) || {};
   const q = Object.keys(byState).map(function (k) { return k + ": " + byState[k]; }).join(" · ");
@@ -3062,7 +3066,11 @@ async function loadResumen() {
     "<dt>Power policy</dt><dd>" + esc((pw.policy || {}).name || "—") + " — " + esc((pw.policy || {}).reason || "") + "</dd>" +
     "<dt>Governor</dt><dd>" + esc(pw.governor || "—") + "</dd>" +
     "<dt>Storage</dt><dd>" + esc(d.daemon.state_dir || "—") + "</dd>" +
-    "<dt>Capabilities</dt><dd>" + ((d.capabilities || {}).healthy || 0) + " healthy out of " + ((d.capabilities || {}).total || 0) + "</dd>" +
+    "<dt>Capabilities</dt><dd>" + ((d.capabilities || {}).healthy || 0) + " healthy out of " + ((d.capabilities || {}).total || 0) +
+    " subsystems &middot; " + ((capInv.counts || {}).total || 0) + " in total (" +
+    ((capInv.counts || {}).tools || 0) + " tools, " +
+    ((capInv.counts || {}).kinds || 0) + " job kinds, " +
+    ((capInv.counts || {}).api_routes || 0) + " API routes)</dd>" +
     "<dt>LLM</dt><dd>" + esc((d.llm || {}).default_model || "—") + " · " + ((d.llm || {}).ready || 0) + "/" + ((d.llm || {}).providers || 0) + " ready</dd>" +
     "<dt>Shared files</dt><dd>" + ((d.share || {}).files || 0) + " · " + fmtBytes((d.share || {}).bytes || 0) + "</dd>";
 }
@@ -3278,7 +3286,7 @@ function renderBoard(d) {
     box.innerHTML = '<div class="empty"><div class="empty__title">No registered instances</div><div class="empty__reason">The SQLite board has no rows in <code>instances</code>: the bus has not registered anyone yet (not deployed yet).</div></div>';
   } else {
     box.innerHTML = '<div class="table-wrap"><table class="table"><thead><tr>' +
-      "<th>Instance</th><th>Role</th><th>Device</th><th>Version</th><th>Seen</th>" +
+      "<th>Instance</th><th>Role</th><th>Device</th><th>Capabilities</th><th>Version</th><th>Seen</th>" +
       "</tr></thead><tbody>" +
       inst.map(function (i) {
         const mine = d.my_instance && i.id === d.my_instance.id;
@@ -3302,6 +3310,9 @@ function renderBoard(d) {
           "<td><span class='chip'>" + esc(i.role || "—") + "</span></td>" +
           "<td class='small'>" + esc(i.device || "—") +
           (alias.length ? "<div class='muted small'>also known as " + esc(alias.join(", ")) + "</div>" : "") + "</td>" +
+          "<td class='small'>" + (i.capabilities && i.capabilities.length
+            ? esc(i.capabilities.length) + " &middot; " + esc(i.capabilities.join(", "))
+            : "<span class='muted'>not declared</span>") + "</td>" +
           "<td class='small muted'>" + esc(i.version || "—") + "</td>" +
           "<td class='small muted'>" + esc(cuando) + "</td></tr>";
       }).join("") + "</tbody></table></div>";

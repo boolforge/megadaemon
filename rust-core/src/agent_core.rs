@@ -735,8 +735,25 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             json!({ "ok": r["ok"].clone(), "summary": format!("Scrape {} → {} bytes", url, r["bytes"].clone()), "detail": r })
         }
         "capabilities.verify" => {
-            let r = crate::capability::verify();
-            json!({ "ok": true, "summary": format!("{}/{} capacidades sanas", r["healthy"].clone(), r["total"].clone()), "detail": r })
+            // MEASURED (2026-12-03): esto decia "18" (los subsistemas) y
+            // el jefe: "las mostradas son menos de las reales".  Ahora sale
+            // el inventario REAL (subsistemas + tools + tipos de trabajo +
+            // rutas de la API) y en ingles.
+            let inv = crate::capability::inventario();
+            let c = inv["counts"].clone();
+            json!({
+                "ok": true,
+                "summary": format!(
+                    "{} capabilities: {} subsystems ({} healthy), {} tools, {} job kinds, {} API routes",
+                    c["total"].clone(),
+                    c["subsystems"].clone(),
+                    c["subsystems_healthy"].clone(),
+                    c["tools"].clone(),
+                    c["kinds"].clone(),
+                    c["api_routes"].clone()
+                ),
+                "detail": inv,
+            })
         }
         "root.stealth.status" => {
             let r = crate::root_stealth::status();

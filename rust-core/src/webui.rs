@@ -967,6 +967,10 @@ pub fn dashboard() -> Value {
     // runner se lleva al daemon (lo encontró el test adversarial).  Las dos
     // van con cache.
     let caps = crate::capability::verify_cached();
+    // MEASURED (2026-12-03): el jefe vio "18" (los subsistemas) y dijo que
+    // las capacidades reales son mas.  El inventario REAL (subsistemas +
+    // tools + tipos de trabajo + rutas de la API) va en el dashboard.
+    let cap_inventory = crate::capability::inventario();
     let prov = crate::providers::list_providers_redacted();
     let share = shared_files_cached();
 
@@ -1041,6 +1045,7 @@ pub fn dashboard() -> Value {
             "total": caps["total"].clone(),
             "healthy": caps["healthy"].clone(),
             "degraded": caps["degraded"].clone(),
+            "inventory": cap_inventory.clone(),
         },
         "llm": {
             "default_model": prov["default_model"].clone(),
@@ -1163,6 +1168,7 @@ fn instancias_anunciadas() -> Vec<Value> {
             "build": a.cuerpo["build"].clone(),
             "device": a.cuerpo["device"].clone(),
             "platform": a.cuerpo["platform"].clone(),
+            "capabilities": a.cuerpo["caps"].clone(),
             "last_seen_epoch": ts,
             "last_seen": crate::delegate::iso_from_epoch(ts),
             "alive": ahora.saturating_sub(ts as i64) < 300,
@@ -1257,7 +1263,18 @@ fn registrar_instancias(me: Option<&Value>) -> usize {
                 .unwrap_or("")
                 .to_string(),
             protocol: crate::coordination::PROTOCOL_VERSION,
-            capabilities: Vec::new(),
+            // MEASURED (2026-12-03): los peers se registraban SIN
+            // capacidades => la UI decia "not declared" de cada uno.  Ahora
+            // el latido lleva las suyas y se guardan en el tablero.
+            capabilities: a
+                .get("capabilities")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default(),
             state_dir: String::new(),
             last_seen: a.get("last_seen_epoch").and_then(|v| v.as_i64()).unwrap_or(0),
         };

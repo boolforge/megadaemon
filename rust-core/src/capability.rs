@@ -331,6 +331,61 @@ pub fn verify_cached() -> Value {
     fresh
 }
 
+/// The REAL inventory of the capabilities of this instance.
+///
+/// MEASURED (2026-12-03): the boss saw "18" and said the real ones are
+/// more.  The 18 are the SUBSYSTEMS (the ones with checkable dependencies:
+/// a binary, a path, an env or a module).  But the daemon also exposes the
+/// MCP TOOLS, the agent JOB KINDS and the API ROUTES: they are real
+/// capabilities and they were not counted.
+///
+/// Here they all are, with their number and with their health where it can
+/// be measured.  Nothing is invented: every list comes from the real
+/// registry of the daemon.
+pub fn inventario() -> Value {
+    let subs = verify_cached();
+    let tools = nombres_tools();
+    let kinds = crate::agent_core::is_known_kind_list();
+    let rutas = crate::webui::api_v2_routes().len();
+    let subs_total = subs.get("total").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    let subs_healthy = subs.get("healthy").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    json!({
+        "ok": true,
+        "counts": {
+            "subsystems": subs_total,
+            "subsystems_healthy": subs_healthy,
+            "subsystems_degraded": subs_total.saturating_sub(subs_healthy),
+            "tools": tools.len(),
+            "kinds": kinds.len(),
+            "api_routes": rutas,
+            "total": subs_total + tools.len() + kinds.len() + rutas,
+        },
+        "subsystems": subs.get("capabilities").cloned().unwrap_or(json!([])),
+        "tools": tools,
+        "kinds": kinds,
+    })
+}
+
+/// The names of the tools the daemon exposes (MCP + control).
+fn nombres_tools() -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for defs in [
+        crate::mcp_server::tool_definitions(),
+        crate::mcp_control::tool_definitions(),
+    ] {
+        if let Some(arr) = defs.as_array() {
+            for t in arr {
+                if let Some(n) = t.get("name").and_then(|v| v.as_str()) {
+                    if !out.iter().any(|x| x == n) {
+                        out.push(n.to_string());
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Verificación real de cada capacidad en el dispositivo.
 pub fn verify() -> Value {
     let mut items = vec![];
