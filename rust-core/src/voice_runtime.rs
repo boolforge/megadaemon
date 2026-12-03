@@ -41,44 +41,40 @@ use std::path::Path;
 // Configuración (todo por entorno, con valores prudentes por defecto)
 // ------------------------------------------------------------------------ //
 
-fn env_i64(name: &str, default: i64) -> i64 {
-    std::env::var(name)
-        .ok()
-        .and_then(|v| v.trim().parse::<i64>().ok())
-        .unwrap_or(default)
-}
-
 /// ¿El bucle autónomo está activado? Opt-in explícito.
+///
+/// MEASURED (2026-12-03): the voice read ONLY the environment, so the knobs
+/// that the configuration engine documents (`agente.voz`, `agente.voz_*`)
+/// were decoration: the UI showed them and changing them did nothing.  Now
+/// they are read from the configuration, which the environment can still
+/// override (the environment wins, as everywhere else).
 pub fn voice_enabled() -> bool {
-    matches!(
-        std::env::var("MEGADAEMON_VOICE").unwrap_or_default().trim(),
-        "1" | "true" | "yes" | "on"
-    )
+    crate::config_efectiva::bool_de("agente.voz", false)
 }
 
 /// Segundos entre ticks del bucle autónomo.
 pub fn voice_interval_secs() -> i64 {
-    env_i64("MEGADAEMON_VOICE_INTERVAL", 180).max(30)
+    crate::config_efectiva::u64_de("agente.voz_intervalo_s", 180).clamp(30, 86_400) as i64
 }
 
 /// Segundos mínimos entre dos acciones.
 pub fn voice_cooldown_secs() -> i64 {
-    env_i64("MEGADAEMON_VOICE_COOLDOWN", 60).max(0)
+    crate::config_efectiva::u64_de("agente.voz_cooldown_s", 60).min(86_400) as i64
 }
 
 /// Máx. acciones por hora (presupuesto duro: el móvil no es una granja).
 pub fn voice_budget_per_hour() -> i64 {
-    env_i64("MEGADAEMON_VOICE_MAX_ACTIONS_PER_HOUR", 6).max(0)
+    crate::config_efectiva::u64_de("agente.voz_max_acciones_hora", 6).min(10_000) as i64
 }
 
 /// Segundos de vida de un peer para considerarlo "vivo".
 pub fn voice_peer_ttl_secs() -> i64 {
-    env_i64("MEGADAEMON_VOICE_PEER_TTL", 900).max(30)
+    crate::config_efectiva::u64_de("agente.voz_peer_ttl_s", 900).clamp(30, 86_400) as i64
 }
 
 /// Lease con el que la voz reclama una tarea.
 pub fn voice_lease_secs() -> i64 {
-    env_i64("MEGADAEMON_VOICE_LEASE", 900).max(60)
+    crate::config_efectiva::u64_de("agente.voz_lease_s", 900).clamp(60, 86_400) as i64
 }
 
 // ------------------------------------------------------------------------ //

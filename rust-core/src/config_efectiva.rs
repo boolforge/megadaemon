@@ -125,11 +125,15 @@ pub fn por_defecto() -> Value {
         },
         "agente": {
             "modelo": "megadaemon",
+            // MEASURED (2026-12-03): these defaults are the ones that the
+            // voice REALLY used (they were hardcoded in voice_runtime.rs);
+            // now the voice reads them from here, so the UI shows the truth.
             "voz": false,
-            "voz_intervalo_s": 300,
+            "voz_intervalo_s": 180,
             "voz_cooldown_s": 60,
-            "voz_max_acciones_hora": 10,
-            "voz_lease_s": 120
+            "voz_max_acciones_hora": 6,
+            "voz_lease_s": 900,
+            "voz_peer_ttl_s": 900
         },
         "delegacion": {
             "ciclo_min": 30,
@@ -584,6 +588,11 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
         ("auto_mejora.intervalo_min", 5u64, 1440u64),
         ("delegacion.ciclo_min", 1u64, 1440u64),
         ("auto_mejora.max_cambios", 1u64, 50u64),
+        ("agente.voz_intervalo_s", 30u64, 86_400u64),
+        ("agente.voz_cooldown_s", 0u64, 86_400u64),
+        ("agente.voz_max_acciones_hora", 0u64, 10_000u64),
+        ("agente.voz_lease_s", 60u64, 86_400u64),
+        ("agente.voz_peer_ttl_s", 30u64, 86_400u64),
     ] {
         if let Some(v) = get(&cfg, ruta_p).and_then(|v| v.as_u64()) {
             if v < min || v > max {
