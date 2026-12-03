@@ -959,9 +959,10 @@ pub fn dashboard() -> Value {
     let alerts = crate::alerts::status();
     let queue = crate::task_scheduler::stats();
     // MEASURED (2026-12-03, CI): `verify()` lanza un `su` por dependencia
-    // (30-90 por llamada) y `shared_files()` hashea cada blob: con 50
-    // peticiones en paralelo, el daemon moría (lo encontró el test
-    // adversarial).  Las dos van con cache.
+    // (MEDIDO: 13 por llamada) y `shared_files()` hashea cada blob: con 50
+    // peticiones en paralelo son 650 procesos a la vez y el OOM-killer del
+    // runner se lleva al daemon (lo encontró el test adversarial).  Las dos
+    // van con cache.
     let caps = crate::capability::verify_cached();
     let prov = crate::providers::list_providers_redacted();
     let share = shared_files_cached();

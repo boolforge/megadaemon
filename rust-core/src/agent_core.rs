@@ -901,8 +901,8 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
 
 /// Estado del agente y de sus decisiones de enrutamiento.
 pub fn status() -> Value {
-    // Con cache: `verify()` lanza un `su` por dependencia (30-90 por llamada)
-    // y el estado del agente se pide en cada tick.
+    // Con cache: `verify()` lanza un `su` por dependencia (MEDIDO: 13 por
+    // llamada) y el estado del agente se pide en cada tick.
     let caps = crate::capability::verify_cached();
     let queue = crate::task_scheduler::stats();
     let mut kinds: HashMap<String, usize> = HashMap::new();

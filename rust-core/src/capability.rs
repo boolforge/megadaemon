@@ -302,11 +302,14 @@ static VERIFY_CACHE: OnceLock<Mutex<(std::time::Instant, Value)>> = OnceLock::ne
 /// Verificación de capacidades **con cache**.
 ///
 /// MEASURED (2026-12-03, CI): `verify()` lanza un `su` POR CADA dependencia
-/// (30-90 por llamada).  El dashboard la pide en cada petición y el agente
-/// la pide en cada estado: con 50 peticiones en paralelo son MILES de
-/// procesos a la vez => el runner mata al daemon.  Lo encontró el test
-/// adversarial del CI: "the daemon survived the abuse" con "Connection
-/// refused" en las 50 peticiones (46/50 cortadas sin respuesta).
+/// que sea un binario o una ruta (MEDIDO: 13 en total: 6 bins + 7 paths).
+/// El dashboard la pide en cada petición y el agente la pide en cada estado:
+/// con 50 peticiones en paralelo son 650 procesos a la vez => el OOM-killer
+/// del runner se lleva al proceso MÁS GRANDE, que es el daemon.  Lo encontró el
+/// test adversarial del CI: "the daemon survived the abuse" con "Connection
+/// refused" en las 50 peticiones (46/50 cortadas sin respuesta).  El log del
+/// daemon NO tenía pánico (el hook lo imprime siempre) => lo mataron, no
+/// petó.
 ///
 /// Con el cache (30 s) las 50 peticiones comparten UNA verificación: el
 /// candado se toma mientras se refresca, así que sólo uno refresca y los
