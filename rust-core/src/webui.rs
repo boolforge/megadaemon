@@ -1807,6 +1807,34 @@ pub fn re_apps() -> Value {
 // 8) Local agentic self-improvement loop
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// Summarize only structured outcomes; never expose journal summaries or
+/// payloads here because they can contain user data or provider secrets.
+fn measure_agent_journal(entries: &[Value]) -> (usize, usize, Value, Option<f64>) {
+    let mut done = 0usize;
+    let mut failed = 0usize;
+    let mut by_kind = serde_json::Map::new();
+    for entry in entries {
+        let Some(ok) = entry.get("ok").and_then(Value::as_bool) else {
+            continue;
+        };
+        if ok {
+            done += 1;
+        } else {
+            failed += 1;
+        }
+        let kind = entry.get("kind").and_then(Value::as_str).unwrap_or("unknown");
+        let counts = by_kind
+            .entry(kind.to_string())
+            .or_insert_with(|| json!({"done": 0, "failed": 0}));
+        let key = if ok { "done" } else { "failed" };
+        let next = counts.get(key).and_then(Value::as_u64).unwrap_or(0) + 1;
+        counts[key] = json!(next);
+    }
+    let total = done + failed;
+    let success_rate = (total > 0).then(|| done as f64 / total as f64);
+    (done, failed, Value::Object(by_kind), success_rate)
+}
+
 /// State of the local self-improvement loop of MegaDaemon itself.
 ///
 /// The loop has five phases and each one is filled with real data:
@@ -1843,15 +1871,7 @@ pub fn agentic_loop_status() -> Value {
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
-    let mut done = 0usize;
-    let mut failed = 0usize;
-    for e in &entries {
-        if e.get("ok") == Some(&json!(true)) {
-            done += 1;
-        } else if e.get("ok") == Some(&json!(false)) {
-            failed += 1;
-        }
-    }
+    let (done, failed, by_kind, success_rate) = measure_agent_journal(&entries);
 
     json!({
         "ok": true,
@@ -1878,9 +1898,13 @@ pub fn agentic_loop_status() -> Value {
             "journal_entries": entries.len(),
             "done": done,
             "failed": failed,
+            "health": if failed > 0 { "degraded" } else { "healthy" },
             "agents": agents,
         },
         "measure": {
+            "sample_size": done + failed,
+            "success_rate": success_rate,
+            "by_task_kind": by_kind,
             "agent_stats": agent_stats,
             "notes": notes,
         },
@@ -6481,6 +6505,24 @@ mod tests {
         for p in ["observe", "plan", "execute", "measure", "adjust"] {
             assert!(names.contains(&p), "phase {} is missing in the loop", p);
         }
+    }
+
+    #[test]
+    fn las_medidas_agenticas_son_por_tipo_y_no_filtran_resumenes() {
+        let entries = vec![
+            json!({"kind":"code.review","ok":true,"summary":"private payload"}),
+            json!({"kind":"code.review","ok":false,"summary":"secret key"}),
+            json!({"kind":"docs","ok":true}),
+            json!({"kind":"unknown","ok":null}),
+        ];
+        let (done, failed, by_kind, success_rate) = measure_agent_journal(&entries);
+        assert_eq!((done, failed), (2, 1));
+        assert_eq!(success_rate, Some(2.0 / 3.0));
+        assert_eq!(by_kind["code.review"]["done"], json!(1));
+        assert_eq!(by_kind["code.review"]["failed"], json!(1));
+        assert!(by_kind.get("unknown").is_none());
+        assert!(!by_kind.to_string().contains("private payload"));
+        assert!(!by_kind.to_string().contains("secret key"));
     }
 
     #[test]

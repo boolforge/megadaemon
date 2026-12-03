@@ -19,10 +19,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: megadaemon-${{ github.ref }}
-  # NO cancelar el build en curso: cada push cancelaba el run anterior y el
-  # binario ARM64 no se publicaba nunca.
-  cancel-in-progress: false
+  # Cada PR tiene su grupo propio: si llegan varios pushes seguidos, sólo
+  # consume runners el commit más reciente. Pushes y dispatches de main siguen
+  # serializados y nunca se cancelan para no perder una release.
+  group: megadaemon-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
