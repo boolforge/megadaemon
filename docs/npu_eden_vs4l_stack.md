@@ -144,7 +144,7 @@ Fusion (`+0x160e4..0x1612c`): `merged[i] = ((T2[i]<<1)&2) | (T1[i]&1) | ((T3[i]<
 | 57, 87 | `0b0011` | bit0+bit1 | |
 | resto (49..115 salvo 57/87) | `0x0000` | - | sin soporte en el board |
 
-> **Limitacion honesta y relevante**: `T2` es copia exacta de `T1`, asi que **el board no distingue el bit NPU del bit del segundo dispositivo** salvo en 3 indices. => El *gating* NPU real por operacion **no esta en este artefacto** (`no determined`); vive en (i) las comprobaciones de tipo por caso de `TfLiteConverter::CreateEdenOperation` (`libeden_model.so+0x329cc`, 6872 B) y (ii) el compilador on-device CRANE/IR que emite el NCP. Lo que si es medible es el **conjunto de ops y su decodificacion de bits**.
+> **Limitacion honesta y relevante**: `T2` es copia exacta de `T1`, asi que **el board no distingue el bit NPU del bit del segundo dispositivo** salvo en 3 indices. => El *gating* NPU real por operacion **no esta en este artefacto** (`no determined`); vive en (i) las comprobaciones de tipo por caso de `TfLiteConverter::CreateEdenOperation` (`libeden_model.so+0x329cc`, 6872 B) y (ii) el compilador on-device CRANE/IR que emite el NCP. Lo que si es medible es el **conjunto de ops y su decodificación de bits**.
 
 ### 2.3 Ops que compila a NPU (conjunto)
 
@@ -258,7 +258,7 @@ JSON machine-readable: `/workspace/output/npu_ioctl_table.json` (campo `npu_ioct
 | `VS4L_VERTEXIOC_SCHED_PARAM` | `0x4008560a` | `0x4008560a` | `_IOW` | 8 / 8 | `{u32 priority; u32 bound}` (afinidad de CPU) | `:9827` (log `:9824`) |
 | `VS4L_VERTEXIOC_QBUF` (nr=6) | `0x40805606` | `0x40485606` | `_IOW` | 128 / 72 | contenedor QBUF | `:10380` (in), `:10405` (out) (log `:10367`, `:10394`) |
 | `VS4L_VERTEXIOC_QBUF prepare` (nr=8) | `0x40805608` | `0x40485608` | `_IOW` | 128 / 72 | mismo contenedor (log `prepare succeeded`) | `:10121` (in), `:10134` (out) |
-| `VS4L_VERTEXIOC_DQBUF` | `0x40805607` | `0x40485607` | `_IOW` | 128 / 72 | contenedor de dequeue | `:11035`, `:11101` (log `:11033`) |
+| `VS4L_VERTEXIOC_DQBUF` | `0x40805607` | `0x40485607` | `_IOW` | 128 / 72 | contenedor para extraer de la cola | `:11035`, `:11101` (log `:11033`) |
 | `VS4L_VERTEXIOC_STREAM_ON` | `0x5604` | `0x5604` | `_IO` | 0 / 0 | sin payload | `:9513` (log `:9510`) |
 | `VS4L_VERTEXIOC_STREAM_OFF` | `0x5605` | `0x5605` | `_IO` | 0 / 0 | sin payload | `:11483` (log `:11480`) |
 
@@ -323,7 +323,7 @@ Es decir: **`g/k` = la familia de ioctls del driver EGIS de huella**, y el dossi
 
 El concepto no aplica. Lo que si ocurre:
 
-* Si el proceso no puede abrir el nodo => `EACCES` (DAC 0644 sin bit de escritura para terceros) o denegacion SELinux.
+* Si el proceso no puede abrir el nodo => `EACCES` (DAC 0644 sin bit de escritura para terceros) o denegación SELinux.
 * Si el modelo no valida => el parser del ENNC/NCP lo rechaza en `EdenModelBuilder::CreateModelFromMemory` / `validateNNC` (`.rodata 0x5f690`), y `NpuUserDriver::OpenModel` devuelve error (p. ej. `0x1a` `NPU SRAM is full` / error de `S_GRAPH`).
 * En el camino biometrico, si no hay plantilla/UID valido: `FPBAuthServiceStorage` responde `User ID is not existed` (`libbauthserver.so__v64.c:1929`, `:2020`) - **esto es biometria, no NPU**.
 
