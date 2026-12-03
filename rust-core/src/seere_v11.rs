@@ -2049,7 +2049,6 @@ pub fn call_llama_oai(
         }
     }
 
-    let body = serde_json::to_string(&payload).map_err(|e| e.to_string())?;
     let ep = llm_endpoint();
     if ep.tls {
         return Err(
@@ -2058,17 +2057,124 @@ pub fn call_llama_oai(
         );
     }
 
-    let mut last_err = String::from("sin intentos");
-    for attempt in 0..3u32 {
+    // MEASURED (2026-12-03, mobile): the local engine has a 4096 token
+    // context and we were sending the WHOLE conversation (34 757 tokens)
+    // => HTTP 400 "request exceeds the available context size" and the
+    // offline path was DEAD (with the cloud in 429 there was nothing
+    // left).  The retry is now ADAPTIVE: when the server says the prompt
+    // does not fit, it is halved and retried.  That way the engine learns
+    // its real context instead of it being hardcoded.
+    let mut presupuesto = usize::MAX;
+    let mut last_err = String::from("no attempts yet");
+    for attempt in 0..5u32 {
+        let body = if presupuesto == usize::MAX {
+            serde_json::to_string(&payload).map_err(|e| e.to_string())?
+        } else {
+            let mut p = payload.clone();
+            p["messages"] = Value::Array(recortar_para_contexto(messages, presupuesto));
+            serde_json::to_string(&p).map_err(|e| e.to_string())?
+        };
         match http_post_chat(&ep, &body) {
             Ok(v) => return Ok(v),
             Err(e) => {
                 last_err = e;
+                if es_desborde_de_contexto(&last_err) {
+                    let usado = chars_totales(messages);
+                    let nuevo = (usado / 2).max(1_024).min(usado);
+                    if nuevo < presupuesto {
+                        presupuesto = nuevo;
+                        continue;
+                    }
+                }
                 std::thread::sleep(Duration::from_millis(150 * (1 << attempt)));
             }
         }
     }
     Err(last_err)
+}
+
+/// Is the error a context overflow?  ("exceeds the available context
+/// size", "context length exceeded", "too long", HTTP 413).
+fn es_desborde_de_contexto(err: &str) -> bool {
+    let t = err.to_ascii_lowercase();
+    t.contains("exceed_context_size")
+        || t.contains("exceeds the available context")
+        || t.contains("context size")
+        || t.contains("context_length_exceeded")
+        || t.contains("maximum context length")
+        || t.contains("too long")
+        || t.contains("413")
+}
+
+/// Characters of all the messages.
+fn chars_totales(messages: &[Value]) -> usize {
+    messages
+        .iter()
+        .map(|m| {
+            m.get("content")
+                .and_then(|c| c.as_str())
+                .map(|s| s.chars().count())
+                .unwrap_or(0)
+        })
+        .sum()
+}
+
+/// Trims the messages so that they fit in the character budget.
+///
+/// It keeps the first message (the instructions) and the last one (what the
+/// user just wrote); what falls off is the history in the middle, which is
+/// the least useful and the bulkiest.
+fn recortar_para_contexto(messages: &[Value], presupuesto: usize) -> Vec<Value> {
+    let mut out: Vec<Value> = messages.to_vec();
+    if out.is_empty() || chars_totales(&out) <= presupuesto {
+        return out;
+    }
+    let chars_de = |m: &Value| -> usize {
+        m.get("content")
+            .and_then(|c| c.as_str())
+            .map(|s| s.chars().count())
+            .unwrap_or(0)
+    };
+    let n = out.len();
+    let cabeza: usize = out[..n - 1].iter().map(chars_de).sum();
+    // The tail (the last message) gets half of the budget: it is what the
+    // user just wrote.
+    let para_cola = (presupuesto / 2).max(512);
+    let para_cabeza = presupuesto.saturating_sub(para_cola).max(512);
+    if let Some(obj) = out[n - 1].as_object_mut() {
+        if let Some(txt) = obj.get("content").and_then(|c| c.as_str()).map(|s| s.to_string()) {
+            let (rec, _) = crate::providers::recortar_prompt(&txt, para_cola);
+            obj.insert("content".to_string(), Value::String(rec));
+        }
+    }
+    // The head is trimmed from the END backwards: the most recent part of
+    // the history is the least valuable of what can be lost.
+    // BUG FIX (2026-12-03): the excess to remove is head - budget, not
+    // budget - head.  With the old sign the trimming never ran (the
+    // subtraction saturated to zero) and the retry loop just repeated the
+    // same too-long prompt five times.
+    let mut sobra = cabeza.saturating_sub(para_cabeza);
+    if sobra > 0 {
+        for m in out[..n - 1].iter_mut().rev() {
+            if sobra == 0 {
+                break;
+            }
+            let largo = chars_de(m);
+            if largo == 0 {
+                continue;
+            }
+            let nuevo_max = largo.saturating_sub(sobra).max(64);
+            if let Some(obj) = m.as_object_mut() {
+                if let Some(txt) = obj.get("content").and_then(|c| c.as_str()).map(|s| s.to_string())
+                {
+                    let (rec, quitados) = crate::providers::recortar_prompt(&txt, nuevo_max);
+                    sobra = sobra.saturating_sub(quitados);
+                    obj.insert("content".to_string(), Value::String(rec));
+                }
+            }
+        }
+    }
+    out
 }
 
 /// POST JSON al endpoint del LLM y devuelve (content, finish_reason, tokens).
