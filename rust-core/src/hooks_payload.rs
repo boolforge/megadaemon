@@ -787,7 +787,7 @@ mod tests {
         assert!(v["error"]
             .as_str()
             .unwrap_or("")
-            .contains("no hay ningún NDJSON"));
+            .contains("no hooks NDJSON"));
     }
 
     #[test]

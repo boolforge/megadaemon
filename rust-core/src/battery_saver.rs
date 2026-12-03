@@ -277,7 +277,7 @@ mod tests {
     fn el_estado_no_toca_el_dispositivo() {
         let s = status();
         assert_eq!(s["ok"], json!(true));
-        assert!(s["policy"].as_str().unwrap().contains("primer plano"));
+        assert!(s["policy"].as_str().unwrap().contains("foreground"));
     }
 
     #[test]

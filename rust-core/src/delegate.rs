@@ -3451,8 +3451,8 @@ mod tests {
         assert_eq!(plan[0].task_id, "t-1", "la tarea con deadline va primero");
         assert!(!plan[0].account.is_empty());
         assert!(
-            plan[0].reason.contains("gratuita"),
-            "razón: {}",
+            plan[0].reason.contains("free: the paid one is reserved"),
+            "razon: {}",
             plan[0].reason
         );
         assert_eq!(plan[0].estimated_cost_usd, 0.0);
@@ -3668,7 +3668,7 @@ mod tests {
         // La procedencia de un modelo resuelve también con prefijo de vendedor.
         let p = price_provenance("openai/gpt-5.6-sol").expect("procedencia con prefijo");
         assert_eq!(p.model, "gpt-5.6-sol");
-        assert!(p.note.contains("promocional"), "nota: {}", p.note);
+        assert!(p.note.contains("promotional"), "nota: {}", p.note);
     }
 
     #[test]
@@ -4253,7 +4253,10 @@ mod tests {
             plan[0].account, "kimi-free",
             "el plan elige la cuenta gratuita: {plan:?}"
         );
-        assert!(plan[0].reason.contains("gratuita"), "razon legible: {plan:?}");
+        assert!(
+            plan[0].reason.contains("free: the paid one is reserved"),
+            "razon legible: {plan:?}"
+        );
 
         // Y al cerrarlo, el motor aprende.
         cerrar_trabajo("t-1", "code.task", true, None);
