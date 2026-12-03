@@ -1223,13 +1223,26 @@ pub fn tool_run_command(
         .map(|s| s.clamp(1, CMD_MAX_TIMEOUT_SECS))
         .unwrap_or(CMD_DEFAULT_TIMEOUT_SECS);
 
-    let mut child = Command::new("sh")
+    let mut command = Command::new("sh");
+    command
         .arg("-c")
         .arg(cmd)
         .current_dir(&cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    // Commands commonly start helpers (for example `cargo`, `npm`, or
+    // `sleep` in a shell pipeline).  Put the shell in its own process group
+    // so a timeout can stop those helpers too; otherwise a descendant can
+    // keep the piped output open forever and block the reader joins below.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+
+    let mut child = command
         .spawn()
         .map_err(|e| format!("failed to spawn shell command: {}", e))?;
 
@@ -1243,18 +1256,26 @@ pub fn tool_run_command(
     let mut timed_out = false;
     let exit_code: i32 = loop {
         match child.try_wait() {
-            Ok(Some(status)) => break status.code().unwrap_or(-1),
+            Ok(Some(status)) => {
+                // A shell may exit while a background child still holds the
+                // output pipes open. The command scope ends with the shell, so
+                // stop any remaining members of its process group before the
+                // reader threads are joined below.
+                terminate_command_group(&mut child);
+                break status.code().unwrap_or(-1);
+            }
             Ok(None) => {
                 if Instant::now() >= deadline {
                     timed_out = true;
-                    let _ = child.kill();
+                    terminate_command_group(&mut child);
                     let _ = child.wait();
                     break -1;
                 }
                 thread::sleep(Duration::from_millis(25));
             }
             Err(e) => {
-                let _ = child.kill();
+                terminate_command_group(&mut child);
+                let _ = child.wait();
                 return Err(format!("failed waiting on command: {}", e));
             }
         }
@@ -1280,6 +1301,23 @@ pub fn tool_run_command(
         }
     }
     Ok(report)
+}
+
+#[cfg(unix)]
+fn terminate_command_group(child: &mut std::process::Child) {
+    // `process_group(0)` makes the child's pid its process-group id.
+    // Signal the group first, then fall back to Child::kill in case the
+    // process group is already gone or the signal could not be delivered.
+    let pid = child.id() as libc::pid_t;
+    let result = unsafe { libc::kill(-pid, libc::SIGKILL) };
+    if result != 0 {
+        let _ = child.kill();
+    }
+}
+
+#[cfg(not(unix))]
+fn terminate_command_group(child: &mut std::process::Child) {
+    let _ = child.kill();
 }
 
 fn read_capped_stream<R: Read>(stream: Option<R>, cap: usize) -> (String, bool) {
@@ -2135,15 +2173,24 @@ pub fn run_coding_session_with_store(
     store: &mut SessionStore,
 ) -> CodingSessionReport {
     // Resume existing session if present on disk; otherwise seed system prompt.
+    let mut error: Option<String> = None;
     if store.messages().is_empty() && store.path().exists() {
-        let _ = store.reload();
+        if let Err(e) = store.reload() {
+            error = Some(e);
+        }
     }
-    if store.messages().is_empty() {
-        let _ = store.push_and_persist(ChatMessage::system(coding_system_prompt(
+    if error.is_none() && store.messages().is_empty() {
+        if let Err(e) = store.push_and_persist(ChatMessage::system(coding_system_prompt(
             &cfg.workspace_root,
-        )));
+        ))) {
+            error = Some(e);
+        }
     }
-    let _ = store.push_and_persist(ChatMessage::user(goal));
+    if error.is_none() {
+        if let Err(e) = store.push_and_persist(ChatMessage::user(goal)) {
+            error = Some(e);
+        }
+    }
 
     let tools = tool_definitions();
     let max_turns = cfg.max_turns.max(1);
@@ -2159,12 +2206,17 @@ pub fn run_coding_session_with_store(
     let mut last_model_id = String::new();
     let mut final_answer = String::new();
     let mut completed = false;
-    let mut error: Option<String> = None;
 
     for turn_idx in 1..=max_turns {
+        if error.is_some() {
+            break;
+        }
         if store.compact_if_needed(cfg.max_context_chars) {
             compactions += 1;
-            let _ = store.save_all();
+            if let Err(e) = store.save_all() {
+                error = Some(e);
+                break;
+            }
         }
 
         let turn = match backend.next_turn(store.messages(), &tools, DEFAULT_MAX_TOKENS) {
@@ -2182,7 +2234,9 @@ pub fn run_coding_session_with_store(
 
         if turn.tool_calls.is_empty() {
             final_answer = turn.content.clone();
-            let _ = store.push_and_persist(ChatMessage::assistant(turn.content));
+            if let Err(e) = store.push_and_persist(ChatMessage::assistant(turn.content)) {
+                error = Some(e);
+            }
             trace.push(TurnTrace {
                 turn: turn_idx,
                 model_id: turn.model_id,
@@ -2190,15 +2244,18 @@ pub fn run_coding_session_with_store(
                 tool_errors: 0,
                 tokens_used: turn.tokens_used,
             });
-            completed = true;
+            completed = error.is_none();
             break;
         }
 
         // Persist assistant turn with its requested tool calls.
-        let _ = store.push_and_persist(ChatMessage::assistant_with_tools(
+        if let Err(e) = store.push_and_persist(ChatMessage::assistant_with_tools(
             turn.content.clone(),
             turn.tool_calls.clone(),
-        ));
+        )) {
+            error = Some(e);
+            break;
+        }
 
         let mut called_names = Vec::new();
         let mut turn_errors = 0usize;
@@ -2245,11 +2302,15 @@ pub fn run_coding_session_with_store(
                 }
             }
 
-            let _ = store.push_and_persist(ChatMessage::tool_result(
+            if let Err(e) = store.push_and_persist(ChatMessage::tool_result(
                 tc.id.clone(),
                 tc.name.clone(),
                 exec.output,
-            ));
+            )) {
+                error = Some(e);
+                abort_loop = true;
+                break;
+            }
         }
 
         trace.push(TurnTrace {
@@ -2265,7 +2326,10 @@ pub fn run_coding_session_with_store(
         }
 
         if let Some(hint) = loop_hint {
-            let _ = store.push_and_persist(ChatMessage::system(hint));
+            if let Err(e) = store.push_and_persist(ChatMessage::system(hint)) {
+                error = Some(e);
+                break;
+            }
         }
     }
 
@@ -2571,6 +2635,21 @@ mod tests {
         )
         .unwrap();
         assert!(to.contains("timed_out: true"));
+
+        // The shell exits immediately, but the background child inherits the
+        // pipes. The tool must still return promptly and clean up that child.
+        let started = Instant::now();
+        let background = tool_run_command(
+            ws.path(),
+            false,
+            &json!({"command": "sleep 5 & echo background_started", "timeout_secs": 2}),
+        )
+        .unwrap();
+        assert!(background.contains("background_started"));
+        assert!(
+            started.elapsed() < Duration::from_secs(3),
+            "background child kept command pipes open: {background}"
+        );
     }
 
     #[test]
@@ -2714,6 +2793,33 @@ mod tests {
             "value = 42\n"
         );
         assert!(store.path().exists());
+    }
+
+    #[test]
+    fn test_session_persistence_failure_stops_before_calling_backend() {
+        let ws = TempWorkspace::new("session_persist_error");
+        let blocker = ws.path().join("not_a_directory");
+        fs::write(&blocker, "file").unwrap();
+        let mut store = SessionStore::with_base_dir(&blocker, "broken");
+        let mut backend = MockBackend::new(vec![AssistantTurn {
+            content: "must not be requested".to_string(),
+            reasoning: String::new(),
+            tool_calls: Vec::new(),
+            tokens_used: 10,
+            model_id: "mock".to_string(),
+        }]);
+        let cfg = CodingAgentConfig {
+            workspace_root: ws.path().to_path_buf(),
+            session_id: Some("persist_error".to_string()),
+            ..CodingAgentConfig::default()
+        };
+
+        let report = run_coding_session_with_store("make a change", &cfg, &mut backend, &mut store);
+
+        assert!(!report.completed);
+        assert!(report.error.as_deref().unwrap_or("").contains("session dir"));
+        assert!(backend.seen_message_counts.is_empty());
+        assert_eq!(report.turns_taken, 0);
     }
 
     #[test]

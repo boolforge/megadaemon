@@ -703,7 +703,7 @@ pub fn tool_definitions() -> Value {
             },
             {
                 "name": "git_ops",
-                "description": "Autonomous git operations of megadaemon: state of the device repo, diff, commit and push with the daemon identity. Push requires explicit confirmation and never uses --force.",
+                "description": "Git operations for the device repository. Workflow: status → diff → commit_push with a non-empty explicit list of repository-relative paths. It refuses to stage the whole repository or include pre-staged changes. confirm=true is required; push is optional, never forced, and only runs after a successful commit.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {

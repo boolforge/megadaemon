@@ -159,6 +159,40 @@ fn acepta_system_user_assistant() {
 }
 
 #[test]
+fn continua_historial_y_tools_openai_tras_una_llamada() {
+    let (v, t) = vault_2();
+    let d = deps(&v, &t);
+    let body = json!({
+        "model": "megadaemon",
+        "messages": [
+            {"role": "user", "content": "lee README"},
+            {"role": "assistant", "content": null, "tool_calls": [{
+                "id": "call_readme", "type": "function", "function": {
+                    "name": "view_file", "arguments": "{\"path\":\"README.md\"}"
+                }
+            }]},
+            {"role": "tool", "tool_call_id": "call_readme", "content": "# MegaDaemon"},
+            {"role": "user", "content": "resume"}
+        ],
+        "tools": [{"type": "function", "function": {
+            "name": "view_file", "description": "Read a workspace file",
+            "parameters": {"type": "object", "properties": {"path": {"type": "string"}}}
+        }}]
+    });
+    chat_completions_with(&body, &d).expect("el historial de herramientas debe aceptarse");
+
+    let sent = t.cuerpo_enviado("https://p1.test/v1").expect("no se envió petición");
+    let messages = sent["messages"].as_array().unwrap();
+    assert_eq!(messages[2]["role"], "assistant");
+    assert!(messages[2]["content"].is_null());
+    assert_eq!(messages[2]["tool_calls"][0]["id"], "call_readme");
+    assert_eq!(messages[3]["role"], "tool");
+    assert_eq!(messages[3]["tool_call_id"], "call_readme");
+    assert_eq!(messages[3]["content"], "# MegaDaemon");
+    assert_eq!(sent["tools"][0]["function"]["name"], "view_file");
+}
+
+#[test]
 fn acepta_contenido_en_array() {
     let (v, t) = vault_2();
     let d = deps(&v, &t);
