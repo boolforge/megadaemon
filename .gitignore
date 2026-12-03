@@ -57,6 +57,12 @@ rust-core/target-test/
 crates/hooks-payload/target/
 crates/hooks-payload/dist/
 
+# MEDIDO (2026-12-03): el payload de inyeccion (crates/injector-payload)
+# se compila aparte y su target/ se quedaba SIN IGNORAR: un 'git add -A'
+# de cualquier agente se habria llevado el target entero al repo.
+crates/injector-payload/target/
+crates/injector-payload/dist/
+
 # MEDIDO (2026-11-28): 'dist/' (11 MB de binarios compilados: adbonly,
 # mddoctor, hooks...) NO estaba ignorado pese al comentario de arriba
 # ("target/dist nunca se suben").  Un 'git add -A' de un agente se habria
