@@ -1797,6 +1797,99 @@ fn sanitize_name(id: &str) -> String {
 // 3) Task board
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// The UNIFIED audit: everything that happened, in ONE ordered list.
+///
+/// MEASURED (2026-12-03): the boss said the Journal (audit) "does not work"
+/// and that it has to be AUTOMATIC, RECURSIVE and ITERATIVE.  The card only
+/// showed the last 30 executions of the local queue: the events of the
+/// board (who claimed what) and the activity of the SHARED board (the other
+/// nodes) were invisible.
+///
+/// Now:
+/// * AUTOMATIC: every module already records its own events (the queue, the
+///   coordination board, the shared board); the audit just gathers them.
+/// * RECURSIVE: every event carries its payload, so the UI can unfold what
+///   happened instead of showing a bare line.
+/// * ITERATIVE: it grows; the UI shows the newest ones and the total.
+fn audit_unificado(limite: usize) -> Value {
+    let mut out: Vec<(i64, Value)> = Vec::new();
+
+    // 1) The local executions (the journal of the queue).
+    let j = crate::task_scheduler::journal_json(500);
+    if let Some(entradas) = j.get("entries").and_then(|v| v.as_array()) {
+        for e in entradas {
+            let ts = e.get("ts").and_then(|v| v.as_i64()).unwrap_or(0);
+            out.push((
+                ts,
+                json!({
+                    "ts": ts,
+                    "at": crate::delegate::iso_from_epoch(ts as u64),
+                    "source": "task",
+                    "actor": "local",
+                    "kind": e.get("kind").cloned().unwrap_or(json!("")),
+                    "ok": e.get("ok").cloned().unwrap_or(Value::Null),
+                    "detail": e.get("summary").cloned().unwrap_or(json!("")),
+                }),
+            ));
+        }
+    }
+
+    // 2) The events of the coordination board (the audit of the protocol).
+    if let Some(coord) = coordination_snapshot() {
+        if let Some(evs) = coord.get("events").and_then(|v| v.as_array()) {
+            for e in evs {
+                let ts = e.get("ts").and_then(|v| v.as_i64()).unwrap_or(0);
+                out.push((
+                    ts,
+                    json!({
+                        "ts": ts,
+                        "at": crate::delegate::iso_from_epoch(ts as u64),
+                        "source": "board",
+                        "actor": e.get("actor").cloned().unwrap_or(json!("")),
+                        "kind": e.get("kind").cloned().unwrap_or(json!("")),
+                        "ok": Value::Null,
+                        "detail": e.get("payload").cloned().unwrap_or(Value::Null),
+                    }),
+                ));
+            }
+        }
+    }
+
+    // 3) The activity of the SHARED board (what the other nodes did).
+    for t in tareas_del_tablon() {
+        let ts = t
+            .get("created_at")
+            .and_then(|v| v.as_str())
+            .and_then(crate::mesh::iso_to_epoch)
+            .unwrap_or(0);
+        out.push((
+            ts,
+            json!({
+                "ts": ts,
+                "at": t.get("created_at").cloned().unwrap_or(json!("")),
+                "source": "mesh",
+                "actor": t.get("owner").cloned().unwrap_or(json!("")),
+                "kind": t.get("title").cloned().unwrap_or(json!("")),
+                "ok": match t.get("state").and_then(|v| v.as_str()) {
+                    Some("done") => json!(true),
+                    Some("failed") => json!(false),
+                    _ => Value::Null,
+                },
+                "detail": t.get("task_id").cloned().unwrap_or(json!("")),
+            }),
+        ));
+    }
+
+    out.sort_by(|a, b| b.0.cmp(&a.0));
+    let total = out.len();
+    out.truncate(limite);
+    json!({
+        "ok": true,
+        "total": total,
+        "entries": out.into_iter().map(|(_, v)| v).collect::<Vec<Value>>(),
+    })
+}
+
 /// Task board: local queue (`task_scheduler`) + coordination board queue +
 /// statistics + known task kinds.
 pub fn task_board() -> Value {
@@ -1833,6 +1926,8 @@ pub fn task_board() -> Value {
         "my_instance": local_instance().unwrap_or(Value::Null),
         "my_role": local_role(),
         "journal": crate::task_scheduler::journal_json(50),
+        // The unified audit (the three sources together).
+        "audit": audit_unificado(60),
         "actions": [
             {"id": "submit", "label": "Enqueue", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "submit"}},
             {"id": "run", "label": "Run batch", "method": "POST", "path": "/api/tool/task_queue", "body": {"action": "run"}},

@@ -3250,17 +3250,32 @@ async function loadTablero() {
   $("#known-kinds").innerHTML = opts;
   $("#known-kinds-2").innerHTML = opts;
 
-  const journal = (d.journal && d.journal.entries) || [];
-  $('#tablero-journal').innerHTML = journal.length
-    ? '<div class="table-wrap"><table class="table"><thead><tr><th>Type</th><th>Status</th><th>Summary</th><th>Error</th></tr></thead><tbody>' +
-      journal.slice(-30).reverse().map(function (e) {
-        const r = e.result || e;
-        return "<tr><td class='small'>" + esc(e.kind || r.kind || "—") + "</td>" +
-          "<td><span class='chip'>" + (e.ok ? "ok" : "error") + "</span></td>" +
-          "<td class='small'>" + esc(r.summary || e.summary || "—") + "</td>" +
-          "<td class='small muted'>" + esc(e.error || r.error || "") + "</td></tr>";
-      }).join("") + "</tbody></table></div>"
-    : '<div class="empty"><div class="empty__title">Empty journal</div><div class="empty__reason">No task has run on this instance yet.</div></div>';
+  // MEASURED (2026-12-03): el Journal solo teacha las 30 ultimas
+  // ejecuciones LOCALES.  Ahora es el AUDIT unificado (la cola, el tablero
+  // de coordinacion y el tablon compartido), con su payload, y dice
+  // cuantos hay en total.
+  const audit = (d.audit && d.audit.entries) || [];
+  const auditTotal = (d.audit && d.audit.total) || 0;
+  $('#tablero-journal').innerHTML = audit.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr>' +
+      "<th>When</th><th>Source</th><th>Actor</th><th>Kind</th><th>Status</th><th>Detail</th>" +
+      "</tr></thead><tbody>" +
+      audit.slice(0, 40).map(function (e) {
+        const chip = e.ok === true ? "<span class='chip chip--accent'>ok</span>"
+          : e.ok === false ? "<span class='chip chip--danger'>error</span>"
+          : "<span class='chip chip--ghost'>—</span>";
+        let det = e.detail;
+        if (det && typeof det === "object") det = JSON.stringify(det);
+        return "<tr><td class='small muted'>" + esc(e.at || "—") + "</td>" +
+          "<td><span class='chip'>" + esc(e.source || "—") + "</span></td>" +
+          "<td class='small mono'>" + esc(e.actor || "—") + "</td>" +
+          "<td class='small'>" + esc(e.kind || "—") + "</td>" +
+          "<td>" + chip + "</td>" +
+          "<td class='small muted'>" + esc(String(det || "").slice(0, 160)) + "</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      "<p class='small muted mt-2'>" + auditTotal + " event(s) in the audit · showing the newest " +
+      Math.min(40, audit.length) + "</p>"
+    : '<div class="empty"><div class="empty__title">Empty journal</div><div class="empty__reason">Nothing has run yet on this instance or on the board.</div></div>';
 
   $('#tablero-sub').textContent = (d.board && d.board.deployed)
     ? "SQLite board deployed · " + (d.board.instances || 0) + " instance(s)"
