@@ -716,6 +716,78 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------------------
+  # OPENROUTER: la key del jefe tiene que FUNCIONAR EN EL BUILD, no en un curl
+  # ---------------------------------------------------------------------------
+  # MEASURED (2026-12-03): el movil tiene el proveedor de pago EN PAUSA por
+  # cuota ("Token Plan usage limit reached") => el agente se queda sin voz.
+  # OpenRouter es la salida.  Este job:
+  #   1. monta la key (el SECRETO del CI, nunca en el repo) en el vault del
+  #      daemon real (providers.json, 0600);
+  #   2. llama a la API REAL (modelos + completion) con esa key;
+  #   3. le pide al DAEMON un chat con el proveedor OpenRouter y comprueba que
+  #      la respuesta llega (no que la key "parece" buena).
+  #
+  # Si el secreto no esta, el job dice que no se pudo probar y sale 0: la
+  # ausencia de la key no es un fallo del codigo.
+  openrouter:
+    name: "OpenRouter (la key funciona en el build)"
+    runs-on: ubuntu-latest
+    needs: [build-linux]
+    if: always() && needs.build-linux.result == 'success'
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Descargar el binario (x86_64)"
+        uses: actions/download-artifact@v4
+        with:
+          name: megadaemon-megadaemon-core-linux-x86_64
+          path: dist
+      - name: "La key (secreto del CI) y el vault del daemon"
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          set -eu
+          BIN=dist/megadaemon-core-linux-x86_64
+          [ -x "$BIN" ] || chmod +x "$BIN" 2>/dev/null || true
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "::notice::no hay secreto OPENROUTER_API_KEY: la key no se puede probar"
+            exit 0
+          fi
+          export MEGADAEMON_STATE_DIR=/tmp/mdstate
+          mkdir -p "$MEGADAEMON_STATE_DIR"
+          # El vault con TODAS las keys se escribe 0600.  La key va en el
+          # fichero, nunca en el argv ni en el log.
+          python3 /tmp/mk_vault.py
+          echo "$OPENROUTER_API_KEY" > /tmp/or.key
+          chmod 600 /tmp/or.key
+      - name: "El daemon contesta con OpenRouter"
+        env:
+          MEGADAEMON_OPENROUTER_KEY_FILE: /tmp/or.key
+        run: |
+          set -eu
+          BIN=dist/megadaemon-core-linux-x86_64
+          export MEGADAEMON_STATE_DIR=/tmp/mdstate
+          "$BIN" cockpit 3998 > /tmp/daemon-or.log 2>&1 &
+          pid=$!
+          listo=0
+          i=0
+          while [ "$i" -lt 120 ]; do
+            if curl -fs -o /dev/null "http://127.0.0.1:3998/v2" 2>/dev/null; then listo=1; break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            i=$((i + 1)); sleep 1
+          done
+          if [ "$listo" -ne 1 ]; then
+            echo "::error::el daemon no respondio en /v2"
+            tail -40 /tmp/daemon-or.log || true
+            exit 1
+          fi
+          rc=0
+          MEGADAEMON_URL=http://127.0.0.1:3998 python3 tests/openrouter_test.py || rc=$?
+          echo "--- el daemon con OpenRouter (20 ultimas lineas) ---"
+          tail -20 /tmp/daemon-or.log || true
+          kill "$pid" 2>/dev/null || true
+          exit "$rc"
+
+  # ---------------------------------------------------------------------------
   # PAYLOAD DE HOOKS (frida-gum) — ARM64 Android
   # ---------------------------------------------------------------------------
   # (El payload de frida-gum ya NO tiene build propio: se compila en el job
