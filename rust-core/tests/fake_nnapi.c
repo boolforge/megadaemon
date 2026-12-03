@@ -176,12 +176,18 @@ int ANeuralNetworksModel_identifyInputsAndOutputs(void *model, uint32_t inputCou
             if (inputs[i] == outputs[j]) return 4;
     /* Cada operando debe quedar clasificado como entrada o salida. */
     for (int i = 0; i < m->nOperands; i++) {
-        int classified = 0;
+        /* NNAPI model operands may be graph inputs, constants, or operation
+         * outputs. Intermediate tensors are not model IO, but are valid. */
+        int classified = m->operands[i].hasConst;
         for (uint32_t j = 0; j < inputCount; j++)
             if (inputs[j] == (uint32_t)i) { classified = 1; break; }
         if (!classified)
             for (uint32_t j = 0; j < outputCount; j++)
                 if (outputs[j] == (uint32_t)i) { classified = 1; break; }
+        if (!classified)
+            for (int op = 0; op < m->nOps && !classified; op++)
+                for (int j = 0; j < m->opOutCount[op]; j++)
+                    if (m->opOutputs[op][j] == (uint32_t)i) { classified = 1; break; }
         if (!classified) return 4;   /* operando huerfano */
     }
     m->nIdInputs = (int)inputCount;
