@@ -49,6 +49,7 @@ pub mod antigravity_intercept;
 pub mod antigravity_model;
 pub mod antigravity_sessions;
 pub mod antispam;
+pub mod api_registry;
 pub mod api_key;
 pub mod apk_deobfuscator;
 pub mod apk_inventory;

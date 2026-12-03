@@ -258,6 +258,7 @@ pub fn secretos_desde_drive() -> Value {
 
 /// JSON documentation of the v2 API (the UI's "System" panel consumes it).
 pub fn routes_doc() -> Value {
+    let mapa = crate::api_registry::mapa();
     let mut items = vec![];
     let descripciones = route_descriptions();
     for (method, path) in api_v2_routes() {
@@ -287,7 +288,12 @@ pub fn routes_doc() -> Value {
         "compatibility": {
             "v1_kept": true,
             "note": "the v1 routes stay alive: v2 is additive and v1 does not break",
+            "v1_count": mapa["v1_count"],
+            "v1_superseded": mapa["v1_superseded"],
+            "canonical_api": mapa["canonical_api"],
+            "map": "every v1 route is classified in the registry (api_registry.rs): canonical, superseded, protocol or capability",
         },
+        "v1": mapa["v1"],
     })
 }
 
@@ -411,11 +417,18 @@ pub fn inventario_api() -> Value {
         if usada {
             v1_usadas += 1;
         }
+        // MEASURED (2026-12-03): cada ruta v1 tiene una CLASE en el
+        // registro (api_registry.rs): superada (con su ruta v2 canonica),
+        // protocolo o capacidad.  Sin esto el explorador de la API era una
+        // lista plana de 99 rutas sin direccion.
+        let clase = crate::api_registry::clase_de(&path);
         v1.push(json!({
             "method": method,
             "path": path,
             "metodo_inferido": true,
             "usada_por_ui": usada,
+            "clase": clase.map(|c| c.as_str()).unwrap_or("sin_clase"),
+            "canonica": clase.and_then(|c| c.canonica()),
         }));
     }
     let huerfanas: Vec<&Value> = v1

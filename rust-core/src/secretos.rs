@@ -91,8 +91,9 @@ pub fn parsear(documento: &str) -> Result<Vec<SecretoProveedor>, String> {
             }
             DocumentoSecretos {
                 version: 1,
-                providers: serde_json::from_value(v)
-                    .map_err(|e| format!("the providers of the secrets document are invalid: {e}"))?,
+                providers: serde_json::from_value(v).map_err(|e| {
+                    format!("the providers of the secrets document are invalid: {e}")
+                })?,
             }
         }
     };
@@ -258,7 +259,10 @@ pub fn url_buscar(nombre: &str) -> String {
 
 /// The URL that downloads a Drive file.
 pub fn url_descargar(file_id: &str) -> String {
-    format!("{DRIVE_API}/{}?alt=media&supportsAllDrives=true", url_encode(file_id))
+    format!(
+        "{DRIVE_API}/{}?alt=media&supportsAllDrives=true",
+        url_encode(file_id)
+    )
 }
 
 /// Extracts the id of the document from the answer of the search.
@@ -268,8 +272,16 @@ pub fn id_del_documento(cuerpo: &str) -> Option<String> {
     let mut mejor: Option<(String, String)> = None;
     for f in files {
         let id = f.get("id")?.as_str()?.to_string();
-        let nombre = f.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
-        let ts = f.get("modifiedTime").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let nombre = f
+            .get("name")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
+        let ts = f
+            .get("modifiedTime")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         match &mejor {
             Some((_, t)) if t >= &ts => {}
             _ => mejor = Some((id, ts)),
@@ -286,14 +298,14 @@ pub fn aplicar_desde_drive(state_dir: &str) -> Result<Value, String> {
 
 /// Installs the secrets that live in Drive, with an injectable transport.
 pub fn aplicar_desde_drive_con(state_dir: &str, t: &dyn Transport) -> Result<Value, String> {
-    let token = crate::google_auth::token(Some(state_dir))
-        .map_err(|e| format!("no Drive token: {e}"))?;
+    let token =
+        crate::google_auth::token(Some(state_dir)).map_err(|e| format!("no Drive token: {e}"))?;
     let (status, cuerpo) = t.get(&url_buscar(FICHERO_SECRETOS), &token.access_token)?;
     if status != 200 {
         return Err(format!("Drive answered {} to the search", status));
     }
-    let id = id_del_documento(&cuerpo)
-        .ok_or_else(|| format!("no '{}' in Drive", FICHERO_SECRETOS))?;
+    let id =
+        id_del_documento(&cuerpo).ok_or_else(|| format!("no '{}' in Drive", FICHERO_SECRETOS))?;
     let (status, cuerpo) = t.get(&url_descargar(&id), &token.access_token)?;
     if status != 200 {
         return Err(format!("Drive answered {} to the download", status));
@@ -352,8 +364,15 @@ mod tests {
         };
         let r = aplicar_en(&mut v, &[secreto("openrouter", "sk-or-v1-secreto")]);
         let texto = r.to_string();
-        assert!(!texto.contains("sk-or-v1-secreto"), "the key leaked: {}", texto);
-        assert!(texto.contains(&sha16("sk-or-v1-secreto")), "the sha16 must travel");
+        assert!(
+            !texto.contains("sk-or-v1-secreto"),
+            "the key leaked: {}",
+            texto
+        );
+        assert!(
+            texto.contains(&sha16("sk-or-v1-secreto")),
+            "the sha16 must travel"
+        );
     }
 
     #[test]
@@ -365,7 +384,10 @@ mod tests {
         aplicar_en(&mut v, &[secreto("openrouter", "sk-or-v1-secreto")]);
         assert_eq!(v.providers.len(), 1);
         assert_eq!(v.providers[0].api_key, "sk-or-v1-secreto");
-        assert_eq!(v.providers[0].endpoint, "https://openrouter.ai/api/v1/chat/completions");
+        assert_eq!(
+            v.providers[0].endpoint,
+            "https://openrouter.ai/api/v1/chat/completions"
+        );
         assert_eq!(v.default_model, "openrouter");
     }
 

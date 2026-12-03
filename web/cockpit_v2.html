@@ -1095,6 +1095,7 @@
               <option value="">all</option>
               <option value="v2">v2 (current)</option>
               <option value="v1">v1 (legacy)</option>
+              <option value="superadas">v1 superseded by a v2 route</option>
               <option value="huerfanas">not used by the UI</option>
             </select>
           </div>
@@ -2044,11 +2045,19 @@ function apiPintar() {
     filas.push({ api: "v2", metodo: r.method || "GET", ruta: r.path, desc: r.descripcion || "", usada: !!r.usada_por_ui });
   });
   v1.forEach(function (r) {
-    filas.push({ api: "v1", metodo: r.method || "?", ruta: r.path, desc: "legacy route (the method is inferred from the server source)", usada: !!r.usada_por_ui });
+    // MEASURED (2026-12-03): cada ruta v1 dice que clase es y cual es su
+    // ruta canonica: el explorador deja de ser una lista plana.
+    const clase = r.clase || "sin_clase";
+    let desc = "legacy route (the method is inferred from the server source)";
+    if (clase === "superada" && r.canonica) desc = "superseded by " + r.canonica;
+    else if (clase === "protocolo") desc = "protocol route: it stays exactly as it is";
+    else if (clase === "capacidad") desc = "capability route (part of the tool API)";
+    filas.push({ api: "v1", metodo: r.method || "?", ruta: r.path, desc: desc, usada: !!r.usada_por_ui, clase: clase, canonica: r.canonica || "" });
   });
   let lista = filas;
   if (modo === "v2") lista = lista.filter(function (f) { return f.api === "v2"; });
   else if (modo === "v1") lista = lista.filter(function (f) { return f.api === "v1"; });
+  else if (modo === "superadas") lista = lista.filter(function (f) { return !!f.canonica; });
   else if (modo === "huerfanas") lista = lista.filter(function (f) { return !f.usada; });
   if (q) {
     lista = lista.filter(function (f) {
