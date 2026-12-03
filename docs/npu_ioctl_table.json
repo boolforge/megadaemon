@@ -1,0 +1,746 @@
+{
+ "schema": "npu-ioctl-table/1",
+ "target": {
+  "soc": "Exynos 2100 (G998BXXSBGXED Dr.Ketan U08)",
+  "npu_node": "/dev/vertex10",
+  "npu_node_owner": "system:system",
+  "npu_node_mode_ueventd": "0660",
+  "npu_node_mode_after_init_rc": "0644 (chmod 0644 /dev/vertex10 in etc/init/vendor.samsung_slsi.hardware.eden_runtime@1.0-service.rc:7)",
+  "npu_node_selinux": "u:object_r:vendor_npu_device:s0 (etc/selinux/vendor_file_contexts)"
+ },
+ "npu_ioctls": [
+  {
+   "name": "VS4L_VERTEXIOC_S_GRAPH",
+   "nr": 0,
+   "code64": "0x40205600",
+   "code32": "0x40185600",
+   "dir": "_IOW",
+   "size64": 32,
+   "size32": 24,
+   "struct": "npu_graph_desc",
+   "struct_fields": "carries the NCP graph descriptor: ncp_fd (u32), ncp_size (u32), ncp_mmap (pointer) -> 32 B on aarch64 (24 B on arm32, 1 pointer less)",
+   "purpose": "load the compiled NCP program into the NPU (mmap of the NCP blob + graph registration)",
+   "returns": "0 = ok; 0xDC000003 (-0x23fffffd) = EMERGENCY_RECOVERY sentinel; errno 0x112 (ENOMEM)/0x10c (EFAULT) => \"NPU SRAM is full!\"",
+   "call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 8978,
+     "fn": "link_open_model",
+     "log": "[IOCTL] VS4L_VERTEXIOC_S_GRAPH, FD : %d (line 8941)"
+    }
+   ],
+   "v32_call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 9061,
+     "fn": "link_open_model"
+    }
+   ]
+  },
+  {
+   "name": "VS4L_VERTEXIOC_S_FORMAT",
+   "nr": 1,
+   "code64": "0x40105601",
+   "code32": "0x400c5601",
+   "dir": "_IOW",
+   "size64": 16,
+   "size32": 12,
+   "struct": "npu_format_container",
+   "struct_fields": "{ u32 type (1=input, 2=output); u32 pad; u64 formats_ptr } ; formats[] entries stride 0x24 (v64) with width@+0x0c, height@+0x10, channels@+0x1c, pixel_format@+0x20 (value 8)",
+   "purpose": "declare input/output tensor formats (N,H,W,C + pixel_format) to the NPU",
+   "returns": "0 = ok, non-zero = error (code path closes the fd)",
+   "call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 9309,
+     "fn": "link_open_model",
+     "log": "VS4L_VERTEXIOC_S_FORMAT, in_format_struct (line 9306)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 9318,
+     "fn": "link_open_model",
+     "log": "VS4L_VERTEXIOC_S_FORMAT, out_format_struct (line 9315)"
+    }
+   ],
+   "v32_call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 9392,
+     "fn": "link_open_model"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 9401,
+     "fn": "link_open_model"
+    }
+   ]
+  },
+  {
+   "name": "VS4L_VERTEXIOC_S_PARAM",
+   "nr": 2,
+   "code64": "0x40105602",
+   "code32": "0x40085602",
+   "dir": "_IOW",
+   "size64": 16,
+   "size32": 8,
+   "struct": "npu_param",
+   "struct_fields": "{ u32 id; u32 value; u64 ptr } (16 B on aarch64, 8 B on arm32 - the pointer field disappears)",
+   "purpose": "set/clear NPU runtime params: boost mode, preset scenario (apply/undo), dynamic boost on/off, and the API-version field (id=4)",
+   "returns": "0 = ok; on failure the preset is not applied (\"failed: %s [%s]\")",
+   "call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 8145,
+     "fn": "_apply_preset_scenario",
+     "log": "VS4L_VERTEXIOC_S_PARAM (line 8134)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 8413,
+     "fn": "_undo_preset_scenario",
+     "log": "VS4L_VERTEXIOC_S_PARAM (line 8402)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 8520,
+     "fn": "_set_boost_mode",
+     "log": "VS4L_VERTEXIOC_S_PARAM (line 8517)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 8623,
+     "fn": "_reset_boost_mode",
+     "log": "VS4L_VERTEXIOC_S_PARAM (line 8620)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 9474,
+     "fn": "link_open_model",
+     "log": "VS4L_VERTEXIOC_S_PARAM (line 9471)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 9766,
+     "fn": "FUN_00124464 (apply preference)",
+     "log": "VS4L_VERTEXIOC_S_PARAM (line 9763)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 11785,
+     "fn": "link_dynamic_boost_off",
+     "log": "VS4L_VERTEXIOC_S_PARAM (line 11777)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 11888,
+     "fn": "link_dynamic_boost_on",
+     "log": "VS4L_VERTEXIOC_S_PARAM (line 11884)"
+    }
+   ],
+   "v32_call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 8324
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 8472
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 8579
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 8684
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 9555
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 9831
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 11745
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 11856
+    }
+   ]
+  },
+  {
+   "name": "VS4L_VERTEXIOC_SCHED_PARAM",
+   "nr": 10,
+   "code64": "0x4008560a",
+   "code32": "0x4008560a",
+   "dir": "_IOW",
+   "size64": 8,
+   "size32": 8,
+   "struct": "npu_sched_param",
+   "struct_fields": "{ u32 priority; u32 bound }",
+   "purpose": "pin the NPU worker to a CPU affinity mask (bound) with a given priority",
+   "returns": "0 = ok; 0xDC000003 = EMERGENCY_RECOVERY (boundness skipped, execution continues)",
+   "call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 9827,
+     "fn": "FUN_001247c0 (_apply_npu_boundness)",
+     "log": "VS4L_VERTEXIOC_SCHED_PARAM (line 9824)"
+    }
+   ],
+   "v32_call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 9901
+    }
+   ]
+  },
+  {
+   "name": "VS4L_VERTEXIOC_QBUF",
+   "nr": 6,
+   "code64": "0x40805606",
+   "code32": "0x40485606",
+   "dir": "_IOW",
+   "size64": 128,
+   "size32": 72,
+   "struct": "npu_qbuf_container",
+   "struct_fields": "{ u64 container_type(=1); u32 num_input_buffers; u32 pad; ... ; u32 num_output_buffers@+0x70; u64 buffer_desc_ptr@+0x78 }; each buffer descriptor is 40 B: {u32 flags; u32 index; u32 type(=3); u32 reserved; u32 size_ref(+0x1c); u64 ptr_to_size_struct(+0x20) -> +0x10 u32 size, +0x18 u64 buffer_addr}",
+   "purpose": "queue the input and output tensor buffers of a request (in_container / out_container) before execution",
+   "returns": "0 = ok; 0xDC000003 = EMERGENCY_RECOVERY; other non-zero => request aborted",
+   "call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 10380,
+     "fn": "link_execute_req (_npu_qbuf, in_container)",
+     "log": "VS4L_VERTEXIOC_QBUF (line 10367)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 10405,
+     "fn": "link_execute_req (_npu_qbuf, out_container)",
+     "log": "VS4L_VERTEXIOC_QBUF (line 10394)"
+    }
+   ],
+   "v32_call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 10700
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 10722
+    }
+   ]
+  },
+  {
+   "name": "VS4L_VERTEXIOC_QBUF_PREPARE",
+   "nr": 8,
+   "code64": "0x40805608",
+   "code32": "0x40485608",
+   "dir": "_IOW",
+   "size64": 128,
+   "size32": 72,
+   "struct": "npu_qbuf_container",
+   "struct_fields": "same layout as nr=6 (container_type=1, num_input_buffers, num_output_buffers@+0x70, buffer_desc_ptr@+0x78, 40 B per descriptor)",
+   "purpose": "prepare/allocate the request buffers (in_container / out_container) - logged as \"prepare succeeded\", the kernel-side name is no determined",
+   "returns": "0 = ok; 0xDC000003 = EMERGENCY_RECOVERY",
+   "call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 10121,
+     "fn": "link_prepare_req (in_container)",
+     "log": "in_container prepare succeeded (line 10129)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 10134,
+     "fn": "link_prepare_req (out_container)",
+     "log": "out_container prepare succeeded (line 10141)"
+    }
+   ],
+   "v32_call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 10145
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 10157
+    }
+   ]
+  },
+  {
+   "name": "VS4L_VERTEXIOC_DQBUF",
+   "nr": 7,
+   "code64": "0x40805607",
+   "code32": "0x40485607",
+   "dir": "_IOW",
+   "size64": 128,
+   "size32": 72,
+   "struct": "npu_dqbuf_container",
+   "struct_fields": "same 128 B container family as QBUF (dequeue side)",
+   "purpose": "dequeue completed buffers (notification + output tensors)",
+   "returns": "0 = ok; 0xDC000003 = EMERGENCY_RECOVERY",
+   "call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 11035,
+     "fn": "FUN_001266e4",
+     "log": "VS4L_VERTEXIOC_DQBUF (line 11033)"
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 11101,
+     "fn": "FUN_001266e4",
+     "log": "VS4L_VERTEXIOC_DQBUF (line 11099)"
+    }
+   ],
+   "v32_call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 11057
+    },
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 11130
+    }
+   ]
+  },
+  {
+   "name": "VS4L_VERTEXIOC_STREAM_ON",
+   "nr": 4,
+   "code64": "0x5604",
+   "code32": "0x5604",
+   "dir": "_IO",
+   "size64": 0,
+   "size32": 0,
+   "struct": "none",
+   "struct_fields": "no payload",
+   "purpose": "start the NPU stream for the graph just opened",
+   "returns": "0 = ok; 0xDC000003 = EMERGENCY_RECOVERY (log \"EMERGENCY_RECOVERY!! - fd : %d\", line 8927)",
+   "call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 9513,
+     "fn": "link_open_model",
+     "log": "VS4L_VERTEXIOC_STREAM_ON (line 9510)"
+    }
+   ],
+   "v32_call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 9601
+    }
+   ]
+  },
+  {
+   "name": "VS4L_VERTEXIOC_STREAM_OFF",
+   "nr": 5,
+   "code64": "0x5605",
+   "code32": "0x5605",
+   "dir": "_IO",
+   "size64": 0,
+   "size32": 0,
+   "struct": "none",
+   "struct_fields": "no payload",
+   "purpose": "stop the NPU stream at close_model",
+   "returns": "0 = ok; 0xDC000003 = EMERGENCY_RECOVERY (log line 11487); other errors => close the fd anyway (line 11502)",
+   "call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v64.c",
+     "line": 11483,
+     "fn": "link_close_model",
+     "log": "VS4L_VERTEXIOC_STREAM_OFF (line 11480)"
+    }
+   ],
+   "v32_call_sites": [
+    {
+     "file": "/workspace/output/mass_decomp/libeden_ud_npu__v32.c",
+     "line": 11494
+    }
+   ]
+  }
+ ],
+ "npu_ioctl_names_from_binary": "strings lib64/libeden_ud_npu.so -> VS4L_VERTEXIOC_{S_GRAPH,S_FORMAT,S_PARAM,SCHED_PARAM,QBUF,DQBUF,STREAM_ON,STREAM_OFF} (8 names, all present in the binary)",
+ "npu_ioctl_decoding": "type byte 0x56 = 'V' (same family as V4L2 but a SEPARATE per-device ioctl space on /dev/vertex10); dir/size/nr extracted from the numeric code",
+ "emergency_recovery_sentinel": {
+  "value": "0xDC000003 (-0x23fffffd)",
+  "meaning": "driver-side EMERGENCY_RECOVERY, handled explicitly in 6 of the 9 NPU ioctl call sites"
+ },
+ "camera_vs4l_ioctls": [
+  {
+   "name": "VIDIOC_QUERYCAP",
+   "nr": 0,
+   "code64": "0x80685600",
+   "code32": "0x80685600",
+   "struct_size_bytes": 104,
+   "struct": "v4l2_capability",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_ENUM_FMT",
+   "nr": 1,
+   "code64": "0xc0585604",
+   "code32": "0xc0585604",
+   "struct_size_bytes": 88,
+   "struct": "v4l2_subdev_format (subdev)",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_G_FMT",
+   "nr": 2,
+   "code64": "0xc0405602",
+   "code32": "0xc0405602",
+   "struct_size_bytes": 64,
+   "struct": "v4l2_format",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_S_FMT",
+   "nr": 3,
+   "code64": "0xc0d05604",
+   "code32": "0xc0d05604",
+   "struct_size_bytes": 208,
+   "struct": "v4l2_frmsizeenum (ENUM_FRAMESIZES)",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_REQBUFS",
+   "nr": 8,
+   "code64": "0xc0145608",
+   "code32": "0xc0145608",
+   "struct_size_bytes": 20,
+   "struct": "v4l2_requestbuffers",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_QUERYBUF",
+   "nr": 9,
+   "code64": "0xc0585609",
+   "code32": "0xc0445609",
+   "struct_size_bytes": 88,
+   "struct": "v4l2_buffer",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_QBUF",
+   "nr": 15,
+   "code64": "0xc058560f",
+   "code32": "0xc044560f",
+   "struct_size_bytes": 88,
+   "struct": "v4l2_buffer",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_DQBUF",
+   "nr": 17,
+   "code64": "0xc0585611",
+   "code32": "0xc0445611",
+   "struct_size_bytes": 88,
+   "struct": "v4l2_buffer",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_STREAMON",
+   "nr": 18,
+   "code64": "0x40045612",
+   "code32": "0x40045612",
+   "struct_size_bytes": 4,
+   "struct": "int type",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_STREAMOFF",
+   "nr": 19,
+   "code64": "0x40045613",
+   "code32": "0x40045613",
+   "struct_size_bytes": 4,
+   "struct": "int type",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_S_CROP",
+   "nr": 60,
+   "code64": "0x4014563c",
+   "code32": "0x4014563c",
+   "struct_size_bytes": 4,
+   "struct": "v4l2_crop",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_G_CTRL",
+   "nr": 27,
+   "code64": "0xc008561b",
+   "code32": "0xc008561b",
+   "struct_size_bytes": 8,
+   "struct": "v4l2_control",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_S_CTRL",
+   "nr": 28,
+   "code64": "0xc008561c",
+   "code32": "0xc008561c",
+   "struct_size_bytes": 8,
+   "struct": "v4l2_control",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_G_EXT_CTRLS",
+   "nr": 71,
+   "code64": "0xc0205647",
+   "code32": "0xc0185647",
+   "struct_size_bytes": 32,
+   "struct": "v4l2_ext_controls",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_S_EXT_CTRLS",
+   "nr": 72,
+   "code64": "0xc0205648",
+   "code32": "0xc0185648",
+   "struct_size_bytes": 32,
+   "struct": "v4l2_ext_controls",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_G_PARM",
+   "nr": 21,
+   "code64": "0xc0cc5615",
+   "code32": "0xc0cc5615",
+   "struct_size_bytes": 204,
+   "struct": "v4l2_streamparm",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_S_PARM",
+   "nr": 22,
+   "code64": "0xc0cc5616",
+   "code32": "0xc0cc5616",
+   "struct_size_bytes": 204,
+   "struct": "v4l2_streamparm",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_SUBDEV_G_FMT",
+   "nr": 4,
+   "code64": "0xc0585604",
+   "code32": "0xc0585604",
+   "struct_size_bytes": 88,
+   "struct": "v4l2_subdev_format",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_SUBDEV_S_FMT",
+   "nr": 5,
+   "code64": "0xc0585605",
+   "code32": "0xc0585605",
+   "struct_size_bytes": 88,
+   "struct": "v4l2_subdev_format",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_SUBDEV_G_CROP",
+   "nr": 59,
+   "code64": "0xc038563b",
+   "code32": "0xc038563b",
+   "struct_size_bytes": 56,
+   "struct": "v4l2_subdev_crop",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_SUBDEV_S_CROP",
+   "nr": 60,
+   "code64": "0xc038563c",
+   "code32": "0xc038563c",
+   "struct_size_bytes": 56,
+   "struct": "v4l2_subdev_crop",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_SUBDEV_ENUM_FRAMESIZE",
+   "nr": 74,
+   "code64": "0xc040564a",
+   "code32": "0xc040564a",
+   "struct_size_bytes": 64,
+   "struct": "v4l2_subdev_frmsizeenum",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_SUBDEV_ENUM_FRAME_INTERVAL",
+   "nr": 75,
+   "code64": "0xc040564b",
+   "code32": "0xc040564b",
+   "struct_size_bytes": 64,
+   "struct": "v4l2_subdev_frmival",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_SUBDEV_G_FRAME_INTERVAL",
+   "nr": 21,
+   "code64": "0xc0305615",
+   "code32": "0xc0305615",
+   "struct_size_bytes": 48,
+   "struct": "v4l2_subdev_frmival",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_SUBDEV_S_FRAME_INTERVAL",
+   "nr": 22,
+   "code64": "0xc0305616",
+   "code32": "0xc0305616",
+   "struct_size_bytes": 48,
+   "struct": "v4l2_subdev_frmival",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_SUBDEV_ENUM_MBUS_CODE",
+   "nr": 2,
+   "code64": "0xc0305602",
+   "code32": "0xc0305602",
+   "struct_size_bytes": 48,
+   "struct": "v4l2_mbus_codefmt",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VIDIOC_S_INPUT",
+   "nr": 39,
+   "code64": "0xc0045627",
+   "code32": "0xc0045627",
+   "struct_size_bytes": 4,
+   "struct": "int",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  },
+  {
+   "name": "VS4L_ENUMINPUT (vendor)",
+   "nr": 26,
+   "code64": "0xc050561a",
+   "code32": "0xc050561a",
+   "struct_size_bytes": 80,
+   "struct": "vendor input-name struct; ioctl takes 2 args (buf, 0x20)",
+   "evidence": [
+    "/workspace/output/mass_decomp/libexynosv4l2__v64.c",
+    "/workspace/output/mass_decomp/libexynosv4l2__v32.c"
+   ],
+   "device": "camera (/dev/video*, /dev/v4l-subdev*) - NOT /dev/vertex10"
+  }
+ ],
+ "who_opens_dev_vertex10": "only libeden_ud_npu.so contains the literal \"/dev/vertex10\" (grep over vendor/lib64 + vendor/lib); libexynosv4l2.so and libexynosgscaler.so only reference /dev/video%d, /dev/v4l-subdev%d and /dev/v4l*",
+ "notes": [
+  "STREAM_ON / STREAM_OFF are direction-less _IO() commands: SELinux only needs the `ioctl` permission, not `write`.",
+  "All the other 7 NPU commands are _IOW (write direction): SELinux requires `write` on vendor_npu_device."
+ ]
+}
