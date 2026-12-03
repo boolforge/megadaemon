@@ -1183,6 +1183,117 @@ pub fn backoff(intentos: u32) -> u64 {
 }
 
 // ---------------------------------------------------------------------------
+/// El estado del motor local entre dos vueltas.
+///
+/// MEASURED (2026-12-03): el motor local no lo supervisaba NADIE en Rust
+/// (solo el shell), asi que en el movil el agente se quedaba sin motor
+/// propio.  Este estado lleva la ultima decision y si ya se aviso (para no
+/// repetir el aviso en cada vuelta del bucle).
+#[derive(Debug, Clone, Default)]
+pub struct EstadoMotor {
+    /// La ultima decision tomada (motor_local::Decision).
+    pub decision: Option<motor_local::Decision>,
+    /// Si ya se aviso de que no hay motor (el aviso se dice UNA vez).
+    pub avisado: bool,
+}
+
+// ---------------------------------------------------------------------------
+// EL MOTOR LOCAL DEL AGENTE (SEERE / llama-server)
+// ---------------------------------------------------------------------------
+//
+// MEASURED (2026-12-03, movil): el supervisor de SHELL tenia
+// "ensure_llama_server" y el de RUST no tenia NADA.  El motor local nunca
+// se levantaba => el chat caia a la nube (y con la nube en pausa por cuota,
+// el agente se quedaba sin voz).  Estas dos funciones son el equivalente
+// en Rust: una DECIDE (sin lanzar nada, testeable) y otra ARRANCA.
+//
+// El bucle de sondeo NUNCA hace fork (regla del GUARD del repo): por eso
+// la decision va aparte del arranque, y solo el "arrancar_*" usa Command.
+
+/// Se asegura de que el motor local este vivo (o decide por que no).
+///
+/// Devuelve la decision: "YaVivo" no hace nada; "SinBinario"/"SinModelo"
+/// NO son fallos (se avisa una vez y se sigue); "Arrancado" significa que
+/// se ha lanzado el motor.
+pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> motor_local::Decision {
+    let ocupado = motor_local::puerto_ocupado(motor_local::PUERTO_LLM_LOCAL);
+    let binario = motor_local::resolver_binario();
+    let modelo = motor_local::resolver_modelo();
+    let decision = motor_local::decidir(ocupado, binario.clone(), modelo.clone());
+
+    match &decision {
+        motor_local::Decision::Arrancado(_) => {
+            if let (Some(bin), Some(mdl)) = (binario, modelo) {
+                match arrancar_motor_local(cfg, &bin, &mdl) {
+                    Ok(pid) => {
+                        super::log_linea(
+                            cfg,
+                            &format!(
+                                "motor local arrancado (PID {}): {} (puerto {})",
+                                pid,
+                                mdl.to_string_lossy(),
+                                motor_local::PUERTO_LLM_LOCAL
+                            ),
+                        );
+                        write_state(cfg, "MOTOR LOCAL: arrancado (el agente tiene voz)");
+                    }
+                    Err(e) => {
+                        super::log_linea(cfg, &format!("ERROR: el motor local no arranco: {e}"));
+                        return motor_local::Decision::Fallo(e);
+                    }
+                }
+            }
+        }
+        motor_local::Decision::YaVivo => {}
+        motor_local::Decision::SinBinario(m) | motor_local::Decision::SinModelo(m) => {
+            // El aviso se dice UNA vez (el bucle gira cada 5 s).
+            if !estado.avisado {
+                estado.avisado = true;
+                super::log_linea(cfg, &format!("AVISO: {m}"));
+                write_state(cfg, "MOTOR LOCAL: no disponible (el agente usa la heuristica)");
+            }
+        }
+        motor_local::Decision::Fallo(m) => {
+            super::log_linea(cfg, &format!("ERROR: el motor local fallo: {m}"));
+        }
+    }
+    estado.decision = Some(decision.clone());
+    decision
+}
+
+/// Arranca el motor local (el UNICO sitio del supervisor que puede hacer
+/// Command: el GUARD del repo lo exige).
+pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i32, String> {
+    let log = cfg.prefix.join("llama.log");
+    let mut cmd = std::process::Command::new(bin);
+    for a in motor_local::argumentos(motor_local::PUERTO_LLM_LOCAL, 4096, 4) {
+        if a == "MODELO" {
+            cmd.arg(modelo);
+        } else {
+            cmd.arg(a);
+        }
+    }
+    cmd.env_clear();
+    cmd.env("PATH", "/system/bin:/system/xbin");
+    cmd.env("LD_LIBRARY_PATH", "/system/lib64:/vendor/lib64");
+    cmd.stdin(std::process::Stdio::null());
+    if let Some(f) = abrir_log(&log) {
+        cmd.stdout(std::process::Stdio::from(f));
+    }
+    if let Some(f) = abrir_log(&log) {
+        cmd.stderr(std::process::Stdio::from(f));
+    }
+    desensillar_publica(&mut cmd);
+    let pid = cmd
+        .spawn()
+        .map_err(|e| format!("arrancar el motor local: {e}"))?
+        .id() as i32;
+    // El motor tarda en levantar el socket: se le da margen antes de
+    // comprobarlo (si no, el bucle lo relanzaria en bucle).
+    std::thread::sleep(Duration::from_secs(3));
+    Ok(pid)
+}
+
 // EL BUCLE
 // ---------------------------------------------------------------------------
 
@@ -1197,6 +1308,8 @@ pub struct Estado {
     pub ultimo_update: i64,
     /// Fallos seguidos de `responsivo`.
     pub unresponsive_streak: u32,
+    /// El estado del motor local del agente (SEERE / llama-server).
+    pub motor: EstadoMotor,
 }
 
 /// Toma el **puesto** del supervisor (un solo supervisor en el móvil).
@@ -1343,6 +1456,11 @@ pub fn correr(cfg: &Config) -> ! {
                 }
                 aplicar_politica_energia(&cfg);
                 let _ = asegurar_tunel(&cfg, &mut estado.tunel, &sonda);
+                // MEASURED (2026-12-03): el motor local del agente lo
+                // supervisaba el shell y no Rust => en el movil el agente
+                // se quedaba sin motor propio (y sin voz con la nube en
+                // pausa).  Ahora el supervisor de Rust tambien lo levanta.
+                let _ = asegurar_motor_local(&cfg, &mut estado.motor);
                 write_url(&cfg);
             }
         }

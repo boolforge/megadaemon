@@ -3642,7 +3642,16 @@ async function loadAgenteLoop() {
       '<div class="stat__value stat__value--sm">' + esc(c.label || "") + "</div>" +
       '<div class="stat__meta">' + esc(c.source || "") + "</div></div>";
   }).join("") + "</div>";
+  // MEASURED (2026-12-03): the panel did not say whether the LOCAL ENGINE
+  // was alive.  The boss saw the loop "working" while the engine was down
+  // (and the agent answer was an error in disguise).  Now the state of the
+  // engine is the first chip: it says WHERE it should be and WHY it is not.
+  const mot = d.motor || {};
+  const chipMotor = '<span class="chip ' + (mot.vivo ? "chip--accent" : "chip--warn") +
+    '" title="' + esc(mot.motivo || mot.nota || "") + '">engine: ' +
+    esc(mot.estado || "?") + " (" + esc(mot.direccion || "?") + ")</span>";
   const chips = '<div class="row mt-3">' +
+    chipMotor +
     '<span class="chip">journal: ' + esc(ejec.journal_entries || 0) + "</span>" +
     '<span class="chip chip--accent">done: ' + esc(ejec.done || 0) + "</span>" +
     '<span class="chip chip--warn">failed: ' + esc(ejec.failed || 0) + "</span>" +
@@ -3660,7 +3669,13 @@ async function loadAgenteLoop() {
       aj.proposed.map(function (a) { return "<tr><td class='small mono'>" + esc(JSON.stringify(a)) + "</td></tr>"; }).join("") +
       "</tbody></table></div>"
     : "";
-  el.innerHTML = fase + chips + learning + props;
+  const notaMotor = mot.vivo
+    ? ""
+    : '<div class="notice notice--warn mt-3">The local engine is not running: ' +
+      esc(mot.motivo || mot.nota || "unknown reason") +
+      ". The agent plans with the deterministic heuristic (0 tokens) and a " +
+      "conversational answer needs a cloud provider.</div>";
+  el.innerHTML = fase + chips + notaMotor + learning + props;
 }
 
 async function loadAgente() {

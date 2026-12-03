@@ -3557,6 +3557,35 @@ pub fn execute_chat_con_tools_with(
     if target_id == "local-seere" || target_id == "local" {
         let (_, pol) = crate::power_policy::current_policy();
         let res = deps.local.run(&enriched_prompt, pol.max_turns.max(1));
+        // MEASURED (2026-12-03): the local engine answers ERR_LLM_UNREACHABLE
+        // as TEXT when it cannot reach the model.  That text used to be
+        // delivered as THE ANSWER with the trace "local-seere => OK (offline)"
+        // next to it: the boss saw "OK" and an error at the same time, and the
+        // agent looked broken in a way nobody could diagnose.  Now the
+        // degradation is DETECTED: it is not an answer, and the request says
+        // exactly why the engine is down instead of pretending.
+        if let Some(motivo) = crate::agent_motor::degradacion(&res) {
+            return ChatResult {
+                reply: format!(
+                    "The local engine is not running ({}). The agent can still plan with the                      deterministic heuristic, but a conversational answer needs a cloud                      provider (or the local engine back up).",
+                    motivo
+                ),
+                reasoning: String::new(),
+                model_id: "local-seere".to_string(),
+                model_name: "Local SEERE (offline, engine down)".to_string(),
+                vendor: "Local-Exynos".to_string(),
+                latency_ms: (t0.elapsed().as_secs_f64() * 1000.0).round(),
+                tokens_used: 0,
+                prompt_tokens: 0,
+                completion_tokens: 0,
+                tools_used: Vec::new(),
+                fallback_used: false,
+                quota: None,
+                provider_trace: vec![format!("local-seere => SIN MOTOR LOCAL ({})", motivo)],
+                finish_reason: "local_engine_down".to_string(),
+                tool_calls: Vec::new(),
+            };
+        }
         let ans = res["answer"]
             .as_str()
             .unwrap_or("Sin respuesta local")

@@ -1860,6 +1860,10 @@ pub fn agentic_loop_status() -> Value {
             agent_stats = s.clone();
         }
     }
+    // MEASURED (2026-12-03): the agentic panel did not say whether the
+    // local engine was alive => the boss saw the loop "working" with the
+    // engine down (and the agent answer was an error in disguise).
+    let motor = crate::agent_motor::estado_publico();
     let delegation_state = delegation();
     let adjustments = delegation_state
         .get("adjustments")
@@ -1894,6 +1898,7 @@ pub fn agentic_loop_status() -> Value {
             "heuristic_fallback": true,
             "note": "without an available LLM the deterministic heuristic planner keeps working (0 tokens)",
         },
+        "motor": motor,
         "execute": {
             "journal_entries": entries.len(),
             "done": done,

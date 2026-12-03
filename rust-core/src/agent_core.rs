@@ -222,6 +222,14 @@ fn extract_url(text: &str) -> Option<String> {
 
 /// Intenta planificar con el LLM local (SEERE). Si no puede, `None`.
 fn llm_plan(goal: &str) -> Option<Plan> {
+    // MEASURED (2026-12-03): with the local engine DOWN this function spent a
+    // whole call for the engine to return the error text and the plan to be
+    // dropped BY ACCIDENT (that text has no "kind|payload" line).  Now the
+    // engine is checked FIRST: if it is not there, the plan is the
+    // deterministic heuristic and the reason travels with it.
+    if !crate::agent_motor::vivo() {
+        return None;
+    }
     let system = "Eres el planificador de MegaDaemon. Responde SOLO con líneas \
                   'kind|payload_json' de tareas ejecutables. Kinds válidos: \
                   sync.local, sync.web, search.conversations, apk.inventory, \
@@ -647,8 +655,13 @@ pub fn status() -> Value {
         "capabilities": { "total": caps["total"].clone(), "healthy": caps["healthy"].clone() },
         "queue": queue,
         "llm_route": {
-            "primary": "local-seere",
+            // MEASURED (2026-12-03): this said "local-seere" ALWAYS, without
+            // checking that the engine existed => the UI promised a local
+            // engine that was not there (nobody started it).  Now the state
+            // of the engine is the REAL one and it travels with its reason.
+            "primary": if crate::agent_motor::vivo() { "local-seere" } else { "heuristica" },
             "policy": "oportunista: local primero (0 tokens), swarm remoto si el local falla, heurística determinista si no hay LLM",
+            "motor": crate::agent_motor::estado_publico(),
         },
         "kind_count": kinds.len(),
     })

@@ -76,6 +76,7 @@ pub mod local;
 /// Sistema de mentira para los tests (sólo en `cfg(test)`).
 #[cfg(test)]
 pub mod mock;
+pub mod motor_local;
 pub mod reparar_entorno;
 pub mod restaurar;
 pub mod roles;
