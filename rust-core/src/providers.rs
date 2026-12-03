@@ -1927,6 +1927,104 @@ fn mask_key(k: &str) -> String {
     format!("{}...{}", head, tail)
 }
 
+/// The REPORT of the keys of the vault: what is installed, what is missing
+/// and the FINGERPRINT of each one.
+///
+/// MEASURED (2026-12-03, movil): the boss saw a table of accounts where the
+/// AUTH column was empty and READY said "no" for all of them, with no way
+/// to know WHY.  The vault HAS the information (the mode of every
+/// credential) but it was not published.
+///
+/// NEVER the key: only the mode, the mask (2+2 characters), the size and the
+/// sha16 of the fingerprint, so a key can be IDENTIFIED (is this the one I
+/// installed?) without the secret ever leaving the device.
+pub fn info_de_claves() -> Value {
+    let vault = load_vault();
+    use std::os::unix::fs::PermissionsExt as _;
+    let mut fuente = Value::Null;
+    for ruta in providers_read_candidates() {
+        if let Ok(md) = fs::metadata(&ruta) {
+            let modificado = md
+                .modified()
+                .ok()
+                .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            fuente = json!({
+                "path": ruta.clone(),
+                "bytes": md.len(),
+                "mode": format!("{:03o}", md.permissions().mode() & 0o777),
+                "modified": modificado,
+            });
+            break;
+        }
+    }
+    let claves: Vec<Value> = vault
+        .providers
+        .iter()
+        .map(|pr| {
+            let presente = !pr.api_key.trim().is_empty() || pr.auth_type == "gh_cli";
+            // MEASURED (2026-12-03, movil): las cuentas LOCALES (SEERE en el
+            // Exynos, Lemonade, Pollinations sin registro) salian como
+            // "missing key" => la vista decia que faltaban 20 credenciales
+            // cuando 20 cuentas NO NECESITAN ninguna.  El estado real de
+            // una cuenta local es "not_needed".
+            let necesita = !matches!(pr.auth_type.as_str(), "local" | "none" | "hybrid");
+            let huella = if pr.api_key.trim().is_empty() {
+                Value::Null
+            } else {
+                Value::String(
+                    crate::antigravity_intel::sha256_hex(pr.api_key.as_bytes())[..16].to_string(),
+                )
+            };
+            json!({
+                "id": pr.id,
+                "name": pr.name,
+                "vendor": pr.vendor,
+                "auth_type": pr.auth_type,
+                "present": presente,
+                "masked": mask_key(&pr.api_key),
+                "fingerprint": huella,
+                "bytes": pr.api_key.len(),
+                "state": if !necesita {
+                    "not_needed"
+                } else if presente {
+                    "installed"
+                } else {
+                    "missing"
+                },
+                "why": if !necesita {
+                    "this provider needs no credential (local or keyless)"
+                } else if presente {
+                    "the credential is installed in the vault of this instance"
+                } else {
+                    "no credential for this provider in the vault of this instance"
+                },
+            })
+        })
+        .collect();
+    let con_key = claves.iter().filter(|k| k["present"] == json!(true)).count();
+    let sin_key = claves
+        .iter()
+        .filter(|k| k["state"] == json!("missing"))
+        .count();
+    let sin_credencial = claves
+        .iter()
+        .filter(|k| k["state"] == json!("not_needed"))
+        .count();
+    let total = claves.len();
+    json!({
+        "keys": claves,
+        "source": fuente,
+        "summary": {
+            "total": total,
+            "with_key": con_key,
+            "without_key": sin_key,
+            "not_needed": sin_credencial,
+        },
+    })
+}
+
 pub fn list_providers_redacted() -> Value {
     let vault = load_vault();
     let gh_ready = resolve_gh_token().is_some();

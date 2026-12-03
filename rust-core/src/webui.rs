@@ -81,6 +81,9 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/llm"),
         ("GET", "/api/v2/delegation"),
         ("POST", "/api/v2/delegation/apply"),
+        ("POST", "/api/v2/delegation/config"),
+        ("POST", "/api/v2/delegation/auto"),
+        ("POST", "/api/v2/delegation/keys"),
         ("GET", "/api/v2/alerts"),
         ("GET", "/api/v2/re"),
         ("GET", "/api/v2/agentic"),
@@ -194,6 +197,9 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/llm", t("routes.get.api.v2.llm")),
         ("GET", "/api/v2/delegation", t("routes.get.api.v2.delegation")),
         ("POST", "/api/v2/delegation/apply", t("routes.post.api.v2.delegation.apply")),
+        ("POST", "/api/v2/delegation/config", t("routes.post.api.v2.delegation.config")),
+        ("POST", "/api/v2/delegation/auto", t("routes.post.api.v2.delegation.auto")),
+        ("POST", "/api/v2/delegation/keys", t("routes.post.api.v2.delegation.keys")),
         ("GET", "/api/v2/alerts", t("routes.get.api.v2.alerts")),
         ("GET", "/api/v2/re", t("routes.get.api.v2.re")),
         ("GET", "/api/v2/agentic", t("routes.get.api.v2.agentic")),
@@ -2201,10 +2207,176 @@ pub fn delegation() -> Value {
             "success_rate": engine_stats.get("success_rate").cloned().unwrap_or(Value::Null),
             "by_account": engine_stats.get("success_rate").and_then(|v| v.get("by_account")).cloned().unwrap_or(Value::Null),
         },
+        "keys": crate::providers::info_de_claves(),
+        "config": config_delegacion_efectiva(&estado),
+        "auto": diario_de_automejora(),
         "pricing": crate::delegate::pricing_report(30),
         "actions": [
             {"id": "apply", "label": "Apply adjustments", "method": "POST", "path": "/api/v2/delegation/apply"},
         ],
+    })
+}
+
+
+/// The JOURNAL of the automatic changes: what the system changed by itself,
+/// when and why.
+///
+/// MEASURED (2026-12-03, movil): the engine applied its adjustments every 30
+/// minutes and NOBODY could see them: the view showed the PROPOSALS but not
+/// what had really been applied.  This is the trace (the last 50).
+fn ruta_diario() -> PathBuf {
+    delegate_state_path().with_file_name("delegate_auto.json")
+}
+
+/// The entries of the journal.
+pub fn diario_de_automejora() -> Value {
+    let ruta = ruta_diario();
+    let entradas = fs::read_to_string(&ruta)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .and_then(|v| v.get("entries").and_then(|e| e.as_array()).cloned())
+        .unwrap_or_default();
+    json!({
+        "entries": entradas.clone(),
+        "count": entradas.len(),
+        "path": ruta.to_string_lossy(),
+    })
+}
+
+/// Appends an entry to the journal (the last 50 are kept).
+fn anotar_cambio(cuenta: &str, accion: &str, motivo: &str, origen: &str) {
+    let ruta = ruta_diario();
+    let mut entradas = diario_de_automejora()
+        .get("entries")
+        .and_then(|e| e.as_array())
+        .cloned()
+        .unwrap_or_default();
+    entradas.push(json!({
+        "when": now_iso(),
+        "account": cuenta,
+        "action": accion,
+        "reason": motivo,
+        "source": origen,
+    }));
+    if entradas.len() > 50 {
+        let exceso = entradas.len() - 50;
+        entradas.drain(0..exceso);
+    }
+    let cuerpo = json!({ "entries": entradas });
+    if let Ok(txt) = serde_json::to_string_pretty(&cuerpo) {
+        let _ = write_atomic(&ruta, txt.as_bytes());
+    }
+}
+
+/// The EFFECTIVE CONFIGURATION of the engine: the knobs of every account and
+/// the global ones.
+///
+/// MEASURED (2026-12-03, movil): the view showed a "-" in every column and
+/// there was NO way to change anything: the knobs existed (they are in the
+/// state file) but nothing published them and nothing could change them.
+pub fn config_delegacion_efectiva(estado: &Value) -> Value {
+    let cuentas = estado
+        .get("accounts")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let hoy = crate::providers::spend_report()
+        .get("hoy")
+        .cloned()
+        .unwrap_or(Value::Null);
+    json!({
+        "global": {
+            "ciclo_min": crate::config_efectiva::u64_de("delegacion.ciclo_min", 30),
+            "daily_cap_usd": hoy.get("limit_usd").cloned().unwrap_or(Value::Null),
+            "auto": true,
+            "state_path": delegate_state_path().to_string_lossy(),
+        },
+        "accounts": cuentas
+            .iter()
+            .map(|c| {
+                json!({
+                    "id": c.get("id").cloned().unwrap_or(Value::Null),
+                    "provider": c.get("provider").cloned().unwrap_or(Value::Null),
+                    "tier": c.get("tier").cloned().unwrap_or(Value::Null),
+                    "model": c.get("model").cloned().unwrap_or(Value::Null),
+                    "enabled": c.get("enabled").cloned().unwrap_or(Value::Null),
+                    "priority": c.get("priority").cloned().unwrap_or(Value::Null),
+                    "daily_budget_usd": c.get("daily_budget_usd").cloned().unwrap_or(Value::Null),
+                    "remaining_quota": c.get("remaining_quota").cloned().unwrap_or(Value::Null),
+                    "capabilities": c.get("capabilities").cloned().unwrap_or(Value::Null),
+                    "notes": c.get("notes").cloned().unwrap_or(Value::Null),
+                })
+            })
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// Changes a knob of the configuration and persists it.
+///
+/// This is the "mas configurabilidad" of the boss: from the UI, without
+/// touching a file and WITHOUT losing what the engine learned.
+pub fn config_delegacion(cuerpo: &Value) -> Value {
+    let Some(id) = cuerpo.get("account").and_then(|v| v.as_str()) else {
+        return json!({"ok": false, "error": "account is required"});
+    };
+    if load_delegate_state().is_none() {
+        let _ = deploy_delegate_state();
+    }
+    let Some(mut estado) = load_delegate_state() else {
+        return json!({"ok": false, "error": "not_deployed"});
+    };
+    let mut cuentas = estado
+        .get("accounts")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let Some(cuenta) = cuentas
+        .iter_mut()
+        .find(|c| c.get("id").and_then(|v| v.as_str()) == Some(id))
+    else {
+        return json!({"ok": false, "error": format!("unknown account: {}", id)});
+    };
+    let mut cambios: Vec<String> = Vec::new();
+    if let Some(v) = cuerpo.get("enabled").and_then(|v| v.as_bool()) {
+        cuenta["enabled"] = json!(v);
+        cambios.push("enabled".to_string());
+    }
+    if let Some(v) = cuerpo.get("priority").and_then(|v| v.as_i64()) {
+        cuenta["priority"] = json!(v);
+        cambios.push("priority".to_string());
+    }
+    if let Some(v) = cuerpo.get("daily_budget_usd").and_then(|v| v.as_f64()) {
+        cuenta["daily_budget_usd"] = json!(v);
+        cambios.push("daily_budget_usd".to_string());
+    }
+    if let Some(v) = cuerpo.get("capabilities").and_then(|v| v.as_array()) {
+        cuenta["capabilities"] = json!(v);
+        cambios.push("capabilities".to_string());
+    }
+    if let Some(v) = cuerpo.get("notes").and_then(|v| v.as_str()) {
+        cuenta["notes"] = json!(v);
+        cambios.push("notes".to_string());
+    }
+    if cambios.is_empty() {
+        return json!({"ok": false, "error": "nothing to change"});
+    }
+    if let Some(a) = estado.get_mut("accounts") {
+        *a = json!(cuentas);
+    }
+    if let Some(obj) = estado.as_object_mut() {
+        obj.insert("updated_at".to_string(), json!(now_iso()));
+    }
+    let guardado = save_delegate_state(&estado);
+    let motivo = cuerpo
+        .get("reason")
+        .and_then(|v| v.as_str())
+        .unwrap_or("changed by the boss from the UI");
+    anotar_cambio(id, &format!("config: {}", cambios.join(", ")), motivo, "manual");
+    json!({
+        "ok": guardado.is_ok(),
+        "account": id,
+        "changed": cambios,
+        "config": config_delegacion_efectiva(&estado),
     })
 }
 
@@ -2258,7 +2430,18 @@ pub fn ciclo_automejora() -> Value {
     let mut errores: Vec<Value> = Vec::new();
     for a in &ajustes {
         match engine.apply_adjustments(std::slice::from_ref(a)) {
-            Ok(()) => aplicados += 1,
+            Ok(()) => {
+                aplicados += 1;
+                let accion = serde_json::to_string(&a.action)
+                    .unwrap_or_else(|_| "\"adjustment\"".to_string());
+                let motivo = if a.reason.trim().is_empty() {
+                    "the engine learned it from the history".to_string()
+                } else {
+                    a.reason.clone()
+                };
+                let cuenta = a.account.clone();
+                anotar_cambio(&cuenta, &accion, &motivo, "auto");
+            }
             Err(e) => errores.push(json!({"account": a.account, "error": e})),
         }
     }
@@ -6363,6 +6546,9 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
                 let adj = b.get("adjustments").cloned().unwrap_or(json!([]));
                 delegation_apply(&adj)
             }
+            ("POST", "/api/v2/delegation/config") => config_delegacion(&b),
+            ("POST", "/api/v2/delegation/auto") => ciclo_automejora(),
+            ("POST", "/api/v2/delegation/keys") => crate::providers::info_de_claves(),
             ("POST", "/api/v2/share/put") => share_put(&s("path"), &s("data_b64"), &s("sha256")),
             ("POST", "/api/v2/share/chunk") => share_put_chunk(
                 &s("path"),

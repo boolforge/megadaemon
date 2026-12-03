@@ -439,6 +439,30 @@
 
       <div class="card">
         <div class="card__head">
+          <h2 class="card__title">Keys</h2>
+          <button class="btn btn--sm btn--ghost" id="btn-deleg-keys">Check the keys</button>
+        </div>
+        <div class="table-wrap" id="delegacion-keys"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Configuration</h2>
+          <span class="small muted">the knobs of the engine: enabled, priority, daily budget</span>
+        </div>
+        <div class="table-wrap" id="delegacion-config"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Automatic changes</h2>
+          <button class="btn btn--sm btn--primary" id="btn-deleg-auto">Improve now</button>
+        </div>
+        <div class="table-wrap" id="delegacion-auto"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
           <h2 class="card__title">Spend per provider</h2>
           <span class="small muted">persistent ledger: calls, tokens and real cost</span>
         </div>
@@ -4284,6 +4308,120 @@ async function loadDelegacion() {
         "<div>" + esc(a.reason || "") + "</div></div></div>";
     }).join("")
     : '<div class="empty"><div class="empty__title">No adjustments proposed</div><div class="empty__reason">The engine has not detected burnt, unused or bad-history accounts. With history they will show up here.</div></div>';
+
+  // Las KEYS: que hay instalado, su huella y por que no esta.
+  //
+  // MEASURED (2026-12-03, movil): la columna AUTH salia vacia y READY decia
+  // "no" en todas las cuentas, sin decir POR QUE.  Aqui se ve el modo de
+  // cada credencial, su huella (sha16: NUNCA la key) y el motivo.
+  const keys = (d.keys && d.keys.keys) || [];
+  const ksum = (d.keys && d.keys.summary) || {};
+  const ksrc = (d.keys && d.keys.source) || null;
+  $('#delegacion-keys').innerHTML = keys.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr><th>Account</th><th>Mode</th><th>Key</th><th>Fingerprint</th><th>State</th><th>Why</th></tr></thead><tbody>' +
+      keys.map(function (k) {
+        return "<tr><td class='mono small'>" + esc(k.id) + "</td>" +
+          "<td class='small'>" + esc(k.auth_type || "-") + "</td>" +
+          "<td class='mono small'>" + esc(k.masked || "-") + "</td>" +
+          "<td class='mono small'>" + esc(k.fingerprint || "-") + "</td>" +
+          "<td>" + (k.present ? '<span class="chip chip--accent">installed</span>' : '<span class="chip chip--warn">missing</span>') + "</td>" +
+          "<td class='small muted'>" + esc(k.why || "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<dl class="kv mt-3"><dt>Keys</dt><dd>' + esc(ksum.with_key || 0) + " of " + esc(ksum.total || 0) + " installed</dd>" +
+      "<dt>Vault</dt><dd class='mono small'>" + esc(ksrc && ksrc.path ? ksrc.path : "not found") +
+      (ksrc && ksrc.mode ? " · mode " + esc(ksrc.mode) : "") + "</dd></dl>"
+    : '<div class="empty"><div class="empty__title">No keys</div><div class="empty__reason">The providers vault of this instance is empty.</div></div>';
+
+  // La CONFIGURACION: los mandos del motor, editables desde aqui.
+  const cfg = d.config || {};
+  const cfgCuentas = cfg.accounts || [];
+  const cfgGlobal = cfg.global || {};
+  $('#delegacion-config').innerHTML = cfgCuentas.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr><th>Account</th><th>Tier</th><th>Enabled</th><th>Priority</th><th>Daily budget</th><th>Quota</th><th>Capabilities</th><th></th></tr></thead><tbody>' +
+      cfgCuentas.map(function (a) {
+        const id = esc(a.id || "");
+        return "<tr><td class='mono small'>" + id + "</td>" +
+          "<td><span class='chip'>" + esc(a.tier || "-") + "</span></td>" +
+          "<td><input type='checkbox' class='cfg-enabled' data-id='" + id + "'" + (a.enabled ? " checked" : "") + "></td>" +
+          "<td><input class='input cfg-priority' type='number' data-id='" + id + "' value='" + esc(a.priority || 0) + "'></td>" +
+          "<td><input class='input cfg-budget' type='number' step='0.01' data-id='" + id + "' value='" + esc(a.daily_budget_usd || 0) + "'></td>" +
+          "<td class='table__num'>" + (a.remaining_quota === null || a.remaining_quota === undefined ? "-" : esc(a.remaining_quota)) + "</td>" +
+          "<td class='small muted'>" + esc((a.capabilities || []).join(", ") || "-") + "</td>" +
+          "<td><button class='btn btn--sm btn--ghost cfg-save' data-id='" + id + "'>Save</button></td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<dl class="kv mt-3"><dt>Auto cycle</dt><dd>every ' + esc(cfgGlobal.ciclo_min || 30) + ' min</dd>' +
+      "<dt>Daily cap</dt><dd>" + (cfgGlobal.daily_cap_usd === null || cfgGlobal.daily_cap_usd === undefined ? "no cap" : "$" + Number(cfgGlobal.daily_cap_usd).toFixed(2)) + "</dd>" +
+      "<dt>State</dt><dd class='mono small'>" + esc(cfgGlobal.state_path || "") + "</dd></dl>"
+    : '<div class="empty"><div class="empty__title">No configuration</div><div class="empty__reason">The delegation engine is not deployed on this instance yet.</div></div>';
+  Array.prototype.forEach.call(document.querySelectorAll("#delegacion-config .cfg-save"), function (b) {
+    b.addEventListener("click", function () { delegacionGuardarConfig(b.getAttribute("data-id")); });
+  });
+
+  // Los CAMBIOS AUTOMATICOS: lo que el sistema se ha hecho a si mismo.
+  const auto = d.auto || {};
+  const entradas = auto.entries || [];
+  $('#delegacion-auto').innerHTML = entradas.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Source</th><th>Account</th><th>Change</th><th>Why</th></tr></thead><tbody>' +
+      entradas.map(function (e) {
+        return "<tr><td class='small'>" + esc(e.when || "") + "</td>" +
+          "<td><span class='chip'>" + esc(e.source || "") + "</span></td>" +
+          "<td class='mono small'>" + esc(e.account || "") + "</td>" +
+          "<td class='small'>" + esc(e.action || "") + "</td>" +
+          "<td class='small muted'>" + esc(e.reason || "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+    : '<div class="empty"><div class="empty__title">No automatic changes yet</div><div class="empty__reason">The engine improves itself every 30 minutes; the changes it applies appear here.</div></div>';
+}
+
+/* MEASURED (2026-12-03): "quiero ver las keys y poder cambiar la
+   configuracion".  Estas dos acciones lo hacen desde la propia UI. */
+async function delegacionGuardarConfig(id) {
+  if (!id) return;
+  const en = document.querySelector("#delegacion-config .cfg-enabled[data-id='" + id + "']");
+  const pr = document.querySelector("#delegacion-config .cfg-priority[data-id='" + id + "']");
+  const bu = document.querySelector("#delegacion-config .cfg-budget[data-id='" + id + "']");
+  const cuerpo = { account: id, reason: "changed by the boss from the UI" };
+  if (en) cuerpo.enabled = !!en.checked;
+  if (pr) cuerpo.priority = Number(pr.value || 0);
+  if (bu) cuerpo.daily_budget_usd = Number(bu.value || 0);
+  const res = await apiCall("/api/v2/delegation/config", () => fetch("/api/v2/delegation/config", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(cuerpo)
+  }));
+  if (res && res.ok !== false) {
+    toast("ok", "Configuration saved", id + ": " + (res.changed || []).join(", "));
+  } else {
+    toast("warn", "Configuration NOT saved", (res && res.error) || "unknown error");
+  }
+  await loadDelegacion();
+}
+
+async function delegacionComprobarKeys() {
+  const res = await apiCall("/api/v2/delegation/keys", () => fetch("/api/v2/delegation/keys", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: "{}"
+  }));
+  if (res && res.summary) {
+    toast("ok", "Keys checked", res.summary.with_key + " of " + res.summary.total + " installed");
+  } else {
+    toast("warn", "The keys could not be checked", "");
+  }
+  await loadDelegacion();
+}
+
+async function delegacionMejorarAhora() {
+  const res = await apiCall("/api/v2/delegation/auto", () => fetch("/api/v2/delegation/auto", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: "{}"
+  }));
+  if (res && res.ok !== false) {
+    toast("ok", "The engine improved itself", (res.ajustes_aplicados || 0) + " change(s) applied");
+  } else {
+    toast("warn", "The cycle did not run", (res && res.error) || "");
+  }
+  await loadDelegacion();
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -6968,6 +7106,8 @@ function bindEvents() {
     modelsQ.addEventListener("keyup", function (e) { if (e.key === "Enter") loadModelos(); });
   }
   $("#btn-apply-adjustments").addEventListener("click", applyAdjustments);
+  $("#btn-deleg-keys").addEventListener("click", delegacionComprobarKeys);
+  $("#btn-deleg-auto").addEventListener("click", delegacionMejorarAhora);
   $("#btn-alerts-check").addEventListener("click", function () { alertAction("check"); });
   $("#btn-re-refresh").addEventListener("click", loadRe);
   // Antigravity (motor agéntico del móvil)
