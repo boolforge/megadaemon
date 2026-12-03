@@ -959,6 +959,14 @@
 
       <div class="card">
         <div class="card__head">
+          <h2 class="card__title">Repository gates</h2>
+          <span class="small muted">the same checks the CI runs, in-process</span>
+        </div>
+        <div id="sistema-gates"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
           <h2 class="card__title">Quotas and budget</h2>
           <span class="small muted">remaining per model and daily budget</span>
         </div>
@@ -5972,14 +5980,34 @@ function i18nText(key) {
   return cat[key] || key;
 }
 
+/* MEASURED (2026-12-03): the gates of the repository are a LIBRARY: the
+   daemon runs the SAME checks that the CI runs, in-process (one code base,
+   two builds). */
+function paintGates(g) {
+  const gs = (g && g.gates) || [];
+  const el = $("#sistema-gates");
+  if (!el) return;
+  el.innerHTML = gs.length
+    ? '<div class="table-wrap"><table class="table"><thead><tr><th>Gate</th><th>Result</th></tr></thead><tbody>' +
+      gs.map(function (x) {
+        return "<tr><td class='mono small'>" + esc(x.gate) + "</td>" +
+          "<td><span class='chip " + (x.ok ? "" : "chip--danger") + "'>" + (x.ok ? "OK" : "FAIL") + "</span></td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<dl class="kv mt-3"><dt>Gates</dt><dd>' + esc(g.count || 0) + "</dd>" +
+      "<dt>Repository</dt><dd class='mono small'>" + esc(g.repo ? g.repo_path : "not carried by this daemon") + "</dd>" +
+      "<dt>Note</dt><dd>" + esc(g.note || "") + "</dd></dl>"
+    : '<div class="empty"><div class="empty__title">The gates did not answer</div><div class="empty__reason">The daemon runs the gates of the repository in-process.</div></div>';
+}
+
 async function loadSistema() {
-  const [loop, routes, sys, quota, inv, dv] = await Promise.all([
+  const [loop, routes, sys, quota, inv, dv, gates] = await Promise.all([
     apiGet("/api/v2/agentic", 3000, () => fetch("/api/v2/agentic", { cache: "no-store", headers: authHeaders() })),
     apiGet("/api/v2/routes", 5000, () => fetch("/api/v2/routes", { cache: "no-store", headers: authHeaders() })),
     apiCall("/api/v2/system", () => fetch("/api/v2/system", { cache: "no-store", headers: authHeaders() })),
     apiCall("/api/v2/quota", () => fetch("/api/v2/quota", { cache: "no-store", headers: authHeaders() })),
     apiCall("/api/v2/inventario", () => fetch("/api/v2/inventario", { cache: "no-store", headers: authHeaders() })),
-    apiCall("/api/v2/devlog", () => fetch("/api/v2/devlog", { cache: "no-store", headers: authHeaders() }))
+    apiCall("/api/v2/devlog", () => fetch("/api/v2/devlog", { cache: "no-store", headers: authHeaders() })),
+    apiCall("/api/v2/gates", () => fetch("/api/v2/gates", { cache: "no-store", headers: authHeaders() }))
   ]);
   paintInventario(inv);
   paintDevlog(dv);
@@ -5989,6 +6017,7 @@ async function loadSistema() {
   state.data.quota = quota;
   paintTelemetria(sys);
   paintCuota(quota);
+  paintGates(gates);
 
   const cycle = loop.cycle || [];
   $('#sistema-ciclo').innerHTML =

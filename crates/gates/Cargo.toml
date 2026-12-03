@@ -5,6 +5,13 @@ edition = "2021"
 description = "Gates of MegaDaemon: language, encoding and i18n catalogs. Zero dependencies (it has to compile in seconds)."
 license = "MIT"
 
+# MEASURED (2026-12-03): the crate is a LIBRARY plus a THIN binary:
+# the same code serves the CI (the binary) and MegaDaemon itself (the
+# library, in-process: /api/v2/gates).
+[lib]
+name = "megadaemon_gates"
+path = "src/lib.rs"
+
 [[bin]]
 name = "md-gates"
 path = "src/main.rs"

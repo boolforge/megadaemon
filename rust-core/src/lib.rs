@@ -148,6 +148,7 @@ pub mod freezer;
 pub mod frida_dbi;
 pub mod frida_hooks;
 pub mod gasto_datos;
+pub mod gates;
 pub mod ghidra;
 pub mod git_ops;
 pub mod github_connector;

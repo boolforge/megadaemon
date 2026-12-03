@@ -1972,6 +1972,7 @@ dependencies = [
  "libc",
  "libloading",
  "lzma-rs",
+ "megadaemon-gates",
  "megadaemon-redact",
  "memchr",
  "oauth2",
@@ -2007,6 +2008,10 @@ dependencies = [
  "zip",
  "zstd",
 ]
+
+[[package]]
+name = "megadaemon-gates"
+version = "1.0.0"
 
 [[package]]
 name = "megadaemon-redact"

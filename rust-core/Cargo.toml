@@ -15,6 +15,10 @@ description = "MegaDaemon v13.0 Zenith — Pure Rust Multi-OS RE Workbench (DiE,
 zstd = { version = "0.13", default-features = false, features = ["arrays"] }
 
 [dependencies]
+# MEASURED (2026-12-03): the gates are a LIBRARY: MegaDaemon runs the
+# SAME checks in-process (/api/v2/gates) and the binary `md-gates` is a thin
+# wrapper over the same code (one code base, two builds).
+megadaemon-gates = { path = "../crates/gates" }
 # `dlopen`/`dlsym`/`dlclose` con API segura: encapsula el `unsafe` de la
 # resolucion de simbolos y elimina el `transmute` de puntero a funcion que
 # tenia el crate escrito a mano (ver `src/sys/ffi.rs`).

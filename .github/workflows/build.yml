@@ -288,37 +288,24 @@ jobs:
         # rojo => NINGUN ARM64 publicado (10 h sin binario).  Estas tres
         # comprobaciones son deterministas, cuestan un segundo y cortan esa
         # clase de fallo ANTES de gastar 20 minutos de runner.
+        # MEASURED (2026-12-03): este paso era un SCRIPT DE SHELL (grep + sed
+        # + un bucle for).  Ahora es RUST: las mismas comprobaciones, en el
+        # gate del repositorio, con su self-test.  Un script que solo corre
+        # en el CI no lo puede llamar ninguna herramienta ni el editor.
+        # MEASURED 3 veces el 2026-11-21: un merge de flota dejo `pub mod peers;`
+        # y `pub mod backup_ab;` DECLARADOS DOS VECES (E0428) y `store_manager`
+        # sin declarar (E0433) => la lib no compilaba => los 4 jobs del CI en
+        # rojo => NINGUN ARM64 publicado (10 h sin binario).
         run: |
           set -u
           fail=0
-          echo "--- 1) modulos declarados mas de una vez en lib.rs ---"
-          dups=$(grep -E '^\s*(pub\s+)?mod\s+[a-z_0-9]+\s*;' rust-core/src/lib.rs \
-                 | sed -E 's/.*mod\s+([a-z_0-9]+).*/\1/' | sort | uniq -d)
-          if [ -n "$dups" ]; then
-            echo "::error::modulos declarados mas de una vez: $(echo "$dups" | tr '\n' ' ')"
-            fail=1
-          else
-            echo "OK: ninguna declaracion duplicada"
-          fi
-          echo "--- 2) modulos .rs sin declarar en lib.rs (E0583) ---"
-          missing=""
-          for f in rust-core/src/*.rs; do
-            b=$(basename "$f" .rs)
-            [ "$b" = "lib" ] && continue
-            [ "$b" = "main" ] && continue
-            grep -qE "^\s*(pub\s+)?mod\s+$b\s*;" rust-core/src/lib.rs || missing="$missing $b"
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::modulos sin declarar en lib.rs:$missing"
-            fail=1
-          else
-            echo "OK: todos los modulos estan declarados"
-          fi
-          echo "--- 3) el workflow es YAML valido (si no, GitHub lo RECHAZA entero) ---"
           BIN=crates/gates/target/release/md-gates
           [ -x "$BIN" ] || cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+          echo "--- 1) nada declarado dos veces y nada sin declarar (E0428/E0433) ---"
+          "$BIN" higiene rust-core/src || fail=1
+          echo "--- 2) el workflow es YAML valido (si no, GitHub lo RECHAZA entero) ---"
           "$BIN" yaml .github/workflows/*.yml || fail=1
-          echo "--- 4) la UI no tiene texto corrupto ni idiomas mezclados ---"
+          echo "--- 3) la UI no tiene texto corrupto ni idiomas mezclados ---"
           # MEASURED 2026-11-27 (captura del movil): la UI de Antigravity
           # mostraba texto con caracteres CJK colados en el espanol, y el
           # agente contestaba con basura multilingue.  En nuestro repo habia
@@ -330,11 +317,9 @@ jobs:
           # El texto corrupto y los catalogos BLOQUEAN; el idioma de los
           # comentarios se AVISA (el repo esta a mitad de migracion) y su
           # cuenta se publica en el log del job.
-          BIN=crates/gates/target/release/md-gates
-          [ -x "$BIN" ] || cargo build --release --offline --manifest-path crates/gates/Cargo.toml
           "$BIN" lang --catalogo || fail=1
           [ "$fail" = 0 ] || exit 1
-          echo "higiene de modulos OK"
+          echo "higiene OK"
       # MEASURED 2026-12-01: `state/` es la SALIDA del daemon que el repo
       # tiene commiteada (gramaticas, prompts, board.sqlite, journal).  Una
       # CREDENCIAL en ese arbol es GRAVE (bloquea) y un JSON sin version avisa
