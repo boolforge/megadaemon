@@ -1395,7 +1395,10 @@ mod tests {
             assert!(is_allowed(t), "{t} sigue permitida");
         }
         // Lo que no esta en la lista sigue fuera (allow-list).
-        assert!(!is_allowed("fs_write"));
+        // MEDIDO (2026-12-03): antes se comprobaba con fs_write, que ya
+        // esta permitida (decision del jefe: todo menos reiniciar).
+        assert!(!is_allowed("fs_read"));
+        assert!(!is_allowed("screen_and_ui"));
         assert!(!is_allowed(""));
     }
 
