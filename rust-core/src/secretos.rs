@@ -64,6 +64,13 @@ pub struct DocumentoSecretos {
     /// The providers to install.
     #[serde(default)]
     pub providers: Vec<SecretoProveedor>,
+    /// The other secrets (not chat providers): the GitHub token, ...
+    ///
+    /// MEASURED (2026-12-03, the boss): "not only the OpenRouter key, also
+    /// GitHub".  Each one has its own slot in the daemon (0600) and its own
+    /// verification.
+    #[serde(default)]
+    pub tokens: std::collections::BTreeMap<String, String>,
 }
 
 fn uno() -> u32 {
@@ -75,7 +82,7 @@ fn uno() -> u32 {
 /// The document may be `{"providers": [...]}` or a bare array.  Anything
 /// else is an error with a readable reason: a broken document must never
 /// be applied half-way.
-pub fn parsear(documento: &str) -> Result<Vec<SecretoProveedor>, String> {
+pub fn parsear(documento: &str) -> Result<DocumentoSecretos, String> {
     let texto = documento.trim();
     if texto.is_empty() {
         return Err("the secrets document is empty".to_string());
@@ -94,13 +101,14 @@ pub fn parsear(documento: &str) -> Result<Vec<SecretoProveedor>, String> {
                 providers: serde_json::from_value(v).map_err(|e| {
                     format!("the providers of the secrets document are invalid: {e}")
                 })?,
+                tokens: std::collections::BTreeMap::new(),
             }
         }
     };
-    if doc.providers.is_empty() {
-        return Err("the secrets document has no providers".to_string());
+    if doc.providers.is_empty() && doc.tokens.is_empty() {
+        return Err("the secrets document has no providers and no tokens".to_string());
     }
-    Ok(doc.providers)
+    Ok(doc)
 }
 
 /// The short fingerprint of a secret: 16 hex chars of its SHA-256.
@@ -201,6 +209,39 @@ pub fn aplicar_en(vault: &mut ProviderVault, secretos: &[SecretoProveedor]) -> V
         "default_model": vault.default_model,
         "note": "the report never carries a key: only its sha16",
     })
+}
+
+/// Installs the OTHER secrets (the ones that are not chat providers).
+///
+/// Each one goes to its own slot in the daemon (0600) and is verified by
+/// the module that owns it: the GitHub token is checked against the GitHub
+/// API before it is planted, so a broken token is REPORTED instead of
+/// planted.
+pub fn aplicar_tokens(tokens: &std::collections::BTreeMap<String, String>) -> Value {
+    let mut aplicados: Vec<Value> = Vec::new();
+    let mut errores: Vec<Value> = Vec::new();
+    for (nombre, valor) in tokens {
+        let v = match nombre.as_str() {
+            "github" | "github_token" => crate::credenciales::github_token(valor),
+            otro => json!({
+                "ok": false,
+                "motivo": format!("unknown secret slot: {}", otro)
+            }),
+        };
+        if v["ok"] == json!(true) {
+            aplicados.push(json!({
+                "name": nombre,
+                "sha16": v["sha16"].clone(),
+                "detail": v["motivo"].clone(),
+            }));
+        } else {
+            errores.push(json!({
+                "name": nombre,
+                "error": v["motivo"].clone(),
+            }));
+        }
+    }
+    json!({ "applied": aplicados, "errors": errores })
 }
 
 /// HTTP transport (injectable, so the tests do not need the network).
@@ -312,15 +353,18 @@ pub fn aplicar_desde_drive_con(state_dir: &str, t: &dyn Transport) -> Result<Val
     }
     let secretos = parsear(&cuerpo)?;
     let mut vault = crate::providers::load_vault();
-    let informe = aplicar_en(&mut vault, &secretos);
+    let informe = aplicar_en(&mut vault, &secretos.providers);
     crate::providers::save_vault_at(&crate::providers::providers_path(), &vault)
         .map_err(|e| format!("the vault could not be saved: {e}"))?;
+    let tokens = aplicar_tokens(&secretos.tokens);
     Ok(json!({
-        "ok": informe["ok"].clone(),
+        "ok": informe["ok"] == json!(true)
+            && tokens["errors"].as_array().map(|a| a.is_empty()).unwrap_or(true),
         "source": "drive",
         "file": FICHERO_SECRETOS,
         "applied": informe["applied"].clone(),
         "errors": informe["errors"].clone(),
+        "tokens": tokens,
         "default_model": informe["default_model"].clone(),
     }))
 }
@@ -344,9 +388,9 @@ mod tests {
     fn el_documento_se_parsea() {
         let d = r#"{"version":1,"providers":[{"id":"openrouter","endpoint":"https://openrouter.ai/api/v1/chat/completions","model":"openai/gpt-4o-mini","api_key":"sk-or-v1-x"}]}"#;
         let s = parsear(d).unwrap();
-        assert_eq!(s.len(), 1);
-        assert_eq!(s[0].id, "openrouter");
-        assert_eq!(s[0].model, "openai/gpt-4o-mini");
+        assert_eq!(s.providers.len(), 1);
+        assert_eq!(s.providers[0].id, "openrouter");
+        assert_eq!(s.providers[0].model, "openai/gpt-4o-mini");
     }
 
     #[test]
@@ -354,6 +398,7 @@ mod tests {
         assert!(parsear("").is_err());
         assert!(parsear("{").is_err());
         assert!(parsear(r#"{"providers":[]}"#).is_err());
+        assert!(parsear(r#"{"providers":[],"tokens":{}}"#).is_err());
     }
 
     #[test]
