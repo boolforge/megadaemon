@@ -155,7 +155,7 @@ pub struct Estado {
     pub firma: String,
     /// Caracteres del prefijo cacheado.
     pub chars: usize,
-    /// Cuándo se起用 por última vez (segundos desde la época).
+    /// Cuándo se usó por última vez (segundos desde la época).
     pub ultimo_uso_s: u64,
 }
 

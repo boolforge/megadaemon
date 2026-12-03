@@ -769,7 +769,7 @@ impl Cola {
     /// Lista los mensajes **en línea**, en orden de cola.
     ///
     /// Devuelve [`ErrorCola::ColaVacia`] si no hay nada que listar (ni
-    /// messages quelistar con ese filtro).
+    /// messages que coincidan con ese filtro).
     pub fn listar(&self, filtro: &FiltroCola) -> Result<Vec<Mensaje>, ErrorCola> {
         if let Some(s) = &filtro.sesion {
             if !self.sesion_existe(s) {

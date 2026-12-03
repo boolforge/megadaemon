@@ -1985,6 +1985,30 @@ fn handle_client(mut stream: TcpStream) {
             }
             return;
         }
+        // MEASURED (2026-12-02, queja del jefe): "THE LOG VIEWER SUCKS, ITS
+        // MOSTLY USELESS": el visor enseña 200 líneas de un stdout de 1,2 MB
+        // y NO había forma de bajarse el log.  Esta ruta devuelve el FICHERO
+        // entero (con un tope de 8 MiB) como texto plano, con su nombre en la
+        // cabecera `Content-Disposition`.
+        if path == "/api/v2/logs/descargar" {
+            let fuente = qs
+                .get("fuente")
+                .cloned()
+                .unwrap_or_else(|| "daemon".to_string());
+            match crate::logs::descargar(&fuente) {
+                Ok((nombre, bytes)) => {
+                    send_http_response_with(
+                        &mut stream,
+                        200,
+                        "text/plain; charset=utf-8",
+                        &bytes,
+                        &format!("Content-Disposition: attachment; filename=\"{}\"\r\n", nombre),
+                    );
+                }
+                Err(e) => send_json(&mut stream, &json!({"ok": false, "error": e})),
+            }
+            return;
+        }
         // v15 (W1): API v2 (`webui.rs`).  Va DESPUÉS de los gates de API key y
         // de token de sesión: estas rutas no son públicas.
         if let Some(v) = crate::webui::dispatch("GET", &with_query(path, query), &json!({})) {

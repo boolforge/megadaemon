@@ -158,10 +158,9 @@ impl std::fmt::Display for GatewayError {
 pub struct ParsedConversation {
     /// El prompt de sistema, si el cliente lo mandó (`role` = system/developer).
     pub system: Option<String>,
-    /// Los mensajes NORMALIZADOS (roles canónicos: system/user/assistant).
-    ///
-    /// El `role` "tool"/"function" se guarda como "user" (es lo que el
-    /// proveedor espera) y el contenido multimodal se aplana a texto.
+    /// Los mensajes NORMALIZADOS, conservando el intercambio de herramientas
+    /// OpenAI (`assistant.tool_calls` + `tool_call_id`). El contenido
+    /// multimodal se aplana a texto.
     pub messages: Vec<Value>,
     /// El texto del usuario (los trozos de usuario unidos con `\n\n`).
     ///
@@ -205,18 +204,24 @@ pub fn parse_messages(messages: &Value) -> Result<ParsedConversation, GatewayErr
                 }
             }
             "user" | "assistant" | "tool" | "function" => {
-                if content.trim().is_empty() {
+                let tiene_llamadas = role == "assistant"
+                    && (m.get("tool_calls").is_some() || m.get("function_call").is_some());
+                let tiene_resultado = (role == "tool" && m.get("tool_call_id").is_some())
+                    || (role == "function" && m.get("name").is_some());
+                if content.trim().is_empty() && !tiene_llamadas && !tiene_resultado {
                     continue;
                 }
                 if role == "user" {
                     user_parts.push(content.clone());
                 }
-                let r = if role == "tool" || role == "function" {
-                    "user".to_string()
+                let mut normalized = m.clone();
+                normalized["role"] = json!(role);
+                if m.get("content").is_some_and(Value::is_null) && tiene_llamadas {
+                    normalized["content"] = Value::Null;
                 } else {
-                    role.clone()
-                };
-                out.push(json!({"role": r, "content": content}));
+                    normalized["content"] = json!(content);
+                }
+                out.push(normalized);
             }
             // Rol desconocido: se trata como usuario (como antes).
             _ => {
@@ -358,13 +363,20 @@ pub fn chat_completions_with(
         msgs.push(m.clone());
     }
 
+    let tools: &[Value] = match body.get("tools") {
+        Some(value) => value
+            .as_array()
+            .map(Vec::as_slice)
+            .ok_or_else(|| GatewayError::bad("'tools' debe ser una lista"))?,
+        None => &[],
+    };
     let res = crate::providers::execute_chat_con_tools_with(
         &prompt,
         requested,
         None,
         system.as_deref(),
         max_tokens,
-        &[],
+        tools,
         Some(&msgs),
         deps,
     );

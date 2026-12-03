@@ -172,6 +172,30 @@ pub fn firma(id: &str) -> Option<(u64, u64)> {
     Some((m.len(), mtime))
 }
 
+/// **Download** of a whole log source: the FILE itself, not its tail.
+///
+/// MEASURED (2026-12-02, queja del jefe): "THE LOG VIEWER SUCKS, ITS MOSTLY
+/// USELESS": the viewer shows the last N lines of a stdout that weighs 1.2 MB
+/// and there was NO way to take the log away.  This reads the file (the last
+/// 8 MiB if it is bigger: the interesting part is at the end) and returns it
+/// with the name to save it as.
+pub fn descargar(id: &str) -> Result<(String, Vec<u8>), String> {
+    /// Tope: 8 MiB es de sobra para leerlo y no ahoga al móvil.
+    const TOPE: u64 = 8 * 1024 * 1024;
+    let f = buscar(id).ok_or_else(|| format!("unknown log source: {id}"))?;
+    let meta = std::fs::metadata(&f.ruta).map_err(|e| e.to_string())?;
+    let mut fichero = std::fs::File::open(&f.ruta).map_err(|e| e.to_string())?;
+    let mut buf = Vec::new();
+    if meta.len() > TOPE {
+        let inicio = meta.len() - TOPE;
+        fichero
+            .seek(SeekFrom::Start(inicio))
+            .map_err(|e| e.to_string())?;
+    }
+    fichero.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    Ok((format!("{}.log", f.id), buf))
+}
+
 /// **Listing** of the sources with their real state on disk.
 pub fn listar() -> Value {
     let mut out = Vec::new();

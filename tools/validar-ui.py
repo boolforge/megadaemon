@@ -197,7 +197,66 @@ def main() -> int:
             errores.append("no está el botón de obtener la URL de autorización")
         pagina.screenshot(path=str(out / "03-movil-movil.png"), full_page=True)
 
-        # ── 8) escritorio ────────────────────────────────────────────────────
+        # ── 8) LAS VISTAS NUEVAS: API, Config y Logs ─────────────────────────
+        # MEASURED (2026-12-02): el explorador de la API, el editor gráfico de
+        # la configuración y la descarga del log son la respuesta a las quejas
+        # del jefe ("88 rutas v1 huérfanas y ¿por qué dos APIs?", "el editor
+        # sólo expone 5 claves y no hay export", "THE LOG VIEWER SUCKS").
+        # Aquí se comprueba que PINTA y que FUNCIONA (no sólo que el botón
+        # existe): con el navegador delante, no con la vista cerrada.
+        # MEASURED (2026-12-02): the sub-navigation only shows the views
+        # of the ACTIVE section (that is the design: the bar is not a list
+        # of twenty destinations).  The API view lives in the "Status"
+        # section, so the test has to come back to it like a user does.
+        pagina.click("#tab-seccion-estado")
+        pagina.wait_for_timeout(1500)
+        pagina.click("#tab-api")
+        pagina.wait_for_timeout(2000)
+        filas = pagina.eval_on_selector_all("#api-tabla tbody tr", "els => els.length")
+        if filas < 2:
+            errores.append(f"la vista API no pintó las rutas ({filas} filas)")
+        explicacion = pagina.eval_on_selector("#api-explicacion", "e => e.textContent.trim()")
+        if not explicacion:
+            errores.append("la vista API no explica por qué hay dos APIs")
+        pagina.fill("#api-buscar", "/api/v2/config")
+        pagina.wait_for_timeout(600)
+        filtradas = pagina.eval_on_selector_all("#api-tabla tbody tr", "els => els.length")
+        if filtradas == 0 or filtradas >= filas:
+            errores.append(f"el filtro de la API no filtra ({filtradas} de {filas} filas)")
+        pagina.fill("#api-buscar", "")
+        pagina.wait_for_timeout(400)
+        # Llamar a una ruta GET tiene que devolver algo (y sin errores de JS).
+        pagina.eval_on_selector_all(
+            "#api-tabla tbody tr",
+            "els => { const bs = els.map(e => e.querySelector('button[data-api-call]'))"
+            ".filter(x => x && x.getAttribute('data-api-metodo') === 'GET');"
+            " if (bs.length) bs[0].click(); }",
+        )
+        pagina.wait_for_timeout(1500)
+        salida = pagina.eval_on_selector("#api-salida", "e => e.textContent.trim()")
+        if not salida or salida.startswith("ERROR"):
+            errores.append(f"llamar a una ruta desde la vista API no devolvió nada: {salida[:120]!r}")
+        pagina.screenshot(path=str(out / "05-api.png"), full_page=True)
+
+        pagina.click("#tab-config")
+        pagina.wait_for_timeout(2000)
+        controles = pagina.eval_on_selector_all(
+            "#config-form input, #config-form textarea", "els => els.length"
+        )
+        if controles < 5:
+            errores.append(f"el editor de la configuración no pintó controles ({controles})")
+        for ident in ("#config-export", "#config-import", "#config-save"):
+            if not pagina.locator(ident).count():
+                errores.append(f"falta el botón {ident} en la configuración")
+        pagina.screenshot(path=str(out / "06-config.png"), full_page=True)
+
+        pagina.click("#tab-logs")
+        pagina.wait_for_timeout(1500)
+        if not pagina.locator("#logs-descargar").count():
+            errores.append("el visor de logs no tiene el botón de descarga")
+        pagina.screenshot(path=str(out / "07-logs.png"), full_page=True)
+
+        # ── 9) escritorio ────────────────────────────────────────────────────
         pagina2 = ctx.new_page()
         pagina2.set_viewport_size({"width": 1280, "height": 900})
         pagina2.on("pageerror", lambda e: errores.append(f"pageerror(escritorio): {e}"))

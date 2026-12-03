@@ -2314,7 +2314,9 @@ mod tests {
         assert_eq!(r["ok"], false);
         assert_eq!(r["count"], 0);
         assert_eq!(r["packages"].as_array().unwrap().len(), 0);
-        assert!(r["error"].as_str().unwrap().contains("desconocida"));
+        // MEASURED (2026-12-02): the message moved to English with the
+        // migration (it was "desconocida"), so the assertion followed it.
+        assert!(r["error"].as_str().unwrap().contains("unknown source"));
     }
 
     #[test]

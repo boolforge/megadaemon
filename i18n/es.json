@@ -21,6 +21,7 @@
   "routes.get.api.v2.inventario": "Inventario VIVO de la API: que rutas existen (v1 y v2) y cuales las consume la UI, medido contra el HTML que el daemon esta sirviendo.",
   "routes.get.api.v2.llm": "Catálogo real de proveedores/modelos, el que está activo, rutas de IA y consumo por proveedor.",
   "routes.get.api.v2.logs": "Fuentes de log del nodo (14) y tail en vivo de una: ?fuente=daemon&lineas=200&filtro=error&nivel=warn. Sin 'fuente' devuelve el catalogo con el resumen de errores.",
+  "routes.get.api.v2.logs.descargar": "El fichero de log ENTERO de una fuente en texto plano (8 MiB como tope, los ultimos 8 MiB si el fichero es mayor). Parametro ?fuente=daemon. Esto es lo que descarga el navegador.",
   "routes.get.api.v2.market": "Mercado de capacidades: oferta de cada nodo (con sus reglas locales), demanda pendiente, plan de reparto y ledger de contribución.",
   "routes.get.api.v2.market.rules": "Reglas locales de compartición de un nodo (batería mínima, temperatura, dedicated, capacidades ofrecidas).",
   "routes.get.api.v2.mesh.findings": "Hallazgos de RE que el enjambre ha publicado (sync/re_*.ndjson + journal del bus), paginados y sin credenciales. Alias: /api/mesh_findings.",
