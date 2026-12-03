@@ -649,6 +649,9 @@ pub fn share_root() -> PathBuf {
 }
 
 /// State file of the delegation engine.
+///
+/// ONE source of truth: `delegate::ruta_estado()` (the same path the live
+/// attempt recorder writes to).
 fn delegate_state_path() -> PathBuf {
     if let Ok(d) = std::env::var("MEGADAEMON_DELEGATE_STATE") {
         let d = d.trim();
@@ -656,7 +659,7 @@ fn delegate_state_path() -> PathBuf {
             return PathBuf::from(d);
         }
     }
-    Path::new(&cockpit_state_dir()).join("delegate_state.json")
+    crate::delegate::ruta_estado()
 }
 
 /// SHA-256 in hexadecimal (reuses the vault module).
@@ -1882,64 +1885,14 @@ fn save_delegate_state(state: &Value) -> Result<(), String> {
 /// (EWMA of quality, tokens, cost, quota) is the same as live.  The quota is
 /// compensated so it is not discounted twice.
 fn build_delegate_engine(state: &Value) -> crate::delegate::DelegateEngine {
-    let mut accounts: Vec<crate::delegate::ProviderAccount> = state
-        .get("accounts")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| {
-                    serde_json::from_value::<crate::delegate::ProviderAccount>(x.clone()).ok()
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-
-    // Attempts per account (to compensate the consumed quota).
-    let mut consumed: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
-    if let Some(tasks) = state.get("tasks").and_then(|v| v.as_array()) {
-        for t in tasks {
-            if let Some(attempts) = t.get("attempts").and_then(|v| v.as_array()) {
-                for a in attempts {
-                    let acc = a.get("account").and_then(|v| v.as_str()).unwrap_or("");
-                    if !acc.is_empty() {
-                        *consumed.entry(acc.to_string()).or_insert(0) += 1;
-                    }
-                }
-            }
-        }
-    }
-    for a in accounts.iter_mut() {
-        if let Some(q) = a.remaining_quota {
-            a.remaining_quota = Some(q.saturating_add(consumed.get(&a.id).copied().unwrap_or(0)));
-        }
-    }
-
-    let mut engine = crate::delegate::DelegateEngine::new(accounts);
-    if let Some(tasks) = state.get("tasks").and_then(|v| v.as_array()) {
-        for t in tasks {
-            let Ok(mut task) = serde_json::from_value::<crate::delegate::DelegationTask>(t.clone())
-            else {
-                continue;
-            };
-            let attempts = std::mem::take(&mut task.attempts);
-            let id = task.id.clone();
-            engine.submit(task);
-            for a in attempts {
-                engine.record_attempt(&id, a);
-            }
-        }
-    }
-    engine
+    // UNA sola fuente de verdad: la misma routine que usa el registrador
+    // de intentos en vivo (delegate::motor_desde_estado).
+    crate::delegate::motor_desde_estado(state)
 }
 
 /// Serializes the delegation engine into persistable JSON.
 fn delegate_state_from_engine(engine: &crate::delegate::DelegateEngine) -> Value {
-    json!({
-        "version": 1,
-        "updated_at": now_iso(),
-        "accounts": engine.accounts(),
-        "tasks": engine.tasks(),
-    })
+    crate::delegate::estado_desde_motor(engine)
 }
 
 /// Delegation view: accounts, quota, budget, score, plan and adjustments.
@@ -2001,25 +1954,38 @@ pub fn delegation() -> Value {
         })
         .unwrap_or_default();
 
-    let Some(state) = load_delegate_state() else {
-        return json!({
-            "ok": true,
-            "deployed": false,
-            "reason": format!(
-                "a delegation plan is missing in {}: the real vault accounts are shown",
-                delegate_state_path().to_string_lossy()
-            ),
-            "accounts": cuentas_reales,
-            "ajustes": [],
-            "adjustments": [],
-            "plan": [],
-            "consumption": { "available": false },
-            "gasto": gasto,
-            "catalogo": vault.get("retired").cloned().unwrap_or(Value::Array(vec![])),
-            "hint": "the accounts are the ones from the provider vault; the delegation planner is optional (delegate_state.json)",
-        });
+    // MEDIDO (2026-12-03): el motor NUNCA se desplegaba (nadie creaba el
+    // fichero de estado) => la vista decia not deployed y el plan, los
+    // ajustes y el aprendizaje no existian.  Ahora se despliega aqui
+    // mismo desde el vault real (con la cuota y el gasto de cada cuenta).
+    let estado = match load_delegate_state() {
+        Some(s) => s,
+        None => {
+            let _ = deploy_delegate_state();
+            match load_delegate_state() {
+                Some(s) => s,
+                None => {
+                    return json!({
+                        "ok": true,
+                        "deployed": false,
+                        "reason": format!(
+                            "the delegation engine could not be deployed in {}: the providers vault is empty",
+                            delegate_state_path().to_string_lossy()
+                        ),
+                        "accounts": cuentas_reales,
+                        "ajustes": [],
+                        "adjustments": [],
+                        "plan": [],
+                        "consumption": { "available": false },
+                        "gasto": gasto,
+                        "catalogo": vault.get("retired").cloned().unwrap_or(Value::Array(vec![])),
+                        "hint": "the accounts are the ones from the provider vault; the delegation planner is optional (delegate_state.json)",
+                    });
+                }
+            }
+        }
     };
-    let engine = build_delegate_engine(&state);
+    let engine = build_delegate_engine(&estado);
     let accounts: Vec<Value> = engine
         .accounts()
         .iter()
@@ -2072,6 +2038,71 @@ pub fn delegation() -> Value {
     })
 }
 
+/// Despliega el motor de delegación desde el vault REAL de proveedores.
+///
+/// MEDIDO (2026-12-03): el motor NUNCA se desplegaba (el fichero de estado
+/// no lo creaba nadie) => la vista decía "not deployed" y el plan, los
+/// ajustes y el aprendizaje no existían.  Ahora las cuentas salen del vault
+/// real, con su cuota medida (una cuenta en pausa queda quemada) y su
+/// gasto real.
+pub fn deploy_delegate_state() -> Result<Value, String> {
+    let vault = crate::providers::list_providers_redacted();
+    let gasto = crate::providers::spend_report();
+    let cuentas = crate::delegate::cuentas_del_vault(&vault, &gasto);
+    if cuentas.is_empty() {
+        return Err("the providers vault is empty: there is nothing to delegate to".to_string());
+    }
+    let engine = crate::delegate::DelegateEngine::new(cuentas);
+    let estado = delegate_state_from_engine(&engine);
+    save_delegate_state(&estado)?;
+    Ok(json!({
+        "ok": true,
+        "accounts": engine.accounts().len(),
+        "free": engine
+            .accounts()
+            .iter()
+            .filter(|a| crate::delegate::tier_is_free(&a.tier))
+            .count(),
+        "state_path": delegate_state_path().to_string_lossy(),
+    }))
+}
+
+/// Ciclo de auto-mejora del motor: calcula los ajustes, los APLICA y los
+/// persiste.
+///
+/// MEDIDO (2026-12-03): los ajustes sólo se aplicaban a mano (un POST desde
+/// la UI) => el motor no mejoraba solo.  Ahora el ciclo automático los
+/// aplica uno a uno (un ajuste inválido no bloquea a los demás).
+pub fn ciclo_automejora() -> Value {
+    // Si el motor no esta desplegado, se despliega (del vault real): el
+    // ciclo de automejora tambien es el que lo pone en marcha.
+    if load_delegate_state().is_none() {
+        let _ = deploy_delegate_state();
+    }
+    let Some(state) = load_delegate_state() else {
+        return json!({"ok": false, "error": "not_deployed"});
+    };
+    let mut engine = build_delegate_engine(&state);
+    let ajustes = engine.adjustments();
+    let mut aplicados = 0usize;
+    let mut errores: Vec<Value> = Vec::new();
+    for a in &ajustes {
+        match engine.apply_adjustments(std::slice::from_ref(a)) {
+            Ok(()) => aplicados += 1,
+            Err(e) => errores.push(json!({"account": a.account, "error": e})),
+        }
+    }
+    let nuevo = delegate_state_from_engine(&engine);
+    let guardado = save_delegate_state(&nuevo);
+    json!({
+        "ok": guardado.is_ok(),
+        "ajustes_propuestos": ajustes.len(),
+        "ajustes_aplicados": aplicados,
+        "errores": errores,
+        "detalle": ajustes,
+        "state_path": delegate_state_path().to_string_lossy(),
+    })
+}
 /// Applies the adjustments proposed by the delegation engine.
 ///
 /// All or nothing: if one adjustment is not valid, none is applied (`DelegateEngine::apply_adjustments`

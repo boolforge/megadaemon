@@ -1259,6 +1259,49 @@ impl DelegateEngine {
         }
     }
 
+    /// El aprendizaje por cuenta en JSON (para persistirlo: sin esto lo
+    /// que se aprende se pierde en cada reinicio).
+    pub fn learning_json(&self) -> Value {
+        let mut out = serde_json::Map::new();
+        for (id, l) in &self.learning {
+            out.insert(
+                id.clone(),
+                json!({
+                    "attempts": l.attempts,
+                    "ok": l.ok,
+                    "failed": l.failed,
+                    "consecutive_failures": l.consecutive_failures,
+                    "ewma": l.ewma,
+                    "input_tokens": l.input_tokens,
+                    "output_tokens": l.output_tokens,
+                    "cost_usd": l.cost_usd,
+                    "shadow_cost_usd": l.shadow_cost_usd,
+                }),
+            );
+        }
+        Value::Object(out)
+    }
+
+    /// Restaura el aprendizaje (lo aprendido en sesiones anteriores).
+    ///
+    /// MEDIDO (2026-12-03): el motor guardaba los intentos en la cola
+    /// pero NO el aprendizaje => lo que aprendia se perdia al reiniciar
+    /// y el plan no mejoraba.
+    pub fn restaurar_learning(&mut self, v: &Value) {
+        let Some(m) = v.as_object() else { return };
+        for (id, e) in m {
+            let l = self.learning.entry(id.clone()).or_default();
+            l.attempts = e["attempts"].as_u64().unwrap_or(0) as u32;
+            l.ok = e["ok"].as_u64().unwrap_or(0) as u32;
+            l.failed = e["failed"].as_u64().unwrap_or(0) as u32;
+            l.consecutive_failures = e["consecutive_failures"].as_u64().unwrap_or(0) as u32;
+            l.ewma = e["ewma"].as_f64().unwrap_or(QUALITY_PRIOR as f64) as f32;
+            l.input_tokens = e["input_tokens"].as_u64().unwrap_or(0);
+            l.output_tokens = e["output_tokens"].as_u64().unwrap_or(0);
+            l.cost_usd = e["cost_usd"].as_f64().unwrap_or(0.0);
+            l.shadow_cost_usd = e["shadow_cost_usd"].as_f64().unwrap_or(0.0);
+        }
+    }
     /// Estadísticas por cuenta.
     pub fn account_stats(&self) -> Vec<AccountStats> {
         self.accounts
@@ -1668,6 +1711,191 @@ fn deadline_key(task: &DelegationTask) -> (u8, String) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+/// Ruta del fichero de estado del motor de delegación.
+/// Reconstruye el motor desde el estado guardado.
+///
+/// Los intentos se reproducen con `record_attempt` (el aprendizaje es el
+/// mismo que en vivo) y la cuota se compensa para no descontarla dos
+/// veces.  El aprendizaje persistido se restaura DESPUÉS (si no, lo
+/// aprendido se pisaria con la reconstruccion).
+pub fn motor_desde_estado(state: &Value) -> DelegateEngine {
+    let mut accounts: Vec<ProviderAccount> = state
+        .get("accounts")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| serde_json::from_value::<ProviderAccount>(x.clone()).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut consumed: HashMap<String, u32> = HashMap::new();
+    if let Some(tasks) = state.get("tasks").and_then(|v| v.as_array()) {
+        for t in tasks {
+            if let Some(attempts) = t.get("attempts").and_then(|v| v.as_array()) {
+                for a in attempts {
+                    let acc = a.get("account").and_then(|v| v.as_str()).unwrap_or("");
+                    if !acc.is_empty() {
+                        *consumed.entry(acc.to_string()).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+    }
+    for a in accounts.iter_mut() {
+        if let Some(q) = a.remaining_quota {
+            a.remaining_quota = Some(q.saturating_add(consumed.get(&a.id).copied().unwrap_or(0)));
+        }
+    }
+
+    let mut engine = DelegateEngine::new(accounts);
+    if let Some(tasks) = state.get("tasks").and_then(|v| v.as_array()) {
+        for t in tasks {
+            let Ok(mut task) = serde_json::from_value::<DelegationTask>(t.clone()) else {
+                continue;
+            };
+            let attempts = std::mem::take(&mut task.attempts);
+            let id = task.id.clone();
+            engine.submit(task);
+            for a in attempts {
+                engine.record_attempt(&id, a);
+            }
+        }
+    }
+    if let Some(l) = state.get("learning") {
+        engine.restaurar_learning(l);
+    }
+    engine
+}
+
+/// Serializa el motor en el estado que se guarda.
+pub fn estado_desde_motor(engine: &DelegateEngine) -> Value {
+    json!({
+        "version": 2,
+        "updated_at": crate::util_text::now_iso(),
+        "accounts": engine.accounts(),
+        "tasks": engine.tasks(),
+        "learning": engine.learning_json(),
+    })
+}
+
+/// Registra un intento REAL (una llamada a un proveedor) en el motor.
+///
+/// MEDIDO (2026-12-03): el motor no recibía NINGÚN intento real => no
+/// aprendía nada (la EWMA se quedaba en el valor inicial y los ajustes
+/// nunca se disparaban).  Aquí cada llamada real cuenta.
+pub fn registrar_intento(
+    account: &str,
+    model: &str,
+    input_tokens: u32,
+    output_tokens: u32,
+    ok: bool,
+    error: Option<&str>,
+) {
+    let ruta = ruta_estado();
+    let Ok(texto) = std::fs::read_to_string(&ruta) else {
+        return; // el motor no esta desplegado todavia
+    };
+    let Ok(estado) = serde_json::from_str::<Value>(&texto) else {
+        return;
+    };
+    let mut engine = motor_desde_estado(&estado);
+    let intento = Attempt {
+        account: account.to_string(),
+        model: model.to_string(),
+        started_at: crate::util_text::now_iso(),
+        finished_at: Some(crate::util_text::now_iso()),
+        ok,
+        input_tokens,
+        output_tokens,
+        error: error.map(|e| e.to_string()),
+        quality_score: None,
+    };
+    // La tarea "live" recoge los intentos que no vienen de la cola.
+    engine.record_attempt("live", intento);
+    let nuevo = estado_desde_motor(&engine);
+    let cuerpo = serde_json::to_string_pretty(&nuevo).unwrap_or_default();
+    let _ = crate::util_fs::write_atomic(&ruta, cuerpo.as_bytes(), 0o600);
+}
+pub fn ruta_estado() -> std::path::PathBuf {
+    std::path::PathBuf::from(crate::cockpit_server::state_dir()).join("delegate_state.json")
+}
+
+/// Las cuentas del motor, construidas desde el vault REAL de proveedores.
+///
+/// MEDIDO (2026-12-03): la vista de delegación decía "not deployed"
+/// (el fichero `delegate_state.json` NUNCA se creaba) mientras el vault
+/// tenía el catálogo entero de cuentas.  Ahora las cuentas salen del vault
+/// real y llevan la CUOTA medida (una cuenta en pausa queda quemada:
+/// `remaining_quota = 0`) y el GASTO real de cada una.
+pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
+    let mut cuentas = accounts_from_redacted(vault, "");
+    let estados = crate::quota_guard::estado(None);
+    let gasto_por_id: std::collections::HashMap<String, Value> = gasto
+        .get("por_proveedor")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| {
+                    x.get("id")
+                        .and_then(|i| i.as_str())
+                        .map(|i| (i.to_string(), x.clone()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let limite = crate::providers::daily_budget_snapshot()
+        .get("limit_usd")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
+    let pagadas = cuentas
+        .iter()
+        .filter(|a| !tier_is_free(&a.tier))
+        .count()
+        .max(1) as f64;
+    for cuenta in cuentas.iter_mut() {
+        // 1) La cuota medida: en PAUSA la cuenta está quemada.
+        let en_pausa = estados
+            .iter()
+            .find(|e| e.provider == cuenta.id)
+            .map(|e| e.nivel != crate::quota_guard::Nivel::Normal)
+            .unwrap_or(false);
+        cuenta.remaining_quota = if en_pausa { Some(0) } else { None };
+        // 2) El presupuesto diario: el tope global se reparte entre las
+        //    cuentas de pago (las gratuitas no gastan).
+        if !tier_is_free(&cuenta.tier) && limite > 0.0 {
+            cuenta.daily_budget_usd = (limite / pagadas).max(0.01);
+        }
+        // 3) Las capacidades: las de siempre + "code" para los modelos
+        //    que programan.
+        if modelo_programa(&cuenta.model) || modelo_programa(&cuenta.provider) {
+            if !cuenta.capabilities.iter().any(|c| c == "code") {
+                cuenta.capabilities.push("code".to_string());
+            }
+        }
+        // 4) El gasto real, en las notas (la UI lo enseña).
+        if let Some(g) = gasto_por_id.get(&cuenta.id) {
+            let usd = g.get("usd").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let llamadas = g.get("calls").and_then(|v| v.as_u64()).unwrap_or(0);
+            let tokens = g.get("tokens_total").and_then(|v| v.as_u64()).unwrap_or(0);
+            cuenta.notes = format!("gasto ${usd:.4} · {llamadas} llamada(s) · {tokens} tokens");
+        }
+    }
+    cuentas
+}
+
+/// ¿Este modelo sirve para PROGRAMAR? (para la capacidad "code").
+pub fn modelo_programa(modelo: &str) -> bool {
+    let m = modelo.trim().to_lowercase();
+    if m.is_empty() {
+        return false;
+    }
+    const CLAVES: &[&str] = &[
+        "gpt-5", "gpt-4.1", "gpt-4o", "o3", "o4", "codex", "claude-", "deepseek", "qwen",
+        "minimax-m3", "kimi-k", "codestral", "devstral", "sonnet", "opus", "haiku",
+    ];
+    CLAVES.iter().any(|k| m.contains(k))
+}
 // Importación / exportación JSON de cuentas
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -3961,4 +4189,94 @@ mod tests {
         assert!(!c2.is_verified());
         assert!(c2.note.contains("NO VERIFICADO"));
     }
+
+    /// MEDIDO (2026-12-03): el motor NUNCA se desplegaba (nadie creaba el
+    /// fichero de estado) => la vista decia "not deployed" y no habia ni
+    /// plan ni ajustes.  Ahora las cuentas salen del vault real.
+    #[test]
+    fn las_cuentas_salen_del_vault_real() {
+        let vault = json!({
+            "providers": [
+                {
+                    "id": "openrouter",
+                    "vendor": "OpenRouter",
+                    "model": "gpt-4o-mini",
+                    "tier": "paid",
+                    "auth_type": "api_key_file",
+                    "enabled": true
+                },
+                {
+                    "id": "pollinations-free",
+                    "vendor": "Pollinations",
+                    "model": "gpt-4o-mini",
+                    "tier": "free",
+                    "auth_type": "none",
+                    "enabled": true
+                }
+            ]
+        });
+        let gasto = json!({
+            "por_proveedor": [
+                {"id": "openrouter", "usd": 0.0123, "calls": 4, "tokens_total": 9000}
+            ]
+        });
+        let cuentas = cuentas_del_vault(&vault, &gasto);
+        assert_eq!(cuentas.len(), 2, "las dos cuentas del vault: {cuentas:?}");
+        let pagada = cuentas.iter().find(|c| c.id == "openrouter").unwrap();
+        assert_eq!(pagada.tier, "paid");
+        assert!(pagada.notes.contains("gasto"), "las notas llevan el gasto real");
+        assert!(
+            pagada.capabilities.iter().any(|c| c == "code"),
+            "un modelo de codigo tiene la capacidad code: {:?}",
+            pagada.capabilities
+        );
+        let gratis = cuentas.iter().find(|c| c.id == "pollinations-free").unwrap();
+        assert!(tier_is_free(&gratis.tier));
+        assert_eq!(gratis.daily_budget_usd, 0.0, "una cuenta gratuita no gasta");
+    }
+
+    /// El aprendizaje (EWMA) tiene que sobrevivir al reinicio: si no, el
+    /// motor no aprende de verdad.
+    #[test]
+    fn el_aprendizaje_sobrevive_a_la_persistencia() {
+        let mut e = DelegateEngine::new(vec![acc(
+            "kimi-free",
+            "free",
+            "kimi-k3",
+            &["research"],
+            Some(50),
+            0,
+        )]);
+        let id = e.submit(task("research", &["research"]));
+        e.record_attempt(&id, attempt("kimi-free", "kimi-k3", true, None));
+        let antes = e.score("kimi-free");
+        assert!(antes > QUALITY_PRIOR, "un acierto sube la calidad: {antes}");
+
+        // Guardar y reconstruir (lo que pasa en cada arranque).
+        let estado = estado_desde_motor(&e);
+        let e2 = motor_desde_estado(&estado);
+        let despues = e2.score("kimi-free");
+        assert!(
+            (despues - antes).abs() < 1e-6,
+            "el aprendizaje se conserva al reconstruir: {antes} => {despues}"
+        );
+    }
+
+    /// El plan se adapta a la CUOTA: una cuenta quemada (quota 0) no
+    /// recibe trabajo aunque sea la mejor.
+    #[test]
+    fn el_plan_se_aparta_de_las_cuentas_quemadas() {
+        let mut e = DelegateEngine::new(vec![
+            acc("quemada", "free", "kimi-k3", &["research"], Some(0), 99),
+            acc("viva", "free", "kimi-k3", &["research"], Some(10), 0),
+        ]);
+        let id = e.submit(task("research", &["research"]));
+        let plan = e.plan();
+        let paso = plan.iter().find(|p| p.task_id == id).unwrap();
+        assert_eq!(
+            paso.account, "viva",
+            "una cuenta con la cuota a 0 no recibe tareas: {paso:?}"
+        );
+    }
+
 }

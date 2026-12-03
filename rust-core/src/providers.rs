@@ -4127,6 +4127,19 @@ fn execute_chat_core(
                             // (minimax SÍ funcionaba y su estado seguía en
                             // "pausa": el agente recibía "cuota AGOTADA").
                             crate::quota_guard::marcar_operativo(&p.id);
+                            // El motor de delegacion APRENDE de este intento
+                            // real (EWMA de calidad, tokens, coste y cuota).
+                            // MEDIDO (2026-12-03): sin esto el motor no
+                            // aprendia nada (la EWMA se quedaba en el valor
+                            // inicial y los ajustes nunca se disparaban).
+                            crate::delegate::registrar_intento(
+                                &p.id,
+                                &p.model,
+                                tokens_in.min(u32::MAX as u64) as u32,
+                                tokens_out.min(u32::MAX as u64) as u32,
+                                true,
+                                None,
+                            );
                             let _cost_usd = record_daily_spend(
                                 &p.id,
                                 &p.model,
@@ -4211,6 +4224,15 @@ fn execute_chat_core(
             }
             // v16 (DEFECTO-02): el error ya viene REDACTADO (la clave del
             // proveedor no puede acabar en el `reply` que ve el cliente).
+            // El motor de delegacion tambien aprende de los FALLOS.
+            crate::delegate::registrar_intento(
+                &p.id,
+                &p.model,
+                0,
+                0,
+                false,
+                Some(&e.to_string()),
+            );
             errors.push(format!("{}: {}", p.id, truncar(&e.to_string(), 200)));
             // Patrón 5: la traza dice **cuánto pidió esperar** el proveedor
             // (para que el diagnóstico no parezca un 429 sin explicación).

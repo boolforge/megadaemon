@@ -430,6 +430,37 @@ fn main() {
                     eprintln!("bus: worker de ordenes cada {min} min");
                 }
             }
+            // v23: el CICLO DE AUTOMEJORA del motor de delegación.
+            //
+            // MEDIDO (2026-12-03): los ajustes que propone el motor (apagar
+            // la cuenta quemada, activar la gratuita sin uso, subir o bajar
+            // la prioridad por su tasa de éxito, bajar el presupuesto si se
+            // excede) sólo se aplicaban A MANO desde la UI => el motor no
+            // mejoraba solo.  Aquí un hilo los aplica solo y los persiste.
+            {
+                let min = megadaemon_core::config_efectiva::u64_de("delegacion.ciclo_min", 30);
+                if min > 0 {
+                    std::thread::Builder::new()
+                        .name("md-delegacion".to_string())
+                        .spawn(move || {
+                            // El primer ciclo espera un poco: deja que el
+                            // daemon levante y se despliegue el motor.
+                            std::thread::sleep(std::time::Duration::from_secs(60));
+                            loop {
+                                let r = megadaemon_core::webui::ciclo_automejora();
+                                let n = r
+                                    .get("ajustes_aplicados")
+                                    .and_then(|v| v.as_u64())
+                                    .unwrap_or(0);
+                                if n > 0 {
+                                    eprintln!("delegacion: {n} ajuste(s) aplicado(s) por el ciclo automatico");
+                                }
+                                std::thread::sleep(std::time::Duration::from_secs(min * 60));
+                            }
+                        })
+                        .map_err(|e| eprintln!("delegacion: no se pudo arrancar el ciclo: {e}"));
+                }
+            }
             // v21: el daemon RECONCILIA SU PROPIO STACK al arrancar y cada
             // 10 min.
             //
