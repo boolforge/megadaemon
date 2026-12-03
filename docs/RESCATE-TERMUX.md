@@ -270,8 +270,8 @@ sitio correcto para estos ajustes.
   contra un paso colgado**.
 * El forense (`mddoctor todo --apply`) es el que audita, repara y **vuelve a
   auditar**: el informe final es el estado de DESPUÉS, no el de ANTES.
-* Gates: `tools/check-sintaxis.sh`, `tools/check-nativo.sh`,
-  `tools/check-python.py`, `tools/check_idioma.py`.
+* Gates: `tools/check-sintaxis.sh`, `tools/check-nativo.sh` y los gates en
+  RUST: `md-gates python`, `md-gates modulos`, `md-gates lang`.
 
 ---
 

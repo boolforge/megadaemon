@@ -27,6 +27,8 @@
 mod estado;
 mod json_lite;
 mod lang;
+mod modulos;
+mod python_ratchet;
 mod ui_textos;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -52,6 +54,8 @@ fn main() -> ExitCode {
         "lang" => cmd_lang(&args[1..]),
         "estado" => cmd_estado(&args[1..]),
         "ui-textos" => ui_textos::main(&args[1..], &raiz_repo()),
+        "python" => python_ratchet::cmd(&args[1..], &raiz_repo()),
+        "modulos" => modulos::cmd(&args[1..], &raiz_repo()),
         "-h" | "--help" | "help" => {
             usage();
             ExitCode::SUCCESS
@@ -68,6 +72,8 @@ fn usage() {
     println!("md-gates lang [--catalogo] [--informa] [--lang en] [--fichero X] [--idioma-bloquea]");
     println!("md-gates estado [state|reference]   (el inventario y las reglas del arbol)");
     println!("md-gates ui-textos [--informa] [--self-test] [--fichero X]");
+    println!("md-gates python [--medir] [--self-test]   (the ratchet of Python)");
+    println!("md-gates modulos [dir] [--self-test]        (every module declaration resolves)");
 }
 
 /// The root of the repository: it walks up until it finds `.git`.

@@ -21,7 +21,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 | 4 | El `mmap` a la frontera con `libc::mmap` | `memmap2` **fuera** del `Cargo.toml` (una dependencia menos) y el banco de tipos vuelve a cubrir `sys/ficheros.rs` |
 | 5 | **UN** solo gate de `unsafe` (eran TRES, con formatos de lista distintos) | `tools/unsafe_gate.py` + `tools/unsafe-ceiling.tsv`; `check-unsafe.sh` es su wrapper; además exige la nota `// Safety:` |
 | 6 | **Ratchet del PYTHON** (no existía: el medidor sólo contaba shell) | 469 ficheros / **81.974 líneas** con techo por familia |
-| 7 | Los ratchets **vigilan en el CI** (gap cerrado) | job `sintaxis`: `banco-tipos.sh`, `check-unsafe.sh`, `check-nativo.sh`, `check-python.py`, `check-modulos.py` (estáticos, 4 s, bloqueantes) |
+| 7 | Los ratchets **vigilan en el CI** (gap cerrado) | job `sintaxis`: `banco-tipos.sh`, `check-unsafe.sh`, `check-nativo.sh` y los gates en RUST `md-gates python` / `md-gates modulos` (estáticos, 4 s, bloqueantes) |
 | 8 | Seguridad de F4 | `drive_renovar.rs` con `cuerpo_seguro()`: un 200 de OAuth sin `refresh_token` ya no filtra el `access_token` al log |
 | 9 | 5 commits del jefe (`agent/frontera-ffi-2026-11-30`) + `5b46d88` (F6) integrados | `main` = `5b46d88` |
 
@@ -106,7 +106,7 @@ Los 6 frentes de la nativización + las pistas de seguridad, 22 commits en
 | **F5** `e473726` | tooling del PC (`pc::instalador_pc::*`) |
 | **F6** `2c3ad4d`/`cfa7182` | tooling restante (`pc::base::*`) |
 | seguridad | frontera `sys.rs` + 18 módulos migrados, `libloading`, `zstd` seguro, capacidades sin `unsafe` |
-| root | `procs.rs`, `mantenimiento.rs` (plano de control web), binario `megadaemon-movil`, brazo `pc` del CLI, gates (`check-nativo.sh`, `check-unsafe.sh`, `check-modulos.py`, `verificar-commit.sh`) |
+| root | `procs.rs`, `mantenimiento.rs` (plano de control web), binario `megadaemon-movil`, brazo `pc` del CLI, gates (`check-nativo.sh`, `check-unsafe.sh`, `md-gates modulos`, `verificar-commit.sh`) |
 
 ---
 
@@ -294,7 +294,7 @@ fallback en el móvil (`exec nativo || exec legacy`).  MEASURED: son
 de `tools/nativo-allowlist.txt`, (3) se comprueba con
 `bash tools/check-nativo.sh` que el ratchet baja, (4) `bash
 tools/verificar-commit.sh <lo que toque>` ⇒ si el `rustfmt` lo que se toca
-es Rust, y el módulo se queda sin referencias ⇒ `tools/check-modulos.py`.
+es Rust, y el módulo se queda sin referencias ⇒ `md-gates modulos`.
 
 ### 4.3 Lo que NO se puede retirar todavía (y por qué)
 
@@ -400,7 +400,7 @@ REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 
 | # | lo planificado | dueño | MEASURED del estado |
 |---|---|---|---|
-| 1 | **Ola 1 de retirada**: 20 ficheros / **4.673 líneas** sin dependencias y con equivalente nativo | root | PENDIENTE: borrar el fichero + quitar su línea de `tools/nativo-allowlist.txt` + `check-nativo.sh` + `check-modulos.py` |
+| 1 | **Ola 1 de retirada**: 20 ficheros / **4.673 líneas** sin dependencias y con equivalente nativo | root | PENDIENTE: borrar el fichero + quitar su línea de `tools/nativo-allowlist.txt` + `check-nativo.sh` + `md-gates modulos` |
 | 2 | **Cliente nativo del push al móvil** (`deploy/phone_push_arm64.sh`, 101) | F5/F6 | **FALTA**: no hay equivalente Rust (bloquea `tools/levantar_instancia.sh` y `tools/md-repair-entorno.sh`) |
 | 3 | **Banco nativo de la descarga de Drive** (`deploy/drive_stream_acceptance.sh`, 105) | F4 | **FALTA**: F4 lo dejó en shell |
 | 4 | Los **53 scripts de `tools/`** sin equivalente nativo (la tabla de §4.2) | root | PENDIENTE: son la cola larga (≈6.900 líneas) |

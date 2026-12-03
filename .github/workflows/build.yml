@@ -47,13 +47,19 @@ jobs:
       # frontera sólo aparecía en el job de build (15-20 min después).
       # Los cinco son ESTÁTICOS (4 s cada uno, sin `cargo`, sin los 3 GB) y
       # son BLOQUEANTES: el CI los corre antes de gastar un runner de build.
+      # MEASURED (2026-12-03): the gates of the repository are RUST
+      # (crates/gates, NO dependencies): they compile in ~15 s, they cannot
+      # rot and the Python of the repository goes DOWN instead of up.  The
+      # binary is built ONCE here and reused by the language gate below.
+      - name: "build the Rust gates (no dependencies)"
+        run: cargo build --release --offline --manifest-path crates/gates/Cargo.toml
       - name: "ratchets (sin cargo) - tipos, unsafe, nativizacion, python y geometria"
         run: |
           bash tools/banco-tipos.sh
           bash tools/check-unsafe.sh
           bash tools/check-nativo.sh
-          python3 tools/check-python.py
-          python3 tools/check-modulos.py rust-core/src
+          crates/gates/target/release/md-gates python
+          crates/gates/target/release/md-gates modulos rust-core/src
       # MEASURED (2026-12-01): three PURE test banks (no cargo, no network, no
       # phone) that were NOT in the CI: nobody ran them, so nobody saw their
       # failures.  The bus bank (test_bus_orden.py) uncovered two REAL bugs in
@@ -83,7 +89,6 @@ jobs:
       # that the Python regex could not see (no DOTALL).
       - name: "language gate (the UI texts, in English) - RUST"
         run: |
-          cargo build --release --offline --manifest-path crates/gates/Cargo.toml
           BIN=crates/gates/target/release/md-gates
           "$BIN" ui-textos --self-test
           "$BIN" ui-textos
@@ -322,7 +327,9 @@ jobs:
           # El texto corrupto y los catalogos BLOQUEAN; el idioma de los
           # comentarios se AVISA (el repo esta a mitad de migracion) y su
           # cuenta se publica en el log del job.
-          python3 tools/check_lang.py --catalogo || fail=1
+          BIN=crates/gates/target/release/md-gates
+          [ -x "$BIN" ] || cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+          "$BIN" lang --catalogo || fail=1
           [ "$fail" = 0 ] || exit 1
           echo "higiene de modulos OK"
       # MEASURED 2026-12-01: `state/` es la SALIDA del daemon que el repo

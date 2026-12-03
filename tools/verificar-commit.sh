@@ -14,10 +14,9 @@
 #  * `rustfmt --edition 2021 --check` sobre los `.rs` dados: detecta que NO
 #    PARSEAN (que es lo que el gate de sintaxis busca de verdad) y, de paso,
 #    que están formateados.
-#  * `tools/check-modulos.py` si el commit toca `lib.rs` o cualquier padre de
-#    módulos: comprueba que TODA declaración de módulo resuelva a un fichero.
-#    MEASURED: esto es lo que `rustfmt` NO ve (da un veredicto FALSO sobre un
-#    fichero suelto) y lo que rompe el crate con E0583.
+#  * `md-gates modulos` (Rust) si el commit toca `lib.rs` o cualquier padre
+#    de módulos: TODA declaración debe resolver a un fichero (es lo que
+#    `rustfmt` NO ve: veredicto FALSO y E0583 en el crate).
 #  * `tools/check-nativo.sh` si el commit toca shell de producto (el ratchet
 #    de nativización).
 #
@@ -96,7 +95,8 @@ fi
 
 if [ "$MODULOS" -eq 1 ]; then
   echo "── geometría de módulos ──"
-  if ! out="$(python3 tools/check-modulos.py rust-core/src 2>&1)"; then
+  [ -x crates/gates/target/release/md-gates ] || cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+  if ! out="$(crates/gates/target/release/md-gates modulos rust-core/src 2>&1)"; then
     printf '%s\n' "$out"
     MAL=$((MAL + 1))
   else

@@ -15,7 +15,6 @@
 
 crates/gates/src/lang.rs|los fixtures del propio detector (CJK y mojibake de ejemplo)
 crates/gates/src/main.rs|el doc que ENSENA los ejemplos de mojibake
-tools/check_lang.py|el doc que ENSENA los ejemplos de mojibake
 tools/word-fusion-lint/src/main.rs|el linter de CJK necesita sus propios fixtures
 rust-core/tests/word_fusion_lint.rs|fixtures del linter de CJK
 rust-core/tests/audit_scout_ui.rs|fixture del auditor de la UI
