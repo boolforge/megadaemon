@@ -150,6 +150,36 @@ fn main() {
                     // MD_AUTO_UPDATE_INTERVAL_MIN.
                     30,
                 );
+                // v18: LOS SECRETOS DEL AGENTE (OpenRouter, GitHub) LLEGAN DE
+                // GOOGLE DRIVE y el dispositivo los instala solo en su vault
+                // 0600: nadie teclea una key en la pantalla del movil.
+                //
+                // MEDIDO (2026-12-03, movil): en el movil el supervisor es el
+                // SCRIPT (`99-megadaemon.sh`), NO el binario
+                // `megadaemon-movil supervise` => el hilo del supervisor
+                // Rust (que si instala los secretos) no corria y los
+                // secretos NO se instalaban solos.  Este hilo del cockpit
+                // los instala igual, con la misma cadencia (cada 12 turnos
+                // de 30 s = 6 min) y el mismo aviso de "una vez" si Drive
+                // no esta disponible.
+                {
+                    let cfg = megadaemon_core::movil::Config::desde_entorno();
+                    std::thread::Builder::new()
+                        .name("md-secretos-drive".to_string())
+                        .spawn(move || {
+                            let mut estado =
+                                megadaemon_core::movil::supervisor::EstadoSecretos::default();
+                            let mut turno =
+                                megadaemon_core::movil::supervisor::CADA_CUANTOS_SECRETOS;
+                            loop {
+                                std::thread::sleep(std::time::Duration::from_secs(30));
+                                turno = turno.wrapping_add(1);
+                                let _ = megadaemon_core::movil::supervisor::asegurar_secretos(
+                                    &cfg, &mut estado, turno,
+                                );
+                            }
+                        });
+                }
                 // El watchdog se instala SOLO (el daemon corre como root en
                 // /data/local/tmp): Magisk lo ejecuta en cada boot y relanza
                 // el daemon cuando la auto-actualizacion lo deja con
