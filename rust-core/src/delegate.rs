@@ -1844,6 +1844,24 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
                 .collect()
         })
         .unwrap_or_default();
+    // MEDIDO (2026-12-03, movil): el vault sobrescribe el tier con
+    // "configured" o "custom" cuando el usuario pega una key, y
+    // `accounts_from_redacted` degrade lo que no conoce a "paid" => los
+    // proveedores GRATUITOS (google-ai-studio, groq-free, zai-glm-free,
+    // keyless) parecian de PAGO y el motor habria gastado dinero.  El tier
+    // REAL lo sabe el catalogo.
+    let catalogo = crate::provider_catalog::catalog_v13_1();
+    for cuenta in cuentas.iter_mut() {
+        if let Some(p) = catalogo.iter().find(|p| p.id == cuenta.id) {
+            let t = p.tier.trim().to_lowercase();
+            cuenta.tier = match t.as_str() {
+                "offline" => "local".to_string(),
+                "free" | "trial" | "family" | "subscription" | "paid" | "prepaid"
+                | "local" | "keyless" => t,
+                _ => cuenta.tier.clone(),
+            };
+        }
+    }
     let limite = crate::providers::daily_budget_snapshot()
         .get("limit_usd")
         .and_then(|v| v.as_f64())
@@ -4233,6 +4251,36 @@ mod tests {
         let gratis = cuentas.iter().find(|c| c.id == "pollinations-free").unwrap();
         assert!(tier_is_free(&gratis.tier));
         assert_eq!(gratis.daily_budget_usd, 0.0, "una cuenta gratuita no gasta");
+
+        // MEDIDO (2026-12-03, movil): el vault dice "configured" y el
+        // motor lo degradaba a "paid" => los providers gratuitos parecian
+        // de pago (y el motor habria gastado dinero).  El catalogo sabe el
+        // tier real.
+        let vault2 = json!({
+            "providers": [
+                {
+                    "id": "google-ai-studio",
+                    "vendor": "Google",
+                    "model": "gemini-3.8-flash",
+                    "tier": "configured",
+                    "auth_type": "bearer",
+                    "enabled": true
+                },
+                {
+                    "id": "minimax-m3",
+                    "vendor": "MiniMax",
+                    "model": "MiniMax-M3",
+                    "tier": "configured",
+                    "auth_type": "bearer",
+                    "enabled": true
+                }
+            ]
+        });
+        let cuentas2 = cuentas_del_vault(&vault2, &json!({}));
+        let google = cuentas2.iter().find(|c| c.id == "google-ai-studio").unwrap();
+        assert_eq!(google.tier, "free", "google-ai-studio es gratuito");
+        let minimax = cuentas2.iter().find(|c| c.id == "minimax-m3").unwrap();
+        assert_eq!(minimax.tier, "paid", "minimax es de pago");
     }
 
     /// El aprendizaje (EWMA) tiene que sobrevivir al reinicio: si no, el
