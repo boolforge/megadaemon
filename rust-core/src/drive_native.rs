@@ -410,6 +410,34 @@ fn ruta_parcial(dest: &Path) -> PathBuf {
 /// * se compara con el `Content-Length` que declara el servidor: si no
 ///   cuadra, la descarga está truncada ⇒ error y el destino no se toca;
 /// * el destino anterior se conserva íntegro si algo falla.
+/// Borra un fichero de Drive por su id.
+///
+/// El tablón del bus publica UNA foto por nodo (`estado-<nodo>.json`) y
+/// borra la anterior: sin esto la carpeta crecía sin límite (MEDIDO
+/// 2026-12-03: 543 ficheros y 1067 cartas, de las que 1066 eran latidos).
+pub fn delete_file(file_id: &str, state_dir: Option<&str>) -> Result<(), String> {
+    if file_id.trim().is_empty() {
+        return Err("file_id vacío".to_string());
+    }
+    let url = format!(
+        "{}/{}?supportsAllDrives=true",
+        crate::drive_client::DRIVE_API,
+        file_id
+    );
+    let (ak, av) = google_auth::auth_header(state_dir)?;
+    let resp = agent()
+        .delete(&url)
+        .header(ak, av)
+        .call()
+        .map_err(|e| format!("borrar {}: {}", file_id, e))?;
+    let st = resp.status().as_u16();
+    if st != 204 && st != 200 && st != 404 {
+        let b = resp.into_body().read_to_vec().unwrap_or_default();
+        let txt: String = String::from_utf8_lossy(&b).chars().take(160).collect();
+        return Err(format!("borrar {} devolvió {}: {}", file_id, st, txt));
+    }
+    Ok(())
+}
 pub fn download_file(file_id: &str, dest: &Path, state_dir: Option<&str>) -> Result<u64, String> {
     let url = format!(
         "{}/{}?alt=media&supportsAllDrives=true",

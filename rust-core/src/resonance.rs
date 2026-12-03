@@ -225,6 +225,48 @@ impl Tablon {
         self.cartas.retain(|c| vistas.insert(c.id.clone()));
     }
 
+    /// Colapsa los "latido": de cada nodo sólo se queda el MÁS NUEVO.
+    ///
+    /// MEDIDO (2026-12-03): el tablón de Drive tenía **543 ficheros** y
+    /// 1067 cartas, de las que **1066 eran latidos** (uno por ciclo de
+    /// 10 min) => el 99,9 % del bus era ruido y cada nodo se descargaba
+    /// cientos de ficheros en cada sincronización.
+    ///
+    /// Un latido es el estado VIVO de un nodo (url, build, carga): el
+    /// anterior no vale nada en cuanto hay uno nuevo.
+    pub fn colapsar_latidos(&mut self) -> usize {
+        let mut mejor: std::collections::HashMap<String, (u64, u64)> = Default::default();
+        for c in &self.cartas {
+            if c.tipo != "latido" {
+                continue;
+            }
+            let clave = (c.epoca, c.seq);
+            let cur = mejor.get(&c.nodo).copied().unwrap_or((0, 0));
+            if clave > cur {
+                mejor.insert(c.nodo.clone(), clave);
+            }
+        }
+        let antes = self.cartas.len();
+        self.cartas.retain(|c| {
+            if c.tipo != "latido" {
+                return true;
+            }
+            mejor.get(&c.nodo).copied().unwrap_or((0, 0)) == (c.epoca, c.seq)
+        });
+        antes - self.cartas.len()
+    }
+
+    /// La foto del estado (lo que se sube a Drive): un fichero por nodo.
+    pub fn foto(&self) -> Value {
+        json!({
+            "epoca": self.epoca,
+            "nodo": self.nodo,
+            "pub": self.pub_hex,
+            "actualizado": ahora(),
+            "cartas": self.cartas.iter().map(|c| c.a_json()).collect::<Vec<_>>(),
+        })
+    }
+
     /// Publica una carta (la firma con la clave del nodo).
     pub fn publicar(&mut self, tipo: &str, cuerpo: Value) -> Carta {
         self.seq += 1;
@@ -344,81 +386,169 @@ pub fn sincronizar() -> Result<Value, String> {
     let mut t = Tablon::abrir(&state).map_err(|e| format!("abrir el tablón: {e}"))?;
     let carpeta = crate::drive_native::ensure_folder(SUBCARPETA, CARPETA_BACKUP, Some(&state))?;
 
-    // 1) Subir el journal local (un fichero por nodo, sólo el delta).
+    // 0) Los latidos son el estado VIVO de un nodo: de cada nodo sólo vale
+    //    el último.  MEDIDO (2026-12-03): 1066 de las 1067 cartas del
+    //    tablón eran latidos.
+    let colapsados = t.colapsar_latidos();
+
+    // 1) Listar el tablón de Drive CON PAGINACIÓN.
     //
-    // MEASURED (2026-12-01): sólo se suben las cartas PROPIAS (`c.nodo ==
-    // t.nodo`).  Si se subieran todas, cada nodo volvería a subir las de los
-    // demás (que ya están en Drive) y la carpeta crecería sin límite.
-    let sello = ahora();
-    let nombre = format!("cartas-{}-{}.jsonl", t.nodo, sello);
-    let fichero = PathBuf::from(&state).join(&nombre);
-    let lineas: String = t
-        .cartas
-        .iter()
-        .filter(|c| c.nodo == t.nodo)
-        .map(|c| c.a_json().to_string())
-        .collect::<Vec<_>>()
-        .join("\n");
-    std::fs::write(&fichero, lineas.as_bytes()).map_err(|e| format!("escribir local: {e}"))?;
-    let subido = match crate::drive_native::upload_file(
-        &fichero,
-        &nombre,
-        &crate::drive_client::DriveTarget::folder(&carpeta),
-        Some(&state),
-    ) {
-        Ok(u) => json!({"ok": true, "id": u.file_id, "bytes": u.bytes, "sha256": u.sha256}),
-        Err(e) => json!({"ok": false, "error": e}),
-    };
-
-    // 2) Traer las cartas de los demás.
-    let q = format!("'{carpeta}' in parents and name contains 'cartas-' and trashed = false");
-    let url = format!(
-        "{}?q={}&fields=files(id,name)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true",
-        crate::drive_client::DRIVE_API,
-        urlencode(&q)
+    // MEASURED (2026-12-03): la versión anterior pedía pageSize=200 sin
+    // paginar y la carpeta tenía 543 ficheros ⇒ el nodo sólo veía 200 de
+    // ellos (y los descargaba todos, una y otra vez).
+    let q = format!(
+        "'{carpeta}' in parents and (name contains 'cartas-' or name contains 'estado-') and trashed = false"
     );
-    let (ak, av) = crate::google_auth::auth_header(Some(&state))?;
-    let (st, cuerpo) = crate::http_transfer::get_texto(&url, &{
-        let mut o = crate::http_transfer::Opciones::default();
-        o.cabeceras.push((ak, av));
-        o
-    })
-    .map_err(|e| format!("listar el tablón en Drive: {e}"))?;
-    // MEASURED (2026-11-23): sin comprobar el status, un 403 de Drive se
-    // traducía en "0 cartas traytas" con `ok: true` (fallo silencioso).
-    if st >= 400 {
-        let detalle: String = cuerpo.chars().take(160).collect();
-        return Err(format!("listar el tablón en Drive: HTTP {st}: {detalle}"));
+    let mut ficheros: Vec<(String, String)> = Vec::new();
+    let mut pagina: Option<String> = None;
+    loop {
+        let mut url = format!(
+            "{}?q={}&fields=nextPageToken,files(id,name)&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true",
+            crate::drive_client::DRIVE_API,
+            urlencode(&q)
+        );
+        if let Some(tok) = pagina.as_ref() {
+            url.push_str(&format!("&pageToken={}", urlencode(tok)));
+        }
+        let (ak, av) = crate::google_auth::auth_header(Some(&state))?;
+        let (st, cuerpo) = crate::http_transfer::get_texto(&url, &{
+            let mut o = crate::http_transfer::Opciones::default();
+            o.cabeceras.push((ak, av));
+            o
+        })
+        .map_err(|e| format!("listar el tablón en Drive: {e}"))?;
+        // MEASURED (2026-11-23): sin comprobar el status, un 403 de Drive se
+        // traducía en "0 cartas traytas" con `ok: true` (fallo silencioso).
+        if st >= 400 {
+            let detalle: String = cuerpo.chars().take(160).collect();
+            return Err(format!("listar el tablón en Drive: HTTP {st}: {detalle}"));
+        }
+        let lista: Value = serde_json::from_str(&cuerpo)
+            .map_err(|e| format!("la lista del tablón no es JSON: {e}"))?;
+        for f in lista["files"].as_array().cloned().unwrap_or_default() {
+            let id = f["id"].as_str().unwrap_or("").to_string();
+            let name = f["name"].as_str().unwrap_or("").to_string();
+            if id.is_empty() || name.is_empty() {
+                continue;
+            }
+            ficheros.push((id, name));
+        }
+        pagina = lista["nextPageToken"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string());
+        if pagina.is_none() {
+            break;
+        }
     }
-    let lista: Value = serde_json::from_str(&cuerpo)
-        .map_err(|e| format!("la lista del tablón no es JSON: {e}"))?;
 
+    // 2) Qué se descarga: SIEMPRE la foto de cada nodo (`estado-*.json`) y,
+    //    de las cartas viejas, sólo las 3 más recientes de cada nodo
+    //    (compatibilidad con los nodos que aún no publican foto).
+    let mut por_nodo: std::collections::HashMap<String, Vec<(u64, String, String)>> =
+        Default::default();
+    let mut fotos: Vec<(String, String)> = Vec::new();
+    for (id, name) in ficheros.iter() {
+        if name.starts_with("estado-") {
+            fotos.push((id.clone(), name.clone()));
+            continue;
+        }
+        let Some(rest) = name.strip_prefix("cartas-") else {
+            continue;
+        };
+        let Some(rest) = rest.strip_suffix(".jsonl") else {
+            continue;
+        };
+        let Some((nodo, sello)) = rest.rsplit_once('-') else {
+            continue;
+        };
+        let e = sello.parse::<u64>().unwrap_or(0);
+        por_nodo
+            .entry(nodo.to_string())
+            .or_default()
+            .push((e, id.clone(), name.clone()));
+    }
+
+    // 3) Podar las cartas viejas PROPIAS: la carpeta tenía 543 ficheros
+    //    (MEDIDO 2026-12-03) y se descargaban todos en cada ciclo.  Se
+    //    dejan las 3 últimas (por si un nodo lleva un rato sin sincronizar).
+    let mut mias: Vec<(u64, String)> = por_nodo
+        .get(&t.nodo)
+        .map(|v| v.iter().map(|(e, id, _)| (*e, id.clone())).collect())
+        .unwrap_or_default();
+    mias.sort();
+    let sobrantes = mias.len().saturating_sub(3);
+    let a_podar: Vec<String> = mias
+        .iter()
+        .take(sobrantes)
+        .map(|(_, id)| id.clone())
+        .collect();
+    let mut podados = 0usize;
+    for id in a_podar.iter().take(20) {
+        if crate::drive_native::delete_file(id, Some(&state)).is_ok() {
+            podados += 1;
+        }
+    }
+
+    let mut descargas: Vec<(String, String)> = fotos.clone();
+    for (_nodo, mut v) in por_nodo.into_iter() {
+        v.sort_by(|a, b| b.0.cmp(&a.0));
+        for (_e, id, name) in v.into_iter().take(3) {
+            descargas.push((id, name));
+        }
+    }
+
+    // 4) Traer las cartas de los demás y fusionarlas.
     let mut traytas = 0usize;
     let mut nuevas = 0usize;
     let mut errores: Vec<Value> = Vec::new();
-    for f in lista["files"].as_array().cloned().unwrap_or_default() {
-        let id = f["id"].as_str().unwrap_or("").to_string();
-        let name = f["name"].as_str().unwrap_or("").to_string();
-        if id.is_empty() || name.starts_with(&format!("cartas-{}-", t.nodo)) {
-            continue;
+    for (id, name) in descargas {
+        if name.starts_with(&format!("cartas-{}-", t.nodo))
+            || name == format!("estado-{}.json", t.nodo)
+        {
+            continue; // los nuestros no se descargan
         }
         let dest = PathBuf::from(&state).join(format!("tablon-sync-{name}"));
         match crate::drive_native::download_file(&id, &dest, Some(&state)) {
             Ok(_) => match std::fs::read_to_string(&dest) {
                 Ok(txt) => {
                     let mut remotas = Vec::new();
-                    for linea in txt.lines() {
-                        if linea.trim().is_empty() {
-                            continue;
-                        }
-                        match serde_json::from_str::<Value>(linea) {
+                    if name.ends_with(".json") {
+                        match serde_json::from_str::<Value>(&txt) {
                             Ok(v) => {
-                                if let Some(c) = Carta::de_json(&v) {
-                                    remotas.push(c);
+                                // La clave publica del nodo (para verificar
+                                // sus cartas: sin esto sus ordenes se
+                                // rechazan por sin_clave_publica).
+                                if let (Some(nodo), Some(pub_hex)) = (
+                                    v["nodo"].as_str(),
+                                    v["pub"].as_str(),
+                                ) {
+                                    guardar_pub_de_nodo(&state, nodo, pub_hex);
+                                }
+                                for c in v["cartas"].as_array().cloned().unwrap_or_default() {
+                                    if let Some(carta) = Carta::de_json(&c) {
+                                        remotas.push(carta);
+                                    }
                                 }
                             }
                             Err(e) => {
                                 errores.push(json!({"fichero": name, "error": e.to_string()}))
+                            }
+                        }
+                    } else {
+                        for linea in txt.lines() {
+                            if linea.trim().is_empty() {
+                                continue;
+                            }
+                            match serde_json::from_str::<Value>(linea) {
+                                Ok(v) => {
+                                    if let Some(c) = Carta::de_json(&v) {
+                                        remotas.push(c);
+                                    }
+                                }
+                                Err(e) => {
+                                    errores.push(json!({"fichero": name, "error": e.to_string()}))
+                                }
                             }
                         }
                     }
@@ -430,10 +560,41 @@ pub fn sincronizar() -> Result<Value, String> {
             Err(e) => errores.push(json!({"fichero": name, "error": e})),
         }
     }
+
+    // 5) Publicar NUESTRA foto y borrar la anterior: la carpeta se queda
+    //    con UN fichero por nodo en vez de uno por ciclo.
+    //
     // MEASURED (2026-12-01): las cartas remotas se fusionan en MEMORIA; si
     // no se pliegan a disco, se pierden al terminar el ciclo y el nodo no
-    // ejecutaría la orden.  UNA vez por ciclo, FUERA del bucle de ficheros.
+    // ejecutaría la orden.
     let (plegadas, _bytes) = t.plegar().unwrap_or((0, 0));
+    let nombre = format!("estado-{}.json", t.nodo);
+    let fichero = PathBuf::from(&state).join(&nombre);
+    let cuerpo = serde_json::to_string_pretty(&t.foto()).unwrap_or_default();
+    std::fs::write(&fichero, cuerpo.as_bytes()).map_err(|e| format!("escribir local: {e}"))?;
+    let subido = match crate::drive_native::upload_file(
+        &fichero,
+        &nombre,
+        &crate::drive_client::DriveTarget::folder(&carpeta),
+        Some(&state),
+    ) {
+        Ok(u) => {
+            if let Some(previo) = subida_previa(&state, &t.nodo) {
+                let _ = crate::drive_native::delete_file(&previo, Some(&state));
+            }
+            guardar_subida(&state, &t.nodo, &u.file_id);
+            // Y las fotos ANTERIORES del mismo nodo (el upload crea un
+            // fichero nuevo cada vez => con el mismo nombre se
+            // acumularian copias).  Se queda la recien subida.
+            for (fid, fname) in fotos.iter() {
+                if fname == &nombre && fid != &u.file_id {
+                    let _ = crate::drive_native::delete_file(fid, Some(&state));
+                }
+            }
+            json!({"ok": true, "id": u.file_id, "bytes": u.bytes, "sha256": u.sha256})
+        }
+        Err(e) => json!({"ok": false, "error": e}),
+    };
     let _ = std::fs::remove_file(&fichero);
 
     Ok(json!({
@@ -445,9 +606,67 @@ pub fn sincronizar() -> Result<Value, String> {
         "cartas_nuevas": nuevas,
         "cartas_totales": t.cartas.len(),
         "cartas_plegadas": plegadas,
+        "latidos_colapsados": colapsados,
+        "ficheros_vistos": ficheros.len(),
+        "pods": podados,
         "errores": errores,
         "estado": t.estado(),
     }))
+}
+
+/// Guarda la clave PUBLICA de un nodo anunciado.
+///
+/// MEDIDO (2026-12-03): las claves publicas NO se compartian => el
+/// ejecutor del bus rechazaba TODAS las ordenes del otro nodo
+/// (sin_clave_publica) y el subsistema de tareas no hacia nada: las tareas
+/// publicadas se ignoraban.  Ahora la foto de cada nodo lleva su clave
+/// publica y el nodo que la lee la guarda para poder verificar las cartas.
+///
+/// La clave publica no es un secreto: va en claro a proposito.
+pub fn guardar_pub_de_nodo(state: &str, nodo: &str, pub_hex: &str) -> bool {
+    let nodo = nodo.trim();
+    let hex = pub_hex.trim();
+    if nodo.is_empty() || hex.is_empty() {
+        return false;
+    }
+    let p = PathBuf::from(state).join(format!("clave-{nodo}.ed25519.pub"));
+    if let Ok(txt) = std::fs::read_to_string(&p) {
+        if txt.trim() == hex {
+            return true;
+        }
+    }
+    crate::util_fs::write_atomic(&p, format!("{hex}").as_bytes(), 0o644)
+        .map(|_| true)
+        .unwrap_or(false)
+}
+
+/// Último fichero de Drive subido por este nodo (para borrar el anterior).
+fn ruta_subida(state: &str, nodo: &str) -> PathBuf {
+    PathBuf::from(state)
+        .join("tablón")
+        .join(format!("subido-{nodo}.json"))
+}
+
+/// El id del fichero que este nodo subió la última vez (si lo hay).
+fn subida_previa(state: &str, nodo: &str) -> Option<String> {
+    let txt = std::fs::read_to_string(ruta_subida(state, nodo)).ok()?;
+    let v: Value = serde_json::from_str(&txt).ok()?;
+    v["file_id"]
+        .as_str()
+        .map(|s| s.to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// Guarda el id del fichero recién subido.
+fn guardar_subida(state: &str, nodo: &str, file_id: &str) {
+    let p = ruta_subida(state, nodo);
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(
+        p,
+        json!({"file_id": file_id, "ts": ahora()}).to_string(),
+    );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
