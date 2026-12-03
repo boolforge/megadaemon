@@ -2,7 +2,7 @@
 //!
 //! WHY HERE (and not in Python)
 //! ----------------------------
-//! MEASURED (2026-11-30): the nativization meter (`tools/check-nativo.sh`)
+//! MEASURED (2026-11-30): the nativization meter (`md-gates nativo`)
 //! counted **only the shell**.  The Python of the repository was 82.204
 //! lines (468 files) and **had no ceiling at all**: it could grow without
 //! anybody noticing.  This module IS that ceiling.

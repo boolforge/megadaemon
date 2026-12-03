@@ -10,7 +10,7 @@
 #
 # REGLA: SOLO el root (la sesion principal) compila, testea y pushea.
 # Los agentes entregan CODIGO (rama + commit + nota en el bus) y NO compilan:
-# para comprobar sintaxis usan `tools/check-sintaxis.sh` (instantaneo, sin
+# para comprobar sintaxis usan `md-gates sintaxis` (instantaneo, sin
 # RAM) y `tools/guardia-compilacion.sh` les dice si pueden.
 #
 # USO:

@@ -16,7 +16,7 @@
 //! (`libc::ptrace` con `c_int` donde glibc quiere `c_uint`, `libc::WALL` que
 //! no existe en libc 0.2.191, y un `clasificar`/`classificar` mio).
 //!
-//! Uso:  bash tools/banco-tipos.sh
+//! Uso:  bash md-gates tipos
 #![allow(dead_code, unused_variables, unused_imports, unused_unsafe)]
 
     use std::fmt;

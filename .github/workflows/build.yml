@@ -39,27 +39,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: parsear cada .rs
-        run: bash tools/check-sintaxis.sh
+      # MEASURED (2026-12-03): ALL the gates of the repository are RUST
+      # (crates/gates, NO dependencies): they compile in ~15 s, they cannot
+      # rot and the Python and the shell of the repository go DOWN instead of
+      # up.  The binary is built ONCE here and reused by every gate below.
+      - name: "build the Rust gates (no dependencies)"
+        run: cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+      - name: parsear cada .rs (RUST)
+        run: crates/gates/target/release/md-gates sintaxis
       # MEASURED (2026-11-30): los RATCHETS no vigilaban porque NO estaban
       # en el CI (gap que el jefe señaló): el `unsafe` podía crecer, el shell
       # podía volver, el Python podía crecer y un error de TIPO de la
       # frontera sólo aparecía en el job de build (15-20 min después).
       # Los cinco son ESTÁTICOS (4 s cada uno, sin `cargo`, sin los 3 GB) y
       # son BLOQUEANTES: el CI los corre antes de gastar un runner de build.
-      # MEASURED (2026-12-03): the gates of the repository are RUST
-      # (crates/gates, NO dependencies): they compile in ~15 s, they cannot
-      # rot and the Python of the repository goes DOWN instead of up.  The
-      # binary is built ONCE here and reused by the language gate below.
-      - name: "build the Rust gates (no dependencies)"
-        run: cargo build --release --offline --manifest-path crates/gates/Cargo.toml
       - name: "ratchets (sin cargo) - tipos, unsafe, nativizacion, python y geometria"
         run: |
-          bash tools/banco-tipos.sh
-          bash tools/check-unsafe.sh
-          bash tools/check-nativo.sh
-          crates/gates/target/release/md-gates python
-          crates/gates/target/release/md-gates modulos rust-core/src
+          BIN=crates/gates/target/release/md-gates
+          "$BIN" tipos
+          "$BIN" unsafe
+          "$BIN" nativo
+          "$BIN" python
+          "$BIN" modulos rust-core/src
+          "$BIN" self-test
       # MEASURED (2026-12-01): three PURE test banks (no cargo, no network, no
       # phone) that were NOT in the CI: nobody ran them, so nobody saw their
       # failures.  The bus bank (test_bus_orden.py) uncovered two REAL bugs in
@@ -73,11 +75,10 @@ jobs:
       # party code instead of documenting it).
       - name: "test banks (no cargo, no network)"
         run: |
-          python3 tools/test_lex_rust.py
-          python3 tools/test_yaml_lint.py
+          BIN=crates/gates/target/release/md-gates
           python3 tools/test_bus_orden.py
           python3 tests/test_bootstrap_canal.py
-          python3 tools/check-propietario.py
+          "$BIN" propietario
       # MEASURED (2026-12-01): the texts the boss READS must be English.  The
       # gate BLOCKS, and it is proven to have teeth: a gate that always
       # passes is a broken gate (the `ui-chromium` job was green without
@@ -107,18 +108,18 @@ jobs:
         run: |
           { echo "### Repo meters (this push)"; echo;
             echo "| magnitude | value |"; echo "|---|---|";
-            bash tools/medir-unsafe.sh 2>/dev/null | grep -E "transmute|unwrap|unsafe" | head -6;
-            python3 tools/measure_prod_risk.py 2>/dev/null | head -14; } \
+            "$BIN" medir 2>/dev/null | grep -E "transmute|unwrap|unsafe" | head -6;
+            "$BIN" riesgo 2>/dev/null | head -14; } \
             >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
-          bash tools/medir-unsafe.sh 2>/dev/null | grep -E "transmute|unwrap" | head -4
-          python3 tools/measure_prod_risk.py 2>/dev/null | head -8
+          "$BIN" medir 2>/dev/null | grep -E "transmute|unwrap" | head -4
+          "$BIN" riesgo 2>/dev/null | head -8
       # MEASURED (2026-11-28): un arnés de test que copiaba un módulo de la
       # librería (`#[path = "../src/x.rs"]`) rompía la compilación del
       # target de tests (dentro del arnés `crate::` es la raíz del arnés)
       # => el job "calidad" moría con rc=101 SIN ejecutar ni un test, tras
       # 15-20 min de runner.  Este gate lo detecta en segundos.
       - name: ningun arnés copia módulos de la librería
-        run: python3 tools/check-arnes.py
+        run: crates/gates/target/release/md-gates arnes
       - name: tests del parser ENNC
         run: python3 -m unittest discover -s tests -p 'test_nnc_parse.py'
       # MEASURED (2026-12-01): la UI v2 es un fichero HTML gigante que va
@@ -130,7 +131,7 @@ jobs:
       # engancha y no existen y el ANIDAMIENTO del HTML (el bug que pintaba
       # la tarjeta "Pares registrados" fuera de su vista).
       - name: comprobaciones estaticas de la UI v2
-        run: python3 tools/check-ui.py
+        run: crates/gates/target/release/md-gates ui
       # El nucleo forense en C se prueba aqui (no en 'calidad'): compila en
       # un segundo y su banco contrasta el SHA-256 contra `sha256sum`, el
       # cliente HTTP contra un servidor local y el parser del tunel contra un
@@ -314,7 +315,9 @@ jobs:
             echo "OK: todos los modulos estan declarados"
           fi
           echo "--- 3) el workflow es YAML valido (si no, GitHub lo RECHAZA entero) ---"
-          python3 tools/yaml_lint.py .github/workflows/*.yml || fail=1
+          BIN=crates/gates/target/release/md-gates
+          [ -x "$BIN" ] || cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+          "$BIN" yaml .github/workflows/*.yml || fail=1
           echo "--- 4) la UI no tiene texto corrupto ni idiomas mezclados ---"
           # MEASURED 2026-11-27 (captura del movil): la UI de Antigravity
           # mostraba texto con caracteres CJK colados en el espanol, y el

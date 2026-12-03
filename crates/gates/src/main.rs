@@ -24,12 +24,23 @@
 //! 4. **The i18n catalogs**: the same keys and the same `{...}` placeholders.
 //! 5. **The keys the code uses** exist in `i18n/en.json`.
 
+mod arnes;
+mod autotest;
 mod estado;
 mod json_lite;
 mod lang;
+mod lex;
+mod medir;
 mod modulos;
+mod nativo;
+mod propietario;
 mod python_ratchet;
+mod sintaxis;
+mod tipos;
+mod ui;
 mod ui_textos;
+mod unsafe_gate;
+mod yaml;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -56,6 +67,18 @@ fn main() -> ExitCode {
         "ui-textos" => ui_textos::main(&args[1..], &raiz_repo()),
         "python" => python_ratchet::cmd(&args[1..], &raiz_repo()),
         "modulos" => modulos::cmd(&args[1..], &raiz_repo()),
+        "unsafe" => unsafe_gate::cmd(&args[1..], &raiz_repo()),
+        "nativo" => nativo::cmd(&args[1..], &raiz_repo()),
+        "arnes" => arnes::cmd(&args[1..], &raiz_repo()),
+        "ui" => ui::cmd(&args[1..], &raiz_repo()),
+        "yaml" => yaml::cmd(&args[1..], &raiz_repo()),
+        "lex" => lex::cmd(&args[1..], &raiz_repo()),
+        "self-test" => autotest::cmd(&args[1..], &raiz_repo()),
+        "tipos" => tipos::cmd(&args[1..], &raiz_repo()),
+        "sintaxis" => sintaxis::cmd(&args[1..], &raiz_repo()),
+        "propietario" => propietario::cmd(&args[1..], &raiz_repo()),
+        "medir" => medir::cmd(&args[1..], &raiz_repo()),
+        "riesgo" => medir::cmd_riesgo(&args[1..], &raiz_repo()),
         "-h" | "--help" | "help" => {
             usage();
             ExitCode::SUCCESS
@@ -74,6 +97,26 @@ fn usage() {
     println!("md-gates ui-textos [--informa] [--self-test] [--fichero X]");
     println!("md-gates python [--medir] [--self-test]   (the ratchet of Python)");
     println!("md-gates modulos [dir] [--self-test]        (every module declaration resolves)");
+    println!("md-gates unsafe [--print|--update]        (the ratchet of the unsafe)");
+    println!(
+        "md-gates nativo                           (the meter and the gate of the nativization)"
+    );
+    println!(
+        "md-gates arnes                           (no harness copies a module of the library)"
+    );
+    println!("md-gates tipos                           (the type bank of the frontier)");
+    println!("md-gates propietario                     (document yes, copy no)");
+    println!("md-gates ui                              (the static checks of the cockpit UI)");
+    println!("md-gates sintaxis                        (every .rs is parsed with rustfmt)");
+    println!("md-gates yaml <fichero.yml>...           (the linter of the workflows)");
+    println!("md-gates lex [--check] [ruta...]         (what is CODE and what is TEXT)");
+    println!("md-gates medir [--json|--tabla]           (the meters of the unsafe)");
+    println!(
+        "md-gates riesgo                          (the unwrap of production against the tests)"
+    );
+    println!(
+        "md-gates self-test                       (a gate that always passes is a broken gate)"
+    );
 }
 
 /// The root of the repository: it walks up until it finds `.git`.
@@ -98,7 +141,10 @@ fn raiz_repo() -> PathBuf {
 }
 
 fn rel(raiz: &Path, f: &Path) -> String {
-    f.strip_prefix(raiz).unwrap_or(f).to_string_lossy().to_string()
+    f.strip_prefix(raiz)
+        .unwrap_or(f)
+        .to_string_lossy()
+        .to_string()
 }
 
 fn trunc(s: &str, n: usize) -> String {

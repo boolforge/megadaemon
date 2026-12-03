@@ -2,7 +2,7 @@
 //!
 //! POR QUÉ EXISTE
 //! --------------
-//! El banco de tipos (`tools/banco-tipos.sh`) compila ficheros **reales** del
+//! El banco de tipos (`md-gates tipos`) compila ficheros **reales** del
 //! repo con `rustc --emit=metadata`, sin `cargo` y sin enlazar (protocolo §0:
 //! el crate entero no compila aquí, son 3 GB).  Para eso necesita el `.rlib`
 //! de las dependencias externas, y en este sandbox sólo hay el de `libc`:
