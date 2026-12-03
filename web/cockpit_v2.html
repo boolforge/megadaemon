@@ -5420,7 +5420,7 @@ function paintVoiceTools(box, d) {
 
   if (allowed.length) {
     const sec = mk("div", "mt-3");
-    sec.appendChild(mk("div", "small muted", "Tools the voice MAY use (" + allowed.length + ")"));
+    sec.appendChild(mk("div", "small muted", "Tools the voice MAY use (" + allowed.length + ") — everything except restarting"));
     sec.appendChild(chips(allowed, "chip--accent"));
     box.appendChild(sec);
   }
@@ -5431,10 +5431,10 @@ function paintVoiceTools(box, d) {
     inner.appendChild(mk("div", "notice__title",
       "Tools the voice MUST NOT use (" + vetoed.length + ")"));
     inner.appendChild(mk("div", "small",
-      "The voice is an agent, not a deployer: these tools change the device " +
-      "or the repository, so they need an explicit human decision. When the " +
-      "voice is asked for one of them it says which tool and why instead of " +
-      "pretending it did nothing."));
+      "Restarting is reserved for the last resort: the voice may act on the " +
+      "device and on the repository, but restarting the daemon or the device " +
+      "needs an explicit human decision. When the voice is asked for one of " +
+      "them it says which tool and why instead of pretending it did nothing."));
     inner.appendChild(chips(vetoed, "chip--danger"));
     warn.appendChild(inner);
     box.appendChild(warn);

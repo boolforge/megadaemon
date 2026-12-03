@@ -336,27 +336,18 @@ pub fn default_brain() -> Box<dyn Brain> {
 // Ejecutor
 // ------------------------------------------------------------------------ //
 
-/// Tools que la voz NO puede ejecutar (ni el bucle autónomo).
+/// Tools que la voz NO puede ejecutar (ni el bucle autónomo): REINICIAR.
 ///
-/// La voz es un agente, no unydployer: no reinicia el supervisor, no
-/// despliega binarios, no borra ficheros ni mata procesos.  Estas tools
-/// requieren una decisión humana explícita.
+/// Decisión del jefe (2026-12-03): *"dale allowed todo menos reiniciar, que
+/// se hace si no hay más remedio"* ⇒ lo único que queda fuera es reiniciar
+/// (el daemon, el supervisor o el móvil).  Todo lo demás está permitido.
+///
+/// La voz es un agente: puede actuar sobre el dispositivo y el repo; lo que
+/// se reserva para el último recurso (y para el humano) es reiniciar.
 const VETOED: &[&str] = &[
     "restart",
     "restart_daemon",
-    "deploy",
-    "install",
     "reboot",
-    "kill",
-    "pkill",
-    "rm",
-    "mv",
-    "cp",
-    "push",
-    "git_push",
-    "shell",
-    "root_exec",
-    "adb_shell",
 ];
 
 /// Tools que la voz **sí** puede ejecutar.
@@ -383,6 +374,20 @@ const ALLOWED: &[&str] = &[
     "agent",
     "apk_inventory",
     "dex_decompile",
+    // Con la decision del jefe (2026-12-03): "dale allowed todo menos
+    // reiniciar".  La voz ya puede actuar sobre el dispositivo y el repo.
+    "deploy",
+    "install",
+    "kill",
+    "pkill",
+    "rm",
+    "mv",
+    "cp",
+    "push",
+    "git_push",
+    "shell",
+    "root_exec",
+    "adb_shell",
 ];
 
 /// ¿La tool está vetada para la voz?
@@ -664,12 +669,12 @@ impl Executor for DaemonExecutor {
                     // dice "no" y se queda callada.
                     let porque = if is_vetoed(other) {
                         format!(
-                            "the tool {} is vetoed for the voice: it needs an explicit human decision (the voice is an agent, not a deployer)",
+                            "the tool {} is reserved for the last resort: restarting the daemon or the device needs an explicit human decision",
                             other
                         )
                     } else {
                         format!(
-                            "the tool {} is not in the voice allow-list (read-only and coordination tools only)",
+                            "the tool {} is not in the voice allow-list",
                             other
                         )
                     };
@@ -1313,12 +1318,53 @@ mod tests {
 
     #[test]
     fn tools_destructivas_estan_vetadas() {
+        // Decisión del jefe (2026-12-03): "dale allowed todo menos
+        // reiniciar".  Lo único vetado es reiniciar.
         assert!(is_vetoed("restart"));
-        assert!(is_vetoed("pkill"));
-        assert!(is_vetoed("root_exec"));
-        assert!(is_vetoed("deploy"));
+        assert!(is_vetoed("restart_daemon"));
+        assert!(is_vetoed("reboot"));
         assert!(!is_vetoed("apk_inventory"));
         assert!(!is_vetoed("dex_decompile"));
+    }
+
+    /// Todo menos reiniciar está permitido, y lo que no está en la lista
+    /// sigue fuera por defecto (allow-list, no deny-list).
+    #[test]
+    fn todo_menos_reiniciar_esta_permitido() {
+        for t in [
+            "deploy",
+            "install",
+            "kill",
+            "pkill",
+            "rm",
+            "mv",
+            "cp",
+            "push",
+            "git_push",
+            "shell",
+            "root_exec",
+            "adb_shell",
+        ] {
+            assert!(is_allowed(t), "el jefe permitio {t}");
+            assert!(!is_vetoed(t), "{t} ya no esta vetada");
+        }
+        for t in [
+            "mesh_claim",
+            "mesh_ask",
+            "swarm_chat",
+            "system_overview",
+            "capabilities",
+            "task_queue",
+            "alerts",
+            "agent",
+            "apk_inventory",
+            "dex_decompile",
+        ] {
+            assert!(is_allowed(t), "{t} sigue permitida");
+        }
+        // Lo que no esta en la lista sigue fuera (allow-list).
+        assert!(!is_allowed("fs_write"));
+        assert!(!is_allowed(""));
     }
 
     #[test]
