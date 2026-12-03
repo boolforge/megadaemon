@@ -3846,10 +3846,15 @@ async function loadAgenteLoop() {
 }
 
 async function loadAgente() {
+  // MEASURED (2026-12-03, CI "ui-chromium"): la cola de trabajos se
+  // pintaba AL FINAL, despues de esperar a /api/v2/llm.  Si esa llamada
+  // tarda (o falla), `loadAgente` se muere ANTES y el panel se queda
+  // VACIO sin decir nada.  Ahora se pinta primero: la cola no depende del
+  // catalogo de proveedores.
+  loadTrabajos();
   const d = await apiGet("/api/v2/llm", 3000, () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
   state.data.llm = d;
   loadAgenteLoop();
-  loadTrabajos();
 
   const routing = d.routing || {};
   $('#agente-source-chip').textContent = "source: " + (routing.primary || "—");

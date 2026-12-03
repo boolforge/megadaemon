@@ -263,9 +263,16 @@ def main() -> int:
         pagina.click("#tab-seccion-agente")
         pagina.wait_for_timeout(1200)
         pagina.click("#tab-agente")
-        pagina.wait_for_timeout(2500)
-        panel = pagina.eval_on_selector("#agente-trabajos", "e => (e.innerText || '').trim()")
-        if "pending" not in panel:
+        # MEASURED (2026-12-03): una lectura puntual miente: el panel se
+        # pinta cuando la llamada vuelve.  Se ESPERA a que aparezca.
+        try:
+            pagina.wait_for_function(
+                "() => { const d = document.querySelector('#agente-trabajos');"
+                " return d && (d.innerText || '').indexOf('pending') >= 0; }",
+                timeout=args.timeout * 1000,
+            )
+        except Exception:
+            panel = pagina.eval_on_selector("#agente-trabajos", "e => (e.innerText || '').trim()")
             errores.append(f"el panel de trabajos no pinto la cola: {panel[:120]!r}")
         if not pagina.locator("#agente-digest").count():
             errores.append("falta el boton de digest en la vista Agent")
