@@ -4157,8 +4157,8 @@ async function loadModelos() {
           : "<span class='chip'>paid</span>";
         return "<tr><td class='mono small'>" + esc(m.id || "—") + "</td>" +
           "<td class='table__num'>" + esc(m.context_length || "—") + "</td>" +
-          "<td class='table__num'>" + (m.free ? "0" : esc(m.usd_per_1m_input)) + "</td>" +
-          "<td class='table__num'>" + (m.free ? "0" : esc(m.usd_per_1m_output)) + "</td>" +
+          "<td class='table__num'>" + (m.free ? "0" : (m.usd_per_1m_input === null || m.usd_per_1m_input === undefined ? "—" : esc(m.usd_per_1m_input))) + "</td>" +
+          "<td class='table__num'>" + (m.free ? "0" : (m.usd_per_1m_output === null || m.usd_per_1m_output === undefined ? "—" : esc(m.usd_per_1m_output))) + "</td>" +
           "<td>" + libre + "</td></tr>";
       }).join("") + "</tbody></table></div>"
     : '<div class="empty"><div class="empty__title">No catalog</div><div class="empty__reason">' +

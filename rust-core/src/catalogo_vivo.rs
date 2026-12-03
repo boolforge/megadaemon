@@ -72,20 +72,18 @@ fn normaliza(body: &Value) -> Value {
             continue;
         }
         let precio = m.get("pricing").cloned().unwrap_or(json!({}));
-        let prompt = precio
-            .get("prompt")
-            .and_then(|v| v.as_str())
-            .and_then(|s| s.parse::<f64>().ok())
-            .unwrap_or(0.0);
-        let completion = precio
-            .get("completion")
-            .and_then(|v| v.as_str())
-            .and_then(|s| s.parse::<f64>().ok())
-            .unwrap_or(0.0);
+        // MEASURED (2026-12-03): un modelo SIN precio publicado no es
+        // gratis: es DESCONOCIDO.  Antes se contaba como gratis (el 0 de
+        // "no hay dato" y el 0 de "es gratis" son el mismo numero) y el
+        // router podia creerse que un modelo de pago no cuesta nada.
+        let prompt_txt = precio.get("prompt").and_then(|v| v.as_str());
+        let completion_txt = precio.get("completion").and_then(|v| v.as_str());
+        let prompt = prompt_txt.and_then(|s| s.parse::<f64>().ok());
+        let completion = completion_txt.and_then(|s| s.parse::<f64>().ok());
         // The API publishes USD per TOKEN; the daemon works per 1M.
-        let ent = prompt * 1_000_000.0;
-        let sal = completion * 1_000_000.0;
-        let gratis = ent <= 0.0 && sal <= 0.0;
+        let ent = prompt.map(|p| p * 1_000_000.0);
+        let sal = completion.map(|c| c * 1_000_000.0);
+        let gratis = matches!((ent, sal), (Some(e), Some(s)) if e <= 0.0 && s <= 0.0);
         let (vendor, modelo) = match id.split_once('/') {
             Some((v, m)) => (v.to_string(), m.to_string()),
             None => (String::new(), id.clone()),
@@ -98,6 +96,7 @@ fn normaliza(body: &Value) -> Value {
             "context_length": m.get("context_length").and_then(|v| v.as_u64()).unwrap_or(0),
             "usd_per_1m_input": ent,
             "usd_per_1m_output": sal,
+            "priced": ent.is_some() && sal.is_some(),
             "free": gratis,
             "created": m.get("created").and_then(|v| v.as_u64()).unwrap_or(0),
         }));
