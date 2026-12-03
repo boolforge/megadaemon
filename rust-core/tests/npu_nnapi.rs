@@ -289,3 +289,173 @@ fn la_politica_de_energia_prohibe_el_trabajo_pesado_cuando_toca() {
     assert_eq!(completa.name, "performance");
     assert!(completa.allow_heavy);
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CONTRATO NNAPI: identifyInputsAndOutputs + cuantizacion + telemetria honesta
+// ═══════════════════════════════════════════════════════════════════════════
+
+mod contrato_identify {
+    //! Tests de NEGATIVOS del contrato de identificacion de modelos.
+    //!
+    //! Se habla con la libreria falsa directamente por su ABI C (dlsym),
+    //! porque la API de Rust SIEMPRE identifica (y por tanto no puede construir
+    //! un modelo invalido).  Lo que se comprueba aqui es que el driverfake
+    //! aplica el mismo contrato que el NDK: un modelo sin clasificar, con
+    //! entradas/salidas duplicadas o con operandos huerfanos NO se finalize.
+
+    use super::*;
+    use std::ffi::CString;
+    use std::os::raw::{c_char, c_int, c_uint, c_void};
+
+    type FnCreate = unsafe extern "C" fn(*mut *mut c_void) -> c_int;
+    type FnAddOperand = unsafe extern "C" fn(*mut c_void, *const npu_nnapi::OperandType) -> c_int;
+    type FnIdentify = unsafe extern "C" fn(*mut c_void, c_uint, *const c_uint, c_uint, *const c_uint) -> c_int;
+    type FnFinish = unsafe extern "C" fn(*mut c_void) -> c_int;
+    type FnFree = unsafe extern "C" fn(*mut c_void);
+
+    fn sym<T: Copy>(h: *mut c_void, name: &str) -> T {
+        unsafe {
+            let p = libc::dlsym(h, CString::new(name).unwrap().as_ptr());
+            assert!(!p.is_null(), "simbolo ausente: {}", name);
+            std::mem::transmute(p)
+        }
+    }
+
+    fn fake() -> Option<(*mut c_void, PathBuf)> {
+        let lib = build_fake_lib()?;
+        let path = lib.to_str()?.to_string();
+        let h = unsafe { libc::dlopen(CString::new(path.clone()).unwrap().as_ptr(), libc::RTLD_NOW) };
+        if h.is_null() {
+            return None;
+        }
+        Some((h, lib))
+    }
+
+    /// Crea un modelo con `n` operandos triviales (escalares).
+    fn model(n: u32) -> (*mut c_void, FnAddOperand, FnIdentify, FnFinish, FnFree) {
+        let (h, _lib) = fake().expect("la NNAPI falsa debe compilar");
+        let create: FnCreate = sym(h, "ANeuralNetworksModel_create");
+        let add_op: FnAddOperand = sym(h, "ANeuralNetworksModel_addOperand");
+        let identify: FnIdentify = sym(h, "ANeuralNetworksModel_identifyInputsAndOutputs");
+        let finish: FnFinish = sym(h, "ANeuralNetworksModel_finish");
+        let free: FnFree = sym(h, "ANeuralNetworksModel_free");
+        let mut m: *mut c_void = std::ptr::null_mut();
+        assert_eq!(unsafe { create(&mut m) }, 0);
+        for _ in 0..n {
+            let t = npu_nnapi::OperandType::scalar(npu_nnapi::TENSOR_INT32);
+            assert_eq!(unsafe { add_op(m, &t) }, 0);
+        }
+        (m, add_op, identify, finish, free)
+    }
+
+    #[test]
+    fn finish_sin_identify_debe_fallar() {
+        let (m, _a, _i, finish, free) = model(2);
+        let rc = unsafe { finish(m) };
+        assert_ne!(rc, 0, "un modelo sin identificar NO puede finalizarse");
+        unsafe { free(m) };
+    }
+
+    #[test]
+    fn identify_rechaza_sin_entradas_o_sin_salidas() {
+        let (m, _a, identify, finish, free) = model(2);
+        let none: [c_uint; 1] = [0];
+        // sin entradas
+        let rc = unsafe { identify(m, 0, none.as_ptr(), 1, none.as_ptr()) };
+        assert_ne!(rc, 0, "se exige al menos una entrada");
+        // sin salidas
+        let rc = unsafe { identify(m, 1, none.as_ptr(), 0, none.as_ptr()) };
+        assert_ne!(rc, 0, "se exige al menos una salida");
+        unsafe { free(m) };
+    }
+
+    #[test]
+    fn identify_rechaza_duplicados_y_operandos_huerfanos() {
+        let (m, _a, identify, finish, free) = model(3);
+        let dup: [c_uint; 2] = [0, 0];
+        let out: [c_uint; 1] = [1];
+        // entrada duplicada
+        let rc = unsafe { identify(m, 2, dup.as_ptr(), 1, out.as_ptr()) };
+        assert_ne!(rc, 0, "una entrada repetida es invalida");
+        // operando huerfano: el 2 no es entrada ni salida
+        let inp: [c_uint; 1] = [0];
+        let rc = unsafe { identify(m, 1, inp.as_ptr(), 1, out.as_ptr()) };
+        assert_ne!(rc, 0, "todo operando debe quedar clasificado");
+        // valido: 0 entrada, 1 y 2 salidas
+        let outs: [c_uint; 2] = [1, 2];
+        let rc = unsafe { identify(m, 1, inp.as_ptr(), 2, outs.as_ptr()) };
+        assert_eq!(rc, 0, "una clasificacion valida se acepta");
+        assert_eq!(unsafe { finish(m) }, 0);
+        unsafe { free(m) };
+    }
+
+    #[test]
+    fn el_grafo_se_identifica_antes_de_finalizar() {
+        // El grafo de produccion declara una entrada y una salida.
+        let g = npu_nnapi::build_edge_graph(32, 16);
+        assert_eq!(g.input_indexes.len(), 1);
+        assert_eq!(g.output_indexes.len(), 1);
+        assert_eq!(g.input_indexes[0], g.input_index);
+        assert_eq!(g.output_indexes[0], g.output_index);
+        for idx in g.input_indexes.iter().chain(g.output_indexes.iter()) {
+            assert!((*idx as usize) < g.operands.len());
+        }
+    }
+}
+
+// ── Cuantizacion y telemetria (nivel de modulo) ──────────────────────────
+
+#[test]
+fn los_pesos_sobel_se_codifican_en_offset_binary() {
+    // El enum publico de NNAPI no tiene TENSOR_INT8: los pesos firmados van
+    // en QUANT8_ASYMM con zeroPoint = 128 y codificacion offset-binary.
+    let g = npu_nnapi::build_edge_graph(32, 16);
+    let filter = &g.operands[1];
+    assert_eq!(filter.type_, npu_nnapi::TENSOR_QUANT8_ASYMM);
+    assert_eq!(filter.zero_point, 128, "zero point offset-binary");
+    let bytes = filter.const_bytes.as_ref().expect("el filtro es constante");
+    let signed = npu_nnapi::sobel_filters_i8();
+    assert_eq!(bytes.len(), signed.len());
+    for (b, s) in bytes.iter().zip(signed.iter()) {
+        assert_eq!((*b as i32) - 128, *s as i32, "el byte debe codificar el signo");
+    }
+    // El primer peso real es -1 (x32 = -32): codificado = 96.
+    assert_eq!(bytes[0], 96);
+    assert!(signed.iter().any(|v| *v < 0), "Sobel tiene coeficientes negativos");
+}
+
+#[test]
+fn las_salidas_firmadas_usan_zero_point_128() {
+    let g = npu_nnapi::build_edge_graph(32, 16);
+    for idx in [g.output_index as usize, 19, 20] {
+        let o = &g.operands[idx];
+        assert_eq!(
+            o.zero_point, 128,
+            "las salidas con valor firmado necesitan offset-binary"
+        );
+    }
+    // La entrada es luma SIN signo: zero point 0.
+    assert_eq!(g.operands[g.input_index as usize].zero_point, 0);
+}
+
+#[test]
+fn un_accelerator_generico_no_prueba_de_npu_de_exynos() {
+    assert!(npu_nnapi::name_matches_exynos_npu("Exynos NPU (EDEN)"));
+    assert!(npu_nnapi::name_matches_exynos_npu("Samsung Vertex NPU"));
+    assert!(npu_nnapi::name_matches_exynos_npu("Fake Exynos NPU (EDEN)"));
+    assert!(!npu_nnapi::name_matches_exynos_npu("Mali-G78"));
+    assert!(!npu_nnapi::name_matches_exynos_npu("Generic Accelerator"));
+}
+
+#[test]
+fn la_telemetria_distingue_anclado_de_generico() {
+    // Sin hardware: analyze_edges debe caer a la referencia CPU y decirlo.
+    let luma = vec![7u8; 16 * 8];
+    let (_res, info) = npu_nnapi::analyze_edges(&luma, 16, 8);
+    assert!(!info.executed_on_hardware, "sin NNAPI no hay hardware");
+    assert_eq!(info.execution_status, "cpu-reference");
+    assert_eq!(info.compiled_device, "none");
+    assert!(!info.npu_verified);
+    assert!(!info.fallback_reason.is_empty(), "el motivo del fallback se dice");
+}
