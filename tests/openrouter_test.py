@@ -59,14 +59,39 @@ def get_json(url: str, key: str, timeout: int = 45):
     return json.load(urllib.request.urlopen(req, timeout=timeout))
 
 
-def post_json(url: str, key: str, payload: dict, timeout: int = 90):
+def post_json(url: str, key: str, payload: dict, timeout: int = 90, extra_headers=None):
     body = json.dumps(payload).encode()
-    req = urllib.request.Request(
-        url,
-        data=body,
-        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
-    )
+    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+    headers.update(extra_headers or {})
+    req = urllib.request.Request(url, data=body, headers=headers)
     return json.load(urllib.request.urlopen(req, timeout=timeout))
+
+
+def leer_token() -> str:
+    """El token de SESION del cockpit (no la API key).
+
+    MEASURED (2026-12-03): "/api/providers/test" es una ruta que MODIFICA
+    estado => el daemon exige la cabecera "X-Seere-Auth-Token" (la misma que
+    manda la UI, ver authHeaders en cockpit_v2.html).  Sin el, el daemon
+    responde 403 y la prueba no probaria nada del proveedor.
+
+    De donde sale, por orden:
+      1. MEGADAEMON_AUTH_TOKEN (el que le pasa el CI),
+      2. SEERE_AUTH_TOKEN (el que el daemon tiene en el entorno),
+      3. <MEGADAEMON_STATE_DIR>/cockpit_token (el fichero 0600 que escribe
+         el daemon al arrancar).
+    """
+    for var in ("MEGADAEMON_AUTH_TOKEN", "SEERE_AUTH_TOKEN"):
+        t = os.environ.get(var, "").strip()
+        if t:
+            return t
+    sd = os.environ.get("MEGADAEMON_STATE_DIR", "").strip()
+    if sd:
+        ruta = os.path.join(sd, "cockpit_token")
+        if os.path.exists(ruta):
+            with open(ruta, encoding="utf-8") as f:
+                return f.read().strip()
+    return ""
 
 
 def prueba_modelos(key: str) -> tuple[bool, str]:
@@ -132,23 +157,38 @@ def main() -> int:
 
 
 def prueba_daemon(key: str) -> tuple[bool, str]:
-    """El daemon real, con el vault de OpenRouter, contesta."""
+    """El daemon real, con el vault de OpenRouter, contesta.
+
+    MEASURED (2026-12-03): "FALLBACK" NO es un acierto.  Significa que
+    contesto OTRO proveedor (el local, sin red) => la key no se probo y el
+    job verde no probaria nada.  Aqui se exige "OK", que el proveedor
+    resuelto sea el pedido y que no haya habido fallback.
+    """
     url = os.environ.get("MEGADAEMON_URL", "").strip()
     if not url:
         return True, "not measured (no MEGADAEMON_URL: the daemon is not running)"
+    token = leer_token()
+    extra = {"X-Seere-Auth-Token": token} if token else {}
     try:
         d = post_json(
             url.rstrip("/") + "/api/providers/test",
             "",
             {"id": "openrouter-free"},
             timeout=90,
+            extra_headers=extra,
         )
+    except urllib.error.HTTPError as e:
+        return False, "HTTP %s: %s" % (e.code, e.read().decode()[:200])
     except Exception as e:  # noqa: BLE001
         return False, "%s: %s" % (type(e).__name__, str(e)[:200])
     status = d.get("status", "?")
-    if status in ("OK", "FALLBACK"):
-        return True, "status=%s resolved=%s" % (status, d.get("resolved_model"))
-    return False, "status=%s reply=%s" % (status, str(d.get("reply"))[:160])
+    resuelto = d.get("resolved_model")
+    if status != "OK":
+        return False, "status=%s resolved=%s reply=%s" % (
+            status, resuelto, str(d.get("reply"))[:160])
+    if d.get("fallback_used"):
+        return False, "the daemon answered with a FALLBACK provider (the key was NOT used)"
+    return True, "status=OK resolved=%s latency=%sms" % (resuelto, d.get("latency_ms"))
 
 
 if __name__ == "__main__":

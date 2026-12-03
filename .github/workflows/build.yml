@@ -756,7 +756,14 @@ jobs:
           mkdir -p "$MEGADAEMON_STATE_DIR"
           # El vault con TODAS las keys se escribe 0600.  La key va en el
           # fichero, nunca en el argv ni en el log.
-          python3 /tmp/mk_vault.py
+          #
+          # MEASURED (2026-12-03): este job NUNCA llego a probar la key.  El
+          # script del vault vive en el repo (tools/mk_vault_openrouter.py,
+          # con la key del jefe) pero aqui se llamaba a /tmp/mk_vault.py,
+          # que NO existe => "python3: can't open file" y el job caia
+          # ANTES de levantar el daemon.  La key se probaba de verdad en el
+          # workflow, pero en otro sitio.
+          python3 tools/mk_vault_openrouter.py
           echo "$OPENROUTER_API_KEY" > /tmp/or.key
           chmod 600 /tmp/or.key
       - name: "El daemon contesta con OpenRouter"
@@ -766,6 +773,14 @@ jobs:
           set -eu
           BIN=dist/megadaemon-core-linux-x86_64
           export MEGADAEMON_STATE_DIR=/tmp/mdstate
+          # MEASURED (2026-12-03): "/api/providers/test" es una ruta que
+          # MODIFICA estado => el daemon exige el token de SESION
+          # (X-Seere-Auth-Token), no la API key.  Sin el, el daemon responde
+          # 403 y la prueba no probaria NADA.  El token se genera aqui: no
+          # es un secreto (es un daemon efimero en 127.0.0.1) y asi la
+          # prueba no depende de leer un fichero que el daemon todavia no
+          # ha escrito.
+          export SEERE_AUTH_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
           "$BIN" cockpit 3998 > /tmp/daemon-or.log 2>&1 &
           pid=$!
           listo=0
