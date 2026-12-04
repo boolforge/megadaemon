@@ -1,4 +1,4 @@
-//! Programación de la采集 de cuota: cuándo merece la pena volver a preguntar.
+//! Programación de la recolección de cuota: cuándo merece la pena volver a preguntar.
 //!
 //! POR QUE EXISTE ESTE MODULO:
 //!
@@ -75,7 +75,7 @@ pub enum VentanaCuota {
     ModelosPropios,
     /// Uso de la API del proveedor.
     Api,
-    /// Créditos de套餐 (monedero del proveedor).
+    /// Créditos de paquete (monedero del proveedor).
     Creditos,
     /// Créditos de reinicio acumulado: noComputed porcentaje ni participa en
     /// la decisión de rotación (no es una ventana de consumo, es un almacén
