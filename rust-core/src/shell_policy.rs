@@ -1,55 +1,58 @@
-//! Política de ejecución de comandos de shell: lista blanca, lista negra y envoltorios.
+//! Shell command execution policy: allowlist, denylist and wrappers.
 //!
-//! Por qué existe esto: cuando un comando se evalúa contra una lista negra por su
-//! primer token, el bloqueo se evade en un segundo. "env rm -rf /", "command -p rm",
-//! "exec -a innocent sudo rm" o un "rm" con la barra escapada pasan todos el filtro
-//! si el filtro solo mira el principio de la cadena. Este módulo hace tres cosas:
+//! Why this exists: when a command is evaluated against a denylist by its
+//! first token, the block is evaded in a second. "env rm -rf /", "command -p rm",
+//! "exec -a innocent sudo rm" or an "rm" with the backslash escaped all pass
+//! the filter if the filter only looks at the beginning of the string. This
+//! module does three things:
 //!
-//! 1. Detecta la sintaxis de shell que encadena o redirige (";", "|", "&", "<", ">",
-//!    "(", ")", el acento grave, "$(...)", la expansión con llaves y el salto de
-//!    línea), que es la vía habitual para encadenar un segundo comando en una línea
-//!    que "solo" contiene uno permitido.
-//! 2. Desenvuelve los envoltorios ("env", "command", "exec") con sus opciones, para
-//!    que el comando real sea el que se compara con la lista.
-//! 3. Compara el nombre base del comando real (sin directorio) y el comando tal cual,
-//!    de modo que "/bin/rm" y "rm" bloquean igual.
+//! 1. It detects the shell syntax that chains or redirects (";", "|", "&", "<",
+//!    ">", "(", ")", the backtick, "$(...)", the brace expansion and the line
+//!    break), which is the usual way to chain a second command in a line that
+//!    "only" holds one allowed command.
+//! 2. It unwraps the wrappers ("env", "command", "exec") with their options,
+//!    so that the real command is the one compared with the list.
+//! 3. It compares the base name of the real command (without directory) and the
+//!    command as it is, so that "/bin/rm" and "rm" are blocked alike.
 //!
-//! Es lógica pura: no toca el sistema de ficheros ni el entorno. El módulo que la
-//! consume decide qué hacer con el veredicto; "rust-core/src/tool_policy.rs" es el
-//! sitio natural para conectarla a la auditoría de herramientas.
+//! It is pure logic: it touches neither the file system nor the environment.
+//! The module that consumes it decides what to do with the verdict;
+//! "rust-core/src/tool_policy.rs" is the natural place to connect it to the tool
+//! audit.
 //!
-//! Procedencia de la idea: XRSec/Aura, fichero "src-tauri/src/security.rs"
-//! (símbolos "has_restricted_shell_syntax" y "validate_shell_policy"). Ese repositorio
-//! NO publica licencia, así que no hay cesión de derechos: esto NO es una copia, es una
-//! reimplementación de la idea con otra estructura y otro vocabulario.
+//! Provenance of the idea: XRSec/Aura, file "src-tauri/src/security.rs"
+//! (symbols "has_restricted_shell_syntax" and "validate_shell_policy"). That
+//! repository publishes NO license, so there is no copyright grant: this is NOT a
+//! copy, it is a reimplementation of the idea with another structure and another
+//! vocabulary.
 
 use std::collections::HashSet;
 
-/// Cuánto se puede anidar el envoltorio de un envoltorio antes de rendirse.
+/// How deep a wrapper inside a wrapper can be nested before giving up.
 ///
-/// Con 32 niveles nadie llega: sirve para que una cadena patológica no se procese
-/// sin fin.
+/// With 32 levels nobody arrives: it is there so that a pathological chain is
+/// not processed forever.
 const MAX_WRAPPER_DEPTH: usize = 32;
 
-/// El acento grave: en shell ejecuta lo que va entrecomillado.
-const ACCENTO_GRAVE: char = 96 as char;
+/// The backtick: in the shell it runs what is quoted between them.
+const BACKTICK: char = 96 as char;
 
-/// Modo de la política de shell que se quiere aplicar a un comando.
+/// Mode of the shell policy that is going to be applied to a command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShellPolicy {
-    /// Se acepta cualquier comando. Solo se devuelve su nombre base.
+    /// Any command is accepted. Only its base name is returned.
     Unrestricted,
-    /// Solo pasan los comandos de la lista blanca.
+    /// Only the commands of the allowlist pass.
     Allowlist,
-    /// Pasa todo menos lo que esté en la lista negra.
+    /// Everything passes except what is in the denylist.
     Denylist,
 }
 
 impl ShellPolicy {
-    /// Convierte el texto de configuración en modo de política.
+    /// Turns the configuration text into a policy mode.
     ///
-    /// Acepta los nombres canónicos ("unrestricted", "allowlist", "denylist") y los
-    /// alias que usa el resto del daemon ("off", "on", "warn").
+    /// It accepts the canonical names ("unrestricted", "allowlist", "denylist")
+    /// and the aliases the rest of the daemon uses ("off", "on", "warn").
     pub fn parse(value: &str) -> Result<Self, ShellPolicyError> {
         match value.trim().to_ascii_lowercase().as_str() {
             "unrestricted" | "off" | "false" => Ok(Self::Unrestricted),
@@ -59,7 +62,8 @@ impl ShellPolicy {
         }
     }
 
-    /// Nombre canónico del modo, para escribirlo en configuración o en un informe.
+    /// Canonical name of the mode, to write it in the configuration or in a
+    /// report.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Unrestricted => "unrestricted",
@@ -69,22 +73,22 @@ impl ShellPolicy {
     }
 }
 
-/// Por qué se rechaza un comando.
+/// Why a command is rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShellPolicyError {
-    /// El comando estaba vacío o era solo espacios.
+    /// The command was empty or only spaces.
     EmptyCommand,
-    /// El nombre de la política no es ninguno de los conocidos.
+    /// The name of the policy is none of the known ones.
     UnknownPolicy(String),
-    /// El comando encadena, redirige, agrupa o sustituye: sintaxis no permitida.
+    /// The command chains, redirects, groups or substitutes: syntax not allowed.
     RestrictedSyntax,
-    /// El comando no está en la lista blanca.
+    /// The command is not in the allowlist.
     NotAllowed(String),
-    /// El comando está en la lista negra.
+    /// The command is in the denylist.
     Blocked(String),
-    /// El comando se construye con una variable, así que no se puede saber cuál es.
+    /// The command is built with a variable, so it cannot be known which one.
     DynamicExpansion,
-    /// Hay demasiados envoltorios anidados.
+    /// There are too many nested wrappers.
     WrapperNesting,
 }
 
@@ -110,22 +114,24 @@ impl std::fmt::Display for ShellPolicyError {
 
 impl std::error::Error for ShellPolicyError {}
 
-/// Una palabra del comando ya tokenizada.
+/// A word of the command, already tokenized.
 #[derive(Debug, Clone)]
 struct Word {
-    /// El texto de la palabra, sin comillas y sin escapes resueltos.
+    /// The text of the word, without the quotes and without the escapes
+    /// resolved.
     text: String,
-    /// Si contiene un signo de dólar que la shell expande.
+    /// Whether it carries a dollar sign that the shell expands.
     expandable: bool,
-    /// Si tiene forma de asignación de entorno ("NOMBRE=valor").
+    /// Whether it has the shape of an environment assignment ("NAME=value").
     assignment: bool,
 }
 
-/// Divide una línea de shell en palabras, entendiendo comillas y escapes.
+/// Splits a shell line into words, understanding quotes and escapes.
 ///
-/// No es un parser de shell completo: no resuelve expansiones, ni tuberías, ni
-/// sustituciones. Solo deja cada palabra con su texto y dos marcas (si se expande y
-/// si es asignación), que es lo que necesita la comprobación de política.
+/// It is not a full shell parser: it does not resolve expansions, nor pipes, nor
+/// substitutions. It only leaves each word with its text and two marks (whether
+/// it expands and whether it is an assignment), which is what the policy check
+/// needs.
 fn tokenize(command: &str) -> Vec<Word> {
     let chars: Vec<char> = command.chars().collect();
     let mut words: Vec<Word> = Vec::new();
@@ -219,7 +225,7 @@ fn tokenize(command: &str) -> Vec<Word> {
     words
 }
 
-/// Un identificador de shell: letra o "_" al principio, y después letras, dígitos o "_".
+/// A shell identifier: a letter or "_" first, and then letters, digits or "_".
 fn is_shell_identifier(name: &str) -> bool {
     let mut chars = name.chars();
     let Some(first) = chars.next() else {
@@ -229,17 +235,17 @@ fn is_shell_identifier(name: &str) -> bool {
         && chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
 }
 
-/// Nombre base de un comando: lo que va detrás de la última barra.
+/// Base name of a command: what comes after the last slash.
 fn command_basename(word: &str) -> &str {
     word.rsplit(['/', '\\']).next().unwrap_or(word)
 }
 
-/// Detecta sintaxis de shell que encadena o redirige.
+/// Detects shell syntax that chains or redirects.
 ///
-/// Se consideran peligrosos ";", "|", "&", "<", ">", "(", ")", el acento grave, la
-/// sustitución "$(...)", la expansión con llaves y el salto de línea. Dentro de
-/// comillas simples no hay nada peligroso; dentro de comillas dobles solo cuentan
-/// el acento grave y las sustituciones con signo de dólar.
+/// The dangerous ones are considered ";", "|", "&", "<", ">", "(", ")", the
+/// backtick, the "$(...)" substitution, the brace expansion and the line break.
+/// Inside single quotes there is nothing dangerous; inside double quotes only
+/// the backtick and the substitutions with a dollar sign count.
 pub fn has_restricted_shell_syntax(command: &str) -> bool {
     let chars: Vec<char> = command.chars().collect();
     let mut quote: Option<char> = None;
@@ -270,7 +276,7 @@ pub fn has_restricted_shell_syntax(command: &str) -> bool {
             Some('"') => {
                 if ch == '"' {
                     quote = None;
-                } else if ch == ACCENTO_GRAVE
+                } else if ch == BACKTICK
                     || (ch == '$' && matches!(chars.get(index + 1), Some('(' | '{')))
                 {
                     return true;
@@ -279,7 +285,7 @@ pub fn has_restricted_shell_syntax(command: &str) -> bool {
             None => match ch {
                 '\'' | '"' => quote = Some(ch),
                 ';' | '|' | '&' | '<' | '>' | '(' | ')' => return true,
-                ACCENTO_GRAVE => return true,
+                BACKTICK => return true,
                 '$' if matches!(chars.get(index + 1), Some('(' | '{' | '\'')) => return true,
                 _ => {}
             },
@@ -291,18 +297,18 @@ pub fn has_restricted_shell_syntax(command: &str) -> bool {
     false
 }
 
-/// Quita de la cabeza de la lista las asignaciones de entorno ("FOO=1").
+/// Drops the environment assignments ("FOO=1") from the head of the list.
 fn skip_assignments(words: &mut Vec<Word>) {
     while words.first().is_some_and(|word| word.assignment) {
         words.remove(0);
     }
 }
 
-/// Consume las opciones de "env" y deja las palabras del comando real.
+/// Consumes the options of "env" and leaves the words of the real command.
 ///
-/// "env" acepta opciones con valor ("-u NAME", "-C DIR", "--unset=NAME", "-S CADENA")
-/// y sin valor ("-i"). "--split-string" divide su valor en palabras, que se anteponen
-/// a las que ya quedaban.
+/// "env" accepts options with a value ("-u NAME", "-C DIR", "--unset=NAME",
+/// "-S STRING") and without one ("-i"). "--split-string" splits its value into
+/// words, which are put in front of the ones that were left.
 fn consume_env_options(words: &mut Vec<Word>) {
     while let Some(front) = words.first() {
         let arg = front.text.as_str();
@@ -369,7 +375,7 @@ fn consume_env_options(words: &mut Vec<Word>) {
     }
 }
 
-/// Consume las opciones de "command" ("-p", "-v", "-V").
+/// Consumes the options of "command" ("-p", "-v", "-V").
 fn consume_command_options(words: &mut Vec<Word>) {
     while let Some(front) = words.first() {
         let arg = front.text.as_str();
@@ -385,7 +391,7 @@ fn consume_command_options(words: &mut Vec<Word>) {
     }
 }
 
-/// Consume las opciones de "exec" ("-a ARG0", "-c", "-l").
+/// Consumes the options of "exec" ("-a ARG0", "-c", "-l").
 fn consume_exec_options(words: &mut Vec<Word>) {
     while let Some(front) = words.first() {
         let arg = front.text.as_str();
@@ -408,10 +414,10 @@ fn consume_exec_options(words: &mut Vec<Word>) {
     }
 }
 
-/// Desenvuelve "env", "command" y "exec" hasta dejar el comando real.
+/// Unwraps "env", "command" and "exec" until the real command is left.
 ///
-/// Devuelve las palabras del comando real. Si el comando se construye con una
-/// variable, la comprobación de expansión la hace quien llama.
+/// It returns the words of the real command. If the command is built with a
+/// variable, the expansion check is done by the caller.
 fn unwrap_command(words: Vec<Word>) -> Result<Vec<Word>, ShellPolicyError> {
     let mut words = words;
     for _ in 0..MAX_WRAPPER_DEPTH {
@@ -439,12 +445,13 @@ fn unwrap_command(words: Vec<Word>) -> Result<Vec<Word>, ShellPolicyError> {
     Err(ShellPolicyError::WrapperNesting)
 }
 
-/// Valida un comando contra la política y devuelve el nombre base del comando real.
+/// Validates a command against the policy and returns the base name of the real
+/// command.
 ///
-/// En modo "Unrestricted" solo se devuelve el nombre base. En modo "Allowlist" el
-/// comando tiene que estar en la lista blanca. En modo "Denylist" el comando no puede
-/// estar en la lista negra, y la sintaxis de encadenado está prohibida en los dos
-/// modos cerrados.
+/// In "Unrestricted" mode only the base name is returned. In "Allowlist" mode
+/// the command has to be in the allowlist. In "Denylist" mode the command cannot
+/// be in the denylist, and the chaining syntax is forbidden in both closed
+/// modes.
 pub fn validate_shell_command(
     command: &str,
     policy: ShellPolicy,
@@ -524,10 +531,10 @@ mod tests {
     }
 
     #[test]
-    fn la_lista_negra_no_se_evade_con_envoltorios() {
+    fn the_denylist_is_not_evaded_with_wrappers() {
         let allowlist = HashSet::new();
         let denylist = deny(&["rm", "sudo"]);
-        let casos = [
+        let cases = [
             "rm -rf /",
             "/bin/rm -rf /",
             "./rm file.txt",
@@ -546,21 +553,20 @@ mod tests {
             "exec -a decoy /usr/bin/sudo",
             "FOO=1 command -p env -i \\rm -rf",
         ];
-        for caso in casos {
-            let resultado =
-                validate_shell_command(caso, ShellPolicy::Denylist, &allowlist, &denylist);
+        for case in cases {
+            let result = validate_shell_command(case, ShellPolicy::Denylist, &allowlist, &denylist);
             assert!(
-                resultado.is_err(),
-                "'{caso}' deberia estar bloqueado y devolvio {resultado:?}"
+                result.is_err(),
+                "'{case}' should be blocked and returned {result:?}"
             );
         }
     }
 
     #[test]
-    fn la_lista_negra_deja_pasar_los_comandos_normales() {
+    fn the_denylist_lets_the_normal_commands_through() {
         let allowlist = HashSet::new();
         let denylist = deny(&["rm", "sudo"]);
-        for caso in [
+        for case in [
             "echo ok",
             "FOO=1 echo ok",
             "env echo ok",
@@ -568,14 +574,13 @@ mod tests {
             "echo $HOME",
             "ls -la /tmp",
         ] {
-            let resultado =
-                validate_shell_command(caso, ShellPolicy::Denylist, &allowlist, &denylist);
-            assert!(resultado.is_ok(), "'{caso}' deberia pasar: {resultado:?}");
+            let result = validate_shell_command(case, ShellPolicy::Denylist, &allowlist, &denylist);
+            assert!(result.is_ok(), "'{case}' should pass: {result:?}");
         }
     }
 
     #[test]
-    fn la_lista_blanca_rechaza_el_encadenado_y_la_sustitucion() {
+    fn the_allowlist_rejects_chaining_and_substitution() {
         let allowlist = allow(&["echo"]);
         let denylist = HashSet::new();
         assert!(
@@ -583,26 +588,26 @@ mod tests {
                 .is_ok()
         );
         let grave = 96u8 as char;
-        let con_accento_grave = format!("echo {grave}uname{grave}");
-        let con_expansion = ["echo \"$", "{HOME}\""].concat();
-        let con_escapes = "echo $'\\x72\\x6d'";
-        for caso in [
+        let with_backtick = format!("echo {grave}uname{grave}");
+        let with_expansion = ["echo \"$", "{HOME}\""].concat();
+        let with_escapes = "echo $'\\x72\\x6d'";
+        for case in [
             "echo ok; uname -a",
             "echo ok | tee /tmp/x",
             "echo ok && uname -a",
             "echo $(uname)",
-            con_accento_grave.as_str(),
-            con_expansion.as_str(),
-            con_escapes,
+            with_backtick.as_str(),
+            with_expansion.as_str(),
+            with_escapes,
             "echo ok > /tmp/x",
         ] {
             assert!(
-                validate_shell_command(caso, ShellPolicy::Allowlist, &allowlist, &denylist)
+                validate_shell_command(case, ShellPolicy::Allowlist, &allowlist, &denylist)
                     .is_err(),
-                "'{caso}' deberia rechazarse"
+                "'{case}' should be rejected"
             );
         }
-        // Lo que va entre comillas simples es texto, no sintaxis.
+        // What goes between single quotes is text, not syntax.
         assert!(validate_shell_command(
             "echo 'a;b'",
             ShellPolicy::Allowlist,
@@ -610,9 +615,9 @@ mod tests {
             &denylist
         )
         .is_ok());
-        let con_llaves = ["echo '", "{HOME}'"].concat();
+        let with_braces = ["echo '", "{HOME}'"].concat();
         assert!(validate_shell_command(
-            con_llaves.as_str(),
+            with_braces.as_str(),
             ShellPolicy::Allowlist,
             &allowlist,
             &denylist
@@ -621,14 +626,15 @@ mod tests {
     }
 
     #[test]
-    fn la_lista_blanca_tambien_rechaza_lo_que_no_esta() {
+    fn the_allowlist_also_rejects_what_is_not_in_it() {
         let allowlist = allow(&["echo"]);
         let denylist = HashSet::new();
         assert!(
             validate_shell_command("rm -rf /", ShellPolicy::Allowlist, &allowlist, &denylist)
                 .is_err()
         );
-        // "env" no puede servir de trampolín para colar un comando fuera de la lista.
+        // "env" cannot be used as a trampoline to sneak a command out of the
+        // list.
         assert!(validate_shell_command(
             "env rm -rf /",
             ShellPolicy::Allowlist,
@@ -639,7 +645,7 @@ mod tests {
     }
 
     #[test]
-    fn un_comando_ariable_en_posicion_de_comando_no_se_puede_comprobar() {
+    fn a_variable_command_cannot_be_checked() {
         let allowlist = HashSet::new();
         let denylist = deny(&["rm"]);
         assert_eq!(
@@ -649,7 +655,7 @@ mod tests {
     }
 
     #[test]
-    fn el_modo_sin_restricciones_devuelve_el_nombre_base() {
+    fn the_unrestricted_mode_returns_the_base_name() {
         let allowlist = HashSet::new();
         let denylist = HashSet::new();
         assert_eq!(
@@ -665,7 +671,7 @@ mod tests {
     }
 
     #[test]
-    fn la_politica_se_parsea_con_sus_alias() {
+    fn the_policy_is_parsed_with_its_aliases() {
         assert_eq!(
             ShellPolicy::parse("denylist").unwrap(),
             ShellPolicy::Denylist
@@ -680,13 +686,13 @@ mod tests {
             ShellPolicy::Unrestricted
         );
         assert!(matches!(
-            ShellPolicy::parse("inventada"),
+            ShellPolicy::parse("invented"),
             Err(ShellPolicyError::UnknownPolicy(_))
         ));
     }
 
     #[test]
-    fn un_comando_vacio_se_rechaza() {
+    fn an_empty_command_is_rejected() {
         let allowlist = HashSet::new();
         let denylist = HashSet::new();
         assert_eq!(
