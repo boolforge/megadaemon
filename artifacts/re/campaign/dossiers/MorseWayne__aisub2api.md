@@ -46,6 +46,7 @@ Ganancia: un unico pipeline de gateway que habla el idioma de cada cliente (Clau
 - `crates/aisub2api-server/src/downstream.rs` (`anthropic, chat_completions, responses) -> `rust-core/src/compaction_epoch.rs`
 - `crates/aisub2api-server/src/app.rs` (`record_tool_result, add_event, finalize) -> `rust-core/src/provider_retry.rs`
 - `crates/aisub2api-providers/src/chatgpt/responses.rs` -> `rust-core/src/quota_guard.rs`
+- `crates/aisub2api-providers/src/http.rs` (`should_retry_result, should_retry_status, is_non_retryable_rate_limit_headers, is_non_retryable_rate_limit_error_body`) -> `rust-core/src/politica_reintento.rs` (YA TRASPLANTADO: 11 tests, crate aislado validado; destino anunciado task_scheduler.rs)
 
 ## Riesgos
 
