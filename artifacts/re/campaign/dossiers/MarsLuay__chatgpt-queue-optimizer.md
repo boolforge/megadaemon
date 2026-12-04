@@ -118,7 +118,7 @@ y un instalador propio.
 **Puerto directo:**
 
 - `rust/queue_schema.rs` (`ABI, DurableField, DURABLE_FIELDS`) -> `rust-core/src/task_scheduler.rs`
-- `rust/background_controller.rs` (`confirmacion de respuesta y politica de checkpoint`) -> `rust-core/src/task_scheduler.rs`
+- `rust/background_controller.rs` (`Checkpoint`, `cpo_background_checkpoint`) -> `rust-core/src/task_scheduler.rs`
 - `rust/background_schedule.rs` (`cpo_background_schedule_guard`) -> `rust-core/src/task_scheduler.rs`
 - `rust/optimizer_core.rs` (`MIN_RECENT, DEFAULT_WINDOW, DEFAULT_BATCH`) -> `rust-core/src/llm_gateway.rs`
 

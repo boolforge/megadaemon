@@ -115,7 +115,7 @@ presupuesto y de identidad, en tu propia infraestructura.
 - `crates/kaeso-core/src/provider.rs` (`RerankEgress, ImagesEgress, NativeDialect, ModelRoute`) -> `rust-core/src/capability.rs`
 - `crates/kaeso-testkit/src/mock_provider.rs` (`MockProvider, Gate, Received`) -> `rust-core/src/delegate.rs`
 - `crates/kaeso-server/src/platform/usage_cost.rs` (`ProjectUsageCost, update_project`) -> `rust-core/src/delegate.rs`
-- `fuzz/fuzz_targets/decode_openrouter_videos.rs` (`fuzz_target!, DialectId::OpenRouterVideos`) -> `rust-core/src/apk_inventory.rs`
+- `fuzz/fuzz_targets/decode_openrouter_videos.rs` (`fuzz_target`, `DialectId::OpenRouterVideos`) -> `rust-core/src/apk_inventory.rs`
 
 ## Riesgos
 
