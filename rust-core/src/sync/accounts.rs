@@ -6,24 +6,37 @@
 //! its identifier (user, phone, id of the Google account, email) and the
 //! owner selects by provider and then by account".  There can be SEVERAL
 //! accounts of every service and the store of the conversations was keyed by
-//! `service::id` alone: the conversations of two accounts of the same
+//! \`service::id\` alone: the conversations of two accounts of the same
 //! service were mixed and there was no way to tell them apart.
 //!
 //! WHAT IS STORED
 //! --------------
-//! * the KIND of the identifier (`user`, `phone`, `google_id`, `email`);
+//! * the KIND of the identifier (\`user\`, \`phone\`, \`google_id\`, \`email\`);
 //! * the HASH of the identifier (the first 16 hex chars of its sha256): the
 //!   raw value is never written to the disk and it is forgotten as soon as
 //!   the hash is computed;
 //! * a MASKED label, so the owner can tell two accounts apart without the
 //!   identifier having to be readable;
-//! * where it was read from and when it was seen for the last time.
+//! * where it was read from and when it was seen for the last time;
+//! * WHAT THE DAEMON CAN DO WITH IT TODAY (\`availability\`) and WHAT IS
+//!   MISSING for it to be usable (\`missing\`).
+//!
+//! THE AVAILABILITY (MEASURED 2026-12-04, the phone)
+//! --------------------------------------------------
+//! An account that exists is not an account that the daemon can use.  The
+//! inventory of the device found accounts of three different states:
+//!
+//! | state | what it means | an example of this phone |
+//! |---|---|---|
+//! | \`token\` | a live credential: the daemon can call the service | the credential of Drive (\`jfcarrb@gmail.com\`) and the token of GitHub |
+//! | \`session\` | a session of the app (a cookie, a session key): the daemon can read the store of the app | the session of DeepSeek (\`app_user_info.token\`) |
+//! | \`nothing\` | the identifier was read but there is NO usable credential | the account of WhatsApp (the identifier is a placeholder) |
 //!
 //! THE ACCOUNT OF A CONVERSATION
 //! -----------------------------
-//! Every document of the store carries its `account` (the `id`, the `kind`
-//! and the `label`), so the key of the store is
-//! `service::account::conversation_id`: a conversation of one account is
+//! Every document of the store carries its \`account\` (the \`id\`, the \`kind\`
+//! and the \`label\`), so the key of the store is
+//! \`service::account::conversation_id\`: a conversation of one account is
 //! never merged with a conversation of another one.
 //!
 //! The merge NEVER loses the account: when the incoming document has none,
@@ -73,13 +86,108 @@ impl Kind {
         }
     }
 
-    /// The kind of a name (`None` when the name is unknown).
+    /// The kind of a name (\`None\` when the name is unknown).
     pub fn parse(s: &str) -> Option<Kind> {
         match s.trim() {
             "user" => Some(Kind::User),
             "phone" => Some(Kind::Phone),
             "google_id" => Some(Kind::GoogleId),
             "email" => Some(Kind::Email),
+            _ => None,
+        }
+    }
+}
+
+/// WHAT THE DAEMON CAN DO WITH AN ACCOUNT TODAY.
+///
+/// MEASURED (2026-12-04, the phone): an account that EXISTS is not an
+/// account that the daemon can USE.  The inventory of the device found
+/// accounts of the three states below and the store keeps the truth.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Availability {
+    /// NOTHING: the daemon cannot use this account.
+    Nothing,
+    /// A SESSION of the app (a cookie, a session key): the daemon can read
+    /// the store of the app and its conversations.
+    Session,
+    /// A LIVE CREDENTIAL: the daemon can call the service right now.
+    Token,
+}
+
+impl Availability {
+    /// Every state, from the best to the worst.
+    pub const ALL: [Availability; 3] = [
+        Availability::Token,
+        Availability::Session,
+        Availability::Nothing,
+    ];
+
+    /// The name of the state (the one of the store and of the tools).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Availability::Token => "token",
+            Availability::Session => "session",
+            Availability::Nothing => "nothing",
+        }
+    }
+
+    /// The state of a name (\`None\` when the name is unknown).
+    pub fn parse(s: &str) -> Option<Availability> {
+        match s.trim() {
+            "token" => Some(Availability::Token),
+            "session" => Some(Availability::Session),
+            "nothing" => Some(Availability::Nothing),
+            _ => None,
+        }
+    }
+}
+
+/// WHAT IS MISSING for the daemon to use an account.
+///
+/// The order is the order of the work of the owner: the consent comes
+/// before the login and the login before the token.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Missing {
+    /// NOTHING IS MISSING: the account is usable.
+    Nothing,
+    /// The owner has to ACCEPT THE CONSENT SCREEN of the service.  Nobody
+    /// can cross it for him: the daemon never types a password.
+    Consent,
+    /// The owner has to LOG IN.  The driver opens the app and STOPS: it
+    /// never types a password and never types a 2FA code.
+    Login,
+    /// A TOKEN has to be obtained (the harvest found nothing usable).
+    Token,
+}
+
+impl Missing {
+    /// Every kind of what is missing, in the order of the work.
+    pub const ALL: [Missing; 4] = [
+        Missing::Nothing,
+        Missing::Consent,
+        Missing::Login,
+        Missing::Token,
+    ];
+
+    /// The name of what is missing (the one of the store and of the tools).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Missing::Nothing => "nothing",
+            Missing::Consent => "consent",
+            Missing::Login => "login",
+            Missing::Token => "token",
+        }
+    }
+
+    /// The kind of what is missing (\`None\` when the name is unknown).
+    pub fn parse(s: &str) -> Option<Missing> {
+        match s.trim() {
+            "nothing" => Some(Missing::Nothing),
+            "consent" => Some(Missing::Consent),
+            "login" => Some(Missing::Login),
+            "token" => Some(Missing::Token),
             _ => None,
         }
     }
@@ -115,7 +223,7 @@ pub fn mask(kind: Kind, raw: &str) -> String {
     }
 }
 
-/// `jc***@***.com`: the first two chars of the name and the extension of
+/// \`jc***@***.com\`: the first two chars of the name and the extension of
 /// the domain, nothing else.
 fn mask_email(value: &str) -> String {
     let Some((local, domain)) = value.rsplit_once('@') else {
@@ -130,25 +238,21 @@ fn mask_email(value: &str) -> String {
     }
 }
 
-/// `+34***1122`: the first two digits and the last four.
+/// \`+34***1122\`: the first two digits and the last four.
 fn mask_phone(value: &str) -> String {
     let trimmed = value.trim();
     let plus = trimmed.starts_with('+');
     let digits: String = trimmed.chars().filter(|c| c.is_ascii_digit()).collect();
     if digits.len() < 7 {
         let stars = "*".repeat(digits.len().max(1));
-        return if plus {
-            format!("+{}", stars)
-        } else {
-            stars
-        };
+        return if plus { format!("+{}", stars) } else { stars };
     }
     let head: String = digits.chars().take(2).collect();
     let tail: String = digits.chars().skip(digits.len() - 4).collect();
     format!("{}{}***{}", if plus { "+" } else { "" }, head, tail)
 }
 
-/// `2391***8278`: the first four characters and the last four.
+/// \`2391***8278\`: the first four characters and the last four.
 fn mask_opaque(value: &str) -> String {
     let chars: Vec<char> = value.chars().collect();
     if chars.len() <= 8 {
@@ -159,7 +263,7 @@ fn mask_opaque(value: &str) -> String {
     format!("{}***{}", head, tail)
 }
 
-/// The id of an account: `service::kind::hash`.
+/// The id of an account: \`service::kind::hash\`.
 pub fn id_of(service: &str, kind: Kind, hash: &str) -> String {
     format!("{}::{}::{}", service, kind.as_str(), hash)
 }
@@ -179,12 +283,21 @@ pub struct Account {
     pub source: String,
     /// When the account was seen for the last time (epoch).
     pub last_seen: i64,
+    /// What the daemon can do with this account today.
+    pub availability: Availability,
+    /// What is missing for the daemon to use it.
+    pub missing: Missing,
 }
 
 impl Account {
-    /// The id of the account (`service::kind::hash`).
+    /// The id of the account (\`service::kind::hash\`).
     pub fn id(&self) -> String {
         id_of(&self.service, self.kind, &self.hash)
+    }
+
+    /// \`true\` when the daemon can use the account right now.
+    pub fn is_usable(&self) -> bool {
+        self.availability != Availability::Nothing
     }
 
     /// The account as the JSON of the tools.
@@ -197,14 +310,91 @@ impl Account {
             "label": self.label,
             "source": self.source,
             "last_seen": self.last_seen,
+            "availability": self.availability.as_str(),
+            "missing": self.missing.as_str(),
+            "usable": self.is_usable(),
         })
     }
+}
+
+/// One account that is going to be registered (with its state).
+///
+/// MEASURED (2026-12-04): the inventory of the device finds FORTY
+/// accounts and the hub reads it on every cycle: the store has to be
+/// written ONCE, not once per account.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    /// The service of the account.
+    pub service: String,
+    /// The kind of the identifier.
+    pub kind: Kind,
+    /// The identifier, exactly as it was read.
+    pub identifier: String,
+    /// Where it was read from.
+    pub source: String,
+    /// What the daemon can do with it today.
+    pub availability: Availability,
+    /// What is missing for it to be usable.
+    pub missing: Missing,
+}
+
+/// Records SEVERAL accounts and writes the store ONCE.
+///
+/// It is the same rule of [register_full] (the identifier is hashed and
+/// forgotten) but the store is read and written one time, not one time per
+/// account.
+pub fn register_all(entries: &[Entry]) -> Vec<Ref> {
+    let mut store = load();
+    let mut refs: Vec<Ref> = vec![];
+    for e in entries {
+        let raw = e.identifier.trim();
+        let (hash, label) = if raw.is_empty() {
+            (hash16(UNREAD), UNREAD_LABEL.to_string())
+        } else {
+            (hash16(raw), mask(e.kind, raw))
+        };
+        let id = id_of(&e.service, e.kind, &hash);
+        let account = Account {
+            service: e.service.clone(),
+            kind: e.kind,
+            hash: hash.clone(),
+            label: label.clone(),
+            source: e.source.clone(),
+            last_seen: now_epoch(),
+            availability: e.availability,
+            missing: e.missing,
+        };
+        let mut saved = store.get(&id).cloned().unwrap_or(account);
+        saved.last_seen = now_epoch();
+        if saved.source.trim().is_empty() {
+            saved.source = e.source.clone();
+        }
+        // The state is refreshed ONLY when the new one is better: a session
+        // found today does not erase the token of yesterday.
+        if e.availability > saved.availability {
+            saved.availability = e.availability;
+        }
+        if e.missing != Missing::Nothing {
+            saved.missing = e.missing;
+        }
+        if saved.availability != Availability::Nothing {
+            saved.missing = Missing::Nothing;
+        }
+        store.insert(id.clone(), saved);
+        refs.push(Ref {
+            id,
+            kind: e.kind.as_str().to_string(),
+            label,
+        });
+    }
+    let _ = save(&store);
+    refs
 }
 
 /// The account of a conversation: what every document carries.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Ref {
-    /// The id of the account (`service::kind::hash`).
+    /// The id of the account (\`service::kind::hash\`).
     pub id: String,
     /// The kind of the identifier.
     pub kind: String,
@@ -213,7 +403,7 @@ pub struct Ref {
 }
 
 impl Ref {
-    /// `true` when the document carries no account.
+    /// \`true\` when the document carries no account.
     pub fn is_empty(&self) -> bool {
         self.id.trim().is_empty()
     }
@@ -344,14 +534,26 @@ fn account_from_json(v: &Value) -> Option<Account> {
     if service.is_empty() {
         return None;
     }
-    let kind = Kind::parse(v.get("kind").and_then(|x| x.as_str()).unwrap_or(""))
-        .unwrap_or(Kind::User);
+    let kind =
+        Kind::parse(v.get("kind").and_then(|x| x.as_str()).unwrap_or("")).unwrap_or(Kind::User);
     let hash = v
         .get("hash")
         .and_then(|x| x.as_str())
         .unwrap_or("")
         .trim()
         .to_string();
+    // The state of an account that was stored before the availability
+    // existed is UNKNOWN: it is recorded as "nothing usable" and the
+    // inventory of the device sets the truth the next time it runs.
+    let availability =
+        Availability::parse(v.get("availability").and_then(|x| x.as_str()).unwrap_or(""))
+            .unwrap_or(Availability::Nothing);
+    let missing = Missing::parse(v.get("missing").and_then(|x| x.as_str()).unwrap_or(""))
+        .unwrap_or(if availability == Availability::Nothing {
+            Missing::Token
+        } else {
+            Missing::Nothing
+        });
     Some(Account {
         service,
         kind,
@@ -369,6 +571,8 @@ fn account_from_json(v: &Value) -> Option<Account> {
             .trim()
             .to_string(),
         last_seen: v.get("last_seen").and_then(|x| x.as_i64()).unwrap_or(0),
+        availability,
+        missing,
     })
 }
 
@@ -378,9 +582,32 @@ fn account_from_json(v: &Value) -> Option<Account> {
 /// hash, the masked label, the source and the date.  When the identifier
 /// could not be read the account is recorded as "not read" (see [unread]).
 pub fn register(service: &str, kind: Kind, raw: &str, source: &str) -> Ref {
+    register_full(
+        service,
+        kind,
+        raw,
+        source,
+        Availability::Session,
+        Missing::Nothing,
+    )
+}
+
+/// Records an account of a service WITH its state.
+///
+/// MEASURED (2026-12-04, the phone): the account of an app is often NOT
+/// usable (there is no credential for it), so the state travels with the
+/// account: what the daemon can do with it today and what is missing.
+pub fn register_full(
+    service: &str,
+    kind: Kind,
+    raw: &str,
+    source: &str,
+    availability: Availability,
+    missing: Missing,
+) -> Ref {
     let raw = raw.trim();
     if raw.is_empty() {
-        return unread(service, kind, source);
+        return unread_full(service, kind, source, availability, missing);
     }
     let hash = hash16(raw);
     let label = mask(kind, raw);
@@ -391,6 +618,8 @@ pub fn register(service: &str, kind: Kind, raw: &str, source: &str) -> Ref {
         label: label.clone(),
         source: source.to_string(),
         last_seen: now_epoch(),
+        availability,
+        missing,
     };
     let id = account.id();
     let mut store = load();
@@ -398,6 +627,18 @@ pub fn register(service: &str, kind: Kind, raw: &str, source: &str) -> Ref {
     saved.last_seen = now_epoch();
     if saved.source.trim().is_empty() {
         saved.source = source.to_string();
+    }
+    // The state is refreshed ONLY when the new one is better: a session
+    // found today does not erase the token of yesterday.
+    if availability > saved.availability {
+        saved.availability = availability;
+    }
+    if missing != Missing::Nothing {
+        saved.missing = missing;
+    }
+    // An account that IS usable has nothing missing.
+    if saved.availability != Availability::Nothing {
+        saved.missing = Missing::Nothing;
     }
     store.insert(id.clone(), saved);
     let _ = save(&store);
@@ -413,6 +654,18 @@ pub fn register(service: &str, kind: Kind, raw: &str, source: &str) -> Ref {
 /// The entry says so: the hash is the one of the word [UNREAD] and the
 /// label says that the identifier was not read.  Nothing is invented.
 pub fn unread(service: &str, kind: Kind, source: &str) -> Ref {
+    unread_full(service, kind, source, Availability::Nothing, Missing::Login)
+}
+
+/// The account of a service whose identifier could NOT be read, with its
+/// state.
+pub fn unread_full(
+    service: &str,
+    kind: Kind,
+    source: &str,
+    availability: Availability,
+    missing: Missing,
+) -> Ref {
     let account = Account {
         service: service.to_string(),
         kind,
@@ -420,6 +673,8 @@ pub fn unread(service: &str, kind: Kind, source: &str) -> Ref {
         label: UNREAD_LABEL.to_string(),
         source: source.to_string(),
         last_seen: now_epoch(),
+        availability,
+        missing,
     };
     let id = account.id();
     let mut store = load();
@@ -452,8 +707,18 @@ pub fn list(service: Option<&str>) -> Value {
         let sa = a["service"].as_str().unwrap_or("");
         let sb = b["service"].as_str().unwrap_or("");
         sa.cmp(sb)
-            .then_with(|| a["label"].as_str().unwrap_or("").cmp(b["label"].as_str().unwrap_or("")))
-            .then_with(|| a["id"].as_str().unwrap_or("").cmp(b["id"].as_str().unwrap_or("")))
+            .then_with(|| {
+                a["label"]
+                    .as_str()
+                    .unwrap_or("")
+                    .cmp(b["label"].as_str().unwrap_or(""))
+            })
+            .then_with(|| {
+                a["id"]
+                    .as_str()
+                    .unwrap_or("")
+                    .cmp(b["id"].as_str().unwrap_or(""))
+            })
     });
     json!({
         "ok": true,
@@ -495,6 +760,29 @@ mod tests {
         assert_eq!(Kind::parse(" google_id "), Some(Kind::GoogleId));
         assert_eq!(Kind::parse("nope"), None);
         assert_eq!(Kind::Phone.as_str(), "phone");
+    }
+
+    #[test]
+    fn the_state_and_the_missing_are_known_names() {
+        assert_eq!(Availability::parse("token"), Some(Availability::Token));
+        assert_eq!(Availability::parse("session"), Some(Availability::Session));
+        assert_eq!(Availability::parse("nothing"), Some(Availability::Nothing));
+        assert_eq!(Availability::parse("nope"), None);
+        assert_eq!(Missing::parse("consent"), Some(Missing::Consent));
+        assert_eq!(Missing::parse("login"), Some(Missing::Login));
+        assert_eq!(Missing::parse("token"), Some(Missing::Token));
+        assert_eq!(Missing::parse("nothing"), Some(Missing::Nothing));
+        assert_eq!(Missing::parse("nope"), None);
+    }
+
+    #[test]
+    fn the_state_is_ordered_from_the_best_to_the_worst() {
+        // A token is better than a session and a session is better than
+        // nothing: the comparison of the store relies on it.
+        assert!(Availability::Token > Availability::Session);
+        assert!(Availability::Session > Availability::Nothing);
+        assert!(Availability::Token > Availability::Nothing);
+        assert!(Availability::ALL[0] == Availability::Token);
     }
 
     #[test]

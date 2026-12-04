@@ -1426,7 +1426,8 @@ pub fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "app": { "type": "string", "enum": ["gemini", "minimax", "grok", "chatgpt", "kimi", "claude", "manus"], "description": "The app to log in." },
-                    "email": { "type": "string", "description": "The account of the owner. Without it the account of <state_dir>/login-account is used." },
+                    "account": { "type": "string", "description": "The account that is used: an email or the fingerprint (16 hex chars) of one of the accounts of <state_dir>/login-account (the list of the accounts of the owner, one email per line). Without it the FIRST one of the list is used. An account that is not in the list is refused." },
+                    "email": { "type": "string", "description": "The same as `account` (the old name of the argument: it still works)." },
                     "package": { "type": "string", "description": "The package of the app, when the recipe does not know it (the app of Manus is NOT INSTALLED on the phone)." },
                     "dry_run": { "type": "boolean", "default": false, "description": "Returns the plan of the recipe without touching the phone." }
                 },
@@ -1473,12 +1474,25 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
 
     match name {
         "system_overview" => system_overview(),
-        "login_app" => crate::login::login_app(
-            &s("app"),
-            &s("email"),
-            &s("package"),
-            b("dry_run"),
-        ),
+        "login_app" => {
+            // The account that is used: `account` (the new name) or
+            // `email` (the old one).  It is always an account of the list
+            // that the owner configured.
+            let cuenta = {
+                let a = s("account");
+                if a.is_empty() {
+                    s("email")
+                } else {
+                    a
+                }
+            };
+            crate::login::login_app(
+                &s("app"),
+                &cuenta,
+                &s("package"),
+                b("dry_run"),
+            )
+        }
         "login_estado" => crate::login::estado(),
         "login_recetas" => crate::login::recetas(),
         "adjuntos" => {

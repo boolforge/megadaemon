@@ -731,7 +731,7 @@ fn refresh_token_of(account: &str) -> Result<(String, String), String> {
 static DRIVE_CACHE: Mutex<Option<(u64, Option<String>)>> = Mutex::new(None);
 
 /// The account that the credential of Drive serves (remembered in the vault).
-fn drive_account() -> Option<String> {
+pub fn drive_account() -> Option<String> {
     let ahora = now_secs();
     if let Ok(c) = DRIVE_CACHE.lock() {
         if let Some((t, cuenta)) = c.as_ref() {
@@ -1478,6 +1478,10 @@ pub fn accounts() -> Value {
             }
         } else {
             pendientes += 1;
+            // The EXACT URL that the owner has to open for this account.
+            if let Some(plan) = planned_url(c) {
+                st["consent"] = plan;
+            }
         }
         estados.push(st);
     }
@@ -1494,6 +1498,71 @@ pub fn accounts() -> Value {
         "total": cuentas.len(),
         "device_flow": device_flow_state(),
         "notes": "the account of a Google token belongs to that token only: every other account needs the consent of the owner",
+    })
+}
+
+/// THE PLAN OF THE CONSENT: the accounts that have a token and the ones
+/// that need the consent, with the EXACT URL that the owner has to open.
+///
+/// It does NOT bind the listener, it does NOT write anything and it does
+/// NOT cross any screen: it only builds the URL of the loopback flow for
+/// every account that needs it.  The state of every URL is remembered, so
+/// the consent that the owner starts later (`consent`) returns THE SAME
+/// URL.
+pub fn consent_plan() -> Value {
+    let (client_id, _secret) = match oauth_client() {
+        Ok(c) => c,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "error": "no_oauth_client",
+                "detail": redact(&e),
+                "accounts": [],
+            })
+        }
+    };
+    let cuentas = all_accounts();
+    let mut items: Vec<Value> = vec![];
+    let mut conectadas = 0usize;
+    let mut pendientes = 0usize;
+    for c in &cuentas {
+        let st = state_of(c);
+        let conectado = st
+            .get("connected")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false);
+        let mut item = json!({
+            "account": c,
+            "connected": conectado,
+            "needs_consent": !conectado,
+            "source": st.get("source").cloned().unwrap_or(Value::Null),
+            "refresh_sha16": st.get("refresh_sha16").cloned().unwrap_or(Value::Null),
+            "scopes": st.get("scopes").cloned().unwrap_or(Value::Null),
+            "reason": st.get("reason").cloned().unwrap_or(Value::Null),
+        });
+        if conectado {
+            conectadas += 1;
+        } else {
+            pendientes += 1;
+            if let Some(plan) = planned_url(c) {
+                item["consent"] = plan;
+            }
+        }
+        items.push(item);
+    }
+    json!({
+        "ok": true,
+        "oauth_client": {
+            "present": true,
+            "client_id_sha16": fingerprint(&client_id),
+            "scope_requested": SCOPE_READONLY,
+        },
+        "accounts": items,
+        "connected": conectadas,
+        "pending_consent": pendientes,
+        "total": cuentas.len(),
+        "flow": "loopback: the daemon binds 127.0.0.1:<port>, the owner opens the URL, Google sends the browser back to the listener and the daemon exchanges the code",
+        "note": "the owner clicks: the daemon NEVER types a password and NEVER crosses the consent screen",
     })
 }
 
@@ -1760,6 +1829,33 @@ struct Pending {
 /// The consent that is waiting (ONE at a time).
 static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
 
+/// The consents that were PLANNED: the account, the state and the port.
+///
+/// MEASURED (2026-12-04): the plan of the owner has to carry the EXACT URL
+/// that he has to open.  The plan remembers the state, so the consent that
+/// the owner starts later returns THE SAME URL (nothing is bound by the
+/// plan and nothing is written on the phone).
+static PLANNED: Mutex<BTreeMap<String, (String, u16)>> = Mutex::new(BTreeMap::new());
+
+/// The URL of the consent of an account (the loopback flow) WITHOUT
+/// binding the listener.
+///
+/// It does NOT cross anything: it only builds the URL of Google for the
+/// account and remembers the state of it.
+pub fn planned_url(account: &str) -> Option<Value> {
+    let port = consent_port().clamp(1024, 65535) as u16;
+    let state = crate::util_fs::nonce();
+    if let Ok(mut p) = PLANNED.lock() {
+        p.insert(account.to_string(), (state.clone(), port));
+    }
+    let url = authorization_url(account, port, &state).ok()?;
+    Some(json!({
+        "url": url,
+        "port": port,
+        "steps": steps_of(account, &url, port),
+    }))
+}
+
 /// The authorization URL of the consent.
 pub fn authorization_url(account: &str, port: u16, state: &str) -> Result<String, String> {
     let (client_id, _secret) = oauth_client()?;
@@ -1825,7 +1921,18 @@ pub fn consent(account: &str, code: Option<&str>) -> Value {
             })
         }
     };
-    let state = crate::util_fs::nonce();
+    // The state of the plan is reused when the port is the planned one:
+    // the URL that the owner opens is EXACTLY the one of the plan.
+    let state = match PLANNED.lock().ok().and_then(|p| p.get(&cuenta).cloned()) {
+        Some((st, planned_port)) if planned_port == port => st,
+        _ => {
+            let st = crate::util_fs::nonce();
+            if let Ok(mut p) = PLANNED.lock() {
+                p.insert(cuenta.clone(), (st.clone(), port));
+            }
+            st
+        }
+    };
     let url = match authorization_url(&cuenta, port, &state) {
         Ok(u) => u,
         Err(e) => {
@@ -2154,6 +2261,11 @@ pub fn tool_definitions() -> Value {
                     "max_messages": { "type": "integer", "default": crate::effective_config::u64_de("gmail.sync_default_limit", 50), "maximum": crate::effective_config::u64_de("gmail.sync_limit_max", 500) }
                 }
             }
+        },
+        {
+            "name": "gmail_consent_plan",
+            "description": "The plan of the consent of Gmail: the list of the accounts that HAVE a token and the list of the ones that NEED the consent of the owner, with the EXACT URL that the owner has to open for each one (the loopback flow) and the steps to click. It binds nothing and it crosses nothing.",
+            "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "gmail_consent",

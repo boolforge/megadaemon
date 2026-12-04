@@ -2485,17 +2485,39 @@ fn handle_client(mut stream: TcpStream) {
             //   GET  /api/login/estado  -> the state (the recipes, the
             //                               account, the installed apps, the
             //                               rules).
-            //   POST /api/login         -> {"app": "...", "email": "...",
+            //   POST /api/login         -> {"app": "...", "account": "...",
             //                               "package": "...", "dry_run": false}
+            //                               ("email" is the old name of
+            //                               "account" and it still works)
             "/api/login" | "/api/login/estado" => {
                 let v = if method == "POST" && path == "/api/login" {
                     let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
-                    crate::login::login_app(
-                        body.get("app").and_then(|v| v.as_str()).unwrap_or(""),
-                        body.get("email").and_then(|v| v.as_str()).unwrap_or(""),
-                        body.get("package").and_then(|v| v.as_str()).unwrap_or(""),
-                        body.get("dry_run").and_then(|v| v.as_bool()).unwrap_or(false),
-                    )
+                    {
+                        // The account that is used: "account" (the new
+                        // name) or "email" (the old one).
+                        let cuenta = {
+                            let a = body
+                                .get("account")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .trim()
+                                .to_string();
+                            if a.is_empty() {
+                                body.get("email")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("")
+                                    .to_string()
+                            } else {
+                                a
+                            }
+                        };
+                        crate::login::login_app(
+                            body.get("app").and_then(|v| v.as_str()).unwrap_or(""),
+                            &cuenta,
+                            body.get("package").and_then(|v| v.as_str()).unwrap_or(""),
+                            body.get("dry_run").and_then(|v| v.as_bool()).unwrap_or(false),
+                        )
+                    }
                 } else {
                     crate::login::estado()
                 };

@@ -17,7 +17,7 @@
 //! the label that the owner sees), so two accounts of the same service never
 //! end up in the same place.
 
-use megadaemon_login::account::Account;
+use megadaemon_login::account::{Account, Accounts};
 use megadaemon_login::driver::{context_for, Driver, Executor, RunState, SystemClock};
 use megadaemon_login::error::Error;
 use megadaemon_login::plan::{preview_step, Command};
@@ -124,20 +124,41 @@ impl Executor for Telefono {
     }
 }
 
-/// The file of the state directory with the account of the owner.
+/// The file of the state directory with the accounts of the owner.
 ///
-/// The owner writes it once (it is an email, not a secret) and every call
-/// without an explicit email uses it.
+/// The owner writes it once (it is a list of emails, not a secret) and every
+/// call without an explicit account uses the first one.
 fn ruta_cuenta() -> std::path::PathBuf {
     std::path::PathBuf::from(crate::cockpit_server::state_dir()).join("login-account")
 }
 
-/// The configured account of the owner.
-fn cuenta_configurada() -> Option<String> {
-    std::fs::read_to_string(ruta_cuenta())
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
+/// THE ACCOUNTS that the owner configured (ONE email per line).
+///
+/// MEASURED (2026-12-04, the boss): the phone has SEVEN Google accounts and
+/// every AI app has its own, so the file of the accounts is a LIST.  The
+/// old format (ONE email, without a newline) is the list of ONE account:
+/// nothing that existed before breaks.
+fn cuentas_configuradas() -> (Accounts, Vec<String>) {
+    let Ok(text) = std::fs::read_to_string(ruta_cuenta()) else {
+        return (Accounts::default(), Vec::new());
+    };
+    Accounts::parse(&text)
+}
+
+/// The accounts that the owner configured, as JSON (masked).
+fn cuentas_en_json(cuentas: &Accounts) -> Vec<Value> {
+    cuentas
+        .all()
+        .iter()
+        .map(|a| {
+            json!({
+                "id": a.email,
+                "kind": "email",
+                "label": a.masked(),
+                "fingerprint": a.fingerprint(),
+            })
+        })
+        .collect()
 }
 
 /// The apps whose package is installed on the phone.
@@ -198,7 +219,7 @@ pub fn recetas() -> Value {
 /// The state of the login automation.
 pub fn estado() -> Value {
     let recipes = builtin_recipes().unwrap_or_default();
-    let cuenta = cuenta_configurada();
+    let (cuentas, rechazadas) = cuentas_configuradas();
     let instaladas = apps_instaladas(&recipes);
     // The state of every recipe, as JSON: the struct of the core does not
     // implement Serialize (the crate has NO dependencies) and it does not
@@ -221,18 +242,21 @@ pub fn estado() -> Value {
         "ok": true,
         "apps": apps,
         "installed": instaladas,
-        "account": cuenta.as_deref().map(|c| json!({
-            "id": c,
+        "accounts": cuentas_en_json(&cuentas),
+        "account": cuentas.default_account().map(|a| json!({
+            "id": a.email,
             "kind": "email",
-            "label": megadaemon_login::safety::mask_account(c),
-            "fingerprint": megadaemon_login::sha16(&c.trim().to_ascii_lowercase()),
+            "label": a.masked(),
+            "fingerprint": a.fingerprint(),
         })),
+        "accounts_rejected": rechazadas,
         "rules": [
             "a password or a 2FA code is NEVER typed: the automation stops and reports it",
             "nothing is sent to any service: the commands of the driver are a closed list",
             "the account is the one that is configured, never a guessed one",
             "every step is logged without secrets (the codes and the tokens are masked)",
-            "the harvest keeps the accounts apart: every session carries its account"
+            "the harvest keeps the accounts apart: every session carries its account",
+            "the accounts are a LIST (one email per line in <state_dir>/login-account): the call names the account that is used and the driver never taps another one"
         ],
         "device": {
             "hierarchy": "MEASURED 2026-12-04: the dump of uiautomator does NOT work on this phone (the ART runtime dies silently in the shell that su opens): the driver falls back to the view hierarchy of the ActivityManager, which has the ids and the bounds of the views but NOT their text.",
@@ -277,13 +301,42 @@ pub fn login_app(app: &str, email: &str, package: &str, dry_run: bool) -> Value 
             "detail": "the package of the app is NOT VERIFIED: pass it in the call (package) or write it in the recipe",
         });
     }
-    // The account of the owner: the one of the call or the configured one.
-    let elegido = if !email.trim().is_empty() {
-        email.trim().to_string()
+    // THE ACCOUNT OF THE OWNER: the one of the call or the first one of
+    // the list of the configured accounts.
+    //
+    // THE RULE (it does not change): the account that is used is one of
+    // the CONFIGURED ones.  When the list is not empty, an account that is
+    // not in it is REFUSED: the driver never taps a row that the owner did
+    // not ask for.
+    let (cuentas, _rechazadas) = cuentas_configuradas();
+    let pedido = email.trim();
+    let elegido = if !pedido.is_empty() {
+        pedido.to_string()
     } else {
-        cuenta_configurada().unwrap_or_default()
+        cuentas
+            .default_account()
+            .map(|a| a.email.clone())
+            .unwrap_or_default()
     };
-    let account = match Account::new(&elegido) {
+    let mut efectiva = elegido.clone();
+    if !cuentas.is_empty() {
+        match cuentas.find(&elegido) {
+            Some(a) => efectiva = a.email.clone(),
+            None => {
+                return json!({
+                    "ok": false,
+                    "error": "unknown_account",
+                    "detail": format!(
+                        "'{}' is not one of the accounts that the owner configured",
+                        elegido
+                    ),
+                    "configured": cuentas_en_json(&cuentas),
+                    "hint": "the accounts are the lines of <state_dir>/login-account (one email per line)",
+                });
+            }
+        }
+    }
+    let account = match Account::new(&efectiva) {
         Ok(a) => Some(a),
         Err(e) => {
             return json!({

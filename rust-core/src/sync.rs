@@ -565,6 +565,18 @@ pub fn status() -> Value {
         total_m += m;
         total_chars += ch;
     }
+    // MEASURED (2026-12-04, the boss): the owner selects by provider and
+    // THEN by account.  A service that has an ACCOUNT but no conversation
+    // yet still has to be a chip of the UI: its accounts are the ones that
+    // the owner has to log in.
+    let cuentas = crate::accounts::load();
+    for cuenta in cuentas.values() {
+        let entry = services
+            .entry(cuenta.service.clone())
+            .or_insert_with(|| json!({ "conversations": 0, "messages": 0, "chars": 0 }));
+        let n = entry["accounts"].as_u64().unwrap_or(0) + 1;
+        entry["accounts"] = json!(n);
+    }
     json!({
         "ok": true,
         "services": Value::Object(services),
@@ -937,7 +949,17 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "list_accounts",
-            "description": "Lists the accounts of the store: one entry per (service, account) with the kind of its identifier (user, phone, google_id, email), a masked label, where it was read from, when it was seen for the last time and how many conversations it has. The identifier itself is never shown: only its hash.",
+            "description": "Lists the accounts of the store: one entry per (service, account) with the kind of its identifier (user, phone, google_id, email), a masked label, where it was read from, when it was seen for the last time, how many conversations it has and what the daemon can do with it today (token, session or nothing). The identifier itself is never shown: only its hash.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "service": { "type": "string", "description": "Only the accounts of this service. Omitted: every service." }
+                }
+            }
+        },
+        {
+            "name": "accounts_prepare",
+            "description": "Prepares EVERY account of EVERY service of the phone: it reads the inventory (the Google accounts of the contacts provider, the account manager of Android, the store of every AI app, the messengers and the credentials of the daemon), it registers every one of them in the store of the accounts (the identifier is never stored: only its sha16 and a masked label) and it tells the owner, in order, what is missing for each one (a consent of the owner, a login or a token) with the EXACT step to click. Nothing is opened, nothing is typed and no consent screen is crossed.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1197,6 +1219,16 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 Some(svc.as_str())
             }))
         }
+        // The plan of the owner: what is missing for every account of
+        // every service and the exact step to click.
+        "accounts_prepare" => {
+            let svc = s("service");
+            Some(crate::device_accounts::prepare(if svc.is_empty() {
+                None
+            } else {
+                Some(svc.as_str())
+            }))
+        }
         "attachments_list" => {
             let id = if s("id").is_empty() { s("conversation") } else { s("id") };
             Some(crate::attachments::lista(&s("service"), &id, &s("message")))
@@ -1226,6 +1258,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         // The lane of Gmail: the mail of EVERY account of the owner (one
         // token per account, in the vault of the instance).
         "gmail_accounts" => Some(crate::gmail::accounts()),
+        // The plan of the consent: the accounts that have a token and the
+        // ones that need the consent, with the exact URL of the loopback.
+        "gmail_consent_plan" => Some(crate::gmail::consent_plan()),
         "gmail_messages" => Some(crate::gmail::messages(
             &s("account"),
             &s("q"),
