@@ -39,5 +39,7 @@ Rust (daemon) + React (UI web embebida). Axum (`topics` mencionan axum). `crates
 **Puerto directo:** `crates/am-base/src/ledger.rs` (`LedgerItem`, `LedgerPatchOp`, `LedgerError::VersionConflict`) -> `rust-core/src/task_sync.rs`.
 **Puerto directo:** `crates/am-base/src/quota.rs` (`quota_key`, `probe_lock`, `CODEX_PANE_POLL`) -> `rust-core/src/quota_guard.rs`.
 
+
+**Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/buzon_hooks.rs`, con 12 tests propios, en el commit `55264aae`. Va en un modulo propio y no en `hooks_bridge.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto. Identidad de los eventos de hook: la llave de deduplicacion usa la marca del EMISOR y no la de llegada (si no, cada reenvio seria un evento nuevo), los eventos que se repiten dentro del mismo turno llevan discriminador propio y, sin identidad reconocible, el evento se acepta siempre.
 ## Riesgos
 - **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

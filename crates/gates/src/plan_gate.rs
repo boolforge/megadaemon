@@ -89,7 +89,10 @@ pub fn cuerpo_respuesta(decision: &Decision) -> String {
     let decision_json = match decision {
         Decision::Aprobar => "{\"behavior\":\"allow\"}".to_owned(),
         Decision::Devolver(motivo) => {
-            format!("{{\"behavior\":\"deny\",\"message\":\"{}\"}}", escapar_json(motivo))
+            format!(
+                "{{\"behavior\":\"deny\",\"message\":\"{}\"}}",
+                escapar_json(motivo)
+            )
         }
         Decision::Terminal => return String::new(),
     };
@@ -142,11 +145,7 @@ pub fn origen_es_local(origen: Option<&str>) -> bool {
     let Some(origen) = origen else {
         return true;
     };
-    const LOCALES: [&str; 3] = [
-        "http://127.0.0.1",
-        "http://localhost",
-        "http://[::1]",
-    ];
+    const LOCALES: [&str; 3] = ["http://127.0.0.1", "http://localhost", "http://[::1]"];
     LOCALES
         .iter()
         .any(|prefijo| origen == *prefijo || origen.starts_with(&format!("{prefijo}:")))
@@ -272,11 +271,7 @@ impl PuertaDePlanes {
     /// Texto del plan de una revision en espera.
     #[must_use]
     pub fn plan(&self, id: &str) -> Option<String> {
-        self.pendientes
-            .lock()
-            .ok()?
-            .get(id)
-            .map(|r| r.plan.clone())
+        self.pendientes.lock().ok()?.get(id).map(|r| r.plan.clone())
     }
 
     /// Decide una revision en espera.
@@ -328,10 +323,7 @@ mod tests {
         let cuerpo = cuerpo_respuesta(&Decision::Aprobar);
         assert!(cuerpo.contains("\"behavior\":\"allow\""), "{cuerpo}");
         assert!(cuerpo.contains("PermissionRequest"), "{cuerpo}");
-        assert_eq!(
-            comportamiento(&Decision::Aprobar),
-            Comportamiento::Permitir
-        );
+        assert_eq!(comportamiento(&Decision::Aprobar), Comportamiento::Permitir);
     }
 
     #[test]
@@ -358,7 +350,10 @@ mod tests {
     fn el_motivo_se_escapa_para_poder_ir_en_json() {
         let cuerpo = cuerpo_respuesta(&Decision::Devolver("digamos \"asi\"\nfin".to_owned()));
         assert!(cuerpo.contains("\\\"asi\\\""), "{cuerpo}");
-        assert!(!cuerpo.contains("\nfin"), "el salto no puede ir crudo: {cuerpo}");
+        assert!(
+            !cuerpo.contains("\nfin"),
+            "el salto no puede ir crudo: {cuerpo}"
+        );
     }
 
     #[test]
