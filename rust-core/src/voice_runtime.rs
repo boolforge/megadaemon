@@ -595,6 +595,15 @@ pub fn despachar_tool(tool: &str, args: &Value) -> Option<Value> {
     if let Some(v) = crate::mcp_ext::dispatch(tool, args) {
         return Some(v);
     }
+    // MEASURED (2026-12-04, phone): the tools of the conversations hub
+    // (`sync::dispatch`) were NOT in the chain, so every call of the
+    // Conversations view of the Web UI (`conversation_stats`,
+    // `list_conversations`, `get_conversation`, `search_conversations`,
+    // `import_conversations`) answered `unknown_tool` and the store could
+    // not be seen.  The hub is in the chain now.
+    if let Some(v) = crate::sync::dispatch(tool, args) {
+        return Some(v);
+    }
     let v = crate::android::dispatch(tool, args);
     if v.get("error").and_then(|e| e.as_str()) != Some("unknown_tool") {
         return Some(v);
