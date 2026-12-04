@@ -682,21 +682,44 @@ fn read_text_capped(path: &Path, max_bytes: usize) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| e.to_string())
 }
 
+/// The maximum size of the text kept of ONE step of a transcript (chars).
+const MAX_TRANSCRIPT_STEP_CHARS: usize = 64 * 1024;
+
 /// Reads the transcript of an Antigravity session (the JSONL with the steps).
+///
+/// MEASURED (2026-12-04, the phone): a session of 21,977 steps has a transcript
+/// of 28 MB and it was imported with ZERO messages.  `read_to_string` needs the
+/// WHOLE file to be valid UTF-8 and one byte is enough to fail, and the reader
+/// kept the FIRST steps instead of the last ones.  Now it reads line by line
+/// (lossy UTF-8 per line), keeps the NEWEST `max_messages()` steps and caps the
+/// text of one step.
 fn read_transcript(path: &Path) -> Vec<HubMessage> {
-    let Ok(text) = std::fs::read_to_string(path) else {
+    use std::collections::VecDeque;
+    use std::io::{BufRead, BufReader};
+    let Ok(file) = std::fs::File::open(path) else {
         return Vec::new();
     };
-    let mut out: Vec<HubMessage> = Vec::new();
-    for line in text.lines() {
+    let cap = max_messages().max(1);
+    let mut out: VecDeque<HubMessage> = VecDeque::with_capacity(cap.min(4096));
+    let mut reader = BufReader::new(file);
+    let mut buf: Vec<u8> = Vec::new();
+    loop {
+        buf.clear();
+        let Ok(n) = reader.read_until(b'\n', &mut buf) else {
+            break;
+        };
+        if n == 0 {
+            break;
+        }
+        let line = String::from_utf8_lossy(&buf);
         let line = line.trim();
         if line.is_empty() {
             continue;
         }
         let Ok(v) = serde_json::from_str::<Value>(line) else {
             continue;
-        }
-        let content = v
+        };
+        let mut content = v
             .get("content")
             .and_then(|c| c.as_str())
             .unwrap_or("")
@@ -705,12 +728,22 @@ fn read_transcript(path: &Path) -> Vec<HubMessage> {
         if content.is_empty() {
             continue;
         }
+        if content.chars().count() > MAX_TRANSCRIPT_STEP_CHARS {
+            content = content
+                .chars()
+                .take(MAX_TRANSCRIPT_STEP_CHARS)
+                .collect::<String>()
+                + " …(truncated)";
+        }
         let author = role_from(
             v.get("type").and_then(|c| c.as_str()).unwrap_or(""),
             v.get("source").and_then(|c| c.as_str()).unwrap_or(""),
         );
         let ts = transcript_ts(&v);
-        out.push(HubMessage {
+        if out.len() == cap {
+            out.pop_front();
+        }
+        out.push_back(HubMessage {
             id: message_id(author, ts, &content),
             ts,
             author: author.to_string(),
@@ -718,11 +751,8 @@ fn read_transcript(path: &Path) -> Vec<HubMessage> {
             kind: "text".to_string(),
             verified: true,
         });
-        if out.len() >= max_messages() {
-            break;
-        }
     }
-    out
+    out.into()
 }
 
 /// Who wrote a transcript step.
