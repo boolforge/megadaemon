@@ -714,6 +714,42 @@ pub fn leer_conversaciones(
             }
         }
     }
+    // The LIDs of WhatsApp: the phone behind them (`jid_map`) and the name the
+    // app shows when the phone is hidden (`lid_display_name`).
+    //
+    // MEASURED (2026-12-04, the phone): a chat can be identified by a LID
+    // (`174143911788640@lid`), which is NOT a phone; `jid_map` (`lid_row_id`,
+    // `jid_row_id`) maps it to its phone JID, so the contacts can name it.
+    let mut lid_telefonos: BTreeMap<String, String> = BTreeMap::new();
+    let mut lid_nombres: BTreeMap<String, String> = BTreeMap::new();
+    if !esquema.tabla_jid.is_empty() {
+        if let Ok(mut stmt) = conn.prepare("SELECT lid_row_id, jid_row_id FROM jid_map") {
+            if let Ok(filas) = stmt.query_map([], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
+            }) {
+                for (lid_id, jid_id) in filas.flatten() {
+                    let lid = jids.get(&lid_id.to_string()).cloned().unwrap_or_default();
+                    let tel = jids.get(&jid_id.to_string()).cloned().unwrap_or_default();
+                    if !lid.is_empty() && !tel.is_empty() {
+                        lid_telefonos.insert(lid, tel);
+                    }
+                }
+            }
+        }
+        if let Ok(mut stmt) = conn.prepare("SELECT lid_row_id, display_name FROM lid_display_name") {
+            if let Ok(filas) = stmt.query_map([], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
+            }) {
+                for (lid_id, nombre) in filas.flatten() {
+                    let lid = jids.get(&lid_id.to_string()).cloned().unwrap_or_default();
+                    let nombre = nombre.unwrap_or_default();
+                    if !lid.is_empty() && !nombre.trim().is_empty() {
+                        lid_nombres.insert(lid, nombre);
+                    }
+                }
+            }
+        }
+    }
     // The messages.
     //
     // MEASURED (2026-12-04, the phone): the first import read the OLDEST
@@ -780,9 +816,24 @@ pub fn leer_conversaciones(
         };
         let (titulo, jid) = chats.get(&chat_id).cloned().unwrap_or_default();
         let jid = jids.get(&jid).cloned().unwrap_or(jid);
-        let telefono = telefono_de_jid(&jid);
+        // A LID is not a phone: the phone is the one `jid_map` points at.
+        let telefono = match telefono_de_jid(&jid) {
+            t if !t.is_empty() => t,
+            _ => lid_telefonos
+                .get(&jid)
+                .map(|t| telefono_de_jid(t))
+                .unwrap_or_default(),
+        };
         let conv_id = if jid.is_empty() { chat_id.clone() } else { jid };
-        let titulo = if titulo.trim().is_empty() { conv_id.clone() } else { titulo };
+        let titulo = if titulo.trim().is_empty() {
+            // The name the app shows for a LID whose phone is hidden.
+            lid_nombres
+                .get(&conv_id)
+                .cloned()
+                .unwrap_or_else(|| conv_id.clone())
+        } else {
+            titulo
+        };
         let entrada = por_chat
             .entry(conv_id.clone())
             .or_insert_with(|| (titulo, Vec::new(), 0, telefono));
@@ -1129,6 +1180,55 @@ mod tests {
             ctr_descifrar(&Aes256::new(&k), &n, &db[l.cabecera..], l.contador),
             claro
         );
+    }
+
+    #[test]
+    fn the_lid_of_whatsapp_resolves_its_phone_and_its_masked_name() {
+        let dir = std::env::temp_dir().join(format!("md-wa-lid-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let ruta = dir.join("msgstore.db");
+        {
+            let conn = rusqlite::Connection::open(&ruta).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE jid (_id INTEGER PRIMARY KEY, raw_string TEXT);
+                 CREATE TABLE chat (_id INTEGER PRIMARY KEY, jid_row_id INTEGER, subject TEXT);
+                 CREATE TABLE messages (_id INTEGER PRIMARY KEY, chat_row_id INTEGER, from_me INTEGER, timestamp INTEGER, text_data TEXT);
+                 CREATE TABLE jid_map (lid_row_id INTEGER, jid_row_id INTEGER, sort_id INTEGER);
+                 CREATE TABLE lid_display_name (lid_row_id INTEGER, display_name TEXT, username TEXT);
+                 INSERT INTO jid VALUES (1, '34600111222@s.whatsapp.net');
+                 INSERT INTO jid VALUES (2, '174143911788640@lid');
+                 INSERT INTO jid VALUES (3, '194931838697483@lid');
+                 INSERT INTO jid_map VALUES (2, 1, 1);
+                 INSERT INTO lid_display_name VALUES (3, '+34∙∙∙∙∙∙∙22', NULL);
+                 INSERT INTO chat VALUES (1, 2, NULL);
+                 INSERT INTO chat VALUES (2, 3, NULL);
+                 INSERT INTO messages VALUES (1, 1, 0, 1700000000000, 'hola');
+                 INSERT INTO messages VALUES (2, 2, 0, 1700000060000, 'buenas');",
+            )
+            .unwrap();
+        }
+        let conn =
+            rusqlite::Connection::open_with_flags(&ruta, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .unwrap();
+        let esquema = descubrir_esquema(&conn).unwrap();
+        let (convs, _) = leer_conversaciones(&conn, &esquema, 0, 100).unwrap();
+        assert_eq!(convs.len(), 2);
+        let con_telefono = convs
+            .iter()
+            .find(|c| c["id"] == json!("174143911788640@lid"))
+            .expect("the LID with a phone");
+        assert_eq!(con_telefono["peer_phone"], json!("34600111222"));
+        let sin_telefono = convs
+            .iter()
+            .find(|c| c["id"] == json!("194931838697483@lid"))
+            .expect("the LID without a phone");
+        assert_eq!(sin_telefono["peer_phone"], json!(""));
+        assert_eq!(
+            sin_telefono["title"],
+            json!("+34∙∙∙∙∙∙∙22"),
+            "the name the app shows"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

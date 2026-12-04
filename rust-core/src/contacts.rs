@@ -354,8 +354,10 @@ fn looks_like_identifier(title: &str, id: &str) -> bool {
     if t.contains(";;;") || t.contains('@') {
         return true;
     }
-    t.chars()
-        .all(|c| c.is_ascii_digit() || matches!(c, '+' | '-' | '.' | '(' | ')' | ' ' | '/' | ':'))
+    // The masked phone of a LID of WhatsApp (`+34∙∙∙∙∙∙∙22`) is a handle too.
+    t.chars().all(|c| {
+        c.is_ascii_digit() || matches!(c, '+' | '-' | '.' | '(' | ')' | ' ' | '/' | ':' | '∙')
+    })
 }
 
 /// Applies the names of the contacts to a conversation document (the one
@@ -1035,6 +1037,7 @@ mod tests {
         assert!(looks_like_identifier("34600000001", "x"));
         assert!(looks_like_identifier("+34 600 000 001", "x"));
         assert!(looks_like_identifier("javi;;;javipalanca", "x"));
+        assert!(looks_like_identifier("+34∙∙∙∙∙∙∙22", "x"));
         assert!(looks_like_identifier("", "x"));
         assert!(!looks_like_identifier("Ada Lovelace", "x"));
         assert!(!looks_like_identifier("killbits podcast", "x"));
