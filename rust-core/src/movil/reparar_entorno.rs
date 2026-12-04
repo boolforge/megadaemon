@@ -82,7 +82,16 @@ impl Config {
     pub fn con_prefijo(prefijo: &Path) -> Config {
         Config {
             prefijo: prefijo.to_path_buf(),
-            binario: prefijo.join("bin").join("megadaemon-core"),
+            // MEASURED (2026-12-04, móvil): el binario vive en el PREFIJO
+            // (`<prefijo>/megadaemon-core`), que es la ruta que usan el
+            // instalador y el supervisor; este check miraba `<prefijo>/bin/`
+            // ⇒ el panel decía «NO está instalado» con el binario ahí
+            // delante.  Se comprueban las dos y se informa de la que hay.
+            binario: if prefijo.join("megadaemon-core").is_file() {
+                prefijo.join("megadaemon-core")
+            } else {
+                prefijo.join("bin").join("megadaemon-core")
+            },
             linkers: vec![
                 PathBuf::from("/system/bin/linker64"),
                 PathBuf::from("/system/bin/linker"),
