@@ -104,6 +104,14 @@ pub const SOURCES: &[SourceSpec] = &[
         automatic: true,
     },
     SourceSpec {
+        id: "whatsapp",
+        label: "WhatsApp on the device (msgstore.db, decrypted when it is encrypted)",
+        origin: crate::sync_chats::Origin::LocalDb,
+        access: crate::sync_chats::AccessLevel::Completo,
+        needs_network: false,
+        automatic: true,
+    },
+    SourceSpec {
         id: "exports",
         label: "Official exports on disk (ChatGPT, Anthropic, Takeout)",
         origin: crate::sync_chats::Origin::Export,
@@ -295,10 +303,44 @@ fn collect_source(id: &str, options: &Options) -> SourceResult {
         "chat_store" => collect_chat_store(options.max_per_source),
         "antigravity_sessions" => collect_antigravity(options.max_per_source),
         "messaging_snapshots" => collect_messaging_snapshots(options.max_per_source),
+        "whatsapp" => collect_whatsapp(options.max_per_source),
         "exports" => collect_exports(options.max_per_source),
         "drive" => collect_drive(options.max_per_source),
         other => SourceResult::failed(format!("unknown source: {other}")),
     }
+}
+
+/// The conversations of WhatsApp: the extractor reads the database of the
+/// device (in clear, or decrypting the newest encrypted copy) and writes them
+/// into the store; the hub reads them back from there.
+fn collect_whatsapp(max: usize) -> SourceResult {
+    // The cap of the hub is of conversations; the extraction reads up to
+    // 5000 new messages per cycle (the cursor makes it incremental).
+    let r = crate::whatsapp_extract::extraer(5000);
+    if r["chats_read"].as_u64().unwrap_or(0) == 0 && r["cursor_ts"].as_i64().unwrap_or(0) == 0 {
+        // Nothing was ever read: the reason is in the report of the extractor.
+        let detalle: Vec<String> = r["apps"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|a| a["error"].as_str().map(|s| s.to_string()))
+            .collect();
+        if !detalle.is_empty() {
+            return SourceResult::failed(detalle.join(" | "));
+        }
+    }
+    let mut convs = Vec::new();
+    for doc in crate::sync::stored_conversations()
+        .into_iter()
+        .filter(|d| d["service"].as_str() == Some("whatsapp"))
+        .take(max)
+    {
+        if let Some(c) = from_search_doc(&doc, "whatsapp") {
+            convs.push(c);
+        }
+    }
+    SourceResult::ok(convs)
 }
 
 /// The conversations already in the AI app store (the one the search reads).

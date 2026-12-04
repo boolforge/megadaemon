@@ -768,6 +768,19 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "whatsapp_estado",
+            "description": "What the device has of WhatsApp (and WhatsApp Business): the database in clear, the encrypted copies and the key file, without any secret.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "whatsapp_sync",
+            "description": "Reads the conversations of WhatsApp from the device (msgstore.db in clear, or the newest encrypted copy decrypted with the key file) and puts them into the conversation store. Incremental: it only reads the messages newer than the last import. The text is stored as it is, without translating it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "max_messages": { "type": "integer", "default": 5000 } }
+            }
+        },
+        {
             "name": "conversation_hub",
             "description": "Inventory of the conversation hub: every source of conversations the daemon can reach, how many conversations each one has in the store and the state of the last import.",
             "inputSchema": { "type": "object", "properties": {} }
@@ -818,6 +831,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             ))
         }
         "conversation_stats" => Some(status()),
+        "whatsapp_estado" => Some(crate::whatsapp_extract::estado()),
+        "whatsapp_sync" => Some(crate::whatsapp_extract::extraer(if n("max_messages") == 0 {
+            5000
+        } else {
+            n("max_messages")
+        })),
         "get_conversation" => {
             // MEASURED (2026-12-04, CI): the catalog declared `get_conversation`
             // TWICE (the policy of the harness forbids duplicated names: a client

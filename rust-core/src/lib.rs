@@ -361,4 +361,5 @@ pub mod verifica_citas;
 pub mod veredicto_permisos;
 pub mod voice_runtime;
 pub mod webui;
+pub mod whatsapp_extract;
 pub mod zstd;
