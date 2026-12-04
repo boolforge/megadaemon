@@ -235,6 +235,7 @@ pub mod rea_assistant;
 pub mod recording_vault;
 pub mod recordings;
 pub mod redact_forma;
+pub mod reparacion_json;
 pub mod reparar_entorno;
 pub mod repo_updates;
 pub mod resonance;
