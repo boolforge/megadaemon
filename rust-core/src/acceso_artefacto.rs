@@ -134,7 +134,7 @@ impl ConjuntoVerbos {
 
     /// Si el conjunto esta vacio.
     #[must_use]
-    pub fn esta_vacio(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 }

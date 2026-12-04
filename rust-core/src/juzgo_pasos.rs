@@ -197,8 +197,8 @@ pub fn ejecucion_chequeo(
 /// Los pasos de `actual` que hay que juzgar al final de una vuelta, en el
 /// orden del plan, con lo que se hace con la comprobación de cada uno.
 #[must_use]
-pub fn pasos_a_ejecutar<'a, P: Paso>(
-    actual: &'a [P],
+pub fn pasos_a_ejecutar<P: Paso>(
+    actual: &[P],
     anterior: Option<&[P]>,
     veredicto_anterior: impl Fn(&str) -> Option<EstadoJuzgo>,
     segundos: u64,

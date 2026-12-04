@@ -32,7 +32,7 @@
 //!
 //! POR QUÉ IMPORTA EN MEGADAEMON
 //!
-//! `board.rs` es el tablero de laenjambre: por él se reparten las tareas
+//! `board.rs` es el tablero del enjambre: por él se reparten las tareas
 //! entre agentes que no se ven. Si un mensaje se publica y **nadie** recibe
 //! el aviso, el trabajo se pierde en silencio: el emisor cree que entregó
 //! y el receptor nunca supo que le tocaba. Con este módulo, el resultado de
@@ -252,7 +252,7 @@ pub fn resolver_destinatario(
         });
         return Ok(Destinatario {
             agente: Some(agente.did.clone()),
-            aviso: aviso,
+            aviso,
         });
     }
     Ok(destinatario_de_respuesta(
