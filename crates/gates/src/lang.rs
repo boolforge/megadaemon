@@ -202,7 +202,7 @@ pub const BRITANICOS: &[(&str, &str)] = &[
 
 /// The British spellings of a text: (line, british, american).
 ///
-/// The match is on whole words, case-insensitive: "licence" is a finding,
+/// The match is on whole words, case-insensitive: "license" is a finding,
 /// "licences" too, and a path or an identifier that contains it as a part
 /// is not (the boundary keeps the false positives away).
 pub fn britanismos(texto: &str) -> Vec<(usize, &'static str, &'static str)> {

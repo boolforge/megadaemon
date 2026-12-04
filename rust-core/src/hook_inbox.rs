@@ -23,7 +23,7 @@
 //! and the same turn (several tool calls, several subagents). For those an
 //! extra discriminator is needed (the call or subagent identifier); when it
 //! does not come, a fingerprint of the whole payload is used instead. And if
-//! there is no way at all to recognise the identity, the event is **always
+//! there is no way at all to recognize the identity, the event is **always
 //! accepted**: processing one event too many is better than losing one.
 //!
 //! ORIGIN (reverse engineering campaign, batch 2): `Eden-Sun/agents-manager`,

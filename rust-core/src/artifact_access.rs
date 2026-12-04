@@ -19,7 +19,7 @@
 //!     scope authorized it: the narrowest one wins, and widening is
 //!     impossible.
 //!
-//! And a default with judgement: attaching an artifact as context grants
+//! And a default with judgment: attaching an artifact as context grants
 //! **read and nothing else**; the rest has to be asked for.
 //!
 //! WHY IT MATTERS IN MEGADAEMON

@@ -5,7 +5,7 @@
 //!
 //! When an agent (or a delegation) marks a step as "done", that "done" is
 //! not the same as "verified". This module introduces a three state
-//! **judgement** for every finished step:
+//! **judgment** for every finished step:
 //!
 //!   * `Confirmed` — the step names a check and the check passes;
 //!   * `Declared` — the step has no check, its check is a reviewer, the
@@ -62,9 +62,9 @@ pub enum Check {
     Command(String),
 }
 
-/// The judgement about a finished step.
+/// The judgment about a finished step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Judgement {
+pub enum Judgment {
     /// The step names a check and the check passed.
     Confirmed,
     /// The step was not really verified: no check, a reviewer, the checks
@@ -74,7 +74,7 @@ pub enum Judgement {
     Mismatch,
 }
 
-impl Judgement {
+impl Judgment {
     /// The state as a short string (`confirmed`, `declared`, `mismatch`).
     #[must_use]
     pub const fn as_str(&self) -> &'static str {
@@ -134,8 +134,8 @@ pub fn command_rejected(command: &str, rejected: &[String]) -> bool {
 ///
 ///   * it was not in the previous plan, or
 ///   * it was but it was not finished, or
-///   * it has no previous judgement, or
-///   * its previous judgement was `Mismatch` (it is judged again), or
+///   * it has no previous judgment, or
+///   * its previous judgment was `Mismatch` (it is judged again), or
 ///   * its content changed with respect to the previous plan.
 ///
 /// A step that is **not** finished is never judged.
@@ -143,7 +143,7 @@ pub fn command_rejected(command: &str, rejected: &[String]) -> bool {
 pub fn steps_to_judge<'a, P: Step>(
     current: &'a [P],
     previous: Option<&[P]>,
-    previous_judgement: impl Fn(&str) -> Option<Judgement>,
+    previous_judgement: impl Fn(&str) -> Option<Judgment>,
 ) -> Vec<&'a P> {
     let previous_steps: HashMap<&str, &P> = match previous {
         Some(steps) => steps.iter().map(|s| (s.id(), s)).collect(),
@@ -164,7 +164,7 @@ pub fn steps_to_judge<'a, P: Step>(
         }
         match previous_judgement(step.id()) {
             None => to_judge.push(step),
-            Some(Judgement::Mismatch) => to_judge.push(step),
+            Some(Judgment::Mismatch) => to_judge.push(step),
             Some(_) => {
                 if previous_step.fingerprint() != step.fingerprint() {
                     to_judge.push(step);
@@ -198,7 +198,7 @@ pub fn check_execution(check: Option<&Check>, seconds: u64, rejected: &[String])
 pub fn steps_to_run<P: Step>(
     current: &[P],
     previous: Option<&[P]>,
-    previous_judgement: impl Fn(&str) -> Option<Judgement>,
+    previous_judgement: impl Fn(&str) -> Option<Judgment>,
     seconds: u64,
     rejected: &[String],
 ) -> Vec<(String, CheckExecution)> {
@@ -276,7 +276,7 @@ mod tests {
     fn the_same_step_already_judged_is_not_judged_again() {
         let previous = vec![TestStep::new("a", StepState::Done, "text")];
         let current = vec![TestStep::new("a", StepState::Done, "text")];
-        let to_judge = steps_to_judge(&current, Some(&previous), |_| Some(Judgement::Confirmed));
+        let to_judge = steps_to_judge(&current, Some(&previous), |_| Some(Judgment::Confirmed));
         assert!(to_judge.is_empty());
     }
 
@@ -284,7 +284,7 @@ mod tests {
     fn a_step_whose_text_changed_is_judged() {
         let previous = vec![TestStep::new("a", StepState::Done, "old text")];
         let current = vec![TestStep::new("a", StepState::Done, "new text")];
-        let to_judge = steps_to_judge(&current, Some(&previous), |_| Some(Judgement::Confirmed));
+        let to_judge = steps_to_judge(&current, Some(&previous), |_| Some(Judgment::Confirmed));
         assert_eq!(to_judge.len(), 1);
     }
 
@@ -292,7 +292,7 @@ mod tests {
     fn a_mismatch_is_judged_again() {
         let previous = vec![TestStep::new("a", StepState::Done, "text")];
         let current = vec![TestStep::new("a", StepState::Done, "text")];
-        let to_judge = steps_to_judge(&current, Some(&previous), |_| Some(Judgement::Mismatch));
+        let to_judge = steps_to_judge(&current, Some(&previous), |_| Some(Judgment::Mismatch));
         assert_eq!(to_judge.len(), 1);
     }
 
@@ -308,7 +308,7 @@ mod tests {
     fn a_step_that_did_not_finish_before_is_judged() {
         let previous = vec![TestStep::new("a", StepState::Pending, "text")];
         let current = vec![TestStep::new("a", StepState::Done, "text")];
-        let to_judge = steps_to_judge(&current, Some(&previous), |_| Some(Judgement::Confirmed));
+        let to_judge = steps_to_judge(&current, Some(&previous), |_| Some(Judgment::Confirmed));
         assert_eq!(to_judge.len(), 1);
     }
 
@@ -377,8 +377,8 @@ mod tests {
 
     #[test]
     fn the_judgement_has_a_short_name() {
-        assert_eq!(Judgement::Confirmed.as_str(), "confirmed");
-        assert_eq!(Judgement::Declared.as_str(), "declared");
-        assert_eq!(Judgement::Mismatch.as_str(), "mismatch");
+        assert_eq!(Judgment::Confirmed.as_str(), "confirmed");
+        assert_eq!(Judgment::Declared.as_str(), "declared");
+        assert_eq!(Judgment::Mismatch.as_str(), "mismatch");
     }
 }

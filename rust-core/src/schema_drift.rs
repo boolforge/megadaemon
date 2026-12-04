@@ -14,7 +14,7 @@
 //!
 //! The upstream does not keep a list of the schema: it mounts an empty
 //! in-memory database, runs the very same migrations on it and takes its
-//! catalogue as the **expected answer**. That way, any new object created
+//! catalog as the **expected answer**. That way, any new object created
 //! by any module is covered without anyone having to register it.
 //!
 //! IDEA 2: A PINNED FINGERPRINT. THE SCHEMA CHANGES, THE VERSION CHANGES
@@ -47,7 +47,7 @@
 //! DAEMON CONVENTIONS: code and documentation in English, no `panic!` in the
 //! library, and its own test inside the file.
 
-/// Definition of a column, as the engine catalogue returns it.
+/// Definition of a column, as the engine catalog returns it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ColumnDefinition {
     /// Name of the column.
