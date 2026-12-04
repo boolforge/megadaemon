@@ -1,0 +1,3 @@
+# The build artifacts of this crate NEVER go into the repo: they change on
+# every build and they are ~100 MB.  The same rule as `crates/gates`.
+/target

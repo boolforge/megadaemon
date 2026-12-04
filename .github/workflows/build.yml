@@ -266,101 +266,27 @@ jobs:
             ~/.cargo/git
             rust-core/target
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
-      - name: Formato
-        working-directory: rust-core
-        run: cargo fmt --check || echo "::warning::cargo fmt --check falló (no bloquea)"
-      - name: Clippy (advertencias como aviso, no bloquea)
-        working-directory: rust-core
-        run: cargo clippy --release --all-targets -- -D warnings || echo "::warning::clippy reportó avisos"
-      - name: "Tests del crate COMPARTIDO de redaccion (fuera del workspace)"
-        # MEASURED (2026-11-23): `crates/redact` no pertenece al workspace del
-        # daemon => sus tests NUNCA se ejecutaban en el CI, y su bug (en
-        # texto plano `password=` no se redactaba) llego al payload.
-        run: cargo test --manifest-path crates/redact/Cargo.toml --lib
-      - name: "Tests del cliente CDP de las web versions (fuera del workspace)"
-        # MEASURED (2026-12-04): `crates/webcdp` es el cliente del protocolo
-        # de las web versions de los servicios (el WebSocket, el JSON-RPC del
-        # DevTools y las recetas).  Fuera del workspace del daemon => sus
-        # tests tampoco se ejecutaban: se compila y se prueba aqui.
-        # El test contra un Chromium REAL es `#[ignore]`: el CI no tiene
-        # navegador (ver crates/webcdp/tests/real_chromium.rs).
-        run: cargo test --manifest-path crates/webcdp/Cargo.toml --lib --tests
-      - name: "Tests: la suite completa (los rojos CONOCIDOS no bloquean; los demás, sí)"
-        # AUDIT-CI-02 (medido el 2026-11-21): antes esto era
-        # `cargo test --all-targets || echo warning`, es decir, `continue-on-error`
-        # => el job salía VERDE con cualquier test roto.  Llevaba tiempo así:
-        # tres tests de `agent_loop` estaban rojos (contradecían a la
-        # implementación) y nadie se enteró.
-        #
-        # Ahora `tools/ci-suite.sh` ejecuta la suite completa y falla si hay
-        # un binario rojo que NO esté en `tools/ci-known-red.txt`.  Sólo
-        # `audit_adversarial_v15` está en esa lista: son auditorías que
-        # fallan a propósito mientras el defecto que vigilan exista.
-        run: tools/ci-suite.sh rust-core
-      - name: "Gate (BLOQUEA): autenticacion y politica del harness"
-        working-directory: rust-core
-        # Este gate SI bloquea el job `quality`: protege el dispositivo.
-        # - `api_key::`  = el gate de acceso (401/403/429) del cockpit.
-        # - `harness_policy` = que exige `confirm` una escritura peligrosa.
-        # Los tests de la auditoria adversarial (audit_adversarial_v15) NO
-        # bloquean a proposito: fallan mientras el defecto exista, y su red
-        # es la que manda el orden de trabajo.
-        run: |
-          env -u MEGADAEMON_API_KEY -u MEGADAEMON_TOKEN -u SEERE_AUTH_TOKEN \
-            cargo test --release --lib api_key::
-          env -u MEGADAEMON_API_KEY -u MEGADAEMON_TOKEN -u SEERE_AUTH_TOKEN \
-            cargo test --release --test harness_policy
-      - name: "Gate (BLOQUEA): higiene de modulos (los merges en masa rompian main)"
-        # MEASURED 3 veces el 2026-11-21: un merge de flota dejo `pub mod peers;`
-        # y `pub mod backup_ab;` DECLARADOS DOS VECES (E0428) y `store_manager`
-        # sin declarar (E0433) => la lib no compilaba => los 4 jobs del CI en
-        # rojo => NINGUN ARM64 publicado (10 h sin binario).  Estas tres
-        # comprobaciones son deterministas, cuestan un segundo y cortan esa
-        # clase de fallo ANTES de gastar 20 minutos de runner.
-        # MEASURED (2026-12-03): este paso era un SCRIPT DE SHELL (grep + sed
-        # + un bucle for).  Ahora es RUST: las mismas comprobaciones, en el
-        # gate del repositorio, con su self-test.  Un script que solo corre
-        # en el CI no lo puede llamar ninguna herramienta ni el editor.
-        # MEASURED 3 veces el 2026-11-21: un merge de flota dejo `pub mod peers;`
-        # y `pub mod backup_ab;` DECLARADOS DOS VECES (E0428) y `store_manager`
-        # sin declarar (E0433) => la lib no compilaba => los 4 jobs del CI en
-        # rojo => NINGUN ARM64 publicado (10 h sin binario).
-        run: |
-          set -u
-          fail=0
-          BIN=crates/gates/target/release/md-gates
-          [ -x "$BIN" ] || cargo build --release --offline --manifest-path crates/gates/Cargo.toml
-          echo "--- 1) nada declarado dos veces y nada sin declarar (E0428/E0433) ---"
-          "$BIN" higiene rust-core/src || fail=1
-          echo "--- 2) el workflow es YAML valido (si no, GitHub lo RECHAZA entero) ---"
-          "$BIN" yaml .github/workflows/*.yml || fail=1
-          echo "--- 3) la UI no tiene texto corrupto ni idiomas mezclados ---"
-          # MEASURED 2026-11-27 (captura del movil): la UI de Antigravity
-          # mostraba texto con caracteres CJK colados en el espanol, y el
-          # agente contestaba con basura multilingue.  En nuestro repo habia
-          # un caso igual (una palabra en chino dentro de un comentario en
-          # espanol).  Este gate lo prohibe para siempre.
-          # MEASURED 2026-12-01: el gate de idioma pasa a RUST (crates/gates):
-          # el MISMO gate (CJK, mojibake, catalogos i18n y las claves que usa
-          # el codigo) en un binario SIN dependencias que compila en segundos.
-          # El texto corrupto y los catalogos BLOQUEAN; el idioma de los
-          # comentarios se AVISA (el repo esta a mitad de migracion) y su
-          # cuenta se publica en el log del job.
-          "$BIN" lang --catalogo || fail=1
-          [ "$fail" = 0 ] || exit 1
-          echo "higiene OK"
-      # MEASURED 2026-12-01: `state/` es la SALIDA del daemon que el repo
-      # tiene commiteada (gramaticas, prompts, board.sqlite, journal).  Una
-      # CREDENCIAL en ese arbol es GRAVE (bloquea) y un JSON sin version avisa
-      # (un cambio de formato sin version es rotura, no migracion).  El
-      # binario ya esta compilado por el gate de idioma de arriba.
-      - name: "inventory of state/ and reference/ (no credential, versioned)"
-        run: |
-          set -eu
-          BIN=crates/gates/target/release/md-gates
-          [ -x "$BIN" ] || cargo build --release --offline --manifest-path crates/gates/Cargo.toml
-          "$BIN" estado state
-          "$BIN" estado reference
+      # MEASURED (2026-12-04, the quality lane): this job was a SHELL
+      # orchestration (a `cargo fmt`, a `cargo clippy`, two test banks, a
+      # shell script for the suite and four gates of the repository).  A
+      # shell orchestration is invisible to the editor, cannot be called by
+      # a tool and rots: the gate that said "the suite failed but the binary
+      # could not be identified" (MEASURED 2026-11-22) was a bug of a `sed`
+      # and a `grep` in a script that only ran in the CI.
+      #
+      # Now it is ONE binary (crates/calidad, `md-calidad`): the same
+      # checks, the same order, the same blocking, ONE verdict and ONE exit
+      # code.  It stops at the first blocking failure (the shell stopped
+      # too, because every check was a step of the job) and it publishes the
+      # red test binaries, the known ones and the unexpected ones.
+      #
+      # The history of every check is in `docs/CI.md` and in the git log.
+      - name: "build the Rust gates (no dependencies)"
+        run: cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+      - name: "build the quality binary (Rust, no dependencies)"
+        run: cargo build --release --offline --manifest-path crates/calidad/Cargo.toml
+      - name: "the quality check (the format, the clippy, the tests, the suite, the gates and the verdict)"
+        run: crates/calidad/target/release/md-calidad all
 
   build-android:
     name: build ARM64 (Android / NDK)

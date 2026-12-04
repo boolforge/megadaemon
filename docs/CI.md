@@ -55,7 +55,7 @@ step on the first HTTP 000 (`canal.yml:36-40`).
 |---|---|---|---|
 | `sintaxis` | sintaxis (rustfmt, sin compilar) | builds the gates and runs every static gate | yes |
 | `forense` | forense nativo (crates/forense) | compiles and tests the forensics core | yes |
-| `quality` | calidad (fmt + clippy + tests) | format, clippy, the full test suite, the blocking gates | yes (except fmt/clippy) |
+| `quality` | calidad (fmt + clippy + tests) | the whole quality check as ONE binary (`md-calidad`): the format, the clippy, the tests, the suite, the gates and the verdict | yes (except fmt/clippy) |
 | `build-android` | build ARM64 (Android / NDK) | the ARM64 build (the **master** instance), the payload, the binary size | yes |
 | `build-linux` | build Linux (`matrix.target`) | the Linux builds | yes |
 | `ui-chromium` | UI (Chromium against the real daemon) | starts the daemon and drives the UI with Playwright, and uploads the screenshots | yes |
@@ -64,10 +64,11 @@ step on the first HTTP 000 (`canal.yml:36-40`).
 | `build-hooks-payload-glibc` | payload de hooks para GLIBC (aarch64) | the cross-compiled payload | yes |
 | `release` | release (auto-actualización de las instancias) | verifies the assets (the ARM64 is **mandatory**: it is the master instance), builds the meta bundle, publishes the manifest and the release | yes |
 
-Line numbers of the job declarations in `.github/workflows/build.yml`:
-`sintaxis` :37, `forense` :206, `quality` :223, `build-android` :341,
-`build-linux` :536, `ui-chromium` :636, `openrouter` :740,
-`hooks-payload-test` :838, `build-hooks-payload-glibc` :866, `release` :952.
+Line numbers of the job declarations in `.github/workflows/build.yml`
+(MEASURED 2026-12-04, the quality lane, on the file with the new steps):
+`sintaxis` :48, `forense` :217, `quality` :234, `build-android` :291,
+`build-linux` :495, `ui-chromium` :604, `openrouter` :708,
+`hooks-payload-test` :806, `build-hooks-payload-glibc` :834, `release` :920.
 
 ## 3. The gates
 
@@ -126,15 +127,34 @@ validating anything (`.github/workflows/build.yml:96-99`).
 
 ### 3.3 The `quality` job
 
+MEASURED (2026-12-04, the quality lane): the job was a SHELL orchestration
+(eight steps of `run:` blocks) and now it is ONE binary: `crates/calidad`,
+`md-calidad`.  The checks, the order and the blocking are the same; the
+verdict and the exit code are one.
+
 | Step | Line | Blocks? |
 |---|---|---|
-| `cargo fmt --check` | `:253-255` | **no** — "warning only" |
-| `cargo clippy --release --all-targets -- -D warnings` | `:256-258` | **no** — "warning only" |
-| the tests of `crates/redact` | `:259-263` | yes |
-| `tools/ci-suite.sh rust-core` | `:264-275` | yes |
-| the auth gate: `cargo test --release --lib api_key::` and `--test harness_policy` | `:276-288` | yes |
-| the hygiene gate: `md-gates` `higiene`, `yaml`, `lang --catalogo` | `:289-332` | yes |
-| the inventory of `state/` and `reference/` | `:333-340` | yes |
+| build the gates (`md-gates`) | `:284-285` | — (it is the binary of the gates) |
+| build the quality binary (`md-calidad`) | `:286-287` | — |
+| the quality check | `:288-289` | yes (except the format and the clippy) |
+
+What `md-calidad all` runs, in this order:
+
+| # | Check | Command | Blocks? |
+|---|---|---|---|
+| 1 | the format | `cargo fmt --check` (in `rust-core/`) | **no** — "warning only" |
+| 2 | the clippy | `cargo clippy --release --all-targets -- -D warnings` (in `rust-core/`) | **no** — "warning only" |
+| 3 | the tests of `crates/redact` | `cargo test --manifest-path crates/redact/Cargo.toml --lib` | yes |
+| 4 | the tests of `crates/webcdp` | `cargo test --manifest-path crates/webcdp/Cargo.toml --lib --tests` | yes |
+| 5 | the whole suite | `cargo test --release --lib --tests --no-fail-fast` (in `rust-core/`) | yes (the known reds do not) |
+| 6 | the auth gate | `cargo test --release --lib api_key::` and `--test harness_policy` (clean environment) | yes |
+| 7 | the hygiene gate | `md-gates` `higiene`, `yaml`, `lang --catalogo` | yes |
+| 8 | the inventory | `md-gates` `estado state` and `estado reference` | yes |
+
+The binary STOPS at the first blocking failure (the shell stopped too,
+because every check was a step of the job) and it publishes the red test
+binaries, the known ones and the unexpected ones.  `--no-fail-fast` runs
+every check and reports all the failures.
 
 The `quality` job carries the release overrides that fixed the OOM
 (`:227-240`):
@@ -151,8 +171,8 @@ the log carried ANSI escapes, so the gate's `grep '^error'` and
 `awk '/^test result: FAILED/'` **never matched** and the gate was useless
 (memory topic `megadaemon-estado-2026-11-22`).
 
-The clippy step is deliberately non-blocking
-(`.github/workflows/build.yml:256-258`); the same is true of `cargo fmt`.
+The clippy step is deliberately non-blocking (it is a `WARNING` in the
+verdict of `md-calidad`); the same is true of `cargo fmt`.
 
 ### 3.4 The test suite
 
@@ -160,17 +180,59 @@ The clippy step is deliberately non-blocking
 `cargo test --all-targets` with `continue-on-error: true`, so **any** broken
 test went unnoticed — three `agent_loop` tests had been red for a long time
 contradicting the implementation, and nobody knew because the job came out
-green (`tools/ci-suite.sh:1-12`).
+green.
 
-It runs the whole suite and fails if any test binary is red **and** is not in
-`tools/ci-known-red.txt`. It uses `--lib --tests` and not `--all-targets`
-(the examples are not tests, and compiling them as test harnesses only adds
-risk), and it runs with a **clean environment**: an exported API key or token
-on the runner makes the authentication tests fail **for the environment**,
-not for the code (`tools/ci-suite.sh:32-45`).
+MEASURED (2026-12-04, the quality lane): the script was 183 lines of shell
+with a `sed`, an `awk` and a `grep`, and the parsing of the log of cargo
+lived in it, where it could not be tested.  It is now a **thin wrapper**
+over the Rust binary (`crates/calidad`): the parsing is in
+`crates/calidad/src/cargo_log.rs` and `crates/calidad/src/suite.rs`, with
+tests for every case, and the script only calls `md-calidad suite`.
+
+The suite runs the whole suite and fails if any test binary is red **and**
+is not in `tools/ci-known-red.txt`. It uses `--lib --tests` and not
+`--all-targets` (the examples are not tests, and compiling them as test
+harnesses only adds risk), and it runs with a **clean environment**: an
+exported API key or token on the runner makes the authentication tests fail
+**for the environment**, not for the code.
 
 `CI_RELEASE=0` selects the debug profile, because the release profile takes
-very long and in a 3 GB box can die of OOM (`tools/ci-suite.sh:40-45`).
+very long and in a 3 GB box can die of OOM.  `CI_KNOWN_RED` points at
+another file with the list of the known reds.
+
+### 3.5 The quality binary (`crates/calidad`)
+
+The quality check is a crate of its own (`crates/calidad`, the binary
+`md-calidad`), with **zero dependencies**: it builds in seconds, it needs
+no network and it works on a checkout where `rust-core` has never been
+compiled (the CI is the only compiler of the big crate).
+
+| Module | What it does |
+|---|---|
+| `cargo_log.rs` | the parsing of the log of cargo: the ANSI escapes, the red binaries, the errors of cargo, the output of one binary |
+| `known_red.rs` | the list of the known reds (`tools/ci-known-red.txt`) and the comparison |
+| `runner.rs` | the runner of the commands (stdout and stderr in ONE stream: the order matters) |
+| `steps.rs` | the list of the checks: the command, the directory and whether it blocks |
+| `suite.rs` | the suite: the known reds, the unexpected ones and the diagnostics of a failure without an identifiable binary |
+| `verdict.rs` | the verdict and the exit code |
+| `check.rs` | the orchestration |
+
+The gates are **not** a dependency and they are **not** copied: the binary
+`md-gates` is invoked exactly as the CI invokes it today.  One
+implementation, one set of checks, no second version to keep in sync.
+
+| Command | What it does |
+|---|---|
+| `md-calidad all` | the whole quality check (the default) |
+| `md-calidad suite [dir]` | only the suite of `rust-core` (what `tools/ci-suite.sh` runs) |
+| `md-calidad steps` | prints the checks and their commands, without running anything |
+
+Run it locally:
+
+```
+cargo build --release --offline --manifest-path crates/calidad/Cargo.toml
+crates/calidad/target/release/md-calidad all
+```
 
 ## 4. The known reds
 
@@ -199,7 +261,7 @@ deduplicates by the SHA-256 of the DER).
 | Flake | What happens | Handling |
 |---|---|---|
 | The `audit_scout_voice` suite | two reds (voice03, voice05) were consequences of the owner's decision (everything except restarting). voice03 audited the old allow-list and voice05 carried a **hand copy** of it that went stale (11 tools that do not exist). Now the real list is read from the code (`vr::allowed_tools`). | **Already fixed**: the suite is green again and is the voice's gate (`tools/ci-known-red.txt:16-20`) |
-| The ANSI-colored log | `grep '^error'` never matched, so the "suite failed" verdict was never produced | fixed with `CARGO_TERM_COLOR=never` plus a `sed` that strips the ANSI in `tools/ci-suite.sh` |
+| The ANSI-colored log | `grep '^error'` never matched, so the "suite failed" verdict was never produced | fixed with `CARGO_TERM_COLOR=never` plus the removal of the ANSI in `crates/calidad/src/cargo_log.rs` (the shell used a `sed`) |
 | The dirty shared index | the CI is not affected, but a **local** run of the suite can pick up another agent's staged files | the suite runs in the crate directory and reads the tree as it is |
 | The clippy warnings | they never block | accepted on purpose |
 | The network-dependent steps | `openrouter` and the release verification need the network | they fail loudly; there is no fake-server substitute for the OpenRouter job (unlike the Drive tube bank, which has one) |
@@ -265,7 +327,7 @@ The order the repository itself teaches, from cheap to expensive:
 | Signal | Meaning |
 |---|---|
 | The `sintaxis` job is red | a static gate failed: the message names the gate and the file |
-| The `quality` job is red on `tools/ci-suite.sh` | a test binary is red and is **not** in `tools/ci-known-red.txt` |
+| The `quality` job is red on `md-calidad` | a test binary is red and is **not** in `tools/ci-known-red.txt` (the verdict says which one) |
 | The `quality` job is green but `fmt`/`clippy` printed warnings | expected: those two do not block |
 | The `build-android` job is red | the ARM64 (the master instance) did not build |
 | The `release` job is red | no release was published: the instances will not update |
@@ -274,7 +336,7 @@ The order the repository itself teaches, from cheap to expensive:
 
 | Gap | Detail |
 |---|---|
-| **Clippy does not block** | `-D warnings` is followed by `|| echo "::warning::..."`, so a clippy warning never fails the job. The measured census of `unwrap` in production is a **meter**, not a gate. |
+| **Clippy does not block** | the step is a warning in the verdict of `md-calidad` (`WARNING`, it does not block), so a clippy warning never fails the job. The measured census of `unwrap` in production is a **meter**, not a gate. |
 | **`cargo fmt --check` does not block** | same shape. |
 | **No coverage measurement** | nothing reports how much of the daemon the suite reaches. |
 | **The meters are not compared over time** | `md-gates medir` and `riesgo` publish a snapshot in the job summary; there is no trend. |

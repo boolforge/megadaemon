@@ -1,0 +1,28 @@
+[package]
+name = "megadaemon-calidad"
+version = "1.0.0"
+edition = "2021"
+description = "The quality check of MegaDaemon as a binary: the format, the clippy, the tests of the shared crates, the suite of rust-core with the known reds, the gates and the verdict."
+license = "MIT"
+
+# NO dependencies on purpose, for the same reason as the gates crate: this
+# binary runs BEFORE the big crate compiles (it is the thing that says
+# whether the daemon may be built), so it has to build in seconds and with
+# no network.  The gates are NOT a dependency either: they are invoked as
+# the same binary the CI invokes today (md-gates), so the checks are the
+# same checks, not a copy of them.
+[lib]
+name = "megadaemon_calidad"
+path = "src/lib.rs"
+
+[[bin]]
+name = "md-calidad"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true
