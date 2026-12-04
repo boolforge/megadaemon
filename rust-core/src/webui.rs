@@ -2174,6 +2174,23 @@ pub fn delegation() -> Value {
         }
     };
     let engine = build_delegate_engine(&estado);
+    // MEASURED (2026-12-04): the benchmark is computed BEFORE the accounts,
+    // because each account carries its MEASURED mode (who answered) next to
+    // the DECLARED one (how it authenticates).
+    let benchmarks = engine.benchmark();
+    let medidos: std::collections::BTreeMap<String, String> = benchmarks
+        .get("accounts")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| {
+                    let id = x.get("account").and_then(|s| s.as_str())?;
+                    let modo = x.get("mode").and_then(|s| s.as_str())?;
+                    Some((id.to_string(), modo.to_string()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let accounts: Vec<Value> = engine
         .accounts()
         .iter()
@@ -2191,6 +2208,14 @@ pub fn delegation() -> Value {
                 "notes": a.notes,
                 "free": crate::delegate::tier_is_free(&a.tier),
                 "score": engine.score(&a.id),
+                // The DECLARED mode (local, remote or hybrid: the hybrid one
+                // uses the local engine AND the remote one, so it is NOT
+                // free) and the MEASURED one (who really answered).
+                "modo": crate::delegate::modo_de_cuenta(a),
+                "modo_medido": medidos
+                    .get(&a.id)
+                    .map(|s| Value::String(s.clone()))
+                    .unwrap_or(Value::Null),
             })
         })
         .collect();
@@ -2198,9 +2223,6 @@ pub fn delegation() -> Value {
     let plan = engine.plan();
     let adjustments = engine.adjustments();
     let engine_stats = engine.stats();
-    // MEASURED (2026-12-03): el BENCHMARK por modo (local, remoto,
-    // hibrido): lo que cuesta de verdad y lo que acierta, medido.
-    let benchmarks = engine.benchmark();
 
     json!({
         "ok": true,

@@ -4289,7 +4289,7 @@ async function loadDelegacion() {
           "<td class='small'>" + esc(a.model || "—") + "</td>" +
           "<td><span class='chip'>" + esc(a.tier || "—") + "</span></td>" +
           "<td class='small muted'>" + esc(a.auth_type || "—") + (a.has_key ? " · " + esc(a.key_masked || "") : "") + "</td>" +
-          "<td><span class='chip'>" + esc(a.modo || "—") + "</span></td>" +
+          "<td><span class='chip'>" + esc(a.modo_medido || a.modo || "—") + "</span></td>" +
           "<td>" + (a.ready ? '<span class="chip chip--accent">yes</span>' : '<span class="chip chip--warn">no</span>') + "</td>" +
           "<td class='table__num'>" + (g ? ("$" + usd.toFixed(4) + (sinPrecio ? " <span class='chip chip--warn'>no price</span>" : "")) : "—") + "</td>" +
           "<td class='table__num'>" + (g ? esc(g.calls || 0) : "—") + "</td>" +
