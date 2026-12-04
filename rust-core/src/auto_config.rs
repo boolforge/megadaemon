@@ -635,7 +635,7 @@ mod tests {
         let texto = std::fs::read(raiz.join(&e.file)).expect("the file of the proof");
         assert_eq!(
             e.sha256,
-            crate::self_update::sha256_hex(texto.as_bytes()),
+            crate::self_update::sha256_hex(&texto),
             "the hash must be of the file that is really there"
         );
     }
