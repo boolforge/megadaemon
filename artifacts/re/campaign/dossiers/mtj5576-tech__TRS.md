@@ -40,6 +40,6 @@ pipeline de 3 niveles.
 **Puerto directo:** `crates/trs-verifier/src/wasm_sandbox.rs` (`run_wasm_sandbox`, `WasmExecRequest`) -> `rust-core/src/script_sandbox.rs`.
 
 
-**Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/reparacion_json.rs`, con 6 tests propios, en el commit `aac94c9`. Va en un modulo propio y no en `agent_digest.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto. Reparacion determinista de la salida JSON de un modelo: fence de Markdown, comentarios JSONC, comas finales, comillas simples y alias, con constancia de cada reparacion.
+**Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/reparacion_json.rs`, con 6 tests propios, en el commit `aac94c9` (etiqueta `tanda2-reparacion-json`). Va en un modulo propio y no en `agent_digest.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto. Reparacion determinista de la salida JSON de un modelo: fence de Markdown, comentarios JSONC, comas finales, comillas simples y alias, con constancia de cada reparacion.
 ## Riesgos
 - **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

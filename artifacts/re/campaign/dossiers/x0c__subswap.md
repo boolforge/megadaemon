@@ -35,6 +35,6 @@ Rust, workspace con `crates/core` (dominio) y `crates/cli`. `crates/core/src/`: 
 **Puerto directo:** `crates/core/src/model.rs` (`Account`, `Quota`, `QuotaPoolSemantics`) -> `rust-core/src/quota_guard.rs`.
 
 
-**Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/politica_cuota.rs`, con 16 tests propios, en el commit `9590e43`. Va en un modulo propio y no en `quota_guard.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto. Programacion de la consulta de cuota: dispersion determinista por hash estable que nunca adelanta el refresco y suelo de vencimiento que el planificador no puede saltar.
+**Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/politica_cuota.rs`, con 16 tests propios, en el commit `9590e43` (etiqueta `tanda2-politica-cuota`). Va en un modulo propio y no en `quota_guard.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto. Programacion de la consulta de cuota: dispersion determinista por hash estable que nunca adelanta el refresco y suelo de vencimiento que el planificador no puede saltar.
 ## Riesgos
 - **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
