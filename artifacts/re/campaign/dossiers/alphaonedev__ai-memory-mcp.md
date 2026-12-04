@@ -42,7 +42,7 @@ El resto de la arquitectura es la de un motor de memoria con varias capas: una b
 - **Puerto directo:** `src/handlers/accept_provenance.rs` (`resolve_from_headers`) -> `rust-core/src/procedencia_acceso.rs`.
 - **Puerto directo:** `src/cli/model_attest.rs` (`enroll_signable_bytes`) -> `rust-core/src/signing_vault.rs`.
 - **Puerto directo:** `src/handlers/memories.rs` (`get_memory`) -> `rust-core/src/store_manager.rs`.
-- **Puerto aplicado (2026-12-04)**: la pieza vive en `rust-core/src/procedencia_acceso.rs`, con 8 tests propios, en el commit 3d5076b. Va en un modulo propio y no en `credenciales.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
+- **Puerto aplicado (2026-12-04)**: la pieza vive en `rust-core/src/procedencia_acceso.rs`, con 8 tests propios, en el commit 3d5076b. Va en un modulo propio y no en `api_key.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
 
 ## Riesgos
 
