@@ -368,7 +368,7 @@ pub fn intervalo_de_auto_update(minutos: u64) -> u64 {
             return n;
         }
     }
-    let knob = crate::effective_config::u64_de("auto_update.intervalo_min", 0);
+    let knob = crate::effective_config::u64_de("auto_update.intervalo_min", 30);
     intervalo_con(knob, minutos)
 }
 

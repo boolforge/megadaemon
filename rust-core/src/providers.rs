@@ -1373,7 +1373,7 @@ fn limite_de(g: &mut DailyBudgetState) -> (Option<f64>, &'static str) {
     }
     // 2) the configuration (the environment is applied to it, so the
     //    environment wins over the stored file).
-    let cfg = crate::effective_config::f64_de("cuota.presupuesto_diario_usd", -1.0);
+    let cfg = crate::effective_config::f64_de("cuota.presupuesto_diario_usd", 5.0);
     if cfg > 0.0 {
         (Some(cfg), "config")
     } else {

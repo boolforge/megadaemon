@@ -408,7 +408,7 @@ pub fn sincronizar() -> Result<Value, String> {
     }
     // The knob is drive.board; the old name (drive.tablon) is still read so
     // a configuration that has it keeps working.
-    let nuevo = crate::effective_config::string_de("drive.board", "");
+    let nuevo = crate::effective_config::string_de("drive.board", "enabled");
     let modo = if nuevo.trim().is_empty() {
         crate::effective_config::string_de("drive.tablón", "enabled")
     } else {

@@ -255,7 +255,7 @@ pub fn self_instance() -> Peer {
         .ok()
         .filter(|v| !v.trim().is_empty())
         .unwrap_or_else(|| {
-            let knob = crate::effective_config::string_de("general.rol", "");
+            let knob = crate::effective_config::string_de("general.rol", "worker");
             if knob.trim().is_empty() {
                 "worker".to_string()
             } else {
