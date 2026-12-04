@@ -307,6 +307,19 @@ impl PuertaDePlanes {
 mod tests {
     use super::*;
 
+    /// Directorio temporal unico para esta prueba.
+    ///
+    /// El nombre lleva PID y nanos: dos pruebas del mismo modulo que se
+    /// ejecuten a la vez (o dos veces seguidas en el mismo nodo, con el
+    /// /tmp compartido) no pueden pisarse el fichero.
+    fn temporal_unico(nombre: &str) -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("{nombre}-{}-{}", std::process::id(), nanos))
+    }
+
     fn revision(plan: &str) -> Revision {
         Revision {
             id: String::new(),
@@ -389,7 +402,7 @@ mod tests {
 
     #[test]
     fn el_plan_tambien_puede_venir_en_un_fichero_markdown() {
-        let dir = std::env::temp_dir().join("gates_plan_gate_test");
+        let dir = temporal_unico("gates_plan_gate_test");
         std::fs::create_dir_all(&dir).expect("se puede crear el directorio temporal");
         let ruta = dir.join("plan.md");
         std::fs::write(&ruta, "# Plan\n1. ship").expect("se puede escribir el fichero");
@@ -406,7 +419,7 @@ mod tests {
     fn un_fichero_que_no_es_markdown_no_se_usa() {
         // El filtro de extension es lo que impide que un plan se lea de un
         // fichero cualquiera: sin el, el gate leeria cualquier ruta.
-        let dir = std::env::temp_dir().join("gates_plan_gate_ext_test");
+        let dir = temporal_unico("gates_plan_gate_ext_test");
         std::fs::create_dir_all(&dir).expect("se puede crear el directorio temporal");
         let ruta = dir.join("plan.txt");
         std::fs::write(&ruta, "esto no es un plan").expect("se puede escribir el fichero");
