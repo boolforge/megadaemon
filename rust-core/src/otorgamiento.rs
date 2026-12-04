@@ -136,26 +136,26 @@ pub enum ErrorOtorgamiento {
 impl std::fmt::Display for ErrorOtorgamiento {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::RaizInvalida(motivo) => write!(f, "la raiz del alcance no vale: {motivo}"),
-            Self::PatronInvalido => write!(f, "el patron de rutas esta vacio"),
+            Self::RaizInvalida(motivo) => write!(f, "the scope root is not valid: {motivo}"),
+            Self::PatronInvalido => write!(f, "the path pattern is empty"),
             Self::NoOtorgado {
                 herramienta,
                 capacidad,
             } => write!(
                 f,
-                "la herramienta '{herramienta}' no tiene permiso de '{}'",
+                "the tool '{herramienta}' has no permission for '{}'",
                 capacidad.as_str()
             ),
-            Self::RutaFueraDeAlcance => write!(f, "la ruta esta fuera del alcance"),
-            Self::PatronNoCoincide => write!(f, "la ruta no encaja con el patron del permiso"),
-            Self::ConfirmacionInvalida => write!(f, "la confirmacion no existe o no es valida"),
-            Self::ConfirmacionUsada => write!(f, "la confirmacion ya se uso"),
-            Self::ConfirmacionCaducada => write!(f, "la confirmacion caduco"),
+            Self::RutaFueraDeAlcance => write!(f, "the path is outside the scope"),
+            Self::PatronNoCoincide => write!(f, "the path does not match the permission pattern"),
+            Self::ConfirmacionInvalida => write!(f, "the confirmation does not exist or is not valid"),
+            Self::ConfirmacionUsada => write!(f, "the confirmation was already used"),
+            Self::ConfirmacionCaducada => write!(f, "the confirmation expired"),
             Self::ConfirmacionNoCorresponde => {
-                write!(f, "la confirmacion no es de esta operacion")
+                write!(f, "the confirmation is not for this operation")
             }
             Self::NoEsCapacidadDeEscritura => {
-                write!(f, "esta capacidad no modifica nada, no pide confirmacion")
+                write!(f, "this capability changes nothing, it does not ask for confirmation")
             }
         }
     }
