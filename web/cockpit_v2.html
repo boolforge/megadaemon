@@ -1673,7 +1673,14 @@ function pct(v) { return (v === null || v === undefined) ? "—" : Number(v).toF
 /* ── Estado global ──────────────────────────────────────────────────────── */
 const state = {
   apiKey: localStorage.getItem("md_api_key") || "",
-  token: sessionStorage.getItem("md_token") || (window.MEGADAEMON_TOKEN || ""),
+  // MEASURED (2026-12-04, phone): the token of sessionStorage goes STALE when
+  // the daemon restarts with a new build, and it WON over the fresh one the
+  // daemon injects in the page ⇒ every call answered 403 and every view
+  // stayed EMPTY (the boss: "the web UI is fried on the phone").  The
+  // injected one wins whenever it is there.
+  token: (window.MEGADAEMON_TOKEN && window.MEGADAEMON_TOKEN.length >= 16)
+    ? window.MEGADAEMON_TOKEN
+    : (sessionStorage.getItem("md_token") || ""),
   theme: localStorage.getItem("md_theme") || "auto",
   view: "resumen",
   node: "",
@@ -3004,25 +3011,51 @@ async function apiCall(path, fn) {
   // Ahora: 401 sin sesión ⇒ se pide la clave; 401/403 con sesión ⇒ se
   // re-canjea la clave que ya tenemos (transparente para el usuario) y se
   // reintenta UNA vez.
-  if (res.status === 401 && !state.keyAsked && !hasSession()) {
-    state.keyAsked = true;
-    const key = await askApiKey();
-    if (key) {
-      await exchangeToken(key);
-      res = await fn();
-    } else {
-      state.keyFailed = true;
-    }
-  } else if ((res.status === 401 || res.status === 403) && state.apiKey && !state.retrying) {
+  // MEASURED (2026-12-04, phone): the daemon answers **403** (not 401) when
+  // the session is missing, and with no API key the old code did NOTHING:
+  // the views stayed empty and no dialog appeared.  Now every 401/403 walks
+  // the recovery chain: the fresh injected token, then the key we have, and
+  // finally the dialog.
+  if ((res.status === 401 || res.status === 403) && !state.retrying) {
     state.retrying = true;
-    const ok = await exchangeToken(state.apiKey);
-    state.retrying = false;
-    if (ok) res = await fn();
+    try {
+      // 1) The token of this browser is stale: the one injected in the page
+      //    (the local browser) wins and the call is repeated.
+      const inyectado = window.MEGADAEMON_TOKEN || "";
+      if (inyectado.length >= 16 && state.token !== inyectado) {
+        state.token = inyectado;
+        try { sessionStorage.setItem("md_token", inyectado); } catch (e) { /* noop */ }
+        res = await fn();
+      }
+      // 2) With an API key: exchange it for a session token (transparent).
+      if (!res.ok && state.apiKey) {
+        if (await exchangeToken(state.apiKey)) res = await fn();
+      }
+      // 3) Without a session and without a key: ask for the key.
+      if (!res.ok && !state.keyAsked && !hasSession()) {
+        state.keyAsked = true;
+        const key = await askApiKey();
+        if (key) {
+          await exchangeToken(key);
+          res = await fn();
+        } else {
+          state.keyFailed = true;
+        }
+      }
+    } finally {
+      state.retrying = false;
+    }
   }
   let body = null;
   try { body = await res.json(); } catch (e) { body = null; }
   if (!res.ok) {
     const hint = (body && (body.hint || body.detail || body.error)) || "";
+    if (res.status === 401 || res.status === 403) {
+      // MEASURED (2026-12-04): an auth failure used to be SILENT: the view
+      // stayed empty and nobody knew why.  It is said out loud now.
+      toast("error", "Authentication required",
+        "the daemon rejected the session (HTTP " + res.status + "). Open the cockpit from the phone itself or paste the API key in the dialog.");
+    }
     throw new Error(path + " → HTTP " + res.status + (hint ? " · " + hint : ""));
   }
   return body;

@@ -3520,7 +3520,13 @@ fn handle_client(mut stream: TcpStream) {
         // accesible como POST /api/tool/<nombre> con el cuerpo como args.
         _ if path.starts_with("/api/tool/") => {
             let tool = path.trim_start_matches("/api/tool/").to_string();
-            match crate::mcp_ext::dispatch(&tool, &body_json) {
+            // MEASURED (2026-12-04, phone): the catalogue advertises 209 tools
+            // but this dispatcher only asked `mcp_ext`, so the tools of
+            // `android` (fs_write, root_exec, system_overview, app_control…)
+            // and `adb` answered "unknown_tool" although they exist: writing
+            // a file on the phone by API was impossible.  Now the three
+            // registries are asked, in the same order as the voice.
+            match crate::voice_runtime::despachar_tool(&tool, &body_json) {
                 Some(r) => send_json(&mut stream, &r),
                 None => send_http_response(
                     &mut stream,

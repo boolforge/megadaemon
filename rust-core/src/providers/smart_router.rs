@@ -770,10 +770,15 @@ mod tests {
 
     #[test]
     fn the_paid_tier_is_only_reached_when_nothing_free_can_serve() {
+        // MEASURED (2026-12-04, CI): the fixture did NOT say that the paid
+        // provider reasons, so the router (correctly) rejected it for a task
+        // that needs reasoning and nothing was chosen.
+        let mut paid = provider("minimax-m3.1-flash", "paid", "MiniMax-M3.1-Flash");
+        paid.supports_reasoning = true;
         let v = vault(vec![
             local_provider("local-seere"),
             provider("pollinations-free", "keyless", "mistral"),
-            provider("minimax-m3.1-flash", "paid", "MiniMax-M3.1-Flash"),
+            paid,
         ]);
         // A task that nobody free can do: the paid one can (it reasons).
         let task = TaskRequirements {
