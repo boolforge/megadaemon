@@ -1424,6 +1424,128 @@ pub fn tomar_puesto(cfg: &Config) -> bool {
     }
 }
 
+/// Materializa la plantilla web V2 en el prefijo ANTES de arrancar el daemon.
+///
+/// MEASURED (2026-11-23): se servía `cockpit_template.html` (la V1) ⇒ «la
+/// web UI es lo peor del proyecto».  La V2 va embebida en el binario, así que
+/// si no hay ninguna en disco se sirve la embebida: la UI nunca cae en el
+/// placeholder.  Esto es el `ensure_web_template` del shell, en Rust.
+pub fn asegurar_plantilla_web(cfg: &Config) {
+    let destino = cfg.prefix.join("web").join("cockpit_v2.html");
+    if destino.is_file() {
+        std::env::set_var("MEGADAEMON_WEB_TEMPLATE_V2", &destino);
+        return;
+    }
+    let _ = std::fs::create_dir_all(cfg.prefix.join("web"));
+    for src in [
+        "/data/user/0/com.agy/files/megadaemon/web/cockpit_v2.html",
+        "/sdcard/megadaemon/web/cockpit_v2.html",
+        "/sdcard/Download/megadaemon/web/cockpit_v2.html",
+    ] {
+        if std::path::Path::new(src).is_file() && std::fs::copy(src, &destino).is_ok() {
+            std::env::set_var("MEGADAEMON_WEB_TEMPLATE_V2", &destino);
+            super::log_linea(cfg, &format!("web template V2 copied from {src}"));
+            return;
+        }
+    }
+    // Sin plantilla en disco: el binario sirve la embebida (no es un fallo).
+}
+
+/// Sincroniza el token de sesión en la config MCP de Antigravity.
+///
+/// MEASURED (2026-12-04, el jefe: «sustituye el shell por Rust»): esto lo
+/// hacía `sync_antigravity_bridge`, que lanzaba PYTHON cada minuto para
+/// escribir el token en `mcp_config.json`.  Aquí es nativo: se lee el JSON,
+/// se actualiza la cabecera de los servidores que apuntan al MCP del daemon
+/// y se escribe de forma atómica, con el dueño y el modo de la app (lo
+/// escribe root y la app tiene que poder leerlo).
+pub fn sincronizar_puente_antigravity(cfg: &Config) {
+    use serde_json::{json, Value};
+    let ruta_cfg = std::path::Path::new(
+        "/data/user/0/com.agy/files/.gemini/config/mcp_config.json",
+    );
+    let Ok(tok) = std::fs::read_to_string(cfg.prefix.join("state").join("cockpit_token")) else {
+        return;
+    };
+    let tok = tok.trim().to_string();
+    if tok.is_empty() || !ruta_cfg.is_file() {
+        return;
+    }
+    // Si el token y el fichero no han cambiado, no se toca nada (el móvil no
+    // arrastra un proceso por minuto).
+    let huella = crate::self_update::sha256_hex(tok.as_bytes())[..16].to_string();
+    let estado = cfg.prefix.join("state");
+    let f_huella = estado.join("agy_bridge.sha16");
+    let mtime = std::fs::metadata(ruta_cfg)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let f_mtime = estado.join("agy_bridge.mtime");
+    let previo = std::fs::read_to_string(&f_huella).unwrap_or_default();
+    let previo_m = std::fs::read_to_string(&f_mtime).unwrap_or_default();
+    if previo.trim() == huella && previo_m.trim() == mtime.to_string() {
+        return;
+    }
+
+    let Ok(texto) = std::fs::read_to_string(ruta_cfg) else {
+        return;
+    };
+    let Ok(mut data) = serde_json::from_str::<Value>(&texto) else {
+        return;
+    };
+    let Some(servers) = data.get_mut("mcpServers").and_then(|s| s.as_object_mut()) else {
+        return;
+    };
+    let mut cambiado = false;
+    for (_nombre, spec) in servers.iter_mut() {
+        let Some(obj) = spec.as_object_mut() else {
+            continue;
+        };
+        let url = obj.get("url").and_then(|u| u.as_str()).unwrap_or("");
+        if !url.contains("127.0.0.1:9090/mcp") && !url.contains("localhost:9090/mcp") {
+            continue;
+        }
+        let headers = obj.entry("headers").or_insert_with(|| json!({}));
+        if headers.get("X-Seere-Auth-Token").and_then(|v| v.as_str()) != Some(tok.as_str()) {
+            headers["X-Seere-Auth-Token"] = json!(tok);
+            cambiado = true;
+        }
+    }
+    if !cambiado {
+        // El token ya estaba bien: sólo se deja el fichero legible por la app.
+        dejar_legible_para_la_app(ruta_cfg);
+        return;
+    }
+    let tmp = ruta_cfg.with_extension("json.tmp");
+    let Ok(serializado) = serde_json::to_string_pretty(&data) else {
+        return;
+    };
+    if std::fs::write(&tmp, format!("{serializado}\n")).is_ok() && std::fs::rename(&tmp, ruta_cfg).is_ok() {
+        dejar_legible_para_la_app(ruta_cfg);
+        let _ = std::fs::write(&f_huella, &huella);
+        let _ = std::fs::write(&f_mtime, mtime.to_string());
+        super::log_linea(cfg, "Antigravity bridge: session token synchronised");
+    }
+}
+
+/// Deja un fichero con el dueño y el modo de la app (lo escribe root y la
+/// app tiene que poder leerlo y gestionarlo).
+fn dejar_legible_para_la_app(ruta: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        if let Ok(meta) = std::fs::metadata("/data/user/0/com.agy") {
+            use std::os::unix::fs::MetadataExt;
+            let _ = std::os::unix::fs::chown(ruta, Some(meta.uid()), Some(meta.gid()));
+        }
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(ruta, std::fs::Permissions::from_mode(0o600));
+    }
+    #[cfg(not(unix))]
+    let _ = ruta;
+}
+
 /// El bucle del supervisor.
 ///
 /// **No returns**: termina el proceso (como el `while true` del shell).
@@ -1443,6 +1565,11 @@ pub fn correr(cfg: &Config) -> ! {
         &format!("ARRANCANDO: supervisor activo, puerto {}", cfg.port),
     );
 
+    // La plantilla web y el puente de Antigravity, ANTES de arrancar (el
+    // shell lo hacía en `ensure_web_template` y `sync_antigravity_bridge`).
+    asegurar_plantilla_web(&cfg);
+    sincronizar_puente_antigravity(&cfg);
+
     let sonda = SondaReal;
     let mut estado = Estado::default();
     // Los túneles se levantan ANTES de arrancar el daemon: la URL pública
@@ -1452,6 +1579,9 @@ pub fn correr(cfg: &Config) -> ! {
     loop {
         rotar_log(&cfg);
         podar_caches(&cfg, super::ahora());
+        // El puente de Antigravity se resincroniza cuando cambia el token o
+        // el fichero (la huella evita tocar nada si no ha cambiado).
+        sincronizar_puente_antigravity(&cfg);
 
         match estado_daemon(&cfg) {
             procs::EstadoPid::Inconcluyente => {
@@ -1553,8 +1683,58 @@ pub fn correr_tunel(cfg: &Config) -> ! {
     let mut estado = EstadoTunel::default();
     loop {
         let _ = asegurar_tunel(&cfg, &mut estado, &sonda);
+        // MEASURED (2026-12-04): el watchdog de shell publicaba el canal
+        // (channel.json + el paste + el repo) y el bucle nativo no lo hacía:
+        // sin esto, la flota se queda ciega cuando el túnel cambia de
+        // hostname.  Aquí está, en Rust.
+        publicar_canal(&cfg);
         std::thread::sleep(Duration::from_secs(cfg.interval_vigila));
     }
+}
+
+/// Publica el canal: el estado local (`channel.json` + el paste) y, si hay
+/// token de GitHub, el `state/channel.json` del repo (lo que usa la flota
+/// para redescubrir el móvil cuando el túnel regenera su hostname).
+pub fn publicar_canal(cfg: &Config) {
+    let sd = cfg.state_dir().to_string_lossy().to_string();
+    let url = leer_url_tunel(cfg);
+    let _ = crate::channel::publish(Some(&sd), url.as_deref(), None, None, None);
+    let Some(tok) = token_de_github(&sd) else {
+        return;
+    };
+    let ruta = crate::channel::channel_path(Some(&sd), "channel.json");
+    let Ok(texto) = std::fs::read_to_string(&ruta) else {
+        return;
+    };
+    let _ = crate::channel::publish_to_repo(
+        "boolforge",
+        "megadaemon",
+        "state/channel.json",
+        &tok,
+        &texto,
+    );
+}
+
+/// El token de GitHub (nunca se imprime): el fichero 0600 del estado o el
+/// entorno.
+fn token_de_github(sd: &str) -> Option<String> {
+    for nombre in [".gh_token", "github.token"] {
+        if let Ok(t) = std::fs::read_to_string(std::path::Path::new(sd).join(nombre)) {
+            let t = t.trim().to_string();
+            if !t.is_empty() {
+                return Some(t);
+            }
+        }
+    }
+    for var in ["MEGADAEMON_GITHUB_TOKEN", "GITHUB_TOKEN"] {
+        if let Ok(t) = std::env::var(var) {
+            let t = t.trim().to_string();
+            if !t.is_empty() {
+                return Some(t);
+            }
+        }
+    }
+    None
 }
 
 /// ¿El daemon **responde**?  (no sólo si está vivo).

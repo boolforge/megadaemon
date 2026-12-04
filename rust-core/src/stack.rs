@@ -89,21 +89,46 @@ impl Entrada {
 /// la Web UI en disco es la que sirve el daemon si existe (si no, la
 /// embebida) ⇒ mantenerla al día evita volver a la V1.
 pub const STACK: &[Entrada] = &[
+    // MEASURED (2026-12-04, el jefe: «sustituye el shell por Rust e
+    // intégralo en MegaDaemon»): el supervisor, el keeper y el túnel ya
+    // estaban ESCRITOS en Rust dentro del binario y no eran alcanzables; el
+    // móvil seguía con 1.927 + 460 + 528 líneas de shell.  Ahora el servicio
+    // instala un LANZADOR (que exec `megadaemon-core supervisor|keeper|tunel`)
+    // y deja el script completo en el prefijo como RESPALDO: si el binario
+    // no está o se pide el shell (MD_*_SHELL=1), se usa el de siempre.
+    Entrada {
+        origen: "deploy/99-megadaemon.rust.sh",
+        destino: Destino::Servicio("99-megadaemon.sh"),
+        modo: 0o755,
+        contenido: include_str!("../../deploy/99-megadaemon.rust.sh"),
+    },
     Entrada {
         origen: "deploy/99-megadaemon.sh",
-        destino: Destino::Servicio("99-megadaemon.sh"),
+        destino: Destino::Prefijo("99-megadaemon.sh.completo"),
         modo: 0o755,
         contenido: include_str!("../../deploy/99-megadaemon.sh"),
     },
     Entrada {
-        origen: "deploy/97-megadaemon-keeper.sh",
+        origen: "deploy/97-megadaemon-keeper.rust.sh",
         destino: Destino::Servicio("97-megadaemon-keeper.sh"),
+        modo: 0o755,
+        contenido: include_str!("../../deploy/97-megadaemon-keeper.rust.sh"),
+    },
+    Entrada {
+        origen: "deploy/97-megadaemon-keeper.sh",
+        destino: Destino::Prefijo("97-megadaemon-keeper.sh.completo"),
         modo: 0o755,
         contenido: include_str!("../../deploy/97-megadaemon-keeper.sh"),
     },
     Entrada {
-        origen: "deploy/98-cloudflared.sh",
+        origen: "deploy/98-cloudflared.rust.sh",
         destino: Destino::Servicio("98-cloudflared.sh"),
+        modo: 0o755,
+        contenido: include_str!("../../deploy/98-cloudflared.rust.sh"),
+    },
+    Entrada {
+        origen: "deploy/98-cloudflared.sh",
+        destino: Destino::Prefijo("98-cloudflared.sh.completo"),
         modo: 0o755,
         contenido: include_str!("../../deploy/98-cloudflared.sh"),
     },

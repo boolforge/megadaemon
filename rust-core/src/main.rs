@@ -103,6 +103,24 @@ fn main() {
     }
 
     match args[1].as_str() {
+        // MEASURED (2026-12-04, el jefe): «sustituye el shell por Rust e
+        // intégralo en MegaDaemon».  El supervisor, el keeper y el túnel ya
+        // estaban ESCRITOS en Rust (movil/supervisor.rs, movil/keeper.rs)
+        // pero no eran alcanzables: el móvil seguía con 1.927 líneas de shell.
+        // Estos subcomandos son los que sustituyen a `99-megadaemon.sh`,
+        // `97-megadaemon-keeper.sh` y `98-cloudflared.sh`.
+        "supervisor" => {
+            let cfg = megadaemon_core::movil::Config::desde_entorno();
+            megadaemon_core::movil::supervisor::correr(&cfg);
+        }
+        "keeper" => {
+            let cfg = megadaemon_core::movil::Config::desde_entorno();
+            megadaemon_core::movil::keeper::correr(&cfg);
+        }
+        "tunel" => {
+            let cfg = megadaemon_core::movil::Config::desde_entorno();
+            megadaemon_core::movil::supervisor::correr_tunel(&cfg);
+        }
         "cockpit" => {
             let port = args
                 .get(2)
