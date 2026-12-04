@@ -3760,6 +3760,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 );
                 json!({
                     "ok": true, "source": p.source, "notes": p.notes,
+                    "summary": p.summary,
+                    "steps": p.steps.iter().map(|s| json!({
+                        "title": s.title, "why": s.why, "acceptance": s.acceptance,
+                        "risk": s.risk, "kind": s.kind
+                    })).collect::<Vec<Value>>(),
                     "model": crate::agent_core::modelo_elegido(Some(modelo.as_str())),
                     "tasks": p.tasks.iter().map(|t| json!({
                         "kind": t.kind, "payload": t.payload, "priority": t.priority

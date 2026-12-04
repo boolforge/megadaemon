@@ -24,9 +24,26 @@ use std::collections::HashMap;
 #[derive(Clone, Debug)]
 pub struct Plan {
     pub goal: String,
+    /// One sentence that says what the plan achieves (empty with the
+    /// heuristic, which has no model to write it).
+    pub summary: String,
+    /// The steps of the plan, in order: what to do, why, how to know it is
+    /// done, the risk and (when it maps to a known task) the kind.
+    pub steps: Vec<PlanStep>,
     pub tasks: Vec<PlannedTask>,
     pub source: String,
     pub notes: String,
+}
+
+/// One step of a plan.
+#[derive(Clone, Debug, Default)]
+pub struct PlanStep {
+    pub title: String,
+    pub why: String,
+    pub acceptance: String,
+    pub risk: String,
+    /// A known task kind, or empty when the step is free-form.
+    pub kind: String,
 }
 
 /// Tarea planificada (aún no encolada).
@@ -288,11 +305,30 @@ pub fn heuristic_plan(goal: &str) -> Plan {
     }
 
     if tasks.is_empty() {
-        notes.push_str("No heuristic match: the device summary and the system state are executed.");
+        // MEASURED (2026-12-04, the boss): "the heuristic is shit".  An
+        // unknown objective planned a reverse-engineering task with an empty
+        // file.  The generic method is now the one a careful engineer would
+        // follow: know the state, look for the context the user already has,
+        // do the work with the coding agent and check the result.
+        notes.push_str(
+            "No heuristic match: the generic method (state, context, work, verification) is used.",
+        );
         tasks.push(PlannedTask {
             kind: "device.overview".into(),
             payload: json!({}),
             priority: 5,
+            deps: vec![],
+        });
+        tasks.push(PlannedTask {
+            kind: "search.conversations".into(),
+            payload: json!({ "query": goal }),
+            priority: 5,
+            deps: vec![],
+        });
+        tasks.push(PlannedTask {
+            kind: "code.task".into(),
+            payload: json!({ "goal": goal }),
+            priority: 6,
             deps: vec![],
         });
         tasks.push(PlannedTask {
@@ -304,10 +340,43 @@ pub fn heuristic_plan(goal: &str) -> Plan {
     }
     Plan {
         goal: goal.to_string(),
+        summary: String::new(),
+        steps: pasos_de_tareas(&tasks),
         tasks,
         source: "heuristic".into(),
         notes,
     }
+}
+
+/// The steps that describe a list of tasks (the heuristic has no model to
+/// write prose: every step is the task itself, said in words).
+fn pasos_de_tareas(tasks: &[PlannedTask]) -> Vec<PlanStep> {
+    tasks
+        .iter()
+        .map(|t| {
+            let detalle = t
+                .payload
+                .get("goal")
+                .or_else(|| t.payload.get("query"))
+                .or_else(|| t.payload.get("file"))
+                .or_else(|| t.payload.get("url"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            PlanStep {
+                title: if detalle.is_empty() {
+                    format!("Run {}", t.kind)
+                } else {
+                    format!("Run {}: {}", t.kind, detalle)
+                },
+                why: String::new(),
+                acceptance: String::new(),
+                risk: String::new(),
+                kind: t.kind.clone(),
+            }
+        })
+        .collect()
 }
 
 /// The first path-looking token of an objective (a file to work on).
@@ -564,94 +633,183 @@ pub fn extraer_tareas(texto: &str, goal: &str) -> Vec<PlannedTask> {
     out
 }
 
+/// The system prompt of the planner.
+///
+/// MEASURED (2026-12-04, the phone): with this prompt the free providers
+/// (`groq-free`, `ovhcloud-free`, `pollinations-free`) answer a clean JSON
+/// object with a summary and 3-8 steps (title, why, acceptance, risk, kind),
+/// and the local engine answers an error text (`ERR_RC127: ... git:
+/// inaccessible or not found`).  The old prompt asked for an array of known
+/// kinds, the local engine rejected it with its grammar and the plan was
+/// ALWAYS the heuristic.
+const PLAN_SYSTEM: &str = "You are the planner of MegaDaemon, an autonomous daemon that runs on a phone and a PC and has tools for the device, the conversations of the user, reverse engineering, code and the web. Turn the goal into a plan a careful engineer would follow. Answer ONLY with one JSON object, no prose and no markdown fence: {\"summary\": \"<one sentence>\", \"steps\": [{\"title\": \"<what to do>\", \"why\": \"<why>\", \"acceptance\": \"<how to know it is done>\", \"risk\": \"<what can go wrong>\", \"kind\": \"<a known kind or empty>\"}]}. Rules: between 3 and 8 steps, in order; every step concrete and verifiable; use a known kind only when the step is exactly one of: device.overview, device.apps, search.conversations, conversations.digest, messaging.ingest, sync.local, sync.web, web.scrape, apk.inventory, apk.analyze, updates.plan, profile.analyze, alerts.check, capabilities.verify, code.task, self.improve, re.analyze, re.extract, re.struct, re.mba, re.dex; otherwise leave kind empty.";
+
+/// The plan of a model's answer, whatever shape it came in: the JSON object
+/// the prompt asks for, a JSON array of `{kind, payload}` or `kind|payload`
+/// lines.  Every step is KEPT (the planner plans anything); only the
+/// executable tasks are restricted to the known kinds.
+pub fn extraer_plan(texto: &str, goal: &str) -> (String, Vec<PlanStep>, Vec<PlannedTask>) {
+    let mut summary = String::new();
+    let mut steps: Vec<PlanStep> = Vec::new();
+    let mut tasks: Vec<PlannedTask> = Vec::new();
+    let limpio = texto
+        .trim()
+        .trim_start_matches("```json")
+        .trim_start_matches("```")
+        .trim_end_matches("```")
+        .trim();
+    // 1) The JSON object with `steps` (what the prompt asks for).
+    if let (Some(inicio), Some(fin)) = (limpio.find('{'), limpio.rfind('}')) {
+        if fin > inicio {
+            if let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&limpio[inicio..=fin]) {
+                summary = o
+                    .get("summary")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                let arr = o
+                    .get("steps")
+                    .or_else(|| o.get("tasks"))
+                    .and_then(|s| s.as_array())
+                    .cloned()
+                    .unwrap_or_default();
+                for s in arr {
+                    let campo = |n: &str| {
+                        s.get(n)
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .trim()
+                            .to_string()
+                    };
+                    let title = campo("title");
+                    let kind = campo("kind");
+                    if title.is_empty() && kind.is_empty() {
+                        continue;
+                    }
+                    let conocido = is_known_kind(&kind);
+                    if steps.len() < 8 {
+                        steps.push(PlanStep {
+                            title: if title.is_empty() {
+                                kind.clone()
+                            } else {
+                                title.clone()
+                            },
+                            why: campo("why"),
+                            acceptance: campo("acceptance"),
+                            risk: campo("risk"),
+                            kind: if conocido { kind.clone() } else { String::new() },
+                        });
+                    }
+                    if conocido && tasks.len() < 8 {
+                        let mut payload = s.get("payload").cloned().unwrap_or_else(|| json!({}));
+                        if let Value::Object(ref mut m) = payload {
+                            if !m.contains_key("goal") {
+                                m.insert("goal".into(), json!(title));
+                            }
+                            if !m.contains_key("query") {
+                                m.insert("query".into(), json!(goal));
+                            }
+                        }
+                        tasks.push(PlannedTask {
+                            kind,
+                            payload,
+                            priority: 5,
+                            deps: vec![],
+                        });
+                    }
+                }
+            }
+        }
+    }
+    // 2) The old shapes: an array of `{kind, payload}` and `kind|payload`
+    //    lines (or prose that mentions a known kind).
+    if steps.is_empty() {
+        for t in extraer_tareas(texto, goal) {
+            steps.push(PlanStep {
+                title: format!("Run {}", t.kind),
+                why: String::new(),
+                acceptance: String::new(),
+                risk: String::new(),
+                kind: t.kind.clone(),
+            });
+            tasks.push(t);
+        }
+    }
+    (summary, steps, tasks)
+}
+
+/// Planifica con el modelo. `Err` = el motivo por el que no pudo.
 fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
-    // MEASURED (2026-12-03): with the local engine DOWN this function spent a
-    // whole call for the engine to return the error text and the plan to be
-    // dropped BY ACCIDENT (that text has no "kind|payload" line).  Now the
-    // engine is checked FIRST: if it is not there, the plan is the
-    // deterministic heuristic and the reason travels with it.
-    let elegido = modelo_elegido(model);
-    // MEASURED (2026-12-04, phone, the boss: "heuristic? it should be more
-    // proactive"): the selector of the UI sends the local engine and when it
-    // is DOWN `modelo_disponible` failed and the planner gave up, so the
-    // plan was ALWAYS the heuristic.  It does not give up any more: the
-    // cascade (whatever model can answer) is asked before falling back.
-    // MEASURED (2026-12-04, CI): the reason why the chosen model was not
-    // available has to travel with the error: the plan must NEVER fall to the
-    // heuristic without saying why.
-    let motivo_no_disponible = modelo_disponible(&elegido).err();
-    let disponible = motivo_no_disponible.is_none();
+    let pedido = modelo_elegido(model);
+    let explicito = model.map(|m| m.trim()).filter(|m| !m.is_empty()).is_some();
+    let motivo_no_disponible = if explicito {
+        modelo_disponible(&pedido).err()
+    } else {
+        None
+    };
     let con_motivo = |msg: String| match motivo_no_disponible.as_ref() {
         Some(base) => format!("{} | {}", base, msg),
         None => msg,
     };
-    // MEASURED (2026-12-04, the boss): "Heuristic? WTF, use the local LLM and
-    // make them work".  The prompt asked for `kind|payload` lines IN SPANISH
-    // and the parser dropped everything that was not exactly that: a small
-    // model answers with prose (or with JSON) and the plan was discarded ⇒
-    // the agent ALWAYS ended up in the heuristic.  Now the prompt asks for
-    // JSON in English and the parser accepts the three shapes a model really
-    // produces (JSON, `kind|payload` lines, and lines that mention a kind).
-    let system = "You are the planner of MegaDaemon. Answer ONLY with a JSON array of tasks, \
-                  one object per task: {\"kind\": \"<kind>\", \"payload\": {}}. \
-                  Valid kinds: sync.local, sync.web, search.conversations, apk.inventory, \
-                  updates.plan, profile.analyze, messaging.ingest, alerts.check, \
-                  conversations.digest, messaging.digest, device.overview, web.scrape, \
-                  capabilities.verify, code.task, self.improve, re.analyze, \
-                  re.extract, re.struct, re.mba, re.dex. At most 4 tasks. \
-                  No prose, no explanations.";
-    // MEASURED (2026-12-03): con un modelo REMOTO se usa la puerta
-    // ESTRICTA (sin cascada): si el proveedor elegido falla, la respuesta
-    // NO la da otro en silencio (eso era lo que hacia "todo aguas").
-    let mut elegido = elegido;
-    let mut res = if !disponible {
-        elegido = "cascada".to_string();
-        crate::providers::execute_chat(goal, None, None, Some(system), 512)
-    } else if elegido == "local-seere" || elegido == "local" {
-        crate::providers::execute_chat(goal, Some("local-seere"), None, Some(system), 512)
-    } else {
-        crate::providers::execute_chat_strict(goal, Some(&elegido), None, Some(system), 512)
-    };
-    // MEASURED (2026-12-04, the boss: "Heuristic? WTF, use the local LLM and
-    // make them work"): the local engine REJECTS the planner prompt with its
-    // grammar ("Unsupported literals") and answers nothing usable, so the
-    // plan fell to the heuristic even with the LLM available.  The planner
-    // now tries the CASCADE (whatever model can answer) before giving up.
-    if extraer_tareas(&res.reply, goal).is_empty() {
-        let cascada = crate::providers::execute_chat(goal, None, None, Some(system), 512);
-        if !extraer_tareas(&cascada.reply, goal).is_empty() {
-            res = cascada;
-            elegido = "cascada".to_string();
+    let probar = |nombre: &str, res: &crate::providers::ChatResult| -> Option<Plan> {
+        if res.reply.trim().is_empty() {
+            return None;
         }
-    }
-    if res.reply.trim().is_empty() {
-        return Err(con_motivo(format!(
-            "the model '{}' answered nothing",
-            elegido
-        )));
-    }
-    let tasks = extraer_tareas(&res.reply, goal);
-    if tasks.is_empty() {
-        Err(con_motivo(format!(
-            "the model '{}' did not return any known task",
-            elegido
-        )))
-    } else {
-        Ok(Plan {
+        let (summary, steps, tasks) = extraer_plan(&res.reply, goal);
+        if steps.is_empty() {
+            return None;
+        }
+        let n_pasos = steps.len();
+        let n_tareas = tasks.len();
+        Some(Plan {
             goal: goal.to_string(),
+            summary,
+            steps,
             tasks,
-            source: elegido.clone(),
+            source: nombre.to_string(),
             notes: format!(
-                "Plan generated by {} ({}).",
-                elegido,
-                if elegido == "local-seere" {
-                    "local LLM, 0 tokens"
-                } else {
-                    "the provider you chose"
-                }
+                "Plan generated by {} ({} step(s), {} executable task(s)).",
+                nombre, n_pasos, n_tareas
             ),
         })
+    };
+    // MEASURED (2026-12-04, the phone, the boss: "the heuristic is shit"):
+    // the local engine answers the planner prompt with an error text, so the
+    // planner asks the CASCADE first (the free providers answer a clean JSON
+    // plan) and only uses the model the user chose when there is one.
+    if explicito {
+        if motivo_no_disponible.is_some() {
+            return Err(con_motivo(format!(
+                "the model '{}' cannot be used",
+                pedido
+            )));
+        }
+        let res = if pedido == "local-seere" || pedido == "local" {
+            crate::providers::execute_chat(goal, Some("local-seere"), None, Some(PLAN_SYSTEM), 900)
+        } else {
+            crate::providers::execute_chat_strict(goal, Some(&pedido), None, Some(PLAN_SYSTEM), 900)
+        };
+        if let Some(p) = probar(&pedido, &res) {
+            return Ok(p);
+        }
     }
+    let res = crate::providers::execute_chat(goal, None, None, Some(PLAN_SYSTEM), 900);
+    if let Some(p) = probar("cascada", &res) {
+        return Ok(p);
+    }
+    // One retry: the model is told that its answer was not a plan.
+    let aviso = format!(
+        "{}\n\nYour previous answer was not a valid plan. Answer ONLY with the JSON object with summary and steps.",
+        goal
+    );
+    let res = crate::providers::execute_chat(&aviso, None, None, Some(PLAN_SYSTEM), 900);
+    if let Some(p) = probar("cascada", &res) {
+        return Ok(p);
+    }
+    Err(con_motivo(
+        "no model returned a plan (the chosen model and the free providers were asked)".to_string(),
+    ))
 }
 
 /// The kinds the agent may plan: the WHITE LIST (nothing else is ever run).
@@ -790,6 +948,11 @@ pub fn run_with_model(
     json!({
         "ok": true,
         "goal": goal,
+        "summary": p.summary,
+        "steps": p.steps.iter().map(|s| json!({
+            "title": s.title, "why": s.why, "acceptance": s.acceptance,
+            "risk": s.risk, "kind": s.kind
+        })).collect::<Vec<Value>>(),
         "plan_source": p.source,
         "notes": p.notes,
         "tasks": ids,
@@ -1758,6 +1921,8 @@ mod tests {
     fn un_run_se_guarda_con_sus_salidas_y_se_vuelve_a_leer() {
         let p = Plan {
             goal: "mi objetivo".into(),
+            summary: String::new(),
+            steps: vec![],
             tasks: vec![PlannedTask {
                 kind: "sync.local".into(),
                 payload: json!({ "x": 1 }),
@@ -1865,4 +2030,32 @@ mod tests {
         assert_eq!(s["ok"], json!(true));
         assert!(s["known_task_kinds"].as_array().unwrap().len() >= 15);
     }
+
+    /// MEASURED (2026-12-04, the phone): the free providers answer the
+    /// planner prompt with this shape.  The plan keeps EVERY step (also the
+    /// free-form ones) and only the known kinds become executable tasks.
+    #[test]
+    fn el_plan_del_modelo_conserva_los_pasos_y_solo_ejecuta_kinds_conocidos() {
+        let r = "{\"summary\":\"Do it.\",\"steps\":[
+{\"title\":\"Read the conversations\",\"why\":\"context\",\"acceptance\":\"a digest exists\",\"risk\":\"none\",\"kind\":\"conversations.digest\"},
+{\"title\":\"Write the migration\",\"why\":\"the store is JSON\",\"acceptance\":\"the tests are green\",\"risk\":\"the sandbox cannot compile\",\"kind\":\"\"},
+{\"title\":\"Invented\",\"kind\":\"rm -rf /\"}]}";
+        let (summary, steps, tasks) = super::extraer_plan(r, "goal");
+        assert_eq!(summary, "Do it.");
+        assert_eq!(steps.len(), 3);
+        assert_eq!(steps[1].kind, "");
+        assert_eq!(steps[1].acceptance, "the tests are green");
+        assert_eq!(steps[2].kind, "");
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].kind, "conversations.digest");
+        assert_eq!(tasks[0].payload["goal"], "Read the conversations");
+    }
+
+    #[test]
+    fn el_plan_heuristico_tiene_pasos() {
+        let p = heuristic_plan("sincroniza mis conversaciones de chatgpt");
+        assert!(!p.steps.is_empty());
+        assert!(p.steps.iter().any(|s| s.kind == "sync.local"));
+    }
+
 }
