@@ -51,13 +51,13 @@ pub fn max_rondas() -> u32 {
     crate::effective_config::u64_de("agente.debate_max_rondas", 5) as u32
 }
 
-/// Los turnos que el presupuesto del debate gasta por paso (the knob
+/// The turns the budget of the debate spends per step (the knob
 /// `agente.debate_turnos_por_paso`).
 pub fn turnos_por_paso() -> u32 {
     crate::effective_config::u64_de("agente.debate_turnos_por_paso", 2) as u32
 }
 
-/// Los turnos extra que el presupuesto del debate gasta por tarea (the knob
+/// The extra turns the budget of the debate spends per task (the knob
 /// `agente.debate_turnos_extra`).
 pub fn turnos_extra() -> u32 {
     crate::effective_config::u64_de("agente.debate_turnos_extra", 4) as u32

@@ -70,7 +70,7 @@ const EJECUTADAS: &str = "ordenes-ejecutadas.json";
 /// its factory default.
 pub const MAX_POR_CICLO: usize = 8;
 
-/// El límite de órdenes por ciclo (el knob `cola.max_por_ciclo`).
+/// The limit of orders per cycle (the knob `cola.max_por_ciclo`).
 pub fn max_por_ciclo() -> usize {
     crate::effective_config::u64_de("cola.max_por_ciclo", MAX_POR_CICLO as u64).max(1) as usize
 }
