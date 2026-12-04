@@ -146,8 +146,8 @@ impl CadenaAuditoria {
     /// Recalcula la cadena y dice si esta intacta.
     pub fn verificar(&self) -> Informe {
         let mut anterior = self.limite_hash;
-        let mut esperado_seq = self.limite_seq + 1;
-        for entrada in &self.entradas {
+        for (indice, entrada) in self.entradas.iter().enumerate() {
+            let esperado_seq = self.limite_seq + 1 + indice as i64;
             if entrada.seq != esperado_seq {
                 return Informe {
                     entradas: self.entradas.len(),
@@ -177,7 +177,6 @@ impl CadenaAuditoria {
                 };
             }
             anterior = entrada.hash;
-            esperado_seq += 1;
         }
         Informe {
             entradas: self.entradas.len(),
