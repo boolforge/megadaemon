@@ -1286,10 +1286,14 @@ fn daily_budget_cell() -> &'static std::sync::Mutex<DailyBudgetState> {
     static CELL: std::sync::OnceLock<std::sync::Mutex<DailyBudgetState>> =
         std::sync::OnceLock::new();
     CELL.get_or_init(|| {
-        let limit_usd = std::env::var("MEGADAEMON_DAILY_BUDGET_USD")
-            .ok()
-            .and_then(|s| s.trim().parse::<f64>().ok())
-            .filter(|v| v.is_finite() && *v >= 0.0);
+        // MEASURED (2026-12-04): the environment does NOT seed the explicit
+        // override any more.  `config_efectiva` already applies it to the
+        // configuration, so the environment keeps winning over the stored
+        // file, AND the API (`POST /api/budget`) can still lower or raise
+        // the cap on the fly.  With the old code the environment was ALSO the
+        // override, so an API change was silently ignored whenever the
+        // environment was set.
+        let limit_usd: Option<f64> = None;
         std::sync::Mutex::new(DailyBudgetState {
             day_epoch: DailyBudgetState::current_day(),
             limit_usd,
@@ -1298,24 +1302,41 @@ fn daily_budget_cell() -> &'static std::sync::Mutex<DailyBudgetState> {
     })
 }
 
-/// The EFFECTIVE cap of the daily budget (USD), with the guard in hand.
+/// The EFFECTIVE cap of the daily budget (USD) and where it comes from.
 ///
 /// MEASURED (2026-12-03): the cap only came from the environment, so the knob
 /// `cuota.presupuesto_diario_usd` was decoration too: the UI showed it and
-/// changing it did nothing.  Now the configuration (which the environment
-/// can still override) is the cap and it is read on every call.
-fn limite_de(g: &mut DailyBudgetState) -> Option<f64> {
+/// changing it did nothing.
+///
+/// MEASURED (2026-12-04): fixing the dotted paths of the configuration made
+/// that knob live for the first time, and it BROKE the two overrides: the
+/// configuration (5 USD/day by default) trumped the explicit cap set by the
+/// environment or by `POST /api/budget`, so the API answered "cap set" and
+/// nothing changed.  The precedence is now explicit and single:
+///
+/// 1. the explicit override (`POST /api/budget`, the MCP tool);
+/// 2. the configuration (the environment is applied to it);
+/// 3. no cap at all.
+///
+/// `0` means "NO cap" in EVERY channel (configuration, environment, API): the
+/// same number has to mean the same thing everywhere, or it is a trap.
+fn limite_de(g: &mut DailyBudgetState) -> (Option<f64>, &'static str) {
+    // 1) the EXPLICIT override (POST /api/budget, the MCP tool): it is the
+    //    freshest decision and the one the boss takes on the spot.
+    match g.limit_usd {
+        Some(v) if v > 0.0 => return (Some(v), "override"),
+        // 0 in the override means NO cap, exactly like 0 in the configuration.
+        Some(_) => return (None, "override"),
+        None => {}
+    }
+    // 2) the configuration (the environment is applied to it, so the
+    //    environment wins over the stored file).
     let cfg = crate::config_efectiva::f64_de("cuota.presupuesto_diario_usd", -1.0);
     if cfg > 0.0 {
-        return Some(cfg);
+        (Some(cfg), "config")
+    } else {
+        (None, "config")
     }
-    if cfg == 0.0 {
-        // MEASURED (2026-12-03): a 0 in the configuration means NO cap (the
-        // user said so explicitly); the old value of the environment (0
-        // meant "no paid call at all") is only used if there is no knob.
-        return None;
-    }
-    g.limit_usd
 }
 
 /// The EFFECTIVE cap of the daily budget (USD) (`None` = no cap).
@@ -1324,10 +1345,16 @@ pub fn limite_presupuesto() -> Option<f64> {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     g.rollover_if_needed();
-    limite_de(&mut g)
+    limite_de(&mut g).0
 }
 
-/// Configura el límite de gasto diario en USD (`None` = sin límite).
+/// Sets the EXPLICIT daily cap in USD, which wins over the configuration.
+///
+/// * `Some(v)` with `v > 0`: the cap is `v` USD/day.
+/// * `Some(0)`: NO cap (the same meaning as 0 in the configuration).
+/// * `None`: there is no explicit override, so the configuration decides
+///   (`cuota.presupuesto_diario_usd`, which the environment can still
+///   override).
 pub fn set_daily_budget_usd(limit: Option<f64>) {
     let mut g = daily_budget_cell()
         .lock()
@@ -1363,7 +1390,9 @@ pub fn daily_budget_permite(p: &ProviderEntry, _max_tokens: u32) -> bool {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     g.rollover_if_needed();
-    match limite_de(&mut g) {
+    match limite_de(&mut g).0 {
+        // A cap of 0 cannot reach here (`limite_de` turns it into "no cap"),
+        // but if it ever does the safe answer is to refuse the paid call.
         Some(cap) if cap <= 0.0 => false,
         Some(cap) => g.spend_usd < cap,
         None => true,
@@ -1543,11 +1572,12 @@ pub fn daily_budget_snapshot() -> Value {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     g.rollover_if_needed();
-    let cap = limite_de(&mut g);
+    let (cap, source) = limite_de(&mut g);
     let remaining = cap.map(|c| (c - g.spend_usd).max(0.0));
     json!({
         "day_epoch": g.day_epoch,
-        "limit_usd": limite_de(&mut g),
+        "limit_usd": cap,
+        "limit_source": source,
         "spend_usd": g.spend_usd,
         "remaining_usd": remaining,
         "tokens_total": g.tokens_total,

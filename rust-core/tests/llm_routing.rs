@@ -965,6 +965,64 @@ fn presupuesto_diario_bloquea_pago_al_superar_limite_y_permite_gratis() {
     );
 }
 
+/// MEASURED (2026-12-04): the configuration has a real cap now (5 USD/day by
+/// default) and it used to TRUMP the explicit cap set through the API, so
+/// `POST /api/budget` answered "cap set" and nothing changed.
+#[test]
+fn el_tope_explicito_manda_sobre_la_configuracion() {
+    let _lock = DAILY_BUDGET_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let _guard = BudgetGuard;
+    megadaemon_core::providers::reset_daily_budget();
+
+    // Without an explicit override the configuration decides.
+    megadaemon_core::providers::set_daily_budget_usd(None);
+    let cfg = megadaemon_core::config_efectiva::f64_de("cuota.presupuesto_diario_usd", -1.0);
+    let esperado = if cfg > 0.0 { Some(cfg) } else { None };
+    assert_eq!(
+        megadaemon_core::providers::limite_presupuesto(),
+        esperado,
+        "without an override the configuration decides"
+    );
+
+    // The explicit override wins over the configuration.
+    megadaemon_core::providers::set_daily_budget_usd(Some(0.0005));
+    assert_eq!(
+        megadaemon_core::providers::limite_presupuesto(),
+        Some(0.0005),
+        "the explicit override wins over the configuration"
+    );
+
+    // And the snapshot says where the cap comes from.
+    let snap = megadaemon_core::providers::daily_budget_snapshot();
+    assert_eq!(snap["limit_usd"].as_f64(), Some(0.0005));
+    assert_eq!(snap["limit_source"].as_str(), Some("override"));
+    megadaemon_core::providers::set_daily_budget_usd(None);
+    let snap = megadaemon_core::providers::daily_budget_snapshot();
+    assert_eq!(snap["limit_source"].as_str(), Some("config"));
+}
+
+/// `0` has to mean the same thing in EVERY channel: NO cap.
+#[test]
+fn cero_significa_sin_tope_en_todos_los_canales() {
+    let _lock = DAILY_BUDGET_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let _guard = BudgetGuard;
+    megadaemon_core::providers::reset_daily_budget();
+
+    megadaemon_core::providers::set_daily_budget_usd(Some(0.0));
+    assert_eq!(
+        megadaemon_core::providers::limite_presupuesto(),
+        None,
+        "0 in the override means NO cap"
+    );
+    let snap = megadaemon_core::providers::daily_budget_snapshot();
+    assert!(snap["limit_usd"].is_null());
+    assert_eq!(snap["limit_source"].as_str(), Some("override"));
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 6. Casos que faltaban (v16): default del vault, camino local, credencial
 //    opcional, fallo de transporte, respuesta ilegible y TIER en la traza.

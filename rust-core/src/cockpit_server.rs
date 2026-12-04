@@ -2235,6 +2235,9 @@ fn handle_client(mut stream: TcpStream) {
                 };
                 send_json(&mut stream, &v);
             }
+            // The explicit cap of the daily spend (USD): `limit_usd` sets the
+            // OVERRIDE (0 = no cap), `null` removes it so that the
+            // configuration decides, and `reset` zeroes the counters of the day.
             "/api/budget" => {
                 if method == "POST" {
                     let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
