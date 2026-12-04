@@ -3522,7 +3522,7 @@ chelines
 chelsea
 chen
 cheng
-cheque
+check
 chequear
 chequeo
 chequera
@@ -9059,7 +9059,7 @@ gregory
 gremio
 greta
 gretchen
-grey
+gray
 grial
 griega
 griego

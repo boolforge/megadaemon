@@ -257,7 +257,7 @@ fn main() -> ExitCode {
             } else if let Some(m) = arg("--fail") {
                 Outcome::Failed { error: m }
             } else if let Some(m) = arg("--cancel") {
-                Outcome::Cancelled { reason: m }
+                Outcome::Canceled { reason: m }
             } else {
                 return die("falta --ok, --fail o --cancel");
             };

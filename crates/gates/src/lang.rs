@@ -126,6 +126,116 @@ const ES_DEBIL: &[&str] = &[
 
 const ES_MARCAS: &[char] = &['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', '¿', '¡'];
 
+/// British spellings and their American form.
+///
+/// MEASURED (2026-12-04, the boss): "convert ALL to American English".
+/// The language gate only knew Spanish, so a British spelling passed as
+/// English and the repository ended up with two Englishes.  The list is the
+/// usual suspects of technical prose: the -ise/-ize and -our/-or families,
+/// the doubled consonants and the words that differ outright.
+pub const BRITANICOS: &[(&str, &str)] = &[
+    ("analyse", "analyze"),
+    ("analysed", "analyzed"),
+    ("analysing", "analyzing"),
+    ("authorise", "authorize"),
+    ("authorised", "authorized"),
+    ("behaviour", "behavior"),
+    ("behaviours", "behaviors"),
+    ("cancelled", "canceled"),
+    ("cancelling", "canceling"),
+    ("catalogue", "catalog"),
+    ("centre", "center"),
+    ("centres", "centers"),
+    ("colour", "color"),
+    ("colours", "colors"),
+    ("customise", "customize"),
+    ("customised", "customized"),
+    ("defence", "defense"),
+    ("enquiry", "inquiry"),
+    ("enquiries", "inquiries"),
+    ("fibre", "fiber"),
+    ("grey", "gray"),
+    ("initialise", "initialize"),
+    ("initialised", "initialized"),
+    ("initialisation", "initialization"),
+    ("judgement", "judgment"),
+    ("labelled", "labeled"),
+    ("labelling", "labeling"),
+    ("licence", "license"),
+    ("licences", "licenses"),
+    ("localisation", "localization"),
+    ("metre", "meter"),
+    ("modelled", "modeled"),
+    ("modelling", "modeling"),
+    ("normalise", "normalize"),
+    ("normalised", "normalized"),
+    ("offence", "offense"),
+    ("optimise", "optimize"),
+    ("optimised", "optimized"),
+    ("organisation", "organization"),
+    ("organisations", "organizations"),
+    ("practise", "practice"),
+    ("prioritise", "prioritize"),
+    ("prioritised", "prioritized"),
+    ("programme", "program"),
+    ("programmes", "programs"),
+    ("recognise", "recognize"),
+    ("recognised", "recognized"),
+    ("serialise", "serialize"),
+    ("serialised", "serialized"),
+    ("serialisation", "serialization"),
+    ("specialise", "specialize"),
+    ("specialised", "specialized"),
+    ("standardised", "standardized"),
+    ("summarise", "summarize"),
+    ("summarised", "summarized"),
+    ("synchronise", "synchronize"),
+    ("synchronised", "synchronized"),
+    ("towards", "toward"),
+    ("travelled", "traveled"),
+    ("travelling", "traveling"),
+    ("utilise", "utilize"),
+    ("utilised", "utilized"),
+    ("utilisation", "utilization"),
+    ("whilst", "while"),
+];
+
+/// The British spellings of a text: (line, british, american).
+///
+/// The match is on whole words, case-insensitive: "licence" is a finding,
+/// "licences" too, and a path or an identifier that contains it as a part
+/// is not (the boundary keeps the false positives away).
+pub fn britanismos(texto: &str) -> Vec<(usize, &'static str, &'static str)> {
+    let mut out = Vec::new();
+    for (n, linea) in texto.lines().enumerate() {
+        let baja = linea.to_lowercase();
+        for (br, us) in BRITANICOS {
+            if contiene_palabra(&baja, br) {
+                out.push((n + 1, *br, *us));
+            }
+        }
+    }
+    out
+}
+
+/// Does the text contain the word (whole word, case-insensitive)?
+fn contiene_palabra(texto: &str, palabra: &str) -> bool {
+    let mut desde = 0usize;
+    while let Some(i) = texto[desde..].find(palabra) {
+        let inicio = desde + i;
+        let fin = inicio + palabra.len();
+        let antes = texto[..inicio].chars().next_back();
+        let despues = texto[fin..].chars().next();
+        let limite_antes = antes.map(|c| !c.is_alphanumeric() && c != '_').unwrap_or(true);
+        let limite_despues = despues.map(|c| !c.is_alphanumeric() && c != '_').unwrap_or(true);
+        if limite_antes && limite_despues {
+            return true;
+        }
+        desde = fin;
+    }
+    false
+}
+
 /// The known languages.
 pub const PERFILES: &[Perfil] = &[
     Perfil {

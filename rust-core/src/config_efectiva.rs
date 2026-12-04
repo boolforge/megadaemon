@@ -67,7 +67,7 @@ pub fn por_defecto() -> Value {
             "exigir_api_key": false,
             // MEASURED (2026-12-04): the factory default is the value the
             // code REALLY used (60/min), so wiring the knob does not change
-            // the behaviour of an instance that never touched it.
+            // the behavior of an instance that never touched it.
             "rate_max_peticiones": 60,
             // MEASURED (2026-12-04): the factory default is the value the
             // code REALLY used: the limit did NOT apply to the loopback

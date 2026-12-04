@@ -174,8 +174,8 @@ AgentAuthCapabilities { logout: bool }
 **`SetSessionModeRequest`** — `{ sessionId: string, modeId: string }`
 **`PromptRequest`** — `{ prompt: ContentBlock[] }`
 **`PromptResponse`** — `{ stopReason: StopReason }`
-**`StopReason`** — `end_turn | max_tokens | max_turn_requests | refusal | cancelled`
-**`Usage`** — `{ max_tokens, max_turn_requests, refusal, cancelled, totalTokens, inputTokens, outputTokens, thoughtTokens, cachedWriteTokens }`
+**`StopReason`** — `end_turn | max_tokens | max_turn_requests | refusal | canceled`
+**`Usage`** — `{ max_tokens, max_turn_requests, refusal, canceled, totalTokens, inputTokens, outputTokens, thoughtTokens, cachedWriteTokens }`
 **`CancelNotification`** — `{ sessionId: string }`
 **`SystemPrompt`** — `{ content: string }`
 
@@ -209,7 +209,7 @@ AgentAuthCapabilities { logout: bool }
 
 | Variante | Campos |
 |---|---|
-| `cancelled` | `{ outcome: "cancelled" }` |
+| `canceled` | `{ outcome: "canceled" }` |
 | `selected` | `{ outcome: "selected", optionId: string }` |
 
 **`PermissionOption`** — `{ optionId: string, name: string, kind: … }`

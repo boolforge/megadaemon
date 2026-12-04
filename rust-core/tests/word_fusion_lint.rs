@@ -526,7 +526,7 @@ fn no_word_fusions_in_comments_and_docs() {
     // are the verbatim traces of the very incidents the lint was born from).
     // Judging it is judging history: rewriting it would falsify the record and
     // the next regeneration would bring it back.  It stays OUT of the
-    // judgement, but it still COUNTS for the frequencies (a real word appears
+    // judgment, but it still COUNTS for the frequencies (a real word appears
     // many times; an artifact appears once - and the corpus is a lot of text).
     let para_contar = corpus(&root, true);
     let para_juzgar = corpus(&root, false);

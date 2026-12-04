@@ -30,7 +30,7 @@ pub enum State {
     Paused,
     Done,
     Failed,
-    Cancelled,
+    Canceled,
 }
 
 impl State {
@@ -41,7 +41,7 @@ impl State {
             State::Paused => "paused",
             State::Done => "done",
             State::Failed => "failed",
-            State::Cancelled => "cancelled",
+            State::Canceled => "canceled",
         }
     }
     fn from_str(s: &str) -> State {
@@ -50,7 +50,7 @@ impl State {
             "paused" => State::Paused,
             "done" => State::Done,
             "failed" => State::Failed,
-            "cancelled" => State::Cancelled,
+            "canceled" => State::Canceled,
             _ => State::Pending,
         }
     }
@@ -220,7 +220,7 @@ pub fn cancel(id: &str) -> bool {
     let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
     if let Some(t) = q.iter_mut().find(|t| t.id == id) {
         if t.state == State::Pending || t.state == State::Running {
-            t.state = State::Cancelled;
+            t.state = State::Canceled;
             t.finished_at = Some(now());
             record(&format!("cancel:{}", id), &json!({ "kind": t.kind }));
             drop(q);
@@ -592,7 +592,7 @@ fn rango_estado(s: State) -> u8 {
         State::Paused => 3,
         State::Pending => 2,
         State::Failed => 1,
-        State::Cancelled => 0,
+        State::Canceled => 0,
     }
 }
 
@@ -800,7 +800,7 @@ mod tests {
         assert_eq!(t.priority, 5);
         assert_eq!(t.state, State::Pending);
         cancel(&id);
-        assert_eq!(get(&id).unwrap().state, State::Cancelled);
+        assert_eq!(get(&id).unwrap().state, State::Canceled);
     }
 
     #[test]

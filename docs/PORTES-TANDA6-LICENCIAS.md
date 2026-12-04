@@ -539,6 +539,51 @@ El upstream es de licencia dual (MIT OR Apache-2.0: `LICENSE-MIT` y `LICENSE-APA
 * `Result<Self>` del upstream -> `Option<Self>` con un `RESPALDO` explicito (el proveedor local): un modelo que no se reconoce no se guarda como "desconocido";
 * los nombres van en espanol.
 
+## `rust-core/src/respuesta_cuota.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/respuesta_cuota.rs` |
+| proyecto upstream | `avensolutions/ai-allowance` |
+| licencia | MIT |
+| destino en el daemon | `rust-core/src/quota_guard.rs` |
+| fichero upstream | `src/providers/claude.rs` (`UsageData / RateLimits / parse_helper_output`) |
+| sha256 del fichero upstream | `26995e9c61f8cae0a041e934a23316a418e5c645deffaf03cbcc9ca3b70cd6d4` |
+
+### Aviso de atribucion (MIT)
+
+```
+MIT License
+
+Copyright (c) 2026 avensolutions.ai
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Modificaciones
+
+* `chrono` fuera: la marca ISO-8601 se convierte a epoch con aritmetica propia (el daemon no depende del crate `chrono`);
+* `serde::Deserialize` fuera: la lectura es tolerante con `serde_json::Value` (el daemon ya lo tiene), asi que un campo nuevo del proveedor no rompe la lectura;
+* la forma generica (`limits[]`, con `percent` y `scope.model.display_name`) y la tipada (`model_scoped`, con `utilization`) se leen como la misma magnitud con dos nombres;
+* el identificador de la ventana es de Claude (el del upstream), pero el destino es `rust-core/src/quota_guard.rs`;
+* los mensajes de error son TEXTO VISIBLE (acaban siendo el motivo de un rechazo) y van en INGLES; el codigo y los comentarios en espanol.
+
 ## Repos SIN permiso de copiar (se reimplementa, no se copia)
 
 Los repos sin LICENSE en la raiz no tienen cesion de derechos: su codigo NO se

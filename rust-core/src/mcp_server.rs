@@ -486,7 +486,7 @@ pub fn handle_rpc(req: &Value) -> Option<Value> {
         None => return None, // notificación
     };
     match method {
-        "notifications/initialized" | "notifications/cancelled" => None,
+        "notifications/initialized" | "notifications/canceled" => None,
         _ => match result {
             Some(r) => Some(json!({ "jsonrpc": "2.0", "id": id_val, "result": r })),
             None => Some(json!({

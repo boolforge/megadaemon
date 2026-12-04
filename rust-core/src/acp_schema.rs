@@ -556,7 +556,7 @@ pub enum StopReason {
     /// Tope de turnos alcanzado.
     MaxTurnRequests,
     /// Cancelado por el cliente.
-    Cancelled,
+    Canceled,
     /// El cliente pidió el refinamiento.
     Refusal,
 }
@@ -873,7 +873,7 @@ impl std::fmt::Display for ErrorCode {
             ErrorCode::MethodNotFound => "Method not found",
             ErrorCode::InvalidParams => "Invalid params",
             ErrorCode::InternalError => "Internal error",
-            ErrorCode::RequestCancelled => "Request cancelled",
+            ErrorCode::RequestCancelled => "Request canceled",
             ErrorCode::AuthRequired => "Authentication required",
             ErrorCode::ResourceNotFound => "Resource not found",
         };

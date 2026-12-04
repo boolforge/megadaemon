@@ -2,7 +2,7 @@
   "routes.get.api.v2.agentic": "Local self-improvement loop: phases, learning notes, failures and proposed adjustments.",
   "routes.post.api.v2.secretos": "Installs the providers that live in Google Drive (the secrets of the agent). The report never carries a key: only its sha16.",
   "routes.get.api.v2.gates": "The gates of the repository running IN-PROCESS inside MegaDaemon: the self-test proves that every gate still sees its own problem.",
-  "routes.get.api.v2.alerts": "Active alerts with severity, dedup, acknowledgement and webhook channel state.",
+  "routes.get.api.v2.alerts": "Active alerts with severity, dedup, acknowledgment and webhook channel state.",
   "routes.get.api.v2.antigravity": "Antigravity (the phone's agentic engine): language server state, Google session, real model catalog and task queue. 1 fetch per view.",
   "routes.get.api.v2.antigravity.conversation": "Reads a full Antigravity conversation. Parameter ?id= (cascadeId).",
   "routes.get.api.v2.antigravity.conversations": "Conversations (cascades) of the Antigravity agent: id, title, state, steps and workspaces.",

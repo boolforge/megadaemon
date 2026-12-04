@@ -1857,7 +1857,7 @@ pub const V2_OPCODES: &[OpcodeDef] = &[
     },
     OpcodeDef {
         opcode: 109,
-        name: "CENTRE",
+        name: "Center",
         arity: 0,
     },
     OpcodeDef {

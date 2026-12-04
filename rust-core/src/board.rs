@@ -95,7 +95,7 @@ pub enum TaskState {
     /// Terminada con error.
     Failed,
     /// Cancelada.
-    Cancelled,
+    Canceled,
 }
 
 impl TaskState {
@@ -107,7 +107,7 @@ impl TaskState {
             TaskState::Running => "running",
             TaskState::Done => "done",
             TaskState::Failed => "failed",
-            TaskState::Cancelled => "cancelled",
+            TaskState::Canceled => "canceled",
         }
     }
 
@@ -118,7 +118,7 @@ impl TaskState {
             "running" | "in_progress" => TaskState::Running,
             "done" | "ok" | "completed" => TaskState::Done,
             "failed" | "fail" | "error" => TaskState::Failed,
-            "cancelled" | "canceled" => TaskState::Cancelled,
+            "canceled" | "canceled" => TaskState::Canceled,
             _ => TaskState::Queued,
         }
     }
@@ -127,7 +127,7 @@ impl TaskState {
     pub fn is_terminal(&self) -> bool {
         matches!(
             self,
-            TaskState::Done | TaskState::Failed | TaskState::Cancelled
+            TaskState::Done | TaskState::Failed | TaskState::Canceled
         )
     }
 }
@@ -140,7 +140,7 @@ pub fn can_transition(from: TaskState, to: TaskState) -> bool {
     use TaskState::*;
     match (from, to) {
         (Queued, Claimed) => true,
-        (Queued, Cancelled) => true,
+        (Queued, Canceled) => true,
         (Claimed, Running) => true,
         // un agente puede reclamar y terminar sin pasar por "running":
         // el flujo real es reclamar -> trabajar -> reportar, y el "running"
@@ -149,12 +149,12 @@ pub fn can_transition(from: TaskState, to: TaskState) -> bool {
         (Claimed, Failed) => true,
         // el agente devuelve el trabajo o se le cae el lease
         (Claimed, Queued) => true,
-        (Claimed, Cancelled) => true,
+        (Claimed, Canceled) => true,
         (Running, Done) => true,
         (Running, Failed) => true,
         // se le cayó el lease a mitad: vuelve a la cola
         (Running, Queued) => true,
-        (Running, Cancelled) => true,
+        (Running, Canceled) => true,
         _ => false,
     }
 }
@@ -340,7 +340,7 @@ pub enum Outcome {
         error: String,
     },
     /// Cancelada.
-    Cancelled {
+    Canceled {
         /// Motivo.
         reason: String,
     },
@@ -1009,10 +1009,10 @@ impl BoardStore for SqliteStore {
                     "failed",
                     json!({"error": error}).to_string(),
                 ),
-                Outcome::Cancelled { reason } => (
-                    TaskState::Cancelled,
+                Outcome::Canceled { reason } => (
+                    TaskState::Canceled,
                     Some(reason.clone()),
-                    "cancelled",
+                    "canceled",
                     json!({"reason": reason}).to_string(),
                 ),
                 Outcome::Progress { note } => {
@@ -1394,7 +1394,7 @@ impl BoardStore for LocalQueue {
         let next = match outcome {
             Outcome::Done { .. } => TaskState::Done,
             Outcome::Failed { .. } => TaskState::Failed,
-            Outcome::Cancelled { .. } => TaskState::Cancelled,
+            Outcome::Canceled { .. } => TaskState::Canceled,
             Outcome::Progress { .. } => return Ok(t),
         };
         if !can_transition(t.state, next) {

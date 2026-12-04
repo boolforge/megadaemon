@@ -29,7 +29,7 @@
 //!   `SSH forward supervisor`, que **NO** se implementan aquí: ver abajo).
 //! * La **cola** que se consulta es la real del repo, `task_scheduler.rs`
 //!   (MEASURED): estados `Pending`, `Running`, `Paused`, `Done`, `Failed`,
-//!   `Cancelled`; y por tarea `node` (a quién se asignó), `lease_expira`
+//!   `Canceled`; y por tarea `node` (a quién se asignó), `lease_expira`
 //!   (lease), `resume_after` (pausa), `attempts`/`max_attempts`.
 //! * El **patrón de autenticación fail-closed** ya existe en el repo
 //!   (`cockpit_server.rs`): token 0600 en `<state_dir>/cockpit_token` ⇒ aquí

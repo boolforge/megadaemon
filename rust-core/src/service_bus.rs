@@ -87,7 +87,7 @@ impl TaskType {
         Some(match k.as_str() {
             "inference" | "inferencia" | "infer" | "decide" | "decision" => TaskType::Inference,
             "build" | "code" | "codigo" | "programacion" => TaskType::Build,
-            "analysis" | "analisis" | "analyze" | "analyse" | "reasoning" => TaskType::Analysis,
+            "analysis" | "analisis" | "analyze" | "analyze" | "reasoning" => TaskType::Analysis,
             "writing" | "redaccion" | "write" | "draft" | "text" => TaskType::Writing,
             _ => return None,
         })

@@ -238,7 +238,7 @@ impl EstadoSesion {
     /// (igual que `board.rs` con los estados del tablón).
     pub fn desde_nombre(s: &str) -> EstadoSesion {
         match s.trim().to_ascii_lowercase().as_str() {
-            "cancelada" | "canceled" | "cancelled" => EstadoSesion::Cancelada,
+            "cancelada" | "canceled" | "canceled" => EstadoSesion::Cancelada,
             "terminada" | "terminated" | "ended" => EstadoSesion::Terminada,
             _ => EstadoSesion::Activa,
         }

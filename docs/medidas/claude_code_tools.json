@@ -2045,7 +2045,7 @@
           "tipo": "number",
           "obligatorio": false,
           "compuesto": false,
-          "desc": "How many pending dynamic-loop wakeups stop:true cancelled. 0 means nothing was pending — a recurring /loop cron is not cancelled by stop:true."
+          "desc": "How many pending dynamic-loop wakeups stop:true canceled. 0 means nothing was pending — a recurring /loop cron is not canceled by stop:true."
         }
       ],
       "n_campos_entrada": 5,

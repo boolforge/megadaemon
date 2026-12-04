@@ -16,7 +16,7 @@ pub enum JobStatus {
     Running,
     Completed,
     Failed,
-    Cancelled,
+    Canceled,
 }
 
 impl JobStatus {
@@ -26,7 +26,7 @@ impl JobStatus {
             Self::Running => "running",
             Self::Completed => "completed",
             Self::Failed => "failed",
-            Self::Cancelled => "cancelled",
+            Self::Canceled => "canceled",
         }
     }
 
@@ -35,7 +35,7 @@ impl JobStatus {
             "running" => Self::Running,
             "completed" => Self::Completed,
             "failed" => Self::Failed,
-            "cancelled" => Self::Cancelled,
+            "canceled" => Self::Canceled,
             _ => Self::Pending,
         }
     }
@@ -103,7 +103,7 @@ impl JobQueue {
         Connection::open(&self.db_path).map_err(|e| format!("open job db: {}", e))
     }
 
-    /// Enqueues a job idempotently: if an existing non-cancelled job has the same
+    /// Enqueues a job idempotently: if an existing non-canceled job has the same
     /// `idempotency_key`, returns that existing job without duplicating side effects.
     pub fn enqueue(
         &self,
@@ -211,7 +211,7 @@ impl JobQueue {
         let now = now_epoch();
         let changed = conn
             .execute(
-                "UPDATE jobs SET status = 'cancelled', lease_until = NULL, updated_at = ?1 WHERE id = ?2 AND status IN ('pending', 'running')",
+                "UPDATE jobs SET status = 'canceled', lease_until = NULL, updated_at = ?1 WHERE id = ?2 AND status IN ('pending', 'running')",
                 params![now, id],
             )
             .map_err(|e| format!("cancel job: {}", e))?;

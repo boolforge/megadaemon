@@ -7,7 +7,9 @@
 //! MEASURED (2026-12-03): the `ui-chromium` job was GREEN without validating
 //! anything (the same mistake, not repeated).
 
-use crate::{arnes, higiene, knobs, lex, nativo, propietario, sintaxis, ui, unsafe_gate, yaml};
+use crate::{
+    arnes, higiene, knobs, lang, lex, nativo, propietario, sintaxis, ui, unsafe_gate, yaml,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -203,6 +205,28 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
             && lex::cuenta_unsafe_impl(&codigo) == 1
             && lex::cuenta_transmute(&codigo) == 1;
         out.push(("medir", ok));
+    }
+
+    // --- the language: Spanish comments and British spellings ---------------
+    // MEASURED (2026-12-04, the boss): "convert ALL to American English ...
+    // improve massively the gate".  A gate that always passes is a broken
+    // gate: this proves the detector still finds what it has to find.
+    {
+        let es = lang::detectar("/// el fichero está en la carpeta del móvil");
+        let en = lang::detectar("/// this is the file that we read every day");
+        out.push(("lang-espanol", es == lang::Idioma::Es && en == lang::Idioma::En));
+
+        let br = lang::britanismos("/// The colour of the behaviour is analysed.");
+        let us = lang::britanismos("/// The color of the behavior is analyzed.");
+        out.push((
+            "lang-britanico",
+            br.len() == 3 && us.is_empty() && br.iter().any(|(_, b, _)| *b == "colour"),
+        ));
+
+        // A word that CONTAINS the British one is not a finding (the
+        // boundary keeps the false positives away).
+        let dentro = lang::britanismos("/// colourful and behaviorism are fine.");
+        out.push(("lang-britanico-limite", dentro.is_empty()));
     }
 
     out

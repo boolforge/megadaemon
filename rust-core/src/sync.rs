@@ -656,7 +656,7 @@ pub fn tool_definitions() -> Value {
                     "services": {
                         "type": "array",
                         "items": { "type": "string", "enum": ["chatgpt","claude","gemini","deepseek","kimi","perplexity","mistral","copilot","poe"] },
-                        "description": "Services to synchronise; if omitted, all of them."
+                        "description": "Services to synchronize; if omitted, all of them."
                     },
                     "include_cookies": { "type": "boolean", "default": false, "description": "Also extracts session cookies (plain text) for the web-side pull." }
                 }
@@ -664,7 +664,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "search_conversations",
-            "description": "Searches in ALL the synchronised conversations (ChatGPT, Claude, DeepSeek, Kimi, ...) and returns fragments with service, conversation, role and score.",
+            "description": "Searches in ALL the synchronized conversations (ChatGPT, Claude, DeepSeek, Kimi, ...) and returns fragments with service, conversation, role and score.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -682,7 +682,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "list_conversations",
-            "description": "Lists the synchronised conversations (title, service, messages, date).",
+            "description": "Lists the synchronized conversations (title, service, messages, date).",
             "inputSchema": {
                 "type": "object",
                 "properties": {

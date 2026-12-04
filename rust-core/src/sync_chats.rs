@@ -3332,7 +3332,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "sync_chats_list",
-            "description": "Lists the synchronised conversations with their origin (local_db/web_api/export/notificaciones), their access level and the number of verified messages.",
+            "description": "Lists the synchronized conversations with their origin (local_db/web_api/export/notificaciones), their access level and the number of verified messages.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

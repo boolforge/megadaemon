@@ -719,7 +719,7 @@ pub fn leer_bitacora(pkg: &str, lineas: usize) -> Value {
 pub fn tool_definition() -> Value {
     json!({
         "name": "re_masivo",
-        "description": "Massive RE per app: it prioritises the apps with root detection (with the WHY), analyses each one as a unit of work with its own budget and log, and returns a compact DIGEST (a table) instead of the full dumps. It changes nothing: it only observes.",
+        "description": "Massive RE per app: it prioritises the apps with root detection (with the WHY), analyzes each one as a unit of work with its own budget and log, and returns a compact DIGEST (a table) instead of the full dumps. It changes nothing: it only observes.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -758,7 +758,7 @@ pub fn dispatch(args: &Value) -> Value {
         "analizar" => {
             let pkg = s("paquete");
             if pkg.is_empty() {
-                return json!({"ok": false, "error": "falta_paquete", "hint": "indicate the package to analyse"});
+                return json!({"ok": false, "error": "falta_paquete", "hint": "indicate the package to analyze"});
             }
             analizar_app(&pkg, &p)
         }

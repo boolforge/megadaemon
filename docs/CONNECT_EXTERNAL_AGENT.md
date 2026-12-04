@@ -80,7 +80,7 @@ La lista de herramientas incluye (entre otras):
 ═══════════════════════════════════════════════════════════════════
 a) Descubre qué APKs hay instaladas y su estado:
      app_control  → listar paquetes
-     apk_inventory → analyse / dump de una APK concreta
+     apk_inventory → analyze / dump de una APK concreta
 b) Para cada APK que te interese:
      - decompila el DEX a pseudo-Java y produce el mapa de desofuscación
        (tool de decompilación DEX de MegaDaemon)

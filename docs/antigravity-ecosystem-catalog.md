@@ -192,7 +192,7 @@ https://github.com/Yhoanes/antigravity-android
   el IDE como app **standalone** para Android, con toolchain **nativa ARM64**
   (incluye Ghidra para ingeniería inversa en el propio móvil).
 - **Stack**: Java · **Licencia**: NOASSERTION (sin SPDX claro) · **★ 7**.
-- **Advertencias**: licence ambigua ⇒ leer el LICENSE del repo antes de
+- **Advertencias**: license ambigua ⇒ leer el LICENSE del repo antes de
   redistribuir derivados. Es el que permite **decompilar `liblanguage_server.so`
   en el propio móvil** sin PC.
 

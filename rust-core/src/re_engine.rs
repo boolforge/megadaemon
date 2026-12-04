@@ -729,7 +729,7 @@ pub fn deobfuscar(path: &Path, o: &OpcionesDeofuscacion) -> Result<Value, String
                 None => {
                     out["control_flow_flattening"] = json!({
                         "detectado": false,
-                        "nota": "there is no dispatcher (block with entry grade >= 3) in the analysed window",
+                        "nota": "there is no dispatcher (block with entry grade >= 3) in the analyzed window",
                     });
                 }
             }

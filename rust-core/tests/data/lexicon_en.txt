@@ -892,7 +892,7 @@ ammunition
 amnesia
 amnesty
 among
-amongst
+among
 amor
 amore
 amos
@@ -913,7 +913,7 @@ ana
 anakin
 anal
 analogy
-analyse
+analyze
 analysis
 analyst
 analysts
@@ -1565,7 +1565,7 @@ austrian
 authentic
 authenticity
 author
-authorised
+authorized
 authorities
 authority
 authorization
@@ -2071,7 +2071,7 @@ behaves
 behaving
 behavior
 behavioral
-behaviour
+behavior
 beheaded
 behind
 behold
@@ -3296,7 +3296,7 @@ cancel
 canceled
 canceling
 cancellation
-cancelled
+canceled
 cancer
 candace
 candice
@@ -3512,7 +3512,7 @@ cat
 catacombs
 catalina
 catalog
-catalogue
+catalog
 catalyst
 catapult
 catastrophe
@@ -3621,8 +3621,8 @@ centers
 centimeters
 centimetres
 central
-centre
-centres
+center
+centers
 cents
 centuries
 centurion
@@ -3834,7 +3834,7 @@ chen
 cheng
 chennai
 cheon
-cheque
+check
 cheques
 cher
 cherie
@@ -4389,10 +4389,10 @@ colorful
 coloring
 colors
 colossal
-colour
+color
 coloured
 colourful
-colours
+colors
 colt
 colton
 columbia
@@ -5059,7 +5059,7 @@ councilor
 counsel
 counseling
 counselling
-counsellor
+counselor
 counselor
 counselors
 count
@@ -5796,7 +5796,7 @@ defeats
 defect
 defective
 defects
-defence
+defense
 defences
 defend
 defendant
@@ -6711,7 +6711,7 @@ drapes
 drastic
 drastically
 drat
-draught
+draft
 draw
 drawer
 drawers
@@ -7301,8 +7301,8 @@ enormous
 enormously
 enough
 enquire
-enquiries
-enquiry
+inquiries
+inquiry
 enraged
 enrico
 enrique
@@ -8089,7 +8089,7 @@ fiasco
 fiat
 fiber
 fibers
-fibre
+fiber
 fibres
 fickle
 fiction
@@ -8778,7 +8778,7 @@ fugitive
 fugitives
 fuhrer
 fuji
-fulfil
+fulfill
 fulfill
 fulfilled
 fulfilling
@@ -9498,7 +9498,7 @@ greta
 gretchen
 gretel
 grew
-grey
+gray
 greyhound
 grid
 grief
@@ -11704,7 +11704,7 @@ jetson
 jew
 jewel
 jeweler
-jewellery
+jewelry
 jewelry
 jewels
 jewish
@@ -11835,7 +11835,7 @@ judd
 jude
 judge
 judged
-judgement
+judgment
 judges
 judging
 judgment
@@ -12668,7 +12668,7 @@ libraries
 library
 libya
 lice
-licence
+license
 license
 licensed
 licenses
@@ -12823,7 +12823,7 @@ literature
 liters
 lithium
 litigation
-litre
+liter
 litres
 litter
 little
@@ -13531,7 +13531,7 @@ martyrs
 maru
 marv
 marvel
-marvellous
+marvelous
 marvelous
 marvin
 marwan
@@ -13902,7 +13902,7 @@ methane
 method
 methods
 meticulous
-metre
+meter
 metres
 metro
 metropolis
@@ -14199,7 +14199,7 @@ mod
 mode
 model
 modeling
-modelling
+modeling
 models
 moderate
 moderation
@@ -15208,7 +15208,7 @@ off-duty
 off-key
 off-limits
 off-line
-offence
+offense
 offences
 offend
 offended
@@ -15421,7 +15421,7 @@ ore
 oregon
 organ
 organic
-organisation
+organization
 organise
 organised
 organising
@@ -16477,7 +16477,7 @@ plot
 plots
 plotted
 plotting
-plough
+plow
 plow
 ploy
 pluck
@@ -16735,7 +16735,7 @@ practice
 practiced
 practices
 practicing
-practise
+practice
 practised
 practising
 prada
@@ -17011,10 +17011,10 @@ profound
 profoundly
 prognosis
 program
-programme
+program
 programmed
 programmer
-programmes
+programs
 programming
 programs
 progress
@@ -17727,8 +17727,8 @@ reckoned
 reckoning
 reckons
 reclaim
-recognise
-recognised
+recognize
+recognized
 recognition
 recognize
 recognized
@@ -19320,7 +19320,7 @@ self-centered
 self-confidence
 self-conscious
 self-control
-self-defence
+self-defense
 self-defense
 self-destruct
 self-esteem
@@ -21264,7 +21264,7 @@ sulk
 sulking
 sullivan
 sully
-sulphur
+sulfur
 sultan
 sulu
 sum
@@ -22416,7 +22416,7 @@ touya
 tov
 tow
 toward
-towards
+toward
 towed
 towel
 towels
@@ -22562,10 +22562,10 @@ traveled
 traveler
 travelers
 traveling
-travelled
+traveled
 traveller
 travellers
-travelling
+traveling
 travels
 travers
 travis
@@ -22870,7 +22870,7 @@ tyra
 tyranny
 tyrant
 tyrants
-tyre
+tire
 tyres
 tyrone
 tyson
@@ -23994,7 +23994,7 @@ which
 whichever
 whiff
 while
-whilst
+while
 whim
 whimpering
 whimpers

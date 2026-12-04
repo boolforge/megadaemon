@@ -152,7 +152,7 @@ called from `rust-core/src/cockpit_server.rs`, `movil/antigravity.rs`,
 | `msx2_font_extractor.py` | 64 | the same |
 | `scummvm_savegame_parser.py` | 29 | the same |
 
-They are the plugins of the reverse-engineering catalogue: a plugin = "here
+They are the plugins of the reverse-engineering catalog: a plugin = "here
 is how you read this format".  The Rust side already has the framework
 (`plugin_data.rs`, `app_intel.rs`); these three are **the last Python
 plugins** and each one is small enough to port as a unit with its tests.

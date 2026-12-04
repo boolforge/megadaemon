@@ -30,7 +30,7 @@ Consecuencias medidas:
 * **Almacén**: SQLite (`rusqlite`, ya dependencia) ⇒ transacciones, sin
   pérdida de actualizaciones, sin ficheros que se pisen.
 * **Fila**: un único tipo `Task` (columnas indexadas + `payload` JSON abierto).
-* **Estados**: `queued → claimed → running → done|failed|cancelled`, con la
+* **Estados**: `queued → claimed → running → done|failed|canceled`, con la
   tabla de transiciones legales en **un solo sitio**
   (`board::can_transition`): nadie escribe un estado sin pasar por ahí ⇒ no
   hay deriva silenciosa.

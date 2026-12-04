@@ -146,7 +146,7 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 
 | Repo | URL | Qué es | Licencia | Lenguaje | Relevancia | Acción concreta | Dónde aterriza | Prioridad |
 |---|---|---|---|---|---|---|---|---|
-| wix/detox | https://github.com/wix/detox | Framework E2E *grey-box* para React Native: sincroniza el hilo JS, el bridge, las animaciones y la red | MIT (fichero `LICENSE`) | JavaScript | REFERENCIA | documentar como referencia | — (exige un binario de test dentro de la app ⇒ no aplica al modelo agente-externo) | P2 |
+| wix/detox | https://github.com/wix/detox | Framework E2E *gray-box* para React Native: sincroniza el hilo JS, el bridge, las animaciones y la red | MIT (fichero `LICENSE`) | JavaScript | REFERENCIA | documentar como referencia | — (exige un binario de test dentro de la app ⇒ no aplica al modelo agente-externo) | P2 |
 | android/android-test | https://github.com/android/android-test | Bibliotecas AndroidX Test, runners y orquestadores (JUnit 4 + tests funcionales de UI) | Apache-2.0 (fichero `LICENSE`) | Java (+ Kotlin) | REFERENCIA | documentar como referencia | — (mismo motivo que Espresso) | P2 |
 | Xposed-Modules-Repo/io.github.s1ddhants1.swiftbackupprem | https://github.com/Xposed-Modules-Repo/io.github.s1ddhants1.swiftbackupprem | Módulo Xposed/LSPosed/LSPatch que **desbloquea funciones premium** de Swift Backup y activa backups en la nube | MIT (fichero `LICENSE`) | Kotlin + JNI en C | REFERENCIA | documentar como referencia | **No se adopta** (§4 de `QA_SECURITY_HARNESS_SPEC.md`): es desbloqueo de licencia de terceros. Lo útil del repo es el **formato del contenedor Swift Backup**, que ya se lee en `backup_formats.rs` + `aegis.rs` + `argon2.rs` | P2 |
 

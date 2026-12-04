@@ -1,7 +1,7 @@
 # Plan de optimización extrema del binario de MegaDaemon
 
 **Fecha:** 2026-11-25 · **Base medida:** asset `megadaemon-core-android-arm64` publicado
-(42.988.440 B = **41,00 MiB**), analysed con `readelf -SW` sobre el fichero real.
+(42.988.440 B = **41,00 MiB**), analyzed con `readelf -SW` sobre el fichero real.
 
 **Regla del proyecto:** *nada de fantasmadas*. Cada palanca de este documento
 tiene (a) una medición de partida, (b) un riesgo declarado y (c) un criterio de

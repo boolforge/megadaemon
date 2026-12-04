@@ -2605,7 +2605,7 @@ pub fn families() -> Vec<Family> {
             note: "Cada navegador tiene su perfil y sus cookies: consolidar aquí SIEMPRE pierde datos.",
         },
         Family {
-            key: "licence-drm",
+            key: "license-drm",
             title: "Apps con licencia/DRM (Lucky Patcher y familia)",
             packages: Vec::new(),
             consolidation: Consolidation::AnalysisOnly,
@@ -2663,7 +2663,7 @@ fn family_keywords(key: &str) -> &'static [&'static str] {
             "splitscreen",
             "wifikeyboard",
         ],
-        "licence-drm" => &["luckypatcher", "lucky", "crack", "patcher", "drm"],
+        "license-drm" => &["luckypatcher", "lucky", "crack", "patcher", "drm"],
         _ => &[],
     }
 }

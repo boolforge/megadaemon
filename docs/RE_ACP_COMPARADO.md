@@ -121,7 +121,7 @@ PromptResponse     { stop_reason: StopReason, usage: Option<Usage>, meta }
 Usage              { total_tokens: u64, input_tokens: u64, output_tokens: u64,
                      thought_tokens: Option<u64>, cached_read_tokens: Option<u64>,
                      cached_write_tokens: Option<u64>, meta }
-StopReason         = EndTurn | MaxTokens | MaxTurnRequests | Refusal | Cancelled
+StopReason         = EndTurn | MaxTokens | MaxTurnRequests | Refusal | Canceled
 AgentCapabilities  { load_session: bool, prompt_capabilities, mcp_capabilities,
                      session_capabilities, auth: AgentAuthCapabilities,
                      providers: Option<ProvidersCapabilities>, meta }

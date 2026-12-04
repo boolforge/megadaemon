@@ -2936,7 +2936,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         }
                         "cancel" => {
                             let id = args.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
-                            q.cancel(id).map(|c| json!({"ok": true, "cancelled": c}))
+                            q.cancel(id).map(|c| json!({"ok": true, "canceled": c}))
                         }
                         _ => {
                             let limit =

@@ -23,7 +23,7 @@
 //!                   the boss RULES: if a key was edited by hand, the engine
 //!                   proposes it but does not apply it.
 //!   * error      - the error that repeats the most and the live alerts.
-//!   * research   - the live catalogue of models (what there is, what is
+//!   * research   - the live catalog of models (what there is, what is
 //!                   free, at what price).
 //!
 //! Every proposal comes from a MEASURED fact, carries its reason and the
@@ -40,7 +40,7 @@ pub const USO: &str = "usage";
 pub const EXPERIENCIA: &str = "experience";
 /// The source of a proposal: the errors that repeat.
 pub const ERRORES: &str = "error";
-/// The source of a proposal: what the research (the live catalogue) says.
+/// The source of a proposal: what the research (the live catalog) says.
 pub const INVESTIGACION: &str = "research";
 
 /// The evidence of the four sources.
@@ -52,7 +52,7 @@ pub struct Evidencia {
     pub experiencia: Value,
     /// Errors: the error that repeats and the live alerts.
     pub errores: Value,
-    /// Research: the live catalogue of models and the price in use.
+    /// Research: the live catalog of models and the price in use.
     pub investigacion: Value,
 }
 
@@ -258,7 +258,7 @@ pub fn evidencia() -> Evidencia {
         .to_string();
     let modelo = modelo_en_uso();
     // MEASURED (2026-12-03): with NO model in use the search would return
-    // the first models of the catalogue and the price would be attributed to
+    // the first models of the catalog and the price would be attributed to
     // the wrong model: without a model there is no price.
     let en_catalogo = if modelo.trim().is_empty() {
         Vec::new()
@@ -416,7 +416,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
             key: "cuota.presupuesto_diario_usd".to_string(),
             value: json!(nuevo),
             reason: format!(
-                "the catalogue prices the model in use and {} token(s) today cost about ${:.4}: set the daily budget to ${:.4}",
+                "the catalog prices the model in use and {} token(s) today cost about ${:.4}: set the daily budget to ${:.4}",
                 tokens, estimado, nuevo
             ),
             source: INVESTIGACION.to_string(),

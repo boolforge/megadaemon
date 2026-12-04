@@ -350,9 +350,9 @@ pub const PROTOCOLOS: &[Protocolo] = &[
         id: "mcp",
         nombre: "MCP (Model Context Protocol)",
         transporte: "stdio + http",
-        que_es: "The tool protocol of the agents: the whole catalogue of tools with its schemas.",
+        que_es: "The tool protocol of the agents: the whole catalog of tools with its schemas.",
         como_se_habla: "JSON-RPC 2.0; initialize, tools/list, tools/call.",
-        donde: "rust-core/src/mcp_server.rs + rust-core/src/mcp_ext.rs (the catalogue)",
+        donde: "rust-core/src/mcp_server.rs + rust-core/src/mcp_ext.rs (the catalog)",
         operaciones: &[
             Operacion { id: "listar", que_hace: "lists the tools with their schemas", riesgo: Riesgo::Lectura },
             Operacion { id: "invocar", que_hace: "calls a tool (the policy decides what is allowed)", riesgo: Riesgo::Accion },

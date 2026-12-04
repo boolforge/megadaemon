@@ -203,7 +203,7 @@ sandbox. Medido el 30/11:
 
 ```
 dialog-photography-apparent-replies.trycloudflare.com      -> DNS FALLO
-contributors-encounter-colour-encyclopedia.trycloudflare.com -> DNS FALLO
+contributors-encounter-color-encyclopedia.trycloudflare.com -> DNS FALLO
 ```
 
 ⇒ El túnel expiró (se crée en el sandbox, y el sandbox se reinició) ⇒ no se puede re-desplegar

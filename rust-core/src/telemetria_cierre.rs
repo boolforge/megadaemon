@@ -12,7 +12,7 @@
 //!
 //! 1. El final de una peticion tiene TRES veredictos (exito, cancelado, fallo)
 //!    y el fallo tiene su MOTIVO, que no es el mismo:
-//!    * `canceled` / `cancelled` -> la cancelo el upstream;
+//!    * `canceled` / `canceled` -> la cancelo el upstream;
 //!    * el cliente cancelo -> `client_canceled`;
 //!    * una respuesta que no es un objeto -> `invalid_completed_response`;
 //!    * un tipo de evento terminal que no es `response.completed` ->
@@ -109,7 +109,7 @@ pub fn clasifica_fin(respuesta: &Value, tipo: &str) -> (Resultado, Option<Motivo
         .as_str()
         .unwrap_or_default()
         .to_ascii_lowercase();
-    if estado == "canceled" || estado == "cancelled" {
+    if estado == "canceled" || estado == "canceled" {
         return (Resultado::Cancelado, Some(Motivo::UpstreamCancelado));
     }
     if !TIPOS_TERMINALES.contains(&tipo) {
@@ -286,7 +286,7 @@ mod tests {
             clasifica_fin(&ok, "response.completed"),
             (Resultado::Exito, None)
         );
-        let cancelado = json!({"status": "cancelled"});
+        let cancelado = json!({"status": "canceled"});
         assert_eq!(
             clasifica_fin(&cancelado, "response.completed"),
             (Resultado::Cancelado, Some(Motivo::UpstreamCancelado))

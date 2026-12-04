@@ -1589,7 +1589,7 @@ Start with low concurrency. Use `cargo -j1` as a conservative baseline when buil
 16.3. Heavy-job controls.
 
 Limit concurrent:
-- Ghidra analyses;
+- Ghidra analyzes;
 - bulk extraction;
 - full builds;
 - fuzzing;

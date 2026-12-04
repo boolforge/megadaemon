@@ -231,7 +231,7 @@ permite verificar la integridad de cada descarga sin depender de GitHub.
 | `router-for-me/CLIProxyAPI` | 100 | proxy multi-modelo, expone Antigravity |
 | `decolua/9router`, `justlovemaki/AIClient2API`, `Louis-CFM/coucou`, `nguyenphutrong/quotio` | 73–100 | adaptadores que consumen Antigravity como backend |
 
-**NO VERIFICADO**: licences y contenido de los repos nuevos. No se clonaron
+**NO VERIFICADO**: licenses y contenido de los repos nuevos. No se clonaron
 (quota de la API de GitHub sin autenticar: 39 peticiones/hora). Quedan como
 candidatos a clonar con `git clone --depth 1`, que no consume cuota de API.
 

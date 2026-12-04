@@ -235,7 +235,7 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
         }
     }
     println!(
-        "files analysed: {} · unresolvable declarations: {}",
+        "files analyzed: {} · unresolvable declarations: {}",
         todos.len(),
         total
     );

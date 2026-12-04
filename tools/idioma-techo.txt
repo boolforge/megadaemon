@@ -1,0 +1,16 @@
+# Techos del IDIOMA (los usa `md-gates lang`, en crates/gates).
+#
+# Formato:  clase|techo
+#
+# MEASURED (2026-12-04, el jefe: "convert ALL to American English ... improve
+# massively the gate"): el gate solo CONTABA, asi que la migracion podia
+# retroceder sin que nadie se enterase.  Ahora el numero es un RATCHET: solo
+# puede BAJAR.  Si una clase supera su techo, el gate es un ERROR (la
+# migracion no puede volver atras); si lo baja, el gate avisa para que se
+# baje el techo aqui.
+#
+# Clases:
+#   idioma    = comentarios en espanol (el proyecto esta en ingles)
+#   britanico = ortografia britanica (el proyecto esta en ingles americano)
+idioma|22069
+britanico|30

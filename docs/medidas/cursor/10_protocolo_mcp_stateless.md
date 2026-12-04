@@ -110,7 +110,7 @@ usuario autorice algo (p. ej. una URL) antes de seguir". Valor copiable tal cual
 | Notificación | Contenido |
 |---|---|
 | `notifications/initialized` | — (el servidor responde `202`) |
-| `notifications/cancelled` | identificador de la petición cancelada |
+| `notifications/canceled` | identificador de la petición cancelada |
 | `notifications/progress` | `progressToken` + avance |
 | `notifications/message` | `level` (enum de logging), `logger?`, `data` |
 | `notifications/tools/list_changed` | (params opcionales) |
@@ -183,7 +183,7 @@ Sobre `TaskAugmentedRequestParamsSchema` → añade `task` (opcional).
 
 | Esquema | Campos |
 |---|---|
-| `TaskStatusSchema` (enum) | `working` · `input_required` · `completed` · `failed` · `cancelled` |
+| `TaskStatusSchema` (enum) | `working` · `input_required` · `completed` · `failed` · `canceled` |
 | `TaskSchema` | `taskId` (string), `status` (enum), `ttl` (número \| null), `createdAt` (string), `lastUpdatedAt` (string), `pollInterval?` (número), `statusMessage?` (string) |
 | `CreateTaskResultSchema` | `ResultSchema` + `task` (`TaskSchema`) |
 
@@ -249,7 +249,7 @@ fallo y "de quién es la culpa" explícito. Es de lo mejor que tiene el daemon.
 `rust-core/src/mcp_server.rs` (460 líneas) **ya es** un servidor MCP sobre stdio con JSON-RPC 2.0.
 Hoy implementa: `initialize` (con `protocolVersion`, `capabilities`, `serverInfo`, `instructions`),
 `ping`, `tools/list`, `tools/call`, `resources/list`, `prompts/list`, y las notificaciones
-`notifications/initialized` / `notifications/cancelled`. Errores con `-32601` para método
+`notifications/initialized` / `notifications/canceled`. Errores con `-32601` para método
 desconocido.
 
 | Pieza del contrato | ¿Está en MD? | Acción |

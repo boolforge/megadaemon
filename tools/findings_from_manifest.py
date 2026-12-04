@@ -101,7 +101,7 @@ CLASS_ALIASES = {
     "proc": "process", "maps": "maps", "proc_maps": "maps",
     "proc_maps": "maps", "ptrace": "ptrace", "keystore": "keystore",
     "signature": "signature", "network": "network", "net": "network",
-    "behavior": "behavior", "behaviour": "behavior",
+    "behavior": "behavior", "behavior": "behavior",
     "pool_string": "pool_string", "string_pool": "pool_string",
     "pool": "pool_string", "strings": "pool_string",
 }

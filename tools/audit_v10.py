@@ -32,7 +32,7 @@ os.makedirs("/tmp/seere_audit_state", exist_ok=True)
 import seere_v10_original as V  # noqa: E402
 
 RESULTS = []
-# witnesses that verify CORRECT behaviour (reported separately, not as defects)
+# witnesses that verify CORRECT behavior (reported separately, not as defects)
 NON_DEFECTS = {"F12"}
 
 

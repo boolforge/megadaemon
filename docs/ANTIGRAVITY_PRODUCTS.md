@@ -153,7 +153,7 @@ El **IDE** de macOS **no** lo lleva. Catálogo: 192 082 funciones (arm64) y
   `com.agy`: el planificador **vive dentro de la app**, sin supervisor ni
   autostart (4 reinicios y 2 d 14 h sin ejecutar). Medido y documentado en
   `docs/ANTIGRAVITY_BACKLOG.md` (rama `agent/antigravity-backlog`).
-- **Bionic**: el binario analysed es glibc-dinámico (`NEEDED: libc.so.6`,
+- **Bionic**: el binario analyzed es glibc-dinámico (`NEEDED: libc.so.6`,
   `libm.so.6`, `libpthread.so.0`, `libdl.so.2`, `librt.so.1`,
   `libresolv.so.2`) ⇒ **no** es un binario Bionic nativo. El objetivo
   `aarch64-linux-android` del proyecto no puede enlazar contra él tal cual.

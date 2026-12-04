@@ -205,7 +205,13 @@ fn recorrer(raiz: &Path) -> Vec<PathBuf> {
             }
             if p.is_dir() {
                 match nombre.as_str() {
-                    "target" | "artifacts" | "vendor" | "node_modules" | "state" | "corpus" => {
+                    // MEASURED (2026-12-04): the material of THIRD PARTIES is
+                    // not ours to translate (the RE corpus, its tooling and
+                    // its sources): the same criterion as the syntax and
+                    // Python gates.
+                    "target" | "artifacts" | "vendor" | "node_modules" | "state" | "corpus"
+                    | "daad" | "lto-decomp" | "reference" | "re_pipeline" | "core"
+                    | "go-retool" => {
                         continue
                     }
                     _ => pila.push(p),
@@ -418,6 +424,17 @@ fn cmd_lang(args: &[String]) -> ExitCode {
                 });
             }
         }
+        // MEASURED (2026-12-04, the boss): "convert ALL to American
+        // English".  The gate only knew Spanish, so a British spelling
+        // passed as English and the repository ended up with two Englishes.
+        for (n, br, us) in lang::britanismos(&txt) {
+            hallazgos.push(Hallazgo {
+                fichero: rel_f.clone(),
+                linea: n,
+                clase: "britanico",
+                detalle: format!("{} -> {} (American English)", br, us),
+            });
+        }
     }
 
     // 3) The language of the COMMENTS must be the language of the project.
@@ -476,14 +493,40 @@ fn cmd_lang(args: &[String]) -> ExitCode {
     // migration advances in batches and the progress has to be visible.  The
     // CJK/mojibake findings (corrupted text) and the catalogs BLOCK, because
     // those are already clean.
+    // MEASURED (2026-12-04): the Spanish comments AND the British spellings
+    // are a WARNING with a RATCHET (the migration cannot go back, but a
+    // batch that is still pending does not break the build); the CJK and
+    // the mojibake (corrupted text) BLOCK, because those are already clean.
     let graves: Vec<&Hallazgo> = hallazgos
         .iter()
-        .filter(|h| h.clase != "idioma" || bloquea_idioma)
+        .filter(|h| {
+            (h.clase != "idioma" && h.clase != "britanico") || bloquea_idioma
+        })
         .collect();
     let avisos = hallazgos.len() - graves.len();
+    // MEASURED (2026-12-04, the boss): the gate printed the FIRST 100 findings
+    // and said "and N more": with 22 000 findings that hid everything that
+    // was not in the first hundred files.  Now it prints ALL of them (the
+    // log is the record) and, before, a summary by crate so the migration can
+    // be planned.
     const MAXIMO: usize = 100;
-    for h in hallazgos.iter().take(MAXIMO) {
-        let nivel = if h.clase == "idioma" && !bloquea_idioma {
+    let mut por_crate: BTreeMap<String, usize> = BTreeMap::new();
+    let mut por_clase: BTreeMap<&str, usize> = BTreeMap::new();
+    for h in &hallazgos {
+        *por_crate.entry(grupo_de(&h.fichero)).or_insert(0) += 1;
+        *por_clase.entry(h.clase).or_insert(0) += 1;
+    }
+    println!("::notice::desglose por grupo (los mas pendientes primero):");
+    let mut grupos: Vec<(&String, &usize)> = por_crate.iter().collect();
+    grupos.sort_by(|a, b| b.1.cmp(a.1));
+    for (g, n) in grupos.iter().take(20) {
+        println!("::notice::  {:<28} {:>6}", g, n);
+    }
+    for (c, n) in &por_clase {
+        println!("::notice::clase {}: {}", c, n);
+    }
+    for h in hallazgos.iter() {
+        let nivel = if (h.clase == "idioma" || h.clase == "britanico") && !bloquea_idioma {
             "warning"
         } else {
             "error"
@@ -493,13 +536,7 @@ fn cmd_lang(args: &[String]) -> ExitCode {
             nivel, h.fichero, h.clase, h.linea, h.detalle
         );
     }
-    if hallazgos.len() > MAXIMO {
-        println!(
-            "::notice::... y {} hallazgo(s) mas (el gate imprime los primeros {})",
-            hallazgos.len() - MAXIMO,
-            MAXIMO
-        );
-    }
+    let _ = MAXIMO;
     println!(
         "::notice::{} hallazgo(s) ({} grave(s), {} aviso(s)) · {} fichero(s) · {} comentario(s) revisados · idioma del proyecto: {}",
         hallazgos.len(),
@@ -511,6 +548,29 @@ fn cmd_lang(args: &[String]) -> ExitCode {
     );
     if solo_informa {
         return ExitCode::SUCCESS;
+    }
+    // MEASURED (2026-12-04, the boss): "improve massively the gate".  A gate
+    // that only counts does not force anything: the count has to be a
+    // RATCHET.  The ceilings live in `tools/idioma-techo.txt` and can only
+    // go DOWN: going above one is an ERROR (the migration cannot go back).
+    if !ficheros.is_empty() {
+        // Con `--fichero` se mide una parte: el ratchet no aplica.
+    } else if let Some((subidas, bajar)) = comprobar_ratchet_idioma(&raiz, &por_clase) {
+        for (clase, techo, real) in &subidas {
+            println!(
+                "::error::RATCHET DEL IDIOMA ROTO: {} tiene {} y su techo es {} (el idioma solo puede bajar)",
+                clase, real, techo
+            );
+        }
+        for (clase, techo, real) in &bajar {
+            println!(
+                "::warning::{}: {} de {} → baja el techo en tools/idioma-techo.txt",
+                clase, real, techo
+            );
+        }
+        if !subidas.is_empty() {
+            return ExitCode::from(1);
+        }
     }
     if graves.is_empty() {
         println!(
@@ -531,6 +591,49 @@ fn cmd_lang(args: &[String]) -> ExitCode {
         idioma
     );
     ExitCode::from(1)
+}
+
+/// The group of a path: the crate or the area it belongs to.
+fn grupo_de(fichero: &str) -> String {
+    let partes: Vec<&str> = fichero.split('/').collect();
+    match partes.as_slice() {
+        ["crates", c, ..] => format!("crates/{}", c),
+        ["rust-core", "src", m, ..] => format!("rust-core/src/{} (módulo)", m),
+        ["rust-core", "src", ..] => "rust-core/src (raíz)".to_string(),
+        [raiz, ..] => (*raiz).to_string(),
+        [] => "(raíz)".to_string(),
+    }
+}
+
+/// The ratchet of the language: the ceilings of `tools/idioma-techo.txt`.
+///
+/// Returns `(subidas, bajar)`: the classes that went OVER their ceiling (an
+/// error) and the ones that went under (a warning: the ceiling has to go
+/// down with them).
+fn comprobar_ratchet_idioma(
+    raiz: &Path,
+    por_clase: &BTreeMap<&str, usize>,
+) -> Option<(Vec<(String, usize, usize)>, Vec<(String, usize, usize)>)> {
+    let ruta = raiz.join("tools").join("idioma-techo.txt");
+    let texto = fs::read_to_string(&ruta).ok()?;
+    let mut subidas = Vec::new();
+    let mut bajar = Vec::new();
+    for linea in texto.lines() {
+        let l = linea.trim();
+        if l.is_empty() || l.starts_with('#') {
+            continue;
+        }
+        let mut it = l.split('|');
+        let clase = it.next()?.trim().to_string();
+        let techo: usize = it.next()?.trim().parse().ok()?;
+        let real = por_clase.get(clase.as_str()).copied().unwrap_or(0);
+        if real > techo {
+            subidas.push((clase, techo, real));
+        } else if real < techo {
+            bajar.push((clase, techo, real));
+        }
+    }
+    Some((subidas, bajar))
 }
 
 /// Validates the i18n catalogs: the same keys as the base and the same

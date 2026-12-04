@@ -363,7 +363,7 @@ De `https://sede.seg-social.gob.es/.../requisitos%20por%20tipo%20de%20acceso/`
 original que devolvió):
 
 > «To access the electronic services that offer this authentication method, you
-> will need to have a qualified electronic certificate recognised by Social
+> will need to have a qualified electronic certificate recognized by Social
 > Security.» (Certificado electrónico)
 
 > «Access with a qualified digital certificate via the Cl@ve platform does not
@@ -405,7 +405,7 @@ De la FAQ oficial (`ÍNDICE`, citas literales):
 De la **Carpeta Ciudadana** de la Seguridad Social (`ÍNDICE`, cita literal):
 
 > «You will need a secure digital identity, either through Cl@ve (Cl@ve Mobile
-> or Permanent Cl@ve), DNIe or any recognised digital certificate.»
+> or Permanent Cl@ve), DNIe or any recognized digital certificate.»
 
 De la página de **certificados admitidos** de la Seguridad Social (`ÍNDICE`),
 las autoridades de certificación admitidas incluyen: «Dirección General de la

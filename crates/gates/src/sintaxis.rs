@@ -13,7 +13,7 @@
 //! It is not a FORMAT gate: rustfmt only fails here if the file does NOT
 //! PARSE.
 //!
-//! The files of THIRD PARTIES are not analysed: `artifacts/` holds material
+//! The files of THIRD PARTIES are not analyzed: `artifacts/` holds material
 //! downloaded for analysis (ACPira, acpschema, mcode, goose, Codewhale) plus
 //! the decompiled code of other products: 6.206 foreign `.rs` files, 169 of
 //! them do not parse (they are Rust of other versions): the gate reported 169

@@ -4563,7 +4563,7 @@ async function loadAutoConfig() {
     { l: "Usage", v: (uso.executions || 0) + " run(s), " + (uso.failed || 0) + " failed, $" + Number(uso.spend_today_usd || 0).toFixed(4) + " spent today" },
     { l: "Experience", v: (exp.manual_changes || 0) + " manual change(s), " + (exp.edited_keys || 0) + " key(s) edited by hand (the engine never touches them)" },
     { l: "Errors", v: top ? (top.error + " (" + top.times + "x)") : "no repeated error, " + (err.alerts || 0) + " alert(s)" },
-    { l: "Research", v: (inv.models || 0) + " models in the catalogue, " + (inv.free_models || 0) + " free, model in use: " + (inv.model_in_use || "none") }
+    { l: "Research", v: (inv.models || 0) + " models in the catalog, " + (inv.free_models || 0) + " free, model in use: " + (inv.model_in_use || "none") }
   ].map(function (s) {
     return '<div class="stat"><div class="stat__label">' + esc(s.l) + '</div><div class="stat__value stat__value--sm">' + esc(s.v) + "</div></div>";
   }).join("");

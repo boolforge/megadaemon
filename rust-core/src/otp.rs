@@ -742,7 +742,7 @@ mod tests {
         let cands = extract_otp(&msg("Su barcode es 998877"));
         assert!(
             cands.iter().all(|c| c.confidence < 0.5),
-            "no debe recognise 'code' dentro de 'barcode': {cands:?}"
+            "no debe recognize 'code' dentro de 'barcode': {cands:?}"
         );
     }
 
