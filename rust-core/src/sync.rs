@@ -803,6 +803,19 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "telegram_estado",
+            "description": "What the device has of the family of clients of Telegram (the official one, its forks, AyuGram and Telegram X): which of them are installed, where their database is and how big it is, without any secret. The clients that are not in the list are discovered by their database.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "telegram_sync",
+            "description": "Reads the conversations of Telegram from the device (the official client and its forks read the text of the messages from the TL of their local cache; AyuGram has it in clear) and puts them into the conversation store. The first import reads the newest messages of every chat; the next ones only what is newer than the cursor of that chat. The text is stored as it is, without translating it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "max_messages": { "type": "integer", "default": crate::telegram_extract::NEWEST_PER_CHAT, "description": "The newest messages read per chat in the first import (and the cap of new messages per run afterwards)." } }
+            }
+        },
+        {
             "name": "conversation_hub",
             "description": "Inventory of the conversation hub: every source of conversations the daemon can reach, how many conversations each one has in the store and the state of the last import.",
             "inputSchema": { "type": "object", "properties": {} }
@@ -813,7 +826,7 @@ pub fn tool_definitions() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "source": { "type": "string", "description": "Import only this source (sync_store, chat_store, antigravity_sessions, messaging_snapshots, exports, drive)." },
+                    "source": { "type": "string", "description": "Import only this source (sync_store, chat_store, antigravity_sessions, messaging_snapshots, whatsapp, telegram, exports, drive)." },
                     "include_network": { "type": "boolean", "default": false, "description": "Also runs the sources that need the network (Drive)." }
                 }
             }
@@ -860,6 +873,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "whatsapp_estado" => Some(crate::whatsapp_extract::estado()),
         "whatsapp_sync" => Some(crate::whatsapp_extract::extraer(if n("max_messages") == 0 {
             crate::whatsapp_extract::NEWEST_PER_CHAT
+        } else {
+            n("max_messages")
+        })),
+        "telegram_estado" => Some(crate::telegram_extract::estado()),
+        "telegram_sync" => Some(crate::telegram_extract::extraer(if n("max_messages") == 0 {
+            crate::telegram_extract::NEWEST_PER_CHAT
         } else {
             n("max_messages")
         })),

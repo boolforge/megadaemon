@@ -348,6 +348,8 @@ pub mod task_sync;
 pub mod output_ceiling;
 pub mod telecom;
 pub mod telemetria;
+pub mod telegram_extract;
+pub mod telegram_tl;
 pub mod close_telemetry;
 pub mod term_state;
 pub mod tile_vram;

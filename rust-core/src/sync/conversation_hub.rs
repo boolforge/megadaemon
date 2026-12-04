@@ -122,6 +122,14 @@ pub const SOURCES: &[SourceSpec] = &[
         automatic: true,
     },
     SourceSpec {
+        id: "telegram",
+        label: "Telegram on the device (every client of the family that is installed: the official one, its forks and AyuGram; the text of the official one and of its forks is read from the TL of its local cache)",
+        origin: crate::sync_chats::Origin::LocalDb,
+        access: crate::sync_chats::AccessLevel::Completo,
+        needs_network: false,
+        automatic: true,
+    },
+    SourceSpec {
         id: "exports",
         label: "Official exports on disk (ChatGPT, Anthropic, Takeout)",
         origin: crate::sync_chats::Origin::Export,
@@ -315,6 +323,7 @@ fn collect_source(id: &str, options: &Options) -> SourceResult {
         "antigravity_sessions" => collect_antigravity(options.max_per_source),
         "messaging_snapshots" => collect_messaging_snapshots(options.max_per_source),
         "whatsapp" => collect_whatsapp(options.max_per_source),
+        "telegram" => collect_telegram(options.max_per_source),
         "exports" => collect_exports(options.max_per_source),
         "drive" => collect_drive(options.max_per_source),
         other => SourceResult::failed(format!("unknown source: {other}")),
@@ -349,6 +358,43 @@ fn collect_whatsapp(max: usize) -> SourceResult {
         .take(max)
     {
         if let Some(c) = from_search_doc(&doc, "whatsapp") {
+            convs.push(c);
+        }
+    }
+    SourceResult::ok(convs)
+}
+
+/// The conversations of Telegram: the extractor reads the database of every
+/// client of the family that is installed (the official one, its forks and
+/// AyuGram), in clear, and writes them into the store; the hub reads them
+/// back from there.
+///
+/// It needs no network: everything is read from the device.
+fn collect_telegram(max: usize) -> SourceResult {
+    // The cap of the hub is of conversations; the extractor reads the newest
+    // messages of every chat in the first run and, afterwards, only what is
+    // newer than the cursor of that chat.
+    let r = crate::telegram_extract::extraer(crate::telegram_extract::NEWEST_PER_CHAT);
+    if r["chats_read"].as_u64().unwrap_or(0) == 0 && r["cursors"].as_u64().unwrap_or(0) == 0 {
+        // Nothing was ever read: the reason is in the report of the extractor.
+        let detalle: Vec<String> = r["clients"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|a| a["error"].as_str().map(|s| s.to_string()))
+            .collect();
+        if !detalle.is_empty() {
+            return SourceResult::failed(detalle.join(" | "));
+        }
+    }
+    let mut convs = Vec::new();
+    for doc in crate::sync::stored_conversations()
+        .into_iter()
+        .filter(|d| d["service"].as_str() == Some("telegram"))
+        .take(max)
+    {
+        if let Some(c) = from_search_doc(&doc, "telegram") {
             convs.push(c);
         }
     }
@@ -649,7 +695,7 @@ fn read_transcript(path: &Path) -> Vec<HubMessage> {
         }
         let Ok(v) = serde_json::from_str::<Value>(line) else {
             continue;
-        };
+        }
         let content = v
             .get("content")
             .and_then(|c| c.as_str())
