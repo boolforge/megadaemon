@@ -1641,13 +1641,17 @@ mod tests {
     }
 
     #[test]
-    fn only_the_drive_source_needs_the_network() {
+    fn only_the_declared_sources_need_the_network() {
         let with_network: Vec<&str> = SOURCES
             .iter()
             .filter(|s| s.needs_network)
             .map(|s| s.id)
             .collect();
-        assert_eq!(with_network, vec!["drive"]);
+        // MEASURED (2026-12-05, CI run 47441694754): the lane of the web
+        // versions added its source (the pages the browser of the phone has
+        // open, through the DevTools socket) and it needs the network like
+        // Drive: the registry says so and the test was one step behind.
+        assert_eq!(with_network, vec!["web_versions", "drive"]);
         // The automatic cycle never needs the network.
         for s in SOURCES.iter().filter(|s| s.automatic) {
             assert!(!s.needs_network, "{} is automatic and needs the network", s.id);

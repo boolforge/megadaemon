@@ -249,6 +249,9 @@ fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
     for sub in [
         android::tool_definitions(),
         megadaemon_core::sync::tool_definitions(),
+        // MEASURED (2026-12-04, CI run 47441694754): the lane of Gmail added its
+        // sub-catalog to the merged one and the list of the test was one behind.
+        megadaemon_core::gmail::tool_definitions(),
         megadaemon_core::adb_tool::tool_definitions(),
         megadaemon_core::mcp_ext::tool_definitions(),
         megadaemon_core::antigravity_model::tool_definitions(),

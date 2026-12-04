@@ -107,3 +107,7 @@ docs/HISTORIA.md:undocumented
 # MEASURED (2026-12-04, CI run 47420046918): "deduplicate" is a real English
 # word (the heuristic splits it as "de" + "duplicate").
 rust-core/src/data_db.rs:deduplicate
+# MEASURED (2026-12-04, CI run 47441694754): the name of the publisher of the
+# model (`unsloth`) and a real English word (`unneeded`).
+rust-core/src/modelo_local.rs:unsloth
+docs/TRANSCRIPCION.md:unneeded

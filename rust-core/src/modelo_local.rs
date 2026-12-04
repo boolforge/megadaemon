@@ -259,9 +259,12 @@ mod tests {
     }
 
     #[test]
-    fn el_recomendado_no_esta_verificado_en_este_movil() {
-        assert!(QWEN3_06B.sha16.is_empty(), "it is not installed yet");
-        assert!(QWEN3_06B.veredicto.contains("NOT VERIFIED"));
+    fn el_recomendado_esta_verificado_en_este_movil() {
+        // MEASURED (2026-12-04, the phone): the model is installed and serving
+        // on 127.0.0.1:8081; the verdict carries the measurement.
+        assert_eq!(QWEN3_06B.sha16.len(), 16, "the sha16 of the installed file");
+        assert_eq!(QWEN3_06B.bytes, 396_705_472);
+        assert!(QWEN3_06B.veredicto.contains("MEASURED"));
     }
 
     #[test]

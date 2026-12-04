@@ -68,6 +68,12 @@ pub const RUTAS_V1: &[(&str, Clase)] = &[
     // /api/v2/attachments (the old path keeps working and says which one is
     // the canonical).
     ("/api/attachments", Clase::Capacidad),
+    // MEASURED (2026-12-05, CI run 47441694754): the lanes of attachments,
+    // accounts, login and web CDP added six v1 routes and the registry was one
+    // step behind.  None of them has a twin in the v2 table: they are
+    // capabilities of the tool API (the canonical API answers them under
+    // /api/v2/<the same path>).
+    ("/api/adjuntos", Clase::Capacidad),
     ("/api/alerts", Clase::Superada("/api/v2/alerts")),
     (
         "/api/antigravity/diagnostico",
@@ -108,6 +114,7 @@ pub const RUTAS_V1: &[(&str, Clase)] = &[
     ("/api/clipboard", Clase::Capacidad),
     ("/api/coding/run", Clase::Capacidad),
     ("/api/coding/sessions", Clase::Capacidad),
+    ("/api/conversations/accounts", Clase::Capacidad),
     ("/api/conversations/list", Clase::Capacidad),
     ("/api/conversations/search", Clase::Capacidad),
     ("/api/credenciales", Clase::Capacidad),
@@ -134,6 +141,9 @@ pub const RUTAS_V1: &[(&str, Clase)] = &[
     ("/api/llm_agent", Clase::Superada("/api/v2/agentic")),
     ("/api/llm_route", Clase::Superada("/api/v2/llm")),
     ("/api/locate_roms", Clase::Capacidad),
+    ("/api/login", Clase::Capacidad),
+    ("/api/login/estado", Clase::Capacidad),
+    ("/api/login/recetas", Clase::Capacidad),
     ("/api/mantenimiento", Clase::Capacidad),
     ("/api/mba_simplify", Clase::Capacidad),
     ("/api/memory_freeze", Clase::Capacidad),
@@ -185,6 +195,9 @@ pub const RUTAS_V1: &[(&str, Clase)] = &[
     ("/api/vision_stop", Clase::Capacidad),
     ("/api/vla", Clase::Capacidad),
     ("/api/voice", Clase::Superada("/api/v2/voice")),
+    // The prefix of the routes of the DevTools client (status, recipes, open,
+    // eval, send, login, flow): the dispatcher matches it with starts_with.
+    ("/api/web/", Clase::Capacidad),
 ];
 
 /// The class of a v1 route.
@@ -628,6 +641,8 @@ mod tests {
     fn ninguna_ruta_v1_fuera_del_registro() {
         // MEASURED (2026-12-03): 99 rutas v1 en el servidor.  Si aparece una
         // nueva, este test falla: hay que decir que clase tiene.
+        // MEASURED (2026-12-05, CI run 47441694754): 106 now, the six routes
+        // of the lanes (see the table).
         let src = include_str!("cockpit_server.rs");
         let en_el_codigo = crate::webui::v1_routes_desde_fuente(src);
         let mut unicas: Vec<&str> = Vec::new();

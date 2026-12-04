@@ -1179,6 +1179,7 @@
         <p class="muted small">Every Google account of the phone, one token each. The daemon reads the mail and puts it in the conversations store (the service <span class="mono">gmail</span>, the account inside the document). The text is never translated.</p>
         <div id="gmail-cuentas" class="mt-3"></div>
         <div id="gmail-consent" class="mt-2"></div>
+        <div id="gmail-correo" class="mt-3"></div>
       </div>
 
       <div class="conv-servicios" id="conv-servicios" role="tablist" aria-label="Services"></div>
@@ -3172,13 +3173,22 @@ async function gmailCargarCuentas() {
   if (!caja) return;
   caja.innerHTML = '<p class="muted small">(loading…)</p>';
   try {
-    const r = await convTool("gmail_accounts", {});
+    // The same route an agent uses (MEASURED 2026-12-04, CI run 47441694754:
+    // the inventory of the API says which routes the UI consumes).
+    const r = await apiGet("/api/v2/gmail/accounts", 0, () => fetch("/api/v2/gmail/accounts", { cache: "no-store", headers: authHeaders() }));
     if (!r || r.ok === false) {
       caja.innerHTML = '<div class="empty"><div class="empty__title">Gmail is not available</div><div class="empty__reason">' +
         esc(String((r && (r.error || r.detail)) || "unknown")) + '</div></div>';
       return;
     }
     gmailEstado.cuentas = r.accounts || [];
+    // A consent that is waiting for the owner (the status of the daemon).
+    // It must never hide the accounts if the daemon does not answer it.
+    try {
+      gmailEstado.consent = await apiGet("/api/v2/gmail/consent", 0, () => fetch("/api/v2/gmail/consent", { cache: "no-store", headers: authHeaders() })) || {};
+    } catch (e) {
+      gmailEstado.consent = {};
+    }
     const filas = gmailEstado.cuentas.map(function (c) {
       const ok = !!c.connected;
       const etiqueta = ok
@@ -3188,7 +3198,8 @@ async function gmailCargarCuentas() {
       const huella = c.refresh_sha16 ? ' &middot; sha16 ' + esc(c.refresh_sha16) : '';
       const perfil = c.profile && c.profile.messages_total
         ? ' &middot; ' + c.profile.messages_total + ' messages' : '';
-      const boton = ok ? ''
+      const boton = ok
+        ? '<button class="btn btn--sm btn--ghost" data-gmail-leer="' + esc(c.account) + '">Read the mail</button>'
         : '<button class="btn btn--sm btn--primary" data-gmail-consent="' + esc(c.account) + '">Give the consent</button>';
       return '<tr><td class="mono">' + esc(c.account) + '</td><td>' + etiqueta + origen + '</td>' +
         '<td class="small muted">' + esc(String(c.reason || "")) + huella + perfil + '</td><td>' + boton + '</td></tr>';
@@ -3208,6 +3219,11 @@ async function gmailCargarCuentas() {
         gmailPedirConsent(b.getAttribute("data-gmail-consent"));
       });
     });
+    $$("[data-gmail-leer]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        gmailLeer(b.getAttribute("data-gmail-leer"));
+      });
+    });
   } catch (e) {
     caja.innerHTML = '<div class="empty"><div class="empty__title">Gmail did not load</div><div class="empty__reason">' +
       esc(String(e && e.message || e)) + '</div></div>';
@@ -3220,7 +3236,11 @@ async function gmailPedirConsent(cuenta) {
   gmailEstado.cuenta = cuenta;
   caja.innerHTML = '<p class="muted small">(starting the consent…)</p>';
   try {
-    const r = await convTool("gmail_consent", { account: cuenta });
+    const r = await apiCall("/api/v2/gmail/consent", () => fetch("/api/v2/gmail/consent", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ account: cuenta })
+    }));
     if (!r || r.ok === false) {
       caja.innerHTML = '<div class="empty"><div class="empty__title">The consent could not start</div><div class="empty__reason">' +
         esc(String((r && (r.error || r.detail)) || "unknown")) + '</div></div>';
@@ -3250,7 +3270,11 @@ async function gmailTerminarConsent() {
     return;
   }
   try {
-    const r = await convTool("gmail_consent", { account: gmailEstado.cuenta, code: code });
+    const r = await apiCall("/api/v2/gmail/consent", () => fetch("/api/v2/gmail/consent", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ account: gmailEstado.cuenta, code: code })
+    }));
     if (!r || r.ok === false) {
       caja.innerHTML = '<div class="empty"><div class="empty__title">The consent did not finish</div><div class="empty__reason">' +
         esc(String((r && (r.error || r.detail)) || "unknown")) + '</div></div>';
@@ -3261,6 +3285,78 @@ async function gmailTerminarConsent() {
     gmailCargarCuentas();
   } catch (e) {
     caja.innerHTML = '<div class="empty"><div class="empty__title">The consent did not finish</div><div class="empty__reason">' +
+      esc(String(e && e.message || e)) + '</div></div>';
+  }
+}
+
+/* The mail of ONE connected account: it is read into the store (sync), listed,
+   searched and opened through the same routes an agent uses. */
+async function gmailLeer(cuenta) {
+  const caja = $("#gmail-correo");
+  if (!caja) return;
+  gmailEstado.cuenta = cuenta;
+  caja.innerHTML = '<p class="muted small">(reading the mail of ' + esc(cuenta) + '…)</p>';
+  try {
+    const s = await apiGet("/api/v2/gmail/sync?account=" + encodeURIComponent(cuenta) + "&max_messages=50", 0,
+      () => fetch("/api/v2/gmail/sync?account=" + encodeURIComponent(cuenta) + "&max_messages=50", { cache: "no-store", headers: authHeaders() }));
+    const l = await apiGet("/api/v2/gmail/messages?account=" + encodeURIComponent(cuenta) + "&max_results=20", 0,
+      () => fetch("/api/v2/gmail/messages?account=" + encodeURIComponent(cuenta) + "&max_results=20", { cache: "no-store", headers: authHeaders() }));
+    gmailPintarLista(cuenta, l, s);
+  } catch (e) {
+    caja.innerHTML = '<div class="empty"><div class="empty__title">The mail did not load</div><div class="empty__reason">' +
+      esc(String(e && e.message || e)) + '</div></div>';
+  }
+}
+
+function gmailPintarLista(cuenta, l, s) {
+  const caja = $("#gmail-correo");
+  if (!caja) return;
+  const msgs = (l && (l.messages || l.items)) || [];
+  const filas = msgs.map(function (m) {
+    return '<tr><td class="small">' + esc(String(m.date || m.internal_date || "")) + '</td><td>' + esc(String(m.from || "")) + '</td>' +
+      '<td><button class="btn btn--sm btn--ghost" data-gmail-mensaje="' + esc(String(m.id || "")) + '">' +
+      esc(String(m.subject || m.snippet || "(no subject)")) + '</button></td></tr>';
+  });
+  const leidos = s && s.ingested !== undefined ? esc(String(s.ingested)) + ' messages read into the store' : 'read';
+  caja.innerHTML = '<p class="small muted">' + esc(cuenta) + ' &middot; ' + leidos + '</p>' +
+    '<div class="field mt-2"><label class="field__label" for="gmail-q">Search the mail</label>' +
+    '<input class="input" id="gmail-q" type="search" placeholder="words to look for"></div>' +
+    '<div class="btn-row mt-2"><button class="btn btn--sm" id="gmail-buscar">Search</button></div>' +
+    '<div class="table-wrap mt-2"><table class="table"><thead><tr><th>Date</th><th>From</th><th>Subject</th></tr></thead><tbody>' +
+    (filas.join("") || '<tr><td colspan="3" class="muted small">No messages.</td></tr>') + '</tbody></table></div>' +
+    '<div id="gmail-mensaje" class="mt-2"></div>';
+  const b = $("#gmail-buscar");
+  if (b) b.addEventListener("click", function () { gmailBuscar(cuenta); });
+  $$("[data-gmail-mensaje]").forEach(function (x) {
+    x.addEventListener("click", function () { gmailAbrir(cuenta, x.getAttribute("data-gmail-mensaje")); });
+  });
+}
+
+async function gmailBuscar(cuenta) {
+  const q = ($("#gmail-q") && $("#gmail-q").value || "").trim();
+  if (!q) { toast("warn", "Missing query", "write the words to look for"); return; }
+  try {
+    const r = await apiGet("/api/v2/gmail/search?account=" + encodeURIComponent(cuenta) + "&q=" + encodeURIComponent(q) + "&max_results=20", 0,
+      () => fetch("/api/v2/gmail/search?account=" + encodeURIComponent(cuenta) + "&q=" + encodeURIComponent(q) + "&max_results=20", { cache: "no-store", headers: authHeaders() }));
+    gmailPintarLista(cuenta, r, null);
+  } catch (e) {
+    toast("warn", "The search failed", String(e && e.message || e));
+  }
+}
+
+async function gmailAbrir(cuenta, id) {
+  const caja = $("#gmail-mensaje");
+  if (!caja || !id) return;
+  caja.innerHTML = '<p class="muted small">(loading the message…)</p>';
+  try {
+    const r = await apiGet("/api/v2/gmail/message?account=" + encodeURIComponent(cuenta) + "&id=" + encodeURIComponent(id), 0,
+      () => fetch("/api/v2/gmail/message?account=" + encodeURIComponent(cuenta) + "&id=" + encodeURIComponent(id), { cache: "no-store", headers: authHeaders() }));
+    const m = (r && (r.message || r)) || {};
+    caja.innerHTML = '<div class="notice"><div><div class="notice__title">' + esc(String(m.subject || "(no subject)")) + '</div>' +
+      '<div class="small muted">' + esc(String(m.from || "")) + ' &middot; ' + esc(String(m.date || "")) + '</div>' +
+      '<pre class="logbox mono mt-2">' + esc(String(m.body || m.text || m.snippet || "")) + '</pre></div></div>';
+  } catch (e) {
+    caja.innerHTML = '<div class="empty"><div class="empty__title">The message did not load</div><div class="empty__reason">' +
       esc(String(e && e.message || e)) + '</div></div>';
   }
 }

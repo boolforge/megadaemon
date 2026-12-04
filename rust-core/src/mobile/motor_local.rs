@@ -375,7 +375,9 @@ mod tests {
     fn el_modelo_se_resuelve_por_defecto_o_el_primero() {
         let d = tmpdir("modelo");
         fs::write(d.join("otro.gguf"), b"x").unwrap();
-        fs::write(d.join("Qwen2.5-Coder-0.5B-Q4_K_M.gguf"), b"x").unwrap();
+        // MEASURED (2026-12-04): the default is the recommended model (Qwen3-0.6B),
+        // so the test creates the file of the default, whatever it is.
+        fs::write(d.join(MODELO_POR_DEFECTO), b"x").unwrap();
         let dir = d.to_string_lossy().to_string();
         let p = resolver_modelo_en(&[dir.as_str()], MODELO_POR_DEFECTO).unwrap();
         assert!(p.to_string_lossy().ends_with(MODELO_POR_DEFECTO));
