@@ -52,6 +52,15 @@
 # binario ELF de verdad como daemon.  Todo lo que se toca está en `$TBR`,
 # `$SB` o `$L` (el laboratorio falso), nunca en el repo.
 #
+# HOW THE DAEMON PID IS TAKEN (B05)
+# ---------------------------------
+# The live fake daemon announces ITSELF in the log ("PID=$$"): that PID is
+# the only reliable one.  `pgrep -f "megadaemon-core cockpit"` matches EVERY
+# process with that command line: the daemons of the OTHER scenarios running
+# in parallel and the short-lived ones the lab fake starts and drops right
+# away, so it can hand back a PID that is already dead (the race that made
+# B05 red in CI).
+#
 # ⚠️ TRAMPA DEL BANCO: el `setsid` de mentira busca "cloudflared" en la
 # LÍNEA DE COMANDO COMPLETA, y la ruta del daemon lleva el nombre del
 # laboratorio ($L/md/megadaemon-core).  Si un escenario se llamase
@@ -200,8 +209,41 @@ _b_watchdog_env() {
 }
 
 # El PID real de un proceso vivo del laboratorio (el del banco es de mentira).
+# Kept for the scenarios that need the PID of a lab process BY NAME.  It is
+# NOT the daemon's PID: "pgrep -f" matches the daemons of the OTHER scenarios
+# running in parallel and the short-lived lab fakes too, so B05/B06 take the
+# daemon PID from the log instead (see _b_pid_from_log).
 _b_pid_real() {
   pgrep -f "$1" 2>/dev/null | head -1
+}
+
+# The PID the daemon announced in the log ("PID=$$"): the ONLY reliable
+# source.  "pgrep -f" also matches the processes of the OTHER scenarios
+# running in parallel (and the short-lived ones that die right after being
+# launched), so it can hand back a PID that is already dead: that is exactly
+# what made B05 flaky in CI.
+_b_pid_from_log() {
+  sed -n 's/^[[:space:]]*PID=\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$LOG" 2>/dev/null | tail -n 1
+}
+
+# Is the process still alive?  (/proc/<pid> exists.)
+_b_process_alive() {
+  local pid="$1"
+  [ -n "$pid" ] && [ -d "/proc/$pid" ]
+}
+
+# Does the process lead its own session (SID == PID)?  It is ONE single
+# command on purpose: an "&&" written in the argument list of "comprobar"
+# would only run the first test, and the second one would escape to the
+# caller as a bare command (its verdict would be lost, and the scenario
+# would go red for the wrong reason).
+_b_is_session_leader() {
+  local pid="$1" sid
+  _b_process_alive "$pid" || return 1
+  # Field 6 of /proc/<pid>/stat is the session; the comm (field 2) may
+  # contain spaces, so everything up to the LAST ')' is dropped first.
+  sid=$(sed 's/^.*) //' "/proc/$pid/stat" 2>/dev/null | awk '{ print $4 }')
+  [ -n "$sid" ] && [ "$sid" = "$pid" ]
 }
 
 # =============================================================================
@@ -281,18 +323,36 @@ caso_b_05_daemon_detached_from_termux() {
   # (a) el lanzamiento pasó por el `setsid` de la caja (su marcador de PIDs)
   comprobar "el daemon se lanzó a través de setsid" \
     grep -q '^429999$' "$LAB_PROC/megadaemon-core.pids"
-  # (b) el proceso sigue vivo DESPUÉS de que el instalador haya terminado
-  PID=$(_b_pid_real 'megadaemon-core cockpit')
-  comprobar "el daemon sigue vivo tras terminar el instalador" [ -n "$PID" ]
+  # (b) the daemon announces ITSELF in the log (its own PID): the PID comes
+  #     from there and NOT from `pgrep -f`, which matches EVERY process whose
+  #     command line holds "megadaemon-core cockpit": the daemons of the
+  #     OTHER scenarios running in parallel AND the short-lived ones that the
+  #     lab fake starts and drops right away (they live for milliseconds, so
+  #     `/proc/<pid>/stat` can already be gone when it is read: that was the
+  #     race that made this scenario red in CI).
+  PID=""
+  if espera_linea 'PID=' "$LOG" 5; then
+    PID=$(_b_pid_from_log)
+  else
+    mal "el daemon no llegó a anotar su PID"
+  fi
+  # the process is still alive AFTER the installer has finished
+  comprobar "el daemon sigue vivo tras terminar el instalador" \
+    _b_process_alive "$PID"
   # (c) si hubo setsid de verdad: el daemon es jefe de su propia sesión
   #     (SID == PID) ⇒ no tiene terminal de control ⇒ sobrevive a Termux.
-  if [ "$REAL_SETSID" = "1" ] && [ -n "$PID" ]; then
-    SID_AMP=$(awk '{print $6}' "/proc/$PID/stat" 2>/dev/null)
+  #     The check is ONE single command: an `&&` in the argument list would
+  #     only run the first test, and the second one would escape to the caller
+  #     as a bare command (its verdict would be lost).
+  if [ "$REAL_SETSID" = "1" ]; then
     comprobar "el daemon es jefe de su propia sesión (desacoplado)" \
-      [ -n "$SID_AMP" ] && [ "$SID_AMP" = "$PID" ]
+      _b_is_session_leader "$PID"
   else
     omitir "no hay setsid(1) real: no se puede medir la sesión del daemon"
   fi
+  # cleanup: kill THIS scenario's daemon (the PID it announced), never the
+  # "head -1" of a `pgrep -f`: that would take down a sibling scenario's
+  # daemon and make B05 flaky in a parallel run.
   [ -n "$PID" ] && kill "$PID" 2>/dev/null
   return 0
 }
@@ -311,7 +371,14 @@ caso_b_06_daemon_stdin_is_dev_null() {
   log_mensaje "el daemon se lanzó con la stdin en /dev/null" 'STDIN=/dev/null'
   no_log_mensaje "el daemon NO heredó la stdin del instalador" \
     "STDIN=$L/stdin.instalador"
-  PID=$(_b_pid_real 'megadaemon-core cockpit')
+  # cleanup: kill THIS scenario's daemon (the PID it announced in the log),
+  # never the "head -1" of a `pgrep -f`: that one also matches the daemons of
+  # the OTHER scenarios running in parallel, so it could kill a sibling daemon
+  # and make B05 flaky in a parallel run.
+  PID=""
+  if espera_linea 'PID=' "$LOG" 5; then
+    PID=$(_b_pid_from_log)
+  fi
   [ -n "$PID" ] && kill "$PID" 2>/dev/null
   return 0
 }
