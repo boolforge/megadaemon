@@ -44,6 +44,7 @@ const APPS: &[(&str, &str)] = &[
 /// with its messages of 2024 is useless.  The cap is now per chat.
 pub const NEWEST_PER_CHAT: usize = 200;
 
+
 // ─────────────────────────────────────────────────────────────────────────────
 // AES-256 (FIPS-197): only the encryption of one block, which is what the
 // keystream of CTR needs.  No new dependency: `ring` does not expose the raw
@@ -205,7 +206,10 @@ pub fn aes256_bloque(key: &[u8; 32], bloque: &[u8; 16]) -> [u8; 16] {
 
 /// One block of the keystream of AES-256-CTR with a 12-byte nonce (the one
 /// GCM uses: the data starts at the counter 2, because 1 is the tag).
-fn bloque_keystream(aes: &Aes256, nonce: &[u8; 12], contador: u32) -> [u8; 16] {
+///
+/// It is public because the media of the messages is discovered with the
+/// same rule (`crate::whatsapp_media`).
+pub fn bloque_keystream(aes: &Aes256, nonce: &[u8; 12], contador: u32) -> [u8; 16] {
     let mut b = [0u8; 16];
     b[..12].copy_from_slice(nonce);
     b[12..].copy_from_slice(&contador.to_be_bytes());
@@ -272,7 +276,10 @@ fn nonce_de(layout: &Layout, clave: &[u8], db: &[u8]) -> Option<[u8; 12]> {
 }
 
 /// The key of a layout.
-fn clave_de(layout: &Layout, clave: &[u8]) -> Option<[u8; 32]> {
+///
+/// It is public because the media of the messages is decrypted with the
+/// same rule (`crate::whatsapp_media`).
+pub fn clave_de(layout: &Layout, clave: &[u8]) -> Option<[u8; 32]> {
     if layout.clave + 32 > clave.len() {
         return None;
     }
@@ -957,11 +964,119 @@ fn fusionar(nuevas: Vec<Value>) -> usize {
     crate::sync::ingest_conversations(salida)
 }
 
+/// Attaches the media of the messages to THEIR message and copies it into
+/// the vault of the attachments.
+///
+/// MEASURED (2026-12-04, the phone): the media of this version of WhatsApp
+/// is in the table "message_media", it is addressed by the row of the
+/// message ("message_row_id") and its file is in the media directory of
+/// the app ("file_path", relative to it).  The file of this version is IN
+/// CLEAR, so it is copied as it is; when a file has no magic it is
+/// DECRYPTED with the key file of the app (the layout is discovered).
+///
+/// The copy has a budget (the media of the newest 200 messages of every
+/// chat is 1.6 GB and the phone has 31 GB free): the attachments that do
+/// not fit are still attached to their message and the route serves them
+/// from the device.
+fn adjunta_media(
+    conn: &rusqlite::Connection,
+    paquete: &str,
+    convs: &mut [Value],
+) -> Value {
+    let Some(esquema_media) = crate::whatsapp_media::descubrir_esquema_media(conn) else {
+        return json!({
+            "ok": false,
+            "error": "this version of WhatsApp has no table of media",
+        });
+    };
+    // The rows of the messages that were read.
+    let mut ids: Vec<i64> = Vec::new();
+    for c in convs.iter() {
+        let Some(msgs) = c["messages"].as_array() else {
+            continue;
+        };
+        for m in msgs {
+            if let Some(id) =
+                crate::whatsapp_media::row_id_de_mensaje(m["id"].as_str().unwrap_or(""))
+            {
+                ids.push(id);
+            }
+        }
+    }
+    let media = crate::whatsapp_media::media_de_mensajes(conn, &esquema_media, &ids);
+    if media.is_empty() {
+        return json!({"ok": true, "messages_with_media": 0});
+    }
+    // The key of the app: it is only read when there is a file to decrypt.
+    let clave = std::fs::read(crate::whatsapp_media::ruta_clave(paquete)).ok();
+    let mut presupuesto = crate::attachments_vault::MAX_BYTES_POR_IMPORT;
+    let mut copias = 0usize;
+    let mut en_el_dispositivo = 0usize;
+    let mut errores = 0usize;
+    for c in convs.iter_mut() {
+        let conv_id = c["id"].as_str().unwrap_or("").to_string();
+        let Some(msgs) = c["messages"].as_array_mut() else {
+            continue;
+        };
+        for m in msgs.iter_mut() {
+            let mid = m["id"].as_str().unwrap_or("").to_string();
+            let Some(fila) = crate::whatsapp_media::row_id_de_mensaje(&mid) else {
+                continue;
+            };
+            let Some(lista) = media.get(&fila) else {
+                continue;
+            };
+            let mut adjuntos: Vec<Value> = Vec::new();
+            for md in lista {
+                if presupuesto == 0 || copias >= crate::attachments_vault::MAX_POR_IMPORT {
+                    // The budget is spent: the file is served from the device.
+                    adjuntos.push(crate::whatsapp_media::adjunto_de_dispositivo(paquete, md));
+                    en_el_dispositivo += 1;
+                    continue;
+                }
+                match crate::whatsapp_media::al_vault(
+                    paquete,
+                    clave.as_deref(),
+                    md,
+                    "whatsapp",
+                    &conv_id,
+                    &mid,
+                ) {
+                    Ok(v) => {
+                        presupuesto =
+                            presupuesto.saturating_sub(v["bytes"].as_u64().unwrap_or(0));
+                        copias += 1;
+                        adjuntos.push(v);
+                    }
+                    Err(_) => {
+                        errores += 1;
+                        adjuntos.push(crate::whatsapp_media::adjunto_de_dispositivo(paquete, md));
+                    }
+                }
+            }
+            if !adjuntos.is_empty() {
+                m["attachments"] = json!(adjuntos);
+            }
+        }
+    }
+    json!({
+        "ok": true,
+        "table": esquema_media.tabla,
+        "messages_with_media": media.len(),
+        "copied_to_vault": copias,
+        "served_from_device": en_el_dispositivo,
+        "errors": errores,
+        "budget_bytes": crate::attachments_vault::MAX_BYTES_POR_IMPORT,
+    })
+}
+
 /// Extracts the conversations of every app installed: in clear when the
 /// database is SQLite, decrypting the newest encrypted copy when it is not.
 pub fn extraer(max_mensajes: usize) -> Value {
     let max = max_mensajes.max(1);
     let dir = dir_trabajo();
+    // The temporaries of a run that died are removed (they are ours).
+    let _ = crate::attachments_vault::limpia_temporales();
     let mut informe: Vec<Value> = Vec::new();
     let mut total_chats = 0usize;
     let mut total_mensajes = 0usize;
@@ -1107,12 +1222,15 @@ pub fn extraer(max_mensajes: usize) -> Value {
             0
         };
         match leer_conversaciones(&conn, &esquema, desde, max) {
-            Ok((convs, max_ts)) => {
+            Ok((mut convs, max_ts)) => {
                 let chats = convs.len();
                 let mensajes: usize = convs
                     .iter()
                     .map(|c| c["messages"].as_array().map(|a| a.len()).unwrap_or(0))
                     .sum();
+                // The media of the messages: it is attached to ITS message
+                // and it is copied into the vault (content addressed).
+                let media = adjunta_media(&conn, paquete, &mut convs);
                 let total = fusionar(convs);
                 if max_ts > desde {
                     guardar_cursor(max_ts, chats);
@@ -1135,6 +1253,7 @@ pub fn extraer(max_mensajes: usize) -> Value {
                     },
                     "chats_read": chats,
                     "messages_read": mensajes,
+                    "media": media,
                     "cursor_ts": max_ts,
                     "store_total": total,
                     "layout": layout.map(|l| json!({"header": l.cabecera, "counter": l.contador})),

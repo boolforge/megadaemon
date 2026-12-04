@@ -485,16 +485,32 @@ fn id_local(nombre: &str) -> Option<i64> {
 }
 
 /// The files of the media of a package, by local identifier.
+///
+/// MEASURED (2026-12-04, the phone): the media of the official client and
+/// of Nagram X is ONE LEVEL DEEPER than the package: the files are in
+/// "<package>/Telegram/Telegram Images/..." and the index that only looked
+/// at the package found NOTHING (so no Telegram message had ever been
+/// attached to its media).  The index walks the tree.
 fn indice_media(paquete: &str) -> BTreeMap<i64, PathBuf> {
     let mut out: BTreeMap<i64, PathBuf> = BTreeMap::new();
     let dir = dir_media(paquete);
-    for nombre in listar(&dir, false) {
-        let ruta = dir.join(&nombre);
-        if !ruta.is_file() {
+    let mut pendientes: Vec<(PathBuf, usize)> = vec![(dir, 0)];
+    while let Some((d, nivel)) = pendientes.pop() {
+        if nivel > 3 {
             continue;
         }
-        if let Some(id) = id_local(&nombre) {
-            out.entry(id).or_insert(ruta);
+        for nombre in listar(&d, false) {
+            let ruta = d.join(&nombre);
+            if ruta.is_dir() {
+                pendientes.push((ruta, nivel + 1));
+                continue;
+            }
+            if !ruta.is_file() {
+                continue;
+            }
+            if let Some(id) = id_local(&nombre) {
+                out.entry(id).or_insert(ruta);
+            }
         }
     }
     out
@@ -506,7 +522,18 @@ fn indice_media(paquete: &str) -> BTreeMap<i64, PathBuf> {
 /// The BLOB is scanned (the local identifier is a `long` of the
 /// serialization of TL) and the identifiers that are NOT of the media are
 /// ignored, so a file is only attached to the message that owns it.
-fn adjuntos(blob: &[u8], indice: &BTreeMap<i64, PathBuf>) -> Vec<Value> {
+///
+/// The file is copied into the vault of the attachments (content addressed):
+/// the route serves it from there and it survives the cleanup of the app.
+/// The copy has a budget: the media of a client can be many gigabytes.
+fn adjuntos(
+    blob: &[u8],
+    indice: &BTreeMap<i64, PathBuf>,
+    service: &str,
+    conversacion: &str,
+    mensaje: &str,
+    presupuesto: &mut u64,
+) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     if indice.is_empty() || blob.len() < 8 {
         return out;
@@ -523,11 +550,33 @@ fn adjuntos(blob: &[u8], indice: &BTreeMap<i64, PathBuf>) -> Vec<Value> {
             continue;
         }
         let bytes = std::fs::metadata(ruta).map(|m| m.len()).unwrap_or(0);
-        out.push(json!({
+        let nombre = ruta
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let mime = crate::attachments_vault::mime_de_extension(&nombre);
+        let mut adjunto = json!({
             "path": ruta.display().to_string(),
-            "name": ruta.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+            "name": nombre.clone(),
             "bytes": bytes,
-        }));
+            "mime": mime,
+            "sha256": "",
+            "vault": false,
+        });
+        if *presupuesto > 0 {
+            if let Ok(v) = crate::attachments_vault::ingesta_fichero(
+                ruta,
+                service,
+                conversacion,
+                mensaje,
+                &nombre,
+                mime,
+            ) {
+                *presupuesto = presupuesto.saturating_sub(bytes);
+                adjunto = v;
+            }
+        }
+        out.push(adjunto);
         if out.len() >= 8 {
             break;
         }
@@ -1141,8 +1190,11 @@ pub fn leer_conversaciones_con_media(
     let chats = lista_chats(conn, esquema);
     let titulos = titulos(conn, esquema);
     let telefonos = telefonos(conn, esquema);
+    // The budget of the copy into the vault of the attachments.
+    let mut presupuesto = crate::attachments_vault::MAX_BYTES_POR_IMPORT;
     for chat in chats {
         let cursor = cursores.get(&chat).copied();
+        let conversacion = format!("telegram:chat_{}", chat);
         let (sql, params) = sql_mensajes(esquema, chat, cursor, max_mensajes);
         let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
         let filas = stmt
@@ -1212,7 +1264,15 @@ pub fn leer_conversaciones_con_media(
                 msg["caption"] = json!(leyenda);
             }
             // The attachments: the files of the media of this message.
-            let archivos = adjuntos(a_bytes(&media_v), media);
+            let mid = format!("{}:{}", chat, id);
+            let archivos = adjuntos(
+                a_bytes(&media_v),
+                media,
+                "telegram",
+                &conversacion,
+                &mid,
+                &mut presupuesto,
+            );
             if !archivos.is_empty() {
                 msg["attachments"] = json!(archivos);
                 lectura.con_adjuntos += 1;
@@ -1362,6 +1422,8 @@ pub fn estado() -> Value {
 pub fn extraer(max_mensajes: usize) -> Value {
     let max = max_mensajes.max(1);
     let dir = dir_trabajo();
+    // The temporaries of a run that died are removed (they are ours).
+    let _ = crate::attachments_vault::limpia_temporales();
     let mut cursores = leer_cursores();
     let mut marcas = leer_marcas();
     let recientes = cursor_es_reciente();
@@ -1555,5 +1617,30 @@ fn nota_cliente(motor: Motor) -> String {
         }
         Motor::AyuGram => "Telegram (the text is in clear in the database of AyuGram)".to_string(),
         Motor::Tdlib => "Telegram (the database of TDLib)".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn el_indice_del_media_encuentra_los_ficheros_de_un_nivel_mas_profundo() {
+        // MEASURED (2026-12-04, the phone): the media of the official client
+        // and of Nagram X is in "<package>/Telegram/Telegram Images/...": the
+        // index that only looked at the package found NOTHING.
+        let dir = std::env::temp_dir().join(format!("md-tg-media-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let sub = dir.join("org.telegram.messenger/Telegram/Telegram Images");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("-5789761909996327161_121.jpg"), b"x").unwrap();
+        std::env::set_var("MD_TELEGRAM_MEDIA_ROOT", &dir);
+        let indice = indice_media("org.telegram.messenger");
+        assert_eq!(indice.len(), 1, "the file one level deeper is found");
+        assert!(
+            indice.get(&121).is_some(),
+            "the local identifier of the file is its index"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

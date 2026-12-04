@@ -61,6 +61,10 @@ pub mod adb_tool;
 // This module finds an attachment in the store and reads its bytes from the
 // device, with the ranges that a player needs.
 pub mod attachments;
+// MEASURED (2026-12-04, the boss): every attachment of every conversation
+// is extracted and saved: the vault keeps ONE copy of every content,
+// addressed by its SHA-256, with a sidecar that says who owns it.
+pub mod attachments_vault;
 // MEASURED (2026-12-04, the boss): the conversations showed the number or
 // the id of the other party; the contacts of the phone are imported and
 // their names are resolved when a conversation is read.
@@ -425,6 +429,10 @@ pub mod veredicto_permisos;
 pub mod voice_runtime;
 pub mod webui;
 pub mod whatsapp_extract;
+// MEASURED (2026-12-04, the phone): the media of the messages of WhatsApp
+// is in the table "message_media"; the file is in the media directory of
+// the app and it is decrypted with the key file when it is encrypted.
+pub mod whatsapp_media;
 pub mod zstd;
 // The vault of the tokens: the encrypted and versioned backup of every
 // credential of the instance (the provider vault, the GitHub token, the

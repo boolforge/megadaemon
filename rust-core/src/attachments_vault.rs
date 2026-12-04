@@ -1,0 +1,787 @@
+//! MegaDaemon v16 — the vault of the attachments: every file of the
+//! conversations, addressed by its own content.
+//!
+//! WHAT THIS IS
+//! ------------
+//! MEASURED (2026-12-04, the phone): the media of WhatsApp is 14,164 files
+//! and 8.4 GB, and the media of the NEWEST 200 messages of every chat is
+//! already 1.6 GB: the same picture is sent and received many times and it
+//! is stored once per message.  The vault keeps ONE copy of every content,
+//! addressed by its SHA-256, and a sidecar that says who owns it.
+//!
+//! THE RULES
+//! ---------
+//! * the name of a file of the vault IS its SHA-256: the same content never
+//!   has two files;
+//! * the sidecar (`<sha256>.json`) holds the metadata: the name, the mime,
+//!   the size, the conversations and the messages it belongs to and the
+//!   moment it was copied;
+//! * nothing is translated: the name and the mime are the ones of the
+//!   device;
+//! * the copy is idempotent: the same file copied twice is ONE file (the
+//!   second copy only adds its owner to the sidecar).
+//!
+//! WHY IT IS IN THE STATE DIRECTORY
+//! ---------------------------------
+//! The route of the attachments (`crate::attachments`) serves the bytes
+//! with the ranges that a player needs, and it reads the file of the
+//! attachment through the daemon.  The vault is the place where that file
+//! lives: it is content addressed, it is not duplicated and it survives the
+//! deletion of the media of the app (WhatsApp cleans its own directory).
+
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+
+/// The mode of the files of the vault (the media of the conversations is
+/// private: it belongs to the owner of the phone).
+const MODO: u32 = 0o600;
+
+/// The most bytes copied into the vault in ONE import.
+///
+/// MEASURED (2026-12-04, the phone): the media of the newest 200 messages
+/// of every chat of WhatsApp is 4,044 files and 1.6 GB, and the phone has
+/// 31 GB free: a copy without a cap would fill the state directory in a
+/// few imports.  The attachments that do not fit are still attached to
+/// their message (the route serves them from the device) and they are
+/// copied in a later run.
+pub const MAX_BYTES_POR_IMPORT: u64 = 256 * 1024 * 1024;
+
+/// The most attachments copied into the vault in ONE import.
+pub const MAX_POR_IMPORT: usize = 500;
+
+/// The directory of the vault (inside the state directory of the daemon).
+///
+/// The environment variable exists so the tests can point the vault at a
+/// temporary tree.
+pub fn vault_dir() -> PathBuf {
+    match std::env::var("MD_VAULT_DIR") {
+        Ok(d) if !d.trim().is_empty() => PathBuf::from(d),
+        _ => PathBuf::from(format!(
+            "{}/attachments",
+            crate::cockpit_server::state_dir()
+        )),
+    }
+}
+
+/// The file of the vault of a content.
+pub fn vault_file(sha256: &str) -> PathBuf {
+    vault_dir().join(sha256)
+}
+
+/// The sidecar of the metadata of a content.
+pub fn vault_meta(sha256: &str) -> PathBuf {
+    vault_dir().join(format!("{}.json", sha256))
+}
+
+/// The SHA-256 of a buffer (hexadecimal).
+pub fn sha256_bytes(data: &[u8]) -> String {
+    let mut h = Sha256::new();
+    h.update(data);
+    h.finalize().iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+/// The magic of the media that the conversations carry: the offset and the
+/// bytes that say what the file is.
+///
+/// MEASURED (2026-12-04, the phone): the media of WhatsApp is JPEG, Opus
+/// (OggS), MP4 (ftyp), PDF and WEBP; the media of Telegram is the same.
+pub const MAGICOS: &[(usize, &[u8])] = &[
+    (0, &[0xFF, 0xD8, 0xFF]),
+    (0, &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+    (0, b"GIF8"),
+    (0, b"RIFF"),
+    (0, b"OggS"),
+    (0, b"%PDF"),
+    (0, &[0x50, 0x4B, 0x03, 0x04]),
+    (0, b"#!AMR"),
+    (0, b"ID3"),
+    (4, b"ftyp"),
+];
+
+/// The STRONG magic: the media that are identified by FOUR bytes or more.
+///
+/// The discovery of the layout of an encrypted file makes MILLIONS of
+/// tries: with three bytes (the head of a JPEG) one of them in a million
+/// looks like a media, and the discovery would find a wrong key.
+pub const MAGICOS_FUERTES: &[(usize, &[u8])] = &[
+    (0, &[0xFF, 0xD8, 0xFF, 0xE0]),
+    (0, &[0xFF, 0xD8, 0xFF, 0xE1]),
+    (0, &[0xFF, 0xD8, 0xFF, 0xDB]),
+    (0, &[0xFF, 0xD8, 0xFF, 0xEE]),
+    (0, &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+    (0, b"GIF8"),
+    (0, b"RIFF"),
+    (0, b"OggS"),
+    (0, b"%PDF"),
+    (0, &[0x50, 0x4B, 0x03, 0x04]),
+    (0, b"#!AMR"),
+    (4, b"ftyp"),
+];
+
+/// The magic of the media of an extension (empty when it is not known).
+///
+/// It is what tells the discovery of an encrypted file WHICH media it is
+/// looking for: a JPEG is not a PNG and the file says which one it is.
+pub fn magico_de_extension(ext: &str) -> &'static [(usize, &'static [u8])] {
+    match ext {
+        "jpg" | "jpeg" => &[
+            (0, &[0xFF, 0xD8, 0xFF, 0xE0]),
+            (0, &[0xFF, 0xD8, 0xFF, 0xE1]),
+            (0, &[0xFF, 0xD8, 0xFF, 0xDB]),
+            (0, &[0xFF, 0xD8, 0xFF, 0xEE]),
+        ],
+        "png" => &[(0, &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])],
+        "gif" => &[(0, b"GIF8")],
+        "webp" => &[(0, b"RIFF")],
+        "opus" | "ogg" | "oga" => &[(0, b"OggS")],
+        "pdf" => &[(0, b"%PDF")],
+        "mp4" | "m4v" | "3gp" | "m4a" => &[(4, b"ftyp")],
+        "amr" => &[(0, b"#!AMR")],
+        "zip" | "docx" | "xlsx" | "pptx" | "apk" => &[(0, &[0x50, 0x4B, 0x03, 0x04])],
+        _ => &[],
+    }
+}
+
+/// True when the head of a file is one of the given magics.
+pub fn cabeza_conocida_con(head: &[u8], magics: &[(usize, &[u8])]) -> bool {
+    magics.iter().any(|(off, magic)| {
+        let off = *off;
+        head.len() >= off + magic.len() && &head[off..off + magic.len()] == *magic
+    })
+}
+
+/// The first bytes of the magic of the media that starts at the offset 0.
+///
+/// They are the bytes that reject an offset of a header without decrypting
+/// the whole block: the discovery of the layout of an encrypted file tries
+/// hundreds of offsets.
+pub const PRIMEROS: &[u8] = &[0xFF, 0x89, 0x47, 0x52, 0x4F, 0x25, 0x50, 0x23, 0x49];
+
+/// The table of the first bytes (a lookup instead of a scan: the discovery
+/// of the layout of an encrypted file makes MILLIONS of tries).
+const fn tabla_de_primeros() -> [bool; 256] {
+    let mut t = [false; 256];
+    let mut i = 0usize;
+    while i < PRIMEROS.len() {
+        t[PRIMEROS[i] as usize] = true;
+        i += 1;
+    }
+    t
+}
+
+/// The table of the first bytes of the magic.
+pub static TABLA_PRIMEROS: [bool; 256] = tabla_de_primeros();
+
+/// True when the head of a file is the head of a known media.
+///
+/// It is what tells a file IN CLEAR from a file ENCRYPTED: the encrypted
+/// media of WhatsApp has no magic (it is the ciphertext).
+pub fn cabeza_conocida(head: &[u8]) -> bool {
+    cabeza_conocida_con(head, MAGICOS)
+}
+
+/// The mime of a head of a known media (the generic one when it is not
+/// known).
+pub fn mime_de_cabeza(head: &[u8]) -> &'static str {
+    if head.len() >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF {
+        return "image/jpeg";
+    }
+    if head.len() >= 8 && head[..8] == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] {
+        return "image/png";
+    }
+    if head.len() >= 4 && &head[..4] == b"GIF8" {
+        return "image/gif";
+    }
+    if head.len() >= 12 && &head[..4] == b"RIFF" {
+        return if &head[8..12] == b"WEBP" {
+            "image/webp"
+        } else if &head[8..12] == b"WAVE" {
+            "audio/wav"
+        } else {
+            "application/octet-stream"
+        };
+    }
+    if head.len() >= 4 && &head[..4] == b"OggS" {
+        return "audio/ogg";
+    }
+    if head.len() >= 4 && &head[..4] == b"%PDF" {
+        return "application/pdf";
+    }
+    if head.len() >= 4 && head[..4] == [0x50, 0x4B, 0x03, 0x04] {
+        return "application/zip";
+    }
+    if head.len() >= 4 && &head[..4] == b"#!AMR" {
+        return "audio/amr";
+    }
+    if head.len() >= 3 && &head[..3] == b"ID3" {
+        return "audio/mpeg";
+    }
+    if head.len() >= 8 && &head[4..8] == b"ftyp" {
+        return "video/mp4";
+    }
+    "application/octet-stream"
+}
+
+/// The mime of a file by its extension (when the device does not say it).
+pub fn mime_de_extension(nombre: &str) -> &'static str {
+    let ext = nombre.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        "heic" => "image/heic",
+        "mp4" | "m4v" => "video/mp4",
+        "mkv" => "video/x-matroska",
+        "mov" => "video/quicktime",
+        "webm" => "video/webm",
+        "3gp" => "video/3gpp",
+        "opus" | "ogg" | "oga" => "audio/ogg",
+        "m4a" => "audio/mp4",
+        "mp3" => "audio/mpeg",
+        "aac" => "audio/aac",
+        "amr" => "audio/amr",
+        "wav" => "audio/wav",
+        "flac" => "audio/flac",
+        "pdf" => "application/pdf",
+        "txt" => "text/plain",
+        "csv" => "text/csv",
+        "rtf" => "application/rtf",
+        "doc" => "application/msword",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xls" => "application/vnd.ms-excel",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "ppt" => "application/vnd.ms-powerpoint",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "odt" => "application/vnd.oasis.opendocument.text",
+        "zip" => "application/zip",
+        "apk" => "application/vnd.android.package-archive",
+        "p12" | "pfx" => "application/x-pkcs12",
+        "md" => "text/markdown",
+        "json" => "application/json",
+        _ => "application/octet-stream",
+    }
+}
+
+/// True when the extension says that the file is a TEXT file.
+///
+/// A text file has NO magic: it is the only thing that tells it apart from
+/// an encrypted file when the head of the file says nothing.
+pub fn es_texto(nombre: &str) -> bool {
+    let ext = nombre.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    matches!(
+        ext.as_str(),
+        "txt"
+            | "md"
+            | "csv"
+            | "json"
+            | "xml"
+            | "html"
+            | "htm"
+            | "vcf"
+            | "log"
+            | "ics"
+            | "srt"
+            | "yml"
+            | "yaml"
+            | "toml"
+            | "ini"
+            | "conf"
+            | "rtf"
+    )
+}
+
+/// Who owns a file of the vault (the conversation and the message it belongs
+/// to).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Dueño {
+    /// The service of the conversation ("whatsapp", "telegram", ...).
+    pub service: String,
+    /// The identifier of the conversation.
+    pub conversacion: String,
+    /// The identifier of the message.
+    pub mensaje: String,
+    /// The name of the file in the device.
+    pub nombre: String,
+    /// The mime of the file in the device.
+    pub mime: String,
+}
+
+impl Dueño {}
+
+/// True when the list of owners already holds this one.
+fn contiene(dueños: &[Dueño], dueño: &Dueño) -> bool {
+    dueños.iter().any(|o| {
+        o.service == dueño.service
+            && o.conversacion == dueño.conversacion
+            && o.mensaje == dueño.mensaje
+    })
+}
+
+/// The metadata of a file of the vault (what the sidecar holds).
+#[derive(Clone, Debug, Default)]
+pub struct Ficha {
+    /// The SHA-256 of the content (the name of the file).
+    pub sha256: String,
+    /// The name of the file in the device.
+    pub nombre: String,
+    /// The mime of the file in the device.
+    pub mime: String,
+    /// The size of the file in bytes.
+    pub bytes: u64,
+    /// When it was copied (ISO 8601).
+    pub copiado: String,
+    /// Where it came from in the device.
+    pub origen: String,
+    /// Who owns it.
+    pub dueños: Vec<Dueño>,
+}
+
+impl Ficha {
+    /// Reads the sidecar of a content.
+    pub fn leer(sha256: &str) -> Option<Ficha> {
+        let texto = fs::read_to_string(vault_meta(sha256)).ok()?;
+        let v: Value = serde_json::from_str(&texto).ok()?;
+        Some(Ficha {
+            sha256: v["sha256"].as_str().unwrap_or(sha256).to_string(),
+            nombre: v["name"].as_str().unwrap_or("").to_string(),
+            mime: v["mime"].as_str().unwrap_or("").to_string(),
+            bytes: v["bytes"].as_u64().unwrap_or(0),
+            copiado: v["copied_at"].as_str().unwrap_or("").to_string(),
+            origen: v["source_path"].as_str().unwrap_or("").to_string(),
+            dueños: v["owners"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|o| Dueño {
+                            service: o["service"].as_str().unwrap_or("").to_string(),
+                            conversacion: o["conversation"].as_str().unwrap_or("").to_string(),
+                            mensaje: o["message"].as_str().unwrap_or("").to_string(),
+                            nombre: o["name"].as_str().unwrap_or("").to_string(),
+                            mime: o["mime"].as_str().unwrap_or("").to_string(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+        })
+    }
+
+    /// Writes the sidecar of a content (atomically).
+    pub fn escribir(&self) -> Result<(), String> {
+        let v = json!({
+            "sha256": self.sha256,
+            "name": self.nombre,
+            "mime": self.mime,
+            "bytes": self.bytes,
+            "copied_at": self.copiado,
+            "source_path": self.origen,
+            "owners": self.dueños.iter().map(|d| json!({
+                "service": d.service,
+                "conversation": d.conversacion,
+                "message": d.mensaje,
+                "name": d.nombre,
+                "mime": d.mime,
+            })).collect::<Vec<Value>>(),
+        });
+        let texto = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
+        crate::util_fs::write_atomic(&vault_meta(&self.sha256), texto.as_bytes(), MODO)
+    }
+
+    /// The JSON of the attachment (the shape of the "attachments" of a
+    /// message).
+    pub fn adjunto(&self, en_la_boveda: bool) -> Value {
+        json!({
+            "path": vault_file(&self.sha256).display().to_string(),
+            "name": self.nombre,
+            "bytes": self.bytes,
+            "mime": self.mime,
+            "sha256": self.sha256,
+            "vault": en_la_boveda,
+        })
+    }
+}
+
+/// Puts the owner of a content in its sidecar and writes it.
+///
+/// The sidecar of a content is written ONCE per owner: the second copy of
+/// the same content only adds its owner.
+fn con_dueno(
+    sha: &str,
+    nombre: &str,
+    mime: &str,
+    bytes: u64,
+    origen: &str,
+    dueño: Dueño,
+) -> Result<Ficha, String> {
+    let mut ficha = Ficha::leer(sha).unwrap_or_default();
+    ficha.sha256 = sha.to_string();
+    if ficha.nombre.is_empty() {
+        ficha.nombre = nombre.to_string();
+    }
+    if ficha.mime.is_empty() {
+        ficha.mime = mime.to_string();
+    }
+    if ficha.bytes == 0 {
+        ficha.bytes = bytes;
+    }
+    if ficha.copiado.is_empty() {
+        ficha.copiado = crate::mesh::now_iso();
+    }
+    if ficha.origen.is_empty() {
+        ficha.origen = origen.to_string();
+    }
+    if !contiene(&ficha.dueños, &dueño) {
+        ficha.dueños.push(dueño);
+    }
+    ficha.escribir()?;
+    Ok(ficha)
+}
+
+/// Copies a buffer into the vault and returns its attachment.
+///
+/// The file is written ONCE: the second copy of the same content only adds
+/// the owner to the sidecar.
+pub fn ingesta_bytes(
+    data: &[u8],
+    service: &str,
+    conversacion: &str,
+    mensaje: &str,
+    nombre: &str,
+    mime: &str,
+    origen: &str,
+) -> Result<Value, String> {
+    let dir = vault_dir();
+    fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+    let sha = sha256_bytes(data);
+    let destino = vault_file(&sha);
+    if !destino.exists() {
+        crate::util_fs::write_atomic(&destino, data, MODO)?;
+    }
+    let ficha = con_dueno(
+        &sha,
+        nombre,
+        mime,
+        data.len() as u64,
+        origen,
+        Dueño {
+            service: service.to_string(),
+            conversacion: conversacion.to_string(),
+            mensaje: mensaje.to_string(),
+            nombre: nombre.to_string(),
+            mime: mime.to_string(),
+        },
+    )?;
+    Ok(ficha.adjunto(true))
+}
+
+/// Copies a file of the device into the vault and returns its attachment.
+///
+/// The file is read once (in blocks): it is hashed while it is copied, so a
+/// video of 40 MB does not live twice in memory.  When the content is
+/// already in the vault the temporary file is removed: nothing is
+/// duplicated and nothing is rewritten.
+pub fn ingesta_fichero(
+    origen: &Path,
+    service: &str,
+    conversacion: &str,
+    mensaje: &str,
+    nombre: &str,
+    mime: &str,
+) -> Result<Value, String> {
+    let dir = vault_dir();
+    fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+    let temporal = dir.join(format!(".tmp-{}", crate::util_fs::nonce()));
+    let (sha, bytes) = {
+        let mut f = fs::File::open(origen).map_err(|e| format!("{}: {}", origen.display(), e))?;
+        let mut salida =
+            fs::File::create(&temporal).map_err(|e| format!("{}: {}", temporal.display(), e))?;
+        let mut h = Sha256::new();
+        let mut buf = vec![0u8; 1 << 20];
+        let mut total = 0u64;
+        loop {
+            let n = f
+                .read(&mut buf)
+                .map_err(|e| format!("{}: {}", origen.display(), e))?;
+            if n == 0 {
+                break;
+            }
+            h.update(&buf[..n]);
+            salida
+                .write_all(&buf[..n])
+                .map_err(|e| format!("{}: {}", temporal.display(), e))?;
+            total += n as u64;
+        }
+        salida
+            .flush()
+            .map_err(|e| format!("{}: {}", temporal.display(), e))?;
+        (
+            h.finalize()
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect::<String>(),
+            total,
+        )
+    };
+    let destino = vault_file(&sha);
+    if destino.exists() {
+        // The content is already there: the copy is NOT duplicated.
+        let _ = fs::remove_file(&temporal);
+    } else {
+        crate::util_fs::set_mode(&temporal, MODO);
+        fs::rename(&temporal, &destino).map_err(|e| {
+            let _ = fs::remove_file(&temporal);
+            format!("{}: {}", destino.display(), e)
+        })?;
+    }
+    let ficha = con_dueno(
+        &sha,
+        nombre,
+        mime,
+        bytes,
+        &origen.display().to_string(),
+        Dueño {
+            service: service.to_string(),
+            conversacion: conversacion.to_string(),
+            mensaje: mensaje.to_string(),
+            nombre: nombre.to_string(),
+            mime: mime.to_string(),
+        },
+    )?;
+    Ok(ficha.adjunto(true))
+}
+
+/// Removes the temporaries of a run that died (they are ours).
+///
+/// The temporaries of the vault (the copy in progress and the file that is
+/// being decrypted) are removed when they are OLDER than an hour: a daemon
+/// that was killed in the middle of a copy leaves them behind, and a run
+/// that is working right now must not lose its file.
+pub fn limpia_temporales() -> usize {
+    let dir = vault_dir();
+    let Ok(entradas) = fs::read_dir(&dir) else {
+        return 0;
+    };
+    let ahora = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let mut n = 0usize;
+    for e in entradas.flatten() {
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if !nombre.starts_with(".tmp-") && !nombre.starts_with(".dec-") {
+            continue;
+        }
+        let viejo = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .map(|s| ahora.saturating_sub(s) > 3600)
+            .unwrap_or(false);
+        if viejo && fs::remove_file(e.path()).is_ok() {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// Every file of the vault, by its SHA-256.
+fn fichas() -> Vec<Ficha> {
+    let dir = vault_dir();
+    let Ok(entradas) = fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Ficha> = Vec::new();
+    for e in entradas.flatten() {
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if nombre.starts_with('.') || !nombre.ends_with(".json") {
+            continue;
+        }
+        let sha = nombre.trim_end_matches(".json").to_string();
+        if sha.len() != 64 || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        if let Some(f) = Ficha::leer(&sha) {
+            out.push(f);
+        }
+    }
+    out.sort_by(|a, b| a.sha256.cmp(&b.sha256));
+    out
+}
+
+/// The attachments of a conversation and of a message.
+///
+/// With an empty `mensaje` it lists the attachments of the conversation;
+/// with a message it lists only the ones of that message.
+pub fn listar(service: &str, conversacion: &str, mensaje: &str) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for f in fichas() {
+        for d in &f.dueños {
+            if !service.is_empty() && d.service != service {
+                continue;
+            }
+            if !conversacion.is_empty() && d.conversacion != conversacion {
+                continue;
+            }
+            if !mensaje.is_empty() && d.mensaje != mensaje {
+                continue;
+            }
+            let mut v = f.adjunto(vault_file(&f.sha256).exists());
+            v["service"] = json!(d.service);
+            v["conversation"] = json!(d.conversacion);
+            v["message"] = json!(d.mensaje);
+            v["copied_at"] = json!(f.copiado);
+            v["source_path"] = json!(f.origen);
+            out.push(v);
+        }
+    }
+    out
+}
+
+/// What the vault holds (the files, the bytes and the owners).
+pub fn estado() -> Value {
+    let fichas = fichas();
+    let mut por_conversacion: BTreeMap<String, usize> = BTreeMap::new();
+    let mut owners = 0usize;
+    for f in &fichas {
+        for d in &f.dueños {
+            owners += 1;
+            let clave = format!("{}|{}", d.service, d.conversacion);
+            *por_conversacion.entry(clave).or_insert(0) += 1;
+        }
+    }
+    let bytes: u64 = fichas.iter().map(|f| f.bytes).sum();
+    json!({
+        "ok": true,
+        "vault": vault_dir().display().to_string(),
+        "files": fichas.len(),
+        "bytes": bytes,
+        "owners": owners,
+        "conversations": por_conversacion.len(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The tests of the vault share ONE directory (the environment variable
+    /// is global to the process) and a lock: two tests in parallel would
+    /// wipe the files of the other one.
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+
+    fn dir_de_prueba() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("md-vault-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("MD_VAULT_DIR", &dir);
+        dir
+    }
+
+    fn candado() -> std::sync::MutexGuard<'static, ()> {
+        let m = LOCK.get_or_init(|| std::sync::Mutex::new(()));
+        match m.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        }
+    }
+
+    #[test]
+    fn el_vault_direcciona_por_el_contenido() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        let a = ingesta_bytes(
+            b"hola",
+            "whatsapp",
+            "c1",
+            "m1",
+            "a.txt",
+            "text/plain",
+            "/x/a.txt",
+        )
+        .unwrap();
+        let b = ingesta_bytes(
+            b"hola",
+            "whatsapp",
+            "c1",
+            "m2",
+            "a.txt",
+            "text/plain",
+            "/x/a.txt",
+        )
+        .unwrap();
+        assert_eq!(a["sha256"], b["sha256"], "the same content has one address");
+        assert_eq!(a["bytes"], json!(4));
+        let meta = vault_meta(&a["sha256"].as_str().unwrap());
+        assert!(meta.is_file(), "the sidecar is written");
+        let ficha = Ficha::leer(a["sha256"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            ficha.dueños.len(),
+            2,
+            "the two messages own the same content"
+        );
+    }
+
+    #[test]
+    fn el_adjunto_tiene_la_forma_que_la_ruta_espera() {
+        // The route reads "path" and "mime" and it serves the bytes of that
+        // file: the shape of the attachment is a contract with it.
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        let a = ingesta_bytes(
+            b"contenido",
+            "whatsapp",
+            "c1",
+            "m1",
+            "a.jpg",
+            "image/jpeg",
+            "/x/a.jpg",
+        )
+        .unwrap();
+        let sha = a["sha256"].as_str().unwrap();
+        assert!(
+            a["path"].as_str().unwrap().ends_with(sha),
+            "the path of the attachment is the file of the vault"
+        );
+        assert_eq!(a["mime"], json!("image/jpeg"));
+        assert_eq!(a["bytes"], json!(9));
+        assert_eq!(a["vault"], json!(true));
+    }
+
+    #[test]
+    fn la_copia_es_idempotente() {
+        let _g = candado();
+        let dir = dir_de_prueba();
+        let origen = dir.join("origen.bin");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&origen, b"contenido").unwrap();
+        let a = ingesta_fichero(
+            &origen,
+            "whatsapp",
+            "c1",
+            "m1",
+            "origen.bin",
+            "application/octet-stream",
+        )
+        .unwrap();
+        let b = ingesta_fichero(
+            &origen,
+            "whatsapp",
+            "c1",
+            "m1",
+            "origen.bin",
+            "application/octet-stream",
+        )
+        .unwrap();
+        assert_eq!(a["sha256"], b["sha256"]);
+        let ficha = Ficha::leer(a["sha256"].as_str().unwrap()).unwrap();
+        assert_eq!(ficha.dueños.len(), 1, "the same owner is not repeated");
+        assert_eq!(ficha.bytes, 9);
+    }
+}

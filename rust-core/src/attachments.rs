@@ -22,7 +22,7 @@
 //! the file.  The rules of the range live in `megadaemon_webhttp`.
 
 use megadaemon_webhttp::{parse_range, Rango};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 /// The most bytes that one request may read.
 const MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -61,6 +61,77 @@ pub fn busca(service: &str, id: &str, n: usize) -> Option<Value> {
         }
     }
     None
+}
+
+/// The attachments of a conversation, flat, in the order of the thread.
+///
+/// The number of an attachment is its position in this list: it is the
+/// number that the route of the download takes, so a client can ask for
+/// the bytes of one of them without knowing anything about the device.
+///
+/// With a `mensaje` it lists only the attachments of that message (the
+/// numbers are still the ones of the conversation).
+pub fn lista(service: &str, id: &str, mensaje: &str) -> Value {
+    let guardada = crate::sync::get_conversation(service, id);
+    let Some(conv) = guardada.get("conversation") else {
+        return json!({
+            "ok": false,
+            "error": "not_found",
+            "hint": "that conversation does not exist",
+        });
+    };
+    let Some(msgs) = conv["messages"].as_array() else {
+        return json!({
+            "ok": true,
+            "service": service,
+            "conversation": id,
+            "count": 0,
+            "attachments": Vec::<Value>::new(),
+        });
+    };
+    let mut out: Vec<Value> = Vec::new();
+    let mut n = 0usize;
+    for m in msgs {
+        let mid = m["id"].as_str().unwrap_or("").to_string();
+        let Some(lista) = m["attachments"].as_array() else {
+            continue;
+        };
+        for a in lista {
+            let numero = n;
+            n += 1;
+            if !mensaje.is_empty() && mid != mensaje {
+                continue;
+            }
+            let mut v = a.clone();
+            v["n"] = json!(numero);
+            v["message"] = json!(mid);
+            v["url"] = json!(url_firmada(service, id, numero));
+            out.push(v);
+        }
+    }
+    json!({
+        "ok": true,
+        "service": service,
+        "conversation": id,
+        "count": out.len(),
+        "attachments": out,
+    })
+}
+
+/// The state of the vault of the attachments and the ones of a conversation.
+///
+/// The vault is content addressed: the files are named with their SHA-256
+/// and the sidecar of each one says the conversations and the messages it
+/// belongs to.
+pub fn boveda(service: &str, id: &str) -> Value {
+    let estado = crate::attachments_vault::estado();
+    let lista = crate::attachments_vault::listar(service, id, "");
+    json!({
+        "ok": true,
+        "vault": estado,
+        "count": lista.len(),
+        "attachments": lista,
+    })
 }
 
 /// Serves the attachment `n` of the conversation `id` of the service.

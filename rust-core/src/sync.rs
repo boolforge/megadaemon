@@ -1098,6 +1098,30 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "attachments_list",
+            "description": "Lists the attachments of a conversation and of a message (the image, the audio and the files of every message), with the signed url of each one. The url is the route that serves the bytes with the ranges that a player needs to seek.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "service": { "type": "string", "description": "The service of the conversation (whatsapp, telegram, ...)." },
+                    "id": { "type": "string", "description": "The identifier of the conversation." },
+                    "message": { "type": "string", "description": "Only the attachments of this message (optional)." }
+                },
+                "required": ["service", "id"]
+            }
+        },
+        {
+            "name": "attachments_vault",
+            "description": "The state of the vault of the attachments (every file is addressed by its SHA-256, with a sidecar that says the conversations and the messages it belongs to) and the attachments of a conversation.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "service": { "type": "string", "description": "The service of the conversation (optional: all of them)." },
+                    "id": { "type": "string", "description": "The identifier of the conversation (optional: all of them)." }
+                }
+            }
+        },
+        {
             "name": "import_conversations",
             "description": "Imports the conversations of every source the daemon can reach into the conversation store, so the search finds them and the digest reads them. Idempotent: importing twice does not duplicate anything. The sources that need the network are only used when they are asked for by name.",
             "inputSchema": {
@@ -1172,6 +1196,14 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             } else {
                 Some(svc.as_str())
             }))
+        }
+        "attachments_list" => {
+            let id = if s("id").is_empty() { s("conversation") } else { s("id") };
+            Some(crate::attachments::lista(&s("service"), &id, &s("message")))
+        }
+        "attachments_vault" => {
+            let id = if s("id").is_empty() { s("conversation") } else { s("id") };
+            Some(crate::attachments::boveda(&s("service"), &id))
         }
         "whatsapp_estado" => Some(crate::whatsapp_extract::estado()),
         "whatsapp_sync" => Some(crate::whatsapp_extract::extraer(if n("max_messages") == 0 {

@@ -28,13 +28,16 @@ is pending for MegaDaemon.  It is imperative:
 - **A11** open - `search_conversations` advertises a `service` enum without
   whatsapp, telegram, antigravity, grok or minimax, and `list_conversations`
   has no `offset`: per-service search and pagination need the server side.
-- **A12** open - The conversations do not keep their attachments.  `messaging.rs`
-  lists and copies the binary attachments of the apps (`messaging_attachments`,
-  `messaging_copy_attachments`), but they are not linked to the messages and the
-  thread does not show them.  NEXT: link every message to its attachments, copy
-  them to the vault (content addressed, compressed), serve them with a route
-  that supports range requests and paint them in the thread.  The WhatsApp media
-  is encrypted (`.enc`): its key lives in the `key` file of the app.
+- **A12** doing - The conversations do not keep their attachments.  MEASURED and
+  DONE (2026-12-04, the lane A19): the media of a message is linked to ITS
+  message (`attachments` inside the message, the same shape as Telegram) for
+  WhatsApp (the table `message_media` of `msgstore.db`) and for every
+  Telegram client; the bytes are copied into a vault addressed by CONTENT
+  (`<state>/attachments/<sha256>` with a sidecar of the metadata) and the
+  route `/api/attachments` serves them with the ranges (it is REUSED: there
+  is no second server).  The tools `attachments_list` and
+  `attachments_vault` list them.  LEFT: the vault is NOT compressed (the
+  content is stored as it is) and the web pulls are not in the vault yet.
 - **A13** open - The audio of the conversations cannot be played nor transcribed
   automatically.  The repo only PLANS a transcription with `whisper-cli`
   (`call_recorder.rs`, `lab_kit.rs`).  NEXT: an audio player in the thread and an
@@ -55,9 +58,18 @@ is pending for MegaDaemon.  It is imperative:
   the UI.
 - **A18** open - The UI joins everything and then lets the owner select by
   provider and then by account, on top of the sections per service.
-- **A19** open - Any attachment of any conversation (mine and the other
+- **A19** doing - Any attachment of any conversation (mine and the other
   party's) is extracted and saved: the media of WhatsApp and of every Telegram
-  client, the web pulls and the vault that serves them.
+  client, the web pulls and the vault that serves them.  MEASURED (2026-12-04,
+  the phone): the media of WhatsApp is in the table `message_media` of
+  `msgstore.db` (`message_row_id`, `file_path`, `mime_type`,
+  `media_name`, `media_key`) and it is IN CLEAR on this phone: there is NO
+  `.enc` media (only the temporaries `.enc.tmp` of the uploads in flight).
+  The vault is `<state>/attachments/<sha256>` with a sidecar, the copy has a
+  budget (the media of the newest 200 messages of every chat is 1.6 GB) and
+  the attachments that do not fit are served from the device.  NEXT: the web
+  pulls (the attachments of the conversations of the web) and the compression
+  of the vault.
 - **A20** open - Everything is processable by an LLM: a structured export
   (accounts, conversations, messages, attachments) and the tools an LLM calls.
 - **A21** open - MegaDaemon transcribes automatically any audio (the attachments
