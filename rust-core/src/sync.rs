@@ -768,18 +768,6 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "get_conversation",
-            "description": "Returns a full conversation (all the messages) by service and identifier.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "service": { "type": "string" },
-                    "conversation_id": { "type": "string" }
-                },
-                "required": ["service", "conversation_id"]
-            }
-        },
-        {
             "name": "conversation_hub",
             "description": "Inventory of the conversation hub: every source of conversations the daemon can reach, how many conversations each one has in the store and the state of the last import.",
             "inputSchema": { "type": "object", "properties": {} }
@@ -830,7 +818,18 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             ))
         }
         "conversation_stats" => Some(status()),
-        "get_conversation" => Some(get_conversation(&s("service"), &s("id"))),
+        "get_conversation" => {
+            // MEASURED (2026-12-04, CI): the catalog declared `get_conversation`
+            // TWICE (the policy of the harness forbids duplicated names: a client
+            // cannot know which one to run) and the second arm was unreachable.
+            // One tool, one arm: `id` or `conversation_id`.
+            let id = if s("id").is_empty() {
+                s("conversation_id")
+            } else {
+                s("id")
+            };
+            Some(get_conversation(&s("service"), &id))
+        }
         "list_conversations" => {
             let svc = s("service");
             Some(list_conversations(
@@ -855,7 +854,6 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
         "harvest_sessions" => Some(crate::sync_web::harvest_sessions()),
         "ingest_export" => Some(crate::sync_web::ingest_export(&s("path"))),
-        "get_conversation" => Some(get_conversation(&s("service"), &s("conversation_id"))),
         "conversation_hub" => Some(crate::conversation_hub::inventory()),
         "import_conversations" => {
             let source = s("source");
