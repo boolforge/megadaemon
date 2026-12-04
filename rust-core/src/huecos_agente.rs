@@ -124,7 +124,7 @@ pub fn gap_review_json(text: &str) -> Value {
         }
         None => json!({
             "ok": false,
-            "motivo": "la salida no es el JSON esperado de la ronda de huecos",
+            "motivo": "the output is not the JSON expected from the gap round",
         }),
     }
 }

@@ -11,7 +11,7 @@
 //! completo, no un contador manual que se pueda olvidar.
 //!
 //! Donde se usa en el daemon: `crate::task_scheduler` (una tarea en vuelo
-//! bloqueada no se回收 por el barredor de ociosas) y `crate::agent_motor`.
+//! bloqueada no se recoge por el barredor de ociosas) y `crate::agent_motor`.
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; los
 //! identificadores van en ingles y los doc comments en espanol.

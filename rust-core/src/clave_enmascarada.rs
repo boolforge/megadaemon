@@ -118,7 +118,7 @@ pub fn redacted_key_json(key: Option<&str>) -> Value {
             "ok": false,
             "hint": Value::Null,
             "has_key": false,
-            "motivo": "no hay credencial utilizable que enseñar",
+            "motivo": "no usable credential to show",
         }),
     }
 }

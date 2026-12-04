@@ -158,7 +158,7 @@ pub fn ceiling_json(
     if automatic_cap == 0 {
         return json!({
             "ok": false,
-            "motivo": "el tope automatico tiene que ser mayor que cero",
+            "motivo": "the automatic cap must be greater than zero",
         });
     }
     let source = ceiling_source(
