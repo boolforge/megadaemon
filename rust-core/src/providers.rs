@@ -4175,7 +4175,14 @@ fn modelo_del_motor() -> Option<crate::modelo_local::Eleccion> {
 
     // The mode of the hybrid (the knob `proveedores.modo_hibrido` decides):
     // solo-local, local-first, remote-first or split.
-    let modo_local = modo_hibrido();
+    //
+    // MEASURED (2026-12-04, CI run 47420046918): an EXPLICIT request for the
+    // local engine (`Some("local-seere")`) must never touch the network; the
+    // mode of the hybrid only decides when nobody asked for it.
+    let modo_local = match explicit_model {
+        Some("local-seere") | Some("local") => crate::modo_hibrido::Modo::SoloLocal,
+        _ => modo_hibrido(),
+    };
 
     // Explicit Local SEERE v12 offline path
     if (target_id == "local-seere" || target_id == "local") && decision_motor.permitido {

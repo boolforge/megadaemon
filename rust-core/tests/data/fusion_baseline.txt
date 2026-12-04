@@ -104,3 +104,6 @@ docs/medidas/cursor/08_licencia_precios.md:o** es微量 redi
 # heuristic splits as "un" + "filtered" / "un" + "documented".
 docs/CI.md:unfiltered
 docs/HISTORIA.md:undocumented
+# MEASURED (2026-12-04, CI run 47420046918): "deduplicate" is a real English
+# word (the heuristic splits it as "de" + "duplicate").
+rust-core/src/data_db.rs:deduplicate
