@@ -177,6 +177,7 @@ Siete puertos de la tanda 3 que ya son codigo dentro de MegaDaemon. Criterio: el
 |---|---|---|---|---|
 | 2026-12-04 | anomalyco/opencode-rune | `apps/browser-engine/src/frame_authority.rs` (`ArmState`, `Frame`, `WebTarget`, `Access`, `check_frame`, `verify_typed_call`) | `rust-core/src/autorizacion_frame.rs` (nuevo; destino `tool_policy.rs`) | `10fa21e` | 9 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | ranjanj1/ai-bugs-by-language | `analysis/results.py` (`share`, `_agg`, `_q`, `ci`, `diff_ci`) | `crates/gates/src/incertidumbre.rs` (nuevo; destino `crates/gates/src/medir.rs`) | `10fa21e` | 7 tests (crate aislado) | copia + atribucion (MIT) |
+| 2026-12-04 | rdmontgomery/eigenform | `crates/daemon/src/plan_gate.rs` (`PlanGate`, `decide`, `DEFAULT_HOLD`, `plan_text`, `response_body`) | `crates/gates/src/plan_gate.rs` (nuevo; destino `gates.rs`) | `dcb51655` | 14 tests en verde (crate aislado) + mutation check | copia + atribucion |
 
 ## PRUEBA DE MUTACION de los puertos de la tanda 3 (10fa21e + ed5cc41)
 

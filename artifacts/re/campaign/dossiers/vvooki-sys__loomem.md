@@ -39,5 +39,7 @@ Rust, workspace con `loomem-core` (todo el dominio) y `loomem-server` (HTTP + MC
 **Puerto directo:** `loomem-core/src/search/query_taxonomy.rs` (`WeightVector.for_type`, `TIER_ZERO`, `normalize`) -> `rust-core/src/model_options.rs`.
 **Puerto directo:** `loomem-core/src/apply_guard.rs` (`ApplyGuard`, `begin_section`, `checkpoint`) -> `rust-core/src/gates.rs`.
 
+
+**Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/fusion_rrf.rs`, con 16 tests propios, en el commit `b51c4b6`. Va en un modulo propio y no en `contexto.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto. Fusion RRF: se combinan denso, lexico, entidad y reciente por el puesto y no por la magnitud, y el peso de un canal vacio se reparte entre los que si aportan.
 ## Riesgos
 - **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
