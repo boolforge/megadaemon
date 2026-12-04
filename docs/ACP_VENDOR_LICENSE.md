@@ -285,7 +285,7 @@ SOFTWARE.
 Las piezas de Apache-2.0 se rigen por Apache License 2.0, cuyo texto y aviso de
 atribucion (apartado 4) estan mas arriba en este mismo fichero.
 
-**Sin cesion de derechos:** `rust-core/src/comparacion_diferencial.rs` (de
+**Sin cesion de derechos:** `rust-core/src/comparacion_diferencial.rs` (de `romaine-life/codexguidance`, sin LICENSE en la raiz) y `rust-core/src/registro_mcp.rs` (de `youssefvdel/bionichat`, AGPL-3.0: enlazarlo haria copyleft el conjunto del daemon) son **reimplementaciones** de la idea: no hay cesion de derechos y no hay atribucion que hacer. Lo mismo para cualquier otro repo sin fichero LICENSE en la raiz. De
 `romaine-life/codexguidance`) es una **reimplementacion** de la idea: ese repo NO
 publica LICENSE en la raiz, asi que no hay cesion de derechos ni atribucion que
 hacer. Lo mismo para cualquier otro repo sin fichero LICENSE en la raiz.

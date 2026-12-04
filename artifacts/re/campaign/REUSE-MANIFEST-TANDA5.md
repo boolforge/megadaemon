@@ -64,7 +64,7 @@ Total: 42 repos, 152 lineas de puerto, 151 ficheros upstream candidatos unicos; 
 
 ## Puertos aplicados (codigo en el daemon)
 
-Ocho ideas de esta tanda ya estan **transplantadas al daemon** (commits 182d837 y 1903c25). Cada una es un modulo NUEVO propio, porque los modulos destino del bloque de puerto son compartidos y no se editan a bruto; el `pub mod` va en el mismo commit, asi que el crate compila para todos. Validado en un crate AISLADO (no se compila rust-core en el nodo): 42 tests en verde; con el codigo mutado caen 9 tests (8/8 modulos con al menos un test que detecta la regresion).
+Once ideas de esta tanda ya estan **transplantadas al daemon** (commits 182d837, 1903c25 y a7e3efe). Cada una es un modulo NUEVO propio, porque los modulos destino del bloque de puerto son compartidos y no se editan a bruto; el `pub mod` va en el mismo commit, asi que el crate compila para todos. Validado en un crate AISLADO (no se compila rust-core en el nodo): 59 tests en verde; con el codigo mutado caen 13 tests (11/11 modulos con al menos un test que detecta la regresion).
 
 | repo | upstream | modulo nuevo del daemon | destino | commit | tests |
 |---|---|---|---|---|---|
@@ -76,6 +76,9 @@ Ocho ideas de esta tanda ya estan **transplantadas al daemon** (commits 182d837 
 | Jacksunwei/agy-companion | `crates/companion-core/src/redaction.rs` | `rust-core/src/clave_enmascarada.rs` | `rust-core/src/api_key.rs` | `1903c25` | 5 |
 | reseller-rs/reseller | `src/db.rs` | `rust-core/src/cierre_interrumpido.rs` | `rust-core/src/task_scheduler.rs` | `1903c25` | 3 |
 | romaine-life/codexguidance | `rust/src/compare.rs` | `rust-core/src/comparacion_diferencial.rs` | `rust-core/src/gates.rs` | `1903c25` | 6 |
+| Jacksunwei/agy-companion | `crates/companion-core/src/update_policy.rs` | `rust-core/src/reloj_inyectable.rs` | `rust-core/src/self_update.rs` | `a7e3efe` | 7 |
+| codewhale-hq/Codewhale | `crates/engine/src/turn_route_plan.rs` | `rust-core/src/origen_ruta.rs` | `rust-core/src/agent_core.rs` | `a7e3efe` | 4 |
+| youssefvdel/bionichat | `crates/bionichat-core/src/registry.rs` | `rust-core/src/registro_mcp.rs` | `rust-core/src/mcp_ext.rs` | `a7e3efe` | 6 |
 
-Lo que queda de esta tanda (144 lineas de puerto) sigue en cola: son fichas, no codigo. El destino de la siguiente ola son los modulos mas demandados: `rust-core/src/task_scheduler.rs`, `rust-core/src/delegate.rs`, `rust-core/src/api_key.rs`, `rust-core/src/capability.rs`, `rust-core/src/agent_mejora.rs`, `rust-core/src/llm_gateway.rs`, `rust-core/src/mcp_server.rs`, `rust-core/src/skills.rs` y `rust-core/src/board.rs`.
+Lo que queda de esta tanda (141 lineas de puerto) sigue en cola: son fichas, no codigo. Destinos que la flota ya tiene cogidos: `llm_gateway.rs`, `mcp_server.rs`, `skills.rs`, `quota_guard.rs`, `crates/gates/`, `tool_policy.rs`, `capability.rs`, `hooks_bridge.rs`, `store_manager.rs` y `agent_digest.rs`. Libres: `board.rs` y los modulos de apoyo (`mcp_ext.rs`, `provider_catalog.rs`, `android.rs`, `power_policy.rs`).
 

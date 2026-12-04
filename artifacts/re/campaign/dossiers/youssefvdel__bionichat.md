@@ -116,6 +116,8 @@ Anthropic se puede anadir.
 - `crates/bionichat-core/src/registry.rs` (`Registry, ServerSpec, parse_anthropic`) -> `rust-core/src/mcp_ext.rs`
 - `crates/bionichat-core/src/mcp.rs` (`connect, list_tools, call_tool`) -> `rust-core/src/mcp_ext.rs`
 
+**Puerto aplicado (tanda 5, ola 3):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/registro_mcp.rs` (no se edita a bruto `rust-core/src/mcp_ext.rs`, que es compartido), con 6 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit a7e3efe. Ese repo es AGPL-3.0: no hay cesion de derechos, asi que es REIMPLEMENTACION de la idea, no copia.
+
 ## Riesgos
 
 - **Licencia AGPL-3.0** (fichero `LICENSE` de la raiz, leido; cabecera "GNU AFFERO GENERAL PUBLIC LICENSE Version 3"). Veredicto de puerto: el fichero se copia, pero el conjunto enlazado queda AGPL-3.0: hay que decirlo en la licencia del daemon.

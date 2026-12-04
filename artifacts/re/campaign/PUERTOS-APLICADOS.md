@@ -15,6 +15,8 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | feoren/hangar | `src-tauri/src/claims.rs` (`Claim`, `Overlap`, `OverlapLevel`, `LineRange::near`) | `rust-core/src/solape_ficheros.rs` (nuevo; destino `delegate.rs`) | `3d5076b` | 6 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | JiachengWu591/anchor | `crates/agent/src/disconnects.rs` (`BURST_EVERY`, `settle`, `burst`) | `rust-core/src/bloqueo_tramos.rs` (nuevo; destino `quota_guard.rs`) | `3d5076b` | 7 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | alphaonedev/ai-memory-mcp | `src/handlers/accept_provenance.rs` (`ProvenanceShape`, `resolve_from_headers`, `parse_value`) | `rust-core/src/procedencia_acceso.rs` (nuevo; destino `api_key.rs`) | `3d5076b` | 8 tests (crate aislado) | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | cayleb-james2008/ergon | `src/self_improve.rs` + `src/quality_bar.rs` (`ArtifactVersionEntry`, `ArtifactEvolution`, `QualityBar`, `QualityRunRecord`, `task_family_key`) | `rust-core/src/evolucion_artefacto.rs` (nuevo; destino `agent_mejora.rs`) | `dbf27551` | 8 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
+| 2026-12-04 | blueokanna/Crabforge | `crates/core/src/gateway.rs` (`router`, `Gateway`, `Target`) | `rust-core/src/grupo_rutas.rs` (nuevo; destino `llm_gateway.rs`) | `dbf27551` | 8 tests (crate aislado) + mutacion | reimplementacion de la idea (PolyForm Perimeter 1.0.0, no OSI) |
 | 2026-12-04 | mateusz-szczyrzyca/team-agents | `crates/agent-core/src/plan/judge.rs` (`JudgementState`, `steps_to_judge`, `check_run`, `refuse_command`) | `rust-core/src/juzgo_pasos.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `65539fe` | 15 tests en verde (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | gnoviawan/troupe | `apps/rune/crates/client/src/ledger.rs` (`Ledger`, `CallState`, `refuse`/`down`, `is_in_progress_receipt`) | `rust-core/src/ledger_peticiones.rs` (nuevo; destino `delegate.rs`) | `c30f7a1` | 15 tests en verde (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | mateusz-szczyrzyca/team-agents | `crates/agent-core/src/review_findings.rs` (`Severity`, `Finding`, `blocks`, veredicto coherente con los hallazgos) | `rust-core/src/hallazgos_revision.rs` (nuevo; destino `agent_mejora.rs`) | `0c33a6f` | 9 tests en verde (crate aislado) | copia + atribucion (MIT); el lexer de texto del reporte no se porta (el daemon recibe los hallazgos ya estructurados) |
@@ -264,6 +266,9 @@ Siete puertos de la tanda 3 que ya son codigo dentro de MegaDaemon. Criterio: el
 | 2026-12-04 | BarryAllen53/barry-harness | `crates/bh-auth/src/fingerprint.rs` (FingerprintSalt, load_or_create, account_fingerprint) | `rust-core/src/huella_credencial.rs` (nuevo; destino api_key.rs) | 3fa36e2 | 6 tests | copia + atribucion (MIT) |
 | 2026-12-04 | Eden-Sun/agents-manager | `crates/am-base/src/db/schema_guard.rs` (`check_drift_with`, `constraint_defs`, `normalize_sql`, `fingerprint`, `check_pinned`) | `rust-core/src/deriva_schema.rs` (nuevo; destino `store_manager.rs`) | `6d67aeb2` (etiqueta `tanda2-deriva-schema`) | 16 tests en verde (crate aislado) | copia + atribucion |
 | 2026-12-04 | rdmontgomery/eigenform | `crates/surgery/src/lib.rs` (`rewrite_session_id`, `rewrite_session_fields`, `RewriteError::StrayOccurrence`) | `rust-core/src/cirugia_sesion.rs` (nuevo; destino `agent_mejora.rs`) | `6e91be81` (etiqueta `tanda2-cirugia-sesion`) | 8 tests en verde (crate aislado) | copia + atribucion |
+| 2026-12-04 | Jacksunwei/agy-companion | `crates/companion-core/src/update_policy.rs` (`Clock, SystemClock, FakeClock`) | `rust-core/src/reloj_inyectable.rs` (nuevo; destino `self_update.rs`) | `a7e3efe` | 7 tests (crate aislado) + mutacion | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | codewhale-hq/Codewhale | `crates/engine/src/turn_route_plan.rs` (`plan_turn_route, PlannedTurnRoute, TurnRoutingSource`) | `rust-core/src/origen_ruta.rs` (nuevo; destino `agent_core.rs`) | `a7e3efe` | 4 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
+| 2026-12-04 | youssefvdel/bionichat | `crates/bionichat-core/src/registry.rs` (`Registry, ServerSpec, parse_anthropic`) | `rust-core/src/registro_mcp.rs` (nuevo; destino `mcp_ext.rs`) | `a7e3efe` | 6 tests (crate aislado) + mutacion | reimplementacion (AGPL-3.0: el conjunto enlazado no puede quedar copyleft) |
 
 ## PRUEBA DE MUTACION de los puertos de la tanda 3 (10fa21e + ed5cc41)
 
@@ -312,4 +317,20 @@ Ocho modulos nuevos del daemon, todos con su test y con el `pub mod` en el mismo
 | `techo_salida` | la ausencia en el catalogo se trata como permiso | 2 |
 
 **8/8 modulos: la mutacion hace caer al menos un test.** Con el codigo correcto, 42/42 en verde en el crate aislado (los 8 modulos).
+
+### Ola 3 (a7e3efe)
+
+| modulo | que hace | tests |
+|---|---|---|
+| `reloj_inyectable` | el reloj de muro y el monotono no son lo mismo: el reloj es inyectable y un plazo en el futuro se reancla | 7 |
+| `origen_ruta` | la ruta de un turno lleva su procedencia; el enrutado automatico nunca inspecciona el texto | 4 |
+| `registro_mcp` | un namespace por servidor MCP, decision por herramienta explicita y el parser nombra la ruta del fallo | 6 |
+
+| modulo | mutacion | tests caidos |
+|---|---|---|
+| `reloj_inyectable` | el reloj monotono tambien avanza con el proceso dormido | 1 |
+| `origen_ruta` | sin senal del clasificador se usa la ruta fija | 2 |
+| `registro_mcp` | la decision por defecto pasa a permitir | 1 |
+
+**11/11 modulos: la mutacion hace caer al menos un test.** Con el codigo correcto, 59/59 en verde en el crate aislado (los 11 modulos).
 

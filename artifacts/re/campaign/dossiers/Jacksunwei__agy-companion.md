@@ -153,7 +153,10 @@ CLI en `crates/companion-cli/src/~/BT~: `cli.rs` (`Cli`, `Commands`),
 - `crates/companion-core/src/redaction.rs` (`RedactedConfig, mask_api_key, api_key_hint`) -> `rust-core/src/api_key.rs`
 - `crates/companion-proxy/src/routes/tee.rs` (`DEFAULT_MAX_JSON_TEE_BYTES, UsageOrigin, provider`) -> `rust-core/src/llm_gateway.rs`
 
-**Puerto aplicado (tanda 5, ola 2):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/clave_enmascarada.rs` (no se edita a bruto `rust-core/src/api_key.rs, que es compartido), con 5 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 1903c25.
+
+**Puerto aplicado (tanda 5, ola 2):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/clave_enmascarada.rs` (no se edita a bruto `rust-core/src/api_key.rs`, que es compartido), con 5 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 1903c25.
+
+**Puerto aplicado (tanda 5, ola 3):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/reloj_inyectable.rs` (no se edita a bruto `rust-core/src/self_update.rs`, que es compartido), con 7 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit a7e3efe.
 
 ## Riesgos
 

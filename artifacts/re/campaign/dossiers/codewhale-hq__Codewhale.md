@@ -141,7 +141,10 @@ comprobante de lo que se hizo.
 - `crates/config/src/provider_config_keys.rs` (`ProviderConfigField, set_provider_config_value`) -> `rust-core/src/provider_catalog.rs`
 
 
-**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/techo_salida.rs` (no se edita a bruto `rust-core/src/delegate.rs, que es compartido), con 6 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 182d837.
+
+**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/techo_salida.rs` (no se edita a bruto `rust-core/src/delegate.rs`, que es compartido), con 6 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 182d837.
+
+**Puerto aplicado (tanda 5, ola 3):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/origen_ruta.rs` (no se edita a bruto `rust-core/src/agent_core.rs`, que es compartido), con 4 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit a7e3efe.
 
 ## Riesgos
 
