@@ -29,7 +29,7 @@ use std::process::ExitCode;
 /// nadie.  Cinco ya se leen (la clave, el loopback, los origenes, el nombre
 /// de la instancia y el papel) ⇒ el listón baja a 46 y no puede volver a
 /// subir: este gate es el que obliga a que los mandos se usen de verdad.
-pub const TECHO_HUERFANOS: usize = 46;
+pub const TECHO_HUERFANOS: usize = 37;
 
 /// The getters of the configuration that read a dotted path.
 const GETTERS: &[&str] = &[
