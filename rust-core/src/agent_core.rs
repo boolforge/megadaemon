@@ -302,6 +302,78 @@ pub fn modelo_disponible(model: &str) -> Result<(), String> {
 }
 
 /// Planifica con el modelo pedido. `Err` = el motivo por el que no pudo.
+/// The tasks of a model's answer, whatever shape it came in.
+///
+/// MEASURED (2026-12-04): a small local model does not obey a format: it
+/// answers with a JSON array, with `kind|payload` lines or with prose that
+/// mentions the kinds.  All three are accepted here; what is NOT accepted is
+/// inventing a kind that does not exist.
+fn extraer_tareas(texto: &str, goal: &str) -> Vec<PlannedTask> {
+    let mut out: Vec<PlannedTask> = Vec::new();
+    let mut push = |kind: &str, payload: Value| {
+        if out.len() >= 4 || out.iter().any(|t| t.kind == kind) {
+            return;
+        }
+        out.push(PlannedTask {
+            kind: kind.to_string(),
+            payload,
+            priority: 5,
+            deps: vec![],
+        });
+    };
+
+    // 1) A JSON array (with or without a ```json fence around it).
+    let limpio = texto
+        .trim()
+        .trim_start_matches("```json")
+        .trim_start_matches("```")
+        .trim_end_matches("```")
+        .trim();
+    if let Some(inicio) = limpio.find('[') {
+        if let Some(fin) = limpio.rfind(']') {
+            if fin > inicio {
+                if let Ok(Value::Array(arr)) = serde_json::from_str::<Value>(&limpio[inicio..=fin]) {
+                    for t in arr {
+                        let kind = t
+                            .get("kind")
+                            .and_then(|k| k.as_str())
+                            .unwrap_or_default()
+                            .trim()
+                            .to_string();
+                        if is_known_kind(&kind) {
+                            let payload = t.get("payload").cloned().unwrap_or_else(|| json!({}));
+                            push(&kind, payload);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2) `kind|payload` lines and 3) lines that MENTION a known kind.
+    for line in texto.lines() {
+        let line = line.trim().trim_start_matches(['-', '*', '1', '2', '3', '4', '.', ' ']);
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some((k, p)) = line.split_once('|') {
+            let kind = k.trim().to_string();
+            if is_known_kind(&kind) {
+                let payload: Value =
+                    serde_json::from_str(p.trim()).unwrap_or_else(|_| json!({ "query": goal }));
+                push(&kind, payload);
+                continue;
+            }
+        }
+        for kind in is_known_kind_list() {
+            if line.contains(kind) {
+                push(kind, json!({ "query": goal }));
+            }
+        }
+    }
+    out
+}
+
 fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     // MEASURED (2026-12-03): with the local engine DOWN this function spent a
     // whole call for the engine to return the error text and the plan to be
@@ -310,12 +382,19 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     // deterministic heuristic and the reason travels with it.
     let elegido = modelo_elegido(model);
     modelo_disponible(&elegido)?;
-    let system = "Eres el planificador de MegaDaemon. Responde SOLO con líneas \
-                  'kind|payload_json' de tareas ejecutables. Kinds válidos: \
-                  sync.local, sync.web, search.conversations, apk.inventory, \
+    // MEASURED (2026-12-04, the boss): "Heuristic? WTF, use the local LLM and
+    // make them work".  The prompt asked for `kind|payload` lines IN SPANISH
+    // and the parser dropped everything that was not exactly that: a small
+    // model answers with prose (or with JSON) and the plan was discarded ⇒
+    // the agent ALWAYS ended up in the heuristic.  Now the prompt asks for
+    // JSON in English and the parser accepts the three shapes a model really
+    // produces (JSON, `kind|payload` lines, and lines that mention a kind).
+    let system = "You are the planner of MegaDaemon. Answer ONLY with a JSON array of tasks, \
+                  one object per task: {\"kind\": \"<kind>\", \"payload\": {}}. \
+                  Valid kinds: sync.local, sync.web, search.conversations, apk.inventory, \
                   updates.plan, profile.analyze, messaging.ingest, alerts.check, \
-                  conversations.digest, messaging.digest, \
-                  device.overview, web.scrape, capabilities.verify. Máximo 4 líneas.";
+                  conversations.digest, messaging.digest, device.overview, web.scrape, \
+                  capabilities.verify. At most 4 tasks. No prose, no explanations.";
     // MEASURED (2026-12-03): con un modelo REMOTO se usa la puerta
     // ESTRICTA (sin cascada): si el proveedor elegido falla, la respuesta
     // NO la da otro en silencio (eso era lo que hacia "todo aguas").
@@ -327,31 +406,7 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     if res.reply.trim().is_empty() {
         return Err(format!("the model '{}' answered nothing", elegido));
     }
-    let mut tasks = vec![];
-    for line in res.reply.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let (kind, payload) = match line.split_once('|') {
-            Some((k, p)) => (k.trim().to_string(), p.trim().to_string()),
-            None => (line.to_string(), "{}".to_string()),
-        };
-        if !is_known_kind(&kind) {
-            continue;
-        }
-        let payload: Value =
-            serde_json::from_str(&payload).unwrap_or_else(|_| json!({ "query": goal }));
-        tasks.push(PlannedTask {
-            kind,
-            payload,
-            priority: 5,
-            deps: vec![],
-        });
-        if tasks.len() >= 4 {
-            break;
-        }
-    }
+    let tasks = extraer_tareas(&res.reply, goal);
     if tasks.is_empty() {
         Err(format!(
             "the model '{}' did not return any known task",
@@ -1108,6 +1163,37 @@ pub fn runs_recientes(limite: usize) -> Value {
 
 #[cfg(test)]
 mod tests {
+    /// MEASURED (2026-12-04, the boss): "Heuristic? WTF, use the local LLM and
+    /// make them work".  A small model answers in any of three shapes; the
+    /// planner has to understand all of them (before, only `kind|payload`
+    /// lines were accepted and everything else fell to the heuristic).
+    #[test]
+    fn el_plan_del_modelo_se_entiende_en_las_tres_formas() {
+        // 1) JSON (with a fence around it).
+        let json = "```json\n[{\"kind\": \"device.overview\", \"payload\": {}}]\n```";
+        let t = super::extraer_tareas(json, "estado");
+        assert_eq!(t.len(), 1, "the JSON array is understood");
+        assert_eq!(t[0].kind, "device.overview");
+
+        // 2) `kind|payload` lines.
+        let lineas = "device.overview|{}\ncapabilities.verify|{}";
+        let t = super::extraer_tareas(lineas, "estado");
+        assert_eq!(t.len(), 2);
+
+        // 3) Prose that MENTIONS the kinds.
+        let prosa = "I would run device.overview first and then capabilities.verify.";
+        let t = super::extraer_tareas(prosa, "estado");
+        assert_eq!(t.len(), 2, "the kinds mentioned in prose are picked up");
+
+        // What is NOT accepted: an invented kind.
+        let inventado = "[{\"kind\": \"no.existe\"}]";
+        assert!(super::extraer_tareas(inventado, "estado").is_empty());
+
+        // And nothing at all is not a plan.
+        assert!(super::extraer_tareas("", "estado").is_empty());
+        assert!(super::extraer_tareas("I cannot help with that.", "estado").is_empty());
+    }
+
     use super::*;
 
     /// MEASURED (2026-12-04, el jefe): "ni muestra salidas ni las guarda ni
