@@ -57,4 +57,4 @@ Los 6 son modulos PROPIOS (no se editan modulos compartidos) y van cableados en 
 
 - `_ports_tanda8.json` (esquema {ports, lic} que espera el aplicador de campana) y `_ports_tanda8_ports.json`.
 - `_lic8b/veredicto.json`: clase de licencia por repo, medida sobre el LICENSE de la raiz.
-- `_apply_tanda8.py`, `_final_check8.py`: aplicacion y QA propios (no tocan el `_ports.json`merged, que se regenera desde los .md).
+- `_apply_tanda8.py`, `_final_check8.py`: aplicacion y QA propios (no tocan el `_ports.json` merged, que se regenera desde los .md).  Los scripts de la campana **no se versionan** (el ratchet de Python prohibe la familia `artifacts`): quedan fuera del arbol, solo su efecto se versiona.
