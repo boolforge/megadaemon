@@ -193,7 +193,14 @@ impl Action {
             Action::Claim { task_id, .. } => format!("claim:{}", task_id),
             Action::Ask { peer, .. } => format!("ask:{}", peer),
             Action::Speak { text } => {
-                format!("speak:{}", &text.chars().take(40).collect::<String>())
+                // MEASURED (2026-12-04): the key of the action kept the
+                // first 40 characters; now the knob decides.
+                let max_caracteres =
+                    crate::effective_config::u64_de("agente.voz_clave_caracteres", 40) as usize;
+                format!(
+                    "speak:{}",
+                    &text.chars().take(max_caracteres).collect::<String>()
+                )
             }
             Action::Do { tool, .. } => format!("do:{}", tool),
             Action::Idle { reason } => format!("idle:{}", reason),
@@ -494,13 +501,17 @@ pub fn act(ctx: &VoiceContext, action: &Action, exec: &dyn Executor) -> VoiceOut
     };
     let res = exec.call(tool, &args);
     let ok = res.is_ok();
+    // MEASURED (2026-12-04): the detail of the action was cut at 400
+    // characters; now the knob decides.
+    let max_caracteres =
+        crate::effective_config::u64_de("agente.voz_detalle_caracteres", 400) as usize;
     let detail = match &res {
         Ok(v) => v
             .get("summary")
             .and_then(|s| s.as_str())
             .map(|s| s.to_string())
-            .unwrap_or_else(|| truncate(&v.to_string(), 400)),
-        Err(e) => truncate(e, 400),
+            .unwrap_or_else(|| truncate(&v.to_string(), max_caracteres)),
+        Err(e) => truncate(e, max_caracteres),
     };
     let line = json!({
         "ts": now_iso(),

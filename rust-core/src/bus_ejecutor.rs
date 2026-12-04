@@ -64,7 +64,16 @@ pub const TIPO_RESPUESTA: &str = "respuesta";
 const EJECUTADAS: &str = "ordenes-ejecutadas.json";
 
 /// Límite de órdenes por ciclo (protege al móvil de una avalancha).
+///
+/// MEASURED (2026-12-04): the limit was a constant, so the worker could
+/// not be tuned; now the knob `cola.max_por_ciclo` decides and this is
+/// its factory default.
 pub const MAX_POR_CICLO: usize = 8;
+
+/// El límite de órdenes por ciclo (el knob `cola.max_por_ciclo`).
+pub fn max_por_ciclo() -> usize {
+    crate::effective_config::u64_de("cola.max_por_ciclo", MAX_POR_CICLO as u64).max(1) as usize
+}
 
 /// Opciones de una ejecución del worker.
 #[derive(Debug, Clone)]
@@ -89,7 +98,7 @@ impl Default for Opciones {
     fn default() -> Self {
         Opciones {
             nodo: String::new(),
-            maximo: MAX_POR_CICLO,
+            maximo: max_por_ciclo(),
             forzar: false,
             simulacion: false,
             verificar_firmas: true,
@@ -372,7 +381,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     let mut ejecutadas = claves_ejecutadas(state_dir);
     let mut nuevas = Vec::new();
     let maximo = if opts.maximo == 0 {
-        MAX_POR_CICLO
+        max_por_ciclo()
     } else {
         opts.maximo
     };
@@ -515,7 +524,13 @@ pub fn bucle(minutos: u64, state_dir: Option<&str>) -> std::thread::JoinHandle<(
                         inf.ejecutadas, inf.saltadas
                     );
                 }
-                std::thread::sleep(if ahorro { base * 2 } else { base });
+                // MEASURED (2026-12-04): the period of the saving mode
+                // was a constant (twice the normal one); now the knob
+                // decides.
+                let factor =
+                    crate::effective_config::u64_de("cola.bus_intervalo_ahorro_factor", 2).max(1)
+                        as u32;
+                std::thread::sleep(if ahorro { base * factor } else { base });
             }
         })
         .expect("hilo del bus")

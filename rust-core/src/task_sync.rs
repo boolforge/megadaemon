@@ -19,8 +19,15 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Carpeta privada donde vive la cola sincronizada.
+///
+/// MEASURED (2026-12-04): the folder was a constant, so the queue could
+/// not be synchronized anywhere else; now the knob
+/// `cola.drive_carpeta` decides and this is its factory default.
 const CARPETA_BACKUP: &str = "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0";
 /// Subcarpeta de la cola dentro de la carpeta privada.
+///
+/// MEASURED (2026-12-04): the same for the subfolder (the knob
+/// `cola.drive_subcarpeta`).
 const SUBCARPETA: &str = "cola-tareas";
 
 fn ahora() -> u64 {
@@ -82,7 +89,11 @@ pub fn sincronizar_drive() -> Result<Value, String> {
     let nodo = nodo_actual();
 
     // 1) Carpeta de la cola (creada si no existe).
-    let carpeta = crate::drive_native::ensure_folder(SUBCARPETA, CARPETA_BACKUP, Some(&state))?;
+    // MEASURED (2026-12-04): the folder and the subfolder of the
+    // synchronized queue were constants; now the knobs decide.
+    let subcarpeta = crate::effective_config::string_de("cola.drive_subcarpeta", SUBCARPETA);
+    let carpeta_id = crate::effective_config::string_de("cola.drive_carpeta", CARPETA_BACKUP);
+    let carpeta = crate::drive_native::ensure_folder(&subcarpeta, &carpeta_id, Some(&state))?;
 
     // 2) Exportar y subir la cola local.
     let export = crate::task_scheduler::export_all_tasks(&nodo);
@@ -109,10 +120,14 @@ pub fn sincronizar_drive() -> Result<Value, String> {
 
     // 3) Listar los `tasks-*.json` de los demás nodos.
     let q = format!("'{carpeta}' in parents and name contains 'tasks-' and trashed = false");
+    // MEASURED (2026-12-04): the number of files that the listing asks
+    // for was a constant; now the knob decides.
+    let max_ficheros = crate::effective_config::u64_de("cola.drive_lista_max", 200).max(1);
     let url = format!(
-        "{}?q={}&fields=files(id,name)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "{}?q={}&fields=files(id,name)&pageSize={}&supportsAllDrives=true&includeItemsFromAllDrives=true",
         crate::drive_client::DRIVE_API,
-        urlencode(&q)
+        urlencode(&q),
+        max_ficheros
     );
     let (ak, av) = crate::google_auth::auth_header(Some(&state))?;
     let (st, cuerpo) = crate::http_transfer::get_texto(&url, &{
@@ -129,7 +144,11 @@ pub fn sincronizar_drive() -> Result<Value, String> {
     // sincronizado nada (fallo silencioso).  Ahora el status se comprueba y
     // el motivo viaja en el error.
     if st >= 400 {
-        let detalle: String = cuerpo.chars().take(160).collect();
+        // MEASURED (2026-12-04): the detail of the error was cut at
+        // 160 characters; now the knob decides.
+        let max_caracteres =
+            crate::effective_config::u64_de("cola.drive_error_caracteres", 160) as usize;
+        let detalle: String = cuerpo.chars().take(max_caracteres).collect();
         return Err(format!("listar cola en Drive: HTTP {st}: {detalle}"));
     }
     let lista: Value = serde_json::from_str(&cuerpo)

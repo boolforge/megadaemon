@@ -346,7 +346,150 @@ fn seccion_agente() -> Value {
         "voz_cooldown_s": 60,
         "voz_max_acciones_hora": 6,
         "voz_lease_s": 900,
-        "voz_peer_ttl_s": 900
+        "voz_peer_ttl_s": 900,
+        // MEASURED (2026-12-04): the probe of the local engine was a
+        // constant (250 ms); now the motor reads the knob and the
+        // factory default is the value the code REALLY used.
+        "sondeo_motor_ms": 250,
+        // MEASURED (2026-12-04): the chat backend of the agent loop
+        // asked for 1024 tokens; the coding engine asked for 2048.
+        // Both were constants, so they were not adjustable at all.
+        "max_tokens_backend": 1024,
+        "max_tokens_codigo": 2048,
+        // MEASURED (2026-12-04): the HTTP transport of the coding engine
+        // had a hard 60 s timeout and a hard 10 s connect timeout.
+        "http_timeout_s": 60,
+        "http_conexion_timeout_s": 10,
+        // MEASURED (2026-12-04): the offline (local SEERE) turn only
+        // showed the last 6 messages and truncated each one at 1200
+        // characters; both limits were constants.
+        "local_prompt_mensajes": 6,
+        "local_prompt_caracteres": 1200,
+        // MEASURED (2026-12-04): the coding loop had a hard ceiling of
+        // 20 turns, a hard default of 20 turns, a default of 8 turns
+        // for the code.task kind and a context budget of 64 000
+        // characters (96 000 for the code.task kind).  All of them
+        // were constants.
+        "codigo_max_turnos": 20,
+        "codigo_max_turnos_tope": 20,
+        "codigo_turnos_por_defecto": 8,
+        "codigo_contexto_caracteres": 64000,
+        "codigo_contexto_caracteres_tarea": 96000,
+        // MEASURED (2026-12-04): a tool output was truncated to at
+        // least 256 characters when the context budget was squeezed.
+        "codigo_contexto_minimo": 256,
+        // MEASURED (2026-12-04): the sliding window of the context kept
+        // 512 characters in reserve for the summary of the old turns.
+        "codigo_contexto_reserva": 512,
+        // MEASURED (2026-12-04): the caps of the coding primitives
+        // (view_file, run_command, search_code, list_dir) were
+        // constants: 400 lines, 32 KiB, 16 KiB, 30/120 s, 2 MiB, 50/200
+        // results and 500 directory entries.
+        "ver_archivo_max_lineas": 400,
+        "ver_archivo_max_bytes": 32768,
+        "comando_stream_max_bytes": 16384,
+        "comando_timeout_s": 30,
+        "comando_timeout_max_s": 120,
+        "busqueda_max_bytes_archivo": 2097152,
+        "busqueda_resultados_por_defecto": 50,
+        "busqueda_resultados_tope": 200,
+        "listar_dir_max_entradas": 500,
+        // MEASURED (2026-12-04): the compaction of the old tool outputs
+        // kept 400 characters of the head and 120 of the tail.
+        "tool_truncado_cabeza": 400,
+        "tool_truncado_cola": 120,
+        // MEASURED (2026-12-04): the audit trail of the tool policy kept
+        // the first 240 characters of the summary of every call.
+        "tool_audit_resumen_caracteres": 240,
+        // MEASURED (2026-12-04): the sandbox of the embedded scripts
+        // allowed 50 000 operations and the binary probe of a file read
+        // the first 4096 bytes.
+        "rhai_max_ops": 50000,
+        "codigo_probe_bytes": 4096,
+        // MEASURED (2026-12-04): the code search never walked the VCS
+        // folders, the build outputs or the dependency trees; the list
+        // was a constant, so it could not be adapted to a project.
+        "saltar_dirs": [
+            ".git",
+            ".hg",
+            ".svn",
+            "target",
+            "node_modules",
+            "dist",
+            "build",
+            "__pycache__"
+        ],
+        // MEASURED (2026-12-04): the agent loop kept 500 failures in
+        // memory, showed 10 of them in the prompt, opened the circuit
+        // breaker after 3 failures, backed off 30 s (up to 900 s) and
+        // needed 1 success in half-open to close it.
+        "memoria_fallos_max": 500,
+        "resumen_fallos_max": 10,
+        "breaker_umbral_fallos": 3,
+        "breaker_backoff_base_s": 30,
+        "breaker_backoff_max_s": 900,
+        "breaker_exitos_para_cerrar": 1,
+        // MEASURED (2026-12-04): the breaker only remembered the last 20
+        // recoveries (the measured window of the recovery).
+        "breaker_historial": 20,
+        // MEASURED (2026-12-04): the hard caps of a tick were 3 calls to
+        // the LLM, 4 shell spawns and a failure window of 5 ticks.
+        "max_llm_por_tick": 3,
+        "max_shell_por_tick": 4,
+        "ventana_fallo_ticks": 5,
+        // MEASURED (2026-12-04): the budget of the loop was 120 000
+        // tokens, 1 USD and 120 calls per hour (the window is one hour).
+        "presupuesto_ventana_s": 3600,
+        "presupuesto_hora_tokens": 120000,
+        "presupuesto_hora_usd": 1.0,
+        "presupuesto_hora_llamadas": 120,
+        // MEASURED (2026-12-04): the digest of the conversations showed
+        // at most 200 conversations, read 25 by default, summarized 40
+        // pending ones and asked the model for 400 tokens.
+        "digest_max_conversaciones": 200,
+        "digest_max_conversaciones_por_defecto": 25,
+        "digest_max_pendientes": 40,
+        "digest_max_tokens": 400,
+        // MEASURED (2026-12-04): the defaults of the planner were
+        // constants: 10 search hits, 50 APKs, 12 free models, 512 KiB
+        // of scraped page and 20 000 characters of log.
+        "busqueda_conversaciones_limite": 10,
+        "inventario_apk_limite": 50,
+        "modelos_gratis_limite": 12,
+        "scrape_max_bytes": 524288,
+        "log_max_caracteres": 20000,
+        // MEASURED (2026-12-04): the key of a voice action kept the
+        // first 40 characters of the text and the detail of the action
+        // kept 400.
+        "voz_clave_caracteres": 40,
+        "voz_detalle_caracteres": 400,
+        // MEASURED (2026-12-04): the debate accepted at most 3 critics
+        // and 5 rounds, and its budget was 2 turns per step plus 4.
+        "debate_max_criticos": 3,
+        "debate_max_rondas": 5,
+        "debate_turnos_por_paso": 2,
+        "debate_turnos_extra": 4,
+        // MEASURED (2026-12-04): the environment of the device installed
+        // packages with a 900 s timeout (120 s for the search and 1800 s
+        // for the AUR), kept the last 600 characters of the output and
+        // polled the process every 50 ms.
+        "entorno_timeout_instalar_s": 900,
+        "entorno_timeout_busqueda_s": 120,
+        "entorno_timeout_aur_s": 1800,
+        "entorno_salida_cola_caracteres": 600,
+        "entorno_sondeo_paso_ms": 50,
+        // MEASURED (2026-12-04): the name of a package was accepted
+        // between 2 and 60 characters.
+        "entorno_paquete_nombre_min": 2,
+        "entorno_paquete_nombre_max": 60,
+        // MEASURED (2026-12-04): the search of a package manager showed
+        // 20 lines (5 for the versions, 3 for npm) and cargo searched
+        // 5 results and kept 10 lines.
+        "entorno_busqueda_paquetes": 20,
+        "entorno_busqueda_versiones": 5,
+        "entorno_busqueda_npm": 3,
+        "entorno_busqueda_cargo_limite": 5,
+        "entorno_busqueda_cargo_cabecera": 10
     })
 }
 
@@ -367,7 +510,52 @@ fn seccion_delegacion() -> Value {
         // ALWAYS (the background cycle of main.rs), so the knob was
         // decoration.  Now the engine asks first: with the knob off it
         // does NOT change the accounts by itself.
-        "auto_aplicar": true
+        "auto_aplicar": true,
+        // MEASURED (2026-12-04): the ceiling of the daily budget of an
+        // account was a constant (25 USD): no account could declare
+        // more than that, whatever the configuration said.
+        "presupuesto_max_diario_usd": 25.0,
+        // MEASURED (2026-12-04): the range of the priority of an
+        // account was a constant (plus or minus 100).
+        "prioridad_max": 100,
+        // MEASURED (2026-12-04): a delegated task was given up after 3
+        // attempts; the factor of the EWMA of the quality was 0.30 and
+        // an account without history started at 0.5.
+        "intentos_max": 3,
+        "ewma_alpha": 0.30,
+        "calidad_prior": 0.5,
+        // MEASURED (2026-12-04): the engine recommended at most 32
+        // adjustments (so the user is not drowned) and the prompt of a
+        // delegated task was cut at 4000 characters.
+        "max_ajustes": 32,
+        "prompt_max_caracteres": 4000,
+        // MEASURED (2026-12-04): the budget of an hour was 2 000 000
+        // tokens and 600 calls, and 70 % of the tokens of a call were
+        // counted as the input.
+        "hora_token_limite": 2000000,
+        "hora_llamada_limite": 600,
+        "token_split_input_ratio": 0.70,
+        // MEASURED (2026-12-04): the score of an account used fixed
+        // weights: -2000 for the local engine, at most 1000 points of
+        // quota (100 when the quota is unknown), 200 points per USD,
+        // 25 points of quality, 30 per consecutive failure and 15 per
+        // point of failure rate.
+        "penalizacion_local": 2000.0,
+        "cuota_max_puntos": 1000.0,
+        "cuota_supuesta_puntos": 100.0,
+        "coste_puntos_por_usd": 200.0,
+        "calidad_puntos": 25.0,
+        "fallo_puntos": 30.0,
+        "tasa_fallo_puntos": 15.0,
+        // MEASURED (2026-12-04): the adjustments moved the priority by
+        // fixed steps: -15 for a bad history, +10 for a good one, -20
+        // for a paid account with a free alternative and -10 for a
+        // hybrid account; an account over its budget was halved.
+        "prioridad_baja_historial": 15,
+        "prioridad_sube_historial": 10,
+        "prioridad_baja_pagada": 20,
+        "prioridad_baja_hibrida": 10,
+        "presupuesto_reduccion_factor": 0.5
     })
 }
 
@@ -380,7 +568,16 @@ fn seccion_auto_mejora() -> Value {
         "activo": true,
         "intervalo_min": 60,
         "crear_config": true,
-        "max_cambios": 5
+        "max_cambios": 5,
+        // MEASURED (2026-12-04): the auto-improvement read the last 500
+        // entries of the journal and nothing else; now the engine reads
+        // the knob and the factory default is the value the code REALLY
+        // used.
+        "journal_entradas": 500,
+        // MEASURED (2026-12-04): the learning notes were always written
+        // under "agent/learning" of the state directory; the knob makes
+        // the place of the notes adjustable.
+        "directorio": "agent/learning"
     })
 }
 
@@ -392,7 +589,64 @@ fn seccion_cola() -> Value {
     json!({
         "lease_s": 300,
         "reintentos": 3,
-        "sincronizar_drive": true
+        "sincronizar_drive": true,
+        // MEASURED (2026-12-04): a queued task was given 2 attempts and
+        // its priority was capped at 255; the journal of the queue kept
+        // 500 entries and summarized each one at 200 characters.
+        "max_attempts": 2,
+        "prioridad_max": 255,
+        "journal_max_entradas": 500,
+        "journal_resumen_caracteres": 200,
+        // MEASURED (2026-12-04): the bus worker executed at most 8
+        // orders per cycle and doubled its period in the saving mode.
+        "max_por_ciclo": 8,
+        "bus_intervalo_ahorro_factor": 2,
+        // MEASURED (2026-12-04): the queue was synchronized to a
+        // private Drive folder (and a subfolder of it), the listing of
+        // that folder asked for 200 files and the error kept 160
+        // characters.
+        "drive_carpeta": "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0",
+        "drive_subcarpeta": "cola-tareas",
+        "drive_lista_max": 200,
+        "drive_error_caracteres": 160,
+        // MEASURED (2026-12-04): the cron scheduler ran 2 tasks at the
+        // same time, caught up at most 10 missed runs, gave a task 3
+        // attempts with a 60 s backoff and a 300 s timeout, and vettoed
+        // the heavy tasks when the battery was under 30 % (a task that
+        // ran more than 900 s was considered a zombie).
+        "cron_max_concurrent": 2,
+        "cron_max_catchup": 10,
+        "cron_max_attempts": 3,
+        "cron_retry_backoff_s": 60,
+        "cron_timeout_ms": 300000,
+        "cron_limite_runtime_s": 900,
+        "cron_permitir_pesadas": true,
+        "cron_bateria_min_pct": 30,
+        // MEASURED (2026-12-04): the runtime of the automation read at
+        // most 16 KiB of the output of a command, waited 15 s for it,
+        // allowed 4 KiB of output and connected to the HTTP endpoint in
+        // 6 s; the errors kept 300 (200 for the notifications, 120 for
+        // the SMS).
+        "automation_salida_max_bytes": 16384,
+        "automation_shell_timeout_ms": 15000,
+        "automation_shell_max_bytes": 4096,
+        "automation_http_conexion_s": 6,
+        "automation_error_caracteres": 300,
+        "automation_notif_error_caracteres": 200,
+        "automation_sms_error_caracteres": 120,
+        // MEASURED (2026-12-04): the SMS and the automators of the
+        // device waited 20 s, the probes of the device read 64 KiB and
+        // the timezone of the device was read with a 10 s timeout and a
+        // buffer of 128 bytes.
+        "automation_sms_timeout_ms": 20000,
+        "automation_lectura_max_bytes": 65536,
+        "automation_fecha_timeout_ms": 10000,
+        "automation_fecha_max_bytes": 128,
+        // MEASURED (2026-12-04): a rule of the engine cooled down 60 s
+        // and an interval trigger fired every 60 s when the rule did not
+        // say anything else.
+        "regla_cooldown_s": 60,
+        "regla_intervalo_s": 60
     })
 }
 

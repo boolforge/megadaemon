@@ -67,6 +67,39 @@ pub const EWMA_ALPHA: f32 = 0.30;
 /// mala), para que un solo éxito la mejore y un solo fallo laCastigue.
 pub const QUALITY_PRIOR: f32 = 0.5;
 
+/// The ceiling of the daily budget of an account (the knob
+/// `delegacion.presupuesto_max_diario_usd`).
+///
+/// MEASURED (2026-12-04): the ceiling was the constant above, so no
+/// account could declare more than that; now the knob decides.
+pub fn max_daily_budget_usd() -> f64 {
+    crate::effective_config::f64_de("delegacion.presupuesto_max_diario_usd", 25.0)
+}
+
+/// The ceiling of the priority of an account (the knob
+/// `delegacion.prioridad_max`).
+pub fn max_priority() -> i32 {
+    crate::effective_config::u64_de("delegacion.prioridad_max", 100).min(i32::MAX as u64) as i32
+}
+
+/// The attempts a delegated task gets before it is failed (the knob
+/// `delegacion.intentos_max`).
+pub fn max_attempts() -> usize {
+    crate::effective_config::u64_de("delegacion.intentos_max", 3).max(1) as usize
+}
+
+/// The smoothing factor of the EWMA of the quality (the knob
+/// `delegacion.ewma_alpha`).
+pub fn ewma_alpha() -> f32 {
+    crate::effective_config::f64_de("delegacion.ewma_alpha", 0.30) as f32
+}
+
+/// The neutral quality of an account without history (the knob
+/// `delegacion.calidad_prior`).
+pub fn quality_prior() -> f32 {
+    crate::effective_config::f64_de("delegacion.calidad_prior", 0.5) as f32
+}
+
 /// Whether the engine may apply its adjustments BY ITSELF
 /// (`delegacion.auto_aplicar`).
 ///
@@ -772,7 +805,13 @@ impl DelegateEngine {
             learning,
             seq: 0,
             breakers,
-            hour_budget: HourBudget::new(DEFAULT_HOUR_TOKEN_LIMIT, None, DEFAULT_HOUR_CALL_LIMIT),
+            // MEASURED (2026-12-04): the budget of the hour was a
+            // constant; now the knobs decide.
+            hour_budget: HourBudget::new(
+                crate::effective_config::u64_de("delegacion.hora_token_limite", 2000000),
+                None,
+                crate::effective_config::u64_de("delegacion.hora_llamada_limite", 600) as u32,
+            ),
             model_budgets: HashMap::new(),
             price_book: DelegateEngine::price_book(),
             measured: Vec::new(),
@@ -938,23 +977,33 @@ impl DelegateEngine {
         //     (100 puntos) le haría ganar a las cuentas cloud con cuota
         //     medida corta, que es justo lo contrario de la delegación
         //     parasitaria (gastar cloud gratis, local como último recurso).
+        // MEASURED (2026-12-04): the weights of the score were
+        // constants; now the knobs decide.
+        let penalizacion_local =
+            crate::effective_config::f64_de("delegacion.penalizacion_local", 2000.0);
         if acc.tier == "local" || acc.model.starts_with("local-seere") {
-            s -= 2000.0;
+            s -= penalizacion_local;
         }
 
         // 2) cuota restante: más es mejor.  `None` = cuota no medida: se le
         //    supone una capacidad mediana (100), por debajo de una cuenta con
         //    cuota medida abundante y por encima de una con cuota medida corta.
+        let cuota_max = crate::effective_config::f64_de("delegacion.cuota_max_puntos", 1000.0);
+        let cuota_supuesta =
+            crate::effective_config::f64_de("delegacion.cuota_supuesta_puntos", 100.0);
         s += match acc.remaining_quota {
-            Some(q) => (q as f64).min(1000.0),
-            None => 100.0,
+            Some(q) => (q as f64).min(cuota_max),
+            None => cuota_supuesta,
         };
 
         // 3) coste estimado: menos es mejor (USD → 200 puntos por dólar).
-        s -= self.effective_cost(acc, task) * 200.0;
+        let coste_puntos =
+            crate::effective_config::f64_de("delegacion.coste_puntos_por_usd", 200.0);
+        s -= self.effective_cost(acc, task) * coste_puntos;
 
         // 4) calidad aprendida (EWMA 0..1 → hasta 25 puntos).
-        s += self.score(&acc.id) as f64 * 25.0;
+        let calidad_puntos = crate::effective_config::f64_de("delegacion.calidad_puntos", 25.0);
+        s += self.score(&acc.id) as f64 * calidad_puntos;
 
         // 5) penalización por fallos recientes y por mal historial.
         let l = self.learning.get(&acc.id);
@@ -968,8 +1017,12 @@ impl DelegateEngine {
                 }
             })
             .unwrap_or(0.0);
-        s -= consec as f64 * 30.0;
-        s -= rate * 15.0;
+        // MEASURED (2026-12-04): the penalty of the failures was a
+        // constant; now the knobs decide.
+        let fallo_puntos = crate::effective_config::f64_de("delegacion.fallo_puntos", 30.0);
+        let tasa_fallo_puntos = crate::effective_config::f64_de("delegacion.tasa_fallo_puntos", 15.0);
+        s -= consec as f64 * fallo_puntos;
+        s -= rate * tasa_fallo_puntos;
 
         // 6) prioridad declarada por el usuario.
         s += acc.priority as f64;
@@ -1017,10 +1070,14 @@ impl DelegateEngine {
                 l.failed += 1;
                 l.consecutive_failures += 1;
             }
+            // MEASURED (2026-12-04): the smoothing of the EWMA and
+            // the neutral quality were constants; now the knobs decide.
+            let alpha = ewma_alpha();
+            let prior = quality_prior();
             l.ewma = if l.attempts == 1 {
-                QUALITY_PRIOR + EWMA_ALPHA * (reward - QUALITY_PRIOR)
+                prior + alpha * (reward - prior)
             } else {
-                l.ewma + EWMA_ALPHA * (reward - l.ewma)
+                l.ewma + alpha * (reward - l.ewma)
             };
             l.input_tokens += attempt.input_tokens as u64;
             l.output_tokens += attempt.output_tokens as u64;
@@ -1044,7 +1101,7 @@ impl DelegateEngine {
             t.attempts.push(attempt);
             t.status = if ok {
                 "done".into()
-            } else if t.attempts.len() < MAX_ATTEMPTS {
+            } else if t.attempts.len() < max_attempts() {
                 "retry".into()
             } else {
                 "failed".into()
@@ -1057,7 +1114,7 @@ impl DelegateEngine {
     pub fn score(&self, account: &str) -> f32 {
         match self.learning.get(account) {
             Some(l) if l.attempts > 0 => l.ewma,
-            _ => QUALITY_PRIOR,
+            _ => quality_prior(),
         }
     }
 
@@ -1097,7 +1154,7 @@ impl DelegateEngine {
             l.ok = e["ok"].as_u64().unwrap_or(0) as u32;
             l.failed = e["failed"].as_u64().unwrap_or(0) as u32;
             l.consecutive_failures = e["consecutive_failures"].as_u64().unwrap_or(0) as u32;
-            l.ewma = e["ewma"].as_f64().unwrap_or(QUALITY_PRIOR as f64) as f32;
+            l.ewma = e["ewma"].as_f64().unwrap_or(quality_prior() as f64) as f32;
             l.input_tokens = e["input_tokens"].as_u64().unwrap_or(0);
             l.output_tokens = e["output_tokens"].as_u64().unwrap_or(0);
             l.cost_usd = e["cost_usd"].as_f64().unwrap_or(0.0);
@@ -1479,11 +1536,18 @@ impl DelegateEngine {
         }
 
         // 3) Mal historial: bajar prioridad.
+        //
+        // MEASURED (2026-12-04): the steps and the ceiling of the
+        // priority were constants; now the knobs decide.
+        let techo = max_priority();
+        let baja_historial =
+            crate::effective_config::u64_de("delegacion.prioridad_baja_historial", 15)
+                .min(i32::MAX as u64) as i32;
         for a in st
             .iter()
             .filter(|a| a.attempts >= 3 && a.success_rate < 0.5 && !a.burned)
         {
-            let p = (a.priority - 15).max(-MAX_PRIORITY);
+            let p = a.priority.saturating_sub(baja_historial).max(-techo);
             out.push(Adjustment {
                 account: a.account.clone(),
                 action: AdjustmentAction::SetPriority(p),
@@ -1497,11 +1561,14 @@ impl DelegateEngine {
         }
 
         // 4) Buen historial y cuota: subir prioridad (rebalanceo).
+        let sube_historial =
+            crate::effective_config::u64_de("delegacion.prioridad_sube_historial", 10)
+                .min(i32::MAX as u64) as i32;
         for a in st
             .iter()
             .filter(|a| a.attempts >= 3 && a.success_rate >= 0.9 && !a.burned)
         {
-            let p = (a.priority + 10).min(MAX_PRIORITY);
+            let p = a.priority.saturating_add(sube_historial).min(techo);
             out.push(Adjustment {
                 account: a.account.clone(),
                 action: AdjustmentAction::SetPriority(p),
@@ -1519,7 +1586,11 @@ impl DelegateEngine {
             .iter()
             .filter(|a| a.daily_budget_usd > 0.0 && a.cost_usd > a.daily_budget_usd)
         {
-            let b = (a.daily_budget_usd * 0.5).max(0.0);
+            // MEASURED (2026-12-04): the reduction of the budget of an
+            // account over its limit was a constant; now the knob decides.
+            let factor =
+                crate::effective_config::f64_de("delegacion.presupuesto_reduccion_factor", 0.5);
+            let b = (a.daily_budget_usd * factor).max(0.0);
             out.push(Adjustment {
                 account: a.account.clone(),
                 action: AdjustmentAction::SetBudgetUsd(b),
@@ -1546,7 +1617,10 @@ impl DelegateEngine {
                         .any(|c| a.capabilities.iter().any(|ac| norm_cap(ac) == norm_cap(c)))
             });
             if free_alt {
-                let p = (a.priority - 20).max(-MAX_PRIORITY);
+                let baja_pagada =
+                    crate::effective_config::u64_de("delegacion.prioridad_baja_pagada", 20)
+                        .min(i32::MAX as u64) as i32;
+                let p = a.priority.saturating_sub(baja_pagada).max(-techo);
                 out.push(Adjustment {
                     account: a.account.clone(),
                     action: AdjustmentAction::SetPriority(p),
@@ -1591,7 +1665,10 @@ impl DelegateEngine {
                 if usd <= 0.0 {
                     continue;
                 }
-                let p = (a.priority - 10).max(-MAX_PRIORITY);
+                let baja_hibrida =
+                    crate::effective_config::u64_de("delegacion.prioridad_baja_hibrida", 10)
+                        .min(i32::MAX as u64) as i32;
+                let p = a.priority.saturating_sub(baja_hibrida).max(-techo);
                 out.push(Adjustment {
                     account: a.account.clone(),
                     action: AdjustmentAction::SetPriority(p),
@@ -1606,7 +1683,10 @@ impl DelegateEngine {
         }
 
         // Tope de recomendaciones para no ahogar al usuario.
-        out.truncate(32);
+        //
+        // MEASURED (2026-12-04): the number of recommendations was a
+        // constant; now the knob decides.
+        out.truncate(crate::effective_config::u64_de("delegacion.max_ajustes", 32) as usize);
         out
     }
 
@@ -1634,18 +1714,24 @@ impl DelegateEngine {
             }
             match &a.action {
                 AdjustmentAction::SetPriority(p) => {
-                    if *p < -MAX_PRIORITY || *p > MAX_PRIORITY {
+                    // MEASURED (2026-12-04): the range of the priority
+                    // was a constant; now the knob decides.
+                    let techo = max_priority();
+                    if *p < -techo || *p > techo {
                         return Err(format!(
                             "prioridad fuera de rango ({}): debe estar entre -{} y {}",
-                            p, MAX_PRIORITY, MAX_PRIORITY
+                            p, techo, techo
                         ));
                     }
                 }
                 AdjustmentAction::SetBudgetUsd(b) => {
-                    if !b.is_finite() || *b < 0.0 || *b > MAX_DAILY_BUDGET_USD {
+                    // MEASURED (2026-12-04): the ceiling of the budget
+                    // was a constant; now the knob decides.
+                    let techo = max_daily_budget_usd();
+                    if !b.is_finite() || *b < 0.0 || *b > techo {
                         return Err(format!(
                             "presupuesto inválido ({}): debe estar entre 0.0 y {}",
-                            b, MAX_DAILY_BUDGET_USD
+                            b, techo
                         ));
                     }
                 }
@@ -1807,7 +1893,14 @@ pub fn encolar_trabajo(id: &str, kind: &str, payload: &Value) {
         .to_string();
     let tarea = DelegationTask {
         id: format!("job-{id}"),
-        prompt: prompt.chars().take(4000).collect(),
+        // MEASURED (2026-12-04): the prompt of a delegated task was
+        // cut at 4000 characters; now the knob decides.
+        prompt: prompt
+            .chars()
+            .take(
+                crate::effective_config::u64_de("delegacion.prompt_max_caracteres", 4000) as usize,
+            )
+            .collect(),
         kind: kind.to_string(),
         required_capabilities: capacidades_del_trabajo(kind),
         max_tokens: 1024,
@@ -1999,7 +2092,13 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
         let de_pago = !tier_is_free(&cuenta.tier);
         cuenta.remaining_quota = if en_pausa && de_pago { Some(0) } else { None };
         if en_pausa && !de_pago {
-            cuenta.priority = (cuenta.priority - 20).max(-crate::delegate::MAX_PRIORITY);
+            // MEASURED (2026-12-04): the step and the ceiling of the
+            // priority were constants; now the knobs decide.
+            let baja_pausa =
+                crate::effective_config::u64_de("delegacion.prioridad_baja_pagada", 20)
+                    .min(i32::MAX as u64) as i32;
+            let techo = crate::delegate::max_priority();
+            cuenta.priority = cuenta.priority.saturating_sub(baja_pausa).max(-techo);
             cuenta.notes = if cuenta.notes.is_empty() {
                 "cuota en pausa (limite de tasa): se espera al reset".to_string()
             } else {
@@ -2183,10 +2282,13 @@ pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
                 if b < 0.0 {
                     return Err(format!("cuenta {}: presupuesto negativo ({})", i, b));
                 }
-                if b > MAX_DAILY_BUDGET_USD {
+                // MEASURED (2026-12-04): the ceiling of the budget was
+                // a constant; now the knob decides.
+                let techo = max_daily_budget_usd();
+                if b > techo {
                     return Err(format!(
                         "cuenta {}: presupuesto ${:.2} por encima del techo ${:.2}",
-                        i, b, MAX_DAILY_BUDGET_USD
+                        i, b, techo
                     ));
                 }
                 b
@@ -2205,10 +2307,13 @@ pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
                 let p = n
                     .as_i64()
                     .ok_or_else(|| format!("cuenta {}: \"priority\" debe ser un entero", i))?;
-                if p < -MAX_PRIORITY as i64 || p > MAX_PRIORITY as i64 {
+                // MEASURED (2026-12-04): the range of the priority was
+                // a constant; now the knob decides.
+                let techo = max_priority();
+                if p < -(techo as i64) || p > techo as i64 {
                     return Err(format!(
                         "cuenta {}: prioridad {} fuera de rango ({}..={})",
-                        i, p, -MAX_PRIORITY, MAX_PRIORITY
+                        i, p, -(techo as i64), techo
                     ));
                 }
                 p as i32
@@ -3213,7 +3318,11 @@ impl DelegateEngine {
         // local.  Eso es un fallo **de la cuenta**, no del enjambre.
         let fell_back = res.fallback_used || served_by == "local-seere" || served_by == "local";
         let tokens_total = if fell_back { 0 } else { res.tokens_used };
-        let tokens_in = (tokens_total as f64 * TOKEN_SPLIT_INPUT_RATIO).round() as u64;
+        // MEASURED (2026-12-04): the share of the tokens that counts
+        // as the input was a constant; now the knob decides.
+        let tokens_in = (tokens_total as f64
+            * crate::effective_config::f64_de("delegacion.token_split_input_ratio", 0.70))
+        .round() as u64;
         let tokens_out = tokens_total.saturating_sub(tokens_in);
         let latency_ms = if res.latency_ms > 0.0 {
             res.latency_ms.round() as u64

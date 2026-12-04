@@ -55,10 +55,22 @@ pub struct Aprendizaje {
     pub kinds_con_fallo: Vec<(String, usize)>,
 }
 
+/// The directory (relative to the state directory) of the learning notes.
+///
+/// MEASURED (2026-12-04): the place of the notes was a constant; now the
+/// knob `auto_mejora.directorio` decides.
+fn directorio() -> String {
+    crate::effective_config::string_de("auto_mejora.directorio", "agent/learning")
+}
+
 /// Analiza el journal y la cola: que se ejecuto, que fallo y por que.
 pub fn analizar() -> Aprendizaje {
     let mut a = Aprendizaje::default();
-    let journal = crate::task_scheduler::journal_json(500);
+    // MEASURED (2026-12-04): the number of entries of the journal that
+    // the agent reads was a constant; now the knob decides.
+    let entradas =
+        crate::effective_config::u64_de("auto_mejora.journal_entradas", 500).max(1) as usize;
+    let journal = crate::task_scheduler::journal_json(entradas);
     if let Some(entries) = journal["entries"].as_array() {
         for e in entries {
             a.ejecuciones += 1;
@@ -207,7 +219,7 @@ pub fn aprender() -> Value {
     }
     let a = analizar();
     let md = markdown(&a);
-    let dir = crate::cockpit_server::state_dir() + "/agent/learning";
+    let dir = format!("{}/{}", crate::cockpit_server::state_dir(), directorio());
     let ts = ahora();
     let ruta = format!("{}/{}.md", dir, ts);
     let idx = format!("{}/index.ndjson", dir);
@@ -287,8 +299,9 @@ pub fn aprender() -> Value {
 /// La ultima nota de aprendizaje.
 pub fn ultima_nota() -> Value {
     let ruta = format!(
-        "{}/agent/learning/latest.json",
-        crate::cockpit_server::state_dir()
+        "{}/{}/latest.json",
+        crate::cockpit_server::state_dir(),
+        directorio()
     );
     match std::fs::read_to_string(&ruta) {
         Ok(txt) => serde_json::from_str(&txt).unwrap_or_else(
@@ -301,8 +314,9 @@ pub fn ultima_nota() -> Value {
 /// El indice de las notas de aprendizaje.
 pub fn indice() -> Value {
     let ruta = format!(
-        "{}/agent/learning/index.ndjson",
-        crate::cockpit_server::state_dir()
+        "{}/{}/index.ndjson",
+        crate::cockpit_server::state_dir(),
+        directorio()
     );
     match std::fs::read_to_string(&ruta) {
         Ok(txt) => {

@@ -419,11 +419,15 @@ pub struct SchedulerState {
 
 impl Default for SchedulerState {
     fn default() -> Self {
+        // MEASURED (2026-12-04): the concurrency and the catch-up were
+        // constants; now the knobs decide.
         SchedulerState {
             jobs: Vec::new(),
-            max_concurrent: 2,
+            max_concurrent: crate::effective_config::u64_de("cola.cron_max_concurrent", 2).max(1)
+                as usize,
             tz_offset_min: 0,
-            max_catchup: 10,
+            max_catchup: crate::effective_config::u64_de("cola.cron_max_catchup", 10).max(1)
+                as usize,
             updated_at: 0,
         }
     }
@@ -443,11 +447,15 @@ pub struct ResourceLimits {
 
 impl Default for ResourceLimits {
     fn default() -> Self {
+        // MEASURED (2026-12-04): the limits of the resources were
+        // constants; now the knobs decide.
         ResourceLimits {
-            max_concurrent: 2,
-            max_runtime_secs: 900,
-            allow_heavy: true,
-            min_battery_pct: 30,
+            max_concurrent: crate::effective_config::u64_de("cola.cron_max_concurrent", 2).max(1)
+                as usize,
+            max_runtime_secs: crate::effective_config::u64_de("cola.cron_limite_runtime_s", 900),
+            allow_heavy: crate::effective_config::bool_de("cola.cron_permitir_pesadas", true),
+            min_battery_pct: crate::effective_config::u64_de("cola.cron_bateria_min_pct", 30)
+                .min(100) as u8,
         }
     }
 }
@@ -666,15 +674,19 @@ pub fn job_from_json(v: &Value) -> Result<Job, String> {
             .and_then(|x| x.as_str())
             .and_then(CatchUp::from_str)
             .unwrap_or(CatchUp::Skip),
-        max_attempts: v.get("max_attempts").and_then(|x| x.as_u64()).unwrap_or(3) as u32,
+        // MEASURED (2026-12-04): the attempts, the backoff and the
+        // timeout of a task were constants; now the knobs decide.
+        max_attempts: v.get("max_attempts").and_then(|x| x.as_u64()).unwrap_or(
+            crate::effective_config::u64_de("cola.cron_max_attempts", 3).max(1),
+        ) as u32,
         retry_backoff_secs: v
             .get("retry_backoff_secs")
             .and_then(|x| x.as_u64())
-            .unwrap_or(60),
+            .unwrap_or(crate::effective_config::u64_de("cola.cron_retry_backoff_s", 60)),
         timeout_ms: v
             .get("timeout_ms")
             .and_then(|x| x.as_u64())
-            .unwrap_or(300_000),
+            .unwrap_or(crate::effective_config::u64_de("cola.cron_timeout_ms", 300000)),
         heavy: v.get("heavy").and_then(|x| x.as_bool()).unwrap_or(false),
         last_run: v.get("last_run").and_then(|x| x.as_i64()),
         next_run: v.get("next_run").and_then(|x| x.as_i64()),
@@ -710,12 +722,19 @@ pub fn state_from_json(v: &Value) -> SchedulerState {
             .and_then(|x| x.as_array())
             .map(|a| a.iter().filter_map(|j| job_from_json(j).ok()).collect())
             .unwrap_or_default(),
+        // MEASURED (2026-12-04): the concurrency and the catch-up were
+        // constants; now the knobs decide.
         max_concurrent: v
             .get("max_concurrent")
             .and_then(|x| x.as_u64())
-            .unwrap_or(2) as usize,
+            .unwrap_or(crate::effective_config::u64_de("cola.cron_max_concurrent", 2).max(1))
+            as usize,
         tz_offset_min: v.get("tz_offset_min").and_then(|x| x.as_i64()).unwrap_or(0),
-        max_catchup: v.get("max_catchup").and_then(|x| x.as_u64()).unwrap_or(10) as usize,
+        max_catchup: v
+            .get("max_catchup")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(crate::effective_config::u64_de("cola.cron_max_catchup", 10).max(1))
+            as usize,
         updated_at: v.get("updated_at").and_then(|x| x.as_i64()).unwrap_or(0),
     }
 }

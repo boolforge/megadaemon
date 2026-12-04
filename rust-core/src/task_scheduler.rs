@@ -174,14 +174,20 @@ pub fn submit(
     deps: Vec<String>,
     res: Resources,
 ) -> String {
+    // MEASURED (2026-12-04): the ceiling of the priority and the
+    // attempts of a queued task were constants; now the knobs decide.
+    let prioridad_max =
+        crate::effective_config::u64_de("cola.prioridad_max", 255).min(255) as u8;
+    let max_attempts =
+        crate::effective_config::u64_de("cola.max_attempts", 2).max(1) as u32;
     let t = Task {
         id: new_id(kind),
         kind: kind.to_string(),
-        priority: priority.min(255),
+        priority: priority.min(prioridad_max),
         payload: payload.clone(),
         state: State::Pending,
         attempts: 0,
-        max_attempts: 2,
+        max_attempts,
         deps,
         res,
         created_at: now(),
@@ -458,13 +464,17 @@ fn record(kind: &str, outcome: &Value) {
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .chars()
-            .take(200)
+            .take(crate::effective_config::u64_de("cola.journal_resumen_caracteres", 200) as usize)
             .collect::<String>(),
     });
     let mut j = journal().lock().unwrap_or_else(|p| p.into_inner());
     j.push(entry.clone());
-    if j.len() > 500 {
-        let excess = j.len() - 500;
+    // MEASURED (2026-12-04): the size of the journal of the queue was a
+    // constant; now the knob decides.
+    let max_entradas =
+        crate::effective_config::u64_de("cola.journal_max_entradas", 500).max(1) as usize;
+    if j.len() > max_entradas {
+        let excess = j.len() - max_entradas;
         j.drain(0..excess);
     }
     drop(j);
@@ -572,7 +582,9 @@ pub fn restore() -> usize {
             payload: it["payload"].clone(),
             state,
             attempts: it["attempts"].as_u64().unwrap_or(0) as u32,
-            max_attempts: it["max_attempts"].as_u64().unwrap_or(2) as u32,
+            max_attempts: it["max_attempts"].as_u64().unwrap_or(
+                crate::effective_config::u64_de("cola.max_attempts", 2).max(1),
+            ) as u32,
             deps: it["deps"]
                 .as_array()
                 .map(|a| {
@@ -701,7 +713,9 @@ pub fn merge_tasks(v: &Value) -> (usize, usize) {
                     payload: it["payload"].clone(),
                     state: remoto,
                     attempts: it["attempts"].as_u64().unwrap_or(0) as u32,
-                    max_attempts: it["max_attempts"].as_u64().unwrap_or(2) as u32,
+                    max_attempts: it["max_attempts"].as_u64().unwrap_or(
+                        crate::effective_config::u64_de("cola.max_attempts", 2).max(1),
+                    ) as u32,
                     deps: it["deps"]
                         .as_array()
                         .map(|a| {
@@ -784,7 +798,7 @@ pub fn import_tasks(v: &Value) -> usize {
             payload: it["payload"].clone(),
             state: State::Pending,
             attempts: 0,
-            max_attempts: 2,
+            max_attempts: crate::effective_config::u64_de("cola.max_attempts", 2).max(1) as u32,
             deps: it["deps"]
                 .as_array()
                 .map(|a| {

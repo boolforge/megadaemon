@@ -289,16 +289,25 @@ fn comando_instalar(gestor: &str, paquete: &str) -> Option<String> {
 /// The command that SEARCHES a package with a manager.
 fn comando_buscar(gestor: &str, paquete: &str) -> Option<String> {
     let p = paquete;
+    // MEASURED (2026-12-04): the number of lines that the search of a
+    // package manager showed was a constant; now the knobs decide.
+    let paquetes = crate::effective_config::u64_de("agente.entorno_busqueda_paquetes", 20);
+    let versiones = crate::effective_config::u64_de("agente.entorno_busqueda_versiones", 5);
+    let npm = crate::effective_config::u64_de("agente.entorno_busqueda_npm", 3);
+    let cargo_limite =
+        crate::effective_config::u64_de("agente.entorno_busqueda_cargo_limite", 5);
+    let cargo_cabecera =
+        crate::effective_config::u64_de("agente.entorno_busqueda_cargo_cabecera", 10);
     Some(match gestor {
-        "pacman" => format!("pacman -Ss {p} 2>&1 | head -20"),
-        "yay" | "paru" => format!("{gestor} -Ss {p} 2>&1 | head -20"),
-        "apt-get" => format!("apt-cache search {p} 2>&1 | head -20"),
-        "apk" => format!("apk search {p} 2>&1 | head -20"),
-        "dnf" | "yum" => format!("{gestor} search {p} 2>&1 | head -20"),
-        "zypper" => format!("zypper search {p} 2>&1 | head -20"),
-        "pip3" | "pip" => format!("{gestor} index versions {p} 2>&1 | head -5"),
-        "npm" => format!("npm view {p} version 2>&1 | head -3"),
-        "cargo" => format!("cargo search {p} --limit 5 2>&1 | head -10"),
+        "pacman" => format!("pacman -Ss {p} 2>&1 | head -{paquetes}"),
+        "yay" | "paru" => format!("{gestor} -Ss {p} 2>&1 | head -{paquetes}"),
+        "apt-get" => format!("apt-cache search {p} 2>&1 | head -{paquetes}"),
+        "apk" => format!("apk search {p} 2>&1 | head -{paquetes}"),
+        "dnf" | "yum" => format!("{gestor} search {p} 2>&1 | head -{paquetes}"),
+        "zypper" => format!("zypper search {p} 2>&1 | head -{paquetes}"),
+        "pip3" | "pip" => format!("{gestor} index versions {p} 2>&1 | head -{versiones}"),
+        "npm" => format!("npm view {p} version 2>&1 | head -{npm}"),
+        "cargo" => format!("cargo search {p} --limit {cargo_limite} 2>&1 | head -{cargo_cabecera}"),
         _ => return None,
     })
 }
@@ -367,7 +376,11 @@ fn ejecutar(cmd: &str, timeout_s: u64) -> (i32, String) {
                     code = -2;
                     break;
                 }
-                std::thread::sleep(Duration::from_millis(50));
+                // MEASURED (2026-12-04): the poll of the process was
+                // every 50 ms; now the knob decides.
+                let paso =
+                    crate::effective_config::u64_de("agente.entorno_sondeo_paso_ms", 50).max(1);
+                std::thread::sleep(Duration::from_millis(paso));
             }
             Err(_) => break,
         }
@@ -379,11 +392,19 @@ fn ejecutar(cmd: &str, timeout_s: u64) -> (i32, String) {
 
 /// The tail of an output (the report stays readable).
 fn cola(s: &str) -> String {
+    // MEASURED (2026-12-04): the tail of the output was 600 characters;
+    // now the knob decides.
+    let max_caracteres =
+        crate::effective_config::u64_de("agente.entorno_salida_cola_caracteres", 600) as usize;
     let total = s.chars().count();
-    if total <= 600 {
+    if total <= max_caracteres {
         return s.trim().to_string();
     }
-    let desde = s.char_indices().nth(total - 600).map(|(i, _)| i).unwrap_or(0);
+    let desde = s
+        .char_indices()
+        .nth(total - max_caracteres)
+        .map(|(i, _)| i)
+        .unwrap_or(0);
     format!("...{}", s[desde..].trim())
 }
 
@@ -404,7 +425,13 @@ fn primer_paquete(salida: &str, gestor: &str) -> Option<String> {
             .chars()
             .filter(|c| c.is_alphanumeric() || "-_.+".contains(*c))
             .collect();
-        if limpio.len() >= 2 && limpio.len() <= 60 {
+        // MEASURED (2026-12-04): the name of a package was accepted
+        // between 2 and 60 characters; now the knobs decide.
+        let minimo =
+            crate::effective_config::u64_de("agente.entorno_paquete_nombre_min", 2) as usize;
+        let maximo =
+            crate::effective_config::u64_de("agente.entorno_paquete_nombre_max", 60) as usize;
+        if limpio.len() >= minimo && limpio.len() <= maximo {
             return Some(limpio);
         }
     }
@@ -465,7 +492,11 @@ pub fn instalar(comando: &str) -> Value {
             continue;
         };
         let cmd = con_sudo(&base);
-        let (code, salida) = ejecutar(&cmd, 900);
+        // MEASURED (2026-12-04): the timeout of the installation was a
+        // constant; now the knob decides.
+        let timeout_instalar =
+            crate::effective_config::u64_de("agente.entorno_timeout_instalar_s", 900).max(1);
+        let (code, salida) = ejecutar(&cmd, timeout_instalar);
         intentos.push(json!({
             "gestor": gestor,
             "paquete": paquete,
@@ -482,12 +513,16 @@ pub fn instalar(comando: &str) -> Value {
         // The manager does not know that package: its own search, and the
         // first hit is tried.
         if let Some(buscar) = comando_buscar(gestor, paquete) {
-            let (c2, s2) = ejecutar(&con_sudo(&buscar), 120);
+            // MEASURED (2026-12-04): the timeout of the search was a
+            // constant; now the knob decides.
+            let timeout_busqueda =
+                crate::effective_config::u64_de("agente.entorno_timeout_busqueda_s", 120).max(1);
+            let (c2, s2) = ejecutar(&con_sudo(&buscar), timeout_busqueda);
             if c2 == 0 {
                 if let Some(primer) = primer_paquete(&s2, gestor) {
                     if let Some(base2) = comando_instalar(gestor, &primer) {
                         let cmd2 = con_sudo(&base2);
-                        let (c3, s3) = ejecutar(&cmd2, 900);
+                        let (c3, s3) = ejecutar(&cmd2, timeout_instalar);
                         intentos.push(json!({
                             "gestor": gestor,
                             "paquete": primer,
@@ -511,7 +546,11 @@ pub fn instalar(comando: &str) -> Value {
     if !instalado && (distribucion() == "arch" || existe("pacman")) && existe("git") && existe("makepkg") {
         let paquete = paquete_para(limpio, "arch");
         let cmd = aur_a_mano(&paquete);
-        let (code, salida) = ejecutar(&cmd, 1800);
+        // MEASURED (2026-12-04): the timeout of the AUR build was a
+        // constant; now the knob decides.
+        let timeout_aur =
+            crate::effective_config::u64_de("agente.entorno_timeout_aur_s", 1800).max(1);
+        let (code, salida) = ejecutar(&cmd, timeout_aur);
         intentos.push(json!({
             "gestor": "aur-makepkg",
             "paquete": paquete,

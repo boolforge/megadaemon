@@ -431,7 +431,9 @@ impl Default for Rule {
             trigger: Trigger::Event(EventKind::Schedule),
             conditions: Vec::new(),
             actions: Vec::new(),
-            cooldown_secs: 60,
+            // MEASURED (2026-12-04): the cooldown of a rule was a
+            // constant; now the knob decides.
+            cooldown_secs: crate::effective_config::u64_de("cola.regla_cooldown_s", 60),
             max_fires: 0,
             stop_on_error: false,
             allow_root: true,
@@ -872,7 +874,7 @@ pub fn rule_from_json(v: &Value) -> Result<Rule, String> {
         cooldown_secs: v
             .get("cooldown_secs")
             .and_then(|x| x.as_u64())
-            .unwrap_or(60),
+            .unwrap_or(crate::effective_config::u64_de("cola.regla_cooldown_s", 60)),
         max_fires: v.get("max_fires").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
         stop_on_error: v
             .get("stop_on_error")
@@ -905,7 +907,11 @@ pub fn rule_from_json(v: &Value) -> Result<Rule, String> {
             )
         }
         "interval" => Trigger::Interval {
-            every_secs: t.get("every_secs").and_then(|x| x.as_u64()).unwrap_or(60),
+            // MEASURED (2026-12-04): the period of an interval trigger was
+            // a constant; now the knob decides.
+            every_secs: t.get("every_secs").and_then(|x| x.as_u64()).unwrap_or(
+                crate::effective_config::u64_de("cola.regla_intervalo_s", 60),
+            ),
         },
         "cron" => Trigger::Cron {
             expr: t

@@ -85,7 +85,11 @@ impl DeviceEffector {
         if self.dry_run {
             return Ok(format!("[simulado] {}", cmd));
         }
-        let r = android::root_exec(cmd, timeout_ms, 16_384);
+        // MEASURED (2026-12-04): the size of the output that the
+        // runtime reads was a constant; now the knob decides.
+        let max_bytes =
+            crate::effective_config::u64_de("cola.automation_salida_max_bytes", 16384) as usize;
+        let r = android::root_exec(cmd, timeout_ms, max_bytes);
         if r.timed_out {
             return Err("tiempo de espera agotado".to_string());
         }
@@ -96,7 +100,10 @@ impl DeviceEffector {
             if e.is_empty() {
                 Err(format!("código de salida {:?}", r.code))
             } else {
-                Err(e.chars().take(300).collect())
+                let max_caracteres =
+                    crate::effective_config::u64_de("cola.automation_error_caracteres", 300)
+                        as usize;
+                Err(e.chars().take(max_caracteres).collect())
             }
         }
     }
@@ -187,9 +194,13 @@ pub fn http_request(
     headers: &[(String, String)],
     timeout_ms: u64,
 ) -> Result<String, String> {
+    // MEASURED (2026-12-04): the connect timeout of the transport
+    // was a constant; now the knob decides.
+    let conexion =
+        crate::effective_config::u64_de("cola.automation_http_conexion_s", 6).max(1);
     let cfg = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_millis(timeout_ms.max(1_000))))
-        .timeout_connect(Some(Duration::from_secs(6)))
+        .timeout_connect(Some(Duration::from_secs(conexion)))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(cfg);
@@ -250,7 +261,11 @@ pub fn http_request(
 // ========================================================================= //
 
 fn sh(cmd: &str, timeout_ms: u64) -> String {
-    android::root_exec(cmd, timeout_ms, 65_536).stdout
+    // MEASURED (2026-12-04): the size of the output of a probe was a
+    // constant; now the knob decides.
+    let max_bytes =
+        crate::effective_config::u64_de("cola.automation_lectura_max_bytes", 65536) as usize;
+    android::root_exec(cmd, timeout_ms, max_bytes).stdout
 }
 
 /// Mide el estado de energía/thermal y lo devuelve en formato `clave=valor`
@@ -600,19 +615,35 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
                 android::sh_quote(title),
                 android::sh_quote(body)
             );
-            let r = android::root_exec(&cmd, 15_000, 4096);
+            // MEASURED (2026-12-04): the timeout, the size of the
+            // output and the detail of the error were constants; now the
+            // knobs decide.
+            let timeout_ms =
+                crate::effective_config::u64_de("cola.automation_shell_timeout_ms", 15000).max(1);
+            let max_bytes =
+                crate::effective_config::u64_de("cola.automation_shell_max_bytes", 4096) as usize;
+            let r = android::root_exec(&cmd, timeout_ms, max_bytes);
             if r.code == Some(0) {
                 Ok("notificación publicada".to_string())
             } else {
+                let max_caracteres =
+                    crate::effective_config::u64_de("cola.automation_notif_error_caracteres", 200)
+                        as usize;
                 Err(format!(
                     "cmd notification: {}",
-                    r.stderr.trim().chars().take(200).collect::<String>()
+                    r.stderr.trim().chars().take(max_caracteres).collect::<String>()
                 ))
             }
         }
         EnergyAction::ResumeCharging => {
             let cmd = "dumpsys battery reset";
-            let r = android::root_exec(cmd, 15_000, 4096);
+            // MEASURED (2026-12-04): the timeout and the size of the
+            // output were constants; now the knobs decide.
+            let timeout_ms =
+                crate::effective_config::u64_de("cola.automation_shell_timeout_ms", 15000).max(1);
+            let max_bytes =
+                crate::effective_config::u64_de("cola.automation_shell_max_bytes", 4096) as usize;
+            let r = android::root_exec(cmd, timeout_ms, max_bytes);
             if r.code == Some(0) {
                 Ok("carga reanudada (dumpsys battery reset)".to_string())
             } else {
@@ -624,7 +655,13 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
             // deja de cargar aunque el cable siga puesto. Es el mecanismo que
             // existe en ESTE build (medido: `cmd battery` lista unplug).
             let cmd = "dumpsys battery unplug";
-            let r = android::root_exec(cmd, 15_000, 4096);
+            // MEASURED (2026-12-04): the timeout and the size of the
+            // output were constants; now the knobs decide.
+            let timeout_ms =
+                crate::effective_config::u64_de("cola.automation_shell_timeout_ms", 15000).max(1);
+            let max_bytes =
+                crate::effective_config::u64_de("cola.automation_shell_max_bytes", 4096) as usize;
+            let r = android::root_exec(cmd, timeout_ms, max_bytes);
             if r.code == Some(0) {
                 Ok("carga suspendida (dumpsys battery unplug)".to_string())
             } else {
@@ -682,7 +719,13 @@ pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
         "service call isms 12 i32 1 s16 {} s16 {} s16 '' s16 ''",
         num, txt
     );
-    let r = android::root_exec(&cmd, 20_000, 4096);
+    // MEASURED (2026-12-04): the timeout and the size of the output
+    // were constants; now the knobs decide.
+    let timeout_ms =
+        crate::effective_config::u64_de("cola.automation_sms_timeout_ms", 20000).max(1);
+    let max_bytes =
+        crate::effective_config::u64_de("cola.automation_shell_max_bytes", 4096) as usize;
+    let r = android::root_exec(&cmd, timeout_ms, max_bytes);
     if r.code == Some(0) && !r.stdout.contains("Exception") {
         return Ok(format!("SMS enviado a {} (service call isms)", to));
     }
@@ -693,18 +736,22 @@ pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
         android::sh_quote(to),
         android::sh_quote(body)
     );
-    let r2 = android::root_exec(&cmd2, 20_000, 4096);
+    let r2 = android::root_exec(&cmd2, timeout_ms, max_bytes);
     if r2.code == Some(0) {
         return Ok(format!(
             "SMS a {} compuesto con `am start SENDTO` (envío manual de un toque)",
             to
         ));
     }
+    // MEASURED (2026-12-04): the detail of the error was cut at 120
+    // characters; now the knob decides.
+    let max_caracteres =
+        crate::effective_config::u64_de("cola.automation_sms_error_caracteres", 120) as usize;
     Err(format!(
         "no se pudo enviar el SMS a {}: isms={} / SENDTO={}",
         to,
-        r.stderr.trim().chars().take(120).collect::<String>(),
-        r2.stderr.trim().chars().take(120).collect::<String>()
+        r.stderr.trim().chars().take(max_caracteres).collect::<String>(),
+        r2.stderr.trim().chars().take(max_caracteres).collect::<String>()
     ))
 }
 
@@ -889,8 +936,14 @@ pub fn cron_add(job_json: &Value) -> Result<Value, String> {
     let mut job = crate::cron::job_from_json(job_json)?;
     let mut st = crate::cron::load(&cron_state_path());
     if st.tz_offset_min == 0 {
+        // MEASURED (2026-12-04): the timeout and the buffer of the
+        // timezone of the device were constants; now the knobs decide.
+        let timeout_ms =
+            crate::effective_config::u64_de("cola.automation_fecha_timeout_ms", 10000).max(1);
+        let max_bytes =
+            crate::effective_config::u64_de("cola.automation_fecha_max_bytes", 128) as usize;
         st.tz_offset_min = crate::cron::parse_tz_offset(
-            &android::root_exec("date +%z", 10_000, 128).stdout.trim(),
+            &android::root_exec("date +%z", timeout_ms, max_bytes).stdout.trim(),
         )
         .unwrap_or(0);
     }
@@ -1173,7 +1226,13 @@ pub fn bridge_fire(
         .find(|t| t.package == package)
         .ok_or_else(|| format!("automatizador desconocido: {}", package))?;
     let cmd = crate::automation_bridge::command_for(target, action_name, extras)?;
-    let r = android::root_exec(&cmd, 20_000, 4096);
+    // MEASURED (2026-12-04): the timeout and the size of the output
+    // were constants; now the knobs decide.
+    let timeout_ms =
+        crate::effective_config::u64_de("cola.automation_sms_timeout_ms", 20000).max(1);
+    let max_bytes =
+        crate::effective_config::u64_de("cola.automation_shell_max_bytes", 4096) as usize;
+    let r = android::root_exec(&cmd, timeout_ms, max_bytes);
     Ok(json!({
         "ok": r.code == Some(0),
         "command": cmd,

@@ -265,7 +265,11 @@ impl AuditJournal {
             PolicyDecision::Prompt { .. } => "prompt",
             PolicyDecision::Deny { .. } => "deny",
         };
-        let short_summary: String = summary.chars().take(240).collect();
+        // MEASURED (2026-12-04): the summary of the audit trail was
+        // cut at 240 characters; now the knob decides.
+        let max_caracteres =
+            crate::effective_config::u64_de("agente.tool_audit_resumen_caracteres", 240) as usize;
+        let short_summary: String = summary.chars().take(max_caracteres).collect();
         conn.execute(
             "INSERT INTO tool_audit (ts_epoch, caller, session_id, tool_name, capability, decision, ok, duration_ms, summary)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",

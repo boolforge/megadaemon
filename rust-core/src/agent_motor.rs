@@ -43,7 +43,12 @@ use std::time::Duration;
 ///
 /// MEDIDO (2026-12-03): 250 ms es suficiente en localhost y no congela la
 /// UI (el sondeo se hace en la ruta de estado, no en el chat).
-const TIMEOUT_SONDEO_MS: u64 = 250;
+///
+/// MEASURED (2026-12-04): the timeout of the probe was a constant; now
+/// the knob decides and the factory default is the measured one.
+fn timeout_sondeo_ms() -> u64 {
+    crate::effective_config::u64_de("agente.sondeo_motor_ms", 250)
+}
 
 /// El prefijo con el que el motor local señala que NO pudo hablar.
 pub const PREFIJO_ERR: &str = "ERR_LLM_UNREACHABLE";
@@ -77,7 +82,9 @@ pub fn vivo() -> bool {
     let ep = endpoint();
     let addr = format!("{}:{}", ep.host, ep.port);
     match addr.parse::<SocketAddr>() {
-        Ok(a) => TcpStream::connect_timeout(&a, Duration::from_millis(TIMEOUT_SONDEO_MS)).is_ok(),
+        Ok(a) => {
+            TcpStream::connect_timeout(&a, Duration::from_millis(timeout_sondeo_ms())).is_ok()
+        }
         Err(_) => false,
     }
 }
@@ -91,7 +98,7 @@ pub fn estado() -> (Estado, String) {
     let addr = format!("{}:{}", ep.host, ep.port);
     match addr.parse::<SocketAddr>() {
         Ok(a) => {
-            match TcpStream::connect_timeout(&a, Duration::from_millis(TIMEOUT_SONDEO_MS)) {
+            match TcpStream::connect_timeout(&a, Duration::from_millis(timeout_sondeo_ms())) {
                 Ok(_) => (Estado::Vivo, String::new()),
                 Err(e) => (
                     Estado::Caido,

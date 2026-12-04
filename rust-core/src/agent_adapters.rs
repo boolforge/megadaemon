@@ -28,7 +28,10 @@ pub struct ProvidersBackend {
 impl Default for ProvidersBackend {
     fn default() -> Self {
         ProvidersBackend {
-            max_tokens: 1024,
+            // MEASURED (2026-12-04): the ceiling of the tokens of the
+            // answer was a constant; now the knob decides.
+            max_tokens: crate::effective_config::u64_de("agente.max_tokens_backend", 1024).max(1)
+                as u32,
             system: None,
         }
     }

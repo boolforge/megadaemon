@@ -313,7 +313,11 @@ fn resumen_del_modelo(modelo: &str, pendientes: &[Resumen]) -> Result<String, St
         return Err("no model was chosen".to_string());
     }
     let mut texto = String::new();
-    for r in pendientes.iter().take(40) {
+    // MEASURED (2026-12-04): the number of pending conversations that
+    // the model sees was a constant; now the knob decides.
+    let max_pendientes =
+        crate::effective_config::u64_de("agente.digest_max_pendientes", 40).max(1) as usize;
+    for r in pendientes.iter().take(max_pendientes) {
         texto.push_str(&format!(
             "- [{}] {}: {}\n",
             r.service,
@@ -333,10 +337,13 @@ fn resumen_del_modelo(modelo: &str, pendientes: &[Resumen]) -> Result<String, St
          in at most 5 bullet points, saying who needs an answer and what it is about.\n\n{}",
         texto
     );
+    // MEASURED (2026-12-04): the ceiling of the tokens of the summary
+    // was a constant; now the knob decides.
+    let max_tokens = crate::effective_config::u64_de("agente.digest_max_tokens", 400).max(1) as u32;
     let res = if modelo == "local-seere" || modelo == "local" {
-        crate::providers::execute_chat(&prompt, Some("local-seere"), None, None, 400)
+        crate::providers::execute_chat(&prompt, Some("local-seere"), None, None, max_tokens)
     } else {
-        crate::providers::execute_chat_strict(&prompt, Some(modelo), None, None, 400)
+        crate::providers::execute_chat_strict(&prompt, Some(modelo), None, None, max_tokens)
     };
     if res.reply.trim().is_empty() {
         return Err(format!("the model '{}' answered nothing", modelo));
@@ -359,7 +366,11 @@ pub fn digest(modelo: &str, max_conversaciones: usize) -> Value {
     let almacen = crate::sync_chats::load_store();
     let (estado, resumenes) = procesar(&almacen);
     let pendientes: Vec<Resumen> = resumenes.iter().filter(|r| r.esperando).cloned().collect();
-    let max = max_conversaciones.clamp(1, 200);
+    // MEASURED (2026-12-04): the ceiling of the conversations of the
+    // digest was a constant; now the knob decides.
+    let techo = crate::effective_config::u64_de("agente.digest_max_conversaciones", 200).max(1)
+        as usize;
+    let max = max_conversaciones.clamp(1, techo);
     let detalle: Vec<Resumen> = resumenes.iter().take(max).cloned().collect();
 
     // El resumen del modelo es un EXTRA: si no se puede, el digest sigue.

@@ -902,10 +902,8 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             let max = payload
                 .get("max_conversations")
                 .and_then(|v| v.as_u64())
-                .unwrap_or(crate::effective_config::u64_de(
-                    "agente.digest_max_conversaciones_por_defecto",
-                    25,
-                )) as usize;
+                .unwrap_or(crate::effective_config::u64_de("agente.digest_max_conversaciones_por_defecto", 25))
+                    as usize;
             let r = crate::agent_digest::digest(&modelo, max);
             json!({
                 "ok": true,
@@ -931,10 +929,8 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             let max = payload
                 .get("max_conversations")
                 .and_then(|v| v.as_u64())
-                .unwrap_or(crate::effective_config::u64_de(
-                    "agente.digest_max_conversaciones_por_defecto",
-                    25,
-                )) as usize;
+                .unwrap_or(crate::effective_config::u64_de("agente.digest_max_conversaciones_por_defecto", 25))
+                    as usize;
             let r = crate::agent_digest::digest(&modelo, max);
             json!({
                 "ok": true,
@@ -1018,10 +1014,8 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
                     .and_then(|v| v.as_u64())
                     .unwrap_or(turnos_defecto)
                     .clamp(1, turnos_tope) as usize,
-                max_context_chars: crate::effective_config::u64_de(
-                    "agente.codigo_contexto_caracteres_tarea",
-                    96000,
-                ) as usize,
+                max_context_chars: crate::effective_config::u64_de("agente.codigo_contexto_caracteres_tarea", 96000)
+                    as usize,
                 model: if model.is_empty() {
                     None
                 } else {

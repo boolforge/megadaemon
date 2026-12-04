@@ -37,6 +37,32 @@ pub const MAX_CRITICOS: u32 = 3;
 /// Rondas como maximo (de consejo o de revision).
 pub const MAX_RONDAS: u32 = 5;
 
+/// El techo de criticos de un consejo (el knob `agente.debate_max_criticos`).
+///
+/// MEASURED (2026-12-04): the ceiling was the constant above, so it could
+/// not be adjusted; now the knob decides.
+pub fn max_criticos() -> u32 {
+    crate::effective_config::u64_de("agente.debate_max_criticos", 3) as u32
+}
+
+/// El techo de rondas (de consejo o de revision) (the knob
+/// `agente.debate_max_rondas`).
+pub fn max_rondas() -> u32 {
+    crate::effective_config::u64_de("agente.debate_max_rondas", 5) as u32
+}
+
+/// Los turnos que el presupuesto del debate gasta por paso (the knob
+/// `agente.debate_turnos_por_paso`).
+pub fn turnos_por_paso() -> u32 {
+    crate::effective_config::u64_de("agente.debate_turnos_por_paso", 2) as u32
+}
+
+/// Los turnos extra que el presupuesto del debate gasta por tarea (the knob
+/// `agente.debate_turnos_extra`).
+pub fn turnos_extra() -> u32 {
+    crate::effective_config::u64_de("agente.debate_turnos_extra", 4) as u32
+}
+
 /// Cuanto importa la tarea: decide la profundidad del debate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Importancia {
@@ -117,21 +143,23 @@ impl ProfundidadDebate {
     #[must_use]
     pub fn problemas(&self) -> Vec<String> {
         let mut out = Vec::new();
-        if self.council_critics > MAX_CRITICOS {
+        let techo_criticos = max_criticos();
+        let techo_rondas = max_rondas();
+        if self.council_critics > techo_criticos {
             out.push(format!(
-                "council_critics: como maximo {MAX_CRITICOS}, {}",
+                "council_critics: como maximo {techo_criticos}, {}",
                 self.council_critics
             ));
         }
-        if self.council_rounds > MAX_RONDAS {
+        if self.council_rounds > techo_rondas {
             out.push(format!(
-                "council_rounds: como maximo {MAX_RONDAS}, {}",
+                "council_rounds: como maximo {techo_rondas}, {}",
                 self.council_rounds
             ));
         }
-        if self.review_rounds > MAX_RONDAS {
+        if self.review_rounds > techo_rondas {
             out.push(format!(
-                "review_rounds: como maximo {MAX_RONDAS}, {}",
+                "review_rounds: como maximo {techo_rondas}, {}",
                 self.review_rounds
             ));
         }
@@ -191,7 +219,9 @@ impl Debate {
             Some(n) => n,
             None => {
                 let pasos = u32::try_from(pasos).unwrap_or(u32::MAX);
-                pasos.saturating_mul(2).saturating_add(4)
+                pasos
+                    .saturating_mul(turnos_por_paso())
+                    .saturating_add(turnos_extra())
             }
         }
     }

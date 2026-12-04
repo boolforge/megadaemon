@@ -23,20 +23,11 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// Hard caps to protect memory, context window, and mobile CPU/RAM.
-const VIEW_FILE_MAX_LINES: usize = 400;
-const VIEW_FILE_MAX_BYTES: usize = 32 * 1024;
-const CMD_STREAM_MAX_BYTES: usize = 16 * 1024;
-const CMD_DEFAULT_TIMEOUT_SECS: u64 = 30;
-const CMD_MAX_TIMEOUT_SECS: u64 = 120;
-const SEARCH_MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
-const SEARCH_DEFAULT_RESULTS: usize = 50;
-const SEARCH_HARD_MAX_RESULTS: usize = 200;
-const LIST_DIR_MAX_ENTRIES: usize = 500;
-const OLD_TOOL_TRUNCATE_HEAD: usize = 400;
-const OLD_TOOL_TRUNCATE_TAIL: usize = 120;
-const DEFAULT_MAX_TOKENS: u32 = 2048;
-
+/// The directories the code search NEVER walks.
+///
+/// MEASURED (2026-12-04): the list was a constant, so the search could not
+/// be told to skip anything else.  Now the knob `agente.saltar_dirs`
+/// decides and this list is only its factory default.
 const SKIP_DIRS: &[&str] = &[
     ".git",
     ".hg",
@@ -332,14 +323,23 @@ impl SessionStore {
         let len = self.messages.len();
         let protect_tail = len.saturating_sub(4);
 
+        // MEASURED (2026-12-04): the head and the tail that the
+        // compaction kept were constants; now the knobs decide.
+        let truncate_head =
+            crate::effective_config::u64_de("agente.tool_truncado_cabeza", 400) as usize;
+        let truncate_tail =
+            crate::effective_config::u64_de("agente.tool_truncado_cola", 120) as usize;
+        let minimo =
+            crate::effective_config::u64_de("agente.codigo_contexto_minimo", 256).max(1) as usize;
         // Pass 1: truncate oversized old tool outputs (keeping recent 4 messages intact).
         for msg in self.messages.iter_mut().take(protect_tail) {
             if msg.role == Role::Tool
-                && msg.content.len() > OLD_TOOL_TRUNCATE_HEAD + OLD_TOOL_TRUNCATE_TAIL + 64
+                && msg.content.len()
+                    > truncate_head.saturating_add(truncate_tail).saturating_add(64)
             {
                 let orig_len = msg.content.len();
-                let head = truncate_utf8_prefix(&msg.content, OLD_TOOL_TRUNCATE_HEAD);
-                let tail = truncate_utf8_suffix(&msg.content, OLD_TOOL_TRUNCATE_TAIL);
+                let head = truncate_utf8_prefix(&msg.content, truncate_head);
+                let tail = truncate_utf8_suffix(&msg.content, truncate_tail);
                 let omitted = orig_len.saturating_sub(head.len() + tail.len());
                 msg.content = format!(
                     "{}\n...[compacted {} chars of earlier tool output]...\n{}",
@@ -366,7 +366,7 @@ impl SessionStore {
             // Even with minimal turns, hard-trim any huge tool output in the remaining messages.
             for msg in self.messages.iter_mut().skip(head_end) {
                 if msg.role == Role::Tool && msg.content.len() > max_chars / 2 {
-                    let cap = (max_chars / 2).max(256);
+                    let cap = (max_chars / 2).max(minimo);
                     let cut = truncate_utf8_prefix(&msg.content, cap);
                     msg.content = format!("{}\n...[truncated to fit context budget]", cut);
                     modified = true;
@@ -379,7 +379,11 @@ impl SessionStore {
             .iter()
             .map(ChatMessage::approx_chars)
             .sum();
-        let summary_reserve = 512usize;
+        // MEASURED (2026-12-04): the characters that the sliding
+        // window reserves for the summary were a constant; now the knob
+        // decides.
+        let summary_reserve =
+            crate::effective_config::u64_de("agente.codigo_contexto_reserva", 512) as usize;
         let tail_budget = max_chars.saturating_sub(head_chars + summary_reserve);
 
         // Walk backwards to choose as many recent messages as fit within tail_budget.
@@ -888,7 +892,11 @@ pub fn tool_view_file(
 
     let bytes =
         fs::read(&path).map_err(|e| format!("failed to read '{}': {}", path.display(), e))?;
-    let probe_len = bytes.len().min(4096);
+    // MEASURED (2026-12-04): the probe of a binary file read the
+    // first 4096 bytes; now the knob decides.
+    let probe_len = bytes
+        .len()
+        .min(crate::effective_config::u64_de("agente.codigo_probe_bytes", 4096) as usize);
     if bytes[..probe_len].contains(&0) {
         return Err(format!(
             "'{}' appears to be a binary file ({} bytes)",
@@ -931,7 +939,13 @@ pub fn tool_view_file(
         ));
     }
 
-    let max_end = (start_line + VIEW_FILE_MAX_LINES - 1).min(total_lines);
+    // MEASURED (2026-12-04): the caps of the tool were constants; now
+    // the knobs decide and the factory defaults are the measured ones.
+    let max_lineas =
+        crate::effective_config::u64_de("agente.ver_archivo_max_lineas", 400).max(1) as usize;
+    let max_bytes =
+        crate::effective_config::u64_de("agente.ver_archivo_max_bytes", 32768).max(1) as usize;
+    let max_end = start_line.saturating_add(max_lineas).saturating_sub(1).min(total_lines);
     let effective_end = requested_end.min(max_end);
 
     let mut body = String::new();
@@ -940,7 +954,7 @@ pub fn tool_view_file(
 
     for idx in (start_line - 1)..effective_end {
         let formatted = format!("{}: {}\n", idx + 1, lines[idx]);
-        if body.len() + formatted.len() > VIEW_FILE_MAX_BYTES && !body.is_empty() {
+        if body.len() + formatted.len() > max_bytes && !body.is_empty() {
             byte_capped = true;
             break;
         }
@@ -1098,11 +1112,17 @@ pub fn tool_search_code(
 
     let raw_scope = args.get("path").and_then(Value::as_str).unwrap_or(".");
     let scope_path = resolve_safe_path(workspace, raw_scope, allow_outside)?;
+    // MEASURED (2026-12-04): the cap and the default of the results
+    // were constants; now the knobs decide.
+    let max_resultados = crate::effective_config::u64_de("agente.busqueda_resultados_tope", 200)
+        .max(1) as usize;
+    let default_resultados =
+        crate::effective_config::u64_de("agente.busqueda_resultados_por_defecto", 50).max(1) as usize;
     let max_results = args
         .get("max_results")
         .and_then(Value::as_u64)
-        .map(|n| (n as usize).clamp(1, SEARCH_HARD_MAX_RESULTS))
-        .unwrap_or(SEARCH_DEFAULT_RESULTS);
+        .map(|n| (n as usize).clamp(1, max_resultados))
+        .unwrap_or(default_resultados);
     let case_insensitive = args
         .get("case_insensitive")
         .and_then(Value::as_bool)
@@ -1123,13 +1143,20 @@ pub fn tool_search_code(
     let mut matches: Vec<String> = Vec::new();
     let mut truncated = false;
 
+    // MEASURED (2026-12-04): the biggest file of a search and the
+    // directories that are never walked were constants; now the knobs
+    // decide and the factory defaults are the measured ones.
+    let max_bytes_archivo =
+        crate::effective_config::u64_de("agente.busqueda_max_bytes_archivo", 2097152);
+    let saltar = crate::effective_config::vector_de("agente.saltar_dirs")
+        .unwrap_or_else(|| SKIP_DIRS.iter().map(|s| s.to_string()).collect());
     let walker = ignore::WalkBuilder::new(&scope_path)
         .hidden(false)
         .git_ignore(true)
-        .max_filesize(Some(SEARCH_MAX_FILE_BYTES))
+        .max_filesize(Some(max_bytes_archivo))
         .filter_entry(|entry| {
             let name = entry.file_name().to_str().unwrap_or("");
-            !SKIP_DIRS.contains(&name)
+            !saltar.iter().any(|d| d.as_str() == name)
         })
         .build();
 
@@ -1202,15 +1229,19 @@ pub fn tool_list_dir(
     dirs.sort();
     files.sort_by(|a, b| a.0.cmp(&b.0));
 
+    // MEASURED (2026-12-04): the number of entries that the listing
+    // shows was a constant; now the knob decides.
+    let max_entradas =
+        crate::effective_config::u64_de("agente.listar_dir_max_entradas", 500).max(1) as usize;
     let mut lines: Vec<String> = Vec::new();
     for d in &dirs {
-        if lines.len() >= LIST_DIR_MAX_ENTRIES {
+        if lines.len() >= max_entradas {
             break;
         }
         lines.push(format!("dir  {}/", d));
     }
     for (f, sz) in &files {
-        if lines.len() >= LIST_DIR_MAX_ENTRIES {
+        if lines.len() >= max_entradas {
             break;
         }
         lines.push(format!("file {} ({} B)", f, sz));
@@ -1227,10 +1258,10 @@ pub fn tool_list_dir(
         total,
         lines.join("\n")
     );
-    if total > LIST_DIR_MAX_ENTRIES {
+    if total > max_entradas {
         out.push_str(&format!(
             "\n[showing first {} of {} entries]",
-            LIST_DIR_MAX_ENTRIES, total
+            max_entradas, total
         ));
     }
     Ok(out)
@@ -1298,7 +1329,10 @@ pub fn tool_install_dependency(
         match tool_run_command(
             workspace,
             allow_outside,
-            &json!({ "command": cmd.clone(), "timeout_secs": CMD_MAX_TIMEOUT_SECS }),
+            &json!({
+                "command": cmd.clone(),
+                "timeout_secs": crate::effective_config::u64_de("agente.comando_timeout_max_s", 120)
+            }),
         ) {
             Ok(rep) => {
                 let ok = rep.starts_with("exit_code: 0");
@@ -1370,11 +1404,15 @@ pub fn tool_run_command(
 
     let raw_cwd = args.get("cwd").and_then(Value::as_str).unwrap_or(".");
     let cwd = resolve_safe_path(workspace, raw_cwd, allow_outside)?;
+    // MEASURED (2026-12-04): the default and the ceiling of the
+    // timeout were constants; now the knobs decide.
+    let timeout_max = crate::effective_config::u64_de("agente.comando_timeout_max_s", 120).max(1);
+    let timeout_def = crate::effective_config::u64_de("agente.comando_timeout_s", 30).max(1);
     let timeout_secs = args
         .get("timeout_secs")
         .and_then(Value::as_u64)
-        .map(|s| s.clamp(1, CMD_MAX_TIMEOUT_SECS))
-        .unwrap_or(CMD_DEFAULT_TIMEOUT_SECS);
+        .map(|s| s.clamp(1, timeout_max))
+        .unwrap_or(timeout_def);
 
     let mut command = Command::new("sh");
     command
@@ -1402,8 +1440,12 @@ pub fn tool_run_command(
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
 
-    let t_out = thread::spawn(move || read_capped_stream(stdout_pipe, CMD_STREAM_MAX_BYTES));
-    let t_err = thread::spawn(move || read_capped_stream(stderr_pipe, CMD_STREAM_MAX_BYTES));
+    // MEASURED (2026-12-04): the cap of the captured output of the
+    // command was a constant; now the knob decides.
+    let stream_max =
+        crate::effective_config::u64_de("agente.comando_stream_max_bytes", 16384).max(1) as usize;
+    let t_out = thread::spawn(move || read_capped_stream(stdout_pipe, stream_max));
+    let t_err = thread::spawn(move || read_capped_stream(stderr_pipe, stream_max));
 
     let deadline = Instant::now() + Duration::from_secs(timeout_secs);
     let mut timed_out = false;
@@ -1677,10 +1719,12 @@ pub fn dispatch_tool(
                     .get("script")
                     .and_then(Value::as_str)
                     .ok_or_else(|| "missing required string argument 'script'".to_string())?;
+                // MEASURED (2026-12-04): the ceiling of the operations
+                // of the sandbox was a constant; now the knob decides.
                 let max_ops = args
                     .get("max_ops")
                     .and_then(Value::as_u64)
-                    .unwrap_or(50_000);
+                    .unwrap_or(crate::effective_config::u64_de("agente.rhai_max_ops", 50000));
                 let rep = crate::script_sandbox::eval_sandboxed(script, max_ops);
                 Ok(serde_json::to_string_pretty(&rep).unwrap_or_default())
             }
@@ -1794,9 +1838,15 @@ pub fn call_provider_messages_with(
         }
     }
 
+    // MEASURED (2026-12-04): the timeouts of the transport were
+    // constants; now the knobs decide.
     let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(60)))
-        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_global(Some(Duration::from_secs(
+            crate::effective_config::u64_de("agente.http_timeout_s", 60),
+        )))
+        .timeout_connect(Some(Duration::from_secs(
+            crate::effective_config::u64_de("agente.http_conexion_timeout_s", 10),
+        )))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(config);
@@ -2089,7 +2139,13 @@ impl LiveVaultBackend {
              ```json\n{\"tool\": \"view_file|replace_file_content|write_to_file|search_code|list_dir|run_command\", \"args\": {...}}\n```\n\
              Otherwise give your concise final answer.\n\n",
         );
-        for m in messages.iter().rev().take(6).rev() {
+        // MEASURED (2026-12-04): the offline turn only showed the
+        // last 6 messages and truncated each one at 1200 characters;
+        // now the knobs decide.
+        let mensajes = crate::effective_config::u64_de("agente.local_prompt_mensajes", 6) as usize;
+        let caracteres =
+            crate::effective_config::u64_de("agente.local_prompt_caracteres", 1200) as usize;
+        for m in messages.iter().rev().take(mensajes).rev() {
             let tag = match m.role {
                 Role::System => "SYSTEM",
                 Role::User => "USER",
@@ -2099,7 +2155,7 @@ impl LiveVaultBackend {
             prompt.push_str(&format!(
                 "[{}]\n{}\n\n",
                 tag,
-                truncate_utf8_prefix(&m.content, 1200)
+                truncate_utf8_prefix(&m.content, caracteres)
             ));
         }
 
@@ -2242,8 +2298,13 @@ impl Default for CodingAgentConfig {
     fn default() -> Self {
         Self {
             workspace_root: PathBuf::from("."),
-            max_turns: 20,
-            max_context_chars: 64_000,
+            // MEASURED (2026-12-04): the ceiling of the turns and the
+            // budget of the context were constants; now the knobs decide
+            // and the factory defaults are the measured ones.
+            max_turns: crate::effective_config::u64_de("agente.codigo_max_turnos", 20).max(1)
+                as usize,
+            max_context_chars: crate::effective_config::u64_de("agente.codigo_contexto_caracteres", 64000)
+                as usize,
             model: None,
             session_id: None,
             allow_outside_workspace: false,
@@ -2374,7 +2435,11 @@ pub fn run_coding_session_with_store(
             }
         }
 
-        let turn = match backend.next_turn(store.messages(), &tools, DEFAULT_MAX_TOKENS) {
+        // MEASURED (2026-12-04): the ceiling of the tokens of a turn
+        // was a constant; now the knob decides.
+        let max_tokens = crate::effective_config::u64_de("agente.max_tokens_codigo", 2048).max(1)
+            as u32;
+        let turn = match backend.next_turn(store.messages(), &tools, max_tokens) {
             Ok(t) => t,
             Err(e) => {
                 error = Some(e);
