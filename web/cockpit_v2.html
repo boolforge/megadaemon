@@ -1175,7 +1175,7 @@
     <section class="view" id="view-api" role="tabpanel" aria-labelledby="tab-api" tabindex="-1">
       <div class="view__head">
         <h1 class="view__title">API</h1>
-        <span class="view__subtitle" id="api-sub">every route of the daemon, v1 and v2</span>
+        <span class="view__subtitle" id="api-sub">one API: every route answers under /api/v2</span>
       </div>
 
       <div class="card">
@@ -1184,6 +1184,15 @@
           <button class="btn btn--sm btn--ghost" id="api-refresh">Reload</button>
         </div>
         <div id="api-explicacion"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Protocols</h2>
+          <span class="small muted">everything the system speaks, in one map</span>
+        </div>
+        <span class="small muted">what it is, how it is spoken, what can be done with it and at what risk. One way to call anything: POST /api/v2/tools/&lt;name&gt;</span>
+        <div class="mt-3" id="api-protocolos"></div>
       </div>
 
       <div class="card">
@@ -1532,6 +1541,15 @@
         <div id="movil-mantenimiento-estado" class="mt-3"></div>
         <div class="btn-row mt-3" id="movil-mantenimiento-acciones"></div>
         <pre class="logbox mono mt-3" id="movil-mantenimiento-log">(no output yet)</pre>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Version history</h2>
+          <button class="btn btn--sm btn--ghost" id="btn-historial-refrescar">Reload</button>
+        </div>
+        <span class="small muted">every version on disk, which one is active, which one is running, and the trace of the updater</span>
+        <div class="mt-3" id="movil-historial"></div>
       </div>
     </section>
 
@@ -2116,7 +2134,42 @@ function configImportarArchivo(ev) {
    ═══════════════════════════════════════════════════════════════════════════ */
 const apiState = { inv: null };
 
+/* MEASURED (2026-12-04, el jefe): "tengas que ser hiperpolíglota para
+   entender decenas o cientos de protocolos y APIs distintos".  Un solo mapa:
+   qué habla el sistema, cómo se habla cada cosa y qué se puede hacer con
+   ella, con su riesgo.  Todo lo que se llama se llama igual: POST
+   /api/v2/tools/<nombre>. */
+async function loadProtocolos() {
+  const el = $("#api-protocolos");
+  if (!el) return;
+  let d;
+  try {
+    d = await apiCall("/api/v2/protocols", () => fetch("/api/v2/protocols", { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    el.innerHTML = '<div class="empty"><div class="empty__title">The map did not load</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    return;
+  }
+  const ps = d.protocols || [];
+  el.innerHTML = ps.length
+    ? ps.map(function (p) {
+        const ops = (p.operations || []).map(function (o) {
+          const chip = o.risk === "destructive"
+            ? '<span class="chip chip--warn">destructive</span>'
+            : (o.risk === "action" ? '<span class="chip">action</span>' : '<span class="chip chip--accent">read</span>');
+          return "<li>" + chip + " <b>" + esc(o.id) + "</b> — " + esc(o.what) + "</li>";
+        }).join("");
+        return '<div class="notice mt-2"><div><div class="notice__title">' + esc(p.name) +
+          ' <span class="chip">' + esc(p.transport) + "</span></div>" +
+          "<div>" + esc(p.what) + "</div>" +
+          '<div class="small muted mt-2">' + esc("how: " + p.how) + "</div>" +
+          '<div class="small muted">' + esc("where: " + p.where) + "</div>" +
+          '<ul class="small mt-2">' + ops + "</ul></div></div>";
+      }).join("")
+    : '<div class="empty"><div class="empty__title">No protocols</div></div>';
+}
+
 async function loadApi() {
+  loadProtocolos();
   const inv = await apiCall("/api/v2/inventario", () => fetch("/api/v2/inventario", { cache: "no-store", headers: authHeaders() }));
   apiState.inv = inv;
   const v2 = inv.v2 || {}, v1 = inv.v1 || {}, ui = inv.ui || {};
@@ -2260,7 +2313,7 @@ async function toolsEjecutar() {
     toast("error", "Invalid JSON", String(e && e.message || e));
     return;
   }
-  const ruta = "/api/tool/" + nombre;
+  const ruta = "/api/v2/tools/" + nombre;
   const res = await apiCall(ruta, () => fetch(ruta, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -2405,7 +2458,7 @@ async function inspectRun(modo) {
    NPU (ported de la V1)
    ═══════════════════════════════════════════════════════════════════════════ */
 async function loadNpu() {
-  const d = await apiCall("/api/npu_status", () => fetch("/api/npu_status", { cache: "no-store", headers: authHeaders() }));
+  const d = await apiCall("/api/v2/npu_status", () => fetch("/api/v2/npu_status", { cache: "no-store", headers: authHeaders() }));
   state.data.npu = d;
   const st = d.status || d;
   const stats = [
@@ -2418,7 +2471,7 @@ async function loadNpu() {
     return '<div class="stat"><div class="stat__label">' + esc(r[0]) + '</div><div class="stat__value stat__value--sm">' + esc(r[1]) + "</div></div>";
   }).join("");
   $("#npu-sub").textContent = st.available ? "NNAPI operational" : "NNAPI not available (falls back to CPU)";
-  const vs = await apiCall("/api/vision_status", () => fetch("/api/vision_status", { cache: "no-store", headers: authHeaders() }));
+  const vs = await apiCall("/api/v2/vision_status", () => fetch("/api/v2/vision_status", { cache: "no-store", headers: authHeaders() }));
   $("#npu-vision-out").innerHTML = '<pre class="logbox mono">' + esc(JSON.stringify(vs, null, 2)) + "</pre>";
 }
 
@@ -3527,8 +3580,8 @@ async function boardReport(taskId) {
 
 /** Llama a una tool MCP por el dispatcher genérico `/api/tool/<tool>`. */
 async function callTool(tool, body) {
-  return apiCall("/api/tool/" + tool, function () {
-    return fetch("/api/tool/" + tool, {
+  return apiCall("/api/v2/tools/" + tool, function () {
+    return fetch("/api/v2/tools/" + tool, {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(body || {})
@@ -3795,8 +3848,8 @@ async function adminSync() {
   const out = $("#admin-out");
   out.innerHTML = '<div class="small muted">Syncing…</div>';
   try {
-    const r = await apiCall("/api/sync/harvest", function () {
-      return fetch("/api/sync/harvest", { method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: "{}" });
+    const r = await apiCall("/api/v2/sync/harvest", function () {
+      return fetch("/api/v2/sync/harvest", { method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: "{}" });
     });
     out.innerHTML = '<pre class="mt-2">' + esc(JSON.stringify(r, null, 2).slice(0, 2000)) + "</pre>";
     toast("ok", "Forced sync", "real response from the daemon");
@@ -3810,8 +3863,8 @@ async function adminSyncStatus() {
   const out = $("#admin-out");
   out.innerHTML = '<div class="small muted">Querying…</div>';
   try {
-    const r = await apiCall("/api/sync/status", function () {
-      return fetch("/api/sync/status", { cache: "no-store", headers: authHeaders() });
+    const r = await apiCall("/api/v2/sync/status", function () {
+      return fetch("/api/v2/sync/status", { cache: "no-store", headers: authHeaders() });
     });
     out.innerHTML = '<pre class="mt-2">' + esc(JSON.stringify(r, null, 2).slice(0, 2000)) + "</pre>";
   } catch (e) {
@@ -4199,7 +4252,7 @@ async function planGoal(execute) {
   const modelo = $("#agente-modelo") ? $("#agente-modelo").value : "";
   if (modelo) body.model = modelo;
   if (execute) body.action = "run"; else body.action = "plan";
-  const data = await apiCall("/api/tool/agent", () => fetch("/api/tool/agent", {
+  const data = await apiCall("/api/v2/tools/agent", () => fetch("/api/v2/tools/agent", {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body)
@@ -6214,7 +6267,7 @@ async function doMigrate(version) {
 async function taskAction(action, taskId, extra) {
   const body = Object.assign({ action: action }, extra || {});
   if (taskId) body.task_id = taskId;
-  const data = await apiCall("/api/tool/task_queue", () => fetch("/api/tool/task_queue", {
+  const data = await apiCall("/api/v2/tools/task_queue", () => fetch("/api/v2/tools/task_queue", {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body)
@@ -6226,7 +6279,7 @@ async function taskAction(action, taskId, extra) {
 async function alertAction(action, id) {
   const body = { action: action };
   if (id) body.id = id;
-  const data = await apiCall("/api/tool/alerts", () => fetch("/api/tool/alerts", {
+  const data = await apiCall("/api/v2/tools/alerts", () => fetch("/api/v2/tools/alerts", {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body)
@@ -6240,7 +6293,7 @@ async function alertChannel(accion) {
   const url = ($("#alerts-webhook") && $("#alerts-webhook").value.trim()) || "";
   if (accion === "save") {
     if (!url) { toast("warn", "Indicate the webhook URL", ""); return; }
-    const data = await apiCall("/api/tool/alerts", () => fetch("/api/tool/alerts", {
+    const data = await apiCall("/api/v2/tools/alerts", () => fetch("/api/v2/tools/alerts", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ action: "channel", url: url })
@@ -6252,7 +6305,7 @@ async function alertChannel(accion) {
     }
     toast("ok", "Delivery channel saved", "");
   } else if (accion === "clear") {
-    const data = await apiCall("/api/tool/alerts", () => fetch("/api/tool/alerts", {
+    const data = await apiCall("/api/v2/tools/alerts", () => fetch("/api/v2/tools/alerts", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ action: "channel_clear" })
@@ -6265,7 +6318,7 @@ async function alertChannel(accion) {
     toast("ok", "Delivery channel removed", "");
   } else {
     toast("info", "Sending a test alert", "…");
-    const data = await apiCall("/api/tool/alerts", () => fetch("/api/tool/alerts", {
+    const data = await apiCall("/api/v2/tools/alerts", () => fetch("/api/v2/tools/alerts", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ action: "channel_test" })
@@ -6281,7 +6334,7 @@ async function alertChannel(accion) {
 
 async function pingProvider(id) {
   toast("info", "Testing " + id, "request in progress…");
-  const data = await apiCall("/api/providers/test", () => fetch("/api/providers/test", {
+  const data = await apiCall("/api/v2/providers/test", () => fetch("/api/v2/providers/test", {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ id: id })
@@ -6502,8 +6555,8 @@ const MANTENIMIENTO_ACCIONES = [
 
 /** El estado de las credenciales (BARATO: no pregunta a Google ni a GitHub). */
 async function movilCredenciales() {
-  return apiCall("/api/credenciales", function () {
-    return fetch("/api/credenciales", { cache: "no-store", headers: authHeaders() });
+  return apiCall("/api/v2/credenciales", function () {
+    return fetch("/api/v2/credenciales", { cache: "no-store", headers: authHeaders() });
   });
 }
 
@@ -6515,12 +6568,54 @@ async function movilRescate(lineas) {
   });
 }
 
+/* MEASURED (2026-12-04, el jefe): "en update y demás, debería aparecer
+   historial de versiones".  Antes el panel de actualización daba TRES
+   eslabones y nada más: ni qué versiones había, ni cuándo se instaló cada
+   una, ni qué pasó. */
+async function movilHistorial() {
+  return apiCall("/api/v2/mantenimiento?accion=historial", function () {
+    return fetch("/api/v2/mantenimiento?accion=historial", { cache: "no-store", headers: authHeaders() });
+  });
+}
+
+async function loadHistorial() {
+  const el = $("#movil-historial");
+  if (!el) return;
+  let d;
+  try {
+    d = await movilHistorial();
+  } catch (e) {
+    el.innerHTML = '<div class="empty"><div class="empty__title">The history did not load</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    return;
+  }
+  const vs = d.versiones || [];
+  const filas = vs.map(function (v) {
+    const marca = v.en_servicio
+      ? '<span class="chip chip--accent">running</span>'
+      : (v.activa ? '<span class="chip">active</span>' : "");
+    const mb = v.bytes ? (v.bytes / 1048576).toFixed(1) + " MiB" : "-";
+    const cuando = v.when ? new Date(v.when * 1000).toISOString().replace("T", " ").slice(0, 19) : "-";
+    return "<tr><td class='mono small'>" + esc(v.short || "") + "</td>" +
+      "<td>" + marca + "</td>" +
+      "<td class='small muted mono'>" + esc(v.sha16 || "-") + "</td>" +
+      "<td class='small'>" + esc(mb) + "</td>" +
+      "<td class='small muted'>" + esc(cuando) + "</td></tr>";
+  }).join("");
+  const rastro = (d.rastro || []).map(function (l) { return esc(l); }).join("\n");
+  el.innerHTML =
+    '<div class="small muted">' + esc("active: " + (d.activa || "—") + " · running: " + (d.en_servicio_sha16 || "—") + (d.desfasado ? " · the binary on disk is NOT the one running" : "")) + "</div>" +
+    (filas
+      ? '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Version</th><th>State</th><th>SHA-256</th><th>Size</th><th>Installed</th></tr></thead><tbody>' + filas + "</tbody></table></div>"
+      : '<div class="empty mt-3"><div class="empty__title">No versions on disk</div><div class="empty__reason">The updater has not installed any version in this prefix yet.</div></div>') +
+    (rastro ? '<div class="small muted mt-3">Trace of the updater</div><pre class="logbox mono mt-2">' + rastro + "</pre>" : "");
+}
+
 /** La vista Móvil: credenciales + rescate + mantenimiento. */
 /** Installs the rescue gate (the daemon carries it inside). */
 async function pendienteAccion(accion) {
   if (accion !== "instalar-rescate") return;
   toast("info", "Installing the rescue gate", "…");
-  const d = await apiCall("/api/rescate", () => fetch("/api/rescate", {
+  const d = await apiCall("/api/v2/rescate", () => fetch("/api/v2/rescate", {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ accion: "instalar" })
@@ -6563,6 +6658,7 @@ async function loadMovil() {
   if (!movilState.mantenimientoCargado) {
     movilState.mantenimientoCargado = true;
     try { await mantenimientoEstado(); } catch (e) { /* ya avisa el toast */ }
+    try { await loadHistorial(); } catch (e) { /* ya avisa el toast */ }
   }
 }
 
@@ -6666,8 +6762,8 @@ async function credencialesImportar() {
     }
     return;
   }
-  const res = await apiCall("/api/credenciales", function () {
-    return fetch("/api/credenciales", {
+  const res = await apiCall("/api/v2/credenciales", function () {
+    return fetch("/api/v2/credenciales", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ accion: "importar", contenido: contenido })
@@ -6775,8 +6871,8 @@ async function credencialesVerificar() {
   toast("info", "Checking…", "asks Google and GitHub");
   let r;
   try {
-    r = await apiCall("/api/credenciales", function () {
-      return fetch("/api/credenciales", {
+    r = await apiCall("/api/v2/credenciales", function () {
+      return fetch("/api/v2/credenciales", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ accion: "verificar" })
@@ -6803,8 +6899,8 @@ function driveRedirectElegido() {
 async function driveAutorizar() {
   let r;
   try {
-    r = await apiCall("/api/credenciales", function () {
-      return fetch("/api/credenciales", {
+    r = await apiCall("/api/v2/credenciales", function () {
+      return fetch("/api/v2/credenciales", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ accion: "drive_autorizar", redirect_uri: driveRedirectElegido() })
@@ -6844,8 +6940,8 @@ async function driveCanjear() {
   }
   let r;
   try {
-    r = await apiCall("/api/credenciales", function () {
-      return fetch("/api/credenciales", {
+    r = await apiCall("/api/v2/credenciales", function () {
+      return fetch("/api/v2/credenciales", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ accion: "drive_codigo", codigo: codigo })
@@ -6880,8 +6976,8 @@ async function githubGuardar() {
   }
   let r;
   try {
-    r = await apiCall("/api/credenciales", function () {
-      return fetch("/api/credenciales", {
+    r = await apiCall("/api/v2/credenciales", function () {
+      return fetch("/api/v2/credenciales", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ accion: "github", token: token })
@@ -6932,8 +7028,8 @@ async function rescateLanzar() {
   if (!ok) return;
   let r;
   try {
-    r = await apiCall("/api/rescate", function () {
-      return fetch("/api/rescate", {
+    r = await apiCall("/api/v2/rescate", function () {
+      return fetch("/api/v2/rescate", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: "{}"
@@ -6969,8 +7065,8 @@ function pararEnVivo() {
 
 /* ── Mantenimiento ───────────────────────────────────────────────────────── */
 async function mantenimientoEstado() {
-  const r = await apiCall("/api/mantenimiento", function () {
-    return fetch("/api/mantenimiento", { cache: "no-store", headers: authHeaders() });
+  const r = await apiCall("/api/v2/mantenimiento", function () {
+    return fetch("/api/v2/mantenimiento", { cache: "no-store", headers: authHeaders() });
   });
   pintarMantenimiento(r);
   return r;
@@ -7022,8 +7118,8 @@ async function mantenimiento(accion) {
   }
   let r;
   try {
-    r = await apiCall("/api/mantenimiento", function () {
-      return fetch("/api/mantenimiento", {
+    r = await apiCall("/api/v2/mantenimiento", function () {
+      return fetch("/api/v2/mantenimiento", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ accion: accion })
@@ -7066,9 +7162,9 @@ const PALETTE_ACTIONS = [
   { group: "Phone", label: "See the rescue output", hint: "live", run: function () { go("movil"); } },
   { group: "Phone", label: "Authorize Google Drive", hint: "new credential", run: function () { go("movil"); driveAutorizar(); } },
   { group: "Phone", label: "Check the credentials", hint: "Drive + GitHub", run: function () { go("movil"); credencialesVerificar(); } },
-  { group: "Phone", label: "Maintenance: update the daemon", hint: "/api/mantenimiento", run: function () { go("movil"); mantenimiento("actualizar"); } },
-  { group: "Phone", label: "Maintenance: recover the tunnel", hint: "/api/mantenimiento", run: function () { go("movil"); mantenimiento("recuperar"); } },
-  { group: "Phone", label: "Maintenance: verify the environment", hint: "/api/mantenimiento", run: function () { go("movil"); mantenimiento("verificar"); } },
+  { group: "Phone", label: "Maintenance: update the daemon", hint: "/api/v2/mantenimiento", run: function () { go("movil"); mantenimiento("actualizar"); } },
+  { group: "Phone", label: "Maintenance: recover the tunnel", hint: "/api/v2/mantenimiento", run: function () { go("movil"); mantenimiento("recuperar"); } },
+  { group: "Phone", label: "Maintenance: verify the environment", hint: "/api/v2/mantenimiento", run: function () { go("movil"); mantenimiento("verificar"); } },
   { group: "Acciones", label: "Generate prompt for an external agent", hint: "server", run: function () { go("enjambre"); generatePrompt(); } },
   { group: "Acciones", label: "Refresh the view", hint: "Ctrl+R", run: function () { refresh(true); } },
   { group: "Acciones", label: "Evaluate alert rules", hint: "alerts.check", run: function () { alertAction("check"); } },
@@ -7233,6 +7329,7 @@ function bindEvents() {
   btnMovil("#btn-github-verificar", credencialesVerificar);
   btnMovil("#btn-rescate-lanzar", rescateLanzar);
   btnMovil("#btn-rescate-refrescar", function () { loadMovil(); });
+  btnMovil("#btn-historial-refrescar", function () { loadHistorial(); });
   $("#btn-nodes-refresh").addEventListener("click", loadNodos);
   $("#btn-assign").addEventListener("click", function () {
     const node = $("#assign-node").value.trim() || state.node;
@@ -7330,7 +7427,7 @@ function bindEvents() {
   $("#btn-re-analyze").addEventListener("click", async function () {
     const path = $("#re-apk-path").value.trim();
     if (!path) { toast("warn", "Indicate the APK path", ""); return; }
-    const data = await apiCall("/api/tool/apk_inventory", () => fetch("/api/tool/apk_inventory", {
+    const data = await apiCall("/api/v2/tools/apk_inventory", () => fetch("/api/v2/tools/apk_inventory", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ action: "analyze", path: path })
@@ -7338,7 +7435,7 @@ function bindEvents() {
     $("#re-out").innerHTML = "<pre>" + esc(JSON.stringify(data, null, 2).slice(0, 4000)) + "</pre>";
   });
   $("#btn-re-rootstatus").addEventListener("click", async function () {
-    const data = await apiCall("/api/tool/root_stealth", () => fetch("/api/tool/root_stealth", {
+    const data = await apiCall("/api/v2/tools/root_stealth", () => fetch("/api/v2/tools/root_stealth", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ action: "status" })
@@ -7383,17 +7480,17 @@ function bindEvents() {
   $("#inspect-entropy").addEventListener("click", function () { inspectRun("entropy"); });
   $("#inspect-pattern").addEventListener("click", function () { inspectRun("pattern"); });
   $("#npu-vision").addEventListener("click", function () {
-    apiCall("/api/vision_start", () => fetch("/api/vision_start", { method: "POST", headers: authHeaders() }))
+    apiCall("/api/v2/vision_start", () => fetch("/api/v2/vision_start", { method: "POST", headers: authHeaders() }))
       .then(function () { return loadNpu(); })
       .catch(function (e) { toast("error", "Vision", String(e && e.message || e)); });
   });
   $("#npu-continua").addEventListener("click", function () {
-    apiCall("/api/vision_start", () => fetch("/api/vision_start", { method: "POST", headers: authHeaders() }))
+    apiCall("/api/v2/vision_start", () => fetch("/api/v2/vision_start", { method: "POST", headers: authHeaders() }))
       .then(function () { toast("ok", "Continuous vision", "enabled"); return loadNpu(); })
       .catch(function (e) { toast("error", "Vision", String(e && e.message || e)); });
   });
   $("#npu-continua-off").addEventListener("click", function () {
-    apiCall("/api/vision_stop", () => fetch("/api/vision_stop", { method: "POST", headers: authHeaders() }))
+    apiCall("/api/v2/vision_stop", () => fetch("/api/v2/vision_stop", { method: "POST", headers: authHeaders() }))
       .then(function () { toast("ok", "Continuous vision", "stopped"); return loadNpu(); })
       .catch(function (e) { toast("error", "Vision", String(e && e.message || e)); });
   });

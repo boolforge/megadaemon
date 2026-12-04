@@ -68,6 +68,15 @@ pub const API_V2_PREFIX: &str = "/api/v2";
 /// It is the **source of truth**: the UI is validated against this table
 /// (test `las_rutas_de_la_api_v2_existen_en_la_ui`) and the documentation is
 /// generated from it (`routes_doc`).
+/// Is this path one of the v2 routes (so the v2 dispatcher serves it)?
+///
+/// MEASURED (2026-12-04, el jefe): "unifica ambas apis de una vez y usa solo
+/// una".  Con esta pregunta, una ruta canonica que v2 no conoce se sirve por
+/// el manejador de la capacidad de la MISMA ruta: TODO vive bajo `/api/v2/`.
+pub fn es_ruta_v2(path: &str) -> bool {
+    api_v2_routes().iter().any(|(_, p)| *p == path)
+}
+
 pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
     vec![
         ("GET", "/api/v2/dashboard"),
@@ -92,6 +101,8 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/agentic"),
         // Los runs del agente con SUS SALIDAS.
         ("GET", "/api/v2/agent-runs"),
+        // El mapa de TODO lo que el sistema habla (protocolos y APIs).
+        ("GET", "/api/v2/protocols"),
         ("POST", "/api/v2/secretos"),
         // La cola de trabajos del jefe (le pasa un trabajo, lee el
         // resultado).
@@ -212,6 +223,7 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/re", t("routes.get.api.v2.re")),
         ("GET", "/api/v2/agentic", t("routes.get.api.v2.agentic")),
         ("GET", "/api/v2/agent-runs", t("routes.get.api.v2.agent-runs")),
+        ("GET", "/api/v2/protocols", t("routes.get.api.v2.protocols")),
         ("POST", "/api/v2/secretos", t("routes.post.api.v2.secretos")),
         ("POST", "/api/v2/trabajos", t("routes.post.api.v2.trabajos")),
         ("GET", "/api/v2/trabajos", t("routes.get.api.v2.trabajos")),
@@ -6490,6 +6502,9 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             // Los runs del agente con SUS SALIDAS (el jefe las quiere ver
             // despues de recargar la pagina).
             ("GET", "/api/v2/agent-runs") => crate::agent_core::runs_recientes(50),
+            // El mapa de los protocolos: que habla el sistema, como se
+            // habla y que se puede hacer con cada uno.
+            ("GET", "/api/v2/protocols") => crate::api_registry::catalogo(),
         // Los secretos del agente (providers) viven en Google Drive y el
         // daemon los instala en su vault 0600.
         ("POST", "/api/v2/secretos") => secretos_desde_drive(),

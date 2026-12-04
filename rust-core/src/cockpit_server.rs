@@ -1186,9 +1186,10 @@ thread_local! {
 /// Se llama en CADA peticion (no solo en las v1): si no, una peticion
 /// superada podria dejar la cabecera puesta en la siguiente.
 fn fijar_canonica(path: &str) {
-    let c = crate::api_registry::canonica_de(path)
-        .unwrap_or("")
-        .to_string();
+    // MEASURED (2026-12-04): TODA ruta v1 dice cual es su canonica (tambien
+    // las de capacidad, que ahora viven bajo `/api/v2/`): la cabecera es lo
+    // que permite migrar sin romper a nadie.
+    let c = crate::api_registry::canonica_de_todas(path).unwrap_or_default();
     CANONICA_ACTUAL.with(|x| *x.borrow_mut() = c);
 }
 
@@ -1719,6 +1720,13 @@ fn handle_client(mut stream: TcpStream) {
     // MEDIDO (2026-12-03): la cabecera de deprecacion se fija en
     // CADA peticion (una ruta v1 superada dice cual es la canonica).
     fijar_canonica(path);
+    // MEASURED (2026-12-04, el jefe): "la api es un caos, unifica ambas apis
+    // de una vez y usa solo una".  TODO vive bajo `/api/v2/`: si la ruta
+    // canonica no la conoce el dispatcher v2, es una CAPACIDAD y la sirve el
+    // manejador de la MISMA ruta (sin cabecera de deprecacion: el cliente ya
+    // habla la canonica).  La ruta v1 sigue funcionando y dice cual es.
+    let canonica_servida = crate::api_registry::v1_de_canonica(path);
+    let path: &str = canonica_servida.as_deref().unwrap_or(path);
     let ruta_agente = crate::antigravity_endpoint::quitar_prefijo_agente(path);
     let es_agente = ruta_agente.is_some();
     let path: &str = ruta_agente.as_deref().unwrap_or(path);
