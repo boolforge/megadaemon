@@ -1154,7 +1154,10 @@ pub fn tool_search_code(
         .hidden(false)
         .git_ignore(true)
         .max_filesize(Some(max_bytes_archivo))
-        .filter_entry(|entry| {
+        // MEASURED (2026-12-04, CI): `filter_entry` requires a closure that
+        // outlives the function (`'static`): it has to OWN the list, not
+        // borrow it (E0373 in the three builds).
+        .filter_entry(move |entry| {
             let name = entry.file_name().to_str().unwrap_or("");
             !saltar.iter().any(|d| d.as_str() == name)
         })
