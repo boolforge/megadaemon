@@ -91,6 +91,8 @@ Troupe demuestra el patrón exacto que MegaDaemon necesita para su gateway hones
 - `src-tauri/src/host_perimeter/mod.rs` (`main_webview_only`) -> `rust-core/src/tool_policy.rs`.
 - `src-tauri/src/worktree/` (`worktree`) -> `rust-core/src/git_ops.rs`.
 
+**Puerto aplicado (2026-12-04).** El ledger de peticiones en vuelo ya esta trasplantado y testeado dentro de MegaDaemon: `rust-core/src/ledger_peticiones.rs` (modulo nuevo, declarado en `rust-core/src/lib.rs`), commit `c30f7a1`, 15/15 tests en verde en crate aislado. Se conserva del upstream la garantia central: la peticion **con ledger** recibe un `command_id` minado una vez y estable, asi que al caerse el socket se reenvia con el mismo id y el host la ejecuta como mucho una vez; la peticion **sin ledger** que estaba en el cable se devuelve como fallida, porque reenviarla podria ejecutarla dos veces. Adaptacion: los tipos `CallId`/`Config` del upstream se sustituyen por identificadores genericos y por un `&str` de receipt, para que lo use el motor de delegacion con sus propias colas. El crate real `rust-core` lo compila el root: en este nodo (2 CPU, 3 GB sin swap) compilarlo tumba el proceso por OOM.
+
 ## Riesgos
 
 - **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
