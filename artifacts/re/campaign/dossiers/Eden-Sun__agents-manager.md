@@ -41,5 +41,7 @@ Rust (daemon) + React (UI web embebida). Axum (`topics` mencionan axum). `crates
 
 
 **Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/buzon_hooks.rs`, con 12 tests propios, en el commit `55264aae`. Va en un modulo propio y no en `hooks_bridge.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto. Identidad de los eventos de hook: la llave de deduplicacion usa la marca del EMISOR y no la de llegada (si no, cada reenvio seria un evento nuevo), los eventos que se repiten dentro del mismo turno llevan discriminador propio y, sin identidad reconocible, el evento se acepta siempre.
+
+**Puerto aplicado (2026-12-04, 2o puerto):** la pieza vive en `rust-core/src/deriva_schema.rs`, con 16 tests propios, en el commit `6d67aeb2`. Va en un modulo propio y no en `store_manager.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto. Guarda del esquema: la deriva se compara por columnas (no por el texto de creacion, que `ALTER TABLE` reescribe) y la huella del esquema esta clavada en el historico de versiones, asi que cambiar el esquema obliga a subir la version.
 ## Riesgos
 - **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
