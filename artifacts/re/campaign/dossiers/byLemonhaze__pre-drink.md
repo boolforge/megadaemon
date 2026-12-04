@@ -83,7 +83,7 @@ Una app macOS (Rust + Tauri 2 + React + TypeScript + SQLCipher/SQLite FTS5) que 
 - `src-tauri/src/review.rs` (`review`) -> `rust-core/src/agent_mejora.rs`.
 - `src-tauri/src/sharing.rs` (`sharing`) -> `rust-core/src/mcp_server.rs`.
 - `src-tauri/src/privacy.rs` (`privacy`) -> `rust-core/src/mcp_server.rs`.
-- `src-tauri/src/mac_lock.rs` (`mac_lock`) -> `rust-core/src/tool_policy.rs`.
+- `src-tauri/src/mac_lock.rs` (`observe_screen_lock`) -> `rust-core/src/tool_policy.rs`.
 
 ## Riesgos
 

@@ -68,8 +68,8 @@ Un empaquetador Tauri minimo del sitio web de ChatGPT: la app de escritorio es u
 Mecanica del puerto: sin cesion de derechos no se copia el fichero upstream; se **reimplementa** la idea en el modulo destino (200-400 lineas por idea) leyendo el upstream como especificacion y el README como documentacion de la idea.
 **Puerto directo:**
 
-- `src-tauri/tauri.conf.json` (`tauri.conf`) -> `rust-core/src/cockpit_server.rs` (reimplementar: no hay permiso de copiar).
-- `src-tauri/src/lib.rs` (`lib`) -> `rust-core/src/cockpit_server.rs` (reimplementar: no hay permiso de copiar).
+- `src-tauri/tauri.conf.json` (`productName`) -> `rust-core/src/cockpit_server.rs` (reimplementar: no hay permiso de copiar).
+- `src-tauri/src/lib.rs` (`run`) -> `rust-core/src/cockpit_server.rs` (reimplementar: no hay permiso de copiar).
 
 ## Riesgos
 

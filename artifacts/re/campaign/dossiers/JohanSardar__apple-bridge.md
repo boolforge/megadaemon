@@ -77,9 +77,9 @@ Un servidor MCP local que da a Claude Code, Codex, Cursor o cualquier agente acc
 **Puerto directo:**
 
 - `design/spec/permissions.md` (`permissions`) -> `rust-core/src/tool_policy.rs`.
-- `contracts/golden/mcp-surface.json` (`mcp-surface`) -> `rust-core/src/mcp_server.rs`.
-- `design/spec/messages-send-policy-vectors.json` (`policy vectors`) -> `rust-core/src/agent_motor.rs`.
-- `lab/agent/tasks/` (`tasks`) -> `rust-core/src/agent_mejora.rs`.
+- `contracts/golden/mcp-surface.json` (`full_agent_with_one_scope`) -> `rust-core/src/mcp_server.rs`.
+- `design/spec/messages-send-policy-vectors.json` (`gated_tagged_text_is_allowed`) -> `rust-core/src/agent_motor.rs`.
+- `lab/agent/tasks/reminders.yaml` (`reminders`) -> `rust-core/src/agent_mejora.rs`.
 
 ## Riesgos
 

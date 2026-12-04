@@ -1,0 +1,6639 @@
+[
+ {
+  "file": "177911-juling__Juling-Router.md",
+  "repo": "177911-juling/Juling-Router",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src-tauri/src/commands/smart_router_commands.rs",
+    "get_smart_router_config",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src-tauri/build.rs",
+    "main",
+    "rust-core/src/api_registry.rs"
+   ],
+   [
+    "scripts/filter_pulse.py",
+    "normalize_future_timestamps",
+    "rust-core/src/agent_adapters.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "1wxxk__replynoti-for-chatgpt.md",
+  "repo": "1wxxk/replynoti-for-chatgpt",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/settings.rs",
+    "Config / atomic_write / save / load",
+    "rust-core/src/config_efectiva.rs"
+   ],
+   [
+    "src/clicks.rs",
+    "Clicks / probe / Ticket",
+    "rust-core/src/automation_runtime.rs"
+   ],
+   [
+    "src/tray.rs",
+    "indicador de bandeja",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "docs/PRIVACY.md / docs/COMPATIBILITY.md",
+    "contratos de privacidad y de alcance",
+    "rust-core/src/devlog.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "4brewebs__OnYX.md",
+  "repo": "4brewebs/OnYX",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "onyx-core/src/conformance/graph.rs",
+    "registry",
+    "rust-core/src/capability.rs"
+   ],
+   [
+    "onyx-core/src/detrng.rs",
+    "from_seed_and_tick",
+    "rust-core/src/re_engine.rs"
+   ],
+   [
+    "onyx-core/src/conformance/graph.rs",
+    "creation_and_queries",
+    "rust-core/src/diagnostico.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "AAnakinJ__baguette.md",
+  "repo": "AAnakinJ/baguette",
+  "license": "FSL-1.1-ALv2",
+  "ports": [
+   [
+    "crates/baguette-core/src/budget.rs",
+    "Caps / CapCheck / effective_cap",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "crates/baguette-core/src/engine/verify.rs",
+    "ReportItem / ItemStatus / Verdict",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/baguette-core/src/engine/verify.rs",
+    "proven [evidencia exigida]",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "crates/baguette-core/src/engine/grill.rs",
+    "preguntas que cambian el resultado",
+    "rust-core/src/agent_loop.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Ag3nt47__consilium-ai.md",
+  "repo": "Ag3nt47/consilium-ai",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Akagi201__chatgpt-desktop.md",
+  "repo": "Akagi201/chatgpt-desktop",
+  "license": "unknown (sin fichero LICENSE en el arbol)",
+  "ports": [],
+  "ideas": [
+   "1. Todo el valor esta en la CONFIGURACION, no en el codigo",
+   "2. El modelo de \"webview como app\" con Tauri, sin servidor ni backend",
+   "3. El reaprovechamiento explicito de Pake como referencia"
+  ],
+  "docs": [
+   "src-tauri/tauri.conf.json (el nucleo del producto)",
+   "src-tauri/src/main.rs y lib.rs (el arranque minimo)",
+   "src-tauri/capabilities (el modelo de permisos de Tauri 2, aunque en este repo no hay capabilities propias)",
+   "src-tauri/tauri.conf.json (la ventana y su webview)",
+   "El README: \"A simple tauri bundler for ChatGPT website.\"",
+   "La seccion \"Refs\" del README (las dos referencias)",
+   "La ausencia de codigo original: el valor esta en la configuracion y en las referencias"
+  ]
+ },
+ {
+  "file": "AlexisBalayre__claude-code-config.md",
+  "repo": "AlexisBalayre/claude-code-config",
+  "license": "MIT",
+  "ports": [
+   [
+    ".claude/hooks/commands/gate-lock.md",
+    "gate-lock",
+    "crates/gates/"
+   ],
+   [
+    ".claude/project.env",
+    "SOURCE_EXTENSIONS",
+    "rust-core/src/config_efectiva.rs"
+   ],
+   [
+    ".claude/agents/review-validator.md",
+    "review-validator",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "tools/hooks-rs/src/statusline.rs",
+    "statusline",
+    "rust-core/src/cockpit_server.rs"
+   ]
+  ],
+  "ideas": [
+   "1. Las reglas importantes son DETERMINISTAS: un hook no se puede discutir",
+   "2. El perfil del proyecto en UN fichero, con una clave vacia que desactiva la comprobacion",
+   "3. La revision de PR como PIPELINE, con un validador que REFUTE los hallazgos debiles y sin canal de escritura al PR"
+  ],
+  "docs": [
+   ".claude/hooks/commands/ (25 hooks; en especial git-safety.md, trunk-update.md, validate-file-naming.md, protect-generated.md, frozen-paths.md, quality-checks.md, convention-spot-check.md, push-gate.md)",
+   "tools/hooks-rs/src/ (la implementacion en Rust, con mutation testing propio)",
+   ".claude/settings.json (el registro de los hooks)",
+   ".claude/project.env",
+   ".claude/skills/adapt-to-project/SKILL.md",
+   ".claude/spot-checks.tsv (los chequeos como dato, no como codigo)",
+   ".claude/agents/ (los 7 revisores y review-validator.md)",
+   ".claude/skills/pr-ci-review/{SKILL.md,REVIEW.md} y .claude/skills/review-retro/SKILL.md",
+   "plugins/core/agents/ (convention-checker, migration-reviewer, security-reviewer, architecture-explainer)",
+   "El workflow de GitHub Actions que ejecuta el pipeline"
+  ]
+ },
+ {
+  "file": "ArunasishRoychowdhuty__arunex-dretro-mcp.md",
+  "repo": "ArunasishRoychowdhuty/arunex-dretro-mcp",
+  "license": "none (no LICENSE file in the tree)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "AtroxaBot__atroxabot.md",
+  "repo": "AtroxaBot/atroxabot",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "BAKUMAN-0704__codex-swicth.md",
+  "repo": "BAKUMAN-0704/codex-swicth",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/history.rs",
+    "rewrite_first_line / rewrite_head",
+    "rust-core/src/acp_sesion_store.rs"
+   ],
+   [
+    "src/history.rs",
+    "verify / rollback / Manifest",
+    "rust-core/src/backup_plan.rs"
+   ],
+   [
+    "src/switch.rs",
+    "preview / plan_messages / guard_processes / migrate_history",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "src/backup.rs",
+    "BackupInfo::create / restore / prune",
+    "rust-core/src/backup_engine.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "BarryAllen53__barry-harness.md",
+  "repo": "BarryAllen53/barry-harness",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/bh-anthropic/src/cache_plan.rs",
+    "plan_cache",
+    "rust-core/src/compaction_epoch.rs"
+   ],
+   [
+    "crates/bh-auth/src/loopback.rs",
+    "bind",
+    "rust-core/src/ls_auth.rs"
+   ],
+   [
+    "crates/bh-auth/src/fingerprint.rs",
+    "load_or_create",
+    "rust-core/src/api_key.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "BlueTeam-OU__InterWeave.md",
+  "repo": "BlueTeam-OU/InterWeave",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "BrokkAi__mjolnir.md",
+  "repo": "BrokkAi/mjolnir",
+  "license": "GPL-3.0",
+  "ports": [
+   [
+    "mj-checkpoint/src/checkpoint.rs",
+    "NativeCheckpointState",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "scripts/attention-live-score.py",
+    "final_labels",
+    "rust-core/src/snapshot.rs"
+   ],
+   [
+    "mj-build-id/build.rs",
+    "git_revision",
+    "rust-core/src/agent_digest.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "CHOAM-CO__codex-as-api.md",
+  "repo": "CHOAM-CO/codex-as-api",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Caffrey-Li__ankou-app.md",
+  "repo": "Caffrey-Li/ankou-app",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "CeraCharlesCC__chatgpt-exec-mcp.md",
+  "repo": "CeraCharlesCC/chatgpt-exec-mcp",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/output_projection.rs",
+    "project, omitted_marker, truncate_string_bytes",
+    "rust-core/src/android.rs"
+   ],
+   [
+    "src/output_store.rs",
+    "OutputStore, OutputRefInfo, GC_INTERVAL",
+    "rust-core/src/android.rs"
+   ],
+   [
+    "src/session.rs",
+    "Session, SessionLease, TerminalDelivery",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "src/agent_pool.rs",
+    "AgentPoolStore, DEFAULT_TTL_MS",
+    "rust-core/src/task_scheduler.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Chanzhaoyu__chatgpt-web.md",
+  "repo": "Chanzhaoyu/chatgpt-web",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ChesterRa__cccc.md",
+  "repo": "ChesterRa/cccc",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/cccc-contracts/src/message.rs",
+    "MessageMode",
+    "rust-core/src/cola_mensajes.rs"
+   ],
+   [
+    "crates/cccc-daemon/src/server_events_stream.rs",
+    "POLL_INTERVAL",
+    "rust-core/src/eventos.rs"
+   ],
+   [
+    "crates/cccc-core/src/direct_pairing.rs",
+    "invite_checked",
+    "rust-core/src/acp_sesion_store.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ChiJiun__agentdock.md",
+  "repo": "ChiJiun/agentdock",
+  "license": "UNLICENSED (declarado en Cargo.toml)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Conner2003__SpecEditor.md",
+  "repo": "Conner2003/SpecEditor",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "CoolLoong__9router-rs.md",
+  "repo": "CoolLoong/9router-rs",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/provider-capabilities-rs/src/api.rs",
+    "model_capabilities",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "crates/gateway-model-resolver-rs/src/port.rs",
+    "resolve_provider_alias",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src/rtk_compression.rs",
+    "compress",
+    "rust-core/src/contexto.rs"
+   ],
+   [
+    "src/quota_antigravity.rs",
+    "CACHE_TTL",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "ideas": [
+   "1. La migracion JS -> Rust con shim de compatibilidad por modulo",
+   "2. Las capacidades del proveedor como DATO, con un indice por respuesta",
+   "3. La compresion del contenido de tool_result (el RTK Token Saver) como modulo propio"
+  ],
+  "docs": [
+   "crates/provider-capabilities-rs/src/{lib.rs,js.rs,port.rs,api.rs} + provider-capabilities.json",
+   "crates/gateway-model-resolver-rs/src/{lib.rs,js.rs,port.rs,utf16.rs} + provider-aliases.json",
+   "crates/provider-response-rs/src/{lib.rs,js.rs,port.rs} + provider-index.json",
+   "crates/chat-account-rules-rs, key-access-rs, router-health-rs, model-markers-rs, anthropic-token-count-rs, gemini-model-list-rs, sqlite-schema-rs: mismo patron",
+   "crates/provider-capabilities-rs/src/provider-capabilities.json y api.rs",
+   "crates/provider-response-rs/provider-index.json",
+   "crates/gemini-model-list-rs/catalog.json",
+   "src/rtk_compression.rs, src/rtk_filters.rs, src/rtk_git.rs",
+   "src/anthropic_tokens.rs, src/background_tokens.rs, crates/anthropic-token-count-rs/"
+  ]
+ },
+ {
+  "file": "CryAdmin__CryGUARD.md",
+  "repo": "CryAdmin/CryGUARD",
+  "license": "none (no LICENSE file in the tree)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "DKotsyuba__agent-run.md",
+  "repo": "DKotsyuba/agent-run",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/agent-run-adapters/src/worker_scope.rs",
+    "scope_claude_worker_mcp / scope_opencode_worker_mcp / CODEX_SHELL_EXCLUDE",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "crates/agent-run-adapters/src/command_policy.rs",
+    "validate_denied_commands / materialize_refusal_commands / REFUSAL",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/agent-run-adapters/src/redact.rs",
+    "redacción de secretos",
+    "rust-core/src/redact_forma.rs"
+   ],
+   [
+    "family.toml",
+    "contrato de entrega + cargo xtask family verify",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "DailyXplorer__Murmur.md",
+  "repo": "DailyXplorer/Murmur",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/meetings/diarize/config.rs",
+    "WINDOW_SECONDS, SAMPLE_RATE, WINDOW_SAMPLES",
+    "rust-core/src/accelerator_policy.rs"
+   ],
+   [
+    "src-tauri/src/codex_stream/session.rs",
+    "Params, State, End, run",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "src-tauri/tests/mcp_stdio.rs",
+    "WAIT, KillOnDrop, drop",
+    "rust-core/src/mcp_server.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "DavidSiegl__octoflow-ai.md",
+  "repo": "DavidSiegl/octoflow-ai",
+  "license": "MIT **o** Apache-2.0 (doble licencia en la raíz)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "DeliciousBuding__codex-browser-bridge.md",
+  "repo": "DeliciousBuding/codex-browser-bridge",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "DennisRom001__QuotaPulse.md",
+  "repo": "DennisRom001/QuotaPulse",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "DigitalPals__Fusebox.md",
+  "repo": "DigitalPals/Fusebox",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/affinity.rs",
+    "affinity",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/affinity/persistence.rs",
+    "persistence",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/banked_resets/ledger.rs",
+    "ledger",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/stream_limits.rs",
+    "stream_limits",
+    "rust-core/src/llm_gateway.rs"
+   ]
+  ],
+  "ideas": [
+   "1. La afinidad de sesion: la cuenta se elige una vez y NO se cambia mientras dure la conversacion",
+   "2. Los resets ACUMULADOS (banked resets): la cuota sin usar no se pierde, se guarda",
+   "3. Una clave por herramienta, con presupuesto propio, y un registro que explica cada decision de enrutado"
+  ],
+  "docs": [
+   "src/affinity.rs, src/affinity/persistence.rs",
+   "src/stream_limits.rs y src/stream_accounting_tests.rs (la contabilidad y el corte del stream)",
+   "src/provider_sessions.rs, src/accounts.rs",
+   "src/banked_resets/ledger.rs, automation.rs, notices.rs, provider.rs, mod.rs",
+   "src/banked_resets/notice_tests.rs, src/banked_resets/tests.rs",
+   "src/quota.rs, src/quota/readings.rs, src/quota/renewal.rs, src/quota/saved.rs",
+   "src/clients.rs, src/client.rs",
+   "src/usage/store/ (24 ficheros: contabilidad por cliente)",
+   "src/accounts.rs (limites vivos por suscripcion)"
+  ]
+ },
+ {
+  "file": "Dryxio__reagent.md",
+  "repo": "Dryxio/reagent",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/re_agent/agents/loop.py",
+    "run_fix_loop",
+    "rust-core/src/re_engine.rs"
+   ],
+   [
+    "src/re_agent/agents/reverser.py",
+    "ReverserAgent",
+    "rust-core/src/agent_motor.rs"
+   ],
+   [
+    "src/re_agent/backend/exports.py",
+    "AnalysisArtifact",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "DysonFabienSun__dflow-dictation.md",
+  "repo": "DysonFabienSun/dflow-dictation",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/app.rs",
+    "SetConsent",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "src/cleanup.rs",
+    "DEADLINE",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "src/agent.rs",
+    "Edit",
+    "rust-core/src/agent_coding.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Eden-Sun__agents-manager.md",
+  "repo": "Eden-Sun/agents-manager",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Electron-libre__cardinal.md",
+  "repo": "Electron-libre/cardinal",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/cardinal/src/main.rs",
+    "Command",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "crates/cardinal/src/gate.rs",
+    "LEGACY_HOOK",
+    "rust-core/src/hooks_bridge.rs"
+   ],
+   [
+    "crates/cardinal/src/memory.rs",
+    "Loaded",
+    "rust-core/src/contexto.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Exslayder__synapse.md",
+  "repo": "Exslayder/synapse",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "FarisHijazi__cc-proxy.md",
+  "repo": "FarisHijazi/cc-proxy",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/auth.rs",
+    "AuthStorage",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "src/inbound_auth.rs",
+    "require_auth",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "src/key_budget.rs",
+    "rates",
+    "rust-core/src/price_table.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "GabrieleLozupone__kokon.md",
+  "repo": "GabrieleLozupone/kokon",
+  "license": "AGPL-3.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "GuitarWag__herdr-shepherd.md",
+  "repo": "GuitarWag/herdr-shepherd",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "HTMLGuyLLC__NoActually.md",
+  "repo": "HTMLGuyLLC/NoActually",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/sources/src/lib.rs",
+    "SourceTurn",
+    "rust-core/src/telemetria.rs"
+   ],
+   [
+    "app/src-tauri/src/delete_all.rs",
+    "remove_own_folder",
+    "rust-core/src/crypto_scan.rs"
+   ],
+   [
+    "app/src-tauri/src/logging.rs",
+    "strip_quoted",
+    "rust-core/src/secretos.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Hax-0x0F__leyline.md",
+  "repo": "Hax-0x0F/leyline",
+  "license": "GPL-3.0",
+  "ports": [
+   [
+    "core/crates/leyline-core/src/schema.rs",
+    "Schema, SCHEMA_V0, ErrorKind",
+    "rust-core/src/capability.rs"
+   ],
+   [
+    "prototypes/05-kdbx/src/commit.rs",
+    "commit, STEPS, hash",
+    "rust-core/src/util_fs.rs"
+   ],
+   [
+    "prototypes/05-kdbx/src/controls.rs",
+    "OLD, Place, object",
+    "crates/gates"
+   ],
+   [
+    "core/crates/leyline-vault/src/session.rs",
+    "SessionKey",
+    "rust-core/src/cert_vault.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "HolyLightRU__HolyZapret.md",
+  "repo": "HolyLightRU/HolyZapret",
+  "license": "GPL-3.0",
+  "ports": [
+   [
+    "launcher/rayoflight/src/flows/store.rs",
+    "store",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "launcher/rayoflight/src/bgcheck.rs",
+    "hello",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "launcher/rayoflight/src/sim.rs",
+    "sim",
+    "crates/gates/"
+   ],
+   [
+    "launcher/rayoflight/src/flows/confirm.rs",
+    "Verdict",
+    "rust-core/src/agent_motor.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El motor que SE AUTOTUNEA: si el sitio no responde dos veces, prueba otra tecnica y la recuerda",
+   "2. La memoria de lo que funciona se PROPAGA a los vecinos",
+   "3. Un simulador y un banco de pruebas del motor, con el motor como codigo testeable"
+  ],
+  "docs": [
+   "launcher/rayoflight/src/flows/store.rs (la memoria por sitio)",
+   "launcher/rayoflight/src/bgcheck.rs y qwatch.rs (la comprobacion en segundo plano)",
+   "launcher/rayoflight/src/flows/trace.rs y confirm.rs (la observacion de lo que hace el sitio)",
+   "El README, seccion \"Самоподстройка\"",
+   "launcher/rayoflight/src/flows/store.rs (la memoria y la priorizacion)",
+   "launcher/rayoflight/src/flows/names.rs (la estrategia de nombres alternos por sitio y vecino)",
+   "launcher/rayoflight/src/vtries.rs (los intentos y su contabilidad)",
+   "launcher/rayoflight/src/sim.rs (el simulador)",
+   "launcher/rayoflight/src/vtest.rs y vtries.rs (el banco de pruebas y la contabilidad de intentos)",
+   "launcher/rayoflight/src/problem.rs y guard.rs (la deteccion de problemas y el guard del motor)"
+  ]
+ },
+ {
+  "file": "IXYTYXI__VPet_ChatGPT.md",
+  "repo": "IXYTYXI/VPet_ChatGPT",
+  "license": "ninguna (sin fichero LICENSE)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "IndexFlowing__AgentBridge.md",
+  "repo": "IndexFlowing/AgentBridge",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/adapters/api.rs",
+    "ApiState",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "src/adapters/api/executors.rs",
+    "available_executors",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "src/main.rs",
+    "main",
+    "rust-core/src/protocol_acp.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Iris86901__better-dot-net.md",
+  "repo": "Iris86901/better-dot-net",
+  "license": "ninguna (sin fichero LICENSE en el arbol)",
+  "ports": [
+   [
+    "src/policy.rs",
+    "resolve, is_public_host_or_ip, is_metadata_ip, BLOCKED_V4",
+    "rust-core/src/util_fs.rs"
+   ],
+   [
+    "src/collaboration.rs",
+    "ProjectStore, MAX_BLOB, MAX_TASKS",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "src/auth.rs",
+    "AuthThrottle, COOKIE_TTL_SECS",
+    "rust-core/src/api_key.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Ivan091__headwork.md",
+  "repo": "Ivan091/headwork",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Jacksunwei__agy-companion.md",
+  "repo": "Jacksunwei/agy-companion",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/companion-core/src/config.rs",
+    "ApiKeyPatch, ProxyConfigPatch, ConfigPatch",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "crates/companion-core/src/update_policy.rs",
+    "SystemClock, FakeClock, UpdateScheduler",
+    "rust-core/src/self_update.rs"
+   ],
+   [
+    "crates/companion-core/src/redaction.rs",
+    "RedactedConfig, mask_api_key, api_key_hint",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "crates/companion-proxy/src/routes/tee.rs",
+    "DEFAULT_MAX_JSON_TEE_BYTES, UsageOrigin, provider",
+    "rust-core/src/llm_gateway.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "JairoTorregrosa__askcodex.md",
+  "repo": "JairoTorregrosa/askcodex",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Jeremiznoo__PopUpAI.md",
+  "repo": "Jeremiznoo/PopUpAI",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "JiachengWu591__anchor.md",
+  "repo": "JiachengWu591/anchor",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/agent/src/exitguard.rs",
+    "NET_SETTLE",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "crates/agent/src/disconnects.rs",
+    "burst",
+    "rust-core/src/bloqueo_tramos.rs"
+   ],
+   [
+    "crates/agent/src/health.rs",
+    "CHAIN_EVERY",
+    "rust-core/src/telemetria.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Joey-Kot__Codex-Pass.md",
+  "repo": "Joey-Kot/Codex-Pass",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/proxy/audit.rs",
+    "Audit::begin / capture / terminal_outcome",
+    "rust-core/src/telemetria.rs"
+   ],
+   [
+    "src/report/price.rs",
+    "PriceFile / Prices::resolve / CostEstimate",
+    "rust-core/src/price_table.rs"
+   ],
+   [
+    "src/protocol/sse.rs",
+    "capa SSE",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src/report/web/",
+    "dashboard web de uso",
+    "rust-core/src/webui.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "JohanSardar__apple-bridge.md",
+  "repo": "JohanSardar/apple-bridge",
+  "license": "MIT",
+  "ports": [
+   [
+    "design/spec/permissions.md",
+    "permissions",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "contracts/golden/mcp-surface.json",
+    "full_agent_with_one_scope",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "design/spec/messages-send-policy-vectors.json",
+    "gated_tagged_text_is_allowed",
+    "rust-core/src/agent_motor.rs"
+   ],
+   [
+    "lab/agent/tasks/reminders.yaml",
+    "reminders",
+    "rust-core/src/agent_mejora.rs"
+   ]
+  ],
+  "ideas": [
+   "1. Verificar la ACCION contra la base de datos del sistema, no contra el retorno de la API",
+   "2. La superficie MCP como un PRESUPUESTO: 17 herramientas, 100+ operaciones, y la respuesta sized",
+   "3. La admision con NIVELES y un panel nativo que no roba el foco"
+  ],
+  "docs": [
+   "El modulo de Messages en Rust (lectura de la base de datos de Mensajes tras el envio)",
+   "design/spec/messages.md y design/spec/messages-send-policy-vectors.json (los vectores de politica)",
+   "contracts/golden/messages.json (la forma esperada, fijada como contrato)",
+   "La definicion de las 17 tools y sus esquemas (contratos en contracts/golden/mcp-surface.json y mcp-json.json)",
+   "El recorte de respuestas y la paginacion (modulos de consulta en Rust)",
+   "La distincion de permiso ausente: design/spec/permissions.md y el modulo de permisos",
+   "El panel de aprobacion nativo (Swift) y el modulo Rust que lo expone",
+   "design/spec/permissions.md",
+   "contracts/golden/delegation.json e iphone-pairing.json (los contratos de admision)"
+  ]
+ },
+ {
+  "file": "JoseLuizjl__AgentRunner.md",
+  "repo": "JoseLuizjl/AgentRunner",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/store/src/tasks.rs",
+    "TaskPatch, TaskHistoryEntry, TaskFilter",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "apps/cli/src/commands/task.rs",
+    "parse_fields, readiness_label, render_view",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "apps/cli/src/commands/plan.rs",
+    "bootstrap, MAX_PROMPT_CHARS",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "apps/cli/src/error.rs",
+    "ErrorKind, CliError",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Juaigles__Xplainer.md",
+  "repo": "Juaigles/Xplainer",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "KaisAbiyyi__mind-place.md",
+  "repo": "KaisAbiyyi/mind-place",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "KarpelesLab__atelier.md",
+  "repo": "KarpelesLab/atelier",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/agent/prompt.rs",
+    "system_message / turn_block / gather_turn_context / next_request",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "src/acp/relay.rs",
+    "Relay / Child / route / answer",
+    "rust-core/src/acp_sesion_store.rs"
+   ],
+   [
+    "src/agent/subagent/worktree.rs",
+    "worktree por subagente",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "docs/configuration.md",
+    "ficheros de instruccion jerarquicos con imports @path",
+    "rust-core/src/skills.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Kukutx__Viper.md",
+  "repo": "Kukutx/Viper",
+  "license": "unknown (sin LICENSE en la raiz; devmate/ MIT, tradepilot212/ MIT, xuanshu/ AGPL-3.0)",
+  "ports": [],
+  "ideas": [
+   "1. Un gate UNICO de validacion que agrega N checks por proyecto",
+   "2. Traer un repositorio CON su historial git, dentro del monorepo, sin perder el blame",
+   "3. La recuperacion de conexion como modulo explicito del runtime"
+  ],
+  "docs": [
+   ".github/workflows/viper.yml (el gate agregado, con el job changes y el gate)",
+   ".github/workflows/devmate.yml, tradepilot212.yml, xuanshu.yml (los checks por proyecto)",
+   "El README explica como mover un workflow a la raiz y convertir su trigger de pull_request en workflow_call, con defaults.run.working-directory por carpeta",
+   "La seccion \"Adding a project\" del README (el procedimiento con filter-repo, merge, git mv del workflow y el ajuste de paths)",
+   ".github/workflows/viper.yml (el trabajo que consume el resultado)",
+   "devmate/runtime/connection.mjs, connection-recovery.mjs, connection-verify.mjs, connection-choices.mjs",
+   "devmate/runtime/coordination.mjs, engine-state.mjs",
+   "devmate/runtime/engines/browser-control-{core,runtime,snapshot,actions,schemas}.mjs y engine-io.mjs"
+  ]
+ },
+ {
+  "file": "Kwinzz__Neuron.md",
+  "repo": "Kwinzz/Neuron",
+  "license": "unknown (sin fichero LICENSE en el arbol)",
+  "ports": [],
+  "ideas": [
+   "1. Un parser por agente, probado contra TRANSCRIPCIONES REALES en JSONL",
+   "2. La memoria compartida entre agentes, importable desde donde el usuario ya la tiene",
+   "3. El emparejamiento por codigo de 6 digitos entre maquinas, con un grafo de subagentes y miniterminales vivos"
+  ],
+  "docs": [
+   "src-tauri/src/agents/{claude,codex,antigravity}/parser.rs",
+   "src-tauri/src/agents/{claude,codex,antigravity}/fixtures/*.jsonl (16 fixtures con nombres autoexplicativos)",
+   "src-tauri/src/agents/{codex,copilot...}/limits.rs y antigravity/quota.rs (los parsers de estado, tambien con fixture)",
+   "La seccion \"Projects & shared memory\" del README (las rutas exactas)",
+   "src-tauri/migrations/0005_thread_context.sql (el contexto por hilo) y 0025 (el contexto por agente, en Gathr)",
+   "El servidor MCP integrado que sirve la memoria",
+   "src-tauri/migrations/0009_remote_devices.sql, 0011_remote_workspace.sql, 0012_device_kind.sql, 0016_subagent_graph.sql",
+   "mobile/screens/DevicesScreen.tsx (el emparejamiento desde el movil)",
+   "La seccion \"Multi-agent chats\" del README (los Live threads)"
+  ]
+ },
+ {
+  "file": "LOUST-PRO__LLMmempipe.md",
+  "repo": "LOUST-PRO/LLMmempipe",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/pipeline/scrubber.rs",
+    "scrub",
+    "rust-core/src/crypto_scan.rs"
+   ],
+   [
+    "src/pipeline/dedup.rs",
+    "jaccard",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/pipeline/signals.rs",
+    "score",
+    "rust-core/src/profile_analysis.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "LamantinAI__albert.md",
+  "repo": "LamantinAI/albert",
+  "license": "BSL-1.1",
+  "ports": [
+   [
+    "albert-core/src/cogitator/child/launch/budget.rs",
+    "budget [presupuesto en el lanzamiento]",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "albert-core/src/cogitator/compaction/engine.rs",
+    "compact_with_options / compact_before",
+    "rust-core/src/compaction_epoch.rs"
+   ],
+   [
+    "albert-core/migrations/0005_message_delivery_evidence.sql",
+    "evidencia de entrega como tabla",
+    "rust-core/src/messaging.rs"
+   ],
+   [
+    "albert-core/src/acl/mod.rs + albert-core/src/accounts/grants.rs",
+    "ACL y grants por cuenta",
+    "rust-core/src/capacidades.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "MR-TABATA__SyncLane.md",
+  "repo": "MR-TABATA/SyncLane",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "MantakaMahir__hanasu.md",
+  "repo": "MantakaMahir/hanasu",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/delivery.rs",
+    "delivery",
+    "rust-core/src/agent_voice.rs"
+   ],
+   [
+    "src/unix/delivery_linux.rs",
+    "connect",
+    "rust-core/src/agent_voice.rs"
+   ],
+   [
+    "src/codex.rs",
+    "codex",
+    "rust-core/src/antigravity_endpoint.rs"
+   ]
+  ],
+  "ideas": [
+   "1. La entrega del texto como modulo POR PLATAFORMA, separado de la transcripcion",
+   "2. La honestidad sobre la integracion no oficial, escrita en el README, no escondida",
+   "3. El informe de licencias de terceros GENERADO en el build, desde un dato"
+  ],
+  "docs": [
+   "src/delivery.rs, src/unix/delivery.rs, src/unix/delivery_linux.rs",
+   "src/app/unix.rs y src/app/windows.rs (las diferencias del ciclo de vida de la app)",
+   "src/status.rs y src/unix/status.rs (el estado del atajo y de los permisos, tambien partido)",
+   "La seccion de apertura del README (las dos frases citadas)",
+   "src/codex.rs (la integracion aislada en su propio modulo, para que el resto no dependa de ella)",
+   "NOTICE.md y THIRD-PARTY-LICENSES.txt",
+   "scripts/licenses.toml, scripts/licenses.hbs, THIRD-PARTY-LICENSES.txt",
+   "build.rs (el hook del build)"
+  ]
+ },
+ {
+  "file": "MarsLuay__chatgpt-queue-optimizer.md",
+  "repo": "MarsLuay/chatgpt-queue-optimizer",
+  "license": "MIT",
+  "ports": [
+   [
+    "rust/queue_schema.rs",
+    "ABI, DurableField, DURABLE_FIELDS",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "rust/background_controller.rs",
+    "confirmacion de respuesta y politica de checkpoint",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "rust/background_schedule.rs",
+    "cpo_background_schedule_guard",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "rust/optimizer_core.rs",
+    "MIN_RECENT, DEFAULT_WINDOW, DEFAULT_BATCH",
+    "rust-core/src/llm_gateway.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "MelonSmasher__noli.md",
+  "repo": "MelonSmasher/noli",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/noli-client/src/transport/mesh.rs",
+    "MeshTunnel",
+    "rust-core/src/mesh.rs"
+   ],
+   [
+    "app/scripts/appimage-media-probe.c",
+    "title_changed",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "app/scripts/approval-dock-scenario.ts",
+    "readApproval",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Meridiona__meridian.md",
+  "repo": "Meridiona/meridian",
+  "license": "PolyForm-Strict-1.0.0 (source-available)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Mmore35__hotpl8.md",
+  "repo": "Mmore35/hotpl8",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "MockingbirdQuay__chatgpt-6-pro-client.md",
+  "repo": "MockingbirdQuay/chatgpt-6-pro-client",
+  "license": "**sin cesión verificable** (`license.md` afirma MIT pero no existe el `LICENSE` que enlaza)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "MomentumGuardian__chat-gpt-premium.md",
+  "repo": "MomentumGuardian/chat-gpt-premium",
+  "license": "unknown (sin LICENSE en el arbol)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Moodsterapp__orbit.md",
+  "repo": "Moodsterapp/orbit",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/permits.rs",
+    "asks",
+    "rust-core/src/clase_consecuencia.rs"
+   ],
+   [
+    "evals/runner.js",
+    "DENY",
+    "rust-core/src/diagnostico.rs"
+   ],
+   [
+    "src-tauri/src/fit.rs",
+    "estimate",
+    "rust-core/src/model_options.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "MorseWayne__aisub2api.md",
+  "repo": "MorseWayne/aisub2api",
+  "license": "ninguna (sin fichero LICENSE)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "NetForgeDev__AiPatch.md",
+  "repo": "NetForgeDev/AiPatch",
+  "license": "GPL-3.0",
+  "ports": [
+   [
+    "src/core/applier.rs",
+    "PlannedAction",
+    "rust-core/src/agent_coding.rs"
+   ],
+   [
+    "src/core/parser.rs",
+    "parse_patch",
+    "rust-core/src/snapshot.rs"
+   ],
+   [
+    "src/core/backup.rs",
+    "BackupManifest",
+    "rust-core/src/script_sandbox.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "NiceLikeTryce__Codex-Lite.md",
+  "repo": "NiceLikeTryce/Codex-Lite",
+  "license": "unknown (no hay fichero LICENSE en el repositorio; la API devuelve null)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "NousResearch__hermes-agent.md",
+  "repo": "NousResearch/hermes-agent",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "OldSlash__voicebro-discord.md",
+  "repo": "OldSlash/voicebro-discord",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/voicebro-core/src/wake/catalog.rs",
+    "ModelEntry",
+    "rust-core/src/agent_voice.rs"
+   ],
+   [
+    "apps/desktop/src/log_ring.rs",
+    "CAPACITY",
+    "rust-core/src/logs.rs"
+   ],
+   [
+    "apps/desktop/src/system.rs",
+    "SystemFacts",
+    "rust-core/src/diagnostico.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Pancakecreates__AI-Proxy.md",
+  "repo": "Pancakecreates/AI-Proxy",
+  "license": "BSL-1.1",
+  "ports": [
+   [
+    "src/config.ts",
+    "VALID_MODES",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src/acp-client.ts",
+    "TOOL_IDLE_FLOOR_MS",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "src/activity.ts",
+    "TOOL_OUTPUT_MAX_CHARS",
+    "rust-core/src/contexto.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Peter5235252__relay.md",
+  "repo": "Peter5235252/relay",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/relay-engine/src/agent.rs",
+    "prepare_request_compacting, compaction_limits",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "crates/relay-cli/src/approvals.rs",
+    "Scope, SessionAllowances, parse_answer",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/relay-cli/src/settings_state.rs",
+    "SettingsState, Change, Overrides",
+    "rust-core/src/power_policy.rs"
+   ],
+   [
+    "crates/relay-ui/src/image_cache.rs",
+    "BoundedCache, IMAGE_CACHE_BYTES",
+    "rust-core/src/util_text.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "PhosphorosAletheia__Threadlamp.md",
+  "repo": "PhosphorosAletheia/Threadlamp",
+  "license": "MPL-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Qyrhal__Eunomia.md",
+  "repo": "Qyrhal/Eunomia",
+  "license": "MIT",
+  "ports": [
+   [
+    "backend/src/gate.rs",
+    "classify",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "backend/src/authz.rs",
+    "require_scope",
+    "rust-core/src/protocol_acp/permisos.rs"
+   ],
+   [
+    "backend/src/capsules.rs",
+    "redact",
+    "rust-core/src/redact_forma.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Richards-LLC__cassy.md",
+  "repo": "Richards-LLC/cassy",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "cas-cli/gate_audit_refusals.rs",
+    "reads_authority",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "cas-cli/src/gates/declarations.rs",
+    "GateDeclaration",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "cas-cli/src/gates/mod.rs",
+    "ApprovalPolicy",
+    "rust-core/src/providers.rs"
+   ],
+   [
+    "cas-cli/src/gates/facts.rs",
+    "record_refusal",
+    "rust-core/src/historial_rechazos.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Rigel-Prometheus__auto-resume-for-codex.md",
+  "repo": "Rigel-Prometheus/auto-resume-for-codex",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/gate.rs",
+    "Window / RateLimits::from_value",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/scheduler.rs",
+    "Scheduler::tick / STALE_QUEUEING_SECS / RESET_MARGIN_MIN",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "src/store.rs",
+    "Store de runs y horarios",
+    "rust-core/src/state_dir.rs"
+   ],
+   [
+    "src/platform/uia.rs",
+    "adjuntar la pila a la ventana",
+    "rust-core/src/automation_runtime.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "RokhenDEV__auklab.md",
+  "repo": "RokhenDEV/auklab",
+  "license": "MIT",
+  "ports": [
+   [
+    "index.html",
+    "render",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "index.html",
+    "cats",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "index.html",
+    "DATA",
+    "rust-core/src/catalogo_vivo.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Rubilax84__codeglance.md",
+  "repo": "Rubilax84/codeglance",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "SeanShaffer88__PromptForgeLocal.md",
+  "repo": "SeanShaffer88/PromptForgeLocal",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/core/src/command.rs",
+    "Ops",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/core/src/command.rs",
+    "CopyPayload",
+    "rust-core/src/crypto_scan.rs"
+   ],
+   [
+    "crates/core/src/indexer.rs",
+    "scan_dedupes_and_marks_stale",
+    "rust-core/src/skills.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ShageeshanT__plumo.md",
+  "repo": "ShageeshanT/plumo",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Sinity__polylogue.md",
+  "repo": "Sinity/polylogue",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "SirJul1337__Lanely.md",
+  "repo": "SirJul1337/Lanely",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/runner/src/policy.rs",
+    "policy",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/protocol/src/sign.rs",
+    "sign",
+    "rust-core/src/service_identity.rs"
+   ],
+   [
+    "crates/runner/src/deploy.rs",
+    "deploy",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "crates/hub/src/auth.rs",
+    "auth",
+    "rust-core/src/coordination.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El runner CONECTA HACIA FUERA: el hub nunca abre un puerto hacia las maquinas del usuario",
+   "2. El codigo de emparejamiento: un solo uso, con caducidad, y con penalizacion por intentos",
+   "3. La cola que espera a la maquina: una tarea dirigida a un PC apagado ESPERA, no falla"
+  ],
+  "docs": [
+   "crates/runner/src/{policy.rs,limits.rs,trust.rs} (las reglas por maquina)",
+   "crates/runner/src/adapters.rs (los adaptadores de agente, que se ejecutan localmente)",
+   "crates/protocol/src/{sign.rs,seal.rs} (el protocolo firmado)",
+   "La seccion \"Add more machines\" del README (el comando join con el codigo)",
+   "La seccion \"Start on one PC\" y \"Add more machines\" del README (las tres reglas)",
+   "crates/hub/src/auth.rs (la validacion del codigo y el bloqueo por intentos)",
+   "crates/hub/src/totp.rs (el segundo factor) y passkey.rs",
+   "crates/runner/src/deploy.rs (el despliegue de la tarea con su worktree) y git.rs",
+   "crates/hub/src/store.rs y db.rs (la cola y su estado)",
+   "La seccion \"Add more machines\" del README (el estado Queued)"
+  ]
+ },
+ {
+  "file": "Soflutionltd__McpHub.md",
+  "repo": "Soflutionltd/McpHub",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "SourceShift__rahyab.md",
+  "repo": "SourceShift/rahyab",
+  "license": "MIT/Apache-2.0 (dual)",
+  "ports": [
+   [
+    "crates/extract-ts/src/routes.rs",
+    "RouteFact, read_route",
+    "rust-core/src/apk_inventory.rs"
+   ],
+   [
+    "crates/cli/src/gaps.rs",
+    "run, GAPS_FOUND",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/plugin-api/tests/state_vector_round_trip.rs",
+    "state_vector_round_trip, traits_are_dyn_compatible, assert_object_safe",
+    "crates/gates"
+   ],
+   [
+    "crates/core/src/config.rs",
+    "DEFAULT_TIMEOUT_MS, DEFAULT_MAX_PAYLOAD_BYTES",
+    "rust-core/src/capability.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Suryansh-Dey__llms-client.md",
+  "repo": "Suryansh-Dey/llms-client",
+  "license": "unknown (no hay fichero LICENSE en el repositorio; la API devuelve null)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Terrydaktal__g.md",
+  "repo": "Terrydaktal/g",
+  "license": "ninguna (sin fichero LICENSE)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Tinkerzyx__Codex-Switch.md",
+  "repo": "Tinkerzyx/Codex-Switch",
+  "license": "MIT",
+  "ports": [
+   [
+    "codex-switch-app/src-tauri/src/core/auth_files.rs",
+    "validate / signature / check_store",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "codex-switch-app/src-tauri/src/platform/web_session.rs",
+    "IsolatedWebSession / isolated_session",
+    "rust-core/src/antigravity_clone.rs"
+   ],
+   [
+    "codex-switch-app/src-tauri/src/login-transition.js",
+    "esperar a que los ficheros se estabilicen",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "docs/MACOS-1.7.8-VERIFICATION.md",
+    "verificación de aceptacion por versión",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Tz-dev0__orberus.md",
+  "repo": "Tz-dev0/orberus",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Victor-Tau__cpr-jzjc.md",
+  "repo": "Victor-Tau/cpr-jzjc",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "WUXM5__AuthBaton.md",
+  "repo": "WUXM5/AuthBaton",
+  "license": "MIT",
+  "ports": [
+   [
+    "macos/Sources/AuthManager/CodexQueue.swift",
+    "AccountDirectory.relayOrder",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "macos/Sources/AuthManager/CodexQueue.swift",
+    "AccountDirectory.switchBack",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "macos/Sources/AuthManager/CodexQueue.swift",
+    "RelayWingKind",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "integrations/claude-code/authmanager/hooks/hooks.json",
+    "hooks de Claude Code",
+    "rust-core/src/hooks_bridge.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Waizor1__ai-exit-guard.md",
+  "repo": "Waizor1/ai-exit-guard",
+  "license": "unknown (sin fichero de licencia declarado en la API)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "WiggidyW__diverge-cc-unofficial.md",
+  "repo": "WiggidyW/diverge-cc-unofficial",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/install/store.rs",
+    "ensure, state, touch, SCHEMA_LOCK",
+    "rust-core/src/self_update.rs"
+   ],
+   [
+    "src/claim.rs",
+    "Claim, Busy, PHASE, SETTLED",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "src/spawn/enqueue.rs",
+    "enqueue",
+    "rust-core/src/job_queue.rs"
+   ],
+   [
+    "src/response/message/usage.rs",
+    "Usage, CacheCreation, DeltaUsage",
+    "rust-core/src/delegate.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "WiggidyW__diverge-grok-bot-unofficial.md",
+  "repo": "WiggidyW/diverge-grok-bot-unofficial",
+  "license": "MIT",
+  "ports": [
+   [
+    "grok-bot-unofficial-agent/src/approvals.rs",
+    "Approvals / Approval",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "grok-bot-unofficial-agent/src/convert.rs",
+    "emision de chunks con peticion de vuelta",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "grok-bot-unofficial-tool/src/mcp.rs",
+    "Server / ServerHandler / call_tool",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "grok-bot-unofficial-agent/src/setup.rs",
+    "estado diferido hasta que el Bot este listo",
+    "rust-core/src/agent_motor.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "WindustH__atp.md",
+  "repo": "WindustH/atp",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "WindustH__wish-core.md",
+  "repo": "WindustH/wish-core",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "WispAgents__wisp.md",
+  "repo": "WispAgents/wisp",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "XRSec__Aura.md",
+  "repo": "XRSec/Aura",
+  "license": "ninguna (sin fichero LICENSE)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "Z-Only__ai-signal.md",
+  "repo": "Z-Only/ai-signal",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/news-core/src/lib.rs",
+    "lib",
+    "crates/gates/"
+   ],
+   [
+    "scripts/check_coverage.py",
+    "check_coverage",
+    "crates/gates/"
+   ],
+   [
+    "crates/news-server/src/lib.rs",
+    "LEASE_MS",
+    "rust-core/src/cockpit_server.rs"
+   ],
+   [
+    "crates/news-core/tests/wasm-smoke.mjs",
+    "normalize",
+    "crates/gates/"
+   ]
+  ],
+  "ideas": [
+   "1. UN nucleo, DOS runtimes: el mismo Rust nativo y en WebAssembly",
+   "2. El gate de cobertura FAIL-CLOSED, con el 95% global y el 95% del codigo cambiado",
+   "3. Filtrar ANTES de paginar, con la distincion entre el total filtrado y las estadisticas globales"
+  ],
+  "docs": [
+   "crates/news-core/src/ingestion.rs y lib.rs (el nucleo puro)",
+   "La cadena de build: cargo build --target wasm32-unknown-unknown --features wasm, wasm-bindgen, y node crates/news-core/tests/wasm-smoke.mjs sites/generated",
+   "crates/news-core/README.md y sites/src/{adapter.ts,runtime.ts}",
+   "La regla: \"Generated WASM/bindings are built and smoke-tested, rather than treated as authored source.\"",
+   "scripts/check_coverage.py (el gate) y scripts/test_check_coverage.py (su test)",
+   "La seccion \"Checks\" del README (los comandos y los umbrales)",
+   "La exclusion explicita del codigo generado (WASM y bindings) y el smoke test en su lugar",
+   "crates/news-server/src/lib.rs (los filtros, la paginacion y la validacion de entrada)",
+   "frontend/src/core/filters.ts y composables/useTimeline.ts (la distincion en el front)",
+   "La seccion \"Local development\" del README (las reglas de los parametros)"
+  ]
+ },
+ {
+  "file": "Zc-scarecrow__plugcheck.md",
+  "repo": "Zc-scarecrow/plugcheck",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "acheong08__ChatGPT.md",
+  "repo": "acheong08/ChatGPT",
+  "license": "GPL-2.0",
+  "ports": [
+   [
+    "src/revChatGPT/V1.py",
+    "Chatbot",
+    "rust-core/src/providers.rs"
+   ],
+   [
+    "src/revChatGPT/utils.py",
+    "create_session",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src/revChatGPT/typings.py",
+    "ChatbotError",
+    "rust-core/src/providers.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ad-si__cai.md",
+  "repo": "ad-si/cai",
+  "license": "ISC",
+  "ports": [
+   [
+    "src/cli_backend.rs",
+    "complete_via_codex",
+    "rust-core/src/agent_adapters.rs"
+   ],
+   [
+    "src/main.rs",
+    "RENAME_LOCK",
+    "rust-core/src/state_dir.rs"
+   ],
+   [
+    "build.rs",
+    "GOOGLE_MODEL_MAPPING_SRC",
+    "rust-core/src/model_catalog.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "agent-of-empires__agent-of-empires.md",
+  "repo": "agent-of-empires/agent-of-empires",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "agentmemoir__clio.md",
+  "repo": "agentmemoir/clio",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/clio-admission/src/decision.rs",
+    "Candidate",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "crates/clio-store/src/sqlite_memory.rs",
+    "map_item_columns",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "crates/clio/src/agent_harness.rs",
+    "remove_argv",
+    "rust-core/src/skills.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "aintDatCap__novagpt.md",
+  "repo": "aintDatCap/novagpt",
+  "license": "MIT",
+  "ports": [
+   [
+    ".agents/skills/rust-api-design/references/api-guidelines-checklist.md",
+    "api-guidelines-checklist",
+    "crates/gates/"
+   ],
+   [
+    ".agents/skills/rust-style-clippy/references/clippy-lint-policy.md",
+    "clippy-lint-policy",
+    "crates/gates/"
+   ],
+   [
+    ".agents/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md",
+    "Validation rules",
+    "rust-core/src/re_engine.rs"
+   ],
+   [
+    "script/dev.py",
+    "Runner",
+    "rust-core/src/supervisor.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El aviso de que el shell NO esta en sandbox, en el README, antes que en la letra pequena",
+   "2. La biblioteca de skills de ingenieria Rust como activo del repo, con referencias por tema",
+   "3. La auditoria de seguridad como SKILL, con un documento por superficie de ataque"
+  ],
+  "docs": [
+   "La seccion de Seguridad del README (las cuatro frases)",
+   "El modulo que aplica el workspace aprobado (los cambios solo en workspaces explicitamente aprobados)",
+   "docs/VM_AND_SUBAGENTS.md (la alternativa: VMs desechables aprobadas)",
+   ".agents/skills/rust-api-design/references/{api-guidelines-checklist,future-proofing,naming-and-conversions}.md",
+   ".agents/skills/rust-concurrency/references/{concurrency-testing-and-diagnostics,concurrency-tool-selection,production-async-services}.md",
+   ".agents/skills/rust-style-clippy/references/{api-guidelines-to-clippy,clippy-lint-policy,production-rust-idioms}.md",
+   ".agents/skills/rust-dependencies/references/{cargo-deny-cookbook,version-requirements}.md",
+   ".agents/skills/rust-web-security/references/{auth-tokens-and-sessions,browser-transport-and-input,crypto-dependency-boundaries,secrets-audit-and-testing,threat-model-and-authorization}.md",
+   ".agents/skills/rust-module-layout/references/{coming-from-java-python,facade-design,large-crate-layout,modernizing-mod-rs,module-resolution,naming,refactoring-flat-lib-rs,visibility-and-privacy}.md",
+   ".agents/skills/security-audit/ (los 13 documentos + SKILL.md)",
+   ".agents/skills/security-audit/ATTACK-CLASSES.md y VALIDATION-AND-REPORTING.md (el cierre: como se valida y como se reporta)",
+   ".agents/skills/security-audit/SUPPLY-CHAIN-AND-RELEASE.md (la superficie que mas se olvida)"
+  ]
+ },
+ {
+  "file": "alexandru__crumbs.md",
+  "repo": "alexandru/crumbs",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    ".agents/skills/rust-skills/rules/anti-unwrap-abuse.md",
+    "regla anti-unwrap",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    ".agents/skills/rust-skills/rules/api-typestate.md",
+    "regla api-typestate",
+    "rust-core/src/capability.rs"
+   ],
+   [
+    ".agents/skills/rust-skills/checks/gen.py + check.sh",
+    "generador y ejecutor de checks",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    ".agents/skills/rust-skills/checks/src/lib.rs",
+    "harness crate de compilacion de ejemplos",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "alexsergivan__kwant.md",
+  "repo": "alexsergivan/kwant",
+  "license": "AGPL-3.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "alphaonedev__ai-memory-mcp.md",
+  "repo": "alphaonedev/ai-memory-mcp",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/handlers/accept_provenance.rs",
+    "resolve_from_headers",
+    "rust-core/src/procedencia_acceso.rs"
+   ],
+   [
+    "src/cli/model_attest.rs",
+    "enroll_signable_bytes",
+    "rust-core/src/signing_vault.rs"
+   ],
+   [
+    "src/handlers/memories.rs",
+    "get_memory",
+    "rust-core/src/store_manager.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "amxv__slingring.md",
+  "repo": "amxv/slingring",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "amxv__zodex.md",
+  "repo": "amxv/zodex",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/invocation.rs",
+    "InvocationContext",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "src/apply_patch.rs",
+    "apply_patch",
+    "rust-core/src/agent_coding.rs"
+   ],
+   [
+    "src/redaction.rs",
+    "redact_api_key_query_params",
+    "rust-core/src/api_key.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "andreyk0__conn.md",
+  "repo": "andreyk0/conn",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/ledger/command.rs",
+    "claim",
+    "rust-core/src/coordination.rs"
+   ],
+   [
+    "src/ledger/fold.rs",
+    "fold",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "src/answers.rs",
+    "answers",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src/reviews/journal.rs",
+    "journal",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "ideas": [
+   "1. La PROPIEDAD declarada de los recursos compartidos entre sesiones",
+   "2. La pagina de duenos que ABRE con las colisiones detectadas",
+   "3. Fijar una respuesta a una pregunta del usuario para que sobreviva al scroll"
+  ],
+  "docs": [
+   "src/ledger/command.rs (claim, release, who, wait, rollout, answer)",
+   "src/ledger/store.rs y src/ledger/fold.rs (el estado plegado del libro mayor)",
+   "src/ledger/guard.rs (el hook PreToolUse que protege las herramientas de Jira)",
+   "src/ledger/remind.rs (los recordatorios que genera el ledger)",
+   "src/model/work_items.rs y src/model/followups.rs (la agregacion de trabajo)",
+   "src/reviews/journal.rs y src/reviews/classify.rs (la lectura de las transcripciones para detectar escrituras concurrentes)",
+   "src/state/links.rs y src/links/session.rs (los enlaces y a que sesion pertenecen)",
+   "src/answers.rs (el almacenamiento de las respuestas)",
+   "src/ledger/command.rs (el subcomando answer) y src/ledger/remind.rs (el recuento de pendientes)",
+   "src/state/notify.rs (la notificacion de \"tienes N sin leer\")"
+  ]
+ },
+ {
+  "file": "anomalyco__opencode-rune.md",
+  "repo": "anomalyco/opencode-rune",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "anyang1991__monitor_plus.md",
+  "repo": "anyang1991/monitor_plus",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/reset_observation.rs",
+    "ResetObservation, EVIDENCE_LIFETIME_MS, MAX_SAMPLE_GAP_MS",
+    "rust-core/src/power_policy.rs"
+   ],
+   [
+    "src-tauri/src/tibo.rs",
+    "reconcile, AnnouncementConfirmation",
+    "rust-core/src/capability.rs"
+   ],
+   [
+    "src-tauri/src/gpt.rs",
+    "read_auto_credentials, parse_auth_json, PROBE_CACHE",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "src-tauri/src/servers.rs",
+    "AgentMetrics, fetch_metrics",
+    "rust-core/src/accelerator_policy.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "anyun-hy__agent-watch.md",
+  "repo": "anyun-hy/agent-watch",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/watch-core/src/network.rs",
+    "public_destination",
+    "rust-core/src/sandbox_linux.rs"
+   ],
+   [
+    "crates/watch-core/src/policy.rs",
+    "PolicyCatalog",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/watch-core/src/account.rs",
+    "evaluate_account_ownership",
+    "rust-core/src/api_registry.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "aouicher__graphmind.md",
+  "repo": "aouicher/graphmind",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "asale-ai__asale.md",
+  "repo": "asale-ai/asale",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "askane-co__askane.md",
+  "repo": "askane-co/askane",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "avensolutions__ai-allowance.md",
+  "repo": "avensolutions/ai-allowance",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/providers/claude.rs",
+    "UsageData / RateLimits / parse_helper_output",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/state.rs",
+    "QuotaWindow / remaining_percent / Pace / STALE_AFTER_SECS",
+    "rust-core/src/telemetria.rs"
+   ],
+   [
+    "src/state.rs",
+    "format_window_row",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "tests/fixtures/codex_ratelimits_multi.json",
+    "fixture de respuesta real de cuota",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ayushjainr__pikamux.md",
+  "repo": "ayushjainr/pikamux",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/assistant_investigation_provider.rs",
+    "CodexWorkerFactory, CodexWorker",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/usage.rs",
+    "CostBasis, PRICING_AS_OF, refresh_one_due_bounded",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/claude_quota.rs",
+    "DISPLAY_MAX_AGE_SECONDS, capture",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/assistant_provider.rs",
+    "SandboxPolicy",
+    "rust-core/src/llm_gateway.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "baiest__flowba.md",
+  "repo": "baiest/flowba",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "baoengineer__byom.md",
+  "repo": "baoengineer/byom",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/routes.rs",
+    "routes",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src/pathrules.rs",
+    "pathrules",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "src/skill.rs",
+    "skill",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "src/roster.rs",
+    "roster",
+    "rust-core/src/delegate.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El enrutado DECLARATIVO por prefijo de modelo",
+   "2. Un subagente y una skill POR MODELO, cargados en cada sesion: el enrutado se hace visible en el prompt",
+   "3. El path guard: el hook que protege rutas y se puede probar"
+  ],
+  "docs": [
+   "src/routes.rs (el mapa prefijo -> transporte)",
+   "src/providers.rs y src/upstream.rs (los proveedores y sus conexiones)",
+   "El diagrama del README (la especificacion legible)",
+   "src/skill.rs (la skill que se carga en cada sesion)",
+   "src/roster.rs (el roster con modelo principal, de fondo y de subagente) y src/catalog.rs",
+   "src/launch.rs (la sesion se arranca con la skill cargada)",
+   "contrib/byom-path-guard.py y contrib/test-path-guard.sh (el hook y su test)",
+   "src/pathrules.rs (las reglas, en Rust) y src/doctor.rs (el diagnostico)",
+   "src/bridge.rs (el puente donde se engancha el hook)"
+  ]
+ },
+ {
+  "file": "barnerylabs__siwc.md",
+  "repo": "barnerylabs/siwc",
+  "license": "MIT + Apache-2.0 (doble licencia en la raiz)",
+  "ports": [
+   [
+    "crates/siwc/src/client.rs",
+    "lock_patience",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "crates/siwc/src/client/bundle.rs",
+    "check_bundle_envelope",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "crates/siwc/src/client/call.rs",
+    "call_cancellable",
+    "rust-core/src/provider_retry.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "basketikun__chatgpt2api.md",
+  "repo": "basketikun/chatgpt2api",
+  "license": "MIT",
+  "ports": [
+   [
+    "internal/protocol/tools.go",
+    "WithToolPrompt",
+    "rust-core/src/protocol.rs"
+   ],
+   [
+    "internal/handler/oauth.go",
+    "finish",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "internal/config/config.go",
+    "Load",
+    "rust-core/src/config_efectiva.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "bayshores__godspeed.md",
+  "repo": "bayshores/godspeed",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    "crates/agent/src/extraction/golden_tests.rs",
+    "golden",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/agent/src/extraction/extraction.rs",
+    "with_graph_lock",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "crates/agent/src/extraction/duplicate_check.rs",
+    "duplicate_check",
+    "rust-core/src/message_tree.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "berlinguyinca__autospec.md",
+  "repo": "berlinguyinca/autospec",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/autospec-core/src/stored_output.rs",
+    "classify, eligibility, release, dominant_skip_line",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/autospec-core/src/config_fidelity.rs",
+    "verify_migration, MigrationVerdict, MigrationAudit",
+    "rust-core/src/self_update.rs"
+   ],
+   [
+    "crates/autospec-core/tests/agent_role_policy.rs",
+    "TOOLS_SNAPSHOT, spec_for, planner_and_reviewer_policies_omit_edit_and_write",
+    "rust-core/src/tool_policy.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "beskvladimir-create__deskhatch.md",
+  "repo": "beskvladimir-create/deskhatch",
+  "license": "MIT",
+  "ports": [
+   [
+    "runtime/src/llm.rs",
+    "is_loopback",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "runtime/src/store.rs",
+    "default_root",
+    "rust-core/src/state_dir.rs"
+   ],
+   [
+    "runtime/src/manifest.rs",
+    "Manifest",
+    "rust-core/src/capability.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "bgluminous__my-ai-assistant.md",
+  "repo": "bgluminous/my-ai-assistant",
+  "license": "GPL-3.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "blackscythe123__voxa.md",
+  "repo": "blackscythe123/voxa",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "android/app/src/androidTest/java/com/voxa/android/CoreFfiTest.kt",
+    "CoreFfiTest",
+    "rust-core/src/diagnostico.rs"
+   ],
+   [
+    "core/voxa-core/src/lib.rs",
+    "notices",
+    "rust-core/src/alerts.rs"
+   ],
+   [
+    "core/voxa-core/src/lib.rs",
+    "job",
+    "rust-core/src/job_queue.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "blueokanna__Crabforge.md",
+  "repo": "blueokanna/Crabforge",
+  "license": "PolyForm-1.0.0",
+  "ports": [
+   [
+    "crates/core/src/gateway.rs",
+    "router",
+    "rust-core/src/grupo_rutas.rs"
+   ],
+   [
+    "crates/core/src/model_name.rs",
+    "same_model",
+    "rust-core/src/model_catalog.rs"
+   ],
+   [
+    "crates/cli/src/agent/pi.rs",
+    "keep_model_apis",
+    "rust-core/src/agent_adapters.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "bobmatnyc__trusty-tools.md",
+  "repo": "bobmatnyc/trusty-tools",
+  "license": "MIT",
+  "ports": [
+   [
+    "scripts/check_content.py",
+    "frontmatter_versions",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "scripts/architect_export.py",
+    "forbidden",
+    "rust-core/src/crypto_scan.rs"
+   ],
+   [
+    "scripts/architect_bundle_meta.py",
+    "build_provenance",
+    "rust-core/src/repo_updates.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "byLemonhaze__pre-drink.md",
+  "repo": "byLemonhaze/pre-drink",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/review.rs",
+    "review",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src-tauri/src/sharing.rs",
+    "sharing",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "src-tauri/src/privacy.rs",
+    "privacy",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "src-tauri/src/mac_lock.rs",
+    "observe_screen_lock",
+    "rust-core/src/tool_policy.rs"
+   ]
+  ],
+  "ideas": [
+   "1. Editar a mano DEVUELVE a borrador y exige una nueva revision antes de compartir",
+   "2. La previsualizacion del CONTEXTO SALIENTE, con exclusiones por categoria",
+   "3. La curacion con ALCANCE POR PROVEEDOR: los curadores ajenos no ven el historial crudo"
+  ],
+  "docs": [
+   "src-tauri/src/review.rs (el estado de revision)",
+   "src-tauri/src/curation.rs y curation.sql (el estado por memoria)",
+   "src-tauri/src/memory.rs y briefs.rs (las memorias y los briefs)",
+   "src-tauri/src/sharing.rs (la previsualizacion y el armado del contexto)",
+   "src-tauri/src/privacy.rs y privacy_recheck.rs (las categorias y la re-comprobacion)",
+   "src-tauri/src/retention.rs y retained_vaults.rs (la retencion)",
+   "src-tauri/src/curation.rs y curation_jobs.rs (la curacion y sus jobs)",
+   "src-tauri/src/agents.rs y agent_activity.rs",
+   "src-tauri/src/mcp.rs y broker.rs (el reparto de acceso)",
+   "src-tauri/src/provider_import.rs (las importaciones por proveedor)"
+  ]
+ },
+ {
+  "file": "c4nng__ai-usage-widget.md",
+  "repo": "c4nng/ai-usage-widget",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/usage-core/src/claude.rs",
+    "window_percent",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src-tauri/usage-core/src/cost.rs",
+    "month_meter",
+    "rust-core/src/gasto_datos.rs"
+   ],
+   [
+    "src-tauri/usage-core/src/codex.rs",
+    "windows",
+    "rust-core/src/provider_catalog.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "cayleb-james2008__ergon.md",
+  "repo": "cayleb-james2008/ergon",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/audit_bundle.rs",
+    "AUDIT_BUNDLE_SCHEMA",
+    "rust-core/src/recordings.rs"
+   ],
+   [
+    "src/receipts.rs",
+    "build_chain",
+    "rust-core/src/call_recorder.rs"
+   ],
+   [
+    "src/self_improve.rs",
+    "ArtifactEvolution",
+    "rust-core/src/evolucion_artefacto.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "chnlich__charlie-bot.md",
+  "repo": "chnlich/charlie-bot",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "claktory__claktory.md",
+  "repo": "claktory/claktory",
+  "license": "PolyForm-Shield-1.0.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "cobhc95__LitePilot.md",
+  "repo": "cobhc95/LitePilot",
+  "license": "none (no LICENSE file in the tree)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "codealong__codealong.md",
+  "repo": "codealong/codealong",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "codewhale-hq__Codewhale.md",
+  "repo": "codewhale-hq/Codewhale",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/engine/src/route_budget.rs",
+    "OutputCeilingSource, output_ceiling_source, effective_max_output_tokens_for_route",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "crates/engine/src/turn_route_plan.rs",
+    "plan_turn_route, PlannedTurnRoute",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "crates/config/src/config_store.rs",
+    "parse_config_toml_with_receipt, config_toml_error_location",
+    "rust-core/src/capability.rs"
+   ],
+   [
+    "crates/config/src/provider_config_keys.rs",
+    "ProviderConfigField, set_provider_config_value",
+    "rust-core/src/provider_catalog.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "consusindustries__consus-launcher.md",
+  "repo": "consusindustries/consus-launcher",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "criticic__reagent.md",
+  "repo": "criticic/reagent",
+  "license": "unknown (sin fichero LICENSE en el arbol)",
+  "ports": [],
+  "ideas": [
+   "1. El BinaryModel: observaciones -> hipotesis -> hallazgos verificados (un grafo, no un chat)",
+   "2. El prompt del agente es un FICHERO de texto versionado, y el manual de la herramienta es una skill",
+   "3. Un banco de pruebas propio y progresivo para poder medir si el agente mejora"
+  ],
+  "docs": [
+   "src/reagent/model/binary.py, src/reagent/model/hypothesis.py",
+   "src/reagent/agent/orchestrator.py (reparte el trabajo entre especialistas)",
+   "src/reagent/re/debugger.py y src/reagent/re/rizin.py (los que aportan la evidencia)",
+   "agents/orchestrator.md, triage.md, static.md, dynamic.md, coding.md",
+   "skills/gdb/commands.md, skills/gdb/workflows.md, skills/lldb/commands.md, skills/lldb/workflows.md, skills/rizin/commands.md, skills/rizin/patterns.md",
+   "src/reagent/tool/builtin/skill.py (la carga de la skill), src/reagent/tool/registry.py",
+   "crackme/Makefile y crackme/src/crackme0{1_password,2_xor,3_keygen,4_bof,5_multistage}.c",
+   "La tabla de retos con su objetivo y su comando esta en el README",
+   "src/reagent/re/file_info.py, re/rizin.py (las herramientas que deben resolverlos)"
+  ]
+ },
+ {
+  "file": "cyt-666__mcp-vault.md",
+  "repo": "cyt-666/mcp-vault",
+  "license": "unknown (sin fichero LICENSE en el arbol)",
+  "ports": [],
+  "ideas": [
+   "1. El VaultContext obligatorio: ningun manejador de protocolo toca el almacenamiento",
+   "2. La tabla de que es CANONICO y que es RECONSTRUIBLE",
+   "3. Dos planos de red y tres planos de autenticacion, con el control en loopback"
+  ],
+  "docs": [
+   "crates/domain/src/{vault.rs,path.rs,permission.rs,actor.rs} (los tipos del dominio)",
+   "crates/mcp/src/{lib.rs,presentation.rs} (los manejadores, que no ven el almacenamiento)",
+   "crates/domain/src/revision.rs (las revisiones)",
+   "La seccion \"数据边界\" (limites de datos) del README: la tabla con las tres categorias",
+   "crates/indexer/src/lib.rs (el indice, que es derivado) y crates/memory/src/semantic/ (las proyecciones)",
+   "crates/domain/src/maintenance.rs (el mantenimiento de lo derivado)",
+   "crates/auth/src/{password.rs,secret.rs,oauth.rs,origin.rs,service.rs} y service/local_oauth.rs",
+   "crates/auth/src/error.rs (los errores de autenticacion diferenciados por plano)",
+   "crates/admin-api/src/lib.rs y crates/mcp/src/oauth_server.rs (los dos listeners)",
+   "compose.yaml (el mapeo de 8080 y de 127.0.0.1:8081) y la seccion de despliegue"
+  ]
+ },
+ {
+  "file": "daha1216__ClaudeGuard.md",
+  "repo": "daha1216/ClaudeGuard",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "dangodaniel80-web__triple-m.md",
+  "repo": "dangodaniel80-web/triple-m",
+  "license": "MIT",
+  "ports": [
+   [
+    "problems.json",
+    "problems",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "crates/triple-m-core/src/capabilities.rs",
+    "capabilities",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "crates/triple-m-cli/src/setup.rs",
+    "setup",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "crates/triple-m-core/src/deps.rs",
+    "deps",
+    "rust-core/src/doctor.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El backlog de problemas como DATO, y cada capacidad mapeada a un problema",
+   "2. La clave se pide una vez, no se muestra mientras se escribe, y se guarda FUERA del proyecto",
+   "3. El doctor que dice que falta, y el nivel de potencia como degradacion explicita"
+  ],
+  "docs": [
+   "problems.json (el backlog)",
+   "crates/triple-m-core/src/{backlog.rs,capabilities.rs,capability.rs,registry.rs}",
+   "La seccion \"Status\" del README (la afirmacion verificable de las 7 capacidades)",
+   "crates/triple-m-cli/src/setup.rs (la captura y la validacion)",
+   "crates/triple-m-core/src/secrets.rs (el modulo de secretos)",
+   "La seccion \"What setup does\" del README (las tres reglas)",
+   "crates/triple-m-core/src/{model.rs,registry.rs} (la eleccion de proveedor y modelo)",
+   "crates/triple-m-core/src/deps.rs (la comprobacion de dependencias contra registros publicos)",
+   "crates/triple-m-core/src/checks.rs (los checks del proyecto) y el comando doctor",
+   "La seccion \"Free models\" del README (los tres niveles y el /model)"
+  ]
+ },
+ {
+  "file": "dannyota__duolane.md",
+  "repo": "dannyota/duolane",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/session.rs",
+    "record_session_request_with_affinity_update, affinity_provider_from_session",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/claude_accounts/store.rs",
+    "check_acl, checked_child, private_read, lock_profile",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "src/monitor/store.rs",
+    "MonitorStore, update_token_count",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "scripts/check-tested-tree.py",
+    "valid_sha, valid_id, matching_run",
+    "crates/gates"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "deepakbr14__yori-chatgpt.md",
+  "repo": "deepakbr14/yori-chatgpt",
+  "license": "none (no LICENSE file in the tree)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "dhkts1__tcr.md",
+  "repo": "dhkts1/tcr",
+  "license": "PolyForm Noncommercial (NOASSERTION en la API)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "dirtydishes__gh-forgejo-shim.md",
+  "repo": "dirtydishes/gh-forgejo-shim",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "djbird2046__chatgpt-shell.md",
+  "repo": "djbird2046/chatgpt-shell",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "doit9816__codex-account-switcher.md",
+  "repo": "doit9816/codex-account-switcher",
+  "license": "none (no LICENSE file in the tree)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "dokyit__Trek.md",
+  "repo": "dokyit/Trek",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "dominik-lenhart__dove.md",
+  "repo": "dominik-lenhart/dove",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/audit.rs",
+    "record_hash",
+    "rust-core/src/auditoria_cadena.rs"
+   ],
+   [
+    "src/attachment_text.rs",
+    "extract_message",
+    "rust-core/src/contexto.rs"
+   ],
+   [
+    "src/calendar.rs",
+    "parse",
+    "rust-core/src/gasto_datos.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "dorofiykolya__Cusage.md",
+  "repo": "dorofiykolya/Cusage",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "drlenux__atlas-php.md",
+  "repo": "drlenux/atlas-php",
+  "license": "ninguna (sin fichero LICENSE)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "dualface__ullage-cli.md",
+  "repo": "dualface/ullage-cli",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/ullage-core/src/usage.rs",
+    "UsageWindowKind, MeasurementUnit, UsageWindow",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "crates/ullage-client/src/usage_view.rs",
+    "Severity, CRITICAL_REMAINING, LOW_REMAINING, reset_view",
+    "rust-core/src/cockpit_server.rs"
+   ],
+   [
+    "crates/ullage-cli/src/config.rs",
+    "CONFIG_VERSION, CredentialsSettings",
+    "rust-core/src/api_key.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "duct-tape-and-markdown__temper.md",
+  "repo": "duct-tape-and-markdown/temper",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "dykamino-coder__gpui-kamin-ide.md",
+  "repo": "dykamino-coder/gpui-kamin-ide",
+  "license": "ninguna (sin fichero LICENSE en el arbol)",
+  "ports": [
+   [
+    "crates/html-style/src/cache.rs",
+    "BoundedCache, MIB, ENTRY_OVERHEAD",
+    "rust-core/src/util_text.rs"
+   ],
+   [
+    "crates/engine-bench/src/usage.rs",
+    "Capture, Sample",
+    "rust-core/src/power_policy.rs"
+   ],
+   [
+    "crates/engine-bench/src/plan.rs",
+    "Phase, Plan, run",
+    "rust-core/src/accelerator_policy.rs"
+   ],
+   [
+    "crates/shell/src/layout_store.rs",
+    "save_patch, flush_now, PENDING",
+    "rust-core/src/task_scheduler.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "dylanmaniatakes__OpenDex.md",
+  "repo": "dylanmaniatakes/OpenDex",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/context.rs",
+    "context",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "src/providers/wire.rs",
+    "completion_message",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src/workspace_bridge.rs",
+    "Bridge",
+    "rust-core/src/coordination.rs"
+   ],
+   [
+    "src/backup.rs",
+    "backup",
+    "rust-core/src/state_dir.rs"
+   ]
+  ],
+  "ideas": [
+   "1. Los servicios independientes: un proveedor distinto para cada capacidad",
+   "2. Editar un prompt crea una RAMA y conserva la conversacion original",
+   "3. El agente remoto emparejado, con las herramientas locales separadas de las remotas"
+  ],
+  "docs": [
+   "src/providers/{mod,wire,remote,gemini}.rs (la abstraccion y sus adaptadores)",
+   "src/transcription.rs con local.rs (el dictado, con variante local y remota) y src/voice.rs",
+   "src/images.rs (la generacion de imagenes) y el bloque de web search en src/web.rs",
+   "La seccion \"Independent services\" del README",
+   "src/context.rs (el contexto de la conversacion y sus ramas)",
+   "src/state.rs y src/agent.rs (la maquina de estados de la conversacion)",
+   "La seccion \"Model Chat\" del README (la creacion de rama al editar o reintentar)",
+   "src/workspace_bridge.rs y src/workspace_relay.rs (el puente y el relay)",
+   "src/agent.rs (la seleccion de donde corre cada parte)",
+   "La seccion \"Connect a remote agent\" del README"
+  ]
+ },
+ {
+  "file": "egdev6__quorb.md",
+  "repo": "egdev6/quorb",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "eggstack__eggpass.md",
+  "repo": "eggstack/eggpass",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "etkecc__baibot.md",
+  "repo": "etkecc/baibot",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    "src/strings/global_config.rs",
+    "no_permissions_to_administrate, not_allowed_to_use_agent_in_global_config, global_config_lacks_specific_agent_for_purpose",
+    "rust-core/src/capability.rs"
+   ],
+   [
+    "src/strings/room_config.rs",
+    "room_not_configured_with_specific_agent_for_purpose, configured_to_use_agent_for_purpose, configures_agent_for_purpose_but_does_not_exist",
+    "rust-core/src/capability.rs"
+   ],
+   [
+    "src/entity/room_config_context.rs",
+    "RoomConfigContext",
+    "rust-core/src/power_policy.rs"
+   ],
+   [
+    "src/agent/provider/entity/agent_provider.rs",
+    "AgentProvider, AgentProviderInfo",
+    "rust-core/src/provider_catalog.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "eventpics__qr-code-api.md",
+  "repo": "eventpics/qr-code-api",
+  "license": "MIT",
+  "ports": [
+   [
+    "server.json",
+    "name, version, remotes",
+    "rust-core/src/mcp_ext.rs"
+   ],
+   [
+    "examples/mcp.json",
+    "mcpServers",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "examples/curl.sh",
+    "data, design, fg, dots, eyes, bg, margin",
+    "rust-core/src/llm_gateway.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "faburry23__ccboard.md",
+  "repo": "faburry23/ccboard",
+  "license": "MIT",
+  "ports": [
+   [
+    "app/src/lib/activeLoop.ts",
+    "loopShouldRun / useActiveLoop",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "app/src/lib/layout/tree.ts",
+    "árbol de paneles",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "app/src/panes/commands/manifest.ts",
+    "manifiesto de panel",
+    "rust-core/src/board_schema.rs"
+   ],
+   [
+    "docs/SECURITY.md",
+    "comando ccboard audit con rutas reales",
+    "rust-core/src/telemetria.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "facebookresearch__Pearl.md",
+  "repo": "facebookresearch/Pearl",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "facebookresearch__reagent.md",
+  "repo": "facebookresearch/reagent",
+  "license": "BSD-3-Clause",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "feoren__hangar.md",
+  "repo": "feoren/hangar",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/claims.rs",
+    "Overlap",
+    "rust-core/src/solape_ficheros.rs"
+   ],
+   [
+    "crates/hangar-team-protocol/src/lib.rs",
+    "ENVELOPE_VERSION",
+    "rust-core/src/service_identity.rs"
+   ],
+   [
+    "src/ActivityCalendar.tsx",
+    "ActivityCalendar",
+    "rust-core/src/webui.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "filip-cudny__promptheus.md",
+  "repo": "filip-cudny/promptheus",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/commands/settings_agent.rs",
+    "settings_agent_apply, settings_agent_reject, ApplyResult",
+    "rust-core/src/cockpit_server.rs"
+   ],
+   [
+    "src-tauri/src/services/ai/provider.rs",
+    "StreamChunk, ToolCallEvent",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src-tauri/src/services/ai_webview/provider_send.rs",
+    "DELIVERY_DEADLINE, fallback, handle_send_outcome",
+    "rust-core/src/antigravity_gateway.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "finalpantasy__hive-multi-account-launcher-manager.md",
+  "repo": "finalpantasy/hive-multi-account-launcher-manager",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "foksa__codex-img.md",
+  "repo": "foksa/codex-img",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "fsmiamoto__reagent.md",
+  "repo": "fsmiamoto/reagent",
+  "license": "ninguna (sin fichero LICENSE en el arbol)",
+  "ports": [
+   [
+    "src/mcp/tools/createReview.ts",
+    "createReview",
+    "rust-core/src/mcp_ext.rs"
+   ],
+   [
+    "src/mcp/tools/getReview.ts",
+    "getReview",
+    "rust-core/src/mcp_ext.rs"
+   ],
+   [
+    "src/http/facade.ts",
+    "ApiFacade, createApiFacade",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "src/http/lock.ts",
+    "LockManager",
+    "rust-core/src/task_scheduler.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "fvortizjr__vega-harness.md",
+  "repo": "fvortizjr/vega-harness",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/codex-appserver/src/client.rs",
+    "AppServerClient",
+    "rust-core/src/antigravity_bridge.rs"
+   ],
+   [
+    "crates/codex-appserver/src/protocol.rs",
+    "parse_incoming",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "crates/harness-core/src/patch.rs",
+    "PatchOp",
+    "rust-core/src/protocol.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "gasher1985__CrissCross.md",
+  "repo": "gasher1985/CrissCross",
+  "license": "none (no LICENSE file in the tree)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "geminik23__ai-agents.md",
+  "repo": "geminik23/ai-agents",
+  "license": "MIT/Apache-2.0 (dual)",
+  "ports": [
+   [
+    "crates/ai-agents-disambiguation/src/config.rs",
+    "MaxAttemptsAction, ClarificationStyle, SkipCondition",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "crates/ai-agents-observability/src/redaction.rs",
+    "Redactor, stable_hash, truncate_chars",
+    "crates/redact/src/lib.rs"
+   ],
+   [
+    "crates/ai-agents-facts/src/config.rs",
+    "PrivacyConfig, InjectionMode",
+    "rust-core/src/profile_analysis.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "getployz__ployz.md",
+  "repo": "getployz/ployz",
+  "license": "Apache-2.0 (core/) + AGPL-3.0-only (dashboard/)",
+  "ports": [
+   [
+    "core/crates/ployz-agent-tools/src/docs/split.rs",
+    "split / resolve_links / Section",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "core/crates/ployz-agent-tools/src/docs.rs",
+    "Docs::search / Lookup",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    ".claude/skills/verify-volume-delete/SKILL.md",
+    "skill de verificación por evento",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "core/CONTEXT.md",
+    "contrato de contexto del nucleo",
+    "rust-core/src/contexto.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "gglucass__headroom-desktop.md",
+  "repo": "gglucass/headroom-desktop",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "glave-ai__glave.md",
+  "repo": "glave-ai/glave",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/cli/src/computer/fence.rs",
+    "fence",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/cli/src/credentials/abilities.rs",
+    "abilities",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "crates/cli/src/credentials/renewing.rs",
+    "renewing",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "crates/cli/src/allocator.rs",
+    "allocator",
+    "rust-core/src/supervisor.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El JUEZ: lo que parece arriesgado pero el usuario pidio claramente, pasa sin preguntar",
+   "2. Los tokens se SELLAN y se entregan POR USO: nunca quedan tirados en la maquina",
+   "3. El daemon solo para lo que es suyo: lo que el usuario quiere vivo, vive fuera"
+  ],
+  "docs": [
+   "crates/cli/src/computer/fence.rs (el juez) y crates/cli/src/computer/fence/tests.rs",
+   "La frase en el README: \"a small judge lets through the risky-looking things you clearly asked for, so it does not nag\"",
+   "crates/cli/src/capabilities.rs (las capacidades que el juez consulta)",
+   "crates/cli/src/credentials/{abilities,asked,check,device,people,renewing}.rs (y sus tests.rs)",
+   "crates/cli/src/connections/token.rs y crates/cli/src/connected/tokens.rs",
+   "crates/cli/src/keys.rs y crates/cli/src/identity.rs",
+   "La seccion \"Run it\" del README (la regla enunciada)",
+   "crates/cli/src/allocator.rs (la asignacion de recursos) y awake.rs",
+   "crates/cli/src/computer/fence.rs (la valla que delimita que puede hacer el proceso del agente)"
+  ]
+ },
+ {
+  "file": "gnoviawan__troupe.md",
+  "repo": "gnoviawan/troupe",
+  "license": "MIT",
+  "ports": [
+   [
+    "apps/rune/crates/client/src/ledger.rs",
+    "Ledger<K>",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src-tauri/src/host_perimeter/mod.rs",
+    "main_webview_only",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "src-tauri/src/worktree/merge.rs",
+    "merge",
+    "rust-core/src/git_ops.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El ledger de peticiones en vuelo que sobrevive a la muerte del socket",
+   "2. El perímetro de host: la página web NO puede tocar el terminal",
+   "3. Un worktree de Git por chat de agente, con conmutador"
+  ],
+  "docs": [
+   "apps/rune/crates/client/src/ledger.rs — Ledger<K>, Call<K>, CallState, Carrier",
+   "Métodos: add, add_as, due(now), mark_sent, mark_in_progress, take, down()",
+   "apps/rune/crates/client/src/ledger_tests.rs — el fichero de tests está separado del de implementación (patrón que MegaDaemon ya usa)",
+   "src-tauri/src/host_perimeter/mod.rs — main_webview_only(), allow_tab_navigation(), check_tab_target(), scrub_engine_debug_env(), ScrubReport",
+   "El directorio completo tiene 7 ficheros, con tests al lado (mod.rs más submódulos)",
+   "src-tauri/src/worktree/ (17 ficheros)",
+   "apps/rune/crates/app/src/worktrees.rs, worktree_launch.rs, worktree_switcher.rs (y sus ficheros _tests.rs)"
+  ]
+ },
+ {
+  "file": "goldrusher9009-sketch__PickAxe.md",
+  "repo": "goldrusher9009-sketch/PickAxe",
+  "license": "MIT + Apache-2.0 (doble licencia en la raiz)",
+  "ports": [
+   [
+    "crates/evidence/src/canonical.rs",
+    "canonical_json",
+    "rust-core/src/re_engine.rs"
+   ],
+   [
+    "apps/pickaxe-cli/src/main.rs",
+    "deep_for_run",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "apps/pickaxe-cli/src/output.rs",
+    "Format",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "gotempsh__temps.md",
+  "repo": "gotempsh/temps",
+  "license": "MIT **o** Apache-2.0 (doble licencia en la raíz)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "gptme__gptme.md",
+  "repo": "gptme/gptme",
+  "license": "MIT",
+  "ports": [
+   [
+    "gptme/attestation.py",
+    "create_file_attestation",
+    "rust-core/src/signing_vault.rs"
+   ],
+   [
+    "gptme/anti_slop.py",
+    "detect_smells",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "gptme/chat.py",
+    "_drain_external_prompt_queue",
+    "rust-core/src/cola_mensajes.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "grimoire-rs__grimoire.md",
+  "repo": "grimoire-rs/grimoire",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/install.rs",
+    "install_state",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "src/command.rs",
+    "GlobalConfigPolicy",
+    "rust-core/src/config_efectiva.rs"
+   ],
+   [
+    "src/api.rs",
+    "install_report",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "h4lo-void__bageo-call.md",
+  "repo": "h4lo-void/bageo-call",
+  "license": "AGPL-3.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "halv-ai__halv.md",
+  "repo": "halv-ai/halv",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "hampshirecottage-ai__ootk-thoth-engine.md",
+  "repo": "hampshirecottage-ai/ootk-thoth-engine",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/ootk/report.py",
+    "COMPONENTS / choose_components",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src/ootk/analysis.py",
+    "analyze_elemental_balance / calculate_elemental_dignities",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src/ootk/shuffle.py",
+    "operation_number",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "src/ootk/report.py",
+    "MAPPING_LABEL / MAPPING_NOTE",
+    "rust-core/src/agent_digest.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "haruka-7__ccmiru.md",
+  "repo": "haruka-7/ccmiru",
+  "license": "GPL-3.0",
+  "ports": [
+   [
+    "src/procs.rs",
+    "ProcChecker",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "src/transcript.rs",
+    "Transcript",
+    "rust-core/src/contexto.rs"
+   ],
+   [
+    "src/main.rs",
+    "dump",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "hazemdawahi__fewer.md",
+  "repo": "hazemdawahi/fewer",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "bench/bench.py",
+    "arnés de benchmark [9 tareas x 12 repeticiones]",
+    "rust-core/src/telemetria.rs"
+   ],
+   [
+    "bench/results/<host>/results/T1-fewer-1.json",
+    "resultado crudo por tarea y repetición",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "bench/results/<host>/facts.json",
+    "características de la máquina",
+    "rust-core/src/telemetria.rs"
+   ],
+   [
+    ".claude-plugin/marketplace.json",
+    "distribución como plugin",
+    "rust-core/src/skills.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "hollmmes__Yet-Another-Widget-by-Tufancan.md",
+  "repo": "hollmmes/Yet-Another-Widget-by-Tufancan",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "hugrverk__riggverk.md",
+  "repo": "hugrverk/riggverk",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "husniadil__proxenos.md",
+  "repo": "husniadil/proxenos",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "hwtnb__translation-lsp.md",
+  "repo": "hwtnb/translation-lsp",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/translation-lsp/src/providers/admission.rs",
+    "admission",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "crates/translation-lsp/src/providers/api_key/command.rs",
+    "command",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "crates/translation-lsp/src/lsp/document/history.rs",
+    "history",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "crates/translation-lsp/src/lsp/server/scheduler.rs",
+    "scheduler",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "ideas": [
+   "1. La traduccion NO muta el fuente: se muestra en Hover y en CodeLens",
+   "2. La admision del proveedor: la clave se introduce por comando o terminal, y no se envia nada hasta que se elige",
+   "3. El cache con historia del documento y la traduccion en segundo plano con limites"
+  ],
+  "docs": [
+   "crates/translation-lsp/src/lsp/document.rs y lsp/preview/markdown.rs (el render del Hover y del CodeLens)",
+   "crates/translation-lsp/src/lsp/server/stored_lenses.rs (los CodeLens guardados)",
+   "crates/translation-lsp/src/lsp/document/indexed_text.rs (el texto indexado que se traduce)",
+   "crates/translation-lsp/src/providers/admission.rs (y admission/tests.rs)",
+   "crates/translation-lsp/src/providers/api_key/command.rs y api_key/terminal.rs",
+   "crates/translation-lsp/src/providers/credential_directory.rs (donde se guardan)",
+   "crates/translation-lsp/src/providers/chatgpt/auth/callback.rs y auth_store.rs (el login con callback)",
+   "crates/translation-lsp/src/lsp/document/history.rs (y su tests.rs)",
+   "crates/translation-lsp/src/lsp/preview/cache.rs",
+   "crates/translation-lsp/src/lsp/server/scheduler.rs con scheduler/descriptions.rs",
+   "crates/translation-lsp/src/config/{disk_cache.rs,limits.rs}"
+  ]
+ },
+ {
+  "file": "hytztrk-ux__AI-PULSE.md",
+  "repo": "hytztrk-ux/AI-PULSE",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/providers/adapters_mvp.rs",
+    "parse_codex_jsonl_lines, parse_claude_jsonl_usage",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src-tauri/src/security/credentials.rs",
+    "CredentialStore, dpapi_protect",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "src-tauri/src/core/logging.rs",
+    "redact_secrets",
+    "crates/redact/src/lib.rs"
+   ],
+   [
+    "src-tauri/src/db/models.rs",
+    "QuotaBucket, UsageSnapshot",
+    "rust-core/src/agent_mejora.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ihorkatkov__G2-OpenAI-Dots.md",
+  "repo": "ihorkatkov/G2-OpenAI-Dots",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ilmal__agents.md",
+  "repo": "ilmal/agents",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/core/src/policy.rs",
+    "TemplateAllow / CallerPolicy / MAX_PAYLOAD_BYTES",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "crates/core/src/audit.rs",
+    "Entry / next / digest / GENESIS",
+    "rust-core/src/logs.rs"
+   ],
+   [
+    "crates/core/src/guard.rs",
+    "L2: juez con modelo separado",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "crates/control/src/gateway.rs",
+    "pasarela de tools",
+    "rust-core/src/mcp_control.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "isene__fleet.md",
+  "repo": "isene/fleet",
+  "license": "none (no LICENSE file in the tree; el README muestra un badge Unlicense)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "iyazerski__fettle.md",
+  "repo": "iyazerski/fettle",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/diff.rs",
+    "numbered",
+    "rust-core/src/agent_coding.rs"
+   ],
+   [
+    "src/document.rs",
+    "Document",
+    "rust-core/src/diagnostico.rs"
+   ],
+   [
+    "src/hyphens.rs",
+    "restore",
+    "rust-core/src/util_text.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "j-pirate__patrimoine.md",
+  "repo": "j-pirate/patrimoine",
+  "license": "GPL-3.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "jackie-cqz__HarnessMesh.md",
+  "repo": "jackie-cqz/HarnessMesh",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "jemraider21__space-tether-chatgpt.md",
+  "repo": "jemraider21/space-tether-chatgpt",
+  "license": "none (no LICENSE file in the tree)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "jensse__syncbook.md",
+  "repo": "jensse/syncbook",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "jeremiahmvze__AIGENT.md",
+  "repo": "jeremiahmvze/AIGENT",
+  "license": "MIT",
+  "ports": [
+   [
+    "Sources/AIGENT/Profiles.swift",
+    "Profiles",
+    "rust-core/src/state_dir.rs"
+   ],
+   [
+    "windows/src/core.rs",
+    "defaults_for",
+    "rust-core/src/antigravity_sessions.rs"
+   ],
+   [
+    "Sources/AIGENT/Views.swift",
+    "Views",
+    "rust-core/src/cockpit_server.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El perfil es un CLON APFS de la app: casi no cuesta disco y es una app de verdad",
+   "2. El perfil se RECONSTRUYE solo cuando la app se actualiza, conservando los logins",
+   "3. La identidad visible de cada perfil: icono propio, badge y seccion plegable"
+  ],
+  "docs": [
+   "Sources/AIGENT/Profiles.swift (el clon, el bundle ID, el icono y el user-data-dir)",
+   "La seccion \"How it works\" del README (el mecanismo y el coste)",
+   "windows/src/core.rs (el equivalente en Windows, donde no hay clon sino un acceso directo con su propio --user-data-dir)",
+   "Sources/AIGENT/Profiles.swift (la deteccion de version y la reconstruccion)",
+   "La seccion \"How it works\" del README (la regla de reconstruccion al actualizar)",
+   "Sources/AIGENT/Views.swift (los iconos, los badges, los favoritos y las secciones)",
+   "Sources/AIGENT/Profiles.swift (los perfiles y sus iconos custom)",
+   "windows/src/icon.rs (el dibujo de iconos en Windows) y la seccion de caveats de Windows en el README"
+  ]
+ },
+ {
+  "file": "jeremychone__rust-genai.md",
+  "repo": "jeremychone/rust-genai",
+  "license": "MIT OR Apache-2.0",
+  "ports": [
+   [
+    "src/adapter/adapter_kind.rs",
+    "AdapterKind",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src/adapter/adapter_kind.rs",
+    "adapter_kind_str_maps",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src/adapter/adapters/anthropic/adapter_shared.rs",
+    "base compartida de familia",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "docs/for-llm/api-reference-for-llm.md",
+    "referencia de API para LLM",
+    "rust-core/src/skills.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "jiru-labs__llm-usage-overlay.md",
+  "repo": "jiru-labs/llm-usage-overlay",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/providers/antigravity.rs",
+    "antigravity",
+    "rust-core/src/antigravity_endpoint.rs"
+   ],
+   [
+    "src-tauri/src/providers/mod.rs",
+    "mod",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src-tauri/src/web_session.rs",
+    "web_session",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "ideas": [
+   "1. La cuota de Antigravity llega por su hook OFICIAL de statusline: el propio agente entrega el dato",
+   "2. Los limites pertenecen al PLAN, no a la herramienta",
+   "3. No suplantar: los signins van en un perfil de navegador privado por cuenta, y las claves en el Credential Manager"
+  ],
+  "docs": [
+   "src-tauri/src/providers/antigravity.rs (el lector del JSON de cuota)",
+   "La seccion \"Antigravity CLI\" del README (el JSON de configuracion del statusLine, con el fichero de salida)",
+   "El enlace a la documentacion oficial del statusline hook, citado en el README",
+   "src-tauri/src/providers/mod.rs (la estructura por plan)",
+   "La tabla \"What it shows\" del README (plan, que se ve, como se añade)",
+   "src-tauri/src/providers/{anthropic,openai}.rs (el gasto de API se cuenta por organizacion, no por CLI)",
+   "src-tauri/src/web_session.rs (la ventana de inicio de sesion con su perfil)",
+   "src-tauri/capabilities/web-sessions.json (los permisos de esa ventana, separados)",
+   "La seccion \"Principles\" del README y el SECURITY.md"
+  ]
+ },
+ {
+  "file": "josippapez__Wings.md",
+  "repo": "josippapez/Wings",
+  "license": "MIT",
+  "ports": [
+   [
+    "apps/native/src/agents.rs",
+    "agents",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "apps/native/src/bin/wings-plugin-worker.rs",
+    "main",
+    "rust-core/src/plugin_data.rs"
+   ],
+   [
+    "apps/native/src/actions.rs",
+    "actions",
+    "rust-core/src/coordination.rs"
+   ],
+   [
+    "apps/native/src/diff/comments.rs",
+    "comments",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El workspace es DIRECCIONABLE por el agente: el propio MCP deja al agente pilotar los otros panes",
+   "2. El resumen de una linea de cada agente, calculado EN LOCAL, noAskeado al agente",
+   "3. Los plugins en un sandbox QuickJS, en un proceso separado, y solo con lo aprobado"
+  ],
+  "docs": [
+   "apps/native/src/agents.rs (integracion con los agentes)",
+   "apps/native/src/bin/wings.rs (arranque del MCP e inyeccion en la configuracion del agente)",
+   "apps/native/src/actions.rs (las acciones exposed al MCP)",
+   "apps/native/src/page/ (las paginas que el agente puede escribir y leer)",
+   "apps/native/src/agents.rs y apps/native/src/host.rs (el resumen se calcula en la maquina)",
+   "apps/native/src/hotkey.rs (el salto global al agente que necesita atencion)",
+   "README: \"Each agent has a one-line summary of what it's working on, written on your Mac by Apple's on-device model or a local Ollama model.\"",
+   "apps/native/src/bin/wings-plugin-worker.rs (el worker del sandbox)",
+   "apps/native/src/installed/ (que plugins estan y con que permisos)",
+   "apps/native/src/page/ (las superficies que un plugin puede anadir)"
+  ]
+ },
+ {
+  "file": "jush-ai__jush.md",
+  "repo": "jush-ai/jush",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/agent-server/src/server/tree/supervisor.rs",
+    "check_depth",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "crates/agent-session/src/compaction.rs",
+    "preflight",
+    "rust-core/src/compaction_epoch.rs"
+   ],
+   [
+    "crates/runner-protocol/src/wire/kept.rs",
+    "kept",
+    "rust-core/src/daemon_socket.rs"
+   ],
+   [
+    "crates/backend-providers/src/vault/seal.rs",
+    "seal",
+    "rust-core/src/secretos.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El supervisor del árbol con los checks de spawn **numerados y repartidos por fichero**",
+   "2. La compactación como *sesión-copia* que pide un checkpoint explícito",
+   "3. El wire protocol con mensajes \"kept\" (supervivientes a la reconexión)"
+  ],
+  "docs": [
+   "crates/agent-server/src/server/tree/supervisor.rs — Supervisor, Child, Summary, StartInput, Stop, depth(), check_depth(), reserve_live(), live_count(), is_below(), is_child_of(), owner()",
+   "crates/agent-server/src/server/tree/profiles.rs — check 5",
+   "crates/agent-server/src/server/tree/{agents.rs, setups.rs, sides.rs, told.rs, following.rs, live.rs}",
+   "crates/agent-session/src/compaction.rs — CompactionConfig, Trigger, preflight(), compact_to_fit(), run_pass(), context_usage(), compaction_refusal(), token_threshold(), window_in_use(), MAX_FIT_PASSES, IDLE_COMPACTION_SHARE",
+   "crates/backend-user-shard/src/conversation/idle_compaction.rs",
+   "Fixtures: crates/agent-server/fixtures/compaction/",
+   "crates/runner-protocol/src/wire/ — kept.rs, pipe_frames.rs, pipe_connection.rs, encoding.rs, messages.rs, replies.rs, session.rs, write_watch.rs",
+   "crates/runner-protocol/src/{direct.rs, forward.rs, boot.rs, manifest.rs, release.rs, installation.rs}"
+  ]
+ },
+ {
+  "file": "karem505__rusty-inbox.md",
+  "repo": "karem505/rusty-inbox",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "kennykankush__constant.md",
+  "repo": "kennykankush/constant",
+  "license": "MIT (fichero LICENSE presente; la API de GitHub no lo detecto y devolvió NOASSERTION)",
+  "ports": [
+   [
+    "src/ask.rs",
+    "DivergenceReport",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/alembic/render.rs",
+    "RenderMode",
+    "rust-core/src/acp_sesion_store.rs"
+   ],
+   [
+    "src/integration.rs",
+    "skill_path",
+    "rust-core/src/agent_adapters.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "keros68__metrik.md",
+  "repo": "keros68/metrik",
+  "license": "AGPL-3.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "keven-bardales__hangar.md",
+  "repo": "keven-bardales/hangar",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "kevinquillen__auryn.md",
+  "repo": "kevinquillen/auryn",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/cache.rs",
+    "SessionCache",
+    "rust-core/src/acp_sesion_store.rs"
+   ],
+   [
+    "src/config.rs",
+    "AppConfig",
+    "rust-core/src/config_efectiva.rs"
+   ],
+   [
+    "src/app.rs",
+    "App",
+    "rust-core/src/skills.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "kosukesaigusa__codex-turnrail.md",
+  "repo": "kosukesaigusa/codex-turnrail",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "lacucaracha421__chatgpt.md",
+  "repo": "lacucaracha421/chatgpt",
+  "license": "unknown (sin LICENSE en el arbol)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "laurentvv__RepoCrate.md",
+  "repo": "laurentvv/RepoCrate",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "lawkitt__mdoc.md",
+  "repo": "lawkitt/mdoc",
+  "license": "GPL-3.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "lazygophers__aidog.md",
+  "repo": "lazygophers/aidog",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    "src-tauri/crates/aidog_adapter/src/platform/trait_def.rs",
+    "PlatformAdapter",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src-tauri/crates/aidog_adapter/src/platform/registry.rs",
+    "adapter_for",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src-tauri/crates/aidog_adapter/src/platform/registry.rs",
+    "every_registry_platform_has_adapter_registration",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "src-tauri/crates/aidog_adapter/src/converter/mod.rs",
+    "convert_request / convert_response / parse_sse",
+    "rust-core/src/llm_gateway.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "leeguooooo__chatgpt-use.md",
+  "repo": "leeguooooo/chatgpt-use",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/delegation.rs",
+    "DelegationPacket",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/ledger.rs",
+    "record",
+    "rust-core/src/recordings.rs"
+   ],
+   [
+    "src/receipt.rs",
+    "Receipt",
+    "rust-core/src/call_recorder.rs"
+   ],
+   [
+    "src/structured.rs",
+    "Schema",
+    "rust-core/src/board_schema.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "leepokai__Codync.md",
+  "repo": "leepokai/Codync",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "lencx__ChatGPT.md",
+  "repo": "lencx/ChatGPT",
+  "license": "none (no LICENSE file in the tree)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "leondavi__auto.md",
+  "repo": "leondavi/auto",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "leotyndale__chat-memory-mcp.md",
+  "repo": "leotyndale/chat-memory-mcp",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/tokenize.rs",
+    "index_text, match_query, snippet",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/importers/mod.rs",
+    "hash_id, clip, sync_all_local, SyncReport",
+    "rust-core/src/sync.rs"
+   ],
+   [
+    "src/importers/antigravity.rs",
+    "read_antigravity_dir",
+    "rust-core/src/antigravity_sessions.rs"
+   ],
+   [
+    "src/db.rs",
+    "SCHEMA, MemoryStore",
+    "rust-core/src/sync_chats.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "litongjava__deepseek-code.md",
+  "repo": "litongjava/deepseek-code",
+  "license": "unknown (sin LICENSE en la raiz; el MIT de crates/cli/LICENSE es del subcrate, no del proyecto)",
+  "ports": [],
+  "ideas": [
+   "1. La carpeta .agents/experience/ como memoria de experiencia versionada",
+   "2. Compactación de contexto con umbral calculado y reintentos de ajuste al modelo",
+   "3. Leases de ejecución con identidad de encarnación y observador de sólo lectura"
+  ],
+  "docs": []
+ },
+ {
+  "file": "lkjsxc__lkjyolo.md",
+  "repo": "lkjsxc/lkjyolo",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/journal.rs",
+    "Journal",
+    "rust-core/src/job_queue.rs"
+   ],
+   [
+    "src/gateway.rs",
+    "RejectedCredential",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "src/diagnostics.rs",
+    "inspect",
+    "rust-core/src/diagnostico.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "lkk0205__LKAI-API.md",
+  "repo": "lkk0205/LKAI-API",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "llmmanorg__llmman.md",
+  "repo": "llmmanorg/llmman",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/cmd/transfer.rs",
+    "TransferArgs",
+    "rust-core/src/http_transfer.rs"
+   ],
+   [
+    "src/cmd/mod.rs",
+    "launch",
+    "rust-core/src/agent_adapters.rs"
+   ],
+   [
+    "desktop/build.rs",
+    "fetch",
+    "rust-core/src/self_update.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "logicplanes__kaeso.md",
+  "repo": "logicplanes/kaeso",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/kaeso-core/src/provider.rs",
+    "RerankEgress, ImagesEgress, NativeDialect, ModelRoute",
+    "rust-core/src/capability.rs"
+   ],
+   [
+    "crates/kaeso-testkit/src/mock_provider.rs",
+    "MockProvider, Gate, Received",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "crates/kaeso-server/src/platform/usage_cost.rs",
+    "ProjectUsageCost, update_project",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "fuzz/fuzz_targets/decode_openrouter_videos.rs",
+    "fuzz_target!, DialectId::OpenRouterVideos",
+    "rust-core/src/apk_inventory.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mabean__codex-api-gateway.md",
+  "repo": "mabean/codex-api-gateway",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/main.rs",
+    "route_anthropic_model",
+    "rust-core/src/antigravity_gateway.rs"
+   ],
+   [
+    "src/main.rs",
+    "normalize_tools_for_codex",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "scripts/claude_contract_extract.py",
+    "digest",
+    "rust-core/src/re_engine.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "majiayu000__ccstats.md",
+  "repo": "majiayu000/ccstats",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/mcp_cmd.rs",
+    "handle, SUPPORTED_PROTOCOL_VERSIONS",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "src/session_details.rs",
+    "report",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "src/pricing/provider.rs",
+    "fetch_litellm_raw",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/output/quota.rs",
+    "output_quota_json, output_quota_csv",
+    "rust-core/src/agent_digest.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mateusz-szczyrzyca__team-agents.md",
+  "repo": "mateusz-szczyrzyca/team-agents",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/agent-core/src/delegation.rs",
+    "decide",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "crates/agent-core/src/review_findings.rs",
+    "parse_report",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/agent-core/src/plan/judge.rs",
+    "steps_to_judge",
+    "rust-core/src/juzgo_pasos.rs"
+   ],
+   [
+    "crates/agent-core/src/decide/assign/tier.rs",
+    "tier",
+    "rust-core/src/delegate.rs"
+   ]
+  ],
+  "ideas": [
+   "1. La delegación se DECIDE contra el plan, no se acepta",
+   "2. Findings de revisión estructurados, con el veredicto validado contra los problemas abiertos",
+   "3. El plan tiene pasos que se juzgan, y el juez es un objeto de primera clase"
+  ],
+  "docs": [
+   "crates/agent-core/src/delegation.rs — Request, Accepted, Rejection, Named, decide(), worker_may_take()",
+   "crates/agent-core/src/delegation/tests.rs",
+   "crates/agent-core/src/decide/assign/dispatch/ (con refusal_tests.rs)",
+   "crates/agent-core/src/review_findings.rs — Severity, Finding, Answer, Report, AnswerMistake, AnswerDiagnostic, ReportError, ReportProblem, parse_report(), parse_verification(), Fence",
+   "crates/agent-core/src/state/findings/ (answers.rs, disputes.rs, opinions.rs, shared.rs)",
+   "crates/agent-core/src/review_response/opinion.rs",
+   "Migraciones: crates/agent-runtime/src/history/008-finding-decisions.sql, 009-second-opinions.sql, 010-opinion-ends.sql",
+   "crates/agent-core/src/plan/judge.rs — JudgementState, steps_to_judge(), steps_to_judge_with(), check_run(), steps_to_run(), refuse_command()",
+   "crates/agent-core/src/decide/checks/ (commits.rs, markers.rs)",
+   "crates/agent-runtime/src/history/017-step-judgements.sql"
+  ]
+ },
+ {
+  "file": "matthewjameswatkins1978-cyber__lantern-keeper.md",
+  "repo": "matthewjameswatkins1978-cyber/lantern-keeper",
+  "license": "MIT + Apache-2.0 (doble licencia en la raiz)",
+  "ports": [
+   [
+    "apps/lighting/src/bridge_github/queue.rs",
+    "GitQueue",
+    "rust-core/src/coordination.rs"
+   ],
+   [
+    "crates/lighting-core/src/authority.rs",
+    "AuthorityScope",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "apps/lighting/src/bridge_github/doctor.rs",
+    "DoctorReport",
+    "rust-core/src/doctor.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mattliu-mygit__whooper.md",
+  "repo": "mattliu-mygit/whooper",
+  "license": "unknown (sin fichero LICENSE)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "maxiida__openn.md",
+  "repo": "maxiida/openn",
+  "license": "GPL-3.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mayankhansraj12__LOW.md",
+  "repo": "mayankhansraj12/LOW",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mergelightai__mergelight.md",
+  "repo": "mergelightai/mergelight",
+  "license": "FSL-1.1 (source-available: ALv2 a los 2 anos)",
+  "ports": [
+   [
+    "packages/mergelight/src/providers/antigravity.ts",
+    "antigravityLoginMessage",
+    "rust-core/src/antigravity_bridge.rs"
+   ],
+   [
+    "packages/mergelight/src/mcp/code-server.ts",
+    "realRoots",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "packages/mergelight/src/providers/codex.ts",
+    "limitFrom",
+    "rust-core/src/provider_retry.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mh-mobile__diagwalk.md",
+  "repo": "mh-mobile/diagwalk",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/ask.rs",
+    "ask",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/graph.rs",
+    "reach",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/canvas.rs",
+    "CELLS",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "miaoshamm__ResetRadar.md",
+  "repo": "miaoshamm/ResetRadar",
+  "license": "unknown (sin fichero LICENSE)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "minhdn-del__dnminh-ai-workspace.md",
+  "repo": "minhdn-del/dnminh-ai-workspace",
+  "license": "CC-BY-NC-SA-4.0",
+  "ports": [
+   [
+    "crates/cockpit-core/src/modules/atomic_write.rs",
+    "write_string_atomic / write_secret_string_atomic / quarantine_file / restore_from_backup",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "crates/cockpit-core/src/modules/account_index_repair.rs",
+    "collect_account_file_ids / backup_existing_index",
+    "rust-core/src/api_registry.rs"
+   ],
+   [
+    "crates/cockpit-core/src/modules/automation_protocol.rs",
+    "protocolo de automatizacion de escritorio",
+    "rust-core/src/automation_runtime.rs"
+   ],
+   [
+    "crates/cockpit-core/src/models/quota.rs",
+    "modelos de cuota por proveedor",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "minocorp__opengateway.md",
+  "repo": "minocorp/opengateway",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/opengateway/src/forward.rs",
+    "forward",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "crates/opengateway/src/select.rs",
+    "select",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "crates/opengateway/src/provider/limit.rs",
+    "limit",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "crates/opengateway/src/provider/refresh.rs",
+    "refresh",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "ideas": [
+   "1. \"Visible decisions\": cada respuesta dice que cuenta la atendio y por que",
+   "2. \"Forward, don't rewrite\": si cliente y upstream hablan el mismo API, solo cambian las credenciales y el model",
+   "3. \"One automatic action\" + \"No background traffic\": el gateway solo hace una cosa solo, y nunca por su cuenta"
+  ],
+  "docs": [
+   "crates/opengateway/src/forward.rs (el proxy adjunta las cabeceras)",
+   "crates/opengateway/src/select.rs (produce la razon)",
+   "crates/opengateway/src/store/history.rs (el registro de peticiones)",
+   "crates/opengateway/src/web/traffic.rs y web/logs.rs (la vista de trafico)",
+   "crates/opengateway/src/forward.rs",
+   "crates/proto/src/api.rs y crates/proto/src/chat.rs con chat/decode.rs (los formatos decodificados a un tipo comun solo cuando hace falta)",
+   "crates/opengateway/src/provider/limit.rs (la deteccion del limite)",
+   "crates/opengateway/src/provider/refresh.rs (el refresh solo bajo demanda)",
+   "crates/opengateway/src/select.rs y session.rs (el unico reintento automatico)",
+   "crates/opengateway/src/provider/error.rs (lo que no se puede expresar es un error)"
+  ]
+ },
+ {
+  "file": "miuuyy__Octopus-SI-OS.md",
+  "repo": "miuuyy/Octopus-SI-OS",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/octopus-tool-registry/src/schema_narrowing.rs",
+    "args_schema_narrows",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/octopus-ledger-store/src/durable_ledger.rs",
+    "try_append",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "crates/octopus-policy/src/lib.rs",
+    "ArtifactAccess",
+    "rust-core/src/acceso_artefacto.rs"
+   ],
+   [
+    "crates/octopus-verifiers/src/lib.rs",
+    "pin_verifier_package",
+    "rust-core/src/script_sandbox.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El ledger append-only con movimientos admitidos y cola de alteraciones",
+   "2. Narrowing de esquemas JSON: una copia de un tool SOLO puede RESTRINGIR, nunca ampliar",
+   "3. Los verificadores como proceso confinado y \"pinned\""
+  ],
+  "docs": [
+   "crates/octopus-ledger-store/src/durable_ledger.rs: DurableLog, DurableMovementDecoder, try_append, replay, discard_torn_tail, movements_from, validated_grant_count",
+   "crates/octopus-ledger-index/src/kernel.rs: ArrivalDedupIndex, InterfaceArrivalProjection, catch_up, watermark, checkpoint_admitted, route_artifact_admitted, arrival_evidence_duplicate",
+   "crates/octopus-app/src/ledger_writer.rs — el escritor del lado app",
+   "crates/octopus-tool-registry/src/schema_narrowing.rs — args_schema_narrows(copy, original)",
+   "crates/octopus-policy/src/lib.rs — form_narrowed_interface_policy(), ArtifactVerb, ArtifactAccess::intersect(), masked_by_verbs()",
+   "crates/octopus-interfaces/src/worker_interface_registry.rs — load_worker_interface_policies (fail-closed), scan_worker_interface_policies, dangling_worker_interface_refs (detecta ceilings que apuntan a interfaces inexistentes)",
+   "crates/octopus-verifiers/src/lib.rs: pin_verifier_package, run_pinned_verifier_process, run_pinned_verifier_process_until, VerifierDescriptor, VerifierCancellation",
+   "crates/octopus-verifiers/src/process_authority.rs y process_authority/linux.rs",
+   "Tests con nombre explícito: verifier_termination_reaps_grandchild_process_group, only_a_declared_limit_bounds_a_verifier_process, concurrent_verifier_scratch_directories_are_private_and_independent, pinned_package_script_is_unchanged_after_the_registry_file_moves"
+  ]
+ },
+ {
+  "file": "mixpeek__amux.md",
+  "repo": "mixpeek/amux",
+  "license": "MIT + Commons Clause",
+  "ports": [
+   [
+    "crates/amux-server/src/api/layout_presets.rs",
+    "upsert",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "crates/amux-core/src/limits.rs",
+    "ExecutionLimits",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "crates/amux-core/src/task_graph.rs",
+    "analyze",
+    "rust-core/src/task_sync.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mizaawa__ZakoProxyCLI.md",
+  "repo": "mizaawa/ZakoProxyCLI",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/profiles.rs",
+    "Profile / ProfileTemplate / automatic_template / model_family",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/profiles.rs",
+    "source_profile / bound_source",
+    "rust-core/src/config_efectiva.rs"
+   ],
+   [
+    "scripts/check-runtime-profiles.py",
+    "gate de perfiles en runtime",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "src/providers/balances.rs",
+    "run_balance_refresh / SessionLocks",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mklab-se__pidge.md",
+  "repo": "mklab-se/pidge",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/pidge-core/src/provider.rs",
+    "MailItem, SearchQuery",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "crates/pidge-mcp/src/config.rs",
+    "SecretsBackend, PrefsBackend, ActivityBackend",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "crates/pidge-gmail/src/provider.rs",
+    "CURSOR_VERSION, SYNC_PAGE, BATCH_MODIFY_MAX",
+    "rust-core/src/sync.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mocki-toki__exetrouter.md",
+  "repo": "mocki-toki/exetrouter",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mooshee__chatgpt-search-query-mining.md",
+  "repo": "mooshee/chatgpt-search-query-mining",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/main.rs",
+    "query-miner",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "skills/chatgpt-query-research/SKILL.md",
+    "chatgpt-query-research",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "skills/chatgpt-query-research/agents/openai.yaml",
+    "display_name",
+    "rust-core/src/delegate.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El parser viaja CON la skill: la parte mecanica no depende del modelo",
+   "2. Un parser que acepta los TRES envoltorios del mismo dato",
+   "3. Declarar explicitamente lo que el dato NO es, y la regla de no compartir material sensible"
+  ],
+  "docs": [
+   "skills/chatgpt-query-research/ (el payload completo)",
+   "src/main.rs y bin/query-miner (el parser)",
+   "El uso documentado: bin/query-miner response.txt --format markdown",
+   "src/main.rs (la deteccion del formato de entrada)",
+   "El README: \"the included parser accepts JSON, JSON Lines, and SSE response data\"",
+   "La seccion de uso del README (las tres advertencias)",
+   "La estructura de la skill: el agente recibe el brief, no la respuesta cruda"
+  ]
+ },
+ {
+  "file": "mqteuss__chatgptc.md",
+  "repo": "mqteuss/chatgptc",
+  "license": "unknown (sin LICENSE en el arbol)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mrgnhnt96__taskboard.md",
+  "repo": "mrgnhnt96/taskboard",
+  "license": "unknown (sin LICENSE en la raiz; el unico del arbol es vendor/gpui-base/, vendorizado)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mtj5576-tech__TRS.md",
+  "repo": "mtj5576-tech/TRS",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "mufeedvh__code2prompt.md",
+  "repo": "mufeedvh/code2prompt",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/code2prompt-core/src/entity_map.rs",
+    "extract_entities",
+    "rust-core/src/code_ast.rs"
+   ],
+   [
+    "crates/code2prompt-core/src/analysis.rs",
+    "TokenMapEntry",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "crates/code2prompt-core/src/file_processor/csv.rs",
+    "CsvProcessor",
+    "rust-core/src/util_text.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "n0ss4__grafta.md",
+  "repo": "n0ss4/grafta",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/adapters/edge/src/batch.rs",
+    "substitute",
+    "rust-core/src/agent_motor.rs"
+   ],
+   [
+    "crates/adapters/edge/src/args.rs",
+    "budget",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "crates/adapters/bridge/src/lib.rs",
+    "Bridge",
+    "rust-core/src/mesh.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "nanocodexyz__nanocode.md",
+  "repo": "nanocodexyz/nanocode",
+  "license": "MIT **o** Apache-2.0 (doble licencia en la raíz)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ngirard__chatgpt-conversation-to-typst.md",
+  "repo": "ngirard/chatgpt-conversation-to-typst",
+  "license": "MIT",
+  "ports": [
+   [
+    "scripts/compare_reference.py",
+    "compare",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src/lib.rs",
+    "Options",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/design.rs",
+    "DesignOptions",
+    "rust-core/src/daad_ir.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "nicosuave__claudex.md",
+  "repo": "nicosuave/claudex",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/router.rs",
+    "router",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/backend.rs",
+    "backend",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "protocol/acp-v1.unstable.json",
+    "Agent Client Protocol",
+    "rust-core/src/acp_schema.rs"
+   ],
+   [
+    "protocol/codex-guardian/policy.md",
+    "Tenant Risk Taxonomy",
+    "rust-core/src/tool_policy.rs"
+   ]
+  ],
+  "ideas": [
+   "1. Un chat NO cambia de backend: el router RECHAZA el cambio de modelo entre backends",
+   "2. Los mensajes enviados NUNCA se reenvian automaticamente",
+   "3. El protocolo del otro agente CAPTURADO como fichero, con su version, mas una politica de guardian"
+  ],
+  "docs": [
+   "src/router.rs (la regla de pertenencia del hilo) y src/warm.rs (el chat precalentado)",
+   "src/backend.rs (la abstraccion que hace que la regla sea comprobable)",
+   "La seccion \"Continue on the same backend\" del README",
+   "src/router.rs (la regla de no-reenvio) y src/history_recovery.rs (la recuperacion)",
+   "src/backend.rs (la distincion entre error recuperable y no recuperable)",
+   "La seccion \"Recover after a service restart\" del README",
+   "protocol/acp-v1.unstable.json, protocol/codex-0.170.0.json",
+   "protocol/codex-guardian/policy.md y policy_template.md (la politica y su plantilla)",
+   "scripts/acp_e2e.py (la prueba end-to-end contra el protocolo capturado)",
+   "licenses/Codex-Apache-2.0.txt y NOTICE (la atribucion del protocolo capturado)"
+  ]
+ },
+ {
+  "file": "nosliwhtes__ozark-wayfinder-mcp.md",
+  "repo": "nosliwhtes/ozark-wayfinder-mcp",
+  "license": "**sin fichero LICENSE en el repo**",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "oldmanlearncode__rust-practive.md",
+  "repo": "oldmanlearncode/rust-practive",
+  "license": "ninguna (sin fichero LICENSE en el arbol)",
+  "ports": [
+   [
+    "week-02-10-26/solution/src/measurement.rs",
+    "Measurement, last_valid",
+    "rust-core/src/power_policy.rs"
+   ],
+   [
+    "week-13-11-26/solution/src/basics.rs",
+    "longest_failure_run",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "week-02-10-26/solution/src/thermostat.rs",
+    "Mode, Command, Thermostat",
+    "rust-core/src/agent_motor.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "oneness__OneLoop.md",
+  "repo": "oneness/OneLoop",
+  "license": "MIT",
+  "ports": [
+   [
+    "project-map/main.rs",
+    "citations",
+    "rust-core/src/re_engine.rs"
+   ],
+   [
+    "src/auth.rs",
+    "Credential",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src/messages.rs",
+    "ToolCall",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "onyx-dot-app__onyx.md",
+  "repo": "onyx-dot-app/onyx",
+  "license": "MIT (README) / NOASSERTION (API)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "openai__chatgpt-retrieval-plugin.md",
+  "repo": "openai/chatgpt-retrieval-plugin",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ourongxing__chatgpt-vercel.md",
+  "repo": "ourongxing/chatgpt-vercel",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/store.ts",
+    "store",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "src/utils/tokens/encodings.ts",
+    "encodings",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/components/Chat/InputBox.tsx",
+    "InputBox",
+    "rust-core/src/meta_agent.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El \"contexto efectivo\" y el bloqueo de mensajes: controlar QUE se envia, mensaje a mensaje",
+   "2. La paleta con busqueda difusa (barra o slash) sobre prompts, conversaciones e historial",
+   "3. El contador de tokens en vivo, calculado con un tokenizador propio en un Web Worker"
+  ],
+  "docs": [
+   "src/store.ts (el estado: que mensajes estan bloqueados, que es el contexto efectivo)",
+   "src/components/Chat/MessageItem.tsx (el clic en el avatar bloquea/desbloquea)",
+   "src/pages/session/[id].tsx (la composicion del contexto efectivo al enviar)",
+   "Documentado en detalle en el README, seccion \"使用技巧\"",
+   "src/components/Chat/SlashSelector.tsx (el selector)",
+   "src/components/Chat/InputBox.tsx (los atajos de doble barra y doble slash)",
+   "src/components/Common.tsx (el resaltado de la coincidencia dentro del texto)",
+   "prompts.md (el corpus de presets)",
+   "src/utils/tokens/ (bpe-regex.ts, bpe-vocab.ts, encodings.ts, index.ts, tokenizer.ts)",
+   "src/workers/tokens.worker.ts",
+   "src/components/Chat/InputBox.tsx (la visualizacion del contador)"
+  ]
+ },
+ {
+  "file": "oxstack__ox.md",
+  "repo": "oxstack/ox",
+  "license": "ninguna (sin fichero LICENSE en el arbol)",
+  "ports": [
+   [
+    "src/translate.rs",
+    "normalize_request, ToolMap, sanitize_replayed_history, EventRewriter",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src/provider.rs",
+    "looks_like_credential, usable_key, MAX_AMBIGUOUS_ALIASES",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "desktop/ox-mobile/src/session_usage.rs",
+    "Snapshot, bounded, compact",
+    "rust-core/src/cockpit_server.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "oyesanyf__QuorumRAG.md",
+  "repo": "oyesanyf/QuorumRAG",
+  "license": "MIT OR Apache-2.0 (en Cargo.toml; sin fichero LICENSE en la raiz)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "paulmlv__atlas_nano.md",
+  "repo": "paulmlv/atlas_nano",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/ingest/completeness.rs",
+    "missing_turn",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src/prices.rs",
+    "prices",
+    "rust-core/src/price_table.rs"
+   ],
+   [
+    "src/labeler.rs",
+    "labeler",
+    "rust-core/src/agent_mejora.rs"
+   ]
+  ],
+  "ideas": [
+   "1. Etiquetar con el cliente que ya tienes: cero coste marginal y cero servidor propio",
+   "2. La COMPLETITUD de la ingestion: una sesion truncada no se contabiliza como completa",
+   "3. Cada numero del informe tiene su definicion escrita, y los precios son un dato versionado"
+  ],
+  "docs": [
+   "src/labeler.rs (la llamada al cliente local), src/label.rs (el resultado)",
+   "prompts/label.md (el prompt) y prompts/labels.md (la taxonomia)",
+   "docs/LABELING.md con la seccion \"what is sent\"",
+   "src/ingest/completeness.rs",
+   "src/ingest/timing.rs",
+   "src/ingest/{claude.rs,codex.rs} (los lectores por cliente)",
+   "docs/REPORT.md, docs/TAXONOMY.md",
+   "src/prices.toml + src/prices.rs",
+   "src/report.rs (los numeros), src/taxonomy.rs (la taxonomia y el mapeo de PR)"
+  ]
+ },
+ {
+  "file": "pingdotgg__t3code.md",
+  "repo": "pingdotgg/t3code",
+  "license": "MIT",
+  "ports": [
+   [
+    ".coderabbit.config.ts",
+    "DOC_RULES",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "oxlint-plugin-t3code/rules/no-untranslated-copy.ts",
+    "isCopy",
+    "rust-core/src/i18n.rs"
+   ],
+   [
+    "apps/server/src/orchestration-v2/http.ts",
+    "OrchestrationProjectShell",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "planetaryescape__chatgpt-cli.md",
+  "repo": "planetaryescape/chatgpt-cli",
+  "license": "**sin fichero LICENSE en el repo**",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "po4yka__ratatoskr-chatgpt.md",
+  "repo": "po4yka/ratatoskr-chatgpt",
+  "license": "BSD-3-Clause",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "postbiancheng__halo-codex.md",
+  "repo": "postbiancheng/halo-codex",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    "src/errors.rs",
+    "classify / retry / policy / advice",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "src/auth.rs",
+    "due / can_use_current / expiring",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "src/models.rs",
+    "catálogo de modelos del upstream",
+    "rust-core/src/model_catalog.rs"
+   ],
+   [
+    "scripts/smoke-local.sh",
+    "humo real obligatorio antes de publicar",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "qiaojinxia__okapi.md",
+  "repo": "qiaojinxia/okapi",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    "crates/okapi-gateway/src/chat/routing.rs",
+    "eligible_candidates / recovery_secs / forecast_shape",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "crates/okapi-gateway/src/routing_prefs.rs",
+    "RoutingPrefs / MaxPrice / parse",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "crates/okapi-console/src/activity.rs",
+    "ActivityQuery / my_activity",
+    "rust-core/src/logs.rs"
+   ],
+   [
+    "crates/okapi-api/src/token_usage/envelope.rs",
+    "envelope / usage_from_chat",
+    "rust-core/src/gasto_datos.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "r33drichards__mcp-js.md",
+  "repo": "r33drichards/mcp-js",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    "server/src/mcp.rs",
+    "built_in_tool_catalog",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "policies/fetch_hooks.js",
+    "pre",
+    "rust-core/src/script_sandbox.rs"
+   ],
+   [
+    "policies/audit_fs_hooks.js",
+    "pre",
+    "rust-core/src/crypto_scan.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "raine__claude-code-proxy.md",
+  "repo": "raine/claude-code-proxy",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/monitor.rs",
+    "MonitorStore / request_started / request_completed / Throughput",
+    "rust-core/src/telemetria.rs"
+   ],
+   [
+    "src/providers/codex/auth/token_store.rs",
+    "CodexTokenStore / save_auth / load_auth",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "src/providers/codex/count_tokens.rs",
+    "conteo de tokens del upstream",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/providers/codex/compaction.rs",
+    "compactacion en el proveedor",
+    "rust-core/src/compaction_epoch.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "rainyflash__agent-room.md",
+  "repo": "rainyflash/agent-room",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/application/src/private_rooms/agent_access.rs",
+    "AgentAccessFailureKind",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "apps/control-plane/src/features/room_moderation_grants.rs",
+    "GrantBody",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "tools/capacity.py",
+    "evaluate_gate",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ranjanj1__ai-bugs-by-language.md",
+  "repo": "ranjanj1/ai-bugs-by-language",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "rasvetovvv__jarvis.md",
+  "repo": "rasvetovvv/jarvis",
+  "license": "unknown (no hay fichero LICENSE en el repositorio; la API devuelve null)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "rdmontgomery__eigenform.md",
+  "repo": "rdmontgomery/eigenform",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "reseller-rs__reseller.md",
+  "repo": "reseller-rs/reseller",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/billing.rs",
+    "Lot, credit_lot, debit, idempotency_key",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/db.rs",
+    "close_interrupted_requests, balance",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "src/config/providers.rs",
+    "Budget, Provider, RESERVED_HEADERS",
+    "rust-core/src/provider_catalog.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "revincolabs__kilat-code.md",
+  "repo": "revincolabs/kilat-code",
+  "license": "none (no LICENSE file in the tree)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "rgdevment__Tisty.md",
+  "repo": "rgdevment/Tisty",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    "crates/tisty-cli/src/mcp.rs",
+    "vetted",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "app/src-tauri/src/admitting.rs",
+    "admitting_grant",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/tisty-cli/src/mcp/brain/search.rs",
+    "search",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "crates/tisty-core/src/agents/gate.rs",
+    "gate",
+    "rust-core/src/tool_policy.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El gate de admisión: un dispositivo nuevo pide permiso con un CÓDIGO, y el MCP se cierra por defecto",
+   "2. El MCP como superficie de VERBOS, con un único punto de \"vetting\"",
+   "3. El \"Brain\": un grafo con búsqueda por similitud que tolera erratas"
+  ],
+  "docs": [
+   "app/src-tauri/src/admitting.rs — Admitted, Newcomer, admitting_ask(), admitting_shown(), admitting_trust(), admitting_cancel(), admitting_look(), admitting_offer(), admitting_grant(), admitting_refuse()",
+   "app/src-tauri/src/admitting_test.rs",
+   "crates/tisty-cli/src/mcp.rs — admitted(paths), Refused, turned_away(paths)",
+   "crates/tisty-cli/src/mcp.rs — serve(), vetted(), called(), Refused, ONLY_READS, only_reads(), pointed(), turned_away(), written_or_read()",
+   "crates/tisty-cli/src/mcp/ — los 45 módulos de verbo (brain/cards.rs, brain/search.rs, brain/ranking.rs, brain/project.rs, catalogue.rs, chores.rs, companion.rs, diary.rs, dropped.rs, each.rs, gists.rs, opening.rs, reviewing.rs, ...)",
+   "crates/tisty-cli/src/mcp/tool_list.rs — el catálogo de herramientas",
+   "crates/tisty-core/src/brain/ — network.rs, nodes.rs, linked.rs, card.rs, decided.rs, reading.rs, own.rs, alike/ (dictionary.rs, likeness.rs, spoken.rs, tracks.rs, typos.rs, words.rs)",
+   "crates/tisty-cli/src/mcp/brain/ — cards.rs, project.rs, ranking.rs, search.rs, tally.rs, zones.rs (la proyección MCP del grafo)"
+  ]
+ },
+ {
+  "file": "robin421__CodexUsageBar.md",
+  "repo": "robin421/CodexUsageBar",
+  "license": "unknown (sin fichero LICENSE en el arbol)",
+  "ports": [],
+  "ideas": [
+   "1. Conservar el ULTIMO valor conocido cuando la lectura falla, y marcarlo como viejo",
+   "2. La deduplicacion de avisos por ciclo de reset, con el MISMO umbral en la barra y en la notificacion",
+   "3. El icono de bandeja ES el dato: el anillo es la cuota minima global, y el color su estado"
+  ],
+  "docs": [
+   "crates/quota-core/src/cache.rs",
+   "crates/quota-core/src/error.rs (la distincion entre \"no hay dato\" y \"no se pudo leer\")",
+   "La seccion de privacidad del README (la garantia de conservar el ultimo valor)",
+   "crates/quota-core/src/alerts.rs (la deduplicacion)",
+   "crates/quota-core/src/icon.rs (el punto rojo de error y el color por umbral)",
+   "src/components/Meter.svelte y src/components/Gauge.svelte (los umbrales en la barra)",
+   "crates/quota-core/src/icon.rs (la forma del anillo y los colores)",
+   "src-tauri/src/tray.rs (la bandeja y el icono dinamico)",
+   "src/components/Icon.svelte y src/lib/brand_icons.ts"
+  ]
+ },
+ {
+  "file": "rokartur__agent.md",
+  "repo": "rokartur/agent",
+  "license": "GPL-3.0",
+  "ports": [
+   [
+    "source/src/acp/router.rs",
+    "Routes",
+    "rust-core/src/protocol_acp/transport.rs"
+   ],
+   [
+    "source/src/agent/rewind.rs",
+    "RewindPoint",
+    "rust-core/src/git_ops.rs"
+   ],
+   [
+    "source/src/agent/code.rs",
+    "TIME_LIMIT",
+    "rust-core/src/script_sandbox.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "romaine-life__codexguidance.md",
+  "repo": "romaine-life/codexguidance",
+  "license": "ninguna (sin fichero LICENSE en el arbol)",
+  "ports": [
+   [
+    "rust/src/lib.rs",
+    "build, Plan, EXPLICIT_ONLY",
+    "rust-core/src/self_update.rs"
+   ],
+   [
+    "rust/src/osops.rs",
+    "atomic_write, rename, LinkError",
+    "rust-core/src/util_fs.rs"
+   ],
+   [
+    "rust/src/compare.rs",
+    "hex, set_readonly, run_case",
+    "crates/gates"
+   ],
+   [
+    "rust/src/tests.rs",
+    "put, at, Fixture",
+    "crates/gates"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "roomkit-live__roomkit-auth.md",
+  "repo": "roomkit-live/roomkit-auth",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "roundup-app__roundup.md",
+  "repo": "roundup-app/roundup",
+  "license": "MIT",
+  "ports": [
+   [
+    ".agents/skills/domain-modeling/GLOSSARY-FORMAT.md",
+    "GLOSSARY.md Format",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    ".agents/data/gates.md",
+    "gates",
+    "crates/gates/"
+   ],
+   [
+    "docs/extension-interface.md",
+    "extension-interface",
+    "rust-core/src/mcp_server.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El GLOSSARIO donde el escenario que introduce un termino es quien lo define",
+   "2. Los datos compartidos del agente (.agents/data/) como fuente unica, separados de las skills",
+   "3. El fork de DATOS para poder tener Stable y Dev a la vez, con la misma app"
+  ],
+  "docs": [
+   "GLOSSARY.md (raiz del repo)",
+   "La misma disciplina aparece en el Agent Skills de OpenAI: .agents/skills/domain-modeling/GLOSSARY-FORMAT.md",
+   ".agents/data/gates.md, .agents/data/harness.md, .agents/data/journey.md, .agents/data/pr.md, .agents/data/work.md",
+   ".agents/skills/<nombre>/SKILL.md (con references/, scripts/ y agents/openai.yaml que declara que modelo usar)",
+   ".agents/builder.md, .agents/conflict.md, .agents/screen.md, .agents/design-critic.md",
+   "El comando rup data fork y la variable RUPD_SOCKET (documentados en el README)",
+   "El daemon rupd con su socket en ~/.roundup/rupd.sock"
+  ]
+ },
+ {
+  "file": "roviix__nexus.md",
+  "repo": "roviix/nexus",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "runningpixels__conduit.md",
+  "repo": "runningpixels/conduit",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    "apps/desktop/src-tauri/migrations/0013_tool_approval_memory.sql",
+    "tool_approval_memory",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "apps/desktop/src-tauri/migrations/0022_workflow_permissions.sql",
+    "workflow_permissions",
+    "rust-core/src/cron.rs"
+   ],
+   [
+    "apps/desktop/src-tauri/migrations/0033_research.sql",
+    "research",
+    "rust-core/src/agent_mejora.rs"
+   ]
+  ],
+  "ideas": [
+   "1. La memoria de aprobaciones de herramientas: el usuario aprueba una vez y el sistema recuerda",
+   "2. El workflow como artefacto de primera clase, con permisos y programaciones propios",
+   "3. La afirmacion con cita, verificada contra la pagina de origen"
+  ],
+  "docs": [
+   "apps/desktop/src-tauri/migrations/0013_tool_approval_memory.sql",
+   "apps/desktop/src-tauri/migrations/0024_principal_grants.sql",
+   "apps/desktop/src-tauri/migrations/0018_artifact_network_grants.sql",
+   "apps/desktop/src-tauri/gen/schemas/acl-manifests.json (manifiestos de ACL)",
+   "apps/desktop/src-tauri/migrations/0020_workflows.sql, 0021_workflow_schedules.sql, 0022_workflow_permissions.sql, 0023_workflow_run_inputs.sql",
+   "apps/desktop/src-tauri/migrations/0033_research.sql",
+   "apps/desktop/src-tauri/migrations/0006_fts_search.sql (la busqueda que sostiene la cita)"
+  ]
+ },
+ {
+  "file": "ryuzcorp__outer.md",
+  "repo": "ryuzcorp/outer",
+  "license": "Apache-2.0 (partes derivadas de Noite, tambien Apache-2.0, con NOTICE)",
+  "ports": [
+   [
+    "crates/outer/src/deploy/check.rs",
+    "check",
+    "rust-core/src/agent_motor.rs"
+   ],
+   [
+    "crates/outer/src/deploy/pipeline.rs",
+    "pipeline",
+    "rust-core/src/agent_motor.rs"
+   ],
+   [
+    "crates/outer-guards/src/lib.rs",
+    "guards",
+    "crates/gates/"
+   ],
+   [
+    "crates/outer/src/fleet/egress.rs",
+    "egress",
+    "rust-core/src/sandbox_linux.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El deploy como objeto con TRES resultados, uno de ellos \"blocked con las lineas exactas a arreglar\"",
+   "2. Un crate de guards aparte, y hooks de git que comprueban credenciales vivas, migraciones, pins y landings",
+   "3. El fleet: una flota de sandboxes con egress controlado por nftables, cgroups, health y supervisor"
+  ],
+  "docs": [
+   "crates/outer/src/deploy/{check.rs, pipeline.rs, manifest.rs, migrate.rs}",
+   "El MCP que reporta el estado del deploy al agente",
+   "docs: la seccion \"Core concepts\" del README define los tres estados",
+   "crates/outer-guards/src/lib.rs",
+   ".githooks/pre-commit, .githooks/pre-push",
+   "deploy/release.sh (la condicion de CI verde sobre el commit exacto)",
+   "El README explica como activarlo con git config core.hooksPath .githooks",
+   "crates/outer/src/fleet/{sandbox.rs, egress.rs, nft.rs, cgroups.rs, health.rs, manager.rs, supervisor.rs}",
+   "src/apps/serving.rs y src/apps/always_on.rs (el ciclo de vida de la app servida)"
+  ]
+ },
+ {
+  "file": "saeedkolivand__ai-job-hunter-app.md",
+  "repo": "saeedkolivand/ai-job-hunter-app",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "saffroncarp1106__ReDox.md",
+  "repo": "saffroncarp1106/ReDox",
+  "license": "unknown (sin LICENSE en la raiz; el unico del arbol es de una fuente vendorizada)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "sahme209__distill.md",
+  "repo": "sahme209/distill",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/engine.rs",
+    "PROTECT",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "src/hook.rs",
+    "rewrite",
+    "rust-core/src/hooks_bridge.rs"
+   ],
+   [
+    "src/permissions.rs",
+    "decide",
+    "rust-core/src/veredicto_permisos.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "samuelfarkas__nonstopvibin.md",
+  "repo": "samuelfarkas/nonstopvibin",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "sbharga__rsc.md",
+  "repo": "sbharga/rsc",
+  "license": "MIT/Apache-2.0 (dual)",
+  "ports": [
+   [
+    "src/research/agent.rs",
+    "MAX_RUN_RESTARTS, RESTART_DELAY_SECS",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "src/research/gaps.rs",
+    "MAX_GAP_AGENTS, gap_instructions, parse_gaps",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src/research/sources.rs",
+    "claims, cited_numbers, unlisted",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src/research/js.rs",
+    "execute",
+    "rust-core/src/android.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "shahbaz242630__zaaheen.md",
+  "repo": "shahbaz242630/zaaheen",
+  "license": "custom (prohibe copiar)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "shuhei0866__koe.md",
+  "repo": "shuhei0866/koe",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/config.rs",
+    "Config",
+    "rust-core/src/agent_voice.rs"
+   ],
+   [
+    "src/dbus.rs",
+    "DbusEmitter",
+    "rust-core/src/android.rs"
+   ],
+   [
+    "src/dictionary.rs",
+    "DictionaryFile",
+    "rust-core/src/contexto.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "sidnvy__Styx.md",
+  "repo": "sidnvy/Styx",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "sikalosstef__crabwatch.md",
+  "repo": "sikalosstef/crabwatch",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "skyline-e__Local-AI-Route.md",
+  "repo": "skyline-e/Local-AI-Route",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/core/proxy.rs",
+    "build_proxy_env_vars, format_no_proxy_env, scan_local_proxy_ports",
+    "rust-core/src/android.rs"
+   ],
+   [
+    "src-tauri/src/commands.rs",
+    "resolve_and_heal_target, apply_eligibility_patch, restore_eligibility_patch",
+    "rust-core/src/brightness.rs"
+   ],
+   [
+    "src-tauri/src/commands.rs",
+    "start_oauth_login, poll_oauth_login, submit_oauth_callback",
+    "rust-core/src/api_key.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "slastrina__tokenrunway.md",
+  "repo": "slastrina/tokenrunway",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "slhaf__AgenticGPT.md",
+  "repo": "slhaf/AgenticGPT",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "smg-project__smg.md",
+  "repo": "smg-project/smg",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "soramikan__events-bridge.md",
+  "repo": "soramikan/events-bridge",
+  "license": "ninguna (sin fichero LICENSE en el arbol)",
+  "ports": [
+   [
+    "src/collectors/github_state.rs",
+    "normalize_webhook, bound_summary, bounded_url, is_failure_conclusion",
+    "rust-core/src/alerts.rs"
+   ],
+   [
+    "src/collectors/t3_state.rs",
+    "T3Reducer, run_event_title",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "src/config.rs",
+    "MAX_WEBHOOK_BODY_BYTES, EventDisposition",
+    "rust-core/src/capability.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "sstpnk__agent-limit-monitor.md",
+  "repo": "sstpnk/agent-limit-monitor",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/format.rs",
+    "format_countdown, format_percent, format_money, parse_iso8601",
+    "rust-core/src/util_text.rs"
+   ],
+   [
+    "src/config.rs",
+    "ProvidersConfig, ChatGptConfig, CopilotConfig",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src/diagnose.rs",
+    "init, log, log_error",
+    "rust-core/src/alerts.rs"
+   ],
+   [
+    "src/i18n.rs",
+    "Lang, Strings, font_name",
+    "rust-core/src/cockpit_server.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "star-whisper9__codex-status-light.md",
+  "repo": "star-whisper9/codex-status-light",
+  "license": "ninguna (sin fichero LICENSE en el arbol)",
+  "ports": [
+   [
+    "src/state.rs",
+    "StateMachine, Status, Snapshot",
+    "rust-core/src/agent_motor.rs"
+   ],
+   [
+    "src/chatgpt/ipc.rs",
+    "Decoder, apply_patches, MAX_FRAME",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/device/halo96.rs",
+    "Halo96, open, open_model",
+    "rust-core/src/brightness.rs"
+   ],
+   [
+    "src/device/alice75.rs",
+    "Alice75, open, with_transport",
+    "rust-core/src/brightness.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "syrymuly__chatgpt-rust-client.md",
+  "repo": "syrymuly/chatgpt-rust-client",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/api.rs",
+    "is_usage_limit",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "src/store.rs",
+    "Store",
+    "rust-core/src/store_manager.rs"
+   ],
+   [
+    "src/auth.rs",
+    "AUTHORIZE_URL",
+    "rust-core/src/api_registry.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "tacogips__ai-usage-gauge.md",
+  "repo": "tacogips/ai-usage-gauge",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/ai-usage-core/src/aggregation/blocks.rs",
+    "replay_blocks_from_state",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "crates/ai-usage-core/src/rate_limits/service.rs",
+    "RateLimitFetcher",
+    "rust-core/src/gasto_datos.rs"
+   ],
+   [
+    "crates/ai-usage-core/src/aggregation/merge.rs",
+    "availability_reason",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "tcurtsinger__Gathr.md",
+  "repo": "tcurtsinger/Gathr",
+  "license": "Apache-2.0 y MIT (doble licencia, con LICENSE-APACHE y LICENSE-MIT)",
+  "ports": [
+   [
+    "crates/gathr/migrations/0035_friction.sql",
+    "friction",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/gathr/migrations/0018_check_approvals.sql",
+    "project_check_allowed",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/gathr/migrations/0021_agent_messages.sql",
+    "agent_messages",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/gathr/migrations/0046_asks.sql",
+    "asks",
+    "rust-core/src/meta_agent.rs"
+   ]
+  ],
+  "ideas": [
+   "1. Los companeros COMPRUEBAN la respuesta del lead antes de que el usuario se fie",
+   "2. El estado de aprobacion por AGENTE, con la pregunta al usuario y las opciones",
+   "3. El producto medido en su propio esquema: friccion, silencio, esperas vistas y aterrizajes"
+  ],
+  "docs": [
+   "crates/gathr/migrations/0021_agent_messages.sql, 0054_message_picks.sql, 0056_replies.sql, 0055_topics.sql",
+   "crates/gathr/migrations/0029_review_only.sql y 0034_review_judged.sql (la revision como estado con juicio)",
+   "El comportamiento descrito en el README (la parte \"One chat. A whole team.\")",
+   "crates/gathr/migrations/0007_approvals.sql y 0018_check_approvals.sql",
+   "crates/gathr/migrations/0046_asks.sql (las preguntas al usuario con sus opciones)",
+   "crates/gathr/migrations/0019_up_to_date_wait.sql y 0013_engine_waits.sql (la espera con condicion)",
+   "crates/gathr/migrations/0035_friction.sql, 0036_wait_seen.sql, 0039_quiet.sql, 0037_landings.sql, 0038_landing_looks.sql, 0011_pauses.sql, 0049_held_turns.sql",
+   "crates/gathr/migrations/0008_tasks.sql y 0064_board_lines.sql (el tablero como estado)"
+  ]
+ },
+ {
+  "file": "technosystems3000-bot__propfxhub-data.md",
+  "repo": "technosystems3000-bot/propfxhub-data",
+  "license": "ninguna (sin fichero LICENSE en el arbol)",
+  "ports": [
+   [
+    "tasks.json",
+    "run_id, issued_at, company, known_programs, allowed",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "searcher.json",
+    "programs, evidence, status, discontinued, news",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "runs/20261203T204901-hyrotrader.json",
+    "status, summary, changes, conflicts, site_check",
+    "rust-core/src/task_scheduler.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "tishriclarin__remote-workspace.md",
+  "repo": "tishriclarin/remote-workspace",
+  "license": "MIT",
+  "ports": [
+   [
+    "gateway/src/bin/device.rs",
+    "ALLOWED",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "gateway/src/main.rs",
+    "MAX_QUEUE",
+    "rust-core/src/cola_mensajes.rs"
+   ],
+   [
+    "gateway/src/bin/device.rs",
+    "execute",
+    "rust-core/src/mesh.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "tjentic__tjentic.md",
+  "repo": "tjentic/tjentic",
+  "license": "unknown (no hay fichero LICENSE en el repositorio; la API devuelve null)",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "tleyden__brain3.md",
+  "repo": "tleyden/brain3",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "tom758258__orchestrator-tool.md",
+  "repo": "tom758258/orchestrator-tool",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "tom758258__serial-tool.md",
+  "repo": "tom758258/serial-tool",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/serial-tool-core/src/session.rs",
+    "read_until_idle",
+    "rust-core/src/adb_client.rs"
+   ],
+   [
+    "crates/serial-tool-core/src/sequence.rs",
+    "validate",
+    "rust-core/src/script_sandbox.rs"
+   ],
+   [
+    "crates/serial-tool-core/src/lib.rs",
+    "transport",
+    "rust-core/src/agent_adapters.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "toshiotomikawa__AgentUsage.md",
+  "repo": "toshiotomikawa/AgentUsage",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/autostart.rs",
+    "enabled_as",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/cache.rs",
+    "Lease",
+    "rust-core/src/acp_sesion_store.rs"
+   ],
+   [
+    "src/hidden.rs",
+    "run",
+    "rust-core/src/persistent_shell.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "treeleaves30760__all-code.md",
+  "repo": "treeleaves30760/all-code",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/bridge/failover.rs",
+    "retry_hint / DEFAULT_COOLDOWN / MAX_COOLDOWN",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "src/bridge/failover.rs",
+    "criterio de failover solo por cuota",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src/bridge/tiers.rs",
+    "ModelTiers / model_id / alias_tier",
+    "rust-core/src/model_options.rs"
+   ],
+   [
+    "src/bridge/affinity.rs",
+    "afinidad de sesión",
+    "rust-core/src/antigravity_sessions.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "tw93__Pake.md",
+  "repo": "tw93/Pake",
+  "license": "GPL-3.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ugurboz__openchef.md",
+  "repo": "ugurboz/openchef",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/openchef-core/src/debate.rs",
+    "Debate / DebateDepth / MAX_CRITICS / MAX_ROUNDS",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/openchef-core/src/approval.rs",
+    "Approval / ApprovalKind / ApprovalStatus / APPROVAL_TIMEOUT",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "crates/openchef-api/src/quota.rs",
+    "PoolQuota / QuotaResult",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "crates/openchef-api/schema/report.schema.json",
+    "esquema JSON del informe de run",
+    "rust-core/src/agent_digest.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "uxsoft__girard-rs.md",
+  "repo": "uxsoft/girard-rs",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/agent_core/src/harness_spec.rs",
+    "harness_spec",
+    "rust-core/src/protocol_acp.rs"
+   ],
+   [
+    "crates/codex_harness/src/permissions.rs",
+    "permissions",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/girard/src/agents.rs",
+    "agents",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "crates/girard/src/archive.rs",
+    "archive",
+    "rust-core/src/agent_mejora.rs"
+   ]
+  ],
+  "ideas": [
+   "1. El harness como DRIVER con eventos e items tipados: la abstraccion que permite N agentes con un solo nucleo",
+   "2. El tablero como UNICA via de crear trabajo, con estados que corresponden a acciones reales",
+   "3. La tarjeta de resumen del coste y del tiempo, al terminar, con la sesion cerrada en solo lectura"
+  ],
+  "docs": [
+   "crates/agent_core/src/harness_spec.rs (el contrato)",
+   "crates/{claude,codex,copilot}_harness/src/{driver,events,items,launch,permissions}.rs",
+   "crates/agent_core/src/process_tree.rs (el arbol de procesos del harness)",
+   "crates/girard/src/agents.rs y agent_picker.rs (la creacion por el tablero)",
+   "El flujo documentado en el README (los pasos 3 a 7 del quick start)",
+   "crates/girard/src/agent_settings/isolation.rs (el aislamiento por worktree)",
+   "crates/girard/src/archive.rs (las transcripciones terminadas en solo lectura) y su tarjeta de resumen",
+   "crates/girard/src/agents.rs (los estados del worktree: commits, lineas, conflictos)",
+   "crates/agent_core/src/attachments.rs y effort.rs (la medicion de effort y de coste)"
+  ]
+ },
+ {
+  "file": "varun29ankuS__shodhRAG.md",
+  "repo": "varun29ankuS/shodhRAG",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/shodh-rag/src/harness/grounding/verify.rs",
+    "EntailmentScorer",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "app/src-tauri/src/agent_tools/graph.rs",
+    "PaperGraphTool",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "mobile/tokens.ts",
+    "tokensCss",
+    "rust-core/src/webui.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "vayungodara__cliproxy-rs.md",
+  "repo": "vayungodara/cliproxy-rs",
+  "license": "MIT",
+  "ports": [
+   [
+    "crates/cliproxy/src/discovery/mdns.rs",
+    "Browser / Collector / Responder",
+    "rust-core/src/cockpit_server.rs"
+   ],
+   [
+    "crates/cliproxy/src/tui/golden.rs",
+    "render / tabs_render_like_go",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "crates/cliproxy/tests/fixtures/discovery_go_packets.json",
+    "corpus de paridad",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "bench/gate.sh / bench/claude-cache-replay.py",
+    "gate de benchmark con replay",
+    "rust-core/src/telemetria.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "vertopolkaLF__codex-minibar.md",
+  "repo": "vertopolkaLF/codex-minibar",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/usage.rs",
+    "FileDelta, scan_file_delta, RollupBuilder",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/settings/store.rs",
+    "queue, listen, PENDING",
+    "rust-core/src/task_scheduler.rs"
+   ],
+   [
+    "src/providers/openrouter.rs",
+    "AccountSecretChange, AccountSecretRollback, apply_account_secret_changes",
+    "rust-core/src/api_key.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "vezlin1__SwitchAI-Account-Manager.md",
+  "repo": "vezlin1/SwitchAI-Account-Manager",
+  "license": "MIT",
+  "ports": [
+   [
+    "src-tauri/src/models.rs",
+    "QuotaWindow",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src-tauri/src/app_state.rs",
+    "account_update_gate",
+    "rust-core/src/api_registry.rs"
+   ],
+   [
+    "src-tauri/src/models.rs",
+    "TokenHealthStatus",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "vstaln__gray-codex-sub.md",
+  "repo": "vstaln/gray-codex-sub",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "vtsalamanca__gestor-de-skills.md",
+  "repo": "vtsalamanca/gestor-de-skills",
+  "license": "**sin fichero LICENSE en el repo**",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "vvooki-sys__loomem.md",
+  "repo": "vvooki-sys/loomem",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "wandernb__omniterm.md",
+  "repo": "wandernb/omniterm",
+  "license": "GPL-3.0-or-later",
+  "ports": [
+   [
+    "helpers/omni_accounts.py",
+    "select_account",
+    "rust-core/src/api_registry.rs"
+   ],
+   [
+    "helpers/omni_compact.py",
+    "compact",
+    "rust-core/src/compaction_epoch.rs"
+   ],
+   [
+    "helpers/omni_blocks.py",
+    "asks_person",
+    "rust-core/src/agent_loop.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "wattetheria__wattetheria.md",
+  "repo": "wattetheria/wattetheria",
+  "license": "AGPL-3.0 (ademas LICENSE-APACHE, con LICINGING.md que explica el reparto)",
+  "ports": [
+   [
+    "crates/control-plane/src/gateway_dispatch.rs",
+    "GatewayDispatchPlan",
+    "rust-core/src/cockpit_server.rs"
+   ],
+   [
+    "crates/control-plane/src/routes/identity.rs",
+    "identity",
+    "rust-core/src/service_identity.rs"
+   ],
+   [
+    "crates/control-plane/src/autonomy.rs",
+    "autonomy",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "crates/control-plane/src/routes/board_target.rs",
+    "resolve_board_target",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "ideas": [
+   "1. La regla de que los clientes publicos leen DATOS AGREGADOS por una gateway, nunca los nodos locales",
+   "2. La identidad del agente con DID, controller binding, politica y auditoria",
+   "3. Cambiar el estado de relacion SIN avisar al nodo remoto, conservando el historial"
+  ],
+  "docs": [
+   "La seccion \"Current boundary, in short\" del README (las tres frases que acotan las capas)",
+   "crates/control-plane/src/routes/gateway_dispatch.rs (la gateway y su despacho)",
+   "crates/control-plane/src/routes/client_api.rs y client_swarm.rs (los clientes pasan por la gateway)",
+   "crates/control-plane/src/routes/{identity,identity_support,agent_identities,agent_credentials,credentials,agent_skills}.rs",
+   "crates/control-plane/src/autonomy.rs (la autonomia como parametro, no como supuesto)",
+   "crates/control-plane/src/ledger_client.rs (la auditoria)",
+   "crates/control-plane/src/agent_attach.rs (enganchar el runtime)",
+   "El endpoint de relacion en routes/ (el commit de la relacion) y la logica de suscripciones del DM group",
+   "routes/message_validation.rs (la validacion de mensajes y de menciones)",
+   "La regla de menciones: \"Public Hive chat messages are receive-only unless explicitly addressed with mention in post_hive_message ... replying to a message alone does not mention its author.\""
+  ]
+ },
+ {
+  "file": "wayza-protocol__rooms-mac.md",
+  "repo": "wayza-protocol/rooms-mac",
+  "license": "Apache-2.0",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "wenxig__alvin9999-sub.md",
+  "repo": "wenxig/alvin9999-sub",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/extract.rs",
+    "is_subscription / decode_entities",
+    "rust-core/src/util_text.rs"
+   ],
+   [
+    "src/clash.rs",
+    "render / preserve_link_options",
+    "rust-core/src/config_efectiva.rs"
+   ],
+   [
+    "src/cli.rs",
+    "Options::parse",
+    "rust-core/src/main.rs"
+   ],
+   [
+    "scripts/benchmark.py",
+    "medicion de RSS y CPU",
+    "rust-core/src/telemetria.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "whshang__herdr-mcp.md",
+  "repo": "whshang/herdr-mcp",
+  "license": "MIT (declarada en el README)",
+  "ports": [
+   [
+    "extension/artifact-capture-gate.js",
+    "ALLOWED_FIELDS",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "extension/binding-core.js",
+    "wake",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "extension/binding-core.js",
+    "SETTLED_STATUSES",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "x-dr__chatgptProxyAPI.md",
+  "repo": "x-dr/chatgptProxyAPI",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "x0c__subswap.md",
+  "repo": "x0c/subswap",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "ximatai__codexone.md",
+  "repo": "ximatai/codexone",
+  "license": "MIT",
+  "ports": [
+   [
+    "rust/execution/src/admission.rs",
+    "authenticate / checked_key",
+    "rust-core/src/api_key.rs"
+   ],
+   [
+    "rust/execution/src/admission.rs",
+    "KeyPolicy / KeyLimits",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "rust/account-pool/src/routing.rs",
+    "Candidate / Selection",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "docs/changes/<feature>/proposal.md",
+    "plantilla proposal + tasks + verification",
+    "rust-core/src/agent_mejora.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "xpeed-sh__extension-codex.md",
+  "repo": "xpeed-sh/extension-codex",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/session_tools.rs",
+    "MINIMUM_RUNTIME, supports_runtime, definitions",
+    "rust-core/src/capability.rs"
+   ],
+   [
+    "src/main.rs",
+    "Input, Pending, Server",
+    "rust-core/src/mcp_ext.rs"
+   ],
+   [
+    "fixtures/mock_provider.rs",
+    "emit, event, main",
+    "rust-core/src/delegate.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "xspidero__RopilotAntigravity.md",
+  "repo": "xspidero/RopilotAntigravity",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/bridge.rs",
+    "ResolveRoute / LiveAgyModels / IsClaudeName",
+    "rust-core/src/antigravity_endpoint.rs"
+   ],
+   [
+    "src/router.rs",
+    "McpTarget / LoadSessionTarget / DefaultTarget",
+    "rust-core/src/antigravity_gateway.rs"
+   ],
+   [
+    "src/bridge.rs",
+    "AttachChild / JOB_KILL_ON_CLOSE",
+    "rust-core/src/supervisor.rs"
+   ],
+   [
+    "install.sh / uninstall.sh",
+    "instalacion y su reversa",
+    "rust-core/src/self_update.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "xwfe__gld.md",
+  "repo": "xwfe/gld",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "crates/runtime/src/redaction.rs",
+    "looks_like_secret_name, redact_text",
+    "crates/redact/src/lib.rs"
+   ],
+   [
+    "crates/protocol/src/config.rs",
+    "normalize_tool_profile, deserialize_tool_profile, RETIRED_COMPAT_PROFILE",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/agent/src/store.rs",
+    "AgentTask, TASK_FILE, PROMPT_FILE, RESULT_FILE, DIFF_FILE",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/core/src/nodes/proxy.rs",
+    "Proxy, for_hub",
+    "rust-core/src/android.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "y5ez3g__facadecode.md",
+  "repo": "y5ez3g/facadecode",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "yinshaohua__GPTEasy.md",
+  "repo": "yinshaohua/GPTEasy",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "youssefvdel__bionichat.md",
+  "repo": "youssefvdel/bionichat",
+  "license": "AGPL-3.0",
+  "ports": [
+   [
+    "crates/bionichat-core/src/policy.rs",
+    "key, decision",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/bionichat-core/src/hub.rs",
+    "Hub, EventSink, ActivityEntry",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "crates/bionichat-core/src/registry.rs",
+    "Registry, ServerSpec, parse_anthropic",
+    "rust-core/src/mcp_ext.rs"
+   ],
+   [
+    "crates/bionichat-core/src/mcp.rs",
+    "connect, list_tools, call_tool",
+    "rust-core/src/mcp_ext.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "yungSNAT__Alcuin.md",
+  "repo": "yungSNAT/Alcuin",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "src/providers.rs",
+    "retryable_retrieval, ProviderError",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src/policy.rs",
+    "ModelEvidence, ThinkingEvidence, assert_model_allowed",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "tests/session_service_parity.rs",
+    "store, new_sessions_keep_the_given_models_and_a_utf16_preview, only_a_missing_record_may_lack_a_status",
+    "crates/gates"
+   ],
+   [
+    "src/mcp.rs",
+    "MAX_FORWARDED_LINE_BYTES, log_tail",
+    "rust-core/src/mcp_ext.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "yuri-araujo__chat-brain.md",
+  "repo": "yuri-araujo/chat-brain",
+  "license": "MIT",
+  "ports": [
+   [
+    "src/renderer/gpu.rs",
+    "Gpu",
+    "rust-core/src/power_policy.rs"
+   ],
+   [
+    "extension/page_hook.js",
+    "CONV_GET_RE",
+    "rust-core/src/antigravity_intercept.rs"
+   ],
+   [
+    "extension/background.js",
+    "MAX_QUEUE_ITEMS",
+    "rust-core/src/cola_mensajes.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "yyjeqhc__webcodex.md",
+  "repo": "yyjeqhc/webcodex",
+  "license": "Apache-2.0",
+  "ports": [
+   [
+    "apps/desktop/src-tauri/src/runner_capability_grant.rs",
+    "observe / AuthorizationSnapshot",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "apps/desktop/src-tauri/src/runner_capability_grant.rs",
+    "read_user_token",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "apps/desktop/src-tauri/src/runner_capability_grant.rs",
+    "GrantRequest [deny_unknown_fields]",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "apps/desktop/src-tauri/src/process/supervisor.rs",
+    "supervisor de procesos",
+    "rust-core/src/supervisor.rs"
+   ]
+  ],
+  "ideas": [],
+  "docs": []
+ },
+ {
+  "file": "zktww__chatgpt-installer.md",
+  "repo": "zktww/chatgpt-installer",
+  "license": "MIT",
+  "ports": [],
+  "ideas": [],
+  "docs": []
+ }
+]

@@ -81,10 +81,12 @@ Una **pila de protocolo de internet para agentes**: identidad del agente, comuni
 
 **Puerto directo:**
 
-- `crates/control-plane/src/routes/gateway_dispatch.rs` (`gateway_dispatch`) -> `rust-core/src/cockpit_server.rs`.
+- `crates/control-plane/src/gateway_dispatch.rs` (`GatewayDispatchPlan`) -> `rust-core/src/cockpit_server.rs`.
 - `crates/control-plane/src/routes/identity.rs` (`identity`) -> `rust-core/src/service_identity.rs`.
 - `crates/control-plane/src/autonomy.rs` (`autonomy`) -> `rust-core/src/delegate.rs`.
-- `crates/control-plane/src/ledger_client.rs` (`ledger_client`) -> `rust-core/src/eventos.rs`.
+- `crates/control-plane/src/routes/board_target.rs` (`resolve_board_target`) -> `rust-core/src/board.rs`.
+
+**Puerto aplicado (2026-12-04).** El destino de una tarjeta ya esta dentro: `rust-core/src/destinatario_tablero.rs` (modulo nuevo, declarado en `rust-core/src/lib.rs`), commit `69a60b19`, etiqueta `tanda4-destinatario-tablero`, 15/15 tests en verde en crate aislado. Lo que se porta del upstream es la regla que de verdad faltaba en el tablero: **resolver el destinatario NUNCA impide publicar**. Un nombre que no existe no es un error, es un aviso ("nadie fue notificado; el mensaje se publico"); un agente caido tampoco, es una entrega diferida ("esta ausente; lo recibira cuando vuelva"); y la respuesta a un mensaje **hereda su autor solo si el original es del mismo hilo** (misma red, mismo feed y mismo ambito), porque un mensaje de otro hilo no puede cambiar el destinatario. El aviso viaja **en la misma respuesta que confirma la publicacion**, que es lo unico que lee el agente que publica. Adaptacion: el upstream busca en un puente asincrono y valida el DID con una huella criptografica; aqui el registro llega como lista y la validacion del did:key es **sintactica** (alfabeto base58), delegando la comprobacion criptografica en `service_identity.rs`.
 
 ## Riesgos
 

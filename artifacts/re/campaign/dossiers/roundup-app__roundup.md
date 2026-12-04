@@ -73,7 +73,7 @@ Un "workbench" de Claude Code: terminales, agentes, tareas y scratchpads en una 
 
 **Puerto directo:**
 
-- `.agents/skills/domain-modeling/GLOSSARY-FORMAT.md` (`GLOSSARY-FORMAT`) -> `rust-core/src/skills.rs`.
+- `.agents/skills/domain-modeling/GLOSSARY-FORMAT.md` (`GLOSSARY.md Format`) -> `rust-core/src/skills.rs`.
 - `.agents/data/gates.md` (`gates`) -> `crates/gates/`.
 - `docs/extension-interface.md` (`extension-interface`) -> `rust-core/src/mcp_server.rs`.
 

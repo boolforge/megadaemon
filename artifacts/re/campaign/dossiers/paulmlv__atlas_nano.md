@@ -77,7 +77,7 @@ Una herramienta diminuta (52 ficheros) que **etiqueta y contabiliza** las conver
 
 **Puerto directo:**
 
-- `src/ingest/completeness.rs` (`completeness`) -> `rust-core/src/agent_mejora.rs`.
+- `src/ingest/completeness.rs` (`missing_turn`) -> `rust-core/src/agent_mejora.rs`.
 - `src/prices.rs` (`prices`) -> `rust-core/src/price_table.rs`.
 - `src/labeler.rs` (`labeler`) -> `rust-core/src/agent_mejora.rs`.
 

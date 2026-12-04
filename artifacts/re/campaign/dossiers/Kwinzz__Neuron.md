@@ -81,7 +81,7 @@ Mecanica del puerto: sin cesion de derechos no se copia el fichero upstream; se 
 **Puerto directo:**
 
 - `src-tauri/src/agents/antigravity/parser.rs` (`parser`) -> `rust-core/src/antigravity_sessions.rs` (reimplementar: no hay permiso de copiar).
-- `src-tauri/src/agents/antigravity/fixtures/` (`fixtures`) -> `rust-core/src/antigravity_sessions.rs` (reimplementar: no hay permiso de copiar).
+- `src-tauri/src/agents/antigravity/fixtures/quota.json` (`quota`) -> `rust-core/src/antigravity_sessions.rs` (reimplementar: no hay permiso de copiar).
 - `src-tauri/migrations/0016_subagent_graph.sql` (`subagent_graph`) -> `rust-core/src/subagentes.rs` (reimplementar: no hay permiso de copiar).
 - `src-tauri/src/agents/claude/parser.rs` (`parser`) -> `rust-core/src/agent_adapters.rs` (reimplementar: no hay permiso de copiar).
 

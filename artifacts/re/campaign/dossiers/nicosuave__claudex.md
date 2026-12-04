@@ -76,8 +76,8 @@ Un router que se sienta entre la app de escritorio de Codex y Claude Code, de mo
 
 - `src/router.rs` (`router`) -> `rust-core/src/delegate.rs`.
 - `src/backend.rs` (`backend`) -> `rust-core/src/llm_gateway.rs`.
-- `protocol/acp-v1.unstable.json` (`acp-v1`) -> `rust-core/src/acp_schema.rs`.
-- `protocol/codex-guardian/policy.md` (`policy`) -> `rust-core/src/tool_policy.rs`.
+- `protocol/acp-v1.unstable.json` (`Agent Client Protocol`) -> `rust-core/src/acp_schema.rs`.
+- `protocol/codex-guardian/policy.md` (`Tenant Risk Taxonomy`) -> `rust-core/src/tool_policy.rs`.
 
 ## Riesgos
 

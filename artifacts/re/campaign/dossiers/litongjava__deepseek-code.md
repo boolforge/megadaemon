@@ -68,7 +68,7 @@ El crates/core es el núcleo reusable; el CLI y el desktop son dos *fronteras* s
 
 **Puerto directo:**
 
-- `crates/cli/src/compaction.rs` (`token_threshold`) -> `rust-core/src/compaction_epoch.rs` (reimplementar: no hay permiso de copiar).
+- `crates/cli/src/compaction.rs` (`measure_continuation`) -> `rust-core/src/compaction_epoch.rs` (reimplementar: no hay permiso de copiar).
 - `crates/cli/src/session/mcp_owner.rs` (`mcp_owner`) -> `rust-core/src/job_queue.rs` (reimplementar: no hay permiso de copiar).
 - `crates/cli/src/memory.rs` (`memory`) -> `rust-core/src/agent_mejora.rs` (reimplementar: no hay permiso de copiar).
 - `crates/cli/src/doctor_commands/experience.rs` (`experience`) -> `rust-core/src/skills.rs` (reimplementar: no hay permiso de copiar).

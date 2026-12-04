@@ -76,7 +76,7 @@ Una app de dictado por voz para Windows y Linux, alternativa libre a Wispr Flow.
 **Puerto directo:**
 
 - `src/delivery.rs` (`delivery`) -> `rust-core/src/agent_voice.rs`.
-- `src/unix/delivery_linux.rs` (`delivery_linux`) -> `rust-core/src/agent_voice.rs`.
+- `src/unix/delivery_linux.rs` (`connect`) -> `rust-core/src/agent_voice.rs`.
 - `src/codex.rs` (`codex`) -> `rust-core/src/antigravity_endpoint.rs`.
 
 ## Riesgos

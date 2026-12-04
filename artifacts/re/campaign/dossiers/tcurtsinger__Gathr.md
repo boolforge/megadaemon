@@ -77,7 +77,7 @@ Una app de escritorio (Tauri) donde varios agentes de IA trabajan **como equipo 
 **Puerto directo:**
 
 - `crates/gathr/migrations/0035_friction.sql` (`friction`) -> `rust-core/src/agent_mejora.rs`.
-- `crates/gathr/migrations/0018_check_approvals.sql` (`check_approvals`) -> `rust-core/src/tool_policy.rs`.
+- `crates/gathr/migrations/0018_check_approvals.sql` (`project_check_allowed`) -> `rust-core/src/tool_policy.rs`.
 - `crates/gathr/migrations/0021_agent_messages.sql` (`agent_messages`) -> `rust-core/src/agent_mejora.rs`.
 - `crates/gathr/migrations/0046_asks.sql` (`asks`) -> `rust-core/src/meta_agent.rs`.
 
