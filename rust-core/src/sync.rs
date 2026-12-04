@@ -1272,9 +1272,13 @@ mod tests {
     }
 
     #[test]
-    fn la_clave_de_almacen_es_unica_por_servicio() {
-        assert_ne!(key("chatgpt", "x"), key("claude", "x"));
-        assert_eq!(key("kimi", "abc"), "kimi::abc");
+    fn la_clave_de_almacen_es_unica_por_servicio_y_cuenta() {
+        // Without an account the key is the one of always; with an account,
+        // the one of the account (two accounts never mix).
+        assert_ne!(key("chatgpt", "", "x"), key("claude", "", "x"));
+        assert_eq!(key("kimi", "", "abc"), "kimi::abc");
+        assert_eq!(key("kimi", "c1", "abc"), "kimi::c1::abc");
+        assert_ne!(key("kimi", "c1", "abc"), key("kimi", "c2", "abc"));
     }
 
     #[test]

@@ -691,12 +691,10 @@ ensure_llama_server() {
         fi
         return 0
     fi
-    # Modelo local: el recomendado (Qwen3-0.6B, MEASURED el 2026-12-04 en este
-    # movil) y, si no esta, el de 0.5B que ya habia.  Si no hay ninguno, el
-    # llama-server arrancaria y petaria al cargar: mejor no arrancarlo.
+    # Modelo local: el recomendado (Qwen3-0.6B, medido el 2026-12-04) y, si no
+    # esta, el de 0.5B que ya habia.  Sin modelo el llama-server petaria.
     MODEL=""
-    for cand in /data/data/com.agy/files/models/Qwen3-0.6B-Q4_K_M.gguf \
-                /data/data/com.agy/files/models/Qwen2.5-Coder-0.5B-Q4_K_M.gguf \
+    for cand in /data/data/com.agy/files/models/Qwen3-0.6B-Q4_K_M.gguf /data/data/com.agy/files/models/Qwen2.5-Coder-0.5B-Q4_K_M.gguf \
                 /data/data/com.agy/files/models/*.gguf \
                 "$PREFIX/models/"*.gguf; do
         [ -f "$cand" ] && { MODEL="$cand"; break; }
