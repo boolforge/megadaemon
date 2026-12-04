@@ -978,15 +978,55 @@ fn open_ro(path: &Path) -> Result<Connection, String> {
 
 /// Escribe unos bytes en un temporal y devuelve la ruta (para abrir una BD
 /// copiada del dispositivo).
+///
+/// MEASURED (2026-12-04, la flota de la campana de RE): el nombre llevaba el
+/// hash de la **LONGITUD** de los bytes, no el de su contenido.  Dos bases de
+/// datos distintas del mismo tamano y con el mismo tag compartian UN
+/// fichero: una podia leer los datos de la otra o pisarlos (la copia se
+/// truncaba mientras la otra seguira abierta).
+///
+/// Ahora el nombre lleva el hash del CONTENIDO y un nonce por corrida: cada
+/// copia tiene su propio fichero.
 pub fn temp_db_file(bytes: &[u8], tag: &str) -> Result<PathBuf, String> {
     let mut p = std::env::temp_dir();
     p.push(format!(
-        "md_sync_chats_{}_{}.db",
+        "md_sync_chats_{}_{}_{}.db",
         tag,
-        short_hash(&bytes.len().to_string())
+        short_hash_bytes(bytes),
+        crate::util_fs::nonce()
     ));
-    fs::write(&p, bytes).map_err(|e| format!("write {:?}: {}", p, e))?;
+    // MEASURED (2026-12-04, la tanda 1, con su propio banco): `fs::write`
+    // SIGUE un enlace simbolico: con un symlink plantado en el temporal, el
+    // daemon escribia encima del fichero de la victima.  `create_new` falla
+    // si el nombre ya existe (tambien como enlace), asi que la copia no
+    // pisa nada.
+    escribe_nuevo(&p, bytes)?;
     Ok(p)
+}
+
+/// Escribe los bytes en un fichero que **todavia no existe**.
+///
+/// MEASURED (2026-12-04): `fs::write` sigue un enlace simbolico: plantado un
+/// symlink en el temporal, el daemon escribia encima del fichero de la
+/// victima.  `create_new` se niega a abrir el nombre si ya existe (tambien
+/// si es un enlace), asi que la copia no puede pisar nada.
+fn escribe_nuevo(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut opciones = fs::OpenOptions::new();
+    opciones.write(true).create_new(true);
+    let mut fichero = opciones
+        .open(path)
+        .map_err(|e| format!("write {:?}: {}", path, e))?;
+    std::io::Write::write_all(&mut fichero, bytes).map_err(|e| format!("write {:?}: {}", path, e))
+}
+
+/// El hash de los BYTES (los mismos 12 hexadecimales que `short_hash`).
+/// Lo que identifica la carga son los BYTES y no su longitud: dos cargas
+/// distintas de la misma medida no pueden compartir fichero.
+pub fn short_hash_bytes(bytes: &[u8]) -> String {
+    let mut h = Sha256::new();
+    h.update(bytes);
+    let d = h.finalize();
+    d.iter().take(6).map(|b| format!("{:02x}", b)).collect()
 }
 
 /// Elige la primera columna que coincide (sin distinguir mayúsculas).
@@ -3409,6 +3449,73 @@ pub fn measure_markdown() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MEASURED (2026-12-04, la flota de la campana de RE): the name of the
+    /// temporary carried the hash of the LENGTH of the bytes, so two
+    /// DIFFERENT databases of the same size (and the same tag) shared ONE
+    /// file: one could read the data of the other, or overwrite it while the
+    /// other still had it open.
+    /// MEASURED (2026-12-04, la tanda 1): with a symlink planted at the
+    /// name of the temporary, the old `fs::write` wrote OVER the victim.  Now
+    /// the copy refuses to open the name and the victim stays intact.
+    #[test]
+    fn un_enlace_plantado_no_pisa_la_victima() {
+        let dir = std::env::temp_dir().join(format!("md-symlink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("the directory of the test");
+        let victima = dir.join("victima.txt");
+        std::fs::write(&victima, b"intacto").expect("the victim");
+        let enlace = dir.join("temporal.db");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&victima, &enlace).expect("the planted symlink");
+        #[cfg(not(unix))]
+        let _ = &enlace;
+        let r = escribe_nuevo(&enlace, b"pisado");
+        assert!(
+            r.is_err(),
+            "the copy must refuse to write through the symlink"
+        );
+        assert_eq!(
+            std::fs::read(&victima).expect("the victim"),
+            b"intacto".to_vec(),
+            "the victim must stay intact"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dos_bases_distintas_del_mismo_tamano_no_comparten_temporal() {
+        let a = vec![1u8; 4096];
+        let mut b = vec![2u8; 4096];
+        b[0] = 3;
+        let pa = temp_db_file(&a, "telegram").expect("the copy of the first database");
+        let pb = temp_db_file(&b, "telegram").expect("the copy of the second database");
+        assert_ne!(
+            pa, pb,
+            "two databases of the same size must not share the temporary file"
+        );
+        assert_eq!(std::fs::read(&pa).expect("the first copy").len(), 4096);
+        assert_eq!(std::fs::read(&pb).expect("the second copy").len(), 4096);
+        assert_ne!(
+            std::fs::read(&pa).expect("the first copy"),
+            std::fs::read(&pb).expect("the second copy"),
+            "each copy keeps ITS OWN data"
+        );
+        let _ = std::fs::remove_file(&pa);
+        let _ = std::fs::remove_file(&pb);
+    }
+
+    /// The hash of the CONTENT: the same bytes, the same hash.
+    #[test]
+    fn el_hash_es_del_contenido_y_no_del_tamano() {
+        assert_eq!(short_hash_bytes(b"hola"), short_hash_bytes(b"hola"));
+        assert_ne!(short_hash_bytes(b"hola"), short_hash_bytes(b"holb"));
+        assert_ne!(
+            short_hash_bytes(b"hola"),
+            short_hash_bytes(b"hola "),
+            "one byte more is another content"
+        );
+    }
 
     // ------------------------------------------------------------- fixtures --
 
