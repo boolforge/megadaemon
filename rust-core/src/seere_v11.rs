@@ -2066,7 +2066,13 @@ pub fn call_llama_oai(
     // its real context instead of it being hardcoded.
     let mut presupuesto = usize::MAX;
     let mut last_err = String::from("no attempts yet");
-    for attempt in 0..5u32 {
+    let mut desborde = false;
+    // MEASURED (2026-12-04, el jefe): con 34 757 tokens y n_ctx 4096, las
+    // CINCO mitades a ciegas no bastaban (140 000 -> 8 750 caracteres) y el
+    // 400 crudo llegaba al usuario.  El error dice CUANTO cabe: el
+    // presupuesto se calcula con `n_ctx / n_prompt_tokens` y se sigue
+    // recortando hasta que quepa o no quede nada que recortar.
+    for attempt in 0..12u32 {
         let body = if presupuesto == usize::MAX {
             serde_json::to_string(&payload).map_err(|e| e.to_string())?
         } else {
@@ -2079,18 +2085,60 @@ pub fn call_llama_oai(
             Err(e) => {
                 last_err = e;
                 if es_desborde_de_contexto(&last_err) {
+                    desborde = true;
                     let usado = chars_totales(messages);
-                    let nuevo = (usado / 2).max(1_024).min(usado);
+                    // Lo que cabe segun el propio error (con margen), y si no
+                    // lo dice, la mitad de lo que habia.
+                    let nuevo = presupuesto_del_error(&last_err, usado)
+                        .unwrap_or_else(|| (usado / 2).max(1_024))
+                        .max(1_024)
+                        .min(usado);
                     if nuevo < presupuesto {
                         presupuesto = nuevo;
                         continue;
                     }
+                    // Ya no se puede recortar mas: el error que ve el usuario
+                    // es el motivo real, no un 400 crudo.
+                    break;
                 }
-                std::thread::sleep(Duration::from_millis(150 * (1 << attempt)));
+                std::thread::sleep(Duration::from_millis(150 * (1 << attempt).min(16)));
             }
         }
     }
+    if desborde {
+        return Err(format!(
+            "LLM_CONTEXT: the request does not fit in the context of the local engine ({} chars sent, {} after trimming): {}",
+            chars_totales(messages),
+            presupuesto,
+            last_err.trim()
+        ));
+    }
     Err(last_err)
+}
+
+/// El presupuesto en caracteres que CABE, segun lo que dice el propio error
+/// del servidor (`n_prompt_tokens` y `n_ctx`): la fraccion que cabe, con un
+/// margen del 15 % para la respuesta.
+fn presupuesto_del_error(err: &str, chars: usize) -> Option<usize> {
+    let n_ctx = numero_del_error(err, "n_ctx")?;
+    let n_prompt = numero_del_error(err, "n_prompt_tokens")?;
+    if n_ctx == 0 || n_prompt <= n_ctx {
+        return None;
+    }
+    let fraccion = (n_ctx as f64) / (n_prompt as f64);
+    Some(((chars as f64) * fraccion * 0.85) as usize)
+}
+
+/// Un numero que aparece en el error como `"clave":1234`.
+fn numero_del_error(err: &str, clave: &str) -> Option<u64> {
+    let aguja = format!("\"{clave}\"");
+    let i = err.find(&aguja)? + aguja.len();
+    let resto = &err[i..];
+    let resto = resto.trim_start_matches(|c: char| c == ':' || c.is_whitespace());
+    let fin = resto
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(resto.len());
+    resto[..fin].parse::<u64>().ok()
 }
 
 /// Is the error a context overflow?  ("exceeds the available context
