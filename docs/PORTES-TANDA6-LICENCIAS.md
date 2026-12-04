@@ -400,6 +400,145 @@ estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 
 ---
 
+## `rust-core/src/telemetria_cierre.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/telemetria_cierre.rs` |
+| proyecto upstream | `Joey-Kot/Codex-Pass` |
+| licencia | MIT |
+| destino en el daemon | `rust-core/src/telemetria.rs` |
+| fichero upstream | `src/proxy/audit.rs` (`Audit` / `terminal_outcome` / `observe_usage` / `accumulate_usage`) |
+| sha256 del fichero upstream | `12a4bca1b34068f43338996d08b8cb5983ab5df9178b26a791ec5b64ef16a6bb` |
+
+### Aviso de atribucion (MIT)
+
+```
+MIT License
+
+Copyright (c) 2026 Codex-Pass contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+### Modificaciones
+
+* sin axum, sin sqlite y sin chrono: aqui solo el veredicto, el uso y el reloj;
+* `serde_json::Value` se queda (el daemon ya lo tiene) para leer el cuerpo de la respuesta;
+* los nombres van en espanol;
+* el upstream distingue el motivo de la cancelacion (la del upstream, la del cliente y la que llega con el evento terminal): aqui el veredicto es el mismo y el MOTIVO conserva de donde viene la cancelacion;
+* el uso que no llega no se convierte en cero: se distinguen ausente, nulo, invalido y con valor.
+
+## `rust-core/src/ventana_cuota.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/ventana_cuota.rs` |
+| proyecto upstream | `avensolutions/ai-allowance` |
+| licencia | MIT |
+| destino en el daemon | `rust-core/src/telemetria.rs` |
+| fichero upstream | `src/state.rs` (`QuotaWindow` / `remaining_percent` / `Pace` / `STALE_AFTER_SECS`) |
+| sha256 del fichero upstream | `6c042a68f6fc5c8a202b9bf8d95300d8ba0618285d9d55a030b9dcd7d984359f` |
+
+### Aviso de atribucion (MIT)
+
+```
+MIT License
+
+Copyright (c) 2026 avensolutions.ai
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+### Modificaciones
+
+* `chrono::DateTime<Utc>` -> epoch en segundos (`i64`): el daemon no depende del crate `chrono`;
+* la app de bandeja del upstream se queda fuera: aqui no hay UI, hay el dato y su regla;
+* el proveedor se identifica por su clave (`&str`) y no por un enum propio: el catalogo de proveedores vive en su propio modulo (`kind_proveedor.rs`);
+* el texto de la ventana sale en espanol (`75% restante`, `comprobando reset`).
+
+## `rust-core/src/kind_proveedor.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/kind_proveedor.rs` |
+| proyecto upstream | `jeremychone/rust-genai` |
+| licencia | MIT OR Apache-2.0 (se aplica la MIT) |
+| destino en el daemon | `rust-core/src/provider_catalog.rs` |
+| fichero upstream | `src/adapter/adapter_kind.rs` (`AdapterKind` / `adapter_kind_str_maps` / `from_model` / `from_model_namespace`) |
+| sha256 del fichero upstream | `4dc7237346b0d57edf457c7c71d2114e49d66645bd270e822929af1449e89a0d` |
+
+### Aviso de atribucion (MIT, la de entre las dos que ofrece el upstream)
+
+```
+MIT License
+
+Copyright (c) 2026 Jeremy Chone
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+El upstream es de licencia dual (MIT OR Apache-2.0: `LICENSE-MIT` y `LICENSE-APACHE` en la raiz). Aqui se aplica la MIT, que es la que menos exige; si mas adelante el codigo se distribuye bajo Apache-2.0, el aviso de Apache-2.0 esta en `LICENSE-APACHE` del upstream y la declaracion de modificacion es la de este documento (apartado 4.b).
+
+### Modificaciones
+
+* sin `derive_more` ni macro de enum: el mapa de textos y claves es una tabla `const` escrita a mano;
+* `ModelName::split_as_namespace_and_name` -> un `split_once` propio;
+* los ~40 adaptadores del upstream se reducen a los que el daemon conoce; los endpoints propios (`genai_1`, `genai_2`...) se conservan numerados;
+* `Result<Self>` del upstream -> `Option<Self>` con un `RESPALDO` explicito (el proveedor local): un modelo que no se reconoce no se guarda como "desconocido";
+* los nombres van en espanol.
+
 ## Repos SIN permiso de copiar (se reimplementa, no se copia)
 
 Los repos sin LICENSE en la raiz no tienen cesion de derechos: su codigo NO se
