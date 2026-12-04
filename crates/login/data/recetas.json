@@ -1,0 +1,986 @@
+{
+  "version": 1,
+  "note": "The login recipes of the native apps with the Google account of the phone. A recipe is a list of steps and a step is a selector: there is no code here. MEASURED 2026-12-04 (lane login): the package of six of the seven apps is MEASURED on the phone (\"pm path\") and the two that the daemon already knew are the same. The TEXTS of the screens are NOT measured: the screen of the phone is locked with a password and the dump of uiautomator does not work on that device (the driver falls back to the view hierarchy of the ActivityManager, which has no text).",
+  "recipes": [
+    {
+      "app": "gemini",
+      "label": "Google Gemini",
+      "package": "com.google.android.apps.bard",
+      "verified": false,
+      "note": "NOT VERIFIED (the screens): the texts and the selectors of the steps have NOT been measured against the screen of the phone: the screen of the phone is LOCKED (a password, MEASURED 2026-12-04) and the dump of uiautomator does not work on it. MEASURED 2026-12-04 (lane login): the package is INSTALLED on the phone (\"pm path\" answers it) and its entry point is .shellapp.BardEntryPointActivity. The launch of the app opens the app of Google (com.google.android.googlequicksearchbox): the login of Gemini happens there.",
+      "steps": [
+        {
+          "type": "launch",
+          "note": "open the app"
+        },
+        {
+          "type": "screenshot",
+          "name": "01-gemini-start",
+          "note": "the screen before the login"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Sign in",
+              "Log in",
+              "Sign up"
+            ],
+            "contains": false
+          },
+          "note": "the login entry of the app"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Sign in with Google",
+              "Continue with Google",
+              "Log in with Google",
+              "Sign up with Google",
+              "Iniciar sesion con Google",
+              "Continuar con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 30000,
+          "note": "the Google button"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "Sign in with Google",
+              "Continue with Google",
+              "Log in with Google",
+              "Sign up with Google",
+              "Iniciar sesion con Google",
+              "Continuar con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "note": "the Google button"
+        },
+        {
+          "type": "wait",
+          "selector": {
+            "texts": [
+              "Choose an account",
+              "Select an account",
+              "Choose account",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the account picker of the system"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "${cuenta}",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ]
+          },
+          "note": "the account of the owner (the configured one, never a guessed one)"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Next",
+              "Continue",
+              "Siguiente",
+              "Continuar",
+              "Accept",
+              "Aceptar"
+            ],
+            "contains": false
+          },
+          "note": "the confirm of the account picker"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Ask Gemini",
+              "New chat",
+              "Pregunta a Gemini",
+              "Nuevo chat",
+              "Ask anything"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the screen of the app with the session"
+        },
+        {
+          "type": "sleep",
+          "ms": 2000,
+          "note": "let the session settle"
+        },
+        {
+          "type": "screenshot",
+          "name": "02-gemini-session",
+          "note": "the evidence of the session"
+        },
+        {
+          "type": "harvest",
+          "note": "the cookies of the WebView of the app"
+        }
+      ],
+      "package_verified": true
+    },
+    {
+      "app": "chatgpt",
+      "label": "ChatGPT",
+      "package": "com.openai.chatgpt",
+      "verified": false,
+      "note": "NOT VERIFIED (the screens): the texts and the selectors of the steps have NOT been measured against the screen of the phone: the screen of the phone is LOCKED (a password, MEASURED 2026-12-04) and the dump of uiautomator does not work on it. MEASURED 2026-12-04 (lane login): the package is INSTALLED (\"pm path\" answers it) and the app ALREADY has a session: the harvest of the daemon finds its cookies (the vault of the sessions of the phone). The app is a COMPOSE app: its hierarchy has ONE view (the ComposeView), so the texts only come from the dump of uiautomator.",
+      "steps": [
+        {
+          "type": "launch",
+          "note": "open the app"
+        },
+        {
+          "type": "screenshot",
+          "name": "01-chatgpt-start",
+          "note": "the screen before the login"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Log in",
+              "Sign in",
+              "Sign up"
+            ],
+            "contains": false
+          },
+          "note": "the login entry of the app"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Log in with Google",
+              "Sign up with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 30000,
+          "note": "the Google button"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Log in with Google",
+              "Sign up with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "note": "the Google button"
+        },
+        {
+          "type": "wait",
+          "selector": {
+            "texts": [
+              "Choose an account",
+              "Select an account",
+              "Choose account",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the account picker of the system"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "${cuenta}",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ]
+          },
+          "note": "the account of the owner (the configured one, never a guessed one)"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Next",
+              "Continue",
+              "Siguiente",
+              "Continuar",
+              "Accept",
+              "Aceptar"
+            ],
+            "contains": false
+          },
+          "note": "the confirm of the account picker"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Message ChatGPT",
+              "Ask anything",
+              "What can I help with",
+              "Send a message",
+              "Ask a question"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the screen of the app with the session"
+        },
+        {
+          "type": "sleep",
+          "ms": 2000,
+          "note": "let the session settle"
+        },
+        {
+          "type": "screenshot",
+          "name": "02-chatgpt-session",
+          "note": "the evidence of the session"
+        },
+        {
+          "type": "harvest",
+          "note": "the cookies of the WebView of the app"
+        }
+      ],
+      "package_verified": true
+    },
+    {
+      "app": "claude",
+      "label": "Claude",
+      "package": "com.anthropic.claude",
+      "verified": false,
+      "note": "NOT VERIFIED (the screens): the texts and the selectors of the steps have NOT been measured against the screen of the phone: the screen of the phone is LOCKED (a password, MEASURED 2026-12-04) and the dump of uiautomator does not work on it. MEASURED 2026-12-04 (lane login): the package is INSTALLED (\"pm path\" answers it). Its APK has the string \"Allow users to sign in with Google\": the login is the Google Sign-In of the system and its consent screen is one of the screens that the owner has to accept.",
+      "steps": [
+        {
+          "type": "launch",
+          "note": "open the app"
+        },
+        {
+          "type": "screenshot",
+          "name": "01-claude-start",
+          "note": "the screen before the login"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Log in",
+              "Sign in",
+              "Sign up"
+            ],
+            "contains": false
+          },
+          "note": "the login entry of the app"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Log in with Google",
+              "Sign up with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 30000,
+          "note": "the Google button"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Log in with Google",
+              "Sign up with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "note": "the Google button"
+        },
+        {
+          "type": "wait",
+          "selector": {
+            "texts": [
+              "Choose an account",
+              "Select an account",
+              "Choose account",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the account picker of the system"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "${cuenta}",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ]
+          },
+          "note": "the account of the owner (the configured one, never a guessed one)"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Next",
+              "Continue",
+              "Siguiente",
+              "Continuar",
+              "Accept",
+              "Aceptar"
+            ],
+            "contains": false
+          },
+          "note": "the confirm of the account picker"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "How can I help you",
+              "Message Claude",
+              "Ask Claude",
+              "Send a message",
+              "Ask a question"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the screen of the app with the session"
+        },
+        {
+          "type": "sleep",
+          "ms": 2000,
+          "note": "let the session settle"
+        },
+        {
+          "type": "screenshot",
+          "name": "02-claude-session",
+          "note": "the evidence of the session"
+        },
+        {
+          "type": "harvest",
+          "note": "the cookies of the WebView of the app"
+        }
+      ],
+      "package_verified": true
+    },
+    {
+      "app": "kimi",
+      "label": "Kimi",
+      "package": "com.moonshot.kimichat",
+      "verified": false,
+      "note": "NOT VERIFIED (the screens): the texts and the selectors of the steps have NOT been measured against the screen of the phone: the screen of the phone is LOCKED (a password, MEASURED 2026-12-04) and the dump of uiautomator does not work on it. MEASURED 2026-12-04 (lane login): the package is INSTALLED (\"pm path\" answers it) and the app ALREADY has a session: the harvest of the daemon finds its cookies and its app key.",
+      "steps": [
+        {
+          "type": "launch",
+          "note": "open the app"
+        },
+        {
+          "type": "screenshot",
+          "name": "01-kimi-start",
+          "note": "the screen before the login"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Log in",
+              "Sign in",
+              "Sign up"
+            ],
+            "contains": false
+          },
+          "note": "the login entry of the app"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Sign in with Google",
+              "Log in with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 30000,
+          "note": "the Google button"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Sign in with Google",
+              "Log in with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "note": "the Google button"
+        },
+        {
+          "type": "wait",
+          "selector": {
+            "texts": [
+              "Choose an account",
+              "Select an account",
+              "Choose account",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the account picker of the system"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "${cuenta}",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ]
+          },
+          "note": "the account of the owner (the configured one, never a guessed one)"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Next",
+              "Continue",
+              "Siguiente",
+              "Continuar",
+              "Accept",
+              "Aceptar"
+            ],
+            "contains": false
+          },
+          "note": "the confirm of the account picker"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "What can I help with",
+              "Ask anything",
+              "Message Kimi",
+              "Ask a question"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the screen of the app with the session"
+        },
+        {
+          "type": "sleep",
+          "ms": 2000,
+          "note": "let the session settle"
+        },
+        {
+          "type": "screenshot",
+          "name": "02-kimi-session",
+          "note": "the evidence of the session"
+        },
+        {
+          "type": "harvest",
+          "note": "the cookies of the WebView and the last_app_key of the app"
+        }
+      ],
+      "package_verified": true
+    },
+    {
+      "app": "grok",
+      "label": "Grok",
+      "package": "ai.x.grok",
+      "verified": false,
+      "note": "NOT VERIFIED (the screens): the texts and the selectors of the steps have NOT been measured against the screen of the phone: the screen of the phone is LOCKED (a password, MEASURED 2026-12-04) and the dump of uiautomator does not work on it. MEASURED 2026-12-04 (lane login): the package is INSTALLED (\"pm path\" answers it) and it has a task in the ActivityManager of the phone.",
+      "steps": [
+        {
+          "type": "launch",
+          "note": "open the app"
+        },
+        {
+          "type": "screenshot",
+          "name": "01-grok-start",
+          "note": "the screen before the login"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Log in",
+              "Sign in",
+              "Sign up"
+            ],
+            "contains": false
+          },
+          "note": "the login entry of the app"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Sign in with Google",
+              "Log in with Google",
+              "Sign up with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 30000,
+          "note": "the Google button"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Sign in with Google",
+              "Log in with Google",
+              "Sign up with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "note": "the Google button"
+        },
+        {
+          "type": "wait",
+          "selector": {
+            "texts": [
+              "Choose an account",
+              "Select an account",
+              "Choose account",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the account picker of the system"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "${cuenta}",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ]
+          },
+          "note": "the account of the owner (the configured one, never a guessed one)"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Next",
+              "Continue",
+              "Siguiente",
+              "Continuar",
+              "Accept",
+              "Aceptar"
+            ],
+            "contains": false
+          },
+          "note": "the confirm of the account picker"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Ask anything",
+              "What can I help with",
+              "Message Grok",
+              "Ask a question"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the screen of the app with the session"
+        },
+        {
+          "type": "sleep",
+          "ms": 2000,
+          "note": "let the session settle"
+        },
+        {
+          "type": "screenshot",
+          "name": "02-grok-session",
+          "note": "the evidence of the session"
+        },
+        {
+          "type": "harvest",
+          "note": "the cookies of the WebView of the app"
+        }
+      ],
+      "package_verified": true
+    },
+    {
+      "app": "minimax",
+      "label": "MiniMax",
+      "package": "com.minimax.ai",
+      "verified": false,
+      "note": "NOT VERIFIED (the screens): the texts and the selectors of the steps have NOT been measured against the screen of the phone: the screen of the phone is LOCKED (a password, MEASURED 2026-12-04) and the dump of uiautomator does not work on it. MEASURED 2026-12-04 (lane login): the package is INSTALLED (\"pm path\" answers it) and the app was in the foreground of the phone (com.minimax.ai/.com.xproducer.yingshi.business.home.impl.ui.HomeActivity). Its APK has res/layout/login_fragment.xml and res/drawable/login_google_ic.xml.",
+      "steps": [
+        {
+          "type": "launch",
+          "note": "open the app"
+        },
+        {
+          "type": "screenshot",
+          "name": "01-minimax-start",
+          "note": "the screen before the login"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Log in",
+              "Sign in",
+              "Sign up"
+            ],
+            "contains": false
+          },
+          "note": "the login entry of the app"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Sign in with Google",
+              "Log in with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 30000,
+          "note": "the Google button"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Sign in with Google",
+              "Log in with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "note": "the Google button"
+        },
+        {
+          "type": "wait",
+          "selector": {
+            "texts": [
+              "Choose an account",
+              "Select an account",
+              "Choose account",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the account picker of the system"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "${cuenta}",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ]
+          },
+          "note": "the account of the owner (the configured one, never a guessed one)"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Next",
+              "Continue",
+              "Siguiente",
+              "Continuar",
+              "Accept",
+              "Aceptar"
+            ],
+            "contains": false
+          },
+          "note": "the confirm of the account picker"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Ask anything",
+              "What can I help with",
+              "Message MiniMax",
+              "Ask a question"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the screen of the app with the session"
+        },
+        {
+          "type": "sleep",
+          "ms": 2000,
+          "note": "let the session settle"
+        },
+        {
+          "type": "screenshot",
+          "name": "02-minimax-session",
+          "note": "the evidence of the session"
+        },
+        {
+          "type": "harvest",
+          "note": "the cookies of the WebView of the app"
+        }
+      ],
+      "package_verified": true
+    },
+    {
+      "app": "manus",
+      "label": "Manus",
+      "package": "",
+      "verified": false,
+      "note": "NOT VERIFIED (the screens): the texts and the selectors of the steps have NOT been measured against the screen of the phone: the screen of the phone is LOCKED (a password, MEASURED 2026-12-04) and the dump of uiautomator does not work on it. NOT VERIFIED 2026-12-04 (lane login): the app is NOT INSTALLED on the phone (no package of Manus answers to \"pm path\") and the id of its package is unknown. The recipe is here for when it is installed: the package has to be given in the call (login_app with package) or written here when it is known.",
+      "steps": [
+        {
+          "type": "launch",
+          "note": "open the app"
+        },
+        {
+          "type": "screenshot",
+          "name": "01-manus-start",
+          "note": "the screen before the login"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Log in",
+              "Sign in",
+              "Sign up"
+            ],
+            "contains": false
+          },
+          "note": "the login entry of the app"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Sign in with Google",
+              "Log in with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 30000,
+          "note": "the Google button"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "Continue with Google",
+              "Sign in with Google",
+              "Log in with Google",
+              "Continuar con Google",
+              "Iniciar sesion con Google",
+              "Registrarse con Google",
+              "Acceder con Google"
+            ],
+            "contains": true
+          },
+          "note": "the Google button"
+        },
+        {
+          "type": "wait",
+          "selector": {
+            "texts": [
+              "Choose an account",
+              "Select an account",
+              "Choose account",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the account picker of the system"
+        },
+        {
+          "type": "tap",
+          "selector": {
+            "texts": [
+              "${cuenta}",
+              "Elige una cuenta",
+              "Elegir una cuenta",
+              "Selecciona una cuenta",
+              "Elegir compte",
+              "Selecciona un compte"
+            ]
+          },
+          "note": "the account of the owner (the configured one, never a guessed one)"
+        },
+        {
+          "type": "tap_if_there",
+          "selector": {
+            "texts": [
+              "Next",
+              "Continue",
+              "Siguiente",
+              "Continuar",
+              "Accept",
+              "Aceptar"
+            ],
+            "contains": false
+          },
+          "note": "the confirm of the account picker"
+        },
+        {
+          "type": "wait_if_there",
+          "selector": {
+            "texts": [
+              "Ask Manus",
+              "What can I help with",
+              "Message Manus",
+              "Ask a question"
+            ],
+            "contains": true
+          },
+          "timeout_ms": 45000,
+          "note": "the screen of the app with the session"
+        },
+        {
+          "type": "sleep",
+          "ms": 2000,
+          "note": "let the session settle"
+        },
+        {
+          "type": "screenshot",
+          "name": "02-manus-session",
+          "note": "the evidence of the session"
+        },
+        {
+          "type": "harvest",
+          "note": "the cookies of the WebView of the app"
+        }
+      ],
+      "package_verified": false
+    }
+  ]
+}

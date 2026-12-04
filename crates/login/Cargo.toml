@@ -1,0 +1,16 @@
+[package]
+name = "megadaemon-login"
+version = "1.0.0"
+edition = "2021"
+description = "The login driver of the native apps: a pure core (the plan of commands) plus a thin executor. Zero dependencies."
+license = "MIT"
+
+# NO dependencies on purpose: this crate is the part that has to be RIGHT
+# (it drives the screen of the phone and it decides what is a secret), so it
+# has to build in seconds, to be readable on its own and to be testable
+# without a phone. The same reason as `megadaemon-gates`.
+[lib]
+name = "megadaemon_login"
+path = "src/lib.rs"
+
+[dependencies]

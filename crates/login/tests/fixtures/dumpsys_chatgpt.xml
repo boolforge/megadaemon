@@ -1,0 +1,17 @@
+# The view hierarchy of the ActivityManager of the phone (MEASURED 2026-12-04,
+# lane login): `dumpsys activity top` of the app com.openai.chatgpt, the task of
+# the ChatGPT app.  This source has the class, the flags, the bounds and the
+# resource id of the views, but NOT their text.
+    View Hierarchy:
+      DecorView@72e13ec[MainActivity]
+        android.widget.LinearLayout{6ccac47 V.E...... .......D 0,0-1440,3200}
+          android.view.ViewStub{78d2c74 G.E...... ......I. 0,0-0,0 #10201cc android:id/action_mode_bar_stub}
+          android.widget.FrameLayout{5f759d V.E...... .......D 0,0-1440,3200}
+            androidx.appcompat.widget.FitWindowsLinearLayout{2e91a12 V.E...... .......D 0,0-1440,3200 #7f0a0048 app:id/action_bar_root aid=1073741825}
+              androidx.appcompat.widget.ViewStubCompat{f1dc5e3 G.E...... ......I. 0,0-0,0 #7f0a0055 app:id/action_mode_bar_stub aid=1073741826}
+              androidx.appcompat.widget.ContentFrameLayout{28a9be0 V.E...... .......D 0,0-1440,3200 #1020002 android:id/content}
+                android.widget.FrameLayout{fc2ce99 V.E...... .......D 0,0-1440,3200}
+                  androidx.compose.ui.platform.ComposeView{43ac55e V.E...... .......D 0,0-1440,3200}
+                    androidx.compose.ui.platform.AndroidComposeView{b578abc VFED..... .F....ID 0,0-1440,3200 aid=1073741824}
+        io60{9dcdd3f G.E...... ......I. 0,0-0,0}
+        android.view.View{c2d960c V.ED..... ......ID 0,3020-1440,3200 #1020030 android:id/navigationBarBackground}
