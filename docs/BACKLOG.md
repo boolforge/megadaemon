@@ -38,7 +38,8 @@ is pending for MegaDaemon.  It is imperative:
   is no second server).  The tools `attachments_list` and
   `attachments_vault` list them.  LEFT: the vault is NOT compressed (the
   content is stored as it is) and the web pulls are not in the vault yet.
-- **A13** open - The audio of the conversations cannot be played nor transcribed
+- **A13** doing - The audio of the conversations cannot be played nor transcribed
+  The audio is transcribed (A21) and the attachments are served with ranges, so the thread paints the player.  LEFT: the verification on the phone with a real audio.
   automatically.  The repo only PLANS a transcription with `whisper-cli`
   (`call_recorder.rs`, `lab_kit.rs`).  NEXT: an audio player in the thread and an
   automatic transcription job whose text is stored with the message.
@@ -51,12 +52,14 @@ is pending for MegaDaemon.  It is imperative:
   transcript is read line by line with lossy UTF-8, the newest steps are kept
   and one step is capped at 64 KiB.  Commit: the same push (`fix(conversations):
   the big sessions of Antigravity import their messages`).
-- **A17** open - Every synced account is distinguished by its identifier (user,
+- **A17** done - Every synced account is distinguished by its identifier (user,
+  DONE (2026-12-04, the lane of the accounts): `sync/accounts.rs` and `sync/device_accounts.rs`, the account in every document, the tool `list_accounts` and the filters by account.  MEASURED on the phone: 30 rows of accounts, 7 of them Google.  Commits: `218fe6fd`, `b290cb84`.
   phone, id of the Google account, email): there can be several accounts of
   every service and without that the store is chaos.  NEXT: an `accounts` table
   in the database, the account of every conversation in the hub, the tools and
   the UI.
-- **A18** open - The UI joins everything and then lets the owner select by
+- **A18** done - The UI joins everything and then lets the owner select by
+  The UI has a second row of chips under the services: the accounts of the selected provider and "All the accounts" (with the total).  Commits: `218fe6fd`, `b290cb84`.
   provider and then by account, on top of the sections per service.
 - **A19** doing - Any attachment of any conversation (mine and the other
   party's) is extracted and saved: the media of WhatsApp and of every Telegram
@@ -72,7 +75,8 @@ is pending for MegaDaemon.  It is imperative:
   of the vault.
 - **A20** open - Everything is processable by an LLM: a structured export
   (accounts, conversations, messages, attachments) and the tools an LLM calls.
-- **A21** open - MegaDaemon transcribes automatically any audio (the attachments
+- **A21** doing - MegaDaemon transcribes automatically any audio (the attachments
+  DONE the job (commit `cf8caa32`): `transcripcion.rs`, the tool `transcribe_audios`, the hook of the import and ten knobs; the engine (whisper-cli for android-arm64, sha256 f20e2bff63aeda4bb) and `ggml-base.bin` are installed on the phone.  LEFT: `ffmpeg` for the Opus of the voice notes and the painting of the transcript in the thread.
   of the conversations and the recordings).  The repo only PLANS `whisper-cli`.
   NEXT: the research and the implementation of the speech-to-text in
   `/workspace/scratch/asr`.
@@ -142,7 +146,8 @@ is pending for MegaDaemon.  It is imperative:
   per client (`rust-core/src/messaging.rs` already has a Telegram schema).
 - **A7** open - Antigravity: replicate and instrument more (endpoint, gateway,
   sessions, models).  NEXT: research report -> gap list.
-- **A8** open - Install the next release on the phone and verify the
+- **A8** doing - Install the next release on the phone and verify the
+  The release `c23546cf` is installed on the phone and the view was verified against the real daemon (795 conversations, the names of the contacts).  LEFT: the release with the groups of Telegram, the LIDs, the accounts and the attachments, and its verification.
   conversations view with the WhatsApp chats.
 - **A9** done - The first WhatsApp import reads the newest 200 messages of every
   chat (commit b2d2857a).
@@ -270,7 +275,8 @@ is pending for MegaDaemon.  It is imperative:
 
 ## Lane K - MegaDaemon as the worker (free accounts)
 
-- **K1** open - Assign tasks to MegaDaemon and get the results back: the task
+- **K1** doing - Assign tasks to MegaDaemon and get the results back: the task
+  The tasks the owner assigns (`assigned_task.rs`, `assigned_task_daemon.rs`, the tools `task_*` and the routes; commit `6144e750`).
   carries a FULL specification (goal, context, constraints, acceptance criteria,
   files, output format), MegaDaemon plans and executes it with the agent loop on
   FREE accounts, and returns the result and the artifacts, so the load on the
@@ -333,7 +339,8 @@ is pending for MegaDaemon.  It is imperative:
   phone closes it).  The NPU of the 2100 is INT8-only through NNAPI without
   attention ops (impossible for a decoder) and the Mali-G78 doubles the prefill
   but halves the decode: CPU only.
-- **N5** open - Put the recommendation into the phone: the model, the runtime
+- **N5** done - Put the recommendation into the phone: the model, the runtime
+  DONE (2026-12-04): `Qwen3-0.6B-Q4_K_M.gguf` (396,705,472 bytes, sha16 ac2d97712095a558) is installed in `/data/data/com.agy/files/models` and llama-server serves it on 127.0.0.1:8081.  MEASURED: 10,8 tokens/s of prompt and 6,4 tokens/s of generation.  Commit: `63c8a086`.
   with KleidiAI, the `json_schema` for the planner and the measurement with
   `llama-bench`.  NEXT: the work of the local-LLM agent in
   `/workspace/scratch/local_llm`.
@@ -341,7 +348,8 @@ is pending for MegaDaemon.  It is imperative:
   local LLM; improve the NPU support and the CPU support.
 - **N4** open - The local LLM is scheduled by the usage of the phone and the
   battery (the classes of the governor: thermal, saver, performance).
-- **N6** open - The hybrid modes: the local model and ANY remote SaaS agent or
+- **N6** doing - The hybrid modes: the local model and ANY remote SaaS agent or
+  The four modes are in (`remoto_primero` by default) and a caller that asks for the local engine explicitly never touches the network (commit `2e34f1c3`).  LEFT: the bank that measures which mode is the best with the new model.
   LLM working together (local first with remote fallback, remote first with
   local fallback, and split: the local one classifies and extracts, the remote
   one reasons), with a test bank that measures which mode gives the best result
@@ -388,22 +396,26 @@ is pending for MegaDaemon.  It is imperative:
 
 ## Lane Q - The web versions: a Puppeteer for the phone
 
-- **Q1** open - All the services have a web version and the owner wants them
+- **Q1** doing - All the services have a web version and the owner wants them
+  The client of the DevTools protocol (`crates/webcdp`) and the module of the daemon (`sync/web_cdp.rs`) with the tools `web_*` and the routes `/api/web/...` (commit `ae7e3a71`).  NOT VERIFIED: the DOM selectors of the eight services against the real pages.
   automated and integrated further: get, send and even configure.  NEXT: a CDP
   client in Rust (the DevTools socket of Chrome and of the WebViews of the
   phone, or a headless Chromium) with a small automation API (navigate, wait,
   query, click, type, evaluate, screenshot, network capture), in
   `/workspace/scratch/webauto`.
-- **Q2** open - The recipes per service on top of that layer: the login with
+- **Q2** doing - The recipes per service on top of that layer: the login with
+  The recipes of the eight services are data in `crates/webcdp/src/recipes.rs`; nobody has run them against the real pages.
   the Google accounts of the phone, the list of conversations, the messages,
   sending and the settings.  The conversations of the web versions feed the hub
   (A15) and the replies (A5).
-- **Q3** open - The native apps: the same login automation with a UI driver
+- **Q3** doing - The native apps: the same login automation with a UI driver
+  The login of the native apps (`crates/login` and `rust-core/src/login.rs`; the tools `login_app`, `login_estado`, `login_recetas`; commit `a4c4c3cc`).  BLOCKED ON THE OWNER: the phone has to be unlocked and the account has to be written once in `/data/adb/megadaemon/state/login-account`.
   (`uiautomator dump` plus `input`), in `/workspace/scratch/login`.
 
 ## Lane R - The repository: private and mirrored
 
-- **R1** open - Make the GitHub repository private (the owner authorized it,
+- **R1** doing - Make the GitHub repository private (the owner authorized it,
+  The updater, the installers and the release job work with a private repository (the token of the vault, never in argv) and the budget of the free plan is measured (commit `84b527ed`).  LEFT: the owner creates the repositories and gives the tokens; the change of visibility is the LAST step (`docs/OPERATIVA.md` section 11).
   2026-12-04).  MEASURED: the repo `boolforge/megadaemon` is PUBLIC and the
   account is on the FREE plan (2,000 minutes of Actions per month): a private
   repo would exhaust them in a few days with this CI, and the public release
@@ -412,7 +424,8 @@ is pending for MegaDaemon.  It is imperative:
   release workflow must support a private repo; (2) the phone updates to that
   version while the repo is still public; (3) flip the visibility; (4) verify
   the update and the minutes.  Work in `/workspace/scratch/repo_priv`.
-- **R2** open - The mirrors: a constant mirror against other hosts.  The agent
+- **R2** doing - The mirrors: a constant mirror against other hosts.  The agent
+  `tools/mirror.sh` and `.github/workflows/mirror.yml` push `main` and every tag and say which mirror is behind (commits `84b527ed`, `54c3b607`).  LEFT: the remotes and the tokens of the owner.
   cannot create accounts on third-party services (no mailbox, captcha or
   acceptance of their terms): the owner creates the empty repository (GitLab,
   Codeberg, Gitea) and gives the token; the machinery is a workflow that pushes
@@ -423,7 +436,8 @@ is pending for MegaDaemon.  It is imperative:
 
 ## Lane S - Gmail
 
-- **S1** open - MegaDaemon must be able to access ALL the Gmail accounts of the
+- **S1** doing - MegaDaemon must be able to access ALL the Gmail accounts of the
+  The reader of the Gmail API v1 with one token per account, the tools and the consent flow by loopback (commit `8be01fa2`).  MEASURED: the phone has SEVEN Google accounts and ONE is reachable today; the other six need the consent of the owner.
   owner (authorized, 2026-12-04).  NEXT: inventory the Google accounts of the
   phone, the OAuth consent per account with the Gmail scopes (the owner clicks
   it: a consent screen cannot be crossed by an agent), and the Gmail client in
@@ -431,7 +445,8 @@ is pending for MegaDaemon.  It is imperative:
 
 ## Lane T - The tokens are never lost
 
-- **T1** open - Hardening of the preservation and the recovery of the tokens
+- **T1** doing - Hardening of the preservation and the recovery of the tokens
+  The audit of every secret, the encrypted and versioned backup and the recovery in one command (commit `9a55b287`).  LEFT: the owner sets the passphrase and runs the first backup.
   (Google, GitHub, the API keys, the sessions of the services): an encrypted
   vault, redundant copies (the state, Drive, a mirror), integrity checks, a
   rotation that never invalidates the live one, and a recovery procedure that
