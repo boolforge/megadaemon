@@ -1340,6 +1340,10 @@ pub fn tool_definitions() -> Value {
     if let Some(extra) = crate::swift_container::tool_definitions_mcp().as_array() {
         out.extend(extra.clone());
     }
+    // La bóveda de los tokens (el respaldo cifrado de las credenciales).
+    if let Some(extra) = crate::tokens_ops::tool_definitions_mcp().as_array() {
+        out.extend(extra.clone());
+    }
     // El control MCP (los servidores del `mcp_config.json` REAL del móvil).
     if let Some(extra) = crate::mcp_control::tool_definitions().as_array() {
         out.extend(extra.clone());
@@ -1376,6 +1380,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         return Some(r);
     }
     if let Some(r) = crate::swift_container::dispatch_mcp(name, args) {
+        return Some(r);
+    }
+    // La bóveda de los tokens (estado, respaldo, verificación, recuperación).
+    if let Some(r) = crate::tokens_ops::dispatch_mcp(name, args) {
         return Some(r);
     }
     // El control MCP: el registro REAL (el `mcp_config.json` del móvil).

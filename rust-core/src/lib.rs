@@ -47,6 +47,7 @@ pub mod device_accounts;
 pub mod acp_schema;
 pub mod acp_session_store;
 pub mod adb_client;
+pub mod adjuntos;
 pub mod adb_tool;
 // MEASURED (2026-12-04, the boss): the thread of a conversation has to show
 // the attachments of every message (the image, the audio and the files).
@@ -192,6 +193,7 @@ pub mod daemon_socket;
 pub mod delegate;
 pub mod board_target;
 pub mod limited_dictionary;
+pub mod login;
 pub mod schema_drift;
 pub mod durable_schema;
 pub mod canonical_evidence;
@@ -416,3 +418,8 @@ pub mod voice_runtime;
 pub mod webui;
 pub mod whatsapp_extract;
 pub mod zstd;
+// The vault of the tokens: the encrypted and versioned backup of every
+// credential of the instance (the provider vault, the GitHub token, the
+// Drive credential, the API key of the daemon, the certificates).
+pub mod tokens_ops;
+pub mod tokens_vault;

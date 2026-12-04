@@ -1418,6 +1418,43 @@ pub fn tool_definitions() -> Value {
                 },
                 "required": ["action"]
             }
+        },
+        {
+            "name": "login_app",
+            "description": "Logs in a native app (gemini, minimax, grok, chatgpt, kimi, claude, manus) with the Google account of the owner: it drives the screen of the phone (the sign in with Google button and the account picker of the system), it NEVER types a password or a 2FA code (the automation stops and reports it), it never taps an account that is not the configured one, it harvests the session at the end and every session carries its account. Use dry_run=true to see the plan without touching the phone.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "app": { "type": "string", "enum": ["gemini", "minimax", "grok", "chatgpt", "kimi", "claude", "manus"], "description": "The app to log in." },
+                    "email": { "type": "string", "description": "The account of the owner. Without it the account of <state_dir>/login-account is used." },
+                    "package": { "type": "string", "description": "The package of the app, when the recipe does not know it (the app of Manus is NOT INSTALLED on the phone)." },
+                    "dry_run": { "type": "boolean", "default": false, "description": "Returns the plan of the recipe without touching the phone." }
+                },
+                "required": ["app"]
+            }
+        },
+        {
+            "name": "login_estado",
+            "description": "The state of the login automation: the recipe of every app, which packages are MEASURED on the phone, which apps are installed, the configured account (masked) and the rules of the driver.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "login_recetas",
+            "description": "The recipes of the login, as data: the steps and the selectors of every app, with what is VERIFIED and what is not.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "adjuntos",
+            "description": "The attachments of the conversations: the inventory (estado) and the extraction (extraer) of the files of an export, of the owner and of the other party. Every attachment carries its account and the manifest that is written is ready for an LLM (Markdown and JSONL).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "accion": { "type": "string", "enum": ["estado", "extraer"], "default": "estado" },
+                    "servicio": { "type": "string", "description": "The service of the conversations (telegram, whatsapp, ...)." },
+                    "ruta": { "type": "string", "description": "The folder of the export on the device (the one with result.json)." }
+                },
+                "required": ["servicio"]
+            }
         }
     ])
 }
@@ -1436,6 +1473,25 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
 
     match name {
         "system_overview" => system_overview(),
+        "login_app" => crate::login::login_app(
+            &s("app"),
+            &s("email"),
+            &s("package"),
+            b("dry_run"),
+        ),
+        "login_estado" => crate::login::estado(),
+        "login_recetas" => crate::login::recetas(),
+        "adjuntos" => {
+            let accion = if s("accion").is_empty() {
+                "estado".to_string()
+            } else {
+                s("accion")
+            };
+            match accion.as_str() {
+                "extraer" => crate::adjuntos::extract(&s("ruta"), &s("servicio")),
+                _ => crate::adjuntos::state(&s("servicio")),
+            }
+        }
         "root_exec" => root_exec_tool(
             &s("command"),
             u("timeout_ms"),

@@ -25,6 +25,7 @@
 use megadaemon_webhttp::{
     describe_headers, redact, ChunkReader, Head, HttpError, Limits, Request, SseEvent, SseReader,
 };
+use megadaemon_login::account::{AccountKind, AccountRef};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Read;
@@ -39,6 +40,9 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Debug)]
 pub struct Session {
     pub service: String,
+    /// The account of the session (None when the daemon does not know yet
+    /// which account it is: the session is reported anyway, without account).
+    pub account: Option<AccountRef>,
     pub cookie: String,
     pub bearer: String,
     pub source: String,
@@ -212,6 +216,26 @@ fn app_tokens_via_extractor() -> Vec<(String, String, String)> {
 
 /// Cosecha sesiones de todas las fuentes disponibles.
 pub fn harvest_sessions() -> Value {
+    harvest_sessions_for(None)
+}
+
+/// Harvests the sessions and tags every one with the account it belongs to.
+///
+/// MEASURED (2026-12-04, the boss): "every synced account has to be
+/// distinguished by its identifier... the harvest keeps the accounts apart
+/// and nothing is merged across accounts".
+///
+/// `cuenta` is the account the sign in just used (the one of the owner):
+/// it is REGISTERED here and from now on every session of that service
+/// carries its account.  The sessions of a service with no registered
+/// account are reported WITHOUT account (none is invented).
+pub fn harvest_sessions_for(cuenta: Option<&AccountRef>) -> Value {
+    if let Some(c) = cuenta {
+        if !c.service.is_empty() {
+            registra_cuenta(c);
+        }
+    }
+    let cuentas = cuentas_registradas();
     let mut sessions: Vec<Session> = vec![];
     let mut notes: Vec<String> = vec![];
 
@@ -273,6 +297,7 @@ pub fn harvest_sessions() -> Value {
             .join("; ");
         sessions.push(Session {
             service: svc.to_string(),
+            account: cuenta_de_servicio(&cuentas, svc),
             cookie,
             bearer: String::new(),
             source: format!("webview:{}", origin),
@@ -290,6 +315,7 @@ pub fn harvest_sessions() -> Value {
         seen_tokens.push(token.clone());
         sessions.push(Session {
             service: svc.clone(),
+            account: cuenta_de_servicio(&cuentas, &svc),
             cookie: String::new(),
             bearer: token,
             source,
@@ -318,6 +344,7 @@ pub fn harvest_sessions() -> Value {
             json!({
                 "service": s.service, "cookie": s.cookie, "bearer": s.bearer,
                 "source": s.source, "note": s.note,
+                "account": s.account.as_ref().map(json_de_cuenta),
                 "harvested_at": now_secs(),
             })
         })
@@ -336,9 +363,141 @@ pub fn harvest_sessions() -> Value {
         "ok": true,
         "sessions": sessions.len(),
         "by_service": sessions.iter().map(|s| s.service.clone()).collect::<Vec<String>>(),
+        "by_account": sessions
+            .iter()
+            .filter_map(|s| s.account.as_ref().map(|c| c.key()))
+            .collect::<Vec<String>>(),
+        "cuentas": cuentas
+            .iter()
+            .map(|c| json!({
+                "service": c.service,
+                "id": c.id,
+                "kind": c.kind,
+                "label": c.label,
+                "fingerprint": c.fingerprint,
+            }))
+            .collect::<Vec<Value>>(),
         "vault": vault_path().to_string_lossy(),
         "notes": notes,
     })
+}
+
+/// The identity of an account, as it travels in the reports.
+fn json_de_cuenta(c: &AccountRef) -> Value {
+    json!({
+        "service": c.service,
+        "id": c.id,
+        "kind": c.kind.as_str(),
+        "label": c.label,
+        "fingerprint": c.fingerprint(),
+    })
+}
+
+/// Una cuenta desde su JSON.
+fn cuenta_de_json(v: &Value) -> Option<AccountRef> {
+    let service = v.get("service")?.as_str()?.to_string();
+    if service.is_empty() {
+        return None;
+    }
+    let kind = match v.get("kind").and_then(|k| k.as_str()).unwrap_or("email") {
+        "phone" => AccountKind::Phone,
+        "user" => AccountKind::User,
+        "google_account" => AccountKind::GoogleAccount,
+        _ => AccountKind::Email,
+    };
+    Some(AccountRef {
+        service,
+        id: v.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string(),
+        kind,
+        label: v.get("label").and_then(|l| l.as_str()).unwrap_or("").to_string(),
+    })
+}
+
+/// La cuenta registrada de un servicio.
+fn cuenta_de_servicio(cuentas: &[CuentaRegistrada], servicio: &str) -> Option<AccountRef> {
+    cuentas
+        .iter()
+        .find(|c| c.service == servicio)
+        .and_then(|c| {
+            cuenta_de_json(&json!({
+                "service": c.service,
+                "id": c.id,
+                "kind": c.kind,
+                "label": c.label,
+            }))
+        })
+}
+
+/// An account that the daemon knows.
+#[derive(Clone, Debug)]
+pub struct CuentaRegistrada {
+    /// The service of the account.
+    pub service: String,
+    /// The identifier of the account.
+    pub id: String,
+    /// The kind of the identifier (email, phone, user, google_account).
+    pub kind: String,
+    /// The label that the owner sees.
+    pub label: String,
+    /// The fingerprint of the account (16 hexadecimal characters).
+    pub fingerprint: String,
+    /// When it was registered.
+    pub at: u64,
+}
+
+/// The file with the registry of the accounts.
+fn ruta_cuentas() -> std::path::PathBuf {
+    sync_dir().join("accounts.json")
+}
+
+/// The registry of the accounts that the daemon knows.
+pub fn cuentas_registradas() -> Vec<CuentaRegistrada> {
+    let Ok(txt) = fs::read_to_string(ruta_cuentas()) else {
+        return vec![];
+    };
+    let Ok(v) = serde_json::from_str::<Value>(&txt) else {
+        return vec![];
+    };
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|e| {
+                    Some(CuentaRegistrada {
+                        service: e.get("service")?.as_str()?.to_string(),
+                        id: e.get("id")?.as_str()?.to_string(),
+                        kind: e.get("kind")?.as_str()?.to_string(),
+                        label: e.get("label")?.as_str()?.to_string(),
+                        fingerprint: e.get("fingerprint")?.as_str()?.to_string(),
+                        at: e.get("at").and_then(|a| a.as_u64()).unwrap_or(0),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Registers an account (the login does it after a good sign in).
+///
+/// The accounts are kept PER SERVICE: the login of one app says nothing
+/// about the others, and the ones that are not known stay without account
+/// (they are never guessed).
+pub fn registra_cuenta(account: &AccountRef) {
+    let mut cuentas = cuentas_registradas();
+    cuentas.retain(|c| !(c.service == account.service && c.id == account.id));
+    cuentas.push(CuentaRegistrada {
+        service: account.service.clone(),
+        id: account.id.clone(),
+        kind: account.kind.as_str().to_string(),
+        label: account.label.clone(),
+        fingerprint: account.fingerprint(),
+        at: now_secs(),
+    });
+    let dir = sync_dir();
+    let _ = fs::create_dir_all(&dir);
+    let _ = fs::write(
+        ruta_cuentas(),
+        serde_json::to_string_pretty(&cuentas).unwrap_or_default(),
+    );
 }
 
 fn now_secs() -> u64 {
@@ -361,6 +520,9 @@ fn load_vault() -> Vec<Session> {
             a.iter()
                 .map(|s| Session {
                     service: s["service"].as_str().unwrap_or("").to_string(),
+                    account: s["account"].as_object().and_then(|o| {
+                        cuenta_de_json(&Value::Object(o.clone()))
+                    }),
                     cookie: s["cookie"].as_str().unwrap_or("").to_string(),
                     bearer: s["bearer"].as_str().unwrap_or("").to_string(),
                     source: s["source"].as_str().unwrap_or("").to_string(),

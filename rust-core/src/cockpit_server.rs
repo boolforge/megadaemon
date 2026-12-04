@@ -2476,6 +2476,57 @@ fn handle_client(mut stream: TcpStream) {
                 };
                 send_json(&mut stream, &v);
             }
+            // The login of the native apps and its state.
+            //
+            // MEASURED (2026-12-04): the route is NOT in the public list of
+            // `requires_auth` => it demands the token like the others (it
+            // drives the phone: it is not a read, it is an action).
+            //
+            //   GET  /api/login/estado  -> the state (the recipes, the
+            //                               account, the installed apps, the
+            //                               rules).
+            //   POST /api/login         -> {"app": "...", "email": "...",
+            //                               "package": "...", "dry_run": false}
+            "/api/login" | "/api/login/estado" => {
+                let v = if method == "POST" && path == "/api/login" {
+                    let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
+                    crate::login::login_app(
+                        body.get("app").and_then(|v| v.as_str()).unwrap_or(""),
+                        body.get("email").and_then(|v| v.as_str()).unwrap_or(""),
+                        body.get("package").and_then(|v| v.as_str()).unwrap_or(""),
+                        body.get("dry_run").and_then(|v| v.as_bool()).unwrap_or(false),
+                    )
+                } else {
+                    crate::login::estado()
+                };
+                send_json(&mut stream, &v);
+            }
+            // The recipes of the login, as data.
+            "/api/login/recetas" => {
+                send_json(&mut stream, &crate::login::recetas());
+            }
+            // The attachments of the conversations.
+            //
+            //   GET  /api/adjuntos?servicio=telegram  -> the state.
+            //   POST /api/adjuntos {"servicio": "telegram", "ruta": "/sdcard/Telegram Desktop"}
+            //        -> the extraction, the saving and the manifest.
+            "/api/adjuntos" => {
+                let v = if method == "POST" {
+                    let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
+                    crate::adjuntos::extract(
+                        body.get("ruta").and_then(|v| v.as_str()).unwrap_or(""),
+                        body.get("servicio").and_then(|v| v.as_str()).unwrap_or(""),
+                    )
+                } else {
+                    let servicio = query
+                        .split('&')
+                        .find_map(|kv| kv.strip_prefix("servicio="))
+                        .unwrap_or("")
+                        .to_string();
+                    crate::adjuntos::state(&servicio)
+                };
+                send_json(&mut stream, &v);
+            }
             "/api/reparar" | "/api/autorreparar" | "/api/mantenimiento" | "/api/credenciales"
             | "/api/rescate" => {
                 // MEASURED (2026-12-01): estas cinco rutas estaban SÓLO en el

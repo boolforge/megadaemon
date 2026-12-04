@@ -2351,6 +2351,20 @@ crate::seccion_knobs! {
 //
 // MEASURED (2026-12-04): one function per section, so the knobs can grow
 // without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `tokens` (the vault of the tokens).
+crate::seccion_knobs! {
+    seccion_tokens, mod tokens {
+        /// How many local copies of the backup of the token vault are kept.
+        copias: u64 = 5, rango 2..=50;
+        /// The directory of the redundant copy of the token backup (empty =
+        /// a sibling of the state directory).
+        carpeta_redundante: str = "";
+        /// The folder of Drive where the backup of the token vault is
+        /// published (empty = My Drive).
+        drive_folder_id: str = "";
+    }
+}
+
 crate::seccion_knobs! {
     seccion_drive, mod drive {
         /// **Backups and Drive**: real state of the store and of the last backups.

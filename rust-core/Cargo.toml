@@ -19,6 +19,11 @@ zstd = { version = "0.13", default-features = false, features = ["arrays"] }
 # SAME checks in-process (/api/v2/gates) and the binary `md-gates` is a thin
 # wrapper over the same code (one code base, two builds).
 megadaemon-gates = { path = "../crates/gates" }
+# The driver of the login of the native apps: a pure core (the plan of the
+# commands, the recipes as data and the safety rules) plus the thin executor
+# that lives in `rust-core/src/login.rs`.  ZERO dependencies of its own, so
+# it builds in seconds and it is testable without a phone.
+megadaemon-login = { path = "../crates/login" }
 # MEASURED (2026-12-04): the layer that talks to the cloud only had a GET:
 # without a POST and without a reader of streams NOTHING could be sent to any
 # service.  The rules of the request and of the stream live in this crate,
