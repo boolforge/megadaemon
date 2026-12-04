@@ -178,6 +178,10 @@ pub fn prov(id: &str, endpoint: &str, model: &str, tier: &str) -> ProviderEntry 
         free_signup_url: String::new(),
         enabled: true,
         supports_reasoning: false,
+        // MEASURED (2026-12-04): the hybrid mode per model added `modo` to
+        // `ProviderEntry` and this harness did not set it => the test target
+        // did not compile and the WHOLE suite (battery included) never ran.
+        modo: String::new(),
     }
 }
 

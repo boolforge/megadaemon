@@ -1159,6 +1159,18 @@
           <label class="field__label" for="chat-prompt">Message</label>
           <textarea class="textarea" id="chat-prompt" rows="4" placeholder="write to the agent…"></textarea>
         </div>
+        <!-- MEASURED (2026-12-04, the boss): "mismas cosas de subir ficheros y
+             demas historias": the chat could not attach anything.  Now it can,
+             like the other views, and the agent works on the file. -->
+        <div class="field">
+          <label class="field__label" for="chat-fichero">Attach a file</label>
+          <div class="btn-row">
+            <input class="input" id="chat-fichero" type="file">
+            <button class="btn btn--sm" id="chat-adjuntar">Upload</button>
+          </div>
+          <span class="field__hint">The daemon stores it, says what it is (format, OS, architecture, entropy) and the agent can analyze, extract or decompile it.</span>
+          <div class="mt-2" id="chat-adjuntos"><p class="muted small">(no file attached)</p></div>
+        </div>
         <div class="btn-row">
           <button class="btn btn--sm btn--primary" id="chat-enviar">Send</button>
           <!-- MEASURED (2026-12-04, el jefe): chat y agente son lo MISMO: el
@@ -1198,6 +1210,15 @@
         </div>
         <span class="small muted">every objective that was executed, with the output of every task</span>
         <div class="mt-3" id="agente-runs"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Agent logs</h2>
+          <button class="btn btn--sm btn--ghost" id="btn-agent-logs-refresh">Reload</button>
+        </div>
+        <span class="small muted">one text file per run: the objective, the plan, how long every task took and its output</span>
+        <div class="mt-3" id="agente-logs"></div>
       </div>
 
       <div class="card">
@@ -1674,7 +1695,7 @@ const state = {
 const SECCIONES = [
   { id: "estado",   label: "Status",   vistas: ["resumen", "sistema", "logs", "config", "api"] },
   { id: "enjambre", label: "Swarm", vistas: ["nodos", "tablero", "reparto", "enjambre", "archivos", "alertas"] },
-  { id: "agente",   label: "Agent",   vistas: ["agente", "delegacion", "chat"] },
+  { id: "agente",   label: "Agent",   vistas: ["chat", "delegacion"] },
   { id: "movil",    label: "Phone",    vistas: ["movil", "antigravity", "inspect", "npu", "vram"] },
   { id: "tools",    label: "Tools",    vistas: ["tools", "re"] }
 ];
@@ -1706,7 +1727,6 @@ const VIEW_LOADERS = {
   resumen: loadResumen,
   nodos: loadNodos,
   tablero: loadTablero,
-  agente: loadAgente,
   delegacion: loadDelegacion,
   alertas: loadAlertas,
   re: loadRe,
@@ -2392,12 +2412,18 @@ async function chatCargarModelos() {
 
 async function loadChat() {
   await chatCargarModelos();
+  // MEASURED (2026-12-04): the Agent view was unified into the chat: its
+  // cards (runs, logs, jobs, providers) are painted from here.
+  await loadAgente();
 }
 
 async function chatEnviar(texto) {
-  const prompt = (texto !== undefined && texto !== null) ? texto : ($("#chat-prompt").value || "");
-  if (!prompt.trim()) { toast("warn", "Missing message", "write something before sending"); return; }
-  $("#chat-prompt").value = prompt;
+  const base = (texto !== undefined && texto !== null) ? texto : ($("#chat-prompt").value || "");
+  if (!base.trim()) { toast("warn", "Missing message", "write something before sending"); return; }
+  $("#chat-prompt").value = base;
+  // The attached files travel with the message: the model and the agent know
+  // which file they have to work on.
+  const prompt = base + chatContextoAdjuntos();
   $("#chat-estado").textContent = "sending…";
   const t0 = Date.now();
   try {
@@ -4119,6 +4145,7 @@ async function loadAgente() {
   // catalogo de proveedores.
   loadTrabajos();
   loadAgenteRuns();
+  loadAgenteLogs();
   const d = await apiGet("/api/v2/llm", 3000, () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
   state.data.llm = d;
   loadAgenteLoop();
@@ -4284,9 +4311,106 @@ async function provAccion(id, accion) {
   await loadAgente();
 }
 
+/* ── Chat: attach a file (MEASURED 2026-12-04, the boss: the chat could not
+   upload anything, unlike the other views).  The daemon stores it, says what
+   it is and the agent works on it. ───────────────────────────────────────── */
+const CHAT_ADJUNTOS = [];
+
+function chatContextoAdjuntos() {
+  if (!CHAT_ADJUNTOS.length) return "";
+  const NL = String.fromCharCode(10);
+  const lineas = CHAT_ADJUNTOS.map(function (a) {
+    return "- " + a.path + " (" + (a.size_formatted || "?") + ", " + (a.format_family || "?") + ", " +
+      (a.target_os || "?") + "/" + (a.architecture || "?") + ")";
+  });
+  return NL + NL + "Attached file(s) on the device:" + NL + lineas.join(NL);
+}
+
+function chatPintarAdjuntos() {
+  const el = $("#chat-adjuntos");
+  if (!el) return;
+  el.innerHTML = CHAT_ADJUNTOS.length
+    ? CHAT_ADJUNTOS.map(function (a, i) {
+        return '<div class="notice"><div><div class="notice__title">' + esc(a.filename || "") + "</div>" +
+          '<div class="small mono">' + esc(a.path || "") + "</div>" +
+          '<div class="small muted">' + esc((a.size_formatted || "") + " · " + (a.format_family || "?") + " · " +
+            (a.target_os || "?") + "/" + (a.architecture || "?") + " · entropy " +
+            (a.entropy !== undefined && a.entropy !== null ? Number(a.entropy).toFixed(2) : "?")) + "</div>" +
+          '<div class="btn-row mt-2">' +
+          '<button class="btn btn--sm" data-adj="analyze" data-i="' + i + '">Analyze it</button>' +
+          '<button class="btn btn--sm" data-adj="extract" data-i="' + i + '">Extract it</button>' +
+          '<button class="btn btn--sm" data-adj="decompile" data-i="' + i + '">Decompile it</button>' +
+          "</div></div></div>";
+      }).join("")
+    : '<p class="muted small">(no file attached)</p>';
+}
+
+function chatAdjuntoAccion(accion, i) {
+  const a = CHAT_ADJUNTOS[i];
+  if (!a) return;
+  const verbo = accion === "extract" ? "extract" : (accion === "decompile" ? "decompile" : "analyze");
+  const p = $("#chat-prompt");
+  if (p) p.value = verbo + " the attached file " + a.path;
+  planGoal(true);
+}
+
+async function chatAdjuntar() {
+  const input = $("#chat-fichero");
+  const f = input && input.files && input.files[0];
+  if (!f) { toast("warn", "Pick a file", "choose the file to upload first"); return; }
+  const estado = $("#chat-estado");
+  if (estado) estado.textContent = "uploading…";
+  try {
+    const b64 = await new Promise(function (res, rej) {
+      const fr = new FileReader();
+      fr.onload = function () { res(String(fr.result || "").split(",")[1] || ""); };
+      fr.onerror = function () { rej(new Error("the file could not be read")); };
+      fr.readAsDataURL(f);
+    });
+    const r = await apiCall("/api/chat_upload", () => fetch("/api/chat_upload", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ filename: f.name, data_b64: b64 }),
+    }));
+    if (!r || r.status !== "OK") {
+      throw new Error((r && (r.error || r.message)) || "the upload failed");
+    }
+    CHAT_ADJUNTOS.push(r);
+    input.value = "";
+    chatPintarAdjuntos();
+    if (estado) estado.textContent = "file attached";
+    toast("ok", "File attached", (r.filename || "") + " · " + (r.size_formatted || ""));
+  } catch (e) {
+    if (estado) estado.textContent = "error";
+    toast("error", "The upload failed", String(e && e.message || e));
+  }
+}
+
+async function loadAgenteLogs() {
+  const el = $("#agente-logs");
+  if (!el) return;
+  let d;
+  try {
+    d = await apiCall("/api/v2/agent-logs", () => fetch("/api/v2/agent-logs", { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    el.innerHTML = '<div class="empty"><div class="empty__title">The logs did not load</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    return;
+  }
+  const logs = (d && d.logs) || [];
+  el.innerHTML = logs.length
+    ? logs.map(function (l) {
+        return '<div class="notice"><div><div class="notice__title">' + esc(l.id || "") + "</div>" +
+          '<div class="small muted">' + esc((l.chars || 0) + " chars" + (l.truncated ? " · truncated" : "") + " · " + (l.path || "")) + "</div>" +
+          '<pre class="logbox mono mt-2">' + esc(l.text || "") + "</pre></div></div>";
+      }).join("")
+    : '<div class="empty"><div class="empty__title">No logs yet</div><div class="empty__reason">Every run writes a text log with the objective, the plan, the timing and the output of every task.</div></div>';
+}
+
 async function planGoal(execute) {
-  const goal = ($("#chat-prompt").value || "").trim();
-  if (!goal) { toast("warn", "Write an objective", "The planner needs to know what to do."); return; }
+  const base = ($("#chat-prompt").value || "").trim();
+  const ctx = chatContextoAdjuntos();
+  if (!base && !ctx) { toast("warn", "Write an objective", "The planner needs to know what to do."); return; }
+  const goal = (base || "analyze the attached file") + ctx;
   const pref = $("#agente-prefer-llm");
   const prefer = pref ? pref.checked : true;
   const body = { goal: goal, prefer_llm: prefer };
@@ -7408,17 +7532,26 @@ function bindEvents() {
   });
   if ($("#btn-plan")) { $("#btn-plan").addEventListener("click", function () { planGoal(false); }); }
   $("#btn-agent-runs-refresh").addEventListener("click", function () { loadAgenteRuns(); });
+  if ($("#btn-agent-logs-refresh")) { $("#btn-agent-logs-refresh").addEventListener("click", function () { loadAgenteLogs(); }); }
+  if ($("#chat-adjuntar")) { $("#chat-adjuntar").addEventListener("click", function () { chatAdjuntar(); }); }
+  const contAdj = $("#chat-adjuntos");
+  if (contAdj) {
+    contAdj.addEventListener("click", function (e) {
+      const b = e.target.closest("[data-adj]");
+      if (b) chatAdjuntoAccion(b.getAttribute("data-adj"), Number(b.getAttribute("data-i")));
+    });
+  }
   if ($("#btn-run")) { $("#btn-run").addEventListener("click", function () { planGoal(true); }); }
   // Selector de modelo del agente: elegir un modelo es elegir el LLM.
   if ($("#agente-modelo")) { $("#agente-modelo").addEventListener("change", function () {
     const pref = $("#agente-prefer-llm");
     if (pref && !pref.checked) pref.checked = true;
-  });
+  }); }
   if ($("#agente-modelos")) { $("#agente-modelos").addEventListener("click", function () { agenteCargarModelos(); }); }
   if ($("#agente-configurar")) { $("#agente-configurar").addEventListener("click", function () {
     const sel = $("#chat-model");
     provAbrir(sel ? sel.value : "");
-  });
+  }); }
   // Los secretos (keys) viven en Google Drive: el daemon los instala en su
   // vault 0600.  El informe NUNCA lleva la key: solo su sha16.
   if ($("#agente-secretos")) { $("#agente-secretos").addEventListener("click", async function () {
@@ -7441,7 +7574,7 @@ function bindEvents() {
       "</div></div></div>";
     toast("ok", "Secrets from Drive", ids || "nothing to install");
     await loadAgente();
-  });
+  }); }
   // Configuracion de proveedores (id, endpoint, modelo, key).
   $("#prov-nuevo").addEventListener("click", function () { provAbrir(""); });
   $("#prov-editar").addEventListener("click", function () {

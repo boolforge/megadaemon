@@ -262,7 +262,7 @@ def main() -> int:
         # contra el DAEMON REAL (no contra un mock).
         pagina.click("#tab-seccion-agente")
         pagina.wait_for_timeout(1200)
-        pagina.click("#tab-agente")
+        pagina.click("#tab-chat")
         # MEASURED (2026-12-03): una lectura puntual miente: el panel se
         # pinta cuando la llamada vuelve.  Se ESPERA a que aparezca.
         try:

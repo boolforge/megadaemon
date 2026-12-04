@@ -101,6 +101,7 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/agentic"),
         // Los runs del agente con SUS SALIDAS.
         ("GET", "/api/v2/agent-runs"),
+        ("GET", "/api/v2/agent-logs"),
         // El mapa de TODO lo que el sistema habla (protocolos y APIs).
         ("GET", "/api/v2/protocols"),
         ("POST", "/api/v2/secretos"),
@@ -223,6 +224,7 @@ pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/re", t("routes.get.api.v2.re")),
         ("GET", "/api/v2/agentic", t("routes.get.api.v2.agentic")),
         ("GET", "/api/v2/agent-runs", t("routes.get.api.v2.agent-runs")),
+        ("GET", "/api/v2/agent-logs", t("routes.get.api.v2.agent-logs")),
         ("GET", "/api/v2/protocols", t("routes.get.api.v2.protocols")),
         ("POST", "/api/v2/secretos", t("routes.post.api.v2.secretos")),
         ("POST", "/api/v2/trabajos", t("routes.post.api.v2.trabajos")),
@@ -6506,6 +6508,8 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             // Los runs del agente con SUS SALIDAS (el jefe las quiere ver
             // despues de recargar la pagina).
             ("GET", "/api/v2/agent-runs") => crate::agent_core::runs_recientes(50),
+            // The LOGS of those runs, as text (the boss wants to see it all).
+            ("GET", "/api/v2/agent-logs") => crate::agent_core::logs_recientes(20),
             // El mapa de los protocolos: que habla el sistema, como se
             // habla y que se puede hacer con cada uno.
             ("GET", "/api/v2/protocols") => crate::api_registry::catalogo(),

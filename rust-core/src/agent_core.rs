@@ -214,6 +214,72 @@ pub fn heuristic_plan(goal: &str) -> Plan {
         });
     }
 
+    // MEASURED (2026-12-04, the boss): "tareas muchisimo mas complejas,
+    // tareas de codigo del propio MegaDaemon y de ingenieria inversa".  The
+    // heuristic knows the two families: an objective about a binary plans the
+    // reverse engineering chain and an objective about code plans the REAL
+    // coding agent (multi-turn, with its own tools and session).
+    let archivo = extract_path(goal).unwrap_or_default();
+    if has(&[
+        "binario",
+        "binary",
+        "elf",
+        "firmware",
+        "dex",
+        "ingenieria inversa",
+        "reverse engineering",
+        "decompila",
+        "desempaqueta",
+        "unpack",
+        "analiza el fichero",
+        "analiza el archivo",
+        "analyze the file",
+    ]) {
+        tasks.push(PlannedTask {
+            kind: "re.analyze".into(),
+            payload: json!({ "file": archivo }),
+            priority: 7,
+            deps: vec![],
+        });
+        if has(&["extrae", "extract", "carve", "desempaqueta", "unpack"]) {
+            tasks.push(PlannedTask {
+                kind: "re.extract".into(),
+                payload: json!({ "file": archivo }),
+                priority: 6,
+                deps: vec![],
+            });
+        }
+        if has(&["dex", "decompila", "java", "smali", "apk"]) {
+            tasks.push(PlannedTask {
+                kind: "re.dex".into(),
+                payload: json!({ "file": archivo }),
+                priority: 5,
+                deps: vec![],
+            });
+        }
+    }
+    if has(&[
+        "codigo",
+        "code",
+        "rust",
+        "refactor",
+        "arregla",
+        "fix the",
+        "bug",
+        "compila",
+        "implementa",
+        "implement",
+        "parche",
+        "patch",
+    ]) {
+        tasks.push(PlannedTask {
+            kind: "code.task".into(),
+            payload: json!({ "goal": goal }),
+            priority: 7,
+            deps: vec![],
+        });
+    }
+
     if tasks.is_empty() {
         notes.push_str("No heuristic match: the device summary and the system state are executed.");
         tasks.push(PlannedTask {
@@ -234,6 +300,100 @@ pub fn heuristic_plan(goal: &str) -> Plan {
         tasks,
         source: "heuristic".into(),
         notes,
+    }
+}
+
+/// The first path-looking token of an objective (a file to work on).
+///
+/// MEASURED (2026-12-04): the reverse engineering tasks need the file; when
+/// the objective does not name one, the executor falls back to the newest
+/// upload (what the chat attaches).
+fn extract_path(text: &str) -> Option<String> {
+    for tok in text.split_whitespace() {
+        let t = tok.trim_matches(['"', '\'', ',', ';', '(', ')', '`']);
+        if t.starts_with('/') && t.len() > 1 {
+            return Some(t.to_string());
+        }
+    }
+    None
+}
+
+/// The file a reverse engineering task works on.
+///
+/// The `file`/`path`/`target` of the payload, or the NEWEST upload when the
+/// objective does not name one (that is what the chat attaches).
+fn objetivo_re(payload: &Value) -> Option<String> {
+    for k in ["file", "path", "target"] {
+        if let Some(v) = payload.get(k).and_then(|v| v.as_str()) {
+            let v = v.trim();
+            if !v.is_empty() {
+                return Some(v.to_string());
+            }
+        }
+    }
+    newest_upload()
+}
+
+/// The newest file of the uploads directory (what the chat attached last).
+fn newest_upload() -> Option<String> {
+    let dir = crate::cockpit_server::uploads_dir();
+    let rd = std::fs::read_dir(&dir).ok()?;
+    let mut best: Option<(std::time::SystemTime, std::path::PathBuf)> = None;
+    for e in rd.flatten() {
+        let p = e.path();
+        if !p.is_file() {
+            continue;
+        }
+        if p.file_name()
+            .and_then(|s| s.to_str())
+            .map(|n| n.starts_with('.'))
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let when = e
+            .metadata()
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .unwrap_or(std::time::UNIX_EPOCH);
+        if best.as_ref().map(|(w, _)| when > *w).unwrap_or(true) {
+            best = Some((when, p));
+        }
+    }
+    best.map(|(_, p)| p.to_string_lossy().to_string())
+}
+
+/// The stem of a path, safe to use as a directory name.
+fn stem_de(path: &str) -> String {
+    std::path::Path::new(path)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("target")
+        .replace(['/', '\\', ' '], "_")
+}
+
+/// The first `n` characters of a text (never cuts a character in half).
+fn head(texto: &str, n: usize) -> String {
+    texto.chars().take(n).collect()
+}
+
+/// The output of a task as TEXT (for the log file): a string as is, anything
+/// else as pretty JSON, capped so a huge output does not eat the disk.
+fn salida_texto(v: Option<&Value>) -> String {
+    let raw = match v {
+        Some(Value::String(s)) => s.clone(),
+        Some(other) => serde_json::to_string_pretty(other).unwrap_or_else(|_| other.to_string()),
+        None => String::new(),
+    };
+    let total = raw.chars().count();
+    if total > 20_000 {
+        format!(
+            "{}\n... ({} chars in total, truncated in the log)",
+            head(&raw, 20_000),
+            total
+        )
+    } else {
+        raw
     }
 }
 
@@ -332,7 +492,8 @@ pub fn extraer_tareas(texto: &str, goal: &str) -> Vec<PlannedTask> {
     if let Some(inicio) = limpio.find('[') {
         if let Some(fin) = limpio.rfind(']') {
             if fin > inicio {
-                if let Ok(Value::Array(arr)) = serde_json::from_str::<Value>(&limpio[inicio..=fin]) {
+                if let Ok(Value::Array(arr)) = serde_json::from_str::<Value>(&limpio[inicio..=fin])
+                {
                     for t in arr {
                         let kind = t
                             .get("kind")
@@ -352,7 +513,9 @@ pub fn extraer_tareas(texto: &str, goal: &str) -> Vec<PlannedTask> {
 
     // 2) `kind|payload` lines and 3) lines that MENTION a known kind.
     for line in texto.lines() {
-        let line = line.trim().trim_start_matches(['-', '*', '1', '2', '3', '4', '.', ' ']);
+        let line = line
+            .trim()
+            .trim_start_matches(['-', '*', '1', '2', '3', '4', '.', ' ']);
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
@@ -394,7 +557,9 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
                   Valid kinds: sync.local, sync.web, search.conversations, apk.inventory, \
                   updates.plan, profile.analyze, messaging.ingest, alerts.check, \
                   conversations.digest, messaging.digest, device.overview, web.scrape, \
-                  capabilities.verify. At most 4 tasks. No prose, no explanations.";
+                  capabilities.verify, code.task, self.improve, re.analyze, \
+                  re.extract, re.struct, re.mba, re.dex. At most 4 tasks. \
+                  No prose, no explanations.";
     // MEASURED (2026-12-03): con un modelo REMOTO se usa la puerta
     // ESTRICTA (sin cascada): si el proveedor elegido falla, la respuesta
     // NO la da otro en silencio (eso era lo que hacia "todo aguas").
@@ -444,50 +609,65 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     }
 }
 
-/// Kinds conocidos (lista blanca: nunca se ejecuta lo que no esté aquí).
+/// The kinds the agent may plan: the WHITE LIST (nothing else is ever run).
+///
+/// MEASURED (2026-12-04): the predicate and the list were TWO literals and
+/// the list knew 12 kinds less than the predicate, so the planner (the prose
+/// path) and `capabilities.verify` ignored the whole automation layer.  Now
+/// there is ONE list and both ask it.
+pub const KINDS: &[&str] = &[
+    "sync.local",
+    "sync.web",
+    "sync.harvest",
+    "search.conversations",
+    "apk.inventory",
+    "apk.analyze",
+    "updates.plan",
+    "updates.status",
+    "profile.analyze",
+    "profile.briefing",
+    "messaging.ingest",
+    "messaging.inventory",
+    "conversations.digest",
+    "messaging.digest",
+    "code.task",
+    "self.improve",
+    "alerts.check",
+    "alerts.list",
+    "device.overview",
+    "device.apps",
+    "web.scrape",
+    "capabilities.verify",
+    "root.stealth.status",
+    "root.stealth.apply",
+    "root.occlusion.audit",
+    "magisk.modules",
+    "tasks.list",
+    // v16 — capa de automatización (motor de reglas, cron, energía,
+    // comunicaciones y puente con los automatizadores instalados).
+    "automation.list",
+    "automation.poll",
+    "automation.fire",
+    "cron.list",
+    "cron.tick",
+    "energy.status",
+    "energy.apply",
+    "comms.status",
+    "comms.decide",
+    "bridge.report",
+    "bridge.detect",
+    // MEASURED (2026-12-04, the boss): the reverse engineering tasks.
+    "re.analyze",
+    "re.extract",
+    "re.struct",
+    "re.mba",
+    "re.dex",
+    // The catalog refresh (it was executed but could not be planned).
+    "models.update",
+];
+
+/// Is this kind one of the known ones?
 pub fn is_known_kind(kind: &str) -> bool {
-    const KINDS: &[&str] = &[
-        "sync.local",
-        "sync.web",
-        "sync.harvest",
-        "search.conversations",
-        "apk.inventory",
-        "apk.analyze",
-        "updates.plan",
-        "updates.status",
-        "profile.analyze",
-        "profile.briefing",
-        "messaging.ingest",
-        "messaging.inventory",
-        "conversations.digest",
-        "messaging.digest",
-        "code.task",
-        "self.improve",
-        "alerts.check",
-        "alerts.list",
-        "device.overview",
-        "device.apps",
-        "web.scrape",
-        "capabilities.verify",
-        "root.stealth.status",
-        "root.stealth.apply",
-        "root.occlusion.audit",
-        "magisk.modules",
-        "tasks.list",
-        // v16 — capa de automatización (motor de reglas, cron, energía,
-        // comunicaciones y puente con los automatizadores instalados).
-        "automation.list",
-        "automation.poll",
-        "automation.fire",
-        "cron.list",
-        "cron.tick",
-        "energy.status",
-        "energy.apply",
-        "comms.status",
-        "comms.decide",
-        "bridge.report",
-        "bridge.detect",
-    ];
     KINDS.contains(&kind)
 }
 
@@ -527,6 +707,7 @@ pub fn run_with_model(
     max_tasks: usize,
     model: Option<&str>,
 ) -> Value {
+    let t0 = std::time::Instant::now();
     let p = plan_with_model(goal, prefer_llm, model);
     let mut ids = vec![];
     for t in &p.tasks {
@@ -571,11 +752,26 @@ pub fn run_with_model(
         "succeeded": ok_count,
         "results": results,
         "run_id": run_id,
+        "log_path": log_path_de(&run_id),
+        "elapsed_ms": t0.elapsed().as_millis() as u64,
     })
 }
 
-/// **Ejecutor de tareas**: resuelve cada `kind` con los módulos reales.
+/// **Task executor**: every `kind` is resolved with the real modules.
+///
+/// MEASURED (2026-12-04, the boss): "que guarde logs y se vea todo".  The
+/// wrapper TIMES every task: `ms` travels in the result and ends up in the
+/// log of the run, so the Web UI can say how long each thing took.
 pub fn execute(kind: &str, payload: &Value) -> Value {
+    let t0 = std::time::Instant::now();
+    let mut out = execute_inner(kind, payload);
+    if let Some(o) = out.as_object_mut() {
+        o.insert("ms".into(), json!(t0.elapsed().as_millis() as u64));
+    }
+    out
+}
+
+fn execute_inner(kind: &str, payload: &Value) -> Value {
     match kind {
         "sync.local" => {
             let services = payload.get("services").and_then(|v| v.as_array()).map(|a| {
@@ -707,12 +903,39 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .trim();
+            // MEASURED (2026-12-04, the boss): "tareas de codigo del propio
+            // MegaDaemon".  `repo: true` points the coding agent at the
+            // checkout of MegaDaemon itself (`MEGADAEMON_REPO` or
+            // `<state>/repo`); without it the agent works in its workspace.
+            let es_repo = payload
+                .get("repo")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             let workspace = if root.is_empty() {
-                std::path::PathBuf::from(crate::cockpit_server::state_dir())
-                    .join("workspace")
+                if es_repo {
+                    std::env::var("MEGADAEMON_REPO")
+                        .ok()
+                        .map(std::path::PathBuf::from)
+                        .unwrap_or_else(|| {
+                            std::path::PathBuf::from(crate::cockpit_server::state_dir())
+                                .join("repo")
+                        })
+                } else {
+                    std::path::PathBuf::from(crate::cockpit_server::state_dir()).join("workspace")
+                }
             } else {
                 std::path::PathBuf::from(root)
             };
+            if !workspace.is_dir() {
+                if es_repo {
+                    return json!({
+                        "ok": false,
+                        "error": "missing_workspace",
+                        "hint": format!("{} does not exist: set MEGADAEMON_REPO or pass {{\"workspace\": \"/path\"}}", workspace.display()),
+                    });
+                }
+                let _ = std::fs::create_dir_all(&workspace);
+            }
             let model = payload
                 .get("model")
                 .and_then(|v| v.as_str())
@@ -727,8 +950,16 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
                     .unwrap_or(8)
                     .clamp(1, 20) as usize,
                 max_context_chars: 96_000,
-                model: if model.is_empty() { None } else { Some(model.clone()) },
-                session_id: None,
+                model: if model.is_empty() {
+                    None
+                } else {
+                    Some(model.clone())
+                },
+                session_id: payload
+                    .get("session_id")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty()),
                 allow_outside_workspace: false,
             };
             let report = crate::agent_coding::run_coding_session_live(&goal, &cfg);
@@ -751,6 +982,12 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
                     "model_id": report.model_id,
                     "fallback_used": report.fallback_used,
                     "error": report.error,
+                    "workspace": workspace.display().to_string(),
+                    "total_tokens": report.total_tokens,
+                    "tool_calls_executed": report.tool_calls_executed,
+                    "compactions": report.compactions,
+                    "loop_interventions": report.loop_interventions,
+                    "trace": report.trace,
                 }
             })
         }
@@ -1016,6 +1253,128 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             let r = crate::automation_runtime::bridge_detect();
             json!({ "ok": true, "summary": format!("{} automatizadores conocidos", r["targets"].as_array().map(|a| a.len()).unwrap_or(0)), "detail": r })
         }
+        // ── Reverse engineering ────────────────────────────────────────────
+        // MEASURED (2026-12-04, the boss): "tareas de ingenieria inversa y
+        // muchisimo mas complejas".  Every arm works on a REAL file: the one
+        // in the payload or, when there is none, the newest upload (what the
+        // chat attaches).  No shell is ever run.
+        "re.analyze" => {
+            let file = match objetivo_re(payload) {
+                Some(f) => f,
+                None => {
+                    return json!({ "ok": false, "error": "missing_file", "hint": "attach a file in the chat or pass {\"file\": \"/path\"}" })
+                }
+            };
+            let rep = crate::binwalk_die::analyze_binary_full(&file);
+            json!({
+                "ok": true,
+                "summary": format!(
+                    "{}: {} / {} / {} ({} bytes, entropy {:.2}, {} signature(s))",
+                    rep.filename,
+                    rep.format_family,
+                    rep.target_os,
+                    rep.architecture,
+                    rep.file_size,
+                    rep.global_entropy,
+                    rep.embedded_signatures.len()
+                ),
+                "detail": serde_json::to_value(&rep).unwrap_or(Value::Null),
+            })
+        }
+        "re.extract" => {
+            let file = match objetivo_re(payload) {
+                Some(f) => f,
+                None => {
+                    return json!({ "ok": false, "error": "missing_file", "hint": "attach a file in the chat or pass {\"file\": \"/path\"}" })
+                }
+            };
+            let out_dir = format!(
+                "{}/{}",
+                crate::cockpit_server::extracted_dir(),
+                stem_de(&file)
+            );
+            match crate::binwalk_die::extract_archive_or_carve(&file, &out_dir) {
+                Ok(v) => json!({
+                    "ok": true,
+                    "summary": format!("extracted into {}", out_dir),
+                    "detail": v,
+                }),
+                Err(e) => json!({ "ok": false, "error": e }),
+            }
+        }
+        "re.struct" => {
+            let file = match objetivo_re(payload) {
+                Some(f) => f,
+                None => {
+                    return json!({ "ok": false, "error": "missing_file", "hint": "attach a file in the chat or pass {\"file\": \"/path\"}" })
+                }
+            };
+            let template = payload
+                .get("template")
+                .and_then(|v| v.as_str())
+                .unwrap_or("header_preview");
+            let offset = payload.get("offset").and_then(|v| v.as_u64()).unwrap_or(0);
+            let custom = payload.get("custom_schema").and_then(|v| v.as_str());
+            match crate::kaitai_imhex::parse_struct_at_offset(&file, template, offset, custom) {
+                Ok(rep) => json!({
+                    "ok": true,
+                    "summary": format!("{} field(s) parsed at {}", rep.fields.len(), rep.base_offset_hex),
+                    "detail": serde_json::to_value(&rep).unwrap_or(Value::Null),
+                }),
+                Err(e) => json!({ "ok": false, "error": e }),
+            }
+        }
+        "re.mba" => {
+            let expr = payload
+                .get("expression")
+                .or_else(|| payload.get("expr"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("(x ^ y) + 2*(x & y)");
+            let rep = crate::kaitai_imhex::simplify_mba_expression(expr);
+            json!({
+                "ok": true,
+                "summary": format!("{} -> {} ({} rule(s))", rep.original, rep.simplified, rep.rules_applied),
+                "detail": serde_json::to_value(&rep).unwrap_or(Value::Null),
+            })
+        }
+        "re.dex" => {
+            let file = match objetivo_re(payload) {
+                Some(f) => f,
+                None => {
+                    return json!({ "ok": false, "error": "missing_file", "hint": "attach an APK/DEX in the chat or pass {\"file\": \"/path\"}" })
+                }
+            };
+            let texto = if file.to_lowercase().ends_with(".dex") {
+                match std::fs::read(&file)
+                    .map_err(|e| e.to_string())
+                    .and_then(|b| crate::dex_decompile::decompile_dex_bytes(&b))
+                {
+                    Ok(t) => t,
+                    Err(e) => return json!({ "ok": false, "error": e }),
+                }
+            } else {
+                match crate::dex_decompile::decompile_apk(&file) {
+                    Ok(t) => t,
+                    Err(e) => return json!({ "ok": false, "error": e }),
+                }
+            };
+            // The whole pseudo-Java goes to a FILE (a real app is megabytes
+            // of text): the log and the UI show the head and the path.
+            let dir = format!("{}/{}", crate::cockpit_server::re_dir(), stem_de(&file));
+            let _ = std::fs::create_dir_all(&dir);
+            let out = format!("{}/pseudo-java.txt", dir);
+            let _ =
+                crate::util_fs::write_atomic(std::path::Path::new(&out), texto.as_bytes(), 0o600);
+            json!({
+                "ok": true,
+                "summary": format!("{} chars of pseudo-Java in {}", texto.chars().count(), out),
+                "detail": {
+                    "path": out,
+                    "chars": texto.chars().count(),
+                    "head": head(&texto, 4000),
+                },
+            })
+        }
         other => json!({
             "ok": false,
             "error": "unknown_kind",
@@ -1052,42 +1411,31 @@ pub fn status() -> Value {
     })
 }
 
-/// Lista de tipos de tarea soportados.
+/// The list of the supported task kinds (the same white list the predicate
+/// asks, so the planner and the reports can never disagree).
 pub fn is_known_kind_list() -> Vec<&'static str> {
-    vec![
-        "sync.local",
-        "sync.web",
-        "sync.harvest",
-        "search.conversations",
-        "apk.inventory",
-        "apk.analyze",
-        "updates.plan",
-        "updates.status",
-        "profile.analyze",
-        "profile.briefing",
-        "messaging.ingest",
-        "messaging.inventory",
-        "conversations.digest",
-        "messaging.digest",
-        "code.task",
-        "self.improve",
-        "alerts.check",
-        "alerts.list",
-        "device.overview",
-        "device.apps",
-        "web.scrape",
-        "capabilities.verify",
-        "root.stealth.status",
-        "root.stealth.apply",
-        "root.occlusion.audit",
-        "magisk.modules",
-        "tasks.list",
-    ]
+    KINDS.to_vec()
 }
 
 /// The directory where the runs of the agent are saved.
 fn runs_dir() -> std::path::PathBuf {
     std::path::Path::new(&crate::cockpit_server::state_dir()).join("agent_runs")
+}
+
+/// The directory where the LOGS of the runs are saved (one text file per run).
+///
+/// MEASURED (2026-12-04, the boss): "que guarde logs y se vea todo en la Web
+/// UI".  A run is a JSON (for the machine) and a LOG (for the human).
+fn logs_dir() -> std::path::PathBuf {
+    std::path::Path::new(&crate::cockpit_server::state_dir()).join("agent_logs")
+}
+
+/// The path of the log of a run.
+pub fn log_path_de(run_id: &str) -> String {
+    logs_dir()
+        .join(format!("{}.log", run_id))
+        .to_string_lossy()
+        .to_string()
 }
 
 /// The millisecond clock (the id of a run).
@@ -1124,6 +1472,7 @@ pub fn guardar_run(goal: &str, p: &Plan, results: &[Value]) -> String {
                 "ok": r.get("ok").cloned().unwrap_or(Value::Null),
                 "result": r.get("result").cloned().unwrap_or(Value::Null),
                 "error": r.get("error").cloned().unwrap_or(Value::Null),
+                "ms": r.get("result").and_then(|x| x.get("ms")).cloned().unwrap_or(Value::Null),
             })
         })
         .collect();
@@ -1137,11 +1486,57 @@ pub fn guardar_run(goal: &str, p: &Plan, results: &[Value]) -> String {
         "results": salidas,
         "executed": results.len(),
         "succeeded": results.iter().filter(|r| r["ok"].as_bool().unwrap_or(false)).count(),
+        "log_path": log_path_de(&id),
     });
     let ruta = dir.join(format!("{}.json", id));
     if crate::util_fs::write_atomic(&ruta, doc.to_string().as_bytes(), 0o600).is_err() {
         return String::new();
     }
+    // The human log: the same run, as text, so it can be read in the Web UI
+    // (or with `cat`) without parsing JSON.
+    let _ = std::fs::create_dir_all(logs_dir());
+    let mut log = String::new();
+    log.push_str(&format!("# MegaDaemon agent run {}\n", id));
+    log.push_str(&format!("when_ms: {}\n", ahora_ms()));
+    log.push_str(&format!("goal: {}\n", goal));
+    log.push_str(&format!("plan_source: {}\n", p.source));
+    log.push_str(&format!("notes: {}\n", p.notes));
+    log.push_str(&format!("planned: {} task(s)\n", tareas.len()));
+    for t in &tareas {
+        log.push_str(&format!("  - {} {}\n", t["kind"], t["payload"]));
+    }
+    let ok_count = results
+        .iter()
+        .filter(|r| r["ok"].as_bool().unwrap_or(false))
+        .count();
+    log.push_str(&format!(
+        "executed: {}, succeeded: {}\n",
+        results.len(),
+        ok_count
+    ));
+    for r in results {
+        log.push_str(&format!("\n## task {} ({})\n", r["kind"], r["id"]));
+        log.push_str(&format!("ok: {}\n", r["ok"]));
+        let ms = r
+            .get("result")
+            .and_then(|x| x.get("ms"))
+            .and_then(|v| v.as_u64())
+            .or_else(|| r.get("ms").and_then(|v| v.as_u64()));
+        if let Some(ms) = ms {
+            log.push_str(&format!("ms: {}\n", ms));
+        }
+        if let Some(e) = r.get("error").and_then(|v| v.as_str()) {
+            log.push_str(&format!("error: {}\n", e));
+        }
+        log.push_str("output:\n");
+        log.push_str(&salida_texto(r.get("result")));
+        log.push('\n');
+    }
+    let _ = crate::util_fs::write_atomic(
+        std::path::Path::new(&log_path_de(&id)),
+        log.as_bytes(),
+        0o600,
+    );
     id
 }
 
@@ -1173,6 +1568,51 @@ pub fn runs_recientes(limite: usize) -> Value {
         }
     }
     json!({ "ok": true, "runs": runs, "count": runs.len() })
+}
+
+/// The LOGS of the runs, the most recent first, with their text.
+///
+/// MEASURED (2026-12-04, the boss): "que guarde logs y se vea todo en la Web
+/// UI".  Every run writes a text log next to its JSON; this is what the Web UI
+/// paints (and what `GET /api/v2/agent-logs` serves).
+pub fn logs_recientes(limite: usize) -> Value {
+    let dir = logs_dir();
+    let mut nombres: Vec<String> = match std::fs::read_dir(&dir) {
+        Ok(entradas) => entradas
+            .flatten()
+            .filter_map(|e| {
+                let n = e.file_name().to_string_lossy().to_string();
+                if n.ends_with(".log") {
+                    Some(n)
+                } else {
+                    None
+                }
+            })
+            .collect(),
+        Err(_) => Vec::new(),
+    };
+    nombres.sort();
+    nombres.reverse();
+    let mut logs: Vec<Value> = Vec::new();
+    for n in nombres.into_iter().take(limite.max(1)) {
+        let ruta = dir.join(&n);
+        let texto = std::fs::read_to_string(&ruta).unwrap_or_default();
+        let total = texto.chars().count();
+        logs.push(json!({
+            "id": n.trim_end_matches(".log"),
+            "path": ruta.to_string_lossy(),
+            "bytes": texto.len(),
+            "chars": total,
+            "truncated": total > 20_000,
+            "text": head(&texto, 20_000),
+        }));
+    }
+    json!({
+        "ok": true,
+        "logs": logs,
+        "count": logs.len(),
+        "dir": dir.to_string_lossy(),
+    })
 }
 
 #[cfg(test)]
@@ -1238,7 +1678,6 @@ mod tests {
         assert_eq!(primero["results"][0]["kind"].as_str(), Some("sync.local"));
         assert_eq!(primero["tasks"][0]["kind"].as_str(), Some("sync.local"));
     }
-
 
     #[test]
     fn el_planificador_heuristico_reconoce_las_intenciones() {
