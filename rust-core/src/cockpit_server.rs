@@ -3877,7 +3877,12 @@ fn handle_client(mut stream: TcpStream) {
             let endpoint = body_json["endpoint"].as_str();
             let enabled = body_json["enabled"].as_bool();
             let set_default = body_json["set_default"].as_bool().unwrap_or(false);
-            match providers::update_provider(id, api_key, model, endpoint, enabled, set_default) {
+            // MEASURED (2024-12-04, el jefe): el modo (remoto | hibrido |
+            // local) se puede elegir por modelo.
+            let modo = body_json["modo"].as_str();
+            match providers::update_provider_con_modo(
+                id, api_key, model, endpoint, enabled, set_default, modo,
+            ) {
                 Ok(v) => send_json(&mut stream, &json!({"status": "OK", "vault": v})),
                 Err(e) => send_json(&mut stream, &json!({"status": "error", "message": e})),
             }

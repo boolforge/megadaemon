@@ -52,6 +52,7 @@ macro_rules! prov {
             free_signup_url: $signup.into(),
             enabled: true,
             supports_reasoning: $reasoning,
+            modo: String::new(),
         }
     };
 }

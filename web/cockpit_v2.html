@@ -66,7 +66,6 @@
     <button class="subnav__btn" id="tab-enjambre" role="tab" data-view="enjambre" aria-selected="false">Swarm</button>
     <button class="subnav__btn" id="tab-archivos" role="tab" data-view="archivos" aria-selected="false">Files</button>
     <button class="subnav__btn" id="tab-alertas" role="tab" data-view="alertas" aria-selected="false">Alerts</button>
-    <button class="subnav__btn" id="tab-agente" role="tab" data-view="agente" aria-selected="false">Agent</button>
     <button class="subnav__btn" id="tab-delegacion" role="tab" data-view="delegacion" aria-selected="false">Delegation</button>
     <button class="subnav__btn" id="tab-chat" role="tab" data-view="chat" aria-selected="false">Chat</button>
     <button class="subnav__btn" id="tab-movil" role="tab" data-view="movil" aria-selected="false">Phone</button>
@@ -311,122 +310,7 @@
     </section>
 
     <!-- ─────────── 4. AGENTE ─────────── -->
-    <section class="view" id="view-agente" role="tabpanel" aria-labelledby="tab-agente" tabindex="-1">
-      <div class="view__head">
-        <h1 class="view__title">Agent</h1>
-        <span class="view__subtitle">objective → plan → execution</span>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
-          <h2 class="card__title">Objective</h2>
-          <span class="chip" id="agente-source-chip">source: —</span>
-        </div>
-        <div class="field">
-          <label class="field__label" for="agente-goal">What do you want the daemon to do?</label>
-          <textarea class="textarea" id="agente-goal" placeholder="sync my conversations and look up yesterday's"></textarea>
-          <span class="field__hint">The planner uses the local LLM if it is available; otherwise it falls back to the deterministic heuristic (0 tokens).</span>
-        </div>
-        <div class="field">
-          <label class="field__label" for="agente-modelo">Model for the planner</label>
-          <div class="btn-row">
-            <select class="input" id="agente-modelo" aria-label="Model for the planner"></select>
-            <button class="btn btn--sm btn--ghost" id="agente-modelos">Refresh models</button>
-            <button class="btn btn--sm btn--ghost" id="agente-configurar">Configure this one</button>
-            <button class="btn btn--sm btn--ghost" id="agente-secretos">Install the secrets from Drive</button>
-          </div>
-          <span class="field__hint">Every provider is selectable, SaaS or not. The planner uses exactly this model; if it cannot be used the plan says why instead of answering with another provider.</span>
-        </div>
-        <div class="row">
-          <label class="switch small"><input type="checkbox" id="agente-prefer-llm" checked> prefer local LLM</label>
-        </div>
-        <div class="btn-row mt-3">
-          <button class="btn btn--primary" id="btn-plan">Plan</button>
-          <button class="btn" id="btn-run">Plan and run</button>
-        </div>
-        <div class="mt-3" id="agente-plan"></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
-          <h2 class="card__title">Recent runs</h2>
-          <button class="btn btn--sm btn--ghost" id="btn-agent-runs-refresh">Reload</button>
-        </div>
-        <span class="small muted">every objective that was executed, with the output of every task</span>
-        <div class="mt-3" id="agente-runs"></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
-          <h2 class="card__title">Providers and models</h2>
-          <button class="btn btn--sm btn--ghost" id="btn-llm-refresh">Reload</button>
-        </div>
-        <div id="agente-routing"></div>
-        <div class="btn-row mt-3">
-          <button class="btn btn--sm btn--primary" id="prov-nuevo">Add provider</button>
-          <button class="btn btn--sm btn--ghost" id="prov-editar">Configure the selected one</button>
-        </div>
-        <div id="prov-form" class="mt-3" hidden>
-          <div class="grid grid--stats">
-            <div class="field">
-              <label class="field__label" for="prov-id">Id</label>
-              <input class="input" id="prov-id" placeholder="openrouter">
-            </div>
-            <div class="field">
-              <label class="field__label" for="prov-model">Model</label>
-              <input class="input" id="prov-model" placeholder="openai/gpt-4o-mini">
-            </div>
-          </div>
-          <div class="field">
-            <label class="field__label" for="prov-endpoint">Endpoint</label>
-            <input class="input" id="prov-endpoint" placeholder="https://openrouter.ai/api/v1/chat/completions">
-          </div>
-          <div class="field">
-            <label class="field__label" for="prov-key">API key</label>
-            <input class="input" id="prov-key" type="password" autocomplete="off" placeholder="sk-or-v1-...">
-            <span class="field__hint">The key is written to the provider vault (0600) on the device and is never shown again. An empty field keeps the stored one.</span>
-          </div>
-          <div class="row">
-            <label class="switch small"><input type="checkbox" id="prov-enabled" checked> enabled</label>
-            <label class="switch small"><input type="checkbox" id="prov-default"> default model</label>
-          </div>
-          <div class="btn-row mt-3">
-            <button class="btn btn--sm btn--primary" id="prov-guardar">Save</button>
-            <button class="btn btn--sm btn--ghost" id="prov-cancelar">Cancel</button>
-          </div>
-          <div id="prov-resultado" class="mt-2"></div>
-        </div>
-        <div class="table-wrap mt-3" id="agente-providers"></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head"><h2 class="card__title">Usage per provider</h2></div>
-        <div id="agente-consumo"></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
-          <h2 class="card__title">Agentic loop and learning notes</h2>
-          <button class="btn btn--sm btn--ghost" id="agente-loop-refresh">Refresh</button>
-        </div>
-        <p class="muted small">The five phases of the self-improvement loop and what it LEARNS from the failures of the bus. MEASURED (2026-12-02): this panel did not exist and the API already published everything it shows.</p>
-        <div id="agente-loop"></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
-          <h2 class="card__title">Jobs, digests and learning</h2>
-          <button class="btn btn--sm btn--ghost" id="agente-trabajos-refresh">Refresh</button>
-        </div>
-        <p class="muted small">The agent reads your conversations and the messages it received, processes them and CONSERVES the digest on the device. The same queue is open by API: <span class="mono small">POST /api/v2/trabajos</span>.</p>
-        <div class="btn-row mt-3">
-          <button class="btn btn--sm btn--primary" id="agente-digest">Digest my conversations</button>
-          <button class="btn btn--sm btn--ghost" id="agente-mejora">Learn from my own failures</button>
-        </div>
-        <div id="agente-trabajos" class="mt-3"></div>
-        <div id="agente-trabajo-detalle" class="mt-3"></div>
-      </div>
-    </section>
+    
 
     <!-- ─────────── 5. DELEGACIÓN ─────────── -->
     <section class="view" id="view-delegacion" role="tabpanel" aria-labelledby="tab-delegacion" tabindex="-1">
@@ -1277,6 +1161,16 @@
         </div>
         <div class="btn-row">
           <button class="btn btn--sm btn--primary" id="chat-enviar">Send</button>
+          <!-- MEASURED (2026-12-04, el jefe): chat y agente son lo MISMO: el
+               mensaje es el objetivo y desde aqui se planifica y se ejecuta. -->
+          <button class="btn btn--sm" id="btn-plan">Plan</button>
+          <button class="btn btn--sm btn--primary" id="btn-run">Plan and run</button>
+          <button class="btn btn--sm btn--ghost" id="agente-modelos">Refresh models</button>
+          <button class="btn btn--sm btn--ghost" id="agente-configurar">Configure this one</button>
+          <button class="btn btn--sm btn--ghost" id="agente-secretos">Install the secrets from Drive</button>
+          <select class="input input--sm" id="agente-modelo" aria-label="Model for the planner" style="display:none"></select>
+          <span class="chip" id="agente-source-chip">source: —</span>
+          <label class="switch small"><input type="checkbox" id="agente-prefer-llm" checked> prefer local LLM</label>
           <span class="chip" id="chat-estado">idle</span>
           <span class="chip chip--info" id="chat-proveedor">--</span>
           <span class="chip chip--ghost" id="chat-latencia">--</span>
@@ -1293,9 +1187,91 @@
       <div class="card">
         <div class="card__head"><h2 class="card__title">Response</h2></div>
         <div id="chat-respuesta"><p class="muted">(no response yet)</p></div>
+        <div class="mt-3" id="agente-plan"></div>
         <div id="chat-traza" class="mt-3"></div>
       </div>
-    </section>
+    
+<div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Recent runs</h2>
+          <button class="btn btn--sm btn--ghost" id="btn-agent-runs-refresh">Reload</button>
+        </div>
+        <span class="small muted">every objective that was executed, with the output of every task</span>
+        <div class="mt-3" id="agente-runs"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Providers and models</h2>
+          <button class="btn btn--sm btn--ghost" id="btn-llm-refresh">Reload</button>
+        </div>
+        <div id="agente-routing"></div>
+        <div class="btn-row mt-3">
+          <button class="btn btn--sm btn--primary" id="prov-nuevo">Add provider</button>
+          <button class="btn btn--sm btn--ghost" id="prov-editar">Configure the selected one</button>
+        </div>
+        <div id="prov-form" class="mt-3" hidden>
+          <div class="grid grid--stats">
+            <div class="field">
+              <label class="field__label" for="prov-id">Id</label>
+              <input class="input" id="prov-id" placeholder="openrouter">
+            </div>
+            <div class="field">
+              <label class="field__label" for="prov-model">Model</label>
+              <input class="input" id="prov-model" placeholder="openai/gpt-4o-mini">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="prov-endpoint">Endpoint</label>
+            <input class="input" id="prov-endpoint" placeholder="https://openrouter.ai/api/v1/chat/completions">
+          </div>
+          <div class="field">
+            <label class="field__label" for="prov-key">API key</label>
+            <input class="input" id="prov-key" type="password" autocomplete="off" placeholder="sk-or-v1-...">
+            <span class="field__hint">The key is written to the provider vault (0600) on the device and is never shown again. An empty field keeps the stored one.</span>
+          </div>
+          <div class="row">
+            <label class="switch small"><input type="checkbox" id="prov-enabled" checked> enabled</label>
+            <label class="switch small"><input type="checkbox" id="prov-default"> default model</label>
+          </div>
+          <div class="btn-row mt-3">
+            <button class="btn btn--sm btn--primary" id="prov-guardar">Save</button>
+            <button class="btn btn--sm btn--ghost" id="prov-cancelar">Cancel</button>
+          </div>
+          <div id="prov-resultado" class="mt-2"></div>
+        </div>
+        <div class="table-wrap mt-3" id="agente-providers"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h2 class="card__title">Usage per provider</h2></div>
+        <div id="agente-consumo"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Agentic loop and learning notes</h2>
+          <button class="btn btn--sm btn--ghost" id="agente-loop-refresh">Refresh</button>
+        </div>
+        <p class="muted small">The five phases of the self-improvement loop and what it LEARNS from the failures of the bus. MEASURED (2026-12-02): this panel did not exist and the API already published everything it shows.</p>
+        <div id="agente-loop"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Jobs, digests and learning</h2>
+          <button class="btn btn--sm btn--ghost" id="agente-trabajos-refresh">Refresh</button>
+        </div>
+        <p class="muted small">The agent reads your conversations and the messages it received, processes them and CONSERVES the digest on the device. The same queue is open by API: <span class="mono small">POST /api/v2/trabajos</span>.</p>
+        <div class="btn-row mt-3">
+          <button class="btn btn--sm btn--primary" id="agente-digest">Digest my conversations</button>
+          <button class="btn btn--sm btn--ghost" id="agente-mejora">Learn from my own failures</button>
+        </div>
+        <div id="agente-trabajos" class="mt-3"></div>
+        <div id="agente-trabajo-detalle" class="mt-3"></div>
+      </div>
+    
+</section>
 
     <!-- ══════════════════ INSPECT (ported de la V1) ══════════════════ -->
     <section class="view" id="view-inspect" role="tabpanel" aria-labelledby="tab-inspect" tabindex="-1">
@@ -4199,7 +4175,7 @@ async function loadAgente() {
    Agent y el planificador usaba SIEMPRE el motor local.  Aqui se pinta la
    lista REAL (el vault) + el motor local, y el elegido viaja al backend. */
 function agentePintarModelos(d) {
-  const sel = $("#agente-modelo");
+  const sel = $("#chat-model");
   if (!sel) return;
   // MEASURED (2026-12-03): el jefe pide que TODO sea elegible, SaaS o no:
   // la lista es el CATALOGO COMPLETO (con su endpoint y su modelo) mas el
@@ -4309,11 +4285,12 @@ async function provAccion(id, accion) {
 }
 
 async function planGoal(execute) {
-  const goal = $("#agente-goal").value.trim();
+  const goal = ($("#chat-prompt").value || "").trim();
   if (!goal) { toast("warn", "Write an objective", "The planner needs to know what to do."); return; }
-  const prefer = $("#agente-prefer-llm").checked;
+  const pref = $("#agente-prefer-llm");
+  const prefer = pref ? pref.checked : true;
   const body = { goal: goal, prefer_llm: prefer };
-  const modelo = $("#agente-modelo") ? $("#agente-modelo").value : "";
+  const modelo = $("#chat-model") ? $("#chat-model").value : "";
   if (modelo) body.model = modelo;
   if (execute) body.action = "run"; else body.action = "plan";
   const data = await apiCall("/api/v2/tools/agent", () => fetch("/api/v2/tools/agent", {
@@ -7429,22 +7406,22 @@ function bindEvents() {
     if (f) importTasks(f);
     e.target.value = "";
   });
-  $("#btn-plan").addEventListener("click", function () { planGoal(false); });
+  if ($("#btn-plan")) { $("#btn-plan").addEventListener("click", function () { planGoal(false); }); }
   $("#btn-agent-runs-refresh").addEventListener("click", function () { loadAgenteRuns(); });
-  $("#btn-run").addEventListener("click", function () { planGoal(true); });
+  if ($("#btn-run")) { $("#btn-run").addEventListener("click", function () { planGoal(true); }); }
   // Selector de modelo del agente: elegir un modelo es elegir el LLM.
-  $("#agente-modelo").addEventListener("change", function () {
+  if ($("#agente-modelo")) { $("#agente-modelo").addEventListener("change", function () {
     const pref = $("#agente-prefer-llm");
     if (pref && !pref.checked) pref.checked = true;
   });
-  $("#agente-modelos").addEventListener("click", function () { agenteCargarModelos(); });
-  $("#agente-configurar").addEventListener("click", function () {
-    const sel = $("#agente-modelo");
+  if ($("#agente-modelos")) { $("#agente-modelos").addEventListener("click", function () { agenteCargarModelos(); }); }
+  if ($("#agente-configurar")) { $("#agente-configurar").addEventListener("click", function () {
+    const sel = $("#chat-model");
     provAbrir(sel ? sel.value : "");
   });
   // Los secretos (keys) viven en Google Drive: el daemon los instala en su
   // vault 0600.  El informe NUNCA lleva la key: solo su sha16.
-  $("#agente-secretos").addEventListener("click", async function () {
+  if ($("#agente-secretos")) { $("#agente-secretos").addEventListener("click", async function () {
     toast("info", "Looking in Drive", "the daemon installs what it finds there");
     let r = null;
     try {

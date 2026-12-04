@@ -61,6 +61,14 @@ pub struct ProviderEntry {
     pub enabled: bool,
     #[serde(default)]
     pub supports_reasoning: bool,
+    /// The mode this account is used in: `remoto`, `hibrido` or `local`.
+    ///
+    /// MEASURED (2026-12-04, the boss: "el uso hibrido no deberia de poder
+    /// activarse o desactivarse en todos los modelos?"): the mode was DERIVED
+    /// from the name of the account, so it could not be chosen.  Now it is a
+    /// field: empty = derive it (as before), and it can be set per model.
+    #[serde(default)]
+    pub modo: String,
 }
 
 fn default_auth_type() -> String {
@@ -2151,6 +2159,22 @@ pub fn update_provider(
     enabled: Option<bool>,
     set_default: bool,
 ) -> Result<Value, String> {
+    update_provider_con_modo(id, api_key, model, endpoint, enabled, set_default, None)
+}
+
+/// The same, with the MODE of the account (`remoto` | `hibrido` | `local`).
+///
+/// MEASURED (2026-12-04, the boss): the hybrid mode could not be chosen per
+/// model; it was derived from the name of the account.
+pub fn update_provider_con_modo(
+    id: &str,
+    api_key: Option<&str>,
+    model: Option<&str>,
+    endpoint: Option<&str>,
+    enabled: Option<bool>,
+    set_default: bool,
+    modo: Option<&str>,
+) -> Result<Value, String> {
     // v16 (DEFECTO-06): se VALIDA antes de tocar NADA.  Antes el endpoint
     // se aceptaba tal cual y el modelo se comprobaba contra el RETIRADO
     // por ID (no por MODELO): `update_provider(id, model="MiniMax-M2.7")`
@@ -2224,6 +2248,15 @@ pub fn update_provider(
             if let Some(en) = enabled {
                 p.enabled = en;
             }
+            if let Some(m) = modo {
+                let m = m.trim().to_lowercase();
+                if !m.is_empty() && !matches!(m.as_str(), "remoto" | "hibrido" | "hybrid" | "local") {
+                    return Err(format!(
+                        "modo desconocido: {m} (usa remoto, hibrido o local)"
+                    ));
+                }
+                p.modo = if m == "hybrid" { "hibrido".to_string() } else { m };
+            }
             found = true;
             break;
         }
@@ -2253,6 +2286,7 @@ pub fn update_provider(
             free_signup_url: String::new(),
             enabled: enabled.unwrap_or(true),
             supports_reasoning: true,
+            modo: String::new(),
         });
     }
     if set_default {
@@ -4818,6 +4852,7 @@ mod cascada_estricta_tests {
             free_signup_url: String::new(),
             enabled: true,
             supports_reasoning: true,
+            modo: String::new(),
         }
     }
 

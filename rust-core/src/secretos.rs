@@ -169,6 +169,7 @@ pub fn aplicar_en(vault: &mut ProviderVault, secretos: &[SecretoProveedor]) -> V
                     free_signup_url: String::new(),
                     enabled: s.enabled,
                     supports_reasoning: true,
+                    modo: String::new(),
                 });
                 vault.providers.len() - 1
             }

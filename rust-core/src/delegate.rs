@@ -2232,7 +2232,23 @@ pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
             priority,
             enabled,
             notes,
-            modo: modo_de(&auth_kind).to_string(),
+            // MEASURED (2026-12-04, el jefe): el modo puede estar DECLARADO
+            // en el vault (se elige por modelo); si no, se deriva como antes.
+            modo: {
+                let declarado = obj
+                    .get("modo")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .trim()
+                    .to_lowercase();
+                if declarado.is_empty() {
+                    modo_de(&auth_kind).to_string()
+                } else if declarado == "hybrid" {
+                    "hibrido".to_string()
+                } else {
+                    declarado
+                }
+            },
             auth_kind,
             auth_ref,
         });

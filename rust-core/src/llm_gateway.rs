@@ -1983,6 +1983,7 @@ mod tests {
                 free_signup_url: String::new(),
                 enabled: true,
                 supports_reasoning: false,
+                modo: String::new(),
             }],
         };
         assert!(es_modelo_del_vault(&vault, "google-ai-studio"));
