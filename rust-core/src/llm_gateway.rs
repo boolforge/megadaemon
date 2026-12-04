@@ -431,6 +431,20 @@ pub fn chat_completions_with(
     } else {
         &tools_chat
     };
+    // MEASURED (2026-12-04, el jefe: "estaba en espanol y luego se tradujo
+    // solo"): the model answered in the language of whatever message it got,
+    // so the same conversation changed language when a suggestion chip (in
+    // English) was sent.  The rule is now explicit: answer in the language of
+    // the LAST message of the user.
+    if quiere_tools && system.is_none() {
+        msgs.insert(
+            0,
+            json!({
+                "role": "system",
+                "content": "You are MegaDaemon, the agent of the phone. Answer in the SAME language as the last message of the user (Spanish if they write in Spanish). You have tools: use them when the user asks for something that needs them, and answer with the real data they return. Do not invent tools that are not in the list.",
+            }),
+        );
+    }
     let mut res = crate::providers::execute_chat_con_tools_with(
         &prompt,
         requested,
