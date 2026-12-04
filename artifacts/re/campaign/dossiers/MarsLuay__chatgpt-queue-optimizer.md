@@ -122,7 +122,8 @@ y un instalador propio.
 - `rust/background_schedule.rs` (`cpo_background_schedule_guard`) -> `rust-core/src/task_scheduler.rs`
 - `rust/optimizer_core.rs` (`MIN_RECENT, DEFAULT_WINDOW, DEFAULT_BATCH`) -> `rust-core/src/llm_gateway.rs`
 
-**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo rust-core/src/durable_schema.rs (no se edita a bruto rust-core/src/task_scheduler.rs, que es compartido), con 6 tests en el crate aislado y el `pub mod` en el mismo commit 182d837.
+
+**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/esquema_durable.rs` (no se edita a bruto `rust-core/src/task_scheduler.rs, que es compartido), con 6 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 182d837.
 
 ## Riesgos
 

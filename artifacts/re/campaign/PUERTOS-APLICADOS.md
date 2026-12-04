@@ -19,10 +19,10 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | gnoviawan/troupe | `apps/rune/crates/client/src/ledger.rs` (`Ledger`, `CallState`, `refuse`/`down`, `is_in_progress_receipt`) | `rust-core/src/ledger_peticiones.rs` (nuevo; destino `delegate.rs`) | `c30f7a1` | 15 tests en verde (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | mateusz-szczyrzyca/team-agents | `crates/agent-core/src/review_findings.rs` (`Severity`, `Finding`, `blocks`, veredicto coherente con los hallazgos) | `rust-core/src/hallazgos_revision.rs` (nuevo; destino `agent_mejora.rs`) | `0c33a6f` | 9 tests en verde (crate aislado) | copia + atribucion (MIT); el lexer de texto del reporte no se porta (el daemon recibe los hallazgos ya estructurados) |
 | 2026-12-04 | miuuyy/Octopus-SI-OS | `crates/octopus-policy/src/lib.rs` (`ArtifactVerb`, `ArtifactAccess::intersect`, `ArtifactAccess::masked_by_verbs`, `CapSet`) | `rust-core/src/acceso_artefacto.rs` (nuevo; destino `tool_policy.rs`) | `a9b4b84` | 10 tests en verde (crate aislado) | copia + atribucion (MIT) |
-| 2026-12-04 | sbharga/rsc | `src/research/gaps.rs` (parseo de la ronda de huecos + reparto del presupuesto de entrada) | `rust-core/src/agent_gaps.rs` (nuevo; destino `agent_mejora.rs`) | `182d837` | 6 tests (crate aislado) | por confirmar licencia del upstream |
-| 2026-12-04 | reseller-rs/reseller | `src/billing.rs` (credito en lotes, primero el que caduca; lo que no alcanza es deuda) | `rust-core/src/credit_lots.rs` (nuevo; destino `delegate.rs`) | `182d837` | 8 tests (crate aislado) | por confirmar licencia del upstream |
-| 2026-12-04 | MarsLuay/chatgpt-queue-optimizer | `rust/queue_schema.rs` (contrato del esquema durable y plan de restauracion) | `rust-core/src/durable_schema.rs` (nuevo; destino `task_scheduler.rs`) | `182d837` | 6 tests (crate aislado) | por confirmar licencia del upstream |
-| 2026-12-04 | codewhale-hq/Codewhale | `crates/engine/src/route_budget.rs` (techo de salida con procedencia; la ausencia en el catalogo no es permiso) | `rust-core/src/output_ceiling.rs` (nuevo; destino `delegate.rs`) | `182d837` | 6 tests (crate aislado) | por confirmar licencia del upstream |
+| 2026-12-04 | sbharga/rsc | `src/research/gaps.rs` (`parseo de la ronda de huecos + reparto del presupuesto de entrada`) | `rust-core/src/huecos_agente.rs` (nuevo; destino `agent_mejora.rs`) | `182d837` | 5 tests (crate aislado) + mutacion | copia + atribucion (MIT/Apache-2.0 dual) |
+| 2026-12-04 | reseller-rs/reseller | `src/billing.rs` (`credito en lotes, primero el que caduca; lo que no alcanza es deuda`) | `rust-core/src/lotes_credito.rs` (nuevo; destino `delegate.rs`) | `182d837` | 7 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
+| 2026-12-04 | MarsLuay/chatgpt-queue-optimizer | `rust/queue_schema.rs` (`contrato del esquema durable y plan de restauracion`) | `rust-core/src/esquema_durable.rs` (nuevo; destino `task_scheduler.rs`) | `182d837` | 6 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
+| 2026-12-04 | codewhale-hq/Codewhale | `crates/engine/src/route_budget.rs` (`techo de salida con procedencia; la ausencia en el catalogo no es permiso`) | `rust-core/src/techo_salida.rs` (nuevo; destino `delegate.rs`) | `182d837` | 6 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
 | 2026-12-04 | XRSec/Aura | `src-tauri/src/security.rs` (`validate_shell_policy`, `has_restricted_shell_syntax`) | `rust-core/src/shell_policy.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `b4452e4` | 8 tests en verde (crate aislado) + mutation check | reimplementacion (sin LICENSE en la raiz) |
 | 2026-12-04 | XRSec/Aura | `src-tauri/src/security.rs` (`canonical_root`, `ensure_inside`, `resolve_existing_path`, `resolve_write_path`, `normalize_pi_path_input`) | `rust-core/src/path_jail.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `a93d899` | 12 tests en verde (crate aislado) + mutation check | reimplementacion (sin LICENSE en la raiz) |
 | 2026-12-04 | Caffrey-Li/ankou-app | `crates/core/src/guard.rs` (`Capability`, `Grant`, `PathScope`, `ConfirmToken`, `is_write`) | `rust-core/src/otorgamiento.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `08b25b9` | 12 tests en verde (crate aislado) + mutation check | copia + atribucion (Apache-2.0) |
@@ -204,6 +204,20 @@ Siete puertos de la tanda 3 que ya son codigo dentro de MegaDaemon. Criterio: el
 | 2026-12-04 | ranjanj1/ai-bugs-by-language | `analysis/results.py` (`share`, `_agg`, `_q`, `ci`, `diff_ci`) | `crates/gates/src/incertidumbre.rs` (nuevo; destino `crates/gates/src/medir.rs`) | `10fa21e` | 7 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | rdmontgomery/eigenform | `crates/daemon/src/plan_gate.rs` (`PlanGate`, `decide`, `DEFAULT_HOLD`, `plan_text`, `response_body`) | `crates/gates/src/plan_gate.rs` (nuevo; destino `gates.rs`) | `dcb51655` | 14 tests en verde (crate aislado) + mutation check | copia + atribucion |
 | 2026-12-04 | Eden-Sun/agents-manager | `crates/am-base/src/hook_inbox.rs` (`dedupe_key`, `Accepted.accept`, `Pending.pending`) | `rust-core/src/buzon_hooks.rs` (nuevo; destino `hooks_bridge.rs`) | `55264aae` | 12 tests en verde (crate aislado) | copia + atribucion |
+| 2026-12-04 | CeraCharlesCC/chatgpt-exec-mcp | `src/session.rs` (`Session, SessionLease, TerminalDelivery`) | `rust-core/src/lease_tarea.rs` (nuevo; destino `task_scheduler.rs`) | `1903c25` | 4 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
+| 2026-12-04 | Jacksunwei/agy-companion | `crates/companion-core/src/redaction.rs` (`RedactedConfig, mask_api_key, api_key_hint`) | `rust-core/src/clave_enmascarada.rs` (nuevo; destino `api_key.rs`) | `1903c25` | 5 tests (crate aislado) + mutacion | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | reseller-rs/reseller | `src/db.rs` (`close_interrupted_requests, balance`) | `rust-core/src/cierre_interrumpido.rs` (nuevo; destino `task_scheduler.rs`) | `1903c25` | 3 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
+| 2026-12-04 | romaine-life/codexguidance | `rust/src/compare.rs` (`hex, set_readonly, run_case`) | `rust-core/src/comparacion_diferencial.rs` (nuevo; destino `rust-core/src/gates.rs`) | `1903c25` | 6 tests (crate aislado) + mutacion | reimplementacion (sin LICENSE en la raiz) |
+| 2026-12-04 | kennykankush/constant | `src/ask.rs` (DivergenceReport) | `rust-core/src/divergencia.rs` (nuevo; destino delegate.rs) | e7a6e81 | 5 tests | copia + atribucion (MIT) |
+| 2026-12-04 | rainyflash/agent-room | `apps/control-plane/src/features/room_moderation_grants.rs` (GrantBody) | `rust-core/src/permiso_agente.rs` (nuevo; destino delegate.rs) | e7a6e81 | 5 tests | copia + atribucion (MIT) |
+| 2026-12-04 | matthewjameswatkins1978-cyber/lantern-keeper | `crates/lighting-core/src/authority.rs` (AuthorityScope) | `rust-core/src/memoria_no_autoridad.rs` (nuevo; destino gates.rs) | e7a6e81 | 4 tests | reimplementacion (sin LICENSE en la raiz) |
+| 2026-12-04 | tacogips/ai-usage-gauge | `crates/ai-usage-core/src/aggregation/blocks.rs` (replay_blocks_from_state) | `rust-core/src/cuota_bloques.rs` (nuevo; destino quota_guard.rs) | e7a6e81 | 5 tests | copia + atribucion (MIT) |
+| 2026-12-04 | BarryAllen53/barry-harness | `crates/bh-anthropic/src/cache_plan.rs` (plan_cache) | `rust-core/src/cache_prompt.rs` (nuevo; destino compaction_epoch.rs) | e7a6e81 | 5 tests | copia + atribucion (MIT) |
+| 2026-12-04 | varun29ankuS/shodhRAG | `crates/shodh-rag/src/harness/grounding/verify.rs` (EntailmentScorer) | `rust-core/src/verifica_citas.rs` (nuevo; destino gates.rs) | e7a6e81 | 5 tests | reimplementacion de la parte mecanica (Apache-2.0) |
+| 2026-12-04 | goldrusher9009-sketch/PickAxe | `crates/evidence/src/canonical.rs` (canonical_json, sha256_hex) | `rust-core/src/evidencia_canonica.rs` (nuevo; destino board.rs) | 3fa36e2 | 5 tests | copia + atribucion (MIT) |
+| 2026-12-04 | shuhei0866/koe | `src/dictionary.rs` (Dictionary::load, apply_terms, format_for_prompt) | `rust-core/src/diccionario_limitado.rs` (nuevo; destino contexto.rs) | 3fa36e2 | 5 tests | copia + atribucion (MIT) |
+| 2026-12-04 | agentmemoir/clio | `crates/clio-admission/src/decision.rs` (Candidate, EXACT_DUPLICATE_REASON, FactorBreakdown) | `rust-core/src/admision_memoria.rs` (nuevo; destino agent_core.rs) | 3fa36e2 | 6 tests | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | BarryAllen53/barry-harness | `crates/bh-auth/src/fingerprint.rs` (FingerprintSalt, load_or_create, account_fingerprint) | `rust-core/src/huella_credencial.rs` (nuevo; destino api_key.rs) | 3fa36e2 | 6 tests | copia + atribucion (MIT) |
 
 ## PRUEBA DE MUTACION de los puertos de la tanda 3 (10fa21e + ed5cc41)
 
@@ -222,3 +236,34 @@ Un test que no cae cuando el codigo se rompe es decorativo. Se ha medido: se mut
 | `incertidumbre` | se re-muestrea la fila en vez de la tarea | 5 |
 
 **9/9 modulos: la mutacion hace caer al menos un test.** Reparto: 15 tests caidos en total.
+
+## Que se trasplanto en los puertos de la tanda 5 (182d837 + 1903c25)
+
+Ocho modulos nuevos del daemon, todos con su test y con el `pub mod` en el mismo commit. Destinos: `task_scheduler.rs` (dos piezas), `delegate.rs` (dos), `agent_mejora.rs`, `api_key.rs` y `rust-core/src/gates.rs`.
+
+| modulo | que hace | tests |
+|---|---|---|
+| `huecos_agente` | la ronda de huecos: propuestas tolerantes, con tope y con el presupuesto repartido | 5 |
+| `lotes_credito` | el credito se gasta en lotes, primero el que caduca; lo que no alcanza es deuda | 7 |
+| `esquema_durable` | contrato del esquema durable: ABI, campos y de donde se restaura cada uno | 6 |
+| `techo_salida` | el techo de salida lleva su procedencia; la ausencia de un dato no es permiso | 6 |
+| `lease_tarea` | un lease por operacion en vuelo: mientras existe, la tarea no es reciclable | 4 |
+| `clave_enmascarada` | la clave nunca se ensena: 4+4, o **** | 5 |
+| `cierre_interrumpido` | lo que quedo en vuelo se cierra con error y NO se cobra; el saldo puede ser negativo | 3 |
+| `comparacion_diferencial` | comparacion caso a caso: cada diferencia con su ruta, y un caso ausente tambien cuenta | 6 |
+
+### PRUEBA DE MUTACION (el test no es decorativo)
+
+| modulo | mutacion | tests caidos |
+|---|---|---|
+| `lease_tarea` | el lease no libera la operacion | 2 |
+| `clave_enmascarada` | el tope de la pista baja a 4 caracteres | 1 |
+| `cierre_interrumpido` | lo interrumpido se cobra | 1 |
+| `comparacion_diferencial` | un caso que solo corre en un lado deja de notarse | 1 |
+| `huecos_agente` | sin tope de propuestas | 1 |
+| `lotes_credito` | el orden de lotes se invierte | 1 |
+| `esquema_durable` | el lease se restaura en vez de recalcularse | 1 |
+| `techo_salida` | la ausencia en el catalogo se trata como permiso | 2 |
+
+**8/8 modulos: la mutacion hace caer al menos un test.** Con el codigo correcto, 42/42 en verde en el crate aislado (los 8 modulos).
+

@@ -153,6 +153,8 @@ CLI en `crates/companion-cli/src/~/BT~: `cli.rs` (`Cli`, `Commands`),
 - `crates/companion-core/src/redaction.rs` (`RedactedConfig, mask_api_key, api_key_hint`) -> `rust-core/src/api_key.rs`
 - `crates/companion-proxy/src/routes/tee.rs` (`DEFAULT_MAX_JSON_TEE_BYTES, UsageOrigin, provider`) -> `rust-core/src/llm_gateway.rs`
 
+**Puerto aplicado (tanda 5, ola 2):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/clave_enmascarada.rs` (no se edita a bruto `rust-core/src/api_key.rs, que es compartido), con 5 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 1903c25.
+
 ## Riesgos
 
 - **Licencia Apache-2.0** (fichero `LICENSE` de la raiz, leido; cabecera "Apache License Version 2.0"). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` con atribucion y aviso de cambios (NOTICE) en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

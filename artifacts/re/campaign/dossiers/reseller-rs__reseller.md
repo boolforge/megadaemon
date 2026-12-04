@@ -104,7 +104,10 @@ cooldowns aprendidos de las pistas de rate limit del proveedor.
 - `src/db.rs` (`close_interrupted_requests, balance`) -> `rust-core/src/task_scheduler.rs`
 - `src/config/providers.rs` (`Budget, Provider, RESERVED_HEADERS`) -> `rust-core/src/provider_catalog.rs`
 
-**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo rust-core/src/credit_lots.rs (no se edita a bruto rust-core/src/delegate.rs, que es compartido), con 8 tests en el crate aislado y el `pub mod` en el mismo commit 182d837.
+
+**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/lotes_credito.rs` (no se edita a bruto `rust-core/src/delegate.rs, que es compartido), con 7 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 182d837.
+
+**Puerto aplicado (tanda 5, ola 2):** la idea ya vive tambien en el daemon: modulo nuevo `rust-core/src/cierre_interrumpido.rs` (no se edita a bruto `rust-core/src/task_scheduler.rs, que es compartido), con 3 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 1903c25.
 
 ## Riesgos
 

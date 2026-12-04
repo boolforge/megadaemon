@@ -140,7 +140,8 @@ comprobante de lo que se hizo.
 - `crates/config/src/config_store.rs` (`parse_config_toml_with_receipt, config_toml_error_location`) -> `rust-core/src/capability.rs`
 - `crates/config/src/provider_config_keys.rs` (`ProviderConfigField, set_provider_config_value`) -> `rust-core/src/provider_catalog.rs`
 
-**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo rust-core/src/output_ceiling.rs (no se edita a bruto rust-core/src/delegate.rs, que es compartido), con 6 tests en el crate aislado y el `pub mod` en el mismo commit 182d837.
+
+**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/techo_salida.rs` (no se edita a bruto `rust-core/src/delegate.rs, que es compartido), con 6 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 182d837.
 
 ## Riesgos
 

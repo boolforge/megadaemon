@@ -112,6 +112,8 @@ Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DO
 - `rust/src/compare.rs` (`hex, set_readonly, run_case`) -> `crates/gates`
 - `rust/src/tests.rs` (`put, at, Fixture`) -> `crates/gates`
 
+**Puerto aplicado (tanda 5, ola 2):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/comparacion_diferencial.rs` (no se edita a bruto `rust-core/src/gates.rs), con 6 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 1903c25. Ese repo NO tiene LICENSE en la raiz: es REIMPLEMENTACION de la idea, no copia.
+
 ## Riesgos
 
 - **Sin fichero LICENSE en el arbol: no hay cesion de derechos, no hay permiso de copiar.** El puerto practico es reimplementar: 200-400 lineas por idea, tomando la idea y el comportamiento medido de los ficheros y simbolos citados.

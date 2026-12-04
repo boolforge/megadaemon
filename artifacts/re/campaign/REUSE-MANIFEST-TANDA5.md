@@ -64,13 +64,18 @@ Total: 42 repos, 152 lineas de puerto, 151 ficheros upstream candidatos unicos; 
 
 ## Puertos aplicados (codigo en el daemon)
 
-Cuatro ideas de esta tanda ya estan **transplantadas al daemon** (commit `182d837`). Cada una es un modulo NUEVO propio, porque los modulos destino del bloque de puerto son compartidos y no se editan a bruto; el `pub mod` va en el mismo commit, asi que el crate compila para todos. Validado en un crate AISLADO (no se compila rust-core en el nodo): 24 tests en verde; con el codigo mutado caen 6 tests.
+Ocho ideas de esta tanda ya estan **transplantadas al daemon** (commits 182d837 y 1903c25). Cada una es un modulo NUEVO propio, porque los modulos destino del bloque de puerto son compartidos y no se editan a bruto; el `pub mod` va en el mismo commit, asi que el crate compila para todos. Validado en un crate AISLADO (no se compila rust-core en el nodo): 42 tests en verde; con el codigo mutado caen 9 tests (8/8 modulos con al menos un test que detecta la regresion).
 
-| repo | upstream | modulo nuevo del daemon | destino en el dosier | tests |
-|---|---|---|---|---|
-| sbharga/rsc | `src/research/gaps.rs` | `rust-core/src/agent_gaps.rs` | `rust-core/src/agent_mejora.rs` | 6 |
-| reseller-rs/reseller | `src/billing.rs` | `rust-core/src/credit_lots.rs` | `rust-core/src/delegate.rs` | 8 |
-| MarsLuay/chatgpt-queue-optimizer | `rust/queue_schema.rs` | `rust-core/src/durable_schema.rs` | `rust-core/src/task_scheduler.rs` | 6 |
-| codewhale-hq/Codewhale | `crates/engine/src/route_budget.rs` | `rust-core/src/output_ceiling.rs` | `rust-core/src/delegate.rs` | 6 |
+| repo | upstream | modulo nuevo del daemon | destino | commit | tests |
+|---|---|---|---|---|---|
+| sbharga/rsc | `src/research/gaps.rs` | `rust-core/src/huecos_agente.rs` | `rust-core/src/agent_mejora.rs` | `182d837` | 5 |
+| reseller-rs/reseller | `src/billing.rs` | `rust-core/src/lotes_credito.rs` | `rust-core/src/delegate.rs` | `182d837` | 7 |
+| MarsLuay/chatgpt-queue-optimizer | `rust/queue_schema.rs` | `rust-core/src/esquema_durable.rs` | `rust-core/src/task_scheduler.rs` | `182d837` | 6 |
+| codewhale-hq/Codewhale | `crates/engine/src/route_budget.rs` | `rust-core/src/techo_salida.rs` | `rust-core/src/delegate.rs` | `182d837` | 6 |
+| CeraCharlesCC/chatgpt-exec-mcp | `src/session.rs` | `rust-core/src/lease_tarea.rs` | `rust-core/src/task_scheduler.rs` | `1903c25` | 4 |
+| Jacksunwei/agy-companion | `crates/companion-core/src/redaction.rs` | `rust-core/src/clave_enmascarada.rs` | `rust-core/src/api_key.rs` | `1903c25` | 5 |
+| reseller-rs/reseller | `src/db.rs` | `rust-core/src/cierre_interrumpido.rs` | `rust-core/src/task_scheduler.rs` | `1903c25` | 3 |
+| romaine-life/codexguidance | `rust/src/compare.rs` | `rust-core/src/comparacion_diferencial.rs` | `rust-core/src/gates.rs` | `1903c25` | 6 |
 
-Lo que queda de esta tanda (148 lineas de puerto) sigue en cola: son fichas, no codigo. El destino de la siguiente ola son los modulos mas demandados: `rust-core/src/task_scheduler.rs`, `rust-core/src/delegate.rs`, `rust-core/src/api_key.rs`, `rust-core/src/capability.rs` y `rust-core/src/agent_mejora.rs`.
+Lo que queda de esta tanda (144 lineas de puerto) sigue en cola: son fichas, no codigo. El destino de la siguiente ola son los modulos mas demandados: `rust-core/src/task_scheduler.rs`, `rust-core/src/delegate.rs`, `rust-core/src/api_key.rs`, `rust-core/src/capability.rs`, `rust-core/src/agent_mejora.rs`, `rust-core/src/llm_gateway.rs`, `rust-core/src/mcp_server.rs`, `rust-core/src/skills.rs` y `rust-core/src/board.rs`.
+

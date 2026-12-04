@@ -138,7 +138,8 @@ Los prompts de cada etapa son editables por el usuario: `src/research/prompts.rs
 - `src/research/sources.rs` (`claims, cited_numbers, unlisted`) -> `rust-core/src/agent_mejora.rs`
 - `src/research/js.rs` (`execute`) -> `rust-core/src/android.rs`
 
-**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo rust-core/src/agent_gaps.rs (no se edita a bruto rust-core/src/agent_mejora.rs, que es compartido), con 6 tests en el crate aislado y el `pub mod` en el mismo commit 182d837.
+
+**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/huecos_agente.rs` (no se edita a bruto `rust-core/src/agent_mejora.rs, que es compartido), con 5 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 182d837.
 
 ## Riesgos
 

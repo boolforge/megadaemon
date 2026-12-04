@@ -240,3 +240,52 @@ subconjunto estable de `src/v1/` del crate anterior:
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+
+## Atrebutos de los puertos de la campana de ingenieria inversa (2026-12-04)
+
+Las piezas de abajo son implementaciones **adaptadas** de ideas de repos de terceros: el
+algoritmo viene de alla, pero el codigo esta reescrito a las convenciones del daemon
+(doc comments en espanol, identificadores en ingles, sin panic, con test). Se listan
+porque MIT y Apache-2.0 exigen la atribucion del trabajo original.
+
+| modulo del daemon | upstream | fichero | licencia |
+|---|---|---|---|
+| `rust-core/src/huecos_agente.rs` | `sbharga/rsc` | `src/research/gaps.rs` | MIT/Apache-2.0 (dual) |
+| `rust-core/src/lotes_credito.rs` | `reseller-rs/reseller` | `src/billing.rs` | MIT |
+| `rust-core/src/esquema_durable.rs` | `MarsLuay/chatgpt-queue-optimizer` | `rust/queue_schema.rs` | MIT |
+| `rust-core/src/techo_salida.rs` | `codewhale-hq/Codewhale` | `crates/engine/src/route_budget.rs` | MIT |
+| `rust-core/src/lease_tarea.rs` | `CeraCharlesCC/chatgpt-exec-mcp` | `src/session.rs` | MIT |
+| `rust-core/src/clave_enmascarada.rs` | `Jacksunwei/agy-companion` | `crates/companion-core/src/redaction.rs` | Apache-2.0 |
+
+Aviso MIT (se aplica a las filas MIT):
+
+```
+Copyright (c) the respective upstream authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+Las piezas de Apache-2.0 se rigen por Apache License 2.0, cuyo texto y aviso de
+atribucion (apartado 4) estan mas arriba en este mismo fichero.
+
+**Sin cesion de derechos:** `rust-core/src/comparacion_diferencial.rs` (de
+`romaine-life/codexguidance`) es una **reimplementacion** de la idea: ese repo NO
+publica LICENSE en la raiz, asi que no hay cesion de derechos ni atribucion que
+hacer. Lo mismo para cualquier otro repo sin fichero LICENSE en la raiz.

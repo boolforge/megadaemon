@@ -119,6 +119,8 @@ pendiente), `wait_for_exit` (esperar al proceso sin sondear la salida) y `view_i
 - `src/session.rs` (`Session, SessionLease, TerminalDelivery`) -> `rust-core/src/task_scheduler.rs`
 - `src/agent_pool.rs` (`AgentPoolStore, DEFAULT_TTL_MS`) -> `rust-core/src/task_scheduler.rs`
 
+**Puerto aplicado (tanda 5, ola 2):** la idea ya vive en el daemon: modulo nuevo `rust-core/src/lease_tarea.rs` (no se edita a bruto `rust-core/src/task_scheduler.rs, que es compartido), con 4 tests en el crate aislado (al mutar el codigo cae el test) y el `pub mod` en el commit 1903c25.
+
 ## Riesgos
 
 - **Licencia Apache-2.0** (fichero `LICENSE` de la raiz, leido; cabecera "Apache License Version 2.0"). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` con atribucion y aviso de cambios (NOTICE) en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
