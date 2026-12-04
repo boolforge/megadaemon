@@ -86,5 +86,6 @@
   "routes.get.api.v2.trabajos": "La cola de trabajos: pendientes y terminados, el journal, los digests que el agente ha conservado y sus notas de aprendizaje.",
   "routes.get.api.v2.trabajo": "Un trabajo con su resultado. Parametro ?id=.",
   "routes.get.api.v2.models": "El catalogo de modelos en vivo: los precios REALES traidos de la API, los modelos gratis, la busqueda y los planes de suscripcion.",
-  "routes.post.api.v2.models": "Refresca el catalogo de modelos en vivo: trae los precios reales y registra los modelos gratis."
+  "routes.post.api.v2.models": "Refresca el catalogo de modelos en vivo: trae los precios reales y registra los modelos gratis.",
+  "routes.get.api.v2.agent-runs": "Las ejecuciones del agente: el objetivo, el plan y la salida de cada tarea."
 }

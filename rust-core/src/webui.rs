@@ -90,6 +90,8 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/alerts"),
         ("GET", "/api/v2/re"),
         ("GET", "/api/v2/agentic"),
+        // Los runs del agente con SUS SALIDAS.
+        ("GET", "/api/v2/agent-runs"),
         ("POST", "/api/v2/secretos"),
         // La cola de trabajos del jefe (le pasa un trabajo, lee el
         // resultado).
@@ -6484,6 +6486,9 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("GET", "/api/v2/alerts") => alerts_view(),
             ("GET", "/api/v2/re") => re_apps(),
             ("GET", "/api/v2/agentic") => agentic_loop_status(),
+            // Los runs del agente con SUS SALIDAS (el jefe las quiere ver
+            // despues de recargar la pagina).
+            ("GET", "/api/v2/agent-runs") => crate::agent_core::runs_recientes(50),
         // Los secretos del agente (providers) viven en Google Drive y el
         // daemon los instala en su vault 0600.
         ("POST", "/api/v2/secretos") => secretos_desde_drive(),

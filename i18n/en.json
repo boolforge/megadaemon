@@ -86,5 +86,6 @@
   "routes.get.api.v2.trabajos": "The job queue: pending and finished jobs, the journal, the digests the agent conserved and its learning notes.",
   "routes.get.api.v2.trabajo": "One job with its result. Parameter ?id=.",
   "routes.get.api.v2.models": "The LIVE model catalog: the real prices fetched from the API, the free models, the search and the subscription plans.",
-  "routes.post.api.v2.models": "Refreshes the live model catalog: it fetches the real prices and registers the free models."
+  "routes.post.api.v2.models": "Refreshes the live model catalog: it fetches the real prices and registers the free models.",
+  "routes.get.api.v2.agent-runs": "The runs of the agent: the objective, the plan and the output of every task."
 }

@@ -349,6 +349,15 @@
 
       <div class="card">
         <div class="card__head">
+          <h2 class="card__title">Recent runs</h2>
+          <button class="btn btn--sm btn--ghost" id="btn-agent-runs-refresh">Reload</button>
+        </div>
+        <span class="small muted">every objective that was executed, with the output of every task</span>
+        <div class="mt-3" id="agente-runs"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
           <h2 class="card__title">Providers and models</h2>
           <button class="btn btn--sm btn--ghost" id="btn-llm-refresh">Reload</button>
         </div>
@@ -3969,6 +3978,46 @@ async function loadAgenteLoop() {
   el.innerHTML = fase + chips + notaMotor + learning + props;
 }
 
+/* MEASURED (2026-12-04, el jefe): "ni muestra salidas ni las guarda ni nada
+   de nada".  The outputs ARE in the answer of the API and in the queue of the
+   tasks, but the view threw them away and, after a reload, there was
+   nothing at all.  Now every output is shown and every run is saved. */
+function filaSalida(x) {
+  const res = x.result;
+  let salida = "";
+  if (x.ok) {
+    salida = (res === null || res === undefined) ? "-" : (typeof res === "string" ? res : JSON.stringify(res));
+  } else {
+    salida = x.error || "failed";
+  }
+  return "<tr><td class='mono small'>" + esc(x.kind || x.id || "") + "</td>" +
+    "<td>" + (x.ok ? '<span class="chip chip--accent">ok</span>' : '<span class="chip chip--warn">failed</span>') + "</td>" +
+    "<td class='small muted mono'>" + esc(String(salida).slice(0, 600)) + "</td></tr>";
+}
+
+async function loadAgenteRuns() {
+  const el = $("#agente-runs");
+  if (!el) return;
+  let d;
+  try {
+    d = await apiCall("/api/v2/agent-runs", () => fetch("/api/v2/agent-runs", { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    el.innerHTML = '<div class="empty"><div class="empty__title">The runs did not load</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    return;
+  }
+  const runs = d.runs || [];
+  el.innerHTML = runs.length
+    ? runs.map(function (run) {
+        const res = run.results || [];
+        const filas = res.map(filaSalida).join("");
+        return '<div class="notice"><div><div class="notice__title">' + esc(run.goal || "(no objective)") + "</div>" +
+          "<div>" + esc("source: " + (run.source || "—") + " · " + (run.executed || 0) + " task(s) · " + (run.succeeded || 0) + " ok · " + (run.id || "")) +
+          "</div></div></div>" +
+          (filas ? '<div class="table-wrap"><table class="table"><thead><tr><th>Task</th><th>Result</th><th>Output</th></tr></thead><tbody>' + filas + "</tbody></table></div>" : "");
+      }).join("")
+    : '<div class="empty"><div class="empty__title">No runs yet</div><div class="empty__reason">Write an objective and press "Plan and run": the objective, the plan and the output of every task are saved here.</div></div>';
+}
+
 async function loadAgente() {
   // MEASURED (2026-12-03, CI "ui-chromium"): la cola de trabajos se
   // pintaba AL FINAL, despues de esperar a /api/v2/llm.  Si esa llamada
@@ -3976,6 +4025,7 @@ async function loadAgente() {
   // VACIO sin decir nada.  Ahora se pinta primero: la cola no depende del
   // catalogo de proveedores.
   loadTrabajos();
+  loadAgenteRuns();
   const d = await apiGet("/api/v2/llm", 3000, () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
   state.data.llm = d;
   loadAgenteLoop();
@@ -4178,6 +4228,14 @@ async function planGoal(execute) {
     html += '<div class="notice mt-3"><div><div class="notice__title">Execution</div><div>' +
       esc("Tasks executed: " + (data.executed || 0) + " · successful: " + (data.succeeded || 0)) +
       "</div></div></div>";
+    const res = data.results || [];
+    if (res.length) {
+      html += '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Task</th><th>Result</th><th>Output</th></tr></thead><tbody>' +
+        res.map(filaSalida).join("") + "</tbody></table></div>";
+    }
+    if (data.run_id) {
+      html += '<div class="small muted mt-3">' + esc("Saved as " + data.run_id) + "</div>";
+    }
   }
   $("#agente-plan").innerHTML = html;
   toast("ok", execute ? "Objective executed" : "Plan ready", source);
@@ -7203,6 +7261,7 @@ function bindEvents() {
     e.target.value = "";
   });
   $("#btn-plan").addEventListener("click", function () { planGoal(false); });
+  $("#btn-agent-runs-refresh").addEventListener("click", function () { loadAgenteRuns(); });
   $("#btn-run").addEventListener("click", function () { planGoal(true); });
   // Selector de modelo del agente: elegir un modelo es elegir el LLM.
   $("#agente-modelo").addEventListener("change", function () {

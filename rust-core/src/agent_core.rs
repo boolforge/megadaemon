@@ -487,6 +487,11 @@ pub fn run_with_model(
         .iter()
         .filter(|r| r["ok"].as_bool().unwrap_or(false))
         .count();
+    // MEASURED (2026-12-04, el jefe): "ni muestra salidas ni las guarda".
+    // The run is saved as a FILE: the objective, the plan and the OUTPUT of
+    // every task, so the boss can read them again after a reload or a
+    // restart.
+    let run_id = guardar_run(goal, &p, &results);
     json!({
         "ok": true,
         "goal": goal,
@@ -496,6 +501,7 @@ pub fn run_with_model(
         "executed": results.len(),
         "succeeded": ok_count,
         "results": results,
+        "run_id": run_id,
     })
 }
 
@@ -1010,9 +1016,129 @@ pub fn is_known_kind_list() -> Vec<&'static str> {
     ]
 }
 
+/// The directory where the runs of the agent are saved.
+fn runs_dir() -> std::path::PathBuf {
+    std::path::Path::new(&crate::cockpit_server::state_dir()).join("agent_runs")
+}
+
+/// The millisecond clock (the id of a run).
+fn ahora_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Saves a run: the OBJECTIVE, the plan and the OUTPUTS of every task.
+///
+/// MEASURED (2026-12-04, el jefe): "ni muestra salidas ni las guarda".  The
+/// outputs were in the answer of the API (and in the queue of the tasks),
+/// but the boss saw nothing and, after a reload, nothing at all.  Now the
+/// run is a FILE: it survives a restart and can be read again.
+pub fn guardar_run(goal: &str, p: &Plan, results: &[Value]) -> String {
+    let dir = runs_dir();
+    if std::fs::create_dir_all(&dir).is_err() {
+        return String::new();
+    }
+    let id = format!("run-{}", ahora_ms());
+    let tareas: Vec<Value> = p
+        .tasks
+        .iter()
+        .map(|t| json!({ "kind": t.kind, "payload": t.payload, "priority": t.priority }))
+        .collect();
+    let salidas: Vec<Value> = results
+        .iter()
+        .map(|r| {
+            json!({
+                "id": r.get("id").cloned().unwrap_or(Value::Null),
+                "kind": r.get("kind").cloned().unwrap_or(Value::Null),
+                "ok": r.get("ok").cloned().unwrap_or(Value::Null),
+                "result": r.get("result").cloned().unwrap_or(Value::Null),
+                "error": r.get("error").cloned().unwrap_or(Value::Null),
+            })
+        })
+        .collect();
+    let doc = json!({
+        "id": id,
+        "when": ahora_ms(),
+        "goal": goal,
+        "source": p.source,
+        "notes": p.notes,
+        "tasks": tareas,
+        "results": salidas,
+        "executed": results.len(),
+        "succeeded": results.iter().filter(|r| r["ok"].as_bool().unwrap_or(false)).count(),
+    });
+    let ruta = dir.join(format!("{}.json", id));
+    if crate::util_fs::write_atomic(&ruta, doc.to_string().as_bytes(), 0o600).is_err() {
+        return String::new();
+    }
+    id
+}
+
+/// The runs of the agent, the most recent first (with their outputs).
+pub fn runs_recientes(limite: usize) -> Value {
+    let dir = runs_dir();
+    let mut nombres: Vec<String> = match std::fs::read_dir(&dir) {
+        Ok(entradas) => entradas
+            .flatten()
+            .filter_map(|e| {
+                let n = e.file_name().to_string_lossy().to_string();
+                if n.ends_with(".json") {
+                    Some(n)
+                } else {
+                    None
+                }
+            })
+            .collect(),
+        Err(_) => Vec::new(),
+    };
+    nombres.sort();
+    nombres.reverse();
+    let mut runs: Vec<Value> = Vec::new();
+    for n in nombres.into_iter().take(limite.max(1)) {
+        if let Ok(texto) = std::fs::read_to_string(dir.join(&n)) {
+            if let Ok(v) = serde_json::from_str::<Value>(&texto) {
+                runs.push(v);
+            }
+        }
+    }
+    json!({ "ok": true, "runs": runs, "count": runs.len() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MEASURED (2026-12-04, el jefe): "ni muestra salidas ni las guarda ni
+    /// nada de nada".  The run is a FILE: it survives a reload.
+    #[test]
+    fn un_run_se_guarda_con_sus_salidas_y_se_vuelve_a_leer() {
+        let p = Plan {
+            goal: "mi objetivo".into(),
+            tasks: vec![PlannedTask {
+                kind: "sync.local".into(),
+                payload: json!({ "x": 1 }),
+                priority: 5,
+                deps: vec![],
+            }],
+            source: "test".into(),
+            notes: String::new(),
+        };
+        let resultados = vec![json!({
+            "id": "t1", "kind": "sync.local", "ok": true, "result": "hecho"
+        })];
+        let id = guardar_run("mi objetivo", &p, &resultados);
+        assert!(!id.is_empty(), "the run must be saved");
+        let runs = runs_recientes(10);
+        let lista = runs["runs"].as_array().expect("the runs");
+        let primero = lista.first().expect("there is a run");
+        assert_eq!(primero["goal"].as_str(), Some("mi objetivo"));
+        assert_eq!(primero["results"][0]["result"].as_str(), Some("hecho"));
+        assert_eq!(primero["results"][0]["kind"].as_str(), Some("sync.local"));
+        assert_eq!(primero["tasks"][0]["kind"].as_str(), Some("sync.local"));
+    }
+
 
     #[test]
     fn el_planificador_heuristico_reconoce_las_intenciones() {
