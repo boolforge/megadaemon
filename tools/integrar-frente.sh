@@ -5,7 +5,7 @@
 # una rama y este script hace la parte MECÁNICA, que siempre es la misma:
 #
 #   1. cherry-pick del commit del frente;
-#   2. regenerar `rust-core/src/movil/mod.rs` y `rust-core/src/pc/mod.rs`
+#   2. regenerar `rust-core/src/mobile/mod.rs` y `rust-core/src/pc/mod.rs`
 #      con los módulos que haya (FUENTE ÚNICA: nadie los declara a mano);
 #   3. declarar `pub mod movil;` / `pub mod pc;` en `rust-core/src/lib.rs`
 #      (gate `declared_modules.rs`: un módulo sin declarar rompe el CI);

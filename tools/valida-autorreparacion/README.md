@@ -29,7 +29,7 @@ El CI salió rojo con este fallo:
 
 ```
 autorreparacion::tests::un_entorno_sano_no_tiene_sintomas
-  panicked at src/autorreparacion.rs:2698:
+  panicked at src/self_repair.rs:2698:
   "un entorno sano no tiene sintomas: ["canal_no_publicado"]"
 ```
 

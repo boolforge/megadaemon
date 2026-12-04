@@ -48,7 +48,7 @@ Inventario completo del repo (14 ficheros con `unsafe`):
 | fichero | bloques | fn/impl | transm | puntos | frontera |
 |---|---|---|---|---|---|
 | `rust-core/src/sys.rs` | 45 | 0 | 0 | 45 | **SI** |
-| `rust-core/src/movil/sys.rs` | 6 | 1 | 0 | 7 | **SI** |
+| `rust-core/src/mobile/sys.rs` | 6 | 1 | 0 | 7 | **SI** |
 | `rust-core/src/sys/ficheros.rs` | 3 | 2 | 0 | 5 | **SI** |
 | `rust-core/src/sys/ffi.rs` | 5 | 0 | 0 | 5 | **SI** |
 | `rust-core/src/sys/nnapi.rs` | 1 | 0 | 0 | 1 | **SI** |

@@ -18,7 +18,7 @@ below is counted, not estimated.
   guiones en el boot (irreducible); su logica se nativiza DENTRO"), and this
   audit agrees with it.  What is nativized is the logic *behind* them (the
   daemon), and the script becomes a thin launcher.
-* **Most of the Rust counterparts already exist** (`rust-core/src/movil/*`,
+* **Most of the Rust counterparts already exist** (`rust-core/src/mobile/*`,
   `rescate.rs`, `doctor.rs`, `cockpit_doctor.rs`, ...).  The missing step is
   not "write it in Rust" but "**retire the shell**": delete the `.sh` and
   drop its line from the allowlist, so the ratchet moves.
@@ -80,7 +80,7 @@ and it cannot be built in the boot path).  Therefore:
 * they stay POSIX `sh`, and they are **catalogued and justified** in the
   allowlist (that is what "queda" means);
 * their logic is nativized INSIDE the daemon (the Rust side is
-  `rust-core/src/movil/*` and `magisk_module.rs`), and the shell shrinks to
+  `rust-core/src/mobile/*` and `magisk_module.rs`), and the shell shrinks to
   a launcher that calls the daemon;
 * they must keep the contract Magisk needs: `#!/system/bin/sh`, exit code 0,
   no `set -u` that breaks on an unset variable of the environment, and a
@@ -190,7 +190,7 @@ one, it has the most logic) then the four small ones.
    Python inside them goes away first (the shell only starts a binary).
 3. **Phase C (the products)** — `instalador-megadaemon.sh` (802),
    `99-megadaemon.sh` (1927), `md-rescate.sh` (1580),
-   `megadaemon-oneliner.sh` (2606): the logic goes to `rust-core/src/movil/*`
+   `megadaemon-oneliner.sh` (2606): the logic goes to `rust-core/src/mobile/*`
    and the shell disappears.
 4. **Phase D (the pipeline)** — `plugins/` (3 files, 166 lines) and the
    Python of `re_pipeline/` that drives the daemon.  The `.java` of Ghidra

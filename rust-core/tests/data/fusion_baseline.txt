@@ -16,8 +16,8 @@ rust-core/src/sync.rs:yacentos
 # MEASURED (2026-12-04): "datos contables" (no es "con" + "tables") y
 # "aleatorizado" (no es "ale" + "atorizado"): son palabras del idioma del
 # proyecto, no fusiones.
-rust-core/src/historial_rechazos.rs:contables
-rust-core/src/politica_cuota.rs:aleatorizado
+rust-core/src/rejection_history.rs:contables
+rust-core/src/quota_policy.rs:aleatorizado
 docs/ANTIGRAVITY_INTEL.md:noexec
 docs/ANTIGRAVITY_INTEL.md:elicitation
 docs/AUDIT_ADVERSARIAL_V15.md:unwinding

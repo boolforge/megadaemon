@@ -25,8 +25,8 @@ rust-core/src/deobf.rs|desofuscacion: trabaja con cadenas CJK
 rust-core/src/gobook.rs|analizador de libros CJK (GOB)
 rust-core/src/sandbox_linux.rs|sandbox con literales CJK de ejemplo
 rust-core/src/pc/backup.rs|copia de seguridad de ficheros con nombres CJK
-rust-core/src/movil/supervisor.rs|supervisor con literales CJK de ejemplo
-rust-core/src/movil/instalar.rs|instalador con literales CJK de ejemplo
+rust-core/src/mobile/supervisor.rs|supervisor con literales CJK de ejemplo
+rust-core/src/mobile/instalar.rs|instalador con literales CJK de ejemplo
 rust-core/src/cache_keepalive.rs|keepalive con literales CJK de ejemplo
 tools/drive-subir-stream.py|un fichero de Drive con nombre CJK
 docs/CATALOGO_AGENTES_CODIGO.md|nombra agentes y proyectos con su nombre original
