@@ -27,6 +27,36 @@ use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 
+/// The conversation import hub: EVERY conversation the daemon can reach, in
+/// ONE place, ready for the search and for the digest.
+///
+/// MEASURED (2026-12-04, the boss): "import ALL the conversations of ALL the
+/// LLM/chatbot accounts automatically and act as a hub/router".
+///
+/// WHY IT EXISTS
+/// -------------
+/// Every engine kept its own store and nothing brought them together:
+///
+/// * this module owns the store the SEARCH reads (`search.conversations`).
+/// * `crate::sync_chats` owns the store the DIGEST reads
+///   (`conversations.digest`).
+/// * `crate::antigravity_sessions` reads the Antigravity sessions.
+/// * `crate::messaging` reads the messaging of the phone.
+///
+/// MEASURED (2026-12-04): `sync_chats::merge_all` was never called by the
+/// daemon (only by the `md-sync-chats` CLI), so the store the digest reads
+/// stayed EMPTY: the digest reported "0 conversations read" no matter how
+/// many chats the phone had.  The hub is what fills both stores.
+///
+/// The hub lives in its OWN file (`conversation_hub.rs`) but it is pulled in
+/// with `include!` (the same pattern as `providers/smart_router.rs`): the
+/// module registry of the crate is not touched.
+pub mod conversation_hub {
+    include!("sync/conversation_hub.rs");
+}
+
+pub use conversation_hub::{import_all, import_source, inventory, last_import, tick};
+
 /// Extractor Python embebido en el binario (ver `assets/sync_extract.py`).
 const EXTRACTOR_SRC: &str = include_str!("../assets/sync_extract.py");
 
@@ -443,6 +473,15 @@ pub fn ingest_conversations(convs: Vec<Value>) -> usize {
     total
 }
 
+/// Every conversation document that the store holds.
+///
+/// MEASURED (2026-12-04): the conversation hub needs to read the store to
+/// merge what it imports with what is already there (a partial read must
+/// never lose data) and to count how many conversations each source has.
+pub fn stored_conversations() -> Vec<Value> {
+    load_store().into_values().collect()
+}
+
 /// Estado del almacén.
 pub fn status() -> Value {
     let store = load_store();
@@ -727,6 +766,22 @@ pub fn tool_definitions() -> Value {
                 },
                 "required": ["service", "conversation_id"]
             }
+        },
+        {
+            "name": "conversation_hub",
+            "description": "Inventory of the conversation hub: every source of conversations the daemon can reach, how many conversations each one has in the store and the state of the last import.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "import_conversations",
+            "description": "Imports the conversations of every source the daemon can reach into the conversation store, so the search finds them and the digest reads them. Idempotent: importing twice does not duplicate anything. The sources that need the network are only used when they are asked for by name.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "source": { "type": "string", "description": "Import only this source (sync_store, chat_store, antigravity_sessions, messaging_snapshots, exports, drive)." },
+                    "include_network": { "type": "boolean", "default": false, "description": "Also runs the sources that need the network (Drive)." }
+                }
+            }
         }
     ])
 }
@@ -788,6 +843,17 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "harvest_sessions" => Some(crate::sync_web::harvest_sessions()),
         "ingest_export" => Some(crate::sync_web::ingest_export(&s("path"))),
         "get_conversation" => Some(get_conversation(&s("service"), &s("conversation_id"))),
+        "conversation_hub" => Some(crate::sync::conversation_hub::inventory()),
+        "import_conversations" => {
+            let source = s("source");
+            if source.is_empty() {
+                let mut opts = crate::sync::conversation_hub::default_options();
+                opts.include_network = b("include_network");
+                Some(crate::sync::conversation_hub::import_all(&opts))
+            } else {
+                Some(crate::sync::conversation_hub::import_source(&source))
+            }
+        }
         _ => None,
     }
 }

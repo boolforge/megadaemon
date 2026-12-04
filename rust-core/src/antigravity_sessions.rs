@@ -289,6 +289,18 @@ pub fn default_app_dir() -> PathBuf {
     }
 }
 
+/// The transcript file of a session (the JSONL with its steps).
+///
+/// MEASURED (2026-12-04): the conversation hub needs the REAL path of the
+/// transcript to read the steps of a session, and the path must live in ONE
+/// place: it is used here and by [detalle_sesion_en].
+pub fn session_transcript_path(app_dir: &Path, conversation_id: &str) -> PathBuf {
+    app_dir
+        .join("brain")
+        .join(conversation_id)
+        .join(".system_generated/logs/transcript.jsonl")
+}
+
 /// Una conversación (o sub-agente) de Antigravity.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ResumenSesion {
@@ -988,10 +1000,7 @@ pub fn detalle_sesion_en(
 
     let conv_db = app_dir.join("conversations").join(format!("{id}.db"));
     let conv_db_bytes = std::fs::metadata(&conv_db).map(|m| m.len()).ok();
-    let transcript_path = app_dir
-        .join("brain")
-        .join(id)
-        .join(".system_generated/logs/transcript.jsonl");
+    let transcript_path = session_transcript_path(app_dir, id);
     let (transcript_lines, transcript_tail) = read_transcript_tail(&transcript_path, tail);
 
     Ok(json!({

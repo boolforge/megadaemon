@@ -1955,8 +1955,11 @@ fn read_remote_bytes(path: &str, max_bytes: usize) -> Option<Vec<u8>> {
     decode_base64(content)
 }
 
-/// Directorios donde se dejan los snapshots (el primero es global).
-fn snapshot_dirs() -> Vec<String> {
+/// The directories where the snapshots are left (the first one is global).
+///
+/// MEASURED (2026-12-04): the conversation hub reads the snapshots that are
+/// already on disk, so it needs to know where they live.
+pub fn snapshot_dirs() -> Vec<String> {
     let mut v = vec![SNAPSHOT_DIR.to_string()];
     let local = format!("{}/messaging_snap", crate::cockpit_server::state_dir());
     if local != SNAPSHOT_DIR {

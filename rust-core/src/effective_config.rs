@@ -167,6 +167,19 @@ pub fn por_defecto() -> Value {
             "reintentos": 3,
             "sincronizar_drive": true
         },
+        "conversations": {
+            // MEASURED (2026-12-04): the conversation hub imports every
+            // conversation the daemon can reach (the AI apps, the chats,
+            // Antigravity, the exports).  It runs from the cycle the daemon
+            // already has, so the knob is the interval between imports.
+            "import_enabled": true,
+            "import_min": 30,
+            "max_per_source": 200,
+            // The Drive folder needs the network: it is off by default so
+            // the automatic cycle never needs it.
+            "drive_enabled": false,
+            "drive_folder": "drive:/MegaDaemon/conversations"
+        },
         "drive": {
             "raiz": "MegaDaemon",
             "sincronizar": true,
@@ -607,6 +620,8 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
         ("agente.voz_max_acciones_hora", 0u64, 10_000u64),
         ("agente.voz_lease_s", 60u64, 86_400u64),
         ("agente.voz_peer_ttl_s", 30u64, 86_400u64),
+        ("conversations.import_min", 0u64, 1440u64),
+        ("conversations.max_per_source", 1u64, 10_000u64),
     ] {
         if let Some(v) = get(&cfg, ruta_p).and_then(|v| v.as_u64()) {
             if v < min || v > max {
@@ -636,6 +651,7 @@ mod tests {
             "auto_mejora",
             "proveedores",
             "cola",
+            "conversations",
             "drive",
             "re",
             "tunel",

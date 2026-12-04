@@ -329,6 +329,13 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
         return inf;
     }
 
+    // MEASURED (2026-12-04, the boss): "import ALL the conversations of ALL
+    // the LLM/chatbot accounts automatically".  The conversation hub runs
+    // HERE, in the cycle the daemon already has (the same one that runs the
+    // syncs): it decides on its own if the interval has elapsed, so this
+    // call is cheap and it never needs the network.
+    let _ = crate::sync::conversation_hub::tick();
+
     // 1) Traer las cartas de los demás.
     let sincronizado = match if opts.sincronizar {
         crate::resonance::sincronizar()
