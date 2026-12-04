@@ -3002,7 +3002,20 @@ function eventoSse(crudo) {
 }
 
 async function apiCall(path, fn) {
-  let res = await fn();
+  let res;
+  try {
+    res = await fn();
+  } catch (e) {
+    // MEASURED (2026-12-04, phone): a call can fail with a NETWORK error when
+    // the token of the page is stale (the browser had the page from before
+    // the restart).  The fresh token is read from the page and the call is
+    // repeated once before giving up.
+    if (await refrescarTokenDeLaPagina()) {
+      res = await fn();
+    } else {
+      throw e;
+    }
+  }
   // MEASURED (2026-11-23): el daemon reinició (build nuevo) ⇒ el token de
   // sesión caducó y el gateway responde **403** (no 401): «falta la cabecera
   // X-Seere-Auth-Token».  La UI sólo se recuperaba de un 401 ⇒ se quedaba
@@ -3019,12 +3032,10 @@ async function apiCall(path, fn) {
   if ((res.status === 401 || res.status === 403) && !state.retrying) {
     state.retrying = true;
     try {
-      // 1) The token of this browser is stale: the one injected in the page
-      //    (the local browser) wins and the call is repeated.
-      const inyectado = window.MEGADAEMON_TOKEN || "";
-      if (inyectado.length >= 16 && state.token !== inyectado) {
-        state.token = inyectado;
-        try { sessionStorage.setItem("md_token", inyectado); } catch (e) { /* noop */ }
+      // 1) The token of this browser is stale (the daemon restarted): the
+      //    fresh one is read from the page the daemon serves and the call is
+      //    repeated.
+      if (await refrescarTokenDeLaPagina()) {
         res = await fn();
       }
       // 2) With an API key: exchange it for a session token (transparent).
@@ -3059,6 +3070,27 @@ async function apiCall(path, fn) {
     throw new Error(path + " → HTTP " + res.status + (hint ? " · " + hint : ""));
   }
   return body;
+}
+
+/** Relee el token de sesión fresco que el daemon inyecta en la página.
+ *
+ * MEASURED (2026-12-04, phone): after a restart the token of the page that
+ * the browser already had goes STALE and every call fails; the page is the
+ * only place where the daemon hands a fresh one to the local browser, so it
+ * is read again here instead of waiting for the user to reload.
+ */
+async function refrescarTokenDeLaPagina() {
+  try {
+    const res = await fetch("/v2", { cache: "no-store" });
+    const html = await res.text();
+    const m = html.match(/window\.MEGADAEMON_TOKEN\s*=\s*"([^"]*)"/);
+    if (m && m[1] && m[1].length >= 16) {
+      state.token = m[1];
+      try { sessionStorage.setItem("md_token", m[1]); } catch (e) { /* noop */ }
+      return true;
+    }
+  } catch (e) { /* best-effort */ }
+  return false;
 }
 
 /** ¿Hay ya una sesión (token embebido o canjeado)? */
@@ -6863,17 +6895,32 @@ const MANTENIMIENTO_ACCIONES = [
 
 /** El estado de las credenciales (BARATO: no pregunta a Google ni a GitHub). */
 async function movilCredenciales() {
-  return apiCall("/api/v2/credenciales", function () {
-    return fetch("/api/v2/credenciales", { cache: "no-store", headers: authHeaders() });
-  });
+  // MEASURED (2026-12-04, phone): the canonical route first and the v1 one as
+  // a fallback: the control plane must not look "missing" because of ONE
+  // route.
+  try {
+    return await apiCall("/api/v2/credenciales", function () {
+      return fetch("/api/v2/credenciales", { cache: "no-store", headers: authHeaders() });
+    });
+  } catch (e) {
+    return await apiCall("/api/credenciales", function () {
+      return fetch("/api/credenciales", { cache: "no-store", headers: authHeaders() });
+    });
+  }
 }
 
 /** El estado del rescate (log + si está corriendo). */
 async function movilRescate(lineas) {
   const n = lineas || 400;
-  return apiCall("/api/rescate?lineas=" + n, function () {
-    return fetch("/api/rescate?lineas=" + n, { cache: "no-store", headers: authHeaders() });
-  });
+  try {
+    return await apiCall("/api/rescate?lineas=" + n, function () {
+      return fetch("/api/rescate?lineas=" + n, { cache: "no-store", headers: authHeaders() });
+    });
+  } catch (e) {
+    return await apiCall("/api/v2/rescate?lineas=" + n, function () {
+      return fetch("/api/v2/rescate?lineas=" + n, { cache: "no-store", headers: authHeaders() });
+    });
+  }
 }
 
 /* MEASURED (2026-12-04, el jefe): "en update y demás, debería aparecer
@@ -6952,7 +6999,7 @@ async function loadMovil() {
     fallos.push("rescue: " + String(e && e.message || e));
   }
   if (fallos.length) {
-    cont.innerHTML = '<div class="notice notice--danger"><div><div class="notice__title">This daemon does not expose the control plane yet</div>' +
+    cont.innerHTML = '<div class="notice notice--danger"><div><div class="notice__title">The control plane could not be read</div>' +
       '<div class="wrap-anywhere">' + esc(fallos.join(" · ")) + "</div>" +
       '<div class="mt-2"><button class="btn btn--sm" id="btn-movil-actualizar">Update the daemon</button></div></div></div>';
     const b = $("#btn-movil-actualizar");
