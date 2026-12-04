@@ -1,0 +1,516 @@
+//! MegaDaemon v13.0 Zenith — Native Rust Antigravity MCP Server (JSON-RPC 2.0 over stdio)
+//! Integrates MiniMax-M2.7 / M2.5, Parasitic Free Swarm, DiE/Binwalk, Rizin, CIRX v3.4 SSA,
+//! MBA Deobfuscation, and Exynos 2100 NPU probes directly as first-class Antigravity MCP tools!
+
+use crate::{binwalk_die, cirx_rtl, frida_dbi, kaitai_imhex, npu_cv, providers};
+use serde_json::{json, Value};
+use std::io::{self, BufRead, Write};
+
+fn write_jsonrpc(val: &Value) {
+    let mut out = io::stdout().lock();
+    if let Ok(s) = serde_json::to_string(val) {
+        let _ = writeln!(out, "{}", s);
+        let _ = out.flush();
+    }
+}
+
+/// Catálogo unificado de herramientas MCP (RE + control del dispositivo).
+/// Las de dispositivo viven en `crate::android`; se fusionan aquí para que
+/// stdio y HTTP expongan EXACTAMENTE el mismo catálogo.
+pub fn tool_definitions() -> Value {
+    let mut base = tool_definitions_core();
+    if let Some(arr) = base.as_array_mut() {
+        if let Some(dev_arr) = crate::android::tool_definitions().as_array().cloned() {
+            arr.extend(dev_arr);
+        }
+        if let Some(sync_arr) = crate::sync::tool_definitions().as_array().cloned() {
+            arr.extend(sync_arr);
+        }
+        if let Some(adb_arr) = crate::adb_tool::tool_definitions().as_array().cloned() {
+            arr.extend(adb_arr);
+        }
+        // v14: las herramientas de los módulos nuevos (capabilities, task_queue,
+        // alerts, agent, apk_inventory, dex_decompile, app_intel, root_hide,
+        // repo_updates, profile, battery, git, scrape, sshd, …) live en
+        // `mcp_ext`.  Sin esta línea el dispatcher (`/api/tool/<nombre>`)
+        // las sirve pero NO aparecen en `tools/list`, así que un agente MCP
+        // que sólo lee el catálogo no las ve.
+        if let Some(ext_arr) = crate::mcp_ext::tool_definitions().as_array().cloned() {
+            arr.extend(ext_arr);
+        }
+        // v16 (asimilación de Antigravity): el modelo de la IDE y el entorno
+        // que trae dentro son ya capacidades del daemon (una sola fuente).
+        if let Some(m_arr) = crate::antigravity_model::tool_definitions()
+            .as_array()
+            .cloned()
+        {
+            arr.extend(m_arr);
+        }
+        // v16 (2026-11-23): el FICHERO FALSO del language server (el daemon
+        // posee el original y pone un falso con la URL del proveedor
+        // sustituida por la del gateway local).
+        if let Some(f_arr) = crate::antigravity_fake_so::tool_definitions()
+            .as_array()
+            .cloned()
+        {
+            arr.extend(f_arr);
+        }
+        if let Some(e_arr) = crate::antigravity_env::tool_definitions()
+            .as_array()
+            .cloned()
+        {
+            arr.extend(e_arr);
+        }
+    }
+    base
+}
+
+fn tool_definitions_core() -> Value {
+    json!([
+        {
+            "name": "minimax_chat",
+            "description": "Invoke MiniMax-M2.7, MiniMax-M2.7-highspeed, MiniMax-M2.5, or MiniMax-M2.5-highspeed directly using the configured MiniMax API key in MegaDaemon.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "prompt": { "type": "string", "description": "User prompt or reverse-engineering task." },
+                    "model": {
+                        "type": "string",
+                        "description": "Provider ID: local-seere (default, offline), minimax-m3.1-flash, pollinations-free, ovhcloud-free, groq-free, google-ai-studio (retired models such as M2.5/M2.7 and GitHub Models are NOT offered)",
+                        "default": "local-seere"
+                    },
+                    "system": { "type": "string", "description": "Optional system instruction." },
+                    "attachment_path": { "type": "string", "description": "Optional path to ANY file (.7z, .exe, .elf, .md, .py, .bin) for grounded Rust DiE/Binwalk pre-analysis." },
+                    "max_tokens": { "type": "integer", "default": 1024 },
+                    "include_reasoning": { "type": "boolean", "default": false, "description": "v16: include the internal reasoning (CoT) of the model. By default it is NOT returned (it pollutes the agent context and can leak keys)." }
+                },
+                "required": ["prompt"]
+            }
+        },
+        {
+            "name": "megadaemon_chat",
+            "description": "MegaDaemon OpenAI-compatible gateway: the 'model' is ALWAYS 'megadaemon' and MegaDaemon routes it (requested provider -> fallback -> local SEERE) with traceability. Same path as POST /v1/chat/completions.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "model": { "type": "string", "default": "megadaemon", "description": "'megadaemon' (full routing) or the id of a specific provider." },
+                    "messages": { "type": "array", "description": "OpenAI messages (role + content). The content can be text or an array of parts." },
+                    "max_tokens": { "type": "integer", "default": 2048 },
+                    "include_trace": { "type": "boolean", "default": false, "description": "Adds the 'megadaemon' block with the traceability (provider, latency, fallback)." },
+                    "include_reasoning": { "type": "boolean", "default": false, "description": "Adds 'reasoning_content' with the reasoning of the model." }
+                },
+                "required": ["messages"]
+            }
+        },
+        {
+            "name": "megadaemon_voice",
+            "description": "The VOICE of MegaDaemon: the daemon as an agent of the swarm (identity, plan, action and diffusion). Actions: plan | act | speak | whoami | status. Plan decides with a fixed criterion or with an LLM (it falls back to the fixed criterion if the model does not answer). Act runs through the same registry as /api/tool/<n> (read/action tools; the destructive ones are vetoed).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["plan", "act", "speak", "whoami", "status"],
+                        "default": "status"
+                    },
+                    "llm": { "type": "boolean", "default": false, "description": "plan: decide with an LLM instead of the fixed criterion." },
+                    "broadcast": { "type": "boolean", "default": true, "description": "act: broadcast the result over the 4 channels." },
+                    "peer": { "type": "string", "description": "speak: nodo destino." },
+                    "text": { "type": "string", "description": "speak: mensaje." },
+                    "tool": { "type": "string", "description": "act/do: the daemon tool." },
+                    "args": { "type": "object", "description": "act/do: the tool arguments." },
+                    "task_id": { "type": "string", "description": "act/claim: the task id." },
+                    "capability": { "type": "string" }
+                },
+                "required": ["action"]
+            }
+        },
+        {
+            "name": "megadaemon_catalog",
+            "description": "Unified catalog of the service bus: MODELS + AGENTS/SERVICES with id, kind, endpoint, auth_kind, health, latency, cost_estimate, capabilities and enabled. What cannot be measured is null with the reason (nothing is invented).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "kind": { "type": "string", "description": "model | agent | service (empty = all)" },
+                    "task": { "type": "string", "description": "task hint to choose the provider (offline, reasoning, ...)." }
+                }
+            }
+        },
+        {
+            "name": "swarm_chat",
+            "description": "Route a prompt to any model in MegaDaemon's Parasitic Swarm (MiniMax M3.1-Flash/M3, Pollinations zero-key, OpenRouter :free, Groq gpt-oss, Google AI Studio Gemini, Cloudflare Workers AI, Z.ai GLM-Flash, local SEERE v13.1).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "prompt": { "type": "string" },
+                    "provider_id": { "type": "string", "default": "local-seere" },
+                    "attachment_path": { "type": "string" }
+                },
+                "required": ["prompt"]
+            }
+        },
+        {
+            "name": "megadaemon_die_binwalk",
+            "description": "Run native Rust Detect It Easy (DiE) + Binwalk + Scalpel + Bulk Extractor + Comtype Scanner on ANY file (Windows PE, Linux/Android ELF/APK/DEX, macOS Mach-O, DOS MZ/COM, 7z/ZIP, retro ROMs).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "file_path": { "type": "string", "description": "Absolute path to file to analyze." }
+                },
+                "required": ["file_path"]
+            }
+        },
+        {
+            "name": "megadaemon_rizin",
+            "description": "Run native ARM64 Rizin 0.9.1 multi-OS binary inspection (functions, imports, exports, strings, sections, disasm, info) with zero JVM overhead.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "file_path": { "type": "string" },
+                    "mode": { "type": "string", "default": "info", "description": "info | functions | imports | exports | strings | sections | disasm" },
+                    "arch": { "type": "string", "default": "auto" }
+                },
+                "required": ["file_path"]
+            }
+        },
+        {
+            "name": "megadaemon_cirx_analyze",
+            "description": "Execute LTO-Decomp v3.4 CIRX Micro-RTL SSA pipeline, Risk Score S/R, MAS Track Router, Absolute Set Closure Lemma check, and SMT-LIB2 overlap query export.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "mas": { "type": "number", "default": 0.75 },
+                    "m": { "type": "integer", "default": 10 },
+                    "p": { "type": "number", "default": 0.05 },
+                    "a": { "type": "integer", "default": 3 },
+                    "l": { "type": "integer", "default": 1 },
+                    "i": { "type": "integer", "default": 0 }
+                }
+            }
+        },
+        {
+            "name": "megadaemon_mba_simplify",
+            "description": "Algebraically simplify obfuscated Mixed Boolean-Arithmetic (MBA) expressions and opaque predicates (D810/Goomba style).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "expression": { "type": "string", "description": "e.g. (x ^ y) + 2*(x & y)" }
+                },
+                "required": ["expression"]
+            }
+        },
+        {
+            "name": "megadaemon_npu_cv",
+            "description": "Probe Exynos 2100 NPU (/dev/vertex10, EDEN), Mali-G78 GPU, KleidiAI CPU thermals, and VLA Computer Vision telemetry.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "signing_vault",
+            "description": "MegaDaemon electronic signature vault (pure Rust, no JVM): stores and replicates cryptographic material (X.509 certificates, CMS/CAdES SignedData, PDF PAdES-B-B) in two zones. PUBLIC zone = replicable to every instance; PRIVATE zone = personal material that NEVER leaves the device. Indexed NDJSON manifest with the SHA-256 verified at the destination (fail-closed per entry), names validated without path traversal, idempotent put and a get that re-verifies the hash.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["list", "put", "get", "verify", "export_public", "import_public"],
+                        "default": "list"
+                    },
+                    "name": { "type": "string", "description": "Name of the artifact inside the vault (no paths and no '..')." },
+                    "zone": { "type": "string", "enum": ["public", "private"], "description": "public = replicable to every instance; private = local, never leaves the device." },
+                    "content_b64": { "type": "string", "description": "Content of the artifact in base64 (for put)." },
+                    "mime": { "type": "string", "description": "MIME type of the artifact (optional)." },
+                    "origin": { "type": "string", "description": "Origin of the artifact (optional)." },
+                    "bundle_b64": { "type": "string", "description": "Replication package in base64 (for import_public)." }
+                }
+            }
+        }
+    ])
+}
+
+/// Despacha una herramienta. Las de dispositivo se resuelven en
+/// `crate::android::dispatch` (capa tipada con validación y auditoría).
+pub fn dispatch_tool(name: &str, args: &Value) -> Value {
+    if let Some(r) = crate::mcp_ext::dispatch(name, args) {
+        let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+        return json!({
+            "content": [{ "type": "text", "text": text }],
+            "structuredContent": r,
+            "isError": r.get("ok").and_then(|v| v.as_bool()) == Some(false),
+        });
+    }
+    if let Some(r) = crate::sync::dispatch(name, args) {
+        let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+        return json!({
+            "content": [{ "type": "text", "text": text }],
+            "structuredContent": r,
+            "isError": r.get("ok").and_then(|v| v.as_bool()) == Some(false),
+        });
+    }
+    if crate::android::tool_definitions()
+        .as_array()
+        .map(|a| a.iter().any(|d| d["name"].as_str() == Some(name)))
+        .unwrap_or(false)
+    {
+        let r = crate::android::dispatch(name, args);
+        // Formato MCP: el contenido va en `content[].text`; los campos
+        // estructurados se añaden aparte para clientes que los saben usar.
+        let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+        return json!({
+            "content": [{ "type": "text", "text": text }],
+            "structuredContent": r,
+            "isError": r.get("ok").and_then(|v| v.as_bool()) == Some(false),
+        });
+    }
+    if name == "adb" {
+        let r = crate::adb_tool::dispatch(name, args)
+            .unwrap_or(json!({ "ok": false, "error": "no result" }));
+        let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+        return json!({
+            "content": [{ "type": "text", "text": text }],
+            "structuredContent": r,
+            "isError": r.get("ok").and_then(|v| v.as_bool()) == Some(false),
+        });
+    }
+    if name == "signing_vault" {
+        let action = args
+            .get("action")
+            .and_then(|v| v.as_str())
+            .unwrap_or("list");
+        let r = crate::signing_vault::handle_action(
+            action,
+            args,
+            std::path::Path::new(&crate::cockpit_server::state_dir()),
+        );
+        let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+        return json!({
+            "content": [{ "type": "text", "text": text }],
+            "structuredContent": r,
+            "isError": r.get("ok").and_then(|v| v.as_bool()) == Some(false),
+        });
+    }
+    if name == "megadaemon_voice" {
+        let action = args
+            .get("action")
+            .and_then(|v| v.as_str())
+            .unwrap_or("status");
+        let r = crate::voice_runtime::handle(action, args);
+        let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+        return json!({
+            "content": [{ "type": "text", "text": text }],
+            "structuredContent": r,
+            "isError": r.get("ok").and_then(|v| v.as_bool()) == Some(false),
+        });
+    }
+    if name == "megadaemon_catalog" {
+        let kind = args.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+        let mut r = crate::voice_runtime::catalog();
+        if !kind.is_empty() {
+            if let Some(items) = r.get_mut("items").and_then(|v| v.as_array_mut()) {
+                items.retain(|i| i.get("kind").and_then(|v| v.as_str()).unwrap_or("") == kind);
+            }
+        }
+        if let Some(task) = args.get("task").and_then(|v| v.as_str()) {
+            r["picked_provider"] = match crate::voice_runtime::pick_provider(task) {
+                Some(p) => json!(p),
+                None => json!(null),
+            };
+        }
+        let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+        return json!({
+            "content": [{ "type": "text", "text": text }],
+            "structuredContent": r,
+            "isError": false,
+        });
+    }
+    match name {
+        "minimax_chat" => {
+            let prompt = args["prompt"].as_str().unwrap_or("");
+            let model = args["model"].as_str().unwrap_or("local-seere");
+            let sys = args["system"].as_str();
+            let att = args["attachment_path"].as_str();
+            let max_tok = args["max_tokens"].as_u64().unwrap_or(1024) as u32;
+            // v16 (DEFECTO-10): el razonamiento interno (CoT) ya NO se
+            // inyecta en el contexto del agente por defecto: antes
+            // `minimax_chat` devolvía el CoT crudo en <reasoning>…</reasoning>
+            // y el agente se lo tragaba entero en cada llamada.
+            let want_reasoning = args["include_reasoning"].as_bool().unwrap_or(false);
+            let res = providers::execute_chat(prompt, Some(model), att, sys, max_tok);
+            let txt = if want_reasoning && !res.reasoning.trim().is_empty() {
+                format!(
+                    "[{} | {} ms | {} tok]\n<reasoning>\n{}\n</reasoning>\n\n{}",
+                    res.model_name, res.latency_ms, res.tokens_used, res.reasoning, res.reply
+                )
+            } else {
+                format!(
+                    "[{} | {} ms | {} tok]\n{}",
+                    res.model_name, res.latency_ms, res.tokens_used, res.reply
+                )
+            };
+            json!({ "content": [{ "type": "text", "text": txt }] })
+        }
+        // v16: gateway OpenAI-compatible por MCP (paridad con el CLI
+        // `gateway` y con el endpoint HTTP `/v1/chat/completions`).
+        "megadaemon_chat" => {
+            let body = args.clone();
+            match crate::llm_gateway::chat_completions(&body) {
+                Ok(v) => {
+                    let txt = serde_json::to_string_pretty(&v).unwrap_or_default();
+                    json!({ "content": [{ "type": "text", "text": txt }], "structuredContent": v })
+                }
+                Err(e) => json!({
+                    "content": [{ "type": "text", "text": serde_json::to_string_pretty(&e.to_json()).unwrap_or_default() }],
+                    "isError": true
+                }),
+            }
+        }
+        "swarm_chat" => {
+            let prompt = args["prompt"].as_str().unwrap_or("");
+            let pid = args["provider_id"].as_str().unwrap_or("local-seere");
+            let att = args["attachment_path"].as_str();
+            let res = providers::execute_chat(prompt, Some(pid), att, None, 1024);
+            let txt = format!(
+                "[{} | {} ms]\n{}",
+                res.model_name, res.latency_ms, res.reply
+            );
+            json!({ "content": [{ "type": "text", "text": txt }] })
+        }
+        "megadaemon_die_binwalk" => {
+            let fp = args["file_path"].as_str().unwrap_or("");
+            let rep = binwalk_die::analyze_binary_full(fp);
+            let txt = serde_json::to_string_pretty(&rep).unwrap_or_default();
+            json!({ "content": [{ "type": "text", "text": txt }] })
+        }
+        "megadaemon_rizin" => {
+            let fp = args["file_path"].as_str().unwrap_or("");
+            let mode = args["mode"].as_str().unwrap_or("info");
+            let arch = args["arch"].as_str();
+            let rep = frida_dbi::run_rizin_analysis(fp, mode, arch);
+            let txt = serde_json::to_string_pretty(&rep).unwrap_or_default();
+            json!({ "content": [{ "type": "text", "text": txt }] })
+        }
+        "megadaemon_cirx_analyze" => {
+            let mas = args["mas"].as_f64().unwrap_or(0.75);
+            let m = args["m"].as_u64().unwrap_or(10);
+            let p = args["p"].as_f64().unwrap_or(0.05);
+            let a = args["a"].as_u64().unwrap_or(3);
+            let l = args["l"].as_u64().unwrap_or(1);
+            let i = args["i"].as_u64().unwrap_or(0);
+            let rep = cirx_rtl::run_reference_pipeline(mas, m, p, a, l, i);
+            let txt = serde_json::to_string_pretty(&rep).unwrap_or_default();
+            json!({ "content": [{ "type": "text", "text": txt }] })
+        }
+        "megadaemon_mba_simplify" => {
+            let expr = args["expression"].as_str().unwrap_or("(x ^ y) + 2*(x & y)");
+            let rep = kaitai_imhex::simplify_mba_expression(expr);
+            let txt = serde_json::to_string_pretty(&rep).unwrap_or_default();
+            json!({ "content": [{ "type": "text", "text": txt }] })
+        }
+        "megadaemon_npu_cv" => {
+            let rep = npu_cv::analyze_vla_frame_and_accel();
+            let txt = serde_json::to_string_pretty(&rep).unwrap_or_default();
+            json!({ "content": [{ "type": "text", "text": txt }] })
+        }
+        _ => {
+            // v14: las tools de los módulos nuevos (apk_inventory, dex_decompile,
+            // app_intel, root_hide) SÍ aparecen en tools/list (se merges con
+            // `mcp_ext::tool_definitions()`), pero no tenían ruta de
+            // invocación aquí => el MCP respondía "Unknown tool" a tools que
+            // él mismo acababa de anunciar.  Ahora se enrutan.
+            if let Some(r) = crate::mcp_ext::dispatch(name, args) {
+                let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+                return json!({
+                    "content": [{ "type": "text", "text": text }],
+                    "structuredContent": r,
+                    "isError": r.get("ok").and_then(|v| v.as_bool()) == Some(false),
+                });
+            }
+            // v16 (asimilación de Antigravity): mismas reglas de contrato
+            // (content + structuredContent + isError).
+            if let Some(r) = crate::antigravity_fake_so::dispatch(name, args) {
+                // MEASURED (2026-11-23): esta fn devuelve `Value`, no
+                // `Option<Value>` => E0308 con `return Some(r)`.
+                return r;
+            }
+            if let Some(r) = crate::antigravity_model::dispatch(name, args) {
+                let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+                return json!({
+                    "content": [{ "type": "text", "text": text }],
+                    "structuredContent": r,
+                    "isError": r.get("ok").and_then(|v| v.as_bool()) == Some(false),
+                });
+            }
+            if let Some(r) = crate::antigravity_env::dispatch(name, args) {
+                let text = serde_json::to_string_pretty(&r).unwrap_or_default();
+                return json!({
+                    "content": [{ "type": "text", "text": text }],
+                    "structuredContent": r,
+                    "isError": r.get("ok").and_then(|v| v.as_bool()) == Some(false),
+                });
+            }
+            json!({
+                "isError": true,
+                "content": [{ "type": "text", "text": format!("Unknown tool: {}", name) }]
+            })
+        }
+    }
+}
+
+/// Núcleo JSON-RPC 2.0 compartido por el transporte stdio y el HTTP.
+/// Devuelve `None` para notificaciones (no requieren respuesta).
+pub fn handle_rpc(req: &Value) -> Option<Value> {
+    let id = req.get("id").cloned();
+    let method = req["method"].as_str().unwrap_or("");
+
+    let result = match method {
+        "initialize" => Some(json!({
+            "protocolVersion": "2024-11-05",
+            "capabilities": { "tools": { "listChanged": false } },
+            "serverInfo": { "name": "megadaemon-zenith", "version": env!("CARGO_PKG_VERSION") },
+            "instructions": "MegaDaemon v13.3 — servidor MCP nativo: análisis RE (DiE/Binwalk/Rizin/CIRX/NPU) + control tipado del dispositivo Android (root_exec, apps, pantalla, Magisk, SELinux, props, duplicados SHA-256)."
+        })),
+        "ping" => Some(json!({})),
+        "tools/list" => Some(json!({ "tools": tool_definitions() })),
+        "tools/call" => {
+            let params = &req["params"];
+            let name = params["name"].as_str().unwrap_or("");
+            let args = &params["arguments"];
+            Some(dispatch_tool(name, args))
+        }
+        "resources/list" => Some(json!({ "resources": [] })),
+        "prompts/list" => Some(json!({ "prompts": [] })),
+        _ => None,
+    };
+
+    let id_val = match id {
+        Some(v) => v,
+        None => return None, // notificación
+    };
+    match method {
+        "notifications/initialized" | "notifications/cancelled" => None,
+        _ => match result {
+            Some(r) => Some(json!({ "jsonrpc": "2.0", "id": id_val, "result": r })),
+            None => Some(json!({
+                "jsonrpc": "2.0",
+                "id": id_val,
+                "error": { "code": -32601, "message": format!("Method not found: {}", method) }
+            })),
+        },
+    }
+}
+
+pub fn run_stdio_mcp_server() {
+    let stdin = io::stdin();
+    for line in stdin.lock().lines().flatten() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let req: Value = match serde_json::from_str(trimmed) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        if let Some(resp) = handle_rpc(&req) {
+            write_jsonrpc(&resp);
+        }
+    }
+}

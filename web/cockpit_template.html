@@ -1,0 +1,2425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#080c12">
+<title>MEGADAEMON v13.2 ZENITH</title>
+<style>
+  /* ================================================================
+     MEGADAEMON v13.2 — Design system
+     Capas: canvas -> surface -> surface-2 -> hairline -> accent
+     Mobile-first (el daemon vive en un teléfono); 2 columnas en >=900px
+     ================================================================ */
+  :root {
+    --canvas: #06090f;
+    --l1: #0c1119;
+    --l2: #121a25;
+    --l3: #18222f;
+    --l4: #1f2b3b;
+    --mint: #00f5a0;
+    --mint-dim: rgba(0, 245, 160, 0.13);
+    --cyan: #22d3ee;
+    --cyan-dim: rgba(34, 211, 238, 0.13);
+    --violet: #a78bfa;
+    --violet-dim: rgba(167, 139, 250, 0.14);
+    --amber: #ffb224;
+    --amber-dim: rgba(255, 178, 36, 0.14);
+    --hazard: #ff3b5c;
+    --hazard-dim: rgba(255, 59, 92, 0.14);
+    --ink: #eef4fb;
+    --ink-2: #a9bacf;
+    --ink-3: #70839c;
+    --hairline: rgba(140, 165, 195, 0.13);
+    --hairline-2: rgba(140, 165, 195, 0.22);
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 18px;
+    --mono: ui-monospace, "JetBrains Mono", "Fira Code", SFMono-Regular, Menlo, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+    --nav-h: 62px;
+    --hdr-h: 52px;
+    --sh-1: 0 1px 2px rgba(0,0,0,.5);
+    --sh-2: 0 8px 30px rgba(0,0,0,.45);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+    background: var(--canvas); color: var(--ink);
+    font-family: var(--sans); font-size: 15px; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(900px 420px at 12% -8%, rgba(0,245,160,.10), transparent 60%),
+      radial-gradient(760px 380px at 96% 4%, rgba(167,139,250,.09), transparent 62%),
+      radial-gradient(700px 500px at 50% 110%, rgba(34,211,238,.06), transparent 60%);
+  }
+
+  .mono, code, pre { font-family: var(--mono); font-feature-settings: "tnum" 1, "zero" 1; font-variant-numeric: tabular-nums; }
+
+  .app-shell {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column; height: 100dvh; width: 100%;
+    max-width: 1180px; margin: 0 auto; background: transparent;
+  }
+
+  /* ---------- Barra superior: estado real, todo clicable ---------- */
+  .top-bar {
+    height: var(--hdr-h); flex-shrink: 0; display: flex; align-items: center;
+    justify-content: space-between; gap: 10px; padding: 0 12px;
+    background: linear-gradient(180deg, rgba(18,26,37,.92), rgba(12,17,25,.92));
+    backdrop-filter: blur(14px); border-bottom: 1px solid var(--hairline);
+    box-shadow: var(--sh-1);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; letter-spacing: .08em; white-space: nowrap; }
+  .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px var(--mint); animation: pulse 2.6s ease-in-out infinite; }
+  .brand-dot.degraded { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+  .brand-dot.offline { background: var(--hazard); box-shadow: 0 0 10px var(--hazard); }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .45 } }
+
+  .telemetry-strip { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .03em; color: var(--ink-2); overflow-x: auto; scrollbar-width: none; white-space: nowrap; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+  .telemetry-strip::-webkit-scrollbar { height: 0; }
+  @media (max-width: 560px) {
+    .brand > span:not(.brand-dot):not(.pill) { display: none; }
+    .telemetry-strip .pill { padding: 4px 7px; font-size: 9.5px; }
+    .top-bar { padding: 0 10px; gap: 6px; }
+  }
+  .telemetry-strip::-webkit-scrollbar { display: none; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px;
+    background: var(--l2); border: 1px solid var(--hairline); color: var(--ink-2);
+    font-size: 10.5px; font-weight: 700; letter-spacing: .05em; cursor: default;
+  }
+  .pill.mint { color: var(--mint); background: var(--mint-dim); border-color: rgba(0,245,160,.28); }
+  .pill.cyan { color: var(--cyan); background: var(--cyan-dim); border-color: rgba(34,211,238,.28); }
+  .pill.amber { color: var(--amber); background: var(--amber-dim); border-color: rgba(255,178,36,.28); }
+  .pill.hazard { color: var(--hazard); background: var(--hazard-dim); border-color: rgba(255,59,92,.28); }
+  .pill.violet { color: var(--violet); background: var(--violet-dim); border-color: rgba(167,139,250,.30); }
+  .pill.tap { cursor: pointer; transition: transform .12s ease, filter .12s ease; }
+  .pill.tap:active { transform: scale(.95); }
+  .pill.live { position: relative; }
+  .pill.live::after { content: ""; position: absolute; top: 3px; right: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: pulse 1.6s ease-in-out infinite; }
+
+  /* ---------- Contenedor de vistas ---------- */
+  .views-wrap { flex: 1 1 auto; min-height: 0; position: relative; }
+  .view { display: none; position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain;
+          padding: 12px 12px calc(var(--nav-h) + 18px); -webkit-overflow-scrolling: touch; }
+  .view.active { display: block; animation: fade .18s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
+
+  /* ---------- Tarjetas ---------- */
+  .card { background: linear-gradient(180deg, rgba(24,34,47,.92), rgba(18,26,37,.92));
+          border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: 14px;
+          margin-bottom: 12px; box-shadow: var(--sh-1); }
+  .section-title { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+                   font-size: 11px; font-weight: 800; letter-spacing: .12em; color: var(--ink-3);
+                   text-transform: uppercase; margin-bottom: 12px; }
+  .section-title > span { display: flex; align-items: center; gap: 7px; }
+  .section-title > span::before { content: ""; width: 3px; height: 13px; border-radius: 2px; background: linear-gradient(180deg, var(--mint), var(--cyan)); }
+
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1 1 auto; min-width: 0; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  @media (min-width: 760px) { .grid-4 { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+
+  /* ---------- Métricas ---------- */
+  .stat-box { background: var(--l2); border: 1px solid var(--hairline); border-radius: var(--r-md);
+              padding: 10px 11px; min-width: 0; }
+  .stat-label { font-size: 9.5px; font-weight: 700; letter-spacing: .1em; color: var(--ink-3); text-transform: uppercase;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-val { font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 3px;
+              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-val.ok { color: var(--mint); } .stat-val.warn { color: var(--amber); } .stat-val.bad { color: var(--hazard); }
+  .stat-val.info { color: var(--cyan); } .stat-val.violet { color: var(--violet); }
+  .stat-val small { font-size: 11px; font-weight: 600; color: var(--ink-3); margin-left: 3px; }
+
+  /* ---------- Botones ---------- */
+  .btn { appearance: none; border: 1px solid var(--hairline-2); background: var(--l3); color: var(--ink);
+         font-family: inherit; font-size: 11.5px; font-weight: 800; letter-spacing: .07em;
+         padding: 9px 13px; border-radius: 10px; cursor: pointer; transition: transform .1s ease, background .15s ease, border-color .15s ease;
+         min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+  .btn:hover { background: var(--l4); }
+  .btn:active { transform: scale(.96); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.sm { padding: 6px 10px; font-size: 10.5px; min-height: 30px; border-radius: 8px; }
+  .btn.primary { background: linear-gradient(180deg, rgba(0,245,160,.20), rgba(0,245,160,.10)); color: var(--mint); border-color: rgba(0,245,160,.42); }
+  .btn.cyan { background: linear-gradient(180deg, rgba(34,211,238,.20), rgba(34,211,238,.10)); color: var(--cyan); border-color: rgba(34,211,238,.40); }
+  .btn.amber { background: linear-gradient(180deg, rgba(255,178,36,.20), rgba(255,178,36,.10)); color: var(--amber); border-color: rgba(255,178,36,.40); }
+  .btn.hazard { background: linear-gradient(180deg, rgba(255,59,92,.20), rgba(255,59,92,.10)); color: var(--hazard); border-color: rgba(255,59,92,.40); }
+  .btn.violet { background: linear-gradient(180deg, rgba(167,139,250,.22), rgba(167,139,250,.10)); color: var(--violet); border-color: rgba(167,139,250,.42); }
+  .btn.ghost { background: transparent; }
+  .btn.on { background: linear-gradient(180deg, rgba(0,245,160,.30), rgba(0,245,160,.16)); color: var(--mint); border-color: rgba(0,245,160,.60); }
+
+  .chip { appearance: none; border: 1px solid var(--hairline-2); background: var(--l2); color: var(--ink-2);
+          font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 8px 11px; border-radius: 999px;
+          cursor: pointer; transition: all .13s ease; white-space: nowrap; }
+  .chip:hover { color: var(--ink); border-color: var(--mint); background: var(--mint-dim); }
+  .chip:active { transform: scale(.95); }
+
+  /* ---------- Formularios ---------- */
+  select, input[type="text"], input[type="password"], input[type="number"], textarea.code-input {
+    background: var(--l1); color: var(--ink); border: 1px solid var(--hairline-2); border-radius: 10px;
+    padding: 9px 11px; font-family: inherit; font-size: 13px; min-height: 38px; width: 100%; }
+  select:focus, input:focus, textarea:focus { outline: none; border-color: var(--mint); box-shadow: 0 0 0 3px var(--mint-dim); }
+  option { background: var(--l2); color: var(--ink); }
+
+  /* ---------- Chat ---------- */
+  .chat-toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
+  #view-swarm { display: none; flex-direction: column; }
+  #view-swarm.active { display: flex; }
+  .chat-messages { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; flex: 1 1 auto; min-height: 0; }
+  .chat-quick-chips { flex: 0 0 auto; }
+  .chat-composer { flex: 0 0 auto; }
+  .msg { border-radius: var(--r-md); padding: 11px 13px; border: 1px solid var(--hairline); background: var(--l2); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .msg.user { background: linear-gradient(180deg, rgba(34,211,238,.14), rgba(34,211,238,.06)); border-color: rgba(34,211,238,.28); }
+  .msg.bot { background: linear-gradient(180deg, rgba(24,34,47,.9), rgba(18,26,37,.9)); }
+  .msg-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 10px; letter-spacing: .08em; color: var(--ink-3); }
+  .msg code { background: var(--l1); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; border: 1px solid var(--hairline); }
+  .think-details { margin-top: 8px; border-top: 1px dashed var(--hairline-2); padding-top: 7px; }
+  .think-details summary { cursor: pointer; font-size: 10.5px; letter-spacing: .08em; color: var(--violet); font-weight: 700; }
+  .chat-quick-chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 9px; scrollbar-width: none; }
+  .chat-quick-chips::-webkit-scrollbar { display: none; }
+  .attachment-bar { display: flex; align-items: center; gap: 8px; background: var(--cyan-dim); border: 1px solid rgba(34,211,238,.28);
+                    border-radius: var(--r-md); padding: 7px 10px; margin-bottom: 9px; font-size: 11.5px; color: var(--cyan); }
+  .chat-composer { display: flex; gap: 8px; align-items: flex-end; background: var(--l2); border: 1px solid var(--hairline-2);
+                   border-radius: var(--r-lg); padding: 8px; box-shadow: var(--sh-2); }
+  .chat-input { flex: 1 1 auto; background: transparent; border: none; color: var(--ink); font-family: inherit;
+                font-size: 15px; resize: none; min-height: 38px; max-height: 140px; padding: 9px 6px; line-height: 1.35; }
+  .chat-input:focus { outline: none; }
+  .chat-input::placeholder { color: var(--ink-3); }
+
+  /* ---------- Sub-pestañas ---------- */
+  .subtabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
+  .subtabs::-webkit-scrollbar { display: none; }
+  .subtab { appearance: none; border: 1px solid var(--hairline); background: var(--l2); color: var(--ink-3);
+            font-family: inherit; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; padding: 8px 11px;
+            border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .subtab.active { color: var(--mint); border-color: rgba(0,245,160,.45); background: var(--mint-dim); }
+  .subpanel { display: none; } .subpanel.active { display: block; animation: fade .16s ease; }
+
+  /* ---------- Terminal ---------- */
+  .terminal-out { background: #05080d; border: 1px solid var(--hairline); border-radius: var(--r-md);
+                  padding: 11px; font-size: 11.5px; line-height: 1.5; color: #9fe8c8; overflow: auto;
+                  max-height: 320px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  .terminal-out:empty::before { content: "—"; color: var(--ink-3); }
+
+  /* ---------- Tablas ---------- */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .data-table th { text-align: left; font-size: 9.5px; letter-spacing: .1em; color: var(--ink-3); text-transform: uppercase;
+                   padding: 7px 8px; border-bottom: 1px solid var(--hairline-2); font-weight: 800; }
+  .data-table td { padding: 8px; border-bottom: 1px solid var(--hairline); color: var(--ink-2); vertical-align: top; }
+  .data-table tr:hover td { background: rgba(255,255,255,.02); color: var(--ink); }
+
+  /* ---------- NPU / aceleradores (v13.2) ---------- */
+  .npu-hero { display: flex; flex-direction: column; gap: 12px; }
+  .hero-badge { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--r-md);
+                background: var(--l1); border: 1px solid var(--hairline-2); }
+  .hero-badge .big { font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+  .hero-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 20px;
+               background: var(--l3); border: 1px solid var(--hairline-2); flex-shrink: 0; }
+  .hero-icon.on { background: var(--mint-dim); border-color: rgba(0,245,160,.4); color: var(--mint); }
+  .hero-icon.off { background: var(--amber-dim); border-color: rgba(255,178,36,.4); color: var(--amber); }
+  .meter { height: 7px; border-radius: 999px; background: var(--l1); overflow: hidden; border: 1px solid var(--hairline); }
+  .meter > i { display: block; height: 100%; background: linear-gradient(90deg, var(--mint), var(--cyan)); border-radius: 999px; transition: width .3s ease; }
+  .meter.amber > i { background: linear-gradient(90deg, var(--amber), var(--hazard)); }
+  .heat-canvas { width: 100%; height: 190px; border-radius: var(--r-md); background: #04070c;
+                 border: 1px solid var(--hairline); image-rendering: pixelated; display: block; }
+  .rule { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+  .rule:last-child { border-bottom: none; }
+  .rule-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; background: var(--ink-3); }
+  .rule-dot.ok { background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+  .rule-dot.no { background: var(--hazard); box-shadow: 0 0 8px var(--hazard); }
+  .rule-dot.info { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .rule-name { font-size: 12px; font-weight: 800; letter-spacing: .05em; color: var(--ink); }
+  .rule-dev { font-size: 10px; font-weight: 800; letter-spacing: .1em; margin-left: 6px; }
+  .rule-dev.cpu { color: var(--mint); } .rule-dev.npu { color: var(--violet); }
+  .rule-dev.gpu { color: var(--cyan); } .rule-dev.none { color: var(--hazard); }
+  .rule-why { font-size: 11.5px; color: var(--ink-2); margin-top: 3px; line-height: 1.45; }
+  .rule-measured { font-size: 10.5px; color: var(--ink-3); margin-top: 3px; font-family: var(--mono); }
+  .kv { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--hairline); font-size: 12px; }
+  .kv:last-child { border-bottom: none; }
+  .kv > span:first-child { color: var(--ink-3); }
+  .kv > span:last-child { color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+
+  /* ---------- VRAM / frame ---------- */
+  .vram-stage { background: #04070c; border: 1px solid var(--hairline); border-radius: var(--r-md); overflow: auto;
+                display: grid; place-items: center; min-height: 120px; }
+  .vram-stage img { max-width: 100%; display: block; image-rendering: pixelated; }
+  .pad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 9px; }
+
+  /* ---------- Dropzone / toast ---------- */
+  .drop-zone { border: 2px dashed var(--hairline-2); border-radius: var(--r-lg); padding: 26px; text-align: center;
+               color: var(--ink-2); font-size: 12px; cursor: pointer; transition: all .16s ease; }
+  .drop-zone.over { border-color: var(--mint); color: var(--mint); background: var(--mint-dim); }
+  .drop-zone:active { border-color: var(--mint); color: var(--mint); }
+
+  .toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 16px); transform: translate(-50%, 20px);
+           background: var(--l3); color: var(--ink); border: 1px solid var(--hairline-2); border-radius: 10px;
+           padding: 10px 15px; font-size: 12.5px; opacity: 0; pointer-events: none; transition: all .22s ease;
+           z-index: 60; box-shadow: var(--sh-2); max-width: 88vw; text-align: center; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.err { border-color: rgba(255,59,92,.55); color: #ffd7de; background: rgba(60,16,26,.96); }
+
+  /* ---------- Navegación inferior ---------- */
+  .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: var(--nav-h); z-index: 40;
+                display: grid; grid-template-columns: repeat(5, 1fr);
+                background: rgba(12,17,25,.96); backdrop-filter: blur(14px);
+                border-top: 1px solid var(--hairline); padding-bottom: env(safe-area-inset-bottom); }
+  .nav-btn { appearance: none; background: none; border: none; color: var(--ink-3); font-family: inherit;
+             font-size: 9px; font-weight: 800; letter-spacing: .1em; cursor: pointer;
+             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+             transition: color .15s ease; position: relative; }
+  .nav-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-btn.active { color: var(--mint); }
+  .nav-btn.active::before { content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 2px;
+                            background: var(--mint); border-radius: 0 0 3px 3px; box-shadow: 0 0 10px var(--mint); }
+  .nav-btn:active { transform: scale(.94); }
+
+  @media (min-width: 900px) {
+    .view { padding: 16px 18px calc(var(--nav-h) + 22px); }
+    .bottom-nav { left: 50%; transform: translateX(-50%); max-width: 1180px; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  }
+
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<div class="app-shell">
+  <!-- CABECERA: estado real (nada de "NPU LIVE" por un nodo que existe) -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-dot" id="statusDot"></span>
+      <span>MEGADAEMON</span>
+      <span class="pill violet mono">v13.2</span>
+    </div>
+    <div class="telemetry-strip mono">
+      <span id="hdrModel" class="pill tap" title="Default model" onclick="switchView('view-system', this)">MODEL --</span>
+      <span id="hdrPower" class="pill tap" title="Power policy" onclick="switchView('view-system', this)">PWR --</span>
+      <span id="hdrNpu" class="pill tap violet" title="Real vision backend" onclick="switchView('view-npu', this)">NPU --</span>
+      <span id="hdrTemp" class="pill">--C</span>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWS -->
+  <main class="views-wrap">
+
+    <!-- ========================================================== -->
+    <!-- VIEW 1: SWARM CHAT & UNRESTRICTED FILE UPLOAD              -->
+    <!-- ========================================================== -->
+    <section id="view-swarm" class="view active">
+      <div class="chat-toolbar">
+        <select id="modelSelect" aria-label="LLM model" style="flex:1 1 auto;"></select>
+        <button class="btn sm cyan" id="btnTestModel" onclick="testSelectedProvider()">PING</button>
+      </div>
+
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg bot">
+          <div class="msg-meta mono">
+            <span>◈ MEGADAEMON ZENITH v13.2</span>
+            <span class="pill mint">PURE RUST</span>
+            <span class="pill violet">NNAPI INT8</span>
+          </div>
+          Environment ready. The default model is <b>SEERE local (offline)</b>; the catalog includes
+          free providers with a key and two without one. <b>Retired</b> models show up
+          disabled and with the reason, they are not offered.<br><br>
+          Attach any file (<code>.apk</code>, <code>.dex</code>, <code>.elf</code>,
+          <code>.so</code>, <code>.exe</code>, <code>.7z</code>…) for DiE/Binwalk + Rizin + chat.
+          The <b>NPU</b> tab shows which backend actually ran the vision and the
+          NPU-vs-CPU benchmark measured on this device.
+        </div>
+      </div>
+
+      <div class="chat-quick-chips">
+        <button class="chip" onclick="sendQuickPrompt('Audita el estado del Exynos 2100 NPU, temperaturas y frecuencias actuales.')">NPU &amp; Thermals</button>
+        <button class="chip" onclick="sendQuickPrompt('Ejecuta analisis CIRX LTO-Decomp v3.4 SSA y muestra Track, Risk Score R y obligaciones O-1..O-8.')">CIRX v3.4 SSA</button>
+        <button class="chip" onclick="sendQuickPrompt('Simplifica la expresion MBA: (x ^ y) + 2*(x &amp; y)')">MBA Simplify</button>
+        <button class="chip" onclick="sendQuickPrompt('Analiza el archivo adjunto en profundidad: formato, arquitectura, firmas embebidas y posibles rutinas clave.')">Analyze Attachment</button>
+      </div>
+
+      <div class="attachment-bar" id="attachmentBar" style="display:none;">
+        <span class="mono" id="attachmentSummary" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+        <div class="row" style="flex-wrap:nowrap;">
+          <button class="btn sm cyan" onclick="jumpAttachmentToInspector()">INSPECT</button>
+          <button class="btn sm hazard" onclick="clearAttachment()">X</button>
+        </div>
+      </div>
+
+      <!-- UNRESTRICTED FILE INPUT: NO accept attribute -->
+      <input type="file" id="unrestrictedFileInput" style="display:none;" onchange="handleAnyFileUpload(event)">
+
+      <div class="chat-composer">
+        <button class="btn cyan" title="Attach any file" onclick="document.getElementById('unrestrictedFileInput').click()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <textarea id="chatInput" class="chat-input" rows="1" placeholder="Write or attach a file..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+        <button class="btn primary" id="btnSendChat" onclick="sendChat()">SEND</button>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 2: MULTI-OS ELITE REVERSE ENGINEERING INSPECTOR       -->
+    <!-- ========================================================== -->
+    <section id="view-inspect" class="view">
+      <div class="card">
+        <div class="section-title">
+          <span>◈ BINARY TARGET (MULTI-OS / ROM / UPLOAD)</span>
+          <button class="btn sm cyan" onclick="refreshTargets()">SYNC</button>
+        </div>
+        <div class="row">
+          <select id="targetSelector" class="grow" onchange="onTargetChanged()"></select>
+          <button class="btn sm primary" onclick="document.getElementById('unrestrictedFileInput').click()">+ FILE</button>
+        </div>
+        <div class="mono" id="activeFilePath" style="font-size:11px;color:var(--ink-3);margin-top:6px;word-break:break-all;">--</div>
+      </div>
+
+      <!-- 5 Progressive Sub-tabs (Hick-Hyman n=5) -->
+      <div class="subtabs" id="inspectSubtabs">
+        <button class="subtab active" data-sub="sub-die" onclick="switchInspectSub('sub-die', this)">DIE / BINWALK</button>
+        <button class="subtab" data-sub="sub-hex" onclick="switchInspectSub('sub-hex', this)">HEX / DISASM</button>
+        <button class="subtab" data-sub="sub-rizin" onclick="switchInspectSub('sub-rizin', this)">RIZIN / CIRX</button>
+        <button class="subtab" data-sub="sub-kaitai" onclick="switchInspectSub('sub-kaitai', this)">KAITAI / MBA</button>
+        <button class="subtab" data-sub="sub-frida" onclick="switchInspectSub('sub-frida', this)">FRIDA / DBI</button>
+      </div>
+
+      <!-- SUB 1: DiE + Binwalk + Scalpel + Bulk Extractor + Comtype -->
+      <div id="sub-die" class="subpanel active">
+        <div class="card">
+          <div class="section-title">
+            <span>DETECT IT EASY + BINWALK + COMTYPE</span>
+            <div class="row">
+              <button class="btn sm primary" onclick="runDieBinwalk()">SCAN</button>
+              <button class="btn sm amber" onclick="runCarveExtract()">UNPACK / CARVE</button>
+            </div>
+          </div>
+          <div class="grid-2" id="dieSummaryGrid">
+            <div class="stat-box"><div class="stat-label">Format / OS</div><div class="stat-val mono" id="dieFormat">--</div></div>
+            <div class="stat-box"><div class="stat-label">Architecture</div><div class="stat-val mono" id="dieArch">--</div></div>
+            <div class="stat-box"><div class="stat-label">Packer / Compiler</div><div class="stat-val mono" id="diePacker">--</div></div>
+            <div class="stat-box"><div class="stat-label">Entropy / Size</div><div class="stat-val mono" id="dieEntropy">--</div></div>
+          </div>
+          <div id="dieDetails" class="terminal-out mono">Press SCAN to inspect PE/ELF/Mach-O/DEX/APK/DOS/ROM format, embedded signatures, Comtype and Bulk Extractor.</div>
+        </div>
+      </div>
+
+      <!-- SUB 2: Hex + Disasm + AOB + Entropy + Deobf -->
+      <div id="sub-hex" class="subpanel">
+        <div class="card">
+          <div class="section-title"><span>HEX / DISASM / AOB SCANNER</span></div>
+          <div class="row" style="margin-bottom:8px;">
+            <input type="text" id="hexOffset" value="0x0" placeholder="Offset hex (0x0)" style="max-width:130px;">
+            <button class="btn sm primary" onclick="runHexInspect()">HEX</button>
+            <button class="btn sm cyan" onclick="runDisasm()">DISASM</button>
+            <button class="btn sm" onclick="runEntropy()">ENTROPY</button>
+            <button class="btn sm amber" onclick="runXorDeobf()">XOR DEOBF</button>
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <input type="text" id="aobPattern" placeholder="AOB hex pattern (e.g. 4E 75 ?? ??) or ASCII (e.g. SNATCH)" class="grow">
+            <button class="btn sm cyan" onclick="runAobScan()">AOB</button>
+          </div>
+          <pre id="hexOutput" class="terminal-out mono">Ready to inspect bytes, opcodes, Shannon entropy or AOB patterns.</pre>
+        </div>
+      </div>
+
+      <!-- SUB 3: Rizin 0.9.1 + LTO-Decomp v3.4 CIRX SSA + CFG + REA -->
+      <div id="sub-rizin" class="subpanel">
+        <div class="card">
+          <div class="section-title">
+            <span>RIZIN 0.9.1 NATIVE (ZERO-JVM MULTI-OS)</span>
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <select id="rizinMode" class="grow">
+              <option value="info">Binary Info (ij)</option>
+              <option value="sections">Sections (iSj)</option>
+              <option value="functions">Functions (aa;aflj)</option>
+              <option value="imports">Imports (iij)</option>
+              <option value="exports">Exports (iEj)</option>
+              <option value="strings">Strings (izj)</option>
+              <option value="disasm">Disasm 32 ops (pd 32)</option>
+            </select>
+            <button class="btn sm primary" onclick="runRizin()">RUN RIZIN</button>
+            <button class="btn sm cyan" onclick="runCfgLift()">CFG LIFT</button>
+          </div>
+          <pre id="rizinOutput" class="terminal-out mono">Native ARM64 Rizin 0.9.1 ready for ELF, PE, Mach-O, DEX and ROMs.</pre>
+        </div>
+
+        <div class="card">
+          <div class="section-title">
+            <span>LTO-DECOMP v3.4 — CIRX SSA &amp; RISK SCORE</span>
+            <button class="btn sm primary" onclick="runCirxAnalyze()">VERIFY SSA</button>
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <input type="number" step="0.05" min="0" max="1" id="cirxMas" value="0.75" placeholder="MAS" style="max-width:95px;">
+            <input type="number" id="cirxM" value="10" placeholder="M" style="max-width:75px;">
+            <input type="number" step="0.01" id="cirxP" value="0.05" placeholder="P" style="max-width:85px;">
+            <button class="btn sm cyan" onclick="runReaCorpus()">REA CORPUS</button>
+          </div>
+          <pre id="cirxOutput" class="terminal-out mono">Normative A={formal_control_flow} | S=8M+1000P+20A+50L+200I | R=min(100, floor(S/50))</pre>
+        </div>
+      </div>
+
+      <!-- SUB 4: ImHex / Kaitai Struct + D810/Goomba MBA Deobfuscator -->
+      <div id="sub-kaitai" class="subpanel">
+        <div class="card">
+          <div class="section-title">
+            <span>IMHEX / KAITAI STRUCT PARSER</span>
+            <button class="btn sm primary" onclick="runKaitaiParse()">PARSE</button>
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <select id="kaitaiTemplate" class="grow">
+              <option value="sega_m68k_vectors">sega_m68k_vectors</option>
+              <option value="elf64_header">elf64_header (Linux/Android)</option>
+              <option value="pe_dos_header">pe_dos_header (Windows/DOS)</option>
+              <option value="macho64_header">macho64_header (macOS)</option>
+              <option value="dex_header">dex_header (Android DEX)</option>
+              <option value="psx_exe_header">psx_exe_header (PS1)</option>
+              <option value="zip_local_header">zip_local_header (ZIP/APK)</option>
+            </select>
+            <input type="text" id="kaitaiOffset" value="0x0" style="max-width:110px;">
+          </div>
+          <textarea id="kaitaiCustom" class="code-input" rows="3" placeholder="Optional custom schema (1 field per line):&#10;magic:ascii:4&#10;version:u16le&#10;entry:u32be"></textarea>
+          <pre id="kaitaiOutput" class="terminal-out mono">Select a template or write your own ImHex/Kaitai definition.</pre>
+        </div>
+
+        <div class="card">
+          <div class="section-title">
+            <span>D810 / GOOMBA — MBA ALGEBRAIC DEOBFUSCATOR</span>
+            <button class="btn sm cyan" onclick="runMbaSimplify()">SIMPLIFY</button>
+          </div>
+          <input type="text" id="mbaExpr" value="(x ^ y) + 2*(x &amp; y)" placeholder="MBA expression (e.g. (x | y) - (x ^ y))">
+          <pre id="mbaOutput" class="terminal-out mono">Algebraic simplification of MBA identities OLLVM/VMProtect and opaque predicates.</pre>
+        </div>
+      </div>
+
+      <!-- SUB 5: Frida DBI Generator + Live Root Process / Maps -->
+      <div id="sub-frida" class="subpanel">
+        <div class="card">
+          <div class="section-title">
+            <span>FRIDA DBI INSTRUMENTATION ENGINE</span>
+            <button class="btn sm primary" onclick="runFridaGen()">GENERATE</button>
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <select id="fridaMode">
+              <option value="attach">Interceptor.attach</option>
+              <option value="stalker">Stalker Coverage Trace</option>
+              <option value="native_call">NativeFunction Harness</option>
+              <option value="android_jni">Android ART / JNI Tracer</option>
+              <option value="tenet_mem">Tenet Mem/Reg Trace</option>
+            </select>
+            <input type="text" id="fridaProcess" value="com.example.target" placeholder="Process / Package">
+            <input type="text" id="fridaModule" value="libtarget.so" placeholder="Module (.so / .dll)">
+            <input type="text" id="fridaSymbol" value="0x1A4F0" placeholder="Export or Offset 0x...">
+          </div>
+          <div class="row" style="margin-bottom:6px;">
+            <button class="btn sm cyan" onclick="copyTextById('fridaOutput')">COPY JS</button>
+            <button class="btn sm amber" onclick="loadLiveProcs()">ROOT PS -A</button>
+            <input type="number" id="mapsPid" placeholder="PID for /proc/maps" style="max-width:140px;">
+            <button class="btn sm" onclick="loadPidMaps()">MAPS</button>
+          </div>
+          <pre id="fridaOutput" class="terminal-out mono">Generate ready-to-run Frida scripts or inspect live root processes/memory maps.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 3: TILE MOLESTER / VRAM VIEWER + LIVE VLA / CV        -->
+    <!-- ========================================================== -->
+    <section id="view-vram" class="view">
+      <div class="card">
+        <div class="section-title">
+          <span>◈ TILE MOLESTER / YY-CHR / CRYSTALTILE2 VRAM</span>
+          <button class="btn sm primary" onclick="renderVramTiles()">RENDER</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <select id="vramCodec" onchange="renderVramTiles()">
+            <option value="4bpp_linear">4bpp Linear (MD/SegaCD/GBA/PS1)</option>
+            <option value="4bpp_planar">4bpp Planar (SNES/PCE/SMS)</option>
+            <option value="2bpp_planar">2bpp Planar (NES/GB/SNES)</option>
+            <option value="1bpp">1bpp Font/Bitplane (MSX/PC88)</option>
+            <option value="8bpp_linear">8bpp Linear (PS1/Saturn/VGA)</option>
+            <option value="15bpp_rgb555">15bpp Direct RGB555 (PS1/Saturn)</option>
+          </select>
+          <select id="vramPalette" onchange="renderVramTiles()">
+            <option value="cga_cyber">Obsidian Cyber (16c)</option>
+            <option value="obsidian_mint">Signal Mint Ramp</option>
+            <option value="sega_cram_9bit">Sega 9-bit CRAM (from file)</option>
+            <option value="ps1_clut_15bit">PS1/Saturn 15-bit CLUT</option>
+            <option value="vga_heat">Heatmap (Entropy/Data)</option>
+            <option value="grayscale">Grayscale High-Contrast</option>
+          </select>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <button class="btn sm" onclick="stepVramOffset(-4096)">-4K</button>
+          <button class="btn sm" onclick="stepVramOffset(-256)">-256</button>
+          <input type="text" id="vramOffset" value="0x0" style="max-width:110px;text-align:center;" onchange="renderVramTiles()">
+          <button class="btn sm" onclick="stepVramOffset(256)">+256</button>
+          <button class="btn sm" onclick="stepVramOffset(4096)">+4K</button>
+          <button class="btn sm cyan" onclick="syncVramToHex()">TO HEX</button>
+        </div>
+        <div class="vram-stage">
+          <img id="vramImg" alt="VRAM Tile Sheet">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>◈ LIVE SHM VLA FRAME &amp; RUST CV TELEMETRY</span>
+          <div class="row">
+            <button class="btn sm cyan" onclick="refreshVlaFrame()">FRAME</button>
+            <button class="btn sm primary" onclick="runNpuCv()">CV ROI</button>
+          </div>
+        </div>
+        <div class="vram-stage" style="min-height:160px;">
+          <img id="vlaFrameImg" alt="Live SHM Frame">
+        </div>
+        <div class="pad-grid">
+          <button class="btn sm" onclick="sendShmPad(1)">UP</button>
+          <button class="btn sm" onclick="sendShmPad(2)">DOWN</button>
+          <button class="btn sm" onclick="sendShmPad(4)">LEFT</button>
+          <button class="btn sm" onclick="sendShmPad(8)">RIGHT</button>
+          <button class="btn sm cyan" onclick="sendShmPad(16)">A / ACT</button>
+          <button class="btn sm cyan" onclick="sendShmPad(32)">B / BACK</button>
+          <button class="btn sm amber" onclick="sendShmPad(64)">START</button>
+          <button class="btn sm hazard" onclick="sendShmPad(0)">REL</button>
+        </div>
+        <pre id="vlaCvOutput" class="terminal-out mono">Press CV ROI to compute L1 motion delta, Sobel edge energy, ROIs and dominant palette.</pre>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 4: SYSTEM, EXYNOS NPU, API VAULT & UNIFIER            -->
+    <!-- ========================================================== -->
+    <section id="view-system" class="view">
+      <div class="card">
+        <div class="section-title">
+          <span>◈ EXYNOS 2100 NPU / MALI-G78 / THERMALS</span>
+          <div class="row">
+            <button class="btn sm primary" onclick="triggerBoost()">BOOST CORES 4-7</button>
+            <button class="btn sm amber" onclick="purgeCaches()">PURGE RAM</button>
+          </div>
+        </div>
+        <div class="grid-4" id="hwStatsGrid">
+          <div class="stat-box"><div class="stat-label">Offload NPU (NNAPI)</div><div class="stat-val mono" id="stNpu">--</div></div>
+          <div class="stat-box"><div class="stat-label">EDEN dlopen</div><div class="stat-val mono" id="stEden">--</div></div>
+          <div class="stat-box"><div class="stat-label">CPU / Batt Temp</div><div class="stat-val mono" id="stTemp">--</div></div>
+          <div class="stat-box"><div class="stat-label">Cortex-X1 MHz</div><div class="stat-val mono" id="stClock">--</div></div>
+        </div>
+        <pre id="hwDetailOut" class="terminal-out mono" style="max-height:180px;">Loading Exynos 2100 hardware telemetry...</pre>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>◈ PARASITIC SWARM — API KEY VAULT (FREE &amp; PAID)</span>
+          <button class="btn sm cyan" onclick="loadProviders()">RELOAD</button>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <select id="vaultProviderId" class="grow"></select>
+          <input type="password" id="vaultApiKey" placeholder="Paste API Key (stored locally, gitignored)" class="grow">
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <input type="text" id="vaultModelOverride" placeholder="Optional model ID" class="grow">
+          <button class="btn sm primary" onclick="saveProviderKey(false)">SAVE KEY</button>
+          <button class="btn sm cyan" onclick="saveProviderKey(true)">SET DEFAULT</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <div id="retiredModelsWarn" style="display:none;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+          <div id="powerStateBox" class="mono" style="font-size:11px;opacity:.8;margin-bottom:10px;"></div>
+          <table class="data-table mono" id="providersTable">
+            <thead>
+              <tr><th>ID</th><th>Model</th><th>Status</th><th>Action</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>◈ UNIFIED ECOSYSTEM (9 PROJECTS + UPLOADS)</span>
+          <button class="btn sm cyan" onclick="loadUnifier()">SCAN</button>
+        </div>
+        <pre id="unifierOut" class="terminal-out mono" style="max-height:220px;">Press SCAN to audit the 9 local projects and the uploaded files.</pre>
+      </div>
+    </section>
+
+
+    <!-- ========================================================== -->
+    <!-- VIEW: NPU REAL / ACELERADORES / TELEMETRIA DE VISION        -->
+    <!-- ========================================================== -->
+    <section id="view-npu" class="view">
+      <div class="card npu-hero">
+        <div class="section-title">
+          <span>◈ NPU REAL — NNAPI INT8 (CONV/RELU/MAXPOOL)</span>
+          <div class="row">
+            <button class="btn sm cyan" onclick="refreshNpuView()">SYNC</button>
+            <button class="btn sm violet" onclick="runNpuBench()">BENCH A/B</button>
+          </div>
+        </div>
+
+        <div class="hero-badge">
+          <div class="hero-icon" id="npuHeroIcon">◈</div>
+          <div class="grow">
+            <div class="stat-label">Backend that ran the last vision</div>
+            <div class="big mono" id="npuBackend">--</div>
+            <div class="stat-val" style="font-size:11.5px;color:var(--ink-3);margin-top:2px;" id="npuBackendNote">--</div>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="stat-box"><div class="stat-label">NNAPI device</div><div class="stat-val mono" id="npuDevice">--</div></div>
+          <div class="stat-box"><div class="stat-label">API version</div><div class="stat-val mono" id="npuVersion">--</div></div>
+          <div class="stat-box"><div class="stat-label">Vision latency</div><div class="stat-val mono" id="npuLatency">--</div></div>
+          <div class="stat-box"><div class="stat-label">Continuous vision</div><div class="stat-val mono" id="npuHz">--</div></div>
+        </div>
+
+        <div class="row">
+          <button class="btn sm primary" onclick="runNpuCvNow()">RUN VISION</button>
+          <button class="btn sm" id="btnVisionStream" onclick="toggleVisionStream()">LIVE CV: OFF</button>
+          <button class="btn sm ghost" onclick="loadAccelPolicy()">POLICY</button>
+        </div>
+        <div id="npuFallback" class="rule-why"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>◈ EDGE MAP (NPU OUTPUT)</span>
+          <span class="pill" id="npuMapInfo">--</span>
+        </div>
+        <canvas class="heat-canvas" id="npuHeat" width="256" height="128"></canvas>
+        <div class="grid-4" style="margin-top:9px;">
+          <div class="stat-box"><div class="stat-label">Top HUD</div><div class="stat-val mono" id="band0">--</div></div>
+          <div class="stat-box"><div class="stat-label">Scene</div><div class="stat-val mono" id="band1">--</div></div>
+          <div class="stat-box"><div class="stat-label">Dialogue</div><div class="stat-val mono" id="band2">--</div></div>
+          <div class="stat-box"><div class="stat-label">Delta L1</div><div class="stat-val mono" id="npuDelta">--</div></div>
+        </div>
+        <div class="meter" style="margin-top:9px;"><i id="npuEnergyBar" style="width:0%"></i></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>◈ ON-DEVICE BENCHMARK (NPU vs CPU)</span></div>
+        <div class="grid-4">
+          <div class="stat-box"><div class="stat-label">NNAPI median</div><div class="stat-val mono" id="benchNnapi">--</div></div>
+          <div class="stat-box"><div class="stat-label">CPU median</div><div class="stat-val mono" id="benchCpu">--</div></div>
+          <div class="stat-box"><div class="stat-label">Outputs match</div><div class="stat-val mono" id="benchMatch">--</div></div>
+          <div class="stat-box"><div class="stat-label">Winner</div><div class="stat-val mono" id="benchWinner">--</div></div>
+        </div>
+        <pre id="benchOut" class="terminal-out mono" style="margin-top:9px;">Press BENCH A/B: runs the SAME frame through the NNAPI path and through the CPU reference, compares latencies and verifies that the outputs match.</pre>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>◈ REAL ACCELERATOR POLICY</span>
+          <button class="btn sm cyan" onclick="loadAccelPolicy()">RELOAD</button>
+        </div>
+        <div id="accelRules"></div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn sm violet" onclick="decideLlmRoute()">DECIDE LLM ROUTE</button>
+          <span class="stat-label" style="flex:1 1 auto;">prompt / output</span>
+          <input type="number" id="routePrompt" value="207" style="width:92px;">
+          <input type="number" id="routeOutput" value="40" style="width:92px;">
+        </div>
+        <div id="routeOut" class="rule-why" style="margin-top:8px;"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- VIEW: AGENT CHAT (gateway OpenAI-compatible del daemon)   -->
+    <!-- ========================================================== -->
+    <section id="view-chat" class="view">
+      <div class="card">
+        <div class="section-title">
+          <span>&#9672; AGENT — CHAT AGAINST THE DAEMON GATEWAY</span>
+          <div class="row">
+            <select id="chatModel" aria-label="Model" style="flex:1 1 auto;"></select>
+            <button class="btn sm cyan" onclick="loadChatModels()">MODELS</button>
+            <button class="btn sm primary" id="btnChatSend" onclick="chatSend()">SEND</button>
+          </div>
+        </div>
+        <textarea id="chatPrompt" rows="4" placeholder="write to the agent..." style="width:100%;"></textarea>
+        <div class="row" style="margin-top:9px;">
+          <span class="pill mono" id="chatStatus">idle</span>
+          <span class="pill mono" id="chatProvider">--</span>
+          <span class="pill mono" id="chatLatency">--</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>&#9672; RESPONSE</span>
+          <span class="pill" id="chatMeta">--</span>
+        </div>
+        <div class="msg bot" id="chatAnswer" style="margin-top:6px;">
+          <div class="msg-meta mono"><span>(no response yet)</span></div>
+        </div>
+        <div class="rule-why" id="chatTrace"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <section id="view-antigravity" class="view">
+      <div class="card">
+        <div class="section-title">
+          <span>◈ ANTIGRAVITY — AGENTIC ENGINE ON THE PHONE (com.agy)</span>
+          <div class="row">
+            <button class="btn sm cyan" onclick="loadAntigravity()">SYNC</button>
+          </div>
+        </div>
+        <div class="grid-4">
+          <div class="stat-box"><div class="stat-label">Language server</div><div class="stat-val mono" id="agyLs">--</div></div>
+          <div class="stat-box"><div class="stat-label">Google session</div><div class="stat-val mono" id="agyAuth">--</div></div>
+          <div class="stat-box"><div class="stat-label">Model in use</div><div class="stat-val mono" id="agyModel">--</div></div>
+          <div class="stat-box"><div class="stat-label">Conversations</div><div class="stat-val mono" id="agyConvCount">--</div></div>
+        </div>
+        <div class="row" style="margin-top:9px;">
+          <span class="pill mono" id="agyCsrf">CSRF --</span>
+          <span class="pill mono" id="agyDefault">DEFAULT --</span>
+          <span class="pill violet mono" id="agyModelCount">MODELS --</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>◈ REAL MODEL CATALOG</span>
+          <span class="pill" id="agyModelsInfo">--</span>
+        </div>
+        <table class="data-table mono">
+          <thead><tr><th>REAL ID</th><th>OBFUSCATED ID</th><th>NAME</th><th>PROVIDER</th><th>QUOTA</th></tr></thead>
+          <tbody id="agyModelsBody"><tr><td colspan="5" style="color:var(--ink-3)">no data</td></tr></tbody>
+        </table>
+        <div class="rule-why" id="agyModelsNote"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>◈ AGENT CONVERSATIONS</span>
+          <div class="row">
+            <input type="text" id="agySearchBox" placeholder="search the history" style="flex:1 1 auto;">
+            <button class="btn sm" onclick="agySearch()">SEARCH</button>
+            <button class="btn sm ghost" onclick="agyConversations()">ALL</button>
+          </div>
+        </div>
+        <table class="data-table mono">
+          <thead><tr><th>CASCADE ID</th><th>TITLE</th><th>STATUS</th><th>STEPS</th></tr></thead>
+          <tbody id="agyConvBody"><tr><td colspan="4" style="color:var(--ink-3)">no data</td></tr></tbody>
+        </table>
+        <div class="rule-why" id="agyConvNote"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>◈ ENQUEUE WORK IN THE AGENT</span>
+          <span class="pill violet" id="agyEnqModel">MODEL --</span>
+        </div>
+        <textarea id="agyPrompt" rows="3" placeholder="prompt for the Antigravity agent" style="width:100%;"></textarea>
+        <div class="row" style="margin-top:9px;">
+          <button class="btn sm primary" onclick="agyEnqueue()">ENQUEUE (confirm=true)</button>
+          <span class="pill" id="agyEnqState">idle</span>
+        </div>
+        <div class="rule-why" id="agyEnqNote"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>◈ ANTIGRAVITY DAEMON TASK QUEUE</span>
+          <span class="pill" id="agyTasksInfo">--</span>
+        </div>
+        <table class="data-table mono">
+          <thead><tr><th>ID</th><th>NAME</th><th>TRIGGER</th><th>EVERY</th><th>STATUS</th></tr></thead>
+          <tbody id="agyTasksBody"><tr><td colspan="5" style="color:var(--ink-3)">no data</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FIXED BOTTOM THUMB NAVIGATION BAR (Bottom Comfort Zone, 4 Tabs) -->
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <button class="nav-btn active" data-view="view-swarm" onclick="switchView('view-swarm', this)">
+      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>SWARM</span>
+    </button>
+    <button class="nav-btn" data-view="view-npu" onclick="switchView('view-npu', this)">
+      <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
+      <span>NPU</span>
+    </button>
+    <button class="nav-btn" data-view="view-inspect" onclick="switchView('view-inspect', this)">
+      <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      <span>INSPECT</span>
+    </button>
+    <button class="nav-btn" data-view="view-vram" onclick="switchView('view-vram', this)">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+      <span>VRAM</span>
+    </button>
+    <button class="nav-btn" data-view="view-system" onclick="switchView('view-system', this)">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+      <span>SYSTEM</span>
+    </button>
+    <button class="nav-btn" data-view="view-chat" onclick="switchView('view-chat', this)">
+      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>CHAT</span>
+    </button>
+    <button class="nav-btn" data-view="view-antigravity" onclick="switchView('view-antigravity', this)">
+      <svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.2L21 10l-5.4 3.4L17 21l-5-3.6L7 21l1.4-7.6L3 10l6.6-1.8z"/></svg>
+      <span>ANTIG</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+"use strict";
+
+const STATE = {
+  attachment: null,
+  providers: [],
+  defaultModel: "local-seere",
+  targets: [],
+  activeTarget: { type: "platform", platform: "segacd", file: "", label: "Sega CD (M68K)" }
+};
+
+function showToast(msg, isErr) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => { el.className = "toast"; }, 3200);
+}
+
+function escHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// v13.2: el botón TEST lleva el id en un atributo `data-` y se resuelve por
+// delegación, NO con un `onclick` inline: interpolar el id dentro de una
+// cadena JS en un atributo HTML es un sink de inyección (el parser HTML
+// decodifica las entidades ANTES de que el JS se evalúe).
+document.addEventListener("click", function (e) {
+  const b = e.target && e.target.closest ? e.target.closest("[data-test-provider]") : null;
+  if (b) { testProviderById(b.getAttribute("data-test-provider")); }
+});
+
+// =============================================================================
+// v14 · BOOTSTRAP DE SESIÓN (decisión (b) del equipo, cierra el bug UI-16)
+//
+// La página pública `GET /` NO lleva el token de sesión incrustado: si lo
+// llevara, cualquiera que alcanzase el puerto obtendría el control del
+// daemon (RCE root).  Pero sin token, todas las llamadas de datos devuelven
+// 403 y los paneles salen con "Failed to fetch".
+//
+// Solución: el navegador pide al usuario su API key UNA vez, la canjea por un
+// token de sesión en `POST /api/session/exchange` (que exige la API key, no
+// el token) y guarda ambos en localStorage.  A partir de ahí la UI funciona
+// nativa, sin puente Python y sin que el token viaje en el HTML.
+// =============================================================================
+const MD_KEY_STORE = "megadaemon_api_key";
+const MD_TOKEN_STORE = "megadaemon_session_token";
+
+function storedApiKey() {
+  try { return window.localStorage.getItem(MD_KEY_STORE) || ""; } catch (e) { return ""; }
+}
+function setApiKey(k) {
+  try { window.localStorage.setItem(MD_KEY_STORE, k || ""); } catch (e) {}
+}
+function storedToken() {
+  try { return window.localStorage.getItem(MD_TOKEN_STORE) || ""; } catch (e) { return ""; }
+}
+function setToken(t) {
+  try { window.localStorage.setItem(MD_TOKEN_STORE, t || ""); } catch (e) {}
+}
+
+function askApiKey() {
+  const k = window.prompt(
+    "MegaDaemon — paste the instance API key\n" +
+    "(file state/megadaemon_api.key on the device)\n" +
+    "It is stored in this browser's localStorage."
+  );
+  if (k) { setApiKey(k.trim()); }
+  return k ? k.trim() : "";
+}
+
+// Canjea la API key por un token de sesión.
+async function exchangeSession(apiKey) {
+  try {
+    const res = await fetch("/api/session/exchange", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
+      body: JSON.stringify({ api_key: apiKey })
+    });
+    if (!res.ok) return false;
+    const j = await res.json();
+    if (j && j.ok && j.token) {
+      setToken(j.token);
+      window.MEGADAEMON_TOKEN = j.token;
+      window.MEGADAEMON_TOKEN_ISSUED = true;
+      return true;
+    }
+  } catch (e) { /* sin red o CORS */ }
+  return false;
+}
+
+// v13.2 (S08): el cockpit exige `X-Seere-Auth-Token` en los endpoints que
+// ejecutan o modifican estado, y `X-API-Key` para el acceso remoto.
+function authHeaders(extra) {
+  const h = Object.assign({}, extra || {});
+  const t = storedToken() || (window.MEGADAEMON_TOKEN || "");
+  if (t) h["X-Seere-Auth-Token"] = t;
+  const k = storedApiKey();
+  if (k) h["X-API-Key"] = k;
+  return h;
+}
+
+// Reintenta una vez pidiendo la API key si el daemon responde 401.
+async function mdFetch(url, opts) {
+  let res = await fetch(url, Object.assign({ cache: "no-store" }, opts || {}));
+  if (res.status === 401 && !window.__mdKeyAsked && !storedToken()) {
+    window.__mdKeyAsked = true;
+    const k = askApiKey();
+    if (k && await exchangeSession(k)) {
+      const h = Object.assign({}, (opts && opts.headers) || {});
+      Object.assign(h, authHeaders());
+      res = await fetch(url, Object.assign({ cache: "no-store" }, opts || {}, { headers: h }));
+    }
+  }
+  return res;
+}
+
+
+/* ===========================================================================
+   AGENT CHAT: la pagina habla con el AGENTE por el gateway del daemon.
+   El cuerpo sale por `POST /v1/chat/completions` (compatible con OpenAI) =>
+   la puerta de aceptacion se puede comprobar en el LOG DEL DAEMON, no en el
+   navegador. Cuando el proveedor rechaza, la UI explica el motivo con la
+   `provider_trace` (que el gateway mete en `megadaemon.provider_trace`).
+   =========================================================================== */
+async function loadChatModels() {
+  try {
+    var d = await apiGet("/api/v2/llm");
+    var sel = document.getElementById("chatModel");
+    if (!sel || !d) return;
+    var ps = d.providers || [];
+    var html = "";
+    if (d.default_model) {
+      html += '<option value="' + d.default_model + '">' + d.default_model + ' (default)</option>';
+    }
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      var mid = p.model || p.id;
+      if (!mid) continue;
+      var label = (p.name || p.id || mid) + (p.free ? " [free]" : "") + (p.ready === false ? " (no credential)" : "");
+      html += '<option value="' + mid + '">' + label + '</option>';
+    }
+    sel.innerHTML = html || '<option value="megadaemon">megadaemon</option>';
+  } catch (e) {
+    var sel2 = document.getElementById("chatModel");
+    if (sel2 && !sel2.innerHTML) sel2.innerHTML = '<option value="megadaemon">megadaemon</option>';
+  }
+}
+
+async function chatSend() {
+  var box = document.getElementById("chatPrompt");
+  var sel = document.getElementById("chatModel");
+  var prompt = (box && box.value) || "";
+  if (!prompt.trim()) { agyText("chatStatus", "missing the prompt"); return; }
+  var model = (sel && sel.value) || "megadaemon";
+  agyText("chatStatus", "sending...");
+  agyText("chatTrace", "");
+  try {
+    var res = await mdFetch("/v1/chat/completions", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        model: model,
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 1024
+      })
+    });
+    var raw = await res.text();
+    var d;
+    try { d = JSON.parse(raw); } catch (e) { d = { error: raw }; }
+    if (!res.ok) {
+      agyText("chatStatus", "HTTP " + res.status);
+      agyText("chatTrace", raw.slice(0, 400));
+      return;
+    }
+    var answer = "";
+    try { answer = d.choices[0].message.content || ""; } catch (e) { answer = ""; }
+    var md = d.megadaemon || {};
+    var trace = md.provider_trace || [];
+    var ans = document.getElementById("chatAnswer");
+    if (ans) {
+      ans.innerHTML = '<div class="msg-meta mono"><span>' + (md.provider_name || model) + '</span></div><div>' +
+        String(answer).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") + '</div>';
+    }
+    agyText("chatStatus", "ok");
+    agyText("chatProvider", md.provider_name || md.provider_id || "--");
+    agyText("chatLatency", md.latency_ms !== undefined ? (md.latency_ms + " ms") : "--");
+    agyText("chatMeta", (md.tokens_used !== undefined ? md.tokens_used + " tok" : "--") +
+      (md.substituted ? " (substituted: asked for " + (md.requested_model || model) + ")" : ""));
+    // P2-2: el motivo de un rechazo viaja en la traza (cadenas legibles).
+    var t = "";
+    for (var i = 0; i < trace.length; i++) { t += "\u2022 " + trace[i] + "\n"; }
+    if (!answer && !t) { t = "(empty response and no trace)"; }
+    agyText("chatTrace", t);
+  } catch (e) {
+    agyText("chatStatus", "error");
+    agyText("chatTrace", String(e));
+  }
+}
+
+/* ===========================================================================
+   ANTIGRAVITY: el motor agéntico del móvil, servido por la API de MegaDaemon.
+   Las rutas las sirve el daemon (rust-core/src/webui.rs) y hablan con el
+   language server local de Antigravity (127.0.0.1:45157, HTTPS autofirmado)
+   usando el token CSRF que publica el SPA del propio IDE.
+   =========================================================================== */
+function agyText(el, v) { var n = document.getElementById(el); if (n) n.textContent = (v === undefined || v === null || v === "") ? "--" : String(v); }
+
+async function loadAntigravity() {
+  try {
+    var d = await apiGet("/api/v2/antigravity");
+    if (!d || d.ok === false) { agyText("agyLs", "ERROR"); agyText("agyModelsInfo", d && d.error ? d.error : "error"); return; }
+    var st = d.status || {};
+    agyText("agyLs", st.language_server ? "alive" : "--");
+    agyText("agyAuth", st.auth && st.auth.authResult && st.auth.authResult.hasValidAuth ? "valid" : "no");
+    agyText("agyModel", st.model || "--");
+    agyText("agyConvCount", st.conversations !== undefined ? st.conversations : "--");
+    agyText("agyCsrf", "CSRF " + (st.csrf_sha16 || "--"));
+    agyText("agyDefault", "DEFAULT " + (d.default_model || "--"));
+    agyText("agyModelCount", "MODELS " + (d.model_count || 0));
+    agyText("agyEnqModel", "MODEL " + (st.model || "--"));
+    agyRenderModels(d.models || []);
+    agyRenderTasks(d.tasks || []);
+    if (!(window.__agyConvLoaded)) { await agyConversations(); }
+  } catch (e) {
+    agyText("agyLs", "NO SIGNAL");
+    agyText("agyModelsInfo", String(e));
+  }
+}
+
+function agyRenderModels(models) {
+  var tb = document.getElementById("agyModelsBody");
+  if (!tb) return;
+  if (!models.length) { tb.innerHTML = '<tr><td colspan="5" style="color:var(--ink-3)">empty catalog</td></tr>'; return; }
+  var html = "";
+  for (var i = 0; i < models.length; i++) {
+    var m = models[i];
+    var q = (m.quota_remaining_fraction === null || m.quota_remaining_fraction === undefined) ? "--" : (Math.round(m.quota_remaining_fraction * 100) + "%");
+    var name = (m.display_name || "") + (m.recommended ? " ★" : "");
+    html += "<tr><td>" + (m.id || "?") + "</td><td>" + (m.placeholder || "-") + "</td><td>" + name + "</td><td>" + (m.provider || "-") + "</td><td>" + q + "</td></tr>";
+  }
+  tb.innerHTML = html;
+  agyText("agyModelsInfo", models.length + " models");
+}
+
+function agyRenderTasks(tasks) {
+  var tb = document.getElementById("agyTasksBody");
+  if (!tb) return;
+  if (!tasks.length) { tb.innerHTML = '<tr><td colspan="5" style="color:var(--ink-3)">no tasks</td></tr>'; agyText("agyTasksInfo", "0"); return; }
+  var html = "";
+  for (var i = 0; i < tasks.length; i++) {
+    var t = tasks[i];
+    html += "<tr><td>" + (t.id || "?") + "</td><td>" + (t.name || "") + "</td><td>" + (t.trigger || "-") + "</td><td>" + (t.interval_sec || "-") + "s</td><td>" + (t.enabled ? "enabled" : "stopped") + "</td></tr>";
+  }
+  tb.innerHTML = html;
+  agyText("agyTasksInfo", tasks.length + " tasks");
+}
+
+async function agyConversations() {
+  try {
+    var d = await apiGet("/api/v2/antigravity/conversations");
+    if (!d || d.ok === false) { agyText("agyConvNote", (d && d.error) || "error"); return; }
+    window.__agyConvLoaded = true;
+    var arr = d.conversations || [];
+    var tb = document.getElementById("agyConvBody");
+    var html = "";
+    for (var i = 0; i < arr.length; i++) {
+      var c = arr[i];
+      html += "<tr><td>" + (c.cascade_id || "?") + "</td><td>" + (c.title || "") + "</td><td>" + (c.status || "") + "</td><td>" + (c.step_count || 0) + "</td></tr>";
+    }
+    tb.innerHTML = html || '<tr><td colspan="4" style="color:var(--ink-3)">no conversations</td></tr>';
+    agyText("agyConvNote", arr.length + " conversations");
+    agyText("agyConvCount", arr.length);
+  } catch (e) { agyText("agyConvNote", String(e)); }
+}
+
+async function agySearch() {
+  var q = (document.getElementById("agySearchBox") || {}).value || "";
+  if (!q.trim()) { agyText("agyConvNote", "missing the search text"); return; }
+  try {
+    var d = await apiGet("/api/v2/antigravity/search?q=" + encodeURIComponent(q) + "&limit=20");
+    if (!d || d.ok === false) { agyText("agyConvNote", (d && d.error) || "error"); return; }
+    var arr = d.results || [];
+    var tb = document.getElementById("agyConvBody");
+    var html = "";
+    for (var i = 0; i < arr.length; i++) {
+      var c = arr[i];
+      html += "<tr><td>" + (c.cascadeId || c.cascade_id || "?") + "</td><td>" + (c.title || "") + "</td><td>" + (c.workspaceName || "") + "</td><td></td></tr>";
+    }
+    tb.innerHTML = html || '<tr><td colspan="4" style="color:var(--ink-3)">no results</td></tr>';
+    agyText("agyConvNote", arr.length + " results for «" + q + "»");
+  } catch (e) { agyText("agyConvNote", String(e)); }
+}
+
+async function agyEnqueue() {
+  var p = (document.getElementById("agyPrompt") || {}).value || "";
+  if (!p.trim()) { agyText("agyEnqState", "missing the prompt"); return; }
+  agyText("agyEnqState", "enqueueing...");
+  try {
+    var d = await apiPost("/api/v2/antigravity/enqueue", { prompt: p, confirm: true });
+    if (!d || d.ok === false) { agyText("agyEnqState", "error"); agyText("agyEnqNote", (d && d.error) || "error"); return; }
+    agyText("agyEnqState", "enqueued");
+    agyText("agyEnqNote", "cascade_id=" + (d.cascade_id || "?"));
+    await agyConversations();
+  } catch (e) { agyText("agyEnqState", "error"); agyText("agyEnqNote", String(e)); }
+}
+
+
+async function agyRepararProyectos() {
+  if (!confirm("Repair the Antigravity project list: conversations with an empty project_id are deleted (with a backup beforehand). Continue?")) return;
+  agyText("agyRepararState", "repairing...");
+  try {
+    var d = await apiPost("/api/v2/antigravity/reparar-proyectos", { confirm: true });
+    if (!d || d.ok === false) { agyText("agyRepararState", "error"); agyText("agyRepararNote", (d && d.error) || "error"); return; }
+    agyText("agyRepararState", "repaired");
+    agyText("agyRepararNote", (d.borradas || 0) + " orphans deleted · backup: " + (d.backup || "?"));
+  } catch (e) { agyText("agyRepararState", "error"); agyText("agyRepararNote", String(e)); }
+}
+
+
+async function apiGet(url) {
+  const res = await mdFetch(url, { headers: authHeaders() });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return await res.json();
+}
+
+async function apiPost(url, payload) {
+  const res = await mdFetch(url, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(payload || {})
+  });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return await res.json();
+}
+
+// Al cargar: si ya hay API key guardada, se pide el token en segundo plano.
+(async function mdBootstrapSession() {
+  const k = storedApiKey();
+  if (k) { await exchangeSession(k); }
+})();
+
+function switchView(viewId, btnEl) {
+  document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
+  document.querySelectorAll(".nav-btn").forEach(function (b) { b.classList.remove("active"); });
+  const v = document.getElementById(viewId);
+  if (v) v.classList.add("active");
+  if (btnEl) btnEl.classList.add("active");
+  if (viewId === "view-npu") { refreshNpuView(); loadAccelPolicy(); }
+  if (viewId === "view-system") { refreshHardware(); }
+  if (viewId === "view-chat") { loadChatModels(); }
+  if (viewId === "view-antigravity") { loadAntigravity(); }
+  try { history.replaceState(null, "", "#" + viewId); } catch (e) {}
+}
+
+function switchInspectSub(subId, btnEl) {
+  document.querySelectorAll("#view-inspect .subpanel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll("#inspectSubtabs .subtab").forEach(b => b.classList.remove("active"));
+  const target = document.getElementById(subId);
+  if (target) target.classList.add("active");
+  if (btnEl) btnEl.classList.add("active");
+}
+
+function buildTargetQueryParams() {
+  const t = STATE.activeTarget;
+  if (t && t.file) {
+    return "platform=" + encodeURIComponent(t.platform || "segacd") + "&file=" + encodeURIComponent(t.file);
+  }
+  return "platform=" + encodeURIComponent((t && t.platform) || "segacd");
+}
+
+/* ==================== PROVIDERS & SWARM ==================== */
+async function loadProviders() {
+  try {
+    const data = await apiGet("/api/providers");
+    STATE.providers = data.providers || [];
+    STATE.defaultModel = data.default_model || "local-seere";
+
+    const sel = document.getElementById("modelSelect");
+    const vsel = document.getElementById("vaultProviderId");
+    const prev = sel.value || STATE.defaultModel;
+    sel.innerHTML = "";
+    vsel.innerHTML = "";
+
+    const tbody = document.querySelector("#providersTable tbody");
+    tbody.innerHTML = "";
+
+    STATE.providers.forEach(p => {
+      const tag = p.ready ? "[READY]" : "[KEY REQ]";
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = tag + " " + p.name;
+      sel.appendChild(opt);
+
+      const vopt = document.createElement("option");
+      vopt.value = p.id;
+      vopt.textContent = p.id + " (" + p.vendor + ")";
+      vsel.appendChild(vopt);
+
+      const tr = document.createElement("tr");
+      const statusBadge = p.ready
+        ? '<span class="pill mint">READY</span>'
+        : '<span class="pill amber">ADD KEY</span>';
+      // v13.2: sólo esquemas http/https (nada de javascript: ni data:).
+      const safeUrl = /^https?:\/\//i.test(String(p.free_signup_url || "")) ? p.free_signup_url : "";
+      const linkHtml = safeUrl
+        ? '<a href="' + escHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);text-decoration:none;margin-right:8px;">GET KEY</a>'
+        : "";
+      tr.innerHTML =
+        "<td>" + escHtml(p.id) + "</td>" +
+        "<td>" + escHtml(p.model) + "</td>" +
+        "<td>" + statusBadge + "</td>" +
+        '<td>' + linkHtml + '<button class="btn sm cyan" style="min-height:32px;padding:0 8px;" data-test-provider="' + escHtml(p.id) + '">TEST</button></td>';
+      tbody.appendChild(tr);
+    });
+
+    if ([...sel.options].some(o => o.value === prev)) {
+      sel.value = prev;
+    } else {
+      sel.value = STATE.defaultModel;
+    }
+    // Modelos RETIRADOS: se avisa en la UI en vez de fallar en silencio
+    // (MiniMax M2.5/M2.7 se retiraron el 2026-11-18; GitHub Models el
+    //  2026-07-30).
+    if (data.retired && data.retired.length) {
+      const warn = document.getElementById("retiredModelsWarn");
+      if (warn) {
+        // Agrupar por modelo: dos ids pueden apuntar al mismo modelo retirado
+        // y mostrarlo dos veces era ruido (M2.7-fast y M2.7-highspeed).
+        const byModel = {};
+        data.retired.forEach(function (r) {
+          const k = r.model || r.id;
+          if (!byModel[k]) byModel[k] = { model: k, note: r.note || "", ids: [] };
+          byModel[k].ids.push(r.id);
+        });
+        warn.innerHTML = Object.keys(byModel).map(function (k) {
+          const e = byModel[k];
+          return '<div class="pill amber" title="' + escHtml(e.note) + " | ids: " + escHtml(e.ids.join(", ")) + '">' +
+            escHtml(e.model) + " — RETIRED</div>";
+        }).join(" ");
+        warn.style.display = "flex";
+      }
+    }
+    const hdrModel = document.getElementById("hdrModel");
+    if (hdrModel) hdrModel.textContent = sel.value.toUpperCase();
+    sel.onchange = () => {
+      if (hdrModel) hdrModel.textContent = sel.value.toUpperCase();
+    };
+  } catch (e) {
+    showToast("Error loading providers: " + e.message, true);
+  }
+}
+
+async function saveProviderKey(setDefault) {
+  const id = document.getElementById("vaultProviderId").value;
+  const api_key = document.getElementById("vaultApiKey").value.trim();
+  const model = document.getElementById("vaultModelOverride").value.trim();
+  try {
+    const payload = { id, set_default: !!setDefault };
+    if (api_key) payload.api_key = api_key;
+    if (model) payload.model = model;
+    const res = await apiPost("/api/providers", payload);
+    if (res.status === "OK") {
+      document.getElementById("vaultApiKey").value = "";
+      await loadProviders();
+      showToast("Provider " + id + " updated" + (setDefault ? " as default" : ""));
+    } else {
+      showToast("Error: " + (res.message || "failed"), true);
+    }
+  } catch (e) {
+    showToast("Error saving key: " + e.message, true);
+  }
+}
+
+async function testProviderById(id) {
+  showToast("Testing connection with " + id + "...");
+  try {
+    const r = await apiPost("/api/providers/test", { id });
+    if (r.status === "OK") {
+      showToast(id + " OK (" + r.latency_ms + " ms): " + String(r.reply || "").slice(0, 40));
+    } else {
+      showToast(id + " -> fallback to " + r.resolved_model, true);
+    }
+  } catch (e) {
+    showToast("Error testing " + id + ": " + e.message, true);
+  }
+}
+
+function testSelectedProvider() {
+  const id = document.getElementById("modelSelect").value || STATE.defaultModel;
+  testProviderById(id);
+}
+
+/* ==================== UNRESTRICTED FILE UPLOAD ==================== */
+async function handleAnyFileUpload(ev) {
+  const file = ev.target && ev.target.files && ev.target.files[0];
+  if (!file) return;
+  showToast("Uploading " + file.name + " (" + (file.size / 1024).toFixed(1) + " KB)...");
+  try {
+    const b64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("FileReader failed"));
+      reader.readAsDataURL(file);
+    });
+    const res = await apiPost("/api/chat_upload", {
+      filename: file.name,
+      data_b64: b64
+    });
+    if (res.status === "OK") {
+      STATE.attachment = res;
+      const bar = document.getElementById("attachmentBar");
+      const sum = document.getElementById("attachmentSummary");
+      sum.textContent = res.filename + " | " + res.size_formatted + " | " + res.format_family + " | H=" + res.entropy;
+      bar.classList.add("visible");
+      await refreshTargets(res.path);
+      showToast("File loaded without restrictions: " + res.filename);
+    } else {
+      showToast("Upload error", true);
+    }
+  } catch (e) {
+    showToast("Failed to upload file: " + e.message, true);
+  } finally {
+    ev.target.value = "";
+  }
+}
+
+function clearAttachment() {
+  STATE.attachment = null;
+  document.getElementById("attachmentBar").classList.remove("visible");
+}
+
+function jumpAttachmentToInspector() {
+  if (!STATE.attachment) return;
+  STATE.activeTarget = {
+    type: "upload",
+    platform: "custom",
+    file: STATE.attachment.path,
+    label: "[UPLOAD] " + STATE.attachment.filename
+  };
+  document.getElementById("activeFilePath").textContent = STATE.attachment.path;
+  const navBtn = document.querySelector('.nav-btn[data-view="view-inspect"]');
+  switchView("view-inspect", navBtn);
+  runDieBinwalk();
+}
+
+/* ==================== SWARM CHAT ==================== */
+function appendMessage(role, content, meta, reasoning) {
+  const box = document.getElementById("chatMessages");
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  let html = "";
+  if (meta) {
+    html += '<div class="msg-meta mono">' + meta + "</div>";
+  }
+  if (reasoning) {
+    html += '<details class="think-details mono"><summary>INTERNAL REASONING (' + reasoning.length + ' chars)</summary><div style="margin-top:6px;white-space:pre-wrap;">' + escHtml(reasoning) + "</div></details>";
+  }
+  html += "<div>" + escHtml(content) + "</div>";
+  div.innerHTML = html;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+function sendQuickPrompt(text) {
+  document.getElementById("chatInput").value = text;
+  sendChat();
+}
+
+async function sendChat() {
+  const inp = document.getElementById("chatInput");
+  const btn = document.getElementById("btnSendChat");
+  const text = inp.value.trim();
+  if (!text) return;
+  const model = document.getElementById("modelSelect").value || STATE.defaultModel;
+
+  const userMeta = STATE.attachment
+    ? "USER &bull; ATTACHMENT: " + escHtml(STATE.attachment.filename)
+    : "USER &bull; TARGET: " + escHtml(model);
+  appendMessage("user", text, userMeta, "");
+  inp.value = "";
+  btn.disabled = true;
+  btn.textContent = "...";
+
+  const placeholder = appendMessage("bot", "Running Rust Swarm engine (" + model + ")...", "◈ PROCESSING", "");
+
+  try {
+    const payload = { message: text, model: model };
+    if (STATE.attachment) payload.attachment = STATE.attachment;
+    const r = await apiPost("/api/chat", payload);
+    placeholder.remove();
+    const toolsTag = (r.tools_used && r.tools_used.length)
+      ? ' <span class="pill amber">' + escHtml(r.tools_used.join(" + ")) + "</span>"
+      : "";
+    const fbTag = r.fallback_used ? ' <span class="pill hazard">FALLBACK</span>' : "";
+    const meta =
+      "◈ " + escHtml(r.model_name || r.model_id || model) +
+      ' <span class="pill mint">' + escHtml(r.latency_ms || 0) + " ms</span>" +
+      toolsTag + fbTag;
+    appendMessage("bot", r.reply || "(no response)", meta, r.reasoning || "");
+  } catch (e) {
+    placeholder.remove();
+    appendMessage("bot", "Network/backend error: " + e.message, "◈ RECOVERABLE ERROR", "");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "SEND";
+  }
+}
+
+/* ==================== TARGETS (ROMS + UPLOADS) ==================== */
+async function refreshTargets(selectPath) {
+  const sel = document.getElementById("targetSelector");
+  if (!sel) return;
+  const entries = [];
+  try {
+    const up = await apiGet("/api/uploads");
+    (up.uploads || []).forEach(u => {
+      entries.push({
+        type: "upload",
+        platform: "custom",
+        file: u.path,
+        label: "[UPLOAD] " + u.filename + " (" + u.size_formatted + ")"
+      });
+    });
+  } catch (_) {}
+
+  try {
+    const roms = await apiGet("/api/locate_roms");
+    (roms.discovered_roms || []).forEach(r => {
+      entries.push({
+        type: "rom",
+        platform: r.platform_key || "segacd",
+        file: r.path || "",
+        label: "[" + String(r.platform_key || "ROM").toUpperCase() + "] " + (r.platform_name || r.path)
+      });
+    });
+  } catch (_) {}
+
+  if (!entries.length) {
+    entries.push({ type: "platform", platform: "segacd", file: "", label: "[SEGACD] Default Target" });
+  }
+
+  STATE.targets = entries;
+  sel.innerHTML = "";
+  entries.forEach((e, idx) => {
+    const opt = document.createElement("option");
+    opt.value = String(idx);
+    opt.textContent = e.label;
+    sel.appendChild(opt);
+  });
+
+  if (selectPath) {
+    const foundIdx = entries.findIndex(e => e.file === selectPath);
+    if (foundIdx >= 0) sel.value = String(foundIdx);
+  }
+  onTargetChanged();
+}
+
+function onTargetChanged() {
+  const sel = document.getElementById("targetSelector");
+  const idx = parseInt(sel.value, 10) || 0;
+  STATE.activeTarget = STATE.targets[idx] || STATE.activeTarget;
+  document.getElementById("activeFilePath").textContent =
+    STATE.activeTarget.file || ("platform://" + STATE.activeTarget.platform);
+}
+
+/* ==================== INSPECTOR ENGINES ==================== */
+async function runDieBinwalk() {
+  const out = document.getElementById("dieDetails");
+  out.textContent = "Scanning with mmap zero-copy (DiE + Binwalk + Comtype + Bulk Extractor)...";
+  try {
+    const r = await apiGet("/api/die_binwalk?" + buildTargetQueryParams());
+    document.getElementById("dieFormat").textContent = (r.format_family || "--") + " [" + (r.target_os || "--") + "]";
+    document.getElementById("dieArch").textContent = (r.architecture || "--") + " " + (r.bitness || "") + "b";
+    document.getElementById("diePacker").textContent = r.packer_or_compiler || "--";
+    document.getElementById("dieEntropy").textContent = (r.global_entropy || 0) + " b/B | " + (r.file_size || 0) + " B";
+
+    const lines = [];
+    if (r.security_mitigations && r.security_mitigations.length) {
+      lines.push("MITIGATIONS: " + r.security_mitigations.join(", "));
+    }
+    if (r.sections && r.sections.length) {
+      lines.push("\n--- SECTIONS (" + r.sections.length + ") ---");
+      r.sections.forEach(s => {
+        lines.push(s.name.padEnd(16) + " VA=" + s.virtual_addr + " RAW=" + s.raw_offset + " SZ=" + s.size + " H=" + s.entropy + " [" + s.flags + "]");
+      });
+    }
+    if (r.embedded_signatures && r.embedded_signatures.length) {
+      lines.push("\n--- BINWALK EMBEDDED SIGNATURES (" + r.embedded_signatures.length + ") ---");
+      r.embedded_signatures.forEach(s => {
+        lines.push(s.offset_hex + "  [" + s.category + "] " + s.signature + " — " + s.detail);
+      });
+    }
+    if (r.comtype_candidates && r.comtype_candidates.length) {
+      lines.push("\n--- COMTYPE COMPRESSION HITS (" + r.comtype_candidates.length + ") ---");
+      r.comtype_candidates.forEach(c => {
+        lines.push(c.offset_hex + "  " + c.algorithm + " (conf=" + c.confidence + ", magic=" + c.magic_hex + ")");
+      });
+    }
+    if (r.bulk_artifacts && r.bulk_artifacts.length) {
+      lines.push("\n--- BULK EXTRACTOR ARTIFACTS (" + r.bulk_artifacts.length + ") ---");
+      r.bulk_artifacts.slice(0, 24).forEach(a => {
+        lines.push(a.offset_hex + "  [" + a.kind + "] " + a.value);
+      });
+    }
+    out.textContent = lines.length ? lines.join("\n") : JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = "Error DiE/Binwalk: " + e.message;
+  }
+}
+
+async function runCarveExtract() {
+  const out = document.getElementById("dieDetails");
+  out.textContent = "Unpacking / binary carving with 7zz + Scalpel Rust...";
+  try {
+    const r = await apiPost("/api/carve_extract", {
+      platform: STATE.activeTarget.platform,
+      file: STATE.activeTarget.file
+    });
+    out.textContent = JSON.stringify(r, null, 2);
+    showToast("Carve/Extract: " + (r.status || "OK"));
+  } catch (e) {
+    out.textContent = "Error Carve: " + e.message;
+  }
+}
+
+async function runHexInspect() {
+  const off = document.getElementById("hexOffset").value || "0x0";
+  const out = document.getElementById("hexOutput");
+  out.textContent = "Reading hex dump...";
+  try {
+    const r = await apiGet("/api/hex_inspect?" + buildTargetQueryParams() + "&offset=" + encodeURIComponent(off) + "&size=256");
+    if (r.lines && r.lines.length) {
+      out.textContent = r.lines.map(l => l.address + "  " + l.hex + "  |" + l.ascii + "|").join("\n");
+    } else {
+      out.textContent = JSON.stringify(r, null, 2);
+    }
+  } catch (e) {
+    out.textContent = "Error Hex: " + e.message;
+  }
+}
+
+async function runDisasm() {
+  const off = document.getElementById("hexOffset").value || "0x0";
+  const out = document.getElementById("hexOutput");
+  out.textContent = "Disassembling instructions...";
+  try {
+    const r = await apiGet("/api/disassemble?" + buildTargetQueryParams() + "&offset=" + encodeURIComponent(off) + "&count=24");
+    if (r.instructions && r.instructions.length) {
+      out.textContent = "[" + r.arch + " | " + r.platform + "]\n" +
+        r.instructions.map(i => i.address + "  " + i.bytes.padEnd(14) + " " + i.mnemonic + " " + i.operands).join("\n");
+    } else {
+      out.textContent = JSON.stringify(r, null, 2);
+    }
+  } catch (e) {
+    out.textContent = "Error Disasm: " + e.message;
+  }
+}
+
+async function runEntropy() {
+  const out = document.getElementById("hexOutput");
+  try {
+    const r = await apiGet("/api/entropy_scan?" + buildTargetQueryParams() + "&block_size=1024");
+    out.textContent = JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = "Error Entropy: " + e.message;
+  }
+}
+
+async function runXorDeobf() {
+  const out = document.getElementById("hexOutput");
+  try {
+    const r = await apiPost("/api/deobfuscate", {
+      platform: STATE.activeTarget.platform,
+      file: STATE.activeTarget.file
+    });
+    out.textContent = JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = "Error Deobf: " + e.message;
+  }
+}
+
+async function runAobScan() {
+  const pat = document.getElementById("aobPattern").value.trim();
+  const out = document.getElementById("hexOutput");
+  if (!pat) return showToast("Enter an AOB or ASCII pattern", true);
+  try {
+    const r = await apiPost("/api/pattern_scan", {
+      platform: STATE.activeTarget.platform,
+      file: STATE.activeTarget.file,
+      pattern: pat
+    });
+    out.textContent = JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = "Error AOB: " + e.message;
+  }
+}
+
+async function runRizin() {
+  const mode = document.getElementById("rizinMode").value;
+  const out = document.getElementById("rizinOutput");
+  out.textContent = "Running rizin 0.9.1 (" + mode + ")...";
+  try {
+    const r = await apiGet("/api/rizin?" + buildTargetQueryParams() + "&mode=" + encodeURIComponent(mode));
+    out.textContent = typeof r.data === "string" ? r.data : JSON.stringify(r.data, null, 2);
+  } catch (e) {
+    out.textContent = "Error Rizin: " + e.message;
+  }
+}
+
+async function runCfgLift() {
+  const out = document.getElementById("rizinOutput");
+  try {
+    const r = await apiGet("/api/cfg_lift?" + buildTargetQueryParams() + "&offset=0&count=28");
+    out.textContent = (r.mermaid_graph || "") + "\n\n" + JSON.stringify({
+      blocks: r.basic_blocks_count,
+      edges: r.edges_count,
+      cyclomatic_complexity: r.cyclomatic_complexity
+    }, null, 2);
+  } catch (e) {
+    out.textContent = "Error CFG: " + e.message;
+  }
+}
+
+async function runCirxAnalyze() {
+  const mas = document.getElementById("cirxMas").value || "0.75";
+  const m = document.getElementById("cirxM").value || "10";
+  const p = document.getElementById("cirxP").value || "0.05";
+  const out = document.getElementById("cirxOutput");
+  try {
+    const r = await apiGet("/api/cirx_analyze?mas=" + encodeURIComponent(mas) + "&m=" + encodeURIComponent(m) + "&p=" + encodeURIComponent(p));
+    const lines = [
+      "SPEC: " + r.spec_version,
+      "TRACK: " + r.track + " (MAS=" + r.mas_score + ") -> " + r.claim_power,
+      "RISK SCORE (§6.1): S=" + r.risk_s + " | R=" + r.risk_r + "/100",
+      "CLOSURE LEMMA (§15.2): " + r.closure_lemma_status,
+      "SSA VERIFIED: " + r.ssa_verified + " | Blocks=" + r.ssa_blocks + " | Phis=" + r.phi_nodes,
+      "FLAG POLARITY (x86 CF == !AArch64 C, 65536 cases): " + r.flag_polarity_verified,
+      "CONFORMAL QUANTILE k (n=100, alpha=0.05): " + r.conformal_quantile_k,
+      "\n--- CIRX STAGE-2 SSA LISTING ---",
+      (r.ssa_listing || []).join("\n"),
+      "\n--- SMT-LIB 2 OVERLAP QUERY (QF_BV) ---",
+      r.smt_overlap_query || "",
+      "--- OPEN OBLIGATIONS (O-1..O-8) ---",
+      (r.open_obligations || []).map(o => o.id + " [" + o.priority + "][" + o.status + "] " + o.desc).join("\n")
+    ];
+    out.textContent = lines.join("\n");
+  } catch (e) {
+    out.textContent = "Error CIRX: " + e.message;
+  }
+}
+
+async function runReaCorpus() {
+  const out = document.getElementById("cirxOutput");
+  try {
+    const plat = STATE.activeTarget.platform === "custom" ? "segacd" : STATE.activeTarget.platform;
+    const r = await apiGet("/api/rea_analyze?platform=" + encodeURIComponent(plat) + "&max=5");
+    out.textContent = JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = "Error REA: " + e.message;
+  }
+}
+
+async function runKaitaiParse() {
+  const tmpl = document.getElementById("kaitaiTemplate").value;
+  const off = document.getElementById("kaitaiOffset").value || "0x0";
+  const custom = document.getElementById("kaitaiCustom").value.trim();
+  const out = document.getElementById("kaitaiOutput");
+  try {
+    const r = await apiPost("/api/kaitai_parse", {
+      platform: STATE.activeTarget.platform,
+      file: STATE.activeTarget.file,
+      template: tmpl,
+      offset: off,
+      custom_schema: custom
+    });
+    if (r.fields && r.fields.length) {
+      out.textContent =
+        "TEMPLATE: " + r.template + " @ " + r.base_offset_hex + " (" + r.total_bytes_parsed + " B)\n\n" +
+        r.fields.map(f => f.offset_hex + "  " + f.name.padEnd(20) + " " + f.field_type.padEnd(10) + " = " + f.value_display).join("\n");
+    } else {
+      out.textContent = JSON.stringify(r, null, 2);
+    }
+  } catch (e) {
+    out.textContent = "Error Kaitai: " + e.message;
+  }
+}
+
+async function runMbaSimplify() {
+  const expr = document.getElementById("mbaExpr").value;
+  const out = document.getElementById("mbaOutput");
+  try {
+    const r = await apiPost("/api/mba_simplify", { expression: expr });
+    out.textContent =
+      "ORIGINAL:   " + r.original + "\n" +
+      "SIMPLIFIED: " + r.simplified + "\n" +
+      "VERIFIED:   " + r.equivalence_verified + " (" + r.rules_applied + " rules)\n\n" +
+      (r.steps || []).join("\n");
+  } catch (e) {
+    out.textContent = "Error MBA: " + e.message;
+  }
+}
+
+async function runFridaGen() {
+  const out = document.getElementById("fridaOutput");
+  try {
+    const r = await apiPost("/api/frida_generate", {
+      mode: document.getElementById("fridaMode").value,
+      module: document.getElementById("fridaModule").value,
+      symbol: document.getElementById("fridaSymbol").value,
+      process: document.getElementById("fridaProcess").value
+    });
+    out.textContent = "// Launch: " + r.launch_cmd + "\n\n" + r.script_js;
+  } catch (e) {
+    out.textContent = "Error Frida: " + e.message;
+  }
+}
+
+async function loadLiveProcs() {
+  const out = document.getElementById("fridaOutput");
+  out.textContent = "Querying root processes...";
+  try {
+    const r = await apiGet("/api/live_procs");
+    out.textContent = r.processes || JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = "Error procs: " + e.message;
+  }
+}
+
+async function loadPidMaps() {
+  const pid = document.getElementById("mapsPid").value;
+  if (!pid) return showToast("Enter a numeric PID", true);
+  const out = document.getElementById("fridaOutput");
+  try {
+    const r = await apiGet("/api/live_procs?pid=" + encodeURIComponent(pid));
+    out.textContent = r.maps || JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = "Error maps: " + e.message;
+  }
+}
+
+function copyTextById(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(el.textContent).then(() => showToast("Copied to clipboard"));
+  } else {
+    showToast("Clipboard API not available", true);
+  }
+}
+
+/* ==================== TILE MOLESTER VRAM & VLA CV ==================== */
+function parseHexOrDec(val) {
+  const s = String(val || "0").trim();
+  if (s.startsWith("0x") || s.startsWith("0X")) return parseInt(s.slice(2), 16) || 0;
+  return parseInt(s, 10) || 0;
+}
+
+function stepVramOffset(delta) {
+  const inp = document.getElementById("vramOffset");
+  const next = Math.max(0, parseHexOrDec(inp.value) + delta);
+  inp.value = "0x" + next.toString(16).toUpperCase();
+  renderVramTiles();
+}
+
+function renderVramTiles() {
+  const img = document.getElementById("vramImg");
+  if (!img) return;
+  const off = document.getElementById("vramOffset").value || "0x0";
+  const codec = document.getElementById("vramCodec").value || "4bpp_linear";
+  const pal = document.getElementById("vramPalette").value || "cga_cyber";
+  img.src = "/api/tile_render?" + buildTargetQueryParams() +
+    "&offset=" + encodeURIComponent(off) +
+    "&codec=" + encodeURIComponent(codec) +
+    "&palette=" + encodeURIComponent(pal) +
+    "&tx=16&ty=16&scale=2&t=" + Date.now();
+}
+
+function syncVramToHex() {
+  const off = document.getElementById("vramOffset").value || "0x0";
+  document.getElementById("hexOffset").value = off;
+  const navBtn = document.querySelector('.nav-btn[data-view="view-inspect"]');
+  switchView("view-inspect", navBtn);
+  const subBtn = document.querySelector('#inspectSubtabs .subtab[data-sub="sub-hex"]');
+  switchInspectSub("sub-hex", subBtn);
+  runHexInspect();
+}
+
+function refreshVlaFrame() {
+  const img = document.getElementById("vlaFrameImg");
+  if (img) img.src = "/api/live_frame.jpg?t=" + Date.now();
+}
+
+async function sendShmPad(mask) {
+  try {
+    await apiGet("/api/input?mask=" + mask);
+    refreshVlaFrame();
+  } catch (e) {
+    showToast("Error SHM input: " + e.message, true);
+  }
+}
+
+async function runNpuCv() {
+  const out = document.getElementById("vlaCvOutput");
+  try {
+    const r = await apiGet("/api/npu_cv");
+    out.textContent = JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = "Error CV: " + e.message;
+  }
+}
+
+/* ==================== SYSTEM, HARDWARE & UNIFIER ==================== */
+async function refreshHardware() {
+  try {
+    const b = await apiGet("/api/brain_status");
+    const dot = document.getElementById("statusDot");
+    dot.className = "brand-dot" + (b.brain_active ? "" : " degraded");
+
+    // v13.2: la cabecera refleja hechos, no la existencia de un nodo.
+    const hdrNpu = document.getElementById("hdrNpu");
+    if (hdrNpu) {
+      const vb = b.npu_vision_backend || "";
+      if (vb.indexOf("accelerator") >= 0) { hdrNpu.textContent = "NPU ACCEL"; hdrNpu.className = "pill tap violet live"; }
+      else if (vb.indexOf("gpu") >= 0) { hdrNpu.textContent = "GPU NNAPI"; hdrNpu.className = "pill tap cyan"; }
+      else if (vb.indexOf("cpu") >= 0) { hdrNpu.textContent = "CPU VISION"; hdrNpu.className = "pill tap amber"; }
+      else { hdrNpu.textContent = "NPU N/A"; hdrNpu.className = "pill tap"; }
+      hdrNpu.title = "Real vision backend: " + (vb || "unknown") +
+                     " | NPU offload implemented: " + (b.npu_offload_implemented ? "yes" : "no");
+    }
+    const hdrTemp = document.getElementById("hdrTemp");
+    if (hdrTemp) hdrTemp.textContent = Math.round(b.cpu_temp_c || 0) + "C";
+
+    const stNpu = document.getElementById("stNpu");
+    if (stNpu) { stNpu.textContent = b.npu_offload_implemented ? "NNAPI ON" : "NO"; stNpu.className = "stat-val mono " + (b.npu_offload_implemented ? "ok" : "warn"); }
+    const stEden = document.getElementById("stEden");
+    if (stEden) { stEden.textContent = b.eden_dlopen ? "DLOPEN OK" : "NO HAL"; stEden.className = "stat-val mono " + (b.eden_dlopen ? "ok" : "warn"); }
+    const stTemp = document.getElementById("stTemp");
+    if (stTemp) stTemp.textContent = Math.round(b.cpu_temp_c || 0) + "C / " + Math.round(b.battery_temp_c || 0) + "C";
+    const freqs = b.cpu_freqs_mhz || [];
+    const stClock = document.getElementById("stClock");
+    if (stClock) stClock.textContent = (freqs[7] || freqs[4] || 0) + " MHz";
+
+    const hdrModel = document.getElementById("hdrModel");
+    if (hdrModel) {
+      const m = b.default_model || "local-seere";
+      hdrModel.textContent = (m.length > 18 ? m.slice(0, 18) + "…" : m).toUpperCase();
+      hdrModel.className = "pill tap " + (m.indexOf("local") === 0 ? "mint" : "cyan");
+      hdrModel.title = "Default model: " + m + " | engine: " + (b.engine || "?");
+    }
+
+    try {
+      const p = await apiGet("/api/power");
+      const hdrPower = document.getElementById("hdrPower");
+      if (hdrPower) {
+        hdrPower.textContent = (p.policy || "?").toUpperCase() + " " + (p.battery_pct != null ? p.battery_pct + "%" : "");
+        hdrPower.className = "pill tap " + (p.policy === "performance" ? "mint" : (p.policy === "critical" ? "hazard" : "amber"));
+        hdrPower.title = p.reason || "";
+      }
+      const psb = document.getElementById("powerStateBox");
+      if (psb) psb.textContent = "policy=" + p.policy + " | battery=" + (p.battery_pct != null ? p.battery_pct + "%" : "?") +
+        " | charging=" + p.charging + " | allow_heavy=" + p.allow_heavy + " | max_tokens=" + p.max_tokens +
+        " | turns=" + p.max_turns + "\n" + (p.reason || "");
+    } catch (e) {}
+
+    const hwOut = document.getElementById("hwDetailOut");
+    if (hwOut) hwOut.textContent = JSON.stringify(b, null, 2);
+  } catch (e) {
+    const dot = document.getElementById("statusDot");
+    if (dot) dot.className = "brand-dot offline";
+  }
+}
+
+async function triggerBoost() {
+  try {
+    const r = await apiPost("/api/trigger_boost", {});
+    showToast("Cores 4-7 Boost applied!");
+    document.getElementById("hwDetailOut").textContent = JSON.stringify(r, null, 2);
+    refreshHardware();
+  } catch (e) {
+    showToast("Error boost: " + e.message, true);
+  }
+}
+
+async function purgeCaches() {
+  try {
+    const r = await apiPost("/api/purge_cache", {});
+    showToast("Page caches purged!");
+    document.getElementById("hwDetailOut").textContent = JSON.stringify(r, null, 2);
+  } catch (e) {
+    showToast("Error purge: " + e.message, true);
+  }
+}
+
+async function loadUnifier() {
+  const out = document.getElementById("unifierOut");
+  try {
+    const r = await apiGet("/api/unifier_status");
+    out.textContent = JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = "Error unifier: " + e.message;
+  }
+}
+
+/* ==================== BOOTSTRAP ==================== */
+async function initCockpit() {
+  await Promise.allSettled([
+    loadProviders(),
+    refreshTargets(),
+    refreshHardware()
+  ]);
+  setInterval(refreshHardware, 12000);
+
+  /* ==================== ENERGIA / POLITICA ==================== */
+  async function refreshPower() {
+    try {
+      const p = await apiGet("/api/power");
+      const box = document.getElementById("powerStateBox");
+      if (box) {
+        box.textContent =
+          "POLICY " + p.policy + " | turns " + p.max_turns +
+          " | local " + (p.prefer_local ? "YES" : "no") +
+          " | heavy " + (p.allow_heavy ? "YES" : "no") +
+          " | bat " + (p.battery_pct == null ? "--" : p.battery_pct + "%") +
+          " | " + (p.charging ? "CHARGING" : "on battery") +
+          " | cpu " + (p.cpu_temp_c == null ? "--" : p.cpu_temp_c.toFixed(1) + "C") +
+          " | " + (p.governor || "--") +
+          (p.thermal_hot ? " | THERMAL" : "") + " | " + p.reason;
+      }
+      const hp = document.getElementById("hdrPower");
+      if (hp) {
+        const pct = p.battery_pct == null ? "--" : p.battery_pct + "%";
+        hp.textContent = "BAT " + pct + (p.charging ? " CHG" : "");
+        hp.className = "pill " + (p.charging ? "mint" : (p.battery_pct != null && p.battery_pct < 20 ? "amber" : ""));
+        hp.title = p.reason;
+      }
+    } catch (_) {}
+  }
+  refreshPower();
+  setInterval(refreshPower, 20000);
+}
+
+window.addEventListener("DOMContentLoaded", initCockpit);
+
+
+/* ================================================================
+   v13.2 — Vista NPU: estado real, benchmark y politica
+   ================================================================ */
+function setText(id, txt, cls) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = txt;
+  if (cls !== undefined) el.className = el.className.replace(/\b(ok|warn|bad|info|violet)\b/g, "").trim() + " " + cls;
+}
+
+function renderHeatmap(map, w, h) {
+  const cv = document.getElementById("npuHeat");
+  if (!cv) return;
+  if (!map || !map.length || !w || !h) {
+    const ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = "#70839c"; ctx.font = "12px ui-monospace, monospace";
+    ctx.fillText("no edge map yet", 14, cv.height / 2);
+    return;
+  }
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  let max = 1;
+  for (let i = 0; i < map.length; i++) if (map[i] > max) max = map[i];
+  for (let i = 0; i < w * h; i++) {
+    const v = map[i] / max;
+    // rampa: negro -> violeta -> cian -> menta
+    // rampa tipo "inferno": negro -> violeta -> naranja -> blanco
+    const r = Math.min(255, Math.round(255 * Math.pow(v, 1.35)));
+    const g = Math.min(255, Math.round(190 * Math.pow(v, 2.4)));
+    const b = Math.min(255, Math.round(120 * Math.pow(v, 3.2) + 30 * (1 - v)));
+    img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  setText("npuMapInfo", w + "x" + h + " · peak " + max);
+}
+
+async function refreshNpuView() {
+  try {
+    const cv = await apiGet("/api/npu_cv");
+    const icon = document.getElementById("npuHeroIcon");
+    const on = cv.vision_executed_on_hardware;
+    if (icon) { icon.textContent = on ? "⚡" : "◈"; icon.className = "hero-icon " + (on ? "on" : "off"); }
+    setText("npuBackend", cv.vision_backend || "?", on ? "ok" : "warn");
+    const note = [];
+    if (cv.vision_executed_on_hardware) note.push("executed on real NNAPI hardware");
+    if (cv.frame_torn) note.push("WARNING: the frame changed while it was being read");
+    if (cv.power_allow_heavy === false) note.push("heavy workload blocked by the power policy");
+    setText("npuBackendNote", note.join(" · ") || "—");
+    const fb = document.getElementById("npuFallback");
+    if (fb) fb.textContent = cv.vision_fallback_reason ? ("Fallback: " + cv.vision_fallback_reason) : "";
+    setText("npuLatency", (cv.vision_latency_ms != null ? cv.vision_latency_ms : cv.cv_latency_ms) + " ms", "info");
+    const dev = (cv.nnapi_devices || [])[0];
+    setText("npuDevice", dev ? dev.type_label : "no NNAPI", dev && dev.device_type === 4 ? "ok" : "warn");
+    setText("npuVersion", dev ? dev.version : "—");
+    setText("npuDelta", (cv.frame_delta_l1 != null ? cv.frame_delta_l1 : 0) + (cv.scene_changed ? " ⚡" : ""));
+    const rois = cv.hud_rois || [];
+    for (let i = 0; i < 3; i++) {
+      const r = rois[i];
+      setText("band" + i, r ? (r.edge_density != null ? r.edge_density.toFixed(3) : "—") : "—");
+    }
+    const total = (rois.reduce(function (a, r) { return a + (r.edge_density || 0); }, 0)) || 0;
+    const bar = document.getElementById("npuEnergyBar");
+    if (bar) bar.style.width = Math.min(100, Math.round(total * 220)) + "%";
+    renderHeatmap(cv.edge_map, cv.edge_map_w, cv.edge_map_h);
+
+    const vs = await apiGet("/api/vision_status");
+    setText("npuHz", vs.running ? (vs.computed_hz + " Hz") : "OFF", vs.running ? "ok" : "warn");
+    const btn = document.getElementById("btnVisionStream");
+    if (btn) {
+      btn.textContent = vs.running ? "LIVE CV: ON (" + vs.computed_hz + " Hz)" : "LIVE CV: OFF";
+      btn.className = "btn sm " + (vs.running ? "on" : "");
+    }
+  } catch (e) {
+    setText("npuBackend", "ERROR", "bad");
+  }
+}
+
+async function runNpuCvNow() {
+  showToast("Running vision analysis...");
+  await refreshNpuView();
+  showToast("Vision executed: " + (document.getElementById("npuBackend") || {}).textContent);
+}
+
+async function runNpuBench() {
+  const out = document.getElementById("benchOut");
+  if (out) out.textContent = "Running A/B benchmark (NNAPI vs CPU) on the current frame...";
+  try {
+    const b = await apiGet("/api/npu_bench?iters=10");
+    setText("benchNnapi", b.nnapi ? (b.nnapi.median_ms + " ms") : "no NPU", b.nnapi ? "violet" : "warn");
+    setText("benchCpu", b.cpu ? (b.cpu.median_ms + " ms") : "—", "info");
+    setText("benchMatch", b.outputs_match === null ? "—" : (b.outputs_match ? "YES" : "NO"), b.outputs_match ? "ok" : (b.outputs_match === null ? "" : "bad"));
+    const winner = b.nnapi ? (b.nnapi.median_ms < b.cpu.median_ms ? "NPU" : "CPU") : "CPU";
+    setText("benchWinner", winner, winner === "NPU" ? "ok" : "info");
+    if (out) out.textContent = JSON.stringify(b, null, 2);
+    showToast("Benchmark: " + b.verdict);
+  } catch (e) {
+    if (out) out.textContent = "Error in benchmark: " + e.message;
+  }
+}
+
+async function toggleVisionStream() {
+  const btn = document.getElementById("btnVisionStream");
+  const on = btn && btn.textContent.indexOf("ON") >= 0;
+  try {
+    const r = await apiPost(on ? "/api/vision_stop" : "/api/vision_start", {});
+    showToast(r.status === "VISION_CONTINUOUS_STARTED" ? "Continuous vision enabled (the NPU runs continuously)" : "Continuous vision stopped");
+    await refreshNpuView();
+  } catch (e) {
+    showToast("Error: " + e.message, true);
+  }
+}
+
+async function loadAccelPolicy() {
+  const box = document.getElementById("accelRules");
+  if (!box) return;
+  try {
+    const t = await apiGet("/api/npu_status");
+    const pol = t.accelerator_policy;
+    if (!pol) { box.innerHTML = '<div class="rule-why">No policy available.</div>'; return; }
+    let html = "";
+    (pol.rules || []).forEach(function (r) {
+      const dot = r.device === "none" ? "no" : (r.device === "npu" ? "info" : "ok");
+      html += '<div class="rule"><span class="rule-dot ' + dot + '"></span><div class="grow">' +
+        '<div class="rule-name">' + r.workload +
+        '<span class="rule-dev ' + r.device + '">' + (r.implemented ? r.device.toUpperCase() + " · IMPLEMENTED" : r.device.toUpperCase()) + '</span></div>' +
+        '<div class="rule-why">' + r.reason + '</div>' +
+        (r.measured ? '<div class="rule-measured">measured: ' + r.measured + '</div>' : '') +
+        '</div></div>';
+    });
+    box.innerHTML = html;
+    const flags = document.getElementById("npuBuildFlags");
+    if (flags) flags.textContent = (pol.llama_build_flags || []).join("  ") + "\\n" + (pol.llama_server_flags || []).join("  ");
+  } catch (e) {
+    box.innerHTML = '<div class="rule-why">Error: ' + e.message + '</div>';
+  }
+}
+
+async function decideLlmRoute() {
+  const p = parseInt((document.getElementById("routePrompt") || {}).value || "207", 10);
+  const o = parseInt((document.getElementById("routeOutput") || {}).value || "40", 10);
+  const out = document.getElementById("routeOut");
+  try {
+    const r = await apiGet("/api/llm_route?prompt=" + p + "&output=" + o);
+    if (out) {
+      out.innerHTML = "<b class='mono' style='color:" + (r.gpu_preferred ? "var(--cyan)" : "var(--mint)") + "'>" +
+        r.device.toUpperCase() + "</b> — CPU " + r.est_cpu_ms + " ms vs GPU " + r.est_gpu_ms + " ms " +
+        "(threshold: prompt " + r.gpu_threshold_ratio + "x the output = " + r.gpu_threshold_prompt_tokens + " tok)<br>" + r.reason;
+    }
+  } catch (e) {
+    if (out) out.textContent = "Error: " + e.message;
+  }
+}
+
+</script>
+
+<!-- v14 · Generador de prompt para agentes externos (inlined: el cockpit sirve
+     un solo HTML, un <script src> no cargaría).  No lleva secretos: la API key
+     se lee del localStorage en runtime. -->
+<script>
+/* ============================================================
+   GENERADOR DE PROMPT "AGENTE EXTERNO" (MegaDaemon)
+   Botón flotante que genera, en el propio móvil, un prompt listo para
+   copiar/pegar a un agente externo: datos de conexión, catálogo de tools,
+   estado del nodo y últimos hallazgos del enjambre.
+   100% cliente: no toca la lógica de la UI.
+   ============================================================ */
+(function () {
+  "use strict";
+  if (window.__MD_PROMPT_GEN__) return;
+  window.__MD_PROMPT_GEN__ = true;
+
+  var MD_KEY_STORE = "md_apikey";
+  var TUNNEL_HINT = "https://pot-implied-approach-input.trycloudflare.com"; // lee /data/local/tmp/megadaemon/tunnel.url (rota)
+  var TOOLS_FALLBACK = ["adb","agent","alerts","apk_inventory","app_control","app_intel","battery_saver","bookmarks","capabilities","conversation_stats","dex_decompile","find_duplicates","fs_read","fs_write","get_conversation","git_ops","harvest_sessions","identity_and_web","ingest_export","kernel_and_blocks","list_conversations","magisk_module","megadaemon_cirx_analyze","megadaemon_die_binwalk","megadaemon_mba_simplify","megadaemon_npu_cv","megadaemon_rizin","messaging","minimax_chat","profile","props_and_settings","repo_updates","root_exec","root_hide","root_stealth","screen_and_ui","search_conversations","selinux_control","signing_vault","ssh_remote","swarm_chat","sync_conversations","sync_web_conversations","system_overview","task_queue"];
+  var P1P3_FALLBACK = [
+    "P1 NPU/EDEN (11 findings): EDEN v1.6.20 runtime; the /dev/vertex10 driver uses the VS4L interface (type 'V'=0x56), NOT the classic Samsung ioctl; 9 VS4L codes / 20 real calls (the initial table of 38/4.384 was a false positive of the extractor and has already been corrected); the .rc does chmod 0644 /dev/vertex10 (the NPU node ends up readable by any app); the EDEN compiler ships inside the product (9 libnpuc_* + libnpu_compiler.so + libsait_npu_compiler.so); NNAPI HAL eden-drv on top of NNAPI 1.3; .nnc models eden167/eden162c.",
+    "P2 TEE (9 findings, structure only): the secure world is TEEGris (not GreenTea) - tzsw.img with TEEGRIS ver, P_tee_, Root Task; tzar.img is the TrustZone AR and includes /secureos/tls.c (the TLS stack lives in the secure world); keystore.bin (SLSI signature) is the per-device container SM-G998B_EUR_XX_EKEY0 (format, not keys); RPMB (/dev/rpmb) and FBE (FBE_s) are resolved in the secure world; in userspace keymaster@4.0-service, keymaster@4.0_strongbox-service, gatekeeper.exynos2100.so (specific to the Exynos 2100), keystore2, gatekeeperd.",
+    "P3 boot chain (4 findings): the G998B stock bootloader package = 12 images (sboot.bin=SBL, tzar, tzsw, ldfw, harx, keystore, ssp, dpm=U-Boot d00dfeed, uh=GREENTEA, up_param=android_, vddcal_fw); the SBL implements chained AVB (chained vbmeta image has non-zero flags, DEBUG_VBMETA, $(ANDROID_VBMETA_PARTUUID), $(ANDROID_VERITY_MODE)) and FMM Lock: the unlock is gated by manid and warranty, with 'try jtag unlock' as the service route; the One UI 8 boot.img of the VN-ROM comes repacked with androidboot.selinux=permissive (not stock) - the real AVB flags have to be read on the phone."
+  ];
+
+  function el(id) { return document.getElementById(id); }
+  function storedKey() {
+    try { return window.localStorage.getItem(MD_KEY_STORE) || ""; } catch (e) { return ""; }
+  }
+  function authHeaders(extra) {
+    var h = Object.assign({}, extra || {});
+    if (window.MEGADAEMON_TOKEN) h["X-Seere-Auth-Token"] = window.MEGADAEMON_TOKEN;
+    var k = storedKey();
+    if (k) h["X-API-Key"] = k;
+    return h;
+  }
+  function mcp(method, params) {
+    var k = storedKey();
+    var body = { jsonrpc: "2.0", id: 1, method: method, params: params || {} };
+    var h = { "Content-Type": "application/json" };
+    if (k) h["X-API-Key"] = k;
+    if (window.MEGADAEMON_TOKEN) h["X-Seere-Auth-Token"] = window.MEGADAEMON_TOKEN;
+    return fetch("/mcp", { method: "POST", headers: h, body: JSON.stringify(body), cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)); });
+  }
+  function getJson(url) {
+    return fetch(url, { cache: "no-store", headers: authHeaders() })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)); });
+  }
+
+  function buildPrompt(opts) {
+    var tools = (opts.tools && opts.tools.length) ? opts.tools : TOOLS_FALLBACK;
+    var find = opts.findings && opts.findings.length ? opts.findings : null;
+    var ov = opts.overview || "";
+    var L = [];
+    L.push("# ASSIGNMENT: RE node for the MegaDaemon swarm — Samsung S21 Ultra (Exynos 2100)");
+    L.push("");
+    L.push("## 0. Who you are");
+    L.push("You are a WORKER NODE of the MegaDaemon swarm. The MASTER node is a Samsung S21 Ultra");
+    L.push("(SM-G998B / p3s, SoC Exynos 2100, 5 nm, Mali-G78 MP14, NPU ~4 TOPS) with root + Magisk");
+    L.push("27.2-kitsune and SELinux Enforcing, and it acts as master of the web and of the shared state.");
+    L.push("Two halves: (A) RE with priority on that Exynos 2100. (B) BROADCAST: everything you");
+    L.push("discover must reach EVERY node.");
+    L.push("");
+    L.push("## 1. Connect (this comes first, do not ask anything)");
+    L.push("MCP endpoint (public tunnel of the phone):");
+    L.push("    " + TUNNEL_HINT + "/mcp");
+    L.push("    (if it returns 530 or a DNS error, the quick tunnel rotated: read it from the phone in");
+    L.push("     /data/local/tmp/megadaemon/tunnel.url and try again)");
+    L.push("Mandatory headers on every POST:");
+    if (opts.includeSecrets) {
+      L.push("    X-API-Key: " + opts.apiKey);
+      L.push("    X-Seere-Auth-Token: " + opts.token);
+      L.push("    (the session token is also on the phone: /data/local/tmp/megadaemon/state/cockpit_token)");
+    } else {
+      L.push("    X-API-Key: <the instance API key>");
+      L.push("    X-Seere-Auth-Token: <the session token>");
+    }
+    L.push("    Content-Type: application/json");
+    L.push("The body is pure JSON-RPC 2.0:");
+    L.push("    {\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}");
+    L.push("    {\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"system_overview\",\"arguments\":{}}}");
+    L.push("If the tunnel drops, the stable route inside the phone is http://127.0.0.1:9090/mcp.");
+    L.push("FIRST MANDATORY MOVE: the full tools/list and then system_overview.");
+    L.push("");
+    L.push("## 2. Your tool catalog (" + tools.length + ")");
+    L.push("  " + tools.join(", "));
+    L.push("  RE: megadaemon_die_binwalk, megadaemon_rizin, dex_decompile, apk_inventory,");
+    L.push("      megadaemon_cirx_analyze, megadaemon_mba_simplify, megadaemon_npu_cv");
+    L.push("  System: root_exec, fs_read, fs_write, app_control, app_intel, adb, props_and_settings,");
+    L.push("      selinux_control, magisk_module, kernel_and_blocks, root_hide, root_stealth");
+    L.push("  Swarm: task_queue, capabilities, agent, alerts, swarm_chat, git_ops, signing_vault");
+    L.push("If you need a tool that is not there: do not invent it, say so and continue with root_exec.");
+    L.push("");
+    L.push("## 3. RULE #1 - BROADCAST EVERYTHING (the most important)");
+    L.push("The shared state lives INSIDE the phone, in /data/local/tmp/megadaemon/state/:");
+    L.push("    mesh_board.json        board: peers / claims / tasks / agents  (+ .lock: flock)");
+    L.push("    mesh_journal.ndjson    event journal: one JSON line per event  <-- BROADCAST");
+    L.push("    sync/re_<node>.ndjson  one JSON line per finding (NDJSON)");
+    L.push("    agents/<node>.json     node identity");
+    L.push("    task_queue.json        task queue");
+    L.push("Every finding you make leaves through channels 1-4 (identity, sync, journal, board) and");
+    L.push("optionally swarm_chat with a 10-line summary. One-line format:");
+    L.push("  {\"ts\":\"...\",\"node\":\"<your-node>\",\"kind\":\"reverse|npu|tee|bootloader\",\"target\":\"/path\",");
+    L.push("   \"sha256\":\"...\",\"size\":123,\"title\":\"...\",\"finding\":\"...\",");
+    L.push("   \"offsets\":{\"hex\":\"0x1234\"},\"artifacts\":[\"<path>\"],\"confidence\":\"high|medium|low\"}");
+    L.push("Rules: take mesh_board.json.lock (flock, NEVER an editor) and release it; do not step on a");
+    L.push("task claimed by another node; paginate (64 KB per tool, 300 s max); if something fails,");
+    L.push("report the literal state and do not invent; NO secret in the shared state");
+    L.push("(neither tokens, nor cookies, nor keys) nor in the repo.");
+    L.push("");
+    L.push("## 4. YOUR RE ASSIGNMENT - EXYNOS 2100 PRIORITY");
+    L.push("P1 NPU/EDEN (vertex10, ioctls VS4L, runtime EDEN, tensors) · P2 TEE/secure (only");
+    L.push("  structure, never cryptographic material) · P3 boot chain (SBL, boot.img/vbmeta,");
+    L.push("  AVB flags) · P4 vendor (camera/ISP/DRM/audio .so, HAL of /vendor/bin/hw,");
+    L.push("  governors, Exynos-specific ioctls) · P5 native Samsung apps (anti-root/anti-debug,");
+    L.push("  deobfuscation map, patch plan) · P6 radio/ROM (inventory only).");
+    L.push("For EACH artifact: path, sha256, size, type (DiE) and the finding with offset/function.");
+    L.push("");
+    L.push("## 5. Real state of the phone (measured, do not make it up)");
+    L.push("  " + ov.replace(/\n/g, "\n  "));
+    L.push("  RAM 10575 MB with ~391 MB free; /storage/emulated disk at 98% (5.9 GB free).");
+    L.push("  => NO on-device dumps: 32 GB do not fit. Everything via Drive + broadcast with sha256.");
+    L.push("");
+    L.push("## 6. What the swarm already knows (do not repeat it from scratch)");
+    for (var i = 0; i < P1P3_FALLBACK.length; i++) L.push("  - " + P1P3_FALLBACK[i]);
+    if (find && find.length) {
+      L.push("");
+      L.push("## 7. Latest swarm findings (live, " + find.length + ")");
+      for (var j = 0; j < find.length && j < 25; j++) {
+        var f = find[j];
+        L.push("  - [" + (f.agent || "?") + "/" + (f.kind || "?") + "] " + (f.title || "") +
+               (f.target ? "  (" + f.target + ")" : ""));
+      }
+    }
+    L.push("");
+    L.push("## 8. Order of your first moves");
+    L.push("  1. tools/list -> live catalog");
+    L.push("  2. system_overview -> phone record");
+    L.push("  3. register your identity + first finding in the 4 channels (with lock)");
+    L.push("  4. P1 complete in chunks, with broadcast per finding");
+    L.push("  5. P2..P6 without skipping the broadcast");
+    L.push("Everything through MegaDaemon: no chat, no email, no public issues to coordinate state.");
+    return L.join("\n");
+  }
+
+  function collect() {
+    var out = { tools: [], findings: [], overview: "" };
+    var p = mcp("tools/list").then(function (j) {
+      var ts = (j && j.result && j.result.tools) || [];
+      out.tools = ts.map(function (t) { return t.name; });
+    }).catch(function () {});
+    var p2 = mcp("tools/call", { name: "system_overview", arguments: {} }).then(function (j) {
+      var c = (j && j.result && j.result.content) || [];
+      out.overview = c.map(function (x) { return x.text || ""; }).join("\n").slice(0, 1500);
+    }).catch(function () {});
+    var p3 = getJson("/api/mesh_findings").then(function (j) {
+      out.findings = (j && j.findings) || [];
+    }).catch(function () {});
+    return Promise.all([p, p2, p3]).then(function () { return out; });
+  }
+
+  function buildUI() {
+    var btn = document.createElement("button");
+    btn.id = "mdPromptBtn";
+    btn.textContent = "📋 External agent prompt";
+    btn.style.cssText = "position:fixed;right:10px;bottom:14px;z-index:99999;padding:9px 13px;" +
+      "border-radius:999px;border:1px solid #3a4a66;background:#101827;color:#e8eefc;font:13px system-ui;" +
+      "box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer";
+    btn.onclick = function () { openModal(); };
+    document.body.appendChild(btn);
+
+    var wrap = document.createElement("div");
+    wrap.id = "mdPromptModal";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:100000;display:none;background:rgba(0,0,0,.72);" +
+      "padding:14px;box-sizing:border-box";
+    wrap.innerHTML =
+      '<div style="max-width:900px;margin:0 auto;background:#0d1420;border:1px solid #2b3a52;border-radius:12px;' +
+      'padding:14px;height:92vh;display:flex;flex-direction:column;gap:8px">' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+      '<b style="color:#e8eefc;font:14px system-ui">Prompt for an external agent</b>' +
+      '<label style="color:#9fb3d1;font:12px system-ui"><input type="checkbox" id="mdPromptSecrets"> include API key and token</label>' +
+      '<label style="color:#9fb3d1;font:12px system-ui">key: <input id="mdPromptKey" style="width:150px;background:#0a111c;color:#cfe;border:1px solid #2b3a52;border-radius:6px;padding:3px"></label>' +
+      '<button id="mdPromptCopy" style="margin-left:auto;padding:6px 12px;border-radius:8px;border:1px solid #3a4a66;background:#16233a;color:#e8eefc;cursor:pointer">Copy</button>' +
+      '<button id="mdPromptDl" style="padding:6px 12px;border-radius:8px;border:1px solid #3a4a66;background:#16233a;color:#e8eefc;cursor:pointer">Download .md</button>' +
+      '<button id="mdPromptClose" style="padding:6px 10px;border-radius:8px;border:1px solid #3a4a66;background:#2a1620;color:#e8eefc;cursor:pointer">Close</button>' +
+      '</div>' +
+      '<div id="mdPromptStatus" style="color:#9fb3d1;font:12px system-ui">collecting catalog, state and findings…</div>' +
+      '<textarea id="mdPromptText" spellcheck="false" style="flex:1;width:100%;background:#080e17;color:#d7e3f4;border:1px solid #2b3a52;border-radius:8px;padding:10px;font:12px ui-monospace,monospace;resize:none"></textarea>' +
+      '</div>';
+    document.body.appendChild(wrap);
+
+    wrap.querySelector("#mdPromptClose").onclick = function () { wrap.style.display = "none"; };
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.style.display = "none"; });
+    wrap.querySelector("#mdPromptKey").value = storedKey();
+    wrap.querySelector("#mdPromptCopy").onclick = function () {
+      var t = wrap.querySelector("#mdPromptText");
+      t.select();
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value);
+        else document.execCommand("copy");
+        wrap.querySelector("#mdPromptStatus").textContent = "copied to clipboard ✓";
+      } catch (e) { wrap.querySelector("#mdPromptStatus").textContent = "could not copy: select the text manually"; }
+    };
+    wrap.querySelector("#mdPromptDl").onclick = function () {
+      var t = wrap.querySelector("#mdPromptText");
+      var blob = new Blob([t.value], { type: "text/markdown;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "prompt_agente_externo_megadaemon.md";
+      document.body.appendChild(a); a.click(); a.remove();
+      wrap.querySelector("#mdPromptStatus").textContent = "downloaded ✓";
+    };
+  }
+
+  function openModal() {
+    var wrap = el("mdPromptModal");
+    if (!wrap) return;
+    wrap.style.display = "block";
+    var st = wrap.querySelector("#mdPromptStatus");
+    collect().then(function (data) {
+      wrap.querySelector("#mdPromptText").value = buildPrompt({
+        tools: data.tools,
+        findings: data.findings,
+        overview: data.overview,
+        apiKey: (wrap.querySelector("#mdPromptKey").value || storedKey()).trim(),
+        token: window.MEGADAEMON_TOKEN || "",
+        includeSecrets: wrap.querySelector("#mdPromptSecrets").checked
+      });
+      st.textContent = "ready · " + (data.tools.length || TOOLS_FALLBACK.length) + " tools · " +
+        data.findings.length + " live findings" + (data.overview ? " · overview ok" : " · overview not available");
+    }).catch(function (e) {
+      wrap.querySelector("#mdPromptText").value = buildPrompt({
+        tools: [], findings: [], overview: "",
+        apiKey: storedKey(), token: window.MEGADAEMON_TOKEN || "",
+        includeSecrets: wrap.querySelector("#mdPromptSecrets").checked
+      });
+      st.textContent = "generated with static data (the MCP did not respond: " + (e && e.message) + ")";
+    });
+  }
+
+  function boot() { try { buildUI(); } catch (e) { console.warn("md prompt gen:", e); } }
+  if (document.body) boot();
+  else document.addEventListener("DOMContentLoaded", boot);
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+__pycache__/
+*.pyc
+client-ukobach/target/
+client-seere/target/
+client-malphas/target/
+extracted/
+*.tmp
+*.lock
+state/audit.ndjson*
+state/cache.json*
+uploads/
+media/clip_*
+rust-core/target/
+go-retool/target/
+scummvm.ini
+state/providers.json
+state/api_keys.json
+state/*.key
+state/*.keys
+state/*.url
+state/delegated_tasks.json
+re_pipeline/llm_config.json
+.env
+*.secret
+# --- v13.2.5: nada de secretos ni artefactos del dispositivo ------------
+*.env
+!deploy/megadaemon.env.example
+*.key
+*.pem
+*.log
+logs/
+_IA_Cuarentena/
+*.pte
+*.gguf
+*.img
+*.bin
+!.gitignore
+
+# registro local de pares: puede contener claves de peer -> fuera del repo
+state/peers.json
+
+# secretos (API key, token de sesion) — SIEMPRE fuera del repo, nunca aqui
+md-secrets/
+*.md_key
+*.md_token
+artifacts/re/strings.txt
+artifacts/re/libro-completo.json
+artifacts/re/language-server-desensamblado.asm
+artifacts/re/LIBRO-COMPLETO.md
+tools/re_fusion-harness/target/
+
+# Target-dir local de las pruebas en el sandbox (no se sube).
+rust-core/target-test/
+
+# Payload de hooks (frida-gum): crate AISLADO, se compila aparte y su
+# target/dist nunca se suben.
+crates/hooks-payload/target/
+crates/hooks-payload/dist/
+
+# MEDIDO (2026-12-03): el payload de inyeccion (crates/injector-payload)
+# se compila aparte y su target/ se quedaba SIN IGNORAR: un 'git add -A'
+# de cualquier agente se habria llevado el target entero al repo.
+crates/injector-payload/target/
+crates/injector-payload/dist/
+
+# MEDIDO (2026-11-28): 'dist/' (11 MB de binarios compilados: adbonly,
+# mddoctor, hooks...) NO estaba ignorado pese al comentario de arriba
+# ("target/dist nunca se suben").  Un 'git add -A' de un agente se habria
+# llevado 11 MB de binarios al repo.
+dist/
+
+# Nucleo forense en C (binario COMPILADO: no va al repo)
+tools/mddoctor
+tools/mddoctor-arm64
+
+# --- 2026-11-27: material de TERCEROS descargado para analisis ---
+# NO se redistribuye en el repo publico: esto va a la Drive.
+artifacts/agentes-fuente/
+artifacts/vendor/
+artifacts/acp-comparado/acpira_*
+artifacts/acp-comparado/acpschema_*
+artifacts/acp-comparado/mcode_*
+
+# --- RE simbolado de Codex: las tablas mas grandes van a Drive, no al repo ---
+artifacts/codex/simbolos/codex-app-server-simbolos.tsv
+artifacts/codex/simbolos/codex-app-server-simbolos.tsv-crates.tsv
+artifacts/codex/simbolos/codex-app-server-funciones.tsv
+
+# MEDIDO (2026-11-30): los indices del corpus RE-Go SI se versionan (62 MB):
+# son el indice de 161.682 funciones y lo que permite que un agente nuevo
+# busque en vez de re-ejecutar el pipeline entero.  Se regeneran con
+# `tools/regenerar-go/pipeline-final-go.sh` (que tambien se versiona).
+
+# --- MEASURED 2026-12-01: la SALIDA del daemon no es fuente -------------
+# `rust-core/src/seere_v11.rs` escribe las gramaticas y los prompts en el
+# state dir en CADA arranque (`fs::write("{STATE_DIR}/seere.gbnf", ...)`) =>
+# las copias del repo son salida, no codigo: con esto una ejecucion local
+# ya no deja un diff.  El mapa completo del arbol esta en `state/README.md`
+# y el inventario se imprime con `md-gates estado state`.
+state/board.sqlite
+state/mesh_journal.ndjson
+state/devlog.json
+state/channel.json
+state/drive_handoff*.json
+state/seere.gbnf
+state/seere_bin.gbnf
+state/seere_final.gbnf
+state/seere_prompt_en.txt
+state/seere_prompt_es.txt
+
+# Cache de la campana de ingenieria inversa: contiene metadatos y
+# ficheros de TERCEROS (no deben entrar nunca en el repo publico).
+artifacts/re/campaign/_cache/
+artifacts/re/campaign/_crate_iso/target/

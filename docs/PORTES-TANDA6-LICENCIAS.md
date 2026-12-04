@@ -1,0 +1,286 @@
+# Licencias y atribucion de los puertos de la tanda 6
+
+Los ficheros de codigo trasplantados a MegaDaemon proceden de repos de
+terceros. Este documento es el aviso de atribucion del daemon para esos
+puertos: patron el de `docs/ACP_VENDOR_LICENSE.md`.
+
+Criterio de la licencia (medido, no supuesto):
+
+* se lee el **LICENSE de la RAIZ** del repo, por su **cabecera** (primeros
+  400 caracteres); nunca el cuerpo (el parrafo 13 de GPL-3.0 menciona GNU
+  AFFERO y un grep ingenuo lo etiqueta AGPL), nunca un LICENSE vendorizado
+  (subcrate o carpeta de fuentes incrustadas).
+* **Apache-2.0** exige NOTICE + aviso + declaracion de modificacion.
+* **MIT** exige conservar el aviso de copyright.
+
+---
+
+## `rust-core/src/quota_pool.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/quota_pool.rs` |
+| proyecto upstream | `ugurboz/openchef` |
+| licencia | Apache-2.0 |
+| destino en el daemon | `rust-core/src/quota_guard.rs` |
+| fichero upstream | `crates/openchef-api/src/quota.rs` (PoolQuota / QuotaResult / ProbeStatus) |
+| fichero upstream | `crates/openchef-quota/src/health.rs` (Health / health_of) |
+| sha256 del fichero upstream | `e24780f90f66e176e002e54c6ff1ea8ec7099d906955c52a76240f90aec41144` |
+
+### Aviso de atribucion (Apache-2.0, apartado 4)
+
+```
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations under
+the License.
+```
+
+El aviso de copyright del upstream va en el LICENSE de su repo; el
+estado modificado se declara aqui (Apache-2.0, apartado 4.b).
+
+### Modificaciones
+
+* el modelo de informe de cuotas se escribe en espanol y con epoch en
+  segundos (el daemon no depende del crate `time`);
+* los tipos `State` / `Health` del crate propio del upstream son
+  tipos nuevos y autocontenidos (el modulo no depende de ningun otro);
+* las funciones pasan a llamarse `salud_de` / `salud`.
+
+---
+
+## `rust-core/src/agent_debate.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/agent_debate.rs` |
+| proyecto upstream | `ugurboz/openchef` |
+| licencia | Apache-2.0 |
+| destino en el daemon | `rust-core/src/agent_mejora.rs` |
+| fichero upstream | `crates/openchef-core/src/debate.rs` (Debate / DebateDepth / MAX_CRITICS / MAX_ROUNDS) |
+| sha256 del fichero upstream | `8e289d1bcd87504d1187ff644f0cc1cfe4e6dd32ba51507190fbe6daf0826924` |
+
+### Aviso de atribucion (Apache-2.0, apartado 4)
+
+```
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations under
+the License.
+```
+
+El aviso de copyright del upstream va en el LICENSE de su repo; el
+estado modificado se declara aqui (Apache-2.0, apartado 4.b).
+
+### Modificaciones
+
+* `Importance` del upstream pasa a `Importancia` propia (el daemon no
+  tiene ese tipo);
+* los nombres de campo se conservan (van en la configuracion del daemon);
+* los problemas se devuelven como lista: ni `unwrap` ni `panic`.
+
+---
+
+## `rust-core/src/quota_saldos.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/quota_saldos.rs` |
+| proyecto upstream | `mizaawa/ZakoProxyCLI` |
+| licencia | MIT |
+| destino en el daemon | `rust-core/src/quota_guard.rs` |
+| fichero upstream | `src/providers/balances.rs` (SessionLocks / run_balance_refresh / balance_timer) |
+| sha256 del fichero upstream | `99118ff6a1bffe39763e1d14d95769123983100127c38a99558c1045efd6d274` |
+
+### Aviso de atribucion (MIT)
+
+```
+MIT License
+
+Copyright (c) the authors of mizaawa/ZakoProxyCLI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Modificaciones
+
+* el candado asincrono (`tokio::sync::Mutex`) pasa a uno sincrono con la API de
+  cierre (`con_candado`): el candado no sale nunca del daemon cogido;
+* el intervalo de tokio con `MissedTickBehavior::Skip` pasa a `RelojRefresco`,
+  que hace el mismo calculo con aritmetica (los ticks perdidos se saltan).
+
+---
+
+## `crates/gates/src/aprobaciones.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `crates/gates/src/aprobaciones.rs` |
+| proyecto upstream | `WiggidyW/diverge-grok-bot-unofficial` |
+| licencia | MIT |
+| destino en el daemon | `rust-core/src/gates.rs` |
+| fichero upstream | `grok-bot-unofficial-agent/src/approvals.rs` (Approval / Approvals / text) |
+| sha256 del fichero upstream | `145f60621d22f294b7ab9dae5f0c90c454056e315153bc9bcb2bee09dba174da` |
+
+### Aviso de atribucion (MIT)
+
+```
+MIT License
+
+Copyright (c) the authors of WiggidyW/diverge-grok-bot-unofficial
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Modificaciones
+
+* el upstream es asincrono (tokio + `Notify`) y este crate es SIN DEPENDENCIAS:
+  aqui se decide QUE ACCION toca y la hace el llamante; las cuatro reglas
+  son las mismas;
+* el texto de la peticion va en espanol y el comando se encierra en una
+  valla mas larga que cualquier serie de acentos graves del propio comando.
+
+---
+
+## `rust-core/src/admision_clave.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/admision_clave.rs` |
+| proyecto upstream | `ximatai/codexone` |
+| licencia | MIT |
+| destino en el daemon | `rust-core/src/api_key.rs` |
+| fichero upstream | `rust/execution/src/admission.rs` (Key / KeyPolicy / KeyLimits / checked_key / authenticate) |
+| sha256 del fichero upstream | `062d572145b7c51ebbf036b98a4cc79d1362f9659b781d89e6c5f38200578ef1` |
+| fichero upstream | `rust/execution/src/model.rs` (valid_id / valid_model / check_time / MAX_AMOUNT) |
+| sha256 del fichero upstream | `05ea7cbc45a8706514a5ce816b19895110520e23b8b60ef2e17cecc94eab567c` |
+
+### Aviso de atribucion (MIT)
+
+```
+MIT License
+
+Copyright (c) the authors of ximatai/codexone
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Modificaciones
+
+* SQLite (rusqlite) fuera: aqui solo se comprueba la clave ya leida;
+  el almacen es del llamante;
+* ExecutionError del upstream -> ErrorClave con tres casos (AlmacenNoDisponible,
+  NoAutorizada, Caducada) y su mensaje;
+* Nullable<T> (que distingue null de ausente) se conserva como Anulable<T>.
+
+---
+
+## `crates/gates/src/aprobacion_estado.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `crates/gates/src/aprobacion_estado.rs` |
+| proyecto upstream | `ugurboz/openchef` |
+| licencia | Apache-2.0 |
+| destino en el daemon | `rust-core/src/gates.rs` |
+| fichero upstream | `crates/openchef-core/src/approval.rs` (ApprovalKind / ApprovalStatus / Approval / Decision / APPROVAL_TIMEOUT) |
+| sha256 del fichero upstream | `0d98c703f4e948acf8ae275a23a1f0bdb5f3de94e6c93d7b61a79529122c98d9` |
+
+### Aviso de atribucion (Apache-2.0, apartado 4)
+
+```
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations under
+the License.
+```
+
+El aviso de copyright del upstream va en el LICENSE de su repo; el
+estado modificado se declara aqui (Apache-2.0, apartado 4.b).
+
+### Modificaciones
+
+* time::OffsetDateTime -> epoch en segundos (el daemon no depende de time);
+* el macro string_enum! del upstream y su conversor a texto se reimplementan
+  con as_str / from_str a mano;
+* Error del upstream -> String con el motivo (este crate no tiene dependencias).
+
+---
+
+## Repos SIN permiso de copiar (se reimplementa, no se copia)
+
+Los repos sin LICENSE en la raiz no tienen cesion de derechos: su codigo NO se
+trasplanta. En sus dosieres la linea de puerto lleva el sufijo
+`(reimplementar: no hay permiso de copiar)` y lo que se escribe en el daemon es una
+implementacion nueva (200-400 lineas por idea) que usa la ruta y el simbolo del
+upstream como ESPECIFICACION, no como fuente.
+
