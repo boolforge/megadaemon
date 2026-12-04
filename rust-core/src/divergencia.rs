@@ -99,16 +99,14 @@ impl InformeDivergencia {
         let compartidas: BTreeSet<String> = conjuntos
             .iter()
             .enumerate()
-            .filter_map(|(i, c)| {
+            .map(|(i, c)| {
                 if i == 0 {
-                    Some(c.iter().map(|s| (*s).clone()).collect())
+                    c.iter().map(|s| (*s).clone()).collect()
                 } else {
-                    Some(
-                        c.iter()
-                            .filter(|s| conjuntos[0].contains(*s))
-                            .map(|s| (*s).clone())
-                            .collect(),
-                    )
+                    c.iter()
+                        .filter(|s| conjuntos[0].contains(*s))
+                        .map(|s| (*s).clone())
+                        .collect()
                 }
             })
             .next()

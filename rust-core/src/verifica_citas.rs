@@ -124,13 +124,8 @@ pub fn verifica(afirmacion: &Afirmacion, pasajes: &[Pasaje]) -> Veredicto {
             .collect();
         let mejor_palabra = match &mejor {
             Some((solape_actual, faltantes_actual, _)) => {
-                if solape > *solape_actual
+                solape > *solape_actual
                     || (solape == *solape_actual && faltantes.len() < faltantes_actual.len())
-                {
-                    true
-                } else {
-                    false
-                }
             }
             None => true,
         };
