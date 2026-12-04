@@ -414,18 +414,34 @@ fn extract_url(text: &str) -> Option<String> {
     Some(rest[..end].trim_end_matches(['.', ',', ';']).to_string())
 }
 
-/// El modelo pedido por el usuario; si no pide ninguno, el local.
+/// The model of the agent when the user does NOT choose one
+/// (`agente.modelo`).
+///
+/// MEASURED (2026-12-04): the default model was a constant ("local-seere"),
+/// so the knob was decoration: the UI showed it and changing it did
+/// NOTHING.  Now the engine reads it, so the operator decides with which
+/// model the agent plans (and it can be changed while it runs).
+pub fn modelo_por_defecto() -> String {
+    let m = crate::effective_config::string_de("agente.modelo", "local-seere");
+    let m = m.trim();
+    if m.is_empty() {
+        "local-seere".to_string()
+    } else {
+        m.to_string()
+    }
+}
+
+/// El modelo pedido por el usuario; si no pide ninguno, el configurado.
 ///
 /// MEASURED (2026-12-03, queja del jefe: "no se puede seleccionar modelo
 /// cuando se escribe con el agente"): el planificador usaba SIEMPRE el
 /// motor local y el modelo elegido se ignoraba.  Ahora el modelo viaja
 /// desde la UI hasta aquí.
 pub fn modelo_elegido(model: Option<&str>) -> String {
-    model
-        .map(|m| m.trim())
-        .filter(|m| !m.is_empty())
-        .unwrap_or("local-seere")
-        .to_string()
+    match model.map(|m| m.trim()).filter(|m| !m.is_empty()) {
+        Some(m) => m.to_string(),
+        None => modelo_por_defecto(),
+    }
 }
 
 /// ¿Se puede atender con este modelo?  Si no, el motivo (que viaja al plan).
@@ -1010,15 +1026,30 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             // su propio rastro (journal + cola), aprende que falla y
             // CONSERVA la nota con una propuesta por problema.
             let r = crate::agent_mejora::aprender();
-            json!({
-                "ok": true,
-                "summary": format!(
-                    "{} execution(s) read, {} failed, {} proposal(s)",
-                    r["learned"]["executions"], r["learned"]["failed"],
-                    r["proposals"].as_array().map(|a| a.len()).unwrap_or(0)
-                ),
-                "detail": r
-            })
+            // MEASURED (2026-12-04): the knob `auto_mejora.activo` decides:
+            // with it off nothing was read and no note was written, and the
+            // report says so instead of pretending that it worked.
+            let apagado = r
+                .get("skipped")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if apagado {
+                json!({
+                    "ok": true,
+                    "summary": "the auto-improvement is off (auto_mejora.activo): nothing was read and no note was written",
+                    "detail": r
+                })
+            } else {
+                json!({
+                    "ok": true,
+                    "summary": format!(
+                        "{} execution(s) read, {} failed, {} proposal(s)",
+                        r["learned"]["executions"], r["learned"]["failed"],
+                        r["proposals"].as_array().map(|a| a.len()).unwrap_or(0)
+                    ),
+                    "detail": r
+                })
+            }
         }
         "messaging.inventory" => {
             let r = crate::messaging::inventory();

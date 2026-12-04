@@ -61,11 +61,69 @@ impl Default for Presupuesto {
     fn default() -> Self {
         Presupuesto {
             max_apps: 25,
-            max_por_app_ms: 20_000,
+            max_por_app_ms: timeout_por_trabajo(),
             max_por_app_bytes: 192 * 1024 * 1024,
             max_senales_por_app: 12,
         }
     }
+}
+
+/// The timeout of ONE unit of work of the pipeline (`re.timeout_ms`).
+///
+/// MEASURED (2026-12-04): the budget of an app was a constant (20 s), so
+/// the knob was decoration: the UI showed it and changing it did NOTHING.
+/// Now the engine reads it every time it builds a budget, so the operator
+/// can give the heavy apps more time (or less) without a rebuild.
+pub fn timeout_por_trabajo() -> u64 {
+    crate::effective_config::u64_de("re.timeout_ms", 20_000)
+}
+
+/// How many apps the batch analyzes AT THE SAME TIME (`re.workers`).
+///
+/// MEASURED (2026-12-04): the batch analyzed the apps ONE BY ONE, so the
+/// knob was decoration.  Now the number of workers IS the knob: 1 keeps the
+/// sequential behavior (the phone), more analyze several apps in parallel
+/// (each one keeps its own budget and its own log).
+pub fn workers() -> usize {
+    crate::effective_config::u64_de("re.workers", 1).clamp(1, 8) as usize
+}
+
+/// Analyzes the apps with `workers` threads, keeping the ORDER of the
+/// worklist: the result of an app is the result of ITS position.
+///
+/// MEASURED (2026-12-04): the batch was a plain loop, so the knob could not
+/// mean anything.  The work is read-only (the apps are NOT modified) and
+/// every app writes its OWN log, so the parallel run is safe; the global
+/// log is append-only (one line per step).
+fn analizar_en_paralelo(paquetes: &[String], p: &Presupuesto, workers: usize) -> Vec<Value> {
+    if workers <= 1 || paquetes.len() <= 1 {
+        return paquetes.iter().map(|pkg| analizar_app(pkg, p)).collect();
+    }
+    let total = paquetes.len();
+    let siguiente = std::sync::atomic::AtomicUsize::new(0);
+    let partes: Vec<Vec<(usize, Value)>> = std::thread::scope(|s| {
+        let mut hilos = Vec::new();
+        for _ in 0..workers {
+            hilos.push(s.spawn(|| {
+                let mut mios: Vec<(usize, Value)> = Vec::new();
+                loop {
+                    let i = siguiente.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    if i >= total {
+                        break;
+                    }
+                    mios.push((i, analizar_app(&paquetes[i], p)));
+                }
+                mios
+            }));
+        }
+        hilos
+            .into_iter()
+            .map(|h| h.join().unwrap_or_default())
+            .collect()
+    });
+    let mut todos: Vec<(usize, Value)> = partes.into_iter().flatten().collect();
+    todos.sort_by_key(|(i, _)| *i);
+    todos.into_iter().map(|(_, v)| v).collect()
 }
 
 impl Presupuesto {
@@ -774,13 +832,16 @@ pub fn dispatch(args: &Value) -> Value {
                 })
                 .unwrap_or_default();
             let tope = p.max_apps.min(paquetes.len());
-            let mut resultados = Vec::new();
-            for pkg in paquetes.iter().take(tope) {
-                resultados.push(analizar_app(pkg, &p));
-            }
+            let seleccion: Vec<String> = paquetes.iter().take(tope).cloned().collect();
+            // MEASURED (2026-12-04): the number of workers is the knob
+            // (`re.workers`), not a constant: the sweep can go faster (or
+            // gentler) without touching the code.
+            let n = workers().min(seleccion.len().max(1));
+            let resultados = analizar_en_paralelo(&seleccion, &p, n);
             json!({
                 "ok": true,
                 "analizadas": resultados.len(),
+                "workers": n,
                 "resultados": resultados,
                 "digest": digest(),
             })

@@ -644,7 +644,7 @@ pub fn tool_definitions() -> Value {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "enum": ["status", "snapshot", "profiles", "apply", "set_profile"] },
-                        "profile": { "type": "string" },
+                        "profile": { "type": "string", "description": "Energy profile to apply (normal | conservacion | viaje). Empty: the one configured in 'energia.perfil' (auto = the daemon chooses it from the measured state)." },
                         "confirm": { "type": "boolean", "default": false }
                     }
                 }
@@ -1670,7 +1670,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     json!({ "ok": true, "id": id })
                 }
                 "claim" => {
-                    if crate::quota_guard::nivel_global() == crate::quota_guard::Nivel::Pausa {
+                    // MEASURED (2026-12-04): the knob `cuota.pausar_en_ahorro`
+                    // also stops the new work at the SAVING level (before this
+                    // only the paused level stopped it).
+                    if crate::quota_guard::pausa_por_cuota() {
                         json!({
                             "ok": false,
                             "motivo": "quota on pause: finish your current step, save the checkpoint and wait for the reset",

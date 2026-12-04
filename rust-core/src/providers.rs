@@ -27,11 +27,11 @@ use std::time::{Duration, Instant};
 /// the file would not be found and the syntax gate of the CI would break.
 /// `include!` is resolved against the file that calls it, so the router is
 /// the SAME file in both crates.
-pub mod smart_router {
-    include!("providers/smart_router.rs");
-}
-
-pub use smart_router::{
+// MEASURED (2026-12-04): the router is a REAL module declared in `lib.rs`
+// (with `#[path]`), not an `include!` inside this file: this file is also
+// compiled by `md-backup-core` with a `#[path]`, and a child declared here
+// would be looked for in another directory there.
+pub use crate::smart_router::{
     choose_for_task, resolve_for_task, BudgetView, CostClass, ModelResolution, ProviderCapacities,
     ProviderChoice, RoutingContext, SelectionPlan, TaskComplexity, TaskRequirements, ToolProtocol,
 };
@@ -194,6 +194,16 @@ pub fn timeout_efectivo() -> Duration {
 
 /// Nº máximo de reintentos por proveedor (sólo 429/5xx/transporte/timeout).
 pub const MAX_RETRIES: u32 = 2;
+
+/// The EFFECTIVE number of retries per provider (`proveedores.reintentos`).
+///
+/// MEASURED (2026-12-04): the retries were a constant, so the knob was
+/// decoration: the UI showed it and changing it did NOTHING.  Now it is
+/// read on every call: the engine can adjust it and the adjustment takes
+/// effect without restarting the daemon.
+pub fn retries_efectivo() -> u32 {
+    crate::effective_config::u64_de("proveedores.reintentos", MAX_RETRIES as u64) as u32
+}
 
 /// Error TIPADO de una llamada a proveedor.
 ///
@@ -1258,7 +1268,9 @@ impl<'a> ChatDeps<'a> {
             quota_paused: crate::quota_guard::en_pausa,
             budget_permite: None,
             timeout: timeout_efectivo(),
-            retries: MAX_RETRIES,
+            // MEASURED (2026-12-04): the retries are the knob now
+            // (`proveedores.reintentos`), not a constant.
+            retries: retries_efectivo(),
             backoff_ms: 250,
             dormir: dormir_espera,
             local: &SEERE_LOCAL,
@@ -2871,8 +2883,8 @@ fn context_chars_of(req: &ChatRequest) -> usize {
 /// always respected (see [`resolve_model_for_task`]).
 pub fn plan_for_task(task: &TaskRequirements) -> SelectionPlan {
     let vault = load_vault();
-    let ctx = smart_router::RoutingContext::current(&vault);
-    smart_router::choose_for_task(&vault, task, &ctx)
+    let ctx = crate::smart_router::RoutingContext::current(&vault);
+    crate::smart_router::choose_for_task(&vault, task, &ctx)
 }
 
 /// The model of a task: what the user chose (ALWAYS respected) or what the
@@ -2885,8 +2897,8 @@ pub fn resolve_model_for_task(
     task: &TaskRequirements,
 ) -> ModelResolution {
     let vault = load_vault();
-    let ctx = smart_router::RoutingContext::current(&vault);
-    smart_router::resolve_for_task(&vault, explicit_model, task, &ctx)
+    let ctx = crate::smart_router::RoutingContext::current(&vault);
+    crate::smart_router::resolve_for_task(&vault, explicit_model, task, &ctx)
 }
 
 /// Master Pure Rust Chat Orchestrator — handles explicit model selection, Hybrid Rust-Tools+Cloud,
@@ -3922,9 +3934,9 @@ fn execute_chat_core(
     let mut router_note: Option<String> = None;
     if explicit_model.is_none() && !estricto {
         let task =
-            smart_router::TaskRequirements::estimate(context_chars_of(&req), !tools.is_empty());
-        let ctx = smart_router::RoutingContext::current(vault);
-        let plan = smart_router::choose_for_task(vault, &task, &ctx);
+            crate::smart_router::TaskRequirements::estimate(context_chars_of(&req), !tools.is_empty());
+        let ctx = crate::smart_router::RoutingContext::current(vault);
+        let plan = crate::smart_router::choose_for_task(vault, &task, &ctx);
         target_routed = plan.target(vault);
         // The note is published ONLY when the router really chose a provider
         // (and that provider answered): if the router had no answer, the

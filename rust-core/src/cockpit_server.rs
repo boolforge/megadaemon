@@ -12,6 +12,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -37,10 +38,89 @@ const SCUMMVM_TOOLS_DIR: &str = "/data/user/0/com.agy/files/scummvm/tools/re_pip
 /// ~2,2 GB al rustc y el OOM killer lo mataba en un contenedor de 3 GB).
 /// Aquí **delega**: una sola fuente de verdad.
 pub fn state_dir() -> String {
+    // MEASURED (2026-12-04): the knob `general.estado_dir` was documented
+    // but NOBODY read it: the state directory was ALWAYS the
+    // environment/default one.  Now it is read, but ONLY when it is set
+    // explicitly (the factory default is empty), so an instance that never
+    // touched it keeps its directory and the phone keeps booting.
+    if let Some(dir) = estado_dir_configurado() {
+        return dir;
+    }
     // UNA sola fuente de verdad: `state_dir::state_dir()` ya aísla por
     // hilo en los tests (MEASURED 2026-11-25: `devlog` escribía en la ruta
     // del móvil y en el CI no era escribible).
     crate::state_dir::state_dir()
+}
+
+/// True while the state directory is being resolved from the configuration.
+///
+/// The configuration file lives IN the state directory, so resolving the
+/// state directory from the configuration calls itself: this flag is what
+/// stops the recursion (while it is resolving, the answer is the default
+/// directory).
+thread_local! {
+    static RESOLVIENDO_ESTADO: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The resolved state directory: a BOOT decision, so it is cached.
+static ESTADO_DIR_RESUELTO: OnceLock<Option<String>> = OnceLock::new();
+
+/// The state directory as configured (`general.estado_dir`), if it is set.
+///
+/// MEASURED (2026-12-04): the knob was decoration.  Now it decides where
+/// this instance lives, but ONLY when it is set explicitly (the factory
+/// default is empty): an instance that never touched it keeps the
+/// environment/default directory.
+pub fn estado_dir_configurado() -> Option<String> {
+    if RESOLVIENDO_ESTADO.with(|f| f.get()) {
+        // We are INSIDE the resolution (the configuration is being read):
+        // the default directory is the answer (no recursion).
+        return None;
+    }
+    ESTADO_DIR_RESUELTO
+        .get_or_init(resolver_estado_dir)
+        .clone()
+}
+
+/// Reads the knob and moves the configuration with the instance.
+fn resolver_estado_dir() -> Option<String> {
+    RESOLVIENDO_ESTADO.with(|f| f.set(true));
+    // The configuration is read with the guard ON: `ruta()` asks for the
+    // state directory and gets the default one (the file that is read is
+    // the one of the default directory).
+    let configured = crate::effective_config::string_de("general.estado_dir", "");
+    RESOLVIENDO_ESTADO.with(|f| f.set(false));
+    let dir = configured.trim();
+    if dir.is_empty() {
+        return None;
+    }
+    let _ = fs::create_dir_all(dir);
+    // The instance moves WITH its configuration: when the new directory has
+    // no `config.json` yet, the one of the old directory is copied (the
+    // operator does not lose the settings of the instance).
+    let base = crate::state_dir::state_dir();
+    if dir != base {
+        copiar_config_si_falta(&base, dir);
+    }
+    Some(dir.to_string())
+}
+
+/// Copies the configuration of `desde` to `hacia` when the target has none.
+fn copiar_config_si_falta(desde: &str, hacia: &str) {
+    let origen = Path::new(desde).join(crate::effective_config::FICHERO);
+    let destino = Path::new(hacia).join(crate::effective_config::FICHERO);
+    if destino.exists() || !origen.is_file() {
+        return;
+    }
+    if let Some(dir) = destino.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let _ = fs::copy(&origen, &destino);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&destino, fs::Permissions::from_mode(0o600));
+    }
 }
 /// Directorio BASE de la instancia: el **padre** de `state_dir()`.
 ///
@@ -161,6 +241,35 @@ pub fn auth_token() -> &'static str {
         }
         t
     })
+}
+
+/// Whether the session token is synchronized with the local browser
+/// (`seguridad.sincronizar_token_navegador`).
+///
+/// MEASURED (2026-12-04): the token was injected into the page ALWAYS (for
+/// the local browser), so the knob was decoration: the UI showed it and
+/// switching it off did NOTHING.  Now it decides: with it off the browser
+/// gets NO token and has to exchange the API key for a session token
+/// (`POST /api/session/exchange`).
+pub fn sincronizar_token_navegador() -> bool {
+    crate::effective_config::bool_de("seguridad.sincronizar_token_navegador", true)
+}
+
+/// The script that hands the session token to the page (or the one that says
+/// there is none).
+///
+/// MEASURED (2026-12-04): the token only goes to the LOCAL browser (the
+/// public page must not carry it) and, now, only when the synchronization
+/// with the browser is switched on.
+fn script_token(local_browser: bool) -> String {
+    if local_browser && sincronizar_token_navegador() {
+        format!(
+            "<script>window.MEGADAEMON_TOKEN=\"{}\";window.MEGADAEMON_TOKEN_ISSUED=true;</script>",
+            auth_token()
+        )
+    } else {
+        "<script>window.MEGADAEMON_TOKEN=\"\";window.MEGADAEMON_TOKEN_ISSUED=false;</script>".to_string()
+    }
 }
 
 /// ¿La petición lleva el token correcto?
@@ -1906,14 +2015,10 @@ fn handle_client(mut stream: TcpStream) {
                 // llamada => lecturas y escrituras sin pedir nada).  La pagina
                 // PUBLICA (tunel, LAN) sigue SIN token: ahi el cliente pide la
                 // API key y la canjea por un token de sesion.
-                let inject = if local_browser {
-                    format!(
-                        "<script>window.MEGADAEMON_TOKEN=\"{}\";window.MEGADAEMON_TOKEN_ISSUED=true;</script>",
-                        auth_token()
-                    )
-                } else {
-                    "<script>window.MEGADAEMON_TOKEN=\"\";window.MEGADAEMON_TOKEN_ISSUED=false;</script>".to_string()
-                };
+                // MEASURED (2026-12-04): the token is injected only when
+                // the browser is the LOCAL one AND the synchronization with
+                // the browser is switched on (`seguridad.sincronizar_token_navegador`).
+                let inject = script_token(local_browser);
                 let html = match html.find("<script>") {
                     Some(i) => format!("{}{}{}", &html[..i], inject, &html[i..]),
                     None => format!("{}{}", inject, html),
@@ -1946,14 +2051,10 @@ fn handle_client(mut stream: TcpStream) {
                 // dispositivo se le incrusta el token de sesión; la página
                 // PÚBLICA (túnel, LAN) no lo lleva (si lo llevara, cualquiera
                 // que alcanzase el puerto obtendría el control del daemon).
-                let inject = if local_browser {
-                    format!(
-                        "<script>window.MEGADAEMON_TOKEN=\"{}\";window.MEGADAEMON_TOKEN_ISSUED=true;</script>",
-                        auth_token()
-                    )
-                } else {
-                    "<script>window.MEGADAEMON_TOKEN=\"\";window.MEGADAEMON_TOKEN_ISSUED=false;</script>".to_string()
-                };
+                // MEASURED (2026-12-04): the token is injected only when
+                // the browser is the LOCAL one AND the synchronization with
+                // the browser is switched on (`seguridad.sincronizar_token_navegador`).
+                let inject = script_token(local_browser);
                 let html = match html.find("<script>") {
                     Some(i) => format!("{}{}{}", &html[..i], inject, &html[i..]),
                     None => format!("{}{}", inject, html),
@@ -2179,14 +2280,10 @@ fn handle_client(mut stream: TcpStream) {
                 // Y escrituras funcionan en :3000 sin puente y sin pedir nada
                 // al usuario).  La página PÚBLICA (túnel, LAN) sigue SIN
                 // token: ahí el cliente pide la API key y la canjea.
-                let inject = if local_browser {
-                    format!(
-                        "<script>window.MEGADAEMON_TOKEN=\"{}\";window.MEGADAEMON_TOKEN_ISSUED=true;</script>",
-                        auth_token()
-                    )
-                } else {
-                    "<script>window.MEGADAEMON_TOKEN=\"\";window.MEGADAEMON_TOKEN_ISSUED=false;</script>".to_string()
-                };
+                // MEASURED (2026-12-04): the token is injected only when
+                // the browser is the LOCAL one AND the synchronization with
+                // the browser is switched on (`seguridad.sincronizar_token_navegador`).
+                let inject = script_token(local_browser);
                 let html = match html.find("<script>") {
                     Some(i) => format!("{}{}{}", &html[..i], inject, &html[i..]),
                     None => format!("{}{}", inject, html),
@@ -2678,7 +2775,10 @@ fn handle_client(mut stream: TcpStream) {
                 // duplicar el código) y la salud es **medida**: un TCP al
                 // /mcp local.  Si no responde, `available:false` + motivo.
                 {
-                    let mcp_endpoint = "http://127.0.0.1:9090/mcp";
+                    // MEASURED (2026-12-04): the endpoint follows the knob
+                    // (`general.puerto_mcp`): the bus advertises (and probes)
+                    // the port that is REALLY serving it.
+                    let mcp_endpoint = endpoint_mcp();
                     let probe = {
                         // El metodo `probe` vive en el trait `Prober`: se
                         // importa de forma anonima y local a este bloque
@@ -2698,7 +2798,7 @@ fn handle_client(mut stream: TcpStream) {
                         .map(|a| a.len())
                         .unwrap_or(0);
                     let raw = crate::antigravity_intel::service_bus_entry(
-                        mcp_endpoint,
+                        &mcp_endpoint,
                         "http",
                         tools,
                         &probe.reason,
@@ -4426,6 +4526,14 @@ fn spawn_supervisor_keeper(_state_dir: String) {
 }
 
 pub fn run_server(port: u16) -> Result<(), String> {
+    // MEASURED (2026-12-04): the configuration decides the port when the
+    // operator set it (`general.puerto_cockpit`); a port of the command line
+    // that is NOT the default one wins (the operator was explicit).
+    let port = if port == DEFAULT_COCKPIT_PORT {
+        puerto_cockpit_configurado().unwrap_or(port)
+    } else {
+        port
+    };
     let _ = seere_v11::export_shared_ssot_files();
     let _ = npu_bridge::pin_performance_cluster();
     ensure_live_shm("segacd");
@@ -4448,6 +4556,13 @@ pub fn run_server(port: u16) -> Result<(), String> {
         if !ports.contains(alias) {
             ports.push(*alias);
         }
+    }
+    // MEASURED (2026-12-04): the MCP port is the knob
+    // (`general.puerto_mcp`): the endpoint has to be REALLY served there
+    // (the alias list only carries the historical ports).
+    let mcp = puerto_mcp();
+    if !ports.contains(&mcp) {
+        ports.push(mcp);
     }
     ports.sort_unstable();
     ports.dedup();
@@ -4657,6 +4772,45 @@ fn spawn_listener_thread(listener: TcpListener) {
 /// gateway canónico (las rutas del dialecto Gemini ya están exentas de
 /// token en loopback, ver `necesita_token`).
 pub const ALIAS_PORTS: &[u16] = &[3000, 3030, 8080, 8090, 9090];
+
+/// The cockpit port the daemon REALLY used (the factory default).
+pub const DEFAULT_COCKPIT_PORT: u16 = 3000;
+
+/// The MCP port the daemon REALLY used (the factory default).
+pub const DEFAULT_MCP_PORT: u16 = 9090;
+
+/// The cockpit port, as configured (`general.puerto_cockpit`).
+///
+/// MEASURED (2026-12-04): the knob was decoration: the port was ALWAYS the
+/// argument of the command line.  Now it is read, but only when it is set
+/// to ANOTHER port (the factory default is the port the daemon really
+/// used), so the phone keeps booting exactly the same way.
+pub fn puerto_cockpit_configurado() -> Option<u16> {
+    let v = crate::effective_config::u64_de("general.puerto_cockpit", DEFAULT_COCKPIT_PORT as u64);
+    if v == DEFAULT_COCKPIT_PORT as u64 || !(1024..=65535).contains(&v) {
+        return None;
+    }
+    Some(v as u16)
+}
+
+/// The port where the MCP endpoint is served (`general.puerto_mcp`).
+///
+/// MEASURED (2026-12-04): the knob was decoration: the endpoint was ALWAYS
+/// the historical 9090.  Now the port is read and the cockpit BINDS it, so
+/// the endpoint that the bus advertises is the one that is really serving.
+pub fn puerto_mcp() -> u16 {
+    let v = crate::effective_config::u64_de("general.puerto_mcp", DEFAULT_MCP_PORT as u64);
+    if (1024..=65535).contains(&v) {
+        v as u16
+    } else {
+        DEFAULT_MCP_PORT
+    }
+}
+
+/// The endpoint of the MCP server, as configured.
+pub fn endpoint_mcp() -> String {
+    format!("http://127.0.0.1:{}/mcp", puerto_mcp())
+}
 
 #[cfg(test)]
 mod v2_asset_tests {

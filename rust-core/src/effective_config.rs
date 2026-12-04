@@ -55,9 +55,16 @@ pub fn por_defecto() -> Value {
             // MEASURED (2026-12-04): the factory default is the value the
             // code REALLY used ("worker", the role of a node of the swarm).
             "rol": "worker",
+            // MEASURED (2026-12-04): the ports are BOOT decisions.  The
+            // factory default is the port the daemon REALLY used and the
+            // knob only applies when it is set to another one (an instance
+            // that never touched it keeps booting exactly the same way).
             "puerto_cockpit": 3000,
             "puerto_gateway": 9090,
             "puerto_mcp": 9090,
+            // MEASURED (2026-12-04): the state directory is a BOOT decision
+            // too.  Empty means "the environment/default one" (the phone
+            // keeps its directory); the knob only applies when it is set.
             "estado_dir": ""
         },
         "seguridad": {
@@ -75,6 +82,10 @@ pub fn por_defecto() -> Value {
             // bucket of the remote agents).
             "rate_loopback": false,
             "origenes_permitidos": [],
+            // MEASURED (2026-12-04): the session token was synchronized with
+            // the local browser ALWAYS, so the knob was decoration.  Now it
+            // decides: with it off the browser gets NO token and has to
+            // exchange the API key for a session token.
             "sincronizar_token_navegador": true
         },
         "instrumentacion_agy": {
@@ -121,9 +132,18 @@ pub fn por_defecto() -> Value {
             "limite_carga_pct": 80,
             "termico_aviso_c": 45,
             "termico_hard_c": 55,
-            "termico_critico_c": 65,
+            // MEASURED (2026-12-04): the device energy policy REALLY used
+            // 80 C as the absolute ceiling, with 45 C (warning) and 55 C
+            // (critical) below it; the factory default is the measured
+            // value so wiring the knob does not change the behavior of an
+            // instance that never touched it.
+            "termico_critico_c": 80,
             "veto_trabajo_pesado": true,
-            "suelo_ram_kb": 262144,
+            // MEASURED (2026-12-04): the RAM floor REALLY used was 512 MiB
+            // (524288 kB), the value measured on the S21 Ultra; the knob
+            // was an orphan (the floor was a constant), so the factory
+            // default is the measured one.
+            "suelo_ram_kb": 524288,
             "suelo_disco_kb": 1048576
         },
         "proveedores": {
@@ -131,16 +151,32 @@ pub fn por_defecto() -> Value {
             // read it: the timeout of the provider was a constant.  Now it
             // is live and the engine can adjust it.
             "timeout_s": 45,
-            "reintentos": 3
+            // MEASURED (2026-12-04): the retries were a constant (2), so the
+            // knob was decoration: the UI showed it and changing it did
+            // NOTHING.  Now the engine reads it and the factory default is
+            // the value the code REALLY used.
+            "reintentos": 2
         },
         "cuota": {
-            "umbral_aviso_pct": 15,
-            "umbral_ahorro_pct": 5,
+            // MEASURED (2026-12-04): these two knobs are the quota REMAINING
+            // in % (the validation below requires the saving threshold to be
+            // LOWER than the warning one, so they cannot be percentages
+            // consumed).  The guard REALLY warned at 80 % consumed (= 20 %
+            // remaining) and entered the saving mode at 90 % consumed (= 10 %
+            // remaining): the factory defaults keep those measured
+            // thresholds.
+            "umbral_aviso_pct": 20,
+            "umbral_ahorro_pct": 10,
             "presupuesto_diario_usd": 5.0,
             "pausar_en_ahorro": true
         },
         "agente": {
-            "modelo": "megadaemon",
+            // MEASURED (2026-12-04): the model of the agent when the user
+            // does not choose one was a constant ("local-seere"), so the knob
+            // was decoration: the UI showed it and changing it did NOTHING.
+            // Now the engine reads it and the factory default is the value
+            // the code REALLY used.
+            "modelo": "local-seere",
             // MEASURED (2026-12-03): these defaults are the ones that the
             // voice REALLY used (they were hardcoded in voice_runtime.rs);
             // now the voice reads them from here, so the UI shows the truth.
@@ -153,7 +189,16 @@ pub fn por_defecto() -> Value {
         },
         "delegacion": {
             "ciclo_min": 30,
-            "presupuesto_diario_usd": 1.0,
+            // MEASURED (2026-12-04): the delegation had NO budget of its own
+            // (it used the global provider budget), so the knob was
+            // decoration.  Now it caps the delegation (never above the
+            // global one); 0 means "no cap of its own", which is what the
+            // code REALLY did.
+            "presupuesto_diario_usd": 0.0,
+            // MEASURED (2026-12-04): the engine applied its adjustments
+            // ALWAYS (the background cycle of main.rs), so the knob was
+            // decoration.  Now the engine asks first: with the knob off it
+            // does NOT change the accounts by itself.
             "auto_aplicar": true
         },
         "auto_mejora": {
@@ -183,21 +228,44 @@ pub fn por_defecto() -> Value {
         "drive": {
             "raiz": "MegaDaemon",
             "sincronizar": true,
-            "tablón": "activado"
+            // MEASURED (2026-12-04): it was "tablon" with Spanish values
+            // ("activado"/"solo_lectura"), which the language gate of the
+            // visible texts rightly refused.  The old key and its values are
+            // still accepted (see resonance.rs) so a config that has them
+            // keeps working.
+            "board": "enabled"
         },
         "re": {
+            // MEASURED (2026-12-04): the Java of the Ghidra engine was
+            // ALWAYS autodetected, so the knob was decoration.  Now it
+            // decides: "auto" | "jdk" | the path of a JAVA_HOME.
             "ghidra_java": "auto",
-            "timeout_ms": 120000,
-            "workers": 2
+            // MEASURED (2026-12-04): the timeout of ONE unit of work of the
+            // RE pipeline was a constant (20 s), so the knob was decoration.
+            // Now the engine reads it and the factory default is the value
+            // the code REALLY used.
+            "timeout_ms": 20000,
+            // MEASURED (2026-12-04): the batch analyzed the apps ONE BY ONE,
+            // so the knob was decoration.  Now it is the number of apps
+            // analyzed in parallel (1 keeps the sequential behavior).
+            "workers": 1
         },
         "tunel": {
             "activado": true,
             "publicar_url": true,
-            "duckdns_intervalo_s": 900
+            // MEASURED (2026-12-04): the factory default is the value the
+            // DuckDNS updater REALLY used: its loop interval was the
+            // constant 300 s (`duckdns-updater --interval` default), so
+            // wiring the knob does not change the cadence of anybody.
+            "duckdns_intervalo_s": 300
         },
         "ui": {
+            // MEASURED (2026-12-04): the factory default is the value the
+            // cockpit REALLY used (it polled the active view every 30 s), so
+            // wiring the knob does not change the behavior of an instance
+            // that never touched it.
             "tema": "auto",
-            "auto_refresco_ms": 4000,
+            "auto_refresco_ms": 30000,
             "mostrar_logs": true,
             "log_lineas": 200
         }

@@ -384,6 +384,34 @@ pub fn intervalo_con(knob: u64, minutos: u64) -> u64 {
     }
 }
 
+/// Is the automatic updater enabled (the knob `auto_update.activo`)?
+///
+/// MEASURED (2026-12-04): this knob was documented and NOBODY read it: the
+/// auto-update thread was ALWAYS started and only `MD_NO_AUTO_UPDATE=1`
+/// stopped it.  Now the configuration decides.
+///
+/// The environment wins over the knob (the documented layering): when
+/// `MD_NO_AUTO_UPDATE` is present it decides on its own (`1`/`true`/`yes` =
+/// off), because the configuration engine maps that variable to this very
+/// knob.
+pub fn auto_update_activo() -> bool {
+    match std::env::var("MD_NO_AUTO_UPDATE") {
+        Ok(v) => !matches!(v.trim(), "1" | "true" | "yes"),
+        Err(_) => crate::effective_config::bool_de("auto_update.activo", true),
+    }
+}
+
+/// Should the daemon restart itself after a new version is installed (the
+/// knob `auto_update.reiniciar_despues`)?
+///
+/// MEASURED (2026-12-04): this knob was documented and NOBODY read it: the
+/// daemon ALWAYS restarted (exit code 10) after installing a new version.
+/// Now the configuration decides: with the knob off the new binary stays
+/// installed and enters service on the next restart.
+pub fn reiniciar_despues() -> bool {
+    crate::effective_config::bool_de("auto_update.reiniciar_despues", true)
+}
+
 /// Lanza el hilo de **auto-actualización permanente**.
 ///
 /// DECISIÓN DEL USUARIO (2026-11-22): *"que megadaemon se auto actualice
@@ -404,7 +432,10 @@ pub fn intervalo_con(knob: u64, minutos: u64) -> u64 {
 ///   binary, relaunch me").  If there is no supervisor, the process does **not** exit:
 ///   the new binary stays installed and is applied on the next restart.
 pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
-    if std::env::var("MD_NO_AUTO_UPDATE").ok().as_deref() == Some("1") {
+    // MEASURED (2026-12-04): the knob `auto_update.activo` was documented and
+    // NOBODY read it: the thread was ALWAYS started (only the environment
+    // could stop it).  Now the configuration decides.
+    if !auto_update_activo() {
         return;
     }
     let intervalo = intervalo_de_auto_update(minutos);
@@ -449,8 +480,19 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
                         // supervisor relaunches the daemon with the new binary.
                         // If there is no supervisor, it does NOT exit: the binary stays
                         // installed for the next restart.
-                        if supervisor_presente() {
+                        //
+                        // MEASURED (2026-12-04): the knob
+                        // `auto_update.reiniciar_despues` was documented and
+                        // NOBODY read it: the daemon ALWAYS restarted here.
+                        // Now the configuration decides.
+                        if supervisor_presente() && reiniciar_despues() {
                             std::process::exit(10);
+                        }
+                        if !reiniciar_despues() {
+                            registrar(
+                                "the restart after the update is disabled by the configuration \
+                                 (auto_update.reiniciar_despues): the new binary enters service on the next restart",
+                            );
                         }
                     }
                     // MEASURED (2026-11-25, phone): the binary on disk was the
@@ -458,7 +500,7 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
                     // drift).  Now it restarts in that case too.
                     Ok(r) if r.reiniciar => {
                         registrar(&format!("{}: {}", r.short, r.detalle));
-                        if supervisor_presente() {
+                        if supervisor_presente() && reiniciar_despues() {
                             std::process::exit(10);
                         }
                     }
@@ -472,8 +514,17 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
                         &sha_en_disco()[..7.min(sha_en_disco().len())],
                         &sha_de_arranque()[..7.min(sha_de_arranque().len())]
                     ));
-                    if supervisor_presente() {
+                    // MEASURED (2026-12-04): the knob
+                    // `auto_update.reiniciar_despues` decides whether the
+                    // daemon restarts itself here (it ALWAYS did).
+                    if supervisor_presente() && reiniciar_despues() {
                         std::process::exit(10);
+                    }
+                    if !reiniciar_despues() {
+                        registrar(
+                            "the restart is disabled by the configuration \
+                             (auto_update.reiniciar_despues): the binary on disk enters service on the next restart",
+                        );
                     }
                 }
                 Accion::Nada => {}

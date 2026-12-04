@@ -79,6 +79,17 @@ pub fn canonical_efectiva() -> String {
     }
 }
 
+/// May the daemon publish its URL OUTSIDE (the knob `tunel.publicar_url`)?
+///
+/// MEASURED (2026-12-04): this knob was documented and NOBODY read it: the
+/// channel was ALWAYS published (a public paste and the public repository),
+/// whatever the configuration said.  Now the configuration decides: with the
+/// knob off the LOCAL state is still written (the daemon and the fleet read
+/// it) but no URL leaves the device.
+pub fn publicacion_url_activada() -> bool {
+    crate::effective_config::bool_de("tunel.publicar_url", true)
+}
+
 /// Publica un fichero en el repo con la **Contents API** de GitHub ⇒ la URL
 /// `raw` de ese fichero es estable y siempre sirve la última versión.
 ///
@@ -431,6 +442,20 @@ pub fn publish(
     if let Some(o) = publico.as_object_mut() {
         o.insert("prev_paste".to_string(), json!(paste_previo));
     }
+    // MEASURED (2026-12-04): the knob `tunel.publicar_url` was documented
+    // and NOBODY read it: the daemon ALWAYS published its URL in a public
+    // paste.  Now the configuration decides: with the knob off the local
+    // state is kept (the daemon needs it) but NOTHING leaves the device.
+    if !publicacion_url_activada() {
+        let _ = write_channel_json(state_dir, &estado);
+        return json!({
+            "ok": true,
+            "published": false,
+            "detail": "the URL publication is disabled by the configuration (tunel.publicar_url)",
+            "channel": estado,
+        });
+    }
+
     let texto = serde_json::to_string_pretty(&publico).unwrap_or_default();
     match publish_paste(&texto) {
         Some(url_paste) => {

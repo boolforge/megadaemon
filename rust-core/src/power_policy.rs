@@ -160,23 +160,49 @@ pub fn read_power_state() -> PowerState {
     st
 }
 
+/// Whether the TEMPERATURE has to veto the heavy work.
+///
+/// MEASURED (2026-12-04): the knob `energia.veto_trabajo_pesado` was
+/// documented but nobody read it: the veto of the heavy work was hardcoded
+/// in the thermal policies.  With the knob off, the temperature alone does
+/// NOT stop the heavy work (the user takes that risk: e.g. a phone with an
+/// active cooler).  The BATTERY vetoes (empty battery, low battery without
+/// a charger) are NOT affected: those are about the battery, not about the
+/// temperature.
+fn veto_trabajo_pesado() -> bool {
+    crate::effective_config::bool_de("energia.veto_trabajo_pesado", true)
+}
+
 /// Deriva la política operativa del estado de energía.
 pub fn policy_for(st: &PowerState) -> Policy {
     let cap = st.capacity_pct.unwrap_or(100);
     let batt_t = st.battery_temp_c.unwrap_or(0.0);
     let cpu_t = st.cpu_temp_c.unwrap_or(0.0);
+    let veto = veto_trabajo_pesado();
 
     // 1) CRÍTICO: batería casi vacía y sin cargador, o calor extremo.
-    if (!st.charging && cap <= 15) || batt_t >= 50.0 || cpu_t >= 75.0 {
+    let bateria_critica = !st.charging && cap <= 15;
+    let calor_critico = batt_t >= 50.0 || cpu_t >= 75.0;
+    if bateria_critica || calor_critico {
         return Policy {
             name: "critical",
             max_turns: 1,
             prefer_local: true,
-            allow_heavy: false,
+            // The empty battery always stops the heavy work; the heat only
+            // stops it when the veto is enabled.
+            allow_heavy: !(calor_critico && !veto),
             max_tokens: 256,
             reason: format!(
-                "bateria {}% cargando={} batt={:.1}C cpu={:.1}C -> modo critico: solo local, sin trabajo pesado",
-                cap, st.charging, batt_t, cpu_t
+                "bateria {}% cargando={} batt={:.1}C cpu={:.1}C -> modo critico: solo local, sin trabajo pesado{}",
+                cap,
+                st.charging,
+                batt_t,
+                cpu_t,
+                if veto {
+                    ""
+                } else {
+                    " (heavy-work veto disabled by configuration)"
+                }
             ),
         };
     }
@@ -186,16 +212,24 @@ pub fn policy_for(st: &PowerState) -> Policy {
     //    cluster grande) es un estado normal de Android y no puede tapar una
     //    temperatura dangerousa (HW-15).
     if st.thermal_hot || cpu_t >= 62.0 {
+        let reason = if veto {
+            format!(
+                "cpu {:.1}C (thermal_hot={}) -> limitacion termica: sin trabajos pesados",
+                cpu_t, st.thermal_hot
+            )
+        } else {
+            format!(
+                "cpu {:.1}C (thermal_hot={}) -> thermal limit reached, but the heavy-work veto is disabled by configuration",
+                cpu_t, st.thermal_hot
+            )
+        };
         return Policy {
             name: "thermal",
             max_turns: 2,
             prefer_local: false,
-            allow_heavy: false,
+            allow_heavy: !veto,
             max_tokens: 384,
-            reason: format!(
-                "cpu {:.1}C (thermal_hot={}) -> limitacion termica: sin trabajos pesados",
-                cpu_t, st.thermal_hot
-            ),
+            reason,
         };
     }
 

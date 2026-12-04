@@ -212,6 +212,58 @@ pub fn builtin_profiles() -> Vec<Profile> {
     ]
 }
 
+/// The energy profile the daemon has to use (the knob `energia.perfil`).
+///
+/// MEASURED (2026-12-04): the knob was documented but nobody read it: the
+/// active profile came only from the state file (the MCP tool) and, with no
+/// profile stored, the daemon always chose by itself.  "auto" (the factory
+/// value) keeps that automatic choice; any other value forces that profile
+/// (as long as it exists and is enabled).
+pub fn perfil_configurado() -> String {
+    crate::effective_config::string_de("energia.perfil", "auto")
+}
+
+/// The profile to apply: the one asked for (stored or given) wins, and the
+/// configured one is the fallback.  An empty string means "choose by
+/// yourself" (the automatic choice).
+pub fn perfil_efectivo(explicit: &str) -> String {
+    if !explicit.is_empty() {
+        return explicit.to_string();
+    }
+    let cfg = perfil_configurado();
+    if cfg.is_empty() || cfg.eq_ignore_ascii_case("auto") {
+        String::new()
+    } else {
+        cfg
+    }
+}
+
+/// The global charge limit (the knob `energia.limite_carga_pct`).
+///
+/// MEASURED (2026-12-04): the knob was an orphan: the charge limit came
+/// only from the profile (80 % for "conservacion", 85 % for "viaje" and no
+/// limit at all for "normal").  Now it is the limit used by the profiles
+/// that do not define one.
+pub fn limite_carga_global() -> u8 {
+    crate::effective_config::u64_de("energia.limite_carga_pct", 80).min(100) as u8
+}
+
+/// The global ceiling of the thermal veto (the knob `energia.termico_aviso_c`).
+///
+/// MEASURED (2026-12-04): the knob was an orphan: the thermal veto used the
+/// limit of the profile only (45/42/44 C).  Now the strictest of the two
+/// wins: the daemon never runs heavy work above this temperature (the knob
+/// can tighten the profiles, never loosen them).
+pub fn techo_termico_global() -> f32 {
+    crate::effective_config::u64_de("energia.termico_aviso_c", 45) as f32
+}
+
+/// Whether the temperature vetoes the heavy work (the knob
+/// `energia.veto_trabajo_pesado`).
+pub fn veto_trabajo_pesado() -> bool {
+    crate::effective_config::bool_de("energia.veto_trabajo_pesado", true)
+}
+
 /// Elige el perfil activo según el estado y las reglas del usuario.
 ///
 /// `explicit` es el perfil pedido a mano (si existe y está activo, gana).
@@ -237,7 +289,10 @@ pub fn choose_profile(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> 
         .iter()
         .filter(|p| p.enabled)
         .filter_map(|p| p.thermal_limit_c)
-        .fold(None, |a: Option<f32>, b| Some(a.map_or(b, |x| x.min(b))));
+        .fold(None, |a: Option<f32>, b| Some(a.map_or(b, |x| x.min(b))))
+        // The global ceiling (`energia.termico_aviso_c`) can tighten the
+        // profiles, never loosen them.
+        .map(|l| l.min(techo_termico_global()));
     if let Some(limit) = min_limit {
         if snap.is_hot(limit) {
             if let Some(p) = profiles
@@ -261,13 +316,18 @@ pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision
     let mut actions = Vec::new();
     let mut reasons = Vec::new();
 
-    // 1. Límite de carga.
-    if let (Some(limit), Some(current)) = (profile.charge_limit_pct, snap.charge_limit_pct) {
-        if limit != current {
-            actions.push(EnergyAction::SetChargeLimit(limit));
+    // 1. Charge limit: the limit of the profile wins; when the profile does
+    //    not define one, the global knob (`energia.limite_carga_pct`) is used.
+    let (limite, origen) = match profile.charge_limit_pct {
+        Some(p) => (p, "profile"),
+        None => (limite_carga_global(), "config"),
+    };
+    if let Some(current) = snap.charge_limit_pct {
+        if current != limite {
+            actions.push(EnergyAction::SetChargeLimit(limite));
             reasons.push(format!(
-                "límite de carga {}% ≠ {}% configurado en el perfil '{}'",
-                current, limit, profile.name
+                "charge limit {}% != the {}% configured in the {} ('{}')",
+                current, limite, origen, profile.name
             ));
         }
     }
@@ -299,10 +359,14 @@ pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision
         }
     }
 
-    // 3. Política térmica.
-    if let Some(limit) = profile.thermal_limit_c {
+    // 3. Thermal policy: the strictest of the profile and the global knob
+    //    (`energia.termico_aviso_c`) wins, and the veto of the heavy work can
+    //    be switched off from the configuration (`energia.veto_trabajo_pesado`).
+    if let Some(profile_limit) = profile.thermal_limit_c {
+        let limit = profile_limit.min(techo_termico_global());
+        let veto = veto_trabajo_pesado();
         let hot = snap.is_hot(limit);
-        if hot && profile.heavy_allowed {
+        if hot && profile.heavy_allowed && veto {
             actions.push(EnergyAction::RestrictHeavy(true));
             reasons.push(format!(
                 "temperatura {:?}°C ≥ umbral {}°C: se veta el trabajo pesado",
@@ -326,6 +390,13 @@ pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision
                 "perfil '{}' ya veta el trabajo pesado (temperatura {:?}°C)",
                 profile.name,
                 snap.max_zone_temp()
+            ));
+        }
+        if hot && profile.heavy_allowed && !veto {
+            reasons.push(format!(
+                "temperature {:?}°C >= the {}°C limit, but the heavy-work veto is disabled by configuration",
+                snap.max_zone_temp(),
+                limit
             ));
         }
     }

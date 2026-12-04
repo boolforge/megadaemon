@@ -121,13 +121,42 @@ fn umbral(nombre: &str, defecto: f64) -> f64 {
         .unwrap_or(defecto)
 }
 
-/// Umbral de aviso (%).
-pub fn umbral_aviso() -> f64 {
-    umbral("MD_QUOTA_AVISO", 80.0)
+/// Threshold of an environment variable, but only when it is set.
+fn umbral_env(nombre: &str) -> Option<f64> {
+    std::env::var(nombre)
+        .ok()
+        .and_then(|v| v.parse::<f64>().ok())
 }
-/// Umbral de ahorro (%).
+
+/// Warning threshold, as the percentage of the quota CONSUMED.
+///
+/// MEASURED (2026-12-04): this threshold was the environment variable
+/// MD_QUOTA_AVISO with a hardcoded 80, so the knob `cuota.umbral_aviso_pct`
+/// was an orphan.  Now the knob is the canonical source: it counts the
+/// quota REMAINING (the config validation asks for a saving threshold LOWER
+/// than the warning one, so it cannot be a percentage consumed), hence the
+/// consumed threshold is 100 - remaining.  The environment variable still
+/// wins (that is how a deployed instance moves it without touching the
+/// file).
+pub fn umbral_aviso() -> f64 {
+    if let Some(v) = umbral_env("MD_QUOTA_AVISO") {
+        return v;
+    }
+    let restante = crate::effective_config::u64_de("cuota.umbral_aviso_pct", 20) as f64;
+    (100.0 - restante).clamp(0.0, 100.0)
+}
+/// Saving threshold, as the percentage of the quota CONSUMED.
+///
+/// MEASURED (2026-12-04): same story as [`umbral_aviso`]: the knob
+/// `cuota.umbral_ahorro_pct` counts the quota REMAINING (factory value 10,
+/// the measured 90 % consumed) and the environment variable MD_QUOTA_AHORRO
+/// still wins.
 pub fn umbral_ahorro() -> f64 {
-    umbral("MD_QUOTA_AHORRO", 90.0)
+    if let Some(v) = umbral_env("MD_QUOTA_AHORRO") {
+        return v;
+    }
+    let restante = crate::effective_config::u64_de("cuota.umbral_ahorro_pct", 10) as f64;
+    (100.0 - restante).clamp(0.0, 100.0)
 }
 /// Umbral de pausa (%).
 pub fn umbral_pausa() -> f64 {
@@ -496,6 +525,21 @@ pub fn estado(provider: Option<&str>) -> Vec<Estado> {
 pub fn nivel_global() -> Nivel {
     let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
     m.values().map(|e| e.nivel).max().unwrap_or(Nivel::Normal)
+}
+
+/// Whether the daemon has to stop taking NEW work because of the quota.
+///
+/// MEASURED (2026-12-04): the knob `cuota.pausar_en_ahorro` was documented
+/// but nobody read it: only the PAUSED level stopped the work.  With the
+/// knob on (its factory value is true) the SAVING level stops it too: at
+/// 90 % of the quota burned, starting a new task spends the last tokens.
+/// With the knob off, only the paused level stops the work.
+pub fn pausa_por_cuota() -> bool {
+    let nivel = nivel_global();
+    if nivel >= Nivel::Pausa {
+        return true;
+    }
+    nivel >= Nivel::Ahorro && crate::effective_config::bool_de("cuota.pausar_en_ahorro", true)
 }
 
 /// Espera por defecto cuando el proveedor dice 429 pero **no** dice cuándo

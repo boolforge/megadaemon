@@ -51,11 +51,9 @@ use std::path::PathBuf;
 /// The hub lives in its OWN file (`conversation_hub.rs`) but it is pulled in
 /// with `include!` (the same pattern as `providers/smart_router.rs`): the
 /// module registry of the crate is not touched.
-pub mod conversation_hub {
-    include!("sync/conversation_hub.rs");
-}
-
-pub use conversation_hub::{import_all, import_source, inventory, last_import, tick};
+// MEASURED (2026-12-04): the hub is a REAL module declared in `lib.rs` (with
+// `#[path]`), not an `include!` inside this file.
+pub use crate::conversation_hub::{import_all, import_source, inventory, last_import, tick};
 
 /// Extractor Python embebido en el binario (ver `assets/sync_extract.py`).
 const EXTRACTOR_SRC: &str = include_str!("../assets/sync_extract.py");
@@ -843,15 +841,15 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "harvest_sessions" => Some(crate::sync_web::harvest_sessions()),
         "ingest_export" => Some(crate::sync_web::ingest_export(&s("path"))),
         "get_conversation" => Some(get_conversation(&s("service"), &s("conversation_id"))),
-        "conversation_hub" => Some(crate::sync::conversation_hub::inventory()),
+        "conversation_hub" => Some(crate::conversation_hub::inventory()),
         "import_conversations" => {
             let source = s("source");
             if source.is_empty() {
-                let mut opts = crate::sync::conversation_hub::default_options();
+                let mut opts = crate::conversation_hub::default_options();
                 opts.include_network = b("include_network");
-                Some(crate::sync::conversation_hub::import_all(&opts))
+                Some(crate::conversation_hub::import_all(&opts))
             } else {
-                Some(crate::sync::conversation_hub::import_source(&source))
+                Some(crate::conversation_hub::import_source(&source))
             }
         }
         _ => None,

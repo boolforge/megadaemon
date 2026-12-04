@@ -72,6 +72,7 @@
   "routes.post.api.v2.tasks.release": "Releases a task back to `queued`; only its holder can release it.",
   "routes.post.api.v2.tasks.report": "Reports the result of a task (done/failed) along with its report.",
   "routes.post.api.v2.voice": "Voice action: status | whoami | plan | act | speak.",
+  "routes.get.api.v2.ui.config": "The knobs the web UI applies when it starts: the theme (auto|light|dark), the auto-refresh interval of the active view in milliseconds, the default number of log lines and whether the logs are shown at all.",
   "ui.actions": "Actions",
   "ui.available_languages": "Available languages",
   "ui.catalog": "Catalog",

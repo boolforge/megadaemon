@@ -317,27 +317,69 @@ fn find_analyze_headless(cfg: &GhidraConfig) -> (Option<PathBuf>, Vec<String>) {
     (None, searched)
 }
 
+/// The Java route of the Ghidra engine (`re.ghidra_java`).
+///
+/// MEASURED (2026-12-04): the Java was ALWAYS autodetected, so the knob was
+/// decoration: the UI showed it and changing it did NOTHING.  Now it
+/// decides:
+/// * `auto` (the factory default): autodetect, exactly as before;
+/// * `jdk`: only a FULL JDK is accepted (a JRE is skipped): Ghidra COMPILES
+///   its Java scripts with `javac`, so a JRE fails later with a confusing
+///   error instead of a clear one here;
+/// * a path: that directory IS the `JAVA_HOME` and nothing else is looked
+///   at (the operator says which Java, not which one is found first).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum JavaRuta {
+    /// Autodetect (the factory default).
+    Auto,
+    /// Only a full JDK (with `javac`) is accepted.
+    SoloJdk,
+    /// This exact directory is the `JAVA_HOME`.
+    Fijo(PathBuf),
+}
+
+/// The Java route of the Ghidra engine, as configured (`re.ghidra_java`).
+pub fn java_ruta() -> JavaRuta {
+    let v = crate::effective_config::string_de("re.ghidra_java", "auto");
+    let v = v.trim();
+    match v.to_ascii_lowercase().as_str() {
+        "" | "auto" => JavaRuta::Auto,
+        "jdk" => JavaRuta::SoloJdk,
+        otro => JavaRuta::Fijo(PathBuf::from(otro)),
+    }
+}
+
 /// Busca un JDK utilizable: `JAVA_HOME` configurado, `JAVA_HOME` del entorno,
 /// PATH, o `/usr/lib/jvm/*`.
+///
+/// MEASURED (2026-12-04): WHICH java is used is now the knob
+/// (`re.ghidra_java`): the route decides the candidates and what counts as
+/// a valid Java.  `auto` keeps the autodetection of always.
 fn find_java(cfg: &GhidraConfig) -> (Option<PathBuf>, Option<PathBuf>, bool, Vec<String>) {
     let mut searched: Vec<String> = Vec::new();
     let mut candidates: Vec<PathBuf> = Vec::new();
+    let ruta = java_ruta();
 
-    if let Some(jh) = &cfg.java_home {
-        candidates.push(jh.clone());
-    }
-    if let Ok(jh) = std::env::var("JAVA_HOME") {
-        candidates.push(PathBuf::from(jh));
-    }
-    if let Ok(jh) = std::env::var("MD_JAVA_HOME") {
-        candidates.push(PathBuf::from(jh));
-    }
-    for d in path_dirs() {
-        candidates.push(d);
-    }
-    if let Ok(entries) = fs::read_dir("/usr/lib/jvm") {
-        for e in entries.flatten() {
-            candidates.push(e.path());
+    match &ruta {
+        JavaRuta::Fijo(dir) => candidates.push(dir.clone()),
+        JavaRuta::Auto | JavaRuta::SoloJdk => {
+            if let Some(jh) = &cfg.java_home {
+                candidates.push(jh.clone());
+            }
+            if let Ok(jh) = std::env::var("JAVA_HOME") {
+                candidates.push(PathBuf::from(jh));
+            }
+            if let Ok(jh) = std::env::var("MD_JAVA_HOME") {
+                candidates.push(PathBuf::from(jh));
+            }
+            for d in path_dirs() {
+                candidates.push(d);
+            }
+            if let Ok(entries) = fs::read_dir("/usr/lib/jvm") {
+                for e in entries.flatten() {
+                    candidates.push(e.path());
+                }
+            }
         }
     }
 
@@ -353,10 +395,22 @@ fn find_java(cfg: &GhidraConfig) -> (Option<PathBuf>, Option<PathBuf>, bool, Vec
         }
         let javac = base.join("bin").join("javac");
         let is_jdk = is_executable_file(&javac);
-        let home = base
-            .parent()
-            .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| base.clone());
+        // MEASURED (2026-12-04): with the route `jdk` a JRE is NOT enough:
+        // Ghidra compiles its Java scripts, so the engine keeps looking for
+        // a real JDK and says (with the list of paths) that there is none.
+        if matches!(ruta, JavaRuta::SoloJdk) && !is_jdk {
+            continue;
+        }
+        // MEASURED (2026-12-04): the fixed route hands over the EXACT
+        // directory the operator wrote (a `JAVA_HOME` is the directory that
+        // holds `bin/java`).
+        let home = match &ruta {
+            JavaRuta::Fijo(dir) => dir.clone(),
+            _ => base
+                .parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_else(|| base.clone()),
+        };
         return (Some(java), Some(home), is_jdk, searched);
     }
     (None, None, false, searched)

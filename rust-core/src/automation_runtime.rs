@@ -996,12 +996,21 @@ pub fn energy_status() -> Value {
     let snap = energy_snapshot();
     let profiles = load_profiles();
     let active = load_active_profile();
-    let decision = crate::energy_automation::decide(&snap, &profiles, &active);
+    // The stored profile wins; the configured one (`energia.perfil`) is the
+    // fallback when nothing was stored.
+    let perfil = crate::energy_automation::perfil_efectivo(&active);
+    let decision = crate::energy_automation::decide(&snap, &profiles, &perfil);
     json!({
         "ok": true,
         // Se reutiliza el serializador del modulo (una sola definicion).
         "snapshot": crate::energy_automation::snapshot_to_json(&snap),
         "active_profile": active,
+        "configured_profile": crate::energy_automation::perfil_configurado(),
+        "config": {
+            "charge_limit_pct": crate::energy_automation::limite_carga_global(),
+            "thermal_ceiling_c": crate::energy_automation::techo_termico_global(),
+            "heavy_work_veto": crate::energy_automation::veto_trabajo_pesado(),
+        },
         "decision": json!({
             "profile": decision.profile,
             "reasons": decision.reasons,
@@ -1014,7 +1023,10 @@ pub fn energy_status() -> Value {
 pub fn energy_apply(profile: &str) -> Value {
     let snap = energy_snapshot();
     let profiles = load_profiles();
-    let decision = crate::energy_automation::decide(&snap, &profiles, profile);
+    // The profile asked for wins; the configured one (`energia.perfil`) is the
+    // fallback when the caller does not ask for any.
+    let perfil = crate::energy_automation::perfil_efectivo(profile);
+    let decision = crate::energy_automation::decide(&snap, &profiles, &perfil);
     let mut results = Vec::new();
     for a in &decision.actions {
         let r = apply_energy_action(a);

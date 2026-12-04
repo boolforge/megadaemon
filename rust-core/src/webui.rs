@@ -188,6 +188,12 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         // them.
         ("GET", "/api/v2/inventario"),
         ("GET", "/api/v2/devlog"),
+        // MEASURED (2026-12-04, the boss): the `ui.*` knobs of the
+        // configuration were documented but NOBODY read them: the cockpit
+        // painted its own theme, polled every 30 s and asked for 200 log
+        // lines, whatever the daemon said.  This route serves the four
+        // values the UI really applies when it starts.
+        ("GET", "/api/v2/ui-config"),
     ]
 }
 
@@ -287,6 +293,7 @@ pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/backups", t("routes.get.api.v2.backups")),
         ("GET", "/api/v2/inventario", t("routes.get.api.v2.inventario")),
         ("GET", "/api/v2/devlog", t("routes.get.api.v2.devlog")),
+        ("GET", "/api/v2/ui-config", t("routes.get.api.v2.ui.config")),
     ]
 }
 
@@ -5850,6 +5857,23 @@ pub fn config_view() -> Value {
     crate::effective_config::informe()
 }
 
+/// **UI config**: the four knobs that the web UI applies when it starts.
+///
+/// MEASURED (2026-12-04, the boss): the `ui.*` knobs were documented in the
+/// configuration but NOBODY read them: the cockpit painted its own theme
+/// (`auto`), polled the active view every 30 s and asked for 200 log lines,
+/// whatever the daemon said.  These are the values the UI really uses, read
+/// from the effective configuration (factory + file + environment).
+pub fn ui_config_view() -> Value {
+    json!({
+        "ok": true,
+        "tema": crate::effective_config::string_de("ui.tema", "auto"),
+        "auto_refresco_ms": crate::effective_config::u64_de("ui.auto_refresco_ms", 30000),
+        "log_lineas": crate::effective_config::u64_de("ui.log_lineas", 200),
+        "mostrar_logs": crate::effective_config::bool_de("ui.mostrar_logs", true),
+    })
+}
+
 /// **Config**: applies changes (validates before writing).
 pub fn config_apply(body: &Value) -> Value {
     // Accepted format: {"cambios": {...}} or the plain object.
@@ -6547,6 +6571,8 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("GET", "/api/v2/logs") => logs_view(query),
             ("GET", "/api/v2/config") => config_view(),
             ("POST", "/api/v2/config") => config_apply(&b),
+            // The knobs of the UI itself: the cockpit reads them when it starts.
+            ("GET", "/api/v2/ui-config") => ui_config_view(),
             ("GET", "/api/v2/tools") => tools_catalogo(),
             ("GET", "/api/v2/nodes/detalle") => nodes_detalle(),
             ("GET", "/api/v2/system") => sistema_view(),
@@ -6903,6 +6929,31 @@ mod tests {
             assert!(!seen.contains(&key), "ruta duplicada: {}", key);
             seen.push(key);
         }
+    }
+
+    /// The route of the UI knobs has to serve the four knobs the cockpit
+    /// applies (and the route has to be in the table: the UI asks for it).
+    #[test]
+    fn la_ruta_de_la_ui_sirve_los_cuatro_mandos_de_la_interfaz() {
+        assert!(
+            api_v2_routes().contains(&("GET", "/api/v2/ui-config")),
+            "the route of the UI knobs is not in the table"
+        );
+        let v = ui_config_view();
+        assert_eq!(v["ok"], json!(true));
+        for k in ["tema", "auto_refresco_ms", "log_lineas", "mostrar_logs"] {
+            assert!(v.get(k).is_some(), "the knob {} is missing", k);
+        }
+        assert!(
+            ["auto", "light", "dark"].contains(&v["tema"].as_str().unwrap_or("")),
+            "the theme is not one of the three known ones: {}",
+            v["tema"]
+        );
+        // The values come from the configuration, not from a constant here.
+        assert_eq!(
+            v["auto_refresco_ms"].as_u64().unwrap_or(0),
+            crate::effective_config::u64_de("ui.auto_refresco_ms", 30000)
+        );
     }
 
     #[test]

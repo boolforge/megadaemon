@@ -24,6 +24,14 @@
 #![warn(missing_docs)]
 
 pub mod accelerator_policy;
+// MEASURED (2026-12-04): these two lived as `include!` inside their parent
+// to avoid this file.  They are real modules now (the `#[path]` keeps them
+// where they are; a child declared in `providers.rs` would be looked for in
+// another directory by the crate that includes it with `#[path]`).
+#[path = "providers/smart_router.rs"]
+pub mod smart_router;
+#[path = "sync/conversation_hub.rs"]
+pub mod conversation_hub;
 pub mod acp_schema;
 pub mod acp_session_store;
 pub mod adb_client;

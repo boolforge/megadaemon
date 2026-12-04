@@ -56,6 +56,17 @@ pub fn state_file() -> PathBuf {
 /// Dominio por defecto si `instance.json` no lo trae.
 pub const DEFAULT_DOMAIN: &str = "mdtmfnc.duckdns.org";
 
+/// The interval of the DuckDNS updater loop (in seconds).
+///
+/// MEASURED (2026-12-04): the knob `tunel.duckdns_intervalo_s` was
+/// documented and NOBODY read it: the cadence was the constant of the
+/// binary (300 s).  Now the configuration decides and the factory default
+/// is the value the code REALLY used (300 s), so wiring the knob does not
+/// change the cadence of anybody.
+pub fn intervalo_actualizacion(defecto: u64) -> u64 {
+    crate::effective_config::u64_de("tunel.duckdns_intervalo_s", defecto)
+}
+
 /// Segundos sin timeout: DuckDNS es un Form submit, responde en <2 s.
 const HTTP_TIMEOUT: u64 = 8;
 

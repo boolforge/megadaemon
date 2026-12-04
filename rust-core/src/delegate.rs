@@ -67,6 +67,17 @@ pub const EWMA_ALPHA: f32 = 0.30;
 /// mala), para que un solo éxito la mejore y un solo fallo laCastigue.
 pub const QUALITY_PRIOR: f32 = 0.5;
 
+/// Whether the engine may apply its adjustments BY ITSELF
+/// (`delegacion.auto_aplicar`).
+///
+/// MEASURED (2026-12-04): the adjustments were applied ALWAYS (the
+/// background cycle of main.rs), so the knob was decoration: the UI showed
+/// it and switching it off did NOTHING.  Now the engine reads it: with the
+/// knob off it does NOT change the accounts by itself.
+pub fn auto_apply_enabled() -> bool {
+    crate::effective_config::bool_de("delegacion.auto_aplicar", true)
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Tipos públicos
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1602,7 +1613,20 @@ impl DelegateEngine {
     /// Aplica las recomendaciones validando cada una.  Es **todo o nada**:
     /// si alguna ajuste es inválido, no se aplica ninguno y se devuelve el
     /// error.
+    ///
+    /// MEASURED (2026-12-04): the adjustments were applied ALWAYS (the
+    /// background cycle of main.rs applies them every `delegacion.ciclo_min`
+    /// minutes), so the knob `delegacion.auto_aplicar` was decoration.  Now
+    /// the engine asks first: with the knob off it does NOT change the
+    /// accounts by itself and says why.
     pub fn apply_adjustments(&mut self, adj: &[Adjustment]) -> Result<(), String> {
+        if !auto_apply_enabled() {
+            return Err(
+                "the automatic application of the delegation is off (delegacion.auto_aplicar): \
+                 no adjustment was applied"
+                    .to_string(),
+            );
+        }
         // Fase 1: validar (sin tocar nada).
         for a in adj {
             if !self.accounts.iter().any(|x| x.id == a.account) {
@@ -1939,10 +1963,21 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
             };
         }
     }
-    let limite = crate::providers::daily_budget_snapshot()
+    let limite_global = crate::providers::daily_budget_snapshot()
         .get("limit_usd")
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0);
+    // MEASURED (2026-12-04): the delegation had NO budget of its own (it
+    // used the global provider budget), so the knob was decoration.  Now it
+    // caps the delegation (never above the global one); 0 means "no cap of
+    // its own", which is what the code REALLY did.
+    let tope_delegacion =
+        crate::effective_config::f64_de("delegacion.presupuesto_diario_usd", 0.0);
+    let limite = if tope_delegacion > 0.0 {
+        limite_global.min(tope_delegacion)
+    } else {
+        limite_global
+    };
     let pagadas = cuentas
         .iter()
         .filter(|a| !tier_is_free(&a.tier))

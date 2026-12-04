@@ -59,6 +59,25 @@ fn urlencode(s: &str) -> String {
 ///
 /// Devuelve un JSON con lo que ha pasado (para el agente y el log).
 pub fn sincronizar_drive() -> Result<Value, String> {
+    // MEASURED (2026-12-04): the knobs `drive.sincronizar` and
+    // `cola.sincronizar_drive` were documented and NOBODY read them: the
+    // queue ALWAYS went to Drive.  Now the configuration decides: with a
+    // knob off the queue stays local and nothing is uploaded nor downloaded
+    // (the report says why, so the caller does not think it was synced).
+    if !crate::effective_config::bool_de("drive.sincronizar", true) {
+        return Ok(json!({
+            "ok": true,
+            "sincronizado": false,
+            "motivo": "drive.sincronizar is off",
+        }));
+    }
+    if !crate::task_scheduler::drive_sync_enabled() {
+        return Ok(json!({
+            "ok": true,
+            "sincronizado": false,
+            "motivo": "cola.sincronizar_drive is off",
+        }));
+    }
     let state = crate::cockpit_server::state_dir();
     let nodo = nodo_actual();
 

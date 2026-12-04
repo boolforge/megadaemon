@@ -291,13 +291,27 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     }
 
     // 7) el reinicio (el daemon sale con código 10 y el supervisor lo relanza).
-    if opts.reiniciar && resultado.reiniciar {
+    //
+    // MEASURED (2026-12-04): the knob `auto_update.reiniciar_despues` was
+    // documented and NOBODY read it: the daemon ALWAYS restarted after the
+    // update.  Now the configuration decides: with the knob off the new
+    // binary stays installed and enters service on the next restart.
+    let reiniciar = opts.reiniciar && resultado.reiniciar;
+    if reiniciar && crate::self_update::reiniciar_despues() {
         crate::stack::reiniciar_supervisor();
         eslabones.push(eslabon(
             "reinicio",
             Estado::Reparado,
             "el supervisor relanza el daemon con el binario nuevo",
             "nada",
+            false,
+        ));
+    } else if reiniciar {
+        eslabones.push(eslabon(
+            "reinicio",
+            Estado::Aviso,
+            "the restart after the update is disabled by the configuration (auto_update.reiniciar_despues)",
+            "the new binary enters service on the next restart",
             false,
         ));
     }

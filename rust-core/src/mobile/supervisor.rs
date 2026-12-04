@@ -520,6 +520,32 @@ impl Default for Umbrales {
     }
 }
 
+impl Umbrales {
+    /// The thresholds of the canonical configuration (the knobs
+    /// `energia.termico_*` and `energia.suelo_*`).
+    ///
+    /// MEASURED (2026-12-04): the thresholds were hardcoded here, so the
+    /// knobs were orphans: nobody could move the thermal limits or the
+    /// RAM/disk floors without recompiling the daemon.  Now they come from
+    /// the canonical config (hot reload included) and the factory values
+    /// are the measured ones (45/55/80 C, 512 MB of RAM, 1 GB of disk), so
+    /// an instance that never touched the config behaves exactly the same.
+    pub fn from_config() -> Self {
+        let d = Self::default();
+        Self {
+            seal_below_pct: d.seal_below_pct,
+            thermal_warn_c: crate::effective_config::u64_de("energia.termico_aviso_c", 45) as i64,
+            thermal_crit_c: crate::effective_config::u64_de("energia.termico_hard_c", 55) as i64,
+            thermal_hard_c: crate::effective_config::u64_de("energia.termico_critico_c", 80) as i64,
+            ram_floor_kb: crate::effective_config::u64_de("energia.suelo_ram_kb", 524288) as i64,
+            hyst_ram_kb: d.hyst_ram_kb,
+            hyst_c: d.hyst_c,
+            hyst_pct: d.hyst_pct,
+            disk_floor_kb: crate::effective_config::u64_de("energia.suelo_disco_kb", 1048576) as i64,
+        }
+    }
+}
+
 /// Clasifica el estado de energía (función **pura**: sin `sysfs`, sin
 /// procesos ⇒ se puede probar).
 ///
@@ -624,7 +650,9 @@ pub fn medidas_energia(cfg: &Config) -> Medidas {
 /// martillea el sistema).  MEASURED (2026-11-27): el brillo NO se escribe
 /// aquí (era el origen del "serrucho" 247 → 60 → 247).
 pub fn aplicar_politica_energia(cfg: &Config) -> ClaseEnergia {
-    let u = Umbrales::default();
+    // The thresholds come from the canonical config (the knobs of the
+    // `energia` section): the measured values are the factory ones.
+    let u = Umbrales::from_config();
     let m = medidas_energia(cfg);
     let prev = leer_clase_energia(cfg);
     let cls = energy_classify(
@@ -953,6 +981,34 @@ pub fn asegurar_tunel(
     estado: &mut EstadoTunel,
     sonda: &dyn Sonda,
 ) -> Result<(), String> {
+    // MEASURED (2026-12-04): the knob `tunel.activado` was documented and
+    // NOBODY read it: the quick tunnel was always started (and always
+    // relaunched).  Now the configuration decides: with the knob off the
+    // daemon does not expose a public entry point at all, and a tunnel that
+    // is already running is stopped (otherwise the knob would be a half
+    // truth).  The detection is the SAME one the rest of this function
+    // uses, so only OUR `cloudflared` processes are touched.
+    if !crate::effective_config::bool_de("tunel.activado", true) {
+        let (candidatos, _) = roles::barrido(roles::RolMovil::Cloudflared);
+        let mut muertos: Vec<i32> = Vec::new();
+        for p in candidatos {
+            if procs::senal(p.pid, procs::SIGKILL) {
+                muertos.push(p.pid);
+            }
+        }
+        estado.url = None;
+        estado.pid = None;
+        if !muertos.is_empty() {
+            super::log_linea(
+                cfg,
+                &format!(
+                    "tunnel: disabled by the configuration (cloudflared stopped: {muertos:?})"
+                ),
+            );
+        }
+        return Ok(());
+    }
+
     // --- 1) ¿hay uno vivo? ----------------------------------------------
     let registrado = procs::pid_estado(&cfg.pid_cloudflared);
     let (candidatos, _) = roles::barrido(roles::RolMovil::Cloudflared);
@@ -1699,6 +1755,14 @@ pub fn publicar_canal(cfg: &Config) {
     let sd = cfg.state_dir().to_string_lossy().to_string();
     let url = leer_url_tunel(cfg);
     let _ = crate::channel::publish(Some(&sd), url.as_deref(), None, None, None);
+    // MEASURED (2026-12-04): the knob `tunel.publicar_url` was documented and
+    // NOBODY read it: the channel (with the public URL of the device) was
+    // ALWAYS published in the paste AND in the public repository.  Now the
+    // configuration decides: with the knob off the local state is kept but
+    // the URL does not leave the device.
+    if !crate::channel::publicacion_url_activada() {
+        return;
+    }
     let Some(tok) = token_de_github(&sd) else {
         return;
     };

@@ -1687,6 +1687,11 @@ const state = {
   data: {},
   lastSync: null,
   timer: null,
+  // MEASURED (2026-12-04): the refresh interval is a knob of the daemon
+  // (`ui.auto_refresco_ms`): this is the value used until it arrives.
+  refreshMs: 30000,
+  // The knobs of the UI that the daemon serves (`GET /api/v2/ui-config`).
+  ui: null,
   busy: false,
   authMode: "desconocido",
   authDetail: "",
@@ -3173,6 +3178,12 @@ function pintarSeccion(seccion, vista) {
       return s.id === seccion && s.vistas.indexOf(v) >= 0;
     }));
   });
+  // MEASURED (2026-12-04): the knob `ui.mostrar_logs` is false ⇒ the tab of
+  // the logs does not come back when the section is painted again.
+  if (!logsVisibles()) {
+    const tabLogs = $("#tab-logs");
+    if (tabLogs) tabLogs.classList.add("hidden");
+  }
   // La vista activa se ve sin desplazamiento (en un móvil, el scroll es oro).
   const activo = $('.subnav__btn[data-view="' + vista + '"]', sub);
   if (activo && activo.scrollIntoView) {
@@ -3291,9 +3302,13 @@ async function loadResumen() {
   // cosas»).  Van en paralelo: no bloquean la vista.
   Promise.all([
     apiGet("/api/v2/instrumentacion", 2000, () => fetch("/api/v2/instrumentacion", { cache: "no-store", headers: authHeaders() })),
-    apiGet("/api/v2/logs?fuente=daemon&lineas=40", 2000, () => fetch("/api/v2/logs?fuente=daemon&lineas=40", { cache: "no-store", headers: authHeaders() }))
+    // El knob `ui.mostrar_logs` manda: si los logs no se muestran, no se
+    // piden (el tráfico del log es el más caro de la UI).
+    logsVisibles()
+      ? apiGet("/api/v2/logs?fuente=daemon&lineas=40", 2000, () => fetch("/api/v2/logs?fuente=daemon&lineas=40", { cache: "no-store", headers: authHeaders() }))
+      : Promise.resolve(null)
   ]).then(function (r) {
-    const inst = r[0], logs = r[1];
+    const inst = r[0], logs = r[1] || {};
     const chips = [
       ["AGY", inst.agy_vivo ? "alive" : "stopped"],
       [".so " + (inst.modo_so || "?"), (inst.so_falso && inst.so_falso.activo) || (inst.endpoint_local && inst.endpoint_local.aplicado) ? "in place" : "not in place"],
@@ -7584,6 +7599,99 @@ function toggleTheme() {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   LA CONFIGURACIÓN QUE MANDA EL DAEMON (los knobs `ui.*`)
+   ---------------------------------------------------------------------------
+   MEASURED (2026-12-04, the boss): the `ui.*` knobs of the configuration were
+   documented but NOBODY read them: the cockpit painted its own theme, polled
+   the active view every 30 s and asked for 200 log lines, whatever the daemon
+   said.  Now the daemon serves the four values it really uses
+   (`GET /api/v2/ui-config`) and the UI APPLIES them when it starts.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const REFRESH_MS_POR_DEFECTO = 30000;
+
+/** (Re)starts the auto-refresh timer of the active view. */
+function arrancarAutoRefresco(ms) {
+  const pedido = parseInt(ms, 10);
+  const intervalo = pedido > 0 ? pedido : REFRESH_MS_POR_DEFECTO;
+  state.refreshMs = intervalo;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  state.timer = setInterval(function () {
+    if (document.visibilityState === "visible") {
+      refresh(false);
+      refreshVoice().catch(function () { /* best-effort */ });
+    }
+  }, intervalo);
+}
+
+/** Are the logs shown in this cockpit? (the knob `ui.mostrar_logs`) */
+function logsVisibles() {
+  return !(state.ui && state.ui.mostrar_logs === false);
+}
+
+/** Hides the logs of the cockpit (the knob `ui.mostrar_logs` is false). */
+function ocultarLogs() {
+  const tab = $("#tab-logs");
+  if (tab) tab.classList.add("hidden");
+  const ev = $("#resumen-eventos");
+  const card = ev && ev.closest ? ev.closest(".card") : null;
+  if (card) card.classList.add("hidden");
+  if (state.view === "logs") go("resumen");
+}
+
+/**
+ * Reads the UI knobs of the daemon and APPLIES them.
+ *
+ * MEASURED (2026-12-04, the boss): "make all knobs usable and not orphan".
+ * The four `ui.*` knobs were decoration: the UI had its own theme, its own
+ * refresh interval and its own log lines.  Now the daemon decides and the UI
+ * obeys.  The only exception: a theme that the user chose by hand in THIS
+ * browser wins (the knob is the default of the cockpit, the manual choice is
+ * the last word).
+ */
+async function loadUiConfig() {
+  let cfg;
+  try {
+    cfg = await apiGet("/api/v2/ui-config", 5000, () => fetch("/api/v2/ui-config", { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    /* best-effort: the UI keeps the values it already has */
+    return;
+  }
+  if (!cfg || !cfg.ok) return;
+  state.ui = cfg;
+
+  // 1) The theme (auto|light|dark).
+  const tema = String(cfg.tema || "auto");
+  if (["auto", "light", "dark"].indexOf(tema) >= 0 && !localStorage.getItem("md_theme")) {
+    state.theme = tema;
+    applyTheme();
+  }
+
+  // 2) The auto-refresh interval of the active view.
+  if (cfg.auto_refresco_ms !== undefined && cfg.auto_refresco_ms !== null) {
+    const ms = parseInt(cfg.auto_refresco_ms, 10);
+    if (ms >= 1000 && ms !== state.refreshMs) arrancarAutoRefresco(ms);
+  }
+
+  // 3) The default number of lines of the log viewer.
+  const lineas = parseInt(cfg.log_lineas, 10);
+  if (lineas > 0) {
+    const caja = $("#logs-lineas");
+    if (caja) {
+      const min = parseInt(caja.min || "20", 10) || 20;
+      const max = parseInt(caja.max || "2000", 10) || 2000;
+      const valor = Math.min(Math.max(lineas, min), max);
+      if (String(caja.value) !== String(valor)) {
+        caja.value = valor;
+        if (state.view === "logs") loadLogs();
+      }
+    }
+  }
+
+  // 4) Whether the logs are shown at all.
+  if (cfg.mostrar_logs === false) ocultarLogs();
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    ARRANQUE
    ═══════════════════════════════════════════════════════════════════════════ */
 function bindEvents() {
@@ -8047,13 +8155,9 @@ function boot() {
   bindEvents();
   updateClock();
   setInterval(updateClock, 1000);
-  // Auto-refresco de la vista activa.
-  state.timer = setInterval(function () {
-    if (document.visibilityState === "visible") {
-      refresh(false);
-      refreshVoice().catch(function () { /* best-effort */ });
-    }
-  }, 30000);
+  // Auto-refresco de la vista activa: el intervalo lo manda el daemon (el
+  // knob `ui.auto_refresco_ms`); hasta que llega se usa el de siempre.
+  arrancarAutoRefresco(REFRESH_MS_POR_DEFECTO);
 
   const hash = (location.hash || "").replace("#", "");
   go(VIEW_LOADERS[hash] ? hash : "resumen");
@@ -8079,6 +8183,10 @@ function boot() {
   // El catálogo de idiomas: la UI pinta sus etiquetas en el idioma del que
   // lee (el daemon lo sirve en /api/v2/i18n).
   loadI18n().catch(function () { /* best-effort */ });
+
+  // Los knobs de la UI (tema, intervalo de auto-refresco, líneas de log y si
+  // los logs se muestran): los aplica el daemon (GET /api/v2/ui-config).
+  loadUiConfig().catch(function () { /* best-effort */ });
 }
 
 if (document.readyState === "loading") {

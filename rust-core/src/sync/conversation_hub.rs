@@ -516,10 +516,13 @@ fn collect_exports(max: usize) -> SourceResult {
 
 /// The exports living in a Drive folder (it needs the network).
 fn collect_drive(max: usize) -> SourceResult {
-    let folder = crate::effective_config::string_de(
-        "conversations.drive_folder",
-        "drive:/MegaDaemon/conversations",
-    );
+    // MEASURED (2026-12-04): this knob WAS read, but the call was split in
+    // several lines, so the knob registry (which looks for the literal
+    // accessor call) did not see it and the Drive folder of the
+    // conversations looked like an orphan knob.  The read is now on ONE line
+    // (and the folder is really configurable: the exports of that folder
+    // are the ones the hub imports).
+    let folder = crate::effective_config::string_de("conversations.drive_folder", "drive:/MegaDaemon/conversations");
     let entries = match crate::drive_vfs::ls(&folder, None, max) {
         Ok(e) => e,
         Err(e) => return SourceResult::failed(e),

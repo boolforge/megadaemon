@@ -114,6 +114,21 @@ pub fn recuperar(cfg: &super::Config) -> Veredicto {
 
 /// Los túneles: el del cockpit (9090) y el legacy (8765).
 fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
+    // MEASURED (2026-12-04): the knob `tunel.activado` was documented and
+    // NOBODY read it: the recovery always launched `cloudflared` (and the
+    // legacy tunnel too).  Now the configuration decides: with the knob off
+    // NO tunnel is started here, so the recovery does not fight with the
+    // supervisor (which does not start one either).
+    if !crate::effective_config::bool_de("tunel.activado", true) {
+        return eslabon(
+            "tunel",
+            Estado::Ok,
+            "the tunnel is disabled by the configuration (tunel.activado)",
+            "nothing",
+            false,
+        );
+    }
+
     let log = cfg.ruta_tunnel_log();
     let mut url = url_del_log(&log);
 

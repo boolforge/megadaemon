@@ -93,9 +93,7 @@ fn main() {
                 .unwrap_or(900);
             // Si la cuota esta en pausa, NO se toma trabajo nuevo: se
             // avisa y se deja la cola intacta.
-            if megadaemon_core::quota_guard::nivel_global()
-                == megadaemon_core::quota_guard::Nivel::Pausa
-            {
+            if megadaemon_core::quota_guard::pausa_por_cuota() {
                 json!({
                     "ok": false,
                     "motivo": "cuota en pausa: no se toman tareas nuevas",

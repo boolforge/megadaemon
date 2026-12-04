@@ -391,6 +391,50 @@ impl Tablon {
 /// Es el mismo patrón que `task_sync` (listar, descargar, fusionar) pero
 /// sobre el journal del tablón.
 pub fn sincronizar() -> Result<Value, String> {
+    // MEASURED (2026-12-04): the knobs `drive.sincronizar` and `drive.tablón`
+    // were documented and NOBODY read them: the board went to Drive on EVERY
+    // cycle, whatever the configuration said.
+    //   * `drive.sincronizar` off => no Drive access at all.
+    //   * `drive.tablón` = "desactivado" => the board is not synchronized.
+    //   * `drive.tablón` = "solo_lectura" => the board is READ (the cards of
+    //     the other nodes come in) but this node publishes nothing and
+    //     deletes nothing in Drive.
+    if !crate::effective_config::bool_de("drive.sincronizar", true) {
+        return Ok(json!({
+            "ok": true,
+            "sincronizado": false,
+            "motivo": "drive.sincronizar is off",
+        }));
+    }
+    // The knob is drive.board; the old name (drive.tablon) is still read so
+    // a configuration that has it keeps working.
+    let nuevo = crate::effective_config::string_de("drive.board", "");
+    let modo = if nuevo.trim().is_empty() {
+        crate::effective_config::string_de("drive.tablón", "enabled")
+    } else {
+        nuevo
+    }
+    .trim()
+    .to_lowercase();
+    let solo_lectura = match modo.as_str() {
+        "" | "enabled" | "activado" | "activo" | "on" => false,
+        "read_only" | "read-only" | "readonly" | "solo_lectura" | "solo-lectura" | "sololectura"
+        | "lectura" => true,
+        "disabled" | "desactivado" | "desactivada" | "off" | "no" => {
+            return Ok(json!({
+                "ok": true,
+                "sincronizado": false,
+                "motivo": "drive.board is disabled",
+            }));
+        }
+        otro => {
+            eprintln!(
+                "[resonance] unknown value of drive.board ({otro}): the default (enabled) is used"
+            );
+            false
+        }
+    };
+
     let state = crate::cockpit_server::state_dir();
     let mut t = Tablon::abrir(&state).map_err(|e| format!("abrir el tablón: {e}"))?;
     let carpeta = crate::drive_native::ensure_folder(SUBCARPETA, CARPETA_BACKUP, Some(&state))?;
@@ -492,10 +536,15 @@ pub fn sincronizar() -> Result<Value, String> {
         .take(sobrantes)
         .map(|(_, id)| id.clone())
         .collect();
+    // MEASURED (2026-12-04): in the read-only mode of `drive.tablón` this
+    // node does NOT delete anything in Drive (the board of the other nodes
+    // is left exactly as it is).
     let mut podados = 0usize;
-    for id in a_podar.iter().take(20) {
-        if crate::drive_native::delete_file(id, Some(&state)).is_ok() {
-            podados += 1;
+    if !solo_lectura {
+        for id in a_podar.iter().take(20) {
+            if crate::drive_native::delete_file(id, Some(&state)).is_ok() {
+                podados += 1;
+            }
         }
     }
 
@@ -597,28 +646,38 @@ pub fn sincronizar() -> Result<Value, String> {
     }))
     .unwrap_or_default();
     std::fs::write(&fichero, cuerpo.as_bytes()).map_err(|e| format!("escribir local: {e}"))?;
-    let subido = match crate::drive_native::upload_file(
-        &fichero,
-        &nombre,
-        &crate::drive_client::DriveTarget::folder(&carpeta),
-        Some(&state),
-    ) {
-        Ok(u) => {
-            if let Some(previo) = subida_previa(&state, &t.nodo) {
-                let _ = crate::drive_native::delete_file(&previo, Some(&state));
-            }
-            guardar_subida(&state, &t.nodo, &u.file_id);
-            // Y las fotos ANTERIORES del mismo nodo (el upload crea un
-            // fichero nuevo cada vez => con el mismo nombre se
-            // acumularian copias).  Se queda la recien subida.
-            for (fid, fname) in fotos.iter() {
-                if fname == &nombre && fid != &u.file_id {
-                    let _ = crate::drive_native::delete_file(fid, Some(&state));
+    // MEASURED (2026-12-04): in the read-only mode of `drive.tablón` this
+    // node publishes NOTHING (it reads the board but stays invisible in it).
+    let subido = if solo_lectura {
+        json!({
+            "ok": true,
+            "skipped": true,
+            "motivo": "drive.board = read_only",
+        })
+    } else {
+        match crate::drive_native::upload_file(
+            &fichero,
+            &nombre,
+            &crate::drive_client::DriveTarget::folder(&carpeta),
+            Some(&state),
+        ) {
+            Ok(u) => {
+                if let Some(previo) = subida_previa(&state, &t.nodo) {
+                    let _ = crate::drive_native::delete_file(&previo, Some(&state));
                 }
+                guardar_subida(&state, &t.nodo, &u.file_id);
+                // Y las fotos ANTERIORES del mismo nodo (el upload crea un
+                // fichero nuevo cada vez => con el mismo nombre se
+                // acumularian copias).  Se queda la recien subida.
+                for (fid, fname) in fotos.iter() {
+                    if fname == &nombre && fid != &u.file_id {
+                        let _ = crate::drive_native::delete_file(fid, Some(&state));
+                    }
+                }
+                json!({"ok": true, "id": u.file_id, "bytes": u.bytes, "sha256": u.sha256})
             }
-            json!({"ok": true, "id": u.file_id, "bytes": u.bytes, "sha256": u.sha256})
+            Err(e) => json!({"ok": false, "error": e}),
         }
-        Err(e) => json!({"ok": false, "error": e}),
     };
     let _ = std::fs::remove_file(&fichero);
 

@@ -77,9 +77,12 @@ fn main() -> std::process::ExitCode {
         });
     }
 
+    // MEASURED (2026-12-04): the knob `tunel.duckdns_intervalo_s` was
+    // documented and NOBODY read it: the cadence was the constant 300 s.
+    // Now the configuration decides (the command line still wins).
     let intervalo = arg("--interval")
         .and_then(|v| v.parse::<u64>().ok())
-        .unwrap_or(300)
+        .unwrap_or_else(|| duckdns::intervalo_actualizacion(300))
         .max(30);
 
     // El token: fichero 0600. Si no está, se avisa con el motivo (y se sale).

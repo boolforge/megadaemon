@@ -603,6 +603,17 @@ pub fn restore() -> usize {
     n
 }
 
+/// May the queue be synchronized with Drive (the knob
+/// `cola.sincronizar_drive`)?
+///
+/// MEASURED (2026-12-04): this knob was documented and NOBODY read it: the
+/// queue ALWAYS went to Drive (and always came back from it).  Now the
+/// configuration decides: with the knob off the queue stays local (the
+/// daemon still works, it just does not share the tasks with the swarm).
+pub fn drive_sync_enabled() -> bool {
+    crate::effective_config::bool_de("cola.sincronizar_drive", true)
+}
+
 /// Exporta las tareas pendientes (reparto entre nodos).
 pub fn export_tasks(node: &str) -> Value {
     let q = queue().lock().unwrap_or_else(|p| p.into_inner());

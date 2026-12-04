@@ -181,8 +181,30 @@ fn markdown(a: &Aprendizaje) -> String {
     out
 }
 
+/// Whether the auto-improvement is enabled (`auto_mejora.activo`).
+///
+/// MEASURED (2026-12-04): the auto-improvement ALWAYS ran (the background
+/// cycle of main.rs and the `self.improve` task), so the knob was
+/// decoration: the UI showed it and switching it off did NOTHING.  Now the
+/// engine reads it: with the knob off the agent does not read its own
+/// trace and does not write a learning note.
+pub fn activo() -> bool {
+    crate::effective_config::bool_de("auto_mejora.activo", true)
+}
+
 /// Analiza, aprende y CONSERVA la nota.
 pub fn aprender() -> Value {
+    // MEASURED (2026-12-04): the knob is read HERE (and not only in the
+    // caller): with it off the agent does NOT read its own trace and does
+    // NOT write a note; it says so and stops (the cycle keeps calling, the
+    // work is not done).
+    if !activo() {
+        return json!({
+            "ok": false,
+            "skipped": true,
+            "reason": "the auto-improvement is off (auto_mejora.activo)",
+        });
+    }
     let a = analizar();
     let md = markdown(&a);
     let dir = crate::cockpit_server::state_dir() + "/agent/learning";
