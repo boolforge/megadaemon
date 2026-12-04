@@ -678,7 +678,7 @@ fn telefono_de_jid(jid: &str) -> String {
 fn cuenta_propia(conn: &rusqlite::Connection) -> crate::accounts::Ref {
     if let Ok(mut stmt) = conn.prepare("SELECT value FROM settings WHERE key = 'jid' LIMIT 1") {
         if let Ok(filas) = stmt.query_map([], |r| r.get::<_, Option<String>>(0)) {
-            for valor in filas.flatten() {
+            for valor in filas.flatten().flatten() {
                 let valor = valor.trim().to_string();
                 if !valor.is_empty() {
                     return crate::accounts::register(

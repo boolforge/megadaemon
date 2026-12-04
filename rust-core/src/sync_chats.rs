@@ -2144,11 +2144,11 @@ pub fn parse_grok_export(text: &str, cursor: &Cursor, limit: usize) -> AdapterRe
         out.push(Conversation {
             service: "grok".to_string(),
             conversation_id: if id.is_empty() {
-            account: String::new(),
                 format!("grok-{}", short_hash(&title))
             } else {
                 id
             },
+            account: String::new(),
             title: if title.is_empty() {
                 "conversación de Grok".to_string()
             } else {
