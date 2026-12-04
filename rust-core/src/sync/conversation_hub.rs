@@ -314,9 +314,10 @@ fn collect_source(id: &str, options: &Options) -> SourceResult {
 /// device (in clear, or decrypting the newest encrypted copy) and writes them
 /// into the store; the hub reads them back from there.
 fn collect_whatsapp(max: usize) -> SourceResult {
-    // The cap of the hub is of conversations; the extraction reads up to
-    // 5000 new messages per cycle (the cursor makes it incremental).
-    let r = crate::whatsapp_extract::extraer(5000);
+    // The cap of the hub is of conversations; the extractor reads the newest
+    // messages of every chat in the first run and, afterwards, only what is
+    // newer than the cursor.
+    let r = crate::whatsapp_extract::extraer(crate::whatsapp_extract::NEWEST_PER_CHAT);
     if r["chats_read"].as_u64().unwrap_or(0) == 0 && r["cursor_ts"].as_i64().unwrap_or(0) == 0 {
         // Nothing was ever read: the reason is in the report of the extractor.
         let detalle: Vec<String> = r["apps"]

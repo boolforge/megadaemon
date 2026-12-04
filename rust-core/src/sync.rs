@@ -774,10 +774,10 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "whatsapp_sync",
-            "description": "Reads the conversations of WhatsApp from the device (msgstore.db in clear, or the newest encrypted copy decrypted with the key file) and puts them into the conversation store. Incremental: it only reads the messages newer than the last import. The text is stored as it is, without translating it.",
+            "description": "Reads the conversations of WhatsApp from the device (msgstore.db in clear, or the newest encrypted copy decrypted with the key file) and puts them into the conversation store. The first import reads the newest messages of every chat; the next ones only what is newer than the last import. The text is stored as it is, without translating it.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "max_messages": { "type": "integer", "default": 5000 } }
+                "properties": { "max_messages": { "type": "integer", "default": crate::whatsapp_extract::NEWEST_PER_CHAT, "description": "The newest messages read per chat in the first import (and the cap of new messages per run afterwards)." } }
             }
         },
         {
@@ -833,7 +833,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "conversation_stats" => Some(status()),
         "whatsapp_estado" => Some(crate::whatsapp_extract::estado()),
         "whatsapp_sync" => Some(crate::whatsapp_extract::extraer(if n("max_messages") == 0 {
-            5000
+            crate::whatsapp_extract::NEWEST_PER_CHAT
         } else {
             n("max_messages")
         })),

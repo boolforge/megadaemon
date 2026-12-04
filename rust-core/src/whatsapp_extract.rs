@@ -37,6 +37,13 @@ const APPS: &[(&str, &str)] = &[
     ("whatsapp_business", "com.whatsapp.w4b"),
 ];
 
+/// The messages the first import reads of EVERY chat (the newest ones).
+///
+/// MEASURED (2026-12-04, the phone): the first import read the oldest 5,000
+/// messages of the whole database, spread over 117 chats: a conversation
+/// with its messages of 2024 is useless.  The cap is now per chat.
+pub const NEWEST_PER_CHAT: usize = 200;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // AES-256 (FIPS-197): only the encryption of one block, which is what the
 // keystream of CTR needs.  No new dependency: `ring` does not expose the raw
@@ -357,8 +364,18 @@ fn leer_cursor() -> i64 {
 }
 
 fn guardar_cursor(ts: i64, chats: usize) {
-    let v = json!({"ts": ts, "chats": chats});
+    let v = json!({"ts": ts, "chats": chats, "modo": "recientes"});
     let _ = std::fs::write(cursor_path(), v.to_string());
+}
+
+/// Whether the cursor was written by the current mode (the newest messages of
+/// every chat).  A cursor of the old mode makes the next run a first run.
+fn cursor_es_reciente() -> bool {
+    std::fs::read_to_string(cursor_path())
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v["modo"].as_str().map(|m| m == "recientes"))
+        .unwrap_or(false)
 }
 
 /// The mark of the source of the last import: `(mtime, bytes)`.
@@ -678,22 +695,50 @@ pub fn leer_conversaciones(
         }
     }
     // The messages.
-    let sql = format!(
-        "SELECT {}, {}, {}, {}, {} FROM {} WHERE {} IS NOT NULL AND {} != '' AND {} > ?1 ORDER BY {} ASC LIMIT ?2",
-        esquema.id,
-        esquema.chat,
-        esquema.from_me,
-        esquema.ts,
-        esquema.texto,
-        esquema.tabla,
-        esquema.texto,
-        esquema.texto,
-        esquema.ts,
-        esquema.ts
-    );
+    //
+    // MEASURED (2026-12-04, the phone): the first import read the OLDEST
+    // messages of the whole database (5,000 of them, spread over 117
+    // chats): a conversation with its messages of 2024 is useless.  The
+    // first run reads now the NEWEST `max_mensajes` of EVERY chat; the
+    // next ones read only what is newer than the cursor.
+    let (sql, params): (String, Vec<i64>) = if desde_ts <= 0 {
+        (
+            format!(
+                "SELECT id, chat, from_me, ts, texto FROM (SELECT {} AS id, {} AS chat, {} AS from_me, {} AS ts, {} AS texto, ROW_NUMBER() OVER (PARTITION BY {} ORDER BY {} DESC) AS rn FROM {} WHERE {} IS NOT NULL AND {} != '') WHERE rn <= ?1 ORDER BY ts ASC",
+                esquema.id,
+                esquema.chat,
+                esquema.from_me,
+                esquema.ts,
+                esquema.texto,
+                esquema.chat,
+                esquema.ts,
+                esquema.tabla,
+                esquema.texto,
+                esquema.texto
+            ),
+            vec![max_mensajes as i64],
+        )
+    } else {
+        (
+            format!(
+                "SELECT {}, {}, {}, {}, {} FROM {} WHERE {} IS NOT NULL AND {} != '' AND {} > ?1 ORDER BY {} ASC LIMIT ?2",
+                esquema.id,
+                esquema.chat,
+                esquema.from_me,
+                esquema.ts,
+                esquema.texto,
+                esquema.tabla,
+                esquema.texto,
+                esquema.texto,
+                esquema.ts,
+                esquema.ts
+            ),
+            vec![desde_ts, max_mensajes as i64],
+        )
+    };
     let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
     let filas = stmt
-        .query_map(rusqlite::params![desde_ts, max_mensajes as i64], |row| {
+        .query_map(rusqlite::params_from_iter(params.iter()), |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, rusqlite::types::Value>(1)?,
@@ -829,7 +874,7 @@ pub fn extraer(max_mensajes: usize) -> Value {
                 // Nothing new since the last import: the database is not
                 // copied (178 MB) and not read.
                 let (mtime, bytes) = marca_de(&db);
-                if (mtime, bytes) == leer_marca() && leer_cursor() > 0 {
+                if (mtime, bytes) == leer_marca() && leer_cursor() > 0 && cursor_es_reciente() {
                     informe.push(json!({
                         "service": servicio,
                         "ok": true,
@@ -946,7 +991,11 @@ pub fn extraer(max_mensajes: usize) -> Value {
                 continue;
             }
         };
-        let desde = leer_cursor();
+        let desde = if cursor_es_reciente() {
+            leer_cursor()
+        } else {
+            0
+        };
         match leer_conversaciones(&conn, &esquema, desde, max) {
             Ok((convs, max_ts)) => {
                 let chats = convs.len();
@@ -1095,6 +1144,12 @@ mod tests {
         // The text is stored AS IT IS: nothing is translated.
         assert_eq!(msgs[2]["content"], json!("¿qué tal?"));
         assert_eq!(max_ts, 1700000120000);
+        // The first run keeps the NEWEST of every chat: with a cap of two,
+        // the two newest of the chat (the third one is left for later).
+        let (pocas, _) = leer_conversaciones(&conn, &esquema, 0, 2).unwrap();
+        let msgs = pocas[0]["messages"].as_array().unwrap();
+        assert_eq!(msgs.len(), 2);
+        assert_eq!(msgs[1]["content"], json!("¿qué tal?"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
