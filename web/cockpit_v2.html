@@ -1164,6 +1164,23 @@
         <span class="view__subtitle" id="conv-sub">one section per service, as in the original app</span>
       </div>
 
+      <!-- MEASURED (2026-12-04, the phone): the owner has SEVEN Google
+           accounts.  ONE of them is connected today (the credential of
+           Drive serves jfcarrb@gmail.com); the other SIX wait for the
+           consent of the owner.  The daemon NEVER crosses the consent
+           screen: the owner clicks. -->
+      <div class="card" id="gmail-card">
+        <div class="card__head">
+          <h2 class="card__title">Gmail</h2>
+          <div class="row gap-2">
+            <button class="btn btn--sm btn--ghost" id="gmail-refrescar">Reload</button>
+          </div>
+        </div>
+        <p class="muted small">Every Google account of the phone, one token each. The daemon reads the mail and puts it in the conversations store (the service <span class="mono">gmail</span>, the account inside the document). The text is never translated.</p>
+        <div id="gmail-cuentas" class="mt-3"></div>
+        <div id="gmail-consent" class="mt-2"></div>
+      </div>
+
       <div class="conv-servicios" id="conv-servicios" role="tablist" aria-label="Services"></div>
 
       <!-- MEASURED (2026-12-04, the boss): "every synced account is
@@ -2590,6 +2607,7 @@ async function chatCargarModelos() {
 
 const CONV_SERVICIOS = [
   { id: "whatsapp", label: "WhatsApp" },
+  { id: "gmail", label: "Gmail" },
   { id: "telegram", label: "Telegram" },
   { id: "antigravity", label: "Antigravity" },
   { id: "chatgpt", label: "ChatGPT" },
@@ -3139,6 +3157,111 @@ async function loadConversaciones() {
   await convCargarServicios();
   await convCargarCuentas();
   await convListar();
+  gmailCargarCuentas();
+}
+
+/* ── Gmail: EVERY Google account of the owner, one token each ───────────────
+   MEASURED (2026-12-04, the phone): SEVEN Google accounts, ONE connected
+   today (the credential of Drive serves jfcarrb@gmail.com).  The daemon
+   never crosses the consent screen: the owner clicks. */
+const gmailEstado = { cuentas: [], cuenta: "" };
+
+async function gmailCargarCuentas() {
+  const caja = $("#gmail-cuentas");
+  if (!caja) return;
+  caja.innerHTML = '<p class="muted small">(loading…)</p>';
+  try {
+    const r = await convTool("gmail_accounts", {});
+    if (!r || r.ok === false) {
+      caja.innerHTML = '<div class="empty"><div class="empty__title">Gmail is not available</div><div class="empty__reason">' +
+        esc(String((r && (r.error || r.detail)) || "unknown")) + '</div></div>';
+      return;
+    }
+    gmailEstado.cuentas = r.accounts || [];
+    const filas = gmailEstado.cuentas.map(function (c) {
+      const ok = !!c.connected;
+      const etiqueta = ok
+        ? '<span class="chip chip--accent">connected</span>'
+        : '<span class="chip chip--warn">needs the consent of the owner</span>';
+      const origen = c.source ? ' &middot; ' + esc(c.source) : '';
+      const huella = c.refresh_sha16 ? ' &middot; sha16 ' + esc(c.refresh_sha16) : '';
+      const perfil = c.profile && c.profile.messages_total
+        ? ' &middot; ' + c.profile.messages_total + ' messages' : '';
+      const boton = ok ? ''
+        : '<button class="btn btn--sm btn--primary" data-gmail-consent="' + esc(c.account) + '">Give the consent</button>';
+      return '<tr><td class="mono">' + esc(c.account) + '</td><td>' + etiqueta + origen + '</td>' +
+        '<td class="small muted">' + esc(String(c.reason || "")) + huella + perfil + '</td><td>' + boton + '</td></tr>';
+    });
+    const total = r.total || gmailEstado.cuentas.length;
+    const conectadas = r.connected || 0;
+    const flujo = r.device_flow && r.device_flow.supported === false
+      ? ' The device flow is not available for this client (' + esc(String(r.device_flow.error || "")) +
+        '): the consent is the loopback one.' : '';
+    caja.innerHTML = '<p class="small muted">' + conectadas + ' of ' + total +
+      ' Google accounts are connected.' + flujo + '</p>' +
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Account</th><th>State</th><th>Detail</th><th></th></tr></thead><tbody>' +
+      (filas.join("") || '<tr><td colspan="4" class="muted small">No Google account was found on the phone.</td></tr>') +
+      '</tbody></table></div>';
+    $$("[data-gmail-consent]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        gmailPedirConsent(b.getAttribute("data-gmail-consent"));
+      });
+    });
+  } catch (e) {
+    caja.innerHTML = '<div class="empty"><div class="empty__title">Gmail did not load</div><div class="empty__reason">' +
+      esc(String(e && e.message || e)) + '</div></div>';
+  }
+}
+
+async function gmailPedirConsent(cuenta) {
+  const caja = $("#gmail-consent");
+  if (!caja) return;
+  gmailEstado.cuenta = cuenta;
+  caja.innerHTML = '<p class="muted small">(starting the consent…)</p>';
+  try {
+    const r = await convTool("gmail_consent", { account: cuenta });
+    if (!r || r.ok === false) {
+      caja.innerHTML = '<div class="empty"><div class="empty__title">The consent could not start</div><div class="empty__reason">' +
+        esc(String((r && (r.error || r.detail)) || "unknown")) + '</div></div>';
+      return;
+    }
+    const pasos = (r.steps || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("");
+    caja.innerHTML = '<h3 class="card__title">The consent of ' + esc(r.account || cuenta) + '</h3>' +
+      '<ol class="small">' + pasos + '</ol>' +
+      '<div class="field"><label class="field__label" for="gmail-code">Code (only when the browser is on another device)</label>' +
+      '<input class="input mono" id="gmail-code" type="text" placeholder="4/0A..." spellcheck="false"></div>' +
+      '<button class="btn btn--sm btn--primary" id="gmail-code-enviar">Finish the consent</button>';
+    const b = $("#gmail-code-enviar");
+    if (b) b.addEventListener("click", gmailTerminarConsent);
+  } catch (e) {
+    caja.innerHTML = '<div class="empty"><div class="empty__title">The consent could not start</div><div class="empty__reason">' +
+      esc(String(e && e.message || e)) + '</div></div>';
+  }
+}
+
+async function gmailTerminarConsent() {
+  const input = $("#gmail-code");
+  const caja = $("#gmail-consent");
+  if (!input || !caja) return;
+  const code = (input.value || "").trim();
+  if (!code) {
+    toast("warn", "No code", "Copy the code of the address bar first.");
+    return;
+  }
+  try {
+    const r = await convTool("gmail_consent", { account: gmailEstado.cuenta, code: code });
+    if (!r || r.ok === false) {
+      caja.innerHTML = '<div class="empty"><div class="empty__title">The consent did not finish</div><div class="empty__reason">' +
+        esc(String((r && (r.error || r.detail)) || "unknown")) + '</div></div>';
+      return;
+    }
+    toast("ok", "The account is connected", r.account);
+    caja.innerHTML = '<p class="small muted">The account ' + esc(r.account) + ' is connected (token sha16 ' + esc(String(r.refresh_sha16 || "")) + ').</p>';
+    gmailCargarCuentas();
+  } catch (e) {
+    caja.innerHTML = '<div class="empty"><div class="empty__title">The consent did not finish</div><div class="empty__reason">' +
+      esc(String(e && e.message || e)) + '</div></div>';
+  }
 }
 
 async function loadChat() {
@@ -8825,6 +8948,7 @@ function bindEvents() {
   if ($("#conv-buscar")) { $("#conv-buscar").addEventListener("click", function () { convBuscar(); }); }
   if ($("#conv-importar")) { $("#conv-importar").addEventListener("click", function () { convImportar(); }); }
   if ($("#conv-contactos")) { $("#conv-contactos").addEventListener("click", function () { convSincronizarContactos(); }); }
+  if ($("#gmail-refrescar")) { $("#gmail-refrescar").addEventListener("click", function () { gmailCargarCuentas(); }); }
   if ($("#conv-reply-preview")) { $("#conv-reply-preview").addEventListener("click", function () { convReplyPreview(); }); }
   if ($("#conv-reply-send")) { $("#conv-reply-send").addEventListener("click", function () { convReplySend(); }); }
   if ($("#conv-query")) {

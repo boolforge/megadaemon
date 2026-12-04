@@ -26,6 +26,13 @@ pub fn tool_definitions() -> Value {
         if let Some(sync_arr) = crate::sync::tool_definitions().as_array().cloned() {
             arr.extend(sync_arr);
         }
+        // The lane of Gmail: the mail of EVERY Google account of the owner
+        // (one token per account).  MEASURED (2026-12-04, the phone): the
+        // owner has SEVEN Google accounts and only ONE of them is connected
+        // today; the others need the consent of the owner.
+        if let Some(gmail_arr) = crate::gmail::tool_definitions().as_array().cloned() {
+            arr.extend(gmail_arr);
+        }
         if let Some(adb_arr) = crate::adb_tool::tool_definitions().as_array().cloned() {
             arr.extend(adb_arr);
         }

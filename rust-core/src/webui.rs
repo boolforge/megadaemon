@@ -213,6 +213,17 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         // a conversation through the own systems of the service.  Without
         // confirm=true this route only shows the request that WOULD be sent.
         ("POST", "/api/v2/conversations/reply"),
+        // The lane of Gmail: the mail of EVERY Google account of the owner
+        // (one token per account).  MEASURED (2026-12-04, the phone): SEVEN
+        // accounts, ONE connected today (the credential of Drive), the other
+        // SIX wait for the consent of the owner.
+        ("GET", "/api/v2/gmail/accounts"),
+        ("GET", "/api/v2/gmail/messages"),
+        ("GET", "/api/v2/gmail/message"),
+        ("GET", "/api/v2/gmail/search"),
+        ("GET", "/api/v2/gmail/sync"),
+        ("GET", "/api/v2/gmail/consent"),
+        ("POST", "/api/v2/gmail/consent"),
     ]
 }
 
@@ -253,6 +264,13 @@ pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("POST", "/api/v2/tuning/run", t("routes.post.api.v2.tuning.run")),
         ("POST", "/api/v2/tuning/revert", t("routes.post.api.v2.tuning.revert")),
         ("POST", "/api/v2/conversations/reply", t("routes.post.api.v2.conversations.reply")),
+        ("GET", "/api/v2/gmail/accounts", t("routes.get.api.v2.gmail.accounts")),
+        ("GET", "/api/v2/gmail/messages", t("routes.get.api.v2.gmail.messages")),
+        ("GET", "/api/v2/gmail/message", t("routes.get.api.v2.gmail.message")),
+        ("GET", "/api/v2/gmail/search", t("routes.get.api.v2.gmail.search")),
+        ("GET", "/api/v2/gmail/sync", t("routes.get.api.v2.gmail.sync")),
+        ("GET", "/api/v2/gmail/consent", t("routes.get.api.v2.gmail.consent")),
+        ("POST", "/api/v2/gmail/consent", t("routes.post.api.v2.gmail.consent")),
         ("POST", "/api/v2/tuning/veto", t("routes.post.api.v2.tuning.veto")),
         ("GET", "/api/v2/gates", t("routes.get.api.v2.gates")),
         ("GET", "/api/v2/alerts", t("routes.get.api.v2.alerts")),
@@ -6884,6 +6902,53 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             // systems of the service.  Without confirm=true the route only
             // shows the request that WOULD be sent: nothing leaves.
             ("POST", "/api/v2/conversations/reply") => crate::sync_web::service_reply(&b),
+            // The lane of Gmail: the mail of EVERY Google account of the
+            // owner.  Every account has its own token (in the vault of the
+            // instance) and the account travels in the query string.
+            ("GET", "/api/v2/gmail/accounts") => crate::gmail::accounts(),
+            ("GET", "/api/v2/gmail/messages") => {
+                let cuenta = query_get(query, "account").unwrap_or_default();
+                let q = query_get(query, "q").unwrap_or_default();
+                let label = query_get(query, "label").unwrap_or_default();
+                let max = query_get(query, "max_results")
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(0);
+                let page = query_get(query, "page_token").unwrap_or_default();
+                crate::gmail::messages(&cuenta, &q, &label, max, &page)
+            }
+            ("GET", "/api/v2/gmail/message") => {
+                let cuenta = query_get(query, "account").unwrap_or_default();
+                let id = query_get(query, "id").unwrap_or_default();
+                crate::gmail::message(&cuenta, &id)
+            }
+            ("GET", "/api/v2/gmail/search") => {
+                let cuenta = query_get(query, "account").unwrap_or_default();
+                let q = query_get(query, "q").unwrap_or_default();
+                let max = query_get(query, "max_results")
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(0);
+                let local = query_get(query, "local")
+                    .map(|v| v == "true" || v == "1")
+                    .unwrap_or(false);
+                crate::gmail::search(&q, &cuenta, max, local)
+            }
+            ("GET", "/api/v2/gmail/sync") => {
+                let cuenta = query_get(query, "account").unwrap_or_default();
+                let max = query_get(query, "max_messages")
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(0);
+                crate::gmail::sync(&cuenta, max)
+            }
+            ("GET", "/api/v2/gmail/consent") => crate::gmail::consent_status(),
+            ("POST", "/api/v2/gmail/consent") => {
+                let cuenta = b.get("account").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let code = b.get("code").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                if code.is_empty() {
+                    crate::gmail::consent(&cuenta, None)
+                } else {
+                    crate::gmail::consent(&cuenta, Some(code.as_str()))
+                }
+            }
             _ => json!({
                 "ok": false,
                 "error": "unknown_route",

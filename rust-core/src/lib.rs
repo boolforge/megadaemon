@@ -262,6 +262,7 @@ pub mod github_connector;
 pub mod go_retool;
 pub mod gobook;
 pub mod google_auth;
+pub mod gmail;
 pub mod route_groups;
 pub mod rejection_history;
 pub mod hooks_bridge;

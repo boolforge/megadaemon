@@ -92,6 +92,7 @@ fn fabrica() -> &'static Value {
             ("cola", seccion_cola()),
             ("conversations", seccion_conversations()),
             ("drive", seccion_drive()),
+            ("gmail", seccion_gmail()),
             ("re", seccion_re()),
             ("tunel", seccion_tunel()),
             ("ui", seccion_ui()),
@@ -2421,6 +2422,49 @@ crate::seccion_knobs! {
         board_subfolder: str = "tablon-resiliencia";
         /// Old name of the knob of the board; it is only read when drive.board is empty.
         tablón: str = "enabled";
+    }
+}
+
+// The factory values of the section `gmail`.
+//
+// MEASURED (2026-12-04, the phone and the sandbox): the Gmail of the owner
+// is NOT one mailbox but SEVEN (the table `accounts` of the provider of
+// contacts).  Every knob of this section is read by `gmail.rs`.
+crate::seccion_knobs! {
+    seccion_gmail, mod gmail {
+        /// The timeout of the whole HTTP request of the Gmail API.
+        timeout_global_s: u64 = 60, rango 0..=86400;
+        /// The timeout of the connect of the HTTP client of the Gmail API.
+        timeout_connect_s: u64 = 15, rango 0..=86400;
+        /// The default number of messages of a list.
+        messages_default_limit: u64 = 20, rango 1..=1000000;
+        /// The ceiling of the number of messages of a list.
+        messages_limit_max: u64 = 200, rango 1..=1000000;
+        /// The default number of hits of a search.
+        search_default_limit: u64 = 20, rango 1..=1000000;
+        /// The ceiling of the number of hits of a search.
+        search_limit_max: u64 = 100, rango 1..=1000000;
+        /// The default number of messages of an import.
+        sync_default_limit: u64 = 50, rango 1..=1000000;
+        /// The ceiling of the number of messages of an import.
+        sync_limit_max: u64 = 500, rango 1..=1000000;
+        /// The characters of the body of a message that are stored.
+        body_max_chars: u64 = 20000, rango 100..=100000000;
+        /// The characters of the preview of a message.
+        snippet_max_chars: u64 = 400, rango 20..=100000000;
+        /// The margin: the access token is renewed BEFORE it expires.
+        token_renew_margin_s: u64 = 60, rango 0..=86400;
+        /// The port of the loopback listener of the consent.
+        consent_port: u64 = 8087, rango 1024..=65535;
+        /// How long the consent waits for the owner (seconds).
+        consent_timeout_s: u64 = 900, rango 60..=86400;
+        /// The directory of the vault of the tokens, inside the state dir.
+        vault_dir: str = "gmail";
+        /// The root of the data of the apps of the device (the provider of
+        /// contacts lives there: it holds the accounts of the owner).
+        contacts_data_root: str = "/data/data";
+        /// How long the list of the accounts of the phone is cached (seconds).
+        accounts_refresh_s: u64 = 300, rango 0..=86400;
     }
 }
 

@@ -1191,6 +1191,50 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         } else {
             n("max_messages")
         })),
+        // The lane of Gmail: the mail of EVERY account of the owner (one
+        // token per account, in the vault of the instance).
+        "gmail_accounts" => Some(crate::gmail::accounts()),
+        "gmail_messages" => Some(crate::gmail::messages(
+            &s("account"),
+            &s("q"),
+            &s("label"),
+            if n("max_results") == 0 {
+                crate::effective_config::u64_de("gmail.messages_default_limit", 20) as usize
+            } else {
+                n("max_results")
+            },
+            &s("page_token"),
+        )),
+        "gmail_message" => Some(crate::gmail::message(&s("account"), &s("id"))),
+        "gmail_search" => Some(crate::gmail::search(
+            &s("query"),
+            &s("account"),
+            if n("max_results") == 0 {
+                crate::effective_config::u64_de("gmail.search_default_limit", 20) as usize
+            } else {
+                n("max_results")
+            },
+            b("local"),
+        )),
+        "gmail_sync" => Some(crate::gmail::sync(
+            &s("account"),
+            if n("max_messages") == 0 {
+                crate::effective_config::u64_de("gmail.sync_default_limit", 50) as usize
+            } else {
+                n("max_messages")
+            },
+        )),
+        "gmail_consent" => {
+            let codigo = s("code");
+            Some(crate::gmail::consent(
+                &s("account"),
+                if codigo.is_empty() {
+                    None
+                } else {
+                    Some(codigo.as_str())
+                },
+            ))
+        }
         "contacts_status" => Some(crate::contacts::status()),
         "contacts_sync" => Some(crate::contacts::import()),
         "contacts_search" => Some(crate::contacts::search(
