@@ -1,7 +1,7 @@
 # Modulos canonicos de destino (rust-core) - referencia para el bloque Puerto directo
 
 Lista real de los modulos de rust-core/src/ y de los crates del workspace.
-Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destinos citados en los 335 dosieres.
+Un destino de Puerto directo debe ser uno de estos. Verificados los 1228 destinos citados en los 335 dosieres.
 
 ## rust-core/src/ (fichero .rs)
 
@@ -71,11 +71,11 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/battery_saver.rs
 - rust-core/src/bindiff.rs
 - rust-core/src/binwalk_die.rs
+- rust-core/src/bitacora_turno.rs
 - rust-core/src/bloqueo_tramos.rs
 - rust-core/src/board.rs
 - rust-core/src/board_schema.rs
 - rust-core/src/bookmarks.rs
-- rust-core/src/borrado_transaccional.rs
 - rust-core/src/brightness.rs
 - rust-core/src/brillo_events.rs
 - rust-core/src/bundle.rs
@@ -114,7 +114,6 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/csc_patch.rs
 - rust-core/src/csc_verify.rs
 - rust-core/src/cuota_bloques.rs
-- rust-core/src/cuota_reintento.rs
 - rust-core/src/daad.rs
 - rust-core/src/daad_ir.rs
 - rust-core/src/daad_load_models.rs
@@ -124,6 +123,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/deobf.rs
 - rust-core/src/deobfuscate.rs
 - rust-core/src/deriva_schema.rs
+- rust-core/src/destinatario_tablero.rs
 - rust-core/src/device_inventory.rs
 - rust-core/src/devlog.rs
 - rust-core/src/dex_decompile.rs
@@ -145,6 +145,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/entropy.rs
 - rust-core/src/env_introspect.rs
 - rust-core/src/es_eid.rs
+- rust-core/src/escritura_atomica.rs
 - rust-core/src/esquema_durable.rs
 - rust-core/src/eventos.rs
 - rust-core/src/evidencia_canonica.rs
@@ -163,7 +164,6 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/go_retool.rs
 - rust-core/src/gobook.rs
 - rust-core/src/google_auth.rs
-- rust-core/src/grupo_rutas.rs
 - rust-core/src/hallazgos_revision.rs
 - rust-core/src/historial_rechazos.rs
 - rust-core/src/hooks_bridge.rs
@@ -180,6 +180,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/kaitai_imhex.rs
 - rust-core/src/kdeconnect.rs
 - rust-core/src/kernel_and_blocks.rs
+- rust-core/src/kind_proveedor.rs
 - rust-core/src/lab_kit.rs
 - rust-core/src/lan.rs
 - rust-core/src/lease_tarea.rs
@@ -210,6 +211,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/npu_cv.rs
 - rust-core/src/npu_nnapi.rs
 - rust-core/src/npu_vs4l.rs
+- rust-core/src/origen_ruta.rs
 - rust-core/src/otp.rs
 - rust-core/src/path_jail.rs
 - rust-core/src/pattern.rs
@@ -234,6 +236,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/providers.rs
 - rust-core/src/quota_guard.rs
 - rust-core/src/quota_pool.rs
+- rust-core/src/quota_retry.rs
 - rust-core/src/quota_saldos.rs
 - rust-core/src/re_bdd.rs
 - rust-core/src/re_cff.rs
@@ -254,19 +257,24 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/recordings.rs
 - rust-core/src/redact_forma.rs
 - rust-core/src/regimen_cuenta.rs
+- rust-core/src/registro_mcp.rs
+- rust-core/src/reloj_inyectable.rs
 - rust-core/src/reparacion_json.rs
 - rust-core/src/reparar_entorno.rs
 - rust-core/src/repo_updates.rs
 - rust-core/src/rescate.rs
 - rust-core/src/resonance.rs
+- rust-core/src/respuesta_cuota.rs
 - rust-core/src/retro_gfx.rs
 - rust-core/src/retry_policy.rs
+- rust-core/src/review_findings.rs
 - rust-core/src/rom_locator.rs
 - rust-core/src/rom_migration.rs
 - rust-core/src/root_hide.rs
 - rust-core/src/root_intel.rs
 - rust-core/src/root_occlusion.rs
 - rust-core/src/root_stealth.rs
+- rust-core/src/route_groups.rs
 - rust-core/src/sandbox_linux.rs
 - rust-core/src/script_sandbox.rs
 - rust-core/src/scummvm_save.rs
@@ -278,6 +286,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/service_bus.rs
 - rust-core/src/service_identity.rs
 - rust-core/src/sesiones_aparcadas.rs
+- rust-core/src/session_identity.rs
 - rust-core/src/shell_policy.rs
 - rust-core/src/shm.rs
 - rust-core/src/signing.rs
@@ -307,13 +316,16 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/techo_salida.rs
 - rust-core/src/telecom.rs
 - rust-core/src/telemetria.rs
+- rust-core/src/telemetria_cierre.rs
 - rust-core/src/term_state.rs
 - rust-core/src/tile_vram.rs
 - rust-core/src/titanium_backup.rs
 - rust-core/src/tool_policy.rs
+- rust-core/src/transactional_delete.rs
 - rust-core/src/unifier.rs
 - rust-core/src/util_fs.rs
 - rust-core/src/util_text.rs
+- rust-core/src/ventana_cuota.rs
 - rust-core/src/veredicto_permisos.rs
 - rust-core/src/verifica_citas.rs
 - rust-core/src/voice_runtime.rs
@@ -413,54 +425,3 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - crates/redact/
 
 ## crates/<c>/src/ (fichero .rs)
-
-- crates/forense/src/config.rs
-- crates/forense/src/disco.rs
-- crates/forense/src/entorno.rs
-- crates/forense/src/hallazgo.rs
-- crates/forense/src/lib.rs
-- crates/forense/src/main.rs
-- crates/forense/src/net.rs
-- crates/forense/src/reparacion.rs
-- crates/forense/src/salud.rs
-- crates/forense/src/sha256.rs
-- crates/forense/src/sistema.rs
-- crates/forense/src/sys.rs
-- crates/forense/src/tests.rs
-- crates/forense/src/util.rs
-- crates/gates/src/aprobacion_estado.rs
-- crates/gates/src/aprobaciones.rs
-- crates/gates/src/arnes.rs
-- crates/gates/src/autotest.rs
-- crates/gates/src/estado.rs
-- crates/gates/src/higiene.rs
-- crates/gates/src/incertidumbre.rs
-- crates/gates/src/json_lite.rs
-- crates/gates/src/knobs.rs
-- crates/gates/src/lang.rs
-- crates/gates/src/lex.rs
-- crates/gates/src/lib.rs
-- crates/gates/src/main.rs
-- crates/gates/src/medir.rs
-- crates/gates/src/modulos.rs
-- crates/gates/src/nativo.rs
-- crates/gates/src/plan_gate.rs
-- crates/gates/src/propietario.rs
-- crates/gates/src/python_ratchet.rs
-- crates/gates/src/sintaxis.rs
-- crates/gates/src/tipos.rs
-- crates/gates/src/ui.rs
-- crates/gates/src/ui_textos.rs
-- crates/gates/src/unsafe_gate.rs
-- crates/gates/src/yaml.rs
-- crates/hooks-payload/src/hooks.rs
-- crates/hooks-payload/src/json.rs
-- crates/hooks-payload/src/lib.rs
-- crates/hooks-payload/src/plan.rs
-- crates/hooks-payload/src/sink.rs
-- crates/hooks-payload/src/sys.rs
-- crates/injector-payload/src/elf.rs
-- crates/injector-payload/src/lib.rs
-- crates/injector-payload/src/log.rs
-- crates/injector-payload/src/sys.rs
-- crates/redact/src/lib.rs

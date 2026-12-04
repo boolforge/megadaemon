@@ -16,7 +16,7 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | JiachengWu591/anchor | `crates/agent/src/disconnects.rs` (`BURST_EVERY`, `settle`, `burst`) | `rust-core/src/bloqueo_tramos.rs` (nuevo; destino `quota_guard.rs`) | `3d5076b` | 7 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | alphaonedev/ai-memory-mcp | `src/handlers/accept_provenance.rs` (`ProvenanceShape`, `resolve_from_headers`, `parse_value`) | `rust-core/src/procedencia_acceso.rs` (nuevo; destino `api_key.rs`) | `3d5076b` | 8 tests (crate aislado) | copia + atribucion (Apache-2.0) |
 | 2026-12-04 | cayleb-james2008/ergon | `src/self_improve.rs` + `src/quality_bar.rs` (`ArtifactVersionEntry`, `ArtifactEvolution`, `QualityBar`, `QualityRunRecord`, `task_family_key`) | `rust-core/src/evolucion_artefacto.rs` (nuevo; destino `agent_mejora.rs`) | `dbf27551` | 8 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
-| 2026-12-04 | blueokanna/Crabforge | `crates/core/src/gateway.rs` (`router`, `Gateway`, `Target`) | `rust-core/src/grupo_rutas.rs` (nuevo; destino `llm_gateway.rs`) | `dbf27551` | 8 tests (crate aislado) + mutacion | reimplementacion de la idea (PolyForm Perimeter 1.0.0, no OSI) |
+| 2026-12-04 | blueokanna/Crabforge | `crates/core/src/gateway.rs` (`router`, `Gateway`, `Target`) | `rust-core/src/route_groups.rs` (nuevo; destino `llm_gateway.rs`) | `c6bc2cc9` | 8 tests (crate aislado) + mutacion | reimplementacion de la idea (PolyForm Perimeter 1.0.0, no OSI) |
 | 2026-12-04 | mateusz-szczyrzyca/team-agents | `crates/agent-core/src/plan/judge.rs` (`JudgementState`, `steps_to_judge`, `check_run`, `refuse_command`) | `rust-core/src/juzgo_pasos.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `65539fe` | 15 tests en verde (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | gnoviawan/troupe | `apps/rune/crates/client/src/ledger.rs` (`Ledger`, `CallState`, `refuse`/`down`, `is_in_progress_receipt`) | `rust-core/src/ledger_peticiones.rs` (nuevo; destino `delegate.rs`) | `c30f7a1` | 15 tests en verde (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | mateusz-szczyrzyca/team-agents | `crates/agent-core/src/review_findings.rs` (`Severity`, `Finding`, `blocks`, veredicto coherente con los hallazgos) | `rust-core/src/hallazgos_revision.rs` (nuevo; destino `agent_mejora.rs`) | `0c33a6f` | 9 tests en verde (crate aislado) | copia + atribucion (MIT); el lexer de texto del reporte no se porta (el daemon recibe los hallazgos ya estructurados) |
@@ -27,15 +27,15 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | codewhale-hq/Codewhale | `crates/engine/src/route_budget.rs` (`techo de salida con procedencia; la ausencia en el catalogo no es permiso`) | `rust-core/src/techo_salida.rs` (nuevo; destino `delegate.rs`) | `182d837` | 6 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
 | 2026-12-04 | XRSec/Aura | `src-tauri/src/security.rs` (`validate_shell_policy`, `has_restricted_shell_syntax`) | `rust-core/src/shell_policy.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `b4452e4` (etiqueta `tanda7-shell-policy`) | 8 tests en verde (crate aislado) + mutation check | reimplementacion (sin LICENSE en la raiz) |
 | 2026-12-04 | XRSec/Aura | `src-tauri/src/security.rs` (`canonical_root`, `ensure_inside`, `resolve_existing_path`, `resolve_write_path`, `normalize_pi_path_input`) | `rust-core/src/path_jail.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `a93d899` (etiqueta `tanda7-path-jail`) | 12 tests en verde (crate aislado) + mutation check | reimplementacion (sin LICENSE en la raiz) |
-| 2026-12-04 | Caffrey-Li/ankou-app | `crates/core/src/guard.rs` (`Capability`, `Grant`, `PathScope`, `ConfirmToken`, `is_write`) | `rust-core/src/authorization_grants.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `6a77f3ed` + `bfadeb5d` (etiquetas `tanda7-otorgamiento`, `tanda7-en`) | 12 tests en verde (crate aislado) + mutation check | copia + atribucion (Apache-2.0) |
-| 2026-12-04 | MorseWayne/aisub2api | `crates/aisub2api-providers/src/http.rs` (`should_retry_result`, `should_retry_status`, `is_non_retryable_rate_limit_headers`) | `rust-core/src/retry_policy.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `f1ae0424` + `bfadeb5d` (etiquetas `tanda7-politica-reintento`, `tanda7-en`) | 11 tests en verde (crate aislado) + mutation check | reimplementacion (sin LICENSE en la raiz) |
+| 2026-12-04 | Caffrey-Li/ankou-app | `crates/core/src/guard.rs` (`Capability`, `Grant`, `PathScope`, `ConfirmToken`, `is_write`) | `rust-core/src/otorgamiento.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `08b25b9` (etiqueta `tanda7-otorgamiento`) | 12 tests en verde (crate aislado) + mutation check | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | MorseWayne/aisub2api | `crates/aisub2api-providers/src/http.rs` (`should_retry_result`, `should_retry_status`, `is_non_retryable_rate_limit_headers`) | `rust-core/src/politica_reintento.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `6bec6b3` (etiqueta `tanda7-politica-reintento`) | 11 tests en verde (crate aislado) + mutation check | reimplementacion (sin LICENSE en la raiz) |
 | 2026-12-04 | roviix/nexus | `crates/nexus-gateway/src/provider/wire.rs` (dialect_of`, `is_passthrough`, `sanitize_anthropic_thinking_blocks) | `rust-core/src/dialecto_proveedor.rs` (nuevo; destino `llm_gateway.rs`) | `ed5cc41` | 8 tests (crate aislado) | copia + atribucion |
 | 2026-12-04 | roviix/nexus | `crates/nexus-accounts/src/usage.rs` (AccountUsage`, `PlanRegime`, `plan_regime`, `includes_third_party_models) | `rust-core/src/regimen_cuenta.rs` (nuevo; destino `quota_guard.rs`) | `ed5cc41` | 7 tests (crate aislado) | copia + atribucion |
 | 2026-12-04 | anomalyco/opencode-rune | `apps/browser-engine/src/frame_authority.rs` (`ArmState`, `Frame`, `WebTarget`, `Access`, `check_frame`, `verify_typed_call`) | `rust-core/src/autorizacion_frame.rs` (nuevo; destino `tool_policy.rs`) | `10fa21e` | 9 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | ranjanj1/ai-bugs-by-language | `analysis/results.py` (`share`, `_agg`, `_q`, `ci`, `diff_ci`) | `crates/gates/src/incertidumbre.rs` (nuevo; destino `crates/gates/src/medir.rs`) | `10fa21e` | 7 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | vstaln/gray-codex-sub | `src/session.rs` (Claim`, `take`, `give_back`, `ParkedCall`) | `rust-core/src/sesiones_aparcadas.rs` (nuevo; destino `subagentes.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
-| 2026-12-04 | agent-of-empires/agent-of-empires | `src/session/deletion.rs` (PurgeTransaction`, `CommittedPurge`, `CompletionGate`, `reserve`) | `rust-core/src/borrado_transaccional.rs` (nuevo; destino `subagentes.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
-| 2026-12-04 | dhkts1/tcr | `src/proxy/mod.rs` (is_request_scoped_429`, `max_attempts_for`, `jittered_quota_hold`, `classify_transient_429`) | `rust-core/src/cuota_reintento.rs` (nuevo; destino `delegate.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
+| 2026-12-04 | agent-of-empires/agent-of-empires | `src/session/deletion.rs` (PurgeTransaction`, `CommittedPurge`, `CompletionGate`, `reserve`) | `rust-core/src/transactional_delete.rs` (nuevo; destino `subagentes.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
+| 2026-12-04 | dhkts1/tcr | `src/proxy/mod.rs` (is_request_scoped_429`, `max_attempts_for`, `jittered_quota_hold`, `classify_transient_429`) | `rust-core/src/quota_retry.rs` (nuevo; destino `delegate.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
 | 2026-12-04 | nosliwhtes/ozark-wayfinder-mcp | `src/tools.rs` (open_passage`, `digest_of`, `references`) | `rust-core/src/citas_digest.rs` (nuevo; destino `agent_mejora.rs`) | `ed5cc41` | 8 tests (crate aislado) | reimplementacion (sin LICENSE en la raiz) |
 | 2026-12-04 | Rubilax84/codeglance | `src/hook/read_guard.rs` (ReadGuard`, `refusal`, `refusal_output`, `whole_reads`) | `rust-core/src/lectura_guardada.rs` (nuevo; destino `hooks_bridge.rs`) | `ed5cc41` | 11 tests (crate aislado) | copia + atribucion |
 | 2026-12-04 | mtj5576-tech/TRS | `crates/trs-ir/src/sap.rs` (`parse_contract_sap`, `SapParseReport`, `normalize_contract_aliases`) | `rust-core/src/reparacion_json.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `aac94c9` (etiqueta `tanda2-reparacion-json`) | 6 tests en verde (crate aislado) | copia + atribucion (MIT) |
@@ -144,8 +144,8 @@ en este nodo** (2 CPU / 3 GB sin swap => OOM): lo tiene que compilar el root.
 
 **Nombres de modulo**: `quota_pool`, `quota_saldos`, `agent_debate`, `aprobaciones`.
 No chocan con los anunciados por la flota (`shell_policy`, `path_jail`, `otorgamiento`,
-`dialecto_proveedor`, `sesiones_aparcadas`, `borrado_transaccional`, `regimen_cuenta`,
-`cuota_reintento`, `citas_digest`, `lectura_guardada`).
+`dialecto_proveedor`, `sesiones_aparcadas`, `transactional_delete`, `regimen_cuenta`,
+`quota_retry`, `citas_digest`, `lectura_guardada`).
 
 
 ## Que se trasplanto en el puerto `ce483c8` (tanda 6, ola 2)
@@ -263,8 +263,8 @@ Siete puertos de la tanda 3 que ya son codigo dentro de MegaDaemon. Criterio: el
 | 2026-12-04 | roviix/nexus | `crates/nexus-gateway/src/provider/wire.rs` (dialect_of`, `is_passthrough`, `sanitize_anthropic_thinking_blocks) | `rust-core/src/dialecto_proveedor.rs` (nuevo; destino `llm_gateway.rs`) | `ed5cc41` | 8 tests (crate aislado) | copia + atribucion |
 | 2026-12-04 | roviix/nexus | `crates/nexus-accounts/src/usage.rs` (AccountUsage`, `PlanRegime`, `plan_regime`, `includes_third_party_models) | `rust-core/src/regimen_cuenta.rs` (nuevo; destino `quota_guard.rs`) | `ed5cc41` | 7 tests (crate aislado) | copia + atribucion |
 | 2026-12-04 | vstaln/gray-codex-sub | `src/session.rs` (Claim`, `take`, `give_back`, `ParkedCall`) | `rust-core/src/sesiones_aparcadas.rs` (nuevo; destino `subagentes.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
-| 2026-12-04 | agent-of-empires/agent-of-empires | `src/session/deletion.rs` (PurgeTransaction`, `CommittedPurge`, `CompletionGate`, `reserve`) | `rust-core/src/borrado_transaccional.rs` (nuevo; destino `subagentes.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
-| 2026-12-04 | dhkts1/tcr | `src/proxy/mod.rs` (is_request_scoped_429`, `max_attempts_for`, `jittered_quota_hold`, `classify_transient_429`) | `rust-core/src/cuota_reintento.rs` (nuevo; destino `delegate.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
+| 2026-12-04 | agent-of-empires/agent-of-empires | `src/session/deletion.rs` (PurgeTransaction`, `CommittedPurge`, `CompletionGate`, `reserve`) | `rust-core/src/transactional_delete.rs` (nuevo; destino `subagentes.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
+| 2026-12-04 | dhkts1/tcr | `src/proxy/mod.rs` (is_request_scoped_429`, `max_attempts_for`, `jittered_quota_hold`, `classify_transient_429`) | `rust-core/src/quota_retry.rs` (nuevo; destino `delegate.rs`) | `ed5cc41` | 6 tests (crate aislado) | copia + atribucion |
 | 2026-12-04 | nosliwhtes/ozark-wayfinder-mcp | `src/tools.rs` (open_passage`, `digest_of`, `references`) | `rust-core/src/citas_digest.rs` (nuevo; destino `agent_mejora.rs`) | `ed5cc41` | 8 tests (crate aislado) | reimplementacion (sin LICENSE en la raiz) |
 | 2026-12-04 | Rubilax84/codeglance | `src/hook/read_guard.rs` (ReadGuard`, `refusal`, `refusal_output`, `whole_reads`) | `rust-core/src/lectura_guardada.rs` (nuevo; destino `hooks_bridge.rs`) | `ed5cc41` | 11 tests (crate aislado) | copia + atribucion |
 
@@ -310,9 +310,9 @@ Un test que no cae cuando el codigo se rompe es decorativo. Se ha medido: se mut
 |---|---|---|
 | `dialecto_proveedor` | el passthrough deja de mirar `messages`/`input` | 1 |
 | `sesiones_aparcadas` | deja de comprobar la cuenta de la sesion | 1 |
-| `borrado_transaccional` | deja de comprobar la generacion de la reserva | 1 |
+| `transactional_delete` | deja de comprobar la generacion de la reserva | 1 |
 | `regimen_cuenta` | deja de reconocer los planes `x_` | 1 |
-| `cuota_reintento` | el 429 se trata siempre como de peticion | 1 |
+| `quota_retry` | el 429 se trata siempre como de peticion | 1 |
 | `citas_digest` | la revision esperada se acepta siempre | 2 |
 | `lectura_guardada` | cualquier fichero cuenta como largo | 1 |
 | `autorizacion_frame` | se acepta actuar sin armar | 2 |
