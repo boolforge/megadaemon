@@ -173,9 +173,12 @@ pub mod env_introspect;
 pub mod es_eid;
 pub mod lotes_credito;
 pub mod memoria_no_autoridad;
+pub mod origen_ruta;
 pub mod permiso_agente;
 pub mod politica_reintento;
 pub mod regimen_cuenta;
+pub mod registro_mcp;
+pub mod reloj_inyectable;
 pub mod rescate;
 // MEASURED (2026-12-01): el bus de eventos en vivo (el "broadcast" del daemon:
 // la UI deja de preguntar y el daemon empuja).  Sin dependencias nuevas.
