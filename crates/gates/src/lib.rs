@@ -30,6 +30,7 @@ pub mod arnes;
 pub mod autotest;
 pub mod estado;
 pub mod higiene;
+pub mod incertidumbre;
 pub mod json_lite;
 pub mod lang;
 pub mod lex;

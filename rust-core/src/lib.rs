@@ -65,6 +65,7 @@ pub mod automation;
 pub mod automation_bridge;
 pub mod automation_runtime;
 pub mod auto_config;
+pub mod autorizacion_frame;
 pub mod autorreparacion;
 pub mod axml_parser;
 pub mod backup_ab;
