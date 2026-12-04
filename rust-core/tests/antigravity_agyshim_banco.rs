@@ -363,7 +363,7 @@ fn the_routes_of_the_account_go_to_the_real_backend() {
 fn the_bare_internal_route_is_not_resolved_locally() {
     // MEASURED (2026-11-26): resolved locally, the LS asked for it 78
     // times in a row and never reached "core ready". The 404 of the real
-    // backend is the behaviour of reference.
+    // backend is the behavior of reference.
     assert!(!shim::es_ruta_resoluble_local("/v1internal/"));
     assert!(!shim::es_ruta_resoluble_local("/v1internal"));
     assert!(!shim::es_ruta_resoluble_local("/v1internal:generateContent"));

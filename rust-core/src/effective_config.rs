@@ -1171,7 +1171,7 @@ crate::seccion_knobs! {
         /// bucket of the remote agents).
         rate_loopback: bool = false;
         /// Origins that the cockpit accepts (empty means none).
-        origenes_permitidos: lista = [];
+        origenes_permitidos: lista = Vec::<String>::new();
         /// MEASURED (2026-12-04): the session token was synchronized with
         /// the local browser ALWAYS, so the knob was decoration.  Now it
         /// decides: with it off the browser gets NO token and has to
@@ -1279,9 +1279,9 @@ crate::seccion_knobs! {
         /// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
         plan_hooks: bool = true;
         /// The knobs (what can be fine-tuned) with their default values.
-        ocultar: lista = [];
+        ocultar: lista = Vec::<String>::new();
         /// The knobs (what can be fine-tuned) with their default values.
-        reescribir: mapa = {};
+        reescribir: mapa = std::collections::BTreeMap::<String, String>::new();
         /// MEASURED (2026-12-04): the timeouts of the shim, the characters
         /// of its log and the name of its model were constants.
         shim_timeout_s: u64 = 90, rango 0..=86400;

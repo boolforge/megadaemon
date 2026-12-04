@@ -464,7 +464,7 @@ fn the_map_of_the_providers_ignores_the_case() {
 #[test]
 fn an_unknown_model_of_minimax_falls_back_to_the_flash() {
     // MEASURED: the client sends the models it knows; a MiniMax that is not
-    // recognised goes to the flash, the safest of the two.
+    // recognized goes to the flash, the safest of the two.
     assert_eq!(intel::map_provider("minimax", "MiniMax-M2"), Some("minimax-m3.1-flash"));
     assert_eq!(intel::map_provider("minimax", ""), Some("minimax-m3.1-flash"));
     assert_eq!(
