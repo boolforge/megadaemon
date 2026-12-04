@@ -29,7 +29,8 @@ Rust (~1,26 MB), SQLite/Docker, `compose.yaml` con `CRUMBS_OAUTH_ISSUER`, CLI `c
 
 - **Puerto directo:** `.agents/skills/rust-skills/rules/anti-unwrap-abuse.md` (`regla anti-unwrap`) -> `rust-core/src/gates.rs`.
 - **Puerto directo:** `.agents/skills/rust-skills/rules/api-typestate.md` (`regla api-typestate`) -> `rust-core/src/capability.rs`.
-- **Puerto directo:** `.agents/skills/rust-skills/checks/gen.py + check.sh` (`generador y ejecutor de checks`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `.agents/skills/rust-skills/checks/gen.py` (`generador de checks`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `.agents/skills/rust-skills/checks/check.sh` (`ejecutor de checks`) -> `rust-core/src/gates.rs`.
 - **Puerto directo:** `.agents/skills/rust-skills/checks/src/lib.rs` (`harness crate de compilacion de ejemplos`) -> `rust-core/src/gates.rs`.
 
 ## Riesgos

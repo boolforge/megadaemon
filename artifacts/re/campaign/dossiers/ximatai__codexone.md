@@ -32,7 +32,7 @@ Workspace Rust con crates separados bajo `rust/`: `account-pool`, `admin`, `conf
 - **Puerto directo:** `rust/execution/src/admission.rs` (`authenticate / checked_key`) -> `rust-core/src/api_key.rs`.
 - **Puerto directo:** `rust/execution/src/admission.rs` (`KeyPolicy / KeyLimits`) -> `rust-core/src/quota_guard.rs`.
 - **Puerto directo:** `rust/account-pool/src/routing.rs` (`Candidate / Selection`) -> `rust-core/src/provider_retry.rs`.
-- **Puerto directo:** `docs/changes/<feature>/proposal.md` (`plantilla proposal + tasks + verification`) -> `rust-core/src/agent_mejora.rs`.
+- **Puerto directo:** `docs/changes/protocol-alignment/proposal.md` (`plantilla de propuesta de cambio`) -> `rust-core/src/agent_mejora.rs`.
 
 ## Riesgos
 

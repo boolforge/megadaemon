@@ -29,7 +29,8 @@ Repo diminuto: `src/bridge.rs` y `src/router.rs` en Rust (~76 KB), `package.json
 - **Puerto directo:** `src/bridge.rs` (`ResolveRoute / LiveAgyModels / IsClaudeName`) -> `rust-core/src/antigravity_endpoint.rs`.
 - **Puerto directo:** `src/router.rs` (`McpTarget / LoadSessionTarget / DefaultTarget`) -> `rust-core/src/antigravity_gateway.rs`.
 - **Puerto directo:** `src/bridge.rs` (`AttachChild / JOB_KILL_ON_CLOSE`) -> `rust-core/src/supervisor.rs`.
-- **Puerto directo:** `install.sh / uninstall.sh` (`instalacion y su reversa`) -> `rust-core/src/self_update.rs`.
+- **Puerto directo:** `install.sh` (`instalacion`) -> `rust-core/src/self_update.rs`.
+- **Puerto directo:** `uninstall.sh` (`desinstalacion`) -> `rust-core/src/self_update.rs`.
 
 ## Riesgos
 

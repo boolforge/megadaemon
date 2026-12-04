@@ -11,7 +11,8 @@ ccboard: monitor de escritorio de sesiones de Claude Code, al estilo "sala de co
 Rust + Tauri v2 (`app/src-tauri/`) con el binario de línea de comandos en `crates/cli` (que lleva dentro el board), React/TypeScript en `app/src/` con Vite y tests (Vitest: `App.test.tsx`, `following.test.tsx`, etc.). `app/src-tauri/tauri.sidecar.json` para el sidecar. Tailwind/CSS propio con tokens (`app/src/lib/theme.css`, `theme.ts`). `.claude/settings.json` versionado y documentado en el propio repo.
 
 ## Arquitectura
-- `app/src/lib/`: el núcleo de la UI — `activeLoop.ts`, `follow.ts`, `summary.ts`, `layout/tree.ts`, `editor.ts`, `find.tsx`, `keys.ts`, `paneKeys.ts`, `ack.ts`, `edge.ts`, `jump.ts`, `links.ts`, `notice.ts`, `older.tsx`, `instruments.tsx`, `VirtualList.tsx`.
+- `app/src/lib/`: el núcleo de la UI — `activeLoop.ts`, `follow.ts`, `summary.ts`, `editor.ts`, `find.tsx`, `keys.ts`, `paneKeys.ts`, `ack.ts`, `edge.ts`, `jump.ts`, `links.ts`, `notice.ts`, `older.tsx`, `instruments.tsx`, `VirtualList.tsx`.
+- `app/src/layout/`: `tree.ts` (la disposición de paneles), `Board.tsx`.
 - `app/src/panes/`: un directorio por tipo de panel — `agents/`, `approvals/`, `commands/` (`manifest.ts`, `data.ts`), etc.
 - `app/src-tauri/src/hook_menu.rs`, `menu.rs`, `tray.rs`, `shell.rs`: la integración con el sistema (tray, menú, hook).
 - `crates/cli`: el comando (`status`, `search`, statistics, export, `query` SQL de sólo lectura, limpieza de archivo, `panes`).
@@ -19,7 +20,7 @@ Rust + Tauri v2 (`app/src-tauri/`) con el binario de línea de comandos en `crat
 
 ## Las tres mejores ideas
 1. **Observador de sólo lectura por construcción + comando `audit` con tus rutas reales.** El README: "It reads the session log Claude Code already writes and **never sends anything back**"; y `docs/SECURITY.md` "everything ccboard reads, writes, deletes and listens on, and what it never does", que `ccboard audit` imprime con las rutas reales del usuario. Por qué es buena: convierte "es inocuo" en algo verificable por el usuario final, y da un artefacto auditable que la UI puede mostrar tal cual. DÓNDE: `crates/cli` (subcomando `audit`), `docs/SECURITY.md`.
-2. **Paneles como superficie de extensión por el usuario.** `docs/USER_PANES.md` explica cómo escribir un panel propio; `app/src/panes/` tiene un directorio por tipo y `app/src/lib/layout/tree.ts` modela la disposición. Por qué es buena: la Extensibilidad sin tocar el core, con un contrato de datos común. DÓNDE: `app/src/panes/`, `app/src/lib/layout/tree.ts`, `docs/USER_PANES.md`.
+2. **Paneles como superficie de extensión por el usuario.** `docs/USER_PANES.md` explica cómo escribir un panel propio; `app/src/panes/` tiene un directorio por tipo y `app/src/layout/tree.ts` modela la disposición. Por qué es buena: la Extensibilidad sin tocar el core, con un contrato de datos común. DÓNDE: `app/src/panes/`, `app/src/layout/tree.ts`, `docs/USER_PANES.md`.
 3. **El trabajo caro sólo corre si el panel está visible, enfocado o en vista completa.** En `app/src/lib/activeLoop.ts`, `loopShouldRun(p)` devuelve `p.visible && (p.focused || (p.mode === "full" && p.zoomed))` y `useActiveLoop` programa el `requestAnimationFrame` sólo mientras eso se cumple, cancelándolo al desmontar. Por qué es buena: un board con muchos paneles puede dejar de renderizar paneles ocultos sin cambiar la semántica de nada. DÓNDE: `app/src/lib/activeLoop.ts`.
 
 ## Qué podría tomar MegaDaemon
@@ -29,7 +30,7 @@ Rust + Tauri v2 (`app/src-tauri/`) con el binario de línea de comandos en `crat
 - **Consultas SQL de sólo lectura desde el CLI**: `crates/cli` expone `ccboard query` en modo lectura; MegaDaemon podría exponer lo mismo sobre su SQLite (sesiones, telemetría) sin dar nunca una ruta de escritura.
 
 - **Puerto directo:** `app/src/lib/activeLoop.ts` (`loopShouldRun / useActiveLoop`) -> `rust-core/src/webui.rs`.
-- **Puerto directo:** `app/src/lib/layout/tree.ts` (`árbol de paneles`) -> `rust-core/src/board.rs`.
+- **Puerto directo:** `app/src/layout/tree.ts` (`árbol de paneles`) -> `rust-core/src/board.rs`.
 - **Puerto directo:** `app/src/panes/commands/manifest.ts` (`manifiesto de panel`) -> `rust-core/src/board_schema.rs`.
 - **Puerto directo:** `docs/SECURITY.md` (`comando ccboard audit con rutas reales`) -> `rust-core/src/telemetria.rs`.
 

@@ -30,7 +30,8 @@ Rust (~3,4 MB) con `albert-core/` como núcleo, más 18 migraciones SQL numerada
 - **Puerto directo:** `albert-core/src/cogitator/child/launch/budget.rs` (`budget [presupuesto en el lanzamiento]`) -> `rust-core/src/quota_guard.rs`.
 - **Puerto directo:** `albert-core/src/cogitator/compaction/engine.rs` (`compact_with_options / compact_before`) -> `rust-core/src/compaction_epoch.rs`.
 - **Puerto directo:** `albert-core/migrations/0005_message_delivery_evidence.sql` (`evidencia de entrega como tabla`) -> `rust-core/src/messaging.rs`.
-- **Puerto directo:** `albert-core/src/acl/mod.rs + albert-core/src/accounts/grants.rs` (`ACL y grants por cuenta`) -> `rust-core/src/capacidades.rs`.
+- **Puerto directo:** `albert-core/src/acl/mod.rs` (`ACL`) -> `rust-core/src/capacidades.rs`.
+- **Puerto directo:** `albert-core/src/accounts/grants.rs` (`grants por cuenta`) -> `rust-core/src/capacidades.rs`.
 
 ## Riesgos
 

@@ -1,76 +1,9 @@
 {
- "tuplas": 745,
- "rutas_mal": [
-  [
-   "1wxxk/replynoti-for-chatgpt",
-   "docs/PRIVACY.md / docs/COMPATIBILITY.md",
-   "rust-core/src/devlog.rs"
-  ],
-  [
-   "LamantinAI/albert",
-   "albert-core/src/acl/mod.rs + albert-core/src/accounts/grants.rs",
-   "rust-core/src/capacidades.rs"
-  ],
-  [
-   "alexandru/crumbs",
-   ".agents/skills/rust-skills/checks/gen.py + check.sh",
-   "rust-core/src/gates.rs"
-  ],
-  [
-   "faburry23/ccboard",
-   "app/src/lib/layout/tree.ts",
-   "rust-core/src/board.rs"
-  ],
-  [
-   "lencx/ChatGPT",
-   "src-tauri/scripts/ask.js",
-   "rust-core/src/antigravity_bridge.rs"
-  ],
-  [
-   "lencx/ChatGPT",
-   "src-tauri/scripts/ask.js",
-   "rust-core/src/antigravity_bridge.rs"
-  ],
-  [
-   "lencx/ChatGPT",
-   "src-tauri/src/core/setup.rs",
-   "rust-core/src/antigravity_bridge.rs"
-  ],
-  [
-   "lencx/ChatGPT",
-   "src-tauri/src/core/template.rs",
-   "rust-core/src/hooks_bridge.rs"
-  ],
-  [
-   "vayungodara/cliproxy-rs",
-   "bench/gate.sh / bench/claude-cache-replay.py",
-   "rust-core/src/telemetria.rs"
-  ],
-  [
-   "xspidero/RopilotAntigravity",
-   "install.sh / uninstall.sh",
-   "rust-core/src/self_update.rs"
-  ]
- ],
+ "tuplas": 750,
+ "rutas_mal": [],
  "symb_mal": [],
  "symb_ok": 156,
  "sin_arbol": [],
- "plantillas": [
-  [
-   "hazemdawahi/fewer",
-   "bench/results/<host>/results/T1-fewer-1.json",
-   "rust-core/src/agent_mejora.rs"
-  ],
-  [
-   "hazemdawahi/fewer",
-   "bench/results/<host>/facts.json",
-   "rust-core/src/telemetria.rs"
-  ],
-  [
-   "ximatai/codexone",
-   "docs/changes/<feature>/proposal.md",
-   "rust-core/src/agent_mejora.rs"
-  ]
- ],
+ "plantillas": [],
  "dos_en_una": []
 }

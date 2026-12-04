@@ -30,7 +30,8 @@ Rust (~133 KB) con Tauri v2 para la UI de ajustes (`settings-ui/`, React/TS) y e
 - **Puerto directo:** `src/settings.rs` (`Config / atomic_write / save / load`) -> `rust-core/src/config_efectiva.rs`.
 - **Puerto directo:** `src/clicks.rs` (`Clicks / probe / Ticket`) -> `rust-core/src/automation_runtime.rs`.
 - **Puerto directo:** `src/tray.rs` (`indicador de bandeja`) -> `rust-core/src/webui.rs`.
-- **Puerto directo:** `docs/PRIVACY.md / docs/COMPATIBILITY.md` (`contratos de privacidad y de alcance`) -> `rust-core/src/devlog.rs`.
+- **Puerto directo:** `docs/PRIVACY.md` (`contrato de privacidad`) -> `rust-core/src/devlog.rs`.
+- **Puerto directo:** `docs/COMPATIBILITY.md` (`contrato de alcance`) -> `rust-core/src/devlog.rs`.
 
 ## Riesgos
 

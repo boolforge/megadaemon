@@ -32,7 +32,8 @@ Workspace Rust con crates bajo `crates/cliproxy/` (el binario principal, con sub
 - **Puerto directo:** `crates/cliproxy/src/discovery/mdns.rs` (`Browser / Collector / Responder`) -> `rust-core/src/cockpit_server.rs`.
 - **Puerto directo:** `crates/cliproxy/src/tui/golden.rs` (`render / tabs_render_like_go`) -> `rust-core/src/board.rs`.
 - **Puerto directo:** `crates/cliproxy/tests/fixtures/discovery_go_packets.json` (`corpus de paridad`) -> `rust-core/src/llm_gateway.rs`.
-- **Puerto directo:** `bench/gate.sh / bench/claude-cache-replay.py` (`gate de benchmark con replay`) -> `rust-core/src/telemetria.rs`.
+- **Puerto directo:** `bench/gate.sh` (`gate de benchmark`) -> `rust-core/src/telemetria.rs`.
+- **Puerto directo:** `bench/claude-cache-replay.py` (`replay de la cache`) -> `rust-core/src/telemetria.rs`.
 
 ## Riesgos
 

@@ -12,8 +12,8 @@ Rust (~4,9 MB) con un plugin de Claude Code declarado en `.claude-plugin/marketp
 
 ## Arquitectura
 - `bench/`: el arnés de medición — `bench.py`, `README.md`, y resultados crudos por tarea × repetición × máquina.
-- `bench/results/<host>/`: cada resultado es un fichero JSON con los tokens y las respuestas.
-- `bench/results/<host>/facts.json`: las características de la máquina donde se ejecutó.
+- `bench/results/`: cada subdirectorio es una máquina (`linux-1`, `linux-2`, `windows-1`, `windows-2`) y cada resultado es un fichero JSON con los tokens y las respuestas.
+- `bench/results/linux-1/facts.json`: las características de la máquina donde se ejecutó.
 - `.claude-plugin/marketplace.json`: la distribución como plugin de Claude Code.
 
 ## Las tres mejores ideas
@@ -27,8 +27,8 @@ Rust (~4,9 MB) con un plugin de Claude Code declarado en `.claude-plugin/marketp
 - **Continuidad de memoria tras un `/clear`**: MegaDaemon tiene `acp_sesion_store.rs`; el patrón "el estado del agente sobrevive al reset de contexto y la sesión nueva lo retoma" es exactamente lo que necesita el store de sesiones para que una conversación no pierda el contexto tras compactar.
 
 - **Puerto directo:** `bench/bench.py` (`arnés de benchmark [9 tareas x 12 repeticiones]`) -> `rust-core/src/telemetria.rs`.
-- **Puerto directo:** `bench/results/<host>/results/T1-fewer-1.json` (`resultado crudo por tarea y repetición`) -> `rust-core/src/agent_mejora.rs`.
-- **Puerto directo:** `bench/results/<host>/facts.json` (`características de la máquina`) -> `rust-core/src/telemetria.rs`.
+- **Puerto directo:** `bench/results/linux-1/results/T1-fewer-1.json` (`resultado crudo por tarea y repetición`) -> `rust-core/src/agent_mejora.rs`.
+- **Puerto directo:** `bench/results/linux-1/facts.json` (`características de la máquina`) -> `rust-core/src/telemetria.rs`.
 - **Puerto directo:** `.claude-plugin/marketplace.json` (`distribución como plugin`) -> `rust-core/src/skills.rs`.
 
 ## Riesgos
