@@ -42,7 +42,7 @@ No procede puerto: este repositorio queda excluido de la campana por riesgo de m
 
 Lo que si aporta es un contraejemplo ya recogido en las tres ideas de arriba: un repositorio sin manifiesto ni licencia no es un proyecto de ingenieria, es un artefacto opaco, y para el gate de propiedad intelectual no es ni siquiera candidato a referencia.
 
-- **Puerto directo:** ninguno; la exclusion es deliberada (riesgo de malware y ausencia de permiso de copia).
+- **Sin puerto directo:** la exclusion es deliberada (riesgo de malware y ausencia de permiso de copia).
 
 ## Riesgos
 

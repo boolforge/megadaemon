@@ -41,8 +41,8 @@ El **puente** (crates/bridge/src/) expone el nucleo a Flutter (api.rs, android.r
 - El **materializado de perfiles de agentes de terceros con bloqueo y deteccion de override** encaja en rust-core/src/agent_adapters.rs y agyshim.rs: MegaDaemon ya se acopla a Antigravity y a otros agentes, y la idea de guardar que protocolos genero el gateway es lo que evita que el gateway pise la configuracion personal del usuario.
 - La **configuracion unica compartida entre CLI y GUI** (CRABFORGE_HOME, data-dir) sugiere el mismo contrato en rust-core/src/state_dir.rs y store_manager.rs, que MegaDaemon ya tiene resuelto.
 
-- **Puerto directo:** `crates/core/src/gateway.rs` (`router`) -> `rust-core/src/grupo_rutas.rs`.
-- **Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/grupo_rutas.rs`, con 8 tests propios, en el commit dbf27551. Va en un modulo propio y no en `llm_gateway.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
+- **Puerto directo:** `crates/core/src/gateway.rs` (`router`) -> `rust-core/src/route_groups.rs`.
+- **Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/route_groups.rs`, con 8 tests propios, en el commit c6bc2cc9 (renombrado del castellano por el criterio de idioma). Va en un modulo propio y no en `llm_gateway.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
 - **Puerto directo:** `crates/core/src/model_name.rs` (`same_model`) -> `rust-core/src/model_catalog.rs`.
 - **Puerto directo:** `crates/cli/src/agent/pi.rs` (`keep_model_apis`) -> `rust-core/src/agent_adapters.rs`.
 
