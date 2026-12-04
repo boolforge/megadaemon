@@ -87,6 +87,7 @@ pub mod battery_advanced;
 pub mod battery_saver;
 pub mod bindiff;
 pub mod binwalk_die;
+pub mod bitacora_turno;
 pub mod bloqueo_tramos;
 pub mod board;
 pub mod board_schema;
