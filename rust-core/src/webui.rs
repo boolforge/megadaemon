@@ -515,14 +515,111 @@ pub fn fetch_paths(html: &str) -> Vec<String> {
             None => break,
         };
         let start = i + pos + needle.len();
-        let rest = html[start..].trim_start();
-        if let Some(stripped) = rest.strip_prefix('"') {
-            if let Some(end) = stripped.find('"') {
-                let raw = &stripped[..end];
-                out.push(raw.split('?').next().unwrap_or(raw).to_string());
-            }
-        }
+        out.push(patron_de_argumento(&html[start..]));
         i = start;
+    }
+    out
+}
+
+/// The PATTERN of the first argument of a `fetch(` call: the literals are
+/// kept and every chunk that is not a literal (an id built in JavaScript)
+/// becomes `{}`.
+///
+/// MEASURED (2026-12-04, CI run 47420046918): the first parameterized routes
+/// (`/api/v2/tasks/{id}`, `/api/v2/tasks/{id}/cancel`) made the inventory say
+/// that the UI does not consume them: the UI builds the URL
+/// (`"/api/v2/tasks/" + id + "/cancel"`) and the old reader only took the
+/// FIRST literal.
+fn patron_de_argumento(arg: &str) -> String {
+    let chars: Vec<char> = arg.chars().collect();
+    let mut out = String::new();
+    let mut i = 0usize;
+    let mut hueco = false;
+    let mut profundidad = 0i32;
+    while i < chars.len() {
+        let ch = chars[i];
+        if ch == '"' {
+            i += 1;
+            let mut literal = String::new();
+            while i < chars.len() {
+                let c = chars[i];
+                if c == '\\' && i + 1 < chars.len() {
+                    literal.push(chars[i + 1]);
+                    i += 2;
+                    continue;
+                }
+                if c == '"' {
+                    i += 1;
+                    break;
+                }
+                literal.push(c);
+                i += 1;
+            }
+            if hueco {
+                out.push_str("{}");
+                hueco = false;
+            }
+            if let Some(antes) = literal.split('?').next() {
+                out.push_str(antes);
+            }
+            // The query is not part of the path: what comes after it is
+            // ignored.
+            if literal.contains('?') {
+                break;
+            }
+            continue;
+        }
+        match ch {
+            '(' | '[' | '{' => {
+                profundidad += 1;
+                hueco = true;
+            }
+            ')' | ']' | '}' => {
+                if profundidad == 0 {
+                    break;
+                }
+                profundidad -= 1;
+            }
+            ',' if profundidad == 0 => break,
+            '+' => {}
+            c if c.is_whitespace() => {}
+            _ => hueco = true,
+        }
+        i += 1;
+    }
+    if hueco {
+        out.push_str("{}");
+    }
+    out
+}
+
+/// Whether a pattern the UI fetches is the route of the table.
+///
+/// A route WITHOUT parameters also counts when the pattern only appends the
+/// query built in JavaScript (`fetch("/api/v2/i18n" + q)`).
+fn ruta_consumida(patron: &str, ruta: &str) -> bool {
+    let p = ruta_normalizada(patron);
+    let r = ruta_normalizada(ruta);
+    if p == r {
+        return true;
+    }
+    !ruta.contains('{') && p == format!("{r}{{}}")
+}
+
+/// A path with its parameters as `{}` (`/api/v2/tasks/{id}` -> `/api/v2/tasks/{}`).
+fn ruta_normalizada(ruta: &str) -> String {
+    let mut out = String::new();
+    let mut dentro = false;
+    for ch in ruta.chars() {
+        match ch {
+            '{' => {
+                dentro = true;
+                out.push_str("{}");
+            }
+            '}' => dentro = false,
+            _ if dentro => {}
+            _ => out.push(ch),
+        }
     }
     out
 }
@@ -591,7 +688,7 @@ pub fn inventario_api() -> Value {
     let mut v2 = vec![];
     let mut v2_usadas = 0;
     for (method, path) in api_v2_routes() {
-        let usada = pedidas.iter().any(|a| a.as_str() == path);
+        let usada = pedidas.iter().any(|a| ruta_consumida(a, path));
         if usada {
             v2_usadas += 1;
         }
@@ -611,7 +708,7 @@ pub fn inventario_api() -> Value {
     let mut v1 = vec![];
     let mut v1_usadas = 0;
     for (method, path) in v1_routes_desde_fuente(SOURCE_COCKPIT) {
-        let usada = pedidas.iter().any(|a| a.as_str() == path);
+        let usada = pedidas.iter().any(|a| ruta_consumida(a, path));
         if usada {
             v1_usadas += 1;
         }

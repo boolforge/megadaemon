@@ -5014,11 +5014,48 @@ function pintarTarea(tarea) {
   if (["queued", "running", "needs_input"].indexOf(tarea.state) >= 0) {
     html += '<div class="btn-row mt-3"><button class="btn btn--sm btn--ghost" id="agente-tarea-cancelar">Cancel this task</button></div>';
   }
+  // A task that waits for a decision of the owner: the answer goes back to
+  // the queue through the same route an agent uses.
+  if (tarea.state === "needs_input") {
+    html += '<div class="field mt-3"><label class="field__label" for="agente-tarea-respuesta">Your answer</label>' +
+      '<textarea class="textarea" id="agente-tarea-respuesta" rows="2" placeholder="what the daemon has to know to continue"></textarea></div>' +
+      '<div class="btn-row mt-2"><button class="btn btn--sm btn--primary" id="agente-tarea-responder">Send the answer</button></div>';
+  }
   el.innerHTML = html;
   const boton = $("#agente-tarea-cancelar");
   if (boton) {
     boton.addEventListener("click", function () { cancelarTarea(tarea.id); });
   }
+  const responder = $("#agente-tarea-responder");
+  if (responder) {
+    responder.addEventListener("click", function () { responderTarea(tarea.id); });
+  }
+}
+
+/** Answers the question of a task that waits for a decision of the owner. */
+async function responderTarea(id) {
+  if (!id) return;
+  const caja = $("#agente-tarea-respuesta");
+  const texto = caja ? (caja.value || "").trim() : "";
+  if (!texto) { toast("warn", "Missing answer", "write what the daemon has to know"); return; }
+  let d;
+  try {
+    d = await apiCall("/api/v2/tasks/" + encodeURIComponent(id) + "/answer", () => fetch("/api/v2/tasks/" + encodeURIComponent(id) + "/answer", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ answer: texto })
+    }));
+  } catch (e) {
+    toast("error", "The answer could not be sent", String(e && e.message || e));
+    return;
+  }
+  if (!d || !d.ok) {
+    toast("warn", "The answer was not accepted", String((d && (d.reason || d.error)) || "unknown error"));
+  } else {
+    toast("ok", "Answer sent", String(id));
+  }
+  pintarTarea(d && d.task ? d.task : null);
+  await cargarTareas();
 }
 
 /** Cancels a task of the queue. */
