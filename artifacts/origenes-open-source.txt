@@ -1,0 +1,13 @@
+# Origen y licencia de cada .rs REUTILIZADO de un tercero (lo usa `md-gates propietario`).
+#
+# Formato:  ruta|licencia|repo
+#
+# REGLA (2026-12-04, el jefe): "hay repos que son open source, ese codigo si se
+# puede reutilizar".  El codigo de un tercero SOLO se versiona si su licencia
+# es una de las aprobadas por la OSI (MIT, Apache-2.0, BSD, ISC, MPL, GPL...).
+# Un repo SIN fichero de licencia NO es open source (todos los derechos
+# reservados): se documenta, no se copia.
+#
+# La licencia se mide UNA vez y no se vuelve a discutir: lo que se mira es la
+# calidad del codigo y la ventaja que aporta.
+artifacts/portes-pendientes/account_regime.rs|MIT|https://github.com/roviix/nexus

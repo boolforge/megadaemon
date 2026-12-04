@@ -30,6 +30,60 @@
 //!
 //! This module used to be `tools/check-propietario.py` (274 lines).
 
+/// The licenses approved by the OSI (the ones that make the code OPEN
+/// SOURCE and therefore reusable).  A repo without a license is NOT here:
+/// without a license the code is "all rights reserved", not open source.
+pub const LICENCIAS_OSI: &[&str] = &[
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC",
+    "MPL-2.0",
+    "LGPL-2.1",
+    "LGPL-3.0",
+    "GPL-2.0",
+    "GPL-3.0",
+    "AGPL-3.0",
+    "EPL-2.0",
+    "Artistic-2.0",
+    "Zlib",
+    "BSL-1.0",
+    "Unlicense",
+    "CC0-1.0",
+];
+
+/// The declared origins of the reused open source code:
+/// `ruta|licencia|repo` per line in `artifacts/origenes-open-source.txt`.
+pub fn origenes_open_source(
+    raiz: &Path,
+) -> std::collections::BTreeMap<String, (String, String)> {
+    let mut out = std::collections::BTreeMap::new();
+    let Ok(texto) = fs::read_to_string(raiz.join("artifacts").join("origenes-open-source.txt"))
+    else {
+        return out;
+    };
+    for linea in texto.lines() {
+        let l = linea.trim();
+        if l.is_empty() || l.starts_with('#') {
+            continue;
+        }
+        let partes: Vec<&str> = l.split('|').map(|p| p.trim()).collect();
+        if partes.len() < 3 {
+            continue;
+        }
+        if LICENCIAS_OSI.iter().any(|osi| osi.eq_ignore_ascii_case(partes[1])) {
+            out.insert(
+                partes[0].to_string(),
+                (partes[1].to_string(), partes[2].to_string()),
+            );
+        }
+    }
+    out
+}
+
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -239,15 +293,36 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
         }
     }
 
-    // 2. No `.rs` of third parties is versioned.
+    // 2. `.rs` of third parties: only the OPEN SOURCE ones may be versioned.
+    //
+    //    MEASURED (2026-12-04, the boss): "there are repos that are open
+    //    source, that code CAN be reused".  The rule is no longer "no third
+    //    party code": it is "no code that is NOT open source".  A file may
+    //    be versioned when its origin is declared in
+    //    `artifacts/origenes-open-source.txt` with a license approved by the
+    //    OSI; without a license it is NOT open source (all rights reserved)
+    //    and it stays documented, not copied.
+    let permitidos = origenes_open_source(raiz);
     let rs_terceros: Vec<&String> = ficheros
         .iter()
         .filter(|f| f.starts_with("artifacts/") && f.ends_with(".rs"))
         .collect();
-    if !rs_terceros.is_empty() {
+    let mut prohibidos: Vec<&String> = Vec::new();
+    for f in &rs_terceros {
+        match permitidos.get(f.as_str()) {
+            Some((lic, repo)) => println!(
+                "::notice::codigo OPEN SOURCE reutilizado: {} ({} de {})",
+                f, lic, repo
+            ),
+            None => prohibidos.push(f),
+        }
+    }
+    if !prohibidos.is_empty() {
         errores += 1;
-        println!("::error::hay codigo .rs de TERCEROS versionado (debe quedar en Drive o en artifacts/ sin versionar)");
-        for f in &rs_terceros {
+        println!(
+            "::error::hay codigo .rs de terceros SIN licencia open source declarada (decláralo en artifacts/origenes-open-source.txt si la tiene; si no, no se versiona)"
+        );
+        for f in &prohibidos {
             println!("    {}", f);
         }
     }
