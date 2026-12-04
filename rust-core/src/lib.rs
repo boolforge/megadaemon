@@ -145,7 +145,7 @@ pub mod evidencia_canonica;
 pub mod failover_cuota;
 pub mod huecos_agente;
 pub mod huella_credencial;
-pub mod juzgo_pasos;
+pub mod judge_steps;
 pub mod kind_proveedor;
 pub mod lease_tarea;
 pub mod ledger_peticiones;
