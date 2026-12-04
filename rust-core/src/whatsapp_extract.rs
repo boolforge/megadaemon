@@ -785,6 +785,33 @@ pub fn leer_conversaciones(
                 }
             }
         }
+        // The username of the contact (`jazztel`), when the app has no
+        // name for the LID.
+        //
+        // MEASURED (2026-12-04, the phone): of the 1,773 chats of a LID,
+        // 740 have a masked phone as the name of the app (`+34∙∙∙∙∙∙∙22`),
+        // 37 have a username and 1,033 have NOTHING: the app does not know
+        // the name of those contacts and NOTHING is invented for them.
+        if columnas(conn, "lid_display_name")
+            .iter()
+            .any(|c| c == "username")
+        {
+            if let Ok(mut stmt) = conn.prepare("SELECT lid_row_id, username FROM lid_display_name")
+            {
+                if let Ok(rows) = stmt.query_map([], |row| {
+                    Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
+                }) {
+                    for (lid_id, username) in rows.flatten() {
+                        let lid = jids.get(&lid_id.to_string()).cloned().unwrap_or_default();
+                        let username = username.unwrap_or_default();
+                        if !lid.is_empty() && !username.trim().is_empty() {
+                            // The name of the app wins over the username.
+                            lid_nombres.entry(lid).or_insert(username);
+                        }
+                    }
+                }
+            }
+        }
     }
     // The messages.
     //

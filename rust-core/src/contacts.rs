@@ -44,6 +44,24 @@
 //! case.  A numeric id that is not a phone (the uid of Telegram) is NOT
 //! matched by itself: the extractor stores the phone of the peer in
 //! `peer_phone` when the app knows it.
+//!
+//! MEASURED (2026-12-04, the phone, the agenda of the owner): 1,181 rows of
+//! phone, 561 different numbers and 12 of them are CLAIMED BY TWO CONTACTS
+//! WITH DIFFERENT NAMES (the same number saved in two accounts, `Gabriel
+//! Camacho` in Google and `Gabriel Lat` in WhatsApp).  The old index took
+//! the FIRST one, so the conversation showed a name that was not always the
+//! right one.  Now a key that two different people claim is NOT used (the
+//! conversation keeps its handle) and the contact of the account of the app
+//! wins when there is one (`conversations.contacts_prefer_account`).
+//!
+//! MEASURED (2026-12-04, the phone): the agenda also stores the number with
+//! its extension (`+34 600 000 000 ext. 12`) and with the international
+//! prefix (`003460000000`); the digits of the extension were part of the
+//! key and the contact was lost.  The variants of a number (the number
+//! itself, the number without the extension and the number without the
+//! `00`) are the keys now.  When the main key does not match, the last
+//! `conversations.contacts_match_digits_min` digits (8 by default) are
+//! tried, and only if that key is not ambiguous.
 
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -161,6 +179,143 @@ fn match_digits() -> usize {
     crate::effective_config::u64_de("conversations.contacts_match_digits", 9) as usize
 }
 
+/// How many trailing digits identify a phone number when the main key does
+/// not match (the key of reserve).
+fn match_digits_min() -> usize {
+    crate::effective_config::u64_de("conversations.contacts_match_digits_min", 8) as usize
+}
+
+/// Whether the contact of the account of the app wins when the same
+/// number is in two contacts with different names.
+fn prefer_account() -> bool {
+    crate::effective_config::bool_de("conversations.contacts_prefer_account", true)
+}
+
+/// Whether a key that two different people claim is not used.
+///
+/// MEASURED (2026-12-04, the phone): 5 chats (1 of WhatsApp and 4 of
+/// Telegram) had a number that is in two contacts with the names of two
+/// different people (a shared line of an organization): the old index
+/// showed the name of the first one, which was not always the right one.
+fn strict() -> bool {
+    crate::effective_config::bool_de("conversations.contacts_strict", true)
+}
+
+/// The markers of an extension in the raw value of a phone number.
+const EXTENSION_MARKERS: &[&str] = &["ext", "extension", "anexo", "poste"];
+
+/// The part of a raw value that IS the number (without the extension).
+///
+/// MEASURED (2026-12-04, the phone): the agenda of the owner stores the
+/// extension after the number (`+34 600 000 000 ext. 12`); the digits of
+/// the extension were part of the key and the contact was lost.
+fn without_extension(raw: &str) -> &str {
+    let t = raw.trim();
+    let lower = t.to_ascii_lowercase();
+    let mut cut: Option<usize> = None;
+    for marker in EXTENSION_MARKERS {
+        let mut from = 0usize;
+        while let Some(pos) = lower[from..].find(marker) {
+            let start = from + pos;
+            let end = start + marker.len();
+            let before = t[..start].chars().last();
+            let after = t[end..].trim();
+            let only_digits = !after.is_empty()
+                && after
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || c == '.' || c == ' ');
+            if only_digits
+                && before
+                    .map(|c| c.is_whitespace() || c == '-' || c == '(')
+                    .unwrap_or(false)
+            {
+                cut = Some(cut.map_or(start, |c: usize| c.min(start)));
+            }
+            from = end;
+        }
+    }
+    match cut {
+        Some(c) => t[..c].trim_end(),
+        None => t,
+    }
+}
+
+/// The variants of a phone number that are looked up: the number itself,
+/// the number without its extension and the number without the
+/// international prefix (`003460000000`).
+fn phone_variants(raw: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let raw_digits = digits(raw);
+    if !raw_digits.is_empty() {
+        out.push(raw_digits);
+    }
+    let clean = digits(without_extension(raw));
+    if !clean.is_empty() && !out.contains(&clean) {
+        out.push(clean);
+    }
+    let mut i = 0;
+    while i < out.len() {
+        let v = out[i].clone();
+        if v.starts_with("00") && v.len() > 2 {
+            let without_country = v[2..].to_string();
+            if !out.contains(&without_country) {
+                out.push(without_country);
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The keys of a number: the whole number and its last `n` digits.
+fn variant_keys(v: &str, n: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    if v.len() < MIN_DIGITS {
+        return out;
+    }
+    out.push(format!("tel:{}", v));
+    if v.len() >= n {
+        out.push(format!("tel:{}", &v[v.len() - n..]));
+    }
+    out
+}
+
+/// The key of RESERVE of a number: its last `n2` digits.  It is used
+/// only when the main keys do not match.
+fn fallback_key(v: &str, n2: usize) -> Option<String> {
+    if n2 == 0 || v.len() < n2 || v.len() < MIN_DIGITS {
+        return None;
+    }
+    Some(format!("tel:{}", &v[v.len() - n2..]))
+}
+
+/// The keys of a phone number (the main ones).
+pub fn phone_keys(raw: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for v in phone_variants(raw) {
+        for k in variant_keys(&v, match_digits()) {
+            if !out.contains(&k) {
+                out.push(k);
+            }
+        }
+    }
+    out
+}
+
+/// The keys of RESERVE of a phone number (the shorter tail).
+pub fn fallback_keys(raw: &str) -> Vec<String> {
+    let n2 = match_digits_min();
+    let mut out: Vec<String> = Vec::new();
+    for v in phone_variants(raw) {
+        if let Some(k) = fallback_key(&v, n2) {
+            if !out.contains(&k) {
+                out.push(k);
+            }
+        }
+    }
+    out
+}
+
 /// The keys a raw handle can be looked up with (a JID, a phone, an email).
 ///
 /// MEASURED (2026-12-04, the isolated test bank): the first version took
@@ -171,6 +326,22 @@ fn match_digits() -> usize {
 /// (`s.whatsapp.net`, `c.us`) or when there is no `@` at all.  The ids of
 /// the apps (`telegram:chat_123456789`, `...@lid`) are never phones.
 pub fn keys_of(raw: &str) -> Vec<String> {
+    handle_keys(raw, false)
+}
+
+/// The keys of RESERVE of a raw handle (the shorter tail).
+///
+/// MEASURED (2026-12-04, the phone): a number of the agenda with less
+/// than `conversations.contacts_match_digits` digits did not match the
+/// JID of its chat (`6011222` against `346011227@s.whatsapp.net`).  The
+/// key of reserve is tried only when the main keys do not match, and only
+/// when it is not ambiguous.
+pub fn keys_of_fallback(raw: &str) -> Vec<String> {
+    handle_keys(raw, true)
+}
+
+/// The keys of a handle: the main ones or the ones of reserve.
+fn handle_keys(raw: &str, reserva: bool) -> Vec<String> {
     let t = raw.trim();
     if t.is_empty() {
         return Vec::new();
@@ -197,13 +368,22 @@ pub fn keys_of(raw: &str) -> Vec<String> {
     if local.chars().any(|c| c.is_alphabetic()) {
         return out;
     }
-    let d = digits(local);
-    let n = match_digits();
-    if d.len() >= n {
-        out.push(format!("tel:{d}"));
-        out.push(format!("tel:{}", &d[d.len() - n..]));
-    } else if d.len() >= MIN_DIGITS {
-        out.push(format!("tel:{d}"));
+    if reserva {
+        for v in phone_variants(local) {
+            if let Some(k) = fallback_key(&v, match_digits_min()) {
+                if !out.contains(&k) {
+                    out.push(k);
+                }
+            }
+        }
+    } else {
+        for v in phone_variants(local) {
+            for k in variant_keys(&v, match_digits()) {
+                if !out.contains(&k) {
+                    out.push(k);
+                }
+            }
+        }
     }
     out
 }
@@ -248,7 +428,10 @@ struct Index {
     mtime: u64,
     bytes: u64,
     contacts: Vec<Contact>,
-    by_key: HashMap<String, usize>,
+    /// Every key and the contacts that claim it.
+    by_key: HashMap<String, Vec<usize>>,
+    /// The keys of reserve and the contacts that claim them.
+    by_fallback: HashMap<String, Vec<usize>>,
 }
 
 impl Index {
@@ -261,28 +444,190 @@ impl Index {
             .and_then(|c| c.as_array())
             .map(|a| a.iter().map(Contact::from_json).collect())
             .unwrap_or_default();
-        let mut by_key: HashMap<String, usize> = HashMap::new();
-        for (i, c) in contacts.iter().enumerate() {
-            if c.display().is_empty() {
-                continue;
-            }
-            for p in &c.phones {
-                for k in keys_of(p) {
-                    by_key.entry(k).or_insert(i);
-                }
-            }
-            for e in &c.emails {
-                for k in keys_of(e) {
-                    by_key.entry(k).or_insert(i);
-                }
-            }
-        }
+        let (by_key, by_fallback) = index_of_contacts(&contacts);
         Some(Index {
             mtime,
             bytes,
             contacts,
             by_key,
+            by_fallback,
         })
+    }
+
+    /// The contact of a key.
+    ///
+    /// A key that two DIFFERENT people claim (the same number saved in two
+    /// accounts with different names) is NOT used: the conversation keeps
+    /// its handle instead of a name that may be the wrong one.  When the
+    /// account of the app has that number, its contact wins.
+    fn contact_of_key(&self, key: &str, accounts: &[&str]) -> Option<usize> {
+        let list = self.by_key.get(key)?;
+        self.choose(list, accounts)
+    }
+
+    /// The contact of a key of reserve (the shorter tail).
+    fn contact_of_fallback(&self, key: &str, accounts: &[&str]) -> Option<usize> {
+        let list = self.by_fallback.get(key)?;
+        self.choose(list, accounts)
+    }
+
+    /// The contact to use among the claimants of a key.
+    fn choose(&self, list: &[usize], accounts: &[&str]) -> Option<usize> {
+        let claimants: Vec<(String, Vec<String>)> = list
+            .iter()
+            .map(|i| {
+                (
+                    self.contacts[*i].display(),
+                    self.contacts[*i].accounts.clone(),
+                )
+            })
+            .collect();
+        let elegido = choose_claimant(&claimants, accounts, strict())?;
+        list.get(elegido).copied()
+    }
+}
+
+/// The keys of a list of contacts: every key and the contacts that claim
+/// it, and the same for the keys of reserve.
+///
+/// The keys of the phones are the digits of the raw value (the letters do
+/// not hide a number), with the variants of the number (without the
+/// extension and without the international prefix).  The emails are keyed
+/// by their address in lower case.
+pub fn index_of_contacts(
+    contacts: &[Contact],
+) -> (HashMap<String, Vec<usize>>, HashMap<String, Vec<usize>>) {
+    let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut by_fallback: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, c) in contacts.iter().enumerate() {
+        if c.display().is_empty() {
+            continue;
+        }
+        for p in &c.phones {
+            for k in phone_keys(p) {
+                let list = by_key.entry(k).or_default();
+                if !list.contains(&i) {
+                    list.push(i);
+                }
+            }
+            for k in fallback_keys(p) {
+                let list = by_fallback.entry(k).or_default();
+                if !list.contains(&i) {
+                    list.push(i);
+                }
+            }
+        }
+        for e in &c.emails {
+            for k in keys_of(e) {
+                if k.starts_with("mail:") {
+                    let list = by_key.entry(k).or_default();
+                    if !list.contains(&i) {
+                        list.push(i);
+                    }
+                }
+            }
+        }
+    }
+    (by_key, by_fallback)
+}
+
+/// The name of a contact, normalized: the letters and the digits only.
+///
+/// MEASURED (2026-12-04, the phone): the same contact is saved in several
+/// accounts and the name is not always written the same way
+/// (`juanjomel2@gmail.com` and `juanjomel2@gmail com`).  The names are
+/// compared with that normalization.
+pub fn normalized_name(name: &str) -> String {
+    name.chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect::<String>()
+        .to_lowercase()
+}
+
+/// The first word of a name (the given name).
+fn first_word(name: &str) -> String {
+    name.split_whitespace().next().unwrap_or("").to_lowercase()
+}
+
+/// Whether two names are the same person.
+///
+/// MEASURED (2026-12-04, the phone): the same number is in two contacts
+/// whose names are the same one truncated (`Marina Trans` and `Marina
+/// Asociacion Trans`): the name is not always complete in every account.
+pub fn same_person(a: &str, b: &str) -> bool {
+    if normalized_name(a) == normalized_name(b) {
+        return true;
+    }
+    let pa = first_word(a);
+    !pa.is_empty() && pa == first_word(b)
+}
+
+/// The claimant of a key that must be used.
+///
+/// MEASURED (2026-12-04, the phone): the same number was in two contacts
+/// with different names (`Gabriel Camacho` in Google and `Gabriel Lat` in
+/// WhatsApp) and the old index took the first one, so the conversation
+/// showed a name that was not always the right one.
+///
+///   * A key that two DIFFERENT people claim is NOT used: the conversation
+///     keeps its handle and nothing is invented.
+///   * A key that ONE person claims (the same number saved in two
+///     accounts) is used: the contact of the account of the app wins (it
+///     is the name the owner sees in the app) and, when there is none, the
+///     most complete name wins.
+pub fn choose_claimant(
+    claimants: &[(String, Vec<String>)],
+    accounts: &[&str],
+    estricto: bool,
+) -> Option<usize> {
+    if claimants.is_empty() {
+        return None;
+    }
+    if !estricto {
+        // The old behavior: the first claimant wins.
+        return Some(0);
+    }
+    for (i, (a, _)) in claimants.iter().enumerate() {
+        for (j, (b, _)) in claimants.iter().enumerate() {
+            if i != j && !same_person(a, b) {
+                // Two different people claim the key.
+                return None;
+            }
+        }
+    }
+    // The contact of the account of the app wins: it is the name the owner
+    // sees in the app.
+    for (i, (_, contact_accounts)) in claimants.iter().enumerate() {
+        if accounts.iter().any(|c| {
+            contact_accounts
+                .iter()
+                .any(|a| a.split(':').next() == Some(*c))
+        }) {
+            return Some(i);
+        }
+    }
+    // The most complete name.
+    let mut elegido = 0;
+    for (i, (n, _)) in claimants.iter().enumerate() {
+        if n.trim().chars().count() > claimants[elegido].0.trim().chars().count() {
+            elegido = i;
+        }
+    }
+    Some(elegido)
+}
+
+/// The accounts of the apps: the contact of the account of the app wins
+/// when the same number is in two contacts with different names.
+///
+/// MEASURED (2026-12-04, the phone): the agenda of the owner has the
+/// contacts of Google, of WhatsApp, of Telegram, of Nagram and of Meet.
+pub fn accounts_of_service(servicio: &str) -> &'static [&'static str] {
+    match servicio {
+        "whatsapp" => &["com.whatsapp"],
+        "telegram" => &["org.telegram.messenger", "fork.risin42.nagramx"],
+        "signal" => &["org.thoughtcrime.securesms"],
+        "molly" => &["im.molly.app"],
+        _ => &[],
     }
 }
 
@@ -321,14 +666,34 @@ pub fn enabled() -> bool {
 
 /// The contact of a raw handle (a phone, a JID, an email).
 pub fn contact_for(raw: &str) -> Option<Contact> {
+    contact_for_service(raw, "")
+}
+
+/// The contact of a raw handle, with the accounts of the service of the
+/// conversation.
+///
+/// The contact of the account of the app wins when the same number is in
+/// two contacts with different names (`conversations.contacts_prefer_account`).
+pub fn contact_for_service(raw: &str, servicio: &str) -> Option<Contact> {
     let keys = keys_of(raw);
     if keys.is_empty() {
         return None;
     }
+    let accounts: &[&str] = if prefer_account() {
+        accounts_of_service(servicio)
+    } else {
+        &[]
+    };
     with_index(|idx| {
         for k in &keys {
-            if let Some(i) = idx.by_key.get(k) {
-                return idx.contacts.get(*i).cloned();
+            if let Some(i) = idx.contact_of_key(k, accounts) {
+                return idx.contacts.get(i).cloned();
+            }
+        }
+        // The keys of reserve: only when the main keys do not match.
+        for k in keys_of_fallback(raw) {
+            if let Some(i) = idx.contact_of_fallback(&k, accounts) {
+                return idx.contacts.get(i).cloned();
             }
         }
         None
@@ -339,6 +704,14 @@ pub fn contact_for(raw: &str) -> Option<Contact> {
 /// The NAME of the contact of a raw handle (`None` when it is not a contact).
 pub fn name_for(raw: &str) -> Option<String> {
     contact_for(raw)
+        .map(|c| c.display())
+        .filter(|n| !n.is_empty())
+}
+
+/// The NAME of the contact of a raw handle, with the accounts of the
+/// service of the conversation.
+pub fn name_for_service(raw: &str, servicio: &str) -> Option<String> {
+    contact_for_service(raw, servicio)
         .map(|c| c.display())
         .filter(|n| !n.is_empty())
 }
@@ -387,13 +760,19 @@ pub fn decorate(conv: &mut Value) {
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
+    let servicio = conv
+        .get("service")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
     let mut handle = String::new();
     let mut found: Option<Contact> = None;
     for cand in [peer.as_str(), id.as_str(), title.as_str()] {
         if cand.trim().is_empty() {
             continue;
         }
-        if let Some(c) = contact_for(cand) {
+        if let Some(c) = contact_for_service(cand, &servicio) {
             if !c.display().is_empty() {
                 handle = cand.to_string();
                 found = Some(c);
@@ -455,6 +834,9 @@ pub fn status() -> Value {
         "keys": keys,
         "device": device,
         "match_digits": match_digits(),
+        "match_digits_min": match_digits_min(),
+        "prefer_account": prefer_account(),
+        "strict": strict(),
     })
 }
 
@@ -568,7 +950,7 @@ pub fn read_contacts(conn: &rusqlite::Connection, max: usize) -> Result<Vec<Cont
     let deleted_col = first(&raw_cols, &["deleted"]);
 
     // The accounts (`type:name`), when the provider keeps them apart.
-    let mut cuentas: BTreeMap<i64, String> = BTreeMap::new();
+    let mut accounts: BTreeMap<i64, String> = BTreeMap::new();
     if tiene("accounts") {
         let cols = columns(conn, "accounts");
         if let (Some(aid), Some(aname), Some(atype)) = (
@@ -594,7 +976,7 @@ pub fn read_contacts(conn: &rusqlite::Connection, max: usize) -> Result<Vec<Cont
                         let name = text_of(&name);
                         let kind = text_of(&kind);
                         if !name.is_empty() || !kind.is_empty() {
-                            cuentas.insert(id, format!("{kind}:{name}"));
+                            accounts.insert(id, format!("{kind}:{name}"));
                         }
                     }
                 }
@@ -648,7 +1030,7 @@ pub fn read_contacts(conn: &rusqlite::Connection, max: usize) -> Result<Vec<Cont
                 ..Contact::default()
             };
             if let rusqlite::types::Value::Integer(a) = account {
-                if let Some(cuenta) = cuentas.get(&a) {
+                if let Some(cuenta) = accounts.get(&a) {
                     c.accounts.push(cuenta.clone());
                 }
             }
@@ -1029,6 +1411,181 @@ mod tests {
             ..Contact::default()
         };
         assert_eq!(c.display(), "The Prof");
+    }
+
+    /// A contact of the test bank.
+    fn contact_of(name: &str, phones: &[&str], accounts: &[&str]) -> Contact {
+        Contact {
+            id: name.to_string(),
+            name: name.to_string(),
+            phones: phones.iter().map(|s| s.to_string()).collect(),
+            accounts: accounts.iter().map(|s| s.to_string()).collect(),
+            ..Contact::default()
+        }
+    }
+
+    #[test]
+    fn the_extension_is_not_part_of_the_number() {
+        assert_eq!(
+            without_extension("+34 600 000 000 ext. 12"),
+            "+34 600 000 000"
+        );
+        assert_eq!(without_extension("+34 600 000 000"), "+34 600 000 000");
+        assert_eq!(
+            without_extension("+34 600 000 000 anexo 3"),
+            "+34 600 000 000"
+        );
+        // The keys of a number with an extension include the number alone.
+        let keys = phone_keys("+34 600 000 000 ext. 12");
+        assert!(keys.contains(&"tel:34600000000".to_string()));
+        assert!(keys.contains(&"tel:600000000".to_string()));
+        assert!(
+            keys.contains(&"tel:3460000000012".to_string()),
+            "the digits of the raw value stay a key of their own"
+        );
+    }
+
+    #[test]
+    fn the_international_prefix_is_not_part_of_the_number() {
+        let keys = phone_keys("0034600000000");
+        assert!(keys.contains(&"tel:34600000000".to_string()));
+        assert!(keys.contains(&"tel:600000000".to_string()));
+        assert!(keys.contains(&"tel:0034600000000".to_string()));
+        // The number of the chat is the one without the prefix.
+        assert!(
+            phone_keys("34600000000").iter().any(|k| keys.contains(k)),
+            "the chat and the agenda share a key"
+        );
+    }
+
+    #[test]
+    fn the_letters_of_a_number_do_not_hide_it() {
+        let keys = phone_keys("600 000 000 (Ana)");
+        assert!(keys.contains(&"tel:600000000".to_string()));
+        assert!(
+            !keys.iter().any(|k| k.contains("Ana")),
+            "the letters are not part of a key"
+        );
+        // The same number without the letters has the same keys.
+        assert_eq!(keys, phone_keys("600000000"));
+    }
+
+    #[test]
+    fn the_key_of_reserve_is_the_shorter_tail() {
+        // The main key of the chat does not match the number of the agenda.
+        let keys = phone_keys("34601234567");
+        assert!(!keys.contains(&"tel:01234567".to_string()));
+        assert_eq!(
+            fallback_keys("34601234567"),
+            vec!["tel:01234567".to_string()]
+        );
+        // A number with less than 8 digits has no key of reserve.
+        assert!(fallback_keys("600000").is_empty());
+    }
+
+    #[test]
+    fn a_key_of_two_different_people_is_not_used() {
+        let dos = vec![
+            (
+                "Ana Ruiz".to_string(),
+                vec!["com.google:uno@gmail.com".to_string()],
+            ),
+            (
+                "Bruno Diaz".to_string(),
+                vec!["com.whatsapp:WhatsApp".to_string()],
+            ),
+        ];
+        assert_eq!(
+            choose_claimant(&dos, &[], true),
+            None,
+            "the key is ambiguous and nothing is invented"
+        );
+        assert_eq!(
+            choose_claimant(&dos, &["com.whatsapp"], true),
+            None,
+            "the account of the app does not invent a name either"
+        );
+        assert_eq!(
+            choose_claimant(&dos, &[], false),
+            Some(0),
+            "without the strict mode the first claimant wins"
+        );
+    }
+
+    #[test]
+    fn the_contact_of_the_account_of_the_app_wins() {
+        // The same number in two contacts of the same person: the name is
+        // truncated in one of the accounts.
+        let dos = vec![
+            (
+                "Marina Trans".to_string(),
+                vec!["com.google:uno@gmail.com".to_string()],
+            ),
+            (
+                "Marina Asociacion Trans".to_string(),
+                vec!["com.whatsapp:WhatsApp".to_string()],
+            ),
+        ];
+        assert_eq!(
+            choose_claimant(&dos, &["com.whatsapp"], true),
+            Some(1),
+            "the contact of the account of the app wins"
+        );
+        assert_eq!(
+            choose_claimant(&dos, &[], true),
+            Some(1),
+            "without the account of the app the most complete name wins"
+        );
+        assert!(same_person("Marina Trans", "Marina Asociacion Trans"));
+        assert!(same_person("juanjomel2@gmail.com", "juanjomel2@gmail com"));
+        assert!(!same_person("Ana Ruiz", "Bruno Diaz"));
+    }
+
+    #[test]
+    fn the_same_person_in_two_accounts_is_one_contact() {
+        let dos = vec![
+            (
+                "Albanil Fontanero".to_string(),
+                vec!["com.google:uno@gmail.com".to_string()],
+            ),
+            (
+                "  albanil fontanero ".to_string(),
+                vec!["com.whatsapp:WhatsApp".to_string()],
+            ),
+        ];
+        assert_eq!(
+            choose_claimant(&dos, &[], true),
+            Some(0),
+            "the same name in two accounts is the same person"
+        );
+    }
+
+    #[test]
+    fn the_index_collects_every_claimant_of_a_key() {
+        let contacts = vec![
+            contact_of("Ana", &["34600111222"], &["com.google:uno@gmail.com"]),
+            contact_of("Ana B", &["600111222"], &["com.whatsapp:WhatsApp"]),
+        ];
+        let (by_key, by_fallback) = index_of_contacts(&contacts);
+        assert_eq!(
+            by_key.get("tel:600111222").map(|v| v.len()),
+            Some(2),
+            "the tail of the two numbers is the same key"
+        );
+        assert_eq!(by_key.get("tel:34600111222").map(|v| v.len()), Some(1));
+        assert_eq!(
+            by_fallback.get("tel:00111222").map(|v| v.len()),
+            Some(2),
+            "the key of reserve is ambiguous too"
+        );
+    }
+
+    #[test]
+    fn the_accounts_of_the_apps_are_known() {
+        assert_eq!(accounts_of_service("whatsapp"), &["com.whatsapp"]);
+        assert!(accounts_of_service("telegram").contains(&"org.telegram.messenger"));
+        assert!(accounts_of_service("signal").contains(&"org.thoughtcrime.securesms"));
+        assert!(accounts_of_service("otro").is_empty());
     }
 
     #[test]

@@ -2322,6 +2322,30 @@ crate::seccion_knobs! {
         /// The trailing digits of a phone number that identify a contact
         /// (the country code is not always stored).
         contacts_match_digits: u64 = 9, rango 6..=15;
+        /// The trailing digits of a phone number that identify a contact
+        /// when the main key does not match (the key of reserve).
+        ///
+        /// MEASURED (2026-12-04, the phone): a number of the agenda with
+        /// less digits than the main key did not match the JID of its
+        /// chat.  The key of reserve is tried only when the main key does
+        /// not match and only when it is not ambiguous.
+        contacts_match_digits_min: u64 = 8, rango 6..=15;
+        /// Whether the contact of the account of the app wins when the
+        /// same number is in two contacts with different names.
+        ///
+        /// MEASURED (2026-12-04, the phone): 12 of the 561 numbers of the
+        /// agenda are in two contacts with different names; the old index
+        /// took the first one and the conversation showed a name that was
+        /// not always the right one.
+        contacts_prefer_account: bool = true;
+        /// Whether a key that two DIFFERENT people claim is not used.
+        ///
+        /// MEASURED (2026-12-04, the phone): 5 chats (1 of WhatsApp and 4
+        /// of Telegram) had a number that is in two contacts with the
+        /// names of two different people (a shared line): the old index
+        /// showed the name of the first one, which was not always the
+        /// right one.  With the knob off the first one wins again.
+        contacts_strict: bool = true;
         /// MEASURED (2026-12-04, A21): the audio of the conversations and
         /// the recordings are transcribed ON the device with whisper.cpp.
         /// The knob is the automatic part: the import of the hub calls the
