@@ -1158,42 +1158,39 @@
     <!-- MEASURED (2026-12-04, the boss): the conversations could NOT be seen.
          This view lists them, searches them and opens one with every
          message.  The UI only calls and paints. -->
-    <section class="view" id="view-conversations" role="tabpanel" aria-labelledby="tab-conversations" tabindex="-1">
+            <section class="view" id="view-conversations" role="tabpanel" aria-labelledby="tab-conversations" tabindex="-1">
       <div class="view__head">
         <h1 class="view__title">Conversations</h1>
-        <span class="view__subtitle" id="conv-sub">everything the daemon has imported from the device</span>
+        <span class="view__subtitle" id="conv-sub">one section per service, as in the original app</span>
       </div>
 
-      <div class="card">
-        <div class="card__head">
-          <h2 class="card__title">Store</h2>
-          <div class="btn-row">
-            <button class="btn btn--sm btn--ghost" id="conv-refrescar">Reload</button>
-            <button class="btn btn--sm" id="conv-importar">Import now</button>
+      <div class="conv-servicios" id="conv-servicios" role="tablist" aria-label="Services"></div>
+
+      <div class="conv-app" id="conv-app" data-skin="all">
+        <div class="conv-panel conv-panel--lista">
+          <div class="conv-panel__head">
+            <span class="conv-panel__titulo" id="conv-titulo">All the services</span>
+            <span class="small muted" id="conv-total"></span>
+            <div class="btn-row">
+              <button class="btn btn--sm btn--ghost" id="conv-refrescar">Reload</button>
+              <button class="btn btn--sm" id="conv-importar">Import now</button>
+            </div>
           </div>
+          <div class="conv-buscar">
+            <input class="input" id="conv-query" type="search" placeholder="words to look for" aria-label="Search conversations">
+            <button class="btn btn--sm btn--primary" id="conv-buscar">Search</button>
+          </div>
+          <div id="conv-resultados"></div>
+          <div class="conv-lista" id="conv-lista"></div>
         </div>
-        <div id="conv-stats"><p class="muted small">(loading…)</p></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head"><h2 class="card__title">Search</h2></div>
-        <div class="btn-row">
-          <input class="input" id="conv-query" type="search" placeholder="words to look for in every conversation" aria-label="Search conversations">
-          <button class="btn btn--sm btn--primary" id="conv-buscar">Search</button>
+        <div class="conv-panel conv-panel--hilo">
+          <div class="conv-hilo__head" id="conv-hilo-head"></div>
+          <div class="conv-hilo" id="conv-detalle"><p class="muted small">(open a conversation to read it)</p></div>
+          <div id="conv-agy" class="mt-2"></div>
         </div>
-        <div class="mt-3" id="conv-resultados"></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head"><h2 class="card__title">Conversations</h2></div>
-        <div class="table-wrap mt-2" id="conv-lista"></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head"><h2 class="card__title">Messages</h2></div>
-        <div id="conv-detalle"><p class="muted small">(open a conversation to read it)</p></div>
       </div>
     </section>
+
     <section class="view" id="view-chat" role="tabpanel" aria-labelledby="tab-chat" tabindex="-1">
       <div class="view__head">
         <h1 class="view__title">Chat</h1>
@@ -2514,67 +2511,239 @@ async function chatCargarModelos() {
 }
 
 /* ── Conversations ────────────────────────────────────────────────────────
-   MEASURED (2026-12-04, the boss): "the conversations cannot be seen in the
-   Web UI".  The hub imported them and nothing showed them.  The UI only
-   calls the tools and paints what comes back. ─────────────────────────── */
-async function convTool(nombre, args) {
+   MEASURED (2026-12-04, the boss): "the conversations cannot be opened and
+   they are all mixed".  The list mixed every service in one table, and the
+   conversations of Antigravity opened EMPTY (the store keeps only their
+   metadata).  Now there is one section per service, the thread looks like
+   the original app, and a conversation without messages says so and shows
+   what the daemon CAN read (the cascade tree).  The UI only calls and
+   paints: every decision about the data lives in the daemon. ─────────── */
+
+const CONV_SERVICIOS = [
+  { id: "whatsapp", label: "WhatsApp" },
+  { id: "telegram", label: "Telegram" },
+  { id: "antigravity", label: "Antigravity" },
+  { id: "chatgpt", label: "ChatGPT" },
+  { id: "claude", label: "Claude" },
+  { id: "gemini", label: "Gemini" },
+  { id: "deepseek", label: "DeepSeek" },
+  { id: "grok", label: "Grok" },
+  { id: "minimax", label: "MiniMax" },
+  { id: "kimi", label: "Kimi" },
+  { id: "perplexity", label: "Perplexity" },
+  { id: "mistral", label: "Mistral" },
+  { id: "copilot", label: "Copilot" },
+  { id: "poe", label: "Poe" }
+];
+
+const convEstado = { servicio: "all", items: [], total: 0, abierto: null };
+
+function convTool(nombre, args) {
   return callTool(nombre, args || {});
 }
 
-async function loadConversaciones() {
-  const stats = $("#conv-stats");
-  const lista = $("#conv-lista");
-  if (!stats || !lista) return;
+/* The date of a conversation, as the original apps show it. */
+function convFecha(ts) {
+  const n = Number(ts);
+  if (!isFinite(n) || n <= 0) return "";
+  const d = new Date(n * 1000);
+  const hoy = new Date();
+  if (d.toDateString() === hoy.toDateString()) return d.toTimeString().slice(0, 5);
+  const dia = d.getDate() + " " + d.toLocaleString("en-US", { month: "short" });
+  return d.getFullYear() === hoy.getFullYear() ? dia : dia + " " + d.getFullYear();
+}
+
+function convHora(ts) {
+  const n = Number(ts);
+  if (!isFinite(n) || n <= 0) return "";
+  return new Date(n * 1000).toTimeString().slice(0, 5);
+}
+
+async function convCargarServicios() {
+  const caja = $("#conv-servicios");
+  if (!caja) return;
   try {
     const s = await convTool("conversation_stats", {});
     const servicios = s.services || s.servicios || {};
-    const filas = Object.keys(servicios).map(function (k) {
-      const v = servicios[k] || {};
-      return "<tr><td class='mono small'>" + esc(k) + "</td><td class='table__num'>" + esc(v.conversations || 0) +
-        "</td><td class='table__num'>" + esc(v.messages || 0) + "</td></tr>";
+    const filas = [{ id: "all", label: "All", n: s.total_conversations || 0 }];
+    CONV_SERVICIOS.forEach(function (x) {
+      const v = servicios[x.id] || {};
+      filas.push({ id: x.id, label: x.label, n: v.conversations || 0 });
+    });
+    Object.keys(servicios).forEach(function (k) {
+      if (!filas.some(function (f) { return f.id === k; })) {
+        filas.push({ id: k, label: k, n: servicios[k].conversations || 0 });
+      }
+    });
+    caja.innerHTML = filas.map(function (f) {
+      const act = f.id === convEstado.servicio;
+      return "<button class='conv-chip" + (act ? " is-active" : "") + (f.n ? "" : " is-empty") + "' role='tab' aria-selected='" + (act ? "true" : "false") + "' data-conv-servicio='" + esc(f.id) + "'>" +
+        "<span class='conv-chip__nombre'>" + esc(f.label) + "</span>" +
+        "<span class='conv-chip__n'>" + esc(f.n) + "</span></button>";
     }).join("");
-    stats.innerHTML = '<div class="table-wrap"><table class="table"><thead><tr><th>Service</th><th>Conversations</th><th>Messages</th></tr></thead><tbody>' +
-      (filas || "<tr><td colspan='3' class='muted small'>no conversations imported yet</td></tr>") + "</tbody></table></div>" +
-      '<div class="small muted mt-2">' + esc("total: " + (s.total_conversations || 0) + " conversations · " + (s.total_messages || 0) + " messages") + "</div>";
   } catch (e) {
-    stats.innerHTML = '<div class="empty"><div class="empty__title">The store did not load</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    caja.innerHTML = "<div class='empty'><div class='empty__title'>The store did not load</div><div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
   }
+}
+
+function convElegirServicio(id) {
+  convEstado.servicio = id;
+  convEstado.abierto = null;
+  const app = $("#conv-app");
+  if (app) {
+    app.classList.remove("is-open");
+    app.setAttribute("data-skin", id);
+  }
+  $$("#conv-servicios [data-conv-servicio]").forEach(function (b) {
+    const act = b.getAttribute("data-conv-servicio") === id;
+    b.classList.toggle("is-active", act);
+    b.setAttribute("aria-selected", act ? "true" : "false");
+  });
+  const t = $("#conv-titulo");
+  if (t) {
+    const chip = $("#conv-servicios [data-conv-servicio='" + id + "'] .conv-chip__nombre");
+    t.textContent = chip ? chip.textContent : id;
+  }
+  const r = $("#conv-resultados");
+  if (r) r.innerHTML = "";
+  convListar();
+}
+
+async function convListar() {
+  const lista = $("#conv-lista");
+  if (!lista) return;
+  lista.innerHTML = "<p class='muted small'>(loading…)</p>";
+  const args = { limit: 200 };
+  if (convEstado.servicio !== "all") args.service = convEstado.servicio;
   try {
-    const l = await convTool("list_conversations", { limit: 200 });
-    const items = l.conversations || [];
-    lista.innerHTML = items.length
-      ? '<table class="table" style="table-layout:fixed;width:100%"><thead><tr><th style="width:22%">Service</th><th>Title</th><th style="width:14%">Messages</th><th style="width:18%"></th></tr></thead><tbody>' +
-        items.map(function (c) {
-          return "<tr><td class='mono small'>" + esc(c.service || "") + "</td>" +
-            "<td class='small' style='word-break:break-word'>" + esc(c.title || "(no title)") + "</td>" +
-            "<td class='table__num'>" + esc(c.messages || 0) + "</td>" +
-            "<td><button class='btn btn--sm' data-conv-open='" + esc(c.service || "") + "|" + esc(c.id || "") + "'>Open</button></td></tr>";
-        }).join("") + "</tbody></table>"
-      : '<div class="empty"><div class="empty__title">No conversations</div><div class="empty__reason">Press "Import now": the hub brings what is on the device.</div></div>';
+    const l = await convTool("list_conversations", args);
+    convEstado.items = l.conversations || [];
+    convEstado.total = l.total || convEstado.items.length;
+    convPintarLista();
   } catch (e) {
-    lista.innerHTML = '<div class="empty"><div class="empty__title">The list did not load</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    lista.innerHTML = "<div class='empty'><div class='empty__title'>The list did not load</div><div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
   }
+}
+
+function convPintarLista() {
+  const lista = $("#conv-lista");
+  const total = $("#conv-total");
+  if (total) {
+    total.textContent = convEstado.items.length + (convEstado.total > convEstado.items.length ? " of " + convEstado.total : "") + " conversations";
+  }
+  if (!lista) return;
+  if (!convEstado.items.length) {
+    lista.innerHTML = "<div class='empty'><div class='empty__title'>No conversations here</div><div class='empty__reason'>Press Import now: the hub brings what is on the device.</div></div>";
+    return;
+  }
+  lista.innerHTML = convEstado.items.map(function (c) {
+    const svc = c.service || "";
+    const id = c.id || "";
+    const titulo = (c.title || "").trim() || "(untitled)";
+    const activo = convEstado.abierto && convEstado.abierto.service === svc && convEstado.abierto.id === id;
+    const prev = svc + (c.model && c.model !== "default" ? " · " + c.model : "");
+    return "<button class='conv-item" + (activo ? " is-active" : "") + "' data-conv-service='" + esc(svc) + "' data-conv-id='" + esc(id) + "'>" +
+      "<span class='conv-item__avatar' aria-hidden='true'>" + esc(titulo.slice(0, 1).toUpperCase()) + "</span>" +
+      "<span class='conv-item__cuerpo'>" +
+      "<span class='conv-item__fila'><span class='conv-item__titulo'>" + esc(titulo) + "</span><span class='conv-item__fecha'>" + esc(convFecha(c.updated_at)) + "</span></span>" +
+      "<span class='conv-item__fila'><span class='conv-item__prev'>" + esc(prev) + "</span><span class='conv-item__n'>" + esc(c.messages || 0) + "</span></span>" +
+      "</span></button>";
+  }).join("");
 }
 
 async function convAbrir(service, id) {
   const det = $("#conv-detalle");
+  const app = $("#conv-app");
   if (!det) return;
-  det.innerHTML = '<p class="muted small">(loading…)</p>';
+  convEstado.abierto = { service: service, id: id };
+  if (app) app.classList.add("is-open");
+  convPintarLista();
+  det.innerHTML = "<p class='muted small'>(loading…)</p>";
+  const head = $("#conv-hilo-head");
+  if (head) head.innerHTML = "";
+  const agy = $("#conv-agy");
+  if (agy) agy.innerHTML = "";
   try {
     const r = await convTool("get_conversation", { service: service, id: id });
-    const c = r.conversation || {};
-    const msgs = c.messages || [];
-    det.innerHTML = '<div class="notice"><div><div class="notice__title">' + esc(c.title || "(no title)") + "</div>" +
-      '<div class="small muted">' + esc((c.service || "") + " · " + msgs.length + " message(s)") + "</div></div></div>" +
-      (msgs.length
-        ? msgs.map(function (m) {
-            const rol = m.role || m.author || m.from || "message";
-            const txt = (m.text !== undefined ? m.text : (m.content !== undefined ? m.content : JSON.stringify(m)));
-            return '<div class="card mt-2"><div class="small muted strong">' + esc(rol) + '</div><pre class="logbox mono mt-2">' + esc(String(txt)) + "</pre></div>";
-          }).join("")
-        : '<p class="muted small mt-2">(this conversation has no messages)</p>');
+    convPintarHilo(r.conversation || {});
   } catch (e) {
-    det.innerHTML = '<div class="empty"><div class="empty__title">It could not be opened</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    det.innerHTML = "<div class='empty'><div class='empty__title'>It could not be opened</div><div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
+  }
+}
+
+function convCerrar() {
+  convEstado.abierto = null;
+  const app = $("#conv-app");
+  if (app) app.classList.remove("is-open");
+  convPintarLista();
+}
+
+function convPintarHilo(c) {
+  const det = $("#conv-detalle");
+  const head = $("#conv-hilo-head");
+  const agy = $("#conv-agy");
+  if (!det) return;
+  if (agy) agy.innerHTML = "";
+  const svc = c.service || "";
+  const msgs = c.messages || [];
+  const titulo = (c.title || "").trim() || "(untitled)";
+  if (head) {
+    head.innerHTML = "<button class='btn btn--sm btn--ghost conv-volver' id='conv-volver'>Back</button>" +
+      "<div class='conv-hilo__titulo'><span class='conv-hilo__nombre'>" + esc(titulo) + "</span>" +
+      "<span class='conv-hilo__meta'>" + esc(svc + (c.model ? " · " + c.model : "") + " · " + msgs.length + " message(s)") + "</span></div>";
+  }
+  let html = "";
+  if (!msgs.length) {
+    html += "<div class='notice notice--warn'><div><div class='notice__title'>No messages in the store</div>" +
+      "<div class='small'>" + esc(c.note || "The daemon imported only the metadata of this conversation.") + "</div></div></div>";
+    if (svc === "antigravity") {
+      html += "<div class='btn-row mt-2'><button class='btn btn--sm' data-conv-agy='" + esc(c.id || "") + "'>Show what the daemon can read</button></div>";
+    }
+  } else {
+    let dia = "";
+    msgs.forEach(function (m) {
+      const ts = Number(m.ts || 0);
+      const d = ts > 0 ? new Date(ts * 1000).toDateString() : "";
+      if (d && d !== dia) {
+        dia = d;
+        html += "<div class='conv-dia'>" + esc(d) + "</div>";
+      }
+      const rol = String(m.role || m.author || m.from || "message").toLowerCase();
+      const mio = rol === "me" || rol === "user";
+      const txt = (m.content !== undefined ? m.content : (m.text !== undefined ? m.text : ""));
+      html += "<div class='conv-msg " + (mio ? "conv-msg--mio" : "conv-msg--otro") + "'>" +
+        "<div class='conv-msg__cab'><span class='conv-msg__rol'>" + esc(rol) + "</span>" +
+        (ts > 0 ? "<span class='conv-msg__hora'>" + esc(convHora(ts)) + "</span>" : "") + "</div>" +
+        "<div class='conv-msg__texto'>" + esc(String(txt)) + "</div></div>";
+    });
+  }
+  det.innerHTML = html;
+  det.scrollTop = det.scrollHeight;
+}
+
+async function convAgyDetalle(id) {
+  const caja = $("#conv-agy");
+  if (!caja) return;
+  caja.innerHTML = "<p class='muted small'>(reading the session…)</p>";
+  try {
+    const r = await convTool("antigravity_sessions", { accion: "detail", conversation_id: id, tail: 20 });
+    let d = r;
+    if (r && r.content && r.content[0] && typeof r.content[0].text === "string") {
+      try { d = JSON.parse(r.content[0].text); } catch (e) { d = r; }
+    }
+    const hijos = d.hijos || [];
+    const db = d.conversation_db || {};
+    let html = "<div class='small muted'>" + esc("database: " + (db.path || "?") + (db.bytes ? " · " + Math.round(db.bytes / 1048576) + " MB" : "")) + "</div>";
+    html += hijos.length
+      ? "<table class='table mt-2'><thead><tr><th>Conversation</th><th>State</th><th>Steps</th><th>Last change</th><th></th></tr></thead><tbody>" +
+        hijos.map(function (h) {
+          return "<tr><td class='mono small'>" + esc(h.conversation_id || "") + "</td><td>" + esc(h.estado_norm || h.estado || "") + "</td><td class='table__num'>" + esc(h.pasos || 0) + "</td><td class='small'>" + esc(h.ultima_modificacion || "") + "</td>" +
+            "<td><button class='btn btn--sm' data-conv-service='antigravity' data-conv-id='" + esc(h.conversation_id || "") + "'>Open</button></td></tr>";
+        }).join("") + "</tbody></table>"
+      : "<p class='muted small mt-2'>(no sub-conversations)</p>";
+    caja.innerHTML = html;
+  } catch (e) {
+    caja.innerHTML = "<div class='empty'><div class='empty__title'>The session could not be read</div><div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
   }
 }
 
@@ -2582,20 +2751,26 @@ async function convBuscar() {
   const q = ($("#conv-query").value || "").trim();
   const fuera = $("#conv-resultados");
   if (!fuera) return;
-  if (!q) { fuera.innerHTML = ""; return; }
-  fuera.innerHTML = '<p class="muted small">(searching…)</p>';
+  if (!q) {
+    fuera.innerHTML = "";
+    return;
+  }
+  fuera.innerHTML = "<p class='muted small'>(searching…)</p>";
+  const args = { query: q, limit: 50 };
+  if (convEstado.servicio !== "all") args.service = convEstado.servicio;
   try {
-    const r = await convTool("search_conversations", { query: q, limit: 50 });
+    const r = await convTool("search_conversations", args);
     const hits = r.hits || [];
     fuera.innerHTML = hits.length
-      ? hits.map(function (h) {
-          return '<div class="notice mt-2"><div><div class="notice__title">' + esc((h.service || "") + " · " + (h.title || h.conversation || "")) + "</div>" +
-            '<div class="small muted">' + esc((h.role || "") + (h.score !== undefined ? " · score " + h.score : "")) + "</div>" +
-            '<pre class="logbox mono mt-2">' + esc(String(h.text || h.snippet || "")) + "</pre></div></div>";
+      ? "<div class='small muted mt-2'>" + esc(hits.length + " result(s)") + "</div>" + hits.map(function (h) {
+          return "<div class='conv-hit'><div class='conv-hit__cab'><span class='conv-hit__titulo'>" + esc(h.title || "(untitled)") + "</span>" +
+            "<button class='btn btn--sm' data-conv-service='" + esc(h.service || "") + "' data-conv-id='" + esc(h.conversation_id || "") + "'>Open</button></div>" +
+            "<div class='small muted'>" + esc((h.service || "") + (h.role ? " · " + h.role : "") + (h.ts ? " · " + convFecha(h.ts) : "")) + "</div>" +
+            "<div class='conv-hit__texto'>" + esc(String(h.snippet || h.text || "")) + "</div></div>";
         }).join("")
-      : '<p class="muted small">(no results)</p>';
+      : "<p class='muted small mt-2'>(no results)</p>";
   } catch (e) {
-    fuera.innerHTML = '<div class="empty"><div class="empty__title">The search failed</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+    fuera.innerHTML = "<div class='empty'><div class='empty__title'>The search failed</div><div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
   }
 }
 
@@ -2609,6 +2784,12 @@ async function convImportar() {
   }
   loadConversaciones();
 }
+
+async function loadConversaciones() {
+  await convCargarServicios();
+  await convListar();
+}
+
 async function loadChat() {
   await chatCargarModelos();
   // MEASURED (2026-12-04): the Agent view was unified into the chat: its
@@ -8018,14 +8199,45 @@ function bindEvents() {
   if ($("#conv-refrescar")) { $("#conv-refrescar").addEventListener("click", function () { loadConversaciones(); }); }
   if ($("#conv-buscar")) { $("#conv-buscar").addEventListener("click", function () { convBuscar(); }); }
   if ($("#conv-importar")) { $("#conv-importar").addEventListener("click", function () { convImportar(); }); }
+  if ($("#conv-query")) {
+    $("#conv-query").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); convBuscar(); }
+    });
+  }
+  const convServicios = $("#conv-servicios");
+  if (convServicios) {
+    convServicios.addEventListener("click", function (e) {
+      const b = e.target.closest("[data-conv-servicio]");
+      if (b) convElegirServicio(b.getAttribute("data-conv-servicio"));
+    });
+  }
   const convLista = $("#conv-lista");
   if (convLista) {
     convLista.addEventListener("click", function (e) {
-      const b = e.target.closest("[data-conv-open]");
-      if (b) {
-        const partes = b.getAttribute("data-conv-open").split("|");
-        convAbrir(partes[0], partes[1]);
-      }
+      const b = e.target.closest("[data-conv-id]");
+      if (b) convAbrir(b.getAttribute("data-conv-service"), b.getAttribute("data-conv-id"));
+    });
+  }
+  const convResultados = $("#conv-resultados");
+  if (convResultados) {
+    convResultados.addEventListener("click", function (e) {
+      const b = e.target.closest("[data-conv-id]");
+      if (b) convAbrir(b.getAttribute("data-conv-service"), b.getAttribute("data-conv-id"));
+    });
+  }
+  const convDetalle = $("#conv-detalle");
+  if (convDetalle) {
+    convDetalle.addEventListener("click", function (e) {
+      const agy = e.target.closest("[data-conv-agy]");
+      if (agy) { convAgyDetalle(agy.getAttribute("data-conv-agy")); return; }
+      const b = e.target.closest("[data-conv-id]");
+      if (b) convAbrir(b.getAttribute("data-conv-service"), b.getAttribute("data-conv-id"));
+    });
+  }
+  const convHead = $("#conv-hilo-head");
+  if (convHead) {
+    convHead.addEventListener("click", function (e) {
+      if (e.target.closest("#conv-volver")) convCerrar();
     });
   }
   const contAdj = $("#chat-adjuntos");

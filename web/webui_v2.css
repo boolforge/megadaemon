@@ -1235,3 +1235,75 @@ pre {
 @media (max-width: 520px) {
   .cfg { grid-template-columns: 1fr; }
 }
+
+/* ── Conversations: one section per service ───────────────────────────────
+   MEASURED (2026-12-04, the boss): the list mixed every service and the
+   conversations of Antigravity opened empty.  One chip per service, a list
+   that looks like the original app and a thread with bubbles.  Every color
+   comes from the tokens of the design system (light and dark). ─────────── */
+#view-conversations {
+  --conv-line: var(--border);
+  --conv-card: var(--surface);
+  --conv-fg: var(--text);
+  --conv-muted: var(--text-muted);
+  --conv-accent: var(--accent);
+  --conv-ink: var(--accent-ink);
+  --conv-mio: var(--accent-soft);
+  --conv-hover: var(--surface-hover);
+}
+.conv-servicios { display: flex; gap: var(--sp-2); overflow-x: auto; padding: var(--sp-1) 2px var(--sp-3); scrollbar-width: thin; }
+.conv-chip { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 0 var(--sp-3); border: 1px solid var(--conv-line); border-radius: var(--r-pill); background: var(--conv-card); color: var(--conv-fg); font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
+.conv-chip.is-active { background: var(--conv-accent); border-color: var(--conv-accent); color: var(--conv-ink); font-weight: 600; }
+.conv-chip.is-empty { opacity: .55; }
+.conv-chip__n { font-variant-numeric: tabular-nums; font-size: var(--fs-xs); padding: 1px 6px; border-radius: var(--r-pill); background: var(--conv-hover); }
+.conv-app { display: grid; grid-template-columns: 1fr; gap: var(--sp-3); color: var(--conv-fg); }
+.conv-panel { background: var(--conv-card); border: 1px solid var(--conv-line); border-radius: var(--r-md); overflow: hidden; }
+.conv-panel__head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3); border-bottom: 1px solid var(--conv-line); }
+.conv-panel__titulo { font-weight: 700; }
+.conv-buscar { display: flex; gap: var(--sp-2); padding: var(--sp-3); }
+.conv-buscar .input { flex: 1 1 auto; min-width: 0; }
+.conv-lista { max-height: 62vh; overflow-y: auto; }
+.conv-item { display: flex; gap: var(--sp-3); width: 100%; min-height: 56px; text-align: left; padding: var(--sp-3); border: 0; border-bottom: 1px solid var(--conv-line); background: transparent; color: var(--conv-fg); font: inherit; cursor: pointer; }
+.conv-item:hover { background: var(--conv-hover); }
+.conv-item.is-active { background: var(--conv-mio); }
+.conv-item__avatar { flex: 0 0 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--conv-accent); color: var(--conv-ink); font-weight: 700; }
+.conv-item__cuerpo { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.conv-item__fila { display: flex; justify-content: space-between; gap: var(--sp-2); align-items: baseline; }
+.conv-item__titulo { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-item__fecha { flex: 0 0 auto; font-size: var(--fs-xs); color: var(--conv-muted); }
+.conv-item__prev { font-size: var(--fs-xs); color: var(--conv-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-item__n { flex: 0 0 auto; font-size: var(--fs-xs); padding: 1px 6px; border-radius: var(--r-pill); background: var(--conv-hover); color: var(--conv-fg); }
+.conv-hilo__head { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-bottom: 1px solid var(--conv-line); }
+.conv-hilo__titulo { display: flex; flex-direction: column; min-width: 0; }
+.conv-hilo__nombre { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-hilo__meta { font-size: var(--fs-xs); color: var(--conv-muted); }
+.conv-hilo { max-height: 66vh; overflow-y: auto; padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.conv-dia { align-self: center; font-size: var(--fs-xs); color: var(--conv-muted); padding: 2px 10px; border-radius: var(--r-pill); background: var(--conv-hover); }
+.conv-msg { max-width: 86%; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--conv-hover); border: 1px solid var(--conv-line); }
+.conv-msg--mio { align-self: flex-end; background: var(--conv-mio); border-color: transparent; }
+.conv-msg--otro { align-self: flex-start; }
+.conv-msg__cab { display: flex; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--conv-muted); margin-bottom: 4px; }
+.conv-msg__texto { white-space: pre-wrap; word-break: break-word; font-size: var(--fs-sm); line-height: 1.45; }
+.conv-hit { padding: var(--sp-3); border-bottom: 1px solid var(--conv-line); }
+.conv-hit__cab { display: flex; justify-content: space-between; gap: var(--sp-2); align-items: center; }
+.conv-hit__titulo { font-weight: 600; }
+.conv-hit__texto { margin-top: 4px; font-size: var(--fs-xs); color: var(--conv-muted); white-space: pre-wrap; word-break: break-word; }
+.conv-app[data-skin="whatsapp"] { --conv-mio: rgba(37, 211, 102, .22); --conv-accent: #25d366; --conv-ink: #04150e; }
+.conv-app[data-skin="telegram"] { --conv-mio: rgba(42, 157, 244, .22); --conv-accent: #2a9df4; --conv-ink: #04121c; }
+.conv-app[data-skin="antigravity"] { --conv-mio: rgba(167, 139, 250, .24); --conv-accent: #a78bfa; --conv-ink: #140b2e; }
+.conv-app[data-skin="chatgpt"] { --conv-mio: rgba(16, 163, 127, .22); --conv-accent: #10a37f; --conv-ink: #03140f; }
+.conv-app[data-skin="claude"] { --conv-mio: rgba(217, 119, 87, .22); --conv-accent: #d97757; --conv-ink: #1c0d08; }
+.conv-app[data-skin="gemini"] { --conv-mio: rgba(66, 133, 244, .22); --conv-accent: #4285f4; --conv-ink: #04101f; }
+.conv-app[data-skin="deepseek"] { --conv-mio: rgba(77, 107, 254, .24); --conv-accent: #4d6bfe; --conv-ink: #050a24; }
+.conv-app[data-skin="grok"] { --conv-mio: rgba(154, 164, 178, .22); --conv-accent: #9aa4b2; --conv-ink: #0b0e13; }
+.conv-app[data-skin="minimax"] { --conv-mio: rgba(255, 93, 115, .22); --conv-accent: #ff5d73; --conv-ink: #1f0407; }
+.conv-app[data-skin="kimi"] { --conv-mio: rgba(94, 179, 255, .22); --conv-accent: #5eb3ff; --conv-ink: #04121f; }
+@media (max-width: 899px) {
+  .conv-panel--hilo { display: none; }
+  .conv-app.is-open .conv-panel--lista { display: none; }
+  .conv-app.is-open .conv-panel--hilo { display: block; }
+}
+@media (min-width: 900px) {
+  .conv-app { grid-template-columns: minmax(280px, 380px) 1fr; align-items: start; }
+  .conv-volver { display: none; }
+}
