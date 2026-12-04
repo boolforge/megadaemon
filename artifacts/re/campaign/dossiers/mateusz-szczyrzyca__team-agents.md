@@ -92,6 +92,8 @@ El ciclo: se decide (decide/) a qué cuenta (proveedor/modelo) asignar un trabaj
 
 **Puerto aplicado (2026-12-04).** El juez de pasos ya esta trasplantado y testeado dentro de MegaDaemon: `rust-core/src/juzgo_pasos.rs` (modulo nuevo, declarado en `rust-core/src/lib.rs`), commit `65539fe`, 15/15 tests en verde en crate aislado. Se conserva la logica del upstream (los tres veredictos, que pasos hay que juzgar y el rechazo de comandos por palabras completas) y se sustituyen sus tipos `Plan`/`Step`/`ItemId` por un trait `Paso` propio, para que lo alimente cualquier plan del daemon (delegacion, tareas, skills). El crate real `rust-core` lo compila el root: en este nodo (2 CPU, 3 GB sin swap) compilarlo tumba el nodo por OOM.
 
+**Segundo puerto aplicado (2026-12-04).** El modelo de hallazgos de revision tambien esta dentro: `rust-core/src/hallazgos_revision.rs` (modulo nuevo, declarado en `rust-core/src/lib.rs`), 9 tests en verde en crate aislado. Se toma del upstream el nucleo de decision: la escala de importancia (`BLOCKER` / `MAJOR` / `MINOR`), la regla de que **solo los hallazgos menores permiten aprobar** (un veredicto de aprobacion con un bloqueante o un mayor abiertos es una contradiccion y se detecta como tal) y la proteccion de la explicacion aceptada, que sigue sin bloquear **hasta que su fichero cambie**. Eso es lo que necesita `agent_mejora.rs` para no fiarse del veredicto del modelo y para saber cuando una aprobacion vieja deja de valer. No se porta el lexer del protocolo de texto (`parse_report`): es un parser del formato concreto de aquel repo, y aqui los hallazgos llegan ya estructurados.
+
 ## Riesgos
 
 - **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
