@@ -404,13 +404,11 @@ fn find_java(cfg: &GhidraConfig) -> (Option<PathBuf>, Option<PathBuf>, bool, Vec
         // MEASURED (2026-12-04): the fixed route hands over the EXACT
         // directory the operator wrote (a `JAVA_HOME` is the directory that
         // holds `bin/java`).
-        let home = match &ruta {
-            JavaRuta::Fijo(dir) => dir.clone(),
-            _ => base
-                .parent()
-                .map(|p| p.to_path_buf())
-                .unwrap_or_else(|| base.clone()),
-        };
+        // MEASURED (2026-12-04): the other routes used `base.parent()`: ONE
+        // LEVEL TOO MANY (the parent of the JDK), which made Ghidra look for
+        // its Java in the wrong place.  `base` IS the directory that holds
+        // `bin/java` in every route.
+        let home = base.clone();
         return (Some(java), Some(home), is_jdk, searched);
     }
     (None, None, false, searched)

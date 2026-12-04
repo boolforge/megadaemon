@@ -2574,7 +2574,7 @@ pub fn delegation_apply(adjustments: &Value) -> Value {
         return json!({ "ok": false, "error": "empty_adjustments" });
     }
     let mut engine = build_delegate_engine(&state);
-    if let Err(e) = engine.apply_adjustments(&list) {
+    if let Err(e) = engine.apply_adjustments_manual(&list) {
         return json!({ "ok": false, "error": "rejected", "detail": e });
     }
     let new_state = delegate_state_from_engine(&engine);

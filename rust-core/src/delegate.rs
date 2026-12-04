@@ -1707,6 +1707,15 @@ impl DelegateEngine {
                     .to_string(),
             );
         }
+        self.apply_adjustments_manual(adj)
+    }
+
+    /// Applies the adjustments that the OWNER asks for (the button of the UI).
+    ///
+    /// MEASURED (2026-12-04): the knob `delegacion.auto_aplicar` only stops
+    /// the AUTOMATIC cycle; it blocked the manual button too, because both
+    /// went through the same method.
+    pub fn apply_adjustments_manual(&mut self, adj: &[Adjustment]) -> Result<(), String> {
         // Fase 1: validar (sin tocar nada).
         for a in adj {
             if !self.accounts.iter().any(|x| x.id == a.account) {

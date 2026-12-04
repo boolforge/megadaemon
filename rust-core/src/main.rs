@@ -254,7 +254,7 @@ fn main() {
                         if url.starts_with("http") {
                             let cuerpo = serde_json::json!({
                                 "url": url,
-                                "puerto": 9090,
+                                "puerto": megadaemon_core::cockpit_server::puerto_mcp(),
                                 "inst": megadaemon_core::mesh::instance_id_de(&dir),
                                 "node": megadaemon_core::resonance::nodo_actual(),
                                 "caps": megadaemon_core::capability::registry()
@@ -344,7 +344,7 @@ fn main() {
                                     ultimo_publicado = std::time::Instant::now();
                                     let cuerpo = serde_json::json!({
                                         "url": url,
-                                        "puerto": 9090,
+                                        "puerto": megadaemon_core::cockpit_server::puerto_mcp(),
                                         "build": megadaemon_core::self_update::build_commit(),
                                         "inst": megadaemon_core::mesh::instance_id_de(&dir2),
                                         "node": megadaemon_core::resonance::nodo_actual(),

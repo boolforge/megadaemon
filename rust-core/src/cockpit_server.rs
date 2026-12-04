@@ -43,6 +43,18 @@ pub fn state_dir() -> String {
     // environment/default one.  Now it is read, but ONLY when it is set
     // explicitly (the factory default is empty), so an instance that never
     // touched it keeps its directory and the phone keeps booting.
+    //
+    // MEASURED (2026-12-04): the ENVIRONMENT wins over the knob: it is how
+    // the supervisor starts the instance, and a knob that moved the state
+    // away from it would leave the daemon looking for its files where they
+    // are not.  The knob decides when the variable is not set.
+    #[cfg(not(test))]
+    if let Ok(v) = std::env::var("MEGADAEMON_STATE_DIR") {
+        let v = v.trim();
+        if !v.is_empty() {
+            return v.to_string();
+        }
+    }
     if let Some(dir) = estado_dir_configurado() {
         return dir;
     }

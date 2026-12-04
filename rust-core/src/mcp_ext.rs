@@ -4275,7 +4275,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 crate::providers::PROVIDERS_PATH,
                 &snapshot,
                 300,
-                "http://127.0.0.1:9090/mcp",
+                &crate::cockpit_server::endpoint_mcp(),
             );
             match s("action").as_str() {
                 "probe" => {
@@ -4320,7 +4320,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     let et_owned = sa("enabled_tools");
                     let enabled_tools: Vec<&str> = et_owned.iter().map(|s| s.as_str()).collect();
                     let bridge = crate::service_bus::antigravity_bridge_config(
-                        "http://127.0.0.1:9090/mcp",
+                        &crate::cockpit_server::endpoint_mcp(),
                         "md-secrets/instance.env",
                         &enabled_tools,
                     );
@@ -4374,7 +4374,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         crate::providers::PROVIDERS_PATH,
                         &snapshot,
                         300,
-                        "http://127.0.0.1:9090/mcp",
+                        &crate::cockpit_server::endpoint_mcp(),
                     );
                     let n = bus.announce_delegate(&engine);
                     json!({ "ok": true, "announced": n, "catalog": bus.catalog_json() })
@@ -4520,7 +4520,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "bridge" => json!({
                     "ok": true,
                     "config": crate::service_bus::antigravity_bridge_config(
-                        "http://127.0.0.1:9090/mcp",
+                        &crate::cockpit_server::endpoint_mcp(),
                         "md-secrets/instance.env",
                         &["minimax_chat", "swarm_chat"],
                     ),
