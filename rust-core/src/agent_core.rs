@@ -165,15 +165,22 @@ pub fn heuristic_plan(goal: &str) -> Plan {
             deps: vec![],
         });
     }
+    // MEASURED (2026-12-04, phone): `su ` matched "escribe SU test" and
+    // planned a root audit that had nothing to do with the objective.  A
+    // keyword that short has to be a WHOLE word.
+    let has_word = |w: &str| {
+        g.split(|c: char| !c.is_alphanumeric() && c != '_')
+            .any(|tok| tok == w)
+    };
     if has(&[
         "detector",
         "detect",
         "rootcheck",
         "shamiko",
         "magisk",
-        "su ",
         "veredicto",
-    ]) {
+    ]) || has_word("su")
+    {
         tasks.push(PlannedTask {
             kind: "root.occlusion.audit".into(),
             payload: json!({ "mode": "audit" }),

@@ -499,13 +499,26 @@ pub fn chat_completions_with(
     // English) was sent.  The rule is now explicit: answer in the language of
     // the LAST message of the user.
     if quiere_tools && system.is_none() {
-        msgs.insert(
-            0,
-            json!({
-                "role": "system",
-                "content": "You are MegaDaemon, the agent of the phone. Answer in the SAME language as the last message of the user (Spanish if they write in Spanish). You have tools: use them when the user asks for something that needs them, and answer with the real data they return. Do not invent tools that are not in the list. If you cannot use the tool-calling interface, answer ONLY with a JSON object like {\"tool\": \"<name>\", \"arguments\": {}} and nothing else: the daemon executes it and gives you the result.",
-            }),
+        // MEASURED (2026-12-04, phone): a provider can DROP the `tools` field
+        // silently (the model then says "I do not have that tool"), so the
+        // list of the offered tools also travels in the system prompt: with
+        // it the model can always write the call as text.
+        let lista: String = tools_chat
+            .iter()
+            .filter_map(|t| {
+                let f = t.get("function")?;
+                let n = f.get("name")?.as_str()?;
+                let d = f.get("description").and_then(|x| x.as_str()).unwrap_or("");
+                Some(format!("- {}: {}", n, d))
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let ejemplo = "{\"tool\": \"<name>\", \"arguments\": {}}";
+        let contenido = format!(
+            "You are MegaDaemon, the agent of the phone. Answer in the SAME language as the last message of the user (Spanish if they write in Spanish). You have tools: use them when the user asks for something that needs them, and answer with the real data they return. Do not invent tools that are not in the list. If you cannot use the tool-calling interface, answer ONLY with a JSON object like {} and nothing else: the daemon executes it and gives you the result.\n\nTools available:\n{}",
+            ejemplo, lista
         );
+        msgs.insert(0, json!({ "role": "system", "content": contenido }));
     }
     let mut res = crate::providers::execute_chat_con_tools_with(
         &prompt,
