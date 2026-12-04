@@ -33,6 +33,48 @@ fn raiz_repo() -> Option<std::path::PathBuf> {
     None
 }
 
+/// The constants of the code that could become knobs: the generator of
+/// candidates of the knobs gate, run INSIDE the daemon.
+///
+/// MEASURED (2026-12-04, the boss): "integrate the generator of candidates
+/// in the knobs gate, all in Rust and also integrated in MegaDaemon".  It
+/// needs the source tree: with `MEGADAEMON_REPO` (or running from a
+/// checkout) it scans it; on the phone, without the sources, it says so.
+pub fn candidatos_knobs() -> Value {
+    let Some(raiz) = raiz_repo() else {
+        return json!({
+            "ok": false,
+            "repo": false,
+            "reason": "the daemon does not carry the repository: set MEGADAEMON_REPO to a checkout",
+            "total": 0,
+            "candidates": [],
+        });
+    };
+    let lista = megadaemon_gates::knobs::candidatos(&raiz);
+    let total = lista.len();
+    let items: Vec<Value> = lista
+        .iter()
+        .take(500)
+        .map(|(f, l, n, t, v)| {
+            json!({
+                "file": f,
+                "line": l,
+                "name": n,
+                "type": t,
+                "value": v,
+            })
+        })
+        .collect();
+    json!({
+        "ok": true,
+        "repo": true,
+        "repo_path": raiz.to_string_lossy(),
+        "total": total,
+        "returned": items.len(),
+        "candidates": items,
+    })
+}
+
 /// The self-test of the gates, run inside the daemon.
 ///
 /// The gates that need the repository (the type bank) cannot run where there
@@ -59,5 +101,6 @@ pub fn self_test() -> Value {
             "the daemon does not carry the repository: the gates that need it are skipped"
         },
         "version": env!("CARGO_PKG_VERSION"),
+        "knobs_candidates": candidatos_knobs(),
     })
 }

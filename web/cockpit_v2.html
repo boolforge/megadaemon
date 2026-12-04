@@ -6679,6 +6679,7 @@ function i18nText(key) {
    two builds). */
 function paintGates(g) {
   const gs = (g && g.gates) || [];
+  const cand = (g && g.knobs_candidates) || {};
   const el = $("#sistema-gates");
   if (!el) return;
   el.innerHTML = gs.length
@@ -6689,6 +6690,12 @@ function paintGates(g) {
       }).join("") + "</tbody></table></div>" +
       '<dl class="kv mt-3"><dt>Gates</dt><dd>' + esc(g.count || 0) + "</dd>" +
       "<dt>Repository</dt><dd class='mono small'>" + esc(g.repo ? g.repo_path : "not carried by this daemon") + "</dd>" +
+      "<dt>Knob candidates</dt><dd>" + esc(cand.total || 0) + (cand.repo ? "" : " — " + esc(cand.reason || "")) + "</dd>" +
+      (cand.candidates && cand.candidates.length
+        ? "<dt>Some of them</dt><dd class='mono small'>" + cand.candidates.slice(0, 5).map(function (c) {
+            return esc(c.name + ": " + c.type + " = " + c.value + "  (" + c.file + ":" + c.line + ")");
+          }).join("<br>") + "</dd>"
+        : "") +
       "<dt>Note</dt><dd>" + esc(g.note || "") + "</dd></dl>"
     : '<div class="empty"><div class="empty__title">The gates did not answer</div><div class="empty__reason">The daemon runs the gates of the repository in-process.</div></div>';
 }

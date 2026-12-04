@@ -491,12 +491,21 @@ pub fn rangos(raiz: &Path) -> BTreeMap<String, (u64, u64)> {
 /// that is not the default of a knob is a candidate.  The tests are skipped
 /// and the ones that are already the default of a knob too.
 pub fn candidatos(raiz: &Path) -> Vec<(String, usize, String, String, String)> {
+    let lecturas = lecturas_de_la_raiz(raiz);
+    candidatos_con(raiz, &lecturas)
+}
+
+/// The same, with the reads already computed (the gate does not scan twice).
+pub fn candidatos_con(
+    raiz: &Path,
+    lecturas: &[(String, String, String, String)],
+) -> Vec<(String, usize, String, String, String)> {
     let tipos = [
         "u8", "u16", "u32", "u64", "usize", "i32", "i64", "f32", "f64", "bool", "&str",
     ];
     // Los valores por defecto que ya son un knob.
     let mut ya_son: BTreeSet<String> = BTreeSet::new();
-    for (_, _, d, _) in lecturas_de_la_raiz(raiz) {
+    for (_, _, d, _) in lecturas {
         if !d.is_empty() {
             ya_son.insert(d.split(" as ").next().unwrap_or("").trim().to_string());
         }
@@ -643,8 +652,9 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
         }
     }
     if !catalogo {
+        let n_candidatos = candidatos_con(raiz, &lecturas).len();
         println!(
-            "knobs: {} documentados ({} declarados) · {} leidos · {} sin leer (techo {}) · {} con el tipo distinto (techo {}) · {} con el default distinto (techo {}) · {} secciones sin registrar (techo {})",
+            "knobs: {} documentados ({} declarados) · {} leidos · {} sin leer (techo {}) · {} con el tipo distinto (techo {}) · {} con el default distinto (techo {}) · {} secciones sin registrar (techo {}) · {} candidatos a knob (medidor, no bloquea)",
             doc.len(),
             declarados_lista.len(),
             leidos_de_doc,
@@ -655,7 +665,8 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
             defectos.len(),
             TECHO_DEFECTOS,
             sin_registrar.len(),
-            TECHO_SIN_REGISTRAR
+            TECHO_SIN_REGISTRAR,
+            n_candidatos
         );
     }
     if catalogo {
