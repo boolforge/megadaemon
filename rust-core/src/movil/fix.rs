@@ -445,6 +445,18 @@ fn paso_build(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 }
 
 /// Relanza el daemon (el supervisor lo hace; si no, se relanza a pelo).
+/// **Reiniciar el daemon** (sin descargar nada).
+///
+/// MEASURED (2026-12-04, el jefe): el panel decia «toca: reiniciar el
+/// daemon» (el binario en disco no era el que corria) pero la UI solo podia
+/// reiniciar pasando por «Update», que ademas descarga.  Esta es la accion
+/// que faltaba: mata el daemon por nombre exacto y relanza el supervisor, que
+/// es quien arranca el binario del prefijo.
+pub fn reiniciar(cfg: &super::Config) -> crate::reparar_entorno::Veredicto {
+    let e = paso_reiniciar(cfg);
+    veredicto(vec![e])
+}
+
 fn paso_reiniciar(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
     let supervisor = Path::new(&cfg.service_d).join("99-megadaemon.sh");
     // 1) matar el daemon por NOMBRE EXACTO (nunca por subcadena: el comando

@@ -6543,6 +6543,7 @@ const movilState = { timer: null, mantenimientoCargado: false };
 const MANTENIMIENTO_ACCIONES = [
   { id: "estado", etiqueta: "Status", tipo: "btn--ghost", confirmar: false },
   { id: "comprobar", etiqueta: "Check for update", tipo: "", confirmar: false },
+  { id: "reiniciar", etiqueta: "Restart daemon", tipo: "", confirmar: true, aviso: "restarts the service (not the phone) so it runs the binary on disk." },
   { id: "actualizar", etiqueta: "Update", tipo: "btn--primary", confirmar: true, aviso: "installs the new daemon version and restarts the service (not the phone)." },
   { id: "verificar", etiqueta: "Verify", tipo: "", confirmar: false },
   { id: "reparar", etiqueta: "Repair", tipo: "btn--primary", confirmar: true, aviso: "fixes what it can (files, scripts, service) and may restart the daemon." },

@@ -50,6 +50,7 @@ use crate::movil::instalador::{auto_update, canal, fix, instalar};
 pub const ACCIONES: &[&str] = &[
     "estado",
     "historial",
+    "reiniciar",
     "comprobar",
     "actualizar",
     "verificar",
@@ -99,6 +100,9 @@ pub fn dispatch(args: &Value) -> Value {
 fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::instalador::Config) -> Value {
     match accion {
         "estado" | "state" => estado(cfg),
+        // MEASURED (2026-12-04, el jefe): el panel dice «toca: reiniciar el
+        // daemon» y no habia forma de hacerlo sin pasar por «actualizar».
+        "reiniciar" | "restart" => con_accion("reiniciar", fix::reiniciar(cfg)),
         // MEASURED (2026-12-04, el jefe): "en update y demas, deberia aparecer
         // historial de versiones".  El panel daba tres eslabones y nada mas.
         "historial" | "history" => auto_update::historial(cfg),
