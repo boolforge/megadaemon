@@ -64,15 +64,7 @@ impl NpuDevice {
     }
 
     fn ioctl(&self, code: u32, arg: *mut libc::c_void) -> io::Result<libc::c_int> {
-        // SAFETY: the descriptor is owned by this struct and the argument is
-        // either null or a pointer to a live structure of the size the
-        // command encodes.
-        let ret = unsafe { libc::ioctl(self.fd.as_raw_fd(), code as libc::c_ulong, arg) };
-        if ret < 0 {
-            Err(io::Error::last_os_error())
-        } else {
-            Ok(ret)
-        }
+        crate::sys::ioctl(self.fd.as_raw_fd(), code, arg)
     }
 
     /// Asks the driver what a command expects, WITHOUT sending a payload.

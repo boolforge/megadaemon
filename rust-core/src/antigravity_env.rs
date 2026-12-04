@@ -217,7 +217,8 @@ pub fn resolve(name: &str) -> Option<RuntimeTool> {
 
 /// Catálogo completo del entorno (limitado a `limit` entradas).
 pub fn catalog(limit: usize) -> Vec<RuntimeTool> {
-    let dir = Path::new(&runtime_bin());
+    let dir_buf = runtime_bin();
+    let dir = Path::new(&dir_buf);
     let mut nombres: Vec<String> = match std::fs::read_dir(dir) {
         Ok(rd) => rd
             .flatten()
@@ -288,7 +289,8 @@ pub fn tool_report(name: &str, timeout_ms: u64) -> Value {
 
 /// Informe del entorno completo (para el CLI, el MCP y la doc).
 pub fn environment_report(timeout_ms: u64) -> Value {
-    let dir = Path::new(&runtime_bin());
+    let dir_buf = runtime_bin();
+    let dir = Path::new(&dir_buf);
     let (entradas, unicos) = contar_runtime(dir);
     let claves = key_tools();
     let mut con_version = Vec::new();

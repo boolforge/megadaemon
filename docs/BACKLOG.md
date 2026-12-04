@@ -48,6 +48,22 @@ is pending for MegaDaemon.  It is imperative:
   transcript is read line by line with lossy UTF-8, the newest steps are kept
   and one step is capped at 64 KiB.  Commit: the same push (`fix(conversations):
   the big sessions of Antigravity import their messages`).
+- **A17** open - Every synced account is distinguished by its identifier (user,
+  phone, id of the Google account, email): there can be several accounts of
+  every service and without that the store is chaos.  NEXT: an `accounts` table
+  in the database, the account of every conversation in the hub, the tools and
+  the UI.
+- **A18** open - The UI joins everything and then lets the owner select by
+  provider and then by account, on top of the sections per service.
+- **A19** open - Any attachment of any conversation (mine and the other
+  party's) is extracted and saved: the media of WhatsApp and of every Telegram
+  client, the web pulls and the vault that serves them.
+- **A20** open - Everything is processable by an LLM: a structured export
+  (accounts, conversations, messages, attachments) and the tools an LLM calls.
+- **A21** open - MegaDaemon transcribes automatically any audio (the attachments
+  of the conversations and the recordings).  The repo only PLANS `whisper-cli`.
+  NEXT: the research and the implementation of the speech-to-text in
+  `/workspace/scratch/asr`.
 - **A15** open - The conversations of ChatGPT, Gemini, MiniMax, Perplexity,
   Grok, Mistral (Vibe), Copilot and Poe do not show up either.  MEASURED on the
   phone (2026-12-04): `sync_conversations` answers 0 conversations for chatgpt,
@@ -334,6 +350,43 @@ is pending for MegaDaemon.  It is imperative:
   (A15) and the replies (A5).
 - **Q3** open - The native apps: the same login automation with a UI driver
   (`uiautomator dump` plus `input`), in `/workspace/scratch/login`.
+
+## Lane R - The repository: private and mirrored
+
+- **R1** open - Make the GitHub repository private (the owner authorized it,
+  2026-12-04).  MEASURED: the repo `boolforge/megadaemon` is PUBLIC and the
+  account is on the FREE plan (2,000 minutes of Actions per month): a private
+  repo would exhaust them in a few days with this CI, and the public release
+  URLs (the auto-update of the phone and the one-liner installer) would stop
+  working without a token.  NEXT: (1) the updater, the installer and the
+  release workflow must support a private repo; (2) the phone updates to that
+  version while the repo is still public; (3) flip the visibility; (4) verify
+  the update and the minutes.  Work in `/workspace/scratch/repo_priv`.
+- **R2** open - The mirrors: a constant mirror against other hosts.  The agent
+  cannot create accounts on third-party services (no mailbox, captcha or
+  acceptance of their terms): the owner creates the empty repository (GitLab,
+  Codeberg, Gitea) and gives the token; the machinery is a workflow that pushes
+  on every push to `main` and a tool of the daemon that mirrors on demand.
+- **R3** open - Self-registration is NOT POSSIBLE from here.  The alternatives
+  are a self-hosted Gitea on the phone or the PC, or the accounts the owner
+  already has.
+
+## Lane S - Gmail
+
+- **S1** open - MegaDaemon must be able to access ALL the Gmail accounts of the
+  owner (authorized, 2026-12-04).  NEXT: inventory the Google accounts of the
+  phone, the OAuth consent per account with the Gmail scopes (the owner clicks
+  it: a consent screen cannot be crossed by an agent), and the Gmail client in
+  Rust that reads messages, threads and attachments into the store and the hub.
+
+## Lane T - The tokens are never lost
+
+- **T1** open - Hardening of the preservation and the recovery of the tokens
+  (Google, GitHub, the API keys, the sessions of the services): an encrypted
+  vault, redundant copies (the state, Drive, a mirror), integrity checks, a
+  rotation that never invalidates the live one, and a recovery procedure that
+  is tested.  NEXT: the design and the implementation in
+  `/workspace/scratch/tokens`.
 
 ## Working rules (the boss, 2026-12-04)
 

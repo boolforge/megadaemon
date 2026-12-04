@@ -278,9 +278,7 @@ impl core::fmt::Debug for Vs4lBufferMemory {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         // The union has two members; the one that is meaningful depends on
         // the memory model of the container, so the raw bits are printed.
-        write!(formatter, "{:016x}", unsafe {
-            core::mem::transmute::<Self, u64>(*self)
-        })
+        write!(formatter, "{:016x}", crate::sys::bits_u64(*self))
     }
 }
 

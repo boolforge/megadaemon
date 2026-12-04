@@ -17,8 +17,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::io;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
-use std::ptr;
+use std::os::fd::{AsRawFd, OwnedFd};
 
 /// `DMA_HEAP_IOCTL_ALLOC` = `_IOWR('H', 0x0, struct dma_heap_allocation)`.
 pub const DMA_HEAP_IOCTL_ALLOC: u32 = (3 << 30) | (16 << 16) | ((b'H' as u32) << 8) | 0;
@@ -80,22 +79,16 @@ impl DmaBuf {
             fd_flags: 0,
             fd_heap_flags: 0,
         };
-        // SAFETY: the ioctl writes the descriptor of the new buffer in the
-        // structure, which is a plain u32 field.
-        let ret = unsafe {
-            libc::ioctl(
-                file.as_raw_fd(),
-                DMA_HEAP_IOCTL_ALLOC as libc::c_ulong,
-                &mut request as *mut DmaHeapAllocation as *mut libc::c_void,
-            )
-        };
-        if ret < 0 {
-            return Err(io::Error::last_os_error());
-        }
+        // The ioctl writes the descriptor of the new buffer in the structure,
+        // which is a plain u32 field.
+        crate::sys::ioctl(
+            file.as_raw_fd(),
+            DMA_HEAP_IOCTL_ALLOC,
+            &mut request as *mut DmaHeapAllocation as *mut libc::c_void,
+        )?;
         // The kernel dup()ed the descriptor into the structure.
         let fd = request.fd_flags as i32;
-        // SAFETY: the descriptor was just created by the kernel.
-        let owned = unsafe { OwnedFd::from_raw_fd(fd) };
+        let owned = crate::sys::owned_fd(fd);
         Self::from_fd(owned, len)
     }
 
@@ -108,39 +101,21 @@ impl DmaBuf {
             flags: 0,
             fd: -1,
         };
-        // SAFETY: the ioctl fills the `fd` field with a new descriptor.
-        let ret = unsafe {
-            libc::ioctl(
-                file.as_raw_fd(),
-                ION_IOC_ALLOC as libc::c_ulong,
-                &mut request as *mut IonAllocation as *mut libc::c_void,
-            )
-        };
-        if ret < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: the descriptor was just created by the kernel.
-        let owned = unsafe { OwnedFd::from_raw_fd(request.fd) };
+        // The ioctl fills the `fd` field with a new descriptor.
+        crate::sys::ioctl(
+            file.as_raw_fd(),
+            ION_IOC_ALLOC,
+            &mut request as *mut IonAllocation as *mut libc::c_void,
+        )?;
+        let owned = crate::sys::owned_fd(request.fd);
         Self::from_fd(owned, len)
     }
 
     fn from_fd(fd: OwnedFd, len: usize) -> io::Result<Self> {
-        // SAFETY: the descriptor is owned by `fd` and stays alive in the
-        // struct; the mapping is read/write and shared, like the driver
-        // expects for the tensors.
-        let ptr = unsafe {
-            libc::mmap(
-                ptr::null_mut(),
-                len,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_SHARED,
-                fd.as_raw_fd(),
-                0,
-            )
-        };
-        if ptr == libc::MAP_FAILED {
-            return Err(io::Error::last_os_error());
-        }
+        // The descriptor is owned by `fd` and stays alive in the struct; the
+        // mapping is read/write and shared, like the driver expects for the
+        // tensors.
+        let ptr = crate::sys::mmap_shared(fd.as_raw_fd(), len)?;
         let file = File::from(fd);
         Ok(Self {
             file,
@@ -173,11 +148,9 @@ impl DmaBuf {
 impl Drop for DmaBuf {
     fn drop(&mut self) {
         if !self.ptr.is_null() && self.len > 0 {
-            // SAFETY: the mapping was created by `mmap` with this length and
-            // it is unmapped exactly once, here.
-            unsafe {
-                libc::munmap(self.ptr as *mut libc::c_void, self.len);
-            }
+            // The mapping was created by `mmap_shared` with this length and it
+            // is unmapped exactly once, here.
+            crate::sys::munmap(self.ptr as *mut libc::c_void, self.len);
         }
     }
 }

@@ -44,6 +44,7 @@ pub mod abi;
 pub mod device;
 pub mod memory;
 pub mod ncp;
+pub mod sys;
 
 #[cfg(test)]
 mod tests;
