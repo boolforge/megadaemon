@@ -87,8 +87,8 @@ Veredicto de puerto por repositorio. **directo** = el fichero upstream se copia 
 | roviix/nexus | `crates/nexus-gateway/src/provider/wire.rs` (`dialect_of`, `is_passthrough`, `sanitize_anthropic_thinking_blocks`) | `rust-core/src/dialecto_proveedor.rs` | `llm_gateway.rs` | `ed5cc41` | 8 |
 | roviix/nexus | `crates/nexus-accounts/src/usage.rs` (`AccountUsage`, `PlanRegime`, `plan_regime`, `includes_third_party_models`) | `rust-core/src/regimen_cuenta.rs` | `quota_guard.rs` | `ed5cc41` | 7 |
 | vstaln/gray-codex-sub | `src/session.rs` (`Claim`, `take`, `give_back`, `ParkedCall`) | `rust-core/src/sesiones_aparcadas.rs` | `subagentes.rs` | `ed5cc41` | 6 |
-| agent-of-empires/agent-of-empires | `src/session/deletion.rs` (`PurgeTransaction`, `CommittedPurge`, `CompletionGate`, `reserve`) | `rust-core/src/borrado_transaccional.rs` | `subagentes.rs` | `ed5cc41` | 6 |
-| dhkts1/tcr | `src/proxy/mod.rs` (`is_request_scoped_429`, `max_attempts_for`, `jittered_quota_hold`, `classify_transient_429`) | `rust-core/src/cuota_reintento.rs` | `delegate.rs` | `ed5cc41` | 6 |
+| agent-of-empires/agent-of-empires | `src/session/deletion.rs` (`PurgeTransaction`, `CommittedPurge`, `CompletionGate`, `reserve`) | `rust-core/src/transactional_delete.rs` | `subagentes.rs` | `ed5cc41` | 6 |
+| dhkts1/tcr | `src/proxy/mod.rs` (`is_request_scoped_429`, `max_attempts_for`, `jittered_quota_hold`, `classify_transient_429`) | `rust-core/src/quota_retry.rs` | `delegate.rs` | `ed5cc41` | 6 |
 | nosliwhtes/ozark-wayfinder-mcp | `src/tools.rs` (`open_passage`, `digest_of`, `references`) | `rust-core/src/citas_digest.rs` | `agent_mejora.rs` | `ed5cc41` | 8 |
 | Rubilax84/codeglance | `src/hook/read_guard.rs` (`ReadGuard`, `refusal`, `refusal_output`, `whole_reads`) | `rust-core/src/lectura_guardada.rs` | `hooks_bridge.rs` | `ed5cc41` | 11 |
 | anomalyco/opencode-rune | `apps/browser-engine/src/frame_authority.rs` (`ArmState`, `Frame`, `WebTarget`, `Access`, `check_frame`, `verify_typed_call`) | `rust-core/src/autorizacion_frame.rs` | `tool_policy.rs` | `10fa21e` | 9 |

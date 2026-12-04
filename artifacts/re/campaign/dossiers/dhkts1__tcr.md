@@ -39,9 +39,7 @@ Rust para el proxy y los crates (`tcr-fan`, `tcr-fan-helper`, `tcr-fdpass`, `tcr
 
 **Puerto directo:** `src/base/config/tokens.rs` (`merge_tokens`, `plan_merge`, `MergeReport`, `SkippedEntry`) -> `rust-core/src/credenciales.rs` (fusión de credenciales con informe de lo saltado y el porqué).
 
-**Puerto aplicado:** `rust-core/src/cuota_reintento.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/delegate.rs`. Reintento de cuota: un 429 sin guia en una llamada CON `beta=true` es de la cuenta (se rota); sin esa marca es de la peticion (no arregla rotar). La retencion lleva jitter para que las cuentas no caigan a la vez.
-
-**Puerto aplicado:** `rust-core/src/cuota_reintento.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/delegate.rs`. 429 de peticion frente a 429 de cuenta, intentos y retencion con jitter
+**Puerto aplicado:** `rust-core/src/quota_retry.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/delegate.rs`. Reintento de cuota: un 429 sin guia en una llamada CON `beta=true` es de la cuenta (se rota); sin esa marca es de la peticion (no arregla rotar). La retencion lleva jitter para que las cuentas no caigan a la vez.
 
 ## Riesgos
 - **Licencia PolyForm Noncommercial** en el fichero `LICENSE` (NOASSERTION en la API): uso con condiciones, hay que leer el fichero antes de portar; no es un puerto directo sin más. Impone uso no comercial, que es condición del despliegue.
