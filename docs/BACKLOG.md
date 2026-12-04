@@ -39,11 +39,15 @@ is pending for MegaDaemon.  It is imperative:
   automatically.  The repo only PLANS a transcription with `whisper-cli`
   (`call_recorder.rs`, `lab_kit.rs`).  NEXT: an audio player in the thread and an
   automatic transcription job whose text is stored with the message.
-- **A14** open - Telegram does not show up.  MEASURED on the phone (2026-12-04):
-  `org.telegram.messenger`, `fork.risin42.nagramx` (Nagram X, the client of the
-  owner), `nep.timeline.re_telegram` and `app.auriel.realm.nekochat` are
-  installed, and the extractor only knows the official package.  NEXT: the
-  extractor of the family with the real packages and databases of this phone.
+- **A14** done - Telegram is read from the device for the whole family of
+  clients: the extractor discovers them (Nagram X `fork.risin42.nagramx`,
+  re_telegram, Nekochat, the official one), copies the database with its WAL,
+  stores the text as it is and attaches the media.  Commit: the push of
+  2026-12-04 (`feat(conversations): Telegram is read from the device ...`).
+- **A16** done - The big sessions of Antigravity import their messages: the
+  transcript is read line by line with lossy UTF-8, the newest steps are kept
+  and one step is capped at 64 KiB.  Commit: the same push (`fix(conversations):
+  the big sessions of Antigravity import their messages`).
 - **A15** open - The conversations of ChatGPT, Gemini, MiniMax, Perplexity,
   Grok, Mistral (Vibe), Copilot and Poe do not show up either.  MEASURED on the
   phone (2026-12-04): `sync_conversations` answers 0 conversations for chatgpt,
@@ -271,6 +275,14 @@ is pending for MegaDaemon.  It is imperative:
   local LLM; improve the NPU support and the CPU support.
 - **N4** open - The local LLM is scheduled by the usage of the phone and the
   battery (the classes of the governor: thermal, saver, performance).
+- **N6** open - The hybrid modes: the local model and ANY remote SaaS agent or
+  LLM working together (local first with remote fallback, remote first with
+  local fallback, and split: the local one classifies and extracts, the remote
+  one reasons), with a test bank that measures which mode gives the best result
+  per token and per second for any pair of models, so the daemon picks the mode
+  instead of guessing.  The planner must produce its structured plan in every
+  mode.  NEXT: the deliverable of the local-LLM agent in
+  `/workspace/scratch/local_llm`.
 
 ## Lane O - The hardware, reverse engineered and used from Rust
 
@@ -287,6 +299,41 @@ is pending for MegaDaemon.  It is imperative:
 - **O3** open - Lower level where it pays: what the daemon implements in Rust
   instead of shelling out (it already has the ADB client, the Go parser and
   the backups); the candidates are listed by the RE campaign.
+
+## Lane P - The apps and the accounts of the phone
+
+- **P1** open - The Grok app cannot be installed or updated because of the
+  Android API restriction.  MEASURED (2026-12-04): the phone is Android 14 (SDK
+  34); the installed `ai.x.grok` is 1.1.69 (11169200, `minSdk=28 targetSdk=36`,
+  from the Play Store, 2026-05-19, a split set) and `ai.x.grok.bot` is 1.29.0.
+  NEXT: the flow that makes it installable and updatable (download, patch the
+  manifest, sign, install) in `/workspace/scratch/grok_install`; the owner does
+  the login.
+- **P2** open - With the Google OAuth login the phone has an account of every
+  Google email in Gemini, MiniMax, Grok, ChatGPT, Kimi, Claude and Manus.  The
+  login is AUTOMATED (the owner, 2026-12-04: "automatiza el login"), on the web
+  versions (Q2) and in the native apps (Q3); the apps have to be installed and
+  the sessions recovered (the harvest of the repo) so their conversations show
+  up (A15).
+- **P3** open - The backups that have to be uploaded to each Manus account are
+  in the Google Drive of the owner (he believes it).  NEXT: find them, catalog
+  them and prepare the upload per account in `/workspace/scratch/manus`; nothing
+  is uploaded and no account is touched.
+
+## Lane Q - The web versions: a Puppeteer for the phone
+
+- **Q1** open - All the services have a web version and the owner wants them
+  automated and integrated further: get, send and even configure.  NEXT: a CDP
+  client in Rust (the DevTools socket of Chrome and of the WebViews of the
+  phone, or a headless Chromium) with a small automation API (navigate, wait,
+  query, click, type, evaluate, screenshot, network capture), in
+  `/workspace/scratch/webauto`.
+- **Q2** open - The recipes per service on top of that layer: the login with
+  the Google accounts of the phone, the list of conversations, the messages,
+  sending and the settings.  The conversations of the web versions feed the hub
+  (A15) and the replies (A5).
+- **Q3** open - The native apps: the same login automation with a UI driver
+  (`uiautomator dump` plus `input`), in `/workspace/scratch/login`.
 
 ## Working rules (the boss, 2026-12-04)
 
