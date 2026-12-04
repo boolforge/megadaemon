@@ -276,6 +276,130 @@ estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 
 ---
 
+## `rust-core/src/failover_cuota.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/failover_cuota.rs` |
+| proyecto upstream | `treeleaves30760/all-code` |
+| licencia | MIT |
+| destino en el daemon | `rust-core/src/llm_gateway.rs` |
+| fichero upstream | `src/bridge/failover.rs` (is_quota_refusal / retry_hint / FallbackPlan) |
+| sha256 del fichero upstream | `7f7929730a638943b055efbf261468e2bb7b5efeee3be32e8a189bb40cd3ff47` |
+
+### Aviso de atribucion (MIT)
+
+```
+MIT License
+
+Copyright (c) the authors of treeleaves30760/all-code
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Modificaciones
+
+* http::StatusCode -> el estado numerico (u16) y HeaderMap -> un
+  BTreeMap de cabeceras: este modulo no depende de ninguna libreria HTTP;
+* Instant de tokio -> std::time::Instant;
+* el cuerpo JSON se lee con serde_json (que el daemon ya tiene).
+
+---
+
+## `rust-core/src/concesion_mcp.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/concesion_mcp.rs` |
+| proyecto upstream | `yyjeqhc/webcodex` |
+| licencia | Apache-2.0 |
+| destino en el daemon | `rust-core/src/mcp_server.rs` |
+| fichero upstream | `apps/desktop/src-tauri/src/runner_capability_grant.rs` (GrantRequest / AuthorizationSnapshot / observe / read_user_token) |
+| sha256 del fichero upstream | `47cfa7ac2b39334bdc1581edb18006f2e5b796adbf03af241a280526146c7dc8` |
+
+### Aviso de atribucion (Apache-2.0, apartado 4)
+
+```
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations under
+the License.
+```
+
+El aviso de copyright del upstream va en el LICENSE de su repo; el
+estado modificado se declara aqui (Apache-2.0, apartado 4.b).
+
+### Modificaciones
+
+* sin cliente HTTP: aqui se validan la URL, el token, el cuerpo y el
+  tamano de la respuesta; el transporte es del llamante;
+* reqwest/url fuera: la URL se comprueba con un analizador propio;
+* SettingsTarget del upstream -> esperado como texto (el destino es del daemon).
+
+---
+
+## `rust-core/src/secciones_doc.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/secciones_doc.rs` |
+| proyecto upstream | `getployz/ployz` |
+| licencia | Apache-2.0 |
+| destino en el daemon | `rust-core/src/skills.rs` |
+| fichero upstream | `core/crates/ployz-agent-tools/src/docs/split.rs` (Section / split / front / slug / plain / resolve_links) |
+| sha256 del fichero upstream | `869a34010e71a76aba95beb0c3355c27fa0a618e8f73168f20c7c4ab2120e965` |
+
+### Aviso de atribucion (Apache-2.0, apartado 4)
+
+```
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations under
+the License.
+```
+
+El aviso de copyright del upstream va en el LICENSE de su repo; el
+estado modificado se declara aqui (Apache-2.0, apartado 4.b).
+
+### Modificaciones
+
+* sin regex: el troceado y la reescritura de enlaces son scanners
+  explicitos (este modulo no puede depender de nada);
+* los &'static str del upstream son String aqui;
+* los nombres van en espanol, como el resto del daemon.
+
+---
+
 ## Repos SIN permiso de copiar (se reimplementa, no se copia)
 
 Los repos sin LICENSE en la raiz no tienen cesion de derechos: su codigo NO se

@@ -20,10 +20,10 @@ use std::process::ExitCode;
 
 /// The ceiling of knobs that nobody reads (the ratchet).
 ///
-/// MEASURED (2026-12-04): 53, with 72 documented and 19 read by the code.
+/// MEASURED (2026-12-04): 51, with 72 documented and 21 read by the code.
 /// It only goes DOWN: every knob that gets wired lowers it, and the
 /// ceiling follows it down.
-pub const TECHO_HUERFANOS: usize = 53;
+pub const TECHO_HUERFANOS: usize = 51;
 
 /// The getters of the configuration that read a dotted path.
 const GETTERS: &[&str] = &[

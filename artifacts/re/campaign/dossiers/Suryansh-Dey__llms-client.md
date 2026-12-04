@@ -26,7 +26,7 @@ Va dirigido a quién quiere un cliente de LLM con gestion de contexto y tools ya
 - **reasoning_content** se parsea y se conserva en el mensaje del asistente, igual que el contenido.
 - **Validación del emparejamiento de llamadas y resultados**: la sesión comprueba que el resultado de una herramienta corresponde a una llamada sin responder del ultimo mensaje del asistente ("No unanswered tool call with id ... in the last assistant message") y que el resultado es serializable.
 - **Errores tipados del dominio**, por ejemplo FunctionResponseAfterUser, que explica que la respuesta de una funcion debe ir después de un prompt del modelo y no al principio de la sesión.
-- **Opciones con el estilo de Command**: se设定 por métodos con su nombre plano que toman y devuelven &mut Self, y los getters llevan prefijo get_.
+- **Opciones con el estilo de Command**: se definen por métodos con su nombre plano que toman y devuelven &mut Self, y los getters llevan prefijo get_.
 - Coste de la petición expuesto cuando el servidor lo dice: el campo extra incluye el cost de OpenRouter en sus créditos.
 
 ## Las tres mejores ideas

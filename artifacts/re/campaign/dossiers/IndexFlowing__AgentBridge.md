@@ -7,7 +7,7 @@
 ## Que es
 Puente MCP local que conecta una IA remota con fuerte capacidad de razonamiento (el **Brain**) con el agente de programacion que ya tienes en tu maquina (el **Executor**), para que uno pensa y el otro ejecuta.
 El Brain solo lee el código y hace el plan; el Executor modifica ficheros, ejecuta comandos y lanza tests dentro del workspace.
-El README es explícito sobre la división: "让一个 AI 负责思考，让本地 Coding Agent 负责执行".
+El README es explícito sobre la división: "让一个 AI 负责思考，让本地 Coding Agent 负责执行" (cita del README original en chino; en castellano: que una IA se encargue de PENSAR y el agente de codificacion local de EJECUTAR).
 Va dirigido a quién quiere la capacidad de razonamiento de un modelo grande (Claude, ChatGPT, Gemini) sin darle acceso de escritura a tu maquina.
 
 ## Stack
@@ -31,7 +31,7 @@ Va dirigido a quién quiere la capacidad de razonamiento de un modelo grande (Cl
 ## Las tres mejores ideas
 1. **Separar razonamiento y ejecución en dos agentes con un puente que no es de confianza para ninguno de los dos.** El Brain no puede escribir; el Executor no razona sobre el código entero; y el puente no escribe código de negocio ni expone al Brain las operaciones de gestion. *Por que es buena:* es la forma de sacar partido de un modelo potente sin darle el control de la maquina, y hace explícita la superficie de confianza de cada pieza. *Donde esta:* la tabla de las tres capas en el README, el módulo de herramientas MCP de solo lectura y src/adapters/api/ (la capa REST).
 2. **El protocolo entre el razonador y el ejecutor transporta planes, no código.** El C2C intercambia PLAN y REVIEW compactos y no mueve el código fuente. *Por que es buena:* el cuellos de botella real de un agente no es la latencia del modelo sino el volumen de código que se arrastra por el contexto; un protocolo que solo lleva el plan y la revisión mantiene el contexto del Brain pequeno y hace que el Executor vea el workspace real. *Donde esta:* la especificacion del protocolo C2C y el ejecutor (src/adapters/ y el arranque de opencode run).
-3. **La versión se consulta, no se escribe en los documentos.** Ni el README ni el resto de la documentación fijan números de versión; la única fuente es el binario (agentbridge --versión), precisamente para no desincronizarse con Cargo.toml. *Por que es buena:* es un detalle pequeno que elimina una clase entera de documentación falsa, y es trivial de imitar en el README de MegaDaemon y en los módulos que describen versiones. *Donde esta:* la seccion "版本事实来源" del README y src/main.rs (la impresión de la versión).
+3. **La versión se consulta, no se escribe en los documentos.** Ni el README ni el resto de la documentación fijan números de versión; la única fuente es el binario (agentbridge --versión), precisamente para no desincronizarse con Cargo.toml. *Por que es buena:* es un detalle pequeno que elimina una clase entera de documentación falsa, y es trivial de imitar en el README de MegaDaemon y en los módulos que describen versiones. *Donde esta:* la seccion "版本事实来源" del README (en chino: la fuente de verdad de los hechos de version; cita del README original) y src/main.rs (la impresión de la versión).
 
 Extra: los **controladores REST de menos de 25 líneas** que delegan en un servicio con traducción de errores: una regla de grosor que evita que la capa HTTP se llene de lógica de negocio.
 

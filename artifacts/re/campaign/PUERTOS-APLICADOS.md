@@ -47,6 +47,10 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | ugubroz/openchef | `crates/openchef-core/src/approval.rs` (`ApprovalKind`, `ApprovalStatus`, `Approval`, `Decision`, `APPROVAL_TIMEOUT`) | `crates/gates/src/aprobacion_estado.rs` (nuevo; destino `gates.rs`) | `ce483c8` | 7 tests (crate aislado) | copia + atribucion (Apache-2.0) |
 | 2026-12-04 | ximatai/codexone | `rust/execution/src/admission.rs` (`Key`, `KeyPolicy`, `KeyLimits`, `checked_key`) + `rust/execution/src/model.rs` (`valid_id`, `check_time`) | `rust-core/src/admision_clave.rs` (nuevo; destino `api_key.rs`) | `ce483c8` | 5 tests (crate aislado) | copia + atribucion (MIT) |
 
+| 2026-12-04 | treeleaves30760/all-code | `src/bridge/failover.rs` (`is_quota_refusal`, `retry_hint`, `FallbackPlan`) | `rust-core/src/failover_cuota.rs` (nuevo; destino `llm_gateway.rs`) | `8784311` | 4 tests (crate aislado) + mutation check | copia + atribucion (MIT) |
+| 2026-12-04 | yyjeqhc/webcodex | `apps/desktop/src-tauri/src/runner_capability_grant.rs` (`GrantRequest`, `AuthorizationSnapshot`, `observe`, `read_user_token`) | `rust-core/src/concesion_mcp.rs` (nuevo; destino `mcp_server.rs`) | `8784311` | 5 tests (crate aislado) + mutation check | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | getployz/ployz | `core/crates/ployz-agent-tools/src/docs/split.rs` (`Section`, `split`, `front`, `slug`, `plain`, `resolve_links`) | `rust-core/src/secciones_doc.rs` (nuevo; destino `skills.rs`) | `8784311` | 6 tests (crate aislado) + mutation check | copia + atribucion (Apache-2.0) |
+
 ## Que se trasplanto en el puerto 65539fe
 
 - Origen: `crates/agent-core/src/plan/judge.rs` (149 lineas, MIT) -> `rust-core/src/juzgo_pasos.rs` (391 lineas con tests).
@@ -163,6 +167,45 @@ Por eso sus commits estan **anclados con etiquetas**, que no se mueven:
 Comprobacion: `git show tanda6-ola1 --stat` y `git log --all --oneline -- rust-core/src/quota_pool.rs`.
 La fila de cada puerto sigue citando su SHA; si un dia aparece huerfano, la etiqueta
 lo conserva.
+
+
+## Que se trasplanto en el puerto `8784311` (tanda 6, ola 3)
+
+Los tres destinos que quedaban libres, anunciados por la flota:
+
+- **`rust-core/src/failover_cuota.rs`** (de `treeleaves30760/all-code`, MIT):
+  SOLO un rechazo de CUOTA muda la sesion a otro proveedor. Un 400/401/403 es
+  del usuario (una peticion o una clave mala: mudarla solo esconderia el error
+  detras de un proveedor que funciona) y un 5xx es un fallo pasajero (mudar la
+  sesion cobraria a otra cuenta algo que se resuelve en un minuto). La espera la
+  dice el proveedor (reset del cuerpo, `retry-after`, cabeceras de ventana) y
+  se acota a 5 s .. 1 h, para no preguntar cada vez a un plan que se reinicia
+  en seis dias. Destino: `rust-core/src/llm_gateway.rs`.
+- **`rust-core/src/concesion_mcp.rs`** (de `yyjeqhc/webcodex`, Apache-2.0):
+  la peticion de concesion no admite campos de mas (`deny_unknown_fields`: si
+  el formato acepta campos-sobra, un cliente puede colar permisos que el
+  servidor no pidio), la respuesta esta acotada a 4 KB (con `content-length` y
+  contando los trozos), el token sale del fichero del usuario con tope duro
+  (16 KB) y se suelta al usarlo, y el servidor tiene que ser local
+  (`127.0.0.1` o `[::1]`, con puerto, sin credenciales en la URL, sin ruta, sin
+  consulta, sin fragmento y sin redirecciones). Destino:
+  `rust-core/src/mcp_server.rs`.
+- **`rust-core/src/secciones_doc.rs`** (de `getployz/ployz` `core/`,
+  Apache-2.0): un documento de skill se trocea en sus `##` y `###` y cada
+  seccion lleva su encabezado y su ANCLA de GitHub (un titulo repetido no pisa
+  al anterior: `faq`, `faq-1`); los bloques de codigo no se trocean; las filas
+  de separacion de tabla no se copian; el texto plano es el que VE un lector
+  (el enlace se queda con su texto, las imagenes se van, los asteriscos se
+  van); y los enlaces relativos se reescriben desde la raiz de la
+  documentacion. Destino: `rust-core/src/skills.rs`.
+
+**Validacion**: crate AISLADO con `flock /tmp/cargo.lock cargo test --offline
+--lib`: **46/46 en verde** (31 de las olas 1-2 + 15 de esta).
+**MUTATION**: 3 mutaciones (el rechazo de cuota deja de ser cuota; se acepta
+cualquier URL; las filas de tabla se copian) hacen caer **6 tests**.
+`rustfmt --edition 2021 --check` limpio. **El crate real `rust-core` NO se ha
+compilado en este nodo** (2 CPU / 3 GB sin swap => OOM): lo tiene que compilar
+el root.
 
 
 ## Reglas para anadir una fila

@@ -40,3 +40,17 @@ Rust puro (~3,7 MB) con un puente HTTP local. `src/agents/`: un módulo por agen
 - **Producto multi-agente muy amplio** (350 ficheros, 9 agentes soportados): la parte que interesa a MegaDaemon es el puente (`src/bridge/`), no el lanzador.
 - **Dependencia de credenciales ajenas** (el `auth.json` de `codex login`): el mismo tema de ToS que en otros de la tanda; para MegaDaemon el aprendizaje es la política de failover, no el producto.
 - **Riesgo de "documentar para copiar"**: la regla del proyecto obliga a citar idea y fichero, no código; estos ficheros describen la política en prosa, lo cual facilita documentarlo sin transcribir.
+
+## Puertos ya en codigo (tanda 6)
+
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
+
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `rust-core/src/failover_cuota.rs` | `Motivo / clasifica / es_rechazo_de_cuota / espera_de_rechazo / Enfriamiento` | `solo_el_rechazo_de_cuota_mueve_la_sesion / la_espera_la_dice_el_proveedor_y_se_acota` | treeleaves30760/all-code: src/bridge/failover.rs | `8784311` |
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+

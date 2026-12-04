@@ -39,3 +39,17 @@ Monorepo: `core/` en Rust (~28 MB, con `.goreleaser.yaml`, `.config/nextest.toml
 - **Scope enorme** (3918 ficheros, 149 MB): es un producto comercial completo (PaaS). Lo transferible es el *esqueleto documental*, no el producto.
 - **Skills de verificación como puertas**: veinte skills de verificación son veinte partes de la suite; en MegaDaemon el equivalente serían tests reales, no skills — el riesgo es que la verificación se quede en prosa.
 - **La calidad de las skills no es verificable desde aquí**: no se ha leído su contenido; se documenta la estructura, no su eficacia.
+
+## Puertos ya en codigo (tanda 6)
+
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
+
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `rust-core/src/secciones_doc.rs` | `Seccion / divide / ancla / texto_plano / resuelve_enlaces` | `trocea_en_encabezados_con_anclas_de_github / los_bloques_de_codigo_no_se_trocean` | getployz/ployz: core/crates/ployz-agent-tools/src/docs/split.rs | `8784311` |
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+

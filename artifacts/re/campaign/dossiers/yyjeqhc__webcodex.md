@@ -43,3 +43,17 @@ Workspace Rust con una app de escritorio Tauri v2 (`apps/desktop/src-tauri/`) y 
 - **Very active, 3164 ficheros, ~37 MB de Rust**: su propiaComplexity es alta; el valor está en los patrones de gate, no en el repo entero.
 - **Superficie de ataque**: control del ordenador + acceso a repos + provisión de capacidades son privileges escapes por definición. Para MegaDaemon, adoptar sólo el patrón de gate; no la funcionalidad.
 - **Madurez**: el instalador unificado está "under development" según el propio README (`docs/unified-deployment-validation.md`): no dar por hecho que el flujo de despliegue está resuelto.
+
+## Puertos ya en codigo (tanda 6)
+
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
+
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `rust-core/src/concesion_mcp.rs` | `PeticionConcesion / valida_url / lee_token / valida_cuerpo` | `la_peticion_no_admite_campos_de_mas / solo_servidores_locales_con_puerto` | yyjeqhc/webcodex: apps/desktop/src-tauri/src/runner_capability_grant.rs | `8784311` |
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+
