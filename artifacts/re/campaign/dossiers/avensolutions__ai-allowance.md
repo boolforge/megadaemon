@@ -40,3 +40,17 @@ Rust nativo (~234 KB) sin Tauri: `src/` con `main.rs`, `config.rs`, `dialogs.rs`
 - **Windows-only y muy atado a la UI del diálogo de Claude** (`helpers/claude-usage/usage.ts`): en MegaDaemon (Android) el análogo es el endpoint de Antigravity, no un scraping de diálogo.
 - **Datos de cuota scraped de interfaces no documentadas**: frágil ante cambios; de ahí la importancia de la marca de experimentalidad.
 - **59 ficheros**: pequeño y muy legible; el valor son las tres reglas, no el código.
+
+## Puertos ya en codigo (tanda 6)
+
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
+
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `rust-core/src/ventana_cuota.rs` | `VentanaCuota / porcentaje_restante / Ritmo / EstadoProveedores / Lectura / ErrorLectura` | `sin_denominador_valido_no_hay_porcentaje / el_ritmo_avisa_cerca_del_tope_y_se_pone_rojo_por_encima / un_fallo_de_un_proveedor_no_toca_los_datos_de_otro` | avensolutions/ai-allowance: src/state.rs | `9db0aa41` (etiqueta `tanda6-ola4`) |
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+

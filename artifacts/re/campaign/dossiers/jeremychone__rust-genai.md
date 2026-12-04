@@ -40,3 +40,20 @@ Rust puro (`1,7 MB), sin async runtime propio: la API es async y agnóstica. `Ca
 - **Es una librería, no un daemon**: encaja en la capa de proveedores, pero MegaDaemon tiene capas que la librería no cubre (gates, delegación, sesiones).
 - **Superficie grande**: 40 adaptadores significan 40 superficies de bugs; el "namespace" y el fallback genérico son el mitigation, pero cada proveedor nativo requiere mantener su streaming y su reasoning round-trip (`examples/c11-openai-resp-reasoning-roundtrip.rs` es el test que lo revela).
 - **Dependencia de crates.io**: si MegaDaemon adoptase la librería entera, ataría su versión de API a la de genai; lo recomendable es reimplementar el *patrón* (enum + namespace + base OpenAI) en `provider_catalog.rs`.
+
+## Puertos ya en codigo (tanda 6)
+
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
+
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `rust-core/src/kind_proveedor.rs` | `KindProveedor / MAPA / desde_clave / desde_modelo / por_prefijo` | `la_clave_y_el_texto_van_y_vienen_para_todo_el_catalogo / el_namespace_manda_sobre_el_prefijo_del_nombre / un_modelo_desconocido_cae_en_el_proveedor_local` | jeremychone/rust-genai: src/adapter/adapter_kind.rs | `9db0aa41` (etiqueta `tanda6-ola4`) |
+
+Licencia dual en el upstream (MIT OR Apache-2.0): se aplica la MIT, con su
+aviso en `docs/PORTES-TANDA6-LICENCIAS.md`.
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+

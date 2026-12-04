@@ -53,6 +53,37 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | treeleaves30760/all-code | `src/bridge/failover.rs` (`is_quota_refusal`, `retry_hint`, `FallbackPlan`) | `rust-core/src/failover_cuota.rs` (nuevo; destino `llm_gateway.rs`) | `8784311` | 4 tests (crate aislado) + mutation check | copia + atribucion (MIT) |
 | 2026-12-04 | yyjeqhc/webcodex | `apps/desktop/src-tauri/src/runner_capability_grant.rs` (`GrantRequest`, `AuthorizationSnapshot`, `observe`, `read_user_token`) | `rust-core/src/concesion_mcp.rs` (nuevo; destino `mcp_server.rs`) | `8784311` | 5 tests (crate aislado) + mutation check | copia + atribucion (Apache-2.0) |
 | 2026-12-04 | getployz/ployz | `core/crates/ployz-agent-tools/src/docs/split.rs` (`Section`, `split`, `front`, `slug`, `plain`, `resolve_links`) | `rust-core/src/secciones_doc.rs` (nuevo; destino `skills.rs`) | `8784311` | 6 tests (crate aislado) + mutation check | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | Joey-Kot/Codex-Pass | `src/proxy/audit.rs` (`Audit`, `terminal_outcome`, `observe_usage`, `accumulate_usage`) | `rust-core/src/telemetria_cierre.rs` (nuevo; destino `telemetria.rs`) | `9db0aa41` (etiqueta `tanda6-ola4`) | 4 tests (crate aislado) + mutation check | copia + atribucion (MIT) |
+| 2026-12-04 | avensolutions/ai-allowance | `src/state.rs` (`QuotaWindow`, `remaining_percent`, `Pace`, `STALE_AFTER_SECS`) | `rust-core/src/ventana_cuota.rs` (nuevo; destino `telemetria.rs`) | `9db0aa41` (etiqueta `tanda6-ola4`) | 8 tests (crate aislado) + mutation check | copia + atribucion (MIT) |
+| 2026-12-04 | jeremychone/rust-genai | `src/adapter/adapter_kind.rs` (`AdapterKind`, `adapter_kind_str_maps`, `from_model`, `from_model_namespace`) | `rust-core/src/kind_proveedor.rs` (nuevo; destino `provider_catalog.rs`) | `9db0aa41` (etiqueta `tanda6-ola4`) | 6 tests (crate aislado) + mutation check | copia + atribucion (MIT OR Apache-2.0; se aplica la MIT) |
+
+## Que se trasplanto en el puerto `9db0aa41` (tanda 6, ola 4)
+
+Los tres destinos que quedaban sin dueño en el mapa corregido: `telemetria.rs` (9 líneas de puerto en el corpus) y `provider_catalog.rs` (6 líneas).
+
+- **`rust-core/src/telemetria_cierre.rs`** (de `Joey-Kot/Codex-Pass`, MIT): el final de una petición tiene TRES veredictos (éxito, cancelado, fallo) y el fallo tiene su MOTIVO, que no es el mismo: lo canceló el upstream, lo canceló el cliente, la respuesta no era un objeto, o llegó un evento terminal que no es el de completitud. Un uso que NO viene no es un uso de cero: se distinguen ausente, nulo, inválido y con valor. Observar SUSTITUYE el uso anterior y acumular lo SUMA (un evento convertido puede producir varios trozos y el uso del upstream hay que conservarlo). Destino: `rust-core/src/telemetria.rs`.
+  *Adaptación*: sin axum, sin sqlite y sin chrono (aquí solo el veredicto, el uso y el reloj); los nombres van en español.
+- **`rust-core/src/ventana_cuota.rs`** (de `avensolutions/ai-allowance`, MIT): nunca se inventa un porcentaje sin denominador válido (un dato que no llega NO es un 0 %); el ritmo se proyecta al reinicio (semáforo) ignorando la muestra minuscule del principio de la ventana; lo viejo se marca viejo, pero un fallo de refresco de un dato RECIENTE es un fallo, no "dato viejo"; un fallo de un proveedor no borra los datos de otro y un problema de sesión o de configuración SÍ invalida los datos de ESA cuenta (son de otra cuenta). Destino: `rust-core/src/telemetria.rs`.
+  *Adaptación*: `chrono::DateTime<Utc>` -> epoch en segundos (`i64`); la app de bandeja del upstream se queda fuera; el proveedor se identifica por su clave (`&str`), no por un enum propio.
+- **`rust-core/src/kind_proveedor.rs`** (de `jeremychone/rust-genai`, MIT OR Apache-2.0; se aplica la MIT): el enum es la fuente ÚNICA del catálogo (el texto, la clave y la vuelta salen de la misma tabla, así que no pueden desincronizarse); el namespace MANDA sobre el nombre del modelo (`anthropic::gpt-4o-mini` es Anthropic); lo que no se reconoce cae en el proveedor local (el único que siempre puede responder) y los endpoints propios se numeran (`genai_1`, `genai_2`…). Destino: `rust-core/src/provider_catalog.rs`.
+  *Adaptación*: sin `derive_more` ni macro de enum (el mapa es una tabla `const` escrita a mano); `ModelName::split_as_namespace_and_name` -> un `split_once` propio.
+
+**Validación**: crate AISLADO con `flock /tmp/cargo.lock cargo test --offline --lib`: **64/64 en verde** (46 de las olas 1-3 + 18 de esta). `rustfmt --edition 2021 --check` limpio. **El crate real `rust-core` NO se ha compilado en este nodo** (2 CPU / 3 GB sin swap => OOM): lo tiene que compilar el root.
+
+### PRUEBA DE MUTACION (ola 4)
+
+| modulo | mutacion | tests que caen |
+|---|---|---|
+| `ventana_cuota` | la muestra minuscule del principio de la ventana pasa a ser alarma | 1 |
+| `ventana_cuota` | un problema de sesión no invalida la cuenta | 1 |
+| `kind_proveedor` | el namespace deja de mandar sobre el nombre del modelo | 1 |
+| `kind_proveedor` | los endpoints propios (`genai_n`) no se reconocen | 1 |
+| `telemetria_cierre` | un uso nulo se convierte en un uso de cero | 1 |
+
+**5/5 mutaciones detectadas**: cada una hace caer su test concreto. Las cinco COMPILABEN (mutación que rompe la compilación daría un falso OK de 0 caídos).
+
+**Nombres de módulo**: `telemetria_cierre`, `ventana_cuota`, `kind_proveedor`. No chocan con los anunciados por la flota.
+
 
 ## Que se trasplanto en el puerto 65539fe
 
@@ -269,6 +300,7 @@ Siete puertos de la tanda 3 que ya son codigo dentro de MegaDaemon. Criterio: el
 | 2026-12-04 | Jacksunwei/agy-companion | `crates/companion-core/src/update_policy.rs` (`Clock, SystemClock, FakeClock`) | `rust-core/src/reloj_inyectable.rs` (nuevo; destino `self_update.rs`) | `a7e3efe` | 7 tests (crate aislado) + mutacion | copia + atribucion (Apache-2.0) |
 | 2026-12-04 | codewhale-hq/Codewhale | `crates/engine/src/turn_route_plan.rs` (`plan_turn_route, PlannedTurnRoute, TurnRoutingSource`) | `rust-core/src/origen_ruta.rs` (nuevo; destino `agent_core.rs`) | `a7e3efe` | 4 tests (crate aislado) + mutacion | copia + atribucion (MIT) |
 | 2026-12-04 | youssefvdel/bionichat | `crates/bionichat-core/src/registry.rs` (`Registry, ServerSpec, parse_anthropic`) | `rust-core/src/registro_mcp.rs` (nuevo; destino `mcp_ext.rs`) | `a7e3efe` | 6 tests (crate aislado) + mutacion | reimplementacion (AGPL-3.0: el conjunto enlazado no puede quedar copyleft) |
+| 2026-12-04 | wattetheria/wattetheria | `crates/control-plane/src/routes/board_target.rs` (`resolve_board_target, BoardTarget, with_notice`) | `rust-core/src/destinatario_tablero.rs` (nuevo; destino `board.rs`) | `69a60b19` (etiqueta `tanda4-destinatario-tablero`) | 15 tests en verde (crate aislado) + 4 mutaciones | copia + atribucion (doble licencia AGPL-3.0 + Apache-2.0: se toma la opcion Apache) |
 
 ## PRUEBA DE MUTACION de los puertos de la tanda 3 (10fa21e + ed5cc41)
 

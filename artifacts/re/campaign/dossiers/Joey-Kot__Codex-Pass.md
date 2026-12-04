@@ -40,3 +40,17 @@ Rust (~866 KB) organizado por capas: `src/protocol.rs` + `src/protocol/` (`chat.
 - **Zona gris de ToS** (uso de credenciales de ChatGPT para un proxy): el producto es un "pass" de suscripción; para MegaDaemon se puede tomar el patrón de informes, no el producto.
 - **Scope grande**: 244 ficheros, la mitad del dashboard web en JavaScript. El valor está en tres o cuatro ideas de arquitectura.
 - **0 estrellas y reciente**: sin validación externa; verificar cada idea.
+
+## Puertos ya en codigo (tanda 6)
+
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
+
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `rust-core/src/telemetria_cierre.rs` | `Resultado / Motivo / EstadoUso / Uso / Cierre` | `el_veredicto_distingue_los_motivos / un_uso_que_no_viene_no_es_un_uso_de_cero / observar_sustituye_y_acumular_suma` | Joey-Kot/Codex-Pass: src/proxy/audit.rs | `9db0aa41` (etiqueta `tanda6-ola4`) |
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+
