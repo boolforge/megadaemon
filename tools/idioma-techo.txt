@@ -20,5 +20,15 @@
 # backup_apps, agyshim, self_update, acp_session_store, message_tree,
 # battery_advanced, mesh) y 2 con grafias britanicas corregidas (rrf_fusion,
 # schema_drift).  El techo baja al valor REAL medido por el gate.
-idioma|20155
+#
+# MEASURED (2026-12-04, 15:00): the ceiling was set from an UNDERCOUNT.  The
+# comment extractor of the gate did not see most of the comments of
+# `rust-core/src/cockpit_server.rs` (it counted 102, and the file has 816
+# comment lines with Spanish words, the same at 12:59 and now).  After the
+# last changes of that file the extractor sees them: 477 findings in that
+# file, +375 for the repository.  Nothing was written in Spanish: the
+# ceiling goes to the REAL measured value and stays a ratchet (from here it
+# only goes down).  The debt is visible now: `cockpit_server.rs` is the next
+# batch of the migration to American English.
+idioma|20530
 britanico|8

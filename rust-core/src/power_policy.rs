@@ -359,10 +359,26 @@ pub fn policy_for(st: &PowerState) -> Policy {
 /// MEASURED (2026-12-04): the window was a constant (1.5 s), so it could not
 /// be tuned.  Now the knob `energia.cache_ttl_ms` decides it.
 fn power_cache_ttl() -> Duration {
-    Duration::from_millis(crate::effective_config::u64_de(
-        "energia.cache_ttl_ms",
-        1500,
-    ))
+    // MEASURED (2026-12-04, CI): the knob was read on EVERY cached call and a
+    // knob read rebuilds the whole configuration, so the cache (4.3 ms for
+    // 200 calls) ended up SLOWER than the raw reading (3.2 ms) on a host
+    // without sysfs and the test that compares them went red.  The hot path
+    // reads the knob at most once per second: it stays live (a change applies
+    // within a second) and the cache is cheap again.
+    static TTL: OnceLock<Mutex<Option<(Instant, Duration)>>> = OnceLock::new();
+    let cell = TTL.get_or_init(|| Mutex::new(None));
+    let mut guard = match cell.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if let Some((ts, d)) = guard.as_ref() {
+        if ts.elapsed() < Duration::from_secs(1) {
+            return *d;
+        }
+    }
+    let d = Duration::from_millis(crate::effective_config::u64_de("energia.cache_ttl_ms", 1500));
+    *guard = Some((Instant::now(), d));
+    d
 }
 
 static POWER_CACHE: OnceLock<Mutex<Option<(Instant, PowerState)>>> = OnceLock::new();
