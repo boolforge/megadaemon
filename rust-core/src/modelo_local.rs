@@ -71,16 +71,16 @@ pub const SMOLLM2_135M: Modelo = Modelo {
 
 /// The RECOMMENDED model (the study of the project, 2026-12-04).
 ///
-/// NOT VERIFIED on this phone: the file is NOT installed yet and its speed
-/// has to be measured with `llama-bench`.
+/// MEASURED on the phone (2026-12-04): installed and serving on
+/// 127.0.0.1:8081 (`unsloth/Qwen3-0.6B-GGUF`).
 pub const QWEN3_06B: Modelo = Modelo {
     archivo: "Qwen3-0.6B-Q4_K_M.gguf",
-    bytes: 396_361_728,
+    bytes: 396_705_472,
     ram_kb: 1_310_720,
-    sha16: "",
+    sha16: "ac2d97712095a558",
     rol: Rol::Razonador,
     licencia: "Apache-2.0",
-    veredicto: "RECOMMENDED: 378 MB, the same budget as the 0.5B; with a grammar its success goes from 16,7 % to 59,2 % (NVIDIA); its speed on THIS phone is NOT VERIFIED",
+    veredicto: "MEASURED on the phone: it answers in Spanish coherently; 10,8 tokens/s of prompt and 6,4 tokens/s of generation (48 tokens in 7,35 s, 4 threads, no GPU); with a grammar its success goes from 16,7 % to 59,2 % (NVIDIA)",
 };
 
 /// The catalog of the models of the local engine.

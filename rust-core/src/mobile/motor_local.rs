@@ -94,9 +94,12 @@ pub const MODELOS_CANDIDATOS: &[&str] = &[
     "/data/adb/megadaemon/models",
 ];
 
-/// El modelo por defecto si hay uno con ese nombre (el que ya estaba en el
-/// movil: 0,5 B, cabe en la RAM del Exynos 2100).
-pub const MODELO_POR_DEFECTO: &str = "Qwen2.5-Coder-0.5B-Q4_K_M.gguf";
+/// The default model when one with this name exists.
+///
+/// MEASURED (2026-12-04, the phone): Qwen3-0.6B is the recommended one (it
+/// answers coherently where the 0.5B answered with the error of a tool) and
+/// it is installed; the 0.5B stays as the fallback of the resolver.
+pub const MODELO_POR_DEFECTO: &str = "Qwen3-0.6B-Q4_K_M.gguf";
 
 /// Que decidio el supervisor respecto al motor local.
 #[derive(Debug, Clone, PartialEq, Eq)]
