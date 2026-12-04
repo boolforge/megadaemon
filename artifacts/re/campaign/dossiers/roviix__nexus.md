@@ -39,11 +39,11 @@ Rust en workspace: `nexus-core`, `nexus-accounts`, `nexus-chatgpt`, `nexus-claud
 
 **Puerto directo:** `crates/nexus-mesh/src/lib.rs` (`apply_limits`, `resolve_peer_by_prefix`, `clean_name`) -> `rust-core/src/mesh.rs` (límites por par y resolución de homónimos en la malla).
 
-**Ya está en código:** `rust-core/src/regimen_cuenta.rs` (commit `ed5cc41`), 7 tests propios en verde (crate aislado); destino `rust-core/src/quota_guard.rs`. Regimen de cuota: una cuenta con ciclo corto y un solo cubo no se mide como una mensual con dos cubos; el regimen se deduce del plan, de los cubos y de la duracion del ciclo.
+**Puerto aplicado:** `rust-core/src/regimen_cuenta.rs` (commit `ed5cc41`), 7 tests propios en verde (crate aislado); destino `rust-core/src/quota_guard.rs`. Regimen de cuota: una cuenta con ciclo corto y un solo cubo no se mide como una mensual con dos cubos; el regimen se deduce del plan, de los cubos y de la duracion del ciclo.
 
-**Ya está en código:** `rust-core/src/dialecto_proveedor.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/llm_gateway.rs`. Dialecto de proveedor: si la peticion ya habla el dialecto del destino, se reenvia sin traducir; y los bloques `thinking` con la firma de otro proveedor se limpian (si no queda nada mas, el pensamiento pasa a texto plano).
+**Puerto aplicado:** `rust-core/src/dialecto_proveedor.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/llm_gateway.rs`. Dialecto de proveedor: si la peticion ya habla el dialecto del destino, se reenvia sin traducir; y los bloques `thinking` con la firma de otro proveedor se limpian (si no queda nada mas, el pensamiento pasa a texto plano).
 
-**Ya está en código:** `rust-core/src/dialecto_proveedor.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/llm_gateway.rs`. dialecto de proveedor: passthrough sin traducir y limpieza de bloques thinking con firma invalida
+**Puerto aplicado:** `rust-core/src/dialecto_proveedor.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/llm_gateway.rs`. dialecto de proveedor: passthrough sin traducir y limpieza de bloques thinking con firma invalida
 
 ## Riesgos
 - **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).

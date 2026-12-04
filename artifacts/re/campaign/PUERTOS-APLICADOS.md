@@ -142,3 +142,21 @@ Siete puertos de la tanda 3 que ya son codigo dentro de MegaDaemon. Criterio: el
 |---|---|---|---|---|
 | 2026-12-04 | anomalyco/opencode-rune | `apps/browser-engine/src/frame_authority.rs` (`ArmState`, `Frame`, `WebTarget`, `Access`, `check_frame`, `verify_typed_call`) | `rust-core/src/autorizacion_frame.rs` (nuevo; destino `tool_policy.rs`) | `10fa21e` | 9 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | ranjanj1/ai-bugs-by-language | `analysis/results.py` (`share`, `_agg`, `_q`, `ci`, `diff_ci`) | `crates/gates/src/incertidumbre.rs` (nuevo; destino `crates/gates/src/medir.rs`) | `10fa21e` | 7 tests (crate aislado) | copia + atribucion (MIT) |
+
+## PRUEBA DE MUTACION de los puertos de la tanda 3 (10fa21e + ed5cc41)
+
+Un test que no cae cuando el codigo se rompe es decorativo. Se ha medido: se muta el codigo de cada modulo y se ve que test cae.
+
+| modulo | mutacion | tests que caen |
+|---|---|---|
+| `dialecto_proveedor` | el passthrough deja de mirar `messages`/`input` | 1 |
+| `sesiones_aparcadas` | deja de comprobar la cuenta de la sesion | 1 |
+| `borrado_transaccional` | deja de comprobar la generacion de la reserva | 1 |
+| `regimen_cuenta` | deja de reconocer los planes `x_` | 1 |
+| `cuota_reintento` | el 429 se trata siempre como de peticion | 1 |
+| `citas_digest` | la revision esperada se acepta siempre | 2 |
+| `lectura_guardada` | cualquier fichero cuenta como largo | 1 |
+| `autorizacion_frame` | se acepta actuar sin armar | 2 |
+| `incertidumbre` | se re-muestrea la fila en vez de la tarea | 5 |
+
+**9/9 modulos: la mutacion hace caer al menos un test.** Reparto: 15 tests caidos en total.

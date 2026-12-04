@@ -38,9 +38,9 @@ Rust para el núcleo (`src/`), TUI con `ratatui` + `crossterm`, servidor web con
 
 **Puerto directo:** `src/session/storage.rs` (`replace_file_no_follow`, `resolve_symlink_chain`, `read_recovery_bytes`) -> `rust-core/src/state_dir.rs` (escritura atómica que no sigue symlinks y recupera bytes corruptos).
 
-**Ya está en código:** `rust-core/src/borrado_transaccional.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. Borrado transaccional: la fila se reserva con una generacion y al confirmar vuelve a comprobarse; si se restauro o cambio, no se borra y se suelta la reserva.
+**Puerto aplicado:** `rust-core/src/borrado_transaccional.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. Borrado transaccional: la fila se reserva con una generacion y al confirmar vuelve a comprobarse; si se restauro o cambio, no se borra y se suelta la reserva.
 
-**Ya está en código:** `rust-core/src/borrado_transaccional.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. borrado transaccional con puerta de finalizacion y reserva por generacion
+**Puerto aplicado:** `rust-core/src/borrado_transaccional.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. borrado transaccional con puerta de finalizacion y reserva por generacion
 
 ## Riesgos
 - **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). La dependencia de tmux es sustituible por `rust-core/src/persistent_shell.rs`.

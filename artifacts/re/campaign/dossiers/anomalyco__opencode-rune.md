@@ -40,7 +40,7 @@ Rust en un workspace grande: `apps/desktop` (la app), `apps/desktop-library` y `
 
 **Puerto directo:** `apps/browser-engine/src/frame_authority.rs` (`Access`, `ArmState`, `Frame`, `WebTarget`) -> `rust-core/src/tool_policy.rs` (autoridad por frame y por origen).
 
-**Ya está en código:** `rust-core/src/autorizacion_frame.rs` (commit `10fa21e`), 9 tests propios en verde (crate aislado); destino `rust-core/src/tool_policy.rs`. Autorizacion por frame: sin armar no se ejecuta nada (fallo cerrado), un frame pertenece a su sesion y una sesion no verificada por el motor no se acepta.
+**Puerto aplicado:** `rust-core/src/autorizacion_frame.rs` (commit `10fa21e`), 9 tests propios en verde (crate aislado); destino `rust-core/src/tool_policy.rs`. Autorizacion por frame: sin armar no se ejecuta nada (fallo cerrado), un frame pertenece a su sesion y una sesion no verificada por el motor no se acepta.
 
 ## Riesgos
 - **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). El motor GPU propio no se porta, sólo la estructura de crates y la política del navegador.
