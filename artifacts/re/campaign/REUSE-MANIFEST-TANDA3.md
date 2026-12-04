@@ -80,3 +80,18 @@ Veredicto de puerto por repositorio. **directo** = el fichero upstream se copia 
 - `planetaryescape/chatgpt-cli`: el documento del jefe lo lista como Apache-2.0, pero el repo **no tiene LICENSE en la raiz**: la API de GitHub devuelve 404 en `/repos/planetaryescape/chatgpt-cli/license` y el unico fichero de licencia del arbol es `third_party/impit/LICENSE.md` (Apache-2.0), que pertenece a una dependencia vendorizada de terceros. Aplicada la regla del propio jefe (licencia de la RAIZ): **no hay permiso de copiar** y el puerto es reimplementar.
 - `MockingbirdQuay/chatgpt-6-pro-client`: el `license.md` es un banner de marketing que afirma "Distributed under the MIT License" y enlaza a un `LICENSE` **que no existe en el arbol**; no hay cesion de derechos verificable. Veredicto: reimplementar (ademas el repo no aporta codigo portable: son DLL y cargas cifradas).
 
+## Puertos de la tanda 3 que YA SON CODIGO
+
+| upstream | fichero (simbolo) | modulo nuevo | destino | commit | tests |
+|---|---|---|---|---|---|
+| roviix/nexus | `crates/nexus-gateway/src/provider/wire.rs` (`dialect_of`, `is_passthrough`, `sanitize_anthropic_thinking_blocks`) | `rust-core/src/dialecto_proveedor.rs` | `llm_gateway.rs` | `ed5cc41` | 8 |
+| roviix/nexus | `crates/nexus-accounts/src/usage.rs` (`AccountUsage`, `PlanRegime`, `plan_regime`, `includes_third_party_models`) | `rust-core/src/regimen_cuenta.rs` | `quota_guard.rs` | `ed5cc41` | 7 |
+| vstaln/gray-codex-sub | `src/session.rs` (`Claim`, `take`, `give_back`, `ParkedCall`) | `rust-core/src/sesiones_aparcadas.rs` | `subagentes.rs` | `ed5cc41` | 6 |
+| agent-of-empires/agent-of-empires | `src/session/deletion.rs` (`PurgeTransaction`, `CommittedPurge`, `CompletionGate`, `reserve`) | `rust-core/src/borrado_transaccional.rs` | `subagentes.rs` | `ed5cc41` | 6 |
+| dhkts1/tcr | `src/proxy/mod.rs` (`is_request_scoped_429`, `max_attempts_for`, `jittered_quota_hold`, `classify_transient_429`) | `rust-core/src/cuota_reintento.rs` | `delegate.rs` | `ed5cc41` | 6 |
+| nosliwhtes/ozark-wayfinder-mcp | `src/tools.rs` (`open_passage`, `digest_of`, `references`) | `rust-core/src/citas_digest.rs` | `agent_mejora.rs` | `ed5cc41` | 8 |
+| Rubilax84/codeglance | `src/hook/read_guard.rs` (`ReadGuard`, `refusal`, `refusal_output`, `whole_reads`) | `rust-core/src/lectura_guardada.rs` | `hooks_bridge.rs` | `ed5cc41` | 11 |
+| anomalyco/opencode-rune | `apps/browser-engine/src/frame_authority.rs` (`ArmState`, `Frame`, `WebTarget`, `Access`, `check_frame`, `verify_typed_call`) | `rust-core/src/autorizacion_frame.rs` | `tool_policy.rs` | `10fa21e` | 9 |
+| ranjanj1/ai-bugs-by-language | `analysis/results.py` (`share`, `_agg`, `_q`, `ci`, `diff_ci`) | `crates/gates/src/incertidumbre.rs` | `crates/gates/src/medir.rs` | `10fa21e` | 7 |
+
+**9 puertos = codigo, 67 tests en verde** en crate aislado (`/workspace/t3_scratch/aisla`), `rustfmt` y `clippy` limpios. El crate real `rust-core` **no** se ha compilado en el nodo (2 CPU / 3 GB sin swap): lo tiene que compilar el root.
