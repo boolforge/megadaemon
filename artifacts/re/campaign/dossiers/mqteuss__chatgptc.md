@@ -1,7 +1,7 @@
 # mqteuss/chatgptc
 
 - URL: https://github.com/mqteuss/chatgptc
-- License: unknown | Language: Rust | Stars: 0 | Last push: 2026-12-03
+- License: unknown (sin LICENSE en el arbol) | Language: Rust | Stars: 0 | Last push: 2026-12-03
 - Size: 116 files
 
 Agente MCP local de escritorio: servidor MCP + terminal embebida (PTY) + herramientas de ficheros, git, navegador y parche, con panel de auditoria y aprobaciones. La descripcion del autor es literalmente "agente mcp local".
@@ -33,7 +33,7 @@ El frontend es un **consumidor de un snapshot completo**: en src/App.tsx el esta
 
 3. **Aislamiento de procesos mediante Job Objects en Windows.** La idea: en vez de matar el arbol de procesos a mano, el proceso hijo se mete en un job_object que el sistema mata cuando el padre muere. Por que es buena: evita procesos zombis de PTY y de herramientas, que es un fallo clasico en agentes que lanzan shells. Donde esta: src-tauri/src/job_object.rs y src-tauri/src/pty_manager.rs.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 Las tres ideas encajan con el eje movil y Web UI de MegaDaemon:
 
@@ -41,9 +41,14 @@ Las tres ideas encajan con el eje movil y Web UI de MegaDaemon:
 - El **diff incremental de snapshot** es la solucion al problema de la Web UI de MegaDaemon (rust-core/src/webui.rs): si el servidor emite un snapshot y el cliente compara por coleccion, se evitan repintados completos en las tablas de rust-core/src/board.rs. Es la misma tecnica que usa src/App.tsx.
 - El **Job Object** es la version Windows de algo que MegaDaemon ya necesita en Android: rust-core/src/movil/supervisor.rs gestiona el ciclo de vida de procesos del movil, y rust-core/src/procs.rs es el sitio donde un supervisor por grupo de procesos encajaria.
 
+- **Puerto directo:** `src-tauri/src/browser_tool.rs` (`PreviewStore`) -> `rust-core/src/recordings.rs`. Sin permiso de copia en el upstream: reimplementar la idea (200-400 lineas escritas a mano), no copiar el fichero.
+- **Puerto directo:** `src/App.tsx` (`INITIAL_SNAPSHOT`) -> `rust-core/src/snapshot.rs`. Sin permiso de copia en el upstream: reimplementar la idea (200-400 lineas escritas a mano), no copiar el fichero.
+- **Puerto directo:** `src-tauri/src/job_object.rs` (`assign_pid`) -> `rust-core/src/procs.rs`. Sin permiso de copia en el upstream: reimplementar la idea (200-400 lineas escritas a mano), no copiar el fichero.
+
 ## Riesgos
 
-- **Sin licencia declarada**: es lo mas delicado. Sin LICENSE, el uso justo es la unica palanca juridica y no hay permiso explicito para reutilizar. En la practica: **no copiar codigo de aqui**, solo ideas, y citarlas como referencia no licenciada.
+
+- **Sin fichero LICENSE en el arbol**: no hay cesion de derechos y por tanto no hay permiso de copiar; el puerto practico es reimplementar la idea (200-400 lineas por idea) a partir de la ruta y el simbolo citados.
 - **0 estrellas y push reciente**: proyecto muy temprano, sin usuarios que lo validen. Las mejores ideas son suposiciones no verificadas en produccion.
 - **Riesgo de seguridad**: el repo combina PTY, ejecucion de comandos, git y navegador en una app de escritorio. El PreviewStore mitiga una parte, pero el conjunto es una superficie de ataque grande; copiar el patron sin las salvaguardas (comparacion constante, TTL, poda) multiplicaria el riesgo.
 - **Tauri mas rmcp mas portable-pty**: SDKs externos con licencias propias (tauri MIT/Apache, rmcp MIT, portable-pty MIT) compatibles, pero anaden peso al binario unico de MegaDaemon, que es su mayor ventaja.

@@ -39,15 +39,20 @@ La documentacion de arquitectura es inusualmente buena: trabajos en segundo plan
 
 3. **Errores con codigos estables y capsulas de fallo con repeticion.** La idea: la API expone codigos de error estables en un formato problem+json, y el sistema de depuracion trabaja con identificadores de traza, capsulas de fallo (que capturan el contexto minimo para reproducir) y un mecanismo de repeticion. Por que es buena: convierte el fallo en algo que otro agente puede investigar y repetir, en lugar de un log que hay que leer a mano. Es el complemento natural de un motor de auto-mejora. Donde esta: docs/errors.md, docs/debugging.md y la parte correspondiente del backend.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **prueba de la comprobacion como tipo** es la idea mas potente del lote para `rust-core/src/gates.rs`: en vez de que cada modulo llame a una funcion de gate y confi en que lo hizo, el resultado del gate seria un tipo que solo el gate puede construir, y las operaciones sensibles solo aceptarian ese tipo. `rust-core/src/tool_policy.rs` y `rust-core/src/capability.rs` son los sitios donde ese tipo se usaria.
 - La **separacion rol/credencial** aplica a `rust-core/src/secretos.rs` y a `protocol_acp/permisos.rs`: el permiso del agente (rol) y el ambito del token que lo invoca (credencial) son preguntas distintas, y ambas deben resolverse antes de ejecutar.
 - El **formato de error estable y la capsula de fallo con repeticion** encaja con `rust-core/src/agent_digest.rs` y con `autorreparacion.rs`: un fallo de una herramienta deberia producir una capsula reproducible que el motor de auto-mejora pueda volver a ejecutar, que es justo lo que falta para que la auto-mejora sea fiable.
 
+- **Puerto directo:** `backend/src/gate.rs` (`classify`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `backend/src/authz.rs` (`require_scope`) -> `rust-core/src/protocol_acp/permisos.rs`.
+- **Puerto directo:** `backend/src/capsules.rs` (`redact`) -> `rust-core/src/redact_forma.rs`.
+
 ## Riesgos
 
-- **MIT**: permisiva. Documentar y reescribir.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Repositorio archivado**: el autor lo cerro. El codigo y la documentacion siguen siendo de referencia (la calidad de docs/ es excepcional), pero no habra mantenimiento ni correcciones de seguridad.
 - **Dependencia fuerte de SurrealDB**: el backend usa funciones SurrealQL propias y un modelo de datos especificamente de SurrealDB. MegaDaemon, con SQLite (`rust-core/src/sqlite_mitm.rs`) y ficheros planos (`state_dir.rs`), no puede adoptar la base; las ideas de autorizacion, si.
 - **Multitenancy y multi-org**: el modelo de una base por organizacion con aprovisionamiento y prueba de aislamiento es un diseno de servidor multiusuario. MegaDaemon es un daemon monousuario de movil y adoptar esa complejidad seria un error de alcance. La idea atrasable es la de la prueba de aislamiento como test, no la del multi-tenant.

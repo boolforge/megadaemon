@@ -35,15 +35,20 @@ La de **transporte** (source/src/acp/) es el detalle mas interesante: acp/router
 
 3. **Code mode: un script JavaScript en sandbox con presupuesto explicito de tiempo y concurrencia.** La idea: en lugar de N llamadas de herramientas, el modelo emite un script JS que se ejecuta en un interprete embebido (QuickJS) y devuelve un valor; el script tiene limite de tiempo (10 min), limite para tareas en segundo plano (2 h), tope de llamadas Bash simultaneas (8) y, si falla, un informe recortado (30 llamadas, 100 caracteres por sujeto). Por que es buena: reduce el numero de turnos de LLM (cada turno es caro y lento) y aisla el codigo del modelo. Donde esta: source/src/agent/code.rs (HARNESS, TIME_LIMIT, BACKGROUND_LIMIT, BASH_AT_ONCE, LISTED_CALLS, SUBJECT_CHARS) y el arnes en source/src/agent/code-harness.js.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La idea 2 es la de mayor impacto inmediato y encaja en rust-core/src/agent_loop.rs mas rust-core/src/tool_policy.rs: cada edicion propuesta por el agente deberia llevar un ancla de version del fichero (hash, o mtime mas tamano mas rango) leida al inicio de la operacion, y el gate de rust-core/src/gates.rs deberia rechazarla si el ancla no cuadra. Es la forma barata de que el motor de auto-mejora (agent_mejora.rs) no corrompa ficheros mientras el usuario edita.
 - La idea 1 es la que mas se parece al protocol_acp/ de MegaDaemon: rust-core/src/protocol_acp/sesion.rs y transport.rs podrian adoptar el patron de una sesion por proceso con tabla de enrutado explicita, en vez de multiplexar todo por daemon_socket.rs. El patron de la variable de entorno por sesion es trivialmente portable.
 - La idea 3 es de mayor alcance: rust-core/src/script_sandbox.rs y sandbox_linux.rs ya existen en MegaDaemon; el matiz que aporta es el presupuesto (tiempo, concurrencia, recorte del informe de error) como politica de primera clase.
 
+- **Puerto directo:** `source/src/acp/router.rs` (`Routes`) -> `rust-core/src/protocol_acp/transport.rs`.
+- **Puerto directo:** `source/src/agent/rewind.rs` (`RewindPoint`) -> `rust-core/src/git_ops.rs`.
+- **Puerto directo:** `source/src/agent/code.rs` (`TIME_LIMIT`) -> `rust-core/src/script_sandbox.rs`.
+
 ## Riesgos
 
-- **GPL-3.0**: la licencia mas restrictiva del lote. **Nada de este repo se puede copiar a MegaDaemon**, ni siquiera fragmentos, sin infectar la obra derivada. Solo ideas, descritas con palabras propias.
+
+- **Licencia GPL-3.0**: el fichero se copia, pero el conjunto enlazado queda copyleft: hay que decirlo en la licencia del daemon.
 - **Riesgo de cuentas multiples**: la rotacion de cuentas y el uso de la suscripcion fuera de su cliente oficial (el propio README dice que Google ha baneado cuentas que usan el login de Antigravity fuera de Antigravity) es zona gris de los terminos de servicio. MegaDaemon ya tiene rust-core/src/antigravity_gateway.rs y api_registry.rs; copiar la rotacion de cuentas multiplicaria el riesgo de bloqueo de cuentas del usuario.
 - **QuickJS embebido**: introduce un interprete completo dentro del binario y una nueva superficie de ataque (un script del modelo ejecutando Bash). El presupuesto de tiempo y el limite de concurrencia son la mitigacion; sin ellos, un bucle infinito en el sandbox es un DoS.
 - **Tamano del harness**: 141 ficheros en source/src/ para una sola aplicacion; el modelo de todo en un crate escala mal. MegaDaemon ya esta modularizado y debe tomar la idea, no la estructura.

@@ -1,7 +1,7 @@
 # whshang/herdr-mcp
 
 - URL: https://github.com/whshang/herdr-mcp
-- License: unknown | Language: Rust | Stars: 11 | Last push: 2026-12-03
+- License: MIT (declarada en el README) | Language: Rust | Stars: 11 | Last push: 2026-12-03
 - Size: 668 files
 
 Convierte cualquier IA web (ChatGPT, Claude, Grok) en un cliente de MCP que opera sobre **tu** ordenador: lee y escribe ficheros, usa git, corre comandos y tests, y ademas agenda agentes de codificacion locales y los coordina entre varios ordenadores mediante un relay en el borde de Cloudflare y una extension de navegador.
@@ -34,15 +34,20 @@ extension/artifact-capture-gate.js es la puerta de entrada del contenido captura
 
 3. **Aprobacion local del Connector, no en el navegador.** La idea: el Connector MCP de ChatGPT se autoriza con OAuth, pero la parte que concede acceso al disco se aprueba con un codigo de 6 digitos que se teclea en la terminal local, y el proxy queda configurado con un origen propio. Por que es buena: separa la identidad del navegador de la confianza del host, de modo que un token robado en la web no basta para tocar el ordenador. Donde esta: el flujo documentado en docs/i18n (instalacion y configuracion del Connector) y el comando de bootstrap del worker.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **puerta de captura** es el patron que falta en el `adb_tool.rs` y en el tool de ficheros de `rust-core/src/`: antes de que un dato del movil o del disco salga hacia un proveedor remoto, un gate con lista blanca de campos, mimes y tamanos,maximo, y hash. `rust-core/src/gates.rs` y `rust-core/src/tool_policy.rs` son el sitio natural; `rust-core/src/secretos.rs` y `crypto_scan.rs` son los aliados naturales (redaccion y deteccion de fugas).
 - La **decision de despertar como funcion pura con numero de secuencia** encaja con el nucleo de eventos de MegaDaemon: `rust-core/src/channel.rs`, `service_bus.rs` y `cola_mensajes.rs` podrian llevar ese patron, de forma que la Web UI (`webui.rs`) y el movil (`movil/canal.rs`) reanuden conexiones sin duplicar eventos tras una reconexion.
 - La **aprobacion local con codigo** es relevante para `rust-core/src/protocol_acp/permisos.rs`: el handshake de permisos de ACP podria exigir una confirmacion en el dispositivo (movil) y no solo en la sesion de escritorio.
 
+- **Puerto directo:** `extension/artifact-capture-gate.js` (`ALLOWED_FIELDS`) -> `rust-core/src/tool_policy.rs`.
+- **Puerto directo:** `extension/binding-core.js` (`wake`) -> `rust-core/src/agent_loop.rs`.
+- **Puerto directo:** `extension/binding-core.js` (`SETTLED_STATUSES`) -> `rust-core/src/gates.rs`.
+
 ## Riesgos
 
-- **Sin licencia declarada**: el repositorio no expone SPDX en la API y no se localizo LICENSE legible. **Tratar como no reutilizable en codigo**: solo ideas, citadas como referencia no licenciada.
+
+- **Licencia MIT declarada en el README**: permiso de copia claro, aunque el arbol no tiene fichero LICENSE propio (el unico LICENSE es el de una skill vendorizada), asi que el aviso de licencias del daemon cita la declaracion del README.
 - **Riesgo de seguridad estructural**: el producto da a un modelo remoto acceso a ficheros, git y comandos del host. Mitigaciones visibles (lista blanca de artefactos, codigo de 6 digitos, ed25519, sigstore) pero un fallo en la puerta de captura es un fallo total. Cualquier adaptacion en MegaDaemon (`sandbox_linux.rs`, `script_sandbox.rs`, `tool_policy.rs`) debe heredar esas mitigaciones, no solo la idea.
 - **Dependencia de un borde de terceros**: Cloudflare Workers con plan gratuito es el punto unico de fallo y de confianza. En un daemon movil, depender de un relay externo para alcanzar el host es una decision de arquitectura que MegaDaemon deberia evitar (`mesh.rs` existe justo para eso).
 - **Complejidad de la extension MV3**: los service workers de MV3 mueren y el estado se pierde; el propio codigo lo reconoce con sus timeouts (creacion de contenido, despacho, handshake de scope) y con su via de recuperacion. Es una fuente de bugs silenciosos.

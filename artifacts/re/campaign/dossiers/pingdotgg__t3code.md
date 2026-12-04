@@ -35,7 +35,7 @@ El **escritorio** (apps/desktop/src/) es una capa fina: boot.ts, preload.ts, com
 
 3. **Aislamiento por worktree de git integrado en el modelo de hilo.** La idea: cada hilo de conversacion es un worktree; el diff se revisa y el commit, push y pull request salen del propio producto. Por que es buena: separa por diseno el trabajo paralelo de agentes, y hace del cambio del agente un objeto revisable con historial. Donde esta: apps/server/src/checkpointing/, apps/server/src/orchestration-v2/ y la parte de git por hilo del servidor.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 La idea 1 es la de mayor rendimiento y encaja con rust-core/src/gates.rs: si las fronteras de arquitectura de rust-core/src/ estan escritas como documento, un gate puede leerlas y aplicarlas por ruta de fichero, como el par .coderabbit.config.ts mas docs/internals/. En concreto rust-core/src/gates.rs podria anadir reglas del tipo tocar antigravity_*.rs exige tocar docs/internals/, y rust-core/src/cfg_lifter.rs seria el sitio natural donde generar esas tablas de rutas.
 
@@ -43,9 +43,14 @@ La idea 2 sugiere ampliar rust-core/src/hooks_bridge.rs con reglas de lint propi
 
 La idea 3 apunta a rust-core/src/git_ops.rs y a rust-core/src/board.rs: MegaDaemon ya tiene tablero de tareas; darle a cada tarea un worktree aislado con su propio diff y su propio commit es un salto natural hacia agent_loop.rs.
 
+- **Puerto directo:** `.coderabbit.config.ts` (`DOC_RULES`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `oxlint-plugin-t3code/rules/no-untranslated-copy.ts` (`isCopy`) -> `rust-core/src/i18n.rs`.
+- **Puerto directo:** `apps/server/src/orchestration-v2/http.ts` (`OrchestrationProjectShell`) -> `rust-core/src/board.rs`.
+
 ## Riesgos
 
-- **MIT**: permisiva y sin copyleft. Permite estudiar, reimplementar e incluso portar fragmentos con atribucion, pero la regla del proyecto sigue mandando: documentar la idea y reescribir la implementacion.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Trademark separado del codigo**: la licencia MIT cubre el codigo pero no la marca T3 Code; cualquier fork debe renombrar. No aplica a MegaDaemon, pero avisa de que MIT mas marca es un patron habitual.
 - **Monstruosidad del arbol**: 34k ficheros, de los cuales 24.5k son .repos/ (third-party vendorizado, con su propia carpeta third-party-licenses/). Copiar ese patron es riesgo legal y de mantenimiento, y ademas las licencias de los vendidos son heterogeneas.
 - **Riesgo tecnico**: Effect es un framework con curva de aprendizaje alta y un perfil de concurrencia particular; MegaDaemon esta en Rust con async y no debe adoptar Effect, solo las ideas de frontera y de lint.

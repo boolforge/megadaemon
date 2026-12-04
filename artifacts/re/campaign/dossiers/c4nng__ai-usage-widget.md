@@ -36,15 +36,20 @@ Dos colocaciones: la gota, que cuelga del borde superior de la pantalla y muestr
 
 3. **El nucleo de dominio separado del shell, con una UI que no usa framework.** La idea: usage-core no sabe nada de Tauri ni de la interfaz, y el frontend es TypeScript plano sin framework, con los glifos del widget dibujados a mano como arrays de caracteres. Por que es buena: el binario es pequeno, la UI no puede quedar bloqueada por el refresco de red, y la logica de proveedores se puede testear. Es la misma disciplina que la de MegaDaemon con los modulos de `rust-core/src/` (que no dependen de `webui.rs`) frente al frontend React de `webui.rs`. Donde esta: el crate src-tauri/usage-core/ y el layout de src/.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **cifra unica mas urgente** es un patron de UI que encaja en la Web UI y en el widget del movil de MegaDaemon: en vez de mostrar todas las cuotas (que `rust-core/src/quota_guard.rs` ya sabe medir), mostrar la que antes se agota, con el detalle a un toque. Eso reduce el ruido de las notificaciones de `rust-core/src/alerts.rs`.
 - El **retroceso ante exceso de peticiones y la parada ante login caducado** es directamente aplicable al cliente de telemetria y a las sondas de salud de MegaDaemon (`telemetria.rs`, `doctor.rs`): un daemon que vigila no debe gastar la cuota que vigila.
 - La **separacion del core de dominio respecto de la UI** ya existe en MegaDaemon (los modulos de `rust-core/src/` no dependen de `webui.rs`); lo que aporta este repo es el criterio explicito de mantenerlo y el contrapunto de un cliente ligero sin framework para el widget.
 
+- **Puerto directo:** `src-tauri/usage-core/src/claude.rs` (`window_percent`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `src-tauri/usage-core/src/cost.rs` (`month_meter`) -> `rust-core/src/gasto_datos.rs`.
+- **Puerto directo:** `src-tauri/usage-core/src/codex.rs` (`windows`) -> `rust-core/src/provider_catalog.rs`.
+
 ## Riesgos
 
-- **MIT**: permisiva. Documentar y reescribir.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Solo Windows, y con sobra de plataforma**: el widget usa el Gestor de credenciales de Windows y WebView2. En el movil de MegaDaemon no hay equivalente, asi que las ideas de comportamiento de red son lo transferible, no el producto.
 - **Lee credenciales de otros programas**: el widget lee el login de Claude Code y de Codex CLI del disco. Es una decision de producto razonable (el usuario ya esta autenticado) pero es un acceso a secretos de terceros: en MegaDaemon, `rust-core/src/secretos.rs` y `crypto_scan.rs` imponen reglas sobre esto, y leer credenciales ajenas tiene que quedar registrado y justificado.
 - **Riesgo de desactualizacion de los limites**: las cuotas de las suscripciones cambian sin aviso y las APIs no exponen siempre el mismo dato. Un widget que miente es peor que no tener widget; el patron de mostrar la mas urgente exige que cada proveedor declare su fuente y su fecha.

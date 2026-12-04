@@ -36,15 +36,20 @@ src/chat.rs implementa el canal de vuelta: el servidor MCP de la conversacion ab
 
 3. **Presupuesto explicito de celdas con degradacion, no fallo.** La idea: el renderizador tiene un tope de celdas y, cuando el diagrama no cabe, degrada la granularidad en la misma proporcion en vez de fallar o de agotar memoria; el comentario del codigo documenta el caso medido (mas de 30 s y 1,5 GB). Por que es buena: es un patron general para cualquier renderer de contenido grande en un dispositivo con recursos limitados, y el numero esta justificado con una medicion, no con una intuicion. Donde esta: src/canvas.rs (el limite de celdas y el calculo de degradacion).
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **bifurcacion de sesion** es la idea de mayor valor para `rust-core/src/acp_sesion_store.rs` y `rust-core/src/agent_loop.rs`: cuando el motor de auto-mejora (`agent_mejora.rs`) quiera explorar una hipotesis, debe poder crear una sesionHija a partir de la actual, dejarla hacer su trabajo (con permisos reducidos) y descartarla, sin que la sesion padre se contamine. Eso da un patron seguro para el `meta_agent.rs`.
 - La **evidencia anclada a una revision** encaja con `rust-core/src/re_engine.rs`, `re_decompilers.rs` y `rust-core/src/recordings.rs`: cada afirmacion de un informe de analisis dinamico deberia apuntar al artefacto exacto (hash y version) que la respalda, no al estado actual del dispositivo. Es la diferencia entre un informe auditable y una anotacion.
 - El **presupuesto de celdas con degradacion** es el patron que falta en los renderizadores de `rust-core/src/webui.rs` y en los visores de grafo de `rust-core/src/mesh.rs`: con un tope de elementos y degradacion proporcional, en vez de intentar dibujar un grafo de diez mil nodos en un movil.
 
+- **Puerto directo:** `src/ask.rs` (`ask`) -> `rust-core/src/delegate.rs`.
+- **Puerto directo:** `src/graph.rs` (`reach`) -> `rust-core/src/agent_digest.rs`.
+- **Puerto directo:** `src/canvas.rs` (`CELLS`) -> `rust-core/src/board.rs`.
+
 ## Riesgos
 
-- **Apache-2.0**: permisiva. Aun asi: documentar la idea y reescribir.
+
+- **Licencia Apache-2.0**: permiso de copia claro; puerto directo, con la cabecera NOTICE y la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Muy atado a archify**: el formato de diagrama, el visor HTML y el concepto de evidencia dependen de una herramienta externa. La idea de la navegacion y de la evidencia es general; el resto no.
 - **Dependencias de Claude Code y Codex**: el fork de sesion, el buzon por socket y la herramienta MCP usan interfaces internas de esos productos. Si esos productos cambian, diagwalk se rompe. Para MegaDaemon, que ya habla ACP con estos agentes (`rust-core/src/protocol_acp/`), el patron de "preguntar al agente que produjo el artefacto" es portable; el mecanismo concreto, no.
 - **TUI de terminal**: la interfaz (ratatui, celdas de caracter) no aplica a la Web UI de MegaDaemon ni a su app movil. Solo las ideas de presupuesto, evidencia y bifurcacion sobreviven.

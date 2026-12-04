@@ -31,19 +31,24 @@ El flujo de transfer es la pieza mas interesante: pull entiende cualquier origen
 
 1. **El modelo como artefacto OCI, con transferencia directa origen-destino.** La idea: un modelo es un artifact OCI estandar (un Image Layout que todos pueden leer), y la transferencia entre cualquier origen y cualquier registro OCI se hace sin copia intermedia en el store local, con firma opcional. Por que es buena: es la forma de mover modelos a entornos air-gapped o con requisitos de cumplimiento sin herramientas extra, y elimina la dependencia de un catalogo curado o de una cuenta con el proyecto. Donde esta: src/cmd/ (los comandos de transfer y pull) y la documentacion del README.
 
-2. **El binario de Go integrado resolviendo una limitacion real del toolchain, documentada con su coste.** La idea: cuando Cargo no puede pasar opciones al linker (porque un paquete descargado no lee configuracion y un build script no puede fijar el linker), la unica palanca que queda es manipular el archivo intermedio: se eliminan las secciones de unwind SEH del go.o para que link.exe lo acepte. El propio codigo documenta el coste: Windows ya no puede desenrollar por frames de Go, perdiendo fidelidad de pila Go en depuradores y volcados de crash, y nada de lo que hace llmman lo necesita. Por que es buena: es un caso de ingenieria honesta: la solucion mas pequeña posible, con el coste medido y anotado. Donde esta: build.rs (la funcion que limpia el archivo y el comentario con el porque) y go-shim/.
+2. **El binario de Go integrado resolviendo una limitacion real del toolchain, documentada con su coste.** La idea: cuando Cargo no puede pasar opciones al linker (porque un paquete descargado no lee configuracion y un build script no puede fijar el linker), la unica palanca que queda es manipular el archivo intermedio: se eliminan las secciones de unwind SEH del go.o para que link.exe lo acepte. El propio codigo documenta el coste: Windows ya no puede desenrollar por frames de Go, perdiendo fidelidad de pila Go en depuradores y volcados de crash, y nada de lo que hace llmman lo necesita. Por que es buena: es un caso de ingenieria honesta: la solucion mas pequena posible, con el coste medido y anotado. Donde esta: build.rs (la funcion que limpia el archivo y el comentario con el porque) y go-shim/.
 
 3. **Activos descargados fijados por sha256, y el build falla si no cuadran.** La idea: los iconos de la bandeja no viven en git; un build script los descarga de una release concreta, cada uno con su sha256 esperado, y **falla la build** si la descarga o el hash no coinciden (el comentario lo dice: un icono en blanco o equivocado es peor que no tener build). Por que es buena: convierte la verificacion de integridad en parte del proceso de compilacion y no en un paso opcional. Es exactamente el patron que MegaDaemon necesita en `rust-core/src/self_update.rs` y `repo_updates.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **verificacion por hash que rompe el build** es directamente asimilable: `rust-core/src/self_update.rs`, `repo_updates.rs` y `rust-core/src/upgrades` deberian seguir el mismo patron (hash esperado en el codigo, descarga verificada, fallo ruidoso). El repo ya lo hace parcialmente (`repo_updates.rs` normaliza con sha256), pero la idea de **fallar el build** y no solo el runtime es mas fuerte.
 - El **modelo como artefacto versionado y portable** encaja con `rust-core/src/model_catalog.rs`: si los perfiles de agente (prompt de sistema, herramientas, permisos) se empaquetan como un artefacto con manifiesto y hash, el motor de auto-mejora (`agent_mejora.rs`) podria versionarlos y distribuirlos igual que un modelo, con la misma trazabilidad.
 - El **coste documentado de una solucion minima** es una leccion de forma para todo el proyecto: cuando el camino barato tiene un coste real (perdida de unwind en Go), el codigo debe decirlo. Es el estilo queMegaDaemon ya aplica en `rust-core/src/` con los gates de seguridad.
 
+- **Puerto directo:** `src/cmd/transfer.rs` (`TransferArgs`) -> `rust-core/src/http_transfer.rs`.
+- **Puerto directo:** `src/cmd/mod.rs` (`launch`) -> `rust-core/src/agent_adapters.rs`.
+- **Puerto directo:** `desktop/build.rs` (`fetch`) -> `rust-core/src/self_update.rs`.
+
 ## Riesgos
 
-- **Apache-2.0**: permisiva con clausula de patent; el unico del lote que ademas tiene 610 estrellas y actividad real, asi que el valor es alto y el riesgo de copiar tambien.
+
+- **Licencia Apache-2.0**: permiso de copia claro; puerto directo, con la cabecera NOTICE y la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Fuerte atado a llama.cpp, GGUF, CUDA y a la ecosystem de OCI**: la idea del modelo como artefacto es transportable; la implementacion (tokenizers, vllm-plugin, CSI) no lo es a un daemon movil.
 - **Descargas de binarios ejecutables**: el producto descarga una release de llama.cpp para la GPU del usuario y la ejecuta. Eso es un canal de ejecucion remota que hay que tratar como tal (hash, firma, allowlist de versiones). MegaDaemon ya tiene `rust-core/src/cert_vault.rs`, `signing_vault.rs` y `selfsigned_cert.rs`; la leccion es que ese camino debe ser auditable de principio a fin.
 - **Registro OCI como dependencia de distribucion**: si el modelo vive en un registro externo, la disponibilidad del daemon depende de un tercero. En un daemon movil con almacenamiento limitado, la copia local (que llmman evita) puede ser obligatoria: la idea debe adaptarse, no copiarse.

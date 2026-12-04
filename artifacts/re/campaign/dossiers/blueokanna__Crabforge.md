@@ -1,7 +1,7 @@
 # blueokanna/Crabforge
 
 - URL: https://github.com/blueokanna/Crabforge
-- License: NOASSERTION | Language: Rust | Stars: 2 | Last push: 2026-12-03
+- License: PolyForm-1.0.0 | Language: Rust | Stars: 2 | Last push: 2026-12-03
 - Size: 1183 files
 
 Gateway local de modelos de IA con consola de escritorio Flutter y CLI en Rust. Une cuentas de API y de suscripcion, publica un ID de modelo estable sobre grupos de rutas con failover, rotacion o ponderacion, y deja inspeccionar cada intento contra el upstream.
@@ -35,15 +35,20 @@ El **puente** (crates/bridge/src/) expone el nucleo a Flutter (api.rs, android.r
 
 3. **Recordar el origen de cada protocolo generado, para distinguir override personal de eleccion del gateway.** La idea: cuando el CLI escribe la configuracion de un agente de terceros (Crush, Kimi, Nanobot, Pi, Vibe, Goose), guarda por modelo que protocolo genero; asi un refresco del catalogo puede separar el usuario fijo su API personal de esto lo puso el gateway antes. Por que es buena: es el detalle que evita el bug clasico de que el usuario sobrescriba su configuracion y el gateway se la pise. Donde esta: crates/cli/src/agent/pi.rs (pi_profile y el test personal_api_keeps_its_url_and_compat_until_removed) y crates/cli/src/agent/vibe.rs (materializacion de blobs bajo el store, con bloqueo para dos procesos de Windows).
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - El **route group con politicas de seleccion** es casi un calco funcional de lo que MegaDaemon tiene en rust-core/src/providers.rs, provider_retry.rs y llm_gateway.rs, pero con dos cosas que MegaDaemon no tiene: el **ID de modelo estable publicado** (model_catalog.rs y model_options.rs) y la **observabilidad por intento**, con cliente, gateway, modelo upstream y estado HTTP antes de la respuesta, un registro que en MegaDaemon podria ir a rust-core/src/recordings.rs y telemetria.rs.
 - El **materializado de perfiles de agentes de terceros con bloqueo y deteccion de override** encaja en rust-core/src/agent_adapters.rs y agyshim.rs: MegaDaemon ya se acopla a Antigravity y a otros agentes, y la idea de guardar que protocolos genero el gateway es lo que evita que el gateway pise la configuracion personal del usuario.
 - La **configuracion unica compartida entre CLI y GUI** (CRABFORGE_HOME, data-dir) sugiere el mismo contrato en rust-core/src/state_dir.rs y store_manager.rs, que MegaDaemon ya tiene resuelto.
 
+- **Puerto directo:** `crates/core/src/gateway.rs` (`router`) -> `rust-core/src/llm_gateway.rs`.
+- **Puerto directo:** `crates/core/src/model_name.rs` (`same_model`) -> `rust-core/src/model_catalog.rs`.
+- **Puerto directo:** `crates/cli/src/agent/pi.rs` (`keep_model_apis`) -> `rust-core/src/agent_adapters.rs`.
+
 ## Riesgos
 
-- **License: NOASSERTION**: la API de GitHub no reconoce SPDX y no hay LICENSE legible con las llamadas usadas, asi que no esta claro bajo que terminos se distribuye. **Tratar como no reutilizable en codigo**: solo ideas.
+
+- **Licencia PolyForm Perimeter 1.0.0 (no OSI)**: uso con condiciones; no es puerto directo sin leer el fichero de licencia, y esas condiciones van al aviso de licencias del daemon.
 - **Riesgo de la suscripcion como credencial**: el producto gestiona cuentas de suscripcion (Antigravity, Codex, Anthropic) y sus tokens. Copiar ese patron en MegaDaemon, que ya tiene antigravity_gateway.rs y api_registry.rs, multiplica la exposicion de credenciales y el riesgo de baneo de cuentas.
 - **Seguridad de la puerta del gateway**: escucha en loopback y exige clave de cliente, pero expone un origin allowlist para clientes de navegador y soporta tuneles P2P (peer.rs, multiaddr). Eso ultimo multiplica la superficie: un tunel mal configurado convierte un gateway local en un proxy abierto. Es el riesgo que MegaDaemon ya conoce por rust-core/src/sqlite_mitm.rs y antigravity_intercept.rs.
 - **Masa del proyecto**: 1183 ficheros, de los cuales 631 son documentacion de validacion. La ratio documentacion/codigo revela un proceso de QA intenso, pero tambien un coste de mantenimiento alto.

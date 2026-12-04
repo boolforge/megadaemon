@@ -31,11 +31,11 @@ Dos piezas transversales importantes: gptme/attestation.py y gptme/anti_slop.py.
 
 1. **Atestacion criptografica de lo que el agente escribe.** La idea: cuando el agente crea o modifica un fichero, se genera una atestacion con el hash del contenido, el commit del workspace, el identificador del agente, el id de sesion y la identidad del modelo, con un id derivado en base62. Por que es buena: convierte el dicho del agente en prueba de que se escribio y en que contexto, que es justo lo que necesita un motor de auto-mejora para auditar sus propias transformaciones. Donde esta: gptme/attestation.py (create_file_attestation, create_text_attestation, get_workspace_commit, get_agent_id, get_session_id, get_model_identity, _canonical_json, _base62_encode).
 
-2. **Gate de calidad anti-slop medible.** La idea: en vez de que la respuesta no sea mala, se define un detector de smells (rafagas de frases repetidas, overuse de la raya, etc.) con tolerancias, y una funcion evaluate_gate() que devuelve un veredicto y un informe con los top contadores. Por que es buena: convierte la calidad de la prosa del modelo en una señal booleana y auditable, que se puede romper en un gate de CI. Donde esta: gptme/anti_slop.py (detect_smells, evaluate_gate, _count_staccato_runs, _format_report).
+2. **Gate de calidad anti-slop medible.** La idea: en vez de que la respuesta no sea mala, se define un detector de smells (rafagas de frases repetidas, overuse de la raya, etc.) con tolerancias, y una funcion evaluate_gate() que devuelve un veredicto y un informe con los top contadores. Por que es buena: convierte la calidad de la prosa del modelo en una senal booleana y auditable, que se puede romper en un gate de CI. Donde esta: gptme/anti_slop.py (detect_smells, evaluate_gate, _count_staccato_runs, _format_report).
 
 3. **Cola de prompts externa al turno en curso.** La idea: mientras el agente trabaja, el usuario puede encolar mas instrucciones; el bucle las drena en el momento seguro, entre turnos, en vez de interrumpir. Por que es buena: es la diferencia entre un chat y un planificador de trabajo; ademas se acompana de reanudacion de sesion (_apply_resume_msgs) y de hilo de auto-naming. Donde esta: gptme/chat.py (_drain_external_prompt_queue, _park_remaining_prompts, IdleNotificationWake) y gptme/logmanager.py.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 La **atestacion** es la idea mas transferible al motor de auto-mejora: rust-core/src/agent_mejora.rs y rust-core/src/meta_agent.rs podrian firmar cada parche o cada fragmento que el daemon aplica a si mismo con hash SHA-256, commit, modelo y sesion, guardando el registro en rust-core/src/recordings.rs o en state_dir.rs. Eso convierte la auto-mejora en algo auditable y reversible, que es justo lo que exige el gate de propiedad intelectual del proyecto. En rust-core/src/gates.rs habria una comprobacion: ninguna escritura de auto-mejora pasa sin atestacion.
 
@@ -43,9 +43,14 @@ El **gate anti-slop** sugiere un gate nuevo en rust-core/src/gates.rs para las s
 
 La **cola de prompts** es exactamente rust-core/src/cola_mensajes.rs mas task_scheduler.rs: MegaDaemon ya tiene cola de mensajes; el matiz que aporta gptme es drenar en el punto seguro del turno, no en cola libre.
 
+- **Puerto directo:** `gptme/attestation.py` (`create_file_attestation`) -> `rust-core/src/signing_vault.rs`.
+- **Puerto directo:** `gptme/anti_slop.py` (`detect_smells`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `gptme/chat.py` (`_drain_external_prompt_queue`) -> `rust-core/src/cola_mensajes.rs`.
+
 ## Riesgos
 
-- **MIT**: sin copyleft, reutilizacion legal si se atribuye. Aun asi, la regla del proyecto manda: documentar la idea, reimplementar.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Riesgo de dependencia conceptual**: la atestacion de gptme asume un unico workspace git con commit; MegaDaemon opera sobre un movil Android con trees sueltos y sin git en el movil (rust-core/src/movil/). Habria que redefinir el commit como un hash de estado propio: es una adaptacion, no un calco.
 - **Anti-slop es un detector heuristico de ingles**: aplicarlo a salidas en espanol exigiria reescribir los detectores (_count_staccato_runs mide repeticiones de puntuacion) y su umbral em_dash_tolerance es discutible. Riesgo de falsos positivos que bloqueen al gate.
 - **Volumen**: 2240 ficheros con tests/ de 745 y webui/ de 447; la ratio de codigo real es mucho menor. No sirve como modelo de tamano, solo de ideas.

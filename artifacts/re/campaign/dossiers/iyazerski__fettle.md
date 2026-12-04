@@ -41,7 +41,7 @@ Los modulos de src/ estan partidos por responsabilidad tecnica y por UI:
 
 3. **Normalizar artefactos conocidos del modelo antes de mostrar el texto.** La idea: los modelos de lenguaje sustituyen guiones por rayas aunque se les diga que no; el codigo restaura los guiones del original que el modelo perdio, y deja guiones simples entre digitos, como en los rangos. Por que es buena: es una defensa contra un fallo sistematico y verificable del modelo, no contra un estilo, y se puede auditar sin llamar al modelo. Donde esta: src/hyphens.rs (restore, la constante DASHES).
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 La idea 1 es la mas directamente aplicable a la Web UI de MegaDaemon: hoy las ediciones del agente se muestran como diff de fichero; un diff por cambio numerado y descartable individualmente encaja en rust-core/src/webui.rs y en el componente que pinta el diff de rust-core/src/git_ops.rs. Con rust-core/src/state_dir.rs se podria persistir que cambio el usuario descarto, para que una edicion regenerada no vuelva a proponerlo.
 
@@ -49,9 +49,14 @@ La idea 2 sugiere un patron de trabajo incremental con presupuesto en rust-core/
 
 La idea 3 es un recordatorio util para rust-core/src/agent_digest.rs y para el modulo de reescritura de la Web UI: hay normalizaciones baratas, deterministas y verificables que se pueden aplicar entre el modelo y la pantalla sin coste de tokens. Es la misma familia que rust-core/src/i18n.rs y rust-core/src/util_text.rs.
 
+- **Puerto directo:** `src/diff.rs` (`numbered`) -> `rust-core/src/agent_coding.rs`.
+- **Puerto directo:** `src/document.rs` (`Document`) -> `rust-core/src/diagnostico.rs`.
+- **Puerto directo:** `src/hyphens.rs` (`restore`) -> `rust-core/src/util_text.rs`.
+
 ## Riesgos
 
-- **MIT**: permisiva. Aun asi: documentar la idea y reescribir; el proyecto no copia codigo ajeno.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Atado a macOS**: el 80 por ciento del valor (Accessibility, objc2, Swift on-device, Keychain via security-framework) no es portable a Android. MegaDaemon solo puede absorber la parte algoritmica (diff, politica de comprobacion, normalizacion), no la de plataforma.
 - **Dependencias muy especificas**: rune (opencode), accesskit_macos, objc2-speech. Nada de eso es reutilizable como dependencia en un daemon Rust multiplataforma.
 - **UX de escritorio**: el modelo de subrayar mientras escribes en otra app no aplica a un daemon movil; el equivalente seria una superficie de revision de ediciones dentro de la Web UI (webui.rs), no una extension del sistema.

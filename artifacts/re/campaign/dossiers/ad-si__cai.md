@@ -31,21 +31,26 @@ cai traduce peticiones de alto nivel en llamadas a proveedor. Ejemplos del READM
 
 ## Las tres mejores ideas
 
-1. **Neutralizar un agente de programacion para que se comporte como una llamada a modelo.** La idea: para reutilizar una suscripcion (de ChatGPT o de Claude) como backend de inferencia de una tarea simple, se sustituye el prompt de sistema del CLI por uno propio, se desactivan todas sus herramientas y se evita cargar la configuracion del usuario y las instrucciones del proyecto. Por que es buena: convierte una CLI de agente en un endpoint de modelo sin tocar su codigo ni su configuracion, y garantiza que la herramienta no hara nada por su cuenta (no habra ediciones de ficheros ni ejecuciones de comandos那次). Es un patron de contencion, no un truco. Donde esta: src/cli_backend.rs (el enum Backend y la descripcion de la neutralizacion).
+1. **Neutralizar un agente de programacion para que se comporte como una llamada a modelo.** La idea: para reutilizar una suscripcion (de ChatGPT o de Claude) como backend de inferencia de una tarea simple, se sustituye el prompt de sistema del CLI por uno propio, se desactivan todas sus herramientas y se evita cargar la configuracion del usuario y las instrucciones del proyecto. Por que es buena: convierte una CLI de agente en un endpoint de modelo sin tocar su codigo ni su configuracion, y garantiza que la herramienta no hara nada por su cuenta (no habra ediciones de ficheros ni ejecuciones de comandos de ningun tipo). Es un patron de contencion, no un truco. Donde esta: src/cli_backend.rs (el enum Backend y la descripcion de la neutralizacion).
 
 2. **Cerrar la carrera entre comprobar el nombre y renombrar con un cerrojo explicito.** La idea: cuando varias tareas concurrentes derivan un nombre de fichero del prompt (con marca de tiempo y sanitizado), hay una ventana en la que dos pueden elegir el mismo destino; el codigo serializa ese par con un cerrojo estatico y ademas limita el numero de renombrados simultaneos. Por que es buena: es el patron correcto para cualquier creacion de fichero con nombre derivado, y es un fallo que solo aparece en produccion bajo carga. Donde esta: src/main.rs (el limite de renombrados concurrentes y el cerrojo que serializa la comprobacion y el renombrado).
 
 3. **Equivalencias de modelo como tabla generada, con alias de una palabra.** La idea: en vez de escribir el identificador largo del modelo en cada llamada, el binario tiene tablas generadas en tiempo de compilacion con los nombres por defecto y las versiones concretas de cada proveedor, y ademas atajos de un solo token por combinacion de proveedor y modelo. Por que es buena: el identificador de modelo es la parte que mas se desactualiza de toda una API; generarla en compilacion desde una fuente unica y centralizada convierte el mantenimiento en una edicion de tabla y hace que la CLI sea estable para el usuario. Donde esta: build.rs (las tablas de equivalencia por proveedor) y src/types.rs (los atajos de CLI).
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **neutralizacion de un agente para usarlo como backend de inferencia** encaja con `rust-core/src/antigravity_endpoint.rs` y con `agent_adapters.rs`: cuando MegaDaemon quiere usar un agente externo como proveedor de texto (no como agente), debe poder anular sus herramientas y su prompt de sistema, de forma explicita y auditable, en lugar de confiar en que no hace nada.
 - El **cerrojo entre comprobar y renombrar** es un patron que MegaDaemon necesita en varios sitios: `rust-core/src/apk_inventory.rs` y `backup_stream.rs` crean ficheros con nombres derivados del contenido. La leccion: la comprobacion y la creacion deben ser atomicas respecto a la concurrencia, y el limite de concurrencia evita agotar descriptores.
 - Las **tablas de equivalencia generadas** encajan con `rust-core/src/model_catalog.rs` y `model_options.rs`: los identificadores de modelo y sus alias pueden estar en una fuente declarativa (JSON o TOML) que un build script o un comando de generacion convierta en codigo Rust, de forma que la UI y el daemon no puedan discrepar.
 
+- **Puerto directo:** `src/cli_backend.rs` (`complete_via_codex`) -> `rust-core/src/agent_adapters.rs`.
+- **Puerto directo:** `src/main.rs` (`RENAME_LOCK`) -> `rust-core/src/state_dir.rs`.
+- **Puerto directo:** `build.rs` (`GOOGLE_MODEL_MAPPING_SRC`) -> `rust-core/src/model_catalog.rs`.
+
 ## Riesgos
 
-- **ISC**: permisiva, mas permisiva que MIT en cuanto a simplest. Documentar y reescribir.
+
+- **Licencia ISC**: permiso de copia claro; puerto directo, con la cabecera de copyright y la atribucion en el aviso de licencias del daemon.
 - **Zona de suscripciones, de nuevo**: una de las variantes de backend ejecuta el CLI de Codex y el de Claude Code para que la llamada la cubra la suscripcion y no una clave de API. Es la misma area que el resto de la tanda, con la misma advertencia para MegaDaemon (que tiene un historico documentado con Antigravity). La idea de **neutralizar** el CLI es sana y portable; la de **mezclar planes de pago** no debe adoptarse.
 - **Dependencia de una tabla de modelos que se desactualiza**: la generacion en compilacion mejora el mantenimiento, pero la tabla en si queda vieja. El riesgo real es que un usuario invoque un modelo retirado y no entienda el error.
 - **Rutas de configuracion por sistema (xdg)**: pensado para escritorio. En Android, el equivalente es el directorio de estado del daemon, que MegaDaemon ya resuelve con `rust-core/src/state_dir.rs`.

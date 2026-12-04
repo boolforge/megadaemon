@@ -32,15 +32,20 @@ El flujo de arranque es minimo: __main__.py parsea --V1 y --V3, y si no hay flag
 
 3. **Tipar el payload interno con typings.py en vez de diccionarios sueltos.** La idea: los mensajes del protocolo web (roles, contenido, ids de conversacion) se declaran como tipos, de modo que un cambio de formato del servicio rompa en un sitio y no disperso. Por que es buena: es la diferencia entre un script que funciona y una base sobre la que se puede construir. Donde esta: src/revChatGPT/typings.py.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 El modulo rust-core/src/antigravity_endpoint.rs (y su gemelo antigravity_gateway.rs) ya habla con un servicio web mediante sesion en lugar de clave de API. El patron de que el endpoint de la web sea un proveedor mas, con su propia ruta de autenticacion y su propio prefijo de URL base configurable, es directamente asimilable: MegaDaemon podria exponer la URL base por sesion en rust-core/src/api_registry.rs, de modo que la ruta web y la ruta API sean dos proveedores mas del registro, conmutables en caliente sin recompilar.
 
 La idea segunda (bypass fuera del cliente, endpoint base por variable) sugiere un provider_retry.rs capaz de degradar a un proveedor alterno cuando el principal falla, en lugar de romper la sesion.
 
+- **Puerto directo:** `src/revChatGPT/V1.py` (`Chatbot`) -> `rust-core/src/providers.rs`.
+- **Puerto directo:** `src/revChatGPT/utils.py` (`create_session`) -> `rust-core/src/llm_gateway.rs`.
+- **Puerto directo:** `src/revChatGPT/typings.py` (`ChatbotError`) -> `rust-core/src/providers.rs`.
+
 ## Riesgos
 
-- **Licencia GPL-2.0**: contaminante. No se puede copiar codigo a un proyecto bajo licencia permisiva. MegaDaemon debe tomar solo ideas y reescribir desde cero.
+
+- **Licencia GPL-2.0**: el fichero se copia, pero el conjunto enlazado queda copyleft: hay que decirlo en la licencia del daemon.
 - **Repositorio archivado y congelado desde 2023**: el protocolo web que documenta ha caducado varias veces; copiar sus cabeceras o su flujo de sesion hoy es inservible y ademas fragil frente a cambios del servicio.
 - **Riesgo de abuse y terminos de servicio**: la tecnica central del repo (reutilizar la sesion del navegador para saltarse la API) es exactamente lo que los proveedores de IA prohiben en sus terminos. MegaDaemon no debe implementar esa via en su antigravity_gateway.rs; como mucho, documentar el principio de proveedor alterno degradable.
 - **Sin tests ni CI efectiva**: no hay contrato que fije el comportamiento, asi que cualquier idea reutilizada debe validarse contra el servicio real antes de darse por buena.

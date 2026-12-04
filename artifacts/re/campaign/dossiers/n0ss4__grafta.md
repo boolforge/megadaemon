@@ -36,15 +36,20 @@ El diseno es de puertos y adaptadores: los crates de dominio (model, domain, des
 
 3. **Puente sin estado, con autorizacion por conexion y puertos multiples.** La idea: el puente que da acceso al documento abierto no almacena nada del documento; cada conexion declara que fichero maneja y solo despues de que la persona lo autorice en el panel; y se escuchan varios puertos locales para que varias instancias convivan. Por que es buena: el componente mas expuesto (el que toca ficheros del usuario) tiene la menor cantidad de estado posible, lo que reduce tanto el riesgo de filtracion como el de corrupcion. Donde esta: crates/adapters/bridge/src/lib.rs y sus tests, que usan un cliente WebSocket que hace de panel.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - El **lote de llamadas con referencias** es la idea mas transferible: `rust-core/src/agent_loop.rs` podria aceptar un plan como lista de pasos encadenados, donde el paso N puede usar el resultado del N-1, de modo que una tarea larga (analizar un APK: extraer, desofuscar, listar, inventariar) sea un artefacto unico, repetible y auditable. Encaja con `rust-core/src/re_engine.rs`, con `task_scheduler.rs` y con el banco de escenarios que ya tiene el instalador.
 - El **presupuesto por resultado** encaja con `rust-core/src/agent_digest.rs` y con `gasto_datos.rs`: los digests que se inyectan al modelo deberian declarar su presupuesto de bytes en el propio contrato.
 - El **puente sin estado con autorizacion por conexion** es el patron de `rust-core/src/movil/canal.rs` y del `protocol_acp/permisos.rs`: la autorizacion se concede a una conexion concreta y el componente no acumula estado del recurso.
 
+- **Puerto directo:** `crates/adapters/edge/src/batch.rs` (`substitute`) -> `rust-core/src/agent_motor.rs`.
+- **Puerto directo:** `crates/adapters/edge/src/args.rs` (`budget`) -> `rust-core/src/agent_core.rs`.
+- **Puerto directo:** `crates/adapters/bridge/src/lib.rs` (`Bridge`) -> `rust-core/src/mesh.rs`.
+
 ## Riesgos
 
-- **MIT**: permisiva. Documentar y reescribir.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Dependencia del formato propietario de Figma**: el crate figfile lee el formato de Figma, que no es un formato documentado de forma estable. Si Figma cambia su formato, el producto se rompe. Cualquier idea que dependa de leer un formato propietario con una libreria propia tiene ese riesgo; en MegaDaemon el paralelo es el formato de APK y DEX, que ya se trabaja con `rust-core/src/apk_deobfuscator.rs` y `dex_decompile.rs`.
 - **Superficie de ataque local**: un servidor MCP que da acceso a ficheros de diseno y acepta conexiones en loopback. Grafta responde con controles (autorizacion en el panel, sin persistencia, solo loopback); al portarlo hay que mantenerlos.
 - **2 estrellas y producto joven**: la calidad del diseno (puertos y adaptadores, contratos de argumentos con tests) es alta para ser tan temprano, pero no hay validacion en produccion.

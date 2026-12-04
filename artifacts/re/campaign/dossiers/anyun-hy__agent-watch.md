@@ -34,16 +34,21 @@ La parte de herramientas es la mas interesante desde el punto de vista de ingeni
 
 3. **Cambio de cuenta transaccional con rollback automatico.** La idea: cambiar de cuenta no es borrar y escribir: se archiva el perfil actual, se verifica el nuevo con SHA-256, se comprueba que no queda una configuracion partida (split-brain) y, si cualquier paso falla, se revierte automaticamente al estado anterior. Por que es buena: convierte una operacion sensible en una transaccion con garantia de atomicidad, y el rollback es parte del diseno y no un afterthought. Donde esta: la conmutacion de cuentas en crates/watch-core/ y crates/watch-engine/.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - El **fail-closed de red** es la leccion mas relevante para `rust-core/src/antigravity_gateway.rs` y `antigravity_intercept.rs`: si el proxy o el tunel de MegaDaemon cae, el comportamiento por defecto debe ser cortar la sesion, no reintentar en claro. La Web UI (`webui.rs`) deberia poder distinguir sin tunel de con tunel y no fingir que el segundo existe. Android no tiene Seatbelt, pero si tiene su equivalente conceptual en `rust-core/src/movil/` (reglas de red por app) y en `rust-core/src/sqlite_mitm.rs`.
 - La **politica con fuente unica y codigo generado** es directamente aplicable a los gates de `rust-core/src/gates.rs`: si las reglas de propiedad intelectual y de seguridad estan en un fichero declarativo (TOML o JSON) y el codigo Rust las consume o las genera, la politica no puede divergir entre la UI, el daemon y la Web UI. `rust-core/src/cfg_lifter.rs` es el sitio natural para el generador.
 - El **rollback automatico** encaja con `rust-core/src/autorreparacion.rs` y con `backup_vault.rs`: si una reparacion automatica toca la configuracion y falla a mitad, debe dejar el sistema como estaba. En un movil, donde no hay git, el mecanismo de rollback es la copia de seguridad, no el commit.
 
+- **Puerto directo:** `crates/watch-core/src/network.rs` (`public_destination`) -> `rust-core/src/sandbox_linux.rs`.
+- **Puerto directo:** `crates/watch-core/src/policy.rs` (`PolicyCatalog`) -> `rust-core/src/tool_policy.rs`.
+- **Puerto directo:** `crates/watch-core/src/account.rs` (`evaluate_account_ownership`) -> `rust-core/src/api_registry.rs`.
+
 ## Riesgos
 
-- **Apache-2.0**: permisiva. Documentar y reescribir; ademas, el componente de Seatbelt es especifico de macOS y no es portable de todos modos.
+
+- **Licencia Apache-2.0**: permiso de copia claro; puerto directo, con la cabecera NOTICE y la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Atado a macOS 26 y Apple Silicon**: la app es una app de escritorio con recursos nativos; en un daemon Android casi nada de la UI es aplicable. Solo las ideas de politica, transaccion y empaquetado firmado sobreviven.
 - **Dependencia de un proxy local existente**: el producto no incluye el proxy, lo exige. En un daemon movil, esa dependencia seria un requisito que el usuario debe cumplir antes de poder usar el daemon, lo cual es un fallo de producto si no se resuelve.
 - **Riesgo de permisos y firma**: RSA-4096 mas SHA-256 es solido, pero un canal de auto-actualizacion firmado dentro de la app es un objetivo de alto valor. Para MegaDaemon, `rust-core/src/self_update.rs` ya existe y `signing_vault.rs` es el sitio donde esta idea se aplica de verdad.
-- **Madurez**: 0 estrellas con 1074 ficheros. Es un producto joven; la disciplina de pruebas (los scripts de plan de pasos y las identidades de fichero) es su mejor señal, pero el conjunto no ha sido validado por usuarios.
+- **Madurez**: 0 estrellas con 1074 ficheros. Es un producto joven; la disciplina de pruebas (los scripts de plan de pasos y las identidades de fichero) es su mejor senal, pero el conjunto no ha sido validado por usuarios.

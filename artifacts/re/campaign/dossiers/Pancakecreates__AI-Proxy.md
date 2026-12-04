@@ -1,7 +1,7 @@
 # Pancakecreates/AI-Proxy
 
 - URL: https://github.com/Pancakecreates/AI-Proxy
-- License: NOASSERTION | Language: Rust | Stars: 2 | Last push: 2026-12-03
+- License: BSL-1.1 | Language: Rust | Stars: 2 | Last push: 2026-12-03
 - Size: 145 files
 
 Gateway local que expone la API de mensajes de Anthropic y la API de OpenAI/Codex **sobre los CLIs de IA ya instalados en tu maquina**, con version Node.js para el proxy y app de escritorio Tauri multiplataforma.
@@ -32,15 +32,20 @@ El escritorio se apoya en dos listeners HTTP: el gateway Anthropic en el puerto 
 
 3. **Presupuesto de caracteres por clase de dato de actividad.** La idea: al traducir la actividad del agente a texto, cada clase tiene su propio limite (detalle de herramienta, salida de herramienta, progreso), con recorte por campo y no un truncado global. Por que es buena: el contexto del modelo es el recurso escaso; recortar por clase conserva lo importante (el resultado) y sacrifica lo secundario (el progreso), en lugar de perder la cola del mensaje. Es la misma disciplina que necesita `rust-core/src/agent_digest.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - El **enrutado por prefijo del ID de modelo** es el cambio mas barato y de mayor rendimiento para `rust-core/src/model_catalog.rs` y `model_options.rs`: un unico identificador que codifica proveedor, cuenta y modo, de forma que el cliente puede pedir lo que quiere sin reconfigurarse. Encaja con la idea de `provider_catalog.rs` y con la UI de `rust-core/src/webui.rs`.
 - El **suelo de silencio con keepalive** encaja directamente con `rust-core/src/llm_gateway.rs`: un agente del lado de MegaDaemon puede estar mucho tiempo sin emitir (build en el movil, test largo) y el gateway debe distinguir ambos casos. El par con `rust-core/src/socket_heartbeat.rs`-style logic que ya tiene el daemon seria un unico mecanismo en vez de dos.
 - El **recorte por clase de dato** es aplicable a `rust-core/src/agent_digest.rs` y a `rust-core/src/gasto_datos.rs`: el digest que se inyecta al modelo debe tener presupuestos distintos por tipo de contenido.
 
+- **Puerto directo:** `src/config.ts` (`VALID_MODES`) -> `rust-core/src/provider_catalog.rs`.
+- **Puerto directo:** `src/acp-client.ts` (`TOOL_IDLE_FLOOR_MS`) -> `rust-core/src/provider_retry.rs`.
+- **Puerto directo:** `src/activity.ts` (`TOOL_OUTPUT_MAX_CHARS`) -> `rust-core/src/contexto.rs`.
+
 ## Riesgos
 
-- **License: NOASSERTION**: la API no reconoce SPDX. Sin LICENSE legible no hay permiso explicito; **solo ideas, nada de codigo**.
+
+- **Licencia BSL-1.1 (source-available)**: uso con condiciones y sin uso comercial hasta el cambio de licencia; no es puerto directo sin leer el fichero, y esas condiciones van al aviso de licencias del daemon.
 - **Dependencia de CLIs de terceros**: el producto depende de binarios externos (Devin, Antigravity, OpenCode, Codex, Copilot, Cursor, Cline, Mistral, Kimi, Hermes) cuya interfaz ACP puede cambiar sin aviso. Para MegaDaemon, whose core ya esta acoplado a Antigravity (`antigravity_gateway.rs`, `antigravity_endpoint.rs`), asumir un ACP estable es un riesgo que ya se conoce: por eso existe `rust-core/src/protocol_acp/` con su propio `updates.rs`.
 - **Multi-cuenta y cuotas en vivo**: el producto mantiene y consulta cuotas de varias cuentas. MegaDaemon ya tiene `rust-core/src/quota_guard.rs` y `gasto_datos.rs`; copiar la parte de credenciales de suscripcion multiplicaria el riesgo de baneo, que es un riesgo conocido y documentado en la memoria del proyecto.
 - **Doble implementacion de gateway (Node y Tauri)**: mantener el proxy en Node y a la vez una app Tauri implica dos runtimes en la distribucion. MegaDaemon, binario Rust unico, no debe adoptar esto; solo la idea del prefijo y de los presupuestos.

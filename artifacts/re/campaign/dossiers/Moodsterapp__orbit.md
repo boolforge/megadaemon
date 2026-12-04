@@ -26,7 +26,7 @@ La **politica de seguridad** es la parte mas importante y esta escrita con preci
 
 El sistema de **objetivos** es el otro bloque interesante: trabajos largos con un plan explicito y comprobaciones antes de declarar el trabajo terminado.
 
-Las **evaluaciones** son un banco de pruebas real: cada tarea define un setup, la pregunta tal como la escribiria el usuario, la comprobacion, la limpieza y un timeout; algunas tareas las evalua una persona. El runner responde Allow a las preguntas de Orbit salvo a las que borrarian, enviarían, publicarian o comprarian, que se rechazan (las tareas nunca las necesitan), y emite una linea de resultado por tarea.
+Las **evaluaciones** son un banco de pruebas real: cada tarea define un setup, la pregunta tal como la escribiria el usuario, la comprobacion, la limpieza y un timeout; algunas tareas las evalua una persona. El runner responde Allow a las preguntas de Orbit salvo a las que borrarian, enviarian, publicarian o comprarian, que se rechazan (las tareas nunca las necesitan), y emite una linea de resultado por tarea.
 
 ## Las tres mejores ideas
 
@@ -36,16 +36,21 @@ Las **evaluaciones** son un banco de pruebas real: cada tarea define un setup, l
 
 3. **Comprobar que el modelo cabe antes de descargarlo.** La idea: antes de bajar un modelo de Hugging Face, Orbit comprueba que la memoria y el disco disponibles lo permiten. Por que es buena: convierte una degradacion de rendimiento en un mensaje de error al inicio, en vez de un fallo a mitad de una conversacion. Es el mismo principio que el **suelo de inactividad** de AI-Proxy (que ya aparece en otro dosier de esta tanda) aplicado al otro extremo: presupuesto de recursos antes de empezar. Donde esta: la comprobacion de recursos del gestor de modelos, antes de la descarga.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **clasificacion de acciones por consecuencia** es la idea mas directamente aplicable a `rust-core/src/tool_policy.rs`: las herramientas del daemon (adb, shell, escritura de ficheros, install de APK, push) deberian declararse en clases de consecuencia, y el gate de permisos deberia permitir un modo automatico solo para la clase ordinaria. Con `protocol_acp/permisos.rs` como sitio de la politica y `rust-core/src/gates.rs` como verificador.
 - El **banco de tareas con verificacion negativa** encaja con el banco de 119 escenarios del instalador: la idea de que cada escenario compruebe tambien que el daemon **rechaza** la accion prohibida. Es una ampliacion pequena con un rendimiento alto de deteccion de fallos.
 - El **registro de acciones** encaja con `rust-core/src/recordings.rs` y con el paquete de auditoria de ergon: cada accion ejecutada, con su resultado, guardada de forma consultable.
 
+- **Puerto directo:** `src-tauri/src/permits.rs` (`asks`) -> `rust-core/src/clase_consecuencia.rs`.
+- **Puerto directo:** `evals/runner.js` (`DENY`) -> `rust-core/src/diagnostico.rs`.
+- **Puerto directo:** `src-tauri/src/fit.rs` (`estimate`) -> `rust-core/src/model_options.rs`.
+- **Puerto materializado (2026-12-04)**: la pieza vive en `rust-core/src/clase_consecuencia.rs`, con 6 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `tool_policy.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
 
 ## Riesgos
 
-- **MIT**: permisiva. Documentar y reescribir.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Producto de escritorio macOS**: la UI, Accessibility, AppleScript y el llavero no son portables. Lo transferible son los tres patrones (clase de consecuencia, banco con negativa, comprobacion de recursos), no el producto.
 - **El sandbox citado es el de macOS**: Orbit delega en el aislamiento del sistema, que en un daemon Android no existe. En MegaDaemon, que ya tiene `script_sandbox.rs` y `sandbox_linux.rs`, la traduccion de ese sandbox a un modelo de permisos por herramienta es trabajo real, no un cambio de fichero.
 - **Navegador propio y escritura en otras aplicaciones**: es un producto con permisos amplios sobre el sistema del usuario. La mitigacion (preguntar siempre, registro de acciones) es correcta pero depende de que el usuario lea las preguntas; un daemon que opera en segundo plano necesita un modelo mas estricto, no mas laxo.

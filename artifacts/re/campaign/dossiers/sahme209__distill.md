@@ -41,15 +41,21 @@ El motor define un patron de proteccion que marca como importantes las lineas de
 
 3. **Cada linea recuerda su origen, y lo omitido se puede recuperar por rango.** La idea: el motor mantiene la correspondencia entre cada linea de la salida destilada y la linea cruda de la que procede, de modo que un tramo omitido se puede pedir con un rango exacto de la salida completa. Por que es buena: convierte la compresion en algo reversible a demanda y hace que la promesa de no perder nada sea verificable por el agente y no una frase de marketing. Es la diferencia entre un filtro que esconde y uno que comprime. Donde esta: src/engine.rs (el pipeline y el mantenimiento de la correspondencia) y el comando de recuperacion de la salida completa.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **proteccion de lineas de fallo** es aplicable de inmediato a rust-core/src/agent_digest.rs y a las capturas de salida que el daemon inyecta al modelo: los digests de comandos ejecutados en el movil (adb, logcat, dumpsys) tienen el mismo problema de ruido. Una regla de proteccion en el digest separaria lo accionable del ruido.
 - El **gancho que reescribe pero no aprueba** es el patron exacto para rust-core/src/hooks_bridge.rs y para script_sandbox.rs: cualquier transformacion que MegaDaemon aplique a un comando del usuario debe conservar el veredicto de permiso del gate original. Es la forma de integrar una compresion de salidas en tool_policy.rs sin abrir un agujero.
 - La **correspondencia con la salida cruda** encaja con rust-core/src/recordings.rs: si el digest guarda el tramo que resume y el indice de donde salio, el usuario puede pedir el original con precision. Es la diferencia entre un log y una traza consultable.
 
+- **Puerto directo:** `src/engine.rs` (`PROTECT`) -> `rust-core/src/tool_policy.rs`.
+- **Puerto directo:** `src/hook.rs` (`rewrite`) -> `rust-core/src/hooks_bridge.rs`.
+- **Puerto directo:** `src/permissions.rs` (`decide`) -> `rust-core/src/veredicto_permisos.rs`.
+- **Puerto materializado (2026-12-04)**: la pieza vive en `rust-core/src/veredicto_permisos.rs`, con 8 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `gates.rs` porque ese modulo lo comparten varias piezas del gate y no se edita a lo bruto.
+
 ## Riesgos
 
-- **MIT**: permisiva. Documentar y reescribir.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Filtros por repositorio, con el riesgo que el propio repo reconoce**: cargar filtros desde el repositorio permite que un proyecto decida que ve el agente. La opcion esta desactivada por defecto y el motivo esta escrito en el codigo, lo cual es una buena leccion; si MegaDaemon adopta algo parecido, la regla debe ser que solo el usuario decide.
 - **Falsos positivos en el patron de proteccion**: si el patron de error marca de mas, el ahorro se desploma; si marca de menos, se pierde informacion critica. El banco de 17 fixtures con su tabla de tokens antes y despues y de lineas de error conservadas es exactamente la forma de validar esto, y es el metodo que MegaDaemon deberia imitar para cualquier gate nuevo.
 - **Dependencia del formato de salida de cada herramienta**: los filtros se ajustan a como escriben cargo, pytest, npm o git. Un filtro desactualizado pierde su efecto, aunque el motor siga siendo seguro. Es un coste de mantenimiento permanente, que hay que reconocer.

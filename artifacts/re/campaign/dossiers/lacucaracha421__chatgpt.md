@@ -1,14 +1,14 @@
 # lacucaracha421/chatgpt
 
 - URL: https://github.com/lacucaracha421/chatgpt
-- License: unknown | Language: Rust | Stars: 0 | Last push: 2026-12-03
+- License: unknown (sin LICENSE en el arbol) | Language: Rust | Stars: 0 | Last push: 2026-12-03
 - Size: 3988 files
 
 El repo NO es un cliente de ChatGPT pese al nombre: es **Lakomics**, una biblioteca multimedia personal para coleccionar, clasificar, redescubrir y ver imagenes, GIFs, videos y obras (juegos, manga, peliculas). Es el repositorio mas grande de esta tanda y el unico con un pipeline de ML serio.
 
 ## Que es
 
-Lakomics tiene cuatro piezas: un escritorio (Tauri 2 + React + Rust) que gestiona la bóveda local de medios y la publica; una tableta Android que la consume a traves de la API de nube; una API de nube (FastAPI) que sirve lecturas compartidas, cambios autoritativos, capturas y transferencias; y un colector de navegador (extension MV3) que captura medios mientras navegas. El nucleo diferenciador es un runtime de reconocimiento de personajes y auto-etiquetado en Python.
+Lakomics tiene cuatro piezas: un escritorio (Tauri 2 + React + Rust) que gestiona la boveda local de medios y la publica; una tableta Android que la consume a traves de la API de nube; una API de nube (FastAPI) que sirve lecturas compartidas, cambios autoritativos, capturas y transferencias; y un colector de navegador (extension MV3) que captura medios mientras navegas. El nucleo diferenciador es un runtime de reconocimiento de personajes y auto-etiquetado en Python.
 
 ## Stack
 
@@ -40,16 +40,21 @@ En el servidor, server/lakomics-api/ (255 ficheros) expone lecturas compartidas 
 
 3. **Informe de duplicados como artefacto revisable, no como accion automatica.** La idea: el motor de similitud produce un informe (build_report) con los grupos, umbrales usados, hashes y recortes, para que la revision de similitud sea una pantalla humana; la automacion solo propone. Por que es buena: en un daemon que borra y reescribe ficheros, la distincion entre proponer y ejecutar es una linea de seguridad. Donde esta: _tools/app/character-runtime/candidate_groups.py (build_report) y la carpeta .acceptance/ del repo, que recoge criterios de aceptacion por funcion.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **identidad de cache por hash de modelo y de codigo** es directamente aplicable a `rust-core/src/agent_digest.rs` y a las caches de `rust-core/src/state_dir.rs`: cualquier resultado cacheado del motor de auto-mejora (`agent_mejora.rs`) o de los re-decompiladores (`re_engine.rs`, `re_decompilers.rs`) deberia llevar la identidad de la version del modelo o del decompilador que lo produjo, y rechazarse si no coincide. Es la defensa contra caches silenciosamente invalidas tras una auto-mejora.
 - El **informe de similitud revisable** sugiere que el motor de auto-mejora (`rust-core/src/agent_mejora.rs`, `autorreparacion.rs`) no aplique parches de forma atomica y ciega, sino que produzca un informe comparativo (fichero, hash antes/despues, justificacion) que se registra en `rust-core/src/recordings.rs` antes de aplicar. Eso encaja con el gate de propiedad intelectual del proyecto.
 - El **shell de WebView en Android** es la misma tecnica que usa MegaDaemon en `rust-core/src/movil/` (la app movil con frontend web): un patron ya presente, no aporta nada nuevo.
 
+- **Puerto directo:** `_tools/app/character-runtime/character_augmentation.py` (`feature_identity`) -> `rust-core/src/model_catalog.rs`. Sin permiso de copia en el upstream: reimplementar la idea (200-400 lineas escritas a mano), no copiar el fichero.
+- **Puerto directo:** `_tools/app/character-runtime/candidate_groups.py` (`policy_thresholds`) -> `rust-core/src/tool_policy.rs`. Sin permiso de copia en el upstream: reimplementar la idea (200-400 lineas escritas a mano), no copiar el fichero.
+- **Puerto directo:** `_tools/app/character-runtime/auto_tags_export.py` (`read_vocabulary`) -> `rust-core/src/recordings.rs`. Sin permiso de copia en el upstream: reimplementar la idea (200-400 lineas escritas a mano), no copiar el fichero.
+
 ## Riesgos
 
-- **Sin licencia declarada**: no reutilizable en codigo. Ademas, el repo mezcla codigo propio con scripts de ML que pueden derivar de proyectos externos; las licencias de onnxruntime y de los modelos usados no son suyas.
-- **Dominio muy especifico**: es una biblioteca multimedia con reconocimiento de personajes. Prácticamente ningun concepto es transferible salvo los tres de arriba, que son de ingenieria general (cache invalidation, umbrales por politica, revision humana).
-- **Riesgo de privacidad y deiplyright**: el producto gestiona material con derechos de autor y AV; el pipeline de etiquetado automatico y la busqueda similarity_review pueden generar problemas legales que no existen en un daemon de ingenieria.
+
+- **Sin fichero LICENSE en el arbol**: no hay cesion de derechos y por tanto no hay permiso de copiar; el puerto practico es reimplementar la idea (200-400 lineas por idea). El arbol solo trae licencias de terceros (skills vendorizadas, ffmpeg, fuentes), que no son las del proyecto.
+- **Dominio muy especifico**: es una biblioteca multimedia con reconocimiento de personajes. Practicamente ningun concepto es transferible salvo los tres de arriba, que son de ingenieria general (cache invalidation, umbrales por politica, revision humana).
+- **Riesgo de privacidad y copyright**: el producto gestiona material con derechos de autor y AV; el pipeline de etiquetado automatico y la busqueda similarity_review pueden generar problemas legales que no existen en un daemon de ingenieria.
 - **Escala**: 3988 ficheros, con 2395 en _tools/app y 720 en docs. La ratio de codigo util para MegaDaemon es muy baja; el valor esta en tres ideas, no en el codigo.
 - **Python**: el runtime de ML es Python, lo que en MegaDaemon (Rust puro) obligaria a un proceso aparte. La idea de identidad de cache si es portable; el resto no.

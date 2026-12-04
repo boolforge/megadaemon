@@ -37,15 +37,22 @@ Lo mas notable para MegaDaemon esta en los ficheros de auditoria de gates: cas-c
 
 3. **Sin degradaciones silenciosas en la seleccion de proveedor.** La idea: si un trabajador de un tipo concreto no esta disponible, el sistema no lo redirige en silencio a otro tipo de agente; hay un modo estricto que rechaza la operacion y, por defecto, avisa. Por que es buena: una redireccion silenciosa cambia la calidad del trabajo sin que nadie lo sepa, y luego nadie puede reproducir el resultado. Donde esta: la opcion de linea de comandos estricta en cas-cli y la seleccion de CLI de supervisor y trabajador.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - La **auditoria de politica generada** es la estrella. rust-core/src/gates.rs ya tiene gates de propiedad intelectual y de seguridad, pero la lista de lo que protege cada gate esta escrita a mano y se queda obsoleta. La idea de casy (descubrir las negaciones condicionadas a autoridad leyendo el codigo, clasificar cada una como comprobacion o aceptor de bypass, y generar el informe) se podria portar a gates.rs con un modulo de auditoria al lado, y su salida alimentaria el indice automatico de la campana de ingenieria inversa.
 - La **puerta de cierre de tareas** encaja con rust-core/src/board.rs y task_scheduler.rs: en MegaDaemon una tarea del tablero deberia poder exigir, para cerrarse, una verificacion del estado real (por ejemplo, que el cambio esta aplicado y verificado) y no solo que el agente lo declaro.
 - El **rechazo de degradaciones silenciosas** encaja con rust-core/src/agent_adapters.rs y con provider_retry.rs: si el proveedor configurado no esta disponible, avisar o rehusar, nunca cambiar de proveedor en silencio.
 
+- **Puerto directo:** `cas-cli/gate_audit_refusals.rs` (`reads_authority`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `cas-cli/src/gates/declarations.rs` (`GateDeclaration`) -> `rust-core/src/board.rs`.
+- **Puerto directo:** `cas-cli/src/gates/mod.rs` (`ApprovalPolicy`) -> `rust-core/src/providers.rs`.
+- **Puerto directo:** `cas-cli/src/gates/facts.rs` (`record_refusal`) -> `rust-core/src/historial_rechazos.rs`.
+- **Puerto materializado (2026-12-04)**: la pieza vive en `rust-core/src/historial_rechazos.rs`, con 9 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `gates.rs` porque ese modulo lo comparten varias piezas del gate y no se edita a lo bruto.
+
 ## Riesgos
 
-- **Apache-2.0**: permisiva con clausula de patent. Documentar y reescribir.
+
+- **Licencia Apache-2.0**: permiso de copia claro; puerto directo, con la cabecera NOTICE y la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Masa del repositorio**: 7272 ficheros, de los cuales 2300 son documentos y 1633 son codigo vendorizado. La proporcion de codigo propio es menor que la aparente; el diseno de la fabrica y los dos ficheros de auditoria son el valor, no el conjunto.
 - **Dependencia de CLIs externos**: los trabajadores son Claude Code, Codex o Grok. La seleccion por perfil de cuenta y por nivel de esfuerzo es util, pero acopla el comportamiento a productos de terceros, igual que el protocol_acp/ de MegaDaemon.
 - **Riesgo de las credenciales por perfil**: el sistema mantiene varios perfiles de cuenta por agente, cada uno con su almacen de credenciales. Es un area sensible, con la misma advertencia que en el resto de la tanda: aislar perfiles es una buena idea, la gestion de credenciales hay que revisarla con lupa.

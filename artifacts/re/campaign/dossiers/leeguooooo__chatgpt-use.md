@@ -25,7 +25,7 @@ src/delegation.rs es la pieza masued paradigmatico: en vez de hacer que el ChatG
 
 src/ledger.rs es un registro de eventos solo-append en JSONL bajo el directorio de configuracion del usuario: una linea JSON por evento (version, marca de tiempo, tipo y datos). La escritura nunca bloquea ni hace fallar la tarea; un error del registro solo avisa.
 
-src/oauth.rs implementa un proveedor OAuth 2.1 de codigo de autorizacion con PKCE S256 para el servidor MCP, disenado para un unico operador: la contraseña de propietario de recurso es el propio secreto compartido del MCP (impreso al arrancar), que el formulario del navegador recoge durante el paso de autorizacion. El estado vive en memoria del proceso y no sobrevive a un reinicio.
+src/oauth.rs implementa un proveedor OAuth 2.1 de codigo de autorizacion con PKCE S256 para el servidor MCP, disenado para un unico operador: la contrasena de propietario de recurso es el propio secreto compartido del MCP (impreso al arrancar), que el formulario del navegador recoge durante el paso de autorizacion. El estado vive en memoria del proceso y no sobrevive a un reinicio.
 
 ## Las tres mejores ideas
 
@@ -35,15 +35,21 @@ src/oauth.rs implementa un proveedor OAuth 2.1 de codigo de autorizacion con PKC
 
 3. **Modulo hoja con un unico propietario y una CLI que solo cablea.** La idea: main.rs no tiene logica, solo composicion; cada modulo (channel, cli, delegation, ledger, oauth, y los modulos de comando) es una hoja con un propietario, y la documentacion del modulo lo dice de forma explicita. Por que es buena: en un repo con agentes escribiendo en paralelo, la propiedad exclusiva por fichero evita los conflictos de integracion, que es el problema real de este tipo de proyectos. Donde esta: src/main.rs (la nota de que posee la superficie de la CLI y el cableado unicamente) y src/cli.rs (los modulos de comando consumen las estructuras pero no modifican el fichero).
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - El **paquete de delegacion tipado** es exactamente lo que necesita `rust-core/src/delegate.rs` y `subagentes.rs`: cuando MegaDaemon delega en un agente sin permisos (o en un proveedor remoto), debe entregar un paquete con la identidad del remitente (maquina, agente, sesion) y un esquema de veredicto que se pueda parsear y validar antes de aplicar nada. El principio de que el ejecutor es el unico que aplica cambios es un gate natural en `rust-core/src/gates.rs`.
 - El **ledger solo-append** encaja con `rust-core/src/recordings.rs` y con `state_dir.rs`: un JSONL de eventos (tipo, marca de tiempo, datos) que nunca bloquea. Es el formato que ya usan varios proyectos de la campaign, asi que hay convergencia natural.
 - La **propiedad exclusiva por modulo** es un proceso, no codigo: en MegaDaemon, con 265 modulos y un enjambre de agentes, conviene declarar explicitamente quien escribe cada fichero de `rust-core/src/`.
 
+- **Puerto directo:** `src/delegation.rs` (`DelegationPacket`) -> `rust-core/src/delegate.rs`.
+- **Puerto directo:** `src/ledger.rs` (`record`) -> `rust-core/src/recordings.rs`.
+- **Puerto directo:** `src/receipt.rs` (`Receipt`) -> `rust-core/src/call_recorder.rs`.
+- **Puerto directo:** `src/structured.rs` (`Schema`) -> `rust-core/src/board_schema.rs`.
+
 ## Riesgos
 
-- **MIT**: permisiva, sin copyleft. Aun asi: la idea se documenta y se reimplementa.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Riesgo de terminos de servicio, alto**: la tecnica central es conducir una sesion web autenticada de ChatGPT para usarla como backend de agente sin pagar tokens de API. Eso es, por definicion, usar el servicio fuera de su cliente previsto. MegaDaemon tiene una relacion delicate con Antigravity (`antigravity_gateway.rs`, `antigravity_endpoint.rs`) y con los limites que ya ha identificado (cuentas baneadas por usar el login fuera de Antigravity). **No se debe replicar este modo en MegaDaemon**; si acaso, la leccion utilizable es la positiva: separar el motor de razonamiento del acceso al sistema.
 - **Dependencia fuerte de chrome-use**: no es una dependencia Rust sino un binario externo cuyo contrato (esperar al compositor, detectar el fin del streaming) puede cambiar sin aviso. La logica de parseo del DOM es fragile por naturaleza.
 - **Credenciales en el navegador**: la sesion web autenticada es el activo mas valioso del usuario; cualquier fuga en la extension es una fuga de la cuenta completa. El ledger y la ausencia de tuneles son buenas practicas.

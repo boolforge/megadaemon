@@ -31,17 +31,22 @@ El frontend tiene una pantalla de cuenta (src/AccountSettings.tsx) con inicio de
 
 2. **Cifrado de extremo a extremo con un crate de protocolo separado del de criptografia.** La idea: el protocolo del equipo (serializacion, claves derivadas, HMAC, normalizacion unicode) vive en un crate, y la criptografia (HPKE, ed25519, ChaCha20-Poly1305) en otro, de modo que el formato del mensaje se puede evolving sin tocar la criptografia y viceversa. Por que es buena: son dos cosas que cambian por motivos distintos y con ritmos distintos; separarlas permite revisar el protocolo sin auditar criptografia y cambiar la criptografia sin romper el formato. Es la misma disciplina de separacion que usa MegaDaemon entre modulos. Donde esta: crates/hangar-team-crypto/ y crates/hangar-team-protocol/.
 
-3. **La vista de inicio por repositorio, con un calendario de commits propio.** La idea: en vez de una lista de sesiones, la pantalla de inicio muestra una carta por repositorio con sus sesiones, los cambios abiertos, los ultimos commits, los servidores de desarrollo levantados y un calendario de actividad con los dias de la semana y una leyenda; el calendario se recarga cuando cambia el conjunto de carpetas conocidas, que pueden llegar despues del primer render. Por que es buena: convierte unGets de procesos en una vista de trabajo, y el detalle de recargar cuando cambia la entrada evita un estado incoherente en el primer pintado. Es un patron aplicable a la Web UI de MegaDaemon (`webui.rs`) y a la vista de repos de `board.rs`. Donde esta: el componente de calendario de actividad y la logica de recarga por clave de carpetas en el frontend.
+3. **La vista de inicio por repositorio, con un calendario de commits propio.** La idea: en vez de una lista de sesiones, la pantalla de inicio muestra una carta por repositorio con sus sesiones, los cambios abiertos, los ultimos commits, los servidores de desarrollo levantados y un calendario de actividad con los dias de la semana y una leyenda; el calendario se recarga cuando cambia el conjunto de carpetas conocidas, que pueden llegar despues del primer render. Por que es buena: convierte una lista de procesos en una vista de trabajo, y el detalle de recargar cuando cambia la entrada evita un estado incoherente en el primer pintado. Es un patron aplicable a la Web UI de MegaDaemon (`webui.rs`) y a la vista de repos de `board.rs`. Donde esta: el componente de calendario de actividad y la logica de recarga por clave de carpetas en el frontend.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - El **aviso de colision de ficheros** es la idea de mayor rendimiento inmediato: `rust-core/src/delegate.rs` y `subagentes.rs` reparten trabajo entre agentes sin conocer el solape de ficheros, y `rust-core/src/board.rs` podria mantener un registro de ficheros reservados por tarea y avisar antes de repartir. Es el guard que falta en el motor de delegacion.
 - El **cifrado de extremo a extremo para lo compartido** encaja con `rust-core/src/mesh.rs`: si el movil y el PC comparten notas, tareas o estado del agente, ese trafico va cifrado con acuerdo de claves y firma, y el crate de protocolo separado del de criptografia es la forma de organizarlo. `rust-core/src/secretos.rs` y `signing_vault.rs` son los aliados naturales.
 - La **separacion protocolo/criptografia** como criterio de organizacion encaja con `rust-core/src/protocol_acp/`, que ya separa sesion, transporte, permisos y updates: la misma idea aplicada a la parte de reparto de tareas.
 
+- **Puerto directo:** `src-tauri/src/claims.rs` (`Overlap`) -> `rust-core/src/delegate.rs`.
+- **Puerto directo:** `crates/hangar-team-protocol/src/lib.rs` (`ENVELOPE_VERSION`) -> `rust-core/src/service_identity.rs`.
+- **Puerto directo:** `src/ActivityCalendar.tsx` (`ActivityCalendar`) -> `rust-core/src/webui.rs`.
+
 ## Riesgos
 
-- **MIT**: permisiva. Documentar y reescribir.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Producto de escritorio de escritorio, no daemon**: la mayor parte del valor es la UI (panel, calendario, tarjetas). Para MegaDaemon, que es un daemon con Web UI, solo las ideas de colision, cifrado y estructura de crates son aprovechables.
 - **Beta declarado y multi-agente con escritura concurrente**: el propio README avisa de que las funciones pueden cambiar y quedan rugosidades. La combinacion de varios agentes escribiendo en el mismo repositorio es precisamente donde un producto en beta puede perder datos; las ideas hay que tomarlas con reservas sobre su madurez.
 - **Criptografia propia con HPKE y ed25519**: las primitivas elegidas son correctas y hay crate auditado (subtle, zeroize), pero implementar el acuerdo de claves es delicado. Para MegaDaemon, que ya tiene `cert_vault.rs` y `signing_vault.rs`, la leccion es la estructura de crates, no la implementacion.

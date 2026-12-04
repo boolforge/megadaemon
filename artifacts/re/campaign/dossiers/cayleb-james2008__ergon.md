@@ -32,19 +32,24 @@ El servidor expone el grafo de trabajo por HTTP y el acceso movil por la ruta de
 
 1. **Paquete de auditoria determinista y verificable de forma independiente.** La idea: el estado auditable de la instancia (cadena de recibos, digests de ficheros con su numero de revisiones, digest de memoria, configuracion de rutinas e historial) se exporta como un unico documento con esquema versionado y hash determinista, que cualquiera puede verificar por su cuenta. Por que es buena: convierte la trazabilidad en un artefacto transportable y auditable por un tercero, no en un panel interno que solo el operador ve. Es exactamente el patron que el gate de propiedad intelectual de MegaDaemon exige: prueba de que se hizo y de que se puede comprobar. Donde esta: src/audit_bundle.rs (la combinacion de fuentes, la version de esquema, el hash determinista y la verificacion independiente).
 
-2. **Cadena de recibos con hash para cada accion del agente.** La idea: las acciones que el agente ejecuta y los ficheros que toca se encadenan en recibos con SHA-256, de modo que el paquete de auditoria incluye una cadena que se puede verificar. Por que es buena: es la diferencia entre un registro (un log) y una prueba (una cadena verificable), y es la misma idea que aporta la atestación de gptme pero con un encadenamiento explicito. Donde esta: src/audit_bundle.rs (la cadena de recibos verificada) y el modulo que la produce.
+2. **Cadena de recibos con hash para cada accion del agente.** La idea: las acciones que el agente ejecuta y los ficheros que toca se encadenan en recibos con SHA-256, de modo que el paquete de auditoria incluye una cadena que se puede verificar. Por que es buena: es la diferencia entre un registro (un log) y una prueba (una cadena verificable), y es la misma idea que aporta la atestacion de gptme pero con un encadenamiento explicito. Donde esta: src/audit_bundle.rs (la cadena de recibos verificada) y el modulo que la produce.
 
 3. **El agente construye sus propias herramientas y las propone para instalacion.** La idea: cuando el empleado repite una tarea, el agente escribe una herramienta reutilizable, la prueba en sandbox y envia una tarjeta de propuesta; el usuario puede instalarla para si o compartirla con la biblioteca de la empresa. Por que es buena: es un motor de auto-mejora con un bucle cerrado y verificable (la herramienta se prueba antes de proponerse) y con un humano en el bucle de forma natural. Es de las pocas implementaciones reales de auto-mejora con criterios de aceptacion claros. Donde esta: la generacion y las pruebas en sandbox de herramientas, y la tarjeta de propuesta en el flujo de permisos.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - El **paquete de auditoria determinista** encaja directamente con rust-core/src/recordings.rs: MegaDaemon ya graba acciones y tiene gates.rs; el salto es exportar un documento con hash determinista y esquema versionado que se pueda verificar fuera del daemon. Eso serviria como evidencia ante el gate de propiedad intelectual.
 - El **motor de herramientas propuestas por el propio agente** es la evolucion natural de rust-core/src/agent_mejora.rs y skills.rs: el daemon podria detectar una tarea repetida, generar una skill nueva, probarla en sandbox (sandbox_linux.rs, script_sandbox.rs) y proponerla al usuario antes de activarla. El bucle de propuesta y prueba es lo que falta para que la auto-mejora sea segura.
 - Los **limites duros de seguridad con valores minimos y maximos explicitos** (iteraciones de PBKDF2, vida de sesion, longitud de contrasena) son un buen patron para rust-core/src/secretos.rs y argon2.rs: los limites se expresan como constantes con minimo y maximo, no como numeros magicos.
 
+- **Puerto directo:** `src/audit_bundle.rs` (`AUDIT_BUNDLE_SCHEMA`) -> `rust-core/src/recordings.rs`.
+- **Puerto directo:** `src/receipts.rs` (`build_chain`) -> `rust-core/src/call_recorder.rs`.
+- **Puerto directo:** `src/self_improve.rs` (`ArtifactEvolution`) -> `rust-core/src/agent_mejora.rs`.
+
 ## Riesgos
 
-- **MIT**: permisiva. Documentar y reescribir.
+
+- **Licencia MIT**: permiso de copia claro; puerto directo, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Producto de empresa, no de daemon personal**: multiusuario, multi-rol, con OIDC y ambitos de visibilidad por compania y por cliente. Casi todo eso es fuera del alcance de MegaDaemon, que es monousuario en el movil. Lo transferible es el patron de auditoria y el de herramientas propuestas; el modelo de permisos por rol y cliente, no.
 - **Riesgo de los artefactos generados**: el agente escribe herramientas ejecutables y las propone como reutilizables. Sin un sandbox estricto y una revision, es una via de ejecucion de codigo no revisado. El repo lo hace en sandbox y con aprobacion; en MegaDaemon habria que extremarlo, porque el motor de auto-mejora (agent_mejora.rs) ya escribe en el sistema.
 - **Criptografia propia de nuevo**: PBKDF2 a mano y comprobaciones de integridad propias. Es razonable para un binario pequeno, pero MegaDaemon ya tiene argon2.rs y cert_vault.rs: no hay que reimplementar criptografia.
