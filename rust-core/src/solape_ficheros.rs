@@ -188,7 +188,7 @@ pub fn solapes(
             });
         }
     }
-    salida.sort_by(|x, y| y.nivel.cmp(&x.nivel));
+    salida.sort_by_key(|x| std::cmp::Reverse(x.nivel));
     salida
 }
 
