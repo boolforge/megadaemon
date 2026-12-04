@@ -16,5 +16,9 @@
 # comentarios en espanol y el techo se ha quedado corto.  Se ajusta al valor
 # REAL medido sobre el arbol publicado (22.101) para que el CI no se caiga por
 # trabajo ajeno, y sigue siendo un ratchet: a partir de aqui solo puede bajar.
-idioma|21895
-britanico|13
+# MEASURED (2026-12-04, 13:00): lote de 8 ficheros traducido (brightness,
+# backup_apps, agyshim, self_update, acp_session_store, message_tree,
+# battery_advanced, mesh) y 2 con grafias britanicas corregidas (rrf_fusion,
+# schema_drift).  El techo baja al valor REAL medido por el gate.
+idioma|20155
+britanico|8

@@ -1,40 +1,40 @@
-//! MegaDaemon v13.4 — Bus de coordinación distribuido («comunismo algorítmico»).
+//! MegaDaemon v13.4 — Distributed coordination bus («algorithmic communism»).
 //!
-//! Este módulo es la pieza que permite que **varias instancias de MegaDaemon**
-//! (la maestra en el móvil Samsung S21 Ultra y las worker en PCs Linux) y
-//! **varios agentes/subagentes** repartan trabajo sin pisarse, migrar a la
-//! vez que se actualizan y dejar rastro de todo en el repo.
+//! This module is the piece that lets **several MegaDaemon instances**
+//! (the master on the Samsung S21 Ultra phone and the workers on Linux PCs) and
+//! **several agents/subagents** share work without stepping on each other, migrate
+//! while they update, and leave a trace of everything in the repo.
 //!
-//! No hay servidor externo: el bus es **un fichero compartido** (el tablón,
-//! `mesh_board.json`) más un **journal** en NDJSON. Todo el protocolo es
-//! local, determinista y auditable.
+//! There is no external server: the bus is **a shared file** (the board,
+//! `mesh_board.json`) plus a **journal** in NDJSON. The whole protocol is
+//! local, deterministic and auditable.
 //!
-//! # Cómo se evita el pisado entre instancias
+//! # How stepping on each other between instances is avoided
 //!
-//! 1. **Lock de fichero** (`O_CREAT|O_EXCL` + `flock`) alrededor de *toda*
-//!    operación leer→modificar→escribir. Sin lock, dos instancias pueden
-//!    intercalar escrituras y corromper el JSON.
-//! 2. **Re-lectura bajo lock**: nunca se confía en la copia en memoria; cada
-//!    mutación relee el tablón del disco, de modo que la vista es la última.
-//! 3. **Lease con caducidad**: una tarea sólo está bloqueada mientras su
-//!    `lease_until` no expira. Si el dueño muere, otra instancia puede
-//!    *robar* el lease (nada queda bloqueado para siempre).
-//! 4. **Merge por campo, nunca sobrescritura**: `merge_peer` gana el
-//!    `last_seen` más nuevo, conserva el claim con el lease más largo y
-//!    **une** las capacidades. Un peer nunca borra lo que otra instancia tiene.
-//! 5. **Ámbito de git por instancia**: cada instancia sólo commitea sus rutas
-//!    (`instances/<id>/`, `state/<id>/`, `reports/<id>/`), así que dos
-//!    instancias no pelean por los mismos ficheros del repo.
-//! 6. **Prioridad de reparto**: la maestra (móvil) primero, luego mayor
-//!    `priority`, luego menor `load`.
+//! 1. **File lock** (`O_CREAT|O_EXCL` + `flock`) around the *whole*
+//!    read→modify→write operation. Without a lock, two instances can
+//!    interleave writes and corrupt the JSON.
+//! 2. **Re-read under the lock**: the in-memory copy is never trusted; every
+//!    mutation re-reads the board from disk, so the view is the latest one.
+//! 3. **Lease with expiration**: a task is only locked while its
+//!    `lease_until` has not expired. If the owner dies, another instance can
+//!    *steal* the lease (nothing stays locked forever).
+//! 4. **Merge per field, never overwrite**: `merge_peer` wins with the
+//!    newest `last_seen`, keeps the claim with the longest lease and
+//!    **unions** the capabilities. A peer never deletes what another instance has.
+//! 5. **Git scope per instance**: each instance only commits its own paths
+//!    (`instances/<id>/`, `state/<id>/`, `reports/<id>/`), so that two
+//!    instances do not fight over the same repo files.
+//! 6. **Dispatch priority**: the master (phone) first, then higher
+//!    `priority`, then lower `load`.
 //!
-//! # Formato en disco
+//! # On-disk format
 //!
 //! ```text
-//! <state_dir>/instance.json        -> InstanceInfo (identidad de esta instancia)
-//! <state_dir>/mesh_board.json      -> tablón compartido (peers/claims/tasks/agents)
-//! <state_dir>/mesh_journal.ndjson  -> journal de eventos (una línea JSON por evento)
-//! <state_dir>/mesh_board.json.lock -> lock temporal de exclusión mutua
+//! <state_dir>/instance.json        -> InstanceInfo (identity of this instance)
+//! <state_dir>/mesh_board.json      -> shared board (peers/claims/tasks/agents)
+//! <state_dir>/mesh_journal.ndjson  -> event journal (one JSON line per event)
+//! <state_dir>/mesh_board.json.lock -> temporary mutual exclusion lock
 //! ```
 
 use serde::{Deserialize, Serialize};
@@ -51,35 +51,35 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 // Constantes
 // ---------------------------------------------------------------------------
 
-/// Versión del esquema de datos del tablón (`mesh_board.json`).
+/// Schema version of the board data (`mesh_board.json`).
 pub const BOARD_SCHEMA: u32 = 2;
 
-/// Nombre del fichero de identidad de la instancia.
+/// Name of the instance identity file.
 pub const INSTANCE_FILE: &str = "instance.json";
-/// Nombre del fichero del tablón compartido.
+/// Name of the shared board file.
 pub const BOARD_FILE: &str = "mesh_board.json";
-/// Nombre del journal de eventos.
+/// Name of the event journal.
 pub const JOURNAL_FILE: &str = "mesh_journal.ndjson";
 
-/// Duración por defecto del lease de una tarea reclamada (segundos).
+/// Default duration of the lease of a claimed task (seconds).
 pub const DEFAULT_LEASE_SECS: i64 = 300;
-/// Segundos sin señal tras los cuales un peer se considera **rancio** y se poda.
+/// Seconds without a signal after which a peer is considered **stale** and is pruned.
 pub const STALE_PEER_SECS: i64 = 90;
-/// Segundos de gracia antes de aplazar una tarea a una instancia con más
-/// prioridad (evita el hambre del worker si la maestra no la quiere).
+/// Grace seconds before deferring a task to an instance with more
+/// priority (it avoids the worker starving if the master does not want it).
 pub const DEFER_GRACE_SECS: i64 = 30;
-/// Timeout del lock de fichero (ms).
+/// Timeout of the file lock (ms).
 pub const LOCK_TIMEOUT_MS: u64 = 5_000;
-/// Pausa entre reintentos del lock (ms).
+/// Pause between lock retries (ms).
 pub const LOCK_RETRY_MS: u64 = 20;
-/// Antigüedad a partir de la cual un lock se considera huérfano (segundos).
+/// Age from which a lock is considered orphaned (seconds).
 pub const STALE_LOCK_SECS: i64 = 120;
 
 // ---------------------------------------------------------------------------
 // Tiempo (sin dependencias de calendario: ISO-8601 UTC fijo, ordenable)
 // ---------------------------------------------------------------------------
 
-/// Segundos transcurridos desde el epoch UNIX.
+/// Seconds elapsed since the UNIX epoch.
 pub fn unix_now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -87,15 +87,15 @@ pub fn unix_now() -> i64 {
         .unwrap_or(0)
 }
 
-/// Timestamp actual en ISO-8601 UTC (`2024-05-05T12:33:21Z`).
+/// Current timestamp in ISO-8601 UTC (`2024-05-05T12:33:21Z`).
 ///
-/// Formato de ancho fijo: el orden lexicográfico coincide con el cronológico,
-/// que es lo que permite comparar leases sin parsearlos.
+/// Fixed width format: the lexicographic order matches the chronological one,
+/// which is what allows comparing leases without parsing them.
 pub fn now_iso() -> String {
     iso_from_epoch(unix_now())
 }
 
-/// Convierte epoch UNIX a `(año, mes, día)`.
+/// Converts a UNIX epoch to `(year, month, day)`.
 fn iso_from_epoch(secs: i64) -> String {
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
@@ -111,7 +111,7 @@ fn iso_from_epoch(secs: i64) -> String {
     )
 }
 
-/// Días desde epoch → fecha civil (algoritmo de Hinnant, dominio civil).
+/// Days since epoch → civil date (Hinnant algorithm, civil domain).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -139,7 +139,7 @@ pub fn iso_to_epoch(s: &str) -> Option<i64> {
     let h = num(11, 2)?;
     let mi = num(14, 2)?;
     let se = num(17, 2)?;
-    // Días desde epoch (algoritmo inverso de Hinnant).
+    // Days since epoch (inverse Hinnant algorithm).
     let y_adj = if mo <= 2 { y - 1 } else { y };
     let era = if y_adj >= 0 { y_adj } else { y_adj - 399 } / 400;
     let yoe = (y_adj - era * 400) as u64;
@@ -151,29 +151,29 @@ pub fn iso_to_epoch(s: &str) -> Option<i64> {
 }
 
 // ---------------------------------------------------------------------------
-// Identidad de la instancia
+// Instance identity
 // ---------------------------------------------------------------------------
 
-/// Ficha de una instancia dentro del mesh.
+/// Record of an instance inside the mesh.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct InstanceInfo {
-    /// Identificador único y estable de la instancia.
+    /// Unique and stable identifier of the instance.
     pub id: String,
     /// Rol (`master` / `worker`).
     pub role: String,
-    /// Nombre del host.
+    /// Host name.
     pub hostname: String,
     /// Plataforma (`android-arm64`, `linux-x86_64`, ...).
     pub platform: String,
-    /// Versión del binario.
+    /// Version of the binary.
     pub version: String,
     /// Capacidades declaradas (`firma`, `reverse`, `npu`, ...).
     pub capabilities: Vec<String>,
-    /// Dirección de contacto (host:port) si se conoce.
+    /// Contact address (host:port) if it is known.
     pub addr: String,
-    /// `true` si esta instancia es la maestra (la del móvil).
+    /// `true` if this instance is the master (the one on the phone).
     pub master: bool,
-    /// Prioridad de reparto (mayor = antes).
+    /// Dispatch priority (higher = sooner).
     pub priority: i32,
     /// Último latido (ISO-8601 UTC).
     pub last_seen: String,
@@ -181,17 +181,17 @@ pub struct InstanceInfo {
     pub load: f32,
 }
 
-/// Identificador de esta instancia: hash de **host + MAC**.
+/// Identifier of this instance: hash of **host + MAC**.
 ///
-/// MEDIDO (2026-12-03): antes el hash llevaba tambien el **boot id**, que
-/// CAMBIA en cada reinicio => cada arranque era una instancia NUEVA en el
-/// tablero (el movil aparecia hasta tres veces: "ecd2927...", "samsung" y
-/// otra).  El doc decia "estable entre reinicios" y el codigo no lo era.
+/// MEASURED (2026-12-03): before, the hash also carried the **boot id**, which
+/// CHANGES on every reboot => every boot was a NEW instance on the
+/// board (the phone showed up up to three times: "ecd2927...", "samsung" and
+/// another one).  The doc said "stable across reboots" and the code was not.
 ///
-/// Ahora el id se deriva del host y de la MAC (que NO cambian al
-/// reiniciar) y, encima, el id PERSISTIDO en `instance.json` manda sobre
-/// este (ver `instance_id_de`): la identidad de una instalacion no
-/// depende de como se llame el host ni de cuando arrancar.
+/// Now the id is derived from the host and the MAC (which do NOT change on
+/// reboot) and, on top of that, the id PERSISTED in `instance.json` wins over
+/// this one (see `instance_id_de`): the identity of an installation does not
+/// depend on what the host is called nor on when it booted.
 pub fn instance_id() -> String {
     let material = format!("{}|{}", hostname(), mac_addr());
     let digest = Sha256::digest(material.as_bytes());
@@ -202,7 +202,7 @@ pub fn instance_id() -> String {
     out
 }
 
-/// Nombre del host (best effort).
+/// Host name (best effort).
 pub fn hostname() -> String {
     if let Ok(h) = fs::read_to_string("/proc/sys/kernel/hostname") {
         let h = h.trim();
@@ -218,7 +218,7 @@ pub fn hostname() -> String {
     "unknown-host".to_string()
 }
 
-/// Primera MAC no-loopback del sistema (best effort).
+/// First non-loopback MAC of the system (best effort).
 pub fn mac_addr() -> String {
     if let Ok(entries) = fs::read_dir("/sys/class/net") {
         let mut found: Vec<String> = Vec::new();
@@ -250,7 +250,7 @@ pub fn mac_addr() -> String {
     "00:00:00:00:00:00".to_string()
 }
 
-/// Identificador de arranque del kernel (cambia en cada boot).
+/// Boot identifier of the kernel (it changes on every boot).
 pub fn boot_id() -> String {
     if let Ok(id) = fs::read_to_string("/proc/sys/kernel/random/boot_id") {
         let id = id.trim();
@@ -265,7 +265,7 @@ pub fn boot_id() -> String {
     "unknown-boot".to_string()
 }
 
-/// ¿Estamos en Android? (el móvil es la instancia maestra).
+/// Are we on Android? (the phone is the master instance).
 pub fn platform_is_android() -> bool {
     if cfg!(target_os = "android") {
         return true;
@@ -276,7 +276,7 @@ pub fn platform_is_android() -> bool {
     std::env::var("ANDROID_ROOT").is_ok() || std::env::var("ANDROID_DATA").is_ok()
 }
 
-/// Descripción de plataforma (`android-arm64`, `linux-x86_64`, ...).
+/// Platform description (`android-arm64`, `linux-x86_64`, ...).
 pub fn platform_string() -> String {
     let os = if platform_is_android() {
         "android".to_string()
@@ -286,7 +286,7 @@ pub fn platform_string() -> String {
     format!("{}-{}", os, std::env::consts::ARCH)
 }
 
-/// Carga del sistema normalizada (0.0 - 1.0) a partir de `/proc/loadavg`.
+/// Normalized system load (0.0 - 1.0) from `/proc/loadavg`.
 pub fn current_load() -> f32 {
     if let Ok(s) = fs::read_to_string("/proc/loadavg") {
         if let Some(v) = s
@@ -303,7 +303,7 @@ pub fn current_load() -> f32 {
     0.0
 }
 
-/// Dirección local IPv4 (best effort, sin enviar tráfico).
+/// Local IPv4 address (best effort, without sending traffic).
 pub fn local_addr() -> String {
     if let Ok(sock) = std::net::UdpSocket::bind("0.0.0.0:0") {
         if sock.connect("8.8.8.8:80").is_ok() {
@@ -315,7 +315,7 @@ pub fn local_addr() -> String {
     "127.0.0.1".to_string()
 }
 
-/// Directorio de estado por defecto de la instancia.
+/// Default state directory of the instance.
 pub fn default_state_dir() -> String {
     if let Ok(dir) = std::env::var("MEGADAEMON_STATE_DIR") {
         if !dir.trim().is_empty() {
@@ -332,50 +332,50 @@ pub fn default_state_dir() -> String {
     }
 }
 
-/// Ruta del `instance.json` de un directorio de estado.
+/// Path of the `instance.json` of a state directory.
 pub fn instance_path(state_dir: &str) -> PathBuf {
     Path::new(state_dir).join(INSTANCE_FILE)
 }
 
-/// La identidad PERSISTIDA de la instancia de un directorio de estado.
+/// The PERSISTED identity of the instance of a state directory.
 ///
-/// MEDIDO (2026-12-03): el daemon escribe `instance.json` en formato MESH
-/// (id, rol, host, plataforma...), no en formato de coordinacion => lo que
-/// leia el otro formato fallaba y por eso el rol salia "unknown".
+/// MEASURED (2026-12-03): the daemon writes `instance.json` in MESH
+/// format (id, role, host, platform...), not in coordination format => what
+/// read the other format failed and that is why the role came out "unknown".
 pub fn instance_info(state_dir: &str) -> Option<InstanceInfo> {
     load_instance(&instance_path(state_dir))
 }
 
-/// El id de ESTA instancia: el persistido si existe, el calculado si no.
+/// The id of THIS instance: the persisted one if it exists, the computed one if not.
 ///
-/// Es la una fuente de verdad de la identidad: el latido, las respuestas,
-/// el tablero y el registro de instancias usan todos este valor, asi que
-/// el movil sale UNA vez (y no una por cada nombre de nodo).
+/// It is the single source of truth of the identity: the heartbeat, the replies,
+/// the board and the registry of instances all use this value, so the
+/// phone shows up ONCE (and not once per node name).
 pub fn instance_id_de(state_dir: &str) -> String {
     instance_info(state_dir)
         .map(|i| i.id)
         .unwrap_or_else(instance_id)
 }
 
-/// Ruta del tablón compartido de un directorio de estado.
+/// Path of the shared board of a state directory.
 pub fn board_path(state_dir: &str) -> PathBuf {
     Path::new(state_dir).join(BOARD_FILE)
 }
 
-/// Ruta del journal de un directorio de estado.
+/// Path of the journal of a state directory.
 pub fn journal_path(state_dir: &str) -> PathBuf {
     Path::new(state_dir).join(JOURNAL_FILE)
 }
 
-/// ¿Esta instancia es la **maestra**?
+/// Is this instance the **master**?
 ///
-/// La maestra es la del móvil: se marca `master: true` cuando el host es
-/// Android **o** cuando el `instance.json` local lo declara explícitamente.
+/// The master is the one on the phone: it is marked `master: true` when the host is
+/// Android **or** when the local `instance.json` declares it explicitly.
 pub fn is_master() -> bool {
     master_for_dir(&default_state_dir())
 }
 
-/// ¿Es maestra esta instancia según su directorio de estado?
+/// Is this instance the master according to its state directory?
 fn master_for_dir(state_dir: &str) -> bool {
     if let Some(inst) = load_instance(&instance_path(state_dir)) {
         if inst.master {
@@ -385,7 +385,7 @@ fn master_for_dir(state_dir: &str) -> bool {
     platform_is_android()
 }
 
-/// Construye la ficha de la instancia local (la que corre en este proceso).
+/// Builds the record of the local instance (the one running in this process).
 pub fn load_local_instance(caps: Vec<String>) -> InstanceInfo {
     let master = is_master();
     InstanceInfo {
@@ -407,23 +407,23 @@ pub fn load_local_instance(caps: Vec<String>) -> InstanceInfo {
     }
 }
 
-/// **Despliega el bus de coordinación** en el estado local.
+/// **Deploys the coordination bus** in the local state.
 ///
-/// MEASURED (2026-11-23): `Mesh::attach` no lo llamaba NADIE, así que el
-/// fichero `mesh_board.json` no se creaba nunca y la UI decía, en todas las
-/// instancias, "Bus de coordinación no desplegado" ⇒ el enjambre no existia
-/// aunque el código del bus estuviera entero.
+/// MEASURED (2026-11-23): nobody called `Mesh::attach`, so the
+/// `mesh_board.json` file was never created and the UI said, on every
+/// instance, "Coordination bus not deployed" ⇒ the swarm did not exist
+/// even though the bus code was complete.
 ///
-/// Esta función:
-///  1) publica la instancia local en el tablero (crea el fichero si no hay);
-///  2) renueva su latido.
+/// This function:
+///  1) publishes the local instance on the board (it creates the file if there is none);
+///  2) renews its heartbeat.
 ///
-/// Es idempotente y barata (un JSON pequeño), así que se puede llamar en
-/// cada arranque y en cada latido.
+/// It is idempotent and cheap (a small JSON), so it can be called on
+/// every boot and on every heartbeat.
 pub fn desplegar_bus(state_dir: &str) -> Result<Value, String> {
     let board = board_path(state_dir);
-    // La identidad guardada (instance.json) manda: asi el rol y las
-    // capacidades se pueden cambiar sin que el tablero losing la guardia.
+    // The saved identity (instance.json) wins: that way the role and the
+    // capabilities can be changed without the board losing the watch.
     let inst_path = instance_path(state_dir);
     let mut me = load_instance(&inst_path).unwrap_or_else(|| load_local_instance(capacidades()));
     me.last_seen = now_iso();
@@ -441,8 +441,8 @@ pub fn desplegar_bus(state_dir: &str) -> Result<Value, String> {
     }))
 }
 
-/// Capacidades declaradas por esta instancia (las del catálogo, con las
-/// dependencias realmente satisfechas).
+/// Capabilities declared by this instance (the ones of the catalog, with the
+/// dependencies really satisfied).
 fn capacidades() -> Vec<String> {
     crate::capability::registry()
         .iter()
@@ -450,15 +450,15 @@ fn capacidades() -> Vec<String> {
         .collect()
 }
 
-/// **Latido**: renueva la presencia de esta instancia en el tablero.
+/// **Heartbeat**: renews the presence of this instance on the board.
 ///
-/// Si el tablero no existe, lo crea (despliega el bus).  Así, arrancar el
-/// daemon en cualquier instancia la conecta al enjambre.
+/// If the board does not exist, it creates it (deploys the bus).  That way, starting
+/// the daemon on any instance connects it to the swarm.
 pub fn latido(state_dir: &str) -> Result<Value, String> {
     desplegar_bus(state_dir)
 }
 
-/// Marca (o desmarca) esta instancia como maestra en su `instance.json`.
+/// Marks (or unmarks) this instance as master in its `instance.json`.
 pub fn set_master(state_dir: &str, master: bool) -> Result<(), String> {
     fs::create_dir_all(state_dir).map_err(|e| format!("create {}: {}", state_dir, e))?;
     let path = instance_path(state_dir);
@@ -473,13 +473,13 @@ pub fn set_master(state_dir: &str, master: bool) -> Result<(), String> {
     save_instance(&path, &inst)
 }
 
-/// Carga el `instance.json` si existe.
+/// Loads the `instance.json` if it exists.
 fn load_instance(path: &Path) -> Option<InstanceInfo> {
     let raw = fs::read_to_string(path).ok()?;
     serde_json::from_str::<InstanceInfo>(&raw).ok()
 }
 
-/// Guarda el `instance.json`.
+/// Saves the `instance.json`.
 fn save_instance(path: &Path, inst: &InstanceInfo) -> Result<(), String> {
     let data =
         serde_json::to_string_pretty(inst).map_err(|e| format!("serialize instance: {}", e))?;
@@ -487,27 +487,27 @@ fn save_instance(path: &Path, inst: &InstanceInfo) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// Tablón: tareas, claims y agentes
+// Board: tasks, claims and agents
 // ---------------------------------------------------------------------------
 
-/// Una tarea publicada en el tablón.
+/// A task published on the board.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct MeshTask {
-    /// Identificador de la tarea (único en el tablón).
+    /// Identifier of the task (unique on the board).
     pub task_id: String,
-    /// Título legible.
+    /// Readable title.
     pub title: String,
     /// Capacidad requerida (`""` = cualquiera).
     pub capability: String,
-    /// Prioridad (mayor = antes).
+    /// Priority (higher = sooner).
     pub priority: i32,
-    /// Carga útil libre.
+    /// Free payload.
     pub payload: Value,
-    /// Fecha de publicación (ISO-8601 UTC).
+    /// Publication date (ISO-8601 UTC).
     pub created_at: String,
-    /// Duración del lease en segundos.
+    /// Duration of the lease in seconds.
     pub lease_secs: i64,
-    /// Estado (`published`, `claimed`, `done`, `failed`).
+    /// State (`published`, `claimed`, `done`, `failed`).
     pub state: String,
 }
 
@@ -527,45 +527,45 @@ impl MeshTask {
     }
 }
 
-/// Un reclamo sobre una tarea: la "propiedad" temporal de una tarea.
+/// A claim over a task: the temporary "ownership" of a task.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct TaskClaim {
     /// Tarea reclamada.
     pub task_id: String,
-    /// Instancia propietaria del lease.
+    /// Instance that owns the lease.
     pub owner: String,
-    /// Momento de la reclamación (ISO-8601 UTC).
+    /// Moment of the claim (ISO-8601 UTC).
     pub claimed_at: String,
-    /// Fin del lease (ISO-8601 UTC). Pasado ese tiempo, otra instancia puede robarlo.
+    /// End of the lease (ISO-8601 UTC). Past that time, another instance can steal it.
     pub lease_until: String,
     /// Progreso 0-100.
     pub progress: u8,
-    /// Estado (`claimed`, `running`, `done`, `failed`).
+    /// State (`claimed`, `running`, `done`, `failed`).
     pub state: String,
 }
 
-/// Registro de la actividad de un agente o subagente.
+/// Record of the activity of an agent or subagent.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct AgentTask {
-    /// Nombre del agente.
+    /// Name of the agent.
     pub agent: String,
     /// Tarea realizada.
     pub task: String,
     /// Tipo de trabajo (`firma`, `reverse`, `npu`, ...).
     pub kind: String,
-    /// Estado (`running`, `done`, `failed`).
+    /// State (`running`, `done`, `failed`).
     pub status: String,
-    /// Resumen del resultado.
+    /// Summary of the result.
     pub result_digest: Option<String>,
     /// Inicio (ISO-8601 UTC).
     pub started_at: String,
     /// Fin (ISO-8601 UTC).
     pub finished_at: Option<String>,
-    /// Feedback o causa del fallo.
+    /// Feedback or cause of the failure.
     pub feedback: Option<String>,
 }
 
-/// Estado interno del tablón en disco (`mesh_board.json`).
+/// Internal state of the board on disk (`mesh_board.json`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct BoardFile {
     #[serde(default = "default_schema")]
@@ -582,7 +582,7 @@ struct BoardFile {
     updated_at: String,
 }
 
-/// Esquema por defecto de un tablón recién creado.
+/// Default schema of a freshly created board.
 fn default_schema() -> u32 {
     BOARD_SCHEMA
 }
@@ -601,15 +601,15 @@ impl Default for BoardFile {
 }
 
 // ---------------------------------------------------------------------------
-// Bus de coordinación
+// Coordination bus
 // ---------------------------------------------------------------------------
 
-/// El bus: tablón compartido + identidad local + vista de peers y claims.
+/// The bus: shared board + local identity + view of peers and claims.
 #[derive(Debug, Clone)]
 pub struct Mesh {
-    /// Ruta del tablón (`.../mesh_board.json`).
+    /// Path of the board (`.../mesh_board.json`).
     pub board_path: String,
-    /// Esta instancia.
+    /// This instance.
     pub me: InstanceInfo,
     /// Peers conocidos (excluye a `me`).
     pub peers: Vec<InstanceInfo>,
@@ -618,10 +618,10 @@ pub struct Mesh {
 }
 
 impl Mesh {
-    /// Abre (o crea) el bus en un directorio de estado.
+    /// Opens (or creates) the bus in a state directory.
     ///
-    /// Carga/crea `instance.json` y `mesh_board.json`, con lock de fichero
-    /// para que dos procesos que arranquen a la vez no se pisen.
+    /// It loads/creates `instance.json` and `mesh_board.json`, with a file lock
+    /// so that two processes starting at the same time do not step on each other.
     pub fn open(state_dir: &str) -> Result<Mesh, String> {
         fs::create_dir_all(state_dir).map_err(|e| format!("create {}: {}", state_dir, e))?;
         let inst_path = instance_path(state_dir);
@@ -648,11 +648,11 @@ impl Mesh {
         Self::attach_with_identity(&board_str, me)
     }
 
-    /// Abre el bus sobre un tablón concreto con una identidad concreta.
+    /// Opens the bus over a concrete board with a concrete identity.
     ///
-    /// Útil cuando varias instancias comparten el mismo tablón (por ejemplo
-    /// a través de una carpeta sincronizada por git) pero son máquinas
-    /// distintas.
+    /// Useful when several instances share the same board (for example
+    /// through a folder synchronized by git) but they are different
+    /// machines.
     pub fn attach(board_path: &str, me: InstanceInfo) -> Result<Mesh, String> {
         Self::attach_with_identity(board_path, me)
     }
@@ -696,14 +696,14 @@ impl Mesh {
         Ok(mesh)
     }
 
-    /// Relee el tablón del disco (sin lock) y actualiza la vista local.
+    /// Re-reads the board from disk (without the lock) and updates the local view.
     pub fn refresh(&mut self) -> Result<(), String> {
         let board = read_board(Path::new(&self.board_path))?;
         self.sync_from(&board);
         Ok(())
     }
 
-    /// Actualiza la vista local a partir de un tablón ya leído.
+    /// Updates the local view from an already read board.
     fn sync_from(&mut self, board: &BoardFile) {
         self.peers = board
             .peers
@@ -714,7 +714,7 @@ impl Mesh {
         self.claims = board.claims.clone();
     }
 
-    /// Escribe el tablón de forma atómica (tmp + rename) y refresca la vista.
+    /// Writes the board atomically (tmp + rename) and refreshes the view.
     fn commit(&mut self, board: &mut BoardFile) -> Result<(), String> {
         let mut me = self.me.clone();
         me.last_seen = now_iso();
@@ -728,10 +728,10 @@ impl Mesh {
         Ok(())
     }
 
-    /// Publica una tarea en el tablón.
+    /// Publishes a task on the board.
     ///
-    /// Si la tarea ya existe y está reclamada, **no** se sobrescribe (eso
-    /// pisaría el trabajo de otra instancia).
+    /// If the task already exists and it is claimed, it is **not** overwritten (that
+    /// would step on the work of another instance).
     pub fn publish(&mut self, task: &MeshTask) -> Result<(), String> {
         let lock = BoardLock::acquire(Path::new(&self.board_path))?;
         let mut board = read_board(Path::new(&self.board_path))?;
@@ -759,18 +759,18 @@ impl Mesh {
         res
     }
 
-    /// Reclama una tarea de forma atómica.
+    /// Claims a task atomically.
     ///
-    /// Gana si ninguna instancia la tiene o si el lease expiró. Respeta la
-    /// prioridad: si hay una instancia viva con mejor ranking (maestra >
-    /// `priority` > menor `load`) y con la capacidad requerida, la tarea se
-    /// aplaza a esa instancia (salvo que haya pasado el periodo de gracia).
+    /// It wins if no instance has it or if the lease expired. It respects the
+    /// priority: if there is a live instance with a better ranking (master >
+    /// `priority` > lower `load`) and with the required capability, the task is
+    /// deferred to that instance (unless the grace period has passed).
     pub fn claim(&mut self, task_id: &str, capability: &str) -> Result<TaskClaim, String> {
         let lock = BoardLock::acquire(Path::new(&self.board_path))?;
         let mut board = read_board(Path::new(&self.board_path))?;
         let now = now_iso();
 
-        // 1) ¿La tarea existe en el tablón y qué capacidad pide?
+        // 1) Does the task exist on the board and what capability does it ask for?
         let task = board.tasks.iter().find(|t| t.task_id == task_id).cloned();
         if let Some(t) = &task {
             if !t.capability.trim().is_empty() && capability.trim() != t.capability.trim() {
@@ -783,7 +783,7 @@ impl Mesh {
             }
         }
 
-        // 2) Claim existente: suyo → renovar; suyo y vivo → error; expirado → robar.
+        // 2) Existing claim: yours → renew; yours and alive → error; expired → steal.
         let mut steal = false;
         if let Some(idx) = board.claims.iter().position(|c| c.task_id == task_id) {
             let existing = board.claims[idx].clone();
@@ -807,7 +807,7 @@ impl Mesh {
                 drop(lock);
                 return Err(err);
             }
-            // Lease expirado: se puede robar (nada queda bloqueado para siempre).
+            // Expired lease: it can be stolen (nothing stays locked forever).
             steal = true;
         }
 
@@ -821,7 +821,7 @@ impl Mesh {
             return Err(err);
         }
 
-        // 4) Reclamo (nuevo o robo de lease expirado).
+        // 4) Claim (new or steal of an expired lease).
         let lease = lease_deadline(task.as_ref().map(|t| t.lease_secs).unwrap_or(0));
         board.claims.retain(|c| c.task_id != task_id);
         let claim = TaskClaim {
@@ -843,7 +843,7 @@ impl Mesh {
         Ok(claim)
     }
 
-    /// Peer vivo con mejor ranking que esta instancia (para aplazar tareas).
+    /// Live peer with a better ranking than this instance (to defer tasks).
     fn better_peer(
         &self,
         board: &BoardFile,
@@ -852,8 +852,8 @@ impl Mesh {
     ) -> Option<InstanceInfo> {
         let now = now_iso();
         let cutoff = iso_from_epoch(unix_now() - stale_peer_secs());
-        // Periodo de gracia: si la tarea lleva publicada un rato, no se aplaza
-        // (el worker no puede quedarse sin trabajo para siempre).
+        // Grace period: if the task has been published for a while, it is not deferred
+        // (the worker cannot stay without work forever).
         if let Some(t) = task {
             if let Some(created) = iso_to_epoch(&t.created_at) {
                 if unix_now() - created > DEFER_GRACE_SECS {
@@ -873,7 +873,7 @@ impl Mesh {
                 && !peer.capabilities.is_empty()
                 && !peer.capabilities.iter().any(|c| c == capability)
             {
-                continue; // el peer no puede hacerla
+                continue; // the peer cannot do it
             }
             if !rank_better(peer, &self.me) {
                 continue;
@@ -886,7 +886,7 @@ impl Mesh {
         best
     }
 
-    /// Latido: actualiza `last_seen` de `me` y poda los peers rancios.
+    /// Heartbeat: updates the `last_seen` of `me` and prunes the stale peers.
     pub fn heartbeat(&mut self) -> Result<(), String> {
         let lock = BoardLock::acquire(Path::new(&self.board_path))?;
         let mut board = read_board(Path::new(&self.board_path))?;
@@ -896,7 +896,7 @@ impl Mesh {
         me.load = current_load();
         upsert_instance(&mut board.peers, &me);
 
-        // Poda de peers rancios (más de N segundos sin señal).
+        // Pruning of stale peers (more than N seconds without a signal).
         let cutoff = iso_from_epoch(unix_now() - stale_peer_secs());
         let before = board.peers.len();
         board
@@ -911,9 +911,9 @@ impl Mesh {
         Ok(())
     }
 
-    /// Libera una tarea con resultado y lo registra en el journal.
+    /// Releases a task with a result and records it in the journal.
     ///
-    /// Sólo se liberan los claims **propios**: jamás se toca el lease de otro.
+    /// Only **own** claims are released: the lease of another one is never touched.
     pub fn release(&mut self, task_id: &str, ok: bool) -> Result<(), String> {
         let lock = BoardLock::acquire(Path::new(&self.board_path))?;
         let mut board = read_board(Path::new(&self.board_path))?;
@@ -928,8 +928,8 @@ impl Mesh {
             }
         });
         let state = if ok { "done" } else { "failed" };
-        // Sólo quien tenía el lease puede marcar la tarea como terminada:
-        // si el claim es de otro, no se toca su trabajo.
+        // Only the one that had the lease can mark the task as finished:
+        // if the claim is of another one, its work is not touched.
         if released.is_some() {
             if let Some(t) = board.tasks.iter_mut().find(|t| t.task_id == task_id) {
                 t.state = state.to_string();
@@ -950,26 +950,26 @@ impl Mesh {
         res
     }
 
-    /// Merge de un peer: **nunca pisa**, sólo completa lo que falta.
+    /// Merge of a peer: it **never overwrites**, it only completes what is missing.
     ///
-    /// Gana el `last_seen` más nuevo, las capacidades son unión, `master` es
-    /// pegajoso, `priority` es el máximo y los claims se conservan con el
-    /// lease más largo.
+    /// The newest `last_seen` wins, the capabilities are a union, `master` is
+    /// sticky, `priority` is the maximum and the claims are kept with the
+    /// longest lease.
     pub fn merge_peer(&mut self, peer: &InstanceInfo) -> Result<(), String> {
         let lock = BoardLock::acquire(Path::new(&self.board_path))?;
         let mut board = read_board(Path::new(&self.board_path))?;
         upsert_instance(&mut board.peers, peer);
-        // Los claims se deduplican conservando el lease más largo.
+        // The claims are deduplicated keeping the longest lease.
         merge_claims_in_place(&mut board.claims);
         let res = self.commit(&mut board);
         drop(lock);
         res
     }
 
-    /// Merge de claims remotos (por ejemplo tras un `git pull` del tablón).
+    /// Merge of remote claims (for example after a `git pull` of the board).
     ///
-    /// Regla: para el mismo `(task_id, owner)` gana el `lease_until` más
-    /// largo. Nadie pierde su trabajo porque otra réplica retrase el lease.
+    /// Rule: for the same `(task_id, owner)` the longest `lease_until`
+    /// wins. Nobody loses its work because another replica delays the lease.
     pub fn merge_claims(&mut self, remote: &[TaskClaim]) -> Result<(), String> {
         let lock = BoardLock::acquire(Path::new(&self.board_path))?;
         let mut board = read_board(Path::new(&self.board_path))?;
@@ -993,7 +993,7 @@ impl Mesh {
         res
     }
 
-    /// Registra la actividad de un agente o subagente.
+    /// Records the activity of an agent or subagent.
     pub fn record_agent(&mut self, t: AgentTask) {
         let lock = match BoardLock::acquire(Path::new(&self.board_path)) {
             Ok(l) => l,
@@ -1019,7 +1019,7 @@ impl Mesh {
         match pos {
             Some(idx) => board.agents[idx] = entry,
             None => {
-                // Un "done"/"failed" sustituye a la entrada "running" del mismo par.
+                // A "done"/"failed" replaces the "running" entry of the same pair.
                 let running = board.agents.iter().position(|a| {
                     a.agent == entry.agent
                         && a.task == entry.task
@@ -1047,7 +1047,7 @@ impl Mesh {
         drop(lock);
     }
 
-    /// Estadísticas agregadas de los agentes (para la web y el MCP).
+    /// Aggregated statistics of the agents (for the web and the MCP).
     pub fn agent_stats(&self) -> Value {
         let agents = self.agents();
         let mut total = 0usize;
@@ -1146,9 +1146,9 @@ impl Mesh {
         })
     }
 
-    /// Notas de aprendizaje: qué falla más, quién rinde y qué hacer.
+    /// Learning notes: what fails the most, who performs and what to do.
     ///
-    /// Es el combustible del bucle "cada fallo mejora megadaemon".
+    /// It is the fuel of the "every failure improves megadaemon" loop.
     pub fn learning_notes(&self) -> Vec<String> {
         let agents = self.agents();
         let mut notes: Vec<String> = Vec::new();
@@ -1159,7 +1159,7 @@ impl Mesh {
             return notes;
         }
 
-        // 1) Tipo de tarea con más fallos (fallo dominante).
+        // 1) Task type with the most failures (dominant failure).
         let mut kind_fail: BTreeMap<String, (usize, usize)> = BTreeMap::new();
         // Rendimiento por agente: (tareas ok, tareas fallidas).
         let mut agent_perf: BTreeMap<String, (usize, usize)> = BTreeMap::new();
@@ -1211,7 +1211,7 @@ impl Mesh {
             ));
         }
 
-        // Agente más fiable (con al menos una tarea terminada).
+        // Most reliable agent (with at least one finished task).
         let best = agent_perf
             .iter()
             .filter(|(_, (done, failed))| *done + *failed > 0)
@@ -1231,7 +1231,7 @@ impl Mesh {
             ));
         }
 
-        // Tipo de tarea más lento.
+        // Slowest task type.
         if let Some((kind, (secs, n))) =
             kind_secs
                 .iter()
@@ -1249,7 +1249,7 @@ impl Mesh {
             ));
         }
 
-        // Recomendación operativa.
+        // Operational recommendation.
         if let Some((kind, fails, total)) = &dominant {
             let worst_agent = agent_perf
                 .iter()
@@ -1272,7 +1272,7 @@ impl Mesh {
         notes
     }
 
-    /// Instantánea serializable (web + MCP).
+    /// Serializable snapshot (web + MCP).
     pub fn snapshot(&self) -> Value {
         let board = read_board(Path::new(&self.board_path)).unwrap_or_default();
         let claims = if board.claims.is_empty() && !self.claims.is_empty() {
@@ -1307,7 +1307,7 @@ impl Mesh {
         })
     }
 
-    /// Lista de tareas del tablón.
+    /// List of tasks of the board.
     pub fn tasks(&self) -> Vec<MeshTask> {
         read_board(Path::new(&self.board_path))
             .map(|b| b.tasks)
@@ -1323,36 +1323,36 @@ impl Mesh {
 }
 
 // ---------------------------------------------------------------------------
-// Migración / actualización simultánea
+// Migration / simultaneous update
 // ---------------------------------------------------------------------------
 
-/// Información de release (versión, commit y esquema de datos).
+/// Release information (version, commit and data schema).
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct ReleaseInfo {
-    /// Versión del binario.
+    /// Version of the binary.
     pub version: String,
-    /// Commit con el que se compiló.
+    /// Commit with which it was compiled.
     pub commit: String,
-    /// Versión del esquema de datos que entiende.
+    /// Version of the data schema it understands.
     pub schema: u32,
-    /// Cuándo se migró por última vez (ISO-8601 UTC).
+    /// When it was last migrated (ISO-8601 UTC).
     pub migrated_at: String,
 }
 
-/// Plan de migración de esquema de datos.
+/// Data schema migration plan.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct MigrationPlan {
-    /// Versión de origen.
+    /// Source version.
     pub from: String,
-    /// Versión de destino.
+    /// Target version.
     pub to: String,
     /// Pasos concretos a ejecutar.
     pub steps: Vec<String>,
-    /// ¿Se puede migrar sin romper nada?
+    /// Can it be migrated without breaking anything?
     pub compatible: bool,
 }
 
-/// Release local (versión del crate + esquema de datos soportado).
+/// Local release (crate version + supported data schema).
 pub fn release_info() -> ReleaseInfo {
     ReleaseInfo {
         version: env!("CARGO_PKG_VERSION").to_string(),
@@ -1364,11 +1364,11 @@ pub fn release_info() -> ReleaseInfo {
     }
 }
 
-/// Calcula el plan de migración frente a un release remoto.
+/// Computes the migration plan against a remote release.
 ///
-/// Un release remoto con esquema más nuevo que el local es **incompatible**
-/// (no se puede hablar su formato); uno más viejo se puede leer, pero su
-/// copia del tablón necesita migrarse al esquema local.
+/// A remote release with a newer schema than the local one is **incompatible**
+/// (its format cannot be spoken); an older one can be read, but its
+/// copy of the board needs to be migrated to the local schema.
 pub fn check_migration(me: &mut Mesh, remote: &ReleaseInfo) -> Result<MigrationPlan, String> {
     let local = release_info();
     let mut steps: Vec<String> = Vec::new();
@@ -1415,7 +1415,7 @@ pub fn check_migration(me: &mut Mesh, remote: &ReleaseInfo) -> Result<MigrationP
         local.version
     ));
 
-    // Dejamos constancia de la migración en el tablón (journal).
+    // The migration is recorded on the board (journal).
     let _ = append_journal(
         &journal_path_for(&me.board_path),
         &json!({
@@ -1435,11 +1435,11 @@ pub fn check_migration(me: &mut Mesh, remote: &ReleaseInfo) -> Result<MigrationP
     })
 }
 
-/// Migra el JSON de un tablón al esquema actual (`1` → `2`).
+/// Migrates the JSON of a board to the current schema (`1` → `2`).
 ///
-/// Función **pura** (entrada → salida, sin reloj ni disco): es testeable y
-/// determinista. Migrar un tablón ya migrado devuelve el mismo resultado
-/// (idempotente).
+/// **Pure** function (input → output, without clock nor disk): it is testable and
+/// deterministic. Migrating an already migrated board returns the same result
+/// (idempotent).
 pub fn migrate_board(raw: &str) -> Result<String, String> {
     let parsed: Value =
         serde_json::from_str(raw).map_err(|e| format!("invalid board json: {}", e))?;
@@ -1551,13 +1551,13 @@ fn normalize_claim(c: &Value) -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// Ámbito de git: cada instancia commitea lo suyo
+// Git scope: each instance commits its own
 // ---------------------------------------------------------------------------
 
-/// Rutas del repo que **sólo** puede tocar esta instancia.
+/// Repo paths that **only** this instance can touch.
 ///
-/// Derivadas del `id`: `instances/<id>/`, `state/<id>/`, `reports/<id>/`.
-/// Así dos instancias nunca compiten por los mismos ficheros.
+/// Derived from the `id`: `instances/<id>/`, `state/<id>/`, `reports/<id>/`.
+/// That way two instances never compete for the same files.
 pub fn git_safe_paths() -> Vec<String> {
     git_safe_paths_for(&instance_id())
 }
@@ -1576,10 +1576,10 @@ pub fn git_safe_paths_for(id: &str) -> Vec<String> {
     ]
 }
 
-/// Mensaje de commit estandarizado para el scope de una instancia.
+/// Standardized commit message for the scope of an instance.
 ///
-/// No contiene ninguna ruta de otra instancia (eso es lo que evita que dos
-/// instancias se pisen en el repo).
+/// It does not contain any path of another instance (that is what prevents two
+/// instances from stepping on each other in the repo).
 pub fn commit_scope(instance_id: &str) -> String {
     let id = if instance_id.trim().is_empty() {
         "unknown"
@@ -1599,7 +1599,7 @@ pub fn commit_scope(instance_id: &str) -> String {
 // Internos: lock, IO y helpers
 // ---------------------------------------------------------------------------
 
-/// Segundos sin señal a partir de los cuales un peer es rancio.
+/// Seconds without a signal from which a peer is stale.
 fn stale_peer_secs() -> i64 {
     std::env::var("MEGADAEMON_MESH_STALE_SECS")
         .ok()
@@ -1608,7 +1608,7 @@ fn stale_peer_secs() -> i64 {
         .unwrap_or(STALE_PEER_SECS)
 }
 
-/// Calcula el `lease_until` a partir de la duración de la tarea.
+/// Computes the `lease_until` from the duration of the task.
 fn lease_deadline(lease_secs: i64) -> String {
     let secs = if lease_secs > 0 {
         lease_secs
@@ -1632,7 +1632,7 @@ fn rank_better(a: &InstanceInfo, b: &InstanceInfo) -> bool {
     a.load < b.load
 }
 
-/// Merge de dos fichas de instancia sin pisar nada.
+/// Merge of two instance records without overwriting anything.
 fn upsert_instance(list: &mut Vec<InstanceInfo>, incoming: &InstanceInfo) {
     if incoming.id.trim().is_empty() {
         return;
@@ -1646,8 +1646,8 @@ fn upsert_instance(list: &mut Vec<InstanceInfo>, incoming: &InstanceInfo) {
     };
     let local = &mut list[idx];
 
-    // Gana el registro con el `last_seen` más nuevo; pero un campo vacío
-    // nunca borra un valor que ya teníamos.
+    // The record with the newest `last_seen` wins; but an empty field
+    // never deletes a value that we already had.
     let incoming_newer = incoming.last_seen > local.last_seen;
     if incoming_newer {
         if !incoming.role.trim().is_empty() {
@@ -1669,19 +1669,19 @@ fn upsert_instance(list: &mut Vec<InstanceInfo>, incoming: &InstanceInfo) {
         local.last_seen = incoming.last_seen.clone();
     }
 
-    // Capacidades: unión (nunca se pierde una).
+    // Capabilities: a union (one is never lost).
     for cap in &incoming.capabilities {
         if !local.capabilities.iter().any(|c| c == cap) {
             local.capabilities.push(cap.clone());
         }
     }
 
-    // Larrhacha maestra es pegajosa y la prioridad sólo sube.
+    // The master flag is sticky and the priority only goes up.
     local.master = local.master || incoming.master;
     local.priority = local.priority.max(incoming.priority);
 }
 
-/// Deduplica claims conservando el lease más largo.
+/// Deduplicates the claims keeping the longest lease.
 fn merge_claims_in_place(claims: &mut Vec<TaskClaim>) {
     let mut merged: Vec<TaskClaim> = Vec::with_capacity(claims.len());
     for c in claims.drain(..) {
@@ -1700,14 +1700,14 @@ fn merge_claims_in_place(claims: &mut Vec<TaskClaim>) {
     *claims = merged;
 }
 
-/// Ruta del journal derivada de la ruta del tablón.
+/// Path of the journal derived from the path of the board.
 fn journal_path_for(board_path: &str) -> PathBuf {
     let p = Path::new(board_path);
     let dir = p.parent().unwrap_or_else(|| Path::new("."));
     dir.join(JOURNAL_FILE)
 }
 
-/// Lee el tablón del disco (si no existe, uno vacío).
+/// Reads the board from disk (an empty one if it does not exist).
 fn read_board(path: &Path) -> Result<BoardFile, String> {
     match fs::read_to_string(path) {
         Ok(raw) => {
@@ -1732,14 +1732,14 @@ fn read_board(path: &Path) -> Result<BoardFile, String> {
     }
 }
 
-/// Escribe el tablón de forma atómica (fichero temporal + rename).
+/// Writes the board atomically (temporary file + rename).
 fn write_board(path: &Path, board: &BoardFile) -> Result<(), String> {
     let data =
         serde_json::to_string_pretty(board).map_err(|e| format!("serialize board: {}", e))?;
     write_atomic(path, data.as_bytes())
 }
 
-/// Escritura atómica: temporal + `rename` (nunca queda un JSON a medias).
+/// Atomic write: temporary + `rename` (a half-written JSON is never left behind).
 fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
     let tmp = PathBuf::from(format!("{}.tmp", path.display()));
     {
@@ -1754,7 +1754,7 @@ fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
     })
 }
 
-/// Añade una línea JSON al journal.
+/// Appends a JSON line to the journal.
 fn append_journal(path: &Path, entry: &Value) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
@@ -1772,18 +1772,18 @@ fn append_journal(path: &Path, entry: &Value) -> Result<(), String> {
         .map_err(|e| format!("write journal {}: {}", path.display(), e))
 }
 
-/// Lock de exclusión mutua sobre el tablón.
+/// Mutual exclusion lock over the board.
 ///
-/// Se crea un fichero `.lock` con `O_CREAT|O_EXCL` (nadie puede tomar un lock
-/// ya tomado) y se reinforce con `flock` para cubrir el caso de un proceso
-/// que muere sin limpiar. Reintentos con espera y timeout.
+/// A `.lock` file is created with `O_CREAT|O_EXCL` (nobody can take a lock
+/// that is already taken) and it is reinforced with `flock` to cover the case of a process
+/// that dies without cleaning up. Retries with waiting and timeout.
 struct BoardLock {
     path: PathBuf,
     file: Option<File>,
 }
 
 impl BoardLock {
-    /// Toma el lock (con reintentos hasta `LOCK_TIMEOUT_MS`).
+    /// Takes the lock (with retries up to `LOCK_TIMEOUT_MS`).
     fn acquire(board_path: &Path) -> Result<BoardLock, String> {
         let lock_path = PathBuf::from(format!("{}.lock", board_path.display()));
         let deadline = Instant::now() + Duration::from_millis(LOCK_TIMEOUT_MS);
@@ -1797,10 +1797,10 @@ impl BoardLock {
                 Ok(file) => {
                     #[cfg(unix)]
                     {
-                        // `flock` sobre el fichero recién creado: refuerza el
-                        // `O_EXCL` (evita el robo del lock si el fichero se
-                        // borra por error y otro lo recrea).  La llamada la
-                        // hace la frontera común del crate (`crate::sys`).
+                        // `flock` over the freshly created file: it reinforces the
+                        // `O_EXCL` (it avoids the theft of the lock if the file is
+                        // deleted by mistake and another one recreates it).  The call is
+                        // made by the common boundary of the crate (`crate::sys`).
                         let _ = crate::sys::bloquear_exclusivo_no_bloqueante(&file);
                     }
                     return Ok(BoardLock {
@@ -1809,7 +1809,7 @@ impl BoardLock {
                     });
                 }
                 Err(e) if e.kind() == ErrorKind::AlreadyExists => {
-                    // ¿Lock huérfano? Si es muy viejo y está libre, se rompe.
+                    // Orphaned lock? If it is very old and free, it is broken.
                     if let Some(age) = file_age_secs(&lock_path) {
                         if age > STALE_LOCK_SECS && break_stale_lock(&lock_path) {
                             let _ = fs::remove_file(&lock_path);
@@ -1844,10 +1844,10 @@ impl Drop for BoardLock {
     }
 }
 
-/// Tolerancia de desfase de reloj entre instancias (segundos).
+/// Clock skew tolerance between instances (seconds).
 ///
-/// Un peer con un reloj muy adelantado no se considera vivo: su `last_seen`
-/// no es comparable con el nuestro.
+/// A peer with a clock far ahead is not considered alive: its `last_seen`
+/// is not comparable with ours.
 fn clock_skew_tolerance(now: &str) -> String {
     match iso_to_epoch(now) {
         Some(epoch) => iso_from_epoch(epoch + 300),
@@ -1855,7 +1855,7 @@ fn clock_skew_tolerance(now: &str) -> String {
     }
 }
 
-/// Antigüedad de un fichero en segundos.
+/// Age of a file in seconds.
 fn file_age_secs(path: &Path) -> Option<i64> {
     let meta = fs::metadata(path).ok()?;
     let modified = meta.modified().ok()?;
@@ -1863,14 +1863,14 @@ fn file_age_secs(path: &Path) -> Option<i64> {
     Some(dur.as_secs() as i64)
 }
 
-/// Intenta romper un lock huérfano (sólo si nadie lo tiene tomado).
+/// Tries to break an orphaned lock (only if nobody has it taken).
 fn break_stale_lock(path: &Path) -> bool {
     #[cfg(unix)]
     {
         match OpenOptions::new().read(true).write(true).open(path) {
             Ok(f) => {
-                // La frontera común decide si el lock está libre; si lo
-                // está, se toma y se suelta enseguida (probando el candado).
+                // The common boundary decides whether the lock is free; if it
+                // is, it is taken and released right away (trying the lock).
                 match crate::sys::bloquear_exclusivo_no_bloqueante(&f) {
                     Ok(true) => {
                         crate::sys::desbloquear(&f);
@@ -1900,7 +1900,7 @@ mod tests {
 
     static COUNTER: AtomicU32 = AtomicU32::new(0);
 
-    /// Directorio temporal único por test.
+    /// Unique temporary directory per test.
     fn tmp_dir(tag: &str) -> PathBuf {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
         let dir =
@@ -1910,7 +1910,7 @@ mod tests {
         dir
     }
 
-    /// Instancia de prueba con identidad explícita.
+    /// Test instance with an explicit identity.
     fn inst(id: &str, master: bool, priority: i32, caps: &[&str]) -> InstanceInfo {
         InstanceInfo {
             id: id.to_string(),
@@ -1931,7 +1931,7 @@ mod tests {
         }
     }
 
-    // (a) El claim atómico entre dos instancias: gana una y sólo una.
+    // (a) The atomic claim between two instances: only one wins.
     #[test]
     fn claim_atomico_entre_dos_instancias_gana_una() {
         let dir = tmp_dir("atomic");
@@ -1952,7 +1952,7 @@ mod tests {
             ra.err(),
             rb.err()
         );
-        // Y el tablón tiene un único claim.
+        // And the board has a single claim.
         let board_data = read_board(Path::new(&board)).unwrap();
         assert_eq!(board_data.claims.len(), 1);
         let winner = &board_data.claims[0];
@@ -1960,7 +1960,7 @@ mod tests {
         assert!(winner.lease_until > now_iso());
     }
 
-    // (a2) Con dos workers, gana el de mayor prioridad (desempate por load).
+    // (a2) With two workers, the one with the highest priority wins (tie broken by load).
     #[test]
     fn claim_respeta_prioridad_entre_workers() {
         let dir = tmp_dir("prio");
@@ -1969,21 +1969,21 @@ mod tests {
         let mut high = Mesh::attach(&board, inst("high", false, 80, &["x"])).unwrap();
         low.publish(&MeshTask::new("t-2", "tarea", "x")).unwrap();
 
-        // El de menor prioridad se aplaza...
+        // The one with the lowest priority is deferred...
         let err = low.claim("t-2", "x").unwrap_err();
         assert!(
             err.contains("deferred"),
             "se esperaba aplazamiento: {}",
             err
         );
-        // ...y el de mayor prioridad entra.
+        // ...and the one with the highest priority enters.
         let claim = high
             .claim("t-2", "x")
             .expect("el de mayor prioridad reclama");
         assert_eq!(claim.owner, "high");
     }
 
-    // (b) Un lease expirado se puede robar.
+    // (b) An expired lease can be stolen.
     #[test]
     fn lease_expirado_permite_reclamar() {
         let dir = tmp_dir("lease");
@@ -1991,28 +1991,28 @@ mod tests {
         let board = board_path.to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["x"])).unwrap();
         let mut b = Mesh::attach(&board, inst("inst-b", false, 10, &["x"])).unwrap();
-        // La tarea se envejece más allá del periodo de gracia
-        // (`DEFER_GRACE_SECS`): así el reparto por prioridad/load no
-        // interviene y el test mide SÓLO la semántica del lease.
-        // Antes, con la tarea recién publicada, el reparto comparaba la carga
-        // REAL de la máquina (`commit` refresca `me.load = current_load()`)
-        // contra la carga artificial del peer: el test PASABA en una caja
-        // ociosa y FALLABA en una saturada -> test dependiente del entorno.
+        // The task gets older than the grace period
+        // (`DEFER_GRACE_SECS`): that way the dispatch by priority/load does not
+        // interfere and the test measures ONLY the lease semantics.
+        // Before, with the task freshly published, the dispatch compared the REAL
+        // load of the machine (`commit` refreshes `me.load = current_load()`)
+        // against the artificial load of the peer: the test PASSED in an idle box
+        // and FAILED in a saturated one -> environment dependent test.
         let mut task = MeshTask::new("t-3", "tarea", "x");
         task.created_at = "2000-01-01T00:00:00Z".into();
         a.publish(&task).unwrap();
         a.claim("t-3", "x").expect("primer claim");
 
-        // Con el lease vivo, B no puede.
+        // With the lease alive, B cannot.
         let err = b.claim("t-3", "x").unwrap_err();
         assert!(err.contains("already claimed"), "{}", err);
 
-        // Envejecemos el lease en el fichero (simula un worker muerto).
+        // The lease is aged in the file (it simulates a dead worker).
         let mut data = read_board(&board_path).unwrap();
         data.claims[0].lease_until = "2000-01-01T00:00:00Z".to_string();
         write_board(&board_path, &data).unwrap();
 
-        // Ahora B roba el lease.
+        // Now B steals the lease.
         let claim = b.claim("t-3", "x").expect("robo de lease expirado");
         assert_eq!(claim.owner, "inst-b");
         let data = read_board(&board_path).unwrap();
@@ -2020,7 +2020,7 @@ mod tests {
         assert_eq!(data.claims[0].owner, "inst-b");
     }
 
-    // (c) El merge de peers no pierde claims ni capacidades.
+    // (c) The merge of peers does not lose claims nor capabilities.
     #[test]
     fn merge_peers_no_pierde_claims_ni_capacidades() {
         let dir = tmp_dir("merge");
@@ -2028,32 +2028,32 @@ mod tests {
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["firma"])).unwrap();
         let mut b = Mesh::attach(&board, inst("inst-b", true, 90, &["reverse", "npu"])).unwrap();
 
-        // B publica y reclama: A no debe perder ese claim al mergear.
+        // B publishes and claims: A must not lose that claim when merging.
         b.publish(&MeshTask::new("t-4", "tarea", "reverse"))
             .unwrap();
         b.claim("t-4", "reverse").unwrap();
         let claim_before = b.claims.clone();
 
-        // A recibe la ficha de B con capacidades distintas y un last_seen viejo.
+        // A receives the record of B with different capabilities and an old last_seen.
         let mut stale_peer = inst("inst-b", true, 90, &["firma"]);
         stale_peer.last_seen = "2000-01-01T00:00:00Z".into();
         a.merge_peer(&stale_peer).unwrap();
 
-        // El claim de B sigue ahí...
+        // The claim of B is still there...
         assert_eq!(a.claims.len(), 1, "el claim ajeno debe sobrevivir al merge");
         assert_eq!(a.claims[0].owner, "inst-b");
         assert_eq!(a.claims[0].task_id, claim_before[0].task_id);
-        // ...y las capacidades son la unión de las dos fichas.
+        // ...and the capabilities are the union of the two records.
         let peer = a.peers.iter().find(|p| p.id == "inst-b").unwrap();
         assert!(peer.capabilities.contains(&"reverse".to_string()));
         assert!(peer.capabilities.contains(&"firma".to_string()));
         assert!(peer.capabilities.contains(&"npu".to_string()));
-        // La maestra no se degrada a worker y la prioridad no baja.
+        // The master does not degrade to a worker and the priority does not go down.
         assert!(peer.master);
         assert_eq!(peer.priority, 90);
     }
 
-    // (c2) Merge de claims: gana el lease más largo.
+    // (c2) Merge of claims: the longest lease wins.
     #[test]
     fn merge_claims_conserva_el_lease_mas_largo() {
         let dir = tmp_dir("mergeclaims");
@@ -2081,7 +2081,7 @@ mod tests {
         assert_eq!(a.claims[0].progress, 90);
     }
 
-    // (d) La migración 1→2 es idempotente.
+    // (d) The 1→2 migration is idempotent.
     #[test]
     fn migracion_esquema_1_a_2_idempotente() {
         let v1 = r#"{
@@ -2110,11 +2110,11 @@ mod tests {
         assert_eq!(parsed["claims"][0]["state"], "claimed");
         assert!(parsed["tasks"].is_array());
         assert!(parsed["agents"].is_array());
-        // Un esquema más nuevo que el nuestro no se puede migrar.
+        // A schema newer than ours cannot be migrated.
         assert!(migrate_board(r#"{"schema":99}"#).is_err());
     }
 
-    // (e) El scope de commit no incluye ficheros de otras instancias.
+    // (e) The commit scope does not include files of other instances.
     #[test]
     fn commit_scope_no_toca_ficheros_de_otras_instancias() {
         let msg = commit_scope("inst-a");
@@ -2124,24 +2124,24 @@ mod tests {
         assert!(msg.contains("Co-Authored-By:"));
         assert!(!msg.contains("inst-b"));
         assert!(!msg.contains("inst-c"));
-        // Determinista: el mismo id da el mismo mensaje.
+        // Deterministic: the same id gives the same message.
         assert_eq!(msg, commit_scope("inst-a"));
-        // Y el scope de otra instancia es distinto.
+        // And the scope of another instance is different.
         let other = commit_scope("inst-b");
         assert!(!other.contains("instances/inst-a/"));
         assert!(other.contains("instances/inst-b/"));
     }
 
-    // (f) learning_notes detecta el fallo dominante.
+    // (f) learning_notes detects the dominant failure.
     #[test]
     fn learning_notes_detecta_el_fallo_dominante() {
         let dir = tmp_dir("notes");
         let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
         let mut m = Mesh::attach(&board, inst("inst-a", false, 10, &["x"])).unwrap();
 
-        // Tres EJECUCIONES DISTINTAS (task id distinto): `record_agent` guarda
-        // una fila por (agente, tarea, inicio), así que repetir la misma tarea
-        // colapsaba las tres y el contador salía 2 en vez de 4.
+        // Three DIFFERENT RUNS (different task id): `record_agent` saves
+        // one row per (agent, task, start), so repeating the same task
+        // collapsed the three and the counter came out 2 instead of 4.
         for i in 0..3 {
             m.record_agent(AgentTask {
                 agent: "agente-roto".into(),
@@ -2195,7 +2195,7 @@ mod tests {
         assert_eq!(stats["by_agent"]["agente-bueno"]["done"], 1);
     }
 
-    // (g) El heartbeat poda los peers rancios.
+    // (g) The heartbeat prunes the stale peers.
     #[test]
     fn heartbeat_poda_peers_rancios() {
         let dir = tmp_dir("hb");
@@ -2203,7 +2203,7 @@ mod tests {
         let board = board_path.to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["x"])).unwrap();
 
-        // Peer rancio inyectado a mano en el tablón.
+        // Stale peer injected by hand on the board.
         let mut data = read_board(&board_path).unwrap();
         let mut stale = inst("inst-zombie", false, 10, &["x"]);
         stale.last_seen = "2000-01-01T00:00:00Z".into();
@@ -2222,7 +2222,7 @@ mod tests {
         );
     }
 
-    // (h) El snapshot es JSON válido y serializable.
+    // (h) The snapshot is valid, serializable JSON.
     #[test]
     fn snapshot_es_json_valido() {
         let dir = tmp_dir("snap");
@@ -2252,7 +2252,7 @@ mod tests {
         assert!(parsed["git_safe_paths"].is_array());
     }
 
-    // Publicar, reclamar y liberar deja rastro en el journal.
+    // Publishing, claiming and releasing leaves a trace in the journal.
     #[test]
     fn release_registra_en_el_journal() {
         let dir = tmp_dir("journal");
@@ -2273,7 +2273,7 @@ mod tests {
         }
     }
 
-    // Liberar no toca los claims de otras instancias.
+    // Releasing does not touch the claims of other instances.
     #[test]
     fn release_no_toca_claims_ajenos() {
         let dir = tmp_dir("release-other");
@@ -2287,7 +2287,7 @@ mod tests {
         assert_eq!(a.claims[0].owner, "inst-b");
     }
 
-    // La capability equivocada no permite reclamar.
+    // The wrong capability does not allow claiming.
     #[test]
     fn claim_respeta_la_capability() {
         let dir = tmp_dir("cap");
@@ -2299,7 +2299,7 @@ mod tests {
         assert!(err.contains("capability"), "{}", err);
     }
 
-    // Dos hilos reclamando a la vez: sólo uno gana (lock real).
+    // Two threads claiming at the same time: only one wins (real lock).
     #[test]
     fn claim_concurrente_solo_gana_uno() {
         use std::sync::Arc;
@@ -2327,7 +2327,7 @@ mod tests {
         assert_eq!(data.claims.len(), 1);
     }
 
-    // La migración de datos se aplica al abrir un tablón viejo.
+    // The data migration is applied when opening an old board.
     #[test]
     fn open_migra_un_tablon_viejo() {
         let dir = tmp_dir("openold");
@@ -2346,7 +2346,7 @@ mod tests {
         assert!(dir.join(INSTANCE_FILE).exists());
     }
 
-    // El plan de migración distingue "peer viejo" de "peer nuevo".
+    // The migration plan tells "old peer" from "new peer".
     #[test]
     fn check_migration_distingue_peers() {
         let dir = tmp_dir("plan");
@@ -2375,7 +2375,7 @@ mod tests {
         assert_ne!(plan2.from, plan2.to);
     }
 
-    // El instance_id es estable y no vacío.
+    // The instance_id is stable and not empty.
     #[test]
     fn instance_id_es_estable() {
         let a = instance_id();
@@ -2385,7 +2385,7 @@ mod tests {
         assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
     }
 
-    // git_safe_paths deriva del id local.
+    // git_safe_paths is derived from the local id.
     #[test]
     fn git_safe_paths_derivan_del_id() {
         let paths = git_safe_paths();
@@ -2398,7 +2398,7 @@ mod tests {
         );
     }
 
-    // release_info refleja la versión del crate y el esquema actual.
+    // release_info reflects the crate version and the current schema.
     #[test]
     fn release_info_refleja_el_crate() {
         let r = release_info();
@@ -2407,7 +2407,7 @@ mod tests {
         assert!(!r.migrated_at.is_empty());
     }
 
-    // El lock de fichero se libera (no deja el board bloqueado para siempre).
+    // The file lock is released (it does not leave the board blocked forever).
     #[test]
     fn el_lock_se_libera() {
         let dir = tmp_dir("lock");
@@ -2420,11 +2420,11 @@ mod tests {
             !dir.join(format!("{}.lock", BOARD_FILE)).exists(),
             "el lock debe liberarse al salir"
         );
-        // Y se puede volver a tomar.
+        // And it can be taken again.
         let _l2 = BoardLock::acquire(Path::new(&board)).unwrap();
     }
 
-    // El heartbeat registra el latido y el merge no degrada a la maestra.
+    // The heartbeat records the heartbeat and the merge does not degrade the master.
     #[test]
     fn heartbeat_refresca_last_seen() {
         let dir = tmp_dir("hb2");

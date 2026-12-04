@@ -36,7 +36,7 @@
 //! whole text would give a false positive on every updated database.
 //! That is why tables are compared by columns (name, type, NOT NULL,
 //! default value, primary key position); indexes, triggers and views are
-//! compared by their normalised text.
+//! compared by their normalized text.
 //!
 //! ORIGIN (reverse engineering campaign, batch 2): `Eden-Sun/agents-manager`,
 //! `crates/am-base/src/db/schema_guard.rs` (`check_drift_with`,
@@ -71,7 +71,7 @@ pub struct SchemaObject {
     pub name: String,
     /// Table it belongs to (for the objects that hang from one).
     pub table: String,
-    /// Creation text, already normalised.
+    /// Creation text, already normalized.
     pub sql: String,
     /// Columns of the table (empty for the other objects).
     pub columns: Vec<String>,
@@ -166,7 +166,7 @@ fn compare_table(expected: &SchemaObject, real: &SchemaObject) -> Vec<String> {
 /// It is the input of the fingerprint: if the dump is stable, the
 /// fingerprint is too. The columns of every table are dumped as well, with
 /// their type, their `NOT NULL`, their default value and their key
-/// position, because the creation text may come summarised and the
+/// position, because the creation text may come summarized and the
 /// fingerprint has to notice a change in any column (a changed type or
 /// default value with the rest of the schema untouched).
 #[must_use]

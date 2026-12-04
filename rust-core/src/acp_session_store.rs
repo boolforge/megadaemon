@@ -1,156 +1,156 @@
-//! **Persistencia de sesiones ACP en SQLite** (`acp_sesion_store.rs`).
+//! **ACP session persistence in SQLite** (`acp_sesion_store.rs`).
 //!
-//! ## Propósito
+//! ## Purpose
 //!
-//! `protocol_acp/sesion.rs` guarda las sesiones ACP **en memoria del
-//! proceso** (`docs/DECISION_ACP.md` §3.2: «la persistencia de sesiones ...
-//! es otro módulo»).  Este módulo es ese otro módulo: un **store SQLite**
-//! que persiste el **mismo modelo** que existe hoy en memoria (`id`, `cwd`,
-//! `modo`, `padre`, `estado`, historial, `turnos`) y lo restaura tal cual,
-//! con la semántica de **épocas** del patrón 4 (compactar **no borra**).
+//! `protocol_acp/sesion.rs` keeps the ACP sessions **in the process
+//! memory** (`docs/DECISION_ACP.md` §3.2: «the persistence of sessions ...
+//! is another module»).  This module is that other module: a **SQLite store**
+//! that persists the **same model** that exists today in memory (`id`, `cwd`,
+//! `mode`, `parent`, `state`, history, `turns`) and restores it as is,
+//! with the **epoch** semantics of pattern 4 (compacting **does not delete**).
 //!
-//! La regla del repo es que toda capacidad nueva vive en Rust dentro del
-//! daemon; este módulo es sólo el **almacén**: no decide nada de ACP, no
-//! habla con el cliente y no depende del protocolo.  Lo que decide (validar
-//! una fila, calcular el siguiente `seq`, decir si un mensaje entra en la
-//! vista viva) son **funciones puras** y testeables sin base de datos.
+//! The rule of the repo is that every new capability lives in Rust inside the
+//! daemon; this module is only the **store**: it decides nothing about ACP, it does
+//! not talk to the client and it does not depend on the protocol.  What it does
+//! decide (validate a row, compute the next `seq`, tell whether a message goes into the
+//! live view) are **pure** functions, testable without a database.
 //!
-//! ## Fuentes medidas
+//! ## Measured sources
 //!
-//! * `docs/RE_DEVIN_CLI_RUST.md` §4.1 — DDL literal medido del producto de
-//!   referencia: `sessions(id, working_directory, …, current_epoch)`,
+//! * `docs/RE_DEVIN_CLI_RUST.md` §4.1 — literal DDL measured from the reference
+//!   product: `sessions(id, working_directory, …, current_epoch)`,
 //!   `messages(…, compaction_epoch, sequence_number,
-//!   UNIQUE(session_id, compaction_epoch, sequence_number))` e índice
+//!   UNIQUE(session_id, compaction_epoch, sequence_number))` and index
 //!   `idx_messages_session_epoch`.
-//! * `docs/PATRONES_CLI_RUST_DEFINICION.md` §Patrón 4 (la compactación marca
-//!   una **época**, no borra) y §Patrón 10 (esquema SQLite de sesiones).
-//! * `rust-core/src/compaction_epoch.rs` — la semántica de época ya
-//!   implementada: `seq` **global** que no se reinicia, vista viva = época
-//!   actual, historial completo consultable por época.
-//! * `rust-core/src/protocol_acp/sesion.rs` — el modelo ACP que existe hoy
-//!   en memoria (id, cwd, modo, padre, estado, mensajes, turnos) y los
-//!   nombres de estado (`activa` / `cancelada` / `terminada`).
-//! * `rust-core/src/protocol_acp/updates.rs` — los `session/update` que
-//!   entran en el historial (un `Value` JSON heterogéneo).
-//! * `rust-core/src/board.rs` — el patrón rusqlite del repo: fichero en el
-//!   `state_dir`, `busy_timeout`, WAL con degradación a DELETE,
-//!   `schema_version` en una tabla `*_meta`, esquema idempotente.
+//! * `docs/PATRONES_CLI_RUST_DEFINICION.md` §Pattern 4 (the compaction marks
+//!   an **epoch**, it does not delete) and §Pattern 10 (SQLite schema of sessions).
+//! * `rust-core/src/compaction_epoch.rs` — the epoch semantics already
+//!   implemented: a **global** `seq` that does not restart, live view = current
+//!   epoch, full history queryable by epoch.
+//! * `rust-core/src/protocol_acp/sesion.rs` — the ACP model that exists today
+//!   in memory (id, cwd, mode, parent, state, messages, turns) and the
+//!   state names (`activa` / `cancelada` / `terminada`).
+//! * `rust-core/src/protocol_acp/updates.rs` — the `session/update` that
+//!   go into the history (a heterogeneous JSON `Value`).
+//! * `rust-core/src/board.rs` — the rusqlite pattern of the repo: file in the
+//!   `state_dir`, `busy_timeout`, WAL with degradation to DELETE,
+//!   `schema_version` in a `*_meta` table, idempotent schema.
 //!
-//! ## Qué NO está medido
+//! ## What is NOT measured
 //!
-//! * El DDL de 10 tablas del producto de referencia **no se copia**: se
-//!   **usa** el DDL medido, que ya está transcrito en
+//! * The DDL of the 10 tables of the reference product **is not copied**: the
+//!   **measured** DDL is used, which is already transcribed in
 //!   `rust-core/src/board_schema.rs` (`docs/RE_DEVIN_CLI_RUST.md` §4.1).
-//! * El comportamiento en el **móvil** (`su -mm -c`) no está medido: el repo
-//!   sólo verifica tipos, tests y contratos.
+//! * The behavior on the **phone** (`su -mm -c`) is not measured: the repo
+//!   only verifies types, tests and contracts.
 //!
-//! ## El esquema MEASURED es el esquema de este store (patrón 10)
+//! ## The MEASURED schema is the schema of this store (pattern 10)
 //!
-//! MEASURED (2026-11-28): el esquema medido es el de las **sesiones**
+//! MEASURED (2026-11-28): the measured schema is the one of the **sessions**
 //! (`sessions`, `messages`, `message_nodes`, `subagent_heads`,
 //! `tool_call_state`, `prompt_history`, `rendered_commits`,
-//! `live_row_times`, `session_window_tools`, `app_state`).  Este store
-//! **usa esas tablas** (antes usaba unas propias `acp_*` y el esquema
-//! medido era un módulo sin usar).
+//! `live_row_times`, `session_window_tools`, `app_state`).  This store
+//! **uses those tables** (before it used its own `acp_*` ones and the measured
+//! schema was an unused module).
 //!
-//! Fichero de base de datos: **`board.sqlite`** dentro del `state_dir`
-//! (`state_dir::state_dir()`): la instancia tiene **una** base SQLite y en
-//! ella conviven el tablón (`board.rs`) y las sesiones.
+//! Database file: **`board.sqlite`** inside the `state_dir`
+//! (`state_dir::state_dir()`): the instance has **one** SQLite database and in
+//! it the board (`board.rs`) and the sessions live together.
 //!
-//! | tabla | quién la usa |
+//! | table | who uses it |
 //! |---|---|
-//! | `sessions` | la fila de la sesión (`id`, `working_directory`, `backend_type`, `current_epoch`, …) |
-//! | `message_nodes` | el **BOSQUE** (patrón 3): la topología de los nodos de mensajes (`node_id`, `parent_node_id`) |
-//! | `messages` | el historial (`sequence_number` global, `compaction_epoch`, `role`, `content`, `tool_calls_json`) |
-//! | `app_state` | la versión del esquema **y** los campos del ACP que el esquema medido no tiene (`estado`, `padre`, `turnos`), con la clave `acp:sesion:<id>` |
-//! | `acp_session_extensions` | **extensión propia**: las extensiones clave/valor de una sesión |
-//! | `acp_sessions_borradas` | **extensión propia**: la tumba (distingue «nunca existió» de «se borró») |
+//! | `sessions` | the session row (`id`, `working_directory`, `backend_type`, `current_epoch`, …) |
+//! | `message_nodes` | the **FOREST** (pattern 3): the topology of the message nodes (`node_id`, `parent_node_id`) |
+//! | `messages` | the history (global `sequence_number`, `compaction_epoch`, `role`, `content`, `tool_calls_json`) |
+//! | `app_state` | the schema version **and** the ACP fields that the measured schema does not have (`estado`, `padre`, `turnos`), with the key `acp:sesion:<id>` |
+//! | `acp_session_extensions` | **own extension**: the key/value extensions of a session |
+//! | `acp_sessions_borradas` | **own extension**: the tombstone (it tells «it never existed» from «it was deleted») |
 //!
-//! Los índices son los **medidos**: `idx_message_nodes_session`,
-//! `idx_messages_session_epoch`, `idx_sessions_activity` y
+//! The indexes are the **measured** ones: `idx_message_nodes_session`,
+//! `idx_messages_session_epoch`, `idx_sessions_activity` and
 //! `idx_sessions_hidden`.
 //!
-//! ## Correspondencia con el DDL medido
+//! ## Correspondence with the measured DDL
 //!
-//! | DDL medido | aquí |
+//! | measured DDL | here |
 //! |---|---|
-//! | `sessions.working_directory` | el `cwd` del ACP |
-//! | `sessions.backend_type` | el `modo` del ACP (vacío ⇒ `None`) |
-//! | `sessions.last_activity_at` | el `updated_at` del ACP |
-//! | `messages.role` / `messages.content` | el `rol` / `contenido` del ACP |
-//! | `messages.tool_calls_json` | el `Value` ACP **exacto** (el `session/update` completo: sin esto el round-trip pierde información) |
-//! | `messages.timestamp` | el `created_at` del mensaje |
-//! | *(no existe)* | `es_resumen`: se **deduce** del `role` (`"resumen"`) |
-//! | *(no existe)* | `estado`, `padre` y `turnos`: van en `app_state` (`acp:sesion:<id>`) |
+//! | `sessions.working_directory` | the ACP `cwd` |
+//! | `sessions.backend_type` | the ACP `mode` (empty ⇒ `None`) |
+//! | `sessions.last_activity_at` | the ACP `updated_at` |
+//! | `messages.role` / `messages.content` | the ACP `rol` / `contenido` |
+//! | `messages.tool_calls_json` | the **exact** ACP `Value` (the whole `session/update`: without it the round-trip loses information) |
+//! | `messages.timestamp` | the `created_at` of the message |
+//! | *(does not exist)* | `es_resumen`: it is **deduced** from the `role` (`"resumen"`) |
+//! | *(does not exist)* | `estado`, `padre` and `turnos`: they go into `app_state` (`acp:sesion:<id>`) |
 //!
-//! ## Decisiones
+//! ## Decisions
 //!
-//! * **Borrar es EXPLÍCITO**: `borrar_sesion` es la **única** operación que
-//!   elimina filas.  Guardar, compactar, revertir o cargar **no** borran
-//!   nada (patrón 4: la compactación marca una época, no borra).
-//! * El borrado deja tumba (`acp_sessions_borradas`) ⇒ un error
-//!   tipado distingue «nunca existió» ([`ErrorStore::SesionNoExiste`]) de
-//!   «existió y se borró» ([`ErrorStore::SesionYaBorrada`]).
-//! * **`seq` es global por sesión** y **no se reinicia**: ni al compactar,
-//!   ni al recargar, ni al reabrir la base.  Es el `sequence_number` del
-//!   DDL medido.
+//! * **Deleting is EXPLICIT**: `borrar_sesion` is the **only** operation that
+//!   removes rows.  Saving, compacting, reverting or loading **do not** delete
+//!   anything (pattern 4: the compaction marks an epoch, it does not delete).
+//! * The deletion leaves a tombstone (`acp_sessions_borradas`) ⇒ a typed error
+//!   tells «it never existed» ([`ErrorStore::SesionNoExiste`]) from
+//!   «it existed and it was deleted» ([`ErrorStore::SesionYaBorrada`]).
+//! * **`seq` is global per session** and **does not restart**: neither when compacting,
+//!   nor when reloading, nor when reopening the database.  It is the `sequence_number` of the
+//!   measured DDL.
 //!
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// Fichero de la base de sesiones ACP dentro del `state_dir`.
+/// ACP sessions database file inside the `state_dir`.
 ///
-/// MEASURED (2026-11-28, patrón 10): es el **mismo** fichero que el tablón
-/// (`board.sqlite`): la instancia tiene **una** base SQLite y en ella
-/// conviven las tablas del tablón y el **esquema medido** de las sesiones.
-/// Así el esquema medido no es un módulo muerto: es el esquema real.
+/// MEASURED (2026-11-28, pattern 10): it is the **same** file as the board
+/// (`board.sqlite`): the instance has **one** SQLite database and in it
+/// the board tables and the **measured** schema of the sessions live together.
+/// That way the measured schema is not a dead module: it is the real schema.
 pub const ACPS_DB_FILE: &str = crate::board_schema::DB_FILE;
 
-/// Versión del esquema de este store (clave `schema_version` de `app_state`).
+/// Schema version of this store (`schema_version` key of `app_state`).
 pub const SCHEMA_VERSION: i64 = 1;
 
-/// Segundos de espera a que SQLite libere un bloqueo (el mismo valor que
-/// usa `board.rs`).
+/// Seconds to wait for SQLite to release a lock (the same value that
+/// `board.rs` uses).
 pub const BUSY_TIMEOUT_MS: u32 = 5_000;
 
 // =============================================================================
 // ERRORES TIPADOS
 // =============================================================================
 
-/// Errores del store: un **tipo**, no un `String`.
+/// Store errors: a **type**, not a `String`.
 ///
-/// MEASURED (patrón 5): el llamante decide si degrada, reintenta o corrige.
+/// MEASURED (pattern 5): the caller decides whether to degrade, retry or fix.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorStore {
-    /// La sesión no existe (nunca existió en esta base).
+    /// The session does not exist (it never existed in this database).
     SesionNoExiste(String),
-    /// La sesión existió, se borró explícitamente y se sigue pidiendo.
+    /// The session existed, it was explicitly deleted and it is still asked for.
     ///
-    /// Distinguirlo de [`ErrorStore::SesionNoExiste`] importa: borrar es
-    /// una decisión explícita y **resucitar** una sesión borrada también
-    /// tiene que serlo.
+    /// Telling it apart from [`ErrorStore::SesionNoExiste`] matters: deleting is
+    /// an explicit decision and **resurrecting** a deleted session also
+    /// has to be explicit.
     SesionYaBorrada(String),
-    /// La base no tiene el esquema que este código espera.
+    /// The database does not have the schema this code expects.
     ///
-    /// MEASURED: el DDL medido y el de este store son distintos; si alguien
-    /// abre aquí una base con otra forma, el fallo tiene que ser
-    /// explícito y no un error de SQL genérico.
+    /// MEASURED: the measured DDL and the one of this store are different; if somebody
+    /// opens here a database with another shape, the failure has to be
+    /// explicit and not a generic SQL error.
     EsquemaIncompatible(String),
-    /// Ya hay un mensaje con la misma clave
-    /// (`session_id`, `compaction_epoch`, `sequence_number`) con **otro**
-    /// contenido.
+    /// There is already a message with the same key
+    /// (`session_id`, `compaction_epoch`, `sequence_number`) with **another**
+    /// content.
     MensajeDuplicado {
         session_id: String,
         compaction_epoch: u32,
         sequence_number: u64,
     },
-    /// El mensaje con ese `id` no existe (no se puede actualizar).
+    /// The message with that `id` does not exist (it cannot be updated).
     MensajeNoExiste(String),
-    /// Los datos que se quieren guardar no son válidos.
+    /// The data that is wanted to be saved is not valid.
     DatosInvalidos(String),
-    /// Otro error de SQLite o de disco.
+    /// Another SQLite or disk error.
     Sqlite(String),
 }
 
@@ -234,8 +234,8 @@ impl EstadoSesion {
         }
     }
 
-    /// Parseo tolerante: un estado desconocido es [`EstadoSesion::Activa`]
-    /// (igual que `board.rs` con los estados del tablón).
+    /// Tolerant parsing: an unknown state is [`EstadoSesion::Activa`]
+    /// (same as `board.rs` with the board states).
     pub fn desde_nombre(s: &str) -> EstadoSesion {
         match s.trim().to_ascii_lowercase().as_str() {
             "cancelada" | "canceled" | "canceled" => EstadoSesion::Cancelada,
@@ -244,38 +244,38 @@ impl EstadoSesion {
         }
     }
 
-    /// ¿Admite un `session/prompt`?
+    /// Does it accept a `session/prompt`?
     pub fn admite_prompt(self) -> bool {
         matches!(self, EstadoSesion::Activa)
     }
 }
 
-/// Un mensaje del historial, tal como se guarda en disco.
+/// A message of the history, as it is stored on disk.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MensajeAcp {
-    /// Id de fila (`0` = todavía no está en la base).
+    /// Row id (`0` = it is not in the database yet).
     pub id: i64,
-    /// La sesión a la que pertenece.
+    /// The session it belongs to.
     pub session_id: String,
-    /// La época a la que pertenece (patrón 4).
+    /// The epoch it belongs to (pattern 4).
     pub compaction_epoch: u32,
-    /// El `seq` **global** de la sesión (crece siempre; no se reinicia).
+    /// The **global** `seq` of the session (it always grows; it does not restart).
     pub sequence_number: u64,
-    /// El rol (`user`, `assistant`, `thought`, `resumen`, `update`…).
+    /// The role (`user`, `assistant`, `thought`, `resumen`, `update`...).
     pub rol: String,
-    /// El texto del mensaje (lo que mide el presupuesto de contexto).
+    /// The text of the message (what the context budget measures).
     pub contenido: String,
-    /// Si este mensaje es el **resumen** que abrió su época.
+    /// Is this message the **summary** that opened its epoch?
     pub es_resumen: bool,
-    /// El `Value` ACP **exacto** (sin esto el round-trip pierde el
-    /// `session/update` y los `ContentBlock`).
+    /// The **exact** ACP `Value` (without it the round-trip loses the
+    /// `session/update` and the `ContentBlock`s).
     pub acp_json: Value,
-    /// Instante de creación (segundos Unix).
+    /// Creation instant (Unix seconds).
     pub created_at: i64,
 }
 
 impl MensajeAcp {
-    /// Un mensaje nuevo (aún sin id de fila).
+    /// A new message (without a row id yet).
     pub fn nuevo(
         session_id: &str,
         rol: &str,
@@ -297,43 +297,43 @@ impl MensajeAcp {
         }
     }
 
-    /// Caracteres del contenido (lo que mide el presupuesto de contexto).
+    /// Characters of the content (what the context budget measures).
     pub fn chars(&self) -> usize {
         self.contenido.chars().count()
     }
 }
 
-/// Una sesión ACP persistida.
+/// A persisted ACP session.
 ///
-/// Refleja el modelo de `protocol_acp/sesion.rs` (`Sesion`) más la época
-/// actual, que en el modelo en memoria todavía no existe.
+/// It reflects the model of `protocol_acp/sesion.rs` (`Sesion`) plus the current
+/// epoch, which does not exist yet in the in-memory model.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SesionAcp {
-    /// Identificador (opaco para el cliente).
+    /// Identifier (opaque for the client).
     pub id: String,
-    /// Directorio de trabajo de la sesión.
+    /// Working directory of the session.
     pub cwd: String,
-    /// Modo actual (ACP v1 tiene modos).
+    /// Current mode (ACP v1 has modes).
     pub modo: Option<String>,
-    /// La sesión de la que forked (el BOSQUE).
+    /// The session it forked from (the FOREST).
     pub padre: Option<String>,
-    /// Estado.
+    /// State.
     pub estado: EstadoSesion,
-    /// La época en la que se está trabajando ahora.
+    /// The epoch that is being worked on right now.
     pub current_epoch: u32,
     /// Turnos completados.
     pub turnos: u32,
-    /// El historial **completo** en formato ACP (lo que devuelve
-    /// `session/load`): mensajes y `session/update`, de todas las épocas.
+    /// The **complete** history in ACP format (what `session/load`
+    /// returns): messages and `session/update`, from all the epochs.
     pub mensajes: Vec<Value>,
-    /// Instante de creación (segundos Unix).
+    /// Creation instant (Unix seconds).
     pub created_at: i64,
-    /// Instante de la última escritura (segundos Unix).
+    /// Instant of the last write (Unix seconds).
     pub updated_at: i64,
 }
 
 impl SesionAcp {
-    /// Una sesión nueva (época 0, activa, sin historial).
+    /// A new session (epoch 0, active, without history).
     pub fn nueva(id: &str, cwd: &str) -> Self {
         SesionAcp {
             id: id.to_string(),
@@ -349,23 +349,23 @@ impl SesionAcp {
         }
     }
 
-    /// El número de mensajes del historial (todas las épocas).
+    /// The number of messages of the history (all the epochs).
     pub fn num_mensajes(&self) -> usize {
         self.mensajes.len()
     }
 }
 
-/// Una sesión con su historial detailado (los mensajes con su `seq` y su
-/// época, no sólo el `Value` ACP).
+/// A session with its detailed history (the messages with their `seq` and their
+/// epoch, not only the ACP `Value`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct HistorialSesion {
-    /// La sesión (metadatos).
+    /// The session (metadata).
     pub sesion: SesionAcp,
-    /// Todos los mensajes, en orden de `seq` (épocas incluidas).
+    /// All the messages, in `seq` order (epochs included).
     pub mensajes: Vec<MensajeAcp>,
 }
 
-/// El resumen de una sesión (lo que ve el cliente en `session/list`).
+/// The summary of a session (what the client sees in `session/list`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResumenSesion {
     pub id: String,
@@ -375,15 +375,15 @@ pub struct ResumenSesion {
     pub estado: EstadoSesion,
     pub current_epoch: u32,
     pub turnos: u32,
-    /// Nº de mensajes del historial completo.
+    /// Number of messages of the complete history.
     pub mensajes: usize,
     pub created_at: i64,
     pub updated_at: i64,
 }
 
 impl ResumenSesion {
-    /// El resumen en JSON (compatible con `sesion::Sesion::resumen()`: los
-    /// mismos campos, más `current_epoch` y las marcas de tiempo).
+    /// The summary in JSON (compatible with `sesion::Sesion::resumen()`: the
+    /// same fields, plus `current_epoch` and the timestamps).
     pub fn a_json(&self) -> Value {
         json!({
             "sessionId": self.id,
@@ -400,66 +400,66 @@ impl ResumenSesion {
     }
 }
 
-/// Lo que devolvió una compactación (mismos campos que
+/// What a compaction returned (same fields as
 /// `compaction_epoch::Compactacion`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Compactacion {
-    /// La época nueva (la anterior queda sellada).
+    /// The new epoch (the previous one stays sealed).
     pub epoch_nueva: u32,
-    /// La época que se ha sellado.
+    /// The epoch that has been sealed.
     pub epoch_sellada: u32,
-    /// Cuántos mensajes se han movido a la época anterior (**NO** se borran).
+    /// How many messages were moved to the previous epoch (**they are NOT deleted**).
     pub mensajes_sellados: usize,
-    /// Caracteres que el resumen ahorra en el prompt.
+    /// Characters that the summary saves in the prompt.
     pub chars_ahorrados: usize,
-    /// El historial COMPLETO sigue siendo el mismo número de mensajes.
+    /// The COMPLETE history is still the same number of messages.
     pub mensajes_totales: usize,
 }
 
-/// Lo que borró un `borrar_sesion` explícito.
+/// What an explicit `borrar_sesion` deleted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Borrado {
-    /// La sesión borrada.
+    /// The deleted session.
     pub session_id: String,
     /// Mensajes eliminados.
     pub mensajes: usize,
-    /// Nodos del **bosque** eliminados (tabla medida `message_nodes`).
+    /// **Forest** nodes that were removed (measured table `message_nodes`).
     pub nodos: usize,
     /// Extensiones eliminadas.
     pub extensiones: usize,
 }
 
 // =============================================================================
-// DECISIONES PURAS (testeables sin base de datos)
+// PURE DECISIONS (testable without a database)
 // =============================================================================
 
-/// El siguiente `seq` global de una sesión.
+/// The next global `seq` of a session.
 ///
-/// MEASURED (patrón 4): el `seq` es global y **no se reinicia**; el siguiente
-/// es siempre el mayor + 1.  Con la lista vacía, el primero es el 1.
+/// MEASURED (pattern 4): the `seq` is global and **does not restart**; the next one
+/// is always the highest + 1.  With an empty list, the first one is 1.
 pub fn siguiente_seq(seqs: &[u64]) -> u64 {
     seqs.iter().copied().max().unwrap_or(0).saturating_add(1)
 }
 
-/// ¿Este mensaje entra en la **vista viva**?
+/// Does this message go into the **live view**?
 ///
-/// La vista viva es lo que el agente ve ahora: **sólo** la época actual
-/// (patrón 4, criterio 2).
+/// The live view is what the agent sees now: **only** the current epoch
+/// (pattern 4, criterion 2).
 pub fn es_mensaje_vivo(m: &MensajeAcp, current_epoch: u32) -> bool {
     m.compaction_epoch == current_epoch
 }
 
-/// ¿Este mensaje es de esa época concreta?
+/// Is this message from that concrete epoch?
 pub fn es_mensaje_en_epoch(m: &MensajeAcp, epoch: u32) -> bool {
     m.compaction_epoch == epoch
 }
 
-/// Valida una sesión antes de guardarla.
+/// Validates a session before saving it.
 ///
-/// MEASURED: se valida lo **estructural** (el id tiene que existir y ser
-/// utilizable como clave); el `cwd` **no** se comprueba contra el disco
-/// (una sesión puede apuntar a un directorio que todavía no existe) y los
-/// campos opcionales admiten cualquier cosa.
+/// MEASURED: what is validated is the **structural** part (the id has to exist and be
+/// usable as a key); the `cwd` is **not** checked against the disk
+/// (a session can point to a directory that does not exist yet) and the
+/// optional fields accept anything.
 pub fn validar_sesion(s: &SesionAcp) -> Result<(), ErrorStore> {
     if s.id.trim().is_empty() {
         return Err(ErrorStore::DatosInvalidos(
@@ -479,7 +479,7 @@ pub fn validar_sesion(s: &SesionAcp) -> Result<(), ErrorStore> {
     Ok(())
 }
 
-/// Valida un mensaje antes de guardarlo.
+/// Validates a message before saving it.
 pub fn validar_mensaje(m: &MensajeAcp) -> Result<(), ErrorStore> {
     if m.session_id.trim().is_empty() {
         return Err(ErrorStore::DatosInvalidos(
@@ -494,13 +494,13 @@ pub fn validar_mensaje(m: &MensajeAcp) -> Result<(), ErrorStore> {
     Ok(())
 }
 
-/// El rol de un `Value` ACP (puro).
+/// The role of an ACP `Value` (pure).
 ///
-/// Los mensajes del historial ACP son heterogéneos: un prompt
-/// (`{"role":"user","content":[…]}`), una respuesta
-/// (`{"role":"assistant","stopReason":…}`) o un `session/update`
-/// (`{"sessionUpdate":"agent_message_chunk",…}`).  Aquí se normalize el
-/// discriminante a un rol plano (lo que va a la columna `rol`).
+/// The ACP history messages are heterogeneous: a prompt
+/// (`{"role":"user","content":[…]}`), a response
+/// (`{"role":"assistant","stopReason":…}`) or a `session/update`
+/// (`{"sessionUpdate":"agent_message_chunk",…}`).  Here the
+/// discriminant is normalized into a flat role (what goes into the `rol` column).
 pub fn rol_de_json(v: &Value) -> String {
     if let Some(r) = v.get("role").and_then(|x| x.as_str()) {
         return r.to_string();
@@ -519,13 +519,13 @@ pub fn rol_de_json(v: &Value) -> String {
     }
 }
 
-/// El texto de un `Value` ACP (puro).
+/// The text of an ACP `Value` (pure).
 ///
-/// El texto es lo que mide el presupuesto de contexto; si el `Value` no
-/// tiene texto legible se cae al JSON serializado (nunca se pierde el
+/// The text is what the context budget measures; if the `Value` has no
+/// readable text it falls back to the serialized JSON (the content is never lost).
 /// contenido).
 pub fn contenido_de_json(v: &Value) -> String {
-    // 1. `{"role":…,"content":[…]}` (los `ContentBlock` del prompt).
+    // 1. `{"role":…,"content":[…]}` (the `ContentBlock`s of the prompt).
     if let Some(c) = v.get("content") {
         let t = texto_de_bloque(c);
         if !t.is_empty() {
@@ -539,11 +539,11 @@ pub fn contenido_de_json(v: &Value) -> String {
             return t;
         }
     }
-    // 3. `{"role":"assistant","stopReason":…}` ⇒ el motivo es lo que hay.
+    // 3. `{"role":"assistant","stopReason":…}` ⇒ the reason is what there is.
     if let Some(r) = v.get("stopReason").and_then(|x| x.as_str()) {
         return format!("stopReason: {}", r);
     }
-    // 4. Sin texto legible: el JSON entero (no se pierde nada).
+    // 4. Without readable text: the whole JSON (nothing is lost).
     if v.is_null() {
         String::new()
     } else {
@@ -551,7 +551,7 @@ pub fn contenido_de_json(v: &Value) -> String {
     }
 }
 
-/// Texto de un bloque o lista de bloques (`ContentBlock`).
+/// Text of a block or a list of blocks (`ContentBlock`).
 fn texto_de_bloque(c: &Value) -> String {
     match c {
         Value::Array(items) => {
@@ -574,12 +574,12 @@ fn texto_de_bloque(c: &Value) -> String {
     }
 }
 
-/// Qué mensajes hay que **anexar** al guardar una sesión.
+/// Which messages have to be **appended** when saving a session.
 ///
-/// Puro: los mensajes ya guardados y los nuevos se comparan por su JSON
-/// exacto y se anexa **sólo el sufijo** que no estaba (el prefijo común se
-/// considera ya guardado).  Es lo que hace que guardar dos veces la misma
-/// sesión sea **idempotente**.
+/// Pure: the already saved messages and the new ones are compared by their exact
+/// JSON and **only the suffix** that was not there is appended (the common prefix is
+/// considered already saved).  That is what makes saving the same session twice
+/// **idempotent**.
 pub fn nuevos_para_anexar(existentes: &[String], nuevos: &[String]) -> Vec<String> {
     let mut i = 0usize;
     while i < existentes.len() && i < nuevos.len() && existentes[i] == nuevos[i] {
@@ -589,14 +589,14 @@ pub fn nuevos_para_anexar(existentes: &[String], nuevos: &[String]) -> Vec<Strin
     nuevos[corte..].to_vec()
 }
 
-/// Decide si hay que compactar (patrón 4) y cuánto se ahorra.
+/// Decides whether to compact (pattern 4) and how much is saved.
 ///
-/// MEASURED (`compaction_epoch.rs`): bajo presupuesto **no** se compacta
-/// (crear una época costaría más de lo que ahorra) y el ahorro es **0** si
-/// el resumen es peor que el historial (no se inventa un número).
+/// MEASURED (`compaction_epoch.rs`): under budget it does **not** compact
+/// (creating an epoch would cost more than it saves) and the saving is **0** if
+/// the summary is worse than the history (no number is invented).
 ///
-/// `None` = no se compacta.  `Some(ahorrado)` = se compacta y se ahorran
-/// esos caracteres.
+/// `None` = it does not compact.  `Some(saved)` = it compacts and saves
+/// that many characters.
 pub fn plan_compactacion(
     chars_vivos: usize,
     presupuesto: usize,
@@ -609,7 +609,7 @@ pub fn plan_compactacion(
     Some(chars_sellados.saturating_sub(chars_resumen))
 }
 
-/// Dos filas de mensaje son **la misma** (para la idempotencia).
+/// Two message rows are **the same** (for the idempotence).
 pub fn fila_mensaje_igual(a: &MensajeAcp, b: &MensajeAcp) -> bool {
     a.rol == b.rol
         && a.contenido == b.contenido
@@ -617,12 +617,12 @@ pub fn fila_mensaje_igual(a: &MensajeAcp, b: &MensajeAcp) -> bool {
         && serializar(&a.acp_json) == serializar(&b.acp_json)
 }
 
-/// Serializa un `Value` a texto (nunca falla: `Value` es serializable).
+/// Serializes a `Value` to text (it never fails: a `Value` is serializable).
 pub fn serializar(v: &Value) -> String {
     serde_json::to_string(v).unwrap_or_else(|_| "null".to_string())
 }
 
-/// Ahora, en segundos Unix.
+/// Now, in Unix seconds.
 pub fn ahora() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -634,22 +634,22 @@ pub fn ahora() -> i64 {
 // ESQUEMA
 // =============================================================================
 
-/// Las **extensiones propias** de este store (aplicadas de forma
+/// The **own extensions** of this store (applied in an idempotent way).
 /// idempotente).
 ///
-/// MEASURED (2026-11-28, patrón 10): el esquema **medido**
-/// (`docs/RE_DEVIN_CLI_RUST.md` §4.1, transcrito en `board_schema.rs`) es
-/// el de las **sesiones**: `sessions`, `messages`, `message_nodes`,
+/// MEASURED (2026-11-28, pattern 10): the **measured** schema
+/// (`docs/RE_DEVIN_CLI_RUST.md` §4.1, transcribed in `board_schema.rs`) is
+/// the one of the **sessions**: `sessions`, `messages`, `message_nodes`,
 /// `subagent_heads`, `tool_call_state`, `prompt_history`,
-/// `rendered_commits`, `live_row_times`, `session_window_tools` y
-/// `app_state`.  Este store **usa** esas tablas (no las suyas): las
-///measured son la fuente de verdad del esquema.
+/// `rendered_commits`, `live_row_times`, `session_window_tools` and
+/// `app_state`.  This store **uses** those tables (not its own): the
+///measured ones are the source of truth of the schema.
 ///
-/// Lo que aquí queda son las **dos extensiones propias**, porque el
-/// esquema medido no las tiene:
-/// * `acp_sessions_borradas`: la **tumba** (distingue «nunca existió» de
-///   «existió y se borró»).
-/// * `acp_session_extensions`: las extensiones clave/valor de una sesión.
+/// What is left here are the **two own extensions**, because the
+/// measured schema does not have them:
+/// * `acp_sessions_borradas`: the **tombstone** (it tells «it never existed» from
+///   «it existed and it was deleted»).
+/// * `acp_session_extensions`: the key/value extensions of a session.
 pub const ESQUEMA_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS acp_session_extensions (
     session_id TEXT NOT NULL,
@@ -664,12 +664,12 @@ CREATE TABLE IF NOT EXISTS acp_sessions_borradas (
 );
 "#;
 
-/// Las tablas que este store espera encontrar, con sus columnas.
+/// The tables that this store expects to find, with their columns.
 ///
-/// Se usa para detectar un **esquema incompatible** (base con otra forma)
-/// y no dejar que SQLite falle luego con un error genérico.
+/// It is used to detect an **incompatible schema** (a database with another shape)
+/// and to avoid SQLite failing later with a generic error.
 pub const TABLAS_ESPERADAS: &[(&str, &[&str])] = &[
-    // Las MEDIDAS (`board_schema.rs`).
+    // The MEASURED ones (`board_schema.rs`).
     (
         "sessions",
         &[
@@ -699,7 +699,7 @@ pub const TABLAS_ESPERADAS: &[(&str, &[&str])] = &[
         ],
     ),
     ("app_state", &["key", "value"]),
-    // Las EXTENSIONES propias.
+    // The own EXTENSIONS.
     (
         "acp_session_extensions",
         &["session_id", "key", "value", "updated_at"],
@@ -707,35 +707,35 @@ pub const TABLAS_ESPERADAS: &[(&str, &[&str])] = &[
     ("acp_sessions_borradas", &["session_id", "borrada_at"]),
 ];
 
-// =============================================================================
-// LOS EXTRAS: LO QUE EL ESQUEMA MEASURED NO TIENE
-// =============================================================================
+// ============================================================================
+// THE EXTRAS: WHAT THE MEASURED SCHEMA DOES NOT HAVE
+// ============================================================================
 
-/// Los campos de la sesión ACP que el **esquema medido** no tiene columna.
+/// The ACP session fields that the **measured schema** does not have a column for.
 ///
-/// MEASURED (2026-11-28, patrón 10): la tabla `sessions` medida tiene
+/// MEASURED (2026-11-28, pattern 10): the measured `sessions` table has
 /// `working_directory`, `backend_type`, `model`, `permission_mode`,
-/// `created_at`, `last_activity_at`, `total_tokens` y `current_epoch`, pero
-/// **no** tiene el estado de la sesión, su padre (el *fork*) ni el número de
-/// turnos.  Esos tres campos se guardan en `app_state` (la tabla **medida**
-/// de clave/valor), con la clave `acp:sesion:<id>`: así el esquema medido
-/// queda **intacto** (no se le inventan columnas) y los datos no se
-/// pierden.
+/// `created_at`, `last_activity_at`, `total_tokens` and `current_epoch`, but
+/// it **does not** have the state of the session, its parent (the *fork*) nor the number of
+/// turns.  Those three fields are stored in `app_state` (the **measured**
+/// key/value table), with the key `acp:sesion:<id>`: that way the measured schema
+/// stays **intact** (no columns are invented for it) and the data is not
+/// lost.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExtrasAcp {
-    /// El estado (`activa`, `cancelada`, `terminada`).
+    /// The state (`activa`, `cancelada`, `terminada`).
     #[serde(default)]
     pub estado: String,
-    /// La sesión de la que forked (el BOSQUE).
+    /// The session it forked from (the FOREST).
     #[serde(default)]
     pub padre: Option<String>,
-    /// Los turnos completados.
+    /// The completed turns.
     #[serde(default)]
     pub turnos: u32,
 }
 
 impl ExtrasAcp {
-    /// Los extras por defecto: una sesión **activa**, sin padre y sin turnos.
+    /// The default extras: a session **active**, without parent and without turns.
     fn por_defecto() -> ExtrasAcp {
         ExtrasAcp {
             estado: "activa".to_string(),
@@ -745,12 +745,12 @@ impl ExtrasAcp {
     }
 }
 
-/// La clave de `app_state` con los extras de una sesión.
+/// The `app_state` key with the extras of a session.
 fn clave_extras(id: &str) -> String {
     format!("acp:sesion:{}", id)
 }
 
-/// Lee los extras de una sesión (si no hay, los de por defecto).
+/// Reads the extras of a session (if there are none, the default ones).
 fn leer_extras(conn: &Connection, id: &str) -> ExtrasAcp {
     let txt: Option<String> = conn
         .query_row(
@@ -769,7 +769,7 @@ fn leer_extras(conn: &Connection, id: &str) -> ExtrasAcp {
     }
 }
 
-/// Escribe los extras de una sesión.
+/// Writes the extras of a session.
 fn escribir_extras(conn: &Connection, id: &str, e: &ExtrasAcp) -> Result<(), ErrorStore> {
     let txt = serde_json::to_string(e).unwrap_or_else(|_| "{}".to_string());
     conn.execute(
@@ -780,7 +780,7 @@ fn escribir_extras(conn: &Connection, id: &str, e: &ExtrasAcp) -> Result<(), Err
     Ok(())
 }
 
-/// Lee los extras de **todas** las sesiones (una sola consulta).
+/// Reads the extras of **all** the sessions (a single query).
 fn leer_todas_extras(conn: &Connection) -> HashMap<String, ExtrasAcp> {
     let mut out: HashMap<String, ExtrasAcp> = HashMap::new();
     let Ok(mut stmt) =
@@ -803,22 +803,22 @@ fn leer_todas_extras(conn: &Connection) -> HashMap<String, ExtrasAcp> {
     out
 }
 
-// =============================================================================
-// OPERACIONES CON LA BASE DE DATOS (funciones libres: `&Connection`)
-// =============================================================================
+// ============================================================================
+// DATABASE OPERATIONS (free functions: `&Connection`)
+// ============================================================================
 
-/// Crea el esquema (idempotente: se puede aplicar mil veces).
+/// Creates the schema (idempotent: it can be applied a thousand times).
 ///
 /// MEASURED: `CREATE TABLE IF NOT EXISTS` + `CREATE INDEX IF NOT EXISTS` ⇒
-/// aplicar el esquema dos veces no falla y no duplica nada.
+/// applying the schema twice does not fail and does not duplicate anything.
 pub fn aplicar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
-    // 1) El esquema MEASURED (`board_schema`): las 10 tablas, sus índices y
-    //    la extensión `sessions.hidden`.  Es idempotente.
+    // 1) The MEASURED schema (`board_schema`): the 10 tables, their indexes and
+    //    the `sessions.hidden` extension.  It is idempotent.
     crate::board_schema::aplicar(conn).map_err(ErrorStore::from)?;
-    // 2) Las extensiones propias de este store.
+    // 2) The own extensions of this store.
     conn.execute_batch(ESQUEMA_V1).map_err(map_error_esquema)?;
-    // 3) La versión de este store (en `app_state`, la tabla medida de
-    //    clave/valor; la del esquema medido usa otra clave).
+    // 3) The version of this store (in `app_state`, the measured key/value
+    //    table; the one of the measured schema uses another key).
     conn.execute(
         "INSERT INTO app_state(key,value) VALUES('schema_version',?1)
          ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -827,9 +827,9 @@ pub fn aplicar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
     Ok(())
 }
 
-/// Un error de SQLite al aplicar el esquema: si la base tiene **otra
-/// forma** (una columna que no existe), es un esquema incompatible y no un
-/// error genérico.
+/// A SQLite error when applying the schema: if the database has **another
+/// shape** (a column that does not exist), it is an incompatible schema and not a
+/// generic error.
 fn map_error_esquema(e: rusqlite::Error) -> ErrorStore {
     match &e {
         rusqlite::Error::SqliteFailure(_, Some(msg)) if msg.contains("no such column") => {
@@ -839,13 +839,13 @@ fn map_error_esquema(e: rusqlite::Error) -> ErrorStore {
     }
 }
 
-/// Comprueba que la base tiene el esquema que este código espera.
+/// Checks that the database has the schema this code expects.
 ///
-/// Errores: [`ErrorStore::EsquemaIncompatible`] si falta una tabla o una
-/// columna, o si la base es de una versión **más nueva** que el código.
+/// Errors: [`ErrorStore::EsquemaIncompatible`] if a table or a
+/// column is missing, or if the database is of a **newer** version than the code.
 pub fn verificar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
-    // 1. La versión (si la tabla de meta existe; en una base nueva no, y
-    //    entonces no hay nada que comprobar).
+    // 1. The version (if the meta table exists; in a new database it does not, and
+    //    then there is nothing to check).
     if tabla_existe(conn, "app_state")? {
         let version: Option<String> = conn
             .query_row(
@@ -865,11 +865,11 @@ pub fn verificar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
             }
         }
     }
-    // 2. Las tablas y sus columnas.
+    // 2. The tables and their columns.
     for (tabla, columnas) in TABLAS_ESPERADAS {
         if !tabla_existe(conn, tabla)? {
-            // Una tabla que no está todavía no es un conflicto: la crea
-            // `aplicar_esquema`.  Sólo se fiscalizan las que EXISTEN.
+            // A table that is not there yet is not a conflict: `aplicar_esquema`
+            // creates it.  Only the ones that EXIST are audited.
             continue;
         }
         let presentes = columnas_de(conn, tabla)?;
@@ -885,7 +885,7 @@ pub fn verificar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
     Ok(())
 }
 
-/// ¿Existe esa tabla en la base?
+/// Does that table exist in the database?
 fn tabla_existe(conn: &Connection, tabla: &str) -> Result<bool, ErrorStore> {
     let n: i64 = conn.query_row(
         "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
@@ -895,8 +895,8 @@ fn tabla_existe(conn: &Connection, tabla: &str) -> Result<bool, ErrorStore> {
     Ok(n > 0)
 }
 
-/// Las columnas de una tabla (los nombres de tabla son de una lista fija:
-/// no hay inyección posible).
+/// The columns of a table (the table names come from a fixed list:
+/// there is no injection possible).
 fn columnas_de(conn: &Connection, tabla: &str) -> Result<Vec<String>, ErrorStore> {
     let sql = format!("PRAGMA table_info({})", tabla);
     let mut stmt = conn.prepare(&sql)?;
@@ -908,14 +908,14 @@ fn columnas_de(conn: &Connection, tabla: &str) -> Result<Vec<String>, ErrorStore
     Ok(out)
 }
 
-/// Guarda (upsert) una sesión y **anexa** el historial que falte.
+/// Saves (upsert) a session and **appends** the missing history.
 ///
-/// * La fila de la sesión se **actualiza** (cwd, modo, estado, turnos…), pero
-///   `created_at` **no** se toca y `current_epoch` sólo **sube** (para bajar
-///   hay [`revertir_a_epoch`], que es explícito).
-/// * El historial se anexa **sólo** con lo que no estaba (prefijo común):
-///   guardar dos veces la misma sesión **no** duplica mensajes.
-/// * **No borra nada** (patrón 4).
+/// * The session row is **updated** (cwd, mode, state, turns…), but
+///   `created_at` is **not** touched and `current_epoch` only **goes up** (to go
+///   down there is [`revertir_a_epoch`], which is explicit).
+/// * The history is appended **only** with what was not there (common prefix):
+///   saving the same session twice **does not** duplicate messages.
+/// * **It does not delete anything** (pattern 4).
 pub fn guardar_sesion(conn: &Connection, s: &SesionAcp) -> Result<(), ErrorStore> {
     validar_sesion(s)?;
     if esta_borrada(conn, &s.id)? {
@@ -943,8 +943,8 @@ pub fn guardar_sesion(conn: &Connection, s: &SesionAcp) -> Result<(), ErrorStore
             s.current_epoch as i64,
         ],
     )?;
-    // Los campos que el esquema MEASURED no tiene en `sessions` (el estado,
-    // el padre del fork y los turnos) van en `app_state`.
+    // The fields that the MEASURED schema does not have in `sessions` (the state,
+    // the fork parent and the turns) go into `app_state`.
     escribir_extras(
         conn,
         &s.id,
@@ -955,7 +955,7 @@ pub fn guardar_sesion(conn: &Connection, s: &SesionAcp) -> Result<(), ErrorStore
         },
     )?;
 
-    // El historial: anexar sólo el sufijo que no estaba.
+    // The history: append only the suffix that was not there.
     let existentes: Vec<String> = cargar_mensajes(conn, &s.id)?
         .iter()
         .map(|m| serializar(&m.acp_json))
@@ -982,9 +982,9 @@ pub fn guardar_sesion(conn: &Connection, s: &SesionAcp) -> Result<(), ErrorStore
     Ok(())
 }
 
-/// Carga una sesión con su historial **completo** (todas las épocas).
+/// Loads a session with its **complete** history (all the epochs).
 ///
-/// Errores: [`ErrorStore::SesionNoExiste`] o [`ErrorStore::SesionYaBorrada`].
+/// Errors: [`ErrorStore::SesionNoExiste`] or [`ErrorStore::SesionYaBorrada`].
 pub fn cargar_sesion(conn: &Connection, id: &str) -> Result<SesionAcp, ErrorStore> {
     let fila = conn
         .query_row(
@@ -1030,14 +1030,14 @@ pub fn cargar_sesion(conn: &Connection, id: &str) -> Result<SesionAcp, ErrorStor
     })
 }
 
-/// Carga una sesión con sus mensajes **detallados** (con `seq` y época).
+/// Loads a session with its **detailed** messages (with `seq` and epoch).
 pub fn cargar_historial(conn: &Connection, id: &str) -> Result<HistorialSesion, ErrorStore> {
     let sesion = cargar_sesion(conn, id)?;
     let mensajes = cargar_mensajes(conn, id)?;
     Ok(HistorialSesion { sesion, mensajes })
 }
 
-/// Todos los mensajes de una sesión, en orden de `seq` (épocas incluidas).
+/// All the messages of a session, in `seq` order (epochs included).
 pub fn cargar_mensajes(conn: &Connection, id: &str) -> Result<Vec<MensajeAcp>, ErrorStore> {
     let mut stmt = conn.prepare(
         "SELECT id, session_id, compaction_epoch, sequence_number, role, content,
@@ -1053,7 +1053,7 @@ pub fn cargar_mensajes(conn: &Connection, id: &str) -> Result<Vec<MensajeAcp>, E
     Ok(out)
 }
 
-/// La **vista viva**: los mensajes de la época actual (patrón 4).
+/// The **live view**: the messages of the current epoch (pattern 4).
 pub fn cargar_vista_viva(conn: &Connection, id: &str) -> Result<Vec<MensajeAcp>, ErrorStore> {
     let s = cargar_sesion(conn, id)?;
     let todos = cargar_mensajes(conn, id)?;
@@ -1063,7 +1063,7 @@ pub fn cargar_vista_viva(conn: &Connection, id: &str) -> Result<Vec<MensajeAcp>,
         .collect())
 }
 
-/// El historial de una época concreta (sigue consultable tras compactar).
+/// The history of a concrete epoch (still queryable after compacting).
 pub fn cargar_historial_por_epoch(
     conn: &Connection,
     id: &str,
@@ -1076,7 +1076,7 @@ pub fn cargar_historial_por_epoch(
         .collect())
 }
 
-/// Las épocas que existen en una sesión (en orden).
+/// The epochs that exist in a session (in order).
 pub fn cargar_epochs(conn: &Connection, id: &str) -> Result<Vec<u32>, ErrorStore> {
     let todos = cargar_mensajes(conn, id)?;
     let mut v: Vec<u32> = todos.iter().map(|m| m.compaction_epoch).collect();
@@ -1085,7 +1085,7 @@ pub fn cargar_epochs(conn: &Connection, id: &str) -> Result<Vec<u32>, ErrorStore
     Ok(v)
 }
 
-/// El siguiente `seq` global de una sesión (no se reinicia nunca).
+/// The next global `seq` of a session (it never restarts).
 pub fn siguiente_seq_de_sesion(conn: &Connection, id: &str) -> Result<u64, ErrorStore> {
     let max: Option<i64> = conn
         .query_row(
@@ -1098,15 +1098,15 @@ pub fn siguiente_seq_de_sesion(conn: &Connection, id: &str) -> Result<u64, Error
     Ok(siguiente_seq(&[max.unwrap_or(0).max(0) as u64]))
 }
 
-/// Guarda (upsert) mensajes concretos, con su `seq` y su época.
+/// Saves (upsert) concrete messages, with their `seq` and their epoch.
 ///
-/// * Un mensaje con `id = 0` es **nuevo**: si ya hay otro con la misma
-///   clave `(session_id, compaction_epoch, sequence_number)` y **otro**
-///   contenido ⇒ [`ErrorStore::MensajeDuplicado`]; si el contenido es
-///   **igual**, es idempotente y no hace nada.
-/// * Un mensaje con `id > 0` **actualiza** la fila existente (si no existe,
+/// * A message with `id = 0` is **new**: if there is already another one with the same
+///   key `(session_id, compaction_epoch, sequence_number)` and **another**
+///   content ⇒ [`ErrorStore::MensajeDuplicado`]; if the content is
+///   **equal**, it is idempotent and does nothing.
+/// * A message with `id > 0` **updates** the existing row (if it does not exist,
 ///   [`ErrorStore::MensajeNoExiste`]).
-/// * **No borra nada**.
+/// * **It does not delete anything**.
 pub fn guardar_mensajes(
     conn: &Connection,
     session_id: &str,
@@ -1141,7 +1141,7 @@ pub fn guardar_mensajes(
         match existente {
             Some(e) => {
                 if fila_mensaje_igual(&e, m) {
-                    // Idempotente: la misma fila, el mismo contenido.
+                    // Idempotent: the same row, the same content.
                     continue;
                 }
                 return Err(ErrorStore::MensajeDuplicado {
@@ -1158,8 +1158,8 @@ pub fn guardar_mensajes(
     Ok(())
 }
 
-/// Anexa un mensaje a una sesión: le asigna la época actual y el siguiente
-/// `seq` **global** (que no se reinicia).
+/// Appends a message to a session: it assigns the current epoch and the next
+/// **global** `seq` (which does not restart).
 pub fn añadir_mensaje(
     conn: &Connection,
     session_id: &str,
@@ -1181,7 +1181,7 @@ pub fn añadir_mensaje(
     Ok(MensajeAcp { id, ..m })
 }
 
-/// `session/list`: el resumen de todas las sesiones.
+/// `session/list`: the summary of all the sessions.
 pub fn listar(conn: &Connection) -> Result<Vec<ResumenSesion>, ErrorStore> {
     let mut stmt = conn.prepare(
         "SELECT s.id, s.working_directory, s.backend_type, s.current_epoch,
@@ -1219,22 +1219,22 @@ pub fn listar(conn: &Connection) -> Result<Vec<ResumenSesion>, ErrorStore> {
     Ok(out)
 }
 
-/// **Borra** una sesión y su historial.
+/// **Deletes** a session and its history.
 ///
-/// Es la **única** operación que elimina filas (decisión explícita):
-/// compactar, guardar, revertir y cargar **no** borran nada.
+/// It is the **only** operation that removes rows (explicit decision):
+/// compacting, saving, reverting and loading **do not** delete anything.
 ///
-/// Errors: [`ErrorStore::SesionNoExiste`] (nunca existió) o
-/// [`ErrorStore::SesionYaBorrada`] (ya estaba borrada).  El borrado deja
-/// **tumba** en `acp_sessions_borradas` para poder distinguir los dos casos.
+/// Errors: [`ErrorStore::SesionNoExiste`] (it never existed) or
+/// [`ErrorStore::SesionYaBorrada`] (it was already deleted).  The deletion leaves
+/// a **tombstone** in `acp_sessions_borradas` so that the two cases can be told apart.
 pub fn borrar_sesion(conn: &Connection, id: &str) -> Result<Borrado, ErrorStore> {
     if !existe_sesion(conn, id)? {
         return Err(error_sesion_inexistente(conn, id));
     }
     let tx = conn.unchecked_transaction()?;
     let mensajes = tx.execute("DELETE FROM messages WHERE session_id=?1", params![id])?;
-    // El BOSQUE de la sesión (tabla medida `message_nodes`) y su cabeza
-    // viva (`app_state`): el borrado es EXPLÍCITO ⇒ se va con la sesión.
+    // The FOREST of the session (measured table `message_nodes`) and its live head
+    // (`app_state`): the deletion is EXPLICIT ⇒ it goes with the session.
     let nodos = tx.execute("DELETE FROM message_nodes WHERE session_id=?1", params![id])?;
     tx.execute(
         "DELETE FROM app_state WHERE key=?1",
@@ -1263,13 +1263,13 @@ pub fn borrar_sesion(conn: &Connection, id: &str) -> Result<Borrado, ErrorStore>
     })
 }
 
-/// **Compacta SIN BORRAR**: sella la época actual y abre una nueva con un
-/// resumen (patrón 4).
+/// **Compacts WITHOUT DELETING**: it seals the current epoch and opens a new one with a
+/// summary (pattern 4).
 ///
-/// * Los mensajes anteriores **no se borran**: siguen con su época.
-/// * La época nueva empieza con el resumen.
-/// * El `seq` es global y **no se reinicia**.
-/// * Bajo presupuesto **no** se compacta (costaría más de lo que ahorra).
+/// * The previous messages **are not deleted**: they keep their epoch.
+/// * The new epoch starts with the summary.
+/// * The `seq` is global and **does not restart**.
+/// * Under budget it does **not** compact (it would cost more than it saves).
 pub fn compactar(
     conn: &Connection,
     id: &str,
@@ -1334,8 +1334,8 @@ pub fn compactar(
     })
 }
 
-/// **Revierte** a una época anterior: el historial sigue intacto, sólo
-/// cambia la época en la que se está trabajando (patrón 4).
+/// **Reverts** to a previous epoch: the history stays intact, only
+/// the epoch being worked on changes (pattern 4).
 pub fn revertir_a_epoch(conn: &Connection, id: &str, epoch: u32) -> Result<(), ErrorStore> {
     let s = cargar_sesion(conn, id)?;
     let epochs = cargar_epochs(conn, id)?;
@@ -1349,11 +1349,11 @@ pub fn revertir_a_epoch(conn: &Connection, id: &str, epoch: u32) -> Result<(), E
         "UPDATE sessions SET current_epoch=?2, last_activity_at=?3 WHERE id=?1",
         params![id, epoch as i64, ahora()],
     )?;
-    let _ = s; // la carga valida que la sesión existe
+    let _ = s; // the load validates that the session exists
     Ok(())
 }
 
-/// Guarda una **extensión** de la sesión (clave → valor JSON).
+/// Saves a session **extension** (key → JSON value).
 pub fn guardar_extension(
     conn: &Connection,
     session_id: &str,
@@ -1371,7 +1371,7 @@ pub fn guardar_extension(
     Ok(())
 }
 
-/// Lee una extensión de la sesión (`None` si no está).
+/// Reads a session extension (`None` if it is not there).
 pub fn cargar_extension(
     conn: &Connection,
     session_id: &str,
@@ -1387,28 +1387,28 @@ pub fn cargar_extension(
     Ok(txt.map(|t| serde_json::from_str::<Value>(&t).unwrap_or(Value::Null)))
 }
 
-// =============================================================================
-// EL BOSQUE (patrón 3): la tabla medida `message_nodes`
-// =============================================================================
+// ============================================================================
+// THE FOREST (pattern 3): the measured table `message_nodes`
+// ============================================================================
 //
-// MEASURED (patrón 3 + 10): la conversación es un **bosque** de nodos de
-// mensajes; la tabla medida es `message_nodes(session_id, node_id,
-// parent_node_id, chat_message, created_at)` con `UNIQUE(session_id, node_id)`
-// y `parent_node_id` nulo en la raíz.  La cabeza viva (que el DDL medido no
-// tiene dónde poner) va a `app_state`, que **sí** es una tabla medida.
+// MEASURED (pattern 3 + 10): the conversation is a **forest** of message nodes;
+// the measured table is `message_nodes(session_id, node_id,
+// parent_node_id, chat_message, created_at)` with `UNIQUE(session_id, node_id)`
+// and a null `parent_node_id` at the root.  The live head (that the measured DDL does
+// not have a place for) goes to `app_state`, which **is** a measured table.
 //
-// El bosque lo construye y lo usa `crate::message_tree`; aquí sólo se
-// **guarda** y se **carga** (el store es el almacén, no decide la topología).
+// The forest is built and used by `crate::message_tree`; here it is only
+// **saved** and **loaded** (the store is the warehouse, it does not decide the topology).
 
-/// Guarda el **bosque** de una sesión en la tabla **medida** `message_nodes`.
+/// Saves the **forest** of a session in the **measured** table `message_nodes`.
 ///
-/// MEASURED: un `upsert` por nodo ⇒ el guardado es **idempotente**: guardar el
-/// mismo bosque dos veces no duplica ni corrompe nada.
+/// MEASURED: one `upsert` per node ⇒ the save is **idempotent**: saving the
+/// same forest twice does not duplicate nor corrupt anything.
 ///
-/// No toca `sessions` ni `messages`: esas filas son de este store (que es su
-/// dueño) y sobrescribirlas perdería datos (`total_tokens`,
-/// `last_activity_at` y el `Value` ACP exacto).  La topología del bosque y
-/// la cabeza viva (en `app_state`) son suyas.
+/// It does not touch `sessions` nor `messages`: those rows belong to this store (which is their
+/// owner) and overwriting them would lose data (`total_tokens`,
+/// `last_activity_at` and the exact ACP `Value`).  The topology of the forest and
+/// the live head (in `app_state`) are its own.
 pub fn guardar_bosque(
     conn: &Connection,
     estado: &crate::message_tree::Estado,
@@ -1416,11 +1416,11 @@ pub fn guardar_bosque(
     crate::message_tree::guardar_bosque(conn, estado).map_err(ErrorStore::from)
 }
 
-/// Carga el **bosque** de una sesión desde `message_nodes`.
+/// Loads the **forest** of a session from `message_nodes`.
 ///
-/// `None` si esa sesión **no tiene** bosque guardado (todavía no se
-/// persistió): así el llamante distingue "no hay bosque" de "hay uno
-/// vacío" y puede reconstruirlo del historial sin perder nada.
+/// `None` if that session **does not have** a saved forest (it was not
+/// persisted yet): that way the caller tells "there is no forest" from "there is an
+/// empty one" and can rebuild it from the history without losing anything.
 pub fn cargar_bosque(
     conn: &Connection,
     id: &str,
@@ -1438,7 +1438,7 @@ pub fn cargar_bosque(
         .map_err(ErrorStore::from)
 }
 
-/// Los ids de las sesiones que **tienen** bosque guardado.
+/// The ids of the sessions that **have** a saved forest.
 pub fn listar_bosques(conn: &Connection) -> Result<Vec<String>, ErrorStore> {
     let mut stmt =
         conn.prepare("SELECT DISTINCT session_id FROM message_nodes ORDER BY session_id")?;
@@ -1450,7 +1450,7 @@ pub fn listar_bosques(conn: &Connection) -> Result<Vec<String>, ErrorStore> {
     Ok(out)
 }
 
-/// Quita la **tumba** de una sesión borrada (resucitar es explícito).
+/// Removes the **tombstone** of a deleted session (resurrecting is explicit).
 pub fn limpiar_tumba(conn: &Connection, id: &str) -> Result<(), ErrorStore> {
     conn.execute(
         "DELETE FROM acp_sessions_borradas WHERE session_id=?1",
@@ -1461,7 +1461,7 @@ pub fn limpiar_tumba(conn: &Connection, id: &str) -> Result<(), ErrorStore> {
 
 // ── Auxiliares internos ──────────────────────────────────────────────────
 
-/// Convierte una fila de `messages` (tabla medida) en un [`MensajeAcp`].
+/// Converts a row of `messages` (measured table) into an [`MensajeAcp`].
 fn fila_a_mensaje(r: &rusqlite::Row<'_>) -> rusqlite::Result<MensajeAcp> {
     let epoch: i64 = r.get("compaction_epoch")?;
     let seq: i64 = r.get("sequence_number")?;

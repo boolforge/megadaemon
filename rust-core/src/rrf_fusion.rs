@@ -19,7 +19,7 @@
 //! scores above zero). If its weight were left as it was, the sum of the
 //! fusion weights would be below one and the dead channels would eat part
 //! of the relevance budget. Here the empty channels are detected and
-//! their weight is **renormalised** among the ones that do contribute, so
+//! their weight is **renormalized** among the ones that do contribute, so
 //! the total weight always adds up to one.
 //!
 //! ORIGIN: `vvooki-sys/loomem`, `loomem-core/src/search/fusion.rs`
@@ -66,10 +66,10 @@ pub enum QueryKind {
     Document,
 }
 
-/// Weights per channel, normalised to add up to one.
+/// Weights per channel, normalized to add up to one.
 ///
 /// The raw values are levels (high, medium, low, zero) and they are
-/// normalised when the weights are built; what matters is the relative
+/// normalized when the weights are built; what matters is the relative
 /// split, not the scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Weights {
@@ -91,7 +91,7 @@ const LEVEL_MEDIUM: f32 = 0.20;
 const LEVEL_LOW: f32 = 0.08;
 
 impl Weights {
-    /// Default weights for a kind of query, already normalised.
+    /// Default weights for a kind of query, already normalized.
     ///
     /// Every row adds up to exactly one (within floating point tolerance)
     /// so that the fusion does not depend on the kind of query in the
@@ -234,7 +234,7 @@ struct ActiveWeights {
 }
 
 impl ActiveWeights {
-    /// Renormalises the weights leaving the empty channels out.
+    /// Renormalizes the weights leaving the empty channels out.
     ///
     /// If every channel is empty the active weights are zero: the caller
     /// still gets a valid breakdown and can decide on its own what to do.

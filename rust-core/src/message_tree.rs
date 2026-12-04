@@ -1,151 +1,151 @@
-//! # Patrón 3 — La conversación es un **BOSQUE**
+//! # Pattern 3 — The conversation is a **FOREST**
 //!
-//! Implementa el **patrón 3** de `docs/PATRONES_CLI_RUST_DEFINICION.md:93-124`:
-//! la conversación **no** es una lista, es un **bosque** de nodos; se puede
-//! **bifurcar** (`fork`) y se puede **revertir** **sin borrar nunca nada**.
+//! Implements **pattern 3** of `docs/PATRONES_CLI_RUST_DEFINICION.md:93-124`:
+//! the conversation is **not** a list, it is a **forest** of nodes; it can
+//! **fork** (`fork`) and it can **revert** **without ever deleting anything**.
 //!
-//! ## Fuente MEDIDA
+//! ## Measured source
 //!
-//! * El bosque: `message_nodes.parent_node_id` (la tabla **medida** con
-//!   `UNIQUE(session_id, node_id)` y `parent_node_id` nulo en la raíz) —
-//!   `docs/RE_DEVIN_CLI_RUST.md:243-251` y §4.2 (`docs/RE_DEVIN_CLI_RUST.md:292`).
-//! * El revert es un **fork del bosque**: la referencia expone
+//! * The forest: `message_nodes.parent_node_id` (the **measured** table with
+//!   `UNIQUE(session_id, node_id)` and a null `parent_node_id` at the root) —
+//!   `docs/RE_DEVIN_CLI_RUST.md:243-251` and §4.2 (`docs/RE_DEVIN_CLI_RUST.md:292`).
+//! * The revert is a **fork of the forest**: the reference exposes
 //!   `cognition.ai/revert/{listSteps,preview,execute,forkFromStep}`
-//!   (`docs/RE_DEVIN_CLI_RUST.md:292`).  De ahí sale el **revert por pasos**:
-//!   listar los puntos de retorno y ejecutar el elegido.
-//! * La época: `sessions.current_epoch` + `messages.compaction_epoch` con
+//!   (`docs/RE_DEVIN_CLI_RUST.md:292`).  Hence the **revert by steps**:
+//!   list the return points and execute the chosen one.
+//! * The epoch: `sessions.current_epoch` + `messages.compaction_epoch` with
 //!   `UNIQUE(session_id, compaction_epoch, sequence_number)`
 //!   (`docs/RE_DEVIN_CLI_RUST.md:218-241`).
-//! * El contrato del patrón (nodo `{id, padre, secuencia, epoch}`, `fork` con
-//!   historial **copiado**, `revert` que **no borra**, bosque con **varias
-//!   raíces**): `docs/PATRONES_CLI_RUST_DEFINICION.md:100-117`.
+//! * The pattern contract (node `{id, parent, sequence, epoch}`, `fork` with a
+//!   **copied** history, `revert` that **does not delete**, forest with **several
+//!   roots**): `docs/PATRONES_CLI_RUST_DEFINICION.md:100-117`.
 //!
-//! ## Lo que está NOT MEASURED
+//! ## What is NOT MEASURED
 //!
-//! * **Cómo** guarda la referencia la copia del historial de un fork: NO
-//!   MEASURED.  Aquí se deduce del DDL medido (ver abajo).
-//! * **El formato** de la etiqueta de un paso de revert: NOT MEASURED.  Aquí es
-//!   `"{rol}: {contenido}"` recortado, y `"punto de retorno"` para los nodos
-//!   que son un fork.
-//! * **El contenido** de `chat_message`: NOT MEASURED (la referencia sólo mide
-//!   que es `TEXT NOT NULL`).  Aquí es **nuestro** JSON.
-//! * Si un fork de la referencia abre una época nueva: NOT MEASURED, pero
-//!   **forzado** por el DDL medido (ver abajo).
+//! * **How** the reference stores the copy of the history of a fork: NOT
+//!   MEASURED.  Here it is deduced from the measured DDL (see below).
+//! * The **format** of the label of a revert step: NOT MEASURED.  Here it is
+//!   `"{role}: {content}"` truncated, and `"return point"` for the nodes
+//!   that are a fork.
+//! * The **content** of `chat_message`: NOT MEASURED (the reference only measures
+//!   that it is `TEXT NOT NULL`).  Here it is **our** JSON.
+//! * Whether a fork of the reference opens a new epoch: NOT MEASURED, but
+//!   **forced** by the measured DDL (see below).
 //!
-//! ## Por qué un fork **obliga** a abrir una época (derivado del DDL medido)
+//! ## Why a fork **forces** opening an epoch (derived from the measured DDL)
 //!
-//! `messages` medido tiene `UNIQUE(session_id, compaction_epoch,
-//! sequence_number)`.  El fork **copia** el historial del padre, y la copia
-//! tiene **los mismos `sequence_number`** que el original (el `seq` es global
-//! y no se reinicia, igual que en `compaction_epoch.rs`).  Si la copia viviera
-//! en la **misma** época, chocaría con el `UNIQUE` del padre ⇒ o se pisaba el
-//! original (prohibido: el revert **no borra**) o no podía existir.
+//! The measured `messages` has `UNIQUE(session_id, compaction_epoch,
+//! sequence_number)`.  The fork **copies** the history of the parent, and the copy
+//! has **the same `sequence_number`** as the original (the `seq` is global
+//! and does not restart, same as in `compaction_epoch.rs`).  If the copy lived
+//! in the **same** epoch, it would clash with the parent's `UNIQUE` ⇒ either the
+//! original was overwritten (forbidden: the revert **does not delete**) or it could not exist.
 //!
-//! ⇒ **El fork abre una época nueva** para su copia.  Es la misma semántica de
-//! época que ya usa `compaction_epoch.rs`: una época es un tramo del registro,
-//! y cambiar de época **no borra** el anterior (`revertir_a(epoch)`).
+//! ⇒ **The fork opens a new epoch** for its copy.  It is the same epoch
+//! semantics that `compaction_epoch.rs` already uses: an epoch is a stretch of the log,
+//! and changing epoch **does not delete** the previous one (`revertir_a(epoch)`).
 //!
-//! ## Modelo (puro, sin E/S)
+//! ## Model (pure, no I/O)
 //!
-//! * [`Nodo`] = `{id, padre, secuencia, epoch}` + el **historial materializado**
-//!   (la copia) + su mensaje propio.
-//! * [`Estado`] = el bosque: los nodos, la **cabeza** (el nodo vivo), la época
-//!   actual y el objetivo de revert preparado.
-//! * Un nodo **nunca** se muta: añadir un mensaje crea un **hijo**; por eso
-//!   el historial de un nodo es siempre el mismo después de tener hijos, y el
-//!   historial copiado de un fork **no** cambia aunque el padre siga vivo.
+//! * [`Nodo`] = `{id, parent, sequence, epoch}` + the **materialized history**
+//!   (the copy) + its own message.
+//! * [`Estado`] = the forest: the nodes, the **head** (the live node), the current
+//!   epoch and the prepared revert target.
+//! * A node is **never** mutated: adding a message creates a **child**; that is why
+//!   the history of a node is always the same after it has children, and the
+//!   copied history of a fork **does not** change even if the parent is still alive.
 //!
-//! ## Persistencia
+//! ## Persistence
 //!
-//! Se guarda en SQLite con las tablas **medidas** del patrón 10
+//! It is stored in SQLite with the **measured** tables of pattern 10
 //! (`crate::board_schema`):
 //!
-//! | dato | tabla medida | columnas |
+//! | data | measured table | columns |
 //! |---|---|---|
-//! | topología del bosque | `message_nodes` | `session_id`, `node_id`, `parent_node_id`, `chat_message`, `created_at` |
-//! | registro de mensajes por época | `messages` | `sequence_number`, `role`, `content`, `timestamp`, `compaction_epoch` |
-//! | época viva | `sessions` | `current_epoch` |
+//! | forest topology | `message_nodes` | `session_id`, `node_id`, `parent_node_id`, `chat_message`, `created_at` |
+//! | message log per epoch | `messages` | `sequence_number`, `role`, `content`, `timestamp`, `compaction_epoch` |
+//! | live epoch | `sessions` | `current_epoch` |
 //!
-//! `chat_message` guarda el **mensaje propio** del nodo en JSON (nuestro
-//! formato, NOT MEASURED).  El historial de un nodo **se reconstruye** al cargar
-//! recorriendo la cadena de padres (invariante: el historial de un nodo = los
-//! mensajes de su camino desde la raíz).
+//! `chat_message` stores the **own message** of the node in JSON (our
+//! format, NOT MEASURED).  The history of a node is **rebuilt** when loading by
+//! walking the chain of parents (invariant: the history of a node = the
+//! messages of its path from the root).
 //!
-//! No hace falta ninguna tabla extra: `app_state` (tabla **medida**) guarda la
-//! cabeza viva con la clave `message_tree.head/{session_id}` (el nombre de la
-//! clave es **nuestro**).
+//! No extra table is needed: `app_state` (a **measured** table) stores the
+//! live head with the key `message_tree.head/{session_id}` (the name of the key
+//! is **ours**).
 //!
-//! ## Reparto de las tablas medidas (patrón 10)
+//! ## Split of the measured tables (pattern 10)
 //!
-//! | tabla | dueño | qué escribe |
+//! | table | owner | what it writes |
 //! |---|---|---|
-//! | `message_nodes` | **el bosque** | la topología (un nodo = una fila) |
-//! | `app_state` | **el bosque** | la cabeza viva (`message_tree.head/<id>`) |
-//! | `sessions` | el store de sesiones | la fila de la sesión (`current_epoch`) |
-//! | `messages` | el store de sesiones | los mensajes (con el `Value` ACP exacto) |
+//! | `message_nodes` | **the forest** | the topology (one node = one row) |
+//! | `app_state` | **the forest** | the live head (`message_tree.head/<id>`) |
+//! | `sessions` | the session store | the session row (`current_epoch`) |
+//! | `messages` | the session store | the messages (with the exact ACP `Value`) |
 //!
-//! [`guardar_bosque`] es el escritor **de la topología** (lo usa el store de
-//! sesiones ACP, que ya es el dueño de `sessions` y de `messages`);
-//! [`guardar`] escribe además esas dos, y es el escritor completo del módulo.
+//! [`guardar_bosque`] is the writer **of the topology** (it is used by the ACP
+//! session store, which is already the owner of `sessions` and of `messages`);
+//! [`guardar`] also writes those two, and it is the complete writer of the module.
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Tabla medida donde vive la topología del bosque.
+/// Measured table where the topology of the forest lives.
 pub const TABLA_NODOS: &str = "message_nodes";
-/// Tabla medida donde vive el registro de mensajes por época.
+/// Measured table where the message log per epoch lives.
 pub const TABLA_MENSAJES: &str = "messages";
-/// Tabla medida donde vive la época viva de la sesión.
+/// Measured table where the live epoch of the session lives.
 pub const TABLA_SESIONES: &str = "sessions";
-/// Prefijo de la clave de `app_state` (tabla medida) con la cabeza viva.
+/// Prefix of the `app_state` key (measured table) with the live head.
 pub const PREFIJO_CABEZA: &str = "message_tree.head/";
 
-// ── El modelo puro ────────────────────────────────────────────────────────
+// ── The pure model ────────────────────────────────────────────────────────
 
-/// Un mensaje del historial.
+/// A message of the history.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mensaje {
-    /// Número de secuencia **global**: nunca se reinicia (igual que en
+    /// Global sequence number: it never restarts (same as in
     /// `compaction_epoch.rs`).
     pub seq: u64,
-    /// La época a la que pertenece este mensaje.
+    /// The epoch this message belongs to.
     pub epoch: u32,
     pub rol: String,
     pub contenido: String,
 }
 
-/// Un nodo del bosque: `{id, padre, secuencia, epoch}`.
+/// A node of the forest: `{id, parent, sequence, epoch}`.
 ///
-/// El **historial** va materializado dentro del nodo: por eso el `fork` puede
-/// copiarlo y el padre **no** cambia (ni un mensaje).
+/// The **history** is materialized inside the node: that is why the `fork` can
+/// copy it and the parent **does not** change (not a single message).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Nodo {
-    /// Id del nodo dentro del bosque de la sesión (`message_nodes.node_id`).
+    /// Id of the node inside the forest of the session (`message_nodes.node_id`).
     pub id: i64,
-    /// El padre (`message_nodes.parent_node_id`); `None` en una raíz.
+    /// The parent (`message_nodes.parent_node_id`); `None` at a root.
     pub padre: Option<i64>,
-    /// Secuencia del último mensaje del historial.
+    /// Sequence of the last message of the history.
     pub secuencia: u64,
-    /// La época en la que nació el nodo.
+    /// The epoch in which the node was born.
     pub epoch: u32,
-    /// El mensaje **propio** del nodo (`None` en un punto de retorno / fork).
+    /// The **own** message of the node (`None` at a return point / fork).
     pub mensaje: Option<Mensaje>,
-    /// El historial **materializado** (copiado en el fork).
+    /// The **materialized** history (copied in the fork).
     pub historial: Vec<Mensaje>,
-    /// Cuándo se creó (`message_nodes.created_at`).
+    /// When it was created (`message_nodes.created_at`).
     pub creado_en: i64,
 }
 
 impl Nodo {
-    /// ¿Es un punto de retorno (un fork, sin mensaje propio)?
+    /// Is it a return point (a fork, without an own message)?
     pub fn es_fork(&self) -> bool {
         self.mensaje.is_none()
     }
 }
 
-/// Los datos de la sesión que la tabla `sessions` (medida) guarda y que este
-/// módulo no decide (el directorio de trabajo, el backend, el modelo...).
+/// The session data that the `sessions` table (measured) stores and that this
+/// module does not decide (the working directory, the backend, the model...).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DatosSesion {
     pub working_directory: String,
@@ -167,46 +167,46 @@ impl Default for DatosSesion {
     }
 }
 
-/// El estado del bosque.
+/// The state of the forest.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Estado {
     pub session_id: String,
-    /// Los nodos, por id.
+    /// The nodes, by id.
     pub nodos: BTreeMap<i64, Nodo>,
-    /// El nodo vivo (la cabeza de la rama en la que se está trabajando).
+    /// The live node (the head of the branch that is being worked on).
     pub cabeza: Option<i64>,
-    /// La época viva (`sessions.current_epoch`).
+    /// The live epoch (`sessions.current_epoch`).
     pub current_epoch: u32,
-    /// El siguiente id de nodo.
+    /// The next node id.
     pub siguiente_id: i64,
-    /// El siguiente número de secuencia **global**.
+    /// The next **global** sequence number.
     pub siguiente_seq: u64,
-    /// El objetivo de un revert por pasos (lo fija [`Estado::preparar_revert`]).
+    /// The target of a revert by steps (it is set by [`Estado::preparar_revert`]).
     pub revert_objetivo: Option<i64>,
-    /// Los datos de la sesión (tabla `sessions`).
+    /// The session data (`sessions` table).
     pub sesion: DatosSesion,
 }
 
-/// Alias: el estado **es** el bosque.
+/// Alias: the state **is** the forest.
 pub type Bosque = Estado;
 
 /// Un punto de retorno posible de un revert por pasos.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PasoRevert {
-    /// Posición en la lista de pasos (0 = el más cercano a la cabeza).
+    /// Position in the list of steps (0 = the closest to the head).
     pub indice: usize,
-    /// El nodo al que se puede volver.
+    /// The node one can go back to.
     pub nodo_id: i64,
-    /// Cómo se le describe al usuario (NOT MEASURED: formato nuestro).
+    /// How it is described to the user (NOT MEASURED: our own format).
     pub etiqueta: String,
-    /// Cuántos mensajes se deshacen al elegir este paso.
+    /// How many messages are undone when this step is chosen.
     pub distancia: usize,
-    /// La época del nodo.
+    /// The epoch of the node.
     pub epoch: u32,
 }
 
 impl Estado {
-    /// Un bosque nuevo (vacío) para una sesión.
+    /// A new forest (empty) for a session.
     pub fn nuevo(session_id: impl Into<String>) -> Self {
         Estado {
             session_id: session_id.into(),
@@ -222,9 +222,9 @@ impl Estado {
 
     // ── Consultas (puras) ────────────────────────────────────────────────
 
-    /// Las **raíces** del bosque: los nodos sin padre.
+    /// The **roots** of the forest: the nodes without a parent.
     ///
-    /// Con más de una raíz el árbol es un **bosque**, no una lista.
+    /// With more than one root the tree is a **forest**, not a list.
     pub fn raices(&self) -> Vec<i64> {
         let mut v: Vec<i64> = self
             .nodos
@@ -236,12 +236,12 @@ impl Estado {
         v
     }
 
-    /// ¿Es un bosque de verdad (más de una raíz)?
+    /// Is it a real forest (more than one root)?
     pub fn es_bosque(&self) -> bool {
         self.raices().len() > 1
     }
 
-    /// Los hijos de un nodo, en orden.
+    /// The children of a node, in order.
     pub fn hijos(&self, nodo_id: i64) -> Vec<i64> {
         let mut v: Vec<i64> = self
             .nodos
@@ -253,7 +253,7 @@ impl Estado {
         v
     }
 
-    /// El historial de un nodo (su copia materializada).
+    /// The history of a node (its materialized copy).
     pub fn historial_de(&self, nodo_id: i64) -> Vec<Mensaje> {
         self.nodos
             .get(&nodo_id)
@@ -261,7 +261,7 @@ impl Estado {
             .unwrap_or_default()
     }
 
-    /// Lo que el agente ve ahora: el historial de la cabeza.
+    /// What the agent sees now: the history of the head.
     pub fn vista_viva(&self) -> Vec<Mensaje> {
         match self.cabeza {
             Some(c) => self.historial_de(c),
@@ -269,11 +269,11 @@ impl Estado {
         }
     }
 
-    /// **Todos** los mensajes del bosque (los que existen en `messages`),
-    /// sin repetir: se deduplican por `(epoch, seq)`.
+    /// **All** the messages of the forest (the ones that exist in `messages`),
+    /// without repeating: they are deduplicated by `(epoch, seq)`.
     ///
-    /// Éste es el "historial completo" del criterio 2: tras un revert sigue
-    /// consultable **todo**, porque el revert no borra nada.
+    /// This is the "complete history" of criterion 2: after a revert everything
+    /// stays **queryable**, because the revert does not delete anything.
     pub fn todos_los_mensajes(&self) -> Vec<Mensaje> {
         let mut vistos: BTreeSet<(u32, u64)> = BTreeSet::new();
         let mut out: Vec<Mensaje> = Vec::new();
@@ -288,7 +288,7 @@ impl Estado {
         out
     }
 
-    /// Los mensajes de una época concreta.
+    /// The messages of a concrete epoch.
     pub fn mensajes_de_epoch(&self, epoch: u32) -> Vec<Mensaje> {
         self.todos_los_mensajes()
             .into_iter()
@@ -296,7 +296,7 @@ impl Estado {
             .collect()
     }
 
-    /// El camino desde una raíz hasta un nodo (incluidos los dos).
+    /// The path from a root to a node (both included).
     pub fn ruta(&self, nodo_id: i64) -> Vec<i64> {
         let mut r = Vec::new();
         let mut cur = Some(nodo_id);
@@ -313,7 +313,7 @@ impl Estado {
         r
     }
 
-    /// ¿Es `ancestro` un antepasado de `nodo` (o el mismo)?
+    /// Is `ancestro` an ancestor of `nodo` (or the same one)?
     pub fn es_ancestro(&self, ancestro: i64, nodo: i64) -> bool {
         let mut cur = Some(nodo);
         let mut guard = 0usize;
@@ -332,10 +332,10 @@ impl Estado {
 
     // ── Operaciones (puras) ───────────────────────────────────────────────
 
-    /// Añade un mensaje a la rama viva: crea un **hijo** de la cabeza.
+    /// Adds a message to the live branch: it creates a **child** of the head.
     ///
-    /// El padre **no** se muta (por eso su historial no cambia nunca).
-    /// Devuelve el id del nodo nuevo.
+    /// The parent is **not** mutated (that is why its history never changes).
+    /// Returns the id of the new node.
     pub fn anadir_mensaje(
         &mut self,
         rol: impl Into<String>,
@@ -344,8 +344,8 @@ impl Estado {
         self.anadir_mensaje_en(rol, contenido, ahora())
     }
 
-    /// Igual que [`Estado::anadir_mensaje`] pero con la marca de tiempo
-    /// explícita (para tests deterministas).
+    /// Same as [`Estado::anadir_mensaje`] but with the explicit timestamp
+    /// (for deterministic tests).
     pub fn anadir_mensaje_en(
         &mut self,
         rol: impl Into<String>,
@@ -391,16 +391,16 @@ impl Estado {
         Ok(id)
     }
 
-    /// Añade un mensaje con su **época** y su **`seq`** **explícitos**.
+    /// Adds a message with its **explicit** epoch and **`seq`**.
     ///
-    /// Para **reconstruir** un bosque desde un historial ya persistido: el
-    /// `seq` es el `sequence_number` **medido** de `messages` y la época es
-    /// su `compaction_epoch` ⇒ el bosque reconstruido tiene exactamente las
-    /// mismas claves que las filas de `messages` (y por tanto el mismo
+    /// To **rebuild** a forest from an already persisted history: the
+    /// `seq` is the **measured** `sequence_number` of `messages` and the epoch is
+    /// its `compaction_epoch` ⇒ the rebuilt forest has exactly the
+    /// same keys as the `messages` rows (and therefore the same
     /// `UNIQUE(session_id, compaction_epoch, sequence_number)`).
     ///
-    /// El padre es la **cabeza viva** (igual que [`Estado::anadir_mensaje`]):
-    /// el mensaje se cuelga del nodo vivo.
+    /// The parent is the **live head** (same as [`Estado::anadir_mensaje`]):
+    /// the message hangs from the live node.
     pub fn anadir_mensaje_completo(
         &mut self,
         rol: impl Into<String>,
@@ -430,11 +430,11 @@ impl Estado {
 
         let id = self.siguiente_id;
         self.siguiente_id += 1;
-        // El `seq` es global: nunca se reinicia.
+        // The `seq` is global: it never restarts.
         if seq.saturating_add(1) > self.siguiente_seq {
             self.siguiente_seq = seq.saturating_add(1);
         }
-        // La época viva es la de la rama viva.
+        // The live epoch is the one of the live branch.
         if epoch > self.current_epoch {
             self.current_epoch = epoch;
         }
@@ -454,8 +454,8 @@ impl Estado {
         Ok(id)
     }
 
-    /// Crea una **raíz nueva**: una cadena independiente dentro de la misma
-    /// sesión.  Es lo que hace que el árbol sea un **bosque** y no una lista.
+    /// Creates a **new root**: an independent chain inside the same
+    /// session.  That is what makes the tree a **forest** and not a list.
     pub fn nueva_raiz(
         &mut self,
         rol: impl Into<String>,
@@ -487,20 +487,20 @@ impl Estado {
         Ok(id)
     }
 
-    /// **Bifurca**: crea un hijo de `nodo_id` con el **historial copiado**.
+    /// **Forks**: it creates a child of `nodo_id` with the **copied history**.
     ///
-    /// * El padre **no cambia** (ni un mensaje): es el criterio 1.
-    /// * El hijo abre una **época nueva** (obligatorio: el `UNIQUE` medido de
-    ///   `messages` no dejaría convivir la copia con el original en la misma
-    ///   época ⇒ ver el doc-comment del módulo).
-    /// * La cabeza pasa al hijo (la rama nueva es la que sigue viva).
+    /// * The parent **does not change** (not a single message): that is criterion 1.
+    /// * The child opens a **new epoch** (mandatory: the measured `UNIQUE` of
+    ///   `messages` would not let the copy live with the original in the same
+    ///   epoch ⇒ see the module doc-comment).
+    /// * The head moves to the child (the new branch is the one that stays alive).
     pub fn fork(&mut self, nodo_id: i64) -> Result<i64, String> {
         let padre = self
             .nodos
             .get(&nodo_id)
             .ok_or_else(|| format!("no existe el nodo {}", nodo_id))?;
         let nueva_epoch = self.current_epoch + 1;
-        // La COPIA: los mensajes se replican en la época nueva.
+        // The COPY: the messages are replicated in the new epoch.
         let historial: Vec<Mensaje> = padre
             .historial
             .iter()
@@ -531,47 +531,47 @@ impl Estado {
         Ok(id)
     }
 
-    /// **Copia** el bosque para otra sesión (el *fork*).
+    /// **Copies** the forest to another session (the *fork*).
     ///
-    /// La topología y los mensajes se copian tal cual —el historial se
-    /// copia y el padre **no** cambia ni un mensaje (criterio 1 del patrón
-    /// 3)— y lo único que cambia es la sesión a la que pertenecen los
-    /// nodos: las filas van a `message_nodes` con el `session_id` nuevo.
+    /// The topology and the messages are copied as is — the history is
+    /// copied and the parent **does not** change a single message (criterion 1 of pattern
+    /// 3) — and the only thing that changes is the session the nodes belong
+    /// to: the rows go into `message_nodes` with the new `session_id`.
     ///
-    /// NOT MEASURED: la referencia no dice si el fork **del bosque** copia la
-    /// topología o sólo los mensajes.  Aquí se copia la topología entera
-    /// porque es lo que hace el fork del patrón 3 (`fork` = hijo con el
-    /// historial copiado) y porque el `parent_node_id` medido es **dentro**
-    /// de la sesión (`UNIQUE(session_id, node_id)`).
+    /// NOT MEASURED: the reference does not say whether the **forest** fork copies the
+    /// topology or only the messages.  Here the whole topology is copied
+    /// because that is what the pattern 3 fork does (`fork` = child with the
+    /// copied history) and because the measured `parent_node_id` is **within**
+    /// the session (`UNIQUE(session_id, node_id)`).
     pub fn copiar_para(&self, session_id: impl Into<String>) -> Estado {
         let mut copia = self.clone();
         copia.session_id = session_id.into();
-        // El objetivo de revert no se hereda: es de otra rama.
+        // The revert target is not inherited: it belongs to another branch.
         copia.revert_objetivo = None;
         copia
     }
 
-    /// **Revierte** a un nodo: la cabeza pasa a ese nodo **sin borrar nada**.
+    /// **Reverts** to a node: the head moves to that node **without deleting anything**.
     ///
-    /// Esto es el "revert a un nodo": mueve el punto vivo dentro del bosque.
-    /// (El "revert **por pasos**" es [`Estado::aplicar_paso`], que además
-    /// **bifurca** desde el punto elegido.)
+    /// This is the "revert to a node": it moves the live point inside the forest.
+    /// (The "revert **by steps**" is [`Estado::aplicar_paso`], which also
+    /// **forks** from the chosen point.)
     pub fn revertir_a(&mut self, nodo_id: i64) -> Result<(), String> {
         let nodo = self
             .nodos
             .get(&nodo_id)
             .ok_or_else(|| format!("no existe el nodo {}", nodo_id))?;
         self.cabeza = Some(nodo_id);
-        // La época viva es la del nodo al que se vuelve (como
-        // `compaction_epoch.rs::revertir_a`): el historial sigue entero.
+        // The live epoch is the one of the node one goes back to (like
+        // `compaction_epoch.rs::revertir_a`): the history stays whole.
         self.current_epoch = nodo.epoch;
         self.revert_objetivo = None;
         Ok(())
     }
 
-    /// Prepara un **revert por pasos**: dice cuál es el objetivo (el nodo al
-    /// que se quiere volver) para que [`pasos_revert`] pueda listar los puntos
-    /// de retorno y [`Estado::aplicar_paso`] pueda ejecutar el elegido.
+    /// Prepares a **revert by steps**: it says which one is the target (the node
+    /// one wants to go back to) so that [`pasos_revert`] can list the return
+    /// points and [`Estado::aplicar_paso`] can execute the chosen one.
     pub fn preparar_revert(&mut self, objetivo: i64) -> Result<(), String> {
         let cabeza = self.cabeza.ok_or("no hay ningún nodo vivo")?;
         if !self.nodos.contains_key(&objetivo) {
@@ -588,14 +588,14 @@ impl Estado {
     }
 }
 
-/// Los **pasos** de un revert por pasos: los puntos de retorno posibles entre
-/// el nodo vivo y el `objetivo`, con su etiqueta y su distancia.
+/// The **steps** of a revert by steps: the possible return points between
+/// the live node and the `objetivo`, with their label and their distance.
 ///
-/// * Se listan **del más cercano al más lejano** (distancia 1, 2, 3...): así
-///   "deshacer 1 paso" es el primero.
-/// * Si el `objetivo` no está en el camino del nodo vivo, **no hay pasos**.
+/// * They are listed **from the closest to the farthest** (distance 1, 2, 3...): that way
+///   "undo 1 step" is the first one.
+/// * If the `objetivo` is not on the path of the live node, there are **no steps**.
 ///
-/// Es una función **pura**: no toca disco ni el estado.
+/// It is a **pure** function: it touches neither the disk nor the state.
 pub fn pasos_revert(estado: &Estado, objetivo: i64) -> Vec<PasoRevert> {
     let Some(cabeza) = estado.cabeza else {
         return Vec::new();
@@ -603,15 +603,15 @@ pub fn pasos_revert(estado: &Estado, objetivo: i64) -> Vec<PasoRevert> {
     if !estado.nodos.contains_key(&objetivo) {
         return Vec::new();
     }
-    // El camino del objetivo hasta la cabeza (ambos incluidos).
+    // The path from the target to the head (both included).
     let Some(camino) = camino_entre(estado, objetivo, cabeza) else {
         return Vec::new();
     };
     if camino.len() < 2 {
         return Vec::new();
     }
-    // Los pasos son los nodos del camino EXCLUYENDO la cabeza (que es donde
-    // ya estamos) e INCLUYENDO el objetivo.
+    // The steps are the nodes of the path EXCLUDING the head (that is where
+    // we already are) and INCLUDING the target.
     let candidatos: Vec<i64> = camino[..camino.len() - 1].to_vec();
     let total = estado.vista_viva().len();
 
@@ -628,7 +628,7 @@ pub fn pasos_revert(estado: &Estado, objetivo: i64) -> Vec<PasoRevert> {
             }
         })
         .collect();
-    // Del más cercano (el último del camino) al más lejano (el objetivo).
+    // From the closest (the last of the path) to the farthest (the target).
     pasos.reverse();
     for (i, p) in pasos.iter_mut().enumerate() {
         p.indice = i;
@@ -636,14 +636,14 @@ pub fn pasos_revert(estado: &Estado, objetivo: i64) -> Vec<PasoRevert> {
     pasos
 }
 
-/// **Ejecuta** el paso de revert elegido.
+/// **Executes** the chosen revert step.
 ///
-/// A diferencia de [`Estado::revertir_a`], esto **bifurca** desde el punto
-/// elegido (como el `forkFromStep` de la referencia) y mueve la cabeza allí:
-/// el paso elegido se convierte en un punto de retorno nuevo y **la rama
-/// original sigue intacta** (nada se borra).
+/// Unlike [`Estado::revertir_a`], this **forks** from the chosen
+/// point (like the reference `forkFromStep`) and moves the head there:
+/// the chosen step becomes a new return point and **the original branch
+/// stays intact** (nothing is deleted).
 ///
-/// Devuelve el estado nuevo; el original no se toca.
+/// Returns the new state; the original is not touched.
 pub fn aplicar_paso(estado: &Estado, indice_paso: usize) -> Result<Estado, String> {
     let objetivo = estado
         .revert_objetivo
@@ -662,8 +662,8 @@ pub fn aplicar_paso(estado: &Estado, indice_paso: usize) -> Result<Estado, Strin
     Ok(nuevo)
 }
 
-/// El camino entre dos nodos (de `desde` hasta `hasta`, ambos incluidos), o
-/// `None` si `hasta` no es un descendiente de `desde`.
+/// The path between two nodes (from `desde` to `hasta`, both included), or
+/// `None` if `hasta` is not a descendant of `desde` (the path does not exist).
 fn camino_entre(estado: &Estado, desde: i64, hasta: i64) -> Option<Vec<i64>> {
     let mut r: Vec<i64> = Vec::new();
     let mut cur = Some(hasta);
@@ -683,7 +683,7 @@ fn camino_entre(estado: &Estado, desde: i64, hasta: i64) -> Option<Vec<i64>> {
     None
 }
 
-/// La etiqueta de un nodo (formato nuestro, NOT MEASURED).
+/// The label of a node (our own format, NOT MEASURED).
 fn etiqueta_de(nodo: &Nodo) -> String {
     match &nodo.mensaje {
         Some(m) if !m.rol.is_empty() => {
@@ -694,7 +694,7 @@ fn etiqueta_de(nodo: &Nodo) -> String {
     }
 }
 
-/// El reloj (segundos).
+/// The clock (seconds).
 fn ahora() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -704,22 +704,22 @@ fn ahora() -> i64 {
 
 // ── Persistencia (SQLite) ─────────────────────────────────────────────────
 
-/// Asegura el esquema medido (idempotente) antes de tocar la base.
+/// Ensures the measured schema (idempotent) before touching the database.
 pub fn asegurar_esquema(conn: &Connection) -> Result<(), rusqlite::Error> {
     crate::board_schema::aplicar(conn).map(|_| ())
 }
 
-/// Guarda el bosque en SQLite (tablas **medidas** del patrón 10).
+/// Saves the forest in SQLite (**measured** tables of pattern 10).
 ///
-/// * `message_nodes`: la topología (un nodo = una fila).
-/// * `messages`: el registro de mensajes por época (`INSERT OR IGNORE`: la
-///   copia del fork vive en su propia época y **nunca** pisa la del padre).
-/// * `sessions`: la época viva (`current_epoch`).
-/// * `app_state`: la cabeza viva.
+/// * `message_nodes`: the topology (one node = one row).
+/// * `messages`: the message log per epoch (`INSERT OR IGNORE`: the
+///   fork copy lives in its own epoch and **never** overwrites the parent's).
+/// * `sessions`: the live epoch (`current_epoch`).
+/// * `app_state`: the live head.
 pub fn guardar(conn: &Connection, estado: &Estado) -> Result<(), rusqlite::Error> {
     asegurar_esquema(conn)?;
 
-    // La sesión (tabla medida).
+    // The session (measured table).
     conn.execute(
         "INSERT INTO sessions(id, working_directory, backend_type, model, permission_mode,
                               created_at, last_activity_at, total_tokens, current_epoch, hidden)
@@ -744,9 +744,9 @@ pub fn guardar(conn: &Connection, estado: &Estado) -> Result<(), rusqlite::Error
         ],
     )?;
 
-    // El registro de mensajes, por época.  `INSERT OR IGNORE` porque el
-    // UNIQUE medido es (session_id, compaction_epoch, sequence_number) y la
-    // copia del fork tiene los MISMOS seq que el padre (en otra época).
+    // The message log, per epoch.  `INSERT OR IGNORE` because the
+    // measured UNIQUE is (session_id, compaction_epoch, sequence_number) and the
+    // fork copy has the SAME seq as the parent (in another epoch).
     for nodo in estado.nodos.values() {
         for m in &nodo.historial {
             conn.execute(
@@ -766,42 +766,42 @@ pub fn guardar(conn: &Connection, estado: &Estado) -> Result<(), rusqlite::Error
         }
     }
 
-    // La topología del bosque y la cabeza viva.
+    // The topology of the forest and the live head.
     guardar_bosque(conn, estado)?;
 
     Ok(())
 }
 
-/// Guarda **sólo la topología** del bosque: la tabla medida `message_nodes`
-/// y la cabeza viva en `app_state`.
+/// Saves **only the topology** of the forest: the measured table `message_nodes`
+/// and the live head in `app_state`.
 ///
-/// MEASURED (patrón 10): el DDL medido no tiene ninguna columna para la
-/// cabeza ⇒ la cabeza vive en `app_state` (la tabla medida de clave/valor)
-/// con la clave `message_tree.head/<session_id>`.  **No se le inventan
-/// columnas al esquema medido**.
+/// MEASURED (pattern 10): the measured DDL has no column at all for the
+/// head ⇒ the head lives in `app_state` (the measured key/value table)
+/// with the key `message_tree.head/<session_id>`.  **No columns are
+/// invented for the measured schema**.
 ///
-/// POR QUÉ NO ESCRIBE `sessions` NI `messages`
+/// WHY IT DOES NOT WRITE `sessions` NOR `messages`
 /// ------------------------------------------
-/// Esas filas son **de otro dueño**: el store de sesiones ACP
-/// (`acp_sesion_store`) escribe la fila de `sessions` (con `created_at`,
-/// `last_activity_at` y `total_tokens`) y los mensajes (con el `Value` ACP
-/// exacto en `tool_calls_json`).  Si el bosque los sobrescribiera:
+/// Those rows belong to **another owner**: the ACP session store
+/// (`acp_sesion_store`) writes the `sessions` row (with `created_at`,
+/// `last_activity_at` and `total_tokens`) and the messages (with the exact ACP
+/// `Value` in `tool_calls_json`).  If the forest overwrote them:
 ///
-/// * se perderían `total_tokens` y `last_activity_at` (el bosque no los
-///   conoce: su [`DatosSesion`] va por defecto), y
-/// * los mensajes del bosque (sin `tool_calls_json`) chocarían con el
-///   `UNIQUE(session_id, compaction_epoch, sequence_number)` **medido** ⇒
-///   el guardado del mensaje fallaría.
+/// * `total_tokens` and `last_activity_at` would be lost (the forest does not
+///   know them: its [`DatosSesion`] has them by default), and
+/// * the messages of the forest (without `tool_calls_json`) would clash with the
+///   **measured** `UNIQUE(session_id, compaction_epoch, sequence_number)` ⇒
+///   the message save would fail.
 ///
-/// ⇒ El bosque escribe **su** tabla (`message_nodes`) y **su** clave
-/// (`app_state`); el contenido de los mensajes es del store de sesiones.
+/// ⇒ The forest writes **its** table (`message_nodes`) and **its** key
+/// (`app_state`); the content of the messages belongs to the session store.
 ///
-/// Es **idempotente**: un `upsert` por nodo ⇒ guardar el mismo bosque dos
-/// veces no duplica ni corrompe nada.
+/// It is **idempotent**: one `upsert` per node ⇒ saving the same forest twice
+/// does not duplicate nor corrupt anything.
 pub fn guardar_bosque(conn: &Connection, estado: &Estado) -> Result<(), rusqlite::Error> {
     asegurar_esquema(conn)?;
 
-    // Los nodos (la topología del bosque).
+    // The nodes (the topology of the forest).
     for nodo in estado.nodos.values() {
         conn.execute(
             "INSERT INTO message_nodes(session_id, node_id, parent_node_id, chat_message, created_at)
@@ -820,7 +820,7 @@ pub fn guardar_bosque(conn: &Connection, estado: &Estado) -> Result<(), rusqlite
         )?;
     }
 
-    // La cabeza viva, en `app_state` (tabla medida).
+    // The live head, in `app_state` (measured table).
     let clave = format!("{}{}", PREFIJO_CABEZA, estado.session_id);
     let cabeza = estado.cabeza.map(|c| c.to_string()).unwrap_or_default();
     conn.execute(
@@ -832,15 +832,15 @@ pub fn guardar_bosque(conn: &Connection, estado: &Estado) -> Result<(), rusqlite
     Ok(())
 }
 
-/// Carga el bosque de una sesión desde SQLite.
+/// Loads the forest of a session from SQLite.
 ///
-/// Reconstruye el historial de cada nodo recorriendo la cadena de padres
-/// (invariante: el historial de un nodo = los mensajes de su camino desde la
-/// raíz).
+/// It rebuilds the history of each node by walking the chain of parents
+/// (invariant: the history of a node = the messages of its path from the
+/// root).
 pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::Error> {
     let mut estado = Estado::nuevo(session_id);
 
-    // La sesión.
+    // The session.
     let sesion: Option<(String, String, String, String, i64, i64)> = conn
         .query_row(
             "SELECT working_directory, backend_type, model, permission_mode, total_tokens, current_epoch
@@ -871,7 +871,7 @@ pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::E
         hay_sesion = true;
     }
 
-    // Los nodos.
+    // The nodes.
     let mut crudos: Vec<(i64, Option<i64>, String, i64)> = Vec::new();
     {
         let mut stmt = conn.prepare(
@@ -930,7 +930,7 @@ pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::E
         }
     }
 
-    // Reconstruir el historial de cada nodo (de abajo arriba).
+    // Rebuild the history of each node (from the bottom up).
     let mut ids: Vec<i64> = estado.nodos.keys().copied().collect();
     ids.sort_unstable();
     let mut resueltos: BTreeSet<i64> = BTreeSet::new();
@@ -948,7 +948,7 @@ pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::E
             let base = match padre {
                 Some(p) => {
                     if !resueltos.contains(&p) {
-                        continue; // el padre todavía no está resuelto
+                        continue; // the parent is not resolved yet
                     }
                     estado
                         .nodos
@@ -959,9 +959,9 @@ pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::E
                 None => Vec::new(),
             };
             let mut historial = base;
-            // Los mensajes heredados **adoptan la época de este nodo**: es lo
-            // que hace el fork (la copia vive en la época nueva).  Así el
-            // historial reconstruido es EXACTAMENTE el que había en memoria.
+            // The inherited messages **adopt the epoch of this node**: that is
+            // what the fork does (the copy lives in the new epoch).  That way the
+            // rebuilt history is EXACTLY the one that was in memory.
             for m in historial.iter_mut() {
                 m.epoch = epoch;
             }
@@ -977,7 +977,7 @@ pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::E
         }
     }
 
-    // La secuencia global siguiente.
+    // The next global sequence.
     let max_seq = estado
         .nodos
         .values()
@@ -987,7 +987,7 @@ pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::E
         .unwrap_or(0);
     estado.siguiente_seq = max_seq + 1;
 
-    // La cabeza viva.
+    // The live head.
     let clave = format!("{}{}", PREFIJO_CABEZA, session_id);
     let cabeza: Option<String> = conn
         .query_row(
@@ -1004,11 +1004,11 @@ pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::E
         }
     }
     if estado.cabeza.is_none() {
-        // Sin cabeza guardada: la hoja más reciente.
+        // Without a saved head: the most recent leaf.
         estado.cabeza = ids.last().copied();
     }
     if !hay_sesion {
-        // Sin fila de sesión, la época viva es la del nodo vivo.
+        // Without a session row, the live epoch is the one of the live node.
         if let Some(c) = estado.cabeza {
             if let Some(n) = estado.nodos.get(&c) {
                 estado.current_epoch = n.epoch;
@@ -1019,7 +1019,7 @@ pub fn cargar(conn: &Connection, session_id: &str) -> Result<Estado, rusqlite::E
     Ok(estado)
 }
 
-/// El JSON de un nodo (nuestro formato; NOT MEASURED).
+/// The JSON of a node (our own format; NOT MEASURED).
 fn nodo_a_json(nodo: &Nodo) -> Value {
     json!({
         "seq": nodo.secuencia,
@@ -1040,7 +1040,7 @@ mod tests {
         Connection::open_in_memory().expect("bd en memoria")
     }
 
-    /// Una conversación de 3 mensajes (usuario, asistente, usuario).
+    /// A 3-message conversation (user, assistant, user).
     fn conversacion() -> Estado {
         let mut e = Estado::nuevo("s1");
         e.anadir_mensaje_en("user", "hola", 1).unwrap();
@@ -1070,15 +1070,15 @@ mod tests {
         let hijos = e.hijos(raiz);
         assert_eq!(hijos.len(), 1);
         assert_eq!(e.nodos[&hijos[0]].padre, Some(raiz));
-        // El historial de la cabeza tiene los 3 mensajes.
+        // The history of the head has the 3 messages.
         assert_eq!(e.vista_viva().len(), 3);
-        // El nodo raíz sólo tiene su propio mensaje.
+        // The root node only has its own message.
         assert_eq!(e.historial_de(raiz).len(), 1);
     }
 
     #[test]
     fn tras_un_fork_el_padre_no_cambia_ni_un_mensaje() {
-        // Criterio de aceptación 1.
+        // Acceptance criterion 1.
         let mut e = conversacion();
         let padre = e.cabeza.unwrap();
         let antes_padre = e.nodos[&padre].clone();
@@ -1086,23 +1086,23 @@ mod tests {
 
         let hijo = e.fork(padre).expect("fork");
 
-        // El padre: idéntico, mensaje a mensaje.
+        // The parent: identical, message by message.
         assert_eq!(e.nodos[&padre], antes_padre, "el padre cambió tras el fork");
         assert_eq!(
             e.nodos[&padre].historial, antes_padre.historial,
             "el padre perdió o ganó mensajes"
         );
-        // Y ningún otro nodo cambió tampoco.
+        // And no other node changed either.
         for (id, nodo) in antes_whole.iter() {
             assert_eq!(&e.nodos[id], nodo, "el nodo {} cambió", id);
         }
-        // El hijo tiene el historial COPIADO (mismo contenido, otra época).
+        // The child has the COPIED history (same content, another epoch).
         assert_eq!(e.nodos[&hijo].padre, Some(padre));
         assert_eq!(e.nodos[&hijo].historial.len(), 3);
         assert_eq!(e.nodos[&hijo].secuencia, antes_padre.secuencia);
         assert_eq!(e.nodos[&hijo].epoch, 1, "el fork abre una época nueva");
         assert!(e.nodos[&hijo].es_fork());
-        // Los mensajes copiados tienen el mismo seq (global) pero otra época.
+        // The copied messages have the same seq (global) but another epoch.
         for (m, c) in e.nodos[&hijo]
             .historial
             .iter()
@@ -1117,12 +1117,12 @@ mod tests {
 
     #[test]
     fn el_fork_no_altera_el_historial_copiado_del_padre_despues() {
-        // La copia es una COPIA: seguir en el padre no la cambia.
+        // The copy is a COPY: staying in the parent does not change it.
         let mut e = conversacion();
         let padre = e.cabeza.unwrap();
         let hijo = e.fork(padre).unwrap();
         let copia = e.nodos[&hijo].historial.clone();
-        // El padre sigue vivo y añade un mensaje más.
+        // The parent stays alive and adds one more message.
         e.anadir_mensaje_en("user", "y ahora otra cosa", 4).unwrap();
         assert_eq!(
             e.nodos[&hijo].historial, copia,
@@ -1134,7 +1134,7 @@ mod tests {
 
     #[test]
     fn tras_un_revert_el_historial_completo_sigue_consultable() {
-        // Criterio de aceptación 2: el revert NO borra.
+        // Acceptance criterion 2: the revert does NOT delete.
         let mut e = conversacion();
         let total_antes = e.todos_los_mensajes().len();
         let mensajes_antes = e.todos_los_mensajes();
@@ -1142,9 +1142,9 @@ mod tests {
 
         e.revertir_a(raiz).expect("revert");
 
-        // La cabeza es el nodo al que se ha vuelto...
+        // The head is the node one went back to...
         assert_eq!(e.cabeza, Some(raiz));
-        // ...pero NADA se ha borrado: el historial completo sigue ahí.
+        // ...but NOTHING has been deleted: the complete history is still there.
         let despues = e.todos_los_mensajes();
         assert_eq!(despues.len(), total_antes, "el revert borró mensajes");
         for m in mensajes_antes.iter() {
@@ -1155,13 +1155,13 @@ mod tests {
                 m.contenido
             );
         }
-        // Los nodos siguen todos.
+        // The nodes are all still there.
         assert_eq!(e.nodos.len(), 3);
     }
 
     #[test]
     fn dos_raices_constituyen_un_bosque() {
-        // Criterio de aceptación 3: el árbol es un bosque, no una lista.
+        // Acceptance criterion 3: the tree is a forest, not a list.
         let mut e = conversacion();
         assert!(!e.es_bosque(), "una sola cadena no es un bosque");
         let r2 = e.nueva_raiz("user", "otra conversación").unwrap();
@@ -1173,7 +1173,7 @@ mod tests {
         e.anadir_mensaje_en("assistant", "respuesta aparte", 5)
             .unwrap();
         assert_eq!(e.vista_viva().len(), 2);
-        // La otra rama no se ha tocado.
+        // The other branch was not touched.
         assert_eq!(e.historial_de(raices[0]).len(), 1);
     }
 
@@ -1184,9 +1184,9 @@ mod tests {
         e.preparar_revert(raiz).expect("preparar");
 
         let pasos = pasos_revert(&e, raiz);
-        // La cabeza es el 3º mensaje; los pasos son los 2 anteriores + la raíz.
+        // The head is the 3rd message; the steps are the 2 previous ones + the root.
         assert_eq!(pasos.len(), 2, "pasos: {:?}", pasos);
-        // Del más cercano al más lejano.
+        // From the closest to the farthest.
         assert_eq!(pasos[0].distancia, 1);
         assert_eq!(pasos[1].distancia, 2);
         assert_eq!(pasos[1].nodo_id, raiz);
@@ -1194,7 +1194,7 @@ mod tests {
         assert!(pasos[0].etiqueta.contains("buenas"));
         assert_eq!(pasos[0].indice, 0);
         assert_eq!(pasos[1].indice, 1);
-        // Y son puros: el estado no cambia.
+        // And they are pure: the state does not change.
         assert_eq!(e.cabeza, e.nodos.keys().last().copied());
     }
 
@@ -1208,10 +1208,10 @@ mod tests {
 
         let nuevo = aplicar_paso(&e, 0).expect("aplicar el paso");
 
-        // La cabeza está en el paso elegido (que ahora es una bifurcación).
+        // The head is at the chosen step (which is now a fork).
         let nuevo_head = nuevo.cabeza.unwrap();
         assert_eq!(nuevo.nodos[&nuevo_head].padre, Some(elegido));
-        // El original sigue intacto: nada se ha borrado.
+        // The original stays intact: nothing has been deleted.
         assert_eq!(nuevo.nodos.len(), e.nodos.len() + 1);
         for m in e.todos_los_mensajes().iter() {
             assert!(
@@ -1220,7 +1220,7 @@ mod tests {
                 m.seq
             );
         }
-        // Y el paso abre su propia época (como un fork).
+        // And the step opens its own epoch (like a fork).
         assert!(nuevo.current_epoch > e.current_epoch);
     }
 
@@ -1243,15 +1243,15 @@ mod tests {
         let mut e = conversacion();
         let raiz = e.raices()[0];
         e.nueva_raiz("user", "otra rama").unwrap();
-        // La raíz NO está en el camino de la cabeza (que está en la otra rama).
+        // The root is NOT on the path of the head (which is on the other branch).
         assert!(pasos_revert(&e, raiz).is_empty());
         assert!(e.preparar_revert(raiz).is_err());
     }
 
     #[test]
     fn el_fork_obligatorio_a_una_epoca_nueva_y_el_padro_no_se_pisa() {
-        // Derivado del UNIQUE medido: la copia y el original no pueden
-        // convivir en la misma época.
+        // Derived from the measured UNIQUE: the copy and the original cannot
+        // live in the same epoch.
         let mut e = conversacion();
         let padre = e.cabeza.unwrap();
         let epoch_padre = e.current_epoch;
@@ -1259,7 +1259,7 @@ mod tests {
         assert_eq!(e.current_epoch, epoch_padre + 1);
         assert_eq!(e.mensajes_de_epoch(epoch_padre).len(), 3);
         assert_eq!(e.mensajes_de_epoch(epoch_padre + 1).len(), 3);
-        // Los mensajes de la época nueva son copias (mismo seq, misma cosa).
+        // The messages of the new epoch are copies (same seq, same thing).
         for (a, b) in e
             .mensajes_de_epoch(epoch_padre)
             .iter()
@@ -1283,7 +1283,7 @@ mod tests {
             ultimo,
             nuevo
         );
-        // Tras un revert tampoco se reutiliza.
+        // After a revert it is not reused either.
         e.revertir_a(e.raices()[0]).unwrap();
         e.anadir_mensaje("user", "otra vez").unwrap();
         assert!(e.vista_viva().last().unwrap().seq > nuevo);
@@ -1302,7 +1302,7 @@ mod tests {
         assert_eq!(c.raices(), e.raices());
         assert_eq!(c.cabeza, e.cabeza);
         assert_eq!(c.current_epoch, e.current_epoch);
-        // El historial de cada nodo se reconstruye igual.
+        // The history of each node is rebuilt the same way.
         for (id, nodo) in e.nodos.iter() {
             assert_eq!(
                 &c.nodos[id].historial, &nodo.historial,
@@ -1331,7 +1331,7 @@ mod tests {
         e.fork(padre).unwrap();
         guardar(&conn, &e).expect("guardar tras el fork");
 
-        // Los 3 mensajes del padre siguen en su época...
+        // The 3 messages of the parent stay in their epoch...
         let padre_epoch: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM messages WHERE session_id='s1' AND compaction_epoch=0",
@@ -1340,7 +1340,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(padre_epoch, 3, "el padre perdió sus mensajes");
-        // ...y la copia del fork está en la época nueva.
+        // ...and the copy of the fork is in the new epoch.
         let copia: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM messages WHERE session_id='s1' AND compaction_epoch=1",
@@ -1349,7 +1349,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(copia, 3);
-        // El UNIQUE medido impide el mismo (época, seq) dos veces.
+        // The measured UNIQUE forbids the same (epoch, seq) twice.
         let dupe = conn.execute(
             "INSERT INTO messages(session_id,sequence_number,role,content,timestamp,compaction_epoch)
              VALUES('s1',1,'user','x',1,0)",
@@ -1369,8 +1369,8 @@ mod tests {
         let c = cargar(&conn, "s1").unwrap();
         assert_eq!(c.raices().len(), 2);
         assert_eq!(c.nodos.len(), e.nodos.len());
-        // La copia del fork se reconstruye con la MISMA historia (mismos
-        // mensajes) pero en la época del fork.
+        // The copy of the fork is rebuilt with the SAME history (same
+        // messages) but in the epoch of the fork.
         let padre_en_carga = c.nodos[&padre].historial.clone();
         let hijo = c
             .nodos
@@ -1384,7 +1384,7 @@ mod tests {
             assert_eq!(a.epoch, hijo.epoch, "la copia no está en la época del fork");
             assert_eq!(b.epoch, padre_en_carga[0].epoch);
         }
-        // Y la siguiente secuencia sigue siendo global.
+        // And the next sequence is still global.
         assert_eq!(c.siguiente_seq, e.siguiente_seq);
     }
 
@@ -1404,7 +1404,7 @@ mod tests {
         e.revertir_a(raiz).unwrap();
         assert_eq!(e.nodos.len(), antes);
         assert_eq!(e.cabeza, Some(raiz));
-        // La época viva es la del nodo al que se vuelve.
+        // The live epoch is the one of the node one goes back to.
         assert_eq!(e.current_epoch, e.nodos[&raiz].epoch);
     }
 
@@ -1415,7 +1415,7 @@ mod tests {
         let camino = e.ruta(e.cabeza.unwrap());
         assert_eq!(camino.len(), 3);
         assert_eq!(camino[0], raiz);
-        // La suma de los mensajes propios del camino = el historial.
+        // The sum of the own messages of the path = the history.
         let cuenta: usize = camino
             .iter()
             .map(|id| e.nodos[id].historial.len())

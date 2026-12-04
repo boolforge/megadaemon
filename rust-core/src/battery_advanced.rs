@@ -1,180 +1,180 @@
-//! MegaDaemon v13.4 — Gestor de energía AVANZADO (`battery_advanced`).
+//! MegaDaemon v13.4 — ADVANCED energy manager (`battery_advanced`).
 //!
-//! Este módulo va **un paso por delante** de Xtreme Battery Saver (XBS) y del
-//! resto de la pila "root + ahorro de batería" que usa este dispositivo:
-//! * lee el estado **real** de la celda (`/sys/class/power_supply/battery`),
-//! * calcula la **degradación real** de la celda (`charge_full` vs
-//!   `charge_full_design`) y estima los **ciclos que le quedan**,
-//! * decide una **política por evento** (cargando / descargando / temperatura)
-//!   en lugar de reaccionar sólo a "al enchufar el cargador",
-//! * **audita** el reposo real del sistema parseando `dumpsys power` y
-//!   `dumpsys alarm` (wakelocks, alarmas, estado de Doze),
-//! * y todo lo que propone es un **plan puro** que se puede revisar, simular
-//!   y aplicar de forma **reversible**; las acciones destructivas exigen
+//! This module goes **one step further** than Xtreme Battery Saver (XBS) and than
+//! the rest of the "root + battery saving" stack that this device uses:
+//! * it reads the **real** state of the cell (`/sys/class/power_supply/battery`),
+//! * it computes the **real degradation** of the cell (`charge_full` vs
+//!   `charge_full_design`) and estimates the **cycles that are left**,
+//! * it decides a **per-event policy** (charging / discharging / temperature)
+//!   instead of only reacting to "when the charger is plugged in",
+//! * it **audits** the real rest of the system by parsing `dumpsys power` and
+//!   `dumpsys alarm` (wakelocks, alarms, Doze state),
+//! * and everything it proposes is a **pure plan** that can be reviewed, simulated
+//!   and applied in a **reversible** way; the destructive actions require
 //!   `confirm = true`.
 //!
-//! Dispositivo de referencia: Galaxy S21 Ultra SM-G998B (Exynos 2100,
+//! Reference device: Galaxy S21 Ultra SM-G998B (Exynos 2100,
 //! Android 14, Magisk Kitsune, root `su -mm -c`).
 //!
 //! ---------------------------------------------------------------------------
-//! COMPARATIVA HONESTA CON EL ECOSISTEMA EXISTENTE (2026)
 //! ---------------------------------------------------------------------------
-//!
+//! HONEST COMPARISON WITH THE EXISTING ECOSYSTEM (2026)
+//!---------------------------------------------------------------------------
 //! **Xtreme Battery Saver (XBS)** — <https://github.com/Magisk-Modules-Alt-Repo/Xtreme-Battery-Saver>
-//! * Qué hace: aplica sus reglas **por evento de carga**.  El log real de este
-//!   dispositivo (`XtremeBS.log`) sólo contiene dos líneas:
-//!   `Performing actions for charging event` y `Actions for charging completed`;
-//!   es decir, **actúa al enchufar/desenchufar, no de forma continua**.
-//! * Qué NO hace (verificado con ese log): no mide la degradación de la
-//!   celda, no conoce el estado térmico, no decide en función del estado de
-//!   Doze / wakelocks / alarmas, y no deja auditoría de por qué hizo lo que hizo.
-//! * Detalles de su interior más allá de eso: **no verificados**.
+//! * What it does: it applies its rules **per charging event**.  The real log of this
+//!   device (`XtremeBS.log`) only contains two lines:
+//!   `Performing actions for charging event` and `Actions for charging completed`;
+//!   that is to say, **it acts when plugging/unplugging, not continuously**.
+//! * What it does NOT do (verified with that log): it does not measure the degradation of the
+//!   cell, it does not know the thermal state, it does not decide based on the
+//!   Doze / wakelocks / alarms state, and it leaves no audit of why it did what it did.
+//! * Details of its internals beyond that: **not verified**.
 //!
 //! **PowerBoost** — <https://github.com/Yusuf6411/PowerBoost>
-//! * Qué hace (según su README): perfiles adaptativos (batería / equilibrado /
-//!   rendimiento / gaming), ajuste de governor y frecuencias, refresco de
-//!   pantalla, sensores, conectividad en reposo, monitorización de temperatura
-//!   y "charging optimization donde el hardware lo permite".
-//! * Qué NO hace: no gestiona Doze / GMS Doze, no mide la degradación de la
-//!   celda ni estima ciclos, y no audita wakelocks/alarmas.
-//! * Detalles de su implementación exacta (qué switches toca, cómo decide el
-//!   momento de actuar): **no verificados**.
+//! * What it does (according to its README): adaptive profiles (battery / balanced /
+//!   performance / gaming), governor and frequency tuning, screen refresh
+//!   rate, sensors, connectivity at rest, temperature monitoring
+//!   and "charging optimization where the hardware allows it".
+//! * What it does NOT do: it does not handle Doze / GMS Doze, it does not measure the
+//!   degradation of the cell nor estimate cycles, and it does not audit wakelocks/alarms.
+//! * Details of its exact implementation (which switches it touches, how it decides the
+//!   moment to act): **not verified**.
 //!
 //! **Universal GMS Doze** — <https://github.com/Magisk-Modules-Alt-Repo/GMSDoze>
-//! * Qué hace: **parchea la aplicación de Google Play Services** (y sus
-//!   procesos) para que Play Services *pueda* entrar en Doze (es decir, deja
-//!   de estar exento).  Efecto real: menos wakelocks y alarmas de GMS.
-//! * Qué NO hace: no toca la carga, ni la salud de la celda, ni el térmico, ni
-//!   el resto de apps; y al parquear la APK exige reiniciar GMS.
-//! * En este módulo se hace el equivalente **sin tocar la APK**: se quita GMS
-//!   de la whitelist de Doze (`dumpsys deviceidle whitelist -<pkg>`) y se le
-//!   fija el bucket `rare` (`am set-standby-bucket`), que es reversible con
-//!   dos comandos.
+//! * What it does: it **patches the Google Play Services application** (and its
+//!   processes) so that Play Services *can* enter Doze (that is, it stops being
+//!   exempt).  Real effect: fewer GMS wakelocks and alarms.
+//! * What it does NOT do: it does not touch the charging, nor the health of the cell, nor the
+//!   thermal state, nor the rest of the apps; and patching the APK requires restarting GMS.
+//! * In this module the equivalent is done **without touching the APK**: GMS is removed
+//!   from the Doze whitelist (`dumpsys deviceidle whitelist -<pkg>`) and the `rare` bucket is
+//!   set on it (`am set-standby-bucket`), which is reversible with
+//!   two commands.
 //!
 //! **ACC / Advanced Charging Controller** — <https://github.com/vr-25/acc>
-//! * Qué hace: demonio (`accd`) que escribe en `/sys/class/power_supply` para
-//!   limitar **corriente, voltaje y temperatura** de carga, con umbrales
-//!   `pause_capacity`/`resume_capacity` (por defecto 75/70) y "idle mode"
-//!   (el móvil se alimenta del cargador sin cargar la celda).
-//! * Qué NO hace: no gestiona Doze, ni GMS, ni la salud de la celda, ni el
-//!   térmico de CPU, ni audita nada.
-//! * En este módulo se **reutiliza** ACC si está instalado y, si no, se
-//!   intenta el atributo de kernel `charge_control`; si el dispositivo no
-//!   expone ningún interruptor escribible (frecuente en Samsung), se avisa
-//!   con claridad en lugar de fingir que se ha limitado la carga.
+//! * What it does: daemon (`accd`) that writes to `/sys/class/power_supply` to
+//!   limit the charging **current, voltage and temperature**, with thresholds
+//!   `pause_capacity`/`resume_capacity` (75/70 by default) and "idle mode"
+//!   (the phone draws from the charger without charging the cell).
+//! * What it does NOT do: it does not handle Doze, nor GMS, nor the health of the cell, nor the
+//!   CPU thermal state, nor audit anything.
+//! * In this module ACC is **reused** if it is installed and, if not, the
+//!   kernel attribute `charge_control` is tried; if the device does not
+//!   expose any writable switch (frequent on Samsung), it is clearly
+//!   reported instead of pretending that the charging has been limited.
 //!
-//! **Naptime** — app/módulo muy citado en XDA.
-//! * Qué hace (descripción pública): forzar al dispositivo a entrar en Doze
-//!   antes y con la pantalla encendida, y ajustar el "light doze".
-//! * Qué NO hace: no gestiona carga ni salud de celda.
-//! * Detalles exactos de su implementación: **no verificados**.
+//! **Naptime** — app/module widely cited on XDA.
+//! * What it does (public description): force the device to enter Doze
+//!   before and with the screen on, and tune the "light doze".
+//! * What it does NOT do: it does not handle charging nor cell health.
+//! * Exact details of its implementation: **not verified**.
 //!
-//! **Scourge** — módulo Magisk de "limpieza" del ecosistema root.
-//! * Su documentación pública es escasa; comportamiento y alcance exactos:
-//!   **no verificados**.  No se le atribuye ninguna capacidad concreta aquí.
+//! **Scourge** — Magisk "cleanup" module of the root ecosystem.
+//! * Its public documentation is scarce; exact behavior and scope:
+//!   **not verified**.  No concrete capability is attributed to it here.
 //!
 //! **Don't Kill My App** — <https://dontkillmyapp.com>
-//! * **No es un optimizador**: es un sitio/documentación que explica, OEM por
-//!   OEM y versión por versión, cómo evitar que el sistema mate apps en
-//!   segundo plano (por ejemplo el "Put apps to sleep" de Samsung o el
-//!   arranque automático de Xiaomi).  No modifica el dispositivo por sí mismo.
+//! * **It is not an optimizer**: it is a site/documentation that explains, OEM by
+//!   OEM and version by version, how to avoid the system killing apps in the
+//!   background (for example Samsung's "Put apps to sleep" or Xiaomi's
+//!   autostart).  It does not modify the device by itself.
 //!
-//! **Qué aporta este módulo que los anteriores no aportan**
+//! **What this module contributes that the previous ones do not**
 //!
-//! 1. **Política por evento y por estado real**: la decisión se toma con la
-//!    lectura real de celda (carga, corriente, temperatura, salud) en vez de
-//!    un "al enchufar, aplica la lista".
-//! 2. **Degradación de la celda**: `health_pct()` mide el desgaste real
-//!    (`charge_full / charge_full_design`) y `estimate_cycles_left()` estima
-//!    los ciclos restantes; si la celda está worn, el límite de carga se
-//!    aplica **aunque el perfil no lo pida**.
-//! 3. **Térmico**: la política se endurece con la temperatura (el calor no
-//!    aparece en el log de XBS, que sólo habla de eventos de carga).
-//! 4. **Auditoría de Doze/wakelocks/alarmas**: `audit_doze()` parsea el texto
-//!    real de `dumpsys power`/`dumpsys alarm`, de modo que se puede ver *qué*
-//!    rompe el reposo en lugar de matar procesos a ciegas.
-//! 5. **Reversibilidad y seguridad**: el plan es puro y revisable; `apply()`
-//!    simula; las acciones destructivas exigen `confirm = true`.
-//! 6. **Sin parcheo de APK de terceros y sin recompilar el kernel**.
+//! 1. **Per-event and per-real-state policy**: the decision is taken with the
+//!    real reading of the cell (charge, current, temperature, health) instead of
+//!    a "when plugged in, apply the list".
+//! 2. **Cell degradation**: `health_pct()` measures the real wear
+//!    (`charge_full / charge_full_design`) and `estimate_cycles_left()` estimates
+//!    the remaining cycles; if the cell is worn, the charge limit is
+//!    applied **even if the profile does not ask for it**.
+//! 3. **Thermal**: the policy gets harder with the temperature (the heat does
+//!    not show up in the XBS log, which only talks about charging events).
+//! 4. **Doze/wakelocks/alarms audit**: `audit_doze()` parses the real text of
+//!    `dumpsys power`/`dumpsys alarm`, so that one can see *what*
+//!    breaks the rest instead of killing processes blindly.
+//! 5. **Reversibility and safety**: the plan is pure and reviewable; `apply()`
+//!    simulates; the destructive actions require `confirm = true`.
+//! 6. **No third-party APK patching and no kernel recompilation**.
 //!
 //! ---------------------------------------------------------------------------
-//! Nota sobre "correr en el núcleo": ver `crate::magisk_module`, que explica
-//! con honestidad por qué un demonio userspace no puede ejecutarse *dentro*
-//! del kernel y qué alternativas reales existen.
+//! Note about "running in the kernel": see `crate::magisk_module`, which explains
+//! honestly why a userspace daemon cannot run *inside*
+//! the kernel and what real alternatives exist.
 //! ---------------------------------------------------------------------------
 
 use crate::android::sh_quote;
 use serde_json::json;
 use std::path::Path;
 
-/// Directorio de estado LEGADO del daemon en el móvil (VOLÁTIL).
+/// LEGACY state directory of the daemon on the phone (VOLATILE).
 pub const STATE_DIR_LEGADO: &str = "/data/local/tmp/megadaemon/state";
 
-/// Directorio de estado del daemon (state dir canónico).
+/// State directory of the daemon (canonical state dir).
 ///
-/// MEASURED (2026-11-23): era `/data/local/tmp/megadaemon/state`, que en
-/// Android se borra al reiniciar ⇒ la política de energía (y todo lo que
-/// el daemon guarda ahí) se perdía.  Ahora es el state dir canónico
-/// (`MEGADAEMON_STATE_DIR`, y en el móvil `/data/adb/megadaemon/state`).
+/// MEASURED (2026-11-23): it was `/data/local/tmp/megadaemon/state`, which on
+/// Android is wiped on reboot ⇒ the energy policy (and everything the
+/// daemon stores there) was lost.  Now it is the canonical state dir
+/// (`MEGADAEMON_STATE_DIR`, and on the phone `/data/adb/megadaemon/state`).
 pub fn state_dir() -> String {
     crate::state_dir::state_dir()
 }
 
-/// Temperatura de batería (°C) a partir de la cual la política se endurece.
+/// Battery temperature (°C) from which the policy gets harder.
 pub const THERMAL_WARN_C: f32 = 42.0;
 
-/// Temperatura de batería (°C) crítica: aviso fuerte de desconectar el cargador.
+/// Critical battery temperature (°C): strong warning to unplug the charger.
 pub const THERMAL_CRIT_C: f32 = 45.0;
 
-/// Por debajo de este porcentaje de salud la celda se considera degradada.
+/// Below this health percentage the cell is considered degraded.
 pub const HEALTH_DEGRADED_PCT: f32 = 90.0;
 
-/// Umbral de "fin de vida" de una celda Li-ion (80 % de la capacidad original).
+/// "End of life" threshold of a Li-ion cell (80 % of the original capacity).
 pub const EOL_HEALTH_PCT: f32 = 80.0;
 
-/// Ciclos nominales de una celda Li-ion hasta el 80 % de capacidad.
-/// 500 es un valor **conservador de la industria** (las celdas de móvil suelen
-/// declarar 500-1000 ciclos al 80 %); **no** es una medida de esta celda.
+/// Nominal cycles of a Li-ion cell down to 80 % of capacity.
+/// 500 is an **industry conservative value** (phone cells usually
+/// declare 500-1000 cycles at 80 %); it is **not** a measurement of this cell.
 pub const NOMINAL_CYCLE_LIFE: f64 = 500.0;
 
-/// Paquete de Google Play Services (objetivo habitual del "GMS Doze").
+/// Google Play Services package (the usual target of "GMS Doze").
 pub const GMS_PACKAGE: &str = "com.google.android.gms";
 
 // ---------------------------------------------------------------------------
-// Estado de la batería
+// Battery state
 // ---------------------------------------------------------------------------
 
-/// Lectura normalizada del estado de la batería del dispositivo.
+/// Normalized reading of the battery state of the device.
 ///
-/// Las unidades son las que publica sysfs (típicamente µAh para
-/// `charge_full`/`charge_full_design` y µV/µA para `voltage_now`/`current_now`);
-/// los ratios que se calculan a partir de ellas son independientes de la
-/// unidad, por eso se guardan tal cual.
+/// The units are the ones sysfs publishes (typically µAh for
+/// `charge_full`/`charge_full_design` and µV/µA for `voltage_now`/`current_now`);
+/// the ratios computed from them are independent of the
+/// unit, hence they are stored as they are.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BatterySnapshot {
-    /// Porcentaje de carga (0-100) según `capacity`.
+    /// Charge percentage (0-100) according to `capacity`.
     pub capacity_pct: i32,
-    /// Estado: `Charging`, `Discharging`, `Full`, `Not charging`...
+    /// State: `Charging`, `Discharging`, `Full`, `Not charging`...
     pub status: String,
-    /// Salud declarada por el firmware: `Good`, `Overheat`, `Cold`...
+    /// Health declared by the firmware: `Good`, `Overheat`, `Cold`...
     pub health: String,
-    /// Temperatura de la celda en °C.
+    /// Cell temperature in °C.
     pub temp_c: f32,
-    /// Tensión de la celda en milivoltios.
+    /// Cell voltage in millivolts.
     pub voltage_mv: i32,
-    /// Corriente en miliamperios (negativa si la celda se descarga).
+    /// Current in milliamperes (negative if the cell is discharging).
     pub current_ma: i32,
-    /// Capacidad actual de carga (µAh según sysfs).
+    /// Current charge capacity (µAh according to sysfs).
     pub charge_full: i64,
-    /// Capacidad de diseño de fábrica (µAh según sysfs).
+    /// Factory design capacity (µAh according to sysfs).
     pub charge_full_design: i64,
-    /// Ciclos acumulados, si el kernel los expone.
+    /// Accumulated cycles, if the kernel exposes them.
     pub cycle_count: Option<i32>,
-    /// Tecnología de la celda (`Li-ion`, ...).
+    /// Cell technology (`Li-ion`, ...).
     pub technology: String,
-    /// true si el dispositivo está cargando.
+    /// true if the device is charging.
     pub charging: bool,
-    /// Ruta de la que se leyó el estado (para auditoría).
+    /// Path the state was read from (for the audit).
     pub source: String,
 }
 
@@ -189,7 +189,7 @@ fn read_i64(dir: &Path, name: &str) -> Option<i64> {
     read_attr(dir, name).and_then(|s| s.parse::<i64>().ok())
 }
 
-/// Normaliza la temperatura de sysfs (Android publica décimas de grado).
+/// Normalizes the sysfs temperature (Android publishes tenths of a degree).
 fn normalize_temp(raw: i64) -> f32 {
     let v = raw.abs();
     if v > 1000 {
@@ -200,7 +200,7 @@ fn normalize_temp(raw: i64) -> f32 {
     }
 }
 
-/// Normaliza la tensión de sysfs (Android publica microvoltios).
+/// Normalizes the sysfs voltage (Android publishes microvolts).
 fn normalize_voltage_mv(raw: i64) -> i32 {
     if raw.abs() > 100_000 {
         (raw / 1000) as i32
@@ -209,7 +209,7 @@ fn normalize_voltage_mv(raw: i64) -> i32 {
     }
 }
 
-/// Normaliza la corriente de sysfs (Android publica microamperios, con signo).
+/// Normalizes the sysfs current (Android publishes microamperes, with sign).
 fn normalize_current_ma(raw: i64) -> i32 {
     if raw.abs() > 100_000 {
         (raw / 1000) as i32
@@ -218,10 +218,10 @@ fn normalize_current_ma(raw: i64) -> i32 {
     }
 }
 
-/// Resuelve el directorio real de la batería a partir de una raíz parametrizable.
+/// Resolves the real battery directory from a parameterizable root.
 ///
-/// Acepta tanto `/sys/class/power_supply` como `/sys/class/power_supply/battery`
-/// (y, por supuesto, un árbol sintético de test).
+/// It accepts both `/sys/class/power_supply` and `/sys/class/power_supply/battery`
+/// (and, of course, a synthetic test tree).
 fn resolve_battery_dir(root: &str) -> Result<std::path::PathBuf, String> {
     let p = Path::new(root);
     if !p.exists() {
@@ -240,10 +240,10 @@ fn resolve_battery_dir(root: &str) -> Result<std::path::PathBuf, String> {
     ))
 }
 
-/// Lee el estado real de la batería desde una raíz parametrizable.
+/// Reads the real battery state from a parameterizable root.
 ///
-/// `root` puede ser `/sys/class/power_supply`, `/sys/class/power_supply/battery`
-/// o un árbol sintético con los mismos ficheros (tests).
+/// `root` can be `/sys/class/power_supply`, `/sys/class/power_supply/battery`
+/// or a synthetic tree with the same files (tests).
 pub fn read_battery(root: &str) -> Result<BatterySnapshot, String> {
     let dir = resolve_battery_dir(root)?;
 
@@ -286,11 +286,11 @@ pub fn read_battery(root: &str) -> Result<BatterySnapshot, String> {
     })
 }
 
-/// Salud real de la celda en porcentaje: `charge_full / charge_full_design * 100`.
+/// Real health of the cell in percentage: `charge_full / charge_full_design * 100`.
 ///
-/// Es la medida objetiva de desgaste: por debajo de 100 % la celda ha perdido
-/// parte de su capacidad original.  Devuelve 0.0 si el firmware no expone
-/// `charge_full_design` (no se puede entonces afirmar nada).
+/// It is the objective wear measurement: below 100 % the cell has lost
+/// part of its original capacity.  It returns 0.0 if the firmware does not expose
+/// `charge_full_design` (then nothing can be asserted).
 pub fn health_pct(s: &BatterySnapshot) -> f32 {
     if s.charge_full_design <= 0 {
         return 0.0;
@@ -298,35 +298,35 @@ pub fn health_pct(s: &BatterySnapshot) -> f32 {
     ((s.charge_full as f64 / s.charge_full_design as f64) * 100.0) as f32
 }
 
-/// Ciclos que le quedan a la celda (estimación).
+/// The cycles that are left to the cell (estimate).
 ///
-/// Se combinan dos modelos y se devuelve el **más conservador**:
+/// Two models are combined and the **most conservative** one is returned:
 ///
-/// * **Modelo A (nominal)**: degradación lineal del 100 % al 80 % en
-///   [`NOMINAL_CYCLE_LIFE`] ciclos.
-/// * **Modelo B (observado)**: si el kernel expone `cycle_count`, se extrapola
-///   la degradación *real* por ciclo medida en este dispositivo.
+/// * **Model A (nominal)**: linear degradation from 100 % to 80 % in
+///   [`NOMINAL_CYCLE_LIFE`] cycles.
+/// * **Model B (observed)**: if the kernel exposes `cycle_count`, the
+///   *real* per-cycle degradation measured on this device is extrapolated.
 ///
-/// Devuelve `None` si no hay datos suficientes (sin `charge_full_design` o sin
-/// degradación medible: en ese caso no se puede afirmar nada y no se inventa).
+/// It returns `None` if there is not enough data (without `charge_full_design` or without
+/// measurable degradation: then nothing can be asserted and nothing is invented).
 pub fn estimate_cycles_left(s: &BatterySnapshot) -> Option<f64> {
     if s.charge_full_design <= 0 || s.charge_full <= 0 {
         return None;
     }
     let health = health_pct(s) as f64;
     if health >= 99.5 {
-        // Sin degradación medible: no hay nada que estimar.
+        // Without measurable degradation: there is nothing to estimate.
         return None;
     }
     if health <= EOL_HEALTH_PCT as f64 {
         return Some(0.0);
     }
 
-    // Modelo A: degradación lineal 100 % -> 80 % en NOMINAL_CYCLE_LIFE ciclos.
+    // Model A: linear degradation 100 % -> 80 % in NOMINAL_CYCLE_LIFE cycles.
     let per_cycle_nominal = (100.0 - EOL_HEALTH_PCT as f64) / NOMINAL_CYCLE_LIFE;
     let mut remaining = (health - EOL_HEALTH_PCT as f64) / per_cycle_nominal;
 
-    // Modelo B: proyección desde los ciclos realmente acumulados.
+    // Model B: projection from the really accumulated cycles.
     if let Some(cc) = s.cycle_count {
         if cc > 0 {
             let per_cycle_observed = (100.0 - health) / cc as f64;
@@ -339,16 +339,16 @@ pub fn estimate_cycles_left(s: &BatterySnapshot) -> Option<f64> {
     Some(remaining.max(0.0))
 }
 
-/// Temperatura más alta de las zonas térmicas del SoC (°C).
+/// Highest temperature of the SoC thermal zones (°C).
 ///
-/// Lee `/sys/class/thermal/thermal_zone*/temp` (mili-grados en Android) desde
-/// una raíz parametrizable (`/sys/class/thermal` por defecto).  Devuelve
-/// `None` si no hay ninguna zona legible.
+/// It reads `/sys/class/thermal/thermal_zone*/temp` (milli-degrees on Android) from
+/// a parameterizable root (`/sys/class/thermal` by default).  It returns
+/// `None` if there is no readable zone.
 ///
-/// Nota: `plan()` es puro y sólo recibe la [`BatterySnapshot`], así que la
-/// escalada térmica que aplica usa la temperatura **de la batería**.  Esta
-/// función sirve al llamante para informar del estado del SoC (y para elegir
-/// perfil antes de planificar).
+/// Note: `plan()` is pure and only receives the [`BatterySnapshot`], so the
+/// thermal escalation it applies uses the battery temperature **.  This
+/// function serves the caller to report the SoC state (and to choose a
+/// profile before planning).
 pub fn read_hottest_thermal_c(root: &str) -> Option<f32> {
     let entries = std::fs::read_dir(Path::new(root)).ok()?;
     let mut hottest: Option<f32> = None;
@@ -371,37 +371,37 @@ pub fn read_hottest_thermal_c(root: &str) -> Option<f32> {
 }
 
 // ---------------------------------------------------------------------------
-// Perfiles de energía
+// Energy profiles
 // ---------------------------------------------------------------------------
 
-/// Política de energía aplicable: qué se restringe y hasta dónde.
+/// Applicable energy policy: what is restricted and up to where.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PowerProfile {
-    /// Nombre del perfil (`balanced`, `endurance`, ...).
+    /// Name of the profile (`balanced`, `endurance`, ...).
     pub name: String,
-    /// Forzar/permitir Doze del sistema.
+    /// Force/allow the system Doze.
     pub doze_enabled: bool,
-    /// Forzar Google Play Services dentro de Doze (estilo Universal GMS Doze).
+    /// Force Google Play Services into Doze (Universal GMS Doze style).
     pub gms_doze: bool,
     /// Bucket de App Standby objetivo (`active`, `working_set`, `frequent`,
     /// `rare`, `restricted`).
     pub app_standby_bucket: String,
-    /// Restringir la ejecución en segundo plano de las apps gestionadas.
+    /// Restrict the background execution of the managed apps.
     pub restrict_bg: bool,
-    /// Tiempo máximo (s) que el demonio mantiene un wakelock parcial.
+    /// Maximum time (s) that the daemon holds a partial wakelock.
     pub wakelock_timeout_s: u32,
-    /// Límite de carga en % (sólo tiene efecto mientras se carga).
+    /// Charge limit in % (it only has effect while charging).
     pub charge_limit_pct: Option<u8>,
-    /// Endurecer la política cuando la temperatura es alta.
+    /// Make the policy harder when the temperature is high.
     pub enforce_on_thermal: bool,
-    /// Notas legibles para la UI y la auditoría.
+    /// Readable notes for the UI and the audit.
     pub notes: String,
 }
 
-/// Catálogo de perfiles reales.
+/// Catalog of real profiles.
 ///
-/// `endurance` es **el más restrictivo**: Doze + GMS Doze + bucket `rare` +
-/// restricción de segundo plano + wakelock corto + límite de carga al 80 %.
+/// `endurance` is **the most restrictive**: Doze + GMS Doze + `rare` bucket +
+/// background restriction + short wakelock + charge limit at 80 %.
 pub fn profiles() -> Vec<PowerProfile> {
     vec![
         PowerProfile {
@@ -484,43 +484,43 @@ pub fn profile(name: &str) -> Option<PowerProfile> {
 // Acciones
 // ---------------------------------------------------------------------------
 
-/// Acción proposing por el planificador.
+/// Action proposed by the planner.
 ///
-/// Todas las acciones son **reversibles** salvo las marcadas como tal, y las
-/// destructivas exigen `confirm = true` para ejecutarse.
+/// All the actions are **reversible** except the ones marked as such, and the
+/// destructive ones require `confirm = true` to run.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
-    /// Fija una propiedad del sistema (`resetprop <clave> <valor>`).
+    /// Sets a system property (`resetprop <key> <value>`).
     SetProp {
-        /// Clave de la propiedad.
+        /// Key of the property.
         key: String,
-        /// Valor a fijar.
+        /// Value to set.
         value: String,
     },
     /// Ejecuta un comando de shell.
     Shell {
         /// Comando (sh).
         cmd: String,
-        /// true si el comando tiene vuelta atrás conocida.
+        /// true if the command has a known way back.
         reversible: bool,
     },
-    /// Escribe un fichero.
+    /// Writes a file.
     File {
         /// Ruta absoluta.
         path: String,
         /// Contenido.
         content: String,
     },
-    /// Aviso para el usuario/auditoría (no toca nada).
+    /// Warning for the user/audit (it touches nothing).
     Notice {
-        /// Texto del aviso.
+        /// Text of the warning.
         text: String,
     },
 }
 
 impl Action {
-    /// Una acción es **destructiva** si no se puede deshacer con un comando
-    /// conocido o si escribe fuera del directorio de estado del daemon.
+    /// An action is **destructive** if it cannot be undone with a known
+    /// command or if it writes outside the state directory of the daemon.
     pub fn is_destructive(&self) -> bool {
         match self {
             Action::Shell { reversible, .. } => !reversible,
@@ -530,7 +530,7 @@ impl Action {
         }
     }
 
-    /// Descripción corta para logs y auditorías.
+    /// Short description for logs and audits.
     pub fn describe(&self) -> String {
         match self {
             Action::SetProp { key, value } => format!("setprop {}={}", key, value),
@@ -551,14 +551,14 @@ impl Action {
     }
 }
 
-/// Resultado de aplicar una acción.
+/// Result of applying an action.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActionResult {
-    /// La acción ejecutada (o simulada).
+    /// The executed (or simulated) action.
     pub action: Action,
-    /// true si se aplicó correctamente.
+    /// true if it was applied correctly.
     pub ok: bool,
-    /// Salida del comando o motivo del fallo.
+    /// Output of the command or reason of the failure.
     pub output: String,
 }
 
@@ -571,17 +571,17 @@ pub trait Executor {
     /// Ejecuta un comando de shell y devuelve su salida.
     fn run(&mut self, cmd: &str) -> Result<String, String>;
 
-    /// true si el ejecutor **no** debe tocar el sistema (simulación).
+    /// true if the executor **must not** touch the system (simulation).
     fn is_dry_run(&self) -> bool {
         false
     }
 }
 
-/// Ejecutor real: lanza `sh -c` en el sistema.
+/// Real executor: it runs `sh -c` on the system.
 ///
-/// **Sólo debe usarse con `confirm = true`**: el demonio se ejecuta como root
-/// en el móvil (Magisk), por lo que los comandos se ejecutan con permisos
-/// plenos.  En un PC sin root, prepende `su -mm -c` al comando.
+/// **It must only be used with `confirm = true`**: the daemon runs as root
+/// on the phone (Magisk), so the commands run with full
+/// permissions.  On a PC without root, prepend `su -mm -c` to the command.
 pub struct ShellExecutor;
 
 impl Executor for ShellExecutor {
@@ -609,7 +609,7 @@ impl Executor for ShellExecutor {
     }
 }
 
-/// Ejecutor de simulación: **no ejecuta nada**, sólo describe lo que se haría.
+/// Simulation executor: it **runs nothing**, it only describes what would be done.
 pub struct DryRunExecutor;
 
 impl Executor for DryRunExecutor {
@@ -622,16 +622,16 @@ impl Executor for DryRunExecutor {
     }
 }
 
-/// Ejecutor de pruebas: registra las llamadas y puede fallar a propósito.
+/// Test executor: it records the calls and can fail on purpose.
 pub struct FakeExecutor {
     /// Comandos recibidos, en orden.
     pub calls: Vec<String>,
-    /// Si contiene este texto, el comando falla.
+    /// If it contains this text, the command fails.
     pub fail_on: Option<String>,
 }
 
 impl FakeExecutor {
-    /// Ejecutor que nunca falla.
+    /// Executor that never fails.
     pub fn new() -> Self {
         FakeExecutor {
             calls: Vec::new(),
@@ -639,7 +639,7 @@ impl FakeExecutor {
         }
     }
 
-    /// Ejecutor que falla cuando el comando contiene `pattern`.
+    /// Executor that fails when the command contains `pattern`.
     pub fn failing(pattern: &str) -> Self {
         FakeExecutor {
             calls: Vec::new(),
@@ -670,8 +670,8 @@ impl Executor for FakeExecutor {
 // Planificador
 // ---------------------------------------------------------------------------
 
-/// Política resuelta tras aplicar el perfil, el estado real y las reglas
-/// de degradación/thermal.
+/// Policy resolved after applying the profile, the real state and the
+/// degradation/thermal rules.
 #[derive(Debug, Clone)]
 struct Resolved {
     doze_enabled: bool,
@@ -684,7 +684,7 @@ struct Resolved {
     reasons: Vec<String>,
 }
 
-/// Resuelve el perfil efectivo: perfil + temperatura + salud de la celda.
+/// Resolves the effective profile: profile + temperature + health of the cell.
 fn resolve(profile: &PowerProfile, snap: &BatterySnapshot) -> Resolved {
     let mut r = Resolved {
         doze_enabled: profile.doze_enabled,
@@ -697,7 +697,7 @@ fn resolve(profile: &PowerProfile, snap: &BatterySnapshot) -> Resolved {
         reasons: Vec::new(),
     };
 
-    // 1) Thermal: el calor no aparece en el log de XBS (sólo eventos de carga).
+    // 1) Thermal: the heat does not show up in the XBS log (only charging events).
     if profile.enforce_on_thermal && snap.temp_c >= THERMAL_WARN_C {
         r.thermal_escalated = true;
         r.doze_enabled = true;
@@ -720,8 +720,8 @@ fn resolve(profile: &PowerProfile, snap: &BatterySnapshot) -> Resolved {
         }
     }
 
-    // 2) Degradación de la celda: si está worn, se limita la carga aunque el
-    //    perfil no lo pida.
+    // 2) Cell degradation: if it is worn, the charging is limited even if the
+    //    profile does not ask for it.
     let health = health_pct(snap);
     if health > 0.0 && health < HEALTH_DEGRADED_PCT {
         if r.charge_limit_pct.is_none() {
@@ -736,12 +736,12 @@ fn resolve(profile: &PowerProfile, snap: &BatterySnapshot) -> Resolved {
     r
 }
 
-/// Comando de límite de carga.
+/// Charge limit command.
 ///
-/// Prioriza ACC (el estándar de facto) y, si no está, intenta el atributo de
-/// kernel `charge_control`.  Si el dispositivo no expone ningún interruptor
-/// escribible, el comando no hace nada: la ausencia se avisa aparte (no se
-/// finge que la carga esté limitada).
+/// It prioritizes ACC (the de facto standard) and, if it is not there, it tries the
+/// kernel attribute `charge_control`.  If the device does not expose any writable
+/// switch, the command does nothing: the absence is reported apart (it does not
+/// pretend that the charging is limited).
 fn charge_limit_cmd(limit: u8) -> String {
     let resume = limit.saturating_sub(5).max(40);
     format!(
@@ -753,7 +753,7 @@ fn charge_limit_cmd(limit: u8) -> String {
     )
 }
 
-/// Devuelve el JSON de la política efectiva (sin marca de tiempo: `plan` es puro).
+/// Returns the JSON of the effective policy (without a timestamp: `plan` is pure).
 fn policy_json(
     r: &Resolved,
     profile: &PowerProfile,
@@ -788,25 +788,25 @@ fn policy_json(
     serde_json::to_string_pretty(&v).unwrap_or_default()
 }
 
-/// Construye el **plan** de acciones para un perfil y un estado real.
+/// Builds the **plan** of actions for a profile and a real state.
 ///
-/// Es una función ** pura**: no lee el disco, no ejecuta nada y no depende del
-/// reloj; el mismo perfil con la misma foto de batería produce siempre el
-/// mismo plan (fácil de testear y de auditar).
+/// It is a **pure** function: it does not read the disk, it runs nothing and it does not depend on
+/// the clock; the same profile with the same battery snapshot always produces the
+/// same plan (easy to test and to audit).
 ///
-/// Reglas aplicadas:
-/// * Doze activado/desactivado según el perfil;
-/// * GMS Doze: se quita GMS de la whitelist de Doze y se le fija el bucket
-///   `rare` (equivalente userland a Universal GMS Doze, sin parchear la APK);
-/// * bucket de App Standby para las apps gestionadas;
-/// * restricción de segundo plano (`cmd appops ... RUN_ANY_IN_BACKGROUND`);
-/// * **límite de carga sólo mientras se carga**;
-/// * endurecimiento por temperatura y por degradación de la celda.
+/// Rules applied:
+/// * Doze enabled/disabled according to the profile;
+/// * GMS Doze: GMS is removed from the Doze whitelist and the `rare` bucket is
+///   set on it (the userland equivalent of Universal GMS Doze, without patching the APK);
+/// * App Standby bucket for the managed apps;
+/// * background restriction (`cmd appops ... RUN_ANY_IN_BACKGROUND`);
+/// * **charge limit only while charging**;
+/// * hardening by temperature and by cell degradation.
 pub fn plan(profile: &PowerProfile, snap: &BatterySnapshot, charging: bool) -> Vec<Action> {
     let r = resolve(profile, snap);
     let mut out: Vec<Action> = Vec::new();
 
-    // 1) Doze del sistema.
+    // 1) System Doze.
     out.push(Action::Shell {
         cmd: if r.doze_enabled {
             "dumpsys deviceidle enable".to_string()
@@ -828,7 +828,7 @@ pub fn plan(profile: &PowerProfile, snap: &BatterySnapshot, charging: bool) -> V
         });
     }
 
-    // 3) Bucket de App Standby para las apps que gestiona el daemon.
+    // 3) App Standby bucket for the apps the daemon manages.
     if r.bucket != "active" {
         out.push(Action::Shell {
             cmd: format!(
@@ -841,7 +841,7 @@ pub fn plan(profile: &PowerProfile, snap: &BatterySnapshot, charging: bool) -> V
         });
     }
 
-    // 4) Restricción de segundo plano de las apps gestionadas.
+    // 4) Background restriction of the managed apps.
     if r.restrict_bg {
         out.push(Action::Shell {
             cmd: format!(
@@ -854,7 +854,7 @@ pub fn plan(profile: &PowerProfile, snap: &BatterySnapshot, charging: bool) -> V
         });
     }
 
-    // 5) Límite de carga: sólo tiene sentido mientras carga.
+    // 5) Charge limit: it only makes sense while charging.
     if charging {
         if let Some(limit) = r.charge_limit_pct {
             out.push(Action::Shell {
@@ -883,20 +883,20 @@ pub fn plan(profile: &PowerProfile, snap: &BatterySnapshot, charging: bool) -> V
         });
     }
 
-    // 7) Política efectiva dentro del directorio de estado (no destructivo).
+    // 7) Effective policy inside the state directory (not destructive).
     out.push(Action::File {
         path: format!("{}/power_policy.json", state_dir()),
         content: policy_json(&r, profile, snap, charging),
     });
 
-    // 8) Marcador para el módulo Magisk (FUERA del estado -> destructivo ->
-    //    exige confirm).  El service.sh lo lee al arrancar.
+    // 8) Marker for the Magisk module (OUTSIDE the state -> destructive ->
+    //    it requires confirm).  The service.sh reads it at boot.
     out.push(Action::File {
         path: "/data/adb/megadaemon/profile.json".to_string(),
         content: policy_json(&r, profile, snap, charging),
     });
 
-    // 9) Avisos (motivos de la decisión).
+    // 9) Warnings (reasons of the decision).
     for reason in &r.reasons {
         out.push(Action::Notice {
             text: reason.clone(),
@@ -918,7 +918,7 @@ pub fn plan(profile: &PowerProfile, snap: &BatterySnapshot, charging: bool) -> V
 }
 
 // ---------------------------------------------------------------------------
-// Aplicación
+// Application
 // ---------------------------------------------------------------------------
 
 fn write_file(path: &str, content: &str) -> Result<(), String> {
@@ -939,11 +939,11 @@ fn set_prop_cmd(key: &str, value: &str) -> String {
     )
 }
 
-/// Aplica un plan con un ejecutor inyectado.
+/// Applies a plan with an injected executor.
 ///
-/// * Las acciones **destructivas** (`Action::is_destructive`) sólo se ejecutan
-///   si `confirm = true`; si no, quedan registradas como omitidas.
-/// * Un ejecutor en modo *dry-run* no escribe ficheros ni ejecuta nada.
+/// * The **destructive** actions (`Action::is_destructive`) only run
+///   if `confirm = true`; otherwise they are recorded as skipped.
+/// * An executor in *dry-run* mode writes no files nor runs anything.
 pub fn apply_with(actions: &[Action], ex: &mut dyn Executor, confirm: bool) -> Vec<ActionResult> {
     let mut out = Vec::with_capacity(actions.len());
     for a in actions {
@@ -997,20 +997,20 @@ pub fn apply_with(actions: &[Action], ex: &mut dyn Executor, confirm: bool) -> V
     out
 }
 
-/// Aplica un plan **en modo simulación**: no toca nada.
+/// Applies a plan **in simulation mode**: it touches nothing.
 ///
-/// Es la función por defecto; para ejecutar de verdad hay que usar
-/// [`apply_confirmed`] con `confirm = true` (o [`apply_with`] con un
+/// It is the default function; to really run it you have to use
+/// [`apply_confirmed`] with `confirm = true` (or [`apply_with`] with a
 /// [`ShellExecutor`]).
 pub fn apply(actions: &[Action]) -> Vec<ActionResult> {
     apply_with(actions, &mut DryRunExecutor, false)
 }
 
-/// Aplica un plan contra el sistema real.
+/// Applies a plan against the real system.
 ///
-/// Con `confirm = false` **no se ejecuta ninguna acción destructiva** y el
-/// resto se simula (mismo criterio que [`apply`]).  Con `confirm = true` se
-/// ejecutan de verdad mediante [`ShellExecutor`] (el daemon corre como root).
+/// With `confirm = false` **no destructive action runs** and the
+/// rest is simulated (same criterion as [`apply`]).  With `confirm = true` they
+/// really run through [`ShellExecutor`] (the daemon runs as root).
 pub fn apply_confirmed(actions: &[Action], confirm: bool) -> Vec<ActionResult> {
     if !confirm {
         return apply(actions);
@@ -1019,33 +1019,33 @@ pub fn apply_confirmed(actions: &[Action], confirm: bool) -> Vec<ActionResult> {
 }
 
 // ---------------------------------------------------------------------------
-// Auditoría de Doze / wakelocks / alarmas
+// Doze / wakelocks / alarms audit
 // ---------------------------------------------------------------------------
 
-/// Foto del reposo del sistema tal y como la cuenta el sistema.
+/// Snapshot of the rest of the system as the system counts it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DozeAudit {
-    /// Estado de Doze (`IDLE`, `MAINTENANCE`, `LIGHT_IDLE`, `DOZING`,
+    /// Doze state (`IDLE`, `MAINTENANCE`, `LIGHT_IDLE`, `DOZING`,
     /// `AWAKE`, `ASLEEP`, `UNKNOWN`).
     pub doze_state: String,
-    /// true si Google Play Services **no** está en la whitelist de Doze
-    /// (es decir, está sujeto a Doze).  Sólo es concluyente si el texto
-    /// incluye la sección de whitelist de `dumpsys deviceidle`.
+    /// true if Google Play Services is **not** in the Doze whitelist
+    /// (that is, it is subject to Doze).  It is only conclusive if the text
+    /// includes the whitelist section of `dumpsys deviceidle`.
     pub gms_doze: bool,
     /// Wakelocks activos (etiquetas).
     pub wakelocks: Vec<String>,
     /// Alarmas pendientes (paquetes).
     pub alarms: Vec<String>,
-    /// true si el sistema está restringiendo el trabajo en segundo plano.
+    /// true if the system is restricting background work.
     pub bg_restricted: bool,
 }
 
-/// Límite de entradas guardadas (protege frente a volcados enormes).
+/// Limit of saved entries (it protects against huge dumps).
 const AUDIT_MAX: usize = 64;
 
-/// Estado de Doze a partir del texto de `dumpsys`.
+/// Doze state from the text of `dumpsys`.
 ///
-/// Se busca, por orden: `mState=` (deviceidle), `mLightState=` (deviceidle) y
+/// It looks, in this order: `mState=` (deviceidle), `mLightState=` (deviceidle) and
 /// `mWakefulness=` (power manager).
 fn parse_doze_state(text: &str) -> String {
     for line in text.lines() {
@@ -1084,9 +1084,9 @@ fn parse_doze_state(text: &str) -> String {
     "UNKNOWN".to_string()
 }
 
-/// Extrae las etiquetas de wakelock de `dumpsys power`.
+/// Extracts the wakelock tags from `dumpsys power`.
 ///
-/// Formatos soportados (todos reales en distintas versiones de Android):
+/// Supported formats (all real in different Android versions):
 /// ```text
 /// Wakelocks:
 ///   +1 Partially Suspended:  PowerManagerService
@@ -1098,7 +1098,7 @@ fn parse_wakelocks(text: &str) -> Vec<String> {
     let mut in_section = false;
     for line in text.lines() {
         let trimmed = line.trim();
-        // Cabecera de sección (columna 0 y acaba en ':').
+        // Section header (column 0 and ends in ':').
         if !line.starts_with(char::is_whitespace) && trimmed.ends_with(':') {
             in_section = trimmed == "Wakelocks:" || trimmed == "Kernel Wake Locks:";
             continue;
@@ -1141,9 +1141,9 @@ fn parse_wakelocks(text: &str) -> Vec<String> {
     out
 }
 
-/// Extrae los paquetes con alarmas pendientes de `dumpsys alarm`.
+/// Extracts the packages with pending alarms from `dumpsys alarm`.
 ///
-/// Formatos soportados (reales):
+/// Supported formats (real):
 /// ```text
 ///   u0a123:com.google.android.gms +1m3s last -2m:
 ///   com.android.systemui +3m20s 1 wakes 1 alarms:
@@ -1158,7 +1158,7 @@ fn parse_alarms(text: &str) -> Vec<String> {
             continue;
         }
         for tok in line.split_whitespace() {
-            // Quita el prefijo "u0a123:" (uid:paquete).
+            // Removes the "u0a123:" prefix (uid:package).
             let tok = tok.trim_end_matches(',');
             let tok = match tok.split_once(':') {
                 Some((head, rest))
@@ -1189,13 +1189,13 @@ fn parse_alarms(text: &str) -> Vec<String> {
     out
 }
 
-/// ¿Está Google Play Services sujeto a Doze?
+/// Is Google Play Services subject to Doze?
 ///
-/// Sólo es concluyente si el texto incluye la whitelist de `dumpsys deviceidle`
-/// (sección `Whitelist system apps:` / `Whitelist user apps:`):
-/// * GMS en la whitelist -> **no** puede estar en Doze -> false;
-/// * whitelist presente y GMS ausente -> true;
-/// * sin información de whitelist -> **no se afirma nada** -> false.
+/// It is only conclusive if the text includes the `dumpsys deviceidle` whitelist
+/// (section `Whitelist system apps:` / `Whitelist user apps:`):
+/// * GMS in the whitelist -> it **cannot** be in Doze -> false;
+/// * whitelist present and GMS absent -> true;
+/// * without whitelist information -> **nothing is asserted** -> false.
 fn parse_gms_doze(text: &str) -> bool {
     let gms = GMS_PACKAGE;
     let mut in_whitelist = false;
@@ -1216,11 +1216,11 @@ fn parse_gms_doze(text: &str) -> bool {
     has_whitelist
 }
 
-/// Audita el reposo del sistema a partir de texto real de `dumpsys`.
+/// Audits the rest of the system from real `dumpsys` text.
 ///
-/// `dumpsys_power` y `dumpsys_alarm` son volcados de texto; para que
-/// `gms_doze` sea concluyente, el primero debe incluir también la salida de
-/// `dumpsys deviceidle` (es habitual concatenar los tres).
+/// `dumpsys_power` and `dumpsys_alarm` are text dumps; for
+/// `gms_doze` to be conclusive, the first one must also include the output of
+/// `dumpsys deviceidle` (it is usual to concatenate the three).
 pub fn audit_doze(dumpsys_power: &str, dumpsys_alarm: &str) -> DozeAudit {
     let combined = format!("{}\n{}", dumpsys_power, dumpsys_alarm);
     let doze_state = parse_doze_state(&combined);
@@ -1255,7 +1255,7 @@ mod tests {
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    /// Crea un directorio temporal único para el test.
+    /// Creates a unique temporary directory for the test.
     fn temp_dir(tag: &str) -> PathBuf {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -1267,7 +1267,7 @@ mod tests {
         p
     }
 
-    /// Escribe un árbol sintético de `/sys/class/power_supply/battery`.
+    /// Writes a synthetic tree of `/sys/class/power_supply/battery`.
     fn synth_battery(dir: &Path, status: &str, current: &str, temp: &str) {
         fs::create_dir_all(dir).unwrap();
         fs::write(dir.join("capacity"), "87").unwrap();
@@ -1381,7 +1381,7 @@ mod tests {
             "salud = {}",
             health_pct(&s)
         );
-        // Sin charge_full_design no se puede afirmar nada.
+        // Without charge_full_design nothing can be asserted.
         let mut roto = s.clone();
         roto.charge_full_design = 0;
         assert_eq!(health_pct(&roto), 0.0);
@@ -1391,21 +1391,21 @@ mod tests {
     fn estima_los_ciclos_restantes_con_dos_modelos() {
         let s = snapshot("Charging", "450000", "31.5");
         let est = estimate_cycles_left(&s).expect("debe estimar");
-        // Modelo nominal: (88-80)/((100-80)/500) = 200; el observado da ~275.
+        // Nominal model: (88-80)/((100-80)/500) = 200; the observed one gives ~275.
         assert!((est - 200.0).abs() < 1.0, "estimación = {}", est);
 
-        // Sin cycle_count se usa sólo el modelo nominal.
+        // Without cycle_count only the nominal model is used.
         let mut s2 = s.clone();
         s2.cycle_count = None;
         let est2 = estimate_cycles_left(&s2).unwrap();
         assert!((est2 - 200.0).abs() < 1.0, "estimación = {}", est2);
 
-        // Celda sin degradación medible -> no se inventa una estimación.
+        // Cell without measurable degradation -> no estimate is invented.
         let mut s3 = s.clone();
         s3.charge_full = s3.charge_full_design;
         assert_eq!(estimate_cycles_left(&s3), None);
 
-        // Celda ya por debajo del 80 % -> 0 ciclos.
+        // Cell already below 80 % -> 0 cycles.
         let mut s4 = s.clone();
         s4.charge_full = 3_000_000; // 75 %
         assert_eq!(estimate_cycles_left(&s4), Some(0.0));
@@ -1532,7 +1532,7 @@ mod tests {
             .find(|a| matches!(a, Action::File { path, .. } if path.starts_with("/data/adb/")))
             .expect("debe haber un marcador fuera del estado");
         assert!(fuera.is_destructive());
-        // Y el fichero de política dentro del estado NO es destructivo.
+        // And the policy file inside the state is NOT destructive.
         let dentro = acts
             .iter()
             .find(|a| matches!(a, Action::File { path, .. } if path.starts_with(state_dir().as_str())))
@@ -1540,13 +1540,13 @@ mod tests {
         assert!(!dentro.is_destructive());
     }
 
-    // --- aplicación --------------------------------------------------------
+    // --- application --------------------------------------------------------
 
     #[test]
     fn apply_es_simulado_y_no_toca_nada() {
         let d = temp_dir("dry");
-        // Un fichero FUERA del directorio de estado es una acción destructiva:
-        // sin `confirm` se omite y, en cualquier caso, no se escribe.
+        // A file OUTSIDE the state directory is a destructive action:
+        // without `confirm` it is skipped and, in any case, it is not written.
         let fuera = d.join("no-debe-existir.json");
         let acts = vec![Action::File {
             path: fuera.to_string_lossy().to_string(),
@@ -1557,7 +1557,7 @@ mod tests {
         assert!(res[0].output.contains("confirm"));
         assert!(!fuera.exists(), "la simulación no puede escribir ficheros");
 
-        // Un fichero DENTRO del directorio de estado se simula (no se escribe).
+        // A file INSIDE the state directory is simulated (it is not written).
         let dentro = format!("{}/power_policy.json", state_dir());
         let res2 = apply(&[Action::File {
             path: dentro.clone(),
@@ -1622,7 +1622,7 @@ mod tests {
         assert!(res[1].output.contains("fallo simulado"));
     }
 
-    // --- auditoría ---------------------------------------------------------
+    // --- audit -------------------------------------------------------------
 
     const DUMPSYS_POWER: &str = "\
 POWER MANAGER (dumpsys power)
@@ -1673,11 +1673,11 @@ Alarm Stats:
 
     #[test]
     fn gms_doze_necesita_la_whitelist_para_ser_concluyente() {
-        // Sin sección de whitelist: no se afirma nada.
+        // Without whitelist section: nothing is asserted.
         let a = audit_doze(DUMPSYS_POWER, DUMPSYS_ALARM);
         assert!(!a.gms_doze);
 
-        // Con whitelist y GMS ausente -> GMS está sujeto a Doze.
+        // With whitelist and GMS absent -> GMS is subject to Doze.
         let power_con_whitelist = format!(
             "{}\nWhitelist system apps:\n  com.android.phone\nWhitelist user apps:\n  com.termux\n",
             DUMPSYS_POWER
@@ -1685,7 +1685,7 @@ Alarm Stats:
         let b = audit_doze(&power_con_whitelist, DUMPSYS_ALARM);
         assert!(b.gms_doze);
 
-        // Con whitelist y GMS presente -> NO está sujeto a Doze.
+        // With whitelist and GMS present -> it is NOT subject to Doze.
         let power_gms_whitelisted = format!(
             "{}\nWhitelist user apps:\n  com.google.android.gms\n",
             DUMPSYS_POWER
@@ -1704,48 +1704,48 @@ Alarm Stats:
 }
 
 // ===========================================================================
-// v15 — POLÍTICA REAL DEL DISPOSITIVO (SM-G998B) + WATCHDOG DE RESPUESTA
+// v15 — REAL DEVICE POLICY (SM-G998B) + RESPONSE WATCHDOG
 // ===========================================================================
 //
-// MEDIDAS de este SM-G998B (2026-11-20, 03:29 CET, phone real):
-//   RAM total 10.829.476 kB / libres 336.380 kB / disponibles 3.649.892 kB
-//   swap total 4.194.300 kB / libres 535.348 kB   <- 87 % del swap ocupado
-//   disco /storage/emulated: 225 G totales, 5.1 G libres (98 %)
-//   our footprint: /data/local/tmp/megadaemon = 178.340 kB  (sync_snap 59.860,
-//   state/sync 15.479, state/inventory 11.170 con instantáneas de 9.104 kB)
-//   térmica: NPU 55, ISP 56, CP 58, MID 58, BIG 59, LITTLE 60  (°C)
-//   batería: 47 %, cargando, 38.1 °C, 3955 mV
-//   brillo: 68 (manual)   governor: energy_step
-//   Doze: mEnabled=true mDeepEnabled=true pero mState=ACTIVE (pantalla ON)
+// MEASUREMENTS of this SM-G998B (2026-11-20, 03:29 CET, real phone):
+//   RAM total 10,829,476 kB / free 336,380 kB / available 3,649,892 kB
+//   swap total 4,194,300 kB / free 535,348 kB   <- 87 % of the swap in use
+//   disk /storage/emulated: 225 G total, 5.1 G free (98 %)
+//   our footprint: /data/local/tmp/megadaemon = 178,340 kB  (sync_snap 59,860,
+//   state/sync 15,479, state/inventory 11,170 with snapshots of 9,104 kB)
+//   thermal: NPU 55, ISP 56, CP 58, MID 58, BIG 59, LITTLE 60  (°C)
+//   battery: 47 %, charging, 38.1 °C, 3955 mV
+//   brightness: 68 (manual)   governor: energy_step
+//   Doze: mEnabled=true mDeepEnabled=true but mState=ACTIVE (screen ON)
 //
-// El móvil NO expone `charge_control_end_threshold`: este kernel no permite
-// forzar el límite de carga por sysfs, así que el plan lo INTENTA, lo VERIFICA
-// y si no existe lo DICE (número, no adjetivo).
+// The phone does NOT expose `charge_control_end_threshold`: this kernel does not allow
+// forcing the charge limit through sysfs, so the plan TRIES it, VERIFIES
+// it and, if it does not exist, it SAYS SO (a number, not an adjective).
 
 use std::collections::BTreeMap;
 
-/// Umbrales de la política del dispositivo.
+/// Thresholds of the device policy.
 ///
-/// Todos son configurables por entorno (para no tener que recompilar el
-/// daemon en el móvil).  Los valores por defecto son los MEASURED en este
-/// SM-G998B, no los de otro móvil.
+/// All of them are configurable by environment (so as not to have to recompile the
+/// daemon on the phone).  The default values are the ones MEASURED on this
+/// SM-G998B, not the ones of another phone.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Thresholds {
-    /// Límite de carga de la celda en % (el "carga a 80" del encargo).
+    /// Cell charge limit in % (the "charge to 80" of the assignment).
     pub charge_limit_pct: u8,
-    /// Temperatura (°C) a partir de la cual se recorta el brillo y el trabajo.
+    /// Temperature (°C) from which the brightness and the work are trimmed.
     pub thermal_warn_c: f32,
-    /// Temperatura (°C) a partir de la cual se limita el trabajo pesado.
+    /// Temperature (°C) from which the heavy work is limited.
     pub thermal_crit_c: f32,
-    /// Temperatura (°C) techo absoluto: por encima se sella el dispositivo.
+    /// Temperature (°C) absolute ceiling: above it the device is sealed.
     pub thermal_hard_c: f32,
-    /// Batería (%) por debajo de la cual se "sella" el dispositivo.
+    /// Battery (%) below which the device is "sealed".
     pub seal_below_pct: u8,
-    /// Brillo máximo que se impone en modo conservación.
+    /// Maximum brightness imposed in conservation mode.
     pub brightness_max: i32,
-    /// RAM disponible (kB) por debajo de la cual se deja de hacer trabajo extra.
+    /// Available RAM (kB) below which no extra work is done.
     pub ram_floor_kb: u64,
-    /// Disco libre (kB) por debajo del cual se poda el estado.
+    /// Free disk (kB) below which the state is pruned.
     pub disk_floor_kb: u64,
 }
 
@@ -1794,7 +1794,7 @@ fn env_u64(key: &str, default: u64) -> u64 {
 }
 
 impl Thresholds {
-    /// Umbrales con los overrides de entorno aplicados.
+    /// Thresholds with the environment overrides applied.
     pub fn from_env() -> Self {
         let d = Thresholds::default();
         Thresholds {
@@ -1810,18 +1810,18 @@ impl Thresholds {
     }
 }
 
-/// Estado real del dispositivo tal y como lo ve el daemon.
+/// Real state of the device as the daemon sees it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DeviceState {
-    /// % de batería.
+    /// Battery %.
     pub battery_pct: Option<u8>,
-    /// ¿Está cargando?
+    /// Is it charging?
     pub charging: bool,
-    /// Temperatura de la batería (°C).
+    /// Battery temperature (°C).
     pub battery_temp_c: Option<f32>,
-    /// Temperatura más alta del sistema (°C).
+    /// Highest system temperature (°C).
     pub max_temp_c: Option<f32>,
-    /// ¿La pantalla está encendida?
+    /// Is the screen on?
     pub screen_on: bool,
     /// RAM disponible (kB).
     pub ram_available_kb: u64,
@@ -1829,21 +1829,21 @@ pub struct DeviceState {
     pub disk_free_kb: u64,
 }
 
-/// Clase de política según el estado medido.
+/// Policy class according to the measured state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PolicyClass {
-    /// Todo normal: se deja el dispositivo como está.
+    /// All normal: the device is left as it is.
     Normal,
-    /// Ahorro: se recorta el consumo discrecional.
+    /// Saving: the discretionary consumption is trimmed.
     Conserve,
-    /// Térmico: se limita el trabajo pesado.
+    /// Thermal: the heavy work is limited.
     Thermal,
-    /// Sellado: sólo sobrevivencia (watchdog, túnel y nada más).
+    /// Sealed: survival only (watchdog, tunnel and nothing else).
     Seal,
 }
 
 impl PolicyClass {
-    /// Nombre estable (para logs y para el bus).
+    /// Stable name (for logs and for the bus).
     pub fn as_str(self) -> &'static str {
         match self {
             PolicyClass::Normal => "normal",
@@ -2133,10 +2133,10 @@ pub struct ProbeOutcome {
     pub reason: &'static str,
 }
 
-/// Parsea la salida de `curl -w '%{http_code} %{time_total}'`.
+/// Parses the output of `curl -w '%{http_code} %{time_total}'`.
 ///
-/// Devuelve `None` si la salida no tiene ese formato (curl falló, timeout o
-/// la respuesta no llegó): que es EXACTAMENTE el caso que `pgrep` no detecta.
+/// It returns `None` if the output does not have that format (curl failed, timeout or
+/// the response did not arrive): which is EXACTLY the case that `pgrep` does not detect.
 pub fn parse_curl_probe(out: &str) -> Option<(u16, u64)> {
     let line = out.trim().lines().last()?.trim();
     let mut parts = line.split_whitespace();
@@ -2145,7 +2145,7 @@ pub fn parse_curl_probe(out: &str) -> Option<(u16, u64)> {
     Some((code, (secs * 1000.0).round() as u64))
 }
 
-/// Evalúa una sonda: sólo es sana si contesta 200 Y rápido Y con cuerpo.
+/// Evaluates a probe: it is only healthy if it answers 200 AND fast AND with a body.
 pub fn evaluate_probe(
     code: u16,
     elapsed_ms: u64,
@@ -2200,18 +2200,18 @@ pub fn evaluate_probe(
     }
 }
 
-/// Decisión del watchdog: cuenta fallos CONSECUTIVOS y decide cuándo hay que
-/// reiniciar el daemon.
+/// Watchdog decision: it counts CONSECUTIVE failures and decides when the
+/// daemon has to be restarted.
 ///
-/// Un fallo suelto no reinicia nada (los móviles dan tirones: un 502 puntual
-/// mientras el sistema está ocupado no significa nada).  Tres seguidos sí.
+/// A single failure does not restart anything (phones stutter: a one-off 502
+/// while the system is busy means nothing).  Three in a row do.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Watchdog {
     /// Fallos consecutivos actuales.
     pub consecutive_failures: u32,
     /// Fallos necesarios para reiniciar.
     pub threshold: u32,
-    /// Reinicios hechos por este watchdog.
+    /// Restarts done by this watchdog.
     pub restarts: u32,
 }
 
@@ -2226,7 +2226,7 @@ impl Default for Watchdog {
 }
 
 impl Watchdog {
-    /// Registra una sonda y devuelve `true` si toca REINICIAR el daemon.
+    /// Records a probe and returns `true` if the daemon has to be RESTARTED.
     pub fn observe(&mut self, healthy: bool) -> bool {
         if healthy {
             self.consecutive_failures = 0;
@@ -2243,15 +2243,15 @@ impl Watchdog {
 }
 
 // ---------------------------------------------------------------------------
-// GUARDA DE DISCO: el daemon no puede crecer sin límite
+// DISK GUARD: the daemon cannot grow without a limit
 // ---------------------------------------------------------------------------
 
-/// Decide qué entradas de un directorio se pueden borrar.
+/// Decides which entries of a directory can be deleted.
 ///
-/// `names` son los nombres de fichero (por convención, marcas de tiempo en el
-/// nombre).  Se ordenan y se conservan los `keep` más recientes; el resto se
-/// devuelve para borrar.  Los nombres que NO parecen marcas de tiempo (no son
-/// dígitos) se conservan siempre: no se borra nada que no entendamos.
+/// `names` are the file names (by convention, timestamps in the
+/// name).  They are sorted and the `keep` most recent ones are preserved; the rest is
+/// returned to be deleted.  The names that do NOT look like timestamps (they are not
+/// digits) are always preserved: nothing that is not understood is deleted.
 pub fn prune_candidates(names: &[String], keep: usize) -> Vec<String> {
     let mut stamped: Vec<(&String, i64)> = names
         .iter()
@@ -2273,8 +2273,8 @@ pub fn prune_candidates(names: &[String], keep: usize) -> Vec<String> {
         .collect()
 }
 
-/// Suma los tamaños (kB) de las entradas que se van a borrar: el número que
-/// se publica en el bus.
+/// Sums the sizes (kB) of the entries that are going to be deleted: the number that
+/// is published on the bus.
 pub fn prune_reclaim_kb(sizes_kb: &BTreeMap<String, u64>, victims: &[String]) -> u64 {
     victims
         .iter()
@@ -2320,7 +2320,7 @@ mod device_tests {
             classify(&st(19, true, 30.0, 3_000_000), &t),
             PolicyClass::Seal
         );
-        // al 20 % exacto ya NO se sella; sin cargador es "conserve"
+        // at exactly 20 % it is NOT sealed anymore; without a charger it is "conserve"
         assert_eq!(
             classify(&st(20, false, 30.0, 3_000_000), &t),
             PolicyClass::Conserve
@@ -2370,9 +2370,9 @@ mod device_tests {
         assert!(cmds
             .iter()
             .any(|c| c.contains("RUN_ANY_IN_BACKGROUND ignore")));
-        // MEASURED 2026-11-27 (SM-G998B): la politica de energia recortaba el
-        // brillo a 60 y lo restauraba (247 -> 60 -> 247 cada ~75 s).  Ahora
-        // SOLO informa: el brillo es del modulo de brillo, que lo deja
+        // MEASURED 2026-11-27 (SM-G998B): the energy policy trimmed the
+        // brightness to 60 and restored it (247 -> 60 -> 247 every ~75 s).  Now
+        // it ONLY reports: the brightness belongs to the brightness module, which leaves it
         // 100% manual.
         assert!(!cmds
             .iter()
@@ -2408,7 +2408,7 @@ mod device_tests {
     fn sonda_curl_se_parsea() {
         assert_eq!(parse_curl_probe("200 0.012"), Some((200, 12)));
         assert_eq!(parse_curl_probe("503 1.500"), Some((503, 1500)));
-        // curl falló: NO hay código -> el daemon no responde (pgrep no lo ve).
+        // curl failed: there is NO code -> the daemon does not answer (pgrep does not see it).
         assert_eq!(parse_curl_probe(""), None);
         assert_eq!(parse_curl_probe("curl: (7) Failed to connect"), None);
     }
@@ -2429,7 +2429,7 @@ mod device_tests {
         assert!(!w.observe(false));
         assert!(w.observe(false));
         assert_eq!(w.restarts, 1);
-        // un acierto resetea la cuenta
+        // a hit resets the count
         assert!(!w.observe(true));
         assert_eq!(w.consecutive_failures, 0);
         assert!(!w.observe(false));
@@ -2442,11 +2442,11 @@ mod device_tests {
     fn watchdog_no_reinicia_por_un_fallo_suelto() {
         let mut w = Watchdog::default();
         assert!(!w.observe(false));
-        assert!(!w.observe(true)); // un acierto resetea la cuenta
+        assert!(!w.observe(true)); // a hit resets the count
         assert!(!w.observe(false));
-        assert!(!w.observe(true)); // y otro: sigue sin reiniciar
+        assert!(!w.observe(true)); // and another one: it still does not restart
         assert_eq!(w.restarts, 0);
-        // pero TRES SEGUIDOS sí: el umbral es de fallos consecutivos
+        // but THREE IN A ROW do: the threshold is of consecutive failures
         assert!(!w.observe(false));
         assert!(!w.observe(false));
         assert!(w.observe(false));
@@ -2482,7 +2482,7 @@ mod device_tests {
         assert_eq!(st.battery_pct, Some(37));
         assert!(!st.charging);
         assert_eq!(st.battery_temp_c, Some(38.5));
-        // y en decigrados, como lo da este kernel (381 = 38.1 C)
+        // and in tenths of a degree, as this kernel gives it (381 = 38.1 C)
         fs::write(bat.join("temp"), "381\n").unwrap();
         let st2 = read_device_state(dir.to_str().unwrap());
         assert_eq!(st2.battery_temp_c, Some(38.1));

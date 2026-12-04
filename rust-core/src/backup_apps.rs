@@ -1,41 +1,41 @@
-//! Motor de **backup nativo de apps** (Rust puro) con **subida pipelining**.
+//! Native **app backup** engine (pure Rust) with **pipelined upload**.
 //!
-//! Qué resuelve (todo medido, no supuesto):
+//! What it solves (all measured, not assumed):
 //!
-//! * El móvil tiene **poco espacio libre** ⇒ no se puede staging local. Por eso
-//!   el contenedor se escribe **por segmentos** y cada segmento se **borra en
-//!   cuanto Drive lo confirma**: el pico de disco es un segmento, no el backup.
-//! * La **subida** es el cuello de botella (297,6 KiB/s medidos) ⇒ el productor
-//!   (el que recoge) y el consumidor (el que sube) van **decoupled**: en
-//!   cuanto un segmento está **cerrado** (cifrado y sellado) se entrega al
-//!   consumidor, que lo sube mientras el productor sigue recogiendo.
-//! * El móvil **no puede ponerse sluggish** ⇒ todo el proceso va con `nice` +
-//!   `ionice` de la clase más baja, duerme entre lotes y **descansa si la
-//!   carga del sistema se dispara** (el móvil llega a load 20 con un proceso
-//!   runaway de Chrome).
+//! * The phone has **little free space** ⇒ local staging is impossible.  That is why
+//!   the container is written **in segments** and each segment is **deleted as
+//!   soon as Drive confirms it**: the disk peak is one segment, not the whole backup.
+//! * The **upload** is the bottleneck (297.6 KiB/s measured) ⇒ the producer
+//!   (the one that collects) and the consumer (the one that uploads) go **decoupled**:
+//!   as soon as a segment is **closed** (encrypted and sealed) it is handed to the
+//!   consumer, which uploads it while the producer keeps collecting.
+//! * The phone **must not become sluggish** ⇒ the whole process runs with `nice` +
+//!   `ionice` of the lowest class, sleeps between batches and **rests if the
+//!   system load spikes** (the phone reaches load 20 with a runaway
+//!   Chrome process).
 //!
-//! El contenedor es un **directorio** (no un fichero) porque así se puede
-//! reanudar sin staging:
+//! The container is a **directory** (not a file) so that it can be
+//! resumed without staging:
 //!
 //! ```text
-//! <contenedor>/
-//!   container.json      cabecera: cifrado, KDF, key-check, lista de segmentos
-//!   manifest.json       manifiesto: sha256 por fichero
-//!   journal.ndjson      diario de reanudación (una línea por segmento/lote)
+//! <container>/
+//!   container.json      header: encryption, KDF, key-check, segment list
+//!   manifest.json       manifest: sha256 per file
+//!   journal.ndjson      resume journal (one line per segment/batch)
 //!   segments/
-//!     seg-00000.mds     segmento cifrado (AEGIS-256 por trozos)
-//!     seg-00000.plain   segmento en curso (se borra al sellarlo)
+//!     seg-00000.mds     encrypted segment (AEGIS-256 per chunk)
+//!     seg-00000.plain   segment in progress (deleted once sealed)
 //! ```
 //!
-//! **Reutiliza** (no es un motor paralelo): `backup_crypto` (AEGIS-256 por
-//! trozos, Argon2id, key-check, manifiesto), `backup_formats` (`TarStream`,
+//! **Reuses** (it is not a parallel engine): `backup_crypto` (AEGIS-256 per
+//! chunk, Argon2id, key-check, manifest), `backup_formats` (`TarStream`,
 //! `safe_relative_path`), `backup_glob` (`glob_match`),
 //! `backup_inventory` (`apply_io_limits`, `loadavg_tuple`),
-//! `drive_client`/`drive_native`/`google_auth` (subida resumible nativa).
+//! `drive_client`/`drive_native`/`google_auth` (native resumable upload).
 
 use crate::backup_crypto::{self, ChunkCipher, KdfParams, ManifestEntry, AEGIS_KEY_LEN};
-// El manifiesto es parte de la API pública del motor (lo usan el CLI, el MCP
-// y los tests) ⇒ se re-exporta.
+// The manifest is part of the public API of the engine (the CLI, the MCP
+// and the tests use it) ⇒ it is re-exported.
 pub use crate::backup_crypto::Manifest;
 use crate::backup_formats::{safe_relative_path, TarStream};
 use crate::backup_glob::glob_match;
@@ -53,100 +53,100 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 // ========================================================================= //
-// 1. Constantes del formato
+// 1. Format constants
 // ========================================================================= //
 
-/// Magic del contenedor (directorio con `container.json`).
+/// Magic of the container (a directory with `container.json`).
 pub const CONTAINER_MAGIC: &str = "MDAPP1";
-/// Versión del formato del contenedor.
+/// Version of the container format.
 pub const CONTAINER_VERSION: u32 = 1;
-/// Nombre de la cabecera dentro del contenedor.
+/// Name of the header inside the container.
 pub const CONTAINER_FILE: &str = "container.json";
-/// Nombre del manifiesto dentro del contenedor.
+/// Name of the manifest inside the container.
 pub const MANIFEST_FILE: &str = "manifest.json";
-/// Nombre del diario de reanudación.
+/// Name of the resume journal.
 pub const JOURNAL_FILE: &str = "journal.ndjson";
-/// Subdirectorio de los segmentos.
+/// Subdirectory of the segments.
 pub const SEGMENTS_DIR: &str = "segments";
-/// Magic del fichero de segmento.
+/// Magic of the segment file.
 pub const SEGMENT_MAGIC: &[u8; 8] = b"MDSEG001";
-/// Versión del formato de segmento.
+/// Version of the segment format.
 pub const SEGMENT_VERSION: u8 = 1;
-/// Etiqueta del nonce (AEGIS-256 por trozos, dominio del contenedor de apps).
+/// Nonce label (AEGIS-256 per chunk, the apps container domain).
 pub const LABEL_SEGMENT_NONCE: &str = "MDAPP1-aegis256-nonce-v1";
-/// Etiqueta del AAD (ata el trozo a su índice y a su longitud).
+/// AAD label (binds the chunk to its index and to its length).
 pub const LABEL_SEGMENT_AAD: &str = "MDAPP1-aegis256-aad-v1";
-/// Tamaño por defecto del segmento: 16 MiB (medido como el mejor equilibrio
-/// entre staging, paralelismo y sobrecarga por fichero en Drive).
+/// Default segment size: 16 MiB (measured as the best balance
+/// between staging, parallelism and per-file overhead in Drive).
 pub const DEFAULT_SEGMENT_BYTES: u64 = 16 * 1024 * 1024;
-/// Tope del tamaño de un segmento: 32 MiB.
+/// Cap on the size of a segment: 32 MiB.
 ///
-/// MEASURED (2026-11-22): el móvil tiene la RAM justa y el sello de un
-/// segmento trabaja con **tres** copias en memoria (el `.plain` leído, el
-/// marco AEAD y el fichero final) ⇒ con 32 MiB el pico es ~96 MiB. Con
-/// 1 GiB (el tope anterior) el pico sería de ~3 GiB: el OOM killer se
-/// lleva el daemon y el túnel cae. **Nada de leer 2 GiB de una vez.**
+/// MEASURED (2026-11-22): the phone has just enough RAM and sealing a
+/// segment works with **three** copies in memory (the `.plain` read, the
+/// AEAD frame and the final file) ⇒ with 32 MiB the peak is ~96 MiB. With
+/// 1 GiB (the previous cap) the peak would be ~3 GiB: the OOM killer
+/// takes the daemon down and the tunnel drops. **Never read 2 GiB at once.**
 pub const MAX_SEGMENT_BYTES: u64 = 32 * 1024 * 1024;
-/// Granularidad mínima que exige Drive en las subidas resumibles.
+/// Minimum granularity that Drive requires in the resumable uploads.
 pub const DRIVE_CHUNK_MIN: u64 = 256 * 1024;
-/// Tamaño del trozo de subida: **1 MiB**.
+/// Upload chunk size: **1 MiB**.
 ///
-/// MEASURED 2026-11-22: la subida a Drive va a ~297,6 KiB/s ⇒ el trozo **no**
-/// es el cuello de botella; el coste real es el número de peticiones. 1 MiB
-/// es el equilibrio: un segmento de 16 MiB son 16 trozos (16 peticiones
-/// resumibles) y Drive acepta 1 MiB sin problema (el mínimo son 256 KiB y
-/// la granularidad se ajusta a múltiplos de 256 KiB).
+/// MEASURED 2026-11-22: the upload to Drive goes at ~297.6 KiB/s ⇒ the chunk **is not**
+/// the bottleneck; the real cost is the number of requests. 1 MiB
+/// is the balance: a 16 MiB segment is 16 chunks (16 resumable
+/// requests) and Drive accepts 1 MiB without trouble (the minimum is 256 KiB and
+/// the granularity is adjusted to multiples of 256 KiB).
 pub const UPLOAD_CHUNK_BYTES: u64 = 1024 * 1024;
-/// Tamaño de la cabecera de un segmento (bytes).
+/// Size of the header of a segment (bytes).
 pub const SEGMENT_HEADER_LEN: usize = 32;
 
-/// Tope de segmentos **en vuelo** (cola acotada del pipelining).
+/// Cap on the segments **in flight** (bounded queue of the pipelining).
 ///
-/// El productor (recogida) y el consumidor (subida) están desacoplados por
-/// una cola **acotada**: si Drive va lento (medido: 297,6 KiB/s), el
-/// productor **se frena** (backpressure) en vez de llenar la memoria del móvil
-/// con segmentos cerrados. 4–8 es el rango pedido: enough para que la subida
-/// no se pare entre recogidas, poco para que la RAM no se dispare.
+/// The producer (collection) and the consumer (upload) are decoupled by
+/// a **bounded** queue: if Drive is slow (measured: 297.6 KiB/s), the
+/// producer **slows down** (backpressure) instead of filling the phone memory
+/// with closed segments. 4–8 is the requested range: enough for the upload
+/// not to stall between collections, little enough for the RAM not to blow up.
 pub const MAX_INFLIGHT_SEGMENTS: usize = 8;
-/// Mínimo de la cola en vuelo (con 1 worker, 4 segmentos bastan para no
-/// dejar la red ociosa).
+/// Minimum of the in-flight queue (with 1 worker, 4 segments are enough to keep
+/// the network busy).
 pub const MIN_INFLIGHT_SEGMENTS: usize = 4;
 
-/// Directorios **regenerables** dentro de los datos de una app.
+/// **Regenerable** directories inside the data of an app.
 ///
-/// MEASURED 2026-11-22 en el S21 Ultra: `caches 2,61 GiB + oat 7,28 GiB +
-/// *.dm 0,41 GiB + dalvik-cache 0,26 GiB + iLovePDF 0,77 GiB = 11,32 GiB` de
-/// basura regenerable. `oat/`, `*.dm` y `dalvik-cache/` **no** están dentro de
-/// `/data/user/0/<pkg>` (viven en `/data/app` y `/data/dalvik-cache`), así que
-/// los excluye el propio diseño (aquí sólo se copia el `.apk`, no el árbol de
-/// `/data/app`). Lo que sí hay dentro del directorio de datos de la app son
-/// `cache/`, `code_cache/` y `no_backup/`: es lo que se excluye aquí.
+/// MEASURED 2026-11-22 on the S21 Ultra: `caches 2.61 GiB + oat 7.28 GiB +
+/// *.dm 0.41 GiB + dalvik-cache 0.26 GiB + iLovePDF 0.77 GiB = 11.32 GiB` of
+/// regenerable junk. `oat/`, `*.dm` and `dalvik-cache/` are **not** inside
+/// `/data/user/0/<pkg>` (they live in `/data/app` and `/data/dalvik-cache`), so
+/// the design itself excludes them (here only the `.apk` is copied, not the tree of
+/// `/data/app`). What is inside the app data directory are
+/// `cache/`, `code_cache/` and `no_backup/`: that is what is excluded here.
 pub const REGENERABLE_DIRS: &[&str] = &["cache", "code_cache", "no_backup"];
-/// Sufijos regenerables dentro de los datos de una app.
+/// Regenerable suffixes inside the data of an app.
 pub const REGENERABLE_SUFFIXES: &[&str] = &[".dm"];
 
-/// Rutas que el motor **nunca** copia, aunque se le pida.
+/// Paths that the engine **never** copies, even if asked to.
 ///
-/// MEASURED 2026-11-22 en el S21 Ultra (`root_exec`):
+/// MEASURED 2026-11-22 on the S21 Ultra (`root_exec`):
 ///
-/// * `/sdcard/Android/media` — ahí vive WhatsApp (6,71 GiB medidos) y el
-///   framework lo usa mientras las apps están en marcha: copiarlo a mitad de
-///   una escritura da ficheros inconsistentes.
-/// * `/sdcard/Android/data` — mismo motivo (el framework mueve ficheros de
-///   `Android/data` al iniciar/desinstalar una app).
+/// * `/sdcard/Android/media` — that is where WhatsApp lives (6.71 GiB measured) and the
+///   framework uses it while the apps are running: copying it in the middle of
+///   a write gives inconsistent files.
+/// * `/sdcard/Android/data` — same reason (the framework moves files out of
+///   `Android/data` when an app is installed/uninstalled).
 /// * `/data/misc/keystore`, `/data/misc/keychain`, `/data/misc/credstore`,
-///   `/data/misc/knoxcore`, `/data/misc/fabric_crypto` — el CSC de Samsung
-///   (KeyStore, Keychain, credenciales, Knox). Copiarlo con el framework en
-///   uso puede dejar la caja de credenciales inconsistente **y** expone
-///   material criptográfico en un contenedor que va a Drive.
+///   `/data/misc/knoxcore`, `/data/misc/fabric_crypto` — the Samsung CSC
+///   (KeyStore, Keychain, credentials, Knox). Copying it with the framework in
+///   use can leave the credential store inconsistent **and** exposes
+///   cryptographic material in a container that goes to Drive.
 ///
-/// Prefijos que sólo se tocan con la puerta explícita `allow_live_framework`
-/// (el framework **parado**: por ejemplo en modo avión con la pantalla
-/// apagada). Con el framework en uso ⇒ **nunca**.
+/// Prefixes that are only touched with the explicit door `allow_live_framework`
+/// (the framework **stopped**: for example in airplane mode with the screen
+/// off). With the framework in use ⇒ **never**.
 pub const LIVE_ONLY_PREFIXES: &[&str] = &["/sdcard/Android/media", "/sdcard/Android/data"];
 
-/// El motor los marca como `forbidden` y los cuenta aparte: no se copian y
-/// no se esconden en el recuento de "regenerables".
+/// The engine marks them as `forbidden` and counts them apart: they are not copied and
+/// they are not hidden in the "regenerable" count.
 pub const FORBIDDEN_PREFIXES: &[&str] = &[
     "/data/misc/keystore",
     "/data/misc/keychain",
@@ -167,7 +167,7 @@ fn abs_rel(rel: &str) -> String {
     }
 }
 
-/// ¿La ruta es del CSC (nunca se copia, bajo ninguna circunstancia)?
+/// Is the path a CSC one (never copied, under no circumstance)?
 pub fn is_forbidden_path(rel: &str) -> bool {
     let rel = abs_rel(rel);
     FORBIDDEN_PREFIXES
@@ -175,7 +175,7 @@ pub fn is_forbidden_path(rel: &str) -> bool {
         .any(|p| rel == *p || rel.starts_with(&format!("{p}/")))
 }
 
-/// ¿La ruta es de Android/media o Android/data (sólo con el framework parado)?
+/// Is the path an Android/media or Android/data one (only with the framework stopped)?
 pub fn is_live_only_path(rel: &str) -> bool {
     let rel = abs_rel(rel);
     LIVE_ONLY_PREFIXES
@@ -187,53 +187,53 @@ pub fn is_live_only_path(rel: &str) -> bool {
 // 2. Inventario de apps
 // ========================================================================= //
 
-/// Una app instalada, vista desde el móvil.
+/// An installed app, seen from the phone.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AppEntry {
-    /// Nombre del paquete.
+    /// Package name.
     pub package: String,
-    /// ¿Es una app del sistema?
+    /// Is it a system app?
     pub system: bool,
-    /// ¿Está deshabilitada?
+    /// Is it disabled?
     pub disabled: bool,
-    /// uid del paquete (0 si no se pudo leer).
+    /// uid of the package (0 if it could not be read).
     pub uid: u32,
-    /// APK principal (el que devuelve `pm list packages -f`).
+    /// Main APK (the one that `pm list packages -f` returns).
     pub apk_path: String,
-    /// Todos los APK del paquete (`pm path <pkg>`), si se pudo leer.
+    /// All the APKs of the package (`pm path <pkg>`), if it could be read.
     pub apk_paths: Vec<String>,
-    /// Ruta de los datos privados.
+    /// Path of the private data.
     pub data_dir: String,
-    /// Bytes medidos en los datos privados (sin lo regenerable) y `None` si no
-    /// se midió (el inventario rápido no recorre los directorios).
+    /// Bytes measured in the private data (without the regenerable ones) and `None` if it
+    /// was not measured (the quick inventory does not walk the directories).
     pub data_bytes: Option<u64>,
-    /// Ficheros medidos en los datos privados.
+    /// Files measured in the private data.
     pub file_count: Option<u64>,
-    /// Bytes del APK principal (medido, si se pudo).
+    /// Bytes of the main APK (measured, if it could be).
     pub apk_bytes: Option<u64>,
-    /// Ruta de los datos externos (`/sdcard/Android/data/<pkg>`).
+    /// Path of the external data (`/sdcard/Android/data/<pkg>`).
     pub external_dir: String,
-    /// Ruta de los datos multimedia (`/sdcard/Android/media/<pkg>`).
+    /// Path of the media data (`/sdcard/Android/media/<pkg>`).
     ///
-    /// MEASURED: **WhatsApp NO está en `/sdcard/WhatsApp`** sino en
-    /// `Android/media/com.whatsapp` (6,71 GiB).
+    /// MEASURED: **WhatsApp is NOT in `/sdcard/WhatsApp`** but in
+    /// `Android/media/com.whatsapp` (6.71 GiB).
     pub media_dir: String,
 }
 
-/// Opciones del inventario.
+/// Inventory options.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InventoryOptions {
-    /// Raíz del dispositivo (`/` en el móvil).
+    /// Root of the device (`/` on the phone).
     pub root: PathBuf,
-    /// Paquetes concretos (vacío = todos).
+    /// Concrete packages (empty = all of them).
     pub packages: Vec<String>,
-    /// ¿Mide los datos privados (recorre los directorios)?
+    /// Does it measure the private data (walks the directories)?
     pub measure: bool,
-    /// Profundidad máxima al medir.
+    /// Maximum depth when measuring.
     pub max_depth: usize,
-    /// Tope de apps devueltas (0 = todas).
+    /// Cap on the apps returned (0 = all of them).
     pub limit: usize,
-    /// ¿Incluye las apps deshabilitadas?
+    /// Does it include the disabled apps?
     pub include_disabled: bool,
 }
 
@@ -250,13 +250,13 @@ impl Default for InventoryOptions {
     }
 }
 
-/// Ejecuta un comando y devuelve su stdout (vacío si falla).
+/// Runs a command and returns its stdout (empty if it fails).
 fn run_capture(root: &Path, cmd: &[&str]) -> Option<String> {
-    // Con una raiz distinta de "/" (el doble de movil de los tests, o un
-    // dispositivo con root donde la herramienta no esta en el PATH) el
-    // binario se busca DENTRO de la raiz: `<root>/bin/<cmd>`.
-    // MEASURED (2026-11-23): sin esto el motor no encontraba el 'pm' del doble
-    // => el inventario salia vacio => el contenedor se creaba SIN ficheros.
+    // With a root other than "/" (the phone double of the tests, or a
+    // rooted device where the tool is not in the PATH) the
+    // binary is looked up INSIDE the root: `<root>/bin/<cmd>`.
+    // MEASURED (2026-11-23): without this the engine did not find the 'pm' of the double
+    // => the inventory came out empty => the container was created WITHOUT files.
     let mut c = {
         let local = root.join("bin").join(cmd[0]);
         if root != Path::new("/") && local.is_file() {
@@ -278,12 +278,12 @@ fn run_capture(root: &Path, cmd: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).to_string())
 }
 
-/// Parsea `pm list packages -f -U`.
+/// Parses `pm list packages -f -U`.
 ///
-/// Formato medido en el S21 Ultra:
+/// Format measured on the S21 Ultra:
 /// `package:/data/app/~~abc==/com.x-y==/base.apk=com.x uid:10342`
 ///
-/// OJO: la ruta del APK **acaba en `==`** ⇒ el separador es el **último** `=`.
+/// CAREFUL: the APK path **ends in `==`** ⇒ the separator is the **last** `=`.
 pub fn parse_pm_packages_f_u(text: &str) -> Vec<(String, String, u32)> {
     let mut out = Vec::new();
     for line in text.lines() {
@@ -338,7 +338,7 @@ pub fn parse_pm_packages_u(text: &str) -> Vec<(String, u32)> {
     out
 }
 
-/// Lista las apps instaladas. **No escribe nada** en el disco.
+/// Lists the installed apps. **Writes nothing** to disk.
 pub fn inventory(opts: &InventoryOptions) -> Result<Vec<AppEntry>, String> {
     let root = &opts.root;
     let sys = run_capture(root, &["pm", "list", "packages", "-s"]).unwrap_or_default();
@@ -353,16 +353,16 @@ pub fn inventory(opts: &InventoryOptions) -> Result<Vec<AppEntry>, String> {
         .collect();
 
     let mut entries: Vec<AppEntry> = Vec::new();
-    // Con `-f -U` viene el APK y el uid en una sola llamada.
+    // With `-f -U` the APK and the uid come in a single call.
     let with_apk = run_capture(root, &["pm", "list", "packages", "-f", "-U"]);
     let mut seen: Vec<String> = Vec::new();
     if let Some(text) = with_apk {
         for (pkg, path, uid) in parse_pm_packages_f_u(&text) {
             seen.push(pkg.clone());
-            // El paquete se mueve al `AppEntry`: los flags se calculan antes.
+            // The package is moved to the `AppEntry`: the flags are computed before.
             let is_sys = sys_set.contains(&pkg);
             let is_dis = dis_set.contains(&pkg);
-            // Rutas derivadas: se calculan **antes** de mover `pkg`.
+            // Derived paths: they are computed **before** moving `pkg`.
             let data_dir = format!("/data/user/0/{}", pkg);
             let external_dir = format!("/sdcard/Android/data/{}", pkg);
             let media_dir = format!("/sdcard/Android/media/{}", pkg);
@@ -413,7 +413,7 @@ pub fn inventory(opts: &InventoryOptions) -> Result<Vec<AppEntry>, String> {
     if !opts.include_disabled {
         entries.retain(|e| !e.disabled);
     }
-    // APK completos sólo para los paquetes pedidos (`pm path` es caro).
+    // Full APKs only for the requested packages (`pm path` is expensive).
     if !opts.packages.is_empty() {
         for e in entries.iter_mut() {
             e.apk_paths = apk_paths_of(root, &e.package);
@@ -422,7 +422,7 @@ pub fn inventory(opts: &InventoryOptions) -> Result<Vec<AppEntry>, String> {
             }
         }
     }
-    // Tamaño del APK: se mide con `stat` (barato: un `stat` por APK).
+    // APK size: measured with `stat` (cheap: one `stat` per APK).
     for e in entries.iter_mut() {
         let mut total = 0u64;
         let mut any = false;
@@ -444,7 +444,7 @@ pub fn inventory(opts: &InventoryOptions) -> Result<Vec<AppEntry>, String> {
             e.apk_bytes = Some(total);
         }
     }
-    // Medición de los datos privados.
+    // Measurement of the private data.
     if opts.measure {
         for e in entries.iter_mut() {
             let (bytes, files) = measure_dir(root, &e.data_dir, opts.max_depth);
@@ -469,7 +469,7 @@ fn apk_paths_of(root: &Path, pkg: &str) -> Vec<String> {
         .collect()
 }
 
-/// Mide bytes y ficheros de un directorio (sin escribir nada).
+/// Measures bytes and files of a directory (without writing anything).
 fn measure_dir(root: &Path, dir: &str, max_depth: usize) -> (u64, u64) {
     let mut bytes = 0u64;
     let mut files = 0u64;
@@ -506,13 +506,13 @@ fn measure_dir(root: &Path, dir: &str, max_depth: usize) -> (u64, u64) {
     (bytes, files)
 }
 
-/// Junta la raíz del dispositivo con una ruta absoluta del móvil.
-/// Ruta de `p` **relativa al `root`** (con `/` como separador).
+/// Joins the device root with an absolute path of the phone.
+/// Path of `p` **relative to the `root`** (with `/` as the separator).
 ///
-/// El motor trabaja con un `root` que puede no ser `/` (tests, y en el
-/// futuro un subárbol). La ruta que se guarda en el manifiesto tiene que ser
-/// **relativa al root**, porque es la que se vuelve a componer con
-/// `join_root` al escribir el fichero.
+/// The engine works with a `root` that may not be `/` (tests, and in the
+/// future a subtree). The path that is saved in the manifest has to be
+/// **relative to the root**, because that is the one that is composed again with
+/// `join_root` when writing the file.
 pub fn relative_to_root(root: &Path, p: &Path) -> String {
     let rel = p.strip_prefix(root).unwrap_or(p);
     let s = rel.to_string_lossy().trim_start_matches('/').to_string();
@@ -523,22 +523,22 @@ pub fn relative_to_root(root: &Path, p: &Path) -> String {
     }
 }
 
-/// Une `path` (relativo al dispositivo) con `root`.
+/// Joins `path` (relative to the device) with `root`.
 ///
-/// BUG REAL (medido el 2026-11-22 con los tests): `join_root` con una ruta
-/// **absoluta** y un `root` que no es `/` producía `root + ruta_absoluta`
-/// ⇒ el fichero no se encontraba ⇒ el motor respaldaba **0 ficheros** con
-/// cualquier raíz que no sea `/` (los tests lo detectaron; en el móvil, con
-/// `root = /`, funcionaba por casualidad).
+/// REAL BUG (measured on 2026-11-22 with the tests): `join_root` with an
+/// **absolute** path and a `root` other than `/` produced `root + absolute_path`
+/// ⇒ the file was not found ⇒ the engine backed up **0 files** with
+/// any root other than `/` (the tests detected it; on the phone, with
+/// `root = /`, it worked by luck).
 ///
-/// Ahora la ruta **debe ser relativa al `root`** y el resultado se comprueba:
-/// si la unión se sale del `root`, se devuelve la propia raíz (y el llamante
-/// lo descarta al no existir el fichero) ⇒ no hay escapatoria del root.
+/// Now the path **must be relative to the `root`** and the result is checked:
+/// if the join goes outside the `root`, the root itself is returned (and the caller
+/// drops it because the file does not exist) ⇒ there is no way out of the root.
 pub fn join_root(root: &Path, path: &Path) -> PathBuf {
     let raw = path.to_string_lossy();
     let rel = raw.trim_start_matches('/');
-    // Se rechaza cualquier `..` (no debe ocurrir: las rutas se construyen
-    // walking el árbol, pero mejor comprobar).
+    // Any `..` is rejected (it should not happen: the paths are built by
+    // walking the tree, but better check).
     if rel.split('/').any(|c| c == "..") {
         return root.to_path_buf();
     }
@@ -547,7 +547,7 @@ pub fn join_root(root: &Path, path: &Path) -> PathBuf {
     } else {
         root.join(rel)
     };
-    // Comprobación de contención: `joined` debe empezar por `root`.
+    // Containment check: `joined` must start with `root`.
     if root == Path::new("/") {
         joined
     } else {
@@ -562,7 +562,7 @@ pub fn join_root(root: &Path, path: &Path) -> PathBuf {
 // 3. Exclusiones
 // ========================================================================= //
 
-/// ¿La ruta es basura regenerable (no se respalda)?
+/// Is the path regenerable junk (not backed up)?
 pub fn is_regenerable(rel: &str) -> bool {
     let rel = rel.replace('\\', "/");
     for part in rel.split('/') {
@@ -573,22 +573,22 @@ pub fn is_regenerable(rel: &str) -> bool {
     is_regenerable_file(&rel)
 }
 
-/// ¿El nombre del fichero es basura regenerable?
+/// Is the file name regenerable junk?
 pub fn is_regenerable_file(rel: &str) -> bool {
     let name = rel.rsplit('/').next().unwrap_or(rel);
     REGENERABLE_SUFFIXES.iter().any(|s| name.ends_with(s))
 }
 
-/// ¿La ruta está excluida por los patrones del usuario?
+/// Is the path excluded by the user patterns?
 pub fn matches_exclude(rel: &str, patterns: &[String]) -> bool {
     patterns.iter().any(|p| glob_match(p, rel))
 }
 
 // ========================================================================= //
-// 4. Anti-congelación (el "gobierno" del proceso)
+// 4. Anti-freeze (the "government" of the process)
 // ========================================================================= //
 
-/// Carga del sistema leída del dispositivo.
+/// System load read from the device.
 pub fn read_loadavg(root: &Path) -> String {
     let p = join_root(root, Path::new("/proc/loadavg"));
     fs::read_to_string(p)
@@ -596,32 +596,32 @@ pub fn read_loadavg(root: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// El gobierno anti-congelación del proceso de backup.
+/// The anti-freeze government of the backup process.
 ///
-/// Reglas (todas medibles):
+/// Rules (all measurable):
 ///
-/// * `nice` + `ionice`: el proceso **nunca** compite con el daemon (que va a
-///   `nice 0`). El mínimo es 10 ⇒ siempre por debajo.
-/// * `sleep` entre lotes: el disco del móvil tiene tiempo para servir a la UI.
-/// * **descanso si la carga se dispara**: con `loadavg > load_high` el proceso
-///   espera a que baje a `load_resume` (con tope: `max_pause_s`).
+/// * `nice` + `ionice`: the process **never** competes with the daemon (which runs at
+///   `nice 0`). The minimum is 10 ⇒ always below.
+/// * `sleep` between batches: the phone disk has time to serve the UI.
+/// * **rest if the load spikes**: with `loadavg > load_high` the process
+///   waits for it to drop to `load_resume` (with a cap: `max_pause_s`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Governor {
-    /// ¿Aplica los límites?
+    /// Does it apply the limits?
     pub enabled: bool,
-    /// `nice` (0-19). El motor **Fuerza** un mínimo de 10.
+    /// `nice` (0-19). The engine **forces** a minimum of 10.
     pub nice: i32,
     /// Clase de `ionice` (1 realtime, 2 best-effort, 3 idle).
     pub ionice_class: u8,
     /// Ficheros por lote.
     pub batch_size: usize,
-    /// `sleep` entre lotes (ms).
+    /// `sleep` between batches (ms).
     pub sleep_ms: u64,
-    /// Carga 1-min a partir de la cual se descansa.
+    /// 1-min load from which it rests.
     pub load_high: f64,
-    /// Carga 1-min a la que se vuelve al trabajo.
+    /// 1-min load at which it goes back to work.
     pub load_resume: f64,
-    /// Tope de la espera (s) por pausa.
+    /// Cap of the wait (s) per pause.
     pub max_pause_s: u64,
 }
 
@@ -640,26 +640,26 @@ impl Default for Governor {
     }
 }
 
-/// Resultado de un `tick` del gobierno.
+/// Result of a `tick` of the government.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TickInfo {
-    /// ¿Hubo que descansar por carga?
+    /// Was there a rest because of the load?
     pub paused: bool,
     /// Milisegundos de espera por carga.
     pub pause_ms: u64,
-    /// Milisegundos de `sleep` entre lotes.
+    /// Milliseconds of `sleep` between batches.
     pub sleep_ms: u64,
-    /// Carga 1-min en el momento del tick.
+    /// 1-min load at the moment of the tick.
     pub load1: f64,
-    /// Motivo de la pausa (`carga` o vacío).
+    /// Reason of the pause (`carga` or empty).
     pub reason: String,
 }
 
 impl Governor {
-    /// Aplica `nice` + `ionice` al proceso actual.
+    /// Applies `nice` + `ionice` to the current process.
     ///
-    /// El `nice` efectivo es `max(nice, 10)`: el backup **jamás**compite con
-    /// el daemon (que corre a `nice 0`).
+    /// The effective `nice` is `max(nice, 10)`: the backup **never** competes with
+    /// the daemon (which runs at `nice 0`).
     pub fn apply(&self) -> String {
         if !self.enabled {
             return "gobierno desactivado (nice/ionice sin tocar)".to_string();
@@ -668,12 +668,12 @@ impl Governor {
         apply_io_limits(nice, self.ionice_class)
     }
 
-    /// Un lote: duerme y, si la carga está alta, **descansa**.
+    /// One batch: it sleeps and, if the load is high, it **rests**.
     pub fn tick(&self, loadavg: &str) -> TickInfo {
         self.tick_with(loadavg, || read_loadavg(Path::new("/")))
     }
 
-    /// Un lote con una **fuente de carga inyectada** (para los tests).
+    /// One batch with an **injected load source** (for the tests).
     pub fn tick_with<F: Fn() -> String>(&self, loadavg: &str, source: F) -> TickInfo {
         let (l1, _l5, _l15) = loadavg_tuple(loadavg);
         let mut info = TickInfo {
@@ -687,7 +687,7 @@ impl Governor {
             return info;
         }
         if l1 > self.load_high {
-            // Descanso: se espera a que la carga baje, con tope duro.
+            // Rest: it waits for the load to drop, with a hard cap.
             let mut waited = 0u64;
             let mut cur = l1;
             while cur > self.load_resume && waited < self.max_pause_s * 1000 {
@@ -716,62 +716,62 @@ impl Governor {
 // 5. Manifiesto y cabecera
 // ========================================================================= //
 
-/// Cabecera del contenedor (fichero `container.json`).
+/// Header of the container (the `container.json` file).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ContainerHeader {
     /// Magic (`MDAPP1`).
     pub magic: String,
-    /// Versión del formato.
+    /// Version of the format.
     pub version: u32,
-    /// Cuándo se creó (epoch).
+    /// When it was created (epoch).
     pub created_at: u64,
-    /// Qué lo produjo.
+    /// What produced it.
     pub tool: String,
     /// Cifrador (`aegis256-chunk-v1`).
     pub cipher: String,
-    /// De dónde sale la clave (`passphrase` o `random`).
+    /// Where the key comes from (`passphrase` or `random`).
     pub key_source: String,
-    /// Parámetros del KDF.
+    /// KDF parameters.
     pub kdf: KdfParams,
-    /// Key-check (hex): permite verificar la clave sin descifrar.
+    /// Key-check (hex): it allows verifying the key without decrypting.
     pub key_check: String,
-    /// Tamaño del segmento en bytes.
+    /// Segment size in bytes.
     pub segment_bytes: u64,
-    /// SHA-256 del manifiesto canónico.
+    /// SHA-256 of the canonical manifest.
     pub manifest_sha256: String,
     /// Paquetes incluidos.
     pub packages: Vec<String>,
-    /// Segmentos del contenedor.
+    /// Segments of the container.
     pub segments: Vec<SegmentInfo>,
-    /// Bytes de texto plano (suma de los segmentos).
+    /// Plaintext bytes (the sum of the segments).
     pub plain_bytes: u64,
     /// Ficheros respaldados.
     pub files: usize,
-    /// Plan **validado** que se aplicó (`None` si no hubo plan).
+    /// **Validated** plan that was applied (`None` if there was no plan).
     ///
-    /// MEASURED: el LLM propone y el código valida ⇒ lo que se guarda aquí es
-    /// la **decisión**, con la propuesta cruda dentro (auditoría).
+    /// MEASURED: the LLM proposes and the code validates ⇒ what is saved here is
+    /// the **decision**, with the raw proposal inside (audit).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<Value>,
-    /// SHA-256 del plan aplicado (lo ata a la cabecera).
+    /// SHA-256 of the applied plan (it binds it to the header).
     #[serde(default)]
     pub plan_sha256: String,
 }
 
-/// Un segmento ya cerrado.
+/// A segment that is already closed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SegmentInfo {
-    /// Índice del segmento (0, 1, 2, …).
+    /// Index of the segment (0, 1, 2, …).
     pub index: u32,
-    /// Nombre del fichero dentro de `segments/`.
+    /// Name of the file inside `segments/`.
     pub name: String,
-    /// Bytes de texto plano.
+    /// Plaintext bytes.
     pub plain_len: u64,
-    /// SHA-256 del texto plano.
+    /// SHA-256 of the plaintext.
     pub plain_sha256: String,
-    /// SHA-256 del fichero cifrado.
+    /// SHA-256 of the encrypted file.
     pub cipher_sha256: String,
-    /// Bytes del fichero cifrado en disco.
+    /// Bytes of the encrypted file on disk.
     pub bytes: u64,
 }
 
@@ -780,13 +780,13 @@ pub struct SegmentInfo {
 pub struct SealedSegment {
     /// Índice.
     pub index: u32,
-    /// Ruta local del fichero cifrado.
+    /// Local path of the encrypted file.
     pub path: PathBuf,
     /// Metadatos.
     pub info: SegmentInfo,
 }
 
-/// Lee la cabecera de un contenedor.
+/// Reads the header of a container.
 pub fn read_header(dir: &Path) -> Result<ContainerHeader, String> {
     let p = dir.join(CONTAINER_FILE);
     let data =
@@ -802,7 +802,7 @@ pub fn read_header(dir: &Path) -> Result<ContainerHeader, String> {
     Ok(h)
 }
 
-/// Lee el manifiesto de un contenedor.
+/// Reads the manifest of a container.
 pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
     let p = dir.join(MANIFEST_FILE);
     let data =
@@ -814,21 +814,21 @@ pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
 // 6. Segmentos: sellado (AEAD) y lectura
 // ========================================================================= //
 
-/// Sella un trozo de texto plano en un segmento cifrado.
+/// Seals a chunk of plaintext into an encrypted segment.
 ///
-/// Formato del fichero de segmento (32 B de cabecera + marco + hash):
+/// Format of the segment file (32 B header + frame + hash):
 ///
 /// ```text
 /// 0   8  magic "MDSEG001"
-/// 8   1  versión (1)
-/// 9   1  cifrador (1 = aegis256-chunk-v1, 0 = sin cifrar)
-/// 10  2  flags (u16 LE, reservado)
-/// 12  4  índice del segmento (u32 LE)
-/// 16  8  longitud del texto plano (u64 LE)
-/// 24  4  longitud del marco (u32 LE)
-/// 28  4  reservado (u32 LE)
-/// 32  .. marco AEAD: [u32 len][nonce 32][cifrado][etiqueta 32]
-/// ..  32 SHA-256 del texto plano
+/// 8   1  version (1)
+/// 9   1  cipher (1 = aegis256-chunk-v1, 0 = unencrypted)
+/// 10  2  flags (u16 LE, reserved)
+/// 12  4  segment index (u32 LE)
+/// 16  8  plaintext length (u64 LE)
+/// 24  4  frame length (u32 LE)
+/// 28  4  reserved (u32 LE)
+/// 32  .. AEAD frame: [u32 len][nonce 32][ciphertext][tag 32]
+/// ..  32 SHA-256 of the plaintext
 /// ```
 pub fn seal_segment(
     plain: &[u8],
@@ -853,7 +853,7 @@ pub fn seal_segment(
     Ok(out)
 }
 
-/// Abre un segmento: devuelve el texto plano y su metadato.
+/// Opens a segment: returns the plaintext and its metadata.
 pub fn open_segment(bytes: &[u8], key: Option<&[u8]>) -> Result<(Vec<u8>, SegmentMeta), String> {
     if bytes.len() < SEGMENT_HEADER_LEN {
         return Err("segmento demasiado corto".to_string());
@@ -916,15 +916,15 @@ pub fn open_segment(bytes: &[u8], key: Option<&[u8]>) -> Result<(Vec<u8>, Segmen
 pub struct SegmentMeta {
     /// Índice.
     pub index: u32,
-    /// Longitud del texto plano.
+    /// Length of the plaintext.
     pub plain_len: u64,
     /// Cifrador (0 = sin cifrar, 1 = AEGIS-256).
     pub cipher_id: u8,
-    /// Bytes del fichero en disco.
+    /// Bytes of the file on disk.
     pub bytes: u64,
 }
 
-/// SHA-256 de un buffer (hex minúsculas).
+/// SHA-256 of a buffer (lowercase hex).
 pub fn sha256_bytes(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -942,11 +942,11 @@ pub fn sha256_raw(data: &[u8]) -> [u8; 32] {
 }
 
 // ========================================================================= //
-// 7. Lectura en streaming del contenedor (para verify y restore)
+// 7. Streaming read of the container (for verify and restore)
 // ========================================================================= //
 
-/// Lector que descifra los segmentos **uno a uno** y los sirve como un flujo
-/// continuo (el tar). La memoria punta es un segmento, no el backup entero.
+/// Reader that decrypts the segments **one by one** and serves them as a continuous
+/// stream (the tar). The peak memory is one segment, not the whole backup.
 pub struct SegmentReader {
     segs: Vec<PathBuf>,
     key: Option<Vec<u8>>,
@@ -956,7 +956,7 @@ pub struct SegmentReader {
 }
 
 impl SegmentReader {
-    /// Crea el lector sobre la lista de segmentos (en orden).
+    /// Creates the reader over the list of segments (in order).
     pub fn new(segs: Vec<PathBuf>, key: Option<Vec<u8>>) -> SegmentReader {
         SegmentReader {
             segs,
@@ -967,7 +967,7 @@ impl SegmentReader {
         }
     }
 
-    /// Carga el siguiente segmento.
+    /// Loads the next segment.
     fn next_segment(&mut self) -> Result<bool, String> {
         if self.pos >= self.segs.len() {
             return Ok(false);
@@ -997,21 +997,21 @@ impl Read for SegmentReader {
 }
 
 // ========================================================================= //
-// 8. Escritura del tar (con nombres largos)
+// 8. Writing the tar (with long names)
 // ========================================================================= //
 
-/// Cabecera de tar **con nombre largo** (campo `prefix` de ustar).
+/// Tar header **with long name** (the `prefix` field of ustar).
 ///
-/// MEASURED: los datos de las apps tienen rutas de más de 100 bytes ⇒ el
-/// `tar_header` del repo (que corta a 100) las trunca. Aquí se usa el campo
-/// `prefix` (155 B) del formato USTAR, que es lo que leen los lectores.
+/// MEASURED: the app data has paths of more than 100 bytes ⇒ the
+/// `tar_header` of the repo (which truncates at 100) truncates them. Here the
+/// `prefix` field (155 B) of the USTAR format is used, which is what the readers read.
 pub fn tar_header_long(name: &str, size: u64, mode: u32, mtime: u64) -> [u8; 512] {
     let mut h = [0u8; 512];
     let bytes = name.as_bytes();
     let (prefix, base) = if bytes.len() <= 100 {
         ("", name)
     } else {
-        // Se parte por un '/' para que `prefix` + '/' + `name` reconstruya la ruta.
+        // It is split on a '/' so that `prefix` + '/' + `name` rebuilds the path.
         let mut split = None;
         for (i, b) in bytes.iter().enumerate().rev() {
             if *b == b'/' && i <= 155 && bytes.len() - i - 1 <= 100 {
@@ -1036,7 +1036,7 @@ pub fn tar_header_long(name: &str, size: u64, mode: u32, mtime: u64) -> [u8; 512
     write_octal(&mut h[124..136], size, 12);
     write_octal(&mut h[136..148], mtime, 12);
     h[148..156].copy_from_slice(b"        ");
-    h[156] = b'0'; // fichero regular
+    h[156] = b'0'; // regular file
     h[257..262].copy_from_slice(b"ustar");
     h[263..265].copy_from_slice(b"00");
     let mut sum: u32 = 0;
@@ -1062,49 +1062,49 @@ pub fn tar_pad(size: u64) -> usize {
 }
 
 // ========================================================================= //
-// 9. El productor: `create`
+// 9. The producer: `create`
 // ========================================================================= //
 
 /// Opciones de `create`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateOptions {
-    /// Raíz del dispositivo.
+    /// Root of the device.
     pub root: PathBuf,
-    /// Directorio del contenedor a crear.
+    /// Directory of the container to create.
     pub out: PathBuf,
-    /// Paquetes a respaldar (vacío = todos).
+    /// Packages to back up (empty = all of them).
     pub packages: Vec<String>,
-    /// Tamaño del segmento.
+    /// Segment size.
     pub segment_bytes: u64,
-    /// Contraseña (opcional): de ella se deriva la clave principal.
+    /// Password (optional): the master key is derived from it.
     pub passphrase: Option<String>,
-    /// Dónde escribir el fichero de claves `0600`.
+    /// Where to write the `0600` key file.
     pub key_out: Option<PathBuf>,
-    /// ¿Incluye el APK?
+    /// Does it include the APK?
     pub include_apk: bool,
-    /// ¿Incluye los datos privados?
+    /// Does it include the private data?
     pub include_data: bool,
-    /// ¿Incluye `/sdcard/Android/data/<pkg>`?
+    /// Does it include `/sdcard/Android/data/<pkg>`?
     pub include_external: bool,
-    /// ¿Incluye `/sdcard/Android/media/<pkg>`?
+    /// Does it include `/sdcard/Android/media/<pkg>`?
     pub include_media: bool,
-    /// **Puerta explícita**: autoriza a tocar `Android/media` y
-    /// `Android/data`. Sin ella (el defecto) **no se tocan**, porque el
-    /// framework los está usando mientras las apps están en marcha.
+    /// **Explicit door**: it authorizes touching `Android/media` and
+    /// `Android/data`. Without it (the default) they are **not touched**, because the
+    /// framework is using them while the apps are running.
     ///
-    /// El CSC (`/data/misc/keystore`, `keychain`, `credstore`, `knoxcore`,
-    /// `fabric_crypto`) queda prohibido **siempre**: no hay puerta.
+    /// The CSC (`/data/misc/keystore`, `keychain`, `credstore`, `knoxcore`,
+    /// `fabric_crypto`) is forbidden **always**: there is no door.
     pub allow_live_framework: bool,
     /// Patrones extra a excluir (globs).
     pub exclude_patterns: Vec<String>,
-    /// Plan **validado** (propuesto por el LLM, validado por el código).
+    /// **Validated** plan (proposed by the LLM, validated by the code).
     ///
-    /// Si viene, **manda el plan**: sus paquetes, sus exclusiones y sus
-    /// banderas. El modelo nunca se aplica sin validar.
+    /// If it comes, **the plan rules**: its packages, its exclusions and its
+    /// flags. The model is never applied without being validated.
     pub plan: Option<crate::backup_plan::PlanDecision>,
-    /// ¿Simulación (no escribe nada)?
+    /// Simulation (writes nothing)?
     pub dry_run: bool,
-    /// Gobierno anti-congelación.
+    /// Anti-freeze government.
     pub gov: Governor,
 }
 
@@ -1133,67 +1133,67 @@ impl Default for CreateOptions {
 /// Informe de `create`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CreateReport {
-    /// Ruta del contenedor.
+    /// Path of the container.
     pub container: String,
     /// Paquetes incluidos.
     pub packages: Vec<String>,
     /// Ficheros respaldados.
     pub files: usize,
-    /// Bytes de texto plano.
+    /// Plaintext bytes.
     pub bytes: u64,
     /// Segmentos producidos.
     pub segments: usize,
-    /// SHA-256 del manifiesto.
+    /// SHA-256 of the manifest.
     pub manifest_sha256: String,
     /// Ficheros excluidos (regenerables o patrones).
     pub excluded_files: u64,
     /// Bytes excluidos.
     pub excluded_bytes: u64,
-    /// ¿Simulación?
+    /// Is it a simulation?
     pub dry_run: bool,
-    /// Carga del sistema antes.
+    /// System load before.
     pub loadavg_before: String,
-    /// Carga del sistema después.
+    /// System load after.
     pub loadavg_after: String,
-    /// Milisegundos de espera por carga del sistema.
+    /// Milliseconds of wait due to the system load.
     pub paused_ms: u64,
-    /// Milisegundos de `sleep` entre lotes.
+    /// Milliseconds of `sleep` between batches.
     pub slept_ms: u64,
     /// Milisegundos totales.
     pub elapsed_ms: u64,
-    /// Notas de los límites de I/O.
+    /// Notes of the I/O limits.
     pub io_limits: String,
     /// Segmentos entregados al consumidor (pipelining).
     pub handed_off: usize,
-    /// Bytes leídos del dispositivo.
+    /// Bytes read from the device.
     pub read_bytes: u64,
-    /// MiB/s **útiles** de lectura (sin contar las pausas por carga ni el
-    /// `sleep` entre lotes): es la velocidad real del disco del móvil.
+    /// Useful MiB/s of reading (not counting the load pauses nor the
+    /// `sleep` between batches): it is the real speed of the phone disk.
     pub read_mib_per_s: f64,
-    /// Ficheros **prohibidos** por política (CSC, Android/media, Android/data).
+    /// Files **forbidden** by policy (CSC, Android/media, Android/data).
     pub forbidden_files: u64,
-    /// Bytes prohibidos por política.
+    /// Bytes forbidden by policy.
     pub forbidden_bytes: u64,
-    /// Plan **validado** que se aplicó (`None` si no hubo plan).
+    /// **Validated** plan that was applied (`None` if there was no plan).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<Value>,
-    /// SHA-256 del plan aplicado.
+    /// SHA-256 of the applied plan.
     #[serde(default)]
     pub plan_sha256: String,
 }
 
-/// El consumidor de segmentos (la otra mitad del pipelining).
+/// The consumer of the segments (the other half of the pipelining).
 ///
-/// `create` **entrega** cada segmento en cuanto está cerrado; el consumidor
-/// decide qué hacer con él (subirlo a Drive, guardarlo, …).
+/// `create` **hands over** each segment as soon as it is closed; the consumer
+/// decides what to do with it (upload it to Drive, store it, …).
 pub trait SegmentSink: Send {
-    /// Recibe un segmento ya cerrado (cifrado y sellado).
+    /// Receives a segment that is already closed (encrypted and sealed).
     fn submit(&mut self, seg: &SealedSegment) -> Result<(), String>;
     /// Se llama al terminar (para subir manifiesto y cabecera).
     fn finish(&mut self, header: &ContainerHeader, manifest: &Manifest) -> Result<(), String>;
 }
 
-/// Consumidor nulo (sólo para `create` sin subida).
+/// Null consumer (only for `create` without upload).
 pub struct NullSink;
 
 impl SegmentSink for NullSink {
@@ -1208,9 +1208,9 @@ impl SegmentSink for NullSink {
 /// Una fuente de ficheros a respaldar.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SourceFile {
-    /// Ruta en el dispositivo.
+    /// Path on the device.
     pub device_path: String,
-    /// Ruta dentro del contenedor (relativa, con `/`).
+    /// Path inside the container (relative, with `/`).
     pub inside: String,
     /// Paquete al que pertenece.
     pub package: String,
@@ -1218,7 +1218,7 @@ pub struct SourceFile {
     pub source: String,
 }
 
-/// Construye la lista de ficheros a respaldar para un conjunto de paquetes.
+/// Builds the list of files to back up for a set of packages.
 #[allow(clippy::too_many_arguments)]
 pub fn collect_sources(
     root: &Path,
@@ -1240,7 +1240,7 @@ pub fn collect_sources(
     let mut out: Vec<SourceFile> = Vec::new();
     let mut excl_files = 0u64;
     let mut excl_bytes = 0u64;
-    // Prohibidos por política (CSC) y saltados por puerta (media/data).
+    // Forbidden by policy (CSC) and skipped by door (media/data).
     let mut forbid_files = 0u64;
     let mut forbid_bytes = 0u64;
     for app in &apps {
@@ -1248,9 +1248,9 @@ pub fn collect_sources(
         if include_data {
             roots.push((app.data_dir.clone(), "data".to_string()));
         }
-        // `Android/data` y `Android/media` **no** se tocan sin la puerta
-        // explícita: con el framework en uso es una carrera contra la app
-        // que los está usando.
+        // `Android/data` and `Android/media` are **not** touched without the explicit
+        // door: with the framework in use it is a race against the app
+        // that is using them.
         if include_external && allow_live_framework {
             roots.push((app.external_dir.clone(), "external".to_string()));
         }
@@ -1279,7 +1279,7 @@ pub fn collect_sources(
                         if is_regenerable(&rel) {
                             continue;
                         }
-                        // CSC: prohibido siempre. media/data: sólo con puerta.
+                        // CSC: forbidden always. media/data: only with the door.
                         if is_forbidden_path(&rel)
                             || (is_live_only_path(&rel) && !allow_live_framework)
                         {
@@ -1291,8 +1291,8 @@ pub fn collect_sources(
                         if is_forbidden_path(&rel)
                             || (is_live_only_path(&rel) && !allow_live_framework)
                         {
-                            // Prohibido: se cuenta aparte (ni regenerable ni
-                            // excluido por patrón: es una decisión de política).
+                            // Forbidden: it is counted apart (neither regenerable nor
+                            // excluded by pattern: it is a policy decision).
                             forbid_files += 1;
                             if let Ok(md) = e.metadata() {
                                 forbid_bytes += md.len();
@@ -1307,21 +1307,21 @@ pub fn collect_sources(
                             continue;
                         }
                         out.push(SourceFile {
-                            // Ruta **relativa al root** (no absoluta): es lo
-                            // que `join_root` espera (ver la nota de
-                            // `join_root`: con una ruta absoluta y un root
-                            // distinto de `/` el motor no encontraba nada).
+                            // Path **relative to the root** (not absolute): it is what
+                            // `join_root` expects (see the note about
+                            // `join_root`: with an absolute path and a root
+                            // other than `/` the engine found nothing).
                             device_path: relative_to_root(root, &p),
-                            // La ruta DENTRO del contenedor es **relativa**
-                            // (como la del APK): sin la `/` inicial.
+                            // The path INSIDE the container is **relative**
+                            // (like the one of the APK): without the leading `/`.
                             //
-                            // BUG REAL (medido el 2026-11-22 en el móvil): antes
-                            // los datos se guardaban con la ruta ABSOLUTA del
-                            // dispositivo (`/data/user/0/<pkg>/...`) y los APK
-                            // con la relativa (`data/app/...`) ⇒ el `restore`
-                            // (que valida con `safe_relative_path`) rechazaba
-                            // los datos con "ruta absoluta no permitida" y el
-                            // backup no se podía restaurar.
+                            // REAL BUG (measured on 2026-11-22 on the phone): before,
+                            // the data was saved with the ABSOLUTE path of the
+                            // device (`/data/user/0/<pkg>/...`) and the APKs
+                            // with the relative one (`data/app/...`) ⇒ the `restore`
+                            // (which validates with `safe_relative_path`) rejected
+                            // the data with "absolute path not allowed" and the
+                            // backup could not be restored.
                             inside: rel.trim_start_matches('/').to_string(),
                             package: app.package.clone(),
                             source: source.clone(),
@@ -1344,8 +1344,8 @@ pub fn collect_sources(
                 if !full.is_file() {
                     continue;
                 }
-                // La ruta dentro del contenedor es estilo dispositivo:
-                // `data/app/...` ⇒ el restore sabe dónde va.
+                // The path inside the container is device style:
+                // `data/app/...` ⇒ the restore knows where it goes.
                 let inside = apk.trim_start_matches('/').to_string();
                 if is_forbidden_path(&inside)
                     || (is_live_only_path(&inside) && !allow_live_framework)
@@ -1358,9 +1358,9 @@ pub fn collect_sources(
                     continue;
                 }
                 out.push(SourceFile {
-                    // Relativa al root (igual que los datos): si fuese
-                    // absoluta, `join_root` la compondría mal con un root
-                    // distinto de `/` ⇒ el APK no se respaldaba.
+                    // Relative to the root (same as the data): if it were
+                    // absolute, `join_root` would compose it badly with a root
+                    // other than `/` ⇒ the APK would not be backed up.
                     device_path: relative_to_root(root, &full),
                     inside,
                     package: app.package.clone(),
@@ -1374,12 +1374,12 @@ pub fn collect_sources(
     Ok((out, excl_files, excl_bytes, forbid_files, forbid_bytes))
 }
 
-/// Estado del diario de reanudación.
+/// State of the resume journal.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Journal {
-    /// Segmentos ya sellados: (índice, longitudes, entradas del manifiesto).
+    /// Segments already sealed: (index, lengths, manifest entries).
     segments: Vec<JournalSegment>,
-    /// Progreso del segmento en curso.
+    /// Progress of the segment in progress.
     partial: Option<JournalPartial>,
 }
 
@@ -1395,7 +1395,7 @@ struct JournalSegment {
     entries: Vec<ManifestEntry>,
 }
 
-/// Progreso dentro del segmento en curso.
+/// Progress inside the segment in progress.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct JournalPartial {
     index: u32,
@@ -1403,7 +1403,7 @@ struct JournalPartial {
     entries: Vec<ManifestEntry>,
 }
 
-/// Lee el diario (descarta las líneas a medias).
+/// Reads the journal (drops the half-written lines).
 fn read_journal(dir: &Path) -> Journal {
     let mut j = Journal::default();
     let p = dir.join(JOURNAL_FILE);
@@ -1416,7 +1416,7 @@ fn read_journal(dir: &Path) -> Journal {
             continue;
         }
         let Ok(v) = serde_json::from_str::<Value>(line) else {
-            continue; // línea a medias: se descarta
+            continue; // half-written line: it is dropped
         };
         match v.get("kind").and_then(|k| k.as_str()) {
             Some("seg") => {
@@ -1436,7 +1436,7 @@ fn read_journal(dir: &Path) -> Journal {
     j
 }
 
-/// Añade una línea al diario (y la baja a disco: es un diario, no un log).
+/// Appends a line to the journal (and flushes it to disk: it is a journal, not a log).
 fn append_journal(dir: &Path, value: &Value) -> Result<(), String> {
     use std::io::Write as _;
     let p = dir.join(JOURNAL_FILE);
@@ -1453,7 +1453,7 @@ fn append_journal(dir: &Path, value: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// Crea el contenedor. **Reanudable**: si el diario existe, continúa.
+/// Creates the container. **Resumable**: if the journal exists, it continues.
 pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<CreateReport, String> {
     let t0 = Instant::now();
     let load_before = read_loadavg(&opts.root);
@@ -1468,13 +1468,13 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
 
     // 1) Claves.
     let (master, kdf, key_check, key_source) = build_master_key(opts)?;
-    // La clave se escribe ANTES de sellar ningún segmento: si la creación
-    // falla a medias (un corte de red), el fichero de claves tiene que estar
-    // ya en disco para que la REANUDACIÓN reutilice la MISMA clave y los
-    // segmentos anteriores se puedan abrir.
-    // MEASURED (2026-11-23): la clave se escribía al final => tras un corte no
-    // había fichero => la reanudación generaba otra clave => el contenedor
-    // reanudado quedaba corrupto.
+    // The key is written BEFORE sealing any segment: if the creation
+    // fails halfway (a network cut), the key file has to be
+    // already on disk so that the RESUMPTION reuses the SAME key and the
+    // previous segments can be opened.
+    // MEASURED (2026-11-23): the key was written at the end => after a cut there
+    // was no file => the resumption generated another key => the resumed
+    // container came out corrupted.
     if let Some(p) = opts.key_out.as_ref() {
         write_key_file(p, &master, &kdf, &key_check, &key_source)?;
     }
@@ -1484,11 +1484,11 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
         LABEL_SEGMENT_AAD,
     )?);
 
-    // 2) Fuentes.
+    // 2) Sources.
     //
-    // Si hay un plan **validado**, el plan manda: sus paquetes, sus
-    // exclusiones y sus banderas (que ya pasaron el filtro del código).
-    // El LLM no decide: sólo propone.
+    // If there is a **validated** plan, the plan rules: its packages, its
+    // exclusions and its flags (which already passed the code filter).
+    // The LLM does not decide: it only proposes.
     let (eff_packages, eff_excludes, eff_media, eff_external) = match &opts.plan {
         Some(p) => {
             let pkgs = if opts.packages.is_empty() {
@@ -1527,14 +1527,14 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
         &eff_excludes,
     )?;
 
-    // 3) Reanudación.
+    // 3) Resumption.
     let journal = read_journal(&opts.out);
     let mut entries: Vec<ManifestEntry> = Vec::new();
     let mut seg_infos: Vec<SegmentInfo> = Vec::new();
     let mut skipped: BTreeMap<String, ()> = BTreeMap::new();
     for s in &journal.segments {
-        // Si el segmento ya no está en disco (p.ej. se borró tras subirlo),
-        // **no** se da por bueno: sus ficheros se vuelven a recoger.
+        // If the segment is no longer on disk (e.g. it was deleted after being
+        // uploaded), it is **not** taken for good: its files are collected again.
         let sp = opts.out.join(SEGMENTS_DIR).join(&s.name);
         if !sp.exists() {
             continue;
@@ -1552,8 +1552,8 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
             bytes: s.bytes,
         });
     }
-    // Siguiente índice a escribir: el siguiente al último segmento sellado, o
-    // el del segmento a medias (si lo hay).
+    // Next index to write: the one after the last sealed segment, or
+    // the one of the half-written segment (if there is one).
     let mut resumed_from = seg_infos.len();
     let mut resumed_partial: Option<(u32, u64, Vec<ManifestEntry>)> = None;
     if let Some(p) = &journal.partial {
@@ -1571,7 +1571,7 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
         }
     }
 
-    // 4) Escribir el tar por segmentos.
+    // 4) Writing the tar in segments.
     let mut writer = SegmentWriter::new(
         &opts.out,
         seg_bytes,
@@ -1594,17 +1594,17 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
         if skipped.contains_key(&src.inside) {
             continue;
         }
-        // `device_path` es la ruta RELATIVA al root (MEASURED 2026-11-30: lo
-        // construye `collect_sources` con `relative_to_root`), asi que hay que
-        // recomponerla con `join_root`.
+        // `device_path` is the path RELATIVE to the root (MEASURED 2026-11-30: it is
+        // built by `collect_sources` with `relative_to_root`), so it has to be
+        // recomposed with `join_root`.
         //
-        // MEASURED (2026-11-23, el bug que esto arregla): la version anterior
-        // prefijaba la raiz a una ruta que ya era absoluta => ruta DOBLE
-        // ('<root>/<root>/data/...') => el fichero no existia => el
-        // contenedor se creaba VACIO ('ficheros respaldados: 0' en todos los
-        // tests de backup y en los contenedores reales de Drive, 0 B).
-        // MEASURED (2026-11-30, el bug LATENTE que esto arregla): con un root
-        // distinto de '/', `join_root` componia mal => 0 ficheros respaldados.
+        // MEASURED (2026-11-23, the bug that this fixes): the previous version
+        // prefixed the root to a path that was already absolute => DOUBLE path
+        // ('<root>/<root>/data/...') => the file did not exist => the
+        // container was created EMPTY ('files backed up: 0' in all the
+        // backup tests and in the real Drive containers, 0 B).
+        // MEASURED (2026-11-30, the LATENT bug that this fixes): with a root
+        // other than '/', `join_root` composed it badly => 0 files backed up.
         let full = join_root(&opts.root, Path::new(&src.device_path));
         let md = match fs::symlink_metadata(&full) {
             Ok(m) => m,
@@ -1633,8 +1633,8 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
         ) {
             Ok(sha) => sha,
             Err(e) => {
-                // Un fichero que desaparece o cambia mientras se copia se salta
-                // (y se anota): no tumba todo el backup.
+                // A file that disappears or changes while it is copied is skipped
+                // (and noted): it does not bring the whole backup down.
                 eprintln!("[md-backup] se salta {}: {e}", src.inside);
                 continue;
             }
@@ -1655,7 +1655,7 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
             slept_ms += tick.sleep_ms;
         }
     }
-    // Fin del tar: dos bloques nulos.
+    // End of the tar: two null blocks.
     writer.finish()?;
 
     // 5) Manifiesto y cabecera.
@@ -1668,8 +1668,8 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
     };
     manifest.sort();
     let manifest_sha = manifest.hash();
-    // El plan validado (si lo hay) queda **registrado**: la propuesta cruda
-    // del LLM y la decisión del código, con sus rechazos.
+    // The validated plan (if there is one) is **recorded**: the raw proposal
+    // of the LLM and the decision of the code, with its rejections.
     let plan_value = opts.plan.as_ref().map(|p| {
         json!({
             "summary": p.summary(),
@@ -1708,8 +1708,8 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
             serde_json::to_vec_pretty(&header).unwrap_or_default(),
         )
         .map_err(|e| format!("no se puede escribir la cabecera: {e}"))?;
-        // El plan aplicado queda **en el contenedor**: qué propuso la IA, qué
-        // se aceptó y qué se rechazó.
+        // The applied plan ends up **in the container**: what the AI proposed, what
+        // was accepted and what was rejected.
         if let (Some(pv), Some(p)) = (plan_value.as_ref(), opts.plan.as_ref()) {
             fs::write(
                 opts.out.join(crate::backup_plan::PLAN_FILE),
@@ -1753,7 +1753,7 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
     })
 }
 
-/// Bytes aleatorios del CSPRNG (reutiliza el del módulo de inventario).
+/// Random bytes from the CSPRNG (it reuses the one of the inventory module).
 fn backup_inventory_random(n: usize) -> Result<Vec<u8>, String> {
     crate::backup_io::random_bytes(n)
 }
@@ -1766,18 +1766,18 @@ pub fn now_epoch() -> u64 {
         .unwrap_or(0)
 }
 
-/// Construye la clave maestra (y su key-check) según las opciones.
+/// Builds the master key (and its key-check) according to the options.
 ///
-/// * Con contraseña: se deriva con **Argon2id** (los parámetros del repo).
-/// * Sin contraseña: clave **aleatoria** del CSPRNG (la que sea, se guarda en
-///   el fichero de claves `0600`; nunca en el repo ni en el contenedor).
+/// * With a password: it is derived with **Argon2id** (the parameters of the repo).
+/// * Without a password: **random** key from the CSPRNG (whatever it is, it is saved in
+///   the `0600` key file; never in the repo nor in the container).
 fn build_master_key(opts: &CreateOptions) -> Result<(Vec<u8>, KdfParams, String, String), String> {
-    // REANUDACIÓN: si ya hay fichero de claves, se REUTILIZA (misma sal,
-    // misma clave maestra).  Si se generase una nueva, los segmentos ya
-    // sellados con la anterior NO se podrían abrir => el contenedor
-    // reanudado quedaría corrupto ("la etiqueta no cuadra").
-    // MEASURED (2026-11-23): el motor generaba sal y clave nuevas en cada
-    // pasada, y el verify tras reanudar fallaba.
+    // RESUMPTION: if the key file already exists, it is REUSED (same salt,
+    // same master key).  If a new one were generated, the segments already
+    // sealed with the previous one could NOT be opened => the resumed
+    // container would come out corrupted ("the tag does not match").
+    // MEASURED (2026-11-23): the engine generated a new salt and key on every
+    // pass, and the verify after resuming failed.
     if let Some(path) = &opts.key_out {
         if path.exists() {
             if let Ok(data) = fs::read_to_string(path) {
@@ -1821,11 +1821,11 @@ fn build_master_key(opts: &CreateOptions) -> Result<(Vec<u8>, KdfParams, String,
     }
 }
 
-/// Escribe el fichero de claves con permisos `0600`.
+/// Writes the key file with `0600` permissions.
 ///
-/// Contiene la **clave maestra** en hexadecimal: es tan sensible como la
-/// contraseña, por eso vive fuera del repo y fuera del contenedor (el
-/// contenedor se sube a Drive; el fichero de claves no).
+/// It contains the **master key** in hexadecimal: it is as sensitive as the
+/// password, hence it lives outside the repo and outside the container (the
+/// container is uploaded to Drive; the key file is not).
 fn write_key_file(
     path: &Path,
     master: &[u8],
@@ -1856,7 +1856,7 @@ fn write_key_file(
     Ok(())
 }
 
-/// Lee el fichero de claves (`0600`) y devuelve la clave maestra.
+/// Reads the key file (`0600`) and returns the master key.
 pub fn read_key_file(path: &Path) -> Result<Vec<u8>, String> {
     use std::os::unix::fs::PermissionsExt;
     let md = fs::metadata(path).map_err(|e| format!("no se puede ver {}: {e}", path.display()))?;
@@ -1878,7 +1878,7 @@ pub fn read_key_file(path: &Path) -> Result<Vec<u8>, String> {
     backup_crypto::unhex(hexkey)
 }
 
-/// El escritor de segmentos: rota el tar, sella y entrega.
+/// The segment writer: it rotates the tar, seals and hands over.
 struct SegmentWriter<'a> {
     out: PathBuf,
     seg_bytes: u64,
@@ -1920,8 +1920,8 @@ impl<'a> SegmentWriter<'a> {
             batch: 0,
             pending_entries: Vec::new(),
         };
-        // Reanudación: se retoma el segmento a medias (truncando el .plain a
-        // lo que el diario dice que ya está escrito).
+        // Resumption: it picks up the half-written segment (truncating the .plain to
+        // what the journal says is already written).
         if let Some((index, keep, entries)) = resumed_partial {
             let name = format!("seg-{:05}.plain", index);
             let p = w.out.join(SEGMENTS_DIR).join(&name);
@@ -1934,8 +1934,8 @@ impl<'a> SegmentWriter<'a> {
                     .map_err(|e| format!("no se puede truncar {}: {e}", p.display()))?;
                 w.plain = Some(f);
                 w.plain_len = keep;
-                // Los ficheros ya copiados en este segmento cuentan como
-                // copiados: si no, en la segunda reanudación se duplicarían.
+                // The files already copied in this segment count as
+                // copied: otherwise they would be duplicated on the second resumption.
                 w.pending_entries = entries;
             }
         }
@@ -1948,7 +1948,7 @@ impl<'a> SegmentWriter<'a> {
             .join(format!("seg-{:05}.plain", self.index))
     }
 
-    /// Añade un fichero al tar en curso; devuelve su SHA-256.
+    /// Adds a file to the tar in progress; returns its SHA-256.
     fn add_file(
         &mut self,
         inside: &str,
@@ -2020,18 +2020,18 @@ impl<'a> SegmentWriter<'a> {
             mtime,
             mode,
         });
-        // ¿Toca rotar?
+        // Is it time to rotate?
         if self.plain_len >= self.seg_bytes {
             self.rotate()?;
         }
         Ok(sha)
     }
 
-    /// Sella el segmento en curso y lo entrega al consumidor.
+    /// Seals the segment in progress and hands it to the consumer.
     fn rotate(&mut self) -> Result<(), String> {
         if self.dry_run {
-            // Simulación: no se escribe nada, pero se cuenta como si el
-            // segmento existiera (para poder medir el plan).
+            // Simulation: nothing is written, but it is counted as if the
+            // segment existed (so that the plan can be measured).
             self.plain_len = 0;
             self.pending_entries.clear();
             self.index += 1;
@@ -2058,7 +2058,7 @@ impl<'a> SegmentWriter<'a> {
             cipher_sha256: cipher_sha.clone(),
             bytes: sealed.len() as u64,
         };
-        // Diario: el segmento queda confirmado.
+        // Journal: the segment is confirmed.
         let jseg = JournalSegment {
             index: self.index,
             name: name.clone(),
@@ -2082,10 +2082,10 @@ impl<'a> SegmentWriter<'a> {
             }),
         )?;
         self.pending_entries.clear();
-        // El .plain ya no hace falta: el espacio es el recurso escaso.
+        // The .plain is no longer needed: space is the scarce resource.
         let _ = fs::remove_file(&plain_path);
         self.seg_infos.push(info.clone());
-        // **Entrega**: el consumidor puede subirlo mientras seguimos recogiendo.
+        // **Handover**: the consumer can upload it while we keep collecting.
         let seg = SealedSegment {
             index: self.index,
             path: final_path,
@@ -2097,17 +2097,17 @@ impl<'a> SegmentWriter<'a> {
         Ok(())
     }
 
-    /// Cierra el tar (dos bloques nulos) y sella el último segmento.
+    /// Closes the tar (two null blocks) and seals the last segment.
     fn finish(&mut self) -> Result<(), String> {
         if self.plain.is_none() {
-            // Sin fichero en curso: se crea el segmento vacío para que el
-            // contenedor sea siempre válido.
+            // With no file in progress: the empty segment is created so that the
+            // container is always valid.
             //
-            // BUG REAL (medido el 2026-11-22 en el móvil): el `File` se
-            // creaba y se **soltaba** sin guardarlo en `self.plain` ⇒ el
-            // `unwrap()` de abajo **panicaba** cuando el último fichero
-            // había rotado justo el segmento (caso normal: el panic tumbaba
-            // el backup entero y se perdían los segmentos ya subida).
+            // REAL BUG (measured on 2026-11-22 on the phone): the `File` was
+            // created and **dropped** without being saved in `self.plain` ⇒ the
+            // `unwrap()` below **panicked** when the last file had
+            // just rotated the segment (the normal case: the panic brought down
+            // the whole backup and the already uploaded segments were lost).
             let p = self.plain_path();
             let f =
                 File::create(&p).map_err(|e| format!("no se puede crear {}: {e}", p.display()))?;
@@ -2130,33 +2130,33 @@ impl<'a> SegmentWriter<'a> {
 }
 
 // ========================================================================= //
-// 10. Verificación
+// 10. Verification
 // ========================================================================= //
 
 /// Informe de `verify`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VerifyReport {
-    /// ¿Todo cuadra?
+    /// Does everything match?
     pub ok: bool,
     /// Segmentos verificados.
     pub segments: usize,
-    /// Entradas del manifiesto comprobadas.
+    /// Manifest entries that were checked.
     pub entries: usize,
     /// Bytes verificados.
     pub bytes: u64,
-    /// ¿El manifiesto del contenedor cuadra con su hash?
+    /// Does the container manifest match its hash?
     pub manifest_ok: bool,
     /// Entradas cuyo SHA-256 **no** cuadra.
     pub mismatches: Vec<String>,
-    /// Entradas que están en el manifiesto pero no en el contenedor.
+    /// Entries that are in the manifest but not in the container.
     pub missing: Vec<String>,
-    /// Entradas que están en el contenedor pero no en el manifiesto.
+    /// Entries that are in the container but not in the manifest.
     pub extra: Vec<String>,
     /// Milisegundos totales.
     pub elapsed_ms: u64,
 }
 
-/// Verifica el manifiesto **y** el AEAD de cada segmento.
+/// Verifies the manifest **and** the AEAD of each segment.
 pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
     let t0 = Instant::now();
     let header = read_header(dir)?;
@@ -2180,7 +2180,7 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
         .map(|e| (e.path.as_str(), e))
         .collect();
 
-    // 2) Recorrido del tar descifrado (streaming).
+    // 2) Walk of the decrypted tar (streaming).
     let mut segs: Vec<PathBuf> = Vec::new();
     for s in &header.segments {
         let p = dir.join(SEGMENTS_DIR).join(&s.name);
@@ -2201,11 +2201,11 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
             Ok(Some(e)) => e,
             Ok(None) => break,
             Err(e) => {
-                // Un contenedor CORRUPTO no es un fallo del programa: se
-                // informa con `ok = false` y el motivo en `mismatches`.
-                // MEASURED (2026-11-23): antes devolvia Err y el llamante
-                // (MCP, CLI) no podia distinguir "contenedor roto" de
-                // "no se pudo leer".
+                // A CORRUPT container is not a program failure: it is
+                // reported with `ok = false` and the reason in `mismatches`.
+                // MEASURED (2026-11-23): before it returned Err and the caller
+                // (MCP, CLI) could not tell "broken container" from
+                // "could not be read".
                 report.mismatches.push(format!("tar ilegible: {e}"));
                 break;
             }
@@ -2266,32 +2266,32 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
     Ok(report)
 }
 
-/// Escritor en **tee**: escribe en el fichero Y calcula el SHA-256.
+/// Writer in **tee** mode: it writes to the file AND computes the SHA-256.
 ///
-/// MEASURED (2026-11-23): el escritor anterior sólo hasheaba y NUNCA escribía
-/// en el fichero => el restore creaba ficheros VACIOS y, aun asi, daba la
-/// verificacion por buena (el hash era del flujo copiado, no el del fichero
-/// en disco) => perdida silenciosa de datos al restaurar.
+/// MEASURED (2026-11-23): the previous writer only hashed and NEVER wrote
+/// to the file => the restore created EMPTY files and, even so, it reported
+/// the verification as good (the hash was of the copied stream, not of the file
+/// on disk) => silent data loss on restore.
 ///
-/// MEASURED (2026-11-30, unificacion del root): ese `TeeWriter` era un SEGUNDO
-/// escritor para lo mismo.  Ahora hay **UNO** solo: con `inner: Some(f)`
-/// escribe y hashea en la misma pasada, y con `inner: None` solo hashea
-/// (que es lo que usa la verificacion).
+/// MEASURED (2026-11-30, unification of the root): that `TeeWriter` was a SECOND
+/// writer for the same thing.  Now there is only **ONE**: with `inner: Some(f)`
+/// it writes and hashes in the same pass, and with `inner: None` it only hashes
+/// (which is what the verification uses).
 struct HashingWriter<'a> {
     /// Destino de los bytes; `None` = sólo hashear (verificación).
     inner: Option<&'a mut File>,
-    /// Se hashean **los mismos bytes** que se escriben (una sola pasada).
+    /// The **same bytes** that are written are hashed (a single pass).
     hasher: &'a mut Sha256,
     written: u64,
 }
 
 impl Write for HashingWriter<'_> {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        // BUG REAL (medido el 2026-11-22 en el móvil): antes los bytes sólo se
-        // hasheaban y **nunca** se escribían en el fichero ⇒ el `restore`
-        // creaba 968 ficheros **VACÍOS** (580 kB en total) mientras
-        // informaba "968 escritos, 0 desajustes" (el SHA-256 sí cuadraba,
-        // porque se calculaba sobre el flujo, no sobre el fichero).
+        // REAL BUG (measured on 2026-11-22 on the phone): before, the bytes were only
+        // hashed and **never** written to the file ⇒ the `restore`
+        // created 968 **EMPTY** files (580 kB in total) while
+        // reporting "968 written, 0 mismatches" (the SHA-256 did match,
+        // because it was computed over the stream, not over the file).
         let n = match self.inner.as_mut() {
             Some(f) => f.write(buf)?,
             None => buf.len(),
@@ -2309,7 +2309,7 @@ impl Write for HashingWriter<'_> {
 }
 
 // ========================================================================= //
-// 11. Restauración
+// 11. Restoration
 // ========================================================================= //
 
 /// Opciones de `restore`.
@@ -2317,22 +2317,22 @@ impl Write for HashingWriter<'_> {
 pub struct RestoreOptions {
     /// Contenedor.
     pub dir: PathBuf,
-    /// Dónde se restaura.
+    /// Where it is restored.
     pub dest: PathBuf,
-    /// Paquetes a restaurar (vacío = todos).
+    /// Packages to restore (empty = all of them).
     pub packages: Vec<String>,
-    /// ¿Confirmación explícita? Sin ella es **simulación**.
+    /// Explicit confirmation? Without it it is a **simulation**.
     pub confirm: bool,
-    /// ¿Sobrescribe lo que ya existe?
+    /// Does it overwrite what already exists?
     pub overwrite: bool,
-    /// Clave (si el contenedor está cifrado).
+    /// Key (if the container is encrypted).
     pub key: Option<Vec<u8>>,
 }
 
 /// Informe de `restore`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RestoreReport {
-    /// ¿Fue sólo una simulación?
+    /// Was it only a simulation?
     pub dry_run: bool,
     /// Ficheros vistos.
     pub files: usize,
@@ -2340,7 +2340,7 @@ pub struct RestoreReport {
     pub bytes: u64,
     /// Ficheros escritos.
     pub written: usize,
-    /// Ficheros saltados (ya existían).
+    /// Files skipped (they already existed).
     pub skipped: usize,
     /// Entradas cuyo SHA-256 no cuadra (**no** se escriben).
     pub mismatches: Vec<String>,
@@ -2348,9 +2348,9 @@ pub struct RestoreReport {
     pub elapsed_ms: u64,
 }
 
-/// Restaura un contenedor.
+/// Restores a container.
 ///
-/// **Sin `confirm` no se escribe nada**: el defecto es la simulación.
+/// **Without `confirm` nothing is written**: the default is the simulation.
 pub fn restore(opts: &RestoreOptions) -> Result<RestoreReport, String> {
     let t0 = Instant::now();
     let dry_run = !opts.confirm;
@@ -2383,11 +2383,11 @@ pub fn restore(opts: &RestoreOptions) -> Result<RestoreReport, String> {
             Ok(None) => break,
             Err(e) => return Err(format!("tar ilegible: {e}")),
         };
-        // ¿Toca este paquete?
+        // Does it touch this package?
         let m = match by_path.get(entry.name.as_str()) {
             Some(m) => m,
             None => {
-                // No está en el manifiesto: se descarta su contenido.
+                // It is not in the manifest: its content is dropped.
                 let mut sink = std::io::sink();
                 tar.copy_data(&mut sink).ok();
                 continue;
@@ -2400,7 +2400,7 @@ pub fn restore(opts: &RestoreOptions) -> Result<RestoreReport, String> {
         }
         report.files += 1;
         report.bytes += entry.size;
-        // Destino seguro: la ruta del manifiesto **nunca** puede salirse.
+        // Safe destination: the manifest path can **never** escape.
         let rel = safe_relative_path(&entry.name)?;
         let dest = opts.dest.join(&rel);
         if dest.exists() && !opts.overwrite {
@@ -2414,8 +2414,8 @@ pub fn restore(opts: &RestoreOptions) -> Result<RestoreReport, String> {
             tar.copy_data(&mut sink).ok();
             continue;
         }
-        // Se escribe en un temporal y se **verifica el SHA-256 antes** de
-        // ponerlo en su sitio: un fichero corrupto no llega al destino.
+        // It is written to a temporary file and the **SHA-256 is verified before**
+        // putting it in place: a corrupt file never reaches the destination.
         if let Some(parent) = dest.parent() {
             fs::create_dir_all(parent)
                 .map_err(|e| format!("no se puede crear {}: {e}", parent.display()))?;
@@ -2462,7 +2462,7 @@ pub fn restore(opts: &RestoreOptions) -> Result<RestoreReport, String> {
 /// Resumen de un contenedor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ContainerSummary {
-    /// Ruta del contenedor.
+    /// Path of the container.
     pub path: String,
     /// Paquetes.
     pub packages: Vec<String>,
@@ -2474,13 +2474,13 @@ pub struct ContainerSummary {
     pub segments: usize,
     /// Creado (epoch).
     pub created_at: u64,
-    /// SHA-256 del manifiesto.
+    /// SHA-256 of the manifest.
     pub manifest_sha256: String,
-    /// ¿Están todos los segmentos en disco?
+    /// Are all the segments on disk?
     pub complete: bool,
 }
 
-/// Lista los contenedores de un directorio.
+/// Lists the containers of a directory.
 pub fn list(dir: &Path) -> Result<Vec<ContainerSummary>, String> {
     let mut out = Vec::new();
     if dir.join(CONTAINER_FILE).exists() {
@@ -2524,36 +2524,36 @@ pub fn summary_of(dir: &Path) -> Result<ContainerSummary, String> {
 /// Hash de un trozo subido (SHA-256 **por trozo**).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChunkHash {
-    /// Índice del trozo (0-based).
+    /// Index of the chunk (0-based).
     pub index: u32,
-    /// Desplazamiento dentro del fichero.
+    /// Offset inside the file.
     pub offset: u64,
-    /// Longitud del trozo en bytes.
+    /// Length of the chunk in bytes.
     pub len: u64,
-    /// SHA-256 del trozo (hex).
+    /// SHA-256 of the chunk (hex).
     pub sha256: String,
 }
 
-/// Ficha de los trozos de un fichero subido (`<nombre>.chunks.json`).
+/// Record of the chunks of an uploaded file (`<name>.chunks.json`).
 ///
-/// Es lo que permite **verificar en el otro extremo**: al bajar el fichero de
-/// Drive se trocea igual y se compara el SHA-256 de cada trozo. Si un solo
-/// trozo difiere, se sabe **exactamente** dónde está el corrupto.
+/// It is what allows **verifying on the other end**: when the file is
+/// downloaded from Drive it is split the same way and the SHA-256 of each chunk
+/// is compared. If a single chunk differs, it is known **exactly** where the corruption is.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChunkManifest {
-    /// Nombre del fichero en Drive.
+    /// Name of the file in Drive.
     pub name: String,
-    /// Tamaño total del fichero.
+    /// Total size of the file.
     pub bytes: u64,
-    /// SHA-256 del fichero completo.
+    /// SHA-256 of the whole file.
     pub sha256: String,
-    /// Tamaño del trozo con el que se subió.
+    /// Size of the chunk it was uploaded with.
     pub chunk_bytes: u64,
-    /// SHA-256 de cada trozo.
+    /// SHA-256 of each chunk.
     pub chunks: Vec<ChunkHash>,
 }
 
-/// Estadísticas de la subida (instantánea, serializable).
+/// Upload statistics (instant, serializable).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UploadStats {
     /// Bytes subidos.
@@ -2568,11 +2568,11 @@ pub struct UploadStats {
     pub started_ms: u64,
     /// Último byte enviado (epoch ms).
     pub ended_ms: u64,
-    /// Cifrado total (bytes) para las ETA.
+    /// Total encrypted (bytes) for the ETAs.
     pub total_bytes: u64,
 }
 
-/// Contadores atómicos compartidos por los hilos de subida.
+/// Atomic counters shared by the upload threads.
 #[derive(Debug, Default)]
 struct Counters {
     bytes: AtomicU64,
@@ -2614,7 +2614,7 @@ pub fn mib_per_s(bytes: u64, ms: u64) -> f64 {
     (bytes as f64 / (1024.0 * 1024.0)) / (ms as f64 / 1000.0)
 }
 
-/// ETA (s) para los bytes que faltan.
+/// ETA (s) for the missing bytes.
 pub fn eta_s(bytes_done: u64, bytes_total: u64, ms: u64) -> f64 {
     if bytes_done == 0 || bytes_total <= bytes_done {
         return 0.0;
@@ -2626,7 +2626,7 @@ pub fn eta_s(bytes_done: u64, bytes_total: u64, ms: u64) -> f64 {
     ((bytes_total - bytes_done) as f64 / (1024.0 * 1024.0)) / rate
 }
 
-/// Contexto de la subida (lo comparten los hilos).
+/// Upload context (shared by the threads).
 struct UploadCtx {
     folder_id: String,
     name: String,
@@ -2635,16 +2635,16 @@ struct UploadCtx {
     max_retries: usize,
     delete_after_upload: bool,
     stats: Arc<Counters>,
-    /// Directorio del contenedor (para la ficha de trozos).
+    /// Directory of the container (for the chunk record).
     container_dir: Option<PathBuf>,
 }
 
-/// Sube **un** fichero a Drive con subida resumible y reintentos.
+/// Uploads **one** file to Drive with a resumable upload and retries.
 ///
-/// Reutiliza el camino **nativo** del daemon (`ureq` + `google_auth` +
-/// `drive_client`): ni `curl`, ni `rclone`, ni shell.
+/// It reuses the **native** path of the daemon (`ureq` + `google_auth` +
+/// `drive_client`): neither `curl`, nor `rclone`, nor the shell.
 ///
-/// Variante simple: sin el hash por trozo (la usa `bench-upload`).
+/// Simple variant: without the per-chunk hash (it is used by `bench-upload`).
 pub fn upload_file_chunked(
     path: &Path,
     name: &str,
@@ -2657,11 +2657,11 @@ pub fn upload_file_chunked(
         .map(|(up, _)| up)
 }
 
-/// Sube un fichero a Drive **devolviendo el SHA-256 de cada trozo**.
+/// Uploads a file to Drive **returning the SHA-256 of each chunk**.
 ///
-/// El hash se calcula **sobre los mismos bytes que se envían** (no en una
-/// segunda pasada): el trozo se hashea justo antes de salir ⇒ lo que se
-/// verifica en Drive es exactamente lo que se leyó del móvil.
+/// The hash is computed **over the same bytes that are sent** (not in a
+/// second pass): the chunk is hashed right before it goes out ⇒ what is
+/// verified in Drive is exactly what was read from the phone.
 pub fn upload_file_chunked_hashed(
     path: &Path,
     name: &str,
@@ -2675,7 +2675,7 @@ pub fn upload_file_chunked_hashed(
     let sha = crate::drive_native::sha256_file(path)?;
     let target = crate::drive_client::DriveTarget::folder(folder_id);
 
-    // 1) Sesión de subida resumible.
+    // 1) Resumable upload session.
     let url = format!(
         "{}?uploadType=resumable&supportsAllDrives=true",
         crate::drive_client::DRIVE_UPLOAD_API
@@ -2709,9 +2709,9 @@ pub fn upload_file_chunked_hashed(
     let mut file_id = String::new();
     let mut chunks: Vec<ChunkHash> = Vec::new();
     for (chunk_index, range) in plan.into_iter().enumerate() {
-        // El contador de reintentos es **por trozo**: si un trozo falla y se
-        // reintenta, los siguientes empiezan de cero (si no, un solo fallo
-        // envenenaba el resto de la subida).
+        // The retry counter is **per chunk**: if a chunk fails and is
+        // retried, the next ones start from zero (otherwise a single failure
+        // poisoned the rest of the upload).
         let mut attempt = 0usize;
         let want = range.len() as usize;
         let mut got = 0usize;
@@ -2733,9 +2733,9 @@ pub fn upload_file_chunked_hashed(
         let mut last_err = String::new();
         while attempt <= max_retries {
             let (ak2, av2) = crate::google_auth::auth_header(state_dir)?;
-            // Agente de subida: NO sigue redirecciones (el 308 "Resume
-            // Incomplete" de Drive es una respuesta normal, no una
-            // redirección) ⇒ ver `drive_native::upload_agent`.
+            // Upload agent: it does NOT follow redirects (the 308 "Resume
+            // Incomplete" of Drive is a normal response, not a
+            // redirect) ⇒ see `drive_native::upload_agent`.
             let r = crate::drive_native::upload_agent()
                 .put(&session)
                 .header(ak2, av2)
@@ -2749,8 +2749,8 @@ pub fn upload_file_chunked_hashed(
                 Ok(resp) => {
                     let st = resp.status().as_u16();
                     let body = resp.into_body().read_to_vec().unwrap_or_default();
-                    // 308 = "Resume Incomplete": el trozo se ha guardado
-                    // pero el fichero aún no está completo ⇒ NO es un error.
+                    // 308 = "Resume Incomplete": the chunk has been saved
+                    // but the file is not complete yet ⇒ it is NOT an error.
                     let chunk_ok = if last {
                         st == 200 || st == 201
                     } else {
@@ -2791,8 +2791,8 @@ pub fn upload_file_chunked_hashed(
                 "subir el trozo en {offset} falló tras {max_retries} reintentos: {last_err}"
             ));
         }
-        // Hash del trozo **antes** de enviarlo: son los bytes exactos que
-        // salen a la red.
+        // Hash of the chunk **before** sending it: those are the exact bytes that
+        // go out to the network.
         let mut ch = Sha256::new();
         ch.update(&buf[..got]);
         let chunk_sha = ch
@@ -2822,7 +2822,7 @@ pub fn upload_file_chunked_hashed(
     ))
 }
 
-/// Busca el id de un fichero de Drive por nombre (respaldo).
+/// Looks up the id of a Drive file by name (fallback).
 fn find_drive_file_by_name(
     name: &str,
     folder_id: &str,
@@ -2863,8 +2863,8 @@ fn find_drive_file_by_name(
         .ok_or_else(|| format!("no se encontró el fichero '{name}' en Drive"))
 }
 
-/// Lista los ficheros de una carpeta de Drive cuyo nombre empieza por
-/// `prefix`: `(id, nombre, tamaño)`.
+/// Lists the files of a Drive folder whose name starts with
+/// `prefix`: `(id, name, size)`.
 pub fn list_drive_files(
     folder_id: &str,
     prefix: &str,
@@ -2921,11 +2921,11 @@ pub fn list_drive_files(
 /// Informe de `fetch`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FetchReport {
-    /// Carpeta de Drive de la que se bajó.
+    /// Drive folder it was downloaded from.
     pub folder_id: String,
-    /// Nombre del backup en Drive.
+    /// Name of the backup in Drive.
     pub name: String,
-    /// Dónde se dejó el contenedor.
+    /// Where the container was left.
     pub dest: String,
     /// Segmentos bajados.
     pub segments: usize,
@@ -2933,7 +2933,7 @@ pub struct FetchReport {
     pub bytes: u64,
     /// Trozos verificados por SHA-256.
     pub chunks_verified: usize,
-    /// ¿El manifiesto cuadra con la cabecera?
+    /// Does the manifest match the header?
     pub manifest_ok: bool,
     /// Desajustes (SHA-256).
     pub mismatches: Vec<String>,
@@ -2943,11 +2943,11 @@ pub struct FetchReport {
     pub elapsed_ms: u64,
 }
 
-/// Baja un contenedor de Drive y lo deja listo para `restore`.
+/// Downloads a container from Drive and leaves it ready for `restore`.
 ///
-/// **Verifica por SHA-256**: el fichero completo y **cada trozo** (la ficha
-/// `.chunks.json` se baja también). Untrozo que no cuadra se reporta con su
-/// índice ⇒ se sabe dónde está la corrupción.
+/// **It verifies by SHA-256**: the whole file and **each chunk** (the
+/// `.chunks.json` record is downloaded too). A chunk that does not match is reported
+/// with its index ⇒ it is known where the corruption is.
 pub fn fetch_from_drive(
     folder_id: &str,
     name: &str,
@@ -2993,12 +2993,12 @@ pub fn fetch_from_drive(
         crate::drive_native::download_file(id, &local, state_dir)?;
         let sha = crate::drive_native::sha256_file(&local)?;
         let mut ok = true;
-        // Ficha de trozos (si está).
+        // Chunk record (if it is there).
         let side_name = format!("{fname}.chunks.json");
         if let Some((sid, _, _)) = files.iter().find(|(_, n, _)| *n == side_name) {
-            // MEASURED (2026-12-04): el nombre era PID + los digitos del
-            // tamano: dos descargas del mismo tamano en el mismo proceso
-            // compartian el temporal.
+            // MEASURED (2026-12-04): the name was the PID + the digits of the
+            // size: two downloads of the same size in the same process
+            // shared the temporary file.
             let tmp = std::env::temp_dir().join(format!(
                 "md-fetch-{}-{digits}-{}",
                 std::process::id(),
@@ -3063,7 +3063,7 @@ pub fn fetch_from_drive(
         }
     }
 
-    // 3) El manifiesto tiene que cuadrar con la cabecera.
+    // 3) The manifest has to match the header.
     if let (Ok(h), Ok(m)) = (read_header(dest), read_manifest(dest)) {
         report.manifest_ok = m.hash() == h.manifest_sha256;
         if !report.manifest_ok {
@@ -3080,8 +3080,8 @@ pub fn fetch_from_drive(
     Ok(report)
 }
 
-/// Recalcula el SHA-256 de los trozos indicados y devuelve los que no
-/// cuadran (vacío = todo bien).
+/// Recomputes the SHA-256 of the given chunks and returns the ones that do
+/// not match (empty = everything is fine).
 pub fn verify_chunks(path: &Path, chunks: &[ChunkHash]) -> Option<Vec<String>> {
     let mut f = File::open(path).ok()?;
     let mut bad = Vec::new();
@@ -3119,7 +3119,7 @@ pub fn verify_chunks(path: &Path, chunks: &[ChunkHash]) -> Option<Vec<String>> {
     Some(bad)
 }
 
-/// Percent-encoding mínimo.
+/// Minimal percent-encoding.
 fn urlencode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
@@ -3133,30 +3133,30 @@ fn urlencode(s: &str) -> String {
     out
 }
 
-/// El consumidor **pipelining**: sube cada segmento en cuanto está cerrado.
+/// The **pipelining** consumer: it uploads each segment as soon as it is closed.
 ///
-/// N hilos ⇒ N conexiones en paralelo a Drive. El productor no espera: en
-/// cuanto el segmento está sellado, se encola y el hilo lo sube.
+/// N threads ⇒ N parallel connections to Drive. The producer does not wait: as
+/// soon as the segment is sealed, it is queued and the thread uploads it.
 pub struct DriveUploader {
     /// Carpeta destino en Drive.
     pub folder_id: String,
-    /// Prefijo del nombre de los ficheros en Drive.
+    /// Prefix of the file names in Drive.
     pub name: String,
-    /// Directorio del contenedor (para subir manifiesto y cabecera al final).
+    /// Directory of the container (to upload the manifest and the header at the end).
     pub container_dir: Option<PathBuf>,
-    /// Número de conexiones en paralelo.
+    /// Number of parallel connections.
     pub workers: usize,
-    /// Tope de segmentos en vuelo (cola acotada ⇒ backpressure).
+    /// Cap on the segments in flight (bounded queue ⇒ backpressure).
     pub queue_capacity: usize,
-    /// Tamaño del trozo de la subida resumible.
+    /// Chunk size of the resumable upload.
     pub chunk_bytes: u64,
-    /// Directorio de estado (token de Google).
+    /// State directory (Google token).
     pub state_dir: Option<String>,
-    /// ¿Borra el segmento local tras subirlo?
+    /// Does it delete the local segment after uploading it?
     pub delete_after_upload: bool,
     /// Reintentos por trozo.
     pub max_retries: usize,
-    /// ¿Simulación (no sube nada)?
+    /// Simulation (uploads nothing)?
     pub dry_run: bool,
     tx: Option<SyncSender<Job>>,
     rx: Option<Arc<Mutex<Receiver<Job>>>>,
@@ -3164,17 +3164,17 @@ pub struct DriveUploader {
     stats: Arc<Counters>,
     errors: Arc<Mutex<Vec<String>>>,
     uploaded_ids: Arc<Mutex<Vec<(u32, String)>>>,
-    /// Ids de Drive de las fichas de trozos (`<seg>.chunks.json`).
+    /// Drive ids of the chunk records (`<seg>.chunks.json`).
     sidecar_ids: Arc<Mutex<Vec<(u32, String)>>>,
 }
 
-/// Un trabajo para los hilos de subida.
+/// A job for the upload threads.
 struct Job {
     seg: SealedSegment,
 }
 
 impl DriveUploader {
-    /// Crea el consumidor (no arranca los hilos todavía).
+    /// Creates the consumer (it does not start the threads yet).
     pub fn new(folder_id: &str, name: &str, workers: usize) -> DriveUploader {
         DriveUploader {
             folder_id: folder_id.to_string(),
@@ -3198,11 +3198,11 @@ impl DriveUploader {
         }
     }
 
-    /// Arranca los hilos de subida.
+    /// Starts the upload threads.
     pub fn start(&mut self) -> Result<(), String> {
-        // Cola ACOTADA: `sync_channel` bloquea al productor cuando hay
-        // `queue_capacity` segmentos esperando ⇒ backpressure real (el móvil
-        // no llena la RAM de segmentos cerrados).
+        // BOUNDED queue: `sync_channel` blocks the producer when there are
+        // `queue_capacity` segments waiting ⇒ real backpressure (the phone
+        // does not fill the RAM with closed segments).
         let (tx, rx) = sync_channel::<Job>(self.queue_capacity);
         let rx = Arc::new(Mutex::new(rx));
         self.tx = Some(tx);
@@ -3223,9 +3223,9 @@ impl DriveUploader {
             let ids = self.uploaded_ids.clone();
             let sidecars = self.sidecar_ids.clone();
             let h = std::thread::spawn(move || loop {
-                // `try_recv` (y no `recv` bloqueante con el mutex tomado):
-                // así un hilo **no** retiene el cerrojo mientras espera, y
-                // los N workers pueden subir en paralelo de verdad.
+                // `try_recv` (and not a blocking `recv` with the mutex taken):
+                // this way a thread **does not** hold the lock while it waits, and
+                // the N workers can really upload in parallel.
                 let job = {
                     let g = match rx.lock() {
                         Ok(g) => g,
@@ -3233,10 +3233,10 @@ impl DriveUploader {
                     };
                     match g.try_recv() {
                         Ok(j) => Some(j),
-                        // Cola vacía: se suelta el cerrojo y se reintenta
-                        // (20 ms: no es espera activa pesada).
+                        // Empty queue: the lock is released and it retries
+                        // (20 ms: it is not heavy busy waiting).
                         Err(std::sync::mpsc::TryRecvError::Empty) => None,
-                        // Canal cerrado y vacío: no queda nada que subir.
+                        // Closed and empty channel: there is nothing left to upload.
                         Err(std::sync::mpsc::TryRecvError::Disconnected) => break,
                     }
                 };
@@ -3266,9 +3266,9 @@ impl DriveUploader {
                         if let Ok(mut v) = ids.lock() {
                             v.push((job.seg.index, up.file_id.clone()));
                         }
-                        // Ficha de trozos: SHA-256 por trozo, subida **junto**
-                        // al segmento ⇒ en el otro extremo se puede saber
-                        // exactamente qué trozo se corrompió.
+                        // Chunk record: SHA-256 per chunk, uploaded **together**
+                        // with the segment ⇒ on the other end it is possible to know
+                        // exactly which chunk got corrupted.
                         let manifest = ChunkManifest {
                             name: seg_name.clone(),
                             bytes: up.bytes,
@@ -3315,17 +3315,17 @@ impl DriveUploader {
         Ok(())
     }
 
-    /// Estadísticas compartidas.
+    /// Shared statistics.
     pub fn stats(&self) -> UploadStats {
         self.stats.snapshot()
     }
 
-    /// Errores de la subida.
+    /// Upload errors.
     pub fn errors(&self) -> Vec<String> {
         self.errors.lock().map(|e| e.clone()).unwrap_or_default()
     }
 
-    /// Ids de Drive de las fichas de trozos: `(índice, file_id)`.
+    /// Drive ids of the chunk records: `(index, file_id)`.
     pub fn uploaded_sidecars(&self) -> Vec<(u32, String)> {
         let mut v = self
             .sidecar_ids
@@ -3336,7 +3336,7 @@ impl DriveUploader {
         v
     }
 
-    /// Ids de Drive de los segmentos subidos: `(índice, file_id)`.
+    /// Drive ids of the uploaded segments: `(index, file_id)`.
     pub fn uploaded_segments(&self) -> Vec<(u32, String)> {
         let mut v = self
             .uploaded_ids
@@ -3376,7 +3376,7 @@ impl SegmentSink for DriveUploader {
     }
 
     fn finish(&mut self, header: &ContainerHeader, manifest: &Manifest) -> Result<(), String> {
-        // Cierra el canal y espera a los hilos.
+        // Closes the channel and waits for the threads.
         self.tx = None;
         for h in self.workers_handles.drain(..) {
             h.join()
@@ -3385,8 +3385,8 @@ impl SegmentSink for DriveUploader {
         if self.dry_run {
             return Ok(());
         }
-        // El manifiesto y la cabecera se suben **al final**: son el índice del
-        // backup (sin ellos los segmentos no son restaurables).
+        // The manifest and the header are uploaded **at the end**: they are the index of
+        // the backup (without them the segments are not restorable).
         let dir = match &self.container_dir {
             Some(d) => d.clone(),
             None => return Ok(()),
@@ -3415,7 +3415,7 @@ impl SegmentSink for DriveUploader {
             )?;
             self.stats.bytes.fetch_add(up.bytes, Ordering::Relaxed);
         }
-        // Journal de la subida: qué segmento está en Drive con qué id.
+        // Upload journal: which segment is in Drive with which id.
         let ids = self
             .uploaded_ids
             .lock()
