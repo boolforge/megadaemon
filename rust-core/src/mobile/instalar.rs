@@ -37,7 +37,7 @@
 
 use std::path::Path;
 
-use crate::reparar_entorno::{Estado, Veredicto};
+use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 
@@ -138,14 +138,14 @@ impl Limpieza {
 /// Es **idempotente**: instalar dos veces deja EXACTAMENTE el mismo estado.
 pub fn instalar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     match opts.modo {
-        Modo::Diagnostico => diagnostico(cfg),
+        Modo::Diagnostico => diagnostics(cfg),
         Modo::Selftest => selftest(cfg),
         Modo::Instalar => instalar_de_verdad(cfg, opts),
     }
 }
 
 /// Diagnóstico: **no toca nada**.
-pub fn diagnostico(cfg: &super::Config) -> Veredicto {
+pub fn diagnostics(cfg: &super::Config) -> Veredicto {
     let mut eslabones = Vec::new();
 
     // 1) el daemon
@@ -406,7 +406,7 @@ fn instalar_de_verdad(cfg: &super::Config, opts: &Opciones) -> Veredicto {
 }
 
 /// Paso 1: la credencial en **un solo sitio**.
-fn paso_credencial(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_credencial(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     match unificar_credencial(cfg) {
         Ok((origen, huella)) => eslabon(
             "credencial",
@@ -482,7 +482,7 @@ fn candidatos_de_key(cfg: &super::Config) -> Vec<std::path::PathBuf> {
 }
 
 /// Paso 2: instala el stack desde [`crate::stack::STACK`].
-fn paso_stack(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_stack(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let inf = instalar_stack(cfg);
     if inf.ok() {
         eslabon(
@@ -526,7 +526,7 @@ pub fn instalar_stack(cfg: &super::Config) -> crate::stack::Informe {
 
 /// Paso 3: el binario (delegado en `self_update`, que ya verifica el sha256
 /// y ejecuta `self-test` **antes** de instalar).
-fn paso_binario(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_binario(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
     match crate::self_update::aplicar(&bin) {
         Ok(r) => eslabon(
@@ -551,7 +551,7 @@ fn paso_binario(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 }
 
 /// Paso 6: la URL del túnel en los tres sitios (estado, prefijo y sdcard).
-fn paso_tunel(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_tunel(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let Some(url) = super::url_vigente(cfg) else {
         return eslabon(
             "tunel",
@@ -607,7 +607,7 @@ fn paso_tunel(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 ///
 /// Se delega en el binario (`megadaemon-core channel publish`): la lógica de
 /// publicación YA es nativa ([`crate::channel`]) y no se reimplementa aquí.
-fn paso_canal(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_canal(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
     if !bin.is_file() {
         return eslabon(
@@ -658,7 +658,7 @@ fn paso_canal(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 /// AUTOMÁTICA y SILENCIOSA (delito en España, art. 197 CP, y vulnera el
 /// GDPR).  El motor del parche ya es nativo (`csc-patch`/`csc-verify`): aquí
 /// sólo se invoca al binario con el valor pedido.
-fn paso_csc(cfg: &super::Config, valor: &str) -> crate::reparar_entorno::Eslabon {
+fn paso_csc(cfg: &super::Config, valor: &str) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
     if !bin.is_file() {
         return eslabon(
@@ -706,7 +706,7 @@ fn paso_csc(cfg: &super::Config, valor: &str) -> crate::reparar_entorno::Eslabon
 }
 
 /// Paso 9: la verificación real (el puerto del cockpit).
-fn paso_verificacion(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_verificacion(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     if super::puerto_escuchando(cfg.puerto) {
         eslabon(
             "salud",
@@ -1038,7 +1038,7 @@ mod tests {
         std::fs::create_dir_all(&cfg.state_dir).unwrap();
         std::fs::write(cfg.ruta_api_key(), b"mdaemon_sk_live_SECRETO_SECRETO\n").unwrap();
 
-        let v = diagnostico(&cfg);
+        let v = diagnostics(&cfg);
         let json = v.a_json().to_string();
         assert!(
             !json.contains("SECRETO_SECRETO"),

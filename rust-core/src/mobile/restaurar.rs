@@ -1,4 +1,4 @@
-//! `movil::restaurar` — restaurar ficheros desde un backup y **verificarlos**.
+//! `mobile::restaurar` — restaurar ficheros desde un backup y **verificarlos**.
 //!
 //! POR QUÉ EXISTE
 //! ---------------
@@ -17,8 +17,8 @@
 //! 3. **Escritura ATÓMICA**: el destino aparece completo o no aparece
 //!    nunca (nadie lee un fichero a medio escribir).
 
-use crate::movil::local::sha256_de;
-use crate::movil::verificar::ruta_segura;
+use crate::mobile::local::sha256_de;
+use crate::mobile::verificar::ruta_segura;
 use crate::self_update::sha256_hex;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -90,7 +90,7 @@ pub fn restaurar(
 /// Restaura un **árbol** entero desde el backup, guiado por un manifiesto.
 ///
 /// El manifiesto es ruta relativa → SHA-256 (el de
-/// [`crate::movil::verificar::leer_manifiesto`]).  Devuelve **una línea por
+/// [`crate::mobile::verificar::leer_manifiesto`]).  Devuelve **una línea por
 /// fichero** del manifiesto.
 ///
 /// Las rutas **inseguras** (`..` o absolutas) se rechazan: un manifiesto

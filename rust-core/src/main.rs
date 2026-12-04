@@ -110,16 +110,16 @@ fn main() {
         // Estos subcomandos son los que sustituyen a `99-megadaemon.sh`,
         // `97-megadaemon-keeper.sh` y `98-cloudflared.sh`.
         "supervisor" => {
-            let cfg = megadaemon_core::movil::Config::desde_entorno();
-            megadaemon_core::movil::supervisor::correr(&cfg);
+            let cfg = megadaemon_core::mobile::Config::desde_entorno();
+            megadaemon_core::mobile::supervisor::correr(&cfg);
         }
         "keeper" => {
-            let cfg = megadaemon_core::movil::Config::desde_entorno();
-            megadaemon_core::movil::keeper::correr(&cfg);
+            let cfg = megadaemon_core::mobile::Config::desde_entorno();
+            megadaemon_core::mobile::keeper::correr(&cfg);
         }
         "tunel" => {
-            let cfg = megadaemon_core::movil::Config::desde_entorno();
-            megadaemon_core::movil::supervisor::correr_tunel(&cfg);
+            let cfg = megadaemon_core::mobile::Config::desde_entorno();
+            megadaemon_core::mobile::supervisor::correr_tunel(&cfg);
         }
         "cockpit" => {
             let port = args
@@ -150,7 +150,7 @@ fn main() {
                         // ya publicado).
                         // Ahora la ruta sale del mismo sitio que el
                         // supervisor y que el reparador de entorno.
-                        megadaemon_core::reparar_entorno::Config::del_entorno().binario()
+                        megadaemon_core::repair_environment::Config::del_entorno().binario()
                     } else {
                         std::env::current_exe()
                             .map(|p| p.to_string_lossy().to_string())
@@ -181,18 +181,18 @@ fn main() {
                 // de 30 s = 6 min) y el mismo aviso de "una vez" si Drive
                 // no esta disponible.
                 {
-                    let cfg = megadaemon_core::movil::Config::desde_entorno();
+                    let cfg = megadaemon_core::mobile::Config::desde_entorno();
                     std::thread::Builder::new()
                         .name("md-secretos-drive".to_string())
                         .spawn(move || {
                             let mut estado =
-                                megadaemon_core::movil::supervisor::EstadoSecretos::default();
+                                megadaemon_core::mobile::supervisor::EstadoSecretos::default();
                             let mut turno =
-                                megadaemon_core::movil::supervisor::CADA_CUANTOS_SECRETOS;
+                                megadaemon_core::mobile::supervisor::CADA_CUANTOS_SECRETOS;
                             loop {
                                 std::thread::sleep(std::time::Duration::from_secs(30));
                                 turno = turno.wrapping_add(1);
-                                let _ = megadaemon_core::movil::supervisor::asegurar_secretos(
+                                let _ = megadaemon_core::mobile::supervisor::asegurar_secretos(
                                     &cfg, &mut estado, turno,
                                 );
                             }
@@ -315,7 +315,7 @@ fn main() {
                                         // MISMO criterio que usa el resto del
                                         // daemon (`autorreparacion`).
                                         if t.starts_with("https://")
-                                            && megadaemon_core::autorreparacion::url_tunel_valida(&t)
+                                            && megadaemon_core::self_repair::url_tunel_valida(&t)
                                         {
                                             url = t;
                                             break;
@@ -362,7 +362,7 @@ fn main() {
                                     // Y el MARCADOR DE PRESENCIA en Drive: es
                                     // lo que sigue el root (tools/ver-tunel.py)
                                     // para migrar solo cuando la URL cambia.
-                                    match megadaemon_core::diagnostico::publicar_presencia(&url) {
+                                    match megadaemon_core::diagnostics::publicar_presencia(&url) {
                                         Ok(_) => eprintln!("presencia publicada: {url}"),
                                         Err(e) => eprintln!("presencia: no se pudo publicar: {e}"),
                                     }
@@ -427,15 +427,15 @@ fn main() {
                 // si la app restaura su `.so`, se repone sin que nadie toque
                 // nada.  Es lo que faltaba para que "arrancar Antigravity"
                 // se notase (queja del usuario, 2026-11-23).
-                if megadaemon_core::config_efectiva::bool_de("instrumentacion_agy.automatica", true)
+                if megadaemon_core::effective_config::bool_de("instrumentacion_agy.automatica", true)
                 {
                     let puerto =
-                        megadaemon_core::config_efectiva::u64_de("general.puerto_gateway", 9090)
+                        megadaemon_core::effective_config::u64_de("general.puerto_gateway", 9090)
                             as u16;
                     std::thread::Builder::new()
                         .name("instrumentacion-agy".to_string())
                         .spawn(move || {
-                            megadaemon_core::instrumentacion_agy::bucle_automatico(puerto)
+                            megadaemon_core::agy_instrumentation::bucle_automatico(puerto)
                         })
                         .map(|_| {
                             eprintln!(
@@ -456,9 +456,9 @@ fn main() {
             // root lo lee desde el sandbox con tools/leer-diagnostico.py:
             // sin ADB, sin túnel y sin pegar nada.
             {
-                let min = megadaemon_core::config_efectiva::u64_de("diagnostico.publicar_min", 30);
+                let min = megadaemon_core::effective_config::u64_de("diagnostico.publicar_min", 30);
                 if min > 0 {
-                    megadaemon_core::diagnostico::publicar_periodico(min);
+                    megadaemon_core::diagnostics::publicar_periodico(min);
                     eprintln!("diagnostico: publicación en Drive cada {min} min");
                 }
             }
@@ -471,7 +471,7 @@ fn main() {
             // root puede leerlos desde donde esté, sin depender del túnel.
             // El periodo se duplica solo en modo ahorro (batería baja).
             {
-                let min = megadaemon_core::config_efectiva::u64_de("telemetria.publicar_min", 15);
+                let min = megadaemon_core::effective_config::u64_de("telemetria.publicar_min", 15);
                 if min > 0 {
                     megadaemon_core::telemetria::publicar_periodico(min);
                     eprintln!("telemetria: publicación en Drive cada {min} min");
@@ -482,7 +482,7 @@ fn main() {
             // (incluso en primer plano) SIN que nadie tenga que estar
             // conectado: el bus es el único punto de contacto.
             {
-                let min = megadaemon_core::config_efectiva::u64_de("bus.ciclo_min", 10);
+                let min = megadaemon_core::effective_config::u64_de("bus.ciclo_min", 10);
                 if min > 0 {
                     megadaemon_core::bus_ejecutor::bucle(min, None);
                     eprintln!("bus: worker de ordenes cada {min} min");
@@ -496,7 +496,7 @@ fn main() {
             // excede) sólo se aplicaban A MANO desde la UI => el motor no
             // mejoraba solo.  Aquí un hilo los aplica solo y los persiste.
             {
-                let min = megadaemon_core::config_efectiva::u64_de("delegacion.ciclo_min", 30);
+                let min = megadaemon_core::effective_config::u64_de("delegacion.ciclo_min", 30);
                 if min > 0 {
                     std::thread::Builder::new()
                         .name("md-delegacion".to_string())
@@ -524,7 +524,7 @@ fn main() {
                                     .duration_since(std::time::UNIX_EPOCH)
                                     .map(|d| d.as_secs())
                                     .unwrap_or(0);
-                                let cada = megadaemon_core::config_efectiva::u64_de(
+                                let cada = megadaemon_core::effective_config::u64_de(
                                     "auto_mejora.intervalo_min",
                                     60,
                                 )
@@ -541,7 +541,7 @@ fn main() {
                                 }
                                 // El intervalo del ciclo de delegacion se
                                 // relee en cada vuelta: el knob es vivo.
-                                let paso = megadaemon_core::config_efectiva::u64_de(
+                                let paso = megadaemon_core::effective_config::u64_de(
                                     "delegacion.ciclo_min",
                                     30,
                                 )
@@ -622,9 +622,9 @@ fn main() {
             // marca de "ya restaurado" y backoff creciente => NO entra en
             // bucle.
             {
-                let min = megadaemon_core::config_efectiva::u64_de("autorreparacion.ciclo_min", 10);
+                let min = megadaemon_core::effective_config::u64_de("autorreparacion.ciclo_min", 10);
                 if min > 0 {
-                    match megadaemon_core::autorreparacion::bucle(min) {
+                    match megadaemon_core::self_repair::bucle(min) {
                         Ok(_) => eprintln!("autorreparacion: ciclo automatico cada {min} min"),
                         Err(e) => eprintln!("autorreparacion: no se pudo arrancar el ciclo: {e}"),
                     }
@@ -894,7 +894,7 @@ fn main() {
                 println!(
                     "megadaemon-core movil <estado|comprobar|auto-update [--check]|instalar|reparar|recuperar|selftest>"
                 );
-                println!("acciones: {}", megadaemon_core::mantenimiento::ACCIONES.join(", "));
+                println!("acciones: {}", megadaemon_core::maintenance::ACCIONES.join(", "));
                 std::process::exit(0);
             }
             let cuerpo: serde_json::Value = match sub.as_str() {
@@ -918,7 +918,7 @@ fn main() {
                 "selftest" => serde_json::json!({"accion": "selftest"}),
                 _ => serde_json::json!({"accion": "estado"}),
             };
-            let out = megadaemon_core::mantenimiento::dispatch(&cuerpo);
+            let out = megadaemon_core::maintenance::dispatch(&cuerpo);
             println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
             let ok = out.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
             std::process::exit(if ok { 0 } else { 1 });
@@ -974,11 +974,11 @@ fn main() {
             let sub = args.get(2).cloned().unwrap_or_else(|| "estado".to_string());
             let sd = std::env::var("MEGADAEMON_STATE_DIR").ok();
             let out: serde_json::Value = match sub.as_str() {
-                "movil" => megadaemon_core::gasto_datos::dispatch(&serde_json::json!({"accion": "movil"})),
-                "wifi" => megadaemon_core::gasto_datos::dispatch(&serde_json::json!({"accion": "wifi"})),
-                "avisos" => megadaemon_core::gasto_datos::avisos(sd.as_deref(), None),
-                "desglose" => megadaemon_core::gasto_datos::desglose(sd.as_deref()),
-                _ => megadaemon_core::gasto_datos::estado(sd.as_deref()),
+                "movil" => megadaemon_core::data_spend::dispatch(&serde_json::json!({"accion": "movil"})),
+                "wifi" => megadaemon_core::data_spend::dispatch(&serde_json::json!({"accion": "wifi"})),
+                "avisos" => megadaemon_core::data_spend::avisos(sd.as_deref(), None),
+                "desglose" => megadaemon_core::data_spend::desglose(sd.as_deref()),
+                _ => megadaemon_core::data_spend::estado(sd.as_deref()),
             };
             println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
         }
@@ -1023,7 +1023,7 @@ fn main() {
                     "clave": args.get(3).cloned().unwrap_or_else(|| "screen_brightness".to_string()),
                     "valor": args.get(4).cloned().unwrap_or_else(|| "247".to_string()),
                 })),
-                "diagnostico" => megadaemon_core::brightness::diagnostico(
+                "diagnostico" => megadaemon_core::brightness::diagnostics(
                     sd.as_deref(),
                     args.get(4).map(|s| s.as_str()) == Some("aplicar"),
                 ),
@@ -1127,7 +1127,7 @@ fn main() {
                     "doctor: no se encontro `mddoctor` (compilalo con: gcc -O2 -o mddoctor tools/mddoctor.c)"
                 );
                 eprintln!("doctor: se usa el diagnostico nativo de Rust");
-                let out = megadaemon_core::diagnostico::recoger();
+                let out = megadaemon_core::diagnostics::recoger();
                 println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
                 std::process::exit(0);
             }
@@ -1779,9 +1779,9 @@ fn main() {
                 .position(|a| a == "--n")
                 .and_then(|i| args[2 + i + 1].parse().ok())
                 .unwrap_or(200);
-            let v = megadaemon_core::diagnostico::logs_de_la_app_publicos(n);
+            let v = megadaemon_core::diagnostics::logs_de_la_app_publicos(n);
             if publicar {
-                match megadaemon_core::diagnostico::publicar_logs_agy(&v) {
+                match megadaemon_core::diagnostics::publicar_logs_agy(&v) {
                     Ok(r) => println!("{}", r),
                     Err(e) => {
                         eprintln!("agy-logs: {e}");
@@ -1889,7 +1889,7 @@ fn main() {
         //     persistente, binario, watchdog, keeper, API key, credenciales
         //     de Drive y plantilla web).  Es idempotente.
         "reparar" | "repair" => {
-            let rc = megadaemon_core::reparar_entorno::run_cli(&args[2..]);
+            let rc = megadaemon_core::repair_environment::run_cli(&args[2..]);
             std::process::exit(rc);
         }
 
@@ -1904,7 +1904,7 @@ fn main() {
         //   Con presupuesto por hora, marca de "ya restaurado" y backoff
         //   creciente: no entra en bucle.
         "autorreparar" | "autorreparacion" => {
-            let rc = megadaemon_core::autorreparacion::run_cli(&args[2..]);
+            let rc = megadaemon_core::self_repair::run_cli(&args[2..]);
             std::process::exit(rc);
         }
 
@@ -2051,7 +2051,7 @@ fn main() {
                 .iter()
                 .any(|a| a == "--publicar" || a == "publicar" || a == "publish");
             if publicar {
-                match megadaemon_core::diagnostico::publicar() {
+                match megadaemon_core::diagnostics::publicar() {
                     Ok(v) => {
                         if json {
                             println!("{}", v);
@@ -2069,11 +2069,11 @@ fn main() {
                     }
                 }
             }
-            let v = megadaemon_core::diagnostico::recoger();
+            let v = megadaemon_core::diagnostics::recoger();
             if json {
                 println!("{}", v);
             } else {
-                println!("{}", megadaemon_core::diagnostico::a_markdown(&v));
+                println!("{}", megadaemon_core::diagnostics::a_markdown(&v));
             }
             std::process::exit(0);
         }
@@ -2248,7 +2248,7 @@ fn main() {
                 println!(
                     "{}",
                     serde_json::to_string_pretty(
-                        &megadaemon_core::config_efectiva::valor(&ruta)
+                        &megadaemon_core::effective_config::valor(&ruta)
                             .unwrap_or(serde_json::Value::Null)
                     )
                     .unwrap_or_default()
@@ -2266,7 +2266,7 @@ fn main() {
                 anidado = serde_json::json!({ p: anidado });
             }
             let cambios = serde_json::json!({ primera: anidado });
-            match megadaemon_core::config_efectiva::escribir(&cambios) {
+            match megadaemon_core::effective_config::escribir(&cambios) {
                 Ok(v) => println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default()),
                 Err(e) => {
                     eprintln!("config-set error: {e}");

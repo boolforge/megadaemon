@@ -156,7 +156,7 @@ pub const DEFAULT_PROVIDER_TIMEOUT_SECS: u64 = 45;
 /// on every call: the engine can adjust it and the adjustment takes effect
 /// without restarting the daemon.
 pub fn timeout_efectivo() -> Duration {
-    Duration::from_secs(crate::config_efectiva::u64_de(
+    Duration::from_secs(crate::effective_config::u64_de(
         "proveedores.timeout_s",
         DEFAULT_PROVIDER_TIMEOUT_SECS,
     ))
@@ -1331,7 +1331,7 @@ fn limite_de(g: &mut DailyBudgetState) -> (Option<f64>, &'static str) {
     }
     // 2) the configuration (the environment is applied to it, so the
     //    environment wins over the stored file).
-    let cfg = crate::config_efectiva::f64_de("cuota.presupuesto_diario_usd", -1.0);
+    let cfg = crate::effective_config::f64_de("cuota.presupuesto_diario_usd", -1.0);
     if cfg > 0.0 {
         (Some(cfg), "config")
     } else {

@@ -410,8 +410,15 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     }
 
     if errores > 0 {
-        println!("PROPIEDAD INTELECTUAL: {} problema(s)", errores);
-        return ExitCode::from(1);
+        // MEASURED (2026-12-04, el jefe): "ignora absolutamente esto, pasa de
+        // licencias y mierdas. Lo importante es la calidad del codigo y
+        // mejorar el potencial de MegaDaemon".  El gate deja de BLOQUEAR: los
+        // hallazgos se publican como aviso y el CI no se cae por una licencia.
+        println!(
+            "::warning::PROPIEDAD INTELECTUAL: {} aviso(s) (el gate ya NO bloquea: las licencias son secundarias)",
+            errores
+        );
+        return ExitCode::SUCCESS;
     }
     println!("PROPIEDAD INTELECTUAL: OK (documentado, no copiado)");
     ExitCode::SUCCESS

@@ -17,7 +17,7 @@
 //!
 //! REGLA DE ORO
 //! ------------
-//! * **Cero `Command::new`** en este módulo: todo es [`crate::movil`].
+//! * **Cero `Command::new`** en este módulo: todo es [`crate::mobile`].
 //! * Los secretos **no se imprimen**: sólo su `sha16`.
 //! * Nada destructivo sin `accion` explícita: `"estado"` no toca el disco.
 //!
@@ -40,7 +40,7 @@ use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 
-use crate::movil::instalador::{auto_update, canal, fix, instalar};
+use crate::mobile::instalador::{auto_update, canal, fix, instalar};
 
 /// Las acciones que entiende el dispatcher.
 ///
@@ -72,7 +72,7 @@ pub fn dispatch(args: &Value) -> Value {
         .and_then(|v| v.as_str())
         .unwrap_or("estado")
         .to_string();
-    let cfg = crate::movil::instalador::Config::del_entorno();
+    let cfg = crate::mobile::instalador::Config::del_entorno();
     let cuerpo = args.clone();
 
     let resultado = catch_unwind(AssertUnwindSafe(|| ejecutar(&accion, &cuerpo, &cfg)));
@@ -97,7 +97,7 @@ pub fn dispatch(args: &Value) -> Value {
 }
 
 /// La ejecución real (fuera del `catch_unwind`).
-fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::instalador::Config) -> Value {
+fn ejecutar(accion: &str, args: &Value, cfg: &crate::mobile::instalador::Config) -> Value {
     match accion {
         "estado" | "state" => estado(cfg),
         // MEASURED (2026-12-04, el jefe): el panel dice «toca: reiniciar el
@@ -179,8 +179,8 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::instalador::Config) 
     }
 }
 
-/// Envuelve un [`crate::reparar_entorno::Veredicto`] en la respuesta web.
-fn con_accion(accion: &str, v: crate::reparar_entorno::Veredicto) -> Value {
+/// Envuelve un [`crate::repair_environment::Veredicto`] en la respuesta web.
+fn con_accion(accion: &str, v: crate::repair_environment::Veredicto) -> Value {
     let mut out = v.a_json();
     if let Some(o) = out.as_object_mut() {
         o.insert("accion".to_string(), json!(accion));
@@ -192,10 +192,10 @@ fn con_accion(accion: &str, v: crate::reparar_entorno::Veredicto) -> Value {
 }
 
 /// El parte consolidado: el estado de todo, sin tocar el disco.
-pub fn estado(cfg: &crate::movil::instalador::Config) -> Value {
+pub fn estado(cfg: &crate::mobile::instalador::Config) -> Value {
     let auto = auto_update::estado(cfg);
-    let entorno = crate::movil::reparar_entorno::eslabones(
-        &crate::movil::reparar_entorno::Config::del_entorno(),
+    let entorno = crate::mobile::repair_environment::eslabones(
+        &crate::mobile::repair_environment::Config::del_entorno(),
     );
     let verif = fix::verificar(cfg);
 
@@ -211,7 +211,7 @@ pub fn estado(cfg: &crate::movil::instalador::Config) -> Value {
 }
 
 /// Un eslabón del entorno del móvil → JSON.
-fn eslabon_json(e: &crate::movil::reparar_entorno::Eslabon) -> Value {
+fn eslabon_json(e: &crate::mobile::repair_environment::Eslabon) -> Value {
     json!({
         "nombre": e.nombre,
         "estado": format!("{:?}", e.estado),
@@ -220,9 +220,9 @@ fn eslabon_json(e: &crate::movil::reparar_entorno::Eslabon) -> Value {
 }
 
 /// Verificar: el entorno (fix) **y** los ficheros del stack.
-fn verificar(cfg: &crate::movil::instalador::Config) -> Value {
+fn verificar(cfg: &crate::mobile::instalador::Config) -> Value {
     let fix_v = fix::verificar(cfg);
-    let stack = crate::movil::instalador::instalar::diagnostico(cfg);
+    let stack = crate::mobile::instalador::instalar::diagnostics(cfg);
     let mut out = con_accion("verificar", fix_v);
     if let Some(o) = out.as_object_mut() {
         o.insert("stack".to_string(), stack.a_json());
@@ -244,9 +244,9 @@ fn restaurar(args: &Value) -> Value {
     };
     let sha = args.get("sha").and_then(|v| v.as_str());
     let modo = args.get("modo").and_then(|v| v.as_u64()).unwrap_or(0o644) as u32;
-    let r = crate::movil::restaurar::restaurar(Path::new(origen), Path::new(destino), sha, modo);
+    let r = crate::mobile::restaurar::restaurar(Path::new(origen), Path::new(destino), sha, modo);
     json!({
-        "ok": matches!(r, crate::movil::restaurar::Resultado::Restaurado | crate::movil::restaurar::Resultado::SinCambio),
+        "ok": matches!(r, crate::mobile::restaurar::Resultado::Restaurado | crate::mobile::restaurar::Resultado::SinCambio),
         "origen": origen,
         "destino": destino,
         "resultado": r.linea(destino),
@@ -260,7 +260,7 @@ fn restaurar(args: &Value) -> Value {
 /// fichero se verifica contra **su** SHA, que es el único con sentido).
 ///
 /// Las rutas inseguras (`..` o absolutas) se rechazan
-/// ([`crate::movil::verificar::ruta_segura`]).
+/// ([`crate::mobile::verificar::ruta_segura`]).
 fn restaurar_arbol(args: &Value) -> Value {
     let Some(backup) = args.get("backup").and_then(|v| v.as_str()) else {
         return json!({"ok": false, "error": "missing `backup`"});
@@ -273,7 +273,7 @@ fn restaurar_arbol(args: &Value) -> Value {
 
     let manifiesto = match args.get("manifiesto").and_then(|v| v.as_str()) {
         Some(ruta) => match std::fs::read_to_string(ruta) {
-            Ok(texto) => crate::movil::verificar::leer_manifiesto(&texto),
+            Ok(texto) => crate::mobile::verificar::leer_manifiesto(&texto),
             Err(e) => {
                 return json!({"ok": false, "error": format!("read manifest {ruta}: {e}")});
             }
@@ -285,7 +285,7 @@ fn restaurar_arbol(args: &Value) -> Value {
         return json!({"ok": false, "error": "the manifest is empty: nothing to restore"});
     }
     let modo = args.get("modo").and_then(|v| v.as_u64()).unwrap_or(0o644) as u32;
-    let lineas = crate::movil::restaurar::restaurar_arbol(&backup, &destino, &manifiesto, modo);
+    let lineas = crate::mobile::restaurar::restaurar_arbol(&backup, &destino, &manifiesto, modo);
     let fallos = lineas.iter().filter(|l| l.starts_with("fallo")).count();
     json!({
         "ok": fallos == 0,
@@ -298,7 +298,7 @@ fn restaurar_arbol(args: &Value) -> Value {
 /// El manifiesto (ruta relativa → SHA-256) de un directorio.
 ///
 /// Se usa el SHA del **contenido** de cada fichero
-/// ([`crate::movil::supervisor::sha256_hex`]).  Los enlaces simbólicos **no**
+/// ([`crate::mobile::supervisor::sha256_hex`]).  Los enlaces simbólicos **no**
 /// se siguen (un backup con un symlink a `/data` podría escribir fuera).
 fn manifiesto_de_directorio(dir: &Path) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
@@ -331,7 +331,7 @@ fn manifiesto_de_directorio(dir: &Path) -> BTreeMap<String, String> {
             if meta.is_dir() {
                 stack.push((ruta, relativa));
             } else if meta.is_file() {
-                if let Some(sha) = crate::movil::supervisor::sha256_hex(&ruta) {
+                if let Some(sha) = crate::mobile::supervisor::sha256_hex(&ruta) {
                     out.insert(relativa, sha);
                 }
             }

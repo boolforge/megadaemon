@@ -1342,7 +1342,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "confirmar": b("confirmar"),
                 "puerto": args.get("puerto").and_then(|v| v.as_u64()).unwrap_or(9090),
             });
-            let r = crate::instrumentacion_agy::dispatch(&args);
+            let r = crate::agy_instrumentation::dispatch(&args);
             return Some(
                 json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&r).unwrap_or_default() }] }),
             );
@@ -1773,27 +1773,27 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .and_then(|v| v.as_str())
                 .unwrap_or("diagnostico");
             let v: Value = match accion {
-                "reparar" | "repair" => crate::reparar_entorno::reparar_ahora().a_json(),
+                "reparar" | "repair" => crate::repair_environment::reparar_ahora().a_json(),
                 "restaurar" | "restore" | "estado" | "state" => {
-                    crate::autorreparacion::tool_dispatch(args)
+                    crate::self_repair::tool_dispatch(args)
                 }
                 _ => {
                     // El diagnostico COMPLETO: eslabones del motor base +
                     // los 11 sintomas + el presupuesto + el registro.
-                    crate::autorreparacion::tool_dispatch(&json!({"accion": "diagnostico"}))
+                    crate::self_repair::tool_dispatch(&json!({"accion": "diagnostico"}))
                 }
             };
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         "autorreparar" => {
-            let v = crate::autorreparacion::tool_dispatch(args);
+            let v = crate::self_repair::tool_dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         // PLANO DE CONTROL DEL MOVIL (actualizar/verificar/reparar/restaurar/
         // recuperar) — el mismo dispatcher que sirve el cockpit en
         // `/api/mantenimiento` ⇒ una sola implementación, dos puertas.
         "mantenimiento" => {
-            let v = crate::mantenimiento::dispatch(args);
+            let v = crate::maintenance::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         // Stack autocontenido: el daemon lleva dentro el supervisor, el
@@ -1808,11 +1808,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .and_then(|v| v.as_str())
                 .unwrap_or("recoger");
             let v = match accion {
-                "publicar" | "publish" => match crate::diagnostico::publicar() {
+                "publicar" | "publish" => match crate::diagnostics::publicar() {
                     Ok(v) => v,
                     Err(e) => json!({"ok": false, "error": e}),
                 },
-                _ => crate::diagnostico::recoger(),
+                _ => crate::diagnostics::recoger(),
             };
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
@@ -1841,7 +1841,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         // v17 — Gasto de datos de Jazztel: el desglose WiFi vs datos
         // móviles y la comparación con la cifra que factura el operador.
         "gasto_datos" => {
-            let v = crate::gasto_datos::dispatch(args);
+            let v = crate::data_spend::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         // v19 — Brillo del móvil: shim de política sobre

@@ -1130,7 +1130,7 @@ mod tests {
 pub fn ejecutar(args: &[String]) -> i32 {
     let entorno = match crate::pc::opcion(args, "entorno") {
         Some(d) => crate::pc::Entorno::bajo(std::path::Path::new(&d)),
-        None => crate::pc::Entorno::movil(),
+        None => crate::pc::Entorno::mobile(),
     };
     let pos = crate::pc::posicionales(args);
     match pos.first().map(|s| s.as_str()) {

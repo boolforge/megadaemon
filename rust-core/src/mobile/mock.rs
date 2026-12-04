@@ -1,6 +1,6 @@
 //! Sistema de mentira para los tests de `movil`.
 //!
-//! Implementa el trait [`crate::autorreparacion::Sistema`] **completo**:
+//! Implementa el trait [`crate::self_repair::Sistema`] **completo**:
 //! sin disco, sin `/proc`, sin red y sin reloj real.  Todo lo que el
 //! código nativo del móvil consulta pasa por aquí, así que los tests
 //! miden la **lógica** y no el entorno.
@@ -10,7 +10,7 @@
 //! tooling del móvil necesita de verdad: directorios con contenido,
 //! ficheros con modo, rutas **no escribibles** y señales recibidas.
 
-use crate::autorreparacion::{Proceso, Sistema};
+use crate::self_repair::{Proceso, Sistema};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};

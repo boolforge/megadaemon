@@ -1,4 +1,4 @@
-//! `movil::verificar` — comparar la foto REAL con la ESPERADA.
+//! `mobile::verificar` — comparar la foto REAL con la ESPERADA.
 //!
 //! POR QUÉ EXISTE
 //! ---------------
@@ -10,7 +10,7 @@
 //! EL MODELO
 //! ---------
 //! * **manifiesto** = lo que *debería* haber: ruta relativa → SHA-256.
-//! * **foto** = lo que *hay*: ruta relativa → SHA-256 ([`crate::movil::local`]).
+//! * **foto** = lo que *hay*: ruta relativa → SHA-256 ([`crate::mobile::local`]).
 //!
 //! La comparación da tres tipos de diferencia: [`Divergencia::Falta`],
 //! [`Divergencia::Sobra`] y [`Divergencia::Cambiado`].

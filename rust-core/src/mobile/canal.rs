@@ -30,7 +30,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::reparar_entorno::{Estado, Veredicto};
+use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 
@@ -113,7 +113,7 @@ pub fn recuperar(cfg: &super::Config) -> Veredicto {
 }
 
 /// Los túneles: el del cockpit (9090) y el legacy (8765).
-fn paso_tuneles(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let log = cfg.ruta_tunnel_log();
     let mut url = url_del_log(&log);
 
@@ -288,7 +288,7 @@ fn lanzar_cloudflared(puerto: u16, log: &Path) -> Result<(), String> {
 }
 
 /// El estado final: RAM, procesos y puertos.
-fn paso_estado(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_estado(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     // RAM libre (de `/proc/meminfo`, sin forks).
     let ram = std::fs::read_to_string("/proc/meminfo")
         .ok()

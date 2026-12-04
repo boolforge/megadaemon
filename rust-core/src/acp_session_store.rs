@@ -2294,7 +2294,7 @@ mod tests {
         // topología, el historial de cada nodo y la cabeza viva).
         let store = store("bosque");
         let b = bosque_con_rama("ses-bosque");
-        crate::acp_sesion_store::guardar_bosque(store.conexion(), &b).expect("guarda el bosque");
+        crate::acp_session_store::guardar_bosque(store.conexion(), &b).expect("guarda el bosque");
 
         // Las filas están en la tabla MEDIDA (y sólo en ésa).
         let filas: i64 = store
@@ -2311,7 +2311,7 @@ mod tests {
         let ruta = store.ruta().expect("ruta").to_path_buf();
         drop(store);
         let store2 = AcpSesionStore::open(&ruta).expect("reabre el store");
-        let leido = crate::acp_sesion_store::cargar_bosque(store2.conexion(), "ses-bosque")
+        let leido = crate::acp_session_store::cargar_bosque(store2.conexion(), "ses-bosque")
             .expect("carga el bosque")
             .expect("hay bosque");
 
@@ -2332,8 +2332,8 @@ mod tests {
         // MEASURED: el guardado es un `upsert` ⇒ es **idempotente**.
         let store = store("bosque-idem");
         let b = bosque_con_rama("ses-idem");
-        crate::acp_sesion_store::guardar_bosque(store.conexion(), &b).expect("guarda");
-        crate::acp_sesion_store::guardar_bosque(store.conexion(), &b).expect("guarda otra vez");
+        crate::acp_session_store::guardar_bosque(store.conexion(), &b).expect("guarda");
+        crate::acp_session_store::guardar_bosque(store.conexion(), &b).expect("guarda otra vez");
 
         let filas: i64 = store
             .conexion()
@@ -2361,11 +2361,11 @@ mod tests {
         // `None` = "no hay bosque guardado" (distinto de "hay uno vacío").
         let store = store("bosque-vacio");
         assert!(
-            crate::acp_sesion_store::cargar_bosque(store.conexion(), "no-existe")
+            crate::acp_session_store::cargar_bosque(store.conexion(), "no-existe")
                 .expect("carga")
                 .is_none()
         );
-        let ids = crate::acp_sesion_store::listar_bosques(store.conexion()).expect("lista");
+        let ids = crate::acp_session_store::listar_bosques(store.conexion()).expect("lista");
         assert!(ids.is_empty(), "no hay ningún bosque: {:?}", ids);
     }
 
@@ -2380,7 +2380,7 @@ mod tests {
         drop(store);
         let conn = Connection::open_with_flags(&ruta, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
             .expect("abre en solo lectura");
-        let e = crate::acp_sesion_store::guardar_bosque(&conn, &b)
+        let e = crate::acp_session_store::guardar_bosque(&conn, &b)
             .expect_err("no se puede escribir en solo lectura");
         match e {
             ErrorStore::Sqlite(_) | ErrorStore::EsquemaIncompatible(_) => {}
@@ -2396,15 +2396,15 @@ mod tests {
         // El borrado es EXPLÍCITO ⇒ el bosque va con la sesión.
         let store = store("bosque-borrar");
         let b = bosque_con_rama("ses-borrar");
-        crate::acp_sesion_store::guardar_bosque(store.conexion(), &b).expect("guarda");
-        crate::acp_sesion_store::guardar_sesion(
+        crate::acp_session_store::guardar_bosque(store.conexion(), &b).expect("guarda");
+        crate::acp_session_store::guardar_sesion(
             store.conexion(),
             &SesionAcp::nueva("ses-borrar", "/tmp"),
         )
         .expect("guarda la sesion");
 
         let r =
-            crate::acp_sesion_store::borrar_sesion(store.conexion(), "ses-borrar").expect("borra");
+            crate::acp_session_store::borrar_sesion(store.conexion(), "ses-borrar").expect("borra");
         assert_eq!(r.nodos, 3, "los tres nodos se van con la sesión");
         let filas: i64 = store
             .conexion()
@@ -2416,7 +2416,7 @@ mod tests {
             .expect("cuenta");
         assert_eq!(filas, 0, "no queda ningún nodo");
         assert!(
-            crate::acp_sesion_store::cargar_bosque(store.conexion(), "ses-borrar")
+            crate::acp_session_store::cargar_bosque(store.conexion(), "ses-borrar")
                 .expect("carga")
                 .is_none()
         );

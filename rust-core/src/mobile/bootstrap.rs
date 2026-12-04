@@ -41,7 +41,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use crate::reparar_entorno::{Estado, Veredicto};
+use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 
@@ -295,7 +295,7 @@ pub fn repo_por_defecto() -> String {
 }
 
 /// Paso 0: los directorios (prefijo y estado, 0700).
-fn paso_directorios(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_directorios(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let mut fallos: Vec<String> = Vec::new();
     for d in [&cfg.prefijo, &cfg.state_dir] {
         if let Err(e) = std::fs::create_dir_all(d) {
@@ -324,7 +324,7 @@ fn paso_directorios(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 }
 
 /// Paso 2: el binario (delegado en `self_update`).
-fn paso_binario(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_binario(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
     // MEASURED (2026-11-23): el shell delegaba en `megadaemon-core update`
     // (que verifica el sha256 del manifiesto).  Aquí se llama al motor
@@ -358,7 +358,7 @@ fn paso_binario(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 
 /// Paso 3: la credencial.  Sin ella el daemon arranca "sano" pero TODO queda
 /// en 403.
-fn paso_credencial(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_credencial(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let key = cfg.ruta_api_key();
     if key.is_file() {
         let contenido = std::fs::read_to_string(&key).unwrap_or_default();
@@ -397,7 +397,7 @@ fn paso_credencial(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 ///
 /// IDEMPOTENTE: cada clave se escribe **una** vez y el fichero no se toca si
 /// ya está bien (ni siquiera la mtime).
-fn paso_entorno(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_entorno(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let ruta = cfg.ruta_env();
     let claves: Vec<(String, String)> = vec![
         ("MEGADAEMON_STATE_DIR".to_string(), cfg.state_dir.clone()),
@@ -456,7 +456,7 @@ fn paso_entorno(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 }
 
 /// Paso 5: el stack (supervisor + keeper, desde STACK).
-fn paso_stack(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_stack(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let inf = super::instalar::instalar_stack(cfg);
     if !inf.ok() {
         return eslabon(
@@ -490,7 +490,7 @@ fn paso_stack(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 }
 
 /// Paso 6: la URL fija y la publicación del canal.
-fn paso_url_fija(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_url_fija(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let canonica = url_canonica();
     let destino = Path::new(&cfg.state_dir).join(crate::channel::CHANNEL_URL);
     if let Err(e) = super::escribir_url(&destino, &canonica) {
@@ -506,7 +506,7 @@ fn paso_url_fija(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 }
 
 /// Paso 7: la sonda con backoff y el rollback.
-fn paso_sonda(cfg: &super::Config, opts: &Opciones) -> crate::reparar_entorno::Eslabon {
+fn paso_sonda(cfg: &super::Config, opts: &Opciones) -> crate::repair_environment::Eslabon {
     // El reinicio: el supervisor se relanza (él relanza el daemon).
     crate::stack::reiniciar_supervisor();
 

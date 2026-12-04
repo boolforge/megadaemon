@@ -26,7 +26,7 @@
 //! CAÍDA
 //! ------
 //! Si el binario no está instalado, esta tool NO falla: devuelve el
-//! diagnóstico nativo (`diagnostico::recoger()`), que es menos bueno pero
+//! diagnóstico nativo (`diagnostics::recoger()`), que es menos bueno pero
 //! suficiente.  Un diagnóstico que no funciona cuando el sistema está roto
 //! es peor que uno que degrade.
 
@@ -165,7 +165,7 @@ pub fn dispatch(args: &Value) -> Value {
             "accion": accion,
             "fuente": "nativo",
             "aviso": "mddoctor no esta instalado: se devuelve el diagnostico nativo (menos completo)",
-            "diagnostico": crate::diagnostico::recoger()
+            "diagnostico": crate::diagnostics::recoger()
         }),
     }
 }

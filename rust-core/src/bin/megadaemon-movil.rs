@@ -50,20 +50,20 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let sub = args.get(1).map(|s| s.as_str()).unwrap_or("ayuda");
 
-    let cfg = megadaemon_core::movil::Config::desde_entorno();
+    let cfg = megadaemon_core::mobile::Config::desde_entorno();
 
     // El pánico NO se traga: se deja rastro y se sale con el código 70
     // (EX_SOFTWARE), que es el que el instalador reconoce como "el runtime
     // se cayó".  Es idempotente.
-    megadaemon_core::movil::instalar_panic_handler(&cfg);
+    megadaemon_core::mobile::instalar_panic_handler(&cfg);
 
     match sub {
-        "supervise" => megadaemon_core::movil::supervisor::correr(&cfg),
-        "keeper" => megadaemon_core::movil::keeper::correr(&cfg),
-        "tunnel" => megadaemon_core::movil::supervisor::correr_tunel(&cfg),
+        "supervise" => megadaemon_core::mobile::supervisor::correr(&cfg),
+        "keeper" => megadaemon_core::mobile::keeper::correr(&cfg),
+        "tunnel" => megadaemon_core::mobile::supervisor::correr_tunel(&cfg),
         "adb" => {
-            let acfg = megadaemon_core::movil::adb::ConfigAdb::desde_entorno();
-            megadaemon_core::movil::adb::correr(&acfg)
+            let acfg = megadaemon_core::mobile::adb::ConfigAdb::desde_entorno();
+            megadaemon_core::mobile::adb::correr(&acfg)
         }
         "antigravity" => {
             // El `Config` de Antigravity es OTRO tipo que el `Config` del
@@ -72,14 +72,14 @@ fn main() {
             // nombres y los MISMOS valores por defecto que el shell
             // (`deploy/antigravity-task-supervisor.sh`).  Antes se le pasaba
             // `&cfg` (el del móvil) y el crate ya no compilaba (E0308).
-            let acfg = megadaemon_core::movil::antigravity::Config::desde_entorno();
-            megadaemon_core::movil::antigravity::correr_supervisor(&acfg)
+            let acfg = megadaemon_core::mobile::antigravity::Config::desde_entorno();
+            megadaemon_core::mobile::antigravity::correr_supervisor(&acfg)
         }
         "estado" => {
             // `EstadoActor` es un enum plano (no `Serialize`), asi que se
             // imprime con su `Debug`: el JSON es para maquinas y para el
             // diagnostico, no para un humano.
-            let v = megadaemon_core::movil::supervisor::estado_daemon(&cfg);
+            let v = megadaemon_core::mobile::supervisor::estado_daemon(&cfg);
             println!("{}", json!({ "estado": format!("{v:?}") }).to_string());
         }
         "mantenimiento" => {
@@ -91,7 +91,7 @@ fn main() {
                 ),
                 None => json!({ "accion": args.get(2).map(|s| s.as_str()).unwrap_or("estado") }),
             };
-            let v = megadaemon_core::mantenimiento::dispatch(&cuerpo);
+            let v = megadaemon_core::maintenance::dispatch(&cuerpo);
             println!("{}", v.to_string());
             if v.get("ok").and_then(|o| o.as_bool()) == Some(false) {
                 std::process::exit(1);

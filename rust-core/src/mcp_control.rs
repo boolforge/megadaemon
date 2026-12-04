@@ -339,7 +339,7 @@ pub enum McpControlError {
     /// La ruta es un **enlace simbólico** y no se sigue (`O_NOFOLLOW`).
     ///
     /// MEASURED (directiva del jefe, 2026-11-30): el mismo criterio que
-    /// `cola_mensajes::ErrorEcs::Simbolo` y `acp_sesion_store::ErrorStore::RutaNoSegura`.
+    /// `message_queue::ErrorEcs::Simbolo` y `acp_session_store::ErrorStore::RutaNoSegura`.
     RutaNoSegura {
         /// La ruta peligrosa.
         ruta: String,
@@ -776,7 +776,7 @@ fn es_enlace_simbolico(_causa: &std::io::Error) -> bool {
 ///
 /// MEASURED (directiva del jefe, 2026-11-30): al tocar disco, `O_NOFOLLOW` +
 /// `O_CLOEXEC` (std ya pone `O_CLOEXEC` en todo lo que abre).  Es el mismo
-/// patrón que `cola_mensajes::carga` y `acp_sesion_store`: un enlace
+/// patrón que `message_queue::carga` y `acp_sesion_store`: un enlace
 /// simbólico da un error TIPADO, no se sigue en silencio.
 fn abrir_config_para_leer(ruta: &Path) -> std::io::Result<std::fs::File> {
     let mut opciones = std::fs::OpenOptions::new();

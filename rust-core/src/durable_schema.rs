@@ -12,7 +12,7 @@
 //! donde se restaura (`restore`); si difieren, hay una conversion pendiente.
 //!
 //! Donde se usa en el daemon: `crate::task_scheduler` (el journal de tareas
-//! es un esquema durable con version) y `crate::acp_sesion_store` (las filas
+//! es un esquema durable con version) y `crate::acp_session_store` (las filas
 //! de sesion sobreviven a un reinicio).
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; la API

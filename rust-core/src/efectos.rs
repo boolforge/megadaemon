@@ -918,7 +918,7 @@ const ULTIMO_RECURSO: &str =
 /// El estado del contexto del meta-agente, **ya resuelto**.
 ///
 /// MEASURED (2026-11-28, patrón 6): el prompt **no** se escribe a mano aquí:
-/// se le pide al módulo de contexto (`crate::contexto`) que lo arme.  Esta
+/// se le pide al módulo de contexto (`crate::context`) que lo arme.  Esta
 /// función sólo **traduce** lo que el bucle tiene (la tarea, los
 /// proveedores, la memoria de fallos) al modelo del contexto; el módulo
 /// `contexto` es el que decide el orden de los bloques, los recorta si
@@ -927,8 +927,8 @@ fn estado_de_contexto(
     _tarea: &str,
     proveedores: &[ProviderRef],
     fallos: &[String],
-) -> crate::contexto::EstadoContexto {
-    use crate::contexto::{EstadoContexto, ProveedorContexto};
+) -> crate::context::EstadoContexto {
+    use crate::context::{EstadoContexto, ProveedorContexto};
     // La memoria: la cabecera explica el bloque y las entradas son lo que
     // ya falló.  Sin fallos **no hay bloque** (no hay bloques de adorno).
     let memoria = if fallos.is_empty() {
@@ -963,14 +963,14 @@ fn estado_de_contexto(
 /// la tarea, la memoria de fallos y la lista de proveedores.
 ///
 /// MEASURED (2026-11-28, patrón 6): el prompt sale de
-/// `crate::contexto::construir_contexto` (puro: sin red, sin disco, sin
+/// `crate::context::construir_contexto` (puro: sin red, sin disco, sin
 /// modelo) ⇒ los bloques son los canónicos (`[SISTEMA]`, `[REGLAS]`,
 /// `[MEMORIA]`, `[ENTRADA]`) y el prompt es **determinista** (mismo estado
 /// ⇒ mismo prompt, byte a byte).
 pub fn construir_prompt(tarea: &str, proveedores: &[ProviderRef], fallos: &[String]) -> String {
     let estado = estado_de_contexto(tarea, proveedores, fallos);
-    let entrada = crate::contexto::Entrada::nueva(format!("Tarea: {}", tarea));
-    crate::contexto::construir_contexto(&estado, &entrada).to_prompt()
+    let entrada = crate::context::Entrada::nueva(format!("Tarea: {}", tarea));
+    crate::context::construir_contexto(&estado, &entrada).to_prompt()
 }
 
 /// Resumen de lo que ya falló (para el prompt): "acción → error (n veces)".
@@ -1831,7 +1831,7 @@ mod tests {
     #[test]
     fn el_prompt_lo_arma_el_modulo_de_contexto() {
         // MEASURED (2026-11-28, patrón 6): el prompt del meta-agente sale de
-        // `contexto::construir_contexto` => los bloques son los canónicos.
+        // `context::construir_contexto` => los bloques son los canónicos.
         let p = construir_prompt("la tarea", &[prov("seere", true)], &[]);
         assert!(p.contains("[SISTEMA]"), "{}", p);
         assert!(p.contains("[REGLAS]"), "{}", p);
@@ -1896,13 +1896,13 @@ mod tests {
     fn el_prompt_y_el_contexto_coinciden_byte_a_byte() {
         // MEASURED (2026-11-28): el prompt **es** el contexto (no hay dos
         // fuentes de verdad): se puede comparar con el prompt exacto que
-        // arma `contexto::construir_contexto` sin red.
+        // arma `context::construir_contexto` sin red.
         let proveedores = [prov("seere", true)];
         let fallos = vec!["x".to_string()];
         let p = construir_prompt("la tarea", &proveedores, &fallos);
         let estado = estado_de_contexto("la tarea", &proveedores, &fallos);
-        let entrada = crate::contexto::Entrada::nueva("Tarea: la tarea");
-        let ctx = crate::contexto::construir_contexto(&estado, &entrada);
+        let entrada = crate::context::Entrada::nueva("Tarea: la tarea");
+        let ctx = crate::context::construir_contexto(&estado, &entrada);
         assert_eq!(p, ctx.to_prompt());
     }
 }

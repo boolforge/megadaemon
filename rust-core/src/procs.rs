@@ -29,11 +29,11 @@
 //! * Matar exige **firma verificada**: [`matar_con`] / [`matar_firmados`].
 //!   Nunca se toca un proceso ajeno (el patrón de `matar_tr_colgados`).
 //!
-//! Es la **fuente única**: `autorreparacion::SistemaReal::procesos()` delega
+//! Es la **fuente única**: `self_repair::SistemaReal::procesos()` delega
 //! aquí, y el runtime nativo (`megadaemon-movil`) lo usará en vez de repetir
 //! la lógica en shell.
 
-use crate::autorreparacion::Proceso;
+use crate::self_repair::Proceso;
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::Path;

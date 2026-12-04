@@ -26,5 +26,5 @@ pub mod base;
 // relativo se resolvería contra `src/` (y buscaría `src/instalador_pc.rs`,
 // que no existe).  Sin `#[path]`, Rust resuelve el hijo por la RUTA DEL
 // MÓDULO (`pc::instalador_pc`) ⇒ `src/pc/instalador_pc.rs`.  Es la misma
-// regla que usa `movil.rs` con `movil::instalador` → `src/movil/instalador.rs`.
+// regla que usa `movil.rs` con `mobile::instalador` → `src/movil/instalador.rs`.
 pub mod instalador_pc;

@@ -129,7 +129,7 @@ pub fn fuentes() -> Vec<Fuente> {
             id: "instrumentacion",
             nombre: "Instrumentación AGY (estado)",
             tipo: "texto",
-            ruta: crate::instrumentacion_agy::ruta_estado(),
+            ruta: crate::agy_instrumentation::ruta_estado(),
         },
         // MEASURED (2026-11-25): the Antigravity login failed and the real
         // error is NEITHER in the supervisor log NOR in the shim's NDJSON:

@@ -160,7 +160,7 @@ pub fn autocomprobacion() -> Result<String, String> {
 
     // 2) La configuración efectiva se tiene que poder leer (es lo que
     //    usan el cockpit, el daemon y la instrumentación).
-    let cfg = crate::config_efectiva::leer();
+    let cfg = crate::effective_config::leer();
     if !cfg.is_object() {
         return Err("la configuracion efectiva no es un objeto".to_string());
     }
@@ -368,7 +368,7 @@ pub fn intervalo_de_auto_update(minutos: u64) -> u64 {
             return n;
         }
     }
-    let knob = crate::config_efectiva::u64_de("auto_update.intervalo_min", 0);
+    let knob = crate::effective_config::u64_de("auto_update.intervalo_min", 0);
     intervalo_con(knob, minutos)
 }
 
@@ -979,7 +979,7 @@ pub fn ruta_binario_en_servicio() -> String {
             return p;
         }
     }
-    let por_prefijo = crate::reparar_entorno::Config::del_entorno().binario();
+    let por_prefijo = crate::repair_environment::Config::del_entorno().binario();
     if std::path::Path::new(&por_prefijo).exists() {
         return por_prefijo;
     }
@@ -1159,7 +1159,7 @@ mod tests {
         assert_eq!(super::intervalo_con(120, 30), 120);
         // Con la configuracion de fabrica el intervalo es el que dice el
         // mando (30 min, el mismo que antes de que el mando existiera).
-        let knob = crate::config_efectiva::u64_de("auto_update.intervalo_min", 30);
+        let knob = crate::effective_config::u64_de("auto_update.intervalo_min", 30);
         assert_eq!(super::intervalo_de_auto_update(30), super::intervalo_con(knob, 30));
     }
 

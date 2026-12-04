@@ -1,4 +1,4 @@
-//! `movil::local` — el INVENTARIO local del móvil: la "foto" de un árbol.
+//! `mobile::local` — el INVENTARIO local del móvil: la "foto" de un árbol.
 //!
 //! POR QUÉ EXISTE
 //! ---------------
@@ -8,10 +8,10 @@
 //! calcula el SHA-256 de cada fichero ⇒ funciona aunque el daemon esté
 //! roto, que es justo cuando hace falta.
 //!
-//! LA REGLA DE ORO (la misma que en `movil::supervisor`)
+//! LA REGLA DE ORO (la misma que en `mobile::supervisor`)
 //! ------------------------------------------------------
 //! **Cero `Command::new`**: este módulo sólo *mira*.  Escribir es cosa de
-//! [`crate::movil::restaurar`] y [`crate::movil::reparar_entorno`].
+//! [`crate::mobile::restaurar`] y [`crate::mobile::repair_environment`].
 //!
 //! POR QUÉ EL ORDEN ES PARTE DEL CONTRATO
 //! --------------------------------------

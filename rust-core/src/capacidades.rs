@@ -34,7 +34,7 @@
 
 use serde_json::{json, Value};
 
-use crate::cola_mensajes::Cola;
+use crate::message_queue::Cola;
 use crate::subagentes::{CapacidadesCliente, Subagentes};
 
 /// Ruta del fichero donde vive el estado de las capacidades.
@@ -213,7 +213,7 @@ fn contexto(sub: &str, params: &Value) -> Result<Value, String> {
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    let estado = crate::contexto::EstadoContexto {
+    let estado = crate::context::EstadoContexto {
         sistema: params
             .get("sistema")
             .and_then(|v| v.as_str())
@@ -229,8 +229,8 @@ fn contexto(sub: &str, params: &Value) -> Result<Value, String> {
             .and_then(|v| v.as_u64())
             .map(|v| v as usize),
     };
-    let entrada = crate::contexto::Entrada::nueva(texto);
-    let ctx = crate::contexto::construir_contexto(&estado, &entrada);
+    let entrada = crate::context::Entrada::nueva(texto);
+    let ctx = crate::context::construir_contexto(&estado, &entrada);
     let m = &ctx.metadatos;
     Ok(json!({
         "ok": true,
@@ -351,7 +351,7 @@ pub fn despachar(args: &Value) -> Value {
             return json!({ "ok": false, "accion": accion, "error": e, "acciones": acciones() })
         }
     };
-    let ahora = crate::cola_mensajes::ahora_s();
+    let ahora = crate::message_queue::ahora_s();
     let (cliente, supuesto) = cliente(&params);
     let familia = accion.split('.').next().unwrap_or("").to_string();
     let sub = accion
@@ -365,7 +365,7 @@ pub fn despachar(args: &Value) -> Value {
             if let Some(s) = params.get("session_id").and_then(|v| v.as_str()) {
                 cola.registrar_sesion(s);
             }
-            crate::cola_mensajes::opera(&mut cola, &sub, &params, ahora).map_err(|e| e.mensaje())
+            crate::message_queue::opera(&mut cola, &sub, &params, ahora).map_err(|e| e.mensaje())
         }
         "subagente" => crate::subagentes::opera(&mut subs, &cliente, &sub, &params, ahora)
             .map_err(|e| e.mensaje()),

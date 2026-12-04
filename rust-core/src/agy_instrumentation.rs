@@ -30,7 +30,7 @@
 //! THE POLICY LIVES IN THE CONFIG
 //! ------------------------------
 //! `instrumentacion_agy` in `<state>/config.json` decides which parts
-//! are applied (see [`crate::config_efectiva`]).  That way the user decides,
+//! are applied (see [`crate::effective_config`]).  That way the user decides,
 //! from the Web UI, what DEGREE of instrumentation they want.
 
 use serde_json::{json, Value};
@@ -41,18 +41,18 @@ pub const PUERTO_GATEWAY: u16 = 9090;
 
 /// Instrumentation configuration (read from `config.json`).
 fn cfg() -> Value {
-    crate::config_efectiva::valor("instrumentacion_agy").unwrap_or_else(|| json!({}))
+    crate::effective_config::valor("instrumentacion_agy").unwrap_or_else(|| json!({}))
 }
 
 /// Is a section enabled? (by default, yes: the goal is that it starts on its own).
 fn on(clave: &str, defecto: bool) -> bool {
-    crate::config_efectiva::bool_de(&format!("instrumentacion_agy.{clave}"), defecto)
+    crate::effective_config::bool_de(&format!("instrumentacion_agy.{clave}"), defecto)
 }
 
 /// Is the `.so` mode active?  `falso` (the daemon owns the original),
 /// `in situ` (patched in place) or `ninguno`.
 fn modo_so() -> String {
-    crate::config_efectiva::string_de("instrumentacion_agy.modo_so", "falso")
+    crate::effective_config::string_de("instrumentacion_agy.modo_so", "falso")
 }
 
 /// Restarts the Antigravity app so it loads the freshly patched binary.
@@ -66,7 +66,7 @@ fn modo_so() -> String {
 /// become a restart loop (the loop of 1644 restarts the phone suffered in
 /// July), and only if the app is running.
 pub fn reiniciar_app_para_el_binario_nuevo() -> Option<Value> {
-    if !crate::config_efectiva::bool_de("instrumentacion_agy.reiniciar_app", true) {
+    if !crate::effective_config::bool_de("instrumentacion_agy.reiniciar_app", true) {
         return None;
     }
     if !proceso_vivo("com.agy") {
@@ -108,7 +108,7 @@ pub fn reiniciar_app_para_el_binario_nuevo() -> Option<Value> {
 ///
 /// With a **cooldown** of 2 min so that a loop does not kill the LS every 60 s.
 pub fn relanzar_ls_para_el_binario_nuevo() -> Option<Value> {
-    if !crate::config_efectiva::bool_de("instrumentacion_agy.relanzar_ls", true) {
+    if !crate::effective_config::bool_de("instrumentacion_agy.relanzar_ls", true) {
         return None;
     }
     if !proceso_vivo("com.agy") {
@@ -222,7 +222,7 @@ pub fn arranque_de_proceso(pid: &str) -> Option<u64> {
 /// `.so`, the LS has the old binary ⇒ it is relaunched (the app launches
 /// it again).
 pub fn relanzar_ls_si_tiene_el_binario_viejo() -> Option<Value> {
-    if !crate::config_efectiva::bool_de("instrumentacion_agy.relanzar_ls", true) {
+    if !crate::effective_config::bool_de("instrumentacion_agy.relanzar_ls", true) {
         return None;
     }
     if !proceso_vivo("com.agy") {
@@ -585,7 +585,7 @@ pub fn revision_cheap() -> Vec<String> {
             faltan.push("so".to_string());
         }
     }
-    if crate::config_efectiva::bool_de("instrumentacion_agy.puente_mcp", true) {
+    if crate::effective_config::bool_de("instrumentacion_agy.puente_mcp", true) {
         let p = puente_mcp_estado();
         let existe = p.get("existe").and_then(|v| v.as_bool()).unwrap_or(false);
         let al_dia = p
@@ -596,7 +596,7 @@ pub fn revision_cheap() -> Vec<String> {
             faltan.push("puente_mcp".to_string());
         }
     }
-    if crate::config_efectiva::bool_de("instrumentacion_agy.modelo", true) {
+    if crate::effective_config::bool_de("instrumentacion_agy.modelo", true) {
         let (registrado, puente_caido) = estado_modelo();
         // If the bridge is down (the app is not running) the registration
         // cannot be checked: it is NOT a missing piece.
@@ -616,7 +616,7 @@ pub fn revision_cheap() -> Vec<String> {
 /// touching anything.  It is idempotent and cheap: normally it does nothing.
 pub fn bucle_automatico(puerto: u16) {
     let intervalo =
-        crate::config_efectiva::u64_de("instrumentacion_agy.intervalo_s", 60).clamp(15, 3600);
+        crate::effective_config::u64_de("instrumentacion_agy.intervalo_s", 60).clamp(15, 3600);
     // MEASURED (2026-12-04): the knob `instrumentacion_agy.activa` was
     // documented and NOBODY read it: the instrumentation did what it did no
     // matter what the configuration said.  Now it decides: with it off the
@@ -626,7 +626,7 @@ pub fn bucle_automatico(puerto: u16) {
     // `aplicar()` found something to do ⇒ if everything was already in
     // place, the payload was left WITHOUT a plan.  It is written at startup
     // (once): the plan depends on the `.so` (the pclntab), not on the rest.
-    if crate::config_efectiva::bool_de("instrumentacion_agy.plan_hooks", true) {
+    if crate::effective_config::bool_de("instrumentacion_agy.plan_hooks", true) {
         match crate::antigravity_intercept::escribir_plan_para_el_payload(bias_del_ls()) {
             Ok(v) => {
                 eprintln!(
@@ -643,7 +643,7 @@ pub fn bucle_automatico(puerto: u16) {
     loop {
         // MEASURED (2026-12-04): `instrumentacion_agy.activa` decides whether
         // the instrumentation does anything at all.
-        if !crate::config_efectiva::bool_de("instrumentacion_agy.activa", true) {
+        if !crate::effective_config::bool_de("instrumentacion_agy.activa", true) {
             std::thread::sleep(std::time::Duration::from_secs(intervalo));
             continue;
         }
@@ -659,7 +659,7 @@ pub fn bucle_automatico(puerto: u16) {
             intervalo
         };
         std::thread::sleep(std::time::Duration::from_secs(espera));
-        if !crate::config_efectiva::bool_de("instrumentacion_agy.automatica", true) {
+        if !crate::effective_config::bool_de("instrumentacion_agy.automatica", true) {
             continue;
         }
         // MEASURED (2026-11-25): the LS can run for hours with the OLD
@@ -729,7 +729,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     // MEASURED (2026-12-04): the knob `instrumentacion_agy.activa` was
     // documented and NOBODY read it.  Now it decides: with the
     // instrumentation off there is nothing to apply.
-    if !crate::config_efectiva::bool_de("instrumentacion_agy.activa", true) {
+    if !crate::effective_config::bool_de("instrumentacion_agy.activa", true) {
         return json!({
             "ok": true,
             "piezas": [],
@@ -800,7 +800,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     }
 
     // --- 2) MegaDaemon as a model ------------------------------------
-    if crate::config_efectiva::bool_de("instrumentacion_agy.modelo", true) {
+    if crate::effective_config::bool_de("instrumentacion_agy.modelo", true) {
         let (_, puente_caido) = estado_modelo();
         if puente_caido || !proceso_vivo("com.agy") {
             // The app is not running: the registration is done by RPC against
@@ -828,7 +828,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     }
 
     // --- 3) MCP bridge ------------------------------------------------
-    if crate::config_efectiva::bool_de("instrumentacion_agy.puente_mcp", true) {
+    if crate::effective_config::bool_de("instrumentacion_agy.puente_mcp", true) {
         match sincronizar_puente_mcp() {
             Ok(v) => {
                 let cambios = v.get("cambios").and_then(|x| x.as_u64()).unwrap_or(0);
@@ -850,11 +850,11 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     }
 
     // --- 4) MITM of the conversation DB -------------------------------
-    if crate::config_efectiva::bool_de("instrumentacion_agy.mitm_db", false) {
+    if crate::effective_config::bool_de("instrumentacion_agy.mitm_db", false) {
         let ocultar: Vec<String> =
-            crate::config_efectiva::vector_de("instrumentacion_agy.ocultar").unwrap_or_default();
+            crate::effective_config::vector_de("instrumentacion_agy.ocultar").unwrap_or_default();
         let reescribir: Vec<(String, String)> =
-            crate::config_efectiva::pares_de("instrumentacion_agy.reescribir")
+            crate::effective_config::pares_de("instrumentacion_agy.reescribir")
                 .unwrap_or_default()
                 .into_iter()
                 .collect();
@@ -890,7 +890,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     // itself (no network, no Release).  MEASURED (2026-11-24): it used to be
     // an isolated crate with its own build and the phone downloaded it from a
     // separate Release ⇒ if that job failed, the phone had no instrumentation.
-    if crate::config_efectiva::bool_de("instrumentacion_agy.payload_frida", true) {
+    if crate::effective_config::bool_de("instrumentacion_agy.payload_frida", true) {
         match crate::hooks_payload::instalar_embebido() {
             None => {}
             Some(v) if v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) => {
@@ -906,7 +906,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     // --- 5) The permission grants: the LS only accepts `command(...)` and
     // `n(...)`.  Any other form is rejected and **the app paints it in the
     // UI** (the "text wall").  They are sanitized as soon as they appear.
-    if crate::config_efectiva::bool_de("instrumentacion_agy.sanear_grants", true) {
+    if crate::effective_config::bool_de("instrumentacion_agy.sanear_grants", true) {
         match crate::antigravity_clone::sanear_grants_permisos() {
             Ok(0) => {}
             Ok(n) => piezas.push(json!({
@@ -921,7 +921,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     // The `.so` just changed ⇒ its addresses may have changed:
     // the plan is re-resolved with the pclntab and rewritten (the payload
     // reads it from `/data/local/tmp/megadaemon/hooks-plan.txt`).
-    if crate::config_efectiva::bool_de("instrumentacion_agy.plan_hooks", true) {
+    if crate::effective_config::bool_de("instrumentacion_agy.plan_hooks", true) {
         match crate::antigravity_intercept::escribir_plan_para_el_payload(bias_del_ls()) {
             Ok(v) => {
                 piezas.push(json!({ "pieza": "plan_hooks", "estado": "aplicado", "detalle": v }))
@@ -1315,20 +1315,20 @@ pub fn modos() -> Value {
 /// The knobs (what can be fine-tuned) with their default values.
 pub fn knobs() -> Value {
     let ocultar =
-        crate::config_efectiva::vector_de("instrumentacion_agy.ocultar").unwrap_or_default();
-    let reescribir = crate::config_efectiva::pares_de("instrumentacion_agy.reescribir")
+        crate::effective_config::vector_de("instrumentacion_agy.ocultar").unwrap_or_default();
+    let reescribir = crate::effective_config::pares_de("instrumentacion_agy.reescribir")
         .unwrap_or_default()
         .into_iter()
         .map(|(k, v)| json!({"clave": k, "valor": v}))
         .collect::<Vec<Value>>();
     json!({
         "modo_so": modo_so(),
-        "intervalo_s": crate::config_efectiva::u64_de("instrumentacion_agy.intervalo_s", 60),
+        "intervalo_s": crate::effective_config::u64_de("instrumentacion_agy.intervalo_s", 60),
         "ocultar": ocultar,
         "reescribir": reescribir,
-        "reiniciar_app": crate::config_efectiva::bool_de("instrumentacion_agy.reiniciar_app", true),
-        "relanzar_ls": crate::config_efectiva::bool_de("instrumentacion_agy.relanzar_ls", true),
-        "automatica": crate::config_efectiva::bool_de("instrumentacion_agy.automatica", true),
+        "reiniciar_app": crate::effective_config::bool_de("instrumentacion_agy.reiniciar_app", true),
+        "relanzar_ls": crate::effective_config::bool_de("instrumentacion_agy.relanzar_ls", true),
+        "automatica": crate::effective_config::bool_de("instrumentacion_agy.automatica", true),
     })
 }
 
@@ -1391,10 +1391,10 @@ pub fn guardar_knobs(cambios: &Value) -> Value {
         }
     }
     let cambios = json!({"instrumentacion_agy": Value::Object(dentro)});
-    if let Err(e) = crate::config_efectiva::validar(&cambios) {
+    if let Err(e) = crate::effective_config::validar(&cambios) {
         return json!({"ok": false, "error": "config_invalida", "motivo": e});
     }
-    match crate::config_efectiva::escribir(&cambios) {
+    match crate::effective_config::escribir(&cambios) {
         Ok(_) => json!({"ok": true, "knobs": knobs(), "motivo": "knobs saved"}),
         Err(e) => json!({"ok": false, "error": "no_se_pudo_guardar", "motivo": e}),
     }
@@ -1413,7 +1413,7 @@ pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Val
     } else {
         json!({"instrumentacion_agy": {clave: activar}})
     };
-    if let Err(e) = crate::config_efectiva::escribir(&cambios) {
+    if let Err(e) = crate::effective_config::escribir(&cambios) {
         return json!({"ok": false, "error": "no_se_pudo_guardar_la_config", "motivo": e});
     }
     // 2) The effect: ONLY that piece.
@@ -1487,10 +1487,10 @@ fn aplicar_pieza(id: &str, activar: bool, puerto: u16, confirmar: bool) -> Value
         }
         "mitm_db" => {
             let ocultar: Vec<String> =
-                crate::config_efectiva::vector_de("instrumentacion_agy.ocultar")
+                crate::effective_config::vector_de("instrumentacion_agy.ocultar")
                     .unwrap_or_default();
             let reescribir: Vec<(String, String)> =
-                crate::config_efectiva::pares_de("instrumentacion_agy.reescribir")
+                crate::effective_config::pares_de("instrumentacion_agy.reescribir")
                     .unwrap_or_default()
                     .into_iter()
                     .collect();
@@ -1541,7 +1541,7 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
     let valores = modo.get("valores").cloned().unwrap_or(json!({}));
     // The mode's policy (all at once).
     let cambios = json!({"instrumentacion_agy": valores});
-    if let Err(e) = crate::config_efectiva::escribir(&cambios) {
+    if let Err(e) = crate::effective_config::escribir(&cambios) {
         return json!({"ok": false, "error": "no_se_pudo_guardar_la_config", "motivo": e});
     }
     // And only what has CHANGED (efficiency: what is already fine is left

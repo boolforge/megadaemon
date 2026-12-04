@@ -39,12 +39,12 @@
 //! `megadaemon-movil supervise`.  Este módulo reconoce **las dos** formas,
 //! para que el diagnóstico y el guardián sirvan durante la transición.
 
-use crate::autorreparacion::{Proceso, Rol};
+use crate::self_repair::{Proceso, Rol};
 use crate::procs;
 
 /// El rol de un proceso del stack del móvil.
 ///
-/// Los cinco primeros son los de [`crate::autorreparacion::Rol`] (los que
+/// Los cinco primeros son los de [`crate::self_repair::Rol`] (los que
 /// ya clasifica el motor de autorreparación).  Los dos últimos son los que
 /// el runtime nativo añade.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -152,7 +152,7 @@ pub fn rol_nativo(argv: &[String]) -> Option<RolMovil> {
 /// que es la de Magisk; si tu despliegue usa otra, usa
 /// [`clasificar_con_ruta`] o [`clasificar_con`].
 pub fn clasificar(argv: &[String]) -> Option<RolMovil> {
-    clasificar_con_ruta(argv, crate::movil::RUTA_SUPERVISOR_CANONICO)
+    clasificar_con_ruta(argv, crate::mobile::RUTA_SUPERVISOR_CANONICO)
 }
 
 /// Clasifica un `argv` con la ruta del supervisor que se le pase.
@@ -173,9 +173,9 @@ pub fn clasificar_con_ruta(argv: &[String], ruta_supervisor: &str) -> Option<Rol
 /// ya sabe distinguir los roles del stack heredado).
 ///
 /// Es la vía "de verdad" cuando el llamante ya tiene una
-/// [`crate::autorreparacion::Config`] (por ejemplo el diagnóstico del
-/// daemon).  Delega en [`crate::autorreparacion::rol_de`].
-pub fn clasificar_con(cfg: &crate::autorreparacion::Config, argv: &[String]) -> Option<RolMovil> {
+/// [`crate::self_repair::Config`] (por ejemplo el diagnóstico del
+/// daemon).  Delega en [`crate::self_repair::rol_de`].
+pub fn clasificar_con(cfg: &crate::self_repair::Config, argv: &[String]) -> Option<RolMovil> {
     if let Some(rol) = rol_nativo(argv) {
         return Some(rol);
     }
@@ -187,7 +187,7 @@ pub fn clasificar_con(cfg: &crate::autorreparacion::Config, argv: &[String]) -> 
         argv: argv.to_vec(),
         legible: true,
     };
-    crate::autorreparacion::rol_de(&p, cfg)
+    crate::self_repair::rol_de(&p, cfg)
         .map(RolMovil::de_rol)
         .and_then(|rol| refinar(rol, argv))
 }
@@ -212,9 +212,9 @@ fn refinar(rol: RolMovil, argv: &[String]) -> Option<RolMovil> {
 }
 
 /// La clasificación del stack **heredado** (shell), sin depender del
-/// [`crate::autorreparacion::Config`].
+/// [`crate::self_repair::Config`].
 ///
-/// Es la MISMA regla que [`crate::autorreparacion::rol_de`] (elemento a
+/// Es la MISMA regla que [`crate::self_repair::rol_de`] (elemento a
 /// elemento, nunca por subcadena), expuesta como función **pura** para que
 /// se pueda probar sin construir una `Config`.
 pub fn clasificar_legado(argv: &[String], ruta_supervisor: &str) -> Option<RolMovil> {

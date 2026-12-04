@@ -291,9 +291,9 @@ pub struct Config {
     /// La configuración del motor base (`reparar_entorno`).
     ///
     /// OJO: el **binario en servicio** lo manda `Config::binario()` (que es
-    /// `reparar_entorno::Config::binario()`): `/data/local/tmp` es VOLÁTIL
+    /// `repair_environment::Config::binario()`): `/data/local/tmp` es VOLÁTIL
     /// y el móvil usa `/data/adb/megadaemon/`.
-    pub entorno: crate::reparar_entorno::Config,
+    pub entorno: crate::repair_environment::Config,
     /// Directorio de los scripts de Magisk (`service.d`).
     pub service_d: String,
     /// Ruta del script del túnel.
@@ -317,9 +317,9 @@ pub struct Config {
 impl Config {
     /// Configuración autodetectada.
     pub fn del_entorno() -> Config {
-        // Las rutas vienen del motor base (`reparar_entorno::Config`): una
+        // Las rutas vienen del motor base (`repair_environment::Config`): una
         // sola fuente de verdad (aquí no se repite ninguna).
-        let entorno = crate::reparar_entorno::Config::del_entorno();
+        let entorno = crate::repair_environment::Config::del_entorno();
         let service_d = entorno.service_d.clone();
         let puerto = entorno.puerto;
         let ruta_cloudflared = entorno.ruta_cloudflared.clone();
@@ -330,12 +330,12 @@ impl Config {
             ruta_watchdog: entorno.ruta_watchdog.clone(),
             ruta_adb_tcp,
             puerto,
-            max_por_hora: crate::config_efectiva::u64_de("autorreparacion.max_por_hora", 3) as u32,
-            enfriamiento_s: (crate::config_efectiva::u64_de("autorreparacion.enfriamiento_min", 30)
+            max_por_hora: crate::effective_config::u64_de("autorreparacion.max_por_hora", 3) as u32,
+            enfriamiento_s: (crate::effective_config::u64_de("autorreparacion.enfriamiento_min", 30)
                 as i64)
                 * 60,
             backoff_min: vec![5, 15, 45, 120],
-            intervalo_min: crate::config_efectiva::u64_de("autorreparacion.ciclo_min", 10),
+            intervalo_min: crate::effective_config::u64_de("autorreparacion.ciclo_min", 10),
             entorno,
         }
     }
@@ -1897,8 +1897,8 @@ impl Sistema for SistemaReal {
     }
 
     fn reparar_entorno_base(&self) -> Vec<String> {
-        let cfg = crate::reparar_entorno::Config::del_entorno();
-        let v = crate::reparar_entorno::reparar(&crate::reparar_entorno::FsEntorno, &cfg);
+        let cfg = crate::repair_environment::Config::del_entorno();
+        let v = crate::repair_environment::reparar(&crate::repair_environment::FsEntorno, &cfg);
         v.eslabones
             .iter()
             .map(|e| format!("{}: {} ({})", e.nombre, e.estado.as_str(), e.toca))
@@ -1938,8 +1938,8 @@ impl Sistema for SistemaReal {
     }
 
     fn eslabones_entorno(&self) -> Vec<Value> {
-        let cfg = crate::reparar_entorno::Config::del_entorno();
-        crate::reparar_entorno::verificar(&crate::reparar_entorno::FsEntorno, &cfg)
+        let cfg = crate::repair_environment::Config::del_entorno();
+        crate::repair_environment::verificar(&crate::repair_environment::FsEntorno, &cfg)
             .iter()
             .map(|e| {
                 json!({
@@ -1954,9 +1954,9 @@ impl Sistema for SistemaReal {
     }
 
     fn informe_entorno(&self) -> Vec<String> {
-        let cfg = crate::reparar_entorno::Config::del_entorno();
-        let eslabones = crate::reparar_entorno::verificar(&crate::reparar_entorno::FsEntorno, &cfg);
-        crate::reparar_entorno::Veredicto {
+        let cfg = crate::repair_environment::Config::del_entorno();
+        let eslabones = crate::repair_environment::verificar(&crate::repair_environment::FsEntorno, &cfg);
+        crate::repair_environment::Veredicto {
             eslabones,
             reparado: false,
         }
@@ -2356,7 +2356,7 @@ mod tests {
 
     fn cfg_de_prueba() -> Config {
         Config {
-            entorno: crate::reparar_entorno::Config {
+            entorno: crate::repair_environment::Config {
                 prefijo: "/data/adb/megadaemon".to_string(),
                 prefijo_legacy: "/data/local/tmp/megadaemon".to_string(),
                 state_dir: "/data/adb/megadaemon/state".to_string(),

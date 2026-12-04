@@ -43,7 +43,7 @@ pub fn rate_max_requests() -> u32 {
     // constant.  Now the configuration decides, and the environment still
     // wins over it (the configuration engine applies `MEGADAEMON_RATE_MAX`
     // on top of it).
-    crate::config_efectiva::u64_de("seguridad.rate_max_peticiones", RATE_MAX_REQUESTS as u64) as u32
+    crate::effective_config::u64_de("seguridad.rate_max_peticiones", RATE_MAX_REQUESTS as u64) as u32
 }
 
 /// ¿Hay que exigir la clave aunque no haya ninguna configurada?
@@ -56,7 +56,7 @@ pub fn exigir_api_key() -> bool {
     if let Ok(v) = std::env::var("MEGADAEMON_REQUIRE_API_KEY") {
         return matches!(v.trim(), "1" | "true" | "yes" | "on");
     }
-    crate::config_efectiva::bool_de("seguridad.exigir_api_key", false)
+    crate::effective_config::bool_de("seguridad.exigir_api_key", false)
 }
 
 /// ¿El límite de ritmo se aplica a esta IP?
@@ -71,7 +71,7 @@ pub fn rate_applies_to(ip: &IpAddr) -> bool {
     // exacta: solo el "1" lo activa).
     let force = match std::env::var("MEGADAEMON_RATE_LOOPBACK") {
         Ok(v) => v.trim() == "1",
-        Err(_) => crate::config_efectiva::bool_de("seguridad.rate_loopback", false),
+        Err(_) => crate::effective_config::bool_de("seguridad.rate_loopback", false),
     };
     if force {
         return true;

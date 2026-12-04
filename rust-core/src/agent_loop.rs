@@ -1253,7 +1253,7 @@ mod tests {
     #[test]
     fn el_prompt_lleva_los_bloques_canonicos_del_contexto() {
         // MEASURED (2026-11-28, patrón 6): `build_prompt` (el ancla estable)
-        // ya NO arma el prompt a mano: lo arma `crate::contexto`
+        // ya NO arma el prompt a mano: lo arma `crate::context`
         // (`construir_contexto`).  Los bloques canónicos son la prueba.
         let path = tmp_path("prompt-bloques");
         let _ = fs::remove_file(&path);

@@ -1,4 +1,4 @@
-//! `movil::reparar_entorno` — los **ESLABONES** del entorno en el MÓVIL.
+//! `mobile::repair_environment` — los **ESLABONES** del entorno en el MÓVIL.
 //!
 //! POR QUÉ EXISTE
 //! ---------------
@@ -68,11 +68,11 @@ impl Config {
     /// La configuración autodetectada.
     ///
     /// El prefijo sale de `MEGADAEMON_PREFIJO` y, si no está, del
-    /// [`crate::movil::local::PREFIJO_MOVIL`].
+    /// [`crate::mobile::local::PREFIJO_MOVIL`].
     pub fn del_entorno() -> Config {
         let prefijo = match std::env::var("MEGADAEMON_PREFIJO") {
             Ok(p) if !p.trim().is_empty() => PathBuf::from(p.trim()),
-            _ => PathBuf::from(crate::movil::local::PREFIJO_MOVIL),
+            _ => PathBuf::from(crate::mobile::local::PREFIJO_MOVIL),
         };
         Config::con_prefijo(&prefijo)
     }

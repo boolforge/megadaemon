@@ -1471,7 +1471,7 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
         // "arreglate" al movil.  Es el MISMO camino que la API y el MCP
         // (una sola implementacion) y el motor se guarda el presupuesto
         // ⇒ no puede entrar en bucle.
-        "autorreparar" | "reparar_entorno" => crate::autorreparacion::tool_dispatch(args),
+        "autorreparar" | "reparar_entorno" => crate::self_repair::tool_dispatch(args),
         other => err(
             "unknown_tool",
             &format!("herramienta desconocida: {}", other),

@@ -956,7 +956,7 @@ pub fn asegurar_tunel(
     // --- 1) ¿hay uno vivo? ----------------------------------------------
     let registrado = procs::pid_estado(&cfg.pid_cloudflared);
     let (candidatos, _) = roles::barrido(roles::RolMovil::Cloudflared);
-    let vivos: Vec<&crate::autorreparacion::Proceso> = candidatos
+    let vivos: Vec<&crate::self_repair::Proceso> = candidatos
         .iter()
         .filter(|p| {
             p.argv
@@ -1842,10 +1842,10 @@ pub fn abrir_log(ruta: &Path) -> Option<std::fs::File> {
 
 /// El hijo se **`setsid`** (no es hijo del supervisor ⇒ no muere con él).
 ///
-/// El `unsafe` vive en [`crate::movil::sys`] (la frontera): aquí no hay ni
+/// El `unsafe` vive en [`crate::mobile::sys`] (la frontera): aquí no hay ni
 /// una línea de `libc`.
 pub fn desensillar_publica(cmd: &mut std::process::Command) {
-    crate::movil::sys::desensillar(cmd);
+    crate::mobile::sys::desensillar(cmd);
 }
 
 /// ¿El fichero es ejecutable?
@@ -1939,9 +1939,9 @@ fn temp_maxima() -> Option<i64> {
 
 /// El disco libre (kB) de la partición de datos del móvil.
 ///
-/// El `unsafe` (la llamada a `statvfs`) vive en [`crate::movil::sys`].
+/// El `unsafe` (la llamada a `statvfs`) vive en [`crate::mobile::sys`].
 fn disco_libre_kb() -> Option<i64> {
-    crate::movil::sys::disco_libre_kb("/storage/emulated/0")
+    crate::mobile::sys::disco_libre_kb("/storage/emulated/0")
 }
 
 /// El RSS del daemon (kB), leído de `/proc/<pid>/status` (sin `awk`).

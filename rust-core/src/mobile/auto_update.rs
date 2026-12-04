@@ -32,7 +32,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::reparar_entorno::{Estado, Veredicto};
+use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 

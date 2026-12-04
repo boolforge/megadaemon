@@ -329,7 +329,7 @@ pub struct Entorno {
 
 impl Entorno {
     /// Entorno real del móvil (rutas medidas).
-    pub fn movil() -> Entorno {
+    pub fn mobile() -> Entorno {
         Entorno {
             prefijo: PathBuf::from("/data/adb/megadaemon"),
             estado: PathBuf::from("/data/adb/megadaemon/state"),

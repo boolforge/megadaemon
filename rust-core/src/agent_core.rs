@@ -800,9 +800,9 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
             // se actualizara sola y que se buscaran los modelos GRATIS.
             // La fuente real es la API del catalogo (468 modelos, 15 gratis,
             // medidos el 2026-12-03).
-            match crate::catalogo_vivo::refrescar() {
+            match crate::live_catalog::refrescar() {
                 Ok(v) => {
-                    let libres = crate::catalogo_vivo::libres(&v);
+                    let libres = crate::live_catalog::libres(&v);
                     let ids: Vec<String> = libres
                         .iter()
                         .filter_map(|m| m.get("id").and_then(|x| x.as_str()).map(|s| s.to_string()))
@@ -817,7 +817,7 @@ pub fn execute(kind: &str, payload: &Value) -> Value {
                         ),
                         "detail": {
                             "free_models": ids,
-                            "catalog": crate::catalogo_vivo::vista(""),
+                            "catalog": crate::live_catalog::vista(""),
                         },
                     })
                 }

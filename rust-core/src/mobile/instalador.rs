@@ -41,8 +41,8 @@
 //!    ```
 //!
 //!    Los seis frontalitos cuelgan de [`instalador`] y se alcanzan como
-//!    `crate::movil::instalador::<frontalito>::…`.  Si el root quiere los
-//!    nombres cortos (`crate::movil::instalar::…`), basta con que en
+//!    `crate::mobile::instalador::<frontalito>::…`.  Si el root quiere los
+//!    nombres cortos (`crate::mobile::instalar::…`), basta con que en
 //!    `movil.rs` añada
 //!    `pub use instalador::{auto_update, bootstrap, canal, fix, instalar};`.
 //! 2. **`rust-core/src/main.rs`**: un grupo de subcomandos.  Contrato
@@ -117,7 +117,7 @@ pub(crate) mod pruebas;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-use crate::reparar_entorno::{Eslabon, Estado, Veredicto};
+use crate::repair_environment::{Eslabon, Estado, Veredicto};
 
 /// Prefijo **persistente** de la instalación en Android.
 ///

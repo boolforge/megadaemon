@@ -173,9 +173,9 @@ fn sanear_valor(v: &mut serde_json::Value, corregidas: &mut usize) {
 /// Ruta del binario canónico respetando `MEGADAEMON_PREFIX`.
 ///
 /// Es la MISMA ruta que usa el reparador de entorno
-/// ([`crate::reparar_entorno::Config::binario`]) ⇒ una sola fuente de verdad.
+/// ([`crate::repair_environment::Config::binario`]) ⇒ una sola fuente de verdad.
 pub fn bin_canonico() -> String {
-    crate::reparar_entorno::Config::del_entorno().binario()
+    crate::repair_environment::Config::del_entorno().binario()
 }
 /// Repositorio público.
 pub const REPO: &str = "boolforge/megadaemon";

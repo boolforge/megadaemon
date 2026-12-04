@@ -49,32 +49,32 @@ use std::path::Path;
 /// they are read from the configuration, which the environment can still
 /// override (the environment wins, as everywhere else).
 pub fn voice_enabled() -> bool {
-    crate::config_efectiva::bool_de("agente.voz", false)
+    crate::effective_config::bool_de("agente.voz", false)
 }
 
 /// Segundos entre ticks del bucle autónomo.
 pub fn voice_interval_secs() -> i64 {
-    crate::config_efectiva::u64_de("agente.voz_intervalo_s", 180).clamp(30, 86_400) as i64
+    crate::effective_config::u64_de("agente.voz_intervalo_s", 180).clamp(30, 86_400) as i64
 }
 
 /// Segundos mínimos entre dos acciones.
 pub fn voice_cooldown_secs() -> i64 {
-    crate::config_efectiva::u64_de("agente.voz_cooldown_s", 60).min(86_400) as i64
+    crate::effective_config::u64_de("agente.voz_cooldown_s", 60).min(86_400) as i64
 }
 
 /// Máx. acciones por hora (presupuesto duro: el móvil no es una granja).
 pub fn voice_budget_per_hour() -> i64 {
-    crate::config_efectiva::u64_de("agente.voz_max_acciones_hora", 6).min(10_000) as i64
+    crate::effective_config::u64_de("agente.voz_max_acciones_hora", 6).min(10_000) as i64
 }
 
 /// Segundos de vida de un peer para considerarlo "vivo".
 pub fn voice_peer_ttl_secs() -> i64 {
-    crate::config_efectiva::u64_de("agente.voz_peer_ttl_s", 900).clamp(30, 86_400) as i64
+    crate::effective_config::u64_de("agente.voz_peer_ttl_s", 900).clamp(30, 86_400) as i64
 }
 
 /// Lease con el que la voz reclama una tarea.
 pub fn voice_lease_secs() -> i64 {
-    crate::config_efectiva::u64_de("agente.voz_lease_s", 900).clamp(60, 86_400) as i64
+    crate::effective_config::u64_de("agente.voz_lease_s", 900).clamp(60, 86_400) as i64
 }
 
 // ------------------------------------------------------------------------ //

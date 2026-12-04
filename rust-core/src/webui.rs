@@ -2339,7 +2339,7 @@ pub fn config_delegacion_efectiva(estado: &Value) -> Value {
         .unwrap_or(Value::Null);
     json!({
         "global": {
-            "ciclo_min": crate::config_efectiva::u64_de("delegacion.ciclo_min", 30),
+            "ciclo_min": crate::effective_config::u64_de("delegacion.ciclo_min", 30),
             "daily_cap_usd": hoy.get("limit_usd").cloned().unwrap_or(Value::Null),
             "auto": true,
             "state_path": delegate_state_path().to_string_lossy(),
@@ -5841,7 +5841,7 @@ pub fn logs_view(query: &str) -> Value {
 
 /// **Config**: full report (values, factory, what was edited).
 pub fn config_view() -> Value {
-    crate::config_efectiva::informe()
+    crate::effective_config::informe()
 }
 
 /// **Config**: applies changes (validates before writing).
@@ -5851,10 +5851,10 @@ pub fn config_apply(body: &Value) -> Value {
     if !cambios.is_object() || cambios.as_object().map(|o| o.is_empty()).unwrap_or(true) {
         return json!({"ok": false, "error": "there is nothing to apply"});
     }
-    if let Err(e) = crate::config_efectiva::validar(&cambios) {
+    if let Err(e) = crate::effective_config::validar(&cambios) {
         return json!({"ok": false, "error": e});
     }
-    match crate::config_efectiva::escribir(&cambios) {
+    match crate::effective_config::escribir(&cambios) {
         Ok(cfg) => {
             // MEASURED (2026-12-03): a key that the USER changes is a
             // DECISION: the engine that creates configurations must not
@@ -6252,16 +6252,16 @@ pub fn quota_view() -> Value {
         "estado": crate::quota_guard::estado(None),
         "aviso": crate::quota_guard::aviso_para_agente(),
         "presupuesto": crate::providers::daily_budget_snapshot(),
-        "config": crate::config_efectiva::valor("cuota"),
+        "config": crate::effective_config::valor("cuota"),
     })
 }
 
 /// **AGY instrumentation**: live state of each piece.
 pub fn instrumentacion_view() -> Value {
-    let est = crate::instrumentacion_agy::estado();
-    let piezas = crate::instrumentacion_agy::piezas_lista(&est);
-    let modos = crate::instrumentacion_agy::modos();
-    let knobs = crate::instrumentacion_agy::knobs();
+    let est = crate::agy_instrumentation::estado();
+    let piezas = crate::agy_instrumentation::piezas_lista(&est);
+    let modos = crate::agy_instrumentation::modos();
+    let knobs = crate::agy_instrumentation::knobs();
     let mut v = est;
     if let Some(o) = v.as_object_mut() {
         // MEASURED (2026-12-01): the plain state did not say which pieces can
@@ -6288,34 +6288,34 @@ pub fn instrumentacion_apply(body: &Value) -> Value {
     let puerto = body
         .get("puerto")
         .and_then(|v| v.as_u64())
-        .unwrap_or(crate::instrumentacion_agy::PUERTO_GATEWAY as u64) as u16;
+        .unwrap_or(crate::agy_instrumentation::PUERTO_GATEWAY as u64) as u16;
     match accion.as_str() {
-        "aplicar" => crate::instrumentacion_agy::aplicar(puerto, confirmar),
-        "plan" => crate::instrumentacion_agy::plan(),
-        "restore" => crate::instrumentacion_agy::dispatch(
+        "aplicar" => crate::agy_instrumentation::aplicar(puerto, confirmar),
+        "plan" => crate::agy_instrumentation::plan(),
+        "restore" => crate::agy_instrumentation::dispatch(
             &json!({"accion": "restore", "confirmar": confirmar}),
         ),
         // MEASURED (2026-12-01): the UI had no way to act on ONE piece (all or
         // nothing).  This is what was missing for "enable and disable" to be
         // really granular.
-        "piezas" => crate::instrumentacion_agy::piezas(),
+        "piezas" => crate::agy_instrumentation::piezas(),
         "pieza" => {
             let pieza = body.get("pieza").and_then(|v| v.as_str()).unwrap_or("");
             let activar = body
                 .get("activar")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(true);
-            crate::instrumentacion_agy::conmutar(pieza, activar, puerto, confirmar)
+            crate::agy_instrumentation::conmutar(pieza, activar, puerto, confirmar)
         }
-        "modos" => json!({"ok": true, "modos": crate::instrumentacion_agy::modos()}),
+        "modos" => json!({"ok": true, "modos": crate::agy_instrumentation::modos()}),
         "modo" => {
             let modo = body.get("modo").and_then(|v| v.as_str()).unwrap_or("");
-            crate::instrumentacion_agy::aplicar_modo(modo, puerto, confirmar)
+            crate::agy_instrumentation::aplicar_modo(modo, puerto, confirmar)
         }
-        "knobs" => json!({"ok": true, "knobs": crate::instrumentacion_agy::knobs()}),
+        "knobs" => json!({"ok": true, "knobs": crate::agy_instrumentation::knobs()}),
         "config" => {
             let cambios = body.get("config").cloned().unwrap_or(json!({}));
-            crate::instrumentacion_agy::guardar_knobs(&cambios)
+            crate::agy_instrumentation::guardar_knobs(&cambios)
         }
         other => json!({"ok": false, "error": format!("accion_desconocida: {other}"),
                        "motivo": "actions: aplicar|plan|restore|piezas|pieza|modos|modo|knobs|config"}),
@@ -6396,12 +6396,12 @@ pub fn diagnostico_apply(body: &Value) -> Value {
                     "error": "confirmar=true is required to publish to Drive",
                 });
             }
-            match crate::diagnostico::publicar() {
+            match crate::diagnostics::publicar() {
                 Ok(v) => v,
                 Err(e) => json!({"ok": false, "error": e}),
             }
         }
-        _ => crate::diagnostico::recoger(),
+        _ => crate::diagnostics::recoger(),
     }
 }
 
@@ -6455,11 +6455,11 @@ pub fn backups_view() -> Value {
         "generated_at": now_iso(),
         "drive": {
             "configurado": std::path::Path::new(&std::env::var("MEGADAEMON_GDRIVE_CREDENTIALS").unwrap_or_default()).exists(),
-            "raiz": crate::config_efectiva::string_de("drive.raiz", "MegaDaemon"),
+            "raiz": crate::effective_config::string_de("drive.raiz", "MegaDaemon"),
         },
         "inventario": inventario_backups(),
         "jobs": jobs_recientes(),
-        "config": crate::config_efectiva::valor("drive"),
+        "config": crate::effective_config::valor("drive"),
     })
 }
 
@@ -6545,9 +6545,9 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("GET", "/api/v2/quota") => quota_view(),
             ("GET", "/api/v2/models") => {
                 let q = query_get(query, "q").unwrap_or_default();
-                crate::catalogo_vivo::vista(&q)
+                crate::live_catalog::vista(&q)
             }
-            ("POST", "/api/v2/models") => match crate::catalogo_vivo::refrescar() {
+            ("POST", "/api/v2/models") => match crate::live_catalog::refrescar() {
                 Ok(v) => json!({
                     "ok": true,
                     "summary": format!(
@@ -6555,7 +6555,7 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
                         v["total"].clone(),
                         v["free"].clone()
                     ),
-                    "detail": crate::catalogo_vivo::vista(""),
+                    "detail": crate::live_catalog::vista(""),
                 }),
                 Err(e) => json!({
                     "ok": false,
@@ -6567,7 +6567,7 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("POST", "/api/v2/instrumentacion") => instrumentacion_apply(&b),
             ("GET", "/api/v2/stack") => stack_view(),
             ("POST", "/api/v2/stack") => stack_apply(&b),
-            ("GET", "/api/v2/diagnostico") => crate::diagnostico::recoger(),
+            ("GET", "/api/v2/diagnostico") => crate::diagnostics::recoger(),
             ("POST", "/api/v2/diagnostico") => diagnostico_apply(&b),
             ("GET", "/api/v2/backups") => backups_view(),
             ("GET", "/api/v2/inventario") => inventario_api(),

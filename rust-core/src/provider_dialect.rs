@@ -19,7 +19,7 @@
 //!    (`<thinking>...</thinking>`) en vez de perderlo en silencio.
 //!
 //! ESTE MODULO NO EDITA `llm_gateway.rs`: es una pieza propia que el gateway
-//! llama (`dialecto_proveedor::sanear_bloques_thinking(&mut cuerpo)`), tal y
+//! llama (`provider_dialect::sanear_bloques_thinking(&mut cuerpo)`), tal y
 //! como manda el directive: los modulos compartidos no se editan a lo bruto.
 
 use serde_json::{json, Value};

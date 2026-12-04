@@ -21,7 +21,7 @@
 //! QUÉ CAMBIA AL PORTARLO
 //! ----------------------
 //! * La reparación del entorno **ya existe** en native
-//!   ([`crate::reparar_entorno::reparar`]): el supervisor, el keeper, la key,
+//!   ([`crate::repair_environment::reparar`]): el supervisor, el keeper, la key,
 //!   los modos y el binario se reparan con el motor de siempre (escribe de
 //!   forma atómica) ⇒ aquí no se reimplementa.
 //! * La build nueva la instala [`crate::self_update::aplicar`], que ya
@@ -38,7 +38,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use crate::reparar_entorno::{Estado, Veredicto};
+use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 
@@ -259,8 +259,8 @@ pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     // --- 2) la reparación del entorno (motor que YA existe) ----------------
     // El módulo de autorreparación repone el supervisor, el keeper, los
     // modos, la key y el binario: **atómicamente** y sólo si hace falta.
-    let v = crate::reparar_entorno::reparar(
-        &crate::reparar_entorno::FsEntorno,
+    let v = crate::repair_environment::reparar(
+        &crate::repair_environment::FsEntorno,
         &config_de_reparar(cfg),
     );
     for e in &v.eslabones {
@@ -353,7 +353,7 @@ pub fn instalar_watchdog(cfg: &super::Config, intervalo: Duration) -> Veredicto 
     let destino = Path::new(&cfg.service_d).join("99-megadaemon-watchdog.sh");
     let cuerpo = format!(
         "#!/system/bin/sh\n\
-         # Watchdog del MegaDaemon (lo genera el modulo nativo `movil::fix`):\n\
+         # Watchdog del MegaDaemon (lo genera el modulo nativo `mobile::fix`):\n\
          # comprueba que el daemon vive, que /health responde y si hay BUILD NUEVA.\n\
          /data/adb/megadaemon/megadaemon-core movil watch --intervalo {}\n",
         intervalo.as_secs()
@@ -381,8 +381,8 @@ pub fn instalar_watchdog(cfg: &super::Config, intervalo: Duration) -> Veredicto 
 /// MEASURED: las rutas del supervisor y del keeper se derivan del `service_d`
 /// de **nuestra** configuración (y no de las constantes absolutas) ⇒ en las
 /// pruebas y en una instalación alternativa el motor toca **sólo** lo suyo.
-pub fn config_de_reparar(cfg: &super::Config) -> crate::reparar_entorno::Config {
-    crate::reparar_entorno::Config {
+pub fn config_de_reparar(cfg: &super::Config) -> crate::repair_environment::Config {
+    crate::repair_environment::Config {
         prefijo: cfg.prefijo.clone(),
         prefijo_legacy: super::PREFIJO_LEGACY.to_string(),
         state_dir: cfg.state_dir.clone(),
@@ -426,7 +426,7 @@ pub fn puerto_de_salud() -> Option<u16> {
 }
 
 /// La build nueva (si la hay): la instala el motor que ya existe.
-fn paso_build(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_build(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
     match crate::self_update::aplicar(&bin) {
         Ok(r) => eslabon(
@@ -452,12 +452,12 @@ fn paso_build(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
 /// reiniciar pasando por «Update», que ademas descarga.  Esta es la accion
 /// que faltaba: mata el daemon por nombre exacto y relanza el supervisor, que
 /// es quien arranca el binario del prefijo.
-pub fn reiniciar(cfg: &super::Config) -> crate::reparar_entorno::Veredicto {
+pub fn reiniciar(cfg: &super::Config) -> crate::repair_environment::Veredicto {
     let e = paso_reiniciar(cfg);
     veredicto(vec![e])
 }
 
-fn paso_reiniciar(cfg: &super::Config) -> crate::reparar_entorno::Eslabon {
+fn paso_reiniciar(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let supervisor = Path::new(&cfg.service_d).join("99-megadaemon.sh");
     // 1) matar el daemon por NOMBRE EXACTO (nunca por subcadena: el comando
     //    que busca se contaría a sí mismo).

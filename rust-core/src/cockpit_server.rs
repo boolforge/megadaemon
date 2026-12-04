@@ -511,7 +511,7 @@ fn with_query(path: &str, query: &str) -> String {
 /// * `POST /api/autorreparar`   → `{"accion": "diagnostico|restaurar|estado"}`.
 /// * `GET  /api/mantenimiento` → el parte consolidado (no toca el disco).
 /// * `POST /api/mantenimiento` → `{"accion": "<accion>"}` (las 10 de
-///   `crate::mantenimiento::ACCIONES`).
+///   `crate::maintenance::ACCIONES`).
 /// * `GET  /api/credenciales`  → el estado de Drive y GitHub (nunca el
 ///   secreto: sólo su sha16).
 /// * `POST /api/credenciales`  → `{"accion": "drive_autorizar" |
@@ -535,7 +535,7 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
                 .to_string();
             match accion.as_str() {
                 "restaurar" | "restore" | "estado" | "state" => {
-                    crate::autorreparacion::tool_dispatch(&cuerpo)
+                    crate::self_repair::tool_dispatch(&cuerpo)
                 }
                 _ => {
                     let reparar = method == "POST"
@@ -544,9 +544,9 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
                             .and_then(|v| v.as_bool())
                             .unwrap_or(false);
                     if reparar {
-                        crate::reparar_entorno::reparar_ahora().a_json()
+                        crate::repair_environment::reparar_ahora().a_json()
                     } else {
-                        crate::reparar_entorno::diagnosticar().a_json()
+                        crate::repair_environment::diagnosticar().a_json()
                     }
                 }
             }
@@ -554,7 +554,7 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
         // AUTORREPARACION: el daemon se arregla SOLO (los sintomas
         // MEASURED del movil).  POST {"accion": "diagnostico" |
         // "restaurar" | "estado", "fuerza": bool}.
-        "/api/autorreparar" => crate::autorreparacion::tool_dispatch(&cuerpo),
+        "/api/autorreparar" => crate::self_repair::tool_dispatch(&cuerpo),
         // PLANO DE CONTROL DEL MÓVIL por web (directiva del jefe,
         // 2026-11-30): actualizar, verificar, reparar, restaurar y
         // recuperar el sistema **desde el navegador**.
@@ -567,9 +567,9 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
                 // configuración de los frontalitos del instalador
                 // (`prefijo`, `puerto`, `state_dir`), no con la del
                 // supervisor (`prefix`, `port`, `log`).
-                crate::mantenimiento::estado(&crate::movil::instalador::Config::del_entorno())
+                crate::maintenance::estado(&crate::mobile::instalador::Config::del_entorno())
             } else {
-                crate::mantenimiento::dispatch(&cuerpo)
+                crate::maintenance::dispatch(&cuerpo)
             }
         }
         // LAS CREDENCIALES DEL NODO, desde el navegador (petición del
@@ -1153,7 +1153,7 @@ fn cors_allowed(origin: &str, host: &str) -> bool {
     // documentado y NADIE lo leia: solo el entorno.  Ahora lo decide la
     // configuracion (el motor de configuracion aplica
     // `MEGADAEMON_ALLOWED_ORIGINS` encima, con la misma lista).
-    if let Some(lista) = crate::config_efectiva::vector_de("seguridad.origenes_permitidos") {
+    if let Some(lista) = crate::effective_config::vector_de("seguridad.origenes_permitidos") {
         if lista.iter().any(|o| o.trim() == origin) {
             return true;
         }
@@ -3334,6 +3334,24 @@ fn handle_client(mut stream: TcpStream) {
 
     let qp = parse_query_params(query);
     match path {
+        // MEASURED (2026-12-04, el jefe: "el chat y el agente no muestran
+        // respuesta"): el POST a `/v1/chat/completions` caía en el brazo del
+        // shim, que devuelve una respuesta INVENTADA
+        // ({"status":"executed","endpoint":…,"engine":…}) sin contenido
+        // ⇒ la UI pintaba "(empty response)".  El GET sí iba al gateway real;
+        // el POST no.  Ahora los dos van al mismo sitio.
+        "/v1/chat/completions" | "/chat/completions" => {
+            let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
+            match crate::llm_gateway::chat_completions(&body) {
+                Ok(v) => send_json(&mut stream, &v),
+                Err(e) => send_http_response(
+                    &mut stream,
+                    400,
+                    "application/json",
+                    e.to_string().as_bytes(),
+                ),
+            }
+        }
         // ------------------------------------------------------------------
         // PROXY REAL (agyshim) en POST — MEASURED (2026-11-26, móvil)
         // ------------------------------------------------------------------

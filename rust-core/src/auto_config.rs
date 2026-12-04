@@ -140,7 +140,7 @@ fn evidencia_de_fuente(source: &str) -> Option<EvidenciaFichero> {
 /// MEASURED (2026-12-03): a knob that the user edited is a DECISION: the
 /// engine proposes it but does not apply it.
 pub fn claves_editadas() -> Vec<String> {
-    let todas: Vec<String> = crate::config_efectiva::informe()
+    let todas: Vec<String> = crate::effective_config::informe()
         .get("editado")
         .and_then(|e| e.as_array())
         .map(|a| {
@@ -239,7 +239,7 @@ pub fn evidencia() -> Evidencia {
     });
 
     // --- research --------------------------------------------------------
-    let catalogo = crate::catalogo_vivo::cargar();
+    let catalogo = crate::live_catalog::cargar();
     let total = catalogo
         .as_ref()
         .and_then(|c| c.get("total"))
@@ -265,7 +265,7 @@ pub fn evidencia() -> Evidencia {
     } else {
         catalogo
             .as_ref()
-            .map(|c| crate::catalogo_vivo::buscar(c, &modelo, 5))
+            .map(|c| crate::live_catalog::buscar(c, &modelo, 5))
             .unwrap_or_default()
     };
     let precio_in = en_catalogo
@@ -311,7 +311,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
     let bloqueado = |k: &str| editado.iter().any(|e| e == k);
 
     // 1) ERRORS: the timeout that repeats.
-    let timeout_actual = crate::config_efectiva::u64_de("proveedores.timeout_s", 45);
+    let timeout_actual = crate::effective_config::u64_de("proveedores.timeout_s", 45);
     let top = ev
         .errores
         .get("top_error")
@@ -359,7 +359,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
         .get("spend_today_usd")
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0);
-    let presupuesto = crate::config_efectiva::f64_de("cuota.presupuesto_diario_usd", 5.0);
+    let presupuesto = crate::effective_config::f64_de("cuota.presupuesto_diario_usd", 5.0);
     if !bloqueado("cuota.presupuesto_diario_usd") && presupuesto > 0.0 {
         if gasto > presupuesto {
             let nuevo = (presupuesto * 0.5).max(0.1);
@@ -425,7 +425,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
     }
 
     // 4) EXPERIENCE / USAGE: the cadence of the learning cycle.
-    let intervalo = crate::config_efectiva::u64_de("auto_mejora.intervalo_min", 60);
+    let intervalo = crate::effective_config::u64_de("auto_mejora.intervalo_min", 60);
     let manuales = ev
         .experiencia
         .get("manual_changes")
@@ -495,7 +495,7 @@ fn anida(clave: &str, valor: Value) -> Value {
 
 /// Applies the proposals and writes them down in the journal.
 pub fn aplicar() -> Value {
-    if !crate::config_efectiva::bool_de("auto_mejora.crear_config", true) {
+    if !crate::effective_config::bool_de("auto_mejora.crear_config", true) {
         return json!({
             "ok": true,
             "applied": 0,
@@ -505,17 +505,17 @@ pub fn aplicar() -> Value {
     }
     let ev = evidencia();
     let props = propuestas(&ev, &claves_editadas());
-    let max = crate::config_efectiva::u64_de("auto_mejora.max_cambios", 5).max(1) as usize;
+    let max = crate::effective_config::u64_de("auto_mejora.max_cambios", 5).max(1) as usize;
     let mut aplicadas: Vec<Value> = Vec::new();
     let mut errores: Vec<Value> = Vec::new();
     for p in props.iter().take(max) {
         let cambios = anida(&p.key, p.value.clone());
-        if let Err(e) = crate::config_efectiva::validar(&cambios) {
+        if let Err(e) = crate::effective_config::validar(&cambios) {
             errores.push(json!({ "key": p.key, "error": e }));
             continue;
         }
-        let antes = crate::config_efectiva::valor(&p.key).unwrap_or(Value::Null);
-        match crate::config_efectiva::escribir(&cambios) {
+        let antes = crate::effective_config::valor(&p.key).unwrap_or(Value::Null);
+        match crate::effective_config::escribir(&cambios) {
             Ok(_) => {
                 crate::webui::anotar_cambio(
                     &p.key,
@@ -540,7 +540,7 @@ pub fn aplicar() -> Value {
         "applied": aplicadas.len(),
         "changes": aplicadas,
         "errors": errores,
-        "config_path": crate::config_efectiva::ruta().to_string_lossy(),
+        "config_path": crate::effective_config::ruta().to_string_lossy(),
     })
 }
 
@@ -577,7 +577,7 @@ pub fn informe() -> Value {
         "proposals": props,
         "changes": cambios,
         "edited_keys": claves_editadas(),
-        "config_path": crate::config_efectiva::ruta().to_string_lossy(),
+        "config_path": crate::effective_config::ruta().to_string_lossy(),
         "sources": [USO, EXPERIENCIA, ERRORES, INVESTIGACION],
     })
 }

@@ -26,7 +26,7 @@ fn state_dir() -> String {
 }
 
 fn prefijo() -> PathBuf {
-    PathBuf::from(crate::movil::instalador::Config::del_entorno().prefijo)
+    PathBuf::from(crate::mobile::instalador::Config::del_entorno().prefijo)
 }
 
 /// El log de la última pasada (para leerlo mientras corre).

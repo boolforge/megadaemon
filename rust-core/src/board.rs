@@ -1894,8 +1894,8 @@ mod tests {
             s.put_task(&t).unwrap();
         }
         // El store de sesiones abre **el mismo** fichero.
-        let store = crate::acp_sesion_store::AcpSesionStore::open(&ruta).expect("abre sesiones");
-        let sesion = crate::acp_sesion_store::SesionAcp::nueva("ses-1", "/tmp/proyecto");
+        let store = crate::acp_session_store::AcpSesionStore::open(&ruta).expect("abre sesiones");
+        let sesion = crate::acp_session_store::SesionAcp::nueva("ses-1", "/tmp/proyecto");
         store.guardar_sesion(&sesion).expect("guarda la sesion");
         // Y la fila está en la tabla MEDIDA `sessions` de la MISMA base.
         let n: i64 = store

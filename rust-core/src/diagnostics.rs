@@ -40,7 +40,7 @@ pub fn nodo() -> String {
             // MEASURED (2026-12-04): el knob `general.nombre_instancia` esta
             // documentado y NADIE lo leia.  Ahora lo decide la configuracion
             // (el motor aplica el entorno encima).
-            let knob = crate::config_efectiva::string_de("general.nombre_instancia", "");
+            let knob = crate::effective_config::string_de("general.nombre_instancia", "");
             if !knob.trim().is_empty() {
                 return knob.trim().to_string();
             }
@@ -478,7 +478,7 @@ fn red() -> Value {
 
 /// **Recoge el estado completo del nodo.**
 pub fn recoger() -> Value {
-    let puerto = crate::config_efectiva::u64_de("general.puerto_gateway", 9090) as u16;
+    let puerto = crate::effective_config::u64_de("general.puerto_gateway", 9090) as u16;
     let state = crate::cockpit_server::state_dir();
     // MEASURED (2026-11-28, movil): el barrido de /proc se hace UNA vez (el
     // movil tiene cientos de procesos y cada barrido cuesta segundos).
@@ -521,7 +521,7 @@ pub fn recoger() -> Value {
         // podia saber por que sin el estado de la instrumentacion (si el
         // .so parcheado esta puesto, si el modelo esta registrado) ni los
         // logs de la propia app (donde esta el error de verdad).
-        "instrumentacion": crate::instrumentacion_agy::estado(),
+        "instrumentacion": crate::agy_instrumentation::estado(),
         // MEASURED (2026-11-25): el login fallaba y esto dice si la cuenta
         // esta registrada y con que modelo (el `antigravity_state.pbtxt`).
         "cuenta": cuenta_agy(),

@@ -13,7 +13,7 @@
 //! La telemetría a Drive rompe ese círculo: el móvil **empuja** su estado a
 //! un sitio estable (la API de Drive no cambia de hostname, la credencial se
 //! refresca sola) y el root **tira** de él desde donde esté.  Es el mismo
-//! patrón que usa `diagnostico::publicar_periodico`, pero aquí además:
+//! patrón que usa `diagnostics::publicar_periodico`, pero aquí además:
 //!
 //!   * se **auto-detecta cuándo el nodo está listo** (`estado_listo()`),
 //!     de modo que nadie tiene que adivinar si ya arrancó;
@@ -60,7 +60,7 @@ fn ahora() -> u64 {
 
 /// Nombre del nodo (móvil, PC, agente…).
 fn nodo() -> String {
-    crate::diagnostico::nodo()
+    crate::diagnostics::nodo()
 }
 
 /// SHA-256 de un fichero (streaming; no lo carga entero en memoria).
@@ -342,7 +342,7 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
     v["conexion"] = datos_conexion(sd.as_deref());
 
     // --- diagnóstico (reutiliza el módulo existente) ------------------------
-    v["diagnostico"] = crate::diagnostico::recoger();
+    v["diagnostico"] = crate::diagnostics::recoger();
 
     v
 }

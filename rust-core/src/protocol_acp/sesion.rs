@@ -31,7 +31,7 @@ use super::super::acp_schema::{ContentBlock, SessionId, StopReason};
 /// `state_dir.rs`).  En producción hay un único estado y SQLite abre la misma
 /// base desde varios hilos sin problema (WAL + `busy_timeout`).
 thread_local! {
-    static STORE: RefCell<Option<crate::acp_sesion_store::AcpSesionStore>> =
+    static STORE: RefCell<Option<crate::acp_session_store::AcpSesionStore>> =
         RefCell::new(None);
 }
 
@@ -40,11 +40,11 @@ thread_local! {
 /// La persistencia es un **efecto secundario, nunca un bloqueo**: si el
 /// almacén no se puede abrir, se avisa por stderr y el ACP sigue **en
 /// memoria** (devuelve `None`).
-fn con_store<R>(f: impl FnOnce(&crate::acp_sesion_store::AcpSesionStore) -> R) -> Option<R> {
+fn con_store<R>(f: impl FnOnce(&crate::acp_session_store::AcpSesionStore) -> R) -> Option<R> {
     STORE.with(|celda| {
         let mut c = celda.borrow_mut();
         if c.is_none() {
-            match crate::acp_sesion_store::AcpSesionStore::abrir_en_state_dir() {
+            match crate::acp_session_store::AcpSesionStore::abrir_en_state_dir() {
                 Ok(s) => *c = Some(s),
                 Err(e) => {
                     eprintln!("acp-sesion: no se pudo abrir el almacen: {}", e);
@@ -186,12 +186,12 @@ impl Registro {
     pub fn restaurar() -> Registro {
         let mut r = Registro::nuevo();
         con_store(|store| {
-            let Ok(resumenes) = crate::acp_sesion_store::listar(store.conexion()) else {
+            let Ok(resumenes) = crate::acp_session_store::listar(store.conexion()) else {
                 return;
             };
             for res in resumenes {
                 let historial =
-                    crate::acp_sesion_store::cargar_historial(store.conexion(), &res.id).ok();
+                    crate::acp_session_store::cargar_historial(store.conexion(), &res.id).ok();
                 // Los mensajes **detallados** (con su época y su `seq`): son
                 // los que permiten **reconstruir** el bosque si no estuviera
                 // guardado.
@@ -261,14 +261,14 @@ impl Registro {
     /// casi el mismo; el store añade la época actual y las marcas de
     /// tiempo.  La conversión vive aquí para que el store no dependa del
     /// ACP y el ACP no dependa del store.
-    fn a_sesion_store(&self, s: &Sesion) -> crate::acp_sesion_store::SesionAcp {
-        let ahora = crate::acp_sesion_store::ahora();
-        crate::acp_sesion_store::SesionAcp {
+    fn a_sesion_store(&self, s: &Sesion) -> crate::acp_session_store::SesionAcp {
+        let ahora = crate::acp_session_store::ahora();
+        crate::acp_session_store::SesionAcp {
             id: s.id.clone(),
             cwd: s.cwd.clone(),
             modo: s.modo.clone(),
             padre: s.padre.clone(),
-            estado: crate::acp_sesion_store::EstadoSesion::desde_nombre(s.estado.nombre()),
+            estado: crate::acp_session_store::EstadoSesion::desde_nombre(s.estado.nombre()),
             // La época la usa el store para la compactacion; el ACP no
             // compacta (el historial se conserva entero) ⇒ siempre 0.
             current_epoch: 0,
@@ -316,7 +316,7 @@ impl Registro {
             sesion.current_epoch = b.current_epoch;
         }
         con_store(|store| {
-            if let Err(e) = crate::acp_sesion_store::guardar_sesion(store.conexion(), &sesion) {
+            if let Err(e) = crate::acp_session_store::guardar_sesion(store.conexion(), &sesion) {
                 eprintln!(
                     "acp-sesion: no se pudo guardar la sesion {}: {}",
                     sesion.id, e
@@ -326,7 +326,7 @@ impl Registro {
             // sesión sigue **en memoria** (la persistencia es un efecto
             // secundario, nunca un bloqueo) y el fallo se avisa por stderr.
             if let Some(b) = bosque {
-                if let Err(e) = crate::acp_sesion_store::guardar_bosque(store.conexion(), b) {
+                if let Err(e) = crate::acp_session_store::guardar_bosque(store.conexion(), b) {
                     eprintln!(
                         "acp-sesion: no se pudo guardar el bosque de {}: {}",
                         b.session_id, e
@@ -359,8 +359,8 @@ impl Registro {
     /// en `messages` ⇒ el nodo del bosque y la fila del mensaje dicen
     /// exactamente lo mismo.
     fn anadir_nodo(&mut self, id: &str, v: &Value) {
-        let rol = crate::acp_sesion_store::rol_de_json(v);
-        let contenido = crate::acp_sesion_store::contenido_de_json(v);
+        let rol = crate::acp_session_store::rol_de_json(v);
+        let contenido = crate::acp_session_store::contenido_de_json(v);
         let b = self.bosque_mut(id);
         if let Err(e) = b.anadir_mensaje(rol, contenido) {
             eprintln!(
@@ -379,15 +379,15 @@ impl Registro {
     ///   persistido ⇒ no se pierde nada y el bosque queda completo desde el
     ///   primer arranque.
     fn restaurar_bosque(
-        store: &crate::acp_sesion_store::AcpSesionStore,
+        store: &crate::acp_session_store::AcpSesionStore,
         id: &str,
-        historial: &[crate::acp_sesion_store::MensajeAcp],
+        historial: &[crate::acp_session_store::MensajeAcp],
     ) -> crate::message_tree::Estado {
-        match crate::acp_sesion_store::cargar_bosque(store.conexion(), id) {
+        match crate::acp_session_store::cargar_bosque(store.conexion(), id) {
             Ok(Some(b)) => b,
             Ok(None) => {
                 let b = Self::bosque_desde_historial(id, historial);
-                if let Err(e) = crate::acp_sesion_store::guardar_bosque(store.conexion(), &b) {
+                if let Err(e) = crate::acp_session_store::guardar_bosque(store.conexion(), &b) {
                     eprintln!(
                         "acp-sesion: no se pudo guardar el bosque reconstruido de {}: {}",
                         id, e
@@ -412,7 +412,7 @@ impl Registro {
     /// tiene las mismas claves que las filas del historial.
     fn bosque_desde_historial(
         id: &str,
-        historial: &[crate::acp_sesion_store::MensajeAcp],
+        historial: &[crate::acp_session_store::MensajeAcp],
     ) -> crate::message_tree::Estado {
         let mut b = crate::message_tree::Estado::nuevo(id.to_string());
         for m in historial {
@@ -844,9 +844,9 @@ mod tests {
         r.registrar_prompt(&s.id, &[bloque("hola")]).unwrap();
 
         // 1) En el almacen.
-        let store = crate::acp_sesion_store::AcpSesionStore::abrir_en_state_dir()
+        let store = crate::acp_session_store::AcpSesionStore::abrir_en_state_dir()
             .expect("el almacen tiene que abrir");
-        let cargada = crate::acp_sesion_store::cargar_sesion(store.conexion(), &s.id)
+        let cargada = crate::acp_session_store::cargar_sesion(store.conexion(), &s.id)
             .expect("la sesion tiene que estar en el almacen");
         assert_eq!(cargada.cwd, "/tmp/mi-proyecto");
         assert_eq!(cargada.modo.as_deref(), Some("code"));
@@ -912,7 +912,7 @@ mod tests {
         .unwrap();
 
         // 1) En el almacén, en la tabla MEDIDA.
-        let store = crate::acp_sesion_store::AcpSesionStore::abrir_en_state_dir()
+        let store = crate::acp_session_store::AcpSesionStore::abrir_en_state_dir()
             .expect("el almacen tiene que abrir");
         let filas: i64 = store
             .conexion()
@@ -1021,14 +1021,14 @@ mod tests {
         .unwrap();
 
         // Se borra el bosque (como si la sesión se hubiera guardado antes).
-        let store = crate::acp_sesion_store::AcpSesionStore::abrir_en_state_dir()
+        let store = crate::acp_session_store::AcpSesionStore::abrir_en_state_dir()
             .expect("el almacen tiene que abrir");
         store
             .conexion()
             .execute("DELETE FROM message_nodes WHERE session_id=?1", [&s.id])
             .expect("borra el bosque");
         assert!(
-            crate::acp_sesion_store::cargar_bosque(store.conexion(), &s.id)
+            crate::acp_session_store::cargar_bosque(store.conexion(), &s.id)
                 .expect("carga")
                 .is_none()
         );
@@ -1041,7 +1041,7 @@ mod tests {
         assert_eq!(b.raices().len(), 1);
         // Y queda guardado: la próxima vez viene de `message_nodes`.
         assert!(
-            crate::acp_sesion_store::cargar_bosque(store.conexion(), &s.id)
+            crate::acp_session_store::cargar_bosque(store.conexion(), &s.id)
                 .expect("carga")
                 .is_some()
         );
@@ -1056,10 +1056,10 @@ mod tests {
         // base (`board.sqlite`): SQLite no puede abrirlo.
         let dir = crate::state_dir::state_dir();
         std::fs::create_dir_all(&dir).expect("crea el estado");
-        std::fs::create_dir_all(format!("{}/{}", dir, crate::acp_sesion_store::ACPS_DB_FILE))
+        std::fs::create_dir_all(format!("{}/{}", dir, crate::acp_session_store::ACPS_DB_FILE))
             .expect("rompe la base");
         assert!(
-            crate::acp_sesion_store::AcpSesionStore::abrir_en_state_dir().is_err(),
+            crate::acp_session_store::AcpSesionStore::abrir_en_state_dir().is_err(),
             "el almacen tiene que estar caido para que este test signifique algo"
         );
 

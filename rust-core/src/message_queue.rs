@@ -59,16 +59,16 @@
 //!
 //! ```ignore
 //! // 1) El bus real se suscribe a los eventos de la cola (en `service_bus.rs`):
-//! impl cola_mensajes::BusEventos for ServiceBus {
-//!     fn registra(&mut self, ev: &cola_mensajes::Evento) -> Result<(), String> {
+//! impl message_queue::BusEventos for ServiceBus {
+//!     fn registra(&mut self, ev: &message_queue::Evento) -> Result<(), String> {
 //!         self.publica_en_el_tablon("cola", &ev.a_json()); // nombre ilustrativo
 //!         Ok(())
 //!     }
 //! }
 //!
 //! // 2) Y el despachador responde a `mdaemon/queue/*` (en el router de ACP):
-//! "mdaemon/queue/enqueue" => cola_mensajes::opera(&mut cola, "encolar", &params, ahora_s()),
-//! "mdaemon/queue/list"    => cola_mensajes::opera(&mut cola, "listar", &params, ahora_s()),
+//! "mdaemon/queue/enqueue" => message_queue::opera(&mut cola, "encolar", &params, ahora_s()),
+//! "mdaemon/queue/list"    => message_queue::opera(&mut cola, "listar", &params, ahora_s()),
 //! ```
 //!
 //! Las extensiones a registrar salen de [`extensiones`] (o de [`anuncios`],
