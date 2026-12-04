@@ -627,6 +627,23 @@ pub fn tool_definitions() -> Value {
         {
             "type": "function",
             "function": {
+                "name": "install_dependency",
+                "description": "Install a command the task needs (a compiler, an interpreter, a tool) with the package manager that really exists on this device. Use it when run_command says the command is not found; it reports exactly what it tried when it cannot install it.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "The command to install, e.g. cargo, python3, jq."
+                        }
+                    },
+                    "required": ["name"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "ast_symbols",
                 "description": "Parse a Rust (.rs) source file with Tree-sitter to extract exact symbol ranges (fn, struct, enum, trait, impl, mod) and syntax errors.",
                 "parameters": {
@@ -1201,6 +1218,94 @@ pub fn tool_list_dir(
     Ok(out)
 }
 
+/// Installs a dependency the agent needs (a command it cannot find).
+///
+/// MEASURED (2026-12-04, the boss: "it should be more proactive, be able to
+/// install dependencies and everything"): the coding agent gave up when
+/// `cargo` was not on the device.  With this it installs what it needs with
+/// the package manager that is REALLY there; when there is none, it says
+/// exactly what it tried.
+pub fn tool_install_dependency(
+    workspace: &Path,
+    allow_outside: bool,
+    args: &Value,
+) -> Result<String, String> {
+    let nombre = args
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "missing required string argument 'name'".to_string())?
+        .trim()
+        .to_string();
+    if nombre.is_empty()
+        || !nombre
+            .chars()
+            .all(|c| c.is_alphanumeric() || "-_.+".contains(c))
+    {
+        return Err("name must be a plain command name (letters, digits, - _ . +)".to_string());
+    }
+    let existe = |cmd: &str| -> bool {
+        tool_run_command(
+            workspace,
+            allow_outside,
+            &json!({
+                "command": format!("command -v {} >/dev/null 2>&1", cmd),
+                "timeout_secs": 20
+            }),
+        )
+        .map(|rep| rep.starts_with("exit_code: 0"))
+        .unwrap_or(false)
+    };
+    if existe(&nombre) {
+        return Ok(format!("{} is already installed", nombre));
+    }
+    // The package managers that exist on THIS device, in order.
+    let gestores: &[(&str, &str)] = &[
+        ("pkg", "pkg install -y {n}"),
+        ("apt-get", "apt-get install -y {n}"),
+        ("apk", "apk add {n}"),
+        ("dnf", "dnf install -y {n}"),
+        ("yum", "yum install -y {n}"),
+        ("brew", "brew install {n}"),
+        ("pip3", "pip3 install {n}"),
+        ("pip", "pip install {n}"),
+        ("npm", "npm install -g {n}"),
+        ("cargo", "cargo install {n}"),
+    ];
+    let mut intentos: Vec<String> = Vec::new();
+    for (bin, plantilla) in gestores {
+        if !existe(bin) {
+            continue;
+        }
+        let cmd = plantilla.replace("{n}", &nombre);
+        match tool_run_command(
+            workspace,
+            allow_outside,
+            &json!({ "command": cmd.clone(), "timeout_secs": CMD_MAX_TIMEOUT_SECS }),
+        ) {
+            Ok(rep) => {
+                let ok = rep.starts_with("exit_code: 0");
+                let cola: String = rep.lines().rev().take(3).collect::<Vec<_>>().join(" | ");
+                intentos.push(format!("`{}` -> {}", cmd, cola));
+                if ok && existe(&nombre) {
+                    return Ok(format!("installed {} with `{}`\n{}", nombre, cmd, rep));
+                }
+            }
+            Err(e) => intentos.push(format!("`{}` -> error: {}", cmd, e)),
+        }
+    }
+    if intentos.is_empty() {
+        Err(format!(
+            "{} is not installed and this device has NO package manager (none of pkg, apt-get, apk, dnf, yum, brew, pip3, pip, npm, cargo)",
+            nombre
+        ))
+    } else {
+        Err(format!(
+            "{} could not be installed. Tried: {}",
+            nombre,
+            intentos.join(" ; ")
+        ))
+    }
+}
 /// Executes a command via `sh -c` with timeout protection and 16KB stdout/stderr caps.
 pub fn tool_run_command(
     workspace: &Path,
@@ -1507,6 +1612,7 @@ pub fn dispatch_tool(
             "search_code" => tool_search_code(workspace, allow_outside, args),
             "list_dir" => tool_list_dir(workspace, allow_outside, args),
             "run_command" => tool_run_command(workspace, allow_outside, args),
+            "install_dependency" => tool_install_dependency(workspace, allow_outside, args),
             "antigravity" => tool_antigravity(args),
             "ast_symbols" => {
                 let raw_path = args
@@ -2138,7 +2244,8 @@ fn coding_system_prompt(workspace: &Path) -> String {
          1. Always read relevant lines with `view_file` before modifying a file.\n\
          2. Prefer `replace_file_content` with exact context over rewriting whole files.\n\
          3. Never repeat an identical failing tool call; inspect the error and adapt.\n\
-         4. Once the goal is verified, respond with a concise summary without further tool calls.",
+         4. Once the goal is verified, respond with a concise summary without further tool calls.\n\
+         5. Be PROACTIVE: if a command you need is missing (a compiler, an interpreter, a tool), install it with `install_dependency` and keep going; only give up when it cannot be installed, and then say exactly what you tried.",
         workspace.display()
     )
 }
@@ -2816,7 +2923,11 @@ mod tests {
         let report = run_coding_session_with_store("make a change", &cfg, &mut backend, &mut store);
 
         assert!(!report.completed);
-        assert!(report.error.as_deref().unwrap_or("").contains("session dir"));
+        assert!(report
+            .error
+            .as_deref()
+            .unwrap_or("")
+            .contains("session dir"));
         assert!(backend.seen_message_counts.is_empty());
         assert_eq!(report.turns_taken, 0);
     }

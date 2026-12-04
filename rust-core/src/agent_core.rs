@@ -551,7 +551,12 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     // engine is checked FIRST: if it is not there, the plan is the
     // deterministic heuristic and the reason travels with it.
     let elegido = modelo_elegido(model);
-    modelo_disponible(&elegido)?;
+    // MEASURED (2026-12-04, phone, the boss: "heuristic? it should be more
+    // proactive"): the selector of the UI sends the local engine and when it
+    // is DOWN `modelo_disponible` failed and the planner gave up, so the
+    // plan was ALWAYS the heuristic.  It does not give up any more: the
+    // cascade (whatever model can answer) is asked before falling back.
+    let disponible = modelo_disponible(&elegido).is_ok();
     // MEASURED (2026-12-04, the boss): "Heuristic? WTF, use the local LLM and
     // make them work".  The prompt asked for `kind|payload` lines IN SPANISH
     // and the parser dropped everything that was not exactly that: a small
@@ -570,7 +575,11 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     // MEASURED (2026-12-03): con un modelo REMOTO se usa la puerta
     // ESTRICTA (sin cascada): si el proveedor elegido falla, la respuesta
     // NO la da otro en silencio (eso era lo que hacia "todo aguas").
-    let res = if elegido == "local-seere" || elegido == "local" {
+    let mut elegido = elegido;
+    let mut res = if !disponible {
+        elegido = "cascada".to_string();
+        crate::providers::execute_chat(goal, None, None, Some(system), 512)
+    } else if elegido == "local-seere" || elegido == "local" {
         crate::providers::execute_chat(goal, Some("local-seere"), None, Some(system), 512)
     } else {
         crate::providers::execute_chat_strict(goal, Some(&elegido), None, Some(system), 512)
@@ -580,8 +589,6 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     // grammar ("Unsupported literals") and answers nothing usable, so the
     // plan fell to the heuristic even with the LLM available.  The planner
     // now tries the CASCADE (whatever model can answer) before giving up.
-    let mut elegido = elegido;
-    let mut res = res;
     if extraer_tareas(&res.reply, goal).is_empty() {
         let cascada = crate::providers::execute_chat(goal, None, None, Some(system), 512);
         if !extraer_tareas(&cascada.reply, goal).is_empty() {

@@ -4234,9 +4234,13 @@ function filaSalida(x) {
   } else {
     salida = x.error || "failed";
   }
-  return "<tr><td class='mono small'>" + esc(x.kind || x.id || "") + "</td>" +
+  // MEASURED (2026-12-04, phone): the output column did NOT wrap and the
+  // table overflowed the screen: on the phone the task and the result were
+  // cut off and the output was unreadable.  The cells wrap and the table
+  // uses the whole width.
+  return "<tr><td class='mono small' style="word-break:break-word">" + esc(x.kind || x.id || "") + "</td>" +
     "<td>" + (x.ok ? '<span class="chip chip--accent">ok</span>' : '<span class="chip chip--warn">failed</span>') + "</td>" +
-    "<td class='small muted mono'>" + esc(String(salida).slice(0, 600)) + "</td></tr>";
+    "<td class='small muted mono' style="word-break:break-word;white-space:pre-wrap">" + esc(String(salida).slice(0, 600)) + "</td></tr>";
 }
 
 async function loadAgenteRuns() {
@@ -4257,7 +4261,7 @@ async function loadAgenteRuns() {
         return '<div class="notice"><div><div class="notice__title">' + esc(run.goal || "(no objective)") + "</div>" +
           "<div>" + esc("source: " + (run.source || "—") + " · " + (run.executed || 0) + " task(s) · " + (run.succeeded || 0) + " ok · " + (run.id || "")) +
           "</div></div></div>" +
-          (filas ? '<div class="table-wrap"><table class="table"><thead><tr><th>Task</th><th>Result</th><th>Output</th></tr></thead><tbody>' + filas + "</tbody></table></div>" : "");
+          (filas ? '<div class="table-wrap"><table class="table" style="table-layout:fixed;width:100%"><thead><tr><th style="width:30%">Task</th><th style="width:16%">Result</th><th>Output</th></tr></thead><tbody>' + filas + "</tbody></table></div>" : "");
       }).join("")
     : '<div class="empty"><div class="empty__title">No runs yet</div><div class="empty__reason">Write an objective and press "Plan and run": the objective, the plan and the output of every task are saved here.</div></div>';
 }
@@ -4577,7 +4581,7 @@ async function planGoal(execute) {
       "</div></div></div>";
     const res = data.results || [];
     if (res.length) {
-      htmlEjec += '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Task</th><th>Result</th><th>Output</th></tr></thead><tbody>' +
+      htmlEjec += '<div class="table-wrap mt-3"><table class="table" style="table-layout:fixed;width:100%"><thead><tr><th style="width:30%">Task</th><th style="width:16%">Result</th><th>Output</th></tr></thead><tbody>' +
         res.map(filaSalida).join("") + "</tbody></table></div>";
     }
     if (data.run_id) {
