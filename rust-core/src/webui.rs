@@ -197,7 +197,7 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
 /// route), so `rustfmt` is not allowed to break every tuple in four lines:
 /// the diff of a translation has to stay one line per route.
 #[rustfmt::skip]
-fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
+pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
     // MEASURED (2026-12-01): the texts live in the catalog (i18n/en.json),
     // not in the code: a new language is a JSON file and nothing else.
     use crate::i18n::t;

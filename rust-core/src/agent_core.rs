@@ -41,7 +41,7 @@ pub struct PlannedTask {
 /// Clasificador heurístico: palabras clave → tipo de tarea.
 ///
 /// Es determinista y no depende de ningún modelo.
-fn heuristic_plan(goal: &str) -> Plan {
+pub fn heuristic_plan(goal: &str) -> Plan {
     let g = goal.to_lowercase();
     let mut tasks: Vec<PlannedTask> = vec![];
     let mut notes = String::new();
@@ -308,7 +308,7 @@ pub fn modelo_disponible(model: &str) -> Result<(), String> {
 /// answers with a JSON array, with `kind|payload` lines or with prose that
 /// mentions the kinds.  All three are accepted here; what is NOT accepted is
 /// inventing a kind that does not exist.
-fn extraer_tareas(texto: &str, goal: &str) -> Vec<PlannedTask> {
+pub fn extraer_tareas(texto: &str, goal: &str) -> Vec<PlannedTask> {
     let mut out: Vec<PlannedTask> = Vec::new();
     let mut push = |kind: &str, payload: Value| {
         if out.len() >= 4 || out.iter().any(|t| t.kind == kind) {

@@ -73,7 +73,7 @@ pub const QUALITY_PRIOR: f32 = 0.5;
 
 /// Una cuenta de proveedor (normalmente gratuita) con su cuota y su
 /// presupuesto diario.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProviderAccount {
     /// Identificador estable y único (`kimi-web`, `gemini-family`, ...).
     pub id: String,
