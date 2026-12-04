@@ -261,6 +261,8 @@ Siete puertos de la tanda 3 que ya son codigo dentro de MegaDaemon. Criterio: el
 | 2026-12-04 | shuhei0866/koe | `src/dictionary.rs` (Dictionary::load, apply_terms, format_for_prompt) | `rust-core/src/diccionario_limitado.rs` (nuevo; destino contexto.rs) | 3fa36e2 | 5 tests | copia + atribucion (MIT) |
 | 2026-12-04 | agentmemoir/clio | `crates/clio-admission/src/decision.rs` (Candidate, EXACT_DUPLICATE_REASON, FactorBreakdown) | `rust-core/src/admision_memoria.rs` (nuevo; destino agent_core.rs) | 3fa36e2 | 6 tests | copia + atribucion (Apache-2.0) |
 | 2026-12-04 | BarryAllen53/barry-harness | `crates/bh-auth/src/fingerprint.rs` (FingerprintSalt, load_or_create, account_fingerprint) | `rust-core/src/huella_credencial.rs` (nuevo; destino api_key.rs) | 3fa36e2 | 6 tests | copia + atribucion (MIT) |
+| 2026-12-04 | Eden-Sun/agents-manager | `crates/am-base/src/db/schema_guard.rs` (`check_drift_with`, `constraint_defs`, `normalize_sql`, `fingerprint`, `check_pinned`) | `rust-core/src/deriva_schema.rs` (nuevo; destino `store_manager.rs`) | `6d67aeb2` | 16 tests en verde (crate aislado) | copia + atribucion |
+| 2026-12-04 | rdmontgomery/eigenform | `crates/surgery/src/lib.rs` (`rewrite_session_id`, `rewrite_session_fields`, `RewriteError::StrayOccurrence`) | `rust-core/src/cirugia_sesion.rs` (nuevo; destino `agent_mejora.rs`) | `6e91be81` | 8 tests en verde (crate aislado) | copia + atribucion |
 
 ## PRUEBA DE MUTACION de los puertos de la tanda 3 (10fa21e + ed5cc41)
 
