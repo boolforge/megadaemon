@@ -220,6 +220,7 @@ pub mod persistent_shell;
 pub mod pkgmgr;
 pub mod plugin_data;
 pub mod pointers;
+pub mod politica_cuota;
 pub mod power_policy;
 pub mod catalogo_vivo;
 pub mod price_table;
