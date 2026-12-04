@@ -137,7 +137,7 @@ pub mod daad_load_models;
 pub mod daad_unpack;
 pub mod daemon_socket;
 pub mod delegate;
-pub mod destinatario_tablero;
+pub mod board_target;
 pub mod diccionario_limitado;
 pub mod deriva_schema;
 pub mod esquema_durable;
