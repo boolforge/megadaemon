@@ -319,7 +319,7 @@ pub fn main(argv: &[String]) -> i32 {
             // MEASURED (2026-12-01): `todo` era de SÓLO LECTURA.  Con
             // `--apply` ahora es EL comando único que hace lo que pedia el
             // jefe: "reparar y recuperar y auditar el sistema y todo a la
-            // vez, diagnostico maximo" => repara lo reparable, ejecuta el
+            // vez, diagnostics maximo" => repara lo reparable, ejecuta el
             // plan de recuperacion y RE-AUDITA (el informe final es el
             // estado de DESPUES, que es el que importa).
             if o.aplicar {

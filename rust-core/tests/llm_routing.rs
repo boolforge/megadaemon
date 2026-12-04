@@ -978,7 +978,7 @@ fn el_tope_explicito_manda_sobre_la_configuracion() {
 
     // Without an explicit override the configuration decides.
     megadaemon_core::providers::set_daily_budget_usd(None);
-    let cfg = megadaemon_core::config_efectiva::f64_de("cuota.presupuesto_diario_usd", -1.0);
+    let cfg = megadaemon_core::effective_config::f64_de("cuota.presupuesto_diario_usd", -1.0);
     let esperado = if cfg > 0.0 { Some(cfg) } else { None };
     assert_eq!(
         megadaemon_core::providers::limite_presupuesto(),
