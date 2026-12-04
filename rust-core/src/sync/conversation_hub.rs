@@ -1325,23 +1325,8 @@ pub fn default_options() -> Options {
 /// This is the automatic part: the daemon calls it from the cycle it already
 /// has and the hub decides whether it is due.
 pub fn tick() -> Value {
-    if !crate::effective_config::bool_de("conversations.import_enabled", true) {
-        return json!({
-            "ran": false,
-            "reason": "the import is disabled (conversations.import_enabled)",
-        });
-    }
-    let minutes = crate::effective_config::u64_de("conversations.import_min", 30);
-    let period = (minutes as i64).saturating_mul(60);
-    let now = now_epoch();
-    let last = last_import_epoch();
-    if minutes > 0 && last > 0 && now - last < period {
-        return json!({
-            "ran": false,
-            "reason": "it is not due yet",
-            "next_in_s": period - (now - last),
-            "last_import_epoch": last,
-        });
+    if let Some(motivo) = motivo_para_no_correr() {
+        return motivo;
     }
     // Only ONE import at a time.
     let Ok(_guard) = IMPORT_LOCK.try_lock() else {
@@ -1352,6 +1337,32 @@ pub fn tick() -> Value {
     let result = import_all(&options);
     drop(_guard);
     result
+}
+
+/// Why the tick does NOT run (`None` when it has to run).
+///
+/// The PURE part of the tick: the knob and the interval.  It is a function
+/// apart so the test of the interval needs neither an import nor the lock.
+fn motivo_para_no_correr() -> Option<Value> {
+    if !crate::effective_config::bool_de("conversations.import_enabled", true) {
+        return Some(json!({
+            "ran": false,
+            "reason": "the import is disabled (conversations.import_enabled)",
+        }));
+    }
+    let minutes = crate::effective_config::u64_de("conversations.import_min", 30);
+    let period = (minutes as i64).saturating_mul(60);
+    let now = now_epoch();
+    let last = last_import_epoch();
+    if minutes > 0 && last > 0 && now - last < period {
+        return Some(json!({
+            "ran": false,
+            "reason": "it is not due yet",
+            "next_in_s": period - (now - last),
+            "last_import_epoch": last,
+        }));
+    }
+    None
 }
 
 /// The state of the last import.
@@ -1663,28 +1674,20 @@ mod tests {
 
     #[test]
     fn the_tick_waits_for_the_interval() {
-        // The first tick imports (the test state dir is empty).
-        //
-        // MEASURED (2026-12-04, CI run 47406857092): the lock of the import
-        // is global to the PROCESS and the tests run in parallel: the worker
-        // of `bus_ejecutor` imports at the same moment and the tick of this
-        // test answered `{"ran": false, "reason": "an import is already
-        // running"}`.  The tick is retried until the lock is free; what is
-        // asserted is the interval, not the contention.
-        let mut first = tick();
-        for _ in 0..400 {
-            if first["reason"].as_str() != Some("an import is already running") {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            first = tick();
-        }
+        // MEASURED (2026-12-04, CI runs 47406857092 and 47416294394): the
+        // lock of the import is global to the PROCESS and the tests run in
+        // parallel: the cycle of `bus_ejecutor` imports at the same moment
+        // and a `tick()` of this test answered `{"ran": false, "reason": "an
+        // import is already running"}` for more than 20 seconds (its import
+        // is slow in the CI).  What this test asserts is the INTERVAL, so it
+        // asks the pure part of the tick: no import and no lock.
         assert!(
-            first.get("ok").is_some(),
-            "the first tick did not run: {first}"
+            motivo_para_no_correr().is_none(),
+            "the first tick has to be due (the state of this test is empty)"
         );
-        // The second one is not due yet.
-        let second = tick();
+        // An import ran: the next one is not due yet.
+        save_state(&json!({ "ok": true, "epoch": now_epoch(), "iso": crate::mesh::now_iso() }));
+        let second = motivo_para_no_correr().expect("the second tick is not due");
         assert_eq!(second["ran"], json!(false));
         assert_eq!(second["reason"].as_str(), Some("it is not due yet"));
         assert!(second["next_in_s"].as_i64().unwrap_or(0) > 0);

@@ -773,13 +773,16 @@ fn copy_with_wal(src: &Path, dst: &Path) -> Result<u64, String> {
         Ok(b) => b,
         Err(e) => {
             // The daemon without permissions on the data of the provider:
-            // the root shell of the device copies it.
-            let script = format!(
-                "cat {} > {} 2>/dev/null",
-                crate::android::sh_quote(&src.display().to_string()),
-                crate::android::sh_quote(&dst.display().to_string())
-            );
-            let _ = crate::android::root_exec(&script, 300_000, 200_000);
+            // the root shell of the device copies it (only on the device: on
+            // a laptop or in the CI there is no `su` and nothing to copy).
+            if cfg!(target_os = "android") {
+                let script = format!(
+                    "cat {} > {} 2>/dev/null",
+                    crate::android::sh_quote(&src.display().to_string()),
+                    crate::android::sh_quote(&dst.display().to_string())
+                );
+                let _ = crate::android::root_exec(&script, 300_000, 200_000);
+            }
             let bytes = std::fs::metadata(dst).map(|m| m.len()).unwrap_or(0);
             if bytes == 0 {
                 return Err(e);
