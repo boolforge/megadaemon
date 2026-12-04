@@ -6991,6 +6991,14 @@ mod tests {
             ) {
                 continue;
             }
+            // MEASURED (2026-12-04): since the API unification a CAPABILITY
+            // route answers under its canonical `/api/v2/<name>` path through
+            // the rewrite (it is not in the v2 table, which only lists the
+            // routes of the v2 dispatcher).  What must not happen is that the
+            // UI calls a path that NOTHING serves.
+            if crate::api_registry::v1_de_canonica(&literal).is_some() {
+                continue;
+            }
             panic!("the v2 UI calls a route that does not exist: {}", literal);
         }
     }
