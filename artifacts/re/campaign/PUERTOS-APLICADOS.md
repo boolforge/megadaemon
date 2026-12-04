@@ -9,6 +9,11 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | Fecha | Repo upstream | Fichero upstream (simbolo) | Modulo destino | Commit | Test | Mecanica |
 |---|---|---|---|---|---|---|
 | 2026-12-04 | mateusz-szczyrzyca/team-agents | `crates/agent-core/src/plan/judge.rs` (`JudgementState`, `steps_to_judge`, `check_run`, `refuse_command`) | `rust-core/src/juzgo_pasos.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `65539fe` | 15 tests en verde (crate aislado) | copia + atribucion (MIT) |
+| 2026-12-04 | sbharga/rsc | `src/research/gaps.rs` (parseo de la ronda de huecos + reparto del presupuesto de entrada) | `rust-core/src/agent_gaps.rs` (nuevo; destino `agent_mejora.rs`) | `182d837` | 6 tests (crate aislado) | por confirmar licencia del upstream |
+| 2026-12-04 | reseller-rs/reseller | `src/billing.rs` (credito en lotes, primero el que caduca; lo que no alcanza es deuda) | `rust-core/src/credit_lots.rs` (nuevo; destino `delegate.rs`) | `182d837` | 8 tests (crate aislado) | por confirmar licencia del upstream |
+| 2026-12-04 | MarsLuay/chatgpt-queue-optimizer | `rust/queue_schema.rs` (contrato del esquema durable y plan de restauracion) | `rust-core/src/durable_schema.rs` (nuevo; destino `task_scheduler.rs`) | `182d837` | 6 tests (crate aislado) | por confirmar licencia del upstream |
+| 2026-12-04 | codewhale-hq/Codewhale | `crates/engine/src/route_budget.rs` (techo de salida con procedencia; la ausencia en el catalogo no es permiso) | `rust-core/src/output_ceiling.rs` (nuevo; destino `delegate.rs`) | `182d837` | 6 tests (crate aislado) | por confirmar licencia del upstream |
+| 2026-12-04 | XRSec/Aura | `src-tauri/src/security.rs` (`validate_shell_policy`, `has_restricted_shell_syntax`) | `rust-core/src/shell_policy.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `b4452e4` | 8 tests en verde (crate aislado) + mutation check | reimplementacion (sin LICENSE en la raiz) |
 
 ## Que se trasplanto en el puerto 65539fe
 
