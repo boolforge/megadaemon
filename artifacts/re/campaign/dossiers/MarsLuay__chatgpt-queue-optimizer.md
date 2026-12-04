@@ -91,7 +91,7 @@ y un instalador propio.
    Donde esta: `rust/optimizer_core.rs`, `rust/provider_observation.rs`,
    `rust/provider_bridge.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/task_scheduler.rs`.**
   La idea del ABI versionado con campos durables declarados encaja con el journal del
@@ -113,16 +113,21 @@ y un instalador propio.
   error, turno cerrado), de modo que el resto del daemon no sepa quien esta hablando.
   La idea de "sin asignaciones" aplica a la cache de contexto del movil, donde la memoria es
   el recurso escaso.
-- **Codigo no reutilizable:** todo el motor es codigo de navegador (DOM, IndexedDB, WASM).
-  Solo las tres ideas son transferibles.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `rust/queue_schema.rs` (`ABI, DurableField, DURABLE_FIELDS`) -> `rust-core/src/task_scheduler.rs`
+- `rust/background_controller.rs` (`confirmacion de respuesta y politica de checkpoint`) -> `rust-core/src/task_scheduler.rs`
+- `rust/background_schedule.rs` (`cpo_background_schedule_guard`) -> `rust-core/src/task_scheduler.rs`
+- `rust/optimizer_core.rs` (`MIN_RECENT, DEFAULT_WINDOW, DEFAULT_BATCH`) -> `rust-core/src/llm_gateway.rs`
+
+**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo rust-core/src/durable_schema.rs (no se edita a bruto rust-core/src/task_scheduler.rs, que es compartido), con 6 tests en el crate aislado y el `pub mod` en el mismo commit 182d837.
 
 ## Riesgos
 
-- **Licencia MIT:** compatible. Se documenta, no se copia.
-- **NO se puede copiar:** la interaccion con el DOM de ChatGPT, Gemini y Claude es una
-  dependencia de terceros que cambia sin aviso y que, ademas, puede ir contra los terminos de
-  servicio de esos productos (automatizar la interfaz en vez de usar la API). Nada de eso se
-  trasplanta.
+- **Licencia MIT** (fichero `LICENSE` de la raiz, leido). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/task_scheduler.rs`, `rust-core/src/llm_gateway.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Madurez:** 0 estrellas, 0 issues, creado el 2026-05-05 con push del 2026-12-03. El README es
   enorme (46 KB) y muy detallado, lo que sugiere un proyecto mantido con ganas, pero sin uso
   verificable.

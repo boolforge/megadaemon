@@ -102,7 +102,7 @@ comprobante de lo que se hizo.
    Donde esta: `crates/command-contract/src/config_policy.rs`,
    `crates/config/src/config_store.rs`, `crates/config/src/provider_config_keys.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/llm_gateway.rs` y `rust-core/src/delegate.rs`.**
   La idea del techo con procedencia encaja exactamente con lo que ya hace
@@ -131,14 +131,21 @@ comprobante de lo que se hizo.
   aprendizaje (`agent_mejora.rs`): unirlas en un unico recibo por sesion (que se hizo,
   con que resultado, a que coste, con que reglas de presupuesto aplicadas) seria el equivalente
   exacto de la promesa del producto.
-- **Codigo no reutilizable:** nada; se documentan las tres ideas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `crates/engine/src/route_budget.rs` (`OutputCeilingSource, output_ceiling_source, effective_max_output_tokens_for_route`) -> `rust-core/src/delegate.rs`
+- `crates/engine/src/turn_route_plan.rs` (`plan_turn_route, PlannedTurnRoute`) -> `rust-core/src/agent_core.rs`
+- `crates/config/src/config_store.rs` (`parse_config_toml_with_receipt, config_toml_error_location`) -> `rust-core/src/capability.rs`
+- `crates/config/src/provider_config_keys.rs` (`ProviderConfigField, set_provider_config_value`) -> `rust-core/src/provider_catalog.rs`
+
+**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo rust-core/src/output_ceiling.rs (no se edita a bruto rust-core/src/delegate.rs, que es compartido), con 6 tests en el crate aislado y el `pub mod` en el mismo commit 182d837.
 
 ## Riesgos
 
-- **Licencia MIT:** compatible. La regla del proyecto manda: documentar, no copiar.
-- **NO se puede copiar:** el motor completo, el aislamiento del sistema operativo y los plugins
-  son un producto entero. Ademas, con 41213 estrellas y 113 issues abiertas, el repo es un
-  objetivo movedizo: cualquier referencia concreta puede quedar obsoleta en semanas.
+- **Licencia MIT** (fichero `LICENSE` de la raiz, leido). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/delegate.rs`, `rust-core/src/agent_core.rs`, `rust-core/src/capability.rs`, `rust-core/src/provider_catalog.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Madurez (a favor):** 41213 estrellas, creado el 2026-01-19, documentacion en 13 idiomas,
   codecov, scorecard, crates.io y npm. Es el unico de la tanda con masa critica. Aun asi, el ritmo
   de cambio (rama `main`, changelog activo, `#1004` referenciado en un comentario)

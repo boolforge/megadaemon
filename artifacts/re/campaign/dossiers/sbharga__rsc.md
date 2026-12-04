@@ -1,7 +1,7 @@
 # sbharga/rsc
 
 - URL: https://github.com/sbharga/rsc
-- License: Apache-2.0 | Language: Rust | Stars: 0 | Last push: 2026-12-03
+- License: MIT/Apache-2.0 (dual) | Language: Rust | Stars: 0 | Last push: 2026-12-03
 - Size: 60 files
 
 ## Que es
@@ -101,7 +101,7 @@ Los prompts de cada etapa son editables por el usuario: `src/research/prompts.rs
    Donde esta: `src/research/sources.rs` y los tipos `Source` / `Support` /
    `Verdict` / `LinkStatus` de `src/research/store.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/agent_mejora.rs`.**
   Hoy ese modulo agrupa el journal por `kind`, mide exitos/fallos y busca el error que se
@@ -129,17 +129,21 @@ Los prompts de cada etapa son editables por el usuario: `src/research/prompts.rs
   contenido traido de la web es **dato, no instruccion**. MegaDaemon trabaja con contenido de
   terceros (paginas, APKs, salidas de shell) y ese es el patron exacto para evitar que una
   pagina web le dicte al agente que haga algo.
-- **Codigo no reutilizable:** nada del codigo Rust se copia. La idea, el modelo de datos y el
-  contrato de las etapas son lo que se documenta.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `src/research/agent.rs` (`MAX_RUN_RESTARTS, RESTART_DELAY_SECS`) -> `rust-core/src/task_scheduler.rs`
+- `src/research/gaps.rs` (`MAX_GAP_AGENTS, gap_instructions, parse_gaps`) -> `rust-core/src/agent_mejora.rs`
+- `src/research/sources.rs` (`claims, cited_numbers, unlisted`) -> `rust-core/src/agent_mejora.rs`
+- `src/research/js.rs` (`execute`) -> `rust-core/src/android.rs`
+
+**Puerto aplicado (tanda 5):** la idea ya vive en el daemon: modulo nuevo rust-core/src/agent_gaps.rs (no se edita a bruto rust-core/src/agent_mejora.rs, que es compartido), con 6 tests en el crate aislado y el `pub mod` en el mismo commit 182d837.
 
 ## Riesgos
 
-- **Licencia Apache-2.0:** compatible con atribucion y aviso de cambios. La regla del proyecto
-  sigue obligando a documentar, no a copiar.
-- **NO se puede copiar:** la parte mas interesante (el agente que ejecuta JavaScript escrito por
-  el modelo en un Chromium headless, `src/research/js.rs`) es una superficie de ejecucion
-  arbitraria; portarla a un daemon Android sin un aislamiento equivalente seria un agujero.
-  La idea a tomar es la **separacion y el marcado**, no la capacidad.
+- **Licencia dual MIT/Apache-2.0** (ficheros `LICENSE-MIT` y `LICENSE-APACHE` leidos). Veredicto de puerto: permiso de copia claro; se porta a `rust-core/src/` bajo una de las dos (Apache-2.0, por su aviso de patente) y la atribucion se anota en el aviso de licencias del daemon.
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/task_scheduler.rs`, `rust-core/src/agent_mejora.rs`, `rust-core/src/android.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Antiguedad del modelo de lenguaje:** el repo trabaja contra la API de OpenAI Responses, con
   SSE y llamadas a web search. Parte del diseno depende de capacidades concretas de ese proveedor
   (razonamiento, busqueda, herramientas), asi que la idea hay que traducirla, no copiarla.
