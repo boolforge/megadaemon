@@ -1,0 +1,280 @@
+# The CI
+
+> The workflows and jobs, what each gate does, the known flakes, the sandbox
+> limits, and how a change is verified.
+> Evidence: the repository at `integracion/nativa-v2` (HEAD `b2d2857a`,
+> 2026-12-04) and the agent memory topics.
+
+---
+
+## Index of this file
+
+1. [The workflows](#1-the-workflows)
+2. [The jobs](#2-the-jobs)
+3. [The gates](#3-the-gates)
+4. [The known reds](#4-the-known-reds)
+5. [The known flakes](#5-the-known-flakes)
+6. [Sandbox limits](#6-sandbox-limits)
+7. [How a change is verified](#7-how-a-change-is-verified)
+8. [What is missing](#8-what-is-missing)
+
+---
+
+## 1. The workflows
+
+| File | Name | Trigger | Size |
+|---|---|---|---|
+| `.github/workflows/build.yml` | `megadaemon-build` | push, pull_request, workflow_dispatch | 64,679 bytes |
+| `.github/workflows/canal.yml` | `canal` | workflow_dispatch + `schedule` every 20 minutes | 3,700 bytes |
+
+`build.yml` sets a concurrency group (`:25-26`):
+`megadaemon-${{ github.event.pull_request.number || github.ref }}` with
+`cancel-in-progress` **only for pull requests** — a push to `main` is never
+canceled by a newer push.
+
+`canal.yml` answers "where is the phone?". Its header (`:1-15`) explains
+that the quick tunnel rotates the hostname on every cloudflared restart, so
+the sandbox goes blind. The job probes **three sources** from an unfiltered
+network (the runner):
+
+1. the canonical relay (`https://mdtmfnc.duckdns.org/channel.json`);
+2. the **Contents API** of the repo — explicitly **not** `raw`, which caches
+   in a CDN;
+3. the `quick` URL published by the daemon itself.
+
+The job runs with `set -u` but **not** `set -e`, with a measured reason:
+the runner uses `bash -e` and a `head` over a missing file aborted the whole
+step on the first HTTP 000 (`canal.yml:36-40`).
+
+## 2. The jobs
+
+| Job | Name | What it does | Blocks? |
+|---|---|---|---|
+| `sintaxis` | sintaxis (rustfmt, sin compilar) | builds the gates and runs every static gate | yes |
+| `forense` | forense nativo (crates/forense) | compiles and tests the forensics core | yes |
+| `quality` | calidad (fmt + clippy + tests) | format, clippy, the full test suite, the blocking gates | yes (except fmt/clippy) |
+| `build-android` | build ARM64 (Android / NDK) | the ARM64 build (the **master** instance), the payload, the binary size | yes |
+| `build-linux` | build Linux (`matrix.target`) | the Linux builds | yes |
+| `ui-chromium` | UI (Chromium against the real daemon) | starts the daemon and drives the UI with Playwright, and uploads the screenshots | yes |
+| `openrouter` | OpenRouter (the key works in the build) | checks the key from the CI secret against the real provider | yes |
+| `hooks-payload-test` | tests del payload (host) | the Frida payload tests on the host | yes |
+| `build-hooks-payload-glibc` | payload de hooks para GLIBC (aarch64) | the cross-compiled payload | yes |
+| `release` | release (auto-actualización de las instancias) | verifies the assets (the ARM64 is **mandatory**: it is the master instance), builds the meta bundle, publishes the manifest and the release | yes |
+
+Line numbers of the job declarations in `.github/workflows/build.yml`:
+`sintaxis` :37, `forense` :206, `quality` :223, `build-android` :341,
+`build-linux` :536, `ui-chromium` :636, `openrouter` :740,
+`hooks-payload-test` :838, `build-hooks-payload-glibc` :866, `release` :952.
+
+## 3. The gates
+
+### 3.1 The gates crate
+
+All the gates are **Rust** (`crates/gates/), with **zero dependencies** on
+purpose: they compile in about 15 seconds and catch the mistakes the big
+build would only show 15–20 minutes later (`.github/workflows/build.yml:41-48`).
+
+`crates/gates/src/lib.rs:65-125` lists the subcommands:
+
+| Command | What it checks |
+|---|---|
+| `lang` | the language: CJK characters, mojibake, the i18n catalogs, the keys the code uses |
+| `estado` | the inventory and the rules of the tree (`state`, `reference`) |
+| `ui-textos` | the texts the user reads must be English |
+| `python` | the ratchet of Python |
+| `modulos` | every module declaration resolves |
+| `higiene` | nothing declared twice, nothing undeclared |
+| `knobs` | how many documented knobs are really read (`KNOBS.md`) |
+| `unsafe` | the ratchet of the `unsafe` |
+| `nativo` | the meter and the gate of the nativization |
+| `arnes` | no harness copies a module of the library |
+| `tipos` | the type bank of the frontier |
+| `propietario` | "document yes, copy no" (`RE.md`) |
+| `ui` | the static checks of the cockpit UI |
+| `sintaxis` | every `.rs` is parsed with rustfmt |
+| `yaml` | the linter of the workflows |
+| `lex` | what is CODE and what is TEXT |
+| `self-test` | the gate tests itself |
+| `medir` / `riesgo` | the meters (they do not block) |
+
+### 3.2 The `sintaxis` job (the cheapest and the most useful)
+
+| Step | Line | What it runs |
+|---|---|---|
+| build the gates | `:46-48` | `cargo build --release --offline --manifest-path crates/gates/Cargo.toml` |
+| parse every `.rs` | `:49-50` | `md-gates sintaxis` |
+| the ratchets | `:56-81` | `md-gates` `tipos`, `unsafe`, `nativo`, `python`, `modulos rust-core/src`, `knobs`, `self-test` |
+| the test banks | `:81-96` | `python3 tools/test_bus_orden.py`, `python3 tests/test_bootstrap_canal.py`, `md-gates propietario` |
+| the language gate | `:96-111` | `md-gates ui-textos --self-test`, then `ui-textos`, then a **negative control**: a file with Spanish text must make the gate fail, or the job aborts with "the language gate does NOT detect Spanish: it is useless" |
+| the meters | `:111-126` | `md-gates medir` and `md-gates riesgo` — `continue-on-error: true`, they **do not block** |
+| no harness copies a module | `:126-128` | `md-gates arnes` |
+| the ENNC parser tests | `:128-138` | `python3 -m unittest discover -s tests -p 'test_nnc_parse.py'` |
+| the static checks of the UI v2 | `:138-145` | (see the workflow) |
+| the forensics bank (C) | `:145-163` | (see the workflow) |
+| the installer bank and the energy policy | `:163-173` | `tools/test-oneliner*.sh`, `tools/test-energia.sh` |
+| the Drive token renewal bank | `:173-183` | `tools/test-renovar-drive.sh` |
+| the rescue command bank | `:183-189` | `tools/test-md-rescate.sh` (fake phone and fake curl, no network) |
+| the Drive tube bank | `:189-206` | `tools/drive_stream_acceptance.sh` (fake server, no network) |
+
+Two of those steps exist because the gates themselves had to be proven to
+work. The `ui-textos` negative control is the clearest example; the same
+principle is stated for the `ui-chromium` job, which was once green without
+validating anything (`.github/workflows/build.yml:96-99`).
+
+### 3.3 The `quality` job
+
+| Step | Line | Blocks? |
+|---|---|---|
+| `cargo fmt --check` | `:253-255` | **no** — "warning only" |
+| `cargo clippy --release --all-targets -- -D warnings` | `:256-258` | **no** — "warning only" |
+| the tests of `crates/redact` | `:259-263` | yes |
+| `tools/ci-suite.sh rust-core` | `:264-275` | yes |
+| the auth gate: `cargo test --release --lib api_key::` and `--test harness_policy` | `:276-288` | yes |
+| the hygiene gate: `md-gates` `higiene`, `yaml`, `lang --catalogo` | `:289-332` | yes |
+| the inventory of `state/` and `reference/` | `:333-340` | yes |
+
+The `quality` job carries the release overrides that fixed the OOM
+(`:227-240`):
+
+```
+CARGO_PROFILE_RELEASE_LTO: "false"
+CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+CARGO_PROFILE_RELEASE_DEBUG: "0"
+CARGO_TERM_COLOR: "never"
+```
+
+`CARGO_TERM_COLOR` matters more than it looks: with `CARGO_TERM_COLOR=always`
+the log carried ANSI escapes, so the gate's `grep '^error'` and
+`awk '/^test result: FAILED/'` **never matched** and the gate was useless
+(memory topic `megadaemon-estado-2026-11-22`).
+
+The clippy step is deliberately non-blocking
+(`.github/workflows/build.yml:256-258`); the same is true of `cargo fmt`.
+
+### 3.4 The test suite
+
+`tools/ci-suite.sh` exists because the CI used to run
+`cargo test --all-targets` with `continue-on-error: true`, so **any** broken
+test went unnoticed — three `agent_loop` tests had been red for a long time
+contradicting the implementation, and nobody knew because the job came out
+green (`tools/ci-suite.sh:1-12`).
+
+It runs the whole suite and fails if any test binary is red **and** is not in
+`tools/ci-known-red.txt`. It uses `--lib --tests` and not `--all-targets`
+(the examples are not tests, and compiling them as test harnesses only adds
+risk), and it runs with a **clean environment**: an exported API key or token
+on the runner makes the authentication tests fail **for the environment**,
+not for the code (`tools/ci-suite.sh:32-45`).
+
+`CI_RELEASE=0` selects the debug profile, because the release profile takes
+very long and in a 3 GB box can die of OOM (`tools/ci-suite.sh:40-45`).
+
+## 4. The known reds
+
+`tools/ci-known-red.txt` lists the test binaries that are **intentionally**
+red. The format is one test binary per line; anything not on the list that
+fails, fails the job.
+
+| Entry | Why it is red | When to remove it |
+|---|---|---|
+| `audit_adversarial_v15` | an adversarial audit: it fails while the defect it watches still exists | when the defect is fixed |
+| `audit_scout_ui` | same | same |
+| `audit_scout_hw` | same (includes `hw02_memory_freeze`) | same |
+| `antigravity_bridge_smoke` | the unit test `parsea_las_conversaciones` of that branch fails; the comment says the fix belongs to the agent that wrote the branch | when that test passes |
+| `word_fusion_lint` | comments brought by the MITM and Antigravity branches; the **executable** lint (`tools/word-fusion-lint`) is green on the repo | after a cleanup pass over those comments |
+
+The file also records the history of the reds that were **fixed in the code**
+rather than hidden (`tools/ci-known-red.txt:20-60`): the three backup reds
+(`backup_profile`, `backup_raw`, `backup_stream` — including a real
+production bug where `FileSink::finish()` always returned `bytes: 0` and
+`chunks: 0`), and `cert_android_smoke` (the certificate deduplication was
+by `id`, so the same certificate in three sources counted as three; now it
+deduplicates by the SHA-256 of the DER).
+
+## 5. The known flakes
+
+| Flake | What happens | Handling |
+|---|---|---|
+| The `audit_scout_voice` suite | two reds (voice03, voice05) were consequences of the owner's decision (everything except restarting). voice03 audited the old allow-list and voice05 carried a **hand copy** of it that went stale (11 tools that do not exist). Now the real list is read from the code (`vr::allowed_tools`). | **Already fixed**: the suite is green again and is the voice's gate (`tools/ci-known-red.txt:16-20`) |
+| The ANSI-colored log | `grep '^error'` never matched, so the "suite failed" verdict was never produced | fixed with `CARGO_TERM_COLOR=never` plus a `sed` that strips the ANSI in `tools/ci-suite.sh` |
+| The dirty shared index | the CI is not affected, but a **local** run of the suite can pick up another agent's staged files | the suite runs in the crate directory and reads the tree as it is |
+| The clippy warnings | they never block | accepted on purpose |
+| The network-dependent steps | `openrouter` and the release verification need the network | they fail loudly; there is no fake-server substitute for the OpenRouter job (unlike the Drive tube bank, which has one) |
+
+## 6. Sandbox limits
+
+This is the constraint that shapes every rule in
+[`OPERATIVA.md`](OPERATIVA.md).
+
+| Limit | Value | Source |
+|---|---|---|
+| CPU | **2** | memory topic `megadaemon-directiva-unsafe-calidad` |
+| RAM | **3 GB, no swap** | same |
+| `cargo check` / `build` / `test` against `rust-core` | **OOM** — rustc is killed while loading the crate | memory topics `megadaemon-directiva-unsafe-calidad` and `megadaemon-fleet-collab` |
+| `cargo check` against the **gates** crate | fine: zero dependencies, about 15 s | `.github/workflows/build.yml:41-48` |
+| The registry cache | all the crates are cached in `~/.cargo/registry`, so `--offline` works | memory topic `megadaemon-fleet-collab` |
+| Two cargo runs at once | **never**: the lock is mandatory | same |
+
+The measured consequence: `cargo check` against `rust-core` is not a
+"slow" operation, it is a **fatal** one. The rule that follows is to
+validate a new module in an **isolated crate** that includes the real file
+with `#[path]`, under a global lock:
+
+```
+flock /tmp/cargo.lock -c 'CARGO_TARGET_DIR=/tmp/md-iso-target GOCACHE=/tmp/gocache-local TMPDIR=/tmp cargo test --offline --lib'
+```
+
+plus `rustfmt --edition 2021 --check <file>` for the syntax. And the honest
+conclusion, stated in the memory topic: the **root has to compile the real
+crate**; a sub-agent that only validated an isolated crate cannot claim
+"it compiles".
+
+## 7. How a change is verified
+
+The order the repository itself teaches, from cheap to expensive:
+
+1. **Syntax.** `rustfmt --edition 2021 --check <file>` — zero errors means
+   the file parses. (Do **not** run `cargo fmt`: it rewrites other agents'
+   files.)
+2. **The static gates** (no cargo, no network, about 4 s each):
+   `md-gates sintaxis`, `tipos`, `unsafe`, `nativo`, `python`,
+   `modulos rust-core/src`, `knobs`, `higiene`, `arnes`, `ui-textos`,
+   `propietario`, `yaml`, `self-test`.
+3. **The isolated crate**: a crate in `/tmp` (or `/workspace/<something>`,
+   outside the repo, so a foreign `git clean` does not delete it) with
+   `#[path = "/workspace/md-root/rust-core/src/<file>.rs"]` and the same
+   dependency versions as the real crate, run under `flock` with
+   `--offline`.
+4. **The mutation proof**: mutate the code in a **copy** and check that the
+   tests fall. "A test that never fails does not count" (memory topic
+   `megadaemon-campana-re-dossiers`). A mutation that breaks the
+   **compilation** is a false negative: count "could not compile" as a
+   failure, and mutate **values**, not names.
+5. **The commit discipline**: exact paths, one commit per scope, and the
+   assertion pair — every `pub mod` in the new tree has its `.rs`, and the
+   diff against HEAD touches only your paths (see
+   [`OPERATIVA.md`](OPERATIVA.md)).
+6. **The CI verdict**: push and read the job summary. The gates publish
+   their numbers in `GITHUB_STEP_SUMMARY` so nobody has to open the logs.
+
+### 7.1 Reading the CI verdict
+
+| Signal | Meaning |
+|---|---|
+| The `sintaxis` job is red | a static gate failed: the message names the gate and the file |
+| The `quality` job is red on `tools/ci-suite.sh` | a test binary is red and is **not** in `tools/ci-known-red.txt` |
+| The `quality` job is green but `fmt`/`clippy` printed warnings | expected: those two do not block |
+| The `build-android` job is red | the ARM64 (the master instance) did not build |
+| The `release` job is red | no release was published: the instances will not update |
+
+## 8. What is missing
+
+| Gap | Detail |
+|---|---|
+| **Clippy does not block** | `-D warnings` is followed by `|| echo "::warning::..."`, so a clippy warning never fails the job. The measured census of `unwrap` in production is a **meter**, not a gate. |
+| **`cargo fmt --check` does not block** | same shape. |
+| **No coverage measurement** | nothing reports how much of the daemon the suite reaches. |
+| **The meters are not compared over time** | `md-gates medir` and `riesgo` publish a snapshot in the job summary; there is no trend. |
+| **The isolated-crate validation is not automated** | it is a recipe in the memory, not a script in `tools/`. |
+| **The `ui-chromium` job was once green without validating anything** | the fix is the negative-control pattern; the job's current assertions are **NOT VERIFIED** here. |
+| **No job compiles the isolated crates** | only `rust-core` and `crates/forense` are built by the CI. |
