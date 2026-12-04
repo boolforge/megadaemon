@@ -2121,6 +2121,12 @@ pub fn delegation() -> Value {
                         "model": p.get("model").cloned().unwrap_or(Value::Null),
                         "tier": p.get("tier").cloned().unwrap_or(Value::Null),
                         "auth_type": p.get("auth_type").cloned().unwrap_or(Value::Null),
+                        // MEASURED (2026-12-03): el modo de la cuenta
+                        // (local, remoto o hibrido) DECLARADO: el hibrido usa
+                        // local y remoto, y NO es gratis.
+                        "modo": crate::delegate::modo_de(
+                            p.get("auth_type").and_then(|v| v.as_str()).unwrap_or(""),
+                        ),
                         "endpoint": p.get("endpoint").cloned().unwrap_or(Value::Null),
                         "enabled": p.get("enabled").cloned().unwrap_or(Value::Null),
                         "ready": p.get("ready").cloned().unwrap_or(Value::Null),
@@ -2192,6 +2198,9 @@ pub fn delegation() -> Value {
     let plan = engine.plan();
     let adjustments = engine.adjustments();
     let engine_stats = engine.stats();
+    // MEASURED (2026-12-03): el BENCHMARK por modo (local, remoto,
+    // hibrido): lo que cuesta de verdad y lo que acierta, medido.
+    let benchmarks = engine.benchmark();
 
     json!({
         "ok": true,
@@ -2204,6 +2213,7 @@ pub fn delegation() -> Value {
         "account_stats": stats,
         "plan": plan,
         "adjustments": adjustments,
+        "benchmarks": benchmarks,
         "stats": engine_stats,
         "consumption": {
             "available": true,

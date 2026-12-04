@@ -110,6 +110,15 @@ pub struct ProviderAccount {
     /// la credencial.  Vacío = la cuenta no necesita credencial (keyless).
     #[serde(default)]
     pub auth_ref: String,
+    /// **Cómo** responde la cuenta: `local` (sólo el motor local), `remoto`
+    /// (sólo proveedores remotos) o `hibrido` (local y remoto).
+    ///
+    /// MEASURED (2026-12-03, el jefe): "la cuenta hibrida que usa local y
+    /// remoto no es gratuita, pero puede ser mas eficiente y economica".
+    /// El modo DECLARADO sale de como se autentica; el modo MEDIDO (que
+    /// respondio de verdad, local o remoto) lo calcula el benchmark.
+    #[serde(default)]
+    pub modo: String,
 }
 
 fn default_enabled() -> bool {
@@ -1302,6 +1311,132 @@ impl DelegateEngine {
 
     /// Recomendaciones accionables derivadas de las estadísticas.  Es el
     /// "qué corregir" del bucle *delegar → medir → corregir → delegar*.
+    /// El BENCHMARK de las cuentas: lo que cuesta de verdad y lo que acierta,
+    /// por cuenta y por modo (local, remoto, hibrido).
+    ///
+    /// MEASURED (2026-12-03, el jefe): "la cuenta hibrida que usa local y
+    /// remoto no es gratuita, pero puede ser mas eficiente y economica ... y
+    /// se hacen benchmarks a saco en esa forma de funcionamiento concreta".
+    ///
+    /// El modo se MIDE (el historico dice quien respondio de verdad: el motor
+    /// local o el remoto) y el dinero sale del libro REAL de gasto (llamadas,
+    /// tokens y USD), nunca de una estimacion.
+    pub fn benchmark(&self) -> Value {
+        let stats = self.account_stats();
+        let gasto = crate::providers::spend_report();
+        let mut por_id: std::collections::BTreeMap<String, (u64, u64, f64)> =
+            std::collections::BTreeMap::new();
+        if let Some(arr) = gasto.get("por_proveedor").and_then(|v| v.as_array()) {
+            for p in arr {
+                let id = p.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                if id.is_empty() {
+                    continue;
+                }
+                por_id.insert(
+                    id,
+                    (
+                        p.get("calls").and_then(|v| v.as_u64()).unwrap_or(0),
+                        p.get("tokens_total").and_then(|v| v.as_u64()).unwrap_or(0),
+                        p.get("usd").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    ),
+                );
+            }
+        }
+        // El modo MEDIDO: quien respondio de verdad.
+        let mut servidos: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+            std::collections::BTreeMap::new();
+        let mut lat: std::collections::BTreeMap<String, (u64, u64)> = std::collections::BTreeMap::new();
+        for m in &self.measured {
+            let servido = m.served_by.trim().to_lowercase();
+            let modo = if servido.contains("local") { "local" } else { "remoto" };
+            servidos.entry(m.account_id.clone()).or_default().insert(modo.to_string());
+            let e = lat.entry(m.account_id.clone()).or_insert((0, 0));
+            e.0 = e.0.saturating_add(m.latency_ms);
+            e.1 = e.1.saturating_add(1);
+        }
+        let cuentas = self.accounts();
+        let mut por_modo: std::collections::BTreeMap<String, (u64, u64, u64, f64, u64)> =
+            std::collections::BTreeMap::new();
+        let mut lista: Vec<Value> = Vec::new();
+        for s in &stats {
+            let declarado = cuentas
+                .iter()
+                .find(|a| a.id == s.account)
+                .map(|a| modo_de_cuenta(a))
+                .unwrap_or("remoto");
+            let observados = servidos.get(&s.account).cloned().unwrap_or_default();
+            let modo = if observados.len() > 1 {
+                "hibrido".to_string()
+            } else if observados.len() == 1 {
+                observados.iter().next().cloned().unwrap_or_else(|| "remoto".to_string())
+            } else {
+                declarado.to_string()
+            };
+            let (calls, tokens, usd) = por_id.get(&s.account).copied().unwrap_or((0, 0, 0.0));
+            let ok = s.ok as u64;
+            let failed = s.failed as u64;
+            let (suma_lat, n_lat) = lat.get(&s.account).copied().unwrap_or((0, 0));
+            let avg_lat = if n_lat > 0 { suma_lat / n_lat } else { 0 };
+            let usd_por_ok = if ok > 0 { usd / ok as f64 } else { usd };
+            let e = por_modo.entry(modo.clone()).or_insert((0, 0, 0, 0.0, 0));
+            e.0 += calls;
+            e.1 += ok;
+            e.2 += failed;
+            e.3 += usd;
+            e.4 += tokens;
+            lista.push(json!({
+                "account": s.account,
+                "provider": s.provider,
+                "tier": s.tier,
+                "model": s.model,
+                "mode": modo,
+                "declared_mode": declarado,
+                "calls": calls,
+                "ok": ok,
+                "failed": failed,
+                "tokens": tokens,
+                "usd": (usd * 1e6).round() / 1e6,
+                "usd_per_ok_call": (usd_por_ok * 1e6).round() / 1e6,
+                "avg_latency_ms": avg_lat,
+                "success_rate": s.success_rate,
+            }));
+        }
+        let modos: Vec<Value> = por_modo
+            .iter()
+            .map(|(modo, (calls, ok, failed, usd, tokens))| {
+                let usd_por_ok = if *ok > 0 { usd / *ok as f64 } else { 0.0 };
+                let veredicto = match modo.as_str() {
+                    "local" => "free: the local engine costs nothing".to_string(),
+                    "hibrido" => format!(
+                        "NOT free: it uses the local engine AND the remote one: ${:.4} in total, ${:.4} per successful call",
+                        usd, usd_por_ok
+                    ),
+                    _ => format!(
+                        "remote: ${:.4} in total, ${:.4} per successful call",
+                        usd, usd_por_ok
+                    ),
+                };
+                json!({
+                    "mode": modo,
+                    "calls": calls,
+                    "ok": ok,
+                    "failed": failed,
+                    "tokens": tokens,
+                    "usd": (usd * 1e6).round() / 1e6,
+                    "usd_per_ok_call": (usd_por_ok * 1e6).round() / 1e6,
+                    "verdict": veredicto,
+                })
+            })
+            .collect();
+        json!({
+            "ok": true,
+            "accounts": lista,
+            "modes": modos,
+            "measured_calls": self.measured.len(),
+            "note": "the mode is measured (who answered), the money is the real ledger",
+        })
+    }
+
     pub fn adjustments(&self) -> Vec<Adjustment> {
         let st = self.account_stats();
         let mut out: Vec<Adjustment> = Vec::new();
@@ -1406,6 +1541,53 @@ impl DelegateEngine {
                     action: AdjustmentAction::SetPriority(p),
                     reason: format!(
                         "there is a free account with the same capabilities: demote the paid one (priority {})",
+                        p
+                    ),
+                });
+            }
+        }
+
+        // 7) HIBRIDO: no es gratis (MEDIDO, no supuesto).
+        //
+        // MEASURED (2026-12-03, el jefe): "la cuenta hibrida que usa local
+        // y remoto no es gratuita, pero puede ser mas eficiente y economica".
+        // Con las MEDIDAS: si la cuenta hibrida acierta menos del 80% y ha
+        // gastado dinero de verdad, baja su prioridad (NO se apaga: puede
+        // ser la unica que funciona).
+        {
+            let gasto = crate::providers::spend_report();
+            let mut usd_por_cuenta: std::collections::BTreeMap<String, f64> =
+                std::collections::BTreeMap::new();
+            if let Some(arr) = gasto.get("por_proveedor").and_then(|v| v.as_array()) {
+                for p in arr {
+                    let id = p.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                    let usd = p.get("usd").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    if !id.is_empty() && usd > 0.0 {
+                        usd_por_cuenta.insert(id, usd);
+                    }
+                }
+            }
+            let cuentas = self.accounts();
+            for a in st.iter().filter(|a| a.attempts >= 3 && a.success_rate < 0.8) {
+                let Some(cuenta) = cuentas.iter().find(|c| c.id == a.account) else {
+                    continue;
+                };
+                let modo = modo_de_cuenta(cuenta);
+                if modo != "hibrido" {
+                    continue;
+                }
+                let usd = usd_por_cuenta.get(&a.account).copied().unwrap_or(0.0);
+                if usd <= 0.0 {
+                    continue;
+                }
+                let p = (a.priority - 10).max(-MAX_PRIORITY);
+                out.push(Adjustment {
+                    account: a.account.clone(),
+                    action: AdjustmentAction::SetPriority(p),
+                    reason: format!(
+                        "the hybrid account (local + remote) is NOT free: ${:.4} spent and a {:.0}% success rate: lower the priority to {}",
+                        usd,
+                        a.success_rate * 100.0,
                         p
                     ),
                 });
@@ -1558,6 +1740,10 @@ pub fn estado_desde_motor(engine: &DelegateEngine) -> Value {
         "accounts": engine.accounts(),
         "tasks": engine.tasks(),
         "learning": engine.learning_json(),
+        // MEASURED (2026-12-03): el benchmark se PERSISTE: sin el, al
+        // reiniciar se pierden las medidas y el motor volveria a empezar de
+        // cero (que es como se mide mal).
+        "benchmark": engine.benchmark(),
     })
 }
 
@@ -2046,6 +2232,7 @@ pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
             priority,
             enabled,
             notes,
+            modo: modo_de(&auth_kind).to_string(),
             auth_kind,
             auth_ref,
         });
@@ -2286,6 +2473,7 @@ pub fn accounts_from_seeds(seeds: &[AccountSeed]) -> Result<Vec<ProviderAccount>
                 // el modo y la ruta del fichero donde vive su credencial.
                 auth_kind: String::new(),
                 auth_ref: String::new(),
+                modo: "remoto".to_string(),
             });
         }
     }
@@ -2619,6 +2807,32 @@ fn looks_like_path(s: &str) -> bool {
 /// **Nunca** trae credenciales: sólo el modo de autenticación (`auth_kind`) y
 /// la ruta del fichero donde vive la key (`auth_ref`).  Si el catálogo trae un
 /// campo con pinta de credencial, se ignora.
+/// El modo de una cuenta, segun como se autentica.
+///
+/// MEASURED (2026-12-03): `auth_type` "local" es el motor local (gratis),
+/// "hybrid" es el que usa local y remoto (NO es gratis: lo remoto se
+/// paga), y el resto son remotos.
+pub fn modo_de(auth_kind: &str) -> &'static str {
+    match auth_kind.trim().to_lowercase().as_str() {
+        "local" | "offline" => "local",
+        "hybrid" | "hibrido" => "hibrido",
+        _ => "remoto",
+    }
+}
+
+/// El modo DECLARADO de una cuenta.
+pub fn modo_de_cuenta(cuenta: &ProviderAccount) -> &'static str {
+    if cuenta.modo.trim().is_empty() {
+        modo_de(&cuenta.auth_kind)
+    } else {
+        match cuenta.modo.trim().to_lowercase().as_str() {
+            "local" => "local",
+            "hibrido" | "hybrid" => "hibrido",
+            _ => "remoto",
+        }
+    }
+}
+
 pub fn accounts_from_redacted(redacted: &Value, secrets_ref: &str) -> Vec<ProviderAccount> {
     let mut out: Vec<ProviderAccount> = Vec::new();
     let arr = match redacted.get("providers").and_then(|v| v.as_array()) {
@@ -2682,6 +2896,7 @@ pub fn accounts_from_redacted(redacted: &Value, secrets_ref: &str) -> Vec<Provid
             priority: 0,
             enabled,
             notes: String::new(),
+            modo: modo_de(&auth_kind).to_string(),
             auth_kind,
             auth_ref: secrets_ref.trim().to_string(),
         });
@@ -3152,6 +3367,10 @@ mod tests {
             notes: String::new(),
             auth_kind: String::new(),
             auth_ref: String::new(),
+            // MEASURED (2026-12-04): without this field the crate does not
+            // compile (E0063 "missing `modo`"), and the job of quality falls
+            // because of it.  Empty means "deduce it from the auth kind".
+            modo: String::new(),
         }
     }
 

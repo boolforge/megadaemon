@@ -40,6 +40,10 @@ fn cuenta(
         // auth_ref", y el job de calidad caia por esto).
         auth_kind: String::new(),
         auth_ref: String::new(),
+        // MEASURED (2026-12-04): without this field the crate does not
+        // compile (E0063 "missing `modo`"), and the job of quality falls
+        // because of it.  Empty means "deduce it from the auth kind".
+        modo: String::new(),
     }
 }
 

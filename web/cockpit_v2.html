@@ -439,6 +439,14 @@
 
       <div class="card">
         <div class="card__head">
+          <h2 class="card__title">Benchmarks by mode</h2>
+          <span class="small muted">what every mode really costs and how often it is right</span>
+        </div>
+        <div id="delegacion-benchmarks"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
           <h2 class="card__title">Keys</h2>
           <button class="btn btn--sm btn--ghost" id="btn-deleg-keys">Check the keys</button>
         </div>
@@ -4271,7 +4279,7 @@ async function loadDelegacion() {
 
   const accts = d.accounts || [];
   $('#delegacion-cuentas').innerHTML = accts.length
-    ? '<div class="table-wrap"><table class="table"><thead><tr><th>Account</th><th>Provider</th><th>Model</th><th>Tier</th><th>Auth</th><th>Ready</th><th>Spend</th><th>Calls</th><th>Tokens</th></tr></thead><tbody>' +
+    ? '<div class="table-wrap"><table class="table"><thead><tr><th>Account</th><th>Provider</th><th>Model</th><th>Tier</th><th>Auth</th><th>Mode</th><th>Ready</th><th>Spend</th><th>Calls</th><th>Tokens</th></tr></thead><tbody>' +
       accts.map(function (a) {
         const g = a.gasto || null;
         const usd = g ? Number(g.usd || 0) : 0;
@@ -4281,12 +4289,48 @@ async function loadDelegacion() {
           "<td class='small'>" + esc(a.model || "—") + "</td>" +
           "<td><span class='chip'>" + esc(a.tier || "—") + "</span></td>" +
           "<td class='small muted'>" + esc(a.auth_type || "—") + (a.has_key ? " · " + esc(a.key_masked || "") : "") + "</td>" +
+          "<td><span class='chip'>" + esc(a.modo || "—") + "</span></td>" +
           "<td>" + (a.ready ? '<span class="chip chip--accent">yes</span>' : '<span class="chip chip--warn">no</span>') + "</td>" +
           "<td class='table__num'>" + (g ? ("$" + usd.toFixed(4) + (sinPrecio ? " <span class='chip chip--warn'>no price</span>" : "")) : "—") + "</td>" +
           "<td class='table__num'>" + (g ? esc(g.calls || 0) : "—") + "</td>" +
           "<td class='table__num'>" + (g ? esc(g.tokens_total || 0) : "—") + "</td></tr>";
       }).join("") + "</tbody></table></div>"
     : '<div class="empty"><div class="empty__title">No accounts</div><div class="empty__reason">The provider vault is empty: no providers are configured on this instance.</div></div>';
+
+  // The BENCHMARK by mode (local, remote, hybrid): what each mode really
+  // costs and how often it is right.  The hybrid mode is NOT free and the
+  // verdict says so, with the real ledger as the source of the money.
+  const bench = d.benchmarks || {};
+  const bModes = bench.modes || [];
+  const bAccts = bench.accounts || [];
+  $('#delegacion-benchmarks').innerHTML = (bModes.length || bAccts.length)
+    ? '<div class="table-wrap"><table class="table"><thead><tr><th>Mode</th><th>Calls</th><th>OK</th><th>Failed</th><th>Tokens</th><th>Cost</th><th>Cost per OK</th><th>Verdict</th></tr></thead><tbody>' +
+      bModes.map(function (m) {
+        return "<tr><td><span class='chip'>" + esc(m.mode) + "</span></td>" +
+          "<td class='table__num'>" + esc(m.calls || 0) + "</td>" +
+          "<td class='table__num'>" + esc(m.ok || 0) + "</td>" +
+          "<td class='table__num'>" + esc(m.failed || 0) + "</td>" +
+          "<td class='table__num'>" + esc(m.tokens || 0) + "</td>" +
+          "<td class='table__num'>$" + Number(m.usd || 0).toFixed(4) + "</td>" +
+          "<td class='table__num'>$" + Number(m.usd_per_ok_call || 0).toFixed(4) + "</td>" +
+          "<td class='small'>" + esc(m.verdict || "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Account</th><th>Provider</th><th>Mode</th><th>Declared</th><th>Calls</th><th>OK</th><th>Cost</th><th>Cost per OK</th><th>Latency</th><th>Success</th></tr></thead><tbody>' +
+      bAccts.map(function (a) {
+        return "<tr><td class='mono small'>" + esc(a.account) + "</td>" +
+          "<td class='small'>" + esc(a.provider || "—") + "</td>" +
+          "<td><span class='chip'>" + esc(a.mode || "—") + "</span></td>" +
+          "<td class='small muted'>" + esc(a.declared_mode || "—") + "</td>" +
+          "<td class='table__num'>" + esc(a.calls || 0) + "</td>" +
+          "<td class='table__num'>" + esc(a.ok || 0) + "</td>" +
+          "<td class='table__num'>$" + Number(a.usd || 0).toFixed(4) + "</td>" +
+          "<td class='table__num'>$" + Number(a.usd_per_ok_call || 0).toFixed(4) + "</td>" +
+          "<td class='table__num'>" + esc(a.avg_latency_ms || 0) + " ms</td>" +
+          "<td class='table__num'>" + Math.round(Number(a.success_rate || 0) * 100) + "%</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<dl class="kv mt-3"><dt>Measured calls</dt><dd>' + esc(bench.measured_calls || 0) + "</dd>" +
+      "<dt>How it is measured</dt><dd>" + esc(bench.note || "") + "</dd></dl>"
+    : '<div class="empty"><div class="empty__title">No benchmark yet</div><div class="empty__reason">The engine has not recorded a call through any account on this instance yet, so there is nothing to measure.</div></div>';
 
   // Gasto por proveedor (libro persistente): lo que de verdad cuesta.
   const porProv = gasto.por_proveedor || [];
