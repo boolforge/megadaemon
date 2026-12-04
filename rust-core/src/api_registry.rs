@@ -618,11 +618,6 @@ mod tests {
         assert!(por_id("mcp").is_some());
         assert!(por_id("no-existe").is_none());
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
 
     #[test]
     fn ninguna_ruta_v1_fuera_del_registro() {
