@@ -26,9 +26,9 @@ Rust en tres piezas: `core/src/` (25 ficheros, la lógica), `cli/` (con `command
 - **Perfiles de cuenta por proyecto, con cambio de sesión al estilo "abrir con los datos del perfil".** Concreto: `rust-core/src/credenciales.rs` + `rust-core/src/provider_catalog.rs`.
 
 
-**Puerto directo:** `core/src/` (evaluador de reglas que resuelve la cuenta desde el directorio de trabajo) -> `rust-core/src/delegate.rs` (la cuenta se resuelve por contexto y el incumplimiento de la regla es un rechazo explícito).
+**Puerto directo:** `core/src/rules.rs` (`choices`, `Choice`, `portable_path`) -> `rust-core/src/delegate.rs` (la cuenta se resuelve por contexto y el incumplimiento de la regla es un rechazo explícito).
 
-**Puerto directo:** `cli/src/commands/` (comandos de la CLI de perfiles) -> `rust-core/src/credenciales.rs` (perfiles de cuenta por proyecto).
+**Puerto directo:** `cli/src/commands/profiles.rs` (`add`, `list`, `remove`) -> `rust-core/src/credenciales.rs` (perfiles de cuenta por proyecto).
 
 **Puerto directo:** `app/src-tauri/src/data.rs` (`ProfileView`, `RuleView`, `TerminalTool`, `installed_shim`) -> `rust-core/src/webui.rs` (la misma matriz de estado en la Web UI de MegaDaemon).
 

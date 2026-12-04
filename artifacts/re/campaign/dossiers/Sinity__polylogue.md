@@ -32,7 +32,7 @@ Pipeline en cuatro etapas, cada una un crate:
 - **Coste por sesión y por llamada de herramienta.** `crates/polylogue/src/daemon/query/tests.rs` muestra `input_nusd` y `priced` como columnas consultables: el gasto es *dato de primera clase*, no un log. Concreto: `rust-core/src/gasto_datos.rs` y `rust-core/src/price_table.rs`.
 
 
-**Puerto directo:** `crates/store/src/writer.rs` (`write_prefix_copy`, `same_piece_bytes`, `recompute`) -> `rust-core/src/logs.rs` (los bytes originales son la verdad; el índice se recalcula).
+**Puerto directo:** `crates/store/src/writer.rs` (`Writer`, `ParseCommitted`, `Committed`) -> `rust-core/src/logs.rs` (los bytes originales son la verdad; el índice se recalcula).
 
 **Puerto directo:** `crates/polylogue/src/brief.rs` (`PreparedBrief`, `default_budget_tokens`, `scope_dirs`) -> `rust-core/src/agent_mejora.rs` (brief de arranque con presupuesto de tokens y alcance por directorios).
 

@@ -25,9 +25,9 @@ No hay arquitectura que describir de forma fiable. El árbol sugiere un esquelet
 
 **Puerto directo:** `src/controller_48.rs` (`handler_3Imnv7`, `ZI9KoSYD`) -> `crates/gates/src/propietario.rs` (no hay implementación que portar: son manejadores de relleno que devuelven la longitud de la entrada; lo que sí se porta es la regla del gate que los descarta). (regla del gate; de este repo no se copia código). (regla del gate; de este repo no se copia código).
 
-**Puerto directo:** `utils/bin/bootstrap_87.enc` y `utils/middleware/api_45.dll` (carga cifrada y binario) -> `crates/gates/src/propietario.rs`: comprobación de auditabilidad del repo de referencia (README legible, licencia detectable, sin binarios ni cargas cifradas) que lo descarte de la campaña. (regla del gate; de este repo no se copia código). (regla del gate; de este repo no se copia código).
+**Puerto directo:** `utils.py` (`ENCRYPTED_BLOCK`) -> `crates/gates/src/propietario.rs`: comprobación de auditabilidad del repo de referencia (README legible, licencia detectable, sin binarios ni cargas cifradas) que lo descarte de la campaña. (regla del gate; de este repo no se copia código). (regla del gate; de este repo no se copia código).
 
-**Puerto directo:** `views/middleware/handler.dll`, `services/drivers/profiler.dll` -> `crates/gates/src/higiene.rs`: regla que bloquea artefactos precompilados y ficheros cifrados en el corpus de referencia. (regla del gate; de este repo no se copia código). (regla del gate; de este repo no se copia código).
+**Puerto directo:** `utils.py` (`LMSiEsmqService`, `process_7mtDlJZ`) -> `crates/gates/src/higiene.rs`: regla que bloquea artefactos precompilados y ficheros cifrados en el corpus de referencia. (regla del gate; de este repo no se copia código). (regla del gate; de este repo no se copia código).
 
 ## Riesgos
 - **Riesgo alto y de lectura obligatoria**: el repositorio contiene binarios ejecutables de Windows (`.dll`) y dos ficheros cifrados (`.enc`) cuyo propósito no puede determinarse desde el código publicado. **No se han ejecutado ni descargado para análisis** (sólo se ha inspeccionado el árbol y los 2 ficheros Rust/C legibles). Cualquier interacción con este repo debe hacerse en un entorno aislado.

@@ -36,7 +36,7 @@ Monorepo TypeScript (`apps/extension`, `apps/landing`, `packages/shared`, `packa
 
 **Puerto directo:** `packages/prompts/src/generate/emphasis/emphasis.ts` (`buildGroundingBlock`, `FACTUAL_GROUNDING_RULES`) -> `rust-core/src/agent_mejora.rs` (bloque de fundamentación: lo que la evidencia dice y lo que no).
 
-**Puerto directo:** `apps/desktop/src-tauri/tests/egress.rs` (`Egress`, `UnextractableEgress`, `fail_if_any`) -> `crates/gates/src/arnes.rs` (gate que corta la salida que no se puede extraer de forma segura).
+**Puerto directo:** `apps/desktop/src-tauri/tests/egress.rs` (`Egress`, `UnextractableEgress`, `extract_from_rust_sources`) -> `crates/gates/src/arnes.rs` (gate que corta la salida que no se puede extraer de forma segura).
 
 **Puerto directo:** `packages/shared/src/ipc/extension-protocol-constants.ts` (`handshakeMessage`, `HANDSHAKE_DOMAIN`, `HANDSHAKE_TEST_VECTOR`) -> `rust-core/src/service_identity.rs` (apretón de manos con vector de prueba).
 

@@ -36,7 +36,7 @@ El núcleo es `pearl/pearl_agent.py` (`PearlAgent`), que ensambla piezas interca
 
 **Puerto directo:** `pearl/policy_learners/contextual_bandits/neural_linear_bandit.py` (`set_history_summarization_module`) -> `rust-core/src/contexto.rs` (el resumen de historial como componente enchufable).
 
-**Puerto directo:** `pearl/replay_buffers/tensor_based_replay_buffer.py` (`TensorBasedReplayBuffer.push`) -> `rust-core/src/agent_digest.rs` (memoria de experiencia con su propio volcado).
+**Puerto directo:** `pearl/replay_buffers/tensor_based_replay_buffer.py` (`TensorBasedReplayBuffer`, `push`) -> `rust-core/src/agent_digest.rs` (memoria de experiencia con su propio volcado).
 
 ## Riesgos
 - **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). No añade condiciones al trabajo.

@@ -35,9 +35,9 @@ Rust para el runner y el scorer (`tools/`), y el resto del repo es el corpus: `t
 
 **Puerto directo:** `analysis/results.py` (`_agg`, `cell`, `load`) -> `crates/gates/src/arnes.rs` (agregación de resultados por categoría sobre el corpus etiquetado).
 
-**Puerto directo:** `analysis/audit.py` (decisiones de auditoría sobre los programas) -> `crates/gates/src/propietario.rs` (el juicio humano queda registrado y es parte del entregable).
+**Puerto directo:** `analysis/audit.py` (`PHASES`, `FULL`) -> `crates/gates/src/propietario.rs` (el juicio humano queda registrado y es parte del entregable).
 
-**Puerto directo:** `TASKS.sha256` (digest del banco de tareas) -> `crates/gates/src/arnes.rs` (fijar el banco con hash para que las preguntas no cambien después).
+**Puerto directo:** `tools/mkqueue.py` (`Q`, `seed`) -> `crates/gates/src/arnes.rs` (fijar el banco con hash para que las preguntas no cambien después).
 
 **Puerto aplicado:** `rust-core/src/incertidumbre.rs` (commit `10fa21e`), 7 tests propios en verde (crate aislado); destino `crates/gates/src/medir.rs`. El gate mide con intervalo: bootstrap por tareas re-muestreadas, cuantiles 2,5 % y 97,5 %, y la diferencia entre dos grupos con las MISMAS tareas re-muestreadas.
 

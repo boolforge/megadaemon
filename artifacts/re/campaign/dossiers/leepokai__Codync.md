@@ -29,13 +29,13 @@ Host en Rust (`host/`), escritorio en Electron + TypeScript (`apps/desktop/`), i
 - **Trabajo en worktree por tarea.** Concreto: `rust-core/src/git_ops.rs` + `rust-core/src/subagentes.rs`.
 
 
-**Puerto directo:** `host/src/workflows/script_parse.rs` (parser de workflow) -> `rust-core/src/task_scheduler.rs` (los flujos del agente como guiones declarativos que se parsean y versionan).
+**Puerto directo:** `host/src/workflows/script_parse.rs` (`check`, `Checked`, `Step`) -> `rust-core/src/task_scheduler.rs` (los flujos del agente como guiones declarativos que se parsean y versionan).
 
-**Puerto directo:** `host/src/chat/work/worktree.rs` (worktree por tarea) -> `rust-core/src/git_ops.rs` (cada trabajo de agente en su worktree).
+**Puerto directo:** `host/src/chat/work/worktree.rs` (`Worktree`, `Place`, `PlaceChoice`) -> `rust-core/src/git_ops.rs` (cada trabajo de agente en su worktree).
 
-**Puerto directo:** `host/src/chat/work/tasks.rs` (tareas del bot) -> `rust-core/src/subagentes.rs` (cola de trabajo del bot con estado por tarea).
+**Puerto directo:** `host/src/chat/work/tasks.rs` (`Status`, `Approval`, `thread_of_task`) -> `rust-core/src/subagentes.rs` (cola de trabajo del bot con estado por tarea).
 
-**Puerto directo:** `host/src/agent/bot/turn.rs` (turno del bot) -> `rust-core/src/agent_loop.rs` (unidad de conversación con un agente).
+**Puerto directo:** `host/src/agent/bot/turn.rs` (`hear_thread`, `work_in`, `written_to_thread`) -> `rust-core/src/agent_loop.rs` (unidad de conversación con un agente).
 
 ## Riesgos
 - **Licencia Apache-2.0** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`) y su cláusula de patentes. El repo trae además un `NOTICE` que hay que conservar en la atribución.

@@ -36,7 +36,7 @@ Rust con un workspace de crates (`temps-ai-agent-cli`, `temps-backup`, `temps-no
 
 **Puerto directo:** `crates/temps-nodes/src/services/node_service.rs` (`LeftoverRemoval`, `record_unremoved`, `unremoved_report`, `orphaned_container_note`) -> `rust-core/src/doctor.rs` (informe explícito de lo que no se pudo limpiar).
 
-**Puerto directo:** `packages/api/src/types.gen.ts` (tipos generados del contrato) -> `rust-core/src/protocol.rs` (contrato compartido y tipado entre el daemon, el MCP y la UI).
+**Puerto directo:** `packages/api/src/types.gen.ts` (`ClientOptions`, `AccessBinding`, `AccessTokenCheckRequest`) -> `rust-core/src/protocol.rs` (contrato compartido y tipado entre el daemon, el MCP y la UI).
 
 ## Riesgos
 - **Doble licencia en la raíz (`LICENSE-MIT` + `LICENSE-APACHE`)**: puerto directo eligiendo una de las dos, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
