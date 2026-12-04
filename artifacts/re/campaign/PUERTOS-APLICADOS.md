@@ -42,6 +42,9 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | mizaawa/ZakoProxyCLI | `src/providers/balances.rs` (`SessionLocks`, `run_balance_refresh`, `balance_timer`) | `rust-core/src/quota_saldos.rs` (nuevo; destino `quota_guard.rs`) | `ad16f78` | 3 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | WiggidyW/diverge-grok-bot-unofficial | `grok-bot-unofficial-agent/src/approvals.rs` (`Approval`, `Approvals`, `text`) | `crates/gates/src/aprobaciones.rs` (nuevo; destino `gates.rs`) | `ad16f78` | 6 tests (crate aislado) + mutation check | copia + atribucion (MIT) |
 
+| 2026-12-04 | ugubroz/openchef | `crates/openchef-core/src/approval.rs` (`ApprovalKind`, `ApprovalStatus`, `Approval`, `Decision`, `APPROVAL_TIMEOUT`) | `crates/gates/src/aprobacion_estado.rs` (nuevo; destino `gates.rs`) | `ce483c8` | 7 tests (crate aislado) | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | ximatai/codexone | `rust/execution/src/admission.rs` (`Key`, `KeyPolicy`, `KeyLimits`, `checked_key`) + `rust/execution/src/model.rs` (`valid_id`, `check_time`) | `rust-core/src/admision_clave.rs` (nuevo; destino `api_key.rs`) | `ce483c8` | 5 tests (crate aislado) | copia + atribucion (MIT) |
+
 ## Que se trasplanto en el puerto 65539fe
 
 - Origen: `crates/agent-core/src/plan/judge.rs` (149 lineas, MIT) -> `rust-core/src/juzgo_pasos.rs` (391 lineas con tests).
@@ -103,6 +106,38 @@ en este nodo** (2 CPU / 3 GB sin swap => OOM): lo tiene que compilar el root.
 No chocan con los anunciados por la flota (`shell_policy`, `path_jail`, `otorgamiento`,
 `dialecto_proveedor`, `sesiones_aparcadas`, `borrado_transaccional`, `regimen_cuenta`,
 `cuota_reintento`, `citas_digest`, `lectura_guardada`).
+
+
+## Que se trasplanto en el puerto `ce483c8` (tanda 6, ola 2)
+
+- **`rust-core/src/admision_clave.rs`** (de `ximatai/codexone`, MIT): la clave se
+  COMPRUEBA antes de valer y se distinguen TRES fallos que no son lo mismo:
+  registro corrupto (`AlmacenNoDisponible`: id/principal con forma, revision en
+  1..=1.000.000, instantes validos y limites en 1..=1.000.000.000.000), clave
+  deshabilitada o archivada (`NoAutorizada`) y clave caducada (`Caducada`). La
+  politica se traduce al ambito concedido (modelos, vision, generacion de
+  imagenes, imagenes por modelo, esfuerzos de razonamiento). Destino:
+  `rust-core/src/api_key.rs` (hueco que la tanda 3 dejo libre).
+  *Adaptacion*: SQLite fuera (el almacen es del llamante); `ExecutionError` ->
+  `ErrorClave` con tres casos; `Nullable<T>` se conserva como `Anulable<T>`.
+- **`crates/gates/src/aprobacion_estado.rs`** (de `ugurboz/openchef`, Apache-2.0):
+  el estado de una peticion de permiso: que se pide (comando, cambio de fichero,
+  herramienta, cambio de modo o PREGUNTA), como queda y quien lo zanja. Se
+  distinguen las PERMISIONES (permitida/denegada/aplazada/rechazada) de las
+  PREGUNTAS (respondida) y mezclar ambos se rechaza; `pendiente` no es una
+  decision; una peticion caduca a los 15 minutos. Destino:
+  `rust-core/src/gates.rs`.
+  *Adaptacion*: epoch en segundos en vez de `time::OffsetDateTime`; el macro
+  `string_enum!` del upstream se reimplementa con `as_str` / `from_str`.
+
+**Validacion**: crate AISLADO con `flock /tmp/cargo.lock cargo test --offline --lib`:
+31/31 en verde (19 de la ola 1 + 12 de esta). `rustfmt --edition 2021 --check`
+limpio. **El crate real `rust-core` NO se ha compilado en este nodo** (2 CPU /
+3 GB sin swap => OOM): lo tiene que compilar el root.
+
+**Nombres de modulo**: `admision_clave` (destino `api_key.rs`) y
+`aprobacion_estado` (en `crates/gates/`). No chocan con los anunciados por la
+flota.
 
 
 ## Reglas para anadir una fila

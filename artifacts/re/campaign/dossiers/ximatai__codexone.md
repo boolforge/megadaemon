@@ -49,7 +49,7 @@ el codigo):
 
 | modulo trasplantado | simbolos | test | upstream | commit |
 |---|---|---|---|---|
-| `rust-core/src/admision_clave.rs` | `Clave / PoliticaClave / LimitesClave / comprobar_clave` | `una_clave_valida_da_su_ambito / un_registro_corrupto_no_es_una_clave_no_autorizada` | ximatai/codexone: rust/execution/src/admission.rs + rust/execution/src/model.rs | `OLA2` |
+| `rust-core/src/admision_clave.rs` | `Clave / PoliticaClave / LimitesClave / comprobar_clave` | `una_clave_valida_da_su_ambito / un_registro_corrupto_no_es_una_clave_no_autorizada` | ximatai/codexone: rust/execution/src/admission.rs + rust/execution/src/model.rs | `ce483c8` |
 
 Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
 Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).

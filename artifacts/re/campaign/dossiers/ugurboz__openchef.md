@@ -52,7 +52,7 @@ el codigo):
 |---|---|---|---|---|
 | `rust-core/src/quota_pool.rs` | `salud_de / InformeCuota / EstadoSonda` | `la_salud_se_calcula_de_la_peor_ventana / sin_ventanas_no_se_inventa_que_esta_bien` | ugurboz/openchef: crates/openchef-quota/src/health.rs + crates/openchef-api/src/quota.rs | `ad16f78` |
 | `rust-core/src/agent_debate.rs` | `Debate / ProfundidadDebate / Importancia` | `la_tabla_depende_de_la_importancia / la_profundidad_se_valida_y_se_avisa` | ugurboz/openchef: crates/openchef-core/src/debate.rs | `ad16f78` |
-| `crates/gates/src/aprobacion_estado.rs` | `TipoAprobacion / EstadoAprobacion / Decision` | `una_pregunta_se_responde_y_un_comando_se_aprueba / la_peticion_caduca_a_los_quince_minutos` | ugurboz/openchef: crates/openchef-core/src/approval.rs | `OLA2` |
+| `crates/gates/src/aprobacion_estado.rs` | `TipoAprobacion / EstadoAprobacion / Decision` | `una_pregunta_se_responde_y_un_comando_se_aprueba / la_peticion_caduca_a_los_quince_minutos` | ugurboz/openchef: crates/openchef-core/src/approval.rs | `ce483c8` |
 
 Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
 Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
