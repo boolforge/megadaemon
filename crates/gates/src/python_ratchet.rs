@@ -38,6 +38,26 @@ pub struct Familia {
     pub techo: Option<u64>,
 }
 
+/// The families that are NOT measured: material of THIRD PARTIES.
+///
+/// MEASURED (2026-12-04): `artifacts/` holds the material of the RE
+/// campaign (the dossiers of other repositories and the scripts that
+/// harvest them).  It is DOCUMENTATION, not product code: it never reaches
+/// the phone and it is not part of the daemon.  The gate of syntax already
+/// excludes it (same reason, same list) and the gate of language excludes
+/// it too: leaving it out of the Python ratchet is the same criterion.
+///
+/// Before this exclusion, every script of a campaign wave made the gate
+/// fail with "NO CEILING" (the family `artifacts` has no ceiling on
+/// purpose), and the CI went red for something that is not product code.
+/// The families of the PRODUCT keep their ceilings and keep shrinking.
+pub const EXCLUIDOS: [&str; 1] = ["artifacts"];
+
+/// Whether a file belongs to an excluded family.
+pub fn excluido(rel: &str) -> bool {
+    EXCLUIDOS.contains(&familia(rel))
+}
+
 /// The family of a file: its first directory ("(raiz)" at the top).
 pub fn familia(rel: &str) -> &str {
     match rel.split_once('/') {
@@ -111,6 +131,7 @@ pub fn ficheros_py(raiz: &Path) -> Vec<String> {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout)
             .lines()
             .filter(|l| l.trim_end().ends_with(".py"))
+            .filter(|l| !excluido(l))
             .map(|l| l.to_string())
             .collect(),
         _ => {
@@ -131,13 +152,16 @@ fn caminar(dir: &Path, raiz: &Path, out: &mut Vec<String>) {
         let p = e.path();
         let nombre = e.file_name().to_string_lossy().to_string();
         if p.is_dir() {
-            if nombre == ".git" || nombre == "target" {
+            if nombre == ".git" || nombre == "target" || EXCLUIDOS.contains(&nombre.as_str()) {
                 continue;
             }
             caminar(&p, raiz, out);
         } else if nombre.ends_with(".py") {
             if let Ok(rel) = p.strip_prefix(raiz) {
-                out.push(rel.to_string_lossy().to_string());
+                let rel = rel.to_string_lossy().to_string();
+                if !excluido(&rel) {
+                    out.push(rel);
+                }
             }
         }
     }
@@ -244,6 +268,11 @@ fn self_test() -> ExitCode {
     assert_eq!(familia("tools/check-python.py"), "tools");
     assert_eq!(familia("main.py"), "(raiz)");
     assert_eq!(familia("a/b/c.py"), "a");
+    // MEASURED (2026-12-04): the material of THIRD PARTIES is not product
+    // code and is not measured (the same criterion as the syntax gate).
+    assert!(excluido("artifacts/re/campaign/_x.py"));
+    assert!(!excluido("tools/check-python.py"));
+    assert!(!excluido("daad/harvest.py"));
 
     assert_eq!(lineas(b""), 0);
     assert_eq!(lineas(b"a"), 1);
