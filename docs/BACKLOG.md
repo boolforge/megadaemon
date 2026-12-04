@@ -73,8 +73,22 @@ is pending for MegaDaemon.  It is imperative:
   (`rust-core/src/contacts.rs`) copies `contacts2.db` with its WAL, reads
   `raw_contacts` + `accounts` + `data` (the Samsung provider has no
   `account_name` in `raw_contacts`) and the names are resolved when a
-  conversation is READ.  NEXT: the import on the phone and the verification of
-  the view with the real conversations.
+  conversation is READ.  MEASURED on the phone (2026-12-04): the import read
+  1,929 contacts (1,912 with a name, 1,145 with a phone) in 221 ms; 190 of the
+  2,070 individual chats of WhatsApp resolve by the agenda (the rest are
+  numbers that are not in it, see A24); in Telegram 531 of the 532 users with
+  a phone resolve and the groups show the name of `chats` (the uid is NEGATIVE
+  in `messages_v2` and POSITIVE in `chats`); the chats of WhatsApp identified
+  by a LID resolve through `jid_map`.  NEXT: the release with the fixes of the
+  groups and of the LIDs on the phone, and the verification of the view.
+- **A24** open - A chat of WhatsApp with a number that is NOT in the agenda
+  shows the number: this version of WhatsApp has no `wa_contacts` table, so the
+  app keeps no name for it.  MEASURED (2026-12-04, the phone): 1,879 of the
+  2,070 individual chats are such numbers (231 with a message in the last
+  year); the list shows the beginning of the last message so they are
+  recognized.  NEXT: the push names of the notifications
+  (`messaging::parse_notification_dump`) as a second source of names, and the
+  profile names of the business accounts if the app exposes them.
 - **A23** doing - Signal and its forks (Molly `im.molly.app` is installed on the
   phone; Signal is not).  MEASURED (2026-12-04, the phone): their `signal.db`
   is SQLCipher-encrypted and the passphrase is
