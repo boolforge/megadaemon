@@ -61,6 +61,30 @@ pub const BOARD_FILE: &str = "mesh_board.json";
 /// Name of the event journal.
 pub const JOURNAL_FILE: &str = "mesh_journal.ndjson";
 
+/// The schema of the board data.
+///
+/// MEASURED (2026-12-04): the schema was the constant 2; now the
+/// configuration decides which schema the board uses (the migration
+/// refuses a newer one).
+pub fn schema_board() -> u32 {
+    crate::effective_config::u64_de("red.mesh_schema", BOARD_SCHEMA as u64).min(u32::MAX as u64) as u32
+}
+
+/// The name of the file of the identity of this instance.
+pub fn fichero_instancia() -> String {
+    crate::effective_config::string_de("red.mesh_fichero_instancia", INSTANCE_FILE)
+}
+
+/// The name of the file of the shared board.
+pub fn fichero_tablero() -> String {
+    crate::effective_config::string_de("red.mesh_fichero_tablero", BOARD_FILE)
+}
+
+/// The name of the file of the journal of the mesh.
+pub fn fichero_diario() -> String {
+    crate::effective_config::string_de("red.mesh_fichero_diario", JOURNAL_FILE)
+}
+
 /// Default duration of the lease of a claimed task (seconds).
 pub const DEFAULT_LEASE_SECS: i64 = 300;
 /// Seconds without a signal after which a peer is considered **stale** and is pruned.
@@ -74,6 +98,34 @@ pub const LOCK_TIMEOUT_MS: u64 = 5_000;
 pub const LOCK_RETRY_MS: u64 = 20;
 /// Age from which a lock is considered orphaned (seconds).
 pub const STALE_LOCK_SECS: i64 = 120;
+
+/// The duration of the lease of a claimed task (seconds).
+///
+/// MEASURED (2026-12-04): the lease was the constant 300 s; now the
+/// configuration decides how long a claimed task is held.
+pub fn lease_s() -> i64 {
+    crate::effective_config::u64_de("red.mesh_lease_s", DEFAULT_LEASE_SECS as u64) as i64
+}
+
+/// The grace before a task is deferred to a better ranked instance.
+pub fn defer_grace_s() -> i64 {
+    crate::effective_config::u64_de("red.mesh_defer_grace_s", DEFER_GRACE_SECS as u64) as i64
+}
+
+/// The timeout of the lock of the shared board (milliseconds).
+pub fn lock_timeout_ms() -> u64 {
+    crate::effective_config::u64_de("red.mesh_lock_timeout_ms", LOCK_TIMEOUT_MS)
+}
+
+/// The pause between two attempts of the lock of the board.
+pub fn lock_retry_ms() -> u64 {
+    crate::effective_config::u64_de("red.mesh_lock_retry_ms", LOCK_RETRY_MS)
+}
+
+/// The age from which a lock of the board is considered orphaned.
+pub fn stale_lock_s() -> i64 {
+    crate::effective_config::u64_de("red.mesh_stale_lock_s", STALE_LOCK_SECS as u64) as i64
+}
 
 // ---------------------------------------------------------------------------
 // Tiempo (sin dependencias de calendario: ISO-8601 UTC fijo, ordenable)
@@ -334,7 +386,7 @@ pub fn default_state_dir() -> String {
 
 /// Path of the `instance.json` of a state directory.
 pub fn instance_path(state_dir: &str) -> PathBuf {
-    Path::new(state_dir).join(INSTANCE_FILE)
+    Path::new(state_dir).join(fichero_instancia())
 }
 
 /// The PERSISTED identity of the instance of a state directory.
@@ -359,12 +411,12 @@ pub fn instance_id_de(state_dir: &str) -> String {
 
 /// Path of the shared board of a state directory.
 pub fn board_path(state_dir: &str) -> PathBuf {
-    Path::new(state_dir).join(BOARD_FILE)
+    Path::new(state_dir).join(fichero_tablero())
 }
 
 /// Path of the journal of a state directory.
 pub fn journal_path(state_dir: &str) -> PathBuf {
-    Path::new(state_dir).join(JOURNAL_FILE)
+    Path::new(state_dir).join(fichero_diario())
 }
 
 /// Is this instance the **master**?
@@ -521,7 +573,7 @@ impl MeshTask {
             priority: 0,
             payload: Value::Null,
             created_at: now_iso(),
-            lease_secs: DEFAULT_LEASE_SECS,
+            lease_secs: lease_s(),
             state: "published".to_string(),
         }
     }
@@ -584,13 +636,13 @@ struct BoardFile {
 
 /// Default schema of a freshly created board.
 fn default_schema() -> u32 {
-    BOARD_SCHEMA
+    schema_board()
 }
 
 impl Default for BoardFile {
     fn default() -> Self {
         BoardFile {
-            schema: BOARD_SCHEMA,
+            schema: schema_board(),
             peers: Vec::new(),
             claims: Vec::new(),
             tasks: Vec::new(),
@@ -721,7 +773,7 @@ impl Mesh {
         me.load = current_load();
         upsert_instance(&mut board.peers, &me);
         board.updated_at = me.last_seen.clone();
-        board.schema = BOARD_SCHEMA;
+        board.schema = schema_board();
         write_board(Path::new(&self.board_path), board)?;
         self.me = me;
         self.sync_from(board);
@@ -743,7 +795,7 @@ impl Mesh {
             t.state = "published".to_string();
         }
         if t.lease_secs <= 0 {
-            t.lease_secs = DEFAULT_LEASE_SECS;
+            t.lease_secs = lease_s();
         }
         match board.tasks.iter().position(|x| x.task_id == t.task_id) {
             Some(idx) => {
@@ -856,7 +908,7 @@ impl Mesh {
         // (the worker cannot stay without work forever).
         if let Some(t) = task {
             if let Some(created) = iso_to_epoch(&t.created_at) {
-                if unix_now() - created > DEFER_GRACE_SECS {
+                if unix_now() - created > defer_grace_s() {
                     return None;
                 }
             }
@@ -1291,7 +1343,7 @@ impl Mesh {
             .filter(|p| p.last_seen >= iso_from_epoch(unix_now() - stale_peer_secs()))
             .count();
         json!({
-            "schema": BOARD_SCHEMA,
+            "schema": schema_board(),
             "board_path": self.board_path,
             "now": now_iso(),
             "me": self.me,
@@ -1359,7 +1411,7 @@ pub fn release_info() -> ReleaseInfo {
         commit: option_env!("MEGADAEMON_COMMIT")
             .unwrap_or("unknown")
             .to_string(),
-        schema: BOARD_SCHEMA,
+        schema: schema_board(),
         migrated_at: now_iso(),
     }
 }
@@ -1374,16 +1426,16 @@ pub fn check_migration(me: &mut Mesh, remote: &ReleaseInfo) -> Result<MigrationP
     let mut steps: Vec<String> = Vec::new();
     let mut compatible = true;
 
-    if remote.schema > BOARD_SCHEMA {
+    if remote.schema > schema_board() {
         compatible = false;
         steps.push(format!(
             "el peer {} usa el esquema {} y este binario sólo entiende hasta {}: actualiza antes de sincronizar",
-            remote.version, remote.schema, BOARD_SCHEMA
+            remote.version, remote.schema, schema_board()
         ));
-    } else if remote.schema < BOARD_SCHEMA {
+    } else if remote.schema < schema_board() {
         steps.push(format!(
             "el peer {} usa el esquema {}: hay que migrar su copia a {}",
-            remote.version, remote.schema, BOARD_SCHEMA
+            remote.version, remote.schema, schema_board()
         ));
         steps.push(
             "migrate_board: instances->peers, expires_at->lease_until, tasks/agents por defecto"
@@ -1444,15 +1496,15 @@ pub fn migrate_board(raw: &str) -> Result<String, String> {
     let parsed: Value =
         serde_json::from_str(raw).map_err(|e| format!("invalid board json: {}", e))?;
     let schema = parsed.get("schema").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
-    if schema > BOARD_SCHEMA {
+    if schema > schema_board() {
         return Err(format!(
             "board schema {} is newer than supported schema {}",
-            schema, BOARD_SCHEMA
+            schema, schema_board()
         ));
     }
 
     let mut out = serde_json::Map::new();
-    out.insert("schema".to_string(), json!(BOARD_SCHEMA));
+    out.insert("schema".to_string(), json!(schema_board()));
 
     // --- peers: "instances" (v1) → "peers" (v2), normalizando campos ---
     let raw_peers = parsed
@@ -1605,7 +1657,9 @@ fn stale_peer_secs() -> i64 {
         .ok()
         .and_then(|v| v.parse::<i64>().ok())
         .filter(|v| *v > 0)
-        .unwrap_or(STALE_PEER_SECS)
+        .unwrap_or_else(|| {
+            crate::effective_config::u64_de("red.mesh_stale_peer_s", STALE_PEER_SECS as u64) as i64
+        })
 }
 
 /// Computes the `lease_until` from the duration of the task.
@@ -1613,7 +1667,7 @@ fn lease_deadline(lease_secs: i64) -> String {
     let secs = if lease_secs > 0 {
         lease_secs
     } else {
-        DEFAULT_LEASE_SECS
+        lease_s()
     };
     iso_from_epoch(unix_now() + secs)
 }
@@ -1704,7 +1758,7 @@ fn merge_claims_in_place(claims: &mut Vec<TaskClaim>) {
 fn journal_path_for(board_path: &str) -> PathBuf {
     let p = Path::new(board_path);
     let dir = p.parent().unwrap_or_else(|| Path::new("."));
-    dir.join(JOURNAL_FILE)
+    dir.join(fichero_diario())
 }
 
 /// Reads the board from disk (an empty one if it does not exist).
@@ -1716,15 +1770,15 @@ fn read_board(path: &Path) -> Result<BoardFile, String> {
             }
             let mut board: BoardFile = serde_json::from_str(&raw)
                 .map_err(|e| format!("corrupt board {}: {}", path.display(), e))?;
-            if board.schema > BOARD_SCHEMA {
+            if board.schema > schema_board() {
                 return Err(format!(
                     "board {} has unsupported schema {} (max {})",
                     path.display(),
                     board.schema,
-                    BOARD_SCHEMA
+                    schema_board()
                 ));
             }
-            board.schema = BOARD_SCHEMA;
+            board.schema = schema_board();
             Ok(board)
         }
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(BoardFile::default()),
@@ -1786,7 +1840,7 @@ impl BoardLock {
     /// Takes the lock (with retries up to `LOCK_TIMEOUT_MS`).
     fn acquire(board_path: &Path) -> Result<BoardLock, String> {
         let lock_path = PathBuf::from(format!("{}.lock", board_path.display()));
-        let deadline = Instant::now() + Duration::from_millis(LOCK_TIMEOUT_MS);
+        let deadline = Instant::now() + Duration::from_millis(lock_timeout_ms());
         let mut attempt: u32 = 0;
         loop {
             match OpenOptions::new()
@@ -1811,7 +1865,7 @@ impl BoardLock {
                 Err(e) if e.kind() == ErrorKind::AlreadyExists => {
                     // Orphaned lock? If it is very old and free, it is broken.
                     if let Some(age) = file_age_secs(&lock_path) {
-                        if age > STALE_LOCK_SECS && break_stale_lock(&lock_path) {
+                        if age > stale_lock_s() && break_stale_lock(&lock_path) {
                             let _ = fs::remove_file(&lock_path);
                             continue;
                         }
@@ -1823,7 +1877,7 @@ impl BoardLock {
                         ));
                     }
                     std::thread::sleep(Duration::from_millis(
-                        LOCK_RETRY_MS + u64::from(attempt % 10),
+                        lock_retry_ms() + u64::from(attempt % 10),
                     ));
                     attempt = attempt.saturating_add(1);
                 }
@@ -1935,7 +1989,7 @@ mod tests {
     #[test]
     fn claim_atomico_entre_dos_instancias_gana_una() {
         let dir = tmp_dir("atomic");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["firma"])).unwrap();
         let mut b = Mesh::attach(&board, inst("inst-b", true, 90, &["firma"])).unwrap();
 
@@ -1964,7 +2018,7 @@ mod tests {
     #[test]
     fn claim_respeta_prioridad_entre_workers() {
         let dir = tmp_dir("prio");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut low = Mesh::attach(&board, inst("low", false, 10, &["x"])).unwrap();
         let mut high = Mesh::attach(&board, inst("high", false, 80, &["x"])).unwrap();
         low.publish(&MeshTask::new("t-2", "tarea", "x")).unwrap();
@@ -1987,7 +2041,7 @@ mod tests {
     #[test]
     fn lease_expirado_permite_reclamar() {
         let dir = tmp_dir("lease");
-        let board_path = dir.join(BOARD_FILE);
+        let board_path = dir.join(fichero_tablero());
         let board = board_path.to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["x"])).unwrap();
         let mut b = Mesh::attach(&board, inst("inst-b", false, 10, &["x"])).unwrap();
@@ -2024,7 +2078,7 @@ mod tests {
     #[test]
     fn merge_peers_no_pierde_claims_ni_capacidades() {
         let dir = tmp_dir("merge");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["firma"])).unwrap();
         let mut b = Mesh::attach(&board, inst("inst-b", true, 90, &["reverse", "npu"])).unwrap();
 
@@ -2057,7 +2111,7 @@ mod tests {
     #[test]
     fn merge_claims_conserva_el_lease_mas_largo() {
         let dir = tmp_dir("mergeclaims");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["x"])).unwrap();
         a.publish(&MeshTask::new("t-5", "tarea", "x")).unwrap();
 
@@ -2136,7 +2190,7 @@ mod tests {
     #[test]
     fn learning_notes_detecta_el_fallo_dominante() {
         let dir = tmp_dir("notes");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut m = Mesh::attach(&board, inst("inst-a", false, 10, &["x"])).unwrap();
 
         // Three DIFFERENT RUNS (different task id): `record_agent` saves
@@ -2199,7 +2253,7 @@ mod tests {
     #[test]
     fn heartbeat_poda_peers_rancios() {
         let dir = tmp_dir("hb");
-        let board_path = dir.join(BOARD_FILE);
+        let board_path = dir.join(fichero_tablero());
         let board = board_path.to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["x"])).unwrap();
 
@@ -2226,7 +2280,7 @@ mod tests {
     #[test]
     fn snapshot_es_json_valido() {
         let dir = tmp_dir("snap");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["firma"])).unwrap();
         a.publish(&MeshTask::new("t-6", "tarea", "firma")).unwrap();
         a.claim("t-6", "firma").unwrap();
@@ -2256,14 +2310,14 @@ mod tests {
     #[test]
     fn release_registra_en_el_journal() {
         let dir = tmp_dir("journal");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["x"])).unwrap();
         a.publish(&MeshTask::new("t-7", "tarea", "x")).unwrap();
         a.claim("t-7", "x").unwrap();
         a.release("t-7", true).unwrap();
 
         assert!(a.claims.is_empty(), "el claim propio debe liberarse");
-        let journal = fs::read_to_string(dir.join(JOURNAL_FILE)).expect("journal");
+        let journal = fs::read_to_string(dir.join(fichero_diario())).expect("journal");
         assert!(journal.contains("\"event\":\"release\""));
         assert!(journal.contains("t-7"));
         let lines: Vec<&str> = journal.lines().filter(|l| !l.trim().is_empty()).collect();
@@ -2277,7 +2331,7 @@ mod tests {
     #[test]
     fn release_no_toca_claims_ajenos() {
         let dir = tmp_dir("release-other");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["x"])).unwrap();
         let mut b = Mesh::attach(&board, inst("inst-b", false, 20, &["x"])).unwrap();
         b.publish(&MeshTask::new("t-8", "tarea", "x")).unwrap();
@@ -2291,7 +2345,7 @@ mod tests {
     #[test]
     fn claim_respeta_la_capability() {
         let dir = tmp_dir("cap");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", false, 10, &["firma"])).unwrap();
         a.publish(&MeshTask::new("t-10", "firmar", "firma"))
             .unwrap();
@@ -2304,7 +2358,7 @@ mod tests {
     fn claim_concurrente_solo_gana_uno() {
         use std::sync::Arc;
         let dir = tmp_dir("race");
-        let board = Arc::new(dir.join(BOARD_FILE).to_string_lossy().to_string());
+        let board = Arc::new(dir.join(fichero_tablero()).to_string_lossy().to_string());
         let mut seed = Mesh::attach(&board, inst("inst-seed", false, 10, &["x"])).unwrap();
         seed.publish(&MeshTask::new("t-11", "tarea", "x")).unwrap();
 
@@ -2331,7 +2385,7 @@ mod tests {
     #[test]
     fn open_migra_un_tablon_viejo() {
         let dir = tmp_dir("openold");
-        let board_path = dir.join(BOARD_FILE);
+        let board_path = dir.join(fichero_tablero());
         let v1 = r#"{"schema":1,"instances":[{"id":"inst-a","last_seen":"2024-01-01T00:00:00Z"}],
                  "claims":[{"task_id":"t-1","owner":"inst-a","claimed_at":"2024-01-01T00:00:00Z",
                  "expires_at":"2024-01-01T00:05:00Z"}]}"#;
@@ -2343,14 +2397,14 @@ mod tests {
         assert_eq!(m.claims.len(), 1);
         assert_eq!(m.claims[0].lease_until, "2024-01-01T00:05:00Z");
         assert!(Path::new(&m.board_path).exists());
-        assert!(dir.join(INSTANCE_FILE).exists());
+        assert!(dir.join(fichero_instancia()).exists());
     }
 
     // The migration plan tells "old peer" from "new peer".
     #[test]
     fn check_migration_distingue_peers() {
         let dir = tmp_dir("plan");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", true, 100, &["x"])).unwrap();
 
         let viejo = ReleaseInfo {
@@ -2403,7 +2457,7 @@ mod tests {
     fn release_info_refleja_el_crate() {
         let r = release_info();
         assert_eq!(r.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(r.schema, BOARD_SCHEMA);
+        assert_eq!(r.schema, schema_board());
         assert!(!r.migrated_at.is_empty());
     }
 
@@ -2411,13 +2465,13 @@ mod tests {
     #[test]
     fn el_lock_se_libera() {
         let dir = tmp_dir("lock");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         {
             let _l = BoardLock::acquire(Path::new(&board)).unwrap();
-            assert!(dir.join(format!("{}.lock", BOARD_FILE)).exists());
+            assert!(dir.join(format!("{}.lock", fichero_tablero())).exists());
         }
         assert!(
-            !dir.join(format!("{}.lock", BOARD_FILE)).exists(),
+            !dir.join(format!("{}.lock", fichero_tablero())).exists(),
             "el lock debe liberarse al salir"
         );
         // And it can be taken again.
@@ -2428,7 +2482,7 @@ mod tests {
     #[test]
     fn heartbeat_refresca_last_seen() {
         let dir = tmp_dir("hb2");
-        let board = dir.join(BOARD_FILE).to_string_lossy().to_string();
+        let board = dir.join(fichero_tablero()).to_string_lossy().to_string();
         let mut a = Mesh::attach(&board, inst("inst-a", true, 100, &["x"])).unwrap();
         a.me.last_seen = "2000-01-01T00:00:00Z".into();
         a.heartbeat().unwrap();

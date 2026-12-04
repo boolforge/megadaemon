@@ -115,8 +115,107 @@ fn fabrica() -> &'static Value {
 /// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
 /// section is filled with the tunables of its modules; every knob is
 /// read by the code that uses it.
-fn seccion_red() -> Value {
-    json!({})
+crate::seccion_knobs! {
+    seccion_red, mod red {
+        /// MEASURED (2026-12-04): the probe of a peer had the timeout 1500 ms
+        /// hardcoded (the fleet could not be probed faster nor slower).
+        peers_probe_timeout_ms: u64 = 1500, rango 0..=3600000;
+        /// MEASURED (2026-12-04): the HTTP probe of a peer never went below
+        /// 800 ms and the TCP connect never below 500 ms (the floors that
+        /// kept a busy sandbox from declaring every peer dead).
+        peers_timeout_min_http_ms: u64 = 800, rango 0..=3600000;
+        /// The floor of the timeout of the TCP connect of a peer.
+        peers_timeout_min_connect_ms: u64 = 500, rango 0..=3600000;
+        /// The port a peer URL without an explicit port means.
+        peers_puerto_defecto: u64 = 9090, rango 0..=1000000;
+        /// The buffer of the raw HTTP probe of a peer.
+        peers_buffer: u64 = 4096, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the lease of a mesh task was the constant
+        /// 300 s (a task whose worker died was free again after 5 min).
+        mesh_lease_s: u64 = 300, rango 0..=86400;
+        /// A peer without a signal for this long is stale (and is pruned).
+        mesh_stale_peer_s: u64 = 90, rango 0..=86400;
+        /// Grace before a task is deferred to a better ranked instance.
+        mesh_defer_grace_s: u64 = 30, rango 0..=86400;
+        /// The timeout of the lock of the shared board.
+        mesh_lock_timeout_ms: u64 = 5000, rango 0..=3600000;
+        /// The pause between two attempts of that lock.
+        mesh_lock_retry_ms: u64 = 20, rango 0..=3600000;
+        /// The age from which a lock is considered orphaned.
+        mesh_stale_lock_s: u64 = 120, rango 0..=86400;
+        /// The schema of the board (the migration refuses a newer one).
+        mesh_schema: u64 = 2, rango 0..=1000000;
+        /// The names of the files of the mesh inside the state directory.
+        mesh_fichero_instancia: str = "instance.json";
+        /// The name of the file of the shared board.
+        mesh_fichero_tablero: str = "mesh_board.json";
+        /// The name of the file of the journal of the mesh.
+        mesh_fichero_diario: str = "mesh_journal.ndjson";
+        /// MEASURED (2026-12-04): the frame of the daemon socket was capped
+        /// at 64 KiB (protection against an endless memory).
+        daemon_max_linea: u64 = 65536, rango 0..=1000000;
+        /// The read timeout of a daemon socket connection (25 s: an idle
+        /// peer does not hold the daemon).
+        daemon_timeout_lectura_s: u64 = 25, rango 0..=86400;
+        /// The names of the files of the daemon socket.
+        daemon_fichero_lock: str = "daemon.lock";
+        /// The name of the file of the Unix socket.
+        daemon_fichero_socket: str = "daemon.sock";
+        /// The label of the protocol of the daemon socket.
+        daemon_protocolo: str = "megadaemon-daemon-socket/1";
+        /// The synthetic node of the work that runs in this machine.
+        daemon_nodo_local: str = "local";
+        /// The schema of the service bus catalog (the UI detects the drift).
+        service_bus_schema: str = "service-bus/v1";
+        /// The timeout of the TCP probe of a service of the bus.
+        service_bus_timeout_probe_ms: u64 = 1500, rango 0..=3600000;
+        /// The output tokens assumed when the cost of a decision call is
+        /// estimated (the prompts of the voice are short).
+        service_bus_output_tokens: u64 = 256, rango 0..=1000000;
+        /// The name of the Antigravity server inside the MCP config.
+        service_bus_server_name: str = "megadaemon-minimax";
+        /// MEASURED (2026-12-04): the log of the supervisor rotated at
+        /// 10 MB and kept 5 rotated files (50 MB in total).
+        supervisor_max_bytes_log: u64 = 10485760, rango 0..=10485760;
+        /// How many rotated logs are kept.
+        supervisor_keep_logs: u64 = 5, rango 0..=1000000;
+        /// The backoff of the supervisor: 10 s, 20 s, 40 s ... up to 300 s.
+        supervisor_backoff_base_s: u64 = 10, rango 0..=86400;
+        /// The ceiling of the backoff of the supervisor (seconds).
+        supervisor_backoff_max_s: u64 = 300, rango 0..=86400;
+        /// The maximum exponent of the backoff of the supervisor.
+        supervisor_backoff_max_exp: u64 = 5, rango 0..=1000000;
+        /// The pause before a failed boot is retried.
+        supervisor_reintento_s: u64 = 300, rango 0..=86400;
+        /// The waits of the supervisor around the daemon.
+        supervisor_espera_arranque_s: u64 = 3, rango 0..=86400;
+        /// The wait of the health probe of the daemon (seconds).
+        supervisor_espera_salud_s: u64 = 1, rango 0..=86400;
+        /// How many times the supervisor waits for the port to be free.
+        supervisor_espera_puerto_intentos: u64 = 20, rango 0..=1000000;
+        /// The wait before the tunnel is started again (seconds).
+        supervisor_espera_previo_s: u64 = 2, rango 0..=86400;
+        /// The maximum size of the metrics of the edge that are read.
+        supervisor_metricas_max_bytes: u64 = 65536, rango 0..=1073741824;
+        /// How many supervisor rounds between two searches of the secrets.
+        supervisor_secreto_cada_vueltas: u64 = 12, rango 0..=1000000;
+        /// The characters of the SHA-256 that identify a binary.
+        supervisor_sha16_chars: u64 = 16, rango 0..=100000000;
+        /// The ports where the cockpit is expected to listen.
+        doctor_puertos: lista = ["3000", "3030", "8090", "9090"];
+        /// The timeout of the HTTP probe of the doctor.
+        doctor_timeout_ms: u64 = 1500, rango 0..=3600000;
+        /// The buffer of that probe.
+        doctor_buffer: u64 = 256, rango 0..=1000000;
+        /// The paths the doctor inspects on the phone.
+        doctor_prefijo: str = "/data/local/tmp/megadaemon";
+        /// The log of the boot supervisor that the doctor reads.
+        doctor_log: str = "/sdcard/megadaemon.log";
+        /// The script of the boot supervisor (Magisk `service.d`).
+        doctor_service_script: str = "/data/adb/service.d/99-megadaemon.sh";
+        /// The pattern of pgrep that finds the cockpit process.
+        doctor_process_pattern: str = "megadaemon-core cockpit";
+    }
 }
 
 /// The factory values of the section `protocolos`.
@@ -124,8 +223,95 @@ fn seccion_red() -> Value {
 /// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
 /// section is filled with the tunables of its modules; every knob is
 /// read by the code that uses it.
-fn seccion_protocolos() -> Value {
-    json!({})
+crate::seccion_knobs! {
+    seccion_protocolos, mod protocolos {
+        /// MEASURED (2026-12-04): the version of the app-server protocol was
+        /// a constant ("1.0"); now the configuration decides which version
+        /// the daemon announces in the handshake.
+        version: str = "1.0";
+        /// The name of the protocol (the handshake of the app-server).
+        nombre: str = "megadaemon.app-server";
+        /// The methods the daemon implements (the handshake announces them).
+        metodos: lista = ["initialize", "session/create", "session/list", "session/message", "session/abort", "tool/list", "tool/call", "shutdown"];
+        /// The error code of the invalid request (the one the handshake
+        /// answers when the client speaks another version).
+        err_invalid_request: f64 = -32600.0, rango -100000.0..=100000.0;
+        /// MEASURED (2026-12-04): the namespace of the own extensions was
+        /// the constant "mdaemon".
+        acp_namespace: str = "mdaemon";
+        /// The label of the JSON-RPC version that ACP speaks.
+        jsonrpc_version: str = "2.0";
+        /// The error codes of the ACP transport.
+        acp_err_parse: f64 = -32700.0, rango -100000.0..=100000.0;
+        /// The code of the invalid request error (the configuration decides).
+        acp_err_invalid_request: f64 = -32600.0, rango -100000.0..=100000.0;
+        /// The method of the session update notification.
+        acp_metodo_update: str = "session/update";
+        /// MEASURED (2026-12-04): the MCP server announced the protocol
+        /// version "2024-11-05" (a constant).
+        mcp_version: str = "2024-11-05";
+        /// The default output tokens of the chat tools (1024 and 2048).
+        mcp_max_tokens: u64 = 1024, rango 0..=1000000;
+        /// Max tokens of the gateway that answers the MCP requests.
+        mcp_max_tokens_gateway: u64 = 2048, rango 0..=1000000;
+        /// The error code of an unknown MCP method.
+        mcp_err_desconocido: f64 = -32601.0, rango -100000.0..=100000.0;
+        /// The port of the local gateway that the MCP tools talk to.
+        mcp_puerto_gateway: u64 = 9090, rango 0..=1000000;
+        /// The default limits of the MCP tools (search, claim, tail).
+        mcp_busqueda_limite: u64 = 20, rango 0..=1000000;
+        /// Priority of the group of tools that a claim dispatches.
+        mcp_prioridad_claim: u64 = 5, rango 0..=1000000;
+        /// Max claims that a dispatch takes at once.
+        mcp_claim_max: u64 = 1, rango 0..=1000000;
+        /// Seconds that the lease of a claimed task is held.
+        mcp_lease_s: u64 = 900, rango 0..=86400;
+        /// Max workers that dispatch the claims of the MCP.
+        mcp_workers: u64 = 4, rango 0..=1000000;
+        /// Max characters of the body of an MCP request.
+        mcp_cuerpo_chars: u64 = 4000, rango 0..=100000000;
+        /// Lines of the log of the MCP that the answer carries.
+        mcp_log_tail: u64 = 20, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the bridge to the language server of
+        /// Antigravity had the port, the host and the timeout hardcoded.
+        agy_puerto: u64 = 45157, rango 0..=1000000;
+        /// The host of the language server (it only listens on loopback).
+        agy_host: str = "127.0.0.1";
+        /// The timeout of one RPC call (seconds).
+        agy_timeout_s: u64 = 25, rango 0..=86400;
+        /// The timeout of the connect of the agent (seconds).
+        agy_connect_s: u64 = 5, rango 0..=86400;
+        /// The Connect RPC service, the CSRF header and the SPA route.
+        agy_servicio: str = "exa.language_server_pb.LanguageServerService";
+        /// The header that carries the CSRF token.
+        agy_csrf_header: str = "x-codeium-csrf-token";
+        /// The version of the Connect protocol.
+        agy_connect_version: str = "1";
+        /// The route of the SPA that carries the CSRF.
+        agy_spa_path: str = "/";
+        /// The model used when the device does not say which one it wants.
+        agy_modelo: str = "MODEL_PLACEHOLDER_M319";
+        /// The characters of the body kept when a call fails.
+        agy_error_chars: u64 = 200, rango 0..=100000000;
+        /// The characters of the body kept when the answer is not a JSON.
+        agy_cuerpo_chars: u64 = 400, rango 0..=100000000;
+        /// The trajectory labels of a cascade launched by the client.
+        agy_source_cascade: str = "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT";
+        /// The trajectory type of a conversation of the user.
+        agy_trajectory_mainline: str = "CORTEX_TRAJECTORY_TYPE_USER_MAINLINE";
+        /// The prefix of the path that the language server uses to talk to
+        /// the gateway (it carries the local secret).
+        agy_prefijo_agente: str = "/mda";
+        /// The characters of the prompt kept in the trace of the gateway.
+        gateway_prompt_chars: u64 = 400, rango 0..=100000000;
+        /// The file where the gateway writes its traffic trace.
+        gateway_fichero_traza: str = "antigravity_gateway.ndjson";
+        /// The version and the owner that the catalog of the gateway
+        /// announces (the dialect of Gemini and of OpenAI).
+        gateway_version_modelo: str = "001";
+        /// The owner that the catalog of the gateway announces.
+        gateway_propietario: str = "megadaemon";
+    }
 }
 
 /// The factory values of the section `modelos`.
@@ -492,20 +678,68 @@ crate::seccion_knobs! {
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_cuota() -> Value {
-    json!({
-        // MEASURED (2026-12-04): these two knobs are the quota REMAINING
-        // in % (the validation below requires the saving threshold to be
-        // LOWER than the warning one, so they cannot be percentages
-        // consumed).  The guard REALLY warned at 80 % consumed (= 20 %
-        // remaining) and entered the saving mode at 90 % consumed (= 10 %
-        // remaining): the factory defaults keep those measured
-        // thresholds.
-        "umbral_aviso_pct": 20,
-        "umbral_ahorro_pct": 10,
-        "presupuesto_diario_usd": 5.0,
-        "pausar_en_ahorro": true
-    })
+crate::seccion_knobs! {
+    seccion_cuota, mod cuota {
+        /// MEASURED (2026-12-04): these two knobs are the quota REMAINING
+        /// in % (the validation below requires the saving threshold to be
+        /// LOWER than the warning one, so they cannot be percentages
+        /// consumed).  The guard REALLY warned at 80 % consumed (= 20 %
+        /// remaining) and entered the saving mode at 90 % consumed (= 10 %
+        /// remaining): the factory defaults keep those measured
+        /// thresholds.
+        umbral_aviso_pct: u64 = 20, rango 0..=100;
+        /// Saving threshold, as the percentage of the quota CONSUMED.
+        ///
+        /// MEASURED (2026-12-04): same story as [`umbral_aviso`]: the knob
+        /// `cuota.umbral_ahorro_pct` counts the quota REMAINING (factory value 10,
+        /// the measured 90 % consumed) and the environment variable MD_QUOTA_AHORRO
+        /// still wins.
+        umbral_ahorro_pct: u64 = 10, rango 0..=100;
+        /// The changes of configuration that the evidence proposes.
+        ///
+        /// Every proposal comes from a measured fact, is bounded, and never touches a
+        /// key that the user edited by hand.
+        presupuesto_diario_usd: f64 = 5.0, rango 0.0..=10000.0;
+        /// Whether the daemon has to stop taking NEW work because of the quota.
+        ///
+        /// MEASURED (2026-12-04): the knob `cuota.pausar_en_ahorro` was documented
+        /// but nobody read it: only the PAUSED level stopped the work.  With the
+        /// knob on (its factory value is true) the SAVING level stops it too: at
+        /// 90 % of the quota burned, starting a new task spends the last tokens.
+        /// With the knob off, only the paused level stops the work.
+        pausar_en_ahorro: bool = true;
+        /// Quota consumed (in %) that pauses the provider.
+        umbral_pausa_pct: f64 = 98.0, rango 0.0..=100.0;
+        /// Wait for a rate limit that the provider does not date.
+        cooldown_tasa_s: f64 = 900.0, rango 0.0..=10000.0;
+        /// Wait when the provider does not say when it comes back.
+        cooldown_s: u64 = 900, rango 0..=86400;
+        /// Percent used recorded in the window of a quota error.
+        error_pct: f64 = 100.0, rango 0.0..=100.0;
+        /// Characters kept of the detail parsed from the quota error.
+        detalle_max_chars: u64 = 160, rango 0..=100000000;
+        /// Characters kept of the detail in the quota snapshot.
+        snapshot_detalle_chars: u64 = 120, rango 0..=100000000;
+        /// Spend allowed by the service bus in one tick, in USD.
+        bus_tick_usd: f64 = 0.05, rango 0.0..=10000.0;
+        /// Spend allowed by the service bus in one day, in USD.
+        bus_dia_usd: f64 = 1.0, rango 0.0..=10000.0;
+        /// Price assumed for a model without a published tariff, per 1K
+        /// input tokens, in USD.
+        precio_defecto_entrada_usd: f64 = 0.00125, rango 0.0..=10000.0;
+        /// Price assumed for a model without a published tariff, per 1K
+        /// output tokens, in USD.
+        precio_defecto_salida_usd: f64 = 0.01, rango 0.0..=10000.0;
+        /// Mobile data (in MiB) that raises the warning.
+        datos_aviso_mb: u64 = 500, rango 0..=1000000;
+        /// Days of the billing cycle of the mobile data.
+        datos_ciclo_dias: u64 = 30, rango 0..=1000000;
+        /// Percent of the mobile plan used that raises the warning.
+        datos_aviso_pct: f64 = 80.0, rango 0.0..=100.0;
+        /// Tolerance between the measured and the reported mobile data,
+        /// in MiB.
+        datos_diferencia_mib: u64 = 10, rango 0..=1000000;
+    }
 }
 
 /// The factory values of the section `agente`.
@@ -895,16 +1129,81 @@ fn seccion_re() -> Value {
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_tunel() -> Value {
-    json!({
-        "activado": true,
-        "publicar_url": true,
-        // MEASURED (2026-12-04): the factory default is the value the
-        // DuckDNS updater REALLY used: its loop interval was the
-        // constant 300 s (`duckdns-updater --interval` default), so
-        // wiring the knob does not change the cadence of anybody.
-        "duckdns_intervalo_s": 300
-    })
+crate::seccion_knobs! {
+    seccion_tunel, mod tunel {
+        /// Whether the tunnels of the node are managed.
+        activado: bool = true;
+        /// May the daemon publish its URL OUTSIDE (the knob `tunel.publicar_url`)?
+        ///
+        /// MEASURED (2026-12-04): this knob was documented and NOBODY read it: the
+        /// channel was ALWAYS published (a public paste and the public repository),
+        /// whatever the configuration said.  Now the configuration decides: with the
+        /// knob off the LOCAL state is still written (the daemon and the fleet read
+        /// it) but no URL leaves the device.
+        publicar_url: bool = true;
+        /// MEASURED (2026-12-04): the factory default is the value the
+        /// DuckDNS updater REALLY used: its loop interval was the
+        /// constant 300 s (`duckdns-updater --interval` default), so
+        /// wiring the knob does not change the cadence of anybody.
+        duckdns_intervalo_s: u64 = 300, rango 0..=86400;
+        /// MEASURED (2026-12-04): the public paste service and its fallback
+        /// were constants; now the configuration decides where the URL of
+        /// the channel leaves the device.
+        paste_url: str = "https://paste.rs";
+        /// Fallback URL of the public paste service.
+        paste_url_alt: str = "https://paste.c-net.org/";
+        /// MEASURED (2026-12-04): the canonical URL of the channel state
+        /// was a constant plus the environment variable; now the knob
+        /// decides (the environment still wins: it is applied on top).
+        url_canonica: str = "https://mdtmfnc.duckdns.org/channel.json";
+        /// MEASURED (2026-12-04): the timeout of the paste was the constant
+        /// 12 s (short on purpose: a saturated phone must not block the
+        /// watchdog, it retries later).
+        paste_timeout_s: u64 = 12, rango 0..=86400;
+        /// Connect timeout of the public paste service, in seconds.
+        paste_connect_s: u64 = 5, rango 0..=86400;
+        /// The publication of the state in the repository (the backup
+        /// channel of the Contents API).
+        repo_timeout_s: u64 = 20, rango 0..=86400;
+        /// Connect timeout of the repository of the channel, in seconds.
+        repo_connect_s: u64 = 6, rango 0..=86400;
+        /// The probe of the tunnel URL (the watchdog asks the MCP route).
+        sonda_timeout_s: u64 = 12, rango 0..=86400;
+        /// Connect timeout of the probe of the tunnel, in seconds.
+        sonda_connect_s: u64 = 5, rango 0..=86400;
+        /// MEASURED (2026-12-04): the endpoint, the timeouts and the
+        /// default domain of the DuckDNS updater were constants.
+        duckdns_url: str = "https://www.duckdns.org/update";
+        /// Timeout of the call to DuckDNS, in seconds.
+        duckdns_timeout_s: u64 = 8, rango 0..=86400;
+        /// Connect timeout of the call to DuckDNS, in seconds.
+        duckdns_connect_s: u64 = 4, rango 0..=86400;
+        /// The characters of the answer kept in the state of the updater.
+        duckdns_detalle_chars: u64 = 200, rango 0..=100000000;
+        /// Estado completo de DuckDNS para el dashboard: `{ok, domain, token_present,
+        /// last_update, ip}`. **No incluye el token.**
+        duckdns_dominio: str = "mdtmfnc.duckdns.org";
+        /// The legacy files of the token and of the state of the updater.
+        duckdns_token_file: str = "/data/local/tmp/megadaemon/duckdns.token";
+        /// The service that tells the public IP of the phone.
+        duckdns_ip_service: str = "https://api.ipify.org";
+        /// MEASURED (2026-12-04): the tunnel of the phone had the port of
+        /// the cockpit, the port of the legacy tunnel and the path of the
+        /// cloudflared binary hardcoded.
+        puerto_cockpit: u64 = 9090, rango 0..=1000000;
+        /// The port of the legacy tunnel (8765).
+        puerto_legacy: u64 = 8765, rango 0..=1000000;
+        /// Where the cloudflared binary lives in Termux.
+        cloudflared_bin: str = "/data/data/com.termux/files/usr/bin/cloudflared";
+        /// The suffix of the host of a quick tunnel of Cloudflare.
+        url_host_suffix: str = "trycloudflare.com";
+        /// The wait of the recovery while cloudflared prints its URL.
+        espera_url_s: u64 = 2, rango 0..=86400;
+        /// How many times the recovery waits for the URL of the tunnel.
+        espera_url_intentos: u64 = 8, rango 0..=1000000;
+        /// The ports that the recovery watches on the phone.
+        puertos_vigilados: lista = ["80", "3000", "3030", "8080", "8090", "8765", "9090"];
+    }
 }
 
 /// The factory values of the section `ui`.

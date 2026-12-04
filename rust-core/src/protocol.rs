@@ -49,6 +49,29 @@ pub const PROTOCOL_VERSION: &str = "1.0";
 /// Nombre del protocolo (para el handshake).
 pub const PROTOCOL_NAME: &str = "megadaemon.app-server";
 
+/// The version of the protocol that the daemon announces.
+///
+/// MEASURED (2026-12-04): the version was a constant; now the
+/// configuration decides which version the handshake announces.
+pub fn version() -> String {
+    crate::effective_config::string_de("protocolos.version", PROTOCOL_VERSION)
+}
+
+/// The name of the protocol (the handshake).
+pub fn nombre() -> String {
+    crate::effective_config::string_de("protocolos.nombre", PROTOCOL_NAME)
+}
+
+/// The methods that the daemon implements (the handshake announces them).
+pub fn metodos() -> Vec<String> {
+    let v = crate::effective_config::vector_de("protocolos.metodos").unwrap_or_default();
+    if v.is_empty() {
+        METHODS.iter().map(|m| m.to_string()).collect()
+    } else {
+        v
+    }
+}
+
 /// Códigos de error del protocolo (JSON-RPC + los propios de MegaDaemon).
 pub mod error_code {
     /// JSON inválido.
@@ -61,6 +84,11 @@ pub mod error_code {
     pub const INVALID_PARAMS: i64 = -32602;
     /// Error interno del daemon.
     pub const INTERNAL: i64 = -32000;
+
+    /// The code of the invalid request error (the configuration decides).
+    pub fn invalid_request() -> i64 {
+        crate::effective_config::f64_de("protocolos.err_invalid_request", INVALID_REQUEST as f64) as i64
+    }
 }
 
 /// Una petición (JSON-RPC 2.0).
@@ -278,7 +306,7 @@ pub const METHODS: &[&str] = &[
 
 /// ¿El daemon implementa este método?
 pub fn tiene_metodo(m: &str) -> bool {
-    METHODS.contains(&m)
+    metodos().iter().any(|x| x.as_str() == m)
 }
 
 /// Comprobación del handshake: el cliente y el servidor deben hablar la misma
@@ -290,14 +318,14 @@ pub fn comprobar_handshake(params: &InitializeParams) -> Result<(), Error> {
         // responde con la del daemon.
         return Ok(());
     }
-    if pedida == PROTOCOL_VERSION {
+    if pedida == version() {
         return Ok(());
     }
     Err(Error::with_data(
-        error_code::INVALID_REQUEST,
+        error_code::invalid_request(),
         "versión de protocolo no soportada",
         json!({
-            "soportada": PROTOCOL_VERSION,
+            "soportada": version(),
             "pedida": pedida,
         }),
     ))
@@ -306,12 +334,12 @@ pub fn comprobar_handshake(params: &InitializeParams) -> Result<(), Error> {
 /// Respuesta del handshake con los datos del daemon.
 pub fn initialize_result(version_daemon: &str) -> InitializeResult {
     InitializeResult {
-        protocol_version: PROTOCOL_VERSION.to_string(),
+        protocol_version: version(),
         server: ServerInfo {
-            name: PROTOCOL_NAME.to_string(),
+            name: nombre(),
             version: version_daemon.to_string(),
         },
-        methods: METHODS.iter().map(|m| m.to_string()).collect(),
+        methods: metodos(),
     }
 }
 
@@ -377,13 +405,13 @@ mod tests {
         };
         let e = comprobar_handshake(&p).unwrap_err();
         assert_eq!(e.code, error_code::INVALID_REQUEST);
-        assert_eq!(e.data.unwrap()["soportada"], PROTOCOL_VERSION);
+        assert_eq!(e.data.unwrap()["soportada"], version());
     }
 
     #[test]
     fn la_lista_de_metodos_del_handshake_coincide() {
         let r = initialize_result("16.0");
-        assert_eq!(r.protocol_version, PROTOCOL_VERSION);
+        assert_eq!(r.protocol_version, version());
         assert_eq!(r.methods.len(), METHODS.len());
         assert!(r.methods.iter().any(|m| m == "session/message"));
     }

@@ -76,22 +76,22 @@ pub struct DoctorEnv {
 impl DoctorEnv {
     /// Entorno del móvil Android (Magisk, root).
     pub fn android() -> Self {
-        let prefix = "/data/local/tmp/megadaemon".to_string();
+        let prefix = prefijo();
         let state_dir = format!("{}/state", prefix);
         Self {
             binary: format!("{}/megadaemon-core", prefix),
-            service_script: "/data/adb/service.d/99-megadaemon.sh".to_string(),
+            service_script: script_servicio(),
             template_candidates: vec![
                 format!("{}/web/cockpit_template.html", prefix),
                 "/data/user/0/com.agy/files/megadaemon/web/cockpit_template.html".to_string(),
                 "/sdcard/megadaemon/web/cockpit_template.html".to_string(),
                 "/sdcard/Download/megadaemon/web/cockpit_template.html".to_string(),
             ],
-            expected_ports: vec![3000, 3030, 8090, 9090],
-            log_path: "/sdcard/megadaemon.log".to_string(),
+            expected_ports: puertos_esperados(),
+            log_path: ruta_log(),
             now_epoch: now_epoch(),
             embedded_template_bytes: 0,
-            process_pattern: "megadaemon-core cockpit".to_string(),
+            process_pattern: patron_proceso(),
             prefix,
             state_dir,
         }
@@ -108,13 +108,62 @@ impl DoctorEnv {
                 format!("{}/web/cockpit_template.html", prefix),
                 "web/cockpit_template.html".to_string(),
             ],
-            expected_ports: vec![3000, 3030, 8090, 9090],
+            expected_ports: puertos_esperados(),
             log_path: format!("{}/megadaemon.log", prefix),
             now_epoch: now_epoch(),
             embedded_template_bytes: 0,
-            process_pattern: "megadaemon-core cockpit".to_string(),
+            process_pattern: patron_proceso(),
         }
     }
+}
+
+/// The ports where the cockpit is expected to listen.
+///
+/// MEASURED (2026-12-04): the list was hardcoded in the environment of the
+/// doctor; now the configuration decides which ports are probed.
+pub fn puertos_esperados() -> Vec<u16> {
+    let v: Vec<u16> = crate::effective_config::vector_de("red.doctor_puertos")
+        .map(|l| {
+            l.iter()
+                .filter_map(|s| s.trim().parse::<u16>().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    if v.is_empty() {
+        vec![3000, 3030, 8090, 9090]
+    } else {
+        v
+    }
+}
+
+/// The timeout of the HTTP probe of the doctor (milliseconds).
+pub fn timeout_ms() -> u64 {
+    crate::effective_config::u64_de("red.doctor_timeout_ms", 1500)
+}
+
+/// The buffer of the HTTP probe of the doctor.
+pub fn buffer() -> usize {
+    crate::effective_config::u64_de("red.doctor_buffer", 256).max(16) as usize
+}
+
+/// The prefix of the installation on the phone.
+pub fn prefijo() -> String {
+    crate::effective_config::string_de("red.doctor_prefijo", "/data/local/tmp/megadaemon")
+}
+
+/// The log of the boot supervisor that the doctor reads.
+pub fn ruta_log() -> String {
+    crate::effective_config::string_de("red.doctor_log", "/sdcard/megadaemon.log")
+}
+
+/// The script of the boot supervisor (Magisk `service.d`).
+pub fn script_servicio() -> String {
+    crate::effective_config::string_de("red.doctor_service_script", "/data/adb/service.d/99-megadaemon.sh",)
+}
+
+/// The pattern of `pgrep` that finds the cockpit process.
+pub fn patron_proceso() -> String {
+    crate::effective_config::string_de("red.doctor_process_pattern", "megadaemon-core cockpit")
 }
 
 fn now_epoch() -> u64 {
@@ -169,16 +218,17 @@ impl Probe for FsProbe {
         use std::net::TcpStream;
         use std::time::Duration;
         let mut s = TcpStream::connect(("127.0.0.1", port)).ok()?;
-        s.set_read_timeout(Some(Duration::from_millis(1500))).ok()?;
-        s.set_write_timeout(Some(Duration::from_millis(1500)))
+        s.set_read_timeout(Some(Duration::from_millis(timeout_ms())))
+            .ok()?;
+        s.set_write_timeout(Some(Duration::from_millis(timeout_ms())))
             .ok()?;
         let req = format!(
             "GET {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
             path, port
         );
         s.write_all(req.as_bytes()).ok()?;
-        let mut buf = [0u8; 256];
-        let n = s.read(&mut buf).ok()?;
+        let mut buf = vec![0u8; buffer()];
+        let n = s.read(&mut buf[..]).ok()?;
         let head = String::from_utf8_lossy(&buf[..n]);
         let mut it = head.split_whitespace();
         it.next(); // "HTTP/1.1"

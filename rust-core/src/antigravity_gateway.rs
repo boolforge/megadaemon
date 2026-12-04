@@ -51,7 +51,22 @@ pub const MODELS_GEMINI_PATH: &str = "/v1internal:listModels";
 /// Dónde se anota el tráfico del gateway (NDJSON, un evento por línea).
 pub fn traza_path() -> PathBuf {
     let dir = crate::mesh::default_state_dir();
-    PathBuf::from(dir).join("antigravity_gateway.ndjson")
+    PathBuf::from(dir).join(crate::effective_config::string_de("protocolos.gateway_fichero_traza", "antigravity_gateway.ndjson"))
+}
+
+/// The characters of the prompt kept in the trace of the gateway.
+pub fn prompt_chars() -> usize {
+    crate::effective_config::u64_de("protocolos.gateway_prompt_chars", 400) as usize
+}
+
+/// The version that the catalog of the gateway announces.
+pub fn version_modelo() -> String {
+    crate::effective_config::string_de("protocolos.gateway_version_modelo", "001")
+}
+
+/// The owner that the catalog of the gateway announces.
+pub fn propietario() -> String {
+    crate::effective_config::string_de("protocolos.gateway_propietario", "megadaemon")
 }
 
 /// Proveedores que el gateway ofrece a Antigravity.
@@ -91,7 +106,7 @@ pub fn models_openai() -> Value {
             let owned = p
                 .get("vendor")
                 .and_then(|v| v.as_str())
-                .unwrap_or("megadaemon");
+                .unwrap_or(&propietario());
             json!({
                 "id": id,
                 "object": "model",
@@ -117,7 +132,7 @@ pub fn models_gemini() -> Value {
                 "name": format!("models/{id}"),
                 "displayName": p.get("name").and_then(|n| n.as_str()).unwrap_or(id),
                 "supportedGenerationMethods": ["generateContent", "streamGenerateContent"],
-                "version": "001",
+                "version": version_modelo(),
             })
         })
         .collect();
@@ -135,7 +150,7 @@ pub fn instrumentar(event: &str, modelo: &str, prompt: &str, extra: Value) {
         "event": event,
         "modelo": modelo,
         "prompt_len": prompt.chars().count(),
-        "prompt_head": prompt.chars().take(400).collect::<String>(),
+        "prompt_head": prompt.chars().take(prompt_chars()).collect::<String>(),
         "extra": extra,
     });
     let p = traza_path();

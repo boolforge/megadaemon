@@ -208,7 +208,7 @@ pub fn arrancar_daemon(cfg: &Config) -> Arranque {
 
     // ¿Sigue vivo a los 3 s?  Si muere inmediatamente no es un fallo de
     // red: es un fallo de arranque (binario roto, plantilla que revienta).
-    std::thread::sleep(Duration::from_secs(3));
+    std::thread::sleep(Duration::from_secs(espera_arranque_s()));
     if !procs::vivo(pid) {
         return Arranque::Reintentar(format!("megadaemon-core ha muerto al arrancar (PID {pid})"));
     }
@@ -361,17 +361,85 @@ pub const MAX_BYTES_LOG: u64 = 10 * 1024 * 1024;
 /// Cuántos logs rotados se conservan (5 ⇒ 50 MB máx.).
 pub const KEEP_LOGS: usize = 5;
 
+/// The cap of the size of the main log (bytes).
+///
+/// MEASURED (2026-12-04): the rotation limit was the constant 10 MB; now
+/// the configuration decides when the log is rotated.
+pub fn max_bytes_log() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_max_bytes_log", MAX_BYTES_LOG)
+}
+
+/// How many rotated logs are kept.
+pub fn keep_logs() -> usize {
+    crate::effective_config::u64_de("red.supervisor_keep_logs", KEEP_LOGS as u64).max(1) as usize
+}
+
+/// The base of the backoff of the supervisor (seconds).
+pub fn backoff_base_s() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_backoff_base_s", 10)
+}
+
+/// The ceiling of the backoff of the supervisor (seconds).
+pub fn backoff_max_s() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_backoff_max_s", 300)
+}
+
+/// The maximum exponent of the backoff of the supervisor.
+pub fn backoff_max_exp() -> u32 {
+    crate::effective_config::u64_de("red.supervisor_backoff_max_exp", 5).min(63) as u32
+}
+
+/// The pause before a failed boot is retried (seconds).
+pub fn reintento_s() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_reintento_s", 300)
+}
+
+/// The wait after the daemon is started (seconds).
+pub fn espera_arranque_s() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_espera_arranque_s", 3)
+}
+
+/// The wait of the health probe of the daemon (seconds).
+pub fn espera_salud_s() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_espera_salud_s", 1)
+}
+
+/// The wait before the tunnel is started again (seconds).
+pub fn espera_previo_s() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_espera_previo_s", 2)
+}
+
+/// How many times the supervisor waits for the port to be free.
+pub fn espera_puerto_intentos() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_espera_puerto_intentos", 20)
+}
+
+/// The maximum size of the metrics of the edge that are read.
+pub fn metricas_max_bytes() -> usize {
+    crate::effective_config::u64_de("red.supervisor_metricas_max_bytes", 65_536) as usize
+}
+
+/// How many supervisor rounds between two searches of the secrets.
+pub fn cada_cuantos_secretos() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_secreto_cada_vueltas", CADA_CUANTOS_SECRETOS)
+}
+
+/// The characters of the SHA-256 that identify a binary.
+pub fn sha16_chars() -> usize {
+    crate::effective_config::u64_de("red.supervisor_sha16_chars", 16) as usize
+}
+
 /// Rota el log si supera el tope (10 MB × 5 ficheros).
 pub fn rotar_log(cfg: &Config) {
     let Ok(meta) = std::fs::metadata(&cfg.log) else {
         return;
     };
-    if meta.len() <= MAX_BYTES_LOG {
+    if meta.len() <= max_bytes_log() {
         return;
     }
     let _ = std::fs::create_dir_all(&cfg.log_dir);
     // .4 -> .5, .3 -> .4 … .1 -> .2, y el actual a .1
-    let mut i = KEEP_LOGS - 1;
+    let mut i = keep_logs().saturating_sub(1);
     while i >= 1 {
         let origen = cfg.log_dir.join(format!("megadaemon.log.{i}"));
         if origen.exists() {
@@ -383,7 +451,7 @@ pub fn rotar_log(cfg: &Config) {
     let _ = std::fs::rename(&cfg.log, cfg.log_dir.join("megadaemon.log.1"));
     super::log_linea(
         cfg,
-        &format!("log rotado (tamaño máximo {MAX_BYTES_LOG} bytes)"),
+        &format!("log rotado (tamaño máximo {} bytes)", max_bytes_log()),
     );
 }
 
@@ -880,7 +948,10 @@ pub fn tunel_muerto(code: u16) -> bool {
 /// HTTP en crudo (0 forks).
 pub fn conexiones_con_el_edge(log: &Path) -> Option<u64> {
     let puerto = puerto_de_metricas(log)?;
-    let (codigo, cuerpo) = super::http_get(&format!("http://127.0.0.1:{puerto}/metrics"), 65_536)?;
+    let (codigo, cuerpo) = super::http_get(
+        &format!("http://127.0.0.1:{puerto}/metrics"),
+        metricas_max_bytes(),
+    )?;
     if codigo != 200 {
         return None;
     }
@@ -1173,7 +1244,7 @@ fn reiniciar_tunel(cfg: &Config, estado: &mut EstadoTunel) {
             &format!("tunel: cloudflared anteriores eliminados ({:?})", muertos),
         );
     }
-    std::thread::sleep(Duration::from_secs(2));
+    std::thread::sleep(Duration::from_secs(espera_previo_s()));
     match arrancar_cloudflared(cfg) {
         Ok(pid) => {
             estado.pid = Some(pid);
@@ -1195,7 +1266,7 @@ pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
             &format!("tunel: cloudflared sobrantes eliminados ({muertos:?})"),
         );
     }
-    std::thread::sleep(Duration::from_secs(1));
+    std::thread::sleep(Duration::from_secs(espera_salud_s()));
     let mut cmd = std::process::Command::new(&bin);
     cmd.arg("tunnel").arg("--no-autoupdate").arg("--url");
     cmd.arg(format!("http://127.0.0.1:{}", cfg.port));
@@ -1220,7 +1291,7 @@ pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
         .spawn()
         .map_err(|e| format!("arrancar cloudflared: {e}"))?
         .id() as i32;
-    std::thread::sleep(Duration::from_secs(1));
+    std::thread::sleep(Duration::from_secs(espera_salud_s()));
     let _ = procs::pid_escribe(&cfg.pid_cloudflared, pid);
     Ok(pid)
 }
@@ -1234,8 +1305,10 @@ pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
 /// MEASURED (2026-11-21): antes reintentaba en bucle infinito y se comía la
 /// batería ⇒ se corta tras `MAX_FAST_FAILS`.
 pub fn backoff(intentos: u32) -> u64 {
-    let exp = intentos.min(5);
-    (10u64 * (1u64 << exp)).min(300)
+    let exp = intentos.min(backoff_max_exp());
+    backoff_base_s()
+        .saturating_mul(1u64 << exp)
+        .min(backoff_max_s())
 }
 
 // ---------------------------------------------------------------------------
@@ -1346,7 +1419,7 @@ pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i
         .id() as i32;
     // El motor tarda en levantar el socket: se le da margen antes de
     // comprobarlo (si no, el bucle lo relanzaria en bucle).
-    std::thread::sleep(Duration::from_secs(3));
+    std::thread::sleep(Duration::from_secs(espera_arranque_s()));
     Ok(pid)
 }
 
@@ -1377,7 +1450,7 @@ pub struct EstadoSecretos {
 /// Devuelve `true` cuando se instalo algo.  El log NUNCA lleva una key:
 /// solo el id del proveedor.
 pub fn asegurar_secretos(cfg: &Config, estado: &mut EstadoSecretos, turno: u64) -> bool {
-    if turno.saturating_sub(estado.ultimo_intento) < CADA_CUANTOS_SECRETOS {
+    if turno.saturating_sub(estado.ultimo_intento) < cada_cuantos_secretos() {
         return false;
     }
     estado.ultimo_intento = turno;
@@ -1676,7 +1749,7 @@ pub fn correr(cfg: &Config) -> ! {
                                     &cfg,
                                     "el supervisor NO se rinde (reintenta cada 5 min)",
                                 );
-                                std::thread::sleep(Duration::from_secs(300));
+                                std::thread::sleep(Duration::from_secs(reintento_s()));
                                 estado.fast_fails = 0;
                             }
                         }
@@ -1685,7 +1758,7 @@ pub fn correr(cfg: &Config) -> ! {
                     }
                     Arranque::Parar(motivo) => {
                         write_state(&cfg, &format!("FALLO_CODIGO: {motivo}"));
-                        std::thread::sleep(Duration::from_secs(300));
+                        std::thread::sleep(Duration::from_secs(reintento_s()));
                     }
                 }
             }
@@ -1848,11 +1921,11 @@ pub fn reiniciar_daemon(cfg: &Config) {
         super::log_linea(&cfg, &format!("daemon reiniciado (muertos: {muertos:?})"));
     }
     // Espera real a que el puerto quede libre.
-    for _ in 0..20 {
+    for _ in 0..espera_puerto_intentos() {
         if !super::puerto_en_escucha(cfg.port) {
             break;
         }
-        std::thread::sleep(Duration::from_secs(1));
+        std::thread::sleep(Duration::from_secs(espera_salud_s()));
     }
     let _ = arrancar_daemon(cfg);
 }
@@ -1933,7 +2006,10 @@ pub fn set_ejecutable(ruta: &Path) {
 /// Los 16 primeros caracteres del SHA-256 del fichero (`""` si no se puede).
 pub fn sha16(ruta: &Path) -> String {
     match sha256_hex(ruta) {
-        Some(s) => s[..16.min(s.len())].to_string(),
+        Some(s) => {
+            let n = sha16_chars().min(s.len());
+            s[..n].to_string()
+        }
         None => String::new(),
     }
 }

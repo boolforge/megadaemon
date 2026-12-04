@@ -47,6 +47,29 @@ const ESTADO_OPERADOR: &str = "gasto_jazztel.json";
 /// Umbral por defecto (MB) a partir del cual se avisa.
 const UMBRAL_AVISO_MB: u64 = 500;
 
+/// The EFFECTIVE threshold of the warning of the mobile data (MiB).
+///
+/// MEASURED (2026-12-04): the threshold was a constant (500 MiB).  Now the
+/// knob `cuota.datos_aviso_mb` decides it.
+pub fn umbral_aviso_mb() -> u64 {
+    crate::effective_config::u64_de("cuota.datos_aviso_mb", UMBRAL_AVISO_MB)
+}
+
+/// The EFFECTIVE percent of the plan used that raises the warning.
+pub fn aviso_pct() -> f64 {
+    crate::effective_config::f64_de("cuota.datos_aviso_pct", 80.0)
+}
+
+/// The EFFECTIVE days of the billing cycle of the mobile data.
+pub fn ciclo_por_defecto_dias() -> u64 {
+    crate::effective_config::u64_de("cuota.datos_ciclo_dias", CICLO_POR_DEFECTO_DIAS)
+}
+
+/// The EFFECTIVE tolerance between the measured and the reported data (MiB).
+pub fn diferencia_tolerancia_mib() -> u64 {
+    crate::effective_config::u64_de("cuota.datos_diferencia_mib", 10)
+}
+
 /// Periodo de facturación por defecto, en días (si el operador no lo dice).
 const CICLO_POR_DEFECTO_DIAS: u64 = 30;
 
@@ -221,7 +244,7 @@ fn set_modo_600(p: &Path) {
 /// dice Y ⇒ la diferencia es la que explica "por qué no coincide con mi
 /// Android".
 pub fn avisos(state_dir: Option<&str>, umbral_mb: Option<u64>) -> Value {
-    let umbral = umbral_mb.unwrap_or(UMBRAL_AVISO_MB);
+    let umbral = umbral_mb.unwrap_or(umbral_aviso_mb());
     let op = leer_operador(state_dir);
     let med = medir_transportes();
 
@@ -255,7 +278,7 @@ pub fn avisos(state_dir: Option<&str>, umbral_mb: Option<u64>) -> Value {
             }));
         } else if incluido > 0 {
             let pct = (consumo as f64) * 100.0 / (incluido as f64);
-            if pct >= 80.0 {
+            if pct >= aviso_pct() {
                 avisos.push(json!({
                     "tipo": "cercano",
                     "mensaje": format!("has usado el {:.0} % del plan", pct),
@@ -280,7 +303,7 @@ pub fn avisos(state_dir: Option<&str>, umbral_mb: Option<u64>) -> Value {
         } else if renovacion.is_none() {
             avisos.push(json!({
                 "tipo": "ciclo",
-                "mensaje": format!("ciclo por defecto de {CICLO_POR_DEFECTO_DIAS} días (NO VERIFICADO: el operador no lo dice)"),
+                "mensaje": format!("ciclo por defecto de {} días (NO VERIFICADO: el operador no lo dice)", ciclo_por_defecto_dias()),
                 "severidad": "info",
             }));
         }
@@ -289,7 +312,7 @@ pub fn avisos(state_dir: Option<&str>, umbral_mb: Option<u64>) -> Value {
         let movil_medido = med["por_transporte"]["movil"].as_u64().unwrap_or(0);
         if movil_medido > 0 {
             let dif = consumo as i64 - movil_medido as i64;
-            if dif.abs() > de_mib(10.0) as i64 {
+            if dif.abs() > de_mib(diferencia_tolerancia_mib() as f64) as i64 {
                 avisos.push(json!({
                     "tipo": "discrepancia",
                     "mensaje": format!(

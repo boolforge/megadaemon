@@ -72,6 +72,14 @@ pub const VERSION_PROTOCOLO: u16 = 1;
 /// Namespace de **nuestras** extensiones sobre ACP.
 pub const NAMESPACE_PROPIO: &str = "mdaemon";
 
+/// The namespace of our own extensions over ACP.
+///
+/// MEASURED (2026-12-04): the namespace was a constant; now the
+/// configuration decides which namespace the extensions live in.
+pub fn namespace_propio() -> String {
+    crate::effective_config::string_de("protocolos.acp_namespace", NAMESPACE_PROPIO)
+}
+
 /// Construye el nombre completo de un método de extensión.
 ///
 /// Formato ACP: `<namespace>/<método>` (p.ej. `mdaemon/board/subscribe`).
@@ -107,7 +115,7 @@ pub fn nucleo_comun() -> &'static [&'static str] {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Extension {
     /// Namespace (`mdaemon`).
-    pub namespace: &'static str,
+    pub namespace: String,
     /// Método dentro del namespace.
     pub metodo: &'static str,
     /// Para qué sirve (una línea).
@@ -117,7 +125,7 @@ pub struct Extension {
 impl Extension {
     /// Nombre completo del método.
     pub fn nombre_completo(&self) -> String {
-        metodo_extension(self.namespace, self.metodo)
+        metodo_extension(&self.namespace, self.metodo)
     }
 }
 
@@ -127,27 +135,27 @@ impl Extension {
 pub fn extensiones_propias() -> Vec<Extension> {
     vec![
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "policy/evaluate",
             para_que: "preguntar al cliente si una herramienta se permite (deny>ask>allow)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "sandbox/describe",
             para_que: "describir el aislamiento (bwrap/seatbelt) que se aplica a la herramienta",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "board/publish",
             para_que: "publicar en el tablón (service_bus) desde el agente",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "automation/trigger",
             para_que: "disparar una regla de automatización (cron/energía)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "re/status",
             para_que: "estado del motor de RE y cobertura medida de un binario",
         },
@@ -156,119 +164,119 @@ pub fn extensiones_propias() -> Vec<Extension> {
         // y los patrones CLI/Rust que ya estan cerrados.  Cada una esta
         // atada a su modulo del crate.
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "queue/list",
             para_que: "listar la cola de mensajes de la sesion (cola_mensajes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "queue/enqueue",
             para_que: "encolar un mensaje en la sesion (cola_mensajes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "queue/update",
             para_que: "actualizar un mensaje encolado (cola_mensajes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "queue/delete",
             para_que: "borrar un mensaje de la cola (cola_mensajes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "queue/steer",
             para_que: "redirigir un mensaje ya encolado para que tome el turno (cola_mensajes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "subagent/list",
             para_que: "listar los subagentes del lead (subagentes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "subagent/get",
             para_que: "obtener un subagente concreto (subagentes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "subagent/foreground",
             para_que: "promover un subagente a primer plano (subagentes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "subagent/background",
             para_que: "mandar un subagente a segundo plano (subagentes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "subagent/cancel",
             para_que: "cancelar un subagente (subagentes.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "mcp/servers/list",
             para_que: "listar los servidores MCP que conoce el daemon (mcp_control.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "mcp/servers/toggle",
             para_que: "encender o apagar un servidor MCP (mcp_control.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "mcp/tools/toggle",
             para_que: "encender o apagar una tool MCP concreta (mcp_control.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "models/options/list",
             para_que: "listar las opciones de modelo del daemon y del cliente (model_options.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "models/options/enrich",
             para_que:
                 "enriquecer las opciones con el catalogo nativo del cliente (model_options.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "models/options/filter",
             para_que: "filtrar las opciones de modelo por proveedor (model_options.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "models/options/default",
             para_que: "elegir la opcion de modelo por defecto (model_options.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "revert/listSteps",
             para_que: "listar los pasos de revert de la conversacion (message_tree.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "revert/preview",
             para_que: "previsualizar un paso de revert sin aplicarlo (message_tree.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "revert/execute",
             para_que: "ejecutar el paso de revert elegido (message_tree.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "revert/forkFromStep",
             para_que: "bifurcar la conversacion desde un paso (message_tree.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "context/build",
             para_que:
                 "armar el contexto (bloques y metadatos) sin hablar con el modelo (contexto.rs)",
         },
         Extension {
-            namespace: NAMESPACE_PROPIO,
+            namespace: namespace_propio(),
             metodo: "schema/verify",
             para_que: "comprobar que el esquema SQLite creado es el medido (board_schema.rs)",
         },

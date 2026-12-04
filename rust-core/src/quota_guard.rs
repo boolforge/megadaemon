@@ -159,8 +159,16 @@ pub fn umbral_ahorro() -> f64 {
     (100.0 - restante).clamp(0.0, 100.0)
 }
 /// Umbral de pausa (%).
+///
+/// MEASURED (2026-12-04): the threshold was the environment variable
+/// MD_QUOTA_PAUSA with a hardcoded 98, so it could not be moved from the
+/// configuration.  Now the knob `cuota.umbral_pausa_pct` is the default and
+/// the environment variable still wins.
 pub fn umbral_pausa() -> f64 {
-    umbral("MD_QUOTA_PAUSA", 98.0)
+    umbral(
+        "MD_QUOTA_PAUSA",
+        crate::effective_config::f64_de("cuota.umbral_pausa_pct", 98.0),
+    )
 }
 
 /// Default wait for a RATE LIMIT (429 per minute or per hour).
@@ -169,7 +177,18 @@ pub fn umbral_pausa() -> f64 {
 /// monthly reset date left the provider out for 28 days.  A per-minute
 /// limit clears in minutes: 15 by default (MD_QUOTA_COOLDOWN_TASA).
 pub fn cooldown_tasa() -> u64 {
-    umbral("MD_QUOTA_COOLDOWN_TASA", 900.0) as u64
+    umbral(
+        "MD_QUOTA_COOLDOWN_TASA",
+        crate::effective_config::f64_de("cuota.cooldown_tasa_s", 900.0),
+    ) as u64
+}
+
+/// The percent used recorded in the window of a quota error.
+///
+/// MEASURED (2026-12-04): the percent was the constant 100 (the quota is
+/// burned).  Now the knob `cuota.error_pct` decides it.
+pub fn error_pct() -> f64 {
+    crate::effective_config::f64_de("cuota.error_pct", 100.0)
 }
 
 /// Nivel correspondiente a un porcentaje consumido.
@@ -322,7 +341,7 @@ pub fn parsear_error_cuota(cuerpo: &str) -> Option<ErrorCuota> {
         .unwrap_or("cuota agotada")
         .trim()
         .chars()
-        .take(160)
+        .take(crate::effective_config::u64_de("cuota.detalle_max_chars", 160) as usize)
         .collect::<String>();
     // MEASURED (2026-12-03, mobile): the 429 of OVHcloud ("API rate limit
     // exceeded") carried the MONTHLY reset date ("resets at 2027-01-01")
@@ -389,12 +408,16 @@ pub fn registrar_error_cuota_con_retry_after(
             Some(r) if r <= tope => Some(r),
             _ => Some(tope),
         };
-        ("tasa".to_string(), 100.0, reset)
+        ("tasa".to_string(), error_pct(), reset)
     } else {
         let r = e.reset_at.or_else(|| retry_after.map(|s| ahora() + s));
         (
             "cupo".to_string(),
-            if status == 429 { 100.0 } else { umbral_pausa() },
+            if status == 429 {
+                error_pct()
+            } else {
+                umbral_pausa()
+            },
             r,
         )
     };
@@ -547,6 +570,16 @@ pub fn pausa_por_cuota() -> bool {
 /// sólo se reinicia al día siguiente, pero la API no lo dice).
 pub const COOLDOWN_POR_DEFECTO_S: u64 = 900; // 15 minutos
 
+/// The EFFECTIVE wait when the provider does not say when it comes back.
+///
+/// MEASURED (2026-12-04): the cooldown was a constant (900 s), so a
+/// provider without a reset date stayed paused for a quarter of an hour no
+/// matter what the operator wanted.  Now the knob `cuota.cooldown_s`
+/// decides it.
+pub fn cooldown_por_defecto_s() -> u64 {
+    crate::effective_config::u64_de("cuota.cooldown_s", COOLDOWN_POR_DEFECTO_S)
+}
+
 /// ¿Este proveedor está en pausa (cuota agotada)?
 ///
 /// MEASURED (2026-11-27, captura del móvil): la pausa era **ETERNA**.
@@ -569,7 +602,7 @@ pub fn en_pausa(provider: &str) -> bool {
         let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
         match m.get(provider) {
             None => (false, false),
-            Some(e) => evaluar_pausa(e, ahora(), COOLDOWN_POR_DEFECTO_S),
+            Some(e) => evaluar_pausa(e, ahora(), cooldown_por_defecto_s()),
         }
     };
     // Si la pausa caducó, el estado guardado dice "pausa" y la UI lo
@@ -873,7 +906,17 @@ pub fn snapshot_compacto_de(provider: Option<&str>) -> Value {
                 );
             }
             if let Some(d) = &e.detalle {
-                out.insert("m".into(), json!(d.chars().take(120).collect::<String>()));
+                out.insert(
+                    "m".into(),
+                    json!(
+                        d.chars()
+                            .take(
+                                crate::effective_config::u64_de("cuota.snapshot_detalle_chars", 120)
+                                    as usize,
+                            )
+                            .collect::<String>()
+                    ),
+                );
             }
         }
     }

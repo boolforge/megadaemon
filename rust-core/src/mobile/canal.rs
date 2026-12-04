@@ -48,12 +48,62 @@ pub const CLOUDFLARED: &str = "/data/data/com.termux/files/usr/bin/cloudflared";
 /// El regex del shell, en forma nativa: `https://[a-z0-9-]*\.trycloudflare\.com`.
 const RE_URL_TUNEL: &str = "trycloudflare.com";
 
+/// The port of the cockpit (the one that serves the MCP and `/health`).
+///
+/// MEASURED (2026-12-04): the port was a constant; now the configuration
+/// decides which port the recovery probes and which one it tunnels.
+pub fn puerto_cockpit() -> u16 {
+    crate::effective_config::u64_de("tunel.puerto_cockpit", PUERTO_COCKPIT as u64).min(65535) as u16
+}
+
+/// The port of the legacy tunnel (8765).
+pub fn puerto_legacy() -> u16 {
+    crate::effective_config::u64_de("tunel.puerto_legacy", PUERTO_LEGACY as u64).min(65535) as u16
+}
+
+/// Where the cloudflared binary lives in Termux.
+pub fn cloudflared_bin() -> String {
+    crate::effective_config::string_de("tunel.cloudflared_bin", CLOUDFLARED)
+}
+
+/// The suffix of the host of a quick tunnel of Cloudflare.
+pub fn url_host_suffix() -> String {
+    crate::effective_config::string_de("tunel.url_host_suffix", RE_URL_TUNEL)
+}
+
+/// The wait of the recovery while cloudflared prints its URL (seconds).
+pub fn espera_url_s() -> u64 {
+    crate::effective_config::u64_de("tunel.espera_url_s", 2)
+}
+
+/// How many times the recovery waits for the URL of the tunnel.
+pub fn espera_url_intentos() -> u64 {
+    crate::effective_config::u64_de("tunel.espera_url_intentos", 8)
+}
+
+/// The ports that the recovery watches on the phone.
+pub fn puertos_vigilados() -> Vec<u16> {
+    let v: Vec<u16> = crate::effective_config::vector_de("tunel.puertos_vigilados")
+        .map(|lista| {
+            lista
+                .iter()
+                .filter_map(|s| s.trim().parse::<u16>().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    if v.is_empty() {
+        vec![80, 3000, 3030, 8080, 8090, 8765, 9090]
+    } else {
+        v
+    }
+}
+
 /// **RECUPERA**: el kit de recuperación completo.
 pub fn recuperar(cfg: &super::Config) -> Veredicto {
     let mut eslabones = Vec::new();
 
     // --- 1) ¿daemon vivo? -------------------------------------------------
-    let daemon_vivo = super::puerto_escuchando(PUERTO_COCKPIT);
+    let daemon_vivo = super::puerto_escuchando(puerto_cockpit());
     eslabones.push(eslabon(
         "daemon",
         if daemon_vivo {
@@ -62,9 +112,9 @@ pub fn recuperar(cfg: &super::Config) -> Veredicto {
             Estado::Aviso
         },
         &if daemon_vivo {
-            format!("{PUERTO_COCKPIT} escuchando: NO se toca el daemon")
+            format!("{} escuchando: NO se toca el daemon", puerto_cockpit())
         } else {
-            format!("{PUERTO_COCKPIT} mudo: hay que relanzar el supervisor")
+            format!("{} mudo: hay que relanzar el supervisor", puerto_cockpit())
         },
         "nada",
         false,
@@ -132,19 +182,19 @@ fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let log = cfg.ruta_tunnel_log();
     let mut url = url_del_log(&log);
 
-    if url.is_none() && Path::new(CLOUDFLARED).is_file() {
+    if url.is_none() && Path::new(&cloudflared_bin()).is_file() {
         // MEASURED: `tunnel.url` se VACÍA ANTES de relanzar cloudflared ⇒
         // nadie usa una URL muerta mientras el túnel nuevo no aparece.
         let _ = vaciar_tunnel_url(cfg);
-        match lanzar_cloudflared(PUERTO_COCKPIT, &log) {
+        match lanzar_cloudflared(puerto_cockpit(), &log) {
             Ok(()) => {
                 // Se espera un poco a que cloudflared imprima su URL.
-                for _ in 0..8 {
+                for _ in 0..espera_url_intentos() {
                     if let Some(u) = url_del_log(&log) {
                         url = Some(u);
                         break;
                     }
-                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    std::thread::sleep(std::time::Duration::from_secs(espera_url_s()));
                 }
             }
             Err(e) => {
@@ -163,16 +213,16 @@ fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let legacy_activo = tunnel_legacy_activo();
     if legacy_activo {
         //-forzado: se relanza el 8765.
-        if !super::pids_con_aguja(&format!(":{PUERTO_LEGACY}")).is_empty() {
+        if !super::pids_con_aguja(&format!(":{}", puerto_legacy())).is_empty() {
             // ya hay uno
-        } else if Path::new(CLOUDFLARED).is_file() {
+        } else if Path::new(&cloudflared_bin()).is_file() {
             let log8765 = Path::new(&cfg.prefijo).join("tunnel8765.log");
             let _ = crate::util_fs::write_atomic(
                 &Path::new(&cfg.prefijo).join("tunnel8765.url"),
                 b"",
                 0o644,
             );
-            let _ = lanzar_cloudflared(PUERTO_LEGACY, &log8765);
+            let _ = lanzar_cloudflared(puerto_legacy(), &log8765);
         }
     } else {
         // Por defecto: las instancias del legacy se TERMINAN (sólo consumen
@@ -181,7 +231,7 @@ fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
         if !muertos.is_empty() {
             super::fix::log(
                 cfg,
-                &format!("tunel legacy {PUERTO_LEGACY} terminado: {muertos:?}"),
+                &format!("tunel legacy {} terminado: {muertos:?}", puerto_legacy()),
             );
         }
     }
@@ -224,7 +274,7 @@ pub fn tunnel_legacy_activo() -> bool {
 
 /// Termina las instancias del túnel legacy (8765).
 pub fn terminar_legacy() -> Vec<i32> {
-    let aguja = format!(":{PUERTO_LEGACY}");
+    let aguja = format!(":{}", puerto_legacy());
     let nuestros = super::ancestros();
     let mut muertos = Vec::new();
     for pid in super::pids_con_aguja(&aguja) {
@@ -250,7 +300,7 @@ pub fn url_del_log(ruta: &Path) -> Option<String> {
     let texto = std::fs::read_to_string(ruta).ok()?;
     let mut hallada: Option<String> = None;
     for cand in super::url_del_texto(&texto).into_iter() {
-        if cand.ends_with(RE_URL_TUNEL) && !cand.contains("api.trycloudflare.com") {
+        if cand.ends_with(&url_host_suffix()) && !cand.contains("api.trycloudflare.com") {
             hallada = Some(cand);
         }
     }
@@ -289,7 +339,8 @@ fn lanzar_cloudflared(puerto: u16, log: &Path) -> Result<(), String> {
     let f2 = f
         .try_clone()
         .map_err(|e| format!("duplicar {}: {e}", log.display()))?;
-    let _salida = std::process::Command::new(CLOUDFLARED)
+    let binario = cloudflared_bin();
+    let _salida = std::process::Command::new(&binario)
         .arg("tunnel")
         .arg("--no-autoupdate")
         .arg("--url")
@@ -298,7 +349,7 @@ fn lanzar_cloudflared(puerto: u16, log: &Path) -> Result<(), String> {
         .stdout(f)
         .stderr(std::process::Stdio::from(f2))
         .spawn()
-        .map_err(|e| format!("{CLOUDFLARED}: {e}"))?;
+        .map_err(|e| format!("{binario}: {e}"))?;
     Ok(())
 }
 
@@ -318,7 +369,7 @@ fn paso_estado(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let n = crate::procs::procesos().len();
     // Los puertos que escuchan.
     let mut puertos = Vec::new();
-    for p in [80u16, 3000, 3030, 8080, 8090, 8765, 9090] {
+    for p in puertos_vigilados() {
         if super::puerto_escuchando(p) {
             puertos.push(p);
         }

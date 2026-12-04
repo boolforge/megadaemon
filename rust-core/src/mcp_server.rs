@@ -66,7 +66,7 @@ pub fn tool_definitions() -> Value {
 }
 
 fn tool_definitions_core() -> Value {
-    json!([
+    let mut catalogo = json!([
         {
             "name": "minimax_chat",
             "description": "Invoke MiniMax-M2.7, MiniMax-M2.7-highspeed, MiniMax-M2.5, or MiniMax-M2.5-highspeed directly using the configured MiniMax API key in MegaDaemon.",
@@ -224,7 +224,31 @@ fn tool_definitions_core() -> Value {
                 }
             }
         }
-    ])
+    ]);
+    // MEASURED (2026-12-04): the default output tokens of the chat tools
+    // were constants in the schema; now the configuration decides what the
+    // catalog announces (and what the engine really uses).
+    let max_tokens = crate::effective_config::u64_de("protocolos.mcp_max_tokens", 1024);
+    let max_tokens_gateway = crate::effective_config::u64_de("protocolos.mcp_max_tokens_gateway", 2048);
+    if let Some(arr) = catalogo.as_array_mut() {
+        for tool in arr.iter_mut() {
+            let nombre = tool.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let defecto = match nombre.as_str() {
+                "minimax_chat" | "swarm_chat" => Some(max_tokens),
+                "megadaemon_chat" => Some(max_tokens_gateway),
+                _ => None,
+            };
+            let Some(defecto) = defecto else { continue };
+            if let Some(props) = tool
+                .get_mut("inputSchema")
+                .and_then(|s| s.get_mut("properties"))
+                .and_then(|p| p.get_mut("max_tokens"))
+            {
+                props["default"] = json!(defecto);
+            }
+        }
+    }
+    catalogo
 }
 
 /// Despacha una herramienta. Las de dispositivo se resuelven en
@@ -328,7 +352,10 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
             let model = args["model"].as_str().unwrap_or("local-seere");
             let sys = args["system"].as_str();
             let att = args["attachment_path"].as_str();
-            let max_tok = args["max_tokens"].as_u64().unwrap_or(1024) as u32;
+            let max_tok = args["max_tokens"]
+                .as_u64()
+                .unwrap_or(crate::effective_config::u64_de("protocolos.mcp_max_tokens", 1024))
+                as u32;
             // v16 (DEFECTO-10): el razonamiento interno (CoT) ya NO se
             // inyecta en el contexto del agente por defecto: antes
             // `minimax_chat` devolvía el CoT crudo en <reasoning>…</reasoning>
@@ -367,7 +394,13 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
             let prompt = args["prompt"].as_str().unwrap_or("");
             let pid = args["provider_id"].as_str().unwrap_or("local-seere");
             let att = args["attachment_path"].as_str();
-            let res = providers::execute_chat(prompt, Some(pid), att, None, 1024);
+            let res = providers::execute_chat(
+                prompt,
+                Some(pid),
+                att,
+                None,
+                crate::effective_config::u64_de("protocolos.mcp_max_tokens", 1024) as u32,
+            );
             let txt = format!(
                 "[{} | {} ms]\n{}",
                 res.model_name, res.latency_ms, res.reply
@@ -463,7 +496,7 @@ pub fn handle_rpc(req: &Value) -> Option<Value> {
 
     let result = match method {
         "initialize" => Some(json!({
-            "protocolVersion": "2024-11-05",
+            "protocolVersion": crate::effective_config::string_de("protocolos.mcp_version", "2024-11-05"),
             "capabilities": { "tools": { "listChanged": false } },
             "serverInfo": { "name": "megadaemon-zenith", "version": env!("CARGO_PKG_VERSION") },
             "instructions": "MegaDaemon v13.3 — servidor MCP nativo: análisis RE (DiE/Binwalk/Rizin/CIRX/NPU) + control tipado del dispositivo Android (root_exec, apps, pantalla, Magisk, SELinux, props, duplicados SHA-256)."
@@ -492,7 +525,10 @@ pub fn handle_rpc(req: &Value) -> Option<Value> {
             None => Some(json!({
                 "jsonrpc": "2.0",
                 "id": id_val,
-                "error": { "code": -32601, "message": format!("Method not found: {}", method) }
+                "error": {
+                    "code": crate::effective_config::f64_de("protocolos.mcp_err_desconocido", -32601.0) as i64,
+                    "message": format!("Method not found: {}", method)
+                }
             })),
         },
     }

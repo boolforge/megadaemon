@@ -108,6 +108,34 @@ pub fn iso8601(secs: u64) -> String {
     format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, m, d, h, mi, s)
 }
 
+/// The port a peer URL without an explicit port means.
+///
+/// MEASURED (2026-12-04): the port was the constant 9090; now the
+/// configuration decides which port a bare URL means.
+pub fn puerto_defecto() -> u16 {
+    crate::effective_config::u64_de("red.peers_puerto_defecto", 9090).min(65535) as u16
+}
+
+/// The timeout of the probe of a peer (milliseconds).
+pub fn timeout_probe_ms() -> u64 {
+    crate::effective_config::u64_de("red.peers_probe_timeout_ms", 1500)
+}
+
+/// The floor of the timeout of the HTTP probe of a peer.
+pub fn timeout_min_http_ms() -> u64 {
+    crate::effective_config::u64_de("red.peers_timeout_min_http_ms", 800)
+}
+
+/// The floor of the timeout of the TCP connect of a peer.
+pub fn timeout_min_connect_ms() -> u64 {
+    crate::effective_config::u64_de("red.peers_timeout_min_connect_ms", 500)
+}
+
+/// The buffer of the raw HTTP probe of a peer.
+pub fn buffer_probe() -> usize {
+    crate::effective_config::u64_de("red.peers_buffer", 4096).max(64) as usize
+}
+
 /// Extrae `host:puerto` de una URL; si no hay puerto, 9090.
 pub fn host_port(url: &str) -> Option<(String, u16)> {
     let rest = url
@@ -126,16 +154,16 @@ pub fn host_port(url: &str) -> Option<(String, u16)> {
             let port = stripped[end + 1..]
                 .trim_start_matches(':')
                 .parse::<u16>()
-                .unwrap_or(9090);
+                .unwrap_or_else(|_| puerto_defecto());
             return Some((host, port));
         }
         return None;
     }
     match rest.rsplit_once(':') {
         Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty() => {
-            Some((h.to_string(), p.parse::<u16>().unwrap_or(9090)))
+            Some((h.to_string(), p.parse::<u16>().unwrap_or_else(|_| puerto_defecto())))
         }
-        _ => Some((rest.to_string(), 9090)),
+        _ => Some((rest.to_string(), puerto_defecto())),
     }
 }
 
@@ -169,7 +197,9 @@ pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Opt
     let health = format!("{}/health", base);
 
     let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_millis(timeout_ms.max(800))))
+        .timeout_global(Some(Duration::from_millis(
+            timeout_ms.max(timeout_min_http_ms()),
+        )))
         .build();
     let agent = ureq::Agent::new_with_config(config);
 
@@ -191,9 +221,11 @@ pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Opt
             // HTTP a pelo: basta con una peticion minima, sin depender de
             // ureq, para no gastar un TLS handshake en cada par.
             let addr = (host.as_str(), port).to_socket_addrs().ok()?.next()?;
-            let mut s =
-                TcpStream::connect_timeout(&addr, Duration::from_millis(timeout_ms.max(500)))
-                    .ok()?;
+            let mut s = TcpStream::connect_timeout(
+                &addr,
+                Duration::from_millis(timeout_ms.max(timeout_min_connect_ms())),
+            )
+            .ok()?;
             let mut req = format!(
                 "GET /health HTTP/1.1\r\nHost: {}\r\nUser-Agent: megadaemon-peers\r\nConnection: close\r\n",
                 host
@@ -204,15 +236,18 @@ pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Opt
             req.push_str("\r\n");
             use std::io::Write;
             s.write_all(req.as_bytes()).ok()?;
-            s.set_read_timeout(Some(Duration::from_millis(timeout_ms.max(800))))
-                .ok()?;
-            let mut buf = [0u8; 4096];
+            s.set_read_timeout(Some(Duration::from_millis(
+                timeout_ms.max(timeout_min_http_ms()),
+            )))
+            .ok()?;
+            let mut buf = vec![0u8; buffer_probe()];
             let mut head = String::new();
             // La respuesta puede llegar en varios paquetes: se lee hasta
             // agotar el tiempo o llenarse el buffer. El criterio de
             // exito es una linea de estado HTTP 200 de verdad, no un
             // accept() del proxy de salida.
-            let deadline = std::time::Instant::now() + Duration::from_millis(timeout_ms.max(800));
+            let deadline = std::time::Instant::now()
+                + Duration::from_millis(timeout_ms.max(timeout_min_http_ms()));
             while head.len() < buf.len() && std::time::Instant::now() < deadline {
                 match s.read(&mut buf[head.len()..]) {
                     Ok(0) => break,
@@ -348,7 +383,7 @@ pub fn peers_snapshot() -> Value {
         } else {
             Some(p.api_key.as_str())
         };
-        let ok = probe_peer_with_key(&p.url, 1500, key).is_some();
+        let ok = probe_peer_with_key(&p.url, timeout_probe_ms(), key).is_some();
         if ok {
             p.last_seen = iso8601(epoch_secs());
         }

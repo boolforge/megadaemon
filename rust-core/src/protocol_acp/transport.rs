@@ -19,6 +19,14 @@ use serde_json::{json, Value};
 /// Etiqueta de versión de JSON-RPC.  ACP v1 la exige siempre.
 pub const VERSION_JSONRPC: &str = "2.0";
 
+/// The label of the JSON-RPC version that this transport speaks.
+///
+/// MEASURED (2026-12-04): the label was a constant; now the configuration
+/// decides which version the transport announces and accepts.
+pub fn version_jsonrpc() -> String {
+    crate::effective_config::string_de("protocolos.jsonrpc_version", VERSION_JSONRPC)
+}
+
 /// Códigos de error JSON-RPC que ACP usa.
 pub mod codigo {
     /// JSON inválido.
@@ -33,6 +41,17 @@ pub mod codigo {
     pub const INTERNAL_ERROR: i64 = -32603;
     /// El servidor va mal (p. ej. no se puede aplicar una política).
     pub const SERVER_ERROR: i64 = -32000;
+
+    /// The code of the parse error (the configuration decides).
+    pub fn parse_error() -> i64 {
+        crate::effective_config::f64_de("protocolos.acp_err_parse", PARSE_ERROR as f64) as i64
+    }
+
+    /// The code of the invalid request error (the configuration decides).
+    pub fn invalid_request() -> i64 {
+        crate::effective_config::f64_de("protocolos.acp_err_invalid_request", INVALID_REQUEST as f64)
+            as i64
+    }
 }
 
 /// Un mensaje JSON-RPC 2.0, sea solicitud, respuesta o notificación.
@@ -141,41 +160,42 @@ impl Entrada {
 pub fn parsear(linea: &str) -> Result<Entrada, ErrorRpc> {
     let t = linea.trim();
     if t.is_empty() {
-        return Err(ErrorRpc::nuevo(codigo::PARSE_ERROR, "línea vacía"));
+        return Err(ErrorRpc::nuevo(codigo::parse_error(), "línea vacía"));
     }
     // Tolerancia con el framing LSP (`Content-Length: N`).
     if t.starts_with("Content-Length:") {
         return Err(ErrorRpc::nuevo(
-            codigo::INVALID_REQUEST,
+            codigo::invalid_request(),
             "framing LSP no soportado: ACP usa una línea por mensaje",
         ));
     }
     let v: Value = serde_json::from_str(t)
-        .map_err(|e| ErrorRpc::nuevo(codigo::PARSE_ERROR, format!("JSON inválido: {}", e)))?;
+        .map_err(|e| ErrorRpc::nuevo(codigo::parse_error(), format!("JSON inválido: {}", e)))?;
     parsear_valor(&v)
 }
 
 /// Parsea un `Value` ya deserializado.
 pub fn parsear_valor(v: &Value) -> Result<Entrada, ErrorRpc> {
     let obj = v.as_object().ok_or_else(|| {
-        ErrorRpc::nuevo(codigo::INVALID_REQUEST, "el mensaje no es un objeto JSON")
+        ErrorRpc::nuevo(codigo::invalid_request(), "el mensaje no es un objeto JSON")
     })?;
     let jsonrpc = obj.get("jsonrpc").and_then(|x| x.as_str()).unwrap_or("");
-    if jsonrpc != VERSION_JSONRPC {
+    if jsonrpc != version_jsonrpc() {
         return Err(ErrorRpc::nuevo(
-            codigo::INVALID_REQUEST,
+            codigo::invalid_request(),
             format!(
                 "jsonrpc debe ser \"{}\" (venía \"{}\")",
-                VERSION_JSONRPC, jsonrpc
+                version_jsonrpc(),
+                jsonrpc
             ),
         ));
     }
     let m: Mensaje = serde_json::from_value(v.clone()).map_err(|e| {
-        ErrorRpc::nuevo(codigo::INVALID_REQUEST, format!("mensaje inválido: {}", e))
+        ErrorRpc::nuevo(codigo::invalid_request(), format!("mensaje inválido: {}", e))
     })?;
     if let Some(e) = &m.error {
         return Ok(Entrada::Respuesta(Mensaje {
-            jsonrpc: VERSION_JSONRPC.to_string(),
+            jsonrpc: version_jsonrpc(),
             id: m.id.clone(),
             method: None,
             params: None,
@@ -188,7 +208,7 @@ pub fn parsear_valor(v: &Value) -> Result<Entrada, ErrorRpc> {
         (None, Some(_)) => Ok(Entrada::Notificacion(m)),
         (Some(_), None) => Ok(Entrada::Respuesta(m)),
         (None, None) => Err(ErrorRpc::nuevo(
-            codigo::INVALID_REQUEST,
+            codigo::invalid_request(),
             "el mensaje no es ni solicitud ni respuesta",
         )),
     }
@@ -197,7 +217,7 @@ pub fn parsear_valor(v: &Value) -> Result<Entrada, ErrorRpc> {
 /// Construye una solicitud.
 pub fn solicitud(id: Value, metodo: &str, params: Option<Value>) -> Mensaje {
     Mensaje {
-        jsonrpc: VERSION_JSONRPC.to_string(),
+        jsonrpc: version_jsonrpc(),
         id: Some(id),
         method: Some(metodo.to_string()),
         params,
@@ -209,7 +229,7 @@ pub fn solicitud(id: Value, metodo: &str, params: Option<Value>) -> Mensaje {
 /// Construye una notificación (sin id).
 pub fn notificacion(metodo: &str, params: Option<Value>) -> Mensaje {
     Mensaje {
-        jsonrpc: VERSION_JSONRPC.to_string(),
+        jsonrpc: version_jsonrpc(),
         id: None,
         method: Some(metodo.to_string()),
         params,
@@ -221,7 +241,7 @@ pub fn notificacion(metodo: &str, params: Option<Value>) -> Mensaje {
 /// Construye una respuesta correcta.
 pub fn respuesta_ok(id: Value, result: Value) -> Mensaje {
     Mensaje {
-        jsonrpc: VERSION_JSONRPC.to_string(),
+        jsonrpc: version_jsonrpc(),
         id: Some(id),
         method: None,
         params: None,
@@ -233,7 +253,7 @@ pub fn respuesta_ok(id: Value, result: Value) -> Mensaje {
 /// Construye una respuesta con error.
 pub fn respuesta_error(id: Option<Value>, e: ErrorRpc) -> Mensaje {
     Mensaje {
-        jsonrpc: VERSION_JSONRPC.to_string(),
+        jsonrpc: version_jsonrpc(),
         id,
         method: None,
         params: None,
@@ -378,13 +398,13 @@ mod tests {
     #[test]
     fn el_json_roto_es_un_parse_error() {
         let e = parsear("{no es json").unwrap_err();
-        assert_eq!(e.code, codigo::PARSE_ERROR);
+        assert_eq!(e.code, codigo::parse_error());
     }
 
     #[test]
     fn la_version_jsonrpc_debe_ser_2_0() {
         let e = parsear(r#"{"jsonrpc":"1.0","id":1,"method":"initialize"}"#).unwrap_err();
-        assert_eq!(e.code, codigo::INVALID_REQUEST);
+        assert_eq!(e.code, codigo::invalid_request());
     }
 
     #[test]
@@ -401,7 +421,7 @@ mod tests {
     #[test]
     fn el_mensaje_que_no_es_solicitud_ni_respuesta_se_rechaza() {
         let e = parsear(r#"{"jsonrpc":"2.0"}"#).unwrap_err();
-        assert_eq!(e.code, codigo::INVALID_REQUEST);
+        assert_eq!(e.code, codigo::invalid_request());
     }
 
     #[test]

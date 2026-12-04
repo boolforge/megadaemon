@@ -72,10 +72,18 @@ pub const PASTE_URL_ALT: &str = "https://paste.c-net.org/";
 pub const CANONICAL_URL: &str = "https://mdtmfnc.duckdns.org/channel.json";
 
 /// URL canónica efectiva: la del entorno si la hay, si no la de por defecto.
+///
+/// MEASURED (2026-12-04): the canonical URL was a constant plus the
+/// environment variable.  Now the configuration decides (the environment
+/// still wins: the engine applies it on top of the knob when it reads the
+/// configuration).
 pub fn canonical_efectiva() -> String {
-    match std::env::var("MEGADAEMON_CANONICAL_URL") {
-        Ok(v) if !v.trim().is_empty() => v.trim().to_string(),
-        _ => CANONICAL_URL.to_string(),
+    let v = crate::effective_config::string_de("tunel.url_canonica", CANONICAL_URL);
+    let t = v.trim();
+    if t.is_empty() {
+        CANONICAL_URL.to_string()
+    } else {
+        t.to_string()
     }
 }
 
@@ -106,8 +114,12 @@ pub fn publish_to_repo(
     let url = format!("https://api.github.com/repos/{owner}/{repo}/contents/{path}");
 
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
-        .timeout_connect(Some(Duration::from_secs(6)))
+        .timeout_global(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.repo_timeout_s", 20),
+        )))
+        .timeout_connect(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.repo_connect_s", 6),
+        )))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(cfg);
@@ -281,7 +293,12 @@ pub fn merge_channel_field(state_dir: Option<&str>, key: &str, value: Value) -> 
 /// Publica un texto en un paste público y devuelve **la URL del paste**.
 /// `None` si ningún servicio responde (se avisa, no se cae nada).
 pub fn publish_paste(text: &str) -> Option<String> {
-    paste_en(PASTE_URL, text).or_else(|| paste_en(PASTE_URL_ALT, text))
+    // MEASURED (2026-12-04): the paste service and its fallback were
+    // constants; now the configuration decides where the URL of the channel
+    // leaves the device.
+    let principal = crate::effective_config::string_de("tunel.paste_url", PASTE_URL);
+    let alterno = crate::effective_config::string_de("tunel.paste_url_alt", PASTE_URL_ALT);
+    paste_en(&principal, text).or_else(|| paste_en(&alterno, text))
 }
 
 /// Publica en un servicio concreto. ⚠️ `paste.rs` responde **201** (no 200)
@@ -289,8 +306,12 @@ pub fn publish_paste(text: &str) -> Option<String> {
 /// publicación y hacía creer que el paste estaba caído.
 fn paste_en(url: &str, text: &str) -> Option<String> {
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(PASTE_TIMEOUT)))
-        .timeout_connect(Some(Duration::from_secs(5)))
+        .timeout_global(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.paste_timeout_s", PASTE_TIMEOUT),
+        )))
+        .timeout_connect(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.paste_connect_s", 5),
+        )))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(cfg);
@@ -333,8 +354,12 @@ pub fn probe_url(url: &str) -> (u16, bool) {
 /// credencial no coincide" **sin abrir el móvil** y **sin parsear el hint**.
 pub fn probe_url_detalle(url: &str) -> (u16, bool, Value) {
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(12)))
-        .timeout_connect(Some(Duration::from_secs(5)))
+        .timeout_global(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.sonda_timeout_s", 12),
+        )))
+        .timeout_connect(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.sonda_connect_s", 5),
+        )))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(cfg);

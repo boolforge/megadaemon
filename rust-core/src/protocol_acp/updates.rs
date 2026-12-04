@@ -34,6 +34,14 @@ use super::transport;
 /// El método canónico de la notificación.
 pub const METODO: &str = "session/update";
 
+/// The method of the notification.
+///
+/// MEASURED (2026-12-04): the method was a constant; now the configuration
+/// decides which method the session update announces.
+pub fn metodo() -> String {
+    crate::effective_config::string_de("protocolos.acp_metodo_update", METODO)
+}
+
 /// Los `params` de la notificación: `{sessionId, update}`.
 ///
 /// MEASURED (esquema canónico ACP v1): la notificación lleva el id de la
@@ -45,13 +53,13 @@ pub fn params(session_id: &str, update: &SessionUpdate) -> Value {
 
 /// La notificación JSON-RPC (sin `id`: es una notificación).
 pub fn notificacion(session_id: &str, update: &SessionUpdate) -> Value {
-    let m = transport::notificacion(METODO, Some(params(session_id, update)));
+    let m = transport::notificacion(&metodo(), Some(params(session_id, update)));
     serde_json::to_value(&m).unwrap_or(Value::Null)
 }
 
 /// La LÍNEA NDJSON lista para el cable (una línea por mensaje).
 pub fn enmarcar(session_id: &str, update: &SessionUpdate) -> String {
-    let m = transport::notificacion(METODO, Some(params(session_id, update)));
+    let m = transport::notificacion(&metodo(), Some(params(session_id, update)));
     transport::enmarcar(&m)
 }
 

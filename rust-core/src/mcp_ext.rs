@@ -1340,7 +1340,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let args = json!({
                 "accion": s("accion"),
                 "confirmar": b("confirmar"),
-                "puerto": args.get("puerto").and_then(|v| v.as_u64()).unwrap_or(9090),
+                "puerto": args.get("puerto").and_then(|v| v.as_u64()).unwrap_or(
+                    crate::effective_config::u64_de("protocolos.mcp_puerto_gateway", 9090),
+                ),
             });
             let r = crate::agy_instrumentation::dispatch(&args);
             return Some(
@@ -1421,7 +1423,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     if q.trim().is_empty() {
                         return Ok(json!({ "ok": false, "error": "missing query" }));
                     }
-                    let limit = if n("limit") > 0 { n("limit") } else { 20 };
+                    let limite_knob = crate::effective_config::u64_de("protocolos.mcp_busqueda_limite", 20);
+                    let limit = if n("limit") > 0 { n("limit") } else { limite_knob };
                     br.search(&q, limit as u32).map_err(|e| e.to_string())
                 }
                 "conversation" => {
@@ -1659,7 +1662,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         .and_then(|v| v.as_str())
                         .and_then(|s| serde_json::from_str(s).ok())
                         .unwrap_or(Value::Null);
-                    let prio = args.get("prioridad").and_then(|v| v.as_u64()).unwrap_or(5) as u8;
+                    let prio = args.get("prioridad").and_then(|v| v.as_u64()).unwrap_or(
+                        crate::effective_config::u64_de("protocolos.mcp_prioridad_claim", 5),
+                    ) as u8;
                     let id = crate::task_scheduler::submit(
                         &kind,
                         payload,
@@ -1680,14 +1685,20 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             "aviso": crate::quota_guard::aviso_para_agente(),
                         })
                     } else {
-                        let max = args.get("max").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
-                        let lease = args.get("lease_s").and_then(|v| v.as_u64()).unwrap_or(900);
+                        let max = args.get("max").and_then(|v| v.as_u64()).unwrap_or(
+                            crate::effective_config::u64_de("protocolos.mcp_claim_max", 1),
+                        ) as usize;
+                        let lease = args.get("lease_s").and_then(|v| v.as_u64()).unwrap_or(
+                            crate::effective_config::u64_de("protocolos.mcp_lease_s", 900),
+                        );
                         let ids = crate::task_scheduler::repartir_por_nodo(nodo, max, lease);
                         json!({ "ok": true, "nodo": nodo, "tomadas": ids })
                     }
                 }
                 "lease" => {
-                    let s = args.get("lease_s").and_then(|v| v.as_u64()).unwrap_or(900);
+                    let s = args.get("lease_s").and_then(|v| v.as_u64()).unwrap_or(
+                        crate::effective_config::u64_de("protocolos.mcp_lease_s", 900),
+                    );
                     json!({ "ok": true, "renovadas": crate::task_scheduler::renovar_lease(nodo, s) })
                 }
                 "migrate" => {
@@ -1934,7 +1945,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .unwrap_or_default();
             let v = if !urls.is_empty() {
                 // Paralelo.
-                let workers = args.get("workers").and_then(|x| x.as_u64()).unwrap_or(4) as usize;
+                let workers = args.get("workers").and_then(|x| x.as_u64()).unwrap_or(
+                    crate::effective_config::u64_de("protocolos.mcp_workers", 4),
+                ) as usize;
                 let dir = o.destino.clone().unwrap_or_else(|| {
                     std::path::PathBuf::from("/data/local/tmp/megadaemon/downloads")
                 });
@@ -1952,7 +1965,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 } else if method.eq_ignore_ascii_case("GET") && o.destino.is_none() {
                     match crate::http_transfer::get_texto(url, &o) {
                         Ok((st, t)) => {
-                            json!({ "status": st, "body": t.chars().take(4000).collect::<String>() })
+                            json!({
+                                "status": st,
+                                "body": t.chars()
+                                    .take(crate::effective_config::u64_de("protocolos.mcp_cuerpo_chars", 4000) as usize)
+                                    .collect::<String>()
+                            })
                         }
                         Err(e) => json!({ "error": e }),
                     }
@@ -2229,7 +2247,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .get("conversation_id")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            let tail = args.get("tail").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
+            let tail = args.get("tail").and_then(|v| v.as_u64()).unwrap_or(
+                crate::effective_config::u64_de("protocolos.mcp_log_tail", 20),
+            ) as usize;
             let dir_buf = match args.get("app_dir").and_then(|v| v.as_str()) {
                 Some(d) if !d.trim().is_empty() => std::path::PathBuf::from(d.trim()),
                 _ => crate::antigravity_sessions::default_app_dir(),
@@ -2274,7 +2294,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .get("accion")
                 .and_then(|v| v.as_str())
                 .unwrap_or("estado");
-            let tail = args.get("tail").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
+            let tail = args.get("tail").and_then(|v| v.as_u64()).unwrap_or(
+                crate::effective_config::u64_de("protocolos.mcp_log_tail", 20),
+            ) as usize;
             match accion {
                 "reglas" => {
                     let sub = args
@@ -3760,11 +3782,6 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 );
                 json!({
                     "ok": true, "source": p.source, "notes": p.notes,
-                    "summary": p.summary,
-                    "steps": p.steps.iter().map(|s| json!({
-                        "title": s.title, "why": s.why, "acceptance": s.acceptance,
-                        "risk": s.risk, "kind": s.kind
-                    })).collect::<Vec<Value>>(),
                     "model": crate::agent_core::modelo_elegido(Some(modelo.as_str())),
                     "tasks": p.tasks.iter().map(|t| json!({
                         "kind": t.kind, "payload": t.payload, "priority": t.priority

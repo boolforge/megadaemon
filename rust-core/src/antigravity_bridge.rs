@@ -106,6 +106,74 @@ pub const AGY_TASKS: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/
 /// Timeout por defecto de una llamada RPC (segundos).
 pub const DEFAULT_TIMEOUT_SECS: u64 = 25;
 
+/// The port of the language server of Antigravity.
+///
+/// MEASURED (2026-12-04): the port, the host and the timeout of the
+/// bridge were constants; now the configuration decides them.
+pub fn puerto() -> u16 {
+    crate::effective_config::u64_de("protocolos.agy_puerto", DEFAULT_PORT as u64).min(65535) as u16
+}
+
+/// The host of the language server (it only listens on loopback).
+pub fn host() -> String {
+    crate::effective_config::string_de("protocolos.agy_host", DEFAULT_HOST)
+}
+
+/// The timeout of one RPC call (seconds).
+pub fn timeout_s() -> u64 {
+    crate::effective_config::u64_de("protocolos.agy_timeout_s", DEFAULT_TIMEOUT_SECS)
+}
+
+/// The timeout of the connect of the agent (seconds).
+pub fn connect_s() -> u64 {
+    crate::effective_config::u64_de("protocolos.agy_connect_s", 5)
+}
+
+/// The Connect RPC service of the language server.
+pub fn servicio() -> String {
+    crate::effective_config::string_de("protocolos.agy_servicio", SERVICE)
+}
+
+/// The header that carries the CSRF token.
+pub fn csrf_header() -> String {
+    crate::effective_config::string_de("protocolos.agy_csrf_header", CSRF_HEADER)
+}
+
+/// The version of the Connect protocol.
+pub fn connect_version() -> String {
+    crate::effective_config::string_de("protocolos.agy_connect_version", CONNECT_VERSION)
+}
+
+/// The route of the SPA that carries the CSRF.
+pub fn spa_path() -> String {
+    crate::effective_config::string_de("protocolos.agy_spa_path", SPA_PATH)
+}
+
+/// The model used when the device does not say which one it wants.
+pub fn modelo() -> String {
+    crate::effective_config::string_de("protocolos.agy_modelo", DEFAULT_MODEL)
+}
+
+/// The characters of the message kept when a call fails.
+pub fn error_chars() -> usize {
+    crate::effective_config::u64_de("protocolos.agy_error_chars", 200) as usize
+}
+
+/// The characters of the body kept when the answer is not a JSON.
+pub fn cuerpo_chars() -> usize {
+    crate::effective_config::u64_de("protocolos.agy_cuerpo_chars", 400) as usize
+}
+
+/// The source of a cascade launched by the client.
+pub fn source_cascade() -> String {
+    crate::effective_config::string_de("protocolos.agy_source_cascade", SOURCE_CASCADE_CLIENT)
+}
+
+/// The trajectory type of a conversation of the user.
+pub fn trajectory_mainline() -> String {
+    crate::effective_config::string_de("protocolos.agy_trajectory_mainline", TRAJECTORY_USER_MAINLINE)
+}
+
 // ---------------------------------------------------------------------------
 // Errores
 // ---------------------------------------------------------------------------
@@ -173,9 +241,9 @@ pub struct BridgeConfig {
 impl Default for BridgeConfig {
     fn default() -> Self {
         Self {
-            host: DEFAULT_HOST.to_string(),
-            port: DEFAULT_PORT,
-            timeout_secs: DEFAULT_TIMEOUT_SECS,
+            host: host(),
+            port: puerto(),
+            timeout_secs: timeout_s(),
             model: None,
             workspace_uris: Vec::new(),
         }
@@ -703,13 +771,13 @@ impl AntigravityBridge {
     /// Crea el cliente **descubriendo** el token CSRF en el SPA.
     pub fn new(cfg: &BridgeConfig) -> BridgeResult<Self> {
         let agent = build_agent(cfg.timeout_secs);
-        let html = fetch_text(&agent, &format!("{}{}", cfg.base(), SPA_PATH))?;
+        let html = fetch_text(&agent, &format!("{}{}", cfg.base(), spa_path()))?;
         let csrf = csrf_from_html(&html).ok_or(BridgeError::NoCsrfToken)?;
         let model = cfg
             .model
             .clone()
             .or_else(|| model_from_state(&std::fs::read_to_string(AGY_STATE).unwrap_or_default()))
-            .unwrap_or_else(|| DEFAULT_MODEL.to_string());
+            .unwrap_or_else(modelo);
         Ok(Self {
             base: cfg.base(),
             csrf,
@@ -723,10 +791,7 @@ impl AntigravityBridge {
         Ok(Self {
             base: cfg.base(),
             csrf: csrf.to_string(),
-            model: cfg
-                .model
-                .clone()
-                .unwrap_or_else(|| DEFAULT_MODEL.to_string()),
+            model: cfg.model.clone().unwrap_or_else(modelo),
             agent: build_agent(cfg.timeout_secs),
         })
     }
@@ -743,7 +808,7 @@ impl AntigravityBridge {
 
     /// URL completa de un método Connect.
     pub fn method_url(&self, method: &str) -> String {
-        format!("{}/{}/{}", self.base, SERVICE, method)
+        format!("{}/{}/{}", self.base, servicio(), method)
     }
 
     /// Llama a un método Connect RPC y devuelve el JSON de la respuesta.
@@ -759,8 +824,8 @@ impl AntigravityBridge {
             .agent
             .post(&url)
             .header("Content-Type", "application/json")
-            .header("Connect-Protocol-Version", CONNECT_VERSION)
-            .header(CSRF_HEADER, &self.csrf)
+            .header("Connect-Protocol-Version", connect_version())
+            .header(csrf_header(), &self.csrf)
             .header("User-Agent", "MegaDaemon-antigravity-bridge")
             .send(payload.as_str())
             .map_err(|e| BridgeError::Transport(describe_ureq(&e)))?;
@@ -771,7 +836,7 @@ impl AntigravityBridge {
             .map_err(|e| BridgeError::Transport(format!("lectura del cuerpo: {e}")))?;
         if status != 200 {
             let (code, message) = parse_connect_error(&text)
-                .unwrap_or_else(|| ("http_error".to_string(), text.chars().take(400).collect()));
+                .unwrap_or_else(|| ("http_error".to_string(), text.chars().take(cuerpo_chars()).collect()));
             return Err(BridgeError::Http {
                 status,
                 code,
@@ -784,7 +849,7 @@ impl AntigravityBridge {
         serde_json::from_str(&text).map_err(|e| {
             BridgeError::BadJson(format!(
                 "{e}: {}",
-                text.chars().take(200).collect::<String>()
+                text.chars().take(error_chars()).collect::<String>()
             ))
         })
     }
@@ -874,8 +939,8 @@ impl AntigravityBridge {
     /// `failed to construct executor: plan model not specified`.
     pub fn enqueue(&self, prompt: &str, workspace_uris: &[String]) -> BridgeResult<String> {
         let mut start = json!({
-            "source": SOURCE_CASCADE_CLIENT,
-            "trajectoryType": TRAJECTORY_USER_MAINLINE,
+            "source": source_cascade(),
+            "trajectoryType": trajectory_mainline(),
         });
         if !workspace_uris.is_empty() {
             start
@@ -898,7 +963,7 @@ impl AntigravityBridge {
             .ok_or_else(|| {
                 BridgeError::Unexpected(format!(
                     "StartCascade sin cascadeId: {}",
-                    started.to_string().chars().take(200).collect::<String>()
+                    started.to_string().chars().take(error_chars()).collect::<String>()
                 ))
             })?
             .to_string();
@@ -1010,7 +1075,7 @@ fn build_agent(timeout_secs: u64) -> ureq::Agent {
     let cfg = ureq::Agent::config_builder()
         .tls_config(tls)
         .timeout_global(Some(Duration::from_secs(timeout_secs)))
-        .timeout_connect(Some(Duration::from_secs(5)))
+        .timeout_connect(Some(Duration::from_secs(connect_s())))
         .http_status_as_error(false)
         .build();
     ureq::Agent::new_with_config(cfg)
@@ -1032,7 +1097,7 @@ fn fetch_text(agent: &ureq::Agent, url: &str) -> BridgeResult<String> {
         return Err(BridgeError::Http {
             status,
             code: "http_error".to_string(),
-            message: text.chars().take(200).collect(),
+            message: text.chars().take(error_chars()).collect(),
         });
     }
     Ok(text)

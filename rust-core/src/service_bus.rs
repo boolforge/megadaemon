@@ -49,6 +49,26 @@ use std::sync::{Mutex, OnceLock};
 /// Versión del esquema del catálogo (la UI la usa para detectar deriva).
 pub const SERVICE_BUS_SCHEMA: &str = "service-bus/v1";
 
+/// The schema of the catalog of the bus.
+pub fn esquema() -> String {
+    crate::effective_config::string_de("red.service_bus_schema", SERVICE_BUS_SCHEMA)
+}
+
+/// The timeout of the TCP probe of a service of the bus (milliseconds).
+pub fn timeout_probe_ms() -> u64 {
+    crate::effective_config::u64_de("red.service_bus_timeout_probe_ms", 1500)
+}
+
+/// The output tokens assumed when the cost of a decision call is estimated.
+pub fn tokens_estimados() -> u32 {
+    crate::effective_config::u64_de("red.service_bus_output_tokens", 256).min(u32::MAX as u64) as u32
+}
+
+/// The name of the Antigravity server inside the MCP config.
+pub fn nombre_servidor() -> String {
+    crate::effective_config::string_de("red.service_bus_server_name", ANTIGRAVITY_SERVER_NAME)
+}
+
 /// Tipos de tarea que el bus sabe enrutar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -395,7 +415,14 @@ pub struct Budget {
 
 impl Default for Budget {
     fn default() -> Self {
-        Budget::new(0.05, 1.0)
+        // MEASURED (2026-12-04): the budget of the bus was hardcoded (0.05
+        // USD per tick and 1 USD per day).  Now the knobs
+        // `cuota.bus_tick_usd` and `cuota.bus_dia_usd` decide it and the
+        // factory default is the value the code REALLY used.
+        Budget::new(
+            crate::effective_config::f64_de("cuota.bus_tick_usd", 0.05),
+            crate::effective_config::f64_de("cuota.bus_dia_usd", 1.0),
+        )
     }
 }
 
@@ -591,7 +618,9 @@ pub struct TcpProber {
 
 impl Default for TcpProber {
     fn default() -> Self {
-        TcpProber { timeout_ms: 1500 }
+        TcpProber {
+            timeout_ms: timeout_probe_ms(),
+        }
     }
 }
 
@@ -925,7 +954,7 @@ impl ServiceBus {
                 rejected.push((e.id.clone(), format!("caído: {}", e.health.reason)));
                 continue;
             }
-            let cost = e.cost_estimate.estimate_call(DEFAULT_OUTPUT_TOKENS);
+            let cost = e.cost_estimate.estimate_call(tokens_estimados());
             if !self.budget_allows(cost) {
                 rejected.push((
                     e.id.clone(),
@@ -952,8 +981,8 @@ impl ServiceBus {
         let (mut cands, rejected) = self.candidates(task);
         match policy {
             SelectionPolicy::Cheapest => cands.sort_by(|a, b| {
-                let ca = a.cost_estimate.estimate_call(DEFAULT_OUTPUT_TOKENS);
-                let cb = b.cost_estimate.estimate_call(DEFAULT_OUTPUT_TOKENS);
+                let ca = a.cost_estimate.estimate_call(tokens_estimados());
+                let cb = b.cost_estimate.estimate_call(tokens_estimados());
                 ca.partial_cmp(&cb)
                     .unwrap_or(std::cmp::Ordering::Equal)
                     .then(a.latency_ms.cmp(&b.latency_ms))
@@ -974,7 +1003,7 @@ impl ServiceBus {
         let cost = chosen
             .as_ref()
             .and_then(|id| self.entry(id))
-            .map(|e| e.cost_estimate.estimate_call(DEFAULT_OUTPUT_TOKENS))
+            .map(|e| e.cost_estimate.estimate_call(tokens_estimados()))
             .unwrap_or(0.0);
         let reason = match &chosen {
             Some(id) => {
@@ -1047,7 +1076,7 @@ impl ServiceBus {
                     Some(e) => e,
                     None => continue,
                 };
-                let c = e.cost_estimate.estimate_call(DEFAULT_OUTPUT_TOKENS);
+                let c = e.cost_estimate.estimate_call(tokens_estimados());
                 (e.clone(), c)
             };
             // Reserva ATÓMICA del presupuesto.
@@ -1190,7 +1219,7 @@ impl ServiceBus {
         }
 
         json!({
-            "schema": SERVICE_BUS_SCHEMA,
+            "schema": esquema(),
             "generated_at": now_iso(),
             "counts": {
                 "total": self.entries.len(),
@@ -1345,7 +1374,10 @@ pub fn cost_for_model(model: &str, tier: &str) -> CostEstimate {
             if tier_is_free(tier) {
                 CostEstimate::free()
             } else {
-                CostEstimate::per_token(0.00125, 0.01)
+                CostEstimate::per_token(
+                    crate::effective_config::f64_de("cuota.precio_defecto_entrada_usd", 0.00125),
+                    crate::effective_config::f64_de("cuota.precio_defecto_salida_usd", 0.01),
+                )
             }
         }
     }
@@ -1624,10 +1656,10 @@ pub fn antigravity_bridge_config(
     if !enabled_tools.is_empty() {
         server["enabled_tools"] = json!(enabled_tools);
     }
+    let mut servidores = serde_json::Map::new();
+    servidores.insert(nombre_servidor(), server);
     json!({
-        "mcpServers": {
-            ANTIGRAVITY_SERVER_NAME: server,
-        }
+        "mcpServers": servidores
     })
 }
 
@@ -1636,7 +1668,7 @@ pub fn antigravity_bridge_config(
 pub fn bridge_with_key(mut cfg: Value, api_key: &str) -> Value {
     if let Some(server) = cfg
         .get_mut("mcpServers")
-        .and_then(|m| m.get_mut(ANTIGRAVITY_SERVER_NAME))
+        .and_then(|m| m.get_mut(&nombre_servidor()))
     {
         if let Some(h) = server.get_mut("headers").and_then(|h| h.as_object_mut()) {
             h.insert("X-API-Key".to_string(), json!(api_key));
@@ -1649,7 +1681,7 @@ pub fn bridge_with_key(mut cfg: Value, api_key: &str) -> Value {
 pub fn bridge_with_token(mut cfg: Value, token: &str) -> Value {
     if let Some(server) = cfg
         .get_mut("mcpServers")
-        .and_then(|m| m.get_mut(ANTIGRAVITY_SERVER_NAME))
+        .and_then(|m| m.get_mut(&nombre_servidor()))
     {
         if let Some(h) = server.get_mut("headers").and_then(|h| h.as_object_mut()) {
             h.insert("X-Seere-Auth-Token".to_string(), json!(token));
@@ -1676,7 +1708,7 @@ pub fn merge_bridge_config(existing_raw: &str, bridge: &Value) -> Result<String,
     }
     let incoming = bridge
         .get("mcpServers")
-        .and_then(|m| m.get(ANTIGRAVITY_SERVER_NAME))
+        .and_then(|m| m.get(&nombre_servidor()))
         .cloned()
         .ok_or_else(|| "el puente no trae el servidor esperado".to_string())?;
 
@@ -1688,14 +1720,9 @@ pub fn merge_bridge_config(existing_raw: &str, bridge: &Value) -> Result<String,
         *servers = json!({});
     }
     let servers = servers.as_object_mut().expect("objeto");
-    let prev = servers
-        .get(ANTIGRAVITY_SERVER_NAME)
-        .cloned()
-        .unwrap_or(Value::Null);
-    servers.insert(
-        ANTIGRAVITY_SERVER_NAME.to_string(),
-        merge_server(prev, incoming),
-    );
+    let nombre = nombre_servidor();
+    let prev = servers.get(&nombre).cloned().unwrap_or(Value::Null);
+    servers.insert(nombre, merge_server(prev, incoming));
     serde_json::to_string_pretty(&root).map_err(|e| e.to_string())
 }
 
@@ -1756,7 +1783,7 @@ pub fn apply_bridge_file(path: &str, bridge: &Value) -> Result<Value, String> {
         "ok": true,
         "path": path,
         "backup": backup,
-        "server": ANTIGRAVITY_SERVER_NAME,
+        "server": nombre_servidor(),
         "bytes": merged.len(),
         "preserved_root_keys": serde_json::from_str::<Value>(&merged)
             .ok()
