@@ -707,7 +707,7 @@ Tarea: instalar el launcher"#;
     fn la_construccion_no_llama_al_modelo_ni_a_las_tools() {
         // Se mira el CÓDIGO del fichero (los comentarios se quitan antes:
         // si no, la propia documentación del módulo daría falsos positivos).
-        let codigo = sin_comentarios(include_str!("contexto.rs"));
+        let codigo = sin_comentarios(include_str!("context.rs"));
         // Las palabras prohibidas se construyen en runtime para que este test
         // no las lleve escritas en el fichero (si no, el grep se encontraría
         // a sí mismo).
@@ -728,7 +728,7 @@ Tarea: instalar el launcher"#;
 
     #[test]
     fn el_prompt_no_depende_del_reloj_ni_del_azar() {
-        let codigo = sin_comentarios(include_str!("contexto.rs"));
+        let codigo = sin_comentarios(include_str!("context.rs"));
         let prohibidas: Vec<String> = vec![
             ["Instant", "::now"].concat(),
             ["SystemTime", "::now"].concat(),
@@ -974,7 +974,7 @@ Tarea: instalar el launcher"#;
     /// lo que busca.
     #[test]
     fn el_modulo_no_tiene_unsafe() {
-        let codigo = sin_comentarios(include_str!("contexto.rs"));
+        let codigo = sin_comentarios(include_str!("context.rs"));
         let needles: Vec<String> = vec![
             ["unsafe", " {"].concat(),
             ["unsafe", " fn"].concat(),
@@ -1002,7 +1002,7 @@ Tarea: instalar el launcher"#;
     /// *describen* en `MetaContexto`, no se propagan como errores).
     #[test]
     fn la_produccion_no_tiene_unwrap_ni_panic() {
-        let fuente = include_str!("contexto.rs");
+        let fuente = include_str!("context.rs");
         // La parte de producción es todo lo anterior al módulo de tests.
         let produccion = match fuente.find("#[cfg(test)]") {
             Some(i) => &fuente[..i],
