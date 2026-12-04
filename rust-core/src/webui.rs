@@ -6995,6 +6995,135 @@ mod tests {
         }
     }
 
+    /// The literal calls of the UI with the METHOD of each one.
+    ///
+    /// MEASURED (2026-12-04): the guard only looked at the PATH, so a UI that
+    /// calls a GET route with POST (or the other way round) passed the test and
+    /// failed at runtime with a 404.  The method of every call is read now:
+    /// `fetch("...", { method: "POST", ... })` is a POST, anything else a GET.
+    fn ui_fetch_calls(html: &str) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
+        let bytes = html.as_bytes();
+        for needle in ["fetch(", "new EventSource("] {
+            let mut i = 0;
+            while let Some(pos) = html[i..].find(needle) {
+                let start = i + pos + needle.len();
+                let rest = html[start..].trim_start();
+                if let Some(stripped) = rest.strip_prefix('"') {
+                    if let Some(end) = stripped.find('"') {
+                        let raw = &stripped[..end];
+                        let path = raw.split('?').next().unwrap_or(raw).to_string();
+                        // The body of the call, up to the parenthesis that closes it.
+                        let mut depth = 1usize;
+                        let mut j = start;
+                        while j < bytes.len() && depth > 0 {
+                            match bytes[j] {
+                                b'(' => depth += 1,
+                                b')' => depth -= 1,
+                                _ => {}
+                            }
+                            j += 1;
+                        }
+                        let cuerpo = &html[start..j];
+                        let metodo = if cuerpo.contains("method: \"POST\"")
+                            || cuerpo.contains("method:\"POST\"")
+                        {
+                            "POST"
+                        } else {
+                            "GET"
+                        };
+                        out.push((path, metodo.to_string()));
+                    }
+                }
+                i = start;
+                if i >= html.len() {
+                    break;
+                }
+            }
+        }
+        out
+    }
+
+    /// Routes that the UI does not call with that method ON PURPOSE: they are
+    /// API-only (the UI reads the same state through another route).
+    const RUTAS_SOLO_API: &[(&str, &str)] = &[
+        ("GET", "/api/v2/antigravity/mitm"),
+        ("GET", "/api/v2/prompt_external"),
+    ];
+
+    #[test]
+    fn cada_ruta_de_la_api_v2_se_pide_desde_la_ui_con_su_metodo() {
+        let html = ui_source();
+        let calls = ui_fetch_calls(&html);
+        assert!(
+            !calls.is_empty(),
+            "the v2 UI has not a single literal fetch(\"...\") call"
+        );
+        for (m, p) in api_v2_routes() {
+            if RUTAS_SOLO_API.contains(&(m, p)) {
+                continue;
+            }
+            assert!(
+                calls.iter().any(|(path, metodo)| path == p && metodo == m),
+                "the v2 UI does not call {} {} with its method (it calls it with another one, or not at all): a call with the wrong method is a 404 at runtime",
+                m,
+                p
+            );
+        }
+    }
+
+    /// The table is the source of truth: a route that nobody serves is a 404
+    /// promised in the documentation, and an arm that is not in the table is a
+    /// route nobody can discover.
+    #[test]
+    fn cada_ruta_de_la_api_v2_tiene_quien_la_sirva() {
+        let webui = std::fs::read_to_string(format!("{}/src/webui.rs", env!("CARGO_MANIFEST_DIR")))
+            .expect("webui.rs has to be readable");
+        let servidor =
+            std::fs::read_to_string(format!("{}/src/cockpit_server.rs", env!("CARGO_MANIFEST_DIR")))
+                .expect("cockpit_server.rs has to be readable");
+        let d0 = webui
+            .find("pub fn dispatch(method: &str, path: &str, body: &Value)")
+            .expect("the dispatcher is in webui.rs");
+        let d1 = webui[d0..]
+            .find("\n}\n")
+            .map(|x| d0 + x)
+            .expect("the dispatcher has to end");
+        let despachador = &webui[d0..d1];
+        for (m, p) in api_v2_routes() {
+            let brazo = format!("(\"{}\", \"{}\")", m, p);
+            let servida = despachador.contains(&brazo)
+                || servidor.contains(&format!("path == \"{}\"", p))
+                || servidor.contains(&format!("path.starts_with(\"{}\")", p));
+            assert!(
+                servida,
+                "the route {} {} is in the table and nobody serves it (no arm in the dispatcher, no handler in the server)",
+                m,
+                p
+            );
+        }
+        let tabla: std::collections::BTreeSet<(&str, &str)> = api_v2_routes().into_iter().collect();
+        let mut resto = despachador;
+        while let Some(pos) = resto.find("(\"") {
+            let trozo = &resto[pos..];
+            let Some(fin) = trozo.find(')') else {
+                break;
+            };
+            let brazo = &trozo[..fin + 1];
+            if brazo.contains("\"/api/v2") {
+                let partes: Vec<&str> = brazo.split('"').collect();
+                if partes.len() >= 4 {
+                    assert!(
+                        tabla.contains(&(partes[1], partes[3])),
+                        "the dispatcher has an arm for {} {} and the route is not in the table",
+                        partes[1],
+                        partes[3]
+                    );
+                }
+            }
+            resto = &trozo[fin + 1..];
+        }
+    }
     #[test]
     fn el_inventario_marca_las_rutas_que_la_ui_usa() {
         let inv = inventario_api();

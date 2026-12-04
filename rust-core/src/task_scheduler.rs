@@ -167,6 +167,16 @@ fn new_id(kind: &str) -> String {
 }
 
 /// Encola una tarea y devuelve su id.
+/// The cap of attempts of a queued task from the value of the knob: never
+/// below ONE (a task has to run at least once) and never above `u32::MAX`.
+///
+/// MEASURED (2026-12-04): this is THE adjustment for a deterministic failure
+/// (a permission, a missing field, an error that repeats): with the cap at
+/// one the queue does not run the same doomed job twice.
+fn intentos(valor: u64) -> u32 {
+    valor.max(1).min(u32::MAX as u64) as u32
+}
+
 pub fn submit(
     kind: &str,
     payload: Value,
@@ -178,8 +188,7 @@ pub fn submit(
     // attempts of a queued task were constants; now the knobs decide.
     let prioridad_max =
         crate::effective_config::u64_de("cola.prioridad_max", 255).min(255) as u8;
-    let max_attempts =
-        crate::effective_config::u64_de("cola.max_attempts", 2).max(1) as u32;
+    let max_attempts = intentos(crate::effective_config::u64_de("cola.max_attempts", 2));
     let t = Task {
         id: new_id(kind),
         kind: kind.to_string(),
@@ -582,9 +591,12 @@ pub fn restore() -> usize {
             payload: it["payload"].clone(),
             state,
             attempts: it["attempts"].as_u64().unwrap_or(0) as u32,
-            max_attempts: it["max_attempts"].as_u64().unwrap_or(
-                crate::effective_config::u64_de("cola.max_attempts", 2).max(1),
-            ) as u32,
+            max_attempts: it["max_attempts"]
+                .as_u64()
+                .map(intentos)
+                .unwrap_or_else(|| {
+                    intentos(crate::effective_config::u64_de("cola.max_attempts", 2))
+                }),
             deps: it["deps"]
                 .as_array()
                 .map(|a| {
@@ -713,9 +725,12 @@ pub fn merge_tasks(v: &Value) -> (usize, usize) {
                     payload: it["payload"].clone(),
                     state: remoto,
                     attempts: it["attempts"].as_u64().unwrap_or(0) as u32,
-                    max_attempts: it["max_attempts"].as_u64().unwrap_or(
-                        crate::effective_config::u64_de("cola.max_attempts", 2).max(1),
-                    ) as u32,
+                    max_attempts: it["max_attempts"]
+                        .as_u64()
+                        .map(intentos)
+                        .unwrap_or_else(|| {
+                            intentos(crate::effective_config::u64_de("cola.max_attempts", 2))
+                        }),
                     deps: it["deps"]
                         .as_array()
                         .map(|a| {
@@ -798,7 +813,7 @@ pub fn import_tasks(v: &Value) -> usize {
             payload: it["payload"].clone(),
             state: State::Pending,
             attempts: 0,
-            max_attempts: crate::effective_config::u64_de("cola.max_attempts", 2).max(1) as u32,
+            max_attempts: intentos(crate::effective_config::u64_de("cola.max_attempts", 2)),
             deps: it["deps"]
                 .as_array()
                 .map(|a| {
@@ -1832,5 +1847,70 @@ mod tests_migracion {
         }
         let ids = repartir_por_nodo("nodo-x", 10, 60);
         assert!(!ids.contains(&id), "una tarea en pausa no se reparte");
+    }
+
+    #[test]
+    fn the_enqueue_carries_the_cap_of_the_knob() {
+        let id = submit("test.intentos", json!({}), 5, vec![], Resources::default());
+        let t = get(&id).expect("the task has to exist");
+        let esperado = crate::effective_config::u64_de("cola.max_attempts", 2).max(1) as u32;
+        assert_eq!(
+            t.max_attempts, esperado,
+            "the task does not carry the cap of the knob"
+        );
+        assert!(t.max_attempts >= 1, "a task has to run at least once");
+        cancel(&id);
+    }
+
+    #[test]
+    fn the_cap_of_attempts_is_never_zero() {
+        assert_eq!(intentos(0), 1);
+        assert_eq!(intentos(1), 1);
+        assert_eq!(intentos(2), 2);
+        assert_eq!(intentos(u64::MAX), u32::MAX);
+    }
+
+    #[test]
+    fn a_failure_is_retried_until_the_cap() {
+        // An unknown kind ALWAYS fails: it is the deterministic failure.
+        let id = submit("test.fallo", json!({}), 5, vec![], Resources::default());
+        {
+            let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
+            if let Some(t) = q.iter_mut().find(|t| t.id == id) {
+                t.max_attempts = 2;
+            }
+        }
+        let r = ejecutar_tarea(&id);
+        assert_eq!(r["ok"], json!(false), "an unknown kind has to fail");
+        let t = get(&id).unwrap();
+        assert_eq!(t.attempts, 1);
+        assert_eq!(
+            t.state,
+            State::Pending,
+            "with attempts left the task goes back to the queue"
+        );
+        let _ = ejecutar_tarea(&id);
+        let t = get(&id).unwrap();
+        assert_eq!(t.attempts, 2);
+        assert_eq!(t.state, State::Failed, "with no attempts left the task fails");
+    }
+
+    #[test]
+    fn with_one_attempt_a_failure_is_not_retried() {
+        let id = submit("test.fallo", json!({}), 5, vec![], Resources::default());
+        {
+            let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
+            if let Some(t) = q.iter_mut().find(|t| t.id == id) {
+                t.max_attempts = 1;
+            }
+        }
+        let _ = ejecutar_tarea(&id);
+        let t = get(&id).unwrap();
+        assert_eq!(t.attempts, 1);
+        assert_eq!(
+            t.state,
+            State::Failed,
+            "a deterministic failure is not run twice"
+        );
     }
 }

@@ -212,6 +212,13 @@ pub fn knob_can_fix(pattern: &str) -> bool {
     matches!(pattern, "timeout" | "network")
 }
 
+/// Whether a retry can fix the pattern.  A permission, a missing input or an
+/// error nobody knows repeat the same way: the retry only runs the doomed job
+/// again, so the queue stops retrying it (`cola.max_attempts`).
+pub fn retry_is_useless(pattern: &str) -> bool {
+    matches!(pattern, "permission" | "missing" | "other")
+}
+
 /// What failed in the window, for one pattern.
 #[derive(Clone, Debug, Default)]
 pub struct Evidence {
@@ -361,7 +368,7 @@ fn history(state: &Value) -> Vec<Value> {
 }
 
 /// Whether the engine changed this key and the change is still in force.
-fn engine_raised(state: &Value, key: &str) -> bool {
+fn engine_changed(state: &Value, key: &str) -> bool {
     history(state)
         .iter()
         .any(|e| e["key"].as_str() == Some(key) && e["reverted_at"].is_null())
@@ -440,6 +447,8 @@ pub struct Inputs {
     pub timeout_now: u64,
     /// The retries of the provider right now.
     pub retries_now: u64,
+    /// The attempts a queued task gets right now (`cola.max_attempts`).
+    pub max_attempts_now: u64,
 }
 
 /// Pushes a proposal when every guard lets it through.
@@ -489,7 +498,11 @@ pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
                 "failures": e.failures,
                 "kinds": e.kinds.clone(),
                 "example": e.examples.first().cloned().unwrap_or_default(),
-                "reason": "no knob fixes this pattern: it needs a fix in the job or in the executor",
+                "reason": if retry_is_useless(&e.pattern) {
+                    "no knob fixes this pattern: it needs a fix in the job or in the executor (the engine only stops wasting retries on it)"
+                } else {
+                    "no knob fixes this pattern: it needs a fix in the job or in the executor"
+                },
             }));
         }
     }
@@ -520,7 +533,7 @@ pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
         }
     } else if calm
         && inp.timeout_now > timeout_floor
-        && engine_raised(&inp.state, "proveedores.timeout_s")
+        && engine_changed(&inp.state, "proveedores.timeout_s")
     {
         if let Some(next) = step_down(inp.timeout_now, timeout_floor, lim.step_pct) {
             propose(
@@ -580,7 +593,7 @@ pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
         }
     } else if calm
         && inp.retries_now > retries_floor
-        && engine_raised(&inp.state, "proveedores.reintentos")
+        && engine_changed(&inp.state, "proveedores.reintentos")
     {
         if let Some(next) = step_down(inp.retries_now, retries_floor, 0) {
             propose(
@@ -600,6 +613,70 @@ pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
             );
         }
     }
+
+    // 3) The attempts of the queue: a failure that repeats with the same
+    //    pattern is DETERMINISTIC (a permission, a missing input, an error
+    //    nobody knows): a retry does not fix it, it only runs the doomed job
+    //    again.  The queue stops retrying, down to ONE attempt; when the
+    //    pattern disappears it goes back to the factory value.
+    let deterministas: usize = inp
+        .evidence
+        .iter()
+        .filter(|(name, _)| retry_is_useless(name))
+        .map(|(_, e)| e.failures)
+        .sum();
+    let attempts_floor = 1u64;
+    let attempts_factory = inp.factory["cola"]["max_attempts"].as_u64().unwrap_or(2);
+    let calma_determinista = deterministas == 0 && inp.finished >= lim.min_samples;
+    if deterministas >= lim.min_failures {
+        if inp.max_attempts_now > attempts_floor {
+            propose(
+                &mut p,
+                inp,
+                Change {
+                    key: "cola.max_attempts".to_string(),
+                    from: json!(inp.max_attempts_now),
+                    to: json!(inp.max_attempts_now - 1),
+                    reason: format!(
+                        "{} task(s) failed with an error that a retry cannot fix (a permission, a missing input or an unknown error) in the last {} min: the queue stops retrying them (from {} to {} attempt(s))",
+                        deterministas,
+                        lim.window_min,
+                        inp.max_attempts_now,
+                        inp.max_attempts_now - 1
+                    ),
+                    source: crate::auto_config::ERRORES.to_string(),
+                    pattern: "deterministic".to_string(),
+                },
+            );
+        } else {
+            p.skipped.push(json!({
+                "key": "cola.max_attempts",
+                "reason": "it is already at the floor (one attempt: a task has to run at least once)",
+            }));
+        }
+    } else if calma_determinista
+        && inp.max_attempts_now < attempts_factory
+        && engine_changed(&inp.state, "cola.max_attempts")
+    {
+        propose(
+            &mut p,
+            inp,
+            Change {
+                key: "cola.max_attempts".to_string(),
+                from: json!(inp.max_attempts_now),
+                to: json!(inp.max_attempts_now + 1),
+                reason: format!(
+                    "no failure that a retry cannot fix in the last {} min: the queue retries again (from {} to {} attempt(s), the factory value is {})",
+                    lim.window_min,
+                    inp.max_attempts_now,
+                    inp.max_attempts_now + 1,
+                    attempts_factory
+                ),
+                source: crate::auto_config::USO.to_string(),
+                pattern: "calm".to_string(),
+            },
+        );
+    }
     p
 }
 
@@ -615,6 +692,7 @@ pub fn plan() -> Plan {
         finished,
         timeout_now: crate::effective_config::u64_de("proveedores.timeout_s", 45),
         retries_now: crate::effective_config::u64_de("proveedores.reintentos", 2),
+        max_attempts_now: crate::effective_config::u64_de("cola.max_attempts", 2).max(1),
     };
     build_plan(&inp, &limits())
 }
@@ -1077,6 +1155,7 @@ mod tests {
         Inputs {
             timeout_now: 45,
             retries_now: 2,
+            max_attempts_now: 2,
             ..Default::default()
         }
     }
@@ -1163,11 +1242,11 @@ mod tests {
     #[test]
     fn a_pattern_that_no_knob_fixes_is_reported_not_invented() {
         let mut inp = inputs();
-        inp.evidence = evidence_with("permission", 5);
+        inp.evidence = evidence_with("quota", 5);
         let p = build_plan(&inp, &limits());
         assert!(p.proposals.is_empty());
         assert_eq!(p.no_knob.len(), 1);
-        assert_eq!(p.no_knob[0]["pattern"], json!("permission"));
+        assert_eq!(p.no_knob[0]["pattern"], json!("quota"));
     }
 
     #[test]
@@ -1202,6 +1281,51 @@ mod tests {
         assert!(p.proposals.iter().all(|x| x.key != "proveedores.timeout_s"));
         assert!(p.proposals.iter().any(|x| x.key == "proveedores.reintentos"));
         assert_eq!(p.patterns.len(), p.proposals.len());
+    }
+
+    #[test]
+    fn three_permission_failures_stop_the_retries_of_the_queue() {
+        let mut inp = inputs();
+        inp.evidence = evidence_with("permission", 3);
+        let p = build_plan(&inp, &limits());
+        assert_eq!(p.proposals.len(), 1);
+        assert_eq!(p.proposals[0].key, "cola.max_attempts");
+        assert_eq!(p.proposals[0].value, json!(1));
+        // The pattern itself is still reported: no knob FIXES a permission.
+        assert_eq!(p.no_knob.len(), 1);
+    }
+
+    #[test]
+    fn the_queue_never_goes_below_one_attempt() {
+        let mut inp = inputs();
+        inp.evidence = evidence_with("missing", 5);
+        inp.max_attempts_now = 1;
+        let p = build_plan(&inp, &limits());
+        assert!(p.proposals.iter().all(|x| x.key != "cola.max_attempts"));
+        assert!(p.skipped.iter().any(|s| s["key"] == json!("cola.max_attempts")));
+    }
+
+    #[test]
+    fn a_quota_failure_is_not_deterministic() {
+        let mut inp = inputs();
+        inp.evidence = evidence_with("quota", 9);
+        let p = build_plan(&inp, &limits());
+        assert!(p.proposals.iter().all(|x| x.key != "cola.max_attempts"));
+        assert_eq!(p.no_knob.len(), 1);
+    }
+
+    #[test]
+    fn the_retries_of_the_queue_come_back_when_the_pattern_disappeared() {
+        let mut inp = inputs();
+        inp.finished = 10;
+        inp.max_attempts_now = 1;
+        inp.state = json!({
+            "history": [{"key": "cola.max_attempts", "from": 2, "to": 1, "ts": 1, "reverted_at": null}]
+        });
+        let p = build_plan(&inp, &limits());
+        assert_eq!(p.proposals.len(), 1);
+        assert_eq!(p.proposals[0].key, "cola.max_attempts");
+        assert_eq!(p.proposals[0].value, json!(2));
     }
 
     #[test]
