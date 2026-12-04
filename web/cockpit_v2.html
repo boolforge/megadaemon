@@ -3006,96 +3006,35 @@ function eventoSse(crudo) {
   }
 }
 
+/** Calls the daemon and returns what it answers.
+ *
+ * The UI decides NOTHING: it calls, it receives and it paints.  The server
+ * is the one that keeps the session alive (it accepts the previous tokens,
+ * so a restart never leaves a page without a session) and the one that says
+ * what to do when a call is not authorized: the 401/403 body carries
+ * `ui_action` and the UI only follows it.
+ */
 async function apiCall(path, fn) {
-  let res;
-  try {
-    res = await fn();
-  } catch (e) {
-    // MEASURED (2026-12-04, phone): a call can fail with a NETWORK error when
-    // the token of the page is stale (the browser had the page from before
-    // the restart).  The fresh token is read from the page and the call is
-    // repeated once before giving up.
-    if (await refrescarTokenDeLaPagina()) {
-      res = await fn();
-    } else {
-      throw e;
-    }
-  }
-  // MEASURED (2026-11-23): el daemon reinició (build nuevo) ⇒ el token de
-  // sesión caducó y el gateway responde **403** (no 401): «falta la cabecera
-  // X-Seere-Auth-Token».  La UI sólo se recuperaba de un 401 ⇒ se quedaba
-  // muerta con un error en cada vista.
-  //
-  // Ahora: 401 sin sesión ⇒ se pide la clave; 401/403 con sesión ⇒ se
-  // re-canjea la clave que ya tenemos (transparente para el usuario) y se
-  // reintenta UNA vez.
-  // MEASURED (2026-12-04, phone): the daemon answers **403** (not 401) when
-  // the session is missing, and with no API key the old code did NOTHING:
-  // the views stayed empty and no dialog appeared.  Now every 401/403 walks
-  // the recovery chain: the fresh injected token, then the key we have, and
-  // finally the dialog.
-  if ((res.status === 401 || res.status === 403) && !state.retrying) {
-    state.retrying = true;
-    try {
-      // 1) The token of this browser is stale (the daemon restarted): the
-      //    fresh one is read from the page the daemon serves and the call is
-      //    repeated.
-      if (await refrescarTokenDeLaPagina()) {
-        res = await fn();
-      }
-      // 2) With an API key: exchange it for a session token (transparent).
-      if (!res.ok && state.apiKey) {
-        if (await exchangeToken(state.apiKey)) res = await fn();
-      }
-      // 3) Without a session and without a key: ask for the key.
-      if (!res.ok && !state.keyAsked && !hasSession()) {
-        state.keyAsked = true;
-        const key = await askApiKey();
-        if (key) {
-          await exchangeToken(key);
-          res = await fn();
-        } else {
-          state.keyFailed = true;
-        }
-      }
-    } finally {
-      state.retrying = false;
-    }
-  }
+  const res = await fn();
   let body = null;
   try { body = await res.json(); } catch (e) { body = null; }
   if (!res.ok) {
     const hint = (body && (body.hint || body.detail || body.error)) || "";
-    if (res.status === 401 || res.status === 403) {
-      // MEASURED (2026-12-04): an auth failure used to be SILENT: the view
-      // stayed empty and nobody knew why.  It is said out loud now.
-      toast("error", "Authentication required",
-        "the daemon rejected the session (HTTP " + res.status + "). Open the cockpit from the phone itself or paste the API key in the dialog.");
+    const accion = body && body.ui_action;
+    if (accion === "ask_api_key" && !state.keyAsked) {
+      // The server says the credential is missing: the user pastes it once.
+      state.keyAsked = true;
+      const key = await askApiKey();
+      if (key) {
+        await exchangeToken(key);
+        return apiCall(path, fn);
+      }
+    } else if (accion === "reload") {
+      location.reload();
     }
     throw new Error(path + " → HTTP " + res.status + (hint ? " · " + hint : ""));
   }
   return body;
-}
-
-/** Relee el token de sesión fresco que el daemon inyecta en la página.
- *
- * MEASURED (2026-12-04, phone): after a restart the token of the page that
- * the browser already had goes STALE and every call fails; the page is the
- * only place where the daemon hands a fresh one to the local browser, so it
- * is read again here instead of waiting for the user to reload.
- */
-async function refrescarTokenDeLaPagina() {
-  try {
-    const res = await fetch("/v2", { cache: "no-store" });
-    const html = await res.text();
-    const m = html.match(/window\.MEGADAEMON_TOKEN\s*=\s*"([^"]*)"/);
-    if (m && m[1] && m[1].length >= 16) {
-      state.token = m[1];
-      try { sessionStorage.setItem("md_token", m[1]); } catch (e) { /* noop */ }
-      return true;
-    }
-  } catch (e) { /* best-effort */ }
-  return false;
 }
 
 /** ¿Hay ya una sesión (token embebido o canjeado)? */

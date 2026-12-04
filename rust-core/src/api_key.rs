@@ -614,6 +614,7 @@ pub fn forbidden_body(state_dir: &str, presented: Option<&str>) -> String {
     if meta.is_none() && !env_ok {
         return serde_json::json!({
             "error": "forbidden",
+            "ui_action": "ask_api_key",
             "reason": "the daemon has no key configured",
             "hint": format!(
                 "the daemon has no key configured: ponla en {} o exporta MEGADAEMON_API_KEY",
@@ -628,6 +629,7 @@ pub fn forbidden_body(state_dir: &str, presented: Option<&str>) -> String {
     }
     serde_json::json!({
         "error": "forbidden",
+        "ui_action": "ask_api_key",
         "reason": "the credential does not match the current one",
         "hint": format!(
             "API key invalida o caducada: esta credencial no coincide con la vigente (key vigente en {})",
@@ -655,6 +657,10 @@ pub fn token_required_body(state_dir: &str) -> String {
             >= 16;
     let mut v = serde_json::json!({
         "error": "unauthorized",
+        // MEASURED (2026-12-04, the boss): the UI must not decide anything: it
+        // calls, it receives and it follows what the server says.  This is the
+        // instruction for the case "no session token".
+        "ui_action": "ask_api_key",
         "hint": "the X-Seere-Auth-Token header is missing (the session token goes in the /v2 page or is exchanged with the API key)",
         "state_dir": state_dir,
         "key_path": key_path,

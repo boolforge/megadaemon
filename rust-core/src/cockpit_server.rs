@@ -230,6 +230,9 @@ pub fn auth_token() -> &'static str {
             if t.len() >= 16 {
                 return t;
             }
+            // The file had something unusable: it is remembered as a previous
+            // token so a browser that holds it does not lose its session.
+            recordar_token_anterior(&t);
         }
         let t = random_hex(32);
         let _ = fs::create_dir_all(state_dir());
@@ -272,7 +275,50 @@ fn script_token(local_browser: bool) -> String {
     }
 }
 
-/// ¿La petición lleva el token correcto?
+/// The session tokens that were replaced (the daemon keeps them for a while).
+///
+/// MEASURED (2026-12-04, the boss): the UI must NOT contain recovery logic:
+/// the JavaScript only calls and receives.  The server is the one that keeps a
+/// session alive: a browser that still holds the previous token (the daemon
+/// was restarted with a new one) keeps working, so the page never has to
+/// refresh anything.
+static TOKENS_PREVIOS: OnceLock<Vec<String>> = OnceLock::new();
+
+fn tokens_previos() -> &'static [String] {
+    TOKENS_PREVIOS.get_or_init(|| {
+        let path = format!("{}/cockpit_token.prev", state_dir());
+        std::fs::read_to_string(&path)
+            .map(|t| {
+                t.lines()
+                    .map(|l| l.trim().to_string())
+                    .filter(|l| l.len() >= 16)
+                    .take(5)
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
+/// Remembers the token that is being replaced.
+fn recordar_token_anterior(anterior: &str) {
+    if anterior.trim().len() < 16 {
+        return;
+    }
+    let path = format!("{}/cockpit_token.prev", state_dir());
+    let mut previos: Vec<String> = std::fs::read_to_string(&path)
+        .map(|t| {
+            t.lines()
+                .map(|l| l.trim().to_string())
+                .filter(|l| l.len() >= 16)
+                .collect()
+        })
+        .unwrap_or_default();
+    previos.insert(0, anterior.trim().to_string());
+    previos.truncate(5);
+    let _ = std::fs::write(&path, previos.join("\n"));
+}
+
+/// ¿La petición lleva un token de sesión válido (el de ahora o uno anterior)?
 fn auth_ok(headers: &str) -> bool {
     let mut supplied = String::new();
     for line in headers.lines() {
@@ -281,7 +327,13 @@ fn auth_ok(headers: &str) -> bool {
             supplied = line[low.find(':').unwrap() + 1..].trim().to_string();
         }
     }
-    !supplied.is_empty() && supplied == auth_token()
+    if supplied.is_empty() {
+        return false;
+    }
+    if supplied == auth_token() {
+        return true;
+    }
+    tokens_previos().iter().any(|t| *t == supplied)
 }
 
 /// ¿Este endpoint exige autenticación?
