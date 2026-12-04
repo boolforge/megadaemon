@@ -196,6 +196,29 @@ fn github_path() -> PathBuf {
     PathBuf::from(state_dir()).join(".gh_token")
 }
 
+/// The GitHub token of the vault, if the node has one.
+///
+/// MEASURED (2026-12-04, the private-repository lane): the vault already
+/// carried the GitHub token (`.gh_token`, 0600, planted and verified against
+/// the API by `github_token`), but NOTHING could READ it: the token was
+/// write-only for the daemon.  A private repository serves its release
+/// assets ONLY with an `Authorization` header, so the self-updater needs the
+/// token.
+///
+/// RULES (the same ones of the rest of this module):
+///   * the token is NEVER printed and NEVER logged;
+///   * the caller uses it ONLY to build the `Authorization` header;
+///   * the report of anything that uses it carries the `sha16`, not the token.
+pub fn github_token_valor() -> Option<String> {
+    let texto = std::fs::read_to_string(github_path()).ok()?;
+    let t = texto.trim().to_string();
+    if t.is_empty() {
+        None
+    } else {
+        Some(t)
+    }
+}
+
 fn pendiente_path() -> PathBuf {
     PathBuf::from(state_dir()).join(PENDIENTE)
 }

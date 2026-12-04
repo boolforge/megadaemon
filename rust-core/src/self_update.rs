@@ -97,6 +97,209 @@ pub fn url_release() -> String {
     format!("https://github.com/{}/releases/latest/download", repo())
 }
 
+// ---------------------------------------------------------------------------
+// A PRIVATE REPOSITORY (the vault carries the token)
+// ---------------------------------------------------------------------------
+//
+// MEASURED (2026-12-04): the repository `boolforge/megadaemon` is PUBLIC and
+// the phone downloaded the manifest from
+// `https://github.com/boolforge/megadaemon/releases/latest/download/latest.json`
+// WITHOUT any credential.  If the repository becomes PRIVATE that URL answers
+// 404: the phone would never update itself again, and neither would the
+// one-liner of the installer.
+//
+// The fix has two halves:
+//   * WITH a token in the vault (`credenciales::github_token_valor`, 0600): the
+//     assets are fetched through the API of GitHub
+//     (`/releases/assets/{id}` with `Accept: application/octet-stream`), which
+//     is the only way that works with a private repository;
+//   * WITHOUT a token: the public URL, exactly as before (a public repository
+//     keeps working with no credential at all).
+//
+// The token NEVER travels in the URL, NEVER goes to the argv and NEVER is
+// logged: it only lives in the `Authorization` header.  The only thing that is
+// printed about it is its `sha16` (16 hex characters).
+
+/// The token of the vault (0600), if the node has one.
+fn token_del_vault() -> Option<String> {
+    crate::credenciales::github_token_valor()
+}
+
+/// The token of a file of the vault, trimmed (**pure**, testable).
+///
+/// It is a helper of the test: the production path reads the vault
+/// through `credenciales::github_token_valor()`.
+#[cfg(test)]
+fn token_de_fichero(ruta: &Path) -> Option<String> {
+    let texto = std::fs::read_to_string(ruta).ok()?;
+    let t = texto.trim().to_string();
+    if t.is_empty() {
+        None
+    } else {
+        Some(t)
+    }
+}
+
+/// The URL of the API of a release (`tag` empty = the latest one).
+fn url_api_release(tag: &str) -> String {
+    if tag.is_empty() {
+        format!("https://api.github.com/repos/{}/releases/latest", repo())
+    } else {
+        format!("https://api.github.com/repos/{}/releases/tags/{}", repo(), tag)
+    }
+}
+
+/// The URL of an asset through the API (it works with a private repository).
+fn url_api_asset(id: u64) -> String {
+    format!("https://api.github.com/repos/{}/releases/assets/{}", repo(), id)
+}
+
+/// The tag of a release: the CI publishes `v<sha>`.
+fn tag_de_version(version: &str) -> String {
+    if version.starts_with('v') {
+        version.to_string()
+    } else {
+        format!("v{version}")
+    }
+}
+
+/// The asset name of a public release URL
+/// (`https://github.com/<repo>/releases/latest/download/<asset>`).
+///
+/// It is what tells the downloader that the URL belongs to the release
+/// channel: with a token in the vault such a URL is fetched through the API
+/// instead (a private repository does not serve it).
+fn asset_de_url_publica(url: &str) -> Option<String> {
+    let prefijo = format!("{}/", url_release());
+    url.strip_prefix(&prefijo).map(|s| s.to_string())
+}
+
+/// The id of an asset of a release (the JSON of the API).  **Pure**.
+pub fn id_de_asset(v: &Value, nombre: &str) -> Option<u64> {
+    v.get("assets")
+        .and_then(|a| a.as_array())
+        .and_then(|a| {
+            a.iter()
+                .find(|x| x.get("name").and_then(|n| n.as_str()) == Some(nombre))
+        })
+        .and_then(|x| x.get("id"))
+        .and_then(|i| i.as_u64())
+}
+
+/// The JSON of a release, with a cache in memory.
+///
+/// The daemon asks for the same release several times (the manifest, the
+/// `.sha256` and the binary): without the cache it would ask the API three
+/// times per round, and the phone only has a tight network.
+fn json_de_release(tag: &str, token: &str) -> Result<Value, String> {
+    use std::sync::Mutex;
+    static CACHE: Mutex<Option<(String, Value)>> = Mutex::new(None);
+    {
+        let guard = CACHE.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((t, v)) = guard.as_ref() {
+            if t == tag {
+                return Ok(v.clone());
+            }
+        }
+    }
+    let url = url_api_release(tag);
+    let r = agente()
+        .get(&url)
+        .header("Authorization", &format!("Bearer {token}"))
+        .header("Accept", "application/vnd.github+json")
+        .call()
+        .map_err(|e| format!("GET {url}: {e}"))?;
+    let texto = r
+        .into_body()
+        .read_to_string()
+        .map_err(|e| format!("leer {url}: {e}"))?;
+    let v: Value =
+        serde_json::from_str(&texto).map_err(|e| format!("la release {url} no es JSON: {e}"))?;
+    let mut guard = CACHE.lock().unwrap_or_else(|p| p.into_inner());
+    *guard = Some((tag.to_string(), v.clone()));
+    Ok(v)
+}
+
+/// The id of an asset of a release, asked to the API.
+fn id_de_asset_de_api(tag: &str, nombre: &str, token: &str) -> Result<u64, String> {
+    let v = json_de_release(tag, token)?;
+    id_de_asset(&v, nombre).ok_or_else(|| {
+        format!("la release {} no publica el asset '{nombre}'", tag_de(tag))
+    })
+}
+
+/// The tag to show in a message (empty = the latest one).
+fn tag_de(tag: &str) -> String {
+    if tag.is_empty() {
+        "latest".to_string()
+    } else {
+        tag.to_string()
+    }
+}
+
+/// Downloads an asset of a release through the API (a private repository).
+fn descargar_texto_de_api(asset: &str, tag: &str, token: &str) -> Result<String, String> {
+    let id = id_de_asset_de_api(tag, asset, token)?;
+    let url = url_api_asset(id);
+    let r = agente()
+        .get(&url)
+        .header("Authorization", &format!("Bearer {token}"))
+        .header("Accept", "application/octet-stream")
+        .call()
+        .map_err(|e| format!("GET {url}: {e}"))?;
+    r.into_body()
+        .read_to_string()
+        .map_err(|e| format!("leer {url}: {e}"))
+}
+
+/// Downloads a binary of a release through the API (a private repository).
+fn descargar_bytes_de_api(asset: &str, tag: &str, token: &str) -> Result<Vec<u8>, String> {
+    let id = id_de_asset_de_api(tag, asset, token)?;
+    let url = url_api_asset(id);
+    let r = agente_binario()
+        .get(&url)
+        .header("Authorization", &format!("Bearer {token}"))
+        .header("Accept", "application/octet-stream")
+        .call()
+        .map_err(|e| format!("GET {url}: {e}"))?;
+    let mut buf = Vec::new();
+    {
+        let mut cuerpo = r.into_body();
+        std::io::copy(&mut cuerpo.as_reader(), &mut buf).map_err(|e| format!("leer {url}: {e}"))?;
+    }
+    Ok(buf)
+}
+
+/// Downloads a text of a release (the manifest, the `.sha256`).
+///
+/// `tag` empty = the latest release.
+pub fn descargar_texto_del_release(asset: &str, tag: &str) -> Result<String, String> {
+    let publica = format!("{}/{}", url_release(), asset);
+    match token_del_vault() {
+        None => descargar_texto_publico(&publica),
+        Some(token) => match descargar_texto_de_api(asset, tag, &token) {
+            Ok(t) => Ok(t),
+            Err(e) => descargar_texto_publico(&publica)
+                .map_err(|ep| format!("{e}; y la URL publica tampoco: {ep}")),
+        },
+    }
+}
+
+/// Downloads a binary of a release (the daemon, the bundle).
+///
+/// `tag` empty = the latest release.
+pub fn descargar_bytes_del_release(asset: &str, tag: &str) -> Result<Vec<u8>, String> {
+    let publica = format!("{}/{}", url_release(), asset);
+    match token_del_vault() {
+        None => descargar_bytes_publico(&publica),
+        Some(token) => match descargar_bytes_de_api(asset, tag, &token) {
+            Ok(b) => Ok(b),
+            Err(e) => descargar_bytes_publico(&publica)
+                .map_err(|ep| format!("{e}; y la URL publica tampoco: {ep}")),
+        },
+    }
+}
+
 /// Target platform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
@@ -356,7 +559,24 @@ fn agente_binario() -> ureq::Agent {
 }
 
 /// Descarga un texto (manifiesto, .sha256).
+///
+/// MEASURED (2026-12-04, the private-repository lane): if the vault carries
+/// a GitHub token, a URL of the release channel is fetched through the API
+/// (a private repository does NOT serve the public URL).  Without a token it
+/// is the public URL, exactly as before.
 pub fn descargar_texto(url: &str) -> Result<String, String> {
+    if let (Some(token), Some(asset)) = (token_del_vault(), asset_de_url_publica(url)) {
+        return match descargar_texto_de_api(&asset, "", &token) {
+            Ok(t) => Ok(t),
+            Err(e) => descargar_texto_publico(url)
+                .map_err(|ep| format!("{e}; y la URL publica tampoco: {ep}")),
+        };
+    }
+    descargar_texto_publico(url)
+}
+
+/// The download of a text WITHOUT credentials (the public URL).
+fn descargar_texto_publico(url: &str) -> Result<String, String> {
     let r = agente()
         .get(url)
         .call()
@@ -367,7 +587,23 @@ pub fn descargar_texto(url: &str) -> Result<String, String> {
 }
 
 /// Descarga un binario a memoria.
+///
+/// MEASURED (2026-12-04, the private-repository lane): same as
+/// `descargar_texto`: with a token in the vault the asset is fetched
+/// through the API of GitHub.
 pub fn descargar_bytes(url: &str) -> Result<Vec<u8>, String> {
+    if let (Some(token), Some(asset)) = (token_del_vault(), asset_de_url_publica(url)) {
+        return match descargar_bytes_de_api(&asset, "", &token) {
+            Ok(b) => Ok(b),
+            Err(e) => descargar_bytes_publico(url)
+                .map_err(|ep| format!("{e}; y la URL publica tampoco: {ep}")),
+        };
+    }
+    descargar_bytes_publico(url)
+}
+
+/// The download of a binary WITHOUT credentials (the public URL).
+fn descargar_bytes_publico(url: &str) -> Result<Vec<u8>, String> {
     let r = agente_binario()
         .get(url)
         .call()
@@ -382,7 +618,7 @@ pub fn descargar_bytes(url: &str) -> Result<Vec<u8>, String> {
 
 /// Descarga el manifiesto de la última release.
 pub fn manifiesto() -> Result<Manifiesto, String> {
-    let texto = descargar_texto(&url_manifiesto())?;
+    let texto = descargar_texto_del_release("latest.json", "")?;
     let v: Value =
         serde_json::from_str(&texto).map_err(|e| format!("manifiesto no es JSON: {e}"))?;
     parsear_manifiesto(&v, Target::actual())
@@ -698,8 +934,11 @@ pub fn sha256_de_fichero(ruta: &Path) -> Option<String> {
 
 /// SHA-256 that the release publishes for its asset (`<asset>.sha256`).
 pub fn sha_esperado_del_asset(m: &Manifiesto) -> Option<String> {
-    let url = format!("{}/{}.sha256", url_release(), m.asset);
-    descargar_texto(&url).ok().and_then(|t| parsear_sha256(&t))
+    let nombre = format!("{}.sha256", m.asset);
+    let tag = tag_de_version(&m.version);
+    descargar_texto_del_release(&nombre, &tag)
+        .ok()
+        .and_then(|t| parsear_sha256(&t))
 }
 
 /// Decision **by artifact hash**: is the installed binary exactly
@@ -768,11 +1007,13 @@ pub fn comprobar(ruta_bin: &Path) -> Estado {
 ///    destination (the previous one is copied to `.prev` for the rollback).
 pub fn aplicar(ruta_bin: &Path) -> Result<Resultado, String> {
     let m = manifiesto()?;
-    let base = url_release();
-    let url_asset = format!("{base}/{}", m.asset);
-    let url_sha = format!("{url_asset}.sha256");
+    // The tag of THIS release (v<sha>): the assets are looked for in it
+    // and not in "the latest one", so a release published between the
+    // manifest and the download cannot mix two versions.
+    let tag = tag_de_version(&m.version);
+    let nombre_sha = format!("{}.sha256", m.asset);
 
-    let datos = descargar_bytes(&url_asset)?;
+    let datos = descargar_bytes_del_release(&m.asset, &tag)?;
 
     // The SHA-256 verification is **mandatory**.
     //
@@ -789,7 +1030,7 @@ pub fn aplicar(ruta_bin: &Path) -> Result<Resultado, String> {
     //
     // The release publishes the `.sha256` of the versioned asset (and of the normal one):
     // see `.github/workflows/build.yml` (the two `sha256sum`).
-    let texto_sha = descargar_texto(&url_sha).map_err(|e| {
+    let texto_sha = descargar_texto_del_release(&nombre_sha, &tag).map_err(|e| {
         format!(
             "no se pudo leer el .sha256 de {} ({e}): no se instala nada",
             m.asset
@@ -1272,6 +1513,60 @@ mod tests {
     }
 
     use super::*;
+
+    /// MEASURED (2026-12-04, the private-repository lane): the id of the
+    /// asset is what turns a public URL into an authenticated one (the API
+    /// serves the asset by id, not by name).
+    #[test]
+    fn the_asset_id_is_found_in_the_release_json() {
+        let v: Value = serde_json::from_str(
+            r#"{"assets":[{"id":1,"name":"otro"},{"id":42,"name":"latest.json"}]}"#,
+        )
+        .expect("json");
+        assert_eq!(id_de_asset(&v, "latest.json"), Some(42));
+        assert_eq!(id_de_asset(&v, "no-existe"), None);
+        assert_eq!(id_de_asset(&Value::Null, "latest.json"), None);
+    }
+
+    /// A URL of the release channel is recognized: with a token in the
+    /// vault it is fetched through the API (a private repository does not
+    /// serve the public URL).  Any other URL is left alone.
+    #[test]
+    fn the_public_release_url_is_recognized() {
+        assert_eq!(
+            asset_de_url_publica(&url_manifiesto()),
+            Some("latest.json".to_string())
+        );
+        assert_eq!(asset_de_url_publica("https://example.com/x"), None);
+    }
+
+    /// The CI publishes the tags as v<sha>.
+    #[test]
+    fn the_tag_is_the_version_with_a_v() {
+        assert_eq!(tag_de_version("abc1234"), "vabc1234");
+        assert_eq!(tag_de_version("vabc1234"), "vabc1234");
+    }
+
+    /// The token of the vault is trimmed and an empty file is NO token:
+    /// without a token the public URL is used (a public repository keeps
+    /// working with no credential at all).
+    #[test]
+    fn the_token_of_the_vault_is_trimmed() {
+        let dir = std::env::temp_dir().join(format!("md-gh-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let ruta = dir.join(".gh_token");
+        std::fs::write(&ruta, b"ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
+").unwrap();
+        assert_eq!(
+            token_de_fichero(&ruta).as_deref(),
+            Some("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"),
+            "the token is trimmed"
+        );
+        std::fs::write(&ruta, b"   
+").unwrap();
+        assert_eq!(token_de_fichero(&ruta), None, "an empty file is no token");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// MEASURED 2026-12-01: `/health` hashed the whole binary TWICE
     /// per request (17 s with a 100 MB binary) => the phone liveness probe

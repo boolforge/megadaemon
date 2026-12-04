@@ -22,8 +22,19 @@ concurrency:
   # Cada PR tiene su grupo propio: si llegan varios pushes seguidos, sólo
   # consume runners el commit más reciente. Pushes y dispatches de main siguen
   # serializados y nunca se cancelan para no perder una release.
+  #
+  # MEASURED (2026-12-04, the private-repository lane): 71.8 % of the runs
+  # of the last 15 days were SUPERSEDED before they finished (the median gap
+  # between two pushes to `main` is 5.5 min and the wall clock of a run is
+  # 13.7 min) => cancelling the superseded pushes is the CHEAPEST way to
+  # cut the minutes: 53.3 runs/day -> 15 runs/day (a third of the bill).
+  #
+  # It is OFF by default (a cancelled push does not publish its release) and
+  # the owner turns it on with the repository variable
+  # `MEGADAEMON_CANCELAR_PUSHES = true` when the repository goes PRIVATE: the
+  # free plan has 2,000 minutes a month and the current cadence needs 87,000.
   group: megadaemon-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || vars.MEGADAEMON_CANCELAR_PUSHES == 'true' }}
 
 permissions:
   contents: read
@@ -222,7 +233,12 @@ jobs:
 
   quality:
     name: calidad (fmt + clippy + tests)
-    runs-on: ubuntu-latest
+    # MEASURED (2026-12-04, the private-repository lane): the HEAVY jobs
+    # are the ones that eat the minutes of the free plan (40.5 of the 54.6
+    # that a complete run costs).  With the repository variable
+    # `MEGADAEMON_BUILDER = ["self-hosted","linux","x64"]` they run on
+    # the runner of the owner and cost ZERO billed minutes.
+    runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
     # MEASURED el 2026-11-22: este job era el ÚNICO sin los overrides de release
     # => compilaba la suite con LTO + codegen-units=1 => el rustc lo MATABAN
     # por OOM en el runner (señal 9) => "la suite falló pero no se pudo
@@ -340,7 +356,10 @@ jobs:
 
   build-android:
     name: build ARM64 (Android / NDK)
-    runs-on: ubuntu-latest
+    # MEASURED (2026-12-04, the private-repository lane): see the note of
+    # the job `quality`: the heavy jobs can move to a self-hosted runner
+    # (zero billed minutes) with `MEGADAEMON_BUILDER`.
+    runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
     # Sin `needs: quality`: un test rojo de otro módulo NO debe bloquear el
     # artefacto ARM64 que usa la instancia maestra. La calidad se informa aparte.
     steps:
@@ -531,11 +550,20 @@ jobs:
         with:
           name: megadaemon-android-arm64
           path: rust-core/dist/
-          retention-days: 30
+          # MEASURED (2026-12-04, the private-repository lane): the storage of the
+          # free plan is 500 MB and the repository had 9.17 GiB of artifacts
+          # (600 files, 18x the allowance).  The artifacts are only needed
+          # WITHIN the run (the `release` job downloads them there): they are
+          # kept 1 day by default and the owner can raise it with
+          # `MEGADAEMON_ARTEFACTOS_DIAS`.
+          retention-days: ${{ vars.MEGADAEMON_ARTEFACTOS_DIAS || 1 }}
 
   build-linux:
     name: build Linux (${{ matrix.target }})
-    runs-on: ubuntu-latest
+    # MEASURED (2026-12-04, the private-repository lane): see the note of
+    # the job `quality`: the heavy jobs can move to a self-hosted runner
+    # (zero billed minutes) with `MEGADAEMON_BUILDER`.
+    runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
     # Igual que build-android: los binarios de los workers no dependen del verde
     # de los tests de la rama.
     strategy:
@@ -615,7 +643,13 @@ jobs:
         with:
           name: megadaemon-${{ matrix.asset }}
           path: rust-core/dist/
-          retention-days: 30
+          # MEASURED (2026-12-04, the private-repository lane): the storage of the
+          # free plan is 500 MB and the repository had 9.17 GiB of artifacts
+          # (600 files, 18x the allowance).  The artifacts are only needed
+          # WITHIN the run (the `release` job downloads them there): they are
+          # kept 1 day by default and the owner can raise it with
+          # `MEGADAEMON_ARTEFACTOS_DIAS`.
+          retention-days: ${{ vars.MEGADAEMON_ARTEFACTOS_DIAS || 1 }}
 
   # ---------------------------------------------------------------------------
   # UI (Chromium headless contra el daemon REAL)
@@ -1151,13 +1185,51 @@ jobs:
               json.dump(man, fh, indent=2)
           print(json.dumps(man, indent=2))
           PY
+      - name: La visibilidad del repositorio (publico o PRIVADO)
+        id: visibility
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          VIS=$(gh api "repos/${{ github.repository }}" --jq .visibility)
+          echo "visibility=$VIS" >> "$GITHUB_OUTPUT"
+          if [ "$VIS" = "private" ]; then
+            echo "private=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "private=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publicar artefactos como release (tag v<commit>)
+        # MEASURED (2026-12-04, the private-repository lane): with a PUBLIC
+        # repository the action is enough.  With a PRIVATE one the release is
+        # published THROUGH THE API (the same API the phone uses to download
+        # the assets): the tag, the assets and the manifest `latest.json` are
+        # created exactly the way the reader expects them, and the release is
+        # downloadable with the token of the vault.
+        if: steps.visibility.outputs.private != 'true'
         uses: softprops/action-gh-release@v2
         with:
           files: dist/**
           fail_on_unmatched_files: true
           generate_release_notes: true
           tag_name: v${{ github.sha }}
+      - name: Publicar artefactos como release con la API (repo PRIVADO)
+        if: steps.visibility.outputs.private == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ github.sha }}
+        run: |
+          set -eu
+          ASSETS=$(find dist -type f | sort)
+          COUNT=$(printf '%s\n' "$ASSETS" | wc -l | tr -d ' ')
+          echo "assets: $COUNT"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            gh release upload "$TAG" $ASSETS --clobber
+          else
+            # shellcheck disable=SC2086
+            gh release create "$TAG" $ASSETS --title "MegaDaemon $TAG" --generate-notes
+          fi
+          gh release view "$TAG" --json assets --jq '.assets[].name' | sort
       - name: Publicar el estado del release (para que la instancia lo detecte)
         run: |
           mkdir -p dist/state

@@ -17,6 +17,9 @@
 6. [Sandbox limits](#6-sandbox-limits)
 7. [How a change is verified](#7-how-a-change-is-verified)
 8. [What is missing](#8-what-is-missing)
+9. [The budget of the CI](#9-the-budget-of-the-ci)
+10. [A private repository](#10-a-private-repository)
+11. [The mirrors](#11-the-mirrors)
 
 ---
 
@@ -278,3 +281,125 @@ The order the repository itself teaches, from cheap to expensive:
 | **The isolated-crate validation is not automated** | it is a recipe in the memory, not a script in `tools/`. |
 | **The `ui-chromium` job was once green without validating anything** | the fix is the negative-control pattern; the job's current assertions are **NOT VERIFIED** here. |
 | **No job compiles the isolated crates** | only `rust-core` and `crates/forense` are built by the CI. |
+
+## 9. The budget of the CI
+
+MEASURED (2026-12-04, the private-repository lane) with the GitHub API over
+the **38 last completed runs** of `megadaemon-build` (29 of them with all
+the 11 jobs).  The number of billable minutes of a job is its runtime
+**rounded UP to the next whole minute** (that is what GitHub charges).
+
+| Job | billable minutes per run (mean) |
+|---|---|
+| `build Linux (aarch64-unknown-linux-gnu)` | 12.07 |
+| `build Linux (x86_64-unknown-linux-gnu)` | 10.34 |
+| `build ARM64 (Android / NDK)` | 9.55 |
+| `calidad (fmt + clippy + tests)` | 8.55 |
+| `sintaxis (rustfmt, sin compilar)` | 5.93 |
+| `payload de hooks para GLIBC (aarch64)` | 2.03 |
+| `tests del payload (host)` | 1.83 |
+| `UI (Chromium contra el daemon real)` | 1.79 |
+| `forense nativo (crates/forense)` | 1.00 |
+| `release (auto-actualizacion de las instancias)` | 0.72 |
+| `OpenRouter (la key funciona en el build)` | 0.72 |
+| **a complete run** | **54.53** |
+
+The rhythm (the same API, 800 runs): **53.33 runs a day** (15-day mean; 36
+a day in the last 7 days), the median gap between two pushes to `main` is
+**5.5 minutes** and the wall clock of a run is **13.7 minutes** ⇒ **71.8 %**
+of the runs are **superseded** before they finish.
+
+The free plan of a personal account (measured in the GitHub docs):
+
+| Magnitude | Value |
+|---|---|
+| Minutes a month (a PRIVATE repository) | 2,000 |
+| Minutes a month (a PUBLIC repository) | free |
+| Concurrent jobs | 20 (public) / **2 (private)** |
+| Artifact storage | 500 MB |
+
+### 9.1 What a private repository would cost today
+
+| Magnitude | Measured | Against the free plan |
+|---|---|---|
+| Minutes a month | 87,243 | **43.6x** |
+| Time to exhaust the allowance | 16.5 hours | - |
+| Artifact storage | 9.17 GiB (600 files) | **18.3x** |
+| Wall clock of a run | 13.7 min | ~27 min (only 2 concurrent jobs) |
+
+### 9.2 The decision table
+
+| # | Scenario | min/run | runs/day | min/month | vs the free plan |
+|---|---|---|---|---|---|
+| S0 | today (the repository is public, the minutes are free) | 54.53 | 53.33 | 87,243 | 43.6x |
+| S1 | `MEGADAEMON_CANCELAR_PUSHES=true` (the superseded pushes are cancelled) | 54.53 | 15.04 | 24,602 | 12.3x |
+| S2 | S1 + `MEGADAEMON_BUILDER` (the 3 heavy jobs on a self-hosted runner: 40.51 of the 54.53) | 14.02 | 15.04 | 6,325 | 3.2x |
+| S3 | S2 + a nightly build and the PRs (4 runs a day) | 14.02 | 4.00 | 1,682 | **0.8x (it fits)** |
+| S4 | everything on a self-hosted runner | 0 | 53.33 | 0 | free |
+
+Without a self-hosted runner the free plan affords **1.2 complete runs a
+day** (37 a month).  With the heavy jobs moved it affords **4.8 runs a day**.
+
+### 9.3 The levers (all of them are repository variables)
+
+| Variable | Effect | Where |
+|---|---|---|
+| `MEGADAEMON_CANCELAR_PUSHES` | `true` cancels the superseded pushes (71.8 % of them) | `.github/workflows/build.yml` (`concurrency`) |
+| `MEGADAEMON_BUILDER` | `["self-hosted","linux","x64"]`: the 3 heavy jobs run on the runner of the owner and cost **0** billed minutes | `.github/workflows/build.yml` (`runs-on`) |
+| `MEGADAEMON_ARTEFACTOS_DIAS` | the retention of the artifacts (they are only needed inside the run) | `.github/workflows/build.yml` (`retention-days`) |
+
+### 9.4 The gate that watches the budget
+
+`.github/workflows/presupuesto.yml` measures the **real** cost every night
+(it asks the API for the last runs and for the storage) and **fails** when
+the projection of 30 days is over the allowance of the free plan or the
+storage is over 500 MB.  It builds nothing: it is one job of one minute a
+day (30 minutes a month).
+
+## 10. A private repository
+
+MEASURED (2026-12-04, the private-repository lane): a private repository does
+not serve the public URL of its releases: `releases/latest/download/*`
+answers 404 to anybody without a token.  That breaks **two** things:
+
+1. the phone, which downloads `latest.json` and the assets without a
+   credential;
+2. the installer, which downloads the bundle from the same place.
+
+### 10.1 What the daemon does now
+
+* the **vault** already carries the GitHub token (`<state_dir>/.gh_token`,
+  0600, planted and verified against the API by `credenciales::github_token`);
+* `credenciales::github_token_valor()` **reads** it (it was write-only);
+* `self_update.rs` asks the API for the release, downloads the assets
+  **with the `Authorization` header** (`Accept: application/octet-stream`,
+  the API serves the assets by id) and **falls back to the public URL** when
+  there is no token (a public repository keeps working with no credential);
+* the token never travels in the URL, never goes to the argv and is never
+  logged: the only thing that is printed about it is its `sha16`.
+
+The same rule is in the installer (`deploy/megadaemon-oneliner.sh` and
+`tools/megadaemon-movil.sh`): the token of the vault goes to a 0600 file
+that `curl` reads with `-K` and `wget` with `WGETRC`, so it is never in
+the argv of a process.
+
+### 10.2 The release job
+
+`.github/workflows/build.yml` detects the visibility of the repository and,
+when it is **private**, publishes the release **through the API** (the same
+API the phone uses) instead of the action.
+
+## 11. The mirrors
+
+`.github/workflows/mirror.yml` pushes `main` and every tag to the mirrors
+the owner declares (GitLab, Codeberg, Gitea) and, every day, says which
+mirror is **behind** (or **diverged**).  The token of each mirror is a
+secret of the repository; it goes to a 0600 file and it is read by an
+askpass script: it is never in the argv of a process nor in a log.
+
+| Piece | What it is |
+|---|---|
+| `tools/mirror.sh` | the push and the check (`--push` / `--check`); it FAILS when a mirror is behind |
+| `.github/workflows/mirror.yml` | the job that runs it (push on every push to `main`, on a tag and on a release; check every day) |
+| the secrets | `MIRROR_GITLAB_TOKEN`, `MIRROR_CODEBERG_TOKEN`, `MIRROR_GITEA_TOKEN` |
+| the variables | `MIRROR_GITLAB_URL`, `MIRROR_CODEBERG_URL`, `MIRROR_GITEA_URL` (no credential in the URL) |

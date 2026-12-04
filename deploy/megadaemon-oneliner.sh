@@ -1163,7 +1163,7 @@ descargar() {
   d_url="$1"; d_dest="$2"; d_to="${3:-600}"
   if [ -n "$CURL" ]; then
     if [ "$CURL" = "curl" ]; then
-      curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time "$d_to" \
+      curl_auth -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time "$d_to" \
            -o "$d_dest" "$d_url" 2>/dev/null && return 0
     else
       wget -q -T "$d_to" -O "$d_dest" "$d_url" 2>/dev/null && return 0
@@ -1185,7 +1185,7 @@ texto_url() {
   t_url="$1"
   if [ -n "$CURL" ]; then
     if [ "$CURL" = "curl" ]; then
-      curl -fsSL --connect-timeout 15 --max-time 60 "$t_url" 2>/dev/null
+      curl_auth -fsSL --connect-timeout 15 --max-time 60 "$t_url" 2>/dev/null
     else
       wget -q -T 20 -O - "$t_url" 2>/dev/null
     fi
@@ -1198,7 +1198,7 @@ texto_url() {
 codigo_http() {
   c_url="$1"
   if [ "$CURL" = "curl" ]; then
-    c_code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 8 --max-time 15 "$c_url" 2>/dev/null)
+    c_code=$(curl_auth -s -o /dev/null -w '%{http_code}' --connect-timeout 8 --max-time 15 "$c_url" 2>/dev/null)
     case "$c_code" in ''|*[!0-9]*) c_code=0 ;; esac
     printf '%s' "$c_code"
     return 0
@@ -1232,7 +1232,7 @@ resolver_release() {
   ESTABLE="$RELEASES_LATEST/download/$BUNDLE_ASSET"
   if [ -n "$CURL" ]; then
     if [ "$CURL" = "curl" ]; then
-      CODE=$(curl -sI -L -o /dev/null -w '%{http_code}' --connect-timeout 15 --max-time 30 "$ESTABLE" 2>/dev/null)
+      CODE=$(curl_auth -sI -L -o /dev/null -w '%{http_code}' --connect-timeout 15 --max-time 30 "$ESTABLE" 2>/dev/null)
     else
       CODE=$(wget -S --spider -T 20 "$ESTABLE" 2>&1 | sed -n 's/.*HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' | tail -1)
     fi
@@ -1278,7 +1278,7 @@ resolver_release() {
 etiqueta_release() {
   LOC=""
   if [ "$CURL" = "curl" ]; then
-    LOC=$(curl -sI "$RELEASES_LATEST" 2>/dev/null | tr -d '\r' | sed -n 's/^[Ll]ocation:[[:space:]]*\(.*\/releases\/tag\/[^[:space:]]*\).*/\1/p' | head -1)
+    LOC=$(curl_auth -sI "$RELEASES_LATEST" 2>/dev/null | tr -d '\r' | sed -n 's/^[Ll]ocation:[[:space:]]*\(.*\/releases\/tag\/[^[:space:]]*\).*/\1/p' | head -1)
   elif [ "$CURL" = "wget" ]; then
     LOC=$(wget -S --spider "$RELEASES_LATEST" 2>&1 | tr -d '\r' | sed -n 's/.*[Ll]ocation:[[:space:]]*\(.*\/releases\/tag\/[^[:space:]]*\).*/\1/p' | head -1)
   fi
@@ -1568,6 +1568,59 @@ token_github_ruta() {
     if existe "$t"; then printf '%s' "$t"; return 0; fi
   done
   return 1
+}
+
+# The AUTH of the downloads (the vault of the token).
+#
+# MEASURED (2026-12-04, the private-repository lane): with a PUBLIC
+# repository the assets are downloaded with no credential at all; with a
+# PRIVATE one the public URL answers 404 and every download needs the
+# `Authorization` header.
+#
+# RULES (not negotiable):
+#   * the token NEVER goes to the argv: it would be visible in `ps`;
+#   * the token NEVER goes to a log;
+#   * the token lives in a 0600 file that curl reads with `-K` and wget with
+#     `WGETRC` (the environment carries the PATH of the file, not the token).
+CURL_AUTH=""
+WGET_AUTH=""
+
+# Writes the files of the auth from the token of the vault.
+preparar_auth() {
+  TOK_RUTA=$(token_github_ruta 2>/dev/null) || return 0
+  [ -n "$TOK_RUTA" ] || return 0
+  [ -f "$TOK_RUTA" ] || return 0
+  _tdir="$WORKDIR"
+  [ -d "$_tdir" ] && [ -w "$_tdir" ] || _tdir="${TMPDIR:-/tmp}"
+  _tok=$(cat "$TOK_RUTA" 2>/dev/null)
+  [ -n "$_tok" ] || return 0
+  CURL_AUTH="$_tdir/.md-curlrc.$$"
+  WGET_AUTH="$_tdir/.md-wgetrc.$$"
+  # `location-trusted`: the download of a release REDIRECTS to
+  # api.github.com and curl DROPS the `Authorization` header on a redirect
+  # to another host (since 7.58) => without this the private repository
+  # answers 404 even with a good token.
+  {
+    echo "location-trusted"
+    echo "header = "Authorization: Bearer $_tok""
+  } > "$CURL_AUTH" 2>/dev/null || return 0
+  chmod 600 "$CURL_AUTH" 2>/dev/null
+  {
+    echo "header = Authorization: Bearer $_tok"
+  } > "$WGET_AUTH" 2>/dev/null || return 0
+  chmod 600 "$WGET_AUTH" 2>/dev/null
+  export WGETRC="$WGET_AUTH"
+  say "hay token de GitHub en la boveda: las descargas van autenticadas"
+  return 0
+}
+
+# curl WITH the auth of the vault (the token never goes to the argv).
+curl_auth() {
+  if [ -n "$CURL_AUTH" ]; then
+    curl -K "$CURL_AUTH" --location-trusted "$@"
+  else
+    curl "$@"
+  fi
 }
 
 # ===========================================================================
@@ -1871,6 +1924,14 @@ instalar() {
   say "  (prueba) escribir en $PREFIX: directo=$_pw_dir · via r=$_pw_r · uid=$(id -u)"
   say "  (prueba) mecanismo=$MECANISMO · PATH=$PATH"
   say "  (prueba) df=$(command -v df 2>/dev/null) · tar=$(command -v tar 2>/dev/null) · cp=$(command -v cp 2>/dev/null) · gzip=$(command -v gzip 2>/dev/null)"
+
+  # --- the AUTH of the downloads (the vault of the token) --------------------
+  # MEASURED (2026-12-04, the private-repository lane): the token is planted
+  # BEFORE anything is downloaded (a token given with `--token=` arrived too
+  # late for the bundle) and the downloads carry the `Authorization` header:
+  # a private repository does NOT serve the assets without it.
+  plantar_token
+  preparar_auth
 
   # --- el bundle: de la RED o de DENTRO (one-liner autocontenido) ------------
   # MEASURED (2026-11-30): el one-liner autocontenido lleva el paquete DENTRO
@@ -2303,6 +2364,10 @@ instalar() {
   limpiar_stack_duplicado
   # El token de GitHub (canal al repo), plantado sin imprimirlo.
   plantar_token
+  # MEASURED (2026-12-04, the private-repository lane): the auth is
+  # prepared again: the token that has just been planted is the one of the
+  # vault now.
+  preparar_auth
   # El bus de órdenes por Drive: el único mando que funciona sin túnel.
   asegurar_bus
   # El daemon, CON SU ENTORNO (sin esto escribe el estado en el sitio

@@ -1,0 +1,117 @@
+name: mirror
+
+# The CONSTANT MIRRORS of the repository.
+#
+# MEASURED (2026-12-04, the private-repository lane): the repository is going
+# PRIVATE.  A private repository has no public URL: the one-liner of the
+# installer, the `latest.json` of the manifest and the assets of the release
+# all answer 404 to anybody without a token.  A mirror is the way to keep a
+# PUBLIC copy of the code (and of the releases) without giving up the private
+# development repository.
+#
+# A mirror that is BEHIND is worse than no mirror: it is a trap for whoever
+# downloads an old binary believing it is the new one.  So the check is part
+# of the same script (`tools/mirror.sh`) and the job FAILS when a mirror is
+# behind or diverged.
+#
+# THE TOKENS: they are the secrets of the repository (`MIRROR_GITLAB_TOKEN`,
+# `MIRROR_CODEBERG_TOKEN`, `MIRROR_GITEA_TOKEN`).  They go to a 0600 file
+# and they NEVER travel in the argv of a process nor in a log.
+#
+# THE URLS: the repository variables `MIRROR_GITLAB_URL`,
+# `MIRROR_CODEBERG_URL` and `MIRROR_GITEA_URL` (no credential in them: the
+# token is asked for by the askpass script).
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  release:
+    types: [published]
+  schedule:
+    # every day: the check says which mirror is behind
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  espejos:
+    name: the mirrors (push + check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # ALL the history and ALL the tags: the mirror is a copy of the
+          # whole repository, not of the last commit.
+          fetch-depth: 0
+          fetch-tags: true
+      - name: "the tokens of the mirrors (0600, never in the argv)"
+        env:
+          TOK_GITLAB: ${{ secrets.MIRROR_GITLAB_TOKEN }}
+          TOK_CODEBERG: ${{ secrets.MIRROR_CODEBERG_TOKEN }}
+          TOK_GITEA: ${{ secrets.MIRROR_GITEA_TOKEN }}
+          URL_GITLAB: ${{ vars.MIRROR_GITLAB_URL }}
+          URL_CODEBERG: ${{ vars.MIRROR_CODEBERG_URL }}
+          URL_GITEA: ${{ vars.MIRROR_GITEA_URL }}
+        run: |
+          set -eu
+          umask 077
+          ENVF="$RUNNER_TEMP/mirror.env"
+          : > "$ENVF"
+          echo "MD_MIRROR_NAMES=gitlab codeberg gitea" >> "$ENVF"
+          echo "MD_MIRROR_USER=${MD_MIRROR_USER:-oauth2}" >> "$ENVF"
+          _n=gitlab
+          _u="$URL_GITLAB"
+          _t="$TOK_GITLAB"
+          for _par in "codeberg:$URL_CODEBERG:$TOK_CODEBERG" "gitea:$URL_GITEA:$TOK_GITEA"; do
+            _n="${_par%%:*}"
+            _rest="${_par#*:}"
+            _u="$_rest"
+            _u="${_u%%:*}"
+            _t="${_rest#*:}"
+            echo "MD_MIRROR_${_n}_URL=$_u" >> "$ENVF"
+            if [ -n "$_t" ]; then
+              # The token goes to a FILE (0600): it never goes to the argv of
+              # a process (it would be visible in `ps`) nor to a log.
+              printf '%s' "$_t" > "$RUNNER_TEMP/mirror.$_n.token"
+              chmod 600 "$RUNNER_TEMP/mirror.$_n.token"
+              echo "MD_MIRROR_${_n}_TOKEN_FILE=$RUNNER_TEMP/mirror.$_n.token" >> "$ENVF"
+            fi
+          done
+          # The first mirror (gitlab) is written here because the loop above
+          # starts with the second one.
+          echo "MD_MIRROR_gitlab_URL=$URL_GITLAB" >> "$ENVF"
+          if [ -n "$TOK_GITLAB" ]; then
+            printf '%s' "$TOK_GITLAB" > "$RUNNER_TEMP/mirror.gitlab.token"
+            chmod 600 "$RUNNER_TEMP/mirror.gitlab.token"
+            echo "MD_MIRROR_gitlab_TOKEN_FILE=$RUNNER_TEMP/mirror.gitlab.token" >> "$ENVF"
+          fi
+          echo "--- the mirrors declared (the token is NOT printed) ---"
+          grep -o '^MD_MIRROR_[a-z]*_URL=.*' "$ENVF" | sed 's/=$/=(empty)/'
+      - name: "the mirrors: push (or only the check on the schedule)"
+        env:
+          EVENTO: ${{ github.event_name }}
+        run: |
+          set -eu
+          . "$RUNNER_TEMP/mirror.env"
+          export MD_MIRROR_WORKDIR="$RUNNER_TEMP"
+          if [ "$EVENTO" = "schedule" ]; then
+            echo "the scheduled run only CHECKS the mirrors (it says which one is behind)"
+            sh tools/mirror.sh --check
+          else
+            sh tools/mirror.sh --push
+          fi
+      - name: "the report of the mirrors"
+        if: always()
+        run: |
+          {
+            echo "### The mirrors";
+            echo;
+            echo "| mirror | state |";
+            echo "|---|---|";
+            echo "| the check of `tools/mirror.sh` is in the log of the job |";
+            echo;
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true

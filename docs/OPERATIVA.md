@@ -20,6 +20,8 @@
 8. [The language rule](#8-the-language-rule)
 9. [Coordination](#9-coordination)
 10. [What is missing](#10-what-is-missing)
+11. [Going private: what the owner has to do](#11-going-private-what-the-owner-has-to-do)
+12. [The mirrors](#12-the-mirrors)
 
 ---
 
@@ -340,3 +342,69 @@ committing.
 | **`docs/ROTACION-CREDENCIALES.md` still lists the Google keys as pending** | the memory topic records that as "ROTATE NOW, still PENDING". Whether they have been rotated since is **NOT VERIFIED**. |
 | **Two rules contradict each other in the documents** | `docs/PROTOCOLO_FOCKA.md` says the agents do not push to `main`; the owner's order of 2026-11-24 says they all do. `OPERATIVA.md` states the current one; `PROTOCOLO_FOCKA.md` was **not** modified (this task writes only new files). |
 | **The secret file locations are not in one place** | they are spread over `/workspace/md-secrets/`, `/workspace/.secrets/` and the device. |
+
+## 11. Going private: what the owner has to do
+
+MEASURED (2026-12-04, the private-repository lane).  **None of this can be
+done from an agent**: the accounts, the repositories and the tokens belong to
+the owner.  This is the exact list, in the order it has to be done.
+
+| # | What | Where | Why |
+|---|---|---|---|
+| 1 | Create the mirror repositories (empty is fine) | GitLab, Codeberg, Gitea | a public copy of the code and of the releases |
+| 2 | Create a token of each mirror with the permission to push | the three forges | the push of the mirror |
+| 3 | Save the tokens as secrets of the repository | Settings -> Secrets -> Actions: `MIRROR_GITLAB_TOKEN`, `MIRROR_CODEBERG_TOKEN`, `MIRROR_GITEA_TOKEN` | the token never goes in the code nor in a log |
+| 4 | Save the URLs as variables | Settings -> Secrets and variables -> Actions -> Variables: `MIRROR_GITLAB_URL`, `MIRROR_CODEBERG_URL`, `MIRROR_GITEA_URL` | the URL has **no** credential in it |
+| 5 | Set the budget variables | the same page (Variables): `MEGADAEMON_CANCELAR_PUSHES=true`, `MEGADAEMON_BUILDER=["self-hosted","linux","x64"]`, `MEGADAEMON_ARTEFACTOS_DIAS=1` | the free plan has 2,000 minutes a month and the current rhythm needs 87,243 (see `CI.md`, section 9) |
+| 6 | Plant the GitHub token in the vault of the phone | the cockpit (the panel of credentials, `POST /api/credenciales`) or by hand: `printf %s ghp_... > /data/local/tmp/megadaemon/state/.gh_token` and `chmod 600` it | the phone downloads the manifest and the assets **without** a token today: with a private repository it would never update itself |
+| 7 | Register a self-hosted runner (optional but the one that saves the minutes) | the machine of the owner, with the label `self-hosted,linux,x64` | the 3 heavy jobs are 40.51 of the 54.53 minutes a run |
+| 8 | Delete the old artifacts | the API: `gh api repos/boolforge/megadaemon/actions/artifacts?per_page=100` and delete them one by one | there are 9.17 GiB and the free plan gives 500 MB |
+| 9 | Run the budget gate by hand | Actions -> `presupuesto` -> Run workflow | it measures the real cost and says if the plan survives |
+| 10 | **Change the visibility** (the LAST step) | Settings -> General -> Danger zone -> Change repository visibility -> Private | until this moment the public URL keeps working: the order protects the phone |
+
+### 11.1 The two things that break and how they are covered
+
+| What breaks | How it is covered |
+|---|---|
+| the phone downloads `latest.json` and the assets from the public URL | `self_update.rs` reads the token of the vault and downloads through the API (`Authorization`); with no token it falls back to the public URL |
+| the installer downloads the bundle from the release | `deploy/megadaemon-oneliner.sh` and `tools/megadaemon-movil.sh` send the `Authorization` header (the token in a 0600 file, never in the argv) |
+| the CI publishes the release | the job `release` publishes through the API when the repository is private |
+| the boot of the installer (it is downloaded with a `curl` of the user) | the self-contained installer (`megadaemon-movil-autocontenido.sh`) can be fetched with the token: `curl -fsSL -H "Authorization: Bearer <token>" https://github.com/boolforge/megadaemon/releases/latest/download/megadaemon-movil-autocontenido.sh -o md.sh` |
+
+### 11.2 The token of the repository in the CI
+
+The job `release` publishes with `GITHUB_TOKEN` (the one of the workflow):
+it is enough to write in the repository, but **it cannot read a private
+repository from another machine**.  If the owner wants the CI to push to a
+private mirror, the token of the mirror is a separate secret (step 3).
+
+## 12. The mirrors
+
+The mirrors are the constant public copies of the repository.  They are
+pushed by `.github/workflows/mirror.yml` and checked by
+`tools/mirror.sh`.
+
+| When | What |
+|---|---|
+| every push to `main`, every tag `v*`, every published release | `main` and every tag are pushed to the mirrors |
+| every day at 05:23 | the check: which mirror is **behind** (and by how many commits) or **diverged** |
+
+The check **fails** the job when a mirror is behind: a mirror that is behind
+is worse than no mirror, because whoever downloads from it gets an old
+binary believing it is the new one.
+
+To run the check by hand (on a machine with the repository):
+
+```sh
+MD_MIRROR_GITLAB_URL=https://gitlab.com/<owner>/<repo>.git MD_MIRROR_NAMES=gitlab   sh tools/mirror.sh --check
+```
+
+The rules of the mirrors:
+
+* the push is **never** `--force`: the hard rule of the repository (never
+  rewrite `main`) applies to the mirrors too; if a mirror diverges, the
+  push fails and the check says so;
+* the token of a mirror is a **secret**: it goes to a 0600 file and it is
+  read by an askpass script, so it is never in the argv of a process nor in
+  a log;
+* a mirror without a token is skipped: a public mirror does not need one.

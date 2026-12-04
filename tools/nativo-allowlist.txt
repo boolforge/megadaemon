@@ -81,8 +81,9 @@ tools/md_backup_prueba.sh|145|pendiente|PRODUCTO: tiene que pasar a nativo (Fase
 tools/md_backup_prueba_launch.sh|22|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/md_mcp.sh|127|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/mdmcp.sh|90|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/megadaemon-movil.sh|1027|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/megadaemon-movil.sh|1086|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan). MEASURED 2026-12-04 (the private-repository lane): +59 lines for the AUTH of the vault (the downloads carry the Authorization header because a private repository does NOT serve the assets without it).
 tools/megadaemon_local_doctor.sh|218|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/mirror.sh|214|queda|INFRA DEL CI: the MIRRORS of the repository (it pushes main and the tags to GitLab, Codeberg and Gitea and says which mirror is behind). It is shell because it lives in the CI and it is installed neither in the phone nor in the server.
 tools/mitm-sqlite.sh|18|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/nh_backup_phone.sh|85|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/phone_mcp.sh|63|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
