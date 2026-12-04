@@ -44,7 +44,8 @@ El servidor expone el grafo de trabajo por HTTP y el acceso movil por la ruta de
 
 - **Puerto directo:** `src/audit_bundle.rs` (`AUDIT_BUNDLE_SCHEMA`) -> `rust-core/src/recordings.rs`.
 - **Puerto directo:** `src/receipts.rs` (`build_chain`) -> `rust-core/src/call_recorder.rs`.
-- **Puerto directo:** `src/self_improve.rs` (`ArtifactEvolution`) -> `rust-core/src/agent_mejora.rs`.
+- **Puerto directo:** `src/self_improve.rs` (`ArtifactEvolution`) -> `rust-core/src/evolucion_artefacto.rs`.
+- **Puerto aplicado (2026-12-04):** la pieza vive en `rust-core/src/evolucion_artefacto.rs`, con 8 tests propios, en el commit dbf27551. Va en un modulo propio y no en `agent_mejora.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
 
 ## Riesgos
 

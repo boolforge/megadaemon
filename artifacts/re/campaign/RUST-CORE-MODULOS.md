@@ -169,6 +169,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/env_introspect.rs
 - rust-core/src/es_eid.rs
 - rust-core/src/eventos.rs
+- rust-core/src/evolucion_artefacto.rs
 - rust-core/src/format_oracle.rs
 - rust-core/src/freezer.rs
 - rust-core/src/frida_dbi.rs
@@ -182,6 +183,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/go_retool.rs
 - rust-core/src/gobook.rs
 - rust-core/src/google_auth.rs
+- rust-core/src/grupo_rutas.rs
 - rust-core/src/historial_rechazos.rs
 - rust-core/src/hooks_bridge.rs
 - rust-core/src/hooks_payload.rs
