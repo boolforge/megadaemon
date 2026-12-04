@@ -52,6 +52,11 @@ libloading = "0.8"
 # payload de hooks que se inyecta en el móvil (`crates/injector-payload`).
 # Sin dependencias externas (ver `crates/redact/Cargo.toml`).
 megadaemon-redact = { path = "../crates/redact" }
+# The CDP client of the web versions (the WebSocket, the protocol of the
+# DevTools and the automation API).  It is a crate of its own for the same
+# reason as the gates: the part that speaks a protocol does NOT need the
+# device, so it compiles in seconds and it is tested without a browser.
+megadaemon-webcdp = { path = "../crates/webcdp" }
 # KDF del motor de backup: **Argon2id** (RFC 9106), el mismo KDF que mide
 # Swift Backup. `default-features = false` + `alloc` deja fuera `password-hash`
 # y `rand` => **cero dependencias de entropía del sistema** (Android no siempre

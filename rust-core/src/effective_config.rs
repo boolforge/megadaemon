@@ -2265,6 +2265,19 @@ crate::seccion_knobs! {
         device_read_chunk_timeout_ms: u64 = 120000, rango 0..=3600000;
         /// The cookies of a session that are kept.
         web_cookies_max: u64 = 40, rango 0..=1000000;
+        /// MEASURED (2026-12-04, the boss): the endpoint of the browser of
+        /// the device.  It is the abstract socket of Chrome
+        /// (chrome_devtools_remote) or of a WebView
+        /// (webview_devtools_remote_<pid>), or a TCP address
+        /// (tcp:host:port) for the Chromium of the PC.  Empty: the daemon
+        /// discovers the socket that is open.
+        web_cdp_endpoint: str = "";
+        /// The timeout of a call of the browser, in milliseconds.
+        web_cdp_timeout_ms: u64 = 30000, rango 0..=3600000;
+        /// The timeout of the wait of an element of the page, in milliseconds.
+        web_cdp_wait_ms: u64 = 15000, rango 0..=3600000;
+        /// The maximum number of attachments that are saved per page.
+        web_cdp_attachments_max: u64 = 20, rango 0..=1000;
         /// The timeout and the cap of the output of the HTTP pull of the web.
         web_http_timeout_ms: u64 = 60000, rango 0..=3600000;
         /// Max bytes of the answer of the HTTP call of the web sync.

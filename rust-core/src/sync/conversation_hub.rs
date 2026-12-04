@@ -130,6 +130,14 @@ pub const SOURCES: &[SourceSpec] = &[
         automatic: true,
     },
     SourceSpec {
+        id: "web_versions",
+        label: "The web versions of the services (the pages that the browser of the phone has open: the DevTools socket of Chrome or of a WebView, no adb needed)",
+        origin: crate::sync_chats::Origin::WebApi,
+        access: crate::sync_chats::AccessLevel::Completo,
+        needs_network: true,
+        automatic: false,
+    },
+    SourceSpec {
         id: "exports",
         label: "Official exports on disk (ChatGPT, Anthropic, Takeout)",
         origin: crate::sync_chats::Origin::Export,
@@ -167,6 +175,14 @@ pub struct HubMessage {
     pub kind: String,
     /// `false` when the content does not come from the real schema.
     pub verified: bool,
+    /// The attachments of the message (the picture, the audio, the file).
+    ///
+    /// MEASURED (2026-12-04, the boss): "any attachment of any conversation
+    /// (his and the other party's) has to be extracted and saved, and
+    /// everything has to be processable by an LLM".  The web versions of the
+    /// services carry them from the page: the route of the attachments
+    /// (`attachments.rs`) serves the bytes of the device.
+    pub attachments: Vec<Value>,
 }
 
 /// A conversation in the neutral shape of the hub.
@@ -335,6 +351,7 @@ fn collect_source(id: &str, options: &Options) -> SourceResult {
         "whatsapp" => collect_whatsapp(options.max_per_source),
         "telegram" => collect_telegram(options.max_per_source),
         "exports" => collect_exports(options.max_per_source),
+        "web_versions" => collect_web_versions(options.max_per_source),
         "drive" => collect_drive(options.max_per_source),
         other => SourceResult::failed(format!("unknown source: {other}")),
     }
@@ -409,6 +426,42 @@ fn collect_telegram(max: usize) -> SourceResult {
         }
     }
     SourceResult::ok(convs)
+}
+
+/// The conversations that the browser of the phone has OPEN.
+///
+/// MEASURED (2026-12-04, the boss): the web versions are a source of
+/// conversations like any other.  This one READS the pages that are already
+/// open: it never navigates (that would take the page of the owner away)
+/// and it never sends anything.
+///
+/// THE ACCOUNT IS PART OF THE KEY: the id of the conversation is
+/// "<id of the account>@<id of the target>", so two accounts of the same
+/// service NEVER merge into one conversation.
+///
+/// The documents carry the attachments that the page loaded, so the route
+/// of the attachments (`attachments.rs`) serves them like the ones of a
+/// message of WhatsApp.
+fn collect_web_versions(max: usize) -> SourceResult {
+    let documents = crate::web_cdp::open_pages(max);
+    let mut convs = Vec::new();
+    let mut notes = Vec::new();
+    for doc in &documents {
+        if let Some(c) = from_search_doc(doc, "web_versions") {
+            convs.push(c);
+        }
+    }
+    if convs.is_empty() {
+        notes.push(
+            "the browser of the phone has no page of a service open (or there is no browser at all)"
+                .to_string(),
+        );
+    }
+    SourceResult {
+        conversations: convs,
+        notes,
+        error: None,
+    }
 }
 
 /// The conversations already in the AI app store (the one the search reads).
@@ -769,6 +822,7 @@ fn read_transcript(path: &Path) -> Vec<HubMessage> {
             text: content,
             kind: "text".to_string(),
             verified: true,
+            attachments: Vec::new(),
         });
     }
     out.into()
@@ -898,6 +952,11 @@ fn from_search_doc(doc: &Value, source_id: &str) -> Option<HubConversation> {
                     .get("verified")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(true),
+                attachments: m
+                    .get("attachments")
+                    .and_then(|v| v.as_array())
+                    .cloned()
+                    .unwrap_or_default(),
             });
         }
     }
@@ -988,6 +1047,7 @@ fn from_chat_conversation(
                 text: m.text.clone(),
                 kind: m.kind.clone(),
                 verified: m.verified,
+                attachments: Vec::new(),
             })
             .collect(),
     }
@@ -1006,6 +1066,7 @@ fn to_search_doc(c: &HubConversation) -> Value {
                 "ts": m.ts as f64,
                 "kind": m.kind,
                 "verified": m.verified,
+                "attachments": m.attachments,
             })
         })
         .collect();
@@ -1554,6 +1615,7 @@ mod tests {
                     text: "the first message".to_string(),
                     kind: "text".to_string(),
                     verified: true,
+                    attachments: Vec::new(),
                 },
                 HubMessage {
                     id: "m2".to_string(),
@@ -1562,6 +1624,7 @@ mod tests {
                     text: "the second message".to_string(),
                     kind: "text".to_string(),
                     verified: true,
+                    attachments: Vec::new(),
                 },
             ],
         }

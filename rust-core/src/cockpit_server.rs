@@ -3945,6 +3945,29 @@ fn handle_client(mut stream: TcpStream) {
             let r = sync_web::ingest_export(&path);
             send_json(&mut stream, &r);
         }
+        // v13.5 — The web versions of the services: the browser of the phone
+        // (the DevTools socket of Chrome or of a WebView; the daemon runs as
+        // root, so there is no adb in the middle), the recipes of every
+        // service and the send with its confirmation.
+        //
+        // GET  /api/web/status   -> the state of the browser
+        // GET  /api/web/recipes  -> the table of the recipes
+        // POST /api/web/open     -> opens a page
+        // POST /api/web/eval     -> runs JavaScript in the page
+        // POST /api/web/send     -> sends a message (it ALWAYS asks first)
+        // POST /api/web/login    -> runs the login until it needs a human
+        // POST /api/web/flow     -> runs a flow of the recipe
+        _ if path.starts_with("/api/web/") => {
+            match crate::web_cdp::route(path, &body_json) {
+                Some(r) => send_json(&mut stream, &r),
+                None => send_http_response(
+                    &mut stream,
+                    404,
+                    "application/json",
+                    b"{\"error\":\"unknown_route\"}",
+                ),
+            }
+        }
         "/api/conversations/search" => {
             let q: String = body_json
                 .get("query")

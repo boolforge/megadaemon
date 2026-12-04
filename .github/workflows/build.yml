@@ -277,6 +277,14 @@ jobs:
         # daemon => sus tests NUNCA se ejecutaban en el CI, y su bug (en
         # texto plano `password=` no se redactaba) llego al payload.
         run: cargo test --manifest-path crates/redact/Cargo.toml --lib
+      - name: "Tests del cliente CDP de las web versions (fuera del workspace)"
+        # MEASURED (2026-12-04): `crates/webcdp` es el cliente del protocolo
+        # de las web versions de los servicios (el WebSocket, el JSON-RPC del
+        # DevTools y las recetas).  Fuera del workspace del daemon => sus
+        # tests tampoco se ejecutaban: se compila y se prueba aqui.
+        # El test contra un Chromium REAL es `#[ignore]`: el CI no tiene
+        # navegador (ver crates/webcdp/tests/real_chromium.rs).
+        run: cargo test --manifest-path crates/webcdp/Cargo.toml --lib --tests
       - name: "Tests: la suite completa (los rojos CONOCIDOS no bloquean; los demás, sí)"
         # AUDIT-CI-02 (medido el 2026-11-21): antes esto era
         # `cargo test --all-targets || echo warning`, es decir, `continue-on-error`

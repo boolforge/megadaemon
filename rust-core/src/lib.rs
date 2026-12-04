@@ -44,6 +44,13 @@ pub mod accounts;
 // the apps).  This module reads them into the store of the accounts.
 #[path = "sync/device_accounts.rs"]
 pub mod device_accounts;
+// MEASURED (2026-12-04, the boss): "all the services have a web version and
+// I want them automated: get, send and even configure, some kind of
+// Puppeteer for the web stuff".  The web versions live in their own file
+// (the #[path] keeps it where it is) and they speak the protocol of the
+// DevTools through the crate `megadaemon-webcdp`.
+#[path = "sync/web_cdp.rs"]
+pub mod web_cdp;
 pub mod acp_schema;
 pub mod acp_session_store;
 pub mod adb_client;

@@ -900,7 +900,7 @@ pub fn list_accounts(service: Option<&str>) -> Value {
 // Definiciones MCP
 // --------------------------------------------------------------------------- //
 pub fn tool_definitions() -> Value {
-    json!([
+    let mut defs = json!([
         {
             "name": "sync_conversations",
             "description": "Synchronises automatically the conversations of the AI apps on the device (ChatGPT, Claude, Gemini, DeepSeek, Kimi, Perplexity, Mistral, Copilot, Poe) by reading their private stores, normalising them and saving them in the MegaDaemon store. Idempotent: synchronising again does not duplicate.",
@@ -1103,12 +1103,23 @@ pub fn tool_definitions() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "source": { "type": "string", "description": "Import only this source (sync_store, chat_store, antigravity_sessions, messaging_snapshots, whatsapp, telegram, exports, drive)." },
+                    "source": { "type": "string", "description": "Import only this source (sync_store, chat_store, antigravity_sessions, messaging_snapshots, whatsapp, telegram, exports, drive, web_versions)." },
                     "include_network": { "type": "boolean", "default": false, "description": "Also runs the sources that need the network (Drive)." }
                 }
             }
         }
-    ])
+    ]);
+    // MEASURED (2026-12-04, the boss): the web versions of the services are
+    // tools too (web_open, web_eval, web_send, web_login, web_flow,
+    // web_recipes, web_status).  They live in their own file (and in their
+    // own crate) because they speak a protocol, not because of the
+    // conversations.
+    if let Some(list) = defs.as_array_mut() {
+        if let Some(web) = crate::web_cdp::tool_definitions().as_array() {
+            list.extend(web.clone());
+        }
+    }
+    defs
 }
 
 /// Despacha las herramientas de sync.
@@ -1254,7 +1265,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 Some(crate::conversation_hub::import_source(&source))
             }
         }
-        _ => None,
+        // MEASURED (2026-12-04): the web versions (web_open, web_eval,
+        // web_send, web_login, web_flow, web_recipes, web_status) are the
+        // last of the chain: the other registries keep their names.
+        _ => crate::web_cdp::dispatch(name, args),
     }
 }
 
