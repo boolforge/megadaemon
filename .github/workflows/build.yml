@@ -61,6 +61,11 @@ jobs:
           "$BIN" nativo
           "$BIN" python
           "$BIN" modulos rust-core/src
+          # MEASURED (2026-12-04, el jefe): "los knobs tienen que ser utiles
+          # y ser usados por todos".  De 72 knobs documentados, 53 no los
+          # leia nadie (decoracion).  Este gate mide cuantos se leen DE
+          # VERDAD y su ratchet no deja que el numero vuelva a subir.
+          "$BIN" knobs
           "$BIN" self-test
       # MEASURED (2026-12-01): three PURE test banks (no cargo, no network, no
       # phone) that were NOT in the CI: nobody ran them, so nobody saw their

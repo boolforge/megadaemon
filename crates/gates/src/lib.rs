@@ -37,6 +37,7 @@ pub mod modulos;
 pub mod nativo;
 pub mod propietario;
 pub mod python_ratchet;
+pub mod knobs;
 pub mod sintaxis;
 pub mod tipos;
 pub mod ui;
@@ -70,6 +71,7 @@ pub fn main_como_binario() -> ExitCode {
         "python" => python_ratchet::cmd(&args[1..], &raiz_repo()),
         "modulos" => modulos::cmd(&args[1..], &raiz_repo()),
         "higiene" => higiene::cmd(&args[1..], &raiz_repo()),
+        "knobs" => knobs::cmd(&args[1..], &raiz_repo()),
         "unsafe" => unsafe_gate::cmd(&args[1..], &raiz_repo()),
         "nativo" => nativo::cmd(&args[1..], &raiz_repo()),
         "arnes" => arnes::cmd(&args[1..], &raiz_repo()),
@@ -101,6 +103,9 @@ fn usage() {
     println!("md-gates python [--medir] [--self-test]   (the ratchet of Python)");
     println!("md-gates modulos [dir] [--self-test]        (every module declaration resolves)");
     println!("md-gates higiene [dir]                    (nothing declared twice, nothing undeclared)");
+    println!(
+        "md-gates knobs [--medir]                   (how many documented knobs are really read)"
+    );
     println!("md-gates unsafe [--print|--update]        (the ratchet of the unsafe)");
     println!(
         "md-gates nativo                           (the meter and the gate of the nativization)"

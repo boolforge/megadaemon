@@ -7,7 +7,7 @@
 //! MEASURED (2026-12-03): the `ui-chromium` job was GREEN without validating
 //! anything (the same mistake, not repeated).
 
-use crate::{arnes, higiene, lex, nativo, propietario, sintaxis, ui, unsafe_gate, yaml};
+use crate::{arnes, higiene, knobs, lex, nativo, propietario, sintaxis, ui, unsafe_gate, yaml};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -189,6 +189,9 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
 
     // --- the hygiene: a module declared twice and one undeclared ---------
     out.push(("higiene", higiene::self_test()));
+
+    // --- the knobs: a documented knob that nobody reads ------------------
+    out.push(("knobs", knobs::self_test()));
 
     // --- the meters: the counters of the unsafe directive ------------------
     {
