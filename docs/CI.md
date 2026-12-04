@@ -332,7 +332,7 @@ The free plan of a personal account (measured in the GitHub docs):
 | # | Scenario | min/run | runs/day | min/month | vs the free plan |
 |---|---|---|---|---|---|
 | S0 | today (the repository is public, the minutes are free) | 54.53 | 53.33 | 87,243 | 43.6x |
-| S1 | `MEGADAEMON_CANCELAR_PUSHES=true` (the superseded pushes are cancelled) | 54.53 | 15.04 | 24,602 | 12.3x |
+| S1 | `MEGADAEMON_CANCELAR_PUSHES=true` (the superseded pushes are canceled) | 54.53 | 15.04 | 24,602 | 12.3x |
 | S2 | S1 + `MEGADAEMON_BUILDER` (the 3 heavy jobs on a self-hosted runner: 40.51 of the 54.53) | 14.02 | 15.04 | 6,325 | 3.2x |
 | S3 | S2 + a nightly build and the PRs (4 runs a day) | 14.02 | 4.00 | 1,682 | **0.8x (it fits)** |
 | S4 | everything on a self-hosted runner | 0 | 53.33 | 0 | free |
