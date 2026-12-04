@@ -1,0 +1,196 @@
+# MegaDaemon backlog (living)
+
+MEASURED (2026-12-04, the boss): "write absolutely everything down in the
+backlog, never lose focus".  This file is the single list of everything that
+is pending for MegaDaemon.  It is imperative:
+
+* Every ask, finding or failure gets an ID and a line here in the same turn it
+  appears.  Nothing is dropped: items are CLOSED, never deleted, and a closed
+  item keeps the commit that closed it.
+* Each item carries a state (`open`, `doing`, `blocked`, `done`), its lane, and
+  the NEXT ACTION (one concrete step) so that any session can resume it.
+* Any session that starts working on MegaDaemon reads this file first and
+  updates it before it ends.
+* New text in American English.  The original language of conversation content
+  is never translated.
+
+## Lane A - Conversations (what the boss sees)
+
+- **A1** open - The conversations view cannot be opened from the navigation and
+  the list mixes every service in one table.  Evidence: `#tab-conversations` is a
+  `subnav__btn hidden` in `web/cockpit_v2.html`; the probe
+  `/workspace/scratch/ui/probe_conv.py` could not click it.  NEXT: find the
+  section that owns the view, make it reachable, split the list into per-service
+  sections, and verify on the phone with Playwright.
+- **A2** open - Opening one conversation must show every message with its
+  original text (no translation) in a thread layout like the original app
+  (roles, dates, attachments).  NEXT: thread view + server-side pagination.
+- **A3** open - Search, filter and pagination on the server: today the UI asks
+  for 200 conversations and paints them all.  NEXT: add `service`, `q`,
+  `offset`, `limit` to the tool and to the route.
+- **A4** open - Per-service interfaces that mirror the original apps (ChatGPT,
+  Claude, Gemini, DeepSeek, Grok, MiniMax, Kimi, WhatsApp, Telegram,
+  Antigravity): their options, features and capabilities.  NEXT: the research
+  reports (`/workspace/scratch/research/nativo`) -> capability matrix -> one UI
+  per service.
+- **A5** open - Reply to a conversation through the service's own systems and
+  servers.  NEXT: adapters per service behind a confirmation gate (draft by
+  default; sending is an explicit action), after the research.
+- **A6** open - Telegram and the other Telegram clients (official, X, Plus,
+  Nagram, Nekogram, AyuGram, Web, Desktop): read from the device and reply.
+  NEXT: research report (`/workspace/scratch/research/telegram`) -> extractor
+  per client (`rust-core/src/messaging.rs` already has a Telegram schema).
+- **A7** open - Antigravity: replicate and instrument more (endpoint, gateway,
+  sessions, models).  NEXT: research report -> gap list.
+- **A8** open - Install the next release on the phone and verify the
+  conversations view with the WhatsApp chats.
+- **A9** done - The first WhatsApp import reads the newest 200 messages of every
+  chat (commit b2d2857a).
+
+## Lane B - Knobs
+
+- **B1** doing - Salvage the dead fronts' sweep (107 files, +5,735/-1,314): the
+  sweep DELETED the declarative authorship (`seccion_knobs!`), reads 427 keys
+  that are declared nowhere, and left two compile blockers
+  (`hooks_bridge.rs` duplicate `perm_inyector`, `seere_v11.rs` 14 missing
+  helpers), a dead alias (`drive.tablón`) and a broken type bank (`inject.rs`
+  reads `crate::effective_config`).  A subagent is fixing the five files; the
+  gates must pass afterwards.
+- **B2** open - Split the salvage into verifiable batches (proveedores/modelos,
+  red/protocolos, datos/backups, the rest).  Each batch is staged against HEAD,
+  checked with `md-gates knobs --medir`, `higiene`, `tipos`, `modulos`,
+  `sintaxis`, `lang`, and verified by CI.
+- **B3** open - The 9 untracked integration tests
+  `rust-core/tests/antigravity_*_banco.rs` (consistent with the tree) go into
+  the batch that touches their modules.
+- **B4** open - `modelos`: 20 declared knobs are never read; that part of the
+  sweep is half-written.
+
+## Lane C - Agentic system
+
+- **C1** open - Agentic delegation of the proposals that no knob fixes: send
+  them to an LLM/agent that solves them (`rust-core/src/agent_ajustes.rs`).
+- **C2** open - Integrate the Mavis harness into MegaDaemon at 100%: sessions,
+  memory topics, subagents, skills, hooks, scheduled tasks, secrets and MCP.
+  MegaDaemon already exposes `/mcp`.  NEXT: inventory and phased plan
+  (`/workspace/scratch/research/harness`).
+- **C3** open - Self-improvement loop: at every failure, produce the fix, so the
+  system gets more stable, robust, efficient, capable, versatile and powerful.
+- **C4** open - Agent credits and budget: visible and respected.
+- **C5** blocked - Subagents die with the plan's token ceiling (2056); the work
+  falls back to serial execution.
+
+## Lane D - Documentation, structure, Rust
+
+- **D1** doing - Document 100% of the information of the conversation in `docs/`
+  (a subagent is writing the set; this backlog is part of it).
+- **D2** open - Improve the structure of the repository: incremental,
+  non-breaking, and never moving files that other sessions are editing.
+- **D3** open - Convert and integrate Rust into MegaDaemon: inventory of what is
+  still Python or shell and the migration order.
+- **D4** doing - This backlog: every new ask lands here with an ID.
+
+## Lane E - Phone
+
+- **E1** open - The published channel and the relay `mdtmfnc.duckdns.org` are
+  stale or down; only the current quick tunnel works.
+- **E2** open - Voice, NPU/NNAPI without fallback, attachments, dogfood with
+  `code.task`, Antigravity disconnected.
+- **E3** open - The daemon takes about three minutes to come back after
+  `reiniciar`.
+
+## Lane F - Reverse engineering
+
+- **F1** open - Catalog the 6 RE sources (bootrom USB, Exynos hacking, ionstack
+  S21, GlobalConfusion, op-co, impalabs NPU).
+- **F2** open - Reverse engineer everything the boss provides and reuse its code
+  and concepts, with licenses checked; pirated material is discarded.
+- **F3** open - The RE campaign in `artifacts/re/campaign` belongs to another
+  session: do not stage it from this integration.
+
+## Lane G - CI and quality
+
+- **G1** doing - The installer bench scenario B05 is flaky: `pgrep` can return
+  the `setsid` wrapper, and the assertion never checks equality because of the
+  `&&` in the argument list of `comprobar`.  A subagent is fixing it and
+  proving it.
+- **G2** open - `md-gates tipos` fails because `inject.rs` reads
+  `crate::effective_config` and the harness does not provide it.
+- **G3** blocked - `cargo check` of the crate dies with OOM in the sandbox; CI is
+  the only oracle.
+- **G4** blocked - Writes to the memory service fail ("Insufficient
+  resources").
+- **G5** open - Watch the CI of `b2d2857a` (WhatsApp) to the end.
+
+## Lane H - Housekeeping
+
+- **H1** open - English migration under the ratchet (`cockpit_server.rs`, 477
+  lines).
+- **H2** open - `state/` files are tracked but regenerated by the daemon
+  (warnings of `md-gates estado`).
+
+## Lane I - Total ingestion and one database
+
+- **I1** open - Full-fidelity ingestion: every message of every conversation and
+  every attachment, 100% copies, processed in chunks when needed.  NEXT: the
+  design in `/workspace/scratch/research/datos` and the inventory of what is
+  truncated today (cap of messages per conversation, the JSON store, the
+  attachments that are not imported, the cursors that skip old messages).
+- **I2** open - ONE ultra-optimized database for everything: conversations,
+  messages, attachments, tags, reminders, alerts, ideas and agent memory, with
+  efficient compression.
+- **I3** open - Tagging, ordering and organization of all that information.
+- **I4** open - Complete backups to Drive: chunked, resumable, encrypted and
+  restorable.
+- **I5** open - The agentic system uses all of it for reminders, alerts, ideas
+  for agents and everything else that can be derived from it.
+
+## Lane J - Continuous learning and massive memory
+
+- **J1** open - Constant agentic loops on FREE accounts: providers, limits,
+  rotation, budgets and circuit breakers.  NEXT: the research in
+  `/workspace/scratch/research/cuentas-gratuitas`.
+- **J2** open - Strategies for context limits (chunking, map-reduce,
+  hierarchical summaries, retrieval) and tests that detect errors and show how
+  to look for them.
+- **J3** open - A massive memory system usable by the smallest LLM and by the
+  largest one.
+- **J4** open - Total self-learning and self-improvement, including agentic
+  capabilities.
+
+## Lane K - MegaDaemon as the worker (free accounts)
+
+- **K1** open - Assign tasks to MegaDaemon and get the results back: the task
+  carries a FULL specification (goal, context, constraints, acceptance criteria,
+  files, output format), MegaDaemon plans and executes it with the agent loop on
+  FREE accounts, and returns the result and the artifacts, so the load on the
+  harness drops.  NEXT: inventory of what exists (`POST /api/v2/trabajos`,
+  `task_scheduler.rs`, `job_queue.rs`, the `code.task` capability, `providers.rs`)
+  and the first end-to-end path: submit, poll, result.
+- **K2** open - The free accounts, their limits and the rotation: research in
+  `/workspace/scratch/research/cuentas-gratuitas` (J1).
+- **K3** open - The harness integrated into MegaDaemon (C2) and every code
+  improvement applied in MegaDaemon itself, in Rust.
+
+## Lane L - Reuse of the code the boss provides
+
+- **L1** open - The campaign has 638 candidate ports in 184 dossiers
+  (`artifacts/re/campaign/puertos-global.json`) and `PUERTOS-APLICADOS.md`
+  lists 76 ports applied, but only 2 of their modules are in `main`
+  (`veredicto_permisos.rs`, `clase_consecuencia.rs`): the rest live in a branch
+  that was never merged.  NEXT: find that branch, verify it and bring its
+  ports into `main` in batches with their tests.
+- **L2** open - The license policy of the campaign: MIT and Apache-2.0 are
+  copied with attribution; GPL and AGPL are copied with a note in the license
+  of the daemon; a repository without a license is reimplemented; pirated
+  material is discarded.
+- **L3** open - The ports that serve the open lanes go first: conversations
+  (sync, messaging, WhatsApp, Telegram), the agent (loop, delegation, memory),
+  the free accounts (providers, quotas) and the tasks.
+
+## Working rules (the boss, 2026-12-04)
+
+- Everything is written here; nothing is lost; focus is never dropped.
+- Parallelize: the work that does not need the integrator runs in subagents.
+- Optimize: fewer round trips, fewer tokens, smaller diffs, one commit per
+  scope.
