@@ -675,7 +675,9 @@ pub fn get_conversation(service: &str, id: &str) -> Value {
     let store = load_store();
     match store.get(&key(service, id)) {
         Some(v) => json!({ "ok": true, "conversation": v }),
-        None => json!({ "ok": false, "error": "not_found", "hint": "that conversation does not exist" }),
+        None => {
+            json!({ "ok": false, "error": "not_found", "hint": "that conversation does not exist" })
+        }
     }
 }
 
@@ -716,6 +718,18 @@ pub fn tool_definitions() -> Value {
             "name": "conversation_stats",
             "description": "Status of the conversation store: number of conversations and messages per service, last synchronisation and supported services.",
             "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "get_conversation",
+            "description": "One FULL conversation with ALL its messages (service + id): what the Web UI opens.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "service": { "type": "string" },
+                    "id": { "type": "string" }
+                },
+                "required": ["service", "id"]
+            }
         },
         {
             "name": "list_conversations",
@@ -816,6 +830,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             ))
         }
         "conversation_stats" => Some(status()),
+        "get_conversation" => Some(get_conversation(&s("service"), &s("id"))),
         "list_conversations" => {
             let svc = s("service");
             Some(list_conversations(

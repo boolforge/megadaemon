@@ -68,6 +68,9 @@
     <button class="subnav__btn" id="tab-alertas" role="tab" data-view="alertas" aria-selected="false">Alerts</button>
     <button class="subnav__btn" id="tab-delegacion" role="tab" data-view="delegacion" aria-selected="false">Delegation</button>
     <button class="subnav__btn" id="tab-chat" role="tab" data-view="chat" aria-selected="false">Chat</button>
+    <!-- MEASURED (2026-12-04, the boss): "the conversations cannot be seen in
+         the Web UI".  The hub imports them and nothing showed them. -->
+    <button class="subnav__btn" id="tab-conversations" role="tab" data-view="conversations" aria-selected="false">Conversations</button>
     <button class="subnav__btn" id="tab-movil" role="tab" data-view="movil" aria-selected="false">Phone</button>
     <button class="subnav__btn" id="tab-antigravity" role="tab" data-view="antigravity" aria-selected="false">Antigravity</button>
     <button class="subnav__btn" id="tab-inspect" role="tab" data-view="inspect" aria-selected="false">Inspect</button>
@@ -1141,6 +1144,45 @@
     </section>
 
     <!-- ══════════════════ CHAT (ported de la V1: chat + swarm) ══════════════════ -->
+    <!-- MEASURED (2026-12-04, the boss): the conversations could NOT be seen.
+         This view lists them, searches them and opens one with every
+         message.  The UI only calls and paints. -->
+    <section class="view" id="view-conversations" role="tabpanel" aria-labelledby="tab-conversations" tabindex="-1">
+      <div class="view__head">
+        <h1 class="view__title">Conversations</h1>
+        <span class="view__subtitle" id="conv-sub">everything the daemon has imported from the device</span>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Store</h2>
+          <div class="btn-row">
+            <button class="btn btn--sm btn--ghost" id="conv-refrescar">Reload</button>
+            <button class="btn btn--sm" id="conv-importar">Import now</button>
+          </div>
+        </div>
+        <div id="conv-stats"><p class="muted small">(loading…)</p></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h2 class="card__title">Search</h2></div>
+        <div class="btn-row">
+          <input class="input" id="conv-query" type="search" placeholder="words to look for in every conversation" aria-label="Search conversations">
+          <button class="btn btn--sm btn--primary" id="conv-buscar">Search</button>
+        </div>
+        <div class="mt-3" id="conv-resultados"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h2 class="card__title">Conversations</h2></div>
+        <div class="table-wrap mt-2" id="conv-lista"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h2 class="card__title">Messages</h2></div>
+        <div id="conv-detalle"><p class="muted small">(open a conversation to read it)</p></div>
+      </div>
+    </section>
     <section class="view" id="view-chat" role="tabpanel" aria-labelledby="tab-chat" tabindex="-1">
       <div class="view__head">
         <h1 class="view__title">Chat</h1>
@@ -1713,7 +1755,7 @@ const state = {
 const SECCIONES = [
   { id: "estado",   label: "Status",   vistas: ["resumen", "sistema", "logs", "config", "api"] },
   { id: "enjambre", label: "Swarm", vistas: ["nodos", "tablero", "reparto", "enjambre", "archivos", "alertas"] },
-  { id: "agente",   label: "Agent",   vistas: ["chat", "delegacion"] },
+  { id: "agente",   label: "Agent",   vistas: ["chat", "conversations", "delegacion"] },
   { id: "movil",    label: "Phone",    vistas: ["movil", "antigravity", "inspect", "npu", "vram"] },
   { id: "tools",    label: "Tools",    vistas: ["tools", "re"] }
 ];
@@ -1729,7 +1771,7 @@ const TITULOS = {
   resumen: "Overview", sistema: "System", logs: "Logs", config: "Configuration", api: "API",
   nodos: "Nodes", tablero: "Task board", reparto: "Work distribution",
   enjambre: "Swarm", archivos: "Shared files", alertas: "Alerts",
-  agente: "Agent", delegacion: "Delegation", chat: "Chat",
+  agente: "Agent", delegacion: "Delegation", chat: "Chat", conversations: "Conversations",
   movil: "Phone", antigravity: "Antigravity", inspect: "Inspect",
   npu: "NPU", vram: "VRAM", tools: "Tools", re: "RE / Apps"
 };
@@ -1760,6 +1802,7 @@ const VIEW_LOADERS = {
   movil: loadMovil,
   tools: loadTools,
   chat: loadChat,
+  conversations: loadConversaciones,
   inspect: loadInspect,
   npu: loadNpu,
   vram: loadVram
@@ -2459,6 +2502,102 @@ async function chatCargarModelos() {
   }).join("");
 }
 
+/* ── Conversations ────────────────────────────────────────────────────────
+   MEASURED (2026-12-04, the boss): "the conversations cannot be seen in the
+   Web UI".  The hub imported them and nothing showed them.  The UI only
+   calls the tools and paints what comes back. ─────────────────────────── */
+async function convTool(nombre, args) {
+  return callTool(nombre, args || {});
+}
+
+async function loadConversaciones() {
+  const stats = $("#conv-stats");
+  const lista = $("#conv-lista");
+  if (!stats || !lista) return;
+  try {
+    const s = await convTool("conversation_stats", {});
+    const servicios = s.services || s.servicios || {};
+    const filas = Object.keys(servicios).map(function (k) {
+      const v = servicios[k] || {};
+      return "<tr><td class='mono small'>" + esc(k) + "</td><td class='table__num'>" + esc(v.conversations || 0) +
+        "</td><td class='table__num'>" + esc(v.messages || 0) + "</td></tr>";
+    }).join("");
+    stats.innerHTML = '<div class="table-wrap"><table class="table"><thead><tr><th>Service</th><th>Conversations</th><th>Messages</th></tr></thead><tbody>' +
+      (filas || "<tr><td colspan='3' class='muted small'>no conversations imported yet</td></tr>") + "</tbody></table></div>" +
+      '<div class="small muted mt-2">' + esc("total: " + (s.total_conversations || 0) + " conversations · " + (s.total_messages || 0) + " messages") + "</div>";
+  } catch (e) {
+    stats.innerHTML = '<div class="empty"><div class="empty__title">The store did not load</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+  }
+  try {
+    const l = await convTool("list_conversations", { limit: 200 });
+    const items = l.conversations || [];
+    lista.innerHTML = items.length
+      ? '<table class="table" style="table-layout:fixed;width:100%"><thead><tr><th style="width:22%">Service</th><th>Title</th><th style="width:14%">Messages</th><th style="width:18%"></th></tr></thead><tbody>' +
+        items.map(function (c) {
+          return "<tr><td class='mono small'>" + esc(c.service || "") + "</td>" +
+            "<td class='small' style='word-break:break-word'>" + esc(c.title || "(no title)") + "</td>" +
+            "<td class='table__num'>" + esc(c.messages || 0) + "</td>" +
+            "<td><button class='btn btn--sm' data-conv-open='" + esc(c.service || "") + "|" + esc(c.id || "") + "'>Open</button></td></tr>";
+        }).join("") + "</tbody></table>"
+      : '<div class="empty"><div class="empty__title">No conversations</div><div class="empty__reason">Press "Import now": the hub brings what is on the device.</div></div>';
+  } catch (e) {
+    lista.innerHTML = '<div class="empty"><div class="empty__title">The list did not load</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+  }
+}
+
+async function convAbrir(service, id) {
+  const det = $("#conv-detalle");
+  if (!det) return;
+  det.innerHTML = '<p class="muted small">(loading…)</p>';
+  try {
+    const r = await convTool("get_conversation", { service: service, id: id });
+    const c = r.conversation || {};
+    const msgs = c.messages || [];
+    det.innerHTML = '<div class="notice"><div><div class="notice__title">' + esc(c.title || "(no title)") + "</div>" +
+      '<div class="small muted">' + esc((c.service || "") + " · " + msgs.length + " message(s)") + "</div></div></div>" +
+      (msgs.length
+        ? msgs.map(function (m) {
+            const rol = m.role || m.author || m.from || "message";
+            const txt = (m.text !== undefined ? m.text : (m.content !== undefined ? m.content : JSON.stringify(m)));
+            return '<div class="card mt-2"><div class="small muted strong">' + esc(rol) + '</div><pre class="logbox mono mt-2">' + esc(String(txt)) + "</pre></div>";
+          }).join("")
+        : '<p class="muted small mt-2">(this conversation has no messages)</p>');
+  } catch (e) {
+    det.innerHTML = '<div class="empty"><div class="empty__title">It could not be opened</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+  }
+}
+
+async function convBuscar() {
+  const q = ($("#conv-query").value || "").trim();
+  const fuera = $("#conv-resultados");
+  if (!fuera) return;
+  if (!q) { fuera.innerHTML = ""; return; }
+  fuera.innerHTML = '<p class="muted small">(searching…)</p>';
+  try {
+    const r = await convTool("search_conversations", { query: q, limit: 50 });
+    const hits = r.hits || [];
+    fuera.innerHTML = hits.length
+      ? hits.map(function (h) {
+          return '<div class="notice mt-2"><div><div class="notice__title">' + esc((h.service || "") + " · " + (h.title || h.conversation || "")) + "</div>" +
+            '<div class="small muted">' + esc((h.role || "") + (h.score !== undefined ? " · score " + h.score : "")) + "</div>" +
+            '<pre class="logbox mono mt-2">' + esc(String(h.text || h.snippet || "")) + "</pre></div></div>";
+        }).join("")
+      : '<p class="muted small">(no results)</p>';
+  } catch (e) {
+    fuera.innerHTML = '<div class="empty"><div class="empty__title">The search failed</div><div class="empty__reason">' + esc(String(e && e.message || e)) + "</div></div>";
+  }
+}
+
+async function convImportar() {
+  toast("info", "Importing", "the hub brings what is on the device");
+  try {
+    const r = await convTool("import_conversations", {});
+    toast(r && r.ok !== false ? "ok" : "warn", "Import finished", JSON.stringify(r).slice(0, 200));
+  } catch (e) {
+    toast("warn", "The import is not available in this build", String(e && e.message || e));
+  }
+  loadConversaciones();
+}
 async function loadChat() {
   await chatCargarModelos();
   // MEASURED (2026-12-04): the Agent view was unified into the chat: its
@@ -7763,6 +7902,19 @@ function bindEvents() {
   $("#btn-agent-runs-refresh").addEventListener("click", function () { loadAgenteRuns(); });
   if ($("#btn-agent-logs-refresh")) { $("#btn-agent-logs-refresh").addEventListener("click", function () { loadAgenteLogs(); }); }
   if ($("#chat-adjuntar")) { $("#chat-adjuntar").addEventListener("click", function () { chatAdjuntar(); }); }
+  if ($("#conv-refrescar")) { $("#conv-refrescar").addEventListener("click", function () { loadConversaciones(); }); }
+  if ($("#conv-buscar")) { $("#conv-buscar").addEventListener("click", function () { convBuscar(); }); }
+  if ($("#conv-importar")) { $("#conv-importar").addEventListener("click", function () { convImportar(); }); }
+  const convLista = $("#conv-lista");
+  if (convLista) {
+    convLista.addEventListener("click", function (e) {
+      const b = e.target.closest("[data-conv-open]");
+      if (b) {
+        const partes = b.getAttribute("data-conv-open").split("|");
+        convAbrir(partes[0], partes[1]);
+      }
+    });
+  }
   const contAdj = $("#chat-adjuntos");
   if (contAdj) {
     contAdj.addEventListener("click", function (e) {

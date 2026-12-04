@@ -117,14 +117,28 @@ fn leer(p: &Path) -> String {
 #[test]
 fn cada_pub_mod_de_lib_rs_tiene_su_fichero() {
     let lib = leer(&raiz().join("src/lib.rs"));
-    let mut declarados = Vec::new();
+    let mut declarados: Vec<(String, String)> = Vec::new();
+    // MEASURED (2026-12-04): a module can be declared with `#[path = "..."]`
+    // (it lives in a subdirectory of its own): the file of that module is the
+    // one the attribute says, not `src/<nombre>.rs`.
+    let mut path_previo: Option<String> = None;
     for linea in lib.lines() {
         let l = linea.trim();
+        if let Some(resto) = l.strip_prefix("#[path = ") {
+            let limpio = resto.trim().trim_end_matches(']').trim_matches('"');
+            if !limpio.is_empty() {
+                path_previo = Some(limpio.to_string());
+            }
+            continue;
+        }
         if let Some(rest) = l.strip_prefix("pub mod ") {
             if let Some(nombre) = rest.strip_suffix(';') {
                 let nombre = nombre.split_whitespace().next().unwrap_or("");
                 if !nombre.is_empty() && !nombre.contains('{') && !nombre.contains('(') {
-                    declarados.push(nombre.to_string());
+                    let fichero = path_previo
+                        .take()
+                        .unwrap_or_else(|| format!("src/{nombre}.rs"));
+                    declarados.push((nombre.to_string(), fichero));
                 }
             }
         }
@@ -135,10 +149,10 @@ fn cada_pub_mod_de_lib_rs_tiene_su_fichero() {
         declarados.len()
     );
     let mut faltan = Vec::new();
-    for m in &declarados {
-        let f = raiz().join(format!("src/{m}.rs"));
+    for (_m, fichero) in &declarados {
+        let f = raiz().join(fichero);
         if !f.is_file() {
-            faltan.push(format!("src/{m}.rs"));
+            faltan.push(fichero.clone());
         }
     }
     assert!(
