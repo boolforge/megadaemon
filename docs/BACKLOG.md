@@ -28,6 +28,22 @@ is pending for MegaDaemon.  It is imperative:
 - **A11** open - `search_conversations` advertises a `service` enum without
   whatsapp, telegram, antigravity, grok or minimax, and `list_conversations`
   has no `offset`: per-service search and pagination need the server side.
+- **A12** open - The conversations do not keep their attachments.  `messaging.rs`
+  lists and copies the binary attachments of the apps (`messaging_attachments`,
+  `messaging_copy_attachments`), but they are not linked to the messages and the
+  thread does not show them.  NEXT: link every message to its attachments, copy
+  them to the vault (content addressed, compressed), serve them with a route
+  that supports range requests and paint them in the thread.  The WhatsApp media
+  is encrypted (`.enc`): its key lives in the `key` file of the app.
+- **A13** open - The audio of the conversations cannot be played nor transcribed
+  automatically.  The repo only PLANS a transcription with `whisper-cli`
+  (`call_recorder.rs`, `lab_kit.rs`).  NEXT: an audio player in the thread and an
+  automatic transcription job whose text is stored with the message.
+- **A14** open - Telegram does not show up.  MEASURED on the phone (2026-12-04):
+  `org.telegram.messenger`, `fork.risin42.nagramx` (Nagram X, the client of the
+  owner), `nep.timeline.re_telegram` and `app.auriel.realm.nekochat` are
+  installed, and the extractor only knows the official package.  NEXT: the
+  extractor of the family with the real packages and databases of this phone.
 - **A2** open - Opening one conversation must show every message with its
   original text (no translation) in a thread layout like the original app
   (roles, dates, attachments).  NEXT: thread view + server-side pagination.
@@ -234,6 +250,22 @@ is pending for MegaDaemon.  It is imperative:
   local LLM; improve the NPU support and the CPU support.
 - **N4** open - The local LLM is scheduled by the usage of the phone and the
   battery (the classes of the governor: thermal, saver, performance).
+
+## Lane O - The hardware, reverse engineered and used from Rust
+
+- **O1** open - Take better advantage of the NPU of the Exynos 2100.  Today the
+  project says that the NPU INT8 only goes through NNAPI and that llama.cpp has
+  no Exynos backend.  NEXT: the inventory of the phone, the research and the
+  reverse engineering of the NPU stack (driver, ioctls, firmware, vendor
+  userland, registers) in `/workspace/scratch/npu`, and a first piece in Rust
+  that uses it below NNAPI.
+- **O2** open - The same method for the rest of the hardware that can give an
+  advantage: the GPU (Mali-G78 through Vulkan), the DSP, the modem, the
+  sensors, the display and the memory paths; everything that can be driven
+  from Rust.
+- **O3** open - Lower level where it pays: what the daemon implements in Rust
+  instead of shelling out (it already has the ADB client, the Go parser and
+  the backups); the candidates are listed by the RE campaign.
 
 ## Working rules (the boss, 2026-12-04)
 
