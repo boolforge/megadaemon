@@ -118,7 +118,7 @@ pub fn module_manifest(version: &str) -> String {
          versionCode={code}\n\
          author={author}\n\
          description={description}\n",
-        id = MODULE_ID,
+        id = modulo_id(),
         name = MODULE_NAME,
         version = v,
         code = version_code(version),
@@ -1139,7 +1139,7 @@ exit 0
 pub fn module_prop() -> String {
     format!(
         "id={id}\nname={name}\nversion={version}\nversionCode={code}\nauthor={author}\ndescription={desc}\n",
-        id = MODULE_ID,
+        id = modulo_id(),
         name = MODULE_NAME,
         version = MODULE_VERSION,
         code = MODULE_VERSION_CODE,
@@ -1161,7 +1161,7 @@ pub fn lint_scripts() -> Vec<String> {
         ("post-fs-data", module_post_fs_data_script()),
         ("customize", customize_script()),
         ("post_fs_data_legacy", post_fs_data_script()),
-        ("service_legacy", service_script(DEFAULT_STATE_DIR)),
+        ("service_legacy", service_script(&state_dir_por_defecto())),
     ];
 
     for (name, body) in &scripts {
@@ -1362,6 +1362,35 @@ pub const MODULE_STAGE_DIR: &str = "/data/local/tmp/megadaemon/modules";
 /// Dónde deja Magisk los módulos que esperan el próximo reinicio.
 pub const MODULES_UPDATE_DIR: &str = "/data/adb/modules_update";
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE ENERGY CORE (the Magisk module)
+// ---------------------------------------------------------------------------
+
+/// The id of the module of the energy core.
+fn modulo_id() -> String {
+    crate::effective_config::string_de("energia.magisk_modulo_id", MODULE_ID)
+}
+
+/// The state directory that the module writes.
+fn state_dir_por_defecto() -> String {
+    crate::effective_config::string_de("energia.magisk_state_dir", DEFAULT_STATE_DIR)
+}
+
+/// Where the ZIPs of the modules are staged.
+fn stage_dir() -> String {
+    crate::effective_config::string_de("energia.magisk_stage_dir", MODULE_STAGE_DIR)
+}
+
+/// Where Magisk leaves the modules that wait for the next reboot.
+fn modules_update_dir() -> String {
+    crate::effective_config::string_de("energia.magisk_modules_update_dir", MODULES_UPDATE_DIR)
+}
+
+/// The official repository of Shamiko.
+fn shamiko_repo() -> String {
+    crate::effective_config::string_de("energia.magisk_shamiko_repo", SHAMIKO_REPO)
+}
+
 /// Resultado de validar un ZIP de módulo Magisk.
 #[derive(Clone, Debug, Default)]
 pub struct ModuleZipInfo {
@@ -1539,17 +1568,17 @@ pub fn install_module_zip(zip_path: &str, enable: bool, dry_run: bool) -> Value 
             "error": format!("id de modulo con caracteres no permitidos: {}", id),
         });
     }
-    let target = format!("{}/{}", MODULES_UPDATE_DIR, id);
+    let target = format!("{}/{}", modules_update_dir(), id);
     if dry_run {
         return json!({
             "ok": true,
             "dry_run": true,
             "zip": info.to_json(),
             "plan": {
-                "stage_dir": MODULE_STAGE_DIR,
-                "staged_zip": format!("{}/{}.zip", MODULE_STAGE_DIR, id),
+                "stage_dir": stage_dir(),
+                "staged_zip": format!("{}/{}.zip", stage_dir(), id),
                 "install_target": target,
-                "command": format!("magisk --install-module {}/{}.zip", MODULE_STAGE_DIR, id),
+                "command": format!("magisk --install-module {}/{}.zip", stage_dir(), id),
                 "will_be_enabled": enable,
                 "note": "dry_run: NO se ha tocado el movil. Un modulo Magisk solo se \
                          activa tras reiniciar; por eso el modulo se deja con 'disable' \
@@ -1559,7 +1588,7 @@ pub fn install_module_zip(zip_path: &str, enable: bool, dry_run: bool) -> Value 
     }
 
     // --- instalación real --------------------------------------------------
-    let stage = format!("{}/{}.zip", MODULE_STAGE_DIR, id);
+    let stage = format!("{}/{}.zip", stage_dir(), id);
     let script = format!(
         "mkdir -p {stage_dir} && cp -f {zip} {stage} && \
          rm -rf {target} && mkdir -p {target} && \
@@ -1569,7 +1598,7 @@ pub fn install_module_zip(zip_path: &str, enable: bool, dry_run: bool) -> Value 
          {enable_cmd} \
          echo '--- module.prop ---'; cat {target}/module.prop; \
          echo '--- arbol ---'; ls -la {target}",
-        stage_dir = crate::android::sh_quote(MODULE_STAGE_DIR),
+        stage_dir = crate::android::sh_quote(&stage_dir()),
         zip = crate::android::sh_quote(zip_path),
         stage = crate::android::sh_quote(&stage),
         target = crate::android::sh_quote(&target),
@@ -1610,15 +1639,15 @@ pub fn shamiko_release_info() -> Value {
     json!({
         "module_id": "shamiko",
         "name": "Shamiko",
-        "repo": SHAMIKO_REPO,
-        "releases_url": format!("{}/releases/latest", SHAMIKO_REPO),
-        "api_releases": format!("{}/releases", SHAMIKO_REPO),
+        "repo": shamiko_repo(),
+        "releases_url": format!("{}/releases/latest", shamiko_repo()),
+        "api_releases": format!("{}/releases", shamiko_repo()),
         "asset_pattern": "shamiko-*.zip",
         "install": {
-            "stage_dir": MODULE_STAGE_DIR,
-            "staged_zip": format!("{}/shamiko.zip", MODULE_STAGE_DIR),
-            "command": format!("magisk --install-module {}/shamiko.zip", MODULE_STAGE_DIR),
-            "target": format!("{}/shamiko", MODULES_UPDATE_DIR),
+            "stage_dir": stage_dir(),
+            "staged_zip": format!("{}/shamiko.zip", stage_dir()),
+            "command": format!("magisk --install-module {}/shamiko.zip", stage_dir()),
+            "target": format!("{}/shamiko", modules_update_dir()),
         },
         "requirements": {
             "zygisk": true,
@@ -1648,7 +1677,7 @@ pub fn shamiko_status() -> Value {
            fi; \
          done; \
          magisk --sqlite \"SELECT key,value FROM settings;\" 2>/dev/null",
-        MODULES_UPDATE_DIR
+        modules_update_dir()
     );
     let r = crate::android::root_exec(&script, 30_000, 16 * 1024);
     let out = r.combined();

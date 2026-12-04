@@ -29,19 +29,43 @@ fn prefijo() -> PathBuf {
     PathBuf::from(crate::mobile::instalador::Config::del_entorno().prefijo)
 }
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE RESCUE
+// ---------------------------------------------------------------------------
+
+/// The file with the PID of the rescue that is running.
+fn ruta_pid() -> String {
+    crate::effective_config::string_de("sistema.rescate_pid", "rescate.pid")
+}
+
+/// The file with the live output of the rescue.
+fn ruta_log() -> String {
+    crate::effective_config::string_de("sistema.rescate_log", "rescate.log")
+}
+
+/// The name of the gate of the rescue inside the prefix.
+fn nombre_script() -> String {
+    crate::effective_config::string_de("sistema.rescate_script", "md-rescate.sh")
+}
+
+/// How many lines of the log are returned when the caller does not say.
+fn lineas_por_defecto() -> usize {
+    crate::effective_config::u64_de("sistema.rescate_lineas", 200) as usize
+}
+
 /// El log de la última pasada (para leerlo mientras corre).
 fn log_path() -> PathBuf {
-    PathBuf::from(state_dir()).join("rescate.log")
+    PathBuf::from(state_dir()).join(ruta_log())
 }
 
 /// El portón instalado (persistente).
 fn script_path() -> PathBuf {
-    prefijo().join("md-rescate.sh")
+    prefijo().join(nombre_script())
 }
 
 /// El fichero con el PID del rescate en curso (para no lanzar dos).
 fn pid_path() -> PathBuf {
-    PathBuf::from(state_dir()).join("rescate.pid")
+    PathBuf::from(state_dir()).join(ruta_pid())
 }
 
 /// El porton que el daemon lleva DENTRO (para poder instalarlo con un
@@ -171,7 +195,11 @@ pub fn estado(lineas: usize) -> Value {
     let log = log_path();
     let texto = std::fs::read_to_string(&log).unwrap_or_default();
     let todas: Vec<&str> = texto.lines().collect();
-    let n = if lineas == 0 { 200 } else { lineas };
+    let n = if lineas == 0 {
+        lineas_por_defecto()
+    } else {
+        lineas
+    };
     let desde = todas.len().saturating_sub(n);
     let trozo: Vec<&str> = todas[desde..].to_vec();
     json!({

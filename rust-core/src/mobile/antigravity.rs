@@ -55,6 +55,55 @@ use std::time::{Duration, Instant};
 /// El directorio de ficheros de la app Antigravity.
 pub const AGY_ROOT: &str = "/data/user/0/com.agy/files";
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE ANTIGRAVITY RUNNER
+// ---------------------------------------------------------------------------
+
+/// The root of the files of the app.
+fn agy_root() -> String {
+    crate::effective_config::string_de("movil.agy_root", AGY_ROOT)
+}
+
+/// The maximum duration of one cycle of the runner (seconds).
+fn max_runtime_s() -> u64 {
+    crate::effective_config::u64_de("movil.agy_max_runtime_s", 900)
+}
+
+/// How many logs of the runner are kept.
+fn keep_logs() -> usize {
+    crate::effective_config::u64_de("movil.agy_keep_logs", 50) as usize
+}
+
+/// How often the runner looks at the app (seconds).
+fn intervalo_s() -> u64 {
+    crate::effective_config::u64_de("movil.agy_intervalo_s", 300)
+}
+
+/// The maximum duration of the catch-up cycle (seconds).
+fn catchup_max_runtime_s() -> u64 {
+    crate::effective_config::u64_de("movil.agy_catchup_max_runtime_s", 300)
+}
+
+/// The window in which a fresh daemon log means "the daemon is alive" (s).
+fn daemon_alive_window_s() -> u64 {
+    crate::effective_config::u64_de("movil.agy_daemon_alive_window_s", 600)
+}
+
+/// The grace of a lock that was left by a dead runner (seconds).
+fn lock_grace_s() -> u64 {
+    crate::effective_config::u64_de("movil.agy_lock_grace_s", 60)
+}
+
+/// The wait between SIGTERM and SIGKILL of an expired cycle (seconds).
+fn kill_espera_s() -> u64 {
+    crate::effective_config::u64_de("movil.agy_kill_espera_s", 10)
+}
+
+/// How often the wait loop checks the child (milliseconds).
+fn poll_ms() -> u64 {
+    crate::effective_config::u64_de("movil.agy_poll_ms", 200)
+}
+
 /// Configuración de las tareas de Antigravity.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -90,18 +139,18 @@ impl Default for Config {
 impl Config {
     /// Configuración con el directorio de estado que se le pase.
     pub fn en_state_dir(state_dir: &Path) -> Config {
-        let agy_root = PathBuf::from(AGY_ROOT);
+        let agy_root = PathBuf::from(agy_root());
         Config {
             agy_root: agy_root.clone(),
             state_dir: state_dir.to_path_buf(),
             task_cmd: String::new(),
-            max_runtime: 900,
-            keep_logs: 50,
+            max_runtime: max_runtime_s(),
+            keep_logs: keep_logs(),
             daemon_log: agy_root.join(".gemini/antigravity-app/daemon/daemon.log"),
             tasks_json: agy_root.join(".gemini/antigravity-app/daemon/tasks.json"),
-            intervalo: 300,
-            catchup_max_runtime: 300,
-            daemon_alive_window: 600,
+            intervalo: intervalo_s(),
+            catchup_max_runtime: catchup_max_runtime_s(),
+            daemon_alive_window: daemon_alive_window_s(),
         }
     }
 
@@ -242,7 +291,7 @@ pub fn tomar_lock(cfg: &Config) -> Lock {
         .and_then(|t| t.elapsed().ok())
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let maximo = cfg.max_runtime * 2 + 60;
+    let maximo = cfg.max_runtime * 2 + lock_grace_s();
     if antiguedad > maximo {
         let _ = std::fs::remove_dir_all(&dir);
         if std::fs::create_dir(&dir).is_ok() {
@@ -584,11 +633,11 @@ pub fn ejecutar_con_timeout(comando: &str, segundos: u64, log: &Path, path: &str
         if Instant::now() >= deadline {
             // SIGTERM al grupo, y SIGKILL 10 s después (como `timeout -k 10`).
             super::sys::kill_grupo(pid, crate::procs::SIGTERM);
-            let hasta_kill = Instant::now() + Duration::from_secs(10);
+            let hasta_kill = Instant::now() + Duration::from_secs(kill_espera_s());
             while Instant::now() < hasta_kill {
                 match hijo.try_wait() {
                     Ok(Some(estado)) => return estado.code().unwrap_or(124),
-                    Ok(None) => std::thread::sleep(Duration::from_millis(200)),
+                    Ok(None) => std::thread::sleep(Duration::from_millis(poll_ms())),
                     Err(_) => return 124,
                 }
             }
@@ -596,7 +645,7 @@ pub fn ejecutar_con_timeout(comando: &str, segundos: u64, log: &Path, path: &str
             let _ = hijo.wait();
             return 124;
         }
-        std::thread::sleep(Duration::from_millis(200));
+        std::thread::sleep(Duration::from_millis(poll_ms()));
     }
 }
 

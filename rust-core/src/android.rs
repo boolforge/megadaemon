@@ -31,6 +31,46 @@ pub const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 /// Timeout máximo.
 pub const MAX_TIMEOUT_MS: u64 = 300_000;
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE ANDROID BRIDGE
+// ---------------------------------------------------------------------------
+
+/// The default ceiling of the output of a command (characters).
+fn max_chars_por_defecto() -> usize {
+    crate::effective_config::u64_de("sistema.android_max_chars", DEFAULT_MAX_CHARS as u64) as usize
+}
+
+/// The absolute ceiling of the output of a command (characters).
+fn max_chars_techo() -> usize {
+    crate::effective_config::u64_de("sistema.android_max_chars_ceiling", MAX_CHARS_CEILING as u64)
+        as usize
+}
+
+/// The floor of the timeout of a command (milliseconds).
+fn timeout_ms_minimo() -> u64 {
+    crate::effective_config::u64_de("sistema.android_timeout_min_ms", 1_000)
+}
+
+/// The floor of the output of a command (characters).
+fn max_chars_minimo() -> usize {
+    crate::effective_config::u64_de("sistema.android_max_chars_min", 1_024) as usize
+}
+
+/// The absolute ceiling of the timeout of a command (milliseconds).
+fn timeout_ms_techo() -> u64 {
+    crate::effective_config::u64_de("sistema.android_max_timeout_ms", MAX_TIMEOUT_MS)
+}
+
+/// How often the wait loop checks the child (milliseconds).
+fn poll_ms() -> u64 {
+    crate::effective_config::u64_de("sistema.android_poll_ms", 40)
+}
+
+/// The size of the piece of a payload that is written at once (bytes).
+fn troceado_bytes() -> usize {
+    crate::effective_config::u64_de("sistema.android_troceado_bytes", 48 * 1024) as usize
+}
+
 /// Comando que exige confirmación explícita (`confirm_destructive`).
 const DESTRUCTIVE_MARKERS: &[&str] = &[
     // borrado masivo
@@ -169,8 +209,8 @@ impl ExecResult {
 /// `su -mm -c` (mount namespace completo) es lo que permite operar sobre
 /// `/data/adb`, `/system` y los módulos de Magisk sin restricciones.
 pub fn root_exec(command: &str, timeout_ms: u64, max_chars: usize) -> ExecResult {
-    let timeout_ms = timeout_ms.clamp(1_000, MAX_TIMEOUT_MS);
-    let max_chars = max_chars.clamp(1_024, MAX_CHARS_CEILING);
+    let timeout_ms = timeout_ms.clamp(timeout_ms_minimo(), timeout_ms_techo());
+    let max_chars = max_chars.clamp(max_chars_minimo(), max_chars_techo());
     let started = Instant::now();
 
     let mut child = match Command::new("su")
@@ -225,7 +265,7 @@ pub fn root_exec(command: &str, timeout_ms: u64, max_chars: usize) -> ExecResult
                     timed_out = true;
                     break None;
                 }
-                std::thread::sleep(Duration::from_millis(40));
+                std::thread::sleep(Duration::from_millis(poll_ms()));
             }
             Err(_) => break None,
         }
@@ -316,7 +356,7 @@ ls /vendor/lib64/ 2>/dev/null | grep -i neural | head -3
 echo "=== TOP DIRS /data/media/0 ==="
 du -k -d 1 /data/media/0 2>/dev/null | sort -rn | head -12
 "#;
-    let r = root_exec(script, 60_000, DEFAULT_MAX_CHARS);
+    let r = root_exec(script, 60_000, max_chars_por_defecto());
     json!({ "ok": r.code == Some(0), "report": r.combined(), "duration_ms": r.duration_ms })
 }
 
@@ -333,7 +373,7 @@ pub fn props_and_settings(
     match action {
         "get" => {
             if key.is_empty() {
-                let r = root_exec("getprop", 15_000, DEFAULT_MAX_CHARS);
+                let r = root_exec("getprop", 15_000, max_chars_por_defecto());
                 json!({ "ok": true, "props": r.stdout })
             } else {
                 let r = root_exec(&format!("getprop {}", sh_quote(key)), 15_000, 4096);
@@ -362,7 +402,7 @@ pub fn props_and_settings(
             } else {
                 format!("settings get {} {}", ns, sh_quote(key))
             };
-            let r = root_exec(&cmd, 20_000, DEFAULT_MAX_CHARS);
+            let r = root_exec(&cmd, 20_000, max_chars_por_defecto());
             json!({ "ok": true, "namespace": ns, "value": r.combined() })
         }
         "settings_put" => {
@@ -1078,9 +1118,9 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     // Arreglo: si el base64 no cabe, se escribe TROCEADO (cada trozo en su
     // propia invocación) ⇒ ningún argv se pasa de tamaño.  El resultado es
     // EXACTAMENTE el mismo fichero.
-    const TROCEADO: usize = 48 * 1024;
-    if payload.len() > TROCEADO {
-        let trozos = trocear_para_escritura(&payload, TROCEADO);
+    let troceado = troceado_bytes();
+    if payload.len() > troceado {
+        let trozos = trocear_para_escritura(&payload, troceado);
         // 1) Crear el temporal vacío.
         let r0 = root_exec(
             &format!(

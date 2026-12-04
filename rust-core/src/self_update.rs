@@ -35,14 +35,66 @@ use std::time::Duration;
 /// Repository of the releases.
 pub const REPO: &str = "boolforge/megadaemon";
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE SELF-UPDATER
+// ---------------------------------------------------------------------------
+
+/// The repository where the releases are published.
+pub fn repo() -> String {
+    crate::effective_config::string_de("auto_update.repo", REPO)
+}
+
+/// The budget of the small requests (the manifest and the `.sha256`).
+fn timeout_texto_s() -> u64 {
+    crate::effective_config::u64_de("auto_update.timeout_texto_s", TIMEOUT_TEXTO_S)
+}
+
+/// The budget of the download of the binary (38 MB).
+fn timeout_binario_s() -> u64 {
+    crate::effective_config::u64_de("auto_update.timeout_binario_s", TIMEOUT_BINARIO_S)
+}
+
+/// The budget of the TCP connection of the small requests (seconds).
+fn timeout_conexion_s() -> u64 {
+    crate::effective_config::u64_de("auto_update.timeout_conexion_s", 10)
+}
+
+/// The budget of the TCP connection of the download (seconds).
+fn timeout_conexion_binario_s() -> u64 {
+    crate::effective_config::u64_de("auto_update.timeout_conexion_binario_s", 30)
+}
+
+/// The budget of one read of the download (seconds).
+fn timeout_lectura_s() -> u64 {
+    crate::effective_config::u64_de("auto_update.timeout_lectura_s", 60)
+}
+
+/// The window of the jitter that spreads the fleet (seconds).
+fn jitter_max_s() -> u64 {
+    crate::effective_config::u64_de("auto_update.jitter_max_s", 300)
+}
+
+/// How many characters of the SHA are shown (the short fingerprint).
+pub fn sha_prefijo_chars() -> usize {
+    crate::effective_config::u64_de("auto_update.sha_prefijo_chars", 16) as usize
+}
+
+/// How many characters of the commit are shown (the short commit).
+fn sha_corto_chars() -> usize {
+    crate::effective_config::u64_de("auto_update.sha_corto_chars", 7) as usize
+}
+
 /// URL of the manifest of the latest release (a release asset).
 pub fn url_manifiesto() -> String {
-    format!("https://github.com/{REPO}/releases/latest/download/latest.json")
+    format!(
+        "https://github.com/{}/releases/latest/download/latest.json",
+        repo()
+    )
 }
 
 /// Base URL of the assets of the latest release.
 pub fn url_release() -> String {
-    format!("https://github.com/{REPO}/releases/latest/download")
+    format!("https://github.com/{}/releases/latest/download", repo())
 }
 
 /// Target platform.
@@ -92,7 +144,7 @@ impl Manifiesto {
     pub fn short_de_binario(ruta: &Path) -> Option<String> {
         let datos = std::fs::read(ruta).ok()?;
         let sha = sha256_hex(&datos);
-        Some(sha[..7.min(sha.len())].to_string())
+        Some(sha[..sha_corto_chars().min(sha.len())].to_string())
     }
 }
 
@@ -231,7 +283,7 @@ pub fn parsear_manifiesto(v: &Value, target: Target) -> Result<Manifiesto, Strin
         .get("short")
         .and_then(|x| x.as_str())
         .map(|s| s.to_string())
-        .unwrap_or_else(|| version[..7.min(version.len())].to_string());
+        .unwrap_or_else(|| version[..sha_corto_chars().min(version.len())].to_string());
     let clave = match target {
         Target::AndroidArm64 => "android-arm64",
         Target::LinuxX86_64 => "linux-x86_64",
@@ -283,8 +335,8 @@ pub const TIMEOUT_BINARIO_S: u64 = 600;
 /// Cliente HTTP con timeouts cortos (un móvil no debe quedarse esperando).
 fn agente() -> ureq::Agent {
     ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(TIMEOUT_TEXTO_S)))
-        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_global(Some(Duration::from_secs(timeout_texto_s())))
+        .timeout_connect(Some(Duration::from_secs(timeout_conexion_s())))
         .build()
         .new_agent()
 }
@@ -296,9 +348,9 @@ fn agente() -> ureq::Agent {
 /// servidor tarda más de 60 s en enviar el siguiente trozo.
 fn agente_binario() -> ureq::Agent {
     ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(TIMEOUT_BINARIO_S)))
-        .timeout_connect(Some(Duration::from_secs(30)))
-        .timeout_per_read(Some(Duration::from_secs(60)))
+        .timeout_global(Some(Duration::from_secs(timeout_binario_s())))
+        .timeout_connect(Some(Duration::from_secs(timeout_conexion_binario_s())))
+        .timeout_per_read(Some(Duration::from_secs(timeout_lectura_s())))
         .build()
         .new_agent()
 }
@@ -453,12 +505,13 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
             // `jitter * 60 / 300` SECONDS, that is at most 1 minute.
             // Now the jitter comes from the clock (it changes on every round) and the
             // comment says what the code does.
+            let jitter_max = jitter_max_s().max(1);
             let jitter = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.subsec_nanos() as u64)
                 .unwrap_or(0)
-                % 300;
-            std::thread::sleep(std::time::Duration::from_secs(jitter * 60 / 300));
+                % jitter_max;
+            std::thread::sleep(std::time::Duration::from_secs(jitter * 60 / jitter_max));
             let estado = comprobar(&ruta_bin);
             // MEASURED (2026-11-26): before this was `matches!(estado,
             // Estado::Actualizable)` and, when it was `Actual`, `aplicar()` was NOT called
@@ -511,8 +564,8 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
                     registrar(&format!(
                         "el binario en disco ({}) no es el que está en servicio ({}): \
                          reiniciando para que entre en servicio",
-                        &sha_en_disco()[..7.min(sha_en_disco().len())],
-                        &sha_de_arranque()[..7.min(sha_de_arranque().len())]
+                        &sha_en_disco()[..sha_corto_chars().min(sha_en_disco().len())],
+                        &sha_de_arranque()[..sha_corto_chars().min(sha_de_arranque().len())]
                     ));
                     // MEASURED (2026-12-04): the knob
                     // `auto_update.reiniciar_despues` decides whether the
@@ -661,7 +714,11 @@ pub fn decidir_por_sha(instalado: Option<&str>, esperado: Option<&str>) -> Estad
     match (instalado, esperado) {
         (Some(i), Some(e)) if i.eq_ignore_ascii_case(e) => Estado::Actual,
         (Some(i), Some(e)) => Estado::Actualizable {
-            short: format!("{} -> {}", &i[..7.min(i.len())], &e[..7.min(e.len())]),
+            short: format!(
+                "{} -> {}",
+                &i[..sha_corto_chars().min(i.len())],
+                &e[..sha_corto_chars().min(e.len())]
+            ),
         },
         (None, _) => Estado::Desconocido {
             motivo: "no se pudo calcular el sha256 del binario instalado".to_string(),

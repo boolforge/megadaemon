@@ -752,8 +752,105 @@ crate::seccion_knobs! {
 /// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
 /// section is filled with the tunables of its modules; every knob is
 /// read by the code that uses it.
-fn seccion_movil() -> Value {
-    json!({})
+crate::seccion_knobs! {
+    seccion_movil, mod movil {
+        /// The CIDR that is allowed to reach the ADB port (empty = the local net).
+        adb_allow_from: str = "";
+        /// The wait after `adbd` is restarted (seconds).
+        adb_espera_restart_s: u64 = 2, rango 0..=86400;
+        /// How often the watcher checks that the port is still open (seconds).
+        adb_intervalo_s: u64 = 60, rango 0..=86400;
+        /// The file where the watcher writes its log.
+        adb_log: str = "/sdcard/megadaemon-adb.log";
+        /// The TCP port of `adbd` (the one the watcher keeps alive).
+        adb_puerto: u64 = 5555, rango 0..=1000000;
+        /// The maximum duration of the catch-up cycle (seconds).
+        agy_catchup_max_runtime_s: u64 = 300, rango 0..=86400;
+        /// The window in which a fresh daemon log means "the daemon is alive" (s).
+        agy_daemon_alive_window_s: u64 = 600, rango 0..=86400;
+        /// How often the runner looks at the app (seconds).
+        agy_intervalo_s: u64 = 300, rango 0..=86400;
+        /// How many logs of the runner are kept.
+        agy_keep_logs: u64 = 50, rango 0..=1000000;
+        /// The wait between SIGTERM and SIGKILL of an expired cycle (seconds).
+        agy_kill_espera_s: u64 = 10, rango 0..=86400;
+        /// The grace of a lock that was left by a dead runner (seconds).
+        agy_lock_grace_s: u64 = 60, rango 0..=86400;
+        /// The maximum duration of one cycle of the runner (seconds).
+        agy_max_runtime_s: u64 = 900, rango 0..=86400;
+        /// How often the wait loop checks the child (milliseconds).
+        agy_poll_ms: u64 = 200, rango 0..=3600000;
+        /// The root of the files of the app.
+        agy_root: str = "/data/user/0/com.agy/files";
+        /// The interval of the auto-updater that the bootstrap writes in the env.
+        bootstrap_auto_update_intervalo_min: str = "30";
+        /// How many probes are made before giving up.
+        bootstrap_esperas: u64 = 12, rango 0..=1000000;
+        /// How many CONSECUTIVE failures abort the probe.
+        bootstrap_fallos_seguidos: u64 = 3, rango 0..=1000000;
+        /// The wait between two probes of the daemon (seconds).
+        bootstrap_intervalo_sonda_s: u64 = 30, rango 0..=86400;
+        /// The size of the folder where the big file is looked for.
+        drive_carpeta_media: str = "/data/media/0";
+        /// The size of the chunk of the upload to Drive (bytes).
+        drive_chunk_bytes: u64 = 8388608, rango 0..=1073741824;
+        /// How many characters of a raw answer are shown in the report.
+        drive_cuerpo_max_chars: u64 = 240, rango 0..=100000000;
+        /// How long the device code is valid when Google does not say it (seconds).
+        drive_expires_in_s: u64 = 1800, rango 0..=86400;
+        /// How often the token is polled when Google does not say it (seconds).
+        drive_intervalo_poll_s: u64 = 5, rango 0..=86400;
+        /// How many seconds are added to the poll interval when Google says "slow down".
+        drive_slow_down_incremento_s: u64 = 5, rango 0..=86400;
+        /// The budget of the TCP connection of an OAuth request (seconds).
+        drive_timeout_conexion_s: u64 = 15, rango 0..=86400;
+        /// The global budget of an OAuth request (seconds).
+        drive_timeout_global_s: u64 = 60, rango 0..=86400;
+        /// How many times the repairer waits for the daemon to come back.
+        fix_espera_intentos: u64 = 20, rango 0..=1000000;
+        /// The wait between the SIGTERM and the SIGKILL of the daemon (milliseconds).
+        fix_espera_signal_ms: u64 = 200, rango 0..=3600000;
+        /// The wait between two probes of the daemon (milliseconds).
+        fix_espera_sonda_ms: u64 = 100, rango 0..=3600000;
+        /// The interval of the watchdog (seconds).
+        fix_intervalo_s: u64 = 1800, rango 0..=86400;
+        /// The ports where the daemon may live (the one that answers `/health`).
+        fix_puertos_salud: lista = ["8080", "8090", "3000", "9090"];
+        /// The wait at the start, so the supervisor has time to install (seconds).
+        keeper_espera_inicio_s: u64 = 90, rango 0..=86400;
+        /// The wait after the supervisor is relaunched (seconds).
+        keeper_espera_reintento_s: u64 = 20, rango 0..=86400;
+        /// How often the keeper checks the supervisor (seconds).
+        keeper_intervalo_s: u64 = 60, rango 0..=86400;
+        /// The folders where the binary of the engine may live.
+        motor_local_binarios: lista = ["/data/data/com.agy/files/runtime/bin/llama-server", "/data/data/com.agy/files/usr/bin/llama-server", "/data/adb/megadaemon/runtime/bin/llama-server"];
+        /// The context window of the local engine (0 = the value of the caller).
+        motor_local_contexto: u64 = 4096, rango 0..=1000000;
+        /// The threads of the local engine (0 = the value of the caller).
+        motor_local_hilos: u64 = 4, rango 0..=1000000;
+        /// The model that is used when the caller does not choose one.
+        motor_local_modelo: str = "Qwen2.5-Coder-0.5B-Q4_K_M.gguf";
+        /// The folders where the model of the engine may live.
+        motor_local_modelos: lista = ["/data/data/com.agy/files/models", "/data/adb/megadaemon/models"];
+        /// The timeout of the probe of the port of the local engine (milliseconds).
+        motor_local_timeout_ms: u64 = 250, rango 0..=3600000;
+        /// The size of the chunk that is read of a binary (bytes).
+        root_chunk_bytes: u64 = 524288, rango 0..=1073741824;
+        /// The wait after the app is launched in the execution test (seconds).
+        root_exec_settle_s: u64 = 5, rango 0..=86400;
+        /// How many DEX files are read per APK.
+        root_max_dex: u64 = 8, rango 0..=1000000;
+        /// How many hits are kept per signal.
+        root_max_hits: u64 = 6, rango 0..=1000000;
+        /// How many `.so` files are read per APK.
+        root_max_so: u64 = 24, rango 0..=1000000;
+        /// How many bytes of a `.so` are read.
+        root_max_so_bytes: u64 = 4194304, rango 0..=1073741824;
+        /// How many strings of the DEX are kept per APK.
+        root_max_strings: u64 = 120000, rango 0..=1000000;
+        /// The maximum duration of a runtime probe (milliseconds).
+        root_probe_timeout_ms: u64 = 30000, rango 0..=3600000;
+    }
 }
 
 /// The factory values of the section `sistema`.
@@ -761,8 +858,101 @@ fn seccion_movil() -> Value {
 /// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
 /// section is filled with the tunables of its modules; every knob is
 /// read by the code that uses it.
-fn seccion_sistema() -> Value {
-    json!({})
+crate::seccion_knobs! {
+    seccion_sistema, mod sistema {
+        /// The timeout of the connection with `adbd` (seconds).
+        adb_connect_timeout_s: u64 = 5, rango 0..=86400;
+        /// The default ceiling of the output of a command (bytes).
+        adb_max_bytes: u64 = 1048576, rango 0..=1073741824;
+        /// The size of the biggest payload that is announced to `adbd` (bytes).
+        adb_max_payload: u64 = 4096, rango 0..=1000000;
+        /// The size of the block of a transfer (bytes).
+        adb_sync_chunk: u64 = 65536, rango 0..=1000000;
+        /// The default ceiling of the output of a command (bytes).
+        adb_tool_max_bytes: u64 = 262144, rango 0..=1073741824;
+        /// The default port of `adbd`.
+        adb_tool_puerto: u64 = 5555, rango 0..=1000000;
+        /// The default timeout of the connection (seconds).
+        adb_tool_timeout_s: u64 = 10, rango 0..=86400;
+        /// The default ceiling of the output of a command (characters).
+        android_max_chars: u64 = 65536, rango 0..=100000000;
+        /// The absolute ceiling of the output of a command (characters).
+        android_max_chars_ceiling: u64 = 524288, rango 0..=1000000;
+        /// The floor of the output of a command (characters).
+        android_max_chars_min: u64 = 1024, rango 0..=10080;
+        /// The absolute ceiling of the timeout of a command (milliseconds).
+        android_max_timeout_ms: u64 = 300000, rango 0..=3600000;
+        /// How often the wait loop checks the child (milliseconds).
+        android_poll_ms: u64 = 40, rango 0..=3600000;
+        /// The floor of the timeout of a command (milliseconds).
+        android_timeout_min_ms: u64 = 1000, rango 0..=3600000;
+        /// The size of the piece of a payload that is written at once (bytes).
+        android_troceado_bytes: u64 = 49152, rango 0..=1073741824;
+        /// The ceiling of concurrent clients of the cockpit.
+        cockpit_max_clientes: u64 = 64, rango 0..=1000000;
+        /// The ceiling of the body of a request (bytes).
+        cockpit_max_cuerpo_bytes: u64 = 8388608, rango 0..=1073741824;
+        /// The timeout of the write of a response (seconds).
+        cockpit_timeout_escritura_s: u64 = 60, rango 0..=86400;
+        /// The timeout of the read of a request (seconds).
+        cockpit_timeout_lectura_s: u64 = 60, rango 0..=86400;
+        /// The timeout of the write of the refusal when there are too many clients (s).
+        cockpit_timeout_rechazo_s: u64 = 2, rango 0..=86400;
+        /// The folder where the backup of the kernel is written.
+        kernel_backup_dir: str = "/data/local/tmp/kernel-backup";
+        /// The partitions that are backed up by default.
+        kernel_boot_partitions: lista = ["boot", "vendor_boot", "recovery", "init_boot"];
+        /// The size of the chunk of the upload to Drive (bytes).
+        kernel_drive_chunk: u64 = 8388608, rango 0..=8388608;
+        /// The Drive folder where the point of return is uploaded.
+        kernel_drive_folder: str = "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0";
+        /// The budget of the TCP connection to Drive (seconds).
+        kernel_drive_timeout_conexion_s: u64 = 20, rango 0..=86400;
+        /// The budget of the requests to Drive (seconds).
+        kernel_drive_timeout_global_s: u64 = 900, rango 0..=86400;
+        /// The ceiling of the timeout of a root command (milliseconds).
+        kernel_max_timeout_ms: u64 = 300000, rango 0..=3600000;
+        /// The floor of the timeout of a root command (milliseconds).
+        kernel_timeout_min_ms: u64 = 1000, rango 0..=3600000;
+        /// The actions that the dispatcher understands.
+        mantenimiento_acciones: lista = ["estado", "historial", "reiniciar", "comprobar", "actualizar", "verificar", "reparar", "restaurar", "restaurar_arbol", "recuperar", "instalar", "selftest"];
+        /// How many lines of the log are returned when the caller does not say.
+        rescate_lineas: u64 = 200, rango 0..=1000000;
+        /// The file with the live output of the rescue.
+        rescate_log: str = "rescate.log";
+        /// The file with the PID of the rescue that is running.
+        rescate_pid: str = "rescate.pid";
+        /// The name of the gate of the rescue inside the prefix.
+        rescate_script: str = "md-rescate.sh";
+        /// The files of `service.d` whose copy is a second service.
+        self_repair_ficheros_service_d: lista = ["99-megadaemon.sh", "97-megadaemon-keeper.sh", "98-cloudflared.sh", "91-adb-tcp.sh"];
+        /// The name of the script of the ADB bridge.
+        self_repair_nombre_adb_tcp: str = "91-adb-tcp.sh";
+        /// The name of the script of the tunnel.
+        self_repair_nombre_cloudflared: str = "98-cloudflared.sh";
+        /// The name of the script of the watchdog of the tunnel.
+        self_repair_nombre_watchdog: str = "tunnel-watchdog.sh";
+        /// The legacy port of the MCP (if something listens there, it is one too many).
+        self_repair_puerto_legacy: u64 = 8765, rango 0..=1000000;
+        /// How old the last publication of the telemetry may be (seconds).
+        self_repair_telemetria_max_vieja_s: u64 = 2700, rango 0..=86400;
+        /// The subfolder of the data of the connection.
+        telemetria_carpeta_conexion: str = "MegaDaemon/conexion";
+        /// The VFS folder where the telemetry is published in Drive.
+        telemetria_carpeta_vfs: str = "MegaDaemon/telemetria";
+        /// How many lines of the log of the updater are shown.
+        telemetria_lineas_update: u64 = 12, rango 0..=1000000;
+        /// How many bytes of the SHA are used in the short fingerprint.
+        telemetria_sha16_bytes: u64 = 8, rango 0..=1073741824;
+        /// How many characters of the SHA are shown.
+        telemetria_sha_corto_chars: u64 = 16, rango 0..=100000000;
+        /// How many interfaces are shown in the top of the traffic.
+        telemetria_top_interfaces: u64 = 5, rango 0..=1000000;
+        /// The local file with the last state (JSON).
+        telemetria_ultimo_json: str = "ultimo.json";
+        /// The local file with the last report (Markdown).
+        telemetria_ultimo_md: str = "ultimo.md";
+    }
 }
 
 /// The factory values of the section `datos`.
@@ -929,24 +1119,31 @@ crate::seccion_knobs! {
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_general() -> Value {
-    json!({
-        "nombre_instancia": "",
-        // MEASURED (2026-12-04): the factory default is the value the
-        // code REALLY used ("worker", the role of a node of the swarm).
-        "rol": "worker",
-        // MEASURED (2026-12-04): the ports are BOOT decisions.  The
-        // factory default is the port the daemon REALLY used and the
-        // knob only applies when it is set to another one (an instance
-        // that never touched it keeps booting exactly the same way).
-        "puerto_cockpit": 3000,
-        "puerto_gateway": 9090,
-        "puerto_mcp": 9090,
-        // MEASURED (2026-12-04): the state directory is a BOOT decision
-        // too.  Empty means "the environment/default one" (the phone
-        // keeps its directory); the knob only applies when it is set.
-        "estado_dir": ""
-    })
+crate::seccion_knobs! {
+    seccion_general, mod general {
+        /// Name of this node (it is part of the paths of Drive).
+        nombre_instancia: str = "";
+        /// MEASURED (2026-12-04): the factory default is the value the
+        /// code REALLY used ("worker", the role of a node of the swarm).
+        rol: str = "worker";
+        /// MEASURED (2026-12-04): the ports are BOOT decisions.  The
+        /// factory default is the port the daemon REALLY used and the
+        /// knob only applies when it is set to another one (an instance
+        /// that never touched it keeps booting exactly the same way).
+        puerto_cockpit: u64 = 3000, rango 0..=1000000;
+        /// Port of the gateway that answers the requests of the fleet.
+        puerto_gateway: u64 = 9090, rango 0..=1000000;
+        /// The port where the MCP endpoint is served (`general.puerto_mcp`).
+        ///
+        /// MEASURED (2026-12-04): the knob was decoration: the endpoint was ALWAYS
+        /// the historical 9090.  Now the port is read and the cockpit BINDS it, so
+        /// the endpoint that the bus advertises is the one that is really serving.
+        puerto_mcp: u64 = 9090, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the state directory is a BOOT decision
+        /// too.  Empty means "the environment/default one" (the phone
+        /// keeps its directory); the knob only applies when it is set.
+        estado_dir: str = "";
+    }
 }
 
 /// The factory values of the section `seguridad`.
@@ -1016,79 +1213,356 @@ crate::seccion_knobs! {
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_instrumentacion_agy() -> Value {
-    json!({
-        "activa": true,
-        "automatica": true,
-        "intervalo_s": 60,
-        "modo_so": "falso",
-        "modelo": true,
-        "puente_mcp": true,
-        "mitm_db": false,
+crate::seccion_knobs! {
+    seccion_instrumentacion_agy, mod instrumentacion_agy {
+        /// **Applies** the instrumentation according to the configuration.
+        ///
+        /// Returns a report per piece: `aplicado` (it was already applied),
+        /// `aplicado_ahora` (just done), `omitido` (the config turns it off) or
+        /// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
+        activa: bool = true;
+        /// The knobs (what can be fine-tuned) with their default values.
+        automatica: bool = true;
+        /// The knobs (what can be fine-tuned) with their default values.
+        intervalo_s: u64 = 60, rango 0..=86400;
+        /// Is the `.so` mode active?  `falso` (the daemon owns the original),
+        /// `in situ` (patched in place) or `ninguno`.
+        modo_so: str = "falso";
+        /// **CHEAP review**: which pieces are NOT in place.
+        ///
+        /// It only looks at metadata and small files: it never hashes the 181 MB
+        /// `.so`.  That is what the automatic cycle (every minute) does at no cost.
+        modelo: bool = true;
+        /// **CHEAP review**: which pieces are NOT in place.
+        ///
+        /// It only looks at metadata and small files: it never hashes the 181 MB
+        /// `.so`.  That is what the automatic cycle (every minute) does at no cost.
+        puente_mcp: bool = true;
+        /// **Applies** the instrumentation according to the configuration.
+        ///
+        /// Returns a report per piece: `aplicado` (it was already applied),
+        /// `aplicado_ahora` (just done), `omitido` (the config turns it off) or
+        /// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
+        mitm_db: bool = false;
         // MEASURED (2026-11-23): tras re-parchear el `.so` hay que
         // reiniciar la app para que el language server cargue el
-        // binario nuevo (lo tiene en memoria).  Con cooldown de 5 min.
-        "reiniciar_app": true,
+        /// binario nuevo (lo tiene en memoria).  Con cooldown de 5 min.
+        reiniciar_app: bool = true;
         // MEASURED (2026-11-24): la app re-extrae su runtime en cada
         // arranque ⇒ reiniciarla se come el parche del `.so`.  En vez de
         // eso se mata el LS (que la app relanza solo) para que cargue el
-        // binario parcheado sin tumbar la UI.
-        "relanzar_ls": true,
+        /// binario parcheado sin tumbar la UI.
+        relanzar_ls: bool = true;
         // Sanea los grants de permisos de Antigravity: el LS sólo
         // acepta `command(...)` y `n(...)`; si no, la app pinta el
         // error en la UI (medido 2026-11-24).
-        "sanear_grants": true,
-        // El payload de frida-gum va EMBEBIDO en el daemon: se instala
+        /// **Applies** the instrumentation according to the configuration.
+        ///
+        /// Returns a report per piece: `aplicado` (it was already applied),
+        /// `aplicado_ahora` (just done), `omitido` (the config turns it off) or
+        /// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
+        sanear_grants: bool = true;
         // solo al aplicar la instrumentación (sin red).
-        "payload_frida": true,
+        /// El payload de frida-gum va EMBEBIDO en el daemon: se instala
+        payload_frida: bool = true;
         // El plan de hooks (direcciones del pclntab) que lee el payload
         // de frida-gum: se reescribe cada vez que cambia el `.so`.
-        "plan_hooks": true,
-        "ocultar": [],
-        "reescribir": {}
-    })
+        /// **Applies** the instrumentation according to the configuration.
+        ///
+        /// Returns a report per piece: `aplicado` (it was already applied),
+        /// `aplicado_ahora` (just done), `omitido` (the config turns it off) or
+        /// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
+        plan_hooks: bool = true;
+        /// The knobs (what can be fine-tuned) with their default values.
+        ocultar: lista = [];
+        /// The knobs (what can be fine-tuned) with their default values.
+        reescribir: mapa = {};
+        /// MEASURED (2026-12-04): the timeouts of the shim, the characters
+        /// of its log and the name of its model were constants.
+        shim_timeout_s: u64 = 90, rango 0..=86400;
+        /// The timeout of the connect of the passthrough (seconds).
+        shim_connect_s: u64 = 10, rango 0..=86400;
+        /// The characters of the body kept in the log of the shim.
+        shim_log_chars: u64 = 400, rango 0..=100000000;
+        /// The timeout of the upstream of the shim (seconds).
+        shim_upstream_timeout_s: u64 = 300, rango 0..=86400;
+        /// The canonical model of the gateway (the alias that means "full routing").
+        ///
+        /// MEASURED (2026-12-04): the model, the backend and the timeouts of the
+        /// shim were constants; now the configuration decides them.
+        shim_modelo: str = "megadaemon";
+        /// The REAL backend of Antigravity.
+        shim_backend: str = "https://daily-cloudcode-pa.googleapis.com";
+        /// The route prefixes that the shim serves as a real proxy.
+        shim_prefijos_proxy: lista = ["/v1internal", "/v1beta", "/proxy"];
+        /// The files of the rules and of the log of the shim.
+        shim_fichero_reglas: str = "agyshim_rules.json";
+        /// Path of the file of the log of the shim.
+        shim_fichero_log: str = "agyshim.ndjson";
+        /// MEASURED (2026-12-04): the endpoint that the patch replaces, the
+        /// condition of the GUI and the ports of the daemon were constants.
+        endpoint_url: str = "https://daily-cloudcode-pa.googleapis.com";
+        /// The condition that the GUI uses to enable the custom models.
+        endpoint_gate: str = "osName===\"linux\"&&k.isGoogleInternal";
+        /// The port of the gateway of the daemon on the phone.
+        endpoint_puerto: u64 = 9090, rango 0..=1000000;
+        /// The ports that the daemon really serves (the main one and its aliases).
+        endpoint_puertos_servidos: lista = ["8080", "9090"];
+        /// The root of the data of the app on the phone.
+        endpoint_raiz_app: str = "/data/user/0/com.agy/files";
+        /// The candidates of the binary of the language server.
+        endpoint_candidatas_ls: lista = ["runtime/bin/liblanguage_server.so", "standalone_runtime/bin/liblanguage_server.so", "standalone_runtime/bin/language_server", "agy_standalone/bin/liblanguage_server.so", "agy_standalone/bin/language_server"];
+        /// MEASURED (2026-12-04): the paths of the runtime of Antigravity
+        /// and the size of its catalog were constants.
+        env_runtime_bin: str = "/data/user/0/com.agy/files/runtime/bin";
+        /// The directory of the real binaries of the userland.
+        env_prefix_bin: str = "/data/user/0/com.agy/files/usr/bin";
+        /// The manifest of the runtime (the sha256 of every file).
+        env_manifest: str = "/data/user/0/com.agy/files/runtime/manifest.json";
+        /// The cap of the entries of the catalog.
+        env_catalogo_limite: u64 = 400, rango 0..=1000000;
+        /// The ceiling of the entries of the catalog.
+        env_catalogo_max: u64 = 4096, rango 0..=1000000;
+        /// The tools of the environment that are worth knowing.
+        env_herramientas_clave: lista = ["git", "python3", "java", "apksigner", "aapt", "zipalign", "llvm-ar", "clang", "cmake", "make", "node", "curl", "bash", "rish"];
+        /// The bounds of the timeout when a version of a tool is asked for.
+        env_timeout_min_ms: u64 = 1000, rango 0..=3600000;
+        /// The ceiling of the timeout when the version of a tool is asked for.
+        env_timeout_max_ms: u64 = 120000, rango 0..=3600000;
+        /// The default timeout when the version of a tool is asked for.
+        env_timeout_defecto_ms: u64 = 15000, rango 0..=3600000;
+    }
 }
 
 /// The factory values of the section `auto_update`.
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_auto_update() -> Value {
-    json!({
-        "activo": true,
-        // MEASURED (2026-12-04): the factory default is the value the
-        // auto-updater REALLY used: the caller (`main.rs`) asks for 30
-        // min, so the default is 30 and wiring the knob does not change
-        // the rhythm of anybody.
-        "intervalo_min": 30,
-        "reiniciar_despues": true
-    })
+crate::seccion_knobs! {
+    seccion_auto_update, mod auto_update {
+        /// Is the automatic updater enabled (the knob `auto_update.activo`)?
+        ///
+        /// MEASURED (2026-12-04): this knob was documented and NOBODY read it: the
+        /// auto-update thread was ALWAYS started and only `MD_NO_AUTO_UPDATE=1`
+        /// stopped it.  Now the configuration decides.
+        ///
+        /// The environment wins over the knob (the documented layering): when
+        /// `MD_NO_AUTO_UPDATE` is present it decides on its own (`1`/`true`/`yes` =
+        /// off), because the configuration engine maps that variable to this very
+        /// knob.
+        activo: bool = true;
+        /// MEASURED (2026-12-04): the factory default is the value the
+        /// auto-updater REALLY used: the caller (`main.rs`) asks for 30
+        /// min, so the default is 30 and wiring the knob does not change
+        /// the rhythm of anybody.
+        intervalo_min: u64 = 30, rango 0..=10080;
+        /// Whether the daemon is restarted after the install.
+        reiniciar_despues: bool = true;
+        /// Whether the update is applied (false = only check).
+        aplicar: bool = true;
+        /// The window of the jitter that spreads the fleet (seconds).
+        jitter_max_s: u64 = 300, rango 0..=86400;
+        /// How many lines of the log of the updater are kept in the report.
+        rastro_lineas: u64 = 25, rango 0..=1000000;
+        /// The repository where the releases are published.
+        repo: str = "boolforge/megadaemon";
+        /// How many characters of the commit are shown (the short commit).
+        sha_corto_chars: u64 = 7, rango 0..=100000000;
+        /// How many characters of the SHA are shown (the short fingerprint).
+        sha_prefijo_chars: u64 = 16, rango 0..=100000000;
+        /// The budget of the download of the binary (38 MB).
+        timeout_binario_s: u64 = 600, rango 0..=86400;
+        /// The budget of the TCP connection of the download (seconds).
+        timeout_conexion_binario_s: u64 = 30, rango 0..=86400;
+        /// The budget of the TCP connection of the small requests (seconds).
+        timeout_conexion_s: u64 = 10, rango 0..=86400;
+        /// The budget of one read of the download (seconds).
+        timeout_lectura_s: u64 = 60, rango 0..=86400;
+        /// The budget of the small requests (the manifest and the `.sha256`).
+        timeout_texto_s: u64 = 60, rango 0..=86400;
+        /// How many versions are kept in the `versions/` directory.
+        versions_a_conservar: u64 = 3, rango 0..=1000000;
+    }
 }
 
 /// The factory values of the section `energia`.
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_energia() -> Value {
-    json!({
-        "perfil": "auto",
-        "limite_carga_pct": 80,
-        "termico_aviso_c": 45,
-        "termico_hard_c": 55,
-        // MEASURED (2026-12-04): the device energy policy REALLY used
-        // 80 C as the absolute ceiling, with 45 C (warning) and 55 C
-        // (critical) below it; the factory default is the measured
-        // value so wiring the knob does not change the behavior of an
-        // instance that never touched it.
-        "termico_critico_c": 80,
-        "veto_trabajo_pesado": true,
-        // MEASURED (2026-12-04): the RAM floor REALLY used was 512 MiB
-        // (524288 kB), the value measured on the S21 Ultra; the knob
-        // was an orphan (the floor was a constant), so the factory
-        // default is the measured one.
-        "suelo_ram_kb": 524288,
-        "suelo_disco_kb": 1048576
-    })
+crate::seccion_knobs! {
+    seccion_energia, mod energia {
+        /// The energy profile the daemon has to use (the knob `energia.perfil`).
+        ///
+        /// MEASURED (2026-12-04): the knob was documented but nobody read it: the
+        /// active profile came only from the state file (the MCP tool) and, with no
+        /// profile stored, the daemon always chose by itself.  "auto" (the factory
+        /// value) keeps that automatic choice; any other value forces that profile
+        /// (as long as it exists and is enabled).
+        perfil: str = "auto";
+        /// The global charge limit (the knob `energia.limite_carga_pct`).
+        ///
+        /// MEASURED (2026-12-04): the knob was an orphan: the charge limit came
+        /// only from the profile (80 % for "conservacion", 85 % for "viaje" and no
+        /// limit at all for "normal").  Now it is the limit used by the profiles
+        /// that do not define one.
+        limite_carga_pct: u64 = 80, rango 0..=100;
+        /// The global ceiling of the thermal veto (the knob `energia.termico_aviso_c`).
+        ///
+        /// MEASURED (2026-12-04): the knob was an orphan: the thermal veto used the
+        /// limit of the profile only (45/42/44 C).  Now the strictest of the two
+        /// wins: the daemon never runs heavy work above this temperature (the knob
+        /// can tighten the profiles, never loosen them).
+        termico_aviso_c: u64 = 45, rango 0..=1000000;
+        /// The thresholds of the canonical configuration (the knobs
+        /// `energia.termico_*` and `energia.suelo_*`).
+        ///
+        /// MEASURED (2026-12-04): the thresholds were hardcoded here, so the
+        /// knobs were orphans: nobody could move the thermal limits or the
+        /// RAM/disk floors without recompiling the daemon.  Now they come from
+        /// the canonical config (hot reload included) and the factory values
+        /// are the measured ones (45/55/80 C, 512 MB of RAM, 1 GB of disk), so
+        /// an instance that never touched the config behaves exactly the same.
+        termico_hard_c: u64 = 55, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the device energy policy REALLY used
+        /// 80 C as the absolute ceiling, with 45 C (warning) and 55 C
+        /// (critical) below it; the factory default is the measured
+        /// value so wiring the knob does not change the behavior of an
+        /// instance that never touched it.
+        termico_critico_c: u64 = 80, rango 0..=1000000;
+        /// Whether the temperature vetoes the heavy work (the knob
+        /// `energia.veto_trabajo_pesado`).
+        veto_trabajo_pesado: bool = true;
+        /// MEASURED (2026-12-04): the RAM floor REALLY used was 512 MiB
+        /// (524288 kB), the value measured on the S21 Ultra; the knob
+        /// was an orphan (the floor was a constant), so the factory
+        /// default is the measured one.
+        suelo_ram_kb: u64 = 524288, rango 0..=1000000;
+        /// The thresholds of the canonical configuration (the knobs
+        /// `energia.termico_*` and `energia.suelo_*`).
+        ///
+        /// MEASURED (2026-12-04): the thresholds were hardcoded here, so the
+        /// knobs were orphans: nobody could move the thermal limits or the
+        /// RAM/disk floors without recompiling the daemon.  Now they come from
+        /// the canonical config (hot reload included) and the factory values
+        /// are the measured ones (45/55/80 C, 512 MB of RAM, 1 GB of disk), so
+        /// an instance that never touched the config behaves exactly the same.
+        suelo_disco_kb: u64 = 1048576, rango 0..=1048576;
+        /// How many entries the wakelock/alarm audit keeps.
+        auditoria_max: u64 = 64, rango 0..=1000000;
+        /// Battery percentage that turns the SAVER policy on when not charging.
+        bateria_ahorro_pct: u64 = 35, rango 0..=100;
+        /// Battery percentage that is CRITICAL when the phone is not charging.
+        bateria_critica_pct: u64 = 15, rango 0..=100;
+        /// Battery temperature (C) from which the policy gets harder.
+        bateria_termica_aviso_c: f64 = 42.0, rango 0.0..=1000.0;
+        /// Critical battery temperature (C): strong warning to unplug the charger.
+        bateria_termica_critica_adv_c: f64 = 45.0, rango 0.0..=1000.0;
+        /// Battery temperature (C) that is CRITICAL (the phone must be unplugged).
+        bateria_termica_critica_c: f64 = 50.0, rango 0.0..=1000.0;
+        /// TTL of the internal caches of this module (seconds).
+        brillo_cache_ttl_s: u64 = 30, rango 0..=86400;
+        /// TTL of the "does `screen_brightness_float` exist?" cache (seconds).
+        brillo_float_cache_ttl_s: u64 = 300, rango 0..=86400;
+        /// How often the watcher looks at the phone (seconds).
+        brillo_intervalo_s: u64 = 15, rango 0..=86400;
+        /// The brightness the daemon applies by default (the top of the scale).
+        brillo_maximo: u64 = 255, rango 0..=1000000;
+        /// The policy of the watcher: `respetar_usuario`, `manual`, `automatico`...
+        brillo_politica: str = "respetar_usuario";
+        /// TTL of the "are we root?" cache (seconds).
+        brillo_root_cache_ttl_s: u64 = 30, rango 0..=86400;
+        /// How often the wait loop of a shell call checks the child (milliseconds).
+        brillo_sh_poll_ms: u64 = 30, rango 0..=3600000;
+        /// The floor of the timeout of a shell call (milliseconds).
+        brillo_sh_timeout_min_ms: u64 = 500, rango 0..=3600000;
+        /// Timeout of a read of the settings provider (milliseconds).
+        brillo_timeout_ajustes_ms: u64 = 20000, rango 0..=3600000;
+        /// Timeout of the grouped `dumpsys` read (milliseconds).
+        brillo_timeout_dumpsys_ms: u64 = 45000, rango 0..=3600000;
+        /// Timeout of the `settings get` fallback (milliseconds).
+        brillo_timeout_fallback_ms: u64 = 30000, rango 0..=3600000;
+        /// Timeout of the root check (milliseconds).
+        brillo_timeout_root_ms: u64 = 8000, rango 0..=3600000;
+        /// TTL of the "which read path works" cache (seconds).
+        brillo_via_cache_ttl_s: u64 = 300, rango 0..=86400;
+        /// Milliseconds that the cache of the energy stays fresh.
+        cache_ttl_ms: u64 = 1500, rango 0..=3600000;
+        /// Nominal cycles of a Li-ion cell down to 80 % of capacity.
+        ciclos_nominales: f64 = 500.0, rango 0.0..=10000.0;
+        /// The battery level below which the `conservacion` profile is used (%).
+        conservacion_bateria_pct: u64 = 25, rango 0..=100;
+        /// CPU temperature (C) that is CRITICAL (the phone must be unplugged).
+        cpu_termica_critica_c: f64 = 75.0, rango 0.0..=1000.0;
+        /// How many characters of an error are kept.
+        error_chars: u64 = 120, rango 0..=100000000;
+        /// Where Magisk leaves the modules that wait for the next reboot.
+        magisk_modules_update_dir: str = "/data/adb/modules_update";
+        /// The id of the module of the energy core.
+        magisk_modulo_id: str = "megadaemon_energy";
+        /// The official repository of Shamiko.
+        magisk_shamiko_repo: str = "https://github.com/LSPosed/Shamiko";
+        /// Where the ZIPs of the modules are staged.
+        magisk_stage_dir: str = "/data/local/tmp/megadaemon/modules";
+        /// The state directory that the module writes.
+        magisk_state_dir: str = "/data/local/tmp/megadaemon/state";
+        /// How many background processes are inspected.
+        max_procesos_background: u64 = 80, rango 0..=1000000;
+        /// The apps that must never be killed.
+        never_matar: lista = ["com.android.systemui", "com.android.phone", "com.android.mms", "com.android.providers.downloads", "com.google.android.gms", "com.google.android.apps.messaging", "org.telegram.messenger", "com.whatsapp", "com.termux", "com.topjohnwu.magisk"];
+        /// The packages that eat the RAM of the phone in the background.
+        paquetes_pesados: lista = ["com.google.android.youtube", "com.android.chrome"];
+        /// The packages that must NEVER be touched (ours).
+        paquetes_protegidos: lista = ["com.termux", "com.termux.api", "com.agy"];
+        /// The charge limit of the `conservacion` profile (%).
+        perfil_conservacion_carga_pct: u64 = 80, rango 0..=100;
+        /// The CPU ceiling of the `conservacion` profile (%).
+        perfil_conservacion_cpu_pct: u64 = 60, rango 0..=100;
+        /// The charge start of the `conservacion` profile (%).
+        perfil_conservacion_inicio_pct: u64 = 25, rango 0..=100;
+        /// The thermal limit of the `conservacion` profile (C).
+        perfil_conservacion_termico_c: f64 = 42.0, rango 0.0..=1000.0;
+        /// The thermal limit of the `normal` profile (C).
+        perfil_normal_termico_c: f64 = 45.0, rango 0.0..=1000.0;
+        /// The charge limit of the `viaje` profile (%).
+        perfil_viaje_carga_pct: u64 = 85, rango 0..=100;
+        /// The charge start of the `viaje` profile (%).
+        perfil_viaje_inicio_pct: u64 = 20, rango 0..=100;
+        /// The thermal limit of the `viaje` profile (C).
+        perfil_viaje_termico_c: f64 = 44.0, rango 0.0..=1000.0;
+        /// Below this health percentage the cell is considered degraded.
+        salud_degradada_pct: f64 = 90.0, rango 0.0..=100.0;
+        /// "End of life" threshold of a Li-ion cell (80 % of the original capacity).
+        salud_fin_vida_pct: f64 = 80.0, rango 0.0..=100.0;
+        /// CPU temperature (C) that marks the phone as THERMALLY HOT.
+        termica_caliente_c: f64 = 62.0, rango 0.0..=1000.0;
+        /// Highest CPU temperature (C) that is read from the thermal zones.
+        ///
+        /// Above it the reading is broken (a zone of another kind), so it is
+        /// ignored instead of poisoning the policy.
+        termica_max_lectura_c: f64 = 120.0, rango 0.0..=1000.0;
+        /// Lowest CPU temperature (C) that is read from the thermal zones.
+        ///
+        /// Below it the reading is noise (the zone is idle), so it is ignored.
+        termica_min_lectura_c: f64 = 20.0, rango 0.0..=1000.0;
+        /// Token ceiling of one call in the SAVER policy.
+        tokens_ahorro: u64 = 320, rango 0..=1000000;
+        /// Token ceiling of one call in the CRITICAL policy.
+        tokens_critico: u64 = 256, rango 0..=1000000;
+        /// Token ceiling of one call in the NORMAL policy.
+        tokens_normal: u64 = 448, rango 0..=1000000;
+        /// Token ceiling of one call in the THERMAL policy.
+        tokens_termico: u64 = 384, rango 0..=1000000;
+        /// How many turns the agent may spend in the SAVER policy.
+        turnos_ahorro: u64 = 2, rango 0..=1000000;
+        /// How many turns the agent may spend in the CRITICAL policy.
+        turnos_critico: u64 = 1, rango 0..=1000000;
+        /// How many turns the agent may spend in the NORMAL policy.
+        turnos_normal: u64 = 4, rango 0..=1000000;
+        /// How many turns the agent may spend in the THERMAL policy.
+        turnos_termico: u64 = 2, rango 0..=1000000;
+        /// The packages of Xtreme Battery Saver that are looked for.
+        xbs_paquetes: lista = ["com.ryangconrad.xbs", "com.ryangconrad.xbs.pro", "com.ryangconrad.xbs.free"];
+    }
 }
 
 crate::seccion_knobs! {
@@ -1227,324 +1701,466 @@ crate::seccion_knobs! {
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_agente() -> Value {
-    json!({
-        // MEASURED (2026-12-04): the model of the agent when the user
-        // does not choose one was a constant ("local-seere"), so the knob
-        // was decoration: the UI showed it and changing it did NOTHING.
-        // Now the engine reads it and the factory default is the value
-        // the code REALLY used.
-        "modelo": "local-seere",
-        // MEASURED (2026-12-03): these defaults are the ones that the
-        // voice REALLY used (they were hardcoded in voice_runtime.rs);
-        // now the voice reads them from here, so the UI shows the truth.
-        "voz": false,
-        "voz_intervalo_s": 180,
-        "voz_cooldown_s": 60,
-        "voz_max_acciones_hora": 6,
-        "voz_lease_s": 900,
-        "voz_peer_ttl_s": 900,
-        // MEASURED (2026-12-04): the probe of the local engine was a
-        // constant (250 ms); now the motor reads the knob and the
-        // factory default is the value the code REALLY used.
-        "sondeo_motor_ms": 250,
-        // MEASURED (2026-12-04): the chat backend of the agent loop
-        // asked for 1024 tokens; the coding engine asked for 2048.
-        // Both were constants, so they were not adjustable at all.
-        "max_tokens_backend": 1024,
-        "max_tokens_codigo": 2048,
-        // MEASURED (2026-12-04): the HTTP transport of the coding engine
-        // had a hard 60 s timeout and a hard 10 s connect timeout.
-        "http_timeout_s": 60,
-        "http_conexion_timeout_s": 10,
-        // MEASURED (2026-12-04): the offline (local SEERE) turn only
-        // showed the last 6 messages and truncated each one at 1200
-        // characters; both limits were constants.
-        "local_prompt_mensajes": 6,
-        "local_prompt_caracteres": 1200,
-        // MEASURED (2026-12-04): the coding loop had a hard ceiling of
-        // 20 turns, a hard default of 20 turns, a default of 8 turns
-        // for the code.task kind and a context budget of 64 000
-        // characters (96 000 for the code.task kind).  All of them
-        // were constants.
-        "codigo_max_turnos": 20,
-        "codigo_max_turnos_tope": 20,
-        "codigo_turnos_por_defecto": 8,
-        "codigo_contexto_caracteres": 64000,
-        "codigo_contexto_caracteres_tarea": 96000,
-        // MEASURED (2026-12-04): a tool output was truncated to at
-        // least 256 characters when the context budget was squeezed.
-        "codigo_contexto_minimo": 256,
-        // MEASURED (2026-12-04): the sliding window of the context kept
-        // 512 characters in reserve for the summary of the old turns.
-        "codigo_contexto_reserva": 512,
-        // MEASURED (2026-12-04): the caps of the coding primitives
-        // (view_file, run_command, search_code, list_dir) were
-        // constants: 400 lines, 32 KiB, 16 KiB, 30/120 s, 2 MiB, 50/200
-        // results and 500 directory entries.
-        "ver_archivo_max_lineas": 400,
-        "ver_archivo_max_bytes": 32768,
-        "comando_stream_max_bytes": 16384,
-        "comando_timeout_s": 30,
-        "comando_timeout_max_s": 120,
-        "busqueda_max_bytes_archivo": 2097152,
-        "busqueda_resultados_por_defecto": 50,
-        "busqueda_resultados_tope": 200,
-        "listar_dir_max_entradas": 500,
-        // MEASURED (2026-12-04): the compaction of the old tool outputs
-        // kept 400 characters of the head and 120 of the tail.
-        "tool_truncado_cabeza": 400,
-        "tool_truncado_cola": 120,
-        // MEASURED (2026-12-04): the audit trail of the tool policy kept
-        // the first 240 characters of the summary of every call.
-        "tool_audit_resumen_caracteres": 240,
-        // MEASURED (2026-12-04): the sandbox of the embedded scripts
-        // allowed 50 000 operations and the binary probe of a file read
-        // the first 4096 bytes.
-        "rhai_max_ops": 50000,
-        "codigo_probe_bytes": 4096,
-        // MEASURED (2026-12-04): the code search never walked the VCS
-        // folders, the build outputs or the dependency trees; the list
-        // was a constant, so it could not be adapted to a project.
-        "saltar_dirs": [
-            ".git",
-            ".hg",
-            ".svn",
-            "target",
-            "node_modules",
-            "dist",
-            "build",
-            "__pycache__"
-        ],
-        // MEASURED (2026-12-04): the agent loop kept 500 failures in
-        // memory, showed 10 of them in the prompt, opened the circuit
-        // breaker after 3 failures, backed off 30 s (up to 900 s) and
-        // needed 1 success in half-open to close it.
-        "memoria_fallos_max": 500,
-        "resumen_fallos_max": 10,
-        "breaker_umbral_fallos": 3,
-        "breaker_backoff_base_s": 30,
-        "breaker_backoff_max_s": 900,
-        "breaker_exitos_para_cerrar": 1,
-        // MEASURED (2026-12-04): the breaker only remembered the last 20
-        // recoveries (the measured window of the recovery).
-        "breaker_historial": 20,
-        // MEASURED (2026-12-04): the hard caps of a tick were 3 calls to
-        // the LLM, 4 shell spawns and a failure window of 5 ticks.
-        "max_llm_por_tick": 3,
-        "max_shell_por_tick": 4,
-        "ventana_fallo_ticks": 5,
-        // MEASURED (2026-12-04): the budget of the loop was 120 000
-        // tokens, 1 USD and 120 calls per hour (the window is one hour).
-        "presupuesto_ventana_s": 3600,
-        "presupuesto_hora_tokens": 120000,
-        "presupuesto_hora_usd": 1.0,
-        "presupuesto_hora_llamadas": 120,
-        // MEASURED (2026-12-04): the digest of the conversations showed
-        // at most 200 conversations, read 25 by default, summarized 40
-        // pending ones and asked the model for 400 tokens.
-        "digest_max_conversaciones": 200,
-        "digest_max_conversaciones_por_defecto": 25,
-        "digest_max_pendientes": 40,
-        "digest_max_tokens": 400,
-        // MEASURED (2026-12-04): the defaults of the planner were
-        // constants: 10 search hits, 50 APKs, 12 free models, 512 KiB
-        // of scraped page and 20 000 characters of log.
-        "busqueda_conversaciones_limite": 10,
-        "inventario_apk_limite": 50,
-        "modelos_gratis_limite": 12,
-        "scrape_max_bytes": 524288,
-        "log_max_caracteres": 20000,
-        // MEASURED (2026-12-04): the key of a voice action kept the
-        // first 40 characters of the text and the detail of the action
-        // kept 400.
-        "voz_clave_caracteres": 40,
-        "voz_detalle_caracteres": 400,
-        // MEASURED (2026-12-04): the debate accepted at most 3 critics
-        // and 5 rounds, and its budget was 2 turns per step plus 4.
-        "debate_max_criticos": 3,
-        "debate_max_rondas": 5,
-        "debate_turnos_por_paso": 2,
-        "debate_turnos_extra": 4,
-        // MEASURED (2026-12-04): the environment of the device installed
-        // packages with a 900 s timeout (120 s for the search and 1800 s
-        // for the AUR), kept the last 600 characters of the output and
-        // polled the process every 50 ms.
-        "entorno_timeout_instalar_s": 900,
-        "entorno_timeout_busqueda_s": 120,
-        "entorno_timeout_aur_s": 1800,
-        "entorno_salida_cola_caracteres": 600,
-        "entorno_sondeo_paso_ms": 50,
-        // MEASURED (2026-12-04): the name of a package was accepted
-        // between 2 and 60 characters.
-        "entorno_paquete_nombre_min": 2,
-        "entorno_paquete_nombre_max": 60,
-        // MEASURED (2026-12-04): the search of a package manager showed
-        // 20 lines (5 for the versions, 3 for npm) and cargo searched
-        // 5 results and kept 10 lines.
-        "entorno_busqueda_paquetes": 20,
-        "entorno_busqueda_versiones": 5,
-        "entorno_busqueda_npm": 3,
-        "entorno_busqueda_cargo_limite": 5,
-        "entorno_busqueda_cargo_cabecera": 10
-    })
+crate::seccion_knobs! {
+    seccion_agente, mod agente {
+        /// MEASURED (2026-12-04): the model of the agent when the user
+        /// does not choose one was a constant ("local-seere"), so the knob
+        /// was decoration: the UI showed it and changing it did NOTHING.
+        /// Now the engine reads it and the factory default is the value
+        /// the code REALLY used.
+        modelo: str = "local-seere";
+        /// MEASURED (2026-12-03): these defaults are the ones that the
+        /// voice REALLY used (they were hardcoded in voice_runtime.rs);
+        /// now the voice reads them from here, so the UI shows the truth.
+        voz: bool = false;
+        /// Seconds between the ticks of the autonomous loop.
+        voz_intervalo_s: u64 = 180, rango 30..=86400, por motor;
+        /// Minimum seconds between two actions of the voice.
+        voz_cooldown_s: u64 = 60, rango 0..=86400, por motor;
+        /// Max actions of the voice per hour (a hard budget).
+        voz_max_acciones_hora: u64 = 6, rango 0..=10000, por motor;
+        /// Seconds that the lease of a task claimed by the voice lasts.
+        voz_lease_s: u64 = 900, rango 60..=86400, por motor;
+        /// Segundos de vida de un peer para considerarlo "vivo".
+        voz_peer_ttl_s: u64 = 900, rango 30..=86400, por motor;
+        /// MEASURED (2026-12-04): the probe of the local engine was a
+        /// constant (250 ms); now the motor reads the knob and the
+        /// factory default is the value the code REALLY used.
+        sondeo_motor_ms: u64 = 250, rango 0..=3600000;
+        /// MEASURED (2026-12-04): the chat backend of the agent loop
+        /// asked for 1024 tokens; the coding engine asked for 2048.
+        /// Both were constants, so they were not adjustable at all.
+        max_tokens_backend: u64 = 1024, rango 0..=1000000;
+        /// Core multi-turn ReAct loop operating on an explicit `SessionStore` (ideal for tests & resuming).
+        max_tokens_codigo: u64 = 2048, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the HTTP transport of the coding engine
+        /// had a hard 60 s timeout and a hard 10 s connect timeout.
+        http_timeout_s: u64 = 60, rango 0..=86400;
+        /// Connect timeout of the HTTP call to the provider, in seconds.
+        http_conexion_timeout_s: u64 = 10, rango 0..=86400;
+        /// MEASURED (2026-12-04): the offline (local SEERE) turn only
+        /// showed the last 6 messages and truncated each one at 1200
+        /// characters; both limits were constants.
+        local_prompt_mensajes: u64 = 6, rango 0..=1000000;
+        /// Characters of the prompt that the local engine receives.
+        local_prompt_caracteres: u64 = 1200, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the coding loop had a hard ceiling of
+        /// 20 turns, a hard default of 20 turns, a default of 8 turns
+        /// for the code.task kind and a context budget of 64 000
+        /// characters (96 000 for the code.task kind).  All of them
+        /// were constants.
+        codigo_max_turnos: u64 = 20, rango 0..=1000000;
+        /// Max turns of the coding loop.
+        codigo_max_turnos_tope: u64 = 20, rango 0..=1000000;
+        /// Turns of the coding loop when the caller does not say.
+        codigo_turnos_por_defecto: u64 = 8, rango 0..=1000000;
+        /// Characters of the context of the coding loop.
+        codigo_contexto_caracteres: u64 = 64000, rango 0..=1000000;
+        /// Characters of the context that the task of the coding loop gets.
+        codigo_contexto_caracteres_tarea: u64 = 96000, rango 0..=1000000;
+        /// MEASURED (2026-12-04): a tool output was truncated to at
+        /// least 256 characters when the context budget was squeezed.
+        codigo_contexto_minimo: u64 = 256, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the sliding window of the context kept
+        /// 512 characters in reserve for the summary of the old turns.
+        codigo_contexto_reserva: u64 = 512, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the caps of the coding primitives
+        /// (view_file, run_command, search_code, list_dir) were
+        /// constants: 400 lines, 32 KiB, 16 KiB, 30/120 s, 2 MiB, 50/200
+        /// results and 500 directory entries.
+        ver_archivo_max_lineas: u64 = 400, rango 0..=1000000;
+        /// 1-indexed windowed file reader (capped at 400 lines / 32KB).
+        ver_archivo_max_bytes: u64 = 32768, rango 0..=1073741824;
+        /// Executes a command via `sh -c` with timeout protection and 16KB stdout/stderr caps.
+        comando_stream_max_bytes: u64 = 16384, rango 0..=1073741824;
+        /// Executes a command via `sh -c` with timeout protection and 16KB stdout/stderr caps.
+        comando_timeout_s: u64 = 30, rango 0..=86400;
+        /// Executes a command via `sh -c` with timeout protection and 16KB stdout/stderr caps.
+        comando_timeout_max_s: u64 = 120, rango 0..=86400;
+        /// Ripgrep-powered recursive code search (`ignore` + `grep-searcher` + `grep-regex`)
+        /// honoring `.gitignore`, skipping binary files, and streaming bounded results.
+        busqueda_max_bytes_archivo: u64 = 2097152, rango 0..=2097152;
+        /// Ripgrep-powered recursive code search (`ignore` + `grep-searcher` + `grep-regex`)
+        /// honoring `.gitignore`, skipping binary files, and streaming bounded results.
+        busqueda_resultados_por_defecto: u64 = 50, rango 0..=1000000;
+        /// Ripgrep-powered recursive code search (`ignore` + `grep-searcher` + `grep-regex`)
+        /// honoring `.gitignore`, skipping binary files, and streaming bounded results.
+        busqueda_resultados_tope: u64 = 200, rango 0..=1000000;
+        /// Lists directory entries with type (`dir`/`file`) and byte size.
+        listar_dir_max_entradas: u64 = 500, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the compaction of the old tool outputs
+        /// kept 400 characters of the head and 120 of the tail.
+        tool_truncado_cabeza: u64 = 400, rango 0..=1000000;
+        /// Sliding-window & tool-output compaction so context never overflows `max_chars`.
+        ///
+        /// Preserves:
+        /// 1. Leading `System` prompt(s).
+        /// 2. First `User` goal message.
+        /// 3. Most recent turns (never splitting a `Tool` result from its `Assistant` tool_call).
+        ///
+        /// Returns `true` if compaction modified the message buffer.
+        tool_truncado_cola: u64 = 120, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the audit trail of the tool policy kept
+        /// the first 240 characters of the summary of every call.
+        tool_audit_resumen_caracteres: u64 = 240, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the sandbox of the embedded scripts
+        /// allowed 50 000 operations and the binary probe of a file read
+        /// the first 4096 bytes.
+        rhai_max_ops: u64 = 50000, rango 0..=1000000;
+        /// 1-indexed windowed file reader (capped at 400 lines / 32KB).
+        codigo_probe_bytes: u64 = 4096, rango 0..=1073741824;
+        /// MEASURED (2026-12-04): the code search never walked the VCS
+        /// folders, the build outputs or the dependency trees; the list
+        /// was a constant, so it could not be adapted to a project.
+        saltar_dirs: lista = [ ".git", ".hg", ".svn", "target", "node_modules", "dist", "build", "__pycache__" ];
+        /// MEASURED (2026-12-04): the agent loop kept 500 failures in
+        /// memory, showed 10 of them in the prompt, opened the circuit
+        /// breaker after 3 failures, backed off 30 s (up to 900 s) and
+        /// needed 1 success in half-open to close it.
+        memoria_fallos_max: u64 = 500, rango 0..=1000000;
+        /// Entries of the summary of failures that the prompt carries.
+        resumen_fallos_max: u64 = 10, rango 0..=1000000;
+        /// Failures that open the circuit breaker of the agent loop.
+        breaker_umbral_fallos: u64 = 3, rango 0..=1000000;
+        /// Base backoff of the circuit breaker, in seconds.
+        breaker_backoff_base_s: u64 = 30, rango 0..=86400;
+        /// Ceiling of the backoff of the circuit breaker, in seconds.
+        breaker_backoff_max_s: u64 = 900, rango 0..=86400;
+        /// Successes in half-open that close the circuit breaker.
+        breaker_exitos_para_cerrar: u64 = 1, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the breaker only remembered the last 20
+        /// recoveries (the measured window of the recovery).
+        breaker_historial: u64 = 20, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the hard caps of a tick were 3 calls to
+        /// the LLM, 4 shell spawns and a failure window of 5 ticks.
+        max_llm_por_tick: u64 = 3, rango 0..=1000000;
+        /// Max shell commands per tick of the agent loop.
+        max_shell_por_tick: u64 = 4, rango 0..=1000000;
+        /// Ticks that the agent loop looks at to count the failures.
+        ventana_fallo_ticks: u64 = 5, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the budget of the loop was 120 000
+        /// tokens, 1 USD and 120 calls per hour (the window is one hour).
+        presupuesto_ventana_s: u64 = 3600, rango 0..=86400;
+        /// Tokens that the agent loop may spend per hour.
+        presupuesto_hora_tokens: u64 = 120000, rango 0..=1000000;
+        /// Dollars that the agent loop may spend per hour.
+        presupuesto_hora_usd: f64 = 1.0, rango 0.0..=10000.0;
+        /// Calls to the providers that the agent loop may make per hour.
+        presupuesto_hora_llamadas: u64 = 120, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the digest of the conversations showed
+        /// at most 200 conversations, read 25 by default, summarized 40
+        /// pending ones and asked the model for 400 tokens.
+        digest_max_conversaciones: u64 = 200, rango 0..=1000000;
+        /// Max conversations that the digest takes by default.
+        digest_max_conversaciones_por_defecto: u64 = 25, rango 0..=1000000;
+        /// Pending items that the digest carries.
+        digest_max_pendientes: u64 = 40, rango 0..=1000000;
+        /// Tokens of the summary that the model writes for the digest.
+        digest_max_tokens: u64 = 400, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the defaults of the planner were
+        /// constants: 10 search hits, 50 APKs, 12 free models, 512 KiB
+        /// of scraped page and 20 000 characters of log.
+        busqueda_conversaciones_limite: u64 = 10, rango 0..=1000000;
+        /// Max APKs that the inventory of the agent loop walks.
+        inventario_apk_limite: u64 = 50, rango 0..=1000000;
+        /// Max free models that the agent loop offers.
+        modelos_gratis_limite: u64 = 12, rango 0..=1000000;
+        /// Max bytes that the scrape of the agent loop reads.
+        scrape_max_bytes: u64 = 524288, rango 0..=1073741824;
+        /// The output of a task as TEXT (for the log file): a string as is, anything
+        /// else as pretty JSON, capped so a huge output does not eat the disk.
+        log_max_caracteres: u64 = 20000, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the key of a voice action kept the
+        /// first 40 characters of the text and the detail of the action
+        /// kept 400.
+        voz_clave_caracteres: u64 = 40, rango 0..=1000000;
+        /// Characters of the detail that the voice sends with the action.
+        voz_detalle_caracteres: u64 = 400, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the debate accepted at most 3 critics
+        /// and 5 rounds, and its budget was 2 turns per step plus 4.
+        debate_max_criticos: u64 = 3, rango 0..=1000000;
+        /// El techo de rondas (de consejo o de revision) (the knob
+        /// `agente.debate_max_rondas`).
+        debate_max_rondas: u64 = 5, rango 0..=1000000;
+        /// The turns the budget of the debate spends per step (the knob
+        /// `agente.debate_turnos_por_paso`).
+        debate_turnos_por_paso: u64 = 2, rango 0..=1000000;
+        /// The extra turns the budget of the debate spends per task (the knob
+        /// `agente.debate_turnos_extra`).
+        debate_turnos_extra: u64 = 4, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the environment of the device installed
+        /// packages with a 900 s timeout (120 s for the search and 1800 s
+        /// for the AUR), kept the last 600 characters of the output and
+        /// polled the process every 50 ms.
+        entorno_timeout_instalar_s: u64 = 900, rango 0..=86400;
+        /// Installs ONE command and LEARNS how it was done.
+        ///
+        /// The order is the efficient one: what was learned first, then the managers
+        /// that really exist here (system, AUR helpers, language ecosystems) and, on
+        /// Arch without a helper, the AUR by hand (git + makepkg).  When a manager
+        /// does not know the package, its own search is used and the first hit is
+        /// tried.  Every attempt goes into the report.
+        entorno_timeout_busqueda_s: u64 = 120, rango 0..=86400;
+        /// Installs ONE command and LEARNS how it was done.
+        ///
+        /// The order is the efficient one: what was learned first, then the managers
+        /// that really exist here (system, AUR helpers, language ecosystems) and, on
+        /// Arch without a helper, the AUR by hand (git + makepkg).  When a manager
+        /// does not know the package, its own search is used and the first hit is
+        /// tried.  Every attempt goes into the report.
+        entorno_timeout_aur_s: u64 = 1800, rango 0..=86400;
+        /// The tail of an output (the report stays readable).
+        entorno_salida_cola_caracteres: u64 = 600, rango 0..=1000000;
+        /// Runs a command with a timeout and returns `(exit code, output)`.
+        entorno_sondeo_paso_ms: u64 = 50, rango 0..=3600000;
+        /// MEASURED (2026-12-04): the name of a package was accepted
+        /// between 2 and 60 characters.
+        entorno_paquete_nombre_min: u64 = 2, rango 0..=10080;
+        /// The first package of a search output.
+        entorno_paquete_nombre_max: u64 = 60, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the search of a package manager showed
+        /// 20 lines (5 for the versions, 3 for npm) and cargo searched
+        /// 5 results and kept 10 lines.
+        entorno_busqueda_paquetes: u64 = 20, rango 0..=1000000;
+        /// The command that SEARCHES a package with a manager.
+        entorno_busqueda_versiones: u64 = 5, rango 0..=1000000;
+        /// The command that SEARCHES a package with a manager.
+        entorno_busqueda_npm: u64 = 3, rango 0..=1000000;
+        /// The command that SEARCHES a package with a manager.
+        entorno_busqueda_cargo_limite: u64 = 5, rango 0..=1000000;
+        /// The command that SEARCHES a package with a manager.
+        entorno_busqueda_cargo_cabecera: u64 = 10, rango 0..=1000000;
+    }
 }
 
 /// The factory values of the section `delegacion`.
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_delegacion() -> Value {
-    json!({
-        "ciclo_min": 30,
-        // MEASURED (2026-12-04): the delegation had NO budget of its own
-        // (it used the global provider budget), so the knob was
-        // decoration.  Now it caps the delegation (never above the
-        // global one); 0 means "no cap of its own", which is what the
-        // code REALLY did.
-        "presupuesto_diario_usd": 0.0,
-        // MEASURED (2026-12-04): the engine applied its adjustments
-        // ALWAYS (the background cycle of main.rs), so the knob was
-        // decoration.  Now the engine asks first: with the knob off it
-        // does NOT change the accounts by itself.
-        "auto_aplicar": true,
-        // MEASURED (2026-12-04): the ceiling of the daily budget of an
-        // account was a constant (25 USD): no account could declare
-        // more than that, whatever the configuration said.
-        "presupuesto_max_diario_usd": 25.0,
-        // MEASURED (2026-12-04): the range of the priority of an
-        // account was a constant (plus or minus 100).
-        "prioridad_max": 100,
-        // MEASURED (2026-12-04): a delegated task was given up after 3
-        // attempts; the factor of the EWMA of the quality was 0.30 and
-        // an account without history started at 0.5.
-        "intentos_max": 3,
-        "ewma_alpha": 0.30,
-        "calidad_prior": 0.5,
-        // MEASURED (2026-12-04): the engine recommended at most 32
-        // adjustments (so the user is not drowned) and the prompt of a
-        // delegated task was cut at 4000 characters.
-        "max_ajustes": 32,
-        "prompt_max_caracteres": 4000,
-        // MEASURED (2026-12-04): the budget of an hour was 2 000 000
-        // tokens and 600 calls, and 70 % of the tokens of a call were
-        // counted as the input.
-        "hora_token_limite": 2000000,
-        "hora_llamada_limite": 600,
-        "token_split_input_ratio": 0.70,
-        // MEASURED (2026-12-04): the score of an account used fixed
-        // weights: -2000 for the local engine, at most 1000 points of
-        // quota (100 when the quota is unknown), 200 points per USD,
-        // 25 points of quality, 30 per consecutive failure and 15 per
-        // point of failure rate.
-        "penalizacion_local": 2000.0,
-        "cuota_max_puntos": 1000.0,
-        "cuota_supuesta_puntos": 100.0,
-        "coste_puntos_por_usd": 200.0,
-        "calidad_puntos": 25.0,
-        "fallo_puntos": 30.0,
-        "tasa_fallo_puntos": 15.0,
-        // MEASURED (2026-12-04): the adjustments moved the priority by
-        // fixed steps: -15 for a bad history, +10 for a good one, -20
-        // for a paid account with a free alternative and -10 for a
-        // hybrid account; an account over its budget was halved.
-        "prioridad_baja_historial": 15,
-        "prioridad_sube_historial": 10,
-        "prioridad_baja_pagada": 20,
-        "prioridad_baja_hibrida": 10,
-        "presupuesto_reduccion_factor": 0.5
-    })
+crate::seccion_knobs! {
+    seccion_delegacion, mod delegacion {
+        /// The EFFECTIVE CONFIGURATION of the engine: the knobs of every account and
+        /// the global ones.
+        ///
+        /// MEASURED (2026-12-03, movil): the view showed a "-" in every column and
+        /// there was NO way to change anything: the knobs existed (they are in the
+        /// state file) but nothing published them and nothing could change them.
+        ciclo_min: u64 = 30, rango 1..=1440, por motor;
+        /// MEASURED (2026-12-04): the delegation had NO budget of its own
+        /// (it used the global provider budget), so the knob was
+        /// decoration.  Now it caps the delegation (never above the
+        /// global one); 0 means "no cap of its own", which is what the
+        /// code REALLY did.
+        presupuesto_diario_usd: f64 = 0.0, rango 0.0..=10000.0;
+        /// MEASURED (2026-12-04): the engine applied its adjustments
+        /// ALWAYS (the background cycle of main.rs), so the knob was
+        /// decoration.  Now the engine asks first: with the knob off it
+        /// does NOT change the accounts by itself.
+        auto_aplicar: bool = true;
+        /// MEASURED (2026-12-04): the ceiling of the daily budget of an
+        /// account was a constant (25 USD): no account could declare
+        /// more than that, whatever the configuration said.
+        presupuesto_max_diario_usd: f64 = 25.0, rango 0.0..=10000.0;
+        /// MEASURED (2026-12-04): the range of the priority of an
+        /// account was a constant (plus or minus 100).
+        prioridad_max: u64 = 100, rango 0..=1000000;
+        /// MEASURED (2026-12-04): a delegated task was given up after 3
+        /// attempts; the factor of the EWMA of the quality was 0.30 and
+        /// an account without history started at 0.5.
+        intentos_max: u64 = 3, rango 0..=1000000;
+        /// The smoothing factor of the EWMA of the quality (the knob
+        /// `delegacion.ewma_alpha`).
+        ewma_alpha: f64 = 0.3, rango 0.0..=1.0;
+        /// The neutral quality of an account without history (the knob
+        /// `delegacion.calidad_prior`).
+        calidad_prior: f64 = 0.5, rango 0.0..=1.0;
+        /// MEASURED (2026-12-04): the engine recommended at most 32
+        /// adjustments (so the user is not drowned) and the prompt of a
+        /// delegated task was cut at 4000 characters.
+        max_ajustes: u64 = 32, rango 0..=1000000;
+        /// Max characters of the prompt of a delegated job.
+        prompt_max_caracteres: u64 = 4000, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the budget of an hour was 2 000 000
+        /// tokens and 600 calls, and 70 % of the tokens of a call were
+        /// counted as the input.
+        hora_token_limite: u64 = 2000000, rango 0..=2000000;
+        /// Max calls of the delegate engine per hour.
+        hora_llamada_limite: u64 = 600, rango 0..=1000000;
+        /// Share of the tokens of the prompt that counts as input.
+        token_split_input_ratio: f64 = 0.7, rango 0.0..=1.0;
+        /// MEASURED (2026-12-04): the score of an account used fixed
+        /// weights: -2000 for the local engine, at most 1000 points of
+        /// quota (100 when the quota is unknown), 200 points per USD,
+        /// 25 points of quality, 30 per consecutive failure and 15 per
+        /// point of failure rate.
+        penalizacion_local: f64 = 2000.0, rango 0.0..=10000.0;
+        /// Max points of the routing score that an account may have.
+        cuota_max_puntos: f64 = 1000.0, rango 0.0..=10000.0;
+        /// Points that the engine assumes for a call it cannot measure.
+        cuota_supuesta_puntos: f64 = 100.0, rango 0.0..=10000.0;
+        /// Points that a dollar of cost costs in the routing score.
+        coste_puntos_por_usd: f64 = 200.0, rango 0.0..=10000.0;
+        /// Points that the quality of the answer adds to the routing score.
+        calidad_puntos: f64 = 25.0, rango 0.0..=10000.0;
+        /// Points that a failure subtracts from the routing score.
+        fallo_puntos: f64 = 30.0, rango 0.0..=10000.0;
+        /// Points that the rate of failures subtracts from the routing score.
+        tasa_fallo_puntos: f64 = 15.0, rango 0.0..=10000.0;
+        /// MEASURED (2026-12-04): the adjustments moved the priority by
+        /// fixed steps: -15 for a bad history, +10 for a good one, -20
+        /// for a paid account with a free alternative and -10 for a
+        /// hybrid account; an account over its budget was halved.
+        prioridad_baja_historial: u64 = 15, rango 0..=1000000;
+        /// Points that the history of the account adds to its priority.
+        prioridad_sube_historial: u64 = 10, rango 0..=1000000;
+        /// Points that a paid account loses in the priority.
+        prioridad_baja_pagada: u64 = 20, rango 0..=1000000;
+        /// Points that a hybrid account loses in the priority.
+        prioridad_baja_hibrida: u64 = 10, rango 0..=1000000;
+        /// Share of the budget that a reduction takes away.
+        presupuesto_reduccion_factor: f64 = 0.5, rango 0.0..=1.0;
+    }
 }
 
 /// The factory values of the section `auto_mejora`.
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_auto_mejora() -> Value {
-    json!({
-        "activo": true,
-        "intervalo_min": 60,
-        "crear_config": true,
-        "max_cambios": 5,
-        // MEASURED (2026-12-04): the auto-improvement read the last 500
-        // entries of the journal and nothing else; now the engine reads
-        // the knob and the factory default is the value the code REALLY
-        // used.
-        "journal_entradas": 500,
-        // MEASURED (2026-12-04): the learning notes were always written
-        // under "agent/learning" of the state directory; the knob makes
-        // the place of the notes adjustable.
-        "directorio": "agent/learning"
-    })
+crate::seccion_knobs! {
+    seccion_auto_mejora, mod auto_mejora {
+        /// Whether the auto-improvement is enabled (`auto_mejora.activo`).
+        ///
+        /// MEASURED (2026-12-04): the auto-improvement ALWAYS ran (the background
+        /// cycle of main.rs and the `self.improve` task), so the knob was
+        /// decoration: the UI showed it and switching it off did NOTHING.  Now the
+        /// engine reads it: with the knob off the agent does not read its own
+        /// trace and does not write a learning note.
+        activo: bool = true;
+        /// The changes of configuration that the evidence proposes.
+        ///
+        /// Every proposal comes from a measured fact, is bounded, and never touches a
+        /// key that the user edited by hand.
+        intervalo_min: u64 = 60, rango 5..=1440, por motor;
+        /// Applies the proposals and writes them down in the journal.
+        crear_config: bool = true;
+        /// Applies the proposals and writes them down in the journal.
+        max_cambios: u64 = 5, rango 1..=50, por motor;
+        /// MEASURED (2026-12-04): the auto-improvement read the last 500
+        /// entries of the journal and nothing else; now the engine reads
+        /// the knob and the factory default is the value the code REALLY
+        /// used.
+        journal_entradas: u64 = 500, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the learning notes were always written
+        /// under "agent/learning" of the state directory; the knob makes
+        /// the place of the notes adjustable.
+        directorio: str = "agent/learning";
+    }
 }
 
 /// The factory values of the section `cola`.
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_cola() -> Value {
-    json!({
-        "lease_s": 300,
-        "reintentos": 3,
-        "sincronizar_drive": true,
-        // MEASURED (2026-12-04): a queued task was given 2 attempts and
-        // its priority was capped at 255; the journal of the queue kept
-        // 500 entries and summarized each one at 200 characters.
-        "max_attempts": 2,
-        "prioridad_max": 255,
-        "journal_max_entradas": 500,
-        "journal_resumen_caracteres": 200,
-        // MEASURED (2026-12-04): the bus worker executed at most 8
-        // orders per cycle and doubled its period in the saving mode.
-        "max_por_ciclo": 8,
-        "bus_intervalo_ahorro_factor": 2,
-        // MEASURED (2026-12-04): the queue was synchronized to a
-        // private Drive folder (and a subfolder of it), the listing of
-        // that folder asked for 200 files and the error kept 160
-        // characters.
-        "drive_carpeta": "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0",
-        "drive_subcarpeta": "cola-tareas",
-        "drive_lista_max": 200,
-        "drive_error_caracteres": 160,
-        // MEASURED (2026-12-04): the cron scheduler ran 2 tasks at the
-        // same time, caught up at most 10 missed runs, gave a task 3
-        // attempts with a 60 s backoff and a 300 s timeout, and vettoed
-        // the heavy tasks when the battery was under 30 % (a task that
-        // ran more than 900 s was considered a zombie).
-        "cron_max_concurrent": 2,
-        "cron_max_catchup": 10,
-        "cron_max_attempts": 3,
-        "cron_retry_backoff_s": 60,
-        "cron_timeout_ms": 300000,
-        "cron_limite_runtime_s": 900,
-        "cron_permitir_pesadas": true,
-        "cron_bateria_min_pct": 30,
-        // MEASURED (2026-12-04): the runtime of the automation read at
-        // most 16 KiB of the output of a command, waited 15 s for it,
-        // allowed 4 KiB of output and connected to the HTTP endpoint in
-        // 6 s; the errors kept 300 (200 for the notifications, 120 for
-        // the SMS).
-        "automation_salida_max_bytes": 16384,
-        "automation_shell_timeout_ms": 15000,
-        "automation_shell_max_bytes": 4096,
-        "automation_http_conexion_s": 6,
-        "automation_error_caracteres": 300,
-        "automation_notif_error_caracteres": 200,
-        "automation_sms_error_caracteres": 120,
-        // MEASURED (2026-12-04): the SMS and the automators of the
-        // device waited 20 s, the probes of the device read 64 KiB and
-        // the timezone of the device was read with a 10 s timeout and a
-        // buffer of 128 bytes.
-        "automation_sms_timeout_ms": 20000,
-        "automation_lectura_max_bytes": 65536,
-        "automation_fecha_timeout_ms": 10000,
-        "automation_fecha_max_bytes": 128,
-        // MEASURED (2026-12-04): a rule of the engine cooled down 60 s
-        // and an interval trigger fired every 60 s when the rule did not
-        // say anything else.
-        "regla_cooldown_s": 60,
-        "regla_intervalo_s": 60
-    })
+crate::seccion_knobs! {
+    seccion_cola, mod cola {
+        /// The deadline (in seconds) a peer may keep a task without answering.
+        ///
+        /// The knob `cola.lease_s` is the source of truth: it is the window of the
+        /// queue, so the peer has exactly that time to answer before the task is
+        /// taken back from it.
+        lease_s: u64 = 300, rango 0..=86400;
+        /// The cap of reassignments of the same task (the knob `cola.reintentos`).
+        reintentos: u64 = 3, rango 0..=1000000;
+        /// May the queue be synchronized with Drive (the knob
+        /// `cola.sincronizar_drive`)?
+        ///
+        /// MEASURED (2026-12-04): this knob was documented and NOBODY read it: the
+        /// queue ALWAYS went to Drive (and always came back from it).  Now the
+        /// configuration decides: with the knob off the queue stays local (the
+        /// daemon still works, it just does not share the tasks with the swarm).
+        sincronizar_drive: bool = true;
+        /// MEASURED (2026-12-04): a queued task was given 2 attempts and
+        /// its priority was capped at 255; the journal of the queue kept
+        /// 500 entries and summarized each one at 200 characters.
+        max_attempts: u64 = 2, rango 0..=1000000;
+        /// Max priority of a task of the queue.
+        prioridad_max: u64 = 255, rango 0..=1000000;
+        /// Escribe una entrada en el journal.
+        journal_max_entradas: u64 = 500, rango 0..=1000000;
+        /// Escribe una entrada en el journal.
+        journal_resumen_caracteres: u64 = 200, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the bus worker executed at most 8
+        /// orders per cycle and doubled its period in the saving mode.
+        max_por_ciclo: u64 = 8, rango 0..=1000000;
+        /// Factor of the period of the worker in the saving mode.
+        bus_intervalo_ahorro_factor: u64 = 2, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the queue was synchronized to a
+        /// private Drive folder (and a subfolder of it), the listing of
+        /// that folder asked for 200 files and the error kept 160
+        /// characters.
+        drive_carpeta: str = "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0";
+        /// Subfolder of Drive that holds the queue.
+        drive_subcarpeta: str = "cola-tareas";
+        /// Max entries of the queue that are listed from Drive.
+        drive_lista_max: u64 = 200, rango 0..=1000000;
+        /// Characters of the error of the sync of Drive that are kept.
+        drive_error_caracteres: u64 = 160, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the cron scheduler ran 2 tasks at the
+        /// same time, caught up at most 10 missed runs, gave a task 3
+        /// attempts with a 60 s backoff and a 300 s timeout, and vettoed
+        /// the heavy tasks when the battery was under 30 % (a task that
+        /// ran more than 900 s was considered a zombie).
+        cron_max_concurrent: u64 = 2, rango 0..=1000000;
+        /// Max runs of a cron job that are caught up at once.
+        cron_max_catchup: u64 = 10, rango 0..=1000000;
+        /// Max attempts of a cron job.
+        cron_max_attempts: u64 = 3, rango 0..=1000000;
+        /// Backoff between two attempts of a cron job, in seconds.
+        cron_retry_backoff_s: u64 = 60, rango 0..=86400;
+        /// Timeout of a run of a cron job, in milliseconds.
+        cron_timeout_ms: u64 = 300000, rango 0..=3600000;
+        /// Max runtime of a run of a cron job, in seconds.
+        cron_limite_runtime_s: u64 = 900, rango 0..=86400;
+        /// Whether the cron may run the heavy jobs.
+        cron_permitir_pesadas: bool = true;
+        /// Battery percent below which the cron stops the heavy jobs.
+        cron_bateria_min_pct: u64 = 30, rango 0..=100;
+        /// MEASURED (2026-12-04): the runtime of the automation read at
+        /// most 16 KiB of the output of a command, waited 15 s for it,
+        /// allowed 4 KiB of output and connected to the HTTP endpoint in
+        /// 6 s; the errors kept 300 (200 for the notifications, 120 for
+        /// the SMS).
+        automation_salida_max_bytes: u64 = 16384, rango 0..=1073741824;
+        /// Timeout of a shell command of the automation, in milliseconds.
+        automation_shell_timeout_ms: u64 = 15000, rango 0..=3600000;
+        /// Max bytes of the output of a shell command of the automation.
+        automation_shell_max_bytes: u64 = 4096, rango 0..=1073741824;
+        /// Connect timeout of the HTTP call of the automation, in seconds.
+        automation_http_conexion_s: u64 = 6, rango 0..=86400;
+        /// Characters of the error of the automation that are kept.
+        automation_error_caracteres: u64 = 300, rango 0..=1000000;
+        /// Characters of the error of a notification of the automation.
+        automation_notif_error_caracteres: u64 = 200, rango 0..=1000000;
+        /// Characters of the error of the SMS of the automation.
+        automation_sms_error_caracteres: u64 = 120, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the SMS and the automators of the
+        /// device waited 20 s, the probes of the device read 64 KiB and
+        /// the timezone of the device was read with a 10 s timeout and a
+        /// buffer of 128 bytes.
+        automation_sms_timeout_ms: u64 = 20000, rango 0..=3600000;
+        /// Max bytes that the automation reads from a file.
+        automation_lectura_max_bytes: u64 = 65536, rango 0..=1073741824;
+        /// Timeout of the date call of the automation, in milliseconds.
+        automation_fecha_timeout_ms: u64 = 10000, rango 0..=3600000;
+        /// Max bytes of the answer of the date call of the automation.
+        automation_fecha_max_bytes: u64 = 128, rango 0..=1073741824;
+        /// MEASURED (2026-12-04): a rule of the engine cooled down 60 s
+        /// and an interval trigger fired every 60 s when the rule did not
+        /// say anything else.
+        regla_cooldown_s: u64 = 60, rango 0..=86400;
+        /// Seconds between two evaluations of an automation rule.
+        regla_intervalo_s: u64 = 60, rango 0..=86400;
+    }
 }
 
 /// The factory values of the section `conversations`.
@@ -2080,17 +2696,38 @@ crate::seccion_knobs! {
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_ui() -> Value {
-    json!({
-        // MEASURED (2026-12-04): the factory default is the value the
-        // cockpit REALLY used (it polled the active view every 30 s), so
-        // wiring the knob does not change the behavior of an instance
-        // that never touched it.
-        "tema": "auto",
-        "auto_refresco_ms": 30000,
-        "mostrar_logs": true,
-        "log_lineas": 200
-    })
+crate::seccion_knobs! {
+    seccion_ui, mod ui {
+        /// MEASURED (2026-12-04): the factory default is the value the
+        /// cockpit REALLY used (it polled the active view every 30 s), so
+        /// wiring the knob does not change the behavior of an instance
+        /// that never touched it.
+        tema: str = "auto";
+        /// **UI config**: the four knobs that the web UI applies when it starts.
+        ///
+        /// MEASURED (2026-12-04, the boss): the `ui.*` knobs were documented in the
+        /// configuration but NOBODY read them: the cockpit painted its own theme
+        /// (`auto`), polled the active view every 30 s and asked for 200 log lines,
+        /// whatever the daemon said.  These are the values the UI really uses, read
+        /// from the effective configuration (factory + file + environment).
+        auto_refresco_ms: u64 = 30000, rango 0..=3600000;
+        /// **UI config**: the four knobs that the web UI applies when it starts.
+        ///
+        /// MEASURED (2026-12-04, the boss): the `ui.*` knobs were documented in the
+        /// configuration but NOBODY read them: the cockpit painted its own theme
+        /// (`auto`), polled the active view every 30 s and asked for 200 log lines,
+        /// whatever the daemon said.  These are the values the UI really uses, read
+        /// from the effective configuration (factory + file + environment).
+        mostrar_logs: bool = true;
+        /// **UI config**: the four knobs that the web UI applies when it starts.
+        ///
+        /// MEASURED (2026-12-04, the boss): the `ui.*` knobs were documented in the
+        /// configuration but NOBODY read them: the cockpit painted its own theme
+        /// (`auto`), polled the active view every 30 s and asked for 200 log lines,
+        /// whatever the daemon said.  These are the values the UI really uses, read
+        /// from the effective configuration (factory + file + environment).
+        log_lineas: u64 = 200, rango 0..=1000000;
+    }
 }
 
 /// Fusiona dos objetos JSON (el de fábrica con el del usuario).

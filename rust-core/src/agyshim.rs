@@ -179,11 +179,15 @@ fn estadisticas_mapa() -> &'static Mutex<Estadisticas> {
 }
 
 fn ruta_reglas() -> PathBuf {
-    PathBuf::from(crate::cockpit_server::state_dir()).join("agyshim_rules.json")
+    PathBuf::from(crate::cockpit_server::state_dir()).join(
+        crate::effective_config::string_de("instrumentacion_agy.shim_fichero_reglas", "agyshim_rules.json"),
+    )
 }
 
 fn ruta_log() -> PathBuf {
-    PathBuf::from(crate::cockpit_server::state_dir()).join("agyshim.ndjson")
+    PathBuf::from(crate::cockpit_server::state_dir()).join(
+        crate::effective_config::string_de("instrumentacion_agy.shim_fichero_log", "agyshim.ndjson"),
+    )
 }
 
 /// Loads the rules from disk.
@@ -539,11 +543,54 @@ pub fn es_ruta_passthrough(ruta: &str) -> bool {
 /// prefix for the clients that do not speak Gemini.
 pub const PREFIJOS_PROXY: &[&str] = &["/v1internal", "/v1beta", "/proxy"];
 
+/// The canonical model of the gateway (the alias that means "full routing").
+///
+/// MEASURED (2026-12-04): the model, the backend and the timeouts of the
+/// shim were constants; now the configuration decides them.
+pub fn modelo_canonico() -> String {
+    crate::effective_config::string_de("instrumentacion_agy.shim_modelo", MODELO_CANONICO)
+}
+
+/// The REAL backend of Antigravity.
+pub fn backend_real() -> String {
+    crate::effective_config::string_de("instrumentacion_agy.shim_backend", BACKEND_REAL)
+}
+
+/// The route prefixes that the shim serves as a real proxy.
+pub fn prefijos_proxy() -> Vec<String> {
+    let v = crate::effective_config::vector_de("instrumentacion_agy.shim_prefijos_proxy").unwrap_or_default();
+    if v.is_empty() {
+        PREFIJOS_PROXY.iter().map(|s| s.to_string()).collect()
+    } else {
+        v
+    }
+}
+
+/// The characters of the body kept in the log of the shim.
+pub fn log_chars() -> usize {
+    crate::effective_config::u64_de("instrumentacion_agy.shim_log_chars", 400) as usize
+}
+
+/// The timeout of the passthrough to the real backend (seconds).
+pub fn timeout_s() -> u64 {
+    crate::effective_config::u64_de("instrumentacion_agy.shim_timeout_s", 90)
+}
+
+/// The timeout of the connect of the passthrough (seconds).
+pub fn connect_s() -> u64 {
+    crate::effective_config::u64_de("instrumentacion_agy.shim_connect_s", 10)
+}
+
+/// The timeout of the upstream of the shim (seconds).
+pub fn upstream_timeout_s() -> u64 {
+    crate::effective_config::u64_de("instrumentacion_agy.shim_upstream_timeout_s", 300)
+}
+
 /// Does the shim serve this route as a real proxy?
 pub fn es_ruta_proxy(path: &str) -> bool {
     let p = path.trim();
-    PREFIJOS_PROXY.iter().any(|pref| {
-        let pref = *pref;
+    prefijos_proxy().iter().any(|pref| {
+        let pref = pref.as_str();
         p == pref || p.starts_with(&format!("{pref}/")) || p.starts_with(&format!("{pref}:"))
     })
 }
@@ -844,9 +891,9 @@ pub fn passthrough(req: &Peticion) -> Result<Respuesta, String> {
         // MEASURED (2026-11-24): the query string is part of the request
         // (Google needs it: without it it returned 404).
         let url = if req.query.trim().is_empty() {
-            format!("{}{}", BACKEND_REAL, variante)
+            format!("{}{}", backend_real(), variante)
         } else {
-            format!("{}{}?{}", BACKEND_REAL, variante, req.query.trim())
+            format!("{}{}?{}", backend_real(), variante, req.query.trim())
         };
         let resp = match metodo.as_str() {
             "GET" => con_cabeceras!(agente.get(&url)).call(),
@@ -862,7 +909,7 @@ pub fn passthrough(req: &Peticion) -> Result<Respuesta, String> {
             Ok(r) => r,
             Err(e) => {
                 // Si no hay red, no hay variantes que probar.
-                return Err(format!("passthrough a {}: {}", BACKEND_REAL, e));
+                return Err(format!("passthrough a {}: {}", backend_real(), e));
             }
         };
         let status = resp.status().as_u16();
@@ -897,7 +944,7 @@ pub fn passthrough(req: &Peticion) -> Result<Respuesta, String> {
     let (status, content_type, cuerpo, _cabs) = match ganador.or(primera).or(ultima) {
         Some(v) => v,
         // No variant could be tried (it should not happen).
-        None => return Err(format!("passthrough to {}: without variants", BACKEND_REAL)),
+        None => return Err(format!("passthrough to {}: without variants", backend_real())),
     };
     let ruta_real = variantes
         .get(probadas as usize - 1)
@@ -907,7 +954,7 @@ pub fn passthrough(req: &Peticion) -> Result<Respuesta, String> {
         status,
         content_type,
         cuerpo,
-        requested_model: MODELO_CANONICO.to_string(),
+        requested_model: modelo_canonico(),
         real_model: String::new(),
         substituted: false,
         regla: Some("passthrough".to_string()),
@@ -924,8 +971,8 @@ fn agente_passthrough() -> ureq::Agent {
         .build();
     let cfg = ureq::Agent::config_builder()
         .tls_config(tls)
-        .timeout_global(Some(Duration::from_secs(90)))
-        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_global(Some(Duration::from_secs(timeout_s())))
+        .timeout_connect(Some(Duration::from_secs(connect_s())))
         .http_status_as_error(false)
         .build();
     ureq::Agent::new_with_config(cfg)
@@ -952,14 +999,14 @@ pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
             ts: ahora(),
             metodo: req.metodo.clone(),
             ruta: req.ruta.clone(),
-            modelo: Some(MODELO_CANONICO.to_string()),
+            modelo: Some(modelo_canonico()),
             bytes_cuerpo: req.cuerpo.len(),
             status: 200,
             regla: None,
-            cuerpo: Some(req.cuerpo.chars().take(400).collect()),
-            respuesta: Some(cuerpo.chars().take(400).collect()),
+            cuerpo: Some(req.cuerpo.chars().take(log_chars()).collect()),
+            respuesta: Some(cuerpo.chars().take(log_chars()).collect()),
             ms: 0,
-            requested_model: Some(MODELO_CANONICO.to_string()),
+            requested_model: Some(modelo_canonico()),
             real_model: None,
             substituted: false,
             proxy: true,
@@ -971,7 +1018,7 @@ pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
             status: 200,
             content_type: "application/json".to_string(),
             cuerpo,
-            requested_model: MODELO_CANONICO.to_string(),
+            requested_model: modelo_canonico(),
             real_model: String::new(),
             substituted: false,
             regla: Some("catalogo-local".to_string()),
@@ -1009,8 +1056,8 @@ pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
                     bytes_cuerpo: req.cuerpo.len(),
                     status,
                     regla: None,
-                    cuerpo: Some(req.cuerpo.chars().take(400).collect()),
-                    respuesta: Some(cuerpo.chars().take(400).collect()),
+                    cuerpo: Some(req.cuerpo.chars().take(log_chars()).collect()),
+                    respuesta: Some(cuerpo.chars().take(log_chars()).collect()),
                     ms: 0,
                     requested_model: None,
                     real_model: None,
@@ -1028,7 +1075,7 @@ pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
     let t0 = std::time::Instant::now();
     let cuerpo: Value = serde_json::from_str(&req.cuerpo).unwrap_or(Value::Null);
 
-    let mut requested = MODELO_CANONICO.to_string();
+    let mut requested = modelo_canonico();
     let mut real = String::new();
     let mut sustituido = false;
     let mut content_type = "application/json".to_string();
@@ -1050,14 +1097,15 @@ pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
         }
         Dialecto::OpenAi => match crate::llm_gateway::chat_completions_con_traza(&cuerpo) {
             Ok(v) => {
+                let canonico = modelo_canonico();
                 requested = cuerpo
                     .get("model")
                     .and_then(|m| m.as_str())
-                    .unwrap_or(MODELO_CANONICO)
+                    .unwrap_or(canonico.as_str())
                     .trim()
                     .to_string();
                 if requested.is_empty() {
-                    requested = MODELO_CANONICO.to_string();
+                    requested = modelo_canonico();
                 }
                 real = v
                     .pointer("/megadaemon/provider_id")
@@ -1083,7 +1131,7 @@ pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
             // `model` field of the v1internal wrapper or in `request.model`.
             requested = crate::llm_gateway::modelo_del_cuerpo(&cuerpo).unwrap_or_else(|| {
                 if modelo_ruta.trim().is_empty() {
-                    MODELO_CANONICO.to_string()
+                    modelo_canonico()
                 } else {
                     modelo_ruta.trim().to_string()
                 }
@@ -1234,8 +1282,8 @@ pub fn estado_proxy() -> Value {
     let s = estadisticas();
     json!({
         "ok": true,
-        "prefijos_proxy": PREFIJOS_PROXY,
-        "modelo_canonico": MODELO_CANONICO,
+        "prefijos_proxy": prefijos_proxy(),
+        "modelo_canonico": modelo_canonico(),
         "upstream_configurado": !upstream().is_empty(),
         "redacta": redacta(),
         "peticiones": s.peticiones,
@@ -1261,7 +1309,7 @@ pub fn procesar(metodo: &str, ruta: &str, cuerpo: &str) -> (u16, String) {
     } else {
         let url = format!("{}{}", up.trim_end_matches('/'), ruta);
         let mut o = crate::http_transfer::Opciones::default();
-        o.timeout_s = 300;
+        o.timeout_s = upstream_timeout_s();
         // MEASURED (2026-11-23): it was a GET ⇒ a proxy that forwards a POST
         // with a GET does not work.  Now it is a real POST and the status
         // of the upstream is preserved (a 429 is no longer lost).

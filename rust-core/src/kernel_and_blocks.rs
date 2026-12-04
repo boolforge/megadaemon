@@ -99,6 +99,57 @@ pub const DRIVE_CHUNK: u64 = 8 * 1024 * 1024;
 /// Carpeta de Drive por defecto del proyecto (privada).
 pub const DEFAULT_DRIVE_FOLDER: &str = "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0";
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE BACKUP OF THE KERNEL
+// ---------------------------------------------------------------------------
+
+/// The ceiling of the timeout of a root command (milliseconds).
+fn timeout_max_ms() -> u64 {
+    crate::effective_config::u64_de("sistema.kernel_max_timeout_ms", MAX_TIMEOUT_MS)
+}
+
+/// The floor of the timeout of a root command (milliseconds).
+fn timeout_min_ms() -> u64 {
+    crate::effective_config::u64_de("sistema.kernel_timeout_min_ms", 1_000)
+}
+
+/// The partitions that are backed up by default.
+fn boot_partitions() -> Vec<String> {
+    let v = crate::effective_config::vector_de("sistema.kernel_boot_partitions");
+    match v {
+        Some(l) if !l.is_empty() => l,
+        _ => DEFAULT_BOOT_PARTITIONS
+            .iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<String>>(),
+    }
+}
+
+/// The size of the chunk of the upload to Drive (bytes).
+fn drive_chunk() -> u64 {
+    crate::effective_config::u64_de("sistema.kernel_drive_chunk", DRIVE_CHUNK)
+}
+
+/// The Drive folder where the point of return is uploaded.
+fn drive_folder() -> String {
+    crate::effective_config::string_de("sistema.kernel_drive_folder", DEFAULT_DRIVE_FOLDER)
+}
+
+/// The folder where the backup of the kernel is written.
+fn backup_dir() -> String {
+    crate::effective_config::string_de("sistema.kernel_backup_dir", "/data/local/tmp/kernel-backup")
+}
+
+/// The budget of the requests to Drive (seconds).
+fn drive_timeout_global_s() -> u64 {
+    crate::effective_config::u64_de("sistema.kernel_drive_timeout_global_s", 900)
+}
+
+/// The budget of the TCP connection to Drive (seconds).
+fn drive_timeout_conexion_s() -> u64 {
+    crate::effective_config::u64_de("sistema.kernel_drive_timeout_conexion_s", 20)
+}
+
 // ========================================================================= //
 // Ejecución root
 // ========================================================================= //
@@ -152,7 +203,7 @@ fn is_root() -> bool {
 /// La orden **nunca** se interpreta aquí: va como un único argumento a `sh -c`
 /// (o a `su -c`), sin construir una cadena con datos del usuario.
 pub fn root_exec(command: &str, timeout_ms: u64) -> ExecResult {
-    let timeout_ms = timeout_ms.clamp(1_000, MAX_TIMEOUT_MS);
+    let timeout_ms = timeout_ms.clamp(timeout_min_ms(), timeout_max_ms());
     let started = Instant::now();
 
     let child = if is_root() {
@@ -902,11 +953,12 @@ pub fn drive_chunk_len(size: u64, offset: u64) -> u64 {
     if offset >= size {
         return 0;
     }
+    let chunk = drive_chunk();
     let rest = size - offset;
-    if rest < DRIVE_CHUNK {
+    if rest < chunk {
         rest
     } else {
-        DRIVE_CHUNK
+        chunk
     }
 }
 
@@ -966,8 +1018,8 @@ pub fn parse_drive_file_meta(body: &str, name: &str) -> Option<DriveFileMeta> {
 /// Agente HTTP con tiempos acotados.
 fn drive_agent() -> ureq::Agent {
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(900)))
-        .timeout_connect(Some(Duration::from_secs(20)))
+        .timeout_global(Some(Duration::from_secs(drive_timeout_global_s())))
+        .timeout_connect(Some(Duration::from_secs(drive_timeout_conexion_s())))
         .http_status_as_error(false)
         .build();
     ureq::Agent::new_with_config(cfg)
@@ -1070,7 +1122,7 @@ pub fn drive_upload_file(
 
     // 2) Trozos.
     let mut f = std::fs::File::open(p).map_err(|e| format!("abrir {}: {}", path, e))?;
-    let mut buf = vec![0u8; DRIVE_CHUNK as usize];
+    let mut buf = vec![0u8; drive_chunk() as usize];
     let mut offset: u64 = 0;
     while offset < size {
         let want = drive_chunk_len(size, offset) as usize;
@@ -1245,16 +1297,13 @@ pub fn tool_dispatch(args: &Value) -> Value {
                 .filter(|x| !x.is_empty())
                 .collect();
             let parts = if parts.is_empty() {
-                DEFAULT_BOOT_PARTITIONS
-                    .iter()
-                    .map(|x| x.to_string())
-                    .collect::<Vec<_>>()
+                boot_partitions()
             } else {
                 parts
             };
             let dir = s("dir");
             let dir = if dir.is_empty() {
-                "/data/local/tmp/kernel-backup".to_string()
+                backup_dir()
             } else {
                 dir
             };
@@ -1270,7 +1319,7 @@ pub fn tool_dispatch(args: &Value) -> Value {
             };
             let folder = s("folder_id");
             let folder = if folder.is_empty() {
-                DEFAULT_DRIVE_FOLDER.to_string()
+                drive_folder()
             } else {
                 folder
             };

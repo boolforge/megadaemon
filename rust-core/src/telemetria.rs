@@ -50,6 +50,50 @@ const ULTIMO_JSON: &str = "ultimo.json";
 /// Nombre del fichero local con el último informe (Markdown).
 const ULTIMO_MD: &str = "ultimo.md";
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE TELEMETRY
+// ---------------------------------------------------------------------------
+
+/// The VFS folder where the telemetry is published in Drive.
+fn carpeta_vfs() -> String {
+    crate::effective_config::string_de("sistema.telemetria_carpeta_vfs", CARPETA_VFS)
+}
+
+/// The subfolder of the data of the connection.
+fn carpeta_conexion() -> String {
+    crate::effective_config::string_de("sistema.telemetria_carpeta_conexion", CARPETA_CONEXION)
+}
+
+/// The local file with the last state (JSON).
+fn ultimo_json() -> String {
+    crate::effective_config::string_de("sistema.telemetria_ultimo_json", ULTIMO_JSON)
+}
+
+/// The local file with the last report (Markdown).
+fn ultimo_md() -> String {
+    crate::effective_config::string_de("sistema.telemetria_ultimo_md", ULTIMO_MD)
+}
+
+/// How many bytes of the SHA are used in the short fingerprint.
+fn sha16_bytes() -> usize {
+    crate::effective_config::u64_de("sistema.telemetria_sha16_bytes", 8) as usize
+}
+
+/// How many lines of the log of the updater are shown.
+fn lineas_update() -> usize {
+    crate::effective_config::u64_de("sistema.telemetria_lineas_update", 12) as usize
+}
+
+/// How many interfaces are shown in the top of the traffic.
+fn top_interfaces() -> usize {
+    crate::effective_config::u64_de("sistema.telemetria_top_interfaces", 5) as usize
+}
+
+/// How many characters of the SHA are shown.
+fn sha_corto_chars() -> usize {
+    crate::effective_config::u64_de("sistema.telemetria_sha_corto_chars", 16) as usize
+}
+
 /// Epoch en segundos.
 fn ahora() -> u64 {
     std::time::SystemTime::now()
@@ -75,7 +119,7 @@ fn sha16_real(texto: &str) -> String {
     h.update(texto.as_bytes());
     let out = h.finalize();
     out.iter()
-        .take(8)
+        .take(sha16_bytes())
         .map(|b| format!("{b:02x}"))
         .collect::<String>()
 }
@@ -213,7 +257,12 @@ fn estado_actualizacion(state_dir: Option<&str>) -> Value {
     let texto = std::fs::read_to_string(Path::new(&base).join("auto_update.log")).ok();
     let lineas: Vec<String> = texto
         .map(|t| {
-            let v: Vec<String> = t.lines().rev().take(12).map(|s| s.to_string()).collect();
+            let v: Vec<String> = t
+                .lines()
+                .rev()
+                .take(lineas_update())
+                .map(|s| s.to_string())
+                .collect();
             v.into_iter().rev().collect()
         })
         .unwrap_or_default();
@@ -326,7 +375,7 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
             Value::Array(
                 filas
                     .into_iter()
-                    .take(5)
+                    .take(top_interfaces())
                     .map(|(k, t)| json!({"interfaz": k, "bytes": t, "tipo": clasificar_interfaz(&k)}))
                     .collect(),
             ),
@@ -511,8 +560,8 @@ pub fn sonda_tunel(url: &str) -> Value {
 pub fn escribir_local(v: &Value, state_dir: Option<&str>) -> Result<(PathBuf, PathBuf), String> {
     let dir = dir_local(state_dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("crear {}: {e}", dir.display()))?;
-    let json_p = dir.join(ULTIMO_JSON);
-    let md_p = dir.join(ULTIMO_MD);
+    let json_p = dir.join(ultimo_json());
+    let md_p = dir.join(ultimo_md());
     std::fs::write(&json_p, serde_json::to_vec_pretty(v).unwrap_or_default())
         .map_err(|e| format!("escribir {}: {e}", json_p.display()))?;
     std::fs::write(&md_p, a_markdown(v))
@@ -533,7 +582,12 @@ pub fn a_markdown(v: &Value) -> String {
     let act = &v["actualizacion"];
     let activo = act["activo"].as_bool().unwrap_or(false);
     let intervalo = act["intervalo_min"].as_u64().unwrap_or(0);
-    let sha_corto: String = act["sha_en_disco"].as_str().unwrap_or("").chars().take(16).collect();
+    let sha_corto: String = act["sha_en_disco"]
+        .as_str()
+        .unwrap_or("")
+        .chars()
+        .take(sha_corto_chars())
+        .collect();
     s.push_str(&format!(
         "- auto-update: {} | sha en disco: `{}`\n",
         if activo {
@@ -584,7 +638,7 @@ pub fn publicar(state_dir: Option<&str>) -> Result<Value, String> {
     let (json_p, md_p) = escribir_local(&v, sd.as_deref())?;
 
     let base = sd.clone().unwrap_or_else(|| crate::state_dir::state_dir());
-    let vfs = format!("{CARPETA_VFS}/{}", nodo());
+    let vfs = format!("{}/{}", carpeta_vfs(), nodo());
     let stamp = v["ts"].as_u64().unwrap_or(0);
 
     let j = crate::drive_vfs::write_local_file(
@@ -645,7 +699,7 @@ pub fn publicar_conexion(state_dir: Option<&str>) -> Result<Value, String> {
     )
     .map_err(|e| format!("escribir {}: {e}", p.display()))?;
 
-    let vfs = format!("{CARPETA_CONEXION}/{}", nodo());
+    let vfs = format!("{}/{}", carpeta_conexion(), nodo());
     let up = crate::drive_vfs::write_local_file(&p, &vfs, "conexion.json", sd.as_deref())
         .map_err(|e| format!("subir conexion a Drive: {e}"))?;
 
@@ -679,7 +733,7 @@ pub fn subir_artefacto(
     });
     let vfs = carpeta
         .map(|c| c.to_string())
-        .unwrap_or_else(|| format!("{CARPETA_VFS}/{}", nodo()));
+        .unwrap_or_else(|| format!("{}/{}", carpeta_vfs(), nodo()));
     let up = crate::drive_vfs::write_local_file(p, &vfs, &nombre, state_dir)
         .map_err(|e| format!("subir {nombre} a Drive: {e}"))?;
     Ok(json!({

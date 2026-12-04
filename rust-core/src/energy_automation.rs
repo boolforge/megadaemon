@@ -143,7 +143,7 @@ impl Default for Profile {
             enabled: true,
             charge_limit_pct: None,
             charge_start_pct: None,
-            thermal_limit_c: Some(45.0),
+            thermal_limit_c: Some(perfil_normal_termico_c()),
             heavy_allowed: true,
             max_cpu_percent: None,
             source: ProfileSource::Builtin,
@@ -184,7 +184,7 @@ pub fn builtin_profiles() -> Vec<Profile> {
             enabled: true,
             charge_limit_pct: None,
             charge_start_pct: None,
-            thermal_limit_c: Some(45.0),
+            thermal_limit_c: Some(perfil_normal_termico_c()),
             heavy_allowed: true,
             max_cpu_percent: None,
             source: ProfileSource::Builtin,
@@ -192,19 +192,19 @@ pub fn builtin_profiles() -> Vec<Profile> {
         Profile {
             name: "conservacion".into(),
             enabled: true,
-            charge_limit_pct: Some(80),
-            charge_start_pct: Some(25),
-            thermal_limit_c: Some(42.0),
+            charge_limit_pct: Some(perfil_conservacion_carga_pct()),
+            charge_start_pct: Some(perfil_conservacion_inicio_pct()),
+            thermal_limit_c: Some(perfil_conservacion_termico_c()),
             heavy_allowed: false,
-            max_cpu_percent: Some(60),
+            max_cpu_percent: Some(perfil_conservacion_cpu_pct()),
             source: ProfileSource::Builtin,
         },
         Profile {
             name: "viaje".into(),
             enabled: true,
-            charge_limit_pct: Some(85),
-            charge_start_pct: Some(20),
-            thermal_limit_c: Some(44.0),
+            charge_limit_pct: Some(perfil_viaje_carga_pct()),
+            charge_start_pct: Some(perfil_viaje_inicio_pct()),
+            thermal_limit_c: Some(perfil_viaje_termico_c()),
             heavy_allowed: true,
             max_cpu_percent: None,
             source: ProfileSource::Builtin,
@@ -264,6 +264,55 @@ pub fn veto_trabajo_pesado() -> bool {
     crate::effective_config::bool_de("energia.veto_trabajo_pesado", true)
 }
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE ENERGY PROFILES
+// ---------------------------------------------------------------------------
+
+/// The thermal limit of the `normal` profile (C).
+fn perfil_normal_termico_c() -> f32 {
+    crate::effective_config::f64_de("energia.perfil_normal_termico_c", 45.0) as f32
+}
+
+/// The charge limit of the `conservacion` profile (%).
+fn perfil_conservacion_carga_pct() -> u8 {
+    crate::effective_config::u64_de("energia.perfil_conservacion_carga_pct", 80) as u8
+}
+
+/// The charge start of the `conservacion` profile (%).
+fn perfil_conservacion_inicio_pct() -> u8 {
+    crate::effective_config::u64_de("energia.perfil_conservacion_inicio_pct", 25) as u8
+}
+
+/// The thermal limit of the `conservacion` profile (C).
+fn perfil_conservacion_termico_c() -> f32 {
+    crate::effective_config::f64_de("energia.perfil_conservacion_termico_c", 42.0) as f32
+}
+
+/// The CPU ceiling of the `conservacion` profile (%).
+fn perfil_conservacion_cpu_pct() -> u8 {
+    crate::effective_config::u64_de("energia.perfil_conservacion_cpu_pct", 60) as u8
+}
+
+/// The charge limit of the `viaje` profile (%).
+fn perfil_viaje_carga_pct() -> u8 {
+    crate::effective_config::u64_de("energia.perfil_viaje_carga_pct", 85) as u8
+}
+
+/// The charge start of the `viaje` profile (%).
+fn perfil_viaje_inicio_pct() -> u8 {
+    crate::effective_config::u64_de("energia.perfil_viaje_inicio_pct", 20) as u8
+}
+
+/// The thermal limit of the `viaje` profile (C).
+fn perfil_viaje_termico_c() -> f32 {
+    crate::effective_config::f64_de("energia.perfil_viaje_termico_c", 44.0) as f32
+}
+
+/// The battery level below which the `conservacion` profile is used (%).
+fn conservacion_bateria_pct() -> u8 {
+    crate::effective_config::u64_de("energia.conservacion_bateria_pct", 25) as u8
+}
+
 /// Elige el perfil activo según el estado y las reglas del usuario.
 ///
 /// `explicit` es el perfil pedido a mano (si existe y está activo, gana).
@@ -275,7 +324,7 @@ pub fn choose_profile(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> 
     }
     let cap = snap.capacity_pct.unwrap_or(100);
     // Conservación por debajo del 25 % de batería.
-    if cap < 25 {
+    if cap < conservacion_bateria_pct() {
         if let Some(p) = profiles
             .iter()
             .find(|p| p.name == "conservacion" && p.enabled)

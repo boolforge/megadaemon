@@ -51,6 +51,47 @@ pub const NOMBRE_LOG: &str = "fix-movil.log";
 /// Los puertos donde puede vivir el daemon (el que responde `/health`).
 pub const PUERTOS_SALUD: &[u16] = &[8080, 8090, 3000, 9090];
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE REPAIRER OF THE PHONE
+// ---------------------------------------------------------------------------
+
+/// The interval of the watchdog (seconds).
+fn intervalo_s() -> u64 {
+    crate::effective_config::u64_de("movil.fix_intervalo_s", 1800)
+}
+
+/// The wait between the SIGTERM and the SIGKILL of the daemon (milliseconds).
+fn fix_espera_signal_ms() -> u64 {
+    crate::effective_config::u64_de("movil.fix_espera_signal_ms", 200)
+}
+
+/// How many times the repairer waits for the daemon to come back.
+fn fix_espera_intentos() -> u64 {
+    crate::effective_config::u64_de("movil.fix_espera_intentos", 20)
+}
+
+/// The wait between two probes of the daemon (milliseconds).
+fn fix_espera_sonda_ms() -> u64 {
+    crate::effective_config::u64_de("movil.fix_espera_sonda_ms", 100)
+}
+
+/// The ports where the daemon may live (the one that answers `/health`).
+fn puertos_salud() -> Vec<u16> {
+    let v: Vec<u16> = crate::effective_config::vector_de("movil.fix_puertos_salud")
+        .map(|lista| {
+            lista
+                .iter()
+                .filter_map(|s| s.trim().parse::<u16>().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    if v.is_empty() {
+        PUERTOS_SALUD.to_vec()
+    } else {
+        v
+    }
+}
+
 /// Opciones del arreglador (los flags del shell).
 #[derive(Debug, Clone)]
 pub struct Opciones {
@@ -77,7 +118,7 @@ impl Default for Opciones {
         Opciones {
             vigilar: false,
             // MEASURED (2026-11-21): el shell usaba 1800 s (30 min).
-            intervalo: Duration::from_secs(1800),
+            intervalo: Duration::from_secs(intervalo_s()),
             ciclos: 1,
             instalar_watchdog: false,
             actualizar_binario: true,
@@ -417,9 +458,9 @@ pub fn config_de_reparar(cfg: &super::Config) -> crate::repair_environment::Conf
 /// MEASURED (2026-11-30): se lee `/proc/net/tcp` (**cero forks**).  El shell
 /// hacía `curl` a cada puerto (cuatro forks por comprobación).
 pub fn puerto_de_salud() -> Option<u16> {
-    for p in PUERTOS_SALUD {
-        if super::puerto_escuchando(*p) {
-            return Some(*p);
+    for p in puertos_salud() {
+        if super::puerto_escuchando(p) {
+            return Some(p);
         }
     }
     None
@@ -464,7 +505,7 @@ fn paso_reiniciar(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     for pid in super::pids_del_daemon() {
         let _ = crate::procs::senal(pid, crate::procs::SIGTERM);
     }
-    std::thread::sleep(Duration::from_millis(200));
+    std::thread::sleep(Duration::from_millis(fix_espera_signal_ms()));
     for pid in super::pids_del_daemon() {
         let _ = crate::procs::senal(pid, crate::procs::SIGKILL);
     }
@@ -473,8 +514,8 @@ fn paso_reiniciar(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     crate::stack::reiniciar_supervisor();
 
     // 3) esperar a que aparezca.
-    for _ in 0..20 {
-        std::thread::sleep(Duration::from_millis(100));
+    for _ in 0..fix_espera_intentos() {
+        std::thread::sleep(Duration::from_millis(fix_espera_sonda_ms()));
         if super::pid_del_daemon().is_some() {
             return eslabon(
                 "daemon",

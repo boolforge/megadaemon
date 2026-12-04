@@ -39,6 +39,31 @@ use super::{eslabon, veredicto};
 /// Cuántas versiones se guardan por defecto (el shell: 3).
 pub const VERSIONES_POR_DEFECTO: usize = 3;
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE AUTO-UPDATER OF THE PHONE
+// ---------------------------------------------------------------------------
+
+/// How many versions are kept in the `versions/` directory.
+fn conservar_versiones() -> usize {
+    crate::effective_config::u64_de("auto_update.versions_a_conservar", VERSIONES_POR_DEFECTO as u64)
+        as usize
+}
+
+/// Whether the update is applied (false = only check).
+fn aplicar() -> bool {
+    crate::effective_config::bool_de("auto_update.aplicar", true)
+}
+
+/// Whether the daemon is restarted after the install.
+fn reiniciar() -> bool {
+    crate::effective_config::bool_de("auto_update.reiniciar_despues", true)
+}
+
+/// How many lines of the log of the updater are kept in the report.
+fn rastro_lineas() -> usize {
+    crate::effective_config::u64_de("auto_update.rastro_lineas", 25) as usize
+}
+
 /// Nombre del fichero con la versión activa (`<state_dir>/current_sha`).
 pub const NOMBRE_CURRENT_SHA: &str = "current_sha";
 
@@ -56,9 +81,9 @@ pub struct Opciones {
 impl Default for Opciones {
     fn default() -> Self {
         Opciones {
-            conservar_versiones: VERSIONES_POR_DEFECTO,
-            aplicar: true,
-            reiniciar: true,
+            conservar_versiones: conservar_versiones(),
+            aplicar: aplicar(),
+            reiniciar: reiniciar(),
         }
     }
 }
@@ -119,9 +144,11 @@ pub fn estado(cfg: &super::Config) -> Veredicto {
         if desfasado { Estado::Aviso } else { Estado::Ok },
         &format!(
             "disco {} | en servicio {}",
-            &crate::self_update::sha_en_disco()[..16.min(crate::self_update::sha_en_disco().len())],
+            &crate::self_update::sha_en_disco()
+                [..crate::self_update::sha_prefijo_chars().min(crate::self_update::sha_en_disco().len())],
             &crate::self_update::sha_de_arranque()
-                [..16.min(crate::self_update::sha_de_arranque().len())]
+                [..crate::self_update::sha_prefijo_chars()
+                    .min(crate::self_update::sha_de_arranque().len())]
         ),
         "reiniciar el daemon",
         false,
@@ -353,7 +380,7 @@ pub fn historial(cfg: &super::Config) -> serde_json::Value {
         } else {
             String::new()
         };
-        let sha16 = &sha[..16.min(sha.len())];
+        let sha16 = &sha[..crate::self_update::sha_prefijo_chars().min(sha.len())];
         versiones.push(json!({
             "short": short,
             "bytes": bytes,
@@ -371,7 +398,7 @@ pub fn historial(cfg: &super::Config) -> serde_json::Value {
     for nombre in ["auto_update.log", "update.log"] {
         let ruta = std::path::Path::new(&sd).join(nombre);
         if let Ok(texto) = std::fs::read_to_string(&ruta) {
-            for l in texto.lines().rev().take(25) {
+            for l in texto.lines().rev().take(rastro_lineas()) {
                 rastro.push(format!("{nombre}: {l}"));
             }
         }
@@ -380,7 +407,7 @@ pub fn historial(cfg: &super::Config) -> serde_json::Value {
     json!({
         "ok": true,
         "activa": activa,
-        "en_servicio_sha16": &en_servicio[..16.min(en_servicio.len())],
+        "en_servicio_sha16": &en_servicio[..crate::self_update::sha_prefijo_chars().min(en_servicio.len())],
         "desfasado": crate::self_update::desfasado(),
         "versiones": versiones,
         "rastro": rastro,

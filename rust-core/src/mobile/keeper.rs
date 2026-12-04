@@ -138,6 +138,25 @@ pub fn matar_duplicados(cfg: &Config) -> Vec<i32> {
 /// El bucle del guardián.
 ///
 /// **No returns**: termina el proceso (como el `while true` del shell).
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE KEEPER
+// ---------------------------------------------------------------------------
+
+/// The wait at the start, so the supervisor has time to install (seconds).
+fn keeper_espera_inicio_s() -> u64 {
+    crate::effective_config::u64_de("movil.keeper_espera_inicio_s", 90)
+}
+
+/// How often the keeper checks the supervisor (seconds).
+fn keeper_intervalo_s() -> u64 {
+    crate::effective_config::u64_de("movil.keeper_intervalo_s", 60)
+}
+
+/// The wait after the supervisor is relaunched (seconds).
+fn keeper_espera_reintento_s() -> u64 {
+    crate::effective_config::u64_de("movil.keeper_espera_reintento_s", 20)
+}
+
 pub fn correr(cfg: &Config) -> ! {
     let cfg = cfg.clone();
     // El puesto del keeper (UNO solo).
@@ -159,9 +178,12 @@ pub fn correr(cfg: &Config) -> ! {
 
     // Al arrancar, Magisk lanza TODOS los scripts de `service.d` a la vez:
     // dar margen para que el supervisor se instale y el sistema se asiente.
-    let espera = super::numero_de_entorno("KEEPER_START_WAIT").unwrap_or(90);
-    let intervalo = super::numero_de_entorno("KEEPER_INTERVAL").unwrap_or(60);
-    let reintento = super::numero_de_entorno("KEEPER_RETRY_WAIT").unwrap_or(20);
+    let espera = super::numero_de_entorno("KEEPER_START_WAIT")
+        .unwrap_or_else(|| keeper_espera_inicio_s());
+    let intervalo = super::numero_de_entorno("KEEPER_INTERVAL")
+        .unwrap_or_else(|| keeper_intervalo_s());
+    let reintento = super::numero_de_entorno("KEEPER_RETRY_WAIT")
+        .unwrap_or_else(|| keeper_espera_reintento_s());
     std::thread::sleep(std::time::Duration::from_secs(espera));
 
     loop {

@@ -70,6 +70,50 @@ pub const PROBE_TIMEOUT_MS: u64 = 30_000;
 /// Tiempo de espera (s) tras lanzar la app en la prueba de ejecución.
 pub const EXEC_SETTLE_SECS: u32 = 5;
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE OCCLUSION OF THE ROOT
+// ---------------------------------------------------------------------------
+
+/// How many DEX files are read per APK.
+fn max_dex_analized() -> usize {
+    crate::effective_config::u64_de("movil.root_max_dex", MAX_DEX_ANALYZED as u64) as usize
+}
+
+/// How many `.so` files are read per APK.
+fn max_so_analized() -> usize {
+    crate::effective_config::u64_de("movil.root_max_so", MAX_SO_ANALYZED as u64) as usize
+}
+
+/// How many strings of the DEX are kept per APK.
+fn max_strings_kept() -> usize {
+    crate::effective_config::u64_de("movil.root_max_strings", MAX_STRINGS_KEPT as u64) as usize
+}
+
+/// How many bytes of a `.so` are read.
+fn max_so_bytes() -> usize {
+    crate::effective_config::u64_de("movil.root_max_so_bytes", MAX_SO_BYTES as u64) as usize
+}
+
+/// How many hits are kept per signal.
+fn max_hits_per_signal() -> usize {
+    crate::effective_config::u64_de("movil.root_max_hits", MAX_HITS_PER_SIGNAL as u64) as usize
+}
+
+/// The maximum duration of a runtime probe (milliseconds).
+fn probe_timeout_ms() -> u64 {
+    crate::effective_config::u64_de("movil.root_probe_timeout_ms", PROBE_TIMEOUT_MS)
+}
+
+/// The wait after the app is launched in the execution test (seconds).
+fn exec_settle_secs() -> u32 {
+    crate::effective_config::u64_de("movil.root_exec_settle_s", EXEC_SETTLE_SECS as u64) as u32
+}
+
+/// The size of the chunk that is read of a binary (bytes).
+fn chunk_bytes() -> usize {
+    crate::effective_config::u64_de("movil.root_chunk_bytes", 512 * 1024) as usize
+}
+
 // ========================================================================= //
 // Catálogo de señales
 // ========================================================================= //
@@ -294,8 +338,7 @@ pub struct DeviceReader {
     cache: Option<(u64, Vec<u8>)>,
 }
 
-/// Bytes leídos por bloque en modo remoto.
-const CHUNK_BYTES: usize = 512 * 1024;
+
 
 impl DeviceReader {
     /// Abre un fichero del dispositivo.
@@ -362,7 +405,7 @@ impl DeviceReader {
                 return Some(());
             }
         }
-        let want = CHUNK_BYTES.min((self.size.saturating_sub(self.pos)) as usize);
+        let want = chunk_bytes().min((self.size.saturating_sub(self.pos)) as usize);
         if want == 0 {
             return None;
         }
@@ -492,7 +535,7 @@ pub fn dex_strings(dex: &[u8]) -> Vec<String> {
     if string_ids_size == 0 || string_ids_off == 0 {
         return out;
     }
-    for i in 0..string_ids_size.min(MAX_STRINGS_KEPT) {
+    for i in 0..string_ids_size.min(max_strings_kept()) {
         let id_off = string_ids_off + i * 4;
         if id_off + 4 > dex.len() {
             break;
@@ -573,13 +616,13 @@ pub fn scan_apk(apk_path: &str) -> StaticScan {
     let dex_names: Vec<String> = names
         .iter()
         .filter(|n| n.starts_with("classes") && n.ends_with(".dex") && !n.contains('/'))
-        .take(MAX_DEX_ANALYZED)
+        .take(max_dex_analized())
         .cloned()
         .collect();
     let so_names: Vec<String> = names
         .iter()
         .filter(|n| n.starts_with("lib/") && n.ends_with(".so"))
-        .take(MAX_SO_ANALYZED)
+        .take(max_so_analized())
         .cloned()
         .collect();
 
@@ -608,7 +651,7 @@ pub fn scan_apk(apk_path: &str) -> StaticScan {
     for name in &so_names {
         let mut buf = Vec::new();
         if let Ok(e) = archive.by_name(name) {
-            let mut limited = e.take(MAX_SO_BYTES as u64);
+            let mut limited = e.take(max_so_bytes() as u64);
             let _ = limited.read_to_end(&mut buf);
         }
         scan.so_count += 1;
@@ -628,7 +671,7 @@ pub fn scan_apk(apk_path: &str) -> StaticScan {
             }
         }
     }
-    scan.hits.truncate(MAX_HITS_PER_SIGNAL * SIGNALS.len());
+    scan.hits.truncate(max_hits_per_signal() * SIGNALS.len());
     scan
 }
 
@@ -720,7 +763,7 @@ pub fn launch_and_pid(pkg: &str) -> Option<u32> {
          for i in 1 2 3 4 5 6 7 8 9 10; do p=$(pidof {pkg} 2>/dev/null | awk '{{print $1}}'); [ -n \"$p\" ] && echo $p && break; sleep 1; done",
         pkg = crate::android::sh_quote(pkg)
     );
-    let r = crate::android::root_exec(&cmd, PROBE_TIMEOUT_MS, 4096);
+    let r = crate::android::root_exec(&cmd, probe_timeout_ms(), 4096);
     r.stdout
         .trim()
         .split_whitespace()
@@ -750,7 +793,7 @@ pub fn runtime_view(pkg: &str) -> RuntimeView {
          echo MAGISK=$(grep -ci magisk /proc/{p}/mounts 2>/dev/null); \
          echo TOTAL=$(wc -l < /proc/{p}/mounts 2>/dev/null)"
     );
-    let r = crate::android::root_exec(&cmd, PROBE_TIMEOUT_MS, 8192);
+    let r = crate::android::root_exec(&cmd, probe_timeout_ms(), 8192);
     for line in r.stdout.lines() {
         let (k, val) = match line.split_once('=') {
             Some(kv) => kv,
@@ -774,7 +817,7 @@ pub fn runtime_view(pkg: &str) -> RuntimeView {
             path = path
         ));
     }
-    let r2 = crate::android::root_exec(&checks, PROBE_TIMEOUT_MS, 8192);
+    let r2 = crate::android::root_exec(&checks, probe_timeout_ms(), 8192);
     for line in r2.stdout.lines() {
         if let Some(rest) = line.trim().strip_prefix("VISIBLE=") {
             v.visible_paths.push(rest.to_string());
@@ -788,7 +831,7 @@ pub fn runtime_view(pkg: &str) -> RuntimeView {
         ks = WATCHED_PROPS.join(" "),
         p = p
     );
-    let r3 = crate::android::root_exec(&props_cmd, PROBE_TIMEOUT_MS, 8192);
+    let r3 = crate::android::root_exec(&props_cmd, probe_timeout_ms(), 8192);
     for line in r3.stdout.lines() {
         if let Some((k, val)) = line.trim().split_once('=') {
             v.props.push((k.to_string(), val.to_string()));
@@ -804,7 +847,7 @@ pub fn app_uid(pkg: &str) -> Option<u32> {
         "pm list packages -U {} 2>/dev/null | grep -o 'uid:[0-9]*' | head -1 | cut -d: -f2",
         crate::android::sh_quote(pkg)
     );
-    let r = crate::android::root_exec(&cmd, PROBE_TIMEOUT_MS, 4096);
+    let r = crate::android::root_exec(&cmd, probe_timeout_ms(), 4096);
     r.stdout.trim().parse::<u32>().ok()
 }
 
@@ -837,7 +880,7 @@ pub fn execution_test(pkg: &str) -> Value {
     steps.push(format!("logcat -c => rc={:?}", clear.code));
     let pid = launch_and_pid(pkg);
     let start = std::time::Instant::now();
-    std::thread::sleep(std::time::Duration::from_secs(EXEC_SETTLE_SECS as u64));
+    std::thread::sleep(std::time::Duration::from_secs(exec_settle_secs() as u64));
     let mut hits: Vec<String> = Vec::new();
     let mut total_lines = 0usize;
     if let Some(pid) = pid {
@@ -875,7 +918,7 @@ pub fn execution_test(pkg: &str) -> Value {
     json!({
         "package": pkg,
         "pid": pid,
-        "seconds": EXEC_SETTLE_SECS,
+        "seconds": exec_settle_secs(),
         "elapsed_ms": start.elapsed().as_millis() as u64,
         "log_lines": total_lines,
         "verdict_hits": hits,
@@ -1068,7 +1111,7 @@ pub fn audit_package(pkg: &str) -> Value {
         "pm path {} 2>/dev/null | head -1 | cut -d: -f2",
         crate::android::sh_quote(pkg)
     );
-    let pr = crate::android::root_exec(&path_cmd, PROBE_TIMEOUT_MS, 4096);
+    let pr = crate::android::root_exec(&path_cmd, probe_timeout_ms(), 4096);
     let apk_path = pr.stdout.trim().to_string();
 
     // 2) Estático.
@@ -1230,7 +1273,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
 pub fn apk_sha256(apk_path: &str) -> Option<String> {
     let mut r = DeviceReader::open(apk_path)?;
     let mut h = Sha256::new();
-    let mut buf = vec![0u8; CHUNK_BYTES];
+    let mut buf = vec![0u8; chunk_bytes()];
     loop {
         let n = r.read(&mut buf).ok()?;
         if n == 0 {
@@ -1252,7 +1295,7 @@ pub fn package_apk_path(pkg: &str) -> Option<String> {
         "pm path {} 2>/dev/null | head -1 | cut -d: -f2",
         crate::android::sh_quote(pkg)
     );
-    let r = crate::android::root_exec(&cmd, PROBE_TIMEOUT_MS, 4096);
+    let r = crate::android::root_exec(&cmd, probe_timeout_ms(), 4096);
     let p = r.stdout.trim().to_string();
     if p.is_empty() {
         None
@@ -1267,7 +1310,7 @@ pub fn device_path_exists(path: &str) -> bool {
         "[ -e {} ] && echo 1 || echo 0",
         crate::android::sh_quote(path)
     );
-    let r = crate::android::root_exec(&cmd, PROBE_TIMEOUT_MS, 1024);
+    let r = crate::android::root_exec(&cmd, probe_timeout_ms(), 1024);
     r.stdout.trim() == "1"
 }
 

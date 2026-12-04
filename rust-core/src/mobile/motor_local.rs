@@ -30,6 +30,54 @@ use std::path::{Path, PathBuf};
 /// El puerto del motor local (NO el del cockpit).
 pub const PUERTO_LLM_LOCAL: u16 = 8081;
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE LOCAL ENGINE
+// ---------------------------------------------------------------------------
+
+/// The timeout of the probe of the port of the local engine (milliseconds).
+fn timeout_probe_ms() -> u64 {
+    crate::effective_config::u64_de("movil.motor_local_timeout_ms", 250)
+}
+
+/// The context window of the local engine (0 = the value of the caller).
+fn contexto_config() -> u32 {
+    crate::effective_config::u64_de("movil.motor_local_contexto", 4096) as u32
+}
+
+/// The threads of the local engine (0 = the value of the caller).
+fn hilos_config() -> u32 {
+    crate::effective_config::u64_de("movil.motor_local_hilos", 4) as u32
+}
+
+/// The model that is used when the caller does not choose one.
+fn modelo_por_defecto() -> String {
+    crate::effective_config::string_de("movil.motor_local_modelo", MODELO_POR_DEFECTO)
+}
+
+/// The folders where the binary of the engine may live.
+fn binarios_candidatos() -> Vec<String> {
+    let v = crate::effective_config::vector_de("movil.motor_local_binarios");
+    match v {
+        Some(l) if !l.is_empty() => l,
+        _ => BINARIOS_CANDIDATOS
+            .iter()
+            .map(|s| s.to_string())
+            .collect::<Vec<String>>(),
+    }
+}
+
+/// The folders where the model of the engine may live.
+fn modelos_candidatos() -> Vec<String> {
+    let v = crate::effective_config::vector_de("movil.motor_local_modelos");
+    match v {
+        Some(l) if !l.is_empty() => l,
+        _ => MODELOS_CANDIDATOS
+            .iter()
+            .map(|s| s.to_string())
+            .collect::<Vec<String>>(),
+    }
+}
+
 /// Las rutas donde puede estar el binario del motor local.
 ///
 /// El primero es el sandbox de Antigravity (donde vive el runtime real del
@@ -98,7 +146,9 @@ impl Decision {
 /// exista: un fichero sin permiso de ejecucion hace que el arranque falle
 /// con un error incomprensible.
 pub fn resolver_binario() -> Option<PathBuf> {
-    resolver_binario_en(BINARIOS_CANDIDATOS)
+    let candidatos: Vec<String> = binarios_candidatos();
+    let refs: Vec<&str> = candidatos.iter().map(|s| s.as_str()).collect();
+    resolver_binario_en(&refs)
 }
 
 /// Lo mismo, pero con la lista de candidatos (para testearlo).
@@ -117,7 +167,9 @@ pub fn resolver_binario_en(candidatos: &[&str]) -> Option<PathBuf> {
 /// Se prefiere el modelo por defecto (0,5 B) y, si no esta, el primer
 /// ".gguf" que aparezca (orden alfabetico: el resultado es estable).
 pub fn resolver_modelo() -> Option<PathBuf> {
-    resolver_modelo_en(MODELOS_CANDIDATOS, MODELO_POR_DEFECTO)
+    let carpetas: Vec<String> = modelos_candidatos();
+    let refs: Vec<&str> = carpetas.iter().map(|s| s.as_str()).collect();
+    resolver_modelo_en(&refs, &modelo_por_defecto())
 }
 
 /// Lo mismo, pero con las carpetas y el modelo por defecto (para testearlo).
@@ -165,7 +217,7 @@ pub fn puerto_ocupado(puerto: u16) -> bool {
     use std::time::Duration;
     let addr = format!("127.0.0.1:{}", puerto);
     match addr.parse::<SocketAddr>() {
-        Ok(a) => TcpStream::connect_timeout(&a, Duration::from_millis(250)).is_ok(),
+        Ok(a) => TcpStream::connect_timeout(&a, Duration::from_millis(timeout_probe_ms())).is_ok(),
         Err(_) => false,
     }
 }
@@ -175,6 +227,10 @@ pub fn puerto_ocupado(puerto: u16) -> bool {
 /// MEDIDO (2026-12-03): los mismos que usaba el shell en el movil:
 /// 4 hilos y contexto 4096 (el movil va justo de RAM) y sin GPU (-ngl 0).
 pub fn argumentos(puerto: u16, contexto: u32, hilos: u32) -> Vec<String> {
+    // The configuration decides the shape of the engine; 0 means "keep the
+    // value of the caller".
+    let contexto = if contexto_config() > 0 { contexto_config() } else { contexto };
+    let hilos = if hilos_config() > 0 { hilos_config() } else { hilos };
     vec![
         "-m".to_string(),
         "MODELO".to_string(),

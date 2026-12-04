@@ -147,6 +147,75 @@ pub const POLITICA_POR_DEFECTO: &str = "respetar_usuario";
 /// Default watcher interval, in seconds.
 pub const INTERVALO_POR_DEFECTO_S: u64 = 15;
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE BRIGHTNESS (every one of them is tunable)
+// ---------------------------------------------------------------------------
+
+/// The brightness the daemon applies by default (the top of the scale).
+fn brillo_maximo() -> u8 {
+    crate::effective_config::u64_de("energia.brillo_maximo", 255).min(255) as u8
+}
+
+/// The policy of the watcher: `respetar_usuario`, `manual`, `automatico`...
+fn brillo_politica() -> String {
+    crate::effective_config::string_de("energia.brillo_politica", POLITICA_POR_DEFECTO)
+}
+
+/// How often the watcher looks at the phone (seconds).
+fn brillo_intervalo_s() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_intervalo_s", INTERVALO_POR_DEFECTO_S)
+}
+
+/// TTL of the internal caches of this module (seconds).
+fn brillo_cache_ttl_s() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_cache_ttl_s", 30)
+}
+
+/// TTL of the "are we root?" cache (seconds).
+fn brillo_root_cache_ttl_s() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_root_cache_ttl_s", 30)
+}
+
+/// TTL of the "which read path works" cache (seconds).
+fn brillo_via_cache_ttl_s() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_via_cache_ttl_s", 300)
+}
+
+/// TTL of the "does `screen_brightness_float` exist?" cache (seconds).
+fn brillo_float_cache_ttl_s() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_float_cache_ttl_s", 300)
+}
+
+/// The floor of the timeout of a shell call (milliseconds).
+fn brillo_sh_timeout_min_ms() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_sh_timeout_min_ms", 500)
+}
+
+/// How often the wait loop of a shell call checks the child (milliseconds).
+fn brillo_sh_poll_ms() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_sh_poll_ms", 30)
+}
+
+/// Timeout of the root check (milliseconds).
+fn brillo_timeout_root_ms() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_timeout_root_ms", 8000)
+}
+
+/// Timeout of a read of the settings provider (milliseconds).
+fn brillo_timeout_ajustes_ms() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_timeout_ajustes_ms", 20000)
+}
+
+/// Timeout of the `settings get` fallback (milliseconds).
+fn brillo_timeout_fallback_ms() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_timeout_fallback_ms", 30000)
+}
+
+/// Timeout of the grouped `dumpsys` read (milliseconds).
+fn brillo_timeout_dumpsys_ms() -> u64 {
+    crate::effective_config::u64_de("energia.brillo_timeout_dumpsys_ms", 45000)
+}
+
 /// Path of the configuration file.
 pub fn ruta_config(state_dir: Option<&str>) -> PathBuf {
     let base = state_dir
@@ -212,9 +281,9 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            brillo_por_defecto: BRILLO_MAXIMO,
-            politica: POLITICA_POR_DEFECTO.to_string(),
-            intervalo_vigilancia_s: INTERVALO_POR_DEFECTO_S,
+            brillo_por_defecto: brillo_maximo(),
+            politica: brillo_politica(),
+            intervalo_vigilancia_s: brillo_intervalo_s(),
             permitir_automatico: false,
             escribir_ajuste_legacy: true,
             solo_float_si_existe: true,
@@ -432,7 +501,7 @@ fn sh_plano(cmd: &str, timeout_ms: u64) -> Salida {
         b
     });
 
-    let deadline = Instant::now() + Duration::from_millis(timeout_ms.max(500));
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms.max(brillo_sh_timeout_min_ms()));
     let mut timeout = false;
     let estado = loop {
         match hijo.try_wait() {
@@ -444,7 +513,7 @@ fn sh_plano(cmd: &str, timeout_ms: u64) -> Salida {
                     timeout = true;
                     break None;
                 }
-                std::thread::sleep(Duration::from_millis(30));
+                std::thread::sleep(Duration::from_millis(brillo_sh_poll_ms()));
             }
             Err(_) => break None,
         }
@@ -500,7 +569,7 @@ pub fn reset_llamadas_sh() {
 /// phone: we can go straight to the shell and save it.
 fn somos_root() -> bool {
     static CACHE: Mutex<Option<(u64, bool)>> = Mutex::new(None);
-    if let Some(v) = cache_get(&CACHE, TTL_CACHE_S) {
+    if let Some(v) = cache_get(&CACHE, brillo_cache_ttl_s()) {
         return v;
     }
     let uid = std::fs::read_to_string("/proc/self/status")
@@ -570,11 +639,11 @@ fn sh(cmd: &str, root: bool, timeout_ms: u64) -> Salida {
 /// state is checked on its own without spawning `su` on every call.
 pub fn hay_root() -> bool {
     static CACHE: Mutex<Option<(u64, bool)>> = Mutex::new(None);
-    const TTL_S: u64 = 30;
-    if let Some(v) = cache_get(&CACHE, TTL_S) {
+    let ttl_s = brillo_root_cache_ttl_s();
+    if let Some(v) = cache_get(&CACHE, ttl_s) {
         return v;
     }
-    let r = sh("id -u 2>/dev/null || echo 0", true, 8000);
+    let r = sh("id -u 2>/dev/null || echo 0", true, brillo_timeout_root_ms());
     let uid = r.texto();
     let ok = r.ok() && (uid == "0" || uid.ends_with("uid=0"));
     cache_put(&CACHE, ok);
@@ -584,9 +653,6 @@ pub fn hay_root() -> bool {
 // ===========================================================================
 // CACHE WITH EXPIRATION (the expensive values are not recomputed on every call)
 // ===========================================================================
-
-/// TTL of the internal caches, in seconds.
-const TTL_CACHE_S: u64 = 30;
 
 /// Reads a cache with expiration.
 fn cache_get<T: Copy>(cache: &Mutex<Option<(u64, T)>>, ttl_s: u64) -> Option<T> {
@@ -754,8 +820,7 @@ pub fn leer_ajustes_xml() -> Option<Lectura> {
 pub fn leer_ajustes() -> Lectura {
     // Which path works (cached for 5 min: the expensive one is not retried every time).
     static VIA: Mutex<Option<(u64, u8)>> = Mutex::new(None);
-    const TTL_S: u64 = 300;
-    let via = cache_get(&VIA, TTL_S).unwrap_or(0);
+    let via = cache_get(&VIA, brillo_via_cache_ttl_s()).unwrap_or(0);
 
     if via != 3 {
         if let Some(l) = leer_ajustes_xml() {
@@ -767,7 +832,7 @@ pub fn leer_ajustes() -> Lectura {
     }
     if via != 3 {
         let cmd = "settings list system 2>/dev/null | grep -E '^(screen_brightness_mode|screen_brightness_float|screen_brightness|screen_auto_brightness_adj)='";
-        let r = sh(cmd, false, 20_000);
+        let r = sh(cmd, false, brillo_timeout_ajustes_ms());
         let texto = r.texto();
         let l = parse_ajustes(&texto);
         if l.modo.is_some() || l.float.is_some() || l.int.is_some() {
@@ -777,7 +842,7 @@ pub fn leer_ajustes() -> Lectura {
     }
     // Fallback: `settings get` (more expensive: one JVM per key).
     let cmd2 = "echo screen_brightness_mode=$(settings get system screen_brightness_mode 2>/dev/null); echo screen_brightness_float=$(settings get system screen_brightness_float 2>/dev/null); echo screen_brightness=$(settings get system screen_brightness 2>/dev/null); echo screen_auto_brightness_adj=$(settings get system screen_auto_brightness_adj 2>/dev/null)";
-    let r2 = sh(cmd2, false, 30_000);
+    let r2 = sh(cmd2, false, brillo_timeout_fallback_ms());
     let t2 = r2.texto();
     let mut l2 = parse_ajustes(&t2);
     l2.ok = !t2.trim().is_empty();
@@ -1044,7 +1109,7 @@ pub fn brillo_guardado_por_politica() -> Option<u8> {
 /// minutes, not seconds).
 pub fn techo_energia() -> Option<u8> {
     static CACHE: Mutex<Option<(u64, Option<u8>)>> = Mutex::new(None);
-    if let Some(v) = cache_get(&CACHE, TTL_CACHE_S) {
+    if let Some(v) = cache_get(&CACHE, brillo_cache_ttl_s()) {
         return v;
     }
     let valor =
@@ -1125,14 +1190,13 @@ impl Escritura {
 /// legacy integer `screen_brightness` (= 247).  Cached for 5 min (1 JVM).
 pub fn existe_float() -> bool {
     static CACHE: Mutex<Option<(u64, bool)>> = Mutex::new(None);
-    const TTL_S: u64 = 300;
-    if let Some(v) = cache_get(&CACHE, TTL_S) {
+    if let Some(v) = cache_get(&CACHE, brillo_float_cache_ttl_s()) {
         return v;
     }
     let r = sh(
         "settings get system screen_brightness_float 2>/dev/null",
         false,
-        20_000,
+        brillo_timeout_ajustes_ms(),
     );
     let t = r.texto();
     let v = !t.is_empty() && t != "null" && t.parse::<f64>().is_ok();
@@ -1612,7 +1676,7 @@ pub fn decidir(
     // it is the policy ⇒ the ceiling is respected and the user's target is
     // saved apart (so that it is restored when the policy relaxes).
     if let Some(t) = techo {
-        if t < BRILLO_MAXIMO {
+        if t < brillo_maximo() {
             let techo_f = t as f64 / 255.0;
             if (actual - techo_f).abs() < 0.002 && (objetivo - actual).abs() >= 0.002 {
                 // MEASURED (2026-11-28): with the COPY that the policy saved, the two
@@ -1784,7 +1848,7 @@ pub fn leer_todo(con_power: bool, con_als: bool) -> LecturaCompleta {
         .unwrap_or_else(leer_ajustes);
 
     // 2) Everything else in ONE call.
-    let r = sh(&cmd_agrupado(con_power, con_als), true, 45_000);
+    let r = sh(&cmd_agrupado(con_power, con_als), true, brillo_timeout_dumpsys_ms());
     let crudo = r.stdout;
 
     let aplicado = match seccion(&crudo, "==POWER==") {
@@ -1914,7 +1978,7 @@ pub fn estado(state_dir: Option<&str>) -> Value {
     json!({
         "ok": lectura.ok || lectura.modo.is_some(),
         "brillo_actual": brillo_actual,
-        "brillo_max": BRILLO_MAXIMO,
+        "brillo_max": brillo_maximo(),
         "modo": modo,
         "float_actual": float_actual,
         "auto_activo": lectura.auto_activo(),
@@ -1974,7 +2038,7 @@ pub fn fijar(valor: u8, state_dir: Option<&str>) -> Value {
     json!({
         "ok": !res.escritura.fallo,
         "brillo_pedido": v,
-        "brillo_max": BRILLO_MAXIMO,
+        "brillo_max": brillo_maximo(),
         "techo_energia": techo_energia(),
         "modo_pedido": if forzar_manual { "manual" } else { "sin_tocar" },
         "pasos": res.escritura.pasos.iter().map(|(n, ok, s)| json!({
@@ -1993,7 +2057,7 @@ pub fn fijar(valor: u8, state_dir: Option<&str>) -> Value {
 
 /// Maximum brightness: it is the **default value** of the assignment.
 pub fn maximo(state_dir: Option<&str>) -> Value {
-    let r = fijar(BRILLO_MAXIMO, state_dir);
+    let r = fijar(brillo_maximo(), state_dir);
     let mut out = r.clone();
     out["accion"] = json!("maximo");
     out["nota"] = json!("el valor por defecto del encargo es el máximo (255/255 = 1.0)");
@@ -2232,10 +2296,10 @@ fn reafirmar_con(
             })
         }
         Decision::ForzarManual => {
-            let cap = techo_energia().unwrap_or(BRILLO_MAXIMO);
+            let cap = techo_energia().unwrap_or(brillo_maximo());
             let objetivo255 = objetivo
                 .map(|f| (f.clamp(0.0, 1.0) * 255.0).round() as u8)
-                .unwrap_or(BRILLO_MAXIMO)
+                .unwrap_or(brillo_maximo())
                 .min(cap);
             let res = aplicar_brillo(objetivo255, cfg, true);
             e.veces_modo_auto_corregido += 1;
@@ -2267,10 +2331,10 @@ fn reafirmar_con(
                 e.bajo_politica = false;
                 e.veces_cambio_politica += 1;
             }
-            let cap = techo_energia().unwrap_or(BRILLO_MAXIMO);
+            let cap = techo_energia().unwrap_or(brillo_maximo());
             let objetivo255 = objetivo
                 .map(|f| (f.clamp(0.0, 1.0) * 255.0).round() as u8)
-                .unwrap_or(BRILLO_MAXIMO)
+                .unwrap_or(brillo_maximo())
                 .min(cap);
             let res = aplicar_brillo(objetivo255, cfg, !cfg.permitir_automatico);
             e.veces_reafirmado += 1;
@@ -2802,7 +2866,7 @@ pub fn tick(state_dir: Option<&str>) -> Value {
 /// daemon starts or when the user asks to "apply").
 pub fn aplicar_al_arrancar(state_dir: Option<&str>) -> Value {
     let cfg = Config::de_json(&config(state_dir));
-    let cap = techo_energia().unwrap_or(BRILLO_MAXIMO);
+    let cap = techo_energia().unwrap_or(brillo_maximo());
     let valor = cfg.brillo_por_defecto.min(cap);
     let mut r = fijar(valor, state_dir);
     r["accion"] = json!("aplicar_al_arrancar");
@@ -3074,7 +3138,7 @@ pub fn dispatch(args: &Value) -> Value {
                 .get("valor")
                 .and_then(|x| x.as_u64())
                 .map(|x| x.min(255) as u8)
-                .unwrap_or(BRILLO_MAXIMO);
+                .unwrap_or(brillo_maximo());
             fijar(v, None)
         }
         "maximo" => maximo(None),

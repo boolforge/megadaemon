@@ -48,6 +48,30 @@ use super::{eslabon, veredicto};
 /// Dominio canónico (DuckDNS) por defecto.
 pub const DOMINIO_POR_DEFECTO: &str = "mdtmfnc.duckdns.org";
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE BOOTSTRAP
+// ---------------------------------------------------------------------------
+
+/// The wait between two probes of the daemon (seconds).
+fn intervalo_sonda_s() -> u64 {
+    crate::effective_config::u64_de("movil.bootstrap_intervalo_sonda_s", 30)
+}
+
+/// How many probes are made before giving up.
+fn esperas() -> u32 {
+    crate::effective_config::u64_de("movil.bootstrap_esperas", 12) as u32
+}
+
+/// How many CONSECUTIVE failures abort the probe.
+fn fallos_seguidos() -> u32 {
+    crate::effective_config::u64_de("movil.bootstrap_fallos_seguidos", 3) as u32
+}
+
+/// The interval of the auto-updater that the bootstrap writes in the env.
+fn auto_update_intervalo_min() -> String {
+    crate::effective_config::string_de("movil.bootstrap_auto_update_intervalo_min", "30")
+}
+
 /// Opciones del bootstrap (los flags del shell).
 #[derive(Debug, Clone)]
 pub struct Opciones {
@@ -78,9 +102,9 @@ impl Default for Opciones {
             // MEASURED (2026-11-23): 3 fallos SEGUIDOS y 30 s entre sondas
             // (nunca 5 s: un arranque lento se leería como "caído" y
             // reiniciaría el daemon sano).
-            intervalo_sonda: Duration::from_secs(30),
-            esperas: 12,
-            fallos_seguidos: 3,
+            intervalo_sonda: Duration::from_secs(intervalo_sonda_s()),
+            esperas: esperas(),
+            fallos_seguidos: fallos_seguidos(),
         }
     }
 }
@@ -291,7 +315,7 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
 
 /// El repositorio por defecto (el del release).
 pub fn repo_por_defecto() -> String {
-    crate::self_update::REPO.to_string()
+    crate::self_update::repo()
 }
 
 /// Paso 0: los directorios (prefijo y estado, 0700).
@@ -405,7 +429,10 @@ fn paso_entorno(cfg: &super::Config) -> crate::repair_environment::Eslabon {
             "MEGADAEMON_LISTEN".to_string(),
             format!("127.0.0.1:{}", cfg.puerto),
         ),
-        ("MD_AUTO_UPDATE_INTERVAL_MIN".to_string(), "30".to_string()),
+        (
+            "MD_AUTO_UPDATE_INTERVAL_MIN".to_string(),
+            auto_update_intervalo_min(),
+        ),
         (
             "MEGADAEMON_ALLOW_CANONICAL_DNS".to_string(),
             "1".to_string(),

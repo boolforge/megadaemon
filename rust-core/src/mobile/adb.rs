@@ -41,6 +41,35 @@ use serde_json::{json, Value};
 /// Puerto por defecto de ADB por TCP.
 pub const PUERTO_POR_DEFECTO: u16 = 5555;
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE ADB WATCHER
+// ---------------------------------------------------------------------------
+
+/// The TCP port of `adbd` (the one the watcher keeps alive).
+fn puerto() -> u16 {
+    crate::effective_config::u64_de("movil.adb_puerto", PUERTO_POR_DEFECTO as u64).min(65535) as u16
+}
+
+/// The CIDR that is allowed to reach the ADB port (empty = the local net).
+fn allow_from() -> String {
+    crate::effective_config::string_de("movil.adb_allow_from", "")
+}
+
+/// How often the watcher checks that the port is still open (seconds).
+fn intervalo_s() -> u64 {
+    crate::effective_config::u64_de("movil.adb_intervalo_s", 60)
+}
+
+/// The wait after `adbd` is restarted (seconds).
+fn espera_restart_s() -> u64 {
+    crate::effective_config::u64_de("movil.adb_espera_restart_s", 2)
+}
+
+/// The file where the watcher writes its log.
+fn ruta_log() -> String {
+    crate::effective_config::string_de("movil.adb_log", "/sdcard/megadaemon-adb.log")
+}
+
 /// Configuración del ADB por TCP.
 #[derive(Debug, Clone)]
 pub struct ConfigAdb {
@@ -59,11 +88,11 @@ pub struct ConfigAdb {
 impl Default for ConfigAdb {
     fn default() -> Self {
         ConfigAdb {
-            puerto: PUERTO_POR_DEFECTO,
-            allow_from: String::new(),
+            puerto: puerto(),
+            allow_from: allow_from(),
             watch: true,
-            intervalo: 60,
-            log: std::path::PathBuf::from("/sdcard/megadaemon-adb.log"),
+            intervalo: intervalo_s(),
+            log: std::path::PathBuf::from(ruta_log()),
         }
     }
 }
@@ -156,7 +185,7 @@ pub fn enable(cfg: &ConfigAdb) -> bool {
     // Reiniciar `adbd` es lo que hace que abra el socket TCP.
     let _ = comando("stop", &["adbd"]);
     let _ = comando("start", &["adbd"]);
-    std::thread::sleep(std::time::Duration::from_secs(2));
+    std::thread::sleep(std::time::Duration::from_secs(espera_restart_s()));
     let ok = escuchando(cfg.puerto);
     if ok {
         cfg.log_linea(&format!(

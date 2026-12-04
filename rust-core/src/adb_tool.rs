@@ -26,6 +26,25 @@ const DEFAULT_MAX_BYTES: usize = 256 * 1024;
 /// Timeout por defecto de conexión (10 s).
 const DEFAULT_TIMEOUT_SECS: u64 = 10;
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE ADB TOOL
+// ---------------------------------------------------------------------------
+
+/// The default ceiling of the output of a command (bytes).
+fn default_max_bytes() -> usize {
+    crate::effective_config::u64_de("sistema.adb_tool_max_bytes", DEFAULT_MAX_BYTES as u64) as usize
+}
+
+/// The default timeout of the connection (seconds).
+fn default_timeout_s() -> u64 {
+    crate::effective_config::u64_de("sistema.adb_tool_timeout_s", DEFAULT_TIMEOUT_SECS)
+}
+
+/// The default port of `adbd`.
+fn default_puerto() -> u16 {
+    crate::effective_config::u64_de("sistema.adb_tool_puerto", 5555).min(65535) as u16
+}
+
 /// Catálogo de la herramienta.
 pub fn tool_definitions() -> Value {
     json!([
@@ -65,15 +84,17 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
 fn run(args: &Value) -> Value {
     let action = args["action"].as_str().unwrap_or("status");
     let host = args["host"].as_str().unwrap_or("127.0.0.1");
-    let port = args["port"].as_u64().unwrap_or(5555) as u16;
+    let port = args["port"]
+        .as_u64()
+        .unwrap_or(default_puerto() as u64) as u16;
     let timeout = Duration::from_secs(
         args["timeout_secs"]
             .as_u64()
-            .unwrap_or(DEFAULT_TIMEOUT_SECS),
+            .unwrap_or_else(default_timeout_s),
     );
     let max_bytes = args["max_bytes"]
         .as_u64()
-        .unwrap_or(DEFAULT_MAX_BYTES as u64) as usize;
+        .unwrap_or(default_max_bytes() as u64) as usize;
 
     let res = match action {
         "status" => status(host, port, timeout),

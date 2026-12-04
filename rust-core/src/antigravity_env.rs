@@ -64,6 +64,59 @@ pub const RUNTIME_LIB: &str = "/data/user/0/com.agy/files/runtime/lib";
 /// Tope de entradas del catálogo (el runtime tiene 862).
 pub const CATALOG_LIMIT: usize = 400;
 
+/// The directory of the launchers of the runtime.
+///
+/// MEASURED (2026-12-04): the paths of the runtime of Antigravity and the
+/// size of its catalog were constants; now the configuration decides them.
+pub fn runtime_bin() -> String {
+    crate::effective_config::string_de("instrumentacion_agy.env_runtime_bin", RUNTIME_BIN)
+}
+
+/// The directory of the real binaries of the userland.
+pub fn prefix_bin() -> String {
+    crate::effective_config::string_de("instrumentacion_agy.env_prefix_bin", PREFIX_BIN)
+}
+
+/// The manifest of the runtime (the sha256 of every file).
+pub fn runtime_manifest() -> String {
+    crate::effective_config::string_de("instrumentacion_agy.env_manifest", RUNTIME_MANIFEST)
+}
+
+/// The cap of the entries of the catalog.
+pub fn catalogo_limite() -> usize {
+    crate::effective_config::u64_de("instrumentacion_agy.env_catalogo_limite", CATALOG_LIMIT as u64) as usize
+}
+
+/// The ceiling of the entries of the catalog.
+pub fn catalogo_max() -> usize {
+    crate::effective_config::u64_de("instrumentacion_agy.env_catalogo_max", 4096) as usize
+}
+
+/// The tools of the environment that are worth knowing.
+pub fn herramientas_clave() -> Vec<String> {
+    let v = crate::effective_config::vector_de("instrumentacion_agy.env_herramientas_clave").unwrap_or_default();
+    if v.is_empty() {
+        KEY_TOOLS.iter().map(|s| s.to_string()).collect()
+    } else {
+        v
+    }
+}
+
+/// The floor of the timeout when the version of a tool is asked for.
+pub fn timeout_min_ms() -> u64 {
+    crate::effective_config::u64_de("instrumentacion_agy.env_timeout_min_ms", 1_000)
+}
+
+/// The ceiling of the timeout when the version of a tool is asked for.
+pub fn timeout_max_ms() -> u64 {
+    crate::effective_config::u64_de("instrumentacion_agy.env_timeout_max_ms", 120_000)
+}
+
+/// The default timeout when the version of a tool is asked for.
+pub fn timeout_defecto_ms() -> u64 {
+    crate::effective_config::u64_de("instrumentacion_agy.env_timeout_defecto_ms", 15_000)
+}
+
 /// Herramientas del entorno de Antigravity que **merecen la pena** saber
 /// que existen (son las que el daemon usa o puede usar).
 ///
@@ -142,11 +195,11 @@ fn es_ejecutable(p: &Path) -> bool {
 
 /// Resuelve una herramienta del entorno: lanzador + binario real.
 pub fn resolve(name: &str) -> Option<RuntimeTool> {
-    let stub = PathBuf::from(RUNTIME_BIN).join(name);
+    let stub = PathBuf::from(runtime_bin()).join(name);
     if !stub.exists() {
         return None;
     }
-    let real = PathBuf::from(PREFIX_BIN).join(name);
+    let real = PathBuf::from(prefix_bin()).join(name);
     let real_existe = real.exists();
     Some(RuntimeTool {
         name: name.to_string(),
@@ -164,7 +217,7 @@ pub fn resolve(name: &str) -> Option<RuntimeTool> {
 
 /// Catálogo completo del entorno (limitado a `limit` entradas).
 pub fn catalog(limit: usize) -> Vec<RuntimeTool> {
-    let dir = Path::new(RUNTIME_BIN);
+    let dir = Path::new(&runtime_bin());
     let mut nombres: Vec<String> = match std::fs::read_dir(dir) {
         Ok(rd) => rd
             .flatten()
@@ -176,14 +229,17 @@ pub fn catalog(limit: usize) -> Vec<RuntimeTool> {
     nombres.sort();
     nombres
         .into_iter()
-        .take(limit.clamp(1, 4096))
+        .take(limit.clamp(1, catalogo_max()))
         .filter_map(|n| resolve(&n))
         .collect()
 }
 
 /// Las herramientas clave del entorno (las de [`KEY_TOOLS`] que existen).
 pub fn key_tools() -> Vec<RuntimeTool> {
-    KEY_TOOLS.iter().filter_map(|n| resolve(n)).collect()
+    herramientas_clave()
+        .iter()
+        .filter_map(|n| resolve(n.as_str()))
+        .collect()
 }
 
 /// Ejecuta `<runtime/bin/<name>> --version` y devuelve la **primera línea**.
@@ -198,7 +254,9 @@ pub fn version_of(name: &str, timeout_ms: u64) -> Option<String> {
         return None;
     };
     let cmd = format!("{} --version 2>/dev/null | head -1", shell_quote(&ruta));
-    let r = crate::android::root_exec(&cmd, timeout_ms.clamp(1_000, 120_000), 4_096);
+    let min = timeout_min_ms();
+    let max = timeout_max_ms().max(min);
+    let r = crate::android::root_exec(&cmd, timeout_ms.clamp(min, max), 4_096);
     if r.timed_out {
         return None;
     }
@@ -230,7 +288,7 @@ pub fn tool_report(name: &str, timeout_ms: u64) -> Value {
 
 /// Informe del entorno completo (para el CLI, el MCP y la doc).
 pub fn environment_report(timeout_ms: u64) -> Value {
-    let dir = Path::new(RUNTIME_BIN);
+    let dir = Path::new(&runtime_bin());
     let (entradas, unicos) = contar_runtime(dir);
     let claves = key_tools();
     let mut con_version = Vec::new();
@@ -246,15 +304,15 @@ pub fn environment_report(timeout_ms: u64) -> Value {
     }
     json!({
         "ok": true,
-        "runtime_bin": RUNTIME_BIN,
-        "prefix_bin": PREFIX_BIN,
-        "manifest": RUNTIME_MANIFEST,
+        "runtime_bin": runtime_bin(),
+        "prefix_bin": prefix_bin(),
+        "manifest": runtime_manifest(),
         "runtime_entradas": entradas,
         "runtime_sha256_distintos": unicos,
         "runtime_bytes": meta_len(dir),
         "herramientas_clave": con_version,
         "claves_encontradas": claves.len(),
-        "claves_totales": KEY_TOOLS.len(),
+        "claves_totales": herramientas_clave().len(),
     })
 }
 
@@ -343,7 +401,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     let timeout = args
         .get("timeout_ms")
         .and_then(|v| v.as_u64())
-        .unwrap_or(15_000);
+        .unwrap_or(timeout_defecto_ms());
     match accion.as_str() {
         "tool" => {
             let n = s("name");
@@ -356,13 +414,13 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let limit = args
                 .get("limit")
                 .and_then(|v| v.as_u64())
-                .unwrap_or(CATALOG_LIMIT as u64) as usize;
+                .unwrap_or(catalogo_limite() as u64) as usize;
             let cat = catalog(limit);
             Some(wrap(json!({
                 "ok": true,
                 "n": cat.len(),
-                "runtime_bin": RUNTIME_BIN,
-                "prefix_bin": PREFIX_BIN,
+                "runtime_bin": runtime_bin(),
+                "prefix_bin": prefix_bin(),
                 "tools": cat.iter().map(|t| t.to_json()).collect::<Vec<_>>(),
             })))
         }

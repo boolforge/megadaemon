@@ -501,6 +501,50 @@ fn leer_cliente(cred: &Path, opts: &Opciones) -> Result<(String, String, Value, 
 // HTTP
 // ===========================================================================
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE RENEWAL OF THE CREDENTIAL OF DRIVE
+// ---------------------------------------------------------------------------
+
+/// The global budget of an OAuth request (seconds).
+fn timeout_global_s() -> u64 {
+    crate::effective_config::u64_de("movil.drive_timeout_global_s", 60)
+}
+
+/// The budget of the TCP connection of an OAuth request (seconds).
+fn timeout_conexion_s() -> u64 {
+    crate::effective_config::u64_de("movil.drive_timeout_conexion_s", 15)
+}
+
+/// How long the device code is valid when Google does not say it (seconds).
+fn expires_in_s() -> u64 {
+    crate::effective_config::u64_de("movil.drive_expires_in_s", 1800)
+}
+
+/// How often the token is polled when Google does not say it (seconds).
+fn intervalo_poll_s() -> u64 {
+    crate::effective_config::u64_de("movil.drive_intervalo_poll_s", 5)
+}
+
+/// How many seconds are added to the poll interval when Google says "slow down".
+fn slow_down_incremento_s() -> u64 {
+    crate::effective_config::u64_de("movil.drive_slow_down_incremento_s", 5)
+}
+
+/// How many characters of a raw answer are shown in the report.
+fn cuerpo_max_chars() -> usize {
+    crate::effective_config::u64_de("movil.drive_cuerpo_max_chars", 240) as usize
+}
+
+/// The size of the chunk of the upload to Drive (bytes).
+fn chunk_bytes() -> u64 {
+    crate::effective_config::u64_de("movil.drive_chunk_bytes", 8 * 1024 * 1024)
+}
+
+/// The size of the folder where the big file is looked for.
+fn carpeta_media() -> String {
+    crate::effective_config::string_de("movil.drive_carpeta_media", "/data/media/0")
+}
+
 /// Agente HTTP con tiempos acotados (nada de esperas infinitas).
 ///
 /// MEASURED: `drive_native::agent()` tiene un timeout global de 900 s (pensado
@@ -508,8 +552,8 @@ fn leer_cliente(cred: &Path, opts: &Opciones) -> Result<(String, String, Value, 
 /// rápido, así que el agente es propio (igual que el de `google_auth`).
 fn agente() -> ureq::Agent {
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(60)))
-        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_global(Some(Duration::from_secs(timeout_global_s())))
+        .timeout_connect(Some(Duration::from_secs(timeout_conexion_s())))
         .http_status_as_error(false)
         .build();
     ureq::Agent::new_with_config(cfg)
@@ -594,7 +638,7 @@ fn flujo_dispositivo(
                 format!(
                     "no se pudo pedir el device code.  Respuesta cruda (HTTP {}): {}",
                     r.status,
-                    cuerpo_seguro(&r.cuerpo, 200)
+                    cuerpo_seguro(&r.cuerpo, cuerpo_max_chars())
                 ),
             ))
         }
@@ -623,11 +667,14 @@ fn flujo_dispositivo(
         .and_then(|x| x.as_str())
         .unwrap_or("")
         .to_string();
-    let exp = j.get("expires_in").and_then(|x| x.as_u64()).unwrap_or(1800);
+    let exp = j
+        .get("expires_in")
+        .and_then(|x| x.as_u64())
+        .unwrap_or_else(|| expires_in_s());
     let mut int = j
         .get("interval")
         .and_then(|x| x.as_u64())
-        .unwrap_or(5)
+        .unwrap_or_else(|| intervalo_poll_s())
         .max(1);
     if dc.is_empty() {
         return Err(Error::nuevo(
@@ -663,7 +710,7 @@ fn flujo_dispositivo(
                     format!(
                         "no se pudo pedir el token.  Respuesta cruda (HTTP {}): {}",
                         r.status,
-                        cuerpo_seguro(&r.cuerpo, 200)
+                        cuerpo_seguro(&r.cuerpo, cuerpo_max_chars())
                     ),
                 ))
             }
@@ -681,13 +728,13 @@ fn flujo_dispositivo(
                     Motivo::TokenInvalido,
                     format!(
                         "respuesta sin refresh_token: {}",
-                        cuerpo_seguro(&r.cuerpo, 120)
+                        cuerpo_seguro(&r.cuerpo, cuerpo_max_chars())
                     ),
                 ));
             }
             Some((e, d)) => match e.as_str() {
                 "authorization_pending" => {}
-                "slow_down" => int += 5,
+                "slow_down" => int += slow_down_incremento_s(),
                 "access_denied" => {
                     return Err(Error::nuevo(
                         Motivo::OAuth,
@@ -896,7 +943,7 @@ fn intercambiar(
                      (si eso no es JSON, falló la RED: no hay salida a internet, o\n   \
                      Google no responde)",
                     r.status,
-                    cuerpo_seguro(&r.cuerpo, 240)
+                    cuerpo_seguro(&r.cuerpo, cuerpo_max_chars())
                 ),
             ));
         }
@@ -923,7 +970,7 @@ fn intercambiar(
             format!(
                 "Google no devolvió refresh_token.  Respuesta cruda (HTTP {}): {}",
                 r.status,
-                cuerpo_seguro(&r.cuerpo, 240)
+                cuerpo_seguro(&r.cuerpo, cuerpo_max_chars())
             ),
         ));
     }
@@ -1047,7 +1094,7 @@ fn verificar_refresh(
                 format!(
                     "el refresh_token NUEVO no sirve.  Respuesta cruda (HTTP {}): {}",
                     r.status,
-                    cuerpo_seguro(&r.cuerpo, 240)
+                    cuerpo_seguro(&r.cuerpo, cuerpo_max_chars())
                 ),
             ))
         }
@@ -1065,7 +1112,7 @@ fn verificar_refresh(
             format!(
                 "el refresh_token NUEVO no sirve.  Respuesta cruda (HTTP {}): {}",
                 r.status,
-                cuerpo_seguro(&r.cuerpo, 240)
+                cuerpo_seguro(&r.cuerpo, cuerpo_max_chars())
             ),
         ));
     }
@@ -1373,9 +1420,9 @@ pub fn ejecutar_con(
             let aopts = AceptacionOpciones {
                 fuente: opts.fuente.clone(),
                 carpeta: opts.carpeta.clone().unwrap_or_default(),
-                chunk: 8 * 1024 * 1024,
+                chunk: chunk_bytes(),
                 state_dir: opts.state_dir.clone(),
-                buscar_en: vec![PathBuf::from("/data/media/0")],
+                buscar_en: vec![PathBuf::from(carpeta_media())],
             };
             match aceptacion_f1(&aopts, salida) {
                 Ok(r) => {
@@ -1555,9 +1602,9 @@ impl Default for AceptacionOpciones {
         AceptacionOpciones {
             fuente: None,
             carpeta: String::new(),
-            chunk: 8 * 1024 * 1024,
+            chunk: chunk_bytes(),
             state_dir: None,
-            buscar_en: vec![PathBuf::from("/data/media/0")],
+            buscar_en: vec![PathBuf::from(carpeta_media())],
         }
     }
 }

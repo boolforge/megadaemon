@@ -57,6 +57,30 @@ pub const MAX_PAYLOAD: u32 = 4096;
 pub const HEADER_LEN: usize = 24;
 /// Tope por defecto de salida de un comando (1 MiB).
 pub const DEFAULT_MAX_BYTES: usize = 1024 * 1024;
+
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE NATIVE ADB CLIENT
+// ---------------------------------------------------------------------------
+
+/// The size of the biggest payload that is announced to `adbd` (bytes).
+fn max_payload() -> u32 {
+    crate::effective_config::u64_de("sistema.adb_max_payload", MAX_PAYLOAD as u64) as u32
+}
+
+/// The default ceiling of the output of a command (bytes).
+fn default_max_bytes() -> usize {
+    crate::effective_config::u64_de("sistema.adb_max_bytes", DEFAULT_MAX_BYTES as u64) as usize
+}
+
+/// The size of the block of a transfer (bytes).
+fn sync_chunk() -> usize {
+    crate::effective_config::u64_de("sistema.adb_sync_chunk", SYNC_CHUNK as u64) as usize
+}
+
+/// The timeout of the connection with `adbd` (seconds).
+fn connect_timeout_s() -> u64 {
+    crate::effective_config::u64_de("sistema.adb_connect_timeout_s", 5)
+}
 /// Banner que identifica al host ante `adbd`.
 pub const HOST_BANNER: &str =
     "host::features=shell_v2,cmd,stat_v2,abb_exec,fixed_push_mkdir,sendrecv_v2,brotli_v2,openssl_v2";
@@ -411,6 +435,12 @@ pub struct AdbClient {
 impl AdbClient {
     /// Conecta a `addr` (host:puerto) con timeout de conexión y de lectura.
     pub fn connect(addr: &str, timeout: Duration) -> Result<AdbClient> {
+        // A timeout of zero means "the one of the configuration".
+        let timeout = if timeout.is_zero() {
+            Duration::from_secs(connect_timeout_s())
+        } else {
+            timeout
+        };
         let sa = addr
             .to_socket_addrs()
             .map_err(|e| AdbError::Io(e))?
@@ -422,7 +452,7 @@ impl AdbClient {
         stream.set_nodelay(true)?;
         Ok(AdbClient {
             stream,
-            buf: Vec::with_capacity(HEADER_LEN + MAX_PAYLOAD as usize),
+            buf: Vec::with_capacity(HEADER_LEN + max_payload() as usize),
         })
     }
 
@@ -537,7 +567,7 @@ impl AdbServer {
             c.send(&Message::new(
                 CMD_CNXN,
                 ADB_VERSION,
-                MAX_PAYLOAD,
+                max_payload(),
                 Vec::new(),
             ))?;
             let mut body = Vec::new();
@@ -546,7 +576,7 @@ impl AdbServer {
                 match m.command {
                     CMD_OKAY => {}
                     CMD_WRTE => {
-                        if body.len() < DEFAULT_MAX_BYTES {
+                        if body.len() < default_max_bytes() {
                             body.extend_from_slice(&m.payload);
                         }
                     }
@@ -572,7 +602,7 @@ impl AdbServer {
             c.send(&Message::new(
                 CMD_CNXN,
                 ADB_VERSION,
-                MAX_PAYLOAD,
+                max_payload(),
                 Vec::new(),
             ))?;
             let request = format!("host:transport:{serial}:shell:{cmd}");
@@ -637,7 +667,7 @@ impl Adbd {
         let mut c = AdbClient::connect(&self.addr, self.timeout)?;
         let mut banner = HOST_BANNER.as_bytes().to_vec();
         banner.push(0);
-        c.send(&Message::new(CMD_CNXN, ADB_VERSION, MAX_PAYLOAD, banner))?;
+        c.send(&Message::new(CMD_CNXN, ADB_VERSION, max_payload(), banner))?;
         let mut m = c.recv()?;
         if m.command == CMD_AUTH {
             let key = key.ok_or_else(|| {
@@ -786,7 +816,7 @@ impl Adbd {
 
             // Bloques DATA
             let mut sent = 0usize;
-            for chunk in data.chunks(SYNC_CHUNK) {
+            for chunk in data.chunks(sync_chunk()) {
                 let mut blk = Vec::with_capacity(8 + chunk.len());
                 blk.extend_from_slice(&SYNC_DATA.to_le_bytes());
                 blk.extend_from_slice(&(chunk.len() as u32).to_le_bytes());

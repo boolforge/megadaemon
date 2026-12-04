@@ -141,6 +141,60 @@ pub const NOMINAL_CYCLE_LIFE: f64 = 500.0;
 pub const GMS_PACKAGE: &str = "com.google.android.gms";
 
 // ---------------------------------------------------------------------------
+// THE THRESHOLDS AS KNOBS (every one of them can be tuned)
+// ---------------------------------------------------------------------------
+
+/// Battery temperature (C) from which the policy gets harder.
+fn thermal_warn_c() -> f32 {
+    crate::effective_config::f64_de("energia.bateria_termica_aviso_c", 42.0) as f32
+}
+
+/// Critical battery temperature (C): strong warning to unplug the charger.
+fn thermal_crit_c() -> f32 {
+    crate::effective_config::f64_de("energia.bateria_termica_critica_adv_c", 45.0) as f32
+}
+
+/// Below this health percentage the cell is considered degraded.
+fn salud_degradada_pct() -> f32 {
+    crate::effective_config::f64_de("energia.salud_degradada_pct", 90.0) as f32
+}
+
+/// "End of life" threshold of a Li-ion cell (80 % of the original capacity).
+fn salud_fin_vida_pct() -> f32 {
+    crate::effective_config::f64_de("energia.salud_fin_vida_pct", 80.0) as f32
+}
+
+/// Nominal cycles of a Li-ion cell down to 80 % of capacity.
+fn ciclos_nominales() -> f64 {
+    crate::effective_config::f64_de("energia.ciclos_nominales", 500.0)
+}
+
+/// How many entries the wakelock/alarm audit keeps.
+fn auditoria_max() -> usize {
+    crate::effective_config::u64_de("energia.auditoria_max", 64) as usize
+}
+
+/// The packages that eat the RAM of the phone in the background.
+fn paquetes_pesados() -> Vec<String> {
+    crate::effective_config::vector_de("energia.paquetes_pesados").unwrap_or_else(|| {
+        HEAVY_PACKAGES
+            .iter()
+            .map(|s| s.to_string())
+            .collect::<Vec<String>>()
+    })
+}
+
+/// The packages that must NEVER be touched (ours).
+fn paquetes_protegidos() -> Vec<String> {
+    crate::effective_config::vector_de("energia.paquetes_protegidos").unwrap_or_else(|| {
+        PROTECTED_PACKAGES
+            .iter()
+            .map(|s| s.to_string())
+            .collect::<Vec<String>>()
+    })
+}
+
+// ---------------------------------------------------------------------------
 // Battery state
 // ---------------------------------------------------------------------------
 
@@ -318,20 +372,20 @@ pub fn estimate_cycles_left(s: &BatterySnapshot) -> Option<f64> {
         // Without measurable degradation: there is nothing to estimate.
         return None;
     }
-    if health <= EOL_HEALTH_PCT as f64 {
+    if health <= salud_fin_vida_pct() as f64 {
         return Some(0.0);
     }
 
     // Model A: linear degradation 100 % -> 80 % in NOMINAL_CYCLE_LIFE cycles.
-    let per_cycle_nominal = (100.0 - EOL_HEALTH_PCT as f64) / NOMINAL_CYCLE_LIFE;
-    let mut remaining = (health - EOL_HEALTH_PCT as f64) / per_cycle_nominal;
+    let per_cycle_nominal = (100.0 - salud_fin_vida_pct() as f64) / ciclos_nominales();
+    let mut remaining = (health - salud_fin_vida_pct() as f64) / per_cycle_nominal;
 
     // Model B: projection from the really accumulated cycles.
     if let Some(cc) = s.cycle_count {
         if cc > 0 {
             let per_cycle_observed = (100.0 - health) / cc as f64;
             if per_cycle_observed > 0.0 {
-                let projected = (health - EOL_HEALTH_PCT as f64) / per_cycle_observed;
+                let projected = (health - salud_fin_vida_pct() as f64) / per_cycle_observed;
                 remaining = remaining.min(projected);
             }
         }
@@ -698,7 +752,7 @@ fn resolve(profile: &PowerProfile, snap: &BatterySnapshot) -> Resolved {
     };
 
     // 1) Thermal: the heat does not show up in the XBS log (only charging events).
-    if profile.enforce_on_thermal && snap.temp_c >= THERMAL_WARN_C {
+    if profile.enforce_on_thermal && snap.temp_c >= thermal_warn_c() {
         r.thermal_escalated = true;
         r.doze_enabled = true;
         r.restrict_bg = true;
@@ -709,13 +763,13 @@ fn resolve(profile: &PowerProfile, snap: &BatterySnapshot) -> Resolved {
         r.reasons.push(format!(
             "térmica: {:.1} °C >= {:.0} °C -> política restrictiva (Doze + \
              segundo plano restringido + wakelock <= 60 s)",
-            snap.temp_c, THERMAL_WARN_C
+            snap.temp_c, thermal_warn_c()
         ));
-        if snap.temp_c >= THERMAL_CRIT_C {
+        if snap.temp_c >= thermal_crit_c() {
             r.reasons.push(format!(
                 "temperatura crítica ({:.1} °C >= {:.0} °C): desconecta el cargador \
                  si puedes; el límite de carga se mantiene",
-                snap.temp_c, THERMAL_CRIT_C
+                snap.temp_c, thermal_crit_c()
             ));
         }
     }
@@ -723,7 +777,7 @@ fn resolve(profile: &PowerProfile, snap: &BatterySnapshot) -> Resolved {
     // 2) Cell degradation: if it is worn, the charging is limited even if the
     //    profile does not ask for it.
     let health = health_pct(snap);
-    if health > 0.0 && health < HEALTH_DEGRADED_PCT {
+    if health > 0.0 && health < salud_degradada_pct() {
         if r.charge_limit_pct.is_none() {
             r.charge_limit_pct = Some(80);
         }
@@ -1133,7 +1187,7 @@ fn parse_wakelocks(text: &str) -> Vec<String> {
             if !t.is_empty() && !out.contains(&t) {
                 out.push(t);
             }
-            if out.len() >= AUDIT_MAX {
+            if out.len() >= auditoria_max() {
                 break;
             }
         }
@@ -1182,7 +1236,7 @@ fn parse_alarms(text: &str) -> Vec<String> {
                 break;
             }
         }
-        if out.len() >= AUDIT_MAX {
+        if out.len() >= auditoria_max() {
             break;
         }
     }
@@ -1975,8 +2029,10 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
 
     // 2) Fondo de las apps que se comen la RAM (sólo en conserve/thermal/seal).
     if class != PolicyClass::Normal {
-        for pkg in HEAVY_PACKAGES {
-            if PROTECTED_PACKAGES.contains(&pkg) {
+        let pesados = paquetes_pesados();
+        let protegidos = paquetes_protegidos();
+        for pkg in pesados {
+            if protegidos.iter().any(|p| p == &pkg) {
                 continue;
             }
             out.push(DeviceAction::new(

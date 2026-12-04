@@ -241,6 +241,17 @@ pub fn todas() -> Vec<&'static Knob> {
     v.extend(crate::effective_config::drive::KNOBS.iter());
     v.extend(crate::effective_config::forense::KNOBS.iter());
     v.extend(crate::effective_config::re::KNOBS.iter());
+    v.extend(crate::effective_config::movil::KNOBS.iter());
+    v.extend(crate::effective_config::sistema::KNOBS.iter());
+    v.extend(crate::effective_config::general::KNOBS.iter());
+    v.extend(crate::effective_config::instrumentacion_agy::KNOBS.iter());
+    v.extend(crate::effective_config::auto_update::KNOBS.iter());
+    v.extend(crate::effective_config::energia::KNOBS.iter());
+    v.extend(crate::effective_config::agente::KNOBS.iter());
+    v.extend(crate::effective_config::delegacion::KNOBS.iter());
+    v.extend(crate::effective_config::auto_mejora::KNOBS.iter());
+    v.extend(crate::effective_config::cola::KNOBS.iter());
+    v.extend(crate::effective_config::ui::KNOBS.iter());
     v
 }
 
