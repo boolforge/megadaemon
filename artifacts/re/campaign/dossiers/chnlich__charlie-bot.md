@@ -28,8 +28,17 @@ Rust (1.048 ficheros `.rs`) más front web (JS) y un `dev/` con 17 sub-bancos de
 - **Worktrees aislados por subagente.** MegaDaemon delega trabajo entre subagentes (`subagentes.rs`) y tiene `rust-core/src/git_ops.rs`: que cada worker trabaje en su worktree y se integre con fast-forward es la forma barata de paralelizar sin pisarse. Concreto: `rust-core/src/git_ops.rs` + `rust-core/src/subagentes.rs`.
 - **El banco de condiciones degradadas.** MegaDaemon tiene `rust-core/src/lab_kit.rs` y `sandbox_linux.rs`: añadir "red mala", "móvil dormido" y "lectura del cliente" como escenarios de laboratorio convertiría muchas incidencias reales en tests. Concreto: `rust-core/src/lab_kit.rs`.
 
+
+**Puerto directo:** `rust/crates/runtime/tasks/src/execution.rs` (`LaunchState`, `RecoveryState`, `LaunchSettlement`, `Failover`) -> `rust-core/src/subagentes.rs` (lanzamiento, asentamiento y relevo con estado de recuperación).
+
+**Puerto directo:** `rust/crates/runtime/tasks/src/recovery.rs` (`BootMarker`, `read_boot_recovery_marker`, `reconcile_node_calls`) -> `rust-core/src/coordination.rs` (reconciliación al arrancar tras una caída).
+
+**Puerto directo:** `rust/crates/runtime/store/src/task_tree.rs` (`NodeState`, `withheld_reason`, `StructuralBlockers`) -> `rust-core/src/board.rs` (el árbol de tareas con lo retenido y su motivo).
+
+**Puerto directo:** `rust/crates/features/web_reply/src/status.rs` (`has_unanswered_waiting`, `effective_waiting`, `refuse_server_fields`) -> `rust-core/src/alerts.rs` (lo que espera a decisión humana, explícito y no editable por el servidor).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Producto personal y experimental**: 8 estrellas, sin proceso público, 2.270 ficheros con mucho JavaScript y JSON, y un `dev/` que ocupa una parte enorme del repo. Es un sistema que funciona, no una referencia de calidad.
 - **Riesgo de los push y de las ramas**: aunque el push sea fast-forward-only, un worker con worktree puede dejar la rama base en un estado que nadie revisó. En MegaDaemon eso tocaría `git_ops.rs` y las puertas de `crates/gates/`.
 - **Approvals como cuello de botella**: pedir aprobación por cada paso de alta consecuencia puede volver el daemon inusable si no se dimensiona bien; el repo no publica métricas de fricción.

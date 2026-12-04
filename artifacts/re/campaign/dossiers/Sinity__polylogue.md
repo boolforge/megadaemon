@@ -31,8 +31,17 @@ Pipeline en cuatro etapas, cada una un crate:
 - **El motor de auto-mejora puede leer el archivo.** `rust-core/src/agent_mejora.rs` (`analizar()`, `aprender()`) aprende de logs; si existiera un archivo unificado de sesiones con linaje y coste, el motor podría comparar "cómo resolví esto antes" sin re-ejecutar. Concreto: `rust-core/src/agent_mejora.rs` + `rust-core/src/delegate.rs` (`AccountStats` ya mide por cuenta).
 - **Coste por sesión y por llamada de herramienta.** `crates/polylogue/src/daemon/query/tests.rs` muestra `input_nusd` y `priced` como columnas consultables: el gasto es *dato de primera clase*, no un log. Concreto: `rust-core/src/gasto_datos.rs` y `rust-core/src/price_table.rs`.
 
+
+**Puerto directo:** `crates/store/src/writer.rs` (`write_prefix_copy`, `same_piece_bytes`, `recompute`) -> `rust-core/src/logs.rs` (los bytes originales son la verdad; el índice se recalcula).
+
+**Puerto directo:** `crates/polylogue/src/brief.rs` (`PreparedBrief`, `default_budget_tokens`, `scope_dirs`) -> `rust-core/src/agent_mejora.rs` (brief de arranque con presupuesto de tokens y alcance por directorios).
+
+**Puerto directo:** `crates/polylogue/src/hook/tests.rs` (`spool_files`, `hook_spool_files_get_one_line_per_event`, `torn_last_line_is_preserved_and_next_event_recovers_in_archive`) -> `rust-core/src/hooks_bridge.rs` (hook fail-open con spool de una línea por evento y recuperación de línea truncada).
+
+**Puerto directo:** `crates/store/src/read.rs` (`completeness`, `pending_chains`) -> `rust-core/src/state_dir.rs` (lectura con estado de completitud y cadenas pendientes).
+
 ## Riesgos
-- **Licencia MIT** (reutilizable en principio), pero la regla del proyecto manda: sólo ideas, sin transcribir.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). Los crates de `crates/` son propios, no hay horneado de terceros.
 - **Dependencias externas por rama `master` sin fijar (`polylogue-sinex-common`)** el build no es reproducible y un cambio upstream rompe el repo sin aviso. Si MegaDaemon adopta algo de aquí, tiene que hacerlo con su propio `Cargo.lock` y sin arrastrar ese árbol.
 - **El modo "primary" (store remoto Sinex) no está disponible**: la mitad del diseño apunta a un servicio que no existe en este repo. Cuidado con leer el README como si el producto completo estuviera aquí.
 - **Los hooks tocan la configuración del usuario** (settings de Claude Code / Codex): un error de escritura rompe la herramienta de terceros. De ahí las pruebas (`install_writes_a_file_and_refuses_symlinks`, `rollback`, `hook_install_merges_and_is_idempotent`). MegaDaemon tiene el mismo riesgo en `rust-core/src/hooks_bridge.rs` y `rust-core/src/mcp_control.rs`.

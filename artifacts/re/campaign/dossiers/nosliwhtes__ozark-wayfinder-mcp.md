@@ -1,7 +1,7 @@
 # nosliwhtes/ozark-wayfinder-mcp
 
 - URL: https://github.com/nosliwhtes/ozark-wayfinder-mcp
-- License: **unknown** (sin fichero de licencia) | Language: Rust | Stars: 0 | Last push: 2026-11-29
+- License: **sin fichero LICENSE en el repo** | Language: Rust | Stars: 0 | Last push: 2026-11-29
 - Size: 42 files, 109 KB
 
 ## Que es
@@ -30,8 +30,23 @@ Rust puro, 42 ficheros, sin runtime de Python. SQLite, hashing y criptografía c
 - **Degradar con motivo, no fallar.** Concreto: `rust-core/src/doctor.rs` y `rust-core/src/lab_kit.rs`.
 - **Un MCP estático, sin daemon ni cuenta.** Concreto: `rust-core/src/mcp_server.rs`.
 
+
+**Puerto directo:** `src/tools.rs` (`recall`, `open_passage`, `digest_of`, `references`) -> `rust-core/src/agent_mejora.rs` (cada afirmación del motor con su cita `path:line` y su digest de revisión). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `src/checkpoint.rs` (`Proposal`, `propose`, `check_destination`, `validate`) -> `rust-core/src/board.rs` (punto de control con validación del destino antes de escribir). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `src/librarian.rs` (`walk`, `index_required`, `links`, `render_report`) -> `rust-core/src/devlog.rs` (tarea programada de mantenimiento con informe legible). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `src/settings.rs` (`default_curated`, `default_imported`, `default_excluded`, `default_max_files`) -> `rust-core/src/skills.rs` (tiers del material: curado, importado y excluido). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `src/setup.rs` (`ensure_node`, `install_node_tarball`, `prepend_path`) -> `rust-core/src/self_update.rs` (instalación por capas que degrada con motivo impreso). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Ya está en código:** `rust-core/src/citas_digest.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/agent_mejora.rs`. Citas con digest: cada afirmacion apunta a `ruta:inicio-fin` y a la revision con la que se leyo; si el fichero cambio, la cita se marca obsoleta y no se sirve.
+
+**Ya está en código:** `rust-core/src/citas_digest.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/agent_mejora.rs`. citas con digest: la afirmacion apunta a ruta:linea y a su revision
+
 ## Riesgos
-- **SIN licencia declarada**: no se puede reutilizar ni un fragmento; sólo ideas.
+- **No hay fichero `LICENSE` en el repo**: no hay cesión de derechos, así que **no hay permiso de copiar**; el puerto práctico es **reimplementar** (200-400 líneas por idea).
 - **Repo de un día y 0 estrellas**: nada está validado por terceros.
 - **Dependencia opcional de `qmd` y de un Node privado**: la instalación descarga un runtime; en un entorno corporativo eso es un problema de política. En MegaDaemon, cualquier descarga automática debe pasar por `rust-core/src/self_update.rs` y el gate.
 - **Riesgo de privacidad**: el vault Markdown es material personal; el MCP lo expone al modelo. El repo lo dice ("Nothing leaves the machine") y por eso es local, pero cualquier cliente MCP remoto cambiaría la ecuación.

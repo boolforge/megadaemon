@@ -31,8 +31,17 @@ Rust en un workspace grande: `apps/desktop` (la app), `apps/desktop-library` y `
 - **Verificación Authenticode reutilizable.** `crates/authenticode/` como crate independiente resuelve el mismo problema que el verificador de firma de `zktww/chatgpt-installer` (`verify.rs`). MegaDaemon instala APK en el móvil (`rust-core/src/signing.rs`, `cert_android.rs`) y binarios en el host: una capa de verificación de firma por plataforma, en su propio crate, sería reutilizable por todos. Concreto: `rust-core/src/signing.rs`.
 - **Un log del arnés separado del log de la aplicación.** `crates/harness-log/`: el registro de lo que hizo el arnés (Claude Code, Codex) es un stream distinto del log propio. MegaDaemon tiene `rust-core/src/logs.rs` y `hooks_bridge.rs`; separar "lo que dijo el arnés" de "lo que decidió el daemon" es justo lo que hace auditable un sistema con varios agentes. Concreto: `rust-core/src/logs.rs`.
 
+
+**Puerto directo:** `crates/session-view/src/timeline/mod.rs` (`projection`, `RowSpec`, `turn_cache`) -> `rust-core/src/webui.rs` (la vista de sesión como librería reutilizable).
+
+**Puerto directo:** `crates/browser-pane/src/protocol.rs` (`HostMsg`, `TabSnapshot`, `PreviewSpec`, `PointerBtn`) -> `rust-core/src/automation.rs` (protocolo del panel de navegador controlado por el agente).
+
+**Puerto directo:** `crates/browser-pane/src/installer.rs` (`EngineStatus`, `Failure`, `is_hung`, `is_not_published`) -> `rust-core/src/movil/bootstrap.rs` (estado del motor remoto y detección de cuelgue).
+
+**Puerto directo:** `apps/browser-engine/src/frame_authority.rs` (`Access`, `ArmState`, `Frame`, `WebTarget`) -> `rust-core/src/tool_policy.rs` (autoridad por frame y por origen).
+
 ## Riesgos
-- **Licencia MIT**, regla del proyecto por delante: se documentan ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). El motor GPU propio no se porta, sólo la estructura de crates y la política del navegador.
 - **Reescritura desde cero en un dominio visual**: un motor GPU propio con Metal/DX12/Vulkan/WebGPU es un proyecto de años. MegaDaemon no debe entrar en esa carrera; lo aprovechable es la *estructura* (núcleo vs shell, vista como librería), no el render.
 - **Rama `dev` y builds experimentales**: el README ofrece builds `dev`; la API de las crates cambia sin aviso. No se puede construir sobre eso sin un periodo de observación.
 - **Volumen**: 131 MB, 3.439 ficheros, 1.220 `.json` (datos, snapshots, fixtures). Cargar ese corpus en el repo de MegaDaemon es inviable; el dosier sustituye al corpus.

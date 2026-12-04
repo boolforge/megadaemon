@@ -1,7 +1,7 @@
 # ranjanj1/ai-bugs-by-language
 
 - URL: https://github.com/ranjani/ai-bugs-by-language
-- License: **NOASSERTION** | Language: Rust | Stars: 0 | Last push: 2026-12-03 (creado el mismo día)
+- License: MIT | Language: Rust | Stars: 0 | Last push: 2026-12-03 (creado el mismo día)
 - Size: 3137 files, 66 MB
 
 ## Que es
@@ -30,9 +30,17 @@ Rust para el runner y el scorer (`tools/`), y el resto del repo es el corpus: `t
 - **Fijar las tareas con un hash.** Concreto: `crates/gates/src/arnes.rs` (`comparar_catalogos`) y `rust-core/src/state_dir.rs`.
 - **Intervalos de confianza en vez de porcentajes secos.** Concreto: `rust-core/src/agent_mejora.rs` y `rust-core/src/telemetria.rs`: el daemon no debería afirmar "el 87 % de los casos funciona" sin el rango.
 
+
+**Puerto directo:** `analysis/results.py` (`ci`, `diff_ci`, `share`) -> `crates/gates/src/medir.rs` (intervalo de confianza para los resultados del gate, en vez de un porcentaje seco).
+
+**Puerto directo:** `analysis/results.py` (`_agg`, `cell`, `load`) -> `crates/gates/src/arnes.rs` (agregación de resultados por categoría sobre el corpus etiquetado).
+
+**Puerto directo:** `analysis/audit.py` (decisiones de auditoría sobre los programas) -> `crates/gates/src/propietario.rs` (el juicio humano queda registrado y es parte del entregable).
+
+**Puerto directo:** `TASKS.sha256` (digest del banco de tareas) -> `crates/gates/src/arnes.rs` (fijar el banco con hash para que las preguntas no cambien después).
+
 ## Riesgos
-- **Licencia NOASSERTION**: la API de GitHub no detecta SPDX y hay un `LICENSE` presente; hay que leerlo antes de cualquier uso. Si falta SPDX o es restrictivo, **no se reutiliza nada**.
-- **Es un repositorio-dataset, no una herramienta**: 3.137 ficheros y 66 MB son, sobre todo, programas y transcripciones de terceros. Incorporarlos al repo de MegaDaemon violatesaría la regla del proyecto (corpus de terceros) y probablemente la licencia. **El valor es el método, no el corpus.**
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). El `LICENSE` de la raíz es MIT; la API de GitHub devuelve NOASSERTION porque no detecta el SPDX.
 - **Un solo modelo, una sola configuración y un solo día**: 216 programas con Claude Haiku 5.5 y esfuerzo alto. Los intervalos son anchos (0 %–33 %) y las conclusiones **no generalizan** a otros modelos, esfuerzo o tareas. Lerlo como evidencia puntual, no como verdad.
 - **Riesgo deahí las tareas ocultas se filtren**: un dataset con tests ocultos público pierde su valor para futuras evaluaciones; el repo debe asumirlo.
 - **Producto de un día, sin comunidad**: leerlo como un trabajo reciente y bien estructurado, no como referencia establecida.

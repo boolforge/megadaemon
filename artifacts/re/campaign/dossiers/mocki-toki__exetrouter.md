@@ -29,8 +29,19 @@ Rust en `src/` con `client/tui.rs` (el panel de terminal), `server/transport.rs`
 - **Un token de router por consumidor, sin exponer las credenciales.** `rust-core/src/api_key.rs` y `service_identity.rs`: los consumidores hablan con el daemon, nunca con el proveedor. Concreto: `rust-core/src/api_key.rs`.
 - **Invalidez condicionada a elegibilidad + digest.** Concreto: `rust-core/src/state_dir.rs` + `cache_keepalive.rs`.
 
+
+**Puerto directo:** `src/affinity.rs` (`proof_key`, `issue`, `seal`, `Reference`, `value_digest`) -> `rust-core/src/delegate.rs` (afinidad con referencia sellada que sobrevive a la rotación de claves).
+
+**Puerto directo:** `src/reset/automatic.rs` (`Pending`, `digest`, `request_id`, `eligible`, `authorized`) -> `rust-core/src/state_dir.rs` (invalidación condicionada a elegibilidad y autorización).
+
+**Puerto directo:** `src/platform/routing_tests.rs` (`additive_route_reupgrade_retains_identity_health_secrets_and_never_uses_allowance_as_admission`) -> `crates/gates/src/arnes.rs` (los nombres de los tests de enrutado son la especificación).
+
+**Puerto directo:** `src/server/transport.rs` (`ws_retirement_deadline`, `WsLiveness`, `WsInterruption`, `failure_side`) -> `rust-core/src/service_bus.rs` (ciclo de vida del transporte con baja programada).
+
+**Puerto directo:** `src/usage.rs` (`UsageRow`, `UsageBucket`, `UsageReport`, `begin_request`) -> `rust-core/src/gasto_datos.rs` (uso por cliente y por ventana).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Compartir credenciales de suscripción con terceros**: el producto ofrece deliberadamente acceso a la cuota de ChatGPT de otra persona. Eso viola los términos de OpenAI y expone la cuenta a abuso. **MegaDaemon no debe implementar nada parecido**; lo transferible es el token de router por consumidor y la afinidad sellada.
 - **Producto de 2 estrellas y muy reciente**: nada garantiza estabilidad; el panel de terminal y el catálogo de plataformas son mucho trabajo para poco uso público.
 - **Riesgo de seguridad del router**: con tokens por consumidor y OAuth, la gestión de secretos es el producto entero; en MegaDaemon, `secretos.rs` y `cert_vault.rs` son el listón.

@@ -30,8 +30,17 @@ Rust en backend (`backend/src/`) + front TypeScript (`frontend/src/`). El kernel
 - **Disparar la comprobación desde el log de errores.** `backend/src/host.rs` (`parse_request_log`, `message_codes`) encadena un 503 del host con la cuenta afectada y encola una detección, con cooldown y excluyendo las peticiones del propio plugin. MegaDaemon tiene `rust-core/src/logs.rs`, `diagnostico.rs` y `alerts.rs`: la verificación de una cuenta debería dispararse **por el síntoma**, no por polling. Concreto: `rust-core/src/diagnostico.rs`.
 - **Catálogo de referencias versionado con reversión.** `rust-core/src/model_catalog.rs` y `price_table.rs` (con `price_provenance` y `pricing_stale` en `delegate.rs`) ya viven en esa línea; la idea del banco con hash, copia de fábrica y *rollback* es el mismo patrón para el catálogo de modelos. Concreto: `rust-core/src/model_catalog.rs` + `crates/gates/src/arnes.rs`.
 
+
+**Puerto directo:** `backend/src/lmfpd/ranker.rs` (`Ranker`, `nearest`, `calibrate`) -> `rust-core/src/antigravity_model.rs` (verificar estadísticamente que el modelo que responde es el modelo pedido).
+
+**Puerto directo:** `backend/src/domain.rs` (`DegradeRule`, `default_challenges_per_round`, `default_trigger_cooldown`) -> `rust-core/src/delegate.rs` (regla de degradación con re-test, umbral de confianza y cooldown).
+
+**Puerto directo:** `backend/src/banks.rs` (`hash`, `builtin_bytes`, `validate`, `persist`) -> `rust-core/src/model_catalog.rs` (catálogo de referencias versionado, con copia de fábrica y reversión).
+
+**Puerto directo:** `backend/src/host.rs` (`parse_request_log`, `message_codes`) -> `rust-core/src/diagnostico.rs` (disparar la comprobación por el código de error del log de peticiones).
+
 ## Riesgos
-- **Licencia MIT**, pero dependencia dura del SDK del anfitrión por *git rev* (`zyycn/codex-proxy-rs`): el plugin no compila fuera de esa plataforma y su API pública no es estable.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). Depende del SDK del anfitrión por *git rev* (`zyycn/codex-proxy-rs`): el plugin no compila fuera de esa plataforma y su API pública no es estable.
 - **Riesgo de falso positivo con consecuencias reales**: una statistically wrong veredicto deshabilita una cuenta y corta el trabajo de un usuario. Con una regla de degradación y acción automática ("deshabilitar cuenta"), un error del detector es un incidente. En MegaDaemon esto aplica al `delegate.rs`: una regla que apaga cuentas por una métrica heurística necesita umbrales y confirmationes, además de reversión manual.
 - **Sesgo del detector**: la huella depende de la biblioteca de referencias y de la plantilla de desafíos (`challenge.rs`, `Language`, `Templates`); cambia el modelo y la huella cambia. Un detector sin versionar referencias queda obsoleto en silencio.
 - **Docs enormes (97 `.md`)**: la mitad del repo es documentación de uso y changelog de compatibilidad con el anfitrión. El código útil es una fracción.

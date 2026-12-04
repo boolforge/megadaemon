@@ -27,8 +27,19 @@ Rust (23 ficheros) con front web embebido (`ui/` en la raíz y `src/ui/`), `stor
 - **Avisar de los campos que faltan antes de empezar.** Concreto: `rust-core/src/doctor.rs` + `rust-core/src/diagnostico.rs`.
 - **Backups automáticos y recuperación tras crash.** MegaDaemon tiene `rust-core/src/snapshot.rs` y `backup_vault.rs`; la idea de "guardado automático + recuperación" es cheap y valiosa. Concreto: `rust-core/src/snapshot.rs`.
 
+
+**Puerto directo:** `src/analysis.rs` (`check_missing_fields`, `warning_map_by_id`) -> `rust-core/src/doctor.rs` (avisar de los campos que faltan antes de empezar).
+
+**Puerto directo:** `src/analysis.rs` (`compute_dev_order`, `find_cycles`, `dfs`) -> `rust-core/src/delegate.rs` (orden de ejecución derivado de las dependencias, con aviso de ciclo).
+
+**Puerto directo:** `src/export_ai.rs` (`export_ai_spec_pack`, `build_common_agent_rules`, `render_ai_spec_md`) -> `rust-core/src/devlog.rs` (exportar el estado del daemon como paquete legible por otro agente).
+
+**Puerto directo:** `src/io.rs` (`atomic_write`, `backup_existing_file`, `prune_backups`, `write_recovery_snapshot`) -> `rust-core/src/snapshot.rs` (guardado automático, backup y recuperación tras crash).
+
+**Puerto directo:** `src/prompt_export.rs` (`render_prompt_spec_markdown`, `render_chatgpt`, `render_claude`, `render_gemini`, `render_grok`) -> `rust-core/src/llm_gateway.rs` (un mismo prompt exportable a varios proveedores).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Producto minúsculo y muy reciente**: 0 estrellas, versión 0.1.1, 23 ficheros de Rust; casi todo el peso del repo son 66 PNG de recursos. La arquitectura es sencilla y sus tres ideas son trasladables, pero no hay profundidade de la que fiarse.
 - **Windows-only** (MSIX, `.ps1`) y muchaTranslated UI: el grueso del trabajo es la interfaz, no el motor.
 - **Riesgo de las skills exportadas**: un paquete que incluye "shared agent rule files" es un vector de inyección cuando lo consume otro agente; en MegaDaemon eso lo vigila `crates/gates/src/propietario.rs`.

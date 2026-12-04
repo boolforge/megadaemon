@@ -28,8 +28,17 @@ Host en Rust (`host/`), escritorio en Electron + TypeScript (`apps/desktop/`), i
 - **Skills de producto y de interfaz.** MegaDaemon tiene `rust-core/src/skills.rs` y `i18n/`: empaquetar criterios de diseño de la Web UI como skills permitiría que el agente build de UI respete el estilo del proyecto. Concreto: `rust-core/src/skills.rs` + `rust-core/src/webui.rs`.
 - **Trabajo en worktree por tarea.** Concreto: `rust-core/src/git_ops.rs` + `rust-core/src/subagentes.rs`.
 
+
+**Puerto directo:** `host/src/workflows/script_parse.rs` (parser de workflow) -> `rust-core/src/task_scheduler.rs` (los flujos del agente como guiones declarativos que se parsean y versionan).
+
+**Puerto directo:** `host/src/chat/work/worktree.rs` (worktree por tarea) -> `rust-core/src/git_ops.rs` (cada trabajo de agente en su worktree).
+
+**Puerto directo:** `host/src/chat/work/tasks.rs` (tareas del bot) -> `rust-core/src/subagentes.rs` (cola de trabajo del bot con estado por tarea).
+
+**Puerto directo:** `host/src/agent/bot/turn.rs` (turno del bot) -> `rust-core/src/agent_loop.rs` (unidad de conversación con un agente).
+
 ## Riesgos
-- **Apache-2.0**, regla del proyecto por delante: ideas, no código.
+- **Licencia Apache-2.0** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`) y su cláusula de patentes. El repo trae además un `NOTICE` que hay que conservar en la atribución.
 - **Cuatro plataformas y un producto comercial**: 5.326 ficheros, 119 MB (1.163 PNG de recursos), 2.601 estrellas, app en App Store y Homebrew. La escala no es la de MegaDaemon; copiar la estructura (Electron + iOS + Android + TUI) sería una decisión de producto, no de ingeniería.
 - **El valor está en el host, no en las apps**: el 80 % de lo interesante es `host/src/`; el resto son clientes y recursos.
 - **Riesgo de Superpowers**: la app se presenta como alternativa a un producto de otra empresa (Grok Bot) y se compara con otros (Muse, Dots); hay que comprobar que las similitudes de nombre, copy e interfaz no infringen marca. El gate de PI de MegaDaemon (`crates/gates/src/propietario.rs`) debe tener esto en cuenta si se toma algo de aquí.

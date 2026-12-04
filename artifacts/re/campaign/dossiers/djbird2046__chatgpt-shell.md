@@ -25,8 +25,15 @@ La lógica propia es mínima: menús (Inicio `⌘⇧H`, Atrás `⌘[`, Adelante 
 - **Poca.** Lo único aprovechable, y con reservas, es el criterio de "envolver sin guardar datos" (una app móvil de MegaDaemon que no persista la conversación del usuario más de lo necesario) y la separación entre navegación y aplicación. Concreto (parcial): `rust-core/src/movil/` y `rust-core/src/sync_chats.rs`.
 - **La lección de alcance**: un repo de 26 ficheros puede ser una buena instrucción de "lo que no hace falta". Para la campaña, el valor de este dosier es negativo: **documentar también lo que no aporta**.
 
+
+**Puerto directo:** `src-vitul/src/navigation.rs` (`is_external_link`, `is_sign_in_path`, `go_home`, `page_menu`) -> `rust-core/src/cockpit_server.rs` (separar navegación de aplicación y delegar lo externo).
+
+**Puerto directo:** `src-vitul/src/external.rs` (`LinkRouter`, `open_externally`, `decide`) -> `rust-core/src/messaging.rs` (decidir por destino si el enlace se abre fuera o sigue dentro).
+
+**Puerto directo:** `src-vitul/src/titlebar.rs` (`TitlebarDragView`, `hit_test`) -> `rust-core/src/webui.rs` (cromo nativo que no pelea con el diseño de la web incrustada).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: sólo ideas.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Depende de un tercero noAuditado** (`src-vitul/`, de `agentos-org/vitul`): la app hereda sus riesgos y sus licencias; hay que comprobar la de Vitul antes de tomar nada.
 - **Envolver un sitio que va a desaparecer** (el propio README fecha el fin de ChatGPT Classic en enero de 2027): producto con fecha de caducidad anunciada.
 - **Sin tests, sin CI visible, 2 estrellas**: prototipo personal. El README lo declara ("personal learning project").

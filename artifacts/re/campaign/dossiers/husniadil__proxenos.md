@@ -27,8 +27,17 @@ Rust, workspace de dos crates (`crates/core`, `crates/proxy`), edition 2024, rus
 - **Núcleo puro separado del transporte.** El mismo corte que usa MegaDaemon entre `rust-core/src/` y la capa de red: lo que se prueba sin sockets. Concreto: `rust-core/src/llm_gateway.rs` (núcleo) frente a `rust-core/src/cockpit_server.rs`/`mcp_server.rs` (transporte).
 - **Empaquetar una capacidad como plugin *con* su skill.** MegaDaemon tiene `rust-core/src/plugin_data.rs` y `skills.rs`; la idea de que el artefacto y su procedimiento de uso viajen juntos reduce el error de uso. Concreto: `rust-core/src/skills.rs`.
 
+
+**Puerto directo:** `crates/core/src/translate/response.rs` (`ResponseTranslator`, `PendingCall`, `retained_reasoning`) -> `rust-core/src/llm_gateway.rs` (traducción de respuestas entre dialectos conservando el razonamiento retenido).
+
+**Puerto directo:** `crates/core/tests/request_translation.rs` (`translate`) -> `rust-core/src/llm_gateway.rs` (banco de contrato de la traducción: un caso por regla de mapeo).
+
+**Puerto directo:** `crates/proxy/src/catalog.rs` (`Catalog`, `highest_effort`, `is_stale_for`, `effective_window`) -> `rust-core/src/model_catalog.rs` (catálogo de modelos con esfuerzo máximo y caducidad).
+
+**Puerto directo:** `crates/proxy/src/probe.rs` (`Probe`, `evaluate`, `Outcome`) -> `rust-core/src/doctor.rs` (sonda que evalúa el camino real y reporta el resultado con honestidad).
+
 ## Riesgos
-- **Apache-2.0** (reutilizable en principio), pero la regla del proyecto manda: se documenta la idea, no se transcribe.
+- **Licencia Apache-2.0** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`) y su cláusula de patentes. La autenticación por CLI es específica del arnés y no se porta.
 - **Uso bajo el capó que roza los términos de servicio**: el producto consiste en ejecutar un cliente de pago (Claude Code) contra la cuota de otra suscripción (ChatGPT). MegaDaemon ya tiene una directriz de honestidad del gateway y trabaja con suscripciones reales: la lección que se extrae es la **estructura del proxy** (núcleo + contrato + fixtures), no el rodeo de las credenciales.
 - **Muy joven y diminuto**: 1 estrella, creado en agosto de 2026, sin issues ni comunidad. Sirve como referencia de *forma* de organizar una traducción de protocolo, no como referencia de robustez.
 - **Coste de mantener fixtures**: cada cambio upstream obliga a regenerar instantáneas; si no hay revisión de esas diferencias, el banco se convierte en ruido. En MegaDaemon eso pide un gate que diff-e las instantáneas (encaja con `crates/gates/src/arnes.rs`).

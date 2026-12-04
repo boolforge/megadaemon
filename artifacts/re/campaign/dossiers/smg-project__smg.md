@@ -31,8 +31,17 @@ Rust puro (núcleo en `model_gateway/` y crates en `crates/`: `grand_central`, `
 - **Observabilidad con correlación de petición de punta a punta.** 90+ métricas y trazas OTel con W3C trace context propagado hasta los motores. MegaDaemon tiene `rust-core/src/telemetria.rs` y `logs.rs`: el identificador de correlación debería viajar desde la Web UI hasta el proveedor y volver en la traza. Concreto: `rust-core/src/telemetria.rs` + `rust-core/src/llm_gateway.rs`.
 - **Multi-tenancy con OIDC en el plano de control** y **MCP con política de aprobación** por herramienta: aplicable a `rust-core/src/mcp_server.rs` y `rust-core/src/api_registry.rs`.
 
+
+**Puerto directo:** `crates/worker/src/load/monitor.rs` (`WorkerLoadManager`, `select_and_increment_lowest_dp_load`, `dp_rank_token_loads`) -> `rust-core/src/delegate.rs` (afinidad de caché: elegir la cuenta cuyo prefijo ya está caliente).
+
+**Puerto directo:** `model_gateway/src/routers/grpc/common/stages/request_execution.rs` (`PdDispatchOutcome`, `tell_decode_end`, `fan_out_pd_request`) -> `rust-core/src/subagentes.rs` (deuda explícita entre etapas de un turno).
+
+**Puerto directo:** `crates/symphony/src/grammar.rs` (`Grammar`, `Bound`, `to_json`) -> `rust-core/src/acp_schema.rs` (salida del modelo forzada por gramática).
+
+**Puerto directo:** `model_gateway/src/server.rs` (`policy_explain`, `posture`, `health_generate`) -> `rust-core/src/llm_gateway.rs` (el gateway explica su política y su postura antes de responder).
+
 ## Riesgos
-- **Apache-2.0** (la licencia más permisiva de la tanda), pero la regla del proyecto manda: ideas, no código.
+- **Licencia Apache-2.0** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`) y su cláusula de patentes. El plano de serving distribuido (gRPC, Prometheus, k8s) queda fuera.
 - **Dominio distinto**: SMG sirve inferencia self-hosted en clusters; MegaDaemon es un daemon agéntico con puertas propias, móvil y web. Casi todo el código de enrutado (gRPC, Prometheus, prefill/decode) es irrelevante; el valor real está en tres ideas (afinidad, deuda, conformidad) y en los patrones de observabilidad.
 - **Escala desproporcionada**: 4.876 ficheros, 96 MB, bindings en Go y Python, Helm, 58 workflows. Copiar su arquitectura a MegaDaemon sería un error de proportions.
 - **Riesgo de seguridad**: un gateway multi-tenant con API keys y plugins WASM es una superficie de ataque seria; en MegaDaemon, exponerlo en red exigiría el mismo nivel de cuidado que `rust-core/src/service_identity.rs` y `secretos.rs`.

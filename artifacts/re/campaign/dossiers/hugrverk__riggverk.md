@@ -31,8 +31,17 @@ Tauri 2: `src-tauri/` con las operaciones de sistema de ficheros, validación, b
 - **Un contrato verificable por arnés.** `light_harness_contract.rs` (`rules_of`, `artifact_of`, `surface_of`) es un contrato ejecutable de "qué artefacto va a qué superficie en cada arnés". MegaDaemon integra muchos arneses (`agent_adapters.rs`, `protocol_acp/`, `hooks_bridge.rs`); un contrato así detectaría derivaciones cuando un arnés cambia. Concreto: `rust-core/src/agent_adapters.rs`.
 - **Mock backend para la UI.** Concreto: `rust-core/src/webui.rs`.
 
+
+**Puerto directo:** `src-tauri/src/setup_transaction.rs` (`PreviousState`, `RollbackAction`, `ArtifactTransactionManifest`, `PlannedArtifact`, `needs_reconciliation`) -> `rust-core/src/skills.rs` (instalar skills y agentes como transacción con reversión).
+
+**Puerto directo:** `src-tauri/src/managed_state.rs` (`ManagedArtifactRecord`, `ReplacedValue`, `artifact_identity`, `write_managed_state_atomic`, `flush_parent_directory`) -> `rust-core/src/state_dir.rs` (estado gestionado con identidad de artefacto).
+
+**Puerto directo:** `src-tauri/src/commands/setup.rs` (`reconcile_interrupted_setup_transactions`, `restore_previous_managed_state`, `newer_transaction_blocking_undo`) -> `rust-core/src/hooks_bridge.rs` (reconciliación y deshacer que se niega a pisar una escritura más nueva).
+
+**Puerto directo:** `src-tauri/src/commands/skill_import.rs` (`SkillImportPreview`, `StagedCandidate`, `UndoImport`) -> `rust-core/src/plugin_data.rs` (importación de skills con vista previa y deshacer).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). El repo trae además un `NOTICE.md` que hay que conservar en la atribución.
 - **Producto de 0 estrellas y un día de vida**: no hay_users que validen las ideas; el repo es muy recente (push de hoy) y su documentación es enorme (380 `.md`) frente al código (120 `.rs`).
 - **Riesgo de pisar el entorno del usuario**: la app escribe en `~/.claude`, `~/.codex`, `~/.config/opencode`… y en el workspace del usuario. En MegaDaemon, donde ya se tocan hooks de otros agentes (`hooks_bridge.rs`), la exigencia de transaccionalidad y preflight es **obligatoria**, no opcional.
 - **Varios niveles de soporte entre arneses**: la app lo declara ("primary" vs "best effort"), lo cual es honesto, pero en la práctica significa que "funciona" depende de la versión del arnés.

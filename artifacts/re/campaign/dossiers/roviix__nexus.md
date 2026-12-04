@@ -28,8 +28,25 @@ Rust en workspace: `nexus-core`, `nexus-accounts`, `nexus-chatgpt`, `nexus-claud
 - **Sub-claves por canal.** El README muestra "子密钥" (sub-claves) por canal: una clave de un canal distinto para cada uso (CLI, app, integración), lo que permite revocar un canal sin tocar los demás. MegaDaemon tiene `rust-core/src/api_key.rs`, `credenciales.rs` y `api_registry.rs`. Concreto: `rust-core/src/api_key.rs`.
 - **`llms.txt` y documentación por idiomas.** MegaDaemon tiene `rust-core/src/i18n.rs` e `i18n/` en la raíz; el fichero `llms.txt` es un patrón barato para que un agente sepa qué es el proyecto. Concreto: `rust-core/src/i18n.rs` + `docs/`.
 
+
+**Puerto directo:** `crates/nexus-gateway/src/provider/wire.rs` (`dialect_of`, `translate`, `sanitize_anthropic_thinking_blocks`, `is_passthrough`) -> `rust-core/src/llm_gateway.rs` (traducción de dialectos con sanitizado de bloques de razonamiento).
+
+**Puerto directo:** `crates/nexus-accounts/src/usage.rs` (`AccountUsage`, `UsageWindow`, `PlanRegime`, `plan_regime`) -> `rust-core/src/quota_guard.rs` (cuota por cuenta y por ventana, con el régimen del plan).
+
+**Puerto directo:** `crates/nexus-antigravity/src/protocol.rs` (`sanitize_foreign_system_prompt`, `should_try_next_endpoint`, `detect_system_proxy`, `is_sandbox_geo_block`) -> `rust-core/src/antigravity_endpoint.rs` (reintento de endpoint y detección de bloqueo geográfico).
+
+**Puerto directo:** `crates/nexus-gateway/src/server.rs` (`ResponseTurnCache`, `scoped_model`, `channel_multiplier_bps`) -> `rust-core/src/cache_keepalive.rs` (caché de respuestas por turno y modelo acotado por canal).
+
+**Puerto directo:** `crates/nexus-mesh/src/lib.rs` (`apply_limits`, `resolve_peer_by_prefix`, `clean_name`) -> `rust-core/src/mesh.rs` (límites por par y resolución de homónimos en la malla).
+
+**Ya está en código:** `rust-core/src/regimen_cuenta.rs` (commit `ed5cc41`), 7 tests propios en verde (crate aislado); destino `rust-core/src/quota_guard.rs`. Regimen de cuota: una cuenta con ciclo corto y un solo cubo no se mide como una mensual con dos cubos; el regimen se deduce del plan, de los cubos y de la duracion del ciclo.
+
+**Ya está en código:** `rust-core/src/dialecto_proveedor.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/llm_gateway.rs`. Dialecto de proveedor: si la peticion ya habla el dialecto del destino, se reenvia sin traducir; y los bloques `thinking` con la firma de otro proveedor se limpian (si no queda nada mas, el pensamiento pasa a texto plano).
+
+**Ya está en código:** `rust-core/src/dialecto_proveedor.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/llm_gateway.rs`. dialecto de proveedor: passthrough sin traducir y limpieza de bloques thinking con firma invalida
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: sólo ideas.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Riesgo legal y de ToS (el más importante)**: prestar y tomar prestadas cuentas de suscripción (el "号池") viola los términos de Anthropic, OpenAI y Google en la mayoría de los casos, y expone credenciales de terceros. **MegaDaemon no debe construir esto**: el repo se documenta como análisis y sólo se toman las ideas estructurales (crate por proveedor, sub-claves, interoperar en la frontera).
 - **Riesgo de seguridad muy alto**: un pool P2P de credenciales cifrados es un objetivo atractivo (ataques de reenvío, mezcla de cuentas, metadatos). MegaDaemon tiene `secretos.rs`, `cert_vault.rs` y `signing.rs`; cualquier versión de esta idea dentro del proyecto tendría que pasar por `crates/gates/src/propietario.rs` y por una revisión de seguridad explícita.
 - **Madurez**: 9 estrellas, sin tags visibles de estabilidad; los README alternan chino e inglés y el producto está en movimiento. Las ideas de arquitectura (separación por proveedor, sub-claves) son sólidas; el resto es ruido.

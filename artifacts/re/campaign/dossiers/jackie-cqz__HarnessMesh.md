@@ -31,8 +31,17 @@ Rust en 9 crates: `hmesh-core` (modelo), `hmesh-store` (SQLite con 31 migracione
 - **La evidencia como artefacto de primera clase.** `docs/evidence/` con 32 piezas, `docs/adr/` y `docs/proposals/` No es documentación decorativa: es el rastro de por qué el sistema es como es. MegaDaemon ya escribe comentarios con evidencia medida en `crates/gates/src/`; el equivalente estructural es un directorio de evidencias por cambio. Concreto: `docs/` del repo + `rust-core/src/devlog.rs`.
 - **El panel de aprobaciones como API de primera clase.** `crates/hmesh-mcp/src/lib.rs` (`TaskApproval`, `OwnerBackend`, `BoundContext`) separa "quién pide" de "quién autoriza". Concreto: `rust-core/src/mcp_server.rs` y `rust-core/src/webui.rs`.
 
+
+**Puerto directo:** `crates/hmesh-store/src/native_delegation.rs` (`generation`, `bind_in`, `revoke_receiver_in`, `require_receiver_in`) -> `rust-core/src/subagentes.rs` (autoridad de delegación como binding con generación).
+
+**Puerto directo:** `crates/hmesh-transport/src/client.rs` (`RouteMemory`, `last_good`, `last_failure`, `remember`) -> `rust-core/src/mesh.rs` (memoria de rutas del enjambre).
+
+**Puerto directo:** `crates/hmesh-transport/src/relay.rs` (`Limits`, `Line`, `read_line`, `parse`) -> `rust-core/src/service_bus.rs` (relay con límites explícitos de tamaño y tasa).
+
+**Puerto directo:** `crates/hmesh-mcp/src/lib.rs` (`ListAgents`, `SendMessage`, `WaitSession`, `CancelSession`) -> `rust-core/src/mcp_server.rs` (el MCP de MegaDaemon expone elenjambre de agentes).
+
 ## Riesgos
-- **Apache-2.0**, regla del proyecto por delante: ideas, no código.
+- **Licencia Apache-2.0** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`) y su cláusula de patentes. El crate `hmesh-security` y el pareo se sustituyen por `rust-core/src/service_identity.rs`.
 - **Estado 0.0.x, 4 estrellas, sin issues**: el README lo dice ("early and experimental"), probado en Mac reales y sólo parcialmente en Linux/Windows. Tomar decisiones de diseño de aquí es arriesgado; lo aprovechable son los patrones (binding con generación, pareo con verificación humana, backup que se autoverifica).
 - **Superficie de red y de seguridad**: emparejar máquinas, emitir tokens, relays y approvals. En MegaDaemon, exponer esto en red exigiría `rust-core/src/service_identity.rs` y `secretos.rs`; el modelo de "sólo computers you own" es una condición de seguridad, no un detalle de configuración.
 - **Cero README de arquitectura en la raíz**: la documentación está en `docs/` y hay que leerla aparte (22 ficheros); el trabajo de comprehension es mayor del que sugiere el tamaño del repo.

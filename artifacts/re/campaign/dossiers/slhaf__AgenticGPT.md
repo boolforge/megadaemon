@@ -30,8 +30,17 @@ Rust en `crates/`: `agentic-gpt` (el agente) y `agentic-gpt-hub` (el hub). `Cros
 - **Tres modos de despliegue con el mismo núcleo.** Concreto: `rust-core/src/daemon_socket.rs` + `service_bus.rs`.
 - **Límites por defecto en el servidor MCP** (`default_process_wait_seconds`, `default_process_list_limit`): todo con un tope por defecto, no opcional. Concreto: `rust-core/src/mcp_server.rs`.
 
+
+**Puerto directo:** `crates/agentic-gpt/src/process/managed.rs` (`McpConcurrency`, `McpConcurrencyPermit`, `capacity_rejection`, `resolved_process_limit`) -> `rust-core/src/job_queue.rs` (permiso de concurrencia con RAII que se devuelve al soltarlo).
+
+**Puerto directo:** `crates/agentic-gpt/src/ingress/stdio_server.rs` (`AgentMcpServer`, `HumanResponseState`, `HumanTerminalTracker`, `BrowserAuditContext`) -> `rust-core/src/messaging.rs` (estado humano dentro del protocolo: el evento espera a su panel).
+
+**Puerto directo:** `crates/agentic-gpt/src/files/file_ops.rs` (`file_authorization`, `inject_external_change`, `inject_commit_failure`) -> `rust-core/src/backup_engine.rs` (autorización por fichero e inyección de fallos para probar los caminos duros).
+
+**Puerto directo:** `crates/agentic-gpt/src/config/config.rs` (`RuntimeMode`, `ToolNamespace`, `mcp_servers`) -> `rust-core/src/mcp_control.rs` (modo de ejecución y espacios de nombres por herramienta).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Superficie de ejecución remota**: un daemon al que un asistente de escritorio puede pedir que ejecute comandos en tu máquina es un objetivo de alto valor. El repo lo reconoce (modo Standalone sin puertos de entrada, túnel seguro, `file_authorization`, `ToolNamespace`), pero en MegaDaemon eso exige el nivel de `rust-core/src/tool_policy.rs`, `sandbox_linux.rs` y `secretos.rs`, y muy probablemente `crates/gates/src/propietario.rs` revisándolo.
 - **Producto joven** (6 estrellas, 1.290 ficheros) y con `vendor/` y `experimental/`: hay que separar lo estable de lo experimental antes de tomar nada.
 - **Dependencia de `rmcp` y del ecosistema MCP**: la API cambia; el versionado de `Cargo.lock` importa.

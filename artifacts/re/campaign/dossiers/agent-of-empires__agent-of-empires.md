@@ -29,8 +29,21 @@ Rust para el núcleo (`src/`), TUI con `ratatui` + `crossterm`, servidor web con
 - **Escrituras atómicas que no siguen symlinks.** `src/session/storage.rs` (`replace_file_no_follow`, `resolve_symlink_chain`, `split_no_follow_rel`, `read_recovery_bytes`, `quarantine_recovery_bytes`, `restrict_to_owner`) es un patrón de persistencia local muy superior al "escribir y ya". MegaDaemon tiene `rust-core/src/state_dir.rs`, `snapshot.rs` y `store_manager.rs`: adoptar "no seguir symlinks + recuperar bytes corruptos en cuarentena" cierra una clase de fallos. Concreto: `rust-core/src/state_dir.rs`.
 - **Un emulador de terminal para el móvil.** El cockpit de MegaDaemon ya muestra salida de sesiones (`rust-core/src/webui.rs`, `web/`): tener una rejilla VT en el propio daemon (en vez de markdown) permitiría previsualizar sin parsear a mitad. Concreto: `rust-core/src/webui.rs`.
 
+
+**Puerto directo:** `src/tmux/vt.rs` (`new_parser`, `feed`, `flush`, `SyncState`) -> `rust-core/src/webui.rs` (emulador de terminal en proceso para la vista en vivo, sin rascar instantáneas).
+
+**Puerto directo:** `src/session/deletion.rs` (`PurgeTransaction`, `CommittedPurge`, `CompletionGate`, `reserve`) -> `rust-core/src/subagentes.rs` (operaciones destructivas con reserva y dueño).
+
+**Puerto directo:** `src/session/config/container_config.rs` (`CredentialFold`, `place_shadowed_credential_mountpoints`, `rewrite_claude_plugin_paths`) -> `rust-core/src/credenciales.rs` (credenciales plegadas: una sola copia y paths reescritos).
+
+**Puerto directo:** `src/session/storage.rs` (`replace_file_no_follow`, `resolve_symlink_chain`, `read_recovery_bytes`) -> `rust-core/src/state_dir.rs` (escritura atómica que no sigue symlinks y recupera bytes corruptos).
+
+**Ya está en código:** `rust-core/src/borrado_transaccional.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. Borrado transaccional: la fila se reserva con una generacion y al confirmar vuelve a comprobarse; si se restauro o cambio, no se borra y se suelta la reserva.
+
+**Ya está en código:** `rust-core/src/borrado_transaccional.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. borrado transaccional con puerta de finalizacion y reserva por generacion
+
 ## Riesgos
-- **Licencia MIT**, regla del proyecto por delante: se documentan ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). La dependencia de tmux es sustituible por `rust-core/src/persistent_shell.rs`.
 - **Escala y complejidad**: 2.708 ficheros, 436 issues abiertas, TUI + web + daemon + adaptadores ACP + contenedores. Adoptar "todo" es imposible; hay que elegir tres o cuatro ideas y construir su equivalente al tamaño de MegaDaemon.
 - **Riesgo de seguridad de las credenciales plegadas**: reescribir paths de credenciales dentro de plugins es un punto donde un error expone un secreto en otro sitio. En MegaDaemon eso exige el mismo cuidado que `crates/gates/src/higiene.rs` (`buscar_secretos`).
 - **Dependencia de tmux**: el modelo de "sesión persistente" se apoya en tmux; MegaDaemon usa `persistent_shell.rs` con otro enfoque (shell persistente propio). La idea es transferible, la implementación no.

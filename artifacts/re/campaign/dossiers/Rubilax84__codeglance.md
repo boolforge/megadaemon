@@ -25,8 +25,21 @@ Módulos en `src/`: `repo/` (descubrimiento de repos y worktrees), `outline/` (c
 - **Cargar siempre las herramientas MCP sin configuración.** `_meta: {"anthropic/alwaysLoad": true}` en cada herramienta para que el agente las tenga en el prompt desde el primer turno, sin depender del "tool search". Concreto: `rust-core/src/mcp_server.rs`.
 - **Degradación honesta: semántico en local cuando se puede, léxico cuando no.** `src/lexical/` + `src/vectors/` con Core ML sólo en macOS y "sin el modelo, `recall` ordena por palabras". La idea: **degradar de forma explícita y documentada**, nunca fingir la capacidad que no hay. Concreto: `rust-core/src/search`/indexadores de `rust-core/src/`.
 
+
+**Puerto directo:** `src/outline/rust.rs` (`Outliner`, `outline`, `items`, `public`) -> `rust-core/src/code_ast.rs` (contorno de símbolos con rangos de línea para leer por tramos).
+
+**Puerto directo:** `src/hook/read_guard.rs` (`ReadGuard`, `refusal`, `refusal_output`, `whole_reads`) -> `rust-core/src/hooks_bridge.rs` (hook que rehúsa la lectura completa y devuelve el contorno como entrada).
+
+**Puerto directo:** `src/hook/grep_guard/pattern.rs` (`Wanted`, `wanted`, `keywords`, `name_of`) -> `rust-core/src/diagnostico.rs` (reconocer en un grep la búsqueda de una definición).
+
+**Puerto directo:** `src/recall/mod.rs` (`Recall`, `search_sessions`, `session_dir`) -> `rust-core/src/compaction_epoch.rs` (recuperar la sesión anterior tras una compactación).
+
+**Ya está en código:** `rust-core/src/lectura_guardada.rs` (commit `ed5cc41`), 11 tests propios en verde (crate aislado); destino `rust-core/src/hooks_bridge.rs`. Guard de lectura: el hook puede negar la lectura de un fichero largo de una vez y dice cual es el camino corto (rango de lineas o indice).
+
+**Ya está en código:** `rust-core/src/lectura_guardada.rs` (commit `ed5cc41`), 11 tests propios en verde (crate aislado); destino `rust-core/src/hooks_bridge.rs`. guard de lectura: no tragarse un fichero largo de una vez
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: sólo ideas.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). La parte de Core ML es específica de macOS y se sustituye por el indexador léxico.
 - **Repo de un día y 0 estrellas**: nada está probado por terceros. La lectura honesta es "diseño interesante recién publicado", no "referencia consolidada".
 - **Dependencia de gramáticas de tree-sitter**: un mapa de símbolos sólo es tan bueno como su parser; con lenguajes no soportados el outine degrada (y hay que decirlo). El README es explícito sobre las limitaciones (semántica sólo en macOS).
 - **El hook intercepta herramientas de terceros**: tocar `~/.claude/settings.json` y juzgar `Read`/`Bash` del usuario es invasivo. En MegaDaemon eso exige el mismo cuidado que `rust-core/src/hooks_bridge.rs` y una vuelta atrás clara ("se puede desactivar").

@@ -30,8 +30,19 @@ Rust con un contrato de "hechos" (`ai_archive.*`) publicado por un **outbox tran
 - **Lápida + re-anuncio al borrar.** Cuando MegaDaemon borra una credencial o un artefacto (`secretos.rs`, `cert_vault.rs`, `backup_vault.rs`), dejar una lápida que diga "esto se borró" y re-anunciar lo que sobrevive evitaría el estado ambiguo. Concreto: `rust-core/src/secretos.rs`.
 - **Escribir el "golden" antes que el parser.** "Se requiere un parser compilado con golden admitido antes de poder afirmar un esquema de proveedor": es exactamente la disciplina que aplica al gate de propiedad intelectual de MegaDaemon. Concreto: `crates/gates/src/propietario.rs`.
 
+
+**Puerto directo:** `crates/chatgpt-archive/src/contract_projection.rs` (`project_import_facts`, `head_digest`, `completeness_report`) -> `rust-core/src/logs.rs` (proyección a hechos con digest de cabecera e informe de completitud).
+
+**Puerto directo:** `crates/chatgpt-archive/src/privacy_deletion/rows.rs` (`insert_tombstones`, `mark_tombstone_finalized`, `delete_scoped_rows`) -> `rust-core/src/secretos.rs` (borrado con lápida y finalización atómica).
+
+**Puerto directo:** `crates/chatgpt-archive/src/contract_projection/reannounce.rs` (`find_survivors`, `reannounce`, `retained_under_deleted`) -> `rust-core/src/sync_chats.rs` (re-anunciar lo que un archivo retenido todavía contiene tras un borrado).
+
+**Puerto directo:** `crates/chatgpt-archive/src/blob_store.rs` (`read_verified`, `BlobStore`) -> `rust-core/src/recording_vault.rs` (almacén de bytes con lectura verificada).
+
+**Puerto directo:** `crates/chatgpt-archive/src/portable_export.rs` (`PortableArchiveExporter`, `export_to_bytes_with_assets`) -> `rust-core/src/sync.rs` (exportación portable del archivo).
+
 ## Riesgos
-- **BSD-3-Clause** (permissiva), pero la regla del proyecto manda: ideas, no código. Además, el 90 % del repo es Markdown de especificación: copiar sus documentos sería copiar su propiedad intelectual documental.
+- **Licencia BSD-3-Clause** (dato de cabecera): puerto directo del código, con la cláusula de no-endosamiento y la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Contexto de sistema distribuido**: el repo asume JetStream, identidad NATS, la Plataforma y un "tenant"; MegaDaemon es un daemon local. La mayoría de la arquitectura no es transferible; lo transferible es la *disciplina de honestidad* y el *ciclo de cambio*.
 - **Riesgo de privacidad**: el servicio maneja exportaciones de ChatGPT con datos personales y tesis de borrado. Cualquier idea de borrado en MegaDaemon debe revisarse con el mismo cuidado que `crates/gates/src/propietario.rs` y la directiva de secretos (`secretos.rs`).
 - **Sin comunidad**: 0 estrellas, sin issues, y el propio README admite que "Ratatoskr is in development" y que "no database holds data that has to survive a schema change". Es un sistema en construcción: hay que leerlo como tal.

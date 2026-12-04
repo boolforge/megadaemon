@@ -25,8 +25,17 @@ Rust en tres piezas: `core/src/` (25 ficheros, la lógica), `cli/` (con `command
 - **La matriz de soporte real, publicada.** MegaDaemon integra muchos arneses (`agent_adapters.rs`, `protocol_acp/`); publicar qué funciona y qué no, con el estado visible en la UI, encaja con la cultura de honestidad del proyecto y con `crates/gates/src/`. Concreto: `rust-core/src/webui.rs` + `docs/`.
 - **Perfiles de cuenta por proyecto, con cambio de sesión al estilo "abrir con los datos del perfil".** Concreto: `rust-core/src/credenciales.rs` + `rust-core/src/provider_catalog.rs`.
 
+
+**Puerto directo:** `core/src/` (evaluador de reglas que resuelve la cuenta desde el directorio de trabajo) -> `rust-core/src/delegate.rs` (la cuenta se resuelve por contexto y el incumplimiento de la regla es un rechazo explícito).
+
+**Puerto directo:** `cli/src/commands/` (comandos de la CLI de perfiles) -> `rust-core/src/credenciales.rs` (perfiles de cuenta por proyecto).
+
+**Puerto directo:** `app/src-tauri/src/data.rs` (`ProfileView`, `RuleView`, `TerminalTool`, `installed_shim`) -> `rust-core/src/webui.rs` (la misma matriz de estado en la Web UI de MegaDaemon).
+
+**Puerto directo:** `app/src/i18n.ts` (`pick`, `known`, `forced`, `found`) -> `rust-core/src/i18n.rs` (selección de idioma con catálogo y valor forzado).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Producto tiny y macOS-only**: 5 estrellas, 101 ficheros, sin Windows y sin Codex todavía. Como referencia de arquitectura, el valor está en el *modelo* (carpeta → cuenta → regla → refusal), no en la implementación.
 - **Riesgo de uso indebido**: aunque el README sea explícito, la mecánica (elegir cuenta por carpeta) puede usarse para eludir límites. MegaDaemon tiene una directriz de honestidad del gateway: cualquier función de este tipo debe llevar la limitación escrita en la propia interfaz, no sólo en el README.
 - **Tocar la configuración de herramientas de terceros**: el cambio de cuenta de Claude Desktop implica abrir y cerrar la app con otro directorio de datos; eso puede corromper el estado del usuario si no se hace con cuidado. Concreto en MegaDaemon: `rust-core/src/credenciales.rs` y `secretos.rs`.

@@ -1,7 +1,7 @@
 # planetaryescape/chatgpt-cli
 
 - URL: https://github.com/planetaryescape/chatgpt-cli
-- License: **unknown** (sin fichero de licencia en el repo) | Language: Rust | Stars: 4 | Last push: 2026-11-30
+- License: **sin fichero LICENSE en el repo** | Language: Rust | Stars: 4 | Last push: 2026-11-30
 - Size: 285 files (181 `.rs`, 45 `.md`, 8 `.sql`, 14 `.snap`), 1,8 MB
 
 ## Que es
@@ -30,8 +30,19 @@ Rust en workspace: `crates/chatgpt` (el cliente), `crates/core`, `crates/daemon`
 - **Reutilizar una sesión ya existente en vez de crear otro login.** MegaDaemon tiene `rust-core/src/ls_auth.rs` y `google_auth.rs`; el enfoque alternativo (reutilizar la sesión del navegador del host o del móvil) es más frágil pero evita el consentimiento. Concreto: `rust-core/src/ls_auth.rs`.
 - **Sugerir la limpieza sin ejecutarla.** Concreto: `rust-core/src/catalogo_vivo.rs` + `rust-core/src/agent_digest.rs`.
 
+
+**Puerto directo:** `crates/daemon/src/search/indexer.rs` (`Indexer`, `pass_succeeded`, `fetch_now`) -> `rust-core/src/store_manager.rs` (indexador por pasadas que se puede relanzar). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `crates/daemon/src/classify/pipeline.rs` (`Classifier`, `classify`, `cached_summaries`) -> `rust-core/src/agent_digest.rs` (clasificación que sugiere qué conservar y no borra por su cuenta). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `crates/daemon/src/sync/mod.rs` (`Syncer`, `Schedule`, `reconcile`, `delta`) -> `rust-core/src/sync_chats.rs` (sincronización con delta y reconciliación). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `crates/fake-chatgpt/src/lib.rs` (`Chat`, `fixtures`, `typesafe`) -> `rust-core/src/movil/mock.rs` (doble del servicio para probar el daemon entero sin red). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `crates/daemon/src/policy/mod.rs` (`Verdict`, `required`, `PolicyError`) -> `rust-core/src/tool_policy.rs` (política de qué se indexa y qué se conserva, con veredicto y motivo). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
 ## Riesgos
-- **SIN licencia declarada**: no se puede reutilizar ni un fragmento. Sólo ideas.
+- **No hay fichero `LICENSE` en el repo**: no hay cesión de derechos, así que **no hay permiso de copiar**; el puerto práctico es **reimplementar** (200-400 líneas por idea). El único texto de licencia del árbol es `third_party/impit/LICENSE.md` (Apache-2.0), que cubre una dependencia vendorizada de terceros, no el código propio del repo.
 - **Depende de APIs privadas descubiertas por ingeniería inversa**: puede dejar de funcionar de un día para otro, y obtener acceso a la sesión del navegador roza los términos de OpenAI. El propio README lo dice; en MegaDaemon, cualquier función de este tipo debe llevar el riesgo escrito en la interfaz (directriz de honestidad del gateway).
 - **Manejo de cookies y del llavero del sistema**: leer credenciales del navegador es una operación de alto riesgo; en MegaDaemon, `rust-core/src/credenciales.rs` y `secretos.rs` tienen reglas mucho más estrictas que este repo.
 - **Datos personales**: indexa el historial completo de ChatGPT del usuario; el borrado y la retención son un problema de privacidad de primer orden.

@@ -29,8 +29,19 @@ Rust en workspace: `cg-core` (el motor), `cg-daemon`, `cg-platform` (lo específ
 - **Enmascarar rutas con el nombre del usuario.** Concreto: `rust-core/src/redact_forma.rs` + `rust-core/src/secretos.rs`.
 - **Identidad de proceso: ¿quién habla?** `ProcessIdentity`, `same_identity`: MegaDaemon habla con el móvil por ADB (`rust-core/src/adb_client.rs`) y con servicios locales (`daemon_socket.rs`); saber qué proceso es cuál evita ataques de suplantación local. Concreto: `rust-core/src/daemon_socket.rs`.
 
+
+**Puerto directo:** `crates/cg-platform/src/wfp_win.rs` (`WfpFilterAttribution`, `WfpEventStore`, `WfpRuntimePostureSpec`) -> `rust-core/src/antigravity_intercept.rs` (cada regla de salida sabe quién la puso y hay registro de eventos).
+
+**Puerto directo:** `crates/cg-core/src/engine.rs` (`EngineState`, `is_paused`, `LaunchDecision`, `PendingTransaction`, `RoundToken`) -> `rust-core/src/quota_guard.rs` (pausa del sistema con transacción pendiente cuando la salida se desvía).
+
+**Puerto directo:** `crates/cg-daemon/src/engine_runtime.rs` (`resolve_access_and_route`, `monitored_hosts_for_slice`, `fallback_proxy_route`) -> `rust-core/src/llm_gateway.rs` (resolución de acceso y ruta con repliegue explícito).
+
+**Puerto directo:** `crates/cg-platform/src/process_win.rs` (`ProcessIdentity`, `same_identity`, `is_uninstaller_exe`) -> `rust-core/src/daemon_socket.rs` (identidad del proceso que habla con el daemon).
+
+**Puerto directo:** `crates/cg-gui/src/views/environment.rs` (`mask_windows_user_path`) -> `rust-core/src/redact_forma.rs` (enmascarar el nombre de usuario del sistema en las rutas).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). El objetivo de "anti-ban" no se porta, el control de salida sí.
 - **Producto con doble filo y nombre problemático**: "Anti-Ban Fortress" y "riesgo de baneo" indican que parte del propósito es **evitar la detección de la plataforma por parte del proveedor**, es decir, eludir controles de ToS. MegaDaemon tiene una directriz de honestidad del gateway: **este tipo de función no debe adoptarse**; sí son aprovechables el control de salida, la atribución y la redacción.
 - **Windows y kernel**: WFP es específico de Windows y requiere privilegios; MegaDaemon corre en Linux/Android y en el móvil, así que la idea es transportable sólo como principio.
 - **Superficie de ataque**: una app que controla la salida de red de todo el sistema y guarda "bóvedas multicuenta" es un objetivo de alto valor; en MegaDaemon, cualquier control de red debe pasar por `crates/gates/src/propietario.rs` y `rust-core/src/secretos.rs`.

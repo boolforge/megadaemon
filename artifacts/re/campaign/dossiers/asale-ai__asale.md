@@ -29,8 +29,17 @@ Las decisiones de empaquetado están escritas en los comentarios del propio `Car
 - **Matriz de login por proveedor.** asale distingue dos familias de autorización: *callback de navegador* (Claude Code, Codex, Gemini CLI) frente a *device code* (Kimi Code, Grok CLI), que además funciona desde navegador remoto porque no necesita puerto de callback. MegaDaemon integra muchos proveedores: `rust-core/src/google_auth.rs`, `rust-core/src/ls_auth.rs`, `rust-core/src/providers.rs` deberían poder declarar, por proveedor, qué modo de login soporta (callback / device code / clave), y no asumir uno. Concreto: `rust-core/src/providers.rs` y `rust-core/src/api_registry.rs`.
 - **Capacidad ociosa entre nodos del enjambre.** Sin copiar el mercado: la idea de "si un nodo del enjambre tiene cuota libre y otro está bloqueado, el primero le sirve" encaja con `rust-core/src/delegate.rs` (`ProviderAccount`, `AccountStats`) y `rust-core/src/mesh.rs`. Concreto: `rust-core/src/delegate.rs`.
 
+
+**Puerto directo:** `core/src/pool.rs` (`apply_price_band`, `auto_resume_at`, `servable`) -> `rust-core/src/delegate.rs` (decidir qué cuenta sirve cada tarea por banda de precio y ventana de cuota).
+
+**Puerto directo:** `core/src/discovery.rs` (`needs_refresh`, `refresh_lead`, `plan_window_cap`) -> `rust-core/src/quota_guard.rs` (refresco de credenciales con adelanto y tope de ventana).
+
+**Puerto directo:** `daemon/src/proxy.rs` (`refuse_foreign_caller`, `decide_direct`) -> `rust-core/src/llm_gateway.rs` (rechazo de llamadas de origen no autorizado y ruta directa explícita).
+
+**Puerto directo:** `src-tauri/src/updater.rs` (`verify_asset`, `file_sha256`) -> `rust-core/src/self_update.rs` (verificación por digest de los artefactos descargados).
+
 ## Riesgos
-- **Apache-2.0**, pero el producto comercializa credenciales de suscripción ajenas. Vender o comprar acceso a la cuota de Claude/ChatGPT **viola los términos de servicio** de Anthropic y OpenAI en la mayoría de los casos, y expone claves de terceros por la red. **MegaDaemon no debe implementar nada parecido**: la lección reutilizable es la del firewall de agente y la del protocolo público, no la del mercado.
+- **Licencia Apache-2.0** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`) y su cláusula de patentes. **Pero** el producto comercializa credenciales de suscripción ajenas: vender o comprar acceso a la cuota de Claude/ChatGPT **viola los términos de servicio** de Anthropic y OpenAI en la mayoría de los casos, y expone claves de terceros por la red. **MegaDaemon no debe implementar nada parecido**: la lección reutilizable es la del firewall de agente y la del protocolo público, no la del mercado.
 - **Riesgo de credenciales**: la app guarda tokens de cuentas conectadas (`core/`, `daemon/`). MegaDaemon tiene `rust-core/src/credenciales.rs`, `api_key.rs` y `secretos.rs`: nunca deben salir tokens hacia un tercero ni compartirse entre usuarios.
 - **Dependencia externa por tag git (`agent-firewall`)**: no está publicada; si el tag desaparece, el build se rompe. Si MegaDaemon adopta la idea, debe implementarla dentro del repo (que es justo lo que hace `crates/gates/`).
 - **Producto joven y multi-idioma**: 23 estrellas, versión 1.5.3-alpha, con mucho trabajo de interfaz (`i18n/`, 48 PNG, 16 JPG) y relativamente poco núcleo conceptual; el valor está en las tres ideas de arriba, no en el código.

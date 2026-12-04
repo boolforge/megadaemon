@@ -30,8 +30,23 @@ Rust puro, 36 ficheros, dependencias mínimas (`Cargo.toml` con lo justo). `plug
 - **Relay en loopback por turno hacia el proveedor.** Concreto: `rust-core/src/antigravity_bridge.rs` y `llm_gateway.rs`.
 - **Login con PKCE implementado a mano y con diagnóstico.** `src/plan/oauth.rs` (`pkce_challenge`, `random_token`) + `diag` en `main.rs`: MegaDaemon tiene `rust-core/src/ls_auth.rs` y `google_auth.rs`; el valor está en el diagnóstico, no en reimplementar OAuth.
 
+
+**Puerto directo:** `src/session.rs` (`Claim`, `take`, `give_back`, `ParkedCall`, `LiveSession`) -> `rust-core/src/subagentes.rs` (una llamada se aparca y se devuelve, en vez de bloquearse o perderse).
+
+**Puerto directo:** `src/chat.rs` (`prepare_turn`, `normalize_input_schema`, `PreparedTurn`) -> `rust-core/src/agent_loop.rs` (preparación del turno con normalización del esquema de entrada).
+
+**Puerto directo:** `src/relay.rs` (`RelayIntent`, `start_turn_server`, `handle_conn`, `wait_turn`) -> `rust-core/src/antigravity_bridge.rs` (relay en loopback por turno).
+
+**Puerto directo:** `src/plan/oauth.rs` (`pkce_challenge`, `random_token`) -> `rust-core/src/ls_auth.rs` (login con PKCE y token aleatorio).
+
+**Puerto directo:** `src/plan/store.rs` (`PoolView`, `mutate_pool`, `has_plan_pool`) -> `rust-core/src/delegate.rs` (pool de cuentas con vista y mutación controlada).
+
+**Ya está en código:** `rust-core/src/sesiones_aparcadas.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. Sesiones reutilizables: encaje estricto (cuenta, superficie, modelo, esfuerzo) y una sesion aparcada solo se reanuda con la respuesta pura de su llamada.
+
+**Ya está en código:** `rust-core/src/sesiones_aparcadas.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. sesiones reutilizables con encaje estricto y llamada aparcada
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Depende de un plugin externo ("gray") y de un protocolo "1.2" propio**: el valor sólo se materializa dentro de ese ecosistema; para MegaDaemon son ideas, no integración.
 - **Uso de la cuota de suscripción**: es exactamente el punto donde la directriz de honestidad del gateway de MegaDaemon debe mandar. El repo es transparente sobre qué hace (usa tu plan, no una API key), pero la decisión de si el daemon debe ofrecerlo es del proyecto, no del repo.
 - **Repo diminuto y sin comunidad** (0 estrellas, 36 ficheros): nada garantiza que el protocolo sobreviva; leerlo como ejemplo de diseño limpio, no como referencia.

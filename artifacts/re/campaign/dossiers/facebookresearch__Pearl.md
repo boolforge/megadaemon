@@ -29,8 +29,17 @@ El núcleo es `pearl/pearl_agent.py` (`PearlAgent`), que ensambla piezas interca
 - **Los dos buckets del motor de delegación.** `rust-core/src/delegate.rs` ya tiene `DelegationTask`, `PlanStep` y `AccountStats`; `rust-core/src/agent_adapters.rs` tiene `task_type_of(name) -> TaskType`. Pearl propone separar explícitamente *tareas de un golpe* (clasificar, resumir, triar tickets) de *tareas con secuencia y herramientas`, con estrategia distinta para cada bucket. Concreto: `rust-core/src/delegate.rs`.
 - **Comparar catálogos, no ficheros.** `crates/gates/src/arnes.rs` ya tiene `comparar_catalogos`; el `compare()` de Pearl generaliza el patrón: dos plantillas de skill, dos configuraciones de provider o dos versiones del plan de auto-mejora deberían poder compararse y devolver diferencias nombradas. Concreto: `crates/gates/src/arnes.rs` y `crates/gates/src/propietario.rs`.
 
+
+**Puerto directo:** `pearl/policy_learners/sequential_decision_making/actor_critic_base.py` (`compare`) -> `rust-core/src/agent_mejora.rs` (comparar dos motores y devolver la lista de diferencias).
+
+**Puerto directo:** `pearl/policy_learners/sequential_decision_making/actor_critic_base.py` (`get_extra_state`, `set_extra_state`) -> `rust-core/src/state_dir.rs` (estado extra fuera de los parámetros, en el volcado del motor).
+
+**Puerto directo:** `pearl/policy_learners/contextual_bandits/neural_linear_bandit.py` (`set_history_summarization_module`) -> `rust-core/src/contexto.rs` (el resumen de historial como componente enchufable).
+
+**Puerto directo:** `pearl/replay_buffers/tensor_based_replay_buffer.py` (`TensorBasedReplayBuffer.push`) -> `rust-core/src/agent_digest.rs` (memoria de experiencia con su propio volcado).
+
 ## Riesgos
-- **Licencia MIT**, pero la regla del proyecto manda igual: se documenta la idea, no se transcribe código. Y en la práctica no hay reutilización directa: Pearl es Python+PyTorch y MegaDaemon es Rust puro; el "state dict" de PyTorch no tiene equivalente sin elegir formato (`serde` + `snapshot.rs` ya existen en el repo).
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). No añade condiciones al trabajo.
 - **Riesgo conceptual grave**: Pearl optimiza una recompensa numérica. El motor de auto-mejora de MegaDaemon trabaja con señales cualitativas (errores, logs, texto). Forzar el bucle `learn()` sobre señales cualitativas puede producir "aprendizaje" ruido o, peor, optimizar la métrica equivocada.
 - **Coste de corpus**: 228 ficheros y 57 MB (incluye pesos `.pt`). El repo de MegaDaemon no debe alojar el corpus; sólo la idea, como este dosier.
 - **Edad y foco**: la biblioteca se presentó en 2023-2024 y su último push es de 2026-11-17; el diseño sigue vivo, pero el ecosistema alrededor (wrappers de Gym, benchmarks) ya no es donde está la innovación.

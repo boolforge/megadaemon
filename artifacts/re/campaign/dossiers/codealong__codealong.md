@@ -32,8 +32,19 @@ Tauri con el motor en `src-tauri/crates/engine/src/` (ACP, Claude, Antigravity, 
 - **Habilidades de orquestación distribuidas al usuario.** Concreto: `rust-core/src/skills.rs` + `plugin_data.rs`.
 - **Agentes en distintas máquinas con horarios.** Concreto: `rust-core/src/mesh.rs` + `task_scheduler.rs`.
 
+
+**Puerto directo:** `src-tauri/crates/engine/src/acp/steer.rs` (`can_steer_prompt`, `SteerMode`, `SteerFlight`, `RollbackHandle`) -> `rust-core/src/agent_loop.rs` (dirigir un turno en curso y poder revertir el desvío).
+
+**Puerto directo:** `src-tauri/crates/engine/src/acp/handover.rs` (`HandedSession`, `abort_pickup_for_handover`, `any_running`) -> `rust-core/src/subagentes.rs` (entregar una sesión a otro agente con lo pendiente a la vista).
+
+**Puerto directo:** `src-tauri/crates/engine/src/autoreview.rs` (`execute`, `verify`, `gave_way`, `made_way`) -> `rust-core/src/agent_mejora.rs` (revisión automática con verificación y cesión de paso).
+
+**Puerto directo:** `src-tauri/crates/engine/src/send.rs` (`Sender`, `tell`, `carry_on_hosted`, `reaches_stopped`) -> `rust-core/src/messaging.rs` (enviar a un agente que está parado, con reintento).
+
+**Puerto directo:** `src-tauri/crates/engine/src/board/overlays.rs` (`has_question`, `is_question`, `apply_move_ask`) -> `rust-core/src/board.rs` (la cola de decisiones del agente como objeto de la UI).
+
 ## Riesgos
-- **Apache-2.0**, regla del proyecto por delante: ideas, no código.
+- **Licencia Apache-2.0** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`) y su cláusula de patentes.
 - **Producto comercial en fase temprana**: 78 estrellas, 173 MB (mucho asset), 85 KB de README (!), 31 reglas `.claude/` y 28 scripts. La documentación es enorme; el núcleo útil es `src-tauri/crates/engine/`.
 - **Riesgo de superficie**: una app que habla con Claude Code, Codex, OpenCode, Antigravity y Cursor depende del comportamiento de cinco arneses que cambian sin aviso. Es la misma fragilidad que `rust-core/src/protocol_acp/`.
 - **Duplicación con lo que ya hace MegaDaemon**: MegaDaemon ya tiene daemon, Web UI, móvil, enjambre y delegación. **El riesgo mayor de esta campaña es duplicar sistemas**: lo applicable es `steer` y la cola de decisiones, no una segunda app orquestadora.

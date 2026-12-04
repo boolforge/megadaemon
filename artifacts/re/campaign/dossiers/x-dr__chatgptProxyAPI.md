@@ -26,9 +26,15 @@ No hay estado, ni base de datos, ni usuarios, ni cuentas: es una función sin me
 - **Stream-first: reenviar `body` sin reinterpretarlo.** Si el gateway de MegaDaemon hace de relay (hacia un proveedor remoto o hacia otro nodo del enjambre), la regla que se copia es "nunca deserialices para reenviar": reenvía el flujo y sólo intercepta cabeceras. Concreto: `rust-core/src/llm_gateway.rs` (`chat_completions_con_traza` ya existe para trazar sin romper el camino caliente).
 - **CORS reflejado, con caution.** Es una decisión de borde (edge) con implicaciones de seguridad; en un daemon local no aporta y sí resta (permite que cualquier origen web hable con tu localhost). Concreto: sólo si MegaDaemon exponiese su cockpit en red, y entonces con lista blanca explícita.
 
+
+**Puerto directo:** `functions/v1/[[path]].js` (`onRequest`) -> `rust-core/src/llm_gateway.rs` (regla catch-all de prefijo: una sola función sirve todas las rutas del proveedor).
+
+**Puerto directo:** `cf_worker.js` (`handleRequest`) -> `rust-core/src/antigravity_endpoint.rs` (reescritura del destino conservando cabeceras, método y cuerpo intactos).
+
+**Puerto directo:** `cf_worker.js` (`modifiedResponse`) -> `rust-core/src/cockpit_server.rs` (CORS reflejado desde la petición en el servidor de la UI).
+
 ## Riesgos
-- **Licencia MIT**, pero el repositorio está **archivado** desde 2025-06-24: el valor es conceptual, no operativo. Nada de esto hay que "reactivar".
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). El repositorio está **archivado** desde 2025-06-24: el valor es conceptual, no operativo.
 - **Riesgo de credenciales (el más importante).** Este modelo significa que la clave del usuario viaja al nodo de un tercero; si además se usa el proxy de otra persona, la clave ajena queda expuesta. El README lo insinúa, pero el riesgo es real. **MegaDaemon no debe copiar este patrón**: su gateway es local, con cuentas y trazabilidad propias, y el proyecto ya tiene una directriz de "honestidad del gateway". Documentar la idea, no el atajo.
 - **Emergencia / ToS**: el propósito declarado es sortear bloqueos de red. Usar una idea de enrutado para evasión de controles de proveedor es exactamente el tipo de cosa que un gate de honestidad debería marcar.
 - **Calidad de código**: cero tests, cero CI, cero tipos, un fichero de 25 líneas pegado a mano y una copia `_old` conservada en el repo. Como patrón de robustez no aporta nada; sólo como patrón de minimalidad.
-- **No copiar código**: la regla del proyecto. Se documenta la idea de reescritura de destino y de catch-all, y nada más.

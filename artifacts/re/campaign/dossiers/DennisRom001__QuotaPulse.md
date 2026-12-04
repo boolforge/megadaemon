@@ -30,8 +30,19 @@ Tauri 2 con `src-tauri/src/` (`usage_scanners.rs`, `usage/store.rs`, `pricing.rs
 - **Histórico como instantáneas con migración.** Concreto: `rust-core/src/state_dir.rs` + `store_manager.rs`.
 - **Presupuestos y alertas con niveles.** `rust-core/src/quota_guard.rs` (`Nivel`, `umbral_aviso/ahorro/pausa`, `cooldown_tasa`) ya tiene la mecánica; la idea de "presupuesto" por periodo es el complemento. Concreto: `rust-core/src/quota_guard.rs`.
 
+
+**Puerto directo:** `src-tauri/src/pricing.rs` (`cache_savings_usd`, `cache_break_even_ratio`, `per_million`) -> `rust-core/src/gasto_datos.rs` (el ahorro por caché como métrica de primera clase).
+
+**Puerto directo:** `src-tauri/src/providers/antigravity/mod.rs` (`descriptor`, `gemini_quota`, `live_fetcher`, `collect_sources`) -> `rust-core/src/provider_catalog.rs` (un descriptor por proveedor: cuota oficial y estado local como fuentes distintas).
+
+**Puerto directo:** `src-tauri/src/providers/claude/mod.rs` (`log_parser`, `oauth_fetcher`, `local_log_snapshot`, `snapshot_from_api`) -> `rust-core/src/providers.rs` (uso desde el log local y cuota desde la API oficial del agente).
+
+**Puerto directo:** `src-tauri/src/usage/store.rs` (`UsageStore`, `migrate`, `save_snapshot`, `purge_legacy_rows`) -> `rust-core/src/state_dir.rs` (histórico de uso como instantáneas con migración).
+
+**Puerto directo:** `src-tauri/src/exporter.rs` (`render_csv`, `render_json`, `render_html`, `export_report`) -> `rust-core/src/webui.rs` (informe de cuota exportable en tres formatos).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Dependencia de endpoints internos de proveedor**: la cuota de Claude, ChatGPT o Gemini no tiene contrato estable; el repo lo asume y por eso usa "live_fetcher" por proveedor, que se rompe sin aviso. En MegaDaemon, `model_catalog.rs` y `catalogo_vivo.rs` deben tratar esos datos como *provisionales* y marcar su antigüedad (que `delegate.rs` ya hace con `pricing_stale`).
 - **Precios embebidos en el código**: `pricing.rs` lleva las tarifas; se obsolecen y, si nadie lo vigila, mienten. La regla de `price_provenance` de MegaDaemon (precio + procedencia + caducidad) es mejor que esta.
 - **Producto pequeño y reciente** (4 estrellas, 191 ficheros): hay que tomar las ideas, no la implementación.

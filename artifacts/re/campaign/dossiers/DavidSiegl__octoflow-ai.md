@@ -1,7 +1,7 @@
 # DavidSiegl/octoflow-ai
 
 - URL: https://github.com/DavidSiegl/octoflow-ai
-- License: Apache-2.0 | Language: Rust (+ TS/React para la UI) | Stars: 3 | Last push: 2026-12-03
+- License: MIT **o** Apache-2.0 (doble licencia en la raíz) | Language: Rust (+ TS/React para la UI) | Stars: 3 | Last push: 2026-12-03
 - Size: 648 files (233 `.rs`, 197 `.md`, 75 `.json`, 41 `.tsx`), 10 MB
 
 ## Que es
@@ -30,8 +30,17 @@ Rust en `engine/` (`src/` con 41 módulos: `acp/`, `acp_adapter/`, `checks/`, `c
 - **Adaptadores ACP por arnés.** `engine/acp-adapters/claude` y `codex` con un `acp_adapter` común: encaja con `rust-core/src/protocol_acp/` y `acp_schema.rs`. Concreto: `rust-core/src/protocol_acp/`.
 - **Veredicto por paso con heartbeat.** Concreto: `rust-core/src/devlog.rs` + `rust-core/src/subagentes.rs`.
 
+
+**Puerto directo:** `engine/src/workflow.rs` (`quality_rounds`, `step_prompt`, `RunSettings`, `Collaborators`) -> `rust-core/src/subagentes.rs` (relay de roles con rondas acotadas y veredicto por paso).
+
+**Puerto directo:** `engine/src/host/fake.rs` (`FakeHost`, `FakeClock`, `FakePr`, `FakeState`) -> `rust-core/src/movil/mock.rs` (doble de host con reloj, git y PR para probar el motor entero sin nada real).
+
+**Puerto directo:** `engine/src/state.rs` (`RunState`, `StepVerdict`, `AgentRecord`, `ModelRanOn`) -> `rust-core/src/devlog.rs` (estado observable y estable, con heartbeat).
+
+**Puerto directo:** `engine/src/acp/tests.rs` (`Fixture`, `Human`) -> `rust-core/src/protocol_acp/sesion.rs` (banco de contrato ACP con fixtures de agente).
+
 ## Riesgos
-- **Apache-2.0**, regla del proyecto por delante: ideas, no código.
+- **Doble licencia en la raíz (`LICENSE-MIT` + `LICENSE-APACHE`)**: puerto directo eligiendo una de las dos, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Producto joven**: 3 estrellas, push de hace horas, y `docs/releases/` con 179 ficheros de notas de versión (mucho churn). Tomar decisiones de diseño de un sistema que cambia cada día es arriesgado.
 - **Coste y complejidad del relay**: encadenar N agentes significa N sesiones, N-contextos y N costes; para MegaDaemon, con su `quota_guard.rs`, eso es un problema de gasto además de de diseño.
 - **Riesgo de los adaptadores ACP**: dependen del comportamiento real de Claude Code y Codex (`engine/src/acp/tests.rs` tiene fixtures muy específicos). Cualquier cosa que dependa de la forma de hablar de un arnés cambia sin aviso.

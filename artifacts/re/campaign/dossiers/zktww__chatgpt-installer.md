@@ -24,8 +24,17 @@ Separación estricta entre **capa de comandos** (`src/backend.ts` define `Comman
 - **"La arquitectura física, no la emulada".** `IsWow64Process2` (`src-tauri/src/sys.rs` → `native_arch`) evita el error clásico de tratar un ARM64 emulado como x64. MegaDaemon trabaja con ADB y con binarios de distintos sois: la idea de "preguntar al hardware, no al emulador" aplica al `rust-core/src/movil/` y a `rust-core/src/hw_mapper.rs`. Concreto: `rust-core/src/hw_mapper.rs`.
 - **Backend de demostración para la Web UI.** `src/demo.ts` (`createDemoBackend`) permite desarrollar y enseñar la interfaz sin backend. MegaDaemon tiene `rust-core/src/webui.rs` y `web/`: un modo demo con datos falsos expedite el trabajo visual sin tocar el daemon real. Concreto: `rust-core/src/webui.rs`.
 
+
+**Puerto directo:** `src-tauri/src/verify.rs` (`verify_package`, `dn_has`, `issuer_cn`, `read_manifest_identity`, `arch_matches_host`) -> `rust-core/src/signing.rs` (verificación en cuatro pasos: firma, subject exacto, cadena de raíz, manifiesto interno).
+
+**Puerto directo:** `src-tauri/src/download.rs` (`read_etag`, `is_local_stale`, `cmp_versions`, `head_cdn_info`) -> `rust-core/src/self_update.rs` (reanudación con `If-Range` y comparación de versión por metadatos HTTP).
+
+**Puerto directo:** `src-tauri/src/ps.rs` (`quote_literal`, `quote_single`, `win_quote_arg`) -> `rust-core/src/persistent_shell.rs` (quoter de shell con tests para espacios, comillas y barra final).
+
+**Puerto directo:** `src-tauri/src/sys.rs` (`native_arch`) -> `rust-core/src/hw_mapper.rs` (detección de la arquitectura física y no de la emulada).
+
 ## Riesgos
-- **Licencia MIT**, regla del proyecto por delante: sólo ideas, ningún fragmento copiado.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). Las constantes de OpenAI son específicas del producto y hay que parametrizarlas al portar.
 - **Acoplamiento fuerte a un producto ajeno**: las constantes de verificación (el CN exacto del editor, la URL del CDN, el nombre del paquete `OpenAI.Codex`) son específicas de ChatGPT. Copiar ese patrón exige parametrizar la identidad esperada; si se copia tal cual, es un gate que no protege nada.
 - **Es una app de Windows** (Win32, MSIX, UAC, Tauri): la mitad de las ideas no aplica al daemon en Linux/Android tal cual; sólo la lógica de verificación y de reanudación son portables.
 - **Superficie de distribución**: el repo publica binarios ejecutables; un gate de propiedad intelectual debe mirar con lupa cualquier artefacto precompilado que entre al repo (no es el caso aquí, pero es el riesgo de la categoría).

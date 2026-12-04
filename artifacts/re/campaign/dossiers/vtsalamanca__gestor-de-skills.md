@@ -1,7 +1,7 @@
 # vtsalamanca/gestor-de-skills
 
 - URL: https://github.com/vtsalamanca/gestor-de-skills
-- License: **unknown** (no hay fichero de licencia declarado) | Language: Python | Stars: 0 | Last push: 2026-12-03
+- License: **sin fichero LICENSE en el repo** | Language: Python | Stars: 0 | Last push: 2026-12-03
 - Size: 254 files (143 `.py`, 98 `.md`, 3 `.json`)
 
 ## Que es
@@ -28,8 +28,17 @@ El versionado es visible en el propio README (changelog `0.4.x` línea a línea,
 - **Firma reproducible del paquete de skills.** `rust-core/src/signing.rs` y `crates/gates/src/arnes.rs` (`inventariar`) son el sitio natural: empaquetar skills de forma determinista (mismo contenido → mismo digest) permite comprobar en CI que nadie metió un fichero de más. Concreto: `crates/gates/src/arnes.rs`.
 - **Un índice operativo único como tabla de contenidos del sistema**, en vez de 11 README sueltos. Concreto: `rust-core/src/skills.rs` (descubrimiento) y la Web UI (`rust-core/src/webui.rs`).
 
+
+**Puerto directo:** `skills/ingenieria-fiable/tools/auditoria_cambios.py` (`scan`, `RULES`) -> `crates/gates/src/higiene.rs` (tabla de reglas que sólo emite conteo y número de línea, nunca el valor detectado). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `skills/ingenieria-fiable/tools/auditoria_cambios.py` (`compare_supply`, `verify_supply`) -> `crates/gates/src/arnes.rs` (comparar el manifiesto esperado contra lo realmente instalado, con SHA-256). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `scripts/package_plugin.py` (`build_archive`, `validate_archive_member`, `sha256_bytes`) -> `rust-core/src/signing.rs` (empaquetado determinista: timestamp fijo, lista blanca de skills, tamaño máximo por fichero). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
+**Puerto directo:** `skills/control-laboratorio/tools/evaluacion_operativa.py` (`audit_ledger`) -> `rust-core/src/devlog.rs` (ledger de auditoría de lo que hizo el agente). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
+
 ## Riesgos
-- **SIN licencia declarada**: por ley y por la regla del proyecto, **no se puede reutilizar ni un fragmento**. Sólo ideas. Es el peor caso de la tanda para un motor de skills, así que la lectura correcta es "qué aprendemos de su forma, no de su código".
+- **No hay fichero `LICENSE` en el repo**: no hay cesión de derechos, así que **no hay permiso de copiar**; el puerto práctico es **reimplementar** (200-400 líneas por idea).
 - **Riesgo de prompt injection de terceros**: el propio README avisa de no importar contenidos de GitHub sin licencia y auditoría. Un catálogo de skills descargadas es un vector de inyección hacia el agente; en MegaDaemon eso tocaría `rust-core/src/skills.rs` (el cargador) y `crates/gates/src/propietario.rs` (el gate de PI).
 - **Mantenimiento insostenible**: el changelog llega a `0.4.97` con una entrada por versión y un índice operativo de 20+ referencias. El riesgo real es que el contexto se llene de *historia* en vez de *procedimiento actual*, que es exactamente el fallo que sufren los agentes con skills.
 - **Dependencias del entorno real**: las tools (`laboratorio_doctor.py`, `navegador_visual.py`) asumen un Debian concreto con LAB-AUTH y credenciales; no son portables ni testeables fuera de ese laboratorio.

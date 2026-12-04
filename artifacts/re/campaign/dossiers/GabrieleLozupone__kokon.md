@@ -1,7 +1,7 @@
 # GabrieleLozupone/kokon
 
 - URL: https://github.com/GabrieleLozupone/kokon
-- License: **AGPL-3.0** | Language: Rust (+ TypeScript, Tauri) | Stars: 526 | Last push: 2026-11-29
+- License: AGPL-3.0 | Language: Rust (+ TypeScript, Tauri) | Stars: 526 | Last push: 2026-11-29
 - Size: 941 files, 228 MB
 
 ## Que es
@@ -29,8 +29,19 @@ Rust en crates: `qls-core` (motor, planificador, pipeline, configuración, catá
 - **Catálogo de descargas con rutas relativas calculadas.** Concreto: `rust-core/src/state_dir.rs` y `self_update.rs`.
 - **El MCP como puerta del editor para los agentes.** Concreto: `rust-core/src/mcp_server.rs`.
 
+
+**Puerto directo:** `crates/qls-core/src/planner.rs` (`Mode`, `ResolvedMode`, `InpaintAction`, `resolve`, `UpscaleSpec`) -> `rust-core/src/format_oracle.rs` (resolver el modo de operación antes de tocar el sistema).
+
+**Puerto directo:** `crates/qls-core/src/engine.rs` (`Job`, `JobStatus`, `is_terminal`, `Event`, `JobView`) -> `rust-core/src/job_queue.rs` (estado del trabajo con terminalidad explícita y vista pública separada).
+
+**Puerto directo:** `crates/qls-core/src/pipeline.rs` (`BackendOptions`, `PreparedJob`, `EnhancerKind`) -> `rust-core/src/agent_coding.rs` (preparación del trabajo antes de ejecutarlo).
+
+**Puerto directo:** `crates/qls-core/src/config.rs` (`GpuBackend`, `device_prefix`, `for_vendor`, `TextEncoderPlacement`) -> `rust-core/src/hw_mapper.rs` (la configuración se deriva del hardware, no se escribe a mano).
+
+**Puerto directo:** `crates/qls-core/src/catalog.rs` (`FileKind`, `Download`, `join_rel`, `is_zip`) -> `rust-core/src/state_dir.rs` (catálogo de descargas con rutas relativas calculadas).
+
 ## Riesgos
-- **AGPL-3.0: junto con metrik, la licencia más restrictiva de la tanda.** AGPL obliga a publicar bajo AGPL cualquier obra derivada que se ofrezca por red. Si MegaDaemon tomara **código** de aquí, quedaría obligado; además la regla del proyecto prohíbe copiar código. Conclusión: **sólo ideas, y con el gate de PI (`crates/gates/src/propietario.rs`) avisando**.
+- **Licencia AGPL-3.0** (dato de cabecera): el fichero se copia, pero el conjunto enlazado queda copyleft, así que hay que decirlo en la licencia del daemon.
 - **Dominio ajeno**: edición de imágenes con modelos locales; casi nada de esto aplica al daemon agéntico. Lo aprovechable es la **forma** (planificador / pipeline / estado / configuración por hardware), no el contenido.
 - **Dependencias de modelos pesados**: Qwen-Image, LoRA (`LoraView`, `LoraPatch`), tensores; en un daemon de Android eso es inviable. No trasladar.
 - **Riesgo de modelo de licencia mixto**: AGPL en el repo + modelos con sus propias licencias; el `NOTICE` y `licenses/` hay que leerlos antes de cualquier uso.

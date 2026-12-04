@@ -31,8 +31,19 @@ Rust en tres crates: `gh-forgejo-shim` (el binario y el enrutado), `fga-server` 
 - **Enrutar por intención de la llamada.** MegaDaemon enruta por proveedor y por tarea (`rust-core/src/delegate.rs`, `agent_adapters.rs`, `api_registry.rs`); decidir por llamada concreta, no por variable global, evita el error de "cambié la variable y ahora todo va al mismo sitio". Concreto: `rust-core/src/agent_adapters.rs`.
 - **Plan antes de mutar el entorno del usuario.** `bootstrap.rs` (`RepoPlan`, `dry_run_shim_check`) encaja con lo que MegaDaemon hace al tocar ficheros de otros agentes (`rust-core/src/hooks_bridge.rs`, `skills.rs`). Concreto: `rust-core/src/hooks_bridge.rs`.
 
+
+**Puerto directo:** `crates/gh-forgejo-shim/src/routing.rs` (`decide_route`, `decide_invocation_route`, `RouteDecision`, `route_by_target`) -> `rust-core/src/agent_adapters.rs` (enrutar por la intención de la llamada, no por una variable global).
+
+**Puerto directo:** `crates/gh-forgejo-shim/src/normalize.rs` (`normalize_pull`, `with_status_check_rollup`, `apply_simple_jq`, `render_json_or_jq`) -> `rust-core/src/llm_gateway.rs` (traducir el modelo del proveedor al que el cliente espera).
+
+**Puerto directo:** `crates/gh-forgejo-shim/src/trace.rs` (`redact_argv`, `redact_sensitive_key_values`, `redact_url_credentials`) -> `rust-core/src/redact_forma.rs` (redacción de trazas que reconoce la forma de cada secreto).
+
+**Puerto directo:** `crates/gh-forgejo-shim/src/bootstrap.rs` (`RepoPlan`, `plan_repo`, `dry_run_shim_check`) -> `rust-core/src/hooks_bridge.rs` (instalación con plan previo y comprobación en seco).
+
+**Puerto directo:** `crates/fga-core/src/map/tests.rs` (`pull_state_draft_and_mergeability_table`, `review_decision_counts_only_official_reviews_like_forgejo`) -> `crates/gates/src/arnes.rs` (cada regla es una tabla con nombre y las tablas son el banco de pruebas).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Estado beta y cobertura parcial**: el propio README publica los "known gaps" y pide adjuntar la traza de `gfj doctor`. La Lesson principal: **declarar lo que no funciona** y dar un comando de diagnóstico; es exactamente lo que exige la directriz de honestidad del gateway de MegaDaemon.
 - **Seguridad de la traza**: el README avisa de que la redacción "oculta la mayoría de las credenciales, no todas las formas". Adjuntar trazas a issues es un riesgo real de fuga; en MegaDaemon, `rust-core/src/logs.rs` y `telemetria.rs` deben tener el mismo cuidado.
 - **Interfaz con `gh` por proceso externo**: frágil (depende de cómo `gh` imprima y de sus variables), y con 210 `.json` de capturas y 108 `.graphql`, el banco de pruebas es grande y hay que mantenerlo.

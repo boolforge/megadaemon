@@ -27,8 +27,17 @@ Tauri 2 con `src-tauri/src/` (`lib.rs`, `main.rs`, `screen_context.rs`, `screen_
 - **Contexto de pantalla para el móvil vía ADB.** MegaDaemon ya controla el móvil (`rust-core/src/adb_client.rs`, `adb_tool.rs`, `movil/`): capturar app + actividad + texto en pantalla es la vía de este repo aplicada al dispositivo. Concreto: `rust-core/src/adb_tool.rs`.
 - **Explicación en el idioma del usuario, con el idioma de la UI.** `rust-core/src/i18n.rs`.
 
+
+**Puerto directo:** `src-tauri/src/screen_context.rs` (`ScreenContext`, `text_around_selection`, `document_of`, `is_chromium`) -> `rust-core/src/adb_tool.rs` (contexto de pantalla para desambiguar el significado).
+
+**Puerto directo:** `src-tauri/src/screen_context/linux.rs` (`Window`, `address_of`, `selection`, `focused_in`) -> `rust-core/src/movil/canal.rs` (app activa, dirección y selección en el dispositivo).
+
+**Puerto directo:** `src-tauri/src/lib.rs` (`Selection`, `Requests`, `is_current`, `kill_tree`, `attach`) -> `rust-core/src/agent_loop.rs` (cancelar lo que ya no vale cuando la selección cambia).
+
+**Puerto directo:** `src-tauri/src/linux.rs` (`primary_selection`, `current_selection`, `is_wayland`) -> `rust-core/src/persistent_shell.rs` (lectura de la selección del portapapeles en cada backend).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Producto pequeño y muy reciente**: 2 estrellas, 62 ficheros, 7 de Rust. Las ideas son transferibles; la implementación, no.
 - **Captura de pantalla y de la ventana activa**: leer lo que el usuario ve y la URL activa es datos muy sensibles (puede incluir contraseñas en la barra de direcciones, correo abierto, banking). En MegaDaemon, cualquier función así debe tener un interruptor explícito, auditoría y exclusiones. Concreto: `rust-core/src/root_occlusion.rs` y `secretos.rs`.
 - **Plataforma**: Windows-first con Linux en beta; la parte de contexto de pantalla es la que más.platformdependiente es.

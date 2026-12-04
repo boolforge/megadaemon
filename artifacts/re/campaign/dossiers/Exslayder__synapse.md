@@ -26,8 +26,17 @@ Tauri 2: backend Rust en `src-tauri/src/`, interfaz HTML/CSS renderizada con Web
 - **Validar la configuración en el borde.** Concreto: `rust-core/src/config_efectiva.rs` + `auto_config.rs`.
 - **Aislamiento de sesión por destino en el móvil.** Concreto: `rust-core/src/movil/` (perfiles de app por servicio).
 
+
+**Puerto directo:** `src-tauri/src/proxy.rs` (`TunnelRoute`, `is_direct`, `system_ips`, `resolve_host`, `relay`) -> `rust-core/src/antigravity_endpoint.rs` (la ruta del tráfico es un dato explícito por destino).
+
+**Puerto directo:** `src-tauri/src/doh.rs` (`DohResolver`, `Endpoint`, `CacheEntry`, `configure`) -> `rust-core/src/llm_gateway.rs` (resolutor con caché de respuestas y repliegue al DNS del sistema).
+
+**Puerto directo:** `src-tauri/src/tunnel.rs` (`VlessConfig`, `parse_link`, `is_hex`, `is_uuid`, `is_safe_host`, `secret_path`) -> `rust-core/src/config_efectiva.rs` (validación de la configuración en el borde, antes de tocar la red).
+
+**Puerto directo:** `src-tauri/src/main.rs` (`DohConfig`, `TunnelConfig`, `Site`) -> `rust-core/src/webui.rs` (la ruta por sitio es visible y editable por el usuario).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Uso de VPN/proxy**: en algunos entornos es una técnica de evasión; en entornos corporativos es una política que puede incumplir. La idea es válida (control de ruta explícito) pero su implementación debe revisarse en el contexto de despliegue de MegaDaemon.
 - **Producto diminuto y reciente**: 2 estrellas, 37 ficheros, Windows-only con WebView2; la parte interesante es el modelo de "ruta por sitio", no el código.
 - **Dependencia de xray/VLESS**: una dependencia binaria externa con su propio ciclo de versiones; en MegaDaemon, `rust-core/src/self_update.rs` y `signing.rs` aplican.

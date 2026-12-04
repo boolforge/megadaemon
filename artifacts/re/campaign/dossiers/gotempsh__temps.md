@@ -1,7 +1,7 @@
 # gotempsh/temps
 
 - URL: https://github.com/gotempsh/temps
-- License: Apache-2.0 | Language: Rust (+ TypeScript) | Stars: 960 | Last push: 2026-12-03
+- License: MIT **o** Apache-2.0 (doble licencia en la raíz) | Language: Rust (+ TypeScript) | Stars: 960 | Last push: 2026-12-03
 - Size: 9799 files (3898 `.rs`, 2409 `.ts`, 1780 `.tsx`, 462 `.md`), 423 MB
 
 ## Que es
@@ -29,8 +29,17 @@ Rust con un workspace de crates (`temps-ai-agent-cli`, `temps-backup`, `temps-no
 - **La API del daemon, tipada y generada, como superficie para agentes.** `packages/api/` + `sdks/node/`: MegaDaemon expone MCP (`mcp_server.rs`) y HTTP (`cockpit_server.rs`); una capa de tipos compartidos generada evitaría que el MCP y la UI se desincronicen. Concreto: `rust-core/src/mcp_server.rs` + `rust-core/src/protocol.rs`.
 - **Skills para las tareas de desarrollo del propio proyecto.** `.agents/skills/` (`temps-add-handler`, `temps-split-module`, `temps-add-migration-and-entity`): cada tarea recurrente tiene su skill. MegaDaemon tiene `rust-core/src/skills.rs` y `crates/gates/`. Concreto: `rust-core/src/skills.rs`.
 
+
+**Puerto directo:** `crates/temps-ai-agent-cli/src/service.rs` (`InterruptRetainedTurnOnDrop`, `RuntimeInteractionBridge`, `InteractionHandler`, `approve`, `answer`, `SettledCheck`) -> `rust-core/src/agent_loop.rs` (el turno se suspende con estado y se retoma cuando el humano contesta).
+
+**Puerto directo:** `crates/temps-backup/src/services/restore.rs` (`require_confirmation`, `is_destructive`, `RestoreRequestMode`, `use_recorded_snapshot`) -> `rust-core/src/backup_vault.rs` (la consecuencia se declara en el tipo y la operación destructiva exige confirmación).
+
+**Puerto directo:** `crates/temps-nodes/src/services/node_service.rs` (`LeftoverRemoval`, `record_unremoved`, `unremoved_report`, `orphaned_container_note`) -> `rust-core/src/doctor.rs` (informe explícito de lo que no se pudo limpiar).
+
+**Puerto directo:** `packages/api/src/types.gen.ts` (tipos generados del contrato) -> `rust-core/src/protocol.rs` (contrato compartido y tipado entre el daemon, el MCP y la UI).
+
 ## Riesgos
-- **Apache-2.0**, regla del proyecto por delante: ideas, no código.
+- **Doble licencia en la raíz (`LICENSE-MIT` + `LICENSE-APACHE`)**: puerto directo eligiendo una de las dos, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **423 MB y 9.799 ficheros**: es una suite de producto, no un daemon. Adoptar la arquitectura entera es imposible; hay que elegir tres ideas (retención del turno, consecuencia en el tipo, informe de lo no limpiado).
 - **Alcance del producto**: replaces siete SaaS; casi nada de esto es.domain de MegaDaemon (que es un daemon agéntico con móvil y web). El riesgo de desviarse es real: leer estos dosiers como lista de funcionalidades y no como catálogo de patrones.
 - **Riesgo operativo de lo autoalojado**: backups, restauraciones, nodos y contenedores mal gestionados producen pérdida de datos. La idea de "restaurar exige confirmación" es precisamente la que hay que traer; el resto del sistema de despliegue, no.

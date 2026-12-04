@@ -29,8 +29,19 @@ Monorepo TypeScript (`apps/extension`, `apps/landing`, `packages/shared`, `packa
 - **Una constitución versionada para los propios agentes.** `.claude/skills/` (20+), `.claude/agents/` (27), `.claude/commands/` (25), `.claude/review-rules/` y `.claude/review-checklists/` son las reglas del proyecto, versionadas y separadas del código. MegaDaemon tiene `rust-core/src/skills.rs` y `crates/gates/`: el equivalente es un conjunto de skills *del propio daemon* que la Web UI puede listar y el gate puede comprobar. Concreto: `rust-core/src/skills.rs` + `crates/gates/src/arnes.rs`.
 - **Detectar ambigüedad antes de preguntar.** `field-signal.ts` (`AMBIGUOUS_WORDS`, `AMBIGUOUS_PREFIXED`, `isAmbiguousSignal`, `isHidden`) evita preguntar al usuario lo que ya está en los datos. Concreto: `rust-core/src/diagnostico.rs` / `rust-core/src/doctor.rs`.
 
+
+**Puerto directo:** `apps/desktop/src-tauri/src/validate/content/language.rs` (`is_language_mismatch`, `function_words_for`, `needs_distinctive_evidence`) -> `crates/gates/src/lang.rs` (detectar que un texto está en otro idioma con evidencia de palabras funcionales).
+
+**Puerto directo:** `apps/desktop/src-tauri/src/prompt_fence.rs` (`compile_fence_tag_pattern`, `neutralize_known_fence_tags`, `strip_fence_wrapper`) -> `rust-core/src/redact_forma.rs` (neutralizar los marcadores de valla antes de que la entrada llegue al modelo).
+
+**Puerto directo:** `packages/prompts/src/generate/emphasis/emphasis.ts` (`buildGroundingBlock`, `FACTUAL_GROUNDING_RULES`) -> `rust-core/src/agent_mejora.rs` (bloque de fundamentación: lo que la evidencia dice y lo que no).
+
+**Puerto directo:** `apps/desktop/src-tauri/tests/egress.rs` (`Egress`, `UnextractableEgress`, `fail_if_any`) -> `crates/gates/src/arnes.rs` (gate que corta la salida que no se puede extraer de forma segura).
+
+**Puerto directo:** `packages/shared/src/ipc/extension-protocol-constants.ts` (`handshakeMessage`, `HANDSHAKE_DOMAIN`, `HANDSHAKE_TEST_VECTOR`) -> `rust-core/src/service_identity.rs` (apretón de manos con vector de prueba).
+
 ## Riesgos
-- **Apache-2.0**, regla del proyecto por delante: ideas, no código.
+- **Licencia Apache-2.0** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`) y su cláusula de patentes.
 - **Monorepo enorme (4.887 ficheros, 42 MB) con muchísima superficie de producto** (extensiones, Tauri, scraping, ATS, prompts en tres idiomas). Extraer ideas es fácil; copiar la estructura, no: MegaDaemon no necesita un `apps/landing`.
 - **Riesgo de privacidad y de scraping**: raspar portales de empleo roza los ToS de muchos sitios, y la app maneja datos personales delicados. En MegaDaemon esto no aplica, pero sí la idea de "local-first" y de "trae tu propio modelo".
 - **Dependencia de CLIs de terceros**: enrutar a Claude Code/Codex/Gemini CLI significa que el comportamiento depende de arneses ajenos; el mismo riesgo que ya tiene MegaDaemon con `agent_adapters.rs`.

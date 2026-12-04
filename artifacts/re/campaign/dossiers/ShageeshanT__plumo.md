@@ -29,8 +29,19 @@ Tauri + React/TypeScript. Motor de datos **DuckDB** (vía `engine.rs`) para cons
 - **Plano guardado + datos frescos, sin pagar la IA otra vez.** MegaDaemon tiene `rust-core/src/snapshot.rs` y `cache_keepalive.rs`: aplicar la separación "plan cara / datos barata" al motor de auto-mejora y a los cuadros de la Web UI evitaría llamadas repetidas. Concreto: `rust-core/src/snapshot.rs`.
 - **Un backend simulado para la UI.** `src/mock.ts` (escenarios, `firstRun`, `partial`) es el mismo patrón que ya usan otras apps de esta tanda; MegaDaemon podría tener un modo demo en `rust-core/src/webui.rs` para trabajar en la interfaz sin el daemon.
 
+
+**Puerto directo:** `src-tauri/src/smallplan/menu.rs` (`Menu`, `Grain`, `Measure`, `DateAxis`, `Group`) -> `rust-core/src/catalogo_vivo.rs` (catálogo cerrado: el modelo elige de un menú y lo que no está, no existe).
+
+**Puerto directo:** `src-tauri/src/smallplan/build.rs` (`Resolved`, `from_id`, `fit_kind`, `target_dim`) -> `rust-core/src/format_oracle.rs` (resolver el modo de operación antes de ejecutar nada).
+
+**Puerto directo:** `src-tauri/src/spec.rs` (`json_schema`, `parse`, `normalize`, `check_template`) -> `rust-core/src/acp_schema.rs` (validar la salida del modelo contra un esquema y degradar en vez de fallar).
+
+**Puerto directo:** `src-tauri/src/generate.rs` (`reopen`, `run_widgets`, `Job`) -> `rust-core/src/snapshot.rs` (plan guardado y datos frescos: reabrir sin volver a pagar la IA).
+
+**Puerto directo:** `src/mock.ts` (`mockCommand`, `scenario`, `firstRun`) -> `rust-core/src/webui.rs` (backend de demostración para trabajar en la UI sin daemon).
+
 ## Riesgos
-- **MIT**, regla del proyecto por delante: ideas, no código.
+- **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).
 - **Windows only y muy joven**: 0 estrellas, creado el 1 de diciembre de 2026, 306 ficheros. App de escritorio con mucho trabajo visual (`src/ui/` con 49 ficheros, `design/` con 41) y relativamente poco núcleo conceptual.
 - **Riesgo de inyección en el SQL**: la construcción del plan es la parte más delicada; el repo la resuelve con un menú cerrado, pero el patrón sólo es seguro si el menú no puede ampliarse desde fuera. Si MegaDaemon adopta la idea, el catálogo debe ser de sólo lectura en runtime.
 - **El "copiar gráfico como objeto de Office"** (`clipboard/`) es una función muy concreta de Windows (Office/OOXML); el resto de la plataforma no aplica.
