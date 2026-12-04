@@ -30,5 +30,8 @@
 # ceiling goes to the REAL measured value and stays a ratchet (from here it
 # only goes down).  The debt is visible now: `cockpit_server.rs` is the next
 # batch of the migration to American English.
-idioma|20530
+# MEASURED (2026-12-04, 16:00): the knobs gate was rewritten in American
+# English (it had Spanish comments) and the four reads of the configuration
+# were aligned: the count goes down to the REAL measured value.
+idioma|20507
 britanico|8
