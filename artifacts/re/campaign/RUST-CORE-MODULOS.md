@@ -44,6 +44,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/app_intel.rs
 - rust-core/src/argon2.rs
 - rust-core/src/auditoria_cadena.rs
+- rust-core/src/authorization_grants.rs
 - rust-core/src/auto_config.rs
 - rust-core/src/automation.rs
 - rust-core/src/automation_bridge.rs
@@ -209,7 +210,6 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/npu_cv.rs
 - rust-core/src/npu_nnapi.rs
 - rust-core/src/npu_vs4l.rs
-- rust-core/src/otorgamiento.rs
 - rust-core/src/otp.rs
 - rust-core/src/path_jail.rs
 - rust-core/src/pattern.rs
@@ -260,6 +260,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destino
 - rust-core/src/rescate.rs
 - rust-core/src/resonance.rs
 - rust-core/src/retro_gfx.rs
+- rust-core/src/retry_policy.rs
 - rust-core/src/rom_locator.rs
 - rust-core/src/rom_migration.rs
 - rust-core/src/root_hide.rs

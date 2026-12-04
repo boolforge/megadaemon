@@ -39,7 +39,7 @@ Tauri 2 con un crate de dominio (crates/core) y otro de adaptadores por herramie
 Ganancia: un modelo de permisos por capacidad y ambito, una limpieza que nunca borra lo que no escaneo, y datos de uso que explican sus propias lagunas.
 
 **Puerto directo:**
-- `crates/core/src/guard.rs` (`Capability, Grant, PathScope, ConfirmToken, is_write, to_hex, from_hex) -> `rust-core/src/otorgamiento.rs` (YA TRASPLANTADO: 12 tests, crate aislado validado; destino anunciado capability.rs)
+- `crates/core/src/guard.rs` (`Capability, Grant, PathScope, ConfirmToken, is_write, to_hex, from_hex) -> `rust-core/src/authorization_grants.rs` (YA TRASPLANTADO: 12 tests, crate aislado validado; destino anunciado capability.rs)
 - `crates/core/src/space.rs` (`cleanup_patterns, ui_entry, scan_label) -> `rust-core/src/crypto_scan.rs`
 - `crates/core/src/store.rs` (`open, open_with_offset, local_today) -> `rust-core/src/contexto.rs`
 - `crates/core/src/sysdata.rs` (`item, plain_name, keeps) -> `rust-core/src/telemetria.rs`
