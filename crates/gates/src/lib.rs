@@ -17,7 +17,8 @@
 //! 1. **CJK / Hangul / Cyrillic** in the sources: they have no place in a
 //!    Latin interface (MEASURED 2026-11-27: the UI of the boss showed
 //!    Chinese characters inside a Spanish sentence).
-//! 2. **Mojibake**: UTF-8 read as Latin-1 ("Ã¡", "â€™"): broken text.
+//! 2. **Mojibake**: UTF-8 read as Latin-1 (the accented characters come out
+//!    as two strange glyphs): broken text.
 //! 3. **The language of the comments**: they go to the language of the
 //!    project.  The detection is a PROFILE (a list of words), so a new
 //!    language is a new profile and not a new "if spanish" in the code.
