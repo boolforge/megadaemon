@@ -1,0 +1,1783 @@
+{
+ "tuplas": 1174,
+ "rutas_mal": [
+  [
+   "Joey-Kot/Codex-Pass",
+   "src/report/web/",
+   "rust-core/src/webui.rs"
+  ]
+ ],
+ "symb_mal": [
+  [
+   "xspidero/RopilotAntigravity",
+   "install.sh",
+   "instalacion"
+  ],
+  [
+   "xspidero/RopilotAntigravity",
+   "uninstall.sh",
+   "desinstalacion"
+  ]
+ ],
+ "simb_presente": [
+  [
+   "Akagi201/chatgpt-desktop",
+   "src-tauri/tauri.conf.json",
+   "productName"
+  ],
+  [
+   "DigitalPals/Fusebox",
+   "src/affinity.rs",
+   "affinity"
+  ],
+  [
+   "DigitalPals/Fusebox",
+   "src/affinity/persistence.rs",
+   "persistence"
+  ],
+  [
+   "Dryxio/reagent",
+   "src/re_agent/backend/exports.py",
+   "AnalysisArtifact"
+  ],
+  [
+   "DysonFabienSun/dflow-dictation",
+   "src/app.rs",
+   "SetConsent"
+  ],
+  [
+   "Jacksunwei/agy-companion",
+   "crates/companion-proxy/src/routes/tee.rs",
+   "provider"
+  ],
+  [
+   "JohanSardar/apple-bridge",
+   "design/spec/permissions.md",
+   "permissions"
+  ],
+  [
+   "JohanSardar/apple-bridge",
+   "contracts/golden/mcp-surface.json",
+   "full_agent_with_one_scope"
+  ],
+  [
+   "JohanSardar/apple-bridge",
+   "design/spec/messages-send-policy-vectors.json",
+   "gated_tagged_text_is_allowed"
+  ],
+  [
+   "JohanSardar/apple-bridge",
+   "lab/agent/tasks/reminders.yaml",
+   "reminders"
+  ],
+  [
+   "Kukutx/Viper",
+   "devmate/runtime/capabilities.mjs",
+   "capabilities"
+  ],
+  [
+   "Kwinzz/Neuron",
+   "src-tauri/src/agents/antigravity/parser.rs",
+   "parser"
+  ],
+  [
+   "Kwinzz/Neuron",
+   "src-tauri/src/agents/antigravity/fixtures/quota.json",
+   "quota"
+  ],
+  [
+   "Kwinzz/Neuron",
+   "src-tauri/src/agents/claude/parser.rs",
+   "parser"
+  ],
+  [
+   "LamantinAI/albert",
+   "albert-core/src/acl/mod.rs",
+   "ACL"
+  ],
+  [
+   "MantakaMahir/hanasu",
+   "src/codex.rs",
+   "codex"
+  ],
+  [
+   "MelonSmasher/noli",
+   "app/scripts/appimage-media-probe.c",
+   "title_changed"
+  ],
+  [
+   "MockingbirdQuay/chatgpt-6-pro-client",
+   "utils.py",
+   "ENCRYPTED_BLOCK"
+  ],
+  [
+   "SeanShaffer88/PromptForgeLocal",
+   "crates/core/src/command.rs",
+   "CopyPayload"
+  ],
+  [
+   "SirJul1337/Lanely",
+   "crates/runner/src/policy.rs",
+   "policy"
+  ],
+  [
+   "SirJul1337/Lanely",
+   "crates/runner/src/deploy.rs",
+   "deploy"
+  ],
+  [
+   "SirJul1337/Lanely",
+   "crates/hub/src/auth.rs",
+   "auth"
+  ],
+  [
+   "WUXM5/AuthBaton",
+   "macos/Sources/AuthManager/CodexQueue.swift",
+   "RelayWingKind"
+  ],
+  [
+   "Waizor1/ai-exit-guard",
+   "ExitHistory.swift",
+   "prune"
+  ],
+  [
+   "Z-Only/ai-signal",
+   "scripts/check_coverage.py",
+   "check_coverage"
+  ],
+  [
+   "andreyk0/conn",
+   "src/answers.rs",
+   "answers"
+  ],
+  [
+   "andreyk0/conn",
+   "src/reviews/journal.rs",
+   "journal"
+  ],
+  [
+   "baoengineer/byom",
+   "src/routes.rs",
+   "routes"
+  ],
+  [
+   "baoengineer/byom",
+   "src/skill.rs",
+   "skill"
+  ],
+  [
+   "baoengineer/byom",
+   "src/roster.rs",
+   "roster"
+  ],
+  [
+   "basketikun/chatgpt2api",
+   "internal/handler/oauth.go",
+   "finish"
+  ],
+  [
+   "byLemonhaze/pre-drink",
+   "src-tauri/src/review.rs",
+   "review"
+  ],
+  [
+   "byLemonhaze/pre-drink",
+   "src-tauri/src/sharing.rs",
+   "sharing"
+  ],
+  [
+   "byLemonhaze/pre-drink",
+   "src-tauri/src/privacy.rs",
+   "privacy"
+  ],
+  [
+   "criticic/reagent",
+   "src/reagent/model/hypothesis.py",
+   "hypothesis"
+  ],
+  [
+   "criticic/reagent",
+   "src/reagent/model/binary.py",
+   "binary"
+  ],
+  [
+   "criticic/reagent",
+   "agents/static.md",
+   "static"
+  ],
+  [
+   "cyt-666/mcp-vault",
+   "crates/memory/src/v3/review.rs",
+   "review"
+  ],
+  [
+   "cyt-666/mcp-vault",
+   "crates/indexer/src/lib.rs",
+   "indexer"
+  ],
+  [
+   "dangodaniel80-web/triple-m",
+   "problems.json",
+   "problems"
+  ],
+  [
+   "dangodaniel80-web/triple-m",
+   "crates/triple-m-core/src/capabilities.rs",
+   "capabilities"
+  ],
+  [
+   "dangodaniel80-web/triple-m",
+   "crates/triple-m-cli/src/setup.rs",
+   "setup"
+  ],
+  [
+   "dylanmaniatakes/OpenDex",
+   "src/backup.rs",
+   "backup"
+  ],
+  [
+   "eventpics/qr-code-api",
+   "server.json",
+   "name"
+  ],
+  [
+   "eventpics/qr-code-api",
+   "server.json",
+   "version"
+  ],
+  [
+   "eventpics/qr-code-api",
+   "server.json",
+   "remotes"
+  ],
+  [
+   "eventpics/qr-code-api",
+   "examples/mcp.json",
+   "mcpServers"
+  ],
+  [
+   "eventpics/qr-code-api",
+   "examples/curl.sh",
+   "data"
+  ],
+  [
+   "eventpics/qr-code-api",
+   "examples/curl.sh",
+   "design"
+  ],
+  [
+   "eventpics/qr-code-api",
+   "examples/curl.sh",
+   "dots"
+  ],
+  [
+   "eventpics/qr-code-api",
+   "examples/curl.sh",
+   "eyes"
+  ],
+  [
+   "eventpics/qr-code-api",
+   "examples/curl.sh",
+   "bg"
+  ],
+  [
+   "glave-ai/glave",
+   "crates/cli/src/computer/fence.rs",
+   "fence"
+  ],
+  [
+   "glave-ai/glave",
+   "crates/cli/src/credentials/renewing.rs",
+   "renewing"
+  ],
+  [
+   "glave-ai/glave",
+   "crates/cli/src/allocator.rs",
+   "allocator"
+  ],
+  [
+   "gnoviawan/troupe",
+   "src-tauri/src/worktree/merge.rs",
+   "merge"
+  ],
+  [
+   "hwtnb/translation-lsp",
+   "crates/translation-lsp/src/providers/api_key/command.rs",
+   "command"
+  ],
+  [
+   "hwtnb/translation-lsp",
+   "crates/translation-lsp/src/lsp/server/scheduler.rs",
+   "scheduler"
+  ],
+  [
+   "jeremiahmvze/AIGENT",
+   "Sources/AIGENT/Profiles.swift",
+   "Profiles"
+  ],
+  [
+   "jeremychone/rust-genai",
+   "src/adapter/adapter_kind.rs",
+   "adapter_kind_str_maps"
+  ],
+  [
+   "jiru-labs/llm-usage-overlay",
+   "src-tauri/src/providers/antigravity.rs",
+   "antigravity"
+  ],
+  [
+   "jiru-labs/llm-usage-overlay",
+   "src-tauri/src/providers/mod.rs",
+   "mod"
+  ],
+  [
+   "josippapez/Wings",
+   "apps/native/src/actions.rs",
+   "actions"
+  ],
+  [
+   "lazygophers/aidog",
+   "src-tauri/crates/aidog_adapter/src/platform/registry.rs",
+   "every_registry_platform_has_adapter_registration"
+  ],
+  [
+   "litongjava/deepseek-code",
+   "crates/cli/src/doctor_commands/experience.rs",
+   "experience"
+  ],
+  [
+   "mateusz-szczyrzyca/team-agents",
+   "crates/agent-core/src/decide/assign/tier.rs",
+   "tier"
+  ],
+  [
+   "miaoshamm/ResetRadar",
+   "src/data/status.json",
+   "probability24h"
+  ],
+  [
+   "miaoshamm/ResetRadar",
+   "src/data/status.json",
+   "probabilityReason"
+  ],
+  [
+   "miaoshamm/ResetRadar",
+   "src/data/status.json",
+   "lastResetAt"
+  ],
+  [
+   "miaoshamm/ResetRadar",
+   "scripts/seed_data.py",
+   "BASE"
+  ],
+  [
+   "miaoshamm/ResetRadar",
+   "scripts/seed_data.py",
+   "AV"
+  ],
+  [
+   "mooshee/chatgpt-search-query-mining",
+   "skills/chatgpt-query-research/agents/openai.yaml",
+   "display_name"
+  ],
+  [
+   "nicosuave/claudex",
+   "src/router.rs",
+   "router"
+  ],
+  [
+   "nicosuave/claudex",
+   "src/backend.rs",
+   "backend"
+  ],
+  [
+   "openai/chatgpt-retrieval-plugin",
+   "datastore/factory.py",
+   "get_datastore"
+  ],
+  [
+   "ourongxing/chatgpt-vercel",
+   "src/store.ts",
+   "store"
+  ],
+  [
+   "paulmlv/atlas_nano",
+   "src/prices.rs",
+   "prices"
+  ],
+  [
+   "ranjanj1/ai-bugs-by-language",
+   "analysis/audit.py",
+   "PHASES"
+  ],
+  [
+   "ranjanj1/ai-bugs-by-language",
+   "analysis/audit.py",
+   "FULL"
+  ],
+  [
+   "ranjanj1/ai-bugs-by-language",
+   "tools/mkqueue.py",
+   "Q"
+  ],
+  [
+   "ranjanj1/ai-bugs-by-language",
+   "tools/mkqueue.py",
+   "seed"
+  ],
+  [
+   "robin421/CodexUsageBar",
+   "crates/quota-core/src/providers/agy.rs",
+   "agy"
+  ],
+  [
+   "robin421/CodexUsageBar",
+   "crates/quota-core/src/icon.rs",
+   "icon"
+  ],
+  [
+   "runningpixels/conduit",
+   "apps/desktop/src-tauri/migrations/0013_tool_approval_memory.sql",
+   "tool_approval_memory"
+  ],
+  [
+   "runningpixels/conduit",
+   "apps/desktop/src-tauri/migrations/0022_workflow_permissions.sql",
+   "workflow_permissions"
+  ],
+  [
+   "runningpixels/conduit",
+   "apps/desktop/src-tauri/migrations/0033_research.sql",
+   "research"
+  ],
+  [
+   "ryuzcorp/outer",
+   "crates/outer/src/deploy/check.rs",
+   "check"
+  ],
+  [
+   "ryuzcorp/outer",
+   "crates/outer/src/deploy/pipeline.rs",
+   "pipeline"
+  ],
+  [
+   "ryuzcorp/outer",
+   "crates/outer-guards/src/lib.rs",
+   "guards"
+  ],
+  [
+   "ryuzcorp/outer",
+   "crates/outer/src/fleet/egress.rs",
+   "egress"
+  ],
+  [
+   "tcurtsinger/Gathr",
+   "crates/gathr/migrations/0035_friction.sql",
+   "friction"
+  ],
+  [
+   "tcurtsinger/Gathr",
+   "crates/gathr/migrations/0018_check_approvals.sql",
+   "project_check_allowed"
+  ],
+  [
+   "tcurtsinger/Gathr",
+   "crates/gathr/migrations/0046_asks.sql",
+   "asks"
+  ],
+  [
+   "uxsoft/girard-rs",
+   "crates/codex_harness/src/permissions.rs",
+   "permissions"
+  ],
+  [
+   "uxsoft/girard-rs",
+   "crates/girard/src/archive.rs",
+   "archive"
+  ],
+  [
+   "vtsalamanca/gestor-de-skills",
+   "skills/ingenieria-fiable/tools/auditoria_cambios.py",
+   "RULES"
+  ],
+  [
+   "wattetheria/wattetheria",
+   "crates/control-plane/src/routes/identity.rs",
+   "identity"
+  ],
+  [
+   "wattetheria/wattetheria",
+   "crates/control-plane/src/autonomy.rs",
+   "autonomy"
+  ]
+ ],
+ "sospecha": [
+  [
+   "1wxxk/replynoti-for-chatgpt",
+   "src/settings.rs",
+   "prosa",
+   "`src/settings.rs` (`Config / atomic_write / save / load`) -> `rust-core/src/config_efectiva.rs`."
+  ],
+  [
+   "1wxxk/replynoti-for-chatgpt",
+   "src/clicks.rs",
+   "prosa",
+   "`src/clicks.rs` (`Clicks / probe / Ticket`) -> `rust-core/src/automation_runtime.rs`."
+  ],
+  [
+   "1wxxk/replynoti-for-chatgpt",
+   "src/tray.rs",
+   "prosa",
+   "`src/tray.rs` (`indicador de bandeja`) -> `rust-core/src/webui.rs`."
+  ],
+  [
+   "1wxxk/replynoti-for-chatgpt",
+   "docs/PRIVACY.md",
+   "prosa",
+   "`docs/PRIVACY.md` (`contrato de privacidad`) -> `rust-core/src/devlog.rs`."
+  ],
+  [
+   "1wxxk/replynoti-for-chatgpt",
+   "docs/COMPATIBILITY.md",
+   "prosa",
+   "`docs/COMPATIBILITY.md` (`contrato de alcance`) -> `rust-core/src/devlog.rs`."
+  ],
+  [
+   "AAnakinJ/baguette",
+   "crates/baguette-core/src/budget.rs",
+   "prosa",
+   "`crates/baguette-core/src/budget.rs` (`Caps / CapCheck / effective_cap`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "AAnakinJ/baguette",
+   "crates/baguette-core/src/engine/verify.rs",
+   "prosa",
+   "`crates/baguette-core/src/engine/verify.rs` (`ReportItem / ItemStatus / Verdict`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "AAnakinJ/baguette",
+   "crates/baguette-core/src/engine/verify.rs",
+   "prosa",
+   "`crates/baguette-core/src/engine/verify.rs` (`proven [evidencia exigida]`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "AAnakinJ/baguette",
+   "crates/baguette-core/src/engine/grill.rs",
+   "prosa",
+   "`crates/baguette-core/src/engine/grill.rs` (`preguntas que cambian el resultado`) -> `rust-core/src/agent_loop.rs`."
+  ],
+  [
+   "AlexisBalayre/claude-code-config",
+   ".claude/hooks/commands/gate-lock.md",
+   "prosa",
+   "- `.claude/hooks/commands/gate-lock.md` (`gate-lock`) -> `crates/gates/`."
+  ],
+  [
+   "AlexisBalayre/claude-code-config",
+   ".claude/agents/review-validator.md",
+   "prosa",
+   "- `.claude/agents/review-validator.md` (`review-validator`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "ArunasishRoychowdhuty/arunex-dretro-mcp",
+   "src/main.rs",
+   "prosa",
+   "`src/main.rs` (`antigravity_update_conversation / antigravity_delete_conversation [confirm: true]`) -> `rust-core/src/mcp_server.rs` (reimplementar: n"
+  ],
+  [
+   "ArunasishRoychowdhuty/arunex-dretro-mcp",
+   "src/main.rs",
+   "prosa",
+   "`src/main.rs` (`fs_move_path / fs_delete_path [confirm: true]`) -> `rust-core/src/gates.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "ArunasishRoychowdhuty/arunex-dretro-mcp",
+   "src/main.rs",
+   "prosa",
+   "`src/main.rs` (`workspace_read_file / workspace_search [--workspace]`) -> `rust-core/src/tool_policy.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "ArunasishRoychowdhuty/arunex-dretro-mcp",
+   "src/main.rs",
+   "prosa",
+   "`src/main.rs` (`stdio + Streamable HTTP en el mismo binario`) -> `rust-core/src/mcp_server.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "AtroxaBot/atroxabot",
+   "crates/core/src/session.rs",
+   "prosa",
+   "`crates/core/src/session.rs` (`Session.apply`, `INDEX_VERSION`, `ContextPart`) -> `rust-core/src/agent_core.rs`."
+  ],
+  [
+   "BAKUMAN-0704/codex-swicth",
+   "src/history.rs",
+   "prosa",
+   "`src/history.rs` (`rewrite_first_line / rewrite_head`) -> `rust-core/src/acp_sesion_store.rs`."
+  ],
+  [
+   "BAKUMAN-0704/codex-swicth",
+   "src/history.rs",
+   "prosa",
+   "`src/history.rs` (`verify / rollback / Manifest`) -> `rust-core/src/backup_plan.rs`."
+  ],
+  [
+   "BAKUMAN-0704/codex-swicth",
+   "src/switch.rs",
+   "prosa",
+   "`src/switch.rs` (`preview / plan_messages / guard_processes / migrate_history`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "BAKUMAN-0704/codex-swicth",
+   "src/backup.rs",
+   "prosa",
+   "`src/backup.rs` (`BackupInfo::create / restore / prune`) -> `rust-core/src/backup_engine.rs`."
+  ],
+  [
+   "CryAdmin/CryGUARD",
+   "windows/src/dns.rs",
+   "prosa",
+   "`windows/src/dns.rs` (`resolved.txt [acumulacion de IPs cada 5 min]`) -> `rust-core/src/antigravity_intercept.rs` (reimplementar: no hay permiso de co"
+  ],
+  [
+   "CryAdmin/CryGUARD",
+   "windows/src/ai.rs",
+   "prosa",
+   "`windows/src/ai.rs` (`ANTHROPIC_V4 / DOMAINS`) -> `rust-core/src/provider_catalog.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "CryAdmin/CryGUARD",
+   "windows/src/clients.rs",
+   "prosa",
+   "`windows/src/clients.rs` (`re-escaneo de binarios cada 5 s`) -> `rust-core/src/app_intel.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "CryAdmin/CryGUARD",
+   "windows/src/state.rs",
+   "prosa",
+   "`windows/src/state.rs` (`estado de tres colores`) -> `rust-core/src/gates.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "DKotsyuba/agent-run",
+   "crates/agent-run-adapters/src/worker_scope.rs",
+   "prosa",
+   "`crates/agent-run-adapters/src/worker_scope.rs` (`scope_claude_worker_mcp / scope_opencode_worker_mcp / CODEX_SHELL_EXCLUDE`) -> `rust-core/src/secret"
+  ],
+  [
+   "DKotsyuba/agent-run",
+   "crates/agent-run-adapters/src/command_policy.rs",
+   "prosa",
+   "`crates/agent-run-adapters/src/command_policy.rs` (`validate_denied_commands / materialize_refusal_commands / REFUSAL`) -> `rust-core/src/tool_policy."
+  ],
+  [
+   "DKotsyuba/agent-run",
+   "crates/agent-run-adapters/src/redact.rs",
+   "prosa",
+   "`crates/agent-run-adapters/src/redact.rs` (`redacción de secretos`) -> `rust-core/src/redact_forma.rs`."
+  ],
+  [
+   "DKotsyuba/agent-run",
+   "family.toml",
+   "prosa",
+   "`family.toml` (`contrato de entrega + cargo xtask family verify`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "DeliciousBuding/codex-browser-bridge",
+   "src/native/transport.rs",
+   "prosa",
+   "`src/native/transport.rs` (`OwnedProcess.spawn`, `MAX_NATIVE_FRAME_BYTES`) -> `rust-core/src/protocol.rs`."
+  ],
+  [
+   "Eden-Sun/agents-manager",
+   "crates/am-base/src/hook_inbox.rs",
+   "prosa",
+   "`crates/am-base/src/hook_inbox.rs` (`dedupe_key`, `Accepted.accept`, `Pending.pending`) -> `rust-core/src/hooks_bridge.rs`."
+  ],
+  [
+   "Eden-Sun/agents-manager",
+   "crates/am-base/src/ledger.rs",
+   "prosa",
+   "`crates/am-base/src/ledger.rs` (`LedgerItem`, `LedgerPatchOp`, `LedgerError::VersionConflict`) -> `rust-core/src/task_sync.rs`."
+  ],
+  [
+   "JairoTorregrosa/askcodex",
+   "src/auth/store.rs",
+   "prosa",
+   "`src/auth/store.rs` (`CredentialStore.persist_atomic_to`, `write_backup`, `TempFileGuard`) -> `rust-core/src/credenciales.rs`."
+  ],
+  [
+   "JairoTorregrosa/askcodex",
+   "src/auth/lock.rs",
+   "prosa",
+   "`src/auth/lock.rs` (`AuthLock.acquire`) -> `rust-core/src/store_manager.rs`."
+  ],
+  [
+   "Jeremiznoo/PopUpAI",
+   "crates/popupai-app/src/controller.rs",
+   "prosa",
+   "`crates/popupai-app/src/controller.rs` (`PopupController.open`, `submit`, `stop`, `edit_last`) -> `rust-core/src/webui.rs`."
+  ],
+  [
+   "Jeremiznoo/PopUpAI",
+   "crates/popupai-ai/src/provider.rs",
+   "prosa",
+   "`crates/popupai-ai/src/provider.rs` (`Provider.stream_chat`, `Provider.list_models`, `ProviderConfig`) -> `rust-core/src/provider_catalog.rs`."
+  ],
+  [
+   "Joey-Kot/Codex-Pass",
+   "src/proxy/audit.rs",
+   "prosa",
+   "`src/proxy/audit.rs` (`Audit::begin / capture / terminal_outcome`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "Joey-Kot/Codex-Pass",
+   "src/report/price.rs",
+   "prosa",
+   "`src/report/price.rs` (`PriceFile / Prices::resolve / CostEstimate`) -> `rust-core/src/price_table.rs`."
+  ],
+  [
+   "Joey-Kot/Codex-Pass",
+   "src/protocol/sse.rs",
+   "prosa",
+   "`src/protocol/sse.rs` (`capa SSE`) -> `rust-core/src/llm_gateway.rs`."
+  ],
+  [
+   "Joey-Kot/Codex-Pass",
+   "src/report/web/",
+   "prosa",
+   "`src/report/web/` (`dashboard web de uso`) -> `rust-core/src/webui.rs`."
+  ],
+  [
+   "KarpelesLab/atelier",
+   "src/agent/prompt.rs",
+   "prosa",
+   "`src/agent/prompt.rs` (`system_message / turn_block / gather_turn_context / next_request`) -> `rust-core/src/agent_loop.rs`."
+  ],
+  [
+   "KarpelesLab/atelier",
+   "src/acp/relay.rs",
+   "prosa",
+   "`src/acp/relay.rs` (`Relay / Child / route / answer`) -> `rust-core/src/acp_sesion_store.rs`."
+  ],
+  [
+   "KarpelesLab/atelier",
+   "src/agent/subagent/worktree.rs",
+   "prosa",
+   "`src/agent/subagent/worktree.rs` (`worktree por subagente`) -> `rust-core/src/subagentes.rs`."
+  ],
+  [
+   "KarpelesLab/atelier",
+   "docs/configuration.md",
+   "prosa",
+   "`docs/configuration.md` (`ficheros de instruccion jerarquicos con imports @path`) -> `rust-core/src/skills.rs`."
+  ],
+  [
+   "Kukutx/Viper",
+   ".github/workflows/viper.yml",
+   "prosa",
+   "- `.github/workflows/viper.yml` (`Validation Gate`) -> `crates/gates/` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "Kukutx/Viper",
+   "devmate/runtime/connection-recovery.mjs",
+   "prosa",
+   "- `devmate/runtime/connection-recovery.mjs` (`connection-recovery`) -> `rust-core/src/daemon_socket.rs` (MIT: copiar con atribucion)."
+  ],
+  [
+   "LamantinAI/albert",
+   "albert-core/src/cogitator/child/launch/budget.rs",
+   "prosa",
+   "`albert-core/src/cogitator/child/launch/budget.rs` (`budget [presupuesto en el lanzamiento]`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "LamantinAI/albert",
+   "albert-core/src/cogitator/compaction/engine.rs",
+   "prosa",
+   "`albert-core/src/cogitator/compaction/engine.rs` (`compact_with_options / compact_before`) -> `rust-core/src/compaction_epoch.rs`."
+  ],
+  [
+   "LamantinAI/albert",
+   "albert-core/migrations/0005_message_delivery_evidence.sql",
+   "prosa",
+   "`albert-core/migrations/0005_message_delivery_evidence.sql` (`evidencia de entrega como tabla`) -> `rust-core/src/messaging.rs`."
+  ],
+  [
+   "LamantinAI/albert",
+   "albert-core/src/accounts/grants.rs",
+   "prosa",
+   "`albert-core/src/accounts/grants.rs` (`grants por cuenta`) -> `rust-core/src/capacidades.rs`."
+  ],
+  [
+   "MarsLuay/chatgpt-queue-optimizer",
+   "rust/background_controller.rs",
+   "prosa",
+   "- `rust/background_controller.rs` (`confirmacion de respuesta y politica de checkpoint`) -> `rust-core/src/task_scheduler.rs`"
+  ],
+  [
+   "Rigel-Prometheus/auto-resume-for-codex",
+   "src/gate.rs",
+   "prosa",
+   "`src/gate.rs` (`Window / RateLimits::from_value`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "Rigel-Prometheus/auto-resume-for-codex",
+   "src/scheduler.rs",
+   "prosa",
+   "`src/scheduler.rs` (`Scheduler::tick / STALE_QUEUEING_SECS / RESET_MARGIN_MIN`) -> `rust-core/src/task_scheduler.rs`."
+  ],
+  [
+   "Rigel-Prometheus/auto-resume-for-codex",
+   "src/store.rs",
+   "prosa",
+   "`src/store.rs` (`Store de runs y horarios`) -> `rust-core/src/state_dir.rs`."
+  ],
+  [
+   "Rigel-Prometheus/auto-resume-for-codex",
+   "src/platform/uia.rs",
+   "prosa",
+   "`src/platform/uia.rs` (`adjuntar la pila a la ventana`) -> `rust-core/src/automation_runtime.rs`."
+  ],
+  [
+   "Tinkerzyx/Codex-Switch",
+   "codex-switch-app/src-tauri/src/core/auth_files.rs",
+   "prosa",
+   "`codex-switch-app/src-tauri/src/core/auth_files.rs` (`validate / signature / check_store`) -> `rust-core/src/credenciales.rs`."
+  ],
+  [
+   "Tinkerzyx/Codex-Switch",
+   "codex-switch-app/src-tauri/src/platform/web_session.rs",
+   "prosa",
+   "`codex-switch-app/src-tauri/src/platform/web_session.rs` (`IsolatedWebSession / isolated_session`) -> `rust-core/src/antigravity_clone.rs`."
+  ],
+  [
+   "Tinkerzyx/Codex-Switch",
+   "codex-switch-app/src-tauri/src/login-transition.js",
+   "prosa",
+   "`codex-switch-app/src-tauri/src/login-transition.js` (`esperar a que los ficheros se estabilicen`) -> `rust-core/src/agent_loop.rs`."
+  ],
+  [
+   "Tinkerzyx/Codex-Switch",
+   "docs/MACOS-1.7.8-VERIFICATION.md",
+   "prosa",
+   "`docs/MACOS-1.7.8-VERIFICATION.md` (`verificación de aceptacion por versión`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "WUXM5/AuthBaton",
+   "macos/Sources/AuthManager/CodexQueue.swift",
+   "prosa",
+   "`macos/Sources/AuthManager/CodexQueue.swift` (`AccountDirectory.relayOrder`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "WUXM5/AuthBaton",
+   "macos/Sources/AuthManager/CodexQueue.swift",
+   "prosa",
+   "`macos/Sources/AuthManager/CodexQueue.swift` (`AccountDirectory.switchBack`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "WUXM5/AuthBaton",
+   "integrations/claude-code/authmanager/hooks/hooks.json",
+   "prosa",
+   "`integrations/claude-code/authmanager/hooks/hooks.json` (`hooks de Claude Code`) -> `rust-core/src/hooks_bridge.rs`."
+  ],
+  [
+   "WiggidyW/diverge-grok-bot-unofficial",
+   "grok-bot-unofficial-agent/src/approvals.rs",
+   "prosa",
+   "`grok-bot-unofficial-agent/src/approvals.rs` (`Approvals / Approval`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "WiggidyW/diverge-grok-bot-unofficial",
+   "grok-bot-unofficial-agent/src/convert.rs",
+   "prosa",
+   "`grok-bot-unofficial-agent/src/convert.rs` (`emision de chunks con peticion de vuelta`) -> `rust-core/src/agent_loop.rs`."
+  ],
+  [
+   "WiggidyW/diverge-grok-bot-unofficial",
+   "grok-bot-unofficial-tool/src/mcp.rs",
+   "prosa",
+   "`grok-bot-unofficial-tool/src/mcp.rs` (`Server / ServerHandler / call_tool`) -> `rust-core/src/mcp_server.rs`."
+  ],
+  [
+   "WiggidyW/diverge-grok-bot-unofficial",
+   "grok-bot-unofficial-agent/src/setup.rs",
+   "prosa",
+   "`grok-bot-unofficial-agent/src/setup.rs` (`estado diferido hasta que el Bot este listo`) -> `rust-core/src/agent_motor.rs`."
+  ],
+  [
+   "WindustH/atp",
+   "crates/atp-core/src/error.rs",
+   "prosa",
+   "`crates/atp-core/src/error.rs` (`ErrorCode`, `Outcome`, `Error.with_outcome`) -> `rust-core/src/agent_loop.rs`."
+  ],
+  [
+   "WindustH/atp",
+   "crates/atp-core/src/output/mod.rs",
+   "prosa",
+   "`crates/atp-core/src/output/mod.rs` (`Envelope`, `SCHEMA_VERSION`, `emit_error`, `Format.resolve`) -> `rust-core/src/webui.rs`."
+  ],
+  [
+   "aintDatCap/novagpt",
+   ".agents/skills/rust-api-design/references/api-guidelines-checklist.md",
+   "prosa",
+   "- `.agents/skills/rust-api-design/references/api-guidelines-checklist.md` (`api-guidelines-checklist`) -> `crates/gates/`."
+  ],
+  [
+   "aintDatCap/novagpt",
+   ".agents/skills/rust-style-clippy/references/clippy-lint-policy.md",
+   "prosa",
+   "- `.agents/skills/rust-style-clippy/references/clippy-lint-policy.md` (`clippy-lint-policy`) -> `crates/gates/`."
+  ],
+  [
+   "aintDatCap/novagpt",
+   ".agents/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md",
+   "prosa",
+   "- `.agents/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md` (`Validation rules`) -> `rust-core/src/re_engine.rs`."
+  ],
+  [
+   "alexandru/crumbs",
+   ".agents/skills/rust-skills/rules/anti-unwrap-abuse.md",
+   "prosa",
+   "`.agents/skills/rust-skills/rules/anti-unwrap-abuse.md` (`regla anti-unwrap`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "alexandru/crumbs",
+   ".agents/skills/rust-skills/rules/api-typestate.md",
+   "prosa",
+   "`.agents/skills/rust-skills/rules/api-typestate.md` (`regla api-typestate`) -> `rust-core/src/capability.rs`."
+  ],
+  [
+   "alexandru/crumbs",
+   ".agents/skills/rust-skills/checks/gen.py",
+   "prosa",
+   "`.agents/skills/rust-skills/checks/gen.py` (`generador de checks`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "alexandru/crumbs",
+   ".agents/skills/rust-skills/checks/check.sh",
+   "prosa",
+   "`.agents/skills/rust-skills/checks/check.sh` (`ejecutor de checks`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "alexandru/crumbs",
+   ".agents/skills/rust-skills/checks/src/lib.rs",
+   "prosa",
+   "`.agents/skills/rust-skills/checks/src/lib.rs` (`harness crate de compilacion de ejemplos`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "amxv/slingring",
+   "src/queue.rs",
+   "prosa",
+   "`src/queue.rs` (`Job`, `recovery_status`, `submission_operation`, `Backend.run_authorized`) -> `rust-core/src/job_queue.rs`."
+  ],
+  [
+   "avensolutions/ai-allowance",
+   "src/providers/claude.rs",
+   "prosa",
+   "`src/providers/claude.rs` (`UsageData / RateLimits / parse_helper_output`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "avensolutions/ai-allowance",
+   "src/state.rs",
+   "prosa",
+   "`src/state.rs` (`QuotaWindow / remaining_percent / Pace / STALE_AFTER_SECS`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "avensolutions/ai-allowance",
+   "tests/fixtures/codex_ratelimits_multi.json",
+   "prosa",
+   "`tests/fixtures/codex_ratelimits_multi.json` (`fixture de respuesta real de cuota`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "cobhc95/LitePilot",
+   "src/core/update.rs",
+   "prosa",
+   "`src/core/update.rs` (`is_newer / Download::parse`) -> `rust-core/src/self_update.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "cobhc95/LitePilot",
+   "src/core/memory.rs",
+   "prosa",
+   "`src/core/memory.rs` (`parse_command / forget_named / looks_secret / MAX_CHARS`) -> `rust-core/src/agent_core.rs` (reimplementar: no hay permiso de co"
+  ],
+  [
+   "cobhc95/LitePilot",
+   "src/windows/backup_crypt.rs",
+   "prosa",
+   "`src/windows/backup_crypt.rs` (`respaldo cifrado local`) -> `rust-core/src/backup_crypto.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "cobhc95/LitePilot",
+   "src/core/resident.rs",
+   "prosa",
+   "`src/core/resident.rs` (`proceso residente`) -> `rust-core/src/supervisor.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "deepakbr14/yori-chatgpt",
+   "plugins/yori/skills/yori-core/SKILL.md",
+   "prosa",
+   "`plugins/yori/skills/yori-core/SKILL.md` (`read_constitution / revise_constitution`) -> `rust-core/src/agent_core.rs` (reimplementar: no hay permiso d"
+  ],
+  [
+   "deepakbr14/yori-chatgpt",
+   "plugins/yori/skills/yori-core/SKILL.md",
+   "prosa",
+   "`plugins/yori/skills/yori-core/SKILL.md` (`Stability 1 / 2 / 3`) -> `rust-core/src/agent_mejora.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "deepakbr14/yori-chatgpt",
+   "plugins/yori/skills/yori-core/references/selective-deletion.md",
+   "prosa",
+   "`plugins/yori/skills/yori-core/references/selective-deletion.md` (`preview_delete_cortex_nodes / delete_cortex_nodes`) -> `rust-core/src/gates.rs` (re"
+  ],
+  [
+   "deepakbr14/yori-chatgpt",
+   "plugins/yori/skills/yori-core/references/shared-cortex.md",
+   "prosa",
+   "`plugins/yori/skills/yori-core/references/shared-cortex.md` (`activacion de Cortex`) -> `rust-core/src/acp_sesion_store.rs` (reimplementar: no hay per"
+  ],
+  [
+   "doit9816/codex-account-switcher",
+   "src-tauri/src/routing.rs",
+   "prosa",
+   "`src-tauri/src/routing.rs` (`capa de routing y SSE`) -> `rust-core/src/llm_gateway.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "eggstack/eggpass",
+   "src/cli/commands/key.rs",
+   "prosa",
+   "`src/cli/commands/key.rs` (`key.add`, `key.revoke`) -> `rust-core/src/secretos.rs`."
+  ],
+  [
+   "faburry23/ccboard",
+   "app/src/lib/activeLoop.ts",
+   "prosa",
+   "`app/src/lib/activeLoop.ts` (`loopShouldRun / useActiveLoop`) -> `rust-core/src/webui.rs`."
+  ],
+  [
+   "faburry23/ccboard",
+   "app/src/layout/tree.ts",
+   "prosa",
+   "`app/src/layout/tree.ts` (`árbol de paneles`) -> `rust-core/src/board.rs`."
+  ],
+  [
+   "faburry23/ccboard",
+   "app/src/panes/commands/manifest.ts",
+   "prosa",
+   "`app/src/panes/commands/manifest.ts` (`manifiesto de panel`) -> `rust-core/src/board_schema.rs`."
+  ],
+  [
+   "faburry23/ccboard",
+   "docs/SECURITY.md",
+   "prosa",
+   "`docs/SECURITY.md` (`comando ccboard audit con rutas reales`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "gasher1985/CrissCross",
+   "hub-rs/src/autopilot.rs",
+   "prosa",
+   "`hub-rs/src/autopilot.rs` (`Autopilot / TurnRunner / MAX_ATTEMPTS / SETTLE_SECONDS`) -> `rust-core/src/agent_motor.rs` (reimplementar: no hay permiso "
+  ],
+  [
+   "gasher1985/CrissCross",
+   "hub-rs/src/hub.rs",
+   "prosa",
+   "`hub-rs/src/hub.rs` (`Hub / WaitOutcome / ParticipantStatus`) -> `rust-core/src/cola_mensajes.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "gasher1985/CrissCross",
+   "hub-rs/src/server/stdio.rs",
+   "prosa",
+   "`hub-rs/src/server/stdio.rs` (`transporte MCP del hub`) -> `rust-core/src/mcp_server.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "gasher1985/CrissCross",
+   "hub-rs/testdata/cli_differential.py",
+   "prosa",
+   "`hub-rs/testdata/cli_differential.py` (`test diferencial contra la implementación de referencia`) -> `rust-core/src/llm_gateway.rs` (reimplementar: no"
+  ],
+  [
+   "getployz/ployz",
+   "core/crates/ployz-agent-tools/src/docs/split.rs",
+   "prosa",
+   "`core/crates/ployz-agent-tools/src/docs/split.rs` (`split / resolve_links / Section`) -> `rust-core/src/skills.rs`."
+  ],
+  [
+   "getployz/ployz",
+   "core/crates/ployz-agent-tools/src/docs.rs",
+   "prosa",
+   "`core/crates/ployz-agent-tools/src/docs.rs` (`Docs::search / Lookup`) -> `rust-core/src/skills.rs`."
+  ],
+  [
+   "getployz/ployz",
+   ".claude/skills/verify-volume-delete/SKILL.md",
+   "prosa",
+   "`.claude/skills/verify-volume-delete/SKILL.md` (`skill de verificación por evento`) -> `rust-core/src/skills.rs`."
+  ],
+  [
+   "getployz/ployz",
+   "core/CONTEXT.md",
+   "prosa",
+   "`core/CONTEXT.md` (`contrato de contexto del nucleo`) -> `rust-core/src/contexto.rs`."
+  ],
+  [
+   "gnoviawan/troupe",
+   "apps/rune/crates/client/src/ledger.rs",
+   "prosa",
+   "- `apps/rune/crates/client/src/ledger.rs` (`Ledger<K>`) -> `rust-core/src/llm_gateway.rs`."
+  ],
+  [
+   "hampshirecottage-ai/ootk-thoth-engine",
+   "src/ootk/report.py",
+   "prosa",
+   "`src/ootk/report.py` (`COMPONENTS / choose_components`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "hampshirecottage-ai/ootk-thoth-engine",
+   "src/ootk/analysis.py",
+   "prosa",
+   "`src/ootk/analysis.py` (`analyze_elemental_balance / calculate_elemental_dignities`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "hampshirecottage-ai/ootk-thoth-engine",
+   "src/ootk/report.py",
+   "prosa",
+   "`src/ootk/report.py` (`MAPPING_LABEL / MAPPING_NOTE`) -> `rust-core/src/agent_digest.rs`."
+  ],
+  [
+   "hazemdawahi/fewer",
+   "bench/bench.py",
+   "prosa",
+   "`bench/bench.py` (`arnés de benchmark [9 tareas x 12 repeticiones]`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "hazemdawahi/fewer",
+   "bench/results/linux-1/results/T1-fewer-1.json",
+   "prosa",
+   "`bench/results/linux-1/results/T1-fewer-1.json` (`resultado crudo por tarea y repetición`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "hazemdawahi/fewer",
+   "bench/results/linux-1/facts.json",
+   "prosa",
+   "`bench/results/linux-1/facts.json` (`características de la máquina`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "hazemdawahi/fewer",
+   ".claude-plugin/marketplace.json",
+   "prosa",
+   "`.claude-plugin/marketplace.json` (`distribución como plugin`) -> `rust-core/src/skills.rs`."
+  ],
+  [
+   "ilmal/agents",
+   "crates/core/src/policy.rs",
+   "prosa",
+   "`crates/core/src/policy.rs` (`TemplateAllow / CallerPolicy / MAX_PAYLOAD_BYTES`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "ilmal/agents",
+   "crates/core/src/audit.rs",
+   "prosa",
+   "`crates/core/src/audit.rs` (`Entry / next / digest / GENESIS`) -> `rust-core/src/logs.rs`."
+  ],
+  [
+   "ilmal/agents",
+   "crates/core/src/guard.rs",
+   "prosa",
+   "`crates/core/src/guard.rs` (`L2: juez con modelo separado`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "ilmal/agents",
+   "crates/control/src/gateway.rs",
+   "prosa",
+   "`crates/control/src/gateway.rs` (`pasarela de tools`) -> `rust-core/src/mcp_control.rs`."
+  ],
+  [
+   "isene/fleet",
+   "src/inbox.rs",
+   "prosa",
+   "`src/inbox.rs` (`Cache / scan / nudge / pending`) -> `rust-core/src/cola_mensajes.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "isene/fleet",
+   "src/sessions.rs",
+   "prosa",
+   "`src/sessions.rs` (`Session / scan / PROC_SWEEP_SECS`) -> `rust-core/src/subagentes.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "isene/fleet",
+   "src/winmap.rs",
+   "prosa",
+   "`src/winmap.rs` (`mapa sesión-ventana-terminal`) -> `rust-core/src/antigravity_bridge.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "isene/fleet",
+   "server/fleet-mcp.py",
+   "prosa",
+   "`server/fleet-mcp.py` (`bus de mensajes como MCP`) -> `rust-core/src/mcp_server.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "j-pirate/patrimoine",
+   "crates/application/src/dashboard.rs",
+   "prosa",
+   "`crates/application/src/dashboard.rs` (`DashboardService.get_dashboard`, `export_dashboard_report`) -> `rust-core/src/webui.rs`."
+  ],
+  [
+   "jemraider21/space-tether-chatgpt",
+   "crates/space-tether-common/src/crash.rs",
+   "prosa",
+   "`crates/space-tether-common/src/crash.rs` (`Crash::from_journal / diagnose / history / record / notify`) -> `rust-core/src/diagnostico.rs` (reimplemen"
+  ],
+  [
+   "jemraider21/space-tether-chatgpt",
+   "crates/space-tether-crash/src/main.rs",
+   "prosa",
+   "`crates/space-tether-crash/src/main.rs` (`main [servicio de usuario]`) -> `rust-core/src/cockpit_doctor.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "jemraider21/space-tether-chatgpt",
+   "crates/space-tether-applet/src/focus.rs",
+   "prosa",
+   "`crates/space-tether-applet/src/focus.rs` (`peticion de activacion de ventana al compositor`) -> `rust-core/src/antigravity_bridge.rs` (reimplementar:"
+  ],
+  [
+   "jemraider21/space-tether-chatgpt",
+   "crates/space-tether-common/src/usage.rs",
+   "prosa",
+   "`crates/space-tether-common/src/usage.rs` (`uso y cuotas observadas`) -> `rust-core/src/quota_guard.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "jeremychone/rust-genai",
+   "src/adapter/adapters/anthropic/adapter_shared.rs",
+   "prosa",
+   "`src/adapter/adapters/anthropic/adapter_shared.rs` (`base compartida de familia`) -> `rust-core/src/llm_gateway.rs`."
+  ],
+  [
+   "jeremychone/rust-genai",
+   "docs/for-llm/api-reference-for-llm.md",
+   "prosa",
+   "`docs/for-llm/api-reference-for-llm.md` (`referencia de API para LLM`) -> `rust-core/src/skills.rs`."
+  ],
+  [
+   "lazygophers/aidog",
+   "src-tauri/crates/aidog_adapter/src/converter/mod.rs",
+   "prosa",
+   "`src-tauri/crates/aidog_adapter/src/converter/mod.rs` (`convert_request / convert_response / parse_sse`) -> `rust-core/src/llm_gateway.rs`."
+  ],
+  [
+   "lencx/ChatGPT",
+   "src-tauri/scripts/ask.js",
+   "prosa",
+   "`src-tauri/scripts/ask.js` (`ChatAsk.sync`) -> `rust-core/src/antigravity_bridge.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "lencx/ChatGPT",
+   "src-tauri/scripts/ask.js",
+   "prosa",
+   "`src-tauri/scripts/ask.js` (`ChatAsk.submit`) -> `rust-core/src/antigravity_bridge.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "lencx/ChatGPT",
+   "src-tauri/src/core/template.rs",
+   "prosa",
+   "`src-tauri/src/core/template.rs` (`Template::new`) -> `rust-core/src/hooks_bridge.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "logicplanes/kaeso",
+   "fuzz/fuzz_targets/decode_openrouter_videos.rs",
+   "prosa",
+   "- `fuzz/fuzz_targets/decode_openrouter_videos.rs` (`fuzz_target!, DialectId::OpenRouterVideos`) -> `rust-core/src/apk_inventory.rs`"
+  ],
+  [
+   "miaoshamm/ResetRadar",
+   "src/App.tsx",
+   "prosa",
+   "`src/App.tsx` (`ProviderStatus`, `PROVIDERS`, `ProviderStatus.label`) -> `rust-core/src/webui.rs`."
+  ],
+  [
+   "minhdn-del/dnminh-ai-workspace",
+   "crates/cockpit-core/src/modules/atomic_write.rs",
+   "prosa",
+   "`crates/cockpit-core/src/modules/atomic_write.rs` (`write_string_atomic / write_secret_string_atomic / quarantine_file / restore_from_backup`) -> `rus"
+  ],
+  [
+   "minhdn-del/dnminh-ai-workspace",
+   "crates/cockpit-core/src/modules/account_index_repair.rs",
+   "prosa",
+   "`crates/cockpit-core/src/modules/account_index_repair.rs` (`collect_account_file_ids / backup_existing_index`) -> `rust-core/src/api_registry.rs`."
+  ],
+  [
+   "minhdn-del/dnminh-ai-workspace",
+   "crates/cockpit-core/src/modules/automation_protocol.rs",
+   "prosa",
+   "`crates/cockpit-core/src/modules/automation_protocol.rs` (`protocolo de automatizacion de escritorio`) -> `rust-core/src/automation_runtime.rs`."
+  ],
+  [
+   "minhdn-del/dnminh-ai-workspace",
+   "crates/cockpit-core/src/models/quota.rs",
+   "prosa",
+   "`crates/cockpit-core/src/models/quota.rs` (`modelos de cuota por proveedor`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "mizaawa/ZakoProxyCLI",
+   "src/profiles.rs",
+   "prosa",
+   "`src/profiles.rs` (`Profile / ProfileTemplate / automatic_template / model_family`) -> `rust-core/src/agent_digest.rs`."
+  ],
+  [
+   "mizaawa/ZakoProxyCLI",
+   "src/profiles.rs",
+   "prosa",
+   "`src/profiles.rs` (`source_profile / bound_source`) -> `rust-core/src/config_efectiva.rs`."
+  ],
+  [
+   "mizaawa/ZakoProxyCLI",
+   "scripts/check-runtime-profiles.py",
+   "prosa",
+   "`scripts/check-runtime-profiles.py` (`gate de perfiles en runtime`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "mizaawa/ZakoProxyCLI",
+   "src/providers/balances.rs",
+   "prosa",
+   "`src/providers/balances.rs` (`run_balance_refresh / SessionLocks`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "mooshee/chatgpt-search-query-mining",
+   "src/main.rs",
+   "prosa",
+   "- `src/main.rs` (`query-miner`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "mooshee/chatgpt-search-query-mining",
+   "skills/chatgpt-query-research/SKILL.md",
+   "prosa",
+   "- `skills/chatgpt-query-research/SKILL.md` (`chatgpt-query-research`) -> `rust-core/src/skills.rs`."
+  ],
+  [
+   "mtj5576-tech/TRS",
+   "crates/trs-verifier/src/treefinement.rs",
+   "prosa",
+   "`crates/trs-verifier/src/treefinement.rs` (`RepairTree`, `select_best_frontier`, `CandidateNode.penalty_score`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "nicosuave/claudex",
+   "protocol/acp-v1.unstable.json",
+   "prosa",
+   "- `protocol/acp-v1.unstable.json` (`Agent Client Protocol`) -> `rust-core/src/acp_schema.rs`."
+  ],
+  [
+   "nicosuave/claudex",
+   "protocol/codex-guardian/policy.md",
+   "prosa",
+   "- `protocol/codex-guardian/policy.md` (`Tenant Risk Taxonomy`) -> `rust-core/src/tool_policy.rs`."
+  ],
+  [
+   "openai/chatgpt-retrieval-plugin",
+   "datastore/datastore.py",
+   "prosa",
+   "`datastore/datastore.py` (`DataStore.upsert`, `DataStore.query`) -> `rust-core/src/store_manager.rs`."
+  ],
+  [
+   "oyesanyf/QuorumRAG",
+   "crates/quorum-coordinator/src/fusion.rs",
+   "prosa",
+   "`crates/quorum-coordinator/src/fusion.rs` (`RrfCombiner.fuse_dense_and_sparse`, `compute_rrf_score`, `fuse_rankings_with_peers`) -> `rust-core/src/con"
+  ],
+  [
+   "oyesanyf/QuorumRAG",
+   "crates/quorum-coordinator/src/agentic/grade.rs",
+   "prosa",
+   "`crates/quorum-coordinator/src/agentic/grade.rs` (`GradeRelevanceNode.execute`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "postbiancheng/halo-codex",
+   "src/errors.rs",
+   "prosa",
+   "`src/errors.rs` (`classify / retry / policy / advice`) -> `rust-core/src/provider_retry.rs`."
+  ],
+  [
+   "postbiancheng/halo-codex",
+   "src/auth.rs",
+   "prosa",
+   "`src/auth.rs` (`due / can_use_current / expiring`) -> `rust-core/src/api_key.rs`."
+  ],
+  [
+   "postbiancheng/halo-codex",
+   "src/models.rs",
+   "prosa",
+   "`src/models.rs` (`catálogo de modelos del upstream`) -> `rust-core/src/model_catalog.rs`."
+  ],
+  [
+   "postbiancheng/halo-codex",
+   "scripts/smoke-local.sh",
+   "prosa",
+   "`scripts/smoke-local.sh` (`humo real obligatorio antes de publicar`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "qiaojinxia/okapi",
+   "crates/okapi-gateway/src/chat/routing.rs",
+   "prosa",
+   "`crates/okapi-gateway/src/chat/routing.rs` (`eligible_candidates / recovery_secs / forecast_shape`) -> `rust-core/src/provider_retry.rs`."
+  ],
+  [
+   "qiaojinxia/okapi",
+   "crates/okapi-gateway/src/routing_prefs.rs",
+   "prosa",
+   "`crates/okapi-gateway/src/routing_prefs.rs` (`RoutingPrefs / MaxPrice / parse`) -> `rust-core/src/provider_catalog.rs`."
+  ],
+  [
+   "qiaojinxia/okapi",
+   "crates/okapi-console/src/activity.rs",
+   "prosa",
+   "`crates/okapi-console/src/activity.rs` (`ActivityQuery / my_activity`) -> `rust-core/src/logs.rs`."
+  ],
+  [
+   "qiaojinxia/okapi",
+   "crates/okapi-api/src/token_usage/envelope.rs",
+   "prosa",
+   "`crates/okapi-api/src/token_usage/envelope.rs` (`envelope / usage_from_chat`) -> `rust-core/src/gasto_datos.rs`."
+  ],
+  [
+   "raine/claude-code-proxy",
+   "src/monitor.rs",
+   "prosa",
+   "`src/monitor.rs` (`MonitorStore / request_started / request_completed / Throughput`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "raine/claude-code-proxy",
+   "src/providers/codex/auth/token_store.rs",
+   "prosa",
+   "`src/providers/codex/auth/token_store.rs` (`CodexTokenStore / save_auth / load_auth`) -> `rust-core/src/api_key.rs`."
+  ],
+  [
+   "raine/claude-code-proxy",
+   "src/providers/codex/count_tokens.rs",
+   "prosa",
+   "`src/providers/codex/count_tokens.rs` (`conteo de tokens del upstream`) -> `rust-core/src/agent_digest.rs`."
+  ],
+  [
+   "raine/claude-code-proxy",
+   "src/providers/codex/compaction.rs",
+   "prosa",
+   "`src/providers/codex/compaction.rs` (`compactacion en el proveedor`) -> `rust-core/src/compaction_epoch.rs`."
+  ],
+  [
+   "rdmontgomery/eigenform",
+   "crates/surgery/src/lib.rs",
+   "prosa",
+   "`crates/surgery/src/lib.rs` (`rewrite_session_id`, `rewrite_session_fields`, `RewriteError::StrayOccurrence`, `WriteError::AlreadyExists`) -> `rust-co"
+  ],
+  [
+   "revincolabs/kilat-code",
+   "src-tauri/src/agents/launch.rs",
+   "prosa",
+   "`src-tauri/src/agents/launch.rs` (`Plan / claude / codex / SCRUB_ENV`) -> `rust-core/src/agent_adapters.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "revincolabs/kilat-code",
+   "remote/src/lib/pairing.ts",
+   "prosa",
+   "`remote/src/lib/pairing.ts` (`emparejamiento por QR [hosts, KEY]`) -> `rust-core/src/android.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "revincolabs/kilat-code",
+   "remote/src/lib/crypto.ts",
+   "prosa",
+   "`remote/src/lib/crypto.ts` (`cifrado del canal con el móvil`) -> `rust-core/src/secretos.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "revincolabs/kilat-code",
+   "remote/PROTOCOL.md",
+   "prosa",
+   "`remote/PROTOCOL.md` (`protocolo del control remoto`) -> `rust-core/src/protocol_acp.rs` (reimplementar: no hay permiso de copiar)."
+  ],
+  [
+   "roundup-app/roundup",
+   ".agents/skills/domain-modeling/GLOSSARY-FORMAT.md",
+   "prosa",
+   "- `.agents/skills/domain-modeling/GLOSSARY-FORMAT.md` (`GLOSSARY.md Format`) -> `rust-core/src/skills.rs`."
+  ],
+  [
+   "roundup-app/roundup",
+   "docs/extension-interface.md",
+   "prosa",
+   "- `docs/extension-interface.md` (`extension-interface`) -> `rust-core/src/mcp_server.rs`."
+  ],
+  [
+   "saffroncarp1106/ReDox",
+   "src/resources.rs",
+   "prosa",
+   "`src/resources.rs` (`Limiter.apply`, `attach_current_process`, `upload_bytes_per_second`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "treeleaves30760/all-code",
+   "src/bridge/failover.rs",
+   "prosa",
+   "`src/bridge/failover.rs` (`retry_hint / DEFAULT_COOLDOWN / MAX_COOLDOWN`) -> `rust-core/src/provider_retry.rs`."
+  ],
+  [
+   "treeleaves30760/all-code",
+   "src/bridge/failover.rs",
+   "prosa",
+   "`src/bridge/failover.rs` (`criterio de failover solo por cuota`) -> `rust-core/src/llm_gateway.rs`."
+  ],
+  [
+   "treeleaves30760/all-code",
+   "src/bridge/tiers.rs",
+   "prosa",
+   "`src/bridge/tiers.rs` (`ModelTiers / model_id / alias_tier`) -> `rust-core/src/model_options.rs`."
+  ],
+  [
+   "treeleaves30760/all-code",
+   "src/bridge/affinity.rs",
+   "prosa",
+   "`src/bridge/affinity.rs` (`afinidad de sesión`) -> `rust-core/src/antigravity_sessions.rs`."
+  ],
+  [
+   "ugurboz/openchef",
+   "crates/openchef-core/src/debate.rs",
+   "prosa",
+   "`crates/openchef-core/src/debate.rs` (`Debate / DebateDepth / MAX_CRITICS / MAX_ROUNDS`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "ugurboz/openchef",
+   "crates/openchef-core/src/approval.rs",
+   "prosa",
+   "`crates/openchef-core/src/approval.rs` (`Approval / ApprovalKind / ApprovalStatus / APPROVAL_TIMEOUT`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "ugurboz/openchef",
+   "crates/openchef-api/src/quota.rs",
+   "prosa",
+   "`crates/openchef-api/src/quota.rs` (`PoolQuota / QuotaResult`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "ugurboz/openchef",
+   "crates/openchef-api/schema/report.schema.json",
+   "prosa",
+   "`crates/openchef-api/schema/report.schema.json` (`esquema JSON del informe de run`) -> `rust-core/src/agent_digest.rs`."
+  ],
+  [
+   "ugurboz/openchef",
+   "crates/openchef-quota/src/health.rs",
+   "prosa",
+   "`crates/openchef-quota/src/health.rs` (`Health` / `health_of`) -> `rust-core/src/quota_pool.rs`."
+  ],
+  [
+   "vayungodara/cliproxy-rs",
+   "crates/cliproxy/src/discovery/mdns.rs",
+   "prosa",
+   "`crates/cliproxy/src/discovery/mdns.rs` (`Browser / Collector / Responder`) -> `rust-core/src/cockpit_server.rs`."
+  ],
+  [
+   "vayungodara/cliproxy-rs",
+   "crates/cliproxy/src/tui/golden.rs",
+   "prosa",
+   "`crates/cliproxy/src/tui/golden.rs` (`render / tabs_render_like_go`) -> `rust-core/src/board.rs`."
+  ],
+  [
+   "vayungodara/cliproxy-rs",
+   "crates/cliproxy/tests/fixtures/discovery_go_packets.json",
+   "prosa",
+   "`crates/cliproxy/tests/fixtures/discovery_go_packets.json` (`corpus de paridad`) -> `rust-core/src/llm_gateway.rs`."
+  ],
+  [
+   "vayungodara/cliproxy-rs",
+   "bench/gate.sh",
+   "prosa",
+   "`bench/gate.sh` (`gate de benchmark`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "vayungodara/cliproxy-rs",
+   "bench/claude-cache-replay.py",
+   "prosa",
+   "`bench/claude-cache-replay.py` (`replay de la cache`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "vvooki-sys/loomem",
+   "loomem-core/src/search/query_taxonomy.rs",
+   "prosa",
+   "`loomem-core/src/search/query_taxonomy.rs` (`WeightVector.for_type`, `TIER_ZERO`, `normalize`) -> `rust-core/src/model_options.rs`."
+  ],
+  [
+   "wayza-protocol/rooms-mac",
+   "src-tauri/src/auth.rs",
+   "prosa",
+   "`src-tauri/src/auth.rs` (`Pkce.pkce`, `page`) -> `rust-core/src/credenciales.rs`."
+  ],
+  [
+   "wenxig/alvin9999-sub",
+   "src/extract.rs",
+   "prosa",
+   "`src/extract.rs` (`is_subscription / decode_entities`) -> `rust-core/src/util_text.rs`."
+  ],
+  [
+   "wenxig/alvin9999-sub",
+   "src/clash.rs",
+   "prosa",
+   "`src/clash.rs` (`render / preserve_link_options`) -> `rust-core/src/config_efectiva.rs`."
+  ],
+  [
+   "wenxig/alvin9999-sub",
+   "src/cli.rs",
+   "prosa",
+   "`src/cli.rs` (`Options::parse`) -> `rust-core/src/main.rs`."
+  ],
+  [
+   "wenxig/alvin9999-sub",
+   "scripts/benchmark.py",
+   "prosa",
+   "`scripts/benchmark.py` (`medicion de RSS y CPU`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "x0c/subswap",
+   "crates/core/src/auto_policy.rs",
+   "prosa",
+   "`crates/core/src/auto_policy.rs` (`decide`, `PolicyDecision`, `PolicyConfig`, `Fallback.fallback_to_soonest_recovery`) -> `rust-core/src/provider_cata"
+  ],
+  [
+   "x0c/subswap",
+   "crates/core/src/audit.rs",
+   "prosa",
+   "`crates/core/src/audit.rs` (`AuditEvent`, `AuditLog.append`) -> `rust-core/src/telemetria.rs`."
+  ],
+  [
+   "ximatai/codexone",
+   "rust/execution/src/admission.rs",
+   "prosa",
+   "`rust/execution/src/admission.rs` (`authenticate / checked_key`) -> `rust-core/src/api_key.rs`."
+  ],
+  [
+   "ximatai/codexone",
+   "rust/execution/src/admission.rs",
+   "prosa",
+   "`rust/execution/src/admission.rs` (`KeyPolicy / KeyLimits`) -> `rust-core/src/quota_guard.rs`."
+  ],
+  [
+   "ximatai/codexone",
+   "rust/account-pool/src/routing.rs",
+   "prosa",
+   "`rust/account-pool/src/routing.rs` (`Candidate / Selection`) -> `rust-core/src/provider_retry.rs`."
+  ],
+  [
+   "ximatai/codexone",
+   "docs/changes/protocol-alignment/proposal.md",
+   "prosa",
+   "`docs/changes/protocol-alignment/proposal.md` (`plantilla de propuesta de cambio`) -> `rust-core/src/agent_mejora.rs`."
+  ],
+  [
+   "xspidero/RopilotAntigravity",
+   "src/bridge.rs",
+   "prosa",
+   "`src/bridge.rs` (`ResolveRoute / LiveAgyModels / IsClaudeName`) -> `rust-core/src/antigravity_endpoint.rs`."
+  ],
+  [
+   "xspidero/RopilotAntigravity",
+   "src/router.rs",
+   "prosa",
+   "`src/router.rs` (`McpTarget / LoadSessionTarget / DefaultTarget`) -> `rust-core/src/antigravity_gateway.rs`."
+  ],
+  [
+   "xspidero/RopilotAntigravity",
+   "src/bridge.rs",
+   "prosa",
+   "`src/bridge.rs` (`AttachChild / JOB_KILL_ON_CLOSE`) -> `rust-core/src/supervisor.rs`."
+  ],
+  [
+   "yyjeqhc/webcodex",
+   "apps/desktop/src-tauri/src/runner_capability_grant.rs",
+   "prosa",
+   "`apps/desktop/src-tauri/src/runner_capability_grant.rs` (`observe / AuthorizationSnapshot`) -> `rust-core/src/gates.rs`."
+  ],
+  [
+   "yyjeqhc/webcodex",
+   "apps/desktop/src-tauri/src/runner_capability_grant.rs",
+   "prosa",
+   "`apps/desktop/src-tauri/src/runner_capability_grant.rs` (`GrantRequest [deny_unknown_fields]`) -> `rust-core/src/mcp_server.rs`."
+  ],
+  [
+   "yyjeqhc/webcodex",
+   "apps/desktop/src-tauri/src/process/supervisor.rs",
+   "prosa",
+   "`apps/desktop/src-tauri/src/process/supervisor.rs` (`supervisor de procesos`) -> `rust-core/src/supervisor.rs`."
+  ]
+ ],
+ "dest_mal": [
+  [
+   "MorseWayne/aisub2api",
+   "crates/aisub2api-providers/src/http.rs",
+   "rust-core/src/politica_reintento.rs"
+  ]
+ ],
+ "simbolos_ok": 2027,
+ "simbolos_total": 2127,
+ "sin_tupla": [
+  [
+   "CHOAM-CO__codex-as-api.md",
+   "- `odex/config.toml` -> `rust-core/src/llm_gateway.rs`"
+  ],
+  [
+   "Chanzhaoyu__chatgpt-web.md",
+   "- `service/src/chatgpt/index.ts` -> `rust-core/src/llm_gateway.rs`"
+  ],
+  [
+   "Iris86901__better-dot-net.md",
+   "Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por id"
+  ],
+  [
+   "MomentumGuardian__chat-gpt-premium.md",
+   "ninguno; la exclusion es deliberada (riesgo de malware y ausencia de permiso de copia)."
+  ],
+  [
+   "PhosphorosAletheia__Threadlamp.md",
+   "- `helper/server.js` -> `rust-core/src/task_scheduler.rs`"
+  ],
+  [
+   "dykamino-coder__gpui-kamin-ide.md",
+   "Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por id"
+  ],
+  [
+   "egdev6__quorb.md",
+   "- `providers/nan.rs` -> `rust-core/src/quota_guard.rs`"
+  ],
+  [
+   "fsmiamoto__reagent.md",
+   "Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por id"
+  ],
+  [
+   "halv-ai__halv.md",
+   "- `sidecar/mod.rs` -> `rust-core/src/gates.rs`"
+  ],
+  [
+   "oldmanlearncode__rust-practive.md",
+   "Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por id"
+  ],
+  [
+   "onyx-dot-app__onyx.md",
+   "- `backend/onyx/connectors/planning_rule.py` -> `rust-core/src/daad.rs`"
+  ],
+  [
+   "oxstack__ox.md",
+   "Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por id"
+  ],
+  [
+   "romaine-life__codexguidance.md",
+   "Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por id"
+  ],
+  [
+   "soramikan__events-bridge.md",
+   "Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por id"
+  ],
+  [
+   "star-whisper9__codex-status-light.md",
+   "Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por id"
+  ],
+  [
+   "technosystems3000-bot__propfxhub-data.md",
+   "Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por id"
+  ],
+  [
+   "y5ez3g__facadecode.md",
+   "- `rules/src/input/mod.rs` -> `rust-core/src/call_recorder.rs`"
+  ]
+ ]
+}
