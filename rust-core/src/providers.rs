@@ -4184,8 +4184,18 @@ fn modelo_del_motor() -> Option<crate::modelo_local::Eleccion> {
         _ => modo_hibrido(),
     };
 
-    // Explicit Local SEERE v12 offline path
-    if (target_id == "local-seere" || target_id == "local") && decision_motor.permitido {
+    // Explicit Local SEERE v12 offline path.
+    //
+    // MEASURED (2026-12-04, CI run 47428885554): the scheduler of the local
+    // engine denies it on a host without battery (the CI) and an EXPLICIT
+    // request for the local engine fell to the cloud cascade.  A caller that
+    // asks for the local engine must never touch the network: an explicit
+    // choice is always respected (the rule of the boss) and the scheduler
+    // decides only when nobody asked for a model.
+    let local_explicito = matches!(explicit_model, Some("local-seere") | Some("local"));
+    if (target_id == "local-seere" || target_id == "local")
+        && (decision_motor.permitido || local_explicito)
+    {
         let modo = modo_local;
         if modo == crate::modo_hibrido::Modo::RemotoPrimero {
             // The mode says the remote answers: the local engine is the
