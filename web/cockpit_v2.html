@@ -4238,9 +4238,9 @@ function filaSalida(x) {
   // table overflowed the screen: on the phone the task and the result were
   // cut off and the output was unreadable.  The cells wrap and the table
   // uses the whole width.
-  return "<tr><td class='mono small' style="word-break:break-word">" + esc(x.kind || x.id || "") + "</td>" +
+  return '<tr><td class="mono small" style="word-break:break-word">' + esc(x.kind || x.id || "") + "</td>" +
     "<td>" + (x.ok ? '<span class="chip chip--accent">ok</span>' : '<span class="chip chip--warn">failed</span>') + "</td>" +
-    "<td class='small muted mono' style="word-break:break-word;white-space:pre-wrap">" + esc(String(salida).slice(0, 600)) + "</td></tr>";
+    '<td class="small muted mono" style="word-break:break-word;white-space:pre-wrap">' + esc(String(salida).slice(0, 600)) + "</td></tr>";
 }
 
 async function loadAgenteRuns() {
