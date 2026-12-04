@@ -22,6 +22,11 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | nosliwhtes/ozark-wayfinder-mcp | `src/tools.rs` (open_passage`, `digest_of`, `references`) | `rust-core/src/citas_digest.rs` (nuevo; destino `agent_mejora.rs`) | `ed5cc41` | 8 tests (crate aislado) | reimplementacion (sin LICENSE en la raiz) |
 | 2026-12-04 | Rubilax84/codeglance | `src/hook/read_guard.rs` (ReadGuard`, `refusal`, `refusal_output`, `whole_reads`) | `rust-core/src/lectura_guardada.rs` (nuevo; destino `hooks_bridge.rs`) | `ed5cc41` | 11 tests (crate aislado) | copia + atribucion |
 
+| 2026-12-04 | ugurboz/openchef | `crates/openchef-quota/src/health.rs` (`Health`, `health_of`) + `crates/openchef-api/src/quota.rs` (`PoolQuota`, `QuotaResult`, `ProbeStatus`) | `rust-core/src/quota_pool.rs` (nuevo; destino `quota_guard.rs`) | `ad16f78` | 5 tests (crate aislado) + mutation check | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | ugurboz/openchef | `crates/openchef-core/src/debate.rs` (`Debate`, `DebateDepth`, `MAX_CRITICS`, `MAX_ROUNDS`) | `rust-core/src/agent_debate.rs` (nuevo; destino `agent_mejora.rs`) | `ad16f78` | 5 tests (crate aislado) | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | mizaawa/ZakoProxyCLI | `src/providers/balances.rs` (`SessionLocks`, `run_balance_refresh`, `balance_timer`) | `rust-core/src/quota_saldos.rs` (nuevo; destino `quota_guard.rs`) | `ad16f78` | 3 tests (crate aislado) | copia + atribucion (MIT) |
+| 2026-12-04 | WiggidyW/diverge-grok-bot-unofficial | `grok-bot-unofficial-agent/src/approvals.rs` (`Approval`, `Approvals`, `text`) | `crates/gates/src/aprobaciones.rs` (nuevo; destino `gates.rs`) | `ad16f78` | 6 tests (crate aislado) + mutation check | copia + atribucion (MIT) |
+
 ## Que se trasplanto en el puerto 65539fe
 
 - Origen: `crates/agent-core/src/plan/judge.rs` (149 lineas, MIT) -> `rust-core/src/juzgo_pasos.rs` (391 lineas con tests).
@@ -29,6 +34,61 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 - Se adapta: el upstream ata su logica a los tipos `Plan`/`Step`/`ItemId`/`Check` de su repo; aqui se define el trait `Paso` (`id`, `estado`, `huella`, `chequeo`) para que lo alimente cualquier plan de MegaDaemon (delegacion, tareas, skills). Los nombres y los comentarios van en castellano, como el resto de `rust-core/src/`.
 - Se anade lo que MegaDaemon necesita y el upstream no tenia: `ejecucion_chequeo` decide que se hace con la comprobacion (en linea / rechazada / desactivada / ejecutar con limite), que es exactamente lo que el motor de delegacion (`delegate.rs`) necesita para no inflar la EWMA de calidad con pasos nunca comprobados.
 - Validacion: `rustfmt --edition 2021 --check` limpio y 15/15 tests en verde en crate aislado (`/workspace/.iso-juzgo`, `flock /workspace/.cargo.lock`, `cargo test --offline --lib`). **El crate real `rust-core` no se ha compilado aqui**: el nodo tiene 2 CPU y 3 GB sin swap y compilarlo tumba el nodo por OOM; lo tiene que compilar el root.
+
+## Que se trasplanto en el puerto `ad16f78` (tanda 6, ola 1)
+
+Cuatro piezas, cuatro modulos NUEVOS (los destinos son compartidos: `quota_guard.rs`,
+`agent_mejora.rs`, `gates.rs`; no se edita ninguno a lo bruto). Solo mi linea de
+`lib.rs` entra en el commit (parche sobre `git show HEAD:rust-core/src/lib.rs`).
+
+- **`rust-core/src/quota_pool.rs`** (de `ugurboz/openchef`, Apache-2.0): la salud de un
+  pool se CALCULA de sus ventanas (verde < 60 %, amarillo < 85 %, rojo < 99 %, agotado
+  >= 99 %); un dato VIEJO (> 15 min) degrada la salud un nivel y nunca mas alla de
+  rojo; sin ventanas el estado es `desconocido` (no se inventa que esta bien). Ademas
+  el informe de cuotas por pool y el estado de cada sonda (por que no puede correr).
+  *Adaptacion*: epoch en segundos en vez de `time::OffsetDateTime` (el daemon no depende
+  de `time`); los tipos `State`/`Health` del crate propio del upstream son tipos nuevos
+  y autocontenidos (el modulo no depende de ningun otro modulo del daemon).
+- **`rust-core/src/agent_debate.rs`** (de `ugurboz/openchef`, Apache-2.0): la tabla de
+  profundidad de debate por importancia (baja 0/0/0, normal 1 ronda de revision, alta
+  1 critico + 2 rondas + auditoria, critica 2 criticos + 3 rondas + auditoria), el techo
+  (3 criticos, 5 rondas), la validacion (criticos y rondas van juntos) y el presupuesto
+  por tarea (2 x pasos + 4). Con poca cuota la profundidad BAJA un nivel.
+  *Adaptacion*: `Importance` pasa a `Importancia` propia; los problemas se devuelven
+  como lista (ni `unwrap` ni `panic`).
+- **`rust-core/src/quota_saldos.rs`** (de `mizaawa/ZakoProxyCLI`, MIT): un candado POR
+  PROVEEDOR para las credenciales de un solo uso (no un candado global: los
+  proveedores que no se estorban no se serializan), que se olvida solo si nadie lo
+  tiene (`Weak`), y el reloj del refresco: una pasada inmediata y luego una cada 5
+  minutos, con los ticks PERDIDOS saltados (sin rafaga de recuperacion).
+  *Adaptacion*: `tokio::sync::Mutex` -> `std::sync::Mutex` con API de cierre
+  (`con_candado`): el candado nunca sale del daemon cogido; el intervalo de tokio con
+  `MissedTickBehavior::Skip` -> `RelojRefresco`, que hace el mismo calculo con
+  aritmetica.
+- **`crates/gates/src/aprobaciones.rs`** (de `WiggidyW/diverge-grok-bot-unofficial`, MIT):
+  las cuatro reglas de la aprobacion, que son el valor del upstream: (1) se pide una
+  vez y no se repite; (2) si el estado deja de ser `pending`, la peticion se retira;
+  (3) si alguien respondio se repite a los 3 s, y si se perdio a los 30 s; (4) al soltar
+  el conjunto se retiran todas las peticiones de pie.
+  *Adaptacion*: el upstream es async (tokio + `Notify`) y `crates/gates` es SIN
+  DEPENDENCIAS: aqui se decide QUE ACCION toca y la hace el llamante; las cuatro reglas
+  son las mismas.
+
+**Prueba de que los tests detectan la regresion** (lo que pide el metodo): con el codigo
+mutado (se ignora que el dato sea viejo; se pide una aprobacion ya pedida) CAEN 2
+tests (`un_dato_viejo_degrada_un_nivel_y_nunca_mas_alla_de_rojo` y
+`se_pide_una_vez_y_no_se_repite`). Con el codigo correcto, 19/19.
+
+**Validacion**: crate AISLADO (`#[path]` al fichero real) con
+`flock /tmp/cargo.lock cargo test --offline --lib`: 19/19 en verde;
+`rustfmt --edition 2021 --check` limpio. **El crate real `rust-core` NO se ha compilado
+en este nodo** (2 CPU / 3 GB sin swap => OOM): lo tiene que compilar el root.
+
+**Nombres de modulo**: `quota_pool`, `quota_saldos`, `agent_debate`, `aprobaciones`.
+No chocan con los anunciados por la flota (`shell_policy`, `path_jail`, `otorgamiento`,
+`dialecto_proveedor`, `sesiones_aparcadas`, `borrado_transaccional`, `regimen_cuenta`,
+`cuota_reintento`, `citas_digest`, `lectura_guardada`).
+
 
 ## Reglas para anadir una fila
 
