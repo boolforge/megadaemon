@@ -257,6 +257,11 @@ pub fn aprender() -> Value {
             let _ = std::fs::write(&ultimo, linea.to_string());
         }
     }
+    // MEASURED (2026-12-04, the boss): "apply the improvement adjustments
+    // yourself instead of me doing it by hand".  The note is not the end: the
+    // adjustments that a knob can really fix are applied (bounded and
+    // reversible) and the result travels with the note.
+    let tuning = crate::agent_ajustes::ciclo();
     json!({
         "ok": true,
         "kind": "self.improve",
@@ -275,6 +280,7 @@ pub fn aprender() -> Value {
             "error": error,
         },
         "markdown": md,
+        "tuning": tuning,
     })
 }
 

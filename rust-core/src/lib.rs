@@ -45,6 +45,7 @@ pub mod agent_coding;
 // to LEARN how it was done, so the next time it goes straight to it.
 pub mod agent_env;
 pub mod agent_core;
+pub mod agent_ajustes;
 pub mod agent_debate;
 pub mod agent_digest;
 pub mod agent_mejora;

@@ -531,11 +531,11 @@ fn main() {
                                 .max(5);
                                 if ahora.saturating_sub(ultima_config) >= cada * 60 {
                                     ultima_config = ahora;
-                                    let c = megadaemon_core::auto_config::aplicar();
+                                    let c = megadaemon_core::agent_ajustes::ciclo();
                                     let k = c.get("applied").and_then(|v| v.as_u64()).unwrap_or(0);
                                     if k > 0 {
                                         eprintln!(
-                                            "auto-mejora: {k} configuracion(es) creada(s) por el ciclo automatico"
+                                            "self-tuning: {k} adjustment(s) applied by the automatic cycle"
                                         );
                                     }
                                 }

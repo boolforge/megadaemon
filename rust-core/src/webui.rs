@@ -95,6 +95,10 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("POST", "/api/v2/delegation/keys"),
         ("GET", "/api/v2/auto-config"),
         ("POST", "/api/v2/auto-config/run"),
+        ("GET", "/api/v2/tuning"),
+        ("POST", "/api/v2/tuning/run"),
+        ("POST", "/api/v2/tuning/revert"),
+        ("POST", "/api/v2/tuning/veto"),
         ("GET", "/api/v2/gates"),
         ("GET", "/api/v2/alerts"),
         ("GET", "/api/v2/re"),
@@ -225,6 +229,10 @@ pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("POST", "/api/v2/delegation/keys", t("routes.post.api.v2.delegation.keys")),
         ("GET", "/api/v2/auto-config", t("routes.get.api.v2.auto-config")),
         ("POST", "/api/v2/auto-config/run", t("routes.post.api.v2.auto-config.run")),
+        ("GET", "/api/v2/tuning", t("routes.get.api.v2.tuning")),
+        ("POST", "/api/v2/tuning/run", t("routes.post.api.v2.tuning.run")),
+        ("POST", "/api/v2/tuning/revert", t("routes.post.api.v2.tuning.revert")),
+        ("POST", "/api/v2/tuning/veto", t("routes.post.api.v2.tuning.veto")),
         ("GET", "/api/v2/gates", t("routes.get.api.v2.gates")),
         ("GET", "/api/v2/alerts", t("routes.get.api.v2.alerts")),
         ("GET", "/api/v2/re", t("routes.get.api.v2.re")),
@@ -2532,8 +2540,13 @@ pub fn auto_config() -> Value {
 }
 
 /// Runs the learning cycle that creates configuration now.
+///
+/// MEASURED (2026-12-04, the boss): the adjustments have to be applied by
+/// the system, not by hand: this runs the whole cycle (the engine of
+/// configurations, the evaluation of the last batch and the adjustments
+/// of the patterns), so the manual run and the automatic one are the same.
 pub fn auto_config_run() -> Value {
-    crate::auto_config::aplicar()
+    crate::agent_ajustes::ciclo()
 }
 
 /// Applies the adjustments proposed by the delegation engine.
@@ -6687,6 +6700,14 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("POST", "/api/v2/delegation/auto") => ciclo_automejora(),
             ("POST", "/api/v2/delegation/keys") => crate::providers::info_de_claves(),
             ("POST", "/api/v2/auto-config/run") => auto_config_run(),
+            ("GET", "/api/v2/tuning") => crate::agent_ajustes::estado(),
+            ("POST", "/api/v2/tuning/run") => crate::agent_ajustes::ciclo(),
+            ("POST", "/api/v2/tuning/revert") => {
+                crate::agent_ajustes::revertir(n("n") as usize)
+            }
+            ("POST", "/api/v2/tuning/veto") => {
+                crate::agent_ajustes::vetar(&s("key"), n("minutes"), &s("reason"))
+            }
             ("POST", "/api/v2/share/put") => share_put(&s("path"), &s("data_b64"), &s("sha256")),
             ("POST", "/api/v2/share/chunk") => share_put_chunk(
                 &s("path"),

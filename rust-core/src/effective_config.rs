@@ -55,6 +55,7 @@ pub fn por_defecto() -> Value {
     let mut v = json!({});
     for (nombre, seccion) in [
         ("general", seccion_general()),
+        ("tuning", seccion_tuning()),
         ("seguridad", seccion_seguridad()),
         ("instrumentacion_agy", seccion_instrumentacion_agy()),
         ("auto_update", seccion_auto_update()),
@@ -898,6 +899,17 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
         ("auto_mejora.intervalo_min", 5u64, 1440u64),
         ("delegacion.ciclo_min", 1u64, 1440u64),
         ("auto_mejora.max_cambios", 1u64, 50u64),
+        ("proveedores.reintentos", 0u64, 10u64),
+        ("tuning.min_failures", 1u64, 100u64),
+        ("tuning.step_pct", 5u64, 100u64),
+        ("tuning.cooldown_min", 0u64, 1440u64),
+        ("tuning.veto_min", 0u64, 10_080u64),
+        ("tuning.timeout_max_s", 10u64, 600u64),
+        ("tuning.retries_max", 0u64, 10u64),
+        ("tuning.worse_margin_pct", 1u64, 100u64),
+        ("tuning.window_min", 5u64, 1440u64),
+        ("tuning.min_samples", 1u64, 1000u64),
+        ("tuning.history_max", 10u64, 10_000u64),
         ("agente.voz_intervalo_s", 30u64, 86_400u64),
         ("agente.voz_cooldown_s", 0u64, 86_400u64),
         ("agente.voz_max_acciones_hora", 0u64, 10_000u64),
@@ -913,6 +925,28 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The knobs of the adjustments that the agent applies by itself.
+///
+/// MEASURED (2026-12-04, the boss): "apply the improvement adjustments
+/// yourself instead of me doing it by hand".  Every knob here is read by
+/// `agent_ajustes`: the engine only changes what it can bound.
+fn seccion_tuning() -> Value {
+    json!({
+        "auto_apply": true,
+        "min_failures": 3,
+        "step_pct": 25,
+        "cooldown_min": 30,
+        "veto_min": 240,
+        "timeout_max_s": 180,
+        "retries_max": 5,
+        "rollback_if_worse": true,
+        "worse_margin_pct": 10,
+        "window_min": 60,
+        "min_samples": 5,
+        "history_max": 100
+    })
 }
 
 #[cfg(test)]
