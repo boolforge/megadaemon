@@ -706,20 +706,14 @@ fn paquetes() -> Vec<String> {
 /// of the account CANNOT be read and the cipher is not attacked.  The
 /// account is recorded as "not read" and the source says so.
 fn cuenta_propia(conn: &rusqlite::Connection, paquete: &str) -> crate::accounts::Ref {
-    if let Ok(mut stmt) = conn.prepare("SELECT e164 FROM recipients LIMIT 1") {
-        if let Ok(filas) = stmt.query_map([], |r| r.get::<_, Option<String>>(0)) {
-            for valor in filas.flatten().flatten() {
-                let valor = valor.trim().to_string();
-                if !valor.is_empty() {
-                    return crate::accounts::register(
-                        "signal",
-                        crate::accounts::Kind::Phone,
-                        &valor,
-                        &format!("{}/databases/signal.db:recipients.e164", paquete),
-                    );
-                }
-            }
-        }
+    if let Some(valor) = crate::device_accounts::valor_de(conn, "SELECT e164 FROM recipients LIMIT 1")
+    {
+        return crate::accounts::register(
+            "signal",
+            crate::accounts::Kind::Phone,
+            &valor,
+            &format!("{}/databases/signal.db:recipients.e164", paquete),
+        );
     }
     crate::accounts::unread(
         "signal",

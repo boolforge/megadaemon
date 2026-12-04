@@ -190,12 +190,13 @@ pub struct Conversation {
     pub service: String,
     /// Identificador de la conversación **dentro del servicio**.
     pub conversation_id: String,
-    /// La cuenta a la que pertenece la conversación.
+    /// The account the conversation belongs to.
     ///
-    /// MEASURED (2026-12-04, el jefe): hay varias cuentas de cada servicio y
-    /// dos conversaciones de cuentas distintas NO son la misma conversación.
-    /// La cuenta es el id `servicio::tipo::hash` (el hash del identificador
-    /// de la cuenta: el valor en claro nunca se guarda).
+    /// MEASURED (2026-12-04, the boss): there can be several accounts of
+    /// every service and two conversations of different accounts are NOT the
+    /// same conversation.  The account is the id `service::kind::hash` (the
+    /// hash of the identifier of the account: the value in clear is never
+    /// stored).
     #[serde(default)]
     pub account: String,
     /// Título legible (nombre del chat, del canal, ...).
@@ -256,12 +257,12 @@ pub fn conversation_key(service: &str, conversation_id: &str) -> String {
     format!("{}::{}", service, conversation_id)
 }
 
-/// Clave idempotente de una conversación **con su cuenta**.
+/// The idempotent key of a conversation **with its account**.
 ///
-/// MEASURED (2026-12-04, el jefe): "hay varias cuentas de cada servicio y sin
-/// eso el almacén es un caos".  La clave es `servicio::cuenta::id`: una
-/// conversación sin cuenta (importada antes de que existieran las cuentas)
-/// conserva su clave de siempre.
+/// MEASURED (2026-12-04, the boss): "there can be several accounts of every
+/// service and without that the store is chaos".  The key is
+/// `service::account::id`: a conversation without an account (imported
+/// before the accounts existed) keeps the key it always had.
 pub fn conversation_key_of(service: &str, account: &str, conversation_id: &str) -> String {
     if account.trim().is_empty() {
         conversation_key(service, conversation_id)
@@ -675,8 +676,9 @@ pub fn merge_conversation(existing: Option<Conversation>, incoming: Conversation
         return c;
     };
 
-    // MEASURED (2026-12-04, el jefe): el merge NUNCA pierde la cuenta: la
-    // que llega gana y, si no trae cuenta, se conserva la que había.
+    // MEASURED (2026-12-04, the boss): the merge NEVER loses the account:
+    // the one that arrives wins and, when it has none, the one that was
+    // there is kept.
     if !incoming.account.trim().is_empty() {
         prev.account = incoming.account.clone();
     }
@@ -2244,7 +2246,8 @@ pub fn from_sync_conversation(v: &Value, service: &str, origin: Origin) -> Optio
     Some(Conversation {
         service: service.to_string(),
         conversation_id: id.to_string(),
-        // MEASURED (2026-12-04, el jefe): la cuenta viaja con la conversación.
+        // MEASURED (2026-12-04, the boss): the account travels with the
+        // conversation.
         account: crate::accounts::Ref::from_json(v.get("account").unwrap_or(&Value::Null)).id,
         title,
         messages: msgs,

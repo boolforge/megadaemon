@@ -96,6 +96,22 @@ pub fn leer() -> Value {
     })
 }
 
+/// The value of ONE cell of a database (the identifier of an account).
+///
+/// It reads the value and FORGETS it: the caller hashes it and stores the
+/// hash.  `None` when the table (or the row) is not there.
+pub fn valor_de(conn: &Connection, sql: &str) -> Option<String> {
+    let mut stmt = conn.prepare(sql).ok()?;
+    let filas = stmt.query_map([], |r| r.get::<_, Option<String>>(0)).ok()?;
+    for valor in filas.filter_map(|r| r.ok().flatten()) {
+        let valor = valor.trim().to_string();
+        if !valor.is_empty() {
+            return Some(valor);
+        }
+    }
+    None
+}
+
 /// Reads the table `accounts` of one provider of the contacts.
 fn leer_proveedor(path: &PathBuf, provider: &str) -> Result<(usize, Vec<Value>), String> {
     let conn = Connection::open_with_flags(

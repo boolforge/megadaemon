@@ -1135,20 +1135,16 @@ fn sql_mensajes(
 /// have the country): the own phone cannot be read.  The account is then
 /// recorded as "not read" and the source says where it was looked for.
 fn cuenta_propia(conn: &rusqlite::Connection) -> crate::accounts::Ref {
-    if let Ok(mut stmt) = conn.prepare("SELECT value FROM settings WHERE key = 'phone' LIMIT 1") {
-        if let Ok(filas) = stmt.query_map([], |r| r.get::<_, Option<String>>(0)) {
-            for valor in filas.flatten().flatten() {
-                let valor = valor.trim().to_string();
-                if !valor.is_empty() {
-                    return crate::accounts::register(
-                        "telegram",
-                        crate::accounts::Kind::Phone,
-                        &valor,
-                        "telegram/cache.db:settings.phone",
-                    );
-                }
-            }
-        }
+    if let Some(valor) = crate::device_accounts::valor_de(
+        conn,
+        "SELECT value FROM settings WHERE key = 'phone' LIMIT 1",
+    ) {
+        return crate::accounts::register(
+            "telegram",
+            crate::accounts::Kind::Phone,
+            &valor,
+            "telegram/cache.db:settings.phone",
+        );
     }
     crate::accounts::unread(
         "telegram",

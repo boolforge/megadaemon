@@ -1191,7 +1191,6 @@
            filtered by the one that is chosen.  The UI only calls and paints. -->
       <div class="conv-servicios conv-servicios--cuentas" id="conv-cuentas" role="tablist" aria-label="Accounts"></div>
 
-
       <div class="conv-app" id="conv-app" data-skin="all">
         <div class="conv-panel conv-panel--lista">
           <div class="conv-panel__head">
@@ -2691,7 +2690,9 @@ async function convCargarCuentas() {
     const r = await convTool("list_accounts", args);
     const lista = r.accounts || [];
     convEstado.cuentas = {};
-    const filas = [{ id: "", label: "All the accounts", n: 0, kind: "" }];
+    let total = 0;
+    lista.forEach(function (a) { total += a.conversations || 0; });
+    const filas = [{ id: "", label: "All the accounts", n: total, kind: "" }];
     lista.forEach(function (a) {
       const id = a.id || "";
       convEstado.cuentas[id] = a.label || id;

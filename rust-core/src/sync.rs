@@ -223,12 +223,12 @@ fn run_extractor(args: &[String]) -> Result<(String, String), String> {
 
 /// Clave idempotente de una conversación.
 ///
-/// MEASURED (2026-12-04, the boss): "hay varias cuentas de cada servicio y
-/// sin eso el almacén es un caos".  La clave era `servicio::id` y las
-/// conversaciones de dos cuentas del mismo servicio se mezclaban.  Ahora la
-/// clave es `servicio::cuenta::id`: la cuenta de una conversación que no
-/// tiene cuenta (importada antes de que existieran las cuentas) es vacía y
-/// su clave es la de siempre.
+/// MEASURED (2026-12-04, the boss): "there can be several accounts of every
+/// service and without that the store is chaos".  The key was
+/// `service::id` and the conversations of two accounts of the same service
+/// were mixed.  Now the key is `service::account::id`: the account of a
+/// conversation that has none (imported before the accounts existed) is
+/// empty and its key is the one it always had.
 fn key(service: &str, account: &str, id: &str) -> String {
     if account.trim().is_empty() {
         format!("{}::{}", service, id)
@@ -237,7 +237,7 @@ fn key(service: &str, account: &str, id: &str) -> String {
     }
 }
 
-/// La cuenta que lleva un documento del almacén.
+/// The account that a document of the store carries.
 fn account_of(doc: &Value) -> crate::accounts::Ref {
     crate::accounts::Ref::from_json(doc.get("account").unwrap_or(&Value::Null))
 }
@@ -500,8 +500,8 @@ pub fn ingest_conversations(convs: Vec<Value>) -> usize {
         }
         let cuenta = account_of(&c);
         if !cuenta.is_empty() {
-            // La misma conversación importada antes (sin cuenta) se
-            // reemplaza: el almacén no guarda las dos.
+            // The same conversation imported before (without an account) is
+            // replaced: the store does not keep the two.
             let viejo = key(&svc, "", &id);
             if viejo != key(&svc, &cuenta.id, &id) {
                 store.remove(&viejo);
@@ -615,8 +615,8 @@ pub fn search(
                 continue;
             }
         }
-        // MEASURED (2026-12-04, the boss): el dueño elige por proveedor y
-        // luego por cuenta: la búsqueda también filtra por cuenta.
+        // MEASURED (2026-12-04, the boss): the owner selects by provider
+        // and then by account: the search filters by the account too.
         let cuenta = account_of(v);
         if !crate::accounts::matches(&cuenta, account) {
             continue;
@@ -773,10 +773,10 @@ pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: u
 
 /// Devuelve una conversación completa.
 ///
-/// MEASURED (2026-12-04, the boss): hay varias cuentas de cada servicio, así
-/// que la conversación se busca por servicio + id (y por cuenta cuando el
-/// dueño la elige).  Si más de una responde, gana la más reciente.  La
-/// respuesta lleva la cuenta de la conversación.
+/// MEASURED (2026-12-04, the boss): there can be several accounts of every
+/// service, so the conversation is looked for by service + id (and by the
+/// account when the owner chooses it).  If more than one answers, the most
+/// recent one wins.  The answer carries the account of the conversation.
 pub fn get_conversation(service: &str, id: &str, account: Option<&str>) -> Value {
     let store = load_store();
     let encontrada: Option<Value> = store

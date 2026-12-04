@@ -478,8 +478,8 @@ mod tests {
     #[test]
     fn the_mask_never_shows_the_identifier() {
         assert_eq!(mask(Kind::Email, "jfcarrb@gmail.com"), "jf***@***.com");
-        assert_eq!(mask(Kind::Phone, "+34600111222"), "+34***1122");
-        assert_eq!(mask(Kind::User, "239135356887278"), "2391***8278");
+        assert_eq!(mask(Kind::Phone, "+34600111222"), "+34***1222");
+        assert_eq!(mask(Kind::User, "239135356887278"), "2391***7278");
         assert_eq!(mask(Kind::GoogleId, "123456789012"), "1234***9012");
         // A short value is masked entirely.
         assert_eq!(mask(Kind::User, "abc"), "***");
