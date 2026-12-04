@@ -472,9 +472,20 @@ mod tests {
 
     impl Temporal {
         fn nuevo(nombre: &str) -> Temporal {
+            // El nombre lleva un nonce POR CORRIDA. Con solo PID y contador no
+            // es unico entre ejecuciones: el SO recicla los PID y el contador
+            // se repite, asi que dos corridas (o dos procesos a la vez, como
+            // los de los agentes) pueden acabar en el MISMO directorio y
+            // heredar los temporales que dejo la anterior. Con el nonce cada
+            // corrida tiene su directorio y los tests no se pisan.
+            let nonce = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
             let raiz = std::env::temp_dir().join(format!(
-                "md_escritura_{}_{}_{}",
+                "md_escritura_{}_{}_{}_{}",
                 std::process::id(),
+                nonce,
                 SEC_TEMPORAL.fetch_add(1, Ordering::Relaxed),
                 nombre
             ));
