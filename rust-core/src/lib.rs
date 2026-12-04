@@ -41,6 +41,9 @@ pub mod memory_admission;
 pub mod aegis;
 pub mod agent_adapters;
 pub mod agent_coding;
+// MEASURED (2026-12-04, the boss): the agent has to install what it needs and
+// to LEARN how it was done, so the next time it goes straight to it.
+pub mod agent_env;
 pub mod agent_core;
 pub mod agent_debate;
 pub mod agent_digest;

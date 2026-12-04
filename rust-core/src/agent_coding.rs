@@ -644,6 +644,24 @@ pub fn tool_definitions() -> Value {
         {
             "type": "function",
             "function": {
+                "name": "install_dependencies",
+                "description": "Install SEVERAL commands at once with the package manager that really exists on this device (pacman and the AUR helpers yay/paru on Arch, apt, apk, dnf, zypper, pkg, pip, npm, cargo, go, gem, composer...). It uses what it LEARNED on this device, searches when the package name is not the command name, falls back to the AUR by hand (git + makepkg) on Arch, verifies the install and remembers how it did it. Give it the list of commands you need; it says exactly what it tried when it cannot.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "names": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "The commands to install, e.g. [cargo, jq, python3]."
+                        }
+                    },
+                    "required": ["names"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "ast_symbols",
                 "description": "Parse a Rust (.rs) source file with Tree-sitter to extract exact symbol ranges (fn, struct, enum, trait, impl, mod) and syntax errors.",
                 "parameters": {
@@ -1306,6 +1324,36 @@ pub fn tool_install_dependency(
         ))
     }
 }
+/// Installs SEVERAL commands the task needs (the efficient path: ONE call).
+///
+/// MEASURED (2026-12-04, the boss: "it should be more proactive, be able to
+/// install dependencies and everything"): the logic lives in `agent_env`: it
+/// learns what worked on this device, uses the manager that really exists
+/// (pacman + the AUR helpers + makepkg on Arch), searches when the package
+/// name is not the command name, verifies the install and remembers it.
+pub fn tool_install_dependencies(args: &Value) -> Result<String, String> {
+    let mut nombres: Vec<String> = Vec::new();
+    if let Some(arr) = args.get("names").and_then(Value::as_array) {
+        for v in arr {
+            if let Some(s) = v.as_str() {
+                if !s.trim().is_empty() {
+                    nombres.push(s.trim().to_string());
+                }
+            }
+        }
+    }
+    for clave in ["name", "comando", "command"] {
+        if let Some(s) = args.get(clave).and_then(Value::as_str) {
+            if !s.trim().is_empty() {
+                nombres.push(s.trim().to_string());
+            }
+        }
+    }
+    if nombres.is_empty() {
+        return Err("missing 'names' (a list of commands) or 'name'".to_string());
+    }
+    Ok(crate::agent_env::instalar_varios(&nombres).to_string())
+}
 /// Executes a command via `sh -c` with timeout protection and 16KB stdout/stderr caps.
 pub fn tool_run_command(
     workspace: &Path,
@@ -1613,6 +1661,7 @@ pub fn dispatch_tool(
             "list_dir" => tool_list_dir(workspace, allow_outside, args),
             "run_command" => tool_run_command(workspace, allow_outside, args),
             "install_dependency" => tool_install_dependency(workspace, allow_outside, args),
+            "install_dependencies" => tool_install_dependencies(args),
             "antigravity" => tool_antigravity(args),
             "ast_symbols" => {
                 let raw_path = args
@@ -2245,7 +2294,7 @@ fn coding_system_prompt(workspace: &Path) -> String {
          2. Prefer `replace_file_content` with exact context over rewriting whole files.\n\
          3. Never repeat an identical failing tool call; inspect the error and adapt.\n\
          4. Once the goal is verified, respond with a concise summary without further tool calls.\n\
-         5. Be PROACTIVE: if a command you need is missing (a compiler, an interpreter, a tool), install it with `install_dependency` and keep going; only give up when it cannot be installed, and then say exactly what you tried.",
+         5. Be PROACTIVE: if commands you need are missing (a compiler, an interpreter, a tool), install them with `install_dependencies` (ONE call with the whole list; it learns what worked on this device and uses pacman/AUR on Arch) and keep going; only give up when it cannot install them, and then say exactly what you tried.",
         workspace.display()
     )
 }
