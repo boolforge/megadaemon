@@ -489,7 +489,7 @@ SOFTWARE.
 * `chrono::DateTime<Utc>` -> epoch en segundos (`i64`): el daemon no depende del crate `chrono`;
 * la app de bandeja del upstream se queda fuera: aqui no hay UI, hay el dato y su regla;
 * el proveedor se identifica por su clave (`&str`) y no por un enum propio: el catalogo de proveedores vive en su propio modulo (`kind_proveedor.rs`);
-* el texto de la ventana sale en espanol (`75% restante`, `comprobando reset`).
+* el TEXTO VISIBLE de la ventana sale en ingles (`75% left`, `checking reset`): el codigo y los comentarios van en espanol, el texto que ve el usuario va en ingles.
 
 ## `rust-core/src/kind_proveedor.rs`
 

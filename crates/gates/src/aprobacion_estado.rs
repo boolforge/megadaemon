@@ -18,8 +18,8 @@
 //!    * `permitida` / `denegada` / `aplazada` / `rechazada` son DECISIONES
 //!      sobre una PERMISION;
 //!    * `respondida` es la RESPUESTA a una PREGUNTA del agente.
-//!    Por eso `validar` rechaza "permitir una pregunta" y "responder un
-//!    comando": son estados que no se pueden mixingar.
+//!      Por eso `validar` rechaza "permitir una pregunta" y "responder un
+//!      comando": son estados que no se pueden mixingar.
 //! 3. `es_final` = el agente ya sabe como queda (no espera). `necesita_usuario`
 //!    = todavia hay que mirar la cola (pendientes y aplazadas).
 //! 4. Una peticion CADUCA a los 15 minutos: quien no contesto, caduca.
@@ -31,7 +31,7 @@
 //! * `time::OffsetDateTime` -> epoch en segundos (`i64`): el daemon no depende
 //!   del crate `time`.
 //! * El macro `string_enum!` del upstream (y su conversor a texto) se
-//!   reimplementa con `as_str` / `from_str` a mano.
+//!   reimplementa con `as_str` / `desde_str` a mano.
 //! * `Error` del upstream -> `String` con el motivo: este crate no tiene
 //!   dependencias y el llamante decide que hacer con el error.
 
@@ -79,7 +79,7 @@ impl TipoAprobacion {
 
     /// El tipo por su nombre; `None` si no se conoce.
     #[must_use]
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn desde_str(s: &str) -> Option<Self> {
         match s {
             "command" => Some(Self::Comando),
             "file_change" => Some(Self::CambioFichero),
@@ -144,7 +144,7 @@ impl EstadoAprobacion {
 
     /// El estado por su nombre; `None` si no se conoce.
     #[must_use]
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn desde_str(s: &str) -> Option<Self> {
         match s {
             "pending" => Some(Self::Pendiente),
             "allowed" => Some(Self::Permitida),
@@ -216,7 +216,6 @@ impl Decision {
     ///
     /// Devuelve el motivo del rechazo (texto), no un error tipado: el crate
     /// no tiene dependencias y el llamante decide que hacer.
-    #[must_use]
     pub fn validar(&self, tipo: TipoAprobacion) -> Result<(), String> {
         match self.estado {
             EstadoAprobacion::Permitida
@@ -423,13 +422,13 @@ mod tests {
     #[test]
     fn los_nombres_de_tipos_y_estados_van_y_vuelven() {
         for t in TipoAprobacion::ALL {
-            assert_eq!(TipoAprobacion::from_str(t.as_str()), Some(t));
+            assert_eq!(TipoAprobacion::desde_str(t.as_str()), Some(t));
         }
         for e in EstadoAprobacion::ALL {
-            assert_eq!(EstadoAprobacion::from_str(e.as_str()), Some(e));
+            assert_eq!(EstadoAprobacion::desde_str(e.as_str()), Some(e));
         }
-        assert_eq!(TipoAprobacion::from_str("nada"), None);
-        assert_eq!(EstadoAprobacion::from_str("nada"), None);
+        assert_eq!(TipoAprobacion::desde_str("nada"), None);
+        assert_eq!(EstadoAprobacion::desde_str("nada"), None);
         assert_eq!(DecididoPor::Usuario.as_str(), "user");
         assert_eq!(TIEMPO_LIMITE, Duration::from_secs(900));
     }

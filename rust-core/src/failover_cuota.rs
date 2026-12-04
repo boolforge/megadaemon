@@ -148,7 +148,7 @@ fn reset_de_ventana(cabeceras: &BTreeMap<String, String>) -> Option<Duration> {
     ["x-ratelimit-reset-requests", "x-ratelimit-reset-tokens"]
         .iter()
         .filter_map(|nombre| cabecera(cabeceras, nombre))
-        .filter_map(|texto| duracion_texto(texto))
+        .filter_map(duracion_texto)
         .max()
 }
 

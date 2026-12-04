@@ -344,13 +344,13 @@ impl EstadoProveedores {
 
 /// La cuenta atrasada corta: `13m`, `18h`, `7d`.
 ///
-/// Si el reinicio ya paso no se inventa: se dice `comprobando reset` (que el
+/// Si el reinicio ya paso no se inventa: se dice `checking reset` (que el
 /// plan se reinicie no esta probado solo porque el reloj haya pasado).
 #[must_use]
 pub fn cuenta_atras(reinicia_en: i64, ahora: i64) -> String {
     let s = reinicia_en - ahora;
     if s <= 0 {
-        return "comprobando reset".to_string();
+        return "checking reset".to_string();
     }
     let m = (s + 59) / 60;
     if m < 60 {
@@ -363,24 +363,24 @@ pub fn cuenta_atras(reinicia_en: i64, ahora: i64) -> String {
     format!("{}d", h / 24)
 }
 
-/// El valor compacto de una ventana: `75% restante` o `412 usadas`.
+/// El valor compacto de una ventana: `75% left` o `412 used`.
 ///
 /// Sin denominador valido no hay porcentaje: sale el texto de uso.
 #[must_use]
 pub fn valor_ventana(ventana: &VentanaCuota) -> Option<String> {
     if let Some(queda) = ventana.porcentaje_restante() {
-        return Some(format!("{}% restante", queda.round() as i64));
+        return Some(format!("{}% left", queda.round() as i64));
     }
     ventana.usadas_unidades.map(|usado| {
         if usado.fract() == 0.0 {
-            format!("{} usadas", usado as i64)
+            format!("{} used", usado as i64)
         } else {
-            format!("{usado:.1} usadas")
+            format!("{usado:.1} used")
         }
     })
 }
 
-/// La fila de una ventana: `Claude: 75% restante | 7h`.
+/// La fila de una ventana: `Claude: 75% left | 7h`.
 #[must_use]
 pub fn fila_ventana(ventana: &VentanaCuota, ahora: i64, viejo: bool) -> Option<String> {
     let valor = valor_ventana(ventana)?;
@@ -389,7 +389,7 @@ pub fn fila_ventana(ventana: &VentanaCuota, ahora: i64, viejo: bool) -> Option<S
         fila.push_str(&format!(" | {}", cuenta_atras(reinicio, ahora)));
     }
     if viejo {
-        fila.push_str(" (viejo)");
+        fila.push_str(" (stale)");
     }
     Some(fila)
 }
@@ -490,7 +490,7 @@ mod tests {
         let viejo = instantanea.es_vieja(recogido + STALE_AFTER_SECS);
         assert_eq!(
             fila_ventana(&instantanea.ventanas[0], recogido + STALE_AFTER_SECS, viejo),
-            Some("Copilot: 50% restante (viejo)".to_string())
+            Some("Copilot: 50% left (stale)".to_string())
         );
     }
 
@@ -559,8 +559,8 @@ mod tests {
         assert_eq!(cuenta_atras(ahora + 18 * 3600, ahora), "18h");
         assert_eq!(cuenta_atras(ahora + 47 * 3600, ahora), "47h");
         assert_eq!(cuenta_atras(ahora + 12 * 60, ahora), "12m");
-        assert_eq!(cuenta_atras(ahora, ahora), "comprobando reset");
-        assert_eq!(cuenta_atras(ahora - 10, ahora), "comprobando reset");
+        assert_eq!(cuenta_atras(ahora, ahora), "checking reset");
+        assert_eq!(cuenta_atras(ahora - 10, ahora), "checking reset");
     }
 
     #[test]

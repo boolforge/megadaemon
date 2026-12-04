@@ -20,7 +20,7 @@
 //!    proxy) no puede inundar al que lee.
 //! 3. El token se lee del FICHERO del usuario y con un tope duro (16 KB + 1
 //!    para notar el desbordamiento), y se suelta en cuanto se usa. Nunca se
-//!   Interpolan valores de un fichero de entorno de operador.
+//!    Interpolan valores de un fichero de entorno de operador.
 //! 4. El servidor tiene que ser LOCAL: `http`/`https`, host literal de bucle
 //!    (`127.0.0.1` o `[::1]`), puerto obligatorio, sin usuario ni contrasena en
 //!    la URL, sin ruta, sin consulta y sin fragmento. Y sin redirecciones: una
@@ -121,7 +121,7 @@ pub fn valida_url(url: &str) -> Result<(), ErrorConcesion> {
     };
     // La autoridad acaba en la primera barra, interrogacion o almohadilla.
     let fin = resto
-        .find(|c| c == '/' || c == '?' || c == '#')
+        .find(|c| ['/', '?', '#'].contains(&c))
         .unwrap_or(resto.len());
     let (autoridad, cola) = resto.split_at(fin);
     if !cola.is_empty() && cola != "/" {
