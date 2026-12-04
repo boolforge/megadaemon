@@ -61,7 +61,10 @@ jobs:
           umask 077
           ENVF="$RUNNER_TEMP/mirror.env"
           : > "$ENVF"
-          echo "MD_MIRROR_NAMES=gitlab codeberg gitea" >> "$ENVF"
+          # The value has SPACES: it is quoted or the shell that sources the
+          # file would run "codeberg" as a command (MEASURED 2026-12-04, run
+          # 47436475788: exit 127).
+          echo "MD_MIRROR_NAMES='gitlab codeberg gitea'" >> "$ENVF"
           echo "MD_MIRROR_USER=${MD_MIRROR_USER:-oauth2}" >> "$ENVF"
           _n=gitlab
           _u="$URL_GITLAB"
