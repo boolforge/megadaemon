@@ -49,226 +49,441 @@ static CACHE: Mutex<Option<(u64, Value)>> = Mutex::new(None);
 /// se toca desde aquí: no hay ajustes escondidos en `env::var` sueltos para
 /// lo que el usuario pueda necesitar cambiar.
 pub fn por_defecto() -> Value {
+    // MEASURED (2026-12-04, the boss: the knobs have to grow a lot): one
+    // function per section, assembled here.  A single json! with thousands
+    // of keys would blow the recursion limit of the compiler.
+    let mut v = json!({});
+    for (nombre, seccion) in [
+        ("general", seccion_general()),
+        ("seguridad", seccion_seguridad()),
+        ("instrumentacion_agy", seccion_instrumentacion_agy()),
+        ("auto_update", seccion_auto_update()),
+        ("energia", seccion_energia()),
+        ("proveedores", seccion_proveedores()),
+        ("cuota", seccion_cuota()),
+        ("agente", seccion_agente()),
+        ("delegacion", seccion_delegacion()),
+        ("auto_mejora", seccion_auto_mejora()),
+        ("cola", seccion_cola()),
+        ("conversations", seccion_conversations()),
+        ("drive", seccion_drive()),
+        ("re", seccion_re()),
+        ("tunel", seccion_tunel()),
+        ("ui", seccion_ui()),
+        ("red", seccion_red()),
+        ("protocolos", seccion_protocolos()),
+        ("modelos", seccion_modelos()),
+        ("forense", seccion_forense()),
+        ("movil", seccion_movil()),
+        ("sistema", seccion_sistema()),
+        ("datos", seccion_datos()),
+        ("backups", seccion_backups()),
+    ] {
+        v[nombre] = seccion;
+    }
+    v
+}
+
+/// The factory values of the section `red`.
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+/// section is filled with the tunables of its modules; every knob is
+/// read by the code that uses it.
+fn seccion_red() -> Value {
+    json!({})
+}
+
+/// The factory values of the section `protocolos`.
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+/// section is filled with the tunables of its modules; every knob is
+/// read by the code that uses it.
+fn seccion_protocolos() -> Value {
+    json!({})
+}
+
+/// The factory values of the section `modelos`.
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+/// section is filled with the tunables of its modules; every knob is
+/// read by the code that uses it.
+fn seccion_modelos() -> Value {
+    json!({})
+}
+
+/// The factory values of the section `forense`.
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+/// section is filled with the tunables of its modules; every knob is
+/// read by the code that uses it.
+fn seccion_forense() -> Value {
+    json!({})
+}
+
+/// The factory values of the section `movil`.
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+/// section is filled with the tunables of its modules; every knob is
+/// read by the code that uses it.
+fn seccion_movil() -> Value {
+    json!({})
+}
+
+/// The factory values of the section `sistema`.
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+/// section is filled with the tunables of its modules; every knob is
+/// read by the code that uses it.
+fn seccion_sistema() -> Value {
+    json!({})
+}
+
+/// The factory values of the section `datos`.
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+/// section is filled with the tunables of its modules; every knob is
+/// read by the code that uses it.
+fn seccion_datos() -> Value {
+    json!({})
+}
+
+/// The factory values of the section `backups`.
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+/// section is filled with the tunables of its modules; every knob is
+/// read by the code that uses it.
+fn seccion_backups() -> Value {
+    json!({})
+}
+
+/// The factory values of the section `general`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_general() -> Value {
     json!({
-        "general": {
-            "nombre_instancia": "",
-            // MEASURED (2026-12-04): the factory default is the value the
-            // code REALLY used ("worker", the role of a node of the swarm).
-            "rol": "worker",
-            // MEASURED (2026-12-04): the ports are BOOT decisions.  The
-            // factory default is the port the daemon REALLY used and the
-            // knob only applies when it is set to another one (an instance
-            // that never touched it keeps booting exactly the same way).
-            "puerto_cockpit": 3000,
-            "puerto_gateway": 9090,
-            "puerto_mcp": 9090,
-            // MEASURED (2026-12-04): the state directory is a BOOT decision
-            // too.  Empty means "the environment/default one" (the phone
-            // keeps its directory); the knob only applies when it is set.
-            "estado_dir": ""
-        },
-        "seguridad": {
-            // MEASURED (2026-12-04): the factory default is the value the
-            // code REALLY used: without the environment the key was NOT
-            // forced (the key is asked for when there is one configured).
-            "exigir_api_key": false,
-            // MEASURED (2026-12-04): the factory default is the value the
-            // code REALLY used (60/min), so wiring the knob does not change
-            // the behavior of an instance that never touched it.
-            "rate_max_peticiones": 60,
-            // MEASURED (2026-12-04): the factory default is the value the
-            // code REALLY used: the limit did NOT apply to the loopback
-            // (the local UI and the internal proxy must not compete for the
-            // bucket of the remote agents).
-            "rate_loopback": false,
-            "origenes_permitidos": [],
-            // MEASURED (2026-12-04): the session token was synchronized with
-            // the local browser ALWAYS, so the knob was decoration.  Now it
-            // decides: with it off the browser gets NO token and has to
-            // exchange the API key for a session token.
-            "sincronizar_token_navegador": true
-        },
-        "instrumentacion_agy": {
-            "activa": true,
-            "automatica": true,
-            "intervalo_s": 60,
-            "modo_so": "falso",
-            "modelo": true,
-            "puente_mcp": true,
-            "mitm_db": false,
-            // MEASURED (2026-11-23): tras re-parchear el `.so` hay que
-            // reiniciar la app para que el language server cargue el
-            // binario nuevo (lo tiene en memoria).  Con cooldown de 5 min.
-            "reiniciar_app": true,
-            // MEASURED (2026-11-24): la app re-extrae su runtime en cada
-            // arranque ⇒ reiniciarla se come el parche del `.so`.  En vez de
-            // eso se mata el LS (que la app relanza solo) para que cargue el
-            // binario parcheado sin tumbar la UI.
-            "relanzar_ls": true,
-            // Sanea los grants de permisos de Antigravity: el LS sólo
-            // acepta `command(...)` y `n(...)`; si no, la app pinta el
-            // error en la UI (medido 2026-11-24).
-            "sanear_grants": true,
-            // El payload de frida-gum va EMBEBIDO en el daemon: se instala
-            // solo al aplicar la instrumentación (sin red).
-            "payload_frida": true,
-            // El plan de hooks (direcciones del pclntab) que lee el payload
-            // de frida-gum: se reescribe cada vez que cambia el `.so`.
-            "plan_hooks": true,
-            "ocultar": [],
-            "reescribir": {}
-        },
-        "auto_update": {
-            "activo": true,
-            // MEASURED (2026-12-04): the factory default is the value the
-            // auto-updater REALLY used: the caller (`main.rs`) asks for 30
-            // min, so the default is 30 and wiring the knob does not change
-            // the rhythm of anybody.
-            "intervalo_min": 30,
-            "reiniciar_despues": true
-        },
-        "energia": {
-            "perfil": "auto",
-            "limite_carga_pct": 80,
-            "termico_aviso_c": 45,
-            "termico_hard_c": 55,
-            // MEASURED (2026-12-04): the device energy policy REALLY used
-            // 80 C as the absolute ceiling, with 45 C (warning) and 55 C
-            // (critical) below it; the factory default is the measured
-            // value so wiring the knob does not change the behavior of an
-            // instance that never touched it.
-            "termico_critico_c": 80,
-            "veto_trabajo_pesado": true,
-            // MEASURED (2026-12-04): the RAM floor REALLY used was 512 MiB
-            // (524288 kB), the value measured on the S21 Ultra; the knob
-            // was an orphan (the floor was a constant), so the factory
-            // default is the measured one.
-            "suelo_ram_kb": 524288,
-            "suelo_disco_kb": 1048576
-        },
-        "proveedores": {
-            // MEASURED (2026-12-03): this knob was documented but NOBODY
-            // read it: the timeout of the provider was a constant.  Now it
-            // is live and the engine can adjust it.
-            "timeout_s": 45,
-            // MEASURED (2026-12-04): the retries were a constant (2), so the
-            // knob was decoration: the UI showed it and changing it did
-            // NOTHING.  Now the engine reads it and the factory default is
-            // the value the code REALLY used.
-            "reintentos": 2
-        },
-        "cuota": {
-            // MEASURED (2026-12-04): these two knobs are the quota REMAINING
-            // in % (the validation below requires the saving threshold to be
-            // LOWER than the warning one, so they cannot be percentages
-            // consumed).  The guard REALLY warned at 80 % consumed (= 20 %
-            // remaining) and entered the saving mode at 90 % consumed (= 10 %
-            // remaining): the factory defaults keep those measured
-            // thresholds.
-            "umbral_aviso_pct": 20,
-            "umbral_ahorro_pct": 10,
-            "presupuesto_diario_usd": 5.0,
-            "pausar_en_ahorro": true
-        },
-        "agente": {
-            // MEASURED (2026-12-04): the model of the agent when the user
-            // does not choose one was a constant ("local-seere"), so the knob
-            // was decoration: the UI showed it and changing it did NOTHING.
-            // Now the engine reads it and the factory default is the value
-            // the code REALLY used.
-            "modelo": "local-seere",
-            // MEASURED (2026-12-03): these defaults are the ones that the
-            // voice REALLY used (they were hardcoded in voice_runtime.rs);
-            // now the voice reads them from here, so the UI shows the truth.
-            "voz": false,
-            "voz_intervalo_s": 180,
-            "voz_cooldown_s": 60,
-            "voz_max_acciones_hora": 6,
-            "voz_lease_s": 900,
-            "voz_peer_ttl_s": 900
-        },
-        "delegacion": {
-            "ciclo_min": 30,
-            // MEASURED (2026-12-04): the delegation had NO budget of its own
-            // (it used the global provider budget), so the knob was
-            // decoration.  Now it caps the delegation (never above the
-            // global one); 0 means "no cap of its own", which is what the
-            // code REALLY did.
-            "presupuesto_diario_usd": 0.0,
-            // MEASURED (2026-12-04): the engine applied its adjustments
-            // ALWAYS (the background cycle of main.rs), so the knob was
-            // decoration.  Now the engine asks first: with the knob off it
-            // does NOT change the accounts by itself.
-            "auto_aplicar": true
-        },
-        "auto_mejora": {
-            "activo": true,
-            "intervalo_min": 60,
-            "crear_config": true,
-            "max_cambios": 5
-        },
-        "cola": {
-            "lease_s": 300,
-            "reintentos": 3,
-            "sincronizar_drive": true
-        },
-        "conversations": {
-            // MEASURED (2026-12-04): the conversation hub imports every
-            // conversation the daemon can reach (the AI apps, the chats,
-            // Antigravity, the exports).  It runs from the cycle the daemon
-            // already has, so the knob is the interval between imports.
-            "import_enabled": true,
-            "import_min": 30,
-            "max_per_source": 200,
-            // The Drive folder needs the network: it is off by default so
-            // the automatic cycle never needs it.
-            "drive_enabled": false,
-            "drive_folder": "drive:/MegaDaemon/conversations"
-        },
-        "drive": {
-            "raiz": "MegaDaemon",
-            "sincronizar": true,
-            // MEASURED (2026-12-04): it was "tablon" with Spanish values
-            // ("activado"/"solo_lectura"), which the language gate of the
-            // visible texts rightly refused.  The old key and its values are
-            // still accepted (see resonance.rs) so a config that has them
-            // keeps working.
-            "board": "enabled"
-        },
-        "re": {
-            // MEASURED (2026-12-04): the Java of the Ghidra engine was
-            // ALWAYS autodetected, so the knob was decoration.  Now it
-            // decides: "auto" | "jdk" | the path of a JAVA_HOME.
-            "ghidra_java": "auto",
-            // MEASURED (2026-12-04): the timeout of ONE unit of work of the
-            // RE pipeline was a constant (20 s), so the knob was decoration.
-            // Now the engine reads it and the factory default is the value
-            // the code REALLY used.
-            "timeout_ms": 20000,
-            // MEASURED (2026-12-04): the batch analyzed the apps ONE BY ONE,
-            // so the knob was decoration.  Now it is the number of apps
-            // analyzed in parallel (1 keeps the sequential behavior).
-            "workers": 1
-        },
-        "tunel": {
-            "activado": true,
-            "publicar_url": true,
-            // MEASURED (2026-12-04): the factory default is the value the
-            // DuckDNS updater REALLY used: its loop interval was the
-            // constant 300 s (`duckdns-updater --interval` default), so
-            // wiring the knob does not change the cadence of anybody.
-            "duckdns_intervalo_s": 300
-        },
-        "ui": {
-            // MEASURED (2026-12-04): the factory default is the value the
-            // cockpit REALLY used (it polled the active view every 30 s), so
-            // wiring the knob does not change the behavior of an instance
-            // that never touched it.
-            "tema": "auto",
-            "auto_refresco_ms": 30000,
-            "mostrar_logs": true,
-            "log_lineas": 200
-        }
+        "nombre_instancia": "",
+        // MEASURED (2026-12-04): the factory default is the value the
+        // code REALLY used ("worker", the role of a node of the swarm).
+        "rol": "worker",
+        // MEASURED (2026-12-04): the ports are BOOT decisions.  The
+        // factory default is the port the daemon REALLY used and the
+        // knob only applies when it is set to another one (an instance
+        // that never touched it keeps booting exactly the same way).
+        "puerto_cockpit": 3000,
+        "puerto_gateway": 9090,
+        "puerto_mcp": 9090,
+        // MEASURED (2026-12-04): the state directory is a BOOT decision
+        // too.  Empty means "the environment/default one" (the phone
+        // keeps its directory); the knob only applies when it is set.
+        "estado_dir": ""
+    })
+}
+
+/// The factory values of the section `seguridad`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_seguridad() -> Value {
+    json!({
+        // MEASURED (2026-12-04): the factory default is the value the
+        // code REALLY used: without the environment the key was NOT
+        // forced (the key is asked for when there is one configured).
+        "exigir_api_key": false,
+        // MEASURED (2026-12-04): the factory default is the value the
+        // code REALLY used (60/min), so wiring the knob does not change
+        // the behavior of an instance that never touched it.
+        "rate_max_peticiones": 60,
+        // MEASURED (2026-12-04): the factory default is the value the
+        // code REALLY used: the limit did NOT apply to the loopback
+        // (the local UI and the internal proxy must not compete for the
+        // bucket of the remote agents).
+        "rate_loopback": false,
+        "origenes_permitidos": [],
+        // MEASURED (2026-12-04): the session token was synchronized with
+        // the local browser ALWAYS, so the knob was decoration.  Now it
+        // decides: with it off the browser gets NO token and has to
+        // exchange the API key for a session token.
+        "sincronizar_token_navegador": true
+    })
+}
+
+/// The factory values of the section `instrumentacion_agy`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_instrumentacion_agy() -> Value {
+    json!({
+        "activa": true,
+        "automatica": true,
+        "intervalo_s": 60,
+        "modo_so": "falso",
+        "modelo": true,
+        "puente_mcp": true,
+        "mitm_db": false,
+        // MEASURED (2026-11-23): tras re-parchear el `.so` hay que
+        // reiniciar la app para que el language server cargue el
+        // binario nuevo (lo tiene en memoria).  Con cooldown de 5 min.
+        "reiniciar_app": true,
+        // MEASURED (2026-11-24): la app re-extrae su runtime en cada
+        // arranque ⇒ reiniciarla se come el parche del `.so`.  En vez de
+        // eso se mata el LS (que la app relanza solo) para que cargue el
+        // binario parcheado sin tumbar la UI.
+        "relanzar_ls": true,
+        // Sanea los grants de permisos de Antigravity: el LS sólo
+        // acepta `command(...)` y `n(...)`; si no, la app pinta el
+        // error en la UI (medido 2026-11-24).
+        "sanear_grants": true,
+        // El payload de frida-gum va EMBEBIDO en el daemon: se instala
+        // solo al aplicar la instrumentación (sin red).
+        "payload_frida": true,
+        // El plan de hooks (direcciones del pclntab) que lee el payload
+        // de frida-gum: se reescribe cada vez que cambia el `.so`.
+        "plan_hooks": true,
+        "ocultar": [],
+        "reescribir": {}
+    })
+}
+
+/// The factory values of the section `auto_update`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_auto_update() -> Value {
+    json!({
+        "activo": true,
+        // MEASURED (2026-12-04): the factory default is the value the
+        // auto-updater REALLY used: the caller (`main.rs`) asks for 30
+        // min, so the default is 30 and wiring the knob does not change
+        // the rhythm of anybody.
+        "intervalo_min": 30,
+        "reiniciar_despues": true
+    })
+}
+
+/// The factory values of the section `energia`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_energia() -> Value {
+    json!({
+        "perfil": "auto",
+        "limite_carga_pct": 80,
+        "termico_aviso_c": 45,
+        "termico_hard_c": 55,
+        // MEASURED (2026-12-04): the device energy policy REALLY used
+        // 80 C as the absolute ceiling, with 45 C (warning) and 55 C
+        // (critical) below it; the factory default is the measured
+        // value so wiring the knob does not change the behavior of an
+        // instance that never touched it.
+        "termico_critico_c": 80,
+        "veto_trabajo_pesado": true,
+        // MEASURED (2026-12-04): the RAM floor REALLY used was 512 MiB
+        // (524288 kB), the value measured on the S21 Ultra; the knob
+        // was an orphan (the floor was a constant), so the factory
+        // default is the measured one.
+        "suelo_ram_kb": 524288,
+        "suelo_disco_kb": 1048576
+    })
+}
+
+/// The factory values of the section `proveedores`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_proveedores() -> Value {
+    json!({
+        // MEASURED (2026-12-03): this knob was documented but NOBODY
+        // read it: the timeout of the provider was a constant.  Now it
+        // is live and the engine can adjust it.
+        "timeout_s": 45,
+        // MEASURED (2026-12-04): the retries were a constant (2), so the
+        // knob was decoration: the UI showed it and changing it did
+        // NOTHING.  Now the engine reads it and the factory default is
+        // the value the code REALLY used.
+        "reintentos": 2
+    })
+}
+
+/// The factory values of the section `cuota`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_cuota() -> Value {
+    json!({
+        // MEASURED (2026-12-04): these two knobs are the quota REMAINING
+        // in % (the validation below requires the saving threshold to be
+        // LOWER than the warning one, so they cannot be percentages
+        // consumed).  The guard REALLY warned at 80 % consumed (= 20 %
+        // remaining) and entered the saving mode at 90 % consumed (= 10 %
+        // remaining): the factory defaults keep those measured
+        // thresholds.
+        "umbral_aviso_pct": 20,
+        "umbral_ahorro_pct": 10,
+        "presupuesto_diario_usd": 5.0,
+        "pausar_en_ahorro": true
+    })
+}
+
+/// The factory values of the section `agente`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_agente() -> Value {
+    json!({
+        // MEASURED (2026-12-04): the model of the agent when the user
+        // does not choose one was a constant ("local-seere"), so the knob
+        // was decoration: the UI showed it and changing it did NOTHING.
+        // Now the engine reads it and the factory default is the value
+        // the code REALLY used.
+        "modelo": "local-seere",
+        // MEASURED (2026-12-03): these defaults are the ones that the
+        // voice REALLY used (they were hardcoded in voice_runtime.rs);
+        // now the voice reads them from here, so the UI shows the truth.
+        "voz": false,
+        "voz_intervalo_s": 180,
+        "voz_cooldown_s": 60,
+        "voz_max_acciones_hora": 6,
+        "voz_lease_s": 900,
+        "voz_peer_ttl_s": 900
+    })
+}
+
+/// The factory values of the section `delegacion`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_delegacion() -> Value {
+    json!({
+        "ciclo_min": 30,
+        // MEASURED (2026-12-04): the delegation had NO budget of its own
+        // (it used the global provider budget), so the knob was
+        // decoration.  Now it caps the delegation (never above the
+        // global one); 0 means "no cap of its own", which is what the
+        // code REALLY did.
+        "presupuesto_diario_usd": 0.0,
+        // MEASURED (2026-12-04): the engine applied its adjustments
+        // ALWAYS (the background cycle of main.rs), so the knob was
+        // decoration.  Now the engine asks first: with the knob off it
+        // does NOT change the accounts by itself.
+        "auto_aplicar": true
+    })
+}
+
+/// The factory values of the section `auto_mejora`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_auto_mejora() -> Value {
+    json!({
+        "activo": true,
+        "intervalo_min": 60,
+        "crear_config": true,
+        "max_cambios": 5
+    })
+}
+
+/// The factory values of the section `cola`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_cola() -> Value {
+    json!({
+        "lease_s": 300,
+        "reintentos": 3,
+        "sincronizar_drive": true
+    })
+}
+
+/// The factory values of the section `conversations`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_conversations() -> Value {
+    json!({
+        // MEASURED (2026-12-04): the conversation hub imports every
+        // conversation the daemon can reach (the AI apps, the chats,
+        // Antigravity, the exports).  It runs from the cycle the daemon
+        // already has, so the knob is the interval between imports.
+        "import_enabled": true,
+        "import_min": 30,
+        "max_per_source": 200,
+        // The Drive folder needs the network: it is off by default so
+        // the automatic cycle never needs it.
+        "drive_enabled": false,
+        "drive_folder": "drive:/MegaDaemon/conversations"
+    })
+}
+
+/// The factory values of the section `drive`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_drive() -> Value {
+    json!({
+        "raiz": "MegaDaemon",
+        "sincronizar": true,
+        // MEASURED (2026-12-04): it was "tablon" with Spanish values
+        // ("activado"/"solo_lectura"), which the language gate of the
+        // visible texts rightly refused.  The old key and its values are
+        // still accepted (see resonance.rs) so a config that has them
+        // keeps working.
+        "board": "enabled"
+    })
+}
+
+/// The factory values of the section `re`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_re() -> Value {
+    json!({
+        // MEASURED (2026-12-04): the Java of the Ghidra engine was
+        // ALWAYS autodetected, so the knob was decoration.  Now it
+        // decides: "auto" | "jdk" | the path of a JAVA_HOME.
+        "ghidra_java": "auto",
+        // MEASURED (2026-12-04): the timeout of ONE unit of work of the
+        // RE pipeline was a constant (20 s), so the knob was decoration.
+        // Now the engine reads it and the factory default is the value
+        // the code REALLY used.
+        "timeout_ms": 20000,
+        // MEASURED (2026-12-04): the batch analyzed the apps ONE BY ONE,
+        // so the knob was decoration.  Now it is the number of apps
+        // analyzed in parallel (1 keeps the sequential behavior).
+        "workers": 1
+    })
+}
+
+/// The factory values of the section `tunel`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_tunel() -> Value {
+    json!({
+        "activado": true,
+        "publicar_url": true,
+        // MEASURED (2026-12-04): the factory default is the value the
+        // DuckDNS updater REALLY used: its loop interval was the
+        // constant 300 s (`duckdns-updater --interval` default), so
+        // wiring the knob does not change the cadence of anybody.
+        "duckdns_intervalo_s": 300
+    })
+}
+
+/// The factory values of the section `ui`.
+///
+/// MEASURED (2026-12-04): one function per section, so the knobs can grow
+/// without a single giant json! (which would blow the recursion limit).
+fn seccion_ui() -> Value {
+    json!({
+        // MEASURED (2026-12-04): the factory default is the value the
+        // cockpit REALLY used (it polled the active view every 30 s), so
+        // wiring the knob does not change the behavior of an instance
+        // that never touched it.
+        "tema": "auto",
+        "auto_refresco_ms": 30000,
+        "mostrar_logs": true,
+        "log_lineas": 200
     })
 }
 

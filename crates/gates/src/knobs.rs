@@ -50,22 +50,41 @@ pub fn documentados(raiz: &Path) -> BTreeSet<String> {
     };
     let mut out = BTreeSet::new();
     let mut pila: Vec<String> = Vec::new();
+    let mut seccion = String::new();
     let mut dentro = false;
     for linea in texto.lines() {
         let s = linea.trim();
         if !dentro {
-            if linea.contains("pub fn por_defecto()") {
-                dentro = true;
+            // MEASURED (2026-12-04): the configuration is ONE function per
+            // section (`fn seccion_<nombre>() -> Value`), assembled by
+            // `por_defecto()`: a single json! with thousands of keys would
+            // blow the recursion limit of the compiler.  The section of a key
+            // is the name of its function.
+            if let Some(resto) = s.strip_prefix("fn seccion_") {
+                if let Some(nombre) = resto.split('(').next() {
+                    let nombre = nombre.trim().to_string();
+                    if !nombre.is_empty() {
+                        seccion = nombre;
+                        dentro = true;
+                        pila.clear();
+                    }
+                }
             }
             continue;
         }
-        // The end of the `json!({...})`.
+        // The end of the `json!({...})` of the section.
         if s.ends_with("})") {
-            break;
+            dentro = false;
+            pila.clear();
+            continue;
         }
         // The end of a group: `},`.
         if s.starts_with('}') {
             pila.pop();
+            continue;
+        }
+        // The opening of the macro itself (`json!({`) is not a group.
+        if s.starts_with("json!") {
             continue;
         }
         // The opening of a group: `"clave": {`.
@@ -87,9 +106,8 @@ pub fn documentados(raiz: &Path) -> BTreeSet<String> {
             if clave.is_empty() || clave.starts_with("//") {
                 continue;
             }
-            if let Some(padre) = pila.last() {
-                out.insert(format!("{}.{}", padre, clave));
-            }
+            let padre = pila.last().cloned().unwrap_or_else(|| seccion.clone());
+            out.insert(format!("{}.{}", padre, clave));
         }
     }
     out
@@ -211,7 +229,7 @@ pub fn self_test() -> bool {
     if fs::create_dir_all(raiz.join("rust-core/src")).is_err() {
         return false;
     }
-    let cfg = "pub fn por_defecto() -> Value {\n    json!({\n        \"cola\": {\n            \"lease_s\": 300,\n            \"reintentos\": 3\n        }\n    })\n}\n";
+    let cfg = "fn seccion_cola() -> Value {\n    json!({\n        \"lease_s\": 300,\n        \"reintentos\": 3\n    })\n}\n";
     let consumidor = "fn f() {\n    let x = crate::effective_config::u64_de(\"cola.lease_s\", 300);\n    let _ = x;\n}\n";
     let _ = fs::write(raiz.join("rust-core/src/effective_config.rs"), cfg);
     let _ = fs::write(raiz.join("rust-core/src/cola.rs"), consumidor);
