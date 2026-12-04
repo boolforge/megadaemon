@@ -47,9 +47,7 @@
 
 use serde_json::{json, Value};
 
-use crate::providers::{
-    LlmTransport, LocalFallback,
-};
+use crate::providers::{LlmTransport, LocalFallback};
 
 /// Alias que significan "el modelo es MegaDaemon" (routing completo).
 pub const MEGADAEMON_ALIASES: &[&str] = &["megadaemon", "auto", "default", "megadaemon/router"];
@@ -336,6 +334,70 @@ pub fn tools_para_el_chat() -> Vec<Value> {
     out
 }
 
+/// The tool call a model wrote as TEXT (for the models that do not speak
+/// structured tool calling): the first balanced JSON object with a
+/// `tool`/`name` that is one of the offered tools, and its arguments.
+fn tool_call_de_texto(texto: &str, permitidos: &[String]) -> Option<(String, Value)> {
+    let bytes = texto.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'{' {
+            i += 1;
+            continue;
+        }
+        let mut nivel = 0i32;
+        let mut en_cadena = false;
+        let mut escape = false;
+        let mut fin: Option<usize> = None;
+        for j in i..bytes.len() {
+            let c = bytes[j];
+            if en_cadena {
+                if escape {
+                    escape = false;
+                } else if c == b'\\' {
+                    escape = true;
+                } else if c == b'"' {
+                    en_cadena = false;
+                }
+                continue;
+            }
+            match c {
+                b'"' => en_cadena = true,
+                b'{' => nivel += 1,
+                b'}' => {
+                    nivel -= 1;
+                    if nivel == 0 {
+                        fin = Some(j + 1);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some(fin) = fin else { break };
+        if let Ok(v) = serde_json::from_str::<Value>(&texto[i..fin]) {
+            let nombre = v
+                .get("tool")
+                .or_else(|| v.get("name"))
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if !nombre.is_empty() && permitidos.iter().any(|p| p == &nombre) {
+                let args = v
+                    .get("arguments")
+                    .or_else(|| v.get("args"))
+                    .or_else(|| v.get("parameters"))
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
+                return Some((nombre, args));
+            }
+        }
+        i = fin;
+    }
+    None
+}
+
 pub fn chat_completions_with(
     body: &Value,
     deps: &crate::providers::ChatDeps<'_>,
@@ -441,7 +503,7 @@ pub fn chat_completions_with(
             0,
             json!({
                 "role": "system",
-                "content": "You are MegaDaemon, the agent of the phone. Answer in the SAME language as the last message of the user (Spanish if they write in Spanish). You have tools: use them when the user asks for something that needs them, and answer with the real data they return. Do not invent tools that are not in the list.",
+                "content": "You are MegaDaemon, the agent of the phone. Answer in the SAME language as the last message of the user (Spanish if they write in Spanish). You have tools: use them when the user asks for something that needs them, and answer with the real data they return. Do not invent tools that are not in the list. If you cannot use the tool-calling interface, answer ONLY with a JSON object like {\"tool\": \"<name>\", \"arguments\": {}} and nothing else: the daemon executes it and gives you the result.",
             }),
         );
     }
@@ -456,6 +518,23 @@ pub fn chat_completions_with(
         deps,
     );
     let mut tools_ejecutadas: Vec<Value> = Vec::new();
+    // MEASURED (2026-12-04, phone): the default provider does NOT speak
+    // structured tool calling, so the tools travel in the system prompt and
+    // the model ANSWERED IN PROSE ("I do not have that tool").  The call it
+    // writes as text is parsed here, so the chat is agentic with ANY model.
+    let mut llamada_texto: Option<(String, Value)> = None;
+    if res.tool_calls.is_empty() && quiere_tools && !tools_chat.is_empty() {
+        let permitidos: Vec<String> = tools_chat
+            .iter()
+            .filter_map(|t| {
+                t.get("function")
+                    .and_then(|f| f.get("name"))
+                    .and_then(|n| n.as_str())
+                    .map(|s| s.to_string())
+            })
+            .collect();
+        llamada_texto = tool_call_de_texto(&res.reply, &permitidos);
+    }
     if !res.tool_calls.is_empty() {
         // El modelo pidio tools: se ejecutan (una ronda) y se le devuelve el
         // resultado para que conteste con el dato de verdad.
@@ -476,7 +555,8 @@ pub fn chat_completions_with(
         for tc in &res.tool_calls {
             let salida = crate::mcp_ext::dispatch(&tc.name, &tc.arguments)
                 .unwrap_or_else(|| json!({ "error": "unknown tool" }));
-            tools_ejecutadas.push(json!({ "name": tc.name, "arguments": tc.arguments, "output": salida }));
+            tools_ejecutadas
+                .push(json!({ "name": tc.name, "arguments": tc.arguments, "output": salida }));
             msgs2.push(json!({
                 "role": "tool",
                 "tool_call_id": tc.id,
@@ -484,6 +564,31 @@ pub fn chat_completions_with(
                 "content": salida.to_string(),
             }));
         }
+        res = crate::providers::execute_chat_con_tools_with(
+            &prompt,
+            requested,
+            None,
+            system.as_deref(),
+            max_tokens,
+            &[],
+            Some(&msgs2),
+            deps,
+        );
+    } else if let Some((nombre, args)) = llamada_texto {
+        // The model wrote the call as TEXT: it is executed the same way and
+        // the real output goes back so the answer carries data, not prose.
+        let salida = crate::mcp_ext::dispatch(&nombre, &args)
+            .unwrap_or_else(|| json!({ "error": "unknown tool" }));
+        tools_ejecutadas.push(json!({ "name": nombre, "arguments": args, "output": salida }));
+        let mut msgs2 = msgs.clone();
+        msgs2.push(json!({ "role": "assistant", "content": res.reply }));
+        msgs2.push(json!({
+            "role": "user",
+            "content": format!(
+                "Tool result of {}: {}\n\nNow answer the user with the real data of that result (do not say that you do not have the tool).",
+                nombre, salida
+            ),
+        }));
         res = crate::providers::execute_chat_con_tools_with(
             &prompt,
             requested,
@@ -1730,6 +1835,39 @@ fn now_millis() -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // -----------------------------------------------------------------
+    // The tool call the model writes as TEXT
+    // -----------------------------------------------------------------
+
+    /// MEASURED (2026-12-04, phone): the default provider does not speak
+    /// structured tool calling, so the model answered in prose ("I do not
+    /// have that tool").  The call it writes as text has to be understood.
+    #[test]
+    fn la_llamada_de_tool_en_texto_se_entiende() {
+        let permitidos = vec!["system_overview".to_string(), "alerts".to_string()];
+
+        // 1) A fenced JSON object.
+        let con_valla = "Here you go:\n```json\n{\"tool\": \"system_overview\", \"arguments\": {\"x\": 1}}\n```";
+        let (n, a) = super::tool_call_de_texto(con_valla, &permitidos).expect("the fenced call");
+        assert_eq!(n, "system_overview");
+        assert_eq!(a["x"], serde_json::json!(1));
+
+        // 2) A bare object with `name` and `args`.
+        let desnudo = "{\"name\": \"alerts\", \"args\": {}}";
+        let (n, _) = super::tool_call_de_texto(desnudo, &permitidos).expect("the bare call");
+        assert_eq!(n, "alerts");
+
+        // 3) Prose without a call, and a tool that is NOT offered.
+        assert!(super::tool_call_de_texto("I cannot help with that.", &permitidos).is_none());
+        assert!(super::tool_call_de_texto("{\"tool\": \"rm_rf\"}", &permitidos).is_none());
+
+        // 4) A nested object before the call does not break the scanner.
+        let anidado = "{\"a\": {\"b\": 1}} y luego {\"tool\": \"alerts\"}";
+        let (n, _) = super::tool_call_de_texto(anidado, &permitidos)
+            .expect("the call after a nested object");
+        assert_eq!(n, "alerts");
+    }
 
     // -----------------------------------------------------------------
     // GEMINI / BYOM (Antigravity)
