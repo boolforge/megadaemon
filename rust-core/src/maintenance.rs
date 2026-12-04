@@ -62,6 +62,19 @@ pub const ACCIONES: &[&str] = &[
     "selftest",
 ];
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE MAINTENANCE
+// ---------------------------------------------------------------------------
+
+/// The actions that the dispatcher understands.
+fn acciones() -> Vec<String> {
+    let v = crate::effective_config::vector_de("sistema.mantenimiento_acciones");
+    match v {
+        Some(l) if !l.is_empty() => l,
+        _ => ACCIONES.iter().map(|x| x.to_string()).collect::<Vec<String>>(),
+    }
+}
+
 /// El dispatcher: una acción + sus parámetros → un JSON.
 ///
 /// NUNCA entra en pánico: un fallo se devuelve como
@@ -174,7 +187,7 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::mobile::instalador::Config)
         otra => json!({
             "ok": false,
             "error": format!("unknown action: {otra}"),
-            "acciones": ACCIONES,
+            "acciones": acciones(),
         }),
     }
 }
@@ -206,7 +219,7 @@ pub fn estado(cfg: &crate::mobile::instalador::Config) -> Value {
         "actualizacion": auto.a_json(),
         "entorno": entorno.iter().map(eslabon_json).collect::<Vec<_>>(),
         "fix": verif.a_json(),
-        "acciones": ACCIONES,
+        "acciones": acciones(),
     })
 }
 

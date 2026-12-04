@@ -103,6 +103,10 @@ fn fabrica() -> &'static Value {
             ("sistema", seccion_sistema()),
             ("datos", seccion_datos()),
             ("backups", seccion_backups()),
+            ("autorreparacion", seccion_autorreparacion()),
+            ("bus", seccion_bus()),
+            ("diagnostico", seccion_diagnostico()),
+            ("telemetria", seccion_telemetria()),
         ] {
             v[nombre] = seccion;
         }
@@ -110,11 +114,12 @@ fn fabrica() -> &'static Value {
     })
 }
 
-/// The factory values of the section `red`.
-///
-/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
-/// section is filled with the tunables of its modules; every knob is
-/// read by the code that uses it.
+// The factory values of the section `red`.
+//
+// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+// section is filled with the tunables of its modules; every knob is
+// read by the code that uses it.
+// The factory values of the section `red`.
 crate::seccion_knobs! {
     seccion_red, mod red {
         /// MEASURED (2026-12-04): the probe of a peer had the timeout 1500 ms
@@ -218,11 +223,11 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `protocolos`.
-///
-/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
-/// section is filled with the tunables of its modules; every knob is
-/// read by the code that uses it.
+// The factory values of the section `protocolos`.
+//
+// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+// section is filled with the tunables of its modules; every knob is
+// read by the code that uses it.
 crate::seccion_knobs! {
     seccion_protocolos, mod protocolos {
         /// MEASURED (2026-12-04): the version of the app-server protocol was
@@ -314,11 +319,11 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `modelos`.
-///
-/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
-/// section is filled with the tunables of its modules; every knob is
-/// read by the code that uses it.
+// The factory values of the section `modelos`.
+//
+// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+// section is filled with the tunables of its modules; every knob is
+// read by the code that uses it.
 crate::seccion_knobs! {
     seccion_modelos, mod modelos {
         /// Default threshold of compaction of a conversation, in characters.
@@ -399,11 +404,11 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `forense`.
-///
-/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
-/// section is filled with the tunables of its modules; every knob is
-/// read by the code that uses it.
+// The factory values of the section `forense`.
+//
+// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+// section is filled with the tunables of its modules; every knob is
+// read by the code that uses it.
 crate::seccion_knobs! {
     seccion_forense, mod forense {
         /// Maximum characters of asset text that are concatenated
@@ -747,11 +752,11 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `movil`.
-///
-/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
-/// section is filled with the tunables of its modules; every knob is
-/// read by the code that uses it.
+// The factory values of the section `movil`.
+//
+// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+// section is filled with the tunables of its modules; every knob is
+// read by the code that uses it.
 crate::seccion_knobs! {
     seccion_movil, mod movil {
         /// The CIDR that is allowed to reach the ADB port (empty = the local net).
@@ -853,11 +858,11 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `sistema`.
-///
-/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
-/// section is filled with the tunables of its modules; every knob is
-/// read by the code that uses it.
+// The factory values of the section `sistema`.
+//
+// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+// section is filled with the tunables of its modules; every knob is
+// read by the code that uses it.
 crate::seccion_knobs! {
     seccion_sistema, mod sistema {
         /// The timeout of the connection with `adbd` (seconds).
@@ -955,11 +960,11 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `datos`.
-///
-/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
-/// section is filled with the tunables of its modules; every knob is
-/// read by the code that uses it.
+// The factory values of the section `datos`.
+//
+// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+// section is filled with the tunables of its modules; every knob is
+// read by the code that uses it.
 crate::seccion_knobs! {
     seccion_datos, mod datos {
         /// MEASURED (2026-12-04): the stderr of the extractor is only the
@@ -1048,11 +1053,11 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `backups`.
-///
-/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
-/// section is filled with the tunables of its modules; every knob is
-/// read by the code that uses it.
+// The factory values of the section `backups`.
+//
+// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
+// section is filled with the tunables of its modules; every knob is
+// read by the code that uses it.
 crate::seccion_knobs! {
     seccion_backups, mod backups {
         /// The default size of a segment of the container of an app.
@@ -1115,10 +1120,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `general`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `general`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_general, mod general {
         /// Name of this node (it is part of the paths of Drive).
@@ -1146,10 +1151,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `seguridad`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `seguridad`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_seguridad, mod seguridad {
         /// MEASURED (2026-12-04): the factory default is the value the
@@ -1209,10 +1214,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `instrumentacion_agy`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `instrumentacion_agy`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_instrumentacion_agy, mod instrumentacion_agy {
         /// **Applies** the instrumentation according to the configuration.
@@ -1334,10 +1339,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `auto_update`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `auto_update`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_auto_update, mod auto_update {
         /// Is the automatic updater enabled (the knob `auto_update.activo`)?
@@ -1385,10 +1390,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `energia`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `energia`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_energia, mod energia {
         /// The energy profile the daemon has to use (the knob `energia.perfil`).
@@ -1565,6 +1570,10 @@ crate::seccion_knobs! {
     }
 }
 
+// The factory values of the section `proveedores`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_proveedores, mod proveedores {
         /// Timeout of ONE call to a provider, in seconds.  MEASURED
@@ -1629,10 +1638,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `cuota`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `cuota`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_cuota, mod cuota {
         /// MEASURED (2026-12-04): these two knobs are the quota REMAINING
@@ -1697,10 +1706,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `agente`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `agente`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_agente, mod agente {
         /// MEASURED (2026-12-04): the model of the agent when the user
@@ -1933,10 +1942,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `delegacion`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `delegacion`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_delegacion, mod delegacion {
         /// The EFFECTIVE CONFIGURATION of the engine: the knobs of every account and
@@ -2022,10 +2031,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `auto_mejora`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `auto_mejora`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_auto_mejora, mod auto_mejora {
         /// Whether the auto-improvement is enabled (`auto_mejora.activo`).
@@ -2057,10 +2066,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `cola`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `cola`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_cola, mod cola {
         /// The deadline (in seconds) a peer may keep a task without answering.
@@ -2163,10 +2172,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `conversations`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `conversations`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_conversations, mod conversations {
         /// MEASURED (2026-12-04): the conversation hub imports every
@@ -2257,10 +2266,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `drive`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `drive`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_drive, mod drive {
         /// **Backups and Drive**: real state of the store and of the last backups.
@@ -2307,10 +2316,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `re`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `re`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_re, mod re {
         /// MEASURED (2026-12-04): the Java of the Ghidra engine was
@@ -2611,10 +2620,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `tunel`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `tunel`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_tunel, mod tunel {
         /// Whether the tunnels of the node are managed.
@@ -2692,10 +2701,10 @@ crate::seccion_knobs! {
     }
 }
 
-/// The factory values of the section `ui`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
+// The factory values of the section `ui`.
+//
+// MEASURED (2026-12-04): one function per section, so the knobs can grow
+// without a single giant json! (which would blow the recursion limit).
 crate::seccion_knobs! {
     seccion_ui, mod ui {
         /// MEASURED (2026-12-04): the factory default is the value the
@@ -3207,6 +3216,11 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
     Ok(())
 }
 
+// The knobs of the adjustments that the agent applies by itself.
+//
+// MEASURED (2026-12-04, the boss): "apply the improvement adjustments
+// yourself instead of me doing it by hand".  Every knob here is read by
+// `agent_ajustes`: the engine only changes what it can bound.
 crate::seccion_knobs! {
     seccion_tuning, mod tuning {
         /// Whether the agent applies its own adjustments.
@@ -3311,6 +3325,12 @@ mod tests {
         let _ = escribir(&json!({"general": {"puerto_cockpit": 9090}}));
     }
 }
+
+// The factory values of the section `autorreparacion`.
+//
+// MEASURED (2026-12-04): the knobs of this section were read by the code and
+// declared nowhere: now every one of them has its declaration, its type and its
+// range.
 crate::seccion_knobs! {
     seccion_autorreparacion, mod autorreparacion {
         /// Interval of the cycle of the self-repair, in minutes.
@@ -3321,18 +3341,36 @@ crate::seccion_knobs! {
         max_por_hora: u64 = 3, rango 0..=1000000;
     }
 }
+
+// The factory values of the section `bus`.
+//
+// MEASURED (2026-12-04): the knobs of this section were read by the code and
+// declared nowhere: now every one of them has its declaration, its type and its
+// range.
 crate::seccion_knobs! {
     seccion_bus, mod bus {
         /// Period of the cycle of the worker of the bus, in minutes.
         ciclo_min: u64 = 10, rango 0..=10080;
     }
 }
+
+// The factory values of the section `diagnostico`.
+//
+// MEASURED (2026-12-04): the knobs of this section were read by the code and
+// declared nowhere: now every one of them has its declaration, its type and its
+// range.
 crate::seccion_knobs! {
     seccion_diagnostico, mod diagnostico {
         /// Period of the publication of the diagnostic state, in minutes.
         publicar_min: u64 = 30, rango 0..=10080;
     }
 }
+
+// The factory values of the section `telemetria`.
+//
+// MEASURED (2026-12-04): the knobs of this section were read by the code and
+// declared nowhere: now every one of them has its declaration, its type and its
+// range.
 crate::seccion_knobs! {
     seccion_telemetria, mod telemetria {
         /// Period of the publication of the telemetry state, in minutes.

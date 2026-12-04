@@ -509,8 +509,8 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                         }));
                     }
                 }
-                offset += n_items as i64;
-                if offset >= total {
+                offset += n_items as u64;
+                if offset >= total as u64 {
                     break;
                 }
             }

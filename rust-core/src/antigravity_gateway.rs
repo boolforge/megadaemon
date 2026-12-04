@@ -103,10 +103,11 @@ pub fn models_openai() -> Value {
         .iter()
         .map(|p| {
             let id = p.get("model").and_then(|m| m.as_str()).unwrap_or("");
+            let owner = propietario();
             let owned = p
                 .get("vendor")
                 .and_then(|v| v.as_str())
-                .unwrap_or(&propietario());
+                .unwrap_or(&owner);
             json!({
                 "id": id,
                 "object": "model",

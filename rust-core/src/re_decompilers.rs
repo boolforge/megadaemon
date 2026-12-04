@@ -52,9 +52,6 @@ impl std::error::Error for DeError {}
 
 pub type DeResult<T> = Result<T, DeError>;
 
-/// Motor de decompilación.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
 /// Decimals kept of the similarity scores (`re.decompiler_precision`).
 ///
 /// MEASURED (2026-12-04): the rounding was a constant (1000), so the
@@ -63,6 +60,9 @@ fn decompiler_precision() -> f64 {
     crate::effective_config::f64_de("re.decompiler_precision", 1000.0)
 }
 
+/// Motor de decompilación.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Backend {
     /// Ghidra headless con el GhidraScript embebido (`crate::ghidra`).
     Ghidra,

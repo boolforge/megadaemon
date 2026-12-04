@@ -970,7 +970,7 @@ impl DexFile {
         if map_off != 0 {
             let map_at = map_off as usize;
             let count = read_u32(bytes, map_at)?;
-            for i in 0..count.min(max_map_entries()) {
+            for i in 0..count.min(max_map_entries() as u32) {
                 let base = map_at + 4 + i as usize * 12;
                 map_items.push(DexMapItem {
                     item_type: read_u16(bytes, base)?,
@@ -1441,8 +1441,8 @@ fn read_encoded_value(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
         0x1c => {
             // VALUE_ARRAY: uleb128 count + values
             let count = read_uleb128(bytes, pos)?;
-            let mut items = Vec::with_capacity(count.min(max_encoded_values()) as usize);
-            for _ in 0..count.min(max_encoded_values()) {
+            let mut items = Vec::with_capacity(count.min(max_encoded_values() as u32) as usize);
+            for _ in 0..count.min(max_encoded_values() as u32) {
                 items.push(read_encoded_value(bytes, pos)?);
             }
             format!("[{}]", items.join(", "))
@@ -1451,8 +1451,8 @@ fn read_encoded_value(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
             // VALUE_ANNOTATION: uleb128 type_idx + uleb128 size + pares
             let type_idx = read_uleb128(bytes, pos)?;
             let count = read_uleb128(bytes, pos)?;
-            let mut items = Vec::with_capacity(count.min(max_encoded_values()) as usize);
-            for _ in 0..count.min(max_encoded_values()) {
+            let mut items = Vec::with_capacity(count.min(max_encoded_values() as u32) as usize);
+            for _ in 0..count.min(max_encoded_values() as u32) {
                 let name_idx = read_uleb128(bytes, pos)?;
                 let value = read_encoded_value(bytes, pos)?;
                 items.push(format!("<string#{}>={}", name_idx, value));

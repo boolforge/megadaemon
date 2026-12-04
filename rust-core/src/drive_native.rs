@@ -639,7 +639,7 @@ pub fn upload_file_retry(
             Err(e) if attempt < max_retries => {
                 attempt += 1;
                 let backoff_ms = (crate::effective_config::u64_de("drive.retry_base_ms", 250)
-                    << attempt.min(crate::effective_config::u64_de("drive.retry_shift_max", 5) as u32))
+                    << attempt.min(crate::effective_config::u64_de("drive.retry_shift_max", 5) as usize))
                     .min(crate::effective_config::u64_de("drive.retry_max_ms", 8000));
                 std::thread::sleep(std::time::Duration::from_millis(backoff_ms));
                 let _ = e;

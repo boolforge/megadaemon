@@ -169,11 +169,9 @@ macro_rules! knob_leer {
     (bool, $ruta:expr, $v:expr) => { $crate::effective_config::bool_de($ruta, $v) };
     (str, $ruta:expr, $v:expr) => { $crate::effective_config::string_de($ruta, $v) };
     (lista, $ruta:expr, $v:expr) => {{
-        let _ = &$v;
         $crate::effective_config::vector_de($ruta)
     }};
     (mapa, $ruta:expr, $v:expr) => {{
-        let _ = &$v;
         $crate::effective_config::pares_de($ruta)
     }};
 }
@@ -222,36 +220,35 @@ macro_rules! seccion_knobs {
 /// list has every declared section.
 pub fn todas() -> Vec<&'static Knob> {
     let mut v: Vec<&'static Knob> = Vec::new();
-    v.extend(crate::effective_config::proveedores::KNOBS.iter());
-    v.extend(crate::effective_config::tuning::KNOBS.iter());
-    v.extend(crate::effective_config::modelos::KNOBS.iter());
-    v.extend(crate::effective_config::seguridad::KNOBS.iter());
-    v.extend(crate::effective_config::proveedores::KNOBS.iter());
-    v.extend(crate::effective_config::autorreparacion::KNOBS.iter());
-    v.extend(crate::effective_config::bus::KNOBS.iter());
-    v.extend(crate::effective_config::diagnostico::KNOBS.iter());
-    v.extend(crate::effective_config::telemetria::KNOBS.iter());
     v.extend(crate::effective_config::red::KNOBS.iter());
     v.extend(crate::effective_config::protocolos::KNOBS.iter());
-    v.extend(crate::effective_config::cuota::KNOBS.iter());
-    v.extend(crate::effective_config::tunel::KNOBS.iter());
-    v.extend(crate::effective_config::datos::KNOBS.iter());
-    v.extend(crate::effective_config::backups::KNOBS.iter());
-    v.extend(crate::effective_config::conversations::KNOBS.iter());
-    v.extend(crate::effective_config::drive::KNOBS.iter());
+    v.extend(crate::effective_config::modelos::KNOBS.iter());
     v.extend(crate::effective_config::forense::KNOBS.iter());
-    v.extend(crate::effective_config::re::KNOBS.iter());
     v.extend(crate::effective_config::movil::KNOBS.iter());
     v.extend(crate::effective_config::sistema::KNOBS.iter());
+    v.extend(crate::effective_config::datos::KNOBS.iter());
+    v.extend(crate::effective_config::backups::KNOBS.iter());
     v.extend(crate::effective_config::general::KNOBS.iter());
+    v.extend(crate::effective_config::seguridad::KNOBS.iter());
     v.extend(crate::effective_config::instrumentacion_agy::KNOBS.iter());
     v.extend(crate::effective_config::auto_update::KNOBS.iter());
     v.extend(crate::effective_config::energia::KNOBS.iter());
+    v.extend(crate::effective_config::proveedores::KNOBS.iter());
+    v.extend(crate::effective_config::cuota::KNOBS.iter());
     v.extend(crate::effective_config::agente::KNOBS.iter());
     v.extend(crate::effective_config::delegacion::KNOBS.iter());
     v.extend(crate::effective_config::auto_mejora::KNOBS.iter());
     v.extend(crate::effective_config::cola::KNOBS.iter());
+    v.extend(crate::effective_config::conversations::KNOBS.iter());
+    v.extend(crate::effective_config::drive::KNOBS.iter());
+    v.extend(crate::effective_config::re::KNOBS.iter());
+    v.extend(crate::effective_config::tunel::KNOBS.iter());
     v.extend(crate::effective_config::ui::KNOBS.iter());
+    v.extend(crate::effective_config::tuning::KNOBS.iter());
+    v.extend(crate::effective_config::autorreparacion::KNOBS.iter());
+    v.extend(crate::effective_config::bus::KNOBS.iter());
+    v.extend(crate::effective_config::diagnostico::KNOBS.iter());
+    v.extend(crate::effective_config::telemetria::KNOBS.iter());
     v
 }
 

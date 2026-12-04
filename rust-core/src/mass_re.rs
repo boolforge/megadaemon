@@ -482,11 +482,11 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
     }
 
     // 4) Ofuscación: proporción de clases con nombre de 1-2 caracteres.
-    if ev.ofuscacion > umbral_ofuscacion_alta() {
+    if ev.ofuscacion as f64 > umbral_ofuscacion_alta() {
         suma("ofuscacion fuerte (>80% de clases)", peso_ofuscacion_alta(), &mut motivos);
-    } else if ev.ofuscacion > umbral_ofuscacion_media() {
+    } else if ev.ofuscacion as f64 > umbral_ofuscacion_media() {
         suma("ofuscacion media (>50% de clases)", peso_ofuscacion_media(), &mut motivos);
-    } else if ev.ofuscacion > umbral_ofuscacion_parcial() {
+    } else if ev.ofuscacion as f64 > umbral_ofuscacion_parcial() {
         suma("ofuscacion parcial (>25% de clases)", peso_ofuscacion_parcial(), &mut motivos);
     }
 
