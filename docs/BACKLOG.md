@@ -219,6 +219,22 @@ is pending for MegaDaemon.  It is imperative:
 - **M3** open - The master plan of every lane lives in `docs/PLAN.md`,
   generated from the backlog and from the plans of the daemon.
 
+## Lane N - The local LLM of the phone
+
+- **N1** open - The local engine answers garbage.  MEASURED (2026-12-04): to
+  "Reply with the single word OK." it answers "with exact values from uptime",
+  and to the planner prompt `ERR_RC127:/system/bin/sh: git: inaccessible or not
+  found [SRC:1]` (the model reports itself as "Local SEERE v12 (Offline Rust
+  GBNF)").  NEXT: the diagnosis and the fix prepared in
+  `/workspace/scratch/local_llm`.
+- **N2** open - A better local LLM: which model and which runtime serve a phone
+  with 8 GB of RAM and an Exynos 2100.  NEXT: the research in
+  `/workspace/scratch/research/local-llm` (is SEERE the best?).
+- **N3** open - Parallelism with the NPU, the GPU and the CPU for an optimized
+  local LLM; improve the NPU support and the CPU support.
+- **N4** open - The local LLM is scheduled by the usage of the phone and the
+  battery (the classes of the governor: thermal, saver, performance).
+
 ## Working rules (the boss, 2026-12-04)
 
 - Everything is written here; nothing is lost; focus is never dropped.
