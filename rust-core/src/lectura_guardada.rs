@@ -211,14 +211,14 @@ pub fn es_fichero_largo(lineas: usize, limite: Option<usize>) -> bool {
 pub fn motivo_de_negativa(archivos: &[(String, usize)]) -> String {
     let lista: Vec<String> = archivos
         .iter()
-        .map(|(nombre, lineas)| format!("{nombre} tiene {lineas} lineas"))
+        .map(|(nombre, lineas)| format!("{nombre} has {lineas} lines"))
         .collect();
     let primero = archivos
         .first()
         .map(|(nombre, _)| nombre.clone())
         .unwrap_or_default();
     format!(
-        "{primero}. Leelo por partes: pide el rango de lineas que necesitas (offset + limit) o el indice del fichero, en vez de tragarte el fichero entero. Ficheros largos: {}.",
+        "{primero}. Read it in parts: ask for the line range you need (offset + limit) or the file index, instead of reading the whole file. Long files: {}.",
         lista.join(", ")
     )
 }
@@ -341,14 +341,14 @@ mod tests {
 
     #[test]
     fn la_negativa_del_hook_es_un_deny_con_motivo() {
-        let salida = negativa("porque si");
+        let salida = negativa("because it matters");
         assert_eq!(
             salida["hookSpecificOutput"]["permissionDecision"],
             Value::String("deny".to_string())
         );
         assert_eq!(
             salida["hookSpecificOutput"]["permissionDecisionReason"],
-            Value::String("porque si".to_string())
+            Value::String("because it matters".to_string())
         );
     }
 }
