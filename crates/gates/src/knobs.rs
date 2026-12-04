@@ -23,7 +23,13 @@ use std::process::ExitCode;
 /// MEASURED (2026-12-04): 51, with 72 documented and 21 read by the code.
 /// It only goes DOWN: every knob that gets wired lowers it, and the
 /// ceiling follows it down.
-pub const TECHO_HUERFANOS: usize = 51;
+/// El listón de los knobs que NADIE lee.
+///
+/// MEASURED (2026-12-04): 51 de los 72 knobs documentados no los leia
+/// nadie.  Cinco ya se leen (la clave, el loopback, los origenes, el nombre
+/// de la instancia y el papel) ⇒ el listón baja a 46 y no puede volver a
+/// subir: este gate es el que obliga a que los mandos se usen de verdad.
+pub const TECHO_HUERFANOS: usize = 46;
 
 /// The getters of the configuration that read a dotted path.
 const GETTERS: &[&str] = &[
