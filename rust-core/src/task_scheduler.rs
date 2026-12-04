@@ -93,6 +93,18 @@ pub struct Task {
     pub lease_expira: Option<u64>,
     /// Motivo de la última pausa (para que el agente lo sepa).
     pub motivo_pausa: Option<String>,
+    /// How many times this task was taken back from a peer and reassigned.
+    ///
+    /// MEASURED (2026-12-04): a task that was handed to another instance
+    /// and never answered stayed in the queue pointing at that node FOREVER
+    /// (the work was lost in silence).  This is the retry counter of the
+    /// redistribution; the cap is the knob `cola.reintentos`.
+    pub redistributions: u32,
+    /// The peer that ignored the task the last time (empty = none).
+    pub previous_node: String,
+    /// Why the task was reassigned the last time (the stable code:
+    /// `no_ack`, `no_result` or `peer_down`).
+    pub redistribution_reason: String,
 }
 
 fn now() -> u64 {
@@ -181,6 +193,9 @@ pub fn submit(
         resume_after: None,
         lease_expira: None,
         motivo_pausa: None,
+        redistributions: 0,
+        previous_node: String::new(),
+        redistribution_reason: String::new(),
     };
     let id = t.id.clone();
     queue().lock().unwrap_or_else(|p| p.into_inner()).push(t);
@@ -300,6 +315,10 @@ fn pick(q: &[Task], allow_heavy: bool, max_cpu: u8) -> Option<String> {
 /// registrado en `crate::agent_core`.  Aquí sólo se gestiona el ciclo de
 /// vida, la cola y la persistencia.
 pub fn run_due(max: usize) -> Vec<Value> {
+    // MEASURED (2026-12-04): the tasks that the peers ignored are taken back
+    // BEFORE anything is picked: a task that nobody answers would otherwise
+    // stay in the queue pointing at a node that will never work on it.
+    redistribute_ignored_now();
     let mut out = vec![];
     for _ in 0..max {
         // Política de energía real del dispositivo.
@@ -342,20 +361,52 @@ pub fn run_due(max: usize) -> Vec<Value> {
 /// la cola (misma ejecucion, mismo journal, misma persistencia): no hay dos
 /// formas de ejecutar una tarea.
 fn ejecutar_tarea(id: &str) -> Value {
-    // Marca en curso.
-    {
+    // Marks the task in progress (and remembers why it was reassigned, so
+    // the reason can travel with the result).
+    let (reason_code, redistribution_count, previous_node) = {
         let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
-        if let Some(t) = q.iter_mut().find(|t| t.id == id) {
-            t.state = State::Running;
-            t.started_at = Some(now());
-            t.attempts += 1;
+        match q.iter_mut().find(|t| t.id == id) {
+            Some(t) => {
+                t.state = State::Running;
+                t.started_at = Some(now());
+                t.attempts += 1;
+                (
+                    t.redistribution_reason.clone(),
+                    t.redistributions,
+                    t.previous_node.clone(),
+                )
+            }
+            None => (String::new(), 0, String::new()),
         }
-    }
+    };
     persist();
 
     let payload = get(id).map(|t| t.payload.clone()).unwrap_or(Value::Null);
     let kind = get(id).map(|t| t.kind.clone()).unwrap_or_default();
     let outcome = crate::agent_core::execute(&kind, &payload);
+
+    // The reason of the reassignment travels with the result of the work.
+    let outcome = if reason_code.is_empty() {
+        outcome
+    } else {
+        let extra = json!({
+            "reason": reason_code,
+            "count": redistribution_count,
+            "previous_node": previous_node,
+        });
+        match outcome {
+            Value::Object(mut o) => {
+                o.insert("redistribution".to_string(), extra);
+                Value::Object(o)
+            }
+            otra => json!({
+                "ok": false,
+                "error": "the handler did not return an object",
+                "result": otra,
+                "redistribution": extra,
+            }),
+        }
+    };
 
     let ok = outcome.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
     let err = outcome
@@ -441,6 +492,9 @@ pub fn persist() {
                 "error": t.error, "node": t.node,
                 "resume_after": t.resume_after, "lease_expira": t.lease_expira,
                 "motivo_pausa": t.motivo_pausa,
+                "redistributions": t.redistributions,
+                "previous_node": t.previous_node,
+                "redistribution_reason": t.redistribution_reason,
             })
         })
         .collect();
@@ -537,6 +591,12 @@ pub fn restore() -> usize {
             resume_after: it["resume_after"].as_u64(),
             lease_expira: it["lease_expira"].as_u64(),
             motivo_pausa: it["motivo_pausa"].as_str().map(|s| s.to_string()),
+            redistributions: it["redistributions"].as_u64().unwrap_or(0) as u32,
+            previous_node: it["previous_node"].as_str().unwrap_or("").to_string(),
+            redistribution_reason: it["redistribution_reason"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
         });
         n += 1;
     }
@@ -554,6 +614,9 @@ pub fn export_tasks(node: &str) -> Value {
                 "id": t.id, "kind": t.kind, "priority": t.priority,
                 "payload": t.payload, "deps": t.deps,
                 "node": node,
+                "redistributions": t.redistributions,
+                "previous_node": t.previous_node,
+                "redistribution_reason": t.redistribution_reason,
             })
         })
         .collect();
@@ -576,6 +639,9 @@ pub fn export_all_tasks(node: &str) -> Value {
                 "deps": t.deps, "node": t.node, "error": t.error,
                 "resume_after": t.resume_after, "lease_expira": t.lease_expira,
                 "motivo_pausa": t.motivo_pausa,
+                "redistributions": t.redistributions,
+                "previous_node": t.previous_node,
+                "redistribution_reason": t.redistribution_reason,
                 "created_at": t.created_at, "started_at": t.started_at,
                 "finished_at": t.finished_at,
             })
@@ -643,6 +709,12 @@ pub fn merge_tasks(v: &Value) -> (usize, usize) {
                     resume_after: it["resume_after"].as_u64(),
                     lease_expira: it["lease_expira"].as_u64(),
                     motivo_pausa: it["motivo_pausa"].as_str().map(|s| s.to_string()),
+                    redistributions: it["redistributions"].as_u64().unwrap_or(0) as u32,
+                    previous_node: it["previous_node"].as_str().unwrap_or("").to_string(),
+                    redistribution_reason: it["redistribution_reason"]
+                        .as_str()
+                        .unwrap_or("")
+                        .to_string(),
                 });
                 ins += 1;
             }
@@ -656,6 +728,21 @@ pub fn merge_tasks(v: &Value) -> (usize, usize) {
                     local.error = it["error"].as_str().map(|s| s.to_string());
                     local.finished_at = it["finished_at"].as_u64();
                     upd += 1;
+                }
+                // The redistribution counter travels with the task: the
+                // highest one wins (both instances may have taken the task
+                // back) and the reason of the first one is kept (the work
+                // has ONE history, not two).
+                let remotas = it["redistributions"].as_u64().unwrap_or(0) as u32;
+                if remotas > local.redistributions {
+                    local.redistributions = remotas;
+                }
+                if local.redistribution_reason.is_empty() {
+                    local.redistribution_reason = it["redistribution_reason"]
+                        .as_str()
+                        .unwrap_or("")
+                        .to_string();
+                    local.previous_node = it["previous_node"].as_str().unwrap_or("").to_string();
                 }
             }
         }
@@ -705,6 +792,12 @@ pub fn import_tasks(v: &Value) -> usize {
             resume_after: it["resume_after"].as_u64(),
             lease_expira: it["lease_expira"].as_u64(),
             motivo_pausa: it["motivo_pausa"].as_str().map(|s| s.to_string()),
+            redistributions: it["redistributions"].as_u64().unwrap_or(0) as u32,
+            previous_node: it["previous_node"].as_str().unwrap_or("").to_string(),
+            redistribution_reason: it["redistribution_reason"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
         });
         n += 1;
     }
@@ -747,6 +840,9 @@ pub fn list_json() -> Value {
             "deps": t.deps, "created_at": t.created_at,
             "started_at": t.started_at, "finished_at": t.finished_at,
             "error": t.error, "node": t.node,
+            "redistributions": t.redistributions,
+            "redistribution_reason": t.redistribution_reason,
+            "previous_node": t.previous_node,
         })).collect::<Vec<Value>>(),
     })
 }
@@ -771,6 +867,9 @@ pub fn task_json(id: &str) -> Option<Value> {
         "error": t.error,
         "result": t.result,
         "node": t.node,
+        "redistributions": t.redistributions,
+        "redistribution_reason": t.redistribution_reason,
+        "previous_node": t.previous_node,
     }))
 }
 
@@ -1026,6 +1125,610 @@ pub fn repartir_por_nodo(nodo: &str, max: usize, lease_segundos: u64) -> Vec<Str
         persist();
     }
     out
+}
+
+// ---------------------------------------------------------------------------
+// REDISTRIBUTION (2026-12-04)
+//
+// MEASURED (2026-12-04, the boss): "redistribute the tasks when the other
+// MegaDaemons ignore them".  The queue handed a task to another instance and
+// FORGOT it: when that instance never answered (no ack, no result) the task
+// stayed in the queue pointing at a node that was never going to do anything
+// with it, and the work was lost in silence.
+//
+// THE RULE (written down so nobody has to guess it):
+//
+//   * A task that a PEER owns (its `node` is another instance) and that is
+//     still `pending` or `running` is TAKEN BACK when either
+//       (a) the peer is known to be DOWN (the swarm saw it and it did not
+//           report in time), or
+//       (b) the peer did not answer within the DEADLINE (the lease of the
+//           task expired).
+//   * The task goes back to the LOCAL queue with the SAME id (no copy, so the
+//     work is never executed twice) and it is REASSIGNED: to another peer
+//     that is alive, or to the local instance when there is nobody else.
+//   * Every reassignment counts. After the cap (the knob `cola.reintentos`)
+//     the task is not handed to another peer anymore: it stays with the local
+//     instance, so the work is never lost and the loop can never be endless.
+//   * Every reassignment is written to the journal of the queue (the one
+//     that already exists) and the reason travels with the task and with its
+//     result.
+// ---------------------------------------------------------------------------
+
+/// Default deadline (in seconds) a peer may keep a task without answering.
+pub const REDISTRIBUTION_DEADLINE_SECS: u64 = 300;
+
+/// Default cap of reassignments of the same task.
+pub const REDISTRIBUTION_LIMIT: u32 = 3;
+
+/// The deadline (in seconds) a peer may keep a task without answering.
+///
+/// The knob `cola.lease_s` is the source of truth: it is the window of the
+/// queue, so the peer has exactly that time to answer before the task is
+/// taken back from it.
+pub fn redistribution_deadline_secs() -> u64 {
+    crate::effective_config::u64_de("cola.lease_s", REDISTRIBUTION_DEADLINE_SECS)
+}
+
+/// The cap of reassignments of the same task (the knob `cola.reintentos`).
+pub fn redistribution_limit() -> u32 {
+    let n = crate::effective_config::u64_de("cola.reintentos", REDISTRIBUTION_LIMIT as u64);
+    n.min(u32::MAX as u64) as u32
+}
+
+/// Why a task was taken back from the peer that had it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RedistributionReason {
+    /// The peer never acknowledged the task (it stayed pending).
+    NoAck,
+    /// The peer acknowledged it but never delivered a result.
+    NoResult,
+    /// The peer is down: the swarm knows it and it did not report.
+    PeerDown,
+}
+
+impl RedistributionReason {
+    /// The stable code of the reason (it travels with the task).
+    pub fn code(self) -> &'static str {
+        match self {
+            RedistributionReason::NoAck => "no_ack",
+            RedistributionReason::NoResult => "no_result",
+            RedistributionReason::PeerDown => "peer_down",
+        }
+    }
+
+    /// The sentence that the journal and the result carry.
+    pub fn message(self) -> &'static str {
+        match self {
+            RedistributionReason::NoAck => "the peer never acknowledged the task",
+            RedistributionReason::NoResult => "the peer never delivered a result",
+            RedistributionReason::PeerDown => "the peer is down",
+        }
+    }
+}
+
+/// What the swarm knows about one peer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PeerState {
+    /// The id of the peer (the same id the queue uses in `node`).
+    pub id: String,
+    /// Whether the peer reported recently.
+    pub alive: bool,
+}
+
+/// One task taken back from a peer and reassigned.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Redistribution {
+    /// The id of the task (the SAME id: the work is never duplicated).
+    pub task_id: String,
+    /// The peer that had the task.
+    pub from_node: String,
+    /// The new owner (empty = the local instance).
+    pub to_node: String,
+    /// Why it was taken back.
+    pub reason: RedistributionReason,
+    /// How many times this task has been reassigned (after this one).
+    pub count: u32,
+}
+
+/// Another peer that is alive: not the one that just ignored the task and
+/// not this instance.  The choice is deterministic (the smallest id) so two
+/// instances that see the same swarm do the same thing.
+fn another_live_peer(
+    peers: Option<&[PeerState]>,
+    previous_owner: &str,
+    local_node: &str,
+) -> Option<String> {
+    let known = peers?;
+    let mut candidates: Vec<&str> = known
+        .iter()
+        .filter(|p| {
+            p.alive && p.id != previous_owner && p.id != local_node && !p.id.trim().is_empty()
+        })
+        .map(|p| p.id.as_str())
+        .collect();
+    candidates.sort_unstable();
+    candidates.first().map(|s| (*s).to_string())
+}
+
+/// Takes back the tasks that the peers ignored and reassigns them.
+///
+/// * `deadline_secs`: how long a peer may keep a task without answering.
+///   The lease of the task wins over this value: a task with a lease is
+///   taken back when the lease expires; a task without one uses this
+///   deadline from the moment it was created.
+/// * `max_redistributions`: how many times the same task may be handed to
+///   another peer.  After that the task stays with the local instance.
+/// * `peers`: what the swarm knows about the other instances.  `None`
+///   means "unknown" and then only the deadline applies: a peer that is not
+///   on the list is NOT assumed to be down (that would be a lie).
+/// * `local_node`: the id of this instance.
+///
+/// Returns one entry per task that was reassigned; the journal of the queue
+/// gets one line per entry.
+pub fn redistribute_ignored(
+    deadline_secs: u64,
+    max_redistributions: u32,
+    peers: Option<&[PeerState]>,
+    local_node: &str,
+) -> Vec<Redistribution> {
+    let t0 = now();
+    let mut out: Vec<Redistribution> = Vec::new();
+    {
+        let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
+        for t in q.iter_mut() {
+            // 1) Only the tasks that a PEER owns (an empty owner is ours).
+            if t.node.trim().is_empty() || t.node == local_node {
+                continue;
+            }
+            // 2) Only the ones that are not finished yet.
+            if !matches!(t.state, State::Pending | State::Running) {
+                continue;
+            }
+            // 3) The reason: the peer is down, or it did not answer in time.
+            let known_down = match peers {
+                Some(known) => match known.iter().find(|p| p.id == t.node) {
+                    Some(p) => !p.alive,
+                    None => false,
+                },
+                None => false,
+            };
+            let reason = if known_down {
+                RedistributionReason::PeerDown
+            } else {
+                let deadline = match t.lease_expira {
+                    Some(e) => e,
+                    None => t.created_at.saturating_add(deadline_secs),
+                };
+                if t0 < deadline {
+                    continue; // the peer still has time to answer
+                }
+                if t.state == State::Running {
+                    RedistributionReason::NoResult
+                } else {
+                    RedistributionReason::NoAck
+                }
+            };
+
+            // 4) The task goes back to the local queue (same id, no copy).
+            let from = t.node.clone();
+            t.redistributions += 1;
+            t.previous_node = from.clone();
+            t.redistribution_reason = reason.code().to_string();
+            t.node = String::new();
+            t.state = State::Pending;
+            t.lease_expira = None;
+            t.resume_after = None;
+            t.motivo_pausa = None;
+
+            // 5) Reassign: another peer that is alive, or the local instance.
+            //    The task is only handed to another peer when the swarm
+            //    KNOWS the peer that ignored it: the ids of the queue and the
+            //    ids of the swarm are the same namespace, and handing a task
+            //    to a peer of another namespace would be a wild guess.
+            let owner_known = match peers {
+                Some(known) => known.iter().any(|p| p.id == from),
+                None => false,
+            };
+            let target = if t.redistributions < max_redistributions && owner_known {
+                another_live_peer(peers, &from, local_node)
+            } else {
+                None
+            };
+            if let Some(peer) = target {
+                t.node = peer.clone();
+                t.lease_expira = Some(t0 + deadline_secs);
+            }
+            out.push(Redistribution {
+                task_id: t.id.clone(),
+                from_node: from,
+                to_node: t.node.clone(),
+                reason,
+                count: t.redistributions,
+            });
+        }
+    }
+    if out.is_empty() {
+        return out;
+    }
+    // 6) The journal of the queue (the one that already exists).
+    for r in &out {
+        let new_owner = if r.to_node.is_empty() {
+            "the local instance".to_string()
+        } else {
+            r.to_node.clone()
+        };
+        record(
+            "redistribution",
+            &json!({
+                "ok": true,
+                "summary": format!(
+                    "task {} taken back from {} ({}): reassigned to {} (reassignment {} of {})",
+                    r.task_id,
+                    r.from_node,
+                    r.reason.message(),
+                    new_owner,
+                    r.count,
+                    max_redistributions
+                ),
+            }),
+        );
+    }
+    persist();
+    out
+}
+
+/// The same pass with the real configuration and the real state of the swarm.
+///
+/// * The deadline comes from the knob `cola.lease_s`.
+/// * The cap comes from the knob `cola.reintentos`.
+/// * The liveness comes from the board of the coordination bus: a peer that
+///   did not report within `mesh::STALE_PEER_SECS` is DOWN.
+pub fn redistribute_ignored_now() -> Vec<Redistribution> {
+    // Nothing is delegated: this is the common case and it has to stay cheap
+    // (no file, no network, no hash).
+    if !has_tasks_held_by_a_peer() {
+        return Vec::new();
+    }
+    let deadline = redistribution_deadline_secs();
+    let limit = redistribution_limit();
+    let local = crate::mesh::instance_id_de(&crate::mesh::default_state_dir());
+    let peers = swarm_peers();
+    redistribute_ignored(deadline, limit, peers.as_deref(), &local)
+}
+
+/// Is there any task in the hands of another instance?
+fn has_tasks_held_by_a_peer() -> bool {
+    let q = queue().lock().unwrap_or_else(|p| p.into_inner());
+    q.iter().any(|t| !t.node.trim().is_empty())
+}
+
+/// What the coordination bus knows about the other instances.
+///
+/// `None` when the board is not there: then the liveness of the swarm is
+/// UNKNOWN and only the deadline of the task applies.
+fn swarm_peers() -> Option<Vec<PeerState>> {
+    let board = crate::mesh::board_path(&crate::mesh::default_state_dir());
+    let txt = std::fs::read_to_string(board).ok()?;
+    let v: Value = serde_json::from_str(&txt).ok()?;
+    let peers = v.get("peers")?.as_array()?.clone();
+    let t0 = now() as i64;
+    let ttl = crate::mesh::STALE_PEER_SECS;
+    let out: Vec<PeerState> = peers
+        .iter()
+        .filter_map(|p| {
+            let id = p.get("id")?.as_str()?.trim().to_string();
+            if id.is_empty() {
+                return None;
+            }
+            let last = p
+                .get("last_seen")
+                .and_then(|s| s.as_str())
+                .and_then(crate::mesh::iso_to_epoch)
+                .unwrap_or(0);
+            let alive = last > 0 && (t0 - last) <= ttl;
+            Some(PeerState { id, alive })
+        })
+        .collect();
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
+}
+
+#[cfg(test)]
+mod tests_redistribution {
+    use super::*;
+
+    /// Hands a task to a peer, the way `repartir_por_nodo` does.
+    fn assign_to_peer(id: &str, node: &str, state: State, lease: Option<u64>) {
+        let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(t) = q.iter_mut().find(|t| t.id == id) {
+            t.node = node.to_string();
+            t.state = state;
+            t.lease_expira = lease;
+        }
+    }
+
+    /// A task of the test bank.
+    fn new_task(kind: &str) -> String {
+        submit(kind, json!({}), 1, vec![], Resources::default())
+    }
+
+    #[test]
+    fn a_task_that_nobody_answers_goes_back_to_the_local_queue() {
+        let id = new_task("test.redistribution");
+        assign_to_peer(&id, "peer-a", State::Pending, Some(now() - 1));
+
+        let out = redistribute_ignored(300, 3, None, "local-node");
+
+        assert_eq!(out.len(), 1, "the ignored task is taken back");
+        assert_eq!(out[0].task_id, id);
+        assert_eq!(out[0].from_node, "peer-a");
+        assert_eq!(out[0].reason, RedistributionReason::NoAck);
+        let t = get(&id).expect("the task still exists");
+        assert!(t.node.is_empty(), "the task is back in the local queue");
+        assert_eq!(t.state, State::Pending);
+        assert_eq!(t.redistributions, 1);
+        assert_eq!(t.redistribution_reason, "no_ack");
+        assert_eq!(t.previous_node, "peer-a");
+    }
+
+    #[test]
+    fn a_task_that_is_still_running_on_a_peer_is_taken_back_too() {
+        let id = new_task("test.redistribution.running");
+        assign_to_peer(&id, "peer-a", State::Running, Some(now() - 1));
+
+        let out = redistribute_ignored(300, 3, None, "local-node");
+
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].reason, RedistributionReason::NoResult);
+        let t = get(&id).unwrap();
+        assert_eq!(t.state, State::Pending);
+        assert_eq!(t.redistribution_reason, "no_result");
+    }
+
+    #[test]
+    fn a_dead_peer_is_taken_back_at_once() {
+        // The peer is down: the task does NOT have to wait for the deadline.
+        let id = new_task("test.redistribution.dead");
+        assign_to_peer(&id, "peer-a", State::Pending, Some(now() + 3600));
+        let peers = vec![PeerState {
+            id: "peer-a".to_string(),
+            alive: false,
+        }];
+
+        let out = redistribute_ignored(300, 3, Some(&peers), "local-node");
+
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].reason, RedistributionReason::PeerDown);
+        assert!(
+            out[0].to_node.is_empty(),
+            "there is nobody else: it stays here"
+        );
+        let t = get(&id).unwrap();
+        assert!(t.node.is_empty());
+        assert_eq!(t.state, State::Pending);
+    }
+
+    #[test]
+    fn the_task_goes_to_another_peer_that_is_alive() {
+        let id = new_task("test.redistribution.other");
+        assign_to_peer(&id, "peer-a", State::Pending, Some(now() - 1));
+        let peers = vec![
+            PeerState {
+                id: "peer-a".to_string(),
+                alive: false,
+            },
+            PeerState {
+                id: "peer-c".to_string(),
+                alive: true,
+            },
+            PeerState {
+                id: "peer-b".to_string(),
+                alive: true,
+            },
+        ];
+
+        let out = redistribute_ignored(300, 3, Some(&peers), "local-node");
+
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].reason, RedistributionReason::PeerDown);
+        assert_eq!(out[0].to_node, "peer-b", "the choice is deterministic");
+        let t = get(&id).unwrap();
+        assert_eq!(t.node, "peer-b");
+        assert!(
+            t.lease_expira.unwrap_or(0) > now(),
+            "the new owner gets a new lease"
+        );
+    }
+
+    #[test]
+    fn a_peer_that_still_has_time_is_not_taken_back() {
+        let id = new_task("test.redistribution.wait");
+        assign_to_peer(&id, "peer-a", State::Pending, Some(now() + 3600));
+
+        let out = redistribute_ignored(300, 3, None, "local-node");
+
+        assert!(out.is_empty(), "the peer still has time to answer");
+        let t = get(&id).unwrap();
+        assert_eq!(t.node, "peer-a");
+        assert_eq!(t.redistributions, 0);
+    }
+
+    #[test]
+    fn a_peer_that_the_swarm_does_not_know_is_not_assumed_to_be_down() {
+        let id = new_task("test.redistribution.unknown");
+        assign_to_peer(&id, "peer-x", State::Pending, Some(now() + 3600));
+        let peers = vec![PeerState {
+            id: "peer-a".to_string(),
+            alive: true,
+        }];
+
+        let out = redistribute_ignored(300, 3, Some(&peers), "local-node");
+
+        assert!(out.is_empty(), "an unknown peer is not a dead peer");
+        assert_eq!(get(&id).unwrap().node, "peer-x");
+    }
+
+    #[test]
+    fn the_local_instance_never_takes_its_own_tasks_back() {
+        let id = new_task("test.redistribution.own");
+        assign_to_peer(&id, "local-node", State::Pending, Some(now() - 1));
+
+        let out = redistribute_ignored(300, 3, None, "local-node");
+
+        assert!(out.is_empty());
+        assert_eq!(get(&id).unwrap().node, "local-node");
+    }
+
+    #[test]
+    fn the_redistribution_stops_at_the_cap() {
+        let id = new_task("test.redistribution.cap");
+        {
+            let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
+            if let Some(t) = q.iter_mut().find(|t| t.id == id) {
+                t.node = "peer-a".to_string();
+                t.state = State::Pending;
+                t.lease_expira = Some(now() - 1);
+                t.redistributions = 2; // the cap is 3
+            }
+        }
+        let peers = vec![
+            PeerState {
+                id: "peer-a".to_string(),
+                alive: false,
+            },
+            PeerState {
+                id: "peer-b".to_string(),
+                alive: true,
+            },
+        ];
+
+        let out = redistribute_ignored(300, 3, Some(&peers), "local-node");
+
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].count, 3);
+        assert!(
+            out[0].to_node.is_empty(),
+            "at the cap the task stays with the local instance"
+        );
+        let t = get(&id).unwrap();
+        assert_eq!(t.redistributions, 3);
+        assert!(t.node.is_empty());
+    }
+
+    #[test]
+    fn the_work_is_never_duplicated() {
+        let id = new_task("test.redistribution.once");
+        assign_to_peer(&id, "peer-a", State::Pending, Some(now() - 1));
+        let antes = list().len();
+
+        redistribute_ignored(300, 3, None, "local-node");
+
+        let q = list();
+        assert_eq!(q.len(), antes, "the reassignment does not create a copy");
+        assert_eq!(q.iter().filter(|t| t.id == id).count(), 1);
+    }
+
+    #[test]
+    fn merging_the_copy_of_another_instance_does_not_duplicate_the_task() {
+        let id = new_task("test.redistribution.merge");
+        assign_to_peer(&id, "peer-a", State::Pending, Some(now() - 1));
+        redistribute_ignored(300, 3, None, "local-node");
+
+        let export = export_all_tasks("peer-a");
+        let (inserted, _) = merge_tasks(&export);
+
+        assert_eq!(inserted, 0, "the task is already known");
+        assert_eq!(list().iter().filter(|t| t.id == id).count(), 1);
+    }
+
+    #[test]
+    fn every_redistribution_is_written_in_the_journal() {
+        let id = new_task("test.redistribution.journal");
+        assign_to_peer(&id, "peer-a", State::Pending, Some(now() - 1));
+        let antes = journal_json(500)["entries"]
+            .as_array()
+            .map(|a| a.len())
+            .unwrap_or(0);
+
+        redistribute_ignored(300, 3, None, "local-node");
+
+        let entries = journal_json(500);
+        let arr = entries["entries"].as_array().cloned().unwrap_or_default();
+        assert!(arr.len() > antes, "the journal grew");
+        let last = arr.last().cloned().unwrap_or(json!({}));
+        assert_eq!(last["kind"], json!("redistribution"));
+        let summary = last["summary"].as_str().unwrap_or("");
+        assert!(
+            summary.contains(&id),
+            "the journal names the task: {summary}"
+        );
+        assert!(
+            summary.contains("peer-a"),
+            "the journal names the peer: {summary}"
+        );
+    }
+
+    #[test]
+    fn the_reason_travels_with_the_result() {
+        let id = new_task("test.redistribution.result");
+        assign_to_peer(&id, "peer-a", State::Pending, Some(now() - 1));
+        redistribute_ignored(300, 3, None, "local-node");
+
+        let r = run_task(&id).expect("the task runs");
+        assert_eq!(r["redistribution"]["reason"], json!("no_ack"));
+        assert_eq!(r["redistribution"]["count"], json!(1));
+        assert_eq!(r["redistribution"]["previous_node"], json!("peer-a"));
+        // And it stays in the result of the task.
+        let t = get(&id).unwrap();
+        let resultado = t.result.expect("the task has a result");
+        assert_eq!(resultado["redistribution"]["reason"], json!("no_ack"));
+    }
+
+    #[test]
+    fn the_counter_and_the_reason_survive_a_restart() {
+        let id = new_task("test.redistribution.persist");
+        assign_to_peer(&id, "peer-a", State::Pending, Some(now() - 1));
+        redistribute_ignored(300, 3, None, "local-node");
+        persist();
+
+        let txt = std::fs::read_to_string(queue_path()).unwrap_or_default();
+        let v: Value = serde_json::from_str(&txt).unwrap_or(json!({}));
+        let tasks = v["tasks"].as_array().cloned().unwrap_or_default();
+        let t = tasks
+            .iter()
+            .find(|t| t["id"] == json!(id))
+            .expect("the task is on disk");
+        assert_eq!(t["redistributions"], json!(1));
+        assert_eq!(t["redistribution_reason"], json!("no_ack"));
+        assert_eq!(t["previous_node"], json!("peer-a"));
+    }
+
+    #[test]
+    fn the_deadline_and_the_cap_come_from_the_knobs_of_the_queue() {
+        // The knobs of the queue are the source of truth: they were
+        // documented but nobody read them.
+        assert_eq!(
+            redistribution_deadline_secs(),
+            crate::effective_config::u64_de("cola.lease_s", REDISTRIBUTION_DEADLINE_SECS)
+        );
+        assert_eq!(
+            redistribution_limit(),
+            crate::effective_config::u64_de("cola.reintentos", REDISTRIBUTION_LIMIT as u64)
+                .min(u32::MAX as u64) as u32
+        );
+        assert!(redistribution_deadline_secs() > 0);
+    }
+
+    #[test]
+    fn the_reason_codes_are_stable() {
+        assert_eq!(RedistributionReason::NoAck.code(), "no_ack");
+        assert_eq!(RedistributionReason::NoResult.code(), "no_result");
+        assert_eq!(RedistributionReason::PeerDown.code(), "peer_down");
+    }
 }
 
 #[cfg(test)]

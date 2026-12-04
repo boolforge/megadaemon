@@ -1197,9 +1197,15 @@
       </div>
 
       <div class="card">
-        <div class="card__head"><h2 class="card__title">Response</h2></div>
-        <div id="chat-respuesta"><p class="muted">(no response yet)</p></div>
-        <div class="mt-3" id="agente-plan"></div>
+        <div class="card__head">
+          <h2 class="card__title">Conversation</h2>
+          <button class="btn btn--sm btn--ghost" id="chat-hilo-clear">Clear thread</button>
+        </div>
+        <!-- MEASURED (2026-12-04, the boss): "chat and agent are the same".  There is ONE thread: the messages, the answers, the plan and the execution are messages of the agent inside it. -->
+        <span class="small muted">the chat and the agent are the same thing: your messages, the answers, the plan and the execution all live in this thread</span>
+        <div id="chat-hilo" class="stack stack--sm mt-3" style="max-height:60vh;overflow:auto;">
+          <p class="muted small" id="chat-hilo-vacio">(no messages yet — write to the agent, or write an objective and press "Plan and run")</p>
+        </div>
         <div id="chat-traza" class="mt-3"></div>
       </div>
     
@@ -2343,6 +2349,35 @@ const CHAT_ACCIONES = [
     tools: [["job_queue", {}]] }
 ];
 
+/* MEASURED (2026-12-04, el jefe): "chat and agent are the same thing".
+   There is ONE thread in the chat view and EVERYTHING goes into it: the
+   message of the user, the answer of the agent, the plan and the execution
+   are messages of the agent.  There is no other card for the plan. */
+const HILO_MAX = 120;
+
+function hiloMensaje(rol, html) {
+  const el = $("#chat-hilo");
+  if (!el) return null;
+  const vacio = $("#chat-hilo-vacio");
+  if (vacio && vacio.parentNode) vacio.parentNode.removeChild(vacio);
+  const mio = (rol === "user");
+  const div = document.createElement("div");
+  div.className = "card";
+  div.setAttribute("style", "padding:var(--sp-3);border-left:3px solid " + (mio ? "var(--info)" : "var(--accent)") + ";");
+  div.innerHTML = '<div class="small muted strong" style="margin-bottom:4px;">' + (mio ? "You" : "Agent") + "</div>" + html;
+  el.appendChild(div);
+  while (el.children.length > HILO_MAX) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+  return div;
+}
+
+function hiloVaciar() {
+  const el = $("#chat-hilo");
+  if (!el) return;
+  el.innerHTML = '<p class="muted small" id="chat-hilo-vacio">(no messages yet — write to the agent, or write an objective and press "Plan and run")</p>';
+  el.scrollTop = 0;
+}
+
 async function chatEjecutar(accion) {
   $("#chat-estado").textContent = "running…";
   const t0 = Date.now();
@@ -2364,14 +2399,16 @@ async function chatEjecutar(accion) {
   $("#chat-estado").textContent = "done";
   $("#chat-proveedor").textContent = "daemon tools";
   $("#chat-latencia").textContent = ms + " ms";
-  $("#chat-respuesta").innerHTML =
+  // MEASURED (2026-12-04, el jefe): el hilo es UNO.  La salida de las
+  // tools es un mensaje del agente, no una caja aparte.
+  hiloMensaje("agent",
     '<div class="small muted">Action executed by the daemon: ' + esc(accion.label) + "</div>" +
     salidas.map(function (s) {
       const txt = (typeof s.salida === "string") ? s.salida : JSON.stringify(s.salida, null, 2);
       return '<div class="mt-2"><span class="chip ' + (s.ok ? "chip--accent" : "chip--warn") + '">' +
         esc(s.tool + (s.ok ? " · ok" : " · error")) + "</span></div>" +
         '<pre class="logbox mono mt-2">' + esc(String(txt).slice(0, 6000)) + "</pre>";
-    }).join("");
+    }).join(""));
 }
 
 async function chatCargarModelos() {
@@ -2454,7 +2491,24 @@ async function chatEnviar(texto) {
           return '<div class="chip chip--accent mt-2">' + esc(t.name) + "</div>";
         }).join("")
       : "";
-    $("#chat-respuesta").innerHTML = _chips + '<pre class="logbox mono mt-2">' + esc(texto2 || "(empty response)") + "</pre>";
+    // MEASURED (2026-12-04, el jefe): el hilo es UNO.  El mensaje del
+    // usuario y la respuesta del agente son mensajes del mismo hilo.
+    // MEASURED (2026-12-04): the router (the model chooser) leaves its
+    // decision in the provider_trace of the answer: the line that starts with
+    // "router => " says WHY that model was chosen.  It is shown as a chip of
+    // the message, in the same thread as the answer.
+    const _ruta = (md.provider_trace || []).find(function (l) {
+      return typeof l === "string" && l.indexOf("router =>") === 0;
+    });
+    // The line is the DECISION of the router.  When the chosen provider
+    // fails and the cascade answers with another one, the line still names
+    // the decision and the provider chip names the one that answered: both
+    // are true, so the tooltip says which is which.
+    const _routing = _ruta
+      ? '<div class="chip chip--info mt-2" title="The router chose this model. The provider that answered is in the chip above.">' + esc(_ruta) + "</div>"
+      : "";
+    hiloMensaje("user", '<pre class="logbox mono">' + esc(base) + "</pre>");
+    hiloMensaje("agent", _routing + _chips + '<pre class="logbox mono">' + esc(texto2 || "(empty response)") + "</pre>");
     // Las tools REALES que el daemon ejecutó (no las que el modelo menciona).
     const ejecutadas = res.megadaemon_tools_executed || (texto2 && res.choices && res.choices[0].message.megadaemon_tools_executed) || [];
     const chips = ejecutadas.length
@@ -3949,6 +4003,25 @@ async function adminSyncStatus() {
  * hecho (digests guardados, notas de aprendizaje, jobs pendientes) y deja
  * LANZAR las dos tareas principales con un boton.
  */
+/* MEASURED (2026-12-04): the work that another node ignored comes back.
+   The fields arrive in GET /api/v2/trabajos (task_scheduler::list_json):
+   `redistributions` (how many times), `redistribution_reason` (the stable
+   code) and `previous_node` (the peer that ignored it).  The CURRENT owner
+   is `node`: `previous_node` is the one that failed.  The full detail of
+   every reassignment is in the unified audit (the Journal of the Tasks
+   view): this table only says that it happened, it does NOT repeat the
+   logic of the scheduler. */
+const REASON_LABEL = {
+  no_ack: "No ack from the peer",
+  no_result: "No result from the peer",
+  peer_down: "The peer is down"
+};
+const REASON_TIP = {
+  no_ack: "The peer never acknowledged the task, so it was reassigned",
+  no_result: "The peer never delivered a result, so the task was reassigned",
+  peer_down: "The peer is down, so the task was reassigned"
+};
+
 async function loadTrabajos() {
   const el = $("#agente-trabajos");
   if (!el) return;
@@ -3964,22 +4037,41 @@ async function loadTrabajos() {
   const learn = (d.learning && d.learning.items) || [];
   const pend = cola.filter(function (t) { return t.state === "pending" || t.state === "running"; });
   const hechos = cola.filter(function (t) { return t.state === "done" || t.state === "failed"; });
+  // MEASURED (2026-12-04): the chip only COUNTS the reassignments.  Most of
+  // the tasks are never reassigned: the card must not shout when nothing
+  // happened, so the chip stays ghost when the count is zero.
+  const reasignadas = cola.filter(function (t) { return Number(t.redistributions || 0) > 0; });
   const chip = function (txt, cls) { return '<span class="chip ' + (cls || "") + '">' + esc(txt) + "</span>"; };
   const cab = '<div class="row">' +
     chip("pending: " + pend.length, pend.length ? "chip--warn" : "chip--ghost") +
     chip("done: " + hechos.length) +
     chip("digests: " + digests.length) +
     chip("learning notes: " + learn.length) +
+    chip("Reassigned " + reasignadas.length, reasignadas.length ? "chip--warn" : "chip--ghost") +
     "</div>";
   const filas = cola.slice(0, 12).map(function (t) {
     const cls = t.state === "failed" ? "chip--danger" : (t.state === "done" ? "chip--accent" : "chip--warn");
+    // The reassignments: how many times, the stable reason code and the peer
+    // that ignored the work.  A task that was never reassigned paints NOTHING.
+    const veces = Number(t.redistributions || 0);
+    let celda = "<td></td>";
+    if (veces > 0) {
+      const codigo = t.redistribution_reason || "";
+      const previo = t.previous_node || "";
+      const detalle = previo ? (codigo + " - from " + previo) : codigo;
+      celda = "<td title='" + esc(REASON_TIP[codigo] || "") + "'>" +
+        "<div class='small'>Reassigned " + veces + "x</div>" +
+        (detalle ? "<div class='small muted' title='" + esc(REASON_LABEL[codigo] || "") + "'>" + esc(detalle) + "</div>" : "") +
+        "</td>";
+    }
     return "<tr><td class='mono small'>" + esc(t.kind) + "</td>" +
       "<td><span class='" + cls + "'>" + esc(t.state) + "</span></td>" +
       "<td class='small muted'>" + esc(t.error || "") + "</td>" +
+      celda +
       "<td><button class='btn btn--sm btn--ghost' data-job-id='" + esc(t.id || "") + "'>Result</button></td></tr>";
   }).join("");
   const tabla = filas
-    ? '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Kind</th><th>State</th><th>Error</th><th></th></tr></thead><tbody>' + filas + "</tbody></table></div>"
+    ? '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Kind</th><th>State</th><th>Error</th><th>Reassigned</th><th></th></tr></thead><tbody>' + filas + "</tbody></table></div>"
     : "";
   const dig = digests.length
     ? '<div class="mt-3"><div class="small muted">Last digests (conserved on the device)</div>' +
@@ -4442,20 +4534,26 @@ async function planGoal(execute) {
   } else {
     html += '<div class="empty"><div class="empty__title">The plan is empty</div><div class="empty__reason">The planner did not recognize any task applicable to this objective.</div></div>';
   }
+  // MEASURED (2026-12-04, el jefe): el plan y la ejecucion se pintan EN EL
+  // HILO, como mensajes del agente: antes vivian en una tarjeta aparte.
+  hiloMensaje("user", '<pre class="logbox mono">' + esc(base || "analyze the attached file") + "</pre>");
+  hiloMensaje("agent", html);
   if (execute) {
-    html += '<div class="notice mt-3"><div><div class="notice__title">Execution</div><div>' +
+    let htmlEjec = '<div class="notice"><div><div class="notice__title">Execution</div><div>' +
       esc("Tasks executed: " + (data.executed || 0) + " · successful: " + (data.succeeded || 0)) +
       "</div></div></div>";
     const res = data.results || [];
     if (res.length) {
-      html += '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Task</th><th>Result</th><th>Output</th></tr></thead><tbody>' +
+      htmlEjec += '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>Task</th><th>Result</th><th>Output</th></tr></thead><tbody>' +
         res.map(filaSalida).join("") + "</tbody></table></div>";
     }
     if (data.run_id) {
-      html += '<div class="small muted mt-3">' + esc("Saved as " + data.run_id) + "</div>";
+      htmlEjec += '<div class="small muted mt-3">' + esc("Saved as " + data.run_id) + "</div>";
     }
+    hiloMensaje("agent", htmlEjec);
+    // El run ya esta guardado en el daemon: la tarjeta "Recent runs" lo enseña.
+    loadAgenteRuns();
   }
-  $("#agente-plan").innerHTML = html;
   toast("ok", execute ? "Objective executed" : "Plan ready", source);
 }
 
@@ -7542,6 +7640,7 @@ function bindEvents() {
     });
   }
   if ($("#btn-run")) { $("#btn-run").addEventListener("click", function () { planGoal(true); }); }
+  if ($("#chat-hilo-clear")) { $("#chat-hilo-clear").addEventListener("click", function () { hiloVaciar(); }); }
   // Selector de modelo del agente: elegir un modelo es elegir el LLM.
   if ($("#agente-modelo")) { $("#agente-modelo").addEventListener("change", function () {
     const pref = $("#agente-prefer-llm");

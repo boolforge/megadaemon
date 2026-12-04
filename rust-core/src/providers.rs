@@ -14,6 +14,28 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+/// The smart router: it picks the provider that fits the TASK, the budget
+/// and the balance (the local engine first, then the verified free tier,
+/// and the paid one only when the wallet allows it).
+///
+/// MEASURED (2026-12-04): the router lives in its OWN file
+/// (`providers/smart_router.rs`) but it is pulled in with `include!` and
+/// NOT with `mod smart_router;`: this file is also compiled by the
+/// `md-backup-core` crate (it includes `../../src/providers.rs` with a
+/// `#[path]`), and a child module declared here would be looked for in a
+/// DIFFERENT directory in that crate (`rust-core/src/smart_router.rs`) =>
+/// the file would not be found and the syntax gate of the CI would break.
+/// `include!` is resolved against the file that calls it, so the router is
+/// the SAME file in both crates.
+pub mod smart_router {
+    include!("providers/smart_router.rs");
+}
+
+pub use smart_router::{
+    choose_for_task, resolve_for_task, BudgetView, CostClass, ModelResolution, ProviderCapacities,
+    ProviderChoice, RoutingContext, SelectionPlan, TaskComplexity, TaskRequirements, ToolProtocol,
+};
+
 /// Ruta HISTÓRICA del fichero de providers (instalaciones antiguas y
 /// despliegue dentro de la app Antigravity).  Se conserva como LECTURA de
 /// respaldo; la escritura va siempre a [`providers_path`].
@@ -2826,6 +2848,47 @@ pub fn estimate_call_cost(p: &ProviderEntry, max_tokens: u32) -> f64 {
     est.estimate(0, max_tokens.max(1))
 }
 
+/// The size of a chat request in characters: the context it carries.
+///
+/// It is an ESTIMATE (the messages are measured serialized) and it is
+/// enough to tell a one line question from a long conversation: the router
+/// uses it to know how much context the task needs.
+fn context_chars_of(req: &ChatRequest) -> usize {
+    let mensajes: usize = req
+        .messages
+        .iter()
+        .map(|m| serde_json::to_string(m).map(|s| s.len()).unwrap_or(0))
+        .sum();
+    mensajes
+        + req.prompt.chars().count()
+        + req.system.as_ref().map(|s| s.chars().count()).unwrap_or(0)
+}
+
+/// The routing decision for a task, with the REAL vault, budget and quota.
+///
+/// This is the entry point for the chat and for the planner.  It is only
+/// called when the user did NOT choose a model: an explicit choice is
+/// always respected (see [`resolve_model_for_task`]).
+pub fn plan_for_task(task: &TaskRequirements) -> SelectionPlan {
+    let vault = load_vault();
+    let ctx = smart_router::RoutingContext::current(&vault);
+    smart_router::choose_for_task(&vault, task, &ctx)
+}
+
+/// The model of a task: what the user chose (ALWAYS respected) or what the
+/// router decided.
+///
+/// The rule of the boss: if the user picks a model, that model is used.
+/// The router is only asked when nobody chose.
+pub fn resolve_model_for_task(
+    explicit_model: Option<&str>,
+    task: &TaskRequirements,
+) -> ModelResolution {
+    let vault = load_vault();
+    let ctx = smart_router::RoutingContext::current(&vault);
+    smart_router::resolve_for_task(&vault, explicit_model, task, &ctx)
+}
+
 /// Master Pure Rust Chat Orchestrator — handles explicit model selection, Hybrid Rust-Tools+Cloud,
 /// Local SEERE v12 offline execution, and automatic zero-downtime fallback!
 pub fn execute_chat(
@@ -3838,9 +3901,48 @@ fn execute_chat_core(
         max_tokens,
         messages: mensajes.map(|m| m.to_vec()).unwrap_or_default(),
     };
-    let target_id: &str = match requested_model.map(|s| s.trim()).filter(|s| !s.is_empty()) {
+    // MEASURED (2026-12-04, the boss asked for an "intelligent system of
+    // models"): the model was ALWAYS the default of the vault, whatever the
+    // task was (a one line question and a long review cost the same).  Now
+    // the ROUTER decides, but ONLY under two conditions:
+    //
+    // 1. the user did NOT choose a model (an explicit choice is always
+    //    respected: it is the rule of the boss);
+    // 2. the cascade is open (the strict path means "exactly this
+    //    provider", so there is nothing to route).
+    //
+    // A plain request keeps going to the same provider as before: the
+    // router only moves the request when the task needs something the
+    // default cannot do (an image, a long context, the structured tool
+    // calls, a hard task).
+    let explicit_model: Option<&str> = requested_model.map(|s| s.trim()).filter(|s| !s.is_empty());
+    let mut target_routed = String::new();
+    // The reason of the decision travels with the trace: the client sees
+    // WHY that provider answered (and not another one).
+    let mut router_note: Option<String> = None;
+    if explicit_model.is_none() && !estricto {
+        let task =
+            smart_router::TaskRequirements::estimate(context_chars_of(&req), !tools.is_empty());
+        let ctx = smart_router::RoutingContext::current(vault);
+        let plan = smart_router::choose_for_task(vault, &task, &ctx);
+        target_routed = plan.target(vault);
+        // The note is published ONLY when the router really chose a provider
+        // (and that provider answered): if the router had no answer, the
+        // vault default is used and the client must not read a decision
+        // that was never taken.
+        if plan.chosen.is_some() {
+            router_note = Some(format!("router => {}", plan.reason));
+        }
+    }
+    let target_id: &str = match explicit_model {
         Some(s) => s,
-        None => vault.default_model.as_str(),
+        None => {
+            if target_routed.is_empty() {
+                vault.default_model.as_str()
+            } else {
+                target_routed.as_str()
+            }
+        }
     };
 
     // v13.2 (HW-13): pedir un modelo RETIRADO no puede terminar en otro
@@ -3934,7 +4036,14 @@ fn execute_chat_core(
             tools_used,
             fallback_used: false,
             quota: None,
-            provider_trace: vec!["local-seere => OK (offline)".to_string()],
+            provider_trace: {
+                let mut traza: Vec<String> = Vec::new();
+                if let Some(n) = &router_note {
+                    traza.push(n.clone());
+                }
+                traza.push("local-seere => OK (offline)".to_string());
+                traza
+            },
             finish_reason: String::new(),
             tool_calls: Vec::new(),
         };
@@ -3999,6 +4108,10 @@ fn execute_chat_core(
 
     let mut errors: Vec<String> = Vec::new();
     let mut trace: Vec<String> = Vec::new();
+    // The decision of the router comes first: it explains the target.
+    if let Some(n) = &router_note {
+        trace.push(n.clone());
+    }
     // Las notas de la cascada son visibles en la traza (nada se salta en
     // silencio).
     for n in &notas_cascada {

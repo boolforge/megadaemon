@@ -1265,6 +1265,9 @@ mod tests {
             resume_after: None,
             lease_expira: lease,
             motivo_pausa: None,
+            redistributions: 0,
+            previous_node: String::new(),
+            redistribution_reason: String::new(),
         }
     }
 
