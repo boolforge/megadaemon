@@ -139,6 +139,7 @@ pub mod huella_credencial;
 pub mod juzgo_pasos;
 pub mod ledger_peticiones;
 pub mod hallazgos_revision;
+pub mod acceso_artefacto;
 pub mod deobf;
 pub mod deobfuscate;
 pub mod device_inventory;
