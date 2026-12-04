@@ -255,65 +255,10 @@ if [ -z "$BUSCADOR" ]; then
   echo "        (el resto del restaurador sigue: para, limpia, arranca, verifica)" >&2
 fi
 
-# The AUTH of the downloads (the vault of the token).
-#
-# MEASURED (2026-12-04, the private-repository lane): with a PUBLIC
-# repository the one-liner is downloaded with no credential at all; with a
-# PRIVATE one `raw.githubusercontent.com` answers 404 and the download needs
-# the `Authorization` header.
-#
-# RULES (not negotiable):
-#   * the token NEVER goes to the argv: it would be visible in `ps`;
-#   * the token NEVER goes to a log;
-#   * the token lives in a 0600 file that curl reads with `-K` and wget with
-#     `WGETRC` (the environment carries the PATH of the file, not the token).
-CURL_AUTH=""
-WGET_AUTH=""
-
-# Writes the files of the auth from the token (the argument or the vault).
-preparar_auth() {
-  _tok=""
-  if [ -n "$TOKEN" ]; then
-    _tok="$TOKEN"
-    # Planted in the vault (0600): the daemon reads the token from there.
-    mkdir -p "$STATE" 2>/dev/null
-    ( umask 077; printf '%s' "$_tok" > "$STATE/.gh_token" ) 2>/dev/null
-  else
-    for _t in "$PREFIX/.gh_token" "$STATE/.gh_token"; do
-      if [ -f "$_t" ]; then _tok=$(cat "$_t" 2>/dev/null); break; fi
-    done
-  fi
-  [ -n "$_tok" ] || return 0
-  _tdir="${TMPDIR:-/tmp}"
-  [ -d "$_tdir" ] && [ -w "$_tdir" ] || _tdir="/data/local/tmp"
-  CURL_AUTH="$_tdir/.md-curlrc.$$"
-  WGET_AUTH="$_tdir/.md-wgetrc.$$"
-  {
-    echo "location-trusted"
-    echo "header = "Authorization: Bearer $_tok""
-  } > "$CURL_AUTH" 2>/dev/null || return 0
-  chmod 600 "$CURL_AUTH" 2>/dev/null
-  {
-    echo "header = Authorization: Bearer $_tok"
-  } > "$WGET_AUTH" 2>/dev/null || return 0
-  chmod 600 "$WGET_AUTH" 2>/dev/null
-  export WGETRC="$WGET_AUTH"
-  return 0
-}
-
-# curl WITH the auth of the vault (the token never goes to the argv).
-curl_auth() {
-  if [ -n "$CURL_AUTH" ]; then
-    curl -K "$CURL_AUTH" --location-trusted "$@"
-  else
-    curl "$@"
-  fi
-}
-
 descargar() {
   # $1 = url.  Escribe el contenido por stdout.
   case "$BUSCADOR" in
-    *curl) curl_auth -fsSL --retry 3 "$1" ;;
+    *curl) "$BUSCADOR" -fsSL --retry 3 "$1" ;;
     *wget) "$BUSCADOR" -qO- "$1" ;;
     *) return 1 ;;
   esac
@@ -388,10 +333,6 @@ fase_espacio() {
 # --- 1/5 INSTALAR Y ACTUALIZAR ---------------------------------------------
 fase_instalar() {
   say "=== 1/5 instalando/actualizando (one-liner: release + sha256 + binario + stack) ==="
-  # MEASURED (2026-12-04, the private-repository lane): the auth is prepared
-  # BEFORE the download: a private repository does not serve the one-liner
-  # without the `Authorization` header.
-  preparar_auth
   # MEASURED (2026-11-28): el one-liner se pasaba por TUBERIA a `sh -s`.  Con la
   # tuberia, si la descarga fallaba, `sh -s` recibia la entrada VACIA y salia
   # con rc=0 SIN HACER NADA: la instalacion se quedaba a medias y sin ningun
