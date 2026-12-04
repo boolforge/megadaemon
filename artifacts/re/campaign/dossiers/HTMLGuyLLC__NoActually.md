@@ -37,15 +37,21 @@ Va dirigido a quién quiere saber en que es buen prompt y que'$' significa ser e
 
 Extra: el **deduplicador de errores devueltos** (ventana de tiempo y maximo de entradas) evita el ruido en los logs y, a la vez, permite saber si lo que reporta una ventana es un error real o un eco.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/telemetria.rs + rust-core/src/gasto_datos.rs**: la idea de **contar sin guardar** es la que más falta en la telemetria de MegaDaemon, que corre en la maquina del usuario. Concreto: en telemetria.rs, por defecto se guardan contadores y categorías, nunca el texto de las conversaciones, y lo que se conserve tiene caducidad configurable. Ganancia: la telemetria deja de ser un riesgo de privacidad y sigue siendo útil.
 - **rust-core/src/crypto_scan.rs + rust-core/src/secretos.rs**: la idea de la **redacción en el punto de escritura** (claves, correos, enlaces, rutas del home y números largos) es aplicable a los logs de MegaDaemon (logs.rs) y a cualquier exportacion: redactar antes de escribir, no después.
 - **rust-core/src/secretos.rs + rust-core/src/state_dir.rs + rust-core/src/store_manager.rs**: la idea del **borrado ordenado con cierre de escritores** es aplicable al "olvidar" o "borrar todo" de MegaDaemon: en store_manager.rs, un procedimiento que para los escritores (jobs, tareas, indexadores), cierra las conexiones, borra y sale, sin que nada pueda reescribir después.
 - **rust-core/src/webui.rs + rust-core/src/cockpit_server.rs**: la idea de la **separacion de lectores y escritores con retencion de la pasada de sincronización y ejecución fuera del hilo principal** es un patrón de concurrencia aplicable a la Web UI de MegaDaemon (que tiene webui.rs y cockpit_server.rs): las escrituras se serializan y las lecturas no esperan.
 - **rust-core/src/board.rs + rust-core/src/telemetria.rs**: la idea de los **avisos que no se disparan por lecturas masivas** (solo mueven la línea base) es aplicable a las notificaciones del board: recuperar historico no debe producir una avalancha de avisos viejos.
 
+**Puerto directo:**
+
+- `crates/sources/src/lib.rs` (`SourceTurn`) -> `rust-core/src/telemetria.rs`.
+- `app/src-tauri/src/delete_all.rs` (`remove_own_folder`) -> `rust-core/src/crypto_scan.rs`.
+- `app/src-tauri/src/logging.rs` (`strip_quoted`) -> `rust-core/src/secretos.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Lectura del historial de otros productos**: el proyecto depende de los formatos internos de Claude Code, Codex y ChatGPT; upstream puede cambiarlos y la aplicación se quedara sin datos.
 - **Las reglas de puntuacion estan escritas para ingles**: el README lo dice y por eso los mensajes en otros idiomas no se puntuan de forma justa (que es, en el fondo, una limitacion de honestidad del producto).
 - **El modelo de "en el fondo no, en realidad..."** es una cuenta atrasada de kilometres con el prompt: mide comportamiento del usuario, no calidad del modelo, y conviene no presentarlo como más de lo que es.

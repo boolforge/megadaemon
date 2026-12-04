@@ -35,15 +35,21 @@ Va dirigido a quién reutiliza código con frecuencia y quiere llevar ese contex
 
 Extra: las **reglas del escaner de secretos son una tabla con nombre y política de reescritura**, más patrones del usuario que si son invalidos se ignoran en vez de romper el arranque: añadir una regla nueva es añadir una fila.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/tool_policy.rs + rust-core/src/mcp_server.rs**: la idea del **registro único de comandos/acciones** es directamente aplicable al servidor MCP y a la Web UI de MegaDaemon: cada efecto (leer, escribir, ejecutar, delegar) sería un comando despachado por un único punto, con la UI y la CLI como dos clientes del mismo contrato. Ganancia: elimina la divergencia entre lo que se puede hacer desde el chat y lo que se puede hacer desde la UI, que es donde aparecen los agujeros.
 - **rust-core/src/crypto_scan.rs + rust-core/src/secretos.rs**: la idea del **escaner local de secretos con reglas nombradas, heurística de entropia y patrones del usuario** encaja con crypto_scan.rs (MegaDaemon ya tiene un módulo con ese nombre). Concreto: aplicar el mismo escaner a cualquier texto que vaya a salir del daemon hacia un LLM, no solo a ficheros.
 - **rust-core/src/skills.rs + rust-core/src/contexto.rs**: la idea del **paquete de contexto con presupuesto de tokens y formatos de salida deterministas** es aplicable al modo en que MegaDaemon inyecta skills y contexto en el prompt: un formateador con salida estable (Markdown, XML de agente, minimo) y un anillo de presupuesto con techo.
 - **rust-core/src/snapshot.rs + rust-core/src/store_manager.rs**: la idea de **marcar como caducado en vez de borrar** es aplicable al store de MegaDaemon cuando una fuente (fichero, repo, sesión) desaparece: el estado "caducado" con decisión del usuario, en vez de un borrado automático.
 - **rust-core/src/config_efectiva.rs**: la idea del **schema_version para migrar la configuración hacia arriba** y de tolerar claves desconocidas es la práctica estándar de una config durable.
 
+**Puerto directo:**
+
+- `crates/core/src/command.rs` (`Ops`) -> `rust-core/src/tool_policy.rs`.
+- `crates/core/src/command.rs` (`CopyPayload`) -> `rust-core/src/crypto_scan.rs`.
+- `crates/core/src/indexer.rs` (`scan_dedupes_and_marks_stale`) -> `rust-core/src/skills.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Específico de Windows**: Win32, Direct2D y windres; la idea del registro de comandos es portable, la pila de UI no. MegaDaemon es multiplataforma y Android, así que el nucleo habria que escribirlo aparte (que es justamente lo que hace PromptForgeLocal: el nucleo headless es portable, la plataforma no).
 - **El escaner de secretos tiene falsos negativos por diseño**: la heurística de entropia no detecta un secreto con formato raro, y la reescritura por regla puede romper un token valido. Es una red secundaria, no una garantia; combinado con el patrón de "copiar sin redactar" puede dar una falsa sensacion de seguridad.
 - **Heredar el formato de otra herramienta**: los marcadores @snippet y el estilo de cabecera de Markdown atan el formato a los hábitos de la comunidad.

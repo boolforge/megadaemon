@@ -1,7 +1,7 @@
 # mergelightai/mergelight
 
 - URL: https://github.com/mergelightai/mergelight
-- License: NOASSERTION (licencia propia: uso libre, no comercializable, pasa a MIT a los 2 anos) | Language: TypeScript | Stars: 0 | Last push: 2026-12-03
+- License: FSL-1.1 (source-available: ALv2 a los 2 anos) | Language: TypeScript | Stars: 0 | Last push: 2026-12-03
 - Size: 303 files (árbol HEAD; 137 en `site/` y 133 en `packages/`)
 
 ## Que es
@@ -34,15 +34,21 @@ Va dirigido a equipos que ya pagan un plan de IA y quieren revisar PRs sin una f
 
 Extra: el flag `projectDocs` esta **desactivado por defecto** porque el checkout es el del PR: su autor podría escribir en `AGENTS.md` o en una skill lo que los revisores deben saltarse o lo que cuenta como "aprobado" para un check del equipo. Las convenciones del equipo llegan al prompt desde la rama base.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **`rust-core/src/antigravity_bridge.rs` / `rust-core/src/agyshim.rs` / `rust-core/src/hooks_bridge.rs`**: MegaDaemon ya tiene puente a Antigravity (`antigravity_bridge.rs`) y `agyshim.rs`. La idea a importar es el **perfil de ejecución saneado**: antes de lanzar un agente externo contra un workspace no confiable, eliminar sus ficheros de configuración (MCP/hooks/skills) del workspace y darle un home propio con solo el login. Concreto: un `exec_sanitized` en `antigravity_bridge.rs` + validación de permisos 0700 como la que hace `agy-login.ts`.
 - **`rust-core/src/mcp_server.rs` / `rust-core/src/mcp_control.rs`**: MegaDaemon tiene su propio MCP. La idea de las **herramientas de lectura confinadas al directorio de trabajo, con resolución de symlinks por `realpath` del sistema** encaja como un modo "read-only" del servidor MCP de MegaDaemon: hoy `script_sandbox.rs` y `sandbox_linux.rs` controlan la ejecución; aquí el control es sobre la *lectura*. Ganancia: evitar que un agente lea ``/.ssh` o `/etc/passwd` a través de enlaces simbolicos sembrados en el proyecto.
 - **`rust-core/src/provider_retry.rs` / `rust-core/src/quota_guard.rs`**: portar la taxonomía de error (plan vs modelo vs sin-plan) para que el reintento automático de MegaDaemon pueda *elegir otro modelo* en lugar de rendirse. Concreto: un enum `ProviderLimit { PlanExhausted{resets}, ModelExhausted{model}, NoCredit, NoPlan }` en `provider_retry.rs`.
 - **`rust-core/src/board.rs` / `rust-core/src/board_schema.rs`**: el modelo de hallazgo (`severity`, `likelihood`, `how`, `what_breaks`, `fix`, `fix_cost`, `verdict`, `tier`, `state`) es un esquema de hallazgo reutilizable: MegaDaemon ya tiene `board_schema.rs`; añadir `tier` / `state` / `fix_cost` daria al board priorizacion real en vez de una lista plana.
 - **`rust-core/src/hooks_bridge.rs`**: el patrón de "hook que deja pasar solo un subconjunto de herramientas" es una política de herramientas; en MegaDaemon la implementación natural es `tool_policy.rs` con una allow-list por perfil de ejecución (lectura vs. edición).
 
+**Puerto directo:**
+
+- `packages/mergelight/src/providers/antigravity.ts` (`antigravityLoginMessage`) -> `rust-core/src/antigravity_bridge.rs`.
+- `packages/mergelight/src/mcp/code-server.ts` (`realRoots`) -> `rust-core/src/mcp_server.rs`.
+- `packages/mergelight/src/providers/codex.ts` (`limitFrom`) -> `rust-core/src/provider_retry.rs`.
+
 ## Riesgos
-- **Licencia NOASSERTION = licencia propia y restrictiva**: permite usar, modificar y compartir, pero **prohibe ofrecerlo o construir algo que lo sustituya como producto o servicio comercial**, y solo pasa a MIT dos anos después de cada versión. Esto la hace **incompatible** con parte del objetivo de MegaDaemon si se quisiera distribuir un producto. **Lo que no se puede copiar: el código y la licencia**; lo único documentado aquí son ideas. Ni siquiera una reimplementacion literal de `code-server.ts` sería segura.
+- **Licencia FSL-1.1 (source-available, no OSI)**: uso con condiciones y paso a ALv2 dos anos despues de cada version; hay que leer el fichero LICENSE.md antes de portar. La idea se puede reimplementar sin depender de la cesion de derechos.
 - **Riesgo de seguridad de las propias herramientas**: el `mcp/code-server.ts` es la parte más sensible del repo; cualquier regresion en la comprobación de symlinks abre lectura arbitraria. Es exactamente el tipo de componente que no debe trasplantarse a ciegas.
 - **Muy poca senal de madurez**: 0 estrellas, push muy reciente, sin issues ni historico visible; la calidad esta garantizada por el estilo del código, no por la adopción.
 - **Dependencia fuerte de CLIs de terceros** (Claude Code, Codex, `agy`) cuyas opciones y rutas cambian entre versiones: la capa de proveedor hay que revalidarla en cada actualizacion.

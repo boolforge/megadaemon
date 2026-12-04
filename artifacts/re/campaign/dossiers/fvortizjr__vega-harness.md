@@ -38,15 +38,21 @@ Va dirigido a quién quiere entender por dentro como funciona un harness: autent
 
 Extra: el **streaming con degradacion automática de transporte** (WebSocket primero, SSE como reserva, con una variable de entorno para forzarlo) es un patrón que evita que un cambio de red deje el agente mudo.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/antigravity_bridge.rs + rust-core/src/protocol_acp.rs + rust-core/src/agent_adapters.rs**: la idea de **un cliente de app-server con framing puro, handle clonable para interrumpir/compactar durante un turno, y peticiones de aprobación como eventos** es directamente aplicable al puente de MegaDaemon con Antigravity y Codex. Concreto: en antigravity_bridge.rs, separar el framing JSON-RPC del transporte y exponer un handle de interrupción para que el usuario pueda parar un turno en curso.
 - **rust-core/src/agent_core.rs + rust-core/src/agent_loop.rs**: la idea del **bucle de turno con cota de seguridad y errores de herramienta como resultados, nunca como panics** es el contrato que MegaDaemon debería fijar para sus herramientas.
 - **rust-core/src/protocol.rs + rust-core/src/llm_gateway.rs**: la idea del **streaming con degradacion de transporte** (WebSocket a SSE) es aplicable al gateway de MegaDaemon, que hoy habla con los proveedores de forma más statica.
 - **rust-core/src/re_engine.rs + rust-core/src/agent_coding.rs**: la idea del **sobre de parche multi-fichero (add/update/delete/move) con hunks anclados por contexto y parser puro separado** es la alternativa de calidad al protocolo @@ de otro repo del lote, y encaja con el uso de parches por el agente de código de MegaDaemon.
 - **rust-core/src/agent_mejora.rs**: la idea del **desarrollo spec-first con grafo de conocimiento de la referencia portada** es aplicable: documentar el comportamiento de un upstream (como el login de Codex) en un grafo, para que la reimplementacion sea verificable.
 
+**Puerto directo:**
+
+- `crates/codex-appserver/src/client.rs` (`AppServerClient`) -> `rust-core/src/antigravity_bridge.rs`.
+- `crates/codex-appserver/src/protocol.rs` (`parse_incoming`) -> `rust-core/src/agent_core.rs`.
+- `crates/harness-core/src/patch.rs` (`PatchOp`) -> `rust-core/src/protocol.rs`.
+
 ## Riesgos
-- **Licencia Apache-2.0**: permisiva con clausula de patente; se documentan ideas, no código.
+- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).
 - **El propio README avisa de que no se ha probado contra una cuenta viva**: todo lo verificado es contra mocks, así que la integración real con la suscripcion puede fallar en el primer login. Es una advertencia de fiabilidad que hay que repetir hacia dentro.
 - **Dependencia dura de endpoints internos**: la Responses API de suscripcion de ChatGPT y el App Server de Codex son superficies no documentadas que cambian.
 - **Reimplementar un flujo OAuth del consumidor** es un trabajo delicado (PKCE, refresh, revocacion) y es donde suelen estar los fallos de seguridad; lo que aporta este repo es el esqueleto, no la garantia.

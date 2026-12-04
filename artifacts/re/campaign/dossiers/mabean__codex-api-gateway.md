@@ -36,15 +36,21 @@ Va dirigido a quién quiere usar su suscripcion de ChatGPT o de Claude desde cua
 
 Extra: la **política de sandbox del arnes de pruebas**, que deniega explícitamente la lectura de los directorios de credenciales y de una ruta canario, con HOME y PATH de mentira: las pruebas de gateway no pueden tocar el机 del usuario ni sus tokens.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/antigravity_gateway.rs + rust-core/src/llm_gateway.rs**: la idea del **enrutado por familia de modelo en un único endpoint, con capacidad declarada por upstream** encaja con el gateway de MegaDaemon. Concreto: en llm_gateway.rs, un catálogo por proveedor que declare que operaciones soporta cada uno (por ejemplo, conteo de tokens o respuestas en streaming) y que devuelva un error estructurado y honesto en las que no soporta.
 - **rust-core/src/tool_policy.rs + rust-core/src/mcp_server.rs**: la idea de **declarar herramientas sin ejecutarlas, y validar las referencias** es aplicable: si el modelo cita una herramienta no declarada o no relacionada con el descubrimiento previo, la petición debe fallar con un 400/estrUCTURADO, no ejecutarse ni ignorarse en silencio.
 - **rust-core/src/re_engine.rs + rust-core/src/proto_regen.rs**: la idea de los **contratos fijados a una huella de binario, con rangos verificados por hash**, es directamente aplicable al trabajo de RE de MegaDaemon: cuando se extrae una funcion de un binario como referencia, se ata al SHA-256 del binario y a los offsets verificados, de modo que la referencia no se pueda reutilizar sobre una versión distinta.
 - **rust-core/src/crypto_scan.rs + rust-core/src/secretos.rs**: la idea de **leer las claves de una variable de entorno o de la entrada estándar, nunca de la línea de comandos**, es una regla de higiene que MegaDaemon debería aplicar a cualquier invocacion de CLI con credenciales.
 - **rust-core/Cargo.lock**: la idea de la **puerta de antiguedad de dependencias** es un control de cadena de suministro barato que se puede automatizar en CI de MegaDaemon.
 
+**Puerto directo:**
+
+- `src/main.rs` (`route_anthropic_model`) -> `rust-core/src/antigravity_gateway.rs`.
+- `src/main.rs` (`normalize_tools_for_codex`) -> `rust-core/src/tool_policy.rs`.
+- `scripts/claude_contract_extract.py` (`digest`) -> `rust-core/src/re_engine.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Zona de riesgo legal y de condiciones de servicio**: el gateway convierte una suscripcion de ChatGPT o de Claude en algo parecido a una API para clientes de terceros. El propio README lo limita a uso local de un solo usuario, pero cualquier ampliacion es un problema de condiciones de servicio, no solo técnico.
 - **Depende de endpoints no documentados**: el backend de Codex/ChatGPT y los flujos de Claude Code son internos y cambian; por eso la suite de contrato esta fijada a una huella de binario, lo cual es a la vez su strength y su fragilidad (hay que re-fijar en cada actualizacion).
 - **El código fuente del gateway es minimo (3 ficheros en src/)**: la mayor parte del repositorio son los guiones de contrato, lo que sugiere que el valor esta en el método de verificación más que en el producto.

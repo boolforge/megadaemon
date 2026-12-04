@@ -1,7 +1,7 @@
 # goldrusher9009-sketch/PickAxe
 
 - URL: https://github.com/goldrusher9009-sketch/PickAxe
-- License: MIT | Language: Rust | Stars: 1 | Last push: 2026-11-30
+- License: MIT + Apache-2.0 (doble licencia en la raiz) | Language: Rust | Stars: 1 | Last push: 2026-11-30
 - Size: 1190 files (árbol HEAD; 839 en crates/, 110 en assets/, 85 en vendor/, 35 en packaging/)
 
 ## Que es
@@ -36,15 +36,21 @@ Va dirigido a quién quiere entender una aplicación o un juego y hacer su propi
 
 Extra: el **modo unattended que rechaza las aprobaciones** (en vez de aprobarlas solo) es una decisión de diseño muy segura: la automacion no puede ampliar el alcance de permisos.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/re_engine.rs + rust-core/src/re_fusion.rs + rust-core/src/re_ir.rs**: la idea de la **comparación verificadora entre lo reconstruido y lo original, pantalla a pantalla, con las discrepancias marcadas para revisión humana** es la evolución natural del motor de RE de MegaDaemon. Concreto: en re_fusion.rs, un paso de verificación que compare el resultado reconstruido con el original y emita un recuento (N de M coinciden) más la lista de discrepancias, sin decidir por el usuario. Ganancia: convierte "he descompilado esto" en "esto coincide en N de M puntos, y estos son los que hay que mirar".
 - **rust-core/src/mcp_server.rs + rust-core/src/tool_policy.rs**: la idea del **mismo motor expuesto como CLI y como MCP con formatos de salida unificados** es aplicable: cada herramienta de RE de MegaDaemon debería tener su verbo de CLI y su tool MCP, con salida JSON canonica y salida CSV para el board.
 - **rust-core/src/gates.rs + rust-core/src/tool_policy.rs**: la idea de los **niveles de acceso (clean room frente a deep) decididos por corrida** es aplicable a las herramientas de RE: una corrida solo puede analizar lo observable, y el acceso al código descompilado requiere una escalacion explícita y por ejecución.
 - **rust-core/src/disasm.rs + rust-core/src/binwalk_die.rs + rust-core/src/format_oracle.rs**: la idea del **triaje en el navegador sin que el fichero salga del cliente** es una idea de privacidad aplicable: una vista de triaje de binarios (tipo, tamaño, sha256, entropia) ejecutada en el cliente, útil para la UI de MegaDaemon con APK y binarios.
 - **rust-core/src/board.rs + rust-core/src/agent_digest.rs**: la idea del **salida CSV/TSV de un resultado** es directamente consumible por el board de MegaDaemon.
 
+**Puerto directo:**
+
+- `crates/evidence/src/canonical.rs` (`canonical_json`) -> `rust-core/src/re_engine.rs`.
+- `apps/pickaxe-cli/src/main.rs` (`deep_for_run`) -> `rust-core/src/mcp_server.rs`.
+- `apps/pickaxe-cli/src/output.rs` (`Format`) -> `rust-core/src/gates.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Doble licencia MIT + Apache-2.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva el aviso de la licencia elegida (una de las dos, con su cabecera).
 - **Zona etica y legal sería**: reconstruir aplicaciones y juegos ajenos, en modo deep leyendo su código, es un terreno de propriedade intelectual. El propio proyecto distingue clean room (solo lo que un usuario puede ver) de deep (lee el código) y limita el deep a uso privado autorizado, pero hay que revisar los terminos antes de usar cualquier parte.
 - **Servidor alojado que analiza webs de terceros**: pickaxe.run/mcp expone análisis de sitios públicos desde infraestructura ajena, con implicaciones de privacidad y de condiciones de servicio.
 - **Superficie muy grande**: 1190 ficheros con 85 vendorizados y un toolkit de RE completo; la mitad del valor son las herramientas de análisis, que se solapan con lo que MegaDaemon ya tiene.

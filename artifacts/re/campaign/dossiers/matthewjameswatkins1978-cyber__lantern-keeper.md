@@ -1,7 +1,7 @@
 # matthewjameswatkins1978-cyber/lantern-keeper
 
 - URL: https://github.com/matthewjameswatkins1978-cyber/lantern-keeper
-- License: Apache-2.0 | Language: Rust | Stars: 0 | Last push: 2026-12-02
+- License: MIT + Apache-2.0 (doble licencia en la raiz) | Language: Rust | Stars: 0 | Last push: 2026-12-02
 - Size: 305 files (árbol HEAD; 154 en crates/, 61 en docs/, 21 en apps/, 15 en scripts/)
 
 ## Que es
@@ -35,7 +35,7 @@ Va dirigido a quién quiere que su memoria sobreviva al cambio de asistente y qu
 
 Extras notables: el **fallo cerrado** del secreto (comparación SHA-256, 403 por scope insuficiente, nunca logs de tokens) y el **scanner de secretos antes de exportar** a git, que es una protección que MegaDaemon debería aplicar a cualquier exportacion de su memoria.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/gates.rs + rust-core/src/credenciales.rs + rust-core/src/secretos.rs**: el invariante **"la memoria no concede autoridad"** es el que más falta en MegaDaemon, que tiene gates, memoria y herramientas. Concreto: en gates.rs, marcar explícitamente todo el contenido recuperado de memoria (board, subagentes, digest) como no autoritativo: puede orientar una decisión pero nunca habilitar una herramienta ni cambiar permisos. Ganancia: cierra la vía de la prompt injection a través de la memoria persistida.
 - **rust-core/src/board.rs + rust-core/src/message_tree.rs + rust-core/src/agent_mejora.rs**: la idea de **tipar el material de memoria** (hecho con evidencia frente a material blando, opinion o idea) y de **corregir sin reescribir** (supersesion con linaje) es directamente aplicable al board de MegaDaemon: una corrección debería dejar constancia de la versión anterior y de quién la cambio, no sobrescribir la fila. Concreto: en board_schema.rs, añadir un campo de linaje y un estado de supersedido.
 - **rust-core/src/git_ops.rs + rust-core/src/job_queue.rs + rust-core/src/service_bus.rs**: la idea de **git como cola append-only con verificación de descendencia** es transferible: las intenciones o planes de MegaDaemon podrían registrarse como commits append-only en una rama, con una comprobación de que el HEAD es descendiente del ultimo checkpoint procesado (y una alarma si no lo es), en lugar de una cola en memoria o en SQLite.
@@ -43,8 +43,15 @@ Extras notables: el **fallo cerrado** del secreto (comparación SHA-256, 403 por
 - **rust-core/src/secretos.rs + rust-core/src/backup_engine.rs + rust-core/src/backup_vault.rs**: la idea del **scanner de secretos antes de exportar o respaldar** es una protección concreta que MegaDaemon debería tener en el camino de exportacion: antes de escribir en disco compartido o de subir a un bucket, pasar un filtro de patrones (claves privadas, tokens de GitHub, sk-, AKIA, asignaciones del tipo api_key=...).
 - **rust-core/src/mcp_server.rs + rust-core/src/mcp_ext.rs**: la idea del **fallo cerrado con secreto ausente y autorizacion por scope exacto, con el principal fuera del namespace de almacenamiento**, es el patrón de seguridad que MegaDaemon debería aplicar a su MCP: un token ausente no puede degradar a abierto.
 
+**Puerto directo:**
+
+- `apps/lighting/src/bridge_github/queue.rs` (`GitQueue`) -> `rust-core/src/coordination.rs`.
+- `crates/lighting-core/src/authority.rs` (`AuthorityScope`) -> `rust-core/src/gates.rs`.
+- `apps/lighting/src/bridge_github/doctor.rs` (`DoctorReport`) -> `rust-core/src/doctor.rs`.
+
+**Puerto materializado (2026-12-04):** la idea 2 (la memoria no es autoridad) ya esta MATERIALIZADA en `rust-core/src/memoria_no_autoridad.rs`: reimplementacion propia (el upstream no tiene LICENSE en la raiz, asi que no hay permiso de copiar), con test, cableada en `rust-core/src/lib.rs` (commit e7a6e81).
 ## Riesgos
-- **Licencia Apache-2.0**: permisiva con clausula de patente; se documentan ideas, no código.
+- **Doble licencia MIT + Apache-2.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva el aviso de la licencia elegida (una de las dos, con su cabecera).
 - **Estado de previsualizacion**: el propio README marca casi todo como "Available in local developer preview" o "Planned"; la arquitectura es solida pero el producto no esta acabado ni empaquetado.
 - **Arquitectura compleja y parcialmente improvable**: motor local, worker alojado sobre D1, puente con dos repositorios git, SurrealDB y SQLite, más un tethers engine externo. Trasplantar un fragmento sin el resto deja estados inconsistentes.
 - **Rutas absolutas por defecto en el puente** (rutas D:\Projects\lantern-post y similares) delatan un desarrollo en Windows personal; el trasplantar a MegaDaemon exigiria parametrizarlo.

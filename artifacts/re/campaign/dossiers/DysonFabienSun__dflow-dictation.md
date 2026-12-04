@@ -36,14 +36,20 @@ Va dirigido a quién dicta código o texto largo y quiere el resultado ya puntua
 
 Extra: el **descubrimiento del CLI de Codex en la disposicion del paquete npm**, además del PATH, es un detalle práctico que evita el fallo "no encuentro codex" en instalaciones reales de Windows.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/credenciales.rs + rust-core/src/antigravity_sessions.rs + rust-core/src/api_registry.rs**: la idea del **consentimiento explícito y por funcion, con la alternativa local siempre disponible**, es aplicable a las credenciales de MegaDaemon: preguntar explícitamente por el uso de la suscripcion de Antigravity o de Codex antes de enviar nada a un tercero, con la opcion de no consentir sin perder el resto de la funcionalidad. Concreto: en api_registry.rs, un flag de consentimiento por proveedor con valor nulo (sin decidir) que se consulta antes del primer uso.
 - **rust-core/src/mcp_server.rs + rust-core/src/mcp_control.rs**: la idea de la **edición optimista por revisión con resultado busy y deshacer agrupado** es directamente aplicable a las herramientas MCP de escritura de MegaDaemon: cualquier agente que modifique estado compartido (board, notas, ficheros) debe traer la revisión que leyo y recibir busy si hay una operación en curso. Concreto: en mcp_control.rs, un token de revisión por recurso.
 - **rust-core/src/agent_voice.rs + rust-core/src/voice_runtime.rs**: la idea del **plazo maximo para el post-proceso con vuelta al original** es aplicable al pipeline de voz de MegaDaemon: si el modelo no responde a tiempo, se entrega la transcripcion cruda.
 - **rust-core/src/store_manager.rs + rust-core/src/state_dir.rs**: la idea de **validar lo que se carga de disco y rechazar datos invalidos en vez de aceptarlos** (caracteres de control no permitidos) es aplicable al estado persistido de MegaDaemon: cargar y validar antes de usar.
 
+**Puerto directo:**
+
+- `src/app.rs` (`SetConsent`) -> `rust-core/src/gates.rs`.
+- `src/cleanup.rs` (`DEADLINE`) -> `rust-core/src/agent_loop.rs`.
+- `src/agent.rs` (`Edit`) -> `rust-core/src/agent_coding.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Muy atado a Windows**: tray, atajos globales, cpal, egui y el modelo de ventanas; la idea del consentimiento y de la revisión son portables, el resto no.
 - **Depende de endpoints privados de ChatGPT** para transcripcion y diccionario: el README reconoce que "endpoint or authentication changes can interrupt these features". Es una dependencia fragil que hay que Azeruar.
 - **Envia audio del microfono a un tercero**: aunque con consentimiento explícito y proxy desactivado por defecto, es una decisión de producto que hay que revisar en el contexto de MegaDaemon.

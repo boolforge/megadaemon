@@ -36,15 +36,21 @@ Va dirigido a quién quiere un cliente de LLM con gestion de contexto y tools ya
 
 Extra: la **clave de API enmascarada en Debug** es un detalle de una línea que evita la fuga más común en un cliente de LLM.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/compaction_epoch.rs + rust-core/src/contexto.rs**: la idea de la **política de contexto enchufable, combinable y con el uso real a la vista** es la que más directamente encaja con el módulo de compactacion de MegaDaemon. Concreto: en compaction_epoch.rs, un trait de política (ventana deslizante, resumen por modelo, presupuesto por tokens del usage) que el motor elige en runtime y que informa de lo que ha hecho. Ganancia: el presupuesto de contexto deja de ser un número magico y pasa a ser una decisión declarativa y medible.
 - **rust-core/src/mcp_server.rs + rust-core/src/tool_policy.rs**: la idea de **derivar el schema de la herramienta de la funcion de Rust que la implementa** es aplicable a las tools de MegaDaemon: un atributo o un registro único donde la funcion y su schema no puedan desincronizarse.
 - **rust-core/src/llm_gateway.rs + rust-core/src/provider_catalog.rs**: la idea del **parseo permisivo de campos extra con reglas de fusion explicitas** es aplicable al gateway multi-proveedor de MegaDaemon (que ya habla con Antigravity, Codex, Claude y relays): un mapa plano de extras por proveedor con reglas de fusion comunes.
 - **rust-core/src/provider_retry.rs**: la idea de **tipos de fin de turno con variante "otro" para lo que envia un servidor y no esta en la especificacion** es aplicable: el reason de parada del proveedor debe poder ser "lo que sea", sin romper el parser.
 - **rust-core/src/api_key.rs + rust-core/src/secretos.rs**: la idea de **enmascarar la clave en Debug** es directamente aplicable a las estructuras de credenciales de MegaDaemon.
 
+**Puerto directo:**
+
+- `gemini/src/gemini/types/sessions.rs` (`OverflowHandler`) -> `rust-core/src/compaction_epoch.rs`. (reimplementar: no hay permiso de copiar)
+- `openai-client/open-client-proc-macros/src/lib.rs` (`openai_schema`) -> `rust-core/src/mcp_server.rs`. (reimplementar: no hay permiso de copiar)
+- `openai-client/src/chat/stream.rs` (`Delta`) -> `rust-core/src/llm_gateway.rs`. (reimplementar: no hay permiso de copiar)
+
 ## Riesgos
-- **Sin licencia declarada**: no hay fichero LICENSE y la API devuelve null. **Sin licencia no hay ningún derecho de uso**: este dossier es solo documentación de ideas y no permite trasplantar código. Conviene avisar al jefe de este punto concreto.
+- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.
 - **El crate de Gemini esta archivado o en mantenimiento** y el README lo dice en la primera línea: la parte con más funciones (contexto automático, function calling automático, JSON Schema automático, visión, ejecución de código) no va a recibir arreglos, y su API puede quedar obsoleta frente a la de Google.
 - **Dos crates en un repositorio con bastante solape**: gemini-client-api y open-client comparten objetivos pero no código; quién lo use tendrá que elegir uno y asumir el mantenimiento.
 - **El gestion de contexto por Compactor gasta tokens** para ahorrar tokens, y el presupuesto por usage depende de que el proveedor informe bien del uso.

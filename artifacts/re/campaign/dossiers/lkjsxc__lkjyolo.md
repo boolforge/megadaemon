@@ -37,15 +37,21 @@ Va dirigido a quién quiere que un modelo de chat (sin terminal) pueda trabajar 
 
 Extra: el **bootstrap con URL estrictamente validada (mismo origen, sin query ni credenciales, SHA-256 fijado y ruta por usuario estándar)** es un buen modelo para cualquier auto-instalador.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/job_queue.rs + rust-core/src/cola_mensajes.rs + rust-core/src/acp_sesion_store.rs**: la idea de la **idempotencia por request_id con digest, y la devolucion del resultado guardado en vez de reejecutar**, es directamente aplicable a la cola de trabajos de MegaDaemon: si el daemon reinicia o el cliente reintenta, el trabajo no se duplica. Concreto: en job_queue.rs, una clave de idempotencia y un digest de argumentos, con el resultado persistido.
 - **rust-core/src/secretos.rs + rust-core/src/credenciales.rs + rust-core/src/service_identity.rs**: la idea de **que la credencial nunca llegue al disco, a los argumentos del proceso, a los recibos ni a los logs** es la invariante que MegaDaemon debería escribir en los módulos que hablan con credenciales de terceros (antigravity_gateway.rs, ls_auth.rs). Concreto: en api_registry.rs, prohibido el secreto en argv; pasarlo por entorno o por fichero de credenciales con permisos.
 - **rust-core/src/persistent_shell.rs**: la idea de **que el shell sobreviva a la llamada y se continue en otra** es el corazon de la utilidad de este tipo de gateway: en persistent_shell.rs, las sesiones con identificador, su salida en anillo y su estado, de modo que el agente pueda seguir una compilación larga entre turnos.
 - **rust-core/src/gates.rs + rust-core/src/tool_policy.rs**: la idea de los **warnings no bloqueantes sobre operaciones sensibles** (despliegue a producción, git destructivo, lectura de ficheros de secretos) es aplicable a los gates de MegaDaemon: en lugar de bloquear o permitir, marcar la operación y que la UI lo muestre.
 - **rust-core/src/telemetria.rs**: la idea del **diagnostico que no reconcilia** es un buen límite para los módulos de observacion de MegaDaemon.
 
+**Puerto directo:**
+
+- `src/journal.rs` (`Journal`) -> `rust-core/src/job_queue.rs`.
+- `src/gateway.rs` (`RejectedCredential`) -> `rust-core/src/secretos.rs`.
+- `src/diagnostics.rs` (`inspect`) -> `rust-core/src/diagnostico.rs`.
+
 ## Riesgos
-- **Licencia Apache-2.0**: permisiva con clausula de patente; se documentan ideas, no código.
+- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).
 - **Solo Linux x86_64 verificado**: la vía ARM se compila desde fuente y el propio README dice que no esta verificada en hardware. En un proyecto multiplataforma como MegaDaemon, esto importa.
 - **Dependencia de Coder y de su OAuth**: el workspace remoto es el punto único de fallo y el proveedor de la autorizacion.
 - **La promesa de credenciales sin fugas es una invariante, no una garantia**: hay que auditar el camino completo (argv, entorno, /proc, logs, recibos, volcados de core).

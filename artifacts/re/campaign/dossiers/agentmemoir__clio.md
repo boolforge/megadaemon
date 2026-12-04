@@ -35,15 +35,21 @@ Va dirigido a quién quiere que el agente no olvide entre sesiones, pero sin que
 
 Extra: el **hook que imprime la salida que lo causo cuando no hay veredicto**, repetido en los cinco hooks, evita el peor fallo de un hook: fallar sin decir por que.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_core.rs + rust-core/src/agent_mejora.rs + rust-core/src/gates.rs**: la idea de la **admision con motivo antes de escribir en la memoria** es la que más encaja con el motor de auto-mejora de MegaDaemon. Concreto: en agent_mejora.rs, antes de guardar una leccion aprendida, exigir categoría (spec, schema, tool_config, output_constraint, persona), calcular una puntuacion de admision, comprobar duplicados y, si no se admite, devolver el motivo para que el agente lo corrija. Ganancia: el motor deja de acumular lecciones redundantes o irrelevantes, que es su fallo típico.
 - **rust-core/src/board.rs + rust-core/src/message_tree.rs**: la idea del **tipo epistemico y la vigencia temporal** es aplicable al board de MegaDaemon: cada fila podría decir si es un hecho observado, una decisión tomada o una inferencia del agente, y desde cuando es valida, de modo que el digest no presente como vigente una conclusión caducada.
 - **rust-core/src/skills.rs + rust-core/src/antigravity_bridge.rs + rust-core/src/agyshim.rs**: la idea de la **instalación idempotente por harness que solo toca su propia entrada** es directamente aplicable: MegaDaemon instala skills en Claude Code, Codex, OpenCode y Antigravity, y debe garantizar que su uninstall no borra nada ajeno y que instalarlo dos veces no rompe nada. Concreto: el mismo contrato en skills.rs, con el comando de agente correspondiente a cada runtime (incluido agy mcp add, que escribe en ~/.gemini/config/mcp_config.json).
 - **rust-core/src/hooks_bridge.rs**: la idea de los **hooks que siempre imprimen un veredicto y, si no lo hay, imprimen la salida causante** es una mejora de calidad directa para los hooks de MegaDaemon: un hook que falla en silencio es peor que uno que no existe.
 - **rust-core/src/mcp_server.rs + rust-core/src/contexto.rs**: la idea de **compose_context con presupuesto de tokens** es la misma que necesita el ensamblador de contexto de MegaDaemon: devolver un bloque ajustado al presupuesto, no todo lo recuperado.
 
+**Puerto directo:**
+
+- `crates/clio-admission/src/decision.rs` (`Candidate`) -> `rust-core/src/agent_core.rs`.
+- `crates/clio-store/src/sqlite_memory.rs` (`map_item_columns`) -> `rust-core/src/board.rs`.
+- `crates/clio/src/agent_harness.rs` (`remove_argv`) -> `rust-core/src/skills.rs`.
+
 ## Riesgos
-- **Licencia Apache-2.0**: permisiva con clausula de patente; se documentan ideas, no código.
+- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).
 - **Estado 0.2.0 pre-1.0**: el propio README avisa de que comandos e interfaces pueden cambiar entre releases.
 - **Superficie de instalación amplia**: clio modifica la configuración de seis o siete harnesses distintos, cada uno con su formato y su ruta; cada uno es un punto de rotura y hay que mantenerlo.
 - **El modelo de memoria depende del cliente MCP**: si el agente no llama a store, no hay memoria; el README lo asume explícitamente ("the agent decides what to store and when to recall it") y eso es una fuente de variabilidad que no se puede corregir desde el servidor.

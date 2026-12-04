@@ -107,3 +107,8 @@ state/seere_bin.gbnf
 state/seere_final.gbnf
 state/seere_prompt_en.txt
 state/seere_prompt_es.txt
+
+# Cache de la campana de ingenieria inversa: contiene metadatos y
+# ficheros de TERCEROS (no deben entrar nunca en el repo publico).
+artifacts/re/campaign/_cache/
+artifacts/re/campaign/_crate_iso/target/

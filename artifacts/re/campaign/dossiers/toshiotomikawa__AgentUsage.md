@@ -32,15 +32,21 @@ Va dirigido a quién tiene varias cuentas y proveedores de IA con cuotas de 5 ho
 
 Extra: el **modo demo con fecha de obtencion nula** (para que la UI no marque la demo como caducada) es un detalle de calidad de producto que evita el "bug" más habitual de las demos.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/quota_guard.rs + rust-core/src/model_options.rs**: la idea de la **lectura de cuota por el propio CLI del proveedor, sin tocar su credencial**, es exactamente lo que ya hace MegaDaemon con Antigravity. Concreto: en quota_guard.rs, cada proveedor expone una vía de lectura propia (session de agy, clave de Codex) y el guard nunca lee ni copia el token: pide el dato al binario que ya lo tiene. Ganancia: menos superficie de manejo de secretos y menos riesgo de filtrar tokens al operar el quota guard.
 - **rust-core/src/quota_guard.rs + rust-core/src/provider_retry.rs**: la idea de la **cache de lecturas con lease entre procesos** es aplicable a MegaDaemon, que puede tener varias instancias (daemon, CLI, Web UI) preguntando la misma cuota. Concreto: un lease por fuente en quota_guard.rs, más una cache local de la ultima lectura con marca de tiempo y con la comprobación de ventana reiniciada.
 - **rust-core/src/persistent_shell.rs + rust-core/src/procs.rs**: la idea de la **ejecución de un proceso de consola sin ventana y con vida atada a la llamada** (job object o equivalente) es una mejora real para MegaDaemon, que lanza CLIs como agy, claude o codex desde un daemon. Concreto: un envoltorio en persistent_shell.rs que cree el proceso en su propio grupo de trabalho y lo muera al terminar, con límite de salida y timeout.
 - **rust-core/src/config_efectiva.rs**: la idea del **valor minimo y maximo por parámetro** (refresh_secs con minimo 15) es un detalle barato: todo parámetro de refresco de MegaDaemon debería tener suelo para no martillear al proveedor.
 - **rust-core/src/i18n.rs**: el patrón de **traducir también los textos que produce el proveedor** (la tabla de src/i18n.rs traduce "claude chamou o modelo - leitura parada") es lo que hace que un panel de cuota sea utilizable en un solo idioma.
 
+**Puerto directo:**
+
+- `src/autostart.rs` (`enabled_as`) -> `rust-core/src/quota_guard.rs`.
+- `src/cache.rs` (`Lease`) -> `rust-core/src/acp_sesion_store.rs`.
+- `src/hidden.rs` (`run`) -> `rust-core/src/persistent_shell.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; la regla del proyecto (documentar, no copiar) se mantiene.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Solo Windows en la práctica**: el arranque automático, el registro y la pseudoconsola son específicos de Windows; la idea del lease y de la cache si es portable.
 - **Lee credenciales de proveedores**: Codex, Grok Build y OpenCode Go se leen de ficheros de auth locales. En MegaDaemon esto cae bajo credenciales.rs y service_identity.rs: la idea a tomar es "leer el dato del binario, no el token", no "leer el fichero de auth".
 - **0 estrellas, push reciente, sin tests visibles**: el valor esta en los patrones (estado observado, lease, ejecución invisible), no en la implementación.

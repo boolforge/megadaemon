@@ -39,15 +39,23 @@ Va dirigido a quién trabaja en varios repositorios con varias suscripciones y n
 
 Extra: la **petición explícita de pila de 8 MiB en Windows** con el motivo (1 MiB por defecto desborda el daemon-run de depuración) es el tipo de detalle de portabilidad que solo aparece cuando alguien lo ha suffered.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_core.rs + rust-core/src/delegate.rs + rust-core/src/subagentes.rs**: la idea de la **delegación entre agentes con modelo distinto y recoleccion de informes** es casi la misma que ya tiene MegaDaemon en delegate.rs; lo que se toma del otro lado es la **mudanza de sesión con checkpoint verificado**, para poder mover una sesión de Antigravity a Codex o entre maquinas sin perder el hilo. Concreto: en agent_core.rs, un "handoff" que chackpointea, verifica y solo entonces desmonta.
 - **rust-core/src/snapshot.rs + rust-core/src/store_manager.rs**: la idea del **checkpoint verificado antes de desmontar** encaja con el sistema de snapshots de MegaDaemon: cualquier operación que destruya estado (migrar de runtime, cambiar de maquina, rotar credenciales) debería pasar por snapshot + verificación previa.
 - **rust-core/src/agent_digest.rs + rust-core/src/quota_guard.rs**: la idea del **clasificador de atención con reglas versionadas** es una alternativa interesante al prompt libre para decidir si un agente espera accion: en MegaDaemon, el digest de agente y el panel de la Web UI podrían clasificar el estado de cada subagente (esperando, trabajando, bloqueado por cuota, error transitorio) con umbrales explicitos y versionados.
 - **rust-core/src/telemetria.rs + rust-core/src/secretos.rs**: la idea de **declarar en la configuración todo lo que sale de la maquina y poder desactivarlo** es un requisito de confianza que MegaDaemon debería cumplir: si su motor de mejora envia transcripciones a un clasificador externo, eso debe ser visible y desactivable.
 - **rust-core/src/antigravity_bridge.rs + rust-core/src/antigravity_sessions.rs**: la idea de **aislar por checkout** (cada sesión en su propio checkout) es la misma que ya se ve en otros repos del lote y encaja con el trabajo de MegaDaemon sobre Android y RE: dos agentes no deben compartir el árbol de trabajo.
 
+- **Licencia GPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera GPL-3.0 y su aviso, y el conjunto enlazado queda copyleft (hay que decirlo en la licencia del daemon).
+
+**Puerto directo:**
+
+- `mj-checkpoint/src/checkpoint.rs` (`NativeCheckpointState`) -> `rust-core/src/agent_core.rs`.
+- `scripts/attention-live-score.py` (`final_labels`) -> `rust-core/src/snapshot.rs`.
+- `mj-build-id/build.rs` (`git_revision`) -> `rust-core/src/agent_digest.rs`.
+
 ## Riesgos
-- **GPL-3.0**: no se puede copiar código a un proyecto como MegaDaemon; solo ideas, y con reimplementacion independiente.
+- **Licencia GPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera GPL-3.0 y su aviso, y el conjunto enlazado queda copyleft (hay que decirlo en la licencia del daemon).
 - **Enorme superficie**: 6440 ficheros, con un árbol Go de 1935 y 2205 ficheros de .agents; es un producto de organización.
 - **Clasificador alojado por defecto**: enviar conversaciones a un servicio de terceros es un riesgo de privacidad y de condiciones de servicio, aun siendo desactivable y declarado. Cualquier trasplantar a MegaDaemon tiene que decidir esto explícitamente antes.
 - **Dependencia fuerte de CLIs de terceros** (Claude Code, Codex, Kimi Code, Grok Build, Muse Code, OpenCode, DSH, Antigravity): cada uno con su formato de sesión y su CLI.

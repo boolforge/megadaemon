@@ -36,7 +36,7 @@ Va dirigido a quién quiere saber si dos modelos distintos llegan a la misma con
 
 Extras notables: el **manejo del protocolo de teclado Kitty** en el PTY (reconocer el prefijo en codificacion de byte y en CSI-u, y reenviar todo lo demas intacto) es un detalle de robustez que evita el "modo roto" en TUIs moderne; y el **censo vivo que pliega envoltorios** para que cada conversacion se cuente una vez.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/delegate.rs + rust-core/src/subagentes.rs + rust-core/src/gates.rs**: la idea de la **verificación diferencial con divergencia calculada sin LLM** es, a juicio de quién escribe, la más valuable del lote para MegaDaemon, que ya tiene motor de delegación y gates. Concreto: en delegate.rs, cuando dos subagentes atacan el mismo objetivo, ejecutar la verificación objetivamente en ambos worktrees aislados, generar el parche de cada uno y calcular la divergencia de forma determinista (hash del parche, resultado del comando de verificación, diferencia estructurada) sin gastar una llamada de modelo. Ganancia: un gate de consenso medible en lugar de una discusion entre modelos, y reutiliza la idea de "objetivo verificable" que ya esta en gates.rs.
 - **rust-core/src/acp_sesion_store.rs + rust-core/src/agent_digest.rs + rust-core/src/message_tree.rs**: la idea del **Dry Master inalterado y las proyecciones derivadas** resuelve el problema que ya tiene MegaDaemon con compaction_epoch.rs y contexto.rs: hoy la compactacion suele mutar la sesión, y la memoria "buena" se pierde. Concreto: en acp_sesion_store.rs, sellar la sesión (turnos, llamadas de herramienta redactadas, salidas fallidas, recibo, SHA-256 de la fuente y metadatos de git y runtime) como registro inalterado, y que compaction_epoch.rs genere vistas derivadas (triage) que nunca reescriben el original.
 - **rust-core/src/agent_adapters.rs + rust-core/src/protocol_acp.rs + rust-core/src/antigravity_bridge.rs**: la idea del **aislamiento por worktree efimero con limpieza incondicional** y de las **banderas de sandbox verificadas por runtime** es aplicable tal cual al puente con Antigravity y a los adaptadores de Codex/Claude/OpenCode: cada ejecución en paralelo debería correr en un worktree propio, con el workspace sucio espejado dentro y destruido al soltar.
@@ -44,8 +44,15 @@ Extras notables: el **manejo del protocolo de teclado Kitty** en el PTY (reconoc
 - **rust-core/src/mcp_control.rs + rust-core/src/tool_policy.rs**: la idea de la **instalación de skills verificada contra los binarios reales y con la regla de no tocar ficheros ajenos** (solo se reemplaza lo que Constant escribio) es un patrón de seguridad que MegaDaemon debería aplicar a skills.rs: antes de instalar o actualizar una skill, comprobar la ruta real de cada runtime y no pisar ficheros que no son suyos.
 - **rust-core/src/agent_loop.rs + rust-core/src/persistent_shell.rs**: la idea del **meta-harness en PTY con cambio de runtime en caliente** (y su detalle del protocolo Kitty) es transferible al módulo persistent_shell.rs de MegaDaemon, que ya lanza CLIs de IA.
 
+**Puerto directo:**
+
+- `src/ask.rs` (`DivergenceReport`) -> `rust-core/src/delegate.rs`.
+- `src/alembic/render.rs` (`RenderMode`) -> `rust-core/src/acp_sesion_store.rs`.
+- `src/integration.rs` (`skill_path`) -> `rust-core/src/agent_adapters.rs`.
+
+**Puerto materializado (2026-12-04):** la idea 1 (divergencia determinista sin LLM) ya esta MATERIALIZADA en `rust-core/src/divergencia.rs`: modulo propio nuevo con test (29 tests en verde en el crate aislado), cableado en `rust-core/src/lib.rs` (commit e7a6e81). No se edita `delegate.rs` porque es modulo compartido: el gate de consenso se apoyara en el modulo nuevo.
 ## Riesgos
-- **Licencia MIT (verificada leyendo el fichero LICENSE del repo)**: es la más permisiva del lote y permite reutilizar código con atribucion. Aun así, la regla del proyecto del jefe manda: aquí se documentan **ideas**, no se transcribe código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Densidad y dependencia de CLIs reales**: las rutas de skills y las banderas de sandbox estan verificadas contra versiones concretas (claude 2.1.289, codex 0.165.0, opencode 2.0.28). Es una ventaja (esta checked) y un riesgo (se老化 quickly).
 - **Ambiguedad del concepto "verificación diferencial"**: la divergencia depende de como se defina "respuesta comparable"; el método (determinista, sin LLM) es solido, pero el criterio de divergencia hay que definirlo con cuidado en MegaDaemon, que tiene criterios de gate propios.
 - **Complejidad de estado**: Dry Master, proyecciones, boveda, libro mayor y worktrees efimeros son muchos estados simultaneos con reglas de propiedad distintas; un trasplantar parcial puede dejar registros inconsistentes.

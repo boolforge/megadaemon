@@ -35,14 +35,20 @@ Servicios en `internal/service/`, handlers HTTP en `internal/handler/`, acceso a
 
 Extra notable: la **separacion estricta repository/service/handler** permite añadir un proveedor nuevo sin tocar la capa HTTP, y `CatalogService` + `AIService` mantienen la lógica de negocio fuera del router.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **`rust-core/src/protocol.rs` y `rust-core/src/llm_gateway.rs`**: MegaDaemon ya tiene su propio traductor de protocolo y gateway. La idea a reutilizar es el **shim de herramientas por prompt** (`WithToolPrompt`): cuando el proveedor no soporta function-calling nativo, convertir las definiciones de herramienta de MegaDaemon (`tool_policy.rs`, `mcp_server.rs`) a un formato textual estable y parsear las llamadas de vuelta. Ganancia: habilita herramientas con proveedores "de pago plano" (suscripcion en vez de API) sin duplicar el resto del stack.
 - **`rust-core/src/credenciales.rs` / `rust-core/src/antigravity_sessions.rs` / `rust-core/src/service_identity.rs`**: adoptar el **informe estructurado de ingesta de credenciales** (`added/skipped/refreshed/failures`) y la idempotencia. Hoy un login caducado probablemente es un error opaco; con este patrón, "caducado" pasa a ser un estado contable visible en el board (`board.rs`).
 - **`rust-core/src/config_efectiva.rs` / `rust-core/src/auto_config.rs`**: el patrón de "error de arranque que nombra la variable" encaja con `config_efectiva.rs` (configuración efectiva) y con `doctor.rs`: MegaDaemon ya tiene un módulo `doctor`; esta idea le daria un formato uniforme de diagnostico accionable.
 - **`rust-core/src/api_registry.rs` / `provider_catalog.rs`**: el modelo "un gateway exponiendo endpoints compatibles con OpenAI + panel propio" es la forma en que `antigravity_gateway.rs` expone credenciales de suscripcion.
 
+**Puerto directo:**
+
+- `internal/protocol/tools.go` (`WithToolPrompt`) -> `rust-core/src/protocol.rs`.
+- `internal/handler/oauth.go` (`finish`) -> `rust-core/src/credenciales.rs`.
+- `internal/config/config.go` (`Load`) -> `rust-core/src/config_efectiva.rs`.
+
 ## Riesgos
-- **Licencia MIT**, pero el README lleva un **descargo de responsabilidad con prohibiciones de uso** (no comercial, no automatizado a escala, no cuentas de valor). El código es reutilizable legalmente; el *patrón de uso* que propone no lo es para un producto comercial ni para automatizar a escala.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon. El README anade un descargo de uso propio (no comercial, no automatizado a escala): es condicion del proyecto, no de la licencia.
 - **Riesgo de bloqueo de cuentas**: el propio autor advierte de restricción, ban temporal o permanente de la cuenta de ChatGPT usada. Para MegaDaemon esto es un riesgo operativo: `quota_guard.rs` y la rotacion de cuentas (`api_registry.rs`) deberían tratar esto como estado normal, no como excepción.
 - **Dependencia de un protocolo no documentado**: cualquier cambio del lado de OpenAI rompe la capa `internal/protocol/`. La parte más valiosa a documentar (el shim de herramientas, el informe de ingesta) es justamente la que *no* depende de esa fragilidad -- de ahí que sea la que se propone.
 - **Seguridad de credenciales**: el proyecto guarda tokens de cuentas en su propio repositorio. En MegaDaemon, cualquier zona de trasplantar esto cae bajo `secretos.rs` / `cert_vault.rs` / `service_identity.rs` y debe cifrarse en reposo; no debe tocarse el almacenamiento de cuentas de esta forma.

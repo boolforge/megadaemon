@@ -31,15 +31,21 @@ Va dirigido a quién alterna entre varias herramientas de IA y pierde el hilo de
 
 Extra: el **benchmarks que son tests de equivalencia** (benches/search.rs comprueba que lo que muestra la TUI coincide con lo que devuelve el ranking) es una forma subestimada de atar la UI a la lógica sin escribir un framework de tests de UI.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/acp_sesion_store.rs + rust-core/src/sync_chats.rs**: la idea del **almacen derivado y descartable de sesiones, con los ficheros originales como fuente de verdad**, encaja con el store de sesiones ACP de MegaDaemon. Concreto: en acp_sesion_store.rs, separar el indice cacheado (rápido de listar) del volcado real (autoritativo), con modo sin cache para cuando el estado deba ser exacto. Ganancia: listar y buscar sesiones deja de costar un parseo completo en cada petición.
 - **rust-core/src/config_efectiva.rs + rust-core/src/auto_config.rs**: la idea de los **techos duros sobre valores de configuración** es directamente aplicable: cualquier knob de MegaDaemon que controle retencion de texto o tamaño de fichero debe tener techo, no solo valor por defecto. Concreto: un validador en config_efectiva.rs que recorte los valores fuera de rango y lo registre.
 - **rust-core/src/skills.rs + rust-core/src/mcp_server.rs**: la idea del **frontmatter de lo que no se hace** puede convertirse en un documento de contrato de módulo en MegaDaemon: cada módulo declara que no hace (por ejemplo, "el indexador de sesiones no abre red"), lo que hace el mapa de capacidades más honesto y auditable.
 - **rust-core/src/agent_digest.rs + rust-core/src/board.rs**: la idea del **test de equivalencia entre lo que se muestra y lo que se calcula** se puede aplicar a la Web UI de MegaDaemon: un test que verifique que el listado que ve el usuario coincide con el resultado de la funcion de filtrado del board.
 - **rust-core/src/catalogo_vivo.rs**: el patrón de **registro de proveedores por trait, sin lógica específica en el orquestador**, es el que ya usan provider_catalog.rs y providers.rs; la idea a tomar es el criterio de que añadir un proveedor no toca la UI.
 
+**Puerto directo:**
+
+- `src/cache.rs` (`SessionCache`) -> `rust-core/src/acp_sesion_store.rs`.
+- `src/config.rs` (`AppConfig`) -> `rust-core/src/config_efectiva.rs`.
+- `src/app.rs` (`App`) -> `rust-core/src/skills.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal. Aun así, la regla del proyecto manda: aquí se documentan ideas, no se transcribe código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Solo lectura como promesa, no como garantia técnica**: aunque el README lo afirma, nada impide que una versión futura escriba en el almacenamiento del proveedor; la garantia hay que vigilarla en el código.
 - **Depende de formatos internos de terceros**: Claude Code, Codex CLI y Gemini CLI no documentan su almacenamiento de sesiones; un cambio upstream rompe el descubrimiento silenciosamente, y el usuario veria una lista vacia sin explicación.
 - **Dependencias de perfiles globales**: el escaneo de ~/.claude y ~/.claude-* toca el home del usuario; en un entorno multi-cuenta eso puede ser una fuga de contexto entre perfiles.

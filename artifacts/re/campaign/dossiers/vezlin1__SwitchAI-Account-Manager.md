@@ -36,15 +36,21 @@ Va dirigido a quién tiene varias cuentas de IA y quiere alternar sin pelearse c
 
 Extra: el **grupo claude_and_gpt presente en todas las instantaneas**, incluso vacio, evita el fallo típico de "el campo a veces no viene" y hace que el consumidor no tenga que tratar un ausente distinto de un vacio.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/antigravity_sessions.rs + rust-core/src/antigravity_model.rs**: la idea del **cambio de cuenta tocando el login local correcto y reiniciando la superficie afectada** es directamente aplicable al soporte de Antigravity de MegaDaemon. Concreto: en antigravity_sessions.rs, un método de cambio de cuenta que actualiza el fichero de sesión y reinicia solo lo necesario (la CLI, no el daemon entero).
 - **rust-core/src/api_registry.rs + rust-core/src/quota_guard.rs**: la idea de la **recomendación de la mejor cuenta siguiente** es aplicable al quota_guard de MegaDaemon: cuando varias cuentas de Antigravity estan disponibles, elegirla por cuota restante ponderada por el tiempo de reinicio y el plan, no solo por porcentaje. Concreto: un selector de cuenta con esa ponderacion.
 - **rust-core/src/quota_guard.rs + rust-core/src/model_options.rs**: la idea de la **salud de la credencial con estado y ultimo error** es aplicable: cada cuenta de antigravity_sessions.rs lleva su estado (desconocido, sana, necesita reinicio, error de red) y su ultimo error, en vez de asumir que una credencial guardada funciona.
 - **rust-core/src/credenciales.rs + rust-core/src/service_identity.rs**: la idea de los **candados por ambito (un refresco por proveedor, otro de alcanzabilidad) y por cuenta** es aplicable al almacen de credenciales de MegaDaemon, que ya gestiona varias cuentas de distintos proveedores.
 - **rust-core/src/webui.rs**: la idea del **campo de grupo siempre presente aunque este vacio** evita que la UI tenga que distinguir "no hay dato" de "cero"; un patrón comodo para el board.
 
+**Puerto directo:**
+
+- `src-tauri/src/models.rs` (`QuotaWindow`) -> `rust-core/src/quota_guard.rs`.
+- `src-tauri/src/app_state.rs` (`account_update_gate`) -> `rust-core/src/api_registry.rs`.
+- `src-tauri/src/models.rs` (`TokenHealthStatus`) -> `rust-core/src/credenciales.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Gestiona credenciales de terceros y las escribe en ficheros de otros programas**: es la funcion del producto, y también su mayor riesgo; cualquier trasplantar a MegaDaemon cae bajo credenciales.rs, secretos.rs y service_identity.rs.
 - **Reiniciar aplicaciones de terceros**: el reinicio automático de Codex o de Antigravity para que la cuenta surta efecto puede interrumpir trabajo en curso; el producto asume ese coste.
 - **Endpoints de cuota no documentados**: los límites por cuenta se obtienen de endpoints internos de cada proveedor.

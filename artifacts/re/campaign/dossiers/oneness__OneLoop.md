@@ -33,15 +33,21 @@ Va dirigido a quién quiere un agente propio, con el catálogo de modelos en con
 
 Extra: la idea de **elegir el proveedor por el protocolo que habla** ("naming the protocol has already named the credentials") es una forma elegante de reducir el número de campos del catálogo y de evitar combinaciones invalidas.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/re_engine.rs + rust-core/src/re_ir.rs + rust-core/src/code_ast.rs**: la idea del **mapa del proyecto generado y validado, con citas verificadas** es de las más útiles del lote para MegaDaemon, que tiene un motor de RE y un IR proprios. Concreto: en re_ir.rs, generar el mapa de módulos y aristas y validar que cada afirmacion de la documentación (docs/ y el README del repo) cita un artefacto real; en CI, fallar si hay una cita rota. Ganancia: la documentación técnica de MegaDaemon deja de ser una promesa y pasa a ser un artefacto verificado.
 - **rust-core/src/provider_catalog.rs + rust-core/src/api_registry.rs**: la idea de la **configuración como JSON sin secretos**, donde el proveedor nombra la variable de entorno donde vive su clave, hace que el catálogo sea versionable en dotfiles y auditable. Concreto: en provider_catalog.rs, sustituir cualquier clave embebida por el nombre de la variable de entorno; los secretos se resuelven en runtime desde secretos.rs.
 - **rust-core/src/credenciales.rs + rust-core/src/service_identity.rs**: la idea de **discriminar el tipo de credencial por el dato** (clave pegada frente a concesión renovable) y no por el proveedor, evita que un proveedor que cambia su forma de acceso rompa el almacen. Concreto: un enum en credenciales.rs con la discriminacion en el propio registro.
 - **rust-core/src/protocol.rs + rust-core/src/mcp_server.rs**: la idea de **entregar al ejecutor incluso las llamadas malformadas, con el parse_error como resultado**, es directamente aplicable al bucle de herramientas de MegaDaemon: una tool call con argumentos invalidos debe producir un resultado de error para el modelo, no desaparecer. Concreto: en protocol.rs, el camino de error debe pasar por el mismo canal que el resultado de éxito.
 - **rust-core/src/model_options.rs + rust-core/src/llm_gateway.rs**: la idea de la **selección de fallback que viaja a la REPL** porque el handoff en segundo plano no puede imprimir, es un detalle de UX real: MegaDaemon tiene delegación en segundo plano (delegate.rs) y debería poder preguntar al usuario que modelo usar sin robarle el stdin.
 
+**Puerto directo:**
+
+- `project-map/main.rs` (`citations`) -> `rust-core/src/re_engine.rs`.
+- `src/auth.rs` (`Credential`) -> `rust-core/src/provider_catalog.rs`.
+- `src/messages.rs` (`ToolCall`) -> `rust-core/src/credenciales.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Proyecto personal y opinionado**: el README pide explícitamente "No pull requests" y recomienda construir el propio agente; el valor esta en los patrones, no en el producto.
 - **Ruta de configuración en el home del usuario**: ~/.oneloop/config.json y .oneloop/ en el directorio de trabajo; el propio código tiene cuidado de no crear .oneloop/ cuando el prompt corrio en un directorio cualquiera (modo one-shot), lo que es una buena senal de disciplina pero también un aviso de los efectos colaterales en disco.
 - **5 estrellas y push muy reciente**: sin adopción ni issues; el diseño es lo que aporta.

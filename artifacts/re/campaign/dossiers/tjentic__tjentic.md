@@ -41,15 +41,21 @@ El README incluye un diagrama mermaid con ocho pasos. En resumen:
 
 Extra: **el noticing de plugins en versions fijadas** (tj plugins update instala lo que el repositorio selecciona, en los pins del marketplace) evita que una actualizacion del marketplace rompa un proyecto.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_adapters.rs + rust-core/src/persistent_shell.rs + rust-core/src/acp_sesion_store.rs**: la idea del **harness que no modifica el cliente nativo** es la que ya sostiene el puente de MegaDaemon con Antigravity (antigravity_bridge.rs) y con los CLI de IA. Concreto: documentar y hacer explícito el contrato de que las instrucciones y herramientas de MegaDaemon entran por las opciones del propio cliente y no por parcheo, y anadirlo como invariante en el README del módulo.
 - **rust-core/src/daemon_socket.rs + rust-core/src/service_bus.rs + rust-core/src/state_dir.rs**: la idea de **la CLI delega el estado a un proceso listener persistente** encaja con el modelo de MegaDaemon: el binario de una sola ejecución (un comando de la CLI) habla con el daemon por socket, y el daemon mantiene en SQLite las sesiones, los trackers y las esperas. Ganancia: el trabajo sobrevive al cierre de la terminal, que es el problema que TJentic resuelve explícitamente.
 - **rust-core/src/mcp_server.rs**: la idea de **leer el registro del listener dentro de la respuesta real del CLI o del MCP** (verificar sobre la respuesta de verdad, no sobre una simulacion) es un patrón de test excelente para los gates de MegaDaemon: en lugar de invocar la funcion, invocar la ruta completa MCP y comprobar que el JSON que ve el cliente lleva el registro correcto.
 - **rust-core/src/github_connector.rs**: la idea de **exigir un status check concreto en los rulesets, con un único actor de bypass**, es transferible a github_connector.rs: los gates de MegaDaemon podrían exigir su propio check en los PRs del proyecto, con una excepción acotada para el bot de dependencias.
 - **rust-core/src/sync.rs + rust-core/src/hooks_bridge.rs**: la idea de **instalar plugins en versiones fijadas por el repositorio** encaja con skills.rs: las skills de MegaDaemon deberían instalarse con pin, no "a la ultima", para que un proyecto sea reproducible.
 
+**Puerto directo:**
+
+- `scripts/native_terminal.py` (`submit`) -> `rust-core/src/agent_adapters.rs`. (reimplementar: no hay permiso de copiar)
+- `src/tjentic/listener.py` (`listener_path`) -> `rust-core/src/daemon_socket.rs`. (reimplementar: no hay permiso de copiar)
+- `scripts/verify_native_startup.py` (`verify`) -> `rust-core/src/mcp_server.rs`. (reimplementar: no hay permiso de copiar)
+
 ## Riesgos
-- **Sin licencia declarada**: no hay fichero LICENSE y la API devuelve null. **Sin licencia no hay ningún derecho de uso**: en la práctica este dossier es solo documentación de ideas y no puede.base trasplantar código. Hay que avisar al jefe de este punto concreto.
+- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.
 - **Dualidad de lenguajes**: Python para el producto y Rust para el estado obliga a mantener dos artefactos, dos toolchains y dos procesos; en un proyecto grande como MegaDaemon esa división tiene un coste real.
 - **Dependencia fuerte de la integración con GitHub y Azure Boards**: las reglas, los items y los avisos dependen de APIs externas con sus propios límites y permisos.
 - **0 estrellas y push muy reciente**: sin adopción; el valor esta en el criterio (cliente intacto, listener en Rust, verificación sobre el binario real).

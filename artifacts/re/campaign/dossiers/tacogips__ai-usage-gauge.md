@@ -33,15 +33,22 @@ Va dirigido a quién quiere saber cuanto le queda de plan y cuanto ha gastado de
 
 Extra: la **aritmetica comprobada con errores explicitos** en los agregados de coste y tokens, que evita silenciosamente el desbordamiento en contadores de largo plazo.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/quota_guard.rs**: la idea del **bloque regenerativo reconstruido por replay** es la mejor idea técnica de este repositorio para MegaDaemon, que ya tiene quota_guard.rs. Concreto: en lugar de acumular "tokens gastados desde hace 5 horas", reconstruir la ventana completa desde el ultimo reinicio conocido (replay del historico deduplicado) y comprobar la fase del bloque con historia previa suficiente. Ganancia: las cuotas de MegaDaemon dejan de ser aproximaciones y pasan a ser el valor real de la ventana, que es lo que decide si se puede seguir trabajando o hay que degradar.
 - **rust-core/src/gasto_datos.rs + rust-core/src/telemetria.rs**: la idea de **separar la verdad de cuota (la que reporta el proveedor) de la verdad de gasto (la que uno calcula con sus logs)** es directamente aplicable: el panel de gasto de MegaDaemon (gasto_datos.rs) no debe derivar la cuota, y telemetria.rs debe declarar de que fuente sale cada número.
 - **rust-core/src/board.rs + rust-core/src/telemetria.rs**: la idea de **clasificar cada fuente de datos como incluida, obsoleta, no disponible o excluida, y exponer los huecos** encaja con el board: una fila de dato sin fuente clara debería verse como "sin dato" y no como cero. Concreto: un enum de calidad en board_schema.rs.
 - **rust-core/src/api_registry.rs + rust-core/src/webui.rs**: la idea del **endpoint local de solo lectura con sanitizacion de rutas** (todo lo que no sea alfanumerico se percent-encoda al construir la URL) es una defensa barata ybuena contra inyeccion de path en las rutas de la API, aplicable al servidor de la Web UI de MegaDaemon.
 - **rust-core/src/cron.rs**: la idea de la **reconciliacion periodica de un registro de fuentes** (registro de maquinas con generación y revisión) sirve para el scraper de MegaDaemon: cada maquina o cada origen de datos tiene un estado y una generación, y una reconciliacion periodica detecta los que se han ido.
 
+**Puerto directo:**
+
+- `crates/ai-usage-core/src/aggregation/blocks.rs` (`replay_blocks_from_state`) -> `rust-core/src/quota_guard.rs`.
+- `crates/ai-usage-core/src/rate_limits/service.rs` (`RateLimitFetcher`) -> `rust-core/src/gasto_datos.rs`.
+- `crates/ai-usage-core/src/aggregation/merge.rs` (`availability_reason`) -> `rust-core/src/board.rs`.
+
+**Puerto materializado (2026-12-04):** la idea 1 (la cuota como bloque regenerativo reconstruido por replay) ya esta MATERIALIZADA en `rust-core/src/cuota_bloques.rs`: modulo propio nuevo con test, cableado en `rust-core/src/lib.rs` (commit e7a6e81).
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Dependencia de endpoints internos de los proveedores**: los porcentajes de cuota vienen de endpoints no documentados de Claude, ChatGPT, Codex y Kiro; pueden cambiar o dejar de responder, y ese fallo no es visible para el usuario final salvo por el icono de aviso.
 - **Precios de API como referencia**: el "coste equivalente en API" depende de una tabla de precios que hay que mantener al dia; sin ella, el historico de coste queda obsoleto en silencio.
 - **Solo macOS para la parte más usada**: la barra de menu es macOS; Linux y Windows solo tienen CLI y dashboard. El modelo de datos, en cambio, es multiplataforma.

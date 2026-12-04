@@ -29,13 +29,19 @@ El árbol Git completo es: `index.html`, `assets/banner.png`, `LICENSE`, `README
 2. **Catálogo grande y navegable con taxonomía de 48 categorías y filtro instantaneo.** 191 scripts no son utilizables sin clasificacion; el filtro de un clic es lo que convierte la biblioteca en herramienta en vez de en documento. *Por que es buena:* es la minima friccion posible para un usuario no técnico, y la taxonomía (Sistema, Respuestas, Imágenes, Reportes, Datos, Estudios, Código, Escrita, Marketing, Juridico, RRHH, Finanzas...) es en si misma un activo: es un mapa del espacio de técnicas de prompt. *Donde esta:* la estructura de categorías y la lógica de filtrado en `index.html`.
 3. **Cero friccion de despliegue: un único HTML sin dependencias ni instalación.** Se abre con doble clic, funciona offline, no hay build ni registro ni servidor. *Por que es buena:* para contenido que es, en esencia, texto, cualquier cadena de herramientas (npm, bundler, CI) es coste puro. *Donde esta:* la decisión de repo entero (`index.html` + `assets/` + `LICENSE` + `README.md`).
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **`rust-core/src/skills.rs`**: MegaDaemon ya gestiona skills. La idea a importar es la **convencion de plantilla con marcadores entre corchetes** (`[TEMA]`, `[IDIOMA]`) más la **etiqueta de destino** (chat vs. instrucciones del sistema / agente vs. usuario). Concreto: en `skills.rs`, cada skill podría declarar `scope: system|chat|agent` y `params: [...]`, y el motor de `agent_loop.rs` rellenaria los parámetros al construir el prompt en lugar de concatenar cadenas a mano. Ganancia: prompts parametrizables sin concatenacion fragil, y un único sitio donde se decide que texto va a las instrucciones del sistema y que va al mensaje del usuario.
 - **`rust-core/src/agent_mejora.rs`**: el catálogo con 48 técnicas distintas es material de evaluación: el motor de auto-mejora podría medir, sobre un corpus, que técnica de prompt produce mejores resultados y promoverla.
 - **`rust-core/src/catalogo_vivo.rs` / `rust-core/src/webui.rs`**: si MegaDaemon mantiene un "catálogo vivo" de capacidades, la idea del filtrado por taxonomía con un clic puede volverse la forma de navegar ese catálogo desde la Web UI.
 
+**Puerto directo:**
+
+- `index.html` (`render`) -> `rust-core/src/skills.rs`.
+- `index.html` (`cats`) -> `rust-core/src/agent_mejora.rs`.
+- `index.html` (`DATA`) -> `rust-core/src/catalogo_vivo.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal para reutilizar. Aun así, la regla del proyecto sigue mandando: se documenta la *idea* (marcadores + taxonomía), no se copia el fichero.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **El valor real esta en el contenido, no en el código**: las 191 técnicas de prompt son texto; copiar el fichero HTML es copiar contenido, no arquitectura. La idea reutilizable es el esquema de plantilla, no el catálogo.
 - **Calidad no verificable**: no hay tests ni CI; los prompts no estan evaluados por su tasa de éxito, solo por su redacción. No hay garantia de que la técnica funciona como se afirma.
 - **Riesgo de contenido genérico**: las técnicas de prompt son materia de modelo, no de software; el riesgo real es duplicar lo que ya hace cualquier modelo con "escribe como un experto".

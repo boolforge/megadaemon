@@ -34,14 +34,20 @@ Va dirigido a quién quiere la experiencia de Codex en Windows sin el peso de la
 
 Extra: la instalación del CLI como **script codificado en base64 UTF-16LE con -EncodedCommand** evita los problemas de comillas y de codificacion del PowerShell al pasar argumentos largos, y el proveedor se elige por variable de entorno, lo que permite instalar indistintemente el CLI de Codex o el de Antigravity con el mismo código.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/webui.rs + rust-core/src/cockpit_server.rs**: la idea del **filtro de campos sensibles antes de exponer una vista al modelo** es aplicable a cualquier lugar donde MegaDaemon muestre al agente contenido de una pantalla o de una web: el filtro va en el punto de exposición. Concreto: un filtro de campos de formulario sensibles en la ruta de "inspección" de la UI.
 - **rust-core/src/antigravity_bridge.rs + rust-core/src/agyshim.rs**: la idea de **instalar el CLI de un proveedor con el mismo mecanismo y elegir el proveedor por variable de entorno** es directamente aplicable: MegaDaemon ya trabaja con agy; un instalador único parametrizado evita duplicar el camino de instalación.
 - **rust-core/src/agent_voice.rs + rust-core/src/message_tree.rs**: la idea de **probar la UI y la maquina de eventos inyectando eventos reales** es aplicable a los tests de MegaDaemon: en vez de un mock de la cola, inyectar los eventos del protocolo en el despachador real y comprobar el estado resultante. Concreto: en webui.rs o cockpit_server.rs, un arnes de pruebas que alimente el bucle de eventos.
 - **rust-core/src/contexto.rs**: la idea del **cuidado al limpiar espacios finales distinguiendo prosa de bloques de código** es aplicable a cualquier formateador de Markdown que MegaDaemon use para construir contexto (contexto.rs, agent_digest.rs): el formateador no debe "arreglar" el código.
 
+**Puerto directo:**
+
+- `src/browser.js` (`secret`) -> `rust-core/src/webui.rs`. (reimplementar: no hay permiso de copiar)
+- `src/browser.rs` (`tool_spec`) -> `rust-core/src/antigravity_bridge.rs`. (reimplementar: no hay permiso de copiar)
+- `src/completion.rs` (`restore_saved_reply`) -> `rust-core/src/agent_voice.rs`. (reimplementar: no hay permiso de copiar)
+
 ## Riesgos
-- **Sin licencia declarada**: no hay fichero LICENSE. **Sin licencia no hay ningún derecho de uso**: este dossier es solo documentación de ideas y no permite trasplantar código. Conviene avisar al jefe de este punto.
+- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.
 - **Muy atado a Windows y a Win32**: la UI nativa, GDI+, WebView2, rc.exe y el instalador de PowerShell hacen que el código no sea portable; las ideas si.
 - **Depende del app server oficial de Codex**: un endpoint interno no documentado; si OpenAI lo cambia, la app deja de funcionar. El README lo reconoce ("endpoint or authentication changes can interrupt these features" en el caso del otro repo del mismo lote).
 - **El modo "compartir" hereda el riesgo del navegador**: aunque el filtro excluya campos sensibles, el resto del contenido de la pagina queda expuesto al modelo y a su proveedor.

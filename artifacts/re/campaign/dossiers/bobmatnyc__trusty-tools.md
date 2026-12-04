@@ -35,15 +35,21 @@ Va dirigido a quién quiere un ecosistema unificado de agentes con memoria, orqu
 
 Extra: el filtro de tests de assets que **falla cuando una fila de la lista selecciona ningún test** evita que un test renombrado pase por vacuidad y deje de ejecutarse en silencio.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/skills.rs + rust-core/src/agent_mejora.rs**: la idea del **versionado de bundle con regla de no-regresion** es directamente aplicable al contenido de MegaDaemon (skills, plantillas de prompts, playbooks de gates). Concreto: en skills.rs, un manifiesto por bundle con la versión de cada skill y la comprobación de que el bundle nunca baja; un cambio de skill exige versión de bundle nueva. Ganancia: el motor de auto-mejora puede publicar mejoras de prompt sin romper a los que ya dependian de la versión anterior.
 - **rust-core/src/crypto_scan.rs + rust-core/src/secretos.rs**: la idea de la **puerta de fuga obligatoria sobre contenido y ruta antes de exportar** es la protección que MegaDaemon necesita en sus rutas de exportacion (RE, memoria, artefactos). Concreto: en crypto_scan.rs, aplicar el mismo filtro (patrones de fuga + deny de rutas de instancia + rechazo de symlinks y de "..") a cualquier escritura de un artefacto fuera del directorio de trabajo.
 - **rust-core/src/repo_updates.rs + rust-core/src/self_update.rs**: la idea del **historial de bytes por elemento sembrado** es aplicable a la distribucion de ficheros de configuración de MegaDaemon a múltiples maquinas o repos: guardar el hash de lo que se instalo, refrescar lo intacto y preservar lo editado.
 - **rust-core/src/hooks_bridge.rs + rust-core/src/gates.rs**: la idea del **filtro de tests que falla cuando una lista deja algo sin cubrir o cuando una fila no selecciona nada** es un meta-gate muy aplicable a los gates de MegaDaemon: un gate cuya lista de checks queda vacia debe fallar, no pasar en silencio.
 - **rust-core/src/delegate.rs + rust-core/src/agent_adapters.rs**: la idea del **Architect que conoce cada módulo y configura el resto** es la misma que tiene MegaDaemon en ~catalogo_vivo.rs~ y ~capacidades.rs~: un único punto que conoce el mapa completo del sistema y puede reconfigurarlo.
 
+**Puerto directo:**
+
+- `scripts/check_content.py` (`frontmatter_versions`) -> `rust-core/src/skills.rs`.
+- `scripts/architect_export.py` (`forbidden`) -> `rust-core/src/crypto_scan.rs`.
+- `scripts/architect_bundle_meta.py` (`build_provenance`) -> `rust-core/src/repo_updates.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Escala extrema**: 14129 ficheros, con 11572 en crates y 769 en docs. Es un monorepo de una organización, no el tamaño de un proyecto: trasplantar ideas es viable, trasplantar el repo no.
 - **Coste de las puertas de calidad**: el gate de contenido, el de assets y el de fuga son scripts que hay que mantener; si nadie los ejecuta en cada cambio, el sistema de versiones se vuelve decorativo (el propio README lo reconoce: "Nothing checked any of that before this script").
 - **Heterogeneidad**: Rust y Python en el mismo repo, con un módulo "Architect" en Python que genera contenido para crates Rust. Es una división de trabajo útil pero con coste de empaquetado.

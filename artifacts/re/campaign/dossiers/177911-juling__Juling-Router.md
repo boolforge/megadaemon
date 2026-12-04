@@ -33,15 +33,23 @@ Separacion clara en tres capas, con el catálogo como fuente de verdad:
 
 Extra: las **fuentes web se vendorizan recortadas al subconjunto de caracteres usado** (scripts/vendor-website-assets.py), lo que permite un sitio que funciona offline sin cargar megabytes de tipografia.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/provider_catalog.rs + rust-core/src/model_catalog.rs + rust-core/src/llm_gateway.rs**: la idea del **Auto Router con orden explícito, failover y cooldowns** encaja directamente, porque MegaDaemon ya tiene catálogo de proveedores y gateway. Concreto: un mapa modelo-a-hasta-enfriamiento en llm_gateway.rs, consumido por provider_retry.rs para no reintentar a ciegas el mismo modelo que acaba de fallar. Ganancia: menos llamadas perdidas y reintentos más baratos.
 - **rust-core/src/api_registry.rs + rust-core/src/credenciales.rs**: la idea de **un punto de entrada y muchas herramientas**: al cambiar de proveedor o de clave en MegaDaemon, todo lo que consume ese catálogo (agentes, subagentes, MCP) sigue al mismo punto sin reconfigurar. Y el **cifrado AES-256-GCM vinculado a la maquina** es directamente aplicable a secretos.rs y cert_vault.rs.
 - **rust-core/src/agent_adapters.rs + rust-core/src/antigravity_bridge.rs**: la idea de **escribir la configuración nativa de cada herramienta externa** en vez de inventar un protocolo paralelo. MegaDaemon ya habla con CLIs de IA; mantener un escritor de config nativa por herramienta haría que "cambiar de modelo" sea una operación de una línea.
 - **rust-core/src/catalogo_vivo.rs + rust-core/src/webui.rs**: la validación del catálogo puede modelarse como un check de integridad al arrancar (ids únicos, referencias resolubles) con aviso en doctor.rs si queda inconsistente.
 - **rust-core/src/cron.rs + rust-core/src/agent_digest.rs**: el resumen diario y el panel de uso son el mismo patrón que el digest de agente: un job programado que resume el estado y lo deja en el board.
 
+- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).
+
+**Puerto directo:**
+
+- `src-tauri/src/commands/smart_router_commands.rs` (`get_smart_router_config`) -> `rust-core/src/provider_catalog.rs`.
+- `src-tauri/build.rs` (`main`) -> `rust-core/src/api_registry.rs`.
+- `scripts/filter_pulse.py` (`normalize_future_timestamps`) -> `rust-core/src/agent_adapters.rs`.
+
 ## Riesgos
-- **Apache-2.0**: licencia permisiva con clausula de patente; permite reutilizacion e incluso producto comercial con atribucion. Aquí solo se documentan ideas.
+- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).
 - **Cadena de dependencias con licencias propias**: parte de la superficie (plugins de comunidad, feeds, fuentes) hereda licencias ajenas; hay que auditar por componente antes de trasplantar nada.
 - **0 estrellas y push muy reciente**: sin senal de adopción ni historial de issues; la calidad se juzga por el estilo del código, no por la comunidad.
 - **Coste de mantenimiento**: 1571 ficheros y un catálogo de más de 20 herramientas con rutas nativas que se rompe con cada cambio upstream.

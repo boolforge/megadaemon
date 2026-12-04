@@ -34,15 +34,21 @@ Va dirigido a quién archiva o comparte conversaciones de ChatGPT como documento
 
 Extra: el **evaluador DIL acotado** (plantillas, aritmetica, campos y condicionales, con límite de anidamiento) es la forma correcta de tratar con el lenguaje embebido en el contenido de origen sin eval de código arbitrario.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_mejora.rs + rust-core/src/re_engine.rs**: la idea de la **prueba diferencial byte a byte contra una implementación de referencia** es aplicable donde MegaDaemon tenga un motor que se esta reescribiendo (por ejemplo re_ir.rs o el digest de agente): guardar la salida de la versión anterior como oraculo y comparar byte a byte durante la transicion. Ganancia: migrar un motor sin miedo a regresiones silenciosas.
 - **rust-core/src/agent_digest.rs**: la idea del **diseño como dato con overrides por rol** es aplicable a los informes de MegaDaemon (digest de agente, informe de gates): un fichero de configuración de informe con estilo y overrides por rol permitiria a cada consumidor tener su propio formato sin tocar el código.
 - **rust-core/src/daad_ir.rs + rust-core/src/pattern.rs**: la idea del **evaluador acotado con límite de anidamiento** encaja con el evaluador de expresiones de MegaDaemon (daad_ir.rs): nada de eval genérico, un subconjunto explícito y acotado.
 - **rust-core/src/telemetria.rs + rust-core/src/gasto_datos.rs**: la idea de la **reproducibilidad por marca temporal explícita** es un requisito para cualquier informe de telemetria comparable entre ejecuciones; y la cadena de respaldo documentada (primero el metadato, luego el nombre, luego el reloj) evita el now por defecto que rompe los diffs.
 - **rust-core/src/self_update.rs**: la idea del **lanzamiento con SHA256SUMS y atestacion de procedencia verificable** es directamente aplicable al auto-actualizador de MegaDaemon: publicar sumas de comprobación y una atestacion de build, y verificarlas antes de instalar.
 
+**Puerto directo:**
+
+- `scripts/compare_reference.py` (`compare`) -> `rust-core/src/agent_mejora.rs`.
+- `src/lib.rs` (`Options`) -> `rust-core/src/agent_digest.rs`.
+- `src/design.rs` (`DesignOptions`) -> `rust-core/src/daad_ir.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Muy específico de dominio**: convertir una conversacion de ChatGPT a Typst es un caso de uso estrecho; solo las ideas transversales (pruebas diferenciales, diseño como dato, reproducibilidad) son transferibles a MegaDaemon.
 - **Dependencia de APIs y formatos externos**: el export JSON de OpenAI y el marcado de SingleFile no son estables; el conversor reconoce también marcado antiguo de conversation-turn, lo que indica que hay que mantener compatibilidad con formatos que cambian.
 - **El evaluador DIL es un riesgo de seguridad si se extiende**: hoy esta acotado (plantillas, aritmetica, campos, condicionales) y con límite de anidamiento; cualquier ampliacion hacia funciones o acceso a objetos convertiria el conversor en un evaluador arbitrario.

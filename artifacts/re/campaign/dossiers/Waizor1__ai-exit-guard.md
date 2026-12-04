@@ -35,15 +35,21 @@ Va dirigido a quién necesita que su trafico de IA salga por una IP concreta (ge
 
 Extra: la **detección de VPN por prefijo de interfaz** con cache corta (8 s) y guardia de "comprobación en vuelo" evita tanto el uso obsoleto como la reentrada.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/antigravity_bridge.rs + rust-core/src/antigravity_clone.rs + rust-core/src/antigravity_fake_so.rs**: la idea del **parche con copia de seguridad local (.agybak) y restauracion en un boton** es la misma familia que lo que MegaDaemon ya hace con el endpoint de Antigravity. Concreto: en antigravity_intel.rs se podría registrar, junto al parche, una copia del original y su hash, de modo que el estado "parcheado" sea verificable y reversible, y que el daemon avise cuando una actualizacion upstream lo invalida.
 - **rust-core/src/antigravity_intercept.rs + rust-core/src/sqlite_mitm.rs + rust-core/src/proto_regen.rs**: la idea del **trafico del agente separado del trafico de la app**, con reglas temporales que expiran, es directamente aplicable al intercept/mitm de MegaDaemon: las reglas de enrutado o de captura deberían tener TTL y no ser permanentes.
 - **rust-core/src/aegis.rs + rust-core/src/root_hide.rs + rust-core/src/antispam.rs**: la idea de la **verificación de identidad de un host por dos vias independientes** (comparar la dirección resuelta con un catálogo known-good y comprobar el certificado contra esa IP) encaja con el módulo de gates: verificar que un destino es el esperado, en vez de confiar en el nombre.
 - **rust-core/src/secretos.rs + rust-core/src/cert_vault.rs**: la idea de la **credencial del proxy protegida por el almacen del sistema** (Llavero en Mac, DPAPI en Windows) con el patrón de "modo portable vs. almacen del sistema" (config.rs de AiPatch es el mismo eje) es directamente aplicable a las credenciales de proxy de MegaDaemon.
 - **rust-core/src/diagnostico.rs + rust-core/src/doctor.rs**: la idea del **veredicto de tres niveles con TTL** (clear, caution, avoid) es un modelo de salida bueno para el panel de estado: en lugar de un booleano, un nivel de riesgo con color y texto de accion.
 
+**Puerto directo:**
+
+- `ExitHistory.swift` (`prune`) -> `rust-core/src/antigravity_bridge.rs`. (reimplementar: no hay permiso de copiar)
+- `internal/mcpdns/discover.go` (`Discover`) -> `rust-core/src/antigravity_intercept.rs`. (reimplementar: no hay permiso de copiar)
+- `antigravity_patch.go` (`antigravityApplyUpdate`) -> `rust-core/src/aegis.rs`. (reimplementar: no hay permiso de copiar)
+
 ## Riesgos
-- **Sin licencia declarada**: la API devuelve null en license y el README no expone un fichero LICENSE. **Sin licencia no hay derecho de uso**: en la práctica el trabajo es "solo lectura" a efectos legales. No se puede copiar nada y las ideas deben usarse con cautela, porque sin licencia el autor conserva todos los derechos.
+- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.
 - **Zona etica y de condiciones muy sensible**: el parche de Antigravity manipula un binario de Google para retirar una restricción de acceso a la cuenta. Documentar la idea no la legitima: MegaDaemon debe decidir explícitamente si entra en su roadmap.
 - **Requiere privilegios de sistema**: helper privilegiado, reglas de DNS y de redireccion del sistema; un fallo de esos cambios puede dejar el equipo sin ruta de salida. Es el componente más peligroso del lote.
 - **Multi-plataforma a medias**: la app es macOS y el exe de Windows; el backend Go y el parcheador Python son piezas distintas con contratos implicitos.

@@ -34,15 +34,23 @@ Va dirigido a quién estudia con ayuda de una IA y quiere que la IA recuerde lo 
 
 Extras notables: la **cobertura se calcula sobre una vista determinista** (solo la prosa del alumno, etiquetada por id de mensaje, que es exactamente lo que hashean las huellas de cobertura); y el **gate de release** (scripts/verify-release.ts) es el ultimo job del workflow de release y falla salvo que el borrador del release contenga exactamente los doce assets esperados, con los nombres mantenidos en un fichero aparte para que un renombrado en cualquiera de los dos rompa el gate.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_mejora.rs (motor de auto-mejora)**: la idea del **golden test que congela prompts y efectos observables** es de las más potentes de todo el lote. Concreto: en agent_mejora.rs se podría guardar un golden.json con los prompts exactos que el motor envia al modelo y los ficheros que produce, y un test que falle si cambia cualquiera; no se exige determinismo del modelo, sino del contrato. Ganancia: permite refactorizar el motor de mejora sin miedo y detecta regresiones de prompt silenciosas.
 - **rust-core/src/subagentes.rs + rust-core/src/delegate.rs**: el patrón de **un solo escritor, lock FIFO y unidades de trabajo reanudables** es directamente aplicable al motor de delegación de MegaDaemon, donde varios subagentes podrían escribir en el mismo grafo de resultados. Concreto: serializar las escrituras al grafo de la delegación con una cola FIFO y registrar cada trabajo como fila, como hace extraction_runs.rs.
 - **rust-core/src/message_tree.rs + rust-core/src/agent_digest.rs**: la idea de la **vista determinista y etiquetada** (solo la prosa útil, con id por línea) encaja con el digest de agente: el digest debería hashear exactamente las líneas que el modelo ve, para que la huella de contenido sea reproducible.
 - **rust-core/src/board.rs + rust-core/src/board_schema.rs**: el **checklist de duplicados sin modelo** es un gate barato previo a escribir en el board: antes de insertar un hallazgo, puntuarlo contra los existentes y marcar probable duplicado. Reduce el ruido del board sin coste de modelo.
 - **rust-core/src/self_update.rs**: la idea del **gate final de release**, un job que verifica que el artefacto publicado contiene exactamente lo esperado, es un patrón aplicable al auto-actualizador de MegaDaemon.
 
+- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.
+
+**Puerto directo:**
+
+- `crates/agent/src/extraction/golden_tests.rs` (`golden`) -> `rust-core/src/agent_mejora.rs`.
+- `crates/agent/src/extraction/extraction.rs` (`with_graph_lock`) -> `rust-core/src/subagentes.rs`.
+- `crates/agent/src/extraction/duplicate_check.rs` (`duplicate_check`) -> `rust-core/src/message_tree.rs`.
+
 ## Riesgos
-- **AGPL-3.0: la licencia más restrictiva del lote.** Obliga a que cualquier obra derivada basada en el se publique también bajo AGPL. Para un producto como MegaDaemon **no se puede copiar código**: solo se documentan ideas, y una reimplementacion literal de cualquiera de estos ficheros crearia una obligacion de licencia. Este dossier es deliberadamente solo conceptual.
+- **Licencia AGPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera AGPL y su aviso, y el conjunto enlazado queda copyleft tambien por la red (hay que decirlo en la licencia del daemon).
 - **Complejidad muy alta**: 2863 ficheros, 1335 en crates, 374 de tests; la curva de aprendizaje del pipeline de extracción es empinada y su valor depende de un dominio (estudio) que MegaDaemon no tiene.
 - **Falsos positivos de los golden tests**: congelar salidas de un LLM puede generar ruido cuando el modelo cambia de versión; el propio repo normaliza ids y horas, lo que mitiga pero no elimina.
 - **El grafo de conocimiento es dominio-específico**: la confianza declarada por el alumno, las cadenas de ideas y el reaprendizaje espaciado son conceptos de pedagogia; el patrón transferible es el de pipeline serializado, no el modelo de dominio.

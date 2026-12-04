@@ -34,15 +34,22 @@ Va dirigido a quién quiere una única interfaz de escritorio sobre varios prove
 
 Extra: **la app nunca destruye el historial del usuario**: si no puede leerlo, deja el fichero intacto y muestra el error.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/compaction_epoch.rs + rust-core/src/contexto.rs + rust-core/src/model_options.rs**: la idea del **planificador de cache de prompt** es la más transferible: MegaDaemon ya gestiona contexto y compactacion; calcular donde poner los puntos de cache segun la *estabilidad* de cada segmento (system, proyecto, tarea) y degradar el TTL segun el proveedor es una optimización directa del coste por token. Concreto: un módulo de cache_plan en contexto.rs que placement los breakpoints, consumido por llm_gateway.rs antes de cada llamada.
 - **rust-core/src/ls_auth.rs + rust-core/src/ls_auth/ + rust-core/src/google_auth.rs**: la idea de la **tabla declarativa de endpoints OAuth por proveedor** (authorize, token, client_id, scopes, tipo de redireccion, formato de token) es la forma de hacer escalable el soporte multi-proveedor: añadir un proveedor es añadir una fila, no escribir un flujo OAuth nuevo. Y el **doble binding IPv4/IPv6 en el mismo puerto** evita fallos de login intermitentes.
 - **rust-core/src/api_key.rs + rust-core/src/secretos.rs + rust-core/src/cert_vault.rs**: la **degradacion elegante de la sal por maquina** y la **redacción en los Debug** son patrones baratos y valiosos para el almacen de secretos de MegaDaemon: que un fichero de material local corrupto degrade a "dura esta sesión" en vez de tumbar el daemon.
 - **rust-core/src/provider_retry.rs**: los AuthErrorKind (CodeRequired, Timeout, StateMismatch, Provider, Network) son un enum de fallo accionable: CodeRequired significa "hay un código pegado en el navegador" (interaccion humana), StateMismatch es un fallo de seguridad, Network es reintentable. MegaDaemon puede clasificar igual en provider_retry.rs para decidir entre reintentar, degradar o escalar a la UI.
 - **rust-core/src/state_dir.rs + rust-core/src/store_manager.rs**: el patrón de "copia de seguridad del fichero de estado y no sobrescribir nunca con un historial vacio" encaja con el gestor de estado de MegaDaemon: ante corrupción, dejar el fichero y avisar.
 
+**Puerto directo:**
+
+- `crates/bh-anthropic/src/cache_plan.rs` (`plan_cache`) -> `rust-core/src/compaction_epoch.rs`.
+- `crates/bh-auth/src/loopback.rs` (`bind`) -> `rust-core/src/ls_auth.rs`.
+- `crates/bh-auth/src/fingerprint.rs` (`load_or_create`) -> `rust-core/src/api_key.rs`.
+
+**Puerto materializado (2026-12-04):** la idea 1 (planificador de cache de prompt por estabilidad de segmento) ya esta MATERIALIZADA en `rust-core/src/cache_prompt.rs`: modulo propio nuevo con test, cableado en `rust-core/src/lib.rs` (commit e7a6e81).
 ## Riesgos
-- **Licencia MIT**: muy permisiva. Aun así, la regla del proyecto manda: aquí se documentan ideas, no se transcribe código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Específico de Windows**: Credential Manager, Tauri y el empaquetado limitan el trasplantar directo a Linux o Android; las ideas (tabla de endpoints, plan de cache, doble binding) si son portables.
 - **Antigravity como proveedor**: el README dice que Barry se conecta a Antigravity corriendo en el PC del usuario. Es la misma vía que usa MegaDaemon en antigravity_bridge.rs; el riesgo es la fragilidad del endpoint, no del harness.
 - **Zona gris de condiciones del proveedor**: el README admite que el login de suscripcion de Claude identifica las peticiones como Claude Code e incluye una instrucción de Claude Code. No debe replicarse en un producto sin revisar las condiciones.

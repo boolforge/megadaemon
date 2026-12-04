@@ -36,15 +36,22 @@ Va dirigido a quién investiga con documentos privados y no quiere subirlos a un
 
 Extra: el **arnes de rendimiento con fixtures sinteticos deterministas** que ejecutan la app real contra un backend simulado: es la forma de medir una UI larga sin depender de un modelo real ni de la red, y hace comparables las corridas antes y después de un cambio.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/gates.rs + rust-core/src/agent_digest.rs**: la idea de **verificar las afirmaciones del agente contra la evidencia local, sin un segundo modelo que juzgue**, es la más valiosa del lote para MegaDaemon, que ya tiene gates propios. Concreto: en gates.rs, un gate que comprueba que cada afirmacion del informe (o de un hallazgo del board) tiene un artefacto de respaldo local verificable, y marca en línea lo que no lo tiene. Ganancia: los informes de MegaDaemon dejan de ser afirmaciones y pasan a ser trazables, sin gastar una llamada de modelo extra.
 - **rust-core/src/board.rs + rust-core/src/board_schema.rs**: la idea de la **comparación de resultados numericos entre fuentes, con la cita de cada valor**, es aplicable al board: una fila por metrica con su valor, su fuente y su fecha.
 - **rust-core/src/self_update.rs**: la idea de **actualizaciones firmadas, comprobadas una vez al dia, instaladas solo con consentimiento y rechazadas si la firma no verifica** es directamente aplicable al auto-actualizador de MegaDaemon. Concreto: en self_update.rs, verificar la firma antes de descargar y volver a verificarla tras descargar.
 - **rust-core/src/webui.rs**: la idea de los **tokens de diseño con fuente única entre la UI web y el panel móvil de MegaDaemon**, verificados por test, evita la deriva entre las dos interfaces.
 - **rust-core/src/agent_mejora.rs**: la idea del **arnes de rendimiento determinista con fixtures sinteticos** es aplicable al motor de auto-mejora: medir el tiempo y el coste del motor con entradas reproducibles, sin llamar al modelo real.
 
+**Puerto directo:**
+
+- `crates/shodh-rag/src/harness/grounding/verify.rs` (`EntailmentScorer`) -> `rust-core/src/gates.rs`.
+- `app/src-tauri/src/agent_tools/graph.rs` (`PaperGraphTool`) -> `rust-core/src/board.rs`.
+- `mobile/tokens.ts` (`tokensCss`) -> `rust-core/src/webui.rs`.
+
+**Puerto materializado (2026-12-04):** la idea 1 (verificacion mecanica de citas sin modelo) ya esta MATERIALIZADA en `rust-core/src/verifica_citas.rs`: modulo propio nuevo con test, cableado en `rust-core/src/lib.rs` (commit e7a6e81).
 ## Riesgos
-- **Licencia Apache-2.0**: permisiva con clausula de patente; se documentan ideas, no código.
+- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).
 - **Instaladores sin firmar**: el README reconoce que SmartScreen y Gatekeeper avisan; además la app esta en estado de previsualizacion con nuevas funciones en desarrollo.
 - **Dependencia de OCR y busqueda pesados**: unos 650 MB de modelos y un stack de indexacion y embeddings; el coste en disco y en memoria es alto.
 - **Verificar citas de forma mecanica tiene límites**: comprobar que el pasaje existe y es parecido no garantiza que sostenga la afirmacion; el sistema debe marcar el grado de confianza y no venderlo como prueba.

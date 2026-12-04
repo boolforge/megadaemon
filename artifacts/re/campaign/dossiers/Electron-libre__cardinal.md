@@ -37,15 +37,21 @@ El repo se divide en un **origen** (source) y **proyectos** (project):
 
 Extra: la **evaluación del propio harness** (session-metrics, rule-breaches, delivered-quality) convierte el "mi agente mejoro?" en una pregunta con metricas, no en una impression.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/skills.rs + rust-core/src/gates.rs**: la idea del **modelo managed/seeded con detección de deriva** es aplicable directamente al reparto entre el harness de MegaDaemon (que trae skills, gates y plantillas comunes) y el proyecto del usuario (que tiene sus propias reglas). Concreto: en skills.rs, marcar cada skill como gestionada o sembrada, y añadir un comando de comprobación que detecte las copias modificadas y lo indique en el board. Ganancia: los gates de MegaDaemon dejan de depender de que el usuario no los toque.
 - **rust-core/src/hooks_bridge.rs + rust-core/src/tool_policy.rs**: la idea del **hook del usuario preservado con marcador** aplica a los hooks de MegaDaemon: antes de instalar un hook, renombrar el del usuario y guardarlo; si el hook gestionado se retira, devolverlo. Concreto: un gestor de hooks en hooks_bridge.rs con la regla de no sobrescribir y restauracion.
 - **rust-core/src/contexto.rs + rust-core/src/compaction_epoch.rs**: la idea de **medir el presupuesto de memoria de arranque y separar lo medido de lo solo cargado** es directamente aplicable al contexto de MegaDaemon: un informe de "cuanto contexto consumes al arrancar y de donde" permitiria un gate de presupuesto de contexto.
 - **rust-core/src/agent_mejora.rs**: la idea de la **evaluación del propio harness** (metricas de sesión, violaciones de reglas, calidad entregada) es el paralelo directo del motor de auto-mejora de MegaDaemon: en vez de medir si el agente mejoro, medir si el *harness* mejoro.
 - **rust-core/src/repo_updates.rs + rust-core/src/self_update.rs**: la idea de **fijar una revisión del origen y sincronizar contra ella, con aviso de deriva**, encaja con la actualizacion del propio harness en MegaDaemon.
 
+**Puerto directo:**
+
+- `crates/cardinal/src/main.rs` (`Command`) -> `rust-core/src/skills.rs`.
+- `crates/cardinal/src/gate.rs` (`LEGACY_HOOK`) -> `rust-core/src/hooks_bridge.rs`.
+- `crates/cardinal/src/memory.rs` (`Loaded`) -> `rust-core/src/contexto.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal. La regla del proyecto se mantiene: se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Altamente acoplado a Claude Code**: las rutas de memoria, el formato de skills, los hooks y el trabajo con zellij dependen de como Claude Code carga su contexto. La idea (presupuesto de arranque) es portable; las rutas concretas no.
 - **Dualizacion del estado**: el harness gestiona ficheros en cada proyecto y el proyecto tiene los suyos; con 337 ficheros de issues y 240 de crates, la superficie de conflictos es grande.
 - **Poder real sobre el git del usuario**: el gate de pre-commit puede bloquear commits. Un gate mal calibrado es un FASTgate al desarrollo; el diseño lo resuelve con waived-review, pero el riesgo existe.

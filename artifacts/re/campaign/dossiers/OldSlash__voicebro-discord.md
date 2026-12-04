@@ -37,15 +37,21 @@ Va dirigido a quién juega en Discord y quiere un asistente sin tocar el teclado
 
 Extra: la **consola adjunta en depuración que ignora Ctrl+C** (para que la app no muera al cerrar la terminal) es un detalle de operación pequeno que evita el clasico "la app se muere cuando cierro la terminal de depuración".
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_voice.rs + rust-core/src/voice_runtime.rs**: la idea de **activacion local y silencio entre sesiones** es aplicable a la voz de MegaDaemon: la palabra de activacion (o la palabra clave) se reconoce en local y el resto no sale del dispositivo hasta que hay una petición real. Concreto: en voice_runtime.rs, un detector local con confirmacion de umbral y un modelo que solo se descarga con consentimiento.
 - **rust-core/src/logs.rs + rust-core/src/telemetria.rs**: la idea del **anillo de log en memoria que la ventana consulta al abrir** es directamente aplicable al panel de logs de la Web UI de MegaDaemon (webui.rs): además del fichero, un buffer circular que se sirve al abrir para no perder la historia previa.
 - **rust-core/src/diagnostico.rs + rust-core/src/doctor.rs**: la idea de **leer la memoria y el estado del propio proceso y no mostrarlos cuando el diagnostico esta apagado** encaja con doctor.rs de MegaDaemon: un estado real, con la opcion de apagar la lectura y devolver None.
 - **rust-core/src/antigravity_bridge.rs + rust-core/src/agyshim.rs**: la idea del **instalador que ofrece la versión, la fuente y los tamanos de descarga e instalación, y que exige el clic del usuario y no acepta acuerdos en su nombre**, es aplicable a la instalación de Antigravity y Codex que MegaDaemon gestiona.
 - **rust-core/src/messaging.rs + rust-core/src/service_bus.rs**: la idea de **"mientras nadie pide, nada del motor se ejecuta"** es una regla de recursos aplicable al servicio de voz y a los subagentes.
 
+**Puerto directo:**
+
+- `crates/voicebro-core/src/wake/catalog.rs` (`ModelEntry`) -> `rust-core/src/agent_voice.rs`.
+- `apps/desktop/src/log_ring.rs` (`CAPACITY`) -> `rust-core/src/logs.rs`.
+- `apps/desktop/src/system.rs` (`SystemFacts`) -> `rust-core/src/diagnostico.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Solo Windows 10/11 de 64 bits**: la medicion de memoria con el conjunto de trabajo privado y el WebView2 son específicos de Windows.
 - **Dependencia de Discord, de Vosk y de los tres motores**: cuatro superficies externas que cambian.
 - **La voz del usuario viaja al motor elegido**: con el enlace de cuenta, solo su voz llega al asistente, pero sigue saliendo de su maquina hacia el proveedor de IA; hay que revisar elconsentimiento en ese contexto.

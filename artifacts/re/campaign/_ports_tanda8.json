@@ -1,0 +1,762 @@
+{
+ "ports": {
+  "Dryxio__reagent": [
+   [
+    "src/re_agent/agents/loop.py",
+    "run_fix_loop",
+    "rust-core/src/re_engine.rs"
+   ],
+   [
+    "src/re_agent/agents/reverser.py",
+    "ReverserAgent",
+    "rust-core/src/agent_motor.rs"
+   ],
+   [
+    "src/re_agent/backend/exports.py",
+    "AnalysisArtifact",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "basketikun__chatgpt2api": [
+   [
+    "internal/protocol/tools.go",
+    "WithToolPrompt",
+    "rust-core/src/protocol.rs"
+   ],
+   [
+    "internal/handler/oauth.go",
+    "finish",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "internal/config/config.go",
+    "Load",
+    "rust-core/src/config_efectiva.rs"
+   ]
+  ],
+  "mergelightai__mergelight": [
+   [
+    "packages/mergelight/src/providers/antigravity.ts",
+    "antigravityLoginMessage",
+    "rust-core/src/antigravity_bridge.rs"
+   ],
+   [
+    "packages/mergelight/src/mcp/code-server.ts",
+    "realRoots",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "packages/mergelight/src/providers/codex.ts",
+    "limitFrom",
+    "rust-core/src/provider_retry.rs"
+   ]
+  ],
+  "RokhenDEV__auklab": [
+   [
+    "index.html",
+    "render",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "index.html",
+    "cats",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "index.html",
+    "DATA",
+    "rust-core/src/catalogo_vivo.rs"
+   ]
+  ],
+  "177911-juling__Juling-Router": [
+   [
+    "src-tauri/src/commands/smart_router_commands.rs",
+    "get_smart_router_config",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src-tauri/build.rs",
+    "main",
+    "rust-core/src/api_registry.rs"
+   ],
+   [
+    "scripts/filter_pulse.py",
+    "normalize_future_timestamps",
+    "rust-core/src/agent_adapters.rs"
+   ]
+  ],
+  "BarryAllen53__barry-harness": [
+   [
+    "crates/bh-anthropic/src/cache_plan.rs",
+    "plan_cache",
+    "rust-core/src/compaction_epoch.rs"
+   ],
+   [
+    "crates/bh-auth/src/loopback.rs",
+    "bind",
+    "rust-core/src/ls_auth.rs"
+   ],
+   [
+    "crates/bh-auth/src/fingerprint.rs",
+    "load_or_create",
+    "rust-core/src/api_key.rs"
+   ]
+  ],
+  "bayshores__godspeed": [
+   [
+    "crates/agent/src/extraction/golden_tests.rs",
+    "golden",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/agent/src/extraction/extraction.rs",
+    "with_graph_lock",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "crates/agent/src/extraction/duplicate_check.rs",
+    "duplicate_check",
+    "rust-core/src/message_tree.rs"
+   ]
+  ],
+  "NetForgeDev__AiPatch": [
+   [
+    "src/core/applier.rs",
+    "PlannedAction",
+    "rust-core/src/agent_coding.rs"
+   ],
+   [
+    "src/core/parser.rs",
+    "parse_patch",
+    "rust-core/src/snapshot.rs"
+   ],
+   [
+    "src/core/backup.rs",
+    "BackupManifest",
+    "rust-core/src/script_sandbox.rs"
+   ]
+  ],
+  "Waizor1__ai-exit-guard": [
+   [
+    "ExitHistory.swift",
+    "prune",
+    "rust-core/src/antigravity_bridge.rs"
+   ],
+   [
+    "internal/mcpdns/discover.go",
+    "Discover",
+    "rust-core/src/antigravity_intercept.rs"
+   ],
+   [
+    "antigravity_patch.go",
+    "antigravityApplyUpdate",
+    "rust-core/src/aegis.rs"
+   ]
+  ],
+  "rainyflash__agent-room": [
+   [
+    "crates/application/src/private_rooms/agent_access.rs",
+    "AgentAccessFailureKind",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "apps/control-plane/src/features/room_moderation_grants.rs",
+    "GrantBody",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "tools/capacity.py",
+    "evaluate_gate",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "kevinquillen__auryn": [
+   [
+    "src/cache.rs",
+    "SessionCache",
+    "rust-core/src/acp_sesion_store.rs"
+   ],
+   [
+    "src/config.rs",
+    "AppConfig",
+    "rust-core/src/config_efectiva.rs"
+   ],
+   [
+    "src/app.rs",
+    "App",
+    "rust-core/src/skills.rs"
+   ]
+  ],
+  "toshiotomikawa__AgentUsage": [
+   [
+    "src/autostart.rs",
+    "enabled_as",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/cache.rs",
+    "Lease",
+    "rust-core/src/acp_sesion_store.rs"
+   ],
+   [
+    "src/hidden.rs",
+    "run",
+    "rust-core/src/persistent_shell.rs"
+   ]
+  ],
+  "kennykankush__constant": [
+   [
+    "src/ask.rs",
+    "DivergenceReport",
+    "rust-core/src/delegate.rs"
+   ],
+   [
+    "src/alembic/render.rs",
+    "RenderMode",
+    "rust-core/src/acp_sesion_store.rs"
+   ],
+   [
+    "src/integration.rs",
+    "skill_path",
+    "rust-core/src/agent_adapters.rs"
+   ]
+  ],
+  "Electron-libre__cardinal": [
+   [
+    "crates/cardinal/src/main.rs",
+    "Command",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "crates/cardinal/src/gate.rs",
+    "LEGACY_HOOK",
+    "rust-core/src/hooks_bridge.rs"
+   ],
+   [
+    "crates/cardinal/src/memory.rs",
+    "Loaded",
+    "rust-core/src/contexto.rs"
+   ]
+  ],
+  "tjentic__tjentic": [
+   [
+    "scripts/native_terminal.py",
+    "submit",
+    "rust-core/src/agent_adapters.rs"
+   ],
+   [
+    "src/tjentic/listener.py",
+    "listener_path",
+    "rust-core/src/daemon_socket.rs"
+   ],
+   [
+    "scripts/verify_native_startup.py",
+    "verify",
+    "rust-core/src/mcp_server.rs"
+   ]
+  ],
+  "tacogips__ai-usage-gauge": [
+   [
+    "crates/ai-usage-core/src/aggregation/blocks.rs",
+    "replay_blocks_from_state",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "crates/ai-usage-core/src/rate_limits/service.rs",
+    "RateLimitFetcher",
+    "rust-core/src/gasto_datos.rs"
+   ],
+   [
+    "crates/ai-usage-core/src/aggregation/merge.rs",
+    "availability_reason",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "oneness__OneLoop": [
+   [
+    "project-map/main.rs",
+    "citations",
+    "rust-core/src/re_engine.rs"
+   ],
+   [
+    "src/auth.rs",
+    "Credential",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "src/messages.rs",
+    "ToolCall",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "ngirard__chatgpt-conversation-to-typst": [
+   [
+    "scripts/compare_reference.py",
+    "compare",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src/lib.rs",
+    "Options",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/design.rs",
+    "DesignOptions",
+    "rust-core/src/daad_ir.rs"
+   ]
+  ],
+  "matthewjameswatkins1978-cyber__lantern-keeper": [
+   [
+    "apps/lighting/src/bridge_github/queue.rs",
+    "GitQueue",
+    "rust-core/src/coordination.rs"
+   ],
+   [
+    "crates/lighting-core/src/authority.rs",
+    "AuthorityScope",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "apps/lighting/src/bridge_github/doctor.rs",
+    "DoctorReport",
+    "rust-core/src/doctor.rs"
+   ]
+  ],
+  "SeanShaffer88__PromptForgeLocal": [
+   [
+    "crates/core/src/command.rs",
+    "Ops",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/core/src/command.rs",
+    "CopyPayload",
+    "rust-core/src/crypto_scan.rs"
+   ],
+   [
+    "crates/core/src/indexer.rs",
+    "scan_dedupes_and_marks_stale",
+    "rust-core/src/skills.rs"
+   ]
+  ],
+  "MelonSmasher__noli": [
+   [
+    "crates/noli-client/src/transport/mesh.rs",
+    "MeshTunnel",
+    "rust-core/src/mesh.rs"
+   ],
+   [
+    "app/scripts/appimage-media-probe.c",
+    "title_changed",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "app/scripts/approval-dock-scenario.ts",
+    "readApproval",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "haruka-7__ccmiru": [
+   [
+    "src/procs.rs",
+    "ProcChecker",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "src/transcript.rs",
+    "Transcript",
+    "rust-core/src/contexto.rs"
+   ],
+   [
+    "src/main.rs",
+    "dump",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "bobmatnyc__trusty-tools": [
+   [
+    "scripts/check_content.py",
+    "frontmatter_versions",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "scripts/architect_export.py",
+    "forbidden",
+    "rust-core/src/crypto_scan.rs"
+   ],
+   [
+    "scripts/architect_bundle_meta.py",
+    "build_provenance",
+    "rust-core/src/repo_updates.rs"
+   ]
+  ],
+  "r33drichards__mcp-js": [
+   [
+    "server/src/mcp.rs",
+    "built_in_tool_catalog",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "policies/fetch_hooks.js",
+    "pre",
+    "rust-core/src/script_sandbox.rs"
+   ],
+   [
+    "policies/audit_fs_hooks.js",
+    "pre",
+    "rust-core/src/crypto_scan.rs"
+   ]
+  ],
+  "agentmemoir__clio": [
+   [
+    "crates/clio-admission/src/decision.rs",
+    "Candidate",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "crates/clio-store/src/sqlite_memory.rs",
+    "map_item_columns",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "crates/clio/src/agent_harness.rs",
+    "remove_argv",
+    "rust-core/src/skills.rs"
+   ]
+  ],
+  "grimoire-rs__grimoire": [
+   [
+    "src/install.rs",
+    "install_state",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "src/command.rs",
+    "GlobalConfigPolicy",
+    "rust-core/src/config_efectiva.rs"
+   ],
+   [
+    "src/api.rs",
+    "install_report",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "BrokkAi__mjolnir": [
+   [
+    "mj-checkpoint/src/checkpoint.rs",
+    "NativeCheckpointState",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "scripts/attention-live-score.py",
+    "final_labels",
+    "rust-core/src/snapshot.rs"
+   ],
+   [
+    "mj-build-id/build.rs",
+    "git_revision",
+    "rust-core/src/agent_digest.rs"
+   ]
+  ],
+  "shuhei0866__koe": [
+   [
+    "src/config.rs",
+    "Config",
+    "rust-core/src/agent_voice.rs"
+   ],
+   [
+    "src/dbus.rs",
+    "DbusEmitter",
+    "rust-core/src/android.rs"
+   ],
+   [
+    "src/dictionary.rs",
+    "DictionaryFile",
+    "rust-core/src/contexto.rs"
+   ]
+  ],
+  "NiceLikeTryce__Codex-Lite": [
+   [
+    "src/browser.js",
+    "secret",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "src/browser.rs",
+    "tool_spec",
+    "rust-core/src/antigravity_bridge.rs"
+   ],
+   [
+    "src/completion.rs",
+    "restore_saved_reply",
+    "rust-core/src/agent_voice.rs"
+   ]
+  ],
+  "IndexFlowing__AgentBridge": [
+   [
+    "src/adapters/api.rs",
+    "ApiState",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "src/adapters/api/executors.rs",
+    "available_executors",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "src/main.rs",
+    "main",
+    "rust-core/src/protocol_acp.rs"
+   ]
+  ],
+  "DysonFabienSun__dflow-dictation": [
+   [
+    "src/app.rs",
+    "SetConsent",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "src/cleanup.rs",
+    "DEADLINE",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "src/agent.rs",
+    "Edit",
+    "rust-core/src/agent_coding.rs"
+   ]
+  ],
+  "goldrusher9009-sketch__PickAxe": [
+   [
+    "crates/evidence/src/canonical.rs",
+    "canonical_json",
+    "rust-core/src/re_engine.rs"
+   ],
+   [
+    "apps/pickaxe-cli/src/main.rs",
+    "deep_for_run",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "apps/pickaxe-cli/src/output.rs",
+    "Format",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "varun29ankuS__shodhRAG": [
+   [
+    "crates/shodh-rag/src/harness/grounding/verify.rs",
+    "EntailmentScorer",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "app/src-tauri/src/agent_tools/graph.rs",
+    "PaperGraphTool",
+    "rust-core/src/board.rs"
+   ],
+   [
+    "mobile/tokens.ts",
+    "tokensCss",
+    "rust-core/src/webui.rs"
+   ]
+  ],
+  "HTMLGuyLLC__NoActually": [
+   [
+    "crates/sources/src/lib.rs",
+    "SourceTurn",
+    "rust-core/src/telemetria.rs"
+   ],
+   [
+    "app/src-tauri/src/delete_all.rs",
+    "remove_own_folder",
+    "rust-core/src/crypto_scan.rs"
+   ],
+   [
+    "app/src-tauri/src/logging.rs",
+    "strip_quoted",
+    "rust-core/src/secretos.rs"
+   ]
+  ],
+  "mabean__codex-api-gateway": [
+   [
+    "src/main.rs",
+    "route_anthropic_model",
+    "rust-core/src/antigravity_gateway.rs"
+   ],
+   [
+    "src/main.rs",
+    "normalize_tools_for_codex",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "scripts/claude_contract_extract.py",
+    "digest",
+    "rust-core/src/re_engine.rs"
+   ]
+  ],
+  "lkjsxc__lkjyolo": [
+   [
+    "src/journal.rs",
+    "Journal",
+    "rust-core/src/job_queue.rs"
+   ],
+   [
+    "src/gateway.rs",
+    "RejectedCredential",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "src/diagnostics.rs",
+    "inspect",
+    "rust-core/src/diagnostico.rs"
+   ]
+  ],
+  "OldSlash__voicebro-discord": [
+   [
+    "crates/voicebro-core/src/wake/catalog.rs",
+    "ModelEntry",
+    "rust-core/src/agent_voice.rs"
+   ],
+   [
+    "apps/desktop/src/log_ring.rs",
+    "CAPACITY",
+    "rust-core/src/logs.rs"
+   ],
+   [
+    "apps/desktop/src/system.rs",
+    "SystemFacts",
+    "rust-core/src/diagnostico.rs"
+   ]
+  ],
+  "barnerylabs__siwc": [
+   [
+    "crates/siwc/src/client.rs",
+    "lock_patience",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "crates/siwc/src/client/bundle.rs",
+    "check_bundle_envelope",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "crates/siwc/src/client/call.rs",
+    "call_cancellable",
+    "rust-core/src/provider_retry.rs"
+   ]
+  ],
+  "vezlin1__SwitchAI-Account-Manager": [
+   [
+    "src-tauri/src/models.rs",
+    "QuotaWindow",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src-tauri/src/app_state.rs",
+    "account_update_gate",
+    "rust-core/src/api_registry.rs"
+   ],
+   [
+    "src-tauri/src/models.rs",
+    "TokenHealthStatus",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "rasvetovvv__jarvis": [
+   [
+    "src-tauri/src/tools.rs",
+    "specs",
+    "rust-core/src/android.rs"
+   ],
+   [
+    "src-tauri/src/store.rs",
+    "remember",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src-tauri/src/tasks.rs",
+    "Task",
+    "rust-core/src/job_queue.rs"
+   ]
+  ],
+  "fvortizjr__vega-harness": [
+   [
+    "crates/codex-appserver/src/client.rs",
+    "AppServerClient",
+    "rust-core/src/antigravity_bridge.rs"
+   ],
+   [
+    "crates/codex-appserver/src/protocol.rs",
+    "parse_incoming",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "crates/harness-core/src/patch.rs",
+    "PatchOp",
+    "rust-core/src/protocol.rs"
+   ]
+  ],
+  "Suryansh-Dey__llms-client": [
+   [
+    "gemini/src/gemini/types/sessions.rs",
+    "OverflowHandler",
+    "rust-core/src/compaction_epoch.rs"
+   ],
+   [
+    "openai-client/open-client-proc-macros/src/lib.rs",
+    "openai_schema",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "openai-client/src/chat/stream.rs",
+    "Delta",
+    "rust-core/src/llm_gateway.rs"
+   ]
+  ]
+ },
+ "lic": {
+  "Dryxio__reagent": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "basketikun__chatgpt2api": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon. El README anade un descargo de uso propio (no comercial, no automatizado a escala): es condicion del proyecto, no de la licencia.",
+  "mergelightai__mergelight": "- **Licencia FSL-1.1 (source-available, no OSI)**: uso con condiciones y paso a ALv2 dos anos despues de cada version; hay que leer el fichero LICENSE.md antes de portar. La idea se puede reimplementar sin depender de la cesion de derechos.",
+  "RokhenDEV__auklab": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "177911-juling__Juling-Router": "- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).",
+  "BarryAllen53__barry-harness": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "bayshores__godspeed": "- **Licencia AGPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera AGPL y su aviso, y el conjunto enlazado queda copyleft tambien por la red (hay que decirlo en la licencia del daemon).",
+  "NetForgeDev__AiPatch": "- **Licencia GPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera GPL-3.0 y su aviso, y el conjunto enlazado queda copyleft (hay que decirlo en la licencia del daemon).",
+  "Waizor1__ai-exit-guard": "- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.",
+  "rainyflash__agent-room": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "kevinquillen__auryn": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "toshiotomikawa__AgentUsage": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "kennykankush__constant": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "Electron-libre__cardinal": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "tjentic__tjentic": "- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.",
+  "tacogips__ai-usage-gauge": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "oneness__OneLoop": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "ngirard__chatgpt-conversation-to-typst": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "matthewjameswatkins1978-cyber__lantern-keeper": "- **Doble licencia MIT + Apache-2.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva el aviso de la licencia elegida (una de las dos, con su cabecera).",
+  "SeanShaffer88__PromptForgeLocal": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "MelonSmasher__noli": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "haruka-7__ccmiru": "- **Licencia GPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera GPL-3.0 y su aviso, y el conjunto enlazado queda copyleft (hay que decirlo en la licencia del daemon).",
+  "bobmatnyc__trusty-tools": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "r33drichards__mcp-js": "- **Licencia AGPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera AGPL y su aviso, y el conjunto enlazado queda copyleft tambien por la red (hay que decirlo en la licencia del daemon).",
+  "agentmemoir__clio": "- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).",
+  "grimoire-rs__grimoire": "- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).",
+  "BrokkAi__mjolnir": "- **Licencia GPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera GPL-3.0 y su aviso, y el conjunto enlazado queda copyleft (hay que decirlo en la licencia del daemon).",
+  "shuhei0866__koe": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "NiceLikeTryce__Codex-Lite": "- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.",
+  "IndexFlowing__AgentBridge": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "DysonFabienSun__dflow-dictation": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "goldrusher9009-sketch__PickAxe": "- **Doble licencia MIT + Apache-2.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva el aviso de la licencia elegida (una de las dos, con su cabecera).",
+  "varun29ankuS__shodhRAG": "- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).",
+  "HTMLGuyLLC__NoActually": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "mabean__codex-api-gateway": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "lkjsxc__lkjyolo": "- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).",
+  "OldSlash__voicebro-discord": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "barnerylabs__siwc": "- **Doble licencia MIT + Apache-2.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva el aviso de la licencia elegida (una de las dos, con su cabecera).",
+  "vezlin1__SwitchAI-Account-Manager": "- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).",
+  "rasvetovvv__jarvis": "- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.",
+  "fvortizjr__vega-harness": "- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).",
+  "Suryansh-Dey__llms-client": "- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia."
+ }
+}

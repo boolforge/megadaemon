@@ -36,7 +36,7 @@ Va dirigido a quién quiere ver y dirigir a sus agentes como procesos con estado
 
 Extra: la idea de que **las credenciales de servicio no se sincronizan** mientras que las de proveedor si, separando el sincronizado por naturaleza del secreto.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/mesh.rs + rust-core/src/peers.rs + rust-core/src/service_identity.rs**: la idea de **separar el permiso de control del permiso de sincronización** es la que más directamente encaja con el Mesh de MegaDaemon y con service_identity.rs. Concreto: al emparejar un par, emitir dos credenciales distintas: una de control (ordenes) y otra de sincronización (configuración, sin secretos de servicio). Ganancia: un par comprometido puede ejecutar, pero no puede llevarse las cuentas.
 - **rust-core/src/llm_gateway.rs + rust-core/src/provider_catalog.rs + rust-core/src/quota_guard.rs**: la idea del **Gateway con enrutado, contabilidad de uso y cuotas dentro del servidor** es la misma que el llm_gateway.rs de MegaDaemon; el valor a tomar es que el servidor es el único que conoce el uso, y las maquinas remotas no llevan su propia contabilidad.
 - **rust-core/src/gates.rs + rust-core/src/mcp_control.rs**: la idea del **caso de inyeccion en el dock de aprobaciones** es directamente aplicable: los gates de MegaDaemon deben probarse con contenido hostil en el campo de la petición de aprobación, no solo con entradas limpias.
@@ -44,8 +44,14 @@ Extra: la idea de que **las credenciales de servicio no se sincronizan** mientra
 - **rust-core/src/antigravity_bridge.rs + rust-core/src/agyshim.rs**: la idea del **runtime propio, aislado, con sus propias credenciales y sin leer las del sistema** es la que ya aplica MegaDaemon con Antigravity, y conviene dejarla escrita como invariante explícita.
 - **rust-core/src/logs.rs + rust-core/src/telemetria.rs**: la idea de la **rotacion de log a 16 MiB** y de negarse a ejecutarse elevado son detalles de operación baratos y valiosos.
 
+**Puerto directo:**
+
+- `crates/noli-client/src/transport/mesh.rs` (`MeshTunnel`) -> `rust-core/src/mesh.rs`.
+- `app/scripts/appimage-media-probe.c` (`title_changed`) -> `rust-core/src/llm_gateway.rs`.
+- `app/scripts/approval-dock-scenario.ts` (`readApproval`) -> `rust-core/src/gates.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Estado 0.1.1, muy temprano**: el propio README avisa "an early public release. Expect rough edges"; las firmas de macOS sin notarizar y las de Windows sin firmar hacen que la instalación sea una friccion real.
 - **Enorme superficie**: 4112 ficheros, con 1822 vendorizados; el build exige Rust, Bun, CMake, libclang, Go y NASAM. Trasplantar ideas a MegaDaemon es viable; trasplantar el repo no.
 - **Dependencia fuerte del OMP y de su puente**: el modelo de runtime embebido y el protocolo propio atan el proyecto a un upstream concreto.

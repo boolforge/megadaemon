@@ -31,15 +31,23 @@ Va dirigido a quién trabaja con chatbots web sin terminal y quiere aplicar camb
 
 Extras notables: el **Anti-Lazy AI guard** y la protección contra auto-modificacion (la app no se deja sobrescribir a si misma); la conservacion de CRLF/LF y el *fallback* difuso cuando el ancla no casa exactamente; y el boton **Copy File & Error for AI**, que devuelve al modelo el fichero entero más el error para que lo corrija solo.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_coding.rs + rust-core/src/tool_policy.rs**: la idea del **protocolo de parche de tokens minimos con anclas comodin** es directamente aplicable a las herramientas de edición de ficheros que MegaDaemon expone a los agentes. Concreto: añadir a tool_policy.rs un modo de parche por anclas (en vez de reescritura completa), con edición por línea de abajo arriba y escape literal. Ganancia: reducción drastica de tokens por edición, que es el coste dominante del bucle agéntico.
 - **rust-core/src/snapshot.rs + rust-core/src/store_manager.rs**: la idea del **manifiesto de parche reproducible** (parche crudo + operaciones + backup del original + estado) encaja con el sistema de snapshots de MegaDaemon: cada edición aplicada por un agente debería dejar un registro reaplicable, no sólo un diff.
 - **rust-core/src/script_sandbox.rs + rust-core/src/code_ast.rs**: la idea de la **vista previa en seco con overlay virtual** permite a MegaDaemon simular un lote de operaciones de ficheros y detectar conflictos antes de escribir, que hoy probablemente no existe.
 - **rust-core/src/git_ops.rs**: la idea de la **validación estricta de entrada de Git** (rechazar URLs que empiezan por guion, con espacios, o fuera de la lista de esquemas) evita la inyección de argumentos en las invocaciones de git; es una defensa barata que MegaDaemon debería tener en git_ops.rs.
 - **rust-core/src/agent_digest.rs + rust-core/src/contexto.rs**: la idea del **Context Packer con modo Outline Only y filtros** (85-95% menos tokens) es aplicable al empaketado de contexto que MegaDaemon ya hace en contexto.rs: un modo "sólo esquema" para cuando el modelo sólo necesita la forma del código.
 
+- **Licencia GPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera GPL-3.0 y su aviso, y el conjunto enlazado queda copyleft (hay que decirlo en la licencia del daemon).
+
+**Puerto directo:**
+
+- `src/core/applier.rs` (`PlannedAction`) -> `rust-core/src/agent_coding.rs`.
+- `src/core/parser.rs` (`parse_patch`) -> `rust-core/src/snapshot.rs`.
+- `src/core/backup.rs` (`BackupManifest`) -> `rust-core/src/script_sandbox.rs`.
+
 ## Riesgos
-- **GPL-3.0**: licencia copyleft fuerte. Cualquier trasplantar de código de AiPatch a MegaDaemon obliga a MegaDaemon a publicar el conjunto bajo GPL. En la práctica **sólo se documentan ideas**; el protocolo @@, aunque described, debe rediseñarse de forma independiente si se adopta.
+- **Licencia GPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera GPL-3.0 y su aviso, y el conjunto enlazado queda copyleft (hay que decirlo en la licencia del daemon).
 - **Producto muy atado a Windows**: egui, el resource Win32, el auto-actualizador in-place y el ejecutable portable dependen de Windows; en Linux/macOS la idea del protocolo de parche sigue valiendo, el resto no.
 - **El protocolo @@ tiene semantica ambigua**: el comodin @@... necesita reglas precisas de coincidencia (el propio proyecto usa *fallback* difuso). Adoptarlo sin esas reglas puede producir parches ambiguos, que es peor que no tener parche.
 - **Riesgo de escritura accidental**: aplicar parches generados por una IA web sin revisión es inherentemente peligroso; el proyecto lo mitiga con vista previa y sandbox de rutas, pero el modelo de amenaza (contenido remoto que se ejecuta en local) no desaparece.

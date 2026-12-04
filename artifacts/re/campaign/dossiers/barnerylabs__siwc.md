@@ -1,7 +1,7 @@
 # barnerylabs/siwc
 
 - URL: https://github.com/barnerylabs/siwc
-- License: Apache-2.0 | Language: Rust | Stars: 0 | Last push: 2026-11-27
+- License: MIT + Apache-2.0 (doble licencia en la raiz) | Language: Rust | Stars: 0 | Last push: 2026-11-27
 - Size: 350 files (árbol HEAD; 266 en crates/, 65 en fuzz/)
 
 ## Que es
@@ -34,15 +34,21 @@ Va dirigido a quién quiere que su herramienta de escritorio use la suscripcion 
 
 Extra: la **política de nombres reservados con normalizacion Unicode sería** (caracteres en blanco, marcas combinantes, plegado de letras con estilo) es un recordatorio de que las validaciones de nombres deben hacerse sobre la forma normalizada, no sobre la cadena cruda.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/credenciales.rs + rust-core/src/api_registry.rs + rust-core/src/service_identity.rs**: la idea del **candado por credencial** es directamente aplicable al almacen de cuentas de MegaDaemon (que ya gestiona Antigravity, Codex y Claude). Concreto: en credenciales.rs, un candado por cuenta y una regla de no-fallback entre cuentas, más un límite de cuentas por almacen. Ganancia: evita el fallo silencioso de invalidar una sesión por un refresco concurrente.
 - **rust-core/src/secretos.rs + rust-core/src/cert_vault.rs**: la idea del **coste de derivacion fijado en el código** es aplicable al sellado de material sensible de MegaDaemon (backup_vault.rs, signing_vault.rs, cert_vault.rs): el factor de trabajo no puede venir del fichero que se valida.
 - **rust-core/src/provider_retry.rs + rust-core/src/quota_guard.rs**: la idea de la **política de reintentos acotada, con espera aleatoria parcial y decisión de negocio en el llamante** es aplicable: en provider_retry.rs, un parámetro de espera maxima por defecto y un refusal tipado que el gate pueda convertir en "esperar" o "cambiar de cuenta".
 - **rust-core/src/antigravity_bridge.rs + rust-core/src/agyshim.rs**: la idea del **nombre de la aplicación real, sin valores por defecto**, aplica a como MegaDaemon se presenta ante Antigravity o ante los proveedores: un nombre honesto y verificable, no un marcador.
 - **rust-core/src/agent_adapters.rs**: la idea del **async sin dependencia de runtime** es útil para los adaptadores de MegaDaemon, que deben poder correr en el runtime de la app y en el de la CLI.
 
+**Puerto directo:**
+
+- `crates/siwc/src/client.rs` (`lock_patience`) -> `rust-core/src/credenciales.rs`.
+- `crates/siwc/src/client/bundle.rs` (`check_bundle_envelope`) -> `rust-core/src/secretos.rs`.
+- `crates/siwc/src/client/call.rs` (`call_cancellable`) -> `rust-core/src/provider_retry.rs`.
+
 ## Riesgos
-- **Licencia Apache-2.0**: permisiva con clausula de patente; se documentan ideas, no código.
+- **Doble licencia MIT + Apache-2.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva el aviso de la licencia elegida (una de las dos, con su cabecera).
 - **Depende de un servicio en vista previa**: el README dice que OpenAI ejecuta estas peticiones como preview y decide que aplicaciones y cuentas pueden enviarlas. Es una dependencia que puede desaparecer de un dia para otro; el propio cliente no puede garantizar nada.
 - **Zona de condiciones de servicio**: consumir el plan del usuario desde una app de terceros es exactamente el caso que OpenAI se reserva el derecho a filtrar.
 - **0 estrellas, push reciente**: sin adopción; el valor esta en los tres patrones (candado por cuenta, coste fijado, reintentos acotados).

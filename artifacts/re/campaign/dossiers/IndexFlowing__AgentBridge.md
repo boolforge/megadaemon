@@ -35,15 +35,21 @@ Va dirigido a quién quiere la capacidad de razonamiento de un modelo grande (Cl
 
 Extra: los **controladores REST de menos de 25 líneas** que delegan en un servicio con traducción de errores: una regla de grosor que evita que la capa HTTP se llene de lógica de negocio.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_core.rs + rust-core/src/delegate.rs + rust-core/src/tool_policy.rs**: la idea del **Brain de solo lectura y el Executor con escritura, con un puente que no escribe código** es directamente aplicable al motor de delegación de MegaDaemon. Concreto: en delegate.rs, definir un rol de agente de solo lectura (analiza, planifica, revisa) y otro de ejecución (aplica el plan), de modo que el subagente que razona no tenga permisos de escritura, y que el motor que coordina no separe las dos cosas. Ganancia: se puede usar un modelo de razonamiento fuerte sin darle acceso al dispositivo.
 - **rust-core/src/mcp_server.rs + rust-core/src/gates.rs**: la idea del **sandbox de solo lectura con raiz de proyecto y rechazo de evasion de rutas y de ficheros sensibles** es la contraparte del gate de escritura de MegaDaemon: un modo de solo lectura con lista negra de ficheros (claves, bases de datos, historiales) encaja con gates.rs.
 - **rust-core/src/protocol_acp.rs + rust-core/src/acp_sesion_store.rs**: la idea del **protocolo estructurado que transporta plan y revisión en vez de código** es applicable al motor de delegación: el subagente de razonamiento devuelve un plan estructurado (un esquema), y el ejecutor lo aplica; el contexto del razonador se mantiene pequeno.
 - **rust-core/src/job_queue.rs + rust-core/src/cola_mensajes.rs**: la idea del **runtime de tareas con terminación segura del árbol de procesos** es aplicable a la cola de trabajos de MegaDaemon (job_queue.rs, cola_mensajes.rs): matar el árbol, no solo el proceso padre.
 - **rust-core/README.md**: la idea de la **versión consultada y no escrita** es una mejora de higiene de documentación gratuita.
 
+**Puerto directo:**
+
+- `src/adapters/api.rs` (`ApiState`) -> `rust-core/src/agent_core.rs`.
+- `src/adapters/api/executors.rs` (`available_executors`) -> `rust-core/src/mcp_server.rs`.
+- `src/main.rs` (`main`) -> `rust-core/src/protocol_acp.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin friccion legal; se documentan ideas, no código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Madurez muy baja**: 3 estrellas, push muy reciente, README que declara Desktop y Tray **deprecados** y que solo OpenCode esta soportado de verdad (los demas ejecutores "solo pueden registrarse").
 - **La división de responsabilidades es buena pero sucia en la práctica**: si el Brain no puede escribir, el Executor tiene que entender el plan en un formato compacto; ese formato es la parte que hay que acertar y no hay forma objetiva de medirlo en el repositorio.
 - **Riesgo de prompt injection con los dos lados**: aunque el Brain solo lea, lo que lee puede traer instrucciones hostiles, y el Executor aplica el plan sin más contexto. El aislamiento por roles no exime de validar el plan.

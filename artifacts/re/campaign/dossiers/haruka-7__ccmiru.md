@@ -34,15 +34,23 @@ Va dirigido a quién quiere ver de un vistazo que estan haciendo sus agentes, si
 
 Extra: los **umbrales de actividad declarados como constantes** (10 minutos, 2 minutos, 15 minutos) hacen que "activo" sea una regla reproducible y no una sensacion.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/subagentes.rs + rust-core/src/agent_loop.rs**: la idea de **reconstruir el estado de las sesiones y subagentes en cada tick leyendo solo lo nuevo** es aplicable al estado de los subagentes de MegaDaemon: con un offset por fichero de transcript, el board se actualiza sin releer historiales. Concreto: en subagentes.rs, un lector incremental con offset y mtime.
 - **rust-core/src/quota_guard.rs + rust-core/src/model_options.rs**: la idea de **definir el uso de contexto como entrada más cache leida más cache creada** y de exponerlo junto a los tokens de salida es exactamente lo que necesita el indicador de contexto de MegaDaemon (contexto.rs, compaction_epoch.rs): el número que se muestra al usuario debe ser el mismo que se usa para decidir compactar.
 - **rust-core/src/board.rs + rust-core/src/webui.rs**: la idea del **render determinista a texto** puede servir a MegaDaemon para su Web UI y sus informes: una vista de texto reproducible del board permite compararlo entre versiones y detectar regresiones visuales.
 - **rust-core/src/hooks_bridge.rs + rust-core/src/gates.rs**: la idea del **monitor no invasivo** es una restricción que MegaDaemon debería declarar en su propio hooks: si el board observa a los agentes, debe poder hacerlo sin instalar hooks ni tocar el proceso observado.
 - **rust-core/src/agent_digest.rs**: la idea de los **fixtures generados para poder probar sin el sistema real** aplica al digest de agente de MegaDaemon: un generador de fixtures de sesión Allows probar el digest y el board sin gastar llamadas de modelo.
 
+- **Licencia GPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera GPL-3.0 y su aviso, y el conjunto enlazado queda copyleft (hay que decirlo en la licencia del daemon).
+
+**Puerto directo:**
+
+- `src/procs.rs` (`ProcChecker`) -> `rust-core/src/subagentes.rs`.
+- `src/transcript.rs` (`Transcript`) -> `rust-core/src/contexto.rs`.
+- `src/main.rs` (`dump`) -> `rust-core/src/board.rs`.
+
 ## Riesgos
-- **GPL-3.0**: la licencia más restrictiva entre las permisivas del lote (AGPL y GPL obligan a publicar las obras derivadas). Para MegaDaemon **no se puede copiar código**: solo ideas, y con el cuidado de reimplementarlas de forma independiente.
+- **Licencia GPL-3.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva la cabecera GPL-3.0 y su aviso, y el conjunto enlazado queda copyleft (hay que decirlo en la licencia del daemon).
 - **Formato interno no documentado**: las rutas sessions/, projects/ y subagents/ y el formato de los JSONL son de Claude Code; upstream puede cambiarlos y el monitor se queda vacio sin avisar. Es el precio de observar sin instrumentar.
 - **Solo lectura pero con lecturas agresivo**: un tick de un segundo sobre ficheros que crecen puede ser una carga apreciable en un portátil; el intervalo es configurable, lo cual es una mitigacion y a la vez un compromiso.
 - **26 ficheros, 0 estrellas**: sin adopción ni issues; el valor esta en el criterio (no invasivo, incremental, tolerante) y en los fixtures.

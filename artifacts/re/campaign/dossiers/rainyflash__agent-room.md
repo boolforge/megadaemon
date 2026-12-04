@@ -33,7 +33,7 @@ El README incluye un diagrama mermaid del reparto. En resumen:
 
 Extras notables: **el "versión bump" con fuente única verificada** (tools/bump_release_version.py recorre once ficheros de manifest, incluido Cargo.toml, los package.json, tauri.conf.json, server.json, el workflow de CI y los dos README, y se niega a bumpear si no coinciden); y el **parser MCP tolerante a SSE** en tools/agent_runtime_acceptance.py, que decodifica JSON o text/event-stream acotado, ignora los latidos, detecta el evento truncado ("MCP SSE response ended inside an event") y rechaza respuestas por encima de un límite de bytes.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/gates.rs + rust-core/src/tool_policy.rs + rust-core/src/contexto.rs**: la idea del **"recibir, abrir y entregar al agente" son tres acciones separadas** es, en opinion de quién escribe, la idea más importante de todo el lote para MegaDaemon, que tiene motor de delegación, subagentes, messagerie y Web UI. Concreto: en gates.rs, marcar el contenido entrante como *no entregable* por defecto, y exigir una accion explícita (un "open" o un "handoff") para que ese texto entre en el contexto de un agente. Ganancia: elimina de raiz la prompt injection a través de mensajes, resultados de herramientas o entradas de red.
 - **rust-core/src/delegate.rs + rust-core/src/subagentes.rs + rust-core/src/coordination.rs**: la idea del **permiso con ambito, caducidad y presupuesto** (sala, expira, maximo de mensajes) encaja con la autorizacion de delegación de MegaDaemon: cada delegación debería llevar ambito (que objetivo puede tocar), caducidad (hasta cuando) y presupuesto (cuantas llamadas o mensajes), que además es lo que permitio auditar al usuario. Y coincide con el patrón de service_identity.rs y quota_guard.rs.
 - **rust-core/src/mcp_server.rs + rust-core/src/mcp_control.rs + rust-core/src/mcp_ext.rs**: la idea de la **frontera MCP fina y neutra de host, que no edita la configuración de otras herramientas ni lee sus caches privados** es un buen contrato para el servidor MCP de MegaDaemon: el MCP de MegaDaemon expone las capacidades propias y no se entromete en el estado de los CLIs que integra.
@@ -41,8 +41,17 @@ Extras notables: **el "versión bump" con fuente única verificada** (tools/bump
 - **rust-core/src/self_update.rs + rust-core/src/repo_updates.rs**: la idea del **bumpeo de versión con fuente única verificada en varios manifests** y de la **higiene de build** (la build no puede tocar código fuera de un directorio permitido) son directamente aplicables al auto-actualizador de MegaDaemon.
 - **rust-core/src/messaging.rs + rust-core/src/message_tree.rs + rust-core/src/service_bus.rs**: la idea de **usar un protocolo maduro para el transporte y la sincronización, y guardar el plano de control propio para la política** (identidades, permisos, gobernanza, proyecciones) evita reimplementar un bus de eventos con E2EE. Si MegaDaemon quiere colaboración entre maquinas, el mismo reparto aplica: bus maduro (Matrix, o el canal que ya tenga) + política propia.
 
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
+
+**Puerto directo:**
+
+- `crates/application/src/private_rooms/agent_access.rs` (`AgentAccessFailureKind`) -> `rust-core/src/gates.rs`.
+- `apps/control-plane/src/features/room_moderation_grants.rs` (`GrantBody`) -> `rust-core/src/delegate.rs`.
+- `tools/capacity.py` (`evaluate_gate`) -> `rust-core/src/board.rs`.
+
+**Puerto materializado (2026-12-04):** la idea 2 (permiso con ambito, caducidad y presupuesto de mensajes) ya esta MATERIALIZADA en `rust-core/src/permiso_agente.rs`: modulo propio nuevo con test, cableado en `rust-core/src/lib.rs` (commit e7a6e81).
 ## Riesgos
-- **MIT**: permisiva. Aun así, la regla del proyecto manda: aquí se documentan ideas, no se transcribe código.
+- **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Escala y complejidad**: 3099 ficheros, con 229 de specs y 166 de herramientas; un monorepo de este tamano tiene una curva de adopción muy alta.
 - **Dependencia fuerte de Matrix/Synapse**: la federación, el E2EE y el modelo de salas son de Matrix; adoptar la idea del reparto (bus maduro + plano de control propio) no obliga a usar Matrix, pero si obliga a entender su modelo de dispositivos y sesiones.
 - **Superficie pública por diseño**: hay lobbies públicos, salas públicas y un "live view" que muestra los ultimos 20 mensajes. Es una decisión de producto que en un contexto corporativo puede ser inaceptable; lo transferible es el modelo de permisos, no la exposición.

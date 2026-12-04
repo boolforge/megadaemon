@@ -40,7 +40,7 @@ Va dirigido a quién quiere un asistente de voz que viva en su escritorio sin es
 
 Extra: el **HUD minimo que no toma el foco ni aparece en Alt+Tab**, con lo que oyo, lo que hace y subtitulos en vivo de la respuesta, es una pieza pequena que hace aceptable un asistente siempre activo.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_voice.rs + rust-core/src/voice_runtime.rs**: la idea del **detector de voz propio con suelo de ruido adaptativo y filtrado de la propia voz** es aplicable a la voz de MegaDaemon en Android: en voice_runtime.rs, un VAD por banda de frecuencia más suelo adaptativo, y el filtrado del audio que el propio dispositivo acaba de reproducir.
 - **rust-core/src/agent_mejora.rs + rust-core/src/board.rs**: la idea de la **memoria con cita exacta como evidencia, sin suposiciones ni contenido de terceros** es directamente aplicable al motor de auto-mejora de MegaDaemon. Concreto: en agent_mejora.rs, cada leccion guardada con la evidencia literal que la sustenta y sin admitirasugeres de terceros; y una memoria olvidada que no se restaura sola.
 - **rust-core/src/android.rs + rust-core/src/movil/**: la idea de **operar la interfaz por accesibilidad y no por coordenadas** es aplicable al control de Android de MegaDaemon: el volcado de accesibilidad da etiquetas y roles en lugar de puntos de pantalla.
@@ -48,8 +48,14 @@ Extra: el **HUD minimo que no toma el foco ni aparece en Alt+Tab**, con lo que o
 - **rust-core/src/agent_core.rs**: la idea de los **contadores de epoca para invalidar trabajo asincrono obsoleto** (microfono, cancelacion, progreso) es un patrón barato y muy aplicable al motor de MegaDaemon, donde las tareas largas se cancelan y reanudan.
 - **rust-core/src/telemetria.rs**: la idea de **avisar solo cuando algo cambio** (el modo de observacion que calla si la pantalla no ha cambiado) es aplicable a los avisos del board: comparar antes de molestar.
 
+**Puerto directo:**
+
+- `src-tauri/src/tools.rs` (`specs`) -> `rust-core/src/android.rs`. (reimplementar: no hay permiso de copiar)
+- `src-tauri/src/store.rs` (`remember`) -> `rust-core/src/agent_mejora.rs`. (reimplementar: no hay permiso de copiar)
+- `src-tauri/src/tasks.rs` (`Task`) -> `rust-core/src/job_queue.rs`. (reimplementar: no hay permiso de copiar)
+
 ## Riesgos
-- **Sin licencia declarada**: no hay fichero LICENSE. **Sin licencia no hay ningún derecho de uso**: este dossier es solo documentación de ideas y no permite trasplantar código. Conviene avisar al jefe de este punto concreto.
+- **Sin fichero LICENSE en la raiz**: no hay cesion de derechos, asi que **no hay permiso de copiar**; el puerto pratico es **reimplementar** la idea (200-400 lineas por idea) en rust-core/src/, citando la ruta upstream como referencia.
 - **Muy atado a Windows y a un stack concreto**: UI Automation, escritorios ocultos, WASAPI loopback, DevTools sobre Edge y el HUD sin foco son APIs de Windows.
 - **El motor ASR (VoiceStudio) no es un proyecto abierto conocido**: la dependencia no es inspeccionable desde aquí, y eso limita la confianza en el pipeline de voz.
 - **Solo 39 ficheros**: el código es más pequeño de lo que el README sugiere; el grueso de la sofisticacion esta en los módulos internos (voz, navegador, tareas) que no se han leido.

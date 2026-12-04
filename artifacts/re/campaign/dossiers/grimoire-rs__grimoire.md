@@ -34,15 +34,21 @@ Va dirigido a quién quiere la misma configuración de agentes en todos sus IDE 
 
 Extra: la **lógica del build script escrita en un módulo aparte que los tests pueden importar**, porque no hay arnes que ejecute un build script: es la única forma de que esas decisiones no queden sin probar.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 - **rust-core/src/skills.rs**: la idea de **materializar el mismo contenido en el formato nativo de cada cliente, con digest y lockfile**, es la evolución natural de lo que ya hace MegaDaemon con las skills. Concreto: en skills.rs, un manifiesto con el contenido canonico y los "perfiles de destino" (Claude Code, Codex, OpenCode, Antigravity, MCP), cada uno con su formato y su hash; el lockfile fija el digest instalado. Ganancia: una sola fuente de verdad y materializacion reproducible por cliente.
 - **rust-core/src/skills.rs + rust-core/src/catalogo_vivo.rs**: la idea de **decir "este cliente no tiene superficie para esto" en vez de escribir un fichero cosmetico** encaja con las capacidades de MegaDaemon: si un runtime no soporta un tipo de skill (por ejemplo un gate de alto nivel), hay que omitirlo y decirlo, no volcar un JSON que ese cliente ignore. Concreto: un enum de resultado por destino (instalado, omitido-no-soportado, omitido-conflicto) visible en la UI.
 - **rust-core/src/credenciales.rs + rust-core/src/api_registry.rs + rust-core/src/service_identity.rs**: la idea de la **asimetria escribir/borrar** aplica al registro de proveedores de MegaDaemon: si al guardar una credencial no se puede garantizar a que host va a ir, debe fallar; si al borrarla hay un fichero de configuración ilegible, debe continuar y borrar la parte que puede. Concreto: en api_registry.rs, separar los modos de escritura estricta y de borrado tolerante.
 - **rust-core/src/self_update.rs + rust-core/src/repo_updates.rs**: la idea del **catálogo con TTL, envolvente de versión, escritura atomica y degradacion offline** es aplicable al cache local de MegaDaemon (agent_digest, catalogo_vivo): sin red, servir lo cacheado en vez de fallar.
 - **rust-core/src/lib.rs (build)**: la idea de **extraer la lógica del build script a un módulo testeable** es aplicable a los scripts de compilación que MegaDaemon tenga (si los hay).
 
+**Puerto directo:**
+
+- `src/install.rs` (`install_state`) -> `rust-core/src/skills.rs`.
+- `src/command.rs` (`GlobalConfigPolicy`) -> `rust-core/src/config_efectiva.rs`.
+- `src/api.rs` (`install_report`) -> `rust-core/src/credenciales.rs`.
+
 ## Riesgos
-- **Licencia Apache-2.0**: permisiva con clausula de patente; se documentan ideas, no código.
+- **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).
 - **Superficie multiplataforma enorme**: cada cliente tiene su formato y sus rutas; el coste de mantenimiento por cliente es alto y recae en quién quiera soportar uno nuevo.
 - **El indice propio es un proyecto dentro del proyecto**: un indice, un generador, un sitio y una puerta de contribucion son cuatro piezas más que mantener.
 - **Confianza en registros OCI**: el lockfile por digest protege contra la deriva del contenido, pero la fuente sigue siendo un registro externo; habria que añadir firmas y SBOM en el camino de instalación de skills.
