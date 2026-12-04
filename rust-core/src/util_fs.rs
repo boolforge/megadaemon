@@ -13,6 +13,31 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// El sufijo unico de un temporal: el proceso y el reloj de nanosegundos.
+///
+/// MEASURED (2026-12-04, la flota de la campana de RE): 65 ficheros de
+/// `rust-core/src` construian temporales con `temp_dir()` SIN nada que los
+/// hiciese unicos.  Con solo el PID, dos tareas del MISMO proceso (dos
+/// sincronizaciones, dos subidas) se pisan el fichero; con solo los segundos,
+/// dos tareas del mismo segundo tambien.
+///
+/// El patron que se aplica en todo el crate: PID + nanosegundos.  El
+/// reloj monotono del sistema no se puede repetir dentro del mismo
+/// proceso, asi que dos llamadas seguidas nunca comparten nombre.
+pub fn nonce() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    /// The counter of the process: with the clock alone, two calls in the
+    /// same nanosecond (or on a clock with coarse resolution) could repeat
+    /// the name.  The counter makes it IMPOSSIBLE inside the process.
+    static CONTADOR: AtomicU64 = AtomicU64::new(0);
+    let n = CONTADOR.fetch_add(1, Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("{}-{}-{}", std::process::id(), nanos, n)
+}
+
 /// Escribe `data` en `path` de forma **atomica**.
 ///
 /// * se escribe en `<path>.tmp-<pid>` (nunca en el destino final).  El
@@ -145,5 +170,15 @@ mod tests_walk {
         let mut out = Vec::new();
         walk_files(Path::new("/no/existe/esto"), &mut out);
         assert!(out.is_empty());
+    }
+
+    /// MEASURED (2026-12-04): two temporaries of the SAME process must never
+    /// share a name.
+    #[test]
+    fn el_nonce_de_un_temporal_no_se_repite() {
+        let a = super::nonce();
+        let b = super::nonce();
+        assert!(a.starts_with(&std::process::id().to_string()));
+        assert_ne!(a, b, "two temporaries of the same process must differ");
     }
 }

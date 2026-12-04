@@ -205,7 +205,9 @@ fn puertos() -> Value {
 /// cliente HTTP del daemon descarga a fichero ⇒ se usa un temporal y se
 /// lee.
 fn health(puerto: u16) -> Value {
-    let tmp = std::env::temp_dir().join(format!("md-health-{}.json", std::process::id()));
+    // MEASURED (2026-12-04): el nombre era solo el PID: dos comprobaciones
+    // de salud del mismo proceso (o dos hilos) compartian el fichero.
+    let tmp = std::env::temp_dir().join(format!("md-health-{}.json", crate::util_fs::nonce()));
     let opts = crate::http_transfer::Opciones {
         destino: Some(tmp.clone()),
         timeout_s: 8,

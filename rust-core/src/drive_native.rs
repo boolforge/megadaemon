@@ -365,10 +365,12 @@ pub fn upload_path(
 ) -> Result<Uploaded, String> {
     let target = DriveTarget::folder(folder_id);
     if path.is_dir() {
+        // MEASURED (2026-12-04): el nombre era segundos + PID: dos subidas
+        // en el MISMO segundo del mismo proceso compartian el zip.
         let zip_path = std::env::temp_dir().join(format!(
             "md_drive_{}_{}.zip",
             google_auth::now_secs(),
-            std::process::id()
+            crate::util_fs::nonce()
         ));
         zip_directory(path, &zip_path)?;
         let up = upload_file(&zip_path, name, &target, state_dir);

@@ -108,10 +108,12 @@ pub fn inventario(folder_id: &str, limit: usize, state_dir: Option<&str>) -> Res
 /// Se usa `tar` de Rust (`flate2` + `tar`), no el binario del sistema: el
 /// daemon tiene que funcionar en un movil sin `tar`.
 fn empaquetar(dir: &Path) -> Result<(PathBuf, u64, String), String> {
+    // MEASURED (2026-12-04): el nombre era segundos + PID: dos empaquetados
+    // en el MISMO segundo del mismo proceso compartian el tar.
     let destino = std::env::temp_dir().join(format!(
         "md_tubo_{}_{}.tar.gz",
         crate::google_auth::now_secs(),
-        std::process::id()
+        crate::util_fs::nonce()
     ));
     // El tar se hace en memoria y luego se comprime (el mismo patron que
     // `bundle.rs`): `tar::Builder` sobre `File` + `GzEncoder` encima obliga

@@ -2996,8 +2996,14 @@ pub fn fetch_from_drive(
         // Ficha de trozos (si está).
         let side_name = format!("{fname}.chunks.json");
         if let Some((sid, _, _)) = files.iter().find(|(_, n, _)| *n == side_name) {
-            let tmp =
-                std::env::temp_dir().join(format!("md-fetch-{}-{digits}", std::process::id()));
+            // MEASURED (2026-12-04): el nombre era PID + los digitos del
+            // tamano: dos descargas del mismo tamano en el mismo proceso
+            // compartian el temporal.
+            let tmp = std::env::temp_dir().join(format!(
+                "md-fetch-{}-{digits}-{}",
+                std::process::id(),
+                crate::util_fs::nonce()
+            ));
             if crate::drive_native::download_file(sid, &tmp, state_dir).is_ok() {
                 if let Ok(text) = fs::read_to_string(&tmp) {
                     if let Ok(cm) = serde_json::from_str::<ChunkManifest>(&text) {
