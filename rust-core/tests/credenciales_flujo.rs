@@ -137,11 +137,15 @@ fn las_candidatas_priorizan_la_url_pegada() {
 fn la_ui_llama_a_las_tres_rutas_del_plano_de_control() {
     let html = ui_source();
     let pedidas = ui_fetch_paths(&html);
+    // MEASURED (2026-12-04): since the API unification the UI calls the
+    // CANONICAL path (`/api/v2/...`); the legacy one still works as an alias.
     for r in ["/api/credenciales", "/api/mantenimiento", "/api/rescate"] {
+        let canonica = format!("/api/v2{}", &r["/api".len()..]);
         assert!(
-            pedidas.iter().any(|p| p == r),
-            "la UI no llama a {} (el plano de control del móvil no se puede usar desde el navegador)",
-            r
+            pedidas.iter().any(|p| p == r || *p == canonica),
+            "la UI no llama a {} (ni a su canonica {}): el plano de control del movil no se puede usar desde el navegador",
+            r,
+            canonica
         );
     }
 }

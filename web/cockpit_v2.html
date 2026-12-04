@@ -6088,10 +6088,17 @@ function paintInventario(inv) {
     "</div>";
   const huerf = (v1.rutas || []).filter(function (r) { return r.usada_por_ui === false; });
   if (huerf.length) {
-    html += '<details class="notice notice--warn mt-3"><summary>' +
-      esc(huerf.length) + " v1 routes that the UI does not fetch (their content may be visible under /api/v2/…)</summary>" +
+    /* MEASURED (2026-12-04, the boss): the explorer said "87 v1 routes that
+       the UI does not fetch" as if they were unreachable.  Since the
+       unification EVERY route answers under /api/v2; what is true is that the
+       UI does not use them (they are tools, not views). */
+    html += '<details class="notice mt-3"><summary>' +
+      esc(huerf.length + " routes that answer under /api/v2 and that this UI does not use (they are tools, not views)") + "</summary>" +
       '<div class="mono small" style="margin-top:.4rem">' +
-      huerf.slice(0, 40).map(function (r) { return esc(r.method + " " + r.path); }).join("<br>") +
+      huerf.slice(0, 40).map(function (r) {
+        const canon = r.canonical_path || r.canonica || "";
+        return esc(r.method + " " + r.path + (canon ? "  →  " + canon : ""));
+      }).join("<br>") +
       (huerf.length > 40 ? "<br>… and " + (huerf.length - 40) + " more" : "") +
       "</div></details>";
   }

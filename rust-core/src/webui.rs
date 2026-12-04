@@ -589,6 +589,10 @@ pub fn inventario_api() -> Value {
             "usada_por_ui": usada,
             "clase": clase.map(|c| c.as_str()).unwrap_or("sin_clase"),
             "canonica": clase.and_then(|c| c.canonica()),
+            // MEASURED (2026-12-04, the boss): the explorer said "87 v1 routes
+            // that the UI does not fetch" as if they were unreachable, when
+            // EVERY one of them answers under /api/v2 since the unification.
+            "canonical_path": crate::api_registry::canonica_de_todas(&path),
         }));
     }
     let huerfanas: Vec<&Value> = v1
@@ -7000,11 +7004,16 @@ mod tests {
     fn la_ui_consume_el_plano_de_control_del_movil() {
         let html = ui_source();
         let pedidas = ui_fetch_paths(&html);
+        // MEASURED (2026-12-04): since the API unification the UI calls the
+        // CANONICAL path (`/api/v2/...`); the legacy one still works as an
+        // alias.  Both are accepted: what must not happen is losing the button.
         for r in ["/api/mantenimiento", "/api/credenciales", "/api/rescate"] {
+            let canonica = format!("/api/v2{}", &r["/api".len()..]);
             assert!(
-                pedidas.iter().any(|p| p == r),
-                "the UI does not call {} (the phone control plane cannot be used from the browser)",
-                r
+                pedidas.iter().any(|p| p == r || *p == canonica),
+                "the UI does not call {} (nor its canonical {}): the phone control plane cannot be used from the browser",
+                r,
+                canonica
             );
         }
     }
