@@ -91,19 +91,19 @@ pub enum ShellPolicyError {
 impl std::fmt::Display for ShellPolicyError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::EmptyCommand => write!(f, "el comando está vacío"),
-            Self::UnknownPolicy(name) => write!(f, "política de shell desconocida: {name}"),
+            Self::EmptyCommand => write!(f, "the command is empty"),
+            Self::UnknownPolicy(name) => write!(f, "unknown shell policy: {name}"),
             Self::RestrictedSyntax => write!(
                 f,
-                "el comando encadena, redirige, agrupa o sustituye, y eso no se permite con esta política"
+                "the command chains, redirects, groups or substitutes, and that is not allowed with this policy"
             ),
-            Self::NotAllowed(name) => write!(f, "el comando '{name}' no está en la lista blanca"),
-            Self::Blocked(name) => write!(f, "el comando '{name}' está en la lista negra"),
+            Self::NotAllowed(name) => write!(f, "the command '{name}' is not in the allowlist"),
+            Self::Blocked(name) => write!(f, "the command '{name}' is in the denylist"),
             Self::DynamicExpansion => write!(
                 f,
-                "el comando se construye con una variable, así que no se puede comprobar cuál es"
+                "the command is built from a variable, so it cannot be checked"
             ),
-            Self::WrapperNesting => write!(f, "demasiados envoltorios de comando anidados"),
+            Self::WrapperNesting => write!(f, "too many nested command wrappers"),
         }
     }
 }
