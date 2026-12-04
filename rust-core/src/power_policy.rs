@@ -112,7 +112,7 @@ pub fn read_power_state() -> PowerState {
             let f = p.join("temp");
             if let Some(t) = read_i64(&f.to_string_lossy()) {
                 let c = t as f32 / 1000.0;
-                if c > 20.0 && c < 120.0 {
+                if c > termica_min_lectura_c() && c < termica_max_lectura_c() {
                     hottest = Some(hottest.map_or(c, |h: f32| if c > h { c } else { h }));
                 }
             }
@@ -120,7 +120,7 @@ pub fn read_power_state() -> PowerState {
     }
     if let Some(h) = hottest {
         st.cpu_temp_c = Some(h);
-        st.thermal_hot = h >= 62.0;
+        st.thermal_hot = h >= termica_caliente_c();
     }
 
     // --- ahorro de energía del sistema ---
@@ -173,6 +173,90 @@ fn veto_trabajo_pesado() -> bool {
     crate::effective_config::bool_de("energia.veto_trabajo_pesado", true)
 }
 
+// ---------------------------------------------------------------------------
+// THE THRESHOLDS OF THE POLICY (every one of them is a knob)
+// ---------------------------------------------------------------------------
+
+/// CPU temperature (C) that marks the phone as THERMALLY HOT.
+fn termica_caliente_c() -> f32 {
+    crate::effective_config::f64_de("energia.termica_caliente_c", 62.0) as f32
+}
+
+/// Lowest CPU temperature (C) that is read from the thermal zones.
+///
+/// Below it the reading is noise (the zone is idle), so it is ignored.
+fn termica_min_lectura_c() -> f32 {
+    crate::effective_config::f64_de("energia.termica_min_lectura_c", 20.0) as f32
+}
+
+/// Highest CPU temperature (C) that is read from the thermal zones.
+///
+/// Above it the reading is broken (a zone of another kind), so it is
+/// ignored instead of poisoning the policy.
+fn termica_max_lectura_c() -> f32 {
+    crate::effective_config::f64_de("energia.termica_max_lectura_c", 120.0) as f32
+}
+
+/// Battery percentage that is CRITICAL when the phone is not charging.
+fn bateria_critica_pct() -> u64 {
+    crate::effective_config::u64_de("energia.bateria_critica_pct", 15)
+}
+
+/// Battery percentage that turns the SAVER policy on when not charging.
+fn bateria_ahorro_pct() -> u64 {
+    crate::effective_config::u64_de("energia.bateria_ahorro_pct", 35)
+}
+
+/// Battery temperature (C) that is CRITICAL (the phone must be unplugged).
+fn bateria_termica_critica_c() -> f32 {
+    crate::effective_config::f64_de("energia.bateria_termica_critica_c", 50.0) as f32
+}
+
+/// CPU temperature (C) that is CRITICAL (the phone must be unplugged).
+fn cpu_termica_critica_c() -> f32 {
+    crate::effective_config::f64_de("energia.cpu_termica_critica_c", 75.0) as f32
+}
+
+/// How many turns the agent may spend in the CRITICAL policy.
+fn turnos_critico() -> usize {
+    crate::effective_config::u64_de("energia.turnos_critico", 1) as usize
+}
+
+/// How many turns the agent may spend in the THERMAL policy.
+fn turnos_termico() -> usize {
+    crate::effective_config::u64_de("energia.turnos_termico", 2) as usize
+}
+
+/// How many turns the agent may spend in the SAVER policy.
+fn turnos_ahorro() -> usize {
+    crate::effective_config::u64_de("energia.turnos_ahorro", 2) as usize
+}
+
+/// How many turns the agent may spend in the NORMAL policy.
+fn turnos_normal() -> usize {
+    crate::effective_config::u64_de("energia.turnos_normal", 4) as usize
+}
+
+/// Token ceiling of one call in the CRITICAL policy.
+fn tokens_critico() -> u32 {
+    crate::effective_config::u64_de("energia.tokens_critico", 256) as u32
+}
+
+/// Token ceiling of one call in the THERMAL policy.
+fn tokens_termico() -> u32 {
+    crate::effective_config::u64_de("energia.tokens_termico", 384) as u32
+}
+
+/// Token ceiling of one call in the SAVER policy.
+fn tokens_ahorro() -> u32 {
+    crate::effective_config::u64_de("energia.tokens_ahorro", 320) as u32
+}
+
+/// Token ceiling of one call in the NORMAL policy.
+fn tokens_normal() -> u32 {
+    crate::effective_config::u64_de("energia.tokens_normal", 448) as u32
+}
+
 /// Deriva la política operativa del estado de energía.
 pub fn policy_for(st: &PowerState) -> Policy {
     let cap = st.capacity_pct.unwrap_or(100);
@@ -181,17 +265,21 @@ pub fn policy_for(st: &PowerState) -> Policy {
     let veto = veto_trabajo_pesado();
 
     // 1) CRÍTICO: batería casi vacía y sin cargador, o calor extremo.
-    let bateria_critica = !st.charging && cap <= 15;
-    let calor_critico = batt_t >= 50.0 || cpu_t >= 75.0;
+    let bateria_critica = !st.charging && cap as u64 <= bateria_critica_pct();
+    let calor_critico = batt_t >= bateria_termica_critica_c() || cpu_t >= cpu_termica_critica_c();
     if bateria_critica || calor_critico {
         return Policy {
             name: "critical",
-            max_turns: 1,
+            max_turns: turnos_critico(),
             prefer_local: true,
-            // The empty battery always stops the heavy work; the heat only
-            // stops it when the veto is enabled.
-            allow_heavy: !(calor_critico && !veto),
-            max_tokens: 256,
+            // MEASURED (2026-12-04, CI): the expression was
+            // `!(calor_critico && !veto)`, which ALLOWS the heavy work when
+            // the battery is critical and there is no heat (the test
+            // `la_politica_de_energia_prohibe_el_trabajo_pesado_cuando_toca`
+            // caught it).  The empty battery ALWAYS stops the heavy work; the
+            // heat only stops it when the veto is enabled.
+            allow_heavy: !bateria_critica && !(calor_critico && veto),
+            max_tokens: tokens_critico(),
             reason: format!(
                 "bateria {}% cargando={} batt={:.1}C cpu={:.1}C -> modo critico: solo local, sin trabajo pesado{}",
                 cap,
@@ -211,7 +299,7 @@ pub fn policy_for(st: &PowerState) -> Policy {
     //    modo ahorro porque el "ahorro" por governor (policy powersave en el
     //    cluster grande) es un estado normal de Android y no puede tapar una
     //    temperatura dangerousa (HW-15).
-    if st.thermal_hot || cpu_t >= 62.0 {
+    if st.thermal_hot || cpu_t >= termica_caliente_c() {
         let reason = if veto {
             format!(
                 "cpu {:.1}C (thermal_hot={}) -> limitacion termica: sin trabajos pesados",
@@ -225,22 +313,22 @@ pub fn policy_for(st: &PowerState) -> Policy {
         };
         return Policy {
             name: "thermal",
-            max_turns: 2,
+            max_turns: turnos_termico(),
             prefer_local: false,
             allow_heavy: !veto,
-            max_tokens: 384,
+            max_tokens: tokens_termico(),
             reason,
         };
     }
 
     // 3) AHORRO: sin cargador por debajo del 35 %, o modo ahorro del sistema.
-    if (!st.charging && cap <= 35) || st.system_power_save {
+    if (!st.charging && cap as u64 <= bateria_ahorro_pct()) || st.system_power_save {
         return Policy {
             name: "saver",
-            max_turns: 2,
+            max_turns: turnos_ahorro(),
             prefer_local: true,
             allow_heavy: false,
-            max_tokens: 320,
+            max_tokens: tokens_ahorro(),
             reason: format!(
                 "bateria {}% cargando={} powersave={} -> modo ahorro: local primero, sin CV/NPU pesado",
                 cap, st.charging, st.system_power_save
@@ -251,10 +339,10 @@ pub fn policy_for(st: &PowerState) -> Policy {
     // 4) NORMAL con cargador: todo disponible.
     Policy {
         name: "performance",
-        max_turns: 4,
+        max_turns: turnos_normal(),
         prefer_local: false,
         allow_heavy: true,
-        max_tokens: 448,
+        max_tokens: tokens_normal(),
         reason: format!(
             "bateria {}% cargando={} -> operacion completa",
             cap, st.charging
@@ -267,7 +355,15 @@ pub fn policy_for(st: &PowerState) -> Policy {
 /// cruda abre ~15 ficheros de sysfs y recorre /sys/class/thermal (con sus
 /// `format!` y asignaciones).  Con 1,5 s de ventana el coste por consulta
 /// cae a cero sin perder resolucion de datos: el estado se refresca solo.
-const POWER_CACHE_TTL: Duration = Duration::from_millis(1500);
+///
+/// MEASURED (2026-12-04): the window was a constant (1.5 s), so it could not
+/// be tuned.  Now the knob `energia.cache_ttl_ms` decides it.
+fn power_cache_ttl() -> Duration {
+    Duration::from_millis(crate::effective_config::u64_de(
+        "energia.cache_ttl_ms",
+        1500,
+    ))
+}
 
 static POWER_CACHE: OnceLock<Mutex<Option<(Instant, PowerState)>>> = OnceLock::new();
 
@@ -283,7 +379,7 @@ pub fn read_power_state_cached() -> PowerState {
         Err(poisoned) => poisoned.into_inner(),
     };
     if let Some((ts, st)) = guard.as_ref() {
-        if ts.elapsed() < POWER_CACHE_TTL {
+        if ts.elapsed() < power_cache_ttl() {
             return st.clone();
         }
     }
@@ -350,7 +446,8 @@ mod tests {
 
     #[test]
     fn cache_tiene_ttl_acotado() {
-        assert!(POWER_CACHE_TTL <= Duration::from_secs(5));
-        assert!(POWER_CACHE_TTL >= Duration::from_millis(100));
+        let ttl = power_cache_ttl();
+        assert!(ttl <= Duration::from_secs(5));
+        assert!(ttl >= Duration::from_millis(100));
     }
 }

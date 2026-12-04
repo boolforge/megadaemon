@@ -392,11 +392,15 @@ fn salida_texto(v: Option<&Value>) -> String {
         Some(other) => serde_json::to_string_pretty(other).unwrap_or_else(|_| other.to_string()),
         None => String::new(),
     };
+    // MEASURED (2026-12-04): the cap of the output of a task in the
+    // log was a constant; now the knob decides.
+    let max_caracteres =
+        crate::effective_config::u64_de("agente.log_max_caracteres", 20000) as usize;
     let total = raw.chars().count();
-    if total > 20_000 {
+    if total > max_caracteres {
         format!(
             "{}\n... ({} chars in total, truncated in the log)",
-            head(&raw, 20_000),
+            head(&raw, max_caracteres),
             total
         )
     } else {
@@ -572,7 +576,15 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     // is DOWN `modelo_disponible` failed and the planner gave up, so the
     // plan was ALWAYS the heuristic.  It does not give up any more: the
     // cascade (whatever model can answer) is asked before falling back.
-    let disponible = modelo_disponible(&elegido).is_ok();
+    // MEASURED (2026-12-04, CI): the reason why the chosen model was not
+    // available has to travel with the error: the plan must NEVER fall to the
+    // heuristic without saying why.
+    let motivo_no_disponible = modelo_disponible(&elegido).err();
+    let disponible = motivo_no_disponible.is_none();
+    let con_motivo = |msg: String| match motivo_no_disponible.as_ref() {
+        Some(base) => format!("{} | {}", base, msg),
+        None => msg,
+    };
     // MEASURED (2026-12-04, the boss): "Heuristic? WTF, use the local LLM and
     // make them work".  The prompt asked for `kind|payload` lines IN SPANISH
     // and the parser dropped everything that was not exactly that: a small
@@ -613,14 +625,17 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
         }
     }
     if res.reply.trim().is_empty() {
-        return Err(format!("the model '{}' answered nothing", elegido));
+        return Err(con_motivo(format!(
+            "the model '{}' answered nothing",
+            elegido
+        )));
     }
     let tasks = extraer_tareas(&res.reply, goal);
     if tasks.is_empty() {
-        Err(format!(
+        Err(con_motivo(format!(
             "the model '{}' did not return any known task",
             elegido
-        ))
+        )))
     } else {
         Ok(Plan {
             goal: goal.to_string(),
@@ -826,12 +841,20 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
         "search.conversations" => {
             let q = payload.get("query").and_then(|v| v.as_str()).unwrap_or("");
             let svc = payload.get("service").and_then(|v| v.as_str());
-            let limit = payload.get("limit").and_then(|v| v.as_u64()).unwrap_or(10) as usize;
+            // MEASURED (2026-12-04): the number of hits of the search
+            // was a constant; now the knob decides.
+            let limit = payload.get("limit").and_then(|v| v.as_u64()).unwrap_or(
+                crate::effective_config::u64_de("agente.busqueda_conversaciones_limite", 10),
+            ) as usize;
             let r = crate::sync::search(q, svc, limit);
             json!({ "ok": true, "summary": format!("{} resultados para '{}'", r["total_hits"], q), "detail": r })
         }
         "apk.inventory" => {
-            let limit = payload.get("limit").and_then(|v| v.as_u64()).unwrap_or(50) as usize;
+            // MEASURED (2026-12-04): the number of APKs of the
+            // inventory was a constant; now the knob decides.
+            let limit = payload.get("limit").and_then(|v| v.as_u64()).unwrap_or(
+                crate::effective_config::u64_de("agente.inventario_apk_limite", 50),
+            ) as usize;
             let r = crate::apk_inventory::inventory(limit);
             json!({ "ok": r["ok"].clone(), "summary": format!("{} APKs inventariadas", r["count"].clone()), "detail": r })
         }
@@ -874,10 +897,15 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
+            // MEASURED (2026-12-04): the number of conversations of
+            // the digest was a constant; now the knob decides.
             let max = payload
                 .get("max_conversations")
                 .and_then(|v| v.as_u64())
-                .unwrap_or(25) as usize;
+                .unwrap_or(crate::effective_config::u64_de(
+                    "agente.digest_max_conversaciones_por_defecto",
+                    25,
+                )) as usize;
             let r = crate::agent_digest::digest(&modelo, max);
             json!({
                 "ok": true,
@@ -898,10 +926,15 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
+            // MEASURED (2026-12-04): the number of conversations of
+            // the digest was a constant; now the knob decides.
             let max = payload
                 .get("max_conversations")
                 .and_then(|v| v.as_u64())
-                .unwrap_or(25) as usize;
+                .unwrap_or(crate::effective_config::u64_de(
+                    "agente.digest_max_conversaciones_por_defecto",
+                    25,
+                )) as usize;
             let r = crate::agent_digest::digest(&modelo, max);
             json!({
                 "ok": true,
@@ -972,14 +1005,23 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
                 .unwrap_or("")
                 .trim()
                 .to_string();
+            // MEASURED (2026-12-04): the turns and the context budget
+            // of a coding task were constants; now the knobs decide.
+            let turnos_tope =
+                crate::effective_config::u64_de("agente.codigo_max_turnos_tope", 20).max(1);
+            let turnos_defecto =
+                crate::effective_config::u64_de("agente.codigo_turnos_por_defecto", 8).max(1);
             let cfg = crate::agent_coding::CodingAgentConfig {
                 workspace_root: workspace.clone(),
                 max_turns: payload
                     .get("max_turns")
                     .and_then(|v| v.as_u64())
-                    .unwrap_or(8)
-                    .clamp(1, 20) as usize,
-                max_context_chars: 96_000,
+                    .unwrap_or(turnos_defecto)
+                    .clamp(1, turnos_tope) as usize,
+                max_context_chars: crate::effective_config::u64_de(
+                    "agente.codigo_contexto_caracteres_tarea",
+                    96000,
+                ) as usize,
                 model: if model.is_empty() {
                     None
                 } else {
@@ -1029,10 +1071,7 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             // MEASURED (2026-12-04): the knob `auto_mejora.activo` decides:
             // with it off nothing was read and no note was written, and the
             // report says so instead of pretending that it worked.
-            let apagado = r
-                .get("skipped")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let apagado = r.get("skipped").and_then(|v| v.as_bool()).unwrap_or(false);
             if apagado {
                 json!({
                     "ok": true,
@@ -1088,7 +1127,11 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
                 .get("respect_robots")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(true);
-            let r = crate::service_identity::scrape(url, ident, respect, 512 * 1024);
+            // MEASURED (2026-12-04): the size of the page that the
+            // scrape read was a constant; now the knob decides.
+            let max_bytes =
+                crate::effective_config::u64_de("agente.scrape_max_bytes", 524288) as usize;
+            let r = crate::service_identity::scrape(url, ident, respect, max_bytes);
             json!({ "ok": r["ok"].clone(), "summary": format!("Scrape {} → {} bytes", url, r["bytes"].clone()), "detail": r })
         }
         "models.update" => {
@@ -1099,10 +1142,16 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             match crate::live_catalog::refrescar() {
                 Ok(v) => {
                     let libres = crate::live_catalog::libres(&v);
+                    // MEASURED (2026-12-04): the number of free models
+                    // that the report shows was a constant; now the knob
+                    // decides.
+                    let max_gratis =
+                        crate::effective_config::u64_de("agente.modelos_gratis_limite", 12)
+                            as usize;
                     let ids: Vec<String> = libres
                         .iter()
                         .filter_map(|m| m.get("id").and_then(|x| x.as_str()).map(|s| s.to_string()))
-                        .take(12)
+                        .take(max_gratis)
                         .collect();
                     json!({
                         "ok": true,
@@ -1653,13 +1702,17 @@ pub fn logs_recientes(limite: usize) -> Value {
         let ruta = dir.join(&n);
         let texto = std::fs::read_to_string(&ruta).unwrap_or_default();
         let total = texto.chars().count();
+        // MEASURED (2026-12-04): the cap of the log that the UI shows
+        // was a constant; now the knob decides.
+        let max_caracteres =
+            crate::effective_config::u64_de("agente.log_max_caracteres", 20000) as usize;
         logs.push(json!({
             "id": n.trim_end_matches(".log"),
             "path": ruta.to_string_lossy(),
             "bytes": texto.len(),
             "chars": total,
-            "truncated": total > 20_000,
-            "text": head(&texto, 20_000),
+            "truncated": total > max_caracteres,
+            "text": head(&texto, max_caracteres),
         }));
     }
     json!({
