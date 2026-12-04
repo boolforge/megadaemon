@@ -95,5 +95,10 @@
   "routes.get.api.v2.agent-runs": "Las ejecuciones del agente: el objetivo, el plan y la salida de cada tarea.",
   "routes.get.api.v2.agent-logs": "Los logs del agente: un fichero de texto por ejecucion con el objetivo, el plan, los tiempos y la salida de cada tarea.",
   "routes.get.api.v2.protocols": "El mapa de todos los protocolos y APIs que habla el sistema: que es cada uno, como se habla, que se puede hacer con el y con que riesgo.",
-  "routes.post.api.v2.conversations.reply": "Responde dentro de una conversacion por los propios sistemas del servicio (hoy Claude). Sin confirm=true solo muestra la peticion que se enviaria: no sale nada del daemon."
+  "routes.post.api.v2.conversations.reply": "Responde dentro de una conversacion por los propios sistemas del servicio (hoy Claude). Sin confirm=true solo muestra la peticion que se enviaria: no sale nada del daemon.",
+  "routes.post.api.v2.tasks": "Asigna un trabajo al daemon: el objetivo, el contexto, los criterios de aceptacion, los ficheros, el formato de salida, el presupuesto y la politica de proveedores. El daemon lo planifica y lo ejecuta con un proveedor gratis.",
+  "routes.get.api.v2.tasks.id": "Un trabajo asignado: su estado, su plan, su resultado, sus artefactos y lo que ha gastado.",
+  "routes.post.api.v2.tasks.id.cancel": "Cancela un trabajo asignado que esta en cola, en curso o esperando una respuesta.",
+  "routes.post.api.v2.tasks.id.answer": "Responde la pregunta de un trabajo asignado que espera una decision del jefe: el trabajo vuelve a la cola.",
+  "routes.post.api.v2.plan": "El plan estructurado de un objetivo: los pasos con sus criterios de aceptacion, los riesgos, las dependencias, la siguiente accion y el paso que demuestra el objetivo."
 }

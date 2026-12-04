@@ -1366,6 +1366,47 @@
         <div id="agente-trabajos" class="mt-3"></div>
         <div id="agente-trabajo-detalle" class="mt-3"></div>
       </div>
+
+      <!-- MEASURED (2026-12-04, the boss): the tasks that the owner ASSIGNS to
+           the daemon.  The daemon PLANS the task first (a free provider of
+           the rotation writes the steps, their acceptance criteria, the
+           risks, the dependencies and the step that proves the goal) and
+           then executes it with its agent loop.  The queue is painted here
+           with the state of every task. -->
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Assign a task to the daemon</h2>
+          <button class="btn btn--sm btn--ghost" id="agente-tareas-refresh">Refresh the queue</button>
+        </div>
+        <span class="small muted">The daemon plans the task BEFORE the work (a free provider writes the steps and the step that proves the goal) and then runs it with its agent loop. If it needs a decision from you, it stops and asks: it never guesses. The same queue is open by API: <span class="mono small">POST /api/v2/tasks</span>.</span>
+        <div class="field">
+          <label class="field__label" for="agente-tarea-goal">Goal</label>
+          <textarea class="textarea" id="agente-tarea-goal" rows="2" placeholder="what has to be done..."></textarea>
+        </div>
+        <div class="field">
+          <label class="field__label" for="agente-tarea-contexto">Context</label>
+          <textarea class="textarea" id="agente-tarea-contexto" rows="3" placeholder="the code, the notes, the history..."></textarea>
+        </div>
+        <div class="field">
+          <label class="field__label" for="agente-tarea-criterios">Acceptance criteria (one per line)</label>
+          <textarea class="textarea" id="agente-tarea-criterios" rows="3" placeholder="how you will know that it is finished..."></textarea>
+        </div>
+        <div class="field">
+          <label class="field__label" for="agente-tarea-ficheros">Files (comma separated)</label>
+          <input class="input" id="agente-tarea-ficheros" placeholder="src/main.rs, docs/README.md">
+        </div>
+        <div class="field">
+          <label class="field__label" for="agente-tarea-formato">Output format</label>
+          <input class="input" id="agente-tarea-formato" placeholder="markdown">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn--sm" id="agente-tarea-plan">Plan it</button>
+          <button class="btn btn--sm btn--primary" id="agente-tarea-enviar">Assign it</button>
+        </div>
+        <div id="agente-tarea-plan-salida" class="mt-3"></div>
+        <div id="agente-tareas" class="mt-3"></div>
+        <div id="agente-tarea-detalle" class="mt-3"></div>
+      </div>
     
 </section>
 
@@ -4817,6 +4858,239 @@ async function loadAgenteRuns() {
     : '<div class="empty"><div class="empty__title">No runs yet</div><div class="empty__reason">Write an objective and press "Plan and run": the objective, the plan and the output of every task are saved here.</div></div>';
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE TASKS THAT THE OWNER ASSIGNS TO THE DAEMON
+   ═══════════════════════════════════════════════════════════════════════════
+   MEASURED (2026-12-04, the boss): the daemon could do work but the owner had
+   to drive it TURN BY TURN from the harness.  Now the owner hands a WHOLE
+   task (the goal, the context, the acceptance criteria, the files, the
+   output format) and the daemon plans it, runs it with a free provider of the
+   rotation and answers.  The card only asks and paints. */
+
+/** The body of the task that the form holds. */
+function tareaCuerpo() {
+  const lineas = function (sel) {
+    return ($(sel).value || "")
+      .split("\n")
+      .map(function (l) { return l.trim(); })
+      .filter(function (l) { return l.length > 0; });
+  };
+  const coma = function (sel) {
+    return ($(sel).value || "")
+      .split(",")
+      .map(function (l) { return l.trim(); })
+      .filter(function (l) { return l.length > 0; });
+  };
+  return {
+    goal: ($("#agente-tarea-goal").value || "").trim(),
+    context: ($("#agente-tarea-contexto").value || "").trim(),
+    acceptance_criteria: lineas("#agente-tarea-criterios"),
+    files: coma("#agente-tarea-ficheros"),
+    output_format: ($("#agente-tarea-formato").value || "").trim()
+  };
+}
+
+/** The chip of a state of the queue. */
+function tareaChip(estado) {
+  const cls = estado === "done" ? "chip--accent"
+    : (estado === "failed" ? "chip--danger"
+      : (estado === "running" ? "chip--warn"
+        : (estado === "needs_input" ? "chip--info" : "chip--ghost")));
+  return '<span class="chip ' + cls + '">' + esc(estado || "—") + "</span>";
+}
+
+/** The plan of the task: the structured plan of the daemon. */
+async function tareaPlan() {
+  const cuerpo = tareaCuerpo();
+  if (!cuerpo.goal) { toast("warn", "Write a goal", "The planner needs to know what to do."); return; }
+  let data;
+  try {
+    data = await apiCall("/api/v2/plan", () => fetch("/api/v2/plan", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(cuerpo)
+    }));
+  } catch (e) {
+    toast("error", "The planner did not answer", String(e && e.message || e));
+    return;
+  }
+  const el = $("#agente-tarea-plan-salida");
+  if (!el) return;
+  if (!data || !data.ok) {
+    el.innerHTML = '<div class="empty"><div class="empty__title">The planner did not answer</div><div class="empty__reason">' +
+      esc(String((data && (data.reason || data.error)) || "unknown error")) + "</div></div>";
+    return;
+  }
+  const plan = data.plan || {};
+  const heuristico = plan.heuristic === true;
+  let html = '<div class="notice ' + (heuristico ? "notice--warn" : "notice--accent") + '"><div><div class="notice__title">Plan by: ' +
+    esc(data.source || "—") + "</div><div>" + esc(plan.notes || "") + "</div></div></div>";
+  const pasos = plan.steps || [];
+  if (pasos.length) {
+    html += '<div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>Step</th><th>Done when</th></tr></thead><tbody>' +
+      pasos.map(function (p, i) {
+        const prueba = Number(plan.proof_step) === i + 1 ? " <span class='chip chip--accent'>proves the goal</span>" : "";
+        return "<tr><td class='table__num'>" + (i + 1) + "</td><td>" + esc(p.title || "") + prueba +
+          "<div class='small muted'>" + esc(p.detail || "") + "</div></td><td class='small muted'>" +
+          esc((p.acceptance || []).join("; ")) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+  if (plan.next_action) {
+    html += '<div class="small muted mt-3">Next action: ' + esc(plan.next_action) + "</div>";
+  }
+  const riesgos = plan.risks || [];
+  if (riesgos.length) {
+    html += '<div class="small muted">Risks: ' + esc(riesgos.join("; ")) + "</div>";
+  }
+  el.innerHTML = html;
+}
+
+/** Assigns the task to the daemon and shows the answer. */
+async function tareaEnviar() {
+  const cuerpo = tareaCuerpo();
+  if (!cuerpo.goal) { toast("warn", "Write a goal", "The daemon needs to know what to do."); return; }
+  toast("info", "Assigning the task", "the daemon is planning it...");
+  let data;
+  try {
+    data = await apiCall("/api/v2/tasks", () => fetch("/api/v2/tasks", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(cuerpo)
+    }));
+  } catch (e) {
+    toast("error", "The task could not be assigned", String(e && e.message || e));
+    return;
+  }
+  if (!data || !data.ok) {
+    toast("warn", "The task was not assigned", String((data && (data.reason || data.error)) || "unknown error"));
+  } else {
+    toast("ok", "Task " + (data.id || ""), String(data.state || ""));
+  }
+  pintarTarea(data && data.task ? data.task : null);
+  await cargarTareas();
+}
+
+/** Paints ONE task: its state, its plan and its result. */
+function pintarTarea(tarea) {
+  const el = $("#agente-tarea-detalle");
+  if (!el) return;
+  if (!tarea) { el.innerHTML = ""; return; }
+  let html = '<div class="notice"><div><div class="notice__title">Task ' + esc(tarea.id || "") + " " + tareaChip(tarea.state) +
+    "</div><div>" + esc(tarea.goal || "") + "</div></div></div>";
+  if (tarea.provider) {
+    html += '<div class="small muted mt-2">Provider: ' + esc(tarea.provider) + " · calls: " +
+      esc(String((tarea.usage && tarea.usage.calls) || 0)) + " · tokens: " +
+      esc(String((tarea.usage && tarea.usage.tokens) || 0)) + "</div>";
+  }
+  if (tarea.question) {
+    html += '<div class="notice notice--warn mt-2"><div><div class="notice__title">The daemon needs your decision</div><div>' +
+      esc(tarea.question) + "</div></div></div>";
+  }
+  const plan = tarea.plan || {};
+  const pasos = plan.steps || [];
+  if (pasos.length) {
+    html += '<div class="table-wrap mt-3"><table class="table"><thead><tr><th>#</th><th>Step</th><th>Done when</th></tr></thead><tbody>' +
+      pasos.map(function (p, i) {
+        const prueba = Number(plan.proof_step) === i + 1 ? " <span class='chip chip--accent'>proves the goal</span>" : "";
+        return "<tr><td class='table__num'>" + (i + 1) + "</td><td>" + esc(p.title || "") + prueba + "</td><td class='small muted'>" +
+          esc((p.acceptance || []).join("; ")) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+  if (tarea.result) {
+    html += '<pre class="logbox mono mt-3">' + esc(String(tarea.result)) + "</pre>";
+  }
+  if (tarea.error) {
+    html += '<div class="notice notice--danger mt-3"><div><div class="notice__title">The task failed</div><div>' +
+      esc(tarea.error) + "</div></div></div>";
+  }
+  if (tarea.log_path) {
+    html += '<div class="small muted mt-2">Log: ' + esc(tarea.log_path) + "</div>";
+  }
+  // The owner can stop a task that is queued, running or waiting for an
+  // answer (the state machine says whether it may).
+  if (["queued", "running", "needs_input"].indexOf(tarea.state) >= 0) {
+    html += '<div class="btn-row mt-3"><button class="btn btn--sm btn--ghost" id="agente-tarea-cancelar">Cancel this task</button></div>';
+  }
+  el.innerHTML = html;
+  const boton = $("#agente-tarea-cancelar");
+  if (boton) {
+    boton.addEventListener("click", function () { cancelarTarea(tarea.id); });
+  }
+}
+
+/** Cancels a task of the queue. */
+async function cancelarTarea(id) {
+  if (!id) return;
+  let d;
+  try {
+    d = await apiCall("/api/v2/tasks/" + encodeURIComponent(id) + "/cancel", () => fetch("/api/v2/tasks/" + encodeURIComponent(id) + "/cancel", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({})
+    }));
+  } catch (e) {
+    toast("error", "The task could not be canceled", String(e && e.message || e));
+    return;
+  }
+  if (!d || !d.ok) {
+    toast("warn", "The task was not canceled", String((d && (d.reason || d.error)) || "unknown error"));
+  } else {
+    toast("ok", "Task canceled", String(id));
+  }
+  pintarTarea(d && d.task ? d.task : null);
+  await cargarTareas();
+}
+
+/** The queue of the assigned tasks. */
+async function cargarTareas() {
+  const el = $("#agente-tareas");
+  if (!el) return;
+  let d;
+  try {
+    d = await apiCall("/api/v2/tasks", () => fetch("/api/v2/tasks", { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    el.innerHTML = '<div class="empty"><div class="empty__title">The queue did not answer</div><div class="empty__reason">' +
+      esc(String(e && e.message || e)) + "</div></div>";
+    return;
+  }
+  const tareas = (d && d.assigned_tasks) || [];
+  if (!tareas.length) {
+    el.innerHTML = '<div class="empty"><div class="empty__title">No assigned tasks</div><div class="empty__reason">Write a goal above and press "Assign it": the daemon plans it and runs it with a free provider.</div></div>';
+    return;
+  }
+  const filas = tareas.map(function (t) {
+    return "<tr data-tarea='" + esc(t.id || "") + "' style='cursor:pointer'><td class='mono small'>" + esc(t.id || "") +
+      "</td><td>" + tareaChip(t.state) + "</td><td class='small'>" + esc(String(t.goal || "").slice(0, 120)) +
+      "</td><td class='small muted'>" + esc(t.provider || "—") + "</td><td class='small muted'>" +
+      esc(t.error || "") + "</td></tr>";
+  }).join("");
+  el.innerHTML = '<div class="table-wrap"><table class="table"><thead><tr><th>Id</th><th>State</th><th>Goal</th><th>Provider</th><th>Error</th></tr></thead><tbody>' +
+    filas + "</tbody></table></div>";
+  const cuerpo = el.querySelectorAll("tr[data-tarea]");
+  for (let i = 0; i < cuerpo.length; i++) {
+    cuerpo[i].addEventListener("click", function () {
+      leerTarea(this.getAttribute("data-tarea"));
+    });
+  }
+}
+
+/** Reads one task of the queue (and paints it). */
+async function leerTarea(id) {
+  if (!id) return;
+  let d;
+  try {
+    d = await apiCall("/api/v2/tasks/" + encodeURIComponent(id), () => fetch("/api/v2/tasks/" + encodeURIComponent(id), { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    toast("error", "The task could not be read", String(e && e.message || e));
+    return;
+  }
+  if (!d || !d.ok) {
+    toast("warn", "The task was not found", String(id));
+    return;
+  }
+  pintarTarea(d.task || null);
+}
+
 async function loadAgente() {
   // MEASURED (2026-12-03, CI "ui-chromium"): la cola de trabajos se
   // pintaba AL FINAL, despues de esperar a /api/v2/llm.  Si esa llamada
@@ -4824,6 +5098,7 @@ async function loadAgente() {
   // VACIO sin decir nada.  Ahora se pinta primero: la cola no depende del
   // catalogo de proveedores.
   loadTrabajos();
+  cargarTareas();
   loadAgenteRuns();
   loadAgenteLogs();
   const d = await apiGet("/api/v2/llm", 3000, () => fetch("/api/v2/llm", { cache: "no-store", headers: authHeaders() }));
@@ -8427,6 +8702,9 @@ function bindEvents() {
     e.target.value = "";
   });
   if ($("#btn-plan")) { $("#btn-plan").addEventListener("click", function () { planGoal(false); }); }
+  if ($("#agente-tarea-plan")) { $("#agente-tarea-plan").addEventListener("click", function () { tareaPlan(); }); }
+  if ($("#agente-tarea-enviar")) { $("#agente-tarea-enviar").addEventListener("click", function () { tareaEnviar(); }); }
+  if ($("#agente-tareas-refresh")) { $("#agente-tareas-refresh").addEventListener("click", function () { cargarTareas(); }); }
   $("#btn-agent-runs-refresh").addEventListener("click", function () { loadAgenteRuns(); });
   if ($("#btn-agent-logs-refresh")) { $("#btn-agent-logs-refresh").addEventListener("click", function () { loadAgenteLogs(); }); }
   if ($("#chat-adjuntar")) { $("#chat-adjuntar").addEventListener("click", function () { chatAdjuntar(); }); }

@@ -85,6 +85,17 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("POST", "/api/v2/nodes/message"),
         ("POST", "/api/v2/nodes/migrate"),
         ("GET", "/api/v2/tasks"),
+        // MEASURED (2026-12-04, the boss): the tasks that the owner ASSIGNS
+        // to the daemon (the goal, the context, the acceptance criteria and
+        // the budget).  The daemon plans them and runs them with a free
+        // provider of the rotation.  The id of the task is IN the path.
+        ("POST", "/api/v2/tasks"),
+        ("GET", "/api/v2/tasks/{id}"),
+        ("POST", "/api/v2/tasks/{id}/cancel"),
+        ("POST", "/api/v2/tasks/{id}/answer"),
+        // The structured plan of a goal (the planner on its own, without
+        // running anything).
+        ("POST", "/api/v2/plan"),
         ("POST", "/api/v2/tasks/export"),
         ("POST", "/api/v2/tasks/import"),
         ("GET", "/api/v2/llm"),
@@ -223,6 +234,11 @@ pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("POST", "/api/v2/nodes/message", t("routes.post.api.v2.nodes.message")),
         ("POST", "/api/v2/nodes/migrate", t("routes.post.api.v2.nodes.migrate")),
         ("GET", "/api/v2/tasks", t("routes.get.api.v2.tasks")),
+        ("POST", "/api/v2/tasks", t("routes.post.api.v2.tasks")),
+        ("GET", "/api/v2/tasks/{id}", t("routes.get.api.v2.tasks.id")),
+        ("POST", "/api/v2/tasks/{id}/cancel", t("routes.post.api.v2.tasks.id.cancel")),
+        ("POST", "/api/v2/tasks/{id}/answer", t("routes.post.api.v2.tasks.id.answer")),
+        ("POST", "/api/v2/plan", t("routes.post.api.v2.plan")),
         ("POST", "/api/v2/tasks/export", t("routes.post.api.v2.tasks.export")),
         ("POST", "/api/v2/tasks/import", t("routes.post.api.v2.tasks.import")),
         ("GET", "/api/v2/llm", t("routes.get.api.v2.llm")),
@@ -1976,6 +1992,13 @@ pub fn task_board() -> Value {
         "ok": true,
         "generated_at": now_iso(),
         "tasks": queue.get("tasks").cloned().unwrap_or(json!([])),
+        // MEASURED (2026-12-04, the boss): the tasks that the owner ASSIGNS
+        // to the daemon live in their own queue (their own state machine)
+        // and they are shown here, with their state.
+        "assigned_tasks": crate::assigned_task_daemon::list_tasks(None, 50)
+            .get("tasks")
+            .cloned()
+            .unwrap_or(json!([])),
         "stats": stats,
         "known_kinds": crate::agent_core::is_known_kind_list(),
         "board": board_status,
@@ -6530,6 +6553,36 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
     let s = |k: &str| b.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     let n = |k: &str| b.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
 
+    // The routes of the ASSIGNED TASKS with a parameter in the path.  The
+    // match below cannot express them (the id is in the path, not in the
+    // query string), so they are served here:
+    //   ("GET", "/api/v2/tasks/{id}")
+    //   ("POST", "/api/v2/tasks/{id}/cancel")
+    //   ("POST", "/api/v2/tasks/{id}/answer")
+    if let Some(rest) = route.strip_prefix("/api/v2/tasks/") {
+        let rest = rest.trim_end_matches('/');
+        if m == "POST" && rest == "plan" {
+            return Some(crate::assigned_task_daemon::plan_task(&b));
+        }
+        if m == "GET" && !rest.is_empty() && !rest.contains('/') {
+            return Some(crate::assigned_task_daemon::task_status(rest));
+        }
+        if m == "POST" {
+            if let Some(id) = rest.strip_suffix("/cancel") {
+                return Some(crate::assigned_task_daemon::cancel_task(id));
+            }
+            if let Some(id) = rest.strip_suffix("/answer") {
+                let answer = b
+                    .get("answer")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                return Some(crate::assigned_task_daemon::answer_task(id, &answer));
+            }
+        }
+    }
+
     // A v2 route that panics must NOT bring the daemon down: the `catch`
     // turns it into a readable error.  v15 already unwinds (the release
     // profile does NOT use `panic="abort"`), so the catch is effective; on
@@ -6540,6 +6593,10 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("GET", "/api/v2/dashboard") => dashboard(),
             ("GET", "/api/v2/nodes") => nodes(),
             ("GET", "/api/v2/tasks") => task_board(),
+            // The assigned tasks: the daemon plans them and runs them with a
+            // free provider of the rotation.
+            ("POST", "/api/v2/tasks") => crate::assigned_task_daemon::submit_task(&b),
+            ("POST", "/api/v2/plan") => crate::assigned_task_daemon::plan_task(&b),
             ("GET", "/api/v2/llm") => llm_catalog(),
             ("GET", "/api/v2/delegation") => delegation(),
             ("GET", "/api/v2/auto-config") => auto_config(),
@@ -6995,6 +7052,9 @@ mod tests {
             "the v2 UI has not a single literal fetch(\"...\") call"
         );
         for (m, p) in api_v2_routes() {
+            if RUTAS_CON_PARAMETRO.contains(&(m, p)) {
+                continue;
+            }
             assert!(
                 asked.iter().any(|a| a == p),
                 "the v2 UI does not call {} {} (the route exists in the API but nobody uses it)",
@@ -7060,6 +7120,16 @@ mod tests {
         ("GET", "/api/v2/prompt_external"),
     ];
 
+    /// Routes with a PARAMETER in the path: the UI builds them at runtime
+    /// (`"/api/v2/tasks/" + id`), so there is no literal `fetch("/api/v2/tasks/{id}")`
+    /// to find.  They ARE in the table (the table is the source of truth and
+    /// the documentation is generated from it).
+    const RUTAS_CON_PARAMETRO: &[(&str, &str)] = &[
+        ("GET", "/api/v2/tasks/{id}"),
+        ("POST", "/api/v2/tasks/{id}/cancel"),
+        ("POST", "/api/v2/tasks/{id}/answer"),
+    ];
+
     #[test]
     fn cada_ruta_de_la_api_v2_se_pide_desde_la_ui_con_su_metodo() {
         let html = ui_source();
@@ -7069,7 +7139,7 @@ mod tests {
             "the v2 UI has not a single literal fetch(\"...\") call"
         );
         for (m, p) in api_v2_routes() {
-            if RUTAS_SOLO_API.contains(&(m, p)) {
+            if RUTAS_SOLO_API.contains(&(m, p)) || RUTAS_CON_PARAMETRO.contains(&(m, p)) {
                 continue;
             }
             assert!(

@@ -130,6 +130,11 @@ fn main() {
             // (MEGADAEMON_VOICE=1): 1 acción por tick, cooldown, presupuesto
             // por hora y NUNCA reinicios ni procesos nuevos.
             megadaemon_core::voice_runtime::spawn_autonomous_loop();
+            // MEASURED (2026-12-04, the boss): the tasks that the owner
+            // ASSIGNS to the daemon are worked on BY the daemon: the worker
+            // takes the queued tasks and runs them with a free provider of
+            // the rotation (the owner does not have to drive them).
+            megadaemon_core::assigned_task_daemon::spawn_worker();
             // v18: auto-actualización PERMANENTE ("que se auto actualice
             // siempre").  El hilo comprueba el manifiesto de la release,
             // descarga sólo si hay versión nueva, verifica el SHA-256 y
@@ -652,6 +657,9 @@ fn main() {
         }
 
         "mcp-server" => {
+            // The worker of the assigned tasks also runs here: a task that
+            // was queued (run_now=false) is taken by the daemon itself.
+            megadaemon_core::assigned_task_daemon::spawn_worker();
             mcp_server::run_stdio_mcp_server();
         }
 

@@ -431,6 +431,78 @@ pub fn tool_definitions() -> Value {
                 }
             },
             {
+                "name": "task_submit",
+                "description": "Assigns a task to MegaDaemon: the goal, the context, the constraints, the acceptance criteria, the files, the output format, the budget and the provider policy. The daemon PLANS the task first (a free provider of the rotation writes the steps, their acceptance criteria, the risks, the dependencies and the step that proves the goal) and then EXECUTES it with the agent loop. It answers with the id of the task, its state, its plan and its result. The submission is idempotent: the same idempotency_key returns the same task.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "goal": { "type": "string", "description": "What has to be done." },
+                        "context": { "type": "string", "description": "The context of the goal (the code, the notes, the history)." },
+                        "constraints": { "type": "array", "items": { "type": "string" } },
+                        "acceptance_criteria": { "type": "array", "items": { "type": "string" }, "description": "How the owner knows that the task is finished." },
+                        "files": { "type": "array", "items": { "type": "string" } },
+                        "output_format": { "type": "string" },
+                        "budget": {
+                            "type": "object",
+                            "properties": {
+                                "max_calls": { "type": "integer", "description": "Maximum calls to a model for the whole task." },
+                                "max_tokens": { "type": "integer" },
+                                "timeout_s": { "type": "integer" }
+                            }
+                        },
+                        "provider_policy": {
+                            "type": "object",
+                            "properties": {
+                                "preferred": { "type": "array", "items": { "type": "string" }, "description": "The providers the owner asks for (they go first)." },
+                                "allow_local": { "type": "boolean", "default": true },
+                                "max_providers": { "type": "integer", "default": 3 }
+                            }
+                        },
+                        "idempotency_key": { "type": "string", "description": "The same key returns the same task (it never runs it twice)." },
+                        "run_now": { "type": "boolean", "default": true, "description": "true = the daemon runs it right away; false = it waits in the queue." }
+                    },
+                    "required": ["goal"]
+                }
+            },
+            {
+                "name": "task_status",
+                "description": "The state of an assigned task: queued, running, needs_input, done, failed or canceled. It also says which provider is running it and how much it has spent.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "string", "description": "The id of the task." }
+                    },
+                    "required": ["id"]
+                }
+            },
+            {
+                "name": "task_result",
+                "description": "The answer of an assigned task: the result, the artifacts, the log path, the usage, the error (if it failed), the plan that was written before the work and the provider that did the work.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "string", "description": "The id of the task." }
+                    },
+                    "required": ["id"]
+                }
+            },
+            {
+                "name": "task_plan",
+                "description": "The STRUCTURED plan of a goal, without running anything: the steps with their acceptance criteria, the risks, the dependencies, the next action and the step that proves the goal. A free provider of the rotation writes it; when no provider answers, the plan is the heuristic one and it SAYS so.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "goal": { "type": "string", "description": "What has to be done." },
+                        "context": { "type": "string" },
+                        "constraints": { "type": "array", "items": { "type": "string" } },
+                        "acceptance_criteria": { "type": "array", "items": { "type": "string" } },
+                        "files": { "type": "array", "items": { "type": "string" } },
+                        "output_format": { "type": "string" }
+                    },
+                    "required": ["goal"]
+                }
+            },
+            {
                 "name": "apk_inventory",
                 "description": "Inventory and analysis of the installed APKs: binary manifest (AXML) with permissions and components, DEX, native libraries, SHA-256, manifest fingerprint and change detection between versions.",
                 "inputSchema": {
@@ -3808,6 +3880,13 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
             _ => crate::agent_core::status(),
         },
+        // MEASURED (2026-12-04, the boss): the tasks that the owner ASSIGNS
+        // to the daemon.  The daemon plans them (a free provider of the
+        // rotation), runs them with the agent loop and answers.
+        "task_submit" => crate::assigned_task_daemon::submit_task(args),
+        "task_status" => crate::assigned_task_daemon::task_status(&s("id")),
+        "task_result" => crate::assigned_task_daemon::task_result(&s("id")),
+        "task_plan" => crate::assigned_task_daemon::plan_task(args),
         "apk_inventory" => match s("action").as_str() {
             "analyze" => crate::apk_inventory::analyze_apk(&s("path")),
             "dump" => crate::apk_inventory::dump_all(&s("dest_dir")),

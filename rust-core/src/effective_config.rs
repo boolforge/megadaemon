@@ -1939,6 +1939,16 @@ crate::seccion_knobs! {
         entorno_busqueda_cargo_limite: u64 = 5, rango 0..=1000000;
         /// The command that SEARCHES a package with a manager.
         entorno_busqueda_cargo_cabecera: u64 = 10, rango 0..=1000000;
+        /// Seconds between two passes of the worker of the assigned tasks.
+        task_worker_interval_s: u64 = 60, rango 1..=3600;
+        /// Seconds a running task may hold its lease before it is reclaimed.
+        task_lease_s: u64 = 900, rango 1..=86400;
+        /// Largest number of providers a task may try.
+        task_max_providers: u64 = 3, rango 1..=16;
+        /// Calls a task may spend before it stops.
+        task_budget_calls: u64 = 12, rango 1..=1000;
+        /// Tokens a task may spend before it stops.
+        task_budget_tokens: u64 = 120000, rango 1..=100000000;
     }
 }
 
