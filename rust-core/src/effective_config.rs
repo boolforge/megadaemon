@@ -989,6 +989,10 @@ crate::seccion_knobs! {
         sync_search_default_limit: u64 = 20, rango 0..=1000000;
         /// The default number of conversations of the list tool.
         sync_list_default_limit: u64 = 50, rango 0..=1000000;
+        /// The characters of the last message that the list shows under the
+        /// name of the conversation (a number that is not in the contacts is
+        /// recognized by what it says).
+        sync_list_snippet_chars: u64 = 90, rango 20..=400;
         /// The mode of the extracted script (0755: it has to be executable).
         sync_extractor_mode: u64 = 493, rango 0..=1000000;
         /// The interpreter of the device (Termux comes first).

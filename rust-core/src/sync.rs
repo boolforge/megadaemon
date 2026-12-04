@@ -666,6 +666,29 @@ pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
     })
 }
 
+/// The beginning of the LAST message of a conversation (the list shows it
+/// under the name).
+///
+/// MEASURED (2026-12-04, the phone): most of the chats of WhatsApp are with
+/// numbers that are NOT in the contacts (1,879 of 2,070), so the name cannot
+/// be resolved; what they say is what identifies them.
+fn snippet_de(v: &Value) -> String {
+    let Some(msgs) = v.get("messages").and_then(|m| m.as_array()) else {
+        return String::new();
+    };
+    let Some(ultimo) = msgs.last() else {
+        return String::new();
+    };
+    let texto = ultimo
+        .get("content")
+        .or_else(|| ultimo.get("text"))
+        .and_then(|c| c.as_str())
+        .unwrap_or("");
+    let texto = texto.replace(['\n', '\r'], " ");
+    let max = crate::effective_config::u64_de("datos.sync_list_snippet_chars", 90) as usize;
+    texto.trim().chars().take(max).collect()
+}
+
 /// Lista conversaciones de un servicio.
 pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
     let store = load_store();
@@ -687,6 +710,7 @@ pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
                 "messages": v.get("messages").and_then(|m| m.as_array()).map(|a| a.len()).unwrap_or(0),
                 "source": v.get("source").cloned().unwrap_or(Value::Null),
                 "peer_phone": v.get("peer_phone").cloned().unwrap_or(Value::Null),
+                "snippet": snippet_de(v),
             });
             crate::contacts::decorate(&mut item);
             item

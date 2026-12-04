@@ -2705,7 +2705,10 @@ function convPintarLista() {
     // MEASURED (2026-12-04, the boss): the list shows the NAME of the other
     // party; the number it came from stays small, under it.
     const handle = c.title_resolved && c.handle ? " · " + c.handle : "";
-    const prev = svc + (c.model && c.model !== "default" ? " · " + c.model : "") + handle;
+    const base = svc + (c.model && c.model !== "default" ? " · " + c.model : "");
+    // A number that is not in the contacts is recognized by what it says:
+    // the list shows the beginning of the last message.
+    const prev = (c.snippet ? svc + " · " + c.snippet : base) + handle;
     return "<button class='conv-item" + (activo ? " is-active" : "") + "' data-conv-service='" + esc(svc) + "' data-conv-id='" + esc(id) + "'>" +
       "<span class='conv-item__avatar' aria-hidden='true'>" + esc(titulo.slice(0, 1).toUpperCase()) + "</span>" +
       "<span class='conv-item__cuerpo'>" +
