@@ -1,0 +1,957 @@
+{
+ "ports": {
+  "facebookresearch__reagent.md": [
+   [
+    "reagent/core/registry_meta.py",
+    "`RegistryMeta`, `fill_union`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "reagent/evaluation/doubly_robust_estimator.py",
+    "`DoublyRobustEstimator`, `estimate`",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "reagent/core/observers.py",
+    "`CompositeObserver`, `EpochEndObserver`, `TensorBoardScalarObserver`",
+    "rust-core/src/telemetria.rs"
+   ],
+   [
+    "reagent/gym/agents/agent.py",
+    "`Agent`, `act`, `post_step`",
+    "rust-core/src/agent_loop.rs"
+   ]
+  ],
+  "openai__chatgpt-retrieval-plugin.md": [
+   [
+    "datastore/datastore.py",
+    "`DataStore.upsert`, `DataStore.query`",
+    "rust-core/src/store_manager.rs"
+   ],
+   [
+    "datastore/factory.py",
+    "`get_datastore`",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "services/pii_detection.py",
+    "`screen_text_for_pii`",
+    "rust-core/src/redact_forma.rs"
+   ],
+   [
+    "services/chunks.py",
+    "`get_text_chunks`, `create_document_chunks`",
+    "rust-core/src/contexto.rs"
+   ]
+  ],
+  "NousResearch__hermes-agent.md": [
+   [
+    "agent/agent_init_fallback.py",
+    "`walk_init_fallback_chain`, `InitFallbackPick`, `bind_init_fallback_runtime`",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "agent/anthropic_thinking_policy.py",
+    "`route_replays_prior_thinking`, `model_preserves_prior_thinking`",
+    "rust-core/src/compaction_epoch.rs"
+   ],
+   [
+    "agent/auxiliary_client.py",
+    "`_create_openai_client`, `aux_probe_mode`",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "acp_adapter/permissions.py",
+    "`await_permission`, `make_approval_callback`, `resolve_permission_timeout`",
+    "rust-core/src/protocol_acp.rs"
+   ]
+  ],
+  "wayza-protocol__rooms-mac.md": [
+   [
+    "src-tauri/src/codex.rs",
+    "`run`, `run_child`, `login_command`",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "src-tauri/src/update.rs",
+    "`check`, `READY`",
+    "rust-core/src/self_update.rs"
+   ],
+   [
+    "src-tauri/src/auth.rs",
+    "`Pkce.pkce`, `page`",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "JairoTorregrosa__askcodex.md": [
+   [
+    "src/schema_check.rs",
+    "`Checker`, `check`, `Violation`",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "src/redact.rs",
+    "`Secret`, `REDACTED`, `debug_and_display_redact`",
+    "rust-core/src/redact_forma.rs"
+   ],
+   [
+    "src/auth/store.rs",
+    "`CredentialStore.persist_atomic_to`, `write_backup`, `TempFileGuard`",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "src/auth/lock.rs",
+    "`AuthLock.acquire`",
+    "rust-core/src/store_manager.rs"
+   ]
+  ],
+  "KaisAbiyyi__mind-place.md": [
+   [
+    "crates/archive-core/src/store.rs",
+    "`StoredMeta`, `bounded_read`, `digest`",
+    "rust-core/src/store_manager.rs"
+   ],
+   [
+    "crates/capture-host/src/ipc_acl.rs",
+    "`set_dacl`, `protect`, `verify`, `canonical_sid`",
+    "rust-core/src/hooks_bridge.rs"
+   ],
+   [
+    "crates/index-core/src/context.rs",
+    "`ContextPreset`, `MAX_CONTEXT_BYTES`, `MAX_SOURCES`",
+    "rust-core/src/contexto.rs"
+   ]
+  ],
+  "vvooki-sys__loomem.md": [
+   [
+    "loomem-core/src/dream.rs",
+    "`DreamConfig`, `default_auto_trigger_threshold`, `default_auto_cooldown_secs`, `DreamResult`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "loomem-core/src/search/fusion.rs",
+    "`fuse`, `renormalize`, `RRF_K`",
+    "rust-core/src/contexto.rs"
+   ],
+   [
+    "loomem-core/src/search/query_taxonomy.rs",
+    "`WeightVector.for_type`, `TIER_ZERO`, `normalize`",
+    "rust-core/src/model_options.rs"
+   ],
+   [
+    "loomem-core/src/apply_guard.rs",
+    "`ApplyGuard`, `begin_section`, `checkpoint`",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "WindustH__atp.md": [
+   [
+    "crates/atp-core/src/error.rs",
+    "`ErrorCode`, `Outcome`, `Error.with_outcome`",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "crates/atp-core/src/output/mod.rs",
+    "`Envelope`, `SCHEMA_VERSION`, `emit_error`, `Format.resolve`",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "crates/atp-core/src/paging.rs",
+    "`split_cursor`, `join_cursor`, `collect_within`",
+    "rust-core/src/job_queue.rs"
+   ],
+   [
+    "crates/atp-core/src/mcp/mod.rs",
+    "`serve`, `INSTRUCTIONS`, `VERSIONS`",
+    "rust-core/src/mcp_server.rs"
+   ]
+  ],
+  "mayankhansraj12__LOW.md": [
+   [
+    "crates/low-core/src/context.rs",
+    "`ContextPolicy`, `ContextEngine`, `Epoch`, `Preflight`",
+    "rust-core/src/compaction_epoch.rs"
+   ],
+   [
+    "crates/low-core/src/local_gate.rs",
+    "`ModelGate`, `Lease`, `GateView`",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "crates/low-core/src/permissions.rs",
+    "`Rule`, `rule_matches`, `OUTSIDE_SANDBOX_RISK`",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "crates/low-app/src/effects.rs",
+    "`Executor`, `OsNotifications`",
+    "rust-core/src/efectos.rs"
+   ]
+  ],
+  "Eden-Sun__agents-manager.md": [
+   [
+    "crates/am-base/src/hook_inbox.rs",
+    "`dedupe_key`, `Accepted.accept`, `Pending.pending`",
+    "rust-core/src/hooks_bridge.rs"
+   ],
+   [
+    "crates/am-base/src/db/schema_guard.rs",
+    "`check_drift_with`, `constraint_defs`, `normalize_sql`",
+    "rust-core/src/store_manager.rs"
+   ],
+   [
+    "crates/am-base/src/ledger.rs",
+    "`LedgerItem`, `LedgerPatchOp`, `LedgerError::VersionConflict`",
+    "rust-core/src/task_sync.rs"
+   ],
+   [
+    "crates/am-base/src/quota.rs",
+    "`quota_key`, `probe_lock`, `CODEX_PANE_POLL`",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "WispAgents__wisp.md": [
+   [
+    "crates/wisp-harness-kit/src/detect.rs",
+    "`version_triple`, `efforts_from_help`, `patterns_compile`",
+    "rust-core/src/agent_adapters.rs"
+   ],
+   [
+    "crates/wisp-harness-kit/src/tracker.rs",
+    "`Tracker`, `changed`, `wants_snapshot`",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "crates/wisp-envmask/src/secret_scan.rs",
+    "`scan_secrets`, `mask_secrets`, `PATTERNS`",
+    "rust-core/src/crypto_scan.rs"
+   ],
+   [
+    "crates/wisp-api/src/idem.rs",
+    "`Idempotency`, `forget_oldest`",
+    "rust-core/src/webui.rs"
+   ]
+  ],
+  "rdmontgomery__eigenform.md": [
+   [
+    "crates/surgery/src/lib.rs",
+    "`rewrite_session_id`, `rewrite_session_fields`, `RewriteError::StrayOccurrence`, `WriteError::AlreadyExists`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/forest/src/digest.rs",
+    "`Facets`, `Digest`, `push_unique`, `STATE_CAP`",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "crates/daemon/src/pty.rs",
+    "`spawn_registered`, `resume_or_attach`, `ensure_cwd`",
+    "rust-core/src/persistent_shell.rs"
+   ],
+   [
+    "crates/daemon/src/plan_gate.rs",
+    "`PlanGate`, `decide`, `DEFAULT_HOLD`",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "consusindustries__consus-launcher.md": [
+   [
+    "src-tauri/src/keychain.rs",
+    "`get_key`, `set_key`, `delete_key`",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "src-tauri/src/clipboard.rs",
+    "`copy_secret`, `clear_if_unchanged`, `CLEAR_AFTER`",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "src-tauri/src/signin.rs",
+    "`new_verifier`, `challenge_of`, `login_url`, `b64url`",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "src-tauri/src/tools.rs",
+    "`write_helpers`, `HELPERS`",
+    "rust-core/src/provider_catalog.rs"
+   ]
+  ],
+  "eggstack__eggpass.md": [
+   [
+    "crates/eggpass-auth/src/provider.rs",
+    "`OAuthProviderConfig`, `ClientIdPolicy`, `XAI_SCOPES`",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "crates/eggpass-auth/src/manager.rs",
+    "`TokenManager`, `with_refresh_skew`, `force_refresh`",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "src/auth/refresh.rs",
+    "`REFRESH_SKEW_SECS`, `BACKGROUND_REFRESH_TIMEOUT`",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "src/cli/commands/key.rs",
+    "`key.add`, `key.revoke`",
+    "rust-core/src/secretos.rs"
+   ]
+  ],
+  "AtroxaBot__atroxabot.md": [
+   [
+    "crates/core/src/engine.rs",
+    "`AgentEvent`, `MAX_ROUNDS`, `COMPACT_AT`, `RETRIES`",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "crates/core/src/session.rs",
+    "`Session.apply`, `INDEX_VERSION`, `ContextPart`",
+    "rust-core/src/agent_core.rs"
+   ],
+   [
+    "crates/core/src/skills/scan.rs",
+    "`Catalog`, `find`, `MAX_SKILLS`",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "crates/core/src/git.rs",
+    "`GitStatus`, `parse_status`, `DIFF_LIMIT`",
+    "rust-core/src/git_ops.rs"
+   ]
+  ],
+  "kosukesaigusa__codex-turnrail.md": [
+   [
+    "app/Sources/CodexTurnrailCore/AccountRouting.swift",
+    "`AccountRoutingScope`, `DirectoryAccountRule`, `AccountRoutingConfiguration`",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "app/Sources/CodexTurnrailCore/AccountRegistry.swift",
+    "`AccountRegistryState`, `TurnrailAccount`, `AccountRegistryStore`",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "app/Sources/CodexTurnrailCore/AccountCredentialStore.swift",
+    "`RouterCredential`",
+    "rust-core/src/credenciales.rs"
+   ],
+   [
+    "app/Sources/CodexTurnrailCore/AccountResetCredits.swift",
+    "`AccountResetCredits`, `AccountResetCredit`, `ResetType`",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "ihorkatkov__G2-OpenAI-Dots.md": [
+   [
+    "src/even.rs",
+    "`answer`, `handle`, `question`",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "src/first_use.rs",
+    "`ask`, `Reply`, `demo`",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "src/mcp.rs",
+    "`schema`, `subscription`",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "src/auth.rs",
+    "`pair`, `bearer`, `issue`",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "duct-tape-and-markdown__temper.md": [
+   [
+    "sdk/src/emit.ts",
+    "`emit`, `scopeOf`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "sdk/src/contract.ts",
+    "`Severity`, `Predicate`, `ExtentUnit`, `Charset`",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "sdk/src/declarations.ts",
+    "`clauseRow`, `guardPredicate`, `registrationLabels`",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "sdk/src/counsel.ts",
+    "`GUIDANCE_RULE_PREFIX`, `COUNSEL_RULE_NAME`",
+    "rust-core/src/diagnostico.rs"
+   ]
+  ],
+  "leondavi__auto.md": [
+   [
+    "src_rust/brands/mod.rs",
+    "`Brand`, `Invocation`, `command_head`, `full_prompt`",
+    "rust-core/src/agent_adapters.rs"
+   ],
+   [
+    "src_rust/exec/report.rs",
+    "`UnitReport`, `StepReport`, `Totals`, `failure_summary`",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "src_rust/exec/recheck.rs",
+    "`Recheck`, `recheck_unit`, `FailedOn`",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "src_rust/handover/state.rs",
+    "`State`, `StepResult`, `handovers_dir`",
+    "rust-core/src/job_queue.rs"
+   ]
+  ],
+  "GuitarWag__herdr-shepherd.md": [
+   [
+    "src/mail.rs",
+    "`send`, `deliver`, `mailbox`, `hold_path`",
+    "rust-core/src/coordination.rs"
+   ],
+   [
+    "src/launcher.rs",
+    "`Launcher`, `MAX_WORKERS`, `Outcome`",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "src/main.rs",
+    "`package_root`",
+    "rust-core/src/skills.rs"
+   ],
+   [
+    "src/template.rs",
+    "`Template`, `Worktree`, `expand_home`",
+    "rust-core/src/auto_config.rs"
+   ]
+  ],
+  "baiest__flowba.md": [
+   [
+    "src/bin/flowba-hook.rs",
+    "`run_hook_mode`, `ingest_stdin`, `parse_options`",
+    "rust-core/src/hooks_bridge.rs"
+   ],
+   [
+    "src/application/ports.rs",
+    "`EventStore`, `AppendOutcome`, `StoreResult`",
+    "rust-core/src/store_manager.rs"
+   ],
+   [
+    "src/application/observers.rs",
+    "`SessionTracker`, `DigestRecorder`, `TimelineFeed`",
+    "rust-core/src/eventos.rs"
+   ],
+   [
+    "src/application/overview.rs",
+    "`build_cards`, `need_of`, `SessionCard`, `fold`",
+    "rust-core/src/webui.rs"
+   ]
+  ],
+  "mtj5576-tech__TRS.md": [
+   [
+    "crates/trs-grammar/src/compiler.rs",
+    "`compile_intent_schema_grammar`, `validate_with_grammar`, `format_rejection_diagnostic`",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "crates/trs-ir/src/sap.rs",
+    "`parse_contract_sap`, `SapParseReport`, `normalize_contract_aliases`",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "crates/trs-verifier/src/treefinement.rs",
+    "`RepairTree`, `select_best_frontier`, `CandidateNode.penalty_score`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/trs-verifier/src/wasm_sandbox.rs",
+    "`run_wasm_sandbox`, `WasmExecRequest`",
+    "rust-core/src/script_sandbox.rs"
+   ]
+  ],
+  "roomkit-live__roomkit-auth.md": [
+   [
+    "src/store.rs",
+    "`Store`, `Record`, `check_file`, `MAX_ACCOUNTS`",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "src/secret.rs",
+    "`Secret`, `expose_secret`",
+    "rust-core/src/secretos.rs"
+   ],
+   [
+    "src/google_cloud/token.rs",
+    "`Granted`, `jittered`, `PASSING_STATUSES`",
+    "rust-core/src/provider_retry.rs"
+   ],
+   [
+    "src/pace.rs",
+    "`Pace`, `Wait`, `Clock`",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "x0c__subswap.md": [
+   [
+    "crates/core/src/auto_policy.rs",
+    "`decide`, `PolicyDecision`, `PolicyConfig`, `Fallback.fallback_to_soonest_recovery`",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "crates/core/src/audit.rs",
+    "`AuditEvent`, `AuditLog.append`",
+    "rust-core/src/telemetria.rs"
+   ],
+   [
+    "crates/core/src/quota_schedule.rs",
+    "`ScheduleConfig`, `next_due_at_with_deadline`, `jittered_interval`",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "crates/core/src/model.rs",
+    "`Account`, `Quota`, `QuotaPoolSemantics`",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "Jeremiznoo__PopUpAI.md": [
+   [
+    "crates/popupai-app/src/controller.rs",
+    "`PopupController.open`, `submit`, `stop`, `edit_last`",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "crates/popupai-ai/src/provider.rs",
+    "`Provider.stream_chat`, `Provider.list_models`, `ProviderConfig`",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "crates/popupai-ai/src/driver.rs",
+    "`Pump`, `ChunkParser`, `secret_header`",
+    "rust-core/src/llm_gateway.rs"
+   ],
+   [
+    "crates/popupai-core/src/credentials.rs",
+    "`save_key`, `key_account`, `origin_account`",
+    "rust-core/src/secretos.rs"
+   ]
+  ],
+  "tom758258__orchestrator-tool.md": [
+   [
+    "src/executor.rs",
+    "`execute_workflow`, `execute_workflow_with_events`, `ExecutionResult`, `ControlFlow`",
+    "rust-core/src/agent_loop.rs"
+   ],
+   [
+    "src/data_context.rs",
+    "`DataContext`, `resolve`, `set_step_output`, `variable_scope`",
+    "rust-core/src/contexto.rs"
+   ],
+   [
+    "src/config.rs",
+    "`Config`, `set_live_resource_with_identity`, `live_resource_identities`",
+    "rust-core/src/auto_config.rs"
+   ],
+   [
+    "src/main.rs",
+    "`doctor`, `tools_worker_check`, `dispatch`",
+    "rust-core/src/doctor.rs"
+   ]
+  ],
+  "foksa__codex-img.md": [
+   [
+    "crates/codex-img-core/src/conversion_record.rs",
+    "`build`, `set_manifest`, `palette_for_spec`",
+    "rust-core/src/agent_digest.rs"
+   ],
+   [
+    "src/manifest.rs",
+    "`fingerprint`, `changed`, `Record`, `capture`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "src/batch.rs",
+    "`BatchOptions`, `Spec`, `raw_path`, `out_path`",
+    "rust-core/src/job_queue.rs"
+   ],
+   [
+    "src/auth.rs",
+    "`token_expires_soon`, `EXPIRY_MARGIN_SECS`, `credentials_from`",
+    "rust-core/src/credenciales.rs"
+   ]
+  ],
+  "amxv__slingring.md": [
+   [
+    "src/queue.rs",
+    "`Job`, `recovery_status`, `submission_operation`, `Backend.run_authorized`",
+    "rust-core/src/job_queue.rs"
+   ],
+   [
+    "src/mcp.rs",
+    "`valid_request_id`, `status_tool`, `request_id_schema`",
+    "rust-core/src/mcp_server.rs"
+   ],
+   [
+    "src/browser.rs",
+    "`RunnerProblem`, `connect`, `ChatTarget`",
+    "rust-core/src/automation_bridge.rs"
+   ],
+   [
+    "src/relay.rs",
+    "`serve_socket`, `Blocked`, `FinishAfterDisconnect`",
+    "rust-core/src/automation_bridge.rs"
+   ]
+  ],
+  "karem505__rusty-inbox.md": [
+   [
+    "crates/rusty-inbox-ai/src/features/mod.rs",
+    "`compose`, `organize`, `read`, `MailForAi`, `extract_json`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/rusty-inbox-ai/src/provider.rs",
+    "`ProviderKind`, `Connection`, `base_url_editable`",
+    "rust-core/src/provider_catalog.rs"
+   ],
+   [
+    "app/src/bridge.rs",
+    "`Backend`, `sync_progress_json`, `settings_json`",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "crates/rusty-inbox-core/src/mail/imap.rs",
+    "`Connection`, `INITIAL_WINDOW`, `IDLE_DONE_TIMEOUT`",
+    "rust-core/src/store_manager.rs"
+   ]
+  ],
+  "DeliciousBuding__codex-browser-bridge.md": [
+   [
+    "src/native/launch.rs",
+    "`discover`, `NativeServer`, `CORE_ENV_VARS`, `NON_INHERITABLE_ENV_VARS`",
+    "rust-core/src/agent_adapters.rs"
+   ],
+   [
+    "src/native/transport.rs",
+    "`OwnedProcess.spawn`, `MAX_NATIVE_FRAME_BYTES`",
+    "rust-core/src/protocol.rs"
+   ],
+   [
+    "src/native/relay.rs",
+    "`TurnTracker`, `dispatch_js`, `prepare_call_meta`",
+    "rust-core/src/automation_bridge.rs"
+   ],
+   [
+    "src/cli.rs",
+    "`Command`",
+    "rust-core/src/mcp_server.rs"
+   ]
+  ],
+  "hollmmes__Yet-Another-Widget-by-Tufancan.md": [
+   [
+    "src/providers/claude.rs",
+    "`get_usage`, `cli_identity`, `refresh`, `TOKEN_URLS`",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/providers/codex.rs",
+    "`get_usage`, `file_identity`, `auth_path`",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/media.rs",
+    "`probe`, `thumbnail`, `pos_now`",
+    "rust-core/src/automation.rs"
+   ],
+   [
+    "src/update.rs",
+    "`check`, `is_newer`, `install`, `cleanup`",
+    "rust-core/src/self_update.rs"
+   ]
+  ],
+  "h4lo-void__bageo-call.md": [
+   [
+    "android/roothelper/src/proto.rs",
+    "`parse_header`, `ProtoError`, `Kind`",
+    "rust-core/src/protocol.rs"
+   ],
+   [
+    "android/roothelper/src/allow.rs",
+    "`Allowlist`, `CtlRule`, `ParamRule`",
+    "rust-core/src/tool_policy.rs"
+   ],
+   [
+    "android/roothelper/src/calls.rs",
+    "`CallStatus`, `status_from_registry`, `CallEnd`",
+    "rust-core/src/telecom.rs"
+   ],
+   [
+    "crates/agent/src/appointments.rs",
+    "`Mode`, `ReplyOptions`, `sanitize_reply_setting`",
+    "rust-core/src/agent_loop.rs"
+   ]
+  ],
+  "j-pirate__patrimoine.md": [
+   [
+    "crates/domain/src/registry.rs",
+    "`RegistrySnapshot`, `validate_interval`, `RegistryHistoryEvent`",
+    "rust-core/src/store_manager.rs"
+   ],
+   [
+    "crates/domain/src/consolidation.rs",
+    "`ConsolidationReport`, `EconomicWeight`, `RegistryIndex`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/domain/src/guided.rs",
+    "`GuidedRecord`, `GuidedFamilyInput`, `GuidedPropertyInput`",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "crates/application/src/dashboard.rs",
+    "`DashboardService.get_dashboard`, `export_dashboard_report`",
+    "rust-core/src/webui.rs"
+   ]
+  ],
+  "maxiida__openn.md": [
+   [
+    "crates/clash-verge-draft/src/lib.rs",
+    "`Draft`, `edit_draft`, `apply`, `discard`",
+    "rust-core/src/store_manager.rs"
+   ],
+   [
+    "src-tauri/src/cmd/verge.rs",
+    "`get_verge_config`, `patch_verge_config`",
+    "rust-core/src/doctor.rs"
+   ],
+   [
+    "crates/clash-verge-media-unlock/src/lib.rs",
+    "`MAX_CONCURRENT_CHECKS`, `types`, `utils`",
+    "rust-core/src/doctor.rs"
+   ],
+   [
+    "crates/clash-verge-media-unlock/src/claude.rs",
+    "`check_claude`, `BLOCKED_CODES`",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "finalpantasy__hive-multi-account-launcher-manager.md": [
+   [
+    "src/doctor.rs",
+    "`problems`, `codex_report`, `oldest_stamp`",
+    "rust-core/src/doctor.rs"
+   ],
+   [
+    "src/queue.rs",
+    "`Job`, `claim_path`, `write_atomic`",
+    "rust-core/src/job_queue.rs"
+   ],
+   [
+    "src/nudge.rs",
+    "`NOTIFY_MSG`, `MAX_PER_DAY`, `Sent`",
+    "rust-core/src/alerts.rs"
+   ],
+   [
+    "src/launcher.rs",
+    "`enqueue`, `run_blocking`, `take_notes`",
+    "rust-core/src/subagentes.rs"
+   ]
+  ],
+  "claktory__claktory.md": [
+   [
+    "proto/factory/v1/factory.proto",
+    "`DeviceKind`, `AgentPathKind`, `ErrorCode`, `FileSealState`",
+    "rust-core/src/protocol.rs"
+   ],
+   [
+    "crates/factoryd/src/agent_paths.rs",
+    "`resolve`, `MOST`, `LONGEST`",
+    "rust-core/src/agent_adapters.rs"
+   ],
+   [
+    "crates/factoryd/src/app_archive.rs",
+    "`Making`, `backoff`, `CHUNK`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/factoryd/src/activity/describe.rs",
+    "`Described`, `Names`, `check_site`",
+    "rust-core/src/diagnostico.rs"
+   ]
+  ],
+  "miaoshamm__ResetRadar.md": [
+   [
+    "src/data/status.json",
+    "`probability24h`, `probabilityReason`, `lastResetAt`",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/App.tsx",
+    "`ProviderStatus`, `PROVIDERS`, `ProviderStatus.label`",
+    "rust-core/src/webui.rs"
+   ],
+   [
+    "scripts/seed_data.py",
+    "`BASE`, `AV`",
+    "rust-core/src/quota_guard.rs"
+   ]
+  ],
+  "ChiJiun__agentdock.md": [
+   [
+    "crates/agentdock-core/src/transitions/mod.rs",
+    "`TransitionTable`, `TransitionRule`, `Durability`",
+    "rust-core/src/coordination.rs"
+   ],
+   [
+    "crates/agentdock-core/src/attention.rs",
+    "`AttentionKind`, `TaskFact`, `ApprovalFact`, `AttentionReason`",
+    "rust-core/src/eventos.rs"
+   ],
+   [
+    "crates/agentdock-acp/src/client/permissions.rs",
+    "`PermissionRegistry`, `PermissionResponder`, `Outcome`",
+    "rust-core/src/protocol_acp.rs"
+   ],
+   [
+    "crates/agentdock-core/src/canonical.rs",
+    "`canonical_sha256`, `idempotency_key`, `acp_permission_fingerprint`",
+    "rust-core/src/gates.rs"
+   ]
+  ],
+  "mattliu-mygit__whooper.md": [
+   [
+    "src/agent/mod.rs",
+    "`Agent`, `from_name`, `ALL`, `Job`",
+    "rust-core/src/agent_adapters.rs"
+   ],
+   [
+    "src/checkouts.rs",
+    "`Slot`, `take`, `worktrees`, `clean`",
+    "rust-core/src/git_ops.rs"
+   ],
+   [
+    "src/config.rs",
+    "`JOBS`, `REVIEW_PARALLEL`, `MAX_REVIEW_PARALLEL`, `xdg_dir`",
+    "rust-core/src/auto_config.rs"
+   ],
+   [
+    "src/ask.rs",
+    "`AskRun`, `run_ask`, `child_groups`",
+    "rust-core/src/cola_mensajes.rs"
+   ]
+  ],
+  "oyesanyf__QuorumRAG.md": [
+   [
+    "crates/quorum-coordinator/src/fusion.rs",
+    "`RrfCombiner.fuse_dense_and_sparse`, `compute_rrf_score`, `fuse_rankings_with_peers`",
+    "rust-core/src/contexto.rs"
+   ],
+   [
+    "crates/quorum-coordinator/src/agentic/synthesize.rs",
+    "`repair_ungrounded_draft_deterministically`, `emit_final_answer`",
+    "rust-core/src/gates.rs"
+   ],
+   [
+    "crates/quorum-coordinator/src/agentic/grade.rs",
+    "`GradeRelevanceNode.execute`",
+    "rust-core/src/agent_mejora.rs"
+   ],
+   [
+    "crates/quorum-coordinator/src/dlp_mesh.rs",
+    "`MeshDlpPolicy`, `DlpEnforcementMode`",
+    "rust-core/src/redact_forma.rs"
+   ]
+  ],
+  "mrgnhnt96__taskboard.md": [
+   [
+    "crates/taskboard-cli/src/hook.rs",
+    "`CONTEXT_EVENTS`, `MAX_CONTEXT`, `MAX_REPLY`",
+    "rust-core/src/hooks_bridge.rs"
+   ],
+   [
+    "crates/taskboard-cli/src/client.rs",
+    "`spool_write`, `spool_claimed`, `request_progress`",
+    "rust-core/src/hooks_bridge.rs"
+   ],
+   [
+    "crates/taskboardd/src/prhost/limit.rs",
+    "`HostConfig`, `default_budget`, `WRITE_LINE`, `READ_WINDOW_SECS`",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "crates/taskboard-app/src/parity.rs",
+    "`Golden`, `Recording`, `frozen_now`",
+    "rust-core/src/board.rs"
+   ]
+  ],
+  "saffroncarp1106__ReDox.md": [
+   [
+    "src/resources.rs",
+    "`Limiter.apply`, `attach_current_process`, `upload_bytes_per_second`",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/usage.rs",
+    "`LimitWindow`, `remaining_percent`, `reset_label`",
+    "rust-core/src/quota_guard.rs"
+   ],
+   [
+    "src/delegation.rs",
+    "`compact_handoff`, `OUTPUT_LIMIT`, `apply`",
+    "rust-core/src/subagentes.rs"
+   ],
+   [
+    "src/delegation_worker.rs",
+    "`SharedReport`, `clipped`, `snapshot`",
+    "rust-core/src/agent_digest.rs"
+   ]
+  ]
+ },
+ "lic": {
+  "facebookresearch__reagent.md": "- **Reutilizacion:** BSD-3-Clause. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "openai__chatgpt-retrieval-plugin.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "NousResearch__hermes-agent.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "wayza-protocol__rooms-mac.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "JairoTorregrosa__askcodex.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "KaisAbiyyi__mind-place.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "vvooki-sys__loomem.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "WindustH__atp.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "mayankhansraj12__LOW.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "Eden-Sun__agents-manager.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "WispAgents__wisp.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "rdmontgomery__eigenform.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "consusindustries__consus-launcher.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "eggstack__eggpass.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "AtroxaBot__atroxabot.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "kosukesaigusa__codex-turnrail.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "ihorkatkov__G2-OpenAI-Dots.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "duct-tape-and-markdown__temper.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "leondavi__auto.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "GuitarWag__herdr-shepherd.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "baiest__flowba.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "mtj5576-tech__TRS.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "roomkit-live__roomkit-auth.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "x0c__subswap.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "Jeremiznoo__PopUpAI.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "tom758258__orchestrator-tool.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "foksa__codex-img.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "amxv__slingring.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "karem505__rusty-inbox.md": "- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "DeliciousBuding__codex-browser-bridge.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "hollmmes__Yet-Another-Widget-by-Tufancan.md": "- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).",
+  "h4lo-void__bageo-call.md": "- **Reutilizacion:** AGPL-3.0. **Puerto directo**: el fichero se copia a rust-core conservando su cabecera AGPL-3.0; el conjunto enlazado queda copyleft y hay que decirlo en la licencia del daemon.",
+  "j-pirate__patrimoine.md": "- **Reutilizacion:** GPL-3.0. **Puerto directo**: el fichero se copia a rust-core conservando su cabecera GPL-3.0; el conjunto enlazado queda copyleft y hay que decirlo en la licencia del daemon.",
+  "maxiida__openn.md": "- **Reutilizacion:** GPL-3.0. **Puerto directo**: el fichero se copia a rust-core conservando su cabecera GPL-3.0; el conjunto enlazado queda copyleft y hay que decirlo en la licencia del daemon.",
+  "finalpantasy__hive-multi-account-launcher-manager.md": "- **Reutilizacion:** PolyForm-Noncommercial-1.0.0 (source-available, no OSI). **Puerto con condiciones**: hay que leer el fichero LICENSE antes de portar; el uso comercial o competidor esta restringido.",
+  "claktory__claktory.md": "- **Reutilizacion:** PolyForm-Shield-1.0.0 (source-available, no OSI). **Puerto con condiciones**: hay que leer el fichero LICENSE antes de portar; el uso comercial o competidor esta restringido.",
+  "miaoshamm__ResetRadar.md": "- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.",
+  "ChiJiun__agentdock.md": "- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.",
+  "mattliu-mygit__whooper.md": "- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.",
+  "oyesanyf__QuorumRAG.md": "- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.",
+  "mrgnhnt96__taskboard.md": "- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.",
+  "saffroncarp1106__ReDox.md": "- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde."
+ }
+}

@@ -1,0 +1,5 @@
+# The build artifacts of this crate NEVER go into the repo: they are ~100 MB
+# and they change on every build.  MEASURED 2026-12-01: a `git add` a pelo
+# se llevó `crates/gates/target/**` al índice y el `git reset` del raíz tuvo
+# que deshacerlo.
+/target

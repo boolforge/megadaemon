@@ -1,0 +1,2107 @@
+{
+ "schema": "npu-operator-matrix/1",
+ "target": {
+  "soc": "Exynos 2100 (G998BXXSBGXED, Dr.Ketan U08)",
+  "device": "/dev/vertex10",
+  "label": "u:object_r:vendor_npu_device:s0"
+ },
+ "eden_version": "v1.6.20 (compile-time constant in every log tag of libeden_ud_npu.so / libeden_model.so)",
+ "eden_data_types": {
+  "FLOAT32": "0x5f20a",
+  "FLOAT16": "0x5f212",
+  "INT32": "0x5f21a",
+  "UINT8": "0x5f220",
+  "INT64": "0x5f226",
+  "BOOL": "0x5f233",
+  "INVALID": "0x5f238",
+  "evidence": "libeden_model.so .rodata contiguous name array (4-byte stride), verified by strings->vaddr map"
+ },
+ "device_bits": {
+  "bit0": "EdenTargetDevice bit0 (exact device: no determined)",
+  "bit1": "EdenTargetDevice bit1 (exact device: no determined)",
+  "bit2": "NPU  (PROVEN: eden::nn::EdenModel::CheckConstraint logs \"Apply constraint for NPU on supportedDevices=%d\" and clears bit 2 via AND #0xfffffffb)",
+  "bit3": "EdenTargetDevice bit3 (exact device: no determined)",
+  "enum_semantics": "eden::nn::SubTask::IsSupportedDevice(EdenTargetDevice) -> tst mask,device (device value IS the bit mask); eden::rt::AdaptivePathManager::DetermineTargetDevice uses 0xF (all) and 0x6 (two bits)",
+  "evidence": [
+   "libeden_model.so+0x2d7a8 SubTask::IsSupportedDevice",
+   "libeden_model.so+0x2c1c8 SubTask::SetSupportedDevices",
+   "libeden_rt.so+0x16500 AdaptivePathManager::DetermineTargetDevice",
+   "libeden_model.so+0x229b4 EdenModel::CheckConstraint"
+  ]
+ },
+ "op_table": [
+  {
+   "op_index": 0,
+   "op_name": "ADD",
+   "op_name_rodata_offset": "0x5f69c",
+   "options_struct": "AddOptions_000",
+   "options_struct_rodata_offset": "0x5f6a0",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 1,
+   "op_name": "AVERAGE_POOL_2D",
+   "op_name_rodata_offset": "0x5f6af",
+   "options_struct": "AveragePool2DOptions_000",
+   "options_struct_rodata_offset": "0x5f6bf",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 2,
+   "op_name": "CONCATENATION",
+   "op_name_rodata_offset": "0x5f6d8",
+   "options_struct": "ConcatenationOptions_000",
+   "options_struct_rodata_offset": "0x5f6e6",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 3,
+   "op_name": "DEPTHWISE_CONV_2D",
+   "op_name_rodata_offset": "0x5f6ff",
+   "options_struct": "DepthwiseConv2DOptions_000",
+   "options_struct_rodata_offset": "0x5f711",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 4,
+   "op_name": "DEPTH_TO_SPACE",
+   "op_name_rodata_offset": "0x5f72c",
+   "options_struct": "DepthToSpaceOptions_000",
+   "options_struct_rodata_offset": "0x5f73b",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 5,
+   "op_name": "DEQUANTIZE",
+   "op_name_rodata_offset": "0x5f753",
+   "options_struct": "DequantizeOptions_000",
+   "options_struct_rodata_offset": "0x5f75e",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 6,
+   "op_name": "EMBEDDING_LOOKUP",
+   "op_name_rodata_offset": "0x5f774",
+   "options_struct": "EmbeddingLookupOptions_000",
+   "options_struct_rodata_offset": "0x5f785",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 7,
+   "op_name": "FLOOR",
+   "op_name_rodata_offset": "0x5f7a0",
+   "options_struct": "FloorOptions_000",
+   "options_struct_rodata_offset": "0x5f7a6",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 8,
+   "op_name": "FULLY_CONNECTED",
+   "op_name_rodata_offset": "0x5f7b7",
+   "options_struct": "FullyConnectedOptions_000",
+   "options_struct_rodata_offset": "0x5f7c7",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 9,
+   "op_name": "HASHTABLE_LOOKUP",
+   "op_name_rodata_offset": "0x5f7e1",
+   "options_struct": "HashTableLookupOptions_000",
+   "options_struct_rodata_offset": "0x5f7f2",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 10,
+   "op_name": "L2_NORMALIZATION",
+   "op_name_rodata_offset": "0x5f80d",
+   "options_struct": "L2NormalizationOptions_000",
+   "options_struct_rodata_offset": "0x5f81e",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 11,
+   "op_name": "L2_POOL_2D",
+   "op_name_rodata_offset": "0x5f839",
+   "options_struct": "L2Pool2DOptions_000",
+   "options_struct_rodata_offset": "0x5f844",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 12,
+   "op_name": "LOCAL_RESPONSE_NORMALIZATION",
+   "op_name_rodata_offset": "0x5f858",
+   "options_struct": "LocalResponseNormalizationOptions_000",
+   "options_struct_rodata_offset": "0x5f875",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 13,
+   "op_name": "LOGISTIC",
+   "op_name_rodata_offset": "0x5f89b",
+   "options_struct": "LogisticOptions_000",
+   "options_struct_rodata_offset": "0x5f8a4",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 14,
+   "op_name": "LSH_PROJECTION",
+   "op_name_rodata_offset": "0x5f8b8",
+   "options_struct": "LshProjectionOptions_000",
+   "options_struct_rodata_offset": "0x5f8c7",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 15,
+   "op_name": "MAX_POOL_2D",
+   "op_name_rodata_offset": "0x5f8e0",
+   "options_struct": "MaxPool2DOptions_000",
+   "options_struct_rodata_offset": "0x5f8ec",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 16,
+   "op_name": "MUL",
+   "op_name_rodata_offset": "0x5f901",
+   "options_struct": "MulOptions_000",
+   "options_struct_rodata_offset": "0x5f905",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 17,
+   "op_name": "RELU1",
+   "op_name_rodata_offset": "0x5f914",
+   "options_struct": "ReLU1Options_000",
+   "options_struct_rodata_offset": "0x5f91a",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 18,
+   "op_name": "RELU6",
+   "op_name_rodata_offset": "0x5f92b",
+   "options_struct": "ReLU6Options_000",
+   "options_struct_rodata_offset": "0x5f931",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 19,
+   "op_name": "RESHAPE",
+   "op_name_rodata_offset": "0x5f942",
+   "options_struct": "ReshapeOptions_000",
+   "options_struct_rodata_offset": "0x5f94a",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 20,
+   "op_name": "RESIZE_BILINEAR",
+   "op_name_rodata_offset": "0x5f95d",
+   "options_struct": "ResizeBilinearOptions_000",
+   "options_struct_rodata_offset": "0x5f96d",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 21,
+   "op_name": "SPACE_TO_DEPTH",
+   "op_name_rodata_offset": "0x5f987",
+   "options_struct": "SpaceToDepthOptions_000",
+   "options_struct_rodata_offset": "0x5f996",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 22,
+   "op_name": "SVDF",
+   "op_name_rodata_offset": "0x5f9ae",
+   "options_struct": "SVDFOptions_000",
+   "options_struct_rodata_offset": "0x5f9b3",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 23,
+   "op_name": "TANH",
+   "op_name_rodata_offset": "0x5f9c3",
+   "options_struct": "TanhOptions_000",
+   "options_struct_rodata_offset": "0x5f9c8",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 24,
+   "op_name": "BATCH_TO_SPACE_ND",
+   "op_name_rodata_offset": "0x5f9d8",
+   "options_struct": "BatchToSpaceNDOptions_000",
+   "options_struct_rodata_offset": "0x5f9ea",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 25,
+   "op_name": "DIV",
+   "op_name_rodata_offset": "0x5fa04",
+   "options_struct": "DivOptions_000",
+   "options_struct_rodata_offset": "0x5fa08",
+   "device_operator_board_mask": 7,
+   "board_mask_devices": [
+    "bit0",
+    "bit1",
+    "bit2"
+   ],
+   "npu_bit2_set": true,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 26,
+   "op_name": "MEAN",
+   "op_name_rodata_offset": null,
+   "options_struct": "MeanOptions_000",
+   "options_struct_rodata_offset": "0x5fa17",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 27,
+   "op_name": "CUSTOM",
+   "op_name_rodata_offset": "0x5fa27",
+   "options_struct": "CustomOptions_000",
+   "options_struct_rodata_offset": "0x5fa2e",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 28,
+   "op_name": "SPACE_TO_BATCH_ND",
+   "op_name_rodata_offset": "0x5fa40",
+   "options_struct": "SpaceToBatchNDOptions_000",
+   "options_struct_rodata_offset": "0x5fa52",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 29,
+   "op_name": "SQUEEZE",
+   "op_name_rodata_offset": "0x5fa6c",
+   "options_struct": "SqueezeOptions_000",
+   "options_struct_rodata_offset": "0x5fa74",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 30,
+   "op_name": "STRIDED_SLICE",
+   "op_name_rodata_offset": "0x5fa87",
+   "options_struct": "StridedSliceOptions_000",
+   "options_struct_rodata_offset": "0x5fa95",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 31,
+   "op_name": "SUB",
+   "op_name_rodata_offset": "0x5faad",
+   "options_struct": "SubOptions_000",
+   "options_struct_rodata_offset": "0x5fab1",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 32,
+   "op_name": "TRANSPOSE",
+   "op_name_rodata_offset": "0x5fac0",
+   "options_struct": "TransposeOptions_000",
+   "options_struct_rodata_offset": "0x5faca",
+   "device_operator_board_mask": 15,
+   "board_mask_devices": [
+    "bit0",
+    "bit1",
+    "bit2",
+    "bit3"
+   ],
+   "npu_bit2_set": true,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 33,
+   "op_name": "PRELU",
+   "op_name_rodata_offset": "0x5fadf",
+   "options_struct": "PReLUOptions_000",
+   "options_struct_rodata_offset": "0x5fae5",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 34,
+   "op_name": "ELEMENTWISE_MAX",
+   "op_name_rodata_offset": "0x5faf6",
+   "options_struct": "ElementwiseMaxOptions_000",
+   "options_struct_rodata_offset": "0x5fb06",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 35,
+   "op_name": "ARGMAX",
+   "op_name_rodata_offset": "0x5fb20",
+   "options_struct": "ArgmaxOptions_000",
+   "options_struct_rodata_offset": "0x5fb27",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 36,
+   "op_name": "SCALE",
+   "op_name_rodata_offset": null,
+   "options_struct": "ScaleOptions_000",
+   "options_struct_rodata_offset": "0x5fb39",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 37,
+   "op_name": "CROP",
+   "op_name_rodata_offset": "0x5fb4a",
+   "options_struct": "CropOptions_000",
+   "options_struct_rodata_offset": "0x5fb4f",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 38,
+   "op_name": "FLATTEN",
+   "op_name_rodata_offset": "0x5fb5f",
+   "options_struct": "FlattenOptions_000",
+   "options_struct_rodata_offset": "0x5fb67",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 39,
+   "op_name": "PERMUTE",
+   "op_name_rodata_offset": "0x5fb7a",
+   "options_struct": "PermuteOptions_000",
+   "options_struct_rodata_offset": "0x5fb82",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 40,
+   "op_name": "PRIORBOX",
+   "op_name_rodata_offset": "0x5fb95",
+   "options_struct": "PriorBoxOptions_000",
+   "options_struct_rodata_offset": "0x5fb9e",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 41,
+   "op_name": "POWER",
+   "op_name_rodata_offset": "0x5fbb2",
+   "options_struct": "PowerOptions_000",
+   "options_struct_rodata_offset": "0x5fbb8",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 42,
+   "op_name": "PAD",
+   "op_name_rodata_offset": "0x5fbc9",
+   "options_struct": "PadOptions_000",
+   "options_struct_rodata_offset": "0x5fbcd",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 43,
+   "op_name": "DECONV_2D",
+   "op_name_rodata_offset": "0x5fbdc",
+   "options_struct": "Deconv2DOptions_000",
+   "options_struct_rodata_offset": "0x5fbe6",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 44,
+   "op_name": "BIDIRECTIONAL_SEQUENCE_LSTM",
+   "op_name_rodata_offset": "0x5fbfa",
+   "options_struct": "BidirectionalSequenceLSTMOptions_000",
+   "options_struct_rodata_offset": "0x5fc16",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 45,
+   "op_name": "UNIDIRECTIONAL_SEQUENCE_LSTM",
+   "op_name_rodata_offset": "0x5fc3b",
+   "options_struct": "UndirectionalSequenceLSTMOptions_000",
+   "options_struct_rodata_offset": "0x5fc58",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 46,
+   "op_name": "BIDIRECTIONAL_RNN",
+   "op_name_rodata_offset": "0x5fc7d",
+   "options_struct": "BidirectionalRNNOptions_000",
+   "options_struct_rodata_offset": "0x5fc8f",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 47,
+   "op_name": "UNIDIRECTIONAL_SEQUENCE_RNN",
+   "op_name_rodata_offset": "0x5fcab",
+   "options_struct": "UnidirectionalSequenceRNNOptions_000",
+   "options_struct_rodata_offset": "0x5fcc7",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 48,
+   "op_name": "LAYER_NORM_LSTM",
+   "op_name_rodata_offset": "0x5fcec",
+   "options_struct": "LayerNormLSTMOptions_000",
+   "options_struct_rodata_offset": "0x5fcfc",
+   "device_operator_board_mask": 7,
+   "board_mask_devices": [
+    "bit0",
+    "bit1",
+    "bit2"
+   ],
+   "npu_bit2_set": true,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 49,
+   "op_name": "TFLITE_DETECTION",
+   "op_name_rodata_offset": "0x5fd15",
+   "options_struct": "TFliteDetectionOptions_000",
+   "options_struct_rodata_offset": "0x5fd26",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 50,
+   "op_name": "LOGICAL_NOT",
+   "op_name_rodata_offset": "0x5fd41",
+   "options_struct": "LogicalNotOptions_000",
+   "options_struct_rodata_offset": "0x5fd4d",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 51,
+   "op_name": "ROI_ALIGN",
+   "op_name_rodata_offset": "0x5fd63",
+   "options_struct": "ROIAlignOptions_000",
+   "options_struct_rodata_offset": "0x5fd6d",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 52,
+   "op_name": "GENERATE_PROPOSALS",
+   "op_name_rodata_offset": "0x5fd81",
+   "options_struct": "GenerateProposalsOptions_000",
+   "options_struct_rodata_offset": "0x5fd94",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 53,
+   "op_name": "RESIZE_NEAREST_NEIGHBOR",
+   "op_name_rodata_offset": "0x5fdb1",
+   "options_struct": "ResizeNearestNeighborOptions_000",
+   "options_struct_rodata_offset": "0x5fdc9",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 54,
+   "op_name": "ABS",
+   "op_name_rodata_offset": "0x5fdea",
+   "options_struct": "ABSOptions_000",
+   "options_struct_rodata_offset": "0x5fdee",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 55,
+   "op_name": "GREATER",
+   "op_name_rodata_offset": "0x5fdfd",
+   "options_struct": "GreaterOptions_000",
+   "options_struct_rodata_offset": "0x5fe05",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 56,
+   "op_name": "GREATER_EQUAL",
+   "op_name_rodata_offset": "0x5fe18",
+   "options_struct": "GreaterEqualOptions_000",
+   "options_struct_rodata_offset": "0x5fe26",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 57,
+   "op_name": "NOT_EQUAL",
+   "op_name_rodata_offset": "0x5fe3e",
+   "options_struct": "NotEqualOptions_000",
+   "options_struct_rodata_offset": "0x5fe48",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 58,
+   "op_name": "MINIMUM",
+   "op_name_rodata_offset": "0x5fe5c",
+   "options_struct": "MinimumOptions_000",
+   "options_struct_rodata_offset": "0x5fe64",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 59,
+   "op_name": "NEG",
+   "op_name_rodata_offset": "0x5fe77",
+   "options_struct": "NegOptions_000",
+   "options_struct_rodata_offset": "0x5fe7b",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 60,
+   "op_name": "EXPAND_DIMS",
+   "op_name_rodata_offset": "0x5fe8a",
+   "options_struct": "ExpandDimsOptions_000",
+   "options_struct_rodata_offset": "0x5fe96",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 61,
+   "op_name": "GATHER",
+   "op_name_rodata_offset": "0x5feac",
+   "options_struct": "GatherOptions_000",
+   "options_struct_rodata_offset": "0x5feb3",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 62,
+   "op_name": "SELECT",
+   "op_name_rodata_offset": "0x5fec5",
+   "options_struct": "SelectOptions_000",
+   "options_struct_rodata_offset": "0x5fecc",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 63,
+   "op_name": "SPLIT",
+   "op_name_rodata_offset": "0x5fede",
+   "options_struct": "SplitOptions_000",
+   "options_struct_rodata_offset": "0x5fee4",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 64,
+   "op_name": "POW",
+   "op_name_rodata_offset": "0x5fef5",
+   "options_struct": "PowOptions_000",
+   "options_struct_rodata_offset": "0x5fef9",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 65,
+   "op_name": "LOG",
+   "op_name_rodata_offset": "0x5ff08",
+   "options_struct": "LogOptions_000",
+   "options_struct_rodata_offset": "0x5ff0c",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 66,
+   "op_name": "SIN",
+   "op_name_rodata_offset": "0x5ff1b",
+   "options_struct": "SinOptions_000",
+   "options_struct_rodata_offset": "0x5ff1f",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 67,
+   "op_name": "RSQRT",
+   "op_name_rodata_offset": "0x5ff2e",
+   "options_struct": "RSQRTOptions_000",
+   "options_struct_rodata_offset": "0x5ff34",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 68,
+   "op_name": "PAD_V2",
+   "op_name_rodata_offset": "0x5ff45",
+   "options_struct": "PADV2Options_000",
+   "options_struct_rodata_offset": "0x5ff4c",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 69,
+   "op_name": "TOPK_V2",
+   "op_name_rodata_offset": "0x5ff5d",
+   "options_struct": "TOPKV2Options_000",
+   "options_struct_rodata_offset": "0x5ff65",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 70,
+   "op_name": "TFLITEROIPOOL",
+   "op_name_rodata_offset": "0x5ff77",
+   "options_struct": "TfliteROIPoolOptions_000",
+   "options_struct_rodata_offset": "0x5ff85",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 71,
+   "op_name": "ARGMIN",
+   "op_name_rodata_offset": "0x5ff9e",
+   "options_struct": "ARGMinOptions_000",
+   "options_struct_rodata_offset": "0x5ffa5",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 72,
+   "op_name": "BOX_WITH_NMS_LIMIT",
+   "op_name_rodata_offset": "0x5ffb7",
+   "options_struct": "BoxWithNMSLIMITOptions_000",
+   "options_struct_rodata_offset": "0x5ffca",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 73,
+   "op_name": "EXP",
+   "op_name_rodata_offset": "0x5ffe5",
+   "options_struct": "EXPOptions_000",
+   "options_struct_rodata_offset": "0x5ffe9",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 74,
+   "op_name": "AXIS_ALIGNED_BBOX_TRANSFORM",
+   "op_name_rodata_offset": "0x5fff8",
+   "options_struct": "AxisAlignedBBoxTransformOptions_000",
+   "options_struct_rodata_offset": "0x60014",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 75,
+   "op_name": "INSTANCE_NORMALIZATION",
+   "op_name_rodata_offset": "0x60038",
+   "options_struct": "InstanceNormalizationOptions_000",
+   "options_struct_rodata_offset": "0x6004f",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 76,
+   "op_name": "QUANTIZED_16BIT_LSTM",
+   "op_name_rodata_offset": "0x60070",
+   "options_struct": "Quantized16BitLSTMOptions_000",
+   "options_struct_rodata_offset": "0x60085",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 77,
+   "op_name": "QUANTIZE",
+   "op_name_rodata_offset": null,
+   "options_struct": "QuantizeOptions_000",
+   "options_struct_rodata_offset": "0x600a3",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 78,
+   "op_name": "DETECTION_POSTPROCESSING",
+   "op_name_rodata_offset": "0x600b7",
+   "options_struct": "DetectionPostprocessingOptions_000",
+   "options_struct_rodata_offset": "0x600d0",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 79,
+   "op_name": "LOGICAL_AND",
+   "op_name_rodata_offset": "0x600f3",
+   "options_struct": "LogicalAndOptions_000",
+   "options_struct_rodata_offset": "0x600ff",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 80,
+   "op_name": "LOGICAL_OR",
+   "op_name_rodata_offset": "0x60115",
+   "options_struct": "LogicalOrOptions_000",
+   "options_struct_rodata_offset": "0x60120",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 81,
+   "op_name": "CAST",
+   "op_name_rodata_offset": "0x60135",
+   "options_struct": "CastOptions_000",
+   "options_struct_rodata_offset": "0x6013a",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 82,
+   "op_name": "HEATMAP_MAX_KEYPOINT_OP",
+   "op_name_rodata_offset": "0x6014a",
+   "options_struct": "HeatmapMaxKeypointOPOptions_000",
+   "options_struct_rodata_offset": "0x60162",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 83,
+   "op_name": "LOG_SOFTMAX",
+   "op_name_rodata_offset": "0x60182",
+   "options_struct": "LogSoftmaxOptions_000",
+   "options_struct_rodata_offset": "0x6018e",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 84,
+   "op_name": "CHANNEL_SHUFFLE",
+   "op_name_rodata_offset": "0x601a4",
+   "options_struct": "ChannelShuffleOptions_000",
+   "options_struct_rodata_offset": "0x601b4",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 85,
+   "op_name": "RANDOM_MULTINOMIAL",
+   "op_name_rodata_offset": "0x601ce",
+   "options_struct": "RandomMultinomialOptions_000",
+   "options_struct_rodata_offset": "0x601e1",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 86,
+   "op_name": "LESS_EQUAL",
+   "op_name_rodata_offset": "0x601fe",
+   "options_struct": "LessEqualOptions_000",
+   "options_struct_rodata_offset": "0x60209",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 87,
+   "op_name": "REDUCE_SUM",
+   "op_name_rodata_offset": "0x6021e",
+   "options_struct": "ReduceSumOptions_000",
+   "options_struct_rodata_offset": "0x60229",
+   "device_operator_board_mask": 3,
+   "board_mask_devices": [
+    "bit0",
+    "bit1"
+   ],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 88,
+   "op_name": "REDUCE_MIN",
+   "op_name_rodata_offset": "0x6023e",
+   "options_struct": "ReduceMinOptions_000",
+   "options_struct_rodata_offset": "0x60249",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 89,
+   "op_name": "REDUCE_MAX",
+   "op_name_rodata_offset": "0x6025e",
+   "options_struct": "ReduceMaxOptions_000",
+   "options_struct_rodata_offset": "0x60269",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 90,
+   "op_name": "REDUCE_PROD",
+   "op_name_rodata_offset": "0x6027e",
+   "options_struct": "ReduceProdOptions_000",
+   "options_struct_rodata_offset": "0x6028a",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 91,
+   "op_name": "REDUCE_ALL",
+   "op_name_rodata_offset": "0x602a0",
+   "options_struct": "ReduceAllOptions_000",
+   "options_struct_rodata_offset": "0x602ab",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 92,
+   "op_name": "REDUCE_ANY",
+   "op_name_rodata_offset": "0x602c0",
+   "options_struct": "ReduceAnyOptions_000",
+   "options_struct_rodata_offset": "0x602cb",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 93,
+   "op_name": "TILE",
+   "op_name_rodata_offset": "0x602e0",
+   "options_struct": "TileOptions_000",
+   "options_struct_rodata_offset": "0x602e5",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 94,
+   "op_name": "TF_SLICE",
+   "op_name_rodata_offset": "0x602f5",
+   "options_struct": "TFSliceOptions_000",
+   "options_struct_rodata_offset": "0x602fe",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 95,
+   "op_name": "LESS",
+   "op_name_rodata_offset": "0x60311",
+   "options_struct": "LessOptions_000",
+   "options_struct_rodata_offset": "0x60316",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 96,
+   "op_name": "MERGE_CONVOLUTION_RESHAPE_CONCAT",
+   "op_name_rodata_offset": "0x60326",
+   "options_struct": "MergeConvolutionReshapeConcatOptions_000",
+   "options_struct_rodata_offset": "0x60347",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 97,
+   "op_name": "FILL",
+   "op_name_rodata_offset": "0x60370",
+   "options_struct": "FillOptions_000",
+   "options_struct_rodata_offset": "0x60375",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 98,
+   "op_name": "ELU",
+   "op_name_rodata_offset": null,
+   "options_struct": "EluOptions_000",
+   "options_struct_rodata_offset": "0x60385",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 99,
+   "op_name": "QUANTIZED_LSTM",
+   "op_name_rodata_offset": "0x60394",
+   "options_struct": "QuantizedLSTMOptions_000",
+   "options_struct_rodata_offset": "0x603a3",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 100,
+   "op_name": "HARDSWISH",
+   "op_name_rodata_offset": "0x603bc",
+   "options_struct": "HardswishOptions_000",
+   "options_struct_rodata_offset": "0x603c6",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 101,
+   "op_name": "RANK",
+   "op_name_rodata_offset": "0x603db",
+   "options_struct": "RankOptions_000",
+   "options_struct_rodata_offset": "0x603e0",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 102,
+   "op_name": "CONVERT_NCHW2NHWC",
+   "op_name_rodata_offset": "0x603f0",
+   "options_struct": "ConvertNCHW2NHWCOptions_000",
+   "options_struct_rodata_offset": "0x60402",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 103,
+   "op_name": "CONVERT_NHWC2NCHW",
+   "op_name_rodata_offset": "0x6041e",
+   "options_struct": "ConvertNHWC2NCHWOptions_000",
+   "options_struct_rodata_offset": "0x60430",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 104,
+   "op_name": "UNPACK",
+   "op_name_rodata_offset": null,
+   "options_struct": "UnpackOptions_000",
+   "options_struct_rodata_offset": "0x6044c",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  },
+  {
+   "op_index": 105,
+   "op_name": "CLIP",
+   "op_name_rodata_offset": "0x6045e",
+   "options_struct": "ClipOptions_000",
+   "options_struct_rodata_offset": "0x60463",
+   "device_operator_board_mask": 0,
+   "board_mask_devices": [],
+   "npu_bit2_set": false,
+   "input_types": "no determined",
+   "input_types_note": "The per-op numeric type gate lives in eden::nn::TfLiteConverter::CreateEdenOperation (libeden_model.so+0x329cc, 6872 B); its per-case type tables were not decoded. Type vocabulary and quantization modes are listed under quantization.",
+   "evidence": [
+    "libeden_model.so .rodata 0x5f69c..0x60473 (op-name/options-string table)",
+    "libeden_model.so+0x15d4c DeviceOperatorBoard::GetSupportedDevices(int) -> board->tbl_0x910[opType]",
+    "libeden_model.so+0x15fe4 DeviceOperatorBoard::DeviceOperatorBoard() (rebuild of tbl_0x910)"
+   ]
+  }
+ ],
+ "op_table_meta": {
+  "count_options_structs": 106,
+  "board_table_entries": 116,
+  "board_table_layout": "board+0x910 : uint32[116]; index = opType (0..0x73); value = OR of device bits. Built at ctor+0x160e4..0x1612c from four source tables at +0x1d0 (bit0), +0x3a0 (bit1, byte copy of +0x1d0), +0x570 (bit2=NPU), +0x740 (bit3).",
+  "special_op_types": {
+   "25": "NPU bit set in board + EdenModel::CheckConstraint strips NPU when model flag npuIsNotSupportingSoftmax_ != 0 (libeden_model.so+0x229f4..0x22a30, string 0x53d52 \"Started, npuIsNotSupportingSoftmax_=%d\") -> opType 25 is SOFTMAX",
+   "32": "NPU+bit3 set (all four bits)",
+   "48": "NPU bit set",
+   "57": "board mask 3",
+   "87": "board mask 3"
+  }
+ },
+ "quantization": {
+  "quant_way": {
+   "0": "SCALE_ZEROPOINT",
+   "1": "FRACTIONAL_LENGTH",
+   "evidence": "libeden_model.so .rodata 0x54b0f \"quantInfo->quantWay=[%d] (0:SCALE_ZEROPOINT, 1:FRACTIONAL_LENGTH)\""
+  },
+  "setters": {
+   "SetOperandScaleQuantInfo(int,float,unsigned int,float,float,unsigned int)": "libeden_model.so+0x22aa0",
+   "SetOperandFLQuantInfo(int,unsigned int,unsigned int,unsigned int)": "libeden_model.so+0x22ad4"
+  },
+  "modes": [
+   "AsymmQuantization",
+   "AsymmDequantization",
+   "InverseCFU",
+   "Normalization"
+  ],
+  "mode_evidence": "libeden_model.so .rodata 0x4d838 Normalization / 0x4d846 NCP / 0x4d84a InverseCFU / 0x4d855 AsymmQuantization / 0x4d867 AsymmDequantization",
+  "per_axis": "SUPPORTED - libeden_model.so .rodata 0x54e38 \"scale[%zu]=[%f]\" (indexed scale array) vs single 0x54bca \"scale=[%f]\" + 0x54c08 \"zeroPoint=[%d]\"",
+  "symmetry": "ASYMMETRIC - zeroPoint is a distinct field (0x54c08) and AsymmQuantization/AsymmDequantization are named modes; symmetric-only mode not found",
+  "negative_coefficients": "no determined - the scale is stored as float (%f) and the NCP IR field SCALE (0x5926b) is a scalar; sign handling of negative convolution coefficients is decided in the off-device CRANE/IR compiler (libcrane_compiler.so / libir.so), not in libeden_model.so",
+  "bit_width": "16-bit outputs explicitly supported (0x5799c \"CHECKING if QUANTIZATION provides 16bit output\", 0x57b02 ASYMMQUANTIZATION, 0x57c75 DEQUANT, 0x57ee2/0x57f35 InverseCFU)",
+  "ncp_ir_fields": [
+   "IFM",
+   "MEAN",
+   "SCALE_OUT",
+   "ZERO_POINT_OUT",
+   "SCALE",
+   "FRAC_LEN",
+   "ANCHORS",
+   "COLS_IN_CELL",
+   "LINES_IN_CELL",
+   "INTERLEAVED_SLICES",
+   "IDPS",
+   "UNITSIZE",
+   "PERM",
+   "REDUCTION_INDICES",
+   "SPLIT_DIM",
+   "FILTER",
+   "BIAS",
+   "PADDING_SHAPE",
+   "PADDING_VALUE",
+   "KEY",
+   "STRIDES",
+   "UNPACK",
+   "BEGIN",
+   "END"
+  ],
+  "ncp_ir_fields_evidence": "libeden_model.so .rodata 0x59121..0x592f0 + pointer array at .data.rel.ro 0x77200/0x77328",
+  "compile_options": [
+   "NPUC_VERSION",
+   "NCP_VERSION",
+   "OPT_LEVEL",
+   "SOC_TYPE",
+   "QUANT_MODE",
+   "QUANT_BW",
+   "QUANT_DEV",
+   "HW_CFU",
+   "NQ_FOLDING",
+   "BINDING_OFM"
+  ],
+  "compile_options_evidence": "libeden_model.so .data.rel.ro 0x77170 (10-entry pointer array), consumed by eden::nn::EdenModelBuilder::GetModelCompileInformationFromMemory (libeden_model.so+0x2bbbc)"
+ },
+ "npu_compiler_op_set": {
+  "source": "libnpuc_graph.so (NPUC::NNGraph*) + libsait_npu_compiler.so, linked into the vendor NNAPI HAL",
+  "ops_observed": [
+   "AvgPool",
+   "Concat",
+   "Conv2D",
+   "Conv2DBackpropInput",
+   "MaxPool",
+   "PReLU",
+   "Pooling",
+   "ReLU6",
+   "Scale",
+   "Sigmoid",
+   "SigmoidCrossEntropyLoss",
+   "Softmax",
+   "SoftmaxWithLoss"
+  ],
+  "param_structs": [
+   "NPUC::NNGraphReluParam",
+   "NPUC::NNGraphConcatParam",
+   "NPUC::NNGraphPoolingParam",
+   "NPUC::NNGraphCropParam",
+   "NPUC::NNGraphSliceParam",
+   "NPUC::NNGraphArgMaxParam",
+   "NPUC::NNGraphEltwiseParam",
+   "NPUC::NNGraphFlattenParam",
+   "NPUC::NNGraphPermuteParam",
+   "NPUC::NNGraphReshapeParam",
+   "NPUC::NNGraphPriorBoxParam",
+   "NPUC::NNGraphConvolutionParam",
+   "NPUC::NNGraphInnerProductParam",
+   "NPUC::NNGraphBlobParam"
+  ],
+  "evidence": "strings of /workspace/tools/rom/vendor_root/lib64/libnpuc_graph.so"
+ },
+ "caveats": [
+  "DeviceOperatorBoard does not distinguish NPU from the second device bit: table +0x3a0 is a byte copy of +0x1d0, so per-op NPU-only support is NOT separable from this artifact.",
+  "The 8 VS4L_VERTEXIOC_* commands and the NCP/IR layout are the authoritative NPU contract; the op-name table is the EDEN (TFLite-level) view of the same pipeline.",
+  "Per-op numeric input-type gates: no determined from userland artifacts (off-device compiler)."
+ ]
+}

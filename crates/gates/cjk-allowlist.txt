@@ -1,0 +1,40 @@
+# Ficheros que PUEDEN contener CJK / cirilico / mojibake.
+#
+# El gate de idioma (`md-gates lang`) prohibe el texto corrupto en TODO el
+# repo, pero hay ficheros donde esos caracteres son el TRABAJO, no el error:
+# los detectores (que necesitan un ejemplo), el utillaje de RE que trabaja
+# con cadenas CJK y los documentos que nombran proyectos extranjeros.
+#
+# Formato:  ruta|motivo
+# Regla: cada linea es una EXCEPCION NOMBRADA.  Si el fichero desaparece, el
+# gate avisa (no deja una excepcion huerfana).
+#
+# MEASURED 2026-12-01: 25 ficheros con 44 hallazgos.  Los 20.357 comentarios
+# en español que quedan en el repo son de la MIGRACION (no de este gate):
+# se avisan, no se bloquean.
+
+crates/gates/src/lang.rs|los fixtures del propio detector (CJK y mojibake de ejemplo)
+crates/gates/src/main.rs|el doc que ENSENA los ejemplos de mojibake
+tools/word-fusion-lint/src/main.rs|el linter de CJK necesita sus propios fixtures
+rust-core/tests/word_fusion_lint.rs|fixtures del linter de CJK
+rust-core/tests/audit_scout_ui.rs|fixture del auditor de la UI
+tools/agy_tests/testproj/README.md|fixture de un proyecto de prueba
+rust-core/src/crypto_scan.rs|analizador de cripto: las cadenas CJK son el objeto de estudio
+rust-core/src/re_obf.rs|desofuscacion: trabaja con cadenas CJK
+rust-core/src/deobf.rs|desofuscacion: trabaja con cadenas CJK
+rust-core/src/gobook.rs|analizador de libros CJK (GOB)
+rust-core/src/sandbox_linux.rs|sandbox con literales CJK de ejemplo
+rust-core/src/pc/backup.rs|copia de seguridad de ficheros con nombres CJK
+rust-core/src/movil/supervisor.rs|supervisor con literales CJK de ejemplo
+rust-core/src/movil/instalar.rs|instalador con literales CJK de ejemplo
+rust-core/src/cache_keepalive.rs|keepalive con literales CJK de ejemplo
+tools/drive-subir-stream.py|un fichero de Drive con nombre CJK
+docs/CATALOGO_AGENTES_CODIGO.md|nombra agentes y proyectos con su nombre original
+docs/COORDINATION.md|nombra agentes y proyectos con su nombre original
+docs/BENCHMARK_AGENTICO_59_PROYECTOS.md|nombra 59 proyectos con su nombre original
+docs/medidas/cursor/08_licencia_precios.md|cita los nombres originales de los productos
+docs/RE_GASTO_DATOS_JAZZTEL.md|cita el nombre original del operador
+docs/RE_DEEPSEEK_CONTRATOS.md|cita el nombre original del proveedor
+docs/PENDIENTES_FLOTA.md|nombra agentes con su nombre original
+docs/MASTER_PLAN.md|nombra proyectos con su nombre original
+docs/ECOSYSTEM_PROJECTS.md|nombra proyectos con su nombre original

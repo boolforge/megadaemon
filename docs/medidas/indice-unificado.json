@@ -1,0 +1,29 @@
+{
+  "funciones": 161682,
+  "con_pseudocodigo": 152605,
+  "pct": 94.39,
+  "por_motor": {
+    "r2dec": 81749,
+    "ghidra-jvm": 54698,
+    "r2ghidra": 16158,
+    "ninguno": 9077
+  },
+  "por_categoria_y_motor": {
+    "autogenerado/r2dec": 25042,
+    "autogenerado/r2ghidra": 46,
+    "blaze-out/r2dec": 49866,
+    "blaze-out/r2ghidra": 15835,
+    "golang-x/ghidra-jvm": 33003,
+    "golang-x/r2dec": 608,
+    "jetski/ghidra-jvm": 11827,
+    "jetski/r2dec": 74,
+    "jetski/r2ghidra": 20,
+    "resto/ghidra-jvm": 1111,
+    "resto/r2dec": 234,
+    "runtime/ghidra-jvm": 6236,
+    "runtime/r2dec": 5781,
+    "runtime/r2ghidra": 257,
+    "third_party/ghidra-jvm": 2521,
+    "third_party/r2dec": 144
+  }
+}

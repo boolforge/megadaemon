@@ -1,0 +1,348 @@
+{
+ "rutas": [
+  [
+   "rust-core/src/gates.rs",
+   31
+  ],
+  [
+   "rust-core/src/secretos.rs",
+   26
+  ],
+  [
+   "rust-core/src/tool_policy.rs",
+   24
+  ],
+  [
+   "rust-core/src/agent_mejora.rs",
+   23
+  ],
+  [
+   "rust-core/src/mcp_server.rs",
+   23
+  ],
+  [
+   "rust-core/src/agent_digest.rs",
+   20
+  ],
+  [
+   "rust-core/src/quota_guard.rs",
+   20
+  ],
+  [
+   "rust-core/src/llm_gateway.rs",
+   18
+  ],
+  [
+   "rust-core/src/telemetria.rs",
+   18
+  ],
+  [
+   "rust-core/src/self_update.rs",
+   17
+  ],
+  [
+   "rust-core/src/delegate.rs",
+   16
+  ],
+  [
+   "rust-core/src/contexto.rs",
+   15
+  ],
+  [
+   "rust-core/src/webui.rs",
+   14
+  ],
+  [
+   "rust-core/src/board.rs",
+   14
+  ],
+  [
+   "rust-core/src/api_registry.rs",
+   13
+  ],
+  [
+   "rust-core/src/credenciales.rs",
+   12
+  ],
+  [
+   "rust-core/src/agent_adapters.rs",
+   11
+  ],
+  [
+   "rust-core/src/agent_core.rs",
+   11
+  ],
+  [
+   "rust-core/src/crypto_scan.rs",
+   11
+  ],
+  [
+   "rust-core/src/hooks_bridge.rs",
+   11
+  ],
+  [
+   "rust-core/src/antigravity_bridge.rs",
+   10
+  ],
+  [
+   "rust-core/src/api_key.rs",
+   10
+  ],
+  [
+   "rust-core/src/capability.rs",
+   10
+  ],
+  [
+   "rust-core/src/service_identity.rs",
+   10
+  ],
+  [
+   "rust-core/src/cert_vault.rs",
+   9
+  ],
+  [
+   "rust-core/src/skills.rs",
+   9
+  ],
+  [
+   "rust-core/src/acp_sesion_store.rs",
+   9
+  ],
+  [
+   "rust-core/src/re_engine.rs",
+   9
+  ],
+  [
+   "rust-core/src/agent_loop.rs",
+   8
+  ],
+  [
+   "rust-core/src/subagentes.rs",
+   8
+  ],
+  [
+   "rust-core/src/recordings.rs",
+   8
+  ],
+  [
+   "rust-core/src/mcp_ext.rs",
+   8
+  ],
+  [
+   "rust-core/src/message_tree.rs",
+   8
+  ],
+  [
+   "rust-core/src/agent_motor.rs",
+   7
+  ],
+  [
+   "rust-core/src/state_dir.rs",
+   7
+  ],
+  [
+   "rust-core/src/store_manager.rs",
+   7
+  ],
+  [
+   "rust-core/src/service_bus.rs",
+   7
+  ],
+  [
+   "rust-core/src/mcp_control.rs",
+   7
+  ],
+  [
+   "rust-core/src/provider_catalog.rs",
+   6
+  ],
+  [
+   "rust-core/src/compaction_epoch.rs",
+   6
+  ]
+ ],
+ "temas": {
+  "citas verificables (path:line + hash)": [
+   45,
+   42,
+   [
+    "AAnakinJ/baguette :: Tope de presupuesto con tres veredicto y tope efectivo.",
+    "ArunasishRoychowdhuty/arunex-dretro-mcp :: Herramientas sensibles con `confirm: true` obligatorio.",
+    "```bash :: Un solo gateway con varias rutas y degradacion explicita.",
+    "ChiJiun/agentdock :: Política de lenguaje como capa de resolución por scopes con snapshot de versión"
+   ]
+  ],
+  "cuota por ventana y prioridad de gasto": [
+   44,
+   40,
+   [
+    "AAnakinJ/baguette :: Tope de presupuesto con tres veredicto y tope efectivo.",
+    "ChiJiun/agentdock :: Política de lenguaje como capa de resolución por scopes con snapshot de versión",
+    "DennisRom001/QuotaPulse :: El precio del subscription se compara con el precio de la API, y la caché se cuenta como a",
+    "Dryxio/reagent :: Condiciones de éxito independientes y conservadoras."
+   ]
+  ],
+  "un evento normalizado para todos los backends": [
+   39,
+   33,
+   [
+    "4brewebs/OnYX :: Nucleo con cero dependencias y las implementaciones en \"almas\" aparte.",
+    "AtroxaBot/atroxabot :: Normalización de eventos: un solo tipo `AgentEvent` para todos los backends",
+    "DeliciousBuding/codex-browser-bridge :: Un bridge sobre un runtime ya instalado, en vez de una reimplementación",
+    "```bash :: El mismo personaje, tres renderizadores, una sola logica de animacion."
+   ]
+  ],
+  "medir sin trust (el modelo que responde es el pedido)": [
+   37,
+   35,
+   [
+    "AAnakinJ/baguette :: Tope de presupuesto con tres veredicto y tope efectivo.",
+    "Conner2003/SpecEditor :: La especificación es un grafo, y el grafo se valida.",
+    "DKotsyuba/agent-run :: Aislar las capacidades del worker del entorno que heredan los hijos.",
+    "DennisRom001/QuotaPulse :: El precio del subscription se compara con el precio de la API, y la caché se cuenta como a"
+   ]
+  ],
+  "code mode (una celda llama a las tools)": [
+   27,
+   27,
+   [
+    "177911-juling/Juling-Router :: Un único endpoint local con dos protocolos y failover por orden explícito, con cooldowns.",
+    "ArunasishRoychowdhuty/arunex-dretro-mcp :: Herramientas sensibles con `confirm: true` obligatorio.",
+    "AtroxaBot/atroxabot :: Normalización de eventos: un solo tipo `AgentEvent` para todos los backends",
+    "NiceLikeTryce/Codex-Lite :: Filtrar los campos sensibles ANTES de que el modelo pueda ver la pagina."
+   ]
+  ],
+  "credenciales plegadas (copia con rutas)": [
+   23,
+   19,
+   [
+    "BarryAllen53/barry-harness :: Planificador de puntos de cache de prompt por estabilidad de segmento.",
+    "```bash :: Un solo gateway con varias rutas y degradacion explicita.",
+    "FarisHijazi/cc-proxy :: Credenciales fuera del proceso, transmitidas por dos cabeceras con responsabilidades disti",
+    "Qyrhal/Eunomia :: La prueba de la comprobacion es un valor, no una convencion."
+   ]
+  ],
+  "salidas deterministas en CI": [
+   21,
+   20,
+   [
+    "177911-juling/Juling-Router :: Un único endpoint local con dos protocolos y failover por orden explícito, con cooldowns.",
+    "4brewebs/OnYX :: Nucleo con cero dependencias y las implementaciones en \"almas\" aparte.",
+    "ChiJiun/agentdock :: Política de lenguaje como capa de resolución por scopes con snapshot de versión",
+    "Rigel-Prometheus/auto-resume-for-codex :: Cooldown con el reloj del proveedor, acotado, y re-evaluación en el mismo tick."
+   ]
+  ],
+  "config nativa de cada herramienta": [
+   19,
+   16,
+   [
+    "```bash :: El mismo personaje, tres renderizadores, una sola logica de animacion.",
+    "```bash :: Stream unico normalizado y codificadores por dialecto.",
+    "NousResearch/hermes-agent :: Fragmentación del arranque por facetas con fallbacks explícitos",
+    "asale-ai/asale :: La mitad pública del protocolo vive dentro del repo del cliente, y el comentario explica p"
+   ]
+  ],
+  "reservas con dueno y reconciliacion": [
+   17,
+   14,
+   [
+    "```bash :: El registro de etapas con \"que probo y que no\".",
+    "ChiJiun/agentdock :: Política de lenguaje como capa de resolución por scopes con snapshot de versión",
+    "Electron-libre/cardinal :: Managed frente a seeded: el harness distingue lo que posee de lo que solo crea una vez, y ",
+    "```bash :: El worker serializa operaciones en curso antes de morir."
+   ]
+  ],
+  "enrutado con cooldowns y failover": [
+   14,
+   13,
+   [
+    "177911-juling/Juling-Router :: Un único endpoint local con dos protocolos y failover por orden explícito, con cooldowns.",
+    "```bash :: La migracion espera a que la base de datos este libre.",
+    "Rigel-Prometheus/auto-resume-for-codex :: Cooldown con el reloj del proveedor, acotado, y re-evaluación en el mismo tick.",
+    "WindustH/atp :: Un sobre de salida único con códigos de error estables para todas las plataformas"
+   ]
+  ],
+  "cache de prompt (tokens cacheados)": [
+   8,
+   8,
+   [
+    "AtroxaBot/atroxabot :: Normalización de eventos: un solo tipo `AgentEvent` para todos los backends",
+    "BarryAllen53/barry-harness :: Planificador de puntos de cache de prompt por estabilidad de segmento.",
+    "kevinquillen/auryn :: Una cache derivada que nunca es la fuente de verdad, y que se puede desactivar.",
+    "lacucaracha421/chatgpt :: Identidad de la feature cache por hash del modelo y del codigo."
+   ]
+  ],
+  "transaccion con rollback": [
+   8,
+   8,
+   [
+    "Dryxio/reagent :: Condiciones de éxito independientes y conservadoras.",
+    "JairoTorregrosa/askcodex :: Revalidación local del esquema, no sólo del servidor",
+    "NetForgeDev/AiPatch :: Simulacion completa en memoria antes de tocar el disco, con overlay virtual de ficheros.",
+    "anyun-hy/agent-watch :: Aislamiento fail-closed: el gateway local fijado es la unica ruta, y si cae, se corta."
+   ]
+  ],
+  "emulador de terminal en proceso": [
+   6,
+   5,
+   [
+    "GabrieleLozupone/kokon :: Un planificador que resuelve el modo antes de ejecutar nada.",
+    "agent-of-empires/agent-of-empires :: Emulador de terminal en proceso en vez de rascar el panel.",
+    "h4lo-void/bageo-call :: El teléfono real como terminal del agente, con un helper privilegiado mínimo",
+    "```bash :: El daemon posee las terminales; la ventana es un cliente."
+   ]
+  ],
+  "catalogo verificado en compilacion": [
+   4,
+   4,
+   [
+    "Eden-Sun/agents-manager :: Buzón durable de hooks: \"durable\" separado de \"semántico\"",
+    "Suryansh-Dey/llms-client :: La gestion de contexto como estrategia enchufable, con tres políticas ya pensadas.",
+    "logicplanes/kaeso :: El catalogo no enumera proveedores: enumera CAPACIDADES y DIALECTOS.",
+    "ugurboz/openchef :: Revisión cruzada obligatoria entre proveedores distintos."
+   ]
+  ],
+  "fallo silencioso (responde mal sin avisar)": [
+   2,
+   2,
+   [
+    "agentmemoir/clio :: La admision es un gate explícito con motivo, no un filtro silencioso.",
+    "ranjanj1/ai-bugs-by-language :: Medir el \"fallo silencioso\", no el fallo visible."
+   ]
+  ]
+ },
+ "licencias": [
+  [
+   "MIT",
+   136
+  ],
+  [
+   "UNKNOWN (sin licencia)",
+   54
+  ],
+  [
+   "Apache",
+   51
+  ],
+  [
+   "COPYLEFT/NC: agpl",
+   14
+  ],
+  [
+   "COPYLEFT/NC: gpl",
+   11
+  ],
+  [
+   "COPYLEFT/NC: polyform",
+   2
+  ],
+  [
+   "BSD",
+   2
+  ],
+  [
+   "COPYLEFT/NC: mpl",
+   1
+  ]
+ ]
+}

@@ -1,0 +1,98 @@
+#!/bin/sh
+# ===========================================================================
+# megadaemon-movil-autocontenido.sh — UN SÓLO FICHERO CON TODO DENTRO
+# ===========================================================================
+# Qué es: el instalador del móvil con el PAQUETE EMBEBIDO (comprimido) en la
+# misma fichero, como el instalador `.run` de los drivers de NVIDIA o las apps
+# proprietarias de Linux (se descarga uno y se descomprime solo).
+#
+# POR QUÉ (MEDIDO 2026-11-30, móvil): la instalación normal son TRES pasos de
+# red (el script, el bundle y el sha256).  Con cualquiera de los tres caído
+# (o con el CDN de las releases sin responder) el móvil se queda sin daemon.
+# Con este fichero: UNA descarga, CERO red después, y el contenido exacto que
+# se probó (el mismo sha256 va escrito dentro).
+#
+# CÓMO SE USA (desde Termux):
+#   curl -fsSL https://github.com/boolforge/megadaemon/releases/latest/download/megadaemon-movil-autocontenido.sh -o $HOME/md.sh && [ -s $HOME/md.sh ] && su -mm -c "sh $HOME/md.sh"
+#
+# CÓMO FUNCIONA:
+#   1) este script se saca a sí mismo el payload (un tar.gz pegado detrás);
+#   2) comprueba su sha256 (el que va escrito en la cabecera);
+#   3) lo extrae en un temporal y llama al instalador de verdad con
+#      `--bundle-dir` (el paquete ya está dentro: no se descarga nada).
+#
+# CÓDIGO DE SALIDA: el del instalador (0 = listo · 1 = fallos · 2 = no se
+# pudo instalar).
+#
+# ⚠️ Este fichero lo GENERA `tools/crear-movil-autocontenido.sh` (el CI lo
+# publica como asset de la release).  No se edita a mano: se regenera.
+# ===========================================================================
+set -u
+
+SELF="$0"
+PREFIX="${MD_PREFIX:-/data/adb/megadaemon}"
+#PAYLOAD_BYTES=0
+#PAYLOAD_SHA256=""
+
+# --- la cabecera: donde el payload empieza y cuanto mide --------------------
+# El payload va PEGADO detrás de la cabecera, así que su posición se calcula
+# por el tamaño: (tamaño total - tamaño del payload) + 1.
+_cab=$(grep -a -m1 '^#PAYLOAD_BYTES=' "$SELF" 2>/dev/null | cut -d= -f2)
+case "$_cab" in ''|*[!0-9]*) _cab=0 ;; esac
+PAYLOAD_BYTES="$_cab"
+# OJO: el valor va entre comillas en la cabecera => se quitan tambien.
+_sha=$(grep -a -m1 '^#PAYLOAD_SHA256=' "$SELF" 2>/dev/null | cut -d= -f2 | tr -d '\r\n "')
+PAYLOAD_SHA256="$_sha"
+
+if [ "$PAYLOAD_BYTES" -lt 1 ]; then
+  echo "ERROR: este fichero no tiene payload (fue alterado o se copio mal)" >&2
+  echo "       bájalo otra vez con: curl -fsSL <url> -o \$HOME/md.sh" >&2
+  exit 2
+fi
+
+_total=$(wc -c < "$SELF" 2>/dev/null | tr -d ' ')
+case "$_total" in ''|*[!0-9]*) _total=0 ;; esac
+_off=$((_total - PAYLOAD_BYTES + 1))
+if [ "$_off" -lt 1 ]; then
+  echo "ERROR: el fichero esta truncado ($_total B, el payload son $PAYLOAD_BYTES B)" >&2
+  exit 2
+fi
+
+# --- temporal ---------------------------------------------------------------
+DIR="${MD_TMP:-/data/local/tmp}"
+[ -d "$DIR" ] && [ -w "$DIR" ] || DIR="${TMPDIR:-/tmp}"
+WORK="$DIR/md-auto.$$"
+mkdir -p "$WORK" 2>/dev/null || { echo "ERROR: no se pudo crear el temporal en $DIR" >&2; exit 2; }
+cleanup() { rm -rf "$WORK" 2>/dev/null; }
+trap cleanup EXIT INT TERM
+
+# --- sacar el payload -------------------------------------------------------
+echo "=== MEGADAEMON (autocontenido): $PAYLOAD_BYTES B de paquete dentro ==="
+if ! tail -c "+$_off" "$SELF" 2>/dev/null | tar xzf - -C "$WORK" 2>/dev/null; then
+  echo "ERROR: no se pudo descomprimir el paquete (fichero alterado o sin espacio)" >&2
+  exit 2
+fi
+if [ ! -f "$WORK/md/oneliner.sh" ] || [ ! -f "$WORK/pkg/bin/megadaemon-core" ]; then
+  echo "ERROR: el paquete va incompleto (faltan el instalador o el binario)" >&2
+  exit 2
+fi
+
+# --- comprobar que el paquete es el que dice (integridad) -------------------
+if [ -n "$PAYLOAD_SHA256" ] && command -v sha256sum >/dev/null 2>&1; then
+  _got=$(tail -c "+$_off" "$SELF" 2>/dev/null | sha256sum 2>/dev/null | cut -d' ' -f1)
+  if [ "$_got" != "$PAYLOAD_SHA256" ]; then
+    echo "ERROR: el paquete NO cuadra con su sha256" >&2
+    echo "       esperado: $PAYLOAD_SHA256" >&2
+    echo "       obtenido: $_got" >&2
+    exit 2
+  fi
+  echo "  paquete OK (sha256 verificado)"
+elif [ -n "$PAYLOAD_SHA256" ]; then
+  echo "  AVISO: no hay sha256sum: el paquete NO se puede verificar (sigue)"
+fi
+
+# --- instalar (sin red: el paquete ya esta dentro) -------------------------
+# El script del movil (el mismo que el de la release) recibe `--local`: no
+# descarga ni el instalador ni el bundle, y se encarga de las 5 fases
+# (instalar, parar, limpiar, arrancar y VERIFICAR).
+exec sh "$WORK/md/movil.sh" --local="$WORK" ${MD_ARGS:-}
