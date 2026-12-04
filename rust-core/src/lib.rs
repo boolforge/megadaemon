@@ -199,7 +199,7 @@ pub mod github_connector;
 pub mod go_retool;
 pub mod gobook;
 pub mod google_auth;
-pub mod grupo_rutas;
+pub mod route_groups;
 pub mod historial_rechazos;
 pub mod hooks_bridge;
 pub mod hooks_payload;
