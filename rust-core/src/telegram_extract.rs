@@ -898,8 +898,11 @@ fn titulos(conn: &rusqlite::Connection, esquema: &Esquema) -> BTreeMap<i64, Stri
                         // NEGATIVE for a group or a channel and `chats.uid`
                         // keeps the same id as POSITIVE (62 of 62 on the
                         // official client, 0 by the exact uid): the title is
-                        // indexed by both, so a group stops being a number.
+                        // indexed by the id, by its absolute value and by its
+                        // NEGATIVE, because the chat is looked up with the uid
+                        // of the MESSAGES.  A group stops being a number.
                         out.insert(id.abs(), name.clone());
+                        out.insert(-id, name.clone());
                         out.entry(id).or_insert(name);
                     }
                 }
