@@ -85,9 +85,15 @@ Troupe demuestra el patrón exacto que MegaDaemon necesita para su gateway hones
 
 **Reutilización concreta (sin copiar código):** el patrón Ledger<K> es genérico sobre el tipo de petición, así que sirve tanto para el gateway LLM como para el bus ACP como para service_bus.rs. La idea general —**"el transporte es descartable; el registro es la verdad"**— es directamente reutilizable y es del tipo de cosa que MegaDaemon ya necesita para su honestidad de estado.
 
+**Puerto directo:**
+
+- `apps/rune/crates/client/src/ledger.rs` (`Ledger<K>`) -> `rust-core/src/llm_gateway.rs`.
+- `src-tauri/src/host_perimeter/mod.rs` (`main_webview_only`) -> `rust-core/src/tool_policy.rs`.
+- `src-tauri/src/worktree/` (`worktree`) -> `rust-core/src/git_ops.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: permite reutilización con atribución. Sin fricción legal, pero **el gate de propiedad intelectual sigue mandando**: la idea se documenta, el código no se transcribe. El fichero ledger.rs de Troupe **no** se copia; se reimplementa la idea al estilo de MegaDaemon.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Riesgo de acoplamiento a ACP**: Troupe depende fuerte del protocolo ACP. MegaDaemon ya tiene rust-core/src/acp_schema.rs (subconjunto vendorizado del upstream) y protocol_acp/; encaja bien, pero no conviene arrastrar el esquema completo del upstream (54.732 líneas y 8 dependencias, según la nota del propio Cargo.toml de MegaDaemon).
 - **Deuda técnica**: el repo tiene **dos** núcleos (el src-tauri clásico y apps/rune), lo que indica una reescritura en curso. Las ideas aún no están estables; conviene tomar el *concepto*, no la estructura de carpetas.
 - **Riesgo de seguridad al copiar la forma**: si MegaDaemon adopta el perímetro de host, hay que auditar que *todos* los handlers de cockpit_server.rs pasan por él, no sólo los nuevos. Un perímetro aplicado a medias da falsa sensación de seguridad.

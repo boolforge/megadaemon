@@ -19,16 +19,16 @@ Un workspace de terminal para agentes de codificacion (Claude Code, opencode) en
 
 ## Arquitectura
 
-    apps/native/src/
-      layout.rs, actions.rs, agents.rs, hotkey.rs, host.rs, markdown.rs
-      data_dir/            con data_dir/migrate.rs (migracion del perfil)
-      diff/                visor de diffs: comments.rs, patch.rs, rows.rs, stack.rs,
-                          viewer/ (compose, content, data, file_list, helpers, input, rows,
-                          stacked, state, threads, words), worktree.rs
-      page/                superficies por pagina: board_view.rs, code_view.rs, bench_view.rs...
-      installed/            que plugins estan instalados
-      bin/                 wings.rs, wings-plugin-worker.rs, wings-terminal-server.rs, wings-embed.rs
-    plugins (WASM + paginas)
+- apps/native/src/
+-   layout.rs, actions.rs, agents.rs, hotkey.rs, host.rs, markdown.rs
+-   data_dir/            con data_dir/migrate.rs (migracion del perfil)
+-   diff/                visor de diffs: comments.rs, patch.rs, rows.rs, stack.rs,
+-                       viewer/ (compose, content, data, file_list, helpers, input, rows,
+-                       stacked, state, threads, words), worktree.rs
+-   page/                superficies por pagina: board_view.rs, code_view.rs, bench_view.rs...
+-   installed/            que plugins estan instalados
+-   bin/                 wings.rs, wings-plugin-worker.rs, wings-terminal-server.rs, wings-embed.rs
+- plugins (WASM + paginas)
 
 ## Las tres mejores ideas
 
@@ -66,7 +66,7 @@ Un workspace de terminal para agentes de codificacion (Claude Code, opencode) en
 - apps/native/src/installed/ (que plugins estan y con que permisos)
 - apps/native/src/page/ (las superficies que un plugin puede anadir)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/subagentes.rs + rust-core/src/panel.rs + rust-core/src/hooks_bridge.rs + rust-core/src/plugin_data.rs.**
 
@@ -76,9 +76,16 @@ Un workspace de terminal para agentes de codificacion (Claude Code, opencode) en
 
 **Extra reutilizable:** la idea de que el mismo plugin se ejecute desde el MCP y desde la CLI (wings <plugin> <tool>) es un buen patron de MegaDaemon: las tools MCP (mcp_server.rs) y los comandos del daemon deberian compartir una unica capa de operaciones, no dos implementaciones.
 
+**Puerto directo:**
+
+- `apps/native/src/agents.rs` (`agents`) -> `rust-core/src/subagentes.rs`.
+- `apps/native/src/bin/wings-plugin-worker.rs` (`plugin-worker`) -> `rust-core/src/plugin_data.rs`.
+- `apps/native/src/actions.rs` (`actions`) -> `rust-core/src/coordination.rs`.
+- `apps/native/src/diff/comments.rs` (`comments`) -> `rust-core/src/board.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: se documentan las tres ideas; no se copia el codigo de Wings (que ademas es de una app macOS nativa con GPUI, tecnologia que MegaDaemon no usa).
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Solo macOS y Apple Silicon**: GPUI + libghostty-vt sonDecision tecnicas que no aplican al movil Android de MegaDaemon. **La arquitectura es transferible, la pila no.**
 - **0 stars, sin topics, muy reciente**: la validez de las ideas es teorica; el README es la unica evidencia.
 - **El resumen local presupone un modelo on-device**: en Android, el equivalente seria un modelo local en el dispositivo (que el movil de MegaDaemon podria no tener). El fallback (que lo declare el propio agente) hay que disenarlo aparte.

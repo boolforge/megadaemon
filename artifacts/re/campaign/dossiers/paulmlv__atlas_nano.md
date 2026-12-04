@@ -19,16 +19,16 @@ Una herramienta diminuta (52 ficheros) que **etiqueta y contabiliza** las conver
 
 ## Arquitectura
 
-    src/ingest/       lectura de las sesiones locales de Claude y Codex
-      completeness.rs  CUANTO de la sesion esta leida (una sesion truncada no se contabiliza como completa)
-      timing.rs        el intervalo temporal de cada turno
-    src/prices.rs + src/prices.toml   los precios de lista, como dato versionado
-    src/labeler.rs    manda el texto al cliente local para que lo etiquete
-    src/label.rs, src/prompt.rs, prompts/*.md   el prompt y la taxonomia
-    src/report.rs, src/dashboard.rs   el informe y su presentacion
-    src/account.rs    que cuenta se esta usando
-    src/place.rs, src/paint.rs, src/timestamp.rs   presentacion
-    src/config.rs, src/configure.rs, src/cli.rs, src/run.rs
+- src/ingest/       lectura de las sesiones locales de Claude y Codex
+-   completeness.rs  CUANTO de la sesion esta leida (una sesion truncada no se contabiliza como completa)
+-   timing.rs        el intervalo temporal de cada turno
+- src/prices.rs + src/prices.toml   los precios de lista, como dato versionado
+- src/labeler.rs    manda el texto al cliente local para que lo etiquete
+- src/label.rs, src/prompt.rs, prompts/*.md   el prompt y la taxonomia
+- src/report.rs, src/dashboard.rs   el informe y su presentacion
+- src/account.rs    que cuenta se esta usando
+- src/place.rs, src/paint.rs, src/timestamp.rs   presentacion
+- src/config.rs, src/configure.rs, src/cli.rs, src/run.rs
 
 ## Las tres mejores ideas
 
@@ -65,7 +65,7 @@ Una herramienta diminuta (52 ficheros) que **etiqueta y contabiliza** las conver
 - src/prices.toml + src/prices.rs
 - src/report.rs (los numeros), src/taxonomy.rs (la taxonomia y el mapeo de PR)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/agent_mejora.rs + rust-core/src/quota_guard.rs + rust-core/src/price_table.rs.**
 
@@ -75,9 +75,15 @@ Una herramienta diminuta (52 ficheros) que **etiqueta y contabiliza** las conver
 
 **Extra reutilizable:** el modo --confirm (imprimir la estimacion y preguntar antes) y el modo --no-label (solo contabilidad, sin ninguna llamada a modelo) son dos modos de degradacion limpia: **la funcionalidad se puede usar sin la parte que cuesta o que toca la privacidad**. Para MegaDaemon, cuyo agente_motor.rs ya distingue "respuesta real" de "fallo disfrazado", estos dos modos son el mismo principio aplicado a la privacidad.
 
+**Puerto directo:**
+
+- `src/ingest/completeness.rs` (`completeness`) -> `rust-core/src/agent_mejora.rs`.
+- `src/prices.rs` (`prices`) -> `rust-core/src/price_table.rs`.
+- `src/labeler.rs` (`labeler`) -> `rust-core/src/agent_mejora.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: se documentan las ideas; el codigo no se transcribe.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **1 star, sin topics, muy reciente**: sin validacion externa.
 - **Solo lectura de sesiones locales de Claude Code y Codex**: su valor esta atado a los formatos de sesion de esos dos clientes. Cuando esos formatos cambien, el ingestor se rompe. Para MegaDaemon, que ya tiene acp_sesion_store.rs y agent_loop.rs, lo que se toma es el patron (completitud, precios como dato), no el lector.
 - **Riesgo de privacidad**: el texto de las conversaciones se envia al proveedor del cliente. El repo lo documenta (docs/PRIVACY.md y la seccion "what is sent"), pero el principio "no hay servidores propios" no significa "no hay salida de datos". Para MegaDaemon, que maneja material forense, esta distincion hay que mantenerla explicita en la UI.

@@ -34,7 +34,7 @@
 //! ORIGEN
 //!
 //! Trasplantado de `mateusz-szczyrzyca/team-agents`
-//! (`crates/agent-core/src/plan_judge.rs`, MIT) y adaptado: en vez de
+//! (`crates/agent-core/src/plan/judge.rs`, MIT) y adaptado: en vez de
 //! atarse a los tipos `Plan`/`Step`/`ItemId` de aquel repo, el módulo define
 //! `Paso`/`Chequeo`/`EstadoPaso` propios. La lógica de selección de pasos a
 //! juzgar y la de rechazo de comandos son las del upstream.

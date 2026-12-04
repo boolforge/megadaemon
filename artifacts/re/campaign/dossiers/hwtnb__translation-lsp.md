@@ -17,18 +17,18 @@ Un servidor de lenguaje (LSP) que traduce los **comentarios del codigo** y el Ma
 
 ## Arquitectura
 
-    crates/translation-lsp/src/
-      lsp.rs + lsp/                el servidor: document (con history e indexed_text),
-                                  preview (cache, files, markdown), server (con
-                                  administration, commands, lifecycle, menu, parts,
-                                  scheduler, selection, stored_lenses, symbol_hover,
-                                  translation, worker), activity, ui
-      providers/                   admission.rs (la admision), anthropic/, api_key/
-                                  (con command.rs y terminal.rs), chat_completions/,
-                                  chatgpt/ (con auth/ y auth_store), deepl, dictionary,
-                                  credential_directory, error/
-      config/                      config.rs + submodulos, incluido disk_cache.rs
-      language.rs, lsp/language.rs  la deteccion de comentarios en 40+ lenguajes
+- crates/translation-lsp/src/
+-   lsp.rs + lsp/                el servidor: document (con history e indexed_text),
+-                               preview (cache, files, markdown), server (con
+-                               administration, commands, lifecycle, menu, parts,
+-                               scheduler, selection, stored_lenses, symbol_hover,
+-                               translation, worker), activity, ui
+-   providers/                   admission.rs (la admision), anthropic/, api_key/
+-                               (con command.rs y terminal.rs), chat_completions/,
+-                               chatgpt/ (con auth/ y auth_store), deepl, dictionary,
+-                               credential_directory, error/
+-   config/                      config.rs + submodulos, incluido disk_cache.rs
+-   language.rs, lsp/language.rs  la deteccion de comentarios en 40+ lenguajes
 
 ## Las tres mejores ideas
 
@@ -67,7 +67,7 @@ Un servidor de lenguaje (LSP) que traduce los **comentarios del codigo** y el Ma
 - crates/translation-lsp/src/lsp/server/scheduler.rs con scheduler/descriptions.rs
 - crates/translation-lsp/src/config/{disk_cache.rs,limits.rs}
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/secretos.rs + rust-core/src/api_key.rs + rust-core/src/redact_forma.rs + rust-core/src/eventos.rs.**
 
@@ -77,9 +77,16 @@ Un servidor de lenguaje (LSP) que traduce los **comentarios del codigo** y el Ma
 
 **Extra reutilizable:** el patron de un unico binario servidor que sirve a varios clientes (Zed y VS Code) es el mismo que el de MegaDaemon con el cockpit web y el MCP: **un nucleo, varias fronteras**. Y el hecho de que el LSP separe el "documento con historia" del "estado actual" es el mismo criterio con el que acp_sesion_store.rs separa la sesion de sus turnos.
 
+**Puerto directo:**
+
+- `crates/translation-lsp/src/providers/admission.rs` (`admission`) -> `rust-core/src/secretos.rs`.
+- `crates/translation-lsp/src/providers/api_key/command.rs` (`command`) -> `rust-core/src/credenciales.rs`.
+- `crates/translation-lsp/src/lsp/document/history.rs` (`history`) -> `rust-core/src/agent_loop.rs`.
+- `crates/translation-lsp/src/lsp/server/scheduler.rs` (`scheduler`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: ideas documentadas, codigo no copiado.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **0 stars, sin topics, reciente**: sin validacion externa. Ademas los binarios no estan firmados, lo que el propio README reconoce.
 - **Producto de editor (Zed y VS Code)**: el contexto es el de un desarrollador en un PC. Lo transferible a MegaDaemon son las tres reglas (no destructividad, admision de credenciales, fail-closed de salida), no la aplicacion.
 - **El cache de traduccion y el LSP dependen de APIs externas con coste**: un servidor LSP que llama a un LLM en cada hover es caro si no se cachea bien. El repo lo resuelve con cache e historial, pero el riesgo de coste existe y es el mismo que tiene el motor de MegaDaemon con el gateway.

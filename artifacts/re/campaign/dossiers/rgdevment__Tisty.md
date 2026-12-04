@@ -20,26 +20,26 @@ Una app de escritorio (Windows y macOS) que es a la vez un gestor de notas/docum
 
 ## Arquitectura
 
-    crates/tisty-core/
-      brain/        el grafo: network.rs, nodes.rs, linked.rs, card.rs, decided.rs,
-                    reading.rs, alike/ (dictionary, likeness, spoken, tracks, typos, words)
-      agents/       ficheros de agente: found.rs, gate.rs, hook_run.rs, hook_yes.rs,
-                    agreeing.rs, joined.rs, homes.rs, builtin.rs (+ fixtures de AGENTS.md,
-                    CLAUDE.md, SKILL.md, copilot-instructions.md)
-      model/        tipos
-      relay/        transporte
-      docs/, ics/   documentos y calendarios
-      store/, history/
-    crates/tisty-cli/src/
-      mcp.rs        el servidor MCP
-      mcp/          45 verbos: saying, moving, opening, closing, reviewing, dropping,
-                    handing, helping, remembering, relaying, prompting, ...
-      hook.rs, hooks.rs, run_hook.rs
-    crates/tisty-carrier/src/cloud/, tisty-webdav/, tisty-google/, tisty-onedrive/
-    app/src-tauri/src/
-      admitting.rs  el gate de admisión de dispositivos
-      answers/      (153) las superficies que el agente puede leer
-      wiring/       (47)
+- crates/tisty-core/
+-   brain/        el grafo: network.rs, nodes.rs, linked.rs, card.rs, decided.rs,
+-                 reading.rs, alike/ (dictionary, likeness, spoken, tracks, typos, words)
+-   agents/       ficheros de agente: found.rs, gate.rs, hook_run.rs, hook_yes.rs,
+-                 agreeing.rs, joined.rs, homes.rs, builtin.rs (+ fixtures de AGENTS.md,
+-                 CLAUDE.md, SKILL.md, copilot-instructions.md)
+-   model/        tipos
+-   relay/        transporte
+-   docs/, ics/   documentos y calendarios
+-   store/, history/
+- crates/tisty-cli/src/
+-   mcp.rs        el servidor MCP
+-   mcp/          45 verbos: saying, moving, opening, closing, reviewing, dropping,
+-                 handing, helping, remembering, relaying, prompting, ...
+-   hook.rs, hooks.rs, run_hook.rs
+- crates/tisty-carrier/src/cloud/, tisty-webdav/, tisty-google/, tisty-onedrive/
+- app/src-tauri/src/
+-   admitting.rs  el gate de admisión de dispositivos
+-   answers/      (153) las superficies que el agente puede leer
+-   wiring/       (47)
 
 ## Las tres mejores ideas
 
@@ -85,9 +85,16 @@ Una app de escritorio (Windows y macOS) que es a la vez un gestor de notas/docum
 
 **Extra reutilizable:** la detección de ficheros de agente (AGENTS.md, CLAUDE.md, SKILL.md, copilot-instructions.md) con sus *fixtures* de forma (agents/fixtures/) y el gate que decide si un hook se ejecuta (agents/gate.rs, hook_run.rs, hook_yes.rs). MegaDaemon ya tiene skills.rs y hooks_bridge.rs; el patrón "fixture que fija la forma esperada + gate que la valida" es barato y reutilizable.
 
+**Puerto directo:**
+
+- `crates/tisty-cli/src/mcp.rs` (`vetted`) -> `rust-core/src/mcp_server.rs`.
+- `app/src-tauri/src/admitting.rs` (`admitting_grant`) -> `rust-core/src/tool_policy.rs`.
+- `crates/tisty-cli/src/mcp/brain/search.rs` (`search`) -> `rust-core/src/board.rs`.
+- `crates/tisty-core/src/agents/gate.rs` (`gate`) -> `rust-core/src/tool_policy.rs`.
+
 ## Riesgos
 
-- **Licencia AGPL-3.0**: la licencia **más restrictiva de la tanda**. AGPL obliga a que, si se modifica el programa y se ofrece por red, se publique el código modificado completo. Para MegaDaemon (que es un daemon que el usuario ejecuta y cuyo servidor de cockpit **sí** se expone por red/tunnel) esto es un problema real: **cualquier código derivado de Tisty que acabe en el daemon tendría que abrirse**. La consecuencia práctica: de este repositorio se pueden **documentar ideas** y poco más. No se debe portar código, ni siquiera fragmentos. El riesgo legal aquí es máximo comparado con MIT o Apache-2.0.
+- **Licencia AGPL-3.0**: el fichero se puede copiar, pero el **conjunto enlazado queda copyleft**: hay que decirlo en la licencia del daemon (o mantener el modulo aislado, sin enlazar). Veredicto de puerto: directo, con esa salvedad.
 - **Sin stars, sin topics, autor único**: la validez de los patrones es real (el código está bien estructurado y tiene mutation testing), pero no hay evidencia de uso a escala.
 - **Producto en otro plano**: Tisty es una app de notas; su conocimiento de agentes es de *integración* (leer/escribir memoria), no de *orquestación*. Lo transferible a MegaDaemon es la disciplina del gate y la superficie MCP, no la lógica de dominio.
 - **Superficie grande**: 3500 ficheros, 153 en answers/ y 113 en mcp/ sólo. El coste de leerlo entero como referencia es prohibitivo; las ideas deben extraerse del subconjunto señalizado arriba.

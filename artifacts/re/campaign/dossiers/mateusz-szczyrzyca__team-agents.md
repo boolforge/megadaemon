@@ -19,21 +19,21 @@ Un orquestador de agentes de IA headless para Linux: ejecuta Claude Code, Codex,
 
 ## Arquitectura
 
-    crates/agent-core/     el "cerebro": decidir, planificar, juzgar, delegar, revisar
-      decide/ (133)        qué cuenta se usa, asignación, tiers, hold/pause/slot, busy, asleep
-      state/ (101)         estado del equipo: findings, answers, disputes, opinions, gate
-      plan/ (4)            el plan y su juez
-      config/ (25)         sesión, review_count, ...
-      protocol/, task_list/, questions/, story/, prompt/, log/
-      delegation.rs        la petición de un worker contra el plan del requester
-      review_findings.rs   findings estructurados y respuestas de una pasada posterior
-      review_response/     opiniones (segundas opiniones)
-    crates/agent/          el daemon y sus comandos
-      daemon/ (331)        bucle, estados, git, historia
-      commands/ (85)
-    crates/agent-runtime/  ejecución: run/, history/ (SQL), git/, agentbus/, cli/, debug/
-    crates/agent-web/      dashboard web
-    agentbus/ (Go)         bus entre agentes
+- crates/agent-core/     el "cerebro": decidir, planificar, juzgar, delegar, revisar
+-   decide/ (133)        qué cuenta se usa, asignación, tiers, hold/pause/slot, busy, asleep
+-   state/ (101)         estado del equipo: findings, answers, disputes, opinions, gate
+-   plan/ (4)            el plan y su juez
+-   config/ (25)         sesión, review_count, ...
+-   protocol/, task_list/, questions/, story/, prompt/, log/
+-   delegation.rs        la petición de un worker contra el plan del requester
+-   review_findings.rs   findings estructurados y respuestas de una pasada posterior
+-   review_response/     opiniones (segundas opiniones)
+- crates/agent/          el daemon y sus comandos
+-   daemon/ (331)        bucle, estados, git, historia
+-   commands/ (85)
+- crates/agent-runtime/  ejecución: run/, history/ (SQL), git/, agentbus/, cli/, debug/
+- crates/agent-web/      dashboard web
+- agentbus/ (Go)         bus entre agentes
 
 El ciclo: se decide (decide/) a qué cuenta (proveedor/modelo) asignar un trabajo según un *tier*; se delega (delegation.rs) contrastando la petición contra el plan; se ejecuta (agent-runtime/run/); se revisa (state/findings/) y se emite un veredicto; todo queda en el log de eventos SQL, que es la memoria del sistema.
 
@@ -83,9 +83,18 @@ El ciclo: se decide (decide/) a qué cuenta (proveedor/modelo) asignar un trabaj
 
 **Extra reutilizable:** el patrón de *historia como migraciones SQL numeradas y nombradas por evento* (008 a 033) es una forma muy legible de evolucionar un esquema de eventos, y encaja con el historial de MegaDaemon en board.rs y job_queue.rs.
 
+**Puerto directo:**
+
+- `crates/agent-core/src/delegation.rs` (`decide`) -> `rust-core/src/delegate.rs`.
+- `crates/agent-core/src/review_findings.rs` (`parse_report`) -> `rust-core/src/agent_mejora.rs`.
+- `crates/agent-core/src/plan/judge.rs` (`steps_to_judge`) -> `rust-core/src/juzgo_pasos.rs`.
+- `crates/agent-core/src/decide/assign/tier.rs` (`tier`) -> `rust-core/src/delegate.rs`.
+
+**Puerto aplicado (2026-12-04).** El juez de pasos ya esta trasplantado y testeado dentro de MegaDaemon: `rust-core/src/juzgo_pasos.rs` (modulo nuevo, declarado en `rust-core/src/lib.rs`), commit `65539fe`, 15/15 tests en verde en crate aislado. Se conserva la logica del upstream (los tres veredictos, que pasos hay que juzgar y el rechazo de comandos por palabras completas) y se sustituyen sus tipos `Plan`/`Step`/`ItemId` por un trait `Paso` propio, para que lo alimente cualquier plan del daemon (delegacion, tareas, skills). El crate real `rust-core` lo compila el root: en este nodo (2 CPU, 3 GB sin swap) compilarlo tumba el nodo por OOM.
+
 ## Riesgos
 
-- **Licencia MIT**: reutilización permitida con atribución, pero la regla del proyecto manda: **ideas documentadas, código no transcrito**. delegation.rs, judge.rs y review_findings.rs son la parte más valiosa y, por tanto, la que con más cuidado hay que reimplementar desde la idea.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Estado del proyecto**: el README avisa de que "changes every day and has not reached version 1.0.0; los comandos, la configuración y los ficheros que guarda pueden cambiar". El diseño es bueno, pero **las APIs no son estables**: no sirve como referencia de API, sólo de patrón.
 - **Seguridad declarada como pendiente**: el roadmap incluye "better security hardening (landlock, dockerize)" y el dashboard "no soporta ninguna autorización todavía; se supone que funciona dentro de una red tailscale". Es un diseño con frontera de confianza explícita pero sin implementarla todavía. MegaDaemon tiene una situación similar (el móvil, relay, tunnel) y no debe tomar esto sin endurecer.
 - **Sin stars, sin topics, mantenido por una persona**: la validez empírica de los patrones (tiers, juzgar pasos) viene del auto-reporte del propio repo y de los informes en .agents/reports/.

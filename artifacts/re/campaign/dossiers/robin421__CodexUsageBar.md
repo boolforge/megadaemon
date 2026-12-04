@@ -1,7 +1,7 @@
 # robin421/CodexUsageBar
 
 - URL: https://github.com/robin421/CodexUsageBar
-- License: unknown (sin fichero LICENSE en la raiz) | Language: Rust | Stars: 1 | Last push: 2026-12-02
+- License: unknown (sin fichero LICENSE en el arbol) | Language: Rust | Stars: 1 | Last push: 2026-12-02
 - Size: 97 files
 
 ## Que es
@@ -19,19 +19,19 @@ Una app de bandeja (menu bar) para ver en un vistazo **cuanta cuota le queda a c
 
 ## Arquitectura
 
-    crates/quota-core/          la libreria pura, sin dependencia de la UI
-      providers/               un modulo por servicio: lee el login local y consulta
-                               la API oficial de cuota
-      alerts.rs                la deduplicacion de avisos por ciclo de reset
-      cache.rs                 la cache con el ultimo valor conocido
-      icon.rs                  el dibujo del icono de bandeja
-      model.rs, format.rs, ctx.rs, error.rs, util.rs
-      bin/usagebar.rs          el CLI (humano o --json)
-    src-tauri/                 bandeja (tray.rs), ventana de panel, refresco temporizado,
-                               notificaciones, ajustes (settings.rs), estado (state.rs)
-    src/ (Svelte)              Panel.svelte, Gauge.svelte, Meter.svelte, Timeline.svelte,
-                               Settings.svelte, ProviderSection.svelte, Hero.svelte, Icon.svelte
-    src/lib/mock.ts            escenarios de mock para la UI
+- crates/quota-core/          la libreria pura, sin dependencia de la UI
+-   providers/               un modulo por servicio: lee el login local y consulta
+-                            la API oficial de cuota
+-   alerts.rs                la deduplicacion de avisos por ciclo de reset
+-   cache.rs                 la cache con el ultimo valor conocido
+-   icon.rs                  el dibujo del icono de bandeja
+-   model.rs, format.rs, ctx.rs, error.rs, util.rs
+-   bin/usagebar.rs          el CLI (humano o --json)
+- src-tauri/                 bandeja (tray.rs), ventana de panel, refresco temporizado,
+-                            notificaciones, ajustes (settings.rs), estado (state.rs)
+- src/ (Svelte)              Panel.svelte, Gauge.svelte, Meter.svelte, Timeline.svelte,
+-                            Settings.svelte, ProviderSection.svelte, Hero.svelte, Icon.svelte
+- src/lib/mock.ts            escenarios de mock para la UI
 
 ## Las tres mejores ideas
 
@@ -68,7 +68,7 @@ Una app de bandeja (menu bar) para ver en un vistazo **cuanta cuota le queda a c
 - src-tauri/src/tray.rs (la bandeja y el icono dinamico)
 - src/components/Icon.svelte y src/lib/brand_icons.ts
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integración principal: rust-core/src/quota_guard.rs + rust-core/src/telemetria.rs + rust-core/src/cockpit_server.rs.**
 
@@ -78,9 +78,17 @@ Una app de bandeja (menu bar) para ver en un vistazo **cuanta cuota le queda a c
 
 **Extra reutilizable:** los lectores de cuota por proveedor (17 modulos, todos leyendo el login local y consultando la API oficial) son una tabla de referencia muy util para el proveedor que MegaDaemon tiene: **Antigravity**, que ya aparece con su modulo agy.rs. Y el patron de "credenciales solo de lectura" (el README lo garantiza: no reescribe auth.json ni .credentials.json) es el minimo razonable que cualquier herramienta que toque credenciales de otro producto debe respetar.
 
+Mecanica del puerto: sin cesion de derechos no se copia el fichero upstream; se **reimplementa** la idea en el modulo destino (200-400 lineas por idea) leyendo el upstream como especificacion y el README como documentacion de la idea.
+**Puerto directo:**
+
+- `crates/quota-core/src/providers/agy.rs` (`agy`) -> `rust-core/src/antigravity_endpoint.rs` (reimplementar: no hay permiso de copiar).
+- `crates/quota-core/src/cache.rs` (`cache`) -> `rust-core/src/quota_guard.rs` (reimplementar: no hay permiso de copiar).
+- `crates/quota-core/src/alerts.rs` (`alerts`) -> `rust-core/src/quota_guard.rs` (reimplementar: no hay permiso de copiar).
+- `crates/quota-core/src/icon.rs` (`icon`) -> `rust-core/src/cockpit_server.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
 
-- **SIN licencia declarada**: no hay LICENSE en la raiz, luego uso no autorizado por defecto. **Solo ideas, jamas codigo**. Es de los repos de la tanda con mas riesgo legal.
+- **No hay cesion de derechos**: el repo no tiene fichero LICENSE en la raiz, asi que **no hay permiso de copiar**. El puerto practico es **reimplementar** la idea (200-400 lineas por idea) en el modulo destino, tomando el upstream como especificacion.
 - **1 star, sin topics, muy reciente**: el producto se ve acabado (tiene scenarios de mock, CLI, internacionalizacion en 4 idiomas, releases multiplataforma), pero sin validacion externa.
 - **El formato de los ficheros de credenciales de terceros es fragil**: leer el login local de Claude Code, Codex o Antigravity significa depender de un formato que no es publico. Cuando esos clientes cambien el formato, los lectores se rompen. Para MegaDaemon, que ya tiene su propio extractor (antigravity_env.rs, antigravity_sessions.rs), esto es un riesgo conocido y asumido.
 - **Multi-plataforma con trampas**: la bandeja en Linux requiere AppIndicator y una extension de GNOME; en macOS requiere plantilla de icono. Multiplicar el trabajo de la UI para un panel de cuota.

@@ -1,7 +1,7 @@
 # Kwinzz/Neuron
 
 - URL: https://github.com/Kwinzz/Neuron
-- License: unknown (sin fichero LICENSE en la raiz) | Language: TypeScript | Stars: 4 | Last push: 2026-12-03
+- License: unknown (sin fichero LICENSE en el arbol) | Language: TypeScript | Stars: 4 | Last push: 2026-12-03
 - Size: 631 files
 
 ## Que es
@@ -19,18 +19,18 @@ Una app de escritorio (Tauri + React) que conduce los **agentes de linea de coma
 
 ## Arquitectura
 
-    src-tauri/src/agents/
-      catalog.rs, events.rs, file_changes.rs, access.rs, activity.rs, oneshot.rs
-      claude/   mod.rs, parser.rs, fixtures/ (background_task, bash_two_turns,
-                context_compact, local_command, permission_write, subagent, task_plan)
-      codex/    mod.rs, parser.rs, limits.rs, fixtures/ (turn_failed, turn_tools)
-      antigravity/ mod.rs, parser.rs, quota.rs, fixtures/ (define_and_invoke, quota,
-                      subagents, task_plan, two_turns)
-    src-tauri/migrations/   thread_runtime, thread_effort, thread_context, tool_changes,
-                           cli_usage_logs, claude_turn_costs, remote_devices,
-                           remote_workspace, device_kind, thread_context_usage,
-                           thread_task_plan, subagent_graph
-    mobile/                 la app movil (React + Tauri Android)
+- src-tauri/src/agents/
+-   catalog.rs, events.rs, file_changes.rs, access.rs, activity.rs, oneshot.rs
+-   claude/   mod.rs, parser.rs, fixtures/ (background_task, bash_two_turns,
+-             context_compact, local_command, permission_write, subagent, task_plan)
+-   codex/    mod.rs, parser.rs, limits.rs, fixtures/ (turn_failed, turn_tools)
+-   antigravity/ mod.rs, parser.rs, quota.rs, fixtures/ (define_and_invoke, quota,
+-                   subagents, task_plan, two_turns)
+- src-tauri/migrations/   thread_runtime, thread_effort, thread_context, tool_changes,
+-                        cli_usage_logs, claude_turn_costs, remote_devices,
+-                        remote_workspace, device_kind, thread_context_usage,
+-                        thread_task_plan, subagent_graph
+- mobile/                 la app movil (React + Tauri Android)
 
 ## Las tres mejores ideas
 
@@ -60,14 +60,14 @@ Una app de escritorio (Tauri + React) que conduce los **agentes de linea de coma
 
 **La idea.** "Pair PCs or headless Linux servers with a 6-digit code (LAN or internet). Drive agents remotely, or run Claude Code, Codex or Antigravity on one paired PC while its file & terminal tools operate on another." Y en la app local, "every chat runs in the background, tracked live in **Live threads** with a **mini-terminal per sub-agent**" (migracion 0016_subagent_graph.sql).
 
-**Por que es buena.** La sesion con codigo corto es la forma mas simple de emparejar sin등록 ni servidor. Y la idea mas interesante es la del **grafo de subagentes con un miniterminal por subagente**: el usuario ve lo que hace cada subagente en tiempo real, sin abrir ventanas. Para MegaDaemon, que ya tiene subagentes.rs y un cockpit web, es el patron exacto que falta: **la visibilidad por subagente**, no solo el estado agregado.
+**Por que es buena.** La sesion con codigo corto es la forma mas simple de emparejar sin registro ni servidor. Y la idea mas interesante es la del **grafo de subagentes con un miniterminal por subagente**: el usuario ve lo que hace cada subagente en tiempo real, sin abrir ventanas. Para MegaDaemon, que ya tiene subagentes.rs y un cockpit web, es el patron exacto que falta: **la visibilidad por subagente**, no solo el estado agregado.
 
 **Donde esta.**
 - src-tauri/migrations/0009_remote_devices.sql, 0011_remote_workspace.sql, 0012_device_kind.sql, 0016_subagent_graph.sql
 - mobile/screens/DevicesScreen.tsx (el emparejamiento desde el movil)
 - La seccion "Multi-agent chats" del README (los Live threads)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/subagentes.rs + rust-core/src/acp_sesion_store.rs + rust-core/src/antigravity_sessions.rs + rust-core/src/cockpit_server.rs.**
 
@@ -77,9 +77,17 @@ Una app de escritorio (Tauri + React) que conduce los **agentes de linea de coma
 
 **Extra reutilizable:** el "contexto de proyecto" (.neuron/context.md con el estado de git) es una idea pequena y muy buena: **el agente recibe, sin pedirlo, un resumen del estado del repositorio en el que trabaja**. Para MegaDaemon, cuyo dominio es el dispositivo, el equivalente es un resumen del estado del movil (bateria, espacio, rooting, version) que se inyecta en el contexto del agente.
 
+Mecanica del puerto: sin cesion de derechos no se copia el fichero upstream; se **reimplementa** la idea en el modulo destino (200-400 lineas por idea) leyendo el upstream como especificacion y el README como documentacion de la idea.
+**Puerto directo:**
+
+- `src-tauri/src/agents/antigravity/parser.rs` (`parser`) -> `rust-core/src/antigravity_sessions.rs` (reimplementar: no hay permiso de copiar).
+- `src-tauri/src/agents/antigravity/fixtures/` (`fixtures`) -> `rust-core/src/antigravity_sessions.rs` (reimplementar: no hay permiso de copiar).
+- `src-tauri/migrations/0016_subagent_graph.sql` (`subagent_graph`) -> `rust-core/src/subagentes.rs` (reimplementar: no hay permiso de copiar).
+- `src-tauri/src/agents/claude/parser.rs` (`parser`) -> `rust-core/src/agent_adapters.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
 
-- **SIN licencia declarada**: no hay LICENSE en la raiz, luego uso no autorizado por defecto. **Solo ideas, jamas codigo**. Uno de los repos de la tanda con mas riesgo legal.
+- **No hay cesion de derechos**: el repo no tiene fichero LICENSE en la raiz, asi que **no hay permiso de copiar**. El puerto practico es **reimplementar** la idea (200-400 lineas por idea) en el modulo destino, tomando el upstream como especificacion.
 - **4 stars, sin topics, muy reciente**: sin validacion externa.
 - **Producto de escritorio Windows/Linux con una app movil**: el emparejamiento entre PCs y servidores headless es un contexto distinto del movil-tunnel-relay de MegaDaemon (que ya tiene sus problemas medidos de 403 y de key rotation).
 - **Depende de la IA de otros**: Neuron no tiene modelo propio; todo su valor esta en el parseo, la orquestacion y la UI. Eso significa que sus ideas son de *integracion*, que es justamente la capa donde esta el trabajo pesado de MegaDaemon.

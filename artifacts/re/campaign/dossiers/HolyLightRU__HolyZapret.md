@@ -19,13 +19,13 @@ Un lanzador de Windows para eludir bloqueos de internet (Discord, YouTube, Teleg
 
 ## Arquitectura
 
-    launcher/rayoflight/   el motor: captura (windivert), paquetes (packet), TLS, DNS,
-                           QUIC, flujos por tecnica (flows/), memoria de lo que funciona
-                           (flows/store.rs), vigilancia (qwatch, watch, bgcheck),
-                           simulador (sim.rs) y banco de pruebas (vtest.rs, vtries.rs)
-    launcher/src/          la app: pestanas por dominio (sitios, listas, herramientas,
-                           diagnostico), UI de problemas y de retirada, reparto al movil
-    bin/, exp-list/        los artefactos y las listas
+- launcher/rayoflight/   el motor: captura (windivert), paquetes (packet), TLS, DNS,
+-                        QUIC, flujos por tecnica (flows/), memoria de lo que funciona
+-                        (flows/store.rs), vigilancia (qwatch, watch, bgcheck),
+-                        simulador (sim.rs) y banco de pruebas (vtest.rs, vtries.rs)
+- launcher/src/          la app: pestanas por dominio (sitios, listas, herramientas,
+-                        diagnostico), UI de problemas y de retirada, reparto al movil
+- bin/, exp-list/        los artefactos y las listas
 
 ## Las tres mejores ideas
 
@@ -63,7 +63,7 @@ Un lanzador de Windows para eludir bloqueos de internet (Discord, YouTube, Teleg
 - launcher/rayoflight/src/vtest.rs y vtries.rs (el banco de pruebas y la contabilidad de intentos)
 - launcher/rayoflight/src/problem.rs y guard.rs (la deteccion de problemas y el guard del motor)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/delegate.rs + rust-core/src/provider_retry.rs + rust-core/src/provider_catalog.rs + crates/gates/.**
 
@@ -73,10 +73,17 @@ Un lanzador de Windows para eludir bloqueos de internet (Discord, YouTube, Teleg
 
 **Extra reutilizable:** la idea de "el motor elige una tecnica distinta por sitio y la recuerda" tiene un equivalente perfecto en el ambito de MegaDaemon: **la tecnica de reintento por proveedor**. Un 429 con cabecera de reintento se maneja distinto de un 429 sin cabecera, un timeout distinto de un stream cortado a la mitad, y un 401 distinto de un 403. Hoy provider_retry.rs trata eso como un caso; la idea es tratarlo como una **estrategia por proveedor, memorizada y priorizada**.
 
+**Puerto directo:**
+
+- `launcher/rayoflight/src/flows/store.rs` (`store`) -> `rust-core/src/delegate.rs`.
+- `launcher/rayoflight/src/bgcheck.rs` (`bgcheck`) -> `rust-core/src/quota_guard.rs`.
+- `launcher/rayoflight/src/sim.rs` (`sim`) -> `crates/gates/`.
+- `launcher/rayoflight/src/flows/confirm.rs` (`confirm`) -> `rust-core/src/agent_motor.rs`.
+
 ## Riesgos
 
-- **Licencia GPL-3.0**: la licencia copyleft mas restrictiva (junto con AGPL). Un derivado que se distribuya tiene que abrirse. **De aqui se documentan ideas; no se porta codigo**. El motor (rayoflight) es ademas codigo de evasion de censura: mas alla de la licencia, hay una consideracion etica sobre que se documenta y que no.
+- **Licencia GPL-3.0**: el fichero se puede copiar, pero el **conjunto enlazado queda copyleft** (la GPL no tiene la clausula de red de la AGPL, pero el enlazado sigue siendo copyleft): hay que decirlo en la licencia del daemon. Veredicto de puerto: directo, con esa salvedad.
 - **41 stars, sin topics, en ruso**: la documentacion (que es la parte mas valiosa) esta en ruso; esta tanda no la ha traducido, de modo que las citas del README son del original. La validez tecnica de los metodos de elusion depende del ISP y del momento.
 - **Windows + WinDivert + privilegios de administrador**: nada de esto es aplicable a Android. La abstraccion (motor con memoria y simulador) si lo es; el mecanismo no.
 - **Empaquetado con binarios .bin y DLL/SYS de WinDivert**: son binarios de terceros incluidos en el repo, con sus propias licencias (THIRD-PARTY-NOTICES.txt). No son copiables.
-- **Riesgo deCopyleft**: incluso la *idea* de "motor con memoria por sitio" es generica y no_copyleft, pero si alguien reproduce el diseno de RayOfLight con sus mismas rutas de ficheros, la frontera se difumina. La practica del proyecto (documentar la idea con rutas, reimplementar en otro estilo) es la correcta.
+- **Copyleft**: el motor de launcher/rayoflight/ es GPL-3.0 y el fichero portado a rust-core/src/ conserva su cabecera.

@@ -1,7 +1,7 @@
 # litongjava/deepseek-code
 
 - URL: https://github.com/litongjava/deepseek-code
-- License: unknown (sin fichero LICENSE en la raíz) | Language: Rust | Stars: 0 | Last push: 2026-12-03
+- License: unknown (sin LICENSE en la raiz; el MIT de crates/cli/LICENSE es del subcrate, no del proyecto) | Language: Rust | Stars: 0 | Last push: 2026-12-03
 - Size: 2587 files
 
 ## Que es
@@ -19,14 +19,14 @@ Un monorepo con dos productos: **deepseek-code-cli** y **deepseek-code-desktop**
 
 ## Arquitectura
 
-    crates/core/          dominio: sesiones, contexto, compaction, permisos, MCP, providers
-    crates/cli/           comandos, TUI, background commands, compaction, memoria, SDK
-    crates/foundation/    primitivas compartidas
-    crates/computer-use/  control del escritorio
-    crates/toolscript/    mini-lenguaje de herramientas
-    src-tauri/            backend de escritorio, bridge HTTP, worker
-    src/ (React)          front del desktop
-    .agents/experience/   (60+ notas markdown) — memoria de experiencia del motor
+- crates/core/          dominio: sesiones, contexto, compaction, permisos, MCP, providers
+- crates/cli/           comandos, TUI, background commands, compaction, memoria, SDK
+- crates/foundation/    primitivas compartidas
+- crates/computer-use/  control del escritorio
+- crates/toolscript/    mini-lenguaje de herramientas
+- src-tauri/            backend de escritorio, bridge HTTP, worker
+- src/ (React)          front del desktop
+- .agents/experience/   (60+ notas markdown) — memoria de experiencia del motor
 
 El crates/core es el núcleo reusable; el CLI y el desktop son dos *fronteras* sobre el mismo núcleo. Esa separación (núcleo headless, fronteras múltiples) es la idea estructural más valiosa del repo, y encaja directamente con el criterio "la biblioteca se ejecuta en proceso y el binario es un wrapper" que ya usa crates/gates/ en MegaDaemon.
 
@@ -66,9 +66,16 @@ El crates/core es el núcleo reusable; el CLI y el desktop son dos *fronteras* s
 
 **Reuso de bajo coste y alto valor**: el nombre-del-síntoma como índice. crates/gates/ ya produce hallazgos con clase y detalle (struct Hallazgo en crates/gates/src/lib.rs). Añadir un **slug estable** al hallazgo y escribirlo en agent_mejora.rs convierte el gate en un productor de notas.
 
+**Puerto directo:**
+
+- `crates/cli/src/compaction.rs` (`token_threshold`) -> `rust-core/src/compaction_epoch.rs` (reimplementar: no hay permiso de copiar).
+- `crates/cli/src/session/mcp_owner.rs` (`mcp_owner`) -> `rust-core/src/job_queue.rs` (reimplementar: no hay permiso de copiar).
+- `crates/cli/src/memory.rs` (`memory`) -> `rust-core/src/agent_mejora.rs` (reimplementar: no hay permiso de copiar).
+- `crates/cli/src/doctor_commands/experience.rs` (`experience`) -> `rust-core/src/skills.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
 
-- **SIN licencia declarada**: no hay fichero LICENSE en la raíz, luego **uso no autorizado por defecto**. Todo lo anterior es *documentación de ideas*, y sólo eso: **no se puede copiar ni portar código**. Es el repositorio de la tanda con más riesgo legal y el que exige más disciplina en el gate de propiedad intelectual. Documentar ideas genéricas ("nota por síntoma", "lease de encarnación") no viola nada; copiar un módulo, sí.
+- **No hay cesion de derechos**: el repo no tiene fichero LICENSE en la raiz, asi que **no hay permiso de copiar**. El puerto practico es **reimplementar** la idea (200-400 lineas por idea) en el modulo destino, tomando el upstream como especificacion.
 - **Sin stars y sin topics**: proyecto sin tracción pública. La calidad del diseño puede ser alta, pero la **validez empírica** no está respaldada por uso real. Las notas .agents/experience/ son auto-reportadas por el propio repo.
 - **Proveedor de modelos dudoso**: el repo se autodenomina "deepseek-code" pero el README dice explícitamente que **no es un producto oficial** y que envuelve APIs de terceros, con las implicaciones de licencia que eso tiene. Nada de esto es copiable.
 - **Volumen de superficie**: 2587 ficheros. Las ideas son extrapolables; la base de código no es revisable en profundidad en esta tanda, y las notas de experiencia son **afirmaciones del propio repo**, no verificaciones independientes.

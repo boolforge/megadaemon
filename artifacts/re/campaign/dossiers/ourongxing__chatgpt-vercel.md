@@ -19,16 +19,16 @@ El clon de ChatGPT desplegado en Vercel que mas estrellas tiene de la tanda (320
 
 ## Arquitectura
 
-    server/api/ai.post.ts   el proxy a OpenAI (streaming SSE)
-    shared/env.ts, shared/types.ts
-    src/store.ts            estado global (nanostores)
-    src/components/Chat/    InputBox, MessageAction, MessageContainer, MessageItem,
-                           SettingAction, SlashSelector, index
-    src/components/Common.tsx, Header.tsx, PrefixTitle.tsx, ThemeToggle.tsx
-    src/pages/index.tsx, src/pages/session/[id].tsx (una ruta por conversacion)
-    src/hooks/index.ts, src/utils/{index,parse,storage}.ts
-    src/utils/tokens/       tokenizador BPE propio
-    src/workers/            tokens.worker.ts, markdown.worker.ts
+- server/api/ai.post.ts   el proxy a OpenAI (streaming SSE)
+- shared/env.ts, shared/types.ts
+- src/store.ts            estado global (nanostores)
+- src/components/Chat/    InputBox, MessageAction, MessageContainer, MessageItem,
+-                        SettingAction, SlashSelector, index
+- src/components/Common.tsx, Header.tsx, PrefixTitle.tsx, ThemeToggle.tsx
+- src/pages/index.tsx, src/pages/session/[id].tsx (una ruta por conversacion)
+- src/hooks/index.ts, src/utils/{index,parse,storage}.ts
+- src/utils/tokens/       tokenizador BPE propio
+- src/workers/            tokens.worker.ts, markdown.worker.ts
 
 ## Las tres mejores ideas
 
@@ -67,7 +67,7 @@ El clon de ChatGPT desplegado en Vercel que mas estrellas tiene de la tanda (320
 - src/workers/tokens.worker.ts
 - src/components/Chat/InputBox.tsx (la visualizacion del contador)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/agent_loop.rs + rust-core/src/compaction_epoch.rs + web/cockpit_v2.html.**
 
@@ -77,9 +77,15 @@ El clon de ChatGPT desplegado en Vercel que mas estrellas tiene de la tanda (320
 
 **Extra reutilizable:** la paleta difusa (doble barra o doble slash) sobre prompts, conversaciones e historial es un patron de UI de bajo coste y alto uso, y las conversaciones ya tienen URL propia (src/pages/session/[id].tsx: una ruta por conversacion), lo que hace que el enlace sea compartible y que el estado se pueda guardar en la URL.
 
+**Puerto directo:**
+
+- `src/store.ts` (`store`) -> `rust-core/src/agent_loop.rs`.
+- `src/utils/tokens/encodings.ts` (`encodings`) -> `rust-core/src/quota_guard.rs`.
+- `src/components/Chat/InputBox.tsx` (`InputBox`) -> `rust-core/src/meta_agent.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: se documentan las ideas; el tokenizador BPE (que viene de openai/gpt-tokenizer) tiene su propia licencia y NO es copiable.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Codigo de 2023-2024 y API antigua**: el repo usa la API de OpenAI previa a Responses y sin SSR; no compila ni funciona contra los proveedores actuales sin cambios. **No es una referencia de codigo**, es una referencia de ideas de interaccion.
 - **Esquema pequeno (72 ficheros)**: no hay servidor, no hay base de datos, no hay agente. Todo lo interesante esta en la capa de interaccion; el resto del producto no existe.
 - **Riesgo de tomar decisiones de producto, no de arquitectura**: el contexto efectivo y el bloqueo son buenas ideas de UX, pero su encaje en MegaDaemon (un daemon con tabletron, no un chat) hay que pensarlo: el equivalente es "anclar" findings en board.rs, no "bloquear un mensaje".

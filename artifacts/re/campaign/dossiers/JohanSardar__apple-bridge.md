@@ -20,14 +20,14 @@ Un servidor MCP local que da a Claude Code, Codex, Cursor o cualquier agente acc
 
 ## Arquitectura
 
-    contracts/golden/        la FORMA de cada superficie, fijada como JSON (golden = contrato de referencia)
-    design/                  spec, decisiones, milestones con gates, y design/spec/*.md por dominio
-    design/spec/permissions.md, messages.md, mail.md, contacts.md, notes.md, query.md,
-                       oauth.md, passkey.md, clock.md, capture.md, focus.md, maps.md,
-                       recordings.md, shortcuts.md, source-support.md, usage.md, vision.md
-    lab/                    inventario de tests, clasificacion del harness, tareas yaml,
-                       simulador de mundo (sim_world.py) y suite (sim_suite.py)
-    src/ (rust) + Swift (nativo)
+- contracts/golden/        la FORMA de cada superficie, fijada como JSON (golden = contrato de referencia)
+- design/                  spec, decisiones, milestones con gates, y design/spec/*.md por dominio
+- design/spec/permissions.md, messages.md, mail.md, contacts.md, notes.md, query.md,
+-                    oauth.md, passkey.md, clock.md, capture.md, focus.md, maps.md,
+-                    recordings.md, shortcuts.md, source-support.md, usage.md, vision.md
+- lab/                    inventario de tests, clasificacion del harness, tareas yaml,
+-                    simulador de mundo (sim_world.py) y suite (sim_suite.py)
+- src/ (rust) + Swift (nativo)
 
 ## Las tres mejores ideas
 
@@ -57,14 +57,14 @@ Un servidor MCP local que da a Claude Code, Codex, Cursor o cualquier agente acc
 
 **La idea.** Cada agente nuevo debe ser aprobado en un panel nativo del Mac ("Allow"), que aparece sin robar el foco del teclado. Y el nivel de permiso se puede cambiar en cualquier momento: solo lectura (--level read), o preguntar antes de cada escritura (--level approve). El README lo resume asi: "Every new agent must be approved in a native Mac Allow panel (which never steals keyboard focus)."
 
-**Por que es buena.** Combina tres cosas bien resueltas: aprobacion explicita, granularidad por nivel, y **no interrumpir el trabajo del usuario**. Ese ultimo punto es el que casi todos los otros ignoran, y el que masнить afecta al uso diario.
+**Por que es buena.** Combina tres cosas bien resueltas: aprobacion explicita, granularidad por nivel, y **no interrumpir el trabajo del usuario**. Ese ultimo punto es el que casi todos los otros ignoran, y el que mas afecta al uso diario.
 
 **Donde esta.**
 - El panel de aprobacion nativo (Swift) y el modulo Rust que lo expone
 - design/spec/permissions.md
 - contracts/golden/delegation.json e iphone-pairing.json (los contratos de admision)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/tool_policy.rs + rust-core/src/mcp_server.rs + rust-core/src/agent_motor.rs.**
 
@@ -74,10 +74,17 @@ Un servidor MCP local que da a Claude Code, Codex, Cursor o cualquier agente acc
 
 **Extra reutilizable:** los **contratos dorados** (contracts/golden/*.json) son una forma de fijar la forma de una superficie como datos, y verificarla en CI. Para MegaDaemon, que ya vendoriza un subconjunto estable del esquema ACP (acp_schema.rs), la misma disciplina aplicada al catalogo MCP daria una garantia de que el catalogo no crece sin control.
 
+**Puerto directo:**
+
+- `design/spec/permissions.md` (`permissions`) -> `rust-core/src/tool_policy.rs`.
+- `contracts/golden/mcp-surface.json` (`mcp-surface`) -> `rust-core/src/mcp_server.rs`.
+- `design/spec/messages-send-policy-vectors.json` (`policy vectors`) -> `rust-core/src/agent_motor.rs`.
+- `lab/agent/tasks/` (`tasks`) -> `rust-core/src/agent_mejora.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion, pero el gate de propiedad intelectual manda: se documentan las ideas, no se copia codigo. Este repo tiene mucho codigo aprovechable (el modulo de Mensajes, la sincronizacion de SQLite, el panel de permiso), asi que la disciplina tiene que ser estricta.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **solo macOS 26+ en Apple Silicon**: una parte importante del codigo (Swift, las APIs de Mensajes/Mail/Calendar, PhotoKit) no tiene equivalente en Android. El patron de ideas es transferible; el codigo, no.
 - **1 star, sin topics, muy reciente**: sin validacion externa. La calidad del diseno (PRINCIPLES.md, contracts/golden, design/DECISIONS.md) es alta sobre el papel, pero no esta verificada por uso.
-- **El banco de pruebas es de otro repo**: lab/ con tareas yaml y un simulador de mundo es muy€/interesante, pero su contenido no es copiable sin licencia.
+- **El banco de pruebas es de otro repo**: lab/ con tareas yaml y un simulador de mundo; el puerto son las tareas yaml y el harness, con su licencia.
 - **Riesgo de complejidad**: 2368 ficheros para un "puente" a las apps del Mac. La arqueologia del repositorio sugiere que el precio de mantener una superficie grande es alto; para MegaDaemon, que ya tiene 259 modulos en rust-core, la leccion es tomar el patron de presupuesto y el de verificacion, no el volumen.

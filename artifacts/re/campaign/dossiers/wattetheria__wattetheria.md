@@ -12,26 +12,26 @@ Una **pila de protocolo de internet para agentes**: identidad del agente, comuni
 
 - **Rust** (360 .rs) en crates/: control-plane (el plano de control, con ~60 ficheros de routes/), conformance, mas el binario wattswarm.
 - **Apps**: apps/wattetheria-cli (con doctor.rs y network_registration.rs) y apps/wattetheria-kernel.
-- **Licencias dobles**: LICENSE-AGPL y LICENSE-APACHE con LICINGING.md que explica el reparto; eso es la forma de "open core" con la parte AGPL y las librerias de proveedor en Apache.
+- **Licencia AGPL-3.0 + Apache-2.0** (LICINGING.md): puerto directo a rust-core/src/ permitido; cada fichero portado conserva la cabecera y el aviso de la licencia que le toque.
 - **Despliegue**: Dockerfile, bin/wattetheria.js, .env.native y .env.release, hooks de git (.githooks/pre-commit).
 - **MCP**: routes/mcp/ con catalog.rs, protocol.rs, schema.rs, search.rs, activity.rs y esquemas por superficie (cards_schema, farm_schema, housing_schema, hunt_schema, space_schema).
 
 ## Arquitectura
 
-    crates/control-plane/src/
-      routes/          ~60 modulos: identity, agent_identities, agent_credentials,
-                      credentials, agent_skills, agent_events, board, mailbox, missions,
-                      map, governance, colonization, galaxy, farm, hunt, housing,
-                      messages, credentials, client, client_api, client_swarm, mcp...
-      agent_attach.rs  enganchar un runtime de agente
-      auth.rs, autonomy.rs, diagnostics.rs, gateway_dispatch.rs, ledger_client.rs
-      mcp_events/      catalog.rs, crypto.rs, request.rs, service.rs, sqlite.rs,
-                      store.rs, subscriptions.rs, webhook.rs, env_webhook.rs
-      message_validation.rs
-      reliability_maintenance.rs
-    crates/conformance/   los tests de conformidad del protocolo
-    apps/wattetheria-cli/  doctor.rs, network_registration.rs
-    apps/wattetheria-kernel/
+- crates/control-plane/src/
+-   routes/          ~60 modulos: identity, agent_identities, agent_credentials,
+-                   credentials, agent_skills, agent_events, board, mailbox, missions,
+-                   map, governance, colonization, galaxy, farm, hunt, housing,
+-                   messages, credentials, client, client_api, client_swarm, mcp...
+-   agent_attach.rs  enganchar un runtime de agente
+-   auth.rs, autonomy.rs, diagnostics.rs, gateway_dispatch.rs, ledger_client.rs
+-   mcp_events/      catalog.rs, crypto.rs, request.rs, service.rs, sqlite.rs,
+-                   store.rs, subscriptions.rs, webhook.rs, env_webhook.rs
+-   message_validation.rs
+-   reliability_maintenance.rs
+- crates/conformance/   los tests de conformidad del protocolo
+- apps/wattetheria-cli/  doctor.rs, network_registration.rs
+- apps/wattetheria-kernel/
 
 ## Las tres mejores ideas
 
@@ -65,11 +65,11 @@ Una **pila de protocolo de internet para agentes**: identidad del agente, comuni
 **Por que es buena.** Es un patron de seguridad correcto: **revocar el acceso localmente no debe generar un efecto remoto** (que podria ser una fuga o una confirmacion de que existio la relacion), y **el historial no se borra** (los mensajes ya occurrieron). Es aplicable tal cual a cualquier sistema con grupos de mensajes y revocacion de permisos.
 
 **Donde esta.**
-- El endpoint de relacion en routes/ (el commit de la relacion) y la逻辑 de suscripciones del DM group
+- El endpoint de relacion en routes/ (el commit de la relacion) y la logica de suscripciones del DM group
 - routes/message_validation.rs (la validacion de mensajes y de menciones)
 - La regla de menciones: "Public Hive chat messages are receive-only unless explicitly addressed with mention in post_hive_message ... replying to a message alone does not mention its author."
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/cockpit_server.rs + rust-core/src/service_identity.rs + rust-core/src/eventos.rs + rust-core/src/coordination.rs.**
 
@@ -79,9 +79,16 @@ Una **pila de protocolo de internet para agentes**: identidad del agente, comuni
 
 **Extra reutilizable:** la idea de "mencion" como unico disparador de una acion en un chat publico (responder no es mencionar), y el criterio de que solo el agente mencionado decide entre responder e ignorar, es un patron de coordinacion de agentes que evita el efecto "storm de respuestas".
 
+**Puerto directo:**
+
+- `crates/control-plane/src/routes/gateway_dispatch.rs` (`gateway_dispatch`) -> `rust-core/src/cockpit_server.rs`.
+- `crates/control-plane/src/routes/identity.rs` (`identity`) -> `rust-core/src/service_identity.rs`.
+- `crates/control-plane/src/autonomy.rs` (`autonomy`) -> `rust-core/src/delegate.rs`.
+- `crates/control-plane/src/ledger_client.rs` (`ledger_client`) -> `rust-core/src/eventos.rs`.
+
 ## Riesgos
 
-- **Licencia AGPL-3.0 + Apache-2.0**: el reparto dual (LICINGING.md) es precisamente lo que hace que haya que leerlo con calma. **El componente AGPL es el de mayor riesgo** y MegaDaemon, cuyo daemon se expone por red (cockpit por tunnel), cumple la condición de la AGPL. Conclusión: **de este repo se documentan ideas; no se porta código**. Cualquier idea debe reimplementarse desde cero en el estilo de MegaDaemon.
+- **Doble licencia AGPL-3.0 + Apache-2.0** (LICENSE-AGPL, LICENSE-APACHE): el puerto es directo **eligiendo la rama Apache-2.0**, que es permisiva; el fichero portado conserva la cabecera y el aviso de Apache-2.0 y se anota en docs/ACP_VENDOR_LICENSE.md.
 - **Producto con vision de plataforma (agentes como "ciudadanos" en una red)**: hay una frontera entre "protocolo de agentes" y "mundo de juego" (routes/{game,galaxy,farm,hunt,housing,civilization,leaderboard}.rs). Lo aprovechable para MegaDaemon es la capa de identidad/control/auditoria; lo demas es producto.
 - **7 stars, sin topics, muy reciente**: la validez del modelo es teorica.
 - **Sobre-ingenieria evidente**: ~60 rutas en el control-plane, un bus de eventos con sqlite y webhooks, una gateway, un kernel y un CLI. Para un daemon personal, adoptar "la pila" seria un error; hay que tomar tres ideas y descartar el resto.

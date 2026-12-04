@@ -19,26 +19,26 @@ Un binario Rust unico que expone endpoints compatibles con OpenAI, Anthropic y G
 
 ## Arquitectura
 
-    src/
-      accounts.rs              las cuentas (conexiones OAuth y claves)
-      affinity.rs              la AFINIDAD de sesion: que cuenta atende que conversacion
-      affinity/persistence.rs   la afinidad persistida entre reinicios
-      quota.rs                 cuota
-      quota/readings.rs        lecturas de cuota
-      quota/renewal.rs         renovacion
-      quota/saved.rs           cuota guardada (lo que se sabe sin preguntar)
-      banked_resets/           los resets ACUMULADOS: ledger, automation, notices, provider
-      stream_limits.rs         limites durante el streaming
-      stream_accounting_tests.rs  la contabilidad del stream, con tests
-      token_count.rs           conteo de tokens
-      client.rs, clients.rs    una clave por cliente/herramienta
-      admission.rs             admision
-      compat.rs                compatibilidad con CLIProxyAPI
-      provider_sessions.rs, cache.rs, cache_diagnostic_tests.rs
-      antigravity.rs, antigravity/release.rs
-      attribution.rs           atribucion
-      formats/                 traduccion entre formatos (con cache_translation_tests.rs)
-      addresses.rs
+- src/
+-   accounts.rs              las cuentas (conexiones OAuth y claves)
+-   affinity.rs              la AFINIDAD de sesion: que cuenta atende que conversacion
+-   affinity/persistence.rs   la afinidad persistida entre reinicios
+-   quota.rs                 cuota
+-   quota/readings.rs        lecturas de cuota
+-   quota/renewal.rs         renovacion
+-   quota/saved.rs           cuota guardada (lo que se sabe sin preguntar)
+-   banked_resets/           los resets ACUMULADOS: ledger, automation, notices, provider
+-   stream_limits.rs         limites durante el streaming
+-   stream_accounting_tests.rs  la contabilidad del stream, con tests
+-   token_count.rs           conteo de tokens
+-   client.rs, clients.rs    una clave por cliente/herramienta
+-   admission.rs             admision
+-   compat.rs                compatibilidad con CLIProxyAPI
+-   provider_sessions.rs, cache.rs, cache_diagnostic_tests.rs
+-   antigravity.rs, antigravity/release.rs
+-   attribution.rs           atribucion
+-   formats/                 traduccion entre formatos (con cache_translation_tests.rs)
+-   addresses.rs
 
 ## Las tres mejores ideas
 
@@ -75,7 +75,7 @@ Un binario Rust unico que expone endpoints compatibles con OpenAI, Anthropic y G
 - src/usage/store/ (24 ficheros: contabilidad por cliente)
 - src/accounts.rs (limites vivos por suscripcion)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/delegate.rs + rust-core/src/quota_guard.rs + rust-core/src/provider_retry.rs.**
 
@@ -85,9 +85,16 @@ Un binario Rust unico que expone endpoints compatibles con OpenAI, Anthropic y G
 
 **Extra reutilizable:** la "clave por herramienta" con presupuesto propio es el equivalente servidor de lo que MegaDaemon ya hace en el movil con las claves por cliente; y el cliente Android de Fusebox (widget + notificaciones push de cuota agotada) es un patron applicable al aviso de cuota de quota_guard.rs.
 
+**Puerto directo:**
+
+- `src/affinity.rs` (`affinity`) -> `rust-core/src/delegate.rs`.
+- `src/affinity/persistence.rs` (`persistence`) -> `rust-core/src/delegate.rs`.
+- `src/banked_resets/ledger.rs` (`ledger`) -> `rust-core/src/quota_guard.rs`.
+- `src/stream_limits.rs` (`stream_limits`) -> `rust-core/src/llm_gateway.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Pero el gate de propiedad intelectual sigue: la idea de afinidad, de banco de resets y de log explicativo se documentan y se reimplementan; los ficheros affinity.rs y banked_resets/ no se transcriben.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Compatibilidad drop-in con CLIProxyAPI**: eso significa que hay una dependencia de un proyecto externo cuyo estado legal (licencia, origen de los credenciales) no esta verificado aqui. Antes de tomar cualquier idea de este repo hay que cerrar esa cadena.
 - **Credenciales de suscripcion y terminos de servicio**: como en el resto de la tanda, enrutar cuentas de Claude o ChatGPT a traves de un gateway puede violar los terminos del proveedor. Fusebox lo documenta ("Sign in with ... subscriptions"), pero no lo advierte con la claridad de OpenGateway. Riesgo real de suspension de cuentas: es justo el escenario de delegate.rs de MegaDaemon.
 - **2 stars, sin topics, muy reciente**: la madurez de los modulos (affinity, banked_resets) no esta verificada por uso externo.

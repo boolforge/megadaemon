@@ -20,21 +20,21 @@ Un agente de IA **web y autoalojado**: un único servidor guarda todas las conve
 
 ## Arquitectura
 
-    crates/agent-server/      servidor de la conversación: comandos, árbol de agentes, workflows
-      server/tree/            supervisor, agents, profiles, setups, sides, told, following, live
-      server/commands.rs, workflow_commands.rs, profile_commands.rs
-    crates/agent-session/     la sesión: turn, core, runtime, compaction, retry, window, worker
-    crates/agent-store/       persistencia: attachments, changes, images, media, pixels
-    crates/backend-user-shard/ el "shard" por usuario: conversation/ (41 ficheros)
-    crates/backend-database/   esquema y migraciones
-    crates/backend-providers/  vault de cuentas y credenciales
-    crates/machine-manager/   inventario de máquinas del usuario y su almacenamiento
-    crates/runner-protocol/   protocolo servidor ↔ runner (por pipe o red)
-    crates/runner-jobs/       comandos del runner
-    crates/plugin-browser/    Chrome real, con live view
-    crates/plugin-mobile/     simuladores iOS y emuladores Android
-    crates/live-view/         transporte de baja latencia (bwe)
-    crates/plugin-skills/     skills
+- crates/agent-server/      servidor de la conversación: comandos, árbol de agentes, workflows
+-   server/tree/            supervisor, agents, profiles, setups, sides, told, following, live
+-   server/commands.rs, workflow_commands.rs, profile_commands.rs
+- crates/agent-session/     la sesión: turn, core, runtime, compaction, retry, window, worker
+- crates/agent-store/       persistencia: attachments, changes, images, media, pixels
+- crates/backend-user-shard/ el "shard" por usuario: conversation/ (41 ficheros)
+- crates/backend-database/   esquema y migraciones
+- crates/backend-providers/  vault de cuentas y credenciales
+- crates/machine-manager/   inventario de máquinas del usuario y su almacenamiento
+- crates/runner-protocol/   protocolo servidor ↔ runner (por pipe o red)
+- crates/runner-jobs/       comandos del runner
+- crates/plugin-browser/    Chrome real, con live view
+- crates/plugin-mobile/     simuladores iOS y emuladores Android
+- crates/live-view/         transporte de baja latencia (bwe)
+- crates/plugin-skills/     skills
 
 El hilo conceptual: el **árbol de una conversación** (raíz = agente principal, hijos = subagentes) es el objeto central; el servidor lo supervisa; los runners remotos ejecutan; el wire protocol es lo que permite que un runner sobreviva a reconexiones.
 
@@ -82,9 +82,16 @@ El hilo conceptual: el **árbol de una conversación** (raíz = agente principal
 
 **Extra reutilizable:** el aislamiento por usuario (backend-user-shard) y el vault de proveedores con "seal" (backend-providers/src/vault/seal.rs) son ideas de seguridad que MegaDaemon podría mirar para api_key.rs, credenciales.rs y secretos.rs — aunque el contexto (un servidor multiusuario) no es el de MegaDaemon (un daemon personal).
 
+**Puerto directo:**
+
+- `crates/agent-server/src/server/tree/supervisor.rs` (`check_depth`) -> `rust-core/src/subagentes.rs`.
+- `crates/agent-session/src/compaction.rs` (`preflight`) -> `rust-core/src/compaction_epoch.rs`.
+- `crates/runner-protocol/src/wire/kept.rs` (`kept`) -> `rust-core/src/daemon_socket.rs`.
+- `crates/backend-providers/src/vault/seal.rs` (`seal`) -> `rust-core/src/secretos.rs`.
+
 ## Riesgos
 
-- **Licencia Apache-2.0**: la más permisiva con Obligations de esta tanda (hay que conservar los avisos de licencia y declarar las modifications si se distribuye código derivado). **Pero la regla del gate sigue**: las ideas se documentan; el fichero de compactación de jush no se copia. Jush tiene además un NOTICE y una guía de contribución que exigen atribución — algo que hay que respetar incluso citando ideas.
+- **Licencia Apache-2.0**: permiso de copia claro; puerto directo, con la cabecera NOTICE y la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Escala distinta**: jush es un *servidor multiusuario* con shard por usuario, WebRTC (str0m), gVisor y 4964 ficheros. MegaDaemon es un daemon personal que corre en el móvil. Adoptar la **arquitectura** completa sería un error de magnitudes; sólo las tres ideas de arriba son del tamaño correcto.
 - **Madurez**: el README dice "early development. Expect breaking changes between releases", con 32 stars. La validez de los patrones es real (el código está bien estructurado) pero no hay evidencia de uso a escala.
 - **Complejidad de la compactación**: el modelo de "sesión-copia" presupone que el proveedor puede resumir el historial. En MegaDaemon hay proveedores locales (SEERE) y gateways con distinto comportamiento; la compactación debe poder **no** depender del LLM (un resumen mecánico por reglas), algo que el modelo de jush no contempla explícitamente.

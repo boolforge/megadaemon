@@ -6,7 +6,7 @@
 
 ## Que es
 
-Un "workbench" de Claude Code: terminales, agentes, tareas y scratchpads en una sola herramienta, extensible, macOS por ahora, sin cuentas ni sincronizacion ni telemetria. El estado del repo es "WIP: UNDER HEAVY DEVELOPMENT" (lo dice la descripcion del repo), aunque el daemon, el CLI (rup) y la app macOS ya corren. La parte mas 向 interesante del repo no es el producto: es el **sistema de trabajo con agentes** que lleva dentro, y la disciplina documental que lo sostiene (GLOSSARY.md, docs/architecture.md, docs/extension-interface.md y una carpeta .agents/ con skills y datos compartidos).
+Un "workbench" de Claude Code: terminales, agentes, tareas y scratchpads en una sola herramienta, extensible, macOS por ahora, sin cuentas ni sincronizacion ni telemetria. El estado del repo es "WIP: UNDER HEAVY DEVELOPMENT" (lo dice la descripcion del repo), aunque el daemon, el CLI (rup) y la app macOS ya corren. La parte mas interesante del repo no es el producto: es el **sistema de trabajo con agentes** que lleva dentro, y la disciplina documental que lo sostiene (GLOSSARY.md, docs/architecture.md, docs/extension-interface.md y una carpeta .agents/ con skills y datos compartidos).
 
 ## Stack
 
@@ -19,20 +19,20 @@ Un "workbench" de Claude Code: terminales, agentes, tareas y scratchpads en una 
 
 ## Arquitectura
 
-    .agents/
-      builder.md, conflict.md, screen.md, design-critic.md   (roles)
-      data/gates.md, data/harness.md, data/journey.md, data/pr.md, data/work.md  (DATOS COMPARTIDOS)
-      skills/<nombre>/SKILL.md + references/ + scripts/ + agents/openai.yaml
-    docs/            architecture.md, wireframes.md, extension-interface.md
-    GLOSSARY.md     (cada termino lo define el escenario que lo introduce)
-    crates/         desktop y demas (1160 rs, 1302 ts)
-    (143 ficheros .sql, 829 markdown)
+- .agents/
+-   builder.md, conflict.md, screen.md, design-critic.md   (roles)
+-   data/gates.md, data/harness.md, data/journey.md, data/pr.md, data/work.md  (DATOS COMPARTIDOS)
+-   skills/<nombre>/SKILL.md + references/ + scripts/ + agents/openai.yaml
+- docs/            architecture.md, wireframes.md, extension-interface.md
+- GLOSSARY.md     (cada termino lo define el escenario que lo introduce)
+- crates/         desktop y demas (1160 rs, 1302 ts)
+- (143 ficheros .sql, 829 markdown)
 
 ## Las tres mejores ideas
 
 ### 1. El GLOSSARIO donde el escenario que introduce un termino es quien lo define
 
-**La idea.** El repo tiene un GLOSSARY.md con la regla explicita: "Terms are named in GLOSSARY.md; the scenario that introduces a term defines it." Es decir, no hay un diccionario術 abstracto al principio del proyecto: cada termino aparece definido en el escenario (la historia de uso) que lo introduce.
+**La idea.** El repo tiene un GLOSSARY.md con la regla explicita: "Terms are named in GLOSSARY.md; the scenario that introduces a term defines it." Es decir, no hay un diccionario abstracto al principio del proyecto: cada termino aparece definido en el escenario (la historia de uso) que lo introduce.
 
 **Por que es buena.** Es el antidoto contra el glosario que se desincroniza: si el termino solo existe cuando alguien lo usa, no puede quedar huerfano. Y hace que el vocabulario del dominio crezca con el producto en vez de precederlo.
 
@@ -61,7 +61,7 @@ Un "workbench" de Claude Code: terminales, agentes, tareas y scratchpads en una 
 - El comando rup data fork y la variable RUPD_SOCKET (documentados en el README)
 - El daemon rupd con su socket en ~/.roundup/rupd.sock
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/skills.rs + crates/gates/ + rust-core/src/state_dir.rs.**
 
@@ -71,9 +71,15 @@ Un "workbench" de Claude Code: terminales, agentes, tareas y scratchpads en una 
 
 **Extra reutilizable:** el patron de skill con agents/openai.yaml (que declara que modelo debe usarla) es una forma de **fijar el modelo por tarea**, que encaja con la idea de "tier" de cuenta de team-agents y con el enrutado por dificultad de delegate.rs.
 
+**Puerto directo:**
+
+- `.agents/skills/domain-modeling/GLOSSARY-FORMAT.md` (`GLOSSARY-FORMAT`) -> `rust-core/src/skills.rs`.
+- `.agents/data/gates.md` (`gates`) -> `crates/gates/`.
+- `docs/extension-interface.md` (`extension-interface`) -> `rust-core/src/mcp_server.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. El gate de propiedad intelectual se respeta igual: las ideas (glosario por escenario, datos/skills/roles, fork de datos) se documentan y se reimplementan.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **WIP declarado y 0 stars**: el propio repo se marca "UNDER HEAVY DEVELOPMENT"; los ficheros del repo son de 5894 (828 .md, 1302 .ts, 1160 .rs, 842 .tsx) y en su mayoria documentacion y agentes, no codigo de producto. La validez de lo observado se limita a la organizacion del repo.
 - **Producto macOS con dependencia externa (herdr-core)**: la arquitectura esta atada a un stack que MegaDaemon no usa. Solo la capa de organizacion del trabajo con agentes es transferible.
 - **El riesgo mayor es de copia conceptual**: la estructura .agents/ con skills es ahora un patron muy extendido (el propio Anthropic la popularizo). Adoptarla esta bien; copiar sus ficheros de skill seria copiar contenido de terceros.

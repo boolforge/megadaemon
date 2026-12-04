@@ -1,7 +1,7 @@
 # Kukutx/Viper
 
 - URL: https://github.com/Kukutx/Viper
-- License: unknown (multi-licencia por subproyecto: DevMate MIT, TradePilot 212 MIT, XuanShu AGPL-3.0) | Language: JavaScript | Stars: 0 | Last push: 2026-12-03
+- License: unknown (sin LICENSE en la raiz; devmate/ MIT, tradepilot212/ MIT, xuanshu/ AGPL-3.0) | Language: JavaScript/TypeScript | Stars: 2 | Last push: 2026-12-03
 - Size: 983 files
 
 ## Que es
@@ -18,14 +18,14 @@ No es un proyecto sino un **contenedor de proyectos**: un unico repositorio que 
 
 ## Arquitectura
 
-    .github/workflows/<carpeta>*.yml   el CI de cada proyecto, disparado solo si cambia esa carpeta
-    .github/workflows/viper.yml        el gate UNICO de validacion del PR
-    .github/dependabot.yml             dependencias por carpeta
-    .claude-plugin/marketplace.json    el marketplace de plugins
-    manifest.json, versions.json       el manifiesto de Obsidian, sincronizado con tools/obsidian-manifest.mjs
-    devmate/          (Node, MIT)  runtime + extension VS Code + plugin Obsidian + CLI
-    tradepilot212/    (TS, Cloudflare Workers, MIT)
-    xuanshu/         (Python + JS vanilla, AGPL-3.0)
+- .github/workflows/<carpeta>*.yml   el CI de cada proyecto, disparado solo si cambia esa carpeta
+- .github/workflows/viper.yml        el gate UNICO de validacion del PR
+- .github/dependabot.yml             dependencias por carpeta
+- .claude-plugin/marketplace.json    el marketplace de plugins
+- manifest.json, versions.json       el manifiesto de Obsidian, sincronizado con tools/obsidian-manifest.mjs
+- devmate/          (Node, MIT)  runtime + extension VS Code + plugin Obsidian + CLI
+- tradepilot212/    (TS, Cloudflare Workers, MIT)
+- xuanshu/         (Python + JS vanilla, AGPL-3.0)
 
 ## Las tres mejores ideas
 
@@ -42,7 +42,7 @@ No es un proyecto sino un **contenedor de proyectos**: un unico repositorio que 
 
 ### 2. Traer un repositorio CON su historial git, dentro del monorepo, sin perder el blame
 
-**La idea.** Cuando se incorpora un proyecto, no se copia el codigo: se usa git filter-repo --to-subdirectory-filter para traerlo **con todo su historial**, de modo que git log -- <carpeta> y git blame siguen llegando a su primer commit. El README documenta el procedimiento completo, incluido el merge --allow-unrelated-histories y el ajuste de los triggers del workflow.
+**La idea.** Cuando se incorpora un proyecto, el codigo se trae con git filter-repo --to-subdirectory-filter para traerlo **con todo su historial**, de modo que git log -- <carpeta> y git blame siguen llegando a su primer commit. El README documenta el procedimiento completo, incluido el merge --allow-unrelated-histories y el ajuste de los triggers del workflow.
 
 **Por que es buena.** El historial es el conocimiento. Un monorepo que borra la historia de sus componentes pierde la capacidad de responder "por que se cambio esto", que es justo lo que hace falta cuando se audita una decision.
 
@@ -61,7 +61,7 @@ No es un proyecto sino un **contenedor de proyectos**: un unico repositorio que 
 - devmate/runtime/coordination.mjs, engine-state.mjs
 - devmate/runtime/engines/browser-control-{core,runtime,snapshot,actions,schemas}.mjs y engine-io.mjs
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: crates/gates/ + .github/workflows/ de MegaDaemon + rust-core/src/hooks_bridge.rs.**
 
@@ -71,9 +71,15 @@ No es un proyecto sino un **contenedor de proyectos**: un unico repositorio que 
 
 **Extra reutilizable:** el marketplace de plugins (.claude-plugin/marketplace.json) es una forma de publicar N herramientas instalables con un comando, con sus propias versiones. Para los plugins de MegaDaemon (plugin_data.rs) es una idea de distribucion, no de codigo.
 
+**Puerto directo:**
+
+- `.github/workflows/viper.yml` (`Validation Gate`) -> `crates/gates/` (reimplementar: no hay permiso de copiar).
+- `devmate/runtime/connection-recovery.mjs` (`connection-recovery`) -> `rust-core/src/daemon_socket.rs` (MIT: copiar con atribucion).
+- `devmate/runtime/capabilities.mjs` (`capabilities`) -> `rust-core/src/tool_policy.rs` (MIT: copiar con atribucion).
+
 ## Riesgos
 
-- **Licencias mezcladas dentro del mismo repo**: DevMate y TradePilot 212 son MIT, pero **XuanShu es AGPL-3.0**. Eso significa que la licencia del repo **no es uniforme**: cualquier idea extraida de xuanshu/ arrastra AGPL. Regla practica: de este repo se documentan ideas **solo de devmate/ y tradepilot212/** (MIT), y de xuanshu/ solo ideas genéricas no atribuibles a su codigo.
+- **Sin LICENSE en la raiz**: los tres subproyectos traen la suya (devmate/ MIT, tradepilot212/ MIT, xuanshu/ AGPL-3.0), asi que no hay una cesion global. Veredicto de puerto: desde devmate/ y tradepilot212/ se copia con atribucion; desde xuanshu/ el fichero portado lleva cabecera AGPL y el conjunto enlazado queda copyleft; lo que este en la raiz del monorepo se reimplementa.
 - **Codigo muy heterogeneo** (Node, TS, Python, Workers, WASM de Godot): el repositorio es un contenedor, no un proyecto. La profundidad de analisis por subproyecto esta limitada en esta tanda; el dosier se centra en la organizacion del repositorio, que es donde esta el valor transferible.
 - **0 stars, sin topics**: la validez de las ideas organizativas es teorica.
 - **El motor de Godot (engines/godot-*) es un producto entero dentro de un producto**: escala la complejidad por debajo de la superficie visible. Advertencia para no copiar la forma "un repo con N productos" sin el filtro de gate agregado, que es lo que lo hace manejable.

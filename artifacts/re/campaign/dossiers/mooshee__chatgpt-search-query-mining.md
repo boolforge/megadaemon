@@ -16,11 +16,11 @@ Una skill de agente (para Codex y otros hosts que consumen Agent Skills) que con
 
 ## Arquitectura
 
-    skills/chatgpt-query-research/SKILL.md   la instruccion (que es lo que lee el agente)
-    skills/chatgpt-query-research/agents/openai.yaml
-    src/main.rs + bin/query-miner           el parser: extrae consultas, quita duplicados,
-                                          agrupa por intencion del lector, y genera el plan
-    README.md, LICENSE
+- skills/chatgpt-query-research/SKILL.md   la instruccion (que es lo que lee el agente)
+- skills/chatgpt-query-research/agents/openai.yaml
+- src/main.rs + bin/query-miner           el parser: extrae consultas, quita duplicados,
+-                                       agrupa por intencion del lector, y genera el plan
+- README.md, LICENSE
 
 ## Las tres mejores ideas
 
@@ -55,7 +55,7 @@ Una skill de agente (para Codex y otros hosts que consumen Agent Skills) que con
 - La seccion de uso del README (las tres advertencias)
 - La estructura de la skill: el agente recibe el brief, no la respuesta cruda
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/skills.rs + rust-core/src/agent_mejora.rs + rust-core/src/tool_policy.rs.**
 
@@ -65,9 +65,15 @@ Una skill de agente (para Codex y otros hosts que consumen Agent Skills) que con
 
 **Extra reutilizable:** el agente de un repo puede declarar que modelo usar en agents/openai.yaml. Para delegate.rs, que enrutaria por tier de cuenta, esa es la forma de **declarar el modelo por rol de agente**, de modo que el enrutado sea explicable.
 
+**Puerto directo:**
+
+- `src/main.rs` (`query-miner`) -> `rust-core/src/agent_mejora.rs`.
+- `skills/chatgpt-query-research/SKILL.md` (`SKILL`) -> `rust-core/src/skills.rs`.
+- `skills/chatgpt-query-research/agents/openai.yaml` (`openai.yaml`) -> `rust-core/src/delegate.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: las ideas se documentan; el codigo del parser no se copia.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **0 stars, sin topics, 11 ficheros**: la envergadura es minima. El valor esta en el diseno (parser incluido, tres formatos, honestidad del limite), no en la cantidad de codigo.
 - **El valor depende de la premisa**: la idea presupone que se puede copiar la respuesta de ChatGPT, lo cual depende de la sesion y de sus terminos. El propio repo lo acota ("a ChatGPT session you may inspect"), pero el uso real esta en una zona gris.
 - **El dato es de un tercero y no es muy bueno**: la propia skill dice que la lista de consultas no dice volumen de busqueda ni dificultad. Es una idea de contenido, no un metodo de SEO.

@@ -13,21 +13,21 @@ Una app de dictado por voz para Windows y Linux, alternativa libre a Wispr Flow.
 - **Rust** (17 .rs) en src/: app.rs (+ app/unix.rs, app/windows.rs), audio.rs, codex.rs, dashboard.rs, delivery.rs (+ unix/delivery.rs, unix/delivery_linux.rs), library.rs, settings.rs, status.rs, transcription.rs, updater.rs.
 - **UI**: HTML/CSS/JS plano en ui/ (app.css, app.js, index.html, pill.html), sin framework.
 - **Empaquetado**: scripts/package-linux.sh, scripts/package-windows.ps1, scripts/windows-installer.iss (Inno Setup), build.rs.
-- **Licencias**: scripts/licenses.toml + scripts/licenses.hbs (una plantilla de informe) y THIRD-PARTY-LICENSES.txt generado.
+- **Licencia MIT**: puerto directo a rust-core/src/ permitido con la atribucion y el aviso de licencia en el fichero portado.
 - **Docs de diseno**: DESIGN.md, PRODUCT.md, NOTICE.md.
 - **Instalacion**: deb x64 y arm64, Setup.exe de Windows y EXE portable; instalador curl con SHA-256.
 
 ## Arquitectura
 
-    src/audio.rs         captura (push-to-talk)
-    src/transcription.rs  la transcripcion (endpoint propio o via Codex)
-    src/codex.rs          la integracion con la cuenta ChatGPT via Codex
-    src/delivery.rs       la entrega del texto; unix/delivery.rs y unix/delivery_linux.rs
-                        (la entrega es POR PLATAFORMA, con su propio modulo)
-    src/status.rs         el estado (atajo, permisos); unix/status.rs
-    src/app.rs            la maquina de estados, con variantes por unix y windows
-    src/settings.rs, src/dashboard.rs, src/library.rs, src/updater.rs
-    ui/                   la interfaz (pill + panel)
+- src/audio.rs         captura (push-to-talk)
+- src/transcription.rs  la transcripcion (endpoint propio o via Codex)
+- src/codex.rs          la integracion con la cuenta ChatGPT via Codex
+- src/delivery.rs       la entrega del texto; unix/delivery.rs y unix/delivery_linux.rs
+-                     (la entrega es POR PLATAFORMA, con su propio modulo)
+- src/status.rs         el estado (atajo, permisos); unix/status.rs
+- src/app.rs            la maquina de estados, con variantes por unix y windows
+- src/settings.rs, src/dashboard.rs, src/library.rs, src/updater.rs
+- ui/                   la interfaz (pill + panel)
 
 ## Las tres mejores ideas
 
@@ -46,7 +46,7 @@ Una app de dictado por voz para Windows y Linux, alternativa libre a Wispr Flow.
 
 **La idea.** El README dice, sin rodeos: "The Codex integration is unofficial and uses an undocumented ChatGPT endpoint that may change." Y tambien: "Hanasu has no subscription of its own. Provider costs, compatibility, and limits apply." El sitio web del proyecto (mantakamahir.github.io/hanasu/) es la version oficial del manual.
 
-**Por que es buena.** Es el mismo principio que ya实践 en MegaDaemon (el modulo agent_motor.rs: "un motor caido es un estado, no una respuesta"). **Decir por adelantado que la integracion puede romperse es parte del contrato.** En un mundo de endpoints no documentados (Codex, Antigravity, los gateways de suscripcion), esta honestidad vale mas que la funcionalidad.
+**Por que es buena.** Es el mismo principio que ya se practica en MegaDaemon (el modulo agent_motor.rs: "un motor caido es un estado, no una respuesta"). **Decir por adelantado que la integracion puede romperse es parte del contrato.** En un mundo de endpoints no documentados (Codex, Antigravity, los gateways de suscripcion), esta honestidad vale mas que la funcionalidad.
 
 **Donde esta.**
 - La seccion de apertura del README (las dos frases citadas)
@@ -63,19 +63,25 @@ Una app de dictado por voz para Windows y Linux, alternativa libre a Wispr Flow.
 - scripts/licenses.toml, scripts/licenses.hbs, THIRD-PARTY-LICENSES.txt
 - build.rs (el hook del build)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/agent_voice.rs + rust-core/src/antigravity_endpoint.rs + el build de rust-core.**
 
 1. **La honestidad sobre el endpoint no documentado, como norma explicita.** MegaDaemon tiene antigravity_endpoint.rs y antigravity_gateway.rs, que hablan con un endpoint de un cliente no oficial. Adoptar la regla de hanasu: **la cabecera del modulo (el "doc comment" que MegaDaemon ya usa como convencion) debe declarar explicitamente que el endpoint no es oficial y que puede cambiar**, y el estado del motor debe distinguir "endpoint cambiado" de "fallo de red". Es coherente con agent_motor.rs y con la disciplina de "MEASURED" del proyecto.
 2. **La voz como modulo con entrega por plataforma.** agent_voice.rs existe en MegaDaemon. El patron de hanasu (nucleo de voz independiente de la entrega, con una variante por plataforma) evita que la voz quede acoplada a como se inyecta el texto en cada destino. En el caso de MegaDaemon, con destino movil (ADB input text) y destino PC, la entrega por plataforma es exactamente la estructura correcta.
-3. **El informe de licencias generado en el build.** scripts/licenses.toml + licenses.hbs es un patron de tres piezas trivial de adoptar: un fichero de datos, una plantilla y un fichero generado que se verifica en CI (que este regenerado y sin cambios). Con el push protection activo en MegaDaemon, tener tambien el informe de licencias al dia como artefacto verificable es coherente.
+3. **El informe de licencias generado en el build.** scripts/licenses.toml + licenses.hbs es un patron de tres piezas trivial de adoptar: un fichero de datos, una plantilla y un fichero generado que se verifica en CI (que este regenerado y sin cambios). Con el push protection activo en MegaDaemon, tener tambien el informe de licencias al dia como artefacto verificable es coherente. Este patron vive fuera de rust-core/src/ (build.rs + paso de CI que regenera y compara), por eso no aparece en el bloque de puerto directo.
 
 **Extra reutilizable:** la UI como HTML/CSS/JS plano sin framework, con un "pill" flotante y un panel. Para el cockpit de MegaDaemon (que es HTML served por cockpit_server.rs), este es el mismo modelo: cero build de front, cero node, un solo fichero que se sirve. Es la razon por la que el cockpit de MegaDaemon no tiene pipeline de front y sigue siendo desplegable en el movil.
 
+**Puerto directo:**
+
+- `src/delivery.rs` (`delivery`) -> `rust-core/src/agent_voice.rs`.
+- `src/unix/delivery_linux.rs` (`delivery_linux`) -> `rust-core/src/agent_voice.rs`.
+- `src/codex.rs` (`codex`) -> `rust-core/src/antigravity_endpoint.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: las tres ideas se documentan; no se copia codigo.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **8 stars, sin topics, muy reciente**: repo pequeno y bien acotado, pero sin uso externo que valide el diseno.
 - **Windows y Linux de escritorio, no movil Android**: el mecanismo de push-to-talk global, la inyeccion de texto y el atajo global son de escritorio. MegaDaemon corre en Android, donde la voz y la inyeccion de texto tienen otro modelo (accessibility, input method). La idea de separacion es transferible; la mecanica, no.
 - **Dependencia de un endpoint no documentado**: la propia app lo declara. Si el endpoint cambia, la app se rompe; es un riesgo asumido, no resuelto.

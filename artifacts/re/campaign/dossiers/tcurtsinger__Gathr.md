@@ -12,23 +12,23 @@ Una app de escritorio (Tauri) donde varios agentes de IA trabajan **como equipo 
 
 - **Rust** (302 .rs) en crates/gathr (el nucleo) y crates/gathr-app (la app Tauri, con follow.rs, notify.rs, update.rs).
 - **SQLite con 66 migraciones numeradas**: crates/gathr/migrations/0001_init.sql hasta 0066_agent_picture.sql, cada una con el nombre de la capacidad que anade.
-- **Doble licencia**: LICENSE-MIT y LICENSE-APACHE (el patron clasico de "MIT o Apache-2.0").
+- **Doble licencia MIT + Apache-2.0**: puerto directo a rust-core/src/ permitido; el fichero portado conserva el aviso de la licencia elegida.
 - **Design**: DESIGN.md, PRODUCT.md, .impeccable/design-full.md, AGENTS.md.
 - **Permisos de ventana**: crates/gathr-app/capabilities/{folder,theme,window}.json.
 
 ## Arquitectura
 
-    crates/gathr/migrations/   66 migraciones, una por capacidad. Los nombres son la
-                               documentacion del producto:
-      0002_turns, 0003_accounts, 0004_agents, 0005_engine_sessions, 0006_teams,
-      0007_approvals, 0008_tasks, 0011_pauses, 0013_engine_waits, 0015_search,
-      0017_task_heard_in, 0018_check_approvals, 0019_up_to_date_wait, 0020_check_runs,
-      0021_agent_messages, 0025_agent_context, 0027_chat_state, 0028_thinking,
-      0029_review_only, 0030_compact_told, 0034_review_judged, 0035_friction,
-      0036_wait_seen, 0037_landings, 0039_quiet, 0040_review_notes, 0046_asks,
-      0047_plans, 0048_hold, 0049_held_turns, 0053_cut_turns_stopped,
-      0055_topics, 0057_reads, 0058_chat_of_one, 0061_failed_at, 0064_board_lines
-    crates/gathr-app/           la app: follow (seguimiento), notify, update
+- crates/gathr/migrations/   66 migraciones, una por capacidad. Los nombres son la
+-                            documentacion del producto:
+-   0002_turns, 0003_accounts, 0004_agents, 0005_engine_sessions, 0006_teams,
+-   0007_approvals, 0008_tasks, 0011_pauses, 0013_engine_waits, 0015_search,
+-   0017_task_heard_in, 0018_check_approvals, 0019_up_to_date_wait, 0020_check_runs,
+-   0021_agent_messages, 0025_agent_context, 0027_chat_state, 0028_thinking,
+-   0029_review_only, 0030_compact_told, 0034_review_judged, 0035_friction,
+-   0036_wait_seen, 0037_landings, 0039_quiet, 0040_review_notes, 0046_asks,
+-   0047_plans, 0048_hold, 0049_held_turns, 0053_cut_turns_stopped,
+-   0055_topics, 0057_reads, 0058_chat_of_one, 0061_failed_at, 0064_board_lines
+- crates/gathr-app/           la app: follow (seguimiento), notify, update
 
 ## Las tres mejores ideas
 
@@ -64,7 +64,7 @@ Una app de escritorio (Tauri) donde varios agentes de IA trabajan **como equipo 
 - crates/gathr/migrations/0035_friction.sql, 0036_wait_seen.sql, 0039_quiet.sql, 0037_landings.sql, 0038_landing_looks.sql, 0011_pauses.sql, 0049_held_turns.sql
 - crates/gathr/migrations/0008_tasks.sql y 0064_board_lines.sql (el tablero como estado)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/subagentes.rs + rust-core/src/agent_mejora.rs + rust-core/src/tool_policy.rs + rust-core/src/board.rs.**
 
@@ -74,9 +74,16 @@ Una app de escritorio (Tauri) donde varios agentes de IA trabajan **como equipo 
 
 **Extra reutilizable:** la idea de "el estado de una sesion de agente es un objeto con historia de turnos, esperas, aprobaciones y compactaciones" (0027_chat_state, 0028_thinking, 0030_compact_told) es el equivalente del acp_sesion_store.rs de MegaDaemon, y muestra que conviene que el store de sesiones guarde tambien el **por que** de cada espera, no solo el resultado.
 
+**Puerto directo:**
+
+- `crates/gathr/migrations/0035_friction.sql` (`friction`) -> `rust-core/src/agent_mejora.rs`.
+- `crates/gathr/migrations/0018_check_approvals.sql` (`check_approvals`) -> `rust-core/src/tool_policy.rs`.
+- `crates/gathr/migrations/0021_agent_messages.sql` (`agent_messages`) -> `rust-core/src/agent_mejora.rs`.
+- `crates/gathr/migrations/0046_asks.sql` (`asks`) -> `rust-core/src/meta_agent.rs`.
+
 ## Riesgos
 
-- **Doble licencia MIT + Apache-2.0**: es el patron "MIT or Apache-2.0", la combinacion mas permisiva y segura de la tanda. Aun asi, la regla del proyecto se mantiene: ideas documentadas, codigo no copiado.
+- **Doble licencia Apache-2.0 + MIT** (LICENSE-APACHE, LICENSE-MIT): el puerto es directo eligiendo cualquiera de las dos ramas; el fichero portado conserva la cabecera y el aviso de la elegida, y se anota en docs/ACP_VENDOR_LICENSE.md.
 - **0 stars, sin topics, muy reciente, y el propio README marca "Status: early"**: la validez del diseno es teorica, aunque el producto se declara en desarrollo temprano.
 - **Producto de escritorio (Windows y macOS) con cuentas propias**: el contexto de Gathr es el de un usuario con varias cuentas de pago; el de MegaDaemon es un daemon que enruta a cuentas gratuitas por diseño. Las ideas de aprobacion y de medicion son transferibles; la de "lead + equipo" choca con el modelo de delegacion oportunista de delegate.rs.
 - **Riesgo de complexity: 66 migraciones para un producto en estado early** muestran lo que pasa cuando el esquema crece sin una politica de consolidacion. Para MegaDaemon, que ya tiene 259 modulos, el numero de estados posibles es el riesgo real.

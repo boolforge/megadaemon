@@ -19,18 +19,18 @@ Una PaaS donde **tu agente construye la app y Outer la ejecuta**: el agente se c
 
 ## Arquitectura
 
-    crates/outer/src/
-      deploy/         check.rs, manifest.rs, migrate.rs, pipeline.rs   el deploy como pipeline
-      fleet/          cgroups, egress (nft), health, manager, sandbox, supervisor
-      apps/           always_on, delete, domains, local, rename, serving, slug
-      auth/           attribution, cimd, disposable, email, limits, oauth, pages, tokens
-      billing/        downgrade, stripe
-      git/            commit, drafts, export, format, local, manifest, symbol
-      http/           console, console_admin*, console_billing, badge, client_ip, c_js.js
-      access.rs, accounts.rs, age.rs, alerts.rs, browser.rs, cron.rs, d1_backup.rs,
-      collaborators.rs, cookies.rs, handoff.rs, config.rs, db/mod.rs
-    crates/outer/migrations/0001_init.sql ... 0009_signup_attribution.sql
-    crates/outer-guards/   los guards en un crate aparte
+- crates/outer/src/
+-   deploy/         check.rs, manifest.rs, migrate.rs, pipeline.rs   el deploy como pipeline
+-   fleet/          cgroups, egress (nft), health, manager, sandbox, supervisor
+-   apps/           always_on, delete, domains, local, rename, serving, slug
+-   auth/           attribution, cimd, disposable, email, limits, oauth, pages, tokens
+-   billing/        downgrade, stripe
+-   git/            commit, drafts, export, format, local, manifest, symbol
+-   http/           console, console_admin*, console_billing, badge, client_ip, c_js.js
+-   access.rs, accounts.rs, age.rs, alerts.rs, browser.rs, cron.rs, d1_backup.rs,
+-   collaborators.rs, cookies.rs, handoff.rs, config.rs, db/mod.rs
+- crates/outer/migrations/0001_init.sql ... 0009_signup_attribution.sql
+- crates/outer-guards/   los guards en un crate aparte
 
 ## Las tres mejores ideas
 
@@ -67,7 +67,7 @@ Una PaaS donde **tu agente construye la app y Outer la ejecuta**: el agente se c
 - crates/outer/src/fleet/{sandbox.rs, egress.rs, nft.rs, cgroups.rs, health.rs, manager.rs, supervisor.rs}
 - src/apps/serving.rs y src/apps/always_on.rs (el ciclo de vida de la app servida)
 
-## Que podriatoma MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/sandbox_linux.rs + rust-core/src/script_sandbox.rs + crates/gates/ + rust-core/src/deploy (o el equivalente del release).**
 
@@ -77,9 +77,16 @@ Una PaaS donde **tu agente construye la app y Outer la ejecuta**: el agente se c
 
 **Extra reutilizable:** el par de hooks (pre-commit que busca credenciales vivas + pre-push que corre clippy) es barato y esta alineado con el trabajo de MegaDaemon sobre push protection y secretos (crates/redact, secrets.rs). Y "release.sh exige CI verde del commit exacto" evita publicar un commit que nadie ha verificado.
 
+**Puerto directo:**
+
+- `crates/outer/src/deploy/check.rs` (`check`) -> `rust-core/src/agent_motor.rs`.
+- `crates/outer/src/deploy/pipeline.rs` (`pipeline`) -> `rust-core/src/agent_motor.rs`.
+- `crates/outer-guards/src/lib.rs` (`guards`) -> `crates/gates/`.
+- `crates/outer/src/fleet/egress.rs` (`egress`) -> `rust-core/src/sandbox_linux.rs`.
+
 ## Riesgos
 
-- **Licencia Apache-2.0**: permisiva, pero con obligaciones (aviso de licencia, NOTICE, declarar modificaciones) y con una complicacion: el repo declara que **partes derivan de Noite**, tambien Apache-2.0, con NOTICE. El dosier no puede cerrar esa cadena de derivacion, asi que la regla sigue: ideas documentadas, codigo no copiado.
+- **Licencia Apache-2.0**: permiso de copia claro; puerto directo, con la cabecera NOTICE y la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **1 star, sin topics, open beta**: producto en beta, con signup abierto. La validez de los patrones (los tres estados del deploy, los guards por categoria, el fleet) es teorica.
 - **Cloudflare Workers / D1 / Durable Objects**: la arquitectura es de una PaaS serverless; MegaDaemon corre en un movil Android y en un PC. El patron de fleet es transportable, la implementacion (nftables, cgroups) es de servidor Linux con privilegios.
 - **Producto de hosting, no de RE**: Outer no tiene nada de ingenieria inversa ni de agentes de analisis; su valor para MegaDaemon esta en las tres ideas de operacion, no en el dominio.

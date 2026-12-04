@@ -21,16 +21,16 @@ Un orquestador de agentes de escritorio en Rust con GPUI, al estilo de la app de
 
 ## Arquitectura
 
-    crates/agent_core/        el nucleo: spec del harness, eventos, items, tools, rpc, sse,
-                              effort, attachments, login por CLI, container, mcp,
-                              process_tree, read_only
-    crates/claude_harness/    driver, events, items, launch, permissions, diagnostics, parse
-    crates/codex_harness/     driver, events, items, launch, permissions, account
-    crates/copilot_harness/   driver, events, items, launch, permissions, read_only, mcp_log
-    crates/bedrock/           body, profiles, sso
-    crates/copilot_auth/      device, session, store
-    crates/girard/            la app: agents.rs, agent_picker.rs, agent_settings/ (+ isolation.rs),
-                              allow_list.rs, automations.rs, canvas/, archive.rs, app_analytics.rs
+- crates/agent_core/        el nucleo: spec del harness, eventos, items, tools, rpc, sse,
+-                           effort, attachments, login por CLI, container, mcp,
+-                           process_tree, read_only
+- crates/claude_harness/    driver, events, items, launch, permissions, diagnostics, parse
+- crates/codex_harness/     driver, events, items, launch, permissions, account
+- crates/copilot_harness/   driver, events, items, launch, permissions, read_only, mcp_log
+- crates/bedrock/           body, profiles, sso
+- crates/copilot_auth/      device, session, store
+- crates/girard/            la app: agents.rs, agent_picker.rs, agent_settings/ (+ isolation.rs),
+-                           allow_list.rs, automations.rs, canvas/, archive.rs, app_analytics.rs
 
 ## Las tres mejores ideas
 
@@ -38,7 +38,7 @@ Un orquestador de agentes de escritorio en Rust con GPUI, al estilo de la app de
 
 **La idea.** Cada harness (Claude Code, Codex, Copilot CLI) tiene su crate con la misma forma: driver.rs (la ejecucion), events.rs (los eventos que emite), items.rs (las unidades de contenido que produce), launch.rs (el arranque) y permissions.rs (los permisos que pide). Y hay un harness_spec.rs en el nucleo que declara que es un harness. La app no sabe de Claude: sabe de harness.
 
-**Por que es buena.** Es la abstraccion correcta para un producto cuyo valor esta en支持 muchos agentes. La app, el tablero, la revision y el merge se escriben una vez; añadir un harness nuevo es añadir un crate con la misma forma. Y el contrato de permisos por harness (permissions.rs) evita que cada agente tenga su propia nocion de "pide permiso".
+**Por que es buena.** Es la abstraccion correcta para un producto cuyo valor esta en soportar muchos agentes. La app, el tablero, la revision y el merge se escriben una vez; añadir un harness nuevo es añadir un crate con la misma forma. Y el contrato de permisos por harness (permissions.rs) evita que cada agente tenga su propia nocion de "pide permiso".
 
 **Donde esta.**
 - crates/agent_core/src/harness_spec.rs (el contrato)
@@ -67,7 +67,7 @@ Un orquestador de agentes de escritorio en Rust con GPUI, al estilo de la app de
 - crates/girard/src/agents.rs (los estados del worktree: commits, lineas, conflictos)
 - crates/agent_core/src/attachments.rs y effort.rs (la medicion de effort y de coste)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/protocol_acp.rs + rust-core/src/acp_sesion_store.rs + rust-core/src/board.rs + rust-core/src/subagentes.rs.**
 
@@ -77,9 +77,16 @@ Un orquestador de agentes de escritorio en Rust con GPUI, al estilo de la app de
 
 **Extra reutilizable:** el aviso de "Conflicts with main" calculado antes de la fusion (comparando con el destino tal y como se obtuvo por ultima vez) es una comprobacion barata que evita mergear a ciegas. Para MegaDaemon, cuyo historial documenta merges que revierten trabajo ya integrado, esta comprobacion automatica es directamente valiosa.
 
+**Puerto directo:**
+
+- `crates/agent_core/src/harness_spec.rs` (`harness_spec`) -> `rust-core/src/protocol_acp.rs`.
+- `crates/codex_harness/src/permissions.rs` (`permissions`) -> `rust-core/src/tool_policy.rs`.
+- `crates/girard/src/agents.rs` (`agents`) -> `rust-core/src/subagentes.rs`.
+- `crates/girard/src/archive.rs` (`archive`) -> `rust-core/src/agent_mejora.rs`.
+
 ## Riesgos
 
-- **Licencia Apache-2.0**: permisiva con obligaciones (NOTICE, atribucion, declarar modificaciones). Gate de propiedad intelectual: ideas documentadas, codigo no copiado.
+- **Licencia Apache-2.0**: permiso de copia claro; puerto directo, con la cabecera NOTICE y la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **0 stars, sin topics, muy reciente, GPUI y macOS/Linux de escritorio**: la arquitectura es buena, pero el contexto es otro. MegaDaemon corre en Android y en un daemon de headless; la UI Kanban es de escritorio.
 - **Superficie grande**: 536 ficheros para un orquestador. La profundidad de lectura por modulo no es posible en esta tanda; las ideas de arriba son las que la estructura del repo permite confirmar.
 - **Autopilot es un riesgo**: dejar que el tablero mueva tarjetas solo es potente y peligroso. En MegaDaemon, con un motor que ya actua sobre un dispositivo real, la transicion automatica de estados debe tener la misma disciplina de gates que las demas acciones (tool_policy.rs, CapabilityClass).

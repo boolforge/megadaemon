@@ -19,25 +19,25 @@ Una configuracion completa de Claude Code que se copia en cualquier repo: reglas
 
 ## Arquitectura
 
-    AGENTS.md                  base agnostica (rol, mapa de convenciones, git)
-    CLAUDE.md                  importa AGENTS.md y anade notas de Claude Code
-    .claude/project.env        EL PERFIL: comandos, rutas generadas, nombres, trunk
-    .claude/rules/             reglas por camino (core-conventions, testing-conventions)
-    .claude/hooks/commands/    25 hooks: audit, board, comment-pruner, convention-spot-check,
-                              frozen-paths, gate-lock, git-safety, grant, launch-tick, lead,
-                              merge-poll, post-compact-state, protect-generated, push-gate,
-                              quality-checks, ready-check, source-check, store, tool-result-size,
-                              trunk-update, validate-file-naming, verify, worker-fence,
-                              worker-launch, worker-merge, worker-permission, worker-tmux, workers
-    .claude/agents/             8 revisores + comment-pruner (review-correctness, review-perf,
-                              review-qa, review-quality, review-requirements, review-security,
-                              review-simplicity, review-validator)
-    .claude/skills/            adapt-to-project, ci-and-agent-config, lead, pr-ci-review,
-                              review-retro, writing-for-agents
-    .claude/worker/            worker-prompt.md, worker-settings.json, workers.tmux.conf
-    .claude/spot-checks.tsv    los chequeos puntuales, como datos
-    plugins/core/              4 agentes proactivos + 3 skills
-    tools/hooks-rs/            la implementacion Rust de los hooks y la statusline
+- AGENTS.md                  base agnostica (rol, mapa de convenciones, git)
+- CLAUDE.md                  importa AGENTS.md y anade notas de Claude Code
+- .claude/project.env        EL PERFIL: comandos, rutas generadas, nombres, trunk
+- .claude/rules/             reglas por camino (core-conventions, testing-conventions)
+- .claude/hooks/commands/    25 hooks: audit, board, comment-pruner, convention-spot-check,
+-                           frozen-paths, gate-lock, git-safety, grant, launch-tick, lead,
+-                           merge-poll, post-compact-state, protect-generated, push-gate,
+-                           quality-checks, ready-check, source-check, store, tool-result-size,
+-                           trunk-update, validate-file-naming, verify, worker-fence,
+-                           worker-launch, worker-merge, worker-permission, worker-tmux, workers
+- .claude/agents/             8 revisores + comment-pruner (review-correctness, review-perf,
+-                           review-qa, review-quality, review-requirements, review-security,
+-                           review-simplicity, review-validator)
+- .claude/skills/            adapt-to-project, ci-and-agent-config, lead, pr-ci-review,
+-                           review-retro, writing-for-agents
+- .claude/worker/            worker-prompt.md, worker-settings.json, workers.tmux.conf
+- .claude/spot-checks.tsv    los chequeos puntuales, como datos
+- plugins/core/              4 agentes proactivos + 3 skills
+- tools/hooks-rs/            la implementacion Rust de los hooks y la statusline
 
 ## Las tres mejores ideas
 
@@ -75,7 +75,7 @@ Una configuracion completa de Claude Code que se copia en cualquier repo: reglas
 - plugins/core/agents/ (convention-checker, migration-reviewer, security-reviewer, architecture-explainer)
 - El workflow de GitHub Actions que ejecuta el pipeline
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: crates/gates/ + rust-core/src/hooks_bridge.rs + rust-core/src/tool_policy.rs.**
 
@@ -85,9 +85,16 @@ Una configuracion completa de Claude Code que se copia en cualquier repo: reglas
 
 **Extra reutilizable:** la statusline de Rust (directorio, rama en rojo sobre main, modelo, esfuerzo, barra de uso de contexto, limites 5h/7d con cuenta atras, tokens y coste de sesion) es un panel de estado compacto que MegaDaemon podria usar tal cual en su cockpit: **el coste de la sesion y el uso de contexto, visibles sin pedir nada**. Y la idea de que el modelo no tenga canal de escritura (los hooks escriben, el modelo no) es un principio de contencion que aplica al MCP de MegaDaemon.
 
+**Puerto directo:**
+
+- `.claude/hooks/commands/` (`hooks`) -> `crates/gates/`.
+- `.claude/project.env` (`project.env`) -> `rust-core/src/config_efectiva.rs`.
+- `.claude/agents/review-validator.md` (`review-validator`) -> `rust-core/src/agent_mejora.rs`.
+- `tools/hooks-rs/src/statusline.rs` (`statusline`) -> `rust-core/src/cockpit_server.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: se documentan las ideas; los ficheros .claude/hooks/commands/ (25 scripts de gate) son la parte mas valiosa y **no** se copian: se reimplementan las ideas con el estilo de MegaDaemon.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **3 stars, sin topics, muy reciente**: sin validacion externa. Ademas el propio README cuenta 7 skills donde la descripcion del repo dice 34: el repo esta en movimiento.
 - **Es una configuracion de Claude Code, no un motor**: casi todo el valor esta en la disciplina (determinismo, perfil, pipeline), no en el producto. Traducirlo a MegaDaemon exige reescribirlo entero.
 - **Riesgo de sobre-cargar el gate**: 25 hooks y un gate por turno slows el flujo y multiplica los puntos de fallo. MegaDaemon ya tiene un gate con muchas reglas (lang, higiene, sintaxis, propietario, unsafe); anadir mas reglas sin priorizacion es un riesgo real. La idea a tomar es "cada invariante importante tiene un hook sin modelo", **no** "25 hooks".

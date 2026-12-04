@@ -18,20 +18,20 @@
 
 ## Arquitectura
 
-    src/routes.rs      el mapa prefijo-de-modelo -> transporte y proveedor
-    src/providers.rs   los proveedores
-    src/upstream.rs    la conexion con el upstream
-    src/relay.rs       el relay de Claude Code al router
-    src/bridge.rs      el puente con Claude Code (y sus hooks)
-    src/pathrules.rs   las reglas de rutas (con el path guard de Python)
-    src/skill.rs       la skill que se carga en cada sesion
-    src/roster.rs      el roster de modelos (principal, de fondo, de subagente)
-    src/catalog.rs     el catalogo de modelos
-    src/accounts.rs, src/auth.rs, src/store.rs   cuentas y credenciales
-    src/request.rs, src/response.rs, src/sse.rs    la capa de protocolo
-    src/usage.rs       peticiones, tokens y coste estimado
-    src/doctor.rs      diagnostico
-    src/launch.rs      el arranque de Claude Code con el router
+- src/routes.rs      el mapa prefijo-de-modelo -> transporte y proveedor
+- src/providers.rs   los proveedores
+- src/upstream.rs    la conexion con el upstream
+- src/relay.rs       el relay de Claude Code al router
+- src/bridge.rs      el puente con Claude Code (y sus hooks)
+- src/pathrules.rs   las reglas de rutas (con el path guard de Python)
+- src/skill.rs       la skill que se carga en cada sesion
+- src/roster.rs      el roster de modelos (principal, de fondo, de subagente)
+- src/catalog.rs     el catalogo de modelos
+- src/accounts.rs, src/auth.rs, src/store.rs   cuentas y credenciales
+- src/request.rs, src/response.rs, src/sse.rs    la capa de protocolo
+- src/usage.rs       peticiones, tokens y coste estimado
+- src/doctor.rs      diagnostico
+- src/launch.rs      el arranque de Claude Code con el router
 
 ## Las tres mejores ideas
 
@@ -68,7 +68,7 @@
 - src/pathrules.rs (las reglas, en Rust) y src/doctor.rs (el diagnostico)
 - src/bridge.rs (el puente donde se engancha el hook)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/delegate.rs + rust-core/src/provider_catalog.rs + rust-core/src/llm_gateway.rs + rust-core/src/skills.rs.**
 
@@ -78,9 +78,16 @@
 
 **Extra reutilizable:** el roster con tres ranuras (modelo principal, modelo de fondo, modelo de subagente) es exactamente el "tier" de team-agents pero explicito en el dato. Y la pestana Usage (peticiones, tokens, coste estimado) es el panel de coste que falta en el cockpit de MegaDaemon.
 
+**Puerto directo:**
+
+- `src/routes.rs` (`routes`) -> `rust-core/src/llm_gateway.rs`.
+- `src/pathrules.rs` (`pathrules`) -> `rust-core/src/tool_policy.rs`.
+- `src/skill.rs` (`skill`) -> `rust-core/src/skills.rs`.
+- `src/roster.rs` (`roster`) -> `rust-core/src/delegate.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: ideas documentadas, codigo no copiado.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **1 star, sin topics, reciente, y el propio README dice que requiere macOS o Linux**: sin validacion externa y con poco uso.
 - **La premisa es fragile**: byom depende de un endpoint de ChatGPT (via el login oficial) y de la tolerancia de Claude Code a hablar con un router local. Si Anthropic endurece, el producto se rompe. Para MegaDaemon, que ya vive de integrarse con Antigravity (endpoint no oficial), esta dependencia es **estructural**: cualquier idea de enrutado debe ir acompanada del coste de mantenimiento de esa dependencia.
 - **El nombre "byom" y el giro de "usar GPT con Claude Code" son marcas de posicion**: hay unadimension legal y de terminos de servicio (ya anotada en varios repos de la tanda). La idea tecnica del prefijo no arrastra ese problema.

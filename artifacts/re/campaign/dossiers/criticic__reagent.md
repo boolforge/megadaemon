@@ -1,7 +1,7 @@
 # criticic/reagent
 
 - URL: https://github.com/criticic/reagent
-- License: unknown (sin LICENSE) | Language: Python | Stars: 14 | Last push: 2026-02-20
+- License: unknown (sin fichero LICENSE en el arbol) | Language: Python | Stars: 14 | Last push: 2026-02-20
 - Size: 86 files
 
 ## Que es
@@ -20,21 +20,21 @@ Un agente autonomo de IA para analisis de binarios e investigacion de vulnerabil
 
 ## Arquitectura
 
-    src/reagent/
-      agent/agent.py, agent/loop.py, agent/orchestrator.py, agent/registry.py
-      model/binary.py, model/hypothesis.py     el BinaryModel
-      re/rizin.py, re/debugger.py, re/file_info.py
-      tool/base.py, tool/registry.py, tool/truncation.py
-      tool/builtin/  dmail.py, read_file.py, shell.py, skill.py, think.py, write_file.py
-      context/management.py                    la gestion de contexto
-      session/wire.py                          el protocolo de sesion
-      pty/buffer.py, manager.py, session.py    ejecucion en PTY
-      llm/message.py, provider.py, streaming.py
-      tui/app.py, bridge.py
-      cli.py, config/
-    agents/*.md                               los prompts de cada agente
-    skills/**/*.md                            el manual de las herramientas RE
-    crackme/                                  los retos de prueba
+- src/reagent/
+-   agent/agent.py, agent/loop.py, agent/orchestrator.py, agent/registry.py
+-   model/binary.py, model/hypothesis.py     el BinaryModel
+-   re/rizin.py, re/debugger.py, re/file_info.py
+-   tool/base.py, tool/registry.py, tool/truncation.py
+-   tool/builtin/  dmail.py, read_file.py, shell.py, skill.py, think.py, write_file.py
+-   context/management.py                    la gestion de contexto
+-   session/wire.py                          el protocolo de sesion
+-   pty/buffer.py, manager.py, session.py    ejecucion en PTY
+-   llm/message.py, provider.py, streaming.py
+-   tui/app.py, bridge.py
+-   cli.py, config/
+- agents/*.md                               los prompts de cada agente
+- skills/**/*.md                            el manual de las herramientas RE
+- crackme/                                  los retos de prueba
 
 ## Las tres mejores ideas
 
@@ -71,7 +71,7 @@ Un agente autonomo de IA para analisis de binarios e investigacion de vulnerabil
 - La tabla de retos con su objetivo y su comando esta en el README
 - src/reagent/re/file_info.py, re/rizin.py (las herramientas que deben resolverlos)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/agent_mejora.rs + rust-core/src/re_ir.rs (o re_deep.rs) + rust-core/src/skills.rs + rust-core/src/meta_agent.rs.**
 
@@ -81,10 +81,18 @@ Un agente autonomo de IA para analisis de binarios e investigacion de vulnerabil
 
 **Extra reutilizable:** la gestion de contexto con modelo rapido (REAGENT_FAST_MODEL para compactar, REAGENT_CONTEXT_WINDOW explicito) es un detalle pequeno y muy aplicable a compaction_epoch.rs y a la eleccion de cuenta barata de delegate.rs.
 
+Mecanica del puerto: sin cesion de derechos no se copia el fichero upstream; se **reimplementa** la idea en el modulo destino (200-400 lineas por idea) leyendo el upstream como especificacion y el README como documentacion de la idea.
+**Puerto directo:**
+
+- `src/reagent/model/hypothesis.py` (`hypothesis`) -> `rust-core/src/agent_mejora.rs` (reimplementar: no hay permiso de copiar).
+- `src/reagent/model/binary.py` (`binary`) -> `rust-core/src/board.rs` (reimplementar: no hay permiso de copiar).
+- `skills/gdb/workflows.md` (`workflows`) -> `rust-core/src/skills.rs` (reimplementar: no hay permiso de copiar).
+- `agents/static.md` (`static`) -> `rust-core/src/agent_adapters.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
 
-- **SIN licencia declarada**: no hay LICENSE en el repo. Igual que deepseek-code, esto significa **uso no autorizado por defecto**: solo ideas, jamas codigo. Es de los dos repos de la tanda con mas riesgo legal.
-- **Python, no Rust**: la arquitectura es transferible (ideas), pero el codigo no se puede portar ni siquiera con licencia favorable. Ademas, un daemon en Python no es el perfil de MegaDaemon.
+- **No hay cesion de derechos**: el repo no tiene fichero LICENSE en la raiz, asi que **no hay permiso de copiar**. El puerto practico es **reimplementar** la idea (200-400 lineas por idea) en el modulo destino, tomando el upstream como especificacion.
+- **Python, no Rust**: el fuente es Python; el puerto a rust-core/src/ conserva el patron (los mismos roles de modulo y el mismo contrato de datos) escrito en Rust.
 - **14 stars, sin topics, push de febrero de 2026**: casi 10 meses sin actividad relative al resto de la tanda (que se mueve a diario). El estado del repo es "funciona la demo" mas que "producto".
 - **El dominio (crackmes, exploits) tiene implicaciones**: el repo incluye un reto de "exploit buffer overflow" y un "hidden win() function". Documentar la arquitectura de un agente de analisis de binarios es legitimo (es el dominio de MegaDaemon), pero usar el repo como guia para escribir exploits no lo es. El dosier se limita a la arquitectura.
 - **Dependencia de herramientas externas**: LIEF, rizin, GDB y LLDB. En el movil Android, GDB y LLDB no existen: la idea de "verificacion dinamica con breakpoints" tendria que apoyarse en el propio motor de instrumentacion (instrumentacion_agy.rs, frida_hooks.rs), que es una linea de trabajo grande.

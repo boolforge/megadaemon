@@ -17,14 +17,14 @@ Un binario local para un desarrollador que tiene muchas sesiones de Claude Code 
 
 ## Arquitectura
 
-    src/events/     el hook: parse, log (events.jsonl), fold (plegado), settings
-    src/ledger/     el libro mayor: command, fold, guard, remind, shared, store
-    src/sessions/   el registro de sesiones: registry, facts, proc, transcripts, resume
-    src/links/      que cuenta como enlace (patrones + sesion)
-    src/reviews/    la clasificacion de revisiones y su watchers
-    src/state/      lock, poller, notify, links, builder
-    src/pam/        gestion de privilegios: entitlement, grant, hierarchy, ids, gcloud
-    src/map/, src/pending/, src/replay/, src/snapshot/, src/saves/
+- src/events/     el hook: parse, log (events.jsonl), fold (plegado), settings
+- src/ledger/     el libro mayor: command, fold, guard, remind, shared, store
+- src/sessions/   el registro de sesiones: registry, facts, proc, transcripts, resume
+- src/links/      que cuenta como enlace (patrones + sesion)
+- src/reviews/    la clasificacion de revisiones y su watchers
+- src/state/      lock, poller, notify, links, builder
+- src/pam/        gestion de privilegios: entitlement, grant, hierarchy, ids, gcloud
+- src/map/, src/pending/, src/replay/, src/snapshot/, src/saves/
 
 ## Las tres mejores ideas
 
@@ -44,7 +44,7 @@ Un binario local para un desarrollador que tiene muchas sesiones de Claude Code 
 
 **La idea.** La pagina "Owners" no empieza por la lista de recursos: empieza por **donde el trabajo colisiono**: tickets y hilos de Slack en los que mas de una sesion escribio en la ultima semana, o tickets escritos por una sesion que no era su duena, **leidos de las transcripciones**, con la hora, la sesion y las primeras palabras de cada escritura. Una sesion que participo en una de esas colisiones en el ultimo dia recibe un aviso rojo en su linea.
 
-**Por que es buena.** Es la inversa de la vista habitual: en vez de "dime que poseo", "dime donde nos pisamos". Y检测a el problema leyendo la evidencia (las transcripciones) en vez de depender de que las sesiones declaren el conflicto. Es un detector de colisiones de verdad.
+**Por que es buena.** Es la inversa de la vista habitual: en vez de "dime que poseo", "dime donde nos pisamos". Y detecta el problema leyendo la evidencia (las transcripciones) en vez de depender de que las sesiones declaren el conflicto. Es un detector de colisiones de verdad.
 
 **Donde esta.**
 - src/model/work_items.rs y src/model/followups.rs (la agregacion de trabajo)
@@ -62,7 +62,7 @@ Un binario local para un desarrollador que tiene muchas sesiones de Claude Code 
 - src/ledger/command.rs (el subcomando answer) y src/ledger/remind.rs (el recuento de pendientes)
 - src/state/notify.rs (la notificacion de "tienes N sin leer")
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/coordination.rs + rust-core/src/board.rs + rust-core/src/message_tree.rs + rust-core/src/subagentes.rs.**
 
@@ -72,10 +72,17 @@ Un binario local para un desarrollador que tiene muchas sesiones de Claude Code 
 
 **Extra reutilizable:** el patron de plegado (fold) de un flujo de eventos (src/events/fold.rs, src/ledger/fold.rs) es el patron clasico de un event sourcing ligero: se guardan los eventos crudos y el estado se deriva. Encaja con el historial de MegaDaemon y con la idea de Octopus (ledger append-only), pero con menos ceremonia.
 
+**Puerto directo:**
+
+- `src/ledger/command.rs` (`claim`) -> `rust-core/src/coordination.rs`.
+- `src/ledger/fold.rs` (`fold`) -> `rust-core/src/board.rs`.
+- `src/answers.rs` (`answers`) -> `rust-core/src/agent_mejora.rs`.
+- `src/reviews/journal.rs` (`journal`) -> `rust-core/src/board.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: se documentan las ideas; el ledger y el fold no se transcriben.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **0 stars, sin topics, muy reciente**: sin validacion externa. Ademas es una herramienta muy personal (el nombre del repo lo dice: "you have the conn").
-- **Depende de un agente concreto (Claude Code) y de su hook**: el mecanismo de captura de eventos es especifico. Para MegaDaemon, que ya tiene su propio ACP y sus hooks, la idea a tomar es el modelo de propiedad, no el采集.
+- **Depende de un agente concreto (Claude Code) y de su hook**: el mecanismo de captura de eventos es especifico. Para MegaDaemon, que ya tiene su propio ACP y sus hooks, la idea a tomar es el modelo de propiedad, no la recoleccion.
 - **Multiples integraciones (Jira, Slack, GitHub, gcloud)**: una parte grande del codigo es integracion, no coordinacion. Lo que se transfiere es la capa de propiedad y colisiones.
 - **Riesgo de sobre-modelar la coordinacion**: para un daemon personal con pocos agentes, un ledger de propiedad puede ser mas burocracia que problema. La version ligera (una tabla de "dueno" por recurso en el board) ya aporta el 80% del beneficio.

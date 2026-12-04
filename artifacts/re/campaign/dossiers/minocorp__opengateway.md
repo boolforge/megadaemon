@@ -19,21 +19,21 @@ Un gateway LLM personal: se registran una vez las suscripciones, claves de API y
 
 ## Arquitectura
 
-    crates/opengateway/src/
-      forward.rs     el proxy hacia el upstream
-      select.rs      la eleccion de cuenta
-      session.rs     la sesion y su cuentas
-      account.rs     las cuentas
-      provider/      error, limit, login, models, oauth (con fake.rs para tests), quota,
-                     refresh, usage
-      catalog.rs     el catalogo de modelos (+ catalog/overrides.rs, catalog/view.rs)
-      codec.rs       la codificacion de la respuesta
-      format.rs, display.rs, clock.rs, browser.rs, home.rs, ops.rs
-      store.rs + store/history.rs, store/stats.rs   persistencia
-      serve.rs, cli.rs, main.rs
-      tui/           la TUI de administracion (flow/, view/, widget/)
-      web/           la web de administracion (auth, accounts, keys, logs, quota, traffic...)
-    crates/proto/src/  api.rs, chat.rs, chat/decode.rs
+- crates/opengateway/src/
+-   forward.rs     el proxy hacia el upstream
+-   select.rs      la eleccion de cuenta
+-   session.rs     la sesion y su cuentas
+-   account.rs     las cuentas
+-   provider/      error, limit, login, models, oauth (con fake.rs para tests), quota,
+-                  refresh, usage
+-   catalog.rs     el catalogo de modelos (+ catalog/overrides.rs, catalog/view.rs)
+-   codec.rs       la codificacion de la respuesta
+-   format.rs, display.rs, clock.rs, browser.rs, home.rs, ops.rs
+-   store.rs + store/history.rs, store/stats.rs   persistencia
+-   serve.rs, cli.rs, main.rs
+-   tui/           la TUI de administracion (flow/, view/, widget/)
+-   web/           la web de administracion (auth, accounts, keys, logs, quota, traffic...)
+- crates/proto/src/  api.rs, chat.rs, chat/decode.rs
 
 ## Las tres mejores ideas
 
@@ -71,7 +71,7 @@ Un gateway LLM personal: se registran una vez las suscripciones, claves de API y
 - crates/opengateway/src/select.rs y session.rs (el unico reintento automatico)
 - crates/opengateway/src/provider/error.rs (lo que no se puede expresar es un error)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/llm_gateway.rs + rust-core/src/agent_motor.rs + rust-core/src/provider_retry.rs.**
 
@@ -81,10 +81,17 @@ Un gateway LLM personal: se registran una vez las suscripciones, claves de API y
 
 **Extra reutilizable:** el patron de una TUI propia con framework (flow, keymap, modal, widget) es irrelevante para MegaDaemon (que ya tiene cockpit web), pero la idea de **un unico cliente (CLI + TUI + web) sobre el mismo nucleo de operaciones** si lo es: ops/ contiene las operaciones (account, admin, key, log, model, name, snapshot) y tanto la TUI como la web las invocan. MegaDaemon tiene cockpit_server.rs (web) y el daemon; podrian compartir un unico capa de operaciones.
 
+**Puerto directo:**
+
+- `crates/opengateway/src/forward.rs` (`forward`) -> `rust-core/src/llm_gateway.rs`.
+- `crates/opengateway/src/select.rs` (`select`) -> `rust-core/src/delegate.rs`.
+- `crates/opengateway/src/provider/limit.rs` (`limit`) -> `rust-core/src/provider_retry.rs`.
+- `crates/opengateway/src/provider/refresh.rs` (`refresh`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin friccion. Gate de propiedad intelectual: se documenta la idea de las reglas de diseno (que son las IDEAS de este repo, no su codigo) y se reimplementa.
-- **0 stars, sin topics, reciente**: la validez de las reglas es理论: el README las declara y el codigo parece cumplirlas, pero no hay uso externo que lo confirme.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
+- **0 stars, sin topics, reciente**: la validez de las reglas es teorica: el README las declara y el codigo parece cumplirlas, pero no hay uso externo que lo confirme.
 - **ToS de los proveedores**: el propio README lo dice ("Using subscription credentials ... through a gateway may break the provider's terms and can lead to account suspension. API keys are the sanctioned path"). Para MegaDaemon, cuyo delegate.rs enruta a cuentas gratuitas por diseño, esta es una advertencia de primer orden: **el patron de "enjambre oportunista" tiene un techo legal que ningun codigo puede levantar**.
 - **La TUI y la web duplican superficie**: ~60 ficheros de TUI y ~20 de web para un producto de 281. La proporcion codigo/funcionalidad es alta; para MegaDaemon, cuya UI es web, la TUI es ruido.
 - **Riesgo de malinterpretacion**: "Forward, don't rewrite" no significa "no validar". Si el gateway no reescribe, la validacion debe vivir en otro sitio (decode.rs), y ese matiz hay que capturarlo al implementar.

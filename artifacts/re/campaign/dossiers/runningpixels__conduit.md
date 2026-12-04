@@ -20,21 +20,21 @@ Un cliente de escritorio **local-first** para trabajar con LLMs: traes tu propia
 
 El esquema es la mejor documentacion del proyecto, porque cada migracion es una **capacidad**:
 
-    0001_initial_schema.sql
-    0004_encryption_key_version.sql    cifrado en reposo con versionado de clave
-    0006_fts_search.sql                busqueda full-text
-    0008_usage.sql                     contabilidad de uso y coste
-    0009_retry_fork.sql                reintento y bifurcacion de una conversacion
-    0013_tool_approval_memory.sql      MEMORIA DE APROBACIONES DE HERRAMIENTAS
-    0014_conversation_compactions.sql  compactaciones de conversacion
-    0016_memory_items.sql              memoria como primera clase
-    0017_knowledge_base.sql            base de conocimiento
-    0018_artifact_network_grants.sql   permisos de red por artefacto
-    0020_workflows.sql                 workflows
-    0021_workflow_schedules.sql        programaciones
-    0022_workflow_permissions.sql      permisos de workflow
-    0024_principal_grants.sql          permisos por principal (agente/herramienta/usuario)
-    0025_apps.sql ... 0030_slides.sql, 0033_research.sql
+- 0001_initial_schema.sql
+- 0004_encryption_key_version.sql    cifrado en reposo con versionado de clave
+- 0006_fts_search.sql                busqueda full-text
+- 0008_usage.sql                     contabilidad de uso y coste
+- 0009_retry_fork.sql                reintento y bifurcacion de una conversacion
+- 0013_tool_approval_memory.sql      MEMORIA DE APROBACIONES DE HERRAMIENTAS
+- 0014_conversation_compactions.sql  compactaciones de conversacion
+- 0016_memory_items.sql              memoria como primera clase
+- 0017_knowledge_base.sql            base de conocimiento
+- 0018_artifact_network_grants.sql   permisos de red por artefacto
+- 0020_workflows.sql                 workflows
+- 0021_workflow_schedules.sql        programaciones
+- 0022_workflow_permissions.sql      permisos de workflow
+- 0024_principal_grants.sql          permisos por principal (agente/herramienta/usuario)
+- 0025_apps.sql ... 0030_slides.sql, 0033_research.sql
 
 Ademas: apps/desktop/src-tauri/gen/schemas/acl-manifests.json y capabilities.json: el sistema de permisos como **artefacto generado y versionado**.
 
@@ -71,7 +71,7 @@ Ademas: apps/desktop/src-tauri/gen/schemas/acl-manifests.json y capabilities.jso
 - apps/desktop/src-tauri/migrations/0033_research.sql
 - apps/desktop/src-tauri/migrations/0006_fts_search.sql (la busqueda que sostiene la cita)
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 **Punto de integracion principal: rust-core/src/tool_policy.rs + rust-core/src/cron.rs + rust-core/src/task_scheduler.rs.**
 
@@ -81,9 +81,15 @@ Ademas: apps/desktop/src-tauri/gen/schemas/acl-manifests.json y capabilities.jso
 
 **Extra reutilizable:** el esquema de migraciones numeradas por capacidad es un patron de documentacion ejecutable: cada numero es una funcionalidad. MegaDaemon no tiene migraciones SQL equivalentes en rust-core (la persistencia esta repartida), y adoptarlo seria una mejora de coherencia.
 
+**Puerto directo:**
+
+- `apps/desktop/src-tauri/migrations/0013_tool_approval_memory.sql` (`tool_approval_memory`) -> `rust-core/src/tool_policy.rs`.
+- `apps/desktop/src-tauri/migrations/0022_workflow_permissions.sql` (`workflow_permissions`) -> `rust-core/src/cron.rs`.
+- `apps/desktop/src-tauri/migrations/0033_research.sql` (`research`) -> `rust-core/src/agent_mejora.rs`.
+
 ## Riesgos
 
-- **Licencia AGPL-3.0**: la mas restrictiva de la tanda. Conduit expone un servidor local con capacidades de red (agentes que usan el navegador, workflows programados); si esa superficie se usa **por red**, la AGPL obliga a ofrecer el codigo fuente del derivado. Para MegaDaemon, cuyo cockpit se expone por tunnel, el riesgo es alto. **De aqui solo se documentan ideas; no se porta codigo.**
+- **Licencia AGPL-3.0**: el fichero se puede copiar, pero el **conjunto enlazado queda copyleft**: hay que decirlo en la licencia del daemon (o mantener el modulo aislado, sin enlazar). Veredicto de puerto: directo, con esa salvedad.
 - **Producto de escritorio, no daemon**: Conduit tiene su propia UI (React, Tauri), su propio navegador embebido y sus propias apps/decks. La analogia con MegaDaemon se limita al nucleo de datos y permisos; la UI es de otra escala.
 - **Migraciones como unica fuente de verdad**: leer 33 migraciones SQL es una forma valida de conocer el producto, pero con 1636 ficheros la revision profunda del nucleo Rust queda fuera de alcance en esta tanda.
 - **8 stars, sin topics, WIP activo**: el producto es reciente. Los patrones de permisos y workflows son solidos conceptualmente; su madurez real no esta verificada.

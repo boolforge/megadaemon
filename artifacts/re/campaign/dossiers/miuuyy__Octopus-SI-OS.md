@@ -25,25 +25,25 @@ Un "sistema operativo agéntico" auto-evolutivo para autonomía de horizonte lar
 
 El repo está organizado como un **sistema de ficheros con manifiesto**, no como un programa con módulos:
 
-    registry/
-      interface/world_provider_codex/         (258 rs)  contrato de un proveedor
-      worker_environment_kind/process_session/ (166)     un tipo de entorno de ejecución
-      interface/world_operator_chat/           (72)
-      interface/system_interface_authoring/    (62)
-      worker_environment_kind/code_mode/       (32)
-      worker_environment_kind/filesystem_workspace/ (24)
-      worker_environment_kind/{browser,desktop}_session/
-    crates/
-      octopus-ledger/              ledger append-only (tipos)
-      octopus-ledger-store/        durable_ledger.rs (1763 líneas)
-      octopus-ledger-index/        kernel.rs (1167) — índice, dedup y fanout
-      octopus-policy/              lib.rs (998) — formación de políticas
-      octopus-tool-registry/       schema_narrowing.rs (958)
-      octopus-verifiers/           lib.rs (1332) — procesos verificados
-      octopus-interfaces/          worker_interface_registry.rs
-      octopus-worker-env/          registry.rs, registry_contracts.rs, sandbox.rs
-      octopus-app/                 ledger_writer.rs, registry_install.rs
-      octopus-app-server/          worker_policy.rs, context_artifact_cache.rs
+- registry/
+-   interface/world_provider_codex/         (258 rs)  contrato de un proveedor
+-   worker_environment_kind/process_session/ (166)     un tipo de entorno de ejecución
+-   interface/world_operator_chat/           (72)
+-   interface/system_interface_authoring/    (62)
+-   worker_environment_kind/code_mode/       (32)
+-   worker_environment_kind/filesystem_workspace/ (24)
+-   worker_environment_kind/{browser,desktop}_session/
+- crates/
+-   octopus-ledger/              ledger append-only (tipos)
+-   octopus-ledger-store/        durable_ledger.rs (1763 líneas)
+-   octopus-ledger-index/        kernel.rs (1167) — índice, dedup y fanout
+-   octopus-policy/              lib.rs (998) — formación de políticas
+-   octopus-tool-registry/       schema_narrowing.rs (958)
+-   octopus-verifiers/           lib.rs (1332) — procesos verificados
+-   octopus-interfaces/          worker_interface_registry.rs
+-   octopus-worker-env/          registry.rs, registry_contracts.rs, sandbox.rs
+-   octopus-app/                 ledger_writer.rs, registry_install.rs
+-   octopus-app-server/          worker_policy.rs, context_artifact_cache.rs
 
 El flujo: una interface declara un contrato → la política **forma** el grant → el worker pide → el kernel **admite** el movimiento → el ledger lo persiste → el índice proyecta consecuencias → los verificadores comprueban.
 
@@ -92,9 +92,16 @@ El flujo: una interface declara un contrato → la política **forma** el grant 
 
 **Nota de encaje.** El sistema de Octopus es mucho más grande que MegaDaemon; lo transferible son **tres patrones verificables**, no la arquitectura.
 
+**Puerto directo:**
+
+- `crates/octopus-tool-registry/src/schema_narrowing.rs` (`args_schema_narrows`) -> `rust-core/src/tool_policy.rs`.
+- `crates/octopus-ledger-store/src/durable_ledger.rs` (`try_append`) -> `rust-core/src/delegate.rs`.
+- `crates/octopus-policy/src/lib.rs` (`ArtifactAccess`) -> `rust-core/src/tool_policy.rs`.
+- `crates/octopus-verifiers/src/lib.rs` (`pin_verifier_package`) -> `rust-core/src/script_sandbox.rs`.
+
 ## Riesgos
 
-- **Licencia MIT**: sin fricción. Pero el gate de propiedad intelectual es explícito: se documenta la idea (schema_narrowing, ledger append-only, verifier pinning), **no** se transcribe ni se "porta" el fichero.
+- **MIT:** PUERTO DIRECTO con atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Es un research preview**: el propio README lo dice — en tareas de codificación normales no aporta nada que un bucle de agente plano no dé. La auto-evolución sólo se ha observado de verdad con Gemini 4; con ChatGPT y Claude, los modelos "esperan dirección humana". Es decir: **las conclusiones sobre auto-evolución son preliminares**, no un hecho establecido.
 - **Coste de adopción altísimo**: 3260 ficheros, un kernel, un registro de paquetes, ~40 proveedores, un ledger con proyecciones. MegaDaemon no debe "adoptar Octopus"; debe robar tres ideas.
 - **Riesgo de sobre-ingeniería**: el modelo de "todo es un movimiento en un ledger" puede ser desproporcionado para el historial de chat de MegaDaemon (que ya vive en agent_loop.rs y board.rs, y usa compaction_epoch.rs). Aplicarlo a los *logs de decisión del motor de delegación* sí tiene sentido; aplicarlo a todo sería un error.
