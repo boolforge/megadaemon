@@ -353,6 +353,29 @@ pub fn decidir(actual: Option<&str>, short_nuevo: &str) -> Estado {
     }
 }
 
+/// The interval of the auto-updater (in minutes).
+///
+/// MEASURED (2026-12-04): the knob `auto_update.intervalo_min` was
+/// documented and NOBODY read it: the interval was the constant of the
+/// caller.  Now the configuration decides, and the environment still wins
+/// over it.
+///
+/// The knob with the value 0 means "the caller's value" (so an instance
+/// that does not want the knob can keep its own cadence).
+pub fn intervalo_de_auto_update(minutos: u64) -> u64 {
+    if let Ok(v) = std::env::var("MD_AUTO_UPDATE_INTERVAL_MIN") {
+        if let Ok(n) = v.trim().parse::<u64>() {
+            return n;
+        }
+    }
+    let knob = crate::config_efectiva::u64_de("auto_update.intervalo_min", 0);
+    if knob > 0 {
+        knob
+    } else {
+        minutos.max(30)
+    }
+}
+
 /// Lanza el hilo de **auto-actualización permanente**.
 ///
 /// DECISIÓN DEL USUARIO (2026-11-22): *"que megadaemon se auto actualice
@@ -376,10 +399,7 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
     if std::env::var("MD_NO_AUTO_UPDATE").ok().as_deref() == Some("1") {
         return;
     }
-    let intervalo = std::env::var("MD_AUTO_UPDATE_INTERVAL_MIN")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
-        .unwrap_or(minutos.max(30));
+    let intervalo = intervalo_de_auto_update(minutos);
     std::thread::Builder::new()
         .name("md-auto-update".to_string())
         .spawn(move || loop {
@@ -1121,6 +1141,15 @@ pub fn cli(ruta_bin: &Path, solo_comprobar: bool) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn el_intervalo_de_auto_update_lo_decide_el_mando() {
+        // MEASURED (2026-12-04): the knob `auto_update.intervalo_min` was
+        // documentation without a reader.  Without it (and without the
+        // environment) the caller's value is used, exactly as before.
+        assert_eq!(super::intervalo_de_auto_update(360), 360);
+        assert_eq!(super::intervalo_de_auto_update(10), 30);
+    }
+
     use super::*;
 
     /// MEASURED 2026-12-01: `/health` hasheaba el binario entero DOS veces

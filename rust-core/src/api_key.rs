@@ -38,11 +38,12 @@ const RATE_MAX_REQUESTS: u32 = 60;
 /// está caída" y se rinden.  Con esto el operador puede subirlo, y el
 /// loopback (UI local y proxy) queda exento por defecto.
 pub fn rate_max_requests() -> u32 {
-    std::env::var("MEGADAEMON_RATE_MAX")
-        .ok()
-        .and_then(|v| v.trim().parse::<u32>().ok())
-        .filter(|v| *v > 0)
-        .unwrap_or(RATE_MAX_REQUESTS)
+    // MEASURED (2026-12-04): the knob `seguridad.rate_max_peticiones` was
+    // documented and NOBODY read it: the limit was the environment or a
+    // constant.  Now the configuration decides, and the environment still
+    // wins over it (the configuration engine applies `MEGADAEMON_RATE_MAX`
+    // on top of it).
+    crate::config_efectiva::u64_de("seguridad.rate_max_peticiones", RATE_MAX_REQUESTS as u64) as u32
 }
 
 /// ¿El límite de ritmo se aplica a esta IP?

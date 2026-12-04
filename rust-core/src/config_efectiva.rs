@@ -60,7 +60,10 @@ pub fn por_defecto() -> Value {
         },
         "seguridad": {
             "exigir_api_key": true,
-            "rate_max_peticiones": 120,
+            // MEASURED (2026-12-04): the factory default is the value the
+            // code REALLY used (60/min), so wiring the knob does not change
+            // the behaviour of an instance that never touched it.
+            "rate_max_peticiones": 60,
             "rate_loopback": true,
             "origenes_permitidos": [],
             "sincronizar_token_navegador": true
@@ -97,7 +100,9 @@ pub fn por_defecto() -> Value {
         },
         "auto_update": {
             "activo": true,
-            "intervalo_min": 30,
+            // MEASURED (2026-12-04): the factory default is the value the
+            // auto-updater REALLY used (360 min).
+            "intervalo_min": 360,
             "reiniciar_despues": true
         },
         "energia": {
