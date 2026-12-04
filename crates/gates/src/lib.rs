@@ -37,6 +37,7 @@ pub mod lang;
 pub mod lex;
 pub mod medir;
 pub mod modulos;
+pub mod plan_gate;
 pub mod nativo;
 pub mod propietario;
 pub mod python_ratchet;
