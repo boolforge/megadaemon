@@ -135,9 +135,16 @@ fn cada_pub_mod_de_lib_rs_tiene_su_fichero() {
             if let Some(nombre) = rest.strip_suffix(';') {
                 let nombre = nombre.split_whitespace().next().unwrap_or("");
                 if !nombre.is_empty() && !nombre.contains('{') && !nombre.contains('(') {
-                    let fichero = path_previo
-                        .take()
-                        .unwrap_or_else(|| format!("src/{nombre}.rs"));
+                    // MEASURED (2026-12-04, CI): the attribute `#[path]` of
+                    // `src/lib.rs` is relative to `src/`, so
+                    // `providers/smart_router.rs` is
+                    // `src/providers/smart_router.rs`: the guard joined it to
+                    // the crate root and reported two modules without a file.
+                    let fichero = match path_previo.take() {
+                        Some(p) if p.starts_with("src/") => p,
+                        Some(p) => format!("src/{p}"),
+                        None => format!("src/{nombre}.rs"),
+                    };
                     declarados.push((nombre.to_string(), fichero));
                 }
             }
