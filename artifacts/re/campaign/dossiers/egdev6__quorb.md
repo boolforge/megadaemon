@@ -47,6 +47,6 @@ Ganancia: una unica pantalla de verdad sobre el consumo de todos los proveedores
 ## Riesgos
 
 - **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
-- **Riesgo de credenciales**: el producto gestiona credenciales de terceros (Claude, Codex, Cursor, Copilot, Gemini). Verificar que los fixtures de providers/fixtures/ son solo de prueba y que no se распредеuyen secretos reales.
+- **Riesgo de credenciales**: el producto gestiona credenciales de terceros (Claude, Codex, Cursor, Copilot, Gemini). Verificar que los fixtures de providers/fixtures/ son solo de prueba y que no se distribuyen secretos reales.
 - **Dependencia de la web interna de cada proveedor**: cada adapter depende de endpoints no documentados que cambian; el repo tiene fixtures, lo que indica que ya hubo roturas.
 - **Madurez de Linux**: el Secret Service y las actualizaciones manuales en Linux son limits asumidos; un daemon que se despliega en servidores Linux necesita un camino headless que este repo no cubre.
