@@ -1,7 +1,7 @@
 # Modulos canonicos de destino (rust-core) - referencia para el bloque Puerto directo
 
 Lista real de los modulos de rust-core/src/ y de los crates del workspace.
-Un destino de Puerto directo debe ser uno de estos. Verificados los 1221 destinos citados en los 335 dosieres.
+Un destino de Puerto directo debe ser uno de estos. Verificados los 1222 destinos citados en los 335 dosieres.
 
 ## rust-core/src/ (fichero .rs)
 
@@ -199,6 +199,7 @@ Un destino de Puerto directo debe ser uno de estos. Verificados los 1221 destino
 - rust-core/src/pkgmgr.rs
 - rust-core/src/plugin_data.rs
 - rust-core/src/pointers.rs
+- rust-core/src/politica_cuota.rs
 - rust-core/src/power_policy.rs
 - rust-core/src/price_table.rs
 - rust-core/src/procs.rs
