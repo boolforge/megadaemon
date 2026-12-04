@@ -28,9 +28,12 @@ Rust + egui. 53 ficheros: `src/app.rs` (+ `app/island.rs`), `src/config.rs`, `sr
 - **"Qué cuenta está activa ahora"**: leer el estado real del host (CLI en uso, rama actual, fichero abierto) en vez de mantener una copia paralela que se desincroniza. Punto de integración: el módulo de estado del host en `rust-core/src/`.
 - **Densidad de información en la UI**: separar la señal que requiere acción de la que no.
 
+### Puerto directo
+
+**Puerto directo:** `src/providers/claude.rs` (`get_usage`, `cli_identity`, `refresh`, `TOKEN_URLS`) -> `rust-core/src/quota_guard.rs`.
+**Puerto directo:** `src/providers/codex.rs` (`get_usage`, `file_identity`, `auth_path`) -> `rust-core/src/quota_guard.rs`.
+**Puerto directo:** `src/media.rs` (`probe`, `thumbnail`, `pos_now`) -> `rust-core/src/automation.rs`.
+**Puerto directo:** `src/update.rs` (`check`, `is_newer`, `install`, `cleanup`) -> `rust-core/src/self_update.rs`.
+
 ## Riesgos
-- **MIT**: libre.
-- **Windows puro** (API multimedia de Windows, WMI para baterías): no transferible tal cual, y de poco valor para un daemon Linux-first.
-- **53 ficheros**: proyecto pequeño y bien hecho, pero de alcance limitado.
-- **Lectura de ficheros de sesión de otros CLIs** (mismo patrón que hive y codex-turnrail): frágil y con implicaciones de ToS/privacidad.
-- **Widgets de escritorio**: fuera del alcance de MegaDaemon (Web UI); las ideas son de ergonomía, no de arquitectura.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

@@ -29,9 +29,12 @@ Rust 2024 (MSRV 1.96), workspace grande: `crates/low-core` (dominio), `crates/lo
 - **"Jail" de adjuntos** (`crates/low-attach/src/jail.rs`, `sniff.rs`): el fichero que se adjunta al agente pasa por un extractor controlado (PDF, OOXML, imágenes) en vez de ser leído crudo por el modelo. Relevante si MegaDaemon adjunta salidas de herramientas al contexto.
 - **Efectos comofx_patrón "efectos"**: `crates/low-app/src/effects.rs` con `fx_*` por dominio — un patrón limpio para que la UI sea un efecto del dominio y no una segunda lógica.
 
+### Puerto directo
+
+**Puerto directo:** `crates/low-core/src/context.rs` (`ContextPolicy`, `ContextEngine`, `Epoch`, `Preflight`) -> `rust-core/src/compaction_epoch.rs`.
+**Puerto directo:** `crates/low-core/src/local_gate.rs` (`ModelGate`, `Lease`, `GateView`) -> `rust-core/src/gates.rs`.
+**Puerto directo:** `crates/low-core/src/permissions.rs` (`Rule`, `rule_matches`, `OUTSIDE_SANDBOX_RISK`) -> `rust-core/src/tool_policy.rs`.
+**Puerto directo:** `crates/low-app/src/effects.rs` (`Executor`, `OsNotifications`) -> `rust-core/src/efectos.rs`.
+
 ## Riesgos
-- **Apache-2.0**: hay que mantener los avisos de licencia.
-- **1.363 ficheros y ~100 de UI**: la separación low-core / low-bridge / low-app es buena, pero el volumen es enorme. Lo que se transfiere es el *invariante* (epochos de contexto) y la *estructura del gate*, no el código.
-- **SwiftUI + egui + ratatui**: tres UIs distintas. Para MegaDaemon, que tiene Web UI, la parte interesante es cómo LOW hace que la UI sea un "efecto" del core — idea trasladable, frameworks no.
-- **Local-first + llama.cpp**: la logistical del motor local (elegir GGUF, arrancar/parar llama-server) es un problema entero que MegaDaemon no tiene por qué asumir.
-- **Estado joven**: versión 0.1, con cambios rompantes esperados. Tomar ideas, no dependencias.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

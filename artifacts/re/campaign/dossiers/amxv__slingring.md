@@ -27,9 +27,12 @@ Rust. Workspace: núcleo en `src/` (`browser.rs`, `browser_helper.rs`, `browser_
 - **Delegar ejecución, retener supervisión**: el modelo de "handoff" (URL/handle en vez de resultado) para el trabajo largo. Punto de integración: el gestor de tareas en `rust-core/src/`.
 - **Relay propio para agentes remotos**: la capacidad de que un agente externo (nube) dispare trabajo en la máquina del usuario, con la autoridad confinada a un relay que el usuario controla. Punto de integración: el canal de ejecución remota de `rust-core/src/`.
 
+### Puerto directo
+
+**Puerto directo:** `src/queue.rs` (`Job`, `recovery_status`, `submission_operation`, `Backend.run_authorized`) -> `rust-core/src/job_queue.rs`.
+**Puerto directo:** `src/mcp.rs` (`valid_request_id`, `status_tool`, `request_id_schema`) -> `rust-core/src/mcp_server.rs`.
+**Puerto directo:** `src/browser.rs` (`RunnerProblem`, `connect`, `ChatTarget`) -> `rust-core/src/automation_bridge.rs`.
+**Puerto directo:** `src/relay.rs` (`serve_socket`, `Blocked`, `FinishAfterDisconnect`) -> `rust-core/src/automation_bridge.rs`.
+
 ## Riesgos
-- **Apache-2.0**: estándar.
-- **Dependencia fuerte de Chrome + del comportamiento de la web de ChatGPT**: frágil; cualquier cambio rompe el producto.
-- **ToS**: automatizar la web de ChatGPT con una cuenta de suscripción es territorio gris; además usa un **perfil real** de Chrome con la sesión del usuario.
-- **Aislamiento de browser**: abrir "un navegador aislado y headless" mientras se usa la sesión real es un problema de seguridad difícil; el repo tiene `guardian.rs`, que sugiere que se lo toman en serio, pero es superficie de riesgo alta.
-- **134 ficheros**: producto compacto. La idea de la idempotencia por request-id es la que se lleva.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

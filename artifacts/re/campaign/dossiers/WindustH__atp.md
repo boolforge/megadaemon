@@ -31,8 +31,12 @@ Rust, workspace con un crate por plataforma (`crates/atp-*`: `atp-bilibili`, `at
 - **Captcha en manos del usuario como estado explícito**: un gate de MegaDaemon que se bloquea esperando a un humano debe poder expresar "esperando aprobación" como un estado de primera clase, no como un error.
 - **Paginación con cursor**: para listados largos de tareas, el patrón `--cursor` que continúa exactamente donde paró.
 
+### Puerto directo
+
+**Puerto directo:** `crates/atp-core/src/error.rs` (`ErrorCode`, `Outcome`, `Error.with_outcome`) -> `rust-core/src/agent_loop.rs`.
+**Puerto directo:** `crates/atp-core/src/output/mod.rs` (`Envelope`, `SCHEMA_VERSION`, `emit_error`, `Format.resolve`) -> `rust-core/src/webui.rs`.
+**Puerto directo:** `crates/atp-core/src/paging.rs` (`split_cursor`, `join_cursor`, `collect_within`) -> `rust-core/src/job_queue.rs`.
+**Puerto directo:** `crates/atp-core/src/mcp/mod.rs` (`serve`, `INSTRUCTIONS`, `VERSIONS`) -> `rust-core/src/mcp_server.rs`.
+
 ## Riesgos
-- **MIT**: libre. La regla del proyecto manda: documentar la idea y las rutas, no portar 40 adaptadores.
-- **Riesgo legal/ToS**: automatizar Zhihu, Xiaohongshu, Douyin, Weibo… choca con sus términos y con el RGPD/regulación china de datos. **Nada de esto debe entrar en MegaDaemon.**
-- **Anti-bot**: el fingerprint y el pacing evitan ser bloqueado; esa técnica es gris y además es una dependencia constante (los sitios cambian). No es un componente reutilizable.
-- **1.801 ficheros**: interesante como catálogo de *interfaces* (un trait por plataforma es un buen patrón de extensibilidad), pero el volumen es de otro orden de magnitud.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

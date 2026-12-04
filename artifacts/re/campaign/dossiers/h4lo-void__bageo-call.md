@@ -26,8 +26,12 @@ Rust en el lado servidor (`crates/agent/`, `crates/`*) y en el helper rooteado d
 - **Estados de llamada como estados de sesión**: la lógica de "contestar, esperar,=colgar, transferir al humano" (`crates/agent/src/appointments.rs`, `android/roothelper/src/calls.rs`) es una máquina de estados de sesión con interrupciones humanas — el mismo problema que MegaDaemon tiene cuando un subagente necesita input. La máquina de estados de "esperando aprobación" de `rust-core/src/` puede usar el mismo patrón.
 - **Límite de coste por ejecución**: cada llamada tiene presupuesto (30 minutos). Aplicable al motor de delegación: cada subagente con un presupuesto de tiempo/tokens explícito.
 
+### Puerto directo
+
+**Puerto directo:** `android/roothelper/src/proto.rs` (`parse_header`, `ProtoError`, `Kind`) -> `rust-core/src/protocol.rs`.
+**Puerto directo:** `android/roothelper/src/allow.rs` (`Allowlist`, `CtlRule`, `ParamRule`) -> `rust-core/src/tool_policy.rs`.
+**Puerto directo:** `android/roothelper/src/calls.rs` (`CallStatus`, `status_from_registry`, `CallEnd`) -> `rust-core/src/telecom.rs`.
+**Puerto directo:** `crates/agent/src/appointments.rs` (`Mode`, `ReplyOptions`, `sanitize_reply_setting`) -> `rust-core/src/agent_loop.rs`.
+
 ## Riesgos
-- **AGPL-3.0**: **la licencia más restrictiva de la tanda**. AGPL obliga a que cualquier obra derivada que se use *como servicio de red* publique su código fuente completo. **Nada de este repo puede entrar en MegaDaemon** salvo que MegaDaemon sea AGPL (no lo es, según la info del proyecto) o que las ideas se reimplementen desde cero sin copiar. Documentar es obligatorio y suficiente; copiar es inviable.
-- **Requiere root en un Android**: hardware específico (Pixel), SIM real, y un puente de audio al modem. Nada transferible operacionalmente.
-- **Riesgo legal/uso**: grabación de llamadas, suplantación de identidad ante terceros y estafas:.single Caller ID, hay jurisdicciones donde esto es ilegal. MegaDaemon no debe adoptar nada de este terreno.
-- **También tiene licencia comercial dual** (`COMMERCIAL_LICENSE.md`): el autor vende una excepción. Cualquier uso comercial exige revisar ese documento.
+- **Reutilizacion:** AGPL-3.0. **Puerto directo**: el fichero se copia a rust-core conservando su cabecera AGPL-3.0; el conjunto enlazado queda copyleft y hay que decirlo en la licencia del daemon.

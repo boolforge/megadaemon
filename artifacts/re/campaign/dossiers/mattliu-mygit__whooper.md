@@ -1,7 +1,7 @@
 # mattliu-mygit/whooper
 
 - URL: https://github.com/mattliu-mygit/whooper
-- License: unknown | Language: Rust | Stars: 1 | Last push: 2026-12-03
+- License: unknown (sin fichero LICENSE) | Language: Rust | Stars: 1 | Last push: 2026-12-03
 - Size: 239 files
 
 ## Que es
@@ -32,8 +32,14 @@ Rust (1.88+), un único programa `bin/whooper` con un subcomando por operación 
 - **Clones parciales (`--filter=blob:none --no-checkout`):** eficiencia de disco para muchos repos. Aplicable si MegaDaemon trabaja sobre muchos repositorios.
 - **Instalación atómica del binario**: un daemon que se actualiza mientras trabaja no debe dejar un binario a medias.
 
+### Puerto directo
+
+*Sin permiso de copia: las rutas de abajo son la especificación a reimplementar (200-400 líneas por idea), no ficheros a copiar.*
+
+**Puerto directo:** `src/agent/mod.rs` (`Agent`, `from_name`, `ALL`, `Job`) -> `rust-core/src/agent_adapters.rs`.
+**Puerto directo:** `src/checkouts.rs` (`Slot`, `take`, `worktrees`, `clean`) -> `rust-core/src/git_ops.rs`.
+**Puerto directo:** `src/config.rs` (`JOBS`, `REVIEW_PARALLEL`, `MAX_REVIEW_PARALLEL`, `xdg_dir`) -> `rust-core/src/auto_config.rs`.
+**Puerto directo:** `src/ask.rs` (`AskRun`, `run_ask`, `child_groups`) -> `rust-core/src/cola_mensajes.rs`.
+
 ## Riesgos
-- **Licencia unknown**: sin SPDX. **No copiar código**; documentar ideas.
-- **Dependencias externas fuertes**: `gh`, `slackdump`, `docker`, `gopls`, `gremlins`, `go`, `node`. Cada una es una oportunidad de fallo. Para MegaDaemon, el patrón "usar el toolchain del lenguaje del proyecto" es bueno; adoptar la lista de binarios, no.
-- **239 ficheros con un frontend web propio** (`page/`): mucho frontend para una idea de backend.
-- **Riesgo de publicar en nombre del usuario**: Whooper lo resuelve con disciplina (nada se publica solo). Un daemon de agentes sin esa disciplina es un riesgo legal serio.
+- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.

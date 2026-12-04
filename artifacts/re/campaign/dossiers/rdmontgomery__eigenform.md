@@ -30,9 +30,12 @@ Rust, workspace: `crates/daemon` (el servidor HTTP/WS + PTY), `crates/forest` (l
 - **Reloj de prompt-cache**: si MegaDaemon reescribe el prompt del sistema en cada turno, paga el cache entero; mostrar el TTL en la UI es lo que hace visible el coste.
 - **Negativa explícita ante corrupción**: el patrón `StrayOccurrence` → negativa en vez de mangle es exactamente lo que un gate debe hacer cuando no puede garantizar la invariante.
 
+### Puerto directo
+
+**Puerto directo:** `crates/surgery/src/lib.rs` (`rewrite_session_id`, `rewrite_session_fields`, `RewriteError::StrayOccurrence`, `WriteError::AlreadyExists`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `crates/forest/src/digest.rs` (`Facets`, `Digest`, `push_unique`, `STATE_CAP`) -> `rust-core/src/agent_digest.rs`.
+**Puerto directo:** `crates/daemon/src/pty.rs` (`spawn_registered`, `resume_or_attach`, `ensure_cwd`) -> `rust-core/src/persistent_shell.rs`.
+**Puerto directo:** `crates/daemon/src/plan_gate.rs` (`PlanGate`, `decide`, `DEFAULT_HOLD`) -> `rust-core/src/gates.rs`.
+
 ## Riesgos
-- **MIT OR Apache-2.0 (dual)**: excelente para reutilización. Aun así: documentar, no copiar.
-- **269 ficheros**: escala manejable; el modelo por crates es bueno (`forest` / `surgery` / `daemon` / `memory` separados por responsabilidad).
-- **Acoplamiento a Claude Code**: lee y muta el formato JSONL de las sesiones de Claude Code. Ese formato no es un contrato estable. Si MegaDaemon adopta la cirugía, debe hacerlo sobre **su propio** formato de sesión, no sobre el de otro.
-- **Interfaz web + PTY**: la parte de terminal en el navegador es grande y no es lo que MegaDaemon necesita (tiene Web UI propia).
-- **"Context surgery" sobre sesiones ajenas** puede tener implicaciones de auditoría: si un agente reescribe su propio historial, ¿qué queda como evidencia? Para MegaDaemon hay que decidir explícitamente qué es inmutable.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

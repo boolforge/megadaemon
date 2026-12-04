@@ -28,9 +28,12 @@ Python (el grueso: `agent/`, `acp_adapter/`, `gateway/`, `tools/`), Node sólo p
 - **ACP como contrato de integración**: si MegaDaemon va a hablar con Claude Code / Codex / Antigravity, `acp_adapter/permissions.py`, `acp_adapter/edit_approval.py` y `acp_adapter/elicitation.py` son el mapa más completo de qué debe implementar un adaptador de protocolo: no sólo streaming de texto, sino el ciclo de permisos y aprobaciones. Es la referencia para el "gate de propiedad intelectual" de MegaDaemon Translated: el permiso se pide al usuario, no se infiere del prompt.
 - **Credential plumbing**: `agent/agent_runtime_credentials.py` + `agent/anthropic_credentials.py`, la idea de que las credenciales son un concern del runtime y no del dominio.
 
+### Puerto directo
+
+**Puerto directo:** `agent/agent_init_fallback.py` (`walk_init_fallback_chain`, `InitFallbackPick`, `bind_init_fallback_runtime`) -> `rust-core/src/agent_core.rs`.
+**Puerto directo:** `agent/anthropic_thinking_policy.py` (`route_replays_prior_thinking`, `model_preserves_prior_thinking`) -> `rust-core/src/compaction_epoch.rs`.
+**Puerto directo:** `agent/auxiliary_client.py` (`_create_openai_client`, `aux_probe_mode`) -> `rust-core/src/llm_gateway.rs`.
+**Puerto directo:** `acp_adapter/permissions.py` (`await_permission`, `make_approval_callback`, `resolve_permission_timeout`) -> `rust-core/src/protocol_acp.rs`.
+
 ## Riesgos
-- **Licencia MIT**: permisiva. Copiar código es legal pero prohibido por la regla del proyecto: documentar las ideas y citar rutas.
-- **Monstruoso**: 29.294 ficheros. La fragmentación es a la vez su strength y su deuda: nadie puede mantenerlo entero. Cualquier "reutilización" debe ser de *concepto*, no de módulo.
-- **Riesgo de sobre-arquitectura**: traer el nivel de fragmentación de hermes a un daemon de otro tamaño es un error. La idea a traer es "un módulo por capacidad con fallback propio", no "2000 ficheros".
-- **Dogmático con su stack Python**: la TUI, el gateway y el LSP son Python puro; en Rust el equivalente sería mucho más caro. Priorizar los patrones de *fallback y política* sobre el código.
-- **Licencias de terceros transitivas**: el repo MIT pero con dependencias (Honcho, providers) que tienen sus propias licencias. Revisar si se arrastra código.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

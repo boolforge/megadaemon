@@ -31,9 +31,12 @@ Rust puro (MSRV 1.92), con Tokio. Dependencias mínimas a propósito: firma de a
 - **Dependencias mínimas en el binario distribuido**: criterio de selección de crates para el daemon que se despliega en muchos hosts.
 - **Sign-in remoto (`SignIn::remote`)**: un flujo de autorización donde el código se muestra en otro dispositivo (el móvil) — útil para una Web UI de MegaDaemon accesible desde el teléfono.
 
+### Puerto directo
+
+**Puerto directo:** `src/store.rs` (`Store`, `Record`, `check_file`, `MAX_ACCOUNTS`) -> `rust-core/src/secretos.rs`.
+**Puerto directo:** `src/secret.rs` (`Secret`, `expose_secret`) -> `rust-core/src/secretos.rs`.
+**Puerto directo:** `src/google_cloud/token.rs` (`Granted`, `jittered`, `PASSING_STATUSES`) -> `rust-core/src/provider_retry.rs`.
+**Puerto directo:** `src/pace.rs` (`Pace`, `Wait`, `Clock`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
-- **MIT**: libre; documentar.
-- **Pre-alpha**: el README dice "Early development. The API may change before 1.0" y enlaza a las "preview limitations" de OpenAI. No es una dependencia estable.
-- **"Sign in with ChatGPT" está en preview**: las condiciones de OpenAI limitan el uso (una app por persona, sin revender, etc.). Revisar los términos antes de cualquier uso real.
-- **`.claude/skills`-style integración**: no aplica.
-- **60 ficheros muy bienADATA**: el valor está en la *disciplina* (firmas, almacén de secretos, margins de renovación) más que en el código.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

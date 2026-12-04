@@ -25,8 +25,12 @@ Rust. Distribución como AppImage (Pop!_OS 22.04, Ubuntu 22.04) y archivo .deb (
 - **Dashboard de estado como vista principal**: antes del listado de sesiones, un panel con salud, cuota, gates y coste. Punto de integración: la API de estado de la Web UI.
 - **"Produit par IA" como claim honesto**: el repo lo dice sin adornos. MegaDaemon, que es un daemon agéntico, podría declarar de forma explícita qué partes son generadas y cuáles revisadas por humanos — que es justo lo que exige el gate de propiedad intelectual del proyecto.
 
+### Puerto directo
+
+**Puerto directo:** `crates/domain/src/registry.rs` (`RegistrySnapshot`, `validate_interval`, `RegistryHistoryEvent`) -> `rust-core/src/store_manager.rs`.
+**Puerto directo:** `crates/domain/src/consolidation.rs` (`ConsolidationReport`, `EconomicWeight`, `RegistryIndex`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `crates/domain/src/guided.rs` (`GuidedRecord`, `GuidedFamilyInput`, `GuidedPropertyInput`) -> `rust-core/src/webui.rs`.
+**Puerto directo:** `crates/application/src/dashboard.rs` (`DashboardService.get_dashboard`, `export_dashboard_report`) -> `rust-core/src/webui.rs`.
+
 ## Riesgos
-- **GPL-3.0**: **copyleft fuerte**. Nada de este repo puede entrar en MegaDaemon (que no es GPL) salvo como idea reimplementada desde cero. Documentar es obligatorio.
-- **Aplicación de escritorio en francés, para Linux**: el valor es conceptual, no técnico.
-- **"Programado con IA" sin más contexto**: no hay info de calidad, tests o proceso. El aviso es honesto pero no hay garantía de ingeniería.
-- **1151 ficheros**: probablemente mayoritariamente assets, traducciones y artefactos de distribución; el código fuente real es mucho menor.
+- **Reutilizacion:** GPL-3.0. **Puerto directo**: el fichero se copia a rust-core conservando su cabecera GPL-3.0; el conjunto enlazado queda copyleft y hay que decirlo en la licencia del daemon.

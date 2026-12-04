@@ -1,7 +1,7 @@
 # finalpantasy/hive-multi-account-launcher-manager
 
 - URL: https://github.com/finalpantasy/hive-multi-account-launcher-manager
-- License: NOASSERTION | Language: Rust | Stars: 0 | Last push: 2026-12-02
+- License: PolyForm-Noncommercial-1.0.0 | Language: Rust | Stars: 0 | Last push: 2026-12-02
 - Size: 44 files
 
 ## Que es
@@ -28,8 +28,12 @@ Rust puro, Windows (Windows 11 + Claude Desktop de la Microsoft Store). UI de ba
 - **Comando `doctor`**: un subcomando que verifica la configuración de las integraciones externas y puede repararla. Punto de integración: el CLI de `rust-core/src/` — un `md doctor` que compruebe hooks, credenciales, worktrees y permisos sería muy valioso para un daemon con muchas integraciones.
 - **Estimación de coste con tarifas públicas y degradación honesta** ("un modelo sin precio publicado cuenta sólo en tokens"): la Web UI de MegaDaemon debería distinguir "coste estimado" de "tokens sin precio".
 
+### Puerto directo
+
+**Puerto directo:** `src/doctor.rs` (`problems`, `codex_report`, `oldest_stamp`) -> `rust-core/src/doctor.rs`.
+**Puerto directo:** `src/queue.rs` (`Job`, `claim_path`, `write_atomic`) -> `rust-core/src/job_queue.rs`.
+**Puerto directo:** `src/nudge.rs` (`NOTIFY_MSG`, `MAX_PER_DAY`, `Sent`) -> `rust-core/src/alerts.rs`.
+**Puerto directo:** `src/launcher.rs` (`enqueue`, `run_blocking`, `take_notes`) -> `rust-core/src/subagentes.rs`.
+
 ## Riesgos
-- **Licencia NOASSERTION**: la API no devuelve SPDX. **No copiar código** hasta aclarar; documentar ideas.
-- **Windows + Claude Desktop de la Store**: la integración depende de ficheros de sesión de otra aplicación y de un perfil de usuario concreto.
-- **ToS**: multi-cuenta para evitar límites de uso es territorio gris (ver `codex-turnrail`).
-- **44 ficheros**: escala pequeña, bien legible. Un buen recordatorio de que un producto de bandeja puede ser simple.
+- **Reutilizacion:** PolyForm-Noncommercial-1.0.0 (source-available, no OSI). **Puerto con condiciones**: hay que leer el fichero LICENSE antes de portar; el uso comercial o competidor esta restringido.

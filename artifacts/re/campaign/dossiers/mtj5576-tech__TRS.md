@@ -10,7 +10,9 @@ TRS (*Translational Reasoning System*): un **compilador de intenciones y verific
 ## Stack
 Rust 2024, workspace de seis crates: `trs-ir` (IR y asunciones), `trs-engine` (Salsa + Egglog), `trs-grammar` (llguidance), `trs-verifier` (rustc + Cranelift + Wasmtime), `trs-mcp` (servidor MCP), `trs-cli`. Dependencias notables: **llguidance** (autómatas perezosos para decodificación restringida), **Salsa** (memoización incremental), **Egglog** (saturación Datalog/e-graph), **Wasmtime** (sandbox con fuel metering). Documentación técnica en `docs/BLUEPRINT.md`; benchmarks en `benchmarks/trs-bench/` con fixtures `buggy_borrow.rs` y `safe_parser.rs`.
 
-## Arquitectura (pipeline de 3 niveles)
+## Arquitectura
+
+pipeline de 3 niveles.
 - **L0 — Parsing** (`crates/trs-ir/src/sap.rs`): *Schema-Aligned Parsing* recovers output malformado del LLM sin reintentar el LLM. Cadena de 5 transformaciones deterministas: extracción del bloque JSON, eliminación de comentarios JSONC, eliminación de comas finales, reparación de comillas simples y alineación difusa de enums/alias. Cada reparación se registra en `repairs_applied`. El resultado tipado es un `IntentContract`.
 - **L0/IR — chequeo de asunciones** (`crates/trs-ir/src/assumptions.rs`): invariantes H1–H5; una **brecha de subespecificación** (p ≺ s) bloquea y pide aclaración humana antes de continuar.
 - **L0 — Gramática restringida** (`crates/trs-grammar/src/compiler.rs`): compila el JSON Schema del `IntentContract` y gramáticas Lark por contrato con llguidance; si están activas las restricciones `ZeroUnsafe` o `NoPanicInLib`, se inyectan exclusiones por regex booleano (`~FORBID_UNSAFE`, `~FORBID_PANIC`) **directamente en la gramática L0**, de modo que el token ilegal no se puede decodificar.
@@ -30,9 +32,12 @@ Rust 2024, workspace de seis crates: `trs-ir` (IR y asunciones), `trs-engine` (S
 - **Árbol de reparación con penalización**: cuando el motor de auto-mejora intente arreglar algo y falle, debería llevar un árbol de candidatos con la misma métrica (errores > violaciones de política > avisos) en vez de un bucle de reintentos. Punto de integración: el motor de auto-mejora.
 - **Wasmtime con fuel metering y cero autoridad ambiental** (`crates/trs-verifier/src/wasm_sandbox.rs`): ejecutar código verificado en un sandbox con límite de combustible es el patrón para "ejecuta este artefacto para comprobar que hace lo que dice". Punto de integración: el ejecutor de herramientas de `rust-core/src/`.
 
+### Puerto directo
+
+**Puerto directo:** `crates/trs-grammar/src/compiler.rs` (`compile_intent_schema_grammar`, `validate_with_grammar`, `format_rejection_diagnostic`) -> `rust-core/src/gates.rs`.
+**Puerto directo:** `crates/trs-ir/src/sap.rs` (`parse_contract_sap`, `SapParseReport`, `normalize_contract_aliases`) -> `rust-core/src/agent_digest.rs`.
+**Puerto directo:** `crates/trs-verifier/src/treefinement.rs` (`RepairTree`, `select_best_frontier`, `CandidateNode.penalty_score`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `crates/trs-verifier/src/wasm_sandbox.rs` (`run_wasm_sandbox`, `WasmExecRequest`) -> `rust-core/src/script_sandbox.rs`.
+
 ## Riesgos
-- **MIT**: libre.
-- **61 ficheros pero muy denso**: el peso conceptual es enorme. La stack (llguidance + Salsa + Egglog + Wasmtime) es una decisión fuerte que MegaDaemon (que probablemente ya tiene su motor) no debería replicar entera.
-- **El camino L2 con `rustc --emit=metadata` + Cranelift + Wasmtime es específico de verificar código Rust**: sólo tiene sentido si el artefacto que MegaDaemon verifica es Rust. Si verifica "acciones" o "políticas", la parte L0 (parsing, gramática, asunciones) sigue siendo relevante y L2 no.
-- **Riesgo de sobre-ingeniería**: introducir e-graph y Datalog en un daemon de agentes es una apuesta fuerte. Tomar las tres ideas concretas (reparador, gramática, árbol de reparación) sin la infraestructura.
-- **Documentación en chino e inglés con fórmulas**: los documentos técnicos (`docs/BLUEPRINT.md`) son probablemente la mejor parte del repo. La idea transferible es "el marco debe tener fórmulas explícitas e invariantes", que ya es la cultura de MegaDaemon.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

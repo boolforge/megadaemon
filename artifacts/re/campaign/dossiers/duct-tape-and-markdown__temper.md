@@ -31,9 +31,12 @@ TypeScript (el SDK es `@dtmd/temper`, publicado en npm), con un `build.rs` en Ru
 - **El diccionario de la cláusula lleva la guía**: cada regla de gate que falla debería explicar en la misma línea qué hacer. Es UX de developer, aplicable al CLI de MegaDaemon.
 - **Schema del gate como JSON Schema para editores**: que el editor de MegaDaemon (o un IDE) valide el contrato del gate.
 
+### Puerto directo
+
+**Puerto directo:** `sdk/src/emit.ts` (`emit`, `scopeOf`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `sdk/src/contract.ts` (`Severity`, `Predicate`, `ExtentUnit`, `Charset`) -> `rust-core/src/gates.rs`.
+**Puerto directo:** `sdk/src/declarations.ts` (`clauseRow`, `guardPredicate`, `registrationLabels`) -> `rust-core/src/gates.rs`.
+**Puerto directo:** `sdk/src/counsel.ts` (`GUIDANCE_RULE_PREFIX`, `COUNSEL_RULE_NAME`) -> `rust-core/src/diagnostico.rs`.
+
 ## Riesgos
-- **Apache-2.0**: estándar.
-- **Es TypeScript, no Rust**: el SDK es TS/JS; MegaDaemon es Rust. La *idea* (programa tipado + lock reproducible + verificador) se puede implementar en Rust con un macro procedural o con un compilador de IR propio, pero es trabajo de verdad, no un port.
-- **Acoplamiento a Claude Code**: los `kind` son los de Claude Code (skills, rules, hooks, MCP servers, plugin manifests). Para MegaDaemon, los `kind` serían los suyos (delegaciones, gates, políticas), pero el vocabulario hay que rehacerlo.
-- **`.temper/` → `.claude/` como proyección**: hay una "costura de proyección" (`projection_path_seam`) que evita que la lógica dependa de la ruta de salida. Ese seam es un patrón bueno para MegaDaemon, donde el daemon escribe en un workspace del usuario.
-- **415 ficheros con 60+ tests de integración**: la disciplina de test por concepto (`tests/it/<concept>.rs`) es un patrón de calidad que vale la pena copiar conceptualmente.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

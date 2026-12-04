@@ -31,8 +31,12 @@ Rust (Core y CLI en el crate raíz: `src/lib.rs` y `src/main.rs`) + Tauri 2 con 
 - **La CLI como diagnóstico, no como mutador**: separar "la UI es donde se ejecuta" de "la CLI es donde se diagnostica" evita dos caminos de escritura sobre el mismo estado. Punto de integración: el CLI de `rust-core/src/`.
 - **Contratos en `docs/contracts/`: cada contrato (formato de template, readback) con su fichero. Punto de integración: la documentación de arquitectura del repo.
 
+### Puerto directo
+
+**Puerto directo:** `src/executor.rs` (`execute_workflow`, `execute_workflow_with_events`, `ExecutionResult`, `ControlFlow`) -> `rust-core/src/agent_loop.rs`.
+**Puerto directo:** `src/data_context.rs` (`DataContext`, `resolve`, `set_step_output`, `variable_scope`) -> `rust-core/src/contexto.rs`.
+**Puerto directo:** `src/config.rs` (`Config`, `set_live_resource_with_identity`, `live_resource_identities`) -> `rust-core/src/auto_config.rs`.
+**Puerto directo:** `src/main.rs` (`doctor`, `tools_worker_check`, `dispatch`) -> `rust-core/src/doctor.rs`.
+
 ## Riesgos
-- **MIT**: libre.
-- **Dominio muy ajeno**: instrumentación electrónica (medidores, fuentes, osciloscopios, serial). Las ideas son genéricas; el código no es relevante para MegaDaemon.
-- **426 ficheros** incluyendo la app de escritorio y la documentación bilingüe.
-- **Contrato de lectura (readback) con recursos externos**: cada dispositivo tiene su semántica; el valor del patrón está en el "releer y comparar", no en el dominio.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

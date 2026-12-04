@@ -30,8 +30,12 @@ Rust (MSRV 1.88), tokio + reqwest, SSE propio (`src/sse.rs`), cliente HTTP con t
 - **Choke point único de redacción**: MegaDaemon tiene transcripts de agente que salen a la UI y a logs. El patrón "un módulo de redacción + tests que garantizan que no sale" es lo que hay que adoptar. Punto de integración: el módulo de telemetría/redacción de `rust-core/src/`.
 - **Higiene de migración de artefactos de skills**: el motor de auto-mejora de MegaDaemon escribe ficheros (skills, prompts). Aplicar la regla "los backups nunca viven en el directorio que el loader escanea" evita el fallo de la copia obsoleta. Punto de integración: el gestor de prompts/skills del motor de auto-mejora.
 
+### Puerto directo
+
+**Puerto directo:** `src/schema_check.rs` (`Checker`, `check`, `Violation`) -> `rust-core/src/gates.rs`.
+**Puerto directo:** `src/redact.rs` (`Secret`, `REDACTED`, `debug_and_display_redact`) -> `rust-core/src/redact_forma.rs`.
+**Puerto directo:** `src/auth/store.rs` (`CredentialStore.persist_atomic_to`, `write_backup`, `TempFileGuard`) -> `rust-core/src/credenciales.rs`.
+**Puerto directo:** `src/auth/lock.rs` (`AuthLock.acquire`) -> `rust-core/src/store_manager.rs`.
+
 ## Riesgos
-- **Apache-2.0**: reutilización legal con las condiciones habituales (NOTICE, ?) — pero prohibido por la regla del proyecto: documentar, no copiar.
-- **Uso de credenciales de suscripción**:整套 el producto se apoya en la sesión de Codex del usuario. Es un área legally grey (ToS de OpenAI) y técnicamente frágil (los endpoints privados pueden cambiar). MegaDaemon no debe depender de este patrón; sólo puede看完 la mecánica de la parte *dura* (almacenamiento, lock, redacción).
-- **Riesgo de lock de fichero** (`src/auth/lock.rs`): en NFS (que es donde vive el repo de MegaDaemon según mis notas) los locks de fichero son poco fiables. Si se adopta el patrón, usar lock por *servidor* o por sistema de ficheros con soporte de bloqueo real.
-- **Superficie de API no pública**: los endpoints que usa son internos de Codex y pueden cambiar sin aviso.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

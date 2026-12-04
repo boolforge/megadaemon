@@ -1,7 +1,7 @@
 # oyesanyf/QuorumRAG
 
 - URL: https://github.com/oyesanyf/QuorumRAG
-- License: unknown | Language: Rust | Stars: 1 | Last push: 2026-11-28
+- License: MIT OR Apache-2.0 (en Cargo.toml; sin fichero LICENSE en la raiz) | Language: Rust | Stars: 1 | Last push: 2026-11-28
 - Size: 389 files
 
 ## Que es
@@ -29,8 +29,14 @@ Rust, workspace grande. Componentes: `crates/quorum-coordinator/` (el orquestado
 - **Diagnóstico por origen con campos estructurados**: en la Web UI, cada resultado de una consulta distribuida debe decir de dónde vino, cuánto costó y si una política lo bloqueó.
 - **DLP en el camino de entrada**: los 3 motores (Presidio + GLiNER + modelo) como idea general — filtrar PII antes de persistir o antes de enviar a un subagente. Punto de integración: el módulo de redacción/PII de `rust-core/src/`, si existe, o su creación.
 
+### Puerto directo
+
+*Sin permiso de copia: las rutas de abajo son la especificación a reimplementar (200-400 líneas por idea), no ficheros a copiar.*
+
+**Puerto directo:** `crates/quorum-coordinator/src/fusion.rs` (`RrfCombiner.fuse_dense_and_sparse`, `compute_rrf_score`, `fuse_rankings_with_peers`) -> `rust-core/src/contexto.rs`.
+**Puerto directo:** `crates/quorum-coordinator/src/agentic/synthesize.rs` (`repair_ungrounded_draft_deterministically`, `emit_final_answer`) -> `rust-core/src/gates.rs`.
+**Puerto directo:** `crates/quorum-coordinator/src/agentic/grade.rs` (`GradeRelevanceNode.execute`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `crates/quorum-coordinator/src/dlp_mesh.rs` (`MeshDlpPolicy`, `DlpEnforcementMode`) -> `rust-core/src/redact_forma.rs`.
+
 ## Riesgos
-- **Licencia unknown**: sin SPDX. **No copiar código**; documentar ideas.
-- **389 ficheros y una malla P2P con DLP de tres motores**: escala y complejidad muy por encima de lo que un daemon agéntico necesita. Adoptar la verificación de citas y el desempate determinista; nada de la malla.
-- **"Production-grade" autodeclarado**: los README de proyectos recientes con mucho marketing pueden exagerar; verificado por el código, la parte sólida es la fusión RRF y la verificación de citas.
-- **Dependencias pesadas** (LanceDB, libp2p, Presidio, modelos de PII): el coste de build y de binario es alto para un daemon que se despliega en muchos hosts.
+- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.

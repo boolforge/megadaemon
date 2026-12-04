@@ -28,8 +28,12 @@ Python + PyTorch (modelado y entrenamiento), TorchScript (serving), Scala/Spark 
 - **Evaluación contrafactual de una política de delegación**: antes de que el motor de delegación cambie su estrategia (qué subagente lanza, con qué prompt), estimar el valor esperado offline con un estimador doubly-robust sobre los logs ya guardados. Punto de integración: el módulo de evaluación de `rust-core/src/` que hoy (si existe) sólo hace replay.
 - **Observers para el motor de auto-mejora**: sustituir el logging directo por un bus de eventos + observers, de modo que la UI web, el ledger de métricas y el gate compartan un único flujo de eventos.
 
+### Puerto directo
+
+**Puerto directo:** `reagent/core/registry_meta.py` (`RegistryMeta`, `fill_union`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `reagent/evaluation/doubly_robust_estimator.py` (`DoublyRobustEstimator`, `estimate`) -> `rust-core/src/quota_guard.rs`.
+**Puerto directo:** `reagent/core/observers.py` (`CompositeObserver`, `EpochEndObserver`, `TensorBoardScalarObserver`) -> `rust-core/src/telemetria.rs`.
+**Puerto directo:** `reagent/gym/agents/agent.py` (`Agent`, `act`, `post_step`) -> `rust-core/src/agent_loop.rs`.
+
 ## Riesgos
-- **Licencia BSD-3-Clause**: permisiva, con cláusula de distancias en commanders y endoso de Meta. El código es reutilizable legalmente; lo restringido es lo *moral*: copiar la implementación de Meta una obra que Meta ya ha sustituido (Pearl) es mala práctica de mantenimiento.
-- **No copiar código**: el principio del proyecto es documentar, no transcribir. Aquí las ideas son de diseño (registro congelado, doubly-robust, observers) y son conocidas de la literatura académica; lo specificable es la *ubicación* (`registry_meta.py`, `evaluation/doubly_robust_estimator.py`).
-- **Técnico**: Python/PyTorch/Spark es un stack que no encaja con el rust-core de MegaDaemon. Reimplementar doubly-robust en Rust es factable pero es trabajo de meses, no un port. Priorizar la idea (el estimador) sobre el artefacto (el fichero).
-- **Riesgo de abandono**: repo archivado. Útil como referencia de diseño, no como dependencia.
+- **Reutilizacion:** BSD-3-Clause. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

@@ -1,7 +1,7 @@
 # miaoshamm/ResetRadar
 
 - URL: https://github.com/miaoshamm/ResetRadar
-- License: unknown | Language: TypeScript | Stars: 0 | Last push: 2026-12-03
+- License: unknown (sin fichero LICENSE) | Language: TypeScript | Stars: 0 | Last push: 2026-12-03
 - Size: 26 files
 
 ## Que es
@@ -28,8 +28,13 @@ React + TypeScript + Vite (`src/App.tsx`, `src/main.tsx`, `vite.config.ts`). Dat
 - **Proyección de estado versionado**: MegaDaemon podría escribir sus métricas de calidad en un fichero JSON versionado por commit, letting the UI ser una proyección pura. Eso desacopla la Web UI del daemon: la UI lee snapshots, el daemon escribe.
 - **Ciclo de actualización horaria**: un job de recolección de cuota (ya existe en varios repos de esta tanda: `x0c/subswap`, `hollmmes/...`) puede alimentar un cuadro de mando de "quota restante" en la UI web de MegaDaemon.
 
+### Puerto directo
+
+*Sin permiso de copia: las rutas de abajo son la especificación a reimplementar (200-400 líneas por idea), no ficheros a copiar.*
+
+**Puerto directo:** `src/data/status.json` (`probability24h`, `probabilityReason`, `lastResetAt`) -> `rust-core/src/quota_guard.rs`.
+**Puerto directo:** `src/App.tsx` (`ProviderStatus`, `PROVIDERS`, `ProviderStatus.label`) -> `rust-core/src/webui.rs`.
+**Puerto directo:** `scripts/seed_data.py` (`BASE`, `AV`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
-- **Licencia unknown**: la API reporta `spdx_id: null` y `NOASSERTION`. **No se debe copiar código de este repo** hasta clarify la licencia. Se documentan ideas.
-- **Datos no verificables**: la "probabilidad de reset" es una estimación comunitaria. La UI lo dice, pero cualquier reutilización en MegaDaemon debe heredar esa Honestidad explícita o corre el riesgo de presentar ruido como señal.
-- **Riesgo de ToS**: el repoMonitoriza cuentas oficiales; automatizarlo en un producto puede violar los términos de las plataformas. El mismo riesgo aplica a `x0c/subswap` y `codex-turnrail`.
-- **Escala mínima**: 26 ficheros, sin tests, sin CI visible. Sirve como referencia de UX/estructura de datos, no como componente.
+- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.

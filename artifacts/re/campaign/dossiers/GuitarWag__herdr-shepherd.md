@@ -29,9 +29,12 @@ Rust (43 ficheros), macOS y Linux. Depende de [herdr] (gestor de workspaces de t
 - **Fail loud cuando falta un componente del paquete**: si el motor de auto-mejora depende de ficheros de skills/prompts, su ausencia debe ser un error de arranque con mensaje explícito, no un agente degradado en silencio. Punto de integración: el arranque de `rust-core/src/`.
 - **Plantillas de equipo declaradas en YAML** (`src/template.rs`): un equipo (repo, base, boss, workers) es un fichero; con templating se puede lanzar un equipo conocido con un comando. Punto de integración: la configuración del motor de delegación.
 
+### Puerto directo
+
+**Puerto directo:** `src/mail.rs` (`send`, `deliver`, `mailbox`, `hold_path`) -> `rust-core/src/coordination.rs`.
+**Puerto directo:** `src/launcher.rs` (`Launcher`, `MAX_WORKERS`, `Outcome`) -> `rust-core/src/subagentes.rs`.
+**Puerto directo:** `src/main.rs` (`package_root`) -> `rust-core/src/skills.rs`.
+**Puerto directo:** `src/template.rs` (`Template`, `Worktree`, `expand_home`) -> `rust-core/src/auto_config.rs`.
+
 ## Riesgos
-- **MIT**: libre.
-- **43 ficheros**: muy pequeño y focused. La calidad de la idea excede a la del código.
-- **Dependencia fuerte de herdr** (proyecto externo) para las sesiones de terminal: el modelo "cada agente = un pane de tmux" es特定. MegaDaemon gestiona sus propios procesos: la idea del buzón y del rol se transfieren, la topología de panes no.
-- **Todos los agentes en la misma carpeta por defecto**: el README lo advierte (dar ficheros distintos a los workers que editan). Es la misma tensión worktree-vs-compartido que en atroxabot y wisp — **MegaDaemon debería resolverlo con worktrees por defecto**.
-- **El skill como mecanismo de comportamiento**: si el comportamiento del "boss" depende de un prompt empaquetado, su calidad y su control son los de ese prompt. Para MegaDaemon, las *reglas* del jefe deberían estar en código cuando sean un gate.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

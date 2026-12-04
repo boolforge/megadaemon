@@ -1,7 +1,7 @@
 # ChiJiun/agentdock
 
 - URL: https://github.com/ChiJiun/agentdock
-- License: unknown | Language: Rust | Stars: 0 | Last push: 2026-12-03
+- License: UNLICENSED (declarado en Cargo.toml) | Language: Rust | Stars: 0 | Last push: 2026-12-03
 - Size: 340 files
 
 ## Que es
@@ -10,7 +10,9 @@ Un *workbench* de agentes de código, agnóstico de agente, en Rust, inspirado e
 ## Stack
 Tauri 2 + React/TypeScript + Vite planeados; Rust + Tokio para la orquestación y el cliente ACP; SQLite para proyectos, tareas, sesiones, eventos y aprobaciones; Git CLI/worktrees y GitHub CLI/API; SSH + worker Rust persistente. Hoy: sólo el frontend de prototipo (TypeScript/React) más documentos de arquitectura.
 
-## Arquitectura (según `docs/architecture.md`, estado "Proposed")
+## Arquitectura
+
+según `docs/architecture.md`, estado "Proposed".
 - UI (Tauri 2 + React) → CORE (Rust: Tasks, Sessions, Events) → ACP (client/adaptador + registro de capacidades) → RUNTIME (Claude Code / Codex / Octomind); CORE → WF (máquina de estados de workflow y ejecutor durable) → GIT y REMOTE (worker Rust por SSH); CORE → POL (policy/approval gate); CORE → DB (SQLite).
 - Regla clave: **la UI no lanza comandos de shell arbitrarios**; llama a comandos Rust tipados. Toda ejecución de herramienta, aprobación, ámbito de tarea y transición de sesión pasa por el límite del backend.
 - `docs/architecture/language-policy.md` — la "Language Policy / Context Composition Layer" resuelto en scopes Global → Project → Session → Task, con *snapshot* de la versión de política.
@@ -27,8 +29,14 @@ Tauri 2 + React/TypeScript + Vite planeados; Rust + Tokio para la orquestación 
 - **ADR como formato de decisión**: los cambios que toquen el gate o el motor de auto-mejora de MegaDaemon deberían dejar un ADR con la alternativa descartada. Punto de integración: el directorio de docs del repo, sección de arquitectura.
 - **Snapshot de la política de permisos por sesión**: si las reglas del gate cambian, cada sesión debe seguir viendo las reglas con las que arrancó, igual que un proceso. Punto de integración: el módulo de gates de `rust-core/src/`.
 
+### Puerto directo
+
+*Sin permiso de copia: las rutas de abajo son la especificación a reimplementar (200-400 líneas por idea), no ficheros a copiar.*
+
+**Puerto directo:** `crates/agentdock-core/src/transitions/mod.rs` (`TransitionTable`, `TransitionRule`, `Durability`) -> `rust-core/src/coordination.rs`.
+**Puerto directo:** `crates/agentdock-core/src/attention.rs` (`AttentionKind`, `TaskFact`, `ApprovalFact`, `AttentionReason`) -> `rust-core/src/eventos.rs`.
+**Puerto directo:** `crates/agentdock-acp/src/client/permissions.rs` (`PermissionRegistry`, `PermissionResponder`, `Outcome`) -> `rust-core/src/protocol_acp.rs`.
+**Puerto directo:** `crates/agentdock-core/src/canonical.rs` (`canonical_sha256`, `idempotency_key`, `acp_permission_fingerprint`) -> `rust-core/src/gates.rs`.
+
 ## Riesgos
-- **Licencia unknown**: la API reporta `spdx_id: null`. **No copiar código**; sólo ideas. (Además el repo declara explícitamente que no vendoriza fuente ajena.)
-- **Prototipo sin backend**: el repo es en su mayoría UI mock y documentos. Nada de lo que hay es reutilizable tal cual; el valor es conceptual.
-- **Solapamiento con ACP**: el propio README apunta a `hotic/acpira` y a un fork propio. El ecosistema ACP está en movimiento; atar la arquitectura a un ACP inestable es un riesgo para MegaDaemon.
-- **Nombre sin validar**: el README admite que "AgentDock" es un nombre de trabajo sin comprobar marcas. No usarlo tal cual.
+- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.

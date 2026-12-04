@@ -29,9 +29,12 @@ Rust puro, **dibujado en GPU sin web view ni framework de UI** (egui). Workspace
 - **Worktrees con limpieza automática y respeto a lo no commiteado** (`crates/core/src/git.rs`): el patrón "una sesión = un worktree; lo fusionado se limpia solo; lo no commiteado nunca se toca" es exactamente lo que hace falta cuando varios subagentes trabajan en paralelo. Punto de integración: el gestor de worktrees de `rust-core/src/`.
 - **Skills con scan/fetch/archive** (`crates/core/src/skills/`): el motor de auto-mejora de MegaDaemon debería poder listar, obtener y archivar skills de forma explícita.
 
+### Puerto directo
+
+**Puerto directo:** `crates/core/src/engine.rs` (`AgentEvent`, `MAX_ROUNDS`, `COMPACT_AT`, `RETRIES`) -> `rust-core/src/agent_loop.rs`.
+**Puerto directo:** `crates/core/src/session.rs` (`Session.apply`, `INDEX_VERSION`, `ContextPart`) -> `rust-core/src/agent_core.rs`.
+**Puerto directo:** `crates/core/src/skills/scan.rs` (`Catalog`, `find`, `MAX_SKILLS`) -> `rust-core/src/skills.rs`.
+**Puerto directo:** `crates/core/src/git.rs` (`GitStatus`, `parse_status`, `DIFF_LIMIT`) -> `rust-core/src/git_ops.rs`.
+
 ## Riesgos
-- **Apache-2.0**: estándar.
-- **"Rust puro, GPU, sin web view"**: ambitious y весь propio. La parte interesante para MegaDaemon (que tiene Web UI) es el motor, no el render.
-- **Dependencia de CLIs de terceros**: `crates/claude-agent`, `crates/codex`, `crates/antigravity` parsean la salida de CLIs que cambian sin aviso. Para MegaDaemon, con su propio motor, no es una dependencia a adoptar: sólo el patrón (un adaptador por CLI, normalizado a `AgentEvent`).
-- **Nombres de crates`: `crates/acp`, `crates/codex`, `crates/claude-agent` son nombres de proyecto que pueden colisionar con los registros de crates.io]; el repo es binario, no librería publicada.
-- **ToS de las cuentas de suscripción**: la app permite razonar sobre cuentas de Claude/Codex/Antigravity; es el mismo terreno gris que `askcodex` y `eggpass`.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

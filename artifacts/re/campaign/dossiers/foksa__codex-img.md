@@ -28,8 +28,12 @@ Rust. Workspace con `crates/codex-img-core/` (núcleo: `atlas.rs`, `conversion.r
 - **Separar la mitad "red" de la mitad "puro"**: el acceso a un servicio externo y la parte determinista en módulos y procesos separados, con la parte pura testeable offline. Punto de integración: los módulos de backend del motor de delegación.
 - **Batches desde un spec declarativo**: "de un JSON a los ficheros generados en una pasada" es el mismo patrón que un flujo de delegación declarativo (ver `auto`).
 
+### Puerto directo
+
+**Puerto directo:** `crates/codex-img-core/src/conversion_record.rs` (`build`, `set_manifest`, `palette_for_spec`) -> `rust-core/src/agent_digest.rs`.
+**Puerto directo:** `src/manifest.rs` (`fingerprint`, `changed`, `Record`, `capture`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `src/batch.rs` (`BatchOptions`, `Spec`, `raw_path`, `out_path`) -> `rust-core/src/job_queue.rs`.
+**Puerto directo:** `src/auth.rs` (`token_expires_soon`, `EXPIRY_MARGIN_SECS`, `credentials_from`) -> `rust-core/src/credenciales.rs`.
+
 ## Riesgos
-- **Apache-2.0**: estándar.
-- **Usa endpoints internos de Codex**: frágil y con implicaciones de ToS; no es algo que MegaDaemon deba replicar.
-- **160 ficheros** con dos mitades de naturaleza distinta: el valor está en la disciplina del pipeline, no en el código de imágenes.
-- **En la línea de "asset pipeline determinista"**: la parte de procesamiento de imagen (atlases, pirámides de tiles, paletas) es muy reutilizable por un agente que genera assets, pero ortogonal a un daemon agéntico.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

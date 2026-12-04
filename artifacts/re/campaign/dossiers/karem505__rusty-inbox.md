@@ -27,8 +27,12 @@ Rust + Qt 6/QML con bindings C++ (`cxx-qt`). Workspace: `crates/rusty-inbox-core
 - **Proveedores de modelo con "obtención en vivo" del catálogo**: la lista de modelos del proveedor se pide en vivo y es buscable; el nivel de razonamiento es configurable. Punto de integración: el módulo de proveedores de `rust-core/src/`.
 - **Eficiencia como requisito de diseño**: el daemon debe responder a la UI con latencia baja aunque gestione muchos agentes (objetivo de la UI de polling).
 
+### Puerto directo
+
+**Puerto directo:** `crates/rusty-inbox-ai/src/features/mod.rs` (`compose`, `organize`, `read`, `MailForAi`, `extract_json`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `crates/rusty-inbox-ai/src/provider.rs` (`ProviderKind`, `Connection`, `base_url_editable`) -> `rust-core/src/provider_catalog.rs`.
+**Puerto directo:** `app/src/bridge.rs` (`Backend`, `sync_progress_json`, `settings_json`) -> `rust-core/src/webui.rs`.
+**Puerto directo:** `crates/rusty-inbox-core/src/mail/imap.rs` (`Connection`, `INITIAL_WINDOW`, `IDLE_DONE_TIMEOUT`) -> `rust-core/src/store_manager.rs`.
+
 ## Riesgos
-- **Apache-2.0**: estándar.
-- **Dominio de correo**: IMAP/SMTP, OAuth de servidor, MIME. Nada de esto es relevante para un daemon agéntico; las ideas son genéricas (features por tarea, bridge único).
-- **Qt 6/QML + cxx-qt**: stack de UI que MegaDaemon no usa (Web UI).
-- **226 ficheros**: escala media. El proyecto publica además un playbook de release multiplataforma — útil como referencia operativa para el empaquetado de MegaDaemon.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

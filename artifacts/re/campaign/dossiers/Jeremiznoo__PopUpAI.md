@@ -28,9 +28,12 @@ Rust con núcleo Rust + interfaz **Qt/QML**. Distribución: RPM (Fedora), .deb (
 - **Sin telemetría y sólo metadata**: principio a adoptar explícitamente.
 - **Proceso que no permanece resident**: el daemon de MegaDaemon, por definición, es resident; pero sus *helpers* (el hook de ingestión, el actualizador) no deberían serlo. Es el mismo patrón de "el sidecar nace, hace su trabajo y muere" de mind-place.
 
+### Puerto directo
+
+**Puerto directo:** `crates/popupai-app/src/controller.rs` (`PopupController.open`, `submit`, `stop`, `edit_last`) -> `rust-core/src/webui.rs`.
+**Puerto directo:** `crates/popupai-ai/src/provider.rs` (`Provider.stream_chat`, `Provider.list_models`, `ProviderConfig`) -> `rust-core/src/provider_catalog.rs`.
+**Puerto directo:** `crates/popupai-ai/src/driver.rs` (`Pump`, `ChunkParser`, `secret_header`) -> `rust-core/src/llm_gateway.rs`.
+**Puerto directo:** `crates/popupai-core/src/credentials.rs` (`save_key`, `key_account`, `origin_account`) -> `rust-core/src/secretos.rs`.
+
 ## Riesgos
-- **MIT**: libre.
-- **148 ficheros, bien focalizado**: producto pequeño y claro.
-- **Plataforma**: sólo KDE Plasma sobre Wayland está realmente probado; el resto es "best-effort". Nada que ver con MegaDaemon (Web UI).
-- **Qt/QML**: si el proyecto usa web, la lección es de ergonomía, no de toolkit.
-- **"ChatGPT sign-in (experimental)"**: terreno de ToS; la parte estable es la de API keys y modelos locales.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

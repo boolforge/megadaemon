@@ -1,7 +1,7 @@
 # saffroncarp1106/ReDox
 
 - URL: https://github.com/saffroncarp1106/ReDox
-- License: unknown | Language: Rust | Stars: 2 | Last push: 2026-11-27
+- License: unknown (sin LICENSE en la raiz; el unico del arbol es de una fuente vendorizada) | Language: Rust | Stars: 2 | Last push: 2026-11-27
 - Size: 291 files
 
 ## Que es
@@ -28,8 +28,14 @@ Rust. Runtime de UI "Studio" empaquetado bajo `src/ui/studio_runtime` para que l
 - **Documentar el alcance negativo de cada control**: un fichero que liste qué NO cubre cada gate.
 - **Build atómica con parada en fallo**: si la build falla, no arrancar lo viejo (patrón análogo al "swap atómico" de whooper).
 
+### Puerto directo
+
+*Sin permiso de copia: las rutas de abajo son la especificación a reimplementar (200-400 líneas por idea), no ficheros a copiar.*
+
+**Puerto directo:** `src/resources.rs` (`Limiter.apply`, `attach_current_process`, `upload_bytes_per_second`) -> `rust-core/src/quota_guard.rs`.
+**Puerto directo:** `src/usage.rs` (`LimitWindow`, `remaining_percent`, `reset_label`) -> `rust-core/src/quota_guard.rs`.
+**Puerto directo:** `src/delegation.rs` (`compact_handoff`, `OUTPUT_LIMIT`, `apply`) -> `rust-core/src/subagentes.rs`.
+**Puerto directo:** `src/delegation_worker.rs` (`SharedReport`, `clipped`, `snapshot`) -> `rust-core/src/agent_digest.rs`.
+
 ## Riesgos
-- **Licencia unknown**: sin SPDX. **No copiar código**; documentar ideas.
-- **Específico de Windows** (Job Objects) y de un producto concreto (Codex). En Linux el equivalente es cgroups; en macOS, más complejo.
-- **Reescritura de un producto de otro**: el valor está en las tres ideas de arriba, no en el código.
-- **291 ficheros con el runtime de UI dentro**: una decisión de empaquetado discutible.
+- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.

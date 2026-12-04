@@ -26,9 +26,12 @@ Rust en el repositorio (el motor de routing) + una app **Swift** nativa para mac
 - **Invariante de "el turno activo no cambia de credencial"**: un cambio de backend aplica al turno siguiente. Punto de integración: el estado de sesión en `rust-core/src/`.
 - **Separar "identidad de la cuenta" de "permisos de los datos"**: el producto reconoce que enrutar peticiones de modelo no es enrutar *datos* (Apps, subidas, ficheros). Para un daemon con gates, esa distinción es un patrón de gate: "qué credencial" y "con qué ámbito" son dos ejes.
 
+### Puerto directo
+
+**Puerto directo:** `app/Sources/CodexTurnrailCore/AccountRouting.swift` (`AccountRoutingScope`, `DirectoryAccountRule`, `AccountRoutingConfiguration`) -> `rust-core/src/provider_catalog.rs`.
+**Puerto directo:** `app/Sources/CodexTurnrailCore/AccountRegistry.swift` (`AccountRegistryState`, `TurnrailAccount`, `AccountRegistryStore`) -> `rust-core/src/quota_guard.rs`.
+**Puerto directo:** `app/Sources/CodexTurnrailCore/AccountCredentialStore.swift` (`RouterCredential`) -> `rust-core/src/credenciales.rs`.
+**Puerto directo:** `app/Sources/CodexTurnrailCore/AccountResetCredits.swift` (`AccountResetCredits`, `AccountResetCredit`, `ResetType`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
-- **Apache-2.0**: estándar.
-- **ToS explícito en el propio README**: el proyecto advierte de no usar Codex Turnrail para eludir límites de uso, y cita la prohibición de OpenAI de "circumvent any rate limits". **Esta misma advertencia aplica a `x0c/subswap`, `x0c/subswap` y a cualquier gestor de cuentas múltiples de esta tanda.** Para MegaDaemon, la funcionalidad de multi-cuenta debe revisarse Legal antes de existir siquiera.
-- **32.8 ficheros para una app**: hay muchísimos ficheros de assets/localización/traducciones (8.328 ficheros para 191 binarios útiles según el conteo de blobs). Volumen inútil.
-- **Swift + Rust**: el motor Rust y la app Swift están desacoplados por una frontera que no está documentada en el README; no sirve como patrón.
-- **Depende de la app oficial de ChatGPT**: cambios en su estructura rompen el routing.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

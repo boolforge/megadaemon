@@ -32,9 +32,12 @@ Rust + **Slint** (GUI declarativa) + SQLite. Arquitectura en capas: **dominio / 
 - **Única conexión a internet para auto-actualización, con SHA-256**: si el daemon se actualiza solo, ese es el único tráfico saliente permitido.
 - **Instalación de hooks con backup y sin tocar el resto**: cuando MegaDaemon registre sus hooks en un fichero de configuración ajeno, debe hacerlo de forma quirúrgica (backup + merge, no sobrescribir).
 
+### Puerto directo
+
+**Puerto directo:** `src/bin/flowba-hook.rs` (`run_hook_mode`, `ingest_stdin`, `parse_options`) -> `rust-core/src/hooks_bridge.rs`.
+**Puerto directo:** `src/application/ports.rs` (`EventStore`, `AppendOutcome`, `StoreResult`) -> `rust-core/src/store_manager.rs`.
+**Puerto directo:** `src/application/observers.rs` (`SessionTracker`, `DigestRecorder`, `TimelineFeed`) -> `rust-core/src/eventos.rs`.
+**Puerto directo:** `src/application/overview.rs` (`build_cards`, `need_of`, `SessionCard`, `fold`) -> `rust-core/src/webui.rs`.
+
 ## Riesgos
-- **MIT**: libre; documentar.
-- **78 ficheros**: escala pequeña y muy legible — de los repos más *"copiables conceptualmente"* de la tanda.
-- **Slint + Slint**: framework GUI concreto; la idea de las capas no depende del framework.
-- **Sólo Claude Code**: la integración es un hook de Claude Code; la abstracción de "evento de agente" que MegaDaemon necesitaría (Claude Code + Codex + Antigravity) es más ancha que lo que este repo resuelve.
-- **Beta y UI en español**: producto en beta, texto en español; nada que afecte a las ideas.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

@@ -26,8 +26,12 @@ Tauri 2 (frontend web + Rust), `src-tauri/`. Escribe configuración en rutas por
 - **Limpieza temporizada del portapapeles / de los secretos en tránsito**: el patrón "pones el secreto en un sitio efímero y lo limpias con temporizador" es generalizable a los ficheros temporales de `rust-core/src/`.
 - **Separar "front door" de "gateway"**: la lección de arquitectura es que el componente de escritorio no debe ser el punto de enforcement. En MegaDaemon, la Web UI y el daemon deben dejar claro cuál decide.
 
+### Puerto directo
+
+**Puerto directo:** `src-tauri/src/keychain.rs` (`get_key`, `set_key`, `delete_key`) -> `rust-core/src/secretos.rs`.
+**Puerto directo:** `src-tauri/src/clipboard.rs` (`copy_secret`, `clear_if_unchanged`, `CLEAR_AFTER`) -> `rust-core/src/secretos.rs`.
+**Puerto directo:** `src-tauri/src/signin.rs` (`new_verifier`, `challenge_of`, `login_url`, `b64url`) -> `rust-core/src/credenciales.rs`.
+**Puerto directo:** `src-tauri/src/tools.rs` (`write_helpers`, `HELPERS`) -> `rust-core/src/provider_catalog.rs`.
+
 ## Riesgos
-- **Apache-2.0**: reutilización legal con condiciones estándar.
-- **Producto corporativo de acceso restringido**: el gateway y el portal son servicios de Consus; el repo es sólo el cliente. Lo transferible son las *convenciones de rutas y perfiles*, no el producto.
-- **clipboard + claves**: la excepción de VS Code es una fuga potential. Si MegaDaemon adopta algo parecido, necesita que el secreto sea de vida corta y revocable, no que quede en el portapapeles por dos minutos.
-- **Escritura de configuración de terceros**: cada CLI cambia sus rutas y formatos. Mantener eso es trabajo continuo sin valor propio para MegaDaemon.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

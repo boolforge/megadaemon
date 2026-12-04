@@ -27,8 +27,12 @@ Rust (`src/`: `cli.rs`, `lib.rs`, `logging.rs`, `main.rs`, y `src/native/` con `
 - **Una superficie por capacidad, con estado separado**: cada capacidad del daemon expone su propio registro y no comparte estado con las demás.
 - **Checks de contrato en CI para el gate y el motor de auto-mejora**: si el motor aprende skills que el gate valida, el CI debería verificar el contrato de esos artefactos. Punto de integración: el CI del repo + el gate.
 
+### Puerto directo
+
+**Puerto directo:** `src/native/launch.rs` (`discover`, `NativeServer`, `CORE_ENV_VARS`, `NON_INHERITABLE_ENV_VARS`) -> `rust-core/src/agent_adapters.rs`.
+**Puerto directo:** `src/native/transport.rs` (`OwnedProcess.spawn`, `MAX_NATIVE_FRAME_BYTES`) -> `rust-core/src/protocol.rs`.
+**Puerto directo:** `src/native/relay.rs` (`TurnTracker`, `dispatch_js`, `prepare_call_meta`) -> `rust-core/src/automation_bridge.rs`.
+**Puerto directo:** `src/cli.rs` (`Command`) -> `rust-core/src/mcp_server.rs`.
+
 ## Riesgos
-- **MIT**: libre; documentar, no copiar.
-- **Depende de que el runtime de Codex esté instalado y de su API interna**: frágil, igual que todo lo que se apoya en CLIs de terceros.
-- **"Host environment policy" y "elicitation approvals"**: son la parte relevante para un daemon con gates — la aprobación del usuario debe pasar por el canal correcto, no por el prompt del agente.
-- **76 ficheros**: producto pequeño y bien delimitado. Uno de los repos con mejor relación valor/tamaño de la tanda.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

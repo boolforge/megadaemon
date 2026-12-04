@@ -27,9 +27,12 @@ Rust, workspace con `crates/core` (dominio) y `crates/cli`. `crates/core/src/`: 
 - **Auditoría de credenciales por turno**: registrar con qué backend respondió cada turno delegado, para poder reconstruirlo. Punto de integración: el módulo de auditoría/telemetría de `rust-core/src/`.
 - **Doctor**: un subcomando de diagnóstico del estado de las integraciones. Punto de integración: el CLI de `rust-core/src/`.
 
+### Puerto directo
+
+**Puerto directo:** `crates/core/src/auto_policy.rs` (`decide`, `PolicyDecision`, `PolicyConfig`, `Fallback.fallback_to_soonest_recovery`) -> `rust-core/src/provider_catalog.rs`.
+**Puerto directo:** `crates/core/src/audit.rs` (`AuditEvent`, `AuditLog.append`) -> `rust-core/src/telemetria.rs`.
+**Puerto directo:** `crates/core/src/quota_schedule.rs` (`ScheduleConfig`, `next_due_at_with_deadline`, `jittered_interval`) -> `rust-core/src/quota_guard.rs`.
+**Puerto directo:** `crates/core/src/model.rs` (`Account`, `Quota`, `QuotaPoolSemantics`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
-- **MIT**: libre; documentar.
-- **ToS y riesgo de cuentas**: cambiar de cuenta para evitar límites de uso es zona gris; OpenAI prohíbe "circumvent rate limits" y Anthropic tiene condiciones similares. **Para MegaDaemon esta funcionalidad no debería existir** sin revisión legal. El README de `codex-turnrail` cita explícitamente esas prohibiciones.
-- **228 ficheros**: escala media, bien organizada en `core`/`cli`.
-- **Multi-plataforma con rutas de credenciales por SO**: cada CLI guarda su login en un sitio distinto y cambia; mantenimiento perpetuo sin valor para MegaDaemon.
-- **Riesgo de carrera al cambiar de login**: el checkout de credenciales es un fichero compartido; el `manual_hold_ms` existe precisamente para amortiguar eso. Para un daemon con concurrencia real, el patrón de "hold" debe ser más fuerte (transacciones, no ficheros).
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

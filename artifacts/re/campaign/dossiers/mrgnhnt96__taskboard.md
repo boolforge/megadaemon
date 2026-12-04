@@ -1,7 +1,7 @@
 # mrgnhnt96/taskboard
 
 - URL: https://github.com/mrgnhnt96/taskboard
-- License: unknown | Language: Rust | Stars: 1 | Last push: 2026-12-03
+- License: unknown (sin LICENSE en la raiz; el unico del arbol es vendor/gpui-base/, vendorizado) | Language: Rust | Stars: 1 | Last push: 2026-12-03
 - Size: 1088 files
 
 ## Que es
@@ -29,9 +29,14 @@ Rust + GPUI (vía `gpui-kit`). Workspace de tres piezas: `crates/taskboardd` (da
 - **Configuración 100% externa**: nada de nombres de repos ni hosts compilados. Punto de integración: el módulo de configuración de `rust-core/src/`.
 - **Daemon como servicio, UI como cliente**: la app es sólo un cliente del daemon; el daemon sobrevive a la ventana cerrada. Es el mismo modelo que MegaDaemon (daemon + Web UI). La lección: **el daemon debe ser útil sin UI** — útil para un agente, para un cron, para otro host.
 
+### Puerto directo
+
+*Sin permiso de copia: las rutas de abajo son la especificación a reimplementar (200-400 líneas por idea), no ficheros a copiar.*
+
+**Puerto directo:** `crates/taskboard-cli/src/hook.rs` (`CONTEXT_EVENTS`, `MAX_CONTEXT`, `MAX_REPLY`) -> `rust-core/src/hooks_bridge.rs`.
+**Puerto directo:** `crates/taskboard-cli/src/client.rs` (`spool_write`, `spool_claimed`, `request_progress`) -> `rust-core/src/hooks_bridge.rs`.
+**Puerto directo:** `crates/taskboardd/src/prhost/limit.rs` (`HostConfig`, `default_budget`, `WRITE_LINE`, `READ_WINDOW_SECS`) -> `rust-core/src/quota_guard.rs`.
+**Puerto directo:** `crates/taskboard-app/src/parity.rs` (`Golden`, `Recording`, `frozen_now`) -> `rust-core/src/board.rs`.
+
 ## Riesgos
-- **Licencia unknown**: la API no devuelve SPDX. **No copiar código**; documentar ideas.
-- **macOS + GPUI + Midna**:为其 tres dependencias específicas. GPUI es el framework de Zed; el modelo de "terminals de Claude" de Midna es muy particular.
-- **1.088 ficheros**: gran volumen; la UI tiene ~80 módulos en `ui/`.
-- **"Claude Code plugin"**: la integración es un plugin de hooks de Claude Code. Si Claude Code cambia su formato de hooks, el repo entero se resiente. Es un recordatorio de por qué un daemon como MegaDaemon debería hablar con los agentes por un protocolo más estable (ACP).
-- **docs como contratos (`API.md`, `HOOKS.md`, `STREAM.md`, `REVIEW-PROTOCOL.md`, `PARITY.md`)**: esa es la parte más valioso y más transferible de todo el repo.
+- **Reutilizacion:** sin fichero LICENSE en la raiz (no hay permiso de copia por defecto). **Puerto por reimplementacion**: son 200-400 lineas y se hace en una tarde.

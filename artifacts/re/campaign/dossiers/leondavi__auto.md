@@ -30,9 +30,12 @@ Rust, con un layout no convencional: el código está en `src_rust/` (no `src/`)
 - **Budget por ejecución**: cada flow/ejecución con presupuesto de tokens/tiempo, y denegación explícita cuando se excede. Punto de integración: el módulo de cuotas del motor de delegación.
 - **Puerta de entrada para agentes** (`agent_start_here.md`): MegaDaemon podría incluir un documento de arranque para que un agente externo (que ya sabe leer repos) entienda cómo usar el daemon. Punto de integración: docs del daemon.
 
+### Puerto directo
+
+**Puerto directo:** `src_rust/brands/mod.rs` (`Brand`, `Invocation`, `command_head`, `full_prompt`) -> `rust-core/src/agent_adapters.rs`.
+**Puerto directo:** `src_rust/exec/report.rs` (`UnitReport`, `StepReport`, `Totals`, `failure_summary`) -> `rust-core/src/gates.rs`.
+**Puerto directo:** `src_rust/exec/recheck.rs` (`Recheck`, `recheck_unit`, `FailedOn`) -> `rust-core/src/gates.rs`.
+**Puerto directo:** `src_rust/handover/state.rs` (`State`, `StepResult`, `handovers_dir`) -> `rust-core/src/job_queue.rs`.
+
 ## Riesgos
-- **MIT**: libre.
-- **Layout no convencional** (`src_rust/`, `build.rs`, mixed crate): probablemente por historia. No es un patrón a copiar.
-- **Dependencia fuerte de CLIs de terceros** (`brands/`): cada CLI cambia su formato de invocación; el mantenimiento es perpetuo. Para MegaDaemon, que ya tiene su propio motor, la idea del *brand* aplica a subagentes externos, no al núcleo.
-- **194 ficheros**: escala manejable, con buena separación.
-- **toS**: los flows ejecutan CLIs de agentes con la sesión del usuario; no hay nada ilegítimo per se, pero el diseño "usa mi cuenta, mi código" implica que los permisos del flow importan — el repo lo tiene (`access.rs`, `exec/denied.rs`).
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

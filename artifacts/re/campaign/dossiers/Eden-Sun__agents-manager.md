@@ -32,9 +32,12 @@ Rust (daemon) + React (UI web embebida). Axum (`topics` mencionan axum). `crates
 - **Cuota por host con clave scopada** (`crates/am-base/src/quota.rs`): "bare on local, `<host>/…` remote" para que el statusLine de un bot remoto no aterrice en la fila local. Aplicable a la Web UI de MegaDaemon si distrae agentes en hosts distintos.
 - **Pollers con presupuesto**: leer el statusLine de un pane es un `pane.read` barato (60 s) frente al RPC de app-server (300 s), y el propio repo documenta que la app-server mentía con el porcentaje. La idea: **eligi el cheapest signal que da la verdad**.
 
+### Puerto directo
+
+**Puerto directo:** `crates/am-base/src/hook_inbox.rs` (`dedupe_key`, `Accepted.accept`, `Pending.pending`) -> `rust-core/src/hooks_bridge.rs`.
+**Puerto directo:** `crates/am-base/src/db/schema_guard.rs` (`check_drift_with`, `constraint_defs`, `normalize_sql`) -> `rust-core/src/store_manager.rs`.
+**Puerto directo:** `crates/am-base/src/ledger.rs` (`LedgerItem`, `LedgerPatchOp`, `LedgerError::VersionConflict`) -> `rust-core/src/task_sync.rs`.
+**Puerto directo:** `crates/am-base/src/quota.rs` (`quota_key`, `probe_lock`, `CODEX_PANE_POLL`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
-- **MIT**: libre. Nada de copiar código; documentar.
-- **3.222 ficheros**: enorme; el grueso son tests daemon-specific (`*.daemon-tests-*.rs`). Un solo crate `am-base` con 300 módulos. La *forma* (un crate de dominio, muchos módulos) es discutible.
-- **Depende de herdr** (proyecto externo) para los panes de terminal: acoplamiento fuerte a otro proyecto.
-- **Idiomas mixtos**: el repo tiene doc-comments en chino; el patrón de nomenclatura (states, "gerente", "answered") revela un modelo de producto muy específico. Lo que se copia es la mecánica, no el vocabulario de dominio.
-- **Escala del equipo**: este repo asume un daemon que gestiona muchos hosts y muchos bots a la vez. Si MegaDaemon no tiene esa ambition, la idea 3 (ledger) puede sobre-ingeniería.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

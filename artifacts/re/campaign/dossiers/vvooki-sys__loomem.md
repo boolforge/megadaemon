@@ -32,9 +32,12 @@ Rust, workspace con `loomem-core` (todo el dominio) y `loomem-server` (HTTP + MC
 - **Gobernanza del conocimiento**: `decay.rs`, `contradiction.rs`, `apply_guard.rs` y `derived_safety.rs` son el conjunto que decide *qué sigue siendo verdad* y *qué puede el agente escribir*. Un gate de auto-mejora de MegaDaemon necesita exactamente esa separación:允许 aplicar vs.權威.
 - **Auditoría de accesos** (`access_audit/`): cada lectura de la memoria deja rastro. Relevante si la Web UI muestra la memoria al usuario.
 
+### Puerto directo
+
+**Puerto directo:** `loomem-core/src/dream.rs` (`DreamConfig`, `default_auto_trigger_threshold`, `default_auto_cooldown_secs`, `DreamResult`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `loomem-core/src/search/fusion.rs` (`fuse`, `renormalize`, `RRF_K`) -> `rust-core/src/contexto.rs`.
+**Puerto directo:** `loomem-core/src/search/query_taxonomy.rs` (`WeightVector.for_type`, `TIER_ZERO`, `normalize`) -> `rust-core/src/model_options.rs`.
+**Puerto directo:** `loomem-core/src/apply_guard.rs` (`ApplyGuard`, `begin_section`, `checkpoint`) -> `rust-core/src/gates.rs`.
+
 ## Riesgos
-- **Apache-2.0**: hay que conservar NOTICE si se redistribuye.
-- **Cifrado en reposo y "derived safety"**: la encriptación de la memoria del daemon implica gestión de claves que MegaDaemon no tiene resuelta; adoptarlo a medias es peor que no adoptarlo.
-- **Complejidad**: 681 ficheros y un grafo de conocimiento con Ciclos de consolidación es un sistema grande. Adoptar "el sueño" (1 idea) es viable; adoptar loomem entero no.
-- **Es el repo más cercano a la memoria de MegaDaemon de toda la tanda** — eso es a la vez oportunidad y riesgo de sobre-arquitectura.
-- **Riesgo de FTS/embeddings**: el índice local es el activo; si MegaDaemon usa un índice distinto, las ideas de fusión tienen que readaptarse al pipeline real.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

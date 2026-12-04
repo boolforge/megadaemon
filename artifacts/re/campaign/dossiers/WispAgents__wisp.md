@@ -29,9 +29,12 @@ Rust, workspace grande: `crates/wisp-api`, `crates/wisp-kernel`, `crates/wisp-ha
 - **Idempotencia en la API** (`wisp-api/src/idem.rs`): si la UI web reintenta una mutación, debe ser segura. Aplicable al bus de la Web UI de MegaDaemon.
 - **Enmascarado de entorno** (`wisp-envmask/src/lib.rs`): los subagentes no deberían heredar todas las variables de entorno del daemon (especialmente las que llevan tokens).
 
+### Puerto directo
+
+**Puerto directo:** `crates/wisp-harness-kit/src/detect.rs` (`version_triple`, `efforts_from_help`, `patterns_compile`) -> `rust-core/src/agent_adapters.rs`.
+**Puerto directo:** `crates/wisp-harness-kit/src/tracker.rs` (`Tracker`, `changed`, `wants_snapshot`) -> `rust-core/src/agent_digest.rs`.
+**Puerto directo:** `crates/wisp-envmask/src/secret_scan.rs` (`scan_secrets`, `mask_secrets`, `PATTERNS`) -> `rust-core/src/crypto_scan.rs`.
+**Puerto directo:** `crates/wisp-api/src/idem.rs` (`Idempotency`, `forget_oldest`) -> `rust-core/src/webui.rs`.
+
 ## Riesgos
-- **MIT**: libre; documentar, no copiar.
-- **7.568 ficheros**: hay una capa de producto (teams, SSO, SAML, SCIM, mail, túneles, marketplace) que es una empresa SaaS completa, no un daemon agéntico. Escala desproporcionada para MegaDaemon.
-- **Riesgo de dependencia de terceros**: la parte de SSO/SAML es un producto en sí mismo; los patrones de multi-tenancy no aplican a un daemon local-first.
-- **El "golden test" del harness** presupone que el harness es determinista; los agentes reales no lo son. La idea (declarar expectativas y compararlas) es buena; el mechanism exact needs adaptation.
-- **Electron en la UI**: MegaDaemon ya tiene Web UI. No arrastrar.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

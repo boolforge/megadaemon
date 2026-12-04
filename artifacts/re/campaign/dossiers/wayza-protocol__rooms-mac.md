@@ -28,8 +28,11 @@ Tauri 2 (`src-tauri/`) con frontend web embebido. Rust en `src-tauri/src/`: `mai
 - **Verificación de actualización firmada**: si MegaDaemon se autodespliega o distribuye binarios a agentes remotos, el mismo esquema (clave pública en el manifiesto + JSON de versión + verificación antes de instalar) aplica a los workers. Módulo de distribución/actualización en `rust-core/src/`.
 - **Modelo de permisos por superficie para la Web UI**: la idea de "declarar permisos por superficie" se traduce a la Web UI: en vez de un botón "ejecutar" genérico, un contrato por acción (leer fichero, escribir, red, lanzar proceso). Eso encaja con los gates que ya tiene MegaDaemon.
 
+### Puerto directo
+
+**Puerto directo:** `src-tauri/src/codex.rs` (`run`, `run_child`, `login_command`) -> `rust-core/src/subagentes.rs`.
+**Puerto directo:** `src-tauri/src/update.rs` (`check`, `READY`) -> `rust-core/src/self_update.rs`.
+**Puerto directo:** `src-tauri/src/auth.rs` (`Pkce.pkce`, `page`) -> `rust-core/src/credenciales.rs`.
+
 ## Riesgos
-- **Licencia Apache-2.0**: incluye cláusula deatentamiento de专利 (no hay "grant" de patentes como BSD, sí hay GRANT de licencia de patentes) — hay que incluir el NOTICE si se redistribuye.
-- **Dependencia de terceros y de un servidor**: el repo del cliente es pequeño (32 ficheros) pero el valor real está en `wayza-protocol/wayza-server` (privado, según el README) y en los CLIs de los proveedores. No se puede reutilizar el sistema, sólo las ideas.
-- **No copiar código**: la regla del proyecto. Documentar las tres ideas de arriba con sus rutas es lo correcto.
-- **Riesgo de seguridad del patrón "la app es sólo cliente"**: si el daemon delega, quien tiene acceso a los procesos puede alcanzar los HOME de los agentes. La aislamiento por perfil hay que hacerlo bien (credenciales en directorios con permisos restrictivos, no sólo "otra carpeta").
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

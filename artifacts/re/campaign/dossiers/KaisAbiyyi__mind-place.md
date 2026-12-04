@@ -29,9 +29,11 @@ Workspace Rust multi-crate (`crates/`): `archive-core`, `capture-host`, `documen
 - **IPC con control de acceso** (`crates/capture-host/src/ipc_acl.rs`): el patrón "un host nativo con ACL, invocado por la extensión, que muere tras responder" es ideal para MegaDaemon: un *sidecar* efímero que acepta una orden, la ejecuta y se apaga, en vez de un daemon Eternal escuchando. Punto de integración: el módulo de hook/sidecar de `rust-core/src/`.
 - **Benchmark de continuidad con redteam**: `benchmarks/continuity/v1/redteam-injection.json` es exactamente lo que MegaDaemon necesita para medir si su motor de auto-mejora resiste a un prompt inyectado en el contexto recuperado. Punto de integración: el banco de pruebas del gate de `rust-core/src/`.
 
+### Puerto directo
+
+**Puerto directo:** `crates/archive-core/src/store.rs` (`StoredMeta`, `bounded_read`, `digest`) -> `rust-core/src/store_manager.rs`.
+**Puerto directo:** `crates/capture-host/src/ipc_acl.rs` (`set_dacl`, `protect`, `verify`, `canonical_sid`) -> `rust-core/src/hooks_bridge.rs`.
+**Puerto directo:** `crates/index-core/src/context.rs` (`ContextPreset`, `MAX_CONTEXT_BYTES`, `MAX_SOURCES`) -> `rust-core/src/contexto.rs`.
+
 ## Riesgos
-- **MIT**: permisivo; la regla del proyecto sigue aplicando (no transcribir).
-- **Windows-only-qualified**: la app de escritorio sólo está calificada en Windows x64; el resto es best-effort. El núcleo Rust es multiplataforma, pero el *helper* nativo del navegador es específico de Windows (registro de native messaging).
-- **Dependencia del DOM de ChatGPT**: la captura depende de la estructura del frontend de ChatGPT, que cambia sin aviso. Un motor que dependa de eso es frágil.
-- **Scope**: 741 ficheros para archivar chats. Hay que extraer la idea (autoridad vs vista, inmutabilidad) y descartar el producto.
-- **Privacidad**: guarda conversaciones localmente; en MegaDaemon eso significa decidir si el archivo crudo del daemon es borrable por el usuario (derecho de olvido) — algo que este repo resuelve guardando todo en el %APPDATA%.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

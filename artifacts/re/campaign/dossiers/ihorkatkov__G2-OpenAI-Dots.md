@@ -27,9 +27,12 @@ Rust (1.92+, necesita un compilador C), un solo binario `g2-dot-link` para macOS
 - **Cola de respuestas pendientes con orden garantizado**: si un subagente responde asíncronamente (tarda, se reconecta), el daemon debe acumular las respuestas y entregarlas en orden, sin perder ni duplicar. Punto de integración: el gestor de eventos de `rust-core/src/`.
 - **Marketplace/plugin autoalojado**: MegaDaemon podría distribuir sus "skills" como un marketplace/plugin importable, de modo que la integración no requiera que el usuario configure nada a mano. Punto de integración: el empaquetado de skills del motor de auto-mejora.
 
+### Puerto directo
+
+**Puerto directo:** `src/even.rs` (`answer`, `handle`, `question`) -> `rust-core/src/llm_gateway.rs`.
+**Puerto directo:** `src/first_use.rs` (`ask`, `Reply`, `demo`) -> `rust-core/src/agent_loop.rs`.
+**Puerto directo:** `src/mcp.rs` (`schema`, `subscription`) -> `rust-core/src/mcp_server.rs`.
+**Puerto directo:** `src/auth.rs` (`pair`, `bearer`, `issue`) -> `rust-core/src/credenciales.rs`.
+
 ## Riesgos
-- **MIT**: libre.
-- **24 ficheros**: proyecto pequeño y muy focalizado. Bueno como referencia de *alcance*, no de arquitectura.
-- **Dependencias externas muy específicas** (Even AI, ChatGPT plugins, marketplace): el protocolo de plugins de ChatGPT está en desuso y siendo deprecado por OpenAI. La idea del marketplace se transfiere; la plataforma, no.
-- **Gafas con hardware propietario**: sin interest para MegaDaemon más allá del patrón.
-- **El modo demo simula "Dot"**: el valor está en el harness de test, no en la simulación en sí.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

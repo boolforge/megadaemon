@@ -29,8 +29,12 @@ Python + FastAPI (`server/main.py`, `local_server/main.py`), pydantic para los m
 - **PII como paso obligatorio**: antes de persistir cualquier artefacto de conversación o cualquier fichero leído por un agente al almacén, pasar por un detector de PII/redactor. Si MegaDaemon ya tiene un módulo de redacción en el camino de logs, extenderlo a la ruta de *ingesta de memoria* cierra un agujero real.
 - **Carga perezosa de features**: aplicar la misma idea a los providers de modelos (Anthropic/OpenAI/Gemini/Ollama) que MegaDaemon ya tiene: registrar el backend en una tabla en vez de compilar condicionalmente, para que el binario del daemon no arrastre SDKs innecesarios.
 
+### Puerto directo
+
+**Puerto directo:** `datastore/datastore.py` (`DataStore.upsert`, `DataStore.query`) -> `rust-core/src/store_manager.rs`.
+**Puerto directo:** `datastore/factory.py` (`get_datastore`) -> `rust-core/src/provider_catalog.rs`.
+**Puerto directo:** `services/pii_detection.py` (`screen_text_for_pii`) -> `rust-core/src/redact_forma.rs`.
+**Puerto directo:** `services/chunks.py` (`get_text_chunks`, `create_document_chunks`) -> `rust-core/src/contexto.rs`.
+
 ## Riesgos
-- **Licencia MIT**: sin restricciones reales de copia. Pero el principio del proyecto (documentar, no transcribir) sigue vigente: **no copiar el código** de `datastore/providers/` ni de `services/`. Se documentan las ideas (interfaz mínima, factory perezosa, PII-first).
-- **El repo está archivado** y el API de plugins de ChatGPT está deprecado. La arquitectura (datastore abstracto + servicios) sigue viva; el punto de entrada (plugin manifest) no.
-- **Riesgo de sobre-ingeniería**: 16 backends para un daemon es demasiado. La idea que seDQ debe extraerse es la *interfaz + factory*, no el catálogo.
-- **Deuda de seguridad**: era un plugin abierto a internet con autenticación opcional; los ejemplos incluyen "no-auth". No copiar ese postura.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

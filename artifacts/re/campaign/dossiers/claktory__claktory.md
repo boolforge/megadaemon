@@ -1,7 +1,7 @@
 # claktory/claktory
 
 - URL: https://github.com/claktory/claktory
-- License: NOASSERTION (PolyForm Shield 1.0.0) | Language: Rust | Stars: 0 | Last push: 2026-11-30
+- License: PolyForm-Shield-1.0.0 | Language: Rust | Stars: 0 | Last push: 2026-11-30
 - Size: 3168 files
 
 ## Que es
@@ -31,9 +31,12 @@ Rust + Flutter. Workspace: `crates/factoryd` (el backend), `crates/factory-agent
 - **Instancia de desarrollo aislada**: un puerto y un directorio de datos distintos para la instancia de desarrollo (`scripts/dev.sh`: puerto 7421, `~/.factory-dev`) eliminan de un plumazo los accidentes de desarrollo. Punto de integración: el arranque de `rust-core/src/` (variables de entorno de instancia).
 - **Emparejamiento de dispositivos por código**: si la Web UI de MegaDaemon se consulta desde el móvil, un emparejamiento por código es más usable que escribir URLs y tokens a mano. Punto de integración: el flujo de onboarding de la Web UI.
 
+### Puerto directo
+
+**Puerto directo:** `proto/factory/v1/factory.proto` (`DeviceKind`, `AgentPathKind`, `ErrorCode`, `FileSealState`) -> `rust-core/src/protocol.rs`.
+**Puerto directo:** `crates/factoryd/src/agent_paths.rs` (`resolve`, `MOST`, `LONGEST`) -> `rust-core/src/agent_adapters.rs`.
+**Puerto directo:** `crates/factoryd/src/app_archive.rs` (`Making`, `backoff`, `CHUNK`) -> `rust-core/src/agent_mejora.rs`.
+**Puerto directo:** `crates/factoryd/src/activity/describe.rs` (`Described`, `Names`, `check_site`) -> `rust-core/src/diagnostico.rs`.
+
 ## Riesgos
-- **PolyForm Shield 1.0.0 (NOASSERTION)**: licencia **source-available, no open source**, y restringe explícitamente usar el software para ofrecer un producto competidor. **Nada de este repo puede entrar en MegaDaemon** (que sería un producto competidor en el espacio de "equipo de agentes"). Sólo ideas.
-- **Flutter + Rust**: dos stacks y un puente (protobuf) — bien hecho, pero es un coste de dos toolchains.
-- **3168 ficheros** con una app completa, un backend, un protocolo y apps móviles: escala de producto comercial.
-- **El nombre interno es "Factory"** (`factoryd`, `~/.factory`, `Factory.app`) mientras el producto es Claktory: historia que hay que conocer para leer el código.
-- **Planes de suscripción de terceros**: mismo terreno gris de ToS que el resto de la tanda.
+- **Reutilizacion:** PolyForm-Shield-1.0.0 (source-available, no OSI). **Puerto con condiciones**: hay que leer el fichero LICENSE antes de portar; el uso comercial o competidor esta restringido.

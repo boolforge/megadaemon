@@ -26,9 +26,12 @@ Tauri 2 (`src-tauri/`) con frontend web, **basado en mihomo** (Clash) como núcl
 - **Instrucciones exactas para los fallos de despliegue**: documentación honesta con comandos concretos.
 - **Separar la UI del ciclo de vida del proceso**: la UI no debe ser quien decide si el daemon vive.
 
+### Puerto directo
+
+**Puerto directo:** `crates/clash-verge-draft/src/lib.rs` (`Draft`, `edit_draft`, `apply`, `discard`) -> `rust-core/src/store_manager.rs`.
+**Puerto directo:** `src-tauri/src/cmd/verge.rs` (`get_verge_config`, `patch_verge_config`) -> `rust-core/src/doctor.rs`.
+**Puerto directo:** `crates/clash-verge-media-unlock/src/lib.rs` (`MAX_CONCURRENT_CHECKS`, `types`, `utils`) -> `rust-core/src/doctor.rs`.
+**Puerto directo:** `crates/clash-verge-media-unlock/src/claude.rs` (`check_claude`, `BLOCKED_CODES`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
-- **GPL-3.0**: **copyleft fuerte**. Nada de este repo puede entrar en MegaDaemon salvo como idea reimplementada. Documentar es obligatorio.
-- **Derivado de Clash Verge Rev (GPL)**: doble GPL.
-- **569 ficheros** incluyendo el núcleo mihomo y assets.
-- **Dominio: proxies/VPN**: irrelevante para un daemon agéntico más allá de las tres ideas de UX.
-- **Sin notarizar**: si el producto de MegaDaemon se distribuye, la notarización y el empaquetado firmado son un tema aparte y real.
+- **Reutilizacion:** GPL-3.0. **Puerto directo**: el fichero se copia a rust-core conservando su cabecera GPL-3.0; el conjunto enlazado queda copyleft y hay que decirlo en la licencia del daemon.
