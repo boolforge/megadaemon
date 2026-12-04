@@ -229,6 +229,15 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
                       \x20   let _ = sys::dlsym_por_defecto(\"dlopen\");\n\
                       \x20   let _ = sys::esperar_hijo(0, true);\n\
                       \x20   let _ = sys::ptrace_con_errno(0, 0, 0, 0);\n\
+                      }\n\
+                      \n\
+                      /// Stub of the configuration the frontier reads (`inject.rs`):\n\
+                      /// the bank checks TYPES, nothing runs.\n\
+                      pub mod effective_config {\n\
+                      \x20   pub fn bool_de(_key: &str, fallback: bool) -> bool { fallback }\n\
+                      \x20   pub fn u64_de(_key: &str, fallback: u64) -> u64 { fallback }\n\
+                      \x20   pub fn f64_de(_key: &str, fallback: f64) -> f64 { fallback }\n\
+                      \x20   pub fn string_de(_key: &str, fallback: &str) -> String { fallback.to_string() }\n\
                       }\n";
     let _ = fs::write(arbol.join("banco.rs"), banco_real);
     let (ok, texto) = rustc(&[
