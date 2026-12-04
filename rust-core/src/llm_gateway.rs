@@ -295,6 +295,47 @@ pub fn chat_completions(body: &Value) -> Result<Value, GatewayError> {
 /// Variante **inyectable** de [`chat_completions`].
 ///
 /// v16: el gateway se testea sin red (mismo formato, otro vault).
+/// The tools the CHAT offers the model (in OpenAI format), from the daemon's
+/// own catalogue: the ones that let it act (plan and run an objective,
+/// delegate, read the state, look at the queue and the conversations).
+///
+/// MEASURED (2026-12-04): passing all 209 was impossible for the context of
+/// the local engine; these are the ones a conversation needs to DO something.
+pub fn tools_para_el_chat() -> Vec<Value> {
+    const NOMBRES: &[&str] = &[
+        "agent",
+        "delegate",
+        "job_queue",
+        "task_queue",
+        "alerts",
+        "system_overview",
+        "quota_status",
+        "search_conversations",
+        "list_conversations",
+        "conversation_stats",
+    ];
+    let defs = crate::mcp_ext::tool_definitions();
+    let mut out = Vec::new();
+    if let Some(arr) = defs.as_array() {
+        for t in arr {
+            let nombre = t.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+            if !NOMBRES.contains(&nombre) {
+                continue;
+            }
+            out.push(json!({
+                "type": "function",
+                "function": {
+                    "name": nombre,
+                    "description": t.get("description").cloned().unwrap_or(Value::Null),
+                    "parameters": t.get("inputSchema").cloned()
+                        .unwrap_or_else(|| json!({ "type": "object", "properties": {} })),
+                },
+            }));
+        }
+    }
+    out
+}
+
 pub fn chat_completions_with(
     body: &Value,
     deps: &crate::providers::ChatDeps<'_>,
@@ -370,16 +411,76 @@ pub fn chat_completions_with(
             .ok_or_else(|| GatewayError::bad("'tools' debe ser una lista"))?,
         None => &[],
     };
-    let res = crate::providers::execute_chat_con_tools_with(
+    // MEASURED (2026-12-04, el jefe: "el chat y el agente deberian ser lo
+    // mismo"): el chat NO le pasaba ninguna tool al modelo, asi que decia
+    // "no puedo enviar mensajes" y los "tools" que pintaba la UI eran prosa
+    // suya.  Con `usar_tools: true` el chat le da las tools del daemon (las
+    // del MCP, en formato OpenAI) y EJECUTA las que pida, devolviendole el
+    // resultado para que conteste con el dato real.
+    let quiere_tools = body
+        .get("usar_tools")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let tools_chat: Vec<Value> = if quiere_tools {
+        tools_para_el_chat()
+    } else {
+        Vec::new()
+    };
+    let tools_efectivas: &[Value] = if tools_chat.is_empty() {
+        tools
+    } else {
+        &tools_chat
+    };
+    let mut res = crate::providers::execute_chat_con_tools_with(
         &prompt,
         requested,
         None,
         system.as_deref(),
         max_tokens,
-        tools,
+        tools_efectivas,
         Some(&msgs),
         deps,
     );
+    let mut tools_ejecutadas: Vec<Value> = Vec::new();
+    if !res.tool_calls.is_empty() {
+        // El modelo pidio tools: se ejecutan (una ronda) y se le devuelve el
+        // resultado para que conteste con el dato de verdad.
+        let mut msgs2 = msgs.clone();
+        let mut calls = Vec::new();
+        for tc in &res.tool_calls {
+            calls.push(json!({
+                "id": tc.id,
+                "type": "function",
+                "function": { "name": tc.name, "arguments": tc.arguments.to_string() },
+            }));
+        }
+        msgs2.push(json!({
+            "role": "assistant",
+            "content": res.reply,
+            "tool_calls": calls,
+        }));
+        for tc in &res.tool_calls {
+            let salida = crate::mcp_ext::dispatch(&tc.name, &tc.arguments)
+                .unwrap_or_else(|| json!({ "error": "unknown tool" }));
+            tools_ejecutadas.push(json!({ "name": tc.name, "arguments": tc.arguments, "output": salida }));
+            msgs2.push(json!({
+                "role": "tool",
+                "tool_call_id": tc.id,
+                "name": tc.name,
+                "content": salida.to_string(),
+            }));
+        }
+        res = crate::providers::execute_chat_con_tools_with(
+            &prompt,
+            requested,
+            None,
+            system.as_deref(),
+            max_tokens,
+            &[],
+            Some(&msgs2),
+            deps,
+        );
+    }
 
     // MEASURED (2026-11-27): el proveedor reporta tokens de entrada y de salida
     // por separado (`res.prompt_tokens`/`res.completion_tokens`); `tokens_used`
@@ -408,6 +509,12 @@ pub fn chat_completions_with(
     }
     if include_trace && !res.tools_used.is_empty() {
         message["megadaemon_tools_used"] = json!(res.tools_used);
+    }
+    // MEASURED (2026-12-04): the tools the chat REALLY executed (name,
+    // arguments and output) travel with the answer, so the UI paints real
+    // tools and not the model's prose.
+    if !tools_ejecutadas.is_empty() {
+        message["megadaemon_tools_executed"] = json!(tools_ejecutadas);
     }
     // MEASURED (2026-11-26, móvil): las tool calls del proveedor se
     // devolvían como texto y el cliente las pintaba en vez de ejecutarlas.

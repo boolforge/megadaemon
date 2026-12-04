@@ -2386,7 +2386,12 @@ async function chatEnviar(texto) {
       body: JSON.stringify({
         model: $("#chat-model").value || "megadaemon",
         messages: [{ role: "user", content: prompt }],
-        max_tokens: 1024
+        max_tokens: 1024,
+        // MEASURED (2026-12-04, el jefe): el chat no le pasaba ninguna tool al
+        // modelo, así que decía "no puedo hacer nada" y los "tools" que se
+        // pintaban eran prosa suya.  Con esto el servidor le da las tools del
+        // daemon y ejecuta las que pida.
+        usar_tools: true
       })
     }));
     const ms = Date.now() - t0;
@@ -2396,7 +2401,21 @@ async function chatEnviar(texto) {
     $("#chat-estado").textContent = "answered";
     $("#chat-proveedor").textContent = md.provider || (res.model || "—");
     $("#chat-latencia").textContent = ms + " ms";
-    $("#chat-respuesta").innerHTML = '<pre class="logbox mono">' + esc(texto2 || "(empty response)") + "</pre>";
+    const _chips = (res.megadaemon_tools_executed || []).length
+      ? '<div class="small muted">Tools executed by the daemon</div>' +
+        (res.megadaemon_tools_executed || []).map(function (t) {
+          return '<div class="chip chip--accent mt-2">' + esc(t.name) + "</div>";
+        }).join("")
+      : "";
+    $("#chat-respuesta").innerHTML = _chips + '<pre class="logbox mono mt-2">' + esc(texto2 || "(empty response)") + "</pre>";
+    // Las tools REALES que el daemon ejecutó (no las que el modelo menciona).
+    const ejecutadas = res.megadaemon_tools_executed || (texto2 && res.choices && res.choices[0].message.megadaemon_tools_executed) || [];
+    const chips = ejecutadas.length
+      ? '<div class="mt-3"><div class="small muted">Tools executed by the daemon</div>' +
+        ejecutadas.map(function (t) {
+          return '<div class="chip chip--accent mt-2">' + esc(t.name) + "</div>";
+        }).join("") + "</div>"
+      : "";
     const traza = md.provider_trace || [];
     $("#chat-traza").innerHTML = traza.length
       ? '<div class="notice"><div><div class="notice__title">Provider trace</div><div class="mono small">' +
