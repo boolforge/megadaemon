@@ -28,6 +28,7 @@ pub mod acp_schema;
 pub mod acp_sesion_store;
 pub mod adb_client;
 pub mod adb_tool;
+pub mod admision_clave;
 pub mod aegis;
 pub mod agent_adapters;
 pub mod agent_coding;

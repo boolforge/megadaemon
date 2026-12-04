@@ -40,15 +40,15 @@ Rust (~558 KB) con `src/` (`api.rs`, `network.rs`, `playground.rs`, `profiles.rs
 - **Chino como lengua de primera clase**: la documentación y los mensajes están en chino; traducir el patrón (no el producto) es trabajo extra.
 - **270 ficheros**: el núcleo interesante es `src/proxy.rs`, `src/profiles.rs` y `src/providers.rs`.
 
-## Puertos ya en codigo (ola 1 de la tanda 6)
+## Puertos ya en codigo (tanda 6)
 
-El bloque de arriba es el MAPA (fichero upstream :: simbolo -> modulo destino).
-Esto es lo que ya esta escrito en el daemon, con su test:
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
 
-| modulo trasplantado | simbolos | test | upstream |
-|---|---|---|---|
-| `rust-core/src/quota_saldos.rs` | `CierresSesion / RelojRefresco` | `las_credenciales_de_un_solo_uso_se_serializan_por_proveedor / el_reloj_pasa_inmediato_y_luego_cada_cinco_minutos_sin_rafaga` | mizaawa/ZakoProxyCLI: src/providers/balances.rs |
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `rust-core/src/quota_saldos.rs` | `CierresSesion / RelojRefresco` | `las_credenciales_de_un_solo_uso_se_serializan_por_proveedor / el_reloj_pasa_inmediato_y_luego_cada_cinco_minutos_sin_rafaga` | mizaawa/ZakoProxyCLI: src/providers/balances.rs | `ad16f78` |
 
 Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
 Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
-

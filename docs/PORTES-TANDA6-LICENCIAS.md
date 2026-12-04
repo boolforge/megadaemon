@@ -188,6 +188,94 @@ SOFTWARE.
 
 ---
 
+## `rust-core/src/admision_clave.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `rust-core/src/admision_clave.rs` |
+| proyecto upstream | `ximatai/codexone` |
+| licencia | MIT |
+| destino en el daemon | `rust-core/src/api_key.rs` |
+| fichero upstream | `rust/execution/src/admission.rs` (Key / KeyPolicy / KeyLimits / checked_key / authenticate) |
+| sha256 del fichero upstream | `062d572145b7c51ebbf036b98a4cc79d1362f9659b781d89e6c5f38200578ef1` |
+| fichero upstream | `rust/execution/src/model.rs` (valid_id / valid_model / check_time / MAX_AMOUNT) |
+| sha256 del fichero upstream | `05ea7cbc45a8706514a5ce816b19895110520e23b8b60ef2e17cecc94eab567c` |
+
+### Aviso de atribucion (MIT)
+
+```
+MIT License
+
+Copyright (c) the authors of ximatai/codexone
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Modificaciones
+
+* SQLite (rusqlite) fuera: aqui solo se comprueba la clave ya leida;
+  el almacen es del llamante;
+* ExecutionError del upstream -> ErrorClave con tres casos (AlmacenNoDisponible,
+  NoAutorizada, Caducada) y su mensaje;
+* Nullable<T> (que distingue null de ausente) se conserva como Anulable<T>.
+
+---
+
+## `crates/gates/src/aprobacion_estado.rs`
+
+| campo | valor |
+|---|---|
+| modulo trasplantado | `crates/gates/src/aprobacion_estado.rs` |
+| proyecto upstream | `ugurboz/openchef` |
+| licencia | Apache-2.0 |
+| destino en el daemon | `rust-core/src/gates.rs` |
+| fichero upstream | `crates/openchef-core/src/approval.rs` (ApprovalKind / ApprovalStatus / Approval / Decision / APPROVAL_TIMEOUT) |
+| sha256 del fichero upstream | `0d98c703f4e948acf8ae275a23a1f0bdb5f3de94e6c93d7b61a79529122c98d9` |
+
+### Aviso de atribucion (Apache-2.0, apartado 4)
+
+```
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations under
+the License.
+```
+
+El aviso de copyright del upstream va en el LICENSE de su repo; el
+estado modificado se declara aqui (Apache-2.0, apartado 4.b).
+
+### Modificaciones
+
+* time::OffsetDateTime -> epoch en segundos (el daemon no depende de time);
+* el macro string_enum! del upstream y su conversor a texto se reimplementan
+  con as_str / from_str a mano;
+* Error del upstream -> String con el motivo (este crate no tiene dependencias).
+
+---
+
 ## Repos SIN permiso de copiar (se reimplementa, no se copia)
 
 Los repos sin LICENSE en la raiz no tienen cesion de derechos: su codigo NO se

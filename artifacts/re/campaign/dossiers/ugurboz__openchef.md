@@ -42,16 +42,17 @@ Workspace Rust: `crates/openchef-api/` (contratos: `approvals.rs`, `chat.rs`, `c
 - **Producto ligado a CLIs de terceros** (Claude Code, Codex): el orquestador de MegaDaemon habla ACP, así que las ideas se trasladan pero el andamiaje no.
 - **478 ficheros**: hay que entrar por `core/` y `api/`; el resto es CLI y TUI.
 
-## Puertos ya en codigo (ola 1 de la tanda 6)
+## Puertos ya en codigo (tanda 6)
 
-El bloque de arriba es el MAPA (fichero upstream :: simbolo -> modulo destino).
-Esto es lo que ya esta escrito en el daemon, con su test:
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
 
-| modulo trasplantado | simbolos | test | upstream |
-|---|---|---|---|
-| `rust-core/src/quota_pool.rs` | `salud_de / InformeCuota / EstadoSonda` | `la_salud_se_calcula_de_la_peor_ventana / sin_ventanas_no_se_inventa_que_esta_bien` | ugurboz/openchef: crates/openchef-quota/src/health.rs + crates/openchef-api/src/quota.rs |
-| `rust-core/src/agent_debate.rs` | `Debate / ProfundidadDebate / Importancia` | `la_tabla_depende_de_la_importancia / la_profundidad_se_valida_y_se_avisa` | ugurboz/openchef: crates/openchef-core/src/debate.rs |
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `rust-core/src/quota_pool.rs` | `salud_de / InformeCuota / EstadoSonda` | `la_salud_se_calcula_de_la_peor_ventana / sin_ventanas_no_se_inventa_que_esta_bien` | ugurboz/openchef: crates/openchef-quota/src/health.rs + crates/openchef-api/src/quota.rs | `ad16f78` |
+| `rust-core/src/agent_debate.rs` | `Debate / ProfundidadDebate / Importancia` | `la_tabla_depende_de_la_importancia / la_profundidad_se_valida_y_se_avisa` | ugurboz/openchef: crates/openchef-core/src/debate.rs | `ad16f78` |
+| `crates/gates/src/aprobacion_estado.rs` | `TipoAprobacion / EstadoAprobacion / Decision` | `una_pregunta_se_responde_y_un_comando_se_aprueba / la_peticion_caduca_a_los_quince_minutos` | ugurboz/openchef: crates/openchef-core/src/approval.rs | `OLA2` |
 
 Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
 Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
-
