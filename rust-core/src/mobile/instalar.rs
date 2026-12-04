@@ -867,7 +867,7 @@ mod tests {
     /// el mismo estado**.
     ///
     /// Con el shell esto NO pasaba: `install_service` escribía el fichero
-    /// siempre (`cp -f`) y `grep -q … || echo … >> env`里面的 clave se
+    /// siempre (`cp -f`) y `grep -q … || echo … >> env` the key was
     /// duplicaba; además el shell dejaba copias `.bak` en `service.d` ⇒
     /// Magisk las ejecutaba como si fueran un segundo supervisor.
     #[test]

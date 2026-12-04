@@ -170,8 +170,8 @@ pub mod stack {
 }
 
 // --- Los MISMOS ficheros fuente del repo ----------------------------------
-#[path = "../../../rust-core/src/reparar_entorno.rs"]
+#[path = "../../../rust-core/src/repair_environment.rs"]
 pub mod reparar_entorno;
 
-#[path = "../../../rust-core/src/autorreparacion.rs"]
+#[path = "../../../rust-core/src/self_repair.rs"]
 pub mod autorreparacion;

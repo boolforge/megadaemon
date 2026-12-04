@@ -49,7 +49,7 @@ quiera el estado, lo tira de Drive, desde donde esté.
 | `instrumentacion` | NDJSON de los hooks: líneas, malformadas, **eventos con retorno** | barrido de `megadaemon-hooks-*.ndjson` |
 | `canal` | el `channel.json` local | `channel.rs` |
 | `conexion` | URL viva, relé, puerto, build, **sha16 de las claves** | `datos_conexion()` |
-| `diagnostico` | el diagnóstico completo que ya existía | `diagnostico.rs` |
+| `diagnostico` | el diagnóstico completo que ya existía | `diagnostics.rs` |
 
 ### 2.1 WiFi vs datos móviles (la clave para el gasto de Jazztel)
 
@@ -269,7 +269,7 @@ megadaemon-core bus --maximo 3     # presupuesto
 | cliente Drive nativo | `rust-core/src/drive_native.rs` | **reutilizado** (subida resumible) |
 | VFS de Drive | `rust-core/src/drive_vfs.rs` | **reutilizado** (`write_local_file`) |
 | OAuth de Google | `rust-core/src/google_auth.rs` | **reutilizado** (refresco solo) |
-| diagnóstico | `rust-core/src/diagnostico.rs` | **reutilizado** (`recoger()`) |
+| diagnóstico | `rust-core/src/diagnostics.rs` | **reutilizado** (`recoger()`) |
 | canal | `rust-core/src/channel.rs` | **reutilizado** (`read_channel_json`) |
 | batería | `rust-core/src/battery_advanced.rs` | **reutilizado** (`modo_ahorro_activo`) |
 | one-liner | `deploy/megadaemon-oneliner.sh` | **consume** `telemetria listo` / `publicar` / `conexion` |

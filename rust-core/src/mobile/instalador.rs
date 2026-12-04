@@ -34,7 +34,7 @@
 //! 1. **`rust-core/src/lib.rs`**: una línea más —
 //!    `pub mod movil;` (junto a los demás `pub mod`).
 //!
-//!    Y **`rust-core/src/movil.rs`** (el módulo padre) declara:
+//!    Y **`rust-core/src/mobile.rs`** (el módulo padre) declara:
 //!
 //!    ```rust
 //!    pub mod instalador; // → rust-core/src/movil/instalador.rs
@@ -43,7 +43,7 @@
 //!    Los seis frontalitos cuelgan de [`instalador`] y se alcanzan como
 //!    `crate::mobile::instalador::<frontalito>::…`.  Si el root quiere los
 //!    nombres cortos (`crate::mobile::instalar::…`), basta con que en
-//!    `movil.rs` añada
+//!    `mobile.rs` añada
 //!    `pub use instalador::{auto_update, bootstrap, canal, fix, instalar};`.
 //! 2. **`rust-core/src/main.rs`**: un grupo de subcomandos.  Contrato
 //!    propuesto (los códigos de salida son los del shell):

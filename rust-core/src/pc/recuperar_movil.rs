@@ -410,8 +410,8 @@ pub struct InformeMovil {
     pub daemon_al_dia: bool,
 }
 
-/// Recoge el diagnóstico del móvil (equivale a `diagnostico()` del shell).
-pub fn diagnostico(e: &Entorno, proc_root: &Path) -> InformeMovil {
+/// Recoge el diagnóstico del móvil (equivale a `diagnostics()` del shell).
+pub fn diagnostics(e: &Entorno, proc_root: &Path) -> InformeMovil {
     let mut inf = InformeMovil::default();
     let cmdlines = cmdlines_de(proc_root);
     inf.daemon = cmdlines
@@ -760,7 +760,7 @@ pub struct DiagnosticoPc {
     pub tunnel_vivo: bool,
 }
 
-/// Diagnóstico desde el PC (equivalente a `diagnostico()` del shell v2).
+/// Diagnóstico desde el PC (equivalente a `diagnostics()` del shell v2).
 pub fn diagnostico_pc(
     kanal: &mut dyn Canal,
     ip_forzada: &str,
@@ -1023,7 +1023,7 @@ mod tests {
         std::fs::create_dir_all(proc.join("77")).unwrap();
         std::fs::write(proc.join("77/cmdline"), "megadaemon-core\0cockpit\09090").unwrap();
 
-        let inf = diagnostico(&e, &proc);
+        let inf = diagnostics(&e, &proc);
         assert_eq!(inf.daemon, Some(77));
         assert_eq!(inf.tunnel_url, "https://x.trycloudflare.com");
         assert_eq!(inf.log.len(), 2);
@@ -1136,7 +1136,7 @@ pub fn ejecutar(args: &[String]) -> i32 {
     match pos.first().map(|s| s.as_str()) {
         Some("diagnostico") => {
             let proc_root = std::path::Path::new("/proc");
-            let inf = diagnostico(&entorno, proc_root);
+            let inf = diagnostics(&entorno, proc_root);
             println!("== daemon");
             match inf.daemon {
                 Some(pid) => println!("  vivo: {pid} ({})", inf.cmdline),

@@ -30,7 +30,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 1. **`DynLib::get`/`get_opaco` no resolvían NINGÚN símbolo**: pasaban el nombre sin el NUL final y `libloading` lo exige (`cstr_cow_from_bytes`) ⇒ `dlsym` no se llamaba siquiera.
 2. **E0119 en `sys/nnapi.rs`** (6 implementaciones conflictivas): los `type FnX = extern "C" fn(...)` son *aliases estructurales* ⇒ dos símbolos con la misma firma son el mismo tipo.
 3. `parse_eventos` (`sys.rs`): `u32::from_ne_bytes(buf[..].try_into())` pasa un `Result` donde se espera `[u8; 4]`.
-4. `mantenimiento.rs`: usaba `crate::movil::Config` donde los frontalitos esperan `crate::movil::instalador::Config` (y `Modo::Movil`/`Pc` no existen: están en `Destino`).
+4. `maintenance.rs`: usaba `crate::movil::Config` donde los frontalitos esperan `crate::movil::instalador::Config` (y `Modo::Movil`/`Pc` no existen: están en `Destino`).
 5. `subagentes.rs`: `obtener()` devuelve `Result<&Subagente, _>` (no `Option`) ⇒ la cadena `.cloned().ok_or_else()` era inválida.
 6. `pc/build.rs`: el `.replace(' ', "")` se aplicaba a la **cadena de formato** en vez de al puerto (bug de comportamiento, no de tipos).
 7. `tools/measure_unsafe.py` y `tools/measure_prod_risk.py`: **`SyntaxError` ⇒ los dos medidores NO arrancaban** (shebang fuera de sitio y un docstring sin abrir).
@@ -41,7 +41,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 ### 0.3 El BARRIDO de la flota (con la herramienta ya corregida)
 
 * **Ramas** (73; 22 con trabajo frente a `origin/main`): `ausentes = 0` en 20 y `ausentes = 1` en 2 (`feat/nativo-f3` y `feat/nativo-f6`).
-  Los 2 "ausentes" son **`movil/mod.rs` y `pc/mod.rs`**: la geometría ANTIGUA (`mod.rs`) del trabajo de F3 y F6, que en `main` está con la geometría NUEVA (`movil.rs` + `movil/`, `pc.rs` + `pc/`).  Verificado fichero a fichero ⇒ **NO se ha perdido trabajo de la flota**.
+  Los 2 "ausentes" son **`movil/mod.rs` y `pc/mod.rs`**: la geometría ANTIGUA (`mod.rs`) del trabajo de F3 y F6, que en `main` está con la geometría NUEVA (`mobile.rs` + `movil/`, `pc.rs` + `pc/`).  Verificado fichero a fichero ⇒ **NO se ha perdido trabajo de la flota**.
 * **Worktrees** (17 con cambios de contenido real, 1-5 ficheros cada uno):
   el trabajo que queda **sin commitear** es de ajustes finos, no de
   bloques grandes.  MEASURED (diffstat por worktree): `megadaemon` 5 ficheros
@@ -87,7 +87,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 MEASURED: el barrido de "fichero con versión más nueva en alguna rama" (73
 ramas × 1.000+ ficheros) deja **11** ficheros, y **10** son de formato
 (`rustfmt`) o prohibidos (`pc/mod.rs` y `movil/mod.rs` darían E0761 con
-`pc.rs`/`movil.rs`).  El único con contenido es `state/mesh_journal.ndjson`
+`pc.rs`/`mobile.rs`).  El único con contenido es `state/mesh_journal.ndjson`
 (estado de runtime ⇒ no se versiona).
 
 ---
@@ -106,7 +106,7 @@ Los 6 frentes de la nativización + las pistas de seguridad, 22 commits en
 | **F5** `e473726` | tooling del PC (`pc::instalador_pc::*`) |
 | **F6** `2c3ad4d`/`cfa7182` | tooling restante (`pc::base::*`) |
 | seguridad | frontera `sys.rs` + 18 módulos migrados, `libloading`, `zstd` seguro, capacidades sin `unsafe` |
-| root | `procs.rs`, `mantenimiento.rs` (plano de control web), binario `megadaemon-movil`, brazo `pc` del CLI, gates (`check-nativo.sh`, `check-unsafe.sh`, `md-gates modulos`, `verificar-commit.sh`) |
+| root | `procs.rs`, `maintenance.rs` (plano de control web), binario `megadaemon-movil`, brazo `pc` del CLI, gates (`check-nativo.sh`, `check-unsafe.sh`, `md-gates modulos`, `verificar-commit.sh`) |
 
 ---
 
@@ -420,7 +420,7 @@ REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 | 8 | **`inject.rs` a la frontera** | root | PENDIENTE: 4 bloques `unsafe` (`dlopen`, `waitpid`, `errno`) |
 | 9 | **Los crates de payload a su frontera** | root | PENDIENTE: **31 puntos** en `crates/forense`, `crates/hooks-payload` y `crates/injector-payload` (cada uno tiene su `sys.rs`) |
 | 10 | **`dlsym(RTLD_DEFAULT)` a la frontera** | root | PENDIENTE: MEASURED hoy en `inject.rs:989` y `crates/injector-payload/src/lib.rs:88,90`.  NO es "abrir una librería" (es buscar un símbolo en el **propio proceso**) ⇒ necesita otro envoltorio, no `DynLib` |
-| 11 | **213 `unwrap()` + 19 `expect()` + 1 `panic!()` en PRODUCCIÓN** | root | PENDIENTE (medido por `tools/measure_prod_risk.py`).  La vía es `#![deny(clippy::unwrap_used)]` por módulo (el `contexto.rs` y el `efectos.rs` ya lo hacen) |
+| 11 | **213 `unwrap()` + 19 `expect()` + 1 `panic!()` en PRODUCCIÓN** | root | PENDIENTE (medido por `tools/measure_prod_risk.py`).  La vía es `#![deny(clippy::unwrap_used)]` por módulo (el `context.rs` y el `efectos.rs` ya lo hacen) |
 | 12 | **2.546 avisos de `missing_docs`** | todos | PENDIENTE: el lint de raíz es `warn` (no `deny`) ⇒ el CI se llena de ruido.  El plan era subirlo a `deny` cuando el contador llegue a 0 |
 
 ### 9.4 DE LOS PLANES Y LAS AUDITORÍAS (documentos escritos, código sin hacer)

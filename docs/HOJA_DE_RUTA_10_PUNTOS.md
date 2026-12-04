@@ -32,7 +32,7 @@ Por eso la hoja está ordenada por **desbloqueo**, no por tamaño.
 
 | Elemento | Estado medido |
 |---|---|
-| Orquestador de instrumentación | `rust-core/src/instrumentacion_agy.rs` — estado real por pieza, plan, apply, restore, tool MCP |
+| Orquestador de instrumentación | `rust-core/src/agy_instrumentation.rs` — estado real por pieza, plan, apply, restore, tool MCP |
 | MITM de SQLite | `rust-core/src/sqlite_mitm.rs` — verificado **de punta a punta en el móvil**: bind-mount real, 32 conversaciones, replicación, ocultación, desactivación con el original intacto |
 | Shim de red | `rust-core/src/agyshim.rs` — el LS pide `/v1internal/generateContent` (con barra) y el shim lo sirve; medido **HTTP 200** con respuesta Gemini real |
 | Modelo detrás de MegaDaemon | `antigravity_state.pbtxt` con `model_name: "http://127.0.0.1:9090"`, `chat_model_name: megadaemon` |

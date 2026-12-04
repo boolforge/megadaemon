@@ -63,7 +63,7 @@ Un artefacto único con **todo** dentro: el binario, el stack y un
 
 CLI: `megadaemon-core bundle [--instalar] [--json]`.
 
-### 3. Diagnóstico automático (`rust-core/src/diagnostico.rs`)
+### 3. Diagnóstico automático (`rust-core/src/diagnostics.rs`)
 
 El nodo recoge su estado completo (procesos con RSS, puertos en LISTEN,
 `/health`, stack, binario y su SHA-256, energía, red, log del supervisor y

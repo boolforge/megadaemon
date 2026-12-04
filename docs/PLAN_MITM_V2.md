@@ -23,7 +23,7 @@ Lo que hay en `main` ahora, por capa:
 | Capa | Ficheros | Líneas | Qué hace |
 |---|---|---|---|
 | **DB** | `rust-core/src/sqlite_mitm.rs` | 1.291 | replica, DB "mentirosa", bind-mount, re-merge, estado |
-| Observación | `rust-core/src/instrumentacion_agy.rs` | 1.059 | consume la DB propia |
+| Observación | `rust-core/src/agy_instrumentation.rs` | 1.059 | consume la DB propia |
 | **Memoria compartida** | `rust-core/src/shm.rs` | 295 | el camino barato (sin disco) |
 | Puente | `rust-core/src/antigravity_bridge.rs` | 1.234 | puente con la app |
 | Hooks | `frida_hooks.rs` (193) · `hooks_bridge.rs` (1.005) · `hooks_payload.rs` (823) | 2.021 | ganchos de la app |
@@ -105,7 +105,7 @@ implementación ⇒ la servida y el re-merge no pueden divergir).
 
 ### Fase 2 — Robustez del MITM en el móvil
 
-`shm.rs` (295) · `antigravity_bridge.rs` (1.234) · `instrumentacion_agy.rs`
+`shm.rs` (295) · `antigravity_bridge.rs` (1.234) · `agy_instrumentation.rs`
 (1.059): idempotencia de `activar`/`desactivar`, recuperación si el móvil se
 reinicia con el bind-mount puesto, y el **helper shell** (`deploy/magisk-mitm-sqlite/`)
 reducido al mínimo (los montajes necesitan root: irreducible).

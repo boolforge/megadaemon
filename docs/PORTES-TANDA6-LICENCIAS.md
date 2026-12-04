@@ -188,11 +188,11 @@ SOFTWARE.
 
 ---
 
-## `rust-core/src/admision_clave.rs`
+## `rust-core/src/key_admission.rs`
 
 | campo | valor |
 |---|---|
-| modulo trasplantado | `rust-core/src/admision_clave.rs` |
+| modulo trasplantado | `rust-core/src/key_admission.rs` |
 | proyecto upstream | `ximatai/codexone` |
 | licencia | MIT |
 | destino en el daemon | `rust-core/src/api_key.rs` |
@@ -276,11 +276,11 @@ estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 
 ---
 
-## `rust-core/src/failover_cuota.rs`
+## `rust-core/src/quota_failover.rs`
 
 | campo | valor |
 |---|---|
-| modulo trasplantado | `rust-core/src/failover_cuota.rs` |
+| modulo trasplantado | `rust-core/src/quota_failover.rs` |
 | proyecto upstream | `treeleaves30760/all-code` |
 | licencia | MIT |
 | destino en el daemon | `rust-core/src/llm_gateway.rs` |
@@ -322,11 +322,11 @@ SOFTWARE.
 
 ---
 
-## `rust-core/src/concesion_mcp.rs`
+## `rust-core/src/mcp_grant.rs`
 
 | campo | valor |
 |---|---|
-| modulo trasplantado | `rust-core/src/concesion_mcp.rs` |
+| modulo trasplantado | `rust-core/src/mcp_grant.rs` |
 | proyecto upstream | `yyjeqhc/webcodex` |
 | licencia | Apache-2.0 |
 | destino en el daemon | `rust-core/src/mcp_server.rs` |
@@ -400,11 +400,11 @@ estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 
 ---
 
-## `rust-core/src/telemetria_cierre.rs`
+## `rust-core/src/close_telemetry.rs`
 
 | campo | valor |
 |---|---|
-| modulo trasplantado | `rust-core/src/telemetria_cierre.rs` |
+| modulo trasplantado | `rust-core/src/close_telemetry.rs` |
 | proyecto upstream | `Joey-Kot/Codex-Pass` |
 | licencia | MIT |
 | destino en el daemon | `rust-core/src/telemetria.rs` |
@@ -446,11 +446,11 @@ SOFTWARE.
 * el upstream distingue el motivo de la cancelacion (la del upstream, la del cliente y la que llega con el evento terminal): aqui el veredicto es el mismo y el MOTIVO conserva de donde viene la cancelacion;
 * el uso que no llega no se convierte en cero: se distinguen ausente, nulo, invalido y con valor.
 
-## `rust-core/src/ventana_cuota.rs`
+## `rust-core/src/quota_window.rs`
 
 | campo | valor |
 |---|---|
-| modulo trasplantado | `rust-core/src/ventana_cuota.rs` |
+| modulo trasplantado | `rust-core/src/quota_window.rs` |
 | proyecto upstream | `avensolutions/ai-allowance` |
 | licencia | MIT |
 | destino en el daemon | `rust-core/src/telemetria.rs` |
@@ -488,14 +488,14 @@ SOFTWARE.
 
 * `chrono::DateTime<Utc>` -> epoch en segundos (`i64`): el daemon no depende del crate `chrono`;
 * la app de bandeja del upstream se queda fuera: aqui no hay UI, hay el dato y su regla;
-* el proveedor se identifica por su clave (`&str`) y no por un enum propio: el catalogo de proveedores vive en su propio modulo (`kind_proveedor.rs`);
+* el proveedor se identifica por su clave (`&str`) y no por un enum propio: el catalogo de proveedores vive en su propio modulo (`provider_kind.rs`);
 * el TEXTO VISIBLE de la ventana sale en ingles (`75% left`, `checking reset`): el codigo y los comentarios van en espanol, el texto que ve el usuario va en ingles.
 
-## `rust-core/src/kind_proveedor.rs`
+## `rust-core/src/provider_kind.rs`
 
 | campo | valor |
 |---|---|
-| modulo trasplantado | `rust-core/src/kind_proveedor.rs` |
+| modulo trasplantado | `rust-core/src/provider_kind.rs` |
 | proyecto upstream | `jeremychone/rust-genai` |
 | licencia | MIT OR Apache-2.0 (se aplica la MIT) |
 | destino en el daemon | `rust-core/src/provider_catalog.rs` |

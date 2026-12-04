@@ -2,7 +2,7 @@
 
 > **Estado**: implementado (2026-12-01).  Backend: `rust-core/src/credenciales.rs`
 > (credenciales), `rust-core/src/rescate.rs` (rescate) y
-> `rust-core/src/mantenimiento.rs` (las 10 acciones).  Router:
+> `rust-core/src/maintenance.rs` (las 10 acciones).  Router:
 > `rust-core/src/cockpit_server.rs`.  UI: `web/cockpit_v2.html` (vista
 > **Móvil**) y `web/webui_v2.css`.
 

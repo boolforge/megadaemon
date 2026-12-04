@@ -2398,7 +2398,7 @@ pub fn observar(muestras: u32, intervalo_s: u64) -> Value {
 ///   **restaurando** el valor original.
 ///
 /// La salida es JSON compacto, pensado para pegarlo de vuelta al informe.
-pub fn diagnostico(state_dir: Option<&str>, aplicar: bool) -> Value {
+pub fn diagnostics(state_dir: Option<&str>, aplicar: bool) -> Value {
     let ctx = Ctx::cargar(state_dir);
     let cfg = &ctx.cfg;
 
@@ -3091,7 +3091,7 @@ pub fn dispatch(args: &Value) -> Value {
                 .get("aplicar")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            diagnostico(None, aplicar)
+            diagnostics(None, aplicar)
         }
         "costo" => costo(None),
         "rapido" => estado_rapido(None),
@@ -3802,7 +3802,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("md_brillo_diag_{}", ahora()));
         let _ = std::fs::create_dir_all(&dir);
         let sd = dir.to_string_lossy().to_string();
-        let v = diagnostico(Some(&sd), false);
+        let v = diagnostics(Some(&sd), false);
         assert_eq!(v["ok"], true);
         for clave in [
             "veredicto",

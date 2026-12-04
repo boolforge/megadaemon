@@ -96,7 +96,7 @@ antemano** (Nivel 1). Y, como la ruta puede estar caída en ese instante,
 | Autenticación del daemon | `rust-core/src/api_key.rs` | — | `X-API-Key`/`Bearer`, `constant_time_eq`, `fingerprint()` (sha16), 403 con `sent_key_fp` |
 | Publicación del canal | `rust-core/src/channel.rs` | 613 | `channel.json`, paste, Contents API con `sha` previo |
 | Beacon LAN (descubrimiento local) | `rust-core/src/lan.rs` | — | UDP difusión `:9099` cada 15 s, `state/lan.json`, **sin secretos** |
-| Diagnóstico publicado a Drive | `rust-core/src/diagnostico.rs` | — | `MegaDaemon/diagnostico/<nodo>/`, `publicar_periodico(minutos)` |
+| Diagnóstico publicado a Drive | `rust-core/src/diagnostics.rs` | — | `MegaDaemon/diagnostico/<nodo>/`, `publicar_periodico(minutos)` |
 | Energía del dispositivo | `rust-core/src/battery_advanced.rs` | — | `read_battery()`, `DeviceState`, `classify()`, `Thresholds` |
 | Cuota/pausa por proveedor | `rust-core/src/quota_guard.rs` | — | Niveles, ventanas, `en_pausa()` |
 
@@ -1233,6 +1233,6 @@ encargo no existe con ese nombre (§2.1); (12) **coste en binario** del Nivel 3
 `rust-core/src/lan.rs` · `rust-core/src/api_key.rs` ·
 `rust-core/src/battery_advanced.rs` · `rust-core/src/alerts.rs` ·
 `rust-core/src/drive_native.rs` (870) · `rust-core/src/google_auth.rs` (483) ·
-`rust-core/src/diagnostico.rs` · `deploy/tunnel-watchdog.sh` (233) ·
+`rust-core/src/diagnostics.rs` · `deploy/tunnel-watchdog.sh` (233) ·
 `deploy/98-cloudflared.sh` (158) · `docs/RESILIENCE.md` ·
 `docs/AUTORREPARACION.md` · `docs/COORDINATION.md` · `state/channel.json`

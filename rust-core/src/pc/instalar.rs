@@ -924,7 +924,7 @@ mod tests {
     use super::super::web::WebFalso;
     use super::*;
 
-    fn movil() -> MovilFalso {
+    fn mobile() -> MovilFalso {
         MovilFalso::nuevo()
             .responde("pidof megadaemon-core", "4242")
             .responde(
@@ -937,7 +937,7 @@ mod tests {
 
     #[test]
     fn el_diagnostico_no_toca_nada() {
-        let mut m = movil();
+        let mut m = mobile();
         let d = diagnosticar(&mut m, &[9090]);
         assert!(d.daemon_vivo);
         assert!(d.puertos_vivos.contains(&9090));
@@ -946,7 +946,7 @@ mod tests {
 
     #[test]
     fn sin_binario_no_se_instala_nada() {
-        let mut m = movil();
+        let mut m = mobile();
         let opts = Opciones {
             modo: Modo::Instalar,
             binario: None,
@@ -966,7 +966,7 @@ mod tests {
         let bin = dir.join("megadaemon-core");
         std::fs::write(&bin, b"ELF-falso").expect("write");
         // El móvil devuelve un SHA que NO cuadra.
-        let mut m = movil().responde(
+        let mut m = mobile().responde(
             "sha256sum /data/local/tmp/megadaemon/megadaemon-core",
             "0000",
         );

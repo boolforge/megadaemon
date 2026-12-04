@@ -1021,7 +1021,7 @@ Let me do it: check status + push --all + list the remote branches.
 
 Note: the quota. Let me combine: 1 call for (check + push --all + merge attempt of the safest branches).
 
-Which are the safest? Files that don't appear in the red CI. The red areas: agyshim.rs, backup_apps.rs, backup_engine.rs, resonance.rs, sqlite_mitm.rs, root_hide.rs, webui.rs, git_ops.rs, mcp_ext.rs, repo_updates.rs, config_efectiva.rs, kdeconnect.rs, channel.rs, backup_inventory.rs, backup_vault.rs, backup_crypto.rs, re_bdd.rs, re_mba.rs, root_hide.rs.
+Which are the safest? Files that don't appear in the red CI. The red areas: agyshim.rs, backup_apps.rs, backup_engine.rs, resonance.rs, sqlite_mitm.rs, root_hide.rs, webui.rs, git_ops.rs, mcp_ext.rs, repo_updates.rs, effective_config.rs, kdeconnect.rs, channel.rs, backup_inventory.rs, backup_vault.rs, backup_crypto.rs, re_bdd.rs, re_mba.rs, root_hide.rs.
 
 Safe-ish branches (few files, different areas):
 - agent/fix-e0382-listener (1 file: cockpit_server.rs ✗ touches cockpit_server.rs — which the red areas include? cockpit_server.rs wasn't in the error list ✓ but it's a big shared file).

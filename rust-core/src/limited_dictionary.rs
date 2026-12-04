@@ -3,7 +3,7 @@
 //! ORIGEN (puerto directo): shuhei0866/koe, src/dictionary.rs, tipo Dictionary
 //! (load con max_file_bytes, apply_terms y format_for_prompt).
 //! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
-//! Modulo destino declarado: rust-core/src/contexto.rs.
+//! Modulo destino declarado: rust-core/src/context.rs.
 //!
 //! La idea que se porta: un fichero de configuracion del usuario es una
 //! entrada NO CONFIABLE. El upstream lo lee con un tope de bytes y por eso un

@@ -251,12 +251,12 @@ porque MIT y Apache-2.0 exigen la atribucion del trabajo original.
 
 | modulo del daemon | upstream | fichero | licencia |
 |---|---|---|---|
-| `rust-core/src/huecos_agente.rs` | `sbharga/rsc` | `src/research/gaps.rs` | MIT/Apache-2.0 (dual) |
+| `rust-core/src/agent_gaps.rs` | `sbharga/rsc` | `src/research/gaps.rs` | MIT/Apache-2.0 (dual) |
 | `rust-core/src/lotes_credito.rs` | `reseller-rs/reseller` | `src/billing.rs` | MIT |
-| `rust-core/src/esquema_durable.rs` | `MarsLuay/chatgpt-queue-optimizer` | `rust/queue_schema.rs` | MIT |
-| `rust-core/src/techo_salida.rs` | `codewhale-hq/Codewhale` | `crates/engine/src/route_budget.rs` | MIT |
-| `rust-core/src/lease_tarea.rs` | `CeraCharlesCC/chatgpt-exec-mcp` | `src/session.rs` | MIT |
-| `rust-core/src/clave_enmascarada.rs` | `Jacksunwei/agy-companion` | `crates/companion-core/src/redaction.rs` | Apache-2.0 |
+| `rust-core/src/durable_schema.rs` | `MarsLuay/chatgpt-queue-optimizer` | `rust/queue_schema.rs` | MIT |
+| `rust-core/src/output_ceiling.rs` | `codewhale-hq/Codewhale` | `crates/engine/src/route_budget.rs` | MIT |
+| `rust-core/src/task_lease.rs` | `CeraCharlesCC/chatgpt-exec-mcp` | `src/session.rs` | MIT |
+| `rust-core/src/masked_key.rs` | `Jacksunwei/agy-companion` | `crates/companion-core/src/redaction.rs` | Apache-2.0 |
 
 Aviso MIT (se aplica a las filas MIT):
 
@@ -285,7 +285,7 @@ SOFTWARE.
 Las piezas de Apache-2.0 se rigen por Apache License 2.0, cuyo texto y aviso de
 atribucion (apartado 4) estan mas arriba en este mismo fichero.
 
-**Sin cesion de derechos:** `rust-core/src/comparacion_diferencial.rs` (de `romaine-life/codexguidance`, sin LICENSE en la raiz) y `rust-core/src/registro_mcp.rs` (de `youssefvdel/bionichat`, AGPL-3.0: enlazarlo haria copyleft el conjunto del daemon) son **reimplementaciones** de la idea: no hay cesion de derechos y no hay atribucion que hacer. Lo mismo para cualquier otro repo sin fichero LICENSE en la raiz. De
+**Sin cesion de derechos:** `rust-core/src/diff_comparison.rs` (de `romaine-life/codexguidance`, sin LICENSE en la raiz) y `rust-core/src/mcp_registry.rs` (de `youssefvdel/bionichat`, AGPL-3.0: enlazarlo haria copyleft el conjunto del daemon) son **reimplementaciones** de la idea: no hay cesion de derechos y no hay atribucion que hacer. Lo mismo para cualquier otro repo sin fichero LICENSE en la raiz. De
 `romaine-life/codexguidance`) es una **reimplementacion** de la idea: ese repo NO
 publica LICENSE en la raiz, asi que no hay cesion de derechos ni atribucion que
 hacer. Lo mismo para cualquier otro repo sin fichero LICENSE en la raiz.

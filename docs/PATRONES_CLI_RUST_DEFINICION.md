@@ -163,7 +163,7 @@ las ramas.
   topología (la tabla medida `message_nodes` y la cabeza viva en `app_state`)
   ⇒ **no** le inventa columnas al esquema medido y **no** pisa `sessions` ni
   `messages` (esos son del store de sesiones).
-* `rust-core/src/acp_sesion_store.rs`: `guardar_bosque()` / `cargar_bosque()`
+* `rust-core/src/acp_session_store.rs`: `guardar_bosque()` / `cargar_bosque()`
   / `listar_bosques()` sobre el almacén; el borrado explícito de una sesión
   se lleva su bosque.
 * `rust-core/src/protocol_acp/sesion.rs`: el registro ACP guarda **un bosque
@@ -338,7 +338,7 @@ al fallar un proveedor:
    (se comprueba con `grep`).
 
 **Estado**: **HECHO** (2026-11-28) ⇒
-`rust-core/src/contexto.rs` (15 tests) **+ cableado en el bucle**.
+`rust-core/src/context.rs` (15 tests) **+ cableado en el bucle**.
 
 * `construir_contexto(estado, entrada) -> Contexto` es **puro**: no habla
   con el modelo, no ejecuta herramientas y no hace E/S.
@@ -502,7 +502,7 @@ cola (`list claimed sessions`, `list queued sessions`, `list outposts`).
 ### CABLEADO (2026-11-28): el esquema medido es el esquema REAL
 
 Antes el esquema medido era un módulo **sin usar**: `board.rs` tenía su
-propio esquema de tareas y el store de sesiones ACP (`acp_sesion_store.rs`)
+propio esquema de tareas y el store de sesiones ACP (`acp_session_store.rs`)
 el suyo (`acp_sessions`, `acp_messages`, `acp_meta`).  Ahora:
 
 * `board.rs::migrate()` aplica **además** el esquema medido
@@ -540,7 +540,7 @@ y **53 tests** (store + ACP) verdes.
 | 3 | la conversación es un bosque | **HECHO** | `message_tree.rs` |
 | 4 | compactación por época | **HECHO** | `compaction_epoch.rs` |
 | 5 | errores de proveedor tipados | **HECHO** | `providers.rs` + `provider_retry.rs` + `model_catalog.rs` + `quota_guard.rs` (errores tipados, `retry_after` estructurado **y usado**, umbral y formateador **POR MODELO**, dialecto de Anthropic hablado) |
-| 6 | construir contexto ≠ conducir el agente | **HECHO** | `contexto.rs` (+ cableado en `efectos::construir_prompt` / `build_prompt`) |
+| 6 | construir contexto ≠ conducir el agente | **HECHO** | `context.rs` (+ cableado en `efectos::construir_prompt` / `build_prompt`) |
 | 7 | daemon: socket + handshake + cola | **HECHO** | `daemon_socket.rs` |
 | 8 | sandbox compilado del permiso | **HECHO** | `sandbox_linux.rs` |
 | 9 | `PLUGIN_DATA` por identidad | **HECHO** | `plugin_data.rs` |
@@ -562,11 +562,11 @@ implementación.  El gate `tools/check-propietario.py` está en verde.
 
 | capacidad propia | módulo | tests | qué cubre (medido) |
 |---|---|---|---|
-| cola de mensajes de la sesión | `cola_mensajes.rs` | 16 | `cognition.ai/queuedMessagesInfoUpdate` ~ `mcode/session/queue/*`: encolar, listar, actualizar, borrar y **redirigir** ("steer") |
+| cola de mensajes de la sesión | `message_queue.rs` | 16 | `cognition.ai/queuedMessagesInfoUpdate` ~ `mcode/session/queue/*`: encolar, listar, actualizar, borrar y **redirigir** ("steer") |
 | subagentes del lead | `subagentes.rs` | 16 | `cognition.ai/subagentSupport` + `subagentControl` ~ `mcode/session/delegation`: foreground, background, cancel, **opt-in mutuo** |
 | control de servidores y tools MCP | `mcp_control.rs` | 16 | `cognition.ai/mcp/{listServers,toggleServer,toggleTool}`: opt-in mutuo, apagado idempotente |
 | opciones de modelo | `model_options.rs` | 12 | `cognition.ai/clientProvidedModels` + `groupedSessionConfigOptions`: catálogo del daemon + el del cliente |
-| persistencia de sesiones ACP | `acp_sesion_store.rs` | 17 | el almacén que `docs/DECISION_ACP.md` §3.2 dejaba pendiente (épocas, `seq` global, sin borrados colaterales) |
+| persistencia de sesiones ACP | `acp_session_store.rs` | 17 | el almacén que `docs/DECISION_ACP.md` §3.2 dejaba pendiente (épocas, `seq` global, sin borrados colaterales) |
 
 Los **métodos de extensión** que proponen (namespace `mdaemon`, en inglés
 como los de `protocol_acp.rs`):

@@ -42,7 +42,7 @@ The heaviest ones (lines):
 | `phone-recover.sh` | 497 | pendiente |
 | `98-cloudflared.sh` | 460 | pendiente (Magisk `service.d`) |
 | `97-megadaemon-keeper.sh` | 422 | pendiente (Rust: `movil/keeper.rs`) |
-| `fix-movil.sh` | 403 | pendiente (Rust: `movil/fix.rs`, `movil/reparar_entorno.rs`) |
+| `fix-movil.sh` | 403 | pendiente (Rust: `movil/fix.rs`, `movil/repair_environment.rs`) |
 | `install-phone.sh` | 379 | pendiente |
 | `relay-pc.sh` | 304 | pendiente |
 | `phone-recover-from-pc.sh` | 291 | pendiente |

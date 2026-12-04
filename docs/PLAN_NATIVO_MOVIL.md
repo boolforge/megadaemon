@@ -31,14 +31,14 @@ no se puede adelgazar el binario (el shell no lo usa) ni eliminar los forks.
 | `mddoctor.c` (C legacy, "forense") | **1.943 líneas** | `tools/mddoctor.c` |
 | Binario móvil publicado | **36.571.384 B** (sha16 `48c4f1e00939c615`) | release `v6923ada…` |
 | Features del crate | **`default = []`** + una sola opcional (`ssh`) ⇒ **todo** el suite RE dentro del binario móvil | `rust-core/Cargo.toml` |
-| `trait Sistema` (abstracción testeable) | existe, con `procesos()`, `senal()`, `leer()`, `escribir()` | `rust-core/src/autorreparacion.rs:199` |
-| `autorreparacion.rs` | 2.992 líneas: `diagnosticar()`, `restaurar()`, `verificar()`, `rol_de()`, `vivos_del_rol()` | `rust-core/src/autorreparacion.rs` |
+| `trait Sistema` (abstracción testeable) | existe, con `procesos()`, `senal()`, `leer()`, `escribir()` | `rust-core/src/self_repair.rs:199` |
+| `self_repair.rs` | 2.992 líneas: `diagnosticar()`, `restaurar()`, `verificar()`, `rol_de()`, `vivos_del_rol()` | `rust-core/src/self_repair.rs` |
 | `stack.rs` | 1.214 líneas: `STACK` (7 scripts embebidos), `reconciliar()`, `estado_supervisores_en()`, `es_supervisor_canonico()` | `rust-core/src/stack.rs:91-157` |
 | CI | **15-20 min/ciclo**; el crate real **no compila en local** (2 CPU, 3 GB sin swap ⇒ OOM) ⇒ **el CI es el único validador de tipos** | medido en este repo |
 
 **Lo que ya está hecho y reutilizable** (esto es lo que hace el trabajo barato):
-`stack.rs`, `supervisor.rs` (398), `autorreparacion.rs` (2.992), `doctor.rs` (208),
-`diagnostico.rs` (781), `reparar_entorno.rs` (1.195), `cockpit_doctor.rs` (661),
+`stack.rs`, `supervisor.rs` (398), `self_repair.rs` (2.992), `doctor.rs` (208),
+`diagnostics.rs` (781), `repair_environment.rs` (1.195), `cockpit_doctor.rs` (661),
 `brightness.rs` (3.841, con `vigilante` ya implementado), `state_dir.rs`, `channel.rs`,
 `telemetria.rs`, `google_auth.rs` (483), `drive_native.rs` (870), `drive_client.rs`, `drive_tube.rs`, `drive_vfs.rs`.
 
@@ -136,10 +136,10 @@ shell y lo que `SistemaReal` hacía por su cuenta:
 **MEASURED**: barrido con 300 procesos ⇒ **0 forks**; cerrojo y PID file con test propio
 (cada test **falla con el código viejo**).
 
-**Riesgo**: bajo (módulo nuevo + una línea de delegación en `autorreparacion.rs`).
+**Riesgo**: bajo (módulo nuevo + una línea de delegación en `self_repair.rs`).
 
 ### Fase 2 (B) — `megadaemon-movil`: el runtime nativo
-**Qué**: binario nuevo (`rust-core/src/bin/megadaemon-movil.rs`) con subcomandos
+**Qué**: binario nuevo (`rust-core/src/bin/megadaemon-mobile.rs`) con subcomandos
 `supervise`, `keeper`, `tunnel` y `doctor`. Magisk ejecuta `*.sh` ⇒ el `service.d` pasa a
 ser un **shim de 2 líneas con plan B**:
 
@@ -153,7 +153,7 @@ exec "$PREFIX/bin/megadaemon-movil" supervise || exec "$PREFIX/legacy/99-megadae
 `98-cloudflared.sh` pasa a ser gestión del supervisor; `91-adb-tcp.sh` igual.
 
 **Reutilización**: `stack.rs` (STACK + `reconciliar`), `supervisor.rs` (`instalar`/`estado`),
-`autorreparacion.rs` (`diagnosticar`/`restaurar`/`rol_de`/`ciclo`), `procs.rs` (Fase 1),
+`self_repair.rs` (`diagnosticar`/`restaurar`/`rol_de`/`ciclo`), `procs.rs` (Fase 1),
 `state_dir.rs`, `channel.rs`, `telemetria.rs`, `brightness.rs::vigilante`.
 
 **MEASURED**: 7 procesos → 2 · 0 forks por barrido · RSS objetivo < 8 MB por proceso · el
@@ -186,13 +186,13 @@ un runner de CI, **no** en local) ⇒ dead-code real.
 ### Fase 4 (C) — El tooling disperso pasa a nativo
 | Shell | Destino nativo | Reutiliza |
 |---|---|---|
-| `tools/mddoctor.c` (1.943 L) | `megadaemon-core doctor --movil` | `doctor.rs`, `diagnostico.rs`, `cockpit_doctor.rs`, `reparar_entorno.rs` |
-| `tools/restaurar-movil.sh` (539 L) | `megadaemon-core autorreparar` | `autorreparacion.rs::restaurar()` |
-| `tools/verificar-movil-dentro.sh` (523 L) | `megadaemon-core verificar` | `autorreparacion.rs::verificar()` + `stack.rs::estado_json()` |
+| `tools/mddoctor.c` (1.943 L) | `megadaemon-core doctor --movil` | `doctor.rs`, `diagnostics.rs`, `cockpit_doctor.rs`, `repair_environment.rs` |
+| `tools/restaurar-movil.sh` (539 L) | `megadaemon-core autorreparar` | `self_repair.rs::restaurar()` |
+| `tools/verificar-movil-dentro.sh` (523 L) | `megadaemon-core verificar` | `self_repair.rs::verificar()` + `stack.rs::estado_json()` |
 | `tools/renovar-drive.sh` (429 L) | `megadaemon-core drive renew` | `google_auth.rs` + `drive_native.rs` |
 | `tools/megadaemon-movil.sh` (1.018 L, **GENERADO**) | deja de generarse: el binario nativo hace lo mismo | `stack.rs` |
 
-**Clave**: `autorreparacion.rs` ya está escrito contra `trait Sistema` ⇒ **es testeable en
+**Clave**: `self_repair.rs` ya está escrito contra `trait Sistema` ⇒ **es testeable en
 local, sin móvil**, con un `Sistema` falso. El banco del instalador puede crecer en
 escenarios sin depender del Samsung.
 
@@ -234,7 +234,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
 | PID file (escribir/estado) | 4 copias de `pid_escribe/pid_estado` | `procs.rs` |
 | Clasificar el rol de un proceso | `autorreparacion::rol_de()` **y** `contar_roles` en `verificar-movil-dentro.sh` **y** `matar_duplicados` en el keeper **y** `es_supervisor_canonico` en `stack.rs` **y** el grep del one-liner | `autorreparacion::rol_de()` (1) |
 | Instalar el stack | `stack.rs::reconciliar()` **y** `stack.rs` + `supervisor.rs` (dos listas) | `stack.rs::STACK` (1) |
-| Estado/diagnóstico | `mddoctor.c` (1.943 L) **y** `doctor.rs` **y** `cockpit_doctor.rs` **y** `verificar-movil-dentro.sh` | `doctor.rs` + `diagnostico.rs` |
+| Estado/diagnóstico | `mddoctor.c` (1.943 L) **y** `doctor.rs` **y** `cockpit_doctor.rs` **y** `verificar-movil-dentro.sh` | `doctor.rs` + `diagnostics.rs` |
 | Renovación de Drive | `renovar-drive.sh` (429 L) **y** `google_auth.rs` (483 L, con `start_device_flow()` **muerto**: nadie lo llama) | `google_auth.rs` |
 | Puente web / LLM / shell-serve | shell con `setsid nohup sh -c "while true; …"` | proceso nativo con reintento/backoff |
 
@@ -282,7 +282,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
 - El `grep` y el `kill` del banco de tests son **falsos** (interceptan) ⇒ un test nuevo de
   procesos debe usar la abstracción `Sistema`, no el `/proc` real.
 - **Todo diagnóstico que toque el disco pasa por `sis`** (mismo criterio que aplicó
-  `autorreparacion.rs`).
+  `self_repair.rs`).
 - Un módulo nuevo versionado ⇒ **declararlo en `lib.rs` en el MISMO commit** (gate bloqueante
   `declared_modules.rs`).
 - `tools/megadaemon-movil.sh` es **GENERADO** (`python3 tools/generar-movil.py`): nunca editar

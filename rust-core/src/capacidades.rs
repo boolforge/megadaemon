@@ -203,8 +203,8 @@ fn modelos(sub: &str, params: &Value) -> Result<Value, String> {
     }
 }
 
-/// Construcción del contexto (puro: no habla con el modelo).
-fn contexto(sub: &str, params: &Value) -> Result<Value, String> {
+/// Construcción del context (puro: no habla con el modelo).
+fn context(sub: &str, params: &Value) -> Result<Value, String> {
     if sub != "construir" {
         return Err(format!("contexto: opcion desconocida: {sub}"));
     }
@@ -370,7 +370,7 @@ pub fn despachar(args: &Value) -> Value {
         "subagente" => crate::subagentes::opera(&mut subs, &cliente, &sub, &params, ahora)
             .map_err(|e| e.mensaje()),
         "modelos" => modelos(&sub, &params),
-        "contexto" => contexto(&sub, &params),
+        "contexto" => context(&sub, &params),
         "revert" => revert(&sub, &params),
         _ => Err(format!("accion_desconocida: {accion}")),
     };

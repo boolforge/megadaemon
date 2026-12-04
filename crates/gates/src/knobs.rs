@@ -3,7 +3,7 @@
 //!
 //! MEASURED (2026-12-04, the boss): "the knobs have to be useful and used
 //! by everybody".  Measured on the repository: 70 knobs are documented in
-//! `config_efectiva.rs` and only 28 are read by the code: 52 of them were
+//! `effective_config.rs` and only 28 are read by the code: 52 of them were
 //! DECORATION (the UI showed them and changing them did nothing).
 //!
 //! The gate is a RATCHET: the number of knobs that nobody reads may not
@@ -44,7 +44,7 @@ const GETTERS: &[&str] = &[
 
 /// The knobs that the configuration documents.
 pub fn documentados(raiz: &Path) -> BTreeSet<String> {
-    let ruta = raiz.join("rust-core/src/config_efectiva.rs");
+    let ruta = raiz.join("rust-core/src/effective_config.rs");
     let Ok(texto) = fs::read_to_string(&ruta) else {
         return BTreeSet::new();
     };
@@ -99,7 +99,7 @@ pub fn documentados(raiz: &Path) -> BTreeSet<String> {
 pub fn leidos_en(texto: &str) -> Vec<String> {
     let mut out = Vec::new();
     for g in GETTERS {
-        let patron = format!("config_efectiva::{}(\"", g);
+        let patron = format!("effective_config::{}(\"", g);
         let mut resto = texto;
         while let Some(i) = resto.find(&patron) {
             let tras = &resto[i + patron.len()..];
@@ -212,8 +212,8 @@ pub fn self_test() -> bool {
         return false;
     }
     let cfg = "pub fn por_defecto() -> Value {\n    json!({\n        \"cola\": {\n            \"lease_s\": 300,\n            \"reintentos\": 3\n        }\n    })\n}\n";
-    let consumidor = "fn f() {\n    let x = crate::config_efectiva::u64_de(\"cola.lease_s\", 300);\n    let _ = x;\n}\n";
-    let _ = fs::write(raiz.join("rust-core/src/config_efectiva.rs"), cfg);
+    let consumidor = "fn f() {\n    let x = crate::effective_config::u64_de(\"cola.lease_s\", 300);\n    let _ = x;\n}\n";
+    let _ = fs::write(raiz.join("rust-core/src/effective_config.rs"), cfg);
     let _ = fs::write(raiz.join("rust-core/src/cola.rs"), consumidor);
     let doc = documentados(&raiz);
     let lei = leidos(&raiz);

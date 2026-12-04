@@ -1,6 +1,6 @@
 # RE y diseño: control de gasto de datos de Jazztel en MegaDaemon
 
-> Módulo previsto: `rust-core/src/gasto_datos.rs` (nuevo) · Comando remoto: `gasto_datos`
+> Módulo previsto: `rust-core/src/data_spend.rs` (nuevo) · Comando remoto: `gasto_datos`
 > Operador: Jazztel (MASORANGE / Orange España) · MCC/MNC medido: `21403` · `gsm.operator.alpha=JAZZTEL`
 > Fecha: 2026-11-26 · Español; identificadores en inglés.
 >

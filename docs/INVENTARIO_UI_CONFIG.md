@@ -108,7 +108,7 @@ puede configurar y **qué muestra hoy la UI**.
 ## 4. La superficie configurable: de 91 variables dispersas a 12 secciones
 
 Las 91 variables de entorno, agrupadas por la sección canónica que las
-absorbe (`config_efectiva.rs`):
+absorbe (`effective_config.rs`):
 
 | Sección | Variables que absorbe | Claves canónicas |
 |---|---|---|
@@ -193,9 +193,9 @@ cual.
 
 | # | Pieza | Estado | Commit |
 |---|---|---|---|
-| 1 | **Motor de configuración** (`config_efectiva.rs`): 12 secciones, valores de fábrica, fusión con el entorno, validación y recarga en caliente | **hecho** | `326896a` |
+| 1 | **Motor de configuración** (`effective_config.rs`): 12 secciones, valores de fábrica, fusión con el entorno, validación y recarga en caliente | **hecho** | `326896a` |
 | 2 | **Lector de logs** (`logs.rs`): 14 fuentes, tail por bloques, filtro por texto y nivel, NDJSON estructurado | **hecho** | `326896a` |
-| 3 | **Orquestador de instrumentación AGY** (`instrumentacion_agy.rs`): las 4 piezas, informe por pieza, estado real | **hecho** | `326896a` |
+| 3 | **Orquestador de instrumentación AGY** (`agy_instrumentation.rs`): las 4 piezas, informe por pieza, estado real | **hecho** | `326896a` |
 | 4 | **Servir la V2** + `/legacy` para la V1 | **hecho** | `326896a`, `f85d269` |
 | 5 | **API v2 ampliada** (10 rutas nuevas: logs, config, tools, nodes/detalle, system, quota, instrumentacion, backups) | **hecho** | `dae933d` |
 | 6 | **UI V2**: vistas `logs`, `config`, `tools` + detalle de nodos, telemetría, cuotas, instrumentación y backups en las vistas existentes | **hecho** | `dae933d` |

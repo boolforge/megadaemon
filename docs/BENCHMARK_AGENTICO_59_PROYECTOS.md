@@ -101,7 +101,7 @@ parcialmentecollected por la flota ✓):
 | **GUI / escritorio** | `webui.rs`, `cockpit_server.rs`, `voice_runtime.rs` | **thClaws** (GUI en Rust nativo), **tact** (terminal+desktop, `ARCHITECTURE.md` 53 KB), **agent-desktop** (computer use + `skills/`) | página de chat con el agente (P0 de mi plan ✓) + **skills** servidas por HTTP |
 | **computer use** | `automation_bridge.rs`, `adb_client.rs`, `inject.rs` | **agent-desktop** (probes ✓), **browser-control** (navegador real, 5 MB), **terminator** (Windows) | un *probe* reutilizable (captura+acción) con评测 |
 | **móvil / embebido** | todo el daemon ✓ (raíz, termostato,电量) | **Napaxi** (SDK on-device), **nanocode** (agentes embebidos), **future-os** (`mobile/`) | empaquetar el daemon como **SDK embebido** reutilizable |
-| **proveedores / cuotas** | `providers.rs`, `provider_catalog.rs`, `quota_guard.rs`, `price_table.rs`, `gasto_datos.rs` | **Qwitch** (multi-cuenta con rotación y *pool* de cuentas), **broca** (agnóstico de proveedor) | **pools de cuentas** con rotación (el problema real de las cuotas) |
+| **proveedores / cuotas** | `providers.rs`, `provider_catalog.rs`, `quota_guard.rs`, `price_table.rs`, `data_spend.rs` | **Qwitch** (multi-cuenta con rotación y *pool* de cuentas), **broca** (agnóstico de proveedor) | **pools de cuentas** con rotación (el problema real de las cuotas) |
 | **calidad / higiene** | `tools/check-sintaxis.sh`, `tools/ci-known-red.txt` | **trusty-tools** (`.secrets.baseline` de 196 KB ✓, `vmtest-harness/`), **praetore** (`fuzz/`), **hatchling** (`trust-boundary.md`) | *baseline* de secretos del repo + harness de VM para pruebas de RED |
 
 ---
