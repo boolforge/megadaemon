@@ -1,56 +1,57 @@
-//! Jaula de rutas: ninguna ruta que venga de un agente sale de la raiz que le han dado.
+//! Path jail: no path that comes from an agent leaves the root it was given.
 //!
-//! El daemon deja que un modelo escriba ficheros y lance comandos. Si el modelo pide
-//! "escribe en ../../etc/passwd" o "/etc/shadow", o pega un enlace simbolico que
-//! apunta fuera del espacio de trabajo, el daemon acaba escribiendo donde no debe.
-//! Este modulo es la puerta: resuelve la ruta que pide el agente y la comprueba
-//! contra la raiz autorizada ANTES de tocar el disco.
+//! The daemon lets a model write files and run commands. If the model asks for
+//! "write in ../../etc/passwd" or "/etc/shadow", or pastes a symlink that points
+//! outside the workspace, the daemon ends up writing where it must not. This
+//! module is the gate: it resolves the path the agent asks for and checks it
+//! against the authorized root BEFORE touching the disk.
 //!
-//! Tres reglas, en este orden:
+//! Three rules, in this order:
 //!
-//! 1. La entrada se normaliza antes de mirarla: se quita el prefijo "@" (la
-//!    convencion de "adjuntar"), se expande "~", y se acepta una URL "file://"
-//!    (decodificando los escapes de porcentaje, que si no son una via de escape).
-//! 2. La ruta se limpia de forma LEXICA (se resuelven "." y ".." sin tocar el
-//!    disco) y se comprueba que sigue dentro de la raiz. Un ".." que se sale de la
-//!    raiz es un rechazo, no un recorte.
-//! 3. La ruta se canoniza (que sigue los enlaces simbolicos) y se vuelve a
-//!    comprobar. Asi un enlace simbolico dentro de la raiz que apunta fuera no
-//!    cuela, ni al leer ni al escribir.
+//! 1. The input is normalized before looking at it: the "@" prefix (the
+//!    "attach" convention) is removed, "~" is expanded, and a "file://" URL is
+//!    accepted (decoding the percent escapes, which would otherwise be an
+//!    escape route).
+//! 2. The path is cleaned LEXICALLY ("." and ".." are resolved without touching
+//!    the disk) and it is checked that it is still inside the root. A ".." that
+//!    leaves the root is a rejection, not a trim.
+//! 3. The path is canonicalized (which follows the symlinks) and checked again.
+//!    So a symlink inside the root that points outside does not slip through,
+//!    neither to read nor to write.
 //!
-//! Es logica pura de ficheros: no toca la red, ni el entorno, ni el tiempo, y solo
-//! depende de la libreria estandar. El modulo que la consume decide que hacer con
-//! el veredicto; "rust-core/src/tool_policy.rs" es el sitio natural para
-//! engancharla a la auditoria de herramientas.
+//! It is pure file logic: it touches neither the network, nor the environment,
+//! nor the time, and it only depends on the standard library. The module that
+//! consumes it decides what to do with the verdict; "rust-core/src/tool_policy.rs"
+//! is the natural place to hook it into the tool audit.
 //!
-//! Procedencia de la idea: XRSec/Aura, fichero "src-tauri/src/security.rs"
-//! (simbolos "canonical_root", "ensure_inside", "resolve_existing_path",
-//! "resolve_write_path"). Ese repositorio NO publica licencia, asi que no hay
-//! cesion de derechos: esto NO es una copia, es una reimplementacion de la idea
-//! con otra estructura, otro vocabulario y sin dependencias externas.
+//! Provenance of the idea: XRSec/Aura, file "src-tauri/src/security.rs"
+//! (symbols "canonical_root", "ensure_inside", "resolve_existing_path",
+//! "resolve_write_path"). That repository publishes NO license, so there is no
+//! copyright grant: this is NOT a copy, it is a reimplementation of the idea
+//! with another structure, another vocabulary and without external dependencies.
 
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-/// Por que se rechaza una ruta.
+/// Why a path is rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PathJailError {
-    /// La raiz autorizada no existe.
+    /// The authorized root does not exist.
     RootMissing,
-    /// La raiz autorizada no es una ruta absoluta.
+    /// The authorized root is not an absolute path.
     RootNotAbsolute,
-    /// La raiz autorizada no es un directorio.
+    /// The authorized root is not a directory.
     RootNotDirectory,
-    /// La ruta de entrada no se puede interpretar (URL invalida, raiz que se escapa).
+    /// The input path cannot be interpreted (invalid URL, root that escapes).
     InvalidInput,
-    /// La ruta resuelve fuera de la raiz autorizada.
+    /// The path resolves outside the authorized root.
     OutsideRoot,
-    /// La ruta existe pero su version real (enlaces simbolicos) sale de la raiz.
+    /// The path exists but its real version (symlinks) leaves the root.
     SymlinkEscape,
-    /// La ruta no existe y hacia falta que exista.
+    /// The path does not exist and it had to exist.
     NotFound,
-    /// Error de sistema de ficheros.
+    /// File system error.
     Io(io::ErrorKind),
 }
 
@@ -71,7 +72,7 @@ impl std::fmt::Display for PathJailError {
 
 impl std::error::Error for PathJailError {}
 
-/// Convierte un error de sistema de ficheros en el veredicto de la jaula.
+/// Turns a file system error into the verdict of the jail.
 fn io_err(error: &io::Error) -> PathJailError {
     match error.kind() {
         io::ErrorKind::NotFound => PathJailError::NotFound,
@@ -79,7 +80,7 @@ fn io_err(error: &io::Error) -> PathJailError {
     }
 }
 
-/// Devuelve el directorio personal del usuario, si el sistema lo publica.
+/// Returns the home directory of the user, if the system publishes it.
 fn home_dir() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
@@ -87,10 +88,10 @@ fn home_dir() -> Option<PathBuf> {
         .filter(|path| !path.as_os_str().is_empty())
 }
 
-/// Decodifica los escapes de porcentaje de una URL "file://".
+/// Decodes the percent escapes of a "file://" URL.
 ///
-/// Sin esto, "%2e%2e" pasaria por un nombre de fichero normal y la limpieza
-/// posterior no veria el ".." que esconde.
+/// Without this, "%2e%2e" would pass as a normal file name and the later
+/// cleaning would not see the ".." it hides.
 fn percent_decode(text: &str) -> Result<String, PathJailError> {
     let bytes = text.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -116,10 +117,10 @@ fn percent_decode(text: &str) -> Result<String, PathJailError> {
     String::from_utf8(out).map_err(|_| PathJailError::InvalidInput)
 }
 
-/// Convierte una URL "file://" en ruta local.
+/// Turns a "file://" URL into a local path.
 ///
-/// Solo se acepta el host vacio o "localhost": una URL con host es un recurso
-/// remoto, no un fichero local, y no debe convertirse en ruta.
+/// Only an empty host or "localhost" is accepted: a URL with a host is a remote
+/// resource, not a local file, and it must not become a path.
 fn file_url_to_path(text: &str) -> Result<PathBuf, PathJailError> {
     let rest = &text[7..];
     let (authority, path) = match rest.find('/') {
@@ -136,10 +137,10 @@ fn file_url_to_path(text: &str) -> Result<PathBuf, PathJailError> {
     Ok(PathBuf::from(decoded))
 }
 
-/// Normaliza la ruta que pide el agente antes de comprobarla.
+/// Normalizes the path the agent asks for before checking it.
 ///
-/// Quita el prefijo "@" (adjuntar), expande "~" contra el directorio personal y
-/// traduce una URL "file://" a ruta local. El resto se deja como estaba.
+/// Removes the "@" prefix (attach), expands "~" against the home directory and
+/// translates a "file://" URL into a local path. The rest is left as it was.
 pub fn normalize_input(target: &Path) -> Result<PathBuf, PathJailError> {
     let raw = target.to_str().ok_or(PathJailError::InvalidInput)?;
     let stripped = raw.strip_prefix('@').unwrap_or(raw);
@@ -157,11 +158,11 @@ pub fn normalize_input(target: &Path) -> Result<PathBuf, PathJailError> {
     Ok(PathBuf::from(stripped))
 }
 
-/// Limpia la ruta de forma lexica: resuelve "." y ".." sin tocar el disco.
+/// Cleans the path lexically: it resolves "." and ".." without touching the disk.
 ///
-/// Un ".." que se pasa de la raiz de la ruta se considera un escape y se
-/// rechaza, en vez de recortarse: recortarlo dejaria pasar rutas que no
-/// pertenecen a la raiz.
+/// A ".." that goes past the root of the path is considered an escape and is
+/// rejected instead of being trimmed: trimming it would let through paths that
+/// do not belong to the root.
 pub fn lexical_clean(path: &Path) -> Result<PathBuf, PathJailError> {
     let mut out = PathBuf::new();
     for component in path.components() {
@@ -187,7 +188,8 @@ pub fn lexical_clean(path: &Path) -> Result<PathBuf, PathJailError> {
     Ok(out)
 }
 
-/// Comprueba que la ruta canonica de la raiz autorizada existe y es un directorio.
+/// Checks that the canonical path of the authorized root exists and is a
+/// directory.
 pub fn canonical_root(root: &Path) -> Result<PathBuf, PathJailError> {
     if !root.is_absolute() {
         return Err(PathJailError::RootNotAbsolute);
@@ -202,10 +204,10 @@ pub fn canonical_root(root: &Path) -> Result<PathBuf, PathJailError> {
     Ok(canonical)
 }
 
-/// Comprueba que la ruta sigue dentro de la raiz.
+/// Checks that the path is still inside the root.
 ///
-/// La comparacion es por componentes, no por texto: "/raiz" no puede pasar por
-/// "/raizotra".
+/// The comparison is by components, not by text: "/root" cannot pass for
+/// "/rootother".
 pub fn ensure_inside(root: &Path, candidate: &Path) -> Result<(), PathJailError> {
     if candidate.starts_with(root) {
         Ok(())
@@ -214,7 +216,8 @@ pub fn ensure_inside(root: &Path, candidate: &Path) -> Result<(), PathJailError>
     }
 }
 
-/// Prepara la ruta candidata: normaliza, limpia y comprueba que no se sale.
+/// Prepares the candidate path: normalizes it, cleans it and checks that it
+/// does not leave.
 fn candidate_for(root: &Path, target: &Path) -> Result<PathBuf, PathJailError> {
     let normalized = normalize_input(target)?;
     let joined = if normalized.is_absolute() {
@@ -227,11 +230,11 @@ fn candidate_for(root: &Path, target: &Path) -> Result<PathBuf, PathJailError> {
     Ok(cleaned)
 }
 
-/// Resuelve una ruta que debe existir y devuelve su camino real.
+/// Resolves a path that must exist and returns its real path.
 ///
-/// Devuelve el camino canonico (con enlaces simbolicos resueltos), no la ruta
-/// literal que pidio el agente, para que quien la use no pueda saltarse la
-/// comprobacion por un enlace intermedio.
+/// It returns the canonical path (with the symlinks resolved), not the literal
+/// path the agent asked for, so that whoever uses it cannot skip the check
+/// through an intermediate symlink.
 pub fn resolve_existing_path(root: &Path, target: &Path) -> Result<PathBuf, PathJailError> {
     let canonical = canonical_root(root)?;
     let candidate = candidate_for(&canonical, target)?;
@@ -242,13 +245,13 @@ pub fn resolve_existing_path(root: &Path, target: &Path) -> Result<PathBuf, Path
     Ok(real)
 }
 
-/// Resuelve una ruta que se puede escribir todavia (puede no existir).
+/// Resolves a path that can still be written (it may not exist).
 ///
-/// Si la ruta existe, se comprueba su version real. Si no existe, se sube por los
-/// directorios hasta el primero que existe, se comprueba ese, y se devuelve la
-/// ruta literal: el fichero puede aparecer entre medias, asi que el consumidor
-/// tiene que abrirlo con la ruta canonica que se le da, no con la que pidio el
-/// agente.
+/// If the path exists, its real version is checked. If it does not exist, it
+/// climbs the directories up to the first one that exists, checks that one, and
+/// returns the literal path: the file may appear in between, so the consumer
+/// has to open it with the canonical path it is given, not with the one the
+/// agent asked for.
 pub fn resolve_write_path(root: &Path, target: &Path) -> Result<PathBuf, PathJailError> {
     let canonical = canonical_root(root)?;
     let candidate = candidate_for(&canonical, target)?;
@@ -272,10 +275,11 @@ pub fn resolve_write_path(root: &Path, target: &Path) -> Result<PathBuf, PathJai
     Ok(candidate)
 }
 
-/// Dice si una ruta concreta cae dentro de la raiz autorizada, sin tocar el disco.
+/// Whether a concrete path falls inside the authorized root, without touching
+/// the disk.
 ///
-/// Es la version barata: solo compara componentes. Para decidir si se puede
-/// escribir, hay que usar "resolve_write_path".
+/// It is the cheap version: it only compares components. To decide whether the
+/// path can be written, "resolve_write_path" has to be used.
 pub fn is_inside(root: &Path, candidate: &Path) -> bool {
     candidate.starts_with(root)
 }
@@ -285,10 +289,11 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    static CONTADOR: AtomicU64 = AtomicU64::new(0);
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
 
-    /// Crea un arbol temporal con una raiz, un directorio fuera y un fichero dentro.
-    fn escenario() -> PathBuf {
+    /// Creates a temporary tree with a root, a directory outside and a file
+    /// inside.
+    fn scenario() -> PathBuf {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
@@ -297,14 +302,14 @@ mod tests {
             "md-path-jail-{}-{}-{}",
             std::process::id(),
             nanos,
-            CONTADOR.fetch_add(1, Ordering::SeqCst)
+            COUNTER.fetch_add(1, Ordering::SeqCst)
         ));
         let root = base.join("root");
         let outside = base.join("outside");
         fs::create_dir_all(root.join("sub")).expect("root");
         fs::create_dir_all(&outside).expect("outside");
         fs::write(root.join("inside.txt"), "ok").expect("inside");
-        fs::write(outside.join("secret.txt"), "secreto").expect("secret");
+        fs::write(outside.join("secret.txt"), "secret").expect("secret");
         base
     }
 
@@ -313,17 +318,17 @@ mod tests {
     }
 
     #[test]
-    fn una_ruta_relativa_dentro_se_resuelve() {
-        let base = escenario();
+    fn a_relative_path_inside_is_resolved() {
+        let base = scenario();
         let root = base.join("root");
-        let resuelta = resolve_existing_path(&root, Path::new("inside.txt")).expect("resuelve");
-        assert_eq!(resuelta, canon(&root.join("inside.txt")));
+        let resolved = resolve_existing_path(&root, Path::new("inside.txt")).expect("resolves");
+        assert_eq!(resolved, canon(&root.join("inside.txt")));
         let _ = fs::remove_dir_all(base);
     }
 
     #[test]
-    fn los_puntos_dos_que_se_salen_se_rechazan() {
-        let base = escenario();
+    fn parent_segments_that_leave_the_root_are_rejected() {
+        let base = scenario();
         let root = base.join("root");
         assert_eq!(
             resolve_existing_path(&root, Path::new("../outside/secret.txt")),
@@ -337,18 +342,18 @@ mod tests {
     }
 
     #[test]
-    fn los_puntos_dos_que_se_quedan_dentro_se_resuelven() {
-        let base = escenario();
+    fn parent_segments_that_stay_inside_are_resolved() {
+        let base = scenario();
         let root = base.join("root");
-        let resuelta =
-            resolve_existing_path(&root, Path::new("sub/../inside.txt")).expect("resuelve");
-        assert_eq!(resuelta, canon(&root.join("inside.txt")));
+        let resolved =
+            resolve_existing_path(&root, Path::new("sub/../inside.txt")).expect("resolves");
+        assert_eq!(resolved, canon(&root.join("inside.txt")));
         let _ = fs::remove_dir_all(base);
     }
 
     #[test]
-    fn una_ruta_absoluta_fuera_se_rechaza() {
-        let base = escenario();
+    fn an_absolute_path_outside_is_rejected() {
+        let base = scenario();
         let root = base.join("root");
         assert_eq!(
             resolve_existing_path(&root, Path::new("/etc/passwd")),
@@ -358,8 +363,8 @@ mod tests {
     }
 
     #[test]
-    fn la_url_de_fichero_que_apunta_fuera_se_rechaza() {
-        let base = escenario();
+    fn a_file_url_pointing_outside_is_rejected() {
+        let base = scenario();
         let root = base.join("root");
         assert_eq!(
             resolve_existing_path(&root, Path::new("file:///etc/passwd")),
@@ -377,79 +382,79 @@ mod tests {
     }
 
     #[test]
-    fn los_escapes_de_porcentaje_no_ocultan_un_escape() {
-        let base = escenario();
+    fn percent_escapes_do_not_hide_an_escape() {
+        let base = scenario();
         let root = base.join("root");
-        let fuera = canon(&base.join("outside/secret.txt"));
-        let url = format!("file://{}", fuera.to_string_lossy().replace("%2e", "%2e"));
-        let escapada = url.replace("/outside/", "/%2e%2e/outside/");
+        let outside = canon(&base.join("outside/secret.txt"));
+        let url = format!("file://{}", outside.to_string_lossy().replace("%2e", "%2e"));
+        let escaped = url.replace("/outside/", "/%2e%2e/outside/");
         assert_eq!(
-            resolve_existing_path(&root, Path::new(&escapada)),
+            resolve_existing_path(&root, Path::new(&escaped)),
             Err(PathJailError::OutsideRoot)
         );
         let _ = fs::remove_dir_all(base);
     }
 
     #[test]
-    fn la_tecla_de_arroba_es_el_prefijo_de_adjuntar() {
-        let base = escenario();
+    fn the_at_sign_is_the_attach_prefix() {
+        let base = scenario();
         let root = base.join("root");
-        let resuelta = resolve_existing_path(&root, Path::new("@inside.txt")).expect("resuelve");
-        assert_eq!(resuelta, canon(&root.join("inside.txt")));
+        let resolved = resolve_existing_path(&root, Path::new("@inside.txt")).expect("resolves");
+        assert_eq!(resolved, canon(&root.join("inside.txt")));
         let _ = fs::remove_dir_all(base);
     }
 
     #[cfg(unix)]
     #[test]
-    fn un_enlace_simbolico_hacia_fuera_se_rechaza() {
+    fn a_symlink_pointing_outside_is_rejected() {
         use std::os::unix::fs::symlink;
 
-        let base = escenario();
+        let base = scenario();
         let root = base.join("root");
-        symlink(base.join("outside/secret.txt"), root.join("enlace.txt")).expect("enlace");
+        symlink(base.join("outside/secret.txt"), root.join("link.txt")).expect("link");
         assert_eq!(
-            resolve_existing_path(&root, Path::new("enlace.txt")),
+            resolve_existing_path(&root, Path::new("link.txt")),
             Err(PathJailError::SymlinkEscape)
         );
         assert_eq!(
-            resolve_write_path(&root, Path::new("enlace.txt")),
+            resolve_write_path(&root, Path::new("link.txt")),
             Err(PathJailError::SymlinkEscape)
         );
         let _ = fs::remove_dir_all(base);
     }
 
     #[test]
-    fn escribir_dentro_se_puede_y_fuera_no() {
-        let base = escenario();
+    fn writing_inside_is_allowed_and_outside_is_not() {
+        let base = scenario();
         let root = base.join("root");
-        let nuevo = resolve_write_path(&root, Path::new("nuevo.txt")).expect("escribe");
-        assert!(nuevo.starts_with(&canon(&root)));
+        let new = resolve_write_path(&root, Path::new("new.txt")).expect("writes");
+        assert!(new.starts_with(&canon(&root)));
         assert_eq!(
-            resolve_write_path(&root, Path::new("../outside/nuevo.txt")),
+            resolve_write_path(&root, Path::new("../outside/new.txt")),
             Err(PathJailError::OutsideRoot)
         );
         assert_eq!(
-            resolve_write_path(&root, Path::new("/tmp/cualquiera.txt")),
+            resolve_write_path(&root, Path::new("/tmp/anything.txt")),
             Err(PathJailError::OutsideRoot)
         );
         let _ = fs::remove_dir_all(base);
     }
 
     #[test]
-    fn escribir_en_un_directorio_que_aun_no_existe_se_puede() {
-        let base = escenario();
+    fn writing_into_a_directory_that_does_not_exist_yet_is_allowed() {
+        let base = scenario();
         let root = base.join("root");
-        let nuevo = resolve_write_path(&root, Path::new("aun/no/existe.txt")).expect("escribe");
-        assert!(nuevo.starts_with(&canon(&root)));
+        let new = resolve_write_path(&root, Path::new("not/yet/exists.txt")).expect("writes");
+        assert!(new.starts_with(&canon(&root)));
         let _ = fs::remove_dir_all(base);
     }
 
     #[test]
-    fn una_raiz_que_no_existe_o_no_es_directorio_se_rechaza() {
-        let base = escenario();
+    fn a_root_that_does_not_exist_or_is_not_a_directory_is_rejected() {
+        let base = scenario();
         let root = base.join("root");
         assert_eq!(
-            canonical_root(&base.join("no-existe")),
+            canonical_root(&base.join("does-not-exist")),
             Err(PathJailError::RootMissing)
         );
         assert_eq!(
@@ -457,18 +462,18 @@ mod tests {
             Err(PathJailError::RootNotDirectory)
         );
         assert_eq!(
-            canonical_root(Path::new("relativa")),
+            canonical_root(Path::new("relative")),
             Err(PathJailError::RootNotAbsolute)
         );
         let _ = fs::remove_dir_all(base);
     }
 
     #[test]
-    fn una_raiza_que_se_parece_no_cuenta_como_raiz() {
-        let base = escenario();
+    fn a_root_that_looks_alike_is_not_a_root() {
+        let base = scenario();
         let root = canon(&base.join("root"));
-        let parecida = PathBuf::from(format!("{}-otra", root.to_string_lossy()));
-        assert!(!is_inside(&root, &parecida));
+        let lookalike = PathBuf::from(format!("{}-other", root.to_string_lossy()));
+        assert!(!is_inside(&root, &lookalike));
         assert!(is_inside(&root, &root.join("sub")));
         let _ = fs::remove_dir_all(base);
     }
