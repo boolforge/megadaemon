@@ -66,7 +66,7 @@ fn modo_so() -> String {
 /// become a restart loop (the loop of 1644 restarts the phone suffered in
 /// July), and only if the app is running.
 pub fn reiniciar_app_para_el_binario_nuevo() -> Option<Value> {
-    if !on("reiniciar_app", true) {
+    if !crate::config_efectiva::bool_de("instrumentacion_agy.reiniciar_app", true) {
         return None;
     }
     if !proceso_vivo("com.agy") {
@@ -108,7 +108,7 @@ pub fn reiniciar_app_para_el_binario_nuevo() -> Option<Value> {
 ///
 /// With a **cooldown** of 2 min so that a loop does not kill the LS every 60 s.
 pub fn relanzar_ls_para_el_binario_nuevo() -> Option<Value> {
-    if !on("relanzar_ls", true) {
+    if !crate::config_efectiva::bool_de("instrumentacion_agy.relanzar_ls", true) {
         return None;
     }
     if !proceso_vivo("com.agy") {
@@ -222,7 +222,7 @@ pub fn arranque_de_proceso(pid: &str) -> Option<u64> {
 /// `.so`, the LS has the old binary ⇒ it is relaunched (the app launches
 /// it again).
 pub fn relanzar_ls_si_tiene_el_binario_viejo() -> Option<Value> {
-    if !on("relanzar_ls", true) {
+    if !crate::config_efectiva::bool_de("instrumentacion_agy.relanzar_ls", true) {
         return None;
     }
     if !proceso_vivo("com.agy") {
@@ -585,7 +585,7 @@ pub fn revision_cheap() -> Vec<String> {
             faltan.push("so".to_string());
         }
     }
-    if on("puente_mcp", true) {
+    if crate::config_efectiva::bool_de("instrumentacion_agy.puente_mcp", true) {
         let p = puente_mcp_estado();
         let existe = p.get("existe").and_then(|v| v.as_bool()).unwrap_or(false);
         let al_dia = p
@@ -596,7 +596,7 @@ pub fn revision_cheap() -> Vec<String> {
             faltan.push("puente_mcp".to_string());
         }
     }
-    if on("modelo", true) {
+    if crate::config_efectiva::bool_de("instrumentacion_agy.modelo", true) {
         let (registrado, puente_caido) = estado_modelo();
         // If the bridge is down (the app is not running) the registration
         // cannot be checked: it is NOT a missing piece.
@@ -617,11 +617,16 @@ pub fn revision_cheap() -> Vec<String> {
 pub fn bucle_automatico(puerto: u16) {
     let intervalo =
         crate::config_efectiva::u64_de("instrumentacion_agy.intervalo_s", 60).clamp(15, 3600);
+    // MEASURED (2026-12-04): the knob `instrumentacion_agy.activa` was
+    // documented and NOBODY read it: the instrumentation did what it did no
+    // matter what the configuration said.  Now it decides: with it off the
+    // cycle does NOTHING (the thread stays alive, so turning it on again is
+    // picked up on the next cycle).
     // MEASURED (2026-11-24): the hooks plan was only written when
     // `aplicar()` found something to do ⇒ if everything was already in
     // place, the payload was left WITHOUT a plan.  It is written at startup
     // (once): the plan depends on the `.so` (the pclntab), not on the rest.
-    if on("plan_hooks", true) {
+    if crate::config_efectiva::bool_de("instrumentacion_agy.plan_hooks", true) {
         match crate::antigravity_intercept::escribir_plan_para_el_payload(bias_del_ls()) {
             Ok(v) => {
                 eprintln!(
@@ -636,6 +641,12 @@ pub fn bucle_automatico(puerto: u16) {
         }
     }
     loop {
+        // MEASURED (2026-12-04): `instrumentacion_agy.activa` decides whether
+        // the instrumentation does anything at all.
+        if !crate::config_efectiva::bool_de("instrumentacion_agy.activa", true) {
+            std::thread::sleep(std::time::Duration::from_secs(intervalo));
+            continue;
+        }
         // MEASURED (2026-11-25, phone): the battery dropped to 14 % with the
         // phone charging and the instrumentation cycle every 60 s.  That cycle
         // checks metadata and re-applies hooks: with the battery in "seal"
@@ -648,7 +659,7 @@ pub fn bucle_automatico(puerto: u16) {
             intervalo
         };
         std::thread::sleep(std::time::Duration::from_secs(espera));
-        if !on("automatica", true) {
+        if !crate::config_efectiva::bool_de("instrumentacion_agy.automatica", true) {
             continue;
         }
         // MEASURED (2026-11-25): the LS can run for hours with the OLD
@@ -715,6 +726,16 @@ pub fn bucle_automatico(puerto: u16) {
 /// `aplicado_ahora` (just done), `omitido` (the config turns it off) or
 /// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
 pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
+    // MEASURED (2026-12-04): the knob `instrumentacion_agy.activa` was
+    // documented and NOBODY read it.  Now it decides: with the
+    // instrumentation off there is nothing to apply.
+    if !crate::config_efectiva::bool_de("instrumentacion_agy.activa", true) {
+        return json!({
+            "ok": true,
+            "piezas": [],
+            "motivo": "the instrumentation is turned off in the configuration",
+        });
+    }
     let mut informe = json!({ "ok": true, "piezas": [] });
     let mut piezas: Vec<Value> = Vec::new();
 
@@ -779,7 +800,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     }
 
     // --- 2) MegaDaemon as a model ------------------------------------
-    if on("modelo", true) {
+    if crate::config_efectiva::bool_de("instrumentacion_agy.modelo", true) {
         let (_, puente_caido) = estado_modelo();
         if puente_caido || !proceso_vivo("com.agy") {
             // The app is not running: the registration is done by RPC against
@@ -807,7 +828,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     }
 
     // --- 3) MCP bridge ------------------------------------------------
-    if on("puente_mcp", true) {
+    if crate::config_efectiva::bool_de("instrumentacion_agy.puente_mcp", true) {
         match sincronizar_puente_mcp() {
             Ok(v) => {
                 let cambios = v.get("cambios").and_then(|x| x.as_u64()).unwrap_or(0);
@@ -829,7 +850,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     }
 
     // --- 4) MITM of the conversation DB -------------------------------
-    if on("mitm_db", false) {
+    if crate::config_efectiva::bool_de("instrumentacion_agy.mitm_db", false) {
         let ocultar: Vec<String> =
             crate::config_efectiva::vector_de("instrumentacion_agy.ocultar").unwrap_or_default();
         let reescribir: Vec<(String, String)> =
@@ -869,7 +890,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     // itself (no network, no Release).  MEASURED (2026-11-24): it used to be
     // an isolated crate with its own build and the phone downloaded it from a
     // separate Release ⇒ if that job failed, the phone had no instrumentation.
-    if on("payload_frida", true) {
+    if crate::config_efectiva::bool_de("instrumentacion_agy.payload_frida", true) {
         match crate::hooks_payload::instalar_embebido() {
             None => {}
             Some(v) if v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) => {
@@ -885,7 +906,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     // --- 5) The permission grants: the LS only accepts `command(...)` and
     // `n(...)`.  Any other form is rejected and **the app paints it in the
     // UI** (the "text wall").  They are sanitized as soon as they appear.
-    if on("sanear_grants", true) {
+    if crate::config_efectiva::bool_de("instrumentacion_agy.sanear_grants", true) {
         match crate::antigravity_clone::sanear_grants_permisos() {
             Ok(0) => {}
             Ok(n) => piezas.push(json!({
@@ -900,7 +921,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
     // The `.so` just changed ⇒ its addresses may have changed:
     // the plan is re-resolved with the pclntab and rewritten (the payload
     // reads it from `/data/local/tmp/megadaemon/hooks-plan.txt`).
-    if on("plan_hooks", true) {
+    if crate::config_efectiva::bool_de("instrumentacion_agy.plan_hooks", true) {
         match crate::antigravity_intercept::escribir_plan_para_el_payload(bias_del_ls()) {
             Ok(v) => {
                 piezas.push(json!({ "pieza": "plan_hooks", "estado": "aplicado", "detalle": v }))
@@ -1305,9 +1326,9 @@ pub fn knobs() -> Value {
         "intervalo_s": crate::config_efectiva::u64_de("instrumentacion_agy.intervalo_s", 60),
         "ocultar": ocultar,
         "reescribir": reescribir,
-        "reiniciar_app": on("reiniciar_app", true),
-        "relanzar_ls": on("relanzar_ls", true),
-        "automatica": on("automatica", true),
+        "reiniciar_app": crate::config_efectiva::bool_de("instrumentacion_agy.reiniciar_app", true),
+        "relanzar_ls": crate::config_efectiva::bool_de("instrumentacion_agy.relanzar_ls", true),
+        "automatica": crate::config_efectiva::bool_de("instrumentacion_agy.automatica", true),
     })
 }
 
