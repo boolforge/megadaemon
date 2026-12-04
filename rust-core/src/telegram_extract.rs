@@ -891,9 +891,16 @@ fn titulos(conn: &rusqlite::Connection, esquema: &Esquema) -> BTreeMap<i64, Stri
                 }) {
                     for (id, name) in filas.flatten() {
                         let name = name.unwrap_or_default();
-                        if !name.trim().is_empty() {
-                            out.entry(id).or_insert(name);
+                        if name.trim().is_empty() {
+                            continue;
                         }
+                        // MEASURED (2026-12-04, the phone): `messages_v2.uid` is
+                        // NEGATIVE for a group or a channel and `chats.uid`
+                        // keeps the same id as POSITIVE (62 of 62 on the
+                        // official client, 0 by the exact uid): the title is
+                        // indexed by both, so a group stops being a number.
+                        out.insert(id.abs(), name.clone());
+                        out.entry(id).or_insert(name);
                     }
                 }
             }
