@@ -57,14 +57,14 @@ pub enum PathJailError {
 impl std::fmt::Display for PathJailError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::RootMissing => write!(f, "la raiz autorizada no existe"),
-            Self::RootNotAbsolute => write!(f, "la raiz autorizada no es una ruta absoluta"),
-            Self::RootNotDirectory => write!(f, "la raiz autorizada no es un directorio"),
-            Self::InvalidInput => write!(f, "la ruta de entrada no se puede interpretar"),
-            Self::OutsideRoot => write!(f, "la ruta sale de la raiz autorizada"),
-            Self::SymlinkEscape => write!(f, "la ruta real sale de la raiz autorizada"),
-            Self::NotFound => write!(f, "la ruta no existe"),
-            Self::Io(kind) => write!(f, "fallo de sistema de ficheros: {kind:?}"),
+            Self::RootMissing => write!(f, "the authorized root does not exist"),
+            Self::RootNotAbsolute => write!(f, "the authorized root is not an absolute path"),
+            Self::RootNotDirectory => write!(f, "the authorized root is not a directory"),
+            Self::InvalidInput => write!(f, "the input path cannot be interpreted"),
+            Self::OutsideRoot => write!(f, "the path is outside the authorized root"),
+            Self::SymlinkEscape => write!(f, "the real path is outside the authorized root"),
+            Self::NotFound => write!(f, "the path does not exist"),
+            Self::Io(kind) => write!(f, "file system error: {kind:?}"),
         }
     }
 }
