@@ -33,7 +33,7 @@
 //!
 //! ## Límites
 //!
-//! * `MAX_NODES` acota el tamaño del BDD: si una función patológica lo revienta,
+//! * `re.bdd_max_nodes` acota el tamaño del BDD: si una función patológica lo revienta,
 //!   la canonicalización devuelve `None` y el motor lo declara en el informe
 //!   (nunca "aproba" sin poder comprobar).
 //! * `MUL` entre dos operandos **no constantes** no tiene descomposición por bits

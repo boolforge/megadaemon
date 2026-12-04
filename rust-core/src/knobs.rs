@@ -168,14 +168,14 @@ macro_rules! knob_leer {
     (f64, $ruta:expr, $v:expr) => { $crate::effective_config::f64_de($ruta, $v) };
     (bool, $ruta:expr, $v:expr) => { $crate::effective_config::bool_de($ruta, $v) };
     (str, $ruta:expr, $v:expr) => { $crate::effective_config::string_de($ruta, $v) };
-    (lista, $ruta:expr, $v:expr) => {
+    (lista, $ruta:expr, $v:expr) => {{
         let _ = &$v;
         $crate::effective_config::vector_de($ruta)
-    };
-    (mapa, $ruta:expr, $v:expr) => {
+    }};
+    (mapa, $ruta:expr, $v:expr) => {{
         let _ = &$v;
         $crate::effective_config::pares_de($ruta)
-    };
+    }};
 }
 
 /// Declares the knobs of ONE section (see the documentation of the module).

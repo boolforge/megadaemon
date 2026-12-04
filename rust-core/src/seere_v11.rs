@@ -435,7 +435,7 @@ pub fn export_shared_ssot_files() -> Result<(), String> {
     fs::write(format!("{}/seere_bin.gbnf", &state), build_bin_grammar())
         .map_err(|e| e.to_string())?;
     fs::write(
-        format!("{}/seere_prompt_es.txt", STATE_DIR),
+        format!("{}/seere_prompt_es.txt", state_dir()),
         sys_prompt("REACT", "es"),
     )
     .map_err(|e| e.to_string())?;
