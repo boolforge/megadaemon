@@ -4128,74 +4128,171 @@ fn execute_chat_core(
         format!("{}\n\n[PREGUNTA DEL USUARIO]\n{}", re_ctx, req.prompt)
     };
 
+    // The scheduler of the local engine (MEASURED 2026-12-04, the phone
+    // SM-G998B): with the battery at 28% and discharging, the thermal zones
+    // at 51-53 C and the governor on powersave, the local engine does NOT
+    // run: the request goes to the cloud and the reason travels in the trace.
+    let decision_motor = crate::llm_scheduler::decidir(&crate::llm_scheduler::medir());
+    let mut nota_del_motor: Option<String> = None;
+
+/// The mode of the hybrid (the knob `proveedores.modo_hibrido` decides).
+///
+/// The four modes work with ANY provider: solo-local, local-first,
+/// remote-first and split (the local model extracts and the remote reasons).
+/// The bank (`modo_hibrido::mejor_modo`) measures them and says which one is
+/// the best, so the daemon picks the mode instead of guessing.
+fn modo_hibrido() -> crate::modo_hibrido::Modo {
+    // MEASURED (2026-12-04, the gate of the knobs): the default of the read
+    // has to be the default of the factory (`remoto_primero`): the free remote
+    // providers go first until the local model is installed.
+    let v = crate::effective_config::string_de("proveedores.modo_hibrido", "remoto_primero");
+    match v.trim() {
+        "local_primero" | "local-first" => crate::modo_hibrido::Modo::LocalPrimero,
+        "remoto_primero" | "remote-first" => crate::modo_hibrido::Modo::RemotoPrimero,
+        "dividido" | "split" => crate::modo_hibrido::Modo::Dividido,
+        _ => crate::modo_hibrido::Modo::SoloLocal,
+    }
+}
+
+/// The model that the local engine serves (the knob decides).
+///
+/// MEASURED (2026-12-04, the phone SM-G998B): the engine served
+/// Qwen2.5-Coder-0.5B-Q4_K_M.gguf (491400064 bytes, sha16
+/// 1d9614638d18024d).  The knob `movil.motor_local_modelo` chooses another
+/// one, and the catalog knows which model fits in the RAM that is free.
+fn modelo_del_motor() -> Option<crate::modelo_local::Eleccion> {
+    let presentes =
+        crate::modelo_local::listar_modelos(crate::modelo_local::CARPETAS_DE_MODELOS);
+    if presentes.is_empty() {
+        return None;
+    }
+    let pedido = crate::effective_config::string_de(crate::modelo_local::KNOB_DEL_MODELO, "");
+    let ram = crate::llm_scheduler::medir()
+        .ram_disponible_kb
+        .unwrap_or(i64::MAX / 2);
+    crate::modelo_local::resolver(&presentes, Some(pedido.as_str()), ram)
+}
+
+    // The mode of the hybrid (the knob `proveedores.modo_hibrido` decides):
+    // solo-local, local-first, remote-first or split.
+    let modo_local = modo_hibrido();
+
     // Explicit Local SEERE v12 offline path
-    if target_id == "local-seere" || target_id == "local" {
-        let (_, pol) = crate::power_policy::current_policy();
-        let res = deps.local.run(&enriched_prompt, pol.max_turns.max(1));
-        // MEASURED (2026-12-03): the local engine answers ERR_LLM_UNREACHABLE
-        // as TEXT when it cannot reach the model.  That text used to be
-        // delivered as THE ANSWER with the trace "local-seere => OK (offline)"
-        // next to it: the boss saw "OK" and an error at the same time, and the
-        // agent looked broken in a way nobody could diagnose.  Now the
-        // degradation is DETECTED: it is not an answer, and the request says
-        // exactly why the engine is down instead of pretending.
-        if let Some(motivo) = crate::agent_motor::degradacion(&res) {
-            return ChatResult {
-                reply: format!(
-                    "The local engine is not running ({}). The agent can still plan with the                      deterministic heuristic, but a conversational answer needs a cloud                      provider (or the local engine back up).",
-                    motivo
-                ),
-                reasoning: String::new(),
-                model_id: "local-seere".to_string(),
-                model_name: "Local SEERE (offline, engine down)".to_string(),
-                vendor: "Local-Exynos".to_string(),
-                latency_ms: (t0.elapsed().as_secs_f64() * 1000.0).round(),
-                tokens_used: 0,
-                prompt_tokens: 0,
-                completion_tokens: 0,
-                tools_used: Vec::new(),
-                fallback_used: false,
-                quota: None,
-                provider_trace: vec![format!("local-seere => SIN MOTOR LOCAL ({})", motivo)],
-                finish_reason: "local_engine_down".to_string(),
-                tool_calls: Vec::new(),
+    if (target_id == "local-seere" || target_id == "local") && decision_motor.permitido {
+        let modo = modo_local;
+        if modo == crate::modo_hibrido::Modo::RemotoPrimero {
+            // The mode says the remote answers: the local engine is the
+            // fallback of the cascade, not the first option.
+            nota_del_motor = Some("local-seere => SALTADO (the mode is remote-first)".to_string());
+        } else {
+            let (_, pol) = crate::power_policy::current_policy();
+            // The split: the local model extracts the facts and the remote
+            // reasons with them.
+            let prompt_del_motor = if modo == crate::modo_hibrido::Modo::Dividido {
+                format!(
+                    "{}\n\nResume SOLO los datos concretos que la pregunta necesita (una linea, sin explicacion).",
+                    enriched_prompt
+                )
+            } else {
+                enriched_prompt.clone()
             };
-        }
-        let ans = res["answer"]
-            .as_str()
-            .unwrap_or("Sin respuesta local")
-            .to_string();
-        if let Some(arr) = res["tools"].as_array() {
-            for t in arr {
-                let tn = t["tool"].as_str().unwrap_or("TOOL");
-                let ta = t["arg"].as_str().unwrap_or("");
-                tools_used.push(format!("{}:{}", tn, ta));
+            let res = deps.local.run(&prompt_del_motor, pol.max_turns.max(1));
+            let diagnostico = crate::local_degradacion::Diagnostico {
+                answer: res["answer"].as_str().unwrap_or("").to_string(),
+                grounded: res["grounded"].as_bool(),
+                answer_is_observation: res["answer_is_observation"].as_bool().unwrap_or(false),
+                degradado: res["degradado"]
+                    .as_str()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty()),
+            };
+            match crate::local_degradacion::clasificar(&diagnostico).map(|m| m.mensaje()) {
+                Some(motivo) => {
+                    if modo == crate::modo_hibrido::Modo::LocalPrimero {
+                        // The local engine failed and the mode says that the
+                        // remote answers: the cascade takes it.
+                        nota_del_motor = Some(format!(
+                            "local-seere => SIN RESPUESTA ({}) -> the remote answers",
+                            motivo
+                        ));
+                    } else {
+                        return ChatResult {
+                            reply: format!(
+                                "The local engine did not answer: {}. The agent can still plan with the deterministic heuristic, but a conversational answer needs a cloud provider (or the local engine working again).",
+                                motivo
+                            ),
+                            reasoning: String::new(),
+                            model_id: "local-seere".to_string(),
+                            model_name: "Local SEERE (offline, the engine failed)".to_string(),
+                            vendor: "Local-Exynos".to_string(),
+                            latency_ms: (t0.elapsed().as_secs_f64() * 1000.0).round(),
+                            tokens_used: 0,
+                            prompt_tokens: 0,
+                            completion_tokens: 0,
+                            tools_used: Vec::new(),
+                            fallback_used: false,
+                            quota: None,
+                            provider_trace: vec![format!("local-seere => SIN RESPUESTA ({})", motivo)],
+                            finish_reason: "local_engine_failed".to_string(),
+                            tool_calls: Vec::new(),
+                        };
+                    }
+                }
+                None => {
+                    if modo == crate::modo_hibrido::Modo::Dividido {
+                        // The extraction goes into the prompt of the remote.
+                        let extraccion = res["answer"].as_str().unwrap_or("").trim().to_string();
+                        if !extraccion.is_empty() {
+                            enriched_prompt = format!(
+                                "{}\n\n[DATOS LOCALES]\n{}\n\n[PREGUNTA DEL USUARIO]\n{}",
+                                re_ctx, extraccion, req.prompt
+                            );
+                        }
+                        nota_del_motor =
+                            Some("local-seere => EXTRACTION (the split mode)".to_string());
+                    } else {
+                        let ans = res["answer"]
+                            .as_str()
+                            .unwrap_or("Sin respuesta local")
+                            .to_string();
+                        if let Some(arr) = res["tools"].as_array() {
+                            for t in arr {
+                                let tn = t["tool"].as_str().unwrap_or("TOOL");
+                                let ta = t["arg"].as_str().unwrap_or("");
+                                tools_used.push(format!("{}:{}", tn, ta));
+                            }
+                        }
+                        return ChatResult {
+                            reply: ans,
+                            reasoning: String::new(),
+                            model_id: "local-seere".to_string(),
+                            model_name: "Local SEERE v12 (Offline Rust GBNF)".to_string(),
+                            vendor: "Local-Exynos".to_string(),
+                            latency_ms: (t0.elapsed().as_secs_f64() * 1000.0).round(),
+                            tokens_used: res["tokens"].as_u64().unwrap_or(0),
+                            prompt_tokens: 0,
+                            completion_tokens: 0,
+                            tools_used,
+                            fallback_used: false,
+                            quota: None,
+                            provider_trace: vec![
+                                "local-seere => OK (offline)".to_string(),
+                                match modelo_del_motor() {
+                                    Some(m) => format!("modelo => {} ({})", m.archivo, m.motivo),
+                                    None => "modelo => desconocido".to_string(),
+                                },
+                            ],
+                            finish_reason: String::new(),
+                            tool_calls: Vec::new(),
+                        };
+                    }
+                }
             }
         }
-        return ChatResult {
-            reply: ans,
-            reasoning: String::new(),
-            model_id: "local-seere".to_string(),
-            model_name: "Local SEERE v12 (Offline Rust GBNF)".to_string(),
-            vendor: "Local-Exynos".to_string(),
-            latency_ms: (t0.elapsed().as_secs_f64() * 1000.0).round(),
-            tokens_used: res["tokens"].as_u64().unwrap_or(0),
-            prompt_tokens: 0,
-            completion_tokens: 0,
-            tools_used,
-            fallback_used: false,
-            quota: None,
-            provider_trace: {
-                let mut traza: Vec<String> = Vec::new();
-                if let Some(n) = &router_note {
-                    traza.push(n.clone());
-                }
-                traza.push("local-seere => OK (offline)".to_string());
-                traza
-            },
-            finish_reason: String::new(),
-            tool_calls: Vec::new(),
-        };
+    } else if target_id == "local-seere" || target_id == "local" {
+        // The phone can not afford the local engine right now: it is NOT a
+        // failure of the provider, it is a decision of the scheduler.
+        nota_del_motor = Some(format!("local-seere => SALTADO ({})", decision_motor.motivo));
     }
 
     // Hybrid path: run SEERE local shell/root tool discovery if shell/root intent + synthesize with MiniMax
@@ -4257,9 +4354,8 @@ fn execute_chat_core(
 
     let mut errors: Vec<String> = Vec::new();
     let mut trace: Vec<String> = Vec::new();
-    // The decision of the router comes first: it explains the target.
-    if let Some(n) = &router_note {
-        trace.push(n.clone());
+    if let Some(n) = nota_del_motor {
+        trace.push(n);
     }
     // Las notas de la cascada son visibles en la traza (nada se salta en
     // silencio).

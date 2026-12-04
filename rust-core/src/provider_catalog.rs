@@ -32,6 +32,24 @@
 //! la lista real en la UI y sólo tiene que pegar las keys.
 
 use crate::providers::ProviderEntry;
+/// The endpoint of the local engine (ONE source of truth).
+///
+/// MEASURED (2026-12-04, the phone SM-G998B): the catalog pointed
+/// "local-seere" at 127.0.0.1:8080, which is the API of the DAEMON (the
+/// cockpit), not the engine: a request to it answered with the JSON of the
+/// auth error of the daemon ("the X-Seere-Auth-Token header is missing").
+/// The engine (llama-server) listens on 8081 (SEERE_LLM) and the daemon
+/// talks to it there.
+///
+/// The endpoint is NOT hardcoded here on purpose: it comes from the same
+/// place the engine reads (the environment SEERE_LLM), so the catalog and
+/// the engine can not diverge again.
+pub fn endpoint_del_motor_local() -> String {
+    let ep = crate::seere_v11::llm_endpoint();
+    let esquema = if ep.tls { "https" } else { "http" };
+    format!("{}://{}:{}{}", esquema, ep.host, ep.port, ep.path)
+}
+
 /// Nivel de acceso de un proveedor.
 pub fn tier_free(t: &str) -> bool {
     matches!(t, "free" | "keyless" | "offline")
@@ -70,7 +88,7 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
             "local-seere",
             "SEERE v13.1 Local (Qwen/SmolLM2 + GBNF, offline)",
             "Local-Exynos",
-            "http://127.0.0.1:8080/v1/chat/completions",
+            endpoint_del_motor_local(),
             "local",
             "local",
             "offline",
@@ -347,4 +365,39 @@ pub fn is_retired(id: &str) -> Option<&'static (&'static str, &'static str, &'st
     retired_models()
         .iter()
         .find(|(i, m, _)| *i == id || *m == id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn el_catalogo_apunta_al_motor_local_y_no_a_la_api_del_daemon() {
+        // MEASURED (2026-12-04, the phone SM-G998B): the catalog pointed
+        // "local-seere" at 127.0.0.1:8080, which is the API of the DAEMON
+        // (the cockpit): a request to it answered with the JSON of the auth
+        // error of the daemon.  The engine (llama-server) listens on 8081.
+        let c = catalog_v13_1();
+        let local = c
+            .iter()
+            .find(|p| p.id == "local-seere")
+            .expect("the local provider is in the catalog");
+        assert!(
+            local.endpoint.contains(":8081/"),
+            "the endpoint of the local provider must be the engine: {}",
+            local.endpoint
+        );
+        assert!(
+            !local.endpoint.contains(":8080/"),
+            "the endpoint of the local provider must not be the API of the daemon: {}",
+            local.endpoint
+        );
+    }
+
+    #[test]
+    fn el_endpoint_del_motor_local_es_el_del_motor() {
+        let e = endpoint_del_motor_local();
+        let motor = crate::seere_v11::llm_endpoint();
+        assert_eq!(e, format!("http://{}:{}{}", motor.host, motor.port, motor.path));
+    }
 }

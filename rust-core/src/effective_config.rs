@@ -1653,6 +1653,9 @@ crate::seccion_knobs! {
         secretos_sha_chars: u64 = 16, rango 0..=100000000;
         /// Days of the price history shown in the spend report.
         precio_historial_dias: u64 = 30, rango 0..=1000000;
+        /// The mode of the hybrid: `remoto_primero` (the free providers),
+        /// `local_primero`, `solo_local` or `dividido`.
+        modo_hibrido: str = "remoto_primero";
     }
 }
 

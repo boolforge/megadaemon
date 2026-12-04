@@ -1627,8 +1627,20 @@ impl Arsenal {
         // lanzar el comando real: si la sonda falla, el runner no sirve y se
         // pasa al siguiente; si la sonda pasa, el comando se ejecuta UNA vez
         // y su fallo se devuelve tal cual.
+        // MEASURED (2026-12-04, the phone SM-G998B): the shell of the engine
+        // runs with PATH=/system/bin:/system/xbin, so a command that the
+        // model asks for ("git status") ends in "git: inaccessible or not
+        // found" (rc=127) even though the binary IS in the app
+        // (/data/data/com.agy/files/usr/bin/git, git 2.56.0).  The PATH of
+        // the engine now has the folders of the app in front.
+        let path = crate::motor_local_shell::path_del_motor();
         let run_prog = |bin: &std::path::Path, flag: &str, cmd_arg: &str| {
-            match Command::new(bin).arg(flag).arg(cmd_arg).output() {
+            match Command::new(bin)
+                .arg(flag)
+                .arg(cmd_arg)
+                .env("PATH", &path)
+                .output()
+            {
                 Ok(o) => Ok(o),
                 Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
                     // En Android SELinux (`untrusted_app`), `execve()` directo
@@ -1669,7 +1681,15 @@ impl Arsenal {
                 last_fail = Some(format!("ERR_RUNNER_UNAVAILABLE:{}:{}", prog, p_err));
                 continue; // el runner no arranca (su denegado, rish caído)
             }
-            let out = match run_prog(&resolved, flag, c) {
+            // `su -c` RESETS the environment (the PATH of root), so the PATH
+            // of the engine travels INSIDE the command.  `rish -c` and
+            // `sh -c` inherit the environment that `run_prog` sets.
+            let c = if *prog == "su" {
+                crate::motor_local_shell::comando_con_path(c, &path)
+            } else {
+                c.to_string()
+            };
+            let out = match run_prog(&resolved, flag, &c) {
                 Ok(o) => o,
                 Err(e) => {
                     last_fail = Some(format!("ERR:{}", e));
@@ -2169,6 +2189,23 @@ pub fn call_llama_oai(
     temp: f32,
     grammar: Option<&str>,
 ) -> Result<(String, String, u32), String> {
+    call_llama_oai_con_esquema(messages, max_tok, temp, grammar, None)
+}
+
+/// The same, with a JSON schema (the `response_format` of llama.cpp).
+///
+/// MEASURED (2026-12-04, the phone SM-G998B): the grammar of the engine only
+/// admits "A: <OP> <args>" or "R: <text>", so the engine CANNOT return the
+/// JSON plan that the planner needs.  llama.cpp accepts a JSON schema PER
+/// REQUEST: one server, two grammars (the one of the ReAct loop and the one
+/// of the plan).
+pub fn call_llama_oai_con_esquema(
+    messages: &[Value],
+    max_tok: u32,
+    temp: f32,
+    grammar: Option<&str>,
+    json_schema: Option<&str>,
+) -> Result<(String, String, u32), String> {
     let mut payload = json!({
         "model": "local",
         "messages": messages,
@@ -2190,6 +2227,9 @@ pub fn call_llama_oai(
     });
     if let Some(g) = grammar {
         payload["grammar"] = Value::String(g.to_string());
+    }
+    if let Some(sc) = json_schema {
+        payload["json_schema"] = Value::String(sc.to_string());
     }
     // Fijar slot sólo si el operador lo pide (single-client).
     if let Ok(slot) = std::env::var("SEERE_SLOT") {
@@ -2558,6 +2598,75 @@ impl Default for SeereConfig {
     }
 }
 
+// ---------------------------------------------------------------------------
+// THE ANSWER OF THE ENGINE (MEASURED 2026-12-04, the phone)
+// ---------------------------------------------------------------------------
+//
+// MEASURED (2026-12-04, SM-G998B): the local engine answered a planning
+// request with the ERROR of a shell:
+//
+//     ERR_RC127:/system/bin/sh: git: inaccessible or not found [SRC:1]
+//
+// The model asked for a command, the shell could not find the binary (it is
+// NOT in the PATH of the shell) and the engine handed the text of the
+// failure to the user as if the model had said it (the trace said
+// "local-seere => OK (offline)" next to it).
+//
+// THE RULE: the answer is the TEXT OF THE MODEL.  A failure is a state and
+// it travels in its own field ("degradado"), never in the answer.
+
+/// Removes the citations [SRC:n] of an answer.
+pub fn sin_citas(texto: &str) -> String {
+    let mut out = String::with_capacity(texto.len());
+    let mut rest = texto;
+    while let Some(p) = rest.find("[SRC:") {
+        out.push_str(&rest[..p]);
+        match rest[p..].find(']') {
+            Some(c) => rest = &rest[p + c + 1..],
+            None => {
+                rest = "";
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out.trim().to_string()
+}
+
+/// Normalizes a text to compare it with another one (lower case, no marks
+/// but the letters and the digits, one space between the words).
+fn normalizar(texto: &str) -> String {
+    let mut out = String::with_capacity(texto.len());
+    for c in texto.chars() {
+        if c.is_alphanumeric() {
+            out.extend(c.to_lowercase());
+        } else {
+            out.push(' ');
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// True when the answer is the ERROR of a tool and not the text of the
+/// model.
+pub fn respuesta_es_error(answer: &str) -> bool {
+    let a = answer.trim_start();
+    a.starts_with("ERR_") || a.starts_with("ERR:")
+}
+
+/// True when the answer is the text of a tool output (the model repeated
+/// it) and not an answer of the model.
+pub fn respuesta_es_copia_de_observacion(answer: &str, obs: &[String]) -> bool {
+    let a = normalizar(&sin_citas(answer));
+    if a.len() < 4 {
+        return false;
+    }
+    obs.iter().any(|o| {
+        let n = normalizar(o);
+        !n.is_empty() && n == a
+    })
+}
+
 /// Compatibilidad hacia atrás con la firma de 7 parámetros.
 pub fn run_seere_v11(
     prompt: &str,
@@ -2690,6 +2799,10 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
     let mut want_answer = false;
     let mut echo_repairs = 0usize;
     let mut trunc_repairs = 0usize;
+    // MEASURED (2026-12-04, the phone): the answer was the OUTPUT of a
+    // tool (the error of the shell).  This flag says it, so the answer is
+    // not delivered as if the model had said it.
+    let mut respuesta_de_herramienta = false;
 
     let g_react = if cfg.plan_mode {
         build_plan_grammar()
@@ -2828,6 +2941,12 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
                             }));
                             obs.push(o.clone());
                             obs_ids.push(turn.to_string());
+                            // MEASURED (2026-12-04, the phone): this output was
+                            // DELIVERED as the answer of the model
+                            // ("ERR_RC127:/system/bin/sh: git: inaccessible or not
+                            // found [SRC:1]").  Now the answer is marked as a tool
+                            // output and the engine says why it has no answer.
+                            respuesta_de_herramienta = true;
                             effective = o;
                         }
                     }
@@ -2880,7 +2999,9 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
     // la respuesta: se marca explícitamente como no fundamentada.
     let mut answer_is_observation = false;
     let mut last_observation = String::new();
-    let answer = match final_ans {
+    // The reason of the degradation (if there is one): it travels in its own field.
+    let mut degradado: Option<String> = None;
+    let mut answer = match final_ans {
         Some(a) => a,
         None => {
             // v13.2 (S12): la observación cruda ya no se entrega en "answer"
@@ -2888,9 +3009,35 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
             // "answer" dice explícitamente que no hay respuesta verificada.
             answer_is_observation = true;
             last_observation = obs.last().cloned().unwrap_or_default();
+            degradado = Some("the engine did not produce a verified answer".to_string());
             "NO_VERIFIED_DATA: el agente no produjo una respuesta fundamentada".to_string()
         }
     };
+    // MEASURED (2026-12-04, the phone): el motor entregaba el ERROR de una
+    // tool (or its output) as if it were the answer of the model.  The
+    // rule of the engine: the answer is the TEXT of the model; a failure is a
+    // estado y viaja en su propio campo ("degradado").
+    if degradado.is_none() {
+        if respuesta_de_herramienta {
+            degradado = Some(format!(
+                "the engine returned the output of a tool instead of an answer: {}",
+                compact(&answer, 160)
+            ));
+        } else if respuesta_es_error(&answer) {
+            degradado = Some(format!(
+                "the engine answered with the error of a tool: {}",
+                compact(&answer, 160)
+            ));
+        } else if respuesta_es_copia_de_observacion(&answer, &obs) {
+            degradado =
+                Some("the model repeated a tool output instead of answering".to_string());
+        }
+    }
+    if let Some(motivo) = degradado.as_ref() {
+        answer_is_observation = true;
+        last_observation = answer.clone();
+        answer = format!("NO_VERIFIED_DATA: {}", motivo);
+    }
     let (g_ok, _) = verify_grounding(&answer, &obs, &fp_str, prompt, Some(&obs_ids));
     let grounded = g_ok && !answer_is_observation;
 
@@ -2901,6 +3048,10 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
         "grounded": grounded,
         "answer_is_observation": answer_is_observation,
         "last_observation": last_observation,
+        // MEASURED (2026-12-04, the phone): the reason of the failure travels with
+        // the answer, so the caller does not mistake it for an
+        // respuesta del modelo.
+        "degradado": degradado,
         "tools": audit,
         "tokens": total_tok,
         "ms": t0.elapsed().as_millis() as u64,

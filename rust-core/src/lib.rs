@@ -72,6 +72,18 @@ pub mod agent_voice;
 pub mod assigned_task;
 pub mod assigned_task_daemon;
 pub mod agyshim;
+// MEASURED (2026-12-04, the phone): the state of the local engine was a
+// file nobody declared: the module was NOT compiled, so the degradation of
+// the engine could not be detected anywhere.
+// The degradation of the local engine: pure, with no dependencies, so it can
+// be tested on a laptop, in the CI and on the phone.
+pub mod llm_scheduler;
+pub mod modelo_local;
+pub mod modo_hibrido;
+pub mod plan_local;
+pub mod local_degradacion;
+// The PATH of the shell of the local engine: pure, with no dependencies.
+pub mod motor_local_shell;
 pub mod alerts;
 pub mod android;
 pub mod antigravity_bridge;
