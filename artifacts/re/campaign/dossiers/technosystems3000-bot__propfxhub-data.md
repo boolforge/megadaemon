@@ -1,7 +1,7 @@
 # technosystems3000-bot/propfxhub-data
 
 - URL: https://github.com/technosystems3000-bot/propfxhub-data
-- License: unknown | Language: unknown | Stars: 0 | Last push: 2026-12-03
+- License: ninguna (sin fichero LICENSE en el arbol) | Language: unknown | Stars: 0 | Last push: 2026-12-03
 - Size: 23 files
 
 ## Que es
@@ -81,7 +81,7 @@ campos sin confirmar se escribe igualmente, y `status: blocked` es un resultado 
    Donde esta: `tasks.json`, `searcher.json`, `verifier.json`, `prompts/`, y la
    carpeta `runs/` con un acta por ejecucion.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/task_scheduler.rs` y `rust-core/src/job_queue.rs`.**
   El patron "cada agente escribe un fichero, el orquestador lo lee y decide" es una cola con
@@ -106,15 +106,19 @@ campos sin confirmar se escribe igualmente, y `status: blocked` es un resultado 
   El acta `runs/<run_id>.json` es exactamente el tipo de "hecho medido" que ese modulo promete
   conservar: los conflictos entre agentes son un `kind` de error mas que se puede agregar al
   analisis (`analizar()`, `aprender()`).
-- **Codigo no reutilizable:** no hay codigo. Solo se puede copiar el **protocolo**, que es
-  precisamente lo que la regla de propiedad intelectual permite (la idea, no el texto).
+- **Alcance del puerto:** sin fichero LICENSE no hay cesion de derechos: el puerto es la REIMPLEMENTACION del comportamiento (200-400 lineas por idea) en los modulos destino del bloque de puerto; de las citas se toman la idea y los nombres, no el codigo.
+
+**Puerto directo:**
+
+Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por idea).
+
+- `tasks.json` (`run_id, issued_at, company, known_programs, allowed`) -> `rust-core/src/delegate.rs`
+- `searcher.json` (`programs, evidence, status, discontinued, news`) -> `rust-core/src/agent_mejora.rs`
+- `runs/20261203T204901-hyrotrader.json` (`status, summary, changes, conflicts, site_check`) -> `rust-core/src/task_scheduler.rs`
 
 ## Riesgos
 
-- **Licencia: unknown.** El repositorio no declara licencia y el arbol no contiene un fichero
-  `LICENSE`. Sin licencia, por defecto no hay permiso de uso. Como no hay codigo, el riesgo es
-  bajo, pero el patron (confirmacion doble, evidencia por campo) se puede reimplementar sin leer
-  el repositorio: **no copiar sus ficheros JSON ni su README**, solo la idea.
+- **Sin fichero LICENSE en el arbol: no hay cesion de derechos, no hay permiso de copiar.** El puerto practico es reimplementar: 200-400 lineas por idea, tomando la idea y el comportamiento medido de los ficheros y simbolos citados.
 - **Datos sensibles por construccion:** los JSON de ejemplo contienen precios, comisiones,
   descuentos y URLs de sitios reales de prop trading. `searcher.json` y `verifier.json` de este
   repo son datos de terceros: no deben acabar ni en el repo de MegaDaemon ni en un documento.

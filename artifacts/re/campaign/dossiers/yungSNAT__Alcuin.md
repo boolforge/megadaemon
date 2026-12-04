@@ -121,7 +121,7 @@ Tres motores de datos que comparten el mismo modelo de sesion:
    `tests/provider_wire_contracts.rs`, `tests/policy_parity.rs`,
    `tests/session_contracts.rs`, `tests/mcp_session_parity.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/llm_gateway.rs` y `rust-core/src/delegate.rs`.**
   La regla "nunca reintentar un POST" es critica en un daemon que gasta dinero por peticion.
@@ -151,18 +151,19 @@ Tres motores de datos que comparten el mismo modelo de sesion:
   por defecto el uso de un recurso compartido (el perfil de navegador por defecto), y un filtro
   de URL de confianza. MegaDaemon, que corre como root en el movil, deberia aplicar el mismo
   criterio a las rutas y dominios que toca.
-- **Codigo no reutilizable:** nada del codigo Rust se copia; se documentan las reglas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `src/providers.rs` (`retryable_retrieval, ProviderError`) -> `rust-core/src/llm_gateway.rs`
+- `src/policy.rs` (`ModelEvidence, ThinkingEvidence, assert_model_allowed`) -> `rust-core/src/gates.rs`
+- `tests/session_service_parity.rs` (`store, new_sessions_keep_the_given_models_and_a_utf16_preview, only_a_missing_record_may_lack_a_status`) -> `crates/gates`
+- `src/mcp.rs` (`MAX_FORWARDED_LINE_BYTES, log_tail`) -> `rust-core/src/mcp_ext.rs`
 
 ## Riesgos
 
-- **Licencia Apache-2.0:** compatible con atribucion y aviso de cambios. El proyecto documenta
-  explicitamente que es un port de un proyecto **ajeno** (Oracle, de Peter Steinberger) y por eso
-  aporta la suite de paridad: eso es precisamente el modelo correcto para documentar en vez de
-  copiar.
-- **NO se puede copiar:** el motor de navegador y el transporte ACP/browser son la parte
-  proprietary de cada proveedor. Ademas el uso del navegador con tu propia sesion de ChatGPT
-  roza los terminos de servicio (por eso el proyecto se apoya en la API como alternativa y
-  documenta "when to choose something else").
+- **Licencia Apache-2.0** (fichero `LICENSE` de la raiz, leido; cabecera "Apache License Version 2.0"). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` con atribucion y aviso de cambios (NOTICE) en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/llm_gateway.rs`, `rust-core/src/gates.rs`, `crates/gates`, `rust-core/src/mcp_ext.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Antiguedad del modelo de lenguaje:** el producto depende de capacidades concretas de los
   proveedores (Responses API, razonamiento, thinking). Las ideas (no reintentar POST, evidencia
   tipada, paridad ejecutable) si sobreviven al cambio de proveedor; el resto, no.

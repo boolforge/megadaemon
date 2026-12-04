@@ -34,7 +34,7 @@ de cada cifra y su fiabilidad.
 
 - **Capa de proveedores** (`src-tauri/src/providers/`). Es la parte interesante:
   `adapters_mvp.rs` (`61 KB`) y `adapters_extended.rs` (`45 KB`) contienen
-  una索性 larga lista de adaptadores, y **cada uno separa el parseo del transporte**:
+  unauna larga lista de adaptadores, y **cada uno separa el parseo del transporte**:
   `parse_openai_costs_json()`, `parse_openai_usage_json()`, `parse_anthropic_cost_json()`,
   `parse_claude_statusline_json()`, `parse_claude_jsonl_windowed()`,
   `parse_claude_jsonl_usage()`, `parse_codex_jsonl_lines()`, `parse_gemini_session_json()`,
@@ -103,7 +103,7 @@ de cada cifra y su fiabilidad.
    credenciales en `src-tauri/src/security/credentials.rs` y
    `src-tauri/src/core/logging.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/agent_mejora.rs` y `rust-core/src/agent_digest.rs`.**
   La regla de la procedencia encaja de forma directa con la nota de aprendizaje: hoy el modulo
@@ -125,14 +125,19 @@ de cada cifra y su fiabilidad.
 - **Tambien: `rust-core/src/api_key.rs`.** La disciplina de credenciales (almacen del SO,
   borrado de memoria tras el uso, redaccion en logs) es el modelo a seguir; en Android el
   equivalente es el almacen cifrado del proyecto mas la boveda de secretos.
-- **Codigo no reutilizable:** el codigo es Windows/DPAPI/Tauri. No hay nada portable; solo el
-  contrato de los datos y las tres reglas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `src-tauri/src/providers/adapters_mvp.rs` (`parse_codex_jsonl_lines, parse_claude_jsonl_usage`) -> `rust-core/src/agent_digest.rs`
+- `src-tauri/src/security/credentials.rs` (`CredentialStore, dpapi_protect`) -> `rust-core/src/api_key.rs`
+- `src-tauri/src/core/logging.rs` (`redact_secrets`) -> `crates/redact/src/lib.rs`
+- `src-tauri/src/db/models.rs` (`QuotaBucket, UsageSnapshot`) -> `rust-core/src/agent_mejora.rs`
 
 ## Riesgos
 
-- **Licencia MIT:** compatible. La idea se documenta, el codigo no se copia.
-- **NO se puede copiar:** todo lo de DPAPI, Credential Manager y Tauri es especifico de Windows.
-  Portable a Android solo la IDEA (procedencia, parseo puro, no mezclar unidades).
+- **Licencia MIT** (fichero `LICENSE` de la raiz, leido). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/agent_digest.rs`, `rust-core/src/api_key.rs`, `crates/redact/src/lib.rs`, `rust-core/src/agent_mejora.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Dependencia de proveedor:** cada adaptador depende de la forma de la respuesta de un tercero
   que puede cambiar sin avisar. Riesgo real de rotura silenciosa: por eso el repo distingue
   "Estimated" de "Verified" y por eso los adaptadores son funciones puras que fallan de forma

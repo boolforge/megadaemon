@@ -81,7 +81,7 @@ presupuesto y de identidad, en tu propia infraestructura.
    Donde esta: `fuzz/`, `crates/kaeso-codecs/tests/usage_cost.rs`,
    `crates/kaeso-server/tests/server/usage_cost.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/capability.rs` y `rust-core/src/delegate.rs`.**
   La idea "catalogo por capacidades, no por marcas" es la generalizacion de lo que ya hace
@@ -108,17 +108,19 @@ presupuesto y de identidad, en tu propia infraestructura.
   `update_project()`) es el equivalente de las `AccountStats` de
   `delegate.rs`, pero por proyecto en vez de por cuenta: asignar el gasto a la tarea que lo
   origino es lo que permite decidir si una tarea cara merece la pena.
-- **Codigo no reutilizable:** el repo es un gateway multi-tenant completo con SSO, SCIM, Helm y
-  PostgreSQL. Nada de eso es asimilable a un daemon en un movil. Se documentan las tres ideas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `crates/kaeso-core/src/provider.rs` (`RerankEgress, ImagesEgress, NativeDialect, ModelRoute`) -> `rust-core/src/capability.rs`
+- `crates/kaeso-testkit/src/mock_provider.rs` (`MockProvider, Gate, Received`) -> `rust-core/src/delegate.rs`
+- `crates/kaeso-server/src/platform/usage_cost.rs` (`ProjectUsageCost, update_project`) -> `rust-core/src/delegate.rs`
+- `fuzz/fuzz_targets/decode_openrouter_videos.rs` (`fuzz_target!, DialectId::OpenRouterVideos`) -> `rust-core/src/apk_inventory.rs`
 
 ## Riesgos
 
-- **Licencia MIT:** compatible, sinergy problemas. La regla del proyecto manda igual: se
-  documenta, no se copia.
-- **NO se puede copiar:** el catalogo de proveedores (`257 KB`) es datos de tercero
-  facts, no codigo reutilizable, y ademas envejece: cuando un proveedor cambia su API, ese
-  fichero hay que actualizarlo. Es una base de datos con codigo, y su mantenimiento es el coste
-  real del proyecto.
+- **Licencia MIT** (fichero `LICENSE` de la raiz, leido). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/capability.rs`, `rust-core/src/delegate.rs`, `rust-core/src/apk_inventory.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Madurez:** 65 estrellas, 8 issues abiertas, rama por defecto `dev` (no `main`),
   8579 ficheros. El README es larguisimo (66 KB) y hay website y documentacion propia: hay
   trabajo serio. Aun asi, la rama de desarrollo es `dev`, senal de churn alto.

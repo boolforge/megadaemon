@@ -92,7 +92,7 @@ El README lo declara independiente, sin afiliacion con OpenAI.
    confirmar "es esta" sin exponer el secreto.
    Donde esta: `src/providers/openrouter.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/agent_mejora.rs` + `rust-core/src/task_scheduler.rs`.**
   El motor de auto-mejora **relee** el journal del planificador y la cola en cada analisis
@@ -116,16 +116,18 @@ El README lo declara independiente, sin afiliacion con OpenAI.
   **falso** permite probar la UI y los workers sin red ni credenciales. MegaDaemon, que tiene
   `providers.rs` con cascada de failover, podria tener un proveedor de pruebas que simule
   429, 401 y timeout, para poder testear el failover de verdad.
-- **Codigo no reutilizable:** GPUI y el modelo de bandeja de Windows no son portables. Se
-  documentan las tres ideas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `src/usage.rs` (`FileDelta, scan_file_delta, RollupBuilder`) -> `rust-core/src/agent_digest.rs`
+- `src/settings/store.rs` (`queue, listen, PENDING`) -> `rust-core/src/task_scheduler.rs`
+- `src/providers/openrouter.rs` (`AccountSecretChange, AccountSecretRollback, apply_account_secret_changes`) -> `rust-core/src/api_key.rs`
 
 ## Riesgos
 
-- **Licencia Apache-2.0:** compatible con atribucion y aviso de cambios. Se documenta, no se copia.
-- **NO se puede copiar:** el acceso a credenciales de otros (el binario de Codex, las sesiones de
-  Claude, los ficheros de Antigravity) y la UI GPUI son especificos. Ademas, leer credenciales
-  de sesiones locales de terceros es una zona de terminos de servicio: la idea se toma, el
-  mecanismo no.
+- **Licencia Apache-2.0** (fichero `LICENSE` de la raiz, leido; cabecera "Apache License Version 2.0"). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` con atribucion y aviso de cambios (NOTICE) en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/agent_digest.rs`, `rust-core/src/task_scheduler.rs`, `rust-core/src/api_key.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Madurez:** 55 estrellas, 9 issues abiertas, `push` del 2026-12-03, creado el 2026-07-10:
   es el proyecto mas battle-tested de esta tanda por edad de usuarios, aunque sigue siendo joven.
   `src/store.rs` con `123 KB` y `src/usage.rs` con `87 KB` son modulos

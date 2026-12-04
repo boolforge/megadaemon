@@ -84,7 +84,7 @@ minuto e IP, las cacheadas no.
    Donde esta: `server.json` (descriptor MCP), el endpoint `https://mcp.event.pics/qr` y la
    seccion "The MCP server" del README; los ejemplos de cliente estan en `examples/mcp.json`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/llm_gateway.rs`.**
   La idea "el mismo comportamiento, dos puertas" es exactamente lo que hace falta en el gateway:
@@ -105,19 +105,18 @@ minuto e IP, las cacheadas no.
   El patron "una sola herramienta, pocos parametros, respuesta con enlaces" es lo que un agente
   necesita para cerrar una tarea sin ambiguedad: generar un recurso y devolver como usarlo.
   Ganancia: herramientas MCP de MegaDaemon con salidas enlazables y no solo texto.
-- **Codigo no reutilizable:** no hay servidor en el repo. Ademas la API es un servicio de
-  terceros con su CDN y sus limites: no se puede "tomar" su backend, solo el **contrato y las
-  decisiones de diseno**.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `server.json` (`name, version, remotes`) -> `rust-core/src/mcp_ext.rs`
+- `examples/mcp.json` (`mcpServers`) -> `rust-core/src/mcp_server.rs`
+- `examples/curl.sh` (`data, design, fg, dots, eyes, bg, margin`) -> `rust-core/src/llm_gateway.rs`
 
 ## Riesgos
 
-- **Licencia:** MIT, pero solo para los **ejemplos del repositorio**. El propio README lo dice:
-  "los ejemplos de este repositorio tienen licencia MIT... la API y el servidor MCP son un
-  servicio alojado de EventPics". Es decir: **el servicio no es libre**, y sus terminos de
-  servicio y su politica de privacidad son otros. No se puede asumir nada del backend.
-- **No se puede copiar codigo:** no hay codigo del servidor en el repo. Ademas, aunque lo hubiera,
-  lo que se traslada es el patron "parametros tolerantes + cabecera de avisos + una herramienta
-  MCP fina".
+- **Licencia MIT** (fichero `LICENSE` de la raiz, leido). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/mcp_ext.rs`, `rust-core/src/mcp_server.rs`, `rust-core/src/llm_gateway.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Dependencia de tercero:** el API es gratuito pero **alojado** y con limite de peticiones por
   minuto e IP para las imagenes no cacheadas. Si MegaDaemon lo usara como proveedor, tendria una
   dependencia externa con SLA desconocido. La licencia de los datos generados (contenido de

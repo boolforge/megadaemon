@@ -1,7 +1,7 @@
 # fsmiamoto/reagent
 
 - URL: https://github.com/fsmiamoto/reagent
-- License: unknown (el README declara MIT; la API de GitHub no devuelve SPDX) | Language: TypeScript | Stars: 1 | Last push: 2026-04-28
+- License: ninguna (sin fichero LICENSE en el arbol) | Language: TypeScript | Stars: 1 | Last push: 2026-04-28
 - Size: 129 files
 
 ## Que es
@@ -87,7 +87,7 @@ de markdown: de ahi sale la revision de **planes**, no solo de codigo.
    cualquier gate humano.
    Donde esta: `src/http/lock.ts`, `src/http/server.ts`, `src/index.ts`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/mcp_server.rs` + `rust-core/src/mcp_ext.rs`.**
   MegaDaemon ya expone herramientas MCP (`tool_definitions()`, `dispatch_tool()`,
@@ -109,17 +109,21 @@ de markdown: de ahi sale la revision de **planes**, no solo de codigo.
   (`execute(kind, payload) -> {ok, summary, detail}`) es ya un despachador; aplicarle el
   patron de fachada (dominio -> fachada -> transportes) evitaria que `mcp_ext.rs`,
   `cockpit_server.rs` y `sshd.rs` carguen cada uno su copia de la logica de negocio.
-- **Codigo no reutilizable:** todo esta en TypeScript con Bun/Express/React. No hay nada que
-  portar a Rust tal cual; lo que se take es el **protocolo y la forma de la API**, no las lineas.
+- **Alcance del puerto:** sin fichero LICENSE no hay cesion de derechos: el puerto es la REIMPLEMENTACION del comportamiento (200-400 lineas por idea) en los modulos destino del bloque de puerto; de las citas se toman la idea y los nombres, no el codigo.
+
+**Puerto directo:**
+
+Sin cesion de derechos: las lineas siguientes son el mapa de QUE reproducir y DONDE, no de fichero a copiar (reimplementacion de 200-400 lineas por idea).
+
+- `src/mcp/tools/createReview.ts` (`createReview`) -> `rust-core/src/mcp_ext.rs`
+- `src/mcp/tools/getReview.ts` (`getReview`) -> `rust-core/src/mcp_ext.rs`
+- `src/http/facade.ts` (`ApiFacade, createApiFacade`) -> `rust-core/src/agent_core.rs`
+- `src/http/lock.ts` (`LockManager`) -> `rust-core/src/task_scheduler.rs`
 
 ## Riesgos
 
-- **Licencia:** el README declara MIT, pero la API de GitHub no devuelve SPDX y el arbol no lista
-  un fichero `LICENSE` en la raiz: NO VERIFICADO que exista el texto de la licencia.
-  Verificarlo antes de tomar nada. Si resulta ser MIT, no hay problema de compatibilidad con el
-  proyecto.
-- **No se puede copiar codigo:** aunque la licencia lo permitiera, el stack es TypeScript/Bun y
-  los ficheros de interes son React/Express; portarlos a Rust no procede. Solo la idea.
+- **Sin fichero LICENSE en el arbol: no hay cesion de derechos, no hay permiso de copiar.** El puerto practico es reimplementar: 200-400 lineas por idea, tomando la idea y el comportamiento medido de los ficheros y simbolos citados.
+- **Portabilidad del codigo:** sin permiso de copiar; lo que se lleva es una reimplementacion de 200-400 lineas por idea hacia `rust-core/src/mcp_ext.rs`, `rust-core/src/agent_core.rs`, `rust-core/src/task_scheduler.rs`. Lo que se cita (fichero y simbolo) es la guia de QUE reproducir y DONDE, no codigo a copiar.
 - **Madurez:** 1 estrella, 4 issues abiertas, creado en noviembre de 2025 y **sin push desde el
   2026-04-28** (siete meses de inactividad frente a la fecha de esta campana). El diseno es
   referencia, pero la ejecucion puede estar parada: verificar que los tests siguen en verde antes

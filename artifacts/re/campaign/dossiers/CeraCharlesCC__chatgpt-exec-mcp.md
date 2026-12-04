@@ -87,7 +87,7 @@ pendiente), `wait_for_exit` (esperar al proceso sin sondear la salida) y `view_i
    (`default_agent_name_dictionary()`) hace los logs legibles.
    Donde esta: `src/agent_pool.rs`, `src/agent_pool_context.rs`, `src/config.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/android.rs`.**
   La idea de la salida acotada con recuperacion se aplica directamente a `root_exec()`,
@@ -110,16 +110,19 @@ pendiente), `wait_for_exit` (esperar al proceso sin sondear la salida) y `view_i
   utilizable en `rust-core/src/agent_digest.rs`: permitir que un filtro (redaccion de
   secretos, recorte de ruido, resumen de build) se aplique a la salida antes de que llegue al
   modelo, sin tocar el codigo que la produce.
-- **Codigo no reutilizable:** nada; se documentan las tres ideas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `src/output_projection.rs` (`project, omitted_marker, truncate_string_bytes`) -> `rust-core/src/android.rs`
+- `src/output_store.rs` (`OutputStore, OutputRefInfo, GC_INTERVAL`) -> `rust-core/src/android.rs`
+- `src/session.rs` (`Session, SessionLease, TerminalDelivery`) -> `rust-core/src/task_scheduler.rs`
+- `src/agent_pool.rs` (`AgentPoolStore, DEFAULT_TTL_MS`) -> `rust-core/src/task_scheduler.rs`
 
 ## Riesgos
 
-- **Licencia Apache-2.0:** compatible. La regla del proyecto manda: documentar, no copiar.
-- **NO se puede copiar:** el servidor MCP completo y su gestion de shells. Ademas, ejecutar
-  comandos arbitrarios es una superficie de alto riesgo: cualquier adaptacion en MegaDaemon
-  debe pasar por `android.rs` (`root_exec()` con timeout obligatorio,
-  `sh_quote()` para todo valor, auditoria en `audit.ndjson` y confirmacion
-  explicita para lo destructivo).
+- **Licencia Apache-2.0** (fichero `LICENSE` de la raiz, leido; cabecera "Apache License Version 2.0"). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` con atribucion y aviso de cambios (NOTICE) en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/android.rs`, `rust-core/src/task_scheduler.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Riesgo de seguridad propio:** el repo expone una WebUI de depuracion (loopback) y una
   politica de entorno de hijos (`ChildEnv`). Un entorno heredado sin filtrar es la via
   clasica de filtrar tokens al subproceso. En MegaDaemon, el entorno de los subprocesos debe

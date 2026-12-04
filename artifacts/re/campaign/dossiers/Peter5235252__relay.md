@@ -96,7 +96,7 @@ sistema operativo.
    que cada sitio interprete la respuesta a su manera.
    Donde esta: `crates/relay-cli/src/approvals.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/api_key.rs` y `rust-core/src/cert_vault.rs`.**
   La derivacion con HKDF es exactamente lo que le falta al almacen de secretos de MegaDaemon:
@@ -123,15 +123,19 @@ sistema operativo.
   memoria escasa) aplica a adjuntos, capturas y resultados de APK. Y `crates/relay-engine/src/mcp.rs`
   (cliente MCP con `REQUEST_TIMEOUT` y registro global) es util como referencia para
   `rust-core/src/mcp_server.rs`.
-- **Codigo no reutilizable:** GPUI, SQLCipher y el keyring del SO no son portables tal cual; se
-  documentan las ideas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `crates/relay-engine/src/agent.rs` (`prepare_request_compacting, compaction_limits`) -> `rust-core/src/llm_gateway.rs`
+- `crates/relay-cli/src/approvals.rs` (`Scope, SessionAllowances, parse_answer`) -> `rust-core/src/tool_policy.rs`
+- `crates/relay-cli/src/settings_state.rs` (`SettingsState, Change, Overrides`) -> `rust-core/src/power_policy.rs`
+- `crates/relay-ui/src/image_cache.rs` (`BoundedCache, IMAGE_CACHE_BYTES`) -> `rust-core/src/util_text.rs`
 
 ## Riesgos
 
-- **Licencia MIT:** compatible. Solo la idea se documenta.
-- **NO se puede copiar:** la derivacion de claves concreta y el formato de la base SQLCipher son
-  implementacion. Lo transferible es el **patron** (master key + HKDF con dominios + sellado
-  ChaCha20-Poly1305 + nada de API keys en la base de datos).
+- **Licencia MIT** (fichero `LICENSE` de la raiz, leido). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/llm_gateway.rs`, `rust-core/src/tool_policy.rs`, `rust-core/src/power_policy.rs`, `rust-core/src/util_text.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Riesgo de seguridad propio:** el fallback `RELAY_MASTER_KEY` por variable de entorno
   es comodo y tambien es un riesgo: las variables de entorno se heredan, aparecen en /proc y
   viajan a los subprocesos. En MegaDaemon, donde el daemon corre como root en un movil

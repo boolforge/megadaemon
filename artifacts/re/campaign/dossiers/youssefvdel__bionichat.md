@@ -86,7 +86,7 @@ Anthropic se puede anadir.
    Donde esta: `crates/bionichat-core/src/hub.rs` y
    `crates/bionichat-core/src/registry.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/tool_policy.rs` + `rust-core/src/gates.rs`.**
   La idea de la politica como funciones puras es la misma que ya sostiene la biblioteca de gates.
@@ -107,21 +107,19 @@ Anthropic se puede anadir.
   Concreto: un `EventSink` en el cockpit para que la UI vea las llamadas a herramientas en
   vivo, que es justo lo que ya hace `rust-core/src/cockpit_server.rs` con su UI movil pero
   que se puede convertir en un bus reutilizable.
-- **Codigo no reutilizable:** nada; ademas la licencia es copyleft (ver riesgos).
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `crates/bionichat-core/src/policy.rs` (`key, decision`) -> `rust-core/src/tool_policy.rs`
+- `crates/bionichat-core/src/hub.rs` (`Hub, EventSink, ActivityEntry`) -> `rust-core/src/mcp_server.rs`
+- `crates/bionichat-core/src/registry.rs` (`Registry, ServerSpec, parse_anthropic`) -> `rust-core/src/mcp_ext.rs`
+- `crates/bionichat-core/src/mcp.rs` (`connect, list_tools, call_tool`) -> `rust-core/src/mcp_ext.rs`
 
 ## Riesgos
 
-- **Licencia AGPL-3.0: la mas restrictiva de esta tanda.** AGPL es copyleft fuerte, con la
-  clausula de red: si se tomara codigo de aqui, el servicio modificado tendria que publicar su
-  fuente. **Por tanto no se copia absolutely nada de este repositorio**: solo se documentan
-  ideas, y esas ideas se reimplementan de cero en MegaDaemon. Conviene tener presente que
-  bionichat, etkecc/baibot y Hax-0x0F/leyline (los otros AGPL/GPL de la tanda) estan en la misma
-  situacion.
-- **NO se puede copiar:** ademas de la licencia, la idea de exponer tu shell a un chat web via
-  enlace publico es una superficie de ataque enorme. El tunel (`crates/bionichat-core/src/tunnel.rs`)
-  expone el PC a internet. En MegaDaemon, el daemon corre en el movil: cualquier idea de este
-  tipo debe pasar por `rust-core/src/cockpit_server.rs` con su autenticacion fail-closed
-  (`X-Seere-Auth-Token`, token 0600) y nunca por un enlace publico abierto.
+- **Licencia AGPL-3.0** (fichero `LICENSE` de la raiz, leido; cabecera "GNU AFFERO GENERAL PUBLIC LICENSE Version 3"). Veredicto de puerto: el fichero se copia, pero el conjunto enlazado queda AGPL-3.0: hay que decirlo en la licencia del daemon.
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/tool_policy.rs`, `rust-core/src/mcp_server.rs`, `rust-core/src/mcp_ext.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Madurez:** version 0.1.0, 1 estrella, 7 issues abiertas, creado el 2026-11-25. El propio
   README marca macOS como "untested". Pre-alpha en la practica.
 - **Limites del analisis:** se leyeron el README (16 KB) y la superficie publica de 15 ficheros

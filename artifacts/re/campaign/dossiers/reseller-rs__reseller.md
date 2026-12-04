@@ -92,7 +92,7 @@ cooldowns aprendidos de las pistas de rate limit del proveedor.
   puede distinguir "murio el worker" de "nunca empezo".
 - **Tercero: `rust-core/src/providers.rs` / `delegate.rs`.** La idea del cooldown
   aprendido de las pistas de rate limit (el propio proveedor dice cuando volver) es un
- 直接的 mejora del reparto de carga: hoy el motor reequilibra por estadisticas de cuenta
+ una mejora directa del reparto de carga: hoy el motor reequilibra por estadisticas de cuenta
   (`AccountLearning`, `AdjustmentAction`), pero no por lo que el proveedor acaba de
   decir. Concreto: parsear `Retry-After` (y equivalentes) de la respuesta del proveedor y
   usarla como enfriamiento real.

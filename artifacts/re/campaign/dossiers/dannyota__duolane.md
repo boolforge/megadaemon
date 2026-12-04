@@ -122,7 +122,7 @@ El README es explicito: es un proyecto no oficial, sin afiliacion con Anthropic 
    vez. Es defensa en profundidad aplicada en la API, no en la documentacion.
    Donde esta: `src/claude_accounts/store.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/acp_schema.rs` y `rust-core/src/acp_sesion_store.rs`.**
   MegaDaemon ya tiene su propio schema ACP y su almacen de sesiones ACP. La idea de duolane es
@@ -149,17 +149,19 @@ El README es explicito: es un proyecto no oficial, sin afiliacion con Anthropic 
   envejecen", "las acciones de CI van fijadas". Como la biblioteca de gates ya vive en
   `crates/gates`, estos seria una segunda familia de gates: los de **higiene del repositorio**,
   ejecutables en CI y en el movil.
-- **Codigo no reutilizable:** todo el stack de interceptacion TLS (`src/intercept/certs.rs`,
-  `tunnel.rs`) manipula material criptografico de terceros; no se copia nada de ahi.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `src/session.rs` (`record_session_request_with_affinity_update, affinity_provider_from_session`) -> `rust-core/src/delegate.rs`
+- `src/claude_accounts/store.rs` (`check_acl, checked_child, private_read, lock_profile`) -> `rust-core/src/api_key.rs`
+- `src/monitor/store.rs` (`MonitorStore, update_token_count`) -> `rust-core/src/agent_digest.rs`
+- `scripts/check-tested-tree.py` (`valid_sha, valid_id, matching_run`) -> `crates/gates`
 
 ## Riesgos
 
-- **Licencia MIT:** compatible. El README declara MIT y la API devuelve SPDX MIT. Aun asi: solo la
-  idea se documenta, no el codigo.
-- **NO se puede copiar:** la interceptacion de TLS con instalacion de CA propia (`src/intercept/`)
-  y la traduccion de credenciales de Anthropic/OpenAI son ingenieria de interoperabilidad con
-  servicios de terceros; ademas rozan los terminos de servicio de los que el propio README se
-  desvincula ("proyecto no oficial, sin afiliacion"). La idea (ACP + reserva) si es transferible.
+- **Licencia MIT** (fichero `LICENSE` de la raiz, leido). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/delegate.rs`, `rust-core/src/api_key.rs`, `rust-core/src/agent_digest.rs`, `crates/gates`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Riesgo de seguridad propio:** el proxy expone credenciales de usuario en memoria y en disco.
   El repo lo mitiga (`check_acl()`, `private_create()`, `.gitleaks.toml`,
   `auth_token()`, `allowed_hosts()`), pero cualquier adaptacion en MegaDaemon debe

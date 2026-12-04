@@ -118,7 +118,7 @@ CLI en `crates/companion-cli/src/~/BT~: `cli.rs` (`Cli`, `Commands`),
    es la clave terminada en 7f3a") sin filtrar el secreto.
    Donde esta: `crates/companion-core/src/redaction.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/self_update.rs` + `rust-core/src/task_scheduler.rs`.**
   El planificador con `trait Clock` inyectable es exactamente lo que le falta a un daemon
@@ -144,17 +144,19 @@ CLI en `crates/companion-cli/src/~/BT~: `cli.rs` (`Cli`, `Commands`),
   equivalente por sesion y por arbol de subagentes es un salto de calidad en el reparto de carga.
   Y `routes/tee.rs` es la tecnica exacta para `rust-core/src/llm_gateway.rs`:
   medir sin romper el passthrough byte a byte.
-- **Codigo no reutilizable:** el proxy reimplementa la traduccion de protocolo y manipula
-  credenciales OAuth de terceros; nada de eso se copia. Si acaso, la forma de organizar un
-  workspace de crates (core / providers / proxy / cli / ui) es una estructura a considerar.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `crates/companion-core/src/config.rs` (`ApiKeyPatch, ProxyConfigPatch, ConfigPatch`) -> `rust-core/src/api_key.rs`
+- `crates/companion-core/src/update_policy.rs` (`SystemClock, FakeClock, UpdateScheduler`) -> `rust-core/src/self_update.rs`
+- `crates/companion-core/src/redaction.rs` (`RedactedConfig, mask_api_key, api_key_hint`) -> `rust-core/src/api_key.rs`
+- `crates/companion-proxy/src/routes/tee.rs` (`DEFAULT_MAX_JSON_TEE_BYTES, UsageOrigin, provider`) -> `rust-core/src/llm_gateway.rs`
 
 ## Riesgos
 
-- **Licencia Apache-2.0:** compatible y reutilizable con atribucion y aviso de cambios. Aun asi,
-  por la regla del proyecto solo se documenta la idea: no se copia codigo.
-- **NO se puede copiar (y no interesa):** la traduccion de protocolo Codex/Ollama/Gemini
-  (`translate.rs`, `thought_sig.rs`) son ingenieria de interoperabilidad con servicios
-  de terceros; portarla arrastraria su dependencia de APIs no publicas.
+- **Licencia Apache-2.0** (fichero `LICENSE` de la raiz, leido; cabecera "Apache License Version 2.0"). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` con atribucion y aviso de cambios (NOTICE) en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/api_key.rs`, `rust-core/src/self_update.rs`, `rust-core/src/llm_gateway.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Riesgo de terminos de servicio:** el producto enruta una **suscripcion de consumo** (ChatGPT)
   a traves de un proxy propio. Eso es exactamente la zona gris de los ToS de OpenAI y Anthropic.
   Ademas se manejan tokens OAuth de cuenta de usuario. MegaDaemon debe tomar la **idea

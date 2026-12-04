@@ -1,7 +1,7 @@
 # SourceShift/rahyab
 
 - URL: https://github.com/SourceShift/rahyab
-- License: Apache-2.0 | Language: Rust | Stars: 0 | Last push: 2026-12-03
+- License: MIT/Apache-2.0 (dual) | Language: Rust | Stars: 0 | Last push: 2026-12-03
 - Size: 163 files
 
 ## Que es
@@ -67,7 +67,7 @@ Para agentes: emite un kickoff de implementacion por hueco (`planned`, `contradi
    El README lleva una tabla de estado donde cada hito se cierra con el recuento de sus gates
    ("M0 ... done - 10/10 gates", "M1 ... done - 12/12 gates", "M2 ... done - 10/10 gates").
    Por que es buena: convierte el avance en un hecho verificable y no en una sensacion. Y hace
-   que el criterio de "hecho" sea explicito y公布的: si el gate falla, el hito no esta, y se sabe
+   que el criterio de "hecho" sea explicito y publicado: si el gate falla, el hito no esta, y se sabe
    exactamente cual. Es la misma disciplina de "un gate que siempre pasa es un gate roto" que ya
    sostiene el motor de gates de MegaDaemon, pero aplicada al **progreso** y no solo al codigo.
    Donde esta: la tabla de hitos del README y, en codigo, la capa de verificacion de
@@ -87,7 +87,7 @@ Para agentes: emite un kickoff de implementacion por hueco (`planned`, `contradi
    silenciosamente.
    Donde esta: `crates/plugin-api/` y su test `tests/state_vector_round_trip.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/agent_core.rs`.**
   La division "juicio con LLM / calculo con codigo" es exactamente la queMegaDaemon ya insinua
@@ -112,14 +112,19 @@ Para agentes: emite un kickoff de implementacion por hueco (`planned`, `contradi
   (`delegate.rs:519 estimate_cost_usd()`), pero la idea es aplicarla **a cada llamada**,
   con un tope duro: si la pasada se pasa del presupuesto, se recorta o se cancela. Es el mismo
   guardarrail que kaeso implementa en su gateway.
-- **Codigo no reutilizable:** el extractor de TSX, el grafo de producto y el pathfinder son
-  especificos del dominio web. Se documentan las tres ideas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `crates/extract-ts/src/routes.rs` (`RouteFact, read_route`) -> `rust-core/src/apk_inventory.rs`
+- `crates/cli/src/gaps.rs` (`run, GAPS_FOUND`) -> `rust-core/src/agent_mejora.rs`
+- `crates/plugin-api/tests/state_vector_round_trip.rs` (`state_vector_round_trip, traits_are_dyn_compatible, assert_object_safe`) -> `crates/gates`
+- `crates/core/src/config.rs` (`DEFAULT_TIMEOUT_MS, DEFAULT_MAX_PAYLOAD_BYTES`) -> `rust-core/src/capability.rs`
 
 ## Riesgos
 
-- **Licencia Apache-2.0:** compatible con atribucion y aviso de cambios. Se documenta, no se copia.
-- **NO se puede copiar:** el dominio (frontend web con TSX y specs Markdown) no tiene nada que
-  ver con un daemon Android. Solo la arquitectura de ideas.
+- **Licencia dual MIT/Apache-2.0** (ficheros `LICENSE-MIT` y `LICENSE-APACHE` leidos). Veredicto de puerto: permiso de copia claro; se porta a `rust-core/src/` bajo una de las dos (Apache-2.0, por su aviso de patente) y la atribucion se anota en el aviso de licencias del daemon.
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/apk_inventory.rs`, `rust-core/src/agent_mejora.rs`, `crates/gates`, `rust-core/src/capability.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Madurez: pre-0.1.** El README lo dice sin rodeos: "Pre-0.1, en active development. Nothing is
   released yet; expect breaking changes until 0.1." 0 estrellas, creado el 2026-12-02, es decir
   **ayer**. Los gates por hito son una promesa de proceso, no una costumbre todavia.

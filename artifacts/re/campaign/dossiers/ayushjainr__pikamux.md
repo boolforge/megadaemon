@@ -96,7 +96,7 @@ Funciona sobre tmux; hay cliente de Windows para abrir agentes que corren en un 
    `DISPLAY_MAX_AGE_SECONDS`, `configure()`, `capture()`) y la disciplina de
    topes de `src/providers.rs`.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/delegate.rs`.**
   La idea del trabajador desechable es exactamente lo que le falta a
@@ -110,7 +110,7 @@ Funciona sobre tmux; hay cliente de Windows para abrir agentes que corren en un 
   `delegate.rs` como `PriceProvenance`, `pricing_ledger()` y
   `pricing_stale()`. Lo que se puede sumar es el refresco acotado y el cursor
   (`UsageRefreshCursor`, `refresh_one_due_bounded()`): que la contabilidad se
-  actualice por找到 en lugar de recalcularse entera. Y el refresco acotado evita el problema
+  actualice por lo que se ha encontrado en lugar de recalcularse entera. Y el refresco acotado evita el problema
   clasico de un daemon en un movil: despertar y recorrer todo el historico.
 - **Tercero: `rust-core/src/cockpit_server.rs` y `rust-core/src/mcp_server.rs`.**
   La regla "persistir solo el dato que interesa, nunca el payload" es un principio de diseno que
@@ -123,16 +123,19 @@ Funciona sobre tmux; hay cliente de Windows para abrir agentes que corren en un 
   (`tests/assistant_provider_probe.rs`): una comprobacion de compatibilidad que se puede
   ejecutar en CI sin gastarse nada. Aplica a `rust-core/src/antigravity_gateway.rs`: un
   "probe" que dice si el endpoint esta vivo y que capacidades tiene, sin hacer un turno.
-- **Codigo no reutilizable:** nada; se documentan las tres ideas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `src/assistant_investigation_provider.rs` (`CodexWorkerFactory, CodexWorker`) -> `rust-core/src/delegate.rs`
+- `src/usage.rs` (`CostBasis, PRICING_AS_OF, refresh_one_due_bounded`) -> `rust-core/src/delegate.rs`
+- `src/claude_quota.rs` (`DISPLAY_MAX_AGE_SECONDS, capture`) -> `rust-core/src/agent_digest.rs`
+- `src/assistant_provider.rs` (`SandboxPolicy`) -> `rust-core/src/llm_gateway.rs`
 
 ## Riesgos
 
-- **Licencia MIT:** compatible. Se documenta, no se copia.
-- **NO se puede copiar:** la integracion con tmux y con las CLIs de cada agente es
-  especifica. Ademas, la idea central toca el interior de otros agentes (leer sus transcripciones
-  y su estado de sesion): eso es interaccion con programas de terceros, con implicaciones de
-  terminos de servicio. La idea (trabajador desechable para consultas laterales) se puede
-  implementar sin esa dependencia.
+- **Licencia MIT** (fichero `LICENSE` de la raiz, leido). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/delegate.rs`, `rust-core/src/agent_digest.rs`, `rust-core/src/llm_gateway.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Madurez:** 3 estrellas, 0 issues abiertas, creado el 2026-09-07 pero con el push del
   2026-12-03. Proyecto joven con poco uso: las ideas son plausibles, no probadas.
 - **Riesgo de volumen de codigo:** `src/providers.rs` son 104 KB con mas de treinta

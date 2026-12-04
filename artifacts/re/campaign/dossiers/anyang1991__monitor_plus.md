@@ -84,7 +84,7 @@ una unidad systemd, con token de acceso opcional.
    Donde esta: `src-tauri/src/gpt.rs` y `src-tauri/src/glm.rs`
    (`decrypt_credential()`, `resolve_api_key()`).
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - **Punto de integracion principal: `rust-core/src/api_key.rs`.**
   La idea del diagnostico accionable encaja con el almacen de secretos: cuando falta una
@@ -108,13 +108,19 @@ una unidad systemd, con token de acceso opcional.
 - **Tambien: el descubrimiento de credenciales con cache y timeout**
   (`PROBE_CACHE`, `PROBE_TIMEOUT`, `pick_client()`) es un patron util para
   cualquier deteccion en el arranque del daemon, que en Android puede ser lenta.
-- **Codigo no reutilizable:** nada; se documentan las tres ideas.
+- **Alcance del puerto:** el codigo upstream de los ficheros citados se lleva a los modulos destino del bloque de puerto; la adaptacion se limita a la firma publica del proyecto y a su estilo.
+
+**Puerto directo:**
+
+- `src-tauri/src/reset_observation.rs` (`ResetObservation, EVIDENCE_LIFETIME_MS, MAX_SAMPLE_GAP_MS`) -> `rust-core/src/power_policy.rs`
+- `src-tauri/src/tibo.rs` (`reconcile, AnnouncementConfirmation`) -> `rust-core/src/capability.rs`
+- `src-tauri/src/gpt.rs` (`read_auto_credentials, parse_auth_json, PROBE_CACHE`) -> `rust-core/src/api_key.rs`
+- `src-tauri/src/servers.rs` (`AgentMetrics, fetch_metrics`) -> `rust-core/src/accelerator_policy.rs`
 
 ## Riesgos
 
-- **Licencia MIT:** compatible. Se documenta, no se copia.
-- **NO se puede copiar:** el codigo es Windows/Tauri y toca credenciales de otros productos
-  (Codex, GLM). La idea de la deteccion con diagnostico es transferible; el mecanismo no.
+- **Licencia MIT** (fichero `LICENSE` de la raiz, leido). Veredicto de puerto: permiso de copia claro; el fichero upstream se porta a `rust-core/src/` y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
+- **Portabilidad del codigo:** puerto directo a `rust-core/src/power_policy.rs`, `rust-core/src/capability.rs`, `rust-core/src/api_key.rs`, `rust-core/src/accelerator_policy.rs`. La adaptacion se limita a la firma publica del proyecto (serde_json::Value), al estilo (comentarios en espanol, identificadores en ingles) y a no anadir dependencias que ya existan.
 - **Riesgo de credenciales de terceros:** el repo lee `~/.codex/auth.json` y descifra
   credenciales de GLM (`ENC_PREFIX`, `decrypt_credential()`). MegaDaemon tiene sus
   propias reglas: credenciales en el almacen cifrado, nunca en logs, nunca en el repo. Cualquier
