@@ -159,7 +159,14 @@ pub fn resolver_instalador(
     if let Some(p) = ruta_instalador(dir_deploy) {
         return Ok(p);
     }
-    let destino = std::env::temp_dir().join("instalador-megadaemon.sh");
+    // MEASURED (2026-12-04): el nombre era fijo ("instalador-megadaemon.sh"):
+    // dos instalaciones a la vez compartian el fichero y, con un enlace
+    // plantado, la descarga escribia encima del fichero de la victima (y
+    // luego le ponia el bit de ejecucion).  El nonce lo hace unico.
+    let destino = std::env::temp_dir().join(format!(
+        "instalador-megadaemon-{}.sh",
+        crate::util_fs::nonce()
+    ));
     descarga(URL_INSTALADOR, &destino)?;
     #[cfg(unix)]
     {
