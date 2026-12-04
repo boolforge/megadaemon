@@ -48,6 +48,7 @@ Extra: el **hook que imprime la salida que lo causo cuando no hay veredicto**, r
 - `crates/clio-store/src/sqlite_memory.rs` (`map_item_columns`) -> `rust-core/src/board.rs`.
 - `crates/clio/src/agent_harness.rs` (`remove_argv`) -> `rust-core/src/skills.rs`.
 
+- **Puerto aplicado (2026-12-04):** la idea ya esta en CODIGO dentro de MegaDaemon: `rust-core/src/admision_memoria.rs` (modulo propio, con test), cableado en `rust-core/src/lib.rs`; upstream: agentmemoir/clio, `crates/clio-admission/src/decision.rs` (`Candidate`).
 ## Riesgos
 - **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).
 - **Estado 0.2.0 pre-1.0**: el propio README avisa de que comandos e interfaces pueden cambiar entre releases.

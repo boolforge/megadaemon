@@ -50,6 +50,7 @@ Extra: el **arnes de rendimiento con fixtures sinteticos deterministas** que eje
 - `mobile/tokens.ts` (`tokensCss`) -> `rust-core/src/webui.rs`.
 
 **Puerto materializado (2026-12-04):** la idea 1 (verificacion mecanica de citas sin modelo) ya esta MATERIALIZADA en `rust-core/src/verifica_citas.rs`: modulo propio nuevo con test, cableado en `rust-core/src/lib.rs` (commit e7a6e81).
+- **Puerto aplicado (2026-12-04):** la idea ya esta en CODIGO dentro de MegaDaemon: `rust-core/src/verifica_citas.rs` (modulo propio, con test), cableado en `rust-core/src/lib.rs`; upstream: varun29ankuS/shodhRAG, `crates/shodh-rag/src/harness/grounding/verify.rs` (`EntailmentScorer`).
 ## Riesgos
 - **Licencia Apache-2.0**: permiso de copia claro; **puerto directo** a rust-core/src/, con la cabecera NOTICE, el aviso de licencia y la declaracion de modificacion (patron docs/ACP_VENDOR_LICENSE.md).
 - **Instaladores sin firmar**: el README reconoce que SmartScreen y Gatekeeper avisan; además la app esta en estado de previsualizacion con nuevas funciones en desarrollo.

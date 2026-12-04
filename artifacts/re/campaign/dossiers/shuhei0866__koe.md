@@ -41,7 +41,7 @@ Extra: el **VAD como corrección de una alucinacion concreta y con nombre** (el 
 ## Qué podría tomar MegaDaemon
 - **rust-core/src/agent_voice.rs + rust-core/src/voice_runtime.rs**: la idea del **ciclo de corrección cerrado entre el reconocedor y la IA** es directamente aplicable al módulo de voz de MegaDaemon: lo que el modelo de voz transcribe mal y la IA corrige debe volver como pista al reconocedor. Concreto: en agent_voice.rs, un almacen de terminos por usuario/dominio que se inyecta como pista en el reconocimiento y como instrucción en el post-proceso.
 - **rust-core/src/android.rs + rust-core/src/movil/**: la idea del **VAD con casos concretos documentados** es aplicable a la captura de audio en Android de MegaDaemon: evitar las alucinaciones clasicas del modelo de voz sobre silencio.
-- **rust-core/src/daemon_socket.rs + rust-core/src/service_bus.rs**: la idea de **el bus de sesión no es zona de confianza y hay que autenticar al emisor**, más unificar el camino de处理的 de D-Bus y del socket IPC en la misma cola, es un patrón generalizable a cualquier interfaz IPC de MegaDaemon (adb_tool.rs, mcp_control.rs).
+- **rust-core/src/daemon_socket.rs + rust-core/src/service_bus.rs**: la idea de **el bus de sesión no es zona de confianza y hay que autenticar al emisor**, más unificar el camino de procesamiento de D-Bus y del socket IPC en la misma cola, es un patrón generalizable a cualquier interfaz IPC de MegaDaemon (adb_tool.rs, mcp_control.rs).
 - **rust-core/src/config_efectiva.rs**: la idea de la **lectura acotada de ficheros de configuración del usuario, con aviso y continuación si falta** es aplicable a cualquier fichero que el usuario pueda editar (diccionarios, listas de palabras, plantillas): límite de bytes, aviso y seguir.
 - **rust-core/src/secretos.rs**: la idea del **interruptor de privacidad explícito sobre que contexto sale de la maquina** (--no_context) encaja con el modelo de datos de MegaDaemon: el usuario debe poder desactivar el envío de metadatos (título de ventana, nombre de app) sin desactivar la funcion.
 
@@ -51,6 +51,7 @@ Extra: el **VAD como corrección de una alucinacion concreta y con nombre** (el 
 - `src/dbus.rs` (`DbusEmitter`) -> `rust-core/src/android.rs`.
 - `src/dictionary.rs` (`DictionaryFile`) -> `rust-core/src/contexto.rs`.
 
+- **Puerto aplicado (2026-12-04):** la idea ya esta en CODIGO dentro de MegaDaemon: `rust-core/src/diccionario_limitado.rs` (modulo propio, con test), cableado en `rust-core/src/lib.rs`; upstream: shuhei0866/koe, `src/dictionary.rs` (`Dictionary::load`).
 ## Riesgos
 - **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Altamente específico de entorno**: Ubuntu 26.04 con GNOME y Wayland; el propio README dice que en otras distribuciones podría funcionar pero no esta comprobado. Wayland, GNOME, PipeWire, X11 y D-Bus hacen que el código sea muy dependentede del escritorio.

@@ -50,6 +50,7 @@ Extras notables: **el "versión bump" con fuente única verificada** (tools/bump
 - `tools/capacity.py` (`evaluate_gate`) -> `rust-core/src/board.rs`.
 
 **Puerto materializado (2026-12-04):** la idea 2 (permiso con ambito, caducidad y presupuesto de mensajes) ya esta MATERIALIZADA en `rust-core/src/permiso_agente.rs`: modulo propio nuevo con test, cableado en `rust-core/src/lib.rs` (commit e7a6e81).
+- **Puerto aplicado (2026-12-04):** la idea ya esta en CODIGO dentro de MegaDaemon: `rust-core/src/permiso_agente.rs` (modulo propio, con test), cableado en `rust-core/src/lib.rs`; upstream: rainyflash/agent-room, `apps/control-plane/src/features/room_moderation_grants.rs` (`GrantBody`).
 ## Riesgos
 - **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Escala y complejidad**: 3099 ficheros, con 229 de specs y 166 de herramientas; un monorepo de este tamano tiene una curva de adopción muy alta.

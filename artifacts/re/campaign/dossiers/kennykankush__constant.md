@@ -51,9 +51,10 @@ Extras notables: el **manejo del protocolo de teclado Kitty** en el PTY (reconoc
 - `src/integration.rs` (`skill_path`) -> `rust-core/src/agent_adapters.rs`.
 
 **Puerto materializado (2026-12-04):** la idea 1 (divergencia determinista sin LLM) ya esta MATERIALIZADA en `rust-core/src/divergencia.rs`: modulo propio nuevo con test (29 tests en verde en el crate aislado), cableado en `rust-core/src/lib.rs` (commit e7a6e81). No se edita `delegate.rs` porque es modulo compartido: el gate de consenso se apoyara en el modulo nuevo.
+- **Puerto aplicado (2026-12-04):** la idea ya esta en CODIGO dentro de MegaDaemon: `rust-core/src/divergencia.rs` (modulo propio, con test), cableado en `rust-core/src/lib.rs`; upstream: kennykankush/constant, `src/ask.rs` (`DivergenceReport`).
 ## Riesgos
 - **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
-- **Densidad y dependencia de CLIs reales**: las rutas de skills y las banderas de sandbox estan verificadas contra versiones concretas (claude 2.1.289, codex 0.165.0, opencode 2.0.28). Es una ventaja (esta checked) y un riesgo (se老化 quickly).
+- **Densidad y dependencia de CLIs reales**: las rutas de skills y las banderas de sandbox estan verificadas contra versiones concretas (claude 2.1.289, codex 0.165.0, opencode 2.0.28). Es una ventaja (esta checked) y un riesgo (se degrada rapido).
 - **Ambiguedad del concepto "verificación diferencial"**: la divergencia depende de como se defina "respuesta comparable"; el método (determinista, sin LLM) es solido, pero el criterio de divergencia hay que definirlo con cuidado en MegaDaemon, que tiene criterios de gate propios.
 - **Complejidad de estado**: Dry Master, proyecciones, boveda, libro mayor y worktrees efimeros son muchos estados simultaneos con reglas de propiedad distintas; un trasplantar parcial puede dejar registros inconsistentes.
 - **2 estrellas y push muy reciente**: sin adopción ni historial de issues; el valor esta en el diseño (registro inalterado, divergencia sin LLM, aislamiento por worktree), no en una base de usuarios.

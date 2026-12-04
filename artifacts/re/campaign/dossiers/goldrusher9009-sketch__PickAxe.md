@@ -49,6 +49,7 @@ Extra: el **modo unattended que rechaza las aprobaciones** (en vez de aprobarlas
 - `apps/pickaxe-cli/src/main.rs` (`deep_for_run`) -> `rust-core/src/mcp_server.rs`.
 - `apps/pickaxe-cli/src/output.rs` (`Format`) -> `rust-core/src/gates.rs`.
 
+- **Puerto aplicado (2026-12-04):** la idea ya esta en CODIGO dentro de MegaDaemon: `rust-core/src/evidencia_canonica.rs` (modulo propio, con test), cableado en `rust-core/src/lib.rs`; upstream: goldrusher9009-sketch/PickAxe, `crates/evidence/src/canonical.rs` (`canonical_json`).
 ## Riesgos
 - **Doble licencia MIT + Apache-2.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva el aviso de la licencia elegida (una de las dos, con su cabecera).
 - **Zona etica y legal sería**: reconstruir aplicaciones y juegos ajenos, en modo deep leyendo su código, es un terreno de propriedade intelectual. El propio proyecto distingue clean room (solo lo que un usuario puede ver) de deep (lee el código) y limita el deep a uso privado autorizado, pero hay que revisar los terminos antes de usar cualquier parte.

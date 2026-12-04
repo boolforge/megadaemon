@@ -50,6 +50,7 @@ Extras notables: el **fallo cerrado** del secreto (comparación SHA-256, 403 por
 - `apps/lighting/src/bridge_github/doctor.rs` (`DoctorReport`) -> `rust-core/src/doctor.rs`.
 
 **Puerto materializado (2026-12-04):** la idea 2 (la memoria no es autoridad) ya esta MATERIALIZADA en `rust-core/src/memoria_no_autoridad.rs`: reimplementacion propia (el upstream no tiene LICENSE en la raiz, asi que no hay permiso de copiar), con test, cableada en `rust-core/src/lib.rs` (commit e7a6e81).
+- **Puerto aplicado (2026-12-04):** la idea ya esta en CODIGO dentro de MegaDaemon: `rust-core/src/memoria_no_autoridad.rs` (modulo propio, con test), cableado en `rust-core/src/lib.rs`; upstream: matthewjameswatkins1978-cyber/lantern-keeper, `crates/lighting-core/src/authority.rs` (`AuthorityScope`).
 ## Riesgos
 - **Doble licencia MIT + Apache-2.0**: **puerto directo** a rust-core/src/ permitido; el fichero portado conserva el aviso de la licencia elegida (una de las dos, con su cabecera).
 - **Estado de previsualizacion**: el propio README marca casi todo como "Available in local developer preview" o "Planned"; la arquitectura es solida pero el producto no esta acabado ni empaquetado.

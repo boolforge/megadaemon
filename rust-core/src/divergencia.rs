@@ -239,13 +239,22 @@ mod tests {
     fn referencias_compartidas_y_unicas() {
         let mut segundo = objetivo("dos");
         segundo.referencias = vec!["src/lib.rs".to_string(), "docs/otro.md".to_string()];
-        let informe = InformeDivergencia::calcula(&[objetivo("uno"), segundo]);
+        // El tercero NO cita src/lib.rs: solo lo comparten el primero y el segundo.
+        let mut tercero = objetivo("tres");
+        tercero.referencias = vec!["docs/otro.md".to_string()];
+        let informe = InformeDivergencia::calcula(&[objetivo("uno"), segundo, tercero]);
+        // Ninguna referencia la citan los TRES: la compartida es la interseccion.
+        assert!(informe.referencias_compartidas.is_empty());
         assert_eq!(
-            informe.referencias_compartidas,
-            vec!["src/lib.rs".to_string()]
+            informe.referencias_unicas_por_objetivo.get("uno"),
+            Some(&vec!["src/lib.rs".to_string()])
         );
         assert_eq!(
             informe.referencias_unicas_por_objetivo.get("dos"),
+            Some(&vec!["docs/otro.md".to_string(), "src/lib.rs".to_string()])
+        );
+        assert_eq!(
+            informe.referencias_unicas_por_objetivo.get("tres"),
             Some(&vec!["docs/otro.md".to_string()])
         );
     }

@@ -48,6 +48,7 @@ Extra: **la app nunca destruye el historial del usuario**: si no puede leerlo, d
 - `crates/bh-auth/src/fingerprint.rs` (`load_or_create`) -> `rust-core/src/api_key.rs`.
 
 **Puerto materializado (2026-12-04):** la idea 1 (planificador de cache de prompt por estabilidad de segmento) ya esta MATERIALIZADA en `rust-core/src/cache_prompt.rs`: modulo propio nuevo con test, cableado en `rust-core/src/lib.rs` (commit e7a6e81).
+- **Puerto aplicado (2026-12-04):** la idea ya esta en CODIGO dentro de MegaDaemon: `rust-core/src/cache_prompt.rs` (modulo propio, con test), cableado en `rust-core/src/lib.rs`; upstream: BarryAllen53/barry-harness, `crates/bh-anthropic/src/cache_plan.rs` (`plan_cache`).
 ## Riesgos
 - **Licencia MIT**: permiso de copia claro; **puerto directo** a rust-core/src/, con la atribucion en el aviso de licencias del daemon (patron docs/ACP_VENDOR_LICENSE.md).
 - **Específico de Windows**: Credential Manager, Tauri y el empaquetado limitan el trasplantar directo a Linux o Android; las ideas (tabla de endpoints, plan de cache, doble binding) si son portables.
