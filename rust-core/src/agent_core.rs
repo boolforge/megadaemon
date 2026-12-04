@@ -403,6 +403,20 @@ fn llm_plan(goal: &str, model: Option<&str>) -> Result<Plan, String> {
     } else {
         crate::providers::execute_chat_strict(goal, Some(&elegido), None, Some(system), 512)
     };
+    // MEASURED (2026-12-04, the boss: "Heuristic? WTF, use the local LLM and
+    // make them work"): the local engine REJECTS the planner prompt with its
+    // grammar ("Unsupported literals") and answers nothing usable, so the
+    // plan fell to the heuristic even with the LLM available.  The planner
+    // now tries the CASCADE (whatever model can answer) before giving up.
+    let mut elegido = elegido;
+    let mut res = res;
+    if extraer_tareas(&res.reply, goal).is_empty() {
+        let cascada = crate::providers::execute_chat(goal, None, None, Some(system), 512);
+        if !extraer_tareas(&cascada.reply, goal).is_empty() {
+            res = cascada;
+            elegido = "cascada".to_string();
+        }
+    }
     if res.reply.trim().is_empty() {
         return Err(format!("the model '{}' answered nothing", elegido));
     }
