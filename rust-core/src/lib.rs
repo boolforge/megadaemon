@@ -142,6 +142,7 @@ pub mod energy_automation;
 pub mod entropy;
 pub mod env_introspect;
 pub mod es_eid;
+pub mod juzgo_pasos;
 pub mod memoria_no_autoridad;
 pub mod permiso_agente;
 pub mod rescate;
