@@ -769,7 +769,7 @@ pub fn leer_conversaciones(
         })
         .map_err(|e| e.to_string())?;
     // Per chat: the messages and the newest timestamp.
-    let mut por_chat: BTreeMap<String, (String, Vec<Value>, i64)> = BTreeMap::new();
+    let mut por_chat: BTreeMap<String, (String, Vec<Value>, i64, String)> = BTreeMap::new();
     let mut max_ts = desde_ts;
     for f in filas.flatten() {
         let (id, chat_v, from_me, ts, texto) = f;
@@ -785,7 +785,7 @@ pub fn leer_conversaciones(
         let titulo = if titulo.trim().is_empty() { conv_id.clone() } else { titulo };
         let entrada = por_chat
             .entry(conv_id.clone())
-            .or_insert_with(|| (titulo, Vec::new(), 0));
+            .or_insert_with(|| (titulo, Vec::new(), 0, telefono));
         let rol = if from_me != 0 { "me" } else { "them" };
         entrada.1.push(json!({
             "id": format!("{}:{}", conv_id, id),
@@ -803,7 +803,7 @@ pub fn leer_conversaciones(
         }
     }
     let mut out: Vec<Value> = Vec::new();
-    for (conv_id, (titulo, mensajes, ts)) in por_chat {
+    for (conv_id, (titulo, mensajes, ts, telefono)) in por_chat {
         out.push(json!({
             "service": "whatsapp",
             "id": conv_id,
